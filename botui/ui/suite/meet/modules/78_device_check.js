@@ -264,60 +264,7 @@
         }
     }
 
-    function switchDevice(kind, chosen) {
-        var current = mediaState();
-        if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
-            return Promise.resolve(false);
-        }
-        chosen = chosen || prefs();
-        current.devicePrefs = chosen;
-        var constraints = kind === "audio"
-            ? { audio: chosen.audioId ? { deviceId: { exact: chosen.audioId } } : true }
-            : { video: chosen.videoId ? { deviceId: { exact: chosen.videoId } } : true };
-        return navigator.mediaDevices.getUserMedia(constraints).then(function (stream) {
-            var track = (kind === "audio" ? stream.getAudioTracks() : stream.getVideoTracks())[0];
-            if (!track) {
-                stream.getTracks().forEach(function (item) { item.stop(); });
-                return false;
-            }
-            var peers = current.peerConnections || {};
-            var local = current.localStream;
-            if (local) {
-                Object.keys(peers).forEach(function (id) {
-                    var sender = peers[id].getSenders().find(function (item) {
-                        return item.track && item.track.kind === kind;
-                    });
-                    if (sender) sender.replaceTrack(track);
-                });
-                var previous = local.getTracks().find(function (item) { return item.kind === kind; });
-                if (previous) {
-                    previous.stop();
-                    local.removeTrack(previous);
-                }
-                local.addTrack(track);
-            } else {
-                // Joining with limited media left the call without a local stream;
-                // adding this track must not send the user back through join.
-                local = new MediaStream([track]);
-                current.localStream = local;
-                Object.keys(peers).forEach(function (id) {
-                    try {
-                        peers[id].addTrack(track, local);
-                    } catch (error) {
-                        void error;
-                    }
-                });
-            }
-            track.enabled = kind === "audio" ? !current.isMuted : !current.isCameraOff;
-            var video = el("local-video");
-            if (video) video.srcObject = local;
-            setStatus(t("meet-device-switched", "Device changed. The call was not restarted."), "ok");
-            return true;
-        }).catch(function (error) {
-            setStatus(deniedCopy(error), "error");
-            return false;
-        });
-    }
+    var switchDevice = window.GBMeetInternal.deviceSwitcher(prefs, setStatus, deniedCopy, t);
 
     function closeRoomPanels() {
         ["participants", "chat", "transcription", "minutes"].forEach(function (name) {

@@ -315,9 +315,19 @@ fn rollback_after_two_sellers_wrote_preserves_reads_and_owner_identity() {
     let seller_b = provider(2, ProviderStatus::Active);
     let mut ctx_a = base_ctx(seller_a.clone(), Some(account(10, 1)), ActorKind::CustomerAdmin);
     let mut ctx_b = base_ctx(seller_b.clone(), Some(account(20, 2)), ActorKind::CustomerAdmin);
+    let mut staff_a = base_ctx(seller_a.clone(), None, ActorKind::ProviderStaff);
+    let mut staff_b = base_ctx(seller_b.clone(), None, ActorKind::ProviderStaff);
     for ctx in [&ctx_a, &ctx_b] {
         assert!(authorize_operation(ctx, CommercialOperation::CreateSale).is_ok());
-        assert!(authorize_operation(ctx, CommercialOperation::ManageOffers).is_ok());
+        assert_eq!(
+            authorize_operation(ctx, CommercialOperation::ManageOffers)
+                .expect_err("customer admins cannot manage seller offers")
+                .code,
+            CommercialRefusalCode::Forbidden
+        );
+    }
+    for staff in [&staff_a, &staff_b] {
+        assert!(authorize_operation(staff, CommercialOperation::ManageOffers).is_ok());
     }
     let keys_before = [
         ctx_a.cache_key("invoices", "list"),
@@ -330,6 +340,8 @@ fn rollback_after_two_sellers_wrote_preserves_reads_and_owner_identity() {
     // Feature switch rollback stops new seller writes.
     ctx_a.multi_seller_enabled = false;
     ctx_b.multi_seller_enabled = false;
+    staff_a.multi_seller_enabled = false;
+    staff_b.multi_seller_enabled = false;
     for ctx in [&ctx_a, &ctx_b] {
         for operation in [
             CommercialOperation::CreateSale,
@@ -344,6 +356,14 @@ fn rollback_after_two_sellers_wrote_preserves_reads_and_owner_identity() {
         assert!(authorize_operation(ctx, CommercialOperation::Detail).is_ok());
         assert!(authorize_operation(ctx, CommercialOperation::List).is_ok());
         assert!(authorize_operation(ctx, CommercialOperation::RenewContract).is_ok());
+    }
+    for staff in [&staff_a, &staff_b] {
+        assert_eq!(
+            authorize_operation(staff, CommercialOperation::ManageOffers)
+                .expect_err("rollback stops provider offer writes")
+                .code,
+            CommercialRefusalCode::FeatureDisabled
+        );
     }
     assert_eq!(
         keys_before,

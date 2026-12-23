@@ -1179,6 +1179,7 @@ tasks-deadline-blocked-by = 被 { $task } 阻塞（{ $status }）
 tasks-deadline-actor-owner = 任务负责人
 tasks-deadline-actor-lead = 指定负责人
 tasks-deadline-actor-blocker = 阻塞任务负责人
+tasks-deadline-actor-blocker-owner = 阻塞任务负责人
 tasks-deadline-actor-reviewer = 审核人
 tasks-deadline-actor-unassigned = 未分配
 tasks-deadline-action-acknowledge = 确认收到

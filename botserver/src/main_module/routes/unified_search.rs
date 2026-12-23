@@ -300,10 +300,15 @@ pub async fn handle_unified_search(
                 // #4634 — chat history is private to the caller's own messages,
                 // within a bot that belongs to their tenant.
                 ("conversation_messages", _, _) => match caller_user_id {
-                    Some(uid) => Some(format!(
-                        "user_id = '{uid}' AND bot_id IN (SELECT id FROM bots WHERE org_id = '{org}')",
-                        org = org_id.unwrap_or(uid)
-                    )),
+                    Some(uid) => match org_id {
+                        Some(org) => Some(format!(
+                            "user_id = '{uid}' AND bot_id IN (SELECT id FROM bots WHERE org_id = '{org}')"
+                        )),
+                        // #4634 — an admin caller has no org restriction; keep
+                        // chat results private to their own messages instead of
+                        // filtering bots by the user id as if it were an org id.
+                        None => Some(format!("user_id = '{uid}'")),
+                    },
                     None => Some("FALSE".to_string()),
                 },
                 // #4634 — mail is private to the caller's own mailbox accounts;

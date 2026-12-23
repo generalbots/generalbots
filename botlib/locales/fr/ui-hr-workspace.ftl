@@ -13,3 +13,6 @@ hr-payroll-note = Enregistre l’effectif actif du mois. Aucun salaire ne sera c
 hr-cycle-name = Nom du cycle
 hr-start-date = Date de début
 hr-end-date = Date de fin
+hr-field-salary-brl = Salaire (BRL)
+hr-terminate-employee = Mettre fin au contrat
+hr-confirm-termination = Voulez-vous mettre fin au contrat de cette personne ?

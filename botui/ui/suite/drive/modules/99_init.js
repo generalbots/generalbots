@@ -204,6 +204,9 @@ async function init() {
     if (liveRoot && driveMountRoot === liveRoot) disposeDriveMount();
     var mount = beginDriveMount();
     if (!mount) return;
+    if (window.GBMailFollowup && typeof window.GBMailFollowup.onReady === "function") {
+        window.GBMailFollowup.onReady("drive", showMailFollowupReview);
+    }
     const content = mount.root.querySelector("#drive-content");
     if (content) showDriveListingLoading(content);
     currentTab = initialDriveTab();

@@ -198,8 +198,6 @@
         fillStageOptions(record.stage);
         if (record.contact_id) setField('xrm-contact-select', record.contact_id);
         if (record.account_id) setField('xrm-account-select', record.account_id);
-        var title = document.querySelector('#xrm-modal-content [data-form-title]');
-        if (title) title.textContent = t('action-edit', 'Edit') + ' ' + entity.charAt(0).toUpperCase() + entity.slice(1);
     }
 
     function openForm(entity, record) {

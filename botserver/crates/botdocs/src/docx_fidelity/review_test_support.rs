@@ -149,10 +149,33 @@ pub(super) fn synthetic_comment_parts() -> Vec<(&'static str, String)> {
 }
 
 pub(super) fn thread_parts() -> BTreeMap<String, Vec<u8>> {
-    synthetic_comment_parts()
+    let rels = relationships(&[
+        ("rId1", COMMENTS_REL, "comments.xml"),
+        (
+            "rId2",
+            "http://schemas.openxmlformats.org/officeDocument/2006/relationships/commentsExtended",
+            "commentsExtended.xml",
+        ),
+        (
+            "rId3",
+            "http://schemas.openxmlformats.org/officeDocument/2006/relationships/commentsIds",
+            "commentsIds.xml",
+        ),
+        (
+            "rId4",
+            "http://schemas.openxmlformats.org/officeDocument/2006/relationships/commentsExtensible",
+            "commentsExtensible.xml",
+        ),
+    ]);
+    let mut parts: BTreeMap<String, Vec<u8>> = synthetic_comment_parts()
         .into_iter()
         .map(|(name, content)| (name.to_string(), content.into_bytes()))
-        .collect()
+        .collect();
+    parts.insert(
+        "word/_rels/document.xml.rels".to_string(),
+        rels.into_bytes(),
+    );
+    parts
 }
 
 pub(super) fn thread_document() -> String {

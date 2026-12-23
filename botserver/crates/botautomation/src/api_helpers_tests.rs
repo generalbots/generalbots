@@ -228,3 +228,33 @@ fn schedule_row_exposes_tenant_and_owner_fields() {
         target(u(OWNER_A), Some(u(ORG_A)), Some(u(BRANCH_A)))
     );
 }
+
+/// Browser cookie sessions carry no JWT branch claim, but the middleware
+/// principal must still be able to trigger/list/cancel/stream its own runs.
+#[test]
+fn cookie_session_caller_falls_back_to_authenticated_user() {
+    let headers = axum::http::HeaderMap::new();
+    let user = botsecurity::auth::AuthenticatedUser::new(u(OWNER_A), "rodriguez".to_string())
+        .with_organization(u(ORG_A));
+    let resolved = caller_from_user(&headers, &user).expect("cookie caller");
+    assert_eq!(resolved.owner, u(OWNER_A));
+    assert_eq!(resolved.org, Some(u(ORG_A)));
+    assert!(!resolved.is_admin);
+    assert!(sse_authorized_for_user(&headers, "", Some(&user)));
+    assert!(is_owned_without_branch(
+        &resolved,
+        &target(u(OWNER_A), Some(u(ORG_A)), Some(u(BRANCH_A)))
+    ));
+    assert!(!is_owned_without_branch(
+        &resolved,
+        &target(u(OWNER_B), Some(u(ORG_A)), Some(u(BRANCH_A)))
+    ));
+}
+
+#[test]
+fn anonymous_cookie_principal_is_not_a_caller() {
+    let headers = axum::http::HeaderMap::new();
+    let user = botsecurity::auth::AuthenticatedUser::anonymous();
+    assert!(caller_from_user(&headers, &user).is_none());
+    assert!(!sse_authorized_for_user(&headers, "", Some(&user)));
+}

@@ -143,6 +143,37 @@ window.CampStudio.api = {
     return resp.json();
   },
 
+  async eml(id) {
+    const resp = await fetch(this.baseUrl + "/" + encodeURIComponent(id) + "/eml", {
+      headers: window.CampStudio.authHeaders(),
+    });
+    if (!resp.ok) throw campaignApiError("EML download failed: " + resp.status, resp.status);
+    return resp.blob();
+  },
+
+  async addRecipients(id, payload) {
+    const resp = await fetch(this.baseUrl + "/" + id + "/recipients", {
+      method: "POST",
+      headers: window.CampStudio.authHeaders({ "Content-Type": "application/json" }),
+      body: JSON.stringify(payload || {}),
+    });
+    if (!resp.ok) {
+      var data = await resp.json().catch(function () { return {}; });
+      throw campaignApiError(data.error || ("Could not add recipients: " + resp.status), resp.status);
+    }
+    return resp.json();
+  },
+
+  async control(id, action) {
+    const resp = await fetch(this.baseUrl + "/" + id + "/control/" + encodeURIComponent(action), {
+      method: "POST",
+      headers: window.CampStudio.authHeaders({ "Content-Type": "application/json" }),
+      body: "{}",
+    });
+    if (!resp.ok) throw campaignApiError("Control failed: " + resp.status, resp.status);
+    return resp.json();
+  },
+
   async listInstagram() {
     const response = await fetch(this.instagramUrl, { headers: window.CampStudio.authHeaders() });
     if (!response.ok) throw campaignApiError("Instagram campaigns unavailable", response.status);

@@ -11,6 +11,7 @@
   fileInput.multiple = true;
 
   function showFileChip(files) {
+    window.GBChatStagedFiles?.dismiss?.();
     var list = Array.prototype.slice.call(files || []);
     if (!list.length) {
       chip.style.display = "none";
@@ -22,6 +23,7 @@
     if (tooBig) {
       notify(gbT("chat-notify-file-too-large-max-25-mb", "File too large (max 25 MB): ") + tooBig.name, "warning");
       fileInput.value = "";
+      showFileChip([]);
       return;
     }
     var total = list.reduce(function (sum, file) { return sum + file.size; }, 0);
@@ -40,10 +42,17 @@
     showFileChip(fileInput.files);
   });
 
-  chip.addEventListener("click", function () {
+  function clearFiles() {
     fileInput.value = "";
-    chip.style.display = "none";
-    chip.textContent = "";
+    showFileChip([]);
+  }
+  chip.addEventListener("click", clearFiles);
+  ["gb:auth:login", "gb:auth:logout", "gb:session:cleared", "gb-chat-session-changed",
+    "gb-bot-changed", "gb-tab-focused", "pagehide"].forEach(function (name) {
+    window.addEventListener(name, clearFiles);
+  });
+  document.addEventListener("gb-window-close", function (event) {
+    if (event.detail?.id === "chat") clearFiles();
   });
 
   var chatArea = document.getElementById("chatContentWrapper") || document.getElementById("chat-app");
@@ -67,13 +76,10 @@
     });
   }
 
-  document.addEventListener("paste", function (e) {
-    if (
-      e.target &&
-      e.target.id !== "messageInput" &&
-      (e.target.tagName === "TEXTAREA" ||
-        (e.target.tagName === "INPUT" && e.target.type === "text"))
-    ) return;
+  var composer = fileInput.closest("#chatForm");
+  if (!composer) return;
+  composer.addEventListener("paste", function (e) {
+    if (e.defaultPrevented || e.target !== composer.querySelector("#messageInput")) return;
     var items = e.clipboardData && e.clipboardData.items;
     if (!items) return;
     var pasted = [];
@@ -105,34 +111,28 @@ window.getChatSessionInfo = function () {
 
 window.ChatSwitchBot = function (botName) {
   if (!botName) return Promise.resolve();
-  var headers = {};
-  var tok = null;
-  if (typeof window.getChatAccessToken === "function") {
-    tok = window.getChatAccessToken();
-  } else if (window.GBSecurity && window.GBSecurity.getToken) {
-    tok = window.GBSecurity.getToken();
-  } else {
-    try { tok = sessionStorage.getItem("gb-access-token"); } catch (e) { tok = null; }
-  }
-  if (tok) headers["Authorization"] = "Bearer " + tok;
-
-  return fetch("/api/auth?bot_name=" + encodeURIComponent(botName), { headers: headers })
-    .then(function (r) { return r.json(); })
+  var path = "/api/auth?bot_name=" + encodeURIComponent(botName);
+  var init = { credentials: "same-origin", mode: "same-origin", cache: "no-store" };
+  var request = window.GBSession?.fetch
+    ? window.GBSession.fetch(path, init) : fetch(path, init);
+  return request
+    .then(function (r) {
+      if (!r.ok) throw new Error("HTTP " + r.status);
+      return r.json();
+    })
     .then(function (auth) {
-      try {
-        if (ChatState.ws) {
-          ChatState.ws.onclose = null;
-          ChatState.ws.onerror = null;
-          ChatState.ws.onmessage = null;
-          ChatState.ws.close();
-        }
-      } catch (e) { window.gbLogError ? gbLogError(e, "ChatSwitchBot") : console.error("ChatSwitchBot", e); }
+      detachChatSocket();
 
       ChatState.reconnectAttempts = 0;
+      ChatState.chatAccountId = auth.is_authenticated || auth.status === "authenticated" ? auth.user_id : null;
       ChatState.currentUserId = auth.user_id;
       ChatState.currentSessionId = auth.session_id;
       ChatState.currentBotId = auth.bot_id || "default";
       ChatState.currentBotName = botName;
+      try {
+        var chatReadyRoot = document.getElementById("window-body-chat") || document.getElementById("chat-app");
+        if (chatReadyRoot && chatReadyRoot.dataset) chatReadyRoot.dataset.gbChatSessionReady = "1";
+      } catch (e) { /* marker is best-effort for stale handoff gating */ }
       try {
         localStorage.setItem("gb_chat_" + botName, JSON.stringify({ user_id: auth.user_id }));
         if (window.GBSessionIsolation &&
@@ -218,22 +218,13 @@ window.ChatSwitchBot = function (botName) {
 
   var HISTORY_PAGE_TURNS = 500;
 
-  function getSessionToken() {
-    if (typeof window.getChatAccessToken === "function") return window.getChatAccessToken();
-    if (window.GBSecurity && window.GBSecurity.getToken) return window.GBSecurity.getToken();
-    try { return sessionStorage.getItem("gb-access-token"); } catch (e) { return null; }
-  }
-
   function fetchSessionHistory(sessionId, offsetTurns) {
-    var headers = {};
-    var tok = getSessionToken();
-    if (tok) headers["Authorization"] = "Bearer " + tok;
-    var url = "/api/chat/history/sessions/" + encodeURIComponent(sessionId) +
-      "/messages?limit=" + HISTORY_PAGE_TURNS + "&offset=" + (offsetTurns || 0);
-    var grant = null;
-    try { grant = sessionStorage.getItem("gb-unlock:" + sessionId); } catch (e) { window.gbLogError ? gbLogError(e, "fetchSessionHistory") : console.error("fetchSessionHistory", e); }
-    if (grant) url += "&unlock_token=" + encodeURIComponent(grant);
-    return fetch(url, { headers: headers });
+    var query = "?limit=" + HISTORY_PAGE_TURNS + "&offset=" + (offsetTurns || 0);
+    var history = window.GBSidebarConvos;
+    if (history && history.readMessages) return history.readMessages(sessionId, query);
+    var path = "/api/chat/history/sessions/" + encodeURIComponent(sessionId) + "/messages" + query;
+    var init = { credentials: "same-origin", mode: "same-origin", cache: "no-store" };
+    return window.GBSession?.fetch ? window.GBSession.fetch(path, init) : fetch(path, init);
   }
 
   function renderHistoryMessages(messages, pane) {

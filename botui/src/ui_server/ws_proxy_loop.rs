@@ -9,6 +9,7 @@ use tokio_tungstenite::{
     tungstenite::{self, protocol::Message as TungsteniteMessage},
 };
 
+use super::proxy::redacted_proxy_target;
 use super::ws::{OptionalWsQuery, WsQuery};
 use crate::shared::AppState;
 
@@ -16,11 +17,11 @@ use crate::shared::AppState;
 pub(crate) async fn handle_ws_passthrough(client_socket: WebSocket, backend_url: String) {
     let backend_socket = match tokio_tungstenite::connect_async(&backend_url).await {
         Ok((socket, _)) => socket,
-        Err(e) => {
+        Err(_) => {
             // #3622 — app WS routes preserve the raw query (including a legacy
             // `?token=`), so the failure log must go through redaction.
-            let redacted = botsecurity_core::redaction::redact_secrets(&backend_url);
-            error!("Failed to connect to app WebSocket {redacted}: {e}");
+            let redacted = redacted_proxy_target(&backend_url);
+            error!("Failed to connect to app WebSocket {redacted}");
             return;
         }
     };
@@ -54,21 +55,21 @@ pub(crate) async fn handle_ws_passthrough(client_socket: WebSocket, backend_url:
     }
 }
 
-pub(crate) async fn handle_ws_proxy(client_socket: WebSocket, state: AppState, params: WsQuery) {
-    let bot_name = params.bot_name.unwrap_or_else(|| "default".to_string());
-    let backend_url = format!(
+fn chat_backend_url(base: &str, params: &WsQuery) -> String {
+    format!(
         "{}/ws?bot_name={}&session_id={}&user_id={}",
-        state
-            .client
-            .base_url()
-            .replace("https://", "wss://")
+        base.replace("https://", "wss://")
             .replace("http://", "ws://"),
-        bot_name,
-        params.session_id.as_deref().unwrap_or(""),
-        params.user_id.as_deref().unwrap_or(""),
-    );
+        encode_query_value(params.bot_name.as_deref().unwrap_or("default")),
+        encode_query_value(params.session_id.as_deref().unwrap_or("")),
+        encode_query_value(params.user_id.as_deref().unwrap_or("")),
+    )
+}
 
-    info!("Proxying WebSocket to: {backend_url}");
+pub(crate) async fn handle_ws_proxy(client_socket: WebSocket, state: AppState, params: WsQuery) {
+    let backend_url = chat_backend_url(state.client.base_url(), &params);
+
+    info!("Proxying chat WebSocket");
 
     let backend_socket = if backend_url.starts_with("wss://") {
         let mut tls_builder = native_tls::TlsConnector::builder();
@@ -88,16 +89,16 @@ pub(crate) async fn handle_ws_proxy(client_socket: WebSocket, state: AppState, p
         let connector = tokio_tungstenite::Connector::NativeTls(tls_connector);
         match connect_async_tls_with_config(&backend_url, None, false, Some(connector)).await {
             Ok((socket, _)) => socket,
-            Err(e) => {
-                error!("Failed to connect to backend WebSocket: {e}");
+            Err(_) => {
+                error!("Failed to connect to backend WebSocket");
                 return;
             }
         }
     } else {
         match tokio_tungstenite::connect_async(&backend_url).await {
             Ok((socket, _)) => socket,
-            Err(e) => {
-                error!("Failed to connect to backend WebSocket: {e}");
+            Err(_) => {
+                error!("Failed to connect to backend WebSocket");
                 return;
             }
         }
@@ -148,7 +149,36 @@ pub(crate) async fn handle_ws_proxy(client_socket: WebSocket, state: AppState, p
             }
         }
     }
-    info!("[WS_PROXY:{bot_name}] Proxy connection closed");
+    info!("[WS_PROXY] Proxy connection closed");
+}
+
+/// The backend accepts a Bearer header on both task-progress routes. Never
+/// put the browser session in a URL, even on the internal WebSocket hop.
+fn task_progress_request(
+    base: &str,
+    task_id: Option<&str>,
+    access_token: Option<&str>,
+) -> Option<tungstenite::handshake::client::Request> {
+    use tungstenite::{client::IntoClientRequest, http::header};
+
+    let mut target = format!(
+        "{}/ws/task-progress",
+        base.replace("https://", "wss://")
+            .replace("http://", "ws://")
+    );
+    if let Some(id) = task_id {
+        if matches!(id, "" | "." | "..") {
+            return None;
+        }
+        target.push('/');
+        target.push_str(&encode_query_value(id));
+    }
+    let mut request = target.into_client_request().ok()?;
+    let token = access_token.filter(|value| !value.trim().is_empty())?;
+    let mut bearer = header::HeaderValue::from_str(&format!("Bearer {token}")).ok()?;
+    bearer.set_sensitive(true);
+    request.headers_mut().insert(header::AUTHORIZATION, bearer);
+    Some(request)
 }
 
 pub(crate) async fn handle_task_progress_ws_proxy(
@@ -157,28 +187,18 @@ pub(crate) async fn handle_task_progress_ws_proxy(
     params: OptionalWsQuery,
     access_token: Option<String>,
 ) {
-    let mut backend_url = format!(
-        "{}/ws/task-progress",
-        state
-            .client
-            .base_url()
-            .replace("https://", "wss://")
-            .replace("http://", "ws://"),
-    );
+    let Some(request) = task_progress_request(
+        state.client.base_url(),
+        params.task_id.as_deref(),
+        access_token.as_deref(),
+    ) else {
+        warn!("Could not build authenticated task-progress request");
+        return;
+    };
 
-    if let Some(task_id) = &params.task_id {
-        backend_url = format!("{}/{}", backend_url, task_id);
-    }
-    if let Some(token) = access_token.as_deref() {
-        backend_url = format!("{}?access_token={}", backend_url, encode_query_value(token));
-    }
+    info!("Proxying task-progress WebSocket");
 
-    info!(
-        "Proxying task-progress WebSocket (task: {:?})",
-        params.task_id.as_deref().unwrap_or("-")
-    );
-
-    let backend_socket = if backend_url.starts_with("wss://") {
+    let backend_socket = if request.uri().scheme_str() == Some("wss") {
         let mut tls_builder = native_tls::TlsConnector::builder();
         let ca_path = botlib::security::ca_cert_path();
         if let Ok(pem) = std::fs::read(&ca_path) {
@@ -194,18 +214,18 @@ pub(crate) async fn handle_task_progress_ws_proxy(
             return;
         };
         let connector = tokio_tungstenite::Connector::NativeTls(tls_connector);
-        match connect_async_tls_with_config(&backend_url, None, false, Some(connector)).await {
+        match connect_async_tls_with_config(request, None, false, Some(connector)).await {
             Ok((socket, _)) => socket,
-            Err(e) => {
-                error!("Failed to connect to backend task-progress WebSocket: {e}");
+            Err(_) => {
+                error!("Failed to connect to backend task-progress WebSocket");
                 return;
             }
         }
     } else {
-        match tokio_tungstenite::connect_async(&backend_url).await {
+        match tokio_tungstenite::connect_async(request).await {
             Ok((socket, _)) => socket,
-            Err(e) => {
-                error!("Failed to connect to backend task-progress WebSocket: {e}");
+            Err(_) => {
+                error!("Failed to connect to backend task-progress WebSocket");
                 return;
             }
         }
@@ -265,8 +285,8 @@ pub(crate) async fn handle_task_progress_ws_proxy(
                     }
                     match client_tx.send(AxumMessage::Text(text)).await {
                         Ok(()) => if is_manifest {},
-                        Err(e) => {
-                            error!("[WS_PROXY] Failed to send message to client: {:?}", e);
+                        Err(_) => {
+                            error!("[WS_PROXY] Failed to send message to client");
                             break;
                         }
                     }
@@ -298,10 +318,7 @@ pub(crate) async fn handle_task_progress_ws_proxy(
     }
 }
 
-/// Percent-encode a query-string value (RFC 3986 unreserved characters stay).
-///
-/// The forwarded session token can contain `+`, `/` and `=`, which would be
-/// reinterpreted by the backend's query parser if appended verbatim.
+/// Encode a query value or one path segment, keeping RFC 3986 unreserved bytes.
 fn encode_query_value(value: &str) -> String {
     let mut encoded = String::with_capacity(value.len());
     for byte in value.bytes() {
@@ -313,4 +330,68 @@ fn encode_query_value(value: &str) -> String {
         }
     }
     encoded
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn progress_handshake_keeps_credentials_in_a_sensitive_header() -> Result<(), &'static str> {
+        let request = task_progress_request("https://backend", Some("a/b?c"), Some("sample+/="))
+            .ok_or("handshake missing")?;
+        assert_eq!(request.uri().scheme_str(), Some("wss"));
+        assert_eq!(request.uri().path(), "/ws/task-progress/a%2Fb%3Fc");
+        assert!(request.uri().query().is_none());
+        let header = request.headers().get("authorization").ok_or("no bearer")?;
+        assert!(header.is_sensitive());
+        assert_eq!(header, "Bearer sample+/=");
+        assert!(!format!("{request:?}").contains("sample+/="));
+        let all = task_progress_request("http://backend", None, Some("sample"))
+            .ok_or("missing unfiltered handshake")?;
+        assert_eq!(all.uri().to_string(), "ws://backend/ws/task-progress");
+        Ok(())
+    }
+
+    #[test]
+    fn progress_handshake_rejects_missing_or_malformed_credentials_and_dot_segments() {
+        for token in [None, Some(" "), Some("sample\r\ninvalid")] {
+            assert!(task_progress_request("http://backend", None, token).is_none());
+        }
+        for id in ["", ".", ".."] {
+            assert!(task_progress_request("http://backend", Some(id), Some("abc")).is_none());
+        }
+    }
+
+    #[test]
+    fn chat_url_round_trips_three_independent_fields() -> Result<(), url::ParseError> {
+        let params = WsQuery {
+            bot_name: Some("São + team&name".into()),
+            session_id: Some("abc=1&more=2#tail".into()),
+            user_id: Some("user+tag%40example".into()),
+        };
+        let url = url::Url::parse(&chat_backend_url("https://backend", &params))?;
+        assert_eq!(url.scheme(), "wss");
+        assert_eq!(url.path(), "/ws");
+        assert!(url.fragment().is_none());
+        let pairs: Vec<_> = url.query_pairs().collect();
+        assert_eq!(pairs.len(), 3);
+        assert_eq!(pairs[0].1, "São + team&name");
+        assert_eq!(pairs[1].1, "abc=1&more=2#tail");
+        assert_eq!(pairs[2].1, "user+tag%40example");
+        Ok(())
+    }
+
+    #[test]
+    fn chat_url_retains_defaults_without_identifiers() {
+        let params = WsQuery {
+            bot_name: None,
+            session_id: None,
+            user_id: None,
+        };
+        assert_eq!(
+            chat_backend_url("http://backend", &params),
+            "ws://backend/ws?bot_name=default&session_id=&user_id="
+        );
+    }
 }

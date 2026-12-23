@@ -35,7 +35,7 @@
 /* Properties Panel */
 .designer-container .magic-panel,
 .designer-container .properties-panel{
-    grid-area: 2 / 3;
+    grid-area: var(--designer-inspector, 2 / 3);
 }
 
 .designer-container .magic-panel{

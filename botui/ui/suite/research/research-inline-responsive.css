@@ -166,7 +166,11 @@
     border-left: 0;
 }
 
-#research-app { position: relative; min-height: 0; }
+#research-app { position: relative; min-height: 0; height: 100%; }
+#research-app .research-main { min-width: 0; min-height: 0; }
+#research-app .search-input-wrapper textarea { min-width: 0; }
+#research-app .answer-actions { flex-wrap: wrap; }
+#research-app .suggestions-panel { box-sizing: border-box; }
 #research-app .search-options { flex-wrap: wrap; gap: 8px; }
 #research-app .sources-list[hidden] { display: none; }
 #research-app .source-card, #research-app .source-detail-card {
@@ -176,4 +180,69 @@
 @media (max-width: 1024px) {
     #research-app .sources-panel { top: 0; max-width: 100%; }
 }
-@media (min-width: 769px) { #research-menu { display: none; } }
+#research-app #research-menu { display: none; }
+
+@container research-shell (max-width: 768px) {
+    #research-app .research-main {
+        overflow-y: auto;
+        overflow-wrap: anywhere;
+        padding-bottom: env(safe-area-inset-bottom, 0px);
+    }
+    #research-app .research-main > :is(.search-header, .suggestions-panel, .results-container) {
+        flex: none;
+        min-width: 0;
+        max-width: 100%;
+        box-sizing: border-box;
+        overflow: visible;
+    }
+    #research-app .results-container { padding: var(--id-space-3); }
+    #research-app .suggestions-panel:not(.hidden) + .results-container:not(:has(*)) { padding: 0; }
+    #research-app :is(.suggestion-cards, .sources-preview-list) {
+        grid-template-columns: minmax(0, 1fr);
+    }
+    #research-app .answer-content :is(pre, table) {
+        display: block;
+        box-sizing: border-box;
+        max-width: 100%;
+        overflow-x: auto;
+        overscroll-behavior-x: contain;
+    }
+    #research-app .answer-content img { max-width: 100%; height: auto; }
+    #research-app :is(.search-btn, .option-toggle, .answer-actions button) {
+        min-height: 44px;
+        max-width: 100%;
+        white-space: normal;
+    }
+}
+
+#research-app :is(#research-menu, #research-show-sources) {
+    min-height: 44px;
+    border: var(--id-stroke) solid var(--id-line);
+    border-radius: var(--id-radius-control);
+    background: var(--id-surface-solid);
+    padding-inline: var(--id-space-3);
+    color: var(--id-accent-text);
+    cursor: pointer;
+}
+#research-app:has(.sources-panel:not(.hidden)) #research-show-sources { display: none; }
+#research-app :is(#research-menu, #research-show-sources):focus-visible { box-shadow: var(--id-focus); }
+
+@container research-shell (max-width: 768px) {
+    #research-app #research-menu { display: inline-flex; align-items: center; }
+    #research-app .research-sidebar {
+        visibility: hidden;
+        box-sizing: border-box;
+        overscroll-behavior-y: contain;
+        overflow-wrap: anywhere;
+    }
+    #research-app .research-sidebar.open { visibility: visible; }
+    #research-app .research-sidebar > * { flex: none; }
+    #research-app .research-sidebar .sidebar-header {
+        position: sticky;
+        top: 0;
+        background: var(--id-surface-solid);
+        z-index: 1;
+    }
+    #research-app .research-sidebar button { min-height: 44px; }
+    #research-app #toggle-research-sidebar { min-width: 44px; }
+}

@@ -79,7 +79,7 @@ where
         move |request: Request<Body>, next: Next| {
             let config = config.clone();
             async move {
-                let mut response = next.run(request).await;
+                let mut response = next.run(strict::protect_request(request)).await;
                 apply_security_headers(&mut response, &config);
                 response
             }

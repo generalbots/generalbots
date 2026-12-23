@@ -169,23 +169,30 @@
         if (exportBtn && exportBtn.dataset.bound !== "1") {
             exportBtn.dataset.bound = "1";
             exportBtn.addEventListener("click", function () {
-                fetch(MM.base + "/" + MM.state.roomId + "/export", {
-                    headers: MM.authHeaders(), credentials: "same-origin"
-                })
+                var active = MM.composerKey();
+                var roomId = MM.state.roomId;
+                if (!roomId) return;
+                MM.request(MM.base + "/" + encodeURIComponent(roomId) + "/export")
                     .then(function (response) {
                         if (!response.ok) throw new Error("export failed");
                         return response.blob();
                     })
                     .then(function (blob) {
+                        if (active !== MM.composerKey() || !exportBtn.isConnected) return;
                         var url = URL.createObjectURL(blob);
-                        var link = document.createElement("a");
-                        link.href = url;
-                        link.download = "meet-room-" + MM.state.roomId + ".json";
-                        link.click();
-                        URL.revokeObjectURL(url);
-                        status(t("meet-msg-exported", "Export prepared and audited"));
+                        try {
+                            var link = document.createElement("a");
+                            link.href = url;
+                            link.download = "meet-room-" + roomId + ".json";
+                            link.click();
+                            status(t("meet-msg-exported", "Export prepared and audited"));
+                        } finally {
+                            setTimeout(function () { URL.revokeObjectURL(url); }, 1000);
+                        }
                     })
-                    .catch(function (error) { status(MM.errorText(error)); });
+                    .catch(function (error) {
+                        if (active === MM.composerKey()) status(MM.errorText(error));
+                    });
             });
         }
         var loadReports = document.getElementById("mm-gov-reports-load");

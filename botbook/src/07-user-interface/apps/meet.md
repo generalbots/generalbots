@@ -35,12 +35,24 @@ Meet is the video conferencing app in General Bots Suite. Host video calls, shar
 |---------|-------------|
 | **Screen Sharing** | Share your entire screen or specific window |
 | **Recording** | Record meetings for later review |
-| **Chat** | Send messages during the meeting. A message clears from the composer after it is acknowledged. New drafts and attachments stay with their room, channel or thread when you switch conversations. |
+| **Chat** | Send messages and keep separate text drafts for rooms, channels and threads. |
 | **Reactions** | Quick emoji reactions |
 | **Raise Hand** | Queue to speak |
 | **Breakout Rooms** | Split into smaller groups |
 | **AI Notes** | Automatic meeting notes |
 | **Transcription** | Live captions |
+
+### Drafts and attachments
+
+Meet saves unsent text in this browser when it can identify your account and workspace. Drafts expire seven days after the last edit by default. Meet skips older drafts that have no account or workspace information.
+
+Switching rooms or channels clears the pending file selection. Attach the file again in the conversation where you want to send it. If you type while a message is being sent, the new draft stays in the composer when the server confirms the earlier message.
+
+### Leaving a call and viewing recordings
+
+Signing out ends the call and stops camera previews and screen sharing. If a browser permission prompt stays open after you leave, granting access there will not restart the call.
+
+Recording links omit sign-in credentials. With cookie authentication, playback can start while the video loads. If your host uses a bearer token, Meet downloads the recording into browser memory before playback. Large recordings can take longer to start.
 
 ### Layouts
 

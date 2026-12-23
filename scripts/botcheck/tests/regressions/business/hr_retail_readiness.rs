@@ -256,8 +256,21 @@ fn retail_tables_have_scroll_regions_and_stay_inside_their_pane() {
     );
     require(
         &css,
-        ".retail-header{flex-wrap:wrap;gap:8px;padding:10px 12px;max-height:34%;overflow-y:auto}",
-        "header cannot consume the full phone height",
+        ".retail-header{flex-wrap:wrap;gap:8px;padding:10px 12px}",
+        "compact header wraps without a nested vertical scroller",
+    );
+    require(
+        &html,
+        "<div class=\"retail-content\">\n        <header class=\"retail-header\">",
+        "the header scrolls with Retail panels in short windows",
+    );
+    assert!(
+        !css.lines().any(|line| {
+            let rule = line.trim_start();
+            (rule.starts_with(".retail-header{") || rule.starts_with(".retail-stats{"))
+                && rule.contains("max-height:")
+        }),
+        "filters and metrics must grow with their content"
     );
     require(
         &css,

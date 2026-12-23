@@ -1,52 +1,16 @@
 use super::*;
+use super::prompts::{
+    build_generation_prompt_with_context, build_personalization_prompt_with_context,
+};
 use axum::http::HeaderMap;
-
-pub(super) fn build_generation_prompt(req: &ContentGenerationRequest) -> String {
-    let tone = req.tone.as_deref().unwrap_or(DEFAULT_TONE);
-    let length = req.length.as_deref().unwrap_or(DEFAULT_LENGTH);
-
-    format!(
-        "You are a marketing expert. Create {length} marketing content for {channel} channel.\n\
-         Goal: {goal}\nAudience: {audience}\nTone: {tone}\n\n\
-         Generate: 1. Subject line (if email) 2. Body content 3. CTA 4. 2 variations with different tones.\n\
-         Respond in JSON: {{\"subject\":\"...\",\"body\":\"...\",\"cta\":\"...\",\
-         \"variations\":[{{\"name\":\"friendly\",\"body\":\"...\",\"tone\":\"friendly\"}},\
-         {{\"name\":\"urgent\",\"body\":\"...\",\"tone\":\"urgent\"}}]}}",
-        length = length, channel = req.channel, goal = req.goal,
-        audience = req.audience_description, tone = tone
-    )
-}
-
-pub(super) fn build_personalization_prompt(
-    contact: &ContactInfo,
-    template: &str,
-    context: &serde_json::Value,
-) -> String {
-    let context_str = if context.is_null() {
-        String::new()
-    } else {
-        format!("\nAdditional context: {}", context)
-    };
-
-    let first_name = contact.first_name.as_deref().unwrap_or("there");
-    let last_name = contact.last_name.as_deref().unwrap_or("");
-    let email = contact.email.as_deref().unwrap_or("");
-    let phone = contact.phone.as_deref().unwrap_or("");
-    let company = contact.company.as_deref().unwrap_or("");
-
-    format!(
-        "Personalize this marketing message for: {} {} ({}, {}, {}){}\n\nTemplate:\n{}",
-        first_name, last_name, email, phone, company, context_str, template
-    )
-}
 
 #[derive(Debug, Clone)]
 pub(super) struct ContactInfo {
-    first_name: Option<String>,
-    last_name: Option<String>,
-    email: Option<String>,
-    phone: Option<String>,
-    company: Option<String>,
+    pub(super) first_name: Option<String>,
+    pub(super) last_name: Option<String>,
+    pub(super) email: Option<String>,
+    pub(super) phone: Option<String>,
+    pub(super) company: Option<String>,
 }
 
 pub(super) fn get_llm_config(
@@ -59,14 +23,48 @@ pub(super) fn get_llm_config(
     Ok((llm_url, llm_model, llm_key))
 }
 
+/// #4539 — bounded bot prompt/skill context for campaign generation. A failed
+/// lookup is logged and reported through `notes`; generation still proceeds.
+fn campaign_context(
+    state: &Arc<AppState>,
+    bot_id: Uuid,
+    query: &str,
+    skill_ref: Option<&str>,
+) -> botlib::bot_context::BotPromptContext {
+    match state.conn.get() {
+        Ok(mut conn) => botlib::bot_context::load_for_bot(
+            &mut conn,
+            bot_id,
+            &botlib::work_path::get_work_path(),
+            query,
+            skill_ref,
+        ),
+        Err(error) => {
+            let mut context = botlib::bot_context::BotPromptContext::default();
+            context
+                .notes
+                .push(format!("bot context skipped: db pool unavailable: {error}"));
+            context
+        }
+    }
+}
+
 pub async fn generate_campaign_content(
     state: &Arc<AppState>,
     bot_id: Uuid,
     req: ContentGenerationRequest,
 ) -> Result<ContentGenerationResult, String> {
     let (_llm_url, llm_model, llm_key) = get_llm_config(state, bot_id)?;
+    let query = format!(
+        "{} {} {}",
+        req.channel, req.goal, req.audience_description
+    );
+    let context = campaign_context(state, bot_id, &query, req.skill_ref.as_deref());
+    for note in &context.notes {
+        log::warn!("Campaign AI context: {note}");
+    }
 
-    let prompt = build_generation_prompt(&req);
+    let prompt = build_generation_prompt_with_context(&req, &context.render_for_prompt());
     let config = serde_json::json!({
         "temperature": 0.7,
         "max_tokens": 2000,
@@ -197,7 +195,16 @@ pub async fn personalize_content(
     };
 
     let context = req.context.unwrap_or(serde_json::Value::Null);
-    let prompt = build_personalization_prompt(&contact_info, &req.template, &context);
+    let bot_context = campaign_context(state, bot_id, &req.template, None);
+    for note in &bot_context.notes {
+        log::warn!("Campaign personalization context: {note}");
+    }
+    let prompt = build_personalization_prompt_with_context(
+        &contact_info,
+        &req.template,
+        &context,
+        &bot_context.render_for_prompt(),
+    );
 
     let (_llm_url, llm_model, llm_key) = get_llm_config(state, bot_id)?;
 
@@ -326,13 +333,18 @@ pub struct GenerateContentRequest {
     pub template_variables: Option<serde_json::Value>,
     pub tone: Option<String>,
     pub length: Option<String>,
+    /// Optional installed skill id/name (also accepts `playbook`/`skill`).
+    #[serde(default, alias = "playbook", alias = "skill")]
+    pub skill_ref: Option<String>,
 }
 
 pub async fn generate_content_api(
     State(state): State<Arc<AppState>>,
     Json(req): Json<GenerateContentRequest>,
 ) -> Result<Json<ContentGenerationResult>, (StatusCode, String)> {
-    let bot_id = Uuid::nil();
+    // #4539 — use the resolved default bot so PROMPT.md and bot_skills are
+    // loaded for the same bot the campaign belongs to, not the nil UUID.
+    let (_, _, bot_id) = state.get_scope();
 
     let internal_req = ContentGenerationRequest {
         channel: req.channel,
@@ -341,6 +353,7 @@ pub async fn generate_content_api(
         template_variables: req.template_variables,
         tone: req.tone,
         length: req.length,
+        skill_ref: req.skill_ref,
     };
 
     generate_campaign_content(&state, bot_id, internal_req).await
@@ -424,26 +437,5 @@ pub async fn generate_studio_image(
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-    #[test]
-    fn verified_caller_claims_win() {
-        let (org, branch) = (Uuid::new_v4(), Uuid::new_v4());
-        let got = resolve_scope(Some(org), Some(branch), Uuid::nil(), Uuid::nil());
-        assert_eq!(got, (org, branch));
-    }
-
-    #[test]
-    fn nil_and_missing_claims_fall_back_to_default() {
-        let default = (Uuid::new_v4(), Uuid::new_v4());
-        let resolved = |o, b| resolve_scope(o, b, default.0, default.1);
-        assert_eq!(resolved(None, None), default);
-        assert_eq!(resolved(Some(Uuid::nil()), Some(Uuid::nil())), default);
-    }
-    #[test]
-    fn each_component_falls_back_independently() {
-        let (org, branch) = (Uuid::new_v4(), Uuid::new_v4());
-        assert_eq!(resolve_scope(Some(org), None, Uuid::nil(), branch), (org, branch));
-        assert_eq!(resolve_scope(None, Some(branch), org, Uuid::nil()), (org, branch));
-    }
-}
+#[path = "body_tests.rs"]
+mod tests;

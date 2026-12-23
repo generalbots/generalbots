@@ -40,6 +40,10 @@ run as a step of `malware-clamav` in **both** manifests and fails if either host
 loses the ClamAV/EICAR upload check, if a `github.server_url` skip appears, if
 the Docs/Sheets/Slides corpora drift apart, or if secrets / boteval creep in.
 
+`security-cadence.yml` in both directories is the weekly `cargo audit` mirror
+for the Security Maintenance Cadence. It uses the same pinned RustSec advisory
+DB commit and accepted-risk ignores as the continuous gates.
+
 ## Why `ubuntu-latest` is not mapped to the `gbo` runner
 
 Changing `runs-on` to `gbo` in `.github/workflows` looks like the obvious fix

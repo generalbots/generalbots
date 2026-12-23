@@ -240,12 +240,24 @@ fn unrelated_attachment_survives_off_room_ack() {
 fn rooms_and_send_modules_bind_drafts_to_origin_room() -> Result<(), String> {
     let send = suite("meet/modules/72a_send.js")?;
     let rooms = suite("meet/modules/71_rooms.js")?;
+    let state = suite("meet/modules/70_state.js")?;
+    require_text(&state, "if (!user || !scope || !roomId)", "only verified scopes persist drafts")?;
+    require_text(&state, "window.GBOfflineDraft?.save(key, text)", "use expiring workspace drafts")?;
+    require_text(&state, "gb:session:cleared", "discard loaded conversations on logout")?;
     let threads = suite("meet/modules/73_threads.js")?;
     require_text(&send, "var roomId = MM.state.roomId;", "send captures origin room")?;
+    require_text(&send, "active !== MM.composerKey()", "stop uploads after a recipient change")?;
+    require_text(&send, "threadRoot ? [] : MM.state.pendingAttachments.slice()", "thread replies exclude main files")?;
+    require_text(&rooms, "MM.clearStagedFiles()", "release attachments on room switch")?;
     require_text(&send, "if (roomId !== MM.state.roomId) return null;", "off-room ack skips reload")?;
     require_text(&send, "lastFailedSend.payload.client_message_id", "retry reuses client id")?;
+    require_text(&send, "lastFailedSend.payload.channel_id === channel", "retry stays in the original channel")?;
+    require_text(&send, "MM.clearDraft(roomId, draftThread, channel)", "ack clears only the submitted draft")?;
+    require_text(&state, "roomId, channel || null, threadRoot || null", "keep channel drafts distinct")?;
     require_text(&rooms, "saveComposerDrafts", "room switch saves outgoing composer")?;
     require_text(&rooms, "restoreComposerDraft", "room switch restores destination draft")?;
     require_text(&threads, "MM.loadDraft(MM.state.roomId, MM.state.threadRoot)", "thread restores its own draft")?;
+    require_text(&threads, "thread !== MM.state.threadRoot", "late loads stay in the original thread")?;
+    require_text(&rooms, "if (room !== MM.state.roomId) return []", "do not import members from a former room")?;
     Ok(())
 }

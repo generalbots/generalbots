@@ -150,6 +150,203 @@
     });
   };
 
+  var CUSTOM_STYLE_KEY = "gb-docs-table-custom-styles";
+
+  UI.customStyles = function () {
+    try {
+      var raw = window.localStorage ? window.localStorage.getItem(CUSTOM_STYLE_KEY) : null;
+      var list = raw ? JSON.parse(raw) : [];
+      return Array.isArray(list) ? list.filter(function (item) { return item && item.name; }).slice(0, 12) : [];
+    } catch (error) { return []; }
+  };
+  UI.saveCustomStyles = function (list) {
+    try {
+      if (window.localStorage) window.localStorage.setItem(CUSTOM_STYLE_KEY, JSON.stringify((list || []).slice(0, 12)));
+    } catch (error) { /* storage unavailable */ }
+  };
+  UI.applyCustomStyleVars = function (table, style) {
+    if (!table || !style || !table.setAttribute) return;
+    var raw = String(table.getAttribute("style") || "");
+    var keep = raw.split(";").map(function (d) { return d.trim(); }).filter(function (d) { return d && !/^--gb-dtbl-custom-/.test(d); });
+    if (style.headerBg) keep.push("--gb-dtbl-custom-head-bg:" + style.headerBg);
+    if (style.headerColor) keep.push("--gb-dtbl-custom-head-color:" + style.headerColor);
+    if (style.bodyBg) keep.push("--gb-dtbl-custom-body-bg:" + style.bodyBg);
+    if (style.borderColor) keep.push("--gb-dtbl-custom-border:" + style.borderColor);
+    if (style.borderWidth) keep.push("--gb-dtbl-custom-border-width:" + Math.max(1, Math.min(12, parseInt(style.borderWidth, 10) || 1)) + "px");
+    if (keep.length) table.setAttribute("style", keep.join(";")); else table.removeAttribute("style");
+  };
+  UI.openCustomStyleDialog = function () {
+    var closeDialog = UI.openDialog({
+      titleKey: "docs-tables-custom-style", titleFallback: "Custom table style",
+      applyKey: "docs-tables-save-style", applyFallback: "Save style",
+      render: function (body) {
+        var name = UI.field("text", "docs-tables-style-name", "Style name", "gb-dtbl-custom-name");
+        name.input.value = "Custom " + (UI.customStyles().length + 1);
+        var headBg = UI.field("color", "docs-tables-header-fill", "Header fill", "gb-dtbl-custom-head-bg");
+        headBg.input.value = "#24292f";
+        var headInk = UI.field("color", "docs-tables-header-text", "Header text", "gb-dtbl-custom-head-color");
+        headInk.input.value = "#ffffff";
+        var bodyBg = UI.field("color", "docs-tables-body-fill", "Cell fill", "gb-dtbl-custom-body-bg");
+        bodyBg.input.value = "#ffffff";
+        var border = UI.field("color", "docs-tables-line-color", "Line color", "gb-dtbl-custom-border");
+        border.input.value = "#94a3b8";
+        var width = UI.field("number", "docs-tables-line-width", "Line width", "gb-dtbl-custom-border-width");
+        width.input.min = "1"; width.input.max = "12"; width.input.value = "1";
+        [name, headBg, headInk, bodyBg, border, width].forEach(function (field) { body.appendChild(field.wrap); });
+      },
+      onApply: function (body, close) {
+        var name = String(body.querySelector("#gb-dtbl-custom-name").value || "").trim();
+        if (!name) name = "Custom " + (UI.customStyles().length + 1);
+        var style = {
+          name: name.slice(0, 48),
+          headerBg: body.querySelector("#gb-dtbl-custom-head-bg").value,
+          headerColor: body.querySelector("#gb-dtbl-custom-head-color").value,
+          bodyBg: body.querySelector("#gb-dtbl-custom-body-bg").value,
+          borderColor: body.querySelector("#gb-dtbl-custom-border").value,
+          borderWidth: body.querySelector("#gb-dtbl-custom-border-width").value
+        };
+        var list = UI.customStyles().filter(function (item) { return item.name !== style.name; });
+        list.unshift(style);
+        UI.saveCustomStyles(list);
+        close();
+        var table = NS.activeTable && NS.activeTable();
+        if (table && NS.ops && NS.ops.applyStyle) {
+          NS.ops.applyStyle("custom");
+          var current = NS.activeTable && NS.activeTable();
+          if (current) {
+            UI.applyCustomStyleVars(current, style);
+            if (typeof NS.commitTable === "function") {
+              NS.commitTable(current, function (clone) { UI.applyCustomStyleVars(clone, style); });
+            } else if (window.DocsTablesUI && DocsTablesUI.refresh) DocsTablesUI.refresh(current);
+          }
+        }
+      }
+    });
+    return closeDialog;
+  };
+
+  UI.openFillDialog = function () {
+    var closeDialog = UI.openDialog({
+      titleKey: "docs-tables-cell-fill", titleFallback: "Cell fill",
+      render: function (body) {
+        var color = UI.field("color", "docs-tables-fill-color", "Fill color", "gb-dtbl-fill-color");
+        color.input.value = "#fde68a";
+        body.appendChild(color.wrap);
+        var clear = UI.el("button", "gb-dtbl-style-option");
+        clear.setAttribute("type", "button");
+        clear.setAttribute("data-docs-table-fill", "clear");
+        clear.textContent = NS.tr("docs-tables-fill-clear", "Clear fill");
+        clear.addEventListener("click", function () { closeDialog(); if (NS.ops && NS.ops.setCellFill) NS.ops.setCellFill(""); });
+        body.appendChild(clear);
+      },
+      onApply: function (body, close) {
+        var color = body.querySelector("#gb-dtbl-fill-color").value;
+        close();
+        if (NS.ops && NS.ops.setCellFill) NS.ops.setCellFill(color);
+      }
+    });
+    return closeDialog;
+  };
+
+  UI.openBorderDialog = function () {
+    var closeDialog = UI.openDialog({
+      titleKey: "docs-tables-border-options", titleFallback: "Borders and lines",
+      applyKey: "docs-tables-apply", applyFallback: "Apply",
+      render: function (body) {
+        var color = UI.field("color", "docs-tables-line-color", "Line color", "gb-dtbl-border-color");
+        color.input.value = "#64748b";
+        var width = UI.field("number", "docs-tables-line-width", "Line width", "gb-dtbl-border-width");
+        width.input.min = "1"; width.input.max = "12"; width.input.value = "1";
+        var styleWrap = UI.el("label");
+        styleWrap.appendChild(UI.el("span"));
+        var styleSelect = document.createElement("select");
+        styleSelect.id = "gb-dtbl-border-style";
+        [["solid", "Solid"], ["dashed", "Dashed"], ["dotted", "Dotted"], ["double", "Double"]].forEach(function (spec) {
+          var option = document.createElement("option");
+          option.value = spec[0];
+          option.textContent = spec[1];
+          styleSelect.appendChild(option);
+        });
+        styleWrap.appendChild(styleSelect);
+        body.appendChild(color.wrap);
+        body.appendChild(width.wrap);
+        body.appendChild(styleWrap);
+        var legend = UI.el("div", "gb-dtbl-edge-options");
+        [["outer", "Outer edges"], ["inner", "Inner edges"], ["top", "Top"], ["right", "Right"], ["bottom", "Bottom"], ["left", "Left"]].forEach(function (spec) {
+          var label = UI.el("label");
+          var input = document.createElement("input");
+          input.type = "checkbox";
+          input.setAttribute("data-docs-table-edge", spec[0]);
+          input.checked = spec[0] === "outer" || spec[0] === "inner";
+          label.appendChild(input);
+          label.appendChild(document.createTextNode(" " + NS.tr("docs-tables-edge-" + spec[0], spec[1])));
+          legend.appendChild(label);
+        });
+        body.appendChild(legend);
+        var hint = UI.el("p", "gb-dtbl-hint");
+        hint.textContent = NS.tr("docs-tables-mixed-hint", "A multi-cell selection updates every selected cell; mixed borders stay marked until applied.");
+        body.appendChild(hint);
+      },
+      onApply: function (body, close) {
+        var edges = Array.prototype.map.call(body.querySelectorAll("[data-docs-table-edge]:checked"), function (node) { return node.getAttribute("data-docs-table-edge"); });
+        var options = {
+          color: body.querySelector("#gb-dtbl-border-color").value,
+          width: body.querySelector("#gb-dtbl-border-width").value,
+          style: body.querySelector("#gb-dtbl-border-style").value,
+          edges: edges
+        };
+        close();
+        if (NS.ops && NS.ops.setBorders) NS.ops.setBorders(options);
+      }
+    });
+    return closeDialog;
+  };
+
+  UI.openRegionsDialog = function () {
+    var table = NS.activeTable && NS.activeTable();
+    var design = table && NS.resolveDesign ? NS.resolveDesign(table) : {};
+    var closeDialog = UI.openDialog({
+      titleKey: "docs-tables-regions", titleFallback: "Table regions",
+      render: function (body) {
+        var legend = UI.el("div", "gb-dtbl-edge-options");
+        var regionKeys = {
+          totalRow: "total-row",
+          firstCol: "first-col",
+          lastCol: "last-col",
+          bandCols: "band-cols",
+          bandRows: "band-rows"
+        };
+        [
+          ["totalRow", "data-docs-tbl-total-row", "Total row"],
+          ["firstCol", "data-docs-tbl-first-col", "First column"],
+          ["lastCol", "data-docs-tbl-last-col", "Last column"],
+          ["bandCols", "data-docs-tbl-col-banded", "Column bands"],
+          ["bandRows", "data-docs-tbl-banded", "Row bands"]
+        ].forEach(function (spec) {
+          var label = UI.el("label");
+          var input = document.createElement("input");
+          input.type = "checkbox";
+          input.setAttribute("data-docs-table-region", spec[0]);
+          var active = spec[0] === "bandRows" ? !!design.banded : !!(table && table.getAttribute && table.getAttribute(spec[1]) === "1");
+          input.checked = active;
+          label.appendChild(input);
+          label.appendChild(document.createTextNode(" " + NS.tr("docs-tables-region-" + regionKeys[spec[0]], spec[2])));
+          legend.appendChild(label);
+        });
+        body.appendChild(legend);
+      },
+      onApply: function (body, close) {
+        var options = {};
+        Array.prototype.forEach.call(body.querySelectorAll("[data-docs-table-region]"), function (node) {
+          options[node.getAttribute("data-docs-table-region")] = node.checked;
+        });
+        close();
+        if (NS.ops && NS.ops.setRegions) NS.ops.setRegions(options);
+      }
+    });
+    return closeDialog;
+  };
+
   UI.openStylePicker = function () {
     var styles = [
       ["plain", "docs-tables-style-plain", "Plain"],
@@ -157,7 +354,12 @@
       ["banded", "docs-tables-style-banded", "Banded rows"],
       ["accent", "docs-tables-style-accent", "Accent"],
       ["minimal", "docs-tables-style-minimal", "Minimal"],
+      ["light", "docs-tables-style-light", "Light"],
+      ["medium", "docs-tables-style-medium", "Medium"],
+      ["dark", "docs-tables-style-dark", "Dark"],
     ];
+    var customStyles = UI.customStyles();
+    if (customStyles.length) styles.push(["custom", "docs-tables-style-custom", customStyles[0].name || "Custom"]);
     var table = NS.activeTable ? NS.activeTable() : null;
     var current = table && NS.resolveDesign ? NS.resolveDesign(table).style : "";
     var snapshot = table ? {
@@ -234,10 +436,67 @@
             committed = true;
             closeDialog();
             if (NS.ops && NS.ops.applyStyle) NS.ops.applyStyle(key);
+            if (key === "custom") {
+              var chosen = UI.customStyles().filter(function (item) { return item.name === (customStyles[0] && customStyles[0].name); })[0] || customStyles[0];
+              var active = NS.activeTable && NS.activeTable();
+              if (active && chosen) {
+                UI.applyCustomStyleVars(active, chosen);
+                if (typeof NS.commitTable === "function") {
+                  NS.commitTable(active, function (clone) { UI.applyCustomStyleVars(clone, chosen); });
+                }
+              }
+            }
           });
           grid.appendChild(styleButton);
         });
         body.appendChild(grid);
+        var recent = typeof UI.recentStyles === "function" ? UI.recentStyles() : [];
+        if (recent.length) {
+          var recentWrap = UI.el("div", "gb-dtbl-recent-styles");
+          var recentLabel = UI.el("span", "gb-dtbl-section-label");
+          recentLabel.textContent = NS.tr("docs-tables-recent-styles", "Recent");
+          recentWrap.appendChild(recentLabel);
+          recent.forEach(function (name) {
+            var spec = null;
+            for (var i = 0; i < styles.length; i++) if (styles[i][0] === name) { spec = styles[i]; break; }
+            if (!spec) return;
+            var chip = UI.el("button", "gb-dtbl-recent-style");
+            chip.type = "button";
+            chip.setAttribute("data-docs-table-style", spec[0]);
+            chip.textContent = NS.tr(spec[1], spec[2]);
+            chip.addEventListener("click", function () {
+              restore();
+              committed = true;
+              closeDialog();
+              if (NS.ops && NS.ops.applyStyle) NS.ops.applyStyle(spec[0]);
+            });
+            recentWrap.appendChild(chip);
+          });
+          body.appendChild(recentWrap);
+        }
+        var actions = UI.el("div", "gb-dtbl-style-actions");
+        var clear = UI.el("button", "gb-dtbl-style-option gb-dtbl-clear-formatting");
+        clear.type = "button";
+        clear.setAttribute("data-docs-table-clear", "1");
+        clear.textContent = NS.tr("docs-tables-clear-formatting", "Clear formatting");
+        clear.addEventListener("click", function () {
+          restore();
+          committed = true;
+          closeDialog();
+          if (NS.ops && NS.ops.clearFormatting) NS.ops.clearFormatting();
+        });
+        actions.appendChild(clear);
+        var makeCustom = UI.el("button", "gb-dtbl-style-option gb-dtbl-new-custom");
+        makeCustom.type = "button";
+        makeCustom.setAttribute("data-docs-table-custom-open", "1");
+        makeCustom.textContent = NS.tr("docs-tables-custom-style", "Custom table style");
+        makeCustom.addEventListener("click", function () {
+          committed = true;
+          closeDialog();
+          UI.openCustomStyleDialog();
+        });
+        actions.appendChild(makeCustom);
+        body.appendChild(actions);
       },
       onReady: function (close, dialog) {
         var selected = dialog.querySelector('.gb-dtbl-style-option[aria-pressed="true"]') ||

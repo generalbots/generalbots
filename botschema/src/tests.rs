@@ -77,6 +77,17 @@ fn drive_files_contract_is_stable() {
     assert_eq!(drive_files::indexed::NAME, "indexed");
 }
 
+#[test]
+fn storage_quotas_contract_is_stable() {
+    assert_eq!(table_sql(&storage_quotas::table), "storage_quotas");
+    assert_eq!(storage_quotas::org_id::NAME, "org_id");
+    assert_eq!(storage_quotas::plan_id::NAME, "plan_id");
+    assert_eq!(storage_quotas::quota_bytes::NAME, "quota_bytes");
+    assert_eq!(storage_quotas::used_bytes::NAME, "used_bytes");
+    assert_eq!(storage_quotas::reserved_bytes::NAME, "reserved_bytes");
+    assert_eq!(storage_quotas::unlimited::NAME, "unlimited");
+}
+
 #[cfg(feature = "billing")]
 #[test]
 fn products_contract_is_stable() {

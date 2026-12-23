@@ -205,16 +205,21 @@ impl DriveMonitor {
 
                         let etag_changed =
                             existing.is_none_or(|prev| prev.etag.as_deref() != etag.as_deref());
+                        let size_bytes = obj.size.min(i64::MAX as u64) as i64;
+                        let size_mismatch =
+                            existing.is_some_and(|prev| prev.file_size != Some(size_bytes));
 
-                        let is_unchanged = existing.is_some() && !etag_changed && !needs_reindex;
+                        let is_unchanged =
+                            existing.is_some() && !etag_changed && !needs_reindex && !size_mismatch;
                         if !is_unchanged {
                             let branch_id = self.resolve_branch_id();
                             let was_new = existing.is_none();
-                            match self.file_repo.upsert_file(
+                            match self.file_repo.upsert_file_with_size(
                                 &full_key,
                                 file_type,
                                 etag.clone(),
                                 None,
+                                Some(size_bytes),
                                 branch_id,
                             ) {
                                 Ok(_) => {

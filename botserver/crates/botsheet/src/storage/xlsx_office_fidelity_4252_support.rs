@@ -31,11 +31,35 @@ pub(super) fn sheet_index(sheet: &Spreadsheet, name: &str) -> usize {
         .unwrap_or_else(|| panic!("missing worksheet {name}"))
 }
 
+/// Maps an A1 reference such as `L2` to the worksheet data key `1,11`.
+/// Plain `row,col` keys are returned unchanged.
+pub(super) fn cell_key(reference: &str) -> String {
+    if reference.contains(',') {
+        return reference.to_string();
+    }
+    let split = reference
+        .find(|ch: char| ch.is_ascii_digit())
+        .unwrap_or_else(|| panic!("invalid cell reference {reference}"));
+    let (letters, digits) = reference.split_at(split);
+    let mut column = 0u32;
+    for ch in letters.chars() {
+        let upper = ch.to_ascii_uppercase();
+        assert!(upper.is_ascii_alphabetic(), "invalid cell reference {reference}");
+        column = column * 26 + (upper as u32 - 'A' as u32 + 1);
+    }
+    let row: u32 = digits
+        .parse()
+        .unwrap_or_else(|_| panic!("invalid cell reference {reference}"));
+    assert!(row > 0 && column > 0, "invalid cell reference {reference}");
+    format!("{},{}", row - 1, column - 1)
+}
+
 pub(super) fn number(sheet: &Spreadsheet, sheet_name: &str, key: &str) -> f64 {
     let index = sheet_index(sheet, sheet_name);
+    let key = cell_key(key);
     let cell = sheet.worksheets[index]
         .data
-        .get(key)
+        .get(&key)
         .unwrap_or_else(|| panic!("missing cell {sheet_name}!{key}"));
     match &cell.typed {
         Some(CellValue::Number(value)) => *value,

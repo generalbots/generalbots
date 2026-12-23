@@ -11,6 +11,7 @@
 
   var storage = (N.tokenStorage = {
     readAccessToken: function () {
+      if (S._credentialVersion) return null;
       try {
         var stored =
           localStorage.getItem("gb-access-token") ||
@@ -26,6 +27,11 @@
       } catch (e) {
         /* blocked storage: fall through to the legacy cookie */
       }
+      return storage.readManagementCookie();
+    },
+
+    readManagementCookie: function () {
+      if (S._credentialVersion) return null;
       try {
         var match = String(document.cookie || "").match(
           /(?:^|;\s*)management_token=([^;]+)/,
@@ -38,6 +44,7 @@
     },
 
     readSessionId: function () {
+      if (S._credentialVersion) return null;
       try {
         return (
           localStorage.getItem(AUTH_KEYS.SESSION_ID) ||
@@ -49,21 +56,13 @@
       }
     },
 
-    writeSessionId: function (sessionId, persistent) {
-      try {
-        if (persistent) {
-          localStorage.setItem(AUTH_KEYS.SESSION_ID, sessionId);
-          sessionStorage.removeItem(AUTH_KEYS.SESSION_ID);
-        } else {
-          sessionStorage.setItem(AUTH_KEYS.SESSION_ID, sessionId);
-          localStorage.removeItem(AUTH_KEYS.SESSION_ID);
-        }
-      } catch (e) {
-        /* quota/blocked storage: the in-memory copy is still authoritative */
-      }
+    clearKey: function (key) {
+      try { sessionStorage.removeItem(key); } catch (e) { /* blocked */ }
+      try { localStorage.removeItem(key); } catch (e) { /* blocked */ }
     },
 
     readRefreshToken: function () {
+      if (S._credentialVersion) return null;
       try {
         return (
           sessionStorage.getItem(AUTH_KEYS.REFRESH_TOKEN) ||
@@ -83,32 +82,29 @@
         AUTH_KEYS.REFRESH_TOKEN,
         AUTH_KEYS.SESSION_ID,
         AUTH_KEYS.TOKEN_EXPIRES,
-      ].forEach(function (key) {
-        try {
-          sessionStorage.removeItem(key);
-          localStorage.removeItem(key);
-        } catch (e) {
-          /* blocked storage: nothing readable to clear */
-        }
-      });
+        "gb-ws-token",
+        "management_token",
+        "token",
+        "id_token",
+        "gb_token",
+      ].forEach(storage.clearKey);
     },
   });
 
   Object.assign(GBSecurity, {
+    getManagementToken: storage.readManagementCookie,
+
     getSessionId: function () {
       return S._sessionId || storage.readSessionId();
     },
 
-    setSessionId: function (sessionId, persistent) {
+    setSessionId: function (sessionId) {
       S._sessionId = sessionId || null;
-      storage.writeSessionId(sessionId, persistent);
-    },
-
-    getRefreshToken: function () {
-      return S._refreshToken || storage.readRefreshToken();
+      storage.clearKey(AUTH_KEYS.SESSION_ID);
     },
 
     clearReadableTokens: function () {
+      S._credentialVersion++;
       storage.clearReadable();
       S._accessToken = null;
       S._refreshToken = null;

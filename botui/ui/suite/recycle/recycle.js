@@ -1,11 +1,11 @@
 "use strict";
 
 (function () {
-  if (window.GBRecycle) return;
+  if (window.GBRecycle) return window.GBRecycle.mount();
 
   var CONFIRM_SECONDS = 6;
   var currentItems = [];
-  var previews = {};
+  var previews = Object.create(null);
   var pending = null;
   var running = false;
   var cancelRequested = false;
@@ -76,7 +76,7 @@
 
   function invalidateItems() {
     currentItems = [];
-    previews = {};
+    previews = Object.create(null);
   }
 
   function showLoadFailure(error) {
@@ -111,19 +111,10 @@
     });
   }
 
-  function loadPreviews(ids) {
-    if (!ids.length) return Promise.resolve();
-    return postJson("/api/files/trash/preview", { ids: ids })
-      .then(function (rows) {
-        if (!Array.isArray(rows)) return;
-        rows.forEach(function (row) {
-          if (row && row.id) previews[row.id] = row;
-        });
-        updatePreviewDom();
-      })
-      .catch(function (err) {
-        console.debug("[recycle] restore preview unavailable", err);
-      });
+  async function loadPreviews(ids) {
+    var cache = previews;
+    await helpers.fetchPreviews(ids, cache);
+    if (cache === previews) updatePreviewDom();
   }
 
   function load() {
@@ -139,63 +130,42 @@
     invalidateItems();
     setEmptyDisabled(true);
     list.innerHTML = '<div class="recycle-empty">' + escapeHtml(t("label-loading", "Loading…")) + "</div>";
-    return fetch("/api/files/trash?scope=user&_=" + Date.now(), {
-      headers: { Accept: "application/json" },
-      credentials: "same-origin",
-    })
-      .then(function (response) {
-        if (response.ok) return response.json();
-        return response
-          .json()
-          .catch(function () {
-            return {};
-          })
-          .then(function (body) {
-            var message =
-              body && (body.error || body.message)
-                ? String(body.error || body.message)
-                : t("recycle-load-failed", "Could not load trash.") + " (HTTP " + response.status + ")";
-            throw new Error(message);
-          });
-      })
+    return helpers.listTrash()
       .then(function (items) {
-        if (seq !== loadSeq) return;
+        if (seq !== loadSeq || !list.isConnected) return;
         loading = false;
         if (!Array.isArray(items)) {
           showLoadFailure();
           return;
         }
         currentItems = items;
-        previews = {};
+        previews = Object.create(null);
         render(items);
         setEmptyDisabled(!items.length);
         if (items.length) loadPreviews(items.map(function (item) { return item.id; }));
       })
       .catch(function (err) {
-        if (seq !== loadSeq) return;
+        if (seq !== loadSeq || !list.isConnected) return;
         loading = false;
         showLoadFailure(err);
       });
   }
 
-  function ensurePreview(id) {
-    if (previews[id]) return Promise.resolve(previews[id]);
-    return postJson("/api/files/trash/preview", { ids: [id] })
-      .then(function (rows) {
-        if (Array.isArray(rows) && rows[0]) previews[id] = rows[0];
-        return previews[id] || null;
-      })
-      .catch(function () {
-        return null;
-      });
+  async function ensurePreview(id) {
+    var cache = previews;
+    if (!cache[id]) await helpers.fetchPreviews([id], cache);
+    return cache[id] || null;
   }
 
   function restore(id, button) {
+    var seq = loadSeq;
+    if (pending || running || loading) return;
     var item = currentItems.filter(function (candidate) {
       return candidate.id === id;
     })[0];
     if (!item) return;
     ensurePreview(id).then(function (preview) {
+      if (seq !== loadSeq || running || pending || !mounted?.isConnected) return;
       var destination = preview ? preview.destination : item.original_path || item.path;
       var name = preview ? preview.name : itemName(item);
       var message;
@@ -215,19 +185,23 @@
         message = t("recycle-restore-confirm", 'Restore "{name}" to {path}?', { name: name, path: destination });
       }
       confirmDialog(message).then(function (ok) {
+        if (seq !== loadSeq || running || pending || !mounted?.isConnected) return;
         if (ok) doRestore(id, button);
       });
     });
   }
 
   function doRestore(id, button) {
+    var seq = loadSeq;
     if (button) button.disabled = true;
     postJson("/api/files/trash/restore", { id: id })
       .then(function () {
+        if (seq !== loadSeq) return;
         toast("recycle-restored", "File restored.", "success");
         load();
       })
       .catch(function (err) {
+        if (seq !== loadSeq) return;
         toast("recycle-restore-failed", (err && err.message) || t("recycle-restore-failed", "Restore failed."), "error");
       })
       .then(function () {
@@ -246,6 +220,7 @@
     hideStatus();
     setEmptyDisabled(loading || !currentItems.length);
     if (wasPending) {
+      document.getElementById("recycleEmpty")?.focus();
       toast("recycle-empty-cancelled", "Empty Trash cancelled. Nothing was deleted.", "info");
     }
   }
@@ -267,6 +242,7 @@
           },
         },
       ],
+      pending,
     );
   }
 
@@ -281,6 +257,10 @@
     renderCountdown();
     pending.timer = window.setInterval(function () {
       if (!pending) return;
+      if (!emptyButton?.isConnected) {
+        clearPending();
+        return;
+      }
       pending.seconds -= 1;
       if (pending.seconds <= 0) {
         var ids = pending.ids.slice();
@@ -298,6 +278,8 @@
       toast("recycle-empty-nothing", "There is nothing to delete.", "info");
       return;
     }
+    var confirmedItems = currentItems;
+    var origin = document.getElementById("recycleList");
     var count = currentItems.length;
     var question = count === 1
       ? t("recycle-empty-confirm-one", "Permanently delete this item? Nothing is deleted until the countdown ends.")
@@ -307,12 +289,13 @@
           { count: count },
         );
     confirmDialog(question).then(function (ok) {
-      if (ok) beginEmptyCountdown();
+      if (ok && origin?.isConnected && currentItems === confirmedItems) beginEmptyCountdown();
     });
   }
 
   function runEmpty(ids) {
     if (running || !ids || !ids.length) return;
+    var seq = loadSeq;
     running = true;
     cancelRequested = false;
     var total = ids.length;
@@ -333,6 +316,7 @@
             },
           },
         ],
+        ids,
       );
     }
 
@@ -368,7 +352,7 @@
             {
               label: t("recycle-empty-retry", "Retry {count} failed", { count: failures.length }),
               run: function () {
-                runEmpty(failures.slice());
+                if (seq === loadSeq) runEmpty(failures.slice());
               },
             },
             { label: t("recycle-empty-dismiss", "Dismiss"), run: hideStatus },
@@ -388,6 +372,8 @@
     }
 
     function step(index) {
+      if (seq !== loadSeq) return;
+      if (!mounted?.isConnected) { running = false; return; }
       if (cancelRequested || index >= total) {
         finish();
         return;
@@ -410,7 +396,23 @@
     step(0);
   }
 
+  var mounted;
+  function resetView() {
+    ++loadSeq;
+    clearPending();
+    invalidateItems();
+    running = loading = false;
+    hideStatus();
+    setEmptyDisabled(true);
+    mounted?.querySelector("#recycleList")?.replaceChildren();
+    mounted?.querySelector("#recycleStatus")?.replaceChildren();
+  }
+
   function bootRecycle() {
+    var root = document.getElementById("gb-recycle");
+    if (!root || mounted === root) return;
+    mounted = root;
+    resetView();
     var emptyButton = document.getElementById("recycleEmpty");
     if (emptyButton) emptyButton.addEventListener("click", empty);
     var refresh = document.getElementById("recycleRefresh");
@@ -425,6 +427,9 @@
   }
 
   window.addEventListener("localeChanged", load);
+  window.addEventListener("gb:session:cleared", resetView);
+  window.addEventListener("gb:session:ready", load);
 
   window.GBRecycle = { load: load, restore: restore, empty: empty };
+  window.GBRecycle.mount = bootRecycle;
 })();

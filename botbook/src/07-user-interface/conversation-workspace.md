@@ -296,9 +296,10 @@ path server-side — the filter lives in the query layer, not the UI.
 
 Opening a locked conversation asks for the PIN. `POST
 /api/chat/history/sessions/:id/unlock` verifies it and mints a short-lived
-grant (5 minutes idle, extended on each read). The grant is what the chat tab
-sends when replaying `/messages`; the conversation itself stays locked, so a
-closed tab or an idle window re-locks it without a second state machine.
+grant (5 minutes idle, extended on each read). The chat page keeps the grant
+in memory and sends it in the `X-GB-Conversation-Grant` header on `/messages`.
+Closing the last tab for the conversation or reloading the page discards
+the grant. The conversation stays locked on the server.
 `GET /api/chat/history/sessions?locked=1` lists locked ids without titles so
 the Locked view can offer them without leaking content.
 

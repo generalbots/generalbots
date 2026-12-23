@@ -13,6 +13,8 @@ use crate::handlers::cascade::{recalc_after_edit, CascadeOutcome};
 use crate::storage::import_spreadsheet_bytes;
 use crate::types::Spreadsheet;
 
+use super::xlsx_office_fidelity_4252_support::cell_key;
+
 const FIXTURE_SHA256: &str = "39e3e650a0fd430cb76424c947acb028344a2d0d402df499d548923b6192a33b";
 
 fn fixture_bytes() -> Vec<u8> {
@@ -36,9 +38,10 @@ fn sheet_index(sheet: &Spreadsheet, name: &str) -> usize {
 
 fn number(sheet: &Spreadsheet, sheet_name: &str, key: &str) -> f64 {
     let index = sheet_index(sheet, sheet_name);
+    let key = cell_key(key);
     let cell = sheet.worksheets[index]
         .data
-        .get(key)
+        .get(&key)
         .unwrap_or_else(|| panic!("missing cell {sheet_name}!{key}"));
     match &cell.typed {
         Some(CellValue::Number(value)) => *value,
@@ -59,9 +62,10 @@ fn close(actual: f64, expected: f64, label: &str) {
 
 fn format_of(sheet: &Spreadsheet, sheet_name: &str, key: &str) -> String {
     let index = sheet_index(sheet, sheet_name);
+    let key = cell_key(key);
     let cell = sheet.worksheets[index]
         .data
-        .get(key)
+        .get(&key)
         .unwrap_or_else(|| panic!("missing cell {sheet_name}!{key}"));
     cell.format
         .clone()
@@ -388,7 +392,7 @@ fn one_unit_correction_reconciles_dependents_other_months_and_charts() {
         .collect();
     let expected_changed: BTreeSet<(String, String)> = expected_after
         .iter()
-        .map(|(sheet_name, key, _)| (sheet_name.to_string(), key.to_string()))
+        .map(|(sheet_name, key, _)| (sheet_name.to_string(), cell_key(key)))
         .collect();
     assert_eq!(changed, expected_changed, "complete dependent set");
 

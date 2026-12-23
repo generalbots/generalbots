@@ -4,6 +4,7 @@ pub mod auth;
 pub mod auth_api;
 pub mod auth_provider;
 pub mod blacklist;
+mod credential_fields;
 pub mod csrf;
 pub mod jwt;
 pub mod mfa;

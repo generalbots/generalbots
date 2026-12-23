@@ -1,6 +1,7 @@
 //! Signs a person out everywhere after their password changed.
 
 use super::*;
+use std::collections::HashSet;
 
 /// Whether a stored session belongs to the person (same id, or same email).
 fn session_belongs_to(session: &SessionUserData, user_id: &str, email: &str) -> bool {
@@ -8,60 +9,83 @@ fn session_belongs_to(session: &SessionUserData, user_id: &str, email: &str) -> 
         || (!email.trim().is_empty() && session.email.trim().eq_ignore_ascii_case(email.trim()))
 }
 
-/// Revokes every suite session of the person except `keep`, in memory and in
-/// `login_sessions`. Returns how many sessions were signed out.
+fn session_snapshot(
+    cached: &HashSet<String>,
+    persisted: Vec<String>,
+    shared: &HashSet<String>,
+    keep: Option<&str>,
+) -> HashSet<String> {
+    cached
+        .iter()
+        .chain(shared)
+        .cloned()
+        .chain(persisted)
+        .filter(|token| !token.is_empty() && Some(token.as_str()) != keep)
+        .collect()
+}
+
+/// Revoke the same snapshot across the cache, login rows, shared session
+/// authority and JWT blacklist. Preserve the caller's current session.
 pub async fn revoke_user_sessions(user_id: &str, email: &str, keep: Option<&str>) -> usize {
-    let mut in_memory = 0usize;
+    let mut removed = HashSet::new();
     {
         let mut cache = SESSION_CACHE.write().await;
         cache.retain(|token, session| {
-            let stays = !session_belongs_to(session, user_id, email) || keep == Some(token.as_str());
+            let stays =
+                !session_belongs_to(session, user_id, email) || keep == Some(token.as_str());
             if !stays {
-                in_memory += 1;
+                removed.insert(token.clone());
             }
             stays
         });
     }
-    let Some(pool) = SESSION_POOL.get() else {
-        return in_memory;
-    };
-    // SECURITY (GHSA-557q-7mj9-p25h): deleting the session rows does not
-    // invalidate a cloud JWT that was minted from them. Read the token list
-    // first, blacklist every token's JTI through its original `exp`, then
-    // delete. Opaque suite tokens (no JWT payload) are covered by the row
-    // deletion alone.
-    // The token read owns the pooled connection; it is dropped when this call
-    // returns, before the blacklist store is awaited.
-    let Some(doomed) = doomed_tokens(pool, user_id, email, keep) else {
-        // Without the token list the cloud JWTs cannot be blacklisted. Keep the
-        // rows (the in-memory cache is already cleared) instead of deleting
-        // them and leaving every minted JWT valid — the gap this code closes.
-        return in_memory;
-    };
 
-    // Decode every token before the first await: no database handle may live
-    // across `global_blacklist().insert(..).await`, because a slow shared store
-    // must not starve the bounded session pool.
-    let revocations: Vec<(String, chrono::DateTime<chrono::Utc>)> = doomed
-        .iter()
-        .filter_map(|token| jwt_jti_and_expiry(token))
-        .collect();
-
-    for (jti, expires_at) in revocations {
-        let entry = botsecurity::blacklist::BlacklistEntry::new(
-            jti.clone(),
-            chrono::Utc::now(),
-            expires_at,
-        );
-        let store = botsecurity::jwt::revocation::global_blacklist();
-        if let Err(e) = store.insert(entry).await {
-            warn!("Could not blacklist revoked JWT {jti}: {e}");
-        }
-        botsecurity::jwt::revocation::record_local_revocation(&jti);
+    let pool = SESSION_POOL.get();
+    // No pooled connection or cache lock may span a blacklist await.
+    let (persisted, shared_ids) = pool
+        .map(|pool| doomed_tokens(pool, user_id, email, keep))
+        .unwrap_or_default();
+    let doomed = session_snapshot(&removed, persisted, &shared_ids, keep);
+    if doomed.is_empty() {
+        return removed.len();
     }
 
-    // Only now reopen a connection to delete the persisted rows.
-    in_memory.max(delete_sessions(pool, user_id, email, keep))
+    let store = botsecurity::jwt::revocation::global_blacklist();
+    for token in &doomed {
+        if let Some((jti, expires_at)) = jwt_jti_and_expiry(token) {
+            let entry = botsecurity::blacklist::BlacklistEntry::new(
+                jti.clone(),
+                chrono::Utc::now(),
+                expires_at,
+            );
+            if store.insert(entry).await.is_err() {
+                warn!("Could not persist a JWT revocation during account sign-out");
+            }
+            botsecurity::jwt::revocation::record_local_revocation(&jti);
+        }
+    }
+
+    if let Some(pool) = pool {
+        let shared = botscale_pg::auth::PgAuthStore::new(pool.clone());
+        let now = chrono::Utc::now().timestamp_millis();
+        for token in shared_ids.intersection(&doomed) {
+            if shared.revoke_any_session(token, now).is_err() {
+                warn!("Could not revoke shared session during account sign-out");
+            } else {
+                removed.insert(token.clone());
+            }
+        }
+        let tokens: Vec<_> = doomed.iter().cloned().collect();
+        removed.extend(delete_sessions(pool, user_id, email, keep, &tokens));
+    }
+    // A cache miss during the store operations may have rehydrated a row.
+    let mut cache = SESSION_CACHE.write().await;
+    for token in doomed {
+        if cache.remove(&token).is_some() {
+            removed.insert(token);
+        }
+    }
+    removed.len()
 }
 
 /// `WHERE` clause matching every stored session of the person except `keep`.
@@ -78,55 +102,75 @@ struct TokenRow {
 
 /// Every stored session token of the person except `keep`.
 ///
-/// `None` means the list could not be read (pool exhausted, query failure);
-/// callers must not delete the rows in that case, or the JWTs minted from them
-/// would stay valid with no blacklist entry.
+/// A failed source contributes no rows. Deletion is scoped to known tokens.
 fn doomed_tokens(
     pool: &crate::DbPool,
     user_id: &str,
     email: &str,
     keep: Option<&str>,
-) -> Option<Vec<String>> {
+) -> (Vec<String>, HashSet<String>) {
     use diesel::RunQueryDsl;
     let mut conn = match pool.get() {
         Ok(conn) => conn,
-        Err(e) => {
-            warn!("Could not read the sessions to revoke: {e}");
-            return None;
+        Err(_) => {
+            warn!("Could not read the sessions to revoke");
+            return Default::default();
         }
     };
-    match diesel::sql_query(format!(
-        "SELECT token FROM login_sessions WHERE {SESSION_PREDICATE}"
-    ))
-    .bind::<diesel::sql_types::Text, _>(user_id)
-    .bind::<diesel::sql_types::Text, _>(email.trim())
-    .bind::<diesel::sql_types::Text, _>(keep.unwrap_or(""))
-    .load::<TokenRow>(&mut conn)
-    {
-        Ok(rows) => Some(rows.into_iter().map(|row| row.token).collect()),
-        Err(e) => {
-            warn!("Could not read the sessions to revoke: {e}");
-            None
+    let mut tokens = Vec::new();
+    let mut shared = Vec::new();
+    // Query separately so legacy installations without scale_sessions still
+    // revoke login rows. A replica may also have only the shared copy.
+    for (target, query) in [
+        (
+            &mut tokens,
+            format!("SELECT token FROM login_sessions WHERE {SESSION_PREDICATE}"),
+        ),
+        (
+            &mut shared,
+            "SELECT session_id AS token FROM scale_sessions WHERE session_id <> $3 \
+         AND (($1 <> '' AND user_id = $1) OR ($2 <> '' AND lower(email) = lower($2)))"
+                .to_string(),
+        ),
+    ] {
+        match diesel::sql_query(query)
+            .bind::<diesel::sql_types::Text, _>(user_id)
+            .bind::<diesel::sql_types::Text, _>(email.trim())
+            .bind::<diesel::sql_types::Text, _>(keep.unwrap_or(""))
+            .load::<TokenRow>(&mut conn)
+        {
+            Ok(rows) => target.extend(rows.into_iter().map(|row| row.token)),
+            Err(_) => warn!("Could not read a session source during account sign-out"),
         }
     }
+    (tokens, shared.into_iter().collect())
 }
 
-/// Deletes the rows selected by [`doomed_tokens`] and returns how many went.
-fn delete_sessions(pool: &crate::DbPool, user_id: &str, email: &str, keep: Option<&str>) -> usize {
+/// Never delete a login created after the snapshot. Its JWT was not part of
+/// the revocation pass.
+fn delete_sessions(
+    pool: &crate::DbPool,
+    user_id: &str,
+    email: &str,
+    keep: Option<&str>,
+    tokens: &[String],
+) -> Vec<String> {
     use diesel::RunQueryDsl;
     let Ok(mut conn) = pool.get() else {
-        return 0;
+        return Vec::new();
     };
     diesel::sql_query(format!(
-        "DELETE FROM login_sessions WHERE {SESSION_PREDICATE}"
+        "DELETE FROM login_sessions WHERE {SESSION_PREDICATE} AND token = ANY($4) RETURNING token"
     ))
     .bind::<diesel::sql_types::Text, _>(user_id)
     .bind::<diesel::sql_types::Text, _>(email.trim())
     .bind::<diesel::sql_types::Text, _>(keep.unwrap_or(""))
-    .execute(&mut conn)
-    .unwrap_or_else(|e| {
-        warn!("Could not revoke persisted sessions: {e}");
-        0
+    .bind::<diesel::sql_types::Array<diesel::sql_types::Text>, _>(tokens)
+    .load::<TokenRow>(&mut conn)
+    .map(|rows| rows.into_iter().map(|row| row.token).collect())
+    .unwrap_or_else(|_| {
+        warn!("Could not revoke persisted sessions");
+        Vec::new()
     })
 }
 
@@ -169,6 +213,26 @@ mod tests {
             bucket: None,
             created_at: 0,
         }
+    }
+
+    #[test]
+    fn snapshot_deduplicates_all_sources_and_preserves_the_current_session() {
+        let cached = HashSet::from(["keep".into(), "cached".into()]);
+        let persisted = vec!["keep".into(), "cached".into(), "persisted".into()];
+        let shared = HashSet::from([
+            "keep".into(),
+            "persisted".into(),
+            "shared".into(),
+            String::new(),
+        ]);
+        let selected = session_snapshot(&cached, persisted, &shared, Some("keep"));
+        assert_eq!(
+            selected,
+            HashSet::from(["cached".into(), "persisted".into(), "shared".into()])
+        );
+        let all = session_snapshot(&cached, Vec::new(), &shared, None);
+        assert!(all.contains("keep"));
+        assert!(!all.contains(""));
     }
 
     #[test]

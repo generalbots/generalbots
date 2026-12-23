@@ -77,6 +77,12 @@ pub(super) fn compute_late_and_result(
         let Some(succ_task) = by_id.get(succ_id).copied() else {
             continue;
         };
+        // A fixed successor (manual, completed or must-start/finish) keeps its
+        // stored date; its dependency conflict is reported on that task and
+        // must not tighten its predecessors beyond their own bounds.
+        if early.get(succ_id).map(|dates| dates.fixed).unwrap_or(false) {
+            continue;
+        }
         let succ_duration = duration_days(succ_task);
         let Some(edges) = incoming.get(succ_id) else {
             continue;

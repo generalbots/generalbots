@@ -14,26 +14,44 @@ impl ApiKeyManager {
         Self::new(ApiKeyConfig::default())
     }
 
+    fn check_quota(&self, keys: &HashMap<Uuid, ApiKey>, user_id: Uuid) -> Result<()> {
+        let limit = self.config.max_keys_per_user;
+        if keys
+            .values()
+            .filter(|key| key.user_id == user_id)
+            .take(limit)
+            .count()
+            >= limit
+        {
+            return Err(anyhow!("Maximum number of API keys ({}) reached", limit));
+        }
+        Ok(())
+    }
+
     pub async fn create_key(
         &self,
         user_id: Uuid,
         request: CreateApiKeyRequest,
     ) -> Result<CreateApiKeyResponse> {
-        let user_keys = self.get_user_keys(user_id).await;
-        if user_keys.len() >= self.config.max_keys_per_user {
-            return Err(anyhow!(
-                "Maximum number of API keys ({}) reached",
-                self.config.max_keys_per_user
-            ));
+        // Fast rejection without cloning the user's keys or generating a secret.
+        {
+            let keys = self.keys.read().await;
+            self.check_quota(&keys, user_id)?;
         }
 
-        let (secret, key_hash) = generate_api_key();
-        let key_prefix = extract_prefix(&secret);
-
+        let created_at = Utc::now();
         let expires_at = request
             .expires_in_days
             .or(self.config.key_expiry_days)
-            .map(|days| Utc::now() + Duration::days(days as i64));
+            .map(|days| {
+                Duration::try_days(i64::from(days))
+                    .and_then(|ttl| created_at.checked_add_signed(ttl))
+                    .ok_or_else(|| anyhow!("Invalid API key expiration period"))
+            })
+            .transpose()?;
+
+        let (secret, key_hash) = generate_api_key();
+        let key_prefix = extract_prefix(&secret);
 
         let rate_limits = request.rate_limits.unwrap_or(RateLimitConfig {
             requests_per_minute: self.config.default_rate_limit_per_minute,
@@ -53,7 +71,7 @@ impl ApiKeyManager {
             rate_limits,
             allowed_ips: request.allowed_ips,
             allowed_origins: request.allowed_origins,
-            created_at: Utc::now(),
+            created_at,
             expires_at,
             last_used_at: None,
             rotated_from: None,
@@ -64,12 +82,12 @@ impl ApiKeyManager {
         let key_id = key.id;
 
         {
+            // Match cleanup's lock order. Check the quota again under the
+            // write lock and publish both indexes without a suspension point.
             let mut keys = self.keys.write().await;
-            keys.insert(key_id, key.clone());
-        }
-
-        {
+            self.check_quota(&keys, user_id)?;
             let mut hashes = self.key_hashes.write().await;
+            keys.insert(key_id, key.clone());
             hashes.insert(key_hash, key_id);
         }
 
@@ -78,64 +96,47 @@ impl ApiKeyManager {
         Ok(CreateApiKeyResponse { key, secret })
     }
 
+    async fn key_id_for_secret(&self, secret: &str) -> Option<Uuid> {
+        let hash = hash_api_key(secret);
+        // Release the lookup index before taking the keys lock. Writers take
+        // keys first, then the index, then usage.
+        self.key_hashes.read().await.get(&hash).copied()
+    }
+
+    fn validated_key(keys: &mut HashMap<Uuid, ApiKey>, id: Uuid) -> Option<&mut ApiKey> {
+        let key = keys.get_mut(&id)?;
+        let now = Utc::now();
+        if !key.is_valid_at(now) {
+            return None;
+        }
+        key.last_used_at = Some(now);
+        Some(key)
+    }
+
     pub async fn validate_key(&self, secret: &str) -> Result<Option<ApiKey>> {
-        let key_hash = hash_api_key(secret);
-
-        let key_id = {
-            let hashes = self.key_hashes.read().await;
-            hashes.get(&key_hash).copied()
-        };
-
-        let key_id = match key_id {
-            Some(id) => id,
-            None => return Ok(None),
-        };
-
-        let key = {
-            let keys = self.keys.read().await;
-            keys.get(&key_id).cloned()
-        };
-
-        let key = match key {
-            Some(k) => k,
-            None => return Ok(None),
-        };
-
-        if !key.is_valid() {
+        let Some(id) = self.key_id_for_secret(secret).await else {
             return Ok(None);
-        }
-
-        {
-            let mut keys = self.keys.write().await;
-            if let Some(k) = keys.get_mut(&key_id) {
-                k.last_used_at = Some(Utc::now());
-            }
-        }
-
-        Ok(Some(key))
+        };
+        let mut keys = self.keys.write().await;
+        Ok(Self::validated_key(&mut keys, id).map(|key| key.clone()))
     }
 
     pub async fn validate_and_check_rate_limit(&self, secret: &str) -> Result<(ApiKey, bool)> {
-        let key = self
-            .validate_key(secret)
-            .await?
+        let id = self
+            .key_id_for_secret(secret)
+            .await
             .ok_or_else(|| anyhow!("Invalid API key"))?;
-
-        let is_rate_limited = {
-            let mut usage = self.usage.write().await;
-            let key_usage = usage
-                .entry(key.id)
-                .or_insert_with(|| ApiKeyUsage::new(key.id));
-
-            if key_usage.is_rate_limited(&key.rate_limits) {
-                true
-            } else {
-                key_usage.record_request();
-                false
-            }
-        };
-
-        Ok((key, is_rate_limited))
+        let mut keys = self.keys.write().await;
+        let mut usage = self.usage.write().await;
+        // Check the live status and limits after the last await. Cancellation
+        // cannot record a use without also making the quota decision.
+        let key = Self::validated_key(&mut keys, id).ok_or_else(|| anyhow!("Invalid API key"))?;
+        let key_usage = usage.entry(id).or_insert_with(|| ApiKeyUsage::new(id));
+        let limited = key_usage.is_rate_limited(&key.rate_limits);
+        if !limited {
+            key_usage.record_request();
+        }
+        Ok((key.clone(), limited))
     }
 
     pub async fn get_key(&self, key_id: Uuid) -> Option<ApiKey> {
@@ -168,7 +169,9 @@ impl ApiKeyManager {
         let mut revoked = 0;
 
         for key in keys.values_mut() {
-            if key.user_id == user_id && key.status == ApiKeyStatus::Active {
+            if key.user_id == user_id
+                && matches!(key.status, ApiKeyStatus::Active | ApiKeyStatus::Rotating)
+            {
                 key.status = ApiKeyStatus::Revoked;
                 revoked += 1;
             }
@@ -183,20 +186,36 @@ impl ApiKeyManager {
             return Err(anyhow!("API key rotation is not enabled"));
         }
 
-        let old_key = {
+        // Reject invalid requests before the expensive key generation step.
+        {
             let keys = self.keys.read().await;
-            keys.get(&key_id).cloned()
-        };
-
-        let old_key = old_key.ok_or_else(|| anyhow!("API key not found"))?;
-
-        if old_key.status != ApiKeyStatus::Active {
-            return Err(anyhow!("Can only rotate active keys"));
+            let key = keys
+                .get(&key_id)
+                .ok_or_else(|| anyhow!("API key not found"))?;
+            if key.status != ApiKeyStatus::Active || !key.is_valid() {
+                return Err(anyhow!("Can only rotate active keys"));
+            }
         }
 
         let (secret, key_hash) = generate_api_key();
         let key_prefix = extract_prefix(&secret);
-        let grace_period = Duration::hours(self.config.rotation_grace_period_hours as i64);
+        let grace_period = Duration::try_hours(i64::from(self.config.rotation_grace_period_hours))
+            .ok_or_else(|| anyhow!("Invalid API key rotation grace period"))?;
+
+        // A revoke, expiry, scope change or another rotation can win while we
+        // generate the replacement. Read the live record under both locks.
+        let mut keys = self.keys.write().await;
+        let mut hashes = self.key_hashes.write().await;
+        let old_key = keys
+            .get_mut(&key_id)
+            .ok_or_else(|| anyhow!("API key not found"))?;
+        let now = Utc::now();
+        if old_key.status != ApiKeyStatus::Active || !old_key.is_valid_at(now) {
+            return Err(anyhow!("Can only rotate active keys"));
+        }
+        let deadline = now
+            .checked_add_signed(grace_period)
+            .ok_or_else(|| anyhow!("Invalid API key rotation grace period"))?;
 
         let new_key = ApiKey {
             id: Uuid::new_v4(),
@@ -210,7 +229,7 @@ impl ApiKeyManager {
             rate_limits: old_key.rate_limits.clone(),
             allowed_ips: old_key.allowed_ips.clone(),
             allowed_origins: old_key.allowed_origins.clone(),
-            created_at: Utc::now(),
+            created_at: now,
             expires_at: old_key.expires_at,
             last_used_at: None,
             rotated_from: Some(key_id),
@@ -220,21 +239,12 @@ impl ApiKeyManager {
 
         let new_key_id = new_key.id;
 
-        {
-            let mut keys = self.keys.write().await;
-
-            if let Some(old) = keys.get_mut(&key_id) {
-                old.status = ApiKeyStatus::Rotating;
-                old.rotation_deadline = Some(Utc::now() + grace_period);
-            }
-
-            keys.insert(new_key_id, new_key.clone());
-        }
-
-        {
-            let mut hashes = self.key_hashes.write().await;
-            hashes.insert(key_hash, new_key_id);
-        }
+        old_key.status = ApiKeyStatus::Rotating;
+        old_key.rotation_deadline = Some(deadline);
+        keys.insert(new_key_id, new_key.clone());
+        hashes.insert(key_hash, new_key_id);
+        drop(hashes);
+        drop(keys);
 
         info!(
             "Rotated API key {} to {} (grace period: {} hours)",

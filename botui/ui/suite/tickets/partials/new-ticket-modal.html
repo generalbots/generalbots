@@ -1,13 +1,23 @@
-<div id="tickets-modal" class="tickets-modal">
+<div id="tickets-modal" class="tickets-modal" role="dialog" aria-modal="true" aria-labelledby="tickets-form-title">
     <div class="tickets-modal-backdrop" onclick="closeTicketsModal()"></div>
     <div class="tickets-modal-content" id="tickets-modal-content">
         <!-- #1317 — json-enc sends the JSON body /api/tickets expects; the
              response is a ticket object, so swap nothing and refresh the
              list instead of dumping raw JSON into the table body. -->
         <form class="ticket-form" hx-ext="json-enc" hx-post="/api/tickets" hx-swap="none"
-              hx-on:htmx:after-request="if(event.detail.elt===this && event.detail.successful){closeTicketsModal(); if (window.refreshTicketsList) window.refreshTicketsList();}">
+              hx-disabled-elt="find button[type='submit']" hx-disinherit="hx-disabled-elt"
+              hx-on:htmx:config-request="if (!event.detail.parameters.contact_id) delete event.detail.parameters.contact_id"
+              hx-on:htmx:after-request="if (event.detail.elt === this) {
+                  this.querySelector('[data-save-error]').hidden = !!event.detail.successful;
+                  if (event.detail.successful) {
+                      this.reset();
+                      this.querySelector('#ai-suggestions').textContent = '';
+                      closeTicketsModal();
+                      if (window.refreshTicketsList) window.refreshTicketsList();
+                  }
+              }">
             <div class="ticket-form-header">
-                <h2 class="ticket-form-title" data-i18n="tickets-new-case">New Support Case</h2>
+                <h2 class="ticket-form-title" id="tickets-form-title" data-i18n="tickets-new-case">New Support Case</h2>
                 <button type="button" class="form-close" onclick="closeTicketsModal()" data-i18n-aria-label="action-close" data-i18n-title="action-close">
                     <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
                         <line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/>
@@ -29,19 +39,13 @@
                 <label class="form-label" for="ticket-subject" data-i18n="tickets-subject">Subject</label>
                 <input id="ticket-subject" type="text" name="subject" class="form-input" required data-i18n-placeholder="tickets-subject-placeholder" autocomplete="off"/>
             </div>
-            <div class="form-row">
-                <div class="form-group">
-                    <label class="form-label" for="ticket-account-id" data-i18n="tickets-account">Account</label>
-                    <select id="ticket-account-id" name="account_id" class="form-select" hx-get="/api/xrm/accounts/search" hx-trigger="load">
-                        <option value="" data-i18n="tickets-select-account">Select account...</option>
-                    </select>
-                </div>
-                <div class="form-group">
-                    <label class="form-label" for="ticket-contact-id" data-i18n="tickets-contact">Contact</label>
-                    <select id="ticket-contact-id" name="contact_id" class="form-select">
-                        <option value="" data-i18n="tickets-select-contact">Select contact...</option>
-                    </select>
-                </div>
+            <div class="form-group">
+                <label class="form-label" for="ticket-contact-id" data-i18n="tickets-contact">Contact</label>
+                <select id="ticket-contact-id" name="contact_id" class="form-select"
+                        hx-get="/api/xrm/contacts/search" hx-trigger="load" hx-swap="beforeend"
+                        hx-select="option[value]:not([value=''])">
+                    <option value="" data-i18n="tickets-select-contact">Select contact...</option>
+                </select>
             </div>
             <div class="form-row">
                 <div class="form-group">
@@ -65,9 +69,12 @@
             </div>
             <div class="form-group">
                 <label class="form-label" for="ticket-description" data-i18n="tickets-description">Description</label>
-                <textarea id="ticket-description" name="description" class="form-textarea" required rows="5" data-i18n-placeholder="tickets-description-placeholder" hx-post="/api/ui/tickets/ai-suggest" hx-trigger="blur delay:500ms" hx-target="#ai-suggestions"></textarea>
+                <textarea id="ticket-description" name="description" class="form-textarea" required rows="5" data-i18n-placeholder="tickets-description-placeholder"
+                          hx-post="/api/ui/tickets/ai-suggest" hx-trigger="blur delay:500ms" hx-target="#ai-suggestions"
+                          hx-ext="ignore:json-enc" hx-params="subject,description" hx-swap="innerHTML"></textarea>
             </div>
             <div id="ai-suggestions" class="ai-suggestions" role="status" aria-live="polite" aria-atomic="true"></div>
+            <p data-save-error hidden role="status" aria-live="polite" data-i18n="error-unexpected">An unexpected error occurred. Please try again.</p>
             <div class="form-actions">
                 <button type="button" class="form-btn secondary" onclick="closeTicketsModal()" data-i18n="common-cancel">Cancel</button>
                 <button type="submit" class="form-btn primary" data-i18n="tickets-create-case">Create Case</button>

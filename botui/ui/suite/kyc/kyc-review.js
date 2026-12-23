@@ -158,7 +158,7 @@
         var terminalLabel = t('kyc-review-time', 'Review recorded') + ': ' +
             formatDate(caseRow.decided_at || caseRow.completed_at);
         var summary = M.riskSummary(caseRow);
-        host.innerHTML = '<header class="kyc-review-head"><h2>' +
+        host.innerHTML = '<header class="kyc-review-head"><h2 tabindex="-1">' +
             esc(caseRow.kind || t('xrm-kyc-heading', 'Identity check')) +
             '</h2><button type="button" class="kyc-btn" data-kyc-detail-close>' +
             esc(t('kyc-review-back', 'Back')) + '</button></header>' +
@@ -282,9 +282,7 @@
     }
 
     function currentRow() {
-        return allRows().filter(function (row) {
-            return String(row.id) === String(selectedId);
-        })[0] || null;
+        return allRows().find(row => String(row.id) === String(selectedId)) || null;
     }
 
     function syncGuide(caseRow) {
@@ -302,10 +300,8 @@
         if (window.GBKycReviewNav) window.GBKycReviewNav.clearNotice();
         selectedId = id;
         render(allRows());
-        var card = document.querySelector('[data-kyc-select="' + String(id).replace(/"/g, '') + '"]');
-        if (card) card.focus({ preventScroll: true });
+        if (window.GBKycReviewNav) window.GBKycReviewNav.focusSelection(id, document);
     }
-
     function handleNav(action) {
         var nav = window.GBKycReviewNav;
         if (nav) nav.handleAction(action, { allRows: allRows, selectedId: function () { return selectedId; }, select: select, render: function (rows) { render(rows); }, hideDetail: function () { renderDetail(null); }, document: document, M: M });

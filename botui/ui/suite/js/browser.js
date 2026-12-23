@@ -6,26 +6,32 @@ function gbt(key, fallback, params) {
 let isRecording = false;
 let recordedActions = [];
 
-function _browserAuthHeaders(extra) {
-    const headers = Object.assign({}, extra || {});
-    const token = localStorage.getItem('gb-access-token') || sessionStorage.getItem('gb-access-token') || '';
-    if (token) headers['Authorization'] = 'Bearer ' + token;
-    return headers;
+async function browserRequest(path, options = {}) {
+    const response = window.GBSession?.fetch
+        ? await window.GBSession.fetch(path, options)
+        : await fetch(path, { ...options, credentials: 'same-origin', mode: 'same-origin' });
+    if (!response.ok) throw new Error('Browser request failed (' + response.status + ')');
+    return response;
 }
 
 async function initBrowser() {
     try {
-        const resp = await fetch('/api/browser/session', {
+        const resp = await browserRequest('/api/browser/session', {
             method: 'POST',
-            headers: _browserAuthHeaders({ 'Content-Type': 'application/json' }),
+            headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({ headless: false })
         });
         const data = await resp.json();
+        if (typeof data.id !== 'string' || !data.id) throw new Error('Missing browser session');
         currentSessionId = data.id;
-        document.getElementById('browserCanvas').innerHTML = `
-            <div style="width:100%; height:100%; display:flex; align-items:center; justify-content:center; color: var(--text-muted);">
-                ${gbt("browser-session-active", "Browser session " + currentSessionId.substring(0,8) + " active.", { id: currentSessionId.substring(0,8) })}
-            </div>`;
+        const message = document.createElement('div');
+        Object.assign(message.style, {
+            width: '100%', height: '100%', display: 'flex', alignItems: 'center',
+            justifyContent: 'center', color: 'var(--text-muted)'
+        });
+        const id = currentSessionId.slice(0, 8);
+        message.textContent = gbt("browser-session-active", "Browser session " + id + " active.", { id });
+        document.getElementById('browserCanvas').replaceChildren(message);
     } catch(e) {
         GBModal.alert(gbt("browser-init-failed", "Failed to initialize browser"));
     }
@@ -34,9 +40,9 @@ async function initBrowser() {
 async function executeAction(actionType, payload) {
     if (!currentSessionId) return;
     try {
-        await fetch(`/api/browser/session/${currentSessionId}/execute`, {
+        await browserRequest(`/api/browser/session/${encodeURIComponent(currentSessionId)}/execute`, {
             method: 'POST',
-            headers: _browserAuthHeaders({ 'Content-Type': 'application/json' }),
+            headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({ action_type: actionType, payload })
         });
         updateTimeline();
@@ -53,10 +59,10 @@ async function toggleRecording() {
     }
 
     const btn = document.getElementById('recordBtn');
-    
+
     if (isRecording) {
         try {
-            await fetch(`/api/browser/session/${currentSessionId}/record/stop`, { method: 'POST', headers: _browserAuthHeaders({}) });
+            await browserRequest(`/api/browser/session/${encodeURIComponent(currentSessionId)}/record/stop`, { method: 'POST' });
             isRecording = false;
             btn.textContent = '⏺ Record';
             btn.classList.remove('recording-active');
@@ -65,7 +71,7 @@ async function toggleRecording() {
         }
     } else {
         try {
-            await fetch(`/api/browser/session/${currentSessionId}/record/start`, { method: 'POST', headers: _browserAuthHeaders({}) });
+            await browserRequest(`/api/browser/session/${encodeURIComponent(currentSessionId)}/record/start`, { method: 'POST' });
             isRecording = true;
             btn.textContent = '⏹ Stop Recording';
             btn.classList.add('recording-active');
@@ -101,11 +107,13 @@ async function browserClick(selector) {
 async function captureScreenshot() {
     if (!currentSessionId) return;
     try {
-        await fetch(`/api/browser/session/${currentSessionId}/screenshot`, { headers: _browserAuthHeaders({}) });
+        await browserRequest(`/api/browser/session/${encodeURIComponent(currentSessionId)}/screenshot`);
         const gallery = document.getElementById('browserGallery');
         if (gallery) {
-            gallery.innerHTML = '<div class="screenshot-thumb">' +
-                gbt("browser-capture", "Capture") + '</div>' + gallery.innerHTML;
+            const thumb = document.createElement('div');
+            thumb.className = 'screenshot-thumb';
+            thumb.textContent = gbt("browser-capture", "Capture");
+            gallery.prepend(thumb);
         }
     } catch (e) { window.gbLogError ? gbLogError(e, "captureScreenshot") : console.error("captureScreenshot", e); }
 }
@@ -116,7 +124,7 @@ async function exportTest() {
         return;
     }
     try {
-        const resp = await fetch(`/api/browser/session/${currentSessionId}/record/export`, { headers: _browserAuthHeaders({}) });
+        const resp = await browserRequest(`/api/browser/session/${encodeURIComponent(currentSessionId)}/record/export`);
         const data = await resp.json();
 
         const blob = new Blob([data.script], { type: 'text/javascript' });
@@ -134,15 +142,25 @@ function updateTimeline() {
     if (!timeline) return;
     
     if (recordedActions.length === 0) {
-        timeline.innerHTML = '<div class="botcoder-empty">' +
-            gbt("browser-no-actions", "No actions recorded") + '</div>';
+        const empty = document.createElement('div');
+        empty.className = 'botcoder-empty';
+        empty.textContent = gbt("browser-no-actions", "No actions recorded");
+        timeline.replaceChildren(empty);
         return;
     }
 
-    timeline.innerHTML = recordedActions.map(action => `
-        <div class="timeline-action">
-            <span class="action-type">[${action.type}]</span> 
-            <span class="action-details">${action.selector || action.value || ''}</span>
-        </div>
-    `).join('');
+    const rows = document.createDocumentFragment();
+    recordedActions.forEach(action => {
+        const row = document.createElement('div');
+        row.className = 'timeline-action';
+        const type = document.createElement('span');
+        type.className = 'action-type';
+        type.textContent = '[' + action.type + ']';
+        const details = document.createElement('span');
+        details.className = 'action-details';
+        details.textContent = action.selector || action.value || '';
+        row.append(type, ' ', details);
+        rows.append(row);
+    });
+    timeline.replaceChildren(rows);
 }

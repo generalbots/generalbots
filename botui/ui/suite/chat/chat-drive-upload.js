@@ -26,6 +26,7 @@ window.GBDriveUpload = window.GBDriveUpload || (function () {
   };
 
   var busy = false;
+  var activeBatch = null;
   var observer = null;
 
   function t(key, fallback, params) {
@@ -98,8 +99,17 @@ window.GBDriveUpload = window.GBDriveUpload || (function () {
     return {
       path: state.path || "",
       scope: state.scope || "bot",
-      bucket: state.bucket || ""
+      bucket: state.bucket || "",
+      generation: state.generation,
+      root: overlay()
     };
+  }
+
+  function sameFolder(folder) {
+    var now = target();
+    return !!folder && !!folder.root && folder.root === now.root &&
+      folder.generation === now.generation && folder.scope === now.scope &&
+      folder.bucket === now.bucket && folder.path === now.path;
   }
 
   function refresh() {
@@ -179,6 +189,7 @@ window.GBDriveUpload = window.GBDriveUpload || (function () {
         "The server could not save the file. Try again in a moment.")));
     }
     return readBase64(file).then(function (content) {
+      if (!sameFolder(folder) || activeBatch !== folder) throw new Error("Drive folder changed");
       return api.write(bodyFor(file, folder, content));
     }).catch(function (error) {
       if (error && error.userMessage) throw error;
@@ -213,9 +224,20 @@ window.GBDriveUpload = window.GBDriveUpload || (function () {
     return head + " " + shown.join("; ");
   }
 
-  function start(files) {
-    if (busy || !files || !files.length) return;
-    var folder = target();
+  function start(files, selection) {
+    if (!files || !files.length || (busy && sameFolder(activeBatch))) return;
+    var folder = selection || target();
+    if (!sameFolder(folder)) return;
+    activeBatch = folder;
+    function current() {
+      if (activeBatch !== folder) return false;
+      if (sameFolder(folder)) return true;
+      activeBatch = null;
+      setBusy(false);
+      track(0, false);
+      announce("", false);
+      return false;
+    }
     var accepted = [];
     var failures = [];
     Array.prototype.forEach.call(files, function (file) {
@@ -239,6 +261,8 @@ window.GBDriveUpload = window.GBDriveUpload || (function () {
     if (accepted.length) track(0, true);
 
     function finish() {
+      if (!current()) return;
+      activeBatch = null;
       track(0, false);
       announce(outcome(done, total, failures), failures.length > 0);
       setBusy(false);
@@ -246,6 +270,7 @@ window.GBDriveUpload = window.GBDriveUpload || (function () {
     }
 
     function next() {
+      if (!current()) return;
       if (index >= accepted.length) {
         finish();
         return;
@@ -254,11 +279,13 @@ window.GBDriveUpload = window.GBDriveUpload || (function () {
       announce(progressText(index + 1, accepted.length, file.name), false);
       track((index / accepted.length) * 100, true);
       post(file, folder).then(function () {
+        if (!current()) return;
         done++;
         index++;
         track((index / accepted.length) * 100, true);
         next();
       }, function (error) {
+        if (!current()) return;
         failures.push({
           name: file.name,
           reason: (error && error.userMessage) || t("chat-drive-upload-error-server",
@@ -297,12 +324,17 @@ window.GBDriveUpload = window.GBDriveUpload || (function () {
       input.hidden = true;
       input.tabIndex = -1;
       input.setAttribute("aria-hidden", "true");
+      var selection = null;
       input.addEventListener("change", function () {
         var files = input.files ? Array.prototype.slice.call(input.files) : [];
         input.value = "";
-        start(files);
+        if (sameFolder(selection)) start(files, selection);
+        selection = null;
       });
-      button.addEventListener("click", function () { input.click(); });
+      button.addEventListener("click", function () {
+        selection = target();
+        input.click();
+      });
 
       var close = head.querySelector(".gb-drive-picker-close");
       head.insertBefore(input, close);
@@ -332,7 +364,8 @@ window.GBDriveUpload = window.GBDriveUpload || (function () {
       if (status.parentNode) status.parentNode.insertBefore(bar, status.nextSibling);
     }
 
-    setBusy(busy);
+    if (!sameFolder(activeBatch)) activeBatch = null;
+    setBusy(!!activeBatch);
   }
 
   // The picker is built on demand, so its overlay only exists after the user

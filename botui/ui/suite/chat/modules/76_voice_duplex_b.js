@@ -8,7 +8,7 @@
   function connect() {
     var socket;
     try {
-      socket = new WebSocket(websocketUrl());
+      socket = new WebSocket(_I.websocketUrl());
     } catch (e) {
       fail(tr("chat-voice-duplex-connect", "could not open the duplex connection"));
       return;
@@ -16,18 +16,20 @@
     d.ws = socket;
     socket.binaryType = "arraybuffer";
     d.connectTimer = setTimeout(function () {
-      if (d.active && d.mode !== "duplex") fail(tr("chat-voice-duplex-timeout", "duplex handshake timed out"));
+      if (d.ws === socket && d.active && d.mode !== "duplex") fail(tr("chat-voice-duplex-timeout", "duplex handshake timed out"));
     }, CONNECT_TIMEOUT_MS);
 
     socket.onmessage = function (event) {
-      if (typeof event.data === "string") handleText(event.data);
+      if (socket !== d.ws || !d.active) return;
+      if (typeof event.data === "string") handleText(event.data, socket);
       else handlePcm(event.data);
     };
     socket.onerror = function () {
+      if (socket !== d.ws) return;
       d.reason = tr("chat-voice-duplex-error", "duplex connection error");
     };
     socket.onclose = function (event) {
-      if (!d.active) return;
+      if (socket !== d.ws || !d.active) return;
       var clean = event && event.code === 1000;
       fail(clean
         ? tr("chat-voice-duplex-closed", "duplex connection closed")
@@ -35,11 +37,12 @@
     };
   }
 
-  function handleText(raw) {
+  function handleText(raw, socket) {
     var message;
     try { message = JSON.parse(raw); } catch (e) { return; }
     var type = message && message.type;
     if (type === "meta") {
+      if (d.mode === "duplex") return;
       if (message.duplex !== true) {
         fail(tr("chat-voice-duplex-disabled", "BotModels did not enable duplex voice"));
         return;
@@ -51,12 +54,14 @@
       applyLive("listening");
       if (window.GBVoiceAudio) {
         window.GBVoiceAudio.startMic(handleSamples).then(function () {
+          if (socket !== d.ws) return;
           if (!d.active || d.mode !== "duplex") {
             window.GBVoiceAudio.stop();
             return;
           }
           if (d.captureTimer) clearTimeout(d.captureTimer);
           d.captureTimer = setTimeout(function () {
+            if (socket !== d.ws) return;
             d.captureTimer = null;
             if (!d.active || d.mode !== "duplex" || d.captured > 0) return;
             fail(tr(
@@ -65,7 +70,7 @@
             ));
           }, 4000);
         }).catch(function () {
-          fail(tr("chat-voice-mic-failed", "microphone could not start for duplex voice"));
+          if (socket === d.ws) fail(tr("chat-voice-mic-failed", "microphone could not start for duplex voice"));
         });
       } else {
         fail(tr("chat-voice-duplex-audio", "duplex audio module is not loaded"));
@@ -218,6 +223,7 @@
 
   function start(options) {
     stop();
+    if (document.hidden) return false;
     d.active = true;
     d.mode = "turn_based";
     d.reason = "";
@@ -250,6 +256,7 @@
   function control(enabled) {
     var c = core();
     if (!c || !c.state) return;
+    if (enabled && (document.hidden || c.state.starting || c.state.recording || c.state.duplex)) return;
     c.state.duplex = enabled === true;
     if (enabled) {
       c.state.mode = "turn_based";
@@ -271,7 +278,7 @@
         clearTimeout(c.state.restartTimer);
         c.state.restartTimer = null;
       }
-      if (c.state.recording && c.stopOneShot) c.stopOneShot();
+      if (c.stopOneShot) c.stopOneShot(true);
       if (window.speechSynthesis) window.speechSynthesis.cancel();
       c.state.mode = "turn_based";
       c.state.fallbackReason = "";

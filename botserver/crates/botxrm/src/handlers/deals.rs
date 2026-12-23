@@ -460,60 +460,59 @@ pub async fn update_lead_stage(
         .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, format!("DB error: {e}")))?;
 
     let now = Utc::now();
-    let stage = query.stage;
+    let stage = query.stage.trim().to_string();
+    if stage.is_empty() || stage.len() > 60 {
+        return Err((
+            StatusCode::BAD_REQUEST,
+            "stage must be 1..60 chars".to_string(),
+        ));
+    }
     let branch_id = crate::scope::branch_from_jwt(&headers, &mut conn)
         .unwrap_or_else(|| get_bot_context(&state));
 
-    // #3328/#3473 — resolve the category pipeline once. The preview endpoint
-    // and this write path must agree on the stage probability and on the
-    // required-field set, otherwise the panel promises a move the write
-    // refuses (or the card shows a probability the forecast does not use).
+    // #3328/#3473/#4404 — resolve the category pipeline and branch-scoped
+    // stage catalog once. The preview endpoint and this write path must agree
+    // on the allowed stage, probability and required-field set, otherwise the
+    // panel promises a move the write refuses (or an unknown stage mutates
+    // the card with a guessed probability).
     let lead_row: Option<(Option<serde_json::Value>, Option<String>)> = xrm_deals::table
         .filter(xrm_deals::id.eq(id))
         .filter(xrm_deals::branch_id.eq(branch_id))
         .select((xrm_deals::custom_fields, xrm_deals::category_slug))
         .first(&mut conn)
         .ok();
+    let catalog = match crate::handlers::stage_preview::load_stage_catalog(&mut conn, branch_id) {
+        Ok(catalog) => catalog,
+        Err(error) => {
+            log::warn!("XRM stage catalogue failed for stage write: {error}");
+            crate::handlers::stage_preview::StageCatalog::default()
+        }
+    };
     let pipeline_id = lead_row.as_ref().and_then(|(custom_fields, category_slug)| {
-        crate::handlers::stage_preview::pipeline_id_for(
-            &mut conn,
-            custom_fields.as_ref(),
-            category_slug.as_deref(),
-        )
+        catalog.pipeline_for(custom_fields.as_ref(), category_slug.as_deref())
     });
-    let probability = crate::handlers::stage_preview::stage_probability_for(
-        &mut conn,
-        branch_id,
-        &stage,
-        pipeline_id,
-    );
+    crate::handlers::stage_preview::validate_stage_target(&stage, &catalog, pipeline_id)?;
+    let probability = catalog.probability_for(&stage, pipeline_id);
 
     // A category pipeline may require fields before a stage is entered.
-    if let Some(pipeline_id) = pipeline_id {
-        let required = crate::handlers::stage_preview::required_fields_for(
-            &mut conn,
-            branch_id,
-            &stage,
-            Some(pipeline_id),
-        );
-        let stored = lead_row
-            .as_ref()
-            .and_then(|(custom_fields, _)| custom_fields.as_ref())
-            .and_then(|value| value.as_object());
-        let missing: Vec<String> = required
-            .iter()
-            .filter(|key| stored.map(|map| !map.contains_key(*key)).unwrap_or(true))
-            .cloned()
-            .collect();
-        if !missing.is_empty() {
-            return Err((
-                StatusCode::UNPROCESSABLE_ENTITY,
-                format!(
-                    "missing required fields for stage '{stage}': {}",
-                    missing.join(", ")
-                ),
-            ));
-        }
+    let required = catalog.required_fields_for(&stage, pipeline_id);
+    let stored = lead_row
+        .as_ref()
+        .and_then(|(custom_fields, _)| custom_fields.as_ref())
+        .and_then(|value| value.as_object());
+    let missing: Vec<String> = required
+        .iter()
+        .filter(|key| stored.map(|map| !map.contains_key(*key)).unwrap_or(true))
+        .cloned()
+        .collect();
+    if !missing.is_empty() {
+        return Err((
+            StatusCode::UNPROCESSABLE_ENTITY,
+            format!(
+                "missing required fields for stage '{stage}': {}",
+                missing.join(", ")
+            ),
+        ));
     }
 
     let outcome = apply_stage_transition(

@@ -1,6 +1,7 @@
 <link rel="stylesheet" href="/suite/css/palette-tokens.css" />
-<link rel="stylesheet" href="/suite/tax/tax.css">
+<link rel="stylesheet" href="/suite/tax/tax.css?v=4">
 <div class="gb-app tax-app" data-gb-app="tax">
+  <div class="tax-scroll">
   <header class="header">
     <h1>Gestão Fiscal</h1>
     <div class="header-actions">
@@ -19,67 +20,67 @@
   <div class="stats-grid" id="statsGrid">
     <div class="stat-card">
       <span class="label">NFe Emitidas Hoje</span>
-      <span class="value accent" id="statNfeHoje">0</span>
+      <span class="value accent" id="statNfeHoje">—</span>
     </div>
     <div class="stat-card">
-      <span class="label">Valor Total (R$)</span>
-      <span class="value success" id="statValorTotal">0,00</span>
+      <span class="label">NF-e · <span data-i18n="label-total">Total</span> (R$)</span>
+      <span class="value success" id="statValorTotal">—</span>
     </div>
     <div class="stat-card">
       <span class="label">NFSe Pendentes</span>
-      <span class="value warning" id="statNfsePendentes">0</span>
+      <span class="value warning" id="statNfsePendentes">—</span>
     </div>
     <div class="stat-card">
       <span class="label" data-i18n="tax-errors-label">Erros</span>
-      <span class="value danger" id="statErros">0</span>
+      <span class="value danger" id="statErros">—</span>
     </div>
   </div>
 
-  <div class="tabs">
-    <button class="tab active" data-tab="nfe">NFe</button>
-    <button class="tab" data-tab="nfse">NFSe</button>
-    <button class="tab" data-tab="cte">CT-e</button>
-    <button class="tab" data-tab="sped">SPED</button>
+  <div class="tabs" role="tablist" data-i18n-aria-label="brazil-tabs-aria" aria-label="Seções fiscais">
+    <button class="tab active" data-tab="nfe" id="tax-tab-nfe" role="tab" aria-controls="panel-nfe" aria-selected="true" tabindex="0">NFe</button>
+    <button class="tab" data-tab="nfse" id="tax-tab-nfse" role="tab" aria-controls="panel-nfse" aria-selected="false" tabindex="-1">NFSe</button>
+    <button class="tab" data-tab="cte" id="tax-tab-cte" role="tab" aria-controls="panel-cte" aria-selected="false" tabindex="-1">CT-e</button>
+    <button class="tab" data-tab="sped" id="tax-tab-sped" role="tab" aria-controls="panel-sped" aria-selected="false" tabindex="-1">SPED</button>
   </div>
 
   <div class="content">
-    <div class="tab-panel active" id="panel-nfe">
+    <div class="tab-panel active" id="panel-nfe" role="tabpanel" aria-labelledby="tax-tab-nfe">
       <div class="table-container">
         <div class="table-header">
-          <h3>Notas Fiscais Eletrônicas</h3>
+          <h3 id="nfeTableHeading">Notas Fiscais Eletrônicas</h3>
           <button class="btn btn-primary" id="btnEmitirNfe" data-i18n="tax-issue-nfe">Issue NFe</button>
         </div>
-        <div id="nfeTableContainer">
+        <div id="nfeTableContainer" class="tax-table-scroll" tabindex="0" role="region" aria-labelledby="nfeTableHeading">
           <div class="loading" role="status" aria-live="polite" data-i18n="status-loading">Carregando...</div>
         </div>
       </div>
     </div>
 
-    <div class="tab-panel" id="panel-nfse">
+    <div class="tab-panel" id="panel-nfse" role="tabpanel" aria-labelledby="tax-tab-nfse">
       <div class="table-container">
         <div class="table-header">
-          <h3>Notas Fiscais de Serviço</h3>
+          <h3 id="nfseTableHeading">Notas Fiscais de Serviço</h3>
           <button class="btn btn-primary" id="btnEmitirNfse" data-i18n="tax-issue-nfse">Issue NFSe</button>
         </div>
-        <div id="nfseTableContainer">
+        <div id="nfseTableContainer" class="tax-table-scroll" tabindex="0" role="region" aria-labelledby="nfseTableHeading">
           <div class="loading" role="status" aria-live="polite" data-i18n="status-loading">Carregando...</div>
         </div>
       </div>
     </div>
 
-    <div class="tab-panel" id="panel-cte">
+    <div class="tab-panel" id="panel-cte" role="tabpanel" aria-labelledby="tax-tab-cte">
       <div class="table-container">
         <div class="table-header">
-          <h3 data-i18n="tax-cte-documents-title">Conhecimentos de Transporte</h3>
+          <h3 id="cteTableHeading" data-i18n="tax-cte-documents-title">Conhecimentos de Transporte</h3>
           <button class="btn btn-primary" id="btnEmitirCte" data-i18n="tax-issue-cte">Issue CT-e</button>
         </div>
-        <div id="cteTableContainer">
+        <div id="cteTableContainer" class="tax-table-scroll" tabindex="0" role="region" aria-labelledby="cteTableHeading">
           <div class="loading" role="status" aria-live="polite" data-i18n="status-loading">Carregando...</div>
         </div>
       </div>
     </div>
 
-    <div class="tab-panel" id="panel-sped">
+    <div class="tab-panel" id="panel-sped" role="tabpanel" aria-labelledby="tax-tab-sped">
       <div class="sped-grid" id="spedContainer">
         <div class="sped-card">
           <h4 data-i18n="tax-sped-contributions">SPED Contribuições</h4>
@@ -103,11 +104,14 @@
     </div>
   </div>
 
-  <div class="modal-overlay" id="nfeModal">
+  <div id="taxAssistant"></div>
+  </div>
+
+  <div class="modal-overlay" id="nfeModal" role="dialog" aria-modal="true" aria-labelledby="nfeModalTitle">
     <div class="modal">
       <div class="modal-header">
-        <h3 data-i18n="tax-issue-nfe">Issue NFe</h3>
-        <button class="modal-close" data-close="nfeModal">&times;</button>
+        <h3 id="nfeModalTitle" data-i18n="tax-issue-nfe">Issue NFe</h3>
+        <button class="modal-close" data-close="nfeModal" aria-label="Close" data-i18n-aria-label="action-close">&times;</button>
       </div>
       <div class="modal-body">
         <div class="form-group">
@@ -140,17 +144,17 @@
             <input type="number" id="nfeIcms" data-i18n-placeholder="tax-placeholder-zero" step="0.01">
           </div>
           <div class="form-group">
-            <label>IPI (%)</label>
+            <label for="nfeIpi">IPI (%)</label>
             <input type="number" id="nfeIpi" data-i18n-placeholder="tax-placeholder-zero" step="0.01">
           </div>
         </div>
         <div class="form-row">
           <div class="form-group">
-            <label>PIS (%)</label>
+            <label for="nfePis">PIS (%)</label>
             <input type="number" id="nfePis" data-i18n-placeholder="tax-placeholder-zero" step="0.01">
           </div>
           <div class="form-group">
-            <label>COFINS (%)</label>
+            <label for="nfeCofins">COFINS (%)</label>
             <input type="number" id="nfeCofins" data-i18n-placeholder="tax-placeholder-zero" step="0.01">
           </div>
         </div>
@@ -162,33 +166,33 @@
     </div>
   </div>
 
-  <div class="modal-overlay" id="nfseModal">
+  <div class="modal-overlay" id="nfseModal" role="dialog" aria-modal="true" aria-labelledby="nfseModalTitle">
     <div class="modal">
       <div class="modal-header">
-        <h3 data-i18n="tax-issue-nfse">Issue NFSe</h3>
-        <button class="modal-close" data-close="nfseModal">&times;</button>
+        <h3 id="nfseModalTitle" data-i18n="tax-issue-nfse">Issue NFSe</h3>
+        <button class="modal-close" data-close="nfseModal" aria-label="Close" data-i18n-aria-label="action-close">&times;</button>
       </div>
       <div class="modal-body">
         <div class="form-group">
-          <label>Tomador do Serviço</label>
+          <label for="nfseTomador">Tomador do Serviço</label>
           <input type="text" id="nfseTomador" data-i18n-placeholder="tax-placeholder-razao-cnpj">
         </div>
         <div class="form-group">
-          <label>Descrição do Serviço</label>
+          <label for="nfseDescricao">Descrição do Serviço</label>
           <textarea id="nfseDescricao" rows="3" data-i18n-placeholder="tax-placeholder-service-description"></textarea>
         </div>
         <div class="form-row">
           <div class="form-group">
-            <label>Valor do Serviço (R$)</label>
+            <label for="nfseValor">Valor do Serviço (R$)</label>
             <input type="number" id="nfseValor" data-i18n-placeholder="tax-placeholder-zero-decimal" step="0.01">
           </div>
           <div class="form-group">
-            <label>Código de Serviço</label>
+            <label for="nfseCodigoServico">Código de Serviço</label>
             <input type="text" id="nfseCodigoServico" data-i18n-placeholder="tax-placeholder-service-code-example">
           </div>
         </div>
         <div class="form-group">
-          <label>ISS (%)</label>
+          <label for="nfseIss">ISS (%)</label>
           <input type="number" id="nfseIss" data-i18n-placeholder="tax-placeholder-zero" step="0.01">
         </div>
       </div>
@@ -199,11 +203,11 @@
     </div>
   </div>
 
-  <div class="modal-overlay" id="cteModal">
+  <div class="modal-overlay" id="cteModal" role="dialog" aria-modal="true" aria-labelledby="cteModalTitle">
     <div class="modal">
       <div class="modal-header">
-        <h3 data-i18n="tax-issue-cte">Issue CT-e</h3>
-        <button class="modal-close" data-close="cteModal">&times;</button>
+        <h3 id="cteModalTitle" data-i18n="tax-issue-cte">Issue CT-e</h3>
+        <button class="modal-close" data-close="cteModal" aria-label="Close" data-i18n-aria-label="action-close">&times;</button>
       </div>
       <div class="modal-body">
         <div class="form-group">
@@ -216,26 +220,26 @@
         </div>
         <div class="form-row">
           <div class="form-group">
-            <label data-i18n="tax-origin-city-label">Cidade Origem</label>
+            <label for="cteOrigem" data-i18n="tax-origin-city-label">Cidade Origem</label>
             <input type="text" id="cteOrigem" data-i18n-placeholder="tax-placeholder-city-uf">
           </div>
           <div class="form-group">
-            <label data-i18n="tax-destination-city-label">Cidade Destino</label>
+            <label for="cteDestino" data-i18n="tax-destination-city-label">Cidade Destino</label>
             <input type="text" id="cteDestino" data-i18n-placeholder="tax-placeholder-city-uf">
           </div>
         </div>
         <div class="form-row">
           <div class="form-group">
-            <label data-i18n="tax-weight-kg-label">Peso (kg)</label>
+            <label for="ctePeso" data-i18n="tax-weight-kg-label">Peso (kg)</label>
             <input type="number" id="ctePeso" data-i18n-placeholder="tax-placeholder-zero" step="0.01">
           </div>
           <div class="form-group">
-            <label>Valor do Frete (R$)</label>
+            <label for="cteValorFrete">Valor do Frete (R$)</label>
             <input type="number" id="cteValorFrete" data-i18n-placeholder="tax-placeholder-zero-decimal" step="0.01">
           </div>
         </div>
         <div class="form-group">
-          <label data-i18n="tax-mode-label">Modalidade</label>
+          <label for="cteModalidade" data-i18n="tax-mode-label">Modalidade</label>
           <select id="cteModalidade">
             <option value="1">Rodoviário</option>
             <option value="2">Aéreo</option>
@@ -252,8 +256,6 @@
     </div>
   </div>
 
-  <div id="taxAssistant"></div>
-
 </div>
 
   <div class="gb-state gb-state-loading"><span class="gb-state-msg" data-i18n="xrm-loading">Loading…</span></div>
@@ -261,6 +263,6 @@
 <link rel="stylesheet" href="/suite/css/entity-chat.css?v=1" />
 <script src="/suite/js/entity-chat.js?v=1"></script>
 <script src="/suite/js/gb-toasts.js?v=5"></script>
-<script src="/suite/tax/tax-validation.js?v=1"></script>
-<script src="/suite/tax/tax.js"></script>
+<script src="/suite/tax/tax-validation.js?v=5"></script>
+<script src="/suite/tax/tax.js?v=6"></script>
 

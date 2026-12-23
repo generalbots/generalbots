@@ -123,6 +123,19 @@
   }
 
   function afterListSwap() {
+    // Folder, mailbox and search replacements can leave invisible selections.
+    // Keep checked rows on an append without moving focus out of the search.
+    var selected = window.selectedEmails;
+    if (selected && selected.size) {
+      var checked = new Set();
+      document.querySelectorAll("#mail-list .mail-item-checkbox:checked").forEach(function (box) {
+        checked.add(box.dataset.id);
+      });
+      selected.forEach(function (id) {
+        if (!checked.has(id)) selected.delete(id);
+      });
+      if (typeof window.updateBulkActions === "function") window.updateBulkActions();
+    }
     bindScroll();
     updateFolderTitle();
     restoreScroll();

@@ -2,8 +2,32 @@
 (function() {
     // #3758 — the New menu's placement/focus behaviour lives in
     // xrm-new-menu.js; this file only owns the shared modal helpers.
+    function labelRecordForm(form) {
+        function label(selector, key, fallback) {
+            var element = form.querySelector(selector);
+            if (!element) return;
+            element.setAttribute('data-i18n', key);
+            element.textContent = typeof window.gbT === 'function' ? window.gbT(key, fallback) : fallback;
+        }
+        var entity = form.dataset.entity;
+        if (form.dataset.mode === 'edit') {
+            var titles = {
+                contact: 'Edit Contact', account: 'Edit Account',
+                opportunity: 'Edit Opportunity', deal: 'Edit Deal', lead: 'Edit Lead'
+            };
+            label('[data-form-title]', 'xrm-edit-' + entity, titles[entity]);
+            label('button[type="submit"]', 'action-save', 'Save');
+        } else if (entity === 'opportunity') {
+            // Opportunities and deals share a partial, but post to separate endpoints.
+            label('[data-form-title]', 'xrm-new-opportunity', 'New Opportunity');
+            label('button[type="submit"]', 'xrm-create-opportunity', 'Create Opportunity');
+        }
+    }
     window.openXrmModal = function() {
-        document.getElementById('xrm-modal').classList.add('open');
+        var modal = document.getElementById('xrm-modal');
+        var form = modal.querySelector('#xrm-record-form');
+        if (form) labelRecordForm(form);
+        modal.classList.add('open');
     };
     window.closeXrmModal = function() {
         document.getElementById('xrm-modal').classList.remove('open');

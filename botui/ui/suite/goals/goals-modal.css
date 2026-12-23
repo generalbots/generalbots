@@ -3,7 +3,8 @@
    at the bottom of the app instead of an overlay. The fragment markup already
    assumes a modal (header + close button + form). */
 #goals-modal:not(:empty) {
-    position: fixed;
+    position: absolute;
+    box-sizing: border-box;
     inset: 0;
     z-index: var(--z-modal-backdrop);
     display: flex;
@@ -15,7 +16,11 @@
 
 #goals-modal:not(:empty) > * {
     width: min(42rem, 100%);
-    max-height: 85vh;
+    box-sizing: border-box;
+    max-height: 100%;
+    min-width: 0;
+    overflow-wrap: anywhere;
+    overscroll-behavior: contain;
     overflow: auto;
     padding: var(--id-space-5);
     border-radius: var(--id-radius-panel);
@@ -59,17 +64,22 @@
 }
 
 #goals-modal .form-row {
+    flex-wrap: wrap;
     display: flex;
     gap: 0.75rem;
 }
 
 #goals-modal .form-row .form-group {
-    flex: 1;
+    flex: 1 1 14rem;
+    min-width: 0;
 }
 
 #goals-modal input,
 #goals-modal select,
 #goals-modal textarea {
+    box-sizing: border-box;
+    min-width: 0;
+    max-width: 100%;
     padding: var(--id-space-2) var(--id-space-3);
     border-radius: var(--id-radius-sm);
     border: 1px solid var(--border-color);
@@ -79,8 +89,16 @@
 }
 
 #goals-modal .form-actions {
+    flex-wrap: wrap;
     display: flex;
     justify-content: flex-end;
     gap: 0.5rem;
     margin-top: 1rem;
+}
+
+@container goals (max-width: 30rem) {
+    #goals-modal:not(:empty) { padding: var(--id-space-2); }
+    #goals-modal:not(:empty) > * { padding: var(--id-space-3); }
+    #goals-modal .form-actions button { flex: 1 1 100%; min-height: 44px; }
+    #goals-modal .btn-close { min-width: 44px; min-height: 44px; }
 }

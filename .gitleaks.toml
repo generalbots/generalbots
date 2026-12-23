@@ -276,3 +276,23 @@ regexes = [
   '''docs-heading-[123]''',
   '''gb\.ai\.provenance\.v1''',
 ]
+
+# ---------------------------------------------------------------------------
+# Issue #4552 test literal + 2026-12-22 dev2 triage
+# ---------------------------------------------------------------------------
+[[allowlists]]
+description = "#4552 BotPlugin test: synthetic key value used only to exercise credential-trim/uncheck behavior; authenticates nothing."
+regexTarget = "match"
+regexes = ['''synthetic-key-4552''']
+
+[[allowlists]]
+description = "botech security redactor test fixture: truncated OPENSSH private-key sample used only to test masking; never key material."
+paths = ['''^botserver/crates/botsecurity-core/src/redaction\.rs$''']
+regexTarget = "match"
+regexes = ['''-----BEGIN OPENSSH PRIVATE KEY-----''']
+
+[[allowlists]]
+description = "Chat history grant test: fixed UUID used as an x-gb-conversation-grant header value in a unit test; not a credential."
+paths = ['''^botserver/src/main_module/routes/chat_history/messages\.rs$''']
+regexTarget = "match"
+regexes = ['''44a458f5-fbe8-4c86-be92-422a1106d921''']

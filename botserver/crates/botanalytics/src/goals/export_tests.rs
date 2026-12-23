@@ -98,6 +98,15 @@ fn the_envelope_carries_schema_scope_counts_and_grading() {
 }
 
 #[test]
+fn spreadsheet_text_is_literal_without_changing_json_titles() {
+    let mut export = sample_export(false);
+    export.objectives[0].title = "=1".to_string();
+    let csv = render_csv(&export).expect("csv renders");
+    assert!(csv.contains("'=1"));
+    assert_eq!(export.objectives[0].title, "=1");
+}
+
+#[test]
 fn the_csv_is_one_flat_file_with_a_type_column() {
     let export = sample_export(false);
     let csv = render_csv(&export).expect("csv renders");

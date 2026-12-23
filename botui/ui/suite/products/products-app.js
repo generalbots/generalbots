@@ -225,7 +225,14 @@
             if (!isLive()) return;
             if (trigger) rememberTrigger(trigger);
             var modal = byId(root, "products-modal");
-            if (modal) modal.classList.add("open");
+            if (!modal) return;
+            var panel = modal.querySelector(".products-modal-content");
+            if (!panel) return;
+            var title = panel.querySelector(".product-form-title, h2, h3");
+            panel.setAttribute("aria-label", title?.textContent.trim() || t("products-title", "Products"));
+            modal.classList.add("open");
+            panel.scrollTop = 0;
+            panel.focus({ preventScroll: true });
         }
 
         function closeModal() {
@@ -265,21 +272,25 @@
         listen(root, "click", function (event) {
             if (!isLive() || !eventOwned(event)) return;
             if (event.target && event.target.closest) {
-                rememberTrigger(event.target.closest("#products-new-btn, #products-new-service-btn, #products-new-pricelist-btn"));
+                rememberTrigger(event.target.closest("#products-new-btn, #products-new-service-btn, #products-new-pricelist-btn, .product-actions [hx-get], .search-result-item"));
             }
             var tab = event.target && event.target.closest ? event.target.closest(".products-tab") : null;
             if (tab && ownsNode(tab)) {
-                queryAll(".products-tab").forEach(function (item) { item.classList.remove("active"); });
+                queryAll(".products-tab").forEach(function (item) {
+                    item.classList.toggle("active", item === tab);
+                    item.setAttribute("aria-pressed", String(item === tab));
+                });
                 queryAll(".products-view").forEach(function (item) { item.classList.remove("active"); });
-                tab.classList.add("active");
                 var targetView = byId(root, "products-" + tab.dataset.view + "-view");
                 if (targetView) targetView.classList.add("active");
                 return;
             }
-            var viewBtn = event.target && event.target.closest ? event.target.closest(".view-btn") : null;
+            var viewBtn = event.target && event.target.closest ? event.target.closest(".products-container .view-btn") : null;
             if (viewBtn && ownsNode(viewBtn)) {
-                queryAll(".view-btn").forEach(function (item) { item.classList.remove("active"); });
-                viewBtn.classList.add("active");
+                queryAll(".products-container .view-btn").forEach(function (item) {
+                    item.classList.toggle("active", item === viewBtn);
+                    item.setAttribute("aria-pressed", String(item === viewBtn));
+                });
                 var grid = byId(root, "products-grid");
                 if (!grid) return;
                 if (viewBtn.dataset.view === "list") grid.classList.add("list-view");
@@ -310,9 +321,52 @@
             loadProductFilter();
         });
 
+        listen(root, "focusin", function (event) {
+            if (!eventOwned(event)) return;
+            var field = event.target;
+            var panel = field.closest?.(".products-modal.open .products-modal-content");
+            if (!panel || panel === field) return;
+            var bounds = panel.getBoundingClientRect();
+            var rect = field.getBoundingClientRect();
+            if (rect.top < bounds.top + 12) panel.scrollTop -= bounds.top + 12 - rect.top;
+            else if (rect.bottom > bounds.bottom - 12) panel.scrollTop += rect.bottom - bounds.bottom + 12;
+        });
+
         listen(root, "keydown", function (event) {
-            if (!event || event.key !== "Escape" || !eventOwned(event)) return;
-            closeModal();
+            if (!event || !eventOwned(event)) return;
+            if (event.key === "Tab") {
+                var panel = event.target.closest?.(".products-modal.open .products-modal-content");
+                if (!panel) return;
+                var controls = Array.from(panel.querySelectorAll(
+                    "button:enabled, input:enabled, select:enabled, textarea:enabled, a[href], [tabindex='0']"
+                )).filter(node => node.tabIndex >= 0 && node.getClientRects().length);
+                var first = controls[0] || panel;
+                var last = controls[controls.length - 1] || panel;
+                if (event.shiftKey && (event.target === first || event.target === panel)) {
+                    event.preventDefault();
+                    last.focus();
+                } else if (!event.shiftKey && event.target === last) {
+                    event.preventDefault();
+                    first.focus();
+                }
+                return;
+            }
+            if (event.key !== "Escape") return;
+            var modal = byId(root, "products-modal");
+            if (modal && modal.classList.contains("open")) {
+                event.preventDefault();
+                event.stopPropagation();
+                closeModal();
+                return;
+            }
+            var search = root.querySelector(".products-search input");
+            var results = byId(root, "products-search-results");
+            if (!search || !results || (!results.contains(event.target) && event.target !== search)) return;
+            event.preventDefault();
+            search.value = "";
+            results.replaceChildren();
+            search.dispatchEvent(new Event("input", { bubbles: true }));
+            search.focus();
         });
 
         listen(root, "htmx:configRequest", function (event) {

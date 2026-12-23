@@ -257,24 +257,10 @@ pub async fn handle_attachment_preview(
         .unwrap_or(false);
     if is_download {
         let ct = mime_from_ext(&extension);
-        // RFC 6266: use a safe ASCII fallback in filename and put the
-        // UTF-8 name in filename*.
-        let ascii_name: String = name
-            .chars()
-            .map(|c| {
-                if c.is_ascii_graphic() && c != '"' && c != '\\' {
-                    c
-                } else {
-                    '_'
-                }
-            })
-            .collect();
-        let disposition = format!(
-            "attachment; filename=\"{ascii_name}\"; filename*=UTF-8''{encoded}",
-            encoded = urlencoding::encode(&name)
-        );
+        let disposition = botsecurity_core::content_disposition::attachment_disposition(&name);
         return axum::response::Response::builder()
             .header(axum::http::header::CONTENT_TYPE, ct)
+            .header(axum::http::header::X_CONTENT_TYPE_OPTIONS, "nosniff")
             .header(axum::http::header::CONTENT_DISPOSITION, disposition)
             .header(axum::http::header::CACHE_CONTROL, "no-store")
             .header(
@@ -331,12 +317,13 @@ pub async fn handle_attachment_preview(
     };
 
     let csp = if sandboxed {
-        "default-src 'none'; style-src 'unsafe-inline'; img-src data:; frame-ancestors 'self'"
+        "sandbox; default-src 'none'; style-src 'unsafe-inline'; img-src data:; frame-ancestors 'self'; base-uri 'none'; form-action 'none'"
     } else {
         "default-src 'none'; img-src 'self' data:; frame-ancestors 'self'"
     };
     axum::response::Response::builder()
         .header(axum::http::header::CONTENT_TYPE, content_type)
+        .header(axum::http::header::X_CONTENT_TYPE_OPTIONS, "nosniff")
         .header(axum::http::header::CACHE_CONTROL, "no-store")
         .header(axum::http::header::X_FRAME_OPTIONS, "SAMEORIGIN")
         .header(axum::http::header::CONTENT_SECURITY_POLICY, csp)

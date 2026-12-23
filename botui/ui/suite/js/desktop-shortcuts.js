@@ -255,14 +255,14 @@ window.GBDesktopShortcuts = window.GBDesktopShortcuts || {};
   var SYNC_PATH = "Desktop/.gbdesktop.json";
   var syncTimer = null;
 
-  function authHeaders() {
-    var h = { "Content-Type": "application/json" };
-    try {
-      var t = localStorage.getItem("gb-access-token") ||
-        sessionStorage.getItem("gb-access-token");
-      if (t) h["Authorization"] = "Bearer " + t;
-    } catch (e) { window.gbLogError ? gbLogError(e, "authHeaders") : console.error("authHeaders", e); }
-    return h;
+  function driveRequest(path, options) {
+    var init = Object.assign({}, options, {
+      credentials: "same-origin",
+      mode: "same-origin",
+      headers: { "Content-Type": "application/json" }
+    });
+    return window.GBSession && typeof window.GBSession.fetch === "function"
+      ? window.GBSession.fetch(path, init) : fetch(path, init);
   }
 
   function mergeRemote(remoteItems) {
@@ -281,24 +281,22 @@ window.GBDesktopShortcuts = window.GBDesktopShortcuts || {};
   mod.syncToDrive = function () {
     clearTimeout(syncTimer);
     syncTimer = setTimeout(function () {
-      fetch("/api/files/write", {
+      driveRequest("/api/files/write", {
         method: "POST",
-        headers: authHeaders(),
         body: JSON.stringify({
           path: SYNC_PATH,
           scope: "user",
           content: JSON.stringify(readItems()),
         }),
-      }).catch(function (err) {
-        console.debug("[gb-desktop-shortcuts] Persist failed:", err);
+      }).catch(function () {
+        console.debug("[gb-desktop-shortcuts] Persist failed");
       });
     }, 1500);
   };
 
   mod.syncFromDrive = function () {
-    return fetch("/api/files/list?scope=user&path=" + encodeURIComponent("Desktop"), {
+    return driveRequest("/api/files/list?scope=user&path=" + encodeURIComponent("Desktop"), {
       method: "GET",
-      headers: authHeaders(),
     })
       .then(function (r) { return r.ok ? r.json() : []; })
       .then(function (items) {
@@ -306,9 +304,8 @@ window.GBDesktopShortcuts = window.GBDesktopShortcuts || {};
           return !item.is_dir && item.name === ".gbdesktop.json";
         });
         if (!manifest) return false;
-        return fetch("/api/files/read", {
+        return driveRequest("/api/files/read", {
           method: "POST",
-          headers: authHeaders(),
           body: JSON.stringify({ path: SYNC_PATH, scope: "user" }),
         })
           .then(function (r) { return r.ok ? r.json() : null; })

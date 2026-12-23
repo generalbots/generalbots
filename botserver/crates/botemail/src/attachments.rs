@@ -309,18 +309,14 @@ pub async fn download_attachment(
         HeaderValue::from_str(safe_mime(&attachment.mime))
             .unwrap_or_else(|_| HeaderValue::from_static("application/octet-stream")),
     );
-    let disposition = format!(
-        "attachment; filename=\"{}\"",
-        safe_filename(&attachment.filename)
+    let filename = if attachment.filename.trim().is_empty() {
+        "attachment"
+    } else {
+        &attachment.filename
+    };
+    response.headers_mut().extend(
+        botsecurity_core::content_disposition::private_attachment_headers(filename),
     );
-    response.headers_mut().insert(
-        header::CONTENT_DISPOSITION,
-        HeaderValue::from_bytes(disposition.as_bytes())
-            .unwrap_or_else(|_| HeaderValue::from_static("attachment")),
-    );
-    response
-        .headers_mut()
-        .insert(header::X_CONTENT_TYPE_OPTIONS, HeaderValue::from_static("nosniff"));
     response
 }
 
@@ -345,20 +341,6 @@ fn safe_mime(value: &str) -> &str {
         value
     } else {
         "application/octet-stream"
-    }
-}
-
-#[cfg(feature = "mail")]
-fn safe_filename(value: &str) -> String {
-    let cleaned: String = value
-        .chars()
-        .filter(|character| !character.is_control() && !matches!(character, '"' | '\\' | '/'))
-        .take(180)
-        .collect();
-    if cleaned.trim().is_empty() {
-        "attachment".to_string()
-    } else {
-        cleaned
     }
 }
 

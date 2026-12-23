@@ -41,6 +41,62 @@
     return month + " " + now.getFullYear();
   }
 
+  function closeDialog(overlay) {
+    if (!overlay || !overlay.classList.contains("active")) return;
+    overlay.classList.remove("active");
+    var status = overlay.querySelector("#taxSubmitStatus");
+    var app = overlay.closest(".tax-app");
+    var context = app.querySelector("#taxContext");
+    var background = app.querySelector(".tax-scroll");
+    if (background) background.inert = false;
+    if (status && context) context.after(status);
+    clearErrors();
+    var trigger = overlay.returnFocus;
+    overlay.returnFocus = null;
+    if (trigger && trigger.isConnected) trigger.focus();
+  }
+
+  function bindDialogs(root) {
+    var summary = root.querySelector("#taxErrorSummary");
+    ["Nfe", "Nfse", "Cte"].forEach(function (kind) {
+      var trigger = root.querySelector("#btnEmitir" + kind);
+      var overlay = root.querySelector("#" + kind.toLowerCase() + "Modal");
+      if (!trigger || !overlay) return;
+      var dialog = overlay.querySelector(".modal");
+      trigger.addEventListener("click", function () {
+        if (root.querySelector(".modal-overlay.active")) return;
+        overlay.returnFocus = trigger;
+        var background = root.querySelector(".tax-scroll");
+        if (background) background.inert = true;
+        if (summary) dialog.querySelector(".modal-body").prepend(summary);
+        overlay.classList.add("active");
+        dialog.scrollTop = 0;
+        dialog.querySelector(".modal-close").focus();
+      });
+      overlay.addEventListener("click", function (event) {
+        if (event.target === overlay || event.target.closest("[data-close]")) closeDialog(overlay);
+      });
+      overlay.addEventListener("keydown", function (event) {
+        if (event.key === "Escape") {
+          event.preventDefault();
+          event.stopPropagation();
+          closeDialog(overlay);
+        }
+        if (event.key !== "Tab") return;
+        var controls = Array.from(dialog.querySelectorAll(
+          "button:enabled, input:enabled, select:enabled, textarea:enabled"
+        )).filter(function (control) {
+          return control.tabIndex >= 0 && control.getClientRects().length > 0;
+        });
+        var first = controls[0], last = controls[controls.length - 1];
+        if (first && event.target === (event.shiftKey ? first : last)) {
+          event.preventDefault();
+          (event.shiftKey ? last : first).focus();
+        }
+      });
+    });
+  }
+
   function clearErrors() {
     document.querySelectorAll(".tax-field-error").forEach(function (node) { node.remove(); });
     document.querySelectorAll(".tax-field-invalid").forEach(function (node) {
@@ -150,6 +206,9 @@
   function setState(state, detail) {
     var node = document.getElementById("taxSubmitStatus");
     if (!node) return;
+    var root = node.closest(".tax-app");
+    var footer = root && root.querySelector(".modal-overlay.active .modal-footer");
+    if (state && footer) footer.before(node);
     node.hidden = !state;
     node.dataset.state = state || "";
     if (!state) { node.innerHTML = ""; return; }
@@ -161,9 +220,36 @@
       rejected: t("tax-state-rejected", "Document rejected"),
       downloadable: t("tax-state-downloadable", "Document available for download")
     };
-    node.innerHTML = "<strong>" + (labels[state] || state) + "</strong>" +
-      (detail ? "<span> " + detail + "</span>" : "");
+    var heading = document.createElement("strong");
+    heading.textContent = labels[state] || state;
+    node.replaceChildren(heading);
+    if (detail) {
+      var explanation = document.createElement("span");
+      explanation.textContent = detail;
+      node.appendChild(explanation);
+    }
     return node;
+  }
+
+  async function reportCreation(response, issuedMessage, notify) {
+    if (!response.ok) throw new Error("HTTP " + response.status);
+    var documentRecord = await response.json().catch(function () { return null; });
+    var status = documentRecord && documentRecord.id
+      ? String(documentRecord.status || "").trim().toLowerCase() : "";
+    if (["authorized", "autorizada", "autorizado"].includes(status)) {
+      setState("accepted", issuedMessage);
+      notify(issuedMessage);
+      return;
+    }
+    if (["pending", "pendente", "aguardando", "processing", "processando"].includes(status)) {
+      setState("pending");
+      notify(t("tax-state-pending", "Document pending authorization"), "warning");
+      return;
+    }
+    if (["rejected", "rejeitada", "refused", "denied", "cancelled", "canceled"].includes(status)) {
+      throw new Error(t("tax-state-rejected", "Document rejected"));
+    }
+    throw new Error(t("tax-check-status", "Check status before resubmitting"));
   }
 
   function offerStatusCheck(onCheck) {
@@ -202,6 +288,33 @@
     return data;
   }
 
+  function appendProductRow(container) {
+    var row = document.createElement("div");
+    row.className = "form-row";
+    var suffix = container.children.length ? "-" + (container.children.length + 1) : "";
+    function addField(id, className, type, labelKey, fallback, placeholder) {
+      var group = document.createElement("div");
+      group.className = "form-group";
+      var label = document.createElement("label");
+      label.htmlFor = id + suffix;
+      label.dataset.i18n = labelKey;
+      label.textContent = t(labelKey, fallback);
+      var input = document.createElement("input");
+      input.id = label.htmlFor;
+      input.type = type;
+      input.className = className;
+      input.dataset.i18nPlaceholder = placeholder;
+      group.append(label, input);
+      row.appendChild(group);
+    }
+    addField("nfeProdutosDesc", "produto-desc", "text", "tax-product-description", "Product description", "tax-placeholder-description");
+    addField("nfeProdutosValor", "produto-valor", "number", "tax-product-amount", "Product amount", "tax-placeholder-value-brl");
+    container.appendChild(row);
+    if (window.i18n && window.i18n.translatePage) window.i18n.translatePage(row);
+    if (window.GBFormFields) window.GBFormFields.scan(row);
+    return row;
+  }
+
   function restore(tab, data) {
     if (!data) return;
     var ids = (DRAFT_FIELDS[tab] || []).slice();
@@ -221,19 +334,38 @@
     if (!container) return;
     while (container.children.length > data.__products.length) container.removeChild(container.lastChild);
     data.__products.forEach(function (pair, index) {
-      var row = container.children[index];
-      if (!row) {
-        row = document.createElement("div");
-        row.className = "form-row";
-        row.style.marginBottom = "8px";
-        row.innerHTML = '<input type="text" class="produto-desc"><input type="number" class="produto-valor">';
-        container.appendChild(row);
-      }
+      var row = container.children[index] || appendProductRow(container);
       var desc = row.querySelector(".produto-desc");
       var value = row.querySelector(".produto-valor");
       if (desc) desc.value = pair[0] || "";
       if (value) value.value = pair[1] || "";
     });
+  }
+
+  function syncTabs(active) {
+    var strip = active.parentElement;
+    strip.querySelectorAll(".tab").forEach(function (tab) {
+      tab.setAttribute("aria-selected", String(tab === active));
+      tab.tabIndex = tab === active ? 0 : -1;
+    });
+    var frame = strip.getBoundingClientRect();
+    var item = active.getBoundingClientRect();
+    if (item.left < frame.left) strip.scrollLeft += item.left - frame.left - 4;
+    else if (item.right > frame.right) strip.scrollLeft += item.right - frame.right + 4;
+  }
+
+  function navigateTabs(event) {
+    var tab = event.currentTarget;
+    var tabs = Array.from(tab.parentElement.querySelectorAll(".tab"));
+    var index = tabs.indexOf(tab);
+    if (event.key === "ArrowRight") index = (index + 1) % tabs.length;
+    else if (event.key === "ArrowLeft") index = (index + tabs.length - 1) % tabs.length;
+    else if (event.key === "Home") index = 0;
+    else if (event.key === "End") index = tabs.length - 1;
+    else return;
+    event.preventDefault();
+    tabs[index].click();
+    tabs[index].focus({ preventScroll: true });
   }
 
   function activate(tab, onChange) {
@@ -285,6 +417,10 @@
   }
 
   window.GBTaxValidation = {
+    bindDialogs: bindDialogs,
+    syncTabs: syncTabs,
+    navigateTabs: navigateTabs,
+    closeDialog: closeDialog,
     label: label,
     period: period,
     validate: validate,
@@ -296,7 +432,9 @@
     spedNoPeriods: spedNoPeriods,
     spedRequestError: spedRequestError,
     offerStatusCheck: offerStatusCheck,
+    reportCreation: reportCreation,
     snapshot: snapshot,
+    appendProductRow: appendProductRow,
     restore: restore,
     activate: activate,
     mountAssistant: mountAssistant

@@ -3677,8 +3677,19 @@ fn findings_from_osv(doc: &Value, source: &str) -> Result<Vec<DraftFinding>, Str
 }
 
 fn findings_from_pip_audit(doc: &Value, source: &str) -> Result<Vec<DraftFinding>, String> {
-    let Value::Array(entries) = doc else {
-        return Err(format!("{source}: expected pip-audit JSON array"));
+    // pip-audit <= 2.9 emitted a bare array; 2.10 emits
+    // {"dependencies": [...], "fixes": [...]}. Accept both.
+    let entries: &[Value] = match doc {
+        Value::Array(entries) => entries,
+        Value::Object(map) => match map.get("dependencies") {
+            Some(Value::Array(entries)) => entries,
+            _ => {
+                return Err(format!(
+                    "{source}: expected pip-audit JSON array or object with dependencies"
+                ))
+            }
+        },
+        _ => return Err(format!("{source}: expected pip-audit JSON array or object")),
     };
     let mut out = Vec::new();
     for entry in entries {

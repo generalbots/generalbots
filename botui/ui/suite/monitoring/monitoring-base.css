@@ -1,5 +1,6 @@
 /* Monitoring module - shared/base styles */
 
+
 .monitoring-layout {
     display: flex;
     min-height: calc(100vh - 64px);

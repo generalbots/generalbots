@@ -1,4 +1,4 @@
-.btn-icon {
+:where(.goals-app) .btn-icon {
     width: 28px;
     height: 28px;
     border: none;
@@ -11,7 +11,7 @@
     justify-content: center;
 }
 
-.btn-icon:hover {
+:where(.goals-app) .btn-icon:hover {
     background: var(--bg-hover);
     color: var(--text-primary);
 }
@@ -19,14 +19,14 @@
 /* .btn-primary comes from the shared pattern in css/components/01_button.css
    (loaded globally by desktop.html); the bespoke duplicate was removed. */
 
-.loading-placeholder {
+:where(.goals-app) .loading-placeholder {
     color: var(--text-muted);
     font-size: var(--id-text-sm);
     padding: 2rem;
     text-align: center;
 }
 
-.modal-container:empty {
+:where(.goals-app) .modal-container:empty {
     display: none;
 }
 
@@ -81,7 +81,8 @@
 .goals-autotask-status { margin-top: 0.5rem; color: var(--text-secondary, var(--id-muted)); }
 .goals-autotask-status[data-kind="error"] { color: var(--id-danger-text); }
 .goals-autotask-status:empty { display: none; }
-.runs-toolbar {
+:where(.goals-app) .runs-toolbar {
+    flex-wrap: wrap;
     display: flex;
     align-items: flex-start;
     justify-content: space-between;
@@ -89,20 +90,20 @@
     margin-bottom: 1rem;
 }
 
-.runs-toolbar h2 {
+:where(.goals-app) .runs-toolbar h2 {
     margin: 0 0 0.25rem;
     font-size: var(--id-text-lg);
     color: var(--text-primary);
 }
 
-.runs-hint {
+:where(.goals-app) .runs-hint {
     margin: 0;
     font-size: var(--id-text-sm);
     color: var(--text-muted);
     max-width: 46rem;
 }
 
-.btn-runs {
+:where(.goals-app) .btn-runs {
     padding: 0.4rem 0.9rem;
     border: 1px solid var(--border-color, color-mix(in srgb, var(--id-line) 35%, transparent));
     border-radius: var(--id-radius-sm);
@@ -110,20 +111,21 @@
     color: var(--text-primary);
     font-size: var(--id-text-sm);
     cursor: pointer;
-    white-space: nowrap;
+    white-space: normal;
+    min-height: 44px;
 }
 
-.btn-runs:hover {
+:where(.goals-app) .btn-runs:hover {
     background: var(--bg-hover);
 }
 
-.runs-list {
+:where(.goals-app) .runs-list {
     display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 20rem), 1fr));
     gap: 0.75rem;
 }
 
-.run-card {
+:where(.goals-app) .run-card {
     border: 1px solid var(--border-color, color-mix(in srgb, var(--id-line) 35%, transparent));
     border-radius: var(--id-radius-sm);
     padding: 0.75rem 0.9rem;
@@ -133,23 +135,22 @@
     gap: 0.5rem;
 }
 
-.run-head {
+:where(.goals-app) .run-head {
+    flex-wrap: wrap;
     display: flex;
     align-items: center;
     justify-content: space-between;
     gap: 0.5rem;
 }
 
-.run-objective {
+:where(.goals-app) .run-objective {
     font-weight: 600;
     font-size: var(--id-text-sm);
     color: var(--text-primary);
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
+    overflow-wrap: anywhere;
 }
 
-.run-status {
+:where(.goals-app) .run-status {
     font-size: var(--text-2xs);
     text-transform: uppercase;
     letter-spacing: 0.04em;
@@ -160,30 +161,30 @@
     white-space: nowrap;
 }
 
-.run-status-running { background: color-mix(in srgb, var(--id-success) 16%, transparent); color: var(--id-success-text); }
-.run-status-paused { background: color-mix(in srgb, var(--id-warn) 18%, transparent); color: var(--id-warn-text); }
-.run-status-completed { background: color-mix(in srgb, var(--id-accent) 16%, transparent); color: var(--id-accent-text); }
-.run-status-stopped,
-.run-status-failed { background: color-mix(in srgb, var(--id-danger) 14%, transparent); color: var(--id-danger-text); }
+:where(.goals-app) .run-status-running { background: color-mix(in srgb, var(--id-success) 16%, transparent); color: var(--id-success-text); }
+:where(.goals-app) .run-status-paused { background: color-mix(in srgb, var(--id-warn) 18%, transparent); color: var(--id-warn-text); }
+:where(.goals-app) .run-status-completed { background: color-mix(in srgb, var(--id-accent) 16%, transparent); color: var(--id-accent-text); }
+:where(.goals-app) .run-status-stopped,
+:where(.goals-app) .run-status-failed { background: color-mix(in srgb, var(--id-danger) 14%, transparent); color: var(--id-danger-text); }
 
-.run-progress {
+:where(.goals-app) .run-progress {
     display: flex;
     align-items: center;
     gap: 0.5rem;
 }
 
-.run-progress .progress-bar {
+:where(.goals-app) .run-progress .progress-bar {
     flex: 1;
 }
 
-.run-progress-text {
+:where(.goals-app) .run-progress-text {
     font-size: var(--id-text-xs);
     color: var(--text-secondary);
     min-width: 2.5rem;
     text-align: right;
 }
 
-.run-meta {
+:where(.goals-app) .run-meta {
     display: flex;
     flex-wrap: wrap;
     gap: 0.35rem 0.75rem;
@@ -191,21 +192,23 @@
     color: var(--text-secondary);
 }
 
-.run-meta strong {
+:where(.goals-app) .run-meta strong {
     color: var(--text-primary);
 }
 
-.run-id {
+:where(.goals-app) .run-id {
     font-family: var(--id-font-mono);
     color: var(--text-muted);
 }
 
-.run-actions {
+:where(.goals-app) .run-actions {
+    flex-wrap: wrap;
     display: flex;
     gap: 0.4rem;
 }
 
-.btn-run {
+:where(.goals-app) .btn-run {
+    min-height: 44px;
     padding: 0.3rem 0.7rem;
     border-radius: var(--id-radius-sm);
     border: 1px solid var(--border-color, color-mix(in srgb, var(--id-line) 35%, transparent));
@@ -215,56 +218,95 @@
     cursor: pointer;
 }
 
-.btn-run:hover {
+:where(.goals-app) .btn-run:hover {
     background: var(--bg-hover);
 }
 
-.btn-run-resume {
+:where(.goals-app) .btn-run-resume {
     border-color: color-mix(in srgb, var(--id-success-line) 50%, transparent);
 }
 
-.btn-run-stop {
+:where(.goals-app) .btn-run-stop {
     border-color: color-mix(in srgb, var(--id-danger-line) 45%, transparent);
     color: var(--id-danger-text);
 }
 
-@media (max-width: 1200px) {
-    .stats-grid {
-        grid-template-columns: repeat(2, 1fr);
-    }
+.goals-app {
+    container: goals / inline-size;
+    min-width: 0;
+    min-height: 0;
 }
 
-@media (max-width: 768px) {
-    .goals-sidebar {
-        position: absolute;
-        left: -280px;
-        height: 100%;
-        z-index: 50;
-        transition: left 0.2s;
-    }
+.goals-workspace {
+    display: flex;
+    flex: 1;
+    min-width: 0;
+    min-height: 0;
+    overflow-wrap: anywhere;
+}
 
-    .goals-sidebar.open {
-        left: 0;
-    }
+.goals-app :is(.goals-sidebar, .goals-main) {
+    min-height: 0;
+    overflow-y: auto;
+}
 
-    .details-panel {
-        display: none;
-    }
+.goals-app .goals-main {
+    min-width: 0;
+    container: goals-main / inline-size;
+}
 
-    .stats-grid {
-        grid-template-columns: 1fr;
-    }
+.goals-app .goals-main > *,
+.goals-app .goals-sidebar > * {
+    flex-shrink: 0;
+}
 
-    .objectives-grid {
-        grid-template-columns: 1fr;
-    }
+.goals-app .sidebar-nav { flex: 1 0 auto; }
+.goals-app .goals-views { flex: 1 0 auto; overflow: visible; }
+.goals-app :is(.goals-header, .header-left) { flex-wrap: wrap; gap: var(--id-space-3); }
+.goals-app .header-actions { min-width: 0; max-width: 100%; }
+.goals-app .view-toggle {
+    min-width: 0;
+    max-width: 100%;
+    overflow-x: auto;
+    box-sizing: border-box;
+}
+.goals-app .view-btn { flex: none; white-space: nowrap; min-height: 44px; }
+.goals-app .stats-grid { grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr)); }
+.goals-app .progress-ring { position: static; transform: none; margin-inline-start: auto; flex: none; }
+.goals-app .objectives-grid { grid-template-columns: repeat(auto-fill, minmax(min(100%, 25rem), 1fr)); }
 
-    .view-toggle {
-        display: none;
+/* A single scroll surface keeps the controls above the active section reachable
+   even when an expanded header fills the window in landscape. */
+@container goals (max-width: 64rem) {
+    .goals-workspace {
+        display: block;
+        overflow-y: auto;
+        overscroll-behavior-y: contain;
     }
+    .goals-app :is(.goals-sidebar, .goals-main, .details-panel) {
+        width: auto;
+        min-width: 0;
+        overflow: visible;
+    }
+    .goals-app .sidebar-nav { max-height: 12rem; }
+    .goals-app .sidebar-footer { display: flex; flex-wrap: wrap; }
+    .goals-app .sidebar-btn { width: auto; min-height: 44px; }
+    .goals-app .panel-content { height: auto; overflow: visible; }
+}
+
+@container goals-main (max-width: 42rem) {
+    .goals-app :is(.goals-header, .stats-grid, .goals-views) { padding: var(--id-space-3); }
+    .goals-app .header-actions { width: 100%; gap: var(--id-space-2); }
+    .goals-app .view-toggle { flex-basis: 100%; }
+    .goals-app .goals-search { flex: 1 1 13rem; min-width: 0; }
+    .goals-app .goals-search input { width: 100%; min-width: 0; }
+    .goals-app .goals-level-filter { flex-wrap: wrap; min-width: 0; }
+    .goals-app .goals-level-filter select { max-width: 100%; }
+    .goals-app .header-actions :is(button, select, input) { min-height: 44px; }
+    .goals-app .header-actions button.btn-icon { width: 44px; }
 }
 @media (prefers-reduced-motion: reduce) {
-  *, *::before, *::after {
+  .goals-app *, .goals-app *::before, .goals-app *::after {
     animation-duration: 0.01ms !important;
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;

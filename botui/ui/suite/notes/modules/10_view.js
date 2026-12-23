@@ -79,6 +79,8 @@
     node.hidden = !!on;
     if (save !== false) store(HIDDEN_KEY, on);
     refresh();
+    var find = window.GBNotesFind;
+    if (find && find.isOpen()) find.search(find.query());
     return true;
   }
 
@@ -87,7 +89,15 @@
     if (listButton) listButton.addEventListener("click", function () { setList(!isList()); });
     var hideButton = document.getElementById("notesHideBoard");
     if (hideButton) hideButton.addEventListener("click", function () { setHidden(!isHidden()); });
-    setList(stored(LIST_KEY), false);
+    var width = root() && root().clientWidth;
+    var list = width > 0 && width <= 550;
+    try {
+      var preference = localStorage.getItem(LIST_KEY);
+      if (preference !== null) list = preference === "1";
+    } catch (err) {
+      // Keep the width-based default if storage is unavailable.
+    }
+    setList(list, false);
     setHidden(stored(HIDDEN_KEY), false);
     refresh();
   }

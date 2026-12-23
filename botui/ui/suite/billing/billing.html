@@ -2,7 +2,7 @@
 <!-- Dynamics nomenclature: Quote → Invoice → Payment -->
 
 <link rel="stylesheet" href="/suite/css/palette-tokens.css" />
-<link rel="stylesheet" href="/suite/billing/billing.css" />
+<link rel="stylesheet" href="/suite/billing/billing.css?v=2" />
 <link rel="stylesheet" href="/suite/billing/billing-balance.css" />
 <link rel="stylesheet" href="/suite/css/gb-panes.css?v=2" />
 <script src="/suite/js/panes/01_contract.js?v=2"></script>
@@ -72,10 +72,13 @@
                     <path d="m21 21-4.35-4.35" />
                 </svg>
                 <input
-                    type="text"
+                    type="search" id="billing-search" name="q"
+                    aria-controls="billing-search-results"
+                    data-i18n-aria-label="billing-search-placeholder"
                     data-i18n-placeholder="billing-search-placeholder"
                     hx-get="/api/ui/billing/search"
-                    hx-trigger="keyup changed delay:300ms"
+                    hx-trigger="input delay:300ms"
+                    hx-sync="this:replace"
                     hx-target="#billing-search-results"
                 />
             </div>
@@ -104,6 +107,8 @@
 
     <!-- Search Results -->
     <div id="billing-search-results" class="billing-search-results" role="status" aria-live="polite" aria-atomic="true"></div>
+
+    <div id="billing-review-status" role="alert"></div>
 
     <!-- Summary Cards -->
 <div id="billingSummarySlot"></div>
@@ -162,31 +167,33 @@
                 <span data-i18n="billing-record-payment">Record Payment</span>
             </button>
         </div>
-        <table class="billing-table">
-            <thead>
-                <tr>
-                    <th data-i18n="billing-col-payment-id">Payment ID</th>
-                    <th data-i18n="billing-col-invoice">Invoice</th>
-                    <th data-i18n="billing-col-account">Account</th>
-                    <th data-i18n="billing-col-date">Date</th>
-                    <th data-i18n="billing-col-amount">Amount</th>
-                    <th data-i18n="billing-col-method">Method</th>
-                    <th data-i18n="billing-col-actions">Actions</th>
-                </tr>
-            </thead>
-            <tbody
-                id="payments-table-body"
-                hx-get="/api/ui/billing/payments"
-                hx-trigger="load"
-                aria-live="polite"
-                data-gb-states="table"
-                data-gb-empty-icon="card"
-                data-gb-empty-title="billing-payments-empty-title"
-                data-gb-empty-title-fallback="No payments recorded yet"
-                data-gb-empty-desc="billing-payments-empty-desc"
-                data-gb-empty-desc-fallback="Payments you register against an invoice appear here with their method and date."
-            ></tbody>
-        </table>
+        <div class="billing-table-scroll" role="region" tabindex="0" aria-label="Payments" data-i18n-aria-label="billing-payments">
+            <table class="billing-table">
+                <thead>
+                    <tr>
+                        <th data-i18n="billing-col-payment-id">Payment ID</th>
+                        <th data-i18n="billing-col-invoice">Invoice</th>
+                        <th data-i18n="billing-col-account">Account</th>
+                        <th data-i18n="billing-col-date">Date</th>
+                        <th data-i18n="billing-col-amount">Amount</th>
+                        <th data-i18n="billing-col-method">Method</th>
+                        <th data-i18n="billing-col-actions">Actions</th>
+                    </tr>
+                </thead>
+                <tbody
+                    id="payments-table-body"
+                    hx-get="/api/ui/billing/payments"
+                    hx-trigger="load"
+                    aria-live="polite"
+                    data-gb-states="table"
+                    data-gb-empty-icon="card"
+                    data-gb-empty-title="billing-payments-empty-title"
+                    data-gb-empty-title-fallback="No payments recorded yet"
+                    data-gb-empty-desc="billing-payments-empty-desc"
+                    data-gb-empty-desc-fallback="Payments you register against an invoice appear here with their method and date."
+                ></tbody>
+            </table>
+        </div>
     </div>
 
     <!-- Quotes View -->
@@ -240,32 +247,34 @@
                 <span data-i18n="billing-new-quote">New Quote</span>
             </button>
         </div>
-        <table class="billing-table">
-            <thead>
-                <tr>
-                    <th data-i18n="billing-col-quote-number">Quote #</th>
-                    <th data-i18n="billing-col-account">Account</th>
-                    <th data-i18n="billing-col-opportunity">Opportunity</th>
-                    <th data-i18n="billing-col-date">Date</th>
-                    <th data-i18n="billing-col-valid-until">Valid Until</th>
-                    <th data-i18n="billing-col-amount">Amount</th>
-                    <th data-i18n="billing-col-status">Status</th>
-                    <th data-i18n="billing-col-actions">Actions</th>
-                </tr>
-            </thead>
-            <tbody
-                id="quotes-table-body"
-                hx-get="/api/ui/billing/quotes"
-                hx-trigger="load"
-                aria-live="polite"
-                data-gb-states="table"
-                data-gb-empty-icon="file"
-                data-gb-empty-title="billing-quotes-empty-title"
-                data-gb-empty-title-fallback="No quotes yet"
-                data-gb-empty-desc="billing-quotes-empty-desc"
-                data-gb-empty-desc-fallback="Send a quote to a customer and it is tracked here until it is accepted."
-            ></tbody>
-        </table>
+        <div class="billing-table-scroll" role="region" tabindex="0" aria-label="Quotes" data-i18n-aria-label="billing-quotes">
+            <table class="billing-table">
+                <thead>
+                    <tr>
+                        <th data-i18n="billing-col-quote-number">Quote #</th>
+                        <th data-i18n="billing-col-account">Account</th>
+                        <th data-i18n="billing-col-opportunity">Opportunity</th>
+                        <th data-i18n="billing-col-date">Date</th>
+                        <th data-i18n="billing-col-valid-until">Valid Until</th>
+                        <th data-i18n="billing-col-amount">Amount</th>
+                        <th data-i18n="billing-col-status">Status</th>
+                        <th data-i18n="billing-col-actions">Actions</th>
+                    </tr>
+                </thead>
+                <tbody
+                    id="quotes-table-body"
+                    hx-get="/api/ui/billing/quotes"
+                    hx-trigger="load"
+                    aria-live="polite"
+                    data-gb-states="table"
+                    data-gb-empty-icon="file"
+                    data-gb-empty-title="billing-quotes-empty-title"
+                    data-gb-empty-title-fallback="No quotes yet"
+                    data-gb-empty-desc="billing-quotes-empty-desc"
+                    data-gb-empty-desc-fallback="Send a quote to a customer and it is tracked here until it is accepted."
+                ></tbody>
+            </table>
+        </div>
     </div>
 
     <!-- Inventory View -->
@@ -369,7 +378,7 @@
 </div>
 </div>
 
-<script src="/suite/billing/billing-templates.js?v=1"></script>
+<script src="/suite/billing/billing-templates.js?v=2"></script>
 <script src="/suite/js/entity-chat.js?v=1"></script>
 <script src="/suite/billing/billing-invoice-lines.js?v=1"></script>
 <script src="/suite/billing/billing-balance-chat.js?v=1"></script>
@@ -377,82 +386,4 @@
 <script src="/suite/billing/billing-reversal.js?v=1"></script>
 <script src="/suite/billing/billing-credits.js?v=1"></script>
 <script src="/suite/billing/billing-credits-flow.js?v=1"></script>
-<script>
-    (function () {
-        function activateBillingView(view) {
-            if (!view) return;
-            var tab = document.querySelector('.billing-tab[data-view="' + view + '"]');
-            var panel = document.getElementById("billing-" + view + "-view");
-            if (!tab || !panel) return;
-            document.querySelectorAll(".billing-tabs .billing-tab").forEach(function (t) {
-                t.classList.remove("active");
-            });
-            document.querySelectorAll(".billing-view").forEach(function (v) {
-                v.classList.remove("active");
-            });
-            tab.classList.add("active");
-            panel.classList.add("active");
-        }
-
-        // Tab switching
-        document.querySelectorAll(".billing-tabs .billing-tab").forEach(function (tab) {
-            tab.addEventListener("click", function () {
-                activateBillingView(this.dataset.view);
-            });
-        });
-
-        // Deep-link/view param support for chat side-by-side flows.
-        try {
-            var params = new URLSearchParams(window.location.search || "");
-            var initialView = params.get("view");
-            if (initialView) {
-                activateBillingView(initialView);
-            }
-        } catch (_e) {
-            // Ignore URL parsing issues in restricted environments.
-        }
-
-        // Open modal when form content is loaded into the billing modal.
-        function openBillingModalOnLoad(e) {
-            if (!e.detail || !e.detail.target) return;
-            if (e.detail.target.id === "billing-modal-content") {
-                openBillingModal();
-            }
-        }
-        document.body.addEventListener("htmx:afterSwap", openBillingModalOnLoad);
-        document.body.addEventListener("htmx:afterSettle", openBillingModalOnLoad);
-
-        // Modal functions
-        window.openBillingModal = function () {
-            document.getElementById("billing-modal").classList.add("open");
-        };
-
-        window.closeBillingModal = function () {
-            document.getElementById("billing-modal").classList.remove("open");
-        };
-
-        window.loadGlView = function (view, btn) {
-            document.querySelectorAll(".gl-sub").forEach(function (t) {
-                t.classList.remove("active");
-            });
-            if (btn) btn.classList.add("active");
-            htmx.ajax(
-                "GET",
-                "/api/ui/billing/gl/" + view,
-                "#gl-content"
-            );
-        };
-
-        // Keyboard shortcut: Escape to close modal
-        document.addEventListener("keydown", function (e) {
-            if (e.key === "Escape") {
-                closeBillingModal();
-            }
-        });
-
-        // Initialize i18n if available
-        if (window.i18n && window.i18n.translatePage) {
-            window.i18n.translatePage();
-        }
-    })();
-</script>
+<script src="/suite/billing/billing-shell.js?v=1"></script>

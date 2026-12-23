@@ -354,6 +354,9 @@
     return rows;
   }
 
+  var highlightedRow;
+  var highlightTimer;
+
   function nextUnreviewed() {
     var host = el("trSegments");
     if (!host) return;
@@ -378,12 +381,23 @@
       next = eligible[0];
     }
     A.state.reviewSegmentId = String(next.id);
-    var target = next.row;
-    target.scrollIntoView({ block: "center", behavior: "smooth" });
-    target.classList.add("is-current");
-    window.setTimeout(function () { target.classList.remove("is-current"); }, 1600);
-    var box = target.querySelector(".gb-tr-seg-target");
-    if (box) box.focus();
+    // A long source can fill the screen before the editable field even begins.
+    var box = next.row.querySelector(".gb-tr-seg-target");
+    var target = box || next.row;
+    if (box) box.focus({ preventScroll: true });
+    if (window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+      target.scrollIntoView({ block: "center", behavior: "instant" });
+    } else {
+      target.scrollIntoView({ block: "center", behavior: "smooth" });
+    }
+    window.clearTimeout(highlightTimer);
+    if (highlightedRow) highlightedRow.classList.remove("is-current");
+    highlightedRow = next.row;
+    highlightedRow.classList.add("is-current");
+    highlightTimer = window.setTimeout(function () {
+      highlightedRow.classList.remove("is-current");
+      highlightedRow = null;
+    }, 1600);
     if (wrapped && typeof A.setStatus === "function") {
       A.setStatus(A.t("translation-review-wrap"), null);
     }

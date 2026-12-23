@@ -4,8 +4,30 @@ use super::common::*;
 fn issue_3503_meet_device_check_and_private_preview() {
     let html = read("botui/ui/suite/meet/meet.html");
     let device = read("botui/ui/suite/meet/modules/78_device_check.js");
+    let switcher = read("botui/ui/suite/meet/modules/77b_device_switch.js");
+    check(switcher.contains("current.joinAttempt === joining"), "reject a device from an earlier call");
+    check(switcher.contains("attempts[kind] === request"), "ignore a superseded device selection");
     let room = read("botui/ui/suite/meet/modules/30_room.js");
+    let share = read("botui/ui/suite/meet/modules/41_screen_share.js");
+    check(share.contains("joining !== state.joinAttempt"), "a late screen grant cannot follow a new join");
+    check(share.contains("sharing !== state.screenStream"), "ignore an old stop confirmation");
+    check(room.contains("state.joinAttempt === joining"), "bind pending camera grants to the join");
+    check(room.contains("state.handoffStream.getTracks()"), "release unused device handoff");
+    check(room.contains("state.signalingSocket !== socket"), "discard stale signaling callbacks");
+    check(room.contains("gb:session:cleared"), "leave when the login ends");
     let panels = read("botui/ui/suite/meet/modules/50_panels.js");
+    let recordings = read("botui/ui/suite/meet/modules/60_recordings.js");
+    check(!recordings.contains("onclick="), "do not interpolate recording IDs into event handlers");
+    check(recordings.contains("request !== transcription"), "discard transcripts after a room change");
+    let files = read("botui/ui/suite/meet/modules/59_recording_files.js");
+    let capture = read("botui/ui/suite/meet/modules/58_recording_capture.js");
+    check(capture.contains("active === take && event.data?.size"), "each recorder owns its chunks");
+    check(capture.contains("if (take.resolve) take.resolve(null)"), "leaving discards a pending blob");
+    check(recordings.contains("pending === operation && active === owner()"), "bind uploads to the room");
+    check(!recordings.contains("token=") && !files.contains("token="), "credentials stay out of recording URLs");
+    check(files.contains("URL.revokeObjectURL(entry.url)"), "release local recording URLs");
+    check(panels.contains("previewAttempt !== attempt"), "release late camera tests");
+    check(panels.contains("dialog.addEventListener(\"close\", stopVideoTest"), "release a hidden preview");
     let template = read("botui/ui/suite/meet/meet-templates.js");
     let css = read("botui/ui/suite/meet/meet-device.css");
 
@@ -92,12 +114,12 @@ fn issue_3503_meet_device_check_and_private_preview() {
     );
 
     check(
-        device.contains("function switchDevice(kind, chosen)")
-            && device.contains("sender.replaceTrack(track)"),
+        switcher.contains("function switchDevice(kind, chosen)")
+            && switcher.contains("sender.replaceTrack(track)"),
         "changing a device swaps the track instead of rejoining",
     );
     check(
-        device.contains("Device changed. The call was not restarted."),
+        switcher.contains("Device changed. The call was not restarted."),
         "the status states explicitly that the call was not restarted",
     );
     check(

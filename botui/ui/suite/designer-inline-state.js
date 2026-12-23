@@ -54,6 +54,23 @@
             }
         }
 
+        function designerHandlesKey(event) {
+            if (event.defaultPrevented || event.isComposing) return false;
+            const canvas = document.getElementById('canvas-inner');
+            if (!canvas) return false;
+            const owner = canvas.closest('[id^="window-body-"]');
+            if (owner && window.WindowManager && owner.id !== 'window-body-' + window.WindowManager.activeWindowId) {
+                return false;
+            }
+            const target = event.target;
+            if (!target || target === document.body || target === document.documentElement) return true;
+            if (!target.closest || !target.closest('.designer-container')) return false;
+            if (target.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(target.tagName)) {
+                return (event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 's';
+            }
+            return true;
+        }
+
         function initDesigner() {
             gbLog.debug('initDesigner called');
             initDragAndDrop();
@@ -61,6 +78,7 @@
             initKeyboardShortcuts();
             initContextMenu();
             updateStatusBar();
+            if (!GBDesignerState.history.length) saveToHistory();
             loadFromUrlParams();
         }
 
@@ -111,7 +129,8 @@
                 document.getElementById('current-filename').value = path;
                 document.getElementById('selected-file').value = path;
 
-                GBDesignerState.driveSource = { bucket, path };
+                const source = { bucket, path };
+                GBDesignerState.driveSource = source;
 
                 try {
                     const response = await fetch('/api/files/read', {
@@ -125,6 +144,7 @@
                     }
 
                     const data = await response.json();
+                    if (GBDesignerState.driveSource !== source) return;
                     const content = data.content || '';
                     gbLog.debug('Loaded .bas content:', content.substring(0, 200) + '...');
 
@@ -136,6 +156,10 @@
                         statusEl.textContent = `Loaded: ${fileName}`;
                     }
                 } catch (err) {
+                    if (GBDesignerState.driveSource !== source) return;
+                    GBDesignerState.driveSource = null;
+                    document.getElementById('current-filename').value = '';
+                    document.getElementById('selected-file').value = '';
                     console.error('Failed to load .bas file:', err);
                     GBModal.alert(`Failed to load file: ${err.message}`);
                 }
@@ -228,6 +252,9 @@
 
             gbLog.debug(`Parsed ${nodeCount} nodes from BASIC code`);
             updateStatusBar();
+            // The opened file is the undo baseline, not a series of insertions.
+            GBDesignerState.history = [];
+            GBDesignerState.historyIndex = -1;
             saveToHistory();
         }
 

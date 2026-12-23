@@ -2,7 +2,10 @@
  * #3365 — flat identity surfaces, one accent, canonical radii/type. The LCD
  * character is carried by the warn-token readout, not by bevelled chrome. */
 
-.jukebox-app {
+.jukebox-app.gb-app {
+    box-sizing: border-box;
+    overscroll-behavior-y: contain;
+    overflow-wrap: anywhere;
     --player-shell: var(--id-paper);
     --lcd-amber: var(--id-warn-text);
     --lcd-muted: var(--id-muted);
@@ -25,7 +28,9 @@
 .jukebox-app button { font: inherit; color: inherit; }
 
 .jukebox-titlebar {
-    height: 50px;
+    flex: none;
+    min-height: 50px;
+    flex-wrap: wrap;
     padding: var(--id-space-2) var(--id-space-3);
     display: flex;
     align-items: center;
@@ -61,12 +66,14 @@
 .jukebox-engine[data-state="offline"] i { background: var(--warning-red); }
 
 .jukebox-console {
-    height: calc(100% - 50px);
+    flex: 1 0 auto;
+    min-width: 0;
+    grid-template-columns: minmax(0, 1fr);
     padding: var(--id-space-3);
     display: grid;
-    grid-template-rows: 132px auto minmax(116px, 1fr) auto;
+    grid-template-rows: auto auto minmax(116px, 1fr) auto;
     gap: var(--id-space-2);
-    overflow: hidden;
+    overflow: visible;
 }
 
 .jukebox-display {
@@ -314,7 +321,7 @@
 .jukebox-volume input:focus-visible { box-shadow: var(--id-focus); }
 
 @media (max-height: 530px) {
-    .jukebox-console { grid-template-rows: 112px auto minmax(70px, 1fr) auto; padding: 7px; gap: 6px; }
+    .jukebox-console { grid-template-rows: auto auto minmax(92px, 1fr) auto; padding: 7px; gap: 6px; }
     .jukebox-spectrum { height: 24px; }
     .jukebox-play, .jukebox-stop, .jukebox-next { height: 37px; }
 }
@@ -334,7 +341,12 @@
     .jukebox-mode-lock { grid-column: 1 / -1; grid-row: auto; min-height: 36px; flex-direction: row; gap: 6px; }
     .jukebox-volume-button { width: 44px; height: 44px; }
     .jukebox-queue li { grid-template-columns: 19px 32px minmax(0, 1fr); }
+    .jukebox-queue li > span { grid-column: 3; line-height: 1.4; }
     .jukebox-queue .track-actions { grid-column: 1 / -1; justify-content: flex-start; }
+    .jukebox-preview-bar { flex-wrap: wrap; }
+    .jukebox-transport button { min-width: 0; white-space: normal; }
+    .jukebox-volume { grid-template-columns: minmax(0, 1fr); }
+    .jukebox-volume input { height: 44px; }
 }
 @container jukebox-app (max-height: 530px) {
     .jukebox-titlebar { height: auto; min-height: 44px; }
@@ -349,4 +361,26 @@
 @media (prefers-reduced-motion: reduce) {
     .jukebox-spectrum i { animation: none !important; }
     .jukebox-vinyl { animation: none !important; }
+}
+
+.jukebox-tape .gb-state-empty:not([hidden]) {
+    display: flex;
+    grid-area: 2 / 1;
+    min-height: 0;
+    overflow-y: auto;
+    padding: var(--id-space-2);
+}
+.jukebox-tape .gb-state-empty[hidden], .jukebox-queue:empty { display: none; }
+.jukebox-queue:focus-visible { box-shadow: inset 0 0 0 2px var(--id-accent); outline: none; }
+.jukebox-queue .track-actions { grid-column: 3 / -1; }
+@container jukebox-app (max-width: 520px) {
+    .jukebox-queue li .track-actions { grid-column: 1 / -1; }
+    .jukebox-queue li strong { white-space: normal; }
+}
+@container jukebox-app (max-width: 23rem) {
+    .jukebox-transport :is(.jukebox-play, .jukebox-stop) {
+        flex-direction: column;
+        gap: var(--id-space-1);
+        padding: var(--id-space-2);
+    }
 }

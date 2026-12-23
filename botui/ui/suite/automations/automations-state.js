@@ -28,7 +28,21 @@ async function autoApi(endpoint, options = {}) {
 }
 
 function autoT(key, fallback, params) {
-    return window.gbT ? window.gbT(key, fallback, params) : fallback;
+    var text = fallback == null ? key : String(fallback);
+    try {
+        if (typeof window.gbT === "function") {
+            var translated = window.gbT(key, fallback, params);
+            if (translated != null && translated !== "") text = String(translated);
+        }
+    } catch (error) { /* keep bundled copy */ }
+    if (params && typeof params === "object") {
+        Object.keys(params).forEach(function (name) {
+            var value = params[name] == null ? "" : String(params[name]);
+            text = text.split("{" + name + "}").join(value);
+            text = text.split("{ " + name + " }").join(value);
+        });
+    }
+    return text;
 }
 
 function autoLocale() {

@@ -125,6 +125,10 @@ fn meet_invites_source_contract_matches_fixture() {
     let templates = suite_file("meet/meet-templates.js");
     let invites = suite_file("meet/modules/70_invites.js");
     let state = suite_file("meet/modules/70_state.js");
+    let messages = suite_file("meet/modules/72_messages.js");
+    check(state.contains("window.GBSession.fetch(path, init)"), "shared authenticated transport");
+    check(!state.contains("gb-access-token") && !messages.contains("gb-access-token"), "no independent credential lookup");
+    check(messages.contains("request === identityRequest"), "ignore stale identity responses");
     let panels = suite_file("meet/modules/50_panels.js");
     let ids = [
         "meet-app",

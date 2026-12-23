@@ -153,20 +153,41 @@ pub fn resolve_pinned_input(
     ))
 }
 
-fn pinned_entries(manifest: &Value) -> Vec<(String, String, String)> {
+fn pinned_entries(manifest: &Value, errors: &mut Vec<String>) -> Vec<(String, String, String)> {
     let mut out: Vec<(String, String, String)> = Vec::new();
+    let mut ids = std::collections::BTreeSet::new();
     for key in ["cases", "negative_controls"] {
-        if let Some(items) = manifest.get(key).and_then(|value| value.as_array()) {
-            for item in items {
-                let id = get_str(item, "id");
-                let sha = case_expected_sha(item);
-                if id.is_empty() || sha.is_empty() {
-                    continue;
-                }
-                if let Some(rel) = case_local_rel(item) {
-                    out.push((id.to_string(), sha.to_string(), rel.to_string()));
-                }
+        let Some(items) = manifest.get(key).and_then(Value::as_array) else {
+            if key == "cases" || manifest.get(key).is_some() {
+                errors.push(format!("missing or invalid {key} array"));
             }
+            continue;
+        };
+        if key == "cases" && items.is_empty() {
+            errors.push("manifest has no cases".to_string());
+        }
+        for (index, item) in items.iter().enumerate() {
+            let id = get_str(item, "id");
+            if id.trim().is_empty() || !ids.insert(id) {
+                errors.push(format!("{key}[{index}] has a missing or duplicate id: {id}"));
+                continue;
+            }
+            let sha = case_expected_sha(item);
+            // Generated negative controls explicitly declare a null local_path.
+            if key == "negative_controls" && sha.is_empty()
+                && item.pointer("/source/local_path") == Some(&Value::Null)
+            {
+                continue;
+            }
+            let Some(rel) = case_local_rel(item).filter(|path| !path.trim().is_empty()) else {
+                errors.push(format!("{id}: missing local_path"));
+                continue;
+            };
+            if sha.len() != 64 || !sha.bytes().all(|b| b.is_ascii_hexdigit()) {
+                errors.push(format!("{id}: missing or invalid SHA-256"));
+                continue;
+            }
+            out.push((id.to_owned(), sha.to_owned(), rel.to_owned()));
         }
     }
     out
@@ -224,7 +245,7 @@ pub fn run_prepare_cache(
     };
     let mut entries_report: Vec<Value> = Vec::new();
     let mut errors: Vec<String> = Vec::new();
-    for (id, expected, rel) in pinned_entries(&manifest) {
+    for (id, expected, rel) in pinned_entries(&manifest, &mut errors) {
         let source_path = root.join(&rel);
         if !source_path.is_file() {
             errors.push(format!(

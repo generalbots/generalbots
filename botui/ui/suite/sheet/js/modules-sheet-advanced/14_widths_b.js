@@ -26,7 +26,12 @@
   }
 
   function persistResize(payload) {
-    const body = Object.assign({ sheet_id: sheetId(), worksheet_index: wsIndex() }, payload);
+    // /api/sheet/resize stores integer character/point sizes; keep the wire
+    // payload integer so drag/autofit/reset persist instead of returning 422.
+    const normalized = Object.assign({}, payload);
+    if (normalized.width != null) normalized.width = Math.max(1, Math.round(Number(normalized.width)));
+    if (normalized.height != null) normalized.height = Math.max(1, Math.round(Number(normalized.height)));
+    const body = Object.assign({ sheet_id: sheetId(), worksheet_index: wsIndex() }, normalized);
     fetch("/api/sheet/resize", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
@@ -268,11 +273,15 @@
   function wireDragResize() {
     const g = grid();
     if (!g) { setTimeout(wireDragResize, 100); return; }
-    if (g.__dragWired) return;
     if (!g.headerRow || !g.headerRow.addEventListener || !g.bodyInner || !g.bodyInner.addEventListener) {
       setTimeout(wireDragResize, 100);
       return;
     }
+    // #4621 — grid.init() creates fresh header/body nodes when a workbook is
+    // opened in a suite window; keep the flag on the current header nodes so a
+    // re-opened workbook re-wires resize hover/drag/menu after the node swap.
+    if (g.headerRow.__gbDragResizeWired === true) return;
+    g.headerRow.__gbDragResizeWired = true;
     g.__dragWired = true;
 
     const root = g.root || document;

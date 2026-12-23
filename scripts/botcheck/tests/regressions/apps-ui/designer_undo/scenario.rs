@@ -41,7 +41,7 @@ function pressShortcut(key, extra) {
     metaKey: Boolean(extra && extra.metaKey),
     shiftKey: Boolean(extra && extra.shiftKey),
     altKey: false,
-    target: null
+    target: extra && extra.target || null
   };
   event.preventDefault = function () { event.defaultPrevented = true; };
   event.stopPropagation = function () {};
@@ -173,5 +173,35 @@ clickToolbar('btn-redo');
 assert(S().connections[0].extra.nested.flag === 'old', "restore keeps connection nested value");
 S().connections[0].extra.nested.flag = 'changed';
 assert(S().history[S().historyIndex].connections[0].extra.nested.flag === 'old', "restored connection is independent");
+
+// Native text editing and shortcuts in other windows must not act on the canvas.
+window.selectNode('node-1');
+var textTarget = inlineInput('node-1', 'message');
+var container = new Element('div');
+container.className = 'designer-container';
+container.appendChild(document.getElementById('canvas-inner'));
+var before = S().historyIndex;
+assert(!pressShortcut('z', {ctrlKey: true, target: textTarget}).defaultPrevented, "native text undo");
+pressShortcut('Delete', {target: textTarget});
+pressShortcut('Delete', {target: new Element('button')});
+assert(S().historyIndex === before && node('node-1'), "typing and events outside Designer preserve selection");
+
+S().driveSource = {bucket: 'example', path: 'previous.bas'};
+document.getElementById('current-filename').value = 'previous.bas';
+document.getElementById('selected-file').value = 'previous.bas';
+S().selectedNodes = new Set(['node-1']);
+clearDesign();
+assert(!S().driveSource && !document.getElementById('selected-file').value &&
+  !document.getElementById('current-filename').value, "New cannot overwrite the previous file");
+assert(!S().selectedNodes.size && !S().selectedNode, "New clears all previous selections");
+createNode('WAIT', 0, 0);
+initKeyboardShortcuts();
+pressShortcut('z', {ctrlKey: true});
+assert(!S().nodes.size, "Undo removes the first insertion on a new canvas");
+pressShortcut('Z', {ctrlKey: true, shiftKey: true});
+assert(S().nodes.size === 1, "Ctrl+Shift+Z restores the first insertion");
+parseBasicCodeToNodes('WAIT 3\nWAIT 8');
+pressShortcut('z', {ctrlKey: true});
+assert(S().nodes.size === 2 && node('node-2').fields.duration === '8', "Undo never removes part of a file load");
 globalThis.__DESIGNER_UNDO_OK__ = 'ok';
 "##;

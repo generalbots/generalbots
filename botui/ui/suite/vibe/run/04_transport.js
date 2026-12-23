@@ -35,6 +35,12 @@
         if (typeof syncExecOverlay === "function") syncExecOverlay();
         if (typeof reconcileRunVisuals === "function") reconcileRunVisuals();
         state.paused = false;
+        if (typeof document !== "undefined" && typeof document.dispatchEvent === "function" &&
+            typeof CustomEvent !== "undefined") {
+            document.dispatchEvent(new CustomEvent("gb:vibe-run-context", {
+                detail: { run_id: String(runId), project_id: activeProjectId() }
+            }));
+        }
         startPolling();
         startTicker();
         if (!opts || opts.skipLists !== true) {

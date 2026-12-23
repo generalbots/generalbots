@@ -5,18 +5,15 @@
     margin: 0;
     width: 100%;
     height: 100%;
+    min-height: 0;
 }
 .hr-app.gb-frame > .app-header {
-    grid-column: 2;
-    grid-row: 1;
     margin: 0;
     padding: 0;
     border-bottom: 0;
     min-width: 0;
 }
 .hr-app.gb-frame > .tab-bar {
-    grid-column: 1;
-    grid-row: 1 / -1;
     flex-direction: column;
     margin-bottom: 0;
     padding: 6px;
@@ -26,13 +23,12 @@
     overflow-y: auto;
 }
 .hr-app.gb-frame > .hr-frame-content {
-    grid-column: 2;
-    grid-row: 2;
     display: flex;
     flex-direction: column;
     gap: 16px;
     padding: 16px;
     min-width: 0;
+    min-height: 0;
     overflow-y: auto;
     overflow-x: hidden;
 }
@@ -49,3 +45,115 @@
     min-width: 0;
     max-width: 100%;
 }
+
+/* The shared frame swaps the rail for a select at 900px of panel width.
+   Keep a tall summary from consuming the directory in landscape. */
+.hr-app.gb-frame:is(.is-compact, .is-narrow) > .app-header {
+    max-height: 40vh;
+    max-height: 40dvh;
+    overflow-y: auto;
+}
+
+.hr-app .hr-table-scroll {
+    box-sizing: border-box;
+    width: 100%;
+    max-width: 100%;
+    overflow-x: auto;
+    overscroll-behavior-x: contain;
+    border-radius: var(--id-radius-sm);
+}
+
+.hr-app .hr-table-scroll:focus-visible {
+    outline: none;
+    box-shadow: var(--id-focus);
+}
+
+.hr-app .hr-table-scroll .data-table {
+    min-width: 40rem;
+    overflow-wrap: anywhere;
+}
+
+.hr-app .hr-table-scroll [data-unit],
+.hr-app .hr-table-scroll .data-table td:has(button) {
+    white-space: nowrap;
+}
+
+.hr-app :is(.section-header, .attendance-stats, .dept-meta) {
+    flex-wrap: wrap;
+    gap: var(--id-space-2);
+}
+
+.hr-app .dept-summary-grid {
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 15rem), 1fr));
+}
+
+.hr-app .hr-frame-content {
+    container: hr-content / inline-size;
+    overflow-wrap: anywhere;
+}
+.hr-app .hr-frame-content > * { flex-shrink: 0; }
+.hr-app #panel-employees :is(.header-actions, .emp-toolbar, .emp-actions) {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--id-space-2);
+}
+.hr-app #panel-employees .emp-toolbar :is(input, select) {
+    flex: 1 1 10rem;
+    min-width: 0;
+    max-width: 100%;
+    min-height: 44px;
+    box-sizing: border-box;
+}
+.hr-app .employee-grid {
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 20rem), 1fr));
+}
+.hr-app .employee-card {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    gap: var(--id-space-3);
+}
+.hr-app .employee-card .emp-actions {
+    grid-column: 1 / -1;
+    justify-content: flex-end;
+}
+.hr-app .emp-actions button { min-height: 44px; }
+@container hr-content (max-width: 36rem) {
+    .hr-app #panel-employees .emp-toolbar { flex-direction: row; }
+    .hr-app #panel-employees .emp-toolbar .search-input { flex-basis: 100%; }
+    .hr-app .emp-actions button { flex: 1 1 auto; }
+    .hr-app .hr-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+
+.hr-app #empModal {
+    box-sizing: border-box;
+    padding: var(--id-space-3);
+    overflow-wrap: anywhere;
+}
+.hr-app #empModal .modal {
+    box-sizing: border-box;
+    width: min(35rem, 100%);
+    min-width: 0;
+    max-height: 100%;
+    padding: var(--id-space-4);
+    overflow-y: auto;
+    overscroll-behavior-y: contain;
+    background: var(--id-surface-solid);
+    border-radius: var(--id-radius-panel);
+    box-shadow: var(--id-shadow-float);
+}
+.hr-app #empModal .form-row {
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 13rem), 1fr));
+}
+.hr-app #empModal :is(.form-group, input, select) {
+    box-sizing: border-box;
+    min-width: 0;
+    max-width: 100%;
+}
+.hr-app #empModal :is(input, select, button) { min-height: 44px; }
+.hr-app #closeEmpModal { min-width: 44px; }
+.hr-app #empModal .form-actions {
+    position: static;
+    flex-wrap: wrap;
+}
+.hr-app #empFormStatus:empty { display: none; }
+.hr-app #empFormStatus { color: var(--id-danger-text); }

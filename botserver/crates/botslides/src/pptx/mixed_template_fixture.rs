@@ -18,7 +18,7 @@ use super::test_support::package;
 pub(super) fn mixed_template_deck(single_slide: bool) -> Vec<u8> {
     let slide_count = if single_slide { 1 } else { 3 };
     let slide_refs = if single_slide {
-        vec![("slide1.xml", "a_override")]
+        vec![("slide1.xml", "derived_override")]
     } else {
         vec![
             ("slide1.xml", "a_override"),

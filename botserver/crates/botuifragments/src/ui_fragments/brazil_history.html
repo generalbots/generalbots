@@ -1,0 +1,42 @@
+<section class="gb-history" aria-labelledby="brazil-tab-history">
+  <form class="gb-toolbar">
+    <label><span data-i18n="action-search">Buscar</span>
+      <input type="search" name="q" class="gb-search" placeholder="Nº / CNPJ">
+    </label>
+    <label><span data-i18n="label-type">Tipo</span>
+      <select name="type" class="gb-select">
+        <option value="" data-i18n="compliance-filter-all-types">Todos os tipos</option>
+        <option value="NFe">NFe</option><option value="NFSe">NFSe</option><option value="CTe">CTe</option>
+      </select>
+    </label>
+    <label><span data-i18n="label-status">Status</span>
+      <select name="status" class="gb-select">
+        <option value="" data-i18n="admin-filter-all-status">Todos os status</option>
+      </select>
+    </label>
+    <label><span data-i18n="mail-dialog-start-date">Data inicial</span><input type="date" name="from" class="gb-date"></label>
+    <label><span data-i18n="mail-dialog-end-date">Data final</span><input type="date" name="to" class="gb-date"></label>
+    <button type="button" class="gb-secondary" data-refresh data-i18n="action-refresh">Atualizar</button>
+    <button type="button" class="gb-primary" data-export disabled data-i18n="compliance-export-csv">Exportar CSV</button>
+  </form>
+  <small>NFe ≤ 500 · NFSe ≤ 500 · CTe ≤ 500</small>
+  <p role="status" data-history-status></p>
+  <div class="gb-table-wrapper" role="region" aria-labelledby="brazil-tab-history" tabindex="0" hidden>
+    <table class="gb-table">
+      <thead><tr>
+        <th scope="col" data-i18n="label-date">Data</th>
+        <th scope="col" data-i18n="label-type">Tipo</th>
+        <th scope="col" data-i18n="billing-col-number">Número</th>
+        <th scope="col">CNPJ</th>
+        <th scope="col" data-i18n="label-status">Status</th>
+        <th scope="col" class="num">R$</th>
+      </tr></thead>
+      <tbody id="gb-history-body"></tbody>
+    </table>
+  </div>
+  <div class="gb-pagination" hidden>
+    <button type="button" class="gb-secondary" data-prev data-i18n="action-previous">Anterior</button>
+    <span></span>
+    <button type="button" class="gb-secondary" data-next data-i18n="action-next">Próximo</button>
+  </div>
+</section>

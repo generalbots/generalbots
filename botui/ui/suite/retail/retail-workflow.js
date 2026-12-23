@@ -3,6 +3,7 @@
 (function () {
     'use strict';
     var returnSearch = '';
+    var returnAlert = null;
 
     function api() { return window._retail || {}; }
 
@@ -15,7 +16,10 @@
         drill: function (sku, branch) {
             var app = api();
             var search = document.getElementById('stock-search');
-            returnSearch = search ? search.value : '';
+            var back = document.getElementById('retail-alerts-back');
+            if (!back || back.hidden) returnSearch = search ? search.value : '';
+            returnAlert = { sku: String(sku || ''), branch: String(branch || '') };
+            if (back) back.hidden = false;
             if (typeof app.switchTab === 'function') {
                 app.switchTab('stock', document.getElementById('retail-tab-stock'));
             }
@@ -24,25 +28,25 @@
                 search.value = sku || '';
                 if (typeof app.searchStock === 'function') app.searchStock(sku || '');
             }
-            var rows = Array.prototype.slice.call(document.querySelectorAll('#stock-tbody tr'));
+            var rows = Array.prototype.slice.call(document.querySelectorAll('#stock-tbody tr[data-retail-key]'));
             var row = rows.filter(function (tr) {
                 var key = tr.getAttribute('data-retail-key') || tr.getAttribute('data-retail-sku') ||
                     tr.getAttribute('data-retail-product') || '';
                 var rowBranch = tr.getAttribute('data-retail-branch') || '';
-                return key === String(sku || '') && (!branch || !rowBranch || rowBranch === String(branch));
+                return Boolean(sku) && key === returnAlert.sku && (!branch || rowBranch === returnAlert.branch);
             })[0];
+            document.getElementById('retail-alert-missing').textContent = '';
             if (!row) {
-                var note = document.getElementById('retail-stock-scope');
+                var note = document.getElementById('retail-alert-missing');
                 if (note) note.textContent = label('retail-stock-not-found',
                     'This warning no longer matches the current inventory filter.');
+                if (back) back.focus();
             } else {
                 row.classList.add('is-highlighted');
                 if (typeof row.scrollIntoView === 'function') row.scrollIntoView({ block: 'nearest' });
                 row.tabIndex = -1;
                 if (typeof row.focus === 'function') row.focus({ preventScroll: true });
             }
-            var back = document.getElementById('retail-alerts-back');
-            if (back) back.hidden = false;
         },
 
         back: function () {
@@ -56,8 +60,17 @@
                 if (typeof app.searchStock === 'function') app.searchStock(search.value);
             }
             if (back) back.hidden = true;
+            document.getElementById('retail-alert-missing').textContent = '';
             if (typeof app.switchTab === 'function') {
-                app.switchTab('dashboard', document.getElementById('retail-tab-dashboard'));
+                var tab = document.getElementById('retail-tab-dashboard');
+                app.switchTab('dashboard', tab);
+                var alerts = document.querySelectorAll('#stock-alerts [data-retail-stock-link]');
+                var origin = returnAlert && Array.from(alerts).find(function (button) {
+                    return button.dataset.retailStockLink === returnAlert.sku &&
+                        button.dataset.retailStockBranch === returnAlert.branch;
+                });
+                if (origin || tab) (origin || tab).focus();
+                returnAlert = null;
             }
         }
     };

@@ -69,7 +69,7 @@
 
 .growth-plan-summary {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr));
   gap: 0.5rem 1rem;
   margin: 0.75rem 0;
 }
@@ -117,7 +117,7 @@
 
 .growth-plan-row {
   display: grid;
-  grid-template-columns: minmax(10rem, 1fr) minmax(8rem, 1fr);
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 0.5rem 0.75rem;
   align-items: end;
   padding: 0.5rem 0.75rem;
@@ -140,6 +140,8 @@
 .growth-plan-form input,
 .growth-plan-form textarea {
   width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
   padding: var(--id-space-2) var(--id-space-3);
   border: 1px solid var(--border-color);
   border-radius: var(--id-radius-sm);
@@ -192,4 +194,23 @@
 .goals-ai-card h4,
 .goals-ai-card h5 {
   margin: 0 0 0.35rem;
+}
+
+.growth-plan-body :is(.form-actions, .form-row) {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--id-space-2);
+}
+.growth-plan-form .form-group { min-width: 0; margin-bottom: var(--id-space-3); }
+.growth-plan-form .form-row .form-group,
+.growth-plan-refine input { flex: 1 1 12rem; }
+.growth-plan-body :is(button, input:not([type="checkbox"])) {
+  min-height: 44px;
+  max-width: 100%;
+}
+@container goals-main (max-width: 32rem) {
+  .growth-plan-body { padding: var(--id-space-1); }
+  .growth-plan-body :is(.growth-plan-draft, .growth-plan-form) { padding: var(--id-space-3); }
+  .growth-plan-row { grid-template-columns: minmax(0, 1fr); }
+  .growth-plan-body .form-actions button { flex: 1 1 100%; white-space: normal; }
 }

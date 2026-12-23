@@ -48,15 +48,18 @@
             MM.state.channels = [];
             return Promise.resolve([]);
         }
+        var active = MM.composerKey();
         var suffix = includeArchived || canManage() ? "?include_archived=true" : "";
         return channelApi(suffix)
             .then(function (channels) {
+                if (active !== MM.composerKey()) return [];
                 MM.state.channels = Array.isArray(channels) ? channels : [];
                 MM.renderRooms();
                 renderChannelAdmin();
                 return MM.state.channels;
             })
             .catch(function (error) {
+                if (active !== MM.composerKey()) return [];
                 MM.state.channels = [];
                 MM.setStatus(MM.errorText(error));
                 return [];
@@ -151,7 +154,15 @@
     }
 
     function selectChannel(channelId) {
-        MM.state.channelId = channelId;
+        if (channelId !== MM.state.channelId) {
+            MM.saveComposerDrafts();
+            MM.clearStagedFiles();
+            MM.closeThread();
+            MM.state.channelId = channelId;
+            MM.restoreComposerDraft(MM.state.roomId);
+            MM.state.messages = [];
+            MM.renderMessages();
+        }
         MM.renderRooms();
         updateHeader(currentChannel());
         var chain = Promise.resolve();
@@ -165,12 +176,13 @@
 
     var baseSelectRoom = MM.selectRoom;
     MM.selectRoom = function (roomId) {
-        MM.state.channelId = null;
         MM.state.channels = [];
         var result = baseSelectRoom.apply(MM, arguments);
+        var active = MM.composerKey();
         return Promise.resolve(result)
-            .then(function () { return loadChannels(false); })
+            .then(function () { return active === MM.composerKey() ? loadChannels(false) : []; })
             .then(function (channels) {
+                if (active !== MM.composerKey()) return;
                 var chosen = null;
                 channels.forEach(function (channel) {
                     if (channel.is_default) chosen = channel;
@@ -180,12 +192,15 @@
             });
     };
 
+    var channelRequest = 0;
     var baseLoadMessages = MM.loadMessages;
     MM.loadMessages = function () {
         if (!MM.state.channelId) return baseLoadMessages.apply(MM, arguments);
+        var active = MM.composerKey(), request = ++channelRequest;
         return MM.api("/" + MM.state.roomId + "/messages?channel_id=" +
             encodeURIComponent(MM.state.channelId))
             .then(function (messages) {
+                if (active !== MM.composerKey() || request !== channelRequest) return;
                 MM.state.messages = Array.isArray(messages) ? messages : [];
                 if (typeof MM.renderMessages === "function") MM.renderMessages();
             })
@@ -198,11 +213,12 @@
     var baseMarkRead = MM.markRead;
     MM.markRead = function () {
         if (!MM.state.channelId) return baseMarkRead.apply(MM, arguments);
+        var active = MM.composerKey();
         return MM.api("/" + MM.state.roomId + "/channels/" +
             encodeURIComponent(MM.state.channelId) + "/read", { method: "POST", body: "{}" })
             .then(function () {
                 (MM.state.channels || []).forEach(function (channel) {
-                    if (String(channel.id) === String(MM.state.channelId)) channel.unread_count = 0;
+                    if (active === MM.composerKey() && String(channel.id) === String(MM.state.channelId)) channel.unread_count = 0;
                 });
                 MM.renderRooms();
                 return null;

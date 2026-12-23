@@ -1,4 +1,4 @@
-.kyc-container{display:flex;flex-direction:column;height:100%;background:var(--id-paper);color:var(--id-text);font-family:var(--id-font-sans)}
+.kyc-container{container:kyc / inline-size;min-width:0;min-height:0;overflow-y:auto;display:flex;flex-direction:column;height:100%;background:var(--id-paper);color:var(--id-text);font-family:var(--id-font-sans)}
 .kyc-header{display:flex;align-items:center;justify-content:space-between;padding:16px 24px;border-bottom:1px solid var(--id-line);flex-shrink:0}
 .kyc-header h1{font-size:var(--id-text-xl);font-weight:600;margin:0}
 .kyc-header-actions{display:flex;gap:8px}
@@ -27,7 +27,7 @@
 .kyc-content{flex:1;overflow-y:auto;padding:20px 24px}
 .kyc-panel{display:none}
 .kyc-panel.active{display:block}
-.kyc-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:16px}
+.kyc-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,300px),1fr));gap:16px}
 .kyc-card{background:var(--id-surface-solid);border:1px solid var(--id-line);border-radius:var(--id-radius-control);padding:16px;transition:border-color var(--id-dur-fast) var(--id-ease),box-shadow var(--id-dur-fast) var(--id-ease);box-shadow:var(--id-shadow-card)}
 .kyc-card:hover{border-color:var(--id-accent);box-shadow:var(--id-shadow-card-hover)}
 .kyc-card-header{display:flex;align-items:center;justify-content:space-between;margin-bottom:12px}
@@ -91,19 +91,38 @@
 .kyc-signature-review-actions{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:8px}
 .kyc-modal-overlay{position:fixed;inset:0;background:var(--id-overlay);display:none;align-items:center;justify-content:center;z-index:var(--z-modal)}
 .kyc-modal-overlay.visible{display:flex}
-.kyc-modal{background:var(--id-surface-solid);border:1px solid var(--id-line);border-radius:var(--id-radius-card);width:90%;max-width:500px;max-height:80vh;overflow:hidden;box-shadow:var(--id-shadow-float)}
+.kyc-modal{background:var(--id-surface-solid);border:1px solid var(--id-line);border-radius:var(--id-radius-card);width:90%;max-width:500px;max-height:80vh;max-height:90dvh;overflow-y:auto;box-shadow:var(--id-shadow-float)}
 .kyc-modal-header{display:flex;align-items:center;justify-content:space-between;padding:14px 16px;border-bottom:1px solid var(--id-line)}
 .kyc-modal-header h3{font-size:var(--id-text-md);font-weight:600;margin:0}
 .kyc-modal-close{background:none;border:none;border-radius:var(--id-radius-sm);color:var(--id-muted);cursor:pointer;padding:4px;font-size:var(--id-text-lg);line-height:1}
 .kyc-modal-close:hover{background:var(--id-fill);color:var(--id-ink)}
-.kyc-modal-body{padding:16px;overflow-y:auto;max-height:60vh}
+.kyc-modal-body { padding: var(--id-space-4); }
+.kyc-modal .kyc-form-actions { flex-wrap: wrap; }
+.kyc-modal :is(.kyc-modal-close, .kyc-btn, input, select) {
+  box-sizing: border-box;
+  min-height: 44px;
+}
+.kyc-modal-close { min-width: 44px; }
 .kyc-form-group{margin-bottom:14px}
 .kyc-form-group label{display:block;font-size:var(--text-2xs);font-weight:600;color:var(--id-muted);margin-bottom:6px}
 .kyc-form-group input,.kyc-form-group select,.kyc-form-group textarea{width:100%;padding:8px 10px;background:var(--id-surface-solid);border:1px solid var(--id-line);border-radius:var(--id-radius-sm);color:var(--id-ink);font-size:var(--id-text-xs);font-family:inherit;outline:none}
 .kyc-form-group input:focus,.kyc-form-group select:focus,.kyc-form-group textarea:focus{border-color:var(--id-accent);box-shadow:0 0 0 3px var(--id-accent-soft)}
 .kyc-form-actions{display:flex;justify-content:flex-end;gap:8px;padding-top:12px;border-top:1px solid var(--id-line-soft);margin-top:12px}
-@media(max-width:768px){.kyc-stats{grid-template-columns:1fr 1fr}.kyc-grid{grid-template-columns:1fr}}
-@media(max-width:480px){.kyc-stats{grid-template-columns:1fr}.kyc-signature-head{flex-wrap:wrap;align-items:flex-start}.kyc-signature-actions{width:100%}.kyc-signature-actions .kyc-btn{flex:1 1 auto;justify-content:center}.kyc-signature-body{padding:12px}.kyc-signature-review-actions .kyc-btn{flex:1 1 auto;justify-content:center}}
+/* Allow the summary to scroll away when it would crowd out the queue. */
+@media (max-width: 768px), (max-height: 32rem) {
+  .kyc-container { overflow-y: auto; }
+  .kyc-content { flex: none; overflow: visible; }
+  .kyc-header, .kyc-header-actions, .kyc-card-header,
+  .kyc-card-actions, .kyc-review-actions { flex-wrap: wrap; gap: var(--id-space-2); }
+  .kyc-header, .kyc-content, .kyc-stats, .kyc-tabs { padding-inline: var(--id-space-3); }
+  .kyc-tab { flex: none; min-height: 44px; }
+  .kyc-card, .kyc-stat-card { min-width: 0; overflow-wrap: anywhere; }
+}
+@media (max-width: 768px) {
+  .kyc-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .kyc-grid { grid-template-columns: minmax(0, 1fr); }
+}
+@media(max-width:480px){.kyc-signature-head{flex-wrap:wrap;align-items:flex-start}.kyc-signature-actions{width:100%}.kyc-signature-actions .kyc-btn{flex:1 1 auto;justify-content:center}.kyc-signature-body{padding:12px}.kyc-signature-review-actions .kyc-btn{flex:1 1 auto;justify-content:center}}
 @media (prefers-reduced-motion: reduce) {
   .kyc-container *, .kyc-container *::before, .kyc-container *::after,
   .kyc-modal-overlay *, .kyc-modal-overlay *::before, .kyc-modal-overlay *::after {
@@ -153,7 +172,7 @@
 .kyc-history-row{display:flex;flex-wrap:wrap;gap:6px;border-bottom:1px solid var(--id-line-soft);padding-bottom:4px}
 .kyc-review-actions{display:flex;gap:8px;margin-top:12px}
 .kyc-chat-host{margin:12px 20px}
-@media (max-width:900px){.kyc-review-layout{grid-template-columns:1fr}.kyc-review-detail{position:static}}
+@media (max-width:900px){.kyc-review-layout{grid-template-columns:minmax(0,1fr)}.kyc-review-detail{position:static}}
 @media (max-width:480px){
   .kyc-checklist-state{
     display:block;
@@ -176,4 +195,56 @@
   .kyc-review-layout[data-kyc-detail-open="true"] .kyc-grid{display:none}
   .kyc-review-layout[data-kyc-detail-open="true"] .kyc-review-detail{display:block}
   .kyc-review-layout[data-kyc-detail-open="false"] .kyc-review-detail{display:none}
+}
+
+/* A narrow workspace can be hosted inside a wide desktop. */
+@container kyc (max-width: 900px) {
+  .kyc-review-layout { grid-template-columns: minmax(0, 1fr); }
+  .kyc-review-detail { position: static; min-width: 0; overflow-wrap: anywhere; }
+  .kyc-review-head, .kyc-review-actions { flex-wrap: wrap; }
+  .kyc-review-head h2:focus-visible { outline: none; box-shadow: var(--id-focus); }
+}
+@container kyc (max-width: 768px) {
+  .kyc-content { flex: none; overflow: visible; }
+  .kyc-container :is(.kyc-header, .kyc-header-actions, .kyc-card-header, .kyc-card-actions) {
+    flex-wrap: wrap;
+    gap: var(--id-space-2);
+  }
+  .kyc-container :is(.kyc-header, .kyc-content, .kyc-stats, .kyc-tabs) {
+    padding-inline: var(--id-space-3);
+  }
+  .kyc-tab { flex: none; }
+  .kyc-container :is(.kyc-tab, .kyc-btn) { min-height: 44px; max-width: 100%; }
+  .kyc-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .kyc-grid { grid-template-columns: minmax(0, 1fr); }
+  .kyc-card, .kyc-stat-card { min-width: 0; overflow-wrap: anywhere; }
+}
+@container kyc (max-width: 720px) {
+  .kyc-review-layout[data-kyc-detail-open="true"] .kyc-grid,
+  .kyc-review-layout[data-kyc-detail-open="false"] .kyc-review-detail { display: none; }
+  .kyc-checklist-state { flex: 0 1 100%; margin-left: 0; white-space: normal; overflow-wrap: anywhere; }
+}
+
+.kyc-container .kyc-signature-review[hidden] { display: none; }
+.kyc-table-scroll { max-width: 100%; overflow-x: auto; overscroll-behavior-x: contain; }
+.kyc-table-scroll:focus-visible { outline: 2px solid var(--id-accent); outline-offset: -2px; }
+.kyc-table-scroll th { white-space: nowrap; }
+.kyc-table-scroll td:first-child { min-width: 10rem; overflow-wrap: anywhere; }
+.kyc-signature-canvas-frame { box-sizing: border-box; }
+
+@container kyc (max-width: 36rem) {
+  .kyc-signature-head { flex-wrap: wrap; align-items: flex-start; overflow-wrap: anywhere; }
+  .kyc-signature-actions { width: 100%; }
+  .kyc-signature-body { padding: var(--id-space-3); }
+  .kyc-signature-review { min-width: 0; overflow-wrap: anywhere; }
+  .kyc-signature-review-facts { grid-template-columns: minmax(0, 1fr); gap: var(--id-space-1); }
+  .kyc-signature-review-facts dd { margin-bottom: var(--id-space-2); }
+  .kyc-signature-review-confirm, .kyc-signature-alt > summary { min-height: 44px; }
+  .kyc-container :is(.kyc-signature-actions, .kyc-signature-review-actions) .kyc-btn {
+    justify-content: center;
+    flex: 1 1 8rem;
+    min-width: 0;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
 }

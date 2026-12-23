@@ -28,6 +28,12 @@
             return page && page.historyIndex != null ? page.historyIndex : -1;
         }
 
+        function recordVisit(page, url) {
+            page.history = page.history.slice(0, historyIndex(page) + 1);
+            page.history.push(url);
+            page.historyIndex = page.history.length - 1;
+        }
+
         function syncHistory() {
             var page = activePage();
             if (!page) return;
@@ -126,11 +132,7 @@
                 return;
             }
             if (!core.isUrl(url)) url = "https://www.google.com/search?q=" + encodeURIComponent(url);
-            if (!skipHistory) {
-                page.history = page.history.slice(0, historyIndex(page) + 1);
-                page.history.push(url);
-                page.historyIndex = page.history.length - 1;
-            }
+            if (!skipHistory) recordVisit(page, url);
             page.url = url;
             if (page === activePage()) {
                 syncHistory();
@@ -217,6 +219,7 @@
                 if (page.loadToken !== token) return;
                 if (!response.ok) {
                     var detail = await readErrorDetail(response);
+                    if (page.loadToken !== token) return;
                     var kind = proxyErrorKind(response.status);
                     var message = kind === "restricted" ? t("browser-auth-required", "Sign in to load this page") :
                         t("browser-http-error", "The page returned an error") + " (" + response.status + ")" +
@@ -270,25 +273,31 @@
                 }
                 core.showEmbedFailure(host, "unavailable", error && error.message, url, page);
             } finally {
-                if (page.timer) { clearTimeout(page.timer); page.timer = null; }
+                if (page.loadToken === token && page.timer) { clearTimeout(page.timer); page.timer = null; }
                 if (page.abort === controller) page.abort = null;
             }
+        }
+
+        function restoreVisit(page) {
+            if (page.history[page.historyIndex] === "") {
+                showHome(page);
+                return;
+            }
+            navigateTo(page.history[page.historyIndex], true, page);
         }
 
         function goBack() {
             var page = activePage();
             if (!page || historyIndex(page) <= 0) return;
             page.historyIndex -= 1;
-            navigateTo(page.history[page.historyIndex], true, page);
-            syncHistory();
+            restoreVisit(page);
         }
 
         function goForward() {
             var page = activePage();
             if (!page || historyIndex(page) >= page.history.length - 1) return;
             page.historyIndex += 1;
-            navigateTo(page.history[page.historyIndex], true, page);
-            syncHistory();
+            restoreVisit(page);
         }
 
         function currentFrameUrl(page) {
@@ -335,8 +344,15 @@
 
         function goHome() {
             var page = activePage();
+            if (!page) return;
+            // Home is a visit, but pressing Home again must not trap Back on a blank page.
+            if (page.url) recordVisit(page, "");
+            showHome(page);
+        }
+
+        function showHome(page) {
             var host = pageEl(state.activePage);
-            if (!page || !host) return;
+            if (!host) return;
             cancelPage(page);
             var iframe = core.ensureIframe(host);
             if (iframe) {
@@ -348,7 +364,6 @@
             page.url = "";
             page.title = t("browser-new-tab", "New Tab");
             page.info = "";
-            page.historyIndex = -1;
             page.embedKind = null;
             if (urlInput) urlInput.value = "";
             core.setSecurityInfo("");

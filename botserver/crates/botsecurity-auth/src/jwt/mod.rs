@@ -33,6 +33,68 @@ mod tests {
     }
 
     #[test]
+    fn test_invalid_lifetimes_return_errors_before_issuance() {
+        let mut manager = create_test_manager();
+        manager.config.access_token_expiry_minutes = i64::MAX;
+        assert!(manager.generate_token_pair(Uuid::new_v4()).is_err());
+        manager.config.access_token_expiry_minutes = 30;
+        manager.config.refresh_token_expiry_days = i64::MAX;
+        assert!(manager
+            .generate_token_pair_with_claims(Uuid::new_v4(), None, None, None, None)
+            .is_err());
+    }
+
+    #[test]
+    fn test_revocation_retention_covers_the_final_accepted_second() -> anyhow::Result<()> {
+        let mut manager = create_test_manager();
+        manager.config.leeway_seconds = 60;
+        let expires = Utc::now().timestamp() + 90;
+        let record = manager.revocation_record("sample-id", expires)?;
+        assert_eq!(record.expires_at.timestamp(), expires + 61);
+        manager.config.leeway_seconds = 0;
+        let record = manager.revocation_record("sample-id", expires)?;
+        assert_eq!(record.expires_at.timestamp(), expires + 1);
+        manager.config.leeway_seconds = u64::MAX;
+        assert!(manager.revocation_record("sample-id", expires).is_err());
+        Ok(())
+    }
+
+    #[test]
+    fn test_refresh_tokens_keep_distinct_identifiers() -> anyhow::Result<()> {
+        let manager = create_test_manager();
+        let pair = manager.generate_token_pair(Uuid::new_v4())?;
+        let refresh = manager.validate_refresh_token(&pair.refresh_token)?;
+        let access = manager.validate_access_token(&pair.access_token)?;
+        assert!(refresh.jti != access.jti);
+        Ok(())
+    }
+
+    #[tokio::test]
+    async fn test_refresh_token_has_one_consumer() -> anyhow::Result<()> {
+        let manager = create_test_manager();
+        let owner = Uuid::new_v4();
+        let pair = manager.generate_token_pair(owner)?;
+        let (first, second) = tokio::join!(
+            manager.refresh_tokens(&pair.refresh_token),
+            manager.refresh_tokens(&pair.refresh_token)
+        );
+        assert_ne!(first.is_ok(), second.is_ok());
+        let successor = first.or(second)?;
+        assert_eq!(
+            manager
+                .validate_access_token(&successor.access_token)?
+                .user_id()?,
+            owner
+        );
+        assert!(manager.refresh_tokens(&pair.refresh_token).await.is_err());
+        assert!(manager
+            .refresh_tokens(&successor.refresh_token)
+            .await
+            .is_ok());
+        Ok(())
+    }
+
+    #[test]
     fn test_generate_token_pair() {
         let manager = create_test_manager();
         let user_id = Uuid::new_v4();

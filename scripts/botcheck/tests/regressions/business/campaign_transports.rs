@@ -156,3 +156,29 @@ fn new_transport_unavailable_copy_exists_in_all_ten_locale_catalogs() {
         );
     }
 }
+
+#[test]
+fn publish_queue_accepts_marketing_contacts_without_legacy_xrm_foreign_key() {
+    let up = repo_file("botserver/migrations/6.10.17-marketing-recipients-contact-fk/up.sql");
+    let down = repo_file("botserver/migrations/6.10.17-marketing-recipients-contact-fk/down.sql");
+    assert_contains(
+        &up,
+        "ALTER TABLE marketing_recipients",
+        "publish recipient FK migration targets marketing_recipients",
+    );
+    assert_contains(
+        &up,
+        "DROP CONSTRAINT IF EXISTS marketing_recipients_contact_id_fkey",
+        "stale xrm_contacts FK is dropped for marketing_contacts queue rows",
+    );
+    assert_contains(
+        &down,
+        "ADD CONSTRAINT marketing_recipients_contact_id_fkey",
+        "rollback restores the legacy constraint name",
+    );
+    assert_contains(
+        &down,
+        "REFERENCES xrm_contacts(id)",
+        "rollback restores the legacy xrm_contacts reference",
+    );
+}

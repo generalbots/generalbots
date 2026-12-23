@@ -1,0 +1,123 @@
+/* #4233 — quote-bound order review. Uses local identity tokens and keeps
+   touch targets at least 44px in both themes and at 360px width. */
+.order-review {
+  display: grid;
+  gap: var(--id-space-3, 0.75rem);
+  color: var(--id-ink, inherit);
+}
+
+.order-review h2 {
+  margin: 0;
+  font-size: 1.05rem;
+}
+
+.order-review dl {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: var(--id-space-3, 0.75rem);
+  margin: 0;
+  font-variant-numeric: tabular-nums;
+}
+
+.order-review dl > div {
+  display: grid;
+  gap: 0.15rem;
+  min-width: 0;
+}
+
+.order-review dt {
+  font-size: 0.78rem;
+  color: var(--muted, var(--id-ink-muted, inherit));
+}
+
+.order-review dd {
+  margin: 0;
+  text-align: end;
+  overflow-wrap: anywhere;
+  color: var(--id-ink, inherit);
+}
+
+.order-review-lines {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 0.35rem;
+}
+
+.order-review-lines li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  gap: 0.75rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.order-review-lines li span:last-child {
+  text-align: end;
+}
+
+.order-review-trial {
+  margin: 0;
+  font-size: 0.85rem;
+  color: var(--muted, inherit);
+}
+
+.order-review-state {
+  margin: 0.35rem 0;
+  min-height: 1.25rem;
+  font-size: 0.88rem;
+}
+
+.order-review-state.order-review-error,
+.order-review-state[data-state="error"] {
+  color: var(--id-danger, #b42318);
+}
+
+.order-review-state.order-review-success,
+.order-review-state[data-state="success"] {
+  color: var(--id-success, var(--accent2, #0f7b5f));
+}
+
+.order-review-consent {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  min-block-size: 44px;
+  padding: 0.35rem 0;
+  cursor: pointer;
+}
+
+.order-review-consent input[type="checkbox"] {
+  width: 1.25rem;
+  height: 1.25rem;
+  flex: none;
+  accent-color: var(--accent, #1976d2);
+}
+
+#checkout-form button[type="submit"],
+.order-review a.btn-primary {
+  min-block-size: 44px;
+  border-radius: var(--id-radius-control, 8px);
+}
+
+#checkout-form button[type="submit"]:focus-visible,
+.order-review a.btn-primary:focus-visible,
+.order-review-consent input:focus-visible {
+  outline: 2px solid var(--accent, #1976d2);
+  outline-offset: 2px;
+}
+
+@media (max-width: 420px) {
+  .order-review dl {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .order-review dd {
+    text-align: start;
+  }
+  .order-review-lines li {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+  .order-review-lines li span:nth-child(2) {
+    display: none;
+  }
+}

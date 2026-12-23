@@ -13,3 +13,6 @@ hr-payroll-note = 保存本月在职人数，不计算或发放工资。
 hr-cycle-name = 周期名称
 hr-start-date = 开始日期
 hr-end-date = 结束日期
+hr-field-salary-brl = 工资 (BRL)
+hr-terminate-employee = 解除雇佣
+hr-confirm-termination = 确定要解除与该员工的雇佣关系吗？

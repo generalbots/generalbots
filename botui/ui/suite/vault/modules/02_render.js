@@ -108,6 +108,29 @@
     return "<div><dt>" + Vault.esc(label) + "</dt><dd>" + Vault.esc(value || Vault.t("vault-none", "—")) + "</dd></div>";
   }
 
+  // A list refresh replaces every row. Resolve the new focus target by ID
+  // only for explicit open/close actions, never for background refreshes.
+  Vault.focusSelection = function (returnId) {
+    var drawer = document.getElementById("vault-drawer");
+    if (!drawer) return;
+    var target;
+    if (!drawer.hidden) {
+      target = drawer.querySelector("h2");
+      if (target) {
+        target.tabIndex = -1;
+        drawer.scrollTop = 0;
+      }
+    } else {
+      var list = document.getElementById("vault-list-body");
+      if (list) {
+        target = Array.prototype.find.call(list.rows, function (row) {
+          return row.getAttribute("data-id") === String(returnId);
+        }) || list.closest(".vault-table-wrap");
+      }
+    }
+    if (target) target.focus();
+  };
+
   Vault.renderDrawer = function () {
     var drawer = document.getElementById("vault-drawer");
     var main = document.querySelector(".vault-main");
@@ -117,6 +140,7 @@
     })[0];
     if (!item) {
       drawer.hidden = true;
+      drawer.replaceChildren();
       if (main) main.classList.remove("has-drawer");
       return;
     }
@@ -337,12 +361,16 @@
     var dialog = document.getElementById("vault-dialog");
     var form = document.getElementById("vault-dialog-form");
     if (!dialog || !form) return;
+    Vault.dialog.owner = Vault.sessionKey();
+    Vault.dialog.node = dialog;
     form.innerHTML = html;
     if (typeof dialog.showModal === "function") dialog.showModal();
     else dialog.setAttribute("open", "open");
   };
 
   Vault.closeDialog = function () {
+    Vault.state.passwordPrompt?.abort();
+    Vault.dialog = { type: "", item: null };
     var dialog = document.getElementById("vault-dialog");
     var form = document.getElementById("vault-dialog-form");
     if (form) form.innerHTML = "";

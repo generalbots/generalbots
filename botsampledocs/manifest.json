@@ -18,8 +18,8 @@
     "environment_variable": "BOTSAMPLEDOCS_CACHE",
     "cache_layout": "$BOTSAMPLEDOCS_CACHE/<sha256>/<basename>",
     "implemented_in": "scripts/botcheck/src/bin/office_fidelity/corpus.rs",
-    "prepare_command": "cargo run --manifest-path scripts/botcheck/Cargo.toml --bin bottest-fidelity -- prepare-cache --manifest botsampledocs/manifest.json --root . --cache \"$BOTSAMPLEDOCS_CACHE\"",
-    "offline_verify_command": "BOTSAMPLEDOCS_CACHE=/path/to/cache cargo run --manifest-path scripts/botcheck/Cargo.toml --bin bottest-fidelity -- verify-manifest --manifest botsampledocs/manifest.json --root .",
+    "prepare_command": "cargo run --locked --manifest-path scripts/botcheck/Cargo.toml --bin office-fidelity -- prepare-cache --manifest botsampledocs/manifest.json --root . --cache \"$BOTSAMPLEDOCS_CACHE\"",
+    "offline_verify_command": "BOTSAMPLEDOCS_CACHE=/path/to/cache cargo run --locked --manifest-path scripts/botcheck/Cargo.toml --bin office-fidelity -- verify-manifest --manifest botsampledocs/manifest.json --root .",
     "validate_before_work": "resolve_pinned_input verifies the pinned SHA-256 of every case and negative-control input before parsing or editing packages; cache hits are hash-checked first and a mismatched cache or local file fails explicitly without fallback.",
     "tamper_behavior": "a cached or local file whose SHA-256 differs from the manifest pin fails before work; cache hits are never silently ignored in favor of another copy",
     "source_revision_fallback": "source.repository at source.revision requires an online fetch and is disabled in the offline harness; missing pins fail explicitly and the language fallback never substitutes for a complex case"
@@ -114,7 +114,7 @@
       "native_desktop_reopen": "not-run",
       "note": "No customer or personal data is present. Fixtures are structurally rich OOXML packages pinned by SHA-256; native Word/Excel/PowerPoint evidence is still required before desktop certification."
     },
-    "personal_metadata_stripped_scope": "Combined fixtures in botsampledocs/cases/ contain no docProps/core identity metadata, no customer data, no macros/ActiveX/OLE execution and no external relationships. Upstream starters remain pinned verbatim at their issue-mandated SHA-256 and are not re-authored.",
+    "personal_metadata_stripped_scope": "Combined fixtures in botsampledocs/cases/ contain no docProps/core identity metadata, no customer data, no macros/ActiveX/OLE execution and no network dependencies. The only external relationship is the declared inert hyperlink in DOCX-AGREEMENT-01 (word/_rels/document.xml.rels rId11 -> https://example.invalid/contract, TargetMode=External, never fetched or activated); XLSX-CLOSE-01 and PPTX-BOARD-01 have zero external relationships. Upstream starters remain pinned verbatim at their issue-mandated SHA-256 and are not re-authored.",
     "starters_personal_metadata_stripped": false,
     "generation_instructions": {
       "mode": "offline deterministic synthetic OOXML; native Microsoft Office desktop authoring/reopen remains unverifiable offline",
@@ -124,12 +124,13 @@
       "metadata_stripped": true,
       "no_macros": true,
       "no_active_content": true,
-      "no_external_relationships": true,
+      "no_external_relationships": false,
+      "external_relationships_policy": "Only the manifest-declared inert hyperlink in DOCX-AGREEMENT-01 (word/_rels/document.xml.rels rId11 -> https://example.invalid/contract, TargetMode=External) is allowed. It is never fetched, activated or required for open/render/save; every other combined fixture must declare zero external relationships in expected_structure.external_relationships.",
       "no_customer_data": true,
       "steps": [
-        "Author each combined fixture as a deterministic stored-ZIP OOXML package under botsampledocs/cases/ with fixed ZIP timestamps, no docProps/core personal metadata and only synthetic content.",
+        "Author each combined fixture as a deterministic stored-ZIP OOXML package under botsampledocs/cases/ with fixed ZIP timestamps, no docProps/core personal metadata and only synthetic content. Declare every allowed external relationship (only the DOCX-AGREEMENT-01 inert hyperlink rId11) in cases[].expected_structure.external_relationships; no other external relationship, remote fetch or active object is permitted.",
         "Keep the required parts, relationships and structural counts recorded in cases[].expected_structure; build controls by copying the pristine fixture and applying only manifest edit.allowed_deltas (plus Accept All / Reject All resolution for DOCX).",
-        "Verify hashes with sha256sum and structural pins with bottest-fidelity verify-manifest; run prepare-cache so BOTSAMPLEDOCS_CACHE/<sha256>/<basename> holds immutable pinned copies.",
+        "Verify hashes with sha256sum and structural pins with office-fidelity verify-manifest; run prepare-cache so BOTSAMPLEDOCS_CACHE/<sha256>/<basename> holds immutable pinned copies.",
         "Render controls with LibreOffice headless PDF export and pdftoppm 96 dpi under C.UTF-8/UTC; pin resulting PNG hashes in cases[].visual.control_renders; run combined-controls for per-case green/failing evidence.",
         "Never overwrite a pinned fixture or baseline hash in place; publish any change as a new manifest revision with re-reviewed hashes and controls."
       ],
@@ -217,6 +218,7 @@
           "cells": 34,
           "sections": 1
         },
+        "external_relationships": [],
         "package_violations": []
       },
       "selectors": [
@@ -416,6 +418,7 @@
           "merges": 38,
           "charts": 4
         },
+        "external_relationships": [],
         "package_violations": []
       },
       "selectors": [
@@ -625,6 +628,7 @@
           "masters": 1,
           "layouts": 11
         },
+        "external_relationships": [],
         "package_violations": []
       },
       "selectors": [
@@ -825,7 +829,8 @@
         "producing_build": "General Bots wave2-4246 fixture builder; LibreOffice 26.8.2.2 680(Build:2)",
         "generation_instructions": "See provenance.generation_instructions and botsampledocs/cases/README.md; immutable bytes pinned by SHA-256.",
         "no_macros": true,
-        "no_external_relationships": true
+        "no_external_relationships": false,
+        "external_relationships_note": "One inert synthetic hyperlink relationship (rId11 -> https://example.invalid/contract) is declared in expected_structure.external_relationships; it is never fetched, activated or required for open/render/save."
       },
       "expected_structure": {
         "required_parts": [
@@ -902,6 +907,17 @@
           "comment crossing runs",
           "tracked insertion and deletion",
           "RTL and accented names"
+        ],
+        "external_relationships": [
+          {
+            "owner": "word/document.xml",
+            "id": "rId11",
+            "type_suffix": "/hyperlink",
+            "target": "https://example.invalid/contract",
+            "target_mode": "External",
+            "reference": "word/document.xml w:hyperlink r:id=rId11 text=\"Contract link\"",
+            "policy": "allowed-inert-hyperlink-never-fetched-or-activated"
+          }
         ],
         "package_violations": []
       },
@@ -1117,7 +1133,7 @@
       "preconditions": [
         "manifest source.sha256 is present and resolves before work from BOTSAMPLEDOCS_CACHE/<sha256>/<basename> or repository local_path; missing or mismatched inputs fail explicitly",
         "copy the pristine fixture to an isolated working directory before open/edit/save probes; never overwrite the pinned file",
-        "combined fixture has no customer data, no docProps/core personal metadata, no macros/ActiveX/OLE actions, no external relationships and no network dependencies",
+        "combined fixture has no customer data, no docProps/core personal metadata, no macros/ActiveX/OLE actions and no network dependencies; its single external hyperlink relationship rId11 (https://example.invalid/contract) is declared in expected_structure.external_relationships and is inert/never fetched or activated",
         "locale en-US and reference_environment.render pinned settings apply to every control and render",
         "native Microsoft Office desktop reopen/render remains pending; offline LibreOffice evidence never claims native desktop certification"
       ],
@@ -1246,7 +1262,7 @@
             }
           }
         ],
-        "run_command": "cargo run --manifest-path scripts/botcheck/Cargo.toml --bin bottest-fidelity -- combined-controls --manifest botsampledocs/manifest.json --root . --json /tmp/combined-controls.json",
+        "run_command": "cargo run --locked --manifest-path scripts/botcheck/Cargo.toml --bin office-fidelity -- combined-controls --manifest botsampledocs/manifest.json --root . --json /tmp/combined-controls.json",
         "issue_4169_log": "botsampledocs/results/2026-12-17.1/issue_4169_log.json"
       },
       "issue_4169_log": "botsampledocs/results/2026-12-17.1/issue_4169_log.json"
@@ -1427,6 +1443,7 @@
           "separate chart sheet",
           "print titles, panes and combo chart"
         ],
+        "external_relationships": [],
         "package_violations": []
       },
       "selectors": [
@@ -1664,7 +1681,7 @@
         "manifest source.sha256 is present and resolves before work from BOTSAMPLEDOCS_CACHE/<sha256>/<basename> or repository local_path; missing or mismatched inputs fail explicitly",
         "copy the pristine fixture to an isolated working directory before open/edit/save probes; never overwrite the pinned file",
         "combined fixture has no customer data, no docProps/core personal metadata, no macros/ActiveX/OLE actions, no external relationships and no network dependencies",
-        "locale en-US and reference_environment.render pinned settings apply to every control and render",
+        "locale pt-BR and reference_environment.render pinned settings apply to every control and render",
         "native Microsoft Office desktop reopen/render remains pending; offline LibreOffice evidence never claims native desktop certification"
       ],
       "controls": {
@@ -1766,7 +1783,7 @@
             }
           }
         ],
-        "run_command": "cargo run --manifest-path scripts/botcheck/Cargo.toml --bin bottest-fidelity -- combined-controls --manifest botsampledocs/manifest.json --root . --json /tmp/combined-controls.json",
+        "run_command": "cargo run --locked --manifest-path scripts/botcheck/Cargo.toml --bin office-fidelity -- combined-controls --manifest botsampledocs/manifest.json --root . --json /tmp/combined-controls.json",
         "issue_4169_log": "botsampledocs/results/2026-12-17.1/issue_4169_log.json"
       },
       "issue_4169_log": "botsampledocs/results/2026-12-17.1/issue_4169_log.json"
@@ -1937,6 +1954,7 @@
           "editable embedded-workbook chart",
           "SmartArt and cropped pictures"
         ],
+        "external_relationships": [],
         "package_violations": []
       },
       "selectors": [
@@ -2338,7 +2356,7 @@
             }
           }
         ],
-        "run_command": "cargo run --manifest-path scripts/botcheck/Cargo.toml --bin bottest-fidelity -- combined-controls --manifest botsampledocs/manifest.json --root . --json /tmp/combined-controls.json",
+        "run_command": "cargo run --locked --manifest-path scripts/botcheck/Cargo.toml --bin office-fidelity -- combined-controls --manifest botsampledocs/manifest.json --root . --json /tmp/combined-controls.json",
         "issue_4169_log": "botsampledocs/results/2026-12-17.1/issue_4169_log.json"
       },
       "issue_4169_log": "botsampledocs/results/2026-12-17.1/issue_4169_log.json"
@@ -2595,7 +2613,7 @@
         "revision": "76bca09b38",
         "license": "Synthetic fixture authored deterministically for #4258 (three sections, inherited footer, distinct odd/even footers); no third-party bytes vendored.",
         "local_path": "botserver/crates/botdocs/tests/fixtures/4258/sections_three_sections.docx",
-        "sha256": "623961b055ca87762d936ec58ed89f5515fdba4de7b5536a61351e3b69403086"
+        "sha256": "733fa07d932788ee85c38a40d950a43c6977fcb582d0e67951c3ee1614853087"
       },
       "mutation": {
         "kind": "swap_relationship_targets",
@@ -2609,6 +2627,30 @@
         "require_nonzero_exit": true,
         "reject_even_at_threshold_1": true
       }
+    },
+    {
+      "id": "NEG-DOCX-EXTERNAL-HYPERLINK-TARGET",
+      "format": "docx",
+      "source": {
+        "repository": "generalbots/generalbots",
+        "revision": "synthetic-2026-12-17.1",
+        "license": "MIT repository LICENSE; synthetic combined fixture DOCX-AGREEMENT-01 pinned verbatim by SHA-256.",
+        "local_path": "botsampledocs/cases/DOCX-AGREEMENT-01.docx",
+        "sha256": "a0d12d7f4cca997726c382decd05ae6a5ae8c1b2ea0aec2e18c41c161a73ff1e"
+      },
+      "mutation": {
+        "kind": "xml_text_replace",
+        "part": "word/_rels/document.xml.rels",
+        "from": "https://example.invalid/contract",
+        "to": "https://example.invalid/tampered"
+      },
+      "expected_diagnostic": {
+        "category": "relationship",
+        "parts": ["word/document.xml"],
+        "must_include": ["word/document.xml", "relationship", "https://example.invalid/contract", "https://example.invalid/tampered"],
+        "require_nonzero_exit": true,
+        "reject_even_at_threshold_1": true
+      }
     }
   ],
   "matrix_path": "botsampledocs/matrix.json",
@@ -2616,7 +2658,7 @@
   "generation_instructions": [
     "Author each combined fixture as a deterministic stored-ZIP OOXML package under botsampledocs/cases/ with fixed ZIP timestamps, no docProps/core personal metadata and only synthetic content.",
     "Keep the required parts, relationships and structural counts recorded in cases[].expected_structure; build controls by copying the pristine fixture and applying only manifest edit.allowed_deltas (plus Accept All / Reject All resolution for DOCX).",
-    "Verify hashes with sha256sum and structural pins with bottest-fidelity verify-manifest; run prepare-cache so BOTSAMPLEDOCS_CACHE/<sha256>/<basename> holds immutable pinned copies.",
+    "Verify hashes with sha256sum and structural pins with office-fidelity verify-manifest; run prepare-cache so BOTSAMPLEDOCS_CACHE/<sha256>/<basename> holds immutable pinned copies.",
     "Render controls with LibreOffice headless PDF export and pdftoppm 96 dpi under C.UTF-8/UTC; pin resulting PNG hashes in cases[].visual.control_renders; run combined-controls for per-case green/failing evidence.",
     "Never overwrite a pinned fixture or baseline hash in place; publish any change as a new manifest revision with re-reviewed hashes and controls."
   ],

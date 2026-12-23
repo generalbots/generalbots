@@ -21,7 +21,8 @@ pub use truncate::handle_truncate;
 
 use std::sync::Arc;
 
-use axum::http::StatusCode;
+use axum::http::{header, HeaderValue, StatusCode};
+use axum::response::Response;
 use axum::routing::{delete, get, post};
 use axum::Router;
 use botcore::shared::state::AppState;
@@ -50,6 +51,16 @@ pub(super) fn db_error(context: &str, e: String) -> HandlerError {
     )
 }
 
+// Apply one policy to conversation lists, messages, unlock grants, previews
+// and error responses, including when requested outside the suite UI.
+async fn private_history_response(mut response: Response) -> Response {
+    response.headers_mut().insert(
+        header::CACHE_CONTROL,
+        HeaderValue::from_static("private, no-store"),
+    );
+    response
+}
+
 pub fn configure_chat_history_routes() -> Router<Arc<AppState>> {
     Router::new()
         .route(
@@ -75,4 +86,24 @@ pub fn configure_chat_history_routes() -> Router<Arc<AppState>> {
             "/api/chat/history/sessions/:session_id/truncate",
             post(handle_truncate),
         )
+        .layer(axum::middleware::map_response(private_history_response))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use axum::response::IntoResponse;
+
+    #[tokio::test]
+    async fn history_policy_overrides_cacheable_responses_and_preserves_status() {
+        for status in [StatusCode::OK, StatusCode::LOCKED, StatusCode::NOT_FOUND] {
+            let input = (status, [(header::CACHE_CONTROL, "public")]).into_response();
+            let response = private_history_response(input).await;
+            assert_eq!(response.status(), status);
+            assert_eq!(
+                response.headers()[header::CACHE_CONTROL],
+                "private, no-store"
+            );
+        }
+    }
 }

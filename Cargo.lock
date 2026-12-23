@@ -2263,6 +2263,7 @@ dependencies = [
  "axum 0.7.9",
  "base64 0.23.1",
  "botbasic_core",
+ "botbilling",
  "botcore",
  "botcoresecrets",
  "botemail",

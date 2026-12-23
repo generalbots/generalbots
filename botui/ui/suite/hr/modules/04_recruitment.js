@@ -363,9 +363,11 @@ ${withdrawButton}
   }
 }
 
-async function exportEmployees() {
+async function exportEmployees(signal) {
+  if (signal?.aborted) return;
   try {
-    const data = await fetchApi('/employees');
+    const data = await fetchApi('/employees', { signal });
+    if (signal?.aborted) return;
     const items = (data.items || []).map(e => [e.name || '', e.email || '', e.role || '', e.department || '', e.status || '']);
     const header = ['name', 'email', 'role', 'department', 'status'];
     const csv = [header, ...items].map(r => r.map(v => '"' + String(v).replace(/"/g, '""') + '"').join(',')).join('\n');
@@ -374,7 +376,9 @@ async function exportEmployees() {
     const a = document.createElement('a');
     a.href = url; a.download = 'employees.csv'; a.click();
     URL.revokeObjectURL(url);
-  } catch (e) { console.error('Export failed', e); }
+  } catch (e) {
+    if (!signal?.aborted) showFeedback(app.t('hr-load-failed', 'Some HR data could not be loaded. Refresh to retry.'), 'error');
+  }
 }
 
 async function runPayroll() {

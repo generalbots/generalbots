@@ -39,8 +39,7 @@
     if (typeof hideThinkingIndicator === "function") hideThinkingIndicator();
     if (actionId && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(actionId)) {
       var token = (typeof window.getChatAccessToken === "function" && window.getChatAccessToken()) ||
-        (window.GBSecurity && window.GBSecurity.getToken && window.GBSecurity.getToken()) ||
-        sessionStorage.getItem("gb-access-token") || "";
+        (window.GBSecurity && window.GBSecurity.getToken && window.GBSecurity.getToken()) || "";
       fetch("/api/computer/actions/" + encodeURIComponent(actionId) + "/result", {
         method: "POST",
         headers: token
@@ -74,8 +73,7 @@
 
   function postJson(path, body) {
     var token = (typeof window.getChatAccessToken === "function" && window.getChatAccessToken()) ||
-      (window.GBSecurity && window.GBSecurity.getToken && window.GBSecurity.getToken()) ||
-      sessionStorage.getItem("gb-access-token") || "";
+      (window.GBSecurity && window.GBSecurity.getToken && window.GBSecurity.getToken()) || "";
     return fetch(path, {
       method: "POST",
       headers: token

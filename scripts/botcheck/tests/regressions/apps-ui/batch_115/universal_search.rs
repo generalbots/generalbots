@@ -156,10 +156,13 @@ fn universal_search_mount_debounce_and_endpoint_contract() {
         "clearTimeout(timer);",
         "if (q.length < MIN_QUERY_LEN) {",
         "timer = setTimeout(function () { doSearch(q); }, SEARCH_DEBOUNCE_MS);",
-        "fetch(\"/api/ui/search?q=\" + encodeURIComponent(query), { headers: headers })",
-        "headers.Authorization = \"Bearer \" + token;",
-        "window.localStorage.getItem(\"gb-access-token\")",
+        "fetch(\"/api/ui/search?q=\" + encodeURIComponent(query), options)",
+        "window.GBSession.fetch.bind(window.GBSession)",
+        "credentials: \"same-origin\"",
+        "scope === identityKey()",
+        "window.addEventListener(\"gb:session:cleared\", dismiss)",
     ], "search mount/debounce");
+    assert!(!search.contains("gb-access-token"), "search delegates credential access");
     let mut state = SearchState::new();
     state.mount();
     state.on_input("a");

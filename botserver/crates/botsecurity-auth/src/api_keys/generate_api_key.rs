@@ -31,51 +31,26 @@ pub(super) fn extract_prefix(key: &str) -> String {
     format!("{API_KEY_PREFIX}{}...", &stripped[..8.min(stripped.len())])
 }
 pub(super) fn matches_cidr(ip: &str, cidr: &str) -> bool {
-    let parts: Vec<&str> = cidr.split('/').collect();
-    if parts.len() != 2 {
+    use std::net::Ipv4Addr;
+
+    let Some((network, prefix)) = cidr.split_once('/') else {
+        return false;
+    };
+    if !prefix.bytes().all(|byte| byte.is_ascii_digit()) {
         return false;
     }
-
-    let network = parts[0];
-    let prefix_len: u8 = match parts[1].parse() {
-        Ok(p) => p,
-        Err(_) => return false,
+    let (Ok(address), Ok(network), Ok(bits)) = (
+        ip.parse::<Ipv4Addr>(),
+        network.parse::<Ipv4Addr>(),
+        prefix.parse::<u32>(),
+    ) else {
+        return false;
     };
-
-    let ip_octets: Vec<u8> = match ip
-        .split('.')
-        .map(|s| s.parse())
-        .collect::<Result<Vec<u8>, _>>()
-    {
-        Ok(o) if o.len() == 4 => o,
-        _ => return false,
-    };
-
-    let network_octets: Vec<u8> = match network
-        .split('.')
-        .map(|s| s.parse())
-        .collect::<Result<Vec<u8>, _>>()
-    {
-        Ok(o) if o.len() == 4 => o,
-        _ => return false,
-    };
-
-    let ip_u32 = u32::from_be_bytes([ip_octets[0], ip_octets[1], ip_octets[2], ip_octets[3]]);
-    let network_u32 = u32::from_be_bytes([
-        network_octets[0],
-        network_octets[1],
-        network_octets[2],
-        network_octets[3],
-    ]);
-
-    let mask = if prefix_len >= 32 {
-        u32::MAX
-    } else {
-        u32::MAX << (32 - prefix_len)
-    };
-
-    (ip_u32 & mask) == (network_u32 & mask)
+    // Counting shared high bits handles /0 and /32 without a full-width
+    // shift. Larger prefixes can never match, even on equal addresses.
+    (u32::from(address) ^ u32::from(network)).leading_zeros() >= bits
 }
+
 pub fn extract_api_key_from_header(header_value: &str) -> Option<&str> {
     if let Some(key) = header_value.strip_prefix("Bearer ") {
         return Some(key);

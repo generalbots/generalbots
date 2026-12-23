@@ -197,8 +197,30 @@ mod batch_97;
 mod batch_98;
 #[path = "regressions/apps-ui/batch_99/folder_root.rs"]
 mod batch_99;
+#[path = "regressions/apps-ui/browser_navigation.rs"]
+mod browser_navigation;
 #[path = "regressions/apps-ui/calculator_history_mobile.rs"]
 mod calculator_history_mobile;
+#[path = "regressions/apps-ui/calculator_entry.rs"]
+mod calculator_entry;
+#[path = "regressions/apps-ui/vault_selection.rs"]
+mod vault_selection;
+#[path = "regressions/apps-ui/memory_dialogs.rs"]
+mod memory_dialogs;
+#[path = "regressions/apps-ui/database_grid_navigation.rs"]
+mod database_grid_navigation;
+#[path = "regressions/apps-ui/approvals_window_actions.rs"]
+mod approvals_window_actions;
+#[path = "regressions/apps-ui/minutes_inline_submit.rs"]
+mod minutes_inline_submit;
+#[path = "regressions/apps-ui/notes_delete.rs"]
+mod notes_delete;
+#[path = "regressions/apps-ui/mail_list_selection.rs"]
+mod mail_list_selection;
+#[path = "regressions/apps-ui/sheet_schedule_form.rs"]
+mod sheet_schedule_form;
+#[path = "regressions/apps-ui/calendar_navigation.rs"]
+mod calendar_navigation;
 #[path = "regressions/apps-ui/canvas_4482.rs"]
 mod canvas_4482;
 #[path = "regressions/apps-ui/canvas_4484_fit_to_screen.rs"]
@@ -265,6 +287,8 @@ mod meet_4495;
 mod minutes_4498_locale_workflow;
 #[path = "regressions/apps-ui/o365_calendar_create_unavailable_4492.rs"]
 mod o365_calendar_create_unavailable_4492;
+#[path = "regressions/apps-ui/o365_settings.rs"]
+mod o365_settings;
 #[path = "regressions/apps-ui/offline_scripts.rs"]
 mod offline_scripts;
 #[path = "regressions/apps-ui/paper_4489_slash_commands.rs"]

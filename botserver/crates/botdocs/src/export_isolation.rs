@@ -84,13 +84,8 @@ pub fn download_headers(
     filename: &str,
     csp: Option<&'static str>,
 ) -> HeaderMap {
-    let mut headers = HeaderMap::new();
+    let mut headers = botsecurity_core::content_disposition::private_attachment_headers(filename);
     headers.insert(header::CONTENT_TYPE, HeaderValue::from_static(content_type));
-    headers.insert(header::CONTENT_DISPOSITION, attachment_header(filename));
-    headers.insert(
-        header::X_CONTENT_TYPE_OPTIONS,
-        HeaderValue::from_static("nosniff"),
-    );
     headers.insert(
         header::REFERRER_POLICY,
         HeaderValue::from_static("no-referrer"),
@@ -145,13 +140,6 @@ body {{ font-family: Arial, sans-serif; max-width: 800px; margin: 0 auto; paddin
     )
 }
 
-fn attachment_header(filename: &str) -> HeaderValue {
-    HeaderValue::from_str(&format!("attachment; filename=\"{filename}\"")).unwrap_or_else(|error| {
-        log::warn!("docs export: unsafe file name dropped: {error}");
-        HeaderValue::from_static("attachment")
-    })
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -172,6 +160,7 @@ mod tests {
     #[test]
     fn html_export_carries_the_sandbox_policy() {
         let headers = html_export_headers(TITLE_BREAKOUT);
+        assert_eq!(headers[header::CACHE_CONTROL], "private, no-store");
 
         assert_eq!(
             headers

@@ -86,6 +86,10 @@
     var list = $("gb-licenses-list");
     var empty = $("gb-licenses-empty");
     if (!list) return;
+    if (!state.licenses.length && !state.loaded) {
+      show(empty, false);
+      return;
+    }
     var q = String(query || "").trim().toLowerCase();
     var matches = state.licenses.filter(function (entry) {
       return !q || entry.haystack.indexOf(q) !== -1;
@@ -110,19 +114,20 @@
 
   function open(query) {
     var panel = $("gb-licenses-panel");
-    if (!panel) return;
+    if (!panel) return Promise.resolve(false);
     if (panel.hidden) state.trigger = state.trigger || document.activeElement;
     panel.hidden = false;
     var search = $("gb-licenses-search");
     if (search) search.value = query || "";
-    ensureData().then(function () {
-      if (panel.hidden) return;
+    var heading = $("gb-licenses-heading");
+    if (heading) {
+      heading.setAttribute("tabindex", "-1");
+      heading.focus({ preventScroll: false });
+    }
+    return ensureData().then(function () {
+      if (panel.hidden) return false;
       refresh();
-      var heading = $("gb-licenses-heading");
-      if (heading) {
-        heading.setAttribute("tabindex", "-1");
-        heading.focus({ preventScroll: false });
-      }
+      return true;
     });
   }
 
@@ -152,7 +157,8 @@
           refresh();
           var target = retry.hidden ? $("gb-licenses-search") : retry;
           var panel = $("gb-licenses-panel");
-          if (target && panel && !panel.hidden) target.focus();
+          if (target && panel && !panel.hidden &&
+              (document.activeElement === document.body || document.activeElement === retry)) target.focus();
         });
       });
     }
@@ -169,28 +175,15 @@
   }
 
   function wrapOpener() {
-    var original = window.gbOpenLicenses;
     window.gbOpenLicenses = function () {
-      state.trigger = document.activeElement;
-      if (typeof original === "function") {
-        Promise.resolve(original()).then(function () {
-          var panel = $("gb-licenses-panel");
-          var search = $("gb-licenses-search");
-          if (search) search.value = "";
-          ensureData().then(function () {
-            if (panel && !panel.hidden) render("");
-          });
-        });
-        return Promise.resolve(true);
-      }
-      open("");
-      return Promise.resolve(true);
+      var search = $("gb-licenses-search");
+      if (search) search.value = "";
+      return open("");
     };
   }
 
   function init() {
     bind();
-    wrapOpener();
     var panel = $("gb-licenses-panel");
     if (panel && !panel.hidden) {
       ensureData().then(function () {
@@ -199,6 +192,7 @@
     }
   }
 
+  wrapOpener();
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", init);
   else init();
   window.addEventListener("localeChanged", refresh);

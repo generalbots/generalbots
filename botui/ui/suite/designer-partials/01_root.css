@@ -37,15 +37,33 @@ body:has(> .designer-container){
     background: var(--bg-primary);
     color: var(--text-primary);
     height: 100vh;
+    height: 100dvh;
     overflow: hidden;
 }
 
 .designer-container{
     display: grid;
-    grid-template-columns: 240px 1fr 280px;
-    grid-template-rows: 48px 1fr 32px;
+    grid-template-columns: var(--designer-columns, 240px minmax(0, 1fr) 280px);
+    grid-template-rows: var(--designer-rows, 48px minmax(0, 1fr) 32px);
     height: 100%;
-    overflow: hidden;
+    overflow: hidden var(--designer-scroll, hidden);
+}
+
+/* The canvas pans independently. Keep the command strip on one line. */
+.designer-container > .designer-header,
+.designer-container > .status-bar {
+    min-width: 0;
+    overflow-x: auto;
+    white-space: nowrap;
+}
+
+.designer-container > .designer-header > *,
+.designer-container > .status-bar > :not(.status-spacer) {
+    flex-shrink: 0;
+}
+
+.designer-container > .designer-header .designer-toolbar {
+    flex-wrap: nowrap;
 }
 
 /* Header */
@@ -378,4 +396,33 @@ body:has(> .designer-container){
     transition-duration: 0.01ms !important;
     scroll-behavior: auto !important;
   }
+}
+
+/* A narrow desktop window can be much smaller than the viewport.
+   Place the tools, canvas and inspector in a single scrollable column. */
+.gb-window-narrow .designer-container {
+  --designer-columns: minmax(0, 1fr);
+  --designer-rows: 48px 10rem max(18rem, 55%) max-content 48px;
+  --designer-inspector: 4 / 1;
+  --designer-scroll: auto;
+}
+
+@media (max-width: 48rem) {
+  .designer-container {
+    --designer-columns: minmax(0, 1fr);
+    --designer-rows: 48px 10rem max(18rem, 55%) max-content 48px;
+    --designer-inspector: 4 / 1;
+    --designer-scroll: auto;
+  }
+}
+
+@media (max-width: 48rem) {
+    .designer-container .toolbar-btn,
+    .designer-container .zoom-btn {
+        min-height: 44px;
+        min-width: 44px;
+    }
+    .designer-container .status-bar {
+        min-height: 44px;
+    }
 }

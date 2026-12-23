@@ -1,6 +1,6 @@
 <link rel="stylesheet" href="/suite/css/palette-tokens.css" />
 <link rel="stylesheet" href="/suite/css/entity-chat.css?v=1" />
-<link rel="stylesheet" href="/suite/jukebox/jukebox.css?v=8" />
+<link rel="stylesheet" href="/suite/jukebox/jukebox.css?v=9" />
 
 <div class="jukebox-app gb-app" id="jukeboxApp" data-gb-app="jukebox">
     <header class="jukebox-titlebar">
@@ -31,22 +31,22 @@
         </section>
 
         <section class="jukebox-station" aria-label="Music station">
-            <span class="jukebox-control-label" data-i18n="jukebox-genre-station-label">GENRE STATION</span>
+            <span class="jukebox-control-label" id="jukeboxGenreLabel" data-i18n="jukebox-genre-station-label">GENRE STATION</span>
             <div class="jukebox-genre" id="jukeboxGenre">
-                <button class="jukebox-genre-trigger" id="jukeboxGenreTrigger" type="button" aria-haspopup="listbox" aria-expanded="false">
+                <button class="jukebox-genre-trigger" id="jukeboxGenreTrigger" type="button" aria-haspopup="listbox" aria-controls="jukeboxGenreMenu" aria-labelledby="jukeboxGenreLabel jukeboxGenreValue" aria-expanded="false">
                     <span id="jukeboxGenreValue" data-i18n="jukebox-genre-ambient">Ambient</span><i aria-hidden="true"></i>
                 </button>
-                <div class="jukebox-genre-menu" id="jukeboxGenreMenu" role="listbox" hidden>
-                    <button type="button" role="option" data-genre="ambient" aria-selected="true" data-i18n="jukebox-genre-ambient">Ambient</button>
-                    <button type="button" role="option" data-genre="lofi" data-i18n="jukebox-genre-lofi">Lo-fi Hip Hop</button>
-                    <button type="button" role="option" data-genre="jazz" data-i18n="jukebox-genre-jazz">Jazz</button>
-                    <button type="button" role="option" data-genre="classical" data-i18n="jukebox-genre-classical">Classical</button>
-                    <button type="button" role="option" data-genre="electronic" data-i18n="jukebox-genre-electronic">Electronic</button>
-                    <button type="button" role="option" data-genre="synthwave" data-i18n="jukebox-genre-synthwave">Synthwave</button>
-                    <button type="button" role="option" data-genre="bossa" data-i18n="jukebox-genre-bossa">Brazilian Bossa</button>
-                    <button type="button" role="option" data-genre="cinematic" data-i18n="jukebox-genre-cinematic">Cinematic</button>
-                    <button type="button" role="option" data-genre="acoustic" data-i18n="jukebox-genre-acoustic">Acoustic</button>
-                    <button type="button" role="option" data-genre="chillhouse" data-i18n="jukebox-genre-chillhouse">Chill House</button>
+                <div class="jukebox-genre-menu" id="jukeboxGenreMenu" role="listbox" aria-labelledby="jukeboxGenreLabel" hidden>
+                    <button type="button" role="option" tabindex="-1" data-genre="ambient" aria-selected="true" data-i18n="jukebox-genre-ambient">Ambient</button>
+                    <button type="button" role="option" tabindex="-1" data-genre="lofi" data-i18n="jukebox-genre-lofi">Lo-fi Hip Hop</button>
+                    <button type="button" role="option" tabindex="-1" data-genre="jazz" data-i18n="jukebox-genre-jazz">Jazz</button>
+                    <button type="button" role="option" tabindex="-1" data-genre="classical" data-i18n="jukebox-genre-classical">Classical</button>
+                    <button type="button" role="option" tabindex="-1" data-genre="electronic" data-i18n="jukebox-genre-electronic">Electronic</button>
+                    <button type="button" role="option" tabindex="-1" data-genre="synthwave" data-i18n="jukebox-genre-synthwave">Synthwave</button>
+                    <button type="button" role="option" tabindex="-1" data-genre="bossa" data-i18n="jukebox-genre-bossa">Brazilian Bossa</button>
+                    <button type="button" role="option" tabindex="-1" data-genre="cinematic" data-i18n="jukebox-genre-cinematic">Cinematic</button>
+                    <button type="button" role="option" tabindex="-1" data-genre="acoustic" data-i18n="jukebox-genre-acoustic">Acoustic</button>
+                    <button type="button" role="option" tabindex="-1" data-genre="chillhouse" data-i18n="jukebox-genre-chillhouse">Chill House</button>
                 </div>
             </div>
             <div class="jukebox-preview-bar" id="jukeboxPreview" role="status" aria-live="polite" hidden>
@@ -82,7 +82,7 @@
                 <span id="jukeboxQueueTitle" data-i18n="jukebox-playlist-tape">PLAYLIST TAPE</span>
                 <span id="jukeboxQueueCount"></span>
             </div>
-            <ol id="jukeboxQueue" class="jukebox-queue"></ol>
+            <ol id="jukeboxQueue" class="jukebox-queue" tabindex="0" aria-labelledby="jukeboxQueueTitle"></ol>
             <div class="gb-state gb-state-empty"><span class="gb-state-msg" data-i18n="jukebox-queue-empty">Queue is empty — pick a station to start</span></div>
         </section>
 
@@ -91,9 +91,9 @@
     </main>
 </div>
 
-<script src="/suite/jukebox/modules/01_helpers.js?v=3"></script>
-<script src="/suite/jukebox/modules/02_station.js?v=1"></script>
+<script src="/suite/jukebox/modules/01_helpers.js?v=4"></script>
+<script src="/suite/jukebox/modules/02_station.js?v=2"></script>
 <script src="/suite/jukebox/modules/03_assistant.js?v=1"></script>
-<script src="/suite/jukebox/modules/04_playback.js?v=3"></script>
+<script src="/suite/jukebox/modules/04_playback.js?v=4"></script>
 <script src="/suite/js/entity-chat.js?v=1"></script>
-<script src="/suite/jukebox/jukebox.js?v=10"></script>
+<script src="/suite/jukebox/jukebox.js?v=11"></script>

@@ -83,7 +83,7 @@ function renderKyc(){
 function renderSignatures(){
     var tbody=document.getElementById('bio-signatures-tbody');
     if(!tbody)return;
-    if(state.signatures.length===0){tbody.innerHTML='<tr><td colspan="5" class="bio-empty">No documents awaiting signature</td></tr>';return}
+    if(state.signatures.length===0){tbody.innerHTML='<tr><td colspan="5" class="bio-empty">'+escapeHtml(tb('kyc-no-signatures','No documents awaiting signature'))+'</td></tr>';return}
     tbody.innerHTML=state.signatures.map(function(s){
         var id = escapeHtml(String(s.id == null ? '' : s.id));
         return '<tr>'
@@ -91,7 +91,7 @@ function renderSignatures(){
             +'<td><span class="bio-badge active">'+escapeHtml(s.document_type||'')+'</span></td>'
             +'<td>'+escapeHtml(s.signer||'')+'</td>'
             +'<td>'+escapeHtml(s.requested_at||'')+'</td>'
-            +'<td><button type="button" class="bio-btn bio-btn-primary" data-bio-action="open-signature" data-bio-id="'+id+'">Sign</button></td>'
+            +'<td><button type="button" class="bio-btn bio-btn-primary" data-bio-action="open-signature" data-bio-id="'+id+'">'+escapeHtml(tb('approvals-action-sign','Sign'))+'</button></td>'
             +'</tr>';
     }).join('');
 }
@@ -150,10 +150,37 @@ async function loadKyc(){
     else serviceError('kyc-grid',loadKyc);
 }
 
+var signatureLoad=0;
 async function loadSignatures(){
+    var version=++signatureLoad;
+    var tbody=document.getElementById('bio-signatures-tbody');
     var data=await apiCall('/api/biometry/signatures');
-    if(data){state.signatures=Array.isArray(data)?data:[];renderSignatures()}
-    else serviceError('bio-signatures-tbody',loadSignatures,5);
+    if(version!==signatureLoad || !tbody?.isConnected)return;
+    if(!Array.isArray(data)){
+        state.signatures=[];
+        var count=document.getElementById('stat-signatures');
+        if(count) count.textContent='—';
+        serviceError('bio-signatures-tbody',loadSignatures,5);
+        return;
+    }
+    state.signatures=data;
+    updateStats();
+    if(state.selectedSignDoc && !state.signing &&
+        !data.some(function(item){ return String(item.id)===state.selectedSignDoc; })){
+        closeSignaturePad(false);
+    }
+    renderSignatures();
+}
+
+function resetSignatures(){
+    ++signatureLoad;
+    state.signing?.abort();
+    state.signing=null;
+    state.signatures=[];
+    closeSignaturePad(false);
+    document.getElementById('bio-signatures-tbody')?.replaceChildren();
+    var count=document.getElementById('stat-signatures');
+    if(count) count.textContent='—';
 }
 
 async function loadCertificates(){
@@ -184,37 +211,86 @@ async function rejectUser(id){
     if(data){showFeedback('Identity rejected','success');loadKyc()}
 }
 
-function openSignaturePad(docId){
-    state.selectedSignDoc=docId;
-    state.hasDrawn = false;
-    state.drawing = false;
+function openSignaturePad(docId, opener){
+    if(state.signing || !docId || docId==='.' || docId==='..') return;
+    var doc=state.signatures.find(function(item){ return String(item.id)===docId; });
     var area=document.getElementById('bio-signature-pad-area');
-    if(area)area.style.display='block';
     var canvas=document.getElementById('bio-signature-canvas');
-    if(!canvas)return;
-    kit.mountSignaturePad(canvas, state);
+    if(!doc || !area || !canvas)return;
+    if(state.selectedSignDoc!==docId){
+        state.selectedSignDoc=docId;
+        state.opener=opener;
+        area.hidden=false;
+        area.querySelector('[data-sign-document]').textContent=doc.document_name || docId;
+        kit.mountSignaturePad(canvas, state);
+    }
+    area.querySelector('h3').focus({preventScroll:true});
+    area.scrollIntoView({block:'start'});
+}
+
+function closeSignaturePad(restoreFocus){
+    var area=document.getElementById('bio-signature-pad-area');
+    if(area){
+        area.hidden=true;
+        area.querySelector('[data-sign-document]').textContent='';
+        area.inert=false;
+        area.removeAttribute('aria-busy');
+    }
+    clearSignature();
+    state.selectedSignDoc=null;
+    if(restoreFocus){
+        var target=state.opener?.isConnected ? state.opener : document.getElementById('bio-tab-signatures');
+        target?.focus();
+    }
+    state.opener=null;
 }
 
 function clearSignature(){
     var canvas=document.getElementById('bio-signature-canvas');
-    if(!canvas)return;
-    kit.clearSignatureCanvas(canvas, state);
-    state.hasDrawn = false;
+    if(canvas) kit.clearSignatureCanvas(canvas, state);
+    state.hasDrawn=false;
 }
 
 async function submitSignature(){
-    if(!state.selectedSignDoc){ showFeedback('No document selected','error'); return; }
+    var docId=state.selectedSignDoc;
     var canvas=document.getElementById('bio-signature-canvas');
-    if(!canvas){ showFeedback('Signature pad not ready','error'); return; }
-    if(!state.hasDrawn){ showFeedback('Please draw your signature before submitting','error'); return; }
-    var signatureData=canvas.toDataURL('image/png');
-    var data=await apiCall('/api/biometry/signatures/'+state.selectedSignDoc+'/sign',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({signature:signatureData,biometric_confirmed:false})});
-    if(data){
-        showFeedback('Document signed with biometric attestation','success');
-        state.selectedSignDoc=null;
-        var area=document.getElementById('bio-signature-pad-area');
-        if(area)area.style.display='none';
+    var area=document.getElementById('bio-signature-pad-area');
+    if(state.signing || !docId || !canvas || !area || area.hidden)return;
+    if(!state.signatures.some(function(item){ return String(item.id)===docId; })){
+        showFeedback(tb('app-service-unavailable','Service unavailable'),'error');
+        return;
+    }
+    if(!state.hasDrawn){
+        showFeedback(tb('kyc-signature-status-ready','Ready — no signature recorded yet.'),'error');
+        return;
+    }
+    var request=new AbortController();
+    state.signing=request;
+    area.inert=true;
+    area.setAttribute('aria-busy','true');
+    try {
+        var result=await kit.apiCallDetailed('biometry','/api/biometry/signatures/'+encodeURIComponent(docId)+'/sign',{
+            method:'POST',headers:{'Content-Type':'application/json'},signal:request.signal,redirect:'error',
+            body:JSON.stringify({signature:canvas.toDataURL('image/png'),biometric_confirmed:false})
+        });
+        if(state.signing!==request || !area.isConnected || docId!==state.selectedSignDoc)return;
+        if(!result.ok || (!result.data && result.status!==204) || result.data?.error ||
+            result.data?.success===false || result.data?.ok===false || result.data?.signed===false){
+            showFeedback(tb('app-service-unavailable','Service unavailable'),'error');
+            return;
+        }
+        showFeedback(tb('kyc-signature-status-submitted','Signature submitted successfully.'),'success');
+        closeSignaturePad(false);
+        document.getElementById('bio-tab-signatures')?.focus();
         loadSignatures();
+    } catch {
+        if(state.signing===request) showFeedback(tb('app-service-unavailable','Service unavailable'),'error');
+    } finally {
+        if(state.signing===request){
+            state.signing=null;
+            area.inert=false;
+            area.removeAttribute('aria-busy');
+        }
     }
 }
 
@@ -270,7 +346,8 @@ function bindDelegated(){
         var id = btn.getAttribute('data-bio-id');
         if (action === 'verify') verifyUser(id);
         else if (action === 'reject') rejectUser(id);
-        else if (action === 'open-signature') openSignaturePad(id);
+        else if (action === 'open-signature') openSignaturePad(id, btn);
+        else if (action === 'cancel-signature') closeSignaturePad(true);
         else if (action === 'renew-cert') renewCertificate(id);
         else if (action === 'refresh-all') loadAll();
         else if (action === 'refresh-signatures') loadSignatures();
@@ -280,7 +357,7 @@ function bindDelegated(){
         else if (action === 'capture-frame') captureFrame();
         else if (action === 'end-liveness') endLiveness();
     });
-    document.addEventListener('keydown', function(e){
+    root.addEventListener('keydown', function(e){
         var tab = e.target.closest('.bio-tabs [role="tab"]');
         if (!tab) return;
         var tabs = Array.prototype.slice.call(document.querySelectorAll('.bio-tabs [role="tab"]'));
@@ -303,6 +380,15 @@ function loadAll(){loadKyc();loadSignatures();loadCertificates();loadAudit();loa
 
 function init(){
     bindDelegated();
+    window.addEventListener('gb:session:cleared', resetSignatures);
+    window.addEventListener('gb:session:ready', loadSignatures);
+    window.GBAppLifecycle?.onCleanup?.('biometry', function(){
+        window.removeEventListener('gb:session:cleared', resetSignatures);
+        window.removeEventListener('gb:session:ready', loadSignatures);
+        ++signatureLoad;
+        state.signing?.abort();
+        state.signing=null;
+    });
     var tabs = Array.prototype.slice.call(document.querySelectorAll('.bio-tabs [role="tab"]'));
     var active = tabs.filter(function(t){ return t.classList.contains('active') || t.getAttribute('aria-selected') === 'true'; })[0] || tabs[0];
     if (active) switchTab(active.getAttribute('data-tab') || 'kyc', active);

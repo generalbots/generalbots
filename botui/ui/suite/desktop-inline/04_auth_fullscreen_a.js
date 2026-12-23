@@ -5,15 +5,16 @@
                 }
                 var fragParams = new URLSearchParams(window.location.hash.replace(/^#/, ''));
                 var cloudToken = fragParams.get('gb_token') || fragParams.get('token') || urlParams.get('token');
+                var u = new URL(window.location.href);
+                var secrets = ['token', 'gb_token', 'access_token', 'gb-access-token', 'refresh_token', 'id_token', 'management_token'];
+                secrets.forEach(function (key) { if (u.searchParams.has(key)) u.searchParams.delete(key); });
+                if (cloudToken || secrets.some(function (key) { return fragParams.has(key); })) u.hash = '';
                 if (cloudToken) {
-                    var u = new URL(window.location.href);
-                    ['token', 'email', 'name', 'gb_token', 'gb_state', 'gb_ts'].forEach(function (k) { u.searchParams.delete(k); });
-                    u.hash = '';
-                    /* #SSO — never copy the credential into JavaScript storage.
-                     * The server-side hop validates it, sets the HttpOnly
-                     * cookie and redirects to the clean URL; a host outside the
-                     * cookie domain still receives the legacy localStorage
-                     * hand-off from that hop. */
+                    ['email', 'name', 'gb_state', 'gb_ts'].forEach(function (k) { u.searchParams.delete(k); });
+                }
+                if (u.href !== window.location.href) window.history.replaceState(window.history.state, "", u.href);
+                if (cloudToken) {
+                    // The server validates the SSO handoff and issues the HttpOnly cookie.
                     var st = window.GB_SSO_STATE ? window.GB_SSO_STATE.create() : null;
                     if (st) { u.searchParams.set('state', st.state); u.searchParams.set('ts', String(st.ts)); }
                     window.location.replace('/api/auth/suite-sso?token=' + encodeURIComponent(cloudToken) + '&redirect=' + encodeURIComponent(u.pathname + u.search));
@@ -21,57 +22,34 @@
                 }
             })();
 
-            /* #SSO — the login domain sets `gb-access-token` as an HttpOnly
-             * cookie scoped to the platform domain, so the suite must accept a
-             * cookie-only session: no token in localStorage and none in the
-             * URL. `/api/auth` reads that cookie server-side (same credential
-             * the chat WebSocket handshake resolves), so one probe tells the
-             * boot gate whether the caller is signed in. */
-            var ssoCookieSessionProbe = null;
-            function resolveSsoCookieSession(botName) {
-                if (window.GBSession && typeof window.GBSession.probe === "function") {
-                    /* GBSession is the single owner of the `/api/auth` probe.
-                     * Its `ready` promise already ran once; this call reuses the
-                     * same answer or probes for the route's bot and hydrates
-                     * `__GB_COOKIE_SESSION__` / `__GB_SESSION__` in one place. */
-                    ssoCookieSessionProbe = window.GBSession.probe(botName);
-                    return ssoCookieSessionProbe.then(function (auth) {
-                        if (!auth || auth.is_authenticated !== true) return null;
-                        return window.__GB_SESSION__;
-                    });
-                }
-                if (ssoCookieSessionProbe) return ssoCookieSessionProbe;
-                var localToken = null;
-                try {
-                    localToken = window.getGBAccessToken && window.getGBAccessToken();
-                } catch (e) { localToken = null; }
-                if (localToken) {
-                    window.__GB_COOKIE_SESSION__ = false;
-                    ssoCookieSessionProbe = Promise.resolve(null);
-                    return ssoCookieSessionProbe;
+            async function resolveSsoCookieSession(botName) {
+                // The first cookie probe can run before the legacy token resolver loads.
+                // A readable token still requires confirmation from the server.
+                var token = window.getGBAccessToken?.();
+                if (typeof window.GBSession?.probe === "function") {
+                    var auth = await window.GBSession.probe(botName, !!token);
+                    if (!auth || (auth.is_authenticated !== true && auth.status !== "authenticated")) return null;
+                    return window.__GB_SESSION__;
                 }
                 var url = "/api/auth?bot_name=" + encodeURIComponent(botName || "default");
-                ssoCookieSessionProbe = fetch(url, { credentials: "same-origin" })
-                    .then(function (resp) { return resp.ok ? resp.json() : null; })
-                    .then(function (auth) {
-                        if (!auth || auth.is_authenticated !== true) {
-                            window.__GB_COOKIE_SESSION__ = false;
-                            return null;
-                        }
-                        window.__GB_COOKIE_SESSION__ = true;
-                        window.__GB_SESSION__ = {
-                            user_id: auth.user_id || "",
-                            session_id: auth.session_id || "",
-                            bot_id: auth.bot_id || "",
-                            role: auth.role || ""
-                        };
-                        return window.__GB_SESSION__;
-                    })
-                    .catch(function () {
-                        window.__GB_COOKIE_SESSION__ = false;
-                        return null;
-                    });
-                return ssoCookieSessionProbe;
+                var response = await fetch(url, {
+                    headers: token ? { Authorization: "Bearer " + token } : {},
+                    credentials: "same-origin", mode: "same-origin", cache: "no-store", redirect: "error"
+                });
+                var user = response.ok ? await response.json() : null;
+                if (token !== window.getGBAccessToken?.()) return null;
+                if (!user || (user.is_authenticated !== true && user.status !== "authenticated")) {
+                    window.__GB_COOKIE_SESSION__ = false;
+                    window.__GB_SESSION__ = null;
+                    return null;
+                }
+                window.__GB_COOKIE_SESSION__ = !token;
+                window.__GB_SESSION__ = {
+                    user_id: user.user_id || "", session_id: user.session_id || "",
+                    bot_id: user.bot_id || "", role: user.role || "",
+                    is_authenticated: true, cookie: !token
+                };
+                return window.__GB_SESSION__;
             }
             window.gbResolveCookieSession = resolveSsoCookieSession;
 
@@ -220,49 +198,19 @@
                     }
 
                     if (botName && botName !== 'default') {
-                        const resp = await fetch('/api/bot/public?bot_name=' + encodeURIComponent(botName) + '&_=' + Date.now());
+                        const resp = await fetch('/api/bot/public?bot_name=' + encodeURIComponent(botName), {
+                            mode: "same-origin", cache: "no-store", redirect: "error"
+                        });
                         if (resp.ok) {
                             const config = await resp.json();
                             const isPub = config.is_public === 'true' || config.is_public === true;
-                            if (isPub) {
-                                window.__BOT_IS_PUBLIC__ = true;
-                                var isAuth = false;
-                                try {
-                                    isAuth = !!(window.getGBAccessToken && window.getGBAccessToken());
-                                } catch (e) { window.gbLogError ? gbLogError(e, "launch") : console.error("launch", e); }
-                                if (!isAuth) {
-                                    try {
-                                        isAuth = !!(localStorage.getItem("gb-access-token") ||
-                                            sessionStorage.getItem("gb-access-token") ||
-                                            localStorage.getItem("management_token"));
-                                    } catch (e) { window.gbLogError ? gbLogError(e, "launch") : console.error("launch", e); }
-                                }
-                                if (!isAuth) {
-                                    try {
-                                        isAuth = new URLSearchParams(window.location.search).has("token");
-                                    } catch (e) { window.gbLogError ? gbLogError(e, "launch") : console.error("launch", e); }
-                                }
-                                isAuth = isAuth || !!cookieSession;
-                                const sidebar = document.getElementById('chatSidebar');
-                                if (sidebar && !isAuth) {
-                                    sidebar.classList.add('anon-limited');
-                                }
-                            } else {
-                                window.__BOT_IS_PUBLIC__ = false;
-                                var isAuthPriv = !!(window.getGBAccessToken && window.getGBAccessToken());
-                                if (!isAuthPriv) {
-                                    try {
-                                        isAuthPriv = !!(localStorage.getItem("gb-access-token") ||
-                                            sessionStorage.getItem("gb-access-token") ||
-                                            localStorage.getItem("management_token")) ||
-                                            new URLSearchParams(window.location.search).has("token");
-                                    } catch (e) { window.gbLogError ? gbLogError(e, "launch") : console.error("launch", e); }
-                                }
-                                isAuthPriv = isAuthPriv || !!cookieSession;
-                                if (!isAuthPriv) {
-                                    authDenied = true;
-                                    window.location.href = (window.GB_LOGIN_URL || '/login') + '?redirect=' + encodeURIComponent(window.location.href);
-                                }
+                            window.__BOT_IS_PUBLIC__ = isPub;
+                            const verified = !!cookieSession && window.__GB_SESSION__ === cookieSession;
+                            const sidebar = document.getElementById('chatSidebar');
+                            if (sidebar) sidebar.classList.toggle('anon-limited', isPub && !verified);
+                            if (!isPub && !verified) {
+                                authDenied = true;
+                                window.location.href = (window.GB_LOGIN_URL || '/login') + '?redirect=' + encodeURIComponent(window.location.href);
                             }
                         } else {
                             console.warn('Bot public-status check failed (HTTP ' + resp.status + ') — requiring authentication');

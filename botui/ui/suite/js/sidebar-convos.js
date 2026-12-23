@@ -8,20 +8,15 @@ window.GBSidebarConvos = window.GBSidebarConvos || {};
     return window.gbT ? window.gbT(key, fallback, params) : fallback;
   }
 
-  var historyLoading = false;
-  var historyPending = false;
+  var historyLoading = false, historyPending = false;
+  mod.historyVersion = 0;
 
-  function authHeaders() {
-    var token = window.getGBAccessToken ? window.getGBAccessToken() : "";
-    if (!token) {
-      try {
-        token = localStorage.getItem("gb-access-token") || sessionStorage.getItem("gb-access-token") ||
-          localStorage.getItem("management_token") || "";
-      } catch (e) {
-        token = "";
-      }
-    }
-    return token ? { Authorization: "Bearer " + token } : {};
+  function request(url, options) {
+    var init = Object.assign({}, options, {
+      mode: "same-origin", credentials: "same-origin", redirect: "error", cache: "no-store"
+    });
+    return window.GBSession && typeof window.GBSession.fetch === "function"
+      ? window.GBSession.fetch(url, init) : fetch(url, init);
   }
 
   function resolveBot() {
@@ -61,7 +56,7 @@ window.GBSidebarConvos = window.GBSidebarConvos || {};
   }
 
   mod.highlightActive = highlightActive;
-  mod.authHeaders = authHeaders;
+  mod.request = request;
   mod.resolveBot = resolveBot;
   mod.currentActiveSession = currentActiveSession;
 
@@ -79,9 +74,8 @@ window.GBSidebarConvos = window.GBSidebarConvos || {};
     if (!await (window.GBModal||{confirm:confirm}).confirm("Delete this conversation and its workspace files?")) {
       return;
     }
-    fetch("/api/chat/history/sessions/" + encodeURIComponent(sessionId), {
+    request("/api/chat/history/sessions/" + encodeURIComponent(sessionId), {
       method: "DELETE",
-      headers: authHeaders(),
     })
       .then(function (r) {
         if (!r.ok) throw new Error("HTTP " + r.status);
@@ -105,9 +99,9 @@ window.GBSidebarConvos = window.GBSidebarConvos || {};
     if (next === null) return;
     next = String(next).trim();
     if (!next) return;
-    fetch("/api/chat/history/sessions/" + encodeURIComponent(sessionId), {
+    request("/api/chat/history/sessions/" + encodeURIComponent(sessionId), {
       method: "PUT",
-      headers: Object.assign({ "Content-Type": "application/json" }, authHeaders()),
+      headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ title: next }),
     })
       .then(function (r) {
@@ -172,7 +166,7 @@ window.GBSidebarConvos = window.GBSidebarConvos || {};
       "&" + ROUTE.bot + "=" + encodeURIComponent(resolveBot());
     if (ROUTE.offset && more && listed) url += "&" + ROUTE.offset + "=" + listed;
     if (ROUTE.search && needle()) url += "&" + ROUTE.search + "=" + encodeURIComponent(query());
-    return fetch(url, { headers: authHeaders() })
+    return request(url)
       .then(function (r) {
         if (!r.ok) throw Object.assign(new Error("HTTP " + r.status), { status: r.status });
         return r.json();
@@ -271,9 +265,7 @@ window.GBSidebarConvos = window.GBSidebarConvos || {};
     renderFooter(list);
     applyFilter();
     var spec = stateSpec();
-    // The sentence goes in the status line below the list; an action row would
-    // print it a second time (and, inside the scroller, half of it is clipped).
-    // Only the error state needs something inside the list: its retry button.
+    // Keep only the retry button in the list. The live region owns the status.
     if (spec && spec.retry) actionRow(list, "gbConvState", "", t("action-retry", "Retry"));
     setStatus(spec ? t(spec.key, spec.fallback, spec.params) : "", spec ? spec.key : "");
     list.setAttribute("aria-busy", phase === "loading" || moreBusy ? "true" : "false");
@@ -287,9 +279,7 @@ window.GBSidebarConvos = window.GBSidebarConvos || {};
     }
   }
 
-  // The live status region the paging module writes its one-line state into.
-  // It is a sibling of the list, not a child: `paint()` replaces the list's
-  // innerHTML on every page, which would delete a child region mid-update.
+  // The live region must survive repainting the children on each page.
   function ensureStatus() {
     if (document.getElementById("gbConvStatus")) return;
     var list = listEl();
@@ -337,15 +327,19 @@ window.GBSidebarConvos = window.GBSidebarConvos || {};
     // conversations that sat past the first page.
     widenTried = true;
     widening = true;
+    var version = mod.historyVersion;
     fetchSessions(CAP, false)
       .then(function (fresh) {
+        if (version !== mod.historyVersion) return;
         widening = false;
         absorb(fresh);
         listed = CAP;
         exhausted = fresh.length < CAP;
         paint();
       })
-      .catch(function () { widening = false; widenTried = false; paint(); });
+      .catch(function () {
+        if (version === mod.historyVersion) { widening = widenTried = false; paint(); }
+      });
   }
 
   function loadPage(want, more) {
@@ -357,8 +351,10 @@ window.GBSidebarConvos = window.GBSidebarConvos || {};
       historyLoading = false;
       if (historyPending) { historyPending = false; mod.loadHistory(); }
     }
+    var version = mod.historyVersion;
     fetchSessions(want, more)
       .then(function (fresh) {
+        if (version !== mod.historyVersion) return;
         absorb(fresh);
         listed = more && ROUTE.offset ? listed + fresh.length : want;
         exhausted = fresh.length < want || (!ROUTE.offset && want >= CAP);
@@ -370,6 +366,7 @@ window.GBSidebarConvos = window.GBSidebarConvos || {};
         paint();
       })
       .catch(function (err) {
+        if (version !== mod.historyVersion) return;
         retryWant = want;
         retryMore = more;
         settle();
@@ -392,16 +389,18 @@ window.GBSidebarConvos = window.GBSidebarConvos || {};
     loadPage(ROUTE.offset ? PAGE : Math.min(CAP, listed + PAGE), true);
   };
 
-  // 401: nothing is loading any more and there is nothing to page — the list
-  // keeps one actionable sign-in row (markup lives with the other list rows)
-  // and the status region announces it instead of a stale "loading".
+  mod.cancelHistory = function () {
+    mod.historyVersion++;
+    clearTimeout(debounce);
+    historyPending = historyLoading = moreBusy = moreFailed = false;
+    widening = widenTried = exhausted = false;
+    rows = []; shown = listed = matched = 0; phase = "idle";
+    if (listEl()) listEl().replaceChildren();
+    setStatus("");
+  };
   function signedOut() {
-    rows = [];
-    shown = 0;
-    listed = 0;
+    mod.cancelHistory();
     exhausted = true;
-    moreFailed = false;
-    moreBusy = false;
     phase = "ready";
     var list = listEl(), host = window.GBSidebarHistory;
     if (!list || !host || !host.signIn) return;

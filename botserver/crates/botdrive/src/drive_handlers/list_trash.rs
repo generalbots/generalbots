@@ -148,6 +148,18 @@ pub async fn trash_file(
                 "Could not record the trashed file",
             )
         })?;
+        let (identity_user, identity_email) = crate::storage_ledger::user_identity(Some(&user));
+        if let Err(error) = crate::storage_ledger::release_bytes_for_key(
+            &state.conn,
+            &bucket,
+            &key,
+            identity_user.as_deref(),
+            identity_email.as_deref(),
+            None,
+            size.max(0) as u64,
+        ) {
+            log::warn!("Failed to release storage after trash move: {error}");
+        }
         botlog::safe_info!("File moved to trash: {key} -> {trash_key}");
         return Ok(trash_changed());
     }
@@ -215,6 +227,18 @@ pub async fn trash_file(
     })?;
 
     botlog::safe_info!("Folder moved to trash: {key} -> {trash_base}/{relative}");
+    let (identity_user, identity_email) = crate::storage_ledger::user_identity(Some(&user));
+    if let Err(error) = crate::storage_ledger::release_bytes_for_key(
+        &state.conn,
+        &bucket,
+        &key,
+        identity_user.as_deref(),
+        identity_email.as_deref(),
+        None,
+        total.max(0) as u64,
+    ) {
+        log::warn!("Failed to release storage after folder trash move: {error}");
+    }
     Ok(trash_changed())
 }
 pub async fn restore_trash(
@@ -285,24 +309,52 @@ pub async fn restore_trash(
             let Ok(data) = drive.get_object(&row.bucket, &child).await else {
                 continue;
             };
+            let old_size = drive
+                .get_object_metadata(&row.bucket, &destination)
+                .await
+                .ok()
+                .flatten()
+                .map(|metadata| metadata.size)
+                .unwrap_or(0);
+            let (identity_user, identity_email) =
+                crate::storage_ledger::user_identity(Some(&user));
+            let reservation = crate::storage_ledger::reserve_write(
+                &state.conn,
+                &row.bucket,
+                &destination,
+                identity_user.as_deref(),
+                identity_email.as_deref(),
+                None,
+                data.len() as u64,
+                old_size,
+            )
+            .map_err(crate::storage_ledger::quota_error_response)?;
             // #2799 — restore writes the saved bytes back to `destination`;
             // links minted for that key must not serve them afterwards.
-            revoke_links_for_key(&state, &row.bucket, &destination)?;
+            if let Err(error) = revoke_links_for_key(&state, &row.bucket, &destination) {
+                crate::storage_ledger::abort_write_best_effort(&state.conn, &reservation);
+                return Err(error);
+            }
             // #1640 / #3762 — restoring over a live file must not destroy it
             // silently. A missing previous revision refuses this child so the
             // trash entry stays retriable.
-            require_previous_revision(
+            if let Err(error) = require_previous_revision(
                 snapshot_before_write(drive, &row.bucket, &destination, &scope, &uid).await,
-            )?;
-            drive
+            ) {
+                crate::storage_ledger::abort_write_best_effort(&state.conn, &reservation);
+                return Err(error);
+            }
+            if let Err(error) = drive
                 .put_object(&row.bucket, &destination, data, None)
                 .await
-                .map_err(|e| {
-                    err(
-                        StatusCode::INTERNAL_SERVER_ERROR,
-                        &format!("Restore failed: {e}"),
-                    )
-                })?;
+            {
+                crate::storage_ledger::abort_write_best_effort(&state.conn, &reservation);
+                return Err(err(
+                    StatusCode::INTERNAL_SERVER_ERROR,
+                    &format!("Restore failed: {error}"),
+                ));
+            }
+            crate::storage_ledger::commit_write_best_effort(&state.conn, &reservation);
             revoke_links_for_key(&state, &row.bucket, &child)?;
             if let Err(e) = drive.delete_object(&row.bucket, &child).await {
                 log::warn!(
@@ -332,23 +384,50 @@ pub async fn restore_trash(
             restored = 1;
         }
     } else if let Ok(data) = drive.get_object(&row.bucket, &row.path).await {
+        let old_size = drive
+            .get_object_metadata(&row.bucket, &row.original_path)
+            .await
+            .ok()
+            .flatten()
+            .map(|metadata| metadata.size)
+            .unwrap_or(0);
+        let (identity_user, identity_email) = crate::storage_ledger::user_identity(Some(&user));
+        let reservation = crate::storage_ledger::reserve_write(
+            &state.conn,
+            &row.bucket,
+            &row.original_path,
+            identity_user.as_deref(),
+            identity_email.as_deref(),
+            None,
+            data.len() as u64,
+            old_size,
+        )
+        .map_err(crate::storage_ledger::quota_error_response)?;
         // #2799 — the restored bytes land on `original_path`; a pre-existing
         // link to that key would otherwise keep resolving to the new content.
-        revoke_links_for_key(&state, &row.bucket, &row.original_path)?;
+        if let Err(error) = revoke_links_for_key(&state, &row.bucket, &row.original_path) {
+            crate::storage_ledger::abort_write_best_effort(&state.conn, &reservation);
+            return Err(error);
+        }
         // #3762 — the restored bytes replace `original_path`; refuse the write
         // when its previous revision cannot be stored.
-        require_previous_revision(
+        if let Err(error) = require_previous_revision(
             snapshot_before_write(drive, &row.bucket, &row.original_path, &scope, &uid).await,
-        )?;
-        drive
+        ) {
+            crate::storage_ledger::abort_write_best_effort(&state.conn, &reservation);
+            return Err(error);
+        }
+        if let Err(error) = drive
             .put_object(&row.bucket, &row.original_path, data, None)
             .await
-            .map_err(|e| {
-                err(
-                    StatusCode::INTERNAL_SERVER_ERROR,
-                    &format!("Restore failed: {e}"),
-                )
-            })?;
+        {
+            crate::storage_ledger::abort_write_best_effort(&state.conn, &reservation);
+            return Err(err(
+                StatusCode::INTERNAL_SERVER_ERROR,
+                &format!("Restore failed: {error}"),
+            ));
+        }
+        crate::storage_ledger::commit_write_best_effort(&state.conn, &reservation);
         revoke_links_for_key(&state, &row.bucket, &row.path)?;
         if let Err(e) = drive.delete_object(&row.bucket, &row.path).await {
             log::warn!(
@@ -555,8 +634,24 @@ pub fn spawn_trash_purge(state: Arc<AppState>) {
             .filter(|value| *value >= 30)
             .unwrap_or(3600);
         log::info!("[trash] purge loop started (every {secs}s)");
+        if let Err(e) = crate::storage_ledger::reconcile_storage_ledgers(
+            state.drive.as_ref(),
+            &state.conn,
+        )
+        .await
+        {
+            log::warn!("[storage] startup reconciliation failed: {e}");
+        }
         loop {
             tokio::time::sleep(std::time::Duration::from_secs(secs)).await;
+            if let Err(e) = crate::storage_ledger::reconcile_storage_ledgers(
+                state.drive.as_ref(),
+                &state.conn,
+            )
+            .await
+            {
+                log::warn!("[storage] reconciliation failed: {e}");
+            }
             if let Err(e) = purge_expired_trash(&state).await {
                 log::warn!("[trash] purge failed: {e}");
             }

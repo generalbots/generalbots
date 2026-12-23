@@ -173,6 +173,7 @@
 
 .gb-mig-exec-dead-row {
   display: grid;
+  overflow-wrap: anywhere;
   grid-template-columns: auto minmax(0, 1.6fr) 96px minmax(0, 1fr) auto;
   gap: var(--id-space-2);
   align-items: center;
@@ -181,7 +182,7 @@
   border-bottom: 1px solid var(--id-line-soft);
 }
 
-.gb-mig-exec-dead-reason { color: var(--id-warn-text); }
+.gb-mig-exec-dead-reason { grid-column: 2 / -1; color: var(--id-warn-text); }
 
 /* Surface order ---------------------------------------------------------- */
 
@@ -203,13 +204,21 @@
 
 .gb-mig-exec-report-meta {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(160px, 100%), 1fr));
+  overflow-wrap: anywhere;
   gap: var(--id-space-2);
   margin: 0 0 var(--id-space-3);
 }
 
 .gb-mig-exec-report-meta dt { font-size: var(--id-text-xs); color: var(--id-muted); }
 .gb-mig-exec-report-meta dd { margin: 0; font-size: var(--id-text-sm); color: var(--id-ink); }
+
+.gb-mig-report-scroll {
+  overflow-x: auto;
+  padding: var(--id-space-1);
+}
+
+.gb-mig-report-scroll:focus-visible { box-shadow: inset 0 0 0 2px var(--id-accent); }
 
 .gb-mig-exec-report-table {
   width: 100%;
@@ -229,6 +238,7 @@
 
 .gb-mig-exec-signature {
   display: grid;
+  overflow-wrap: anywhere;
   gap: 2px;
   margin-top: var(--id-space-2);
   padding: var(--id-space-2);
@@ -263,8 +273,16 @@
 
 /* Narrow screens (360 px) ------------------------------------------------ */
 
-@media (max-width: 640px) {
+@container gb-migration (max-width: 640px) {
   .gb-mig-exec-log-line,
-  .gb-mig-exec-timeline-row { grid-template-columns: minmax(0, 1fr); }
-  .gb-mig-exec-dead-row { grid-template-columns: auto minmax(0, 1fr); }
+  .gb-mig-exec-timeline-row {
+    grid-template-columns: minmax(0, 1fr);
+    overflow-wrap: anywhere;
+  }
+  .gb-mig-exec-dead-row {
+    grid-template-columns: auto minmax(0, 1fr);
+    row-gap: var(--id-space-1);
+    padding-block: var(--id-space-2);
+  }
+  .gb-mig-exec-dead-row > :is(code, span) { grid-column: 2; }
 }

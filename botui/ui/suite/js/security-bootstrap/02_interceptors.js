@@ -60,7 +60,8 @@
   var announced = {};
 
   function announceNotSignedIn(url) {
-    var key = String(url || "");
+    url = String(url || "").split(/[?#]/, 1)[0];
+    var key = url;
     if (announced[key]) return;
     announced[key] = true;
     try {
@@ -147,7 +148,9 @@
       if (storedRefresh) {
         S._refreshToken = storedRefresh;
       }
-      var storedExpires = sessionStorage.getItem(AUTH_KEYS.TOKEN_EXPIRES);
+      var storedExpires;
+      try { storedExpires = sessionStorage.getItem(AUTH_KEYS.TOKEN_EXPIRES); }
+      catch (e) { /* cookie sessions also work with storage disabled */ }
       if (storedExpires) {
         var expires = parseInt(storedExpires, 10);
         if (!isNaN(expires)) {
@@ -200,31 +203,36 @@
         // shows what really happened (cookie-only sessions are a legitimate
         // server-side identity — the page cannot see an HttpOnly cookie, so it
         // must not decide the caller is signed out).
+        if (!event.detail || !self.isSameOrigin(event.detail.path)) return;
         if (needsMissingSession(event.detail.path, self)) {
           announceNotSignedIn(event.detail.path);
         }
         var token = self.getToken();
         var sessionId = self.getSessionId();
 
-        var sameOrigin = self.isSameOrigin(event.detail.path);
-        if (token && sameOrigin && !event.detail.headers["Authorization"]) {
+        event.detail.headers = event.detail.headers || {};
+        var names = Object.keys(event.detail.headers).map(function (key) { return key.toLowerCase(); });
+        if (token && !names.includes("authorization")) {
           event.detail.headers["Authorization"] = "Bearer " + token;
         }
-        if (sessionId && sameOrigin) {
+        if (sessionId && !names.includes("x-session-id")) {
           event.detail.headers["X-Session-ID"] = sessionId;
         }
         // Cookie-only sessions still need the CSRF double-submit header on
         // HTMX requests; the server rejects every state-changing request
         // without it (#3354).
         var csrf = self.getCsrfToken && self.getCsrfToken();
-        if (csrf && sameOrigin && !event.detail.headers["X-CSRF-Token"]) {
+        if (csrf && !names.includes("x-csrf-token")) {
           event.detail.headers["X-CSRF-Token"] = csrf;
         }
       });
 
       document.addEventListener("htmx:responseError", function (event) {
-        if (event.detail.xhr && event.detail.xhr.status === 401) {
-          self.handleUnauthorized(event.detail.pathInfo.requestPath);
+        var xhr = event.detail?.xhr;
+        var path = event.detail?.pathInfo?.requestPath;
+        if (xhr?.status === 401 && self.isSameOrigin(path) &&
+            (!xhr.responseURL || self.isSameOrigin(xhr.responseURL))) {
+          self.handleUnauthorized(path);
         }
       });
 
@@ -236,9 +244,16 @@
       var originalFetch = window.fetch;
 
       window.fetch = function (input, init) {
-        var url = typeof input === "string" ? input : input.url;
-        init = init || {};
-        init.headers = init.headers || {};
+        var request = typeof Request !== "undefined" && input instanceof Request;
+        var url;
+        try {
+          url = new URL(request ? input.url : input, document.baseURI || window.location.href).href;
+          if (!request) input = url;
+          init = Object.assign({}, init || {});
+          init.headers = new Headers(init.headers || (request ? input.headers : {}));
+        } catch (error) {
+          return Promise.reject(error);
+        }
 
         // #3313 — announce the signed-out state, then send the request anyway.
         // Nothing here may synthesise an HTTP response: a page that cannot see
@@ -250,48 +265,32 @@
           announceNotSignedIn(url);
         }
 
-        gbLog.debug(
-          "[GBSecurity] fetch intercepted:",
-          url,
-          "token:",
-          self.getToken() ? "EXISTS" : "NONE",
-        );
-
-        if (typeof init.headers.entries === "function") {
-          var headerObj = {};
-          init.headers.forEach(function (value, key) {
-            headerObj[key] = value;
-          });
-          init.headers = headerObj;
-        }
-
-        if (init.headers instanceof Headers) {
-          var headerObj = {};
-          init.headers.forEach(function (value, key) {
-            headerObj[key] = value;
-          });
-          init.headers = headerObj;
-        }
-
-        var resolvedUrl = typeof input === "string" ? input : input.url;
-        if (!self.isSameOrigin(resolvedUrl)) {
-          ["Authorization", "authorization", "X-Session-ID", "x-session-id",
-            "X-CSRF-Token", "x-csrf-token"].forEach(function (name) {
-            delete init.headers[name];
-          });
-        } else if (!self.isPublicEndpoint(resolvedUrl)) {
-          init.headers = self.buildAuthHeaders(init.headers);
+        // Headers handles every casing and all RequestInit header formats.
+        // Do not edit the caller's headers or carry suite credentials through
+        // a redirect to another origin.
+        var sameOrigin = self.isSameOrigin(url);
+        if (!sameOrigin) {
+          init.headers.delete("Authorization");
+          init.headers.delete("X-Session-ID");
+          init.headers.delete("X-CSRF-Token");
+          init.headers.delete("X-GB-Conversation-Grant");
+        } else {
+          if (!self.isPublicEndpoint(new URL(url).pathname)) {
+            self.buildAuthHeaders(init.headers);
+          }
+          if (init.headers.has("Authorization") || init.headers.has("X-Session-ID") ||
+              init.headers.has("X-CSRF-Token") || init.headers.has("X-GB-Conversation-Grant")) {
+            init.mode = "same-origin";
+          }
         }
 
         return originalFetch
           .call(window, input, init)
           .then(function (response) {
-            var url = typeof input === "string" ? input : input.url;
-
-            if (response.status === 401) {
+            if (sameOrigin && response.status === 401) {
               self.handleUnauthorized(url);
             } else if (!response.ok && window.ErrorReporter && window.ErrorReporter.reportNetworkError) {
-              window.ErrorReporter.reportNetworkError(url, response.status, response.statusText);
+              window.ErrorReporter.reportNetworkError(new URL(url).pathname, response.status, "");
             }
 
             return response;

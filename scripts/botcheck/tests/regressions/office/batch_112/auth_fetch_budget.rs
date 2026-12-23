@@ -60,7 +60,7 @@ fn desktop_htmx_after_request_listener_no_longer_calls_update_login_button() {
 }
 
 #[test]
-fn refresh_user_is_single_flight_per_token_with_anonymous_short_circuit() {
+fn refresh_user_is_single_flight_per_login_with_anonymous_short_circuit() {
     let src = read(CORE);
     let lines = line_count(&src);
     assert!(
@@ -69,7 +69,7 @@ fn refresh_user_is_single_flight_per_token_with_anonymous_short_circuit() {
     );
     require_text(
         &src,
-        "var identityCache = Object.create(null);",
+        "var identityRequest = null;",
         "session cache container ships",
     );
     require_text(
@@ -80,36 +80,36 @@ fn refresh_user_is_single_flight_per_token_with_anonymous_short_circuit() {
     let function = span(&src, "function refreshUser() {", "window.updateLoginButton = refreshUser;");
     require_text(
         &function,
-        "if (!token) { clearIdentityCache(); renderUserSignedOut(); return; }",
+        "if (!signedIn) { clearIdentityCache(); renderUserSignedOut(); return; }",
         "anonymous path clears the cache and short circuits before any fetch",
     );
     require_text(
         &function,
-        "var pending = identityCache[token];",
-        "cache is read first",
+        "if (identityVersion !== currentVersion()) {",
+        "a new login invalidates the old request",
     );
-    require_text(&function, "if (!pending) {", "single-flight guard ships");
+    require_text(&function, "if (!identityRequest) {", "single-flight guard ships");
     require_text(
         &function,
-        "fetch(\"/api/auth/me\", { headers: authHeaders() })",
+        "fetch(\"/api/auth/me\", {",
         "the one real fetch lives inside the guard",
     );
     require_text(
         &function,
-        "identityCache[token] = pending;",
+        "identityRequest = pending;",
         "the in-flight promise is memoized",
     );
-    require_text(&function, "return pending;", "callers share the same promise");
+    require_text(&function, "return identityRequest;", "callers share the same promise");
     ordered(
         &function,
-        "if (!pending) {",
+        "if (!identityRequest) {",
         "fetch(\"/api/auth/me\"",
         "guard must precede the network call",
     );
     ordered(
         &function,
         "fetch(\"/api/auth/me\"",
-        "identityCache[token] = pending;",
+        "identityRequest = pending;",
         "the fetch must be stored into the cache",
     );
     assert_eq!(
@@ -149,19 +149,15 @@ fn route_contract_unchanged_and_no_new_i18n_key_or_user_facing_literal() {
         "memoFetch(\"plan\", \"/api/user/billing/plan\"",
         "billing plan route unchanged",
     );
-    let added = span(
-        &core,
-        "/* #SSO — a cookie-only session",
-        "var COOKIE_SESSION_TOKEN = \"__cookie-session__\";",
-    );
     require_text(
-        &added,
-        "fetched once",
-        "the session-scoped single-flight rationale is documented at the cache",
+        &core,
+        "identityRequest !== pending || identityVersion !== currentVersion()",
+        "a stale profile cannot replace the active account",
     );
+    forbid_text(&core, "identityCache[token]", "no credential-keyed profile cache");
     let cache_helper = span(
         &core,
-        "var identityCache = Object.create(null);",
+        "var identityRequest = null;",
         "function refreshUser() {",
     );
     forbid_text(
@@ -174,7 +170,7 @@ fn route_contract_unchanged_and_no_new_i18n_key_or_user_facing_literal() {
 #[derive(Default)]
 struct IdentityModel {
     token: String,
-    pending_tokens: Vec<String>,
+    pending: bool,
     signed_out_renders: usize,
     calls: Vec<(String, String)>,
 }
@@ -183,22 +179,27 @@ impl IdentityModel {
     fn new(token: &str) -> Self {
         Self {
             token: token.to_string(),
-            pending_tokens: Vec::new(),
+            pending: false,
             signed_out_renders: 0,
             calls: Vec::new(),
         }
     }
 
+    fn change_login(&mut self, token: &str) {
+        self.token = token.to_string();
+        self.pending = false;
+    }
+
     fn refresh(&mut self) {
         if self.token.is_empty() {
-            self.pending_tokens.clear();
+            self.pending = false;
             self.signed_out_renders += 1;
             return;
         }
-        if self.pending_tokens.iter().any(|token| token == &self.token) {
+        if self.pending {
             return;
         }
-        self.pending_tokens.push(self.token.clone());
+        self.pending = true;
         self.calls.push((
             "/api/auth/me".to_string(),
             format!("Bearer {}", self.token),
@@ -256,7 +257,7 @@ fn concurrent_swaps_share_one_in_flight_promise_and_new_token_refetches_once() {
         model.calls.len()
     );
 
-    model.token = "token-B".to_string();
+    model.change_login("token-B");
     for _ in 0..10 {
         model.refresh();
     }

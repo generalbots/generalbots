@@ -180,12 +180,31 @@ pub async fn delete_file(
     // #2799 — revoke before the delete: a DB failure leaves the object intact
     // instead of leaving a live link whose key no longer holds this content.
     revoke_links_for_key(&state, &bucket, &key)?;
+    let removed_size = drive
+        .get_object_metadata(&bucket, &key)
+        .await
+        .ok()
+        .flatten()
+        .map(|metadata| metadata.size)
+        .unwrap_or(0);
     drive.delete_object(&bucket, &key).await.map_err(|e| {
         err(
             StatusCode::INTERNAL_SERVER_ERROR,
             &format!("Delete failed: {e}"),
         )
     })?;
+    let (identity_user, identity_email) = crate::storage_ledger::user_identity(Some(&user));
+    if let Err(error) = crate::storage_ledger::release_bytes_for_key(
+        &state.conn,
+        &bucket,
+        &key,
+        identity_user.as_deref(),
+        identity_email.as_deref(),
+        None,
+        removed_size,
+    ) {
+        warn!("drive storage release after delete failed: {error}");
+    }
     remove_shares_for_key(&state, &bucket, &key);
     invalidate_quota();
 
@@ -323,18 +342,43 @@ pub async fn copy_file(
                     )
                 })?;
             let destination = format!("{dest_prefix}{relative}");
+            let old_size = drive
+                .get_object_metadata(&dest_bucket, &destination)
+                .await
+                .ok()
+                .flatten()
+                .map(|metadata| metadata.size)
+                .unwrap_or(0);
+            let (identity_user, identity_email) =
+                crate::storage_ledger::user_identity(Some(&user));
+            let reservation = crate::storage_ledger::reserve_write(
+                &state.conn,
+                &dest_bucket,
+                &destination,
+                identity_user.as_deref(),
+                identity_email.as_deref(),
+                None,
+                data.len() as u64,
+                old_size,
+            )
+            .map_err(crate::storage_ledger::quota_error_response)?;
             // #2799 — each copied child overwrites its destination key, so any
             // link bound to that key must be revoked before the write.
-            revoke_links_for_key(&state, &dest_bucket, &destination)?;
-            drive
+            if let Err(error) = revoke_links_for_key(&state, &dest_bucket, &destination) {
+                crate::storage_ledger::abort_write_best_effort(&state.conn, &reservation);
+                return Err(error);
+            }
+            if let Err(error) = drive
                 .put_object(&dest_bucket, &destination, data, None)
                 .await
-                .map_err(|e| {
-                    err(
-                        StatusCode::INTERNAL_SERVER_ERROR,
-                        &format!("Folder copy write failed: {e}"),
-                    )
-                })?;
+            {
+                crate::storage_ledger::abort_write_best_effort(&state.conn, &reservation);
+                return Err(err(
+                    StatusCode::INTERNAL_SERVER_ERROR,
+                    &format!("Folder copy write failed: {error}"),
+                ));
+            }
+            crate::storage_ledger::commit_write_best_effort(&state.conn, &reservation);
         }
         botlog::safe_info!("Copied folder {from_key} -> {to_key} in bucket {dest_bucket}");
         return Ok(Json(SuccessResponse { success: true }));
@@ -352,16 +396,41 @@ pub async fn copy_file(
 
     // #2799 — the destination now holds different bytes under the same key;
     // its public links must not survive the overwrite.
-    revoke_links_for_key(&state, &dest_bucket, &to_key)?;
-    drive
+    let old_size = drive
+        .get_object_metadata(&dest_bucket, &to_key)
+        .await
+        .ok()
+        .flatten()
+        .map(|metadata| metadata.size)
+        .unwrap_or(0);
+    let (identity_user, identity_email) = crate::storage_ledger::user_identity(Some(&user));
+    let reservation = crate::storage_ledger::reserve_write(
+        &state.conn,
+        &dest_bucket,
+        &to_key,
+        identity_user.as_deref(),
+        identity_email.as_deref(),
+        None,
+        data.len() as u64,
+        old_size,
+    )
+    .map_err(crate::storage_ledger::quota_error_response)?;
+    if let Err(error) = revoke_links_for_key(&state, &dest_bucket, &to_key) {
+        crate::storage_ledger::abort_write_best_effort(&state.conn, &reservation);
+        return Err(error);
+    }
+    if let Err(error) = drive
         .put_object(&dest_bucket, &to_key, data, None)
         .await
-        .map_err(|e| {
-            err(
-                StatusCode::INTERNAL_SERVER_ERROR,
-                &format!("Copy failed: {e}"),
-            )
-        })?;
+    {
+        crate::storage_ledger::abort_write_best_effort(&state.conn, &reservation);
+        return Err(err(
+            StatusCode::INTERNAL_SERVER_ERROR,
+            &format!("Copy failed: {error}"),
+        ));
+    }
+    crate::storage_ledger::commit_write_best_effort(&state.conn, &reservation);
+    invalidate_quota();
 
     botlog::safe_info!("Copied {from_key} -> {to_key} in bucket {dest_bucket}");
     Ok(Json(SuccessResponse { success: true }))

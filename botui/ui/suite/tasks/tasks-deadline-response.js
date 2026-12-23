@@ -126,7 +126,8 @@
   }
 
   function actorLabel(role) {
-    var key = "tasks-deadline-actor-" + (role || "unassigned");
+    var normalizedRole = String(role || "unassigned").replace(/_/g, "-");
+    var key = "tasks-deadline-actor-" + normalizedRole;
     var fallback = {
       owner: "Task owner",
       lead: "Designated lead",

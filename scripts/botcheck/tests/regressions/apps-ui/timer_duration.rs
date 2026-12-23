@@ -46,7 +46,7 @@ fn timer_duration_parser_accepts_only_whole_values() {
     assert!(api.contains("parseWholeNumber(seconds)"), "handler seconds must use the strict parser");
     assert!(!api.contains("parseInt"), "handler must not silently read an integer prefix");
 
-    let routines = between(TIMER_JS, "function loadRoutines()", "function saveRoutines()");
+    let routines = between(TIMER_JS, "function loadRoutines()", "function saveRoutines(next)");
     assert!(routines.contains("parseWholeNumber(item.totalSeconds)"), "saved routines must use the strict parser");
 }
 
@@ -102,8 +102,8 @@ fn timer_separates_invalid_input_from_active_session_confirmation() {
     let save_routine = between(TIMER_JS, "function saveRoutine()", "function deleteRoutine(id)");
     assert!(save_routine.contains("readCustomDurationInput()"), "routine save must validate whole values");
     assert!(save_routine.contains("var seconds = duration.seconds;"));
-    assert!(save_routine.contains("totalSeconds: seconds") && save_routine.contains("existing.totalSeconds = seconds"));
-    assert!(save_routine.contains("saveRoutines();") && !save_routine.contains("requestCustomDuration("),
+    assert!(save_routine.contains("totalSeconds: seconds") && save_routine.contains("next[index].id"));
+    assert!(save_routine.contains("if (!saveRoutines(next)) return false;") && !save_routine.contains("requestCustomDuration("),
         "saving persists the validated duration without switching the active timer (#4493)");
     let use_routine = between(TIMER_JS, "function useRoutine(id)", "function saveRoutine()");
     assert!(use_routine.contains("requestCustomDuration(routine.totalSeconds, routine.name, routine.id, \"routine\")"), "loaded routine reuses the validated duration");

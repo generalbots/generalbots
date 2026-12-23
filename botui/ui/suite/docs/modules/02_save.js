@@ -205,7 +205,11 @@ function docsLegacySave(docId, entry, localBody, url) {
 // Drive file is never replaced unless the user chooses this action.
 function docsSaveRebuildAction(saved, docId, body, entry) {
   if (!saved || saved.fidelity !== "model_only") return null;
-  if (saved.fidelity_reason !== "doc_save_fidelity_refused") return null;
+  // Both refusal shapes leave the opened package untouched and retain the
+  // editable model: a fidelity refusal from document save-back and a stored
+  // package patch refusal (table style/structure edits, cold source, etc.).
+  var reason = saved.fidelity_reason;
+  if (reason !== "doc_save_fidelity_refused" && reason !== "docx_patch_refused") return null;
   if (!saved.untouched_source || !entry) return null;
   return {
     key: "office-save-rebuild-copy-action",

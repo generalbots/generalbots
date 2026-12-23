@@ -326,8 +326,8 @@ fn zero_milestone_link_types_and_signed_lag_share_working_time() {
         &weekdays(Vec::new()),
         friday,
     );
-    assert_eq!(entry(&sf, m).early_finish, date(2026, 9, 7));
-    assert_eq!(entry(&sf, m).early_start, date(2026, 9, 7));
+    assert_eq!(entry(&sf, m).early_finish, friday);
+    assert_eq!(entry(&sf, m).early_start, friday);
 }
 
 #[test]

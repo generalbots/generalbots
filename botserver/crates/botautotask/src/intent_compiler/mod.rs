@@ -82,7 +82,7 @@ pub struct IntentCompiler {
 
 #[cfg(test)]
 mod tests {
-    use super::{compile_prompt, extract_json_object, DEGRADED_BASIC_REFERENCE};
+    use super::{compile_prompt, compile_prompt_with_context, extract_json_object, DEGRADED_BASIC_REFERENCE};
 
     const CATALOG: &str = "## BASIC keywords (closed set — use only these)\n- TALK, GET, SET, SAVE";
     const PROMPT_DUMP_MARKER: &str = "===PROMPT===\n";
@@ -142,6 +142,19 @@ mod tests {
         let prompt = compile_prompt("x", DEGRADED_BASIC_REFERENCE);
         assert!(prompt.contains("\"basic_program\": \""));
         assert!(prompt.contains("BASIC reference unavailable"));
+        assert!(!prompt.contains("BOT CONTEXT"));
+    }
+
+    #[test]
+    fn compile_prompt_includes_prompt_md_and_installed_skills() {
+        let context = "\n\nBOT PROMPT.md (bot-specific rules — follow these together with this task):\nNever email without approval.\n\nINSTALLED SKILLS\n- invoice-skill: invoice rules\n";
+        let prompt = compile_prompt_with_context("send invoices", CATALOG, context);
+        assert!(prompt.contains("BOT CONTEXT"));
+        assert!(prompt.contains("Never email without approval."));
+        assert!(prompt.contains("- invoice-skill: invoice rules"));
+        assert!(prompt.contains("skills.find"));
+        assert!(prompt.contains("numbered workflow"));
+        assert!(prompt.contains("Self-check"));
     }
 
     #[test]

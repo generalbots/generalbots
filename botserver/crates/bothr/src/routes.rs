@@ -1,14 +1,14 @@
-use axum::routing::{get, post, put};
+use axum::routing::{get, post};
 use axum::Router;
 use crate::candidates;
-use crate::handlers;
+use crate::{employees, handlers};
 use crate::{recruitment_apply, recruitment_public, recruitment_publish};
 
 pub fn configure<S: Clone + Send + Sync + 'static>() -> Router<S> {
     Router::new()
         .route("/api/hr/dashboard", get(crate::dashboard::load))
-        .route("/api/hr/employees", get(handlers::list_employees).post(handlers::create_employee))
-        .route("/api/hr/employees/:id", put(handlers::update_employee))
+        .route("/api/hr/employees", get(employees::list_employees).post(employees::create_employee))
+        .route("/api/hr/employees/:id", get(employees::employee_details).put(employees::update_employee))
         .route("/api/hr/candidates", get(candidates::list_candidate_reviews))
         .route("/api/hr/candidates/:contact_id", post(candidates::review_candidate))
         .route("/api/hr/recruitment", get(recruitment_publish::list_recruitment).post(handlers::create_recruitment))

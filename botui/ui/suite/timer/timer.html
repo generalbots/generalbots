@@ -7,7 +7,7 @@
     <link rel="stylesheet" href="/suite/css/palette-tokens.css" />
     <link rel="stylesheet" href="/suite/identity/fonts.css" />
     <link rel="stylesheet" href="/suite/css/identity-tokens.css" />
-    <link rel="stylesheet" href="/suite/timer/timer.css" />
+    <link rel="stylesheet" href="/suite/timer/timer.css?v=2" />
 </head>
 <body>
     <div class="gb-timer" id="gb-timer" data-gb-app="timer">
@@ -17,7 +17,7 @@
             <button class="timer-mode" data-min="15" data-label="Long Break" data-i18n="timer-mode-long-break">Long Break</button>
             <button class="timer-mode" data-mode="custom" data-i18n="timer-mode-custom">Custom</button>
         </div>
-        <div class="timer-display" id="timerDisplay">25:00</div>
+        <div class="timer-display" id="timerDisplay" role="timer">25:00</div>
         <div class="timer-controls">
             <button class="timer-btn timer-start" id="timerStart" data-i18n="action-start">Start</button>
             <button class="timer-btn timer-pause" id="timerPause" data-i18n="action-pause" hidden>Pause</button>
@@ -25,7 +25,7 @@
             <button class="timer-btn timer-skip" id="timerSkip" data-i18n="timer-skip" data-i18n-title="timer-skip-title">Skip</button>
             <button class="timer-btn timer-reset" id="timerReset" data-i18n="action-reset">Reset</button>
         </div>
-        <div class="timer-mode-prompt" id="timerModePrompt" role="alertdialog" aria-live="assertive" hidden>
+        <div class="timer-mode-prompt" id="timerModePrompt" role="alertdialog" aria-labelledby="timerModePromptText" aria-live="assertive" hidden>
             <p id="timerModePromptText"></p>
             <div class="timer-mode-prompt-actions">
                 <button type="button" class="timer-btn" id="timerModeKeep" data-i18n="timer-mode-keep">Keep running</button>

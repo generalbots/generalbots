@@ -325,6 +325,20 @@ pub struct QuotaResponse {
     pub total_bytes: u64,
     pub available_bytes: u64,
     pub percentage_used: f64,
+    /// Per-organization plan metadata (#4646).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub org_id: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub plan_id: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub limit_bytes: Option<u64>,
+    pub reserved_bytes: u64,
+    pub unlimited: bool,
+    /// Server-wide capacity remains a separate admin metric.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub server_used_bytes: Option<u64>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub server_total_bytes: Option<u64>,
 }
 
 #[derive(Debug, Serialize)]

@@ -20,14 +20,24 @@ use tracing::info;
 
 /// A single blacklist entry with revocation and original-expiration
 /// timestamps.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct BlacklistEntry {
     /// The token identifier (JTI) that was revoked.
     pub jti: String,
     /// Instant at which the token was revoked.
     pub revoked_at: DateTime<Utc>,
-    /// Original token expiration instant (from the token's `exp` claim).
+    /// Last retention deadline, including any verification leeway.
     pub expires_at: DateTime<Utc>,
+}
+
+impl std::fmt::Debug for BlacklistEntry {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        formatter
+            .debug_struct("BlacklistEntry")
+            .field("revoked_at", &self.revoked_at)
+            .field("expires_at", &self.expires_at)
+            .finish_non_exhaustive()
+    }
 }
 
 impl BlacklistEntry {
@@ -52,6 +62,12 @@ impl BlacklistEntry {
 pub trait BlacklistStore: Send + Sync {
     /// Stores a revocation entry.
     async fn insert(&self, entry: BlacklistEntry) -> Result<()>;
+
+    /// Consume a refresh token once. A backend must implement this as a
+    /// single conditional write. A separate lookup and insert can race.
+    async fn insert_if_absent(&self, _entry: BlacklistEntry) -> Result<bool> {
+        Err(anyhow::anyhow!("Atomic token consumption is unsupported"))
+    }
 
     /// Returns `true` when the given JTI is currently revoked.
     async fn contains(&self, jti: &str) -> bool;
@@ -80,9 +96,17 @@ pub trait BlacklistStore: Send + Sync {
 }
 
 /// In-memory blacklist backed by a `HashMap` guarded by an async `RwLock`.
-#[derive(Debug, Default)]
+#[derive(Default)]
 pub struct InMemoryBlacklistStore {
     entries: Arc<RwLock<HashMap<String, BlacklistEntry>>>,
+}
+
+impl std::fmt::Debug for InMemoryBlacklistStore {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        formatter
+            .debug_struct("InMemoryBlacklistStore")
+            .finish_non_exhaustive()
+    }
 }
 
 impl InMemoryBlacklistStore {
@@ -98,6 +122,17 @@ impl BlacklistStore for InMemoryBlacklistStore {
         let mut entries = self.entries.write().await;
         entries.insert(entry.jti.clone(), entry);
         Ok(())
+    }
+
+    async fn insert_if_absent(&self, entry: BlacklistEntry) -> Result<bool> {
+        use std::collections::hash_map::Entry;
+
+        let mut entries = self.entries.write().await;
+        if let Entry::Vacant(slot) = entries.entry(entry.jti.clone()) {
+            slot.insert(entry);
+            return Ok(true);
+        }
+        Ok(false)
     }
 
     async fn contains(&self, jti: &str) -> bool {
@@ -142,10 +177,31 @@ mod tests {
         Utc::now()
     }
 
+    #[tokio::test]
+    async fn revocation_debug_omits_identifiers_in_entries_and_map_keys() -> Result<()> {
+        let store = InMemoryBlacklistStore::new();
+        let item = entry("private-identifier", 10, -300);
+        store.insert(item.clone()).await?;
+        let diagnostic = format!("{item:?} {store:#?}");
+        assert!(diagnostic.contains("expires_at"));
+        assert!(!diagnostic.contains("private-identifier"));
+        Ok(())
+    }
+
     fn entry(jti: &str, revoked_ago_secs: i64, expires_ago_secs: i64) -> BlacklistEntry {
         let revoked_at = now() - chrono::Duration::seconds(revoked_ago_secs);
         let expires_at = now() - chrono::Duration::seconds(expires_ago_secs);
         BlacklistEntry::new(jti.to_string(), revoked_at, expires_at)
+    }
+
+    #[tokio::test]
+    async fn a_conditional_write_cannot_replace_an_existing_revocation() -> Result<()> {
+        let store = InMemoryBlacklistStore::new();
+        let first = entry("fixture", 10, -300);
+        assert!(store.insert_if_absent(first.clone()).await?);
+        assert!(!store.insert_if_absent(entry("fixture", 1, 1)).await?);
+        assert_eq!(store.entries.read().await.get("fixture"), Some(&first));
+        Ok(())
     }
 
     #[tokio::test]

@@ -308,6 +308,10 @@ vibe-mcp-invalid-response = サーバーが無効な応答を返しました
 vibe-mcp-request-failed = リクエストに失敗しました
 vibe-mcp-http-error = リクエストに失敗しました (HTTP {status})
 vibe-mcp-bot = ボット: {bot}
+vibe-mcp-run = 実行: {run}
+vibe-mcp-run-none = 実行: —
+vibe-mcp-run-state = 状態: {state}
+vibe-mcp-run-calls = {count} ツール呼び出し
 
 # semantic i18n key (#2542)
 pos-title = POS

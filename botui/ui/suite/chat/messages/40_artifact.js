@@ -125,16 +125,10 @@ function toggleUserAttachmentPreview(chip, name) {
   chip.after(box);
   if (typeof snapToBottom === "function") snapToBottom();
 
-  var token = "";
-  try {
-    token =
-      (typeof window.getChatAccessToken === "function" && window.getChatAccessToken()) ||
-      (window.GBSecurity && window.GBSecurity.getToken && window.GBSecurity.getToken()) ||
-      sessionStorage.getItem("gb-access-token") ||
-      "";
-  } catch (e) {   }
-  var headers = token ? { Authorization: "Bearer " + token } : {};
-  fetch(userAttachmentPreviewUrl(name), { headers: headers, credentials: "same-origin" })
+  var url = userAttachmentPreviewUrl(name);
+  var init = { credentials: "same-origin", mode: "same-origin", cache: "no-store" };
+  var request = window.GBSession?.fetch ? window.GBSession.fetch(url, init) : fetch(url, init);
+  request
     .then(function (res) {
       if (!res.ok) {
         var error = new Error("HTTP " + res.status);

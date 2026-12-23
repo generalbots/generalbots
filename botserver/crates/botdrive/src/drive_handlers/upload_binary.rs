@@ -11,6 +11,7 @@ use botsecurity_core::upload_policy::{self, UploadClass};
 
 pub async fn upload_file_binary(
     State(state): State<Arc<AppState>>,
+    Extension(user): Extension<AuthenticatedUser>,
     headers: axum::http::HeaderMap,
     body: axum::body::Body,
 ) -> Result<Json<serde_json::Value>, (StatusCode, Json<serde_json::Value>)> {
@@ -72,16 +73,28 @@ pub async fn upload_file_binary(
 
     let bucket = state.bucket_name.clone();
     let key = format!("uploads/{}.{}", uuid::Uuid::new_v4(), upload.extension);
+    let size = stored.len() as u64;
+    let (uid, email) = crate::storage_ledger::user_identity(Some(&user));
+    let reservation = crate::storage_ledger::reserve_write(
+        &state.conn,
+        &bucket,
+        &key,
+        uid.as_deref(),
+        email.as_deref(),
+        None,
+        size,
+        0,
+    )
+    .map_err(crate::storage_ledger::quota_error_response)?;
 
-    drive
-        .put_object(&bucket, &key, stored, None)
-        .await
-        .map_err(|e| {
-            err(
-                StatusCode::INTERNAL_SERVER_ERROR,
-                &format!("Upload failed: {e}"),
-            )
-        })?;
+    if let Err(e) = drive.put_object(&bucket, &key, stored, None).await {
+        crate::storage_ledger::abort_write_best_effort(&state.conn, &reservation);
+        return Err(err(
+            StatusCode::INTERNAL_SERVER_ERROR,
+            &format!("Upload failed: {e}"),
+        ));
+    }
+    crate::storage_ledger::commit_write_best_effort(&state.conn, &reservation);
     invalidate_quota();
 
     Ok(drive_upload_response(notice))

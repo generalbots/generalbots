@@ -6,7 +6,7 @@
   var byId = N.byId;
   var MAX_POLLS = N.MAX_POLLS;
   var status = N.status;
-  var authHeaders = N.authHeaders;
+  var previewRequest = N.previewRequest;
   var fetchPreviewFile = N.fetchPreviewFile;
   var fileUrl = N.fileUrl;
   var mimeOf = N.mimeOf;
@@ -119,11 +119,10 @@
       generation: state.generation,
     };
     status(t("preview-saving", "Saving to Drive…"), "busy");
-    var headers = authHeaders ? authHeaders() : {};
+    var owner = window.__GB_SESSION__;
     fetchPreviewFile(source.conversation, source.path)
       .then(function (bytes) {
-        var writeHeaders = authHeaders({ "Content-Type": "application/json" });
-        return fetch("/api/files/buckets", { headers: headers, credentials: "same-origin" })
+        return previewRequest("/api/files/buckets")
           .then(function (r) { return r.ok ? r.json() : []; })
           .catch(function () { return []; })
           .then(function (list) {
@@ -133,8 +132,9 @@
             var bucket = names.filter(function (n) { return /\.gbai$/.test(n); })[0] || names[0];
             var body = { path: source.name, content: bytesToBase64(bytes), scope: "user" };
             if (bucket) body.bucket = bucket;
-            return fetch("/api/files/write", {
-              method: "POST", headers: writeHeaders, credentials: "same-origin",
+            if (owner !== window.__GB_SESSION__) throw new Error("Session changed");
+            return previewRequest("/api/files/write", {
+              method: "POST", headers: { "Content-Type": "application/json" },
               body: JSON.stringify(body)
             });
           });
@@ -154,10 +154,10 @@
   function shareFile() {
     if (!state.conversation || !state.path) return;
     status(t("preview-creating-link", "Creating share link…"), "busy");
-    var headers = authHeaders({ "Content-Type": "application/json" });
+    var headers = { "Content-Type": "application/json" };
     var path = String(state.path || "");
     var file = path.indexOf("output/") === 0 ? path : "output/" + path.replace(/^\/+/, "");
-    fetch("/api/agent/drive/share", {
+    previewRequest("/api/agent/drive/share", {
       method: "POST", headers: headers, credentials: "same-origin",
       body: JSON.stringify({ conversation_id: state.conversation, file: file })
     })
@@ -354,10 +354,8 @@
       optIn: false,
       recheck: function () {
         if (!state.conversation || !state.path) return Promise.resolve(false);
-        return fetch(fileUrl(state.conversation, state.path), {
-          headers: authHeaders ? authHeaders() : {},
-          credentials: "same-origin"
-        }).then(function (res) { return res.ok; }).catch(function () { return false; });
+        return previewRequest(fileUrl(state.conversation, state.path))
+          .then(function (res) { return res.ok; }).catch(function () { return false; });
       }
     });
   }

@@ -1,17 +1,17 @@
-@import url("/suite/analytics/analytics-dashboard-metric.css?v=2");
+@import url("/suite/analytics/analytics-dashboard-metric.css?v=3");
 
 
-.chart-btn:hover {
+:where(.analytics-container) .chart-btn:hover {
     background: var(--bg-hover);
 }
 
-.chart-btn.active {
+:where(.analytics-container) .chart-btn.active {
     background: var(--accent-color);
     border-color: var(--accent-color);
     color: var(--id-on-accent);
 }
 
-.chart-container {
+:where(.analytics-container) .chart-container {
     height: 200px;
     padding: 1rem;
     display: flex;
@@ -19,7 +19,7 @@
     justify-content: center;
 }
 
-.chart-loading {
+:where(.analytics-container) .chart-loading {
     display: flex;
     flex-direction: column;
     align-items: center;
@@ -38,7 +38,7 @@
     overflow: hidden;
 }
 
-.chat-header {
+:where(.analytics-container) .chat-header {
     display: flex;
     align-items: center;
     gap: 0.5rem;
@@ -47,19 +47,19 @@
     color: var(--text-primary);
 }
 
-.chat-header h3 {
+:where(.analytics-container) .chat-header h3 {
     font-size: 0.875rem;
     font-weight: 600;
     margin: 0;
 }
 
-.chat-hint {
+:where(.analytics-container) .chat-hint {
     margin-left: auto;
     font-size: 0.75rem;
     color: var(--text-secondary);
 }
 
-.chat-messages {
+:where(.analytics-container) .chat-messages {
     flex: 1;
     min-height: 200px;
     max-height: 300px;
@@ -70,18 +70,18 @@
     gap: 1rem;
 }
 
-.chat-message {
+:where(.analytics-container) .chat-message {
     display: flex;
     gap: 0.75rem;
     max-width: 85%;
 }
 
-.chat-message.user {
+:where(.analytics-container) .chat-message.user {
     align-self: flex-end;
     flex-direction: row-reverse;
 }
 
-.message-avatar {
+:where(.analytics-container) .message-avatar {
     display: flex;
     align-items: center;
     justify-content: center;
@@ -93,12 +93,12 @@
     flex-shrink: 0;
 }
 
-.chat-message.user .message-avatar {
+:where(.analytics-container) .chat-message.user .message-avatar {
     background: var(--accent-color);
     color: var(--id-on-accent);
 }
 
-.message-content {
+:where(.analytics-container) .message-content {
     padding: 0.75rem 1rem;
     background: var(--bg-primary);
     border-radius: var(--id-radius-control);
@@ -107,26 +107,26 @@
     line-height: 1.5;
 }
 
-.chat-message.user .message-content {
+:where(.analytics-container) .chat-message.user .message-content {
     background: var(--accent-color);
     color: var(--id-on-accent);
 }
 
-.message-content p {
+:where(.analytics-container) .message-content p {
     margin: 0 0 0.5rem 0;
 }
 
-.message-content p:last-child {
+:where(.analytics-container) .message-content p:last-child {
     margin-bottom: 0;
 }
 
-.suggestion-list {
+:where(.analytics-container) .suggestion-list {
     list-style: none;
     padding: 0;
     margin: 0.5rem 0 0 0;
 }
 
-.suggestion-list li {
+:where(.analytics-container) .suggestion-list li {
     padding: 0.5rem 0.75rem;
     margin: 0.25rem 0;
     background: var(--bg-tertiary);
@@ -136,19 +136,19 @@
     font-size: 0.8125rem;
 }
 
-.suggestion-list li:hover {
+:where(.analytics-container) .suggestion-list li:hover {
     background: var(--bg-hover);
     color: var(--accent-color);
 }
 
-.chat-input-container {
+:where(.analytics-container) .chat-input-container {
     display: flex;
     gap: 0.5rem;
     padding: 0.75rem 1rem;
     border-top: 1px solid var(--border-color);
 }
 
-.chat-input {
+:where(.analytics-container) .chat-input {
     flex: 1;
     padding: 0.625rem 1rem;
     background: var(--bg-primary);
@@ -158,12 +158,12 @@
     font-size: 0.875rem;
 }
 
-.chat-input:focus {
+:where(.analytics-container) .chat-input:focus {
     outline: none;
     border-color: var(--accent-color);
 }
 
-.chat-send-btn {
+:where(.analytics-container) .chat-send-btn {
     display: flex;
     align-items: center;
     justify-content: center;
@@ -179,7 +179,7 @@
     transition: all 0.2s;
 }
 
-.chat-send-btn:hover {
+:where(.analytics-container) .chat-send-btn:hover {
     opacity: 0.9;
     transform: scale(1.05);
 }
@@ -192,12 +192,12 @@
     border-radius: var(--id-radius-sm);
 }
 
-.metric-result {
+:where(.analytics-container) .metric-result {
     padding: 0.25rem 0;
     font-size: 0.8125rem;
 }
 
-.insight {
+:where(.analytics-container) .insight {
     margin-top: 0.5rem;
     padding: 0.5rem;
     background: color-mix(in srgb, var(--id-success) 10%, transparent);
@@ -223,10 +223,15 @@
     color: var(--text-primary);
     margin: 0 0 1rem 0;
 }
-@media (prefers-reduced-motion: reduce){*,*::before,*::after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important;scroll-behavior:auto!important}}
+@media (prefers-reduced-motion: reduce){.analytics-container *,.analytics-container *::before,.analytics-container *::after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important;scroll-behavior:auto!important}}
 
 .analytics-container {
-    container-type: inline-size;
+    container: analytics / size;
+    box-sizing: border-box;
+    min-width: 0;
+    min-height: 0;
+    overflow-y: auto;
+    overscroll-behavior-y: contain;
 }
 
 .analytics-container :is(.header-title, .header-actions, .analytics-main, .chart-panel) {
@@ -271,14 +276,22 @@
     display: none;
 }
 
-@container (max-width: 900px) {
+@container analytics (max-width: 75rem) or (max-height: 32rem) {
     .analytics-container .analytics-layout,
     .analytics-container .charts-grid {
         grid-template-columns: minmax(0, 1fr);
     }
     .analytics-container .analytics-layout {
-        overflow-y: auto;
-        overflow-x: hidden;
+        grid-template-areas: "metrics" "main" "activity";
+        overflow: visible;
+    }
+    .analytics-container .analytics-pane.active {
+        flex: none;
+        overflow: visible;
+        min-width: 0;
+    }
+    .analytics-container :is(.metrics-sidebar, .activity-sidebar, .analytics-main) > * {
+        flex-shrink: 0;
     }
     .analytics-container :is(.metrics-sidebar, .activity-sidebar) {
         display: flex;

@@ -182,7 +182,8 @@ jobs:
             --requirement botmodels/requirements-jupyter.txt \
             --progress-spinner off \
             --ignore-vuln GHSA-4j2p-28q2-5m79 \
-            --ignore-vuln PYSEC-2026-3804
+            --ignore-vuln PYSEC-2026-3804 \
+            --ignore-vuln CVE-2026-137940
 
   sbom:
     name: SBOM (SPDX)

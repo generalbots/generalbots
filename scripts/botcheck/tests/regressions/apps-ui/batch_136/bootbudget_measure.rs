@@ -92,9 +92,9 @@ fn baseline_observe_projector_html_counts() {
 #[test]
 fn baseline_observe_suite_totals() {
     let (_, _, t) = load();
-    assert_eq!(t.scripts, 2181, "scripts");
-    assert_eq!(t.script_src, 2123, "scriptSrc");
-    assert_eq!(t.blocking_script_src, 2093, "blockingScriptSrc");
+    assert_eq!(t.scripts, 2186, "scripts");
+    assert_eq!(t.script_src, 2128, "scriptSrc");
+    assert_eq!(t.blocking_script_src, 2098, "blockingScriptSrc");
     assert_eq!(t.inline_script, 58, "inlineScript");
     assert_eq!(t.stylesheet, 738, "stylesheet");
     assert_eq!(t.defer_async, 30, "deferAsync");

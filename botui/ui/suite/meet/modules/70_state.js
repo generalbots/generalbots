@@ -29,24 +29,39 @@
             .replace(/'/g, "&#39;");
     };
 
+    MM.sessionKey = function () {
+        return JSON.stringify([MM.loginGeneration || 0, window.GBSession?.credentialVersion?.(),
+            window.__GB_SESSION__?.user_id, window.__GB_SESSION__?.bot_id,
+            window.GBSessionIsolation?.currentScope?.()]);
+    };
+
     MM.authHeaders = function (extra) {
         var headers = Object.assign({}, extra || {});
-        var token =
-            window.localStorage.getItem("gb-access-token") ||
-            window.sessionStorage.getItem("gb-access-token");
-        if (token) headers.Authorization = "Bearer " + token;
+        if (!window.GBSession?.fetch) {
+            var token = window.GBSecurity?.getToken?.();
+            if (token) headers.Authorization = "Bearer " + token;
+            var csrf = window.GBSecurity?.getCsrfToken?.();
+            if (csrf) headers["X-CSRF-Token"] = csrf;
+        }
         return headers;
+    };
+
+    MM.request = function (path, options) {
+        var init = Object.assign({}, options, {
+            credentials: "same-origin", mode: "same-origin", cache: "no-store", redirect: "error"
+        });
+        init.headers = MM.authHeaders(init.headers);
+        return window.GBSession?.fetch ? window.GBSession.fetch(path, init) : window.fetch(path, init);
     };
 
     MM.api = async function (path, options) {
         var opts = options || {};
-        var headers = MM.authHeaders(Object.assign({ Accept: "application/json" }, opts.headers || {}));
+        var active = MM.sessionKey();
+        var headers = Object.assign({ Accept: "application/json" }, opts.headers || {});
         if (opts.body !== undefined && !(opts.body instanceof FormData)) {
             headers["Content-Type"] = "application/json";
         }
-        var request = window.GBSession && typeof window.GBSession.fetch === "function"
-            ? window.GBSession.fetch.bind(window.GBSession) : window.fetch.bind(window);
-        var response = await request(MM.base + path, {
+        var response = await MM.request(MM.base + path, {
             method: opts.method || "GET",
             headers: headers,
             credentials: "same-origin",
@@ -58,6 +73,7 @@
         } catch (error) {
             payload = null;
         }
+        if (active !== MM.sessionKey()) throw new DOMException("Session changed", "AbortError");
         if (!response.ok) {
             var failure = new Error("request failed");
             failure.status = response.status;
@@ -74,34 +90,55 @@
         return MM.t(key, fallback);
     };
 
-    MM.draftKey = function (roomId, threadRoot) {
-        return "meet:draft:" + roomId + ":" + (threadRoot || "root");
+    MM.draftKey = function (roomId, threadRoot, channel) {
+        var user = window.__GB_SESSION__?.user_id || MM.state.me?.user_id || MM.state.me?.id;
+        var scope = window.GBSessionIsolation?.currentScope?.();
+        if (!user || !scope || !roomId) return "";
+        if (channel === undefined) channel = MM.state.channelId;
+        return "meet:draft:" + JSON.stringify([user, scope, window.__GB_SESSION__?.bot_id, roomId, channel || null, threadRoot || null]);
     };
 
-    MM.saveDraft = function (roomId, threadRoot, text) {
-        if (!roomId) return;
-        try {
-            var key = MM.draftKey(roomId, threadRoot);
-            if (text && text.trim()) window.localStorage.setItem(key, text);
-            else window.localStorage.removeItem(key);
-        } catch (error) {
-            void error;
+    MM.saveDraft = function (roomId, threadRoot, text, channel) {
+        var key = MM.draftKey(roomId, threadRoot, channel);
+        if (!key) return;
+        if (text && text.trim()) window.GBOfflineDraft?.save(key, text);
+        else window.GBOfflineDraft?.clear(key);
+    };
+
+    MM.loadDraft = function (roomId, threadRoot, channel) {
+        var key = MM.draftKey(roomId, threadRoot, channel);
+        return key && window.GBOfflineDraft?.load(key)?.c || "";
+    };
+
+    MM.clearDraft = function (roomId, threadRoot, channel) {
+        MM.saveDraft(roomId, threadRoot, "", channel);
+    };
+
+    if (MM.endLogin) {
+        window.removeEventListener("gb:auth:logout", MM.endLogin);
+        window.removeEventListener("gb:session:cleared", MM.endLogin);
+    }
+    MM.endLogin = function () {
+        MM.loginGeneration = (MM.loginGeneration || 0) + 1;
+        MM.stopAttention?.();
+        MM.clearPendingSend?.();
+        MM.detachMenu?.();
+        window.__gbMeetFollowupApplied = null;
+        Object.assign(MM.state, {
+            me: null, roomId: null, channelId: null, threadRoot: null, sending: false,
+            mounted: false, inFlightSend: null, channels: [], pinsBound: false, pinnedOpen: false,
+            membersLoading: false, membersPanelOpen: false, modPanelOpen: false, modStatus: "",
+            rooms: [], members: [], messages: [], threadMessages: [], threads: [], notificationPref: "mentions",
+            mentions: [], notifications: [], presence: {}, pendingAttachments: []
+        });
+        var root = document.getElementById("meet-messaging-root");
+        if (root) {
+            root.hidden = true;
+            root.replaceChildren();
         }
     };
-
-    MM.loadDraft = function (roomId, threadRoot) {
-        if (!roomId) return "";
-        try {
-            return window.localStorage.getItem(MM.draftKey(roomId, threadRoot)) || "";
-        } catch (error) {
-            void error;
-            return "";
-        }
-    };
-
-    MM.clearDraft = function (roomId, threadRoot) {
-        MM.saveDraft(roomId, threadRoot, "");
-    };
+    window.addEventListener("gb:auth:logout", MM.endLogin);
+    window.addEventListener("gb:session:cleared", MM.endLogin);
 
     MM.formatTime = function (iso) {
         var date = new Date(iso);

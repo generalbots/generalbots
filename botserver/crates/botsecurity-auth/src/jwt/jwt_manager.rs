@@ -115,39 +115,18 @@ impl JwtManager {
             .map_err(|e| anyhow!("Failed to encode refresh token: {e}"))
     }
 
+    fn token_deadlines(&self, now: DateTime<Utc>) -> Result<(DateTime<Utc>, DateTime<Utc>)> {
+        let access = Duration::try_minutes(self.config.access_token_expiry_minutes)
+            .and_then(|ttl| now.checked_add_signed(ttl))
+            .ok_or_else(|| anyhow!("Invalid access token lifetime"))?;
+        let refresh = Duration::try_days(self.config.refresh_token_expiry_days)
+            .and_then(|ttl| now.checked_add_signed(ttl))
+            .ok_or_else(|| anyhow!("Invalid refresh token lifetime"))?;
+        Ok((access, refresh))
+    }
+
     pub fn generate_token_pair(&self, user_id: Uuid) -> Result<TokenPair> {
-        let now = Utc::now();
-        let access_expiry = now + Duration::minutes(self.config.access_token_expiry_minutes);
-        let refresh_expiry = now + Duration::days(self.config.refresh_token_expiry_days);
-
-        let access_claims = Claims::new(
-            user_id,
-            &self.config.issuer,
-            &self.config.audience,
-            TokenType::Access,
-            access_expiry,
-        )?;
-
-        let refresh_claims = Claims::new(
-            user_id,
-            &self.config.issuer,
-            &self.config.audience,
-            TokenType::Refresh,
-            refresh_expiry,
-        )?;
-
-        let access_token = self.generate_access_token(access_claims)?;
-        let refresh_token = self.generate_refresh_token(refresh_claims)?;
-
-        Ok(TokenPair {
-            access_token,
-            refresh_token,
-            token_type: "Bearer".into(),
-            expires_in: self.config.access_token_expiry_minutes * 60,
-            refresh_expires_in: self.config.refresh_token_expiry_days * 24 * 60 * 60,
-            id_token: None,
-            scope: None,
-        })
+        self.generate_token_pair_with_claims(user_id, None, None, None, None)
     }
 
     pub fn generate_token_pair_with_claims(
@@ -159,8 +138,7 @@ impl JwtManager {
         session_id: Option<String>,
     ) -> Result<TokenPair> {
         let now = Utc::now();
-        let access_expiry = now + Duration::minutes(self.config.access_token_expiry_minutes);
-        let refresh_expiry = now + Duration::days(self.config.refresh_token_expiry_days);
+        let (access_expiry, refresh_expiry) = self.token_deadlines(now)?;
 
         let mut access_claims = Claims::new(
             user_id,
@@ -211,8 +189,8 @@ impl JwtManager {
             access_token,
             refresh_token,
             token_type: "Bearer".into(),
-            expires_in: self.config.access_token_expiry_minutes * 60,
-            refresh_expires_in: self.config.refresh_token_expiry_days * 24 * 60 * 60,
+            expires_in: (access_expiry - now).num_seconds(),
+            refresh_expires_in: (refresh_expiry - now).num_seconds(),
             id_token: None,
             scope: None,
         })
@@ -261,13 +239,11 @@ impl JwtManager {
     pub async fn refresh_tokens(&self, refresh_token: &str) -> Result<TokenPair> {
         let claims = self.validate_refresh_token(refresh_token)?;
 
-        if self.blacklist.contains(&claims.jti).await {
+        let user_id = claims.user_id()?;
+        let entry = self.revocation_record(&claims.jti, claims.exp)?;
+        if !self.blacklist.insert_if_absent(entry).await? {
             return Err(anyhow!("Refresh token has been revoked"));
         }
-
-        let user_id = claims.user_id()?;
-
-        self.revoke_token_with_expiry(&claims.jti, claims.exp).await?;
 
         let new_pair = self.generate_token_pair_with_claims(
             user_id,
@@ -285,21 +261,40 @@ impl JwtManager {
     /// entry is bounded by the refresh-token lifetime (the longest any token
     /// can be valid), so cleanup can still prune it once that window passes.
     pub async fn revoke_token(&self, jti: &str) -> Result<()> {
-        let now = Utc::now();
-        let expires_at = now + Duration::days(self.config.refresh_token_expiry_days);
+        let (access, refresh) = self.token_deadlines(Utc::now())?;
+        let expires_at = access.max(refresh);
         self.revoke_token_with_expiry(jti, expires_at.timestamp())
             .await
     }
 
-    /// Revokes a token with its original `exp` claim so the entry can be
-    /// pruned exactly when both revocation and expiration are in the past.
-    pub async fn revoke_token_with_expiry(&self, jti: &str, expires_at_epoch: i64) -> Result<()> {
+    pub(super) fn revocation_record(
+        &self,
+        jti: &str,
+        expires_at_epoch: i64,
+    ) -> Result<BlacklistEntry> {
         let now = Utc::now();
-        let expires_at = DateTime::<Utc>::from_timestamp(expires_at_epoch, 0)
-            .unwrap_or_else(|| now + Duration::days(self.config.refresh_token_expiry_days));
-        let entry = BlacklistEntry::new(jti.to_string(), now, expires_at);
+        let expires_at = match DateTime::<Utc>::from_timestamp(expires_at_epoch, 0) {
+            Some(expiry) => expiry,
+            None => {
+                let (access, refresh) = self.token_deadlines(now)?;
+                access.max(refresh)
+            }
+        };
+        // Validation accepts the final whole second of the configured
+        // leeway. Retain the record through that second on every backend.
+        let retain_until = i64::try_from(self.config.leeway_seconds)
+            .ok()
+            .and_then(|seconds| seconds.checked_add(1))
+            .and_then(Duration::try_seconds)
+            .and_then(|grace| expires_at.checked_add_signed(grace))
+            .ok_or_else(|| anyhow!("Invalid JWT revocation deadline"))?;
+        Ok(BlacklistEntry::new(jti.to_string(), now, retain_until))
+    }
+
+    pub async fn revoke_token_with_expiry(&self, jti: &str, expires_at_epoch: i64) -> Result<()> {
+        let entry = self.revocation_record(jti, expires_at_epoch)?;
         self.blacklist.insert(entry).await?;
-        info!("Token revoked: {}", jti);
+        info!("Token revoked");
         Ok(())
     }
 

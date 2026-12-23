@@ -412,7 +412,8 @@ fn jukebox_disposal_is_instance_scoped_and_aborts_audio_fallback() {
     assert_contains(&playback, "clearCurrentAudio();", "disposal reuses the audio release helper");
     assert_contains(&helpers, "function createRequestScope()", "helpers own request cancellation");
     assert_contains(&helpers, "if (isAbort(error, signal, cancel))", "abort detection covers fallback retries");
-    assert_contains(&html, "jukebox/modules/04_playback.js?v=3", "updated playback module is cache-busted");
+    assert_contains(&page, "playback.clearSession();", "session loss releases media");
+    assert_contains(&html, "jukebox/modules/04_playback.js?v=4", "updated playback module is cache-busted");
 }
 #[test]
 fn jukebox_polls_once_and_releases_audio_on_dispose() {

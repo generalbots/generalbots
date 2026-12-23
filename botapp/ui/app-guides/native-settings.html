@@ -382,5 +382,29 @@
         #connection-status.error {
             color: #f44336;
         }
+
+        @media (max-width: 600px) {
+            .native-settings { padding: 1rem; }
+            .guide-header { margin-bottom: 1.25rem; }
+            .setting-item {
+                align-items: flex-start;
+                flex-direction: column;
+                gap: .75rem;
+            }
+            .setting-control {
+                margin-left: 0;
+                width: 100%;
+            }
+            .setting-control input[type="text"],
+            .setting-control input[type="url"] {
+                min-width: 0;
+                width: 100%;
+            }
+            .actions { flex-wrap: wrap; }
+            .actions .btn {
+                flex: 1 1 10rem;
+                min-height: 44px;
+            }
+        }
     </style>
 </div>

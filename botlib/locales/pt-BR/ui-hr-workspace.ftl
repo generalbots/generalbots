@@ -13,3 +13,6 @@ hr-payroll-note = Salva o número de funcionários ativos no mês atual. Nenhum 
 hr-cycle-name = Nome do ciclo
 hr-start-date = Data de início
 hr-end-date = Data de término
+hr-field-salary-brl = Salário (BRL)
+hr-terminate-employee = Desligar
+hr-confirm-termination = Confirma o desligamento deste funcionário?

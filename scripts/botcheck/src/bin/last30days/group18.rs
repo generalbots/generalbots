@@ -7870,7 +7870,7 @@ pub fn bird_is_installed() -> bool {
             return true;
         }
     }
-    let candidate = PathBuf::from("botskills/research/last30days/scripts/lib/vendor/bird-search/bird-search.mjs");
+    let candidate = PathBuf::from("botskills/research/last30days/scripts/lib/vendor/bird-search/bird-search.js");
     if candidate.exists() {
         return true;
     }

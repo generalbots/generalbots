@@ -308,6 +308,10 @@ vibe-mcp-invalid-response = 服务器返回了无效响应
 vibe-mcp-request-failed = 请求失败
 vibe-mcp-http-error = 请求失败 (HTTP {status})
 vibe-mcp-bot = 机器人: {bot}
+vibe-mcp-run = 运行: {run}
+vibe-mcp-run-none = 运行: —
+vibe-mcp-run-state = 状态: {state}
+vibe-mcp-run-calls = {count} 次工具调用
 
 # semantic i18n key (#2542)
 pos-title = 销售点

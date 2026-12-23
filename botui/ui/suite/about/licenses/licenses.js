@@ -53,6 +53,9 @@
     }
 
     window.gbOpenLicenses = function openLicenses() {
+        // The searchable panel also fills the raw notice and record. Keep the
+        // standalone reader as a fallback when that module is unavailable.
+        if (window.GBAboutLicenses) return window.GBAboutLicenses.open("");
         const view = panel();
         if (!view) return Promise.resolve(false);
         view.hidden = false;

@@ -3,10 +3,14 @@
   display: flex;
   flex-direction: column;
   height: 100vh;
+  height: 100dvh;
+  min-height: 0;
   background: var(--bg-primary);
   color: var(--text-primary);
   font-family: var(--id-font-sans);
 }
+.gb-window-content .plan-app { height: 100%; }
+
 .plan-toolbar {
   display: flex;
   align-items: center;
@@ -15,11 +19,13 @@
   border-bottom: 1px solid var(--border-color);
   gap: 12px;
   min-height: 52px;
+  overflow-x: auto;
+  white-space: nowrap;
   flex-shrink: 0;
 }
-.plan-toolbar-left { display: flex; align-items: center; min-width: 280px; }
-.plan-toolbar-center { display: flex; align-items: center; gap: 6px; flex: 1; justify-content: center; }
-.plan-toolbar-right { display: flex; align-items: center; gap: 8px; }
+.plan-toolbar-left { display: flex; align-items: center; flex: none; }
+.plan-toolbar-center { display: flex; align-items: center; gap: var(--id-space-2); flex: 1 0 auto; justify-content: center; }
+.plan-toolbar-right { flex: none; display: flex; align-items: center; gap: 8px; }
 .plan-title-input {
   background: transparent;
   border: 1px solid transparent;
@@ -74,12 +80,17 @@
 .plan-btn-primary:hover { background: var(--id-accent-hover); border-color: var(--id-accent-hover); }
 .plan-btn-secondary { background: var(--bg-secondary); }
 
-.plan-content { flex: 1; overflow: hidden; }
+.plan-content { flex: 1; min-height: 0; overflow: auto; }
+
+@media (any-pointer: coarse), (max-width: 48rem) {
+  .plan-toolbar :is(.plan-btn, .plan-title-input, .plan-view-tab) { min-height: 44px; }
+  .plan-title-input { min-width: 0; width: 45vw; }
+}
 
 /* Kanban view */
-.plan-kanban { display: flex; gap: 12px; padding: 16px; height: 100%; overflow-x: auto; }
+.plan-kanban { box-sizing: border-box; display: flex; gap: 12px; padding: 16px; height: 100%; overflow-x: auto; }
 .plan-kanban-col {
-  flex: 0 0 280px;
+  flex: 0 0 min(100%, 280px);
   background: var(--id-fill);
   border: 1px solid var(--id-line);
   border-radius: var(--id-radius-panel);
@@ -120,6 +131,8 @@
 .plan-kanban-add:hover { background: var(--border-color); color: var(--text-primary); }
 
 .plan-card {
+  /* Long lanes scroll as a list instead of compressing each task. */
+  flex: none;
   background: var(--id-surface-solid);
   border: 1px solid var(--id-line);
   border-radius: var(--id-radius-control);
@@ -258,22 +271,40 @@
 
 .plan-empty { text-align: center; color: var(--text-secondary); padding: 60px; font-size: var(--id-text-sm); }
 
-/* Modal editor */
+/* Share the available window height between the editor and its backdrop. */
+#plan-modal-container {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr);
+  place-items: center;
+  box-sizing: border-box;
+  position: fixed;
+  inset: 0;
+  padding: var(--id-space-3);
+  padding-bottom: max(var(--id-space-3), env(safe-area-inset-bottom, 0px));
+  max-height: 100dvh;
+  pointer-events: none;
+}
+#plan-modal-container > * { pointer-events: auto; }
+#plan-modal-container:empty { display: none; }
 .plan-modal-backdrop {
   position: fixed; inset: 0;
   background: color-mix(in srgb, var(--id-ink) 70%, transparent);
   z-index: var(--z-sticky);
 }
 .plan-modal {
-  position: fixed;
-  top: 50%; left: 50%;
-  transform: translate(-50%, -50%);
+  position: relative;
+  box-sizing: border-box;
   background: var(--id-surface-solid);
   border: 1px solid var(--id-line);
   border-radius: var(--id-radius-panel);
   width: 480px;
-  max-width: 92vw;
-  max-height: 86vh;
+  max-width: 100%;
+  max-height: 100%;
+  min-width: 0;
+  overflow-y: auto;
+  overscroll-behavior-y: contain;
+  overflow-wrap: anywhere;
   z-index: var(--z-sticky);
   display: flex;
   flex-direction: column;
@@ -292,8 +323,18 @@
 .plan-modal-body {
   padding: 16px 20px;
   display: flex; flex-direction: column; gap: 10px;
-  overflow-y: auto;
+  flex: none;
 }
+.plan-modal :is(.plan-modal-header, .plan-modal-footer) { flex: none; gap: var(--id-space-2); }
+.plan-modal :is(input, select, button) {
+  box-sizing: border-box;
+  min-width: 0;
+  max-width: 100%;
+  min-height: 44px;
+}
+.plan-modal .plan-modal-close, .plan-modal #plan-comment { min-width: 44px; }
+.plan-modal .plan-modal-footer { flex-wrap: wrap; }
+.plan-modal .plan-btn { white-space: normal; overflow-wrap: anywhere; }
 .plan-modal-body label { display: flex; flex-direction: column; gap: 4px; font-size: var(--text-2xs); color: var(--text-secondary); font-weight: 500; }
 .plan-modal-body input, .plan-modal-body select {
   background: var(--gb-field);

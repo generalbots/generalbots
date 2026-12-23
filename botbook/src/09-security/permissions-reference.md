@@ -178,6 +178,7 @@ token; each handler verifies the call itself.
 | `/api/bots/{bot_name}/access` | GET |
 | `/api/chat/**` | GET, POST |
 | `/api/cloud/auth/login`, `/api/cloud/auth/signup` | POST |
+| `/api/cloud/auth/providers` | GET (enabled + usable login providers only) |
 | `/api/health`, `/health`, `/healthz` | GET |
 | `/api/i18n/**` | GET |
 | `/api/instagram/webhook` | GET, POST |
@@ -191,6 +192,12 @@ token; each handler verifies the call itself.
 | `/webhook/telegram`, `/webhook/telegram/{bot_name}` | POST |
 | `/webhook/whatsapp/{bot_id}` | GET, POST |
 | `/ws`, `/ws/**` | GET |
+
+`/api/cloud/admin/auth-providers/**` is intentionally admitted by RBAC for
+authenticated callers and gated inside every handler by the canonical
+platform-admin helper (`require_platform_admin` -> root-org/dev admin); tenant
+admins receive `403` before any provider metadata is read. `/api/cloud/auth/*`
+paths share the strict per-client auth rate-limit bucket.
 
 The WhatsApp row was registered for the legacy `/webhook/whatsapp/{bot_id}`
 path. The handler the channel actually serves is `/api/whatsapp/webhook`

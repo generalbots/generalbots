@@ -1,4 +1,24 @@
-/* Calculator history pane: one visibility/layout contract for every mode. */
+/* Keep the keypad and converter in the main scroll flow when history or
+   the virtual keyboard leaves too little space for a whole set of controls. */
+.gb-calc-main {
+  overflow-y: auto;
+  padding-bottom: max(12px, env(safe-area-inset-bottom, 0px));
+}
+.gb-calc-main > :is(.gb-calc-standard, .gb-calc-converter) {
+  flex: 1 0 auto;
+  min-height: min-content;
+}
+.gb-calc-main > .gb-calc-standard {
+  overflow: visible;
+}
+.gb-calc-main .gb-calc-conv-result {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.gb-calc-main :is(.gb-calc-input, .gb-calc-select, .gb-calc-swap) {
+  min-height: 44px;
+}
+.gb-calc-main > .gb-calc-scientific { flex-shrink: 0; }
 
 .gb-calc-history {
   box-sizing: border-box;
@@ -7,6 +27,7 @@
   flex-shrink: 0;
   min-width: 0;
   min-height: 0;
+  overflow-y: auto;
   border-left: 1px solid var(--id-line);
   background: var(--id-surface-solid);
   display: flex;
@@ -31,6 +52,7 @@
 
 .gb-calc-history-head {
   display: flex;
+  flex-shrink: 0;
   flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
@@ -45,7 +67,7 @@
 
 .gb-calc-history-list {
   flex: 1;
-  min-height: 0;
+  min-height: 44px;
   overflow-y: auto;
   overscroll-behavior: contain;
   list-style: none;
@@ -153,18 +175,13 @@
   .gb-calc-main {
     gap: var(--id-space-2);
     padding: var(--id-space-2);
+    padding-bottom: max(var(--id-space-2), env(safe-area-inset-bottom, 0px));
   }
   .gb-calc .gb-calc-main,
   .gb-calc.is-scientific .gb-calc-main {
     flex: 1 1 auto;
     min-height: 0;
     overflow-y: auto;
-  }
-  .gb-calc-main > .gb-calc-standard {
-    min-height: 44px;
-  }
-  .gb-calc-main > .gb-calc-converter {
-    flex-shrink: 0;
   }
   .gb-calc .gb-calc-history,
   .gb-calc.is-scientific .gb-calc-history {
@@ -180,4 +197,9 @@
   .gb-calc-conv-row {
     grid-template-columns: minmax(0, 1fr) minmax(96px, 140px);
   }
+}
+
+@container gb-calc (max-width: 360px) {
+  .gb-calc-conv-row { grid-template-columns: minmax(0, 1fr); }
+  .gb-calc-main :is(.gb-calc-input, .gb-calc-select) { font-size: 1rem; }
 }

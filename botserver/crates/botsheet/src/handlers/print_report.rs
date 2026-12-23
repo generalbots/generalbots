@@ -223,24 +223,12 @@ fn pdf_download(
     range: ReportRange,
     pdf: Vec<u8>,
 ) -> Result<(HeaderMap, Vec<u8>), SheetError> {
-    let mut headers = HeaderMap::new();
+    let name = download_name(&sheet.name, range);
+    let mut headers = botsecurity_core::content_disposition::private_attachment_headers(&name);
     headers.insert(
         header::CONTENT_TYPE,
         HeaderValue::from_static("application/pdf"),
     );
-    let name = download_name(&sheet.name, range);
-    match HeaderValue::from_str(&format!("attachment; filename=\"{name}\"")) {
-        Ok(value) => {
-            headers.insert(header::CONTENT_DISPOSITION, value);
-        }
-        Err(error) => {
-            log::warn!("print report: filename {name:?} rejected: {error}");
-            headers.insert(
-                header::CONTENT_DISPOSITION,
-                HeaderValue::from_static("attachment; filename=\"report.pdf\""),
-            );
-        }
-    }
     match HeaderValue::from_str(&pdf.len().to_string()) {
         Ok(value) => {
             headers.insert(header::CONTENT_LENGTH, value);

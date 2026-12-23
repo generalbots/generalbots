@@ -233,8 +233,12 @@
   font-size: var(--id-text-sm);
 }
 
-@media (max-width: 860px) {
-  .gb-mig-conflict { grid-template-columns: minmax(0, 1fr); }
+@container gb-migration (max-width: 860px) {
+  .gb-mig-conflict {
+    grid-template-columns: minmax(0, 1fr);
+    overflow-wrap: anywhere;
+  }
+  .gb-mig-conflict .gb-mig-pill { white-space: normal; }
 }
 
 /* Pills ------------------------------------------------------------------ */

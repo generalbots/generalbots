@@ -118,6 +118,19 @@
         }
     }
 
+    function focusSelection(selectedId, document) {
+        var detail = document.getElementById('kyc-review-detail');
+        if (detail && !detail.hidden && window.getComputedStyle(detail).position === 'static') {
+            var heading = detail.querySelector('.kyc-review-head h2');
+            if (heading) {
+                heading.focus({ preventScroll: true });
+                detail.scrollIntoView({ block: 'start', inline: 'nearest' });
+                return;
+            }
+        }
+        focusRow(selectedId, document);
+    }
+
     function focusRow(selectedId, document) {
         if (!selectedId || !document) return null;
         var selector = '[data-kyc-select="' + String(selectedId).replace(/"/g, '') + '"]';
@@ -138,6 +151,7 @@
         clearNotice: clearNotice,
         onRefresh: onRefresh,
         renderBar: renderBar,
+        focusSelection: focusSelection,
         focusRow: focusRow,
         handleAction: handleAction
     };

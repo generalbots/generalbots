@@ -13,3 +13,6 @@ hr-payroll-note = Speichert die Zahl der aktiven Beschäftigten für diesen Mona
 hr-cycle-name = Zyklusname
 hr-start-date = Startdatum
 hr-end-date = Enddatum
+hr-field-salary-brl = Gehalt (BRL)
+hr-terminate-employee = Kündigen
+hr-confirm-termination = Dieses Arbeitsverhältnis wirklich beenden?

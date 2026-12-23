@@ -3,9 +3,7 @@
 if (window.GBAppLifecycle) GBAppLifecycle.begin("tax");
 const API_BASE = '/api/tax';
 const state = {
-  nfe: [],
-  nfse: [],
-  cte: [],
+  nfe: [], nfse: [], cte: [],
   drafts: {}
 };
 
@@ -16,10 +14,51 @@ function appScope(el) {
     (el.closest('[data-app-id], [data-gb-window-app], [id^="window-body-"], .gb-app'))) || document;
 }
 
-const taxRoot = appScope(document.currentScript);
+const taxScope = appScope(document.currentScript);
+const taxRoot = taxScope.querySelector('[data-gb-app="tax"]') || taxScope;
+
+/* Standalone tax.html does not load gb-datetime/gb-shared. Keep formatting
+   usable there while still using the shared helpers whenever the shell
+   provides them. */
+function safeFormatDate(value, opts) {
+  const options = Object.assign({}, opts || {});
+  const locale = options.locale || 'pt-BR';
+  delete options.locale;
+  try {
+    if (typeof window.gbFormatDate === 'function') return window.gbFormatDate(value, opts);
+    return new Intl.DateTimeFormat(locale, options).format(value instanceof Date ? value : new Date(value));
+  } catch (error) {
+    return value instanceof Date ? value.toLocaleDateString(locale) : String(value == null ? '' : value);
+  }
+}
+
+function safeFormatDateTime(value, opts) {
+  const options = Object.assign({}, opts || {});
+  const locale = options.locale || 'pt-BR';
+  delete options.locale;
+  const date = value instanceof Date ? value : new Date(value);
+  if (isNaN(date.getTime())) return '';
+  try {
+    if (typeof window.gbFormatDateTime === 'function') return window.gbFormatDateTime(date, opts);
+    return new Intl.DateTimeFormat(locale, Object.keys(options).length ? options : { dateStyle: 'short', timeStyle: 'short' }).format(date);
+  } catch (error) {
+    return date.toLocaleString(locale);
+  }
+}
+
+function safeFormatCurrency(value, currency, locale) {
+  const amount = Number(value);
+  try {
+    if (typeof window.gbFormatCurrency === 'function') return window.gbFormatCurrency(amount, currency, locale);
+    return new Intl.NumberFormat(locale || 'pt-BR', { style: 'currency', currency: currency || 'BRL' }).format(Number.isFinite(amount) ? amount : 0);
+  } catch (error) {
+    return String(amount);
+  }
+}
+
 const currentDate = taxRoot.querySelector('#currentDate');
 if (currentDate) {
-  currentDate.textContent = gbFormatDate(new Date(), { locale: 'pt-BR',
+  currentDate.textContent = safeFormatDate(new Date(), { locale: 'pt-BR',
     weekday: 'long', year: 'numeric', month: 'long', day: 'numeric'
   });
 }
@@ -36,6 +75,7 @@ function activateTab(name, origin) {
   root.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
   root.querySelectorAll('.tab-panel').forEach(p => p.classList.remove('active'));
   tab.classList.add('active');
+  if (TaxValidation?.syncTabs) TaxValidation.syncTabs(tab);
   const panel = root.querySelector(`#panel-${name}`);
   if (panel) panel.classList.add('active');
   if (window.GBTaxValidation) {
@@ -58,24 +98,12 @@ function tabFromDeepLink() {
   return null;
 }
 
-taxRoot.querySelectorAll('.tab').forEach(tab => {
+taxRoot.querySelectorAll('.tabs .tab').forEach(tab => {
   tab.addEventListener('click', () => activateTab(tab.dataset.tab, tab));
+  if (window.GBTaxValidation) tab.addEventListener('keydown', window.GBTaxValidation.navigateTabs);
 });
 
 window.GBTaxActivateTab = activateTab;
-
-taxRoot.querySelectorAll('[data-close]').forEach(btn => {
-  btn.addEventListener('click', () => {
-    const modal = taxRoot.querySelector(`#${btn.dataset.close}`);
-    if (modal) modal.classList.remove('active');
-  });
-});
-
-taxRoot.querySelectorAll('.modal-overlay').forEach(overlay => {
-  overlay.addEventListener('click', (e) => {
-    if (e.target === overlay) overlay.classList.remove('active');
-  });
-});
 
 function t(key, fallback, params) {
   return window.gbT ? window.gbT(key, fallback, params) : fallback;
@@ -130,13 +158,11 @@ function showToast(message, type = 'success') {
   }
 }
 
-function formatCurrency(value) {
-  return gbFormatCurrency(value, 'BRL', 'pt-BR');
-}
+function formatCurrency(value) { return safeFormatCurrency(Number(value), 'BRL', 'pt-BR'); }
 
 function formatDateTime(dateStr) {
   if (!dateStr) return '-';
-  return gbFormatDateTime(new Date(dateStr), { locale: 'pt-BR' });
+  return safeFormatDateTime(new Date(dateStr), { locale: 'pt-BR' });
 }
 
 function getStatusBadge(status) {
@@ -152,72 +178,78 @@ function getStatusBadge(status) {
 }
 
 function renderTable(containerId, emptyKey, emptyFallback, icon, columns, rows) {
-  const container = document.getElementById(containerId);
+  const container = taxRoot.querySelector("#" + containerId);
   if (!rows.length) {
     container.innerHTML = '<div class="empty-state"><span class="icon" aria-hidden="true">' +
       (window.GBIcons ? window.GBIcons.html(icon, 16) : '') + '</span><span>' +
       escapeHtml(t(emptyKey, emptyFallback)) + '</span></div>';
     return;
   }
-  container.innerHTML = '<table><thead><tr>' + columns.map(c => `<th>${c}</th>`).join('') +
+  container.innerHTML = '<table><thead><tr>' + columns.map(c => `<th scope="col">${escapeHtml(c)}</th>`).join('') +
     '</tr></thead><tbody>' + rows.map(cells => '<tr>' + cells.map(cell => `<td>${cell}</td>`).join('') +
       '</tr>').join('') + '</tbody></table>';
 }
 
+function escapeHtml(value) {
+  const span = document.createElement('span');
+  span.textContent = value == null || value === '' ? '-' : String(value);
+  return span.innerHTML;
+}
+
+function documentCells(fields, amount, status) {
+  return [...fields.map(escapeHtml), escapeHtml(amount == null || amount === '' ? '-' : formatCurrency(amount)), getStatusBadge(status)];
+}
+
 function renderNfeTable(data) {
   renderTable('nfeTableContainer', 'tax-empty-nfe', 'No NF-e found', 'file',
-    ['Número', 'Destinatário', 'Valor', 'Data', 'Status'],
-    data.map(n => {
-      const total = n.total != null ? n.total : n.valor;
-      const amount = total != null && total !== '' ? formatCurrency(total) : '-';
-      const created = n.created_at || n.data_emissao;
-      return [
-        escapeHtml(String(n.number || n.numero || '-')),
-        escapeHtml(String(n.recipient_cnpj || n.destinatario || '-')),
-        escapeHtml(amount),
-        escapeHtml(formatDateTime(created)),
-        getStatusBadge(n.status)
-      ];
-    }));
+    [t('billing-col-number', 'Número'), t('tax-recipient-label', 'Destinatário'), t('label-date', 'Data'), t('tax-value-label', 'Valor'), t('label-status', 'Status')],
+    data.map(n => documentCells([n.number || n.numero, n.recipient_cnpj || n.destinatario,
+      formatDateTime(n.created_at || n.data_emissao)], n.total ?? n.valor, n.status)));
 }
 
 function renderNfseTable(data) {
+  const customer = data.some(n => n.tomador);
   renderTable('nfseTableContainer', 'tax-empty-nfse', 'No NFS-e found', 'clipboard',
-    ['Número', 'Tomador', 'Descrição', 'Valor', 'Status'],
-    data.map(n => [n.numero || '-', n.tomador || '-', n.descricao || '-',
-      formatCurrency(n.valor), getStatusBadge(n.status)]));
+    [t('billing-col-number', 'Número'), t('integrations-source-col-provider', 'Prestador') + ' · CNPJ',
+      ...(customer ? [t('xrm-col-customer', 'Tomador')] : []), t('label-description', 'Descrição'),
+      t('tax-value-label', 'Valor'), t('label-status', 'Status')],
+    data.map(n => documentCells([n.number || n.numero, n.provider_cnpj, ...(customer ? [n.tomador] : []),
+      n.descricao || n.service_code], n.total ?? n.valor, n.status)));
 }
 
 function renderCteTable(data) {
+  const route = data.some(c => c.cidade_origem || c.cidade_destino);
   renderTable('cteTableContainer', 'tax-empty-cte', 'No CT-e found', 'truck',
-    ['Número', 'Remetente', 'Destinatário', 'Rota', 'Valor Frete', 'Status'],
-    data.map(c => [c.numero || '-', c.remetente || '-', c.destinatario || '-',
-      `${c.cidade_origem || ''} → ${c.cidade_destino || ''}`, formatCurrency(c.valor_frete),
-      getStatusBadge(c.status)]));
+    [t('billing-col-number', 'Número'), t('tax-sender-label', 'Remetente'), t('tax-recipient-label', 'Destinatário'),
+      ...(route ? [t('tax-origin-city-label', 'Origem'), t('tax-destination-city-label', 'Destino')] : []),
+      t('tax-mode-label', 'Modalidade'), t('tax-value-label', 'Valor'), t('label-status', 'Status')],
+    data.map(c => documentCells([c.number || c.numero, c.sender_cnpj || c.remetente,
+      c.recipient_cnpj || c.destinatario, ...(route ? [c.cidade_origem, c.cidade_destino] : []),
+      c.modality || c.modalidade], c.total ?? c.valor_frete, c.status)));
 }
 
 function updateStats(nfeAvailable, nfseAvailable, cteAvailable) {
+  const today = new Date().toDateString();
+  const status = row => String(row.status || '').trim().toLowerCase();
   const nfeHoje = state.nfe.filter(n => {
-    if (!n.data_emissao) return false;
-    const d = new Date(n.data_emissao);
-    const today = new Date();
-    return d.toDateString() === today.toDateString();
+    const issued = n.authorized_at || n.data_emissao;
+    if (!issued || (n.status && !['authorized', 'autorizada', 'autorizado'].includes(status(n)))) return false;
+    return new Date(issued).toDateString() === today;
   }).length;
-
-  const valorTotal = state.nfe.reduce((sum, n) => sum + (Number(n.valor) || 0), 0);
-  const nfsePendentes = state.nfse.filter(n => n.status === 'pendente' || n.status === 'aguardando').length;
-  const erros = [...state.nfe, ...state.nfse, ...state.cte].filter(n => n.status === 'rejeitada' || n.status === 'erro').length;
-
+  const valorTotal = state.nfe.reduce((sum, n) => sum + Number(n.total ?? n.valor ?? NaN), 0);
+  const nfsePendentes = state.nfse.filter(n => ['pending', 'pendente', 'aguardando', 'processing', 'processando'].includes(status(n))).length;
+  const erros = [...state.nfe, ...state.nfse, ...state.cte].filter(n =>
+    ['rejected', 'rejeitada', 'refused', 'denied', 'error', 'erro'].includes(status(n))).length;
   const unavailable = t('status-unavailable', 'Unavailable');
-  document.getElementById('statNfeHoje').textContent = nfeAvailable ? nfeHoje : unavailable;
-  document.getElementById('statValorTotal').textContent = nfeAvailable ? formatCurrency(valorTotal) : unavailable;
-  document.getElementById('statNfsePendentes').textContent = nfseAvailable ? nfsePendentes : unavailable;
-  document.getElementById('statErros').textContent = nfeAvailable && nfseAvailable && cteAvailable ? erros : unavailable;
+  taxRoot.querySelector('#statNfeHoje').textContent = nfeAvailable ? nfeHoje : unavailable;
+  taxRoot.querySelector('#statValorTotal').textContent = nfeAvailable && Number.isFinite(valorTotal) ? formatCurrency(valorTotal) : unavailable;
+  taxRoot.querySelector('#statNfsePendentes').textContent = nfseAvailable ? nfsePendentes : unavailable;
+  taxRoot.querySelector('#statErros').textContent = nfeAvailable && nfseAvailable && cteAvailable ? erros : unavailable;
 }
 
 async function fetchData(endpoint) {
   try {
-    const resp = await fetch(`${API_BASE}/${endpoint}`);
+    const resp = await fetch(`${API_BASE}/${endpoint}`, { cache: "no-store" });
     if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
     const data = await resp.json();
     const rows = Array.isArray(data) ? data : data && (data.items || data.data);
@@ -245,7 +277,8 @@ async function loadAll() {
       render(rows);
       continue;
     }
-    const container = document.getElementById(key + 'TableContainer');
+    state[key] = [];
+    const container = taxRoot.querySelector('#' + key + 'TableContainer');
     if (!container) continue;
     const notice = document.createElement('p');
     notice.setAttribute('role', 'status');
@@ -304,7 +337,6 @@ async function loadSpedStatus() {
     setSpedRetry(true);
   }
 }
-
 function setSubmitState(state, detail) {
   if (!window.GBTaxValidation) return;
   TaxValidation.setState(state, detail || '');
@@ -355,7 +387,7 @@ async function postNfe() {
     } else {
       throw new Error(t('tax-nfe-invalid-response', 'The server did not confirm the NF-e'));
     }
-    document.getElementById('nfeModal').classList.remove('active');
+    TaxValidation.closeDialog(taxRoot.querySelector('#nfeModal'));
     loadAll();
   } catch (err) {
     setSubmitState('rejected');
@@ -382,10 +414,8 @@ async function postNfse() {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(payload)
     });
-    if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
-    setSubmitState('accepted', t('tax-nfse-issued', 'NFS-e issued successfully'));
-    showToast(t('tax-nfse-issued', 'NFS-e issued successfully'));
-    document.getElementById('nfseModal').classList.remove('active');
+    await TaxValidation.reportCreation(resp, t('tax-nfse-issued', 'NFS-e issued successfully'), showToast);
+    TaxValidation.closeDialog(taxRoot.querySelector('#nfseModal'));
     loadAll();
   } catch (err) {
     setSubmitState('rejected');
@@ -414,10 +444,8 @@ async function postCte() {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(payload)
     });
-    if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
-    setSubmitState('accepted', t('tax-cte-issued', 'CT-e issued successfully'));
-    showToast(t('tax-cte-issued', 'CT-e issued successfully'));
-    document.getElementById('cteModal').classList.remove('active');
+    await TaxValidation.reportCreation(resp, t('tax-cte-issued', 'CT-e issued successfully'), showToast);
+    TaxValidation.closeDialog(taxRoot.querySelector('#cteModal'));
     loadAll();
   } catch (err) {
     setSubmitState('rejected');
@@ -426,42 +454,16 @@ async function postCte() {
   }
 }
 
-document.getElementById('btnEmitirNfe').addEventListener('click', () => {
-  document.getElementById('nfeModal').classList.add('active');
-});
-
-document.getElementById('btnEmitirNfse').addEventListener('click', () => {
-  document.getElementById('nfseModal').classList.add('active');
-});
-
-document.getElementById('btnEmitirCte').addEventListener('click', () => {
-  document.getElementById('cteModal').classList.add('active');
-});
-
+if (TaxValidation.bindDialogs) TaxValidation.bindDialogs(taxRoot);
 document.getElementById('btnSalvarNfe').addEventListener('click', postNfe);
 document.getElementById('btnSalvarNfse').addEventListener('click', postNfse);
 document.getElementById('btnSalvarCte').addEventListener('click', postCte);
 
 document.getElementById('btnAddProduto').addEventListener('click', () => {
   const container = document.getElementById('nfeProdutos');
-  const row = document.createElement('div');
-  row.className = 'form-row';
-  row.style.marginBottom = '8px';
-  row.innerHTML = `
-    <div class="form-group">
-      <label data-i18n="tax-placeholder-description"></label>
-      <input type="text" data-i18n-placeholder="tax-placeholder-description" class="produto-desc">
-    </div>
-    <div class="form-group">
-      <label data-i18n="tax-placeholder-value-brl"></label>
-      <input type="number" data-i18n-placeholder="tax-placeholder-value-brl" class="produto-valor">
-    </div>
-  `;
-  container.appendChild(row);
-  if (window.i18n && window.i18n.translatePage) window.i18n.translatePage(row);
-  if (window.GBFormFields) window.GBFormFields.scan(row);
+  const row = TaxValidation.appendProductRow(container);
+  row.querySelector('.produto-desc').focus();
 });
-
 const spedRetry = document.getElementById('btnRetrySped');
 if (spedRetry) spedRetry.addEventListener('click', loadSpedStatus);
 

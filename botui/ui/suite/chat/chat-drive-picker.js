@@ -19,6 +19,21 @@ window.GBDrivePicker = window.GBDrivePicker || (function () {
   var currentItems = [];
   var loading = false;
   var loadToken = 0;
+  var opening = null;
+  var requestController = null;
+
+  function owner() {
+    return JSON.stringify([window.GBSession?.credentialVersion?.(), window.__GB_SESSION__?.user_id,
+      window.GBSessionIsolation?.currentScope?.(), window.ChatState?.currentUserId,
+      window.ChatState?.currentBotId, window.ChatState?.currentSessionId, window.GBTabs?.state?.activeTabId]);
+  }
+
+  function current(token) {
+    if (!opening || token !== loadToken || !overlay?.isConnected) return false;
+    if (opening.owner === owner()) return true;
+    close();
+    return false;
+  }
 
   function t(key, fallback) {
     return typeof window.gbT === "function" ? window.gbT(key, fallback) : fallback;
@@ -50,13 +65,14 @@ window.GBDrivePicker = window.GBDrivePicker || (function () {
       if (window.GBSecurity && typeof window.GBSecurity.getToken === "function") {
         return window.GBSecurity.getToken() || "";
       }
-      return sessionStorage.getItem("gb-access-token") || "";
+      return "";
     } catch (e) {
       return "";
     }
   }
 
   function headers(extra) {
+    if (window.GBSecurity?.buildAuthHeaders) return window.GBSecurity.buildAuthHeaders(extra || {});
     var value = token();
     var base = extra || {};
     if (value) base.Authorization = "Bearer " + value;
@@ -64,10 +80,15 @@ window.GBDrivePicker = window.GBDrivePicker || (function () {
   }
 
   function request(path, init) {
+    if (!current(loadToken)) return Promise.reject(new Error("Drive picker closed"));
+    init = Object.assign({}, init, {
+      cache: "no-store", mode: "same-origin", credentials: "same-origin", redirect: "error",
+      signal: requestController?.signal,
+    });
     if (options && typeof options.apiFetch === "function") {
       return options.apiFetch(path, init);
     }
-    return fetch(path, init);
+    return window.GBSession?.fetch ? window.GBSession.fetch(path, init) : fetch(path, init);
   }
 
   function formatSize(bytes) {
@@ -78,6 +99,9 @@ window.GBDrivePicker = window.GBDrivePicker || (function () {
   }
 
   function close() {
+    if (requestController) requestController.abort();
+    requestController = null;
+    opening = null;
     // Only reclaim the caret when the dialog (or nothing) still owns it: a shell
     // that moves focus while handling `onFile` keeps its own target (#3290).
     var active = typeof document.activeElement !== "undefined" ? document.activeElement : null;
@@ -240,6 +264,9 @@ window.GBDrivePicker = window.GBDrivePicker || (function () {
   function load(path) {
     ensureOverlay();
     var token = ++loadToken;
+    if (!current(token)) return;
+    if (requestController) requestController.abort();
+    requestController = typeof AbortController === "function" ? new AbortController() : null;
     currentPath = path || "";
     loading = true;
     crumb(currentPath);
@@ -256,7 +283,7 @@ window.GBDrivePicker = window.GBDrivePicker || (function () {
         return response.json();
       })
       .then(function (items) {
-        if (token !== loadToken) return;
+        if (!current(token)) return;
         var list = Array.isArray(items) ? items : [];
         currentItems = list
           .filter(function (item) { return item && item.name; })
@@ -268,7 +295,7 @@ window.GBDrivePicker = window.GBDrivePicker || (function () {
         renderList("");
       })
       .catch(function (error) {
-        if (token !== loadToken) return;
+        if (!current(token)) return;
         loading = false;
         setStatus(t("drive-picker-list-error", "Could not list Drive") + ": " +
           (error && error.message ? error.message : error));
@@ -276,6 +303,9 @@ window.GBDrivePicker = window.GBDrivePicker || (function () {
   }
 
   function attachFile(item) {
+    var token = loadToken;
+    if (!current(token)) return;
+    var target = document.getElementById("messageFile");
     var limit = options && options.maxBytes ? options.maxBytes : 0;
     if (limit && Number(item.size) > limit) {
       setStatus(t("drive-picker-too-big", "File too large (50 MB per file limit)") + ": " + item.name);
@@ -291,18 +321,25 @@ window.GBDrivePicker = window.GBDrivePicker || (function () {
     })
       .then(function (response) {
         if (!response.ok) throw new Error("HTTP " + response.status);
+        if (!current(token)) return null;
         return response.blob();
       })
       .then(function (blob) {
+        if (!current(token) || !blob) return;
+        if (limit && blob.size > limit) {
+          setStatus(t("drive-picker-too-big", "File too large (50 MB per file limit)") + ": " + item.name);
+          return;
+        }
         var file = new File([blob], item.name, {
           type: blob.type || "application/octet-stream"
         });
         if (options && typeof options.onFile === "function") {
           options.onFile(file);
-          close();
+          if (current(token)) close();
           return;
         }
         var input = document.getElementById("messageFile");
+        if (input !== target) { close(); return; }
         if (!input) throw new Error(t("drive-picker-no-target", "The message box is not available."));
         var transfer = new DataTransfer();
         Array.prototype.slice.call(input.files || []).forEach(function (existing) {
@@ -317,6 +354,7 @@ window.GBDrivePicker = window.GBDrivePicker || (function () {
         }
       })
       .catch(function (error) {
+        if (!current(token)) return;
         setStatus(t("drive-picker-attach-error", "Could not attach") + ": " +
           (error && error.message ? error.message : error));
       });
@@ -329,7 +367,9 @@ window.GBDrivePicker = window.GBDrivePicker || (function () {
       scope: scope(),
       bucket: bucket(),
       path: currentPath,
-      items: currentItems.slice()
+      items: currentItems.slice(),
+      opening: opening,
+      generation: loadToken
     };
   }
 
@@ -355,7 +395,9 @@ window.GBDrivePicker = window.GBDrivePicker || (function () {
   // composer (`#messageFile`); with `onFile` it hands the `File` to the caller.
   // `apiFetch` lets a shell reuse its own auth/retry wrapper (assistant).
   function open(opts) {
+    if (overlay) close();
     options = opts || null;
+    opening = { owner: owner() };
     opener = typeof document.activeElement !== "undefined" ? document.activeElement : null;
     ensureOverlay();
     load("");
@@ -389,6 +431,13 @@ window.GBDrivePicker = window.GBDrivePicker || (function () {
     injectButton();
   }
   document.addEventListener("gb-chat-ready", injectButton);
+  ["gb:auth:login", "gb:auth:logout", "gb:session:cleared", "gb-chat-session-changed",
+    "gb-tab-focused", "gb-bot-changed", "pagehide"].forEach(function (name) {
+    window.addEventListener(name, function () { if (overlay) close(); });
+  });
+  document.addEventListener("gb-window-close", function (event) {
+    if (overlay && (event.detail?.id === "chat" || event.detail?.id === "assistant")) close();
+  });
 
   return { open: open, state: state, reload: reload, write: write };
 })();

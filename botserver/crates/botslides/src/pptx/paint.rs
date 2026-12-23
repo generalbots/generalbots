@@ -301,9 +301,9 @@ impl ThemeColors {
         theme: &super::master::SourceTheme,
         map: &super::master::ColorMap,
     ) -> Self {
-        const ALIASES: [&str; 12] = [
-            "dk1", "lt1", "dk2", "lt2", "accent1", "accent2", "accent3", "accent4", "accent5",
-            "accent6", "hlink", "folHlink",
+        const ALIASES: [&str; 16] = [
+            "bg1", "tx1", "bg2", "tx2", "dk1", "lt1", "dk2", "lt2", "accent1", "accent2",
+            "accent3", "accent4", "accent5", "accent6", "hlink", "folHlink",
         ];
         let mut colors = HashMap::new();
         for (slot, hex) in &theme.colors {

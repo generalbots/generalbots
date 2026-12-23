@@ -76,19 +76,17 @@
 
   function initViewToggle() {
     var toggleBtn = document.getElementById("view-toggle");
-    if (toggleBtn) {
+    if (toggleBtn && !toggleBtn.hasAttribute("data-monitoring-bound")) {
+      toggleBtn.setAttribute("data-monitoring-bound", "");
       toggleBtn.addEventListener("click", function () {
         var liveView = document.getElementById("live-view");
         var gridView = document.getElementById("grid-view");
 
         if (liveView && gridView) {
-          if (liveView.style.display === "none") {
-            liveView.style.display = "flex";
-            gridView.style.display = "none";
-          } else {
-            liveView.style.display = "none";
-            gridView.style.display = "grid";
-          }
+          var showGrid = liveView.style.display !== "none";
+          liveView.style.display = showGrid ? "none" : "flex";
+          gridView.style.display = showGrid ? "grid" : "none";
+          toggleBtn.setAttribute("aria-pressed", String(showGrid));
         }
       });
     }

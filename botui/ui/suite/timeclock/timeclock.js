@@ -5,6 +5,13 @@ if (window.GBAppLifecycle) GBAppLifecycle.begin("timeclock");
     function getTabs() {
         return Array.prototype.slice.call(document.querySelectorAll('.tc-tabs [data-tab-trigger]'));
     }
+    function refreshActiveTab() {
+        // Each tab owns its HTMX endpoint and any employee fields to include.
+        var active = document.querySelector('.tc-tabs [data-tab-trigger].active');
+        if (active) active.click();
+    }
+    var refreshBtn = document.getElementById("tc-refresh");
+    if (refreshBtn) refreshBtn.addEventListener("click", refreshActiveTab);
     function activateTab(btn, focus) {
         var tabs = getTabs();
         tabs.forEach(function(b) {
@@ -318,7 +325,7 @@ if (window.GBAppLifecycle) GBAppLifecycle.begin("timeclock");
                         "Overtime request sent for {employee} on {date}.", sent), false);
                     clearStaleOvertimePendingStatus();
                 }
-                if (window.htmx) window.htmx.trigger("#tc-content", "load");
+                refreshActiveTab();
             })
             .catch(function(err) {
                 var current = overtimeFormOwns(form, sent);

@@ -2,7 +2,7 @@ use super::*;
 
 /// #4281 — compare dotted WBS segments numerically so `1.2`, `1.10` and
 /// top-level `2`, `10` keep the task-sheet order after a reload.
-fn compare_wbs(left: &str, right: &str) -> std::cmp::Ordering {
+pub(super) fn compare_wbs(left: &str, right: &str) -> std::cmp::Ordering {
     let mut left_parts = left.split('.');
     let mut right_parts = right.split('.');
     loop {

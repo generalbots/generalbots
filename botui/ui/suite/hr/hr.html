@@ -1,13 +1,13 @@
 <link rel="stylesheet" href="/suite/css/palette-tokens.css" />
 <link rel="stylesheet" href="/suite/css/entity-chat.css" />
-<link rel="stylesheet" href="/suite/hr/hr.css?v=3">
+<link rel="stylesheet" href="/suite/hr/hr.css?v=4">
 <link rel="stylesheet" href="/suite/hr/hr-candidates.css?v=4">
 <link rel="stylesheet" href="/suite/hr/hr-recruitment.css?v=1">
 <link rel="stylesheet" href="/suite/hr/hr-public.css?v=1">
 <link rel="stylesheet" href="/suite/hr/hr-timeline.css?v=1">
-<link rel="stylesheet" href="/suite/hr/hr-review-progress.css?v=1">
+<link rel="stylesheet" href="/suite/hr/hr-review-progress.css?v=2">
 <link rel="stylesheet" href="/suite/css/gb-frame.css?v=1">
-<link rel="stylesheet" href="/suite/hr/hr-frame.css?v=2">
+<link rel="stylesheet" href="/suite/hr/hr-frame.css?v=5">
 <script src="/suite/js/gb-frame.js?v=1"></script>
 <script src="/suite/js/gb-frame-apps.js?v=1"></script>
 <div class="hr-app gb-app" data-gb-app="hr" data-gb-frame="hr">
@@ -46,13 +46,13 @@
 <div class="section-header">
 <h2 data-i18n="hr-employee-directory">Employee Directory</h2>
 <div class="header-actions">
-<button class="btn-primary" id="addEmployeeBtn" data-i18n="hr-add-employee">Add Employee</button>
-<button class="btn-secondary" id="exportEmployeesBtn" data-i18n="action-export">Export</button>
+<button class="btn-primary" id="addEmployeeBtn" hidden disabled data-i18n="hr-add-employee">Add Employee</button>
+<button class="btn-secondary" id="exportEmployeesBtn" disabled data-i18n="action-export">Export</button>
 </div>
 </div>
 <div class="emp-toolbar">
-<input type="text" class="search-input" id="empSearch" data-i18n-placeholder="hr-search-employees-placeholder">
-<select class="filter-select" id="empDeptFilter">
+<input type="text" class="search-input" id="empSearch" aria-label="Search employees" data-i18n-aria-label="hr-search-employees-placeholder" data-i18n-placeholder="hr-search-employees-placeholder">
+<select class="filter-select" id="empDeptFilter" aria-label="Department" data-i18n-aria-label="contacts-field-department">
 <option value="" data-i18n="hr-filter-all-departments">All Departments</option>
 <option value="engineering" data-i18n="hr-dept-engineering">Engineering</option>
 <option value="sales" data-i18n="dashboards-filter-sales">Sales</option>
@@ -61,13 +61,13 @@
 <option value="finance" data-i18n="dashboards-filter-finance">Finance</option>
 <option value="operations" data-i18n="dashboards-filter-operations">Operations</option>
 </select>
-<select class="filter-select" id="empStatusFilter">
+<select class="filter-select" id="empStatusFilter" aria-label="Status" data-i18n-aria-label="label-status">
 <option value="" data-i18n="admin-filter-all-status">All Status</option>
 <option value="active" data-i18n="label-active">Active</option>
 <option value="on_leave" data-i18n="hr-status-on-leave">On Leave</option>
 <option value="terminated" data-i18n="hr-status-terminated">Terminated</option>
 </select>
-<select class="filter-select" id="empLocationFilter">
+<select class="filter-select" id="empLocationFilter" aria-label="Location" data-i18n-aria-label="security-col-location">
 <option value="" data-i18n="hr-filter-all-locations">All locations</option>
 <option value="sao-paulo">São Paulo</option>
 <option value="rio">Rio de Janeiro</option>
@@ -75,35 +75,35 @@
 <option value="new-york">New York</option>
 </select>
 </div>
-<div class="employee-grid" id="employeeGrid"></div>
+<div class="employee-grid" id="employeeGrid" aria-live="polite"></div>
 <div class="modal-overlay" id="empModal">
-<div class="modal">
+<div class="modal" role="dialog" aria-labelledby="empModalTitle">
 <div class="modal-header">
-<h3 id="empModalTitle" data-i18n="hr-add-employee">Add Employee</h3>
-<button class="modal-close" id="closeEmpModal">&times;</button>
+<h3 id="empModalTitle" tabindex="-1" data-i18n="hr-add-employee">Add Employee</h3>
+<button class="modal-close" id="closeEmpModal" type="button" aria-label="Close" data-i18n-aria-label="action-close">&times;</button>
 </div>
 <form id="empForm">
 <div class="form-row">
 <div class="form-group">
-<label data-i18n="auth-first-name">First Name</label>
+<label for="empFirstName" data-i18n="auth-first-name">First Name</label>
 <input type="text" id="empFirstName" required>
 </div>
 <div class="form-group">
-<label data-i18n="auth-last-name">Last Name</label>
+<label for="empLastName" data-i18n="auth-last-name">Last Name</label>
 <input type="text" id="empLastName" required>
 </div>
 </div>
 <div class="form-group">
-<label data-i18n="attendant-channel-email">Email</label>
+<label for="empEmail" data-i18n="attendant-channel-email">Email</label>
 <input type="email" id="empEmail" required>
 </div>
 <div class="form-row">
 <div class="form-group">
-<label data-i18n="label-role">Role</label>
+<label for="empRole" data-i18n="label-role">Role</label>
 <input type="text" id="empRole" required>
 </div>
 <div class="form-group">
-<label data-i18n="contacts-field-department">Department</label>
+<label for="empDept" data-i18n="contacts-field-department">Department</label>
 <select id="empDept" required>
 <option value="engineering" data-i18n="hr-dept-engineering">Engineering</option>
 <option value="sales" data-i18n="dashboards-filter-sales">Sales</option>
@@ -116,12 +116,13 @@
 </div>
 <div class="form-row">
 <div class="form-group">
-<label data-i18n="hr-field-hire-date">Hire Date</label>
+<label for="empHireDate" data-i18n="hr-field-hire-date">Hire Date</label>
 <input type="date" id="empHireDate" required>
 </div>
 <div class="form-group">
-<label data-i18n="security-col-location">Location</label>
+<label for="empLocation" data-i18n="security-col-location">Location</label>
 <select id="empLocation">
+<option value="" data-i18n="label-none">None</option>
 <option value="sao-paulo">São Paulo</option>
 <option value="rio">Rio de Janeiro</option>
 <option value="remote" data-i18n="hr-location-remote">Remote</option>
@@ -131,23 +132,25 @@
 </div>
 <div class="form-row">
 <div class="form-group">
-<label data-i18n="admin-user-role-manager">Manager</label>
+<label for="empManager" data-i18n="admin-user-role-manager">Manager</label>
 <input type="text" id="empManager" data-i18n-placeholder="hr-manager-placeholder">
 </div>
 <div class="form-group">
-<label>Salary (R$)</label>
-<input type="number" id="empSalary" min="0" step="0.01">
+<label for="empSalary" data-i18n="hr-field-salary-brl">Salary (BRL)</label>
+<input type="number" id="empSalary" inputmode="decimal" autocomplete="off" min="0" max="999999999999.99" step="0.01">
 </div>
 </div>
 <div class="form-group">
-<label data-i18n="hr-field-employment-type">Employment type</label>
+<label for="empType" data-i18n="hr-field-employment-type">Employment type</label>
 <select id="empType">
+<option value="" data-i18n="label-none">None</option>
 <option value="full-time" data-i18n="hr-employment-full-time">Full time</option>
 <option value="part-time" data-i18n="hr-employment-part-time">Part time</option>
 <option value="contractor" data-i18n="hr-employment-contractor">Contractor</option>
 <option value="intern" data-i18n="hr-employment-intern">Intern</option>
 </select>
 </div>
+<p id="empFormStatus" role="status" aria-live="polite"></p>
 <div class="form-actions">
 <button type="button" class="btn-secondary" id="cancelEmpBtn" data-i18n="action-cancel">Cancel</button>
 <button type="submit" class="btn-primary" data-i18n="action-save">Save</button>
@@ -217,10 +220,12 @@
 <h2 id="hr-attendance-heading" data-i18n="hr-todays-attendance">Today's Attendance</h2>
 <div class="attendance-stats" id="attendanceStats"></div>
 </div>
+<div class="hr-table-scroll attendance-table-wrap" tabindex="0" role="region" aria-labelledby="hr-attendance-heading">
 <table class="data-table" id="attendanceTable" data-gb-table aria-labelledby="hr-attendance-heading">
 <thead><tr><th data-i18n="hr-col-employee">Employee</th><th data-i18n="contacts-field-department">Department</th><th data-i18n="hr-col-clock-in">Clock In</th><th data-i18n="hr-col-clock-out">Clock Out</th><th data-i18n="hr-col-hours" data-unit="hours">Hours</th><th data-i18n="label-status">Status</th></tr></thead>
 <tbody></tbody>
 </table>
+</div>
 <div class="section-header" style="margin-top:24px">
 <h2 data-i18n="hr-department-summary">Department Summary</h2>
 </div>
@@ -252,7 +257,7 @@
 <h2 id="hr-payroll-heading" data-i18n="hr-payroll-runs">Payroll runs</h2>
 <button class="btn-primary" id="runPayrollBtn" data-i18n="hr-run-payroll">Run payroll</button>
 </div>
-<div class="banking-table-wrap" style="padding:24px">
+<div class="hr-table-scroll" tabindex="0" role="region" aria-labelledby="hr-payroll-heading">
 <table class="data-table" data-gb-table aria-labelledby="hr-payroll-heading">
 <thead><tr><th data-i18n="hr-col-period">Period</th><th data-i18n="xrm-account-employees">Employees</th><th data-i18n="hr-col-gross" data-unit="BRL">Gross</th><th data-unit="BRL">Net</th><th data-i18n="hr-col-taxes" data-unit="BRL">Taxes</th><th data-i18n="label-status">Status</th><th data-i18n="billing-col-actions">Actions</th></tr></thead>
 <tbody id="payrollBody"></tbody>
@@ -263,7 +268,7 @@
 <div class="section-header">
 <h2 id="hr-benefits-heading" data-i18n="hr-benefits-enrollment">Benefits enrollment</h2>
 </div>
-<div class="banking-table-wrap" style="padding:24px">
+<div class="hr-table-scroll" tabindex="0" role="region" aria-labelledby="hr-benefits-heading">
 <table class="data-table" data-gb-table aria-labelledby="hr-benefits-heading">
 <thead><tr><th data-i18n="hr-col-plan">Plan</th><th data-i18n="sources-model-provider">Provider</th><th data-i18n="label-type">Type</th><th data-i18n="hr-col-enrolled">Enrolled</th><th data-i18n="hr-col-monthly-cost" data-unit="BRL">Monthly cost</th><th data-i18n="label-status">Status</th></tr></thead>
 <tbody id="benefitsBody"></tbody>
@@ -275,7 +280,7 @@
 <h2 id="hr-training-heading" data-i18n="hr-training-certifications">Training & certifications</h2>
 <button class="btn-primary" id="addCourseBtn" data-i18n="hr-add-course">+ Add course</button>
 </div>
-<div class="banking-table-wrap" style="padding:24px">
+<div class="hr-table-scroll" tabindex="0" role="region" aria-labelledby="hr-training-heading">
 <table class="data-table" data-gb-table aria-labelledby="hr-training-heading">
 <thead><tr><th data-i18n="hr-col-course">Course</th><th data-i18n="sources-model-provider">Provider</th><th data-i18n="hr-col-duration" data-unit="hours">Duration</th><th data-i18n="hr-col-assigned">Assigned</th><th data-i18n="learn-completed">Completed</th><th data-i18n="label-status">Status</th></tr></thead>
 <tbody id="trainingBody"></tbody>
@@ -300,11 +305,12 @@
 <div class="gb-state gb-state-error"><span class="gb-state-msg" data-i18n="app-service-unavailable">Service unavailable</span></div>
 <script src="/suite/js/data-table.js?v=1"></script>
 <script src="/suite/js/entity-chat.js?v=2"></script>
-<script src="/suite/hr/modules/01_state_utils.js?v=5"></script>
-<script src="/suite/hr/modules/02_employees_shell.js?v=3"></script>
+<script src="/suite/hr/modules/01_state_utils.js?v=6"></script>
+<script src="/suite/hr/modules/01_employee_form.js?v=2"></script>
+<script src="/suite/hr/modules/02_employees_shell.js?v=7"></script>
 <script src="/suite/hr/modules/03_tables.js?v=2"></script>
-<script src="/suite/hr/modules/04a_recruitment_modal.js?v=1"></script>
-<script src="/suite/hr/modules/04_recruitment.js?v=4"></script>
+<script src="/suite/hr/modules/04a_recruitment_modal.js?v=2"></script>
+<script src="/suite/hr/modules/04_recruitment.js?v=5"></script>
 <script src="/suite/hr/modules/04_recruitment_public.js?v=1"></script>
 <script src="/suite/hr/modules/04_candidates.js?v=4"></script>
 <script src="/suite/hr/modules/05_attendance_perf.js"></script>

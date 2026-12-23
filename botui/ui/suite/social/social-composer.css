@@ -187,11 +187,6 @@
     [data-gb-app="social"] .btn-new-post span{
         display: none;
     }
-    [data-gb-app="social"] .modal-content{
-        margin: var(--id-space-4);
-        max-height: calc(100vh - var(--id-space-8));
-        overflow-y: auto;
-    }
 }
 @media (prefers-reduced-motion: reduce){[data-gb-app="social"] *,[data-gb-app="social"] *::before,[data-gb-app="social"] *::after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important;scroll-behavior:auto!important}}
 
@@ -276,9 +271,54 @@
 
 /* #3686 — the publishing header, tabs and layout must follow the app window,
    not the browser viewport, so a 360px window keeps every control reachable. */
-[data-gb-app="social"] { container: social-content / inline-size; }
+[data-gb-app="social"] {
+  position: relative;
+  container: social-content / inline-size;
+  min-height: 0;
+  min-width: 0;
+}
+[data-gb-app="social"] .social-feed-window {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-height: 0;
+  min-width: 0;
+}
+[data-gb-app="social"] :is(.social-layout, .social-main) {
+  min-height: 0;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+[data-gb-app="social"] .social-tabs { min-width: 0; overflow-x: auto; }
+[data-gb-app="social"] :is(.social-tab, .btn-new-post) {
+  min-height: 44px;
+  flex-shrink: 0;
+  white-space: nowrap;
+}
+[data-gb-app="social"] .composer-input {
+  min-width: 0;
+  min-height: 44px;
+  text-align: start;
+  overflow-wrap: anywhere;
+}
+[data-gb-app="social"] .composer-input:focus-visible { box-shadow: var(--id-focus); }
+@container social-content (max-width: 1200px) {
+  [data-gb-app="social"] .social-layout { grid-template-columns: 220px minmax(0, 1fr); }
+  [data-gb-app="social"] .social-right-sidebar { display: none; }
+}
 @container social-content (max-width: 900px) {
+  [data-gb-app="social"] .social-feed-window {
+    display: block;
+    overflow-y: auto;
+    overscroll-behavior-y: contain;
+  }
   [data-gb-app="social"] .social-layout { grid-template-columns: minmax(0, 1fr); }
+  [data-gb-app="social"] :is(.social-layout, .social-main) { overflow: visible; }
+  [data-gb-app="social"] :is(.post-composer, .post-footer, .post-actions, .reactions) {
+    flex-wrap: wrap;
+    gap: var(--id-space-2);
+  }
+  [data-gb-app="social"] .composer-actions { flex-wrap: wrap; margin-inline-start: auto; }
   [data-gb-app="social"] .social-sidebar,
   [data-gb-app="social"] .social-right-sidebar { display: none; }
 }
@@ -300,14 +340,11 @@
   [data-gb-app="social"] .social-actions { width: 100%; }
   [data-gb-app="social"] .btn-new-post { width: 100%; justify-content: center; }
   [data-gb-app="social"] .btn-new-post span { display: inline; }
-  [data-gb-app="social"] .modal-content {
-    margin: var(--id-space-4);
-    max-height: calc(100vh - var(--id-space-8));
-    overflow-y: auto;
-  }
 }
 @container social-content (max-width: 520px) {
-  .social-inline { padding: var(--id-space-2); }
+  [data-gb-app="social"] .composer-actions { flex-basis: 100%; justify-content: end; }
+  [data-gb-app="social"] .social-layout { padding: var(--id-space-2); }
+  .social-inline { grid-template-columns: minmax(0, 1fr); padding: var(--id-space-2); }
   .social-inline-head { flex-direction: column; align-items: flex-start; gap: var(--id-space-1); }
   .social-inline-destination { flex-direction: column; gap: var(--id-space-2); width: 100%; }
   .social-inline-destination label { width: 100%; }
@@ -326,3 +363,59 @@
 .social-inline-receipt-item.is-error { border-color: var(--id-danger-line); background: var(--id-danger-soft); color: var(--id-danger-text); }
 .social-inline-retry { min-block-size: 44px; padding: var(--id-space-1) var(--id-space-3); border: 1px solid var(--id-line); border-radius: var(--id-radius-sm); background: var(--id-surface-solid); color: var(--id-ink); font: inherit; cursor: pointer; }
 .social-inline-retry:focus-visible { box-shadow: var(--id-focus); outline: none; }
+
+[data-gb-app="social"] #newPostModal {
+  position: absolute;
+  padding: var(--id-space-2);
+  box-sizing: border-box;
+}
+[data-gb-app="social"] #newPostModal .modal-content {
+  box-sizing: border-box;
+  margin: 0;
+  min-width: 0;
+  max-height: 100%;
+  overflow-y: auto;
+  overscroll-behavior-y: contain;
+  overflow-wrap: anywhere;
+}
+[data-gb-app="social"] #newPostModal :is(input, textarea, select, .attachment-chip, .author-info) {
+  box-sizing: border-box;
+  min-width: 0;
+  max-width: 100%;
+}
+[data-gb-app="social"] #newPostModal :is(.modal-footer, .post-tools, .post-publish-actions) {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  min-width: 0;
+  gap: var(--id-space-2);
+}
+[data-gb-app="social"] .post-publish-actions {
+  flex: 1 1 18rem;
+  justify-content: flex-end;
+}
+[data-gb-app="social"] .schedule-input {
+  flex: 1 1 12rem;
+  padding: var(--id-space-1) var(--id-space-2);
+  border: 1px solid var(--id-line);
+  border-radius: var(--id-radius-sm);
+  background: var(--gb-field);
+  color: var(--id-ink);
+  font-size: var(--id-text-sm);
+}
+[data-gb-app="social"] #newPostModal :is(.schedule-input, .btn-post, select) {
+  min-height: 44px;
+}
+@container social-content (max-width: 420px) {
+  [data-gb-app="social"] #newPostModal :is(.schedule-input, .btn-post) { flex-basis: 100%; }
+}
+
+[data-gb-app="social"] .post-limit {
+  margin: var(--id-space-2) var(--id-space-4);
+  padding: var(--id-space-3);
+  background: var(--id-fill);
+  border-inline-start: 3px solid var(--id-accent);
+  color: var(--id-ink);
+  font-size: var(--id-text-sm);
+  line-height: 1.5;
+}

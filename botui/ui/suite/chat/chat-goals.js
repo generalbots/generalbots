@@ -103,22 +103,14 @@
     // ── #3228 — draft marker + consent card ────────────────────────────────
     function authHeaders(extra) {
         var headers = extra || {};
-        // The Goals API needs the tenant JWT. The shell's suite token
-        // (`gb_…`) is rejected with "missing tenant claims", so prefer the
-        // readable management cookie and only then fall back to the helpers.
-        try {
-            var match = String(document.cookie || "").match(/(?:^|;\s*)management_token=([^;]+)/);
-            if (match && match[1]) {
-                headers.Authorization = "Bearer " + decodeURIComponent(match[1]);
-                return headers;
-            }
-        } catch (error) {   }
-        try {
-            var token = (typeof window.getChatAccessToken === "function" && window.getChatAccessToken()) ||
-                (window.GBSecurity && window.GBSecurity.getToken && window.GBSecurity.getToken()) ||
-                sessionStorage.getItem("gb-access-token") || "";
-            if (token) headers.Authorization = "Bearer " + token;
-        } catch (error) {   }
+        // Goals prefers a tenant JWT over the suite token on legacy hosts.
+        var tenant = window.GBSecurity?.getManagementToken?.();
+        if (tenant) headers.Authorization = "Bearer " + tenant;
+        if (window.GBSecurity?.buildAuthHeaders) {
+            return window.GBSecurity.buildAuthHeaders(headers);
+        }
+        var token = tenant || window.getChatAccessToken?.() || window.GBSecurity?.getToken?.();
+        if (token) headers.Authorization = "Bearer " + token;
         return headers;
     }
     function decodeBase64Utf8(raw) {

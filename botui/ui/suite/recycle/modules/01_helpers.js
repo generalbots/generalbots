@@ -62,9 +62,19 @@
     return parts[parts.length - 1] || path;
   }
 
-  function setStatus(text, actions) {
+  // Preserve the live Cancel button through ticks of the same operation.
+  // A new operation must install fresh actions, even if the labels match.
+  var statusOwner = new WeakMap();
+
+  function setStatus(text, actions, operation) {
     var region = document.getElementById("recycleStatus");
     if (!region) return;
+    if (operation && statusOwner.get(region) === operation && region.firstElementChild) {
+      region.firstElementChild.textContent = text;
+      return;
+    }
+    var restoreFocus = region.contains(document.activeElement);
+    statusOwner.set(region, operation);
     region.hidden = false;
     region.textContent = "";
     var label = document.createElement("span");
@@ -79,11 +89,16 @@
       button.addEventListener("click", action.run);
       region.appendChild(button);
     });
+    if (operation || restoreFocus) {
+      var first = region.querySelector("button");
+      if (first) first.focus();
+    }
   }
 
   function hideStatus() {
     var region = document.getElementById("recycleStatus");
     if (!region) return;
+    statusOwner.delete(region);
     region.hidden = true;
     region.textContent = "";
   }
@@ -110,7 +125,34 @@
     });
   }
 
+  async function fetchPreviews(ids, cache) {
+    if (!ids.length) return;
+    try {
+      var requested = new Set(ids);
+      var rows = await postJson("/api/files/trash/preview", { ids: ids });
+      if (!Array.isArray(rows)) return;
+      rows.forEach(function (row) {
+        if (row && requested.has(row.id)) cache[row.id] = row;
+      });
+    } catch (err) {
+      console.debug("[recycle] restore preview unavailable", err);
+    }
+  }
+
+  async function listTrash() {
+    var response = await fetch("/api/files/trash?scope=user&_=" + Date.now(), {
+      headers: { Accept: "application/json" },
+      credentials: "same-origin",
+      cache: "no-store",
+      redirect: "error"
+    });
+    if (!response.ok) throw new Error("HTTP " + response.status);
+    return response.json();
+  }
+
   window.GBRecycleHelpers = {
+    fetchPreviews: fetchPreviews,
+    listTrash: listTrash,
     t: t,
     escapeHtml: escapeHtml,
     escapeAttr: escapeAttr,

@@ -140,9 +140,14 @@ fn chat_media_inputs_offline_contract() {
         assert!(false, "voice privacy");
         return;
     };
-    assert!(f.doc.text_content(privacy).to_ascii_lowercase().contains("nothing is sent"));
-    f.remove_storage("gb-intake-consent-mic");
+    let note = f.doc.text_content(privacy);
+    assert!(note.contains("until you press Send") && note.contains("automatically"));
+    assert_eq!(f.get_storage("gb-intake-consent-mic"), Some("allowed"));
     f.duplex_btn_click();
+    assert!(!f.doc.nodes[voice_consent].hidden, "dictation approval never starts streaming");
+    assert!(f.doc.text_content(f.doc.one_id("gbVoiceConsentDetail")).contains("stream to the server"));
+    let shipped = suite("chat/modules/79b_voice_settings.js");
+    assert!(shipped.contains("gb-intake-live-detail") && shipped.contains("if (action === startDictation) rememberMic()"));
     assert!(!f.duplex, "continuous voice does not start before consent");
     f.voice_allow_click();
     assert!(f.duplex, "Allow starts continuous voice");
@@ -184,6 +189,13 @@ fn dictation_and_camera_stage_attachments_and_release_devices() {
     require_absent(&camera, r#"window\.sendMessage\s*\(\s*""\s*\)"#, "camera no longer sends on capture");
     require_match(&camera, r#"dispatchEvent\(new Event\("change""#, "camera stages the photo");
     require_match(&camera, r"chat-camera-attached", "camera tells person to review and Send");
+    for event in ["gb:auth:logout", "gb:session:cleared", "gb-chat-session-changed",
+                  "gb-tab-focused", "gb-window-close", "gb-bot-changed"] {
+        assert!(voice.contains(event) && camera.contains(event), "release devices on {event}");
+    }
+    require_match(&voice, r"request !== requestSeq", "reject late microphone permission");
+    require_match(&camera, r"captureSeq !== requestSeq", "reject stale JPEG encoding");
+    require_match(&camera, r"pickerSeq === requestSeq", "bind system picker to current chat");
     require_match(&camera, r#"addEventListener\("visibilitychange""#, "camera watches visibility");
     assert!(
         crate::batch_38::support::matches(&camera, r"getTracks\(\)\.forEach")

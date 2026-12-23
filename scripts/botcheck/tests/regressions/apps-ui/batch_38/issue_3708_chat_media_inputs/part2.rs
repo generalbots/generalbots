@@ -84,9 +84,10 @@ impl Fixture {
 
         let privacy = doc.create_element("div");
         doc.set_class_name(privacy, "gb-voice-settings-privacy");
+        doc.set_id(privacy, "gbVoicePrivacy");
         doc.set_text(
             privacy,
-            "Microphone access starts only after you choose. A recording is attached to your draft; nothing is sent until you press Send.",
+            "Voice messages stay in your draft until you press Send. Live voice streams microphone audio and sends transcribed messages automatically.",
         );
         doc.append_child(panel, privacy);
 
@@ -142,7 +143,12 @@ impl Fixture {
                 self.doc.set_text(title, "Allow microphone access?");
             }
             if let Some(detail) = self.doc.by_id("gbVoiceConsentDetail") {
-                self.doc.set_text(detail, "Chat needs your microphone to record a voice message.");
+                let text = if matches!(self.pending, Some(Pending::Duplex)) {
+                    "Start live voice? Microphone audio will stream to the server and transcribed messages will be sent automatically until you stop."
+                } else {
+                    "Chat needs your microphone to record a voice message."
+                };
+                self.doc.set_text(detail, text);
             }
             self.doc.set_hidden(consent, false);
             if let Some(allow) = self.doc.query(consent, "[data-gb-voice-allow]") {
@@ -253,17 +259,17 @@ impl Fixture {
         self.doc.focus(btn);
         self.doc.click_node(btn);
         self.voice_open();
-        if !self.mic_allowed() {
+        if !self.duplex {
             self.show_voice_consent(Pending::Duplex);
         }
     }
 
     pub(super) fn voice_allow_click(&mut self) {
-        self.remember_mic();
         let action = self.pending;
         self.hide_voice_consent();
         match action {
             Some(Pending::Dictation) => {
+                self.remember_mic();
                 self.recording = true;
                 self.voice_started += 1;
                 self.voice_sync();

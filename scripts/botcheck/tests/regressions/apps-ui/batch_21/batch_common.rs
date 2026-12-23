@@ -9,7 +9,6 @@
 //!   * assistant-drive-stub-dom.js
 //!   * chat-conv-stub-dom.js
 //!   * chat-parity-stub-dom.js
-//!   * fixtures/mpp/build_fixtures.js
 //!   * gb_open_offline.js
 //!   * issue_3327_offline.js
 

@@ -13,3 +13,6 @@ hr-payroll-note = 이번 달 재직자 수를 저장합니다. 급여를 계산�
 hr-cycle-name = 주기 이름
 hr-start-date = 시작일
 hr-end-date = 종료일
+hr-field-salary-brl = 급여 (BRL)
+hr-terminate-employee = 고용 종료
+hr-confirm-termination = 이 직원의 고용을 종료하시겠습니까?

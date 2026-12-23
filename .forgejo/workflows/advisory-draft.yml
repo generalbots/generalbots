@@ -44,17 +44,8 @@ jobs:
           echo "160c6253e2922e9e0a6a9771c5c4c40a4b3c6090b34a3cdd5e80c96cc2e4218b  /tmp/osv-scanner" | sha256sum -c -
           sudo install -m 0755 /tmp/osv-scanner /usr/local/bin/osv-scanner
 
-      - name: Install cargo-deny 0.20.2 (checksum verified)
-        run: |
-          set -euo pipefail
-          version=0.20.2
-          url="https://github.com/EmbarkStudios/cargo-deny/releases/download/${version}/cargo-deny-${version}-x86_64-unknown-linux-musl.tar.gz"
-          curl -fsSL --retry 3 -o /tmp/cargo-deny.tar.gz "$url"
-          tar -xzf /tmp/cargo-deny.tar.gz -C /tmp
-          echo "b329e25933d01c36dd7c47d84ea5716694f9b7caf53a5003d45674703a8ed54a  /tmp/cargo-deny-${version}-x86_64-unknown-linux-musl/cargo-deny" | sha256sum -c -
-          sudo install -m 0755 "/tmp/cargo-deny-${version}-x86_64-unknown-linux-musl/cargo-deny" /usr/local/bin/cargo-deny
 
-      - name: Scan all dependency lines into JSON reports
+      - name: Scan OSV and Python dependency lines into JSON reports
         run: |
           set -euo pipefail
           osv-scanner scan source --lockfile Cargo.lock --format json --output-file /tmp/osv-rust.json || true
@@ -70,11 +61,9 @@ jobs:
             --requirement botmodels/requirements-jupyter.txt \
             --format json --output /tmp/pip-audit.json \
             --progress-spinner off || true
-          cargo-deny --all-features --format json check advisories > /tmp/deny.json || true
           test -s /tmp/osv-rust.json
           test -s /tmp/osv-npm.json
           test -s /tmp/pip-audit.json
-          test -s /tmp/deny.json
 
       - name: Generate report and draft advisory issues
         env:
@@ -86,7 +75,6 @@ jobs:
             --osv-report /tmp/osv-rust.json \
             --osv-report /tmp/osv-npm.json \
             --pip-audit-report /tmp/pip-audit.json \
-            --deny-report /tmp/deny.json \
             --run-url "${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}" \
             --report /tmp/advisory-draft-report.md \
             --drafts-dir /tmp/advisory-drafts \

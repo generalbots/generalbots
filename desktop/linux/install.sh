@@ -203,7 +203,10 @@ while IFS=$'\t' read -r app_id title route category; do
     echo "refusing unsafe app id: $app_id" >&2
     exit 1
   fi
-  route_path="$TARGET/ui${route}"
+  # Routes are URL paths and may carry cache-busting query strings or fragments;
+  # only the file path part is checked against the installed UI tree.
+  route_file="${route%%[?#]*}"
+  route_path="$TARGET/ui${route_file}"
   if [ ! -f "$route_path" ]; then
     echo "missing route for $app_id: $route" >&2
     exit 1

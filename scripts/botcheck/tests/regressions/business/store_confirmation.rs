@@ -79,7 +79,7 @@ fn store_requires_affirmative_ack_for_selected_app() {
     contains(&handler, "\"ok\": true", "mounted install response affirms ok");
     contains(
         &handler,
-        "\"app_id\": app.id",
+        "\"app_id\": a.id",
         "mounted install response echoes the selected id",
     );
 }

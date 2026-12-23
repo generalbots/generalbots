@@ -103,8 +103,8 @@ window.CampStudio.media = {
 
   regenerate(url) {
     var self = this;
-    GBModal.prompt(campaignsT("campaigns-image-regenerate-prompt",
-      "New prompt for this image (regenerate)?"), "", function (instruction) {
+    campaignsPrompt(campaignsT("campaigns-image-regenerate-prompt",
+      "New prompt for this image (regenerate)?"), "").then(function (instruction) {
     if (!instruction) return;
     var channel = self.currentChannel();
     var status = document.getElementById("studio-img-status");

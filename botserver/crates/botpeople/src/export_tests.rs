@@ -33,6 +33,8 @@ fn sample() -> DirectoryContact {
 
 #[test]
 fn csv_field_quotes_comma_quote_and_newline() {
+    assert_eq!(csv_field("+551234"), "\"'+551234\"");
+    assert_eq!(csv_field(" =1,2"), "\"' =1,2\"");
     assert_eq!(csv_field("plain"), "\"plain\"");
     assert_eq!(csv_field("a,b"), "\"a,b\"");
     assert_eq!(csv_field("say \"hi\""), "\"say \"\"hi\"\"\"");

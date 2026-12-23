@@ -8,24 +8,8 @@
 
   function authHeaders(extra) {
     var headers = Object.assign({}, extra || {});
-    var token = "";
-    try {
-      if (typeof window.getGBAccessToken === "function") token = window.getGBAccessToken() || "";
-    } catch (e) { window.gbLogError ? gbLogError(e, "authHeaders") : console.error("authHeaders", e); }
-    if (!token) {
-      try { if (window.GBSecurity && typeof window.GBSecurity.getToken === "function") token = window.GBSecurity.getToken() || ""; }
-      catch (e) { window.gbLogError ? gbLogError(e, "authHeaders") : console.error("authHeaders", e); }
-    }
-    if (!token) {
-      try {
-        token =
-          window.localStorage.getItem("gb-access-token") ||
-          window.sessionStorage.getItem("gb-access-token") ||
-          window.localStorage.getItem("gb_token") ||
-          window.sessionStorage.getItem("gb_token") ||
-          "";
-      } catch (e) { window.gbLogError ? gbLogError(e, "authHeaders") : console.error("authHeaders", e); }
-    }
+    if (window.GBSecurity?.buildAuthHeaders) return window.GBSecurity.buildAuthHeaders(headers);
+    var token = window.getChatAccessToken?.() || window.getGBAccessToken?.();
     if (token) headers.Authorization = "Bearer " + token;
     return headers;
   }

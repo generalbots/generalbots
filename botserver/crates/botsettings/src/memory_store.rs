@@ -187,6 +187,48 @@ pub fn save(
     .map_err(|error| error.to_string())
 }
 
+/// Edit the exact row shown in Settings. A single statement keeps the old
+/// row intact if the target scope already has an entry with this key.
+pub fn edit_one(
+    conn: &mut PgConnection,
+    user_id: Uuid,
+    previous_bot: Option<Uuid>,
+    bot_id: Option<Uuid>,
+    key: &str,
+    value: &str,
+) -> Result<bool, String> {
+    let sealed = seal_with(&load_master_encryption_key(), user_id, value)?;
+    diesel::sql_query(
+        "UPDATE chat_preferences SET memory_value = $4, bot_id = $5, updated_at = NOW() \
+         WHERE user_id = $1 AND memory_key = $2 AND bot_id IS NOT DISTINCT FROM $3::uuid",
+    )
+    .bind::<SqlUuid, _>(user_id)
+    .bind::<Text, _>(key)
+    .bind::<Nullable<SqlUuid>, _>(previous_bot)
+    .bind::<Text, _>(&sealed)
+    .bind::<Nullable<SqlUuid>, _>(bot_id)
+    .execute(conn)
+    .map(|count| count == 1)
+    .map_err(|error| error.to_string())
+}
+
+/// Forget one distinct item. An absent bot identifies the global record only.
+pub fn delete_one(
+    conn: &mut PgConnection,
+    user_id: Uuid,
+    bot_id: Option<Uuid>,
+    key: &str,
+) -> QueryResult<usize> {
+    diesel::sql_query(
+        "DELETE FROM chat_preferences WHERE user_id = $1 AND memory_key = $2 \
+         AND bot_id IS NOT DISTINCT FROM $3::uuid",
+    )
+    .bind::<SqlUuid, _>(user_id)
+    .bind::<Text, _>(key)
+    .bind::<Nullable<SqlUuid>, _>(bot_id)
+    .execute(conn)
+}
+
 /// Deletes the person's rows with these keys. With `bot_id`, only that bot's
 /// rows and the rows that apply to every bot.
 pub fn delete_keys(

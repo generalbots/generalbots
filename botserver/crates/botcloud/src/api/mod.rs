@@ -157,6 +157,9 @@ async fn cloud_jwt_middleware(
 // private before the split, so they are re-exported at crate visibility.
 mod api_tests;
 mod api_types;
+mod auth_providers;
+mod auth_providers_common;
+mod auth_providers_lifecycle;
 mod cloud_cookie_auth;
 pub(crate) use cloud_cookie_auth::{bearer_or_cookie_token, bridge_token_for_session};
 mod billing_api;
@@ -165,8 +168,8 @@ mod branches;
 mod byok;
 mod catalog;
 mod checkout;
-pub(crate) mod checkout_binding;
 mod checkout_order_binding;
+pub(crate) mod checkout_binding;
 mod checkout_success;
 mod commercial_records;
 mod helpers;
@@ -198,6 +201,8 @@ mod signup_resume;
 mod workspaces_api;
 
 pub use api_types::*;
+pub(crate) use auth_providers::*;
+pub(crate) use auth_providers_lifecycle::*;
 pub use billing_api::*;
 pub use branches::*;
 pub use jwt_api::*;
@@ -226,6 +231,7 @@ pub fn configure_cloud_api_routes(config: SaasConfig) -> Router<Arc<SaasService>
         // Auth
         .route("/api/cloud/auth/login", post(handle_login))
         .route("/api/cloud/auth/signup", post(handle_signup))
+        .route("/api/cloud/auth/providers", get(discover_auth_providers))
         // Checkout / Plans
         .route("/api/cloud/checkout", post(handle_checkout))
         .route("/api/cloud/checkout/success", get(checkout_success))
@@ -344,6 +350,33 @@ pub fn configure_cloud_api_routes(config: SaasConfig) -> Router<Arc<SaasService>
         .route("/api/cloud/tenant/settings/oauth/google/callback", get(handle_google_oauth_callback))
         // Admin
         .route("/api/cloud/admin/server-capacity", get(get_server_capacity))
+        .route("/api/cloud/admin/auth-providers", get(list_auth_providers))
+        .route(
+            "/api/cloud/admin/auth-providers/:provider",
+            get(get_auth_provider)
+                .put(upsert_auth_provider)
+                .post(upsert_auth_provider),
+        )
+        .route(
+            "/api/cloud/admin/auth-providers/:provider/enable",
+            post(enable_auth_provider),
+        )
+        .route(
+            "/api/cloud/admin/auth-providers/:provider/disable",
+            post(disable_auth_provider),
+        )
+        .route(
+            "/api/cloud/admin/auth-providers/:provider/secret",
+            post(rotate_auth_provider_secret).put(rotate_auth_provider_secret),
+        )
+        .route(
+            "/api/cloud/admin/auth-providers/:provider/secret/rotate",
+            post(rotate_auth_provider_secret),
+        )
+        .route(
+            "/api/cloud/admin/auth-providers/:provider/test",
+            post(test_auth_provider),
+        )
         .route("/api/cloud/admin/saas-providers", get(list_saas_providers).post(create_saas_provider))
         .route("/api/cloud/admin/saas-providers/search", get(search_saas_providers))
         .route("/api/cloud/admin/saas-providers/eligible-organizations", get(eligible_saas_provider_organizations))

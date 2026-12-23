@@ -1189,6 +1189,7 @@ tasks-deadline-blocked-by = Заблокировано задачей { $task } 
 tasks-deadline-actor-owner = Ответственный за задачу
 tasks-deadline-actor-lead = Назначенный руководитель
 tasks-deadline-actor-blocker = Ответственный за блокирующую задачу
+tasks-deadline-actor-blocker-owner = Ответственный за блокирующую задачу
 tasks-deadline-actor-reviewer = Проверяющий
 tasks-deadline-actor-unassigned = Никто не назначен
 tasks-deadline-action-acknowledge = Подтвердить получение

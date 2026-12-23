@@ -18,6 +18,7 @@
 .telemetry-compare-btn[hidden],
 .telemetry-compare[hidden] { display: none !important; }
 .telemetry-compare {
+  container: telemetry-compare / inline-size;
   display: flex;
   flex-direction: column;
   gap: var(--id-space-2);
@@ -69,10 +70,11 @@
   font-size: var(--text-2xs);
 }
 .telemetry-compare-row[data-compare-state="unavailable"] [data-compare-change] { color: var(--id-muted); }
-@media (max-width: 520px) {
+@container telemetry-compare (max-width: 520px) {
   .telemetry-compare-row {
     grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
   }
   .telemetry-compare-label { grid-column: 1 / -1; }
+  .telemetry-compare-cell:has([data-compare-change]) { grid-column: 1 / -1; }
   .telemetry-compare-cell { white-space: normal; overflow-wrap: anywhere; }
 }

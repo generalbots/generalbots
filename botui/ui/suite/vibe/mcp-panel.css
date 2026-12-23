@@ -73,12 +73,14 @@
 .status-unavailable { background-color: var(--id-danger-icon, var(--id-warn)); }
 .status-stale { background-color: var(--id-warn); }
 
+.mcp-panel-run,
 .mcp-panel-bot {
     min-height: 18px;
     font-size: var(--text-2xs);
     color: var(--text-muted);
     overflow-wrap: anywhere;
 }
+.mcp-panel-run:empty,
 .mcp-panel-bot:empty { display: none; }
 .mcp-panel-status {
     min-height: 18px;

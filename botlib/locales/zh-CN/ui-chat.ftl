@@ -631,3 +631,17 @@ chat-controls-tools-section = 更多工具
 # Chat header / app chrome (#3987)
 chat-conversation-untitled = 无标题对话
 chat-conversation-active = 当前对话：{ $title }
+chat-parity-where-browser = 浏览器插件 · 免费 AI
+chat-parity-sub-browser = 已配对的浏览器插件
+chat-parity-browser-title = 浏览器插件 · 免费 AI
+chat-parity-browser-desc = 浏览器插件连接您的免费提供商；凭据保留在浏览器中，提示仅发送到您选择的提供商。
+chat-parity-browser-connected = 浏览器插件已连接。
+chat-parity-browser-unpaired = 此账户未连接浏览器插件。
+chat-parity-browser-connect = 打开 设置 → AI 账户
+chat-parity-browser-no-models = 浏览器插件未宣布任何已启用的提供商或模型。
+chat-parity-browser-use = 在聊天中使用
+chat-parity-browser-used = 聊天现在使用浏览器插件模型 {model}。
+chat-parity-browser-error = 无法检查浏览器插件：{error}
+chat-parity-browser-auto = 自动（插件选择）
+chat-parity-need-browser = 已配对并启用了提供商的 General Bots 浏览器插件
+chat-parity-go-browser = 发送到浏览器插件中启用的提供商

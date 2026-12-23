@@ -28,7 +28,7 @@
 
         function showContact(id) {
             id = String(id);
-            const contact = state.contacts.concat(state.directory || [], state.directoryAll || [],
+            const contact = state.contacts.concat(state.recentContacts || [], state.directory || [], state.directoryAll || [],
                 state.secondaryDirectoryAll || []).find((entry) => entry.id === id);
             if (!contact) return;
             state.currentContact = contact;

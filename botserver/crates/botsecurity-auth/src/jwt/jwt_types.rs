@@ -78,7 +78,7 @@ impl TokenType {
     }
 }
 
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Clone, Serialize, Deserialize)]
 pub struct Claims {
     pub sub: String,
     pub iss: String,
@@ -107,6 +107,16 @@ pub struct Claims {
     pub branch_id: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub device_id: Option<String>,
+}
+
+impl std::fmt::Debug for Claims {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("Claims")
+            .field("exp", &self.exp)
+            .field("iat", &self.iat)
+            .field("nbf", &self.nbf)
+            .finish_non_exhaustive()
+    }
 }
 
 impl Claims {
@@ -208,7 +218,7 @@ impl Claims {
     }
 }
 
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Clone, Serialize, Deserialize)]
 pub struct TokenPair {
     pub access_token: String,
     pub refresh_token: String,
@@ -221,13 +231,35 @@ pub struct TokenPair {
     pub scope: Option<String>,
 }
 
-#[derive(Debug, Clone)]
+impl std::fmt::Debug for TokenPair {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("TokenPair")
+            .field("expires_in", &self.expires_in)
+            .field("refresh_expires_in", &self.refresh_expires_in)
+            .finish_non_exhaustive()
+    }
+}
+
+#[derive(Clone)]
 pub enum JwtKey {
     Symmetric(Vec<u8>),
     RsaPrivate(Vec<u8>),
     RsaPublic(Vec<u8>),
     EcPrivate(Vec<u8>),
     EcPublic(Vec<u8>),
+}
+
+impl std::fmt::Debug for JwtKey {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let kind = match self {
+            Self::Symmetric(_) => "Symmetric",
+            Self::RsaPrivate(_) => "RsaPrivate",
+            Self::RsaPublic(_) => "RsaPublic",
+            Self::EcPrivate(_) => "EcPrivate",
+            Self::EcPublic(_) => "EcPublic",
+        };
+        write!(f, "JwtKey::{kind}([REDACTED])")
+    }
 }
 
 impl JwtKey {
@@ -264,5 +296,55 @@ impl std::fmt::Debug for JwtManager {
         f.debug_struct("JwtManager")
             .field("config", &self.config)
             .finish()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn test_debug_omits_credentials_and_claim_identifiers() -> Result<()> {
+        let claims = Claims::new(
+            Uuid::new_v4(),
+            "issuer",
+            "audience",
+            TokenType::Access,
+            Utc::now(),
+        )?
+        .with_session_id("fixture-session".into())
+        .with_email("fixture@example.invalid".into());
+        let pair = TokenPair {
+            access_token: "fixture-access".into(),
+            refresh_token: "fixture-refresh".into(),
+            token_type: "Bearer".into(),
+            expires_in: 60,
+            refresh_expires_in: 120,
+            id_token: Some("fixture-id".into()),
+            scope: None,
+        };
+        let debug = format!("{claims:?} {pair:#?}");
+        assert!(!debug.contains("fixture"));
+        assert!(!debug.contains(&claims.jti));
+        assert!(debug.contains("expires_in"));
+        assert_eq!(
+            serde_json::to_value(&pair)?["access_token"],
+            "fixture-access"
+        );
+        Ok(())
+    }
+
+    #[test]
+    fn test_debug_omits_key_bytes() {
+        for key in [
+            JwtKey::Symmetric(vec![123]),
+            JwtKey::RsaPrivate(vec![123]),
+            JwtKey::RsaPublic(vec![123]),
+            JwtKey::EcPrivate(vec![123]),
+            JwtKey::EcPublic(vec![123]),
+        ] {
+            assert!(!format!("{key:?}").contains("123"));
+            assert!(format!("{key:#?}").contains("[REDACTED]"));
+        }
     }
 }

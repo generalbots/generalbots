@@ -48,8 +48,7 @@
     announce(record);
     if (A.revision) A.revision.load(record);
     if (A.review) A.review.load(record, restored ? { restored: true } : undefined);
-    var opened = focusId && document.querySelector('[data-action="view"][data-id="' + focusId + '"]');
-    if (opened) opened.focus({ preventScroll: true });
+    if (focusId) A.render.focusSelection(focusId);
     return record;
   }
 
@@ -424,7 +423,11 @@
   }
 
   function bind() {
-    document.addEventListener("click", onClick);
+    // Other desktop windows use the same data-action names, including edit.
+    var root = document.querySelector('[data-gb-app="approvals"]');
+    if (!root || root.dataset.approvalsBound) return;
+    root.dataset.approvalsBound = "1";
+    root.addEventListener("click", onClick);
     var form = document.getElementById("apprForm");
     if (form) form.addEventListener("submit", create);
     var delegateForm = document.getElementById("apprDelegateForm");

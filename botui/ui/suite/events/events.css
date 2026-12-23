@@ -1,5 +1,11 @@
 /* Issue #2503 — Office event stream admin surface. */
-.events-app {
+.gb-app.events-app {
+  container: events / inline-size;
+  display: block;
+  min-height: 0;
+  min-width: 0;
+  overscroll-behavior-y: contain;
+  overflow-wrap: anywhere;
   padding: 18px 20px 28px;
   color: var(--text, var(--id-ink));
   font-size: var(--id-text-sm);
@@ -8,6 +14,7 @@
   box-sizing: border-box;
 }
 .events-header {
+  flex-wrap: wrap;
   display: flex;
   align-items: baseline;
   justify-content: space-between;
@@ -22,6 +29,7 @@
 .events-schema { color: var(--id-accent-text); font-family: var(--id-font-mono); font-size: var(--id-text-xs); }
 .events-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr)); gap: 16px; }
 .events-panel {
+  min-width: 0;
   background: var(--surface, color-mix(in srgb, var(--id-surface-solid) 3%, transparent));
   border: 1px solid var(--border, var(--id-line));
   border-radius: var(--id-radius-sm);
@@ -30,15 +38,27 @@
 }
 .events-panel-title { margin: 0 0 6px; font-size: var(--id-text-md); font-weight: 600; }
 .events-panel-desc { margin: 0 0 12px; color: var(--id-muted); line-height: 1.5; }
-.events-table-wrap { overflow-x: auto; }
+.events-table-wrap {
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  max-width: 100%;
+}
+.events-table-wrap:focus-visible { box-shadow: var(--id-focus); outline: none; }
+.events-table:has(td:not([colspan])) { min-width: 32rem; table-layout: fixed; }
+.events-table th:nth-child(-n+2) { width: 30%; }
+.events-table td[role="status"] { font-family: inherit; line-height: 1.5; }
+.events-table :is(th, td) { overflow-wrap: anywhere; }
 .events-table { width: 100%; border-collapse: collapse; font-size: var(--id-text-xs); }
 .events-table th, .events-table td {
   text-align: left; padding: 7px 8px; border-bottom: 1px solid var(--border, var(--id-line));
 }
 .events-table th { color: var(--id-muted); font-weight: 600; }
-.events-table td { font-family: var(--id-font-mono); word-break: break-all; }
+.events-table td { font-family: var(--id-font-mono); }
 .events-actions { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin-top: 12px; }
 .events-btn {
+  max-width: 100%;
+  min-height: 44px;
+  white-space: normal;
   display: inline-flex; align-items: center; gap: 6px;
   border: 1px solid var(--border, var(--id-line)); border-radius: var(--id-radius-sm);
   padding: 7px 12px; cursor: pointer; font: inherit;
@@ -75,7 +95,10 @@
 .events-stream-status[hidden] { display: none; }
 .events-filter-label { color: var(--id-muted); font-size: var(--id-text-xs); }
 .events-filter {
-  min-width: 160px;
+  box-sizing: border-box;
+  max-width: 100%;
+  min-height: 44px;
+  min-width: min(100%, 10rem);
   padding: 6px 8px;
   border: 1px solid var(--border, var(--id-line));
   border-radius: var(--id-radius-sm);
@@ -121,6 +144,8 @@
 .events-group-ref { font-family: var(--id-font-mono); font-size: var(--text-2xs); color: var(--id-accent-text); word-break: break-all; }
 .events-group-events { list-style: none; margin: 0; padding: 0; }
 .events-event-open {
+  min-height: 44px;
+  box-sizing: border-box;
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(0, 0.9fr);
   gap: 8px;
@@ -196,3 +221,17 @@
 .gb-window-narrow .events-panel { padding: 12px; }
 .gb-window-narrow .events-catalog-list { columns: 1; }
 
+
+@container events (max-width: 48rem) {
+  .events-stream-grid { grid-template-columns: minmax(0, 1fr); }
+  .events-event-open { grid-template-columns: minmax(0, 1fr); gap: var(--id-space-1); }
+  .events-group-head { flex-wrap: wrap; }
+  .events-catalog-list { columns: 1; }
+  .events-timeline { max-height: 18rem; }
+}
+@container events (max-width: 30rem) {
+  .events-filter { flex: 1 1 100%; }
+  .events-inspector-facts { grid-template-columns: minmax(0, 1fr); }
+  .events-inspector-facts dd { margin-bottom: var(--id-space-2); word-break: normal; }
+  .events-panel { padding: var(--id-space-3); }
+}

@@ -3,8 +3,13 @@ use super::*;
 impl Session {
     pub fn new(user_id: Uuid, config: &SessionConfig) -> Self {
         let now = Utc::now();
-        let idle_duration = Duration::minutes(config.idle_timeout_minutes);
-        let absolute_duration = Duration::hours(config.absolute_timeout_hours);
+        // Invalid timeouts expire immediately, without overflowing chrono.
+        let expires_at = Duration::try_minutes(config.idle_timeout_minutes)
+            .and_then(|duration| now.checked_add_signed(duration))
+            .unwrap_or(now);
+        let absolute_expires_at = Duration::try_hours(config.absolute_timeout_hours)
+            .and_then(|duration| now.checked_add_signed(duration))
+            .unwrap_or(now);
 
         Self {
             id: generate_session_id(config.session_id_length),
@@ -12,8 +17,8 @@ impl Session {
             status: SessionStatus::Active,
             created_at: now,
             last_accessed_at: now,
-            expires_at: now + idle_duration,
-            absolute_expires_at: now + absolute_duration,
+            expires_at,
+            absolute_expires_at,
             ip_address: None,
             device_info: None,
             remember_me: false,
@@ -33,7 +38,7 @@ impl Session {
 
     pub fn with_remember_me(mut self, remember: bool) -> Self {
         self.remember_me = remember;
-        if remember {
+        if remember && self.is_valid() {
             self.absolute_expires_at = self.created_at + Duration::days(30);
         }
         self
@@ -48,15 +53,53 @@ impl Session {
         self.status == SessionStatus::Active && !self.is_expired()
     }
 
+    /// Validate an update against the current stored record. A terminal
+    /// transition may supersede a concurrent touch, never the reverse.
+    pub(crate) fn check_update(&self, next: &Self) -> Result<()> {
+        if self.id != next.id
+            || self.user_id != next.user_id
+            || self.created_at != next.created_at
+            || next.absolute_expires_at > self.absolute_expires_at
+        {
+            return Err(anyhow!("Session identity or lifetime changed"));
+        }
+        if next.status == SessionStatus::Active
+            && (!self.is_valid()
+                || !next.is_valid()
+                || next.last_accessed_at < self.last_accessed_at)
+        {
+            return Err(anyhow!("Session is no longer current"));
+        }
+        Ok(())
+    }
+
+    pub(crate) fn can_replace_with(&self, next: &Self) -> bool {
+        self.is_valid()
+            && next.is_valid()
+            && !next.id.is_empty()
+            && self.id != next.id
+            && self.user_id == next.user_id
+            && next.absolute_expires_at <= self.absolute_expires_at
+    }
+
     pub fn is_expired(&self) -> bool {
-        let now = Utc::now();
-        now > self.expires_at || now > self.absolute_expires_at
+        self.is_expired_at(Utc::now())
+    }
+
+    pub(super) fn is_expired_at(&self, now: DateTime<Utc>) -> bool {
+        now >= self.expires_at || now >= self.absolute_expires_at
     }
 
     pub fn touch(&mut self, idle_timeout_minutes: i64) {
         let now = Utc::now();
+        if self.status != SessionStatus::Active || self.is_expired_at(now) {
+            return;
+        }
         self.last_accessed_at = now;
-        self.expires_at = now + Duration::minutes(idle_timeout_minutes);
+        self.expires_at = Duration::try_minutes(idle_timeout_minutes)
+            .and_then(|duration| now.checked_add_signed(duration))
+            .unwrap_or(now)
+            .min(self.absolute_expires_at);
     }
 
     pub fn revoke(&mut self) {
@@ -68,13 +111,6 @@ impl Session {
     }
 
     pub fn time_until_expiry(&self) -> Duration {
-        let idle_remaining = self.expires_at - Utc::now();
-        let absolute_remaining = self.absolute_expires_at - Utc::now();
-
-        if idle_remaining < absolute_remaining {
-            idle_remaining
-        } else {
-            absolute_remaining
-        }
+        self.expires_at.min(self.absolute_expires_at) - Utc::now()
     }
 }

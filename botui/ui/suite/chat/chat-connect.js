@@ -102,19 +102,18 @@ function connectText(key, fallback, params) {
 }
 
 function connectApi(path, init) {
-  var options = init || {};
+  var options = Object.assign({}, init, {
+    credentials: "same-origin", mode: "same-origin", cache: "no-store"
+  });
   var headers = { Accept: "application/json" };
-  try {
-    var token = typeof window.getChatAccessToken === "function" ? window.getChatAccessToken() : "";
-    if (!token) token = sessionStorage.getItem("gb-access-token") || "";
-    if (token) headers.Authorization = "Bearer " + token;
-  } catch (error) {   }
   if (options.body !== undefined) {
     headers["Content-Type"] = "application/json";
     options.body = JSON.stringify(options.body);
   }
   options.headers = headers;
-  return fetch(path, options).then(function (response) {
+  var request = window.GBSession?.fetch
+    ? window.GBSession.fetch(path, options) : fetch(path, options);
+  return request.then(function (response) {
     return response.text().then(function (text) {
       var data = null;
       try { data = text ? JSON.parse(text) : null; } catch (error) { data = null; }

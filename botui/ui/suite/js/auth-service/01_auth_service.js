@@ -46,152 +46,113 @@
     }
 
     init() {
-      this.loadStoredUser();
-      this.setupTokenRefresh();
+      this.generation = 0;
+      this.profileRequest = 0;
+      window.addEventListener("gb:session:cleared", () => this.resetLocalSession());
+      window.addEventListener("gb:session:ready", (event) => {
+        if (window.AuthService !== this) return;
+        const user = this.currentUser;
+        const owner = user?.user_id || user?.id || user?.sub;
+        if (!event.detail?.authenticated || (owner && owner !== event.detail.user?.user_id)) {
+          this.profileRequest++;
+          this.currentUser = null;
+          document.body?.classList.remove("authenticated", "is-admin");
+        }
+      });
     }
 
-    loadStoredUser() {
-      try {
-        const userData = localStorage.getItem(AUTH_STORAGE_KEYS.USER_DATA);
-        if (userData) {
-          this.currentUser = JSON.parse(userData);
-        }
-      } catch (e) {
-        console.warn("Failed to load stored user data:", e);
-        this.clearAuth();
-      }
+    requestKey() {
+      return JSON.stringify([this.generation, window.GBSession?.credentialVersion?.()]);
     }
 
-    setupTokenRefresh() {
-      const expiresAt = localStorage.getItem(AUTH_STORAGE_KEYS.TOKEN_EXPIRES);
-      if (expiresAt) {
-        const expiresMs = parseInt(expiresAt, 10) - Date.now();
-        const refreshMs = expiresMs - 5 * 60 * 1000;
-
-        if (refreshMs > 0) {
-          this.tokenRefreshTimer = setTimeout(() => {
-            this.refreshToken();
-          }, refreshMs);
-        } else if (expiresMs > 0) {
-          this.refreshToken();
-        } else {
-          gbLog.debug(
-            "[AuthService] Token already expired at startup, clearing auth (no redirect)",
-          );
-          this.clearAuth();
-        }
-      }
+    setupTokenRefresh(expiresIn) {
+      clearTimeout(this.tokenRefreshTimer);
+      this.tokenRefreshTimer = null;
+      const ttl = Number(expiresIn) * 1000;
+      if (!Number.isFinite(ttl) || ttl <= 0) return;
+      const key = this.requestKey();
+      const delay = Math.min(ttl - Math.min(ttl / 5, 300000), 2147483647);
+      this.tokenRefreshTimer = setTimeout(() => {
+        if (this.requestKey() === key) this.refreshToken();
+      }, delay);
     }
 
     setupInterceptors() {
       gbLog.debug("[AuthService] Fetch interceptors delegated to GBSecurity");
     }
 
-    async login(email, password, remember) {
+    async postAuthentication(endpoint, body) {
+      const key = this.requestKey();
+      const response = await fetch(endpoint, {
+        method: "POST", credentials: "same-origin", mode: "same-origin",
+        redirect: "error", cache: "no-store",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(body),
+      });
+      const data = await response.json();
+      if (key !== this.requestKey()) throw new DOMException("Session changed", "AbortError");
+      if (!response.ok) throw new Error(data.error || "Authentication failed");
+      return data;
+    }
+
+    localRedirect(address) {
       try {
-        const response = await fetch(AUTH_ENDPOINTS.LOGIN, {
-          method: "POST",
-          headers: {
-            "Content-Type": "application/json",
-          },
-          body: JSON.stringify({
-            email: email,
-            password: password,
-            remember: remember || false,
-          }),
-        });
-
-        const data = await response.json();
-
-        if (!response.ok) {
-          throw new Error(data.error || "Login failed");
-        }
-
-        if (data.requires_2fa) {
-          return {
-            success: false,
-            requires_2fa: true,
-            session_token: data.session_token,
-          };
-        }
-
-        if (data.success && data.access_token) {
-          this.storeTokens(data, remember);
-          await this.fetchCurrentUser();
-          this.emit("login", this.currentUser);
-          return {
-            success: true,
-            redirect: data.redirect || "/",
-          };
-        }
-
-        throw new Error(data.message || "Login failed");
-      } catch (error) {
-        console.error("Login error:", error);
-        throw error;
+        const url = new URL(address || "/", window.location.href);
+        if (url.origin !== window.location.origin || url.username || url.password ||
+            url.pathname.startsWith("//")) return "/";
+        const keys = ["token", "access_token", "refresh_token", "id_token", "gb_token", "management_token"];
+        const hash = new URLSearchParams(url.hash.slice(1));
+        for (const key of keys) url.searchParams.delete(key);
+        if (keys.some((key) => hash.has(key))) url.hash = "";
+        return url.pathname + url.search + url.hash;
+      } catch (_) {
+        return "/";
       }
+    }
+
+    async completeLogin(data, remember, attempt) {
+      if (attempt !== this.loginAttempt) throw new DOMException("Sign-in replaced", "AbortError");
+      if (!data.success || !data.access_token) throw new Error(data.message || "Login failed");
+      this.resetLocalSession();
+      this.storeTokens(data, remember);
+      const key = this.requestKey();
+      const check = () => {
+        if (key !== this.requestKey() || this.loginAttempt !== attempt) {
+          throw new DOMException("Session changed", "AbortError");
+        }
+      };
+      if (window.GBSession?.probe) {
+        await window.GBSession.probe(undefined, true);
+        check();
+      }
+      await this.fetchCurrentUser();
+      check();
+      this.emit("login", this.currentUser);
+      return { success: true, redirect: this.localRedirect(data.redirect) };
+    }
+
+    async login(email, password, remember) {
+      const attempt = this.loginAttempt = {};
+      const data = await this.postAuthentication(AUTH_ENDPOINTS.LOGIN, {
+        email, password, remember: !!remember,
+      });
+      if (attempt !== this.loginAttempt) throw new DOMException("Sign-in replaced", "AbortError");
+      if (data.requires_2fa) {
+        return { success: false, requires_2fa: true, session_token: data.session_token };
+      }
+      return this.completeLogin(data, remember, attempt);
     }
 
     async verify2FA(sessionToken, code, trustDevice) {
-      try {
-        const response = await fetch(AUTH_ENDPOINTS.VERIFY_2FA, {
-          method: "POST",
-          headers: {
-            "Content-Type": "application/json",
-          },
-          body: JSON.stringify({
-            session_token: sessionToken,
-            code: code,
-            trust_device: trustDevice || false,
-          }),
-        });
-
-        const data = await response.json();
-
-        if (!response.ok) {
-          throw new Error(data.error || "2FA verification failed");
-        }
-
-        if (data.success && data.access_token) {
-          this.storeTokens(data, false);
-          await this.fetchCurrentUser();
-          this.emit("login", this.currentUser);
-          return {
-            success: true,
-            redirect: data.redirect || "/",
-          };
-        }
-
-        throw new Error(data.message || "2FA verification failed");
-      } catch (error) {
-        console.error("2FA verification error:", error);
-        throw error;
-      }
+      const attempt = this.loginAttempt = {};
+      const data = await this.postAuthentication(AUTH_ENDPOINTS.VERIFY_2FA, {
+        session_token: sessionToken, code, trust_device: !!trustDevice,
+      });
+      return this.completeLogin(data, false, attempt);
     }
 
     async resend2FA(sessionToken) {
-      try {
-        const response = await fetch(AUTH_ENDPOINTS.RESEND_2FA, {
-          method: "POST",
-          headers: {
-            "Content-Type": "application/json",
-          },
-          body: JSON.stringify({
-            session_token: sessionToken,
-          }),
-        });
-
-        const data = await response.json();
-
-        if (!response.ok) {
-          throw new Error(data.error || "Failed to resend 2FA code");
-        }
-
-        return data;
-      } catch (error) {
-        console.error("Resend 2FA error:", error);
-        throw error;
-      }
+      return this.postAuthentication(AUTH_ENDPOINTS.RESEND_2FA, { session_token: sessionToken });
     }
   }
 

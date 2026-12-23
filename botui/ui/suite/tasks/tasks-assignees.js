@@ -181,6 +181,12 @@
   function closeTaskCreate() {
     var modal = byId("task-create-modal");
     if (modal) modal.style.display = "none";
+    var follow = window.__gbTaskMailFollowup;
+    if (follow) {
+      window.__gbTaskMailFollowup = null;
+      var banner = modal ? modal.querySelector(".gb-mail-followup-review") : null;
+      if (banner) banner.remove();
+    }
   }
 
   function submitTaskCreate() {
@@ -201,6 +207,9 @@
     }
     var assignee = select ? select.value : "";
     var payload = { title: title };
+    if (window.__gbTaskMailFollowup && window.GBMailFollowup) {
+      payload.description = window.GBMailFollowup.contextDescription(window.__gbTaskMailFollowup);
+    }
     if (assignee) payload.assignee_id = assignee;
     var due = dueInput ? dueInput.value : "";
     if (due) {
@@ -294,21 +303,38 @@
   window.closeTaskCreate = closeTaskCreate;
   window.submitTaskCreate = submitTaskCreate;
 
+  function applyMailFollowupPayload(payload) {
+    if (!payload || !payload.fromMail) return;
+    var token = String(payload.actionId || payload.fromMail) + ":" + String(payload.title || "");
+    if (window.__gbTaskFollowupApplied === token) return;
+    window.__gbTaskFollowupApplied = token;
+    window.__gbTaskMailFollowup = payload;
+    window.setTimeout(function () {
+      openTaskCreate();
+      var title = byId("task-create-title");
+      if (title) title.value = payload.title || "Follow-up from email";
+      var start = String(payload.start || "").slice(0, 16);
+      var due = byId("task-create-due");
+      var allDay = byId("task-create-all-day");
+      if (due && /^\d{4}-\d{2}-\d{2}/.test(start)) due.value = start;
+      if (allDay && /^\d{4}-\d{2}-\d{2}$/.test(start)) allDay.checked = true;
+      var form = byId("task-create-form");
+      if (form && window.GBMailFollowup && typeof window.GBMailFollowup.attachReview === "function") {
+        window.GBMailFollowup.attachReview(form, payload, "task");
+      }
+    }, 80);
+  }
+
   function applyMailFollowup() {
     try {
       var params = new URLSearchParams(window.location.search);
-      if (!params.has("from_mail") || window.__gbTaskFollowupApplied) return;
-      window.__gbTaskFollowupApplied = true;
-      window.setTimeout(function () {
-        openTaskCreate();
-        var title = byId("task-create-title");
-        if (title) title.value = params.get("title") || "Follow-up from email";
-        var start = String(params.get("start") || "").slice(0, 16);
-        var due = byId("task-create-due");
-        var allDay = byId("task-create-all-day");
-        if (due && /^\d{4}-\d{2}-\d{2}/.test(start)) due.value = start;
-        if (allDay && /^\d{4}-\d{2}-\d{2}$/.test(start)) allDay.checked = true;
-      }, 80);
+      if (!params.has("from_mail")) return;
+      applyMailFollowupPayload({
+        app: "tasks", action: "task", actionId: "",
+        fromMail: params.get("from_mail") || "",
+        title: params.get("title") || "Follow-up from email",
+        start: params.get("start") || "", attachments: []
+      });
     } catch (_) {}
   }
 
@@ -317,6 +343,9 @@
     // the picker (the hint explains it) and never blocks the forms.
     loadUsers();
     applyMailFollowup();
+    if (window.GBMailFollowup && typeof window.GBMailFollowup.onReady === "function") {
+      window.GBMailFollowup.onReady("tasks", applyMailFollowupPayload);
+    }
   }
 
   if (document.readyState === "loading") {

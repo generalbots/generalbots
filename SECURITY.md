@@ -75,12 +75,19 @@ request, daily at 04:41 UTC and on demand. No job compiles the workspace; the
 tools are pinned static binaries verified against a checked-in SHA-256, so a
 compromised release asset cannot silently become code we run.
 
+The weekly cadence job `.github/workflows/security-cadence.yml` (mirrored in
+`.forgejo/workflows/security-cadence.yml`) runs `cargo audit` 0.23.0 against
+the same pinned RustSec advisory database and accepted-risk ignore set on
+Mondays at 05:23 UTC and on demand. That closes the weekly `cargo audit`
+instruction even when the authoring host has no Rust toolchain.
+
 | Job | Tool | Blocks on |
 |-----|------|-----------|
 | `supply-chain` | cargo-deny | vulnerability, yanked crate, license, source |
 | `osv` | osv-scanner | any advisory outside `scripts/osv_allowlist.txt` |
 | `secrets` | gitleaks | any credential hit in the full history |
 | `python` | pip-audit | vulnerability in an exact `botmodels` pin |
+| `cargo-audit` (weekly, `security-cadence.yml`) | cargo-audit | vulnerability in `Cargo.lock` outside `deny.toml` ignores |
 | `sbom` | syft | — (SPDX inventory artifact, 90 days) |
 | `workflow-lint` | actionlint + pinning/checksum scripts | unpinned `uses:`, `pull_request_target`, syntax, an unhashed runtime component |
 | `headers` | curl | the six IMP-09 headers on the public origin (advisory) |
@@ -136,7 +143,7 @@ owns the monthly, quarterly and annual rows.
 | When | Action | Evidence |
 |------|--------|----------|
 | **Every push / daily** | Security workflow runs (advisories, OSV, secrets, SBOM, workflow pinning, headers). A red gate blocks the merge. | Actions run + Security tab |
-| **Weekly** | Triage and merge Dependabot PRs (Cargo, Actions, pip, npm). Read new OSV/advisory entries; accept or fix each. | Merged PRs, updated `deny.toml`/allowlist |
+| **Weekly** | Triage and merge Dependabot PRs (Cargo, Actions, pip, npm). Read new OSV/advisory entries; accept or fix each. The weekly `security-cadence.yml` job runs `cargo audit`. | Merged PRs, updated `deny.toml`/allowlist, cargo-audit run |
 | **Monthly** | Apply OS security updates to every host and container; reboot where a kernel/library update requires it. Review open CodeQL and Dependabot alerts. Re-check the production baseline below. | Patch log, alert counts, baseline output |
 | **Quarterly** | Credential review: rotate what can be rotated, verify the rest at the provider, remove unused accounts/keys/tokens. Review Vault policies, identity-provider users and SSH authorized keys. Restore drill for the secrets store and database backup. | Rotation entries, access list, restore test |
 | **Annually** | Review this policy, the residual-risk register and the accepted advisory dates. Re-run an authorized external assessment of the public estate. | Updated file + assessment report |
@@ -237,7 +244,8 @@ Current credential classes and their rotation action:
 ### Accepted residual risk
 
 Every acceptance carries a reason, a reachability argument and a review date.
-The same IDs are mirrored in `deny.toml` / `scripts/osv_allowlist.txt` so a new
+The same IDs are mirrored in `deny.toml`, `scripts/osv_allowlist*.txt` and
+`scripts/advisory_waivers.toml` so a new
 advisory still fails the gate.
 
 | Advisory family | Component | Why accepted | Review |
@@ -246,6 +254,9 @@ advisory still fails the gate.
 | Unmaintained build-time crates | proc-macro-error, ttf-parser, smartstring, zvariant, zbus_names, zvariant_derive | Build-time macros, Unicode tables, font metrics or the desktop D-Bus stack; no attacker-reachable runtime sink identified. | 2027-11-06 |
 | Unmaintained date/time crates (RUSTSEC-2026-0543, RUSTSEC-2026-0555) | chrono, chrono-tz | Used across the workspace for date arithmetic and IANA timezone data. Unmaintained advisory only — no vulnerability, so no exploit path; migration to jiff/time is a separate project. Tracked in #2553. | 2027-11-19 |
 | accelerate | Python model tooling | No patched release for the sharded-checkpoint path traversal; only operator-run local tooling, not exposed to end users. | 2027-11-06 |
+| css-what 7.0.0 selector parser/serializer advisories (GHSA-2xp8-p559-r942, GHSA-4x64-245j-54h4, GHSA-9j36-46c5-8qff) | `botbook/site` docs build (`svgo` → `css-select` → `css-what`) | Build-only dependency; selectors come from repo-controlled static SVG assets, never untrusted runtime input. Fixed in css-what 8.1.0, not yet reachable through `svgo` 4.1.0 (`css-select` `^6.0.0` → `css-what` `^7.0.0`). | 2027-12-22 |
+| domutils 3.2.2 parser traversal advisories (GHSA-42h4-gpjh-8xhf, GHSA-5pwf-qwq7-cwxj, GHSA-f3vc-4w2g-4762, GHSA-pvqx-4ghw-x6gp, GHSA-qx47-vpjg-465w, GHSA-67qx-9g9r-35qr) | `botbook/site` docs build (`svgo` → `css-select` → `domutils`) | Build-only dependency; markup comes from repo-controlled static assets, never untrusted runtime input. Fixed in domutils 4.1.0, not yet reachable through `svgo` 4.1.0 (`css-select` 6.0.0 → `domutils` `^3.2.2`). | 2027-12-22 |
+| Pillow ImageMath hardware-exception crash (CVE-2026-137940 / GHSA-rr9w-vmjp-9cg9) | `botmodels` vision/OCR | No fixed Pillow release exists (13.0.0 is latest and `last_affected`). `botmodels` uses `Image.open`/`convert` and OCR paths but never calls `ImageMath` divide/modulo on mode-I images. | 2027-12-22 |
 | Unmaintained Windows cache port | Redis-x64-3.0.504 (microsoftarchive) | Desktop-edition Windows payload only; unmaintained upstream, digest now pinned fail-closed in the release build. Replace with a maintained cache strategy or drop before shipping Windows broadly. | 2027-05-09 |
 | Unsigned release artifacts | Native OS packages/installers, build-stage metadata without per-file signatures and mobile `<version>-mobile` assets; product release files have post-publish Sigstore signatures | Product release assets listed in `MANIFEST.json`, `MANIFEST.json`, `SHA256SUMS`, the source SBOM and SLSA provenance are signed keyless by `release-provenance.yml`; its final verification step returns the release to draft on mismatch. Build-stage `sbom.cyclonedx.json` and `provenance.json` are covered only through signed `SHA256SUMS`; `TESTED.json` covers only the first-run Linux installer and its alias. Native OS package signing and notarization (Windows Authenticode, Apple notarization, Linux package signatures) and mobile artifacts (Android debug-signed, iOS unsigned, separate pre-release) remain unsigned; `generalbots` carries its own payload digest (`--verify`), not a signature. Candidate fix: platform signing/notarization and signing mobile assets in their build workflow. | 2027-05-09 |
 | Ecosystem single-owner crates | syn, quote, proc-macro2, serde (one human owner); ring; jsonwebtoken; reqwest; qdrant-client; zbus; smartstring; tauri (`tauri-bot` account) | crates.io-level concentration, not fixable per consumer: verified via the owners API on 2026-11-09 as part of the #2001 self-review. Mitigation is lockfile pinning, the cargo-deny/OSV gate on every push and dependency-bump PR review; monitor ownership changes at review. A `cargo vet` attestation pass is the candidate future gate. | 2027-05-09 |

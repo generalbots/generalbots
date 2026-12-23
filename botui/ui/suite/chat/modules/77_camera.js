@@ -99,8 +99,16 @@
       notify(tr("chat-camera-error", "Could not attach the photo."), "error");
       return;
     }
+    var captureSeq = requestSeq;
+    var target = document.getElementById("messageFile");
+    setShutterEnabled(false);
     context.drawImage(video, 0, 0, width, height);
     canvas.toBlob(function (blob) {
+      if (captureSeq !== requestSeq || !overlay) return;
+      if (document.hidden || !target || target !== document.getElementById("messageFile")) {
+        close();
+        return;
+      }
       if (!blob) {
         notify(tr("chat-camera-error", "Could not attach the photo."), "error");
         close();
@@ -158,17 +166,23 @@
     overlay.setAttribute("aria-modal", "true");
     overlay.innerHTML =
       '<div class="gb-camera-card">' +
-      '<div class="gb-camera-head"><span>' + tr("chat-camera-title", "Take a photo") + "</span>" +
-      '<button type="button" class="gb-camera-close" aria-label="' +
-      tr("chat-camera-cancel", "Cancel") + '">' + (window.GBIcons ? window.GBIcons.html("close", 16) : "") + '</button></div>' +
+      '<div class="gb-camera-head"><span id="gbCameraTitle"></span>' +
+      '<button type="button" class="gb-camera-close">' +
+      (window.GBIcons ? window.GBIcons.html("close", 16) : "") + '</button></div>' +
       '<video autoplay playsinline muted></video>' +
-      '<div class="gb-camera-status">' +
-      tr("chat-camera-waiting", "Waiting for the camera to start…") + "</div>" +
+      '<div class="gb-camera-status" role="status"></div>' +
       '<div class="gb-camera-actions">' +
-      '<button type="button" class="gb-camera-cancel">' + tr("chat-camera-cancel", "Cancel") + "</button>" +
-      '<button type="button" class="gb-camera-shutter" disabled>' +
-      tr("chat-camera-capture", "Take photo") + "</button>" +
+      '<button type="button" class="gb-camera-cancel"></button>' +
+      '<button type="button" class="gb-camera-shutter" disabled></button>' +
       "</div></div>";
+    overlay.setAttribute("aria-labelledby", "gbCameraTitle");
+    var cancel = tr("chat-camera-cancel", "Cancel");
+    overlay.querySelector("#gbCameraTitle").textContent = tr("chat-camera-title", "Take a photo");
+    overlay.querySelector(".gb-camera-close").setAttribute("aria-label", cancel);
+    overlay.querySelector(".gb-camera-status").textContent =
+      tr("chat-camera-waiting", "Waiting for the camera to start…");
+    overlay.querySelector(".gb-camera-cancel").textContent = cancel;
+    overlay.querySelector(".gb-camera-shutter").textContent = tr("chat-camera-capture", "Take photo");
     document.body.appendChild(overlay);
     document.addEventListener("keydown", onKeydown);
 
@@ -246,8 +260,8 @@
     return watcher.promise.then(function (framesReady) {
       ready = true;
       clearTimeout(diagnostic);
-      cancelFrameWatch = null;
       if (token !== requestSeq || !overlay) return false;
+      cancelFrameWatch = null;
       if (!framesReady) return false;
       setShutterEnabled(true);
       setStatus(
@@ -260,7 +274,8 @@
   }
 
   function open() {
-    if (overlay) return;
+    if (overlay || document.hidden) return;
+    bind();
     if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
       if (fallbackInput()) fallbackInput().click();
       else notify(tr("chat-camera-unsupported", "This desktop app does not provide camera access."), "error");
@@ -339,10 +354,19 @@
     var fallback = fallbackInput();
     if (fallback && !fallback.dataset.bound) {
       fallback.dataset.bound = "1";
+      var pickerSeq = -1;
+      var target;
+      fallback.addEventListener("click", function () {
+        pickerSeq = requestSeq;
+        target = document.getElementById("messageFile");
+      });
       fallback.addEventListener("change", function () {
         var file = fallback.files && fallback.files[0];
         fallback.value = "";
-        if (file) stageFile(file);
+        var current = pickerSeq === requestSeq && target && target === document.getElementById("messageFile");
+        pickerSeq = -1;
+        target = null;
+        if (file && current) stageFile(file);
       });
     }
   }
@@ -355,10 +379,16 @@
   });
 
   bind();
-  document.addEventListener("gb-chat-ready", bind);
+  window.addEventListener("gb-chat-ready", bind);
   document.addEventListener("visibilitychange", function () {
-    if (document.hidden || document.visibilityState === "hidden") close();
+    // The native file picker can temporarily hide the page on mobile.
+    if (overlay && (document.hidden || document.visibilityState === "hidden")) close();
   });
   window.addEventListener("pagehide", close);
+  ["gb:auth:logout", "gb:session:cleared", "gb-chat-session-changed", "gb-tab-focused", "gb-bot-changed"]
+    .forEach(function (name) { window.addEventListener(name, close); });
+  document.addEventListener("gb-window-close", function (event) {
+    if (event.detail?.id === "chat") close();
+  });
   window.GBWebcam = { open: open, close: close };
 })();

@@ -123,6 +123,7 @@ fn dependency_types_map_to_the_ms_project_codes() {
 
 #[test]
 fn csv_escape_quotes_only_when_needed() {
+    assert_eq!(csv_escape("  @task"), "'  @task");
     assert_eq!(csv_escape("plain"), "plain");
     assert_eq!(csv_escape("a,b"), "\"a,b\"");
     assert_eq!(csv_escape("say \"hi\""), "\"say \"\"hi\"\"\"");

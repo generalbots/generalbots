@@ -98,11 +98,16 @@ pub(crate) fn fetch_and_store(
             Err(_) => continue,
         };
         let headers = parsed.get_headers();
-        let subject = headers
-            .get_first_value("Subject")
-            .unwrap_or_else(String::new);
-        let from_address = headers.get_first_value("From").unwrap_or_else(String::new);
-        let to_addresses = non_empty(&headers.get_first_value("To").unwrap_or_else(String::new));
+        let subject = sanitize_text(
+            &headers
+                .get_first_value("Subject")
+                .unwrap_or_else(String::new),
+        );
+        let from_address = sanitize_text(
+            &headers.get_first_value("From").unwrap_or_else(String::new),
+        );
+        let to_addresses = non_empty(&headers.get_first_value("To").unwrap_or_else(String::new))
+            .map(|value| sanitize_text(&value));
         let date_str = headers.get_first_value("Date").unwrap_or_else(String::new);
         let received_at = dateparse(&date_str)
             .ok()
@@ -139,17 +144,19 @@ pub(crate) fn fetch_and_store(
                 } else {
                     None
                 }
-            });
+            })
+            .map(|value| sanitize_text(&value));
 
         let message = StoredMessage {
             account_id: account.id,
             uid,
-            folder: folder.to_string(),
+            folder: sanitize_text(folder),
             message_id: non_empty(
                 &headers
                     .get_first_value("Message-ID")
                     .unwrap_or_else(String::new),
-            ),
+            )
+            .map(|value| sanitize_text(&value)),
             // #3232 — a client that omits In-Reply-To still names the parent as
             // the last id of References; without it the reply starts a new
             // conversation. The stored value keeps the angle brackets the
@@ -158,12 +165,13 @@ pub(crate) fn fetch_and_store(
                 headers.get_first_value("In-Reply-To").as_deref(),
                 headers.get_first_value("References").as_deref(),
             )
-            .map(|id| format!("<{id}>")),
+            .map(|id| format!("<{id}>"))
+            .map(|value| sanitize_text(&value)),
             subject: subject.clone(),
             normalized_subject: crate::unified_inbox::normalize_subject(&subject),
             from_address,
             to_addresses,
-            body_text: parsed.get_body().ok(),
+            body_text: parsed.get_body().ok().map(|value| sanitize_text(&value)),
             body_html,
             has_attachments,
             is_read,
@@ -276,6 +284,23 @@ fn insert_message(conn: &mut diesel::PgConnection, message: &StoredMessage) -> R
     .execute(conn)
     .map_err(|e| format!("Failed to insert email message: {e}"))?;
     Ok(())
+}
+
+/// Postgres `text` cannot contain NUL bytes; IMAP messages occasionally carry
+/// them in subjects or MIME bodies, which used to abort a whole mailbox sync.
+fn sanitize_text(value: &str) -> String {
+    value.replace('\0', "")
+}
+
+#[cfg(test)]
+mod tests {
+    use super::sanitize_text;
+
+    #[test]
+    fn nul_bytes_are_removed_from_imap_text_fields() {
+        assert_eq!(sanitize_text("a\0b\0c"), "abc");
+        assert_eq!(sanitize_text("plain"), "plain");
+    }
 }
 
 fn non_empty(value: &str) -> Option<String> {

@@ -107,11 +107,11 @@ pub async fn collect_publish_conflicts(
             schedule.cycles.len()
         ));
     }
-    let expected_scheduled = draft
-        .tasks
-        .iter()
-        .filter(|task| task.kind != PlanningTaskKind::Summary)
-        .count();
+    // #4291 — the scheduler emits one TaskScheduleEntry per draft task,
+    // including summary roll-ups. Comparing against only non-summary tasks
+    // made every generated plan with a summary task look stale (10 scheduled
+    // vs 7 leaf tasks) and blocked approval/publication with 409.
+    let expected_scheduled = draft.tasks.len();
     if schedule.tasks.len() != expected_scheduled {
         conflicts.push(format!(
             "schedule_stale: schedule has {} task(s), draft has {expected_scheduled}",

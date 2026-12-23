@@ -1,116 +1,72 @@
-//! #2704 — cross-site WebSocket handshake guard.
-//!
-//! A browser always sends `Origin` on a WebSocket handshake. Without a check,
-//! any web page could open a socket against a local botserver and consume
-//! anonymous/public-bot LLM turns. This module decides whether a handshake is
-//! trustworthy before `WebSocketUpgrade::on_upgrade` is reached.
-//!
-//! The policy deliberately keeps the documented carve-outs:
-//! * no `Origin` (non-browser client, e.g. the desktop sidecar) — allowed;
-//! * loopback origins (desktop edition / local suite) — allowed;
-//! * same-origin with the request `Host` — allowed;
-//! * a foreign origin — only via the canonical CORS origin policy
-//!   (`resolve_origin_policy`), so the WS guard and the HTTP CORS layer cannot
-//!   drift into disagreeing about which origins are trusted.
+//! #2704 — WebSockets carry ambient browser cookies. Check every supplied
+//! Origin before upgrading. Clients without an Origin (including the native
+//! desktop sidecar) use the normal session and bot authorization checks.
 
+use axum::http::{header, uri::Authority, HeaderMap};
 use botsecurity::cors::{resolve_origin_policy, OriginPolicy};
 
-/// Pure predicate: may a handshake from `origin` be upgraded?
-///
-/// `configured` is the process-wide CORS allowlist snapshot; passing it in
-/// keeps this function free of global state so it can be unit-tested directly.
-pub(super) fn origin_allowed(
-    origin: Option<&str>,
-    host: Option<&str>,
-    configured: &[String],
-) -> bool {
-    let Some(origin) = origin else {
-        // No Origin means no foreign page initiated the handshake.
+pub(crate) fn upgrade_allowed(headers: &HeaderMap) -> bool {
+    let mut origins = headers.get_all(header::ORIGIN).iter();
+    let Some(value) = origins.next() else {
         return true;
     };
-    if origin.is_empty() {
-        return true;
-    }
-    let Some(origin_host_name) = origin_host(origin) else {
+    let Ok(origin) = value.to_str() else {
         return false;
     };
-
-    // Same-origin and loopback desktop clients are trusted regardless of the
-    // CORS allowlist: in a single-host deployment that list is normally empty,
-    // yet the suite page must still be able to open its own bot's socket.
-    if is_loopback_host(&origin_host_name) {
-        return true;
+    if origins.next().is_some() || headers.get_all(header::HOST).iter().count() > 1 {
+        return false;
     }
-    if host
-        .and_then(header_host)
-        .is_some_and(|request_host| request_host.eq_ignore_ascii_case(&origin_host_name))
-    {
-        return true;
-    }
-
-    // Foreign origin: defer to the same policy the CORS layer resolves.
-    match resolve_origin_policy(configured) {
-        OriginPolicy::Deny => false,
-        OriginPolicy::Allowlist(allowed) => allowed.iter().any(|entry| entry == origin),
-        OriginPolicy::AnyNoCredentials => is_safe_origin_format(origin),
-    }
+    let host = headers.get(header::HOST).and_then(|value| value.to_str().ok());
+    origin_allowed(Some(origin), host, &botsecurity::cors::get_cors_allowed_origins())
 }
 
-/// Host portion of an `Origin` value (`scheme://host[:port]`), rejecting
-/// userinfo, traversal and any value that is not a plain http(s) authority.
-fn origin_host(origin: &str) -> Option<String> {
-    let without_scheme = origin
-        .strip_prefix("https://")
-        .or_else(|| origin.strip_prefix("http://"))?;
-    let authority = without_scheme.split('/').next()?;
-    if authority.is_empty() || authority.contains('@') || authority.contains("..") {
+fn authority(value: &str) -> Option<Authority> {
+    if value.is_empty() || value.contains('@') || value.contains("..") || value.ends_with(':') {
         return None;
     }
-    let host = if authority.starts_with('[') {
-        authority.split(']').next()?.trim_start_matches('[')
+    let parsed = value.parse::<Authority>().ok()?;
+    let suffix = value.strip_prefix(parsed.host())?;
+    if parsed.host().is_empty() || (!suffix.is_empty() && parsed.port_u16().is_none()) {
+        return None;
+    }
+    Some(parsed)
+}
+
+fn origin_allowed(origin: Option<&str>, host: Option<&str>, configured: &[String]) -> bool {
+    let Some(origin) = origin else { return true };
+    let (raw, default_port) = if let Some(rest) = origin.strip_prefix("https://") {
+        (rest, 443)
+    } else if let Some(rest) = origin.strip_prefix("http://") {
+        (rest, 80)
     } else {
-        authority.split(':').next()?
+        return false;
     };
-    if host.is_empty() {
-        None
-    } else {
-        Some(host.to_string())
+    let Some(source) = authority(raw) else { return false };
+    if let Some(target) = host.and_then(authority) {
+        if source.host().eq_ignore_ascii_case(target.host())
+            && source.port_u16().unwrap_or(default_port) == target.port_u16().unwrap_or(default_port)
+        {
+            return true;
+        }
+        // The desktop UI and local stack can run on distinct loopback ports.
+        if is_loopback_host(source.host()) && is_loopback_host(target.host()) {
+            return true;
+        }
     }
-}
-
-/// Host portion of a `Host` header, tolerating an IPv6 literal in brackets.
-fn header_host(host: &str) -> Option<&str> {
-    let trimmed = host.trim();
-    if trimmed.is_empty() {
-        return None;
-    }
-    if trimmed.starts_with('[') {
-        trimmed.split(']').next().map(|h| h.trim_start_matches('['))
-    } else {
-        trimmed.split(':').next()
+    match resolve_origin_policy(configured) {
+        OriginPolicy::Allowlist(allowed) => allowed.iter().any(|entry| entry == origin),
+        // The HTTP development wildcard explicitly excludes credentials.
+        OriginPolicy::Deny | OriginPolicy::AnyNoCredentials => false,
     }
 }
 
 fn is_loopback_host(host: &str) -> bool {
-    host.eq_ignore_ascii_case("localhost")
-        || host == "127.0.0.1"
-        || host == "::1"
-        || host == "0.0.0.0"
-}
-
-/// Dev-only `CORS_ALLOW_ANY_ORIGIN` branch: accept a format-valid origin,
-/// mirroring `botsecurity::cors::is_valid_origin_format` without reaching into
-/// its crate-private helper.
-fn is_safe_origin_format(origin: &str) -> bool {
-    const DANGEROUS: [&str; 6] = ["<script", "javascript:", "data:", "vbscript:", "%3c", "%3e"];
-    let lower = origin.to_ascii_lowercase();
-    !DANGEROUS.iter().any(|pattern| lower.contains(pattern))
-        && origin.parse::<axum::http::HeaderValue>().is_ok()
+    host.eq_ignore_ascii_case("localhost") || matches!(host, "127.0.0.1" | "[::1]" | "::1")
 }
 
 #[cfg(test)]
 mod tests {
-    use super::origin_allowed;
+    use super::{header, origin_allowed, upgrade_allowed, HeaderMap};
 
     #[test]
     fn hostile_origin_is_rejected() {
@@ -158,7 +114,28 @@ mod tests {
     #[test]
     fn missing_origin_is_allowed() {
         assert!(origin_allowed(None, Some("chat.example.com"), &[]));
-        assert!(origin_allowed(Some(""), Some("chat.example.com"), &[]));
+        assert!(!origin_allowed(Some(""), Some("chat.example.com"), &[]));
+    }
+
+    #[test]
+    fn browser_origin_requires_a_matching_authority_or_exact_allowlist_entry() {
+        let host = Some("chat.example.com");
+        assert!(origin_allowed(Some("https://chat.example.com:443"), host, &[]));
+        assert!(!origin_allowed(Some("https://chat.example.com:8443"), host, &[]));
+        assert!(!origin_allowed(Some("http://localhost:3000"), host, &[]));
+        assert!(origin_allowed(Some("http://[::1]:3000"), Some("[::1]:8080"), &[]));
+        assert!(!origin_allowed(Some("https://chat.example.com/path"), host, &[]));
+        assert!(!origin_allowed(Some("https://chat.example.com:invalid"), host, &[]));
+    }
+
+    #[test]
+    fn ambiguous_origin_headers_are_never_treated_as_native_clients() {
+        let mut headers = HeaderMap::new();
+        headers.insert(header::HOST, axum::http::HeaderValue::from_static("chat.example.com"));
+        headers.insert(header::COOKIE, axum::http::HeaderValue::from_static("session=fixture"));
+        headers.append(header::ORIGIN, axum::http::HeaderValue::from_static("https://chat.example.com"));
+        headers.append(header::ORIGIN, axum::http::HeaderValue::from_static("https://other.example.com"));
+        assert!(!upgrade_allowed(&headers));
     }
 
     #[test]

@@ -1,0 +1,44 @@
+#!/usr/bin/env node
+"use strict";
+
+/*
+ * #4557 — Vibe-published apps listed by the catalog must be installable
+ * (`vibeapp-*`) and the Store must preserve the catalog's deep-link values so
+ * Open reaches the published serve URL instead of an empty Browser shell.
+ * Run: node botui/ui/suite/tests/issue_4557_store_vibeapp_install_launch_offline.js
+ */
+
+const assert = require("assert");
+const fs = require("fs");
+const path = require("path");
+
+const ROOT = path.resolve(__dirname, "../../../..");
+const read = (rel) => fs.readFileSync(path.join(ROOT, rel), "utf8");
+
+const handler = read("botserver/src/apps/install_handler.rs");
+const store = read("botui/ui/suite/store/store.js");
+const compat = read("botui/ui/suite/js/window-manager/01b_compat.js");
+const catalog = read("botserver/src/apps/catalog_handler.rs");
+
+assert.match(handler, /pub async fn install_handler\(\s*headers: axum::http::HeaderMap,\s*Json\(body\): Json<InstallBody>,?\s*\)/);
+assert.match(handler, /fn dynamic_install_app\(app_id: &str, bearer: Option<&str>\)/);
+assert.match(handler, /app_id\.starts_with\("vibeapp-"\)/);
+assert.match(handler, /published_app_launcher_apps\(bearer\)/);
+assert.match(handler, /app_id\.starts_with\("bot-"\)/);
+assert.match(handler, /bot_launcher_apps\(bearer\)/);
+assert.ok(handler.includes('"app_id": app_id') || handler.includes('"app_id": a.id'), "install response echoes the resolved id");
+
+assert.match(store, /var deepLinkValues = \{\};/);
+assert.match(store, /!Array\.isArray\(a\.deep_link_params\)/);
+assert.match(store, /deep_link_params: deepLinkValues,/);
+assert.match(store, /window\.WindowManager\.openDeepLink\(app\.id, app\.deep_link_params \|\| \{\}\);/);
+assert.ok(!store.includes("deep_link_params: Array.isArray(a.deep_link_params) ? a.deep_link_params : []"),
+  "dynamic catalog deep-link objects are not discarded as arrays");
+
+assert.match(compat, /raw\.indexOf\("vibeapp-"\) === 0/);
+assert.match(compat, /url: "\/suite\/browser\/browser\.html"/);
+assert.match(compat, /raw\.indexOf\("bot-"\) === 0/);
+assert.match(compat, /url: "\/suite\/partials\/chat\.html"/);
+assert.match(catalog, /published_app_launcher_apps\(bearer\.as_deref\(\)\)/);
+
+console.log("issue 4557 Store dynamic vibeapp install/deep-link: PASS");

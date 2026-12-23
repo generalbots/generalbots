@@ -6,7 +6,7 @@
   var SILENCE_MS = 1200;
   var SPEECH_RMS = 0.018;
   var SILENCE_RMS = 0.010;
-
+  var requestSeq = 0;
   var state = {
     recorder: null,
     stream: null,
@@ -64,7 +64,6 @@
       console.warn("voice:", message);
     }
   }
-
   function supported() {
     return !!(
       navigator.mediaDevices &&
@@ -72,7 +71,6 @@
       window.MediaRecorder
     );
   }
-
   function pickMime() {
     if (!window.MediaRecorder || !MediaRecorder.isTypeSupported) return "";
     var candidates = [
@@ -86,7 +84,6 @@
     }
     return "";
   }
-
   function micButton() { return document.getElementById("voiceBtn"); }
   function duplexButton() { return document.getElementById("voiceDuplexBtn"); }
 
@@ -187,11 +184,12 @@
   }
 
   function start() {
-    if (state.recording || state.starting) return;
+    if (state.recording || state.starting || document.hidden) return;
     if (!supported()) {
       notify(tr("chat-voice-unsupported", "Voice input needs microphone access, which the desktop app does not provide."), "error");
       return;
     }
+    var request = ++requestSeq;
     state.starting = true;
     state.speechSeen = false;
     state.silenceTicks = 0;
@@ -199,6 +197,11 @@
     navigator.mediaDevices
       .getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true } })
       .then(function (stream) {
+        if (request !== requestSeq || document.hidden) {
+          stream.getTracks().forEach(function (track) { track.stop(); });
+          if (request === requestSeq) state.starting = false;
+          return;
+        }
         state.stream = stream;
         state.mime = pickMime();
         var recorder;
@@ -212,12 +215,13 @@
           state.starting = false;
           return;
         }
+        state.discard = false;
         state.recorder = recorder;
         state.chunks = [];
         recorder.ondataavailable = function (event) {
-          if (event.data && event.data.size) state.chunks.push(event.data);
+          if (state.recorder === recorder && event.data && event.data.size) state.chunks.push(event.data);
         };
-        recorder.onstop = finish;
+        recorder.onstop = function () { if (state.recorder === recorder) finish(); };
         recorder.start();
         state.recording = true;
         state.starting = false;
@@ -237,7 +241,8 @@
         }
       })
       .catch(function (error) {
-        state.starting = false;
+        if (request !== requestSeq) return;
+        state.starting = state.recording = false;
         cleanupStream();
         var denied = error && (error.name === "NotAllowedError" || error.name === "SecurityError");
         notify(
@@ -250,13 +255,13 @@
   }
 
   function stop(discard) {
+    if (state.starting) { requestSeq++; state.starting = false; }
     if (!state.recording || !state.recorder) return;
-    state.discard = discard === true;
+    state.discard = state.discard || discard === true;
     if (state.recorder.state !== "inactive") {
       try { state.recorder.stop(); } catch (e) { finish(); }
     }
   }
-
   function extensionFor(mime) {
     if (mime.indexOf("mp4") !== -1) return "m4a";
     if (mime.indexOf("ogg") !== -1) return "ogg";
@@ -327,7 +332,6 @@
       }, 350);
     })();
   }
-
   window.GBVoiceCore = {
     state: state,
     setPhase: setPhase,
@@ -337,7 +341,6 @@
     startOneShot: start,
     stopOneShot: stop,
   };
-
   function setDuplex(enabled) {
     if (window.GBVoiceDuplex && typeof window.GBVoiceDuplex.control === "function") {
       window.GBVoiceDuplex.control(enabled === true);
@@ -366,7 +369,6 @@
       }));
     } catch (e) {   }
   }
-
   function onVoiceClick(event) {
     var target = event.target;
     if (!target || typeof target.closest !== "function") return;
@@ -391,27 +393,37 @@
     }
     paint();
   }
-
   window.addEventListener("gb-chat-ready", bind);
-  if (document.readyState !== "loading") bind();
-
   window.addEventListener("gb-chat-bot-complete", function () {
     if (state.duplex && state.mode !== "duplex") scheduleNext();
   });
-
   /* #3708 — leaving the window is an explicit privacy boundary: discard an
      unfinished one-shot recording and stop a live session so no device track
      keeps running in the background. */
   function stopForPrivacy() {
-    if (state.recording) stop(true);
+    requestSeq++;
+    state.starting = false;
+    if (state.recording) {
+      stop(true);
+      state.recording = false;
+      state.chunks = [];
+      cleanupStream();
+      state.startedAt = state.level = 0;
+      setPhase("idle");
+      paint();
+    }
     if (state.duplex) setDuplex(false);
+    else if (window.__GBVoiceDuplexInternal?.d?.active) window.GBVoiceDuplex?.stop();
   }
-
   document.addEventListener("visibilitychange", function () {
     if (document.hidden || document.visibilityState === "hidden") stopForPrivacy();
   });
   window.addEventListener("pagehide", stopForPrivacy);
-
+  ["gb:auth:logout", "gb:session:cleared", "gb-chat-session-changed", "gb-tab-focused", "gb-bot-changed"]
+    .forEach(function (name) { window.addEventListener(name, stopForPrivacy); });
+  document.addEventListener("gb-window-close", function (event) {
+    if (event.detail?.id === "chat") stopForPrivacy();
+  });
   window.GBVoice = {
     start: start,
     stop: function () { stop(); },
@@ -430,10 +442,6 @@
       return state.recording && state.startedAt ? Date.now() - state.startedAt : 0;
     },
   };
-
-  if (document.readyState === "loading") {
-    document.addEventListener("DOMContentLoaded", bind);
-  } else {
-    bind();
-  }
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", bind);
+  else bind();
 })();

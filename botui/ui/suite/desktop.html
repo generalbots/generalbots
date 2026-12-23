@@ -33,17 +33,17 @@
 <link rel="stylesheet" href="/suite/css/assistant-skin.css?v=3" /> <!-- #3364 load the assistant skin after the shell so app defaults cannot win on a tie -->
 <link rel="stylesheet" href="/suite/css/desktop/shell-skin.css" /> <link rel="stylesheet" href="/suite/css/desktop/activity-panel.css?v=1" /> <!-- #3366 the desktop chrome (canvas, window frame, title row) inherits /assistant -->
 <link rel="stylesheet" href="/suite/js/chrome.css?v=2" /> <!-- Local JS requirements per AGENTS.md / UI.md -->
-<script src="/suite/js/boot-budget.js?v=3"></script> <script>window.GBBootBudget && window.GBBootBudget.init("desktop");</script>
+<script src="/suite/js/boot-budget.js?v=5"></script> <script>window.GBBootBudget && window.GBBootBudget.init("desktop");</script>
 <script src="/suite/js/office-perf-marks.js?v=1"></script> <!-- #2459 first-party office perf marks (no PII) -->
 <script src="/suite/js/vendor/htmx.min.js"></script> <script src="/suite/js/gb-shared_a.js"></script> <script src="/suite/js/gb-shared_b.js"></script> <script src="/suite/js/gb-open.js?v=1"></script> <script src="/suite/js/gb-send-email.js?v=1"></script> <script src="/suite/js/gestures.js?v=1"></script> <script src="/suite/js/error-reporter.js?v=2"></script> <script src="/suite/js/gb-icons.js?v=2"></script>
 <script src="/suite/js/i18n.js?v=9"></script> <script src="/suite/js/i18n-elements.js?v=1"></script> <script src="/suite/js/command-registry.js?v=2"></script> <script src="/suite/js/app-i18n.js?v=1"></script> <script src="/suite/js/i18n-format.js?v=1"></script> <script src="/suite/js/form-field-identity.js?v=1"></script>
 <!-- #4159 universal field wizard / shared LLM transform bus. Order: tools → catalog → bus → provenance → edit → ghost → wizard → adapters. -->
 <link rel="stylesheet" href="/suite/css/gb-field-wizard.css?v=1" /> <script src="/suite/js/gb-ai-field-tools.js?v=1"></script> <script src="/suite/js/gb-ai-transform-catalog.js?v=1"></script> <script src="/suite/js/gb-ai-transform.js?v=1"></script> <script src="/suite/js/gb-ai-provenance.js?v=1"></script> <script src="/suite/js/gb-field-edit.js?v=1"></script> <script src="/suite/js/gb-field-ghost.js?v=1"></script> <script src="/suite/js/gb-field-wizard.js?v=1"></script> <script src="/suite/js/gb-field-adapters.js?v=1"></script>
-<script src="/suite/js/gb-keyboard.js?v=1"></script> <!-- #3610 one composition/dialog/editor/shortcut precedence --> <script src="/suite/js/input-mode.js?v=1"></script> <!-- #3611 visible exit/keyboard-release bar and nested input-mode stack --> <link rel="stylesheet" href="/suite/css/tour.css?v=2" /> <script src="/suite/js/tour.js?v=4"></script> <script src="/suite/settings/tour.js?v=1"></script> <script src="/suite/about/tour.js?v=1"></script> <script src="/suite/store/tour.js?v=1"></script> <script src="/suite/plugins/tour.js?v=1"></script> <script src="/suite/mail/tour.js?v=1"></script> <script src="/suite/learn/tour.js?v=1"></script> <script src="/suite/js/session-isolation.js?v=2"></script>
+<script src="/suite/js/gb-keyboard.js?v=1"></script> <!-- #3610 one composition/dialog/editor/shortcut precedence --> <script src="/suite/js/input-mode.js?v=1"></script> <!-- #3611 visible exit/keyboard-release bar and nested input-mode stack --> <link rel="stylesheet" href="/suite/css/tour.css?v=2" /> <script src="/suite/js/tour.js?v=4"></script> <script src="/suite/settings/tour.js?v=1"></script> <script src="/suite/about/tour.js?v=1"></script> <script src="/suite/store/tour.js?v=1"></script> <script src="/suite/plugins/tour.js?v=1"></script> <script src="/suite/mail/tour.js?v=1"></script> <script src="/suite/learn/tour.js?v=1"></script> <script src="/suite/js/session-isolation.js?v=4"></script>
 <script src="/suite/js/security-bootstrap/01_tokens.js?v=10"></script>
 <script src="/suite/js/security-bootstrap/01a_token_storage.js?v=1"></script>
-<script src="/suite/js/security-bootstrap/02_interceptors.js?v=8"></script> <script src="/suite/js/security-bootstrap/99_init.js?v=8"></script>
-<script src="/suite/js/htmx-auth.js?v=1"></script>
+<script src="/suite/js/security-bootstrap/02_interceptors.js?v=9"></script> <script src="/suite/js/security-bootstrap/99_init.js?v=10"></script>
+<script src="/suite/js/htmx-auth.js?v=2"></script>
 <link rel="stylesheet" href="/suite/css/desktop-launcher.css?v=1" />
 <script src="/suite/js/vendor/marked.min.js"></script> <script src="/suite/js/app-transport.js?v=2"></script> <script src="/suite/js/app-permissions.js?v=1"></script> <script src="/suite/js/app-permissions-session.js?v=1"></script> <script src="/suite/js/window-manager/01_registry.js?v=137"></script>
 <script src="/suite/js/window-manager/01b_compat.js?v=2"></script>
@@ -65,11 +65,11 @@
 <script src="/suite/js/css-loader.js"></script> <script src="/suite/js/vibe-bridge.js?v=4"></script>
 <script src="/suite/js/theme-manager.js?v=3"></script>
 <script src="/suite/js/chat-pattern.js?v=1"></script> <!-- chat background choice, shared with Settings --> <script src="/suite/js/command-palette-catalog.js?v=4"></script><script src="/suite/js/command-palette-rank.js?v=3"></script><script src="/suite/js/command-palette-editor.js?v=1"></script><script src="/suite/js/command-palette-chat.js?v=2"></script><script src="/suite/js/command-palette-nav.js?v=1"></script><script src="/suite/js/command-palette.js?v=10"></script>
-<script src="/suite/js/sidebar-convos.js?v=11"></script> <script src="/suite/js/sidebar-convos-lock.js?v=4"></script>
-<script src="/suite/js/auto-update.js?v=4"></script> <script src="/suite/js/auto-update-settings.js?v=1"></script> <script src="/suite/js/whats-new.js?v=1"></script> <script src="/suite/js/data-export.js?v=1"></script>
+<script src="/suite/js/sidebar-convos.js?v=12"></script> <script src="/suite/js/sidebar-convos-lock.js?v=5"></script>
+<script src="/suite/js/auto-update.js?v=4"></script> <script src="/suite/js/auto-update-settings.js?v=1"></script> <script src="/suite/js/whats-new.js?v=1"></script> <script src="/suite/js/data-export.js?v=2"></script>
 <script src="/suite/js/usage-stats.js?v=1"></script> <script src="/suite/js/privacy-controls.js?v=1"></script>
 <script src="/suite/js/accessibility.js?v=1"></script> <script src="/suite/js/launcher-apps-prefs.js?v=1"></script> <script src="/suite/js/sidebar-apps.js?v=4"></script> <script src="/suite/js/launcher-apps-manage.js?v=1"></script>
-<script src="/suite/js/sidebar_a_core.js?v=20"></script> <script src="/suite/js/sidebar_b_events.js?v=19"></script> <link rel="stylesheet" href="/suite/css/gb-palette.css?v=2" />
+<script src="/suite/js/sidebar_a_core.js?v=21"></script> <script src="/suite/js/sidebar_b_events.js?v=19"></script> <link rel="stylesheet" href="/suite/css/gb-palette.css?v=2" />
 <link rel="stylesheet" href="/suite/css/mindfulness.css?v=1" /> <script src="/suite/js/app-lifecycle.js?v=1"></script>
 <!-- #2328 — shared loading/empty/error states for every data-dependent region -->
 <script src="/suite/js/gb-states.js?v=1"></script>
@@ -78,7 +78,7 @@
 <script src="/suite/js/pinned-launcher.js?v=3"></script> <script src="/suite/js/sidebar-enhance.js?v=5"></script>
 <script src="/suite/js/sidebar-sections.js?v=5"></script> <script src="/suite/js/sidebar-history.js?v=7"></script> <script src="/suite/js/sidebar-feedback.js?v=1"></script>
 <script src="/suite/js/mission-control.js?v=1"></script> <script src="/suite/js/alt-tab.js?v=1"></script>
-<script src="/suite/js/taskbar-previews.js?v=1"></script> <script src="/suite/js/gb-toasts.js?v=5"></script> <script src="/suite/js/gb-notification-center.js?v=1"></script> <script src="/suite/js/gb-notifications-sync.js?v=2"></script> <script src="/suite/js/activity/01_data.js?v=1"></script> <script src="/suite/js/activity/02_render.js?v=1"></script> <script src="/suite/js/activity/03_actions.js?v=1"></script> <script src="/suite/js/activity/99_init.js?v=1"></script> <script src="/suite/js/gb-alerts.js?v=1"></script> <script src="/suite/js/base/03_htmx_errors.js?v=3"></script> <script src="/suite/js/gb-modal.js?v=4"></script>
+<script src="/suite/js/taskbar-previews.js?v=1"></script> <script src="/suite/js/gb-toasts.js?v=5"></script> <script src="/suite/js/gb-notification-center.js?v=1"></script> <script src="/suite/js/gb-notifications-sync.js?v=2"></script> <script src="/suite/js/activity/01_data.js?v=1"></script> <script src="/suite/js/activity/02_render.js?v=1"></script> <script src="/suite/js/activity/03_actions.js?v=1"></script> <script src="/suite/js/activity/99_init.js?v=1"></script> <script src="/suite/js/gb-alerts.js?v=1"></script> <script src="/suite/js/base/03_htmx_errors.js?v=3"></script> <script src="/suite/js/gb-modal.js?v=5"></script>
 <script src="/suite/js/gb-datetime.js?v=3"></script>
 <!-- #2516/#2416 — tiny, phone-critical, must not wait for the deferred batch -->
 <script src="/suite/js/shell-mode.js?v=1"></script> <script src="/suite/js/mobile-viewport.js?v=1"></script> <script src="/suite/js/mobile-nav.js?v=1"></script>
@@ -208,7 +208,7 @@
 <div class="os-tray-overflow-menu" id="osTrayOverflowMenu" role="menu" aria-label="Hidden indicators" data-i18n-aria-label="taskbar-os-overflow-aria" hidden></div>
 </footer> </div>
 </div> <!-- HTMX Intercepts and WindowManager Init as described in UI.md Phase 3 -->
-<script src="/suite/desktop-inline/04_auth_fullscreen_a.js"></script> <script src="/suite/desktop-inline/04_auth_fullscreen_b.js"></script> <script src="/suite/desktop-inline/05_offline_shell.js"></script>
+<script src="/suite/desktop-inline/04_auth_fullscreen_a.js?v=2"></script> <script src="/suite/desktop-inline/04_auth_fullscreen_b.js"></script> <script src="/suite/desktop-inline/05_offline_shell.js"></script>
 <!-- Setup Wizard Overlay (hidden by default) --> <div id="setupWizardOverlay" class="setup-wizard-overlay" role="dialog" aria-modal="true" aria-labelledby="setupWizardTitle" style="display: none;">
 <div class="setup-wizard-modal"> <div class="setup-wizard-header">
 <h2 id="setupWizardTitle" data-i18n="setup-welcome-title">Welcome to General Bots</h2> <p data-i18n="setup-welcome-subtitle">Let's get you set up in a few quick steps</p>
@@ -334,7 +334,7 @@
 <script src="/suite/js/ui-orchestrator/01_overlay.js?v=6"></script> <script src="/suite/js/ui-orchestrator/02_steps_a.js?v=9"></script> <script src="/suite/js/ui-orchestrator/02_steps_b.js?v=9"></script> <script src="/suite/js/ui-orchestrator/02b_steps_menu.js?v=1"></script>
 <script src="/suite/js/ui-orchestrator/99_execute.js?v=6"></script> <script src="/suite/js/external-save.js?v=1"></script>
 <link rel="stylesheet" href="/suite/css/gb-search.css?v=1" /><script src="/suite/js/gb-search.js?v=2"></script>
-<script src="/suite/desktop-inline/06_taskbar_search.js"></script> <script src="/suite/desktop-inline/07_new_project_modal.js"></script> <script src="/suite/desktop-inline/08_os_tray.js?v=1"></script> <script src="/suite/desktop-inline/08b_os_tray_media.js?v=1"></script> <script src="/suite/desktop-inline/08c_os_lock.js?v=1"></script>
+<script src="/suite/desktop-inline/06_taskbar_search.js"></script> <script src="/suite/desktop-inline/07_new_project_modal.js"></script> <script src="/suite/desktop-inline/08_os_tray.js?v=2"></script> <script src="/suite/desktop-inline/08b_os_tray_media.js?v=1"></script> <script src="/suite/desktop-inline/08c_os_lock.js?v=1"></script>
 <script src="/suite/js/selection-context.js?v=1"></script>
 <script src="/suite/js/simple-context-menu.js?v=2"></script>
 </body> </html>

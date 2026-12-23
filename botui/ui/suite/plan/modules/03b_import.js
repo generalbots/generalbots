@@ -5,7 +5,7 @@
 (function (app) {
   "use strict";
   if (app._modules && app._modules.import) return;
-  const { DEFAULT_PLAN_ID, STATUSES, PRIORITIES, uid, today, Store } = app;
+  const { DEFAULT_PLAN_ID, STATUSES, PRIORITIES, uid, today, civilDate, Store } = app;
 
   const IMPORT_REASONS = {
     shape: ["plan-import-reason-shape", "it is not a task object"],
@@ -84,8 +84,8 @@
       title: task.title.trim(),
       status: STATUSES.some(function (s) { return s.id === task.status; }) ? task.status : "todo",
       priority: PRIORITIES.some(function (p) { return p.id === task.priority; }) ? task.priority : "medium",
-      start: isImportTimestamp(task.start) ? task.start : now,
-      end: isImportTimestamp(task.end) ? task.end : now,
+      start: isImportTimestamp(task.start) ? civilDate(task.start) : now,
+      end: isImportTimestamp(task.end) ? civilDate(task.end) : now,
       progress: isImportTimestamp(task.progress) ? task.progress : 0,
       assignee: typeof task.assignee === "string" ? task.assignee : "",
       tags: Array.isArray(task.tags) ? task.tags.slice() : [],

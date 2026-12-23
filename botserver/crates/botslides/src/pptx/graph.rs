@@ -139,26 +139,38 @@ impl GraphicGraphs {
                 }
                 // Diagram drawing parts are owned by the slide relationship
                 // part even when the frame itself does not name their rId.
-                for rel in slide_rels.values() {
-                    if rel.external || !is_graph_relationship(rel) {
-                        continue;
-                    }
-                    let Some(target) = &rel.target else {
-                        continue;
-                    };
-                    if !names.contains(target) {
-                        return Err(incomplete(
-                            slide_part,
-                            kind,
-                            format!("relationship {} targets missing part {target}", rel.id),
+                // Only diagram roots own those extra edges; sharing them with
+                // a chart root would misattribute a removed drawing edge.
+                if kind == "diagram" {
+                    for rel in slide_rels.values() {
+                        let rel_kind = rel.rel_type.to_ascii_lowercase();
+                        let diagram_target = rel
+                            .target
+                            .as_deref()
+                            .is_some_and(|target| target.starts_with("ppt/diagrams/"));
+                        if rel.external
+                            || !is_graph_relationship(rel)
+                            || !(rel_kind.contains("diagram") || diagram_target)
+                        {
+                            continue;
+                        }
+                        let Some(target) = &rel.target else {
+                            continue;
+                        };
+                        if !names.contains(target) {
+                            return Err(incomplete(
+                                slide_part,
+                                kind,
+                                format!("relationship {} targets missing part {target}", rel.id),
+                            ));
+                        }
+                        seeds.push(target.clone());
+                        slide_edges.insert((
+                            rel.id.clone(),
+                            rel.rel_type.clone(),
+                            target_label(rel),
                         ));
                     }
-                    seeds.push(target.clone());
-                    slide_edges.insert((
-                        rel.id.clone(),
-                        rel.rel_type.clone(),
-                        target_label(rel),
-                    ));
                 }
                 let parts = collect_graph_parts(package, &names, &seeds, slide_part, kind)?;
                 validate_chart_external_data(package, &names, &parts, slide_part)?;

@@ -281,7 +281,9 @@ fn criterion_4_pre_acceptance_failure_is_visible_and_retry_is_idempotent() -> Re
     require(&multichat_send, "if (t.pending.indexOf(payload) === -1) t.pending.push(payload);", "parallel-tab retry queues once")?;
     require(&multichat_send, "if (!payload.message_id) payload.message_id = newMessageId();", "parallel-tab retry keeps a message id")?;
     require(&multichat_send, "MC.resendInTab = function (tabId, payload) {", "parallel-tab resend API ships")?;
-    require(&socket, "if (data.type === \"message_received\") { MC.clearTabAck(t); return; }", "receipt clears parallel-tab retry timer")?;
+    require(&socket, "data.session_id === t.sessionId", "receipt belongs to the open tab")?;
+    require(&socket, "data.message_id === sent.message_id)) MC.clearTabAck(t);", "only matching receipt clears retry")?;
+    require(&inbound, "\"message_id\": parsed.as_ref()", "receipt echoes the accepted message id")?;
 
     require(&inbound, "\"type\": \"message_received\"", "server acknowledges accepted frames")?;
     require(&server_session, "let dedup_key = format!(\"ws:dedup:{session_id}:{user_id}:{mid}\");", "server deduplicates by session/user/message id")?;

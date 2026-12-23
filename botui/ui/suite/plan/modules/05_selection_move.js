@@ -25,23 +25,20 @@
 
   function dateInputValue(ts) {
     if (ts == null || ts === "") return "";
-    if (window.GBDateTime && window.GBDateTime.dateOnly) return window.GBDateTime.dateOnly(ts);
+    if (typeof app.dateInputValue === "function") return app.dateInputValue(ts);
     var d = new Date(ts);
     if (isNaN(d.getTime())) return "";
-    return d.getFullYear() + "-" + pad2(d.getMonth() + 1) + "-" + pad2(d.getDate());
+    return d.getUTCFullYear() + "-" + pad2(d.getUTCMonth() + 1) + "-" + pad2(d.getUTCDate());
   }
 
   function parseDateInput(value, current) {
     var text = String(value == null ? "" : value).trim();
     if (!text) return current;
     if (current != null && dateInputValue(current) === text) return current;
-    if (window.GBDateTime && window.GBDateTime.toDate) {
-      var parsed = window.GBDateTime.toDate(text);
-      return isNaN(parsed.getTime()) ? current : parsed.getTime();
-    }
+    if (typeof app.parseDateInput === "function") return app.parseDateInput(text, current);
     var parts = text.split("-");
-    var date = new Date(Number(parts[0]), Number(parts[1]) - 1, Number(parts[2]), 12, 0, 0, 0);
-    return isNaN(date.getTime()) ? current : date.getTime();
+    var parsed = Date.UTC(Number(parts[0]), Number(parts[1]) - 1, Number(parts[2]), 12, 0, 0, 0);
+    return isNaN(parsed) ? current : parsed;
   }
 
   function civilDate(ts) { return ts == null || ts === "" ? "" : dateInputValue(ts); }

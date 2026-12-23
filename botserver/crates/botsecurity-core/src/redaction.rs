@@ -29,9 +29,13 @@ pub fn redact_secrets(text: &str) -> String {
 /// patterns with diagnostics and exports.
 #[must_use]
 pub fn redact_secrets_with_marker(text: &str, marker: &str) -> String {
-    let mut result = text.to_string();
+    let mut result = mask_quoted_fields(text, marker);
     for pattern in patterns() {
-        result = pattern.replace_all(&result, marker).into_owned();
+        if let std::borrow::Cow::Owned(masked) =
+            pattern.replace_all(&result, regex::NoExpand(marker))
+        {
+            result = masked;
+        }
     }
     result
 }
@@ -39,7 +43,43 @@ pub fn redact_secrets_with_marker(text: &str, marker: &str) -> String {
 /// Whether the text contains any credential shape this pass would mask.
 #[must_use]
 pub fn contains_secret(text: &str) -> bool {
-    patterns().iter().any(|pattern| pattern.is_match(text))
+    quoted_fields().is_some_and(|re| re.is_match(text))
+        || patterns().iter().any(|pattern| pattern.is_match(text))
+}
+
+/// Preserve adjacent JSON fields and consume escaped quotes as part of the
+/// credential. Also accept single quotes and diagnostics cut off mid-value.
+fn quoted_fields() -> Option<&'static regex::Regex> {
+    static CACHE: OnceLock<Option<regex::Regex>> = OnceLock::new();
+    CACHE
+        .get_or_init(|| {
+            regex::Regex::new(concat!(
+                r#"(?is)(?P<key>["']?\b(?:password|passwd|pwd|secret|token|api[_-]?key|"#,
+                r#"(?:gb[_-])?(?:access|refresh|id|csrf|xsrf|auth|vault)[_-]?token|client[_-]?secret|"#,
+                r#"session[_-]?id|gb[_-]session|private[_-]?key|(?:proxy-)?authorization|"#,
+                r#"(?:set-)?cookie|x-(?:api-key|(?:auth|csrf|xsrf|vault)-token))["']?\s*[:=]\s*)"#,
+                r#"(?:(?P<double>")(?:[^"\\]|\\.)*"?|'(?:[^'\\]|\\.)*'?)"#,
+            ))
+            .map_err(|error| log::error!("Quoted credential pattern failed to compile: {error}"))
+            .ok()
+        })
+        .as_ref()
+}
+
+fn mask_quoted_fields(text: &str, marker: &str) -> String {
+    let Some(re) = quoted_fields() else {
+        return text.to_owned();
+    };
+    re.replace_all(text, |fields: &regex::Captures<'_>| {
+        let quote = if fields.name("double").is_some() {
+            '"'
+        } else {
+            '\''
+        };
+        let key = fields.name("key").map_or("", |m| m.as_str());
+        format!("{key}{quote}{marker}{quote}")
+    })
+    .into_owned()
 }
 
 /// The shared patterns. Compiled once per process; a failed compile is logged
@@ -48,10 +88,15 @@ fn patterns() -> &'static [regex::Regex] {
     static CACHE: OnceLock<Vec<regex::Regex>> = OnceLock::new();
     CACHE.get_or_init(|| {
         const PATTERNS: [&str; 14] = [
+            // Process multiline keys before any rule can consume the opening
+            // delimiter. A truncated diagnostic ends inside the key.
+            r"-----BEGIN [A-Z0-9 -]*PRIVATE KEY-----(?s:.*?)(?:-----END [A-Z0-9 -]*PRIVATE KEY-----|\z)",
+            // Consume the entire field before masking individual assignments.
+            // Some schemes have spaces and comma-separated parameters.
+            r"(?i)\b(?:(?:proxy-)?authorization|(?:set-)?cookie|x-(?:api-key|(?:auth|csrf|xsrf|vault)-token))[ \t]*:[^\r\n]+",
             // Key=value / Key: value credential assignments.
-            r"(?i)\b(password|passwd|pwd|secret|token|api[_-]?key|apikey|access[_-]?token|refresh[_-]?token|client[_-]?secret)\s*[=:]\s*[^\s,;]+",
-            // HTTP authorization values and bare bearer/basic schemes.
-            r"(?i)\bauthorization\s*:\s*[^\s,;]+",
+            r"(?i)\b(password|passwd|pwd|secret|token|api[_-]?key|(?:gb[_-])?(?:access|refresh|id|csrf|xsrf|auth|vault)[_-]?token|client[_-]?secret|session[_-]?id|gb[_-]session|private[_-]?key)\s*[=:]\s*[^\s,;]+",
+            // Bare bearer/basic schemes.
             r"(?i)\bbearer\s+[A-Za-z0-9\-._~+/]+=*",
             r"(?i)\bbasic\s+[A-Za-z0-9+/]{8,}=*",
             // JWTs (header.payload.signature).
@@ -64,8 +109,6 @@ fn patterns() -> &'static [regex::Regex] {
             // Connection strings with inline credentials.
             r"(?i)\b(postgres|postgresql|mysql|mariadb|mongodb\+srv|mongodb|redis|rediss|valkey|amqps?|kafka(\+ssl)?|ldaps?|ftps?|sftp|smb|https?)://[^\s/:@]+:[^\s@]+@[^\s]+",
             r"(?i)\bjdbc:[^\s]+",
-            // PEM private keys.
-            r"-----BEGIN [A-Z ]*PRIVATE KEY-----[\s\S]*?-----END [A-Z ]*PRIVATE KEY-----",
             // `gb_`-prefixed platform tokens (session cookies) and query tokens.
             r"\bgb_[A-Za-z0-9_\-]{8,}",
             r"(?i)[?&](token|access_token|link)=[^&#\s]+",
@@ -129,9 +172,76 @@ mod tests {
     }
 
     #[test]
+    fn test_complete_authorization_fields_are_masked_independently() {
+        let headers = "Authorization: Bearer sample-value\r\nX-Status: ok\r\n\
+                       proxy-Authorization: Basic dGVzdA==\n\
+                       Authorization: Digest username=\"sample\", response=\"other\"";
+        assert_eq!(
+            redact_secrets(headers),
+            "[REDACTED]\r\nX-Status: ok\r\n[REDACTED]\n[REDACTED]"
+        );
+        assert_eq!(redact_secrets_with_marker("token=example", "$0"), "$0");
+    }
+
+    #[test]
+    fn headers_are_masked_as_whole_fields_including_short_cookies() {
+        for header in [
+            "Cookie",
+            "set-cookie",
+            "X-Api-Key",
+            "X-CSRF-Token",
+            "X-Vault-Token",
+        ] {
+            let line = format!("{header}: sid=short; other=second\r\nstatus: ok");
+            assert!(contains_secret(&line));
+            assert_eq!(redact_secrets(&line), "[REDACTED]\r\nstatus: ok");
+        }
+    }
+
+    #[test]
+    fn private_key_masking_precedes_assignments_and_handles_truncation() {
+        let partial = "secret=-----BEGIN OPENSSH PRIVATE KEY-----\nfixture-body\n";
+        assert_masked(partial, "fixture-body");
+        let whole = format!("{partial}-----END OPENSSH PRIVATE KEY-----\nstatus: ok");
+        assert_eq!(redact_secrets(&whole), "[REDACTED]\nstatus: ok");
+        let double = format!("{whole}\n{whole}");
+        assert_eq!(redact_secrets(&double).matches("status: ok").count(), 2);
+        assert!(!redact_secrets(&double).contains("fixture-body"));
+    }
+
+    #[test]
     fn platform_tokens_and_query_parameters_are_masked() {
         assert_masked("cookie gb-access-token=gb_abcdef123456", "gb_abcdef123456");
         assert_masked("/callback?token=leaked-value&x=1", "leaked-value");
+    }
+
+    #[test]
+    fn quoted_credentials_preserve_json_siblings_and_literal_markers(
+    ) -> Result<(), serde_json::Error> {
+        let record = r#"{"authorization":"Digest username=\"someone\", response=\"value\"","password":"two words, more","session_id":"abc","user":"ana"}"#;
+        assert!(contains_secret(record));
+        let masked = redact_secrets_with_marker(record, "$0");
+        let parsed: serde_json::Value = serde_json::from_str(&masked)?;
+        assert_eq!(parsed["authorization"], "$0");
+        assert_eq!(parsed["password"], "$0");
+        assert_eq!(parsed["session_id"], "$0");
+        assert_eq!(parsed["user"], "ana");
+        Ok(())
+    }
+
+    #[test]
+    fn quoted_assignments_include_spaces_escapes_and_partial_values() {
+        for input in [
+            r#"password='with \' and remainder'"#,
+            r#"{"Set-Cookie":"sid=short; other=remainder"}"#,
+            r#""client_secret": "cut off remainder"#,
+            r#""refreshToken": "leading \"quote\" remainder""#,
+            r#"gb_session=remainder"#,
+            r#""gb_access_token":"remainder""#,
+        ] {
+            assert!(contains_secret(input));
+            assert_masked(input, "remainder");
+        }
     }
 
     #[test]

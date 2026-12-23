@@ -43,23 +43,25 @@
              data-gb-empty-action-target="pluginUploadBtn">
             <div class="plugins-loading" data-i18n="plugins-loading">Loading plugins...</div>
         </div>
-    </div>
-    <div id="plugin-detail" class="plugin-detail" hidden role="dialog" aria-modal="false" aria-labelledby="plugin-detail-title">
-        <header class="plugin-detail-head"><h2 id="plugin-detail-title" data-i18n="plugins-detail-title">Capabilities and installation</h2>
-            <button type="button" class="btn btn-sm" data-plugin-detail-close data-i18n="action-close">Close</button></header>
-        <div class="plugin-detail-body" id="plugin-detail-body" data-plugin-detail-body></div>
-    </div>
-    <div id="plugin-preview" class="plugin-preview" hidden role="dialog" aria-modal="true" aria-labelledby="plugin-preview-title">
-        <div class="plugin-preview-dialog">
-            <header class="plugin-preview-head"><h2 id="plugin-preview-title" data-i18n="plugins-preview-title">Review installation</h2>
-                <button type="button" class="btn btn-sm" data-plugin-preview-cancel data-i18n="plugins-preview-cancel">Back</button></header>
-            <div class="plugin-preview-body" id="plugin-preview-body" data-plugin-preview-body></div>
-            <footer class="plugin-preview-foot"><button type="button" class="btn btn-outline" data-plugin-preview-cancel data-i18n="action-cancel">Cancel</button>
-                <button type="button" class="btn btn-primary" data-plugin-preview-install data-i18n="plugins-preview-install">Install plugin</button></footer>
+        <div id="plugins-chat-host" class="plugins-chat-host" aria-live="polite"></div>
+        <div id="plugin-detail" class="plugin-detail" hidden role="dialog" aria-modal="false" aria-labelledby="plugin-detail-title">
+            <header class="plugin-detail-head"><h2 id="plugin-detail-title" data-i18n="plugins-detail-title">Capabilities and installation</h2>
+                <button type="button" class="btn btn-sm" data-plugin-detail-close data-i18n="action-close">Close</button></header>
+            <div class="plugin-detail-body" id="plugin-detail-body" data-plugin-detail-body></div>
+        </div>
+        <div id="plugin-preview" class="plugin-preview" hidden role="dialog" aria-modal="true" aria-labelledby="plugin-preview-title">
+            <div class="plugin-preview-dialog" tabindex="0" aria-labelledby="plugin-preview-title" role="region">
+                <header class="plugin-preview-head"><h2 id="plugin-preview-title" data-i18n="plugins-preview-title">Review installation</h2>
+                    <button type="button" class="btn btn-sm" data-plugin-preview-cancel data-i18n="plugins-preview-cancel">Back</button></header>
+                <div class="plugin-preview-body" id="plugin-preview-body" data-plugin-preview-body></div>
+                <div id="plugin-preview-status" role="status" aria-live="polite"></div>
+                <footer class="plugin-preview-foot"><button type="button" class="btn btn-outline" data-plugin-preview-cancel data-i18n="action-cancel">Cancel</button>
+                    <button type="button" class="btn btn-primary" data-plugin-preview-install data-i18n="plugins-preview-install">Install plugin</button></footer>
+            </div>
         </div>
     </div>
-    <div id="plugins-chat-host" class="plugins-chat-host" aria-live="polite"></div>
     <script src="/suite/plugins/tour.js?v=1"></script>
+    <script src="/suite/plugins/plugins-controls.js"></script>
     <script src="/suite/plugins/plugins-workflow.js"></script>
 </body>
 </html>

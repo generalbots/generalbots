@@ -44,7 +44,7 @@
       });
       if (!resp.ok) throw new Error("HTTP " + resp.status);
       toast(t("fraud-rule-saved", "Rule saved successfully"));
-      document.getElementById("ruleModal").classList.remove("active");
+      ctx.root.querySelector("#ruleModal .modal-close").click();
       document.getElementById("ruleName").value = "";
       document.getElementById("ruleCondition").value = "";
       ctx.loadRules();
@@ -73,7 +73,7 @@
       });
       if (!resp.ok) throw new Error("HTTP " + resp.status);
       toast(t("fraud-item-added-blocklist", "Item added to blocklist"));
-      document.getElementById("blocklistModal").classList.remove("active");
+      ctx.root.querySelector("#blocklistModal .modal-close").click();
       document.getElementById("blocklistValue").value = "";
       document.getElementById("blocklistReason").value = "";
       ctx.loadBlocklist();
@@ -169,8 +169,14 @@
   }
 
   function openModal(id) {
-    var modal = document.getElementById(id);
-    if (modal) modal.classList.add("active");
+    var modal = ctx.root.querySelector("#" + id);
+    if (!modal) return;
+    modal.returnFocus = document.activeElement;
+    modal.classList.add("active");
+    var dialog = modal.querySelector(".modal");
+    if (dialog) dialog.scrollTop = 0;
+    var close = modal.querySelector(".modal-close");
+    if (close) close.focus();
   }
 
   function init(context) {

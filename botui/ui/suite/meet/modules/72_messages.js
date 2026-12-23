@@ -5,20 +5,19 @@
     var loadVersion = 0;
     MM.state.pendingAttachments = [];
 
+    var identityRequest = 0;
     MM.loadIdentity = function () {
-        var token =
-            window.localStorage.getItem("gb-access-token") ||
-            window.sessionStorage.getItem("gb-access-token");
-        var headers = token ? { Authorization: "Bearer " + token } : {};
-        return fetch("/api/auth/me", { headers: headers, credentials: "same-origin" })
+        var request = ++identityRequest;
+        var active = MM.sessionKey();
+        return MM.request("/api/auth/me")
             .then(function (response) {
                 return response.ok ? response.json() : null;
             })
             .then(function (me) {
-                MM.state.me = me || null;
+                if (active === MM.sessionKey() && request === identityRequest) MM.state.me = me || null;
             })
             .catch(function () {
-                MM.state.me = null;
+                if (active === MM.sessionKey() && request === identityRequest) MM.state.me = null;
             });
     };
 
@@ -44,8 +43,9 @@
         var room = MM.state.roomId;
         if (!room) return Promise.resolve();
         var version = ++loadVersion;
+        var active = MM.composerKey();
         function current() {
-            return version === loadVersion && room === MM.state.roomId;
+            return version === loadVersion && room === MM.state.roomId && active === MM.composerKey();
         }
         return MM.api("/" + room + "/messages")
             .then(function (messages) {

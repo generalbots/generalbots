@@ -291,6 +291,9 @@
   }
 
   function bind() {
+    var root = document.querySelector('[data-gb-app="approvals"]');
+    if (!root || root.dataset.reviewBound) return;
+    root.dataset.reviewBound = "1";
     var form = el("apprReviewForm");
     if (form) {
       form.addEventListener("submit", function (event) {
@@ -311,7 +314,7 @@
     }
     var discardButton = el("apprNoteDiscard");
     if (discardButton) discardButton.addEventListener("click", discard);
-    document.addEventListener("click", onClick);
+    root.addEventListener("click", onClick);
     window.addEventListener("beforeunload", function (event) {
       if (!state.dirty) return undefined;
       event.preventDefault();

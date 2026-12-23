@@ -14,6 +14,10 @@ use std::process::{Command, ExitCode};
 use std::time::{SystemTime, UNIX_EPOCH};
 
 const PYTHON_EXTENSIONS: [&str; 5] = ["py", "pyw", "pyi", "pyx", "ipynb"];
+// #4551 — plain browser/extension JavaScript only: no tracked TypeScript or
+// module-extension files anywhere in the repository (case-insensitive,
+// including .d.ts).
+const FORBIDDEN_SCRIPT_EXTENSIONS: [&str; 6] = ["ts", "tsx", "mts", "cts", "cjs", "mjs"];
 // The pythonbox layout embeds these filenames under its own scripts/ and main
 // paths; they are BotModels packaging artifacts, not repository tool scripts.
 const BUNDLED_PYTHON_PATHS: [&str; 2] = ["scripts/wheelhouse.py", "src/main.py"];
@@ -27,6 +31,13 @@ fn is_python_file(path: &str) -> bool {
     path.rsplit('.')
         .next()
         .is_some_and(|extension| PYTHON_EXTENSIONS.contains(&extension))
+}
+
+fn is_forbidden_script_file(path: &str) -> bool {
+    let lower = path.to_ascii_lowercase();
+    FORBIDDEN_SCRIPT_EXTENSIONS
+        .iter()
+        .any(|extension| lower.ends_with(&format!(".{extension}")))
 }
 
 fn is_botmodels(path: &str) -> bool {
@@ -86,6 +97,11 @@ fn audit(root: &Path, tracked: &[String]) -> Result<Vec<String>, String> {
     for path in tracked {
         if is_python_file(path) && !is_botmodels(path) {
             violations.insert(format!("python file outside BotModels: {path}"));
+        }
+        if is_forbidden_script_file(path) {
+            violations.insert(format!(
+                "forbidden TypeScript/module file ({path}) — use plain .js",
+            ));
         }
     }
     for path in tracked {
@@ -177,6 +193,8 @@ fn self_test() -> Result<(), String> {
             return Err(format!("valid fixture was rejected: {clean:?}"));
         }
         write_fixture(&root, "scripts/legacy.py", "print(1)\n")?;
+        write_fixture(&root, "scripts/legacy.mjs", "export default 1;\n")?;
+        write_fixture(&root, "web/types.d.ts", "export type X = string;\n")?;
         write_fixture(
             &root,
             ".github/workflows/legacy.yml",
@@ -186,6 +204,8 @@ fn self_test() -> Result<(), String> {
             "botmodels/scripts/helper.py".to_string(),
             "scripts/deploy.sh".to_string(),
             "scripts/legacy.py".to_string(),
+            "scripts/legacy.mjs".to_string(),
+            "web/types.d.ts".to_string(),
             ".github/workflows/legacy.yml".to_string(),
             "README.md".to_string(),
         ];
@@ -195,6 +215,18 @@ fn self_test() -> Result<(), String> {
             .any(|item| item.contains("python file outside BotModels: scripts/legacy.py"))
         {
             return Err(format!("missing python-outside violation: {violations:?}"));
+        }
+        if !violations
+            .iter()
+            .any(|item| item.contains("forbidden TypeScript/module file (scripts/legacy.mjs)"))
+        {
+            return Err(format!("missing mjs violation: {violations:?}"));
+        }
+        if !violations
+            .iter()
+            .any(|item| item.contains("forbidden TypeScript/module file (web/types.d.ts)"))
+        {
+            return Err(format!("missing d.ts violation: {violations:?}"));
         }
         if !violations
             .iter()

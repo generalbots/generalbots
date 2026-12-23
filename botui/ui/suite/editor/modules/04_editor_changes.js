@@ -159,19 +159,11 @@
             return text;
         }
 
-        function token() {
-            try {
-                return localStorage.getItem("gb-access-token") || sessionStorage.getItem("gb-access-token") || "";
-            } catch (e) {
-                return "";
-            }
-        }
-
         function api(path, options) {
-            var opts = Object.assign({ headers: { "Content-Type": "application/json" } }, options || {});
-            var tok = token();
-            if (tok) opts.headers.Authorization = "Bearer " + tok;
-            return fetch(path, opts);
+            var opts = Object.assign({ headers: { "Content-Type": "application/json" } }, options, {
+                mode: "same-origin", credentials: "same-origin", cache: "no-store", redirect: "error"
+            });
+            return window.GBSession?.fetch ? window.GBSession.fetch(path, opts) : fetch(path, opts);
         }
 
         function projectId() {

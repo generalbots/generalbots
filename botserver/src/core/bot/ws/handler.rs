@@ -3,7 +3,8 @@ use axum::extract::{Query, State};
 use axum::http::HeaderMap;
 use axum::response::IntoResponse;
 use botcore::shared::state::AppState;
-use diesel::RunQueryDsl;
+mod session_access;
+use session_access::authorize_ws_session;
 use log::{error, warn};
 use serde::Deserialize;
 use std::path::Path;
@@ -13,7 +14,7 @@ use uuid::Uuid;
 use crate::security::code_scan_fixes::is_safe_path;
 
 use super::super::{check_bot_access_typed, BotAccessDenial};
-use super::origin_guard::origin_allowed;
+use super::origin_guard::upgrade_allowed;
 
 /// 401 for a private bot the caller cannot reach. The browser WebSocket API
 /// hides the handshake response, so the client mirrors this by preflighting
@@ -61,7 +62,7 @@ pub struct WsQuery {
     /// Suite/cloud token. When valid it determines the identity; the
     /// `user_id` query parameter alone is never trusted for an authenticated
     /// session (a stale client id used to scope Drive and files to a guest).
-    /// The desktop shell sends the token as `token=`; serde alias accepts both.
+    /// Native legacy clients may use either spelling. The browser uses a cookie.
     #[serde(alias = "token")]
     pub access_token: Option<String>,
 }
@@ -141,8 +142,7 @@ fn lookup_bot_id(state: &Arc<AppState>, bot_name: &str) -> Uuid {
 }
 
 /// Resolve the authenticated identity from the `gb-access-token` cookie or the
-/// `access_token` query parameter. A verified token is a credential held by the
-/// caller, so it also exempts non-browser clients from the Origin check below.
+/// legacy `access_token` field after the browser origin has been checked.
 fn handshake_user_with<F>(cookie: Option<&str>, query: Option<&str>, resolver: F) -> Option<String>
 where
     F: Fn(&str) -> Option<(String, Vec<String>)>,
@@ -192,95 +192,6 @@ fn resolve_ws_identity(
     crate::security::user_role::guest_session_uuid(session_id)
 }
 
-/// Bind a client-supplied session UUID to its owner and bot before the upgrade
-/// (GHSA-g7r5).
-///
-/// A session UUID is a capability to a conversation: without this check any
-/// caller could join another user's live run, replay its history or reuse its
-/// tool associations on another bot. A session this process has never seen is a
-/// new conversation and is allowed. An authenticated caller may adopt a session
-/// that was created anonymously; every other mismatch is refused.
-async fn authorize_ws_session(
-    state: &botcore::shared::state::AppState,
-    session_id: Uuid,
-    user_id: Uuid,
-    bot_uuid: Uuid,
-) -> bool {
-    let Ok(mut conn) = state.conn.get() else {
-        return false;
-    };
-
-    #[derive(diesel::QueryableByName)]
-    struct SessionRow {
-        #[diesel(sql_type = diesel::sql_types::Varchar)]
-        user_id: String,
-        #[diesel(sql_type = diesel::sql_types::Uuid)]
-        bot_id: Uuid,
-    }
-    let stored =
-        diesel::sql_query("SELECT user_id, bot_id FROM user_sessions WHERE id = $1 LIMIT 1")
-            .bind::<diesel::sql_types::Uuid, _>(session_id)
-            .get_result::<SessionRow>(&mut conn);
-
-    let stored = match stored {
-        Ok(row) => row,
-        Err(diesel::result::Error::NotFound) => return true,
-        Err(error) => {
-            log::warn!("WS: session lookup failed for {session_id}: {error}");
-            return false;
-        }
-    };
-
-    if stored.bot_id != bot_uuid {
-        botlog::safe_warn!(
-            "WS: session {session_id} belongs to bot {}, not the requested bot — refusing",
-            stored.bot_id
-        );
-        return false;
-    }
-    if stored.user_id == user_id.to_string() {
-        return true;
-    }
-
-    // The session is owned by someone else. It may be adopted only when that
-    // owner is anonymous: a conversation that was never bound to a real account
-    // (the pre-fix guest id, or one derived from the session UUID) can be
-    // re-bound to whoever is holding the session UUID now. A session owned by a
-    // real user is never taken over — that is the hijack this check closes.
-    let owner = match Uuid::parse_str(&stored.user_id) {
-        Ok(uuid) => uuid,
-        Err(_) => return false,
-    };
-    #[derive(diesel::QueryableByName)]
-    struct OwnerRow {
-        #[diesel(sql_type = diesel::sql_types::Text)]
-        email: String,
-    }
-    let owner_email = diesel::sql_query("SELECT email FROM users WHERE id = $1 LIMIT 1")
-        .bind::<diesel::sql_types::Uuid, _>(owner)
-        .get_result::<OwnerRow>(&mut conn)
-        .ok()
-        .map(|row| row.email);
-    let anonymous_owner = match owner_email.as_deref() {
-        None => true,
-        Some(email) => email.to_ascii_lowercase().ends_with("@anonymous.local"),
-    };
-    if !anonymous_owner {
-        botlog::safe_warn!("WS: session {session_id} is owned by another user — refusing takeover");
-        return false;
-    }
-    if let Err(error) =
-        diesel::sql_query("UPDATE user_sessions SET user_id = $1, updated_at = NOW() WHERE id = $2")
-            .bind::<diesel::sql_types::Text, _>(user_id.to_string())
-            .bind::<diesel::sql_types::Uuid, _>(session_id)
-            .execute(&mut conn)
-    {
-        log::warn!("WS: could not adopt anonymous session {session_id}: {error}");
-        return false;
-    }
-    true
-}
-
 fn resolve_ws_token_user(headers: &HeaderMap, params: &WsQuery) -> Option<String> {
     let cookie_token = headers
         .get(axum::http::header::COOKIE)
@@ -306,8 +217,7 @@ pub async fn websocket_handler(
     Query(params): Query<WsQuery>,
     headers: HeaderMap,
 ) -> axum::response::Response {
-    let token_user = resolve_ws_token_user(&headers, &params);
-    websocket_handler_inner(ws, state, params, headers, token_user).await
+    websocket_handler_inner(ws, state, params, headers).await
 }
 
 async fn websocket_handler_inner(
@@ -315,25 +225,12 @@ async fn websocket_handler_inner(
     state: Arc<AppState>,
     params: WsQuery,
     headers: HeaderMap,
-    token_user: Option<String>,
 ) -> axum::response::Response {
-    let origin = headers
-        .get(axum::http::header::ORIGIN)
-        .and_then(|value| value.to_str().ok());
-    let host = headers
-        .get(axum::http::header::HOST)
-        .and_then(|value| value.to_str().ok());
-    let configured_origins = botsecurity::cors::get_cors_allowed_origins();
-    // A verified Bearer/cookie token is an explicit credential, not ambient
-    // browser state, so cross-site CSRF via a socket gains the attacker nothing.
-    if token_user.is_none() && !origin_allowed(origin, host, &configured_origins) {
-        botlog::safe_warn!(
-            "WS: rejected cross-origin handshake (origin {:?}, host {:?})",
-            origin,
-            host
-        );
+    if !upgrade_allowed(&headers) {
+        botlog::safe_warn!("WS: rejected handshake origin");
         return (axum::http::StatusCode::FORBIDDEN, "Forbidden origin").into_response();
     }
+    let token_user = resolve_ws_token_user(&headers, &params);
     let session_id = params
         .session_id
         .and_then(|s| Uuid::parse_str(&s).ok())
@@ -406,7 +303,9 @@ async fn websocket_handler_inner(
     ws.max_message_size(96 * 1024 * 1024)
         .max_frame_size(96 * 1024 * 1024)
         .on_upgrade(move |socket| {
-            super::session::handle_ws(socket, state, session_id, user_id, bot_uuid, bot_name)
+            super::session::handle_ws(
+                socket, state, session_id, user_id, bot_uuid, bot_name, token_user,
+            )
         })
         .into_response()
 }
@@ -437,9 +336,8 @@ pub async fn websocket_handler_with_bot(
 
     // Identity, bot access and session ownership are all enforced once, inside
     // `websocket_handler_inner`, so both entry points share one policy.
-    let token_user = resolve_ws_token_user(&headers, &params);
 
-    websocket_handler_inner(ws, state, params, headers, token_user).await
+    websocket_handler_inner(ws, state, params, headers).await
 }
 
 #[cfg(test)]

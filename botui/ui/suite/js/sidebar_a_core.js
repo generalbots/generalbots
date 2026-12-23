@@ -39,25 +39,12 @@
       (app.icon || "") + "</svg>";
   }
 
-  function authToken() {
-    if (window.getGBAccessToken) {
-      var t = window.getGBAccessToken();
-      if (t) return t;
-    }
-    try {
-      return localStorage.getItem("gb-access-token") ||
-        sessionStorage.getItem("gb-access-token") ||
-        localStorage.getItem("management_token") || "";
-    } catch (e) {
-      return "";
-    }
-  }
-
   function authHeaders() {
-    var h = {};
-    var token = authToken();
-    if (token && token !== COOKIE_SESSION_TOKEN) h["Authorization"] = "Bearer " + token;
-    return h;
+    if (window.GBSecurity && typeof window.GBSecurity.buildAuthHeaders === "function") {
+      return window.GBSecurity.buildAuthHeaders({});
+    }
+    var token = window.getGBAccessToken && window.getGBAccessToken();
+    return token ? { Authorization: "Bearer " + token } : {};
   }
 
   function isKnownAppRoute(seg) {
@@ -171,19 +158,8 @@
   }
 
   function getActiveUsername() {
-    try {
-      var token = authToken();
-      if (token) {
-        var parts = token.split(".");
-        if (parts.length === 3) {
-          var payload = JSON.parse(atob(parts[1]));
-          if (payload.username) return payload.username;
-          if (payload.name) return payload.name;
-          if (payload.sub) return payload.sub;
-        }
-      }
-    } catch (e) { window.gbLogError ? gbLogError(e, "getActiveUsername") : console.error("getActiveUsername", e); }
-    return "User";
+    var user = (window.GBSession && window.GBSession.auth) || {};
+    return user.username || user.name || user.sub || "User";
   }
 
   function openSettingsWindow() {
@@ -219,7 +195,10 @@
 
     var header = document.createElement("div");
     header.style.cssText = "padding:10px 14px;font-size:12px;color:var(--text-secondary,#888);border-bottom:1px solid var(--border,#333)";
-    header.innerHTML = displayName + '<br><span style="font-size:11px;color:var(--id-muted,#666)">' + (email || "") + "</span>";
+    var address = document.createElement("span");
+    address.style.cssText = "font-size:11px;color:var(--id-muted,#666)";
+    address.textContent = email || "";
+    header.append(displayName, document.createElement("br"), address);
     menu.appendChild(header);
 
     var settingsBtn = document.createElement("div");
@@ -249,31 +228,25 @@
     logoutBtn.style.cssText = "padding:8px 14px;cursor:pointer;font-size:13px;color:#ef4444;display:flex;align-items:center;gap:8px";
     logoutBtn.innerHTML = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9"/></svg>' + t("sidebar-logout", "Logout");
     logoutBtn.addEventListener("click", function () {
-      var token = "";
-      try {
-        token = localStorage.getItem("gb-access-token") ||
-          sessionStorage.getItem("gb-access-token") || "";
-      } catch (e) { token = ""; }
-      try { sessionStorage.setItem("gb-signed-out", "true"); } catch (e) { /* private mode */ }
-      var options = { method: "POST", credentials: "same-origin" };
-      if (token) options.headers = { Authorization: "Bearer " + token };
+      if (window.GBSecurity?.logoutSuite) {
+        menu.remove();
+        return window.GBSecurity.logoutSuite();
+      }
+      var options = {
+        method: "POST", credentials: "same-origin", mode: "same-origin",
+        redirect: "error", headers: authHeaders()
+      };
 
       function finish() {
-        localStorage.removeItem("gb-access-token");
-        sessionStorage.removeItem("gb-access-token");
-        localStorage.removeItem("management_token");
-        localStorage.removeItem("management_email");
-        localStorage.removeItem("management_name");
-        localStorage.removeItem("management_is_admin");
-        localStorage.removeItem("gb_selected_bot");
+        if (window.GBSecurity && typeof window.GBSecurity.clearTokens === "function") {
+          window.GBSecurity.clearTokens();
+        } else if (window.GBSessionIsolation && window.GBSessionIsolation.clearAll) {
+          window.GBSessionIsolation.clearAll();
+        }
         window.__GB_SESSION__ = null;
         window.__GB_COOKIE_SESSION__ = false;
-        var keys = [];
-        for (var i = 0; i < localStorage.length; i++) {
-          var k = localStorage.key(i);
-          if (k && k.indexOf("gb_chat_") === 0) keys.push(k);
-        }
-        keys.forEach(function (k) { localStorage.removeItem(k); });
+        try { localStorage.removeItem("gb_selected_bot"); } catch (e) { /* private mode */ }
+        try { sessionStorage.setItem("gb-signed-out", "true"); } catch (e) { /* private mode */ }
         if (window.GBSecurity && window.GBSecurity.broadcastLogout) {
           window.GBSecurity.broadcastLogout();
         }
@@ -311,7 +284,10 @@
   }
 
   function avatarHtml(initial) {
-    return '<span class="sidebar-user-avatar">' + initial + "</span>";
+    var avatar = document.createElement("span");
+    avatar.className = "sidebar-user-avatar";
+    avatar.textContent = initial;
+    return avatar.outerHTML;
   }
 
   function publishUserProfile(user) {
@@ -328,7 +304,7 @@
   function renderUserSignedIn(user) {
     var host = document.getElementById("sidebarUser");
     var collapsedHost = document.getElementById("sidebarUserCollapsed");
-    var displayName = (user && (user.display_name || user.first_name || user.username)) || getActiveUsername();
+    var displayName = String((user && (user.display_name || user.first_name || user.username)) || getActiveUsername());
     var initial = displayName.charAt(0).toUpperCase();
     publishUserProfile(user);
 
@@ -374,30 +350,41 @@
     }
   }
 
-  var identityCache = Object.create(null);
-
-  /* #SSO — a cookie-only session (login domain, no localStorage token) has no
-   * bearer string to key the cache by. The boot probe sets this sentinel so
-   * `/api/auth/me` is fetched once with the HttpOnly cookie and the sidebar
-   * shows the real identity instead of a stale "Sign in". */
-  var COOKIE_SESSION_TOKEN = "__cookie-session__";
-
+  // Keep the in-flight request, never the credential, as the cache key.
+  var identityRequest = null;
+  var identityVersion = null;
+  function currentVersion() {
+    var session = window.GBSession;
+    return session && session.credentialVersion ? session.credentialVersion() : 0;
+  }
   function clearIdentityCache() {
-    identityCache = Object.create(null);
+    identityRequest = null;
+    var menu = document.getElementById("user-menu");
+    if (menu) menu.remove();
   }
 
   function refreshUser() {
-    var token = authToken();
-    if (!token && window.__GB_COOKIE_SESSION__) token = COOKIE_SESSION_TOKEN;
-    if (!token) { clearIdentityCache(); renderUserSignedOut(); return; }
-    var pending = identityCache[token];
-    if (!pending) {
-      pending = fetch("/api/auth/me", { headers: authHeaders() })
+    var session = window.GBSession;
+    var signedIn = window.__GB_COOKIE_SESSION__ ||
+      (session && session.isAuthenticated && session.isAuthenticated()) ||
+      (window.getGBAccessToken && window.getGBAccessToken());
+    if (!signedIn) { clearIdentityCache(); renderUserSignedOut(); return; }
+    if (identityVersion !== currentVersion()) {
+      clearIdentityCache();
+      identityVersion = currentVersion();
+    }
+    if (!identityRequest) {
+      // A profile check must not trigger a second session probe from the
+      // gb:session:ready listener on a 401.
+      var pending = fetch("/api/auth/me", {
+        headers: authHeaders(), credentials: "same-origin", mode: "same-origin", cache: "no-store"
+      })
         .then(function (resp) {
           if (!resp.ok) throw new Error("Not authenticated");
           return resp.json();
         })
         .then(function (user) {
+          if (identityRequest !== pending || identityVersion !== currentVersion()) return;
           // #3572 — the desktop shell never loaded auth-service/02_users.js,
           // so no boot path called applyIdentity and an account switch on the
           // same profile kept the previous chat/draft/notification state.
@@ -405,15 +392,22 @@
               typeof window.GBSessionIsolation.applyIdentity === "function") {
             window.GBSessionIsolation.applyIdentity(user);
           }
-          return user;
+          renderUserSignedIn(user);
         })
-        .then(renderUserSignedIn)
-        .catch(renderUserSignedOut);
-      identityCache[token] = pending;
+        .catch(function () {
+          if (identityRequest !== pending || identityVersion !== currentVersion()) return;
+          clearIdentityCache();
+          renderUserSignedOut();
+        });
+      identityRequest = pending;
     }
-    return pending;
+    return identityRequest;
   }
   window.updateLoginButton = refreshUser;
+  window.addEventListener("gb:session:cleared", function () {
+    clearIdentityCache();
+    renderUserSignedOut();
+  });
 
   /* The boot probe resolves after the first paint, so the first refreshUser()
    * may still see no cookie flag and render "Sign in". Re-render once the

@@ -1,5 +1,25 @@
 use super::*;
 
+pub(crate) fn evictions<'a>(
+    sessions: impl Iterator<Item = &'a Session>,
+    incoming: &Session,
+    limit: usize,
+) -> Vec<String> {
+    let mut active: Vec<_> = sessions
+        .filter(|session| session.user_id == incoming.user_id && session.is_valid())
+        .collect();
+    let count = active.len().saturating_sub(limit.saturating_sub(1));
+    if count == 0 {
+        return Vec::new();
+    }
+    active.sort_by_key(|session| (session.last_accessed_at, session.created_at));
+    active
+        .into_iter()
+        .take(count)
+        .map(|session| session.id.clone())
+        .collect()
+}
+
 impl Default for InMemorySessionStore {
     fn default() -> Self {
         Self::new()
@@ -15,6 +35,27 @@ impl InMemorySessionStore {
 impl SessionStore for InMemorySessionStore {
     async fn create(&self, session: Session) -> Result<()> {
         let mut sessions = self.sessions.write().await;
+        if !session.is_valid() || session.id.is_empty() || sessions.contains_key(&session.id) {
+            return Err(anyhow!("Invalid or duplicate session"));
+        }
+        sessions.insert(session.id.clone(), session);
+        Ok(())
+    }
+
+    async fn create_with_limit(&self, session: Session, limit: usize) -> Result<()> {
+        let mut sessions = self.sessions.write().await;
+        if limit == 0
+            || !session.is_valid()
+            || session.id.is_empty()
+            || sessions.contains_key(&session.id)
+        {
+            return Err(anyhow!("Invalid or duplicate session"));
+        }
+        // Count, evict and insert without releasing the lock. Concurrent
+        // managers sharing a store cannot evict the same oldest ID twice.
+        for id in evictions(sessions.values(), &session, limit) {
+            sessions.remove(&id);
+        }
         sessions.insert(session.id.clone(), session);
         Ok(())
     }
@@ -26,12 +67,26 @@ impl SessionStore for InMemorySessionStore {
 
     async fn update(&self, session: &Session) -> Result<()> {
         let mut sessions = self.sessions.write().await;
-        if sessions.contains_key(&session.id) {
-            sessions.insert(session.id.clone(), session.clone());
-            Ok(())
-        } else {
-            Err(anyhow!("Session not found: {}", session.id))
+        let stored = sessions
+            .get_mut(&session.id)
+            .ok_or_else(|| anyhow!("Session not found"))?;
+        stored.check_update(session)?;
+        stored.clone_from(session);
+        Ok(())
+    }
+
+    async fn replace_active(&self, old_id: &str, replacement: Session) -> Result<bool> {
+        let mut sessions = self.sessions.write().await;
+        if sessions.contains_key(&replacement.id)
+            || !sessions
+                .get(old_id)
+                .is_some_and(|old| old.can_replace_with(&replacement))
+        {
+            return Ok(false);
         }
+        sessions.remove(old_id);
+        sessions.insert(replacement.id.clone(), replacement);
+        Ok(true)
     }
 
     async fn delete(&self, session_id: &str) -> Result<()> {

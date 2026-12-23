@@ -112,7 +112,8 @@ function toggleSwitcher(switcherId, tabId) {
     timestamp: new Date().toISOString(),
   };
   if (tab) {
-    if (tab.ws && tab.ws.readyState === WebSocket.OPEN) {
+    if (tab.ws && tab.ws === tab.boundSocket && tab.ws.readyState === WebSocket.OPEN &&
+        tab.boundOwner === window.GBMultiChat?.socketOwner?.()) {
       try { tab.ws.send(JSON.stringify(payload)); } catch (e) {   }
     }
     return;

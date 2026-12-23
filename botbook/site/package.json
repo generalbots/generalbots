@@ -10,7 +10,7 @@
     "fix-routes": "cargo run --quiet --locked --manifest-path ../../scripts/botcheck/Cargo.toml --no-default-features --features site --bin fix-routes --",
     "build": "npm run build:astro && npm run fix-routes && npm run test:reference && pagefind --site dist",
     "preview": "astro preview",
-    "test:reference": "node tests/reference.mjs",
+    "test:reference": "node tests/reference.js",
     "verify": "cargo run --quiet --locked --manifest-path ../../scripts/botcheck/Cargo.toml --no-default-features --features site --bin verify-site --"
   },
   "dependencies": {

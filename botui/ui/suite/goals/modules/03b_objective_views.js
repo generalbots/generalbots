@@ -8,11 +8,15 @@
 
   function renderDashboardCards() {
     const grid = document.querySelector(".goals-app .objectives-grid");
-    if (!grid) return;
+    if (!grid || state.objectivesFailed) return;
     grid.removeAttribute("hx-get");
     grid.removeAttribute("hx-trigger");
     const objectives = typeof app.visibleObjectives === "function"
       ? app.visibleObjectives() : state.objectives;
+    const filters = state.filters || {};
+    const filtered = state.search || [filters.level, filters.period, filters.status, filters.owner]
+      .some(value => value && value !== "all");
+    grid.classList.toggle("is-empty", state.objectivesLoaded && !filtered && objectives.length === 0);
     if (objectives.length === 0) {
       grid.innerHTML = `<p class="empty-message">${escapeHtml(
         typeof app.objectivesEmptyMessage === "function"
@@ -28,7 +32,7 @@
   // here as a real table (role=table/row/cell) from the same objectives.
   function renderListTable() {
     const body = document.getElementById("objectives-table-body");
-    if (!body) return;
+    if (!body || state.objectivesFailed) return;
     const objectives = typeof app.visibleObjectives === "function"
       ? app.visibleObjectives() : state.objectives;
     if (objectives.length === 0) {
@@ -40,6 +44,7 @@
       )}</p>`;
       return;
     }
+    body.setAttribute("role", "rowgroup");
     body.innerHTML = objectives
       .map(function (objective) {
         const percent = app.progressPercent(objective);

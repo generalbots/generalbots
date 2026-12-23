@@ -249,6 +249,28 @@ pub(crate) fn is_default_stage(stage: &str) -> bool {
         .any(|(name, _, _)| name.eq_ignore_ascii_case(stage))
 }
 
+/// Shared target validation for preview and write. Both endpoints must accept
+/// the same stage names for the deal's branch pipeline (including built-in
+/// defaults) so an unknown stage can never mutate a deal when preview would
+/// refuse it (#4404).
+pub(crate) fn validate_stage_target(
+    stage: &str,
+    catalog: &StageCatalog,
+    pipeline_id: Option<Uuid>,
+) -> Result<(), (StatusCode, String)> {
+    if stage.is_empty() || stage.len() > 60 {
+        return Err((
+            StatusCode::BAD_REQUEST,
+            "stage must be 1..60 chars".to_string(),
+        ));
+    }
+    if catalog.has_definition(stage, pipeline_id) || is_default_stage(stage) {
+        Ok(())
+    } else {
+        Err((StatusCode::NOT_FOUND, "Stage not found".to_string()))
+    }
+}
+
 pub(crate) fn required_fields_for(
     conn: &mut diesel::PgConnection,
     branch_id: Uuid,
@@ -342,11 +364,7 @@ pub async fn preview_lead_stage(
             StageCatalog::default()
         }
     };
-    let has_stage =
-        catalog.has_definition(&to_stage, pipeline_id) || is_default_stage(&to_stage);
-    if !has_stage {
-        return Err((StatusCode::NOT_FOUND, "Stage not found".to_string()));
-    }
+    validate_stage_target(&to_stage, &catalog, pipeline_id)?;
 
     let probability_after =
         stage_probability_for(&mut conn, branch_id, &to_stage, pipeline_id);
@@ -416,4 +434,65 @@ pub async fn preview_lead_stage(
         same_stage,
         can_move: !same_stage && missing_fields.is_empty(),
     }))
+}
+
+
+#[cfg(test)]
+mod stage_target_validation_tests {
+    use super::*;
+
+    fn catalog() -> StageCatalog {
+        StageCatalog {
+            stages: vec![
+                StageDefinition {
+                    pipeline_id: None,
+                    name: "Proposal".to_string(),
+                    probability: 20,
+                    is_won: false,
+                    is_lost: false,
+                    required_fields: vec![],
+                },
+                StageDefinition {
+                    pipeline_id: Some(Uuid::nil()),
+                    name: "Qualified".to_string(),
+                    probability: 50,
+                    is_won: false,
+                    is_lost: false,
+                    required_fields: vec![],
+                },
+            ],
+            category_pipelines: HashMap::new(),
+        }
+    }
+
+    #[test]
+    fn unknown_stage_is_rejected_for_write_preview_parity() {
+        let cat = catalog();
+        assert_eq!(
+            validate_stage_target("__no_such_stage__", &cat, None),
+            Err((StatusCode::NOT_FOUND, "Stage not found".to_string()))
+        );
+    }
+
+    #[test]
+    fn empty_or_long_stage_is_bad_request() {
+        let cat = catalog();
+        assert_eq!(
+            validate_stage_target("", &cat, None),
+            Err((StatusCode::BAD_REQUEST, "stage must be 1..60 chars".to_string()))
+        );
+        let long = "x".repeat(61);
+        assert_eq!(
+            validate_stage_target(&long, &cat, None),
+            Err((StatusCode::BAD_REQUEST, "stage must be 1..60 chars".to_string()))
+        );
+    }
+
+    #[test]
+    fn builtin_and_pipeline_stages_are_accepted_in_their_scope() {
+        let cat = catalog();
+        assert!(validate_stage_target("qualified", &cat, Some(Uuid::nil())).is_ok());
+        assert!(validate_stage_target("won", &cat, None).is_ok());
+        assert!(validate_stage_target("proposal", &cat, None).is_ok());
+    }
 }

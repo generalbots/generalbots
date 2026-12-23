@@ -183,10 +183,25 @@
   overflow-wrap: anywhere;
 }
 
-@media (max-width: 720px) {
-  .gb-tr-seg-body {
-    grid-template-columns: 1fr;
+@container (max-width: 900px) {
+  /* The stacked editor scrolls with the rest of the form. */
+  .gb-tr-review .gb-tr-segments {
+    max-height: none;
+    overflow: visible;
+    padding-inline-end: 0;
   }
+  .gb-tr-review :is(.gb-tr-seg-foot, .gb-tr-diff) { flex-wrap: wrap; }
+  .gb-tr-review .gb-tr-badge { white-space: normal; overflow-wrap: anywhere; }
+  .gb-tr-review .gb-tr-seg { min-width: 0; }
+  .gb-tr-review .gb-tr-seg-col textarea { min-height: 7rem; font-size: 1rem; }
+}
+
+@container (max-width: 720px) {
+  .gb-tr-seg-body {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .gb-tr-seg-terms,
+  .gb-tr-seg-label { overflow-wrap: anywhere; }
 }
 
 .gb-tr-footer {
@@ -220,6 +235,21 @@
   white-space: nowrap;
   color: var(--id-muted);
   font-size: var(--id-text-xs);
+}
+
+@container (max-width: 540px) {
+  .gb-tr-version {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    padding-block: var(--id-space-2);
+    overflow-wrap: anywhere;
+  }
+  .gb-tr-version-note {
+    grid-column: 1 / -1;
+    grid-row: 2;
+    white-space: normal;
+  }
+  .gb-tr-version-note:empty { display: none; }
 }
 
 /* #3544 — locate the next unreviewed segment. */

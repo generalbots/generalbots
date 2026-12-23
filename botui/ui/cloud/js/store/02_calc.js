@@ -153,23 +153,10 @@ function submitCalculator() {
     aiList.push(provider.charAt(0).toUpperCase() + provider.slice(1) + ' Tokens');
   }
 
-  const payloadObj = {
-    plan: 'private-cloud',
-    period: 'monthly',
-    storage: parseInt(storage.val || '0') + 50,  
-    vps: vps.val,
-    gpu: gpu.val,
-    phone: phone.val,
-    domain: domain.val,
-    total: total,
-    currency: 'usd',
-    ai: aiList
-  };
-
-  const payload = encodeURIComponent(JSON.stringify(payloadObj));
-
+  // #4233 — custom private cloud configurations never post client totals to
+  // checkout; they continue through the server quote/contact path.
   showToast(gbT('cloud-store-redirecting', 'Redirecting to checkout…'), 'info');
   setTimeout(() => {
-    window.location.href = '/checkout?payload=' + payload;
+    window.location.href = '/cloud/plans?plan=private-cloud';
   }, 800);
 }

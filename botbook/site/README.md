@@ -32,14 +32,14 @@ and `botbook/src/SUMMARY.md` for the reference:
 - Generated content is gitignored. Never edit `src/content/`, `src/data/` or
   `public/assets/`; edit the TOC/SUMMARY and run `npm run content`.
 
-Book names, headlines and landing copy live in `src/lib/books.ts`.
+Book names, headlines and landing copy live in `src/lib/books.js`.
 
 ## Reference navigation
 
-- `src/lib/reference.ts` groups every published reference URL by subject.
+- `src/lib/reference.js` groups every published reference URL by subject.
   The index renders all links as HTML. The optional filter uses names from
-  the generated tables extracted by `src/lib/reference-terms.ts`.
-- `src/lib/guide-links.ts` connects the owners in `../editions/absorbed.json`
+  the generated tables extracted by `src/lib/reference-terms.js`.
+- `src/lib/guide-links.js` connects the owners in `../editions/absorbed.json`
   to their references in both directions. Add cross-edition reading suggestions
   there without changing which guide owns the material.
 - Keep `content.en.p*.json` and the corresponding English entry in `toc.json`
@@ -62,7 +62,7 @@ Book names, headlines and landing copy live in `src/lib/books.ts`.
 /01-getting-started/overview.html      # an old address, unchanged
 ```
 
-`astro.config.mjs` sets `build.format: "file"`. The Rust `fix-routes` command
+`astro.config.js` sets `build.format: "file"`. The Rust `fix-routes` command
 moves the generated landing pages and redirects to `/<path>/index.html`
 before Pagefind indexes them.
 

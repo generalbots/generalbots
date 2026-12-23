@@ -1,12 +1,12 @@
 <link rel="stylesheet" href="/suite/css/palette-tokens.css" />
 <link rel="stylesheet" href="/suite/css/entity-chat.css" />
 <link rel="stylesheet" href="/suite/vault/vault.css?v=3" />
-<link rel="stylesheet" href="/suite/vault/vault-mobile.css" />
+<link rel="stylesheet" href="/suite/vault/vault-mobile.css?v=2" />
 <div class="gb-app vault-app" data-gb-app="vault">
   <header class="vault-header">
     <div class="vault-heading">
       <p class="vault-eyebrow" data-i18n="vault-eyebrow">Credentials</p>
-      <h1 data-i18n="vault-title">Vault</h1>
+      <h1 id="vault-heading" data-i18n="vault-title">Vault</h1>
       <p class="vault-subtitle" data-i18n="vault-subtitle">Team logins and service credentials. Values stay in Vault; every reveal is audited.</p>
     </div>
     <div class="vault-header-actions">
@@ -83,7 +83,7 @@
   </div>
 
   <main class="vault-main">
-    <div class="vault-table-wrap">
+    <div class="vault-table-wrap" tabindex="0" role="region" aria-labelledby="vault-heading">
       <table class="vault-table">
         <thead>
           <tr>
@@ -115,10 +115,11 @@
   <div id="vault-chat-host" class="vault-chat-host" aria-live="polite"></div>
 </div>
 <script src="/suite/js/entity-chat.js"></script>
-<script src="/suite/vault/modules/01_state.js"></script>
-<script src="/suite/vault/modules/02_render.js"></script>
-<script src="/suite/vault/modules/03_events.js"></script>
-<script src="/suite/vault/modules/05_triage_access.js"></script>
-<script src="/suite/vault/modules/06_review_plan.js"></script>
-<script src="/suite/vault/modules/07_review_plan_render.js"></script>
-<script src="/suite/vault/modules/99_init.js"></script>
+<script src="/suite/vault/modules/01_state.js?v=4"></script>
+<script src="/suite/vault/modules/02_render.js?v=3"></script>
+<script src="/suite/vault/modules/03_events.js?v=6"></script>
+<script src="/suite/vault/modules/04_secret_access.js?v=2"></script>
+<script src="/suite/vault/modules/05_triage_access.js?v=2"></script>
+<script src="/suite/vault/modules/06_review_plan.js?v=2"></script>
+<script src="/suite/vault/modules/07_review_plan_render.js?v=2"></script>
+<script src="/suite/vault/modules/99_init.js?v=3"></script>

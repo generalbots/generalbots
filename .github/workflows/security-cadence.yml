@@ -1,0 +1,69 @@
+name: Security cadence
+
+# Weekly recurring security review from SECURITY.md -> Security Maintenance Cadence.
+#
+# The continuous blocking gates live in security.yml (daily and on every push/PR).
+# This workflow is the weekly cadence job: RustSec's `cargo audit` against the
+# same pinned advisory database and the accepted-risk ignores mirrored in
+# deny.toml. It runs independently on GitHub and on the Forgejo/ALM mirror.
+#
+# Local authoring hosts without a Rust toolchain can dispatch this workflow
+# instead of installing cargo: `gh workflow run security-cadence.yml`.
+
+on:
+  schedule:
+    # Mondays 05:23 UTC — after the daily 04:41 UTC security.yml scan.
+    - cron: "23 5 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: security-cadence-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  cargo-audit:
+    name: cargo audit (weekly RustSec review)
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - name: Pin RustSec advisory DB (checkout + record commit)
+        run: |
+          set -euo pipefail
+          adb_commit="074ea9a7ed619f511b5b7374c7a97e98d1e98be4"
+          git clone https://github.com/RustSec/advisory-db /tmp/advisory-db
+          git -C /tmp/advisory-db checkout "$adb_commit"
+          test "$(git -C /tmp/advisory-db rev-parse HEAD)" = "$adb_commit"
+          echo "ADVISORY_DB_COMMIT=$adb_commit" >> "$GITHUB_ENV"
+          {
+            echo "### Advisory DB (pinned)"
+            echo ""
+            echo "- repo: https://github.com/RustSec/advisory-db"
+            echo "- commit: \`$adb_commit\`"
+          } >> "$GITHUB_STEP_SUMMARY"
+      - name: Install cargo-audit 0.23.0
+        run: |
+          set -euo pipefail
+          cargo install cargo-audit --version 0.23.0 --locked --root /tmp/cargo-audit
+      - name: Audit Cargo.lock (accepted risks mirror deny.toml)
+        # Keep these --ignore IDs in lockstep with deny.toml [advisories].ignore
+        # and SECURITY.md -> Accepted residual risk.
+        run: |
+          set -euo pipefail
+          /tmp/cargo-audit/bin/cargo-audit audit \
+            --db /tmp/advisory-db \
+            --no-fetch \
+            --ignore RUSTSEC-2024-0370 \
+            --ignore RUSTSEC-2024-0429 \
+            --ignore RUSTSEC-2026-0249 \
+            --ignore RUSTSEC-2026-0370 \
+            --ignore RUSTSEC-2026-0371 \
+            --ignore RUSTSEC-2026-0372 \
+            --ignore RUSTSEC-2026-0543 \
+            --ignore RUSTSEC-2026-0555

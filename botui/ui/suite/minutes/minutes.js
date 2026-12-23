@@ -12,33 +12,10 @@ if (window.GBAppLifecycle) GBAppLifecycle.begin("minutes");
         if (t) activateTab(t);
     });
 
-    function isJwt(value) {
-        return typeof value === "string" && value.split(".").length === 3;
-    }
-    function minToken() {
-        var candidates = [];
-        try {
-            if (typeof window.getGBAccessToken === "function") {
-                candidates.push(window.getGBAccessToken());
-            }
-        } catch (_) {   }
-        try {
-            candidates.push(localStorage.getItem("gb-ws-token"));
-            candidates.push(localStorage.getItem("gb-access-token"));
-        } catch (_) {   }
-        for (var i = 0; i < candidates.length; i += 1) {
-            if (isJwt(candidates[i])) return candidates[i];
-        }
-        for (var j = 0; j < candidates.length; j += 1) {
-            if (candidates[j]) return candidates[j];
-        }
-        return "";
-    }
-    function minHeaders(extra) {
-        var headers = extra || {};
-        var token = minToken();
-        if (token) headers.Authorization = "Bearer " + token;
-        return headers;
+    var saving = new WeakSet();
+    function owner() {
+        return JSON.stringify([window.GBSession?.credentialVersion?.(),
+            window.__GB_SESSION__?.user_id, window.__GB_SESSION__?.bot_id]);
     }
 
     window.openMinModal = function(id) {
@@ -141,85 +118,61 @@ if (window.GBAppLifecycle) GBAppLifecycle.begin("minutes");
         }
     }
 
+    async function save(form, endpoint, id) {
+        if (saving.has(form)) return;
+        var active = owner();
+        var data = collectForm(form);
+        if (id) {
+            delete data.meeting_id;
+            delete data.document_id;
+        }
+        var url = endpoint + (id ? encodeURIComponent(id) : "");
+        var init = {
+            method: "POST", credentials: "same-origin", mode: "same-origin", redirect: "error",
+            cache: "no-store", headers: { "Content-Type": "application/json" },
+            body: JSON.stringify(data)
+        };
+        saving.add(form);
+        try {
+            var response = await (window.GBSession?.fetch ? window.GBSession.fetch(url, init) : fetch(url, init));
+            var body = await response.json().catch(function () { return null; });
+            if (active !== owner() || form.isConnected === false) return;
+            if (!response.ok || !body || body.ok !== true) {
+                showMinuteResult(false, minFailure(new Error("HTTP " + response.status), body));
+                return;
+            }
+            showMinuteResult(true, minText("minutes-save-success", "Saved successfully."));
+            var modal = form.closest(".min-modal");
+            if (modal) modal.hidden = true;
+            form.reset();
+            refreshAfterSave(endpoint, id);
+        } catch (error) {
+            if (active === owner() && form.isConnected !== false) {
+                showMinuteResult(false, minFailure(error, null));
+            }
+        } finally {
+            saving.delete(form);
+        }
+    }
+
     window.submitMinuteForm = function(event, endpoint) {
         event.preventDefault();
-        var form = event.target;
-        var data = collectForm(form);
-        fetch(endpoint, {
-            method: "POST",
-            headers: minHeaders({ "Content-Type": "application/json" }),
-            body: JSON.stringify(data)
-        })
-            .then(function(r) {
-                return r.text().then(function(text) {
-                    var body = null;
-                    try { body = JSON.parse(text); } catch (_) { body = null; }
-                    if (!r.ok) {
-                        var reason = (body && (body.error || body.message))
-                            || (text && text.trim().slice(0, 160))
-                            || ("HTTP " + r.status);
-                        throw new Error(reason);
-                    }
-                    return body || {};
-                });
-            })
-            .then(function(resp) {
-                if (resp && resp.ok) {
-                    showMinuteResult(true, minText("minutes-save-success", "Saved successfully."));
-                    form.closest(".min-modal").hidden = true;
-                    form.reset();
-                    refreshAfterSave(endpoint, null);
-                } else {
-                    showMinuteResult(false, minFailure(null, resp));
-                }
-            })
-            .catch(function(err) {
-                console.error(err);
-                showMinuteResult(false, minFailure(err, null));
-            });
+        if (/^\/api\/minutes\/forms\/(?:meeting|action|document(?:\/[\w-]+\/save)?)$/.test(endpoint)) {
+            save(event.target, endpoint, null);
+        }
         return false;
     };
 
     window.submitMinuteFormWithId = function(event, idFieldId, endpointPrefix) {
         event.preventDefault();
-        var form = event.target;
-        var idVal = document.getElementById(idFieldId).value.trim();
-        if (!idVal) { showMinuteResult(false, minText("minutes-error-id-required", "Enter the ID.")); return false; }
-        var data = collectForm(form);
-        delete data.meeting_id;
-        delete data.document_id;
-        fetch(endpointPrefix + encodeURIComponent(idVal), {
-            method: "POST",
-            headers: minHeaders({ "Content-Type": "application/json" }),
-            body: JSON.stringify(data)
-        })
-            .then(function(r) {
-                return r.text().then(function(text) {
-                    var body = null;
-                    try { body = JSON.parse(text); } catch (_) { body = null; }
-                    if (!r.ok) {
-                        var reason = (body && (body.error || body.message))
-                            || (text && text.trim().slice(0, 160))
-                            || ("HTTP " + r.status);
-                        throw new Error(reason);
-                    }
-                    return body || {};
-                });
-            })
-            .then(function(resp) {
-                if (resp && resp.ok) {
-                    showMinuteResult(true, minText("minutes-save-success", "Saved successfully."));
-                    form.closest(".min-modal").hidden = true;
-                    form.reset();
-                    refreshAfterSave(endpointPrefix, idVal);
-                } else {
-                    showMinuteResult(false, minFailure(null, resp));
-                }
-            })
-            .catch(function(err) {
-                console.error(err);
-                showMinuteResult(false, minFailure(err, null));
-            });
+        if (!["/api/minutes/forms/attendance/", "/api/minutes/forms/sign/"].includes(endpointPrefix)) return false;
+        var field = document.getElementById(idFieldId);
+        var idVal = field && field.value.trim();
+        if (!idVal || idVal === "." || idVal === "..") {
+            showMinuteResult(false, minText("minutes-error-id-required", "Enter the ID."));
+            return false;
+        }
+        save(event.target, endpointPrefix, idVal);
         return false;
     };
 

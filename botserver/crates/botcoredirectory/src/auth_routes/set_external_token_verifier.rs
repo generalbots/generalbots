@@ -95,8 +95,8 @@ pub fn persist_session(token: &str, user: &SessionUserData) {
         .bind::<diesel::sql_types::Text, _>(token)
         .bind::<diesel::sql_types::Text, _>(&user_json.to_string())
         .execute(&mut conn)
-        .unwrap_or_else(|e| {
-            log::warn!("Failed to persist login session: {e}");
+        .unwrap_or_else(|_| {
+            log::warn!("Failed to persist login session");
             0
         });
     }
@@ -108,38 +108,50 @@ pub fn persist_session(token: &str, user: &SessionUserData) {
     } else {
         user.roles.clone()
     };
-    if let Err(error) = store.create_identity_session(
-        token,
-        &user.user_id,
-        &shared_tenant(user),
-        roles,
-        &user.email,
-        &user.username,
-        now_ms(),
-        session_ttl_secs().saturating_mul(1000),
-    ) {
-        log::warn!("Failed to mirror login session into shared auth store: {error}");
+    if store
+        .create_identity_session(
+            token,
+            &user.user_id,
+            &shared_tenant(user),
+            roles,
+            &user.email,
+            &user.username,
+            now_ms(),
+            session_ttl_secs().saturating_mul(1000),
+        )
+        .is_err()
+    {
+        log::warn!("Failed to mirror login session into shared auth store");
     }
 }
 pub fn remove_persisted_session(token: &str) {
+    revoke_persisted_session(token);
+}
+
+/// Explicit logout needs both authorities to confirm revocation. Try both
+/// even if the first fails. Expiry cleanup can continue on a logged error.
+pub(super) fn revoke_persisted_session(token: &str) -> bool {
     let Some(pool) = SESSION_POOL.get() else {
-        return;
+        return true;
     };
-    if let Ok(mut conn) = pool.get() {
+    let deleted = pool.get().is_ok_and(|mut conn| {
         use diesel::RunQueryDsl;
         diesel::sql_query("DELETE FROM login_sessions WHERE token = $1")
             .bind::<diesel::sql_types::Text, _>(token)
             .execute(&mut conn)
-            .unwrap_or_else(|e| {
-                log::warn!("Failed to remove persisted login session: {e}");
-                0
-            });
+            .is_ok()
+    });
+    if !deleted {
+        log::warn!("Failed to remove persisted login session");
     }
     let store = botscale_pg::auth::PgAuthStore::new(pool.clone());
-    if let Err(error) = store.revoke_any_session(token, now_ms()) {
-        log::warn!("Failed to revoke shared auth session: {error}");
+    let revoked = store.revoke_any_session(token, now_ms()).is_ok();
+    if !revoked {
+        log::warn!("Failed to revoke shared auth session");
     }
+    deleted && revoked
 }
+
 /// Rehydrates a session from the `login_sessions` table for in-memory cache
 /// misses (e.g. after a restart). Returns `None` when no row exists for the
 /// token or the stored payload cannot be parsed.
@@ -176,10 +188,10 @@ fn session_from_login_sessions(token: &str) -> Option<SessionUserData> {
             .ok()?;
     match serde_json::from_str(&row.user_data) {
         Ok(user) => Some(user),
-        Err(e) => {
+        Err(_) => {
             // Silently dropping the session here made a broken lookup
             // indistinguishable from an anonymous caller in the logs.
-            debug!("session_from_persisted: stored user_data is not valid JSON: {e}");
+            debug!("session_from_persisted: stored user_data is not valid JSON");
             None
         }
     }

@@ -19,18 +19,22 @@ function isLocalDesktopShell() {
 }
 
 function proceedWithChatInit() {
-  try {
-    if (ChatState.ws) {
-      ChatState.ws.onclose = null;
-      ChatState.ws.onerror = null;
-      ChatState.ws.onmessage = null;
-      ChatState.ws.close();
-    }
-  } catch (e) { window.gbLogError ? gbLogError(e, "proceedWithChatInit") : console.error("proceedWithChatInit", e); }
+  detachChatSocket();
 
   var botName = (typeof window.GBResolveActiveBot === "function")
     ? window.GBResolveActiveBot()
     : (window.__INITIAL_BOT_NAME__ || "default");
+  // Remove legacy credential parameters before reading deep links or
+  // constructing a login return URL. Only the shared session may sign in.
+  var cleanUrl = new URL(window.location.href);
+  ["token", "gb_token", "access_token", "id_token", "refresh_token"].forEach(function (key) {
+    cleanUrl.searchParams.delete(key);
+  });
+  if (cleanUrl.search !== window.location.search) {
+    try { window.history.replaceState(window.history.state, "", cleanUrl.href); }
+    catch (e) { /* continue using only the sanitized URL */ }
+  }
+  var returnUrl = cleanUrl.origin + cleanUrl.pathname + cleanUrl.search;
   var requestedBot = readRequestedBot();
   if (requestedBot && requestedBot !== botName) {
     botName = requestedBot;
@@ -61,7 +65,7 @@ function proceedWithChatInit() {
   // record is verified afterwards (#3572 marker).
 
   try {
-    var qs = new URLSearchParams(window.location.search);
+    var qs = cleanUrl.searchParams;
     if (qs.get("vibe") !== null || qs.get("run_id") !== null) {
       var vibeBare = !qs.get("vibe") && !qs.get("run_id");
       var vibeClosed = false;
@@ -76,7 +80,10 @@ function proceedWithChatInit() {
             run_id: qs.get("run_id") || ""
           });
         } else {
-          sessionStorage.setItem("gb_vibe_deeplink", window.location.search);
+          var link = new URLSearchParams();
+          if (qs.has("vibe")) link.set("vibe", qs.get("vibe"));
+          if (qs.has("run_id")) link.set("run_id", qs.get("run_id"));
+          sessionStorage.setItem("gb_vibe_deeplink", "?" + link.toString());
         }
       }
     }
@@ -93,69 +100,13 @@ function proceedWithChatInit() {
     }
   }
 
-  try {
-    var u = new URL(window.location.href);
-    var urlTok = u.searchParams.get("token");
-    if (urlTok) {
-      u.searchParams.delete("token");
-      window.history.replaceState({}, "", u.pathname + u.search + u.hash);
-      try { localStorage.removeItem("gb-access-token"); } catch (e) { window.gbLogError ? gbLogError(e, "clearStaleChatAuthTokens") : console.error("clearStaleChatAuthTokens", e); }
-      try { localStorage.removeItem("management_token"); } catch (e) { window.gbLogError ? gbLogError(e, "clearStaleChatAuthTokens") : console.error("clearStaleChatAuthTokens", e); }
-      try { localStorage.removeItem("token"); } catch (e) { window.gbLogError ? gbLogError(e, "clearStaleChatAuthTokens") : console.error("clearStaleChatAuthTokens", e); }
-      try { localStorage.removeItem("id_token"); } catch (e) { window.gbLogError ? gbLogError(e, "clearStaleChatAuthTokens") : console.error("clearStaleChatAuthTokens", e); }
-      try { localStorage.removeItem("gb_token"); } catch (e) { window.gbLogError ? gbLogError(e, "clearStaleChatAuthTokens") : console.error("clearStaleChatAuthTokens", e); }
-      if (window.GBSecurity && window.GBSecurity.setTokens) {
-        window.GBSecurity.setTokens(urlTok, sessionStorage.getItem("gb-refresh-token"), null, true);
-      } else {
-        try { sessionStorage.setItem("gb-access-token", urlTok); } catch (e) { window.gbLogError ? gbLogError(e, "clearStaleChatAuthTokens") : console.error("clearStaleChatAuthTokens", e); }
-      }
-      if (isMobileShell()) {
-        // The mobile WebView has no persistent sessionStorage between launches,
-        // so keep a copy in localStorage. The login page and the next boot
-        // restore it; logout clears it explicitly.
-        try { localStorage.setItem("gb-access-token", urlTok); } catch (e) { window.gbLogError ? gbLogError(e, "clearStaleChatAuthTokens") : console.error("clearStaleChatAuthTokens", e); }
-      }
-    } else {
-      var legacyPersisted =
-        (function () { try { return localStorage.getItem("gb-access-token"); } catch (e) { return ""; } })() ||
-        (function () { try { return localStorage.getItem("management_token"); } catch (e) { return ""; } })() ||
-        (function () { try { return localStorage.getItem("token"); } catch (e) { return ""; } })() ||
-        (function () { try { return localStorage.getItem("id_token"); } catch (e) { return ""; } })() ||
-        (function () { try { return localStorage.getItem("gb_token"); } catch (e) { return ""; } })();
-      if (legacyPersisted) {
-        var hasTransient = !!((window.GBSecurity && window.GBSecurity.getToken && window.GBSecurity.getToken()) ||
-          (function () { try { return sessionStorage.getItem("gb-access-token"); } catch (e) { return ""; } })());
-        if (!hasTransient) {
-          if (window.GBSecurity && window.GBSecurity.setTokens) {
-            window.GBSecurity.setTokens(legacyPersisted, sessionStorage.getItem("gb-refresh-token"), null, true);
-          } else {
-            try { sessionStorage.setItem("gb-access-token", legacyPersisted); } catch (e) { window.gbLogError ? gbLogError(e, "clearStaleChatAuthTokens") : console.error("clearStaleChatAuthTokens", e); }
-          }
-        }
-        ["gb-access-token", "management_token", "token", "id_token", "gb_token"].forEach(function (k) {
-          if (isMobileShell() && k === "gb-access-token") { return; }
-          try { localStorage.removeItem(k); } catch (e) { window.gbLogError ? gbLogError(e, "clearStaleChatAuthTokens") : console.error("clearStaleChatAuthTokens", e); }
-        });
-      }
-    }
-  } catch (e) { window.gbLogError ? gbLogError(e, "clearStaleChatAuthTokens") : console.error("clearStaleChatAuthTokens", e); }
-
   var authUrl = "/api/auth?bot_name=" + encodeURIComponent(botName);
-  // Never forward a client-supplied session id: a persisted id from the
-  // previous account used to come back as the new account's session (#UAT).
-
-  var authHeaders = {};
-  var gbToken = null;
-  if (window.getGBAccessToken) {
-    gbToken = window.getGBAccessToken();
-  } else if (window.GBSecurity && window.GBSecurity.getToken) {
-    gbToken = window.GBSecurity.getToken();
-  } else {
-    try { gbToken = sessionStorage.getItem("gb-access-token"); } catch (e) { gbToken = null; }
-  }
-  if (gbToken) authHeaders["Authorization"] = "Bearer " + gbToken;
-
-  fetch(authUrl, { headers: authHeaders })
+  var gbToken = typeof window.getChatAccessToken === "function"
+    ? window.getChatAccessToken() : window.GBSecurity?.getToken?.();
+  var options = { credentials: "same-origin", mode: "same-origin", cache: "no-store" };
+  var request = window.GBSession?.fetch
+    ? window.GBSession.fetch(authUrl, options) : fetch(authUrl, options);
+  request
     .then(function (response) { return response.json(); })
     .then(function (auth) {
       if (!auth.is_authenticated && auth.status !== "authenticated" && gbToken && !window.__BOT_IS_PUBLIC__) {
@@ -164,15 +115,20 @@ function proceedWithChatInit() {
         } else {
           clearStaleChatAuthTokens();
           var loginUrl = window.GB_LOGIN_URL || "/login";
-          window.location.href = loginUrl + "?redirect=" + encodeURIComponent(window.location.href);
+          window.location.href = loginUrl + "?redirect=" + encodeURIComponent(returnUrl);
           return;
         }
       }
       window.__gbChatInitRetries = 0;
+      ChatState.chatAccountId = auth.is_authenticated || auth.status === "authenticated" ? auth.user_id : null;
       ChatState.currentUserId = auth.user_id;
       ChatState.currentSessionId = auth.session_id;
       ChatState.currentBotId = auth.bot_id || "default";
       ChatState.currentBotName = botName;
+      try {
+        var chatReadyRoot = document.getElementById("window-body-chat") || document.getElementById("chat-app");
+        if (chatReadyRoot && chatReadyRoot.dataset) chatReadyRoot.dataset.gbChatSessionReady = "1";
+      } catch (e) { /* marker is best-effort for stale handoff gating */ }
       if (auth.bot_id === "00000000-0000-0000-0000-000000000000") {
         var fallbackBot = window.__INITIAL_BOT_NAME__ || "default";
         try { localStorage.removeItem("gb_selected_bot"); } catch (e) { window.gbLogError ? gbLogError(e, "clearStaleChatAuthTokens") : console.error("clearStaleChatAuthTokens", e); }
@@ -239,7 +195,7 @@ function proceedWithChatInit() {
             if (isLocalDesktopShell() || (!isMobileShell() && botName === "default")) {
               console.warn("[chat] bot access could not be verified; staying in the local desktop shell");
             } else {
-              window.location.href = (window.GB_LOGIN_URL || "/login") + "?redirect=" + encodeURIComponent(window.location.href);
+              window.location.href = (window.GB_LOGIN_URL || "/login") + "?redirect=" + encodeURIComponent(returnUrl);
               return;
             }
           }

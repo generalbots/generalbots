@@ -12,9 +12,12 @@ pub struct SessionConfig {
     pub idle_timeout_minutes: i64,
     pub absolute_timeout_hours: i64,
     pub max_concurrent_sessions: usize,
+    /// Generated base62 identifiers are bounded to 22..=256 characters.
     pub session_id_length: usize,
     pub cookie_name: String,
     pub cookie_secure: bool,
+    /// Retained for configuration compatibility. Credential cookies are
+    /// always HttpOnly, including the logout response.
     pub cookie_http_only: bool,
     pub cookie_same_site: SameSite,
     pub enable_device_tracking: bool,
@@ -36,8 +39,7 @@ pub enum SessionStatus {
     Invalidated,
 }
 
-#[derive(Debug, Clone, Serialize, Deserialize)]
-#[derive(Default)]
+#[derive(Clone, Serialize, Deserialize, Default)]
 pub struct DeviceInfo {
     pub user_agent: Option<String>,
     pub device_type: Option<String>,
@@ -46,7 +48,16 @@ pub struct DeviceInfo {
     pub fingerprint: Option<String>,
 }
 
-#[derive(Debug, Clone, Serialize, Deserialize)]
+impl std::fmt::Debug for DeviceInfo {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("DeviceInfo")
+            .field("has_user_agent", &self.user_agent.is_some())
+            .field("has_fingerprint", &self.fingerprint.is_some())
+            .finish_non_exhaustive()
+    }
+}
+
+#[derive(Clone, Serialize, Deserialize)]
 pub struct Session {
     pub id: String,
     pub user_id: Uuid,
@@ -61,19 +72,66 @@ pub struct Session {
     pub metadata: HashMap<String, String>,
 }
 
+// The ID is a cookie credential. Metadata can also contain the previous ID.
+impl std::fmt::Debug for Session {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("Session")
+            .field("status", &self.status)
+            .field("expires_at", &self.expires_at)
+            .field("absolute_expires_at", &self.absolute_expires_at)
+            .finish_non_exhaustive()
+    }
+}
+
 pub trait SessionStore: Send + Sync {
     fn create(&self, session: Session) -> impl std::future::Future<Output = Result<()>> + Send;
+    /// Backends with an atomic eviction primitive can override the default
+    /// list-and-delete sequence used by remote stores.
+    fn create_with_limit(
+        &self,
+        session: Session,
+        limit: usize,
+    ) -> impl std::future::Future<Output = Result<()>> + Send {
+        async move {
+            if limit == 0 || session.id.is_empty() || !session.is_valid() {
+                return Err(anyhow!("Invalid session or concurrency limit"));
+            }
+            let existing = self.get_user_sessions(session.user_id).await?;
+            if existing.iter().any(|stored| stored.id == session.id) {
+                return Err(anyhow!("Duplicate session"));
+            }
+            for id in create::evictions(existing.iter(), &session, limit) {
+                self.delete(&id).await?;
+            }
+            self.create(session).await
+        }
+    }
     fn get(&self, session_id: &str) -> impl std::future::Future<Output = Result<Option<Session>>> + Send;
     fn update(&self, session: &Session) -> impl std::future::Future<Output = Result<()>> + Send;
+    /// Consume one active session and publish its replacement atomically.
+    /// A missing or no longer valid source returns false.
+    fn replace_active(
+        &self,
+        _old_id: &str,
+        _replacement: Session,
+    ) -> impl std::future::Future<Output = Result<bool>> + Send {
+        async { Err(anyhow!("Atomic session replacement is unsupported")) }
+    }
     fn delete(&self, session_id: &str) -> impl std::future::Future<Output = Result<()>> + Send;
     fn get_user_sessions(&self, user_id: Uuid) -> impl std::future::Future<Output = Result<Vec<Session>>> + Send;
     fn delete_user_sessions(&self, user_id: Uuid) -> impl std::future::Future<Output = Result<usize>> + Send;
     fn cleanup_expired(&self) -> impl std::future::Future<Output = Result<usize>> + Send;
 }
 
-#[derive(Debug, Clone)]
+#[derive(Clone)]
 pub struct InMemorySessionStore {
     sessions: Arc<RwLock<HashMap<String, Session>>>,
+}
+
+impl std::fmt::Debug for InMemorySessionStore {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("InMemorySessionStore").finish_non_exhaustive()
+    }
 }
 
 pub struct SessionManager<S: SessionStore> {
@@ -82,10 +140,27 @@ pub struct SessionManager<S: SessionStore> {
 }
 
 #[cfg(test)]
+mod lifecycle_tests;
+
+#[cfg(test)]
 mod tests {
     use super::*;
 
 
+
+    #[tokio::test]
+    async fn test_session_credentials_stay_out_of_diagnostics() -> Result<()> {
+        let store = InMemorySessionStore::new();
+        let session = Session::new(Uuid::new_v4(), &SessionConfig::default())
+            .with_metadata("regenerated_from".into(), "previous-cookie".into());
+        let error = store.update(&session).await.unwrap_err();
+        store.create(session.clone()).await?;
+        let diagnostics = format!("{session:?} {store:#?} {error}");
+        assert!(!diagnostics.contains(&session.id));
+        assert!(!diagnostics.contains("previous-cookie"));
+        assert!(diagnostics.contains("Active"));
+        Ok(())
+    }
 
     #[test]
     fn test_session_touch() {
@@ -144,6 +219,15 @@ mod tests {
         assert_eq!(id1.len(), 32);
         assert_eq!(id2.len(), 32);
         assert_ne!(id1, id2);
+    }
+
+    #[test]
+    fn test_session_id_length_bounds_preserve_normal_configuration() {
+        for (configured, expected) in [(0, 22), (1, 22), (32, 32), (64, 64), (usize::MAX, 256)] {
+            let id = generate_session_id(configured);
+            assert_eq!(id.len(), expected);
+            assert!(id.bytes().all(|byte| byte.is_ascii_alphanumeric()));
+        }
     }
 
     #[test]
@@ -308,6 +392,8 @@ mod same_site;
 mod from_user_agent;
 mod with_ip;
 mod create;
+#[cfg(feature = "cache")]
+pub(crate) use create::evictions;
 mod create_session;
 
 pub use create_session::*;

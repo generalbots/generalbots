@@ -3,38 +3,28 @@
 const Proactivity = (() => {
   const CARDS_API = "/api/vibe/proactivity/cards?include_seen=false";
   const POLL_MS = 60000;
-  const SEEN_KEY = "gb-proactivity-seen";
   let timer = null;
+  let seen = new Set();
 
-  function seenSet() {
-    try {
-      return new Set(gbStoreGet(SEEN_KEY, []));
-    } catch (e) {
-      return new Set();
-    }
+  function request(url, method) {
+    const init = {
+      method, credentials: "same-origin", mode: "same-origin", cache: "no-store"
+    };
+    return window.GBSession?.fetch
+      ? window.GBSession.fetch(url, init) : fetch(url, init);
   }
 
-  function markSeen(id) {
-    try {
-      const set = seenSet();
-      set.add(id);
-      localStorage.setItem(SEEN_KEY, JSON.stringify(Array.from(set).slice(-200)));
-    } catch (e) {
-    }
-  }
+  // The server persists seen receipts. Keep only a bounded per-login
+  // deduplication set here and retire pending responses on sign-out.
+  function resetSeen() { seen = new Set(); }
+  window.addEventListener("gb:session:cleared", resetSeen);
+  window.addEventListener("gb:auth:login", resetSeen);
 
   function poll() {
     if (featureCompiled("vibe") === false) return;
-    const tok =
-      (typeof window.getGBAccessToken === "function" && window.getGBAccessToken()) ||
-      localStorage.getItem("token") ||
-      localStorage.getItem("id_token") ||
-      localStorage.getItem("gb-access-token") ||
-      sessionStorage.getItem("gb-access-token") ||
-      "";
-    const h = { "Content-Type": "application/json" };
-    if (tok) h["Authorization"] = "Bearer " + tok;
-    fetch(CARDS_API, { headers: h })
+    const pending = seen;
+    const owner = window.__GB_SESSION__?.user_id;
+    request(CARDS_API, "GET")
       .then((r) => {
         if (r.status === 404) {
           stop();
@@ -44,9 +34,8 @@ const Proactivity = (() => {
         return r.json();
       })
       .then((data) => {
-        if (!data) return;
-        const cards = (data && data.cards) || [];
-        const seen = seenSet();
+        if (!data || pending !== seen || owner !== window.__GB_SESSION__?.user_id) return;
+        const cards = data.cards || [];
         for (const card of cards) {
           if (seen.has(card.card_id)) continue;
           seen.add(card.card_id);
@@ -57,12 +46,10 @@ const Proactivity = (() => {
               new CustomEvent("gb-proactivity-card", { detail: card })
             );
           }
-          markSeen(card.card_id);
-          const ah = {};
-          const at = (typeof window.getGBAccessToken === "function" && window.getGBAccessToken()) || "";
-          if (at) ah["Authorization"] = "Bearer " + at;
-          fetch("/api/vibe/proactivity/cards/" + card.card_id + "/seen", { method: "POST", headers: ah }).catch(function (err) {
-            console.debug("[gb-proactivity] Card seen beacon failed:", err);
+          if (seen.size > 200) seen.delete(seen.values().next().value);
+          const id = encodeURIComponent(card.card_id);
+          request("/api/vibe/proactivity/cards/" + id + "/seen", "POST").catch(function () {
+            console.debug("[gb-proactivity] Card seen beacon failed");
           });
         }
       })

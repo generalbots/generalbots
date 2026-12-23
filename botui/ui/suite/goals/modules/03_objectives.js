@@ -3,10 +3,7 @@
 
   const { state, t, escapeHtml, formatDate, humanizeText, openGoalsPanel } = app;
 
-  // #3251 — the request carries the header filters (level, period, status); the
-  // search stays client-side.
-  // #4049 — one monotonic sequence owns the whole read, so a response that is
-  // no longer the newest selection cannot touch state, surfaces or messages.
+  // Only the latest filter request can update state or show errors.
   let objectiveLoads = 0;
   let hydrateSeq = 0;
   async function loadObjectives() {
@@ -40,6 +37,7 @@
   }
   // The newest payload alone writes state and resets a stale selection.
   function commitObjectives(rows) {
+    state.objectivesFailed = false;
     state.objectives = rows;
     state.objectivesLoaded = true;
     const selected = state.selectedObjective;
@@ -69,6 +67,7 @@
   function renderObjectivesLoadFailed() {
     const text = t("goals-objectives-load-failed", "Objectives could not be loaded.");
     // A current failure owns every surface: no old row or detail stays behind.
+    state.objectivesFailed = true;
     state.objectives = [];
     state.objectivesLoaded = true;
     document.dispatchEvent(new CustomEvent("goals:objectives-settled"));
@@ -79,7 +78,10 @@
     const sidebar = document.getElementById("objectives-list");
     if (sidebar) sidebar.innerHTML = markup;
     const grid = document.querySelector(".goals-app .objectives-grid");
-    if (grid) grid.innerHTML = markup;
+    if (grid) {
+      grid.classList.remove("is-empty");
+      grid.innerHTML = markup;
+    }
     const body = document.getElementById("objectives-table-body");
     if (body) body.innerHTML = markup;
     if (typeof app.announce === "function") app.announce(text);
@@ -99,6 +101,7 @@
     });
   }
   function renderObjectives() {
+    if (state.objectivesFailed) return;
     const container = document.getElementById("objectives-list");
     if (!container) return;
     const objectives = visibleObjectives();
@@ -110,8 +113,6 @@
       const level = typeof app.normalizeLevel === "function"
         ? app.normalizeLevel(state.filters && state.filters.level)
         : "";
-      // #3251 — a filtered level explains itself ("No company objectives yet")
-      // instead of claiming the workspace has no objectives.
       const title = typeof app.objectivesEmptyMessage === "function"
         ? app.objectivesEmptyMessage()
         : (searching ? t("goals-search-empty", "No objective matches that search.")
@@ -441,8 +442,6 @@
   function refreshSelected() {
     if (state.selectedObjective) hydrateKeyResults(state.selectedObjective);
   }
-  // The fragments dispatch these on `document.body` (non-bubbling), so listen
-  // on the body itself.
   if (document.body) {
     document.body.addEventListener("objectiveCreated", refreshSelected);
     document.body.addEventListener("objectiveUpdated", refreshSelected);

@@ -99,6 +99,9 @@ pub(super) async fn handle(frame: Inbound<'_>) {
     let ack = serde_json::json!({
         "type": "message_received",
         "session_id": session_id,
+        "message_id": parsed.as_ref()
+            .and_then(|value| value.get("message_id"))
+            .filter(|id| id.is_number() || id.as_str().is_some_and(|text| !text.is_empty() && text.len() <= 128)),
     });
     if let Err(e) = ws_sender
         .lock()

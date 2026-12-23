@@ -109,10 +109,10 @@
   }
 
   async function fetchServerSummary(days) {
-    var token = localStorage.getItem("gb-access-token") || sessionStorage.getItem("gb-access-token") || "";
-    var response = await fetch("/api/user/usage/summary?days=" + days, {
-      headers: token ? { Authorization: "Bearer " + token } : {},
-    });
+    var url = "/api/user/usage/summary?days=" + encodeURIComponent(days);
+    var init = { credentials: "same-origin", mode: "same-origin", cache: "no-store" };
+    var response = window.GBSession && typeof window.GBSession.fetch === "function"
+      ? await window.GBSession.fetch(url, init) : await fetch(url, init);
     if (!response.ok) throw new Error("HTTP " + response.status);
     return response.json();
   }

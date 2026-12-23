@@ -13,3 +13,6 @@ hr-payroll-note = Guarda el número de empleados activos del mes. No se calculan
 hr-cycle-name = Nombre del ciclo
 hr-start-date = Fecha de inicio
 hr-end-date = Fecha de fin
+hr-field-salary-brl = Salario (BRL)
+hr-terminate-employee = Dar de baja
+hr-confirm-termination = ¿Confirmas la baja de este empleado?

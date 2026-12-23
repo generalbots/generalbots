@@ -51,22 +51,70 @@ async fn revoke_presented_tokens(
     }
 }
 
-/// Distinct credentials carried by the request, header first then cookie.
+/// Distinct credentials carried by the request, header first then cookies.
+/// A host-only and domain cookie can coexist during a scope migration.
 fn presented_tokens(headers: &axum::http::HeaderMap) -> Vec<String> {
-    let mut tokens: Vec<String> = Vec::new();
-    if let Some(header_token) = headers
-        .get(header::AUTHORIZATION)
-        .and_then(|v| v.to_str().ok())
-        .and_then(|auth| auth.strip_prefix("Bearer "))
-    {
-        tokens.push(header_token.to_string());
+    let mut seen = std::collections::HashSet::new();
+    bearer_tokens(headers)
+        .chain(access_token_cookies(headers))
+        .filter(|value| seen.insert(*value))
+        .map(str::to_owned)
+        .collect()
+}
+
+fn bearer_tokens(headers: &axum::http::HeaderMap) -> impl Iterator<Item = &str> {
+    headers
+        .get_all(header::AUTHORIZATION)
+        .into_iter()
+        .filter_map(|field| {
+            let (scheme, token) = field.to_str().ok()?.split_once(' ')?;
+            let token = token.trim();
+            (scheme.eq_ignore_ascii_case("Bearer") && !token.is_empty()).then_some(token)
+        })
+}
+
+fn access_token_cookies(headers: &axum::http::HeaderMap) -> impl Iterator<Item = &str> {
+    use botsecurity::botsecurity_auth::sso_cookie::ACCESS_TOKEN_COOKIE;
+
+    headers
+        .get_all(header::COOKIE)
+        .into_iter()
+        .filter_map(|field| field.to_str().ok())
+        .flat_map(|cookies| cookies.split(';'))
+        .filter_map(|pair| {
+            let (name, value) = pair.trim().split_once('=')?;
+            let value = value.trim();
+            (name == ACCESS_TOKEN_COOKIE && !value.is_empty()).then_some(value)
+        })
+}
+
+/// Logout consumes all distinct credentials. Identity resolution selects
+/// one unambiguous credential, with explicit Bearer authentication first.
+fn current_session_token(headers: &axum::http::HeaderMap) -> Option<String> {
+    fn unique<'a>(mut tokens: impl Iterator<Item = &'a str>) -> Option<String> {
+        let first = tokens.next()?;
+        tokens.all(|token| token == first).then(|| first.to_owned())
     }
-    if let Some(cookie_token) = access_token_cookie(headers) {
-        if !tokens.iter().any(|seen| seen == &cookie_token) {
-            tokens.push(cookie_token);
-        }
+
+    if headers.contains_key(header::AUTHORIZATION) {
+        unique(bearer_tokens(headers))
+    } else {
+        unique(access_token_cookies(headers))
     }
-    tokens
+}
+
+fn revocation_result(complete: bool) -> Result<(), (StatusCode, Json<ErrorResponse>)> {
+    if complete {
+        Ok(())
+    } else {
+        Err((
+            StatusCode::INTERNAL_SERVER_ERROR,
+            Json(ErrorResponse {
+                error: "Could not revoke token".to_string(),
+                details: None,
+            }),
+        ))
+    }
 }
 
 /// Revokes one credential: the opaque session (cache + persisted store) and,
@@ -77,24 +125,24 @@ fn presented_tokens(headers: &axum::http::HeaderMap) -> Vec<String> {
 /// blacklist with the token's remaining TTL so a stolen copy is rejected
 /// immediately, on this and every other instance.
 async fn revoke_token(token_str: &str) -> Result<(), (StatusCode, Json<ErrorResponse>)> {
-    let mut cache = SESSION_CACHE.write().await;
-    if cache.remove(token_str).is_some() {
+    if SESSION_CACHE.write().await.remove(token_str).is_some() {
         info!("User logged out, session removed from cache");
     } else {
         info!("User logged out (session was not in cache)");
     }
-    remove_persisted_session(token_str);
-    drop(cache);
+    let persisted = super::set_external_token_verifier::revoke_persisted_session(token_str);
+    // A concurrent cache miss may have reloaded the session before deletion.
+    SESSION_CACHE.write().await.remove(token_str);
 
     if token_str.split('.').count() != 3 {
-        return Ok(());
+        return revocation_result(persisted);
     }
 
     use botsecurity::botsecurity_auth::jwt::revocation;
 
     let verified = botsecurity::botsecurity_core::verified_jwt::verify_saas_jwt(token_str)
-        .map_err(|reason| {
-            warn!("logout: presented JWT could not be verified: {reason}");
+        .map_err(|_| {
+            warn!("logout: presented JWT could not be verified");
             (
                 StatusCode::UNAUTHORIZED,
                 Json(ErrorResponse {
@@ -106,21 +154,13 @@ async fn revoke_token(token_str: &str) -> Result<(), (StatusCode, Json<ErrorResp
     match verified.jti.as_deref() {
         Some(jti) => {
             let entry = revocation::revocation_entry(jti, verified.exp, chrono::Utc::now());
-            revocation::global_blacklist().insert(entry).await.map_err(|e| {
-                // Honest failure: the caller must not believe logout
-                // succeeded while the token is still usable.
-                log::error!("logout: failed to blacklist JWT jti: {e}");
-                (
-                    StatusCode::INTERNAL_SERVER_ERROR,
-                    Json(ErrorResponse {
-                        error: "Could not revoke token".to_string(),
-                        details: None,
-                    }),
-                )
-            })?;
-            // Also mirror it for synchronous resolvers that cannot await Redis
-            // (e.g. /api/auth/me's cloud-JWT fallback).
+            let stored = revocation::global_blacklist().insert(entry).await;
+            // Refuse the credential here even if the shared write failed.
             revocation::record_local_revocation(jti);
+            if stored.is_err() {
+                log::error!("logout: failed to persist JWT revocation");
+                return revocation_result(false);
+            }
             info!("logout: revoked JWT (jti on shared blacklist)");
         }
         None => {
@@ -129,56 +169,18 @@ async fn revoke_token(token_str: &str) -> Result<(), (StatusCode, Json<ErrorResp
             warn!("logout: JWT has no jti claim; it stays valid until exp");
         }
     }
-    Ok(())
-}
-
-/// The `gb-access-token` cookie the login/SSO hop sets `HttpOnly`.
-///
-/// Page JavaScript cannot read it, so `/api/auth/me` has to resolve it here
-/// or a cookie-only browser session is reported as anonymous even though the
-/// auth middleware accepted the same cookie for the request.
-fn access_token_cookie(headers: &axum::http::HeaderMap) -> Option<String> {
-    headers
-        .get(header::COOKIE)
-        .and_then(|v| v.to_str().ok())
-        .and_then(|cookies| {
-            cookies.split(';').find_map(|pair| {
-                let (name, value) = pair.trim().split_once('=')?;
-                (name == "gb-access-token" && !value.is_empty()).then(|| value.to_string())
-            })
-        })
+    revocation_result(persisted)
 }
 
 pub async fn get_current_user(
     State(_state): State<Arc<AppState>>,
     headers: axum::http::HeaderMap,
 ) -> Json<CurrentUserResponse> {
-    let header_token = headers
-        .get(header::AUTHORIZATION)
-        .and_then(|v| v.to_str().ok())
-        .and_then(|auth| auth.strip_prefix("Bearer "))
-        .map(str::to_string);
-    let session_token = header_token.or_else(|| access_token_cookie(&headers));
+    let session_token = current_session_token(&headers);
 
     match session_token.as_deref() {
         None => {
-            info!("get_current_user: no authorization header - returning anonymous user");
-            Json(CurrentUserResponse {
-                id: None,
-                username: None,
-                email: None,
-                first_name: None,
-                last_name: None,
-                display_name: None,
-                roles: None,
-                organization_id: None,
-                bucket: None,
-                avatar_url: None,
-                is_anonymous: true,
-            })
-        }
-        Some("") => {
-            info!("get_current_user: empty authorization token - returning anonymous user");
+            info!("get_current_user: no unambiguous credential, returning anonymous user");
             Json(CurrentUserResponse {
                 id: None,
                 username: None,
@@ -204,7 +206,7 @@ pub async fn get_current_user(
             if let Some(user_data) = cache.get(session_token).cloned() {
                 if session_expired(&user_data) {
                     drop(cache);
-                    info!("get_current_user: session expired (TTL exceeded) - removing {}", user_data.email);
+                    info!("get_current_user: removing expired cached session");
                     let mut cache = SESSION_CACHE.write().await;
                     cache.remove(session_token);
                     remove_persisted_session(session_token);
@@ -222,7 +224,7 @@ pub async fn get_current_user(
                         is_anonymous: true,
                     });
                 }
-                info!("get_current_user: found cached session for user: {}", user_data.email);
+                info!("get_current_user: found cached session");
                 return Json(CurrentUserResponse {
                     id: Some(user_data.user_id),
                     username: Some(user_data.username),
@@ -243,7 +245,7 @@ pub async fn get_current_user(
             // sessions survive server restarts instead of silently logging users out.
             if let Some(user_data) = session_from_persisted(session_token) {
                 if session_expired(&user_data) {
-                    info!("get_current_user: persisted session expired - removing {}", user_data.email);
+                    info!("get_current_user: removing expired persisted session");
                     remove_persisted_session(session_token);
                     return Json(CurrentUserResponse {
                         id: None,
@@ -259,7 +261,7 @@ pub async fn get_current_user(
                         is_anonymous: true,
                     });
                 }
-                info!("get_current_user: rehydrated persisted session for user: {}", user_data.email);
+                info!("get_current_user: rehydrated persisted session");
                 {
                     let mut cache = SESSION_CACHE.write().await;
                     cache.insert(session_token.to_string(), user_data.clone());

@@ -134,7 +134,7 @@ if (window.GBAppLifecycle) GBAppLifecycle.begin("research");
         document
             .getElementById("toggle-research-sidebar")
             .addEventListener("click", function () {
-                sidebar.classList.toggle("collapsed");
+                if (!sidebar.classList.contains("open")) sidebar.classList.toggle("collapsed");
             });
 
         document.addEventListener("click", function (e) {
@@ -784,6 +784,6 @@ if (window.GBAppLifecycle) GBAppLifecycle.begin("research");
         };
 
         window.toggleResearchSidebar = function () {
-            sidebar.classList.toggle("open");
+            document.getElementById("research-menu")?.click();
         };
     })();

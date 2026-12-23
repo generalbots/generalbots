@@ -93,6 +93,8 @@
     d.bargeHits = 0;
     d.level = 0;
     d.sayToken += 1;
+    d.lastTranscript = d.lastSpoken = "";
+    d.lastTranscriptAt = d.lastSpokenAt = 0;
   }
 
   function stop() {
@@ -156,18 +158,13 @@
     var params = [];
     if (d.botId) params.push("bot_id=" + encodeURIComponent(d.botId));
     if (d.botName) params.push("bot_name=" + encodeURIComponent(d.botName));
-    var token = "";
-    try {
-      token = (typeof window.getChatAccessToken === "function" && window.getChatAccessToken()) ||
-        (window.GBSecurity && window.GBSecurity.getToken && window.GBSecurity.getToken()) ||
-        sessionStorage.getItem("gb-access-token") || "";
-    } catch (e) {   }
-    if (token) params.push("token=" + encodeURIComponent(token));
+    // The browser sends the session cookie during the WebSocket upgrade.
     return base + "/api/speech/duplex" + (params.length ? "?" + params.join("&") : "");
   }
 
   var _I = window.__GBVoiceDuplexInternal = window.__GBVoiceDuplexInternal || {};
   _I.d = d;
+  _I.websocketUrl = websocketUrl;
   _I.tr = tr; _I.core = core; _I.dispatch = dispatch; _I.setPhase = setPhase; _I.sendJson = sendJson;
   _I.teardown = teardown; _I.stop = stop; _I.fail = fail; _I.enterFallback = enterFallback; _I.applyLive = applyLive;
   _I.BARGE_RMS = BARGE_RMS; _I.BARGE_HITS = BARGE_HITS; _I.CONNECT_TIMEOUT_MS = CONNECT_TIMEOUT_MS;

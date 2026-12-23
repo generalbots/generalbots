@@ -3,11 +3,11 @@
      never fire DOMContentLoaded again and its script wiring would stay dead. -->
 <link rel="stylesheet" href="/suite/css/palette-tokens.css" />
 <link rel="stylesheet" href="/suite/css/entity-chat.css" />
-<link rel="stylesheet" href="/suite/weather/weather.css" />
+<link rel="stylesheet" href="/suite/weather/weather.css?v=2" />
 
 <div class="gb-weather" id="gb-weather" data-gb-app="weather">
     <div class="weather-search">
-        <input type="text" id="weatherCity" data-i18n-placeholder="weather-placeholder-search-city" autocomplete="off" />
+        <input type="text" id="weatherCity" aria-label="Search for a city" data-i18n-aria-label="weather-placeholder-search-city" data-i18n-placeholder="weather-placeholder-search-city" autocomplete="off" />
         <button id="weatherGo" type="button" data-i18n="action-search">Search</button>
         <select id="weatherSavedPlaces" data-i18n-aria-label="weather-saved-places" aria-label="Saved places"></select>
         <button id="weatherSavePlace" type="button" data-i18n="weather-save-place">Save place</button>

@@ -3,6 +3,7 @@
     if (window.GBThemeState) return;
 
     const STORAGE_KEY = "gb-appearance";
+    const SYNC_COOKIE = "gb-theme-pref";
     const VERSION = 1;
     const DEFAULT_ID = "default";
     const DEFAULT = { scheme: "light", accent: DEFAULT_ID, custom: null };
@@ -23,6 +24,32 @@
     } catch (error) { /* Cross-origin parent. */ }
     const media = !parentState && window.matchMedia
         ? window.matchMedia("(prefers-color-scheme: dark)") : null;
+
+    function syncCookieDomain() {
+        const host = window.location.hostname || "";
+        if (!host || host === "localhost" || /^[0-9.]+$/.test(host)) return "";
+        if (host === "generalbots.org" || /(^|\.)generalbots\.org$/.test(host)) return "; Domain=.generalbots.org";
+        return "";
+    }
+
+    function readSyncPreference() {
+        try {
+            const match = String(document.cookie || "").match(/(?:^|;\s*)gb-theme-pref=([^;]+)/);
+            const value = match ? decodeURIComponent(match[1]) : "";
+            return SCHEMES.has(value) ? value : null;
+        } catch (error) {
+            return null;
+        }
+    }
+
+    function writeSyncPreference(scheme) {
+        if (!SCHEMES.has(scheme)) return;
+        try {
+            const secure = window.location.protocol === "https:" ? "; Secure" : "";
+            document.cookie = SYNC_COOKIE + "=" + encodeURIComponent(scheme) +
+                "; Path=/; Max-Age=31536000; SameSite=Lax" + syncCookieDomain() + secure;
+        } catch (error) { /* Cookie storage unavailable. */ }
+    }
 
     function getBotId() {
         const path = window.location.pathname.split("/").filter(Boolean);
@@ -57,11 +84,16 @@
     }
 
     function read() {
+        const synced = readSyncPreference();
         try {
             const raw = localStorage.getItem(STORAGE_KEY);
             if (raw !== null) {
                 const state = JSON.parse(raw);
-                return state?.version === VERSION ? normalize(state) : DEFAULT;
+                let current = state?.version === VERSION ? normalize(state) : DEFAULT;
+                if (synced && current.scheme !== synced) {
+                    current = normalize({ ...current, scheme: synced });
+                }
+                return current;
             }
             const bot = getBotId();
             let migrated = legacy(localStorage.getItem("gb-theme"))
@@ -71,12 +103,15 @@
             if ((!migrated || migrated.accent === DEFAULT_ID) && /^#[0-9a-f]{6}$/i.test(custom)) {
                 migrated = normalize({ ...(migrated || DEFAULT), accent: "custom", custom });
             }
+            if (synced) {
+                migrated = normalize({ ...(migrated || DEFAULT), scheme: synced });
+            }
             if (migrated) {
                 try { write(migrated); } catch (error) { /* Still use the legacy choice. */ }
                 return migrated;
             }
         } catch (error) { /* Storage unavailable or invalid. */ }
-        return DEFAULT;
+        return synced ? normalize({ ...DEFAULT, scheme: synced }) : DEFAULT;
     }
 
     function sameChoice(a, b) {
@@ -88,6 +123,7 @@
         const value = JSON.stringify({ version: VERSION, ...choice });
         localStorage.setItem(STORAGE_KEY, value);
         if (localStorage.getItem(STORAGE_KEY) !== value) throw new Error("Appearance write refused");
+        writeSyncPreference(choice.scheme);
     }
 
     function resolve(choice, osDark = !!media?.matches) {

@@ -2,7 +2,7 @@
 <link rel="stylesheet" href="/suite/o365/o365.css?v=2">
 <div class="gb-state gb-state-loading"><span class="gb-state-msg" data-i18n="xrm-loading">Loading…</span></div>
 <div class="gb-state gb-state-error"><span class="gb-state-msg" data-i18n="app-service-unavailable">Service unavailable</span></div>
-<script src="/suite/js/gb-app-kit.js?v=1"></script>
+<script src="/suite/js/gb-app-kit.js?v=2"></script>
 <script src="/suite/o365/o365-status.js"></script>
 <script src="/suite/o365/o365.js"></script>
 
@@ -54,7 +54,7 @@
             <div class="o365-breadcrumb" id="onedrive-breadcrumb">
                 <button type="button" class="o365-breadcrumb-item" data-o365-nav-id="root" data-o365-nav-name="Root" data-i18n="o365-root">Root</button>
             </div>
-            <div class="o365-table-wrapper">
+            <div class="o365-table-wrapper" role="region" tabindex="0" aria-labelledby="o365-tab-onedrive">
                 <table class="o365-table">
                     <thead><tr><th data-i18n="label-name">Name</th><th data-i18n="label-type">Type</th><th data-i18n="label-modified">Modified</th><th data-i18n="label-size">Size</th><th data-i18n="security-col-action">Action</th></tr></thead>
                     <tbody id="onedrive-tbody"><tr><td colspan="5" class="o365-empty" data-i18n="label-loading">Loading...</td></tr></tbody>
@@ -72,19 +72,19 @@
                     </div>
                     <div class="o365-settings-actions">
                         <button type="button" class="o365-btn o365-btn-primary" data-o365-action="connect" data-i18n="o365-connect">Connect</button>
-                        <button type="button" class="o365-btn" data-o365-action="disconnect" data-i18n="o365-disconnect">Disconnect</button>
+                        <button type="button" class="o365-btn" data-o365-action="disconnect" data-i18n="o365-disconnect" disabled>Disconnect</button>
                     </div>
                 </div>
                 <div class="o365-settings-row">
                     <div><div class="o365-settings-label" data-i18n="o365-last-sync">Last Sync</div><div class="o365-settings-desc" id="settings-sync" data-i18n="o365-never">Never</div></div>
-                    <button type="button" class="o365-btn" data-o365-action="sync-now" data-i18n="o365-sync-now">Sync Now</button>
+                    <button type="button" class="o365-btn" data-o365-action="sync-now" data-i18n="o365-sync-now" disabled>Sync Now</button>
                 </div>
             </div>
             <div class="o365-settings-card">
                 <h3 data-i18n="o365-sync-frequency">Sync Frequency</h3>
                 <div class="o365-settings-row">
                     <div><div class="o365-settings-label" data-i18n="o365-drive-sync">Drive Sync</div><div class="o365-settings-desc" data-i18n="o365-sync-drive-files">Sync Drive files</div></div>
-                    <select id="sync-onedrive" style="padding:6px 10px;background:var(--id-surface-solid);border:1px solid var(--id-line);border-radius: var(--id-radius-sm);color:var(--id-ink);font-size: var(--id-text-xs)" data-o365-sync="onedrive">
+                    <select id="sync-onedrive" style="padding:6px 10px;background:var(--id-surface-solid);border:1px solid var(--id-line);border-radius: var(--id-radius-sm);color:var(--id-ink);font-size: var(--id-text-xs)" data-o365-sync="onedrive" disabled>
                         <option value="5" data-i18n="o365-every-5-min">Every 5 min</option>
                         <option value="15" data-i18n="o365-every-15-min">Every 15 min</option>
                         <option value="30" selected data-i18n="o365-every-30-min">Every 30 min</option>

@@ -4,22 +4,19 @@ impl ApiKeyManager {
     pub async fn cleanup_expired_keys(&self) -> Result<usize> {
         let mut keys = self.keys.write().await;
         let mut hashes = self.key_hashes.write().await;
+        let mut usage = self.usage.write().await;
 
+        let now = Utc::now();
         let expired_ids: Vec<Uuid> = keys
             .iter()
-            .filter(|(_, k)| {
-                if let Some(expires) = k.expires_at {
-                    Utc::now() > expires
-                } else {
-                    false
-                }
-            })
+            .filter(|(_, key)| key.expires_at.is_some_and(|expiry| now >= expiry))
             .map(|(id, _)| *id)
             .collect();
 
         for id in &expired_ids {
             if let Some(key) = keys.remove(id) {
                 hashes.remove(&key.key_hash);
+                usage.remove(id);
             }
         }
 
@@ -34,22 +31,16 @@ impl ApiKeyManager {
         let mut keys = self.keys.write().await;
         let mut count = 0;
 
+        let now = Utc::now();
         for key in keys.values_mut() {
-            if key.status == ApiKeyStatus::Rotating {
-                if let Some(deadline) = key.rotation_deadline {
-                    if Utc::now() > deadline {
-                        key.status = ApiKeyStatus::Revoked;
-                        count += 1;
-                    }
-                }
+            if key.status == ApiKeyStatus::Rotating && !key.is_valid_at(now) {
+                key.status = ApiKeyStatus::Revoked;
+                count += 1;
             }
         }
 
         if count > 0 {
-            info!(
-                "Expired {} API keys past rotation grace period",
-                count
-            );
+            info!("Revoked {} API keys with invalid or expired grace", count);
         }
 
         Ok(count)

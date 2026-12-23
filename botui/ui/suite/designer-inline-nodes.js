@@ -55,7 +55,7 @@
             nodeEl.style.touchAction = 'none';
             nodeEl.addEventListener('pointerdown', (e) => {
                 if (e.target.classList.contains('node-port') || !e.isPrimary) return;
-                if (e.pointerType !== 'mouse') return;
+                if (e.pointerType !== 'mouse' || e.button !== 0 || e.target.closest('input, textarea, select, button')) return;
                 const additive = e.ctrlKey || e.metaKey || e.shiftKey;
                 selectNode(node.id, additive);
                 if (!additive) startNodeDrag(e, node, nodeEl);
@@ -396,9 +396,12 @@
         }
 
         function initKeyboardShortcuts() {
+            if (window.__gbDesignerShortcutsBound) return;
+            window.__gbDesignerShortcutsBound = true;
             document.addEventListener('keydown', (e) => {
+                if (!designerHandlesKey(e)) return;
                 if (e.ctrlKey || e.metaKey) {
-                    switch (e.key) {
+                    switch (e.key.toLowerCase()) {
                         case 's':
                             e.preventDefault();
                             saveDesign();
@@ -409,8 +412,7 @@
                             break;
                         case 'z':
                             e.preventDefault();
-                            if (e.shiftKey) redo();
-                            else undo();
+                            e.shiftKey ? redo() : undo();
                             break;
                         case 'y':
                             e.preventDefault();
@@ -437,7 +439,6 @@
                             break;
                     }
                 }
-
                 if (e.key === 'Delete' && GBDesignerState.selectedNode) {
                     deleteSelectedNode();
                 }

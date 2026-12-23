@@ -1,4 +1,5 @@
 pub mod branding;
+pub mod bot_context;
 pub mod db_driver;
 pub mod db_pool;
 pub mod dev_env;

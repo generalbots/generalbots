@@ -1,5 +1,15 @@
 "use strict";
 
+function outlineT(key, fallback, params) {
+    try {
+        if (typeof window.gbT === "function") {
+            var value = window.gbT(key, fallback, params);
+            if (value != null && value !== "") return value;
+        }
+    } catch (error) { /* fall back to the bundled copy */ }
+    return fallback == null ? key : String(fallback);
+}
+
 /* #3601 — Synchronized outline for the Vibe graph. The outline is built from
  * the same authorized `nodes`/`rawEdges` the canvas draws, so hidden objects
  * never appear. Selecting from the outline reveals the node without resetting
@@ -12,7 +22,7 @@ Object.assign(window.VibeGraph, {
         this.outline = window.GBDiagramOutline.create({
             host: host,
             id: 'vibeGraphOutlineTree',
-            title: gbT('vibe-graph-outline-title', 'Diagram outline'),
+            title: outlineT('vibe-graph-outline-title', 'Diagram outline'),
             getModel: () => this.outlineModel(),
             linksFor: (id) => this.outlineLinks(id),
             onSelect: (id, source) => this.outlineSelect(id, source),
@@ -36,10 +46,10 @@ Object.assign(window.VibeGraph, {
     },
 
     outlineTypeLabel: function (type) {
-        if (type === 'use_case') return gbT('vibe-graph-legend-use-case', 'use case');
-        if (type === 'run') return gbT('vibe-graph-legend-run', 'run');
-        if (type === 'tool') return gbT('vibe-graph-legend-tool', 'tool');
-        return gbT('vibe-graph-outline-other', 'other');
+        if (type === 'use_case') return outlineT('vibe-graph-legend-use-case', 'use case');
+        if (type === 'run') return outlineT('vibe-graph-legend-run', 'run');
+        if (type === 'tool') return outlineT('vibe-graph-legend-tool', 'tool');
+        return outlineT('vibe-graph-outline-other', 'other');
     },
 
     outlineModel: function () {
@@ -71,7 +81,7 @@ Object.assign(window.VibeGraph, {
             selectedId: this.selectedId,
             groups: groups.length ? [{
                 id: 'g:vibe-diagram',
-                label: gbT('vibe-graph-outline-nodes', 'Nodes'),
+                label: outlineT('vibe-graph-outline-nodes', 'Nodes'),
                 type: 'group',
                 children: groups,
             }] : [],
@@ -88,9 +98,9 @@ Object.assign(window.VibeGraph, {
             const other = byId[otherId];
             return {
                 id: 'edge:' + index + ':' + (outgoing ? 'out' : 'in'),
-                label: edge.relationship || edge.label || gbT('outline-link', 'link'),
+                label: edge.relationship || edge.label || outlineT('outline-link', 'link'),
                 targetId: otherId,
-                targetLabel: other ? this.nodeLabel(other) : String(otherId) + ' ' + gbT('outline-unavailable', 'unavailable'),
+                targetLabel: other ? this.nodeLabel(other) : String(otherId) + ' ' + outlineT('outline-unavailable', 'unavailable'),
                 available: !!other,
             };
         };

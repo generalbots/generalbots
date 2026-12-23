@@ -57,6 +57,27 @@ pub async fn move_file(
         }
     }
 
+    let (identity_user, identity_email) = crate::storage_ledger::user_identity(Some(&user));
+    let src_scope = crate::storage_ledger::resolve_scope_for_key(
+        &state.conn,
+        &src_bucket,
+        &from_key,
+        identity_user.as_deref(),
+        identity_email.as_deref(),
+        None,
+    )
+    .map_err(crate::storage_ledger::quota_error_response)?;
+    let dest_scope = crate::storage_ledger::resolve_scope_for_key(
+        &state.conn,
+        &dest_bucket,
+        &to_key,
+        identity_user.as_deref(),
+        identity_email.as_deref(),
+        None,
+    )
+    .map_err(crate::storage_ledger::quota_error_response)?;
+    let same_org = src_scope.org_id == dest_scope.org_id;
+
     // Listings send folder paths without the trailing slash; treat a path as
     // a folder when its marker object exists or children live under it.
     let source_is_folder = req.source_path.ends_with('/') || {
@@ -95,6 +116,7 @@ pub async fn move_file(
                 "Source folder is empty or missing",
             ));
         }
+        let mut moved_bytes = 0u64;
         for object in &objects {
             let relative = object
                 .key
@@ -110,18 +132,49 @@ pub async fn move_file(
                     )
                 })?;
             let destination = format!("{dest_prefix}{relative}");
+            let child_size = data.len() as u64;
+            let old_size = if same_org {
+                drive
+                    .get_object_metadata(&dest_bucket, &destination)
+                    .await
+                    .ok()
+                    .flatten()
+                    .map(|metadata| metadata.size)
+                    .unwrap_or(0)
+            } else {
+                0
+            };
+            let net_bytes = if same_org {
+                -(old_size.min(i64::MAX as u64) as i64)
+            } else {
+                child_size.min(i64::MAX as u64) as i64
+            };
+            let reservation = crate::storage_ledger::reserve_for_scope(
+                &state.conn,
+                &dest_scope,
+                net_bytes,
+            )
+            .map_err(crate::storage_ledger::quota_error_response)?;
             // #2799 — a move writes each child to a new key, which may already
             // have a live public link pointing at it.
-            revoke_links_for_key(&state, &dest_bucket, &destination)?;
-            drive
+            if let Err(error) = revoke_links_for_key(&state, &dest_bucket, &destination) {
+                crate::storage_ledger::abort_write_best_effort(&state.conn, &reservation);
+                return Err(error);
+            }
+            if let Err(error) = drive
                 .put_object(&dest_bucket, &destination, data, None)
                 .await
-                .map_err(|e| {
-                    err(
-                        StatusCode::INTERNAL_SERVER_ERROR,
-                        &format!("Folder move write failed: {e}"),
-                    )
-                })?;
+            {
+                crate::storage_ledger::abort_write_best_effort(&state.conn, &reservation);
+                return Err(err(
+                    StatusCode::INTERNAL_SERVER_ERROR,
+                    &format!("Folder move write failed: {error}"),
+                ));
+            }
+            crate::storage_ledger::commit_write_best_effort(&state.conn, &reservation);
+            if !same_org {
+                moved_bytes = moved_bytes.saturating_add(child_size);
+            }
             sync_share_paths(&state, &src_bucket, &dest_bucket, &object.key, &destination);
         }
         for object in &objects {
@@ -131,6 +184,16 @@ pub async fn move_file(
                 warn!("Move: failed to delete source {}: {error}", object.key);
             }
         }
+        if !same_org {
+            if let Err(error) = crate::storage_ledger::release_bytes_for_scope(
+                &state.conn,
+                &src_scope,
+                moved_bytes,
+            ) {
+                warn!("Move: source storage release failed: {error}");
+            }
+        }
+        invalidate_quota();
         botlog::safe_info!("Moved folder {from_key} -> {to_key}");
         return Ok(Json(SuccessResponse { success: true }));
     }
@@ -139,25 +202,63 @@ pub async fn move_file(
         .get_object(&src_bucket, &from_key)
         .await
         .map_err(|e| err(StatusCode::NOT_FOUND, &format!("Source not found: {e}")))?;
+    let source_size = data.len() as u64;
+    let old_size = if same_org {
+        drive
+            .get_object_metadata(&dest_bucket, &to_key)
+            .await
+            .ok()
+            .flatten()
+            .map(|metadata| metadata.size)
+            .unwrap_or(0)
+    } else {
+        0
+    };
+    let net_bytes = if same_org {
+        -(old_size.min(i64::MAX as u64) as i64)
+    } else {
+        source_size.min(i64::MAX as u64) as i64
+    };
+    let reservation = crate::storage_ledger::reserve_for_scope(
+        &state.conn,
+        &dest_scope,
+        net_bytes,
+    )
+    .map_err(crate::storage_ledger::quota_error_response)?;
 
     // #2799 — revoke both ends of the rename: the destination is overwritten
     // and the source is removed, so neither key may keep a live link.
-    revoke_links_for_key(&state, &dest_bucket, &to_key)?;
-    drive
+    if let Err(error) = revoke_links_for_key(&state, &dest_bucket, &to_key) {
+        crate::storage_ledger::abort_write_best_effort(&state.conn, &reservation);
+        return Err(error);
+    }
+    if let Err(error) = drive
         .put_object(&dest_bucket, &to_key, data, None)
         .await
-        .map_err(|e| {
-            err(
-                StatusCode::INTERNAL_SERVER_ERROR,
-                &format!("Move (write) failed: {e}"),
-            )
-        })?;
+    {
+        crate::storage_ledger::abort_write_best_effort(&state.conn, &reservation);
+        return Err(err(
+            StatusCode::INTERNAL_SERVER_ERROR,
+            &format!("Move (write) failed: {error}"),
+        ));
+    }
+    crate::storage_ledger::commit_write_best_effort(&state.conn, &reservation);
 
     revoke_links_for_key(&state, &src_bucket, &from_key)?;
     if let Err(e) = drive.delete_object(&src_bucket, &from_key).await {
         warn!("Move: failed to delete source {from_key}: {e}");
     }
+    if !same_org {
+        if let Err(error) = crate::storage_ledger::release_bytes_for_scope(
+            &state.conn,
+            &src_scope,
+            source_size,
+        ) {
+            warn!("Move: source storage release failed: {error}");
+        }
+    }
     sync_share_paths(&state, &src_bucket, &dest_bucket, &from_key, &to_key);
+    invalidate_quota();
 
     botlog::safe_info!("Moved {from_key} -> {to_key}");
     Ok(Json(SuccessResponse { success: true }))

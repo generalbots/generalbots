@@ -13,3 +13,6 @@ hr-payroll-note = Сохраняется число активных сотру�
 hr-cycle-name = Название цикла
 hr-start-date = Дата начала
 hr-end-date = Дата окончания
+hr-field-salary-brl = Зарплата (BRL)
+hr-terminate-employee = Уволить
+hr-confirm-termination = Вы уверены, что хотите уволить этого сотрудника?

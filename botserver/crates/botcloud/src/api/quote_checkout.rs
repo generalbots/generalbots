@@ -21,6 +21,8 @@ pub(crate) struct OpaqueQuotePayload {
     pub idempotency_key: Option<String>,
     #[serde(default)]
     pub expected_offer_revision: Option<u64>,
+    #[serde(default)]
+    pub voucher_remaining_uses: Option<u32>,
 }
 
 #[derive(QueryableByName)]
@@ -124,7 +126,7 @@ pub(crate) async fn handle_quote_checkout(
                 account_org_id: account_org,
                 idempotency_key: &idempotency_key,
                 current_terms_version: CURRENT_TERMS_VERSION,
-                voucher_remaining_uses: None,
+                voucher_remaining_uses: opaque.voucher_remaining_uses,
                 settlement_profile: profile.as_ref(),
                 processor_price: processor_price.as_ref(),
                 now: Utc::now(),
@@ -136,7 +138,7 @@ pub(crate) async fn handle_quote_checkout(
                 )
             })?
     };
-    if confirmation.existing {
+    if confirmation.existing && confirmation.order.invoice_id.is_some() {
         let existing_quote = confirmation.quote;
         let existing_order = confirmation.order;
         return Ok(Json(serde_json::json!({
@@ -154,7 +156,7 @@ pub(crate) async fn handle_quote_checkout(
     let invoice_id = Uuid::new_v4();
     let invoice_number =
         botbilling::api_models::generate_invoice_number(&mut conn, quote.seller_branch_id);
-    let (issuer_org_id, issuer_bot_id) =
+    let (_issuer_org_id, issuer_bot_id) =
         botbilling::scope_for_branch(&mut conn, quote.seller_branch_id);
     let subtotal = from_minor_units(quote.subtotal_minor, &quote.currency)
         .map_err(|e| refusal(StatusCode::BAD_REQUEST, &format!("subtotal: {e}")))?;
@@ -174,7 +176,9 @@ pub(crate) async fn handle_quote_checkout(
     let zero = botbilling::api_models::bd(0.0);
     let invoice = botbilling::api_models::BillingInvoice {
         id: invoice_id,
-        org_id: issuer_org_id,
+        // 6.5.16 branch-id isolation maps billing_invoices.org_id onto the
+        // issuing branch; the seller branch owns both org_id and branch_id.
+        org_id: quote.seller_branch_id,
         bot_id: issuer_bot_id,
         invoice_number,
         customer_id: Some(quote.customer_account_branch_id),

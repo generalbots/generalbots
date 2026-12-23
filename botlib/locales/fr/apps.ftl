@@ -308,6 +308,10 @@ vibe-mcp-invalid-response = Le serveur a renvoyé une réponse invalide
 vibe-mcp-request-failed = Échec de la requête
 vibe-mcp-http-error = Échec de la requête (HTTP {status})
 vibe-mcp-bot = Bot : {bot}
+vibe-mcp-run = Exécution : {run}
+vibe-mcp-run-none = Exécution : —
+vibe-mcp-run-state = État : {state}
+vibe-mcp-run-calls = {count} appels d’outils
 
 # semantic i18n key (#2542)
 pos-title = Point de vente

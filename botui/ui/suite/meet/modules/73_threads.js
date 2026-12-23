@@ -6,6 +6,10 @@
     MM.openThread = function (rootId) {
         if (!rootId || !MM.state.roomId) return;
         MM.state.threadRoot = rootId;
+        MM.state.threadMessages = [];
+        document.getElementById("mm-thread-list")?.replaceChildren();
+        var input = document.getElementById("mm-thread-input");
+        if (input) input.value = MM.loadDraft(MM.state.roomId, MM.state.threadRoot);
         var panel = document.getElementById("mm-thread");
         if (panel) panel.hidden = false;
         var app = document.getElementById("meet-messaging");
@@ -27,8 +31,10 @@
         if (list) list.innerHTML = "";
     };
 
+    var revision = 0;
     MM.refreshThread = function () {
         if (!MM.state.threadRoot || !MM.state.roomId) return Promise.resolve();
+        var request = ++revision, thread = MM.state.threadRoot, active = MM.composerKey();
         return MM.api(
             "/" +
                 MM.state.roomId +
@@ -36,6 +42,7 @@
                 encodeURIComponent(MM.state.threadRoot)
         )
             .then(function (messages) {
+                if (request !== revision || active !== MM.composerKey() || thread !== MM.state.threadRoot) return;
                 MM.state.threadMessages = Array.isArray(messages) ? messages : [];
                 renderThread();
             });
@@ -66,8 +73,6 @@
             item.appendChild(text);
             list.appendChild(item);
         });
-        var input = document.getElementById("mm-thread-input");
-        if (input) input.value = MM.loadDraft(MM.state.roomId, MM.state.threadRoot);
         updateFollowState();
     }
 

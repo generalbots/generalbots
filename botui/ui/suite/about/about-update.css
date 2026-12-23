@@ -65,7 +65,7 @@
 
 .about-summary-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 9.375rem), 1fr));
   gap: 10px;
   margin: 12px 0 0;
 }
@@ -163,7 +163,7 @@
   margin-left: auto;
   padding: 2px 8px;
   border: 1px solid var(--id-line);
-  border-radius: 999px;
+  border-radius: var(--id-radius-pill);
   color: var(--id-muted);
   font-size: var(--id-text-xs);
 }
@@ -207,6 +207,9 @@
 }
 
 .gb-licenses-search input {
+  min-width: 0;
+  width: 100%;
+  box-sizing: border-box;
   max-width: 420px;
   min-height: 36px;
   padding: 6px 10px;
@@ -261,7 +264,18 @@
   font-size: var(--id-text-sm);
 }
 
-@media (max-width: 640px) {
+@container about (max-width: 640px) {
+  .about-container :is(.about-summary-head, .about-diagnostics-actions, .gb-licenses-head, .about-component summary) {
+    flex-wrap: wrap;
+  }
+
+  .about-container :is(.btn-secondary, .btn-primary, summary, .gb-licenses-search input) {
+    min-height: 44px;
+    max-width: 100%;
+    box-sizing: border-box;
+    white-space: normal;
+  }
+
   .about-summary-actions {
     justify-content: stretch;
   }
@@ -273,6 +287,6 @@
   }
 
   .about-summary-grid {
-    grid-template-columns: 1fr 1fr;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 9rem), 1fr));
   }
 }

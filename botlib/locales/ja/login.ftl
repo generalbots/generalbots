@@ -2,6 +2,7 @@
 
 login-document-title = サインイン — General Bots
 login-preview-banner = ⚡ <strong>General Bots 7</strong> は現在<strong>プレビュー</strong>版です — 機能は急速に進化しています。本番利用の前に<a href="https://generalbots.org/terms/" target="_blank" rel="noopener noreferrer">利用規約</a>をご確認ください。
+login-or-divider = または
 login-theme-toggle = テーマを切り替える
 login-welcome-title = おかえりなさい
 login-welcome-subtitle = 管理アカウントにサインインしてください

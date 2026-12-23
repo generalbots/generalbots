@@ -6,6 +6,7 @@ use axum::{
     response::IntoResponse,
     Json,
 };
+use botsecurity_core::content_disposition::{inline_disposition, sanitize_filename};
 use diesel::prelude::*;
 use std::collections::HashMap;
 use std::sync::Arc;
@@ -148,13 +149,7 @@ pub async fn vm_file(
                     format!("decode failed: {error}"),
                 )
             })?;
-        let file_name: String = rel_path
-            .rsplit('/')
-            .next()
-            .unwrap_or("file")
-            .chars()
-            .filter(|character| !matches!(character, '"' | '\r' | '\n' | '\\'))
-            .collect();
+        let file_name = sanitize_filename(rel_path.rsplit('/').next().unwrap_or("file"));
         return match botcore::kb::document_processor::office_html(&file_name, &bytes) {
             Some(Ok(html)) => Ok((
                 [
@@ -164,16 +159,17 @@ pub async fn vm_file(
                     ),
                     (
                         axum::http::header::CONTENT_SECURITY_POLICY,
-                        "default-src 'none'; style-src 'unsafe-inline'; img-src data:; base-uri 'none'; form-action 'none'".to_string(),
+                        "sandbox; default-src 'none'; style-src 'unsafe-inline'; img-src data:; base-uri 'none'; form-action 'none'".to_string(),
                     ),
                     (
                         axum::http::header::CONTENT_DISPOSITION,
-                        format!("inline; filename=\"{file_name}.html\""),
+                        inline_disposition(&format!("{file_name}.html")),
                     ),
                     (
                         axum::http::header::CACHE_CONTROL,
-                        "private, max-age=60".to_string(),
+                        "private, no-store".to_string(),
                     ),
+                    (axum::http::header::X_CONTENT_TYPE_OPTIONS, "nosniff".to_string()),
                     (
                         axum::http::header::X_FRAME_OPTIONS,
                         "SAMEORIGIN".to_string(),
@@ -201,13 +197,7 @@ pub async fn vm_file(
                     format!("decode failed: {e}"),
                 )
             })?;
-        let file_name: String = rel_path
-            .rsplit('/')
-            .next()
-            .unwrap_or("file")
-            .chars()
-            .filter(|c| !matches!(c, '"' | '\r' | '\n' | '\\'))
-            .collect();
+        let file_name = sanitize_filename(rel_path.rsplit('/').next().unwrap_or("file"));
         let mime = match file_name.rsplit('.').next().unwrap_or("") {
             "png" => "image/png",
             "jpg" | "jpeg" => "image/jpeg",
@@ -233,14 +223,19 @@ pub async fn vm_file(
             "xls" => "application/vnd.ms-excel",
             _ => "application/octet-stream",
         };
-        let disposition = format!("inline; filename=\"{file_name}\"");
+        let disposition = inline_disposition(&file_name);
         return Ok((
             [
                 (axum::http::header::CONTENT_TYPE, mime.to_string()),
                 (axum::http::header::CONTENT_DISPOSITION, disposition),
                 (
                     axum::http::header::CACHE_CONTROL,
-                    "private, max-age=60".to_string(),
+                    "private, no-store".to_string(),
+                ),
+                (axum::http::header::X_CONTENT_TYPE_OPTIONS, "nosniff".to_string()),
+                (
+                    axum::http::header::CONTENT_SECURITY_POLICY,
+                    "default-src 'none'; style-src 'unsafe-inline'; img-src data:; base-uri 'none'; form-action 'none'".to_string(),
                 ),
                 // The chat previews PDFs/images in a same-origin iframe; the
                 // global DENY made that preview a blank broken-file box.
@@ -254,13 +249,15 @@ pub async fn vm_file(
             .into_response());
     }
 
-    Ok(Json(serde_json::json!({
-        "success": true,
-        "path": rel_path,
-        "conversation_id": clean_cid,
-        "content_base64": encoded,
-    }))
-    .into_response())
+    Ok((
+        [(axum::http::header::CACHE_CONTROL, "private, no-store")],
+        Json(serde_json::json!({
+            "success": true,
+            "path": rel_path,
+            "conversation_id": clean_cid,
+            "content_base64": encoded,
+        })),
+    ).into_response())
 }
 
 /// `GET /api/agent/vm/files?conversation_id=` — list files in the

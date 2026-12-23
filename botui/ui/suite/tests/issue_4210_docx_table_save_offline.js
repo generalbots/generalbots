@@ -67,13 +67,15 @@ check(
   "Docs sends allow_regenerate only after the explicit rebuilt-copy action",
 );
 check(
-  saveSource.indexOf("saved.fidelity_reason !== \"doc_save_fidelity_refused\"") !== -1 &&
+  saveSource.indexOf("saved.fidelity_reason") !== -1 &&
+    saveSource.indexOf("doc_save_fidelity_refused") !== -1 &&
+    saveSource.indexOf("docx_patch_refused") !== -1 &&
     saveSource.indexOf("office-save-rebuild-copy-action") !== -1 &&
     saveSource.indexOf("office-save-rebuild-copy-detail") !== -1 &&
     saveSource.indexOf("GBDocsRebuildOffer.render") !== -1 &&
     offerSource.indexOf("office-save-rebuild-copy") === -1 &&
     offerSource.indexOf("docsSaveReceiptHost") !== -1,
-  "the rebuilt-copy offer is limited to a fidelity refusal and names the copy",
+  "the rebuilt-copy offer covers fidelity and package patch refusals and names the copy",
 );
 check(
   read(path.join(SUITE, "docs", "docs.html")).indexOf("02d_save_rebuild_offer.js") !== -1,
@@ -229,6 +231,50 @@ check(structureText.indexOf("table_structure_change") === -1, "raw structure cod
 check(
   structureText.indexOf("Save a rebuilt copy") === -1,
   "a response without an action renders no stale button",
+);
+
+// --- rebuilt-copy action runtime (both refusal reasons) ------------------
+const saveSandbox = {
+  window: { addEventListener: function () {} },
+  document: {
+    hidden: false,
+    addEventListener: function () {},
+    getElementById: function () { return null; }
+  },
+  console: console,
+  setTimeout: setTimeout,
+  clearTimeout: clearTimeout,
+  Blob: Blob,
+  Map: Map,
+  Promise: Promise,
+  fetch: function () { return Promise.reject(new Error("unexpected fetch")); }
+};
+saveSandbox.window.window = saveSandbox.window;
+vm.createContext(saveSandbox);
+vm.runInContext(read(DOCS_SAVE), saveSandbox, { filename: "02_save.js" });
+const rebuildAction = saveSandbox.docsSaveRebuildAction;
+check(typeof rebuildAction === "function", "Docs save module exposes docsSaveRebuildAction");
+let rebuiltSchedules = 0;
+saveSandbox.scheduleSave = function () { rebuiltSchedules += 1; };
+const rebuildEntry = { title: "Report" };
+["doc_save_fidelity_refused", "docx_patch_refused"].forEach(function (reason) {
+  const response = refusal({ code: "table_structure_change", table: 0 }, reason);
+  const action = rebuildAction(response, "doc-4210", "<p>x</p>", rebuildEntry);
+  check(!!action, reason + " offers a rebuilt-copy action");
+  check(!!action && action.key === "office-save-rebuild-copy-action", reason + " action has the rebuilt-copy key");
+  if (action) {
+    action.onClick();
+    check(rebuildEntry.allowRegenerate === true, reason + " action sets allowRegenerate");
+    check(rebuiltSchedules === (reason === "doc_save_fidelity_refused" ? 1 : 2), reason + " action reschedules the save");
+  }
+});
+check(
+  rebuildAction(refusal({ code: "table_structure_change" }, "source_unreadable"), "doc-4210", "<p>x</p>", {}) === null,
+  "unrelated refusal reasons do not offer a rebuilt copy",
+);
+check(
+  rebuildAction(refusal({ code: "table_structure_change" }, "docx_patch_refused"), "doc-4210", "<p>x</p>", null) === null,
+  "a missing save entry does not offer a rebuilt copy",
 );
 
 if (failures.length) {

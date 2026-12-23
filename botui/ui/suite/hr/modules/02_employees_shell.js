@@ -1,7 +1,7 @@
 
 (function (app) {
 'use strict';
-const { fetchApi, nameParts, esc, openModal, closeModal, showFeedback } = app;
+const { fetchApi, nameParts, esc, showFeedback } = app;
 
 // #3673 — several app windows share one document. Resolve the window that
 // owns this module so tab work never reaches into a sibling window.
@@ -14,9 +14,15 @@ const moduleRoot = appScope(document.currentScript);
 
 let currentTab = 'employees';
 let employeesData = [];
+let canManage = false;
+let employeeTicket = 0;
 
-const dashboardRoot = moduleRoot.querySelector('[data-gb-app="hr"]');
+let employeeScope = new AbortController();
+const dashboardRoot = moduleRoot.matches?.('[data-gb-app="hr"]') ? moduleRoot : moduleRoot.querySelector('[data-gb-app="hr"]');
 const dashboardEvents = new AbortController();
+const { editEmployee, openEmployeeForm, closeEmployeeForm, handleEmpSubmit } =
+  app.createEmployeeEditor(moduleRoot, () => { loadEmployees(); loadStats(); }, () => employeeScope.signal);
+dashboardEvents.signal.addEventListener('abort', () => employeeScope.abort(), { once: true });
 let snapshot = null;
 let lastRefreshAt = null;
 let statsStatus = 'idle';
@@ -29,7 +35,7 @@ const loadTraining = (...args) => app.loadTraining(...args);
 const loadReports = (...args) => app.loadReports(...args);
 const loadRecruitment = (...args) => app.loadRecruitment(...args);
 const postJob = (...args) => app.postJob(...args);
-const exportEmployees = (...args) => app.exportEmployees(...args);
+const exportEmployees = () => app.exportEmployees(employeeScope.signal);
 const runPayroll = (...args) => app.runPayroll(...args);
 const startReview = (...args) => app.startReview(...args);
 const addCourse = (...args) => app.addCourse(...args);
@@ -48,9 +54,9 @@ loadTab(currentTab);
 }
 
 function setupDelegation() {
-if (document.body.dataset.hrDelegated === '1') return;
-document.body.dataset.hrDelegated = '1';
-document.addEventListener('click', (ev) => {
+if (!dashboardRoot || dashboardRoot.dataset.hrDelegated === '1') return;
+dashboardRoot.dataset.hrDelegated = '1';
+dashboardRoot.addEventListener('click', (ev) => {
 const el = ev.target && ev.target.closest ? ev.target : null;
 if (!el) return;
 const edit = el.closest('.btn-edit');
@@ -89,19 +95,17 @@ dashboardRoot?.querySelector('#refreshBtn').addEventListener('click', () => {
   loadStats();
   loadTab(currentTab);
 }, { signal: dashboardEvents.signal });
-document.getElementById('addEmployeeBtn').addEventListener('click', () => {
-document.getElementById('empModalTitle').textContent = 'Add Employee';
-document.getElementById('empForm').reset();
-openModal('empModal');
-});
-document.getElementById('closeEmpModal').addEventListener('click', () => closeModal('empModal'));
-document.getElementById('cancelEmpBtn').addEventListener('click', () => closeModal('empModal'));
-document.getElementById('empForm').addEventListener('submit', handleEmpSubmit);
-document.getElementById('empSearch').addEventListener('input', filterEmployees);
-document.getElementById('empDeptFilter').addEventListener('change', filterEmployees);
-document.getElementById('empStatusFilter').addEventListener('change', filterEmployees);
+moduleRoot.querySelector('#addEmployeeBtn').addEventListener('click', () => openEmployeeForm(null));
+moduleRoot.querySelector('#closeEmpModal').addEventListener('click', closeEmployeeForm);
+moduleRoot.querySelector('#cancelEmpBtn').addEventListener('click', closeEmployeeForm);
+moduleRoot.querySelector('#empForm').addEventListener('submit', handleEmpSubmit);
+moduleRoot.querySelector('#empSearch').addEventListener('input', filterEmployees);
+moduleRoot.querySelector('#empDeptFilter').addEventListener('change', filterEmployees);
+for (const id of ['empStatusFilter', 'empLocationFilter']) {
+  moduleRoot.querySelector('#' + id).addEventListener('change', filterEmployees);
+}
 document.getElementById('postJobBtn').addEventListener('click', postJob);
-document.getElementById('exportEmployeesBtn').addEventListener('click', exportEmployees);
+moduleRoot.querySelector('#exportEmployeesBtn').addEventListener('click', exportEmployees);
 document.getElementById('runPayrollBtn').addEventListener('click', runPayroll);
 document.getElementById('startReviewBtn').addEventListener('click', startReview);
 document.getElementById('addCourseBtn').addEventListener('click', addCourse);
@@ -122,8 +126,22 @@ function bindDashboard() {
       auth?.org_id, auth?.branch_id]);
   };
   let session = sessionKey();
-  window.addEventListener('i18n:localeChanged', renderDashboard, options);
-  window.addEventListener('gb:session:ready', () => {
+  window.addEventListener('i18n:localeChanged', () => {
+    renderDashboard();
+    if (employeesData.length) filterEmployees();
+  }, options);
+  const clearSession = () => {
+    session = null;
+    selectedOrgId = null;
+    ++statsLoadTicket;
+    clearEmployeeScope();
+    clearSnapshot();
+    statsStatus = 'denied';
+    renderDashboard();
+  };
+  window.addEventListener('gb:session:cleared', clearSession, options);
+  window.addEventListener('gb:session:ready', event => {
+    if (event.detail?.authenticated === false) return clearSession();
     const next = sessionKey();
     if (next === session) return;
     session = next;
@@ -140,7 +158,20 @@ function bindDashboard() {
   else lifecycle?.onCleanup('hr', () => dashboardEvents.abort());
 }
 
+function clearEmployeeScope() {
+  employeeScope.abort();
+  closeEmployeeForm();
+  moduleRoot.querySelector('#empSearch').value = '';
+  for (const id of ['empDeptFilter', 'empStatusFilter', 'empLocationFilter']) {
+    moduleRoot.querySelector('#' + id).value = '';
+  }
+  setDirectory([], false);
+}
+
 function reloadDashboard() {
+  clearEmployeeScope();
+  employeeScope = new AbortController();
+  loadEmployees();
   clearSnapshot();
   statsStatus = 'idle';
   renderDashboard();
@@ -264,29 +295,57 @@ console.error('Failed to load ' + tab, e);
 }
 }
 
+function setDirectory(items, manage) {
+  employeesData = items;
+  canManage = manage;
+  const add = moduleRoot.querySelector('#addEmployeeBtn');
+  add.hidden = !canManage;
+  add.disabled = !canManage;
+  moduleRoot.querySelector('#exportEmployeesBtn').disabled = !items.length;
+  filterEmployees();
+}
+
 async function loadEmployees() {
-const data = await fetchApi('/employees');
-employeesData = data.items || [];
-renderEmployees(employeesData);
+  const ticket = ++employeeTicket;
+  const { signal } = employeeScope;
+  if (signal.aborted) return;
+  try {
+    const data = await fetchApi('/employees', { signal });
+    if (ticket !== employeeTicket || signal.aborted) return;
+    if (data.can_manage !== true) closeEmployeeForm();
+    setDirectory(app.list(data.items), data.can_manage === true);
+  } catch (error) {
+    if (ticket !== employeeTicket || signal.aborted) return;
+    setDirectory([], false);
+    if (error.status === 401 || error.status === 403) closeEmployeeForm();
+    moduleRoot.querySelector('#employeeGrid').textContent =
+      hrT('hr-load-failed', 'Some HR data could not be loaded. Refresh to retry.');
+  }
 }
 
 function renderEmployees(employees) {
-const grid = document.getElementById('employeeGrid');
+const grid = moduleRoot.querySelector('#employeeGrid');
+if (!employees.length) {
+  grid.textContent = hrT('label-no-results', 'No results found');
+  return;
+}
+const labels = new Map(Array.from(moduleRoot.querySelectorAll('.emp-toolbar select option[value]:not([value=""])'),
+  option => [option.value, option.textContent]));
 grid.innerHTML = employees.map((e, i) => {
 const np = nameParts(e.name);
 return `
 <div class="employee-card">
-<div class="avatar avatar-${(i % 5) + 1}">${getInitials(np.first, np.last)}</div>
+<div class="avatar avatar-${(i % 5) + 1}">${esc(getInitials(np.first, np.last))}</div>
 <div class="emp-info">
 <div class="emp-name">${esc(e.name)}</div>
 <div class="emp-role">${esc(e.role)}</div>
-<div class="emp-dept">${esc(e.department)}</div>
-<span class="badge ${empStatusBadge(e.status)}">${esc(e.status)}</span>
+<div class="emp-dept">${esc([e.department, e.location].filter(Boolean).map(code => labels.get(code) || code).join(' · '))}</div>
+<span class="badge ${empStatusBadge(e.status)}">${esc(labels.get(e.status) || e.status)}</span>
 </div>
-<div class="emp-actions">
-<button class="btn-sm btn-edit" data-id="${esc(e.id)}">Edit</button>
-<button class="btn-sm btn-terminate" data-id="${esc(e.id)}">Terminate</button>
-</div>
+${canManage ? `<div class="emp-actions">
+<button class="btn-sm btn-edit" data-id="${esc(e.id)}">${esc(hrT('action-edit', 'Edit'))}</button>
+<button class="btn-sm btn-terminate" data-id="${esc(e.id)}">${esc(hrT('hr-terminate-employee', 'Terminate'))}</button>
+</div>` : ''}
 </div>
 `;
 }).join('');
@@ -302,87 +361,39 @@ return map[(s || '').toLowerCase()] || 'badge-neutral';
 }
 
 function filterEmployees() {
-const q = document.getElementById('empSearch').value.toLowerCase();
-const dept = document.getElementById('empDeptFilter').value;
-const status = document.getElementById('empStatusFilter').value;
+const q = moduleRoot.querySelector('#empSearch').value.trim().toLowerCase();
+const dept = moduleRoot.querySelector('#empDeptFilter').value;
+const status = moduleRoot.querySelector('#empStatusFilter').value;
+const location = moduleRoot.querySelector('#empLocationFilter').value;
 let filtered = employeesData;
+if (location) filtered = filtered.filter(e => e.location === location);
 if (q) filtered = filtered.filter(e => (e.name || '').toLowerCase().includes(q) || (e.role || '').toLowerCase().includes(q));
 if (dept) filtered = filtered.filter(e => e.department === dept);
 if (status) filtered = filtered.filter(e => e.status === status);
 renderEmployees(filtered);
 }
 
-function editEmployee(id) {
-const emp = employeesData.find(e => e.id === id);
-if (!emp) return;
-const np = nameParts(emp.name);
-document.getElementById('empModalTitle').textContent = 'Edit Employee';
-document.getElementById('empFirstName').value = np.first;
-document.getElementById('empLastName').value = np.last;
-document.getElementById('empEmail').value = emp.email || '';
-document.getElementById('empRole').value = emp.role || '';
-document.getElementById('empDept').value = emp.department || '';
-document.getElementById('empHireDate').value = (emp.hired_at || '').slice(0, 10);
-document.getElementById('empForm').dataset.editId = id;
-openModal('empModal');
-}
-
-async function handleEmpSubmit(e) {
-e.preventDefault();
-const editId = e.target.dataset.editId;
-const first = document.getElementById('empFirstName').value;
-const last = document.getElementById('empLastName').value;
-const payload = {
-name: (first + ' ' + last).trim(),
-email: document.getElementById('empEmail').value,
-role: document.getElementById('empRole').value,
-department: document.getElementById('empDept').value
-};
-try {
-if (editId) {
-payload.status = 'active';
-await fetchApi('/employees/' + editId, {
-method: 'PUT',
-headers: { 'Content-Type': 'application/json' },
-body: JSON.stringify(payload)
-});
-delete e.target.dataset.editId;
-} else {
-await fetchApi('/employees', {
-method: 'POST',
-headers: { 'Content-Type': 'application/json' },
-body: JSON.stringify(payload)
-});
-}
-closeModal('empModal');
-e.target.reset();
-loadEmployees();
-loadStats();
-} catch (err) {
-console.error('Save failed', err);
-}
-}
-
 function terminateEmployee(id) {
-GBModal.confirm('Are you sure you want to terminate this employee?', async function () {
+const { signal } = employeeScope;
+GBModal.confirm(hrT('hr-confirm-termination', 'Are you sure you want to terminate this employee?'), async function () {
 const emp = employeesData.find(e => e.id === id);
-if (!emp) return;
+if (signal.aborted || !canManage || !emp) return;
 try {
 await fetchApi('/employees/' + id, {
 method: 'PUT',
+signal,
 headers: { 'Content-Type': 'application/json' },
 body: JSON.stringify({
 name: emp.name,
-email: emp.email || '',
-role: emp.role || '',
-department: emp.department || '',
 status: 'terminated'
 })
 });
+if (signal.aborted) return;
 loadEmployees();
 loadStats();
 } catch (e) {
-console.error('Terminate failed', e);
+if (signal.aborted) return;
+showFeedback(hrT('hr-save-failed', 'Could not save. Check the fields and try again.'), 'error');
 }
 });
 }

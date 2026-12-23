@@ -1,5 +1,11 @@
 use super::*;
 
+fn seed_new_bot_skills(conn: &mut PgConnection, bot_id: Uuid) {
+    if let Err(error) = crate::bot_create::default_skills::seed_default_skills(conn, bot_id) {
+        tracing::warn!("botcloud: starter skills for bot {bot_id} could not be seeded: {error}");
+    }
+}
+
 /// Links an organization to a tenant.
 pub fn link_org_to_tenant(pool: &DbPool, org_id: Uuid, tenant_id: Uuid) -> Result<(), String> {
     let mut conn = pool.get().map_err(|e| format!("DB pool: {e}"))?;
@@ -61,6 +67,7 @@ pub fn create_bot(pool: &DbPool, org_id: Uuid, branch_id: Uuid, _tenant_id: Uuid
     .bind::<Nullable<Text>, _>(Some(format!("cloud_{}", slug)))
     .execute(&mut conn)
     .map_err(|e| format!("Insert bot: {e}"))?;
+    seed_new_bot_skills(&mut conn, bot_id);
 
     Ok((bot_id, org_slug))
 }
@@ -160,6 +167,7 @@ pub fn create_bot_inner(conn: &mut PgConnection, org_id: Uuid, branch_id: Uuid, 
     .bind::<Nullable<Text>, _>(Some(format!("cloud_{}", slug)))
     .execute(conn)
     .map_err(|e| format!("Insert bot: {e}"))?;
+    seed_new_bot_skills(conn, bot_id);
 
     Ok((bot_id, org_slug))
 }
@@ -199,6 +207,7 @@ pub fn create_workspace_bot_with_id_inner(
     .bind::<Nullable<Text>, _>(Some(database_name))
     .execute(conn)
     .map_err(|e| format!("Insert workspace bot: {e}"))?;
+    seed_new_bot_skills(conn, bot_id);
     Ok(())
 }
 

@@ -123,6 +123,7 @@ Vault manages **machine-to-machine** secrets:
 | `gbo/email` | SMTP delivery: `smtp_host`, `smtp_port`, `smtp_user`, `smtp_password`, `smtp_from` |
 | `gbo/meet` | LiveKit API key and secret |
 | `gbo/alm` | Forgejo admin password, runner token |
+| `gbo/cloud/auth-providers/{google,microsoft}` | `client_secret` for Cloud login identity providers (metadata lives in `cloud_auth_providers`) |
 
 ### config.csv (Bot Configuration)
 
@@ -871,6 +872,7 @@ tar -czf vault-backup.tar.gz botserver-stack/data/vault/
 | `gbo/alm` | url, admin_password, runner_token |
 | `gbo/vectordb` | url, api_key |
 | `gbo/observability` | url, org, bucket, token |
+| `gbo/cloud/auth-providers/{google,microsoft}` | `client_secret` — write-only Cloud login provider secret (never stored in the database) |
 
 Chat `SEND MAIL` resolves `smtp_host`, `smtp_port`, `smtp_user`,
 `smtp_password`, `smtp_from` and the optional `smtp_tls` from

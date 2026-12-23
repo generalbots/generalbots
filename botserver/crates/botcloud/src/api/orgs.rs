@@ -101,25 +101,19 @@ pub(crate) async fn create_organization(
 
     let plan = body.plan.unwrap_or_else(|| "free".to_string());
     let period = body.period.unwrap_or_else(|| "monthly".to_string());
-    let storage = body.storage_gb.unwrap_or(5.0);
 
     // If paid plan, create checkout session
     let config = botbilling::default_product_config();
     if let Some(plan_cfg) = config.plans.get(&plan) {
         if matches!(plan_cfg.price, botbilling::PlanPrice::Fixed { .. }) {
-            let total = match &plan_cfg.price {
-                botbilling::PlanPrice::Fixed { amount, .. } => *amount as f64 / 100.0,
-                _ => 0.0,
-            };
-            let payload_json = serde_json::json!({
-                "plan": plan, "period": period,
-                "storage": storage, "ai": [], "total": total, "currency": "usd"
-            });
+            // #4233 — checkout creates an opaque server quote from the offer
+            // selection; no client-calculated totals travel in the URL.
+            let plan_q: String = url::form_urlencoded::byte_serialize(plan.as_bytes()).collect();
+            let period_q: String = url::form_urlencoded::byte_serialize(period.as_bytes()).collect();
             return Ok(Json(serde_json::json!({
                 "status": "checkout_required",
                 "org_id": org_id,
-                "checkout_payload": payload_json,
-                "checkout_url": format!("/cloud/checkout?payload={}", url::form_urlencoded::byte_serialize(payload_json.to_string().as_bytes()).collect::<String>()),
+                "checkout_url": format!("/cloud/checkout?plan={plan_q}&period={period_q}"),
             })));
         }
     }

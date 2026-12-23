@@ -1,4 +1,5 @@
 pub mod api;
+pub mod auth_providers;
 pub mod bot_create;
 pub mod ai_subscription;
 pub mod commercial_scope;

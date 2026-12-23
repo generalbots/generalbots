@@ -11,46 +11,42 @@
       var originalSetHeader = XMLHttpRequest.prototype.setRequestHeader;
 
       XMLHttpRequest.prototype.setRequestHeader = function (name, value) {
-        var sensitive = ["authorization", "x-session-id", "x-csrf-token"];
+        var sensitive = ["authorization", "x-session-id", "x-csrf-token", "x-gb-conversation-grant"];
         if (this._gbUrl && !self.isSameOrigin(this._gbUrl) &&
             sensitive.indexOf(String(name).toLowerCase()) !== -1) {
           return;
         }
-        this._gbHeaders = this._gbHeaders || {};
-        this._gbHeaders[String(name).toLowerCase()] = value;
-        return originalSetHeader.apply(this, arguments);
+        var result = originalSetHeader.apply(this, arguments);
+        this._gbHeaders = this._gbHeaders || Object.create(null);
+        this._gbHeaders[String(name).toLowerCase()] = true;
+        return result;
       };
 
       XMLHttpRequest.prototype.open = function (method, url, async, user, password) {
-        this._gbUrl = url;
-        this._gbMethod = method;
+        var target = new URL(url, document.baseURI || window.location.href);
+        arguments[1] = target.href;
+        this._gbUrl = self.isSameOrigin(target.href) ? target.origin + target.pathname : "about:blank";
+        this._gbHeaders = Object.create(null);
+        if (!this._gbListening) {
+          this.addEventListener("load", function () {
+            if (this.status === 401 && self.isSameOrigin(this._gbUrl)) {
+              self.handleUnauthorized(this._gbUrl);
+            }
+          });
+          this._gbListening = true;
+        }
         return originalOpen.apply(this, arguments);
       };
 
       XMLHttpRequest.prototype.send = function (body) {
-        var xhr = this;
-        var token = self.getToken();
-        var sessionId = self.getSessionId();
-        var headers = xhr._gbHeaders || {};
-        var sameOrigin = self.isSameOrigin(xhr._gbUrl);
-
-        if (sameOrigin && token && !this._gbSkipAuth && !headers["authorization"]) {
-          try {
-            this.setRequestHeader("Authorization", "Bearer " + token);
-          } catch (e) { window.gbLogError ? gbLogError(e, "send") : console.error("send", e); }
+        if (!this._gbSkipAuth && self.isSameOrigin(this._gbUrl)) {
+          var headers = this._gbHeaders || {};
+          var auth = self.buildAuthHeaders({});
+          var xhr = this;
+          Object.keys(auth).forEach(function (name) {
+            if (!headers[name.toLowerCase()]) xhr.setRequestHeader(name, auth[name]);
+          });
         }
-        if (sameOrigin && sessionId && !this._gbSkipAuth && !headers["x-session-id"]) {
-          try {
-            this.setRequestHeader("X-Session-ID", sessionId);
-          } catch (e) { window.gbLogError ? gbLogError(e, "send") : console.error("send", e); }
-        }
-
-        this.addEventListener("load", function () {
-          if (xhr.status === 401) {
-            self.handleUnauthorized(xhr._gbUrl);
-          }
-        });
-
         return originalSend.apply(this, arguments);
       };
 
@@ -97,72 +93,40 @@
         );
       });
 
-      var _expiredDebounce = false;
-
-      window.addEventListener("gb:auth:expired", function (event) {
-        if (self.isOnAuthPage()) {
-          return;
-        }
-
-        if (window.__BOT_IS_PUBLIC__ === true) {
-          gbLog.debug("[GBSecurity] Bot is public, skipping auth redirect");
-          return;
-        }
-        if (window.__BOT_IS_PUBLIC__ === false) {
-          gbLog.debug("[GBSecurity] Bot is private, skipping auth redirect (desktop handles auth)");
-          return;
-        }
-
-        if (_expiredDebounce) {
-          gbLog.debug("[GBSecurity] Expired event already queued, dropping duplicate");
-          return;
-        }
-        _expiredDebounce = true;
-
-        if (window.__BOT_IS_PUBLIC__ === undefined &&
-            window.__checkBotPublicStatusPromise) {
-          gbLog.debug(
-            "[GBSecurity] Public status still loading, waiting...",
-          );
-          var timer = setTimeout(function () {
-            if (window.__BOT_IS_PUBLIC__ === true || window.__BOT_IS_PUBLIC__ === false) return;
-            self.clearTokens();
-            sessionStorage.setItem('gb-signed-out', 'true');
-            window.location.href =
-              (window.GB_LOGIN_URL || "/login") + "?expired=1&redirect=" +
-              encodeURIComponent(window.location.href);
-          }, 5000);
-          window.__checkBotPublicStatusPromise.then(function () {
-            clearTimeout(timer);
-            if (window.__BOT_IS_PUBLIC__ === true || window.__BOT_IS_PUBLIC__ === false) {
-              gbLog.debug(
-                "[GBSecurity] Bot public status resolved, skipping auth redirect",
-              );
-              return;
-            }
-            self.clearTokens();
-            sessionStorage.setItem('gb-signed-out', 'true');
-            window.location.href =
-              (window.GB_LOGIN_URL || "/login") + "?expired=1&redirect=" +
-              encodeURIComponent(window.location.href);
+      var pendingExpiry = null;
+      window.addEventListener("gb:auth:expired", function () {
+        if (self.isOnAuthPage() || typeof window.__BOT_IS_PUBLIC__ === "boolean") return;
+        var version = N.GBSession.credentialVersion();
+        if (pendingExpiry?.version === version) return;
+        var expiry = pendingExpiry = { version: version };
+        var timer;
+        function finishExpiry() {
+          clearTimeout(timer);
+          if (pendingExpiry !== expiry) return;
+          pendingExpiry = null;
+          if (N.GBSession.credentialVersion() !== version || window.GBSecurity !== self ||
+              self.isOnAuthPage() || typeof window.__BOT_IS_PUBLIC__ === "boolean") return;
+          var target = new URL(window.location.href);
+          target.username = "";
+          target.password = "";
+          // A fragment may contain an SSO handoff or a private meeting invitation.
+          target.hash = "";
+          ["token", "access_token", "gb-access-token", "gb_token", "id_token", "refresh_token",
+            "management_token", "session_token", "code"].forEach(function (key) {
+            target.searchParams.delete(key);
           });
-          return;
+          self.clearTokens();
+          try { sessionStorage.setItem("gb-signed-out", "true"); } catch (_) { /* private mode */ }
+          window.location.replace((window.GB_LOGIN_URL || "/login") +
+            "?expired=1&redirect=" + encodeURIComponent(target.href));
         }
 
-        if (window.__BOT_IS_PUBLIC__ === false) {
-          gbLog.debug(
-            "[GBSecurity] Bot is private, skipping expired redirect (desktop handles auth)",
-          );
-          return;
+        if (window.__checkBotPublicStatusPromise) {
+          timer = setTimeout(finishExpiry, 5000);
+          window.__checkBotPublicStatusPromise.then(finishExpiry, finishExpiry);
+        } else {
+          finishExpiry();
         }
-        gbLog.debug(
-          "[GBSecurity] Auth expired, clearing tokens and redirecting",
-        );
-        self.clearTokens();
-        sessionStorage.setItem('gb-signed-out', 'true');
-        window.location.href =
-          (window.GB_LOGIN_URL || "/login") + "?expired=1&redirect=" +
-          encodeURIComponent(window.location.href);
       });
 
       window.addEventListener("gb:auth:login", function (event) {
@@ -205,7 +169,7 @@
   function forceRedirectToLogin() {
     if (redirectingToLogin) return;
     redirectingToLogin = true;
-    sessionStorage.setItem("gb-signed-out", "true");
+    try { sessionStorage.setItem("gb-signed-out", "true"); } catch (_) { /* private mode */ }
     window.location.replace(window.GB_LOGIN_URL || "/login");
   }
 
@@ -224,5 +188,39 @@
       console.warn("[GBSecurity] Failed to broadcast logout signal:", e);
     }
   };
+  var logoutPending;
+  GBSecurity.logoutSuite = function () {
+    if (logoutPending) return logoutPending;
+    var options = {
+      method: "POST", credentials: "same-origin", mode: "same-origin",
+      redirect: "error", cache: "no-store", headers: GBSecurity.buildAuthHeaders({})
+    };
+    if (window.AbortSignal?.timeout) options.signal = window.AbortSignal.timeout(15000);
+    // Send the original credential once. Only the server can expire the HttpOnly cookie.
+    var request;
+    try {
+      request = window.fetch("/api/auth/logout", options);
+    } catch (_) {
+      request = Promise.reject(new Error("Unable to send logout request"));
+    }
+    var version;
+    logoutPending = request.then(function (response) {
+      if (!response.ok) gbLog.warn("[GBSecurity] Server logout was not confirmed", response.status);
+    }).catch(function () {
+      gbLog.warn("[GBSecurity] Server logout could not be confirmed");
+    }).then(function () {
+      logoutPending = null;
+      if (window.GBSecurity !== GBSecurity || N.GBSession.credentialVersion() !== version) return;
+      GBSecurity.broadcastLogout();
+      forceRedirectToLogin();
+    });
+    // Invalidate in-flight refreshes and remove private UI even on network failure.
+    try { GBSecurity.clearTokens(); } finally {
+      version = N.GBSession.credentialVersion();
+      try { localStorage.removeItem("gb_selected_bot"); } catch (_) { /* private mode */ }
+    }
+    return logoutPending;
+  };
+
   delete document.__gb_mod_security_bootstrap;
 })(window, document);

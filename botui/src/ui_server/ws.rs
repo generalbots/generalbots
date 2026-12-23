@@ -12,17 +12,18 @@ use tokio_tungstenite::{
     connect_async_tls_with_config, tungstenite::protocol::Message as TungsteniteMessage,
 };
 
+use super::proxy::redacted_proxy_target;
 use crate::shared::AppState;
 
-#[derive(Debug, Deserialize)]
+#[derive(Deserialize)]
 pub struct WsQuery {
-    /// Forwarded verbatim to the backend WebSocket URL; not read here.
+    /// Forwarded as one encoded query parameter to the backend WebSocket.
     pub session_id: Option<String>,
     pub user_id: Option<String>,
     pub bot_name: Option<String>,
 }
 
-#[derive(Debug, Default, Deserialize)]
+#[derive(Default, Deserialize)]
 pub struct OptionalWsQuery {
     pub(crate) task_id: Option<String>,
     /// Forwarded to the backend progress socket so the server can authenticate
@@ -30,81 +31,24 @@ pub struct OptionalWsQuery {
     pub(crate) access_token: Option<String>,
 }
 
-/// Remove credential values from a query string before it is written to a log.
-/// Callers pass the live JWT as `token=` / `access_token=`; the raw query is
-/// still forwarded to the backend unchanged (#2703).
-fn redact_query(query: &str) -> String {
-    query
-        .split('&')
-        .filter(|part| !part.is_empty())
-        .map(|part| {
-            let (key, value) = part.split_once('=').unwrap_or((part, ""));
-            if key.eq_ignore_ascii_case("token") || key.eq_ignore_ascii_case("access_token") {
-                if value.is_empty() {
-                    key.to_string()
-                } else {
-                    format!("{key}=<redacted>")
-                }
-            } else {
-                part.to_string()
-            }
-        })
-        .collect::<Vec<_>>()
-        .join("&")
-}
-
-/// Build exactly the string the API WS proxy writes to its INFO log.
-/// Kept separate from the `info!` call so the "no credential in logs"
-/// property can be asserted without a log capture harness (#2703).
-fn redacted_api_ws_target(backend_base: &str, path: &str, query: &str) -> String {
-    format!(
-        "{backend_base}{path}?{}",
-        redact_query(query.trim_start_matches('?'))
-    )
-}
-
 #[cfg(test)]
 mod redaction_tests {
-    use super::{redact_query, redacted_api_ws_target};
+    use super::redacted_proxy_target;
 
     #[test]
-    fn tokens_are_redacted_but_other_parameters_survive() {
-        let redacted = redact_query("session_id=abc&token=SENTINEL&bot_name=demo");
-        assert!(!redacted.contains("SENTINEL"));
-        assert!(redacted.contains("session_id=abc"));
-        assert!(redacted.contains("bot_name=demo"));
-        assert!(redacted.contains("token=<redacted>"));
-    }
-
-    #[test]
-    fn access_token_and_mixed_case_variants_are_redacted() {
-        let redacted = redact_query("ACCESS_TOKEN=SENTINEL-A&Token=SENTINEL-B&id=ok");
-        assert!(!redacted.contains("SENTINEL-A"));
-        assert!(!redacted.contains("SENTINEL-B"));
-        assert!(redacted.contains("ACCESS_TOKEN=<redacted>"));
-        assert!(redacted.contains("Token=<redacted>"));
-        assert!(redacted.contains("id=ok"));
-    }
-
-    #[test]
-    fn empty_credential_is_not_turned_into_a_value() {
-        assert_eq!(redact_query("token&id=ok"), "token&id=ok");
-    }
-
-    #[test]
-    fn logged_target_never_contains_a_sentinel_token() {
-        let logged = redacted_api_ws_target(
-            "ws://backend",
-            "/api/terminal/ws",
-            "?id=session-1&capability=cap-1&token=SENTINEL-JWT&access_token=SENTINEL-2",
-        );
-        assert!(!logged.contains("SENTINEL-JWT"));
-        assert!(!logged.contains("SENTINEL-2"));
-        assert!(logged.starts_with("ws://backend/api/terminal/ws?"));
-        assert!(logged.contains("id=session-1"));
-        assert!(logged.contains("capability=cap-1"));
-        assert!(logged.contains("token=<redacted>"));
-        assert!(logged.contains("access_token=<redacted>"));
+    fn logged_targets_exclude_credentials_and_session_metadata() {
+        for query in [
+            "session_id=abc&token=SENTINEL&bot_name=demo",
+            "ACCESS_TOKEN=SENTINEL-A&Token=SENTINEL-B&id=ok",
+            "token&id=ok",
+            "id=session-1&capability=cap-1&token=SENTINEL-JWT&access_token=SENTINEL-2",
+        ] {
+            let url = format!("ws://backend/api/terminal/ws?{query}");
+            assert_eq!(
+                redacted_proxy_target(&url),
+                "ws://backend/api/terminal/ws[REDACTED]"
+            );
+        }
     }
 }
 
@@ -137,7 +81,7 @@ async fn handle_api_ws_proxy(
 
     info!(
         "Proxying API WebSocket to: {}",
-        redacted_api_ws_target(&backend_base, &path, &query)
+        redacted_proxy_target(&backend_url)
     );
 
     let backend_socket = if backend_url.starts_with("wss://") {
@@ -158,16 +102,16 @@ async fn handle_api_ws_proxy(
         let connector = tokio_tungstenite::Connector::NativeTls(tls_connector);
         match connect_async_tls_with_config(&backend_url, None, false, Some(connector)).await {
             Ok((socket, _)) => socket,
-            Err(e) => {
-                error!("Failed to connect to backend API WebSocket: {e}");
+            Err(_) => {
+                error!("Failed to connect to backend API WebSocket over TLS");
                 return;
             }
         }
     } else {
         match tokio_tungstenite::connect_async(&backend_url).await {
             Ok((socket, _)) => socket,
-            Err(e) => {
-                error!("Failed to connect to backend API WebSocket: {e}");
+            Err(_) => {
+                error!("Failed to connect to backend API WebSocket");
                 return;
             }
         }
@@ -215,7 +159,7 @@ async fn handle_api_ws_proxy(
             }
         }
     }
-    debug!("[API_WS_PROXY:{path}] Proxy connection closed");
+    debug!("[API_WS_PROXY] Proxy connection closed");
 }
 
 fn normalize_ws_bot_name(name: &str) -> String {
@@ -341,7 +285,8 @@ pub async fn ws_proxy(
                         && **part != "ws"
                         && **part != "cloud"
                 })
-                .map(|s| s.to_string())
+                // Unlike Axum Query, the original URI still has its escapes.
+                .map(|part| super::safe_path::percent_decode(part))
         })
         .unwrap_or_else(|| "default".to_string());
     let bot_name = normalize_ws_bot_name(&raw_bot_name);

@@ -99,6 +99,167 @@
   font-weight: 700;
 }
 
+/* Light/medium/dark preset family and custom reusable style (#4206).
+ * Colours stay theme-bound, so both editor themes get readable header ink. */
+.docs-doc-view table.docs-tbl-style-light th,
+.docs-doc-view table.docs-tbl-style-light td {
+  border: 1px solid var(--gb-border, var(--id-line));
+  background: var(--id-surface-solid, #ffffff);
+  color: var(--gb-text, var(--id-ink));
+}
+.docs-doc-view table.docs-tbl-style-light th {
+  background: var(--id-fill, #f1f5f9);
+  font-weight: 600;
+}
+.docs-doc-view table.docs-tbl-style-medium th,
+.docs-doc-view table.docs-tbl-style-medium td {
+  border: 1px solid var(--gb-border-strong, var(--id-line));
+}
+.docs-doc-view table.docs-tbl-style-medium th {
+  background: var(--gb-accent-soft, var(--id-accent-soft));
+  border-bottom-width: 2px;
+  font-weight: 700;
+}
+.docs-doc-view table.docs-tbl-style-medium tbody tr:nth-child(even) > td {
+  background: var(--id-fill, var(--gb-accent-soft));
+}
+.docs-doc-view table.docs-tbl-style-dark th {
+  background: var(--id-ink, #111827);
+  color: var(--id-on-accent, #ffffff);
+  border-color: var(--id-ink, #111827);
+  font-weight: 700;
+}
+.docs-doc-view table.docs-tbl-style-dark td {
+  background: var(--id-surface-solid, var(--id-paper));
+  color: var(--id-ink);
+  border-color: var(--gb-border-strong, var(--id-line));
+}
+.docs-doc-view table.docs-tbl-style-dark tbody tr:nth-child(even) > td {
+  background: var(--id-fill);
+}
+.docs-doc-view table.docs-tbl-style-custom th {
+  background: var(--gb-dtbl-custom-head-bg, var(--gb-accent-soft, var(--id-accent-soft)));
+  color: var(--gb-dtbl-custom-head-color, var(--id-ink));
+  border-color: var(--gb-dtbl-custom-border, var(--gb-border-strong, var(--id-line)));
+  border-width: var(--gb-dtbl-custom-border-width, 1px);
+  font-weight: 700;
+}
+.docs-doc-view table.docs-tbl-style-custom td {
+  background: var(--gb-dtbl-custom-body-bg, transparent);
+  color: var(--gb-dtbl-custom-body-color, var(--id-ink));
+  border-color: var(--gb-dtbl-custom-border, var(--gb-border, var(--id-line)));
+  border-width: var(--gb-dtbl-custom-border-width, 1px);
+}
+/* Theme variants: dark editor surfaces keep the light/medium/dark presets
+ * readable without changing the stored class. */
+html[data-theme="dark"] .docs-doc-view table.docs-tbl-style-light th,
+html[data-color-scheme="dark"] .docs-doc-view table.docs-tbl-style-light th,
+html[data-theme="dark"] .docs-doc-view table.docs-tbl-style-light td,
+html[data-color-scheme="dark"] .docs-doc-view table.docs-tbl-style-light td {
+  color: var(--id-ink);
+  background: var(--id-surface-solid);
+  border-color: var(--id-line);
+}
+html[data-theme="dark"] .docs-doc-view table.docs-tbl-style-dark th,
+html[data-color-scheme="dark"] .docs-doc-view table.docs-tbl-style-dark th {
+  background: var(--id-inset, var(--id-fill));
+  color: var(--id-ink);
+}
+html[data-theme="dark"] .docs-doc-view table.docs-tbl-style-dark td,
+html[data-color-scheme="dark"] .docs-doc-view table.docs-tbl-style-dark td {
+  background: var(--id-surface-solid);
+  color: var(--id-ink);
+}
+
+/* Enabled regions and per-edge overrides (#4206). */
+.docs-doc-view table.docs-table[data-docs-tbl-total-row="1"] tfoot > tr > td,
+.docs-doc-view table.docs-table[data-docs-tbl-total-row="1"] tbody > tr:last-child > td,
+.docs-doc-view table.docs-table tfoot > tr > td {
+  font-weight: 700;
+  background: var(--gb-accent-soft, var(--id-accent-soft));
+  border-top: 2px solid var(--gb-border-strong, var(--id-line));
+}
+.docs-doc-view table.docs-table[data-docs-tbl-first-col="1"] th:first-child,
+.docs-doc-view table.docs-table[data-docs-tbl-first-col="1"] td:first-child {
+  font-weight: 600;
+  background: var(--id-fill, var(--gb-accent-soft));
+}
+.docs-doc-view table.docs-table[data-docs-tbl-last-col="1"] th:last-child,
+.docs-doc-view table.docs-table[data-docs-tbl-last-col="1"] td:last-child {
+  font-weight: 600;
+  background: var(--id-fill, var(--gb-accent-soft));
+}
+.docs-doc-view table.docs-table[data-docs-tbl-col-banded="1"] tbody tr > td:nth-child(even),
+.docs-doc-view table.docs-table[data-docs-tbl-col-banded="1"] thead tr > th:nth-child(even) {
+  background: var(--gb-accent-soft, var(--id-accent-soft));
+}
+.docs-doc-view table.docs-table[data-docs-tbl-border-width] th,
+.docs-doc-view table.docs-table[data-docs-tbl-border-width] td {
+  border-width: var(--gb-dtbl-line-width, 1px);
+  border-style: var(--gb-dtbl-line-style, solid);
+  border-color: var(--gb-dtbl-line-color, var(--gb-border, var(--id-line)));
+}
+.docs-doc-view table.docs-table[data-docs-tbl-edges~="outer"] > thead > tr:first-child > th,
+.docs-doc-view table.docs-table[data-docs-tbl-edges~="outer"] > tbody > tr:first-child > td,
+.docs-doc-view table.docs-table[data-docs-tbl-edges~="outer"] > tfoot > tr:last-child > td {
+  border-top-width: var(--gb-dtbl-outer-width, var(--gb-dtbl-line-width, 1px));
+}
+.docs-doc-view table.docs-table[data-docs-tbl-edges~="inner"] th + th,
+.docs-doc-view table.docs-table[data-docs-tbl-edges~="inner"] td + td {
+  border-left-width: var(--gb-dtbl-line-width, 1px);
+}
+
+/* Insert-table size grid and picker extras (#4206). */
+.docs-tbl-size-cell {
+  width: 22px;
+  height: 22px;
+  padding: 0;
+  border: 1px solid var(--id-line);
+  border-radius: 2px;
+  background: var(--id-paper);
+  cursor: pointer;
+}
+.docs-tbl-size-cell.is-active,
+.docs-tbl-size-cell:hover,
+.docs-tbl-size-cell:focus-visible {
+  background: var(--id-accent);
+  border-color: var(--id-accent);
+  outline: none;
+}
+.gb-dtbl-style-actions,
+.gb-dtbl-recent-styles {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin-top: 8px;
+}
+.gb-dtbl-section-label {
+  font-size: var(--id-text-xs);
+  color: var(--id-muted);
+  font-weight: 600;
+}
+.gb-dtbl-recent-style {
+  border: 1px solid var(--id-line);
+  border-radius: var(--id-radius-sm);
+  background: var(--id-fill);
+  color: var(--id-ink);
+  padding: 4px 8px;
+  cursor: pointer;
+  font-size: var(--id-text-xs);
+}
+.gb-dtbl-edge-options {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px 16px;
+  font-size: var(--id-text-xs);
+}
+.gb-dtbl-hint {
+  margin: 4px 0 0;
+  font-size: var(--id-text-xs);
+  color: var(--id-muted);
+}
+
 /* Border/banding state and direct overrides. */
 .docs-doc-view table.docs-tbl-noborders,
 .docs-doc-view table.docs-tbl-noborders th,

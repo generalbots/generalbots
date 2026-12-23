@@ -28,6 +28,7 @@ pub mod credit_review;
 pub mod payment_posting;
 pub mod private_cloud;
 pub mod quotas;
+pub mod storage;
 pub mod quote_order;
 pub mod receipt_core;
 pub mod receipt_journey;

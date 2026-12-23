@@ -179,64 +179,43 @@ const PosApp = {
     buildCategories() {
         const cats = new Set(this.state.products.map(p => p.category).filter(Boolean));
         this.state.categories = ['all', ...cats];
-        document.getElementById('pos-categories').innerHTML = this.state.categories.map(c =>
-            `<button class="pos-cat-btn ${c === 'all' ? 'active' : ''}" type="button" onclick="PosApp.filterCategory('${c}',this)">${c === 'all' ? this.esc(this.t('label-all', 'All')) : this.esc(c)}</button>`
-        ).join('');
+        if (!cats.has(this.state.activeCategory)) this.state.activeCategory = 'all';
+        const host = document.getElementById('pos-categories');
+        host.innerHTML = this.state.categories.map((category, index) => {
+            const selected = category === this.state.activeCategory;
+            const name = index === 0 ? this.t('label-all', 'All') : category;
+            return `<button type="button" class="pos-cat-btn${selected ? ' active' : ''}" aria-pressed="${selected}"
+                onclick="PosApp.filterCategory(PosApp.state.categories[${index}],this)">${this.esc(name)}</button>`;
+        }).join('');
     },
 
     filterCategory(cat, el) {
         this.state.activeCategory = cat;
-        document.querySelectorAll('.pos-cat-btn').forEach(b => b.classList.remove('active'));
-        el.classList.add('active');
+        el.parentElement.querySelectorAll('.pos-cat-btn').forEach(button => {
+            button.classList.toggle('active', button === el);
+            button.setAttribute('aria-pressed', String(button === el));
+        });
         this.renderProducts();
     },
 
-    renderProducts() {
-        const products = this.visibleProducts();
-        const grid = document.getElementById('pos-grid');
-        if (!grid) return;
-        grid.setAttribute('role', 'status');
-        grid.setAttribute('aria-live', 'polite');
-        if (!products.length) {
-            const empty = this.state.catalogState === 'error'
-                ? this.t('pos-empty-error', 'The catalog could not be loaded.')
-                : this.state.products.length
-                    ? this.t('pos-empty-filter', 'No products match this search or category.')
-                    : this.t('pos-empty-setup', 'No products are configured for this branch. Add products before selling.');
-            grid.innerHTML = '<div class="loading-row">' + this.esc(empty) + '</div>';
-            return;
-        }
-        const goalLabel = this.t('goals-link-add', 'Link to objective');
-        grid.innerHTML = products.map(p => {
-            const stock = p.stock || 0;
-            const unavailable = p.active === false || p.availability === 'unavailable';
-            const unlimited = this.isUnlimited(p);
-            const stockClass = unavailable || (!unlimited && stock <= 0) ? 'out' : unlimited ? 'in' : stock <= 5 ? 'low' : 'in';
-            const stockText = unavailable
-                ? this.t('pos-unavailable', 'Unavailable')
-                : unlimited
-                    ? this.t('pos-unlimited', 'Unlimited')
-                    : stock <= 0 ? this.t('pos-out-of-stock', 'Out of stock') : stock <= 5 ? this.t('pos-left', '{count} left', { count: stock }) : this.t('pos-in-stock', '{count} in stock', { count: stock });
-            return `
-                <div class="pos-product-card ${unavailable || (!unlimited && stock <= 0) ? 'out-of-stock' : ''}" role="button" tabindex="0" data-product-id="${this.esc(p.id)}" onclick="PosApp.addToCart('${this.escAttr(p.id)}')" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();PosApp.addToCart('${this.escAttr(p.id)}')}">
-                    <div class="pos-product-img">
-                        <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"/><polyline points="3.27 6.96 12 12.01 20.73 6.96"/><line x1="12" y1="22.08" x2="12" y2="12"/></svg>
-                    </div>
-                    <span class="pos-product-name">${this.esc(p.name)}</span>
-                    <span class="pos-product-price">${this.fmt(p.price)}</span>
-                    <span class="pos-product-stock ${stockClass}">${this.esc(stockText)}</span>
-                    <button class="pos-goal-btn" type="button" title="${this.esc(goalLabel)}" aria-label="${this.esc(goalLabel)}" onclick="event.stopPropagation();PosApp.linkGoal('${this.escAttr(p.id)}')">&#9678;</button>
-                </div>
-            `;
-        }).join('');
-    },
-    linkGoal(id) {
+    linkGoal(id, trigger) {
         const panel = document.getElementById('pos-goal-panel');
         if (!panel || !id) return;
         if (!window.GBGoalPicker || typeof window.GBGoalPicker.mount !== 'function') return;
+        const picker = window.GBGoalPicker.mount(panel, 'product:' + id);
+        if (!picker) return;
+        const product = this.state.products.find(item => String(item.id) === id);
+        panel.querySelector('#pos-goal-product').textContent = product?.name || id;
         panel.hidden = false;
-        window.GBGoalPicker.mount(panel, 'product:' + id);
-        if (typeof panel.scrollIntoView === 'function') panel.scrollIntoView({ block: 'nearest' });
+        panel.querySelector('.pos-goal-heading button').onclick = () => {
+            panel.hidden = true;
+            window.GBGoalPicker.unmount(panel);
+            const target = trigger?.isConnected ? trigger : document.getElementById('posSearch');
+            target?.focus();
+        };
+        const add = picker.querySelector('.gb-goal-add');
+        if (picker.querySelector('.gb-goal-popover')?.hidden) add?.click();
+        picker.querySelector('.gb-goal-search')?.focus();
     },
 
     filterProducts() {
@@ -322,8 +301,11 @@ const PosApp = {
 
     setPayment(method, el) {
         this.state.paymentMethod = method;
-        document.querySelectorAll('.pos-pay-btn').forEach(b => b.classList.remove('active'));
-        el.classList.add('active');
+        const group = el.parentElement || document;
+        group.querySelectorAll('.pos-pay-btn').forEach(button => {
+            button.classList.toggle('active', button === el);
+            button.setAttribute('aria-pressed', String(button === el));
+        });
     },
 
     buildOrder() {
@@ -346,7 +328,10 @@ const PosApp = {
         if (!this.state.cart.length || this.state.submitting) return;
         if (this.state.pendingOrder) {
             await this.checkSaleStatus();
-            if (this.state.pendingOrder) return;
+            // If status resolved (sale recorded -> cart cleared) or is still
+            // pending, stop here. Falling through would POST an empty cart and
+            // replace the recovered receipt with a bogus quantity error (#4422).
+            if (this.state.pendingOrder || !this.state.cart.length) return;
         }
         const pendingQtyId = typeof this.pendingQtyId === 'function' ? this.pendingQtyId() : null;
         if (pendingQtyId) {
@@ -463,9 +448,6 @@ const PosApp = {
     escAttr(s) { return this.esc(s).replace(/"/g, '&quot;'); }
 };
 
-// The product grid and the cart are rendered as HTML strings with inline
-// `onclick="PosApp.…"` handlers, so the object has to be reachable from the
-// global scope; a `const` inside this IIFE left every card inert.
+// pos-checkout.js starts the register once the catalog helpers are installed.
 window.PosApp = PosApp;
-(function(){ var __cb = () => PosApp.init(); if (document.readyState === "loading") { document.addEventListener("DOMContentLoaded", __cb); } else { __cb(); } })();
 })();

@@ -4,7 +4,7 @@
 <link rel="stylesheet" href="/suite/research/research-responsive.css?v=1" />
 <link rel="stylesheet" href="/suite/research/research-inline-sidebar.css?v=1" />
 <link rel="stylesheet" href="/suite/research/research-inline-results.css?v=1" />
-<link rel="stylesheet" href="/suite/research/research-inline-responsive.css?v=1" />
+<link rel="stylesheet" href="/suite/research/research-inline-responsive.css?v=4" />
 <link rel="stylesheet" href="/suite/research/research-pins.css?v=1" />
 
 <!-- Research - AI-Powered Search & Discovery -->
@@ -39,7 +39,7 @@
                     </svg>
                     <textarea
                         name="query"
-                        id="search-input"
+                        id="search-input" aria-label="Search" data-i18n-aria-label="research-search-placeholder"
                         data-i18n-placeholder="research-search-placeholder"
                         rows="1"
                         autofocus
@@ -59,6 +59,10 @@
                 </div>
 
                 <div class="search-options">
+                    <button type="button" id="research-menu" class="btn-text" aria-controls="research-sidebar"
+                            aria-expanded="false" data-i18n="research-collections">Collections</button>
+                    <button type="button" id="research-show-sources" class="btn-text" aria-controls="sources-panel"
+                            data-i18n="research-sources">Sources</button>
                     <label class="option-toggle">
                         <input type="checkbox" id="pro-search-toggle" />
                         <span class="toggle-label">
@@ -405,5 +409,6 @@
 <div class="gb-state gb-state-error" role="alert" aria-live="assertive" aria-atomic="true"><span class="gb-state-msg" data-i18n="research-service-unavailable">Research service unavailable</span></div>
 <script src="/suite/research/research-templates.js?v=1"></script>
 <script src="/suite/js/entity-chat.js?v=1"></script>
-<script src="/suite/research/research-inline.js?v=1"></script>
-<script src="/suite/research/research-pins.js?v=1"></script>
+<script src="/suite/research/research-inline.js?v=2"></script>
+<script src="/suite/research/research-navigation.js?v=1"></script>
+<script src="/suite/research/research-pins.js?v=2"></script>

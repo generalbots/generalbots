@@ -1,6 +1,5 @@
 "use strict";
-/* #4505 — editor file/CSV helpers resolve their root per call and bind the
- * shared HTMX auth hook once, so reopening a window never stacks listeners. */
+/* #4505 — resolve the window per call. The shell owns HTMX credentials. */
 (function (window, document) {
     var RT = window.GBEditorRuntime || null;
     var __editorModuleRoot = (function () {
@@ -8,31 +7,11 @@
         return script && script.closest ? script.closest('[id^="window-body-"]') : null;
     })();
 
-    function currentToken() {
-        try {
-            return localStorage.getItem("gb-access-token") || sessionStorage.getItem("gb-access-token") || "";
-        } catch (e) {
-            return "";
-        }
-    }
-    var gbToken = currentToken();
-
-    if (gbToken && window.htmx && !window.__gbEditorHtmxAuthBound) {
-        window.__gbEditorHtmxAuthBound = true;
-        document.body.addEventListener("htmx:configRequest", function (e) {
-            var token = currentToken() || gbToken;
-            if (token && e.detail && e.detail.headers) {
-                e.detail.headers["Authorization"] = "Bearer " + token;
-            }
-        });
-    }
-
     function authFetch(url, options) {
-        options = options || {};
-        options.headers = options.headers || {};
-        var token = currentToken() || gbToken;
-        if (token) options.headers["Authorization"] = "Bearer " + token;
-        return fetch(url, options);
+        var init = Object.assign({}, options, {
+            mode: "same-origin", credentials: "same-origin", cache: "no-store", redirect: "error"
+        });
+        return window.GBSession?.fetch ? window.GBSession.fetch(url, init) : fetch(url, init);
     }
 
     function gbEditorResolveRoot(el) {

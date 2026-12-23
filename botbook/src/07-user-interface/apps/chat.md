@@ -49,7 +49,14 @@ Chat is the conversation surface of the suite: the assistant answers over a WebS
 
 ### Real-Time Messaging
 
-Messages are sent and received instantly via WebSocket connection.
+Chat sends and receives messages over a WebSocket. A link with a `q` parameter
+can fill an empty composer. Review the draft and press **Send** to submit it.
+Opening the link preserves existing drafts and leaves attachments unsent.
+
+Chat waits for the server to confirm the conversation before sending queued
+messages. Signing out or losing the session clears pending sends. Restoring a
+tab requires a matching workspace. Chat retrieves the conversation from the
+server and checks access again. New tab snapshots omit message bodies.
 
 <div class="wa-chat">
   <div class="wa-message bot">
@@ -92,8 +99,12 @@ while a one-shot recording or a live session is active. The elapsed timer is
 decorative; a polite live region announces only start and stop, so assistive
 technology is not interrupted every second
 (`chat/modules/79b_voice_settings.js`, `partials/chat.html`). Microphone access
-starts only after the person allows the consent card; the privacy note remains
-on screen in the voice sheet. Leaving the window stops a live session, releases
+starts only after the person allows the consent card. Each live session asks
+for separate permission because it streams audio and sends transcribed turns
+automatically. Permission for a single recording covers only that mode. Device
+consent expires with the login. The browser may also ask for permission.
+
+Leaving the window stops a live session, releases
 the microphone track and discards an unfinished one-shot recording instead of
 sending it (`chat/modules/76_voice.js`).
 
@@ -460,14 +471,20 @@ generated reference; this page names what is mounted and who may call it.
 
 ### WebSocket Connection
 
-The shell dials the socket on the origin that served the page:
-`ws://<page host>/ws` on an HTTP page and `wss://<page host>/ws` on an HTTPS one
-(`botui/ui/suite/chat/chat-state.js` builds the scheme from
-`window.location.protocol`; no host or port is written into the client). The
-handshake carries `token` (the suite token), `session_id`, `user_id` and
-`bot_name`; the server also accepts `access_token` as an alias for `token` and
-mounts `/ws/:bot_name` for a client that puts the bot in the path
-(`botserver/src/core/bot/ws/handler.rs`, `WsQuery`).
+The browser opens `/ws` on the page host, using `wss` on HTTPS and `ws` on
+HTTP. It authenticates with the session cookie. The query carries `session_id`,
+`user_id` and `bot_name`. The server verifies conversation ownership and derives
+the signed-in identity from the credential. The server's `connected` frame
+identifies the verified login as `account_id` (null for guests) and the Chat
+UUID as `user_id`. These can differ for numeric identity provider subjects.
+The browser checks the login, conversation and bot before exposing the socket
+to message senders or tools. Legacy native clients can still use
+`access_token` or its alias `token` (`botserver/src/core/bot/ws/handler.rs`).
+
+Chat and live voice check the browser's Origin before upgrading the connection.
+The host and effective port must match unless the origin is explicitly allowed
+or both endpoints use loopback. A wildcard does not authorize credentialed
+cross-origin connections.
 
 `message_type` is the ten-value enum of `botlib/src/message_types.rs`:
 
@@ -493,11 +510,13 @@ handshake parameters, the `BotResponse` fields, the
 
 ### REST Endpoints
 
-Authentication: **Session** is the token the page already holds — the
-`Authorization: Bearer` header, or `?token=` for a request a browser cannot give
-a header; the handler answers `401` without it. **Capability** is an unguessable
-token carried in the query, used where an `<img>`/`<iframe>` cannot send a
-header; the handler verifies it before reading any file.
+**Session** requests use the browser's session cookie. The shared session
+client includes the CSRF header on writes. Clients with a readable access
+token can send it in the `Authorization: Bearer` header. Keep session tokens
+out of browser URLs.
+
+**Capability** requests use a separate, resource-specific token for embedded
+images and frames. The server checks the capability before reading the file.
 
 **Turns and conversation controls** (`#[cfg(feature = "chat")]`,
 `botserver/src/main_module/routes/chat_handlers.rs`):
@@ -518,7 +537,7 @@ another account; `unlock` answers `403` for the same case:
 | Method | Path | Purpose | Auth |
 |---|---|---|---|
 | GET | `/api/chat/history/sessions?limit=&bot_name=&locked=1` | `{sessions: [{session_id, bot_id, title, created_at, updated_at, locked}]}`, newest first, conversations with at least one message; `locked=1` returns locked ids without titles | Session |
-| GET | `/api/chat/history/sessions/:session_id/messages?limit=&offset=&unlock_token=&pin=&include_activities=1` | `{session_id, messages, has_more, offset, limit, activities}`; a locked conversation answers `423` without a PIN or grant | Session |
+| GET | `/api/chat/history/sessions/:session_id/messages?limit=&offset=&include_activities=1` | Returns `{session_id, messages, has_more, offset, limit, activities}`. Locked conversations require the `X-GB-Conversation-Grant` header from the unlock step or return `423`. | Session |
 | DELETE | `/api/chat/history/sessions/:session_id/messages` | clear the messages, keep the session → `{cleared, deleted_count}` | Session |
 | PUT, PATCH | `/api/chat/history/sessions/:session_id` | rename `{title}` → `{renamed, title}` | Session |
 | DELETE | `/api/chat/history/sessions/:session_id` | delete the conversation and its agent workspace folder → `{deleted}` | Session |
@@ -533,9 +552,9 @@ is mounted behind the feature in the last column (`—` means always compiled):
 |---|---|---|---|---|
 | GET | `/api/chat/attachments/preview?bot=&name=&download=1` | sanitized HTML preview of an attachment, or its original bytes with `download=1` | Capability | `chat` |
 | POST | `/api/files/write` | save a generated artifact `{path, content (base64), scope}` | Session | `drive` |
-| GET | `/api/speech/duplex?bot_id=` | live-voice WebSocket (binary PCM both ways); a disabled or unreachable BotModels answers the upgrade with `503 {"error":"duplex_unavailable"}`, which is what makes the button fall back | Session (`?token=`) | — |
-| GET, PUT, DELETE | `/api/user/memory` | conversation memory: list, upsert `{key, value}`, clear | Session | — |
-| DELETE | `/api/user/memory/:key` | remove one memory entry | Session | — |
+| GET | `/api/speech/duplex?bot_id=` | Live voice streams binary PCM in both directions. If BotModels is unavailable, the upgrade returns `503` with `duplex_unavailable` and the client falls back to turn-based voice. | Session cookie | — |
+| GET, PUT, DELETE | `/api/user/memory` | List, upsert or clear memory. Use `bot_id` for a bot-specific entry. To move an existing entry, include its `previous_scope` as `global` or the original bot UUID. | Session | — |
+| DELETE | `/api/user/memory/:key?scope=global` | Delete one entry. Supply a bot UUID as `scope` for a bot-specific entry. Omitting the scope selects only the global entry. | Session | — |
 | GET, PUT | `/api/user/memory-settings` | whether memory is enabled → `{enabled}` | Session | — |
 | GET | `/api/consent/permissions`, `/api/consent/pending` | grants and pending permission cards for the caller | Session | `consent` |
 | POST | `/api/consent/resolve` | answer a pending card | Session | `consent` |
@@ -668,8 +687,9 @@ stylesheets.
 
 1. A conversation that never stored a message is not listed: the history endpoint
    filters empty sessions out (`chat_history/sessions.rs`).
-2. A locked conversation answers `423` to the messages request until the PIN or a
-   short-lived unlock grant is supplied (`chat_history/messages.rs`).
+2. Send the PIN in the JSON body of `POST /unlock`. Send the returned
+   `unlock_token` in the `X-GB-Conversation-Grant` header when reading messages.
+   A locked conversation returns `423` without a valid grant (`chat_history/messages.rs`).
 3. A conversation owned by another account answers `404` by design; the handler
    never reveals that the session exists (`#2857`).
 

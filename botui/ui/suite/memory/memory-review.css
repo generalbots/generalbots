@@ -1,5 +1,7 @@
 /* #3493 — filters, concise rows, detail panel and before/after review. */
 .mem-app {
+  box-sizing: border-box;
+  min-width: 0;
   container-type: inline-size;
   position: relative;
 }
@@ -25,6 +27,10 @@
 }
 
 .mem-row {
+  box-sizing: border-box;
+  flex: none;
+  min-width: 0;
+  overflow-wrap: anywhere;
   display: flex;
   flex-direction: column;
   gap: 3px;
@@ -89,6 +95,7 @@
 
 .mem-detail-field { display: flex; flex-direction: column; gap: 4px; font-size: var(--id-text-xs); color: var(--id-muted); }
 #mem-detail-text {
+  box-sizing: border-box;
   width: 100%;
   resize: vertical;
   min-height: 96px;
@@ -161,10 +168,26 @@
 
 /* A floating window can be narrow while the viewport is wide, so the layout
    also answers to its own width instead of only to the media query above. */
-@container (max-width: 680px) {
-  .mem-layout { grid-template-columns: 1fr; }
-  .mem-list { max-height: 40vh; }
-  .mem-compare { grid-template-columns: 1fr; }
+@container mem-app (max-width: 680px) {
+  .mem-layout {
+    flex: none;
+    grid-template-columns: minmax(0, 1fr);
+    grid-auto-rows: auto;
+    overflow-wrap: anywhere;
+  }
+  .mem-list { max-height: 40vh; max-height: 40dvh; }
+  .mem-detail { overflow: visible; }
+  .mem-compare { grid-template-columns: minmax(0, 1fr); }
+  .mem-compare-col pre { max-height: none; overflow: visible; }
+  .mem-row-top, .mem-row-meta, .mem-title-group, .mem-filter { flex-wrap: wrap; }
+  .mem-filter, .mem-chip-row { min-width: 0; max-width: 100%; }
+  .mem-filter select, #mem-search, .mem-chip {
+    min-width: 0;
+    min-height: 44px;
+    max-width: 100%;
+    box-sizing: border-box;
+    overflow-wrap: anywhere;
+  }
   .mem-header { flex-direction: column; align-items: flex-start; gap: .5rem; }
   .mem-detail-actions { align-items: stretch; }
   .mem-detail-actions .mem-btn { flex: 1 1 auto; justify-content: center; }

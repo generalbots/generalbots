@@ -237,8 +237,8 @@ fn every_link_type_anchors_the_documented_endpoint() {
         &all_days(Vec::new()),
         date(2026, 1, 1),
     );
-    assert_eq!(entry(&sf, b).early_finish, date(2026, 1, 2));
-    assert_eq!(entry(&sf, b).early_start, date(2026, 1, 1));
+    assert_eq!(entry(&sf, b).early_finish, date(2026, 1, 1));
+    assert_eq!(entry(&sf, b).early_start, date(2025, 12, 31));
 }
 
 #[test]

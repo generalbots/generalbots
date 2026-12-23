@@ -125,9 +125,8 @@ Object.assign(DB, {
         }
 
         try {
-            const resp = await fetch('/api/database/table/' + encodeURIComponent(this.currentTable) + '/row', {
+            const resp = await this._request('/api/database/table/' + encodeURIComponent(this.currentTable) + '/row', {
                 method: 'POST',
-                headers: this._apiHeaders(),
                 body: JSON.stringify({ data })
             });
             if (!resp.ok) {
@@ -195,9 +194,9 @@ Object.assign(DB, {
         if (!this.currentTable) return;
         const run = async () => {
             try {
-                const resp = await fetch(
+                const resp = await this._request(
                     '/api/database/table/' + encodeURIComponent(this.currentTable) + '/row/' + encodeURIComponent(pk),
-                    { method: 'DELETE', headers: this._apiHeaders() }
+                    { method: 'DELETE' }
                 );
                 if (!resp.ok) {
                     const err = await resp.json().catch(() => ({ error: resp.statusText }));
@@ -216,9 +215,8 @@ Object.assign(DB, {
     confirmDropTable: function (name) {
         const run = async () => {
             try {
-                const resp = await fetch('/api/database/table/' + encodeURIComponent(name), {
-                    method: 'DELETE',
-                    headers: this._apiHeaders()
+                const resp = await this._request('/api/database/table/' + encodeURIComponent(name), {
+                    method: 'DELETE'
                 });
                 if (!resp.ok) {
                     const err = await resp.json().catch(() => ({ error: resp.statusText }));

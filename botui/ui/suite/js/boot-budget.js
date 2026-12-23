@@ -32,17 +32,17 @@
       "/suite/chat/chat-live-artifact-svg.js?v=10",
       "/suite/chat/chat-artifact-overlay.js?v=1",
       "/suite/chat/chat-live-artifact.js?v=14",
-      "/suite/chat/modules/20_tabs.js?v=10",
-      "/suite/chat/modules/20_tabs_render.js?v=10",
+      "/suite/chat/modules/20_tabs.js?v=11",
+      "/suite/chat/modules/20_tabs_render.js?v=11",
       "/suite/chat/modules/21_tabs_events.js?v=10",
       "/suite/chat/modules/21_tabs_events_boot.js?v=10",
-      "/suite/chat/modules/multichat/01_state.js?v=64",
+      "/suite/chat/modules/multichat/01_state.js?v=65",
       "/suite/chat/modules/multichat/02_dom.js?v=68",
       "/suite/chat/modules/multichat/03_tabs.js?v=64",
-      "/suite/chat/modules/multichat/04_socket.js?v=65",
-      "/suite/chat/modules/multichat/05_send.js?v=65",
+      "/suite/chat/modules/multichat/04_socket.js?v=67",
+      "/suite/chat/modules/multichat/05_send.js?v=66",
       "/suite/chat/modules/multichat/06_events.js?v=65",
-      "/suite/chat/modules/multichat/07_boot.js?v=66",
+      "/suite/chat/modules/multichat/07_boot.js?v=67",
       "/suite/chat/modules/vm_attachments/01_state_mime.js?v=23",
       "/suite/chat/modules/vm_attachments/02_links.js?v=23",
       "/suite/chat/modules/vm_attachments/03_preview.js?v=25",
@@ -61,13 +61,13 @@
       "/suite/chat/modules/74_viz.js?v=1",
       "/suite/chat/modules/73_app_frame.js?v=8",
       "/suite/chat/modules/74_subagents.js?v=1",
-      "/suite/chat/modules/76_voice.js?v=5",
-      "/suite/chat/modules/76_voice_duplex_audio.js?v=1",
-      "/suite/chat/modules/76_voice_duplex_a.js?v=3",
-      "/suite/chat/modules/76_voice_duplex_b.js?v=3",
+      "/suite/chat/modules/76_voice.js?v=6",
+      "/suite/chat/modules/76_voice_duplex_audio.js?v=2",
+      "/suite/chat/modules/76_voice_duplex_a.js?v=4",
+      "/suite/chat/modules/76_voice_duplex_b.js?v=4",
       "/suite/chat/modules/77_camera_preview.js?v=1",
-      "/suite/chat/modules/77_camera.js?v=3",
-      "/suite/chat/modules/78_voice_mode.js?v=4"
+      "/suite/chat/modules/77_camera.js?v=4",
+      "/suite/chat/modules/78_voice_mode.js?v=5"
     ]
   };
 
@@ -79,10 +79,10 @@
   var LATE = {
     desktop: [],
     chat: [
-      "/suite/chat/chat-drive-upload.js?v=3",
+      "/suite/chat/chat-drive-upload.js?v=4",
       "/suite/links/links.js?v=1",
       "/suite/goals/modules/10_goal_picker_model.js?v=1",
-      "/suite/goals/modules/11_goal_picker_dom.js?v=1",
+      "/suite/goals/modules/11_goal_picker_dom.js?v=2",
       "/suite/goals/modules/12_goal_picker_surfaces.js?v=1"
     ]
   };
@@ -90,8 +90,8 @@
   var LATE_CSS = {
     desktop: [],
     chat: [
-      "/suite/links/links.css?v=1",
-      "/suite/goals/goal-picker.css?v=1"
+      "/suite/links/links.css?v=2",
+      "/suite/goals/goal-picker.css?v=2"
     ]
   };
 

@@ -308,6 +308,10 @@ vibe-mcp-invalid-response = Сервер вернул недопустимый �
 vibe-mcp-request-failed = Ошибка запроса
 vibe-mcp-http-error = Ошибка запроса (HTTP {status})
 vibe-mcp-bot = Бот: {bot}
+vibe-mcp-run = Запуск: {run}
+vibe-mcp-run-none = Запуск: —
+vibe-mcp-run-state = Состояние: {state}
+vibe-mcp-run-calls = {count} вызовов инструментов
 
 # semantic i18n key (#2542)
 pos-title = Пункт продажи

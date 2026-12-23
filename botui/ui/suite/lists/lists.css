@@ -1,3 +1,51 @@
+.lists-workspace.xrm-container {
+    container: marketing-lists / inline-size;
+    display: block;
+    box-sizing: border-box;
+    height: 100%;
+    min-height: 0;
+    min-width: 0;
+    overflow-y: auto;
+    overflow-wrap: anywhere;
+    padding-bottom: env(safe-area-inset-bottom, 0px);
+}
+
+.lists-workspace :is(.xrm-header, .xrm-header-left, .xrm-header-right, .xrm-tabs) {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: var(--id-space-2);
+    min-width: 0;
+    max-width: 100%;
+    box-sizing: border-box;
+}
+
+.lists-workspace .xrm-header {
+    justify-content: space-between;
+    padding: var(--id-space-4);
+    border-bottom: var(--id-stroke) solid var(--id-line);
+}
+
+.lists-workspace :is(.list-card-header, .list-stats, .list-card-actions) {
+    flex-wrap: wrap;
+    gap: var(--id-space-2);
+}
+
+@container marketing-lists (max-width: 48rem) {
+    .lists-workspace :is(.lists-grid, .xrm-header) { padding: var(--id-space-3); }
+    .lists-workspace .xrm-header > div { width: 100%; }
+    .lists-workspace .xrm-header-left .xrm-tabs { width: 100%; min-width: 0; padding: 0; border: 0; }
+    .lists-workspace .lists-search { flex: 1 1 100%; min-width: 0; min-height: 44px; box-sizing: border-box; }
+    .lists-workspace .lists-search input { min-width: 0; width: 100%; }
+    .lists-workspace :is(.xrm-header, .list-card-actions) button {
+        flex: 1 1 7rem;
+        min-height: 44px;
+        min-width: 0;
+        white-space: normal;
+        overflow-wrap: anywhere;
+    }
+}
+
 .lists-grid {
     display: grid;
     grid-template-columns: repeat(auto-fill, minmax(min(100%, 320px), 1fr));

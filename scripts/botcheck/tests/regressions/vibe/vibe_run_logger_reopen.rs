@@ -204,3 +204,15 @@ fn review_states_and_locale_catalogs_cover_the_reopened_dock() {
         }
     }
 }
+
+#[test]
+fn failed_polls_mark_stale_after_api_normalizes_errors() {
+    let polling = read_repo("botui/ui/suite/vibe/run/03_polling.js");
+
+    contains(&polling, "function pollResponseFailed(data)", "normalized failure detector");
+    contains(&polling, "data.success === false", "HTTP failure bodies are treated as failures");
+    contains(&polling, "data.network_error === true", "transport failures are treated as failures");
+    contains(&polling, "markPollStale(requestedRunId, requestedRevision, requestedProject);", "stale marker guards stale views/projects");
+    contains(&polling, "state.pollStale = true;", "poll failure sets stale state");
+    contains(&polling, "state.pollStaleFor = requestedRunId;", "stale state is scoped to the requested run");
+}

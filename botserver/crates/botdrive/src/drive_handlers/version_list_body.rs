@@ -340,17 +340,51 @@ pub async fn restore_version(
             "version does not belong to this file",
         ));
     }
+    let version_size = drive
+        .get_object_metadata(&bucket, &req.version)
+        .await
+        .ok()
+        .flatten()
+        .map(|metadata| metadata.size)
+        .unwrap_or(0);
+    let old_size = drive
+        .get_object_metadata(&bucket, &key)
+        .await
+        .ok()
+        .flatten()
+        .map(|metadata| metadata.size)
+        .unwrap_or(0);
+    let (identity_user, identity_email) = crate::storage_ledger::user_identity(Some(&user));
+    let reservation = crate::storage_ledger::reserve_write(
+        &state.conn,
+        &bucket,
+        &key,
+        identity_user.as_deref(),
+        identity_email.as_deref(),
+        None,
+        version_size,
+        old_size,
+    )
+    .map_err(crate::storage_ledger::quota_error_response)?;
     // #2799 / GHSA-7g4m-qrx4-c49j — the restore overwrites the live key, so
     // every public link bound to it must be revoked first: otherwise an old
     // token would serve the restored (possibly private) revision. Revocation
     // is fail-closed — a DB failure returns 500 and no copy happens.
-    revoke_links_for_key(&state, &bucket, &key)?;
+    if let Err(error) = revoke_links_for_key(&state, &bucket, &key) {
+        crate::storage_ledger::abort_write_best_effort(&state.conn, &reservation);
+        return Err(error);
+    }
     // #3761 / #3762 — pin the selected revision and keep the revision we are
     // about to replace before writing the target. Retention runs only after
     // the write succeeds. If the snapshot cannot be stored the restore is
     // refused and the live object keeps its bytes; success is never reported
     // without the promised revision.
-    restore_revision(drive, &bucket, &key, &req.version, &scope, &uid).await?;
+    if let Err(error) = restore_revision(drive, &bucket, &key, &req.version, &scope, &uid).await {
+        crate::storage_ledger::abort_write_best_effort(&state.conn, &reservation);
+        return Err(error);
+    }
+    crate::storage_ledger::commit_write_best_effort(&state.conn, &reservation);
+    invalidate_quota();
     Ok(Json(
         serde_json::json!({ "success": true, "path": req.path }),
     ))

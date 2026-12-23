@@ -18,7 +18,13 @@ function autoFmtElapsed(startedAt, finishedAt) {
 function autoFmtWhen(value) {
     if (!value) return "";
     const d = new Date(value);
-    return isNaN(d.getTime()) ? "" : gbFormatDateTime(d);
+    if (isNaN(d.getTime())) return "";
+    try {
+        if (typeof window.gbFormatDateTime === "function") return window.gbFormatDateTime(d);
+        return d.toLocaleString();
+    } catch (error) {
+        return d.toISOString();
+    }
 }
 
 async function loadSchedulesAndRender() {

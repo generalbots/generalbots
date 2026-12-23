@@ -43,28 +43,36 @@
     return true;
   }
 
-  function buildTable(rows, cols) {
+  function buildTable(rows, cols, options) {
+    var opts = options || {};
+    var hasHeader = opts.header !== false;
+    var blank = opts.blank === true;
     var table = document.createElement("table");
     table.className = "docs-table";
     table.contentEditable = "false";
     table.dataset.docsTable = "1";
-    var thead = document.createElement("thead");
-    var htr = document.createElement("tr");
-    for (var c = 0; c < cols; c++) {
-      var th = document.createElement("th");
-      th.contentEditable = "true";
-      th.textContent = docsT("docs-table-header-numbered", "Header { $number }", { number: c + 1 });
-      htr.appendChild(th);
+    if (!hasHeader) table.setAttribute("data-docs-tbl-header", "0");
+    if (blank) table.setAttribute("data-docs-tbl-blank", "1");
+    if (hasHeader) {
+      var thead = document.createElement("thead");
+      var htr = document.createElement("tr");
+      for (var c = 0; c < cols; c++) {
+        var th = document.createElement("th");
+        th.contentEditable = "true";
+        th.textContent = blank ? "" : docsT("docs-table-header-numbered", "Header { $number }", { number: c + 1 });
+        htr.appendChild(th);
+      }
+      thead.appendChild(htr);
+      table.appendChild(thead);
     }
-    thead.appendChild(htr);
-    table.appendChild(thead);
     var tbody = document.createElement("tbody");
     for (var r = 0; r < rows; r++) {
       var tr = document.createElement("tr");
       for (var c2 = 0; c2 < cols; c2++) {
         var td = document.createElement("td");
         td.contentEditable = "true";
-        td.innerHTML = "&nbsp;";
+        if (blank) td.innerHTML = "";
+        else td.innerHTML = "&nbsp;";
         tr.appendChild(td);
       }
       tbody.appendChild(tr);
@@ -74,9 +82,11 @@
   }
 
   var TABLE_ROWS_MIN = 1;
-  var TABLE_ROWS_MAX = 12;
+  var TABLE_ROWS_MAX = 200;
   var TABLE_COLS_MIN = 1;
-  var TABLE_COLS_MAX = 8;
+  var TABLE_COLS_MAX = 26;
+  var TABLE_GRID_ROWS = 8;
+  var TABLE_GRID_COLS = 8;
 
   function tableDimension(raw, min, max) {
     var text = String(raw == null ? "" : raw).trim();
@@ -99,11 +109,11 @@
     if (rowsEmpty && colsEmpty) {
       message = docsT("docs-table-error-required", "Enter a whole number for both rows and columns.");
     } else if (rowsBad && colsBad) {
-      message = docsT("docs-table-error-both", "Rows must be 1–12 and columns 1–8, as whole numbers.");
+      message = docsT("docs-table-error-both", "Rows must be 1–200 and columns 1–26, as whole numbers.");
     } else if (rowsBad) {
-      message = docsT("docs-table-error-rows", "Rows must be a whole number from 1 to 12.");
+      message = docsT("docs-table-error-rows", "Rows must be a whole number from 1 to 200.");
     } else {
-      message = docsT("docs-table-error-columns", "Columns must be a whole number from 1 to 8.");
+      message = docsT("docs-table-error-columns", "Columns must be a whole number from 1 to 26.");
     }
     return { field: field, message: message, rows: rows, cols: cols };
   }
@@ -128,11 +138,11 @@
     if (cols) cols.setAttribute("aria-invalid", "false");
   }
 
-  function insertTable(rows, cols) {
+  function insertTable(rows, cols, options) {
     var rowCount = tableDimension(rows, TABLE_ROWS_MIN, TABLE_ROWS_MAX);
     var colCount = tableDimension(cols, TABLE_COLS_MIN, TABLE_COLS_MAX);
     if (rowCount === null || colCount === null) return false;
-    return insertNodeAtCaret(buildTable(rowCount, colCount));
+    return insertNodeAtCaret(buildTable(rowCount, colCount, options));
   }
 
   function tableSelectionRange() {
@@ -164,15 +174,27 @@
     if (!host) return;
     var returnFocus = document.activeElement || null;
     var savedRange = tableSelectionRange();
+    var gridCells = [];
+    for (var gr = 1; gr <= TABLE_GRID_ROWS; gr++) {
+      for (var gc = 1; gc <= TABLE_GRID_COLS; gc++) {
+        gridCells.push('<button type="button" class="docs-tbl-size-cell" data-table-rows="' + gr + '" data-table-cols="' + gc + '" aria-label="' + gr + ' × ' + gc + '" title="' + gr + ' × ' + gc + '"></button>');
+      }
+    }
     host.innerHTML = [
       '<div class="docs-modal" style="position:fixed;inset:0;background:var(--id-overlay);display:flex;align-items:center;justify-content:center;z-index:var(--z-system);">',
-      '<div id="tbl-dialog" role="dialog" aria-modal="true" aria-labelledby="tbl-dialog-title" style="background:var(--id-surface-solid);border:1px solid var(--id-line);border-radius: var(--id-radius-control);width:420px;max-width:90vw;padding:20px;color:var(--id-ink);display:flex;flex-direction:column;gap:14px;">',
+      '<div id="tbl-dialog" role="dialog" aria-modal="true" aria-labelledby="tbl-dialog-title" style="background:var(--id-surface-solid);border:1px solid var(--id-line);border-radius: var(--id-radius-control);width:460px;max-width:92vw;padding:20px;color:var(--id-ink);display:flex;flex-direction:column;gap:14px;">',
       '<h3 id="tbl-dialog-title" style="margin:0;font-size: var(--id-text-base);">' + esc(docsT("docs-table-insert-title", "Insert table")) + '</h3>',
+      '<div id="tbl-size-grid" role="group" aria-label="' + esc(docsT("docs-table-size-grid", "Table size")) + '" style="display:grid;grid-template-columns:repeat(' + TABLE_GRID_COLS + ',1fr);gap:3px;max-width:220px;">' + gridCells.join("") + '</div>',
       '<div style="display:flex;gap:14px;">',
-      '<label style="flex:1;font-size: var(--id-text-xs);color:var(--id-muted);">' + esc(docsT("docs-table-rows", "Rows")) + '<input id="tbl-rows" type="number" step="1" inputmode="numeric" min="1" max="12" value="3" aria-describedby="tbl-bounds tbl-error" aria-invalid="false" style="width:100%;padding:8px;background:var(--id-paper);border:1px solid var(--id-line);color:var(--id-ink);border-radius: var(--id-radius-sm);margin-top:4px;"/></label>',
-      '<label style="flex:1;font-size: var(--id-text-xs);color:var(--id-muted);">' + esc(docsT("docs-table-columns", "Columns")) + '<input id="tbl-cols" type="number" step="1" inputmode="numeric" min="1" max="8" value="3" aria-describedby="tbl-bounds tbl-error" aria-invalid="false" style="width:100%;padding:8px;background:var(--id-paper);border:1px solid var(--id-line);color:var(--id-ink);border-radius: var(--id-radius-sm);margin-top:4px;"/></label>',
+      '<label style="flex:1;font-size:var(--id-text-xs);color:var(--id-muted);">' + esc(docsT("docs-table-rows", "Rows")) + '<input id="tbl-rows" type="number" step="1" inputmode="numeric" min="' + TABLE_ROWS_MIN + '" max="' + TABLE_ROWS_MAX + '" value="3" aria-describedby="tbl-bounds tbl-error tbl-dimensions" aria-invalid="false" style="width:100%;padding:8px;background:var(--id-paper);border:1px solid var(--id-line);color:var(--id-ink);border-radius: var(--id-radius-sm);margin-top:4px;"/></label>',
+      '<label style="flex:1;font-size:var(--id-text-xs);color:var(--id-muted);">' + esc(docsT("docs-table-columns", "Columns")) + '<input id="tbl-cols" type="number" step="1" inputmode="numeric" min="' + TABLE_COLS_MIN + '" max="' + TABLE_COLS_MAX + '" value="3" aria-describedby="tbl-bounds tbl-error tbl-dimensions" aria-invalid="false" style="width:100%;padding:8px;background:var(--id-paper);border:1px solid var(--id-line);color:var(--id-ink);border-radius: var(--id-radius-sm);margin-top:4px;"/></label>',
       '</div>',
-      '<p id="tbl-bounds" style="margin:0;font-size: var(--id-text-xs);color:var(--id-muted);">' + esc(docsT("docs-table-bounds", "Body rows 1–12 (a header row is added automatically) · Columns 1–8")) + '</p>',
+      '<div style="display:flex;gap:16px;flex-wrap:wrap;font-size:var(--id-text-xs);color:var(--id-ink);">',
+      '<label><input id="tbl-header" type="checkbox" checked /> ' + esc(docsT("docs-table-header-choice", "Header row")) + '</label>',
+      '<label><input id="tbl-blank" type="checkbox" /> ' + esc(docsT("docs-table-blank-choice", "Blank table (no placeholder text)")) + '</label>',
+      '</div>',
+      '<p id="tbl-bounds" style="margin:0;font-size:var(--id-text-xs);color:var(--id-muted);">' + esc(docsT("docs-table-bounds", "Body rows 1–200 · Columns 1–26")) + '</p>',
+      '<p id="tbl-dimensions" style="margin:0;font-size:var(--id-text-xs);color:var(--id-ink);font-weight:600;"></p>',
       '<p id="tbl-error" role="status" aria-live="polite" hidden style="margin:0;font-size: var(--id-text-xs);color:var(--id-danger-text);"></p>',
       '<div style="display:flex;gap:8px;justify-content:flex-end;">',
       '<button type="button" id="tbl-cancel" style="background:var(--id-fill);color:var(--id-ink);border:none;padding:8px 14px;border-radius: var(--id-radius-sm);cursor:pointer;">' + esc(docsT("docs-tables-cancel", "Cancel")) + '</button>',
@@ -180,6 +202,40 @@
       '</div></div></div>'
     ].join("");
     var dialog = document.getElementById("tbl-dialog");
+    var rowsInput = document.getElementById("tbl-rows");
+    var colsInput = document.getElementById("tbl-cols");
+    var headerInput = document.getElementById("tbl-header");
+    var blankInput = document.getElementById("tbl-blank");
+    var dimsNode = document.getElementById("tbl-dimensions");
+    function updateTableDimensions() {
+      var r = parseInt(rowsInput && rowsInput.value, 10);
+      var c = parseInt(colsInput && colsInput.value, 10);
+      var hasHeader = !headerInput || headerInput.checked;
+      var totalRows = (isFinite(r) && r > 0 ? r : 0) + (hasHeader ? 1 : 0);
+      var text = docsT("docs-table-dimensions",
+        "Final size: { $rows } rows × { $cols } columns ({ $header } header row)",
+        { rows: totalRows, cols: isFinite(c) && c > 0 ? c : 0, header: hasHeader ? "with" : "without" });
+      if (dimsNode) dimsNode.textContent = text;
+      Array.prototype.forEach.call(dialog ? dialog.querySelectorAll("[data-table-rows][data-table-cols]") : [], function (cell) {
+        var cr = parseInt(cell.getAttribute("data-table-rows"), 10);
+        var cc = parseInt(cell.getAttribute("data-table-cols"), 10);
+        var active = cr <= (isFinite(r) ? r : 0) && cc <= (isFinite(c) ? c : 0);
+        if (active) cell.classList.add("is-active"); else cell.classList.remove("is-active");
+      });
+    }
+    if (rowsInput) rowsInput.addEventListener("input", updateTableDimensions);
+    if (colsInput) colsInput.addEventListener("input", updateTableDimensions);
+    if (headerInput) headerInput.addEventListener("change", updateTableDimensions);
+    if (dialog) {
+      dialog.addEventListener("click", function (event) {
+        var cell = event.target && event.target.closest ? event.target.closest("[data-table-rows][data-table-cols]") : null;
+        if (!cell) return;
+        if (rowsInput) rowsInput.value = cell.getAttribute("data-table-rows");
+        if (colsInput) colsInput.value = cell.getAttribute("data-table-cols");
+        updateTableDimensions();
+      });
+    }
+    updateTableDimensions();
 
     function closeTableDialog() {
       if (typeof document.removeEventListener === "function") {
@@ -220,8 +276,6 @@
     tableDialogActive = closeTableDialog;
     document.getElementById("tbl-cancel").onclick = closeTableDialog;
     document.getElementById("tbl-apply").onclick = function () {
-      var rowsInput = document.getElementById("tbl-rows");
-      var colsInput = document.getElementById("tbl-cols");
       if (!rowsInput || !colsInput) return;
       var result = tableValidation(rowsInput.value, colsInput.value);
       if (result.message) {
@@ -229,8 +283,12 @@
         return;
       }
       setTableError(null);
+      var options = {
+        header: !headerInput || headerInput.checked,
+        blank: !!(blankInput && blankInput.checked)
+      };
       closeTableDialog();
-      insertTable(result.rows, result.cols);
+      insertTable(result.rows, result.cols, options);
     };
     var firstFocus = dialog ? tableDialogFocusables(dialog)[0] : null;
     if (firstFocus && typeof firstFocus.focus === "function") firstFocus.focus();

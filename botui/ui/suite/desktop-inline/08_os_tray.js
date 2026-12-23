@@ -133,13 +133,13 @@
     if (!action || action === "none") return;
     if (action === "hibernate") action = "suspend";  
     if (["suspend", "shutdown"].indexOf(action) < 0) return;
-    var token = localStorage.getItem("gb-access-token") || sessionStorage.getItem("gb-access-token");
     var headers = { "Content-Type": "application/json" };
-    if (token) headers.Authorization = "Bearer " + token;
+    window.GBSecurity?.buildAuthHeaders(headers);
     fetch("/api/system/power", {
       method: "POST", headers: headers, credentials: "same-origin",
+      mode: "same-origin", redirect: "error", cache: "no-store",
       body: JSON.stringify({ action: action })
-    }).catch(function () {   });
+    }).catch(function () {});
   }
 
   function maybeNotifyThresholds(data) {

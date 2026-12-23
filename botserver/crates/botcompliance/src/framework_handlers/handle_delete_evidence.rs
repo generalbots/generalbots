@@ -1,4 +1,5 @@
 use super::*;
+use botsecurity_core::csv::csv_text_field;
 use crate::assurance::{classify_control, AssurancePolicy, EvidenceItem};
 
 /// `DELETE /api/compliance/evidence/:evidence_id`
@@ -83,8 +84,10 @@ pub async fn handle_export_framework_csv(
 
         let mut csv = String::new();
         csv.push_str(&format!(
-            "Compliance Scorecard,{},{},v{}\n",
-            fw.name, fw.framework_key, fw.version
+            "Compliance Scorecard,{},{},{}\n",
+            csv_text_field(&fw.name),
+            csv_text_field(&fw.framework_key),
+            csv_text_field(&format!("v{}", fw.version))
         ));
         csv.push_str("Generated at,");
         csv.push_str(&Utc::now().to_rfc3339());
@@ -122,17 +125,15 @@ pub async fn handle_export_framework_csv(
                 crate::assurance::AssuranceStage::Documented => documented += 1,
                 crate::assurance::AssuranceStage::None => {}
             }
-            let title = c.title.replace([',', '\n'], " ");
-            let category = c.category.clone().unwrap_or_else(String::new).replace(',', " ");
             csv.push_str(&format!(
                 "{},{},{},{},{},{},{},{},{},{},{}\n",
-                c.control_id,
-                title,
-                category,
+                csv_text_field(&c.control_id),
+                csv_text_field(&c.title),
+                csv_text_field(c.category.as_deref().unwrap_or_default()),
                 c.is_mandatory,
                 evs.len(),
                 approved,
-                c.status,
+                csv_text_field(&c.status),
                 assurance.documented,
                 assurance.tested,
                 assurance.operating,
@@ -155,16 +156,11 @@ pub async fn handle_export_framework_csv(
         csv.push_str(&format!("Coverage,{coverage}\n"));
 
         let fname = format!("compliance-{}-{}.csv", fw.framework_key, fw.version);
-        let headers = [
-            (
-                axum::http::header::CONTENT_TYPE,
-                "text/csv; charset=utf-8".to_string(),
-            ),
-            (
-                axum::http::header::CONTENT_DISPOSITION,
-                format!("attachment; filename=\"{fname}\""),
-            ),
-        ];
+        let mut headers = botsecurity_core::content_disposition::private_attachment_headers(&fname);
+        headers.insert(
+            axum::http::header::CONTENT_TYPE,
+            axum::http::HeaderValue::from_static("text/csv; charset=utf-8"),
+        );
 
         Ok::<_, ComplianceError>((
             headers,

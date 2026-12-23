@@ -187,6 +187,17 @@ pub(super) fn plan_to_import_result(
     let mut task_uid_map: HashMap<u32, Uuid> = HashMap::new();
     let mut wbs_levels: Vec<u32> = Vec::new();
 
+    // `Plan::ordered_tasks()` intentionally filters the UID-0 project summary
+    // row out of its result, so account for it before walking the ordered rows
+    // to keep the skipped count and warning explicit.
+    for _ in plan.tasks.iter().filter(|task| task.uid == 0) {
+        stats.tasks_skipped += 1;
+        warnings.push(warning(
+            "MPP_SUMMARY_TASK_UID_ZERO",
+            "Task UID 0 is the project summary row and is represented by the project itself; it was not imported as a work task.",
+        ));
+    }
+
     for (row, source) in ordered.iter().enumerate() {
         let source = *source;
         let name = match source.name.as_deref().map(str::trim) {
@@ -251,14 +262,6 @@ pub(super) fn plan_to_import_result(
         };
 
         let outline_level = source.outline_level.unwrap_or(1).max(1);
-        if source.uid == 0 {
-            stats.tasks_skipped += 1;
-            warnings.push(warning(
-                "MPP_SUMMARY_TASK_UID_ZERO",
-                "Task UID 0 is the project summary row and is represented by the project itself; it was not imported as a work task.",
-            ));
-            continue;
-        }
         if task_uid_map.contains_key(&source.uid) {
             stats.tasks_skipped += 1;
             warnings.push(warning(

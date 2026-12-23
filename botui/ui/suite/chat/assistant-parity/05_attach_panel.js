@@ -56,7 +56,7 @@
       if (window.GBSecurity && typeof window.GBSecurity.getToken === "function") {
         return window.GBSecurity.getToken() || "";
       }
-      return sessionStorage.getItem("gb-access-token") || "";
+      return "";
     } catch (e) {
       return "";
     }

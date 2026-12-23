@@ -308,26 +308,18 @@ function openArtifactPanel(content, sourceEl) {
   });
 
   function saveInternalArtifact(path) {
-    var token = "";
-    try {
-      token =
-        (typeof window.getChatAccessToken === "function" && window.getChatAccessToken()) ||
-        (window.GBSecurity && window.GBSecurity.getToken && window.GBSecurity.getToken()) ||
-        sessionStorage.getItem("gb-access-token") ||
-        "";
-    } catch (e) { window.gbLogError ? gbLogError(e, "saveInternalArtifact") : console.error("saveInternalArtifact", e); }
-    return fetch("/api/files/write", {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        ...(token ? { Authorization: "Bearer " + token } : {}),
-      },
+    var options = {
+      method: "POST", credentials: "same-origin", mode: "same-origin",
+      headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
         path: path,
         content: btoa(unescape(encodeURIComponent(body))),
         scope: "user",
       }),
-    })
+    };
+    var request = window.GBSession?.fetch
+      ? window.GBSession.fetch("/api/files/write", options) : fetch("/api/files/write", options);
+    return request
       .then(function (res) {
         if (!res.ok) return driveWriteFailure(res);
         if (window.GBToasts) {

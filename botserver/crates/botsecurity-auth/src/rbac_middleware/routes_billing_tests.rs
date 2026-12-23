@@ -55,3 +55,64 @@ async fn billing_reads_stay_available_to_tenant_users() {
         );
     }
 }
+
+/// #4233 — the authenticated quote checkout contract must be reachable, while
+/// order confirmation and legacy checkout stay admin-scoped and anonymous
+/// callers remain denied.
+#[tokio::test]
+async fn quote_checkout_routes_are_registered_and_scoped() {
+    let manager = RbacManager::with_defaults();
+    manager.register_routes(build_default_route_permissions()).await;
+    let anonymous = AuthenticatedUser::anonymous();
+    let quote_id = Uuid::new_v4();
+    let get_path = format!("/api/cloud/quotes/{quote_id}");
+    let confirm_path = format!("/api/cloud/quotes/{quote_id}/confirm");
+
+    for path in [
+        "/api/cloud/offers",
+        "/api/cloud/provider/offers",
+        get_path.as_str(),
+    ] {
+        assert!(
+            manager.check_route_access(path, "GET", &user()).await.is_allowed(),
+            "GET {path} must be reachable by an authenticated tenant user"
+        );
+        assert!(
+            !manager.check_route_access(path, "GET", &anonymous).await.is_allowed(),
+            "GET {path} must deny anonymous callers"
+        );
+    }
+
+    assert!(
+        manager
+            .check_route_access("/api/cloud/quotes", "POST", &user())
+            .await
+            .is_allowed(),
+        "authenticated buyers may request a server quote"
+    );
+    assert!(
+        !manager
+            .check_route_access("/api/cloud/quotes", "POST", &anonymous)
+            .await
+            .is_allowed(),
+        "anonymous callers may not create quotes"
+    );
+
+    for path in [confirm_path.as_str(), "/api/cloud/checkout"] {
+        assert!(
+            !manager.check_route_access(path, "POST", &user()).await.is_allowed(),
+            "POST {path} must be denied for a non-admin tenant user"
+        );
+        assert!(
+            manager.check_route_access(path, "POST", &admin()).await.is_allowed(),
+            "POST {path} must stay allowed for an admin"
+        );
+    }
+    assert!(
+        manager
+            .check_route_access("/api/cloud/checkout/success", "GET", &user())
+            .await
+            .is_allowed(),
+        "the verified return page endpoint stays readable for signed-in buyers"
+    );
+}

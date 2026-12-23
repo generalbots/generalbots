@@ -174,7 +174,10 @@
         html += '<th class="db-th-actions">&nbsp;</th>';
         html += '</tr></thead><tbody>';
 
-        if (!rows.length) {
+        if (!rows.length && DB.activeFilter) {
+            var empty = window.gbT ? window.gbT('label-no-results', 'No results found') : 'No results found';
+            html += '<tr><td colspan="' + (DB.columns.length + 3) + '" class="db-empty">' + DB.sanitize(empty) + '</td></tr>';
+        } else if (!rows.length) {
             html += '<tr><td colspan="' + (DB.columns.length + 3) + '" class="db-empty">'
                 + '<div class="db-add-first">'
                 + '<div class="db-empty-icon db-empty-icon-sm">'
@@ -239,11 +242,14 @@
     DB.renderPagination = function () {
         var totalPages = Math.max(1, Math.ceil(DB.totalCount / DB.pageSize));
         var info = document.getElementById('db-page-info');
-        if (info) info.textContent = 'Page ' + (DB.currentPage + 1) + ' of ' + totalPages;
+        // The server counts the whole table before applying its column filter.
+        var lastPage = DB.currentPage >= totalPages - 1 || DB.rows.length < DB.pageSize;
+        var pages = DB.activeFilter ? (lastPage ? DB.currentPage + 1 : '…') : totalPages;
+        if (info) info.textContent = 'Page ' + (DB.currentPage + 1) + ' of ' + pages;
         var prev = document.getElementById('db-prev-page');
         var next = document.getElementById('db-next-page');
         if (prev) prev.disabled = DB.currentPage <= 0;
-        if (next) next.disabled = DB.currentPage >= totalPages - 1;
+        if (next) next.disabled = lastPage;
     };
 
     DB.updateSelectionBar = function () {

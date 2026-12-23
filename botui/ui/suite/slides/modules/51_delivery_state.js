@@ -43,12 +43,22 @@
     if (json) headers["Content-Type"] = "application/json";
     try {
       if (window.GBShared && window.GBShared.auth && typeof window.GBShared.auth.headers === "function") {
-        return window.GBShared.auth.headers(headers);
-      }
-      if (window.GBSidebarConvos && typeof window.GBSidebarConvos.authHeaders === "function") {
-        return Object.assign(headers, window.GBSidebarConvos.authHeaders());
+        headers = window.GBShared.auth.headers(headers) || headers;
+      } else if (window.GBSidebarConvos && typeof window.GBSidebarConvos.authHeaders === "function") {
+        headers = Object.assign(headers, window.GBSidebarConvos.authHeaders());
       }
     } catch (error) { /* fall back to same-origin cookies */ }
+    // #4202 — cookie-only sessions still need the double-submit CSRF token for
+    // Notes writes, matching the other Slides write paths. Never overwrite a
+    // token an auth helper already supplied.
+    if (!headers["X-CSRF-Token"] && !headers["x-csrf-token"]) {
+      try {
+        var cookie = String((window.document && window.document.cookie) ||
+          (typeof document !== "undefined" && document.cookie) || "");
+        var match = cookie.match(/(?:^|;\s*)csrf_token=([^;]+)/);
+        if (match) headers["X-CSRF-Token"] = decodeURIComponent(match[1]);
+      } catch (error) { /* no cookie access */ }
+    }
     return headers;
   };
   D.reducedMotion = function () {

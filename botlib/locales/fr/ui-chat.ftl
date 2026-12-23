@@ -631,3 +631,17 @@ chat-controls-tools-section = Plus d’outils
 # Chat header / app chrome (#3987)
 chat-conversation-untitled = Conversation sans titre
 chat-conversation-active = Conversation active : { $title }
+chat-parity-where-browser = Extension du navigateur · IA gratuite
+chat-parity-sub-browser = Extension du navigateur associée
+chat-parity-browser-title = Extension du navigateur · IA gratuite
+chat-parity-browser-desc = L’extension du navigateur connecte vos fournisseurs gratuits ; les identifiants restent dans le navigateur et les invites ne vont qu’au fournisseur choisi.
+chat-parity-browser-connected = Extension du navigateur connectée.
+chat-parity-browser-unpaired = L’extension du navigateur n’est pas connectée pour ce compte.
+chat-parity-browser-connect = Ouvrir Paramètres → Comptes IA
+chat-parity-browser-no-models = Aucun fournisseur ou modèle activé n’a été annoncé par l’extension du navigateur.
+chat-parity-browser-use = Utiliser dans le chat
+chat-parity-browser-used = Le chat utilise maintenant le modèle de l’extension {model}.
+chat-parity-browser-error = Impossible de vérifier l’extension du navigateur : {error}
+chat-parity-browser-auto = Automatique (l’extension choisit)
+chat-parity-need-browser = L’extension General Bots associée avec un fournisseur activé
+chat-parity-go-browser = Va au fournisseur activé dans l’extension du navigateur

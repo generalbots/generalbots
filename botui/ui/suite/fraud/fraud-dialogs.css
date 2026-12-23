@@ -1,0 +1,84 @@
+[data-gb-app="fraud"] .modal-overlay{
+  position: absolute;
+  visibility: hidden;
+  top: 0; left: 0; right: 0; bottom: 0;
+  padding: 12px;
+  background: var(--id-overlay-heavy);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: var(--z-dropdown);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity var(--id-dur-normal) var(--id-ease);
+}
+[data-gb-app="fraud"] .modal-overlay.active{ visibility: visible; opacity: 1; pointer-events: all; }
+[data-gb-app="fraud"] .modal{
+  background: var(--id-surface-solid);
+  border: 1px solid var(--id-line);
+  border-radius: var(--id-radius-card);
+  width: min(500px, calc(100vw - 24px));
+  width: min(500px, calc(100cqw - 24px));
+  max-width: 100%;
+  max-height: min(100%, calc(100dvh - 24px));
+  overscroll-behavior: contain;
+  overflow-y: auto;
+  box-shadow: var(--id-shadow-float);
+  box-sizing: border-box;
+}
+[data-gb-app="fraud"] .modal-header{
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 16px 20px;
+  border-bottom: 1px solid var(--id-line);
+}
+[data-gb-app="fraud"] .modal-header h3{ font-size: var(--id-text-md); }
+[data-gb-app="fraud"] .modal-close{
+  background: none;
+  border: none;
+  color: var(--id-muted);
+  cursor: pointer;
+  font-size: var(--id-text-xl);
+  line-height: 1;
+}
+[data-gb-app="fraud"] .modal-close:hover{ color: var(--id-ink); }
+[data-gb-app="fraud"] .modal-body{ padding: 20px; }
+[data-gb-app="fraud"] .modal-footer{
+  display: flex;
+  justify-content: flex-end;
+  gap: 10px;
+  padding: 16px 20px;
+  border-top: 1px solid var(--id-line);
+}
+[data-gb-app="fraud"] .form-group{ margin-bottom: 16px; }
+[data-gb-app="fraud"] .form-group label{
+  display: block;
+  font-size: var(--id-text-xs);
+  font-weight: 500;
+  color: var(--id-muted);
+  margin-bottom: 6px;
+}
+[data-gb-app="fraud"] .form-group input,
+[data-gb-app="fraud"] .form-group select{
+  width: 100%;
+  padding: var(--id-space-2) var(--id-space-3);
+  background: var(--gb-field);
+  border: 1px solid var(--id-line);
+  border-radius: var(--id-radius-sm);
+  color: var(--id-ink);
+  font-size: var(--id-text-sm);
+  font-family: var(--id-font-sans);
+  transition: border-color var(--id-dur-fast) var(--id-ease);
+}
+[data-gb-app="fraud"] .form-group input:focus,
+[data-gb-app="fraud"] .form-group select:focus{
+  outline: none;
+  border-color: var(--id-accent);
+  box-shadow: var(--id-focus);
+}
+[data-gb-app="fraud"] .form-row{ display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+
+[data-gb-app="fraud"] .modal :is(button, input, select):focus-visible {
+  box-shadow: var(--id-focus);
+}

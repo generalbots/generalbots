@@ -2,10 +2,15 @@
    Tokens only: identity neutrals, accent for the interactive state. */
 
 .gb-related-host {
+  min-width: 0;
+  max-width: 100%;
   margin-top: var(--id-gutter);
 }
 
 .gb-related {
+  container: related-records / inline-size;
+  min-width: 0;
+  overflow-wrap: anywhere;
   border-top: var(--id-stroke) solid var(--id-line);
   padding-top: var(--id-gutter);
 }
@@ -40,8 +45,15 @@
   gap: var(--id-space-1);
 }
 
+.gb-related-item {
+  min-width: 0;
+  max-width: 100%;
+}
+
 .gb-related-chip,
 .gb-inline-link {
+  box-sizing: border-box;
+  min-width: 0;
   display: inline-flex;
   align-items: center;
   gap: var(--id-space-1);
@@ -96,6 +108,9 @@
 }
 
 .gb-inline-link {
+  white-space: normal;
+  overflow-wrap: anywhere;
+  text-align: start;
   padding: 0 var(--id-space-1);
   border-style: dashed;
   font-family: var(--id-font-mono);
@@ -123,4 +138,32 @@
   font-size: var(--id-text-base);
   font-weight: 500;
   color: var(--id-ink);
+}
+
+@container related-records (max-width: 26rem) {
+  .gb-related-item { flex: 1 1 100%; }
+  .gb-related-chip {
+    width: 100%;
+    min-height: 44px;
+    justify-content: space-between;
+    text-align: start;
+    border-radius: var(--id-radius-control);
+    padding-block: var(--id-space-2);
+  }
+  .gb-related-chip-title {
+    min-width: 0;
+    max-width: none;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+  .gb-related-chip-app {
+    box-sizing: border-box;
+    max-width: 42%;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+}
+
+@media (any-pointer: coarse) {
+  .gb-related-item .gb-related-chip { min-height: 44px; }
 }

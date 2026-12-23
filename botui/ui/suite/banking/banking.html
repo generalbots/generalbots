@@ -1,6 +1,6 @@
 <link rel="stylesheet" href="/suite/css/palette-tokens.css" />
 <link rel="stylesheet" href="/suite/css/entity-chat.css" />
-<link rel="stylesheet" href="/suite/banking/banking.css?v=6">
+<link rel="stylesheet" href="/suite/banking/banking.css?v=7">
 <div class="gb-state gb-state-loading"><span class="gb-state-msg" data-i18n="xrm-loading">Loading…</span></div>
 <div class="gb-state gb-state-error"><span class="gb-state-msg" data-i18n="app-service-unavailable">Service unavailable</span></div>
 <div class="banking-container gb-app" data-gb-app="banking">
@@ -209,10 +209,10 @@
 </div>
 
 <div id="bankingTransferModal" class="banking-modal" style="display:none">
-    <div class="banking-modal-dialog">
+    <div class="banking-modal-dialog" role="dialog" aria-modal="true" aria-labelledby="bankingTransferTitle">
         <header class="banking-modal-header">
             <h2 id="bankingTransferTitle" data-i18n="banking-transfer-title">New PIX transfer</h2>
-            <button onclick="BankingApp.closeTransferModal()">&times;</button>
+            <button type="button" aria-label="Close" data-i18n-aria-label="action-close" onclick="BankingApp.closeTransferModal()">&times;</button>
         </header>
         <div class="banking-modal-body">
             <label>Recipient key type
@@ -245,10 +245,10 @@
 </div>
 
 <div id="bankingAccountModal" class="banking-modal" style="display:none">
-    <div class="banking-modal-dialog">
+    <div class="banking-modal-dialog" role="dialog" aria-modal="true" aria-labelledby="bankingAccountTitle">
         <header class="banking-modal-header">
-            <h2 data-i18n="banking-add-account-title">Add bank account</h2>
-            <button onclick="BankingApp.closeModal('bankingAccountModal')">&times;</button>
+            <h2 id="bankingAccountTitle" data-i18n="banking-add-account-title">Add bank account</h2>
+            <button type="button" aria-label="Close" data-i18n-aria-label="action-close" onclick="BankingApp.closeModal('bankingAccountModal')">&times;</button>
         </header>
         <form class="banking-modal-body" onsubmit="BankingApp.submitAccount(event)">
             <label><span data-i18n="banking-account-bank">Bank
@@ -273,7 +273,7 @@
             <label><span data-i18n="billing-currency">Currency
                 </span><input type="text" id="accountCurrency" value="BRL">
             </label>
-            <div style="display:flex;gap:8px;margin-top:16px">
+            <div class="banking-account-actions">
                 <button type="button" class="btn-secondary" onclick="BankingApp.closeModal('bankingAccountModal')" data-i18n="action-cancel">Cancel</button>
                 <button type="submit" class="btn-primary" data-i18n="banking-account-save">Save account</button>
             </div>

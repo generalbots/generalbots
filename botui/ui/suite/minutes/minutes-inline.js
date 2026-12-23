@@ -11,6 +11,12 @@
     var doc = window.document;
     var SELECTOR = "[data-minutes-inline-form]";
 
+    // Meet and Minutes can load this module into the same desktop document.
+    if (typeof window.minutesInlineSubmit === "function") {
+        scanNotes(doc);
+        return;
+    }
+
     function tr(key, fallback) {
         return window.gbT ? window.gbT(key, fallback) : fallback;
     }
@@ -20,22 +26,10 @@
         return match ? decodeURIComponent(match[1]) : "";
     }
 
-    function accessToken() {
-        var candidates = [];
-        try {
-            if (window.GBSession && typeof window.GBSession.token === "function") {
-                candidates.push(window.GBSession.token());
-            }
-            if (typeof window.getGBAccessToken === "function") {
-                candidates.push(window.getGBAccessToken());
-            }
-            candidates.push(window.localStorage.getItem("gb-ws-token"));
-            candidates.push(window.localStorage.getItem("gb-access-token"));
-        } catch (_) { /* storage can be blocked; the cookie still authenticates */ }
-        for (var i = 0; i < candidates.length; i += 1) {
-            if (candidates[i]) return candidates[i];
-        }
-        return "";
+    function owner() {
+        return JSON.stringify([window.GBSession?.credentialVersion?.(),
+            window.__GB_SESSION__?.user_id, window.__GB_SESSION__?.bot_id,
+            window.GBSessionIsolation?.currentScope?.()]);
     }
 
     function collect(form) {
@@ -86,42 +80,48 @@
         if (!form) return;
         if (event.preventDefault) event.preventDefault();
         var url = endpoint(form);
-        if (!url) return;
+        if (url !== "/api/minutes/forms/document" && url !== "/api/minutes/forms/action") return;
+        var active = owner();
         var button = form.querySelector('button[type="submit"]');
+        if (button && button.disabled) return;
         if (button) button.disabled = true;
         setStatus(form, tr("minutes-inline-saving", "Saving…"), true);
         var headers = { "Content-Type": "application/json" };
-        var token = accessToken();
-        if (token) headers.Authorization = "Bearer " + token;
-        var csrf = csrfToken();
-        if (csrf) headers["X-CSRF-Token"] = csrf;
-        window.fetch(url, {
-            method: "POST",
-            credentials: "same-origin",
-            headers: headers,
+        if (!window.GBSession?.fetch) {
+            var csrf = window.GBSecurity?.getCsrfToken?.() || csrfToken();
+            if (csrf) headers["X-CSRF-Token"] = csrf;
+        }
+        var init = {
+            method: "POST", mode: "same-origin", credentials: "same-origin",
+            cache: "no-store", redirect: "error", headers: headers,
             body: JSON.stringify(collect(form)),
-        })
-            .then(function (response) {
+        };
+        var request = window.GBSession?.fetch ? window.GBSession.fetch(url, init) : window.fetch(url, init);
+        request.then(function (response) {
                 return response.text().then(function (text) {
                     var body = null;
                     try { body = JSON.parse(text); } catch (_) { body = null; }
-                    if (!response.ok) {
+                    if (!response.ok || !body || body.ok !== true) {
                         throw new Error((body && (body.error || body.message))
                             || (text && text.trim().slice(0, 160))
                             || ("HTTP " + response.status));
                     }
-                    return body || {};
+                    return body;
                 });
             })
             .then(function () {
+                if (active !== owner() || form.isConnected === false) return;
                 setStatus(form, tr("minutes-inline-saved", "Saved."), true);
                 if (typeof form.reset === "function") form.reset();
                 refresh(form);
             })
             .catch(function (error) {
-                if (button) button.disabled = false;
+                if (active !== owner() || form.isConnected === false) return;
                 setStatus(form, tr("minutes-inline-error", "Could not save. Try again."), false);
                 if (window.console && window.console.error) window.console.error(error);
+            })
+            .finally(function () {
+                if (button) button.disabled = false;
             });
     }
 
@@ -130,12 +130,10 @@
 
     // ---- #3537 live notes, selection conversion and private Chat handoff ----
     function notesKey(id) {
-        var user = "";
-        try {
-            if (window.__GB_SESSION__ && window.__GB_SESSION__.user_id) user = String(window.__GB_SESSION__.user_id);
-            else if (window.GBSession && typeof window.GBSession.token === "function") user = String(window.GBSession.token()).slice(-12);
-        } catch (_) { user = ""; }
-        return "gb-minutes-draft:" + (user || "anon") + ":" + id;
+        var scope = window.GBSessionIsolation?.currentScope?.();
+        var user = window.__GB_SESSION__?.user_id;
+        if (!scope || !user || !id) return "";
+        return "gb-minutes-draft:" + JSON.stringify([scope, user, window.__GB_SESSION__?.bot_id, id]);
     }
 
     function notesStatus(root, text) {
@@ -149,19 +147,35 @@
         var id = box.getAttribute("data-meeting-id") || "";
         var text = box.querySelector("[data-minutes-notes-text]");
         if (!text) return;
-        try {
-            text.value = window.localStorage.getItem(notesKey(id)) || "";
-        } catch (_) { /* storage disabled */ }
+        var key = notesKey(id);
+        var active = owner();
+        var store = window.GBOfflineDraft;
+        box.__minutesOwner = active;
+        var draft = key && store?.load(key);
+        if (draft && typeof draft.c === "string") text.value = draft.c;
         text.addEventListener("input", function () {
-            try {
-                window.localStorage.setItem(notesKey(id), text.value);
+            if (active !== owner() || box.__minutesOwner !== active) return;
+            if (key && store?.save(key, text.value)) {
                 notesStatus(box, tr("minutes-notes-saved", "Draft saved on this device."));
-            } catch (_) {
+            } else {
                 notesStatus(box, tr("minutes-notes-storage",
                     "Could not save the draft on this device."));
             }
         });
     }
+
+    function forgetNotes() {
+        doc.querySelectorAll("[data-minutes-notes]").forEach(function (box) {
+            box.__minutesOwner = null;
+            delete box.__minutesUndo;
+            var text = box.querySelector("[data-minutes-notes-text]");
+            if (text) text.value = "";
+            notesStatus(box, "");
+        });
+        doc.querySelectorAll(SELECTOR).forEach(function (form) { form.reset(); });
+    }
+    window.addEventListener?.("gb:session:cleared", forgetNotes);
+    window.addEventListener?.("gb:auth:logout", forgetNotes);
 
     function scanNotes(root) {
         var scope = root || doc;
@@ -323,6 +337,7 @@
                 "The decision form is not available here."));
             return;
         }
+        var active = owner();
         var before = readDraft(form, kind);
         if (!hasMeaningfulEdits(form, before, kind)) {
             delete box.__minutesUndo;
@@ -336,6 +351,9 @@
                 "Draft kept. The selection was not applied."));
         };
         var replaceDraft = function () {
+            if (active !== owner() || box.__minutesOwner !== active || !box.isConnected ||
+                selectedLine(box) !== line || !meeting.contains(form) ||
+                JSON.stringify(readDraft(form, kind)) !== JSON.stringify(before)) return;
             box.__minutesUndo = { form: form, kind: kind, draft: before };
             applyConversion(box, kind, form, line, true);
         };
@@ -358,6 +376,7 @@
                 "Chat is not available here. Open Chat from the desktop to draft follow-ups."));
             return;
         }
+        var active = owner();
         var excerpt = line.length > 400 ? line.slice(0, 400) + "…" : line;
         window.GBEntityChat.open({
             app: "minutes",
@@ -366,7 +385,8 @@
                 "Draft follow-up actions from this selected portion of the minutes. Require my approval before creating any task or sending anything."),
             context: { label: tr("minutes-followups-context", "Minutes selection: {text}", { text: excerpt }) },
             resolve: function () {
-                return { allowed: Boolean(box.isConnected && selectedLine(box) === line) };
+                return { allowed: Boolean(active === owner() && box.__minutesOwner === active &&
+                    box.isConnected && selectedLine(box) === line) };
             }
         });
     }

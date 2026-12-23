@@ -32,6 +32,17 @@
   function composer() {
     return document.getElementById("messageInput");
   }
+  function chatRoot() {
+    return document.getElementById("window-body-chat") ||
+      document.getElementById("chat-app") || null;
+  }
+  function handoffReady() {
+    var root = chatRoot();
+    var input = composer();
+    return !!(STATE.bound && input && input.isConnected !== false &&
+      root && root.dataset && root.dataset.gbChatAskReady === "1" &&
+      root.dataset.gbChatSessionReady === "1");
+  }
   function footer() {
     var input = composer();
     var form = document.getElementById("chatForm");
@@ -376,12 +387,15 @@
   }
   function boot() {
     if (!composer()) return false;
+    var root = chatRoot();
+    if (root && root.dataset) root.dataset.gbChatAskReady = "1";
     bindComposerQuestion();
     bindQa();
     consumeStoredHandoff();
     if (!STATE.bound) {
       STATE.bound = true;
       window.addEventListener("gb:entity-chat-handoff", function (event) {
+        if (window.GBChatAskAbout !== API) return;
         if (event && event.detail && !STATE.applying) consumePayload(event.detail);
       });
       document.addEventListener("gb:deep-link", function (event) {
@@ -422,7 +436,16 @@
     return snapshot;
   }
 
-  window.GBChatAskAbout = {
+  function acceptHandoff(payload, options) {
+    // #4343 — Chat can be closed when another app hands off a review draft.
+    // EntityChat waits for both the composer boot marker and the verified
+    // session marker before calling this, so the draft is applied once to the
+    // reopened Chat instead of an old/removed composer.
+    if (!handoffReady()) return false;
+    consumePayload(payload, options);
+    return true;
+  }
+  var API = {
     askAbout: askAbout,
     replyTo: replyTo,
     jumpBack: jumpBack,
@@ -430,9 +453,12 @@
     removeNotes: removeNotes,
     insertQuestion: insertQuestion,
     consumeStoredHandoff: consumeStoredHandoff,
+    acceptHandoff: acceptHandoff,
+    isReady: handoffReady,
     review: review,
     boot: boot
   };
+  window.GBChatAskAbout = API;
 
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", boot);
   else boot();

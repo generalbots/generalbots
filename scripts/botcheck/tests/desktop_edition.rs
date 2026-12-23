@@ -492,6 +492,10 @@ fn linux_install_tracks_owned_artifacts_and_uninstall_cleans_only_owned() {
     assert!(install.contains("artifacts.$$"), "installer must stage the manifest atomically");
     assert!(install.contains("--artifacts-only"), "upgrade must clean stale owned entries");
     assert!(install.contains("missing route for $app_id"));
+    assert!(
+        install.contains("route_file=\"${route%%[?#]*}\""),
+        "installer must strip query strings/fragments before checking an app route file"
+    );
 
     let uninstall = read(&root, "desktop/linux/uninstall.sh");
     for needle in [
@@ -524,4 +528,8 @@ fn linux_install_tracks_owned_artifacts_and_uninstall_cleans_only_owned() {
     ] {
         assert_contains(&package, needle, "Linux packager");
     }
+    assert!(
+        package.contains("app_file=\"${app_route%%[?#]*}\""),
+        "packager must strip query strings/fragments before checking an app route file"
+    );
 }

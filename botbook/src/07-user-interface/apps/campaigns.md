@@ -380,6 +380,14 @@ Campaign execution is a real backend flow (not a stub). When you trigger a send 
 A send with no resolvable recipients returns an explicit client error rather
 than a not-implemented response.
 
+## EML Archive
+
+Each campaign row can store the complete RFC 5322/MIME EML snapshot in
+`marketing_campaigns.email_eml` (open IETF format, not MSG). The snapshot
+embeds remote images as `cid:` parts so the archived message stays
+self-contained. Campaign Studio exposes a **Download EML** action on email
+rows, served by `GET /api/xrm/campaigns/:id/eml` as an `.eml` attachment.
+
 ## Campaign via Chat
 
 The `drive.archive` command keeps the drive inbox tidy by moving invoice-like

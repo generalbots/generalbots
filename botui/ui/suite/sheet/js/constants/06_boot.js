@@ -562,6 +562,13 @@
           if (D.createVirtualGrid) {
             grid = D.createVirtualGrid();
             if (inst) { inst.grid = grid; grid.instance = inst; }
+            else if (D) {
+              // Direct /suite/sheet/sheet.html navigation has no window-body
+              // wrapper, so no instance existed. Keep the booted grid reachable
+              // as the active grid for range selection, charts and pivots.
+              D.virtualGrid = grid;
+              window.SheetVirtualGrid = grid;
+            }
           }
         }
         if (inst) {

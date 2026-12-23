@@ -36,6 +36,11 @@ pub fn ensure_schema_sync() -> Result<(), (StatusCode, String)> {
         "ALTER TABLE hr_attendance ADD COLUMN IF NOT EXISTS branch_id UUID NOT NULL DEFAULT '00000000-0000-0000-0000-000000000000'",
         "ALTER TABLE hr_review_cycles ADD COLUMN IF NOT EXISTS branch_id UUID NOT NULL DEFAULT '00000000-0000-0000-0000-000000000000'",
         "ALTER TABLE hr_employees ADD COLUMN IF NOT EXISTS updated_at TIMESTAMPTZ",
+        "ALTER TABLE hr_employees
+            ADD COLUMN IF NOT EXISTS location TEXT NOT NULL DEFAULT '',
+            ADD COLUMN IF NOT EXISTS manager TEXT NOT NULL DEFAULT '',
+            ADD COLUMN IF NOT EXISTS employment_type TEXT NOT NULL DEFAULT '',
+            ADD COLUMN IF NOT EXISTS salary NUMERIC(14,2) CHECK (salary >= 0)",
         "ALTER TABLE hr_recruitment ADD COLUMN IF NOT EXISTS updated_at TIMESTAMPTZ",
         // #4442 — explicit publication fields. Existing vacancies stay private
         // until an authorized HR user publishes them.

@@ -7,7 +7,15 @@
 
   var DAY_MS = 24 * 60 * 60 * 1000;
   var HORIZON_DAYS = 30;
-  var STORE_KEY = "vault.reviewPlans.v1";
+  // v1 mixed reviewers in one browser key. Its records have no authenticated owner.
+  function storageKey() {
+    var session = window.__GB_SESSION__;
+    var isolation = window.GBSessionIsolation;
+    var scope = isolation?.currentScope?.();
+    if (state().locked || !session?.is_authenticated || !session.user_id || !scope ||
+        isolation.userIdOf(scope) !== String(session.user_id)) return "";
+    return "vault.reviewPlans.v2:" + JSON.stringify([session.user_id, session.bot_id, scope]);
+  }
 
   function state() {
     return Vault.state || (Vault.state = {});
@@ -16,7 +24,9 @@
   var store = {
     load: function () {
       try {
-        var raw = window.localStorage ? window.localStorage.getItem(STORE_KEY) : null;
+        var key = storageKey();
+        if (!key) return {};
+        var raw = window.localStorage?.getItem(key);
         var parsed = raw ? JSON.parse(raw) : {};
         return parsed && typeof parsed === "object" ? parsed : {};
       } catch (ignore) {
@@ -24,14 +34,18 @@
       }
     },
     save: function (all) {
-      if (!window.localStorage) throw new Error("review_store_unavailable");
-      window.localStorage.setItem(STORE_KEY, JSON.stringify(all));
+      var key = storageKey();
+      if (!key || key !== state().reviewOwner || !window.localStorage) throw new Error("review_store_unavailable");
+      window.localStorage.setItem(key, JSON.stringify(all));
     }
   };
 
   function plans() {
     var current = state();
-    if (!current.reviewPlans || typeof current.reviewPlans !== "object") {
+    var key = storageKey();
+    if (key !== current.reviewOwner || !current.reviewPlans || typeof current.reviewPlans !== "object") {
+      current.reviewOwner = key;
+      current.reviewPending = null;
       current.reviewPlans = store.load();
     }
     return current.reviewPlans;
@@ -122,7 +136,7 @@
     weekStart: weekStart,
     formatDay: formatDay,
     keyOf: function (workspace, recordId, cycleId) {
-      return [workspace, recordId, cycleId].join("/");
+      return JSON.stringify([workspace, String(recordId), cycleId]);
     },
     bucket: function (row, today) {
       if (!row) return "unscheduled";
@@ -153,7 +167,7 @@
           // The display label is the only record text a reviewer needs; notes,
           // URLs, usernames and secret values never enter a plan or an agenda.
           label: String(item.name || ""),
-          owner: String(item.owner_username || (plan && plan.owner) || ""),
+          owner: String(item.owner_username || ""),
           dueDate: plan && plan.dueDate ? String(plan.dueDate) : seededDue(item),
           expiry: item.expires_at ? String(item.expires_at) : "",
           status: plan && plan.status === "completed" ? "completed" : "open",
@@ -169,7 +183,7 @@
       return Vault.reviewPlanner.rows(state().items || [], localDay(new Date())).map[key] || null;
     },
     workspacesOf: function (rows) {
-      var found = {};
+      var found = Object.create(null);
       var list = [];
       (rows || []).forEach(function (row) {
         if (!found[row.workspace]) {
@@ -184,7 +198,7 @@
 
   function boot() {
     var current = state();
-    current.reviewPlans = store.load();
+    plans();
     if (!current.reviewView) {
       current.reviewView = { open: false, workspace: "", groupBy: "owner", byWorkspace: {} };
     }

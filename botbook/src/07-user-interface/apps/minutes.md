@@ -54,7 +54,8 @@ translated text.
 | Auto-Generated | AI summarizes key points and decisions |
 | Action Items | Extracts tasks and assignments |
 | Inline capture | Records a decision and assigns a follow-up (owner, due date) inside Meet's meeting details |
-| Draft protection | Converting a selected note keeps an unfinished follow-up or decision draft unless the facilitator confirms replacement; undo restores the previous values |
+| Live notes | The device saves drafts for the signed-in workspace, bot and meeting. Drafts expire after seven days by default. Older notes without a verified workspace stay out of the editor. |
+| Draft protection | Converting a selection asks before replacing unfinished work. Undo restores the previous values. |
 | Templates | Customizable minute templates |
 | Export | PDF, DOCX, and plain text formats |
 

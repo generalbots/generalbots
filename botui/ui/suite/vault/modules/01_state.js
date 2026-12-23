@@ -4,17 +4,24 @@
   var Vault = (window.Vault = window.Vault || {});
 
   Vault.apiBase = "/api/vault";
-  Vault.state = {
-    items: [],
-    selectedId: null,
-    revealed: null,
-    stepUp: null,
-    loading: false,
-    hideTimer: null,
-    revealGeneration: 0,
-    triageFilter: "",
-    pendingUpdate: null
+  Vault.state?.requests?.abort();
+  Vault.state?.passwordPrompt?.abort();
+  if (Vault.state?.hideTimer) clearTimeout(Vault.state.hideTimer);
+  Vault.emptyState = function () {
+    return {
+      requests: typeof AbortController === "function" ? new AbortController() : null,
+      items: [],
+      selectedId: null,
+      revealed: null,
+      stepUp: null,
+      loading: false,
+      hideTimer: null,
+      revealGeneration: 0,
+      triageFilter: "",
+      pendingUpdate: null
+    };
   };
+  Vault.state = Vault.emptyState();
 
   Vault.t = function (key, fallback, params) {
     try {
@@ -53,7 +60,24 @@
     return meta && meta.content ? String(meta.content) : "";
   };
 
+  Vault.sessionKey = function () {
+    var user = window.__GB_SESSION__;
+    return JSON.stringify([window.GBSession?.credentialVersion?.(), user?.user_id, user?.bot_id,
+      window.GBSessionIsolation?.currentScope?.()]);
+  };
+
   Vault.fetchJson = async function (url, options) {
+    var target = new URL(url, window.location.origin);
+    if (target.origin !== window.location.origin || target.username || target.password ||
+        !target.pathname.startsWith("/api/vault/")) throw new Error("Invalid Vault request");
+    var owner = Vault.sessionKey();
+    var state = Vault.state;
+    function checkOwner() {
+      if (state.locked || state !== Vault.state || owner !== Vault.sessionKey()) {
+        throw new DOMException("Session changed", "AbortError");
+      }
+    }
+    checkOwner();
     var config = options || {};
     var method = String(config.method || "GET").toUpperCase();
     var headers = Object.assign({ "Accept": "application/json" }, config.headers || {});
@@ -70,16 +94,21 @@
     var sender = window.GBSession && typeof window.GBSession.fetch === "function"
       ? window.GBSession.fetch.bind(window.GBSession)
       : window.fetch.bind(window);
-    var response = await sender(url, {
+    var response = await sender(target.href, {
+      cache: "no-store", mode: "same-origin", redirect: "error",
+      signal: state.requests?.signal,
       method: method,
       credentials: "same-origin",
       headers: headers,
       body: config.body === undefined ? undefined : JSON.stringify(config.body)
     });
+    checkOwner();
     var payload = null;
     try { payload = await response.json(); } catch (ignore) { payload = null; }
+    checkOwner();
     if (!response.ok) {
-      var failure = new Error((payload && (payload.message || payload.error)) || ("HTTP " + response.status));
+      if (response.status === 401 || response.status === 403) state.stepUp = null;
+      var failure = new Error("HTTP " + response.status);
       failure.status = response.status;
       failure.code = payload && payload.code ? payload.code : "";
       throw failure;
@@ -159,16 +188,9 @@
   };
 
   Vault.isAdmin = function () {
-    try {
-      // Cookie-only sessions never write management_is_admin, so read the
-      // role the server resolved instead of trusting a browser flag.
-      var session = window.__GB_SESSION__;
-      var role = session && session.role ? String(session.role).toLowerCase() : "";
-      if (role) return role === "admin" || role === "owner" || role === "superadmin";
-      return localStorage.getItem("management_is_admin") === "true";
-    } catch (ignore) {
-      return false;
-    }
+    var session = window.__GB_SESSION__;
+    if (!session || session.is_authenticated !== true) return false;
+    return ["admin", "owner", "superadmin"].includes(String(session.role || "").toLowerCase());
   };
 
   Vault.formatDate = function (value) {
@@ -225,6 +247,7 @@
     // Invalidate any reveal request still in flight so a late response cannot
     // re-render the secret after the drawer was closed or minimized.
     Vault.state.revealGeneration = (Vault.state.revealGeneration || 0) + 1;
+    Vault.state.passwordPrompt?.abort();
     Vault.state.revealed = null;
     if (Vault.state.hideTimer) {
       clearTimeout(Vault.state.hideTimer);

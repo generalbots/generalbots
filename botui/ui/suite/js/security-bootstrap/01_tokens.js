@@ -33,6 +33,8 @@
   };
 
   N.AUTH_KEYS = AUTH_KEYS;
+  // Never let a response from an earlier login restore or clear its successor.
+  S._credentialVersion = 0;
 
   var GBSecurity = (N.GBSecurity = {});
   Object.assign(GBSecurity, {
@@ -44,6 +46,7 @@
     // module that reads them on its own is an independent credential source
     // again (see issue_3670_transport_offline.js).
     getToken: function () {
+      if (S._tokenExpires && Date.now() >= S._tokenExpires) return null;
       if (S._accessToken) return S._accessToken;
       return N.tokenStorage ? N.tokenStorage.readAccessToken() : null;
     },
@@ -53,7 +56,7 @@
     },
 
     getRefreshToken: function () {
-      return S._refreshToken || sessionStorage.getItem(AUTH_KEYS.REFRESH_TOKEN) || null;
+      return S._refreshToken || (N.tokenStorage && N.tokenStorage.readRefreshToken()) || null;
     },
 
     isAuthenticated: function () {
@@ -72,7 +75,9 @@
       // rotates the pair independently. The token format carries its issue
       // timestamp, so pick the newest one instead of whichever cookie the
       // browser happens to list first.
-      var cookies = document.cookie.split(';');
+      var cookies;
+      try { cookies = document.cookie.split(';'); }
+      catch (e) { return null; }
       var best = null;
       var bestIssued = -1;
       for (var i = 0; i < cookies.length; i++) {
@@ -91,6 +96,7 @@
     },
 
     setTokens: function (accessToken, refreshToken, expiresIn, persistent) {
+      S._credentialVersion++;
       S._accessToken = accessToken || null;
       S._refreshToken = refreshToken || null;
       if (expiresIn) {
@@ -98,35 +104,32 @@
       } else {
         S._tokenExpires = null;
       }
-      if (accessToken) {
-        sessionStorage.setItem(AUTH_KEYS.ACCESS_TOKEN, accessToken);
-      } else {
-        sessionStorage.removeItem(AUTH_KEYS.ACCESS_TOKEN);
-      }
-      if (refreshToken) {
-        sessionStorage.setItem(AUTH_KEYS.REFRESH_TOKEN, refreshToken);
-      } else {
-        sessionStorage.removeItem(AUTH_KEYS.REFRESH_TOKEN);
-      }
-      if (persistent) {
-        sessionStorage.setItem("gb-persistent", "1");
-      } else {
-        sessionStorage.removeItem("gb-persistent");
-      }
+      // Persistent login is owned by the server's HttpOnly cookie. Never
+      // write a newly issued credential to a browser-readable store.
+      if (N.tokenStorage) N.tokenStorage.clearReadable();
+      try {
+        if (persistent) sessionStorage.setItem("gb-persistent", "1");
+        else sessionStorage.removeItem("gb-persistent");
+      } catch (e) { /* storage is optional */ }
     },
 
     refreshTokenFromStorage: async function () {
-      var refreshToken = S._refreshToken || sessionStorage.getItem(AUTH_KEYS.REFRESH_TOKEN);
+      var version = S._credentialVersion;
+      var refreshToken = this.getRefreshToken();
       if (!refreshToken) {
         gbLog.debug("[GBSecurity] No refresh token found, skipping refresh");
         return false;
       }
       try {
         var response = await fetch("/api/auth/refresh", {
+          credentials: "same-origin",
+          mode: "same-origin",
+          redirect: "error",
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ refresh_token: refreshToken }),
         });
+        if (version !== S._credentialVersion) return false;
         if (!response.ok) {
           console.warn("[GBSecurity] Token refresh failed:", response.status);
           if (response.status === 401) {
@@ -135,6 +138,7 @@
           return false;
         }
         var data = await response.json();
+        if (version !== S._credentialVersion) return false;
         if (data.access_token) {
           this.setTokens(
             data.access_token,
@@ -148,12 +152,14 @@
         console.warn("[GBSecurity] Refresh response missing access_token");
         return false;
       } catch (e) {
-        console.warn("[GBSecurity] Token refresh error:", e);
+        console.warn("[GBSecurity] Token refresh failed");
         return false;
       }
     },
 
     clearTokens: function () {
+      S._credentialVersion++;
+      if (N.tokenStorage) N.tokenStorage.clearReadable();
       S._accessToken = null;
       S._refreshToken = null;
       S._tokenExpires = null;
@@ -164,31 +170,24 @@
         N.GBSession._probe = null;
         N.GBSession._probeBot = "";
       }
-      try {
-        window.__GB_COOKIE_SESSION__ = false;
-        window.__GB_SESSION__ = null;
-        window.dispatchEvent(new CustomEvent("gb:session:cleared"));
-      } catch (e) { /* no window in a non-browser harness */ }
-      Object.keys(AUTH_KEYS).forEach(function (key) {
-        sessionStorage.removeItem(AUTH_KEYS[key]);
-        // #3572 — a legacy profile may still hold the token in localStorage;
-        // clearing only sessionStorage left it readable after logout.
-        localStorage.removeItem(AUTH_KEYS[key]);
-      });
+      window.__GB_COOKIE_SESSION__ = false;
+      window.__GB_SESSION__ = null;
+      if (N.tokenStorage) {
+        [AUTH_KEYS.USER_DATA, "gb-persistent", "management_email",
+          "management_name", "management_is_admin"].forEach(N.tokenStorage.clearKey);
+      }
       if (window.GBSessionIsolation && typeof window.GBSessionIsolation.clearAll === "function") {
         window.GBSessionIsolation.clearAll();
       }
-      sessionStorage.removeItem("gb-persistent");
-      localStorage.removeItem("management_token");
-      localStorage.removeItem("management_email");
-      localStorage.removeItem("management_name");
-      localStorage.removeItem("management_is_admin");
-      var i = 0, keys = [];
-      for (i = 0; i < localStorage.length; i++) {
-        var k = localStorage.key(i);
-        if (k && k.indexOf("gb_chat_") === 0) keys.push(k);
-      }
-      keys.forEach(function (k) { localStorage.removeItem(k); });
+      try {
+        for (var i = localStorage.length - 1; i >= 0; i--) {
+          var key = localStorage.key(i);
+          if (key && key.indexOf("gb_chat_") === 0) localStorage.removeItem(key);
+        }
+      } catch (e) { /* blocked storage */ }
+      try {
+        window.dispatchEvent(new CustomEvent("gb:session:cleared"));
+      } catch (e) { /* no CustomEvent in a non-browser harness */ }
     },
 
     buildAuthHeaders: function (existingHeaders) {
@@ -256,15 +255,17 @@
     isSameOrigin: function (url) {
       if (typeof url !== "string" || url.length === 0) return false;
       try {
-        return new URL(url, window.location.href).origin === window.location.origin;
+        var parsed = new URL(url, document.baseURI || window.location.href);
+        return parsed.origin === window.location.origin && !parsed.username && !parsed.password;
       } catch (e) {
         return false;
       }
     },
 
     handleUnauthorized: function (url) {
-      if (window.__BOT_IS_PUBLIC__) return;
-      console.warn("[GBSecurity] Unauthorized response from:", url);
+      if (window.__BOT_IS_PUBLIC__ || !this.isSameOrigin(url)) return;
+      url = new URL(url, document.baseURI || window.location.href).pathname;
+      console.warn("[GBSecurity] Unauthorized response");
 
       var hasCookieSession =
         N.GBSession &&
@@ -287,7 +288,7 @@
           /\/api\/product/.test(url) ||
           /\/api\/bot\/public/.test(url))
       ) {
-        gbLog.debug("[GBSecurity] Skipping 401 redirect for cosmetic endpoint:", url);
+        gbLog.debug("[GBSecurity] Skipping 401 redirect for cosmetic endpoint");
         return;
       }
 
@@ -312,6 +313,10 @@
     ready: null,
     _probe: null,
     _probeBot: "",
+
+    credentialVersion: function () {
+      return S._credentialVersion;
+    },
 
     botName: function () {
       try {
@@ -338,7 +343,7 @@
       this._probeBot = bot;
       var pending = fetch(
         "/api/auth?bot_name=" + encodeURIComponent(bot),
-        { credentials: "same-origin" },
+        { credentials: "same-origin", mode: "same-origin", cache: "no-store", redirect: "error" },
       )
         .then(function (response) {
           return response.ok ? response.json() : null;
@@ -436,9 +441,25 @@
 
     fetch: function (input, init) {
       var self = this;
+      var version = S._credentialVersion;
+      var userId = this.isAuthenticated() && this.auth.user_id;
+      var botId = this.auth?.bot_id;
+      var botName = this._probeBot;
+      var request = typeof Request !== "undefined" && input instanceof Request;
+      try {
+        var url = new URL(request ? input.url : input, document.baseURI || window.location.href);
+        if (url.origin !== window.location.origin || url.username || url.password) {
+          return Promise.reject(new TypeError("Expected a same-origin session request"));
+        }
+        // Resolve relative URLs once, including across an asynchronous retry.
+        if (!request) input = url.href;
+      } catch (e) {
+        return Promise.reject(new TypeError("Invalid session request URL"));
+      }
       var options = Object.assign({}, init || {});
       options.credentials = "same-origin";
-      var headers = new Headers(options.headers || {});
+      options.mode = "same-origin";
+      var headers = new Headers(options.headers || (request ? input.headers : {}));
       var token = this.token();
       if (token && !headers.has("Authorization")) {
         headers.set("Authorization", "Bearer " + token);
@@ -451,13 +472,25 @@
       }
       options.headers = headers;
       return window.fetch(input, options).then(function (response) {
-        if (response.status !== 401) return response;
-        return self.probe(null, true).then(function () {
+        // Fetch consumes a Request body or an explicit ReadableStream once.
+        if (version !== S._credentialVersion || response.status !== 401 ||
+            (request && input.bodyUsed) ||
+            (options.body && typeof options.body.getReader === "function")) return response;
+        // Another tab can replace an HttpOnly cookie without touching our
+        // in-memory version. Do not replay an old action under its new owner.
+        if (!userId || self._probeBot !== botName || self.auth?.user_id !== userId) return response;
+        return self.probe(botName, true).then(function (auth) {
+          if (version !== S._credentialVersion || !self.isAuthenticated() ||
+              auth?.user_id !== userId || auth.bot_id !== botId ||
+              self._probeBot !== botName || self.auth !== auth) return response;
           var retry = Object.assign({}, options);
           var retryHeaders = new Headers(headers);
           var fresh = self.token();
           if (fresh) retryHeaders.set("Authorization", "Bearer " + fresh);
           else retryHeaders.delete("Authorization");
+          var freshCsrf = GBSecurity.getCsrfToken();
+          if (freshCsrf) retryHeaders.set("X-CSRF-Token", freshCsrf);
+          else retryHeaders.delete("X-CSRF-Token");
           retry.headers = retryHeaders;
           retry.credentials = "same-origin";
           return window.fetch(input, retry);

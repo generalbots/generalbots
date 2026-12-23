@@ -23,6 +23,7 @@
   var panel = null;
   var input = null;
   var timer = null;
+  var requestId = 0;
 
   var APP_LABELS = {
     people: "People",
@@ -87,7 +88,15 @@
   function identityKey() {
     var session = window.GBSession || {};
     var user = session.user || {};
-    return String(user.organizationId || user.org_id || window.__GB_ORGANIZATION_ID__ || "");
+    var auth = session.auth || {};
+    var active = window.__GB_SESSION__ || {};
+    return JSON.stringify([
+      active.user_id || auth.user_id || user.user_id || user.id || "",
+      auth.organization_id || user.organizationId || user.org_id || window.__GB_ORGANIZATION_ID__ || "",
+      auth.workspace_id || active.workspace_id || "",
+      auth.branch_id || active.branch_id || "",
+      active.bot_id || auth.bot_id || active.bot_name || ""
+    ]);
   }
 
   function appLabel(app) {
@@ -129,6 +138,9 @@
 
   /** Explicit dismissal: clears the query, the filter and the result set. */
   function dismiss() {
+    requestId++;
+    state.status = "";
+    state.openedId = null;
     clearTimeout(timer);
     timer = null;
     state.query = "";
@@ -317,13 +329,18 @@
 
   function doSearch(query) {
     state.query = query;
-    var headers = {};
-    var token = window.GBAuthGuard && window.GBAuthGuard.getToken
-      ? window.GBAuthGuard.getToken()
-      : (window.localStorage ? window.localStorage.getItem("gb-access-token") : null);
-    if (token) headers.Authorization = "Bearer " + token;
-    fetch("/api/ui/search?q=" + encodeURIComponent(query), { headers: headers })
+    var scope = identityKey();
+    var id = ++requestId;
+    state.identity = scope;
+    function isCurrent() {
+      return id === requestId && state.query === query && scope === identityKey();
+    }
+    var options = { credentials: "same-origin", mode: "same-origin", cache: "no-store" };
+    var fetch = window.GBSession && typeof window.GBSession.fetch === "function"
+      ? window.GBSession.fetch.bind(window.GBSession) : window.fetch.bind(window);
+    fetch("/api/ui/search?q=" + encodeURIComponent(query), options)
       .then(function (r) {
+        if (!isCurrent()) return null;
         if (r.status === 401) {
           state.results = [];
           state.status = t("search-sign-in", "Sign in to search across apps");
@@ -340,8 +357,7 @@
       })
       .then(function (data) {
         if (!data) return;
-        if (state.query !== query) return;
-        state.identity = identityKey();
+        if (!isCurrent()) return;
         var rows = (data && Array.isArray(data.results)) ? data.results : [];
         state.results = rows.filter(function (row) { return row && row.app && row.title; });
         state.status = "";
@@ -355,6 +371,7 @@
         }
       })
       .catch(function () {
+        if (!isCurrent()) return;
         state.status = t("search-unavailable", "Search service unavailable");
         renderResults();
       });
@@ -363,10 +380,12 @@
   function ensureIdentity() {
     var current = identityKey();
     if (state.identity != null && current !== state.identity) dismiss();
+    state.identity = current;
     return current;
   }
 
   function onInput() {
+    requestId++;
     var q = (input.value || "").trim();
     clearTimeout(timer);
     if (q.length < MIN_QUERY_LEN) {
@@ -441,6 +460,8 @@
     });
   }
 
+  window.addEventListener("gb:session:cleared", dismiss);
+  window.addEventListener("gb:session:ready", ensureIdentity);
   window.GBUniversalSearch = {
     mount: mount,
     close: dismiss,

@@ -119,7 +119,8 @@
 
         async function saveToDrive() {
             const basCode = generateBasCode();
-            const { bucket, path } = GBDesignerState.driveSource;
+            const source = GBDesignerState.driveSource;
+            const { bucket, path } = source;
 
             try {
                 const response = await fetch('/api/files/write', {
@@ -128,6 +129,7 @@
                     body: JSON.stringify({ bucket, path, content: basCode })
                 });
 
+                if (GBDesignerState.driveSource !== source) return;
                 if (response.ok) {
                     const statusEl = document.querySelector('.status-item span');
                     if (statusEl) {
@@ -138,6 +140,7 @@
                     GBModal.alert(`Save failed: ${err.error || 'Unknown error'}`);
                 }
             } catch (e) {
+                if (GBDesignerState.driveSource !== source) return;
                 GBModal.alert(`Save failed: ${e.message}`);
             }
         }
@@ -289,11 +292,19 @@
             GBDesignerState.nodes.clear();
             GBDesignerState.connections = [];
             GBDesignerState.selectedNode = null;
+            GBDesignerState.selectedConnection = null;
+            if (GBDesignerState.selectedNodes) GBDesignerState.selectedNodes.clear();
+            GBDesignerState.driveSource = null;
             GBDesignerState.history = [];
             GBDesignerState.historyIndex = -1;
             GBDesignerState.nextNodeId = 1;
             document.getElementById('current-filename').value = '';
+            document.getElementById('selected-file').value = '';
+            const editText = document.getElementById('btn-edit-text');
+            if (editText) editText.style.display = 'none';
             document.getElementById('file-name').textContent = 'Untitled';
+            saveToHistory();
+            if (window.GBDesignerGuides) window.GBDesignerGuides.renderHierarchy();
             updateConnections();
             updatePropertiesPanel();
             updateStatusBar();
@@ -301,11 +312,11 @@
         window.newDesign = newDesign;
 
         document.addEventListener('click', (e) => {
-            const fileItem = e.target.closest('.file-item');
+            const fileItem = e.target.closest('#file-list-content .file-item');
             if (fileItem) {
-                document.querySelectorAll('.file-item').forEach(f => f.classList.remove('selected'));
+                document.querySelectorAll('#file-list-content .file-item').forEach(f => f.classList.remove('selected'));
                 fileItem.classList.add('selected');
-                document.getElementById('selected-file').value = fileItem.dataset.path;
+                document.getElementById('selected-file').value = fileItem.dataset.id || fileItem.dataset.path;
             }
         });
 
@@ -422,6 +433,7 @@
         }
 
         if (!window.__gbDesignerKeysBound) { window.__gbDesignerKeysBound = true; document.addEventListener('keydown', (e) => {
+            if (!designerHandlesKey(e)) return;
             if (e.ctrlKey && e.key === 'm') {
                 e.preventDefault();
                 showMagicPanel();

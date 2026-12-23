@@ -51,12 +51,22 @@ pub enum SameSite {
     None,
 }
 
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Clone, Serialize, Deserialize)]
 pub struct CsrfToken {
     pub token: String,
     pub session_id: Option<String>,
     pub created_at: DateTime<Utc>,
     pub expires_at: DateTime<Utc>,
+}
+
+impl std::fmt::Debug for CsrfToken {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        formatter
+            .debug_struct("CsrfToken")
+            .field("session_bound", &self.session_id.is_some())
+            .field("expires_at", &self.expires_at)
+            .finish_non_exhaustive()
+    }
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -140,6 +150,61 @@ mod tests {
     }
 
     #[test]
+    fn test_session_binding_rejects_missing_empty_or_mismatched_values() {
+        let token = CsrfToken::new(10);
+        assert_eq!(
+            token.validate_for(&token.token, Some("owner")),
+            CsrfValidationResult::SessionMismatch
+        );
+        assert_eq!(
+            token.validate_for("different", None),
+            CsrfValidationResult::Invalid
+        );
+        let empty = token.clone().with_session(String::new());
+        assert_eq!(
+            empty.validate_for(&empty.token, Some("")),
+            CsrfValidationResult::SessionMismatch
+        );
+        let bound = token.with_session("owner".into());
+        assert_eq!(
+            bound.validate_for(&bound.token, None),
+            CsrfValidationResult::SessionMismatch
+        );
+        assert!(bound.validate_for(&bound.token, Some("owner")).is_valid());
+    }
+
+    #[test]
+    fn test_invalid_csrf_lifetimes_expire_without_overflow() {
+        for minutes in [0, -1, i64::MAX, i64::MIN] {
+            let mut manager = create_test_manager();
+            manager.config.token_expiry_minutes = minutes;
+            assert!(!CsrfToken::new(minutes).is_valid());
+            assert!(!manager.verify_signed_token(&manager.generate_signed_token()));
+            assert!(manager.build_cookie("sample").contains("Max-Age=0;"));
+        }
+    }
+
+    #[test]
+    fn test_signed_token_requires_current_time_and_complete_fields() {
+        let manager = create_test_manager();
+        let data = format!("{}.{}", generate_token(), Utc::now().timestamp() + 3600);
+        assert!(!manager.verify_signed_token(&format!("{data}.{}", manager.sign_data(&data))));
+        let token = manager.generate_signed_token();
+        assert!(!manager.verify_signed_token(&format!("{token}.")));
+        assert!(!manager.verify_signed_token(&format!("extra.{token}")));
+        assert!(manager.verify_signed_token(&token));
+    }
+
+    #[test]
+    fn test_csrf_token_debug_omits_nonce_and_session() {
+        let token = CsrfToken::new(10).with_session("sample-session-id".into());
+        let diagnostic = format!("{token:#?}");
+        assert!(!diagnostic.contains(&token.token));
+        assert!(!diagnostic.contains("sample-session-id"));
+        assert!(diagnostic.contains("session_bound"));
+    }
+
+    #[test]
     fn test_signed_token() {
         let manager = create_test_manager();
 
@@ -213,6 +278,19 @@ mod tests {
 
         let token = extract_csrf_from_form(body, "nonexistent");
         assert_eq!(token, None);
+    }
+
+    #[test]
+    fn test_invalid_csrf_cookie_input_cannot_change_attributes() {
+        let manager = create_test_manager();
+        let cookie = manager.build_cookie("sample; Domain=example.invalid");
+        assert!(cookie.starts_with("csrf_token=; Path=/; Max-Age=0"));
+        assert!(!cookie.contains("Domain="));
+        let config = CsrfConfig {
+            cookie_name: "csrf; other".into(),
+            ..CsrfConfig::default()
+        };
+        assert!(CsrfManager::new(config, &[1; 32]).is_err());
     }
 
     #[test]

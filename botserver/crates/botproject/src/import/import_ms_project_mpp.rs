@@ -34,11 +34,18 @@ impl ProjectImportService {
             .read_to_end(&mut bytes)
             .map_err(|error| format!("Failed to read Microsoft Project (.mpp) content: {error}"))?;
 
-        if bytes.len() < CFB_HEADER_BYTES {
+        if bytes.is_empty() {
             return Err(MPP_TRUNCATED_MESSAGE.to_string());
         }
         if bytes.get(..CFB_SIGNATURE.len()) != Some(CFB_SIGNATURE.as_slice()) {
             return Err(MPP_NOT_COMPOUND_MESSAGE.to_string());
+        }
+        // A compound file carries a full 512-byte header. A signed file
+        // shorter than that is a truncated upload, not a plan that can be
+        // parsed. Check the signature first so a short renamed text/XML upload
+        // is still named as "not a Microsoft Project".
+        if bytes.len() < CFB_HEADER_BYTES {
+            return Err(MPP_TRUNCATED_MESSAGE.to_string());
         }
 
         match alterion_mpp_parser::read_from(std::io::Cursor::new(bytes.as_slice())) {
@@ -47,9 +54,9 @@ impl ProjectImportService {
                 Err(super::mpp_plan::unsupported_generation_message(&found))
             }
             Err(MppError::PasswordProtected) => Err(MPP_PASSWORD_MESSAGE.to_string()),
-            Err(MppError::Malformed(_)) | Err(MppError::MissingStream(_)) => {
-                Err(MPP_PARSE_FAILED_MESSAGE.to_string())
-            }
+            Err(MppError::Malformed(_))
+            | Err(MppError::MissingStream(_))
+            | Err(MppError::NotCompound(_)) => Err(MPP_PARSE_FAILED_MESSAGE.to_string()),
             Err(error) => {
                 let supported = MPP_SUPPORT_MATRIX
                     .iter()

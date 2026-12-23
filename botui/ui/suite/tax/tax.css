@@ -5,16 +5,33 @@
   box-sizing: border-box;
 }
 
-[data-gb-app="tax"] {
+.gb-app[data-gb-app="tax"] {
   display: block;
+  position: relative;
   height: 100%;
-  overflow-y: auto;
+  overflow: hidden;
   background: var(--id-paper);
   color: var(--id-text);
   font-family: var(--id-font-sans);
   font-size: var(--id-text-base);
   line-height: 1.5;
   container: tax-content / inline-size;
+}
+
+[data-gb-app="tax"] .tax-scroll {
+  height: 100%;
+  overflow-y: auto;
+}
+
+[data-gb-app="tax"] .tax-scroll[inert] { overflow: hidden; }
+[data-gb-app="tax"] .modal-overlay { overscroll-behavior: contain; }
+[data-gb-app="tax"] .modal :is(button, input, textarea, select) {
+  scroll-margin-block: var(--id-space-3);
+}
+[data-gb-app="tax"] .modal :is(button, .tax-submit-status, .tax-error-summary) {
+  max-width: 100%;
+  white-space: normal;
+  overflow-wrap: anywhere;
 }
 
 [data-gb-app="tax"] .header{
@@ -55,9 +72,17 @@
   padding: var(--id-space-2) var(--id-space-6);
   border-bottom: 1px solid var(--id-line);
   background: var(--id-surface-solid);
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+}
+[data-gb-app="tax"] .tab:focus-visible {
+  outline: 2px solid var(--id-accent);
+  outline-offset: 1px;
 }
 [data-gb-app="tax"] .tab{
+  flex: none;
+  min-height: 44px;
   padding: var(--id-space-2) var(--id-space-3);
   cursor: pointer;
   border: 1px solid transparent;
@@ -81,8 +106,29 @@
   background: var(--id-surface-solid);
   border: 1px solid var(--id-line);
   border-radius: var(--id-radius-card);
-  overflow-x: auto;
   max-width: 100%;
+  min-width: 0;
+}
+[data-gb-app="tax"] .tax-table-scroll {
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  border-end-start-radius: inherit;
+  border-end-end-radius: inherit;
+}
+[data-gb-app="tax"] .tax-table-scroll:focus-visible {
+  outline: 2px solid var(--id-accent);
+  outline-offset: -2px;
+}
+[data-gb-app="tax"] .tax-table-scroll table { min-width: 38rem; }
+[data-gb-app="tax"] .tax-table-scroll td {
+  overflow-wrap: anywhere;
+  font-variant-numeric: tabular-nums;
+}
+[data-gb-app="tax"] .tax-table-scroll th { white-space: nowrap; }
+[data-gb-app="tax"] .table-header > * {
+  min-width: 0;
+  max-width: 100%;
+  overflow-wrap: anywhere;
 }
 [data-gb-app="tax"] .table-header{
   display: flex;
@@ -152,7 +198,8 @@
 }
 [data-gb-app="tax"] .btn-sm{ padding: var(--id-space-1) var(--id-space-3); font-size: var(--id-text-xs); }
 [data-gb-app="tax"] .modal-overlay{
-  position: fixed;
+  position: absolute;
+  visibility: hidden;
   top: 0; left: 0; right: 0; bottom: 0;
   padding: 12px;
   background: var(--id-overlay-heavy);
@@ -164,7 +211,7 @@
   pointer-events: none;
   transition: opacity var(--id-dur-normal) var(--id-ease);
 }
-[data-gb-app="tax"] .modal-overlay.active{ opacity: 1; pointer-events: all; }
+[data-gb-app="tax"] .modal-overlay.active{ visibility: visible; opacity: 1; pointer-events: all; }
 [data-gb-app="tax"] .modal{
   background: var(--id-surface-solid);
   border: 1px solid var(--id-line);
@@ -172,7 +219,8 @@
   width: min(560px, calc(100vw - 24px));
   width: min(560px, calc(100cqw - 24px));
   max-width: 100%;
-  max-height: min(80vh, calc(100dvh - 24px));
+  max-height: min(100%, calc(100dvh - 24px));
+  overscroll-behavior: contain;
   overflow-y: auto;
   box-shadow: var(--id-shadow-float);
   box-sizing: border-box;
@@ -289,16 +337,35 @@
 @container tax-content (max-width: 768px) {
   [data-gb-app="tax"] .header{ flex-wrap: wrap; gap: 12px; padding: 12px 16px; }
   [data-gb-app="tax"] .header-actions{ flex-wrap: wrap; min-width: 0; }
-  [data-gb-app="tax"] .stats-grid{ grid-template-columns: 1fr 1fr; gap: 12px; padding: 12px; }
+  [data-gb-app="tax"] .stats-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--id-space-3);
+    padding: var(--id-space-3);
+  }
+  [data-gb-app="tax"] .stat-card { padding: var(--id-space-3); overflow-wrap: anywhere; }
+  [data-gb-app="tax"] .stat-card .value { font-size: var(--id-text-lg); }
+  [data-gb-app="tax"] .sped-card { min-width: 0; overflow-wrap: anywhere; }
+  [data-gb-app="tax"] .sped-card .actions { flex-wrap: wrap; }
+  [data-gb-app="tax"] :is(.tab, .btn) { min-height: 44px; }
   [data-gb-app="tax"] .content{ padding: 12px; }
   [data-gb-app="tax"] .tabs{ padding: 8px 12px; }
   [data-gb-app="tax"] .sped-grid{ grid-template-columns: 1fr; }
   [data-gb-app="tax"] .form-row{ grid-template-columns: 1fr; }
   [data-gb-app="tax"] .table-header{ flex-wrap: wrap; gap: 8px; }
+  [data-gb-app="tax"] .form-group { min-width: 0; }
+  [data-gb-app="tax"] .form-group :is(input, select, textarea) { font-size: 1rem; }
+  [data-gb-app="tax"] .form-group :is(input, select, button) { min-height: 44px; }
+  [data-gb-app="tax"] .modal :is(.modal-header, .modal-body, .modal-footer) {
+    padding: var(--id-space-3);
+  }
   [data-gb-app="tax"] .modal-close{ min-width: 44px; min-height: 44px; }
   [data-gb-app="tax"] .modal-header, [data-gb-app="tax"] .modal-footer{ flex-wrap: wrap; gap: 8px; }
   [data-gb-app="tax"] .modal-footer .btn{ flex: 1 1 auto; justify-content: center; min-height: 44px; }
 }
+@container tax-content (max-width: 360px) {
+  [data-gb-app="tax"] .stats-grid { grid-template-columns: minmax(0, 1fr); }
+}
+
 @media (prefers-reduced-motion: reduce) {
   [data-gb-app="tax"] *, [data-gb-app="tax"] *::before, [data-gb-app="tax"] *::after{
     animation-duration: 0.01ms !important;
@@ -343,6 +410,7 @@
 }
 .tax-field-invalid { border-color: var(--id-danger) !important; }
 .tax-field-error { margin: 2px 0 0; color: var(--id-danger-text); font-size: var(--text-2xs); }
+.tax-submit-status[hidden] { display: none; }
 .tax-submit-status {
   margin-top: var(--id-space-2);
   display: flex;
@@ -359,3 +427,13 @@
 .tax-submit-status[data-state="rejected"] { border-color: var(--id-danger-line); background: var(--id-danger-soft); color: var(--id-danger-text); }
 .tax-submit-status[data-state="submitting"],
 .tax-submit-status[data-state="checking"] { border-color: var(--id-warn); background: var(--id-warn-soft); color: var(--id-warn-text); }
+
+.tax-app .modal .tax-submit-status:not([hidden]) {
+  margin: var(--id-space-3);
+  overflow-wrap: anywhere;
+}
+.tax-app .tax-error-summary button {
+  min-height: 44px;
+  overflow-wrap: anywhere;
+}
+.tax-app .tax-error-summary button:focus-visible { box-shadow: var(--id-focus); }

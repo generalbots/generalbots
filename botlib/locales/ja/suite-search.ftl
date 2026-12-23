@@ -34,3 +34,6 @@ search-hint = ↑↓ 移動 · Enter 開く · Space プレビュー · Esc 閉�
 search-preview-title = プレビュー
 search-back = 結果に戻る
 search-open = 開く
+search-app-mail = メール
+search-app-chat = チャット
+search-type-message = メッセージ

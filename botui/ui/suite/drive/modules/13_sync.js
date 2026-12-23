@@ -5,6 +5,14 @@
   var jobs = [];
   var dialog = null;
   var poll = null;
+  var revision = 0;
+  var dialogOwner = null;
+  var refreshId = 0;
+
+  function owner() {
+    return JSON.stringify([revision, window.GBSession?.credentialVersion?.(),
+      window.__GB_SESSION__?.user_id, window.GBSessionIsolation?.currentScope?.()]);
+  }
 
   /* #3671 — the sync poller belongs to the exact Drive window instance. */
   function driveSyncInstance() {
@@ -23,19 +31,27 @@
   }
 
   function disposeSync() {
+    revision++;
+    refreshId++;
+    jobs = [];
+    dialogOwner = null;
+    setState("idle");
     stopPolling();
     if (dialog && dialog.parentNode) dialog.parentNode.removeChild(dialog);
     dialog = null;
   }
 
-  function token() {
-    return sessionStorage.getItem("gb_access_token") || localStorage.getItem("gb_access_token") || "";
-  }
+  window.addEventListener("gb:session:cleared", disposeSync);
+  window.addEventListener("gb:auth:logout", disposeSync);
+  window.addEventListener("gb:session:ready", function () {
+    if (dialog && dialogOwner !== owner()) disposeSync();
+  });
 
   function esc(value) {
     var d = document.createElement("div");
     d.textContent = value == null ? "" : String(value);
-    return d.innerHTML;
+    // Paths and identifiers also appear in quoted title and data attributes.
+    return d.innerHTML.replace(/"/g, "&quot;").replace(/'/g, "&#39;");
   }
 
   function el(id) {
@@ -45,10 +61,14 @@
   function api(path, options) {
     options = options || {};
     var headers = Object.assign({ "Content-Type": "application/json" }, options.headers || {});
-    var t = token();
-    if (t) headers.Authorization = "Bearer " + t;
     options.headers = headers;
-    return fetch(API + path, options).then(function (response) {
+    options.mode = "same-origin";
+    options.credentials = "same-origin";
+    options.cache = "no-store";
+    options.redirect = "error";
+    var request = window.GBSession?.fetch
+      ? window.GBSession.fetch(API + path, options) : fetch(API + path, options);
+    return request.then(function (response) {
       return response
         .json()
         .catch(function () { return { success: false, error: "HTTP " + response.status }; })
@@ -133,7 +153,7 @@
           '<div class="drive-sync-paths"><code>' + esc(job.local_path) + "</code> → <code>" + esc(job.drive_path) + "</code></div>" +
           '<div class="drive-sync-meta">' +
           (job.last_run ? "last run " + esc(gbFormatDateTime(new Date(job.last_run))) : "never ran") +
-          (job.last_duration_ms != null ? " · " + job.last_duration_ms + " ms" : "") +
+          (job.last_duration_ms != null ? " · " + esc(job.last_duration_ms) + " ms" : "") +
           (job.last_summary ? " · " + esc(job.last_summary) : "") +
           "</div>" +
           (job.last_error ? '<div class="drive-sync-error" role="alert">' + esc(job.last_error) + "</div>" : "") +
@@ -183,85 +203,86 @@
     }
   }
 
-  function refresh() {
-    return api("/jobs")
-      .then(function (body) {
-        jobs = body.jobs || [];
-        renderJobs();
-        return api("/status");
-      })
-      .then(function (status) {
-        setState(status.state);
-        var label = el("drive-sync-state");
-        if (label) label.textContent = status.state || "idle";
-      })
-      .catch(function (error) {
-        setError(error.message);
-        setState("error");
-      });
+  async function refresh() {
+    var active = owner();
+    if (dialog && dialogOwner !== active) { disposeSync(); return; }
+    var request = ++refreshId;
+    try {
+      var body = await api("/jobs");
+      if (active !== owner() || request !== refreshId) return;
+      jobs = Array.isArray(body.jobs) ? body.jobs : [];
+      renderJobs();
+      var status = await api("/status");
+      if (active !== owner() || request !== refreshId) return;
+      setState(status.state);
+      var label = el("drive-sync-state");
+      if (label) label.textContent = status.state || "idle";
+    } catch (error) {
+      if (active !== owner() || request !== refreshId) return;
+      setError(error.message);
+      setState("error");
+    }
+  }
+
+  async function change(path, payload, done) {
+    var active = owner();
+    if (!dialog || active !== dialogOwner) { disposeSync(); return; }
+    setError("");
+    refreshId++;
+    try {
+      await api(path, payload === null
+        ? { method: "DELETE" }
+        : { method: "POST", body: JSON.stringify(payload) });
+      if (active !== owner()) return;
+      if (done) done();
+    } catch (error) {
+      if (active !== owner()) return;
+      setError(error.message);
+    }
+    return refresh();
   }
 
   function onCreate(event) {
     event.preventDefault();
-    setError("");
-    var payload = {
+    change("/jobs", {
       name: el("drive-sync-name").value.trim(),
       local_path: el("drive-sync-local").value.trim(),
       drive_path: el("drive-sync-drive").value.trim(),
       direction: el("drive-sync-direction").value,
       interval_minutes: parseInt(el("drive-sync-interval").value, 10) || 0,
       enabled: true
-    };
-    api("/jobs", { method: "POST", body: JSON.stringify(payload) })
-      .then(function () {
-        el("drive-sync-name").value = "";
-        return refresh();
-      })
-      .catch(function (error) { setError(error.message); });
+    }, function () { el("drive-sync-name").value = ""; });
   }
 
   function runJob(id) {
-    setError("");
     setState("syncing");
-    api("/jobs/" + encodeURIComponent(id) + "/run", { method: "POST", body: "{}" })
-      .then(function () { return refresh(); })
-      .catch(function (error) { setError(error.message); return refresh(); });
+    change("/jobs/" + encodeURIComponent(id) + "/run", {});
   }
 
   function toggleJob(id, enabled) {
-    var job = jobs.filter(function (item) { return item.id === id; })[0];
+    var job = jobs.find(function (item) { return item.id === id; });
     if (!job) return;
-    api("/jobs/" + encodeURIComponent(id), {
-      method: "POST",
-      body: JSON.stringify({
-        name: job.name,
-        local_path: job.local_path,
-        drive_path: job.drive_path,
-        direction: job.direction,
-        interval_minutes: job.interval_minutes,
-        enabled: enabled
-      })
-    })
-      .then(function () { return refresh(); })
-      .catch(function (error) { setError(error.message); });
+    change("/jobs/" + encodeURIComponent(id), {
+      name: job.name,
+      local_path: job.local_path,
+      drive_path: job.drive_path,
+      direction: job.direction,
+      interval_minutes: job.interval_minutes,
+      enabled: enabled
+    });
   }
 
   function deleteJob(id) {
-    api("/jobs/" + encodeURIComponent(id), { method: "DELETE" })
-      .then(function () { return refresh(); })
-      .catch(function (error) { setError(error.message); });
+    change("/jobs/" + encodeURIComponent(id), null);
   }
 
   function resolveConflict(id, path, resolution) {
-    api("/jobs/" + encodeURIComponent(id) + "/resolve", {
-      method: "POST",
-      body: JSON.stringify({ path: path, resolution: resolution })
-    })
-      .then(function () { return refresh(); })
-      .catch(function (error) { setError(error.message); });
+    change("/jobs/" + encodeURIComponent(id) + "/resolve", { path: path, resolution: resolution });
   }
 
   function open() {
+    if (dialog && dialogOwner !== owner()) disposeSync();
+    dialogOwner = owner();
     build();
     dialog.classList.remove("hidden");
     refresh();
@@ -292,7 +313,11 @@
     }
     var panel = (location.search.match(/[?&]panel=([^&]+)/) || [])[1];
     if (panel === "sync") open();
-    api("/status").then(function (status) { setState(status.state); }).catch(function (err) {
+    var active = owner();
+    var initial = refreshId;
+    api("/status").then(function (status) {
+      if (active === owner() && initial === refreshId) setState(status.state);
+    }).catch(function (err) {
       console.debug("[gb-drive] Sync status fetch failed:", err);
     });
   }

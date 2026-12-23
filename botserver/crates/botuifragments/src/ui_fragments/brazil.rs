@@ -66,23 +66,20 @@ async fn render_dashboard() -> Result<String, String> {
     ))
 }
 
-async fn list_nfe() -> Result<Html<String>, (StatusCode, String)> {
-    match tax_handlers::list_nfe(HeaderMap::new()).await {
-        Ok(Json(items)) => Ok(Html(render_nfe_table(&items))),
-        Err((_, e)) => Ok(Html(err_fragment(&format!("NFe error: {e}")))),
-    }
+async fn list_nfe(headers: HeaderMap) -> Result<Html<String>, (StatusCode, String)> {
+    let Json(items) = tax_handlers::list_nfe(headers).await?;
+    Ok(Html(render_nfe_table(&items)))
 }
 
 fn render_nfe_table(items: &[tax_models::NFe]) -> String {
     if items.is_empty() {
-        return r#"<div class="gb-empty">Nenhuma NFe emitida. Crie uma para começar.</div>"#.to_string();
+        return r#"<div class="gb-empty">Nenhuma NFe emitida.</div>"#.to_string();
     }
     let rows = items.iter().map(|n| {
         format!(
             r#"<tr>
   <td>{nfe}</td><td>{series}</td><td>{emitter}</td><td>{recipient}</td>
   <td class="num">R$ {total}</td><td><span class="gb-badge {status_cls}">{status}</span></td>
-  <td>{actions}</td>
 </tr>"#,
             nfe = htmx_escape(&n.number),
             series = htmx_escape(&n.series),
@@ -91,34 +88,29 @@ fn render_nfe_table(items: &[tax_models::NFe]) -> String {
             total = fmt_decimal(&n.total),
             status = htmx_escape(&n.status),
             status_cls = if n.status == "authorized" { "ok" } else { "warn" },
-            actions = if n.status == "pending" {
-                format!(
-                    r##"<button class="gb-btn gb-btn-primary" hx-post="/api/brazil/forms/nfe/{id}/authorize" hx-target="#nfe-row-{id}" hx-swap="outerHTML">Autorizar SEFAZ</button>"##,
-                    id = n.id,
-                )
-            } else {
-                String::from("<span class=\"gb-ok\">✓</span>")
-            },
         )
     }).collect::<Vec<_>>().join("\n");
     format!(
-        r##"<div class="gb-table-wrapper">
+        r##"{notice}<div class="gb-table-wrapper" role="region" aria-labelledby="brazil-tab-nfe" tabindex="0">
 <table class="gb-table"><thead><tr>
-  <th>Número</th><th>Série</th><th>Emissor</th><th>Destinatário</th>
-  <th>Total</th><th>Status</th><th>Ações</th>
+  <th scope="col">Número</th><th scope="col">Série</th><th scope="col">Emissor</th><th scope="col">Destinatário</th>
+  <th scope="col">Total</th><th scope="col">Status</th>
 </tr></thead><tbody>{rows}</tbody></table>
 <footer class="gb-table-footer"><span>{count} NFe(s)</span></footer>
 </div>"##,
         rows = rows,
         count = items.len(),
+        notice = if items.iter().any(|n| n.status == "pending") {
+            r#"<p data-i18n="tax-nfe-pending">NFe salva como pendente — a autorização não está disponível nesta versão</p>"#
+        } else {
+            ""
+        },
     )
 }
 
-async fn list_nfse() -> Result<Html<String>, (StatusCode, String)> {
-    match tax_handlers::list_nfse(HeaderMap::new()).await {
-        Ok(Json(items)) => Ok(Html(render_nfse_table(&items))),
-        Err((_, e)) => Ok(Html(err_fragment(&format!("NFSe error: {e}")))),
-    }
+async fn list_nfse(headers: HeaderMap) -> Result<Html<String>, (StatusCode, String)> {
+    let Json(items) = tax_handlers::list_nfse(headers).await?;
+    Ok(Html(render_nfse_table(&items)))
 }
 
 fn render_nfse_table(items: &[tax_models::NFSe]) -> String {
@@ -137,18 +129,16 @@ fn render_nfse_table(items: &[tax_models::NFSe]) -> String {
         )
     }).collect::<Vec<_>>().join("\n");
     format!(
-        r##"<div class="gb-table-wrapper"><table class="gb-table">
-<thead><tr><th>Número</th><th>Cód. Serviço</th><th>Prestador</th><th>Total</th><th>Status</th></tr></thead>
+        r##"<div class="gb-table-wrapper" role="region" aria-labelledby="brazil-tab-nfse" tabindex="0"><table class="gb-table">
+<thead><tr><th scope="col">Número</th><th scope="col">Cód. Serviço</th><th scope="col">Prestador</th><th scope="col">Total</th><th scope="col">Status</th></tr></thead>
 <tbody>{rows}</tbody></table></div>"##,
         rows = rows,
     )
 }
 
-async fn list_cte() -> Result<Html<String>, (StatusCode, String)> {
-    match tax_handlers::list_cte(HeaderMap::new()).await {
-        Ok(Json(items)) => Ok(Html(render_cte_table(&items))),
-        Err((_, e)) => Ok(Html(err_fragment(&format!("CTe error: {e}")))),
-    }
+async fn list_cte(headers: HeaderMap) -> Result<Html<String>, (StatusCode, String)> {
+    let Json(items) = tax_handlers::list_cte(headers).await?;
+    Ok(Html(render_cte_table(&items)))
 }
 
 fn render_cte_table(items: &[tax_models::CTe]) -> String {
@@ -168,8 +158,8 @@ fn render_cte_table(items: &[tax_models::CTe]) -> String {
         )
     }).collect::<Vec<_>>().join("\n");
     format!(
-        r##"<div class="gb-table-wrapper"><table class="gb-table">
-<thead><tr><th>Número</th><th>Remetente</th><th>Destinatário</th><th>Modalidade</th><th>Total</th><th>Status</th></tr></thead>
+        r##"<div class="gb-table-wrapper" role="region" aria-labelledby="brazil-tab-cte" tabindex="0"><table class="gb-table">
+<thead><tr><th scope="col">Número</th><th scope="col">Remetente</th><th scope="col">Destinatário</th><th scope="col">Modalidade</th><th scope="col">Total</th><th scope="col">Status</th></tr></thead>
 <tbody>{rows}</tbody></table></div>"##,
         rows = rows,
     )
@@ -179,11 +169,9 @@ async fn list_mdfe() -> Result<Html<String>, (StatusCode, String)> {
     Ok(Html(r#"<div class="gb-empty">MDFe em homologação. Nenhum manifesto registrado.</div>"#.to_string()))
 }
 
-async fn list_sped() -> Result<Html<String>, (StatusCode, String)> {
-    match tax_handlers::list_sped(HeaderMap::new()).await {
-        Ok(Json(items)) => Ok(Html(render_sped_table(&items))),
-        Err((_, e)) => Ok(Html(err_fragment(&format!("SPED error: {e}")))),
-    }
+async fn list_sped(headers: HeaderMap) -> Result<Html<String>, (StatusCode, String)> {
+    let Json(items) = tax_handlers::list_sped(headers).await?;
+    Ok(Html(render_sped_table(&items)))
 }
 
 fn render_sped_table(items: &[tax_models::Sped]) -> String {
@@ -201,27 +189,15 @@ fn render_sped_table(items: &[tax_models::Sped]) -> String {
         )
     }).collect::<Vec<_>>().join("\n");
     format!(
-        r##"<div class="gb-table-wrapper"><table class="gb-table">
-<thead><tr><th>Período</th><th>Tipo</th><th>Status</th><th>Criado em</th></tr></thead>
+        r##"<div class="gb-table-wrapper" role="region" aria-labelledby="brazil-tab-sped" tabindex="0"><table class="gb-table">
+<thead><tr><th scope="col">Período</th><th scope="col">Tipo</th><th scope="col">Status</th><th scope="col">Criado em</th></tr></thead>
 <tbody>{rows}</tbody></table></div>"##,
         rows = rows,
     )
 }
 
-async fn history() -> Result<Html<String>, (StatusCode, String)> {
-    Ok(Html(r##"<div class="gb-history" hx-get="/suite/brazil/fragments/history" hx-trigger="every 60s" hx-swap="outerHTML">
-  <form class="gb-toolbar" hx-get="/suite/brazil/fragments/history" hx-trigger="change, keyup delay:300ms from:input" hx-target="#gb-history-body" hx-swap="innerHTML">
-<input type="search" name="q" placeholder="Buscar por número, CNPJ ou status…" class="gb-search">
-<select name="type" class="gb-select"><option value="">Todos os tipos</option><option>NFe</option><option>NFSe</option><option>CTe</option></select>
-<select name="status" class="gb-select"><option value="">Todos os status</option><option>pending</option><option>authorized</option><option>rejected</option><option>cancelled</option></select>
-<input type="date" name="from" class="gb-date">
-<input type="date" name="to" class="gb-date">
-<button type="button" class="gb-btn">Exportar CSV</button>
-  </form>
-  <div id="gb-history-body" hx-get="/suite/brazil/fragments/nfe" hx-trigger="load delay:200ms" hx-swap="innerHTML">
-<p class="gb-loading">Carregando histórico…</p>
-  </div>
-</div>"##.to_string()))
+async fn history() -> Html<&'static str> {
+    Html(include_str!("brazil_history.html"))
 }
 
 async fn sefaz() -> Result<Html<String>, (StatusCode, String)> {

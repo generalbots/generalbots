@@ -105,6 +105,14 @@ pub(crate) async fn checkout_success(
         (invoice, authenticated_branch, authenticated_org, mapped_customer)
     };
 
+    // 6.5.16 branch-id isolation stores the seller branch in
+    // billing_invoices.org_id. Keep the separate org comparison for older
+    // organization-scoped rows, and compare branch scope for isolated rows.
+    let authenticated_invoice_org_id = if invoice.org_id == invoice.branch_id {
+        authenticated_branch
+    } else {
+        authenticated_org
+    };
     let binding = super::checkout_binding::CheckoutBinding {
         requested_session_id: session_id,
         verified_session_id: session.id.as_str(),
@@ -118,7 +126,7 @@ pub(crate) async fn checkout_success(
         authenticated_branch_id: Some(authenticated_branch),
         invoice_branch_id: invoice.branch_id,
         invoice_org_id: invoice.org_id,
-        authenticated_org_id: authenticated_org,
+        authenticated_org_id: authenticated_invoice_org_id,
     };
     if let Some(reason) = super::checkout_binding::binding_failure(&binding) {
         tracing::warn!(

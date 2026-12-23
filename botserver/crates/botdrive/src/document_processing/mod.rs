@@ -1,5 +1,8 @@
-pub(crate) use axum::{extract::State, http::StatusCode, response::Json};
+pub(crate) use axum::extract::{Extension, State};
+pub(crate) use axum::http::StatusCode;
+pub(crate) use axum::response::Json;
 pub(crate) use botcore::shared::state::AppState;
+pub(crate) use botsecurity_auth::auth_api::types::AuthenticatedUser;
 pub(crate) use serde::{Deserialize, Serialize};
 pub(crate) use std::sync::Arc;
 

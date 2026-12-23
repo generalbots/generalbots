@@ -5,15 +5,17 @@ document.addEventListener('DOMContentLoaded', async () => {
 
 let allPlans = {};
 let catalogProducts = [];
+let publishedOffers = [];
 let currentPeriod = 'monthly';
 
 async function loadPlans(token) {
   try {
-    const [plansRes, catalogRes] = await Promise.all([
+    const [plansRes, catalogRes, offersRes] = await Promise.all([
       fetch(`${API_BASE}/plans`, {
         headers: { 'Authorization': `Bearer ${token}` },
       }),
       fetch('/api/catalog/plans'),
+      fetch(`${API_BASE}/offers`, { headers: { 'Accept': 'application/json' } }).catch(() => null),
     ]);
 
     if (plansRes.ok) {
@@ -26,6 +28,15 @@ async function loadPlans(token) {
 
     if (catalogRes.ok) {
       catalogProducts = await catalogRes.json();
+    }
+
+    if (offersRes && offersRes.ok) {
+      try {
+        const offerData = await offersRes.json();
+        publishedOffers = window.GBCloudQuote ? window.GBCloudQuote.publishedOffers(offerData) : [];
+      } catch (_) {
+        publishedOffers = [];
+      }
     }
 
     renderPlans(currentPeriod);
@@ -71,23 +82,40 @@ function injectCatalogJsonLd() {
 function renderPlans(period) {
   const grid = document.getElementById('plans-grid');
   const entries = Object.entries(allPlans);
+  const Q = window.GBCloudQuote;
+  const status = document.getElementById('plans-status');
+  if (status && !entries.length) status.textContent = '';
 
   grid.innerHTML = entries.map(([id, plan]) => {
     const isFree = plan.price.type === 'free';
     const isCustom = plan.price.type === 'custom';
-    const monthlyAmount = isFree ? 0 : ((plan.price.amount_cents != null ? plan.price.amount_cents : (plan.price.amount || 0)) / 100);
-    const yearlyAmount = monthlyAmount * 12 * 0.8;
-    const displayAmount = period === 'yearly' ? yearlyAmount : monthlyAmount;
     const periodLabel = period === 'yearly' ? gbT('cloud-plans-period-year', '/yr') : gbT('cloud-plans-period-month', '/mo');
+    // Paid plans can only start checkout from a published server offer; the
+    // price shown is the offer revision price, never local arithmetic (#4233).
+    const offer = isFree || isCustom || !Q ? null : Q.selectPublishedOffer(publishedOffers, id, period);
+    let priceHtml;
+    if (isFree) {
+      priceHtml = gbT('cloud-price-free', 'Free');
+    } else if (isCustom) {
+      priceHtml = gbT('cloud-price-custom', 'Custom');
+    } else if (offer) {
+      priceHtml = (Q ? Q.formatMoney(offer.unit_amount_minor, offer.currency) : '$' + (offer.unit_amount_minor / 100).toFixed(2)) +
+        '<span class="price-period">' + periodLabel + '</span>';
+    } else {
+      priceHtml = escapeHtml(gbT('cloud-plans-unavailable', 'Unavailable'));
+    }
+    const trialDays = offer ? offer.trial_days : (isFree ? 0 : plan.trial_days);
+    const disabled = !isFree && !isCustom && !offer;
 
     return `
       <div class="saas-plan-card">
         <h3>${escapeHtml(plan.name)}</h3>
         <div class="plan-subtitle">${escapeHtml(plan.description || '')}</div>
         <div class="price">
-          ${isFree ? gbT('cloud-price-free', 'Free') : isCustom ? gbT('cloud-price-custom', 'Custom') : '$' + displayAmount.toFixed(2) + '<span class="price-period">' + periodLabel + '</span>'}
+          ${priceHtml}
         </div>
-        ${plan.trial_days ? `<div class="plan-trial">${gbT('cloud-plans-trial', '{days}-day free trial — no credit card required', { days: plan.trial_days })}</div>` : ''}
+        ${trialDays ? `<div class="plan-trial">${gbT('cloud-plans-trial', '{days}-day free trial — no credit card required', { days: trialDays })}</div>` : ''}
+        ${disabled ? `<div class="plan-unavailable">${escapeHtml(gbT('cloud-plans-offer-unavailable', 'Checkout is unavailable for this offer right now.'))}</div>` : ''}
         <ul class="plan-features">
           ${(plan.features || []).map(f => '<li>' + featureLabel(f) + '</li>').join('')}
         </ul>
@@ -97,8 +125,8 @@ function renderPlans(period) {
           <div class="limit-row"><span>${escapeHtml(gbT('cloud-plans-limit-bots', 'Bots'))}</span><span>${formatLimit(plan.limits.bots)}</span></div>
           <div class="limit-row"><span>${escapeHtml(gbT('cloud-plans-limit-users', 'Users'))}</span><span>${formatLimit(plan.limits.users)}</span></div>
         </div>
-        <button class="btn-primary btn-block" onclick="selectPlan('${id}')">
-          ${isFree ? gbT('cloud-plans-cta-start', 'Get Started') : isCustom ? gbT('cloud-plans-cta-contact', 'Contact Us') : gbT('cloud-plans-cta-choose', 'Choose Plan')}
+        <button class="btn-primary btn-block" ${disabled ? 'disabled aria-disabled="true"' : ''} onclick="selectPlan('${id}')">
+          ${isFree ? gbT('cloud-plans-cta-start', 'Get Started') : isCustom ? gbT('cloud-plans-cta-contact', 'Contact Us') : disabled ? gbT('cloud-plans-cta-unavailable', 'Unavailable') : gbT('cloud-plans-cta-choose', 'Choose Plan')}
         </button>
       </div>
     `;
@@ -151,15 +179,17 @@ function selectPlan(planId) {
     window.location.href = (window.GB_LOGIN_URL || '/login') + '/signup?plan=free';
     return;
   }
-  const payload = encodeURIComponent(JSON.stringify({
-    plan: planId,
-    period: currentPeriod,
-    storage: 5,
-    ai: [],
-    total: currentPeriod === 'yearly' ? (((plan.price.amount_cents != null ? plan.price.amount_cents : (plan.price.amount || 0)) / 100) * 12 * 0.8) : ((plan.price.amount_cents != null ? plan.price.amount_cents : (plan.price.amount || 0)) / 100),
-    currency: 'usd',
-  }));
-  window.location.href = '/checkout?payload=' + payload;
+  const Q = window.GBCloudQuote;
+  const offer = Q ? Q.selectPublishedOffer(publishedOffers, planId, currentPeriod) : null;
+  const status = document.getElementById('plans-status');
+  if (!offer) {
+    if (status) {
+      status.textContent = gbT('cloud-plans-offer-unavailable', 'Checkout is unavailable for this offer right now.');
+      status.dataset.state = 'error';
+    }
+    return;
+  }
+  window.location.href = Q.quoteCheckoutUrl(offer);
 }
 
 function featureLabel(f) {

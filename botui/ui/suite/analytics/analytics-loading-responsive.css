@@ -3,13 +3,13 @@
     margin-top: 1.5rem;
 }
 
-.activity-feed,
-.top-queries {
+:where(.analytics-container) .activity-feed,
+:where(.analytics-container) .top-queries {
     flex: 1;
     min-height: 0;
 }
 
-.activity-loading {
+:where(.analytics-container) .activity-loading {
     text-align: center;
     padding: 1rem;
     color: var(--text-secondary);
@@ -17,16 +17,16 @@
 }
 
 /* Spinner */
-.spinner {
+:where(.analytics-container) .spinner {
     width: 24px;
     height: 24px;
     border: 2px solid var(--border-color);
     border-top-color: var(--accent-color);
     border-radius: 50%;
-    animation: spin 0.8s linear infinite;
+    animation: analytics-spin 0.8s linear infinite;
 }
 
-@keyframes spin {
+@keyframes analytics-spin {
     to { transform: rotate(360deg); }
 }
 
@@ -62,11 +62,11 @@
         border-bottom: 1px solid var(--border-color);
     }
 
-    .metric-card {
+    :where(.analytics-container) .metric-card {
         min-inline-size: 0;
     }
     
-    .charts-grid {
+    :where(.analytics-container) .charts-grid {
         grid-template-columns: 1fr;
     }
 }
@@ -82,7 +82,7 @@
         grid-template-columns: 1fr;
     }
 
-    .metric-label {
+    :where(.analytics-container) .metric-label {
         white-space: normal;
         overflow-wrap: anywhere;
     }
@@ -95,15 +95,39 @@
         align-items: stretch;
     }
     
-    .header-actions {
+    :where(.analytics-container) .header-actions {
         justify-content: flex-end;
     }
 }
 @media (prefers-reduced-motion: reduce) {
-  *, *::before, *::after {
+  .analytics-container *, .analytics-container *::before, .analytics-container *::after {
     animation-duration: 0.01ms !important;
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
     scroll-behavior: auto !important;
   }
+}
+
+.analytics-container > :is(.analytics-header, .analytics-tabs) { flex-shrink: 0; }
+.analytics-container .analytics-tabs {
+    overflow-x: auto;
+    overscroll-behavior-x: contain;
+    min-width: 0;
+}
+.analytics-container .analytics-tab {
+    min-height: 44px;
+    flex: none;
+    white-space: nowrap;
+}
+.analytics-container .analytics-tab:focus-visible {
+    outline: 2px solid var(--id-accent);
+    outline-offset: -2px;
+}
+@container analytics (max-width: 38rem) {
+    .analytics-container :is(.analytics-header, .analytics-tabs, .analytics-main) {
+        padding-inline: var(--id-space-3);
+    }
+    .analytics-container .header-actions { width: 100%; }
+    .analytics-container .time-selector { min-width: 0; flex: 1; }
+    .analytics-container .chart-actions { flex-wrap: wrap; }
 }

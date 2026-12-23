@@ -2,6 +2,7 @@ use super::*;
 
 pub async fn merge_documents(
     State(state): State<Arc<AppState>>,
+    user: Option<Extension<AuthenticatedUser>>,
     Json(req): Json<MergeDocumentsRequest>,
 ) -> Result<Json<DocumentResponse>, (StatusCode, Json<serde_json::Value>)> {
     let s3_client = state.drive.as_ref().ok_or_else(|| {
@@ -48,15 +49,39 @@ Json(serde_json::json!({ "error": botsecurity_core::error_sanitizer::log_and_san
         merged_content.push_str(&content);
     }
 
-    s3_client
-        .put_object(&req.bucket, &req.output_path, merged_content.into_bytes(), None)
+    let output = merged_content.into_bytes();
+    let size = output.len() as u64;
+    let old_size = s3_client
+        .get_object_metadata(&req.bucket, &req.output_path)
         .await
-        .map_err(|e| {
-            (
-                StatusCode::INTERNAL_SERVER_ERROR,
-                Json(serde_json::json!({ "error": botsecurity_core::error_sanitizer::log_and_sanitize_json(&e, "botdrive::document_processing::merge_documents", None) })),
-            )
-        })?;
+        .ok()
+        .flatten()
+        .map(|metadata| metadata.size)
+        .unwrap_or(0);
+    let user_ref = user.as_ref().map(|Extension(user)| user);
+    let (identity_user, identity_email) = crate::storage_ledger::user_identity(user_ref);
+    let reservation = crate::storage_ledger::reserve_write(
+        &state.conn,
+        &req.bucket,
+        &req.output_path,
+        identity_user.as_deref(),
+        identity_email.as_deref(),
+        None,
+        size,
+        old_size,
+    )
+    .map_err(crate::storage_ledger::quota_error_response)?;
+    if let Err(e) = s3_client
+        .put_object(&req.bucket, &req.output_path, output, None)
+        .await
+    {
+        crate::storage_ledger::abort_write_best_effort(&state.conn, &reservation);
+        return Err((
+            StatusCode::INTERNAL_SERVER_ERROR,
+            Json(serde_json::json!({ "error": botsecurity_core::error_sanitizer::log_and_sanitize_json(&e, "botdrive::document_processing::merge_documents", None) })),
+        ));
+    }
+    crate::storage_ledger::commit_write_best_effort(&state.conn, &reservation);
 
     Ok(Json(DocumentResponse {
         success: true,
@@ -73,6 +98,7 @@ Json(serde_json::json!({ "error": botsecurity_core::error_sanitizer::log_and_san
 }
 pub async fn convert_document(
     State(state): State<Arc<AppState>>,
+    user: Option<Extension<AuthenticatedUser>>,
     Json(req): Json<ConvertDocumentRequest>,
 ) -> Result<Json<DocumentResponse>, (StatusCode, Json<serde_json::Value>)> {
     let s3_client = state.drive.as_ref().ok_or_else(|| {
@@ -205,15 +231,39 @@ pub async fn convert_document(
         _ => source_content,
     };
 
-    s3_client
-        .put_object(&req.bucket, &req.output_path, converted_content.into_bytes(), None)
+    let output = converted_content.into_bytes();
+    let size = output.len() as u64;
+    let old_size = s3_client
+        .get_object_metadata(&req.bucket, &req.output_path)
         .await
-        .map_err(|e| {
-            (
-                StatusCode::INTERNAL_SERVER_ERROR,
-                Json(serde_json::json!({ "error": botsecurity_core::error_sanitizer::log_and_sanitize_json(&e, "botdrive::document_processing::merge_documents", None) })),
-            )
-        })?;
+        .ok()
+        .flatten()
+        .map(|metadata| metadata.size)
+        .unwrap_or(0);
+    let user_ref = user.as_ref().map(|Extension(user)| user);
+    let (identity_user, identity_email) = crate::storage_ledger::user_identity(user_ref);
+    let reservation = crate::storage_ledger::reserve_write(
+        &state.conn,
+        &req.bucket,
+        &req.output_path,
+        identity_user.as_deref(),
+        identity_email.as_deref(),
+        None,
+        size,
+        old_size,
+    )
+    .map_err(crate::storage_ledger::quota_error_response)?;
+    if let Err(e) = s3_client
+        .put_object(&req.bucket, &req.output_path, output, None)
+        .await
+    {
+        crate::storage_ledger::abort_write_best_effort(&state.conn, &reservation);
+        return Err((
+            StatusCode::INTERNAL_SERVER_ERROR,
+            Json(serde_json::json!({ "error": botsecurity_core::error_sanitizer::log_and_sanitize_json(&e, "botdrive::document_processing::merge_documents", None) })),
+        ));
+    }
+    crate::storage_ledger::commit_write_best_effort(&state.conn, &reservation);
 
     Ok(Json(DocumentResponse {
         success: true,
@@ -230,6 +280,7 @@ pub async fn convert_document(
 }
 pub async fn fill_document(
     State(state): State<Arc<AppState>>,
+    user: Option<Extension<AuthenticatedUser>>,
     Json(req): Json<FillDocumentRequest>,
 ) -> Result<Json<DocumentResponse>, (StatusCode, Json<serde_json::Value>)> {
     let s3_client = state.drive.as_ref().ok_or_else(|| {
@@ -270,15 +321,39 @@ pub async fn fill_document(
         }
     }
 
-    s3_client
-        .put_object(&req.bucket, &req.output_path, template.into_bytes(), None)
+    let output = template.into_bytes();
+    let size = output.len() as u64;
+    let old_size = s3_client
+        .get_object_metadata(&req.bucket, &req.output_path)
         .await
-        .map_err(|e| {
-            (
-                StatusCode::INTERNAL_SERVER_ERROR,
-                Json(serde_json::json!({ "error": botsecurity_core::error_sanitizer::log_and_sanitize_json(&e, "botdrive::document_processing::merge_documents", None) })),
-            )
-        })?;
+        .ok()
+        .flatten()
+        .map(|metadata| metadata.size)
+        .unwrap_or(0);
+    let user_ref = user.as_ref().map(|Extension(user)| user);
+    let (identity_user, identity_email) = crate::storage_ledger::user_identity(user_ref);
+    let reservation = crate::storage_ledger::reserve_write(
+        &state.conn,
+        &req.bucket,
+        &req.output_path,
+        identity_user.as_deref(),
+        identity_email.as_deref(),
+        None,
+        size,
+        old_size,
+    )
+    .map_err(crate::storage_ledger::quota_error_response)?;
+    if let Err(e) = s3_client
+        .put_object(&req.bucket, &req.output_path, output, None)
+        .await
+    {
+        crate::storage_ledger::abort_write_best_effort(&state.conn, &reservation);
+        return Err((
+            StatusCode::INTERNAL_SERVER_ERROR,
+            Json(serde_json::json!({ "error": botsecurity_core::error_sanitizer::log_and_sanitize_json(&e, "botdrive::document_processing::merge_documents", None) })),
+        ));
+    }
+    crate::storage_ledger::commit_write_best_effort(&state.conn, &reservation);
 
     Ok(Json(DocumentResponse {
         success: true,

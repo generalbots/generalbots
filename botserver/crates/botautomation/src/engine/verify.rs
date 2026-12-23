@@ -108,8 +108,15 @@ pub(crate) async fn verify_and_repair(
         None => String::new(),
     };
 
+    let mut digest = build_digest(&goal, &outcomes);
+    let context_block = ctx.context_block();
+    if !context_block.trim().is_empty() {
+        digest.push_str("\nBOT CONTEXT\n");
+        digest.push_str(context_block.trim());
+    }
+
     for iteration in 0..MAX_REPAIR_ITERATIONS {
-        let raw = llm(VERIFIER_SYSTEM, &build_digest(&goal, &outcomes), "{}");
+        let raw = llm(VERIFIER_SYSTEM, &digest, "{}");
         let Ok(raw) = raw else {
             tracing::error!("automation run {}: verifier llm unavailable", ctx.run_id);
             return unavailable_verdict("verifier LLM unavailable", outcomes);

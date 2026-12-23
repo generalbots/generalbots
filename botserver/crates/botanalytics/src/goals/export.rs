@@ -21,7 +21,7 @@ use super::export_types::{
 use super::import_parse::normalise_period;
 use super::period_resolve::PeriodResolver;
 use super::*;
-use axum::http::{header, HeaderMap, HeaderValue};
+use axum::http::{header, HeaderValue};
 use axum::response::IntoResponse;
 use std::collections::HashMap;
 
@@ -412,12 +412,13 @@ pub async fn export_goals(
         ExportFormat::Csv => render_csv(&envelope)?,
     };
 
-    let mut headers = HeaderMap::new();
+    let mut headers = botsecurity_core::content_disposition::private_attachment_headers(
+        &export_file_name(&envelope.scope, format.as_str()),
+    );
     headers.insert(
         header::CONTENT_TYPE,
         HeaderValue::from_static(format.content_type()),
     );
-    headers.insert(header::CACHE_CONTROL, HeaderValue::from_static("no-store"));
     headers.insert(
         "x-goals-export-schema-version",
         HeaderValue::from_str(&GOALS_EXPORT_SCHEMA_VERSION.to_string())
@@ -442,14 +443,6 @@ pub async fn export_goals(
             envelope.counts.alignment_edges
         ))
         .map_err(|_| GoalsError::Validation("invalid export header".to_string()))?,
-    );
-    headers.insert(
-        header::CONTENT_DISPOSITION,
-        HeaderValue::from_str(&format!(
-            "attachment; filename=\"{}\"",
-            export_file_name(&envelope.scope, format.as_str())
-        ))
-        .map_err(|_| GoalsError::Validation("invalid export filename".to_string()))?,
     );
     Ok((headers, body).into_response())
 }

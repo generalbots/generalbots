@@ -24,7 +24,14 @@ impl TenantScope {
     /// filters below use the same rule, so a bare id from the URL cannot open
     /// another tenant's data.
     pub(crate) fn owns(self, row_org_id: Uuid, row_branch_id: Uuid) -> bool {
-        self.org_id == row_org_id && self.branch_id == row_branch_id
+        if self.branch_id != row_branch_id {
+            return false;
+        }
+        // #4656 — directory-synced xrm_contacts rows can carry the branch id in
+        // org_id (legacy import wrote branch scope as the tenant column). They
+        // are still safe to expose only when they belong to the caller's
+        // verified branch; reject any cross-org or cross-branch row.
+        self.org_id == row_org_id || row_org_id == row_branch_id
     }
 }
 
@@ -209,6 +216,22 @@ mod tests {
 
         // Same org but a different workspace, and vice versa, are both foreign.
         assert!(!scope.owns(org_id, Uuid::new_v4()));
+        assert!(!scope.owns(Uuid::new_v4(), branch_id));
+    }
+
+    #[test]
+    fn directory_rows_with_branch_as_org_stay_safe_for_same_branch() {
+        let org_id = Uuid::new_v4();
+        let branch_id = Uuid::new_v4();
+        let scope = TenantScope { org_id, branch_id };
+
+        // Legacy directory import stored branch_id in org_id for this branch.
+        assert!(scope.owns(branch_id, branch_id));
+        // A different branch's legacy row is still rejected.
+        let other_branch = Uuid::new_v4();
+        assert!(!scope.owns(other_branch, other_branch));
+        // A mismatched org on this branch is only accepted for the legacy
+        // org_id == branch_id shape; arbitrary foreign org ids stay rejected.
         assert!(!scope.owns(Uuid::new_v4(), branch_id));
     }
 

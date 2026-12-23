@@ -75,8 +75,17 @@
       }).filter(function (item) { return item && item.id; });
     } catch (e) { return []; }
   }
-  function saveRoutines() {
-    try { localStorage.setItem(ROUTINES_KEY, JSON.stringify(routines)); } catch (e) { }
+  function saveRoutines(next) {
+    try {
+      localStorage.setItem(ROUTINES_KEY, JSON.stringify(next));
+      routines = next;
+      return true;
+    } catch (error) {
+      routineStatus(error.name === "QuotaExceededError"
+        ? t("error-storage-full", "Storage quota exceeded.")
+        : t("error-storage-unavailable", "Storage service is unavailable."));
+      return false;
+    }
   }
   function saveState() {
     try {
@@ -475,21 +484,11 @@
       return false;
     }
     var seconds = duration.seconds;
-    var existing = routines.filter(function (item) { return item.name.toLowerCase() === name.toLowerCase(); })[0];
-    if (existing) {
-      existing.name = name;
-      existing.totalSeconds = seconds;
-      existing.updatedAt = Date.now();
-    } else {
-      existing = {
-        id: "routine-" + Date.now() + "-" + Math.random().toString(36).slice(2, 8),
-        name: name,
-        totalSeconds: seconds,
-        updatedAt: Date.now()
-      };
-      routines.push(existing);
-    }
-    saveRoutines();
+    var next = routines.slice();
+    var index = next.findIndex(item => item.name.toLowerCase() === name.toLowerCase());
+    var id = index < 0 ? "routine-" + Date.now() + "-" + Math.random().toString(36).slice(2, 8) : next[index].id;
+    next[index < 0 ? next.length : index] = { id, name, totalSeconds: seconds, updatedAt: Date.now() };
+    if (!saveRoutines(next)) return false;
     renderRoutines();
     routineStatus(t("timer-routine-saved", "Saved {name}.", { name: name }));
     return true;
@@ -497,8 +496,7 @@
   function deleteRoutine(id) {
     var routine = findRoutine(id);
     if (!routine) return false;
-    routines = routines.filter(function (item) { return item.id !== routine.id; });
-    saveRoutines();
+    if (!saveRoutines(routines.filter(item => item.id !== routine.id))) return false;
     if (currentRoutineId === routine.id) currentRoutineId = null;
     renderRoutines();
     saveState();
@@ -757,7 +755,8 @@
       if (field) field.addEventListener("keydown", function (event) {
         if (event.key !== "Enter") return;
         event.preventDefault();
-        applyCustomFromInputs();
+        if (id === "timerRoutineName") saveRoutine();
+        else applyCustomFromInputs();
       });
     });
     var notifyToggle = document.getElementById("timerNotifyChat");

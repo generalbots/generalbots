@@ -2,6 +2,7 @@
 
 (function () {
   var OPEN_CLASS = "gb-staged-preview";
+  var activePanel = null;
 
   function t(key, fallback) {
     return typeof window.gbT === "function" ? window.gbT(key, fallback) : fallback;
@@ -30,6 +31,7 @@
       try { URL.revokeObjectURL(thumbs[index].dataset.blobUrl); } catch (error) {   }
     }
     panel.remove();
+    if (activePanel === panel) activePanel = null;
   }
 
   function buildRow(file) {
@@ -77,7 +79,9 @@
     var files = input.files;
     if (!files || !files.length) return;
 
+    close(activePanel);
     var panel = document.createElement("div");
+    activePanel = panel;
     panel.id = OPEN_CLASS;
     panel.className = OPEN_CLASS;
     panel.setAttribute("role", "region");
@@ -114,7 +118,9 @@
     });
   }
 
-  window.GBChatStagedFiles = { toggle: toggle };
+  function dismiss() { close(activePanel); }
+  window.addEventListener("gb-chat-message-sent", dismiss);
+  window.GBChatStagedFiles = { toggle: toggle, dismiss: dismiss };
 
   if (document.readyState === "loading") {
     document.addEventListener("DOMContentLoaded", bind);

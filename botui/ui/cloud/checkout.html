@@ -10,6 +10,7 @@
 <link rel="stylesheet" href="/cloud/css/cloud-layout.css">
   <link rel="stylesheet" href="/cloud/css/cloud-components.css">
   <link rel="stylesheet" href="/cloud/css/cloud-forms-utilities.css">
+  <link rel="stylesheet" href="/cloud/css/cloud-checkout.css">
   <script src="/cloud/js/cloud-shell.js"></script>
   <script src="/suite/js/vendor/htmx.min.js"></script>
   <script src="/cloud/js/cloud-hx.js"></script>
@@ -44,10 +45,11 @@
   <div class="mgmt-auth-right">
     <div class="mgmt-auth-card" style="max-width:520px">
       <h2 data-i18n="cloud-checkout-title">Checkout</h2>
-      <div id="order-summary" class="saas-order-summary"></div>
+      <div id="order-summary" class="saas-order-summary" aria-live="polite"></div>
+      <p id="checkout-status" class="order-review-state" role="status" aria-live="polite"></p>
       <hr>
       <form id="checkout-form" onsubmit="return doCheckout(event)">
-        <button type="submit" class="btn-primary btn-block" data-i18n="cloud-checkout-proceed">Proceed to Payment →</button>
+        <button id="checkout-submit" type="submit" class="btn-primary btn-block" data-i18n="cloud-checkout-proceed">Proceed to Payment →</button>
       </form>
       <p class="auth-alt" style="margin-top:1rem">
         <span data-i18n="cloud-checkout-have-account">Already have an account?</span> <a href="/login" data-i18n="cloud-checkout-signin">Sign in</a>
@@ -58,6 +60,7 @@
   <script src="/suite/js/gb-open.js?v=1"></script>
   <script src="/cloud/js/gb-shared.js"></script>
   <script src="/cloud/js/cloud.js"></script>
+  <script src="/cloud/js/cloud-quote.js"></script>
   <script src="/cloud/js/cloud-checkout.js"></script>
 </body>
 </html>

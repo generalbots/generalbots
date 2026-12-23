@@ -73,7 +73,8 @@
         var canonical = window.getGBAccessToken();
         if (canonical) return canonical;
       }
-      return localStorage.getItem("gb-access-token") || sessionStorage.getItem("gb-access-token") || "";
+      return window.GBSession && typeof window.GBSession.token === "function"
+        ? window.GBSession.token() || "" : "";
     } catch (_) { return ""; }
   }
 
@@ -157,9 +158,8 @@
 
   function req(endpoint, options) {
     var headers = { "Content-Type": "application/json" };
-    var t = token();
-    if (t) headers["Authorization"] = "Bearer " + t;
-    var opts = Object.assign({ headers: headers, credentials: "same-origin" }, options || {});
+    var opts = Object.assign({ headers: headers }, options || {},
+      { credentials: "same-origin", mode: "same-origin" });
     var request = (window.GBSession && typeof window.GBSession.fetch === "function")
       ? window.GBSession.fetch("/api/collab" + endpoint, opts)
       : fetch("/api/collab" + endpoint, opts);

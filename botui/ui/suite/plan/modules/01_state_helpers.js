@@ -166,29 +166,58 @@ if (window.GBAppLifecycle) GBAppLifecycle.begin("plan");
     return n;
   }
   function uid() { return "t_" + Math.random().toString(36).slice(2, 10); }
+  // #4487 — Plan task start/end are civil dates stored as 12:00 UTC. Noon UTC
+  // keeps the same calendar day across negative and positive local offsets
+  // (UTC-11 through UTC+11), and UTC arithmetic avoids DST 23/25-hour days.
+  function pad2(n) { return n < 10 ? "0" + n : String(n); }
+
+  function civilParts(timestamp) {
+    if (timestamp == null || timestamp === "") return null;
+    const date = new Date(timestamp);
+    if (isNaN(date.getTime())) return null;
+    return { year: date.getUTCFullYear(), month: date.getUTCMonth(), day: date.getUTCDate() };
+  }
+
+  function civilDate(timestamp) {
+    const parts = civilParts(timestamp);
+    return parts ? Date.UTC(parts.year, parts.month, parts.day, 12, 0, 0, 0) : timestamp;
+  }
+
+  function dateInputValue(timestamp) {
+    const parts = civilParts(timestamp);
+    if (!parts) return "";
+    return parts.year + "-" + pad2(parts.month + 1) + "-" + pad2(parts.day);
+  }
+
+  function parseDateInput(value, current) {
+    const text = String(value == null ? "" : value).trim();
+    const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(text);
+    if (!match) return current;
+    if (current != null && dateInputValue(current) === text) return current;
+    const parsed = Date.UTC(Number(match[1]), Number(match[2]) - 1, Number(match[3]), 12, 0, 0, 0);
+    return isNaN(parsed) ? current : parsed;
+  }
+
   function startOfDay(timestamp) {
-    const date = new Date(timestamp);
-    date.setHours(0, 0, 0, 0);
-    return date.getTime();
+    const parts = civilParts(timestamp);
+    return parts ? Date.UTC(parts.year, parts.month, parts.day, 12, 0, 0, 0) : timestamp;
   }
 
-  function today() { return startOfDay(Date.now()); }
+  function today() {
+    const now = new Date();
+    return Date.UTC(now.getFullYear(), now.getMonth(), now.getDate(), 12, 0, 0, 0);
+  }
 
-  // Day offsets are calendar days, never 86 400 000 ms: a local day lasts 23
-  // or 25 hours across a daylight-saving transition, so adding milliseconds
-  // can leave a due date on the start day.
   function addDays(timestamp, count) {
-    const date = new Date(timestamp);
-    date.setDate(date.getDate() + count);
-    return date.getTime();
+    const parts = civilParts(timestamp);
+    if (!parts) return timestamp;
+    return Date.UTC(parts.year, parts.month, parts.day + count, 12, 0, 0, 0);
   }
 
-  // Compare local civil dates as UTC day numbers before subtracting. Saved
-  // timestamps may sit at noon, and local days are not always 24 hours long.
   function dayNumber(timestamp) {
-    const date = new Date(timestamp);
-    const civil = new Date(0);
-    return civil.setUTCFullYear(date.getFullYear(), date.getMonth(), date.getDate()) / 86400000;
+    const parts = civilParts(timestamp);
+    if (!parts) return NaN;
+    return Math.round(Date.UTC(parts.year, parts.month, parts.day) / 86400000);
   }
 
   function daysBetween(a, b) { return dayNumber(b) - dayNumber(a); }
@@ -204,7 +233,13 @@ if (window.GBAppLifecycle) GBAppLifecycle.begin("plan");
     return { start: startOfDay(start), totalDays: Math.max(7, daysBetween(start, end) + 4) };
   }
 
-  function fmtDate(ts) { if (!ts) return "—"; const d = new Date(ts); return gbFormatDate(d, { locale: "pt-BR", day: "2-digit", month: "short" }); }
+  function fmtDate(ts) {
+    if (!ts) return "—";
+    const parts = civilParts(ts);
+    if (!parts) return "—";
+    const date = new Date(Date.UTC(parts.year, parts.month, parts.day, 12, 0, 0, 0));
+    return gbFormatDate(date, { locale: "pt-BR", day: "2-digit", month: "short", timeZone: "UTC" });
+  }
   function clamp(n, lo, hi) { return Math.max(lo, Math.min(hi, n)); }
 
   function blankPlan() {
@@ -308,5 +343,5 @@ if (window.GBAppLifecycle) GBAppLifecycle.begin("plan");
   const View = { current: "kanban" };
 
   app._modules.state = true;
-  Object.assign(app, { APP, DEFAULT_PLAN_ID, isServerPlanId, authToken, authHeaders, STATUSES, PRIORITIES, $, $$, el, uid, today, addDays, fmtDate, daysBetween, timelineBounds, clamp, Store, View });
+  Object.assign(app, { APP, DEFAULT_PLAN_ID, isServerPlanId, authToken, authHeaders, STATUSES, PRIORITIES, $, $$, el, uid, today, addDays, fmtDate, daysBetween, timelineBounds, clamp, civilDate, dateInputValue, parseDateInput, startOfDay, Store, View });
 })();

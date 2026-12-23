@@ -2,7 +2,11 @@
    Loaded by every cloud page; keeps cloud distinct from suite shell. */
 html, body { max-width: 100%; overflow-x: hidden; }
 img, video, canvas, svg { max-width: 100%; }
-.mgmt-main, .mgmt-content, .mgmt-split-right, .machines-page, .print3d-page { min-width: 0; max-width: 100%; }
+.mgmt-main, .mgmt-content, .mgmt-split-right, .machines-page, .print3d-page {
+  min-width: 0;
+  min-height: 0;
+  max-width: 100%;
+}
 
 /* Wide data tables scroll inside their own labelled region, never the page.
    Markup pairs this with role="region" tabindex="0" and a translated aria-label. */
@@ -35,6 +39,7 @@ img, video, canvas, svg { max-width: 100%; }
 
 @media (max-width: 560px) {
   .mgmt-split-right { padding: 16px 12px; }
+  .mgmt-main > div[style*="padding:2rem"] { padding: 1rem !important; }
   .plans-grid, .store-plans-grid, .machine-tiers-grid, .machines-hero-stats { grid-template-columns: 1fr !important; }
   .mgmt-section-header { flex-wrap: wrap; gap: 0.5rem; }
   .tier-table-wrap { padding-left: 0.75rem; padding-right: 0.75rem; }

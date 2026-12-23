@@ -4,7 +4,6 @@ bot-name,Bling ERP Integration
 bot-description,Synchronizes data with Bling ERP system
 ,
 param-blingClientID,
-param-blingClientSecret,
 param-blingHost,https://api.bling.com.br/Api/v3
 param-blingTenant,
 ,

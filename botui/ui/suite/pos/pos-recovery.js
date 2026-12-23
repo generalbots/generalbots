@@ -46,8 +46,9 @@
     function applyPaymentMethod(target) {
         var buttons = document.querySelectorAll ? document.querySelectorAll('.pos-pay-btn') : [];
         Array.prototype.forEach.call(buttons, function (button) {
-            button.classList.toggle('active',
-                button.getAttribute('data-method') === target.state.paymentMethod);
+            var selected = button.getAttribute('data-method') === target.state.paymentMethod;
+            button.classList.toggle('active', selected);
+            button.setAttribute('aria-pressed', String(selected));
         });
     }
 
@@ -100,6 +101,7 @@
         var input = document.getElementById('posSearch');
         if (!input) return;
         input.addEventListener('keydown', function (event) {
+            if (event.isComposing || event.keyCode === 229) return;
             if (event.key === 'Escape') {
                 input.value = '';
                 this.filterProducts('');
@@ -109,8 +111,12 @@
             event.preventDefault();
             this.submitScan();
         }.bind(this));
-        document.addEventListener('keydown', function (event) { this.handleShortcut(event); }.bind(this));
-        window.setTimeout(function () { input.focus({ preventScroll: true }); }, 60);
+        var root = document.querySelector('[data-gb-app="pos"]');
+        if (root) root.addEventListener('keydown', this.handleShortcut.bind(this));
+        if (window.matchMedia && window.matchMedia('(pointer: coarse)').matches) return;
+        window.setTimeout(function () {
+            if (input.isConnected && document.activeElement === document.body) input.focus({ preventScroll: true });
+        }, 60);
     };
 
     app.bindChat = function () {
@@ -134,6 +140,7 @@
     };
 
     app.handleShortcut = function (event) {
+        if (event.defaultPrevented || event.isComposing || event.ctrlKey || event.metaKey || event.altKey) return;
         var target = event.target || {};
         var tag = String(target.tagName || '').toLowerCase();
         var role = target.getAttribute ? String(target.getAttribute('role') || '').toLowerCase() : '';
@@ -156,7 +163,6 @@
         }
         // Leave buttons, links and role=button cards to their own Enter/Space handling.
         if (tag === 'button' || tag === 'a' || role === 'button' || role === 'link') return;
-        if (event.ctrlKey || event.metaKey || event.altKey) return;
         if (String(event.key || '').length !== 1) return;
         event.preventDefault();
         input.focus();

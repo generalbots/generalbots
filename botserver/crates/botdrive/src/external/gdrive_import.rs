@@ -292,16 +292,48 @@ impl ImportRun<'_> {
             return;
         }
         let written = content.len() as i64;
+        let old_size = drive
+            .get_object_metadata(bucket, &key)
+            .await
+            .ok()
+            .flatten()
+            .map(|metadata| metadata.size)
+            .unwrap_or(0);
+        let reservation = match crate::storage_ledger::reserve_write_for_branch(
+            &self.state.conn,
+            self.request.branch_id,
+            bucket,
+            &key,
+            content.len() as u64,
+            old_size,
+        ) {
+            Ok(reservation) => reservation,
+            Err(error) => {
+                let detail = match &error {
+                    crate::storage_ledger::StorageQuotaError::Exceeded { .. } => {
+                        "storage_quota_exceeded"
+                    }
+                    _ => "storage_quota_unavailable",
+                };
+                log::warn!("gdrive import quota refused for {key}: {error}");
+                self.failed += 1;
+                self.push_report(&item.item.id, "failed", detail);
+                self.write_progress();
+                return;
+            }
+        };
         if let Err(e) = drive
             .put_object(bucket, &key, content, Some(mime.as_str()))
             .await
         {
+            crate::storage_ledger::abort_write_best_effort(&self.state.conn, &reservation);
             log::warn!("gdrive import write failed for {key}: {e}");
             self.failed += 1;
             self.push_report(&item.item.id, "failed", "drive_unavailable");
             self.write_progress();
             return;
         }
+        crate::storage_ledger::commit_write_best_effort(&self.state.conn, &reservation);
         match self.record_import(&item.item.id, bucket, &key, written) {
             Ok(true) => {
                 self.imported += 1;

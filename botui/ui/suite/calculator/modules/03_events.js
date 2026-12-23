@@ -119,7 +119,7 @@
 
   function toggleSignExpression(expression) {
     var expr = String(expression || "").replace(/−/g, "-");
-    var numberPattern = "(?:\\d+(?:\\.\\d*)?|\\.\\d+)(?:e[+-]?\\d+)?";
+    var numberPattern = "(?:\\d+(?:[.,]\\d*)?|[.,]\\d+)(?:e[+-]?\\d+)?";
     var completeWrapped = expr.match(new RegExp("\\(-(" + numberPattern + ")\\)$", "i"));
     if (completeWrapped) return expr.slice(0, -completeWrapped[0].length) + completeWrapped[1];
 
@@ -141,11 +141,16 @@
   app.toggleSignExpression = toggleSignExpression;
 
   function isContinuationOperator(value) {
-    return /^[+\-*/^]$/.test(value);
+    return /^[+\-*/^!%]$/.test(value) || value === "^2";
+  }
+
+  function startsNewEntry(value) {
+    return /^[0-9.,πe(]$/.test(value) || value.endsWith("(");
   }
 
   function pressKey(value) {
     var expr = app.state.expr;
+    app.renderStatus("");
     if (value === "C") {
       expr = "";
       app.state.lastResult = null;
@@ -166,13 +171,15 @@
         app.state.lastResult = raw;
         app.state.justEvaluated = true;
         app.state.selectedHistory = -1;
-        app.renderStatus("");
         app.renderHistory();
       } catch (e) {
         app.renderStatus(t("calculator-invalid", "That expression cannot be evaluated. Edit it and try again."), true);
         app.renderScreen();
         return;
       }
+    } else if (value === "1/" && app.state.lastResult !== null) {
+      expr = "1/(" + (app.state.justEvaluated ? String(app.state.lastResult) : expr) + ")";
+      app.state.justEvaluated = false;
     } else if (value === "±") {
       expr = toggleSignExpression(expr);
       app.state.lastResult = null;
@@ -180,6 +187,8 @@
     } else {
       if (isContinuationOperator(value) && app.state.justEvaluated && typeof app.state.lastResult === "number" && isFinite(app.state.lastResult)) {
         expr = String(app.state.lastResult) + value;
+      } else if (app.state.justEvaluated && startsNewEntry(value)) {
+        expr = value;
       } else {
         expr += value;
       }
@@ -214,12 +223,9 @@
         break;
       case "mplus":
       case "mminus":
-        if (!engine) return;
-        try {
-          var value = engine.evaluate(app.state.expr || "0", { angle: app.state.angle });
-          var sign = action === "mplus" ? 1 : -1;
-          app.state.memory = Number(app.state.memory) + sign * value;
-        } catch (e) {   }
+        if (app.state.lastResult === null) return;
+        var sign = action === "mplus" ? 1 : -1;
+        app.state.memory += sign * app.state.lastResult;
         break;
       default:
         break;
@@ -403,6 +409,7 @@
     var input = box.querySelector("#gb-calc-expr");
     if (!input) return;
     input.addEventListener("input", function () {
+      app.renderStatus("");
       app.state.expr = input.value;
       app.state.justEvaluated = false;
       app.updatePreview();
@@ -414,9 +421,9 @@
       } else if (e.key === "Escape") {
         e.preventDefault();
         clearEntry();
-      } else if (app.state.justEvaluated && isContinuationOperator(e.key) &&
+      } else if (app.state.justEvaluated && (isContinuationOperator(e.key) || startsNewEntry(e.key)) &&
         !e.ctrlKey && !e.metaKey && !e.altKey &&
-        input.selectionStart === input.value.length && input.selectionEnd === input.value.length) {
+        !e.isComposing && input.selectionStart === input.value.length && input.selectionEnd === input.value.length) {
         e.preventDefault();
         pressKey(e.key);
       } else if (
@@ -429,34 +436,12 @@
     });
   }
 
-  function bindConverter(box) {
-    var cat = box.querySelector("#gb-calc-conv-cat");
-    if (!cat) return;
-    cat.addEventListener("change", app.onConverterCategory);
-    var amt = box.querySelector("#gb-calc-conv-amt");
-    if (amt) amt.addEventListener("input", app.computeConverter);
-    box.querySelector("#gb-calc-conv-from").addEventListener("change", app.computeConverter);
-    box.querySelector("#gb-calc-conv-to").addEventListener("change", app.computeConverter);
-    var swap = box.querySelector("#gb-calc-conv-swap");
-    if (swap) {
-      swap.addEventListener("click", function () {
-        var from = box.querySelector("#gb-calc-conv-from");
-        var to = box.querySelector("#gb-calc-conv-to");
-        var tmp = from.value;
-        from.value = to.value;
-        to.value = tmp;
-        app.computeConverter();
-      });
-    }
-  }
-
   app.bindEvents = function () {
     var box = root();
     if (!box) return;
     bindPadClicks(box);
     bindToolbar(box);
     bindInput(box);
-    bindConverter(box);
   };
 
   app.pressKeyForTests = pressKey;

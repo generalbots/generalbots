@@ -39,15 +39,8 @@
     } catch (e) {   }
     if (!h.Authorization) {
       try {
-        var match = String(document.cookie || "").match(/(?:^|;\s*)management_token=([^;]+)/);
-        if (match && match[1]) h.Authorization = "Bearer " + decodeURIComponent(match[1]);
-      } catch (e) {   }
-    }
-    if (!h.Authorization) {
-      try {
         var t = (typeof window.getChatAccessToken === "function" && window.getChatAccessToken())
           || (window.GBSecurity && window.GBSecurity.getToken && window.GBSecurity.getToken())
-          || sessionStorage.getItem("gb-access-token")
           || "";
         if (t) h["Authorization"] = "Bearer " + t;
       } catch (e) {   }

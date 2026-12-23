@@ -249,6 +249,7 @@ impl SuitePage {
 pub fn run(checks: &mut Checks) {
     let root = crate::batch_80::common::repo_root();
     let cloud_html = checks.read(&root, "botui/ui/login/index.html");
+    let cloud_css = checks.read(&root, "botui/ui/cloud/css/auth-shell.css");
     let suite_html = checks.read(&root, "botui/ui/suite/login.html");
     let suite_css = checks.read(&root, "botui/ui/suite/login-page.css");
     let cloud_form = tag_with(&cloud_html, "id=\"login-form\"");
@@ -267,13 +268,13 @@ pub fn run(checks: &mut Checks) {
         matches(&tag_with(&cloud_html, "id=\"login-password\""), r#"enterkeyhint="go""#),
         "cloud password submits with the Go key",
     );
-    let cloud_btn_rule = rule_body(&cloud_html, ".btn");
+    let cloud_btn_rule = rule_body(&cloud_css, ".btn");
     checks.check(
         matches(&cloud_btn_rule, r"touch-action:\s*manipulation"),
         "cloud submit button uses touch-action: manipulation",
     );
     checks.check(
-        matches(&block_after(&cloud_html, "@media (max-width: 560px)"), r"align-items:\s*flex-start"),
+        matches(&block_after(&cloud_css, "@media (max-width: 560px)"), r"align-items:\s*flex-start"),
         "cloud card is top-anchored at phone width",
     );
     let suite_email = tag_with(&suite_html, "id=\"login-email\"");

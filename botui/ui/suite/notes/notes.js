@@ -77,6 +77,10 @@
     return note.role === "owner" || note.role === "editor" || note.mine === true;
   }
 
+  function canDelete(note) {
+    return !serverMode || (note.mine === true && !note.pending);
+  }
+
   function entryKey(note) {
     return note && note.id ? String(note.id) : String(note.ts);
   }
@@ -369,17 +373,18 @@
 
   function remove(key, options) {
     const record = !!(options && options.record);
+    const items = list();
+    const at = indexOfKey(items, key);
+    if (at === -1 || !canDelete(items[at])) return false;
+    const snapshot = Object.assign({}, items[at]);
     if (serverMode) {
-      const at = indexOfKey(serverNotes, key);
-      if (at === -1) return false;
-      const snapshot = Object.assign({}, serverNotes[at]);
       api("/api/notes/" + encodeURIComponent(key), { method: "DELETE" })
         .then(function () {
-          serverNotes.splice(at, 1);
-          if (failedPatches[String(key)] !== undefined) {
-            delete failedPatches[String(key)];
-            updateStatus();
-          }
+          // A new card may have moved the original index during the request.
+          serverNotes = serverNotes.filter(note => entryKey(note) !== String(key));
+          clearTimeout(patchTimers[key]);
+          delete failedPatches[key];
+          updateStatus();
           if (record) recordUndo({ kind: "delete", key: String(key), note: snapshot });
           render();
         })
@@ -388,10 +393,6 @@
         });
       return true;
     }
-    const items = readLocal();
-    const at = indexOfKey(items, key);
-    if (at === -1) return false;
-    const snapshot = Object.assign({}, items[at]);
     items.splice(at, 1);
     writeLocal(items);
     if (record) recordUndo({ kind: "delete", key: String(key), note: snapshot });
@@ -438,13 +439,11 @@
     add: add, patch: patch, remove: remove, render: render, sync: syncFromServer,
     move: move, restore: restore, textChanged: textChanged, flushText: flushText,
     recordUndo: recordUndo, list: list, keyOf: entryKey, canEdit: canEdit,
-    attach: attach,
+    attach: attach, canDelete: canDelete,
   };
 
   if (document.readyState === "loading") {
     document.addEventListener("DOMContentLoaded", boot, { once: true });
-  } else {
-    boot();
-  }
+  } else boot();
 
 })();

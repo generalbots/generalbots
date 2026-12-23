@@ -281,3 +281,7 @@
     scroll-behavior: auto !important;
   }
 }
+
+.magic-result .magic-description {
+    color: var(--text-secondary, var(--id-muted));
+}

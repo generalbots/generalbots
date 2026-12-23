@@ -1,8 +1,7 @@
 (function () {
     'use strict';
     var CS = window.__calCS;
-    var BASE = window.CalendarModule || {};
-    function renderMiniCalendar() { return window.CalendarModule.renderMiniCalendar(); }
+    function renderMiniCalendar(date) { return window.CalendarModule.renderMiniCalendar(date); }
     function renderCurrentView() { return window.CalendarModule.renderCurrentView(); }
     function loadEvents() { return window.CalendarModule.loadEvents(); }
     function navigate(direction) { return window.CalendarModule.navigate(direction); }
@@ -62,14 +61,12 @@
 
         if (prevPeriod) prevPeriod.addEventListener('click', function () { navigate(-1); });
         if (nextPeriod) nextPeriod.addEventListener('click', function () { navigate(1); });
-        if (prevMonth) prevMonth.addEventListener('click', function () {
-            CS.currentDate.setMonth(CS.currentDate.getMonth() - 1);
-            renderMiniCalendar();
-        });
-        if (nextMonth) nextMonth.addEventListener('click', function () {
-            CS.currentDate.setMonth(CS.currentDate.getMonth() + 1);
-            renderMiniCalendar();
-        });
+        function browseMonth(step) {
+            var date = CS.miniDate || CS.currentDate;
+            renderMiniCalendar(new Date(date.getFullYear(), date.getMonth() + step, 1));
+        }
+        if (prevMonth) prevMonth.addEventListener('click', function () { browseMonth(-1); });
+        if (nextMonth) nextMonth.addEventListener('click', function () { browseMonth(1); });
 
         if (CS.miniCalDays) {
             CS.miniCalDays.addEventListener('click', function (e) {
@@ -91,6 +88,8 @@
             var modal = document.getElementById('event-modal');
             CS.eventModal = modal;
             if (!modal) return;
+            var staleFollowup = modal.querySelector('.gb-mail-followup-review');
+            if (staleFollowup) staleFollowup.remove();
             modal.classList.remove('hidden');
             // #3156 — a new event starts in the primary calendar; an
             // already-chosen value is only preserved while editing.
@@ -359,34 +358,56 @@
             });
         }
 
+        function applyMailFollowupPayload(payload) {
+            if (!payload || !payload.fromMail) return;
+            var token = String(payload.actionId || payload.fromMail) + ":" + String(payload.title || "");
+            if (window.__gbCalendarFollowupApplied === token) return;
+            window.__gbCalendarFollowupApplied = token;
+            window.setTimeout(function () {
+                openEventModal();
+                var form = document.getElementById('event-form');
+                if (!form) return;
+                var titleInput = form.querySelector('input[name="title"]');
+                if (titleInput) titleInput.value = payload.title || "Follow-up from email";
+                var startInput = form.querySelector('input[name="start"]');
+                var endInput = form.querySelector('input[name="end"]');
+                var rawStart = String(payload.start || "").slice(0, 16);
+                if (startInput && /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}/.test(rawStart)) {
+                    startInput.value = rawStart;
+                    if (endInput && !isNaN(new Date(rawStart).getTime())) {
+                        var endDate = new Date(rawStart);
+                        endDate.setHours(endDate.getHours() + 1);
+                        var pad = function (n) { return String(n).padStart(2, '0'); };
+                        endInput.value = endDate.getFullYear() + '-' + pad(endDate.getMonth() + 1) +
+                            '-' + pad(endDate.getDate()) + 'T' + pad(endDate.getHours()) + ':' +
+                            pad(endDate.getMinutes());
+                    }
+                } else if (startInput && /^\d{4}-\d{2}-\d{2}$/.test(rawStart)) {
+                    startInput.value = rawStart + 'T09:00';
+                    if (endInput) endInput.value = rawStart + 'T10:00';
+                }
+                var desc = form.querySelector('textarea[name="description"]');
+                if (desc && window.GBMailFollowup && typeof window.GBMailFollowup.contextDescription === "function") {
+                    desc.value = window.GBMailFollowup.contextDescription(payload);
+                }
+                if (window.GBMailFollowup && typeof window.GBMailFollowup.attachReview === "function") {
+                    window.GBMailFollowup.attachReview(form, payload, "calendar");
+                }
+            }, 120);
+        }
+        window.__gbCalendarApplyMailFollowup = applyMailFollowupPayload;
+        if (window.GBMailFollowup && typeof window.GBMailFollowup.onReady === "function") {
+            window.GBMailFollowup.onReady("calendar", applyMailFollowupPayload);
+        }
         try {
             var __follow = new URLSearchParams(window.location.search);
-            if (__follow.has("from_mail") && !window.__gbCalendarFollowupApplied) {
-                window.__gbCalendarFollowupApplied = true;
-                window.setTimeout(function () {
-                    openEventModal();
-                    var form = document.getElementById('event-form');
-                    if (!form) return;
-                    var titleInput = form.querySelector('input[name="title"]');
-                    if (titleInput) titleInput.value = __follow.get("title") || "Follow-up from email";
-                    var startInput = form.querySelector('input[name="start"]');
-                    var endInput = form.querySelector('input[name="end"]');
-                    var rawStart = String(__follow.get("start") || "").slice(0, 16);
-                    if (startInput && /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}/.test(rawStart)) {
-                        startInput.value = rawStart;
-                        if (endInput && !isNaN(new Date(rawStart).getTime())) {
-                            var endDate = new Date(rawStart);
-                            endDate.setHours(endDate.getHours() + 1);
-                            var pad = function (n) { return String(n).padStart(2, '0'); };
-                            endInput.value = endDate.getFullYear() + '-' + pad(endDate.getMonth() + 1) +
-                                '-' + pad(endDate.getDate()) + 'T' + pad(endDate.getHours()) + ':' +
-                                pad(endDate.getMinutes());
-                        }
-                    } else if (startInput && /^\d{4}-\d{2}-\d{2}$/.test(rawStart)) {
-                        startInput.value = rawStart + 'T09:00';
-                        if (endInput) endInput.value = rawStart + 'T10:00';
-                    }
-                }, 120);
+            if (__follow.has("from_mail")) {
+                applyMailFollowupPayload({
+                    app: "calendar", action: "calendar", actionId: "",
+                    fromMail: __follow.get("from_mail") || "",
+                    title: __follow.get("title") || "Follow-up from email",
+                    start: __follow.get("start") || "", attachments: []
+                });
             }
         } catch (_) {}
 

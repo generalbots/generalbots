@@ -149,7 +149,7 @@ pub(super) async fn create(
              schedule_mode, cron, cron_tz, max_failures) \
          VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, \
                  NOW() + ($5 * INTERVAL '1 second'), $12, $13, $14, $15) \
-         RETURNING id::text AS id, status, mode, program_ref, auto_check_in, checkpoints, \
+         RETURNING id::text AS id, status, mode, key_result_id, program_ref, auto_check_in, checkpoints, \
                    interval_seconds, timeout_seconds, \
                    step_value::double precision AS step_value, \
                    last_value::double precision AS last_value, \

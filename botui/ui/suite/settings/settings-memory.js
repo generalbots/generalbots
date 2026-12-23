@@ -1,27 +1,14 @@
 "use strict";
 
 (function () {
-    var SWITCH_CACHE_KEY = "gb_user_memory_enabled_cache";
+    // The old caches are plaintext and do not identify their owner.
+    try {
+        localStorage.removeItem("gb_user_memory_cache");
+        localStorage.removeItem("gb_user_memory_enabled_cache");
+    } catch (e) { /* storage disabled */ }
     var memoryEnabled = true;
     function t(key, fallback) {
         return typeof window.gbT === "function" ? window.gbT(key, fallback) : fallback;
-    }
-    function storageKey() {
-        return "gb_user_memory_cache";
-    }
-    function load() {
-        try { return gbStoreGet(storageKey(), []); }
-        catch (e) { return []; }
-    }
-    function save(mem) {
-        try { localStorage.setItem(storageKey(), JSON.stringify(mem)); } catch (e) { window.gbLogError ? gbLogError(e, "save") : console.error("save", e); }
-    }
-    function loadSwitch() {
-        try { return localStorage.getItem(SWITCH_CACHE_KEY) !== "0"; }
-        catch (e) { return true; }
-    }
-    function saveSwitch(enabled) {
-        try { localStorage.setItem(SWITCH_CACHE_KEY, enabled ? "1" : "0"); } catch (e) { /* private mode */ }
     }
     function token() {
         try {
@@ -44,6 +31,7 @@
         return !!(token() || window.__GB_COOKIE_SESSION__);
     }
     function headers(extra) {
+        if (window.GBSecurity?.buildAuthHeaders) return window.GBSecurity.buildAuthHeaders(extra || {});
         var h = extra || {};
         var value = token();
         if (value) h.Authorization = "Bearer " + value;
@@ -52,7 +40,9 @@
     async function serverList() {
         if (!isAuthenticated()) return null;
         try {
-            var response = await fetch("/api/user/memory", { headers: headers() });
+            var response = await fetch("/api/user/memory", {
+                headers: headers(), cache: "no-store", mode: "same-origin", redirect: "error",
+            });
             if (!response.ok) return null;
             var payload = await response.json();
             return {
@@ -67,32 +57,31 @@
     async function serverSwitch(enabled) {
         if (!isAuthenticated()) throw new Error("no session");
         var response = await fetch("/api/user/memory-settings", {
-            method: "PUT",
+            method: "PUT", mode: "same-origin", redirect: "error",
             headers: headers({ "Content-Type": "application/json" }),
             body: JSON.stringify({ enabled: enabled }),
         });
         if (!response.ok) throw new Error("switch failed");
         return response.json().catch(function () { return {}; });
     }
-    async function serverPut(key, value, botId) {
-        if (!isAuthenticated()) return;
-        try {
-            var response = await fetch("/api/user/memory", {
-                method: "PUT",
-                headers: headers({ "Content-Type": "application/json" }),
-                body: JSON.stringify({ key: key, value: value, bot_id: botId || null }),
-            });
-            if (!response.ok) throw new Error("save failed");
-        } catch (e) {   throw e; }
+    async function serverPut(key, value, botId, oldBot) {
+        if (!isAuthenticated()) throw new Error("no session");
+        var response = await fetch("/api/user/memory", {
+            method: "PUT", mode: "same-origin", redirect: "error",
+            headers: headers({ "Content-Type": "application/json" }),
+            body: JSON.stringify({ key: key, value: value, bot_id: botId || null, previous_scope: oldBot || "global" }),
+        });
+        if (!response.ok) throw new Error("save failed");
     }
-    async function serverDelete(key) {
-        if (!isAuthenticated()) return;
-        try {
-            await fetch("/api/user/memory/" + encodeURIComponent(key), {
-                method: "DELETE",
-                headers: headers(),
-            });
-        } catch (e) {   }
+    async function serverDelete(key, botId) {
+        if (!isAuthenticated() || !key || key === "." || key === "..") throw new Error("invalid memory");
+        var response = await fetch("/api/user/memory/" + encodeURIComponent(key) +
+            "?scope=" + encodeURIComponent(botId || "global"), {
+            method: "DELETE",
+            credentials: "same-origin", mode: "same-origin", redirect: "error",
+            headers: headers(),
+        });
+        if (!response.ok) throw new Error("delete failed");
     }
     function esc(value) {
         return String(value == null ? "" : value)
@@ -111,6 +100,32 @@
     var scopeFilter = "all";
     var editing = null;
     var busy = false;
+    var epoch = 0;
+    var revision = 0;
+    function owner() {
+        return JSON.stringify([epoch, window.GBSession?.credentialVersion?.(),
+            window.__GB_SESSION__?.user_id, window.GBSessionIsolation?.currentScope?.()]);
+    }
+    var displayedOwner = owner();
+    function resetPanel() {
+        epoch++;
+        revision++;
+        displayedOwner = owner();
+        entries = [];
+        editing = null;
+        busy = false;
+        memoryEnabled = false;
+        query = "";
+        var search = document.getElementById("gbMemorySearch");
+        if (search) search.value = "";
+        var status = document.getElementById("gbMemorySwitchStatus");
+        if (status) status.textContent = "";
+        var input = document.getElementById("gbMemoryEnabled");
+        if (input) input.disabled = false;
+        paintSwitch();
+        renderList();
+        setSyncStatus("");
+    }
 
     // #3261 — master switch. Lives in the Memory section the server already
     // renders; injected here so the shared integrations partial stays untouched.
@@ -151,6 +166,9 @@
         paintSwitch();
     }
     async function switchMemory(next) {
+        var active = owner();
+        if (active !== displayedOwner || !isAuthenticated()) { resetPanel(); return; }
+        revision++;
         var input = document.getElementById("gbMemoryEnabled");
         var status = document.getElementById("gbMemorySwitchStatus");
         memoryEnabled = next;
@@ -159,16 +177,18 @@
         if (status) status.textContent = t("memory-master-saving", "Saving…");
         try {
             await serverSwitch(next);
-            saveSwitch(next);
+            if (active !== owner()) return;
+            document.dispatchEvent(new CustomEvent("gb-memory-changed", { detail: { enabled: next } }));
             if (status) status.textContent = next
                 ? t("memory-master-saved-on", "Memory is on: the assistant reads and saves memories again.")
                 : t("memory-master-saved-off", "Memory is off: nothing is read or saved, stored facts are kept.");
         } catch (e) {
+            if (active !== owner()) return;
             memoryEnabled = !next;
             paintSwitch();
             if (status) status.textContent = t("memory-master-failed", "Could not change the memory setting. Try again.");
         } finally {
-            if (input) { input.disabled = false; input.focus(); }
+            if (input && active === owner()) { input.disabled = false; input.focus(); }
         }
     }
 
@@ -239,8 +259,12 @@
     async function refresh() {
         ensureSwitch();
         setSyncStatus(t("memory-syncing", "Syncing…"));
-        var cached = load();
+        if (displayedOwner !== owner() || !isAuthenticated()) resetPanel();
+        if (busy) return;
+        var active = owner();
+        var request = ++revision;
         var remote = await serverList();
+        if (active !== owner() || request !== revision) return;
         if (remote) {
             entries = remote.entries.map(function (r) {
                 return {
@@ -251,13 +275,9 @@
                 };
             });
             memoryEnabled = remote.enabled;
-            saveSwitch(memoryEnabled);
-            save(entries);
             setSyncStatus(t("memory-synced", "Synced"));
         } else {
-            entries = Array.isArray(cached) ? cached : [];
-            memoryEnabled = loadSwitch();
-            if (token()) setSyncStatus(t("status-offline", "Offline"));
+            if (isAuthenticated()) setSyncStatus(t("status-offline", "Offline"));
             else setSyncStatus(t("memory-sync-signed-out", "Not signed in"));
         }
         paintSwitch();
@@ -268,7 +288,10 @@
         renderList();
     }
     document.addEventListener("click", async function (e) {
-        if (busy) return;
+        var active = owner();
+        if (active !== displayedOwner) { resetPanel(); return; }
+        if (busy || !isAuthenticated() || !document.getElementById("memory-section")?.contains(e.target)) return;
+        if (e.target.id !== "gbMemoryClear" && !document.getElementById("gbMemoryList")?.contains(e.target)) return;
         var editBtn = e.target.closest && e.target.closest(".gb-memory-edit");
         if (editBtn) {
             var row = editBtn.closest("[data-memory-key]");
@@ -295,11 +318,20 @@
             var value = valueEl ? valueEl.value.trim() : "";
             if (!value) return;
             var newBotId = null;
-            if (scopeEl && scopeEl.value === "bot") newBotId = oldBot || null;
+            if (!scopeEl || !editing || editing.key !== key || (editing.botId || "") !== oldBot) return;
+            if (scopeEl.value === "bot") {
+                newBotId = oldBot || window.__GB_SESSION__?.bot_id || window.ChatState?.currentBotId;
+                if (!newBotId || newBotId === "default") {
+                    setSyncStatus(t("error-save-failed", "Could not save changes."));
+                    return;
+                }
+            }
+            revision++;
             busy = true;
             setSyncStatus(t("memory-syncing", "Syncing…"));
             try {
-                await serverPut(key, value.substring(0, 2000), newBotId);
+                await serverPut(key, value.substring(0, 2000), newBotId, oldBot);
+                if (active !== owner()) return;
                 var idx = entries.findIndex(function (en) {
                     return en.key === key && String(en.bot_id || "") === String(oldBot || "");
                 });
@@ -307,17 +339,16 @@
                     entries[idx].value = value.substring(0, 2000);
                     entries[idx].bot_id = newBotId;
                     entries[idx].updated_at = new Date().toISOString();
-                } else {
-                    entries.push({ key: key, value: value.substring(0, 2000), bot_id: newBotId, updated_at: new Date().toISOString() });
                 }
-                save(entries);
+                document.dispatchEvent(new CustomEvent("gb-memory-changed"));
                 editing = null;
                 setSyncStatus(t("memory-synced", "Synced"));
                 renderList();
             } catch (err) {
-                setSyncStatus(t("status-offline", "Offline"));
+                if (active !== owner()) return;
+                setSyncStatus(t("error-save-failed", "Could not save changes."));
             } finally {
-                busy = false;
+                if (active === owner()) busy = false;
             }
             return;
         }
@@ -326,20 +357,29 @@
             var fRow = forgetBtn.closest("[data-memory-key]");
             var fKey = fRow.getAttribute("data-memory-key");
             var fBot = fRow.getAttribute("data-memory-bot") || "";
+            revision++;
             busy = true;
             setSyncStatus(t("memory-syncing", "Syncing…"));
             var fIdx = entries.findIndex(function (en) {
                 return en.key === fKey && String(en.bot_id || "") === String(fBot || "");
             });
-            if (fIdx !== -1) entries.splice(fIdx, 1);
-            save(entries);
-            try { await serverDelete(fKey); setSyncStatus(t("memory-synced", "Synced")); }
-            catch (e2) { setSyncStatus(t("status-offline", "Offline")); }
-            renderList();
-            busy = false;
+            try {
+                if (fIdx === -1) throw new Error("unknown memory");
+                await serverDelete(fKey, fBot);
+                if (active !== owner()) return;
+                entries.splice(fIdx, 1);
+                document.dispatchEvent(new CustomEvent("gb-memory-changed"));
+                setSyncStatus(t("memory-synced", "Synced"));
+                renderList();
+            } catch (err) {
+                if (active !== owner()) return;
+                setSyncStatus(t("status-offline", "Offline"));
+            } finally {
+                if (active === owner()) busy = false;
+            }
             return;
         }
-        if (e.target && e.target.id === "gbMemoryClear") {
+        if (e.target === document.getElementById("gbMemoryClear")) {
             var ok = await new Promise(function (resolve) {
                 if (window.GBModal && typeof window.GBModal.confirm === "function") {
                     window.GBModal.confirm(
@@ -350,18 +390,30 @@
                     );
                     return;
                 }
-                resolve(true);
+                resolve(false);
             });
-            if (!ok) return;
+            if (!ok || busy || active !== owner() || !e.target.isConnected) return;
+            revision++;
             busy = true;
             setSyncStatus(t("memory-syncing", "Syncing…"));
-            var all = entries.slice();
-            entries = [];
-            save(entries);
-            for (var k = 0; k < all.length; k++) await serverDelete(all[k].key);
-            renderList();
-            setSyncStatus(t("memory-synced", "Synced"));
-            busy = false;
+            try {
+                if (!isAuthenticated()) throw new Error("no session");
+                var response = await fetch("/api/user/memory", {
+                    method: "DELETE", headers: headers(), credentials: "same-origin",
+                    mode: "same-origin", redirect: "error",
+                });
+                if (active !== owner()) return;
+                if (!response.ok) throw new Error("clear failed");
+                entries = [];
+                document.dispatchEvent(new CustomEvent("gb-memory-changed"));
+                renderList();
+                setSyncStatus(t("memory-synced", "Synced"));
+            } catch (err) {
+                if (active !== owner()) return;
+                setSyncStatus(t("status-offline", "Offline"));
+            } finally {
+                if (active === owner()) busy = false;
+            }
         }
     });
     document.addEventListener("input", function (e) {
@@ -375,6 +427,13 @@
             scopeFilter = e.target.value;
             renderList();
         }
+    });
+    window.addEventListener("gb:session:cleared", resetPanel);
+    window.addEventListener("gb:auth:logout", resetPanel);
+    window.addEventListener("gb:auth:login", function () { resetPanel(); refresh(); });
+    window.addEventListener("gb:session:ready", function (event) {
+        if (!event.detail?.authenticated) resetPanel();
+        else if (displayedOwner !== owner()) refresh();
     });
     document.addEventListener("DOMContentLoaded", refresh);
     document.addEventListener("gb-memory-synced", refresh);

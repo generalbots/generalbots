@@ -247,9 +247,44 @@
       });
   }
 
+
+  function openFollowupDestination(button) {
+    if (!button) return;
+    var app = String(button.getAttribute("data-followup-app") || "").toLowerCase();
+    var parsedAttachments = [];
+    try { parsedAttachments = JSON.parse(button.getAttribute("data-followup-attachments") || "[]"); } catch (_) { parsedAttachments = []; }
+    var payload = {
+      app: app,
+      action: button.getAttribute("data-followup-action") || app,
+      actionId: button.getAttribute("data-followup-action-id") || "",
+      fromMail: button.getAttribute("data-followup-thread") || "",
+      title: button.getAttribute("data-followup-title") || ctxT("mail-followup-default-title", "Follow-up from a conversation"),
+      start: button.getAttribute("data-followup-start") || "",
+      attachments: Array.isArray(parsedAttachments) ? parsedAttachments : []
+    };
+    var card = button.closest(".mail-followup-card");
+    var status = card ? card.querySelector(".mail-followup-status") : null;
+    if (!app || !payload.fromMail) return;
+    if (window.GBMailFollowup && typeof window.GBMailFollowup.open === "function") {
+      window.GBMailFollowup.open(app, payload);
+      if (status) {
+        status.setAttribute("data-status", "opened");
+        status.textContent = ctxT("mail-followup-opened", "Opened in {app} for review — not created yet.", { app: app });
+      }
+    } else if (window.WindowManager && typeof window.WindowManager.openDeepLink === "function") {
+      window.WindowManager.openDeepLink(app, {}, {});
+    }
+  }
+
   document.addEventListener("click", function (event) {
     var target = event.target;
     if (!target || !target.closest) return;
+    var followOpen = target.closest("[data-mail-followup-open]");
+    if (followOpen) {
+      event.preventDefault();
+      openFollowupDestination(followOpen);
+      return;
+    }
     var assist = target.closest(".mail-assist-launcher button[data-mode]");
     if (assist) {
       event.preventDefault();

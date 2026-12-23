@@ -61,6 +61,42 @@
         }
     }
 
+    var analyses = new WeakMap();
+
+    function capture(content, editor) {
+        var root = rootOf(content);
+        var monaco = root?.__monacoEditorInstance;
+        var ctx = window.gbEditorFileCtx?.(root) || {};
+        var active = {
+            editor: editor,
+            model: monaco?.getModel?.(),
+            code: monaco?.getValue?.() ?? editor.value,
+            scope: JSON.stringify([root?.__vibeProjectId, root?.__vibeFilePath,
+                ctx.path, ctx.bucket, ctx.scope, window.GBSession?.credentialVersion?.(),
+                window.__GB_SESSION__?.user_id])
+        };
+        return active;
+    }
+
+    function current(content, active) {
+        if (!active || content.isConnected === false || analyses.get(content) !== active) return false;
+        var editor = query(content, "#text-editor");
+        if (!editor || editor !== active.editor) return false;
+        var now = capture(content, editor);
+        return now.model === active.model && now.code === active.code && now.scope === active.scope;
+    }
+
+    function clearAnalysis(content) {
+        if (!content) return;
+        analyses.get(content)?.controller?.abort();
+        analyses.delete(content);
+        content.replaceChildren();
+    }
+
+    function clearAll() {
+        document.querySelectorAll(".editor-container .magic-content").forEach(clearAnalysis);
+    }
+
     function showMagicPanel(invoker) {
         var panel = query(invoker, "#magic-panel");
         if (!panel) return;
@@ -73,6 +109,7 @@
         var panel = query(invoker, "#magic-panel");
         if (!panel) return;
         panel.classList.remove("visible");
+        clearAnalysis(query(panel, "#magic-content"));
         var magicPanelInvoker = panel.magicPanelInvoker;
         if (magicPanelInvoker && typeof magicPanelInvoker.focus === "function") {
             magicPanelInvoker.focus({ preventScroll: true });
@@ -89,33 +126,48 @@
         var content = query(invoker, "#magic-content");
         var editor = query(invoker, "#text-editor");
         if (!content || !editor) return;
-        var code = editor.value;
+        clearAnalysis(content);
+        var active = capture(content, editor);
+        analyses.set(content, active);
+        var code = active.code;
         if (!code.trim()) {
             content.innerHTML = '<p style="color:var(--text-secondary, var(--id-muted));text-align:center;padding:40px;">No code to analyze. Start typing or open a file.</p>';
             return;
         }
         content.innerHTML = '<div class="magic-loading">\u2728 Analyzing your code...</div>';
         try {
-            var response = await fetch("/api/editor/magic", {
-                method: "POST",
+            active.controller = new AbortController();
+            var init = {
+                method: "POST", signal: active.controller.signal,
+                mode: "same-origin", credentials: "same-origin", cache: "no-store", redirect: "error",
                 headers: { "Content-Type": "application/json" },
                 body: JSON.stringify({ code: code })
-            });
+            };
+            var url = "/api/editor/magic";
+            var response = await (window.GBSession?.fetch ? window.GBSession.fetch(url, init) : fetch(url, init));
+            if (!current(content, active)) return;
             if (response.ok) {
                 var result = await response.json();
-                renderMagicResult(result, invoker);
+                if (current(content, active)) renderMagicResult(result, content, active);
             } else {
                 content.innerHTML = '<p style="color:var(--error);padding:20px;">' + escapeHtml(t("editor-magic-failed", "Failed to analyze. Try again.")) + "</p>";
             }
         } catch (e) {
+            if (!current(content, active)) return;
             content.innerHTML = '<p style="color:var(--error);padding:20px;">' + escapeHtml(t("editor-magic-connection-error", "Error connecting to AI service.")) + "</p>";
         }
     }
 
-    function renderMagicResult(result, invoker) {
+    function renderMagicResult(result, invoker, active) {
         var content = query(invoker, "#magic-content");
-        if (!content) return;
-        if (result.improved_code) {
+        var editor = query(invoker, "#text-editor");
+        if (!content || !editor || !result) return;
+        if (!active) {
+            clearAnalysis(content);
+            active = capture(content, editor);
+            analyses.set(content, active);
+        }
+        if (typeof result.improved_code === "string" && result.improved_code) {
             content.innerHTML =
                 '<div class="magic-result">' +
                 "<p><strong>" + escapeHtml(t("editor-magic-suggested-improvements", "Suggested improvements:")) + "</strong></p>" +
@@ -123,14 +175,23 @@
                 "<pre>" + escapeHtml(result.improved_code) + "</pre>" +
                 '<button class="magic-apply-btn" onclick="applyMagicCode(this)">' + escapeHtml(t("editor-magic-apply", "Apply Changes")) + "</button>" +
                 "</div>";
-            window.magicImprovedCode = result.improved_code;
-            var root = rootOf(content);
-            if (root && root !== document) root.__magicImprovedCode = result.improved_code;
-        } else if (result.suggestions) {
-            content.innerHTML = result.suggestions.map(function (s) {
-                return '<div class="magic-result"><p><strong>' + s.title + "</strong></p>" +
-                    '<p style="color:var(--text-secondary, var(--id-muted));">' + s.description + "</p></div>";
-            }).join("");
+            active.improvement = result.improved_code;
+        } else if (Array.isArray(result.suggestions) && result.suggestions.length) {
+            content.replaceChildren();
+            result.suggestions.forEach(function (item) {
+                if (!item || typeof item !== "object") return;
+                var card = document.createElement("div");
+                card.className = "magic-result";
+                var heading = document.createElement("p");
+                var title = document.createElement("strong");
+                title.textContent = typeof item.title === "string" ? item.title : "";
+                heading.appendChild(title);
+                var description = document.createElement("p");
+                description.className = "magic-description";
+                description.textContent = typeof item.description === "string" ? item.description : "";
+                card.append(heading, description);
+                content.appendChild(card);
+            });
         } else {
             content.innerHTML = '<p style="padding:20px;">' + escapeHtml(t("editor-magic-no-suggestions", "Your code looks good! No suggestions at this time.")) + "</p>";
         }
@@ -138,12 +199,12 @@
 
     function applyMagicCode(invoker) {
         var root = rootOf(invoker);
-        var code = (root && root !== document && root.__magicImprovedCode) || window.magicImprovedCode;
-        if (!code) return;
-        var editor = query(invoker, "#text-editor");
-        if (editor) editor.value = code;
-        var monaco = root && root.__monacoEditorInstance;
-        if (monaco && typeof monaco.setValue === "function") monaco.setValue(code);
+        var content = query(invoker, "#magic-content");
+        var active = analyses.get(content);
+        if (!active?.improvement || !current(content, active) || !content.contains(invoker)) return;
+        active.editor.value = active.improvement;
+        root?.__monacoEditorInstance?.setValue?.(active.improvement);
+        active.editor.dispatchEvent(new Event("input", { bubbles: true }));
         hideMagicPanel(invoker);
     }
 
@@ -159,6 +220,8 @@
 
     if (!window.__gbEditorMagicInstalled) {
         window.__gbEditorMagicInstalled = true;
+        window.addEventListener("gb:auth:logout", clearAll);
+        window.addEventListener("gb:session:cleared", clearAll);
         window.t = window.t || t;
         window.showSaveNotification = showSaveNotification;
         window.showMagicPanel = showMagicPanel;

@@ -95,7 +95,7 @@
             ? panel.closest(".products-container")
             : null;
         const scope = root && typeof root.querySelector === "function" ? root : document;
-        const view = scope.querySelector(".products-view.active") || scope.querySelector(".products-view");
+        const view = container || scope.querySelector(".products-view.active") || scope.querySelector(".products-view");
         const saved = {
             root,
             container,
@@ -128,7 +128,7 @@
         const scope = root && typeof root.querySelector === "function" ? root : document;
         const view = saved && saved.view && saved.view.isConnected !== false
             ? saved.view
-            : (scope.querySelector(".products-view.active") || scope.querySelector(".products-view"));
+            : (container || scope.querySelector(".products-view.active") || scope.querySelector(".products-view"));
         if (view && saved) view.scrollTop = saved.scrollTop;
         if (saved && typeof window.scrollTo === "function") {
             window.scrollTo(saved.scrollX, saved.scrollY);

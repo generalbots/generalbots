@@ -34,3 +34,6 @@ search-hint = ↑↓ 移动 · Enter 打开 · 空格 预览 · Esc 关闭
 search-preview-title = 预览
 search-back = 返回结果
 search-open = 打开
+search-app-mail = 邮件
+search-app-chat = 聊天
+search-type-message = 消息

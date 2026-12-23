@@ -182,24 +182,15 @@ pub async fn get_recording_file(
         .download
         .as_deref()
         .is_some_and(|value| matches!(value, "1" | "true"));
-    let disposition = if wants_download {
-        format!("attachment; filename=\"recording-{recording_id}.webm\"")
-    } else {
-        "inline".to_string()
-    };
-
     let mut response = Response::new(axum::body::Body::from(bytes));
-    response
-        .headers_mut()
-        .insert(header::CONTENT_TYPE, HeaderValue::from_static("video/webm"));
-    match HeaderValue::from_str(&disposition) {
-        Ok(value) => {
-            response
-                .headers_mut()
-                .insert(header::CONTENT_DISPOSITION, value);
-        }
-        Err(e) => log::warn!("Meet: invalid content-disposition for {recording_id}: {e}"),
+    let mut headers = botsecurity_core::content_disposition::private_attachment_headers(
+        &format!("recording-{recording_id}.webm"),
+    );
+    if !wants_download {
+        headers.insert(header::CONTENT_DISPOSITION, HeaderValue::from_static("inline"));
     }
+    headers.insert(header::CONTENT_TYPE, HeaderValue::from_static("video/webm"));
+    response.headers_mut().extend(headers);
     Ok(response)
 }
 

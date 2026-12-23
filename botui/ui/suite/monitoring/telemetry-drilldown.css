@@ -11,6 +11,7 @@
 }
 
 .telemetry-drilldown {
+    overflow-wrap: anywhere;
     display: flex;
     flex-direction: column;
     gap: var(--id-space-3);
@@ -46,8 +47,8 @@
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    width: 2rem;
-    height: 2rem;
+    min-width: 44px;
+    min-height: 44px;
     border: 1px solid var(--id-line);
     border-radius: var(--id-radius-control);
     background: var(--id-paper);
@@ -89,7 +90,7 @@
 
 .telemetry-drilldown-body {
     display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(16rem, 1fr));
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr));
     gap: var(--id-space-3);
 }
 
@@ -129,6 +130,7 @@
 }
 
 .telemetry-drilldown-list {
+    container: telemetry-events / inline-size;
     display: flex;
     flex-direction: column;
     max-height: 14rem;
@@ -174,6 +176,18 @@
     white-space: nowrap;
 }
 
+@container telemetry-events (max-width: 20rem) {
+    .telemetry-drilldown-list li {
+        grid-template-columns: auto minmax(0, 1fr);
+    }
+    .telemetry-drilldown-list .drilldown-detail { grid-column: 1 / -1; }
+    .telemetry-drilldown-list .drilldown-badge {
+        grid-area: 1 / 2;
+        justify-self: end;
+        white-space: normal;
+    }
+}
+
 .telemetry-drilldown-list .drilldown-badge[data-status="live"] {
     background: var(--id-success-soft);
     color: var(--id-success-text);
@@ -203,6 +217,7 @@
 }
 
 .telemetry-drilldown-actions button {
+    min-height: 44px;
     padding: var(--id-space-1) var(--id-space-3);
     border: 1px solid var(--id-line);
     border-radius: var(--id-radius-control);

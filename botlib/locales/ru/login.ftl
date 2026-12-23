@@ -2,6 +2,7 @@
 
 login-document-title = Подпишитесь в — общих ботаниках
 login-preview-banner = ⚡ <strong>General Bots 7</strong> сейчас находится в <strong>предварительной версии</strong> — функции быстро развиваются. <a href="https://generalbots.org/terms/" target="_blank" rel="noopener noreferrer">Ознакомьтесь с условиями</a> перед использованием в производстве.
+login-or-divider = или
 login-theme-toggle = Тема закладки
 login-welcome-title = С возвращением.
 login-welcome-subtitle = Подпишитесь на ваш счет управления

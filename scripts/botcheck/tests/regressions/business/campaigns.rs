@@ -87,7 +87,21 @@ fn monitor_row_commands_resolve_to_campaign_actions() {
     let template = monitor.split("visible.forEach").next().unwrap_or(&monitor);
     let rendered: Vec<_> = template.split("monitorActionButton(\"").skip(1)
         .filter_map(|call| call.split('"').next()).collect();
-    assert_eq!(rendered, ["request", "approve", "reject", "publish", "edit", "remove"]);
+    assert_eq!(
+        rendered,
+        [
+            "request",
+            "approve",
+            "reject",
+            "resume",
+            "pause",
+            "stop",
+            "addRecipients",
+            "publish",
+            "edit",
+            "remove"
+        ]
+    );
 
     for command in rendered {
         let prefix = format!(r#"{command}: [""#);

@@ -3,15 +3,23 @@
   var NS = (window.DocsTables = window.DocsTables || {});
   var STYLE_CLASSES = [
     "docs-tbl-style-plain", "docs-tbl-style-grid", "docs-tbl-style-banded",
-    "docs-tbl-style-accent", "docs-tbl-style-minimal",
+    "docs-tbl-style-accent", "docs-tbl-style-minimal", "docs-tbl-style-light",
+    "docs-tbl-style-medium", "docs-tbl-style-dark", "docs-tbl-style-custom",
   ];
-  var STYLE_ORDER = ["plain", "grid", "banded", "accent", "minimal"];
+  var STYLE_ORDER = [
+    "plain", "grid", "banded", "accent", "minimal",
+    "light", "medium", "dark", "custom",
+  ];
   var STYLE_PRESETS = {
     plain: { className: "docs-tbl-style-plain", borders: false, banded: false, borderMode: "none" },
     grid: { className: "docs-tbl-style-grid", borders: true, banded: false, borderMode: "grid" },
     banded: { className: "docs-tbl-style-banded", borders: true, banded: true, borderMode: "grid" },
     accent: { className: "docs-tbl-style-accent", borders: true, banded: false, borderMode: "accent" },
     minimal: { className: "docs-tbl-style-minimal", borders: true, banded: false, borderMode: "minimal" },
+    light: { className: "docs-tbl-style-light", borders: true, banded: false, borderMode: "light" },
+    medium: { className: "docs-tbl-style-medium", borders: true, banded: false, borderMode: "medium" },
+    dark: { className: "docs-tbl-style-dark", borders: true, banded: false, borderMode: "dark" },
+    custom: { className: "docs-tbl-style-custom", borders: true, banded: false, borderMode: "custom" },
   };
 
   function nav() { return window.DocsNav || {}; }

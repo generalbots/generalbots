@@ -1,7 +1,7 @@
 ---
 import Shell from "../../../layouts/Shell.astro";
 import BookLanding from "../../../components/BookLanding.astro";
-import { books, bookMeta, type BookId } from "../../../lib/books";
+import { books, bookMeta } from "../../../lib/books";
 
 export function getStaticPaths() {
   return books.map((book) => ({
@@ -10,7 +10,7 @@ export function getStaticPaths() {
   }));
 }
 
-const { book } = Astro.props as { book: BookId };
+const { book } = Astro.props;
 const meta = bookMeta(book)!;
 ---
 

@@ -1,24 +1,22 @@
-<!-- Products - Product & Service Catalog -->
-<!-- Dynamics nomenclature: Product, Service, PriceList -->
 <link rel="stylesheet" href="/suite/css/palette-tokens.css" />
-<link rel="stylesheet" href="/suite/products/products-catalog.css?v=2">
-<link rel="stylesheet" href="/suite/products/products-forms.css?v=2">
-<link rel="stylesheet" href="/suite/products/products-responsive.css?v=2">
+<link rel="stylesheet" href="/suite/products/products-catalog.css?v=3">
+<link rel="stylesheet" href="/suite/products/products-cards.css?v=1">
+<link rel="stylesheet" href="/suite/products/products-forms.css?v=3">
+<link rel="stylesheet" href="/suite/products/products-responsive.css?v=8">
 <link rel="stylesheet" href="/suite/products/products-compare.css?v=3">
-<link rel="stylesheet" href="/suite/products/products-cloud.css?v=1">
+<link rel="stylesheet" href="/suite/products/products-cloud.css?v=3">
 <div class="gb-state gb-state-loading" role="status" aria-live="polite" aria-atomic="true"><span class="gb-state-msg" data-i18n="xrm-loading">Loading…</span></div>
 <div class="gb-state gb-state-error" role="alert" aria-live="assertive" aria-atomic="true"><span class="gb-state-msg" data-i18n="app-service-unavailable">Service unavailable</span></div>
 <script src="/suite/js/vendor/htmx.min.js"></script>
 <div class="products-container">
-    <!-- Header -->
     <header class="products-header">
         <div class="products-header-left">
             <h1 data-i18n="products-title">Products</h1>
             <nav class="products-tabs">
-                <button class="products-tab active" data-view="catalog" data-i18n="products-catalog">Catalog</button>
-                <button class="products-tab" data-view="services" data-i18n="products-services">Services</button>
-                <button class="products-tab" data-view="pricelists" data-i18n="products-pricelists">Price Lists</button>
-                <button class="products-tab" data-view="cloud" data-i18n="products-sell-in-cloud">Sell in Cloud</button>
+                <button type="button" class="products-tab active" data-view="catalog" aria-pressed="true" aria-controls="products-catalog-view" data-i18n="products-catalog">Catalog</button>
+                <button type="button" class="products-tab" id="products-tab-services" data-view="services" aria-pressed="false" aria-controls="products-services-view" data-i18n="products-services">Services</button>
+                <button type="button" class="products-tab" id="products-tab-pricelists" data-view="pricelists" aria-pressed="false" aria-controls="products-pricelists-view" data-i18n="products-pricelists">Price Lists</button>
+                <button type="button" class="products-tab" data-view="cloud" aria-pressed="false" aria-controls="products-cloud-view" data-i18n="products-sell-in-cloud">Sell in Cloud</button>
             </nav>
         </div>
         <div class="products-header-right">
@@ -26,14 +24,14 @@
                 <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
                     <circle cx="11" cy="11" r="8"/><path d="m21 21-4.35-4.35"/>
                 </svg>
-                <input type="text"
+                <input type="search" name="q" aria-controls="products-search-results"
                        aria-label="Search products and services"
                        data-i18n-aria-label="forms-a11y-search-products"
                        data-i18n-placeholder="products-search-placeholder"
                        autocomplete="off"
                        hx-get="/api/ui/products/search"
-                       hx-trigger="keyup changed delay:300ms"
-                       hx-target="#products-search-results">
+                       hx-trigger="input changed delay:300ms" hx-sync="this:replace"
+                       hx-target="next .products-search-results">
             </div>
             <button class="btn-primary" id="products-new-btn">
                 <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
@@ -43,14 +41,11 @@
             </button>
         </div>
     </header>
-    <!-- Search Results -->
     <div id="products-search-results" class="products-search-results" role="region" aria-live="polite" aria-atomic="false" aria-relevant="additions text" aria-label="Search results"></div>
 
-    <!-- Dynamic status/feedback announcements -->
     <div id="products-status" class="sr-only" role="status" aria-live="polite" aria-atomic="true"></div>
     <div id="products-alert" class="sr-only" role="alert" aria-live="assertive" aria-atomic="true"></div>
 
-    <!-- Summary Cards -->
     <div class="products-summary" role="region" aria-label="Product statistics">
         <div class="summary-card">
             <div class="summary-icon products">
@@ -121,13 +116,13 @@
                 </select>
             </div>
             <div class="view-toggle">
-                <button class="view-btn active" data-view="grid" title="Grid view" aria-label="Grid view" data-i18n-title="products-view-grid" data-i18n-aria-label="products-view-grid">
+                <button type="button" class="view-btn active" data-view="grid" aria-pressed="true" aria-controls="products-grid" title="Grid view" aria-label="Grid view" data-i18n-title="products-view-grid" data-i18n-aria-label="products-view-grid">
                     <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
                         <rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/>
                         <rect x="14" y="14" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/>
                     </svg>
                 </button>
-                <button class="view-btn" data-view="list" title="List view" aria-label="List view" data-i18n-title="products-view-list" data-i18n-aria-label="products-view-list">
+                <button type="button" class="view-btn" data-view="list" aria-pressed="false" aria-controls="products-grid" title="List view" aria-label="List view" data-i18n-title="products-view-list" data-i18n-aria-label="products-view-list">
                     <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
                         <line x1="8" y1="6" x2="21" y2="6"/><line x1="8" y1="12" x2="21" y2="12"/>
                         <line x1="8" y1="18" x2="21" y2="18"/><line x1="3" y1="6" x2="3.01" y2="6"/>
@@ -154,7 +149,6 @@
         </div>
     </div>
 
-    <!-- Services View -->
     <div id="products-services-view" class="products-view">
         <div class="products-list-header">
             <div class="list-filters">
@@ -165,40 +159,41 @@
                     <option value="recurring" data-i18n="products-type-recurring">Recurring</option>
                 </select>
             </div>
-            <button class="btn-primary" id="products-new-service-btn" hx-get="/suite/products/partials/service-form.html" hx-target="#products-modal-content" hx-on::after-request="openProductsModal()">
+            <button class="btn-primary" id="products-new-service-btn" hx-get="/suite/products/partials/service-form.html" hx-target="next .products-modal-content" hx-on::after-request="if(event.detail.successful) openProductsModal(this)">
                 <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                     <line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/>
                 </svg>
                 <span data-i18n="products-new-service">New Service</span>
             </button>
         </div>
-        <table class="products-table">
-            <thead>
-                <tr>
-                    <th data-i18n="products-col-name">Name</th>
-                    <th data-i18n="products-col-description">Description</th>
-                    <th data-i18n="products-col-type">Type</th>
-                    <th data-i18n="products-col-price">Price</th>
-                    <th data-i18n="products-col-unit">Unit</th>
-                    <th data-i18n="products-col-status">Status</th>
-                    <th data-i18n="products-col-actions">Actions</th>
-                </tr>
-            </thead>
-            <tbody id="services-table-body" hx-get="/api/ui/products/services" hx-trigger="load" aria-live="polite" aria-busy="true"
-                   data-gb-states="table"
-                   data-gb-empty-icon="settings"
-                   data-gb-empty-title="products-state-empty-services-title"
-                   data-gb-empty-title-fallback="No services yet"
-                   data-gb-empty-desc="products-state-empty-services-desc"
-                   data-gb-empty-desc-fallback="Services you offer appear here with their price and unit."
-                   data-gb-empty-action="products-state-empty-services-action"
-                   data-gb-empty-action-fallback="Add your first service"
-                   data-gb-empty-action-target="products-new-service-btn">
-            </tbody>
-        </table>
+        <div class="products-table-scroll" tabindex="0" role="region" aria-labelledby="products-tab-services">
+            <table class="products-table">
+                <thead>
+                    <tr>
+                        <th scope="col" data-i18n="products-col-name">Name</th>
+                        <th scope="col" data-i18n="products-col-description">Description</th>
+                        <th scope="col" data-i18n="products-col-type">Type</th>
+                        <th scope="col" data-i18n="products-col-price">Price</th>
+                        <th scope="col" data-i18n="products-col-unit">Unit</th>
+                        <th scope="col" data-i18n="products-col-status">Status</th>
+                        <th scope="col" data-i18n="products-col-actions">Actions</th>
+                    </tr>
+                </thead>
+                <tbody id="services-table-body" hx-get="/api/ui/products/services" hx-trigger="load" aria-live="polite" aria-busy="true"
+                       data-gb-states="table"
+                       data-gb-empty-icon="settings"
+                       data-gb-empty-title="products-state-empty-services-title"
+                       data-gb-empty-title-fallback="No services yet"
+                       data-gb-empty-desc="products-state-empty-services-desc"
+                       data-gb-empty-desc-fallback="Services you offer appear here with their price and unit."
+                       data-gb-empty-action="products-state-empty-services-action"
+                       data-gb-empty-action-fallback="Add your first service"
+                       data-gb-empty-action-target="products-new-service-btn">
+                </tbody>
+            </table>
+        </div>
     </div>
 
-    <!-- Price Lists View -->
     <div id="products-pricelists-view" class="products-view">
         <div class="products-list-header">
             <div class="list-filters">
@@ -210,38 +205,40 @@
                     <option value="GBP">GBP</option>
                 </select>
             </div>
-            <button class="btn-primary" id="products-new-pricelist-btn" hx-get="/suite/products/partials/pricelist-form.html" hx-target="#products-modal-content" hx-on::after-request="openProductsModal()">
+            <button class="btn-primary" id="products-new-pricelist-btn" hx-get="/suite/products/partials/pricelist-form.html" hx-target="next .products-modal-content" hx-on::after-request="if(event.detail.successful) openProductsModal(this)">
                 <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                     <line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/>
                 </svg>
                 <span data-i18n="products-new-pricelist">New Price List</span>
             </button>
         </div>
-        <table class="products-table">
-            <thead>
-                <tr>
-                    <th data-i18n="products-col-name">Name</th>
-                    <th data-i18n="products-col-description">Description</th>
-                    <th data-i18n="products-col-currency">Currency</th>
-                    <th data-i18n="products-col-items">Items</th>
-                    <th data-i18n="products-col-valid-from">Valid From</th>
-                    <th data-i18n="products-col-valid-to">Valid To</th>
-                    <th data-i18n="products-col-default">Default</th>
-                    <th data-i18n="products-col-actions">Actions</th>
-                </tr>
-            </thead>
-            <tbody id="pricelists-table-body" hx-get="/api/ui/products/pricelists" hx-trigger="load" aria-live="polite" aria-busy="true"
-                   data-gb-states="table"
-                   data-gb-empty-icon="dollar"
-                   data-gb-empty-title="products-state-empty-pricelists-title"
-                   data-gb-empty-title-fallback="No price lists yet"
-                   data-gb-empty-desc="products-state-empty-pricelists-desc"
-                   data-gb-empty-desc-fallback="A price list groups products under one currency and validity window."
-                   data-gb-empty-action="products-state-empty-pricelists-action"
-                   data-gb-empty-action-fallback="Create a price list"
-                   data-gb-empty-action-target="products-new-pricelist-btn">
-            </tbody>
-        </table>
+        <div class="products-table-scroll" tabindex="0" role="region" aria-labelledby="products-tab-pricelists">
+            <table class="products-table">
+                <thead>
+                    <tr>
+                        <th scope="col" data-i18n="products-col-name">Name</th>
+                        <th scope="col" data-i18n="products-col-description">Description</th>
+                        <th scope="col" data-i18n="products-col-currency">Currency</th>
+                        <th scope="col" data-i18n="products-col-items">Items</th>
+                        <th scope="col" data-i18n="products-col-valid-from">Valid From</th>
+                        <th scope="col" data-i18n="products-col-valid-to">Valid To</th>
+                        <th scope="col" data-i18n="products-col-default">Default</th>
+                        <th scope="col" data-i18n="products-col-actions">Actions</th>
+                    </tr>
+                </thead>
+                <tbody id="pricelists-table-body" hx-get="/api/ui/products/pricelists" hx-trigger="load" aria-live="polite" aria-busy="true"
+                       data-gb-states="table"
+                       data-gb-empty-icon="dollar"
+                       data-gb-empty-title="products-state-empty-pricelists-title"
+                       data-gb-empty-title-fallback="No price lists yet"
+                       data-gb-empty-desc="products-state-empty-pricelists-desc"
+                       data-gb-empty-desc-fallback="A price list groups products under one currency and validity window."
+                       data-gb-empty-action="products-state-empty-pricelists-action"
+                       data-gb-empty-action-fallback="Create a price list"
+                       data-gb-empty-action-target="products-new-pricelist-btn">
+                </tbody>
+            </table>
+        </div>
     </div>
 
     <!-- Sell in Cloud: seller-local offer drafts, preview and publication -->
@@ -358,7 +355,7 @@
                 <h3 id="products-cloud-list-title" data-i18n="products-cloud-list-title">Seller offers</h3>
                 <p id="products-cloud-status" class="offer-cloud-status" role="status" aria-live="polite"></p>
                 <div id="products-cloud-offer-list" role="list"></div>
-                <div id="products-cloud-preview" class="offer-preview" role="status" aria-live="polite"></div>
+                <div id="products-cloud-preview" tabindex="-1" class="offer-preview" role="status" aria-live="polite"></div>
             </section>
         </div>
     </div>
@@ -417,7 +414,7 @@
 <!-- Modal for forms -->
 <div id="products-modal" class="products-modal">
     <div class="products-modal-backdrop" onclick="closeProductsModal(this)"></div>
-    <div class="products-modal-content" id="products-modal-content">
+    <div class="products-modal-content" id="products-modal-content" tabindex="-1" role="dialog" aria-modal="true">
         <!-- Form content loaded via HTMX -->
     </div>
 </div>
@@ -426,7 +423,7 @@
 
 <script src="/suite/js/vendor/htmx-json-enc.js"></script>
 <script src="/suite/products/products-window.js?v=1"></script>
-<script src="/suite/products/products-app.js?v=1"></script>
+<script src="/suite/products/products-app.js?v=4"></script>
 <script>
 (function() {
     "use strict";
@@ -444,8 +441,8 @@
 
 <script>if (window.GBAppLifecycle) GBAppLifecycle.begin("products");</script>
 <script src="/suite/js/entity-chat.js?v=1"></script>
-<script src="/suite/products/products-compare-layout.js?v=1"></script>
+<script src="/suite/products/products-compare-layout.js?v=2"></script>
 <script src="/suite/products/products-compare.js?v=3"></script>
 <script src="/suite/products/products-edit.js?v=1"></script>
 <script src="/suite/products/products-pricelist.js?v=1"></script>
-<script src="/suite/products/products-cloud.js?v=1"></script>
+<script src="/suite/products/products-cloud.js?v=2"></script>

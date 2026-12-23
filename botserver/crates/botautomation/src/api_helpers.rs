@@ -274,6 +274,22 @@ pub(super) fn assert_owned_schedule(
 /// Guards `run_events`: resolve the run's parent schedule and verify ownership
 /// *before* the SSE stream is opened, so spans/results of a foreign run never
 /// leak. A schedule-less run has no claimable owner and is refused.
+pub(super) fn assert_owned_run_for_user(
+    state: &AutomationService,
+    headers: &HeaderMap,
+    user: &botsecurity::auth::AuthenticatedUser,
+    run_id: Uuid,
+) -> Result<AgentRun, OwnedError> {
+    let run = load_run_row(state, run_id)
+        .map_err(|(status, message)| OwnedError::storage(status, &message))?;
+    let schedule_id = match run.schedule_id {
+        Some(id) => id,
+        None => return Err(OwnedError::not_found("Run")),
+    };
+    assert_owned_schedule_for_user(state, headers, user, schedule_id)?;
+    Ok(run)
+}
+
 pub(super) fn assert_owned_run(
     state: &AutomationService,
     headers: &HeaderMap,
@@ -357,7 +373,7 @@ pub(super) fn assert_owned_schedule_for_user(
     }
 }
 
-fn is_owned_without_branch(caller: &CallerIdentity, resource: &OwnedResource) -> bool {
+pub(super) fn is_owned_without_branch(caller: &CallerIdentity, resource: &OwnedResource) -> bool {
     if caller.is_admin {
         return true;
     }
@@ -431,6 +447,20 @@ pub(super) fn assert_owned_bot(
 /// transport must yield a *verified* subject before the ownership guard runs.
 pub(super) fn sse_authorized(headers: &HeaderMap, token_param: &str) -> bool {
     caller_identity(headers, token_param).is_some()
+}
+
+/// SSE auth for cookie-only browser sessions: EventSource carries the session
+/// cookie, and the auth middleware inserts `AuthenticatedUser`. Keep accepting
+/// a verified bearer/`?token=` credential for non-browser clients.
+pub(super) fn sse_authorized_for_user(
+    headers: &HeaderMap,
+    token_param: &str,
+    user: Option<&botsecurity::auth::AuthenticatedUser>,
+) -> bool {
+    sse_authorized(headers, token_param)
+        || user
+            .and_then(|principal| caller_from_user(headers, principal))
+            .is_some()
 }
 
 #[cfg(test)]

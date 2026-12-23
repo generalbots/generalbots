@@ -2,7 +2,8 @@
 <link rel="stylesheet" href="/suite/css/entity-chat.css?v=1" />
 <link rel="stylesheet" href="/suite/fraud/fraud.css?v=4">
   <div class="gb-app" data-gb-app="fraud">
-<header class="header">
+  <div class="fraud-scroll">
+  <header class="header">
     <h1 data-i18n="fraud-engine-title">Motor Anti-Fraude</h1>
     <div class="header-actions">
       <button class="btn btn-primary" id="btnAddRule" data-i18n="fraud-add-rule">+ New Rule</button>
@@ -108,7 +109,9 @@
     </div>
   </div>
 
-  <div class="modal-overlay" id="ruleModal">
+  </div>
+
+  <div class="modal-overlay" id="ruleModal" role="dialog" aria-modal="true" aria-labelledby="ruleModalTitle">
     <div class="modal">
       <div class="modal-header">
         <h3 id="ruleModalTitle" data-i18n="fraud-new-rule">New Rule</h3>
@@ -149,10 +152,10 @@
     </div>
   </div>
 
-  <div class="modal-overlay" id="blocklistModal">
+  <div class="modal-overlay" id="blocklistModal" role="dialog" aria-modal="true" aria-labelledby="blocklistModalTitle">
     <div class="modal">
       <div class="modal-header">
-        <h3 data-i18n="fraud-blocklist-add-title">Add to Blocklist</h3>
+        <h3 id="blocklistModalTitle" data-i18n="fraud-blocklist-add-title">Add to Blocklist</h3>
         <button class="modal-close" data-close="blocklistModal" data-i18n-aria-label="action-close" aria-label="Close">&times;</button>
       </div>
       <div class="modal-body">
@@ -187,5 +190,6 @@
   <script src="/suite/js/entity-chat.js?v=1"></script>
   <script src="/suite/fraud/fraud-review.js?v=2"></script>
   <script src="/suite/fraud/fraud-actions.js?v=1"></script>
-  <script src="/suite/fraud/fraud.js?v=4"></script>
+  <script src="/suite/fraud/fraud-tables.js?v=1"></script>
+  <script src="/suite/fraud/fraud.js?v=5"></script>
 </div>

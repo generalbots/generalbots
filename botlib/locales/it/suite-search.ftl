@@ -34,3 +34,6 @@ search-hint = ↑↓ sposta · Invio apri · Spazio anteprima · Esc chiudi
 search-preview-title = Anteprima
 search-back = Torna ai risultati
 search-open = Apri
+search-app-mail = E-mail
+search-app-chat = Chat
+search-type-message = Messaggio

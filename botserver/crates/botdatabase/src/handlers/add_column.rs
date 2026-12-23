@@ -75,7 +75,11 @@ pub async fn export_table_csv(
     let (columns, rows) = result;
 
     let mut csv = String::new();
-    csv.push_str(&columns.join(","));
+    let header: Vec<_> = columns
+        .iter()
+        .map(|column| botsecurity_core::csv::csv_text_field(column))
+        .collect();
+    csv.push_str(&header.join(","));
     csv.push('\n');
 
     for row in rows {
@@ -93,28 +97,39 @@ pub async fn export_table_csv(
         csv.push('\n');
     }
 
-    axum::response::Response::builder()
-        .status(StatusCode::OK)
-        .header("Content-Type", "text/csv")
-        .header(
-            "Content-Disposition",
-            format!("attachment; filename=\"{safe_name}.csv\""),
-        )
-        .body(axum::body::Body::from(csv))
-        .map_err(|e| internal_error(&format!("Export failed: {e}")))
+    let mut headers = botsecurity_core::content_disposition::private_attachment_headers(
+        &format!("{safe_name}.csv"),
+    );
+    headers.insert(
+        axum::http::header::CONTENT_TYPE,
+        axum::http::HeaderValue::from_static("text/csv; charset=utf-8"),
+    );
+    let mut response = axum::response::Response::new(axum::body::Body::from(csv));
+    response.headers_mut().extend(headers);
+    Ok(response)
 }
 
 pub(super) fn csv_escape(value: &serde_json::Value) -> String {
-    let text = match value {
+    use botsecurity_core::csv::csv_text_field;
+    match value {
         serde_json::Value::Null => String::new(),
-        serde_json::Value::String(s) => s.clone(),
+        serde_json::Value::String(text) => csv_text_field(text),
         serde_json::Value::Bool(b) => b.to_string(),
         serde_json::Value::Number(n) => n.to_string(),
-        other => other.to_string(),
-    };
-    if text.contains(',') || text.contains('"') || text.contains('\n') || text.contains('\r') {
-        format!("\"{}\"", text.replace('"', "\"\""))
-    } else {
-        text
+        other => csv_text_field(&other.to_string()),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::csv_escape;
+    use serde_json::json;
+
+    #[test]
+    fn csv_preserves_numbers_and_encodes_text_as_literal_data() {
+        assert_eq!(csv_escape(&json!(-12)), "-12");
+        assert_eq!(csv_escape(&json!("-12")), "'-12");
+        assert_eq!(csv_escape(&json!(" =1,2")), "\"' =1,2\"");
+        assert_eq!(csv_escape(&json!(null)), "");
     }
 }

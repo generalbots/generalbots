@@ -1,6 +1,6 @@
 <link rel="stylesheet" href="/suite/css/palette-tokens.css" />
 <link rel="stylesheet" href="/suite/css/review-queue.css" />
-<link rel="stylesheet" href="/suite/approvals/approvals.css" />
+<link rel="stylesheet" href="/suite/approvals/approvals.css?v=4" />
 <link rel="stylesheet" href="/suite/css/compact-forms.css?v=2" />
 <link rel="stylesheet" href="/suite/css/entity-chat.css?v=1" />
 <div class="gb-app gb-approvals" data-gb-app="approvals">
@@ -49,11 +49,11 @@
 
     <section class="gb-appr-panel" aria-labelledby="apprListHeading">
       <h2 id="apprListHeading" data-i18n="approvals-section-list"></h2>
-      <div id="apprList"></div>
+      <div id="apprList" tabindex="0" role="region" aria-labelledby="apprListHeading"></div>
     </section>
 
     <section class="gb-appr-panel gb-appr-detail" aria-labelledby="apprDetailHeading">
-      <h2 id="apprDetailHeading" data-i18n="approvals-section-detail"></h2>
+      <h2 id="apprDetailHeading" tabindex="-1" data-i18n="approvals-section-detail"></h2>
       <div id="apprDetail"></div>
       <section class="gb-appr-review" aria-labelledby="apprReviewHeading">
         <h3 id="apprReviewHeading" data-i18n="approvals-review-title"></h3>
@@ -118,8 +118,8 @@
 <script src="/suite/js/review-queue.js"></script>
 <script src="/suite/approvals/modules/01_state.js"></script>
 <script src="/suite/approvals/modules/02_api.js"></script>
-<script src="/suite/approvals/modules/03_render.js"></script>
-<script src="/suite/approvals/modules/04_events.js"></script>
+<script src="/suite/approvals/modules/03_render.js?v=2"></script>
+<script src="/suite/approvals/modules/04_events.js?v=2"></script>
 <script src="/suite/approvals/modules/04b_sla.js"></script>
 <script src="/suite/approvals/modules/05_revision.js"></script>
 <script src="/suite/approvals/modules/06_chat.js"></script>

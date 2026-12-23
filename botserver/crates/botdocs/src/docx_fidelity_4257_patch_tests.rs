@@ -41,7 +41,12 @@ fn companion_body_edit_preserves_fields_bookmarks_notes_and_parts() -> Result<()
     validate_package_fidelity(&original, &patched).map_err(|errors| errors.join("; "))?;
 
     let after_xml = document_xml(&patched)?;
-    assert!(after_xml.contains("1. Clause TERM-18 applies."));
+    assert!(
+        model_from(&after_xml)
+            .iter()
+            .any(|text| text == "1. Clause TERM-18 applies."),
+        "edited clause missing from patched document: {after_xml}"
+    );
     assert!(after_xml.contains("Table edited note anchor "));
     assert_eq!(snapshot_fields(&after_xml, "word/document.xml")?, before_fields);
     let after_bookmarks = snapshot_bookmarks(&after_xml, "word/document.xml")?;
@@ -134,7 +139,12 @@ fn large_seed_retains_178_markers_36_bookmarks_and_footnote_target() -> Result<(
     assert_eq!(outcome.report.unsupported_display.len(), 60);
     validate_package_fidelity(&original, &patched).map_err(|errors| errors.join("; "))?;
     let after_xml = document_xml(&patched)?;
-    assert!(after_xml.contains("Ordinary edited paragraph alpha beta gamma"));
+    assert!(
+        model_from(&after_xml)
+            .iter()
+            .any(|text| text == "Ordinary edited paragraph alpha beta gamma"),
+        "edited paragraph missing from patched document: {after_xml}"
+    );
     let after = fingerprint_document(&after_xml);
     assert_eq!(after.field_markers, before.field_markers);
     assert_eq!(after.field_structures, before.field_structures);

@@ -82,14 +82,14 @@ fn history_uses_one_visibility_contract_in_every_mode() {
 
     require(
         &markup,
-        "/suite/calculator/calculator-history.css?v=2",
+        "/suite/calculator/calculator-history.css?v=3",
         "history stylesheet is loaded",
     );
     let base_at = markup
         .find("/suite/calculator/calculator.css?v=6")
         .expect("calculator stylesheet missing");
     let history_at = markup
-        .find("/suite/calculator/calculator-history.css?v=2")
+        .find("/suite/calculator/calculator-history.css?v=3")
         .expect("history stylesheet missing");
     assert!(base_at < history_at, "history stylesheet loads after base styles");
 
@@ -148,7 +148,16 @@ fn narrow_history_pane_fits_width_height_and_long_labels() {
     require_absent(&responsive, "position: absolute;", "history never covers the keypad");
     require(&responsive, "flex-direction: column;", "narrow pane and keypad stack in flow");
     require(&responsive, "overflow-y: auto;", "short windows scroll the calculator controls");
-    require(&responsive, ".gb-calc-main > .gb-calc-standard {\n    min-height: 44px;", "short windows retain a scrollable keypad row");
+    let controls = css_block(&history_css, ".gb-calc-main > :is(.gb-calc-standard, .gb-calc-converter)");
+    require(controls, "flex: 1 0 auto;", "compact controls keep intrinsic height");
+    require(controls, "min-height: min-content;", "all keypad rows contribute to scrolling");
+    require(css_block(&history_css, ".gb-calc-main"), "overflow-y: auto;", "short wide panes scroll too");
+    require(css_block(&history_css, ".gb-calc-main > .gb-calc-standard"), "overflow: visible;", "no nested keypad scroll");
+    let markup = read("botui/ui/suite/calculator/calculator.html");
+    for panel in ["gb-calc-pad", "gb-panel-scientific", "gb-calc-converter"] {
+        require(&markup, &format!("aria-controls=\"{panel}\""), "tab references an existing panel");
+        require(&markup, &format!("id=\"{panel}\""), "calculator panel ID");
+    }
     require(
         css_block(&history_css, ".gb-calc-history-list"),
         "overflow-y: auto;",

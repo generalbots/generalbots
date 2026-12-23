@@ -29,42 +29,30 @@
       .replace(/"/g, "&quot;");
   }
 
-  function startOfDay(timestamp) {
-    const date = new Date(timestamp);
-    date.setHours(0, 0, 0, 0);
-    return date.getTime();
-  }
-
-  function addDays(timestamp, count) {
-    const date = new Date(timestamp);
-    date.setDate(date.getDate() + count);
-    return date.getTime();
-  }
-
   function toDateInput(timestamp) {
     if (!timestamp) return "";
-    if (window.GBDateTime && window.GBDateTime.dateOnly) return window.GBDateTime.dateOnly(timestamp);
+    if (typeof app.dateInputValue === "function") return app.dateInputValue(timestamp);
     const date = new Date(timestamp);
     if (isNaN(date.getTime())) return "";
     const pad = function (n) { return String(n).padStart(2, "0"); };
-    return date.getFullYear() + "-" + pad(date.getMonth() + 1) + "-" + pad(date.getDate());
+    return date.getUTCFullYear() + "-" + pad(date.getUTCMonth() + 1) + "-" + pad(date.getUTCDate());
   }
 
   function inputToTime(value) {
     if (!value) return null;
-    if (window.GBDateTime && window.GBDateTime.toDate) {
-      const date = window.GBDateTime.toDate(value);
-      return isNaN(date.getTime()) ? null : date.getTime();
+    if (typeof app.parseDateInput === "function") {
+      const parsed = app.parseDateInput(value, null);
+      return parsed == null ? null : parsed;
     }
     const parts = value.split("-");
-    const date = new Date(Number(parts[0]), Number(parts[1]) - 1, Number(parts[2]), 12, 0, 0, 0);
-    return isNaN(date.getTime()) ? null : date.getTime();
+    const parsed = Date.UTC(Number(parts[0]), Number(parts[1]) - 1, Number(parts[2]), 12, 0, 0, 0);
+    return isNaN(parsed) ? null : parsed;
   }
 
   // The draft exists only in memory: no Store call, no cache write and no fetch.
   function makeTaskDraft(status) {
-    const start = typeof today === "function" ? today() : startOfDay(Date.now());
-    const end = typeof app.addDays === "function" ? app.addDays(start, DRAFT_DAYS) : addDays(start, DRAFT_DAYS);
+    const start = typeof today === "function" ? today() : app.today();
+    const end = typeof app.addDays === "function" ? app.addDays(start, DRAFT_DAYS) : app.addDays(start, DRAFT_DAYS);
     return {
       id: uid(),
       title: "",

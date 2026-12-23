@@ -248,7 +248,7 @@ pub async fn list_teams(headers: HeaderMap) -> Result<Json<Vec<M365Team>>, (Stat
 }
 
 use axum::body::Body;
-use axum::http::{header, HeaderValue, StatusCode as HttpStatusCode};
+use axum::http::{header, HeaderValue};
 use axum::response::Response;
 
 /// Download the real bytes of a mirrored OneDrive file.
@@ -288,17 +288,14 @@ pub async fn download_file(headers: HeaderMap, Path(id): Path<String>) -> Result
         .await
         .map_err(|e| bad_gateway(e, "botm365::handlers::download"))?;
 
-    let safe_name = row.name.replace(['/', '\\', '"', '\n', '\r'], "_");
-    let cd = format!("attachment; filename=\"{}\"", safe_name);
-    Response::builder()
-        .status(HttpStatusCode::OK)
-        .header(
-            header::CONTENT_TYPE,
-            row.mime_type.unwrap_or_else(|| "application/octet-stream".to_string()),
-        )
-        .header(header::CONTENT_DISPOSITION, HeaderValue::from_str(&cd).unwrap_or_else(|_| HeaderValue::from_static("attachment")))
-        .body(Body::from(bytes))
-        .map_err(|e| internal_error(e, "botm365::handlers::response"))
+    let mut headers = botsecurity_core::content_disposition::private_attachment_headers(&row.name);
+    let mime = row.mime_type.as_deref()
+        .and_then(|value| HeaderValue::from_str(value).ok())
+        .unwrap_or_else(|| HeaderValue::from_static("application/octet-stream"));
+    headers.insert(header::CONTENT_TYPE, mime);
+    let mut response = Response::new(Body::from(bytes));
+    response.headers_mut().extend(headers);
+    Ok(response)
 }
 
 /// Start a real OneDrive consent flow.

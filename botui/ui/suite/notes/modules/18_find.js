@@ -83,7 +83,9 @@
     var needle = fold(query).text;
     if (!needle) return [];
     var out = [];
-    (window.GBNotes.list() || []).forEach(function (note) {
+    var notes = window.GBNotes.list() || [];
+    var visible = window.GBNotesGroups ? window.GBNotesGroups.filter(notes) : notes;
+    visible.forEach(function (note) {
       var text = String(note.text == null ? "" : note.text);
       var hay = fold(text);
       var from = 0;
@@ -127,6 +129,13 @@
   function scrollToCard(board, card) {
     if (!board || !card || typeof board.getBoundingClientRect !== "function") return false;
     if (typeof card.getBoundingClientRect !== "function") return false;
+    // Reveal the editor through both the free-position board and the window.
+    var field = card.querySelector && card.querySelector("textarea[data-key]");
+    var target = field || card;
+    if (typeof target.scrollIntoView === "function") {
+      target.scrollIntoView({ block: "nearest", inline: "nearest" });
+      return true;
+    }
     var boardBox = board.getBoundingClientRect();
     var cardBox = card.getBoundingClientRect();
     if (!boardBox || !cardBox) return false;
@@ -259,7 +268,7 @@
   }
   function search(value) {
     state.query = typeof value === "string" ? value : "";
-    state.matches = matchesFor(state.query);
+    state.matches = hidden() ? [] : matchesFor(state.query);
     state.at = state.matches.length ? 0 : -1;
     state.revealed = false;
     markAll();
@@ -386,7 +395,7 @@
     if (typeof draw !== "function") return false;
     render.draw = function () {
       var out = draw.apply(render, arguments);
-      if (state.open) markAll();
+      if (state.open) search(state.query);
       return out;
     };
     render.__gbFindHooked = true;
@@ -415,10 +424,7 @@
     if (button) button.setAttribute("aria-expanded", state.open ? "true" : "false");
     registerCommand();
     hookRender();
-    if (state.open) {
-      renderResults();
-      updateCount();
-    }
+    if (state.open) search(state.query);
     return true;
   }
 

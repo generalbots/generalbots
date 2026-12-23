@@ -1,11 +1,20 @@
 /* Sticky Notes (#1154) */
+body.notes-page { margin: 0; height: 100vh; height: 100dvh; }
 .gb-notes {
     display: flex;
     flex-direction: column;
     height: 100%;
+    min-height: 0;
+    min-width: 0;
+    max-height: var(--gb-vv-height, 100dvh);
+    overflow: auto;
+    overscroll-behavior: contain;
+    scroll-padding-block: 12px;
+    container: sticky-notes / inline-size;
     background: var(--id-paper);
     color: var(--id-ink);
 }
+.gb-notes > :not(.notes-board) { flex: none; min-width: 0; overflow-wrap: anywhere; }
 .gb-notes .notes-toolbar {
     display: flex;
     align-items: center;
@@ -53,9 +62,10 @@
 .gb-notes .notes-undo-status { font-size: var(--text-2xs); color: var(--id-muted); }
 .gb-notes .notes-undo-status[hidden] { display: none; }
 .gb-notes .notes-board {
-    flex: 1;
+    flex: 1 0 auto;
+    min-width: 0;
     display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+    grid-template-columns: repeat(auto-fill, minmax(min(200px, 100%), 1fr));
     gap: var(--id-space-3);
     padding: var(--id-space-4);
     overflow-y: auto;
@@ -194,7 +204,7 @@
   height: 1px;
 }
 
-.notes-board.is-list-view {
+.gb-notes.notes-list-mode .notes-board:not([hidden]) {
   display: flex;
   flex-direction: column;
   gap: var(--id-space-2);
@@ -202,11 +212,13 @@
   padding: var(--id-space-2);
 }
 
-.notes-board.is-list-view .note-card {
-  position: static !important;
-  width: auto !important;
-  z-index: auto !important;
+.gb-notes.notes-list-mode .notes-board .note-card {
+  flex: none;
+  min-width: 0;
+  overflow-wrap: anywhere;
 }
+.gb-notes .note-card textarea { min-width: 0; }
+.gb-notes .notes-board .note-card { scroll-margin-block: 12px; }
 
 .notes-hidden-note {
   margin: 0 0 var(--id-space-2);
@@ -358,3 +370,24 @@
 .note-pin { border: 0; background: transparent; color: var(--id-muted); cursor: pointer; min-width: 24px; min-height: 24px; padding: 2px; border-radius: var(--id-radius-sm); }
 .note-pin:hover { background: var(--id-fill); color: var(--id-ink); }
 .note-pin.is-pinned { color: var(--id-accent); }
+
+@container sticky-notes (max-width: 550px) {
+    .gb-notes .notes-toolbar { gap: 8px; padding: 12px; }
+    .gb-notes .notes-toolbar > button {
+        flex: 1 1 8rem;
+        min-width: 0;
+        min-height: 44px;
+        white-space: normal;
+        overflow-wrap: anywhere;
+    }
+    .gb-notes .notes-toolbar [role="status"]:empty { display: none; }
+    .gb-notes .notes-reminder-banner { margin-inline: 8px; }
+    .gb-notes .notes-reminder-action { flex: 1 1 auto; }
+    .gb-notes .note-reminder-input { min-width: 0; min-height: 44px; }
+    .gb-notes .notes-save-status { flex-wrap: wrap; }
+    .gb-notes .note-card :is(.note-share, .note-del, .note-pin, .note-retry) {
+        min-width: 44px;
+        min-height: 44px;
+    }
+    .gb-notes .note-card textarea { font-size: max(16px, var(--id-text-sm)); }
+}
