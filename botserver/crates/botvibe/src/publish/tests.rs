@@ -93,3 +93,64 @@ async fn collect_workspace_files_never_follows_a_symlink_out_of_the_project() {
     let _ = std::fs::remove_dir_all(&outside);
     harness::restore_workspace_root(previous);
 }
+
+#[tokio::test]
+async fn collect_workspace_files_applies_publish_root_to_native_workspace() {
+    let _guard = harness::WORKSPACE_ENV_LOCK.lock().await;
+    let tmp = std::env::temp_dir().join(format!("vibe-publish-root-{}", Uuid::new_v4()));
+    let previous = harness::set_workspace_root(&tmp);
+    let mut project = test_project("Rooted Native Site");
+    project.payload = serde_json::json!({ "publish_root": "site" });
+    let slug = VmLifecycle::project_slug(&project.name);
+    let dir = harness::workspace_root().join(&slug);
+    std::fs::create_dir_all(dir.join("site/apps")).expect("mkdir site/apps");
+    std::fs::write(dir.join("README.md"), b"# outside root").expect("write README");
+    std::fs::write(dir.join("site/index.html"), b"<h1>home</h1>").expect("write index");
+    std::fs::write(dir.join("site/apps/app.js"), b"console.log('ok')").expect("write app");
+
+    let files = collect_workspace_files(&project).expect("collect rooted files");
+    let mut paths: Vec<String> = files
+        .iter()
+        .map(|f| f["path"].as_str().unwrap_or("").to_string())
+        .collect();
+    paths.sort();
+    assert_eq!(paths, vec!["apps/app.js".to_string(), "index.html".to_string()]);
+    let index = files
+        .iter()
+        .find(|f| f["path"] == "index.html")
+        .expect("index.html at payload root");
+    let content: Vec<u8> = serde_json::from_value(index["content"].clone()).expect("content bytes");
+    assert_eq!(content, b"<h1>home</h1>");
+
+    let _ = std::fs::remove_dir_all(&tmp);
+    harness::restore_workspace_root(previous);
+}
+
+#[cfg(unix)]
+#[tokio::test]
+async fn collect_workspace_files_rejects_symlink_named_like_excluded_dir_under_publish_root() {
+    let _guard = harness::WORKSPACE_ENV_LOCK.lock().await;
+    let tmp = std::env::temp_dir().join(format!("vibe-publish-root-link-{}", Uuid::new_v4()));
+    let previous = harness::set_workspace_root(&tmp);
+    let mut project = test_project("Linked Rooted Site");
+    project.payload = serde_json::json!({ "publish_root": "site" });
+    let slug = VmLifecycle::project_slug(&project.name);
+    let dir = harness::workspace_root().join(&slug);
+    std::fs::create_dir_all(dir.join("site")).expect("mkdir site");
+    std::fs::write(dir.join("site/index.html"), b"<h1>home</h1>").expect("write index");
+    let outside = std::env::temp_dir().join(format!("vibe-publish-root-out-{}", Uuid::new_v4()));
+    std::fs::create_dir_all(&outside).expect("mkdir outside");
+    std::fs::write(outside.join("secret.txt"), b"host secret").expect("write secret");
+    std::os::unix::fs::symlink(&outside, dir.join("site/dist")).expect("create symlink");
+
+    let err = collect_workspace_files(&project)
+        .expect_err("symlink inside publish root must be rejected");
+    assert!(
+        err.contains("publish_root 'site' contains a symlink entry: site/dist"),
+        "unexpected error: {err}"
+    );
+
+    let _ = std::fs::remove_dir_all(&tmp);
+    let _ = std::fs::remove_dir_all(&outside);
+    harness::restore_workspace_root(previous);
+}

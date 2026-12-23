@@ -49,15 +49,14 @@ fn scan_payload_tree(
             .map_err(|e| format!("read_dir file type: {e}"))?;
         let path = entry.path();
         let name = entry.file_name().to_string_lossy().to_string();
-        if excluded_dir(&name) {
-            continue;
-        }
         let rel = path
             .strip_prefix(root)
             .map_err(|e| format!("strip prefix: {e}"))?;
         let rel_native = rel.to_string_lossy().replace('\\', "/");
         // #3635 — a cloned repository may commit `docs -> /etc`; publish must
-        // never read through a symlink out of the workspace.
+        // never read through a symlink out of the workspace. Check symlinks
+        // before excluded_dir so a symlink named e.g. `dist` under the
+        // publish root is still rejected rather than silently skipped.
         if file_type.is_symlink() {
             if let Some(root_dir) = publish_root {
                 let under_root = rel_native == root_dir
@@ -68,6 +67,9 @@ fn scan_payload_tree(
                     ));
                 }
             }
+            continue;
+        }
+        if excluded_dir(&name) {
             continue;
         }
         if file_type.is_dir() {
