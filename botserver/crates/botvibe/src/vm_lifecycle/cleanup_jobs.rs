@@ -250,6 +250,11 @@ impl VmLifecycle {
     }
 
     pub(super) fn finish_cleanup(&self, vm_id: Uuid) -> Result<(), String> {
+        // Capture the identity before the row retires so every confirmed
+        // cleanup path (single VM, project/bulk delete, boot/periodic retry)
+        // projects `deleted` to the placement store, not just the single-VM
+        // wrapper.
+        let deleted = self.find_vm(vm_id)?;
         let mut conn = self.conn()?;
         let result: Result<(), diesel::result::Error> = conn.transaction(|conn| {
             diesel::sql_query("DELETE FROM vm_instances WHERE id = $1")
@@ -260,7 +265,12 @@ impl VmLifecycle {
                 .execute(conn)?;
             Ok(())
         });
-        result.map_err(|e| format!("finish vm cleanup: {e}"))
+        result.map_err(|e| format!("finish vm cleanup: {e}"))?;
+        drop(conn);
+        if let Some(inst) = deleted {
+            crate::placement_sync::sync_vm_placement(&self.pool, &inst, "deleted");
+        }
+        Ok(())
     }
 
     pub(super) fn target_observation(

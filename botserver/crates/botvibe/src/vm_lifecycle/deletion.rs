@@ -244,17 +244,11 @@ impl VmLifecycle {
     }
 
     pub fn delete(&self, vm_id: Uuid) -> Result<(), String> {
-        let existing = self.find_vm(vm_id).ok().flatten();
         let mut report = VmDeleteReport::default();
         self.delete_vm_into_report(vm_id, &mut report)?;
         match report.error_message() {
             Some(error) => Err(error),
-            None => {
-                if let Some(inst) = existing {
-                    crate::placement_sync::sync_vm_placement(&self.pool, &inst, "deleted");
-                }
-                Ok(())
-            }
+            None => Ok(()),
         }
     }
 
