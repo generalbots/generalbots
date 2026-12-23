@@ -99,6 +99,39 @@ fn an_edited_multi_run_paragraph_is_refused_to_protect_run_formatting() {
 }
 
 #[test]
+fn editing_one_run_of_a_multi_run_paragraph_preserves_the_others() {
+    let body = text_box(10, 20, 400, 100, &["Bold Q1"], true).replace(
+        "<a:p><a:r><a:t>Bold Q1</a:t></a:r></a:p>",
+        "<a:p><a:r><a:rPr b=\"1\" lang=\"en-US\"/><a:t>Bold </a:t></a:r>\
+         <a:r><a:rPr i=\"1\"/><a:t>Q1</a:t></a:r></a:p>",
+    );
+    let original = full_deck(&[&body], &[None]);
+    let patched = match preserve_pptx(
+        &original,
+        &source_of(&original),
+        &[model(vec![shape(
+            &["Bold Q2"],
+            (10.0, 20.0, 400.0, 100.0),
+        )])],
+    )
+    .expect("preserve")
+    {
+        PreservedPptx::Patched(bytes, report) => {
+            assert_eq!(report.preserved, 0);
+            assert_eq!(report.re_emitted, 1);
+            bytes
+        }
+        other => panic!("a single-run span edit must patch: {other:?}"),
+    };
+    let xml = part(&patched, "ppt/slides/slide1.xml");
+    assert!(xml.contains("<a:t>Bold </a:t>"), "{xml}");
+    assert!(xml.contains("<a:t>Q2</a:t>"), "{xml}");
+    assert!(xml.contains("<a:rPr b=\"1\" lang=\"en-US\"/>"), "{xml}");
+    assert!(xml.contains("<a:rPr i=\"1\"/>"), "{xml}");
+    assert_eq!(xml.matches("<a:r>").count(), 2, "{xml}");
+}
+
+#[test]
 fn an_added_paragraph_is_inserted_next_to_its_neighbour() {
     let original = full_deck(&[&text_box(10, 20, 400, 100, &["One", "Three"], true)], &[None]);
     let patched = match preserve_pptx(

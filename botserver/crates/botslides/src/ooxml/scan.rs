@@ -23,6 +23,9 @@ pub struct Paragraph {
     /// True when the paragraph contains an `a:fld` field. Its `a:t` text is a
     /// cached field value, not editable plain text.
     pub field: bool,
+    /// Byte lengths of each run's unescaped text, in `runs` order. Their sum
+    /// is `text.len()`; used to map a minimal edit onto one run.
+    pub run_lengths: Vec<usize>,
     /// Byte range of the whole `<a:p …>…</a:p>` element.
     pub start: usize,
     pub end: usize,
@@ -321,6 +324,7 @@ pub fn find_open(xml: &str, from: usize, tag: &str) -> Option<usize> {
 fn scan_paragraph(xml: &str, start: usize, end: usize) -> Paragraph {
     let body = &xml[start..end];
     let mut runs = Vec::new();
+    let mut run_lengths = Vec::new();
     let mut text = String::new();
     let mut cursor = 0;
 
@@ -335,7 +339,9 @@ fn scan_paragraph(xml: &str, start: usize, end: usize) -> Paragraph {
         let content_end = content_start + close;
 
         runs.push((start + content_start, start + content_end));
-        text.push_str(&unescape_xml(&body[content_start..content_end]));
+        let unescaped = unescape_xml(&body[content_start..content_end]);
+        run_lengths.push(unescaped.len());
+        text.push_str(&unescaped);
         cursor = content_end + "</a:t>".len();
     }
 
@@ -343,6 +349,7 @@ fn scan_paragraph(xml: &str, start: usize, end: usize) -> Paragraph {
         text,
         runs,
         field: find_open(body, 0, "<a:fld").is_some(),
+        run_lengths,
         start,
         end,
     }

@@ -13,9 +13,9 @@
 use super::edits::{apply_edits, emu_value, single_line, Edit};
 use super::format_patch::plan_shape_format;
 use super::package::rewrite_package;
-use super::paragraphs::render_paragraph;
+use super::paragraphs::{render_paragraph, single_run_edit};
 use super::plan::{GeometryPx, ParagraphOp, SlidePatch, SlideStructure, MIN_EXTENT_PX};
-use super::scan::{escape_xml, scan_shapes, Shape};
+use super::scan::{escape_xml, scan_shapes, unescape_xml, Shape};
 use super::structure::slide_structure_edits;
 use super::table;
 
@@ -290,21 +290,58 @@ fn push_paragraph_edit(
             if paragraph.runs.is_empty() {
                 return Err(format!("{part}: paragraph {index} has no text run"));
             }
-            for (run_index, (start, end)) in paragraph.runs.iter().enumerate() {
-                let start = *start;
-                let end = *end;
-                edits.push(Edit::new(
-                    start,
-                    end,
-                    if run_index == 0 {
-                        escape_xml(text)
-                    } else {
-                        String::new()
-                    },
-                    *seq,
-                ));
+            if paragraph.runs.len() > 1 {
+                let edit = single_run_edit(&paragraph.text, text, &paragraph.run_lengths)
+                    .ok_or_else(|| {
+                        format!(
+                            "{part}: paragraph {index} edit spans multiple runs and cannot be represented without flattening run formatting"
+                        )
+                    })?;
+                let (start, end) = paragraph.runs.get(edit.run).copied().ok_or_else(|| {
+                    format!("{part}: paragraph {index} run {} does not exist", edit.run)
+                })?;
+                let old_content = xml.get(start..end).ok_or_else(|| {
+                    format!("{part}: paragraph {index} run {} is outside the slide XML", edit.run)
+                })?;
+                let old_text = unescape_xml(old_content);
+                let expected_len = paragraph.run_lengths.get(edit.run).copied().unwrap_or_default();
+                let run_start: usize = paragraph.run_lengths.iter().take(edit.run).sum();
+                if old_text.len() != expected_len
+                    || edit.source_start < run_start
+                    || edit.source_end < edit.source_start
+                    || edit.source_end > run_start.saturating_add(expected_len)
+                    || edit.target_start > edit.target_end
+                    || edit.target_end > text.len()
+                {
+                    return Err(format!(
+                        "{part}: paragraph {index} run {} offsets do not match the source XML",
+                        edit.run
+                    ));
+                }
+                let local_start = edit.source_start - run_start;
+                let local_end = edit.source_end - run_start;
+                if !old_text.is_char_boundary(local_start)
+                    || !old_text.is_char_boundary(local_end)
+                    || !text.is_char_boundary(edit.target_start)
+                    || !text.is_char_boundary(edit.target_end)
+                {
+                    return Err(format!(
+                        "{part}: paragraph {index} run {} edit is not on a character boundary",
+                        edit.run
+                    ));
+                }
+                let replacement = &text[edit.target_start..edit.target_end];
+                let mut updated = String::with_capacity(old_text.len() + replacement.len());
+                updated.push_str(&old_text[..local_start]);
+                updated.push_str(replacement);
+                updated.push_str(&old_text[local_end..]);
+                edits.push(Edit::new(start, end, escape_xml(&updated), *seq));
                 *seq = seq.saturating_add(1);
+                return Ok(());
             }
+            let (start, end) = paragraph.runs[0];
+            edits.push(Edit::new(start, end, escape_xml(text), *seq));
+            *seq = seq.saturating_add(1);
         }
         ParagraphOp::Remove { index } => {
             let paragraph = shape.paragraphs.get(*index).ok_or_else(|| {

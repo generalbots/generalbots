@@ -178,3 +178,25 @@ fn malformed_group_nesting_is_reported() {
         "</p:grpSp><p:sp/>"
     ));
 }
+
+#[test]
+fn paragraph_runs_record_unescaped_lengths() {
+    let xml = shape(
+        "<a:p><a:r><a:t>Q&amp;1</a:t></a:r><a:r><a:t> bold</a:t></a:r></a:p>",
+    );
+    let paragraph = first_paragraph(&xml);
+    assert_eq!(paragraph.text, "Q&1 bold");
+    assert_eq!(paragraph.run_lengths, vec![3, 5]);
+    assert_eq!(paragraph.run_lengths.iter().sum::<usize>(), paragraph.text.len());
+}
+
+#[test]
+fn single_run_diff_rejects_edits_spanning_runs() {
+    use super::paragraphs::single_run_edit;
+    let runs = vec![4, 6];
+    let inside_second = single_run_edit("Bold plain", "Bold plan!", &runs)
+        .expect("edit inside second run");
+    assert_eq!(inside_second.run, 1);
+    let across_runs = single_run_edit("Bold plain", "Changed text", &runs);
+    assert!(across_runs.is_none(), "cross-run edit must be refused");
+}

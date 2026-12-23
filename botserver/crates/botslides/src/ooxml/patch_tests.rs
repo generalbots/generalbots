@@ -292,6 +292,60 @@ fn a_zero_height_line_stays_zero_height_when_moved() {
 }
 
 #[test]
+fn a_multi_run_edit_inside_one_run_preserves_other_runs_and_properties() {
+    let body = "<p:sp><p:spPr><a:xfrm><a:off x=\"127000\" y=\"254000\"/><a:ext cx=\"5080000\" cy=\"1270000\"/></a:xfrm></p:spPr>\
+        <p:txBody><a:p><a:r><a:rPr b=\"1\" lang=\"en-US\"/><a:t>Bold </a:t></a:r>\
+        <a:r><a:rPr i=\"1\" lang=\"pt-BR\"/><a:t>Q1</a:t></a:r></a:p></p:txBody></p:sp>";
+    let xml = slide_xml(&[body.to_string()]);
+    let original = package(&[("ppt/slides/slide1.xml", &xml)]);
+    let plan = SlidePatch {
+        part: "ppt/slides/slide1.xml".to_string(),
+        shapes: vec![ShapePatch {
+            shape: 0,
+            paragraphs: vec![ParagraphOp::Rewrite {
+                index: 0,
+                text: "Bold Q2".to_string(),
+            }],
+            geometry: None,
+            format: None,
+        }],
+        tables: Vec::new(),
+    };
+    let patched = update_pptx_parts(&original, &[plan]).expect("patch");
+    let content = part(&patched.bytes, "ppt/slides/slide1.xml");
+    assert!(content.contains("<a:t>Q2</a:t>"), "{content}");
+    assert!(content.contains("<a:t>Bold </a:t>"), "the first run is unchanged: {content}");
+    assert!(content.contains("<a:rPr b=\"1\" lang=\"en-US\"/>"), "{content}");
+    assert!(content.contains("<a:rPr i=\"1\" lang=\"pt-BR\"/>"), "run properties stay: {content}");
+    assert_eq!(content.matches("<a:r>").count(), 2, "{content}");
+}
+
+#[test]
+fn a_multi_run_edit_in_the_first_run_keeps_later_runs_verbatim() {
+    let body = "<p:sp><p:txBody><a:p><a:r><a:rPr b=\"1\"/><a:t>Q1</a:t></a:r>\
+        <a:r><a:t> &amp; notes</a:t></a:r></a:p></p:txBody></p:sp>";
+    let xml = slide_xml(&[body.to_string()]);
+    let original = package(&[("ppt/slides/slide1.xml", &xml)]);
+    let plan = SlidePatch {
+        part: "ppt/slides/slide1.xml".to_string(),
+        shapes: vec![ShapePatch {
+            shape: 0,
+            paragraphs: vec![ParagraphOp::Rewrite {
+                index: 0,
+                text: "Q2 & notes".to_string(),
+            }],
+            geometry: None,
+            format: None,
+        }],
+        tables: Vec::new(),
+    };
+    let patched = update_pptx_parts(&original, &[plan]).expect("patch");
+    let content = part(&patched.bytes, "ppt/slides/slide1.xml");
+    assert!(content.contains("<a:t>Q2</a:t>"), "{content}");
+    assert!(content.contains("<a:t> &amp; notes</a:t>"), "escaped second run stays: {content}");
+}
+
+#[test]
 fn out_of_range_geometry_is_refused_instead_of_skipped() {
     let xml = slide_xml(&[text_shape(0, 0, 1_270_000, 127_000, &["Text"])]);
     let original = package(&[("ppt/slides/slide1.xml", &xml)]);

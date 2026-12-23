@@ -10,6 +10,73 @@
 use super::plan::ParagraphOp;
 use super::scan::{escape_xml, find_open, Shape};
 
+/// The minimal changed span between a source paragraph and the model text,
+/// mapped onto one existing run. Editing that run's `a:t` in place preserves
+/// every other run's properties, bullets, hyperlinks and paragraph properties.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) struct SingleRunEdit {
+    pub run: usize,
+    pub source_start: usize,
+    pub source_end: usize,
+    pub target_start: usize,
+    pub target_end: usize,
+}
+
+/// Computes the minimal common-prefix/suffix diff between `source` and
+/// `target`. `Some` only when the entire changed span lies inside one run, so
+/// an edit that would cross run boundaries can be refused instead of flattened.
+pub(crate) fn single_run_edit(
+    source: &str,
+    target: &str,
+    run_lengths: &[usize],
+) -> Option<SingleRunEdit> {
+    if run_lengths.is_empty() || run_lengths.iter().sum::<usize>() != source.len() {
+        return None;
+    }
+    let source_bytes = source.as_bytes();
+    let target_bytes = target.as_bytes();
+    let limit = source.len().min(target.len());
+    let mut prefix = 0usize;
+    while prefix < limit && source_bytes[prefix] == target_bytes[prefix] {
+        prefix += 1;
+    }
+    while prefix > 0 && (!source.is_char_boundary(prefix) || !target.is_char_boundary(prefix)) {
+        prefix -= 1;
+    }
+    let max_suffix = source.len().saturating_sub(prefix).min(target.len().saturating_sub(prefix));
+    let mut suffix = 0usize;
+    while suffix < max_suffix
+        && source_bytes[source.len() - 1 - suffix] == target_bytes[target.len() - 1 - suffix]
+    {
+        suffix += 1;
+    }
+    while suffix > 0
+        && (!source.is_char_boundary(source.len() - suffix)
+            || !target.is_char_boundary(target.len() - suffix))
+    {
+        suffix -= 1;
+    }
+    let source_start = prefix;
+    let source_end = source.len() - suffix;
+    let target_start = prefix;
+    let target_end = target.len() - suffix;
+    let mut offset = 0usize;
+    for (run, length) in run_lengths.iter().enumerate() {
+        let run_end = offset.saturating_add(*length);
+        if source_start >= offset && source_end <= run_end {
+            return Some(SingleRunEdit {
+                run,
+                source_start,
+                source_end,
+                target_start,
+                target_end,
+            });
+        }
+        offset = run_end;
+    }
+    None
+}
+
 /// What a shape needs, plus the counts for the patch report.
 #[derive(Debug, Default, PartialEq)]
 pub struct ParagraphPlan {
@@ -20,8 +87,8 @@ pub struct ParagraphPlan {
     pub re_emitted: usize,
     /// A changed paragraph with no `<a:t>` run: writing it would have to guess.
     pub unanchored: Option<usize>,
-    /// A changed paragraph has multiple source runs whose formatting cannot
-    /// be represented by the flat editor model.
+    /// A changed multi-run paragraph whose edit crosses run boundaries and
+    /// cannot be represented by the flat editor model without flattening.
     pub run_formatting_unsupported: Option<usize>,
     /// A changed paragraph contains an `a:fld` field whose semantics would be
     /// destroyed by rewriting its cached `a:t` text.
@@ -69,7 +136,19 @@ fn plan_positional(shape: &Shape, source: &[&str], model: &[&str]) -> ParagraphP
             .get(index)
             .is_some_and(|paragraph| paragraph.runs.len() > 1)
         {
-            plan.run_formatting_unsupported = Some(index);
+            let paragraph = shape.paragraphs.get(index);
+            let editable = paragraph.is_some_and(|paragraph| {
+                single_run_edit(&paragraph.text, *model_text, &paragraph.run_lengths).is_some()
+            });
+            if editable {
+                plan.ops.push(ParagraphOp::Rewrite {
+                    index,
+                    text: (*model_text).to_string(),
+                });
+                plan.re_emitted += 1;
+            } else {
+                plan.run_formatting_unsupported = Some(index);
+            }
         } else if has_run(shape, index) {
             plan.ops.push(ParagraphOp::Rewrite {
                 index,
@@ -105,7 +184,20 @@ fn plan_aligned(shape: &Shape, source: &[&str], model: &[&str]) -> ParagraphPlan
                     .get(index)
                     .is_some_and(|paragraph| paragraph.runs.len() > 1) =>
             {
-                plan.run_formatting_unsupported = Some(index);
+                let paragraph = shape.paragraphs.get(index);
+                let editable = paragraph.is_some_and(|paragraph| {
+                    single_run_edit(&paragraph.text, model[*model_index], &paragraph.run_lengths)
+                        .is_some()
+                });
+                if editable {
+                    plan.ops.push(ParagraphOp::Rewrite {
+                        index,
+                        text: model[*model_index].to_string(),
+                    });
+                    plan.re_emitted += 1;
+                } else {
+                    plan.run_formatting_unsupported = Some(index);
+                }
             }
             Some(model_index) if has_run(shape, index) => {
                 plan.ops.push(ParagraphOp::Rewrite {
