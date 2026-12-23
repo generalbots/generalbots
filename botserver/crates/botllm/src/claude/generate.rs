@@ -64,6 +64,19 @@ impl LLMProvider for ClaudeClient {
         trace!("CLAUDE response in {:?}, status={}", start.elapsed(), status);
 
         let result: ClaudeResponse = response.json().await?;
+        if let Some(usage_value) = result.usage.as_ref() {
+            if let Some(usage) = crate::usage::usage_from_claude_value(
+                &serde_json::json!({ "usage": usage_value }),
+            ) {
+                log::info!(
+                    "Claude non-streaming usage: model={} input_tokens={} output_tokens={} cost_micros={}",
+                    model_name,
+                    usage.input_tokens,
+                    usage.output_tokens,
+                    usage.cost_micros(model_name)
+                );
+            }
+        }
         let content = self.extract_text_from_response(&result);
         let handler = get_handler(model_name);
 

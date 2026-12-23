@@ -94,7 +94,7 @@ async fn standard_compare_partial() -> Response {
         }
     }
     let mut rows = String::new();
-    let metrics: [(&str, Option<Option<u64>>, Option<Option<u64>>); 4] = [
+    let metrics: [(&str, Option<Option<u64>>, Option<Option<u64>>); 5] = [
         (
             "Bots",
             free.map(|p| p.limits.bots.value()),
@@ -114,6 +114,11 @@ async fn standard_compare_partial() -> Response {
             "Messages / day",
             free.map(|p| p.limits.messages_per_day.value()),
             shared.map(|p| p.limits.messages_per_day.value()),
+        ),
+        (
+            "LLM tokens / day",
+            free.map(|p| p.limits.llm_tokens_per_day.value()),
+            shared.map(|p| p.limits.llm_tokens_per_day.value()),
         ),
     ];
     for (label, current, target) in metrics {

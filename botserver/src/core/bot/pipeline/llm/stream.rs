@@ -107,6 +107,7 @@ async fn stream_llm_response_inner(
     // tenants get the keyless free endpoint and never the operator key.
     let settings = botcore::config::ConfigManager::new(state.conn.clone())
         .platform_model_settings(&bot_uuid);
+    let provider_hint = settings.provider.clone();
     match bot_llm_provider.or_else(|| {
         state
             .llm_provider
@@ -155,6 +156,26 @@ async fn stream_llm_response_inner(
             }
             let tenant = super::admission_tenant(state, bot_uuid).await;
             for attempt in 0..=LLM_RETRY_MAX {
+                let metrics_id = uuid::Uuid::new_v4();
+                // #4647 — platform-funded calls reserve before the provider
+                // request; over-cap or unknown tenancy refuses before spend.
+                let budget_guard = match super::super::llm_budget::begin_turn(
+                    state,
+                    bot_uuid,
+                    session_id,
+                    llm_model.as_str(),
+                    &provider_hint,
+                    llm_key.as_str(),
+                    model_preference,
+                    &messages_clone,
+                )
+                .await
+                {
+                    Ok(guard) => guard,
+                    Err(refusal) => {
+                        return super::stream_errors::refuse(sink, identity, &refusal).await
+                    }
+                };
                 let outcome = stream_attempt(Attempt {
                     sink,
                     state,
@@ -173,8 +194,12 @@ async fn stream_llm_response_inner(
                     style_css: &style_css,
                     budget: &mut budget,
                     attempt,
+                    metrics_id,
                 })
                 .await;
+                if !matches!(outcome, AttemptOutcome::Completed { .. }) {
+                    budget_guard.release(state).await;
+                }
                 let (full_response, mut content_buffer, reasoning_accumulated) = match outcome {
                     AttemptOutcome::Stopped | AttemptOutcome::Capped => return Ok(()),
                     AttemptOutcome::Refused(refusal) => {
@@ -263,7 +288,24 @@ async fn stream_llm_response_inner(
                         full_response,
                         content_buffer,
                         reasoning,
-                    } => (full_response, content_buffer, reasoning),
+                        usage,
+                    } => {
+                        let usage = usage.unwrap_or_else(|| {
+                            botllm::usage::estimate_turn_usage(&messages_clone, &full_response)
+                        });
+                        budget_guard
+                            .settle(
+                                state,
+                                metrics_id,
+                                session_id,
+                                bot_uuid,
+                                llm_model,
+                                &provider_hint,
+                                usage,
+                            )
+                            .await;
+                        (full_response, content_buffer, reasoning)
+                    }
                 };
 
                 let has_tool_call = super::turn_end::runs_tools(&full_response, final_round);

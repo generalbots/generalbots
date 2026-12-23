@@ -38,6 +38,7 @@ cloud-usage-title = Utilisation
 cloud-usage-subtitle = Limites du forfait actuel et consommation
 cloud-usage-messages = Messages aujourd'hui
 cloud-usage-messages-note = Gratuit : 10 msg/jour · Partagé : illimité
+cloud-usage-llm = Jetons LLM aujourd’hui
 cloud-usage-storage = Stockage
 cloud-usage-storage-note = Mutualiser le stockage entre tous les espaces de travail
 cloud-usage-workspaces = Espaces de travail

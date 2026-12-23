@@ -131,6 +131,8 @@ pub(crate) fn anonymous_routes() -> Vec<RoutePermission> {
         RoutePermission::new("/api/cloud/subscriptions", "GET", ""),
         RoutePermission::new("/api/cloud/invoices", "GET", ""),
         RoutePermission::new("/api/cloud/plans", "GET", ""),
+        // #4647 — durable platform LLM usage/allowance for the caller's org.
+        RoutePermission::new("/api/cloud/llm/usage", "GET", ""),
         // #4233 — server-priced quote checkout. Creating/reading a quote only
         // returns the caller's own snapshot (the handler checks tenant scope
         // and quote ownership); confirming creates the order/invoice/session

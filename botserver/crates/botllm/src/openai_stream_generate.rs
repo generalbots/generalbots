@@ -166,6 +166,15 @@ pub(crate) async fn generate(
 
         let result_value: Value = serde_json::from_str(&response_text)
             .map_err(|e| format!("JSON parse error: {}", e))?;
+        if let Some(usage) = crate::usage::usage_from_openai_value(&result_value) {
+            log::info!(
+                "LLM non-streaming usage: model={} input_tokens={} output_tokens={} cost_micros={}",
+                model,
+                usage.input_tokens,
+                usage.output_tokens,
+                usage.cost_micros(model)
+            );
+        }
         let msg = &result_value["choices"][0]["message"];
         let raw_content = msg["content"]
             .as_str()

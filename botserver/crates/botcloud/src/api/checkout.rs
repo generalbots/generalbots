@@ -318,6 +318,10 @@ pub(crate) async fn list_plans(
                 "emails_per_day": plan.limits.emails_per_day.value(),
                 "builds_per_day": plan.limits.builds_per_day.value(),
                 "uploads_per_hour": plan.limits.uploads_per_hour.value(),
+                "llm_tokens_per_day": plan.limits.llm_tokens_per_day.value(),
+                "llm_tokens_per_month": plan.limits.llm_tokens_per_month.value(),
+                "llm_spend_micros_per_day": plan.limits.llm_spend_micros_per_day.value(),
+                "llm_spend_micros_per_month": plan.limits.llm_spend_micros_per_month.value(),
             },
         }));
     }
@@ -375,6 +379,10 @@ pub(crate) async fn get_plan_detail(
             "emails_per_day": plan.limits.emails_per_day.value(),
             "builds_per_day": plan.limits.builds_per_day.value(),
             "uploads_per_hour": plan.limits.uploads_per_hour.value(),
+            "llm_tokens_per_day": plan.limits.llm_tokens_per_day.value(),
+            "llm_tokens_per_month": plan.limits.llm_tokens_per_month.value(),
+            "llm_spend_micros_per_day": plan.limits.llm_spend_micros_per_day.value(),
+            "llm_spend_micros_per_month": plan.limits.llm_spend_micros_per_month.value(),
         },
     })))
 }

@@ -38,6 +38,7 @@ cloud-usage-title = Uso
 cloud-usage-subtitle = Limites do plano atual e consumo
 cloud-usage-messages = Mensagens Hoje
 cloud-usage-messages-note = Grátis: 10 msg/dia · Compartilhado: ilimitado
+cloud-usage-llm = Tokens de LLM Hoje
 cloud-usage-storage = Armazenamento
 cloud-usage-storage-note = Armazenamento compartilhado entre todos os espaços
 cloud-usage-workspaces = Espaços de Trabalho

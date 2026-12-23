@@ -27,6 +27,7 @@ pub(super) enum AttemptOutcome {
         full_response: String,
         content_buffer: String,
         reasoning: String,
+        usage: Option<botllm::usage::LlmTokenUsage>,
     },
 }
 
@@ -48,6 +49,7 @@ pub(super) struct Attempt<'a> {
     pub style_css: &'a str,
     pub budget: &'a mut RunBudget,
     pub attempt: usize,
+    pub metrics_id: uuid::Uuid,
 }
 
 /// Aborts a spawned task when dropped, ensuring the LLM HTTP request and the
@@ -80,6 +82,7 @@ pub(super) async fn stream_attempt(request: Attempt<'_>) -> AttemptOutcome {
         style_css,
         budget,
         attempt,
+        metrics_id,
     } = request;
 
     let mut full_response = String::new();
@@ -91,6 +94,7 @@ pub(super) async fn stream_attempt(request: Attempt<'_>) -> AttemptOutcome {
     // be shown as chat text (the rest is machine payload).
     let mut api_call_detected = false;
     let mut held_chunks = String::new();
+    let mut reported_usage: Option<botllm::usage::LlmTokenUsage> = None;
 
     let (retry_tx, mut retry_rx) = tokio::sync::mpsc::channel::<String>(100);
 
@@ -229,6 +233,10 @@ pub(super) async fn stream_attempt(request: Attempt<'_>) -> AttemptOutcome {
                             };
                         }
                         generating = true;
+                        if let Some(usage) = botllm::usage::decode_usage_sentinel(&chunk) {
+                            reported_usage = Some(usage);
+                            continue;
+                        }
                         if chunk.contains("\"__reasoning__\"") {
                             if let Ok(val) = serde_json::from_str::<serde_json::Value>(&chunk) {
                                 if let Some(r) = val.get("__reasoning__").and_then(|v| v.as_str()) {
@@ -385,6 +393,7 @@ pub(super) async fn stream_attempt(request: Attempt<'_>) -> AttemptOutcome {
                             );
                             crate::core::bot::runs::ttft::record_first_token(
                                 &state.conn,
+                                metrics_id,
                                 session_id,
                                 bot_uuid,
                                 model,
@@ -428,5 +437,6 @@ pub(super) async fn stream_attempt(request: Attempt<'_>) -> AttemptOutcome {
         full_response,
         content_buffer,
         reasoning: attempt_reasoning,
+        usage: reported_usage,
     }
 }

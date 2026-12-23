@@ -194,6 +194,7 @@ mod jwt_api;
 #[cfg(test)]
 mod jwt_api_tests;
 mod llm_api;
+mod llm_usage;
 mod login;
 mod login_helpers;
 mod login_identity;
@@ -229,6 +230,7 @@ pub(crate) use checkout::*;
 pub(crate) use checkout_success::*;
 pub(crate) use helpers::*;
 pub(crate) use llm_api::*;
+pub(crate) use llm_usage::*;
 pub(crate) use login::*;
 pub(crate) use login_helpers::*;
 pub(crate) use login_identity::*;
@@ -255,6 +257,8 @@ pub fn configure_cloud_api_routes(config: SaasConfig) -> Router<Arc<SaasService>
         .route("/api/cloud/quotes/:quote_id/confirm", post(confirm_quote))
         .route("/api/cloud/plans", get(list_plans))
         .route("/api/cloud/plans/:plan_id", get(get_plan_detail))
+        // Durable platform LLM usage/allowance (#4647)
+        .route("/api/cloud/llm/usage", get(get_llm_usage))
         // Organizations
         .route("/api/cloud/organizations", get(list_organizations).post(create_organization))
         .route("/api/cloud/organizations/:org_id", get(get_organization).put(update_organization).delete(delete_organization))

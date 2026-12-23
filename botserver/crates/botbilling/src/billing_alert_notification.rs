@@ -64,6 +64,20 @@ pub struct PlanLimits {
     pub emails_per_day: LimitValue,
     pub builds_per_day: LimitValue,
     pub uploads_per_hour: LimitValue,
+    /// Platform-funded LLM token allowance per calendar day (UTC).
+    /// `Byok` and user-linked subscription calls never consume it. Missing
+    /// fields in legacy product JSON default to Limited(0) (fail closed).
+    #[serde(default)]
+    pub llm_tokens_per_day: LimitValue,
+    /// Platform-funded LLM token allowance per calendar month (UTC).
+    #[serde(default)]
+    pub llm_tokens_per_month: LimitValue,
+    /// Platform-funded LLM spend allowance in micros of USD per day.
+    #[serde(default)]
+    pub llm_spend_micros_per_day: LimitValue,
+    /// Platform-funded LLM spend allowance in micros of USD per month.
+    #[serde(default)]
+    pub llm_spend_micros_per_month: LimitValue,
 }
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(untagged)]
@@ -264,6 +278,10 @@ mod limit_tests {
             emails_per_day: LimitValue::Limited(200),
             builds_per_day: LimitValue::Limited(20),
             uploads_per_hour: LimitValue::Limited(30),
+            llm_tokens_per_day: LimitValue::Unlimited,
+            llm_tokens_per_month: LimitValue::Unlimited,
+            llm_spend_micros_per_day: LimitValue::Unlimited,
+            llm_spend_micros_per_month: LimitValue::Unlimited,
         }
     }
 

@@ -38,6 +38,7 @@ cloud-usage-title = Nutzung
 cloud-usage-subtitle = Aktuelle Tariflimits und Verbrauch
 cloud-usage-messages = Nachrichten heute
 cloud-usage-messages-note = Kostenlos: 10 Nachr./Tag · Geteilt: unbegrenzt
+cloud-usage-llm = LLM-Token heute
 cloud-usage-storage = Speicher
 cloud-usage-storage-note = Speicher über alle Arbeitsbereiche poolen
 cloud-usage-workspaces = Arbeitsbereiche

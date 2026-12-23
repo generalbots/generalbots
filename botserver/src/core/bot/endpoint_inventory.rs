@@ -279,6 +279,7 @@ pub(crate) const ALL_ROUTES: &[ApiEndpoint] = &[
     ApiEndpoint { method: "PUT", path: "/api/cloud/domains/:id", summary: "registered in crates/botcloud/src/api.rs" },
     ApiEndpoint { method: "GET", path: "/api/cloud/invoices", summary: "registered in crates/botcloud/src/api.rs" },
     ApiEndpoint { method: "GET", path: "/api/cloud/llm-providers", summary: "registered in crates/botcloud/src/api.rs" },
+    ApiEndpoint { method: "GET", path: "/api/cloud/llm/usage", summary: "registered in crates/botcloud/src/api/llm_usage.rs" },
     ApiEndpoint { method: "GET", path: "/api/cloud/offers", summary: "registered in crates/botcloud/src/api.rs" },
     ApiEndpoint { method: "GET", path: "/api/cloud/organizations", summary: "registered in crates/botcloud/src/api.rs" },
     ApiEndpoint { method: "GET", path: "/api/cloud/organizations/:org_id", summary: "registered in crates/botcloud/src/api.rs" },

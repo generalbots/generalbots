@@ -30,6 +30,10 @@ fn limits(
         emails_per_day: LimitValue::Limited(50),
         builds_per_day: LimitValue::Limited(5),
         uploads_per_hour: LimitValue::Limited(20),
+        llm_tokens_per_day: LimitValue::Limited(50_000),
+        llm_tokens_per_month: LimitValue::Limited(500_000),
+        llm_spend_micros_per_day: LimitValue::Limited(200_000),
+        llm_spend_micros_per_month: LimitValue::Limited(2_000_000),
     }
 }
 

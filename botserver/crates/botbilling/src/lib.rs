@@ -19,6 +19,7 @@ pub mod erp_ui;
 pub mod invoice_money;
 pub mod invoice;
 pub mod lifecycle;
+pub mod llm_budget;
 pub mod meters;
 pub mod middleware;
 pub mod plans;

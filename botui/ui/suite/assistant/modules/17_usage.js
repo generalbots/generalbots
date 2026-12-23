@@ -330,6 +330,16 @@
         if (!data.pricing_available) {
             rows.push(node("p", "gb-quota-note", tr("Sem preços publicados para estes modelos: o uso aparece em tokens.", "No published prices for these models: usage shows in tokens.")));
         }
+        var allowance = data.llm_budget;
+        if (allowance && allowance.plan_id) {
+            var usedToday = Number(allowance.tokens_used_day || 0) + Number(allowance.tokens_reserved_day || 0);
+            var limitToday = allowance.tokens_limit_day;
+            var spendToday = Number(allowance.spend_micros_used_day || 0) / 1000000;
+            var limitText = limitToday == null ? tr("ilimitado", "unlimited") : fmt.format(limitToday);
+            rows.push(node("p", "gb-quota-note",
+                tr("Plano ", "Plan ") + String(allowance.plan_id) + " · LLM " +
+                fmt.format(usedToday) + " / " + limitText + " tokens · $" + spendToday.toFixed(4)));
+        }
         report.replaceChildren.apply(report, rows);
     }
 

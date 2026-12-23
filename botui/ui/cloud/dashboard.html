@@ -83,6 +83,11 @@
           <div class="usage-value" id="usage-msgs-note">Free: 10 msg/day · Shared: unlimited</div>
         </div>
         <div class="usage-card">
+          <div class="usage-label"><span data-i18n="cloud-usage-llm">LLM Tokens Today</span><span id="usage-llm-label">0 / —</span></div>
+          <div class="usage-bar"><div class="usage-bar-fill" id="usage-llm-bar" style="width:0%"></div></div>
+          <div class="usage-value" id="usage-llm-note">Plan LLM token and spend allowance</div>
+        </div>
+        <div class="usage-card">
           <div class="usage-label"><span data-i18n="cloud-usage-storage">Storage</span><span id="usage-storage-label">0 GB / 50 GB</span></div>
           <div class="usage-bar"><div class="usage-bar-fill" id="usage-storage-bar" style="width:0%"></div></div>
           <div class="usage-value" id="usage-storage-note">Pool storage across all workspaces</div>
@@ -367,6 +372,30 @@
       const orgLimit = statsLimit('users');
       document.getElementById('usage-org-label').textContent = orgCount + ' / ' + limitValue(orgLimit);
       paintBar('usage-org-bar', pctValue(orgCount, orgLimit));
+      try {
+        const llmRes = await cloudFetch('/api/cloud/llm/usage');
+        if (llmRes.ok) {
+          const llm = await llmRes.json();
+          const usedToday = Number(llm.tokens_used_day || 0) + Number(llm.tokens_reserved_day || 0);
+          const limitToday = llm.tokens_limit_day == null ? null : Number(llm.tokens_limit_day);
+          const fmt = new Intl.NumberFormat();
+          const llmLabel = document.getElementById('usage-llm-label');
+          const llmBar = document.getElementById('usage-llm-bar');
+          const llmNote = document.getElementById('usage-llm-note');
+          if (llmLabel) llmLabel.textContent = limitToday == null
+            ? fmt.format(usedToday) + ' / ' + unlimitedLabel : fmt.format(usedToday) + ' / ' + fmt.format(limitToday);
+          const llmPct = limitToday && limitToday > 0 ? Math.min((usedToday / limitToday) * 100, 100) : 0;
+          if (llmBar) {
+            llmBar.style.width = llmPct + '%';
+            llmBar.className = 'usage-bar-fill' + (llmPct >= 95 ? ' danger' : llmPct >= 80 ? ' warning' : '');
+          }
+          if (llmNote) {
+            const spendUsd = Number(llm.spend_micros_used_day || 0) / 1e6;
+            llmNote.textContent = 'Plan: ' + String(llm.plan_id || currentPlan) + ' · Spend today: $' + spendUsd.toFixed(4);
+          }
+        }
+      } catch (_) {}
+
 
       // Recent services
       if (services.length > 0) {

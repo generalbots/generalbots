@@ -37,7 +37,8 @@ pub(crate) async fn consume_sse_stream(
         let mut legacy_tool_call_name = String::new();
         let mut legacy_tool_call_args = String::new();
         let mut reasoning_from_field = String::new();   // from reasoning_content/reasoning API field
-        let mut reasoning_from_content = String::new(); // from <think> tags inside content
+        let mut reasoning_from_content = String::new();
+        let mut reported_usage: Option<crate::usage::LlmTokenUsage> = None; // from <think> tags inside content
 
         info!("LLM stream starting for model: {}", model);
 
@@ -78,6 +79,11 @@ pub(crate) async fn consume_sse_stream(
                     continue;
                 }
                 if let Ok(data) = serde_json::from_str::<Value>(&line[6..]) {
+                        // #4647 — capture the final usage chunk even when
+                        // `choices` is empty (OpenAI include_usage shape).
+                        if let Some(usage) = crate::usage::usage_from_openai_value(&data) {
+                            reported_usage = Some(usage);
+                        }
                         // Log only when finish_reason or function/tool calls present
                         let fr = &data["choices"][0]["finish_reason"];
                         let has_fr = !fr.is_null();
@@ -244,6 +250,15 @@ pub(crate) async fn consume_sse_stream(
             info!("LLM legacy function_call accumulated: {} with {} bytes args", legacy_tool_call_name, legacy_tool_call_args.len());
         }
 
+        if let Some(usage) = reported_usage {
+            if let Err(e) = tx
+                .send(crate::usage::encode_usage_sentinel(&usage))
+                .await
+            {
+                log::warn!("openai_stream_sse: usage sentinel send failed: {e}");
+            }
+        }
+
         trace!("LLM stream done: size={} bytes, content_sent={}, reasoning={}B, first={:?}, last={}",
             total_size, content_sent, total_reasoning, first_bytes, last_bytes);
 
@@ -283,6 +298,19 @@ mod sse_tests {
         format!(
             "data: {{\"choices\":[{{\"delta\":{{\"content\":\"{text}\"}}}}]}}\n\n"
         )
+    }
+
+    #[tokio::test]
+    async fn final_usage_chunk_becomes_a_usage_sentinel() {
+        let usage = "data: {\"choices\":[],\"usage\":{\"prompt_tokens\":21,\"completion_tokens\":8,\"total_tokens\":29}}\n\n";
+        let emitted = run(vec![&content_delta("hi"), usage, "data: [DONE]\n\n"]).await;
+        let sentinel = emitted
+            .iter()
+            .find_map(|message| crate::usage::decode_usage_sentinel(message))
+            .expect("usage sentinel emitted");
+        assert_eq!(sentinel.input_tokens, 21);
+        assert_eq!(sentinel.output_tokens, 8);
+        assert_eq!(emitted.iter().filter(|m| *m == "hi").count(), 1);
     }
 
     #[tokio::test]
