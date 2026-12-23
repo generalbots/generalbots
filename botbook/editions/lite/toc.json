@@ -2022,7 +2022,7 @@
       "ko": "사용중인 모델과 첨부파일, 공유링크, 백업본을 확인하세요. 그 중 명확하지 않은 것이 있으면 보내기 전에 중지하세요.",
       "ru": "Проверьте используемую модель, прикрепленные файлы, ссылку для общего доступа и резервную копию. Если что-то из этого неясно, остановитесь перед отправкой.",
       "zh-cn": "检查正在使用的模型、附加的文件、共享链接和备份副本。如果其中任何一个不清楚，请在发送之前停止。",
-      "en": "Before sending a private document, open **Settings → Model**. Read where your conversations go. The destination can be this computer, your organization’s server or an external service.\n\nIf you see a confirmation naming another host, check that you can share both the message and the attachment with that host. Cancel if you are unsure.\n\nWhen the assistant asks to act for you, read the proposed action and check the destination. Choose **Allow once** for a single action or **Deny** to stop it. See [Approving what the assistant does](/07-user-interface/consent-prompts.html) for the other choices."
+      "en": "Before sending a private document, open **Settings → Model**. Read where your conversations go. The destination can be this computer, your organization’s server or an external service.\n\nIf you see a confirmation naming another host, check that you can share both the message and the attachment with that host. Cancel if you are unsure.\n\nWhen the assistant asks to act for you, read the proposed action and check the destination. Choose **Allow once** for a single action or **Deny** to stop it. Check [what each answer allows](/07-user-interface/consent-prompts.html#what-the-answers-mean) before granting longer access."
     },
     "13-reference/support-links": {
       "pt": "Os links de suporte abrem a documentação, as notas de versão e a página de contato. Use o número da versão de Sobre quando pedir ajuda.",

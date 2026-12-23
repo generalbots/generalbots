@@ -1,171 +1,261 @@
 ---
 import { getCollection } from "astro:content";
 import { lookupTerms } from "../../lib/reference-terms";
+import { guidesFor } from "../../lib/guide-links";
 import Shell from "../../layouts/Shell.astro";
-import ReferenceTopics from "../../components/ReferenceTopics.astro";
-import { books } from "../../lib/books";
+import { books, bookMeta } from "../../lib/books";
 import { legacyNav } from "../../lib/nav";
 import { referenceUrl, shortcuts, topics } from "../../lib/reference";
 
 const entries = await getCollection("docs", ({ data }) => data.book === "legacy");
-const terms = new Map(entries.map(({ data, body }) => [data.pageSlug, lookupTerms(data.pageSlug, body ?? "")]));
+const tasks = { lite: "Chat and local files", standard: "Use the apps", ops: "Run a server", dev: "Build and extend" };
+const terms = new Map(entries.map(({ data, rendered }) => {
+  const { labels, headings } = lookupTerms(data.pageSlug, rendered?.html ?? "");
+  return [data.pageSlug, { labels, headings }];
+}));
+
+// Suggest a chapter only when it actually links to a majority of this topic.
+function topicGuide(pages: { pageSlug: string }[]) {
+  const counts = new Map();
+  for (const { pageSlug } of pages) {
+    for (const guide of guidesFor(pageSlug)) counts.set(guide, (counts.get(guide) ?? 0) + 1);
+  }
+  return Array.from(counts.keys()).find(guide => counts.get(guide) > pages.length / 2);
+}
 ---
 
 <Shell title="Reference index · General Bots" canonical={referenceUrl} active="legacy"
-  description="Look up General Bots API routes, BASIC keywords, database tables, settings and runbooks. Open the Lite, Standard, Ops and Dev guides.">
+  description="Find an API endpoint, BASIC keyword, database table, connector or setting. Open the Lite, Standard, Ops and Dev guides.">
   <main id="main" class="reference">
-    <header>
-      <p class="eyebrow">General Bots · {legacyNav.pageCount} pages</p>
+    <!-- The old front matter and history bookmarks now open the full index. -->
+    <span class="anchor" id="part-0"></span><span class="anchor" id="part-1"></span>
+    <div class="mast">
       <h1>Reference index</h1>
-      <nav aria-label="Open a guide" class="guides">
-        {books.map((book) => (
-          <a href={`/${book.id}/en/`}>
-            <strong>{book.name} <span aria-hidden="true">→</span></strong>
-            {book.audience}
-          </a>
-        ))}
-      </nav>
-      <nav aria-label="Quick links" class="shortcuts">
-        {shortcuts.map(({ title, href }) => <a href={href}>{title}</a>)}
-      </nav>
-    </header>
-    <div class="directory">
-      <aside><ReferenceTopics /></aside>
-      <div>
-        <div id="lookup" hidden>
-          <label for="filter" class="eyebrow">Filter by topic, name or path</label>
-          <div class="controls">
-            <input type="search" id="filter" placeholder="Try TALK or /api/chat" autocomplete="off" />
-            <button type="button" id="reset">Clear</button>
-          </div>
-          <p role="status" aria-live="polite" id="matches"></p>
-        </div>
-        {topics.map(({ id, title, pages, aliases }) => (
-          <section id={id} data-topic={title}>
-            {aliases.map((alias) => <span class="alias" id={alias}></span>)}
-            <div class="heading">
-              <h2><a href={`#${id}`}>{title}</a></h2>
-              <a href="#main">Back to top ↑</a>
-            </div>
-            <ul>
-              {pages.map((page) => <li data-terms={terms.get(page.pageSlug)}><a href={page.href}>{page.title}</a></li>)}
-            </ul>
-          </section>
+      <span>{topics.length} topics · {legacyNav.pageCount} pages</span>
+    </div>
+
+    <div id="lookup" hidden>
+      <form role="search" aria-label="Reference index">
+        <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+          <circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/>
+        </svg>
+        <input type="search" id="filter" placeholder="Search the reference"
+          aria-label="Search the reference" aria-controls="results" spellcheck="false" autocomplete="off" />
+        <button type="reset" hidden>Clear</button>
+      </form>
+      <div class="examples">
+        <span>Try</span>
+        {["GET /api/chat/models", "TALK", "drive_files", "VAULT_TOKEN"].map(example => (
+          <button type="button">{example}</button>
         ))}
       </div>
+      <p id="matches" role="status"></p>
+      <div id="results" hidden>
+        <ol></ol>
+        <button type="button" hidden>Show more results</button>
+      </div>
+    </div>
+
+    <div id="directory">
+      <div class="overview">
+        <div class="start">
+          <div>
+            <h2>Quick lookup</h2>
+            <nav class="quick" aria-label="Quick lookup">
+              {shortcuts.map(({ title, href, description, icon }) => (
+                <a href={href}>
+                  <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                    stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <path d={icon}/>
+                  </svg>
+                  <span><strong>{title}</strong>{description}</span>
+                </a>
+              ))}
+            </nav>
+          </div>
+          <div>
+            <h2>Guides</h2>
+            <nav aria-label="Open a guide" class="guides">
+              {books.map(({ id, short }) => (
+                <a href={`/${id}/en/`}><strong>{short}</strong>{tasks[id]}<span aria-hidden="true">→</span></a>
+              ))}
+            </nav>
+          </div>
+        </div>
+        <h2 class="caption">Browse by topic</h2>
+        <nav class="columns" aria-label="Browse by topic">
+          {topics.map(({ title, pages, id }) => (
+            <a href={`#${id}`}>{title}<span>{pages.length} <b aria-hidden="true">›</b></span></a>
+          ))}
+        </nav>
+      </div>
+
+      {topics.map(({ id, title, pages, aliases }) => {
+        const guide = id === "archive" ? undefined : topicGuide(pages);
+        return (
+          <section data-topic={title}>
+            <span class="anchor" id={id}></span>
+            {aliases.map(alias => <span class="anchor" id={alias}></span>)}
+            <div class="caption">
+              <h2>{title}</h2>
+              <a href="#main">← All topics</a>
+            </div>
+            {guide && <a class="guide" href={guide.href}>{bookMeta(guide.book)?.short} guide · {guide.title} →</a>}
+            {id === "archive" && <p>These pages preserve old links. Follow the guide links on a retired page for current instructions.</p>}
+            <ul class="columns">
+              {pages.map(page => {
+                const info = terms.get(page.pageSlug);
+                return (
+                  <li data-terms={info?.labels} data-headings={info?.headings}>
+                    <a href={page.href}>{page.title}</a>
+                  </li>
+                );
+              })}
+            </ul>
+            <a class="top" href="#main">↑ Back to index</a>
+          </section>
+        );
+      })}
     </div>
   </main>
 </Shell>
 
 <script>
-  const input = document.querySelector<HTMLInputElement>("#filter")!;
-  const status = document.querySelector("#matches")!;
-  const normalize = (s: string) => s.toLowerCase().replace(/[-_./]+/g, " ");
-  const groups = Array.from(document.querySelectorAll<HTMLElement>("[data-topic]"), section => ({
-    section,
-    items: Array.from(section.querySelectorAll("li"), item => ({
-      item,
-      search: normalize([section.dataset.topic, item.textContent, item.querySelector("a")!.pathname].join(" ")),
-      terms: normalize(item.dataset.terms ?? "").split("|"),
-    })),
-  }));
-
-  function filter() {
-    const words = normalize(input.value).split(/\s+/).filter(Boolean);
-    let total = 0;
-    for (const { section, items } of groups) {
-      let count = 0;
-      for (const { item, search, terms } of items) {
-        const missing = words.filter(word => !search.includes(word));
-        item.hidden = missing.length > 0 && !terms.some(term => missing.every(word => term.includes(word)));
-        if (!item.hidden) count++;
-      }
-      section.hidden = !count;
-      total += count;
-    }
-    status.textContent = !words.length ? "" : total
-      ? `${total} matching ${total === 1 ? "page" : "pages"}`
-      : "No matching pages. Try a shorter term or search the full text with Ctrl or ⌘ + K.";
-  }
-
-  function clearFilter() {
-    input.value = "";
-    filter();
-  }
-
-  document.querySelector<HTMLElement>("#lookup")!.hidden = false;
-  input.addEventListener("input", filter);
-  document.querySelector("#reset")!.addEventListener("click", () => {
-    clearFilter();
-    input.focus();
-  });
-  // A topic link must still work after a filter hid its target.
-  document.querySelector(".directory aside")!.addEventListener("click", event => {
-    if ((event.target as Element).closest("a")) clearFilter();
-  });
-  window.addEventListener("pageshow", filter);
+  import "../../lib/reference-search.js";
 </script>
 
 <style>
   .reference {
-    max-width: var(--page-max);
-    margin: 0 auto;
-    padding: clamp(24px, 4vw, 48px) clamp(16px, 3vw, 36px) 80px;
+    --mark: #f28c28;
+    max-width: 1080px;
+    margin: auto;
+    padding: clamp(24px, 4vw, 52px) clamp(18px, 4vw, 40px) 80px;
   }
-  h1 { margin: 8px 0 24px; font-size: clamp(36px, 5vw, 60px); line-height: 1.1; letter-spacing: -.055em; }
+  .anchor { position: absolute; top: 0; }
+  /* Fragments work before hydration and with JavaScript disabled. */
+  @supports selector(:has(:target)) {
+    #directory:has(section :target) .overview, section:not(:has(:target)) { display: none; }
+  }
   a { text-decoration: none; }
-  a:hover { color: var(--ink); text-decoration: underline; text-underline-offset: 4px; }
-  .guides { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
-  .guides a {
-    padding: 12px 16px;
-    border: 1px solid var(--line);
-    border-radius: var(--id-radius);
-    background: var(--surface);
-    color: var(--text);
-    font-size: 13px;
+  a:hover { color: var(--ink); }
+  .mast, .caption, form, .examples {
+    display: flex;
+    gap: 12px;
+    align-items: center;
   }
-  .guides a:hover { background: var(--accent-soft); text-decoration: none; border-color: var(--muted); }
-  strong { display: flex; justify-content: space-between; font-size: 17px; color: var(--ink); }
-  .shortcuts { display: flex; flex-wrap: wrap; gap: 8px 20px; padding: 20px 0; font-size: 14px; }
-  .shortcuts a { text-decoration: underline; text-underline-offset: 4px; text-decoration-color: var(--muted); }
-  .directory {
-    display: grid;
-    grid-template-columns: 248px minmax(0, 1fr);
-    gap: 40px;
-    border-top: 1px solid var(--line);
-    padding-top: 28px;
-  }
-  aside { position: sticky; top: calc(var(--header-h) + 16px); max-height: calc(100dvh - var(--header-h) - 32px); overflow: auto; }
-  .controls { display: flex; gap: 8px; margin-top: 8px; }
-  .controls > * {
+  .mast, .caption { justify-content: space-between; flex-wrap: wrap; }
+  .mast { margin-bottom: 24px; }
+  h1 { margin: 0; font-size: clamp(36px, 5vw, 54px); line-height: 1.1; letter-spacing: -.055em; }
+  h2 { font-size: 21px; margin: 0; }
+  .guide:hover, .caption a:hover, .top:hover { text-decoration: underline; text-underline-offset: 4px; }
+  form {
+    background: var(--paper);
     border: 1px solid var(--line-strong);
-    border-radius: var(--id-radius-control);
-    background: var(--surface-solid);
+    border-radius: var(--radius);
+    padding: 0 18px;
+    box-shadow: var(--shadow-card);
+  }
+  form:focus-within { border-color: var(--mark); }
+  input {
+    flex: 1;
+    min-width: 0;
+    padding: 16px 0;
     font: inherit;
+    font-size: 17px;
     color: var(--ink);
-    padding: 10px 14px;
+    border: none;
+    background: transparent;
   }
-  input { flex: 1; min-width: 0; }
-  button { cursor: pointer; }
-  button:hover { border-color: var(--muted); }
-  #matches { font-size: 14px; color: var(--text); margin: 8px 0; }
-  .alias { display: block; }
-  .heading { display: flex; gap: 12px; align-items: baseline; justify-content: space-between; margin: 28px 0 10px; }
-  .heading > a { font-size: 12px; color: var(--muted); white-space: nowrap; }
-  h2 { font-size: 22px; margin: 0; }
-  ul { columns: 2; column-gap: 32px; list-style: none; padding: 0; margin: 0; }
-  li { break-inside: avoid; border-top: 1px solid var(--line); }
-  li a { display: block; padding: 9px 0; font-size: 15px; line-height: 1.45; overflow-wrap: anywhere; }
-  @media (max-width: 1080px) {
-    .directory { display: flex; flex-direction: column; gap: 0; }
-    aside { position: static; max-height: none; margin-bottom: 20px; }
-    .directory > div { display: contents; }
-    #lookup { order: -1; margin-bottom: 16px; }
-    .directory:has(#filter:not(:placeholder-shown)) aside { display: none; }
+  input:focus-visible { box-shadow: none; }
+  input::placeholder { color: var(--muted); }
+  input::-webkit-search-cancel-button { display: none; }
+  button { color: var(--text); font: inherit; font-size: 14px; background: none; border: none; cursor: pointer; padding: 6px; }
+  .examples { margin-top: 10px; gap: 4px 10px; flex-wrap: wrap; font-size: 13px; color: var(--muted); }
+  .examples button { font: 12px/1.6 var(--font-mono); text-decoration: underline; text-decoration-color: var(--line-strong); text-underline-offset: 4px; }
+  button:hover { color: var(--ink); text-decoration-color: var(--mark); }
+  .overview, section { margin-top: 32px; }
+  .start { display: grid; grid-template-columns: 2.2fr 1fr; gap: 44px; margin-bottom: 36px; }
+  .guides { display: grid; margin-top: 12px; border-bottom: 1px solid var(--line); }
+  .guides a {
+    display: grid;
+    grid-template-columns: 80px 1fr auto;
+    align-items: center;
+    min-height: 60px;
+    border-top: 1px solid var(--line);
+    padding-inline: 4px;
+    font-size: 14px;
   }
-  @media (max-width: 700px) {
-    .guides { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-    .guides a { padding: 10px; }
-    ul { columns: 1; }
+  .guides strong { font-weight: 550; color: var(--ink); }
+  .guides a:hover { background: var(--accent-soft); }
+  .quick {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    margin-top: 12px;
+    gap: 1px;
+    border-radius: var(--radius);
+    overflow: hidden;
+    background: var(--line);
+    border: 1px solid var(--line);
+  }
+  .quick a {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    padding: 16px 20px;
+    font-size: 13px;
+    background: var(--paper);
+    color: var(--muted);
+  }
+  .quick strong { display: block; color: var(--ink); font-size: 16px; font-weight: 550; }
+  .quick svg { flex: none; color: var(--mark); }
+  .quick a:hover { background: var(--surface-solid); color: var(--ink); }
+  .quick a:focus-visible { outline: 2px solid var(--ink); outline-offset: -3px; }
+  .caption { margin-bottom: 12px; }
+  .caption a { font-size: 14px; }
+  .mast span, .columns span { font: 12px var(--font-mono); color: var(--muted); }
+  .columns { columns: 2; column-gap: 44px; list-style: none; margin: 0; padding: 0; }
+  .columns li { break-inside: avoid; }
+  .columns a, #results :global(a) {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    border-top: 1px solid var(--line);
+    padding: 11px 4px;
+    font-size: 15px;
+    overflow-wrap: anywhere;
+    break-inside: avoid;
+    color: var(--ink);
+  }
+  .columns a:hover, #results :global(a:hover) { background: var(--accent-soft); }
+  .columns span { white-space: nowrap; }
+  b { font-size: 16px; margin-left: 6px; }
+  .guide, .top { display: inline-block; font-size: 14px; }
+  .guide { margin-bottom: 16px; }
+  .top { margin-top: 24px; }
+  #matches { font-size: 14px; margin: 24px 0 8px; }
+  #matches:empty { margin: 0; }
+  #results ol { list-style: none; padding: 0; margin: 0; }
+  #results :global(a) { text-decoration: none; }
+  #results :global(code) { font: 14px/1.6 var(--font-mono); }
+  #results :global(small) { font-size: 13px; color: var(--muted); }
+  #results button { margin-top: 12px; text-decoration: underline; text-underline-offset: 3px; }
+  @media (max-width: 960px) {
+    .start { grid-template-columns: 1fr; gap: 24px; margin-bottom: 24px; }
+    .guides { grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 20px; }
+    .guides a { min-height: 48px; }
+    .mast { gap: 8px; margin-bottom: 16px; }
+    .columns { column-gap: 20px; }
+  }
+  @media (max-width: 640px) {
+    .guides, .quick { grid-template-columns: 1fr; }
+    .quick a { padding: 12px 14px; }
+    .quick svg { width: 19px; }
+    .columns { columns: 1; }
+    .overview, section { margin-top: 20px; }
+    .examples { gap: 0 4px; }
+    form { gap: 8px; padding: 0 12px; }
+    input { font-size: 16px; padding-block: 12px; }
+    #results :global(a) { flex-direction: column; align-items: flex-start; gap: 3px; }
   }
 </style>

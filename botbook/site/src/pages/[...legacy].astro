@@ -61,7 +61,7 @@ const guides = guidesFor(data.pageSlug)
         <nav class="crumbs" aria-label="Breadcrumb">
           <a href="/books/#editions">All books</a>
           <span class="sep">/</span>
-          <a href={referenceUrl}>Reference</a>
+          <a href={referenceUrl}>Reference index</a>
           <span class="sep">/</span>
           <a href={`${referenceUrl}#${topic.id}`}>{topic.title}</a>
         </nav>
@@ -78,3 +78,12 @@ const guides = guidesFor(data.pageSlug)
     </main>
   </div>
 </Shell>
+
+<style>
+  .prose-body :global(:is(tr, h2, h3):target) {
+    background: color-mix(in srgb, #f28c28 15%, var(--paper));
+    box-shadow: inset 3px 0 #f28c28;
+    scroll-margin-top: 16px;
+  }
+  .prose-body :global(:is(h2, h3):target) { padding-inline-start: 12px; }
+</style>

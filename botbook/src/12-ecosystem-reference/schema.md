@@ -14,19 +14,21 @@ hand in this page: the generated reference is the catalogue.
 | Every `joinable!` and SQL `REFERENCES` edge | [Relationships](./relationships.md) |
 | Mermaid graph per domain | [Relationship pages](./relationships.md) |
 
-At the time of writing the generator reports **312 tables**, **3,681 columns**,
-**35 domains**, **197 `joinable!` edges** and **19
-`allow_tables_to_appear_in_same_query!` groups**. The relationship page counts
-**532 edges** because it adds the explicit SQL `REFERENCES` that `joinable!` does
-not model: 274 tables have at least one edge, 38 have none.
+For current counts, use the [generated inventory](./schema/index.md) and
+[relationships report](./relationships.md). The inventory counts Diesel joins.
+The report also includes foreign keys declared in SQL.
 
-Regenerate after any schema change:
+## Regenerate the reference
+
+After changing a migration and the matching `botschema` declaration, run this
+from the repository root.
 
 ```bash
-python3 scripts/gen_schema_reference.py          # rewrite the pages
-python3 scripts/gen_schema_reference.py --check  # fail when committed pages are stale
-python3 scripts/gen_schema_reference.py --report # inventory, drift and per-domain counts
+cargo run --locked --manifest-path scripts/botcheck/Cargo.toml --no-default-features --features tools,audit --bin content-tools -- gen_schema_reference
 ```
+
+Append `--check` to compare the committed pages with the source, or
+`--report` to inspect the inventory and drift without rewriting pages.
 
 The generator reports drift but never fixes it. A table present in a migration
 and absent from `botschema` (or the reverse) is a code defect, because
@@ -49,17 +51,16 @@ names a column missing on one side; treat it as work, not as documentation.
 
 ## Migrations
 
-Diesel embeds the migration directory into botserver
-(`botserver/src/main_module/migrations.rs`). On boot, `run_pending_migrations`
-applies what is missing and records each version in
-`__diesel_schema_migrations`. One compatibility step runs first: legacy version
-strings stored with dashes are normalized, otherwise Diesel 2 would treat every
-old migration as pending and fail on an object that already exists.
+Botserver embeds the migrations in `botserver/migrations/`.
+At startup, `run_diesel_migrations` in `botserver/src/main_module/migrations.rs`
+normalizes legacy version strings in `__diesel_schema_migrations`, removes
+already applied versions from the work list and orders the rest by numeric
+version components. This puts 6.9 before 6.10. The sort key places the
+historical product extension immediately after the product tables it needs.
 
-A migration is forward-only in practice. Rolling the binary back does not roll
-the schema back, so a release that ships a migration must be treated as a
-restore point, not a reversible swap. The Ops edition's rollback runbook owns
-the procedure.
+The runner applies one migration at a time and returns an error on failure.
+Check the [migration failure runbook](../10-configuration-deployment/operations/runbook-disk-and-queue.md)
+before retrying. Rolling back a binary leaves applied migrations in place.
 
 ## Connections
 

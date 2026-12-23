@@ -36,9 +36,14 @@ Book names, headlines and landing copy live in `src/lib/books.js`.
 
 ## Reference navigation
 
-- `src/lib/reference.js` groups every published reference URL by subject.
-  The index renders all links as HTML. The optional filter uses names from
-  the generated tables extracted by `src/lib/reference-terms.js`.
+- `src/lib/reference.js` groups every published URL by subject. The directory
+  and topic links work without JavaScript. Bookmarks for the old front matter
+  and history (`#part-0` and `#part-1`) open the index. Find retired pages under
+  [Project history](https://docs.generalbots.org/reference/index.html#archive).
+- `src/lib/reference-terms.js` reads rendered headings and table rows, assigning
+  the same fragment IDs to search results and definitions. Search links such as
+  [chat models](https://docs.generalbots.org/reference/index.html?q=GET%20%2Fapi%2Fchat%2Fmodels) retain the query.
+  For a guide example, link directly to its heading or highlighted table row.
 - `src/lib/guide-links.js` connects the owners in `../editions/absorbed.json`
   to their references in both directions. Add cross-edition reading suggestions
   there without changing which guide owns the material.

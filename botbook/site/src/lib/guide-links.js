@@ -29,6 +29,11 @@ const network = "02-architecture-packages/network-contract";
 const connectors = "06-channels/connectors/index";
 const settings = `${config}/config-csv`;
 const runbooks = `${config}/operations/index`;
+const context = `${config}/context-config`;
+const models = "03-knowledge-ai/ai-llm";
+const signatures = "06-channels/signature-matrix";
+const releases = "09-security/signed-releases-provenance";
+const support = "07-user-interface/app-support-matrix";
 
 // Lead with lookup tables on the pages that teach readers to use them.
 const highlights = {
@@ -43,19 +48,32 @@ const highlights = {
   "dev/08-apis/websocket-api": [`${api}/api-ws`],
   "dev/08-apis/api-catalog-endpoints": [`${api}/index`, connectors],
   "dev/05-data/models-and-database": [`${schema}/index`],
+  "dev/05-data/cache-search-schema": [context, `${schema}/index`],
+  "dev/11-extending/new-channel-or-model-provider": [`${api}/api-channels`, models, connectors],
   "lite/13-reference/privacy-checklist": ["07-user-interface/consent-prompts", "13-ai-os/consent-system"],
   "lite/07-agent-limits/local-model-basics": ["11-hardware-scaling/local-llm"],
-  "lite/07-agent-limits/free-model-limits": ["06-channels/llm-providers"],
+  "lite/07-agent-limits/free-model-limits": [models, `${apps}/settings`],
+  "lite/12-next/what-is-new": [releases],
+  "lite/appendices/release-notes": [releases],
   "lite/13-reference/screen-map": ["07-user-interface/apps/desktop"],
   "ops/04-configure/environment-variables": [`${config}/environment-variables`, settings],
   "ops/08-data/database-model": [`${schema}/index`, "12-ecosystem-reference/tables"],
+  "ops/08-data/migrations": ["12-ecosystem-reference/schema", `${config}/operations/runbook-disk-and-queue`],
   "ops/13-reference/ports-paths": [network, "11-hardware-scaling/multi-machine"],
   "ops/13-reference/environment-variables": [`${config}/environment-variables`, settings, `${config}/secrets-management`],
   "ops/13-reference/hardware-scale": ["10-configuration-deployment/system-limits", "11-hardware-scaling/multi-machine", "11-hardware-scaling/hyperscale-cells"],
   "ops/appendices/runbooks": [runbooks],
+  "standard/00-welcome/what-you-can-do": [support],
   "standard/02-talk/chat": [`${apps}/chat`, `${api}/api-chat`],
+  "standard/02-talk/conversations-history": [`${apps}/chat`, `${api}/api-chat`],
   "standard/04-data/sheet": [`${apps}/sheet`, `${api}/api-sheet`],
-  "standard/09-automate/connectors-webhooks": [connectors, "06-channels/signature-matrix"],
+  "standard/08-knowledge/retrieval-rag": [context, "02-architecture-packages/gbkb"],
+  "standard/08-knowledge/semantic-cache-vectors": [context],
+  "standard/09-automate/connectors-webhooks": [connectors, signatures],
+  "standard/10-channels/telegram-instagram": [signatures],
+  "standard/10-channels/microsoft-teams": [signatures],
+  "standard/13-reference/what-is-new": [support, releases],
+  "standard/appendices/release-notes": [support, releases],
   "standard/09-automate/automations": ["13-ai-os/automations", `${basic}/index`],
   "standard/13-reference/keyboard-reference": [`${apps}/chat`, `${apps}/sheet`],
   "standard/13-reference/known-limits": ["14-office/current-limitations", "09-security/office-active-content"],
@@ -84,7 +102,7 @@ for (const { pages } of legacyNav.parts) {
 const related = [
   [/\/appendices\/glossary|glossary$/, "glossary"],
   [/contact$|support-links|feedback|ask-for-help|report-problem/, "contact/index"],
-  [/what-is-new|release-notes/, "03-knowledge-ai/whats-new"],
+  [/what-is-new|release-notes/, releases],
   [/sign-in|profile-security/, "09-security/user-auth"],
   [/language/, "07-user-interface/i18n/index"],
   [/appearance|themes|change-look/, "02-architecture-packages/gbtheme"],
@@ -97,8 +115,8 @@ const related = [
   [/^lite\//, "01-getting-started/quick-start"],
   [/import-export/, `${apps}/sheet`],
   [/scheduled-work/, "04-basic-scripting/keyword-set-schedule"],
-  [/channel-is-silent|^dev\/07-channels/, "06-channels/channels"],
-  [/app-support-matrix|support-matrix|app-registry/, "07-user-interface/app-support-matrix"],
+  [/channel-is-silent|^dev\/07-channels/, signatures],
+  [/app-support-matrix|support-matrix|app-registry/, support],
   [/^standard\//, "07-user-interface/suite-manual"],
   [/^ops\/(01-install|02-more-installs)/, "01-getting-started/installation"],
   [/^ops\/03-first-day|^ops\/07-people/, "09-security/organizations"],
@@ -107,7 +125,7 @@ const related = [
   [/^ops\/05-services/, "02-architecture-packages/services"],
   [/^ops\//, runbooks],
   [/^dev\/03-core-engine|^dev\/09-security/, "09-security/index"],
-  [/^dev\/11-extending/, "06-channels/llm-providers"],
+  [/^dev\/11-extending/, models],
   [/^dev\//, "02-architecture-packages/architecture"],
 ];
 for (const key of guides.keys()) {
@@ -117,7 +135,7 @@ for (const key of guides.keys()) {
 }
 
 export function referencesFor(key) {
-  return Array.from(byGuide.get(key) ?? []);
+  return Array.from(byGuide.get(key) ?? []).filter(page => !page.archived);
 }
 
 export function guidesFor(slug) {

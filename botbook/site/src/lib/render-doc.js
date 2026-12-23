@@ -1,4 +1,5 @@
 import { getCollection, render } from "astro:content";
+import { lookupTerms } from "./reference-terms";
 
 // The generated table list links a whole domain to one page. Some domains
 // span several pages, so resolve each table against its published heading.
@@ -45,6 +46,9 @@ export async function renderDoc(entry) {
     });
   if (entry.data.pageSlug === "12-ecosystem-reference/tables") {
     html = await linkTableDefinitions(html);
+  }
+  if (entry.data.book === "legacy") {
+    html = lookupTerms(entry.data.pageSlug, html).html;
   }
   return render({ ...entry, rendered: { ...entry.rendered, html } });
 }

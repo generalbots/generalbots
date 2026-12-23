@@ -1,6 +1,7 @@
 // Check the published HTML, including links that must work without JavaScript.
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
+import { rowId } from "../src/lib/reference-terms.js";
 
 const { books } = JSON.parse(readFileSync("src/data/nav.json", "utf8"));
 const read = href => readFileSync("dist" + (href.endsWith("/") ? href + "index.html" : href), "utf8");
@@ -33,6 +34,29 @@ function checkPage(html, path) {
 }
 
 checkPage(index, indexUrl);
+assert.match(body, /<h1\b[^>]*>Reference index<\/h1>/);
+assert.match(body, /<input[^>]*id="filter"/);
+assert.ok(body.indexOf('id="part-1"') < body.indexOf("<h1"), "Old bookmark must open at the index");
+const directory = body.match(/<nav [^>]*aria-label="Browse by topic"[^>]*>[\s\S]*?<\/nav>/)?.[0];
+assert.ok(directory, "No topic directory");
+const topics = links(directory);
+const archived = new Set();
+const listed = new Set();
+for (const [, section] of body.matchAll(/<section [^>]*data-topic="[^"]+"[^>]*>([\s\S]*?)<\/section>/g)) {
+  const id = section.match(/\bid="([^"]+)"/)?.[1];
+  assert.ok(topics.delete("#" + id), `Unreachable or duplicate topic ${id}`);
+  assert.ok(links(section).has("#main"), `No return link from ${id}`);
+  assert.ok(section.includes("<li"), `Empty topic ${id}`);
+  for (const [, href] of section.matchAll(/<li\b[^>]*>\s*<a href="([^"]+)"/g)) {
+    assert.ok(!listed.has(href), `Duplicate topic entry for ${href}`);
+    listed.add(href);
+    if (id === "archive") archived.add(href);
+  }
+}
+assert.equal(topics.size, 0, "Directory contains a link without a topic");
+assert.ok(archived.has("/assets/roadmap-complete.html"), "Missing historical roadmap");
+assert.ok(archived.has("/03-knowledge-ai/multi-agent-orchestration.html"), "Retired duplicate in current topics");
+assert.ok(!archived.has("/05-multi-agent/index.html"), "Current orchestration page archived");
 for (const url of destinations.slice(0, -1)) assert.ok(found.has(url), `No direct guide link to ${url}`);
 for (const href of found) {
   if (href.startsWith("#")) assert.ok(index.includes(`id="${href.slice(1)}"`), `Broken topic ${href}`);
@@ -40,18 +64,40 @@ for (const href of found) {
 for (const part of books.legacy.parts) {
   assert.ok(body.includes(`id="part-${part.index}"`), `Missing old part link for ${part.title}`);
 }
-for (const term of ["GET /api/chat/models", "drive_files", "HEAR", "VAULT_TOKEN"]) {
+for (const term of ["GET /api/chat/models", "drive_files", "HEAR", "VAULT_TOKEN", "Plaid", "agent-browser"]) {
   assert.ok(body.match(/data-terms="[^"]+"/g)?.some(attr => attr.includes(term)), `Missing lookup term ${term}`);
 }
 
 const backlinks = new Map();
 for (const { href, pageSlug } of refs) {
   assert.ok(found.has(href), `Reference index omits ${href}`);
+  assert.ok(listed.has(href), `No topic for ${href}`);
   const page = read(href);
   checkPage(page, href);
   assert.ok(page.includes(`data-page-slug="${pageSlug}"`), `Wrong page at ${href}`);
   backlinks.set(href, links(page));
 }
+
+// Check actual deep links, including alternate BASIC spellings and case-sensitive routes.
+const entries = new Set();
+for (const [, labels, attrs, path] of body.matchAll(/<li data-terms="([^"]+)"([^>]*)>\s*<a href="([^"]+)"/g)) {
+  const headings = attrs.match(/data-headings="([^"]+)"/)?.[1].split("|");
+  const terms = labels.split("|");
+  if (headings) assert.equal(terms.length, headings.length, path);
+  for (const [i, term] of terms.entries()) {
+    const fragment = headings?.[i] ?? rowId(term);
+    const url = path + "#" + fragment;
+    assert.ok(ids.get(path)?.has(fragment), `Missing lookup destination ${url}`);
+    assert.ok(!entries.has(url), `Ambiguous lookup destination ${url}`);
+    entries.add(url);
+  }
+}
+assert.ok(entries.has("/08-rest-api-tools/generated/api-chat.html#ref-GET-/api/chat/models"));
+assert.ok(entries.has("/04-basic-scripting/generated/dialog.html#ref-TALK"));
+assert.ok(entries.has("/12-ecosystem-reference/schema/drive.html#drive_files"));
+assert.ok(entries.has("/10-configuration-deployment/context-config.html#ref-rag-mode"));
+assert.ok(entries.has("/02-architecture-packages/gbot.html#ref-llm-cache"));
+console.log(`Verified ${entries.size} technical lookup destinations`);
 
 // A valid domain page may still be the wrong part of a split schema.
 const tables = read("/12-ecosystem-reference/tables.html");
@@ -80,6 +126,7 @@ for (const guide of guides) {
     const targets = links(block ?? "");
     assert.ok(targets.delete(indexUrl) && targets.size, `Missing technical links on ${href}`);
     for (const target of targets) {
+      assert.ok(!archived.has(target), `Retired recommendation on ${href}: ${target}`);
       assert.ok(backlinks.get(target)?.has(href), `Missing return link from ${target} to ${href}`);
       pairs++;
     }
