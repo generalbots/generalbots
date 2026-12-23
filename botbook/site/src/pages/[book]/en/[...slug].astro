@@ -1,6 +1,9 @@
 ---
-import { getCollection, render, type CollectionEntry } from "astro:content";
+import { renderDoc } from "../../../lib/render-doc";
+import { getCollection, type CollectionEntry } from "astro:content";
 import Shell from "../../../layouts/Shell.astro";
+import RelatedLinks from "../../../components/RelatedLinks.astro";
+import { referencesFor } from "../../../lib/guide-links";
 import SidebarNav from "../../../components/SidebarNav.astro";
 import { bookMeta } from "../../../lib/books";
 import { bookNav, neighbours, partNumber, shortPart } from "../../../lib/nav";
@@ -16,9 +19,10 @@ export async function getStaticPaths() {
 }
 
 const { entry } = Astro.props as { entry: CollectionEntry<"docs"> };
-const { Content } = await render(entry);
+const { Content } = await renderDoc(entry);
 const data = entry.data;
 const book = data.book;
+if (book === "legacy") throw new Error("Expected a guide page");
 const meta = bookMeta(book)!;
 const nav = bookNav[book];
 const { previous, next } = neighbours(book, data.pageSlug);
@@ -75,6 +79,8 @@ const partLabel = shortPart(part.title);
             <Content />
           </div>
         </article>
+
+        <RelatedLinks links={referencesFor(`${book}/${data.pageSlug}`)} />
 
         <nav class="page-nav" aria-label="Chapter navigation">
           {

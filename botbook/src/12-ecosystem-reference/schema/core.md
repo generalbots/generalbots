@@ -185,6 +185,8 @@ Drift: not found in migrations: `is_default`
 | created_at | TIMESTAMPTZ | no | NOW() | — | — |
 | updated_at | TIMESTAMPTZ | no | NOW() | — | — |
 
+Indexes: `uq_branches_org_id_id(org_id, id)`
+
 ### chat_preferences
 
 - Domain: `core` · Feature gate: `always available` · Migration: `6.8.2-chat-preferences`

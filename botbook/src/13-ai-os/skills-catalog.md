@@ -66,7 +66,7 @@ Files live at `botskills/automation/<skill>/SKILL.md`.
 
 | Skill | Purpose | Source | Permissions |
 |---|---|---|---|
-| `agent-browser` | Automates browser interactions for web testing, form filling, screenshots, and data extraction. | not declared | none declared |
+| `agent-browser` | escription: Automates browser interactions for web testing, form filling, screenshots, and data extraction. | not declared | none declared |
 
 ## business
 
@@ -142,7 +142,7 @@ Files live at `botskills/documentation/<skill>/SKILL.md`.
 
 | Skill | Purpose | Source | Permissions |
 |---|---|---|---|
-| `documentation-writer` | 'Diátaxis Documentation Expert. | not declared | none declared |
+| `documentation-writer` | escription: 'Diátaxis Documentation Expert. | not declared | none declared |
 
 ## engineering
 
@@ -150,8 +150,8 @@ Files live at `botskills/engineering/<skill>/SKILL.md`.
 
 | Skill | Purpose | Source | Permissions |
 |---|---|---|---|
-| `systematic-debugging` | Use when encountering any bug, test failure, or unexpected behavior, before proposing fixes. | not declared | none declared |
-| `verification-before-completion` | Use when about to claim work is complete, fixed, or passing, before committing or creating PRs - requires running verification commands and confirming output before making any success claims; evidence before assertions always. | not declared | none declared |
+| `systematic-debugging` | escription: Use when encountering any bug, test failure, or unexpected behavior, before proposing fixes. | not declared | none declared |
+| `verification-before-completion` | escription: Use when about to claim work is complete, fixed, or passing, before committing or creating PRs - requires running verification commands and confirming output before making any success claims; evidence before assertions always. | not declared | none declared |
 
 ## frontend
 
@@ -160,14 +160,14 @@ Files live at `botskills/frontend/<skill>/SKILL.md`.
 | Skill | Purpose | Source | Permissions |
 |---|---|---|---|
 | `forms-validation` | Build forms with client validation that mirrors server rules and clear errors. | in-repo | none declared |
-| `next-best-practices` | Next.js best practices - file conventions, RSC boundaries, data patterns, async APIs, metadata, error handling, route handlers, image/font optimization, bundling. | not declared | none declared |
+| `next-best-practices` | escription: Next.js best practices - file conventions, RSC boundaries, data patterns, async APIs, metadata, error handling, route handlers, image/font optimization, bundling. | not declared | none declared |
 | `react-best-practices` | Write React components with correct hooks, rendering and composition. | in-repo | none declared |
-| `shadcn` | Best practices for building UI components with shadcn/ui. | not declared | none declared |
+| `shadcn` | escription: Best practices for building UI components with shadcn/ui. | not declared | none declared |
 | `state-management` | Choose between local, lifted and server state; cache server data without duplicating it. | in-repo | none declared |
 | `tailwind` | Style with Tailwind utilities and design tokens without ad-hoc overrides. | in-repo | none declared |
 | `web-accessibility` | Meet WCAG basics: semantics, focus order, labels, ARIA only when needed. | in-repo | none declared |
 | `web-performance` | Hit Core Web Vitals with budgets for JS, images and fonts. | in-repo | none declared |
-| `zod` | Zod schema validation best practices for type safety, parsing, and error handling. | not declared | none declared |
+| `zod` | escription: Zod schema validation best practices for type safety, parsing, and error handling. | not declared | none declared |
 
 ## integration
 
@@ -178,8 +178,8 @@ Files live at `botskills/integration/<skill>/SKILL.md`.
 | `calendar-scheduling` | Find availability and create invites without double-booking. | in-repo | none declared |
 | `crm-actions` | Create and update contacts, deals and pipeline stages through the CRM API. | in-repo | none declared |
 | `gmail-workflows` | Search, label, draft and send Gmail with correct MIME and scopes. | in-repo | none declared |
-| `mcp-builder` | Guide for creating high-quality MCP (Model Context Protocol) servers that enable LLMs to interact with external services through well-designed tools. | not declared | none declared |
-| `skill-creator` | Guide for creating effective skills. | not declared | none declared |
+| `mcp-builder` | escription: Guide for creating high-quality MCP (Model Context Protocol) servers that enable LLMs to interact with external services through well-designed tools. | not declared | none declared |
+| `skill-creator` | escription: Guide for creating effective skills. | not declared | none declared |
 | `slack-workflows` | Post, thread and triage Slack messages through the API. | in-repo | none declared |
 | `web-scraping` | Scrape respectfully with pagination, rate limits and robots awareness. | in-repo | none declared |
 | `webhooks` | Receive webhooks safely: HMAC verification, idempotency, retries and dead letters. | in-repo | none declared |
@@ -224,7 +224,7 @@ Files live at `botskills/operations/<skill>/SKILL.md`.
 
 | Skill | Purpose | Source | Permissions |
 |---|---|---|---|
-| `sentry-cli` | Guide for using the Sentry CLI to interact with Sentry from the command line. | not declared | none declared |
+| `sentry-cli` | escription: Guide for using the Sentry CLI to interact with Sentry from the command line. | not declared | none declared |
 
 ## quality
 
@@ -249,10 +249,10 @@ Files live at `botskills/research/<skill>/SKILL.md`.
 | `citations` | Cite sources with author, date, title, link and the exact quoted span. | in-repo | none declared |
 | `competitive-analysis` | Compare competitors on features, pricing and positioning with sources and dates. | in-repo | none declared |
 | `context7` |  | not declared | none declared |
-| `exa-web-search-free` | Free AI search via Exa MCP. | not declared | none declared |
+| `exa-web-search-free` | escription: Free AI search via Exa MCP. | not declared | none declared |
 | `fact-checking` | Turn a claim into evidence and a verdict (supported, contested, unsupported). | in-repo | none declared |
 | `firecrawl` | Web scraping, search, crawling, and browser automation via the Firecrawl CLI. | not declared | `Bash(firecrawl *)`, `Bash(npx firecrawl *)` |
-| `last30days` | "Research what people actually say about any topic in the last 30 days. | not declared | none declared |
+| `last30days` | escription: "Research what people actually say about any topic in the last 30 days. | not declared | none declared |
 | `news-briefing` | Produce a five-bullet briefing with sources and dates. | in-repo | none declared |
 | `pricing-research` | Report observed prices with dates, tiers and caveats. | in-repo | none declared |
 | `research-synthesis` | Merge multiple sources into one decision with agreement, conflict and gaps called out. | in-repo | none declared |
@@ -263,7 +263,7 @@ Files live at `botskills/testing/<skill>/SKILL.md`.
 
 | Skill | Purpose | Source | Permissions |
 |---|---|---|---|
-| `vitest` | Vitest fast unit testing framework powered by Vite with Jest-compatible API. | not declared | none declared |
+| `vitest` | escription: Vitest fast unit testing framework powered by Vite with Jest-compatible API. | not declared | none declared |
 
 ## Linked only — not included in this repository
 

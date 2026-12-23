@@ -2,7 +2,7 @@
 
 # API / tasks
 
-18 routes in the `tasks` family. `Inventory` says whether the route is also listed in the API command catalog; `Registered in` is the file that mounts it.
+27 routes in the `tasks` family. `Inventory` says whether the route is also listed in the API command catalog; `Registered in` is the file that mounts it.
 
 Base URL: `http://localhost:8080` — see
 [Network Contract](../../02-architecture-packages/network-contract.md).
@@ -17,9 +17,17 @@ Base URL: `http://localhost:8080` — see
 | POST | `/api/tasks/:param/contacts/:param` | schema not modeled | no | `botserver/crates/botxrm/src/tasks_routes.rs` |
 | POST | `/api/tasks/:param/contacts/bulk` | schema not modeled | no | `botserver/crates/botxrm/src/tasks_routes.rs` |
 | GET | `/api/tasks/:param/contacts/suggestions` | schema not modeled | no | `botserver/crates/botxrm/src/tasks_routes.rs` |
+| GET | `/api/tasks/:param/deadline` | schema not modeled | no | `botserver/crates/bottasks/src/lib.rs` |
+| POST | `/api/tasks/:param/deadline/eta/approve` | schema not modeled | no | `botserver/crates/bottasks/src/lib.rs` |
+| POST | `/api/tasks/:param/deadline/policy` | schema not modeled | no | `botserver/crates/bottasks/src/lib.rs` |
+| POST | `/api/tasks/:param/deadline/respond` | schema not modeled | no | `botserver/crates/bottasks/src/lib.rs` |
 | POST | `/api/tasks/:param/dependencies` | schema not modeled | no | `botserver/crates/botproject/src/lib.rs` |
 | POST | `/api/tasks/:param/dependencies/remove` | schema not modeled | no | `botserver/crates/botproject/src/lib.rs` |
 | PUT | `/api/tasks/:param/progress` | schema not modeled | no | `botserver/crates/botproject/src/lib.rs` |
+| PUT | `/api/tasks/:param/tracking` | schema not modeled | no | `botserver/crates/botproject/src/lib.rs` |
+| GET | `/api/tasks/deadlines/due-soon` | schema not modeled | no | `botserver/crates/bottasks/src/lib.rs` |
+| GET | `/api/tasks/deadlines/overdue` | schema not modeled | no | `botserver/crates/bottasks/src/lib.rs` |
+| GET | `/api/tasks/deadlines/overview` | schema not modeled | no | `botserver/crates/bottasks/src/lib.rs` |
 | DELETE | `/tasks/:param` | schema not modeled | no | `botserver/crates/botproject/src/lib.rs` |
 | PUT | `/tasks/:param` | schema not modeled | no | `botserver/crates/botproject/src/lib.rs` |
 | POST | `/tasks/:param/assign` | schema not modeled | no | `botserver/crates/botproject/src/lib.rs` |
@@ -27,5 +35,6 @@ Base URL: `http://localhost:8080` — see
 | POST | `/tasks/:param/dependencies` | schema not modeled | no | `botserver/crates/botproject/src/lib.rs` |
 | POST | `/tasks/:param/dependencies/remove` | schema not modeled | no | `botserver/crates/botproject/src/lib.rs` |
 | PUT | `/tasks/:param/progress` | schema not modeled | no | `botserver/crates/botproject/src/lib.rs` |
+| PUT | `/tasks/:param/tracking` | schema not modeled | no | `botserver/crates/botproject/src/lib.rs` |
 
 [All families](./README.md)

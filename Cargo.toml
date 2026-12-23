@@ -175,7 +175,7 @@ members = [
 ]
 
 [workspace.package]
-version = "7.2.1"
+version = "7.2.2"
 edition = "2021"
 license = "MIT"
 authors = ["General Bots"]
@@ -376,15 +376,15 @@ uuid = { version = "1.11", default-features = false, features = ["v4"] }
 axum = { version = "0.7.5", features = ["ws", "multipart", "macros"] }
 axum-server = { version = "0.8", features = ["tls-rustls"] }
 tower = "0.4"
-tower-http = { version = "0.6", default-features = false }
+tower-http = { version = "0.7", default-features = false }
 
 # ─── HTTP CLIENT ───
 reqwest = { version = "0.12", default-features = false, features = ["rustls-tls-native-roots"] }
 # AWS request signing for the botintegrations provider adapters (#950).
 # #2010 — 1.6 moves to aws-smithy-http 0.64, which no longer depends on
 # pin-utils (RUSTSEC-2026-0441). Requires Rust >= 1.94 (CI + local are 1.99).
-aws-sigv4 = "=1.6.4"
-aws-credential-types = "=1.3.1"
+aws-sigv4 = "=1.6.6"
+aws-credential-types = "=1.4.0"
 
 # ─── DATABASE ───
 diesel = { version = "2.2" }
@@ -407,8 +407,8 @@ rand = "=0.9.4"
 ring = "=0.17.14"
 
 # ─── TLS / CERTIFICATES ───
-rustls = { version = "=0.23.46", default-features = false }
-rcgen = { version = "=0.14.8", default-features = false }
+rustls = { version = "=0.23.49", default-features = false }
+rcgen = { version = "=0.14.12", default-features = false }
 x509-parser = "=0.15.1"
 native-tls = "=0.2.18"
 
@@ -478,7 +478,7 @@ rhai = { version = "1.23", features = ["sync"] }
 qdrant-client = "1.20"
 
 # ─── SYSTEM MONITORING ───
-sysinfo = "0.37.2"
+sysinfo = "0.40.5"
 
 # ─── CONSOLE / TUI ───
 crossterm = "0.29.0"

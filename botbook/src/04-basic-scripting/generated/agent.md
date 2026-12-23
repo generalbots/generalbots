@@ -13,8 +13,8 @@ Part of the [generated BASIC reference](./index.md). Status and purpose come fro
 | `COMPLETE HANDOFF RATING` | `COMPLETE HANDOFF $expr$ RATING $expr$` | registered | `botserver/crates/botbasic_ai/src/keywords/chatbot_handoff.rs` | — | — |
 | `ESCALATE PRIORITY` | `ESCALATE $expr$ PRIORITY $expr$` | registered | `botserver/crates/botbasic_ai/src/keywords/chatbot_handoff.rs` | — | — |
 | `IF THEN` | `IF $expr$ THEN $expr$` | registered | `botserver/crates/botbasic_ai/src/keywords/workflow_dag.rs` | — | `IF "condition" THEN "label"`: declares a branch in the workflow DAG. The condition is stored as a free-form string and evaluated at runtime. |
-| `LLM` | `LLM $string$` | registered | `botserver/crates/botbasic_ai/src/keywords/enhanced_llm.rs` | — | — |
 | `LLM` | `LLM $expr$` | registered | `botserver/crates/botbasic_ai/src/keywords/llm_keyword.rs` | — | Register the LLM keyword with a deadlock-free execution model. |
+| `LLM` | `LLM $string$` | registered | `botserver/crates/botbasic_ai/src/keywords/enhanced_llm.rs` | — | — |
 | `MERGE` | `MERGE $expr$` | registered | `botserver/crates/botbasic_ai/src/keywords/workflow_dag.rs` | [page](../keyword-merge.md) | `MERGE "name"`: marks a join point that waits for all branches declared in the parallel section named `name` to complete. |
 | `ON ERROR CALL` | `ON ERROR CALL $expr$` | registered | `botserver/crates/botbasic_ai/src/keywords/workflow_dag.rs` | — | `ON ERROR CALL "handler_tool"`: attaches an error handler to the most recently declared node. |
 | `ORCHESTRATE WORKFLOW` | `ORCHESTRATE WORKFLOW $string$` | registered | `botserver/crates/botbasic_ai/src/keywords/orchestration.rs` | — | — |

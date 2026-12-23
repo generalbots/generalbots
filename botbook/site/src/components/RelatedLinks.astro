@@ -1,0 +1,46 @@
+---
+import { referenceUrl } from "../lib/reference";
+
+interface Props {
+  links: { href: string; title: string }[];
+  owner?: string;
+  guides?: boolean;
+}
+const { links, owner, guides } = Astro.props;
+const title = guides ? "In the guides" : "Technical reference";
+const limit = 3;
+---
+
+<nav class="related" aria-label={title} data-owner={owner}>
+  <div>
+    <span class="eyebrow">{title}</span>
+    <a href={guides ? "/books/#editions" : referenceUrl}>{guides ? "All books" : "Full index"} →</a>
+  </div>
+  <ul>
+    {links.slice(0, limit).map(({ href, title }) => <li><a href={href}>{title}</a></li>)}
+  </ul>
+  {links.length > limit && (
+    <details>
+      <summary>{links.length - limit} more {guides ? "guides" : "references"}</summary>
+      <ul>
+        {links.slice(limit).map(({ href, title }) => <li><a href={href}>{title}</a></li>)}
+      </ul>
+    </details>
+  )}
+</nav>
+
+<style>
+  .related {
+    border-block: 1px solid var(--line);
+    margin: 24px 0;
+    padding: 16px 0;
+    font-size: 14px;
+    overflow-wrap: anywhere;
+  }
+  div { display: flex; flex-wrap: wrap; gap: 8px; justify-content: space-between; align-items: center; }
+  ul { list-style: none; padding: 0; margin: 6px 0 0; }
+  li { padding: 2px 0; }
+  a { text-underline-offset: 3px; text-decoration-color: var(--muted); }
+  summary { cursor: pointer; color: var(--text); margin-top: 8px; }
+  details ul { max-height: 45vh; overflow: auto; padding: 4px; }
+</style>

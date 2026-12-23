@@ -2,7 +2,7 @@
 
 # API / directory
 
-40 routes in the `directory` family. `Inventory` says whether the route is also listed in the API command catalog; `Registered in` is the file that mounts it.
+41 routes in the `directory` family. `Inventory` says whether the route is also listed in the API command catalog; `Registered in` is the file that mounts it.
 
 Base URL: `http://localhost:8080` — see
 [Network Contract](../../02-architecture-packages/network-contract.md).
@@ -49,5 +49,6 @@ Base URL: `http://localhost:8080` — see
 | GET | `/api/directory/users/list/pagination` | schema not modeled | no | `botserver/crates/botcoredirectory/src/ui_fragments/configure_directory_ui_routes.rs` |
 | POST | `/api/directory/users/provision` | schema not modeled | no | `botserver/crates/botcoredirectory/src/api.rs` |
 | GET | `/api/directory/users/search` | schema not modeled | no | `botserver/crates/botcoredirectory/src/ui_fragments/configure_directory_ui_routes.rs` |
+| GET | `/api/directory/workspace/:param` | schema not modeled | no | `botserver/crates/botcoredirectory/src/ui_api.rs` |
 
 [All families](./README.md)

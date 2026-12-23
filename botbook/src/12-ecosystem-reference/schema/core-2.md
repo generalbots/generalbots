@@ -72,7 +72,7 @@ Indexes: `idx_system_automations_active(kind)`, `idx_system_automations_bot_id(b
 
 ### tasks
 
-- Domain: `core` · Feature gate: `always available` · Migration: `6.7.11-tasks-parent-id`
+- Domain: `core` · Feature gate: `always available` · Migration: `6.10.7-task-response-tracking`
 - Rust source: `botschema/src/core/rbac_roles_tables.rs`
 
 | Column | SQL type | Null | Default | Key | References |
@@ -97,6 +97,15 @@ Indexes: `idx_system_automations_active(kind)`, `idx_system_automations_bot_id(b
 | branch_id | UUID | yes | — | FK | branches.id |
 | stage | TEXT | no | 'plan' | — | — |
 | parent_id | UUID | yes | — | FK | tasks.id |
+| due_all_day | boolean | no | — | — | — |
+| due_timezone | text | yes | — | — | — |
+| due_date_only | date | yes | — | — | — |
+| due_revision | integer | no | — | — | — |
+| original_due_date | TIMESTAMPTZ | yes | — | — | — |
+
+Indexes: `idx_tasks_due_revision(id, due_revision)`
+
+Drift: not found in migrations: `due_all_day`, `due_date_only`, `due_revision`, `due_timezone`
 
 ### tenants
 

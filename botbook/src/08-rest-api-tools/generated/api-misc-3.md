@@ -6,6 +6,7 @@ Families with fewer than 8 routes, grouped so the book stays navigable. `Invento
 
 ## Table of Contents
 
+- [`migration`](#migration)
 - [`models`](#models)
 - [`msteams`](#msteams)
 - [`news`](#news)
@@ -17,10 +18,10 @@ Families with fewer than 8 routes, grouped so the book stays navigable. `Invento
 - [`password`](#password)
 - [`pending-info`](#pending-info)
 - [`ping`](#ping)
-- [`pos`](#pos)
 - [`preview`](#preview)
 - [`private`](#private)
 - [`product`](#product)
+- [`project-tasks`](#project-tasks)
 - [`prompts`](#prompts)
 - [`proposals`](#proposals)
 - [`query`](#query)
@@ -60,6 +61,15 @@ Families with fewer than 8 routes, grouped so the book stays navigable. `Invento
 - [`whats-new`](#whats-new)
 - [`whiteboard`](#whiteboard)
 - [`who`](#who)
+
+## `migration`
+
+| Method | Path | Summary | Inventory | Registered in |
+|---|---|---|---|---|
+| GET | `/api/migration/import/:param/audit` | every audit event of one import, oldest first | yes | `botserver/src/main_module/migration/handlers.rs` |
+| GET | `/api/migration/import/:param/report` | download the verification report of one import as JSON | yes | `botserver/src/main_module/migration/handlers.rs` |
+| GET | `/api/migration/imports` | this workspace's import history, newest first | yes | `botserver/src/main_module/migration/handlers.rs` |
+| GET | `/api/migration/inventory` | what a migration import can carry: accepted bundle shape, sections, targets, limits, statuses, refusal and reason codes | yes | `botserver/src/main_module/migration/handlers.rs` |
 
 ## `models`
 
@@ -143,18 +153,6 @@ Families with fewer than 8 routes, grouped so the book stays navigable. `Invento
 |---|---|---|---|---|
 | GET | `/api/ping` | schema not modeled | no | `botserver/crates/botsecurity-core/src/cors/cors_test_support.rs` |
 
-## `pos`
-
-| Method | Path | Summary | Inventory | Registered in |
-|---|---|---|---|---|
-| GET | `/api/pos/orders` | schema not modeled | no | `botserver/crates/botpos/src/routes.rs` |
-| POST | `/api/pos/orders` | schema not modeled | no | `botserver/crates/botpos/src/routes.rs` |
-| GET | `/api/pos/orders/:param` | schema not modeled | no | `botserver/crates/botpos/src/routes.rs` |
-| GET | `/api/pos/products` | schema not modeled | no | `botserver/crates/botpos/src/routes.rs` |
-| POST | `/api/pos/products` | schema not modeled | no | `botserver/crates/botpos/src/routes.rs` |
-| POST | `/api/pos/sales` | schema not modeled | no | `botserver/crates/botproducts/src/routes.rs` |
-| POST | `/api/pos/sales/validate-stock` | schema not modeled | no | `botserver/crates/botproducts/src/routes.rs` |
-
 ## `preview`
 
 | Method | Path | Summary | Inventory | Registered in |
@@ -172,6 +170,13 @@ Families with fewer than 8 routes, grouped so the book stays navigable. `Invento
 | Method | Path | Summary | Inventory | Registered in |
 |---|---|---|---|---|
 | GET | `/api/product` | schema not modeled | no | `botserver/src/apps/integration_catalog/tests.rs` |
+
+## `project-tasks`
+
+| Method | Path | Summary | Inventory | Registered in |
+|---|---|---|---|---|
+| GET | `/api/project-tasks/:param` | schema not modeled | no | `botserver/crates/botproject/src/lib.rs` |
+| GET | `/project-tasks/:param` | schema not modeled | no | `botserver/crates/botproject/src/lib.rs` |
 
 ## `prompts`
 
@@ -382,6 +387,7 @@ Families with fewer than 8 routes, grouped so the book stays navigable. `Invento
 |---|---|---|---|---|
 | POST | `/api/vision/analyze` | registered in crates/botvision/src/routes.rs | yes | `botserver/crates/botvision/src/routes.rs` |
 | GET | `/api/vision/history` | registered in crates/botvision/src/routes.rs | yes | `botserver/crates/botvision/src/routes.rs` |
+| GET | `/api/vision/history/:param` | schema not modeled | no | `botserver/crates/botvision/src/routes.rs` |
 | POST | `/api/vision/layout` | Queue a multi-page scan as a layout job and answer with its job id | yes | `botserver/crates/botvision/src/routes.rs` |
 | GET | `/api/vision/layout/jobs` | List the caller's recent layout jobs, newest first | yes | `botserver/crates/botvision/src/routes.rs` |
 | GET | `/api/vision/layout/jobs/:param` | Read one layout job: status, per-page status and, once finished, the outputs | yes | `botserver/crates/botvision/src/routes.rs` |

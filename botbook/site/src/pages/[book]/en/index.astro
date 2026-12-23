@@ -17,6 +17,7 @@ const meta = bookMeta(book)!;
 <Shell
   title={`${meta.name} — ${meta.headline}${meta.accent}`}
   description={meta.description}
+  canonical={`/${book}/en/`}
   active={book}
 >
   <BookLanding book={book} />

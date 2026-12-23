@@ -318,7 +318,7 @@ Drift: not found in migrations: `campaign_type`, `ends_at`, `starts_at`; in migr
 
 ### marketing_contacts
 
-- Domain: `people` · Feature gate: `#[cfg(feature = "people")]` · Migration: `6.5.50-marketing-contacts`
+- Domain: `people` · Feature gate: `#[cfg(feature = "people")]` · Migration: `6.10.15-marketing-list-integrity`
 - Rust source: `botschema/src/people/marketing_campaign_events_tables.rs`
 
 | Column | SQL type | Null | Default | Key | References |
@@ -333,6 +333,8 @@ Drift: not found in migrations: `campaign_type`, `ends_at`, `starts_at`; in migr
 | subscribed | BOOLEAN | yes | true | — | — |
 | created_at | TIMESTAMPTZ | no | NOW() | — | — |
 | updated_at | TIMESTAMPTZ | no | NOW() | — | — |
+
+Indexes: `marketing_contacts_branch_email_norm_uidx(branch_id, lower(btrim(email)`
 
 ### marketing_email_opens
 
@@ -353,13 +355,13 @@ Indexes: `idx_marketing_email_opens_email(email, opened_at)`
 
 ### marketing_list_contacts
 
-- Domain: `people` · Feature gate: `#[cfg(feature = "people")]` · Migration: `6.5.51-isolated-marketing-lists`
+- Domain: `people` · Feature gate: `#[cfg(feature = "people")]` · Migration: `6.10.15-marketing-list-integrity`
 - Rust source: `botschema/src/people/people_skills_tables.rs`
 
 | Column | SQL type | Null | Default | Key | References |
 |---|---|---|---|---|---|
 | list_id | UUID | no | — | PK, FK | marketing_lists.id |
-| contact_id | UUID | no | — | PK, FK | xrm_contacts.id |
+| contact_id | UUID | no | — | PK, FK | marketing_contacts.id |
 | added_at | TIMESTAMPTZ | no | now() | — | — |
 
 ### marketing_lists

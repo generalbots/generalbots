@@ -10,22 +10,22 @@ const activeBook = active === "home" || active === "legacy" ? undefined : books.
 const tag = active === "legacy" ? "REFERENCE" : activeBook ? activeBook.name.toUpperCase() : "DOCS";
 const first = activeBook
   ? bookNav[activeBook.id].parts[0].pages[0].href
-  : "/lite/en/00-start-here/what-gb-lite-is.html";
+  : "/books/#editions";
 ---
 
 <header class="site-header">
   <div class="header-inner">
     <a class="brand" href="/" aria-label="General Bots documentation home">
-      <img class="brand-wordmark" src="/assets/gb-wordmark.png" alt="General Bots" height="18" />
+      <img class="brand-wordmark" src="/logo.svg" alt="" width="24" height="24" />
+      <strong>General Bots</strong>
       <span class="brand-tag">{tag}</span>
     </a>
 
     <nav class="header-nav" aria-label="Books">
-      <a href="/lite/en/" aria-current={active === "lite" ? "true" : undefined}>Lite</a>
-      <a href="/standard/en/" aria-current={active === "standard" ? "true" : undefined}>Standard</a>
-      <a href="/ops/en/" aria-current={active === "ops" ? "true" : undefined}>Ops</a>
-      <a href="/dev/en/" aria-current={active === "dev" ? "true" : undefined}>Dev</a>
-      <a href="/reference/index.html">Reference</a>
+      {books.map(({ id, short }) => (
+        <a href={`/${id}/en/`} aria-current={active === id ? "true" : undefined}>{short}</a>
+      ))}
+      <a href="/reference/index.html" aria-current={active === "legacy" ? "true" : undefined}>Reference</a>
     </nav>
 
     <div class="header-tools">
@@ -59,7 +59,7 @@ const first = activeBook
         <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
           <path d="M4 19.5V6a2 2 0 0 1 2-2h13v15H6.5A2.5 2.5 0 0 0 4 21.5"></path>
         </svg>
-        <span>{activeBook ? "Start reading" : "Read the books"}</span>
+        <span>{activeBook ? "Start reading" : "All books"}</span>
       </a>
     </div>
   </div>

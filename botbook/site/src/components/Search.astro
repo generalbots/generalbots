@@ -1,5 +1,5 @@
 ---
-import { totalPages } from "../lib/nav";
+import { totalPages, legacyNav } from "../lib/nav";
 ---
 
 <dialog class="search" id="gb-search" aria-label="Search the book">
@@ -19,7 +19,7 @@ import { totalPages } from "../lib/nav";
     <li class="search-empty">Type at least two characters.</li>
   </ul>
   <div class="search-foot">
-    <span>Pagefind · {totalPages} pages · 4 books</span>
+    <span>{totalPages} guide pages · {legacyNav.pageCount} references</span>
     <span>Enter to open</span>
     <span>↑ ↓ to move</span>
   </div>
@@ -90,7 +90,10 @@ import { totalPages } from "../lib/nav";
     function renderEmpty(message) {
       currentResults = [];
       activeIndex = -1;
-      results.innerHTML = '<li class="search-empty">' + message + "</li>";
+      const empty = document.createElement("li");
+      empty.className = "search-empty";
+      empty.textContent = message;
+      results.replaceChildren(empty);
     }
 
     let timer = 0;

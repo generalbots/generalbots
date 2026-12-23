@@ -16,6 +16,16 @@ graph LR
   cloud_voucher_redemptions -->|voucher_id| cloud_vouchers
   cloud_vouchers -.->|created_by| xrm_contacts
   cloud_workspaces -.->|branch_id| branches
+  private_cloud_deployments -.->|quote_request_id| private_cloud_quote_requests
+  private_cloud_quote_requests -.->|billing_quote_id| billing_quotes
+  provider_audit_log -->|provider_org_id| organizations
+  provider_commercial_events -->|provider_org_id| branches
+  provider_commercial_links -->|provider_org_id| branches
+  provider_offers -->|provider_org_id| branches
+  provider_review_items -.->|event_id| provider_commercial_events
+  provider_review_items -->|provider_org_id| organizations
+  provider_workspace_grants -->|provider_org_id| organizations
+  provider_workspace_settings -->|provider_org_id| branches
   workspace_resources -->|workspace_id| cloud_workspaces
 ```
 
@@ -30,4 +40,14 @@ graph LR
 | `cloud_voucher_redemptions` | `voucher_id` | `cloud_vouchers` | no | migrations |
 | `cloud_vouchers` | `created_by` | `xrm_contacts` | yes | migrations |
 | `cloud_workspaces` | `branch_id` | `branches` | yes | migrations |
+| `private_cloud_deployments` | `quote_request_id` | `private_cloud_quote_requests` | yes | migrations |
+| `private_cloud_quote_requests` | `billing_quote_id` | `billing_quotes` | yes | migrations |
+| `provider_audit_log` | `provider_org_id` | `organizations` | no | migrations |
+| `provider_commercial_events` | `provider_org_id` | `branches` | no | migrations |
+| `provider_commercial_links` | `provider_org_id` | `branches` | no | migrations |
+| `provider_offers` | `provider_org_id` | `branches` | no | migrations |
+| `provider_review_items` | `event_id` | `provider_commercial_events` | yes | migrations |
+| `provider_review_items` | `provider_org_id` | `organizations` | no | migrations |
+| `provider_workspace_grants` | `provider_org_id` | `organizations` | no | migrations |
+| `provider_workspace_settings` | `provider_org_id` | `branches` | no | migrations |
 | `workspace_resources` | `workspace_id` | `cloud_workspaces` | no | migrations |

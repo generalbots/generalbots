@@ -1,19 +1,13 @@
 # BotBook docs site (Astro)
 
-A custom Astro shell for the General Bots book. It replaces mdBook's page chrome
-with the visual language of **generalbots.org**: the `--id-*` identity tokens from
-`DESIGN-SYSTEM.md` (canvas `#050505`, ink `#ededed`, 1px `#262626` borders,
-Geist / Geist Mono, grayscale accent), the 56px glass header, mono eyebrows,
-hairline rules and the oversized hero card.
-
-**Status:** all four books (Lite, Standard, Ops, Dev) are English and live in the
-new shell (236 pages), and the previous book's chapter tree is recovered at its
-original URLs (766 more pages). Pagefind indexes 1,003 pages.
+The site serves four English guides and a shared [reference index](https://docs.generalbots.org/reference/index.html).
+Each guide teaches a task. Keep route inventories, keyword signatures, schema
+tables and configuration lists in the reference and link to the relevant page.
 
 ## Commands
 
 ```bash
-npm install
+npm ci
 npm run dev      # content + dev server at http://localhost:4321
 npm run build    # content + static build + Pagefind index
 npm run preview  # serve the built site
@@ -25,13 +19,13 @@ npm run preview  # serve the built site
 ## How content is generated
 
 The source of truth stays `botbook/editions/<book>/toc.json` for the four books,
-and `botbook/src/SUMMARY.md` for the recovered reference:
+and `botbook/src/SUMMARY.md` for the reference:
 
 - The Rust `prepare-content` tool writes one Markdown file per page into
   `src/content/<book>/en/`, a shared nav tree into `src/data/nav.json`, and
   mirrors `botbook/src/assets` into `public/assets`.
 - `src/pages/[book]/en/[...slug].astro` renders the four editions.
-- `src/pages/[...legacy].astro` renders the recovered book at the original
+- `src/pages/[...legacy].astro` renders reference pages at their original
   paths (`/01-getting-started/overview.html`, …), rewriting `.md` links to the
   published `.html` addresses and dropping links to pages the old SUMMARY never
   published.
@@ -40,6 +34,23 @@ and `botbook/src/SUMMARY.md` for the recovered reference:
 
 Book names, headlines and landing copy live in `src/lib/books.js`.
 
+## Reference navigation
+
+- `src/lib/reference.js` groups every published reference URL by subject.
+  The index renders all links as HTML. The optional filter uses names from
+  the generated tables extracted by `src/lib/reference-terms.js`.
+- `src/lib/guide-links.js` connects the owners in `../editions/absorbed.json`
+  to their references in both directions. Add cross-edition reading suggestions
+  there without changing which guide owns the material.
+- Keep `content.en.p*.json` and the corresponding English entry in `toc.json`
+  in sync. The build reads the latter. Check the rendered title and destination
+  when two source files share a directory name.
+- Use the repository's Rust generators for reference data. For example, from
+  the repository root, check the route tables with
+  `cargo run --locked --manifest-path scripts/botcheck/Cargo.toml --no-default-features --features tools,audit --bin content-tools -- gen_api_reference --check`.
+  The same tool checks `gen_schema_reference`, `gen_basic_reference` and
+  `gen_catalogs`.
+
 ## URLs
 
 ```text
@@ -47,7 +58,7 @@ Book names, headlines and landing copy live in `src/lib/books.js`.
 /standard/en/04-data/sheet.html
 /ops/en/01-install/cloud-server.html
 /dev/en/01-the-machine/network-contract.html
-/reference/index.html                  # the recovered book
+/reference/index.html                  # the subject index
 /01-getting-started/overview.html      # an old address, unchanged
 ```
 
@@ -68,6 +79,11 @@ button.
 npm run build
 npm run verify
 ```
+
+The build runs `npm run test:reference` on the final routes before Pagefind.
+It checks navigation to every book and chapter, reference coverage, stable
+anchors, representative search terms and reciprocal links. A file that serves
+another page’s content fails the test even when the URL resolves.
 
 The Rust verifier checks 60/60/60/56 edition chapters, at least 700 recovered
 reference pages, chapter body length, owner pointers against the edition ledger,

@@ -505,7 +505,7 @@ unit case.
 
 The reviewed manifest is `tests/offline-profile.json` and the test-only
 dependencies are in `requirements-test.txt` (pinned CPython 3.12 CPU profile,
-including `torch==2.9.0+cpu` from the same CPU index used by
+including `torch==2.16.0+cpu` from the same CPU index used by
 `scripts/wheelhouse.py`). Shipped `requirements.txt` stays free of pytest and
 model test dependencies. Inventory of the 13 files:
 

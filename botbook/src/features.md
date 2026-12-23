@@ -1,6 +1,6 @@
 # Feature System 🟡 BETA
 
-**Version:** 7.2.1
+**Version:** 7.2.2
 
 General Bots uses Cargo's feature flags to create modular, size-optimized builds. This allows you to include only the functionality you need.
 

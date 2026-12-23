@@ -142,7 +142,7 @@ match (a name that only starts a longer registration).
 | `LEFT` | function | 2 | `core` | `botserver/crates/botbasic_core/src/keywords/string_functions.rs:168` | `LEFT("probe", "probe")` | verified |
 | `LEN` | function | 1 | `core` | `botserver/crates/botbasic_core/src/keywords/arrays/mod.rs:49` | `LEN("probe")` | verified |
 | `LIST` | syntax | 1 | `core` | `botserver/crates/botbasic_system/src/keywords/file_ops/handlers/register_copy_keyword.rs:128` | `LIST 1` | verified |
-| `LLM` | syntax | 1 | `core` | `botserver/crates/botbasic_ai/src/keywords/enhanced_llm.rs:13` | `LLM "probe"` | verified |
+| `LLM` | syntax | 1 | `feature = "llm"` | `botserver/crates/botbasic_ai/src/keywords/llm_keyword.rs:13` | `LLM 1` | verified |
 | `MAP` | syntax | 2 | `core` | `botserver/crates/botbasic_data/src/keywords/data_operations/register_delete_keyword.rs:233` | `MAP 1 , 1` | verified |
 | `MERGE` | syntax | 1 | `core` | `botserver/crates/botbasic_ai/src/keywords/workflow_dag.rs:242` | `MERGE 1` | verified |
 | `MERGE PDF` | syntax | 2 | `core` | `botserver/crates/botbasic_system/src/keywords/file_ops/pdf.rs:129` | `MERGE PDF 1 , 1` | verified |

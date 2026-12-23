@@ -6,18 +6,70 @@ Part of the [generated database reference](./index.md).
 
 ## Table of Contents
 
+- [goal_milestone_events](#goal_milestone_events)
+- [goal_milestone_links](#goal_milestone_links)
 - [goal_runs](#goal_runs)
 - [okr_activity_log](#okr_activity_log)
 - [okr_alert_rules](#okr_alert_rules)
 - [okr_alerts](#okr_alerts)
 - [okr_checkins](#okr_checkins)
 - [okr_comments](#okr_comments)
+- [okr_commitment_revisions](#okr_commitment_revisions)
 - [okr_key_results](#okr_key_results)
 - [okr_objective_grades](#okr_objective_grades)
 - [okr_objectives](#okr_objectives)
 - [okr_org_unit_members](#okr_org_unit_members)
 - [okr_org_units](#okr_org_units)
-- [okr_templates](#okr_templates)
+
+### goal_milestone_events
+
+- Domain: `goals` · Feature gate: `#[cfg(feature = "goals")]` · Migration: `6.10.6-goal-milestone-acceptance`
+- Rust source: `botschema/src/goals.rs`
+
+| Column | SQL type | Null | Default | Key | References |
+|---|---|---|---|---|---|
+| id | UUID | no | gen_random_uuid() | PK | — |
+| org_id | UUID | no | — | — | — |
+| branch_id | UUID | no | — | — | — |
+| bot_id | UUID | no | — | — | — |
+| link_id | UUID | no | — | FK | goal_milestone_links.id |
+| key_result_id | UUID | no | — | FK | okr_key_results.id |
+| project_id | UUID | no | — | — | — |
+| milestone_id | UUID | no | — | — | — |
+| event_type | VARCHAR(20) | no | — | — | — |
+| project_revision | BIGINT | no | 0 | — | — |
+| evidence_ref | TEXT | yes | — | — | — |
+| note | TEXT | yes | — | — | — |
+| actor_id | UUID | no | — | — | — |
+| idempotency_key | VARCHAR(128) | yes | — | — | — |
+| created_at | TIMESTAMPTZ | no | NOW() | — | — |
+
+Indexes: `idx_goal_milestone_events_key_result(key_result_id, created_at DESC)`, `idx_goal_milestone_events_link(link_id, created_at DESC)`, `uq_goal_milestone_events_idempotency(org_id, branch_id, link_id, idempotency_key)`
+
+### goal_milestone_links
+
+- Domain: `goals` · Feature gate: `#[cfg(feature = "goals")]` · Migration: `6.10.6-goal-milestone-acceptance`
+- Rust source: `botschema/src/goals.rs`
+
+| Column | SQL type | Null | Default | Key | References |
+|---|---|---|---|---|---|
+| id | UUID | no | gen_random_uuid() | PK | — |
+| org_id | UUID | no | — | — | — |
+| branch_id | UUID | no | — | — | — |
+| bot_id | UUID | no | — | — | — |
+| key_result_id | UUID | no | — | FK | okr_key_results.id |
+| project_id | UUID | no | — | — | — |
+| milestone_id | UUID | no | — | — | — |
+| milestone_source_uid | BIGINT | yes | — | — | — |
+| measurement_mode | VARCHAR(20) | no | 'evidence_only' | — | — |
+| acceptance_criteria | TEXT | yes | — | — | — |
+| approver_id | UUID | yes | — | — | — |
+| active | BOOLEAN | no | TRUE | — | — |
+| created_by | UUID | no | — | — | — |
+| created_at | TIMESTAMPTZ | no | NOW() | — | — |
+| updated_at | TIMESTAMPTZ | no | NOW() | — | — |
+
+Indexes: `idx_goal_milestone_links_key_result(key_result_id)`, `idx_goal_milestone_links_project(org_id, branch_id, project_id)`, `uq_goal_milestone_links_pair(org_id, branch_id, key_result_id, project_id, milestone_id)`
 
 ### goal_runs
 
@@ -133,7 +185,7 @@ Indexes: `idx_okr_alerts_branch_state(branch_id, state, created_at DESC)`, `idx_
 
 ### okr_checkins
 
-- Domain: `goals` · Feature gate: `#[cfg(feature = "goals")]` · Migration: `6.9.17-goal-run-real-work`
+- Domain: `goals` · Feature gate: `#[cfg(feature = "goals")]` · Migration: `6.10.5-goals-commitments`
 - Rust source: `botschema/src/goals.rs`
 
 | Column | SQL type | Null | Default | Key | References |
@@ -151,6 +203,7 @@ Indexes: `idx_okr_alerts_branch_state(branch_id, state, created_at DESC)`, `idx_
 | source | TEXT | no | 'manual' | — | — |
 | created_at | TIMESTAMPTZ | no | NOW() | — | — |
 | branch_id | UUID | yes | — | FK | branches.id |
+| commitment_revision | INTEGER | no | 0 | — | — |
 
 ### okr_comments
 
@@ -170,6 +223,48 @@ Indexes: `idx_okr_alerts_branch_state(branch_id, state, created_at DESC)`, `idx_
 | created_at | TIMESTAMPTZ | no | NOW() | — | — |
 | updated_at | TIMESTAMPTZ | no | NOW() | — | — |
 | branch_id | UUID | yes | — | FK | branches.id |
+
+### okr_commitment_revisions
+
+- Domain: `goals` · Feature gate: `#[cfg(feature = "goals")]` · Migration: `6.10.5-goals-commitments`
+- Rust source: `botschema/src/goals.rs`
+
+| Column | SQL type | Null | Default | Key | References |
+|---|---|---|---|---|---|
+| id | UUID | no | gen_random_uuid() | PK | — |
+| org_id | UUID | no | — | — | — |
+| bot_id | UUID | no | — | — | — |
+| branch_id | UUID | no | — | — | — |
+| objective_id | UUID | no | — | FK | okr_objectives.id |
+| key_result_id | UUID | no | — | FK | okr_key_results.id |
+| revision | INTEGER | no | — | — | — |
+| status | VARCHAR(20) | no | 'pending' | — | — |
+| baseline | NUMERIC(15,2) | no | 0 | — | — |
+| target_value | NUMERIC(15,2) | no | — | — | — |
+| unit | VARCHAR(50) | yes | — | — | — |
+| measurement_method | VARCHAR(100) | no | — | — | — |
+| direction | VARCHAR(20) | no | — | — | — |
+| tolerance | NUMERIC(15,4) | no | 0 | — | — |
+| weight | NUMERIC(6,3) | no | 1 | — | — |
+| deadline | DATE | yes | — | — | — |
+| owner_id | UUID | no | — | — | — |
+| evidence_source | VARCHAR(500) | yes | — | — | — |
+| project_revision | VARCHAR(200) | yes | — | — | — |
+| reason | TEXT | yes | — | — | — |
+| evidence | TEXT | yes | — | — | — |
+| proposed_by | UUID | no | — | — | — |
+| proposed_at | TIMESTAMPTZ | no | NOW() | — | — |
+| approved_by | UUID | yes | — | — | — |
+| approved_at | TIMESTAMPTZ | yes | — | — | — |
+| rejected_by | UUID | yes | — | — | — |
+| rejected_at | TIMESTAMPTZ | yes | — | — | — |
+| effective_at | TIMESTAMPTZ | yes | — | — | — |
+| base_revision | INTEGER | no | 0 | — | — |
+| previous_grade | JSONB | no | '{}'::jsonb | — | — |
+| impact_snapshot | JSONB | no | '{}'::jsonb | — | — |
+| created_at | TIMESTAMPTZ | no | NOW() | — | — |
+
+Indexes: `idx_okr_commitment_revisions_key_result(key_result_id, revision)`, `idx_okr_commitment_revisions_objective(objective_id)`, `idx_okr_commitment_revisions_scope(org_id, branch_id, status, created_at DESC)`
 
 ### okr_key_results
 
@@ -295,25 +390,3 @@ Indexes: `idx_okr_org_unit_members_unit(unit_id, role)`, `idx_okr_org_unit_membe
 | updated_at | TIMESTAMPTZ | no | NOW() | — | — |
 
 Indexes: `idx_okr_org_units_org(org_id, branch_id, kind)`, `idx_okr_org_units_parent(branch_id, parent_id)`, `okr_org_units_company_unique(branch_id)`, `okr_org_units_slug_unique(branch_id, slug)`
-
-### okr_templates
-
-- Domain: `goals` · Feature gate: `#[cfg(feature = "goals")]` · Migration: `6.5.23-branch-scope-cleanup`
-- Rust source: `botschema/src/goals.rs`
-
-| Column | SQL type | Null | Default | Key | References |
-|---|---|---|---|---|---|
-| id | UUID | no | gen_random_uuid() | PK | — |
-| org_id | UUID | no | — | FK | organizations.org_id |
-| bot_id | UUID | no | — | — | — |
-| name | VARCHAR(255) | no | — | — | — |
-| description | TEXT | yes | — | — | — |
-| category | VARCHAR(255) | yes | — | — | — |
-| objective_template | JSONB | no | '{}' | — | — |
-| key_result_templates | JSONB | no | '[]' | — | — |
-| is_system | BOOLEAN | no | FALSE | — | — |
-| usage_count | INTEGER | no | 0 | — | — |
-| created_by | UUID | yes | — | — | — |
-| created_at | TIMESTAMPTZ | no | NOW() | — | — |
-| updated_at | TIMESTAMPTZ | no | NOW() | — | — |
-| branch_id | UUID | yes | — | FK | branches.id |

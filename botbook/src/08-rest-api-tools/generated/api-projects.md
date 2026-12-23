@@ -2,7 +2,7 @@
 
 # API / projects
 
-30 routes in the `projects` family. `Inventory` says whether the route is also listed in the API command catalog; `Registered in` is the file that mounts it.
+68 routes in the `projects` family. `Inventory` says whether the route is also listed in the API command catalog; `Registered in` is the file that mounts it.
 
 Base URL: `http://localhost:8080` — see
 [Network Contract](../../02-architecture-packages/network-contract.md).
@@ -14,30 +14,68 @@ Base URL: `http://localhost:8080` — see
 | DELETE | `/api/projects/:param` | schema not modeled | no | `botserver/crates/botproject/src/lib.rs` |
 | GET | `/api/projects/:param` | schema not modeled | no | `botserver/crates/botproject/src/lib.rs` |
 | PUT | `/api/projects/:param` | schema not modeled | no | `botserver/crates/botproject/src/lib.rs` |
+| GET | `/api/projects/:param/accelerate` | schema not modeled | no | `botserver/crates/botproject/src/lib.rs` |
+| POST | `/api/projects/:param/accelerate` | schema not modeled | no | `botserver/crates/botproject/src/lib.rs` |
+| POST | `/api/projects/:param/accelerate/approve` | schema not modeled | no | `botserver/crates/botproject/src/lib.rs` |
+| GET | `/api/projects/:param/assignments` | schema not modeled | no | `botserver/crates/botproject/src/lib.rs` |
+| GET | `/api/projects/:param/baselines` | schema not modeled | no | `botserver/crates/botproject/src/lib.rs` |
+| POST | `/api/projects/:param/baselines` | schema not modeled | no | `botserver/crates/botproject/src/lib.rs` |
 | GET | `/api/projects/:param/critical-path` | schema not modeled | no | `botserver/crates/botproject/src/lib.rs` |
+| GET | `/api/projects/:param/earned-value` | schema not modeled | no | `botserver/crates/botproject/src/lib.rs` |
+| GET | `/api/projects/:param/earned-value/publications` | schema not modeled | no | `botserver/crates/botproject/src/lib.rs` |
+| POST | `/api/projects/:param/earned-value/publish` | schema not modeled | no | `botserver/crates/botproject/src/lib.rs` |
+| GET | `/api/projects/:param/earned-value/snapshot` | schema not modeled | no | `botserver/crates/botproject/src/lib.rs` |
 | GET | `/api/projects/:param/export` | schema not modeled | no | `botserver/crates/botproject/src/lib.rs` |
 | GET | `/api/projects/:param/gantt` | schema not modeled | no | `botserver/crates/botproject/src/lib.rs` |
+| GET | `/api/projects/:param/handover-report` | schema not modeled | no | `botserver/crates/botproject/src/lib.rs` |
+| POST | `/api/projects/:param/reschedule-remaining` | schema not modeled | no | `botserver/crates/botproject/src/lib.rs` |
 | GET | `/api/projects/:param/resources` | schema not modeled | no | `botserver/crates/botproject/src/lib.rs` |
 | POST | `/api/projects/:param/resources` | schema not modeled | no | `botserver/crates/botproject/src/lib.rs` |
+| POST | `/api/projects/:param/revisions/:param/restore` | schema not modeled | no | `botserver/crates/botproject/src/lib.rs` |
 | POST | `/api/projects/:param/status` | schema not modeled | no | `botserver/crates/botproject/src/lib.rs` |
+| PUT | `/api/projects/:param/status-date` | schema not modeled | no | `botserver/crates/botproject/src/lib.rs` |
 | GET | `/api/projects/:param/tasks` | schema not modeled | no | `botserver/crates/botproject/src/lib.rs` |
 | POST | `/api/projects/:param/tasks` | schema not modeled | no | `botserver/crates/botproject/src/lib.rs` |
+| DELETE | `/api/projects/:param/tasks/:param` | schema not modeled | no | `botserver/crates/botproject/src/lib.rs` |
+| PUT | `/api/projects/:param/tasks/:param` | schema not modeled | no | `botserver/crates/botproject/src/lib.rs` |
 | GET | `/api/projects/:param/timeline` | schema not modeled | no | `botserver/crates/botproject/src/lib.rs` |
+| GET | `/api/projects/:param/variance` | schema not modeled | no | `botserver/crates/botproject/src/lib.rs` |
 | POST | `/api/projects/import` | schema not modeled | no | `botserver/crates/botproject/src/lib.rs` |
+| POST | `/api/projects/import/compare` | schema not modeled | no | `botserver/crates/botproject/src/lib.rs` |
+| POST | `/api/projects/import/preview` | schema not modeled | no | `botserver/crates/botproject/src/lib.rs` |
 | GET | `/projects` | schema not modeled | no | `botserver/crates/botproject/src/lib.rs` |
 | POST | `/projects` | schema not modeled | no | `botserver/crates/botproject/src/lib.rs` |
 | DELETE | `/projects/:param` | schema not modeled | no | `botserver/crates/botproject/src/lib.rs` |
 | GET | `/projects/:param` | schema not modeled | no | `botserver/crates/botproject/src/lib.rs` |
 | PUT | `/projects/:param` | schema not modeled | no | `botserver/crates/botproject/src/lib.rs` |
+| GET | `/projects/:param/accelerate` | schema not modeled | no | `botserver/crates/botproject/src/lib.rs` |
+| POST | `/projects/:param/accelerate` | schema not modeled | no | `botserver/crates/botproject/src/lib.rs` |
+| POST | `/projects/:param/accelerate/approve` | schema not modeled | no | `botserver/crates/botproject/src/lib.rs` |
+| GET | `/projects/:param/assignments` | schema not modeled | no | `botserver/crates/botproject/src/lib.rs` |
+| GET | `/projects/:param/baselines` | schema not modeled | no | `botserver/crates/botproject/src/lib.rs` |
+| POST | `/projects/:param/baselines` | schema not modeled | no | `botserver/crates/botproject/src/lib.rs` |
 | GET | `/projects/:param/critical-path` | schema not modeled | no | `botserver/crates/botproject/src/lib.rs` |
+| GET | `/projects/:param/earned-value` | schema not modeled | no | `botserver/crates/botproject/src/lib.rs` |
+| GET | `/projects/:param/earned-value/publications` | schema not modeled | no | `botserver/crates/botproject/src/lib.rs` |
+| POST | `/projects/:param/earned-value/publish` | schema not modeled | no | `botserver/crates/botproject/src/lib.rs` |
+| GET | `/projects/:param/earned-value/snapshot` | schema not modeled | no | `botserver/crates/botproject/src/lib.rs` |
 | GET | `/projects/:param/export` | schema not modeled | no | `botserver/crates/botproject/src/lib.rs` |
 | GET | `/projects/:param/gantt` | schema not modeled | no | `botserver/crates/botproject/src/lib.rs` |
+| GET | `/projects/:param/handover-report` | schema not modeled | no | `botserver/crates/botproject/src/lib.rs` |
+| POST | `/projects/:param/reschedule-remaining` | schema not modeled | no | `botserver/crates/botproject/src/lib.rs` |
 | GET | `/projects/:param/resources` | schema not modeled | no | `botserver/crates/botproject/src/lib.rs` |
 | POST | `/projects/:param/resources` | schema not modeled | no | `botserver/crates/botproject/src/lib.rs` |
+| POST | `/projects/:param/revisions/:param/restore` | schema not modeled | no | `botserver/crates/botproject/src/lib.rs` |
 | POST | `/projects/:param/status` | schema not modeled | no | `botserver/crates/botproject/src/lib.rs` |
+| PUT | `/projects/:param/status-date` | schema not modeled | no | `botserver/crates/botproject/src/lib.rs` |
 | GET | `/projects/:param/tasks` | schema not modeled | no | `botserver/crates/botproject/src/lib.rs` |
 | POST | `/projects/:param/tasks` | schema not modeled | no | `botserver/crates/botproject/src/lib.rs` |
+| DELETE | `/projects/:param/tasks/:param` | schema not modeled | no | `botserver/crates/botproject/src/lib.rs` |
+| PUT | `/projects/:param/tasks/:param` | schema not modeled | no | `botserver/crates/botproject/src/lib.rs` |
 | GET | `/projects/:param/timeline` | schema not modeled | no | `botserver/crates/botproject/src/lib.rs` |
+| GET | `/projects/:param/variance` | schema not modeled | no | `botserver/crates/botproject/src/lib.rs` |
 | POST | `/projects/import` | schema not modeled | no | `botserver/crates/botproject/src/lib.rs` |
+| POST | `/projects/import/compare` | schema not modeled | no | `botserver/crates/botproject/src/lib.rs` |
+| POST | `/projects/import/preview` | schema not modeled | no | `botserver/crates/botproject/src/lib.rs` |
 
 [All families](./README.md)

@@ -84,12 +84,12 @@
 - [Adding a new app or API](11-extending/new-app-or-api.md)
 - [Adding a new channel or model provider](11-extending/new-channel-or-model-provider.md)
 
-# Part 12 — Reference library
+# Part 12 — Using the reference
 
-- [Full REST API reference](12-reference/rest-api.md)
-- [Full WebSocket reference](12-reference/websocket.md)
-- [Full BASIC reference](12-reference/basic.md)
-- [Full schema, catalog, and CLI reference](12-reference/schema-catalog-cli.md)
+- [Find a REST endpoint](12-reference/rest-api.md)
+- [Choose a WebSocket](12-reference/websocket.md)
+- [Look up a BASIC keyword](12-reference/basic.md)
+- [Trace a table, connector or command](12-reference/schema-catalog-cli.md)
 
 # Appendices
 

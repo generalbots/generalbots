@@ -2,7 +2,7 @@
 
 # API / reports
 
-12 routes in the `reports` family. `Inventory` says whether the route is also listed in the API command catalog; `Registered in` is the file that mounts it.
+13 routes in the `reports` family. `Inventory` says whether the route is also listed in the API command catalog; `Registered in` is the file that mounts it.
 
 Base URL: `http://localhost:8080` — see
 [Network Contract](../../02-architecture-packages/network-contract.md).
@@ -12,6 +12,7 @@ Base URL: `http://localhost:8080` — see
 | GET | `/api/reports/billing/aging` | schema not modeled | no | `botserver/crates/botanalytics/src/reports/billing_payments.rs` |
 | GET | `/api/reports/billing/monthly` | schema not modeled | no | `botserver/crates/botanalytics/src/reports/billing_payments.rs` |
 | GET | `/api/reports/billing/payments` | schema not modeled | no | `botserver/crates/botanalytics/src/reports/billing_payments.rs` |
+| GET | `/api/reports/billing/receipts` | schema not modeled | no | `botserver/crates/botanalytics/src/reports/billing_payments.rs` |
 | GET | `/api/reports/billing/revenue` | schema not modeled | no | `botserver/crates/botanalytics/src/reports/billing_payments.rs` |
 | GET | `/api/reports/support/ai-rate` | schema not modeled | no | `botserver/crates/botanalytics/src/reports/billing_payments.rs` |
 | GET | `/api/reports/support/by-category` | schema not modeled | no | `botserver/crates/botanalytics/src/reports/billing_payments.rs` |

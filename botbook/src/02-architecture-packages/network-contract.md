@@ -1,52 +1,63 @@
-# Network Contract 🟡 BETA
-
-One page for every port, base URL and path prefix in the platform. Every other
-page links here instead of repeating numbers.
+# Network contract
 
 ## Ports
 
+These are local development defaults. Check the deployed service bindings and
+reverse proxy before choosing a public URL.
+
 | Surface | Port | Authority |
 |---|---:|---|
-| Suite (botui) | 3000 | `botui/src/main.rs` (`unwrap_or(3000)`) |
-| Cloud (botui) | 4000 | `botui/src/main.rs` (`unwrap_or(4000)`) |
-| Login (botui) | 5000 | `botui/src/main.rs` (`unwrap_or(5000)`) |
-| API + WebSocket (botserver) | 8080 | `botlib/src/http_client.rs` (`DEFAULT_BOTSERVER_URL`), `botserver/src/main_module/routes/misc_handlers/handle_dns_remove.rs` (`"ports": { "api": 8080, "ws": 8080 }`) |
-| Production API (container) | 5858 | `.github/ISSUE_TEMPLATE.md` health check; container health endpoint |
+| Suite | 3000 | `SurfaceSelection::DEFAULT_SUITE_PORT` |
+| Cloud | 4000 | `SurfaceSelection::DEFAULT_CLOUD_PORT` |
+| Login and signup | 5000 | `SurfaceSelection::DEFAULT_LOGIN_PORT` |
+| API and WebSocket | 8080 | `DEFAULT_BOTSERVER_URL` in `botlib/src/http_client.rs` |
 
-The botserver port is `config.server.port` (`botserver/src/main_body.rs`); 8080
-is the development default. Nothing in this repository binds 8000 or 9000.
+The surface constants live in `botserver/crates/botcontracts/src/roles.rs`.
+`botui/src/runtime.rs` selects the router for each binding. In a rootless
+development stack, `restart.sh` defaults `PORT` to 3080 when unset.
+
+The deployment gateway uses a separate loopback listener on port 5860 by
+default. Its binding policy lives in
+`botserver/src/main_module/server/run_axum_server_gateway_bind.rs`.
 
 ## Base URLs
 
-| Use | URL |
+| Use | Default local URL |
 |---|---|
-| REST | `http://localhost:8080/api` |
-| WebSocket | `ws://localhost:8080/ws` |
+| REST API | `http://localhost:8080/api` |
+| Readiness | `http://localhost:8080/api/ready` |
+| Chat socket | `ws://localhost:8080/ws` |
 | Suite | `http://localhost:3000` |
 | Cloud | `http://localhost:4000` |
-| Login / signup | `http://localhost:5000` |
+| Login | `http://localhost:5000` |
 
 ## Prefix rules
 
-| Rule | Evidence |
-|---|---|
-| `/api` is the local REST prefix; the **only** local `/api/v1` route is the legacy `POST /api/v1/sandbox/exec` | `grep -rn '"/api/v1' botserver/src botserver/crates` returns one route literal (`botserver/crates/botagent/src/lib.rs`) plus external Microsoft Graph paths in `botconnectors` |
-| Drive file transfer is `/api/files/*`, not `/files/*` | `botserver/src/core/bot/api_catalog/commands_list.rs` (`/api/files/list`, `/api/files/write`, …) |
-| `/chat/*` is not a REST prefix | chat is the WebSocket pipeline (`botserver/src/core/bot/ws/`); the only `/api/chat*` routes are listed in the generated reference |
-| The deploy gateway listens on 5860 | `botserver/src/main_module/server/run_axum_server.rs` (`0.0.0.0:5860`) |
-| BotUI serves static files, botserver never serves a complete HTML page | `botui/src/main.rs`; botserver returns API payloads and HTMX fragments only |
+The [route tables](/08-rest-api-tools/generated/index.html) include the
+prefix. Append an absolute path such as `/api/chat/models` to the server
+origin once. The sandbox route `POST /api/v1/sandbox/exec` in
+`botserver/crates/botagent/src/lib.rs` has its own versioned path.
+
+| Path | Transport | Defined in |
+|---|---|---|
+| `GET /health` | HTTP liveness check | `botserver/src/main_module/routes/api_setup.rs` |
+| `GET /ready`, `GET /api/ready` | HTTP readiness check | `api_setup.rs` |
+| `/ws`, `/ws/:bot_name` | [Chat WebSocket](../07-user-interface/ws-protocol.md) | `api_setup.rs` and `ApiUrls::WS` |
+| `/ws/task-progress`, `/ws/task-progress/:task_id` | WebSocket | `api_setup.rs` |
+| `/ws/events` | WebSocket | `feature_merge_platform/events_stream.rs` |
+| `/ws/events/stream` | HTTP server-sent events | `feature_merge_platform/events_stream.rs` |
 
 ## Who serves what
 
-| Port | Serves | Does not serve |
-|---|---|---|
-| 3000 | `botui/ui/suite/*` — chat, apps, desktop | `/cloud/*` |
-| 4000 | `botui/ui/cloud/*` — store, dashboard, plans | `/login`, `/signup` (redirect to 5000) |
-| 5000 | `botui/ui/login/*` — login, signup | application pages |
-| 8080 | `/api/*`, `/cloud/partials/*`, `/ws` | complete HTML pages |
+The suite, cloud and login surfaces each use their own router. For API
+requests check the [chat](../08-rest-api-tools/generated/api-chat.md)
+and [file](../08-rest-api-tools/generated/api-files.md) route tables.
+The [WebSocket route list](../08-rest-api-tools/generated/api-ws.md)
+groups literal paths by prefix. Constants and nested mounts can require a
+second lookup in the router.
 
 ## Related pages
 
-- [REST API chapter](../08-rest-api-tools/) — the endpoint catalog
-- [WebSocket protocol](../07-user-interface/ws-protocol.md) — frame contract
-- [Installation](../01-getting-started/installation.md) — how the ports are bound
+- [Installation](../01-getting-started/installation.md)
+- [Multi-machine roles](../11-hardware-scaling/multi-machine.md)
+- [Environment variables](../10-configuration-deployment/environment-variables.md)

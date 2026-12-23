@@ -2,7 +2,7 @@
 
 # API / ui
 
-233 routes in the `ui` family. `Inventory` says whether the route is also listed in the API command catalog; `Registered in` is the file that mounts it.
+234 routes in the `ui` family. `Inventory` says whether the route is also listed in the API command catalog; `Registered in` is the file that mounts it.
 
 Base URL: `http://localhost:8080` — see
 [Network Contract](../../02-architecture-packages/network-contract.md).
@@ -182,6 +182,7 @@ Base URL: `http://localhost:8080` — see
 | GET | `/api/ui/tickets/:param` | registered in crates/bottickets/src/ui.rs | yes | `botserver/crates/bottickets/src/ui/html_escape.rs` |
 | GET | `/api/ui/tickets/:param/comments` | registered in crates/bottickets/src/ui.rs | yes | `botserver/crates/bottickets/src/ui/html_escape.rs` |
 | POST | `/api/ui/tickets/:param/comments` | schema not modeled | no | `botserver/crates/bottickets/src/ui/html_escape.rs` |
+| GET | `/api/ui/tickets/:param/escalation` | schema not modeled | no | `botserver/crates/bottickets/src/ui/html_escape.rs` |
 | GET | `/api/ui/tickets/ai-suggest` | schema not modeled | no | `botserver/crates/bottickets/src/ui/html_escape.rs` |
 | POST | `/api/ui/tickets/ai-suggest` | registered in crates/bottickets/src/ui.rs | yes | `botserver/crates/bottickets/src/ui/html_escape.rs` |
 | GET | `/api/ui/tickets/cards` | registered in crates/bottickets/src/ui.rs | yes | `botserver/crates/bottickets/src/ui/html_escape.rs` |

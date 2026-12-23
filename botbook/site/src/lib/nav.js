@@ -28,12 +28,12 @@ export function flatPagesFor(book) {
 }
 
 export function pageBySlug(book, slug) {
-  return flatPagesFor(book).find((page) => page.slug === slug);
+  return flatPagesFor(book).find((page) => page.pageSlug === slug);
 }
 
 export function neighbours(book, slug) {
   const pages = flatPagesFor(book);
-  const index = pages.findIndex((page) => page.slug === slug);
+  const index = pages.findIndex((page) => page.pageSlug === slug);
   if (index === -1) return {};
   return {
     previous: index > 0 ? pages[index - 1] : undefined,

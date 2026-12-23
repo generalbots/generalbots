@@ -86,7 +86,7 @@ Indexes: `idx_ticket_categories_branch_id(branch_id)`
 
 ### ticket_comments
 
-- Domain: `tickets` · Feature gate: `#[cfg(feature = "tickets")]` · Migration: `6.5.15.1-consolidated`
+- Domain: `tickets` · Feature gate: `#[cfg(feature = "tickets")]` · Migration: `6.10.11-ticket-comment-idempotency`
 - Rust source: `botschema/src/tickets.rs`
 
 | Column | SQL type | Null | Default | Key | References |
@@ -100,6 +100,9 @@ Indexes: `idx_ticket_categories_branch_id(branch_id)`
 | is_internal | BOOLEAN | no | FALSE | — | — |
 | attachments | JSONB | no | '[]' | — | — |
 | created_at | TIMESTAMPTZ | no | NOW() | — | — |
+| client_request_id | TEXT | yes | — | — | — |
+
+Indexes: `idx_ticket_comments_client_request(ticket_id, client_request_id)`
 
 ### ticket_sla_policies
 

@@ -213,7 +213,7 @@ Indexes: `idx_xrm_deals_category(branch_id, category_slug)`
 
 ### xrm_pipeline_stages
 
-- Domain: `people` · Feature gate: `#[cfg(feature = "people")]` · Migration: `6.9.39-xrm-categories-intel`
+- Domain: `people` · Feature gate: `#[cfg(feature = "people")]` · Migration: `6.9.72-xrm-pipeline-stage-unique`
 - Rust source: `botschema/src/people.rs`
 
 | Column | SQL type | Null | Default | Key | References |

@@ -2,7 +2,7 @@
 
 # API / hr
 
-16 routes in the `hr` family. `Inventory` says whether the route is also listed in the API command catalog; `Registered in` is the file that mounts it.
+24 routes in the `hr` family. `Inventory` says whether the route is also listed in the API command catalog; `Registered in` is the file that mounts it.
 
 Base URL: `http://localhost:8080` — see
 [Network Contract](../../02-architecture-packages/network-contract.md).
@@ -11,8 +11,9 @@ Base URL: `http://localhost:8080` — see
 |---|---|---|---|---|
 | GET | `/api/hr/attendance` | registered in crates/bothr/src/routes.rs | yes | `botserver/crates/bothr/src/routes.rs` |
 | GET | `/api/hr/benefits` | schema not modeled | no | `botserver/crates/bothr/src/routes.rs` |
-| GET | `/api/hr/candidates` | schema not modeled | no | `botserver/crates/bothr/src/routes.rs` |
+| GET | `/api/hr/candidates` | schema not modeled | no | `botserver/crates/bothr/src/candidates.rs` |
 | POST | `/api/hr/candidates/:param` | schema not modeled | no | `botserver/crates/bothr/src/routes.rs` |
+| GET | `/api/hr/dashboard` | schema not modeled | no | `botserver/crates/bothr/src/routes.rs` |
 | GET | `/api/hr/employees` | registered in crates/bothr/src/routes.rs | yes | `botserver/crates/bothr/src/routes.rs` |
 | POST | `/api/hr/employees` | schema not modeled | no | `botserver/crates/bothr/src/routes.rs` |
 | PUT | `/api/hr/employees/:param` | registered in crates/bothr/src/routes.rs | yes | `botserver/crates/bothr/src/routes.rs` |
@@ -21,8 +22,15 @@ Base URL: `http://localhost:8080` — see
 | GET | `/api/hr/performance` | schema not modeled | no | `botserver/crates/bothr/src/routes.rs` |
 | GET | `/api/hr/recruitment` | registered in crates/bothr/src/routes.rs | yes | `botserver/crates/bothr/src/routes.rs` |
 | POST | `/api/hr/recruitment` | schema not modeled | no | `botserver/crates/bothr/src/routes.rs` |
+| GET | `/api/hr/recruitment/:param/applications` | list vacancy-specific public applications (HR admin only) | yes | `botserver/crates/bothr/src/routes.rs` |
+| POST | `/api/hr/recruitment/:param/publish` | publish an internal vacancy to the public careers page | yes | `botserver/crates/bothr/src/routes.rs` |
+| POST | `/api/hr/recruitment/:param/withdraw` | withdraw a published vacancy and stop public applications | yes | `botserver/crates/bothr/src/routes.rs` |
 | GET | `/api/hr/reports` | schema not modeled | no | `botserver/crates/bothr/src/routes.rs` |
 | POST | `/api/hr/review-cycles` | schema not modeled | no | `botserver/crates/bothr/src/routes.rs` |
+| GET | `/api/hr/reviews` | schema not modeled | no | `botserver/crates/bothr/src/routes.rs` |
+| GET | `/api/hr/reviews/:param` | schema not modeled | no | `botserver/crates/bothr/src/routes.rs` |
+| POST | `/api/hr/reviews/:param` | schema not modeled | no | `botserver/crates/bothr/src/routes.rs` |
+| POST | `/api/hr/reviews/:param/actions` | schema not modeled | no | `botserver/crates/bothr/src/routes.rs` |
 | GET | `/api/hr/training` | schema not modeled | no | `botserver/crates/bothr/src/routes.rs` |
 | POST | `/api/hr/training` | schema not modeled | no | `botserver/crates/bothr/src/routes.rs` |
 

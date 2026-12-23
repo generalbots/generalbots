@@ -2,7 +2,7 @@
 
 # API / migrations
 
-19 routes in the `migrations` family. `Inventory` says whether the route is also listed in the API command catalog; `Registered in` is the file that mounts it.
+23 routes in the `migrations` family. `Inventory` says whether the route is also listed in the API command catalog; `Registered in` is the file that mounts it.
 
 Base URL: `http://localhost:8080` — see
 [Network Contract](../../02-architecture-packages/network-contract.md).
@@ -26,7 +26,11 @@ Base URL: `http://localhost:8080` — see
 | POST | `/api/migrations/:param/inventory` | schema not modeled | no | `botserver/src/main_module/migration/xrm/routes.rs` |
 | GET | `/api/migrations/:param/map` | schema not modeled | no | `botserver/src/main_module/migration/xrm/routes.rs` |
 | PUT | `/api/migrations/:param/map` | schema not modeled | no | `botserver/src/main_module/migration/xrm/routes.rs` |
+| POST | `/api/migrations/:param/pause` | schema not modeled | no | `botserver/src/main_module/migration/handlers.rs` |
 | GET | `/api/migrations/:param/report` | schema not modeled | no | `botserver/src/main_module/migration/handlers.rs` |
+| POST | `/api/migrations/:param/resume` | schema not modeled | no | `botserver/src/main_module/migration/handlers.rs` |
+| GET | `/api/migrations/:param/resume-preview` | schema not modeled | no | `botserver/src/main_module/migration/handlers.rs` |
+| POST | `/api/migrations/:param/retry` | schema not modeled | no | `botserver/src/main_module/migration/handlers.rs` |
 | POST | `/api/migrations/:param/start` | schema not modeled | no | `botserver/src/main_module/migration/handlers.rs` |
 
 [All families](./README.md)

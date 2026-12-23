@@ -12,8 +12,8 @@ The attribute count is a static function count, not a line-coverage percentage, 
 ## Summary
 
 - Workspace members (Cargo.toml): **142**
-- `.rs` files scanned: **7629**
-- Test attributes (`#[test]` / `#[tokio::test]`): **15622**
+- `.rs` files scanned: **7635**
+- Test attributes (`#[test]` / `#[tokio::test]`): **15640**
 - Members with source test attributes: **137**
 - Members with no source test attributes: **5**
 - Members with 1–4 test attributes: **20**
@@ -33,16 +33,16 @@ Run one crate at a time (`cargo test -p <crate> --lib`); the workspace graph doe
 | `botserver` | `botserver` | lib; bin: botserver, botserver-tools; feature-gated test files: 39 | 1821 | `activity`, `agent_log`, `apply`, `attached`, +66 more |
 | `botsecurity-core` | `botserver/crates/botsecurity-core` | lib | 611 | `adversarial`, `artifact_classification`, `artifact_classification_ooxml`, `canonical_identity`, +13 more |
 | `botsheet` | `botserver/crates/botsheet` | lib; feature-gated test files: 2 | 560 | `aggregate`, `ai`, `cascade`, `cash_flow`, +57 more |
-| `botslides` | `botserver/crates/botslides` | lib; integration: pptx_preservation, pptx_slide_order, pptx_slide_order_identity, pptx_structural | 508 | `ai`, `alignment`, `create`, `deckgen`, +51 more |
+| `botslides` | `botserver/crates/botslides` | lib; integration: pptx_preservation, pptx_slide_order, pptx_slide_order_identity, pptx_structural | 509 | `ai`, `alignment`, `create`, `deckgen`, +51 more |
 | `botvibe` | `botserver/crates/botvibe` | lib; integration: domains_caa, git_engine_flow, knowledge_graph, members_api, tool_executor, tool_schemas | 505 | `budget`, `contract`, `contract_git`, `contract_handler`, +26 more |
 | `botdocs` | `botserver/crates/botdocs` | lib | 501 | `approval`, `ast`, `audit (integration)`, `auth`, +48 more |
-| `botanalytics` | `botserver/crates/botanalytics` | lib | 467 | `activity`, `alerts`, `alignment_tree`, `analytics_types`, +42 more |
-| `botcore` | `botserver/crates/botcore` | lib; feature-gated test files: 4 | 430 | `containment`, `from_vault`, `gate`, `index`, +8 more |
+| `botanalytics` | `botserver/crates/botanalytics` | lib | 470 | `activity`, `alerts`, `alignment_tree`, `analytics_types`, +42 more |
+| `botcore` | `botserver/crates/botcore` | lib; feature-gated test files: 4 | 431 | `containment`, `from_vault`, `gate`, `index`, +8 more |
 | `bottest` | `bottest` | lib; bin: bottest; integration: catalog_commands, e2e, email_integration_test, fuzz_regressions, integration, media_filing, media_filing_test, office_fidelity, office_stress_test, slo_budget_test, unit | 427 | `accessibility (integration)`, `anonymous_allowlist (integration)`, `api (integration)`, `auth_flow (integration)`, +57 more |
-| `botcloud` | `botserver/crates/botcloud` | lib; feature-gated test files: 1 | 417 | `api`, `checkout_order_binding`, `commercial_rules`, `commercial_scope`, +19 more |
+| `botcloud` | `botserver/crates/botcloud` | lib; feature-gated test files: 1 | 419 | `api`, `checkout_order_binding`, `commercial_rules`, `commercial_scope`, +19 more |
 | `botapp` | `botapp` | lib; bin: botapp; integration: desktop_ipc_security, ipc_scope_tests; feature-gated test files: 2 | 399 | `desktop_ipc_security (integration)`, `ipc_scope`, `payload_cli`, `provision`, +1 more |
+| `botsettings` | `botserver/crates/botsettings` | lib | 385 | `agent_mode`, `agent_models`, `audit_contract`, `audit_log_redaction`, +22 more |
 | `botdrive` | `botserver/crates/botdrive` | lib; feature-gated test files: 2 | 384 | `apply`, `bucket_scope`, `classify`, `columns`, +29 more |
-| `botsettings` | `botserver/crates/botsettings` | lib | 383 | `agent_mode`, `agent_models`, `audit_contract`, `audit_log_redaction`, +22 more |
 | `botcompliance` | `botserver/crates/botcompliance` | lib | 354 | `access_review`, `audit`, `audit_boundary`, `audit_logs`, +21 more |
 | `botsecurity-auth` | `botserver/crates/botsecurity-auth` | lib; feature-gated test files: 1 | 348 | `access_policy`, `admin_shaped_routes`, `app_routes_agent_mode`, `app_routes_approvals`, +20 more |
 | `botsheet-core` | `botserver/crates/botsheet-core` | lib | 336 | `arrays`, `chart_data`, `chart_report`, `collab_log`, +16 more |
@@ -51,13 +51,13 @@ Run one crate at a time (`cargo test -p <crate> --lib`); the workspace graph doe
 | `botemail` | `botserver/crates/botemail` | lib; feature-gated test files: 3 | 275 | `auto_responder`, `conversation`, `conversation_render`, `drain`, +7 more |
 | `botagent` | `botserver/crates/botagent` | lib | 267 | `agent`, `bridge`, `bridge_live`, `error`, +11 more |
 | `botbasic_core` | `botserver/crates/botbasic_core` | lib | 257 | `drive_path`, `resolve_from_scope_row` |
-| `botlib` | `botlib` | lib; feature-gated test files: 4 | 233 | `api`, `attachment`, `bundle_plural`, `catalog_note`, +5 more |
+| `botlib` | `botlib` | lib; feature-gated test files: 4 | 234 | `api`, `attachment`, `bundle_plural`, `catalog_note`, +5 more |
 | `botbasic_compiler` | `botserver/crates/botbasic_compiler` | lib; integration: manifest_annotations | 199 | `blocks`, `convert_if_then`, `convert_multiword`, `convert_while_wend_select`, +6 more |
-| `botbilling` | `botserver/crates/botbilling` | lib | 195 | `commercial`, `format`, `lib`, `metric`, +5 more |
+| `botbilling` | `botserver/crates/botbilling` | lib | 199 | `commercial`, `format`, `lib`, `metric`, +5 more |
 | `botsecurity-crypto` | `botserver/crates/botsecurity-crypto` | lib | 171 | `ca`, `config_key_registry`, `config_key_registry_rules`, `encryption`, +6 more |
 | `botxrm` | `botserver/crates/botxrm` | lib | 171 | `contacts_csv`, `csv_parse`, `forecast`, `integrity`, +2 more |
 | `botintegrations` | `botserver/crates/botintegrations` | lib; integration: vault_path | 163 | `auth`, `callback`, `payload`, `plaid`, +2 more |
-| `botmarketing` | `botserver/crates/botmarketing` | lib | 158 | `analytics`, `click_sign`, `email_tracking_link`, `ip_router`, +1 more |
+| `botmarketing` | `botserver/crates/botmarketing` | lib | 161 | `analytics`, `click_sign`, `email_tracking_link`, `ip_router`, +1 more |
 | `botevents` | `botserver/crates/botevents` | lib | 142 | `agui`, `dispatcher`, `envelope`, `events`, +8 more |
 | `botautotask` | `botserver/crates/botautotask` | lib | 140 | `compile_prompt`, `extract_json_object`, `log_level`, `manifest`, +4 more |
 | `botmeet` | `botserver/crates/botmeet` | lib | 138 | `secret_resolution` |
@@ -78,7 +78,7 @@ Run one crate at a time (`cargo test -p <crate> --lib`); the workspace graph doe
 | `botcoreoauth` | `botserver/crates/botcoreoauth` | lib | 82 | `cookies`, `oauth_identity`, `pkce`, `providers`, +2 more |
 | `botchannels` | `botserver/crates/botchannels` | lib | 81 | `channel_type`, `handoff`, `result`, `send_payload`, +2 more |
 | `botwhatsapp` | `botserver/crates/botwhatsapp` | lib | 80 | `utils`, `webhooks` |
-| `botconsent` | `botserver/crates/botconsent` | lib | 77 | `review (integration)`, `revision (integration)`, `security (integration)`, `store`, +1 more |
+| `botconsent` | `botserver/crates/botconsent` | lib | 78 | `review (integration)`, `revision (integration)`, `security (integration)`, `store`, +1 more |
 | `botmemory` | `botserver/crates/botmemory` | lib | 71 | `api`, `extract`, `import`, `models`, +4 more |
 | `botcoresecrets` | `botserver/crates/botcoresecrets` | lib; integration: first_boot | 70 | `first_boot (integration)`, `registry`, `resolve`, `vault_status_https` |
 | `botweba` | `botserver/crates/botweba` | lib | 70 | `base_url (integration)`, `bot_management_page (integration)`, `bot_name (integration)`, `click (integration)`, +8 more |
@@ -284,7 +284,7 @@ Generated from `workspace-test-matrix.toml` and the workflow selectors in the tr
 | `botbasic_core` | 257 | workspace-test maintainers | Library has source test attributes but is not in the workspace-tests matrix yet; no full-library selector is claimed. | #4162 follow-up: add to workspace-tests after the per-crate memory budget check |
 | `botbasic_data` | 131 | workspace-test maintainers | Library has source test attributes but is not in the workspace-tests matrix yet; no full-library selector is claimed. | #4162 follow-up: add to workspace-tests after the per-crate memory budget check |
 | `botbasic_system` | 83 | workspace-test maintainers | Library has source test attributes but is not in the workspace-tests matrix yet; no full-library selector is claimed. | #4162 follow-up: add to workspace-tests after the per-crate memory budget check |
-| `botbilling` | 195 | workspace-test maintainers | Library has source test attributes but is not in the workspace-tests matrix yet; no full-library selector is claimed. | #4162 follow-up: add to workspace-tests after the per-crate memory budget check |
+| `botbilling` | 199 | workspace-test maintainers | Library has source test attributes but is not in the workspace-tests matrix yet; no full-library selector is claimed. | #4162 follow-up: add to workspace-tests after the per-crate memory budget check |
 | `botbiometry` | 9 | workspace-test maintainers | Library has source test attributes but is not in the workspace-tests matrix yet; no full-library selector is claimed. | #4162 follow-up: add to workspace-tests after the per-crate memory budget check |
 | `botbrazil` | 36 | workspace-test maintainers | Library has source test attributes but is not in the workspace-tests matrix yet; no full-library selector is claimed. | #4162 follow-up: add to workspace-tests after the per-crate memory budget check |
 | `botbrowser` | 31 | workspace-test maintainers | Library has source test attributes but is not in the workspace-tests matrix yet; no full-library selector is claimed. | #4162 follow-up: add to workspace-tests after the per-crate memory budget check |
@@ -294,10 +294,10 @@ Generated from `workspace-test-matrix.toml` and the workflow selectors in the tr
 | `botchannelbindings` | 2 | workspace-test maintainers | Library has source test attributes but is not in the workspace-tests matrix yet; no full-library selector is claimed. | #4162 follow-up: add to workspace-tests after the per-crate memory budget check |
 | `botchannels-core` | 1 | workspace-test maintainers | Library has source test attributes but is not in the workspace-tests matrix yet; no full-library selector is claimed. | #4162 follow-up: add to workspace-tests after the per-crate memory budget check |
 | `botclock` | 16 | workspace-test maintainers | Library has source test attributes but is not in the workspace-tests matrix yet; no full-library selector is claimed. | #4162 follow-up: add to workspace-tests after the per-crate memory budget check |
-| `botcloud` | 417 | workspace-test maintainers | Library has source test attributes but is not in the workspace-tests matrix yet; no full-library selector is claimed. | #4162 follow-up: add to workspace-tests after the per-crate memory budget check |
+| `botcloud` | 419 | workspace-test maintainers | Library has source test attributes but is not in the workspace-tests matrix yet; no full-library selector is claimed. | #4162 follow-up: add to workspace-tests after the per-crate memory budget check |
 | `botcompliance` | 354 | workspace-test maintainers | Library has source test attributes but is not in the workspace-tests matrix yet; no full-library selector is claimed. | #4162 follow-up: add to workspace-tests after the per-crate memory budget check |
 | `botconnectors` | 66 | workspace-test maintainers | Library has source test attributes but is not in the workspace-tests matrix yet; no full-library selector is claimed. | #4162 follow-up: add to workspace-tests after the per-crate memory budget check |
-| `botconsent` | 77 | workspace-test maintainers | Library has source test attributes but is not in the workspace-tests matrix yet; no full-library selector is claimed. | #4162 follow-up: add to workspace-tests after the per-crate memory budget check |
+| `botconsent` | 78 | workspace-test maintainers | Library has source test attributes but is not in the workspace-tests matrix yet; no full-library selector is claimed. | #4162 follow-up: add to workspace-tests after the per-crate memory budget check |
 | `botcontracts` | 29 | workspace-test maintainers | Library has source test attributes but is not in the workspace-tests matrix yet; no full-library selector is claimed. | #4162 follow-up: add to workspace-tests after the per-crate memory budget check |
 | `botcontracts-ai` | 1 | workspace-test maintainers | Library has source test attributes but is not in the workspace-tests matrix yet; no full-library selector is claimed. | #4162 follow-up: add to workspace-tests after the per-crate memory budget check |
 | `botcontracts-auth` | 2 | workspace-test maintainers | Library has source test attributes but is not in the workspace-tests matrix yet; no full-library selector is claimed. | #4162 follow-up: add to workspace-tests after the per-crate memory budget check |
@@ -333,7 +333,7 @@ Generated from `workspace-test-matrix.toml` and the workflow selectors in the tr
 | `botm365` | 14 | workspace-test maintainers | Library has source test attributes but is not in the workspace-tests matrix yet; no full-library selector is claimed. | #4162 follow-up: add to workspace-tests after the per-crate memory budget check |
 | `botmail` | 1 | workspace-test maintainers | Library has source test attributes but is not in the workspace-tests matrix yet; no full-library selector is claimed. | #4162 follow-up: add to workspace-tests after the per-crate memory budget check |
 | `botmaintenance` | 9 | workspace-test maintainers | Library has source test attributes but is not in the workspace-tests matrix yet; no full-library selector is claimed. | #4162 follow-up: add to workspace-tests after the per-crate memory budget check |
-| `botmarketing` | 158 | workspace-test maintainers | Library has source test attributes but is not in the workspace-tests matrix yet; no full-library selector is claimed. | #4162 follow-up: add to workspace-tests after the per-crate memory budget check |
+| `botmarketing` | 161 | workspace-test maintainers | Library has source test attributes but is not in the workspace-tests matrix yet; no full-library selector is claimed. | #4162 follow-up: add to workspace-tests after the per-crate memory budget check |
 | `botmarketplace` | 27 | workspace-test maintainers | Library has source test attributes but is not in the workspace-tests matrix yet; no full-library selector is claimed. | #4162 follow-up: add to workspace-tests after the per-crate memory budget check |
 | `botmeet` | 138 | workspace-test maintainers | Library has source test attributes but is not in the workspace-tests matrix yet; no full-library selector is claimed. | #4162 follow-up: add to workspace-tests after the per-crate memory budget check |
 | `botmemory` | 71 | workspace-test maintainers | Library has source test attributes but is not in the workspace-tests matrix yet; no full-library selector is claimed. | #4162 follow-up: add to workspace-tests after the per-crate memory budget check |
