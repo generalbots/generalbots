@@ -220,13 +220,16 @@ fn terminal_and_vm_list_share_lifecycle_reconciliation() {
     assert!(handlers.contains("sync_status"), "terminal must reconcile stored state");
     assert!(handlers.contains("find_by_container"), "terminal must resolve the VM row");
     assert!(handlers.contains("vm_status_refusal"), "terminal must distinguish lifecycle states");
+    assert!(handlers.contains("terminal_reconcile_refusal"), "terminal must surface busy/reconcile failures");
+    assert!(handlers.contains("VM_OPERATION_BUSY"), "terminal must distinguish a busy lifecycle operation");
+    assert!(!handlers.contains("sync_status(vm.id).ok()"), "terminal must not discard reconcile errors");
     let vms = include_str!("../vms_api.rs");
     assert!(vms.contains("list_observed"));
     assert!(vms.contains("sync_status"));
     let preview = include_str!("../projects_api/workspace_preview.rs");
     assert!(preview.contains("hold_vm_activity"));
     let terminal_ws = include_str!("../../../../src/api/terminal/routes/authz.rs");
-    for state in ["vm_stopped", "vm_not_found", "vm_failed", "vm_unavailable"] {
+    for state in ["vm_stopped", "vm_not_found", "vm_failed", "vm_unavailable", "vm_busy"] {
         assert!(terminal_ws.contains(state), "missing terminal state {state}");
     }
 }

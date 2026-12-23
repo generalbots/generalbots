@@ -119,6 +119,19 @@
                     return { container: null, error: t("terminal-context-vm-stopped",
                         "The {env} VM for this project is stopped. Use Run to start it, then reopen the terminal.", params) };
                 }
+                var status = dev && String(dev.status || "").toLowerCase();
+                if (status === "missing") {
+                    return { container: null, error: t("terminal-context-no-vm",
+                        "No {env} VM exists for this project. Use Run to start it, then reopen the terminal.", params) };
+                }
+                if (status === "unavailable") {
+                    return { container: null, error: t("terminal-context-vm-unavailable",
+                        "The {env} VM provider is unavailable. Use Run to recover it, then reopen the terminal.", params) };
+                }
+                if (status === "busy") {
+                    return { container: null, error: t("terminal-context-vm-busy",
+                        "A VM operation for this project is already in progress. Try again when it finishes.", params) };
+                }
                 if (dev) {
                     return { container: null, error: t("terminal-context-vm-not-running",
                         "The {env} VM for this project is not running ({status}). Use Run to start it, then reopen the terminal.", params) };

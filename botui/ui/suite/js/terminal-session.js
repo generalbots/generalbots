@@ -69,8 +69,10 @@
         switch (result && result.state) {
             case "failed": return t("terminal-context-vm-failed", "The {env} VM for this project failed to start. Use Run to retry it, then reopen the terminal.", params);
             case "stopped": return t("terminal-context-vm-stopped", "The {env} VM for this project is stopped. Use Run to start it, then reopen the terminal.", params);
-            case "not_running": return t("terminal-context-vm-not-running", "The {env} VM for this project is not running ({status}). Use Run to start it, then reopen the terminal.", params);
             case "missing": return t("terminal-context-no-vm", "No {env} VM exists for this project. Use Run to start it, then reopen the terminal.", params);
+            case "unavailable": return t("terminal-context-vm-unavailable", "The {env} VM provider is unavailable. Use Run to recover it, then reopen the terminal.", params);
+            case "busy": return t("terminal-context-vm-busy", "A VM operation for this project is already in progress. Try again when it finishes.", params);
+            case "not_running": return t("terminal-context-vm-not-running", "The {env} VM for this project is not running ({status}). Use Run to start it, then reopen the terminal.", params);
             case "forbidden": return t("terminal-context-forbidden", "You do not have access to this project's {env} VM.", params);
             default: return t("terminal-context-lookup-failed", "Could not verify this project's {env} VM. Use Run to start it, or try again.", params);
         }
@@ -82,14 +84,27 @@
     function errorMessage(data, status, context) {
         var code = (data && (data.error || data.code)) || "";
         var detail = data && (data.message || data.error);
-        if (context && (code === "vm_not_found" || code === "vm_stopped" || code === "no_workspace_vm")) {
-            return contextFailureMessage({ context: context, state: code === "vm_stopped" ? "stopped" : "missing" });
+        var contextStates = {
+            vm_not_found: "missing",
+            no_workspace_vm: "missing",
+            vm_stopped: "stopped",
+            vm_failed: "failed",
+            vm_unavailable: "unavailable",
+            vm_busy: "busy"
+        };
+        if (context && contextStates[code]) {
+            return contextFailureMessage({
+                context: context,
+                state: contextStates[code],
+                vm: { status: code.replace(/^vm_/, "") }
+            });
         }
         var map = {
             agent_vm_unavailable: ["terminal-unavailable-agent-vm", "Terminal requires the agent VM, which is not available in this build."],
             no_workspace_vm: ["terminal-hint-no-workspace-vm", "No workspace VM is available for your account."],
             vm_not_found: ["terminal-hint-start-vm", "Send a message in chat to start your workspace VM, then reopen the terminal."],
             vm_stopped: ["terminal-hint-start-vm", "Send a message in chat to start your workspace VM, then reopen the terminal."],
+            vm_busy: ["terminal-vm-busy", "A VM operation is already in progress. Try again when it finishes."],
             incus_unavailable: ["terminal-unavailable-incus", "Terminal needs Incus, but it is not available on this machine."],
             terminal_forbidden: ["terminal-unavailable-forbidden", "The terminal cannot access the workspace VM. Check the Incus permissions."],
             not_found: ["terminal-unavailable-build", "Terminal is not available in this build."]
@@ -110,6 +125,9 @@
         }
         if (code === "terminated") {
             return t("terminal-disconnected-hint", "Disconnected. Input is disabled; choose Reconnect to start a new shell.");
+        }
+        if (code === "vm_busy") {
+            return t("terminal-vm-busy", "A VM operation is already in progress. Try again when it finishes.");
         }
         if (code === "vm_unavailable" || code === "vm_stopping") {
             return t("terminal-vm-unavailable", "The workspace VM is unavailable. Use Run to start it, then choose Reconnect.");
@@ -200,6 +218,12 @@
         if (failed) return resultFor(context, "failed", null, failed);
         var stopped = matching.find(function (vm) { return String(vm.status || "").toLowerCase() === "stopped"; });
         if (stopped) return resultFor(context, "stopped", null, stopped);
+        var missing = matching.find(function (vm) { return String(vm.status || "").toLowerCase() === "missing"; });
+        if (missing) return resultFor(context, "missing", null, missing);
+        var unavailable = matching.find(function (vm) { return String(vm.status || "").toLowerCase() === "unavailable"; });
+        if (unavailable) return resultFor(context, "unavailable", null, unavailable);
+        var busy = matching.find(function (vm) { return String(vm.status || "").toLowerCase() === "busy"; });
+        if (busy) return resultFor(context, "busy", null, busy);
         return resultFor(context, "not_running", null, matching[0]);
     }
     async function resolveUserVm() {

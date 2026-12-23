@@ -163,6 +163,7 @@ fn fake_provider_reconciles_missing_stopped_unavailable_and_preserves_error() {
         ("missing", TerminalRefusalKind::Missing),
         ("failed", TerminalRefusalKind::Failed),
         ("unavailable", TerminalRefusalKind::Unavailable),
+        ("busy", TerminalRefusalKind::Busy),
         ("created", TerminalRefusalKind::NotRunning),
     ];
     for (status, kind) in states {
@@ -413,7 +414,12 @@ fn production_code_wires_the_shared_lifecycle_decisions() {
     assert!(handlers.contains("find_by_container"));
     assert!(handlers.contains("sync_status"));
     assert!(handlers.contains("vm_status_refusal"));
+    assert!(handlers.contains("terminal_reconcile_refusal"));
+    assert!(handlers.contains("VM_OPERATION_BUSY"));
+    assert!(!handlers.contains("sync_status(vm.id).ok()"));
     assert!(handlers.matches("reconcile_terminal_vm(").count() >= 4);
+    assert!(authz.contains("TerminalRefusalKind::Busy"));
+    assert!(authz.contains("vm_busy"));
     let vms = read("botserver/crates/botvibe/src/vms_api.rs");
     assert!(vms.contains("list_observed"));
     assert!(vms.contains("sync_status"));

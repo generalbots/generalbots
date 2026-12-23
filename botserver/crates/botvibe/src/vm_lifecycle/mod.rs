@@ -38,6 +38,7 @@ use uuid::Uuid;
 
 pub(crate) use lifecycle::VmRow;
 pub(crate) use recovery::{DevRunSuccess, RunFailure};
+pub use lifecycle_model::VM_OPERATION_BUSY;
 pub use lifecycle::{
     CreateVmRequest, VmInstance, VmLifecycle, VmResult, VALID_ENVS, VALID_TIERS,
     VM_INSTANCES_SCHEMA,

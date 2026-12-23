@@ -81,15 +81,28 @@ pub(super) async fn create_terminal(
     }
     #[cfg(feature = "vibe")]
     if !is_own_agent_vm {
-        if let Some(vm) = reconcile_terminal_vm(&state.pool, &container) {
-            if let Some((status, error, message)) =
-                authz::vm_status_refusal(&vm.status, vm.error.as_deref(), false)
-            {
-                return (
-                    status,
-                    Json(serde_json::json!({ "error": error, "message": message })),
-                );
+        match reconcile_terminal_vm(&state.pool, &container) {
+            Ok(Some(vm)) => {
+                if let Some((status, error, message)) =
+                    authz::vm_status_refusal(&vm.status, vm.error.as_deref(), false)
+                {
+                    return (
+                        status,
+                        Json(serde_json::json!({ "error": error, "message": message })),
+                    );
+                }
             }
+            Ok(None) => {
+                if let Some((status, error, message)) =
+                    authz::vm_status_refusal("missing", None, false)
+                {
+                    return (
+                        status,
+                        Json(serde_json::json!({ "error": error, "message": message })),
+                    );
+                }
+            }
+            Err(error) => return terminal_reconcile_refusal(&error, false),
         }
     }
     let shell = req
@@ -138,15 +151,28 @@ pub(super) async fn create_terminal(
             log::error!("terminal create failed: {e}");
             #[cfg(feature = "vibe")]
             if !is_own_agent_vm {
-                if let Some(vm) = reconcile_terminal_vm(&state.pool, &container) {
-                    if let Some((status, error, message)) =
-                        authz::vm_status_refusal(&vm.status, vm.error.as_deref(), false)
-                    {
-                        return (
-                            status,
-                            Json(serde_json::json!({ "error": error, "message": message })),
-                        );
+                match reconcile_terminal_vm(&state.pool, &container) {
+                    Ok(Some(vm)) => {
+                        if let Some((status, error, message)) =
+                            authz::vm_status_refusal(&vm.status, vm.error.as_deref(), false)
+                        {
+                            return (
+                                status,
+                                Json(serde_json::json!({ "error": error, "message": message })),
+                            );
+                        }
                     }
+                    Ok(None) => {
+                        if let Some((status, error, message)) =
+                            authz::vm_status_refusal("missing", None, false)
+                        {
+                            return (
+                                status,
+                                Json(serde_json::json!({ "error": error, "message": message })),
+                            );
+                        }
+                    }
+                    Err(error) => return terminal_reconcile_refusal(&error, false),
                 }
             }
             let lower = e.to_ascii_lowercase();
@@ -306,19 +332,24 @@ async fn terminal_ws_loop(
     {
         let container = session.container.clone();
         if let Some(container) = container.as_deref() {
-            if let Some(vm) = reconcile_terminal_vm(&state.pool, container) {
-                if let Some((_, error, message)) =
-                    authz::vm_status_refusal(&vm.status, vm.error.as_deref(), false)
-                {
-                    let payload = serde_json::json!({
-                        "type": "state",
-                        "state": "unavailable",
-                        "code": error,
-                        "message": message,
-                    });
-                    let _ = send_state_frame(&mut socket, payload).await;
-                    return;
+            let refusal = match reconcile_terminal_vm(&state.pool, container) {
+                Ok(Some(vm)) => authz::vm_status_refusal(&vm.status, vm.error.as_deref(), false)
+                    .map(|(_, error, message)| (error, message)),
+                Ok(None) => None,
+                Err(error) => {
+                    let (_, code, message) = terminal_reconcile_refusal_parts(&error, false);
+                    Some((code, message))
                 }
+            };
+            if let Some((error, message)) = refusal {
+                let payload = serde_json::json!({
+                    "type": "state",
+                    "state": "unavailable",
+                    "code": error,
+                    "message": message,
+                });
+                let _ = send_state_frame(&mut socket, payload).await;
+                return;
             }
         }
     }
@@ -481,14 +512,47 @@ async fn terminal_ws_loop(
 }
 
 /// Syncs a project VM row with the provider for terminal create/reconnect.
+/// Busy or failed reconciliation is propagated instead of being mistaken for
+/// "no project VM" and allowed to attach to a VM that is still changing.
 #[cfg(feature = "vibe")]
 fn reconcile_terminal_vm(
     pool: &botcore::shared::utils::DbPool,
     container: &str,
-) -> Option<botvibe::vm_lifecycle::VmInstance> {
+) -> Result<Option<botvibe::vm_lifecycle::VmInstance>, String> {
     let lifecycle = botvibe::vm_lifecycle::VmLifecycle::new(pool.clone());
-    let vm = lifecycle.find_by_container(container).ok().flatten()?;
-    lifecycle.sync_status(vm.id).ok()
+    let Some(vm) = lifecycle.find_by_container(container)? else {
+        return Ok(None);
+    };
+    lifecycle.sync_status(vm.id).map(Some)
+}
+
+#[cfg(feature = "vibe")]
+fn terminal_reconcile_refusal_parts(
+    error: &str,
+    is_own_agent_vm: bool,
+) -> (axum::http::StatusCode, &'static str, String) {
+    let status = if error == botvibe::vm_lifecycle::VM_OPERATION_BUSY {
+        "busy"
+    } else {
+        "unavailable"
+    };
+    authz::vm_status_refusal(status, Some(error), is_own_agent_vm).unwrap_or((
+        axum::http::StatusCode::SERVICE_UNAVAILABLE,
+        "terminal_unavailable",
+        "The terminal could not verify the VM state. Try again.".to_string(),
+    ))
+}
+
+#[cfg(feature = "vibe")]
+fn terminal_reconcile_refusal(
+    error: &str,
+    is_own_agent_vm: bool,
+) -> (axum::http::StatusCode, Json<serde_json::Value>) {
+    let (status, code, message) = terminal_reconcile_refusal_parts(error, is_own_agent_vm);
+    (
+        status,
+        Json(serde_json::json!({ "error": code, "message": message })),
+    )
 }
 
 /// Newest conversation folder inside the user's agent container, or the
