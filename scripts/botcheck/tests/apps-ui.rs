@@ -307,6 +307,8 @@ mod qa_apps_4367_4371;
 mod qa_preview_4378;
 #[path = "regressions/apps-ui/qa_ui_4352_4356.rs"]
 mod qa_ui_4352_4356;
+#[path = "regressions/apps-ui/issue_4450_admin_migration.rs"]
+mod issue_4450_admin_migration;
 #[path = "regressions/apps-ui/regressions.rs"]
 mod regressions;
 #[path = "regressions/apps-ui/security_pages.rs"]
