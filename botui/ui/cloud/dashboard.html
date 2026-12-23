@@ -214,7 +214,7 @@
 <script>
 (async function() {
   // #2090 — dynamic dashboard copy resolves through the catalogue.
-  const t = (key, fallback) => (window.gbT ? window.gbT(key, fallback) : fallback);
+  const t = (key, fallback, params) => (window.gbT ? window.gbT(key, fallback, params) : fallback);
   const token = requireAuth();
   if (!token) return;
   // Kept local: cloud pages tokenize from management_token (cloud getToken()).
@@ -391,7 +391,11 @@
           }
           if (llmNote) {
             const spendUsd = Number(llm.spend_micros_used_day || 0) / 1e6;
-            llmNote.textContent = 'Plan: ' + String(llm.plan_id || currentPlan) + ' · Spend today: $' + spendUsd.toFixed(4);
+            llmNote.textContent = t(
+              'cloud-usage-llm-note',
+              'Plan: {$plan} · Spend today: ${$spend}',
+              { plan: String(llm.plan_id || currentPlan), spend: spendUsd.toFixed(4) }
+            );
           }
         }
       } catch (_) {}

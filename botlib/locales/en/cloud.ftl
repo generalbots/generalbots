@@ -39,6 +39,7 @@ cloud-usage-subtitle = Current plan limits and consumption
 cloud-usage-messages = Messages Today
 cloud-usage-messages-note = Free: 10 msg/day · Shared: unlimited
 cloud-usage-llm = LLM Tokens Today
+cloud-usage-llm-note = Plan: {$plan} · Spend today: ${$spend}
 cloud-usage-storage = Storage
 cloud-usage-storage-note = Pool storage across all workspaces
 cloud-usage-workspaces = Workspaces

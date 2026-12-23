@@ -359,5 +359,3 @@ pub(super) fn validate_operation_id(operation_id: &str) -> Result<(), LlmBudgetE
     }
     Ok(())
 }
-
-/// Atomically reserve platform-funded tokens/spend for one LLM turn.

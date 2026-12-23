@@ -39,6 +39,7 @@ cloud-usage-subtitle = 現在のプラン上限と消費量
 cloud-usage-messages = 本日のメッセージ
 cloud-usage-messages-note = 無料:1 日 10 通 · 共有:無制限
 cloud-usage-llm = 本日の LLM トークン
+cloud-usage-llm-note = プラン: {$plan} · 本日の支出: ${$spend}
 cloud-usage-storage = ストレージ
 cloud-usage-storage-note = すべてのワークスペースでストレージを共有
 cloud-usage-workspaces = ワークスペース

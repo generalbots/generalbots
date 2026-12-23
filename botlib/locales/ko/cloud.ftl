@@ -39,6 +39,7 @@ cloud-usage-subtitle = 현재 플랜 한도와 소비량
 cloud-usage-messages = 오늘의 메시지
 cloud-usage-messages-note = 무료: 하루 10건 · 공유: 무제한
 cloud-usage-llm = 오늘의 LLM 토큰
+cloud-usage-llm-note = 요금제: {$plan} · 오늘 지출: ${$spend}
 cloud-usage-storage = 스토리지
 cloud-usage-storage-note = 모든 워크스페이스에서 스토리지 공유
 cloud-usage-workspaces = 워크스페이스

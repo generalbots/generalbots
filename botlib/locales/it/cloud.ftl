@@ -39,6 +39,7 @@ cloud-usage-subtitle = Limiti e consumo del piano corrente
 cloud-usage-messages = Messaggi oggi
 cloud-usage-messages-note = Gratis: 10 msg/giorno · Condiviso: illimitato
 cloud-usage-llm = Token LLM oggi
+cloud-usage-llm-note = Piano: {$plan} · Spesa oggi: ${$spend}
 cloud-usage-storage = Conservazione
 cloud-usage-storage-note = Deposito piscina in tutti gli spazi di lavoro
 cloud-usage-workspaces = Spazi di lavoro

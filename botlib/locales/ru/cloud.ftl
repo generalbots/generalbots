@@ -39,6 +39,7 @@ cloud-usage-subtitle = Существующие ограничения и пот
 cloud-usage-messages = Сообщения сегодня
 cloud-usage-messages-note = Бесплатно: 10 мсг/сутки; общая: неограниченная
 cloud-usage-llm = Токены LLM сегодня
+cloud-usage-llm-note = Тариф: {$plan} · Расход сегодня: ${$spend}
 cloud-usage-storage = Хранение
 cloud-usage-storage-note = :: хранилище в пуле по всем рабочим местам
 cloud-usage-workspaces = Рабочие места

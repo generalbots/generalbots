@@ -39,6 +39,7 @@ cloud-usage-subtitle = 当前方案限制与消耗
 cloud-usage-messages = 今日消息
 cloud-usage-messages-note = 免费:每天 10 条 · 共享:无限制
 cloud-usage-llm = 今日 LLM 令牌
+cloud-usage-llm-note = 方案: {$plan} · 今日支出: ${$spend}
 cloud-usage-storage = 存储
 cloud-usage-storage-note = 在所有工作区之间共享存储
 cloud-usage-workspaces = 工作区

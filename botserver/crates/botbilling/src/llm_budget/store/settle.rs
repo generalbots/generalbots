@@ -274,6 +274,3 @@ pub fn release_llm_turn(pool: &DbPool, operation_id: &str) -> Result<(), LlmBudg
         Ok(())
     })
 }
-
-/// Persist a BYOK or user-subscription turn without touching the platform
-/// allowance counters.
