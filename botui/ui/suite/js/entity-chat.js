@@ -357,9 +357,21 @@
             if (payload.docsImproveAnchor && input.dataset) {
                 input.dataset.docsImproveAnchor = payload.docsImproveAnchor;
             }
-            if (window.GBChatAskAbout && typeof window.CustomEvent === "function") {
+            if (window.GBChatAskAbout) {
+                var about = window.GBChatAskAbout;
+                // #4343 — when Chat was closed its new composer/session are
+                // created asynchronously. Wait for both readiness markers
+                // instead of dispatching into a stale/removed composer that
+                // the session-change watcher would immediately clear.
+                if (typeof about.isReady === "function" && !about.isReady()) return false;
                 try {
-                    window.dispatchEvent(new window.CustomEvent("gb:entity-chat-handoff", { detail: payload }));
+                    if (typeof about.acceptHandoff === "function") {
+                        if (!about.acceptHandoff(payload)) return false;
+                    } else if (typeof window.CustomEvent === "function") {
+                        window.dispatchEvent(new window.CustomEvent("gb:entity-chat-handoff", { detail: payload }));
+                    } else {
+                        return false;
+                    }
                     focusChat();
                     if (typeof opts.onDelivered === "function") opts.onDelivered(payload);
                     return true;

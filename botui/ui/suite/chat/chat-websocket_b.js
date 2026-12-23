@@ -1,3 +1,32 @@
+// #4344/#4302 — verify the welcome frame's binding. Current servers send an
+// explicit account_id (the verified token subject) separate from the derived
+// conversation user_id. Older deployed servers omit account_id; keep that wire
+// shape working but still compare the authenticated id to the supplied user_id,
+// and never use close code 1008 (browsers only allow 1000 or 4000-4999).
+function gbChatWelcomeMatches(data, expected) {
+  if (!data || !data.session_id || !data.user_id || !data.bot_id) return false;
+  var req = expected || {};
+  if (req.session && String(req.session) !== String(data.session_id)) return false;
+  if (req.bot && req.bot !== "default" && String(req.bot) !== String(data.bot_id)) return false;
+  var hasSeparateAccount = Object.prototype.hasOwnProperty.call(data, "account_id");
+  var serverAccount = hasSeparateAccount ? (data.account_id ?? null) : undefined;
+  var expectedAccount = req.account === undefined ? null : req.account;
+  if (hasSeparateAccount) {
+    if (expectedAccount !== serverAccount) return false;
+    if (req.sessionUser && String(req.sessionUser) !== String(serverAccount)) return false;
+    return true;
+  }
+  // Legacy frame (no account_id key): user_id is the only account binding the
+  // server sent. Compare it when the caller is signed in; never reject a
+  // public/anonymous client whose expected account is null.
+  if (expectedAccount !== null) {
+    if (String(expectedAccount) !== String(data.user_id)) return false;
+  }
+  if (req.sessionUser && String(req.sessionUser) !== String(data.user_id)) return false;
+  return true;
+}
+window.gbChatWelcomeMatches = gbChatWelcomeMatches;
+
 function parseThemeEventContent(c) {
   if (typeof c !== "string" || c.trim().charAt(0) !== "{") return null;
   try { var o = JSON.parse(c); return o && o.event === "change_theme" ? o : null; } catch (e) { return null; }
@@ -22,6 +51,10 @@ function endChatLogin() {
   ChatState.currentSessionId = null;
   ChatState.currentUserId = null;
   ChatState.chatAccountId = null;
+  try {
+    var root = document.getElementById("window-body-chat") || document.getElementById("chat-app");
+    if (root && root.dataset) delete root.dataset.gbChatSessionReady;
+  } catch (e) { /* no DOM */ }
   if (typeof clearChatPending === "function") clearChatPending();
 }
 window.addEventListener("gb:auth:logout", endChatLogin);
@@ -106,12 +139,14 @@ function dialChatSocket(seq) {
       }
 
       if (data.type === "connected") {
-        if (ChatState.pendingSocket !== ws || !data.session_id || !data.user_id || !data.bot_id ||
-            requested.account !== (data.account_id ?? null) ||
-            (window.__GB_SESSION__?.user_id && window.__GB_SESSION__.user_id !== data.account_id) ||
-            (requested.session && requested.session !== data.session_id) ||
-            (requested.bot && requested.bot !== "default" && requested.bot !== data.bot_id)) {
-          ws.close(1008, "Session mismatch");
+        if (ChatState.pendingSocket !== ws ||
+            !gbChatWelcomeMatches(data, {
+              session: requested.session,
+              bot: requested.bot,
+              account: requested.account,
+              sessionUser: window.__GB_SESSION__?.user_id || null,
+            })) {
+          try { ws.close(4008, "Session mismatch"); } catch (e) { /* socket already closing */ }
           return;
         }
         ChatState.pendingSocket = null;

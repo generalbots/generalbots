@@ -130,6 +130,10 @@ window.ChatSwitchBot = function (botName) {
       ChatState.currentBotId = auth.bot_id || "default";
       ChatState.currentBotName = botName;
       try {
+        var chatReadyRoot = document.getElementById("window-body-chat") || document.getElementById("chat-app");
+        if (chatReadyRoot && chatReadyRoot.dataset) chatReadyRoot.dataset.gbChatSessionReady = "1";
+      } catch (e) { /* marker is best-effort for stale handoff gating */ }
+      try {
         localStorage.setItem("gb_chat_" + botName, JSON.stringify({ user_id: auth.user_id }));
         if (window.GBSessionIsolation &&
             typeof window.GBSessionIsolation.writeChatSession === "function") {

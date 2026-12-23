@@ -125,6 +125,10 @@ function proceedWithChatInit() {
       ChatState.currentSessionId = auth.session_id;
       ChatState.currentBotId = auth.bot_id || "default";
       ChatState.currentBotName = botName;
+      try {
+        var chatReadyRoot = document.getElementById("window-body-chat") || document.getElementById("chat-app");
+        if (chatReadyRoot && chatReadyRoot.dataset) chatReadyRoot.dataset.gbChatSessionReady = "1";
+      } catch (e) { /* marker is best-effort for stale handoff gating */ }
       if (auth.bot_id === "00000000-0000-0000-0000-000000000000") {
         var fallbackBot = window.__INITIAL_BOT_NAME__ || "default";
         try { localStorage.removeItem("gb_selected_bot"); } catch (e) { window.gbLogError ? gbLogError(e, "clearStaleChatAuthTokens") : console.error("clearStaleChatAuthTokens", e); }

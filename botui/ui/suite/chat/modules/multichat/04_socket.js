@@ -83,11 +83,17 @@
           try {
             var data = JSON.parse(event.data);
             if (data.type === "connected") {
-              if (t.boundSocket === ws || data.session_id !== sessionId || !data.user_id ||
-                  !data.bot_id || (requestedBot !== "default" && data.bot_id !== requestedBot) ||
-                  account !== (data.account_id ?? null) ||
-                  (window.__GB_SESSION__?.user_id && window.__GB_SESSION__.user_id !== data.account_id)) {
-                ws.close(1008, "Session mismatch");
+              var welcomeOk = t.boundSocket !== ws && typeof window.gbChatWelcomeMatches === "function"
+                ? window.gbChatWelcomeMatches(data, {
+                    session: sessionId, bot: requestedBot, account: account,
+                    sessionUser: window.__GB_SESSION__?.user_id || null,
+                  })
+                : (t.boundSocket !== ws && data.session_id === sessionId && !!data.user_id &&
+                    !!data.bot_id && (requestedBot === "default" || data.bot_id === requestedBot) &&
+                    account === (data.account_id ?? null) &&
+                    !(window.__GB_SESSION__?.user_id && window.__GB_SESSION__.user_id !== data.account_id));
+              if (!welcomeOk) {
+                try { ws.close(4008, "Session mismatch"); } catch (e) { /* socket already closing */ }
                 return;
               }
               t.userId = data.user_id;
