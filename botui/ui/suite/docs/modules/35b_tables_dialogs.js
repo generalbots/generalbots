@@ -309,6 +309,13 @@
       titleKey: "docs-tables-regions", titleFallback: "Table regions",
       render: function (body) {
         var legend = UI.el("div", "gb-dtbl-edge-options");
+        var regionKeys = {
+          totalRow: "total-row",
+          firstCol: "first-col",
+          lastCol: "last-col",
+          bandCols: "band-cols",
+          bandRows: "band-rows"
+        };
         [
           ["totalRow", "data-docs-tbl-total-row", "Total row"],
           ["firstCol", "data-docs-tbl-first-col", "First column"],
@@ -323,7 +330,7 @@
           var active = spec[0] === "bandRows" ? !!design.banded : !!(table && table.getAttribute && table.getAttribute(spec[1]) === "1");
           input.checked = active;
           label.appendChild(input);
-          label.appendChild(document.createTextNode(" " + NS.tr("docs-tables-region-" + spec[0], spec[2])));
+          label.appendChild(document.createTextNode(" " + NS.tr("docs-tables-region-" + regionKeys[spec[0]], spec[2])));
           legend.appendChild(label);
         });
         body.appendChild(legend);
