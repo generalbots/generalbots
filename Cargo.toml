@@ -88,6 +88,7 @@ members = [
   "botserver/crates/botconnectors",
   "botserver/crates/botconsent",
   "botserver/crates/botdocs",
+  "botserver/crates/botooxml",
   "botserver/crates/botzip",
   "botserver/crates/botdomains",
   "botserver/crates/botdrive",
@@ -109,7 +110,6 @@ members = [
   "botserver/crates/botnvidia",
   "botserver/crates/botpaper",
   "botserver/crates/botpeople",
-  "botserver/crates/botooxml",
   "botserver/crates/botplan",
   "botserver/crates/botplayer",
   "botserver/crates/botproducts",
@@ -246,6 +246,7 @@ botchannelbindings = { path = "botserver/crates/botchannelbindings" }
 botconnectors = { path = "botserver/crates/botconnectors" }
 botconsent = { path = "botserver/crates/botconsent" }
 botdocs = { path = "botserver/crates/botdocs" }
+botooxml = { path = "botserver/crates/botooxml" }
 botemail = { path = "botserver/crates/botemail" }
 botlearn = { path = "botserver/crates/botlearn" }
 botlegal = { path = "botserver/crates/botlegal" }
@@ -264,7 +265,6 @@ botmultimodal = { path = "botserver/crates/botmultimodal" }
 botnvidia = { path = "botserver/crates/botnvidia" }
 botpaper = { path = "botserver/crates/botpaper" }
 botpeople = { path = "botserver/crates/botpeople" }
-botooxml = { path = "botserver/crates/botooxml" }
 botplan = { path = "botserver/crates/botplan" }
 botplayer = { path = "botserver/crates/botplayer" }
 botproducts = { path = "botserver/crates/botproducts" }

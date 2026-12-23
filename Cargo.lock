@@ -2978,6 +2978,9 @@ dependencies = [
 [[package]]
 name = "botooxml"
 version = "7.2.2"
+dependencies = [
+ "flate2",
+]
 
 [[package]]
 name = "botpaper"

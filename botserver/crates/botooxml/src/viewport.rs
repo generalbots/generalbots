@@ -329,61 +329,6 @@ impl ViewportCell {
     }
 }
 
- ViewportError> {
-        if rows > self.row_axis.count || cols > self.col_axis.count {
-            return Err(ViewportError::UnknownCoordinate { row: rows, col: cols });
-        }
-        self.frozen_rows = rows;
-        self.frozen_cols = cols;
-        Ok(())
-    }
-
-    pub fn add_merged(&mut self, anchor: CellCoord, row_span: u32, col_span: u32) -> Result<(), ViewportError> {
-        let range = MergedRange {
-            anchor,
-            row_span,
-            col_span,
-        };
-        self.merged_ranges.push(range);
-        if let Err(error) = self.validate() {
-            self.merged_ranges.pop();
-            return Err(error);
-        }
-        Ok(())
-    }
-
-    pub fn set_cell(&mut self, coord: CellCoord, cell: SourceCell) -> Result<(), ViewportError> {
-        if coord.row >= self.row_axis.count || coord.col >= self.col_axis.count {
-            return Err(ViewportError::UnknownCoordinate { row: coord.row, col: coord.col });
-        }
-        self.cells.insert((coord.row, coord.col), cell);
-        Ok(())
-    }
-
-    pub fn merged_anchor_for(&self, coord: CellCoord) -> Option<CellCoord> {
-        self.merged_ranges
-            .iter()
-            .find(|range| range.contains(coord) && !range.is_anchor(coord))
-            .map(|range| range.anchor)
-    }
-
-    /// Refuses writes to hidden cells and merged followers.
-    pub fn writable_coordinate(&self, coord: CellCoord) -> Result<CellCoord, ViewportError> {
-        if coord.row >= self.row_axis.count || coord.col >= self.col_axis.count {
-            return Err(ViewportError::UnknownCoordinate { row: coord.row, col: coord.col });
-        }
-        if self.row_axis.is_hidden(coord.row) || self.col_axis.is_hidden(coord.col) {
-            return Err(ViewportError::HiddenCoordinate { row: coord.row, col: coord.col });
-        }
-        if let Some(anchor) = self.merged_anchor_for(coord) {
-            return Err(ViewportError::MergedFollowerRefused {
-                requested: coord,
-                anchor,
-            });
-        }
-        Ok(coord)
-    }
-}
 
 pub(super) fn check_positive_finite(value: f64, label: &'static str) -> Result<(), ViewportError> {
     if !value.is_finite() {

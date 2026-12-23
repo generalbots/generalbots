@@ -14,6 +14,10 @@ crate-type = ["rlib", "cdylib"]
 default = []
 
 [dependencies]
+# Raw DEFLATE (ZIP method 8) only. flate2's default backend is the pure-Rust
+# miniz_oxide implementation. No renderer, app crate, network, database or
+# native codec dependency.
+flate2 = { workspace = true }
 
 [lints]
 workspace = true
