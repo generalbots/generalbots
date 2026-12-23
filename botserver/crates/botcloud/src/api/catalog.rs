@@ -139,7 +139,7 @@ pub(crate) async fn list_services(
         )>(&mut conn)
         .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, format!("Query: {e}")))?;
 
-    let result: Vec<serde_json::Value> = subs.into_iter().map(|(sid, cname, desc, freq, stat, amt, cur, _interval, sdate, cdate, revision, next_date, end_date, sub_org_id, sub_branch_id)| {
+    let result: Vec<serde_json::Value> = subs.into_iter().map(|(sid, cname, desc, freq, stat, amt, cur, _interval, sdate, cdate, revision, next_date, end_date_value, sub_org_id, sub_branch_id)| {
         let plan_label = desc.as_deref().unwrap_or(&cname);
         let amount_f = botbilling::api_models::bd_to_f64(&amt);
         let amount_minor = amount_f.max(0.0).round() as u64;
@@ -200,7 +200,7 @@ pub(crate) async fn list_services(
             "trial_end": trial_end,
             "previous_trial_end": previous_trial_end,
             "next_invoice_date": next_date,
-            "end_date": end_date,
+            "end_date": end_date_value,
             "org_id": sub_org_id,
             "branch_id": sub_branch_id,
             "created_at": cdate.to_rfc3339(),

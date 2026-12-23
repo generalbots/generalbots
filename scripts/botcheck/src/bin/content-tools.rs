@@ -5866,6 +5866,7 @@ mod gblite {
 
 mod bulletin {
     use super::*;
+    #[cfg(unix)]
     use std::os::unix::fs::PermissionsExt;
 
     const SCHEMA: i64 = 1;
@@ -5938,7 +5939,10 @@ mod bulletin {
             if data.len() > MAX_FILE {
                 return Err(format!("file too large: {rel}"));
             }
+            #[cfg(unix)]
             let mode = if meta.permissions().mode() & 0o111 != 0 { 0o755 } else { 0o644 };
+            #[cfg(not(unix))]
+            let mode = 0o644;
             files.push((rel, data, mode));
         }
         if files.is_empty() {
