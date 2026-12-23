@@ -33,7 +33,10 @@ fn read_manifest(project: &str, path: &str) -> Option<serde_json::Value> {
     }))
 }
 
-fn inspect_workspace(project: &str) -> (VerificationCheck, Option<String>, bool) {
+fn inspect_workspace(
+    project: &str,
+    run_config: &crate::vm_incus::RunConfig,
+) -> (VerificationCheck, Option<String>, bool) {
     let paths = match crate::harness::list_rel(project, "", 4) {
         Ok(paths) => paths,
         Err(error) => {
@@ -69,14 +72,14 @@ fn inspect_workspace(project: &str) -> (VerificationCheck, Option<String>, bool)
         })
         .collect();
     for (index, candidate) in file_paths.iter().enumerate() {
-        if ["package.json", "web/package.json"].contains(&candidate.as_str()) {
+        if candidate == "package.json" || candidate.ends_with("/package.json") {
             if let Some(manifest) = read_manifest(project, candidate.as_str()) {
                 files[index] = manifest;
             }
         }
     }
-    let test_command = declared_test_command(project, &file_paths);
-    let resolved = crate::vm_incus::resolve_web_entry(&files);
+    let test_command = declared_test_command(project, &file_paths, run_config);
+    let resolved = crate::vm_incus::resolve_web_entry_with_config(&files, run_config);
     if let Some(reason) = resolved.unsupported_reason {
         return (
             VerificationCheck::failed("entry", reason),
@@ -123,8 +126,31 @@ fn inspect_workspace(project: &str) -> (VerificationCheck, Option<String>, bool)
     )
 }
 
-fn declared_test_command(project: &str, paths: &[String]) -> Option<String> {
-    if let Some(bytes) = crate::harness::read_rel_file(project, "package.json", 1024 * 1024).ok() {
+fn manifest_prefix(run_config: &crate::vm_incus::RunConfig) -> String {
+    let raw = run_config
+        .package_dir
+        .as_deref()
+        .unwrap_or(".")
+        .trim()
+        .trim_end_matches('/');
+    let normalized = raw.strip_prefix("./").unwrap_or(raw);
+    if normalized.is_empty() || normalized == "." {
+        String::new()
+    } else {
+        format!("{normalized}/")
+    }
+}
+
+fn declared_test_command(
+    project: &str,
+    paths: &[String],
+    run_config: &crate::vm_incus::RunConfig,
+) -> Option<String> {
+    let prefix = manifest_prefix(run_config);
+    let package_json = format!("{prefix}package.json");
+    if let Some(bytes) =
+        crate::harness::read_rel_file(project, &package_json, 1024 * 1024).ok()
+    {
         if let Ok(pkg) = serde_json::from_slice::<serde_json::Value>(&bytes) {
             if pkg
                 .pointer("/scripts/test")
@@ -135,10 +161,18 @@ fn declared_test_command(project: &str, paths: &[String]) -> Option<String> {
             }
         }
     }
-    if paths.iter().any(|path| path == "Cargo.toml") {
+    let cargo_manifest = format!("{prefix}Cargo.toml");
+    if paths
+        .iter()
+        .any(|path| path == "Cargo.toml" || path == &cargo_manifest)
+    {
         return Some("cargo test".to_string());
     }
-    if paths.iter().any(|path| path == "pyproject.toml") {
+    let pyproject = format!("{prefix}pyproject.toml");
+    if paths
+        .iter()
+        .any(|path| path == "pyproject.toml" || path == &pyproject)
+    {
         return Some("python -m pytest".to_string());
     }
     None
@@ -211,18 +245,16 @@ fn test_check(run: &VibeRun, declared: Option<&str>) -> Option<VerificationCheck
     }
 }
 
-fn preview_port_for_name(name: &str) -> u16 {
-    let mut hash: u64 = 1469598103934665603;
-    for byte in name.bytes() {
-        hash ^= u64::from(byte);
-        hash = hash.wrapping_mul(1099511628211);
-    }
-    let offset = (hash % 1000) as u16;
-    let port = crate::settings::RUN_PORT_BASE.saturating_add(offset);
-    if (crate::projects_api::DEV_VM_PORT_MIN..crate::projects_api::DEV_VM_PORT_MAX).contains(&port) {
-        port
-    } else {
-        crate::settings::RUN_PORT_BASE
+fn project_run_config(state: &dyn VibeState, project_id: Option<&str>) -> crate::vm_incus::RunConfig {
+    let Some(project_id) = project_id
+        .and_then(|id| uuid::Uuid::parse_str(id).ok())
+    else {
+        return crate::vm_incus::RunConfig::default();
+    };
+    let registry = crate::projects::ProjectRegistry::new(state.db_pool().clone());
+    match registry.get(project_id) {
+        Ok(Some(project)) => crate::vm_incus::run_config_for_project(&project),
+        _ => crate::vm_incus::RunConfig::default(),
     }
 }
 
@@ -267,12 +299,17 @@ async fn readiness_check(
             ),
         );
     }
-    let name = run
-        .config
-        .project_name
-        .as_deref()
-        .unwrap_or(vm.project_name.as_str());
-    let port = preview_port_for_name(name);
+    // The host port is derived from the registry's raw project name, the
+    // same value project_run_port uses when Run binds the proxy device.
+    // `run.config.project_name` is the slugged workspace key, so hashing it
+    // for names with uppercase, spaces or punctuation probed a different
+    // port and reported a healthy preview as unreachable (#4467).
+    let name = if !vm.project_name.trim().is_empty() {
+        vm.project_name.as_str()
+    } else {
+        run.config.project_name.as_deref().unwrap_or("")
+    };
+    let port = crate::projects_api::project_run_port_for_name(name);
     match crate::vm_lifecycle::VmLifecycle::probe_host_preview(port) {
         Ok(()) => VerificationCheck::passed(
             "readiness",
@@ -289,8 +326,9 @@ pub(crate) async fn collect_verification_evidence(
     run: &VibeRun,
     state: &dyn VibeState,
 ) -> VerificationEvidence {
+    let run_config = project_run_config(state, run.config.project_id.as_deref());
     let (entry, test_command, runtime_entry) = match run.config.project_name.as_deref() {
-        Some(project) if !project.trim().is_empty() => inspect_workspace(project),
+        Some(project) if !project.trim().is_empty() => inspect_workspace(project, &run_config),
         _ => (
             VerificationCheck::skipped(
                 "entry",
@@ -347,3 +385,28 @@ pub(crate) fn finalize_report(
 }
 
 
+
+#[cfg(test)]
+mod tests {
+    use super::manifest_prefix;
+    use crate::vm_incus::RunConfig;
+
+    #[test]
+    fn manifest_prefix_follows_configured_package_dir() {
+        assert_eq!(manifest_prefix(&RunConfig::default()), "");
+        assert_eq!(
+            manifest_prefix(&RunConfig {
+                package_dir: Some("./web/".to_string()),
+                ..RunConfig::default()
+            }),
+            "web/"
+        );
+        assert_eq!(
+            manifest_prefix(&RunConfig {
+                package_dir: Some(".".to_string()),
+                ..RunConfig::default()
+            }),
+            ""
+        );
+    }
+}
