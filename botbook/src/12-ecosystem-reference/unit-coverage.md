@@ -12,7 +12,7 @@ The attribute count is a static function count, not a line-coverage percentage, 
 ## Summary
 
 - Workspace members (Cargo.toml): **143**
-- `.rs` files scanned: **7714**
+- `.rs` files scanned: **7725**
 - Test attributes (`#[test]` / `#[tokio::test]`): **15876**
 - Members with source test attributes: **138**
 - Members with no source test attributes: **5**
@@ -72,7 +72,7 @@ Run one crate at a time (`cargo test -p <crate> --lib`); the workspace graph doe
 | `botsecurity-protection` | `botserver/crates/botsecurity-protection` | lib | 95 | inline `#[cfg(test)]` modules |
 | `botbanking` | `botserver/crates/botbanking` | lib | 92 | `cashflow_rules`, `dashboard`, `handlers`, `intent`, +4 more |
 | `botui` | `botui` | lib; bin: botui; feature-gated test files: 4 | 90 | `security_headers` |
-| `botooxml` | `botserver/crates/botooxml` | lib | 89 | `bridge`, `compare`, `display_list`, `fixture`, +6 more |
+| `botooxml` | `botserver/crates/botooxml` | lib | 89 | `bridge`, `compare`, `core_edit`, `core_opc`, +11 more |
 | `botcalendar` | `botserver/crates/botcalendar` | lib | 87 | `convert`, `free_slots`, `imip`, `imip_reply`, +1 more |
 | `botbasic_system` | `botserver/crates/botbasic_system` | lib; feature-gated test files: 2 | 83 | `coerce_value`, `cosine_similarity`, `create_task`, `error_type`, +5 more |
 | `botmonitoring` | `botserver/crates/botmonitoring` | lib | 83 | `collector`, `policy`, `serializers`, `tile_drilldown` |
