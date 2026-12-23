@@ -23,6 +23,16 @@ pub(super) fn read_document_part(original: &[u8]) -> Result<String, DocxPatchErr
     Ok(xml)
 }
 
+/// Reads `word/styles.xml` when present. Missing or unreadable styles are
+/// non-fatal: style inheritance simply stays unresolved for that save.
+pub(crate) fn read_styles_xml(original: &[u8]) -> Option<String> {
+    let mut archive = ZipArchive::new(Cursor::new(original)).ok()?;
+    let mut entry = archive.by_name("word/styles.xml").ok()?;
+    let mut xml = String::new();
+    entry.read_to_string(&mut xml).ok()?;
+    Some(xml)
+}
+
 /// Rewrites `word/document.xml` and copies every other part verbatim.
 pub(super) fn rewrite_package(
     original: &[u8],

@@ -15,6 +15,8 @@ pub mod review;
 pub mod rich;
 pub mod sections;
 pub mod source;
+pub mod story_map;
+pub mod styles;
 pub mod validate;
 
 pub use anchors::{
@@ -26,7 +28,7 @@ pub use display::{
 };
 pub use fields::{
     field_structures_in_part, snapshot_fields, validate_field_structure, FieldKind, FieldSnapshot,
-    FieldStructure,
+    FieldStructure, ToggleState,
 };
 pub use fingerprint::{
     count_logical_floating_objects, fingerprint_document, AnchorMark, StructuralFingerprint,
@@ -44,7 +46,14 @@ pub use rich::{parse_editor_paragraphs, CharStyle, RichParagraph, RichRun};
 pub use sections::{
     even_and_odd_headers_enabled, section_summaries_from_document, HeaderFooterRef, SectionSummary,
 };
-pub use source::{parse_source_paragraph, Marker, SourceParagraph, SourceRun};
+pub use source::{
+    parse_source_paragraph, parse_source_paragraph_with_styles, Marker, SourceParagraph, SourceRun,
+};
+pub use styles::StyleTable;
+pub use story_map::{
+    build_story_map, story_kind_for_part, StoryBoundary, StoryBoundaryKind, StoryHandle, StoryKind,
+    StoryMap, StoryMapError, StoryNode, StoryNodeKind,
+};
 pub use validate::{
     validate_document_preservation, validate_review_pairing, validate_text_edit_allowed,
 };

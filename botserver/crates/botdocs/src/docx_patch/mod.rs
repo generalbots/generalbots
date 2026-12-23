@@ -35,7 +35,11 @@ mod table_xml;
 mod tables;
 
 pub(crate) use scan::{own_content, scan_paragraphs, ParagraphSpan};
+pub(crate) use package::read_styles_xml;
 
+use crate::docx_fidelity::{
+    parse_source_paragraph, parse_source_paragraph_with_styles, StyleTable,
+};
 use finish::finish_patch;
 use package::read_document_part;
 use runs::{paragraph_splices, paragraph_text};
@@ -236,11 +240,14 @@ pub fn patch_docx_with_content(
     } else {
         None
     };
+    let styles_xml = read_styles_xml(original);
+    let style_table = styles_xml.as_deref().map(StyleTable::from_xml);
     let (patched, report) = patch_document_xml_core(
         &xml,
         model_paragraphs,
         Some(content_html),
         baseline_html.as_deref(),
+        style_table.as_ref(),
     );
     let report = crate::docx_fidelity::attach_unsupported_display(report, &xml, DOCUMENT_PART);
     finish_patch(original, xml, patched, report)
@@ -264,7 +271,8 @@ pub(crate) fn patch_document_xml_with_content(
     model_paragraphs: &[String],
     content_html: Option<&str>,
 ) -> (Option<String>, DocxPatchReport) {
-    let (patched, report) = patch_document_xml_core(xml, model_paragraphs, content_html, None);
+    let (patched, report) =
+        patch_document_xml_core(xml, model_paragraphs, content_html, None, None);
     (patched, crate::docx_fidelity::attach_unsupported_display(report, xml, DOCUMENT_PART))
 }
 
@@ -273,6 +281,7 @@ fn patch_document_xml_core(
     model_paragraphs: &[String],
     content_html: Option<&str>,
     baseline_html: Option<&str>,
+    styles: Option<&StyleTable>,
 ) -> (Option<String>, DocxPatchReport) {
     let mut table_splices: Vec<runs::Splice> = Vec::new();
     if let Some(html) = content_html {
@@ -320,7 +329,12 @@ fn patch_document_xml_core(
             .and_then(|items| items.get(slot))
             .filter(|rich| normalise(&rich.text) == normalise(model_paragraphs[slot].as_str()))
         {
-            let source = crate::docx_fidelity::parse_source_paragraph(xml, span.start, span.end);
+            let source = match styles {
+                Some(table) => parse_source_paragraph_with_styles(
+                    xml, span.start, span.end, table,
+                ),
+                None => parse_source_paragraph(xml, span.start, span.end),
+            };
             // Exact semantic comparison: text (including runs of spaces and
             // non-breaking spaces) plus the effective inline style. Normalised
             // text is only for locating the edit in the legacy plain path.
@@ -457,3 +471,6 @@ mod rich_tests;
 #[cfg(test)]
 #[path = "../docx_patch_package_tests.rs"]
 mod package_tests;
+#[cfg(test)]
+#[path = "../docx_patch_bold_tests.rs"]
+mod bold_tests;
