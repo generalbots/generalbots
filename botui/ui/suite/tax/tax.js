@@ -16,9 +16,49 @@ function appScope(el) {
 
 const taxScope = appScope(document.currentScript);
 const taxRoot = taxScope.querySelector('[data-gb-app="tax"]') || taxScope;
+
+/* Standalone tax.html does not load gb-datetime/gb-shared. Keep formatting
+   usable there while still using the shared helpers whenever the shell
+   provides them. */
+function safeFormatDate(value, opts) {
+  const options = Object.assign({}, opts || {});
+  const locale = options.locale || 'pt-BR';
+  delete options.locale;
+  try {
+    if (typeof window.gbFormatDate === 'function') return window.gbFormatDate(value, opts);
+    return new Intl.DateTimeFormat(locale, options).format(value instanceof Date ? value : new Date(value));
+  } catch (error) {
+    return value instanceof Date ? value.toLocaleDateString(locale) : String(value == null ? '' : value);
+  }
+}
+
+function safeFormatDateTime(value, opts) {
+  const options = Object.assign({}, opts || {});
+  const locale = options.locale || 'pt-BR';
+  delete options.locale;
+  const date = value instanceof Date ? value : new Date(value);
+  if (isNaN(date.getTime())) return '';
+  try {
+    if (typeof window.gbFormatDateTime === 'function') return window.gbFormatDateTime(date, opts);
+    return new Intl.DateTimeFormat(locale, Object.keys(options).length ? options : { dateStyle: 'short', timeStyle: 'short' }).format(date);
+  } catch (error) {
+    return date.toLocaleString(locale);
+  }
+}
+
+function safeFormatCurrency(value, currency, locale) {
+  const amount = Number(value);
+  try {
+    if (typeof window.gbFormatCurrency === 'function') return window.gbFormatCurrency(amount, currency, locale);
+    return new Intl.NumberFormat(locale || 'pt-BR', { style: 'currency', currency: currency || 'BRL' }).format(Number.isFinite(amount) ? amount : 0);
+  } catch (error) {
+    return String(amount);
+  }
+}
+
 const currentDate = taxRoot.querySelector('#currentDate');
 if (currentDate) {
-  currentDate.textContent = gbFormatDate(new Date(), { locale: 'pt-BR',
+  currentDate.textContent = safeFormatDate(new Date(), { locale: 'pt-BR',
     weekday: 'long', year: 'numeric', month: 'long', day: 'numeric'
   });
 }
@@ -118,11 +158,11 @@ function showToast(message, type = 'success') {
   }
 }
 
-function formatCurrency(value) { return gbFormatCurrency(Number(value), 'BRL', 'pt-BR'); }
+function formatCurrency(value) { return safeFormatCurrency(Number(value), 'BRL', 'pt-BR'); }
 
 function formatDateTime(dateStr) {
   if (!dateStr) return '-';
-  return gbFormatDateTime(new Date(dateStr), { locale: 'pt-BR' });
+  return safeFormatDateTime(new Date(dateStr), { locale: 'pt-BR' });
 }
 
 function getStatusBadge(status) {

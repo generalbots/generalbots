@@ -328,7 +328,10 @@ const PosApp = {
         if (!this.state.cart.length || this.state.submitting) return;
         if (this.state.pendingOrder) {
             await this.checkSaleStatus();
-            if (this.state.pendingOrder) return;
+            // If status resolved (sale recorded -> cart cleared) or is still
+            // pending, stop here. Falling through would POST an empty cart and
+            // replace the recovered receipt with a bogus quantity error (#4422).
+            if (this.state.pendingOrder || !this.state.cart.length) return;
         }
         const pendingQtyId = typeof this.pendingQtyId === 'function' ? this.pendingQtyId() : null;
         if (pendingQtyId) {

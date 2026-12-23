@@ -4,9 +4,39 @@
 
 var _projectInfoTarget = null;
 
+function projectInfoT(key, fallback, params) {
+    try {
+        if (typeof window.gbT === "function") {
+            var value = window.gbT(key, fallback, params);
+            if (value != null && value !== "") return value;
+        }
+    } catch (error) { /* fall back to bundled copy */ }
+    return fallback == null ? key : String(fallback);
+}
+
+function projectInfoNumber(n) {
+    var value = Number(n || 0);
+    try {
+        if (typeof window.gbFormatNumber === "function") return window.gbFormatNumber(value, {}, "en-US");
+        return value.toLocaleString ? value.toLocaleString("en-US") : String(value);
+    } catch (error) {
+        return String(value);
+    }
+}
+
+function projectInfoDateTime(value) {
+    var date = value instanceof Date ? value : new Date(value);
+    if (isNaN(date.getTime())) return "—";
+    try {
+        if (typeof window.gbFormatDateTime === "function") return window.gbFormatDateTime(date);
+        return date.toLocaleString();
+    } catch (error) {
+        return date.toISOString();
+    }
+}
+
 function fmtTokens(n) {
-    n = Number(n || 0);
-    return n.toLocaleString ? gbFormatNumber(n, {}, "en-US") : String(n);
+    return projectInfoNumber(n);
 }
 
 function projectInfoHtml(p) {
@@ -20,14 +50,14 @@ function projectInfoHtml(p) {
         ["Repository", p.repository || "—"],
         ["Framework", p.framework || "—"],
         ["Status", p.status || "—"],
-        ["Created", p.created_at ? gbFormatDateTime(new Date(p.created_at)) : "—"],
-        ["Updated", p.updated_at ? gbFormatDateTime(new Date(p.updated_at)) : "—"],
+        ["Created", p.created_at ? projectInfoDateTime(p.created_at) : "—"],
+        ["Updated", p.updated_at ? projectInfoDateTime(p.updated_at) : "—"],
     ];
     var limits = p.limits || {};
     var payload = (p.payload && typeof p.payload === "object" && !Array.isArray(p.payload)) ? p.payload : {};
     if (payload.checkout_failure && payload.checkout_failure.message) {
         rows.push([
-            gbT("vibe-projects-checkout-error", "Checkout error"),
+            projectInfoT("vibe-projects-checkout-error", "Checkout error"),
             String(payload.checkout_failure.message)
         ]);
     }
@@ -41,7 +71,7 @@ function projectInfoHtml(p) {
         '<div style="display:flex;justify-content:space-between;gap:16px;padding:4px 0;border-bottom:1px solid var(--border,var(--id-ink))">' +
         '<span style="color:var(--text-muted,#999)">Total tokens</span><b id="vibe-pi-total">…</b></div>' +
         '<div style="display:flex;justify-content:space-between;gap:16px;padding:4px 0;border-bottom:1px solid var(--border,var(--id-ink))">' +
-        '<span style="color:var(--text-muted,#999)">' + gbT("vibe-project-run-count", "Run count") + '</span><b id="vibe-pi-run-count">…</b></div>' +
+        '<span style="color:var(--text-muted,#999)">' + projectInfoT("vibe-project-run-count", "Run count") + '</span><b id="vibe-pi-run-count">…</b></div>' +
         '<div style="display:flex;justify-content:space-between;gap:16px;padding:4px 0;border-bottom:1px solid var(--border,var(--id-ink))">' +
         '<span style="color:var(--text-muted,#999)">Input tokens</span><b id="vibe-pi-input">…</b></div>' +
         '<div style="display:flex;justify-content:space-between;gap:16px;padding:4px 0;border-bottom:1px solid var(--border,var(--id-ink))">' +
@@ -60,16 +90,16 @@ function projectInfoHtml(p) {
             })
             .join("") +
         '<div class="vibe-project-limits">' +
-        '<b>' + gbT("vibe-runtime-limits", "Runtime limits") + '</b>' +
-        '<label>' + gbT("vibe-limit-timeout", "Run timeout (seconds)") + ' <input type="number" min="1" max="3600" id="vibe-limit-timeout" value="' + esc(limits.run_timeout_secs == null ? 600 : limits.run_timeout_secs) + '"></label>' +
-        '<label>' + gbT("vibe-limit-cost", "Fallback cost per 1M tokens (USD)") + ' <input type="number" min="0" step="0.01" id="vibe-limit-cost" value="' + esc(limits.llm_cost_per_1m_tokens == null ? 0 : limits.llm_cost_per_1m_tokens) + '"></label>' +
-        '<button type="button" class="vibe-btn" data-pi-save-limits="' + esc(id) + '">' + gbT("vibe-limits-save", "Save limits") + '</button>' +
+        '<b>' + projectInfoT("vibe-runtime-limits", "Runtime limits") + '</b>' +
+        '<label>' + projectInfoT("vibe-limit-timeout", "Run timeout (seconds)") + ' <input type="number" min="1" max="3600" id="vibe-limit-timeout" value="' + esc(limits.run_timeout_secs == null ? 600 : limits.run_timeout_secs) + '"></label>' +
+        '<label>' + projectInfoT("vibe-limit-cost", "Fallback cost per 1M tokens (USD)") + ' <input type="number" min="0" step="0.01" id="vibe-limit-cost" value="' + esc(limits.llm_cost_per_1m_tokens == null ? 0 : limits.llm_cost_per_1m_tokens) + '"></label>' +
+        '<button type="button" class="vibe-btn" data-pi-save-limits="' + esc(id) + '">' + projectInfoT("vibe-limits-save", "Save limits") + '</button>' +
         '<span id="vibe-limit-status" role="status" aria-live="polite"></span></div>' +
         '<div class="vibe-project-limits">' +
-        '<label for="vibe-publish-root">' + gbT("vibe-publish-root-label", "Publish directory") + '</label>' +
-        '<input type="text" id="vibe-publish-root" placeholder="' + esc(gbT("vibe-publish-root-placeholder", "e.g. site")) + '" value="' + esc(publishRoot) + '">' +
-        '<div style="color:var(--text-muted,#999)">' + gbT("vibe-publish-root-hint", "Folder that contains index.html (or app.py). Leave empty to publish from the repository root.") + '</div>' +
-        '<button type="button" class="vibe-btn" data-pi-save-publish-root="' + esc(id) + '">' + gbT("vibe-publish-root-save", "Save publish directory") + '</button>' +
+        '<label for="vibe-publish-root">' + projectInfoT("vibe-publish-root-label", "Publish directory") + '</label>' +
+        '<input type="text" id="vibe-publish-root" placeholder="' + esc(projectInfoT("vibe-publish-root-placeholder", "e.g. site")) + '" value="' + esc(publishRoot) + '">' +
+        '<div style="color:var(--text-muted,#999)">' + projectInfoT("vibe-publish-root-hint", "Folder that contains index.html (or app.py). Leave empty to publish from the repository root.") + '</div>' +
+        '<button type="button" class="vibe-btn" data-pi-save-publish-root="' + esc(id) + '">' + projectInfoT("vibe-publish-root-save", "Save publish directory") + '</button>' +
         '<span id="vibe-publish-root-status" role="status" aria-live="polite"></span></div>' +
         '<div id="vibe-pi-history" style="margin-top:10px">' +
         '<div style="font-weight:800;font-size: var(--id-text-xs);margin-bottom:6px">🗂 Run history</div>' +
@@ -108,7 +138,7 @@ function loadProjectInfoStats(p) {
             var limit = document.getElementById("vibe-pi-limit");
             if (limit) {
                 if (totalRuns > runs.length) {
-                    limit.textContent = gbT(
+                    limit.textContent = projectInfoT(
                         "vibe-project-history-limited",
                         "Showing the latest {shown} of {total} runs. Totals include all runs.",
                         { shown: fmtTokens(runs.length), total: fmtTokens(totalRuns) }
@@ -126,7 +156,7 @@ function loadProjectInfoStats(p) {
                 return;
             }
             box.innerHTML = runs.map(function (r) {
-                var when = r.created_at ? gbFormatDateTime(new Date(r.created_at)) : "";
+                var when = r.created_at ? projectInfoDateTime(r.created_at) : "";
                 var dur = "";
                 if (r.created_at && r.completed_at) {
                     var ms = new Date(r.completed_at) - new Date(r.created_at);
@@ -188,8 +218,8 @@ function renderProjectInfoHost(host, p, closeFn) {
         }).then(function (r) { return r.json(); }).then(function (data) {
             if (!data || !data.success) throw new Error((data && data.error) || "Could not save limits");
             p.limits = values;
-            if (status) status.textContent = gbT("vibe-limits-saved", "Saved");
-        }).catch(function (e) { if (status) status.textContent = e.message || gbT("vibe-limits-save-failed", "Save failed"); })
+            if (status) status.textContent = projectInfoT("vibe-limits-saved", "Saved");
+        }).catch(function (e) { if (status) status.textContent = e.message || projectInfoT("vibe-limits-save-failed", "Save failed"); })
           .finally(function () { saveLimits.disabled = false; });
     });
     var savePublishRoot = host.querySelector("[data-pi-save-publish-root]");
@@ -202,14 +232,14 @@ function renderProjectInfoHost(host, p, closeFn) {
         vibeAuthFetch("/api/vibe/projects/" + encodeURIComponent(p.id || p.project_id), {
             method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ publish_root: value })
         }).then(function (r) { return r.json(); }).then(function (data) {
-            if (!data || !data.success) throw new Error((data && data.error) || gbT("vibe-publish-root-save-failed", "Could not save publish directory"));
+            if (!data || !data.success) throw new Error((data && data.error) || projectInfoT("vibe-publish-root-save-failed", "Could not save publish directory"));
             var updated = (data.project && data.project.payload && typeof data.project.payload === "object") ? data.project.payload : {};
             if (value) updated.publish_root = value;
             else delete updated.publish_root;
             p.payload = updated;
-            if (status) status.textContent = gbT("vibe-publish-root-saved", "Publish directory saved.");
+            if (status) status.textContent = projectInfoT("vibe-publish-root-saved", "Publish directory saved.");
         }).catch(function (e) {
-            if (status) status.textContent = (e && e.message) || gbT("vibe-publish-root-save-failed", "Could not save publish directory");
+            if (status) status.textContent = (e && e.message) || projectInfoT("vibe-publish-root-save-failed", "Could not save publish directory");
         }).finally(function () { savePublishRoot.disabled = false; });
     });
     return true;

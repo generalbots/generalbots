@@ -42,6 +42,27 @@ function campaignsNotify(message, isError) {
   }
 }
 
+/* The modal helper ships with the desktop shell, but Campaigns is also served
+   as a standalone fragment. Keep confirmation/prompt available in both. */
+function campaignsPrompt(message, defaultValue) {
+  if (window.GBModal && typeof window.GBModal.prompt === "function") {
+    return window.GBModal.prompt(message, defaultValue || "");
+  }
+  if (typeof window.prompt === "function") {
+    return Promise.resolve(window.prompt(message, defaultValue || ""));
+  }
+  return Promise.resolve(null);
+}
+
+function campaignsConfirm(message, onYes) {
+  if (window.GBModal && typeof window.GBModal.confirm === "function") {
+    return window.GBModal.confirm(message, onYes);
+  }
+  var accepted = typeof window.confirm === "function" ? window.confirm(message) : false;
+  if (accepted && typeof onYes === "function") return Promise.resolve(onYes());
+  return Promise.resolve(accepted);
+}
+
 /* #3363 — one key per logical publish. The server stores the result under it
    so a retry returns the first outcome instead of fanning out again. */
 var campaignsPublishKeySeq = 0;
@@ -246,7 +267,7 @@ window.CampStudio.actions = {
   },
 
   run(id) {
-    GBModal.confirm(campaignsT("campaigns-run-confirm", "Run this campaign now?"),
+    campaignsConfirm(campaignsT("campaigns-run-confirm", "Run this campaign now?"),
       function () { this.runConfirmed(id); }.bind(this));
   },
 
@@ -501,7 +522,7 @@ window.CampStudio.actions = {
   },
 
   async addRecipients(id) {
-    var input = await GBModal.prompt(campaignsT("campaigns-add-recipients-prompt",
+    var input = await campaignsPrompt(campaignsT("campaigns-add-recipients-prompt",
       "Add recipient e-mails separated by commas or new lines"));
     if (input == null) return;
     var emails = String(input).split(/[\s,;]+/).map(function (v) { return v.trim(); })
@@ -542,7 +563,7 @@ window.CampStudio.actions = {
   },
 
   remove(id) {
-    GBModal.confirm(campaignsT("campaigns-delete-confirm",
+    campaignsConfirm(campaignsT("campaigns-delete-confirm",
       "Delete this campaign permanently?"), function () { this.removeConfirmed(id); }.bind(this));
   },
 
