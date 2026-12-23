@@ -175,6 +175,21 @@ pub(crate) const ROUTES: &[ApiEndpoint] = &[
         summary: "registered in crates/botsettings/src/lib.rs",
     },
     ApiEndpoint {
+        method: "GET",
+        path: "/api/settings/sample",
+        summary: "registered in src/main_module/routes/sample_settings.rs",
+    },
+    ApiEndpoint {
+        method: "PUT",
+        path: "/api/settings/sample",
+        summary: "registered in src/main_module/routes/sample_settings.rs",
+    },
+    ApiEndpoint {
+        method: "GET",
+        path: "/api/settings/sample/preview",
+        summary: "registered in src/main_module/routes/sample_settings.rs",
+    },
+    ApiEndpoint {
         method: "POST",
         path: "/api/settings/search",
         summary: "registered in crates/botsettings/src/lib.rs",

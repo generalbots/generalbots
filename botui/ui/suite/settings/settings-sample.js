@@ -1,6 +1,6 @@
 /* Settings → Sample (#4244).
  *
- * Ten industry templates, six independent app groups, preview before Apply
+ * Ten industry templates, ten independent app groups, preview before Apply
  * and a server-owned selection per workspace. Selecting, searching and
  * previewing writes nothing; the only write is PUT /api/settings/sample with
  * the last confirmed revision. Confirmed changes are broadcast to open apps
@@ -16,28 +16,32 @@
     "finance", "legal-services", "agribusiness", "media-marketing", "telecom",
     "engineering-manufacturing", "logistics", "healthcare", "education", "retail"
   ];
-  var GROUP_IDS = ["collaboration", "billing", "xrm", "store", "utilities", "support"];
+  var GROUP_IDS = ["collaboration", "work", "xrm", "billing", "store", "support", "utilities", "creative", "development", "operations"];
 
   var GROUPS = [
-    { id: "collaboration", nameKey: "sample-group-collaboration-name", fallback: "Collaboration", apps: ["drive", "calendar"] },
-    { id: "billing", nameKey: "sample-group-billing-name", fallback: "Billing", apps: ["billing"] },
-    { id: "xrm", nameKey: "sample-group-xrm-name", fallback: "XRM & People", apps: ["xrm", "people"] },
-    { id: "store", nameKey: "sample-group-store-name", fallback: "Store", apps: ["store", "products", "pos"] },
-    { id: "utilities", nameKey: "sample-group-utilities-name", fallback: "Timer & Notepad", apps: ["timer", "notepad"] },
-    { id: "support", nameKey: "sample-group-support-name", fallback: "Support", apps: ["tickets"] }
+    { id: "collaboration", nameKey: "sample-group-collaboration-name", fallback: "Collaboration", apps: ["drive", "docs", "sheet", "slides", "mail", "calendar", "chat", "meet", "minutes", "paper", "workspace", "translation", "o365"] },
+    { id: "work", nameKey: "sample-group-work-name", fallback: "Work", apps: ["approvals", "tasks", "plan", "goals", "timeclock", "learn", "lists", "hr", "project"] },
+    { id: "billing", nameKey: "sample-group-billing-name", fallback: "Billing", apps: ["billing", "banking", "tax", "kyc", "fraud"] },
+    { id: "xrm", nameKey: "sample-group-xrm-name", fallback: "XRM & People", apps: ["people", "xrm", "campaigns", "social"] },
+    { id: "store", nameKey: "sample-group-store-name", fallback: "Store", apps: ["store", "products", "pos", "retail"] },
+    { id: "support", nameKey: "sample-group-support-name", fallback: "Support", apps: ["tickets", "attendant", "handoff"] },
+    { id: "utilities", nameKey: "sample-group-utilities-name", fallback: "Timer & Notepad", apps: ["timer", "notepad", "notes", "clock", "calculator", "weather", "preview", "photos", "recycle", "player", "browser"] },
+    { id: "creative", nameKey: "sample-group-creative-name", fallback: "Creative", apps: ["video", "jukebox", "canvas", "vision", "designer"] },
+    { id: "development", nameKey: "sample-group-development-name", fallback: "Development", apps: ["vibe", "research", "memory", "editor", "database", "integrations", "plugins", "terminal", "automations"] },
+    { id: "operations", nameKey: "sample-group-operations-name", fallback: "Operations", apps: ["events", "analytics", "monitoring", "about", "settings", "desktop", "vault", "migration"] }
   ];
 
   var TEMPLATES = [
-    { id: "finance", nameKey: "sample-template-finance-name", fallback: "Finance", taskKey: "sample-template-finance-task", taskFallback: "Open a monthly statement folder, review a balance summary and locate the draft fee invoice for the same period.", groups: ["collaboration", "billing", "xrm"] },
-    { id: "legal-services", nameKey: "sample-template-legal-services-name", fallback: "Legal & Professional Services", taskKey: "sample-template-legal-services-task", taskFallback: "Follow a matter from client intake to a review appointment and inspect a draft agreement and reimbursement request.", groups: ["collaboration", "xrm", "billing", "support"] },
-    { id: "agribusiness", nameKey: "sample-template-agribusiness-name", fallback: "Agribusiness", taskKey: "sample-template-agribusiness-task", taskFallback: "Open a field log and weather summary, find a herd care date and review a feed supplier's stock list.", groups: ["collaboration", "store", "utilities"] },
-    { id: "media-marketing", nameKey: "sample-template-media-marketing-name", fallback: "Media & Marketing", taskKey: "sample-template-media-marketing-task", taskFallback: "Find an advertiser brief, an editorial deadline, a plan change request and a draft renewal invoice.", groups: ["collaboration", "xrm", "billing", "support"] },
-    { id: "telecom", nameKey: "sample-template-telecom-name", fallback: "Telecom & Call Centers", taskKey: "sample-template-telecom-task", taskFallback: "Compare service plans, inspect an example bill and trace a device replacement ticket to its subscriber.", groups: ["xrm", "support", "store", "billing"] },
-    { id: "engineering-manufacturing", nameKey: "sample-template-engineering-manufacturing-name", fallback: "Engineering & Manufacturing", taskKey: "sample-template-engineering-manufacturing-task", taskFallback: "Compare a project budget with a progress sheet, open an alert and inspect a scheduled maintenance visit.", groups: ["collaboration", "support", "store", "utilities"] },
-    { id: "logistics", nameKey: "sample-template-logistics-name", fallback: "Logistics", taskKey: "sample-template-logistics-task", taskFallback: "Follow a parcel from the pickup calendar to a route manifest, tracking update and delivery exception.", groups: ["collaboration", "xrm", "support", "utilities"] },
-    { id: "healthcare", nameKey: "sample-template-healthcare-name", fallback: "Healthcare", taskKey: "sample-template-healthcare-task", taskFallback: "Open a fictional clinic schedule, a blank intake guide, a team handoff and a report request.", groups: ["collaboration", "support", "utilities"] },
-    { id: "education", nameKey: "sample-template-education-name", fallback: "Education", taskKey: "sample-template-education-task", taskFallback: "Open class folders, inspect a lesson plan and attendance summary, find the review event and open a draft tuition invoice.", groups: ["collaboration", "billing", "utilities"] },
-    { id: "retail", nameKey: "sample-template-retail-name", fallback: "Retail", taskKey: "sample-template-retail-task", taskFallback: "Browse a product with an accessory, compare stock and price, open a simulated sale and return, then follow the delivery ticket.", groups: ["store", "xrm", "billing", "support", "collaboration"] }
+    { id: "finance", nameKey: "sample-template-finance-name", fallback: "Finance", taskKey: "sample-template-finance-task", taskFallback: "Open a monthly statement folder, review a balance summary and locate the draft fee invoice for the same period.", groups: ["collaboration", "work", "billing", "xrm"] },
+    { id: "legal-services", nameKey: "sample-template-legal-services-name", fallback: "Legal & Professional Services", taskKey: "sample-template-legal-services-task", taskFallback: "Follow a matter from client intake to a review appointment and inspect a draft agreement and reimbursement request.", groups: ["collaboration", "work", "xrm", "billing", "support"] },
+    { id: "agribusiness", nameKey: "sample-template-agribusiness-name", fallback: "Agribusiness", taskKey: "sample-template-agribusiness-task", taskFallback: "Open a field log and weather summary, find a herd care date and review a feed supplier's stock list.", groups: ["collaboration", "work", "store", "utilities"] },
+    { id: "media-marketing", nameKey: "sample-template-media-marketing-name", fallback: "Media & Marketing", taskKey: "sample-template-media-marketing-task", taskFallback: "Find an advertiser brief, an editorial deadline, a plan change request and a draft renewal invoice.", groups: ["collaboration", "work", "creative", "xrm"] },
+    { id: "telecom", nameKey: "sample-template-telecom-name", fallback: "Telecom & Call Centers", taskKey: "sample-template-telecom-task", taskFallback: "Compare service plans, inspect an example bill and trace a device replacement ticket to its subscriber.", groups: ["collaboration", "work", "xrm", "support", "store", "billing"] },
+    { id: "engineering-manufacturing", nameKey: "sample-template-engineering-manufacturing-name", fallback: "Engineering & Manufacturing", taskKey: "sample-template-engineering-manufacturing-task", taskFallback: "Compare a project budget with a progress sheet, open an alert and inspect a scheduled maintenance visit.", groups: ["collaboration", "work", "store", "support", "operations"] },
+    { id: "logistics", nameKey: "sample-template-logistics-name", fallback: "Logistics", taskKey: "sample-template-logistics-task", taskFallback: "Follow a parcel from the pickup calendar to a route manifest, tracking update and delivery exception.", groups: ["collaboration", "work", "support", "xrm", "utilities"] },
+    { id: "healthcare", nameKey: "sample-template-healthcare-name", fallback: "Healthcare", taskKey: "sample-template-healthcare-task", taskFallback: "Open a fictional clinic schedule, a blank intake guide, a team handoff and a report request.", groups: ["collaboration", "work", "support", "utilities"] },
+    { id: "education", nameKey: "sample-template-education-name", fallback: "Education", taskKey: "sample-template-education-task", taskFallback: "Open class folders, inspect a lesson plan and attendance summary, find the review event and open a draft tuition invoice.", groups: ["collaboration", "work", "billing", "utilities"] },
+    { id: "retail", nameKey: "sample-template-retail-name", fallback: "Retail", taskKey: "sample-template-retail-task", taskFallback: "Browse a product with an accessory, compare stock and price, open a simulated sale and return, then follow the delivery ticket.", groups: ["collaboration", "work", "store", "xrm", "billing", "support"] }
   ];
 
   var APP_KEYS = {
@@ -325,7 +329,8 @@
   }
 
   function appName(id) {
-    var pair = APP_KEYS[id] || ["", id];
+    var pair = APP_KEYS[id];
+    if (!pair) return String(id || "");
     return t(pair[0], null, pair[1]);
   }
 
