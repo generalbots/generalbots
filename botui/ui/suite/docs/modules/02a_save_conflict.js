@@ -156,6 +156,9 @@ function setSaveFailureStatus(text, options) {
   el.textContent = text;
   el.style.color = SAVE_ERR_COLOR;
   el.removeAttribute("data-conflict");
+  // #4685 — the retry/copy buttons must wrap inside the 360px status bar
+  // instead of being clipped by the single-line receipt style.
+  el.setAttribute("data-failure", "1");
   docsSaveFailureAction(el, docsT("docs-save-retry", "Retry"), o.retry);
   // A copy button without the export helper would be a dead end; the copy
   // action only exists when docs-export-helpers.js is loaded.

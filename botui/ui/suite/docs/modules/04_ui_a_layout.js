@@ -60,7 +60,11 @@ function injectEditorStyles() {
     // #4127 — a conflict is one sentence the user must be able to read whole:
     // it wraps instead of ellipsizing, takes the full status-bar width and the
     // bar (and the receipt above it) keep their height so nothing is clipped.
-    ".save-status[data-conflict]{white-space:normal;overflow:visible;text-overflow:clip;flex:1 1 auto;max-width:100%;overflow-wrap:anywhere;word-break:break-word;line-height:1.35;}",
+    ".save-status[data-conflict],.save-status[data-failure]{white-space:normal;overflow:visible;text-overflow:clip;flex:1 1 100%;max-width:100%;overflow-wrap:anywhere;word-break:break-word;line-height:1.35;}",
+    ".save-status[data-failure]{display:flex;flex-wrap:wrap;align-items:center;gap:6px;}",
+    ".save-status-retry{background:var(--id-surface-solid);color:var(--id-ink);border:1px solid var(--id-line);border-radius:var(--id-radius-sm);cursor:pointer;font-size:var(--id-text-xs);padding:3px 8px;max-width:100%;white-space:normal;text-align:left;overflow-wrap:anywhere;}",
+    ".save-status-retry:hover{border-color:var(--id-accent);}",
+    ".save-status-retry:focus-visible{outline:2px solid var(--id-accent);outline-offset:1px;}",
     ".docs-status-bar{background:var(--id-surface-solid);border-top:1px solid var(--id-line);color:var(--id-muted);flex:0 0 auto;flex-wrap:wrap;row-gap:4px;align-items:flex-start;}",
     ".docs-status-bar>span{flex-wrap:wrap;row-gap:4px;min-width:0;max-width:100%;}",
     "#docs-app .gb-office-save{flex:0 0 auto;}",

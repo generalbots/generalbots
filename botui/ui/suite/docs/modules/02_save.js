@@ -18,6 +18,7 @@ function setSaveStatus(text, isError) {
     // #4127 — only a conflict warning wraps; every other status keeps the
     // compact single-line receipt of the status bar.
     el.removeAttribute("data-conflict");
+    el.removeAttribute("data-failure");
   }
 }
 
@@ -65,6 +66,7 @@ function setSaveConflictStatus(text) {
   el.textContent = text;
   el.style.color = SAVE_ERR_COLOR;
   el.setAttribute("data-conflict", "1");
+  el.removeAttribute("data-failure");
   docsClearSaveReceipt();
 }
 

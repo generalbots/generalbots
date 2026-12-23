@@ -131,6 +131,7 @@
     }
 
     .docs-status-bar { flex-wrap: wrap; gap: 4px; }
+    #docs-app .gb-office-save { padding: 6px 8px; box-sizing: border-box; max-width: 100%; }
 }
 
 /* #3748 — a 540x600 pane inside a wide screen is just as short as a phone.
@@ -323,6 +324,10 @@
         min-height: 44px;
         height: 44px;
     }
+    /* #4685 — a 360px split pane uses the container query even when the browser
+       viewport is wide; the status bar and notice choices must still wrap. */
+    .docs-status-bar { flex-wrap: wrap; gap: 4px; }
+    #docs-app .gb-office-save { padding: 6px 8px; box-sizing: border-box; max-width: 100%; }
 }
 
 /* #2515 — guard contract: any file introducing a transition must also honour

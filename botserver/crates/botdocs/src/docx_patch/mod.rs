@@ -521,3 +521,6 @@ mod bold_tests;
 #[cfg(test)]
 #[path = "../docx_patch_table_blank_tests.rs"]
 mod table_blank_tests;
+#[cfg(test)]
+#[path = "../docx_patch_warning_code_tests.rs"]
+mod warning_code_tests;

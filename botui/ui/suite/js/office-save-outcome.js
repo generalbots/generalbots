@@ -84,6 +84,21 @@
     table_structure_change: [
       "office-save-patch-table-structure-change",
       "Table {table} changed its rows, columns, spans or cells (including empty rows), which cannot be written back safely."
+    ],
+    // #4685 — the remaining typed DOCX patch refusals travel through the same
+    // agent/UI save response; each needs a readable label instead of falling
+    // back to the raw machine code.
+    docx_source_read_failed: [
+      "office-save-patch-docx-source-read-failed",
+      "The stored Word package could not be read ({detail})."
+    ],
+    docx_source_missing: [
+      "office-save-patch-docx-source-missing",
+      "The stored Word package is missing ({detail})."
+    ],
+    docx_preservation_conflict: [
+      "office-save-patch-docx-preservation-conflict",
+      "The edit would detach protected content, so the stored Word package was left untouched ({detail})."
     ]
   };
 
