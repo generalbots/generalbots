@@ -136,6 +136,22 @@ fn provider_double_matrix_reproduces_all_five_readiness_cases() {
     assert_eq!(failed, ("readiness", HTTP_DEADLINE_REASON));
     assert!(static_fail.url.is_none());
 
+    // 5b. Runtime service exit/start failure: a managed process that dies
+    // during startup is tagged app_process, cleans up only the attempt and
+    // preserves an unrelated service so a retry can succeed.
+    let mut node_exit = FakeVm::new(EntryKind::Node);
+    node_exit.checks.http_probe = ProbeOutcome::Exited;
+    let failed = node_exit
+        .launch_with_fallback("rev-node-exit", &node_files(), false)
+        .err()
+        .unwrap_or_else(|| panic!("exited service must not return a URL"));
+    assert_eq!(failed, ("app_process", SERVICE_EXIT_REASON));
+    assert!(node_exit.url.is_none());
+    assert!(!node_exit.managed_running, "failed service is stopped");
+    assert!(node_exit.unrelated_running, "unrelated service is preserved");
+    assert!(!node_exit.revisions.contains_key("rev-node-exit"));
+    assert!(node_exit.calls.contains(&"preserve workspace".to_string()));
+
     // Positive static control: genuinely static content is still served.
     let mut static_ok = FakeVm::new(EntryKind::Static);
     assert!(static_ok
@@ -218,6 +234,7 @@ fn failed_launch_cleanup_preserves_workspace_and_unrelated_services_and_allows_r
     let preview = read_repo("botserver/crates/botvibe/src/projects_api/workspace_preview.rs");
     let ops_preview = read_repo("botserver/crates/botvibe/src/ops_api.rs");
     let run_tier = read_repo("botserver/crates/botvibe/src/projects_api/workspace_run_tier.rs");
+    let run_health = read_repo("botserver/crates/botvibe/src/vm_incus/run_health.rs");
     let shared_ui = read_repo("botui/ui/suite/vibe/vibe-shell/toolbar/01_shared.js");
     let status_ui = read_repo("botui/ui/suite/vibe/vibe-shell/toolbar/04_status.js");
 
@@ -243,10 +260,12 @@ fn failed_launch_cleanup_preserves_workspace_and_unrelated_services_and_allows_r
     }
     contains(&rollback, "\"systemctl\"", "rollback uses systemctl");
     contains(&rollback, "\"vibe-app.service\"", "rollback targets managed service only");
-    assert!(
-        !rollback.contains("\"vibe-app.service\"") || !rollback.contains("stop \"nginx"),
-        "rollback must not stop unrelated services"
-    );
+    for unrelated in ["nginx", "caddy", "postgres", "redis"] {
+        assert!(
+            !rollback.contains(unrelated),
+            "failure cleanup must not stop unrelated service {unrelated}"
+        );
+    }
     contains(&rollback, "/opt/vibe/revisions/{new_revision}", "cleanup removes attempt revision only");
     assert!(
         !rollback.contains("remove_dir_all"),
@@ -255,6 +274,29 @@ fn failed_launch_cleanup_preserves_workspace_and_unrelated_services_and_allows_r
     contains(&run_tier, "\"success\": false,", "Run failure response is not success");
     contains(&run_tier, "\"phase\": phase,", "Run failure carries phase");
     contains(&run_tier, "\"error\": safe,", "Run failure carries sanitized reason");
+    contains(
+        &deploy,
+        "/opt/vibe/generated-static.cjs",
+        "generated static server stays outside the app directory",
+    );
+    contains(
+        &deploy,
+        "if resolved.needs_static_fallback {",
+        "static fallback is pushed only for genuinely static content",
+    );
+    contains(
+        &run_health,
+        "pub(crate) fn probe_host_preview(host_port: u16) -> Result<(), String>",
+        "host preview probe exists",
+    );
+    for needle in [
+        "GET / HTTP/1.0\\r\\nHost: 127.0.0.1\\r\\nConnection: close\\r\\n\\r\\n",
+        "200..500",
+        "preview returned no HTTP status",
+        "preview closed without a response",
+    ] {
+        contains(&run_health, needle, "host preview probe requires an HTTP response");
+    }
     contains(&preview, "StatusCode::BAD_GATEWAY", "Browser preview fails when service is unreachable");
     contains(&ops_preview, "Ok(report) if !report.ok", "ops preview rejects an unsuccessful VM probe");
     contains(&ops_preview, "StatusCode::BAD_GATEWAY", "ops preview exposes probe failure to callers");
@@ -360,9 +402,22 @@ fn real_disposable_node_integration_covers_delay_crash_stale_and_marker_rerun() 
         !assert_probe("node", &probe, "port-free", port).success(),
         "stale listener must fail port-free gate"
     );
-    write(&app, NODE_APP_TWO);
+
+    // Stop/start survival: the same workspace and marker answer after an
+    // explicit stop and a clean start on the same port.
     first.kill();
     wait_for_port_free(&probe, "node", port);
+    let mut restarted = spawn_app("node", &app, port);
+    assert!(
+        assert_probe("node", &probe, "5", port).success(),
+        "Node app must restart from the retained workspace"
+    );
+    assert_eq!(http_marker(port), "node-marker-one");
+    restarted.kill();
+    wait_for_port_free(&probe, "node", port);
+
+    // Edit + rerun: the new response marker must be served, not the old one.
+    write(&app, NODE_APP_TWO);
     let second = spawn_app("node", &app, port);
     assert!(assert_probe("node", &probe, "5", port).success());
     assert_eq!(http_marker(port), "node-marker-two");
@@ -395,9 +450,22 @@ fn real_disposable_python_integration_covers_delay_crash_stale_and_marker_rerun(
     assert_eq!(http_marker(port), "py-marker-one");
 
     assert!(!assert_probe("python3", &probe, "port-free", port).success());
-    write(&app, &PY_APP.replace("__MARKER__", "\"py-marker-two\""));
+
+    // Stop/start survival: the same workspace and marker answer after an
+    // explicit stop and a clean start on the same port.
     first.kill();
     wait_for_port_free(&probe, "python3", port);
+    let mut restarted = spawn_app("python3", &app, port);
+    assert!(
+        assert_probe("python3", &probe, "5", port).success(),
+        "Python app must restart from the retained workspace"
+    );
+    assert_eq!(http_marker(port), "py-marker-one");
+    restarted.kill();
+    wait_for_port_free(&probe, "python3", port);
+
+    // Edit + rerun: the new response marker must be served, not the old one.
+    write(&app, &PY_APP.replace("__MARKER__", "\"py-marker-two\""));
     let second = spawn_app("python3", &app, port);
     assert!(assert_probe("python3", &probe, "5", port).success());
     assert_eq!(http_marker(port), "py-marker-two");

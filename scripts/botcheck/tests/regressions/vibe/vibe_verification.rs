@@ -380,13 +380,26 @@ fn production_wires_checks_surfaces_scaffold_guard_and_locales() {
     for needle in [
         "Declared test command",
         "test/run",
-        "resolve_web_entry",
+        "resolve_web_entry_with_config",
+        "run_config_for_project",
+        "project_run_port_for_name",
+        "vm.project_name.as_str()",
         "probe_host_preview",
         "The project VM instance is missing",
         "harness::list_rel",
     ] {
         contains(&checks, needle, "concrete check evidence");
     }
+    let projects = read_repo("botserver/crates/botvibe/src/projects_api/projects.rs");
+    contains(
+        &projects,
+        "pub(crate) fn project_run_port_for_name(name: &str) -> u16",
+        "single raw-name port derivation shared by Run and verification",
+    );
+    assert!(
+        !checks.contains("preview_port_for_name("),
+        "verification must not hash the slugged workspace key for readiness"
+    );
     contains(&run_loop, "Produced files remain in the workspace", "artifacts retained on failure");
 
     contains(&scaffold, "starter_decision(project_type, description)", "blank brief uses starter decision");
