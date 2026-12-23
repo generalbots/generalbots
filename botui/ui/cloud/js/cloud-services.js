@@ -10,10 +10,10 @@ const PLAN_INCLUDED = {
     label: 'Free Plan',
     price: '$0/mo',
     items: ['1 bot', '20 MB storage', '10 messages/day', 'Unlimited apps'],
-    cta: { text: 'See what Shared includes', href: '/plans' }
+    cta: { text: 'Compare Standard', href: '/plans?plan=standard&compare=1' }
   },
   shared: {
-    label: 'Shared Plan',
+    label: 'Standard Plan',
     price: '$3.99/mo',
     items: ['5 bots / workspaces', '50 GB storage', 'Phone numbers', 'Domains', 'LLM model access'],
     cta: { text: 'Upgrade to Private Cloud', href: '/plans' }

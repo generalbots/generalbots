@@ -32,92 +32,26 @@ fn load_admin_subscription(
     }
 }
 
-pub async fn handle_subscription_upgrade(State(state): State<Arc<BillingApiState>>, Json(req): Json<SubscriptionRequest>) -> impl IntoResponse {
-    let Ok(mut conn) = state.pool.get() else {
-        return (StatusCode::INTERNAL_SERVER_ERROR, Json(serde_json::json!({ "success": false, "error": "Database unavailable" })));
+pub async fn handle_subscription_upgrade(
+    State(state): State<Arc<BillingApiState>>,
+    headers: axum::http::HeaderMap,
+    Json(req): Json<SubscriptionRequest>,
+) -> impl IntoResponse {
+    let input = crate::billing_ui::UpgradeRequest {
+        plan_id: req.plan_id.unwrap_or_else(|| "shared".to_string()),
+        subscription_id: req.subscription_id,
+        expected_revision: req.expected_revision,
+        quote_id: req.quote_id,
+        quote_expires_at: req.quote_expires_at,
+        idempotency_key: req.idempotency_key,
+        term: req.term,
+        currency: req.currency,
     };
-    let branch = branch_id(&state);
-    let requested = req.plan_id.unwrap_or_else(|| "shared".to_string());
-    let Some(plan) = canonical_plan_id(&requested) else {
-        return (StatusCode::BAD_REQUEST, Json(serde_json::json!({ "success": false, "error": "Unknown plan" })));
-    };
-    let Some(subscription) = load_admin_subscription(&mut conn, branch, req.subscription_id).unwrap_or(None) else {
-        return (StatusCode::CONFLICT, Json(serde_json::json!({ "success": false, "error": "An exact subscription_id is required for this account" })));
-    };
-    let amount_minor = bd_to_f64(&subscription.amount).max(0.0).round() as u64;
-    let current_plan = infer_plan_id_from_recurring(subscription.description.as_deref(), amount_minor);
-    if current_plan == plan {
-        return (StatusCode::OK, Json(serde_json::json!({
-            "success": true,
-            "changed": false,
-            "plan": plan,
-            "subscription_id": subscription.id
-        })));
-    }
-    let expected_revision = match req.expected_revision.as_deref() {
-        Some(raw) => match chrono::DateTime::parse_from_rfc3339(raw) {
-            Ok(parsed) => parsed.with_timezone(&Utc),
-            Err(_) => {
-                return (StatusCode::BAD_REQUEST, Json(serde_json::json!({ "success": false, "error": "Invalid expected_revision" })));
-            }
-        },
-        None => subscription.updated_at,
-    };
-    let config = crate::default_product_config();
-    let Some((amount, currency, frequency)) = config.plans.get(plan).and_then(|config_plan| match &config_plan.price {
-        PlanPrice::Fixed { amount, currency, period } => Some((
-            *amount,
-            currency.to_ascii_uppercase(),
-            if *period == BillingPeriod::Yearly { "yearly" } else { "monthly" },
-        )),
-        _ => None,
-    }) else {
-        return (StatusCode::BAD_REQUEST, Json(serde_json::json!({ "success": false, "error": "Plan has no published fixed price" })));
-    };
-    let now = Utc::now();
-    let description = format!("Assinatura {plan} - {frequency}");
-    let updated = diesel::update(
-        billing_recurring::table
-            .filter(billing_recurring::id.eq(subscription.id))
-            .filter(billing_recurring::branch_id.eq(branch))
-            .filter(billing_recurring::updated_at.eq(expected_revision)),
-    )
-    .set((
-        billing_recurring::amount.eq(bd(amount as f64)),
-        billing_recurring::currency.eq(currency.clone()),
-        billing_recurring::frequency.eq(frequency),
-        billing_recurring::description.eq(Some(description)),
-        billing_recurring::status.eq(if subscription.status == "trialing" { "trialing" } else { "active" }),
-        billing_recurring::updated_at.eq(now),
-    ))
-    .execute(&mut conn);
-
-    match updated {
-        Ok(rows) if rows > 0 => (
-            StatusCode::OK,
-            Json(serde_json::json!({
-                "success": true,
-                "changed": true,
-                "plan": plan,
-                "subscription_id": subscription.id,
-                "amount_minor": amount,
-                "currency": currency,
-                "revision": now.to_rfc3339()
-            })),
-        ),
-        Ok(_) => (
-            StatusCode::CONFLICT,
-            Json(serde_json::json!({ "success": false, "error": "Subscription changed in another tab" })),
-        ),
-        Err(e) => {
-            tracing::warn!("Failed to upgrade billing subscription plan: {e}");
-            (
-                StatusCode::INTERNAL_SERVER_ERROR,
-                Json(serde_json::json!({ "success": false, "error": "Failed to upgrade subscription" })),
-            )
-        }
-    }
+    let (status, body) =
+        crate::billing_ui::perform_subscription_upgrade(state, headers, input).await;
+    (status, Json(body))
 }
+
 pub async fn handle_subscription_cancel(State(state): State<Arc<BillingApiState>>, Json(req): Json<SubscriptionRequest>) -> impl IntoResponse {
     let Ok(mut conn) = state.pool.get() else {
         return (StatusCode::INTERNAL_SERVER_ERROR, Json(serde_json::json!({ "success": false, "error": "Database unavailable" })));

@@ -342,6 +342,28 @@ fn revisions_always_advance_and_paid_upgrades_clear_the_old_trial() {
     assert_eq!(apply_upgrade_mutation(&after_paid, &paid), None);
 }
 
+
+#[test]
+fn upgrade_requires_a_non_nil_server_quote_id() {
+    let now = Utc::now();
+    let plan = shared_plan(399, "usd", BillingPeriod::Monthly, Some(14));
+    let free = snapshot("free", now);
+
+    let mut missing = request(now);
+    missing.quote_id = None;
+    assert_eq!(
+        plan_standard_upgrade(&plan, &free, &missing),
+        StandardUpgradeDecision::Rejected(UpgradeRejection::QuoteMismatch)
+    );
+
+    let mut nil = request(now);
+    nil.quote_id = Some(Uuid::nil());
+    assert_eq!(
+        plan_standard_upgrade(&plan, &free, &nil),
+        StandardUpgradeDecision::Rejected(UpgradeRejection::QuoteMismatch)
+    );
+}
+
 #[test]
 fn quote_expiry_is_inclusive_and_idempotency_is_branch_scoped_and_retryable() {
     let now = Utc::now();

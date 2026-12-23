@@ -14,15 +14,62 @@ pub struct TopupBody {
 // ─────────────────────────────────────────────────────────────────────────────
 
 /// `POST /api/cloud/services/{id}/cancel`
+///
+/// #4235 — cancellation is scoped to the caller's verified branch (or a
+/// platform admin). It updates the exact recurring row and never fabricates a
+/// success when the subscription does not belong to the account.
 pub(crate) async fn cancel_service(
-    State(_service): State<Arc<SaasService>>,
+    State(service): State<Arc<SaasService>>,
+    headers: HeaderMap,
     axum::extract::Path(id): axum::extract::Path<Uuid>,
 ) -> Result<Json<serde_json::Value>, (StatusCode, String)> {
-    tracing::info!("Service cancellation requested: {id}");
+    let mut conn = service
+        .pool()
+        .get()
+        .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, format!("DB: {e}")))?;
+    let branch = get_branch_id_from_jwt(&headers, &mut conn)
+        .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, e))?;
+    let admin = is_super_admin(&headers, &mut conn).unwrap_or(false);
+    if !admin && branch.is_none() {
+        return Err((
+            StatusCode::FORBIDDEN,
+            "No verified tenant scope for cancellation".to_string(),
+        ));
+    }
+    let updated = if admin {
+        diesel::sql_query(
+            "UPDATE billing_recurring \
+             SET status = 'cancelled', end_date = COALESCE(end_date, next_invoice_date), updated_at = NOW() \
+             WHERE id = $1",
+        )
+        .bind::<diesel::sql_types::Uuid, _>(id)
+        .execute(&mut conn)
+    } else {
+        diesel::sql_query(
+            "UPDATE billing_recurring \
+             SET status = 'cancelled', end_date = COALESCE(end_date, next_invoice_date), updated_at = NOW() \
+             WHERE id = $1 AND branch_id = $2",
+        )
+        .bind::<diesel::sql_types::Uuid, _>(id)
+        .bind::<diesel::sql_types::Uuid, _>(branch.unwrap_or_else(Uuid::nil))
+        .execute(&mut conn)
+    }
+    .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, format!("Cancel: {e}")))?;
+
+    if updated == 0 {
+        return Err((
+            StatusCode::NOT_FOUND,
+            "Subscription not found for this account".to_string(),
+        ));
+    }
+    tracing::info!("Service cancellation persisted: {id}");
     Ok(Json(serde_json::json!({
+        "success": true,
+        "changed": true,
         "status": "cancelled",
+        "subscription_id": id,
         "service_id": id,
-        "message": "Service cancellation initiated. You will receive a confirmation email shortly."
+        "message": "Subscription cancelled; the previous plan remains active until the end date."
     })))
 }
 

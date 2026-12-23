@@ -318,6 +318,9 @@ pub fn configure_cloud_api_routes(config: SaasConfig) -> Router<Arc<SaasService>
         .route("/api/cloud/bots/creations", get(list_bot_creations))
         .route("/api/cloud/bots/creations/:creation_id", get(get_bot_creation))
         .route("/api/cloud/services", get(list_services))
+        // #4235 — authenticated subscription snapshot alias used by the
+        // Cloud/Settings in-place Standard comparison flow.
+        .route("/api/cloud/subscriptions", get(list_services))
         .route("/api/cloud/services/:id/cancel", post(cancel_service))
         // Invoices
         .route("/api/cloud/invoices", get(list_invoices))

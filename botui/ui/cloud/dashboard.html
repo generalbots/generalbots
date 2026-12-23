@@ -259,7 +259,7 @@
       const badge = document.getElementById('stat-plan-badge');
       const planLabels = {
         free: window.gbT ? gbT('cloud-plan-free', 'Free Plan') : 'Free Plan',
-        shared: window.gbT ? gbT('cloud-plan-shared', 'Shared Plan') : 'Shared Plan',
+        shared: window.gbT ? gbT('cloud-plan-shared', 'Standard Plan') : 'Standard Plan',
         'private-cloud': window.gbT ? gbT('cloud-plan-private', 'Private Cloud') : 'Private Cloud',
       };
       badge.textContent = planLabels[currentPlan] || currentPlan;
@@ -280,8 +280,8 @@
         const ud = document.getElementById('upgrade-desc');
         const uf = document.getElementById('upgrade-features');
         const ub = document.getElementById('upgrade-btn');
-        if (ut) ut.textContent = t('cloud-plan-upgrade-shared-title', 'Go Shared Plan');
-        if (ud) ud.textContent = t('cloud-plan-upgrade-shared-desc', 'Upgrade to Shared Plan ($3.99/mo) for more messages, phone numbers, domains, and LLM access.');
+        if (ut) ut.textContent = t('cloud-plan-upgrade-shared-title', 'Go Standard');
+        if (ud) ud.textContent = t('cloud-plan-upgrade-shared-desc', 'Upgrade to Standard for more messages, phone numbers, domains, and LLM access. Review the current price in Plans.');
         if (uf) uf.innerHTML = [
           t('cloud-upgrade-feature-messages', 'More Messages'),
           t('cloud-upgrade-feature-phone', 'Phone Numbers'),

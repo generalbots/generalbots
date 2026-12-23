@@ -87,10 +87,32 @@ pub(crate) async fn list_services(
     let user_branch_id = get_branch_id_from_jwt(&headers, &mut conn)
         .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, e))?;
     let admin = is_super_admin(&headers, &mut conn).unwrap_or(false);
+    if !admin && user_branch_id.is_none() {
+        return Err((
+            StatusCode::FORBIDDEN,
+            "No verified tenant scope for subscriptions".to_string(),
+        ));
+    }
 
     use crate::schema_ext::billing_recurring::dsl::*;
     let mut query = billing_recurring
-        .select((id, customer_name, description, frequency, status, amount, currency, interval_count, start_date, created_at))
+        .select((
+            id,
+            customer_name,
+            description,
+            frequency,
+            status,
+            amount,
+            currency,
+            interval_count,
+            start_date,
+            created_at,
+            updated_at,
+            next_invoice_date,
+            end_date,
+            org_id,
+            branch_id,
+        ))
         .into_boxed();
 
     if let Some(bid) = user_branch_id {
@@ -98,28 +120,89 @@ pub(crate) async fn list_services(
     }
 
     let subs = query
-        .load::<(Uuid, String, Option<String>, String, String, bigdecimal::BigDecimal, String, i32, chrono::NaiveDate, chrono::DateTime<chrono::Utc>)>(&mut conn)
+        .load::<(
+            Uuid,
+            String,
+            Option<String>,
+            String,
+            String,
+            bigdecimal::BigDecimal,
+            String,
+            i32,
+            chrono::NaiveDate,
+            chrono::DateTime<chrono::Utc>,
+            chrono::DateTime<chrono::Utc>,
+            chrono::NaiveDate,
+            Option<chrono::NaiveDate>,
+            Uuid,
+            Uuid,
+        )>(&mut conn)
         .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, format!("Query: {e}")))?;
 
-    let result: Vec<serde_json::Value> = subs.into_iter().map(|(sid, cname, desc, freq, stat, amt, cur, _interval, sdate, cdate)| {
+    let result: Vec<serde_json::Value> = subs.into_iter().map(|(sid, cname, desc, freq, stat, amt, cur, _interval, sdate, cdate, revision, next_date, end_date, sub_org_id, sub_branch_id)| {
         let plan_label = desc.as_deref().unwrap_or(&cname);
-        let friendly_desc = if stat == "active" && botbilling::api_models::bd_to_f64(&amt) == 0.0 {
+        let amount_f = botbilling::api_models::bd_to_f64(&amt);
+        let amount_minor = amount_f.max(0.0).round() as u64;
+        let plan_id = botbilling::plans::infer_plan_id_from_recurring(desc.as_deref(), amount_minor);
+        let display_name = botbilling::plans::display_label_for_plan(&plan_id)
+            .unwrap_or("Free")
+            .to_string();
+        let friendly_label = if display_name == "Standard" {
+            "Standard"
+        } else {
+            plan_label
+        };
+        let friendly_desc = if stat == "active" && amount_f == 0.0 {
             "GBO Free Service".to_string()
         } else if stat == "trialing" {
-            format!("GBO {} Service (Trial)", plan_label)
+            format!("GBO {} Service (Trial)", friendly_label)
         } else if stat == "active" {
-            format!("GBO {} Service", plan_label)
+            format!("GBO {} Service", friendly_label)
         } else {
-            plan_label.to_string()
+            friendly_label.to_string()
+        };
+        let trial_end = if stat == "trialing" {
+            next_date.and_hms_opt(0, 0, 0).map(|naive| {
+                chrono::DateTime::<chrono::Utc>::from_naive_utc_and_offset(naive, chrono::Utc)
+                    .to_rfc3339()
+            })
+        } else {
+            None
+        };
+        let description_lower = desc.as_deref().unwrap_or("").to_ascii_lowercase();
+        let previous_trial_end = if stat != "trialing" && description_lower.contains("trial") {
+            sdate.and_hms_opt(0, 0, 0).map(|naive| {
+                chrono::DateTime::<chrono::Utc>::from_naive_utc_and_offset(naive, chrono::Utc)
+                    .to_rfc3339()
+            })
+        } else {
+            None
+        };
+        let term = match freq.trim().to_ascii_lowercase().as_str() {
+            "yearly" | "annual" | "annually" | "year" => "yearly",
+            _ => "monthly",
         };
         serde_json::json!({
             "id": sid,
+            "subscription_id": sid,
             "name": friendly_desc,
             "description": desc,
+            "plan_id": plan_id,
+            "technical_id": plan_id,
+            "display_name": display_name,
             "status": stat,
+            "revision": revision.to_rfc3339(),
             "amount": amt.to_string(),
+            "amount_minor": amount_minor,
             "currency": cur,
+            "term": term,
             "period": if _interval > 1 { format!("every {} {}", _interval, freq) } else { freq.to_string() },
+            "trial_end": trial_end,
+            "previous_trial_end": previous_trial_end,
+            "next_invoice_date": next_date,
+            "end_date": end_date,
+            "org_id": sub_org_id,
+            "branch_id": sub_branch_id,
             "created_at": cdate.to_rfc3339(),
             "expires_at": sdate,
         })

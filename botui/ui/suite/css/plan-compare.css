@@ -1,0 +1,183 @@
+/* #4235 — Standard comparison invitation, side panel on desktop and
+   full-screen review on phones. Uses identity tokens and keeps 44px targets. */
+.plan-invite {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--id-space-3, 0.75rem);
+  background: var(--id-accent-soft, var(--accent-dim, var(--bg3)));
+  padding: var(--id-space-4, 1rem);
+  border: 1px solid var(--border, var(--id-line));
+  border-radius: var(--id-radius-card, var(--radius));
+  margin-bottom: 1.25rem;
+}
+
+.plan-invite h2 {
+  margin: 0;
+  font-size: var(--id-text-md, 1.05rem);
+  color: var(--text, var(--id-ink));
+}
+
+.plan-invite p {
+  flex: 1 1 16rem;
+  margin: 0;
+  color: var(--muted, var(--id-ink-muted));
+  font-size: var(--id-text-sm, 0.88rem);
+}
+
+.plan-invite :is(button, a),
+.plan-review-panel :is(button, a.btn-primary, a.btn-secondary) {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-block-size: 44px;
+  padding-inline: var(--id-space-3, 0.75rem);
+  border-radius: var(--id-radius-control, 8px);
+  cursor: pointer;
+}
+
+.plan-invite a {
+  color: var(--id-accent-text, var(--accent2));
+}
+
+.plan-review-host[hidden] {
+  display: none;
+}
+
+.plan-review-backdrop {
+  position: fixed;
+  inset: 0;
+  background: color-mix(in srgb, var(--id-ink, #000) 35%, transparent);
+  z-index: 70;
+}
+
+.plan-review-panel {
+  position: fixed;
+  inset-block: 0;
+  inset-inline-end: 0;
+  z-index: 71;
+  inline-size: min(28rem, 100vw);
+  max-inline-size: 100vw;
+  overflow-y: auto;
+  padding: var(--id-space-5, 1.25rem);
+  background: var(--surface, var(--id-surface-solid, #fff));
+  color: var(--text, var(--id-ink));
+  border-inline-start: 1px solid var(--border, var(--id-line));
+  box-shadow: var(--shadow, 0 12px 32px rgb(0 0 0 / 0.18));
+  display: grid;
+  gap: var(--id-space-3, 0.75rem);
+  align-content: start;
+}
+
+.plan-review-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+}
+
+.plan-review-head h2 {
+  margin: 0;
+  font-size: var(--id-text-lg, 1.15rem);
+}
+
+.plan-review-close {
+  min-inline-size: 44px;
+  min-block-size: 44px;
+  border: 1px solid var(--border, var(--id-line));
+  background: transparent;
+  color: inherit;
+  border-radius: var(--id-radius-pill, 999px);
+  font-size: 1.25rem;
+}
+
+.plan-review-current {
+  margin: 0;
+  color: var(--muted, var(--id-ink-muted));
+  font-size: var(--id-text-sm, 0.88rem);
+}
+
+.plan-review-details {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: var(--id-space-3, 0.75rem);
+  margin: 0;
+  font-variant-numeric: tabular-nums;
+}
+
+.plan-review-details > div {
+  display: grid;
+  gap: 0.15rem;
+  min-width: 0;
+}
+
+.plan-review-details dt {
+  font-size: 0.78rem;
+  color: var(--muted, var(--id-ink-muted));
+}
+
+.plan-review-details dd {
+  margin: 0;
+  text-align: end;
+  overflow-wrap: anywhere;
+}
+
+.plan-compare-table {
+  inline-size: 100%;
+  border-collapse: collapse;
+  font-size: var(--id-text-sm, 0.88rem);
+}
+
+.plan-compare-table th,
+.plan-compare-table td {
+  padding: 0.45rem 0.35rem;
+  border-bottom: 1px solid var(--border, var(--id-line));
+  text-align: start;
+}
+
+.plan-compare-table td:last-child,
+.plan-compare-table th:last-child {
+  text-align: end;
+}
+
+.plan-review-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--id-space-3, 0.75rem);
+}
+
+.plan-review-note {
+  margin: 0;
+  color: var(--muted, var(--id-ink-muted));
+  font-size: var(--id-text-xs, 0.8rem);
+}
+
+.plan-review-panel button:focus-visible,
+.plan-review-panel a:focus-visible,
+.plan-invite button:focus-visible,
+.plan-invite a:focus-visible {
+  outline: 2px solid var(--accent, var(--id-accent, #1976d2));
+  outline-offset: 2px;
+}
+
+@media (max-width: 640px) {
+  .plan-review-panel {
+    inline-size: 100vw;
+    inset: 0;
+    border-inline-start: 0;
+  }
+  .plan-review-details {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .plan-review-details dd {
+    text-align: start;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .plan-review-panel,
+  .plan-review-backdrop {
+    transition: none;
+  }
+}

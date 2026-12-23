@@ -32,6 +32,7 @@
   <link rel="apple-touch-icon" href="/suite/assets/icons/apple-touch-icon.png">
   <link rel="stylesheet" href="/cloud/css/cloud-responsive.css?v=1">
   <link rel="stylesheet" href="/cloud/css/cloud-fragments.css?v=1">
+  <link rel="stylesheet" href="/suite/css/plan-compare.css?v=1">
 </head>
 <body class="mgmt-layout">
 
@@ -41,10 +42,10 @@
     <div class="mgmt-topbar">
       <span class="mgmt-page-title" data-i18n="cloud-plans-title">Plans &amp; Pricing</span>
       <div class="mgmt-topbar-actions">
-        <label style="display:flex;align-items:center;gap:.5rem;font-size:.85rem;color:var(--muted);cursor:pointer">
+        <label id="period-control" hidden style="display:flex;align-items:center;gap:.5rem;font-size:.85rem;color:var(--muted);cursor:pointer">
           <span data-i18n="cloud-period-monthly">Monthly</span>
           <input type="checkbox" id="period-toggle" onchange="togglePeriod()" style="accent-color:var(--accent)">
-          <span data-i18n="cloud-period-yearly">Yearly</span> <span style="color:var(--accent2);font-size:.75rem;font-weight:700" data-i18n="cloud-period-discount">−20%</span>
+          <span data-i18n="cloud-period-yearly">Yearly</span>
         </label>
       </div>
     </div>
@@ -58,29 +59,40 @@
             Scale at your own <span>pace</span>
           </h2>
           <p class="split-pitch-body" style="margin-top:1rem" data-i18n="cloud-plans-pitch-body">
-            Start free, upgrade when you need. Every plan includes a full-featured workspace, unlimited bots, and access to the App Store.
+            Start free and compare Standard when you need more. Limits, terms and prices come from the provider's published plans.
           </p>
         </div>
         <ul class="split-pitch-bullets">
           <li data-i18n="cloud-plans-bullet-no-fees">No setup fees, cancel anytime</li>
           <li data-i18n="cloud-plans-bullet-included">All plans include workspace + drive + email</li>
           <li data-i18n="cloud-plans-bullet-instant">Upgrade or downgrade instantly</li>
-          <li data-i18n="cloud-plans-bullet-annual">20% discount billed annually</li>
+          <li data-i18n="cloud-plans-bullet-annual">Annual pricing is shown only when the provider publishes an annual term</li>
           <li data-i18n="cloud-plans-bullet-enterprise">Enterprise plans with custom SLA available</li>
         </ul>
         <div class="split-trust">
           <div class="split-trust-item"><span class="split-trust-num" data-i18n="cloud-plans-trust-free">Free</span><span class="split-trust-label" data-i18n="cloud-plans-trust-to-start">to start</span></div>
-          <div class="split-trust-item"><span class="split-trust-num">–20%</span><span class="split-trust-label" data-i18n="cloud-plans-trust-annual">annually</span></div>
+          <div class="split-trust-item" id="trust-annual" hidden><span class="split-trust-num" data-i18n="cloud-plans-trust-annual-num">Annual</span><span class="split-trust-label" data-i18n="cloud-plans-trust-annual">terms when published</span></div>
           <div class="split-trust-item"><span class="split-trust-num">∞</span><span class="split-trust-label" data-i18n="cloud-plans-trust-bots">bots</span></div>
         </div>
       </div>
 
       <!-- RIGHT PLANS -->
       <div class="mgmt-split-right">
+        <section class="plan-invite" id="plan-invite" aria-labelledby="standard-title">
+          <h2 id="standard-title" data-i18n="cloud-welcome-standard">Invite Standard to this workspace</h2>
+          <p id="plan-invite-summary" data-i18n="cloud-home-standard-body">Standard includes up to 5 bots in the same workspace, 50 GB storage and a 14-day trial — $3.99/mo.</p>
+          <button type="button" class="btn-primary" data-plan-compare="shared"
+            hx-get="/cloud/partials/plans/standard/compare"
+            hx-target="#plan-review" hx-sync="this:replace"
+            aria-controls="plan-review" aria-expanded="false"
+            data-i18n="cloud-compare-standard">Compare Standard</button>
+          <a href="/dashboard" data-i18n="cloud-stay-free">Stay on Free</a>
+        </section>
         <div class="plans-grid" id="plans-grid">
           <div class="mgmt-empty"><div class="loading-dots"><span></span><span></span><span></span></div></div>
         </div>
         <p id="plans-status" class="order-review-state" role="status" aria-live="polite"></p>
+        <div id="plan-review" class="plan-review-host" aria-live="polite" hidden></div>
 
         <div style="margin-top:2.5rem">
           <div class="mgmt-section-title" style="margin-bottom:1rem" data-i18n="cloud-plans-feature-comparison">Feature Comparison</div>
@@ -100,6 +112,7 @@
 <script src="/cloud/js/cloud.js"></script>
 <script src="/cloud/js/storefront-context.js"></script>
  <script src="/cloud/js/cloud-quote.js"></script>
+ <script src="/suite/js/cloud-plan-compare.js"></script>
  <script src="/cloud/js/cloud-plans.js"></script>
  <script>
  // Tenant admin (private-cloud) has no plan tiers to purchase — go to Store.

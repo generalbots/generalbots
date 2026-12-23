@@ -33,22 +33,22 @@ pub struct SearchQuery {
 }
 
 #[derive(Deserialize)]
-struct UpgradeRequest {
-    plan_id: String,
+pub(crate) struct UpgradeRequest {
+    pub(crate) plan_id: String,
     #[serde(default)]
-    subscription_id: Option<Uuid>,
+    pub(crate) subscription_id: Option<Uuid>,
     #[serde(default)]
-    expected_revision: Option<String>,
+    pub(crate) expected_revision: Option<String>,
     #[serde(default)]
-    quote_id: Option<Uuid>,
+    pub(crate) quote_id: Option<Uuid>,
     #[serde(default)]
-    quote_expires_at: Option<String>,
+    pub(crate) quote_expires_at: Option<String>,
     #[serde(default)]
-    idempotency_key: Option<String>,
+    pub(crate) idempotency_key: Option<String>,
     #[serde(default)]
-    term: Option<String>,
+    pub(crate) term: Option<String>,
     #[serde(default)]
-    currency: Option<String>,
+    pub(crate) currency: Option<String>,
 }
 
 #[derive(Deserialize)]
@@ -68,6 +68,7 @@ use bd_to_f64::*;
 use parse_quota_limit::*;
 pub use html_escape::*;
 use handle_invoices_export::*;
-use handle_subscription_upgrade::*;
+use handle_subscription_upgrade::handle_subscription_upgrade;
+pub(crate) use handle_subscription_upgrade::perform_subscription_upgrade;
 use handle_subscription_cancel::*;
 use handle_quotes::*;

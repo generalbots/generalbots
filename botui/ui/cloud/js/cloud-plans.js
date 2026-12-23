@@ -39,9 +39,12 @@ async function loadPlans(token) {
       }
     }
 
+    setupPeriodControl();
     renderPlans(currentPeriod);
     renderFeatureMatrix();
+    updatePlanInvite();
     injectCatalogJsonLd();
+    maybeOpenFromQuery();
   } catch (err) {
     showError(gbT('cloud-error-prefix', 'Error:') + ' ' + err.message);
   }
@@ -79,12 +82,53 @@ function injectCatalogJsonLd() {
   document.head.appendChild(el);
 }
 
+function canonicalPlanId(value) {
+  if (window.GBPlanCompare && typeof window.GBPlanCompare.canonicalPlanId === 'function') {
+    return window.GBPlanCompare.canonicalPlanId(value) || '';
+  }
+  const raw = String(value || '').trim().toLowerCase().replace(/_/g, '-');
+  if (raw === 'standard' || raw === 'shared') return 'shared';
+  return raw;
+}
+
+function planKey(planId) {
+  const canonical = canonicalPlanId(planId);
+  if (allPlans[planId]) return planId;
+  if (allPlans[canonical]) return canonical;
+  return planId;
+}
+
+function hasPublishedYearlyOffer() {
+  return publishedOffers.some(function (offer) {
+    const period = String(offer.interval || offer.period || '').toLowerCase();
+    return (period === 'yearly' || period === 'annual') && canonicalPlanId(offer.sku || offer.entitlement_plan || offer.offer_code) === 'shared';
+  });
+}
+
+function setupPeriodControl() {
+  const control = document.getElementById('period-control');
+  const trust = document.getElementById('trust-annual');
+  const yearly = hasPublishedYearlyOffer();
+  if (control) control.hidden = !yearly;
+  if (trust) trust.hidden = !yearly;
+  if (!yearly) {
+    currentPeriod = 'monthly';
+    const toggle = document.getElementById('period-toggle');
+    if (toggle) toggle.checked = false;
+  }
+}
+
+window.togglePeriod = function togglePeriod() {
+  toggleBillingPeriod();
+};
+
 function renderPlans(period) {
   const grid = document.getElementById('plans-grid');
   const entries = Object.entries(allPlans);
   const Q = window.GBCloudQuote;
   const status = document.getElementById('plans-status');
   if (status && !entries.length) status.textContent = '';
+  const compareIcon = '';
 
   grid.innerHTML = entries.map(([id, plan]) => {
     const isFree = plan.price.type === 'free';
@@ -125,12 +169,37 @@ function renderPlans(period) {
           <div class="limit-row"><span>${escapeHtml(gbT('cloud-plans-limit-bots', 'Bots'))}</span><span>${formatLimit(plan.limits.bots)}</span></div>
           <div class="limit-row"><span>${escapeHtml(gbT('cloud-plans-limit-users', 'Users'))}</span><span>${formatLimit(plan.limits.users)}</span></div>
         </div>
-        <button class="btn-primary btn-block" ${disabled ? 'disabled aria-disabled="true"' : ''} onclick="selectPlan('${id}')">
+        <button class="btn-primary btn-block" ${disabled ? 'disabled aria-disabled="true"' : ''} onclick="selectPlan('${escapeHtml(id)}')">
           ${isFree ? gbT('cloud-plans-cta-start', 'Get Started') : isCustom ? gbT('cloud-plans-cta-contact', 'Contact Us') : disabled ? gbT('cloud-plans-cta-unavailable', 'Unavailable') : gbT('cloud-plans-cta-choose', 'Choose Plan')}
         </button>
+        ${canonicalPlanId(id) === 'shared' ? `<button type="button" class="btn-secondary btn-block plan-compare-btn"
+          data-plan-compare="${escapeHtml(id)}"
+          hx-get="/cloud/partials/plans/standard/compare"
+          hx-target="#plan-review" hx-sync="this:replace"
+          aria-controls="plan-review" aria-expanded="false"
+          data-i18n="cloud-compare-standard">${escapeHtml(gbT('cloud-compare-standard', 'Compare Standard'))}</button>` : ''}
       </div>
     `;
   }).join('');
+}
+
+function updatePlanInvite() {
+  const summary = document.getElementById('plan-invite-summary');
+  const plan = allPlans.shared;
+  if (!summary || !plan) return;
+  const Q = window.GBCloudQuote;
+  const offer = Q ? Q.selectPublishedOffer(publishedOffers, 'shared', currentPeriod) : null;
+  const snippets = [];
+  if (offer && Q) {
+    snippets.push(Q.formatMoney(offer.unit_amount_minor, offer.currency) +
+      (offer.trial_days ? ' · ' + gbT('cloud-quote-trial', '{days}-day trial', { days: offer.trial_days }) : ''));
+  }
+  if (plan.limits) {
+    snippets.push(gbT('cloud-plan-review-bots', 'Bots') + ': ' + formatLimit(plan.limits.bots));
+    snippets.push(gbT('cloud-plan-review-storage', 'Storage') + ': ' + formatStorage(plan.limits.storage_mb));
+    snippets.push(gbT('cloud-plan-review-users', 'Users') + ': ' + formatLimit(plan.limits.users));
+  }
+  summary.textContent = snippets.join(' · ');
 }
 
 function renderFeatureMatrix() {
@@ -156,19 +225,24 @@ function renderFeatureMatrix() {
   allLimits.forEach(limit => {
     tbody.innerHTML += '<tr><td class="feature-name">' + limitLabel(limit) + '</td>' +
       entries.map(([_, p]) => {
-        const val = p.limits ? p.limits[limit] : null;
-        return '<td>' + (val === null ? '∞' : formatLimit(val)) + '</td>';
+        const hasLimit = p.limits && Object.prototype.hasOwnProperty.call(p.limits, limit);
+        const val = hasLimit ? p.limits[limit] : undefined;
+        const cell = val === null ? '∞' : (val === undefined || val === '' ? '—' : formatLimit(val));
+        return '<td>' + escapeHtml(cell) + '</td>';
       }).join('') + '</tr>';
   });
 }
 
 function toggleBillingPeriod() {
   currentPeriod = document.getElementById('period-toggle').checked ? 'yearly' : 'monthly';
+  if (currentPeriod === 'yearly' && !hasPublishedYearlyOffer()) currentPeriod = 'monthly';
   renderPlans(currentPeriod);
+  updatePlanInvite();
 }
 
 function selectPlan(planId) {
-  const plan = allPlans[planId];
+  const key = planKey(planId);
+  const plan = allPlans[key] || allPlans[planId];
   if (!plan) return;
   if (plan.price.type === 'custom') {
     window.location.href = CLOUD_CONFIG.contactUrl;
@@ -180,7 +254,8 @@ function selectPlan(planId) {
     return;
   }
   const Q = window.GBCloudQuote;
-  const offer = Q ? Q.selectPublishedOffer(publishedOffers, planId, currentPeriod) : null;
+  const canonical = canonicalPlanId(planId);
+  const offer = Q ? Q.selectPublishedOffer(publishedOffers, canonical, currentPeriod) : null;
   const status = document.getElementById('plans-status');
   if (!offer) {
     if (status) {
@@ -224,7 +299,8 @@ function limitLabel(l) {
 }
 
 function formatLimit(val) {
-  if (val === null || val === undefined) return '∞';
+  if (val === null) return '∞';
+  if (val === undefined || val === '') return '—';
   if (val >= 1000000) return (val / 1000000).toFixed(0) + 'M';
   if (val >= 1000) return (val / 1000).toFixed(0) + 'k';
   return val.toString();
@@ -239,6 +315,57 @@ function formatStorage(mb) {
 
 function showError(msg) {
   document.getElementById('plans-grid').innerHTML = '<div class="saas-loading" style="color:var(--id-danger)">' + escapeHtml(msg) + '</div>';
+}
+
+function openCompare(planId, trigger, period) {
+  if (canonicalPlanId(planId) !== 'shared') return Promise.resolve(null);
+  const mount = document.getElementById('plan-review');
+  if (!mount || !window.GBPlanCompare) return Promise.resolve(null);
+  const invite = document.getElementById('plan-invite');
+  if (trigger && trigger.setAttribute) trigger.setAttribute('aria-expanded', 'true');
+  return window.GBPlanCompare.openPanel({
+    mount: mount,
+    trigger: trigger,
+    period: period || currentPeriod,
+    plans: allPlans,
+    offers: publishedOffers,
+    locale: (document.documentElement && document.documentElement.lang) || 'en',
+    onClose: function () {
+      if (trigger && trigger.setAttribute) trigger.setAttribute('aria-expanded', 'false');
+      if (invite) invite.hidden = false;
+    }
+  });
+}
+
+function maybeOpenFromQuery() {
+  try {
+    const params = new URLSearchParams(window.location.search || '');
+    const requested = params.get('plan');
+    const compare = params.get('compare');
+    if (!requested && !compare) return;
+    const canonical = canonicalPlanId(requested || compare);
+    if (canonical === 'shared' || requested === 'standard' || requested === 'shared' || compare === '1') {
+      openCompare('shared', document.querySelector('[data-plan-compare="shared"]'), currentPeriod);
+    }
+  } catch (_) { /* keep plans page usable */ }
+}
+
+if (typeof document !== 'undefined' && document.addEventListener) {
+  document.addEventListener('click', function (event) {
+    const target = event.target && event.target.closest ? event.target.closest('[data-plan-compare]') : null;
+    if (!target) return;
+    if (!window.GBPlanCompare) return;
+    event.preventDefault();
+    openCompare(target.getAttribute('data-plan-compare'), target, currentPeriod);
+  });
+  document.addEventListener('htmx:afterSwap', function (event) {
+    const target = event && event.target;
+    if (!target || !target.querySelector) return;
+    if (target.id !== 'plan-review' && !target.querySelector('#plan-review')) return;
+    if (target.querySelector('[data-plan-compare-fragment]')) {
+      openCompare('shared', document.querySelector('[data-plan-compare="shared"]'), currentPeriod);
+    }
+  });
 }
 
 function doLogout() {

@@ -33,6 +33,8 @@ pub struct SubscriptionRequest {
     #[serde(default)]
     pub quote_id: Option<Uuid>,
     #[serde(default)]
+    pub quote_expires_at: Option<String>,
+    #[serde(default)]
     pub idempotency_key: Option<String>,
     #[serde(default)]
     pub term: Option<String>,

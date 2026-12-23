@@ -46,6 +46,8 @@ const CLOUD_SHARED_ASSETS: &[(&str, &str)] = &[
     // they link the identity tokens to resolve --id-* instead of ad-hoc colours.
     ("suite/css/identity-tokens.css", "text/css"),
     ("suite/js/gb-open.js", "text/javascript"),
+    ("suite/js/cloud-plan-compare.js", "text/javascript"),
+    ("suite/css/plan-compare.css", "text/css"),
     ("manifest.webmanifest", "application/manifest+json"),
 ];
 
@@ -223,6 +225,9 @@ pub fn cloud_fragment_policy(path: &str) -> Option<CloudFragmentPolicy> {
     }
     if rest == "signup/status" || rest.starts_with("signup/status/") {
         return Some(CloudFragmentPolicy::SignupStatus);
+    }
+    if rest == "plans/standard/compare" {
+        return Some(CloudFragmentPolicy::Public);
     }
     if rest == "home"
         || rest.starts_with("home/")
@@ -501,7 +506,15 @@ mod tests {
             cloud_shared_asset_mime("manifest.webmanifest"),
             Some("application/manifest+json")
         );
-        assert_eq!(CLOUD_SHARED_ASSETS.len(), 5);
+        assert_eq!(CLOUD_SHARED_ASSETS.len(), 7);
+        assert_eq!(
+            cloud_shared_asset_mime("suite/js/cloud-plan-compare.js"),
+            Some("text/javascript")
+        );
+        assert_eq!(
+            cloud_shared_asset_mime("suite/css/plan-compare.css"),
+            Some("text/css")
+        );
         assert_eq!(cloud_shared_asset_mime("store.html"), None);
         assert_eq!(cloud_shared_asset_mime("suite/css/other.css"), None);
         assert_eq!(cloud_shared_asset_mime("../.env"), None);

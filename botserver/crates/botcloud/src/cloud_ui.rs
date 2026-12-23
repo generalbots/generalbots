@@ -25,6 +25,11 @@ pub fn configure_cloud_ui_routes() -> Router<Arc<SaasService>> {
         // personalized data, so the fragment proxy can serve it before the
         // authenticated bot list is fetched by the browser module.
         .route("/cloud/partials/home/bots", get(home_bots_partial))
+        // #4235 — accessible Compare Standard / Stay on Free fragment.
+        .route(
+            "/cloud/partials/plans/standard/compare",
+            get(standard_compare_partial),
+        )
         // #4241 — public offer/template queries are anonymous read-only fragments.
         .route("/cloud/partials/offers", get(public_offers_partial))
         .route("/cloud/partials/public/offers", get(public_offers_partial))
@@ -73,6 +78,67 @@ async fn sidebar_partial() -> Response {
 
 async fn home_bots_partial() -> Response {
     home_first_bot::partial_response()
+}
+
+/// `GET /cloud/partials/plans/standard/compare` — anonymous comparison shell
+/// for Standard (the public label of the persisted `shared` tier). It only
+/// reads the product catalog; it never starts a trial, subscription or charge.
+async fn standard_compare_partial() -> Response {
+    let config = botbilling::default_product_config();
+    let free = config.plans.get("free");
+    let shared = config.plans.get("shared");
+    fn limit_text(value: Option<u64>, suffix: &str) -> String {
+        match value {
+            Some(v) => format!("{v}{suffix}"),
+            None => "Unlimited".to_string(),
+        }
+    }
+    let mut rows = String::new();
+    let metrics: [(&str, Option<Option<u64>>, Option<Option<u64>>); 4] = [
+        (
+            "Bots",
+            free.map(|p| p.limits.bots.value()),
+            shared.map(|p| p.limits.bots.value()),
+        ),
+        (
+            "Storage",
+            free.map(|p| p.limits.storage_mb.value()),
+            shared.map(|p| p.limits.storage_mb.value()),
+        ),
+        (
+            "Users",
+            free.map(|p| p.limits.users.value()),
+            shared.map(|p| p.limits.users.value()),
+        ),
+        (
+            "Messages / day",
+            free.map(|p| p.limits.messages_per_day.value()),
+            shared.map(|p| p.limits.messages_per_day.value()),
+        ),
+    ];
+    for (label, current, target) in metrics {
+        let current_text = current
+            .map(|v| limit_text(v, if label == "Storage" { " MB" } else { "" }))
+            .unwrap_or_else(|| "Unknown".to_string());
+        let target_text = target
+            .map(|v| limit_text(v, if label == "Storage" { " MB" } else { "" }))
+            .unwrap_or_else(|| "Unknown".to_string());
+        rows.push_str(&format!(
+            "<tr><th scope=\"row\">{label}</th><td>{current_text}</td><td>{target_text}</td></tr>"
+        ));
+    }
+    let html = format!(
+        "<aside class=\"plan-review-panel\" data-plan-compare-fragment=\"true\" role=\"dialog\" aria-modal=\"true\" aria-labelledby=\"plan-review-title\">\
+         <h2 id=\"plan-review-title\" data-i18n=\"cloud-compare-standard\">Compare Standard</h2>\
+         <p role=\"status\" aria-live=\"polite\" data-plan-review-status data-i18n=\"cloud-plan-review-guest\">Sign in to check eligibility and upgrade in place.</p>\
+         <table class=\"plan-compare-table\"><thead><tr><th scope=\"col\">Feature</th><th scope=\"col\">Free</th><th scope=\"col\">Standard</th></tr></thead><tbody>{rows}</tbody></table>\
+         <div class=\"plan-review-actions\">\
+           <a href=\"/dashboard\" class=\"btn-secondary\" data-i18n=\"cloud-stay-free\">Stay on Free</a>\
+         </div>\
+         <p class=\"plan-review-note\" data-i18n=\"cloud-plan-review-no-subscription\">No matching subscription was found; no plan change was made.</p>\
+         </aside>"
+    );
+    html_response(StatusCode::OK, html)
 }
 
 #[derive(Debug, Deserialize, Default)]

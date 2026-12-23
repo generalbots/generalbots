@@ -344,24 +344,21 @@ function confirmUpgrade() {
     return;
   }
 
-  const planId = selectedPlan.dataset.plan;
-
-  fetch("/api/billing/subscription/upgrade", {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ plan_id: planId }),
-  })
-    .then((response) => response.json())
-    .then((data) => {
-      if (data.success) {
-        showNotification(t("admin-notify-plan-upgraded-successfully", "Plan upgraded successfully!"), "success");
-        closeUpgradeModal();
-        location.reload();
-      } else {
-        showNotification(t("admin-notify-upgrade-failed-reason", "Upgrade failed: {reason}", { reason: data.error }), "error");
-      }
-    })
-    .catch((err) => showNotification(t("admin-notify-error-reason", "Error: {reason}", { reason: err.message }), "error"));
+  const planId = String(selectedPlan.dataset.plan || "").toLowerCase();
+  if (planId !== "shared" && planId !== "standard") {
+    showNotification(
+      t("admin-notify-contact-sales-is-disabled", "Use the Cloud plans page to compare available plans"),
+      "info",
+    );
+    return;
+  }
+  // #4235 — an in-place transition needs the exact subscription, revision,
+  // server quote and idempotency key. Never post a bare plan_id to the legacy
+  // branch-wide endpoint; open the authenticated comparison flow instead.
+  const base = (window.GB_CLOUD_URL ||
+    (window.location.origin || "").replace(/:(3000|8080)$/, ":4000")).replace(/\/$/, "");
+  closeUpgradeModal();
+  window.location.href = base + "/plans?plan=standard&compare=1";
 }
 
 function confirmCancellation() {

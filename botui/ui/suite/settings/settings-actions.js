@@ -359,7 +359,7 @@
         if (!base) {
             base = (window.location.origin || '').replace(/:(3000|8080)$/, ':4000');
         }
-        var w = window.GBOpen.external(base.replace(/\/$/, '') + '/cloud/billing'); if (w) { try { w.opener = null; } catch (e) { window.gbLogError ? gbLogError(e, "openCloudBilling") : console.error("openCloudBilling", e); } }
+        var w = window.GBOpen.external(base.replace(/\/$/, '') + '/plans?plan=standard&compare=1'); if (w) { try { w.opener = null; } catch (e) { window.gbLogError ? gbLogError(e, "openCloudBilling") : console.error("openCloudBilling", e); } }
         return false;
     };
 

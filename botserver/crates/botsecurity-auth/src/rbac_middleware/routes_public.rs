@@ -126,6 +126,9 @@ pub(crate) fn anonymous_routes() -> Vec<RoutePermission> {
         RoutePermission::new("/api/cloud/admin/server-capacity", "GET", "")
             .with_roles(vec!["Admin".into(), "SuperAdmin".into()]),
         RoutePermission::new("/api/cloud/services", "GET", ""),
+        RoutePermission::new("/api/cloud/services/**", "POST", "")
+            .with_roles(vec!["Admin".into(), "SuperAdmin".into()]),
+        RoutePermission::new("/api/cloud/subscriptions", "GET", ""),
         RoutePermission::new("/api/cloud/invoices", "GET", ""),
         RoutePermission::new("/api/cloud/plans", "GET", ""),
         // #4233 — server-priced quote checkout. Creating/reading a quote only
