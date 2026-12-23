@@ -171,6 +171,29 @@ mod tests {
     }
 
     #[test]
+    fn dependent_formula_keeps_full_precision_from_typed_result() {
+        // #4252: a formula reading another formula cell must use the exact
+        // typed value, not the nine-decimal display string. F22 in the
+        // financial control subtracts two ratios and lost 5.67e-10 this way.
+        let mut sheets = vec![worksheet(
+            "Sheet1",
+            vec![
+                ("0,0", formula_cell("=1/3")),
+                ("0,1", formula_cell("=A1*3")),
+            ],
+        )];
+        recalculate_workbook(&mut sheets);
+        let b1 = sheets[0].data.get("0,1").and_then(|cell| cell.typed.clone());
+        match b1 {
+            Some(CellValue::Number(value)) => assert!(
+                (value - 1.0).abs() <= 1e-12,
+                "dependent formula lost precision: {value:.17}"
+            ),
+            other => panic!("expected numeric result, got {other:?}"),
+        }
+    }
+
+    #[test]
     fn leaves_cached_workbook_untouched() {
         let mut cell = formula_cell("=SUM(A1:A2)");
         cell.value = Some("3".to_string());

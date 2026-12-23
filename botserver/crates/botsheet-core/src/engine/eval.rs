@@ -167,24 +167,34 @@ fn resolve_reference(r: &Reference, worksheets: &[Worksheet], current: usize) ->
 }
 
 fn cell_value_at(worksheet: &Worksheet, key: &str) -> CellValue {
-    match worksheet.data.get(key) {
-        Some(cell) => {
-            if cell.formula.is_some() {
-                // A formula cell resolves to its cached value; the dependency
-                // engine recalculates it before consumers read it.
-                if let Some(ref v) = cell.value {
-                    CellValue::parse(v)
-                } else {
-                    CellValue::Empty
-                }
-            } else if let Some(ref v) = cell.value {
-                CellValue::parse(v)
-            } else {
-                CellValue::Empty
-            }
+    let Some(cell) = worksheet.data.get(key) else {
+        return CellValue::Empty;
+    };
+    // The typed value is the full-precision result. `value` is the grid
+    // display string, rounded to nine decimals, so reparsing it for dependent
+    // formulas loses precision on every chain step (#4252). Fall back to the
+    // string only when no typed value was recorded.
+    if let Some(typed) = cell.typed.as_ref() {
+        let fallback_text = cell
+            .value
+            .as_deref()
+            .is_some_and(|value| !value.trim().is_empty());
+        if !matches!(typed, CellValue::Empty) || !fallback_text {
+            return typed.clone();
         }
-        None => CellValue::Empty,
     }
+    if cell.formula.is_some() {
+        // A formula cell resolves to its cached value; the dependency
+        // engine recalculates it before consumers read it.
+        if let Some(ref v) = cell.value {
+            return CellValue::parse(v);
+        }
+        return CellValue::Empty;
+    }
+    if let Some(ref v) = cell.value {
+        return CellValue::parse(v);
+    }
+    CellValue::Empty
 }
 
 fn cell_is_number(cell: &crate::types::CellData) -> bool {
