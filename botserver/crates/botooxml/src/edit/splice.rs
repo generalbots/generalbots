@@ -159,8 +159,8 @@ pub fn apply_xml_splices(
     splices: &[Splice],
     limits: &Limits,
 ) -> Result<(Vec<u8>, crate::xml::XmlSourceMap), CoreError> {
-    let _ = crate::xml::XmlSourceMap::parse(source, limits)?;
-    let candidate = apply_splices(source, splices, limits)?;
+    let source_map = crate::xml::XmlSourceMap::parse(source, limits)?;
+    let candidate = apply_splices(source_map.bytes(), splices, limits)?;
     let rebuilt = crate::xml::XmlSourceMap::parse(&candidate, limits)?;
     Ok((candidate, rebuilt))
 }

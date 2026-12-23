@@ -206,8 +206,8 @@ pub fn prepare_commit(
     limits.check_input_len(request.candidate.len())?;
     validate_envelope_for(request.format, &request.original)?;
     validate_envelope_for(request.format, &request.candidate)?;
-    let _ = rebuild_source_map(request.format, &request.original, limits)?;
-    let _ = rebuild_source_map(request.format, &request.candidate, limits)?;
+    let _original_map = rebuild_source_map(request.format, &request.original, limits)?;
+    let _candidate_map = rebuild_source_map(request.format, &request.candidate, limits)?;
     let original_sha256 = sha256(&request.original);
     let candidate_sha256 = sha256(&request.candidate);
     let binding = binding_digest(
@@ -247,7 +247,7 @@ pub fn prepare_verified_commit(
         &request.candidate,
         limits,
     )?;
-    let _ = outcome.reopened;
+    let _reopened = outcome.reopened;
     prepare_commit(request, limits)
 }
 
@@ -408,10 +408,10 @@ pub fn rebuild_source_map(
     match format {
         DocumentFormat::Xml => {
             let map = XmlSourceMap::parse(bytes, limits)?;
-            let root_local = map
-                .element(map.root)
-                .map(|element| element.local.clone())
-                .unwrap_or_default();
+            let root_local = match map.element(map.root) {
+                Some(element) => element.local.clone(),
+                None => String::new(),
+            };
             let canonical = format!("xml:{}:{}", map.elements.len(), root_local);
             Ok(SourceMapSummary {
                 kind: "xml",

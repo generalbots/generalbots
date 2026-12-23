@@ -198,7 +198,10 @@ impl Relationships {
                     edge.owner.clone(),
                     edge.id.clone(),
                     edge.rel_type.clone(),
-                    edge.external_target.clone().unwrap_or_default(),
+                    edge.external_target
+                        .as_deref()
+                        .unwrap_or("")
+                        .to_string(),
                 )
             })
             .collect();

@@ -454,7 +454,7 @@ impl Parser<'_> {
             .text
             .get(start..self.pos)
             .ok_or(CoreError::InvalidXml("name is not on a character boundary"))?;
-        let _ = validate_qname(name)?;
+        validate_qname(name)?;
         Ok(name.to_string())
     }
 
@@ -472,9 +472,9 @@ impl Parser<'_> {
         if body.contains("--") || body.ends_with('-') {
             return Err(CoreError::InvalidXml("invalid comment text"));
         }
+        let value = body.to_string();
         self.pos += offset + 3;
         self.bump_node()?;
-        let value = body.to_string();
         self.misc.push(XmlMisc {
             start,
             end: self.pos,
@@ -501,7 +501,7 @@ impl Parser<'_> {
             return Err(CoreError::InvalidXml("missing processing instruction target"));
         }
         let target = self.text[target_start..self.pos].to_string();
-        let _ = validate_qname(&target)?;
+        validate_qname(&target)?;
         let rest = &self.text[self.pos..];
         let offset = rest
             .find("?>")
@@ -730,8 +730,9 @@ impl Parser<'_> {
                 if raw.contains("]]>") {
                     return Err(CoreError::InvalidXml("']]>' not allowed in text"));
                 }
+                let has_text = !raw.is_empty();
                 let value = decode_text(raw)?;
-                if !raw.is_empty() {
+                if has_text {
                     self.bump_node()?;
                     let text_index = self.texts.len();
                     self.texts.push(XmlText {
