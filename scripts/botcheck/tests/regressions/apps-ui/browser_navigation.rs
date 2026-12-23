@@ -88,3 +88,115 @@ fn home_history_and_superseded_requests() -> Result<(), String> {
     assert_eq!(result, "ok");
     Ok(())
 }
+
+const PREVIEW_SCENARIO: &str = r#"
+const page = { historyIndex: -1, history: [], url: "", loading: false };
+const controls = { "btn-back": {}, "btn-forward": {}, "browser-url": {} };
+const iframe = {
+    src: "about:blank",
+    onload: null,
+    onerror: null,
+    contentDocument: { title: "Reports" },
+    attrs: {},
+    removeAttribute(name) { delete this.attrs[name]; },
+    getAttribute(name) { return this.attrs[name] || null; },
+    setAttribute(name, value) { this.attrs[name] = value; },
+    contentWindow: { location: { href: "about:blank", origin: window.location.origin } }
+};
+const host = {
+    querySelector(selector) { return selector === "iframe.browser-canvas" ? iframe : null; }
+};
+const root = {
+    querySelector(selector) {
+        if (selector.indexOf(".browser-page") === 0) return host;
+        return {};
+    }
+};
+function setTimeout(cb) { return cb; }
+function clearTimeout() {}
+class URL {
+    constructor(input) {
+        var text = String(input);
+        if (/^https?:\/\//.test(text)) {
+            var schemeEnd = text.indexOf("://") + 3;
+            var slash = text.indexOf("/", schemeEnd);
+            if (slash === -1) {
+                this.origin = text;
+                this.pathname = "/";
+                this.href = text + "/";
+            } else {
+                this.origin = text.slice(0, slash);
+                this.pathname = text.slice(slash).split("?")[0];
+                this.href = text;
+            }
+        } else {
+            this.origin = "https://workspace.example";
+            this.href = this.origin + (text.charAt(0) === "/" ? text : "/" + text);
+            this.pathname = this.href.slice(this.origin.length).split("?")[0];
+        }
+    }
+}
+const errors = [];
+const nav = window.GBBrowserNav.create({
+    root: root,
+    state: { pages: [page], activePage: 0 },
+    q: id => controls[id],
+    t: (key, fallback) => fallback,
+    updateTabs() {},
+    core: {
+        ensureIframe: () => iframe,
+        clearNotice() {},
+        setPageLoading(target, loading) { target.loading = loading; },
+        setPageStatus() {},
+        setPageInfo() {},
+        setSecurityInfo() {},
+        defaultContext() {},
+        titleFromUrl: url => url,
+        isUrl: () => true,
+        showEmbedFailure: (element, kind) => errors.push(kind),
+    }
+});
+function check(condition, message) { if (!condition) throw Error(message); }
+async function run() {
+    var preview = "/api/vibe/projects/111/vm-preview?port=31100&path=%2Freports%2Fview.html";
+    await nav.navigateTo(preview);
+    check(iframe.src === "https://workspace.example" + preview, "preview opens same-origin iframe");
+    check(page.history.length === 1 && page.history[0] === preview, "preview visit recorded");
+    if (iframe.onload) iframe.onload();
+    check(!page.loading, "initial preview load clears loading");
+
+    var nested = "https://workspace.example/api/vibe/projects/111/vm-preview?port=31100&path=%2Freports%2Fnext.html%3Fpage%3D2";
+    iframe.contentWindow.location.href = nested;
+    nav.reload();
+    check(iframe.src === nested, "refresh reloads the current nested preview URL");
+    if (iframe.onload) iframe.onload();
+    check(!page.loading, "refreshed preview load clears loading");
+    check(errors.length === 0, "no failure notice: " + errors.join(","));
+}
+run().then(() => { globalThis.result = "ok"; }, error => { globalThis.result = String(error); });
+"#;
+
+#[test]
+fn preview_navigation_and_refresh_keep_the_nested_proxy_route() -> Result<(), String> {
+    let runtime = Runtime::new().map_err(|error| error.to_string())?;
+    let context = Context::full(&runtime).map_err(|error| error.to_string())?;
+    let setup = "var window = { location: { origin: 'https://workspace.example' } };";
+    context
+        .with(|ctx| {
+            ctx.eval::<(), _>(setup)?;
+            ctx.eval::<(), _>(NAV)?;
+            ctx.eval::<(), _>(PREVIEW_SCENARIO)
+        })
+        .map_err(|error| format!("load preview navigation scenario: {error}"))?;
+    for _ in 0..100 {
+        if !runtime.is_job_pending() {
+            break;
+        }
+        runtime.execute_pending_job().map_err(|error| error.to_string())?;
+    }
+    let result = context
+        .with(|ctx| ctx.eval::<String, _>("globalThis.result || 'unfinished'"))
+        .map_err(|error| error.to_string())?;
+    assert_eq!(result, "ok");
+    Ok(())
+}
