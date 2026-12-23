@@ -178,6 +178,14 @@ pub fn capabilities_json() -> Value {
                 "content_type": "application/json; charset=utf-8",
                 "extension": "json",
                 "tested_build": build
+            },
+            "original": {
+                "format": "original",
+                "read": false,
+                "write": false,
+                "retained_source_required": true,
+                "available": false,
+                "note": "Original-byte download is offered only when a project retained its exact source revision; otherwise download the regenerated XML copy or JSON snapshot."
             }
         },
         "writer": {

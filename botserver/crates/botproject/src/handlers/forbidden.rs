@@ -70,6 +70,14 @@ pub(super) fn store_error(error: ProjectStoreError) -> ApiError {
                 })),
             )
         }
+        ProjectStoreError::InvalidDependency(message) => (
+            StatusCode::BAD_REQUEST,
+            Json(serde_json::json!({
+                "error": message,
+                "code": "dependency_blocked",
+                "durable": false,
+            })),
+        ),
     }
 }
 /// Detect the import format from a file extension, defaulting to MS Project

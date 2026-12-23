@@ -161,6 +161,7 @@ pub(super) fn plan_to_import_result(
         created_at: Utc::now(),
         updated_at: Utc::now(),
         settings: ProjectSettings {
+            source_kind: Some("ms_project_mpp".to_string()),
             hours_per_day,
             project_start_datetime: plan.properties.start,
             resource_units_version: RESOURCE_UNITS_PERCENT_VERSION,

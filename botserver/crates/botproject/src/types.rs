@@ -73,6 +73,17 @@ pub enum ProjectStatus {
     Cancelled,
 }
 
+/// P02 — an unrecognised source XML element kept verbatim so a save/export
+/// never silently drops ExtendedAttribute, custom field, timephased or vendor
+/// data. The raw XML slice is re-emitted unchanged by the XML exporter.
+#[derive(Debug, Clone, Serialize, Deserialize, Default, PartialEq, Eq)]
+pub struct PreservedXmlElement {
+    #[serde(default)]
+    pub element: String,
+    #[serde(default)]
+    pub xml: String,
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct ProjectSettings {
     pub working_days: Vec<Weekday>,
@@ -137,6 +148,14 @@ pub struct ProjectSettings {
     /// sees the contractual impact of moving an overloaded assignment.
     #[serde(default)]
     pub contractual_milestone_id: Option<Uuid>,
+    /// P01 — the source format the project was imported from, distinct from
+    /// filename guessing. Stored so previews and exports report source kind.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub source_kind: Option<String>,
+    /// P02 — unsupported source XML elements preserved verbatim. Empty for
+    /// projects without such constructs; re-exported before `</Project>`.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub preserved_source_xml: Vec<PreservedXmlElement>,
 }
 
 /// #4274 — internal unit version for work resource capacity and assignment
@@ -180,6 +199,8 @@ impl Default for ProjectSettings {
             import_key: None,
             applied_revision_keys: Vec::new(),
             contractual_milestone_id: None,
+            source_kind: None,
+            preserved_source_xml: Vec::new(),
         }
     }
 }
@@ -305,6 +326,9 @@ pub struct TaskMeta {
     pub elapsed_duration: bool,
     /// #4277 — source task calendar UID when it differs from the project one.
     pub calendar_uid: Option<i32>,
+    /// P04 — raw Duration text when the importer could not convert it, kept so
+    /// export preserves the unsupported source value instead of discarding it.
+    pub raw_source_duration: Option<String>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, Default)]

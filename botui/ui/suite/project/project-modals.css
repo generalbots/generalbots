@@ -182,6 +182,81 @@
     color: var(--id-success, var(--text-primary));
 }
 
+/* P08 — preview metadata and long conflict/affected lists stay navigable. */
+.project-import-preview-meta {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--id-space-2) var(--id-space-3);
+    margin: var(--id-space-3) 0;
+}
+
+.project-import-preview-meta div {
+    min-width: 0;
+}
+
+.project-import-preview-meta dt {
+    font-size: var(--id-text-xs);
+    color: var(--text-muted);
+}
+
+.project-import-preview-meta dd {
+    margin: 0;
+    overflow-wrap: anywhere;
+}
+
+.project-import-affected h4,
+.project-import-blockers h4 {
+    margin: var(--id-space-2) 0;
+    font-size: var(--id-text-sm);
+}
+
+.project-import-affected-list,
+.project-import-blocker-list,
+.project-import-decisions {
+    max-height: 30vh;
+    overflow-y: auto;
+    -webkit-overflow-scrolling: touch;
+    margin: 0 0 var(--id-space-3);
+    padding-left: var(--id-space-4);
+}
+
+.project-import-blockers {
+    color: var(--id-danger, var(--text-primary));
+}
+
+@media (max-width: 640px) {
+    .project-import-revision-dialog {
+        width: 100vw;
+        max-width: 100vw;
+        max-height: 92vh;
+        margin: 0;
+        padding: var(--id-space-3);
+        box-sizing: border-box;
+    }
+
+    .project-import-preview-meta {
+        grid-template-columns: 1fr;
+    }
+
+    .project-import-revision-table-wrap {
+        max-height: 40vh;
+        overflow: auto;
+        -webkit-overflow-scrolling: touch;
+    }
+
+    .project-import-revision-table th,
+    .project-import-revision-table td {
+        white-space: normal;
+        overflow-wrap: anywhere;
+    }
+
+    .project-import-affected-list,
+    .project-import-blocker-list,
+    .project-import-decisions {
+        max-height: 35vh;
+    }
+}
+
 /* ---- Misc ------------------------------------------------------------------------ */
 
 .loading-placeholder {

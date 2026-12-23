@@ -48,6 +48,9 @@ pub enum ProjectStoreError {
     /// Connection/pool outage: the storage was unavailable before commit.
     /// Clients may retry the idempotent operation when this is returned.
     TransientStorage(String),
+    /// P05 — a missing predecessor, self-link or dependency cycle blocks the
+    /// proposed edge; nothing was committed.
+    InvalidDependency(String),
 }
 
 impl From<diesel::result::Error> for ProjectStoreError {
@@ -72,6 +75,7 @@ impl std::fmt::Display for ProjectStoreError {
             Self::TransientStorage(message) => {
                 write!(formatter, "project transient storage failed: {message}")
             }
+            Self::InvalidDependency(message) => write!(formatter, "{message}"),
         }
     }
 }
@@ -110,6 +114,8 @@ mod durability_failure_tests;
 mod durability_concurrency_tests;
 #[cfg(test)]
 mod durability_large_plan_tests;
+#[cfg(test)]
+mod durability_revision_tests;
 mod add_dependency;
 mod durable;
 mod project_service;

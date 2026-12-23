@@ -1,7 +1,7 @@
 use crate::import::ImportResult;
 use crate::types::{Project, ProjectTask, Resource, ResourceAssignment};
 
-use super::types::LineageStatus;
+use super::types::{LineageStatus, PendingDecision, RevisionIssue, RevisionRow};
 
 pub(super) fn normalized_plan_id(value: Option<&str>) -> Option<String> {
     value
@@ -202,4 +202,76 @@ fn fnv1a_hex(bytes: &[u8]) -> String {
 
 pub fn revision_apply_key(project_id: uuid::Uuid, incoming: &ImportResult) -> String {
     format!("revision:{project_id}:{}", plan_fingerprint(incoming))
+}
+
+/// P07 — bind an approval to the previewed source bytes, current project
+/// revision and exact affected entity set. Any change to the source, project
+/// revision, rows, decisions or blockers produces a different token.
+pub fn preview_approval_token(
+    current: Option<&Project>,
+    incoming: &ImportResult,
+    rows: &[RevisionRow],
+    pending_decisions: &[PendingDecision],
+    blocking_issues: &[RevisionIssue],
+) -> String {
+    let mut buffer = String::new();
+    buffer.push_str("approval|");
+    let project_id = current.map(|project| project.id).unwrap_or_else(uuid::Uuid::nil);
+    buffer.push_str(&revision_apply_key(project_id, incoming));
+    buffer.push('|');
+    buffer.push_str(&current.map(|project| project.revision).unwrap_or(0).to_string());
+    buffer.push('\n');
+    let mut row_keys: Vec<String> = rows
+        .iter()
+        .map(|row| {
+            format!(
+                "row|{}|{:?}|{}|{:?}|{:?}|{}|{}|{}",
+                row.entity,
+                row.source_uid,
+                row.kind,
+                row.current_id,
+                row.incoming_id,
+                row.changed_fields.join(","),
+                row.dependency_effects.join(","),
+                row.requires_decision
+            )
+        })
+        .collect();
+    row_keys.sort();
+    for key in row_keys {
+        buffer.push_str(&key);
+        buffer.push('\n');
+    }
+    let mut decision_keys: Vec<String> = pending_decisions
+        .iter()
+        .map(|decision| {
+            format!(
+                "decision|{}|{:?}|{}|{}",
+                decision.code,
+                decision.subject_id,
+                decision.choices.join(","),
+                decision.message
+            )
+        })
+        .collect();
+    decision_keys.sort();
+    for key in decision_keys {
+        buffer.push_str(&key);
+        buffer.push('\n');
+    }
+    let mut blocker_keys: Vec<String> = blocking_issues
+        .iter()
+        .map(|issue| {
+            format!(
+                "blocker|{}|{:?}|{}|{}",
+                issue.entity, issue.source_uid, issue.code, issue.message
+            )
+        })
+        .collect();
+    blocker_keys.sort();
+    for key in blocker_keys {
+        buffer.push_str(&key);
+        buffer.push('\n');
+    }
+    fnv1a_hex(buffer.as_bytes())
 }

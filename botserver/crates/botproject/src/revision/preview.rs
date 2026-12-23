@@ -1,3 +1,4 @@
+use chrono::Timelike;
 use std::collections::{HashMap, HashSet};
 
 use uuid::Uuid;
@@ -5,7 +6,8 @@ use uuid::Uuid;
 use crate::import::ImportResult;
 use crate::types::{Project, ProjectTask, Resource, ResourceAssignment};
 
-use super::identity::{revision_apply_key, verify_lineage};
+use super::identity::{preview_approval_token, revision_apply_key, verify_lineage};
+use super::schedule_impact::{blocking_issues, build_affected_tasks};
 use super::preview_entities::preview_other_entities;
 use super::preview_helpers::*;
 use super::types::*;
@@ -345,7 +347,30 @@ pub fn preview_import(
         &mut changes,
     );
 
-    let can_apply_without_decisions = pending_decisions.is_empty();
+    let blocking = blocking_issues(incoming, current, current_resources, current_assignments);
+    let affected_tasks = build_affected_tasks(&rows, incoming, current_tasks);
+    let source_kind = incoming
+        .project
+        .settings
+        .source_kind
+        .clone()
+        .unwrap_or_else(|| "unknown".to_string());
+    let output_filename = crate::export::export_filename(&incoming.project.name, "xml");
+    let schedule_precision = schedule_precision(incoming);
+    let internal_save_status = if already_applied {
+        "already_applied"
+    } else {
+        "preview_only_not_saved"
+    }
+    .to_string();
+    let approval_token = preview_approval_token(
+        current,
+        incoming,
+        &rows,
+        &pending_decisions,
+        &blocking,
+    );
+    let can_apply_without_decisions = pending_decisions.is_empty() && blocking.is_empty();
     let project_start_date = Some(incoming.project.start_date);
     let project_finish_date = incoming
         .project
@@ -365,6 +390,13 @@ pub fn preview_import(
         target_project_id: current.map(|project| project.id),
         source_plan_id: incoming.project.settings.source_plan_id.clone(),
         source_plan_uid: incoming.project.settings.source_plan_uid,
+        source_kind,
+        output_filename,
+        schedule_precision,
+        internal_save_status,
+        approval_token,
+        affected_tasks,
+        blocking_issues: blocking,
         project_name: incoming.project.name.clone(),
         project_start_date,
         project_finish_date,
@@ -384,5 +416,23 @@ pub fn preview_import(
         warnings,
         changes,
         can_apply_without_decisions,
+    }
+}
+
+fn schedule_precision(incoming: &ImportResult) -> String {
+    let has_time = |value: Option<chrono::NaiveDateTime>| {
+        value
+            .map(|timestamp| timestamp.num_seconds_from_midnight() != 0)
+            .unwrap_or(false)
+    };
+    if has_time(incoming.project.settings.project_start_datetime)
+        || has_time(incoming.project.settings.project_finish_datetime)
+        || incoming.tasks.iter().any(|task| {
+            has_time(task.meta.start_datetime) || has_time(task.meta.end_datetime)
+        })
+    {
+        "minute".to_string()
+    } else {
+        "date".to_string()
     }
 }

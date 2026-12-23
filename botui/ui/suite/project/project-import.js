@@ -262,7 +262,7 @@ function hideProjectImportNotice() {
 function projectImportButton(label, action, handler) {
     const button = document.createElement('button');
     button.type = 'button';
-    button.className = action === 'xml' ? 'btn-secondary' : 'btn-cancel';
+    button.className = (action === 'xml' || action === 'restore') ? 'btn-secondary' : 'btn-cancel';
     button.setAttribute('data-project-import-action', action);
     button.textContent = label;
     button.addEventListener('click', handler);
@@ -703,14 +703,37 @@ async function downloadProjectExport(fmt, acknowledgeLoss) {
     }
     const blob = await resp.blob();
     const name = (currentProjectData && (currentProjectData.name || 'project')) || 'project';
+    const fallbackName = name + '.' + (fmt === 'mpp-legacy-xml' || fmt === 'mpp_xml_v1' ? 'xml' : fmt);
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
-    a.download = name + '.' + fmt;
+    a.download = projectExportFilenameFromResponse(resp, fallbackName);
     document.body.appendChild(a);
     a.click();
     a.remove();
     URL.revokeObjectURL(url);
+}
+
+/* P08 — the server Content-Disposition filename is authoritative. The old
+ * code always forced name + '.' + fmt, so a sanitized export name was lost. */
+function projectExportFilenameFromResponse(resp, fallback) {
+    let header = '';
+    try {
+        header = (resp && resp.headers && typeof resp.headers.get === 'function')
+            ? (resp.headers.get('Content-Disposition') || resp.headers.get('content-disposition') || '')
+            : '';
+    } catch (e) {
+        header = '';
+    }
+    if (!header) return fallback;
+    const starred = header.match(/filename\*\s*=\s*(?:UTF-8'')?([^;]+)/i);
+    if (starred && starred[1]) {
+        const value = starred[1].trim().replace(/^"|"$/g, '');
+        try { return decodeURIComponent(value); } catch (e) { return value; }
+    }
+    const plain = header.match(/filename\s*=\s*"([^"]+)"/i) || header.match(/filename\s*=\s*([^;]+)/i);
+    if (plain && plain[1]) return plain[1].trim().replace(/^"|"$/g, '');
+    return fallback;
 }
 
 async function exportProject(format) {

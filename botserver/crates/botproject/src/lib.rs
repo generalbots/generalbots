@@ -2,6 +2,7 @@ pub(crate) mod acceleration;
 pub mod export;
 pub mod import;
 pub mod milestone_report;
+pub mod project_xml_patch;
 pub mod reporting;
 pub mod revision;
 pub mod tracking;

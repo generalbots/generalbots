@@ -49,7 +49,7 @@ pub async fn export_project(
         .format
         .unwrap_or_else(|| "xml".to_string())
         .to_lowercase();
-    let base = sanitize_filename(&project.name);
+    let base = export::sanitize_filename(&project.name);
     let slot = query.slot.or(query.baseline).unwrap_or(0).min(10);
 
     // #4278 — a chosen output that cannot carry baseline/actual fields must
@@ -356,22 +356,5 @@ pub async fn export_project(
         _ => Err(bad_request(
             "Unsupported export format (use xml, csv, json, handover, milestone-report, earned-value-snapshot, or capabilities; native mpp requires a verified writer)",
         )),
-    }
-}
-pub(super) fn sanitize_filename(name: &str) -> String {
-    let cleaned: String = name
-        .chars()
-        .map(|c| {
-            if c.is_ascii_alphanumeric() || c == '-' || c == '_' {
-                c
-            } else {
-                '-'
-            }
-        })
-        .collect();
-    if cleaned.is_empty() {
-        "project".to_string()
-    } else {
-        cleaned
     }
 }

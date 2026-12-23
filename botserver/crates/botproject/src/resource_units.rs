@@ -21,6 +21,59 @@ use crate::types::*;
 /// Upper bound for pathological percentages (1000 full-time resources).
 pub const MAX_RESOURCE_UNITS_PERCENT: f64 = 100_000.0;
 
+/// P06 — supported unit provenance versions. Unknown versions must be refused
+/// instead of being interpreted as if they were percentage points.
+pub const KNOWN_RESOURCE_UNITS_VERSIONS: [u8; 4] = [
+    RESOURCE_UNITS_LEGACY_VERSION,
+    RESOURCE_UNITS_RATIO_VERSION,
+    RESOURCE_UNITS_PERCENT_VERSION,
+    RESOURCE_UNITS_RAW_VERSION,
+];
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct ResourceUnitsError {
+    pub record_version: Option<u8>,
+    pub project_version: u8,
+}
+
+impl std::fmt::Display for ResourceUnitsError {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(
+            formatter,
+            "unknown resource unit scaling version (record={:?}, project={}); refusing to guess units",
+            self.record_version, self.project_version
+        )
+    }
+}
+
+impl std::error::Error for ResourceUnitsError {}
+
+pub fn units_version_is_known(version: u8) -> bool {
+    KNOWN_RESOURCE_UNITS_VERSIONS.contains(&version)
+}
+
+/// P06 — refuse an unknown scaling version before any conversion happens.
+pub fn validate_units_version(
+    record_version: Option<u8>,
+    project_version: u8,
+) -> Result<u8, ResourceUnitsError> {
+    if let Some(version) = record_version {
+        if !units_version_is_known(version) {
+            return Err(ResourceUnitsError {
+                record_version: Some(version),
+                project_version,
+            });
+        }
+    }
+    if !units_version_is_known(project_version) {
+        return Err(ResourceUnitsError {
+            record_version,
+            project_version,
+        });
+    }
+    Ok(resolved_units_version(record_version, project_version))
+}
+
 fn non_negative(value: f64) -> f64 {
     if value.is_finite() && value > 0.0 {
         value
@@ -48,6 +101,22 @@ pub fn percent_from_stored(value: f32, record_version: Option<u8>, project_versi
         RESOURCE_UNITS_RAW_VERSION => raw,
         _ => raw.min(MAX_RESOURCE_UNITS_PERCENT),
     }
+}
+
+/// Checked conversion used where an unknown scaling version must be refused
+/// instead of silently treated as a percentage.
+pub fn percent_from_stored_checked(
+    value: f32,
+    record_version: Option<u8>,
+    project_version: u8,
+) -> Result<f64, ResourceUnitsError> {
+    let version = validate_units_version(record_version, project_version)?;
+    let raw = non_negative(f64::from(value));
+    Ok(match version {
+        RESOURCE_UNITS_RATIO_VERSION => (raw * 100.0).min(MAX_RESOURCE_UNITS_PERCENT),
+        RESOURCE_UNITS_RAW_VERSION => raw,
+        _ => raw.min(MAX_RESOURCE_UNITS_PERCENT),
+    })
 }
 
 /// Convert one stored value to a capacity/assignment fraction (1.0 = 100%).

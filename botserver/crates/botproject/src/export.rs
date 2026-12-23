@@ -232,6 +232,34 @@ where
     map
 }
 
+/// P08 — one filename rule shared by the export handler and import preview so
+/// the displayed output filename is exactly the server download name.
+pub fn sanitize_filename(name: &str) -> String {
+    let cleaned: String = name
+        .chars()
+        .map(|c| {
+            if c.is_ascii_alphanumeric() || c == '-' || c == '_' {
+                c
+            } else {
+                '-'
+            }
+        })
+        .collect();
+    if cleaned.is_empty() {
+        "project".to_string()
+    } else {
+        cleaned
+    }
+}
+
+pub fn export_filename(project_name: &str, extension: &str) -> String {
+    format!(
+        "{}.{}",
+        sanitize_filename(project_name),
+        extension.trim_start_matches('.')
+    )
+}
+
 /// Build an MS Project XML document from the project snapshot.
 pub fn export_ms_project_xml(
     project: &Project,
@@ -583,9 +611,12 @@ pub fn export_ms_project_xml(
         if task.meta.elapsed_duration {
             out.push_str("<ElapsedDuration>1</ElapsedDuration>\n");
         }
-        let duration = match task.duration_working_minutes {
-            Some(minutes) => ms_duration_minutes(minutes),
-            None => ms_duration_days(task.duration_days, hours_per_day),
+        let duration = match task.meta.raw_source_duration.as_deref() {
+            Some(raw) => escape_xml(raw),
+            None => match task.duration_working_minutes {
+                Some(minutes) => ms_duration_minutes(minutes),
+                None => ms_duration_days(task.duration_days, hours_per_day),
+            },
         };
         out.push_str(&format!("<Duration>{duration}</Duration>\n"));
         out.push_str(&format!(
@@ -773,6 +804,18 @@ pub fn export_ms_project_xml(
         out.push_str("</Assignment>\n");
     }
     out.push_str("</Assignments>\n");
+
+    // P02 — unsupported source elements (ExtendedAttribute, custom fields,
+    // timephased and vendor XML) are re-emitted verbatim so export preserves
+    // them instead of silently dropping data the schedule model does not own.
+    for element in &project.settings.preserved_source_xml {
+        let xml = element.xml.trim();
+        if xml.is_empty() {
+            continue;
+        }
+        out.push_str(xml);
+        out.push('\n');
+    }
 
     out.push_str("</Project>\n");
     out

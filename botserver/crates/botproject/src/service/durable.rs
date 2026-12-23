@@ -622,6 +622,50 @@ impl ProjectService {
         };
         let project_id = task.project_id;
         self.commit_staged(project_id, expected_revision, move |maps| {
+            {
+                let Some(predecessor) = maps.1.get(&predecessor_id) else {
+                    return Err(ProjectStoreError::InvalidDependency(
+                        "Predecessor task not found; the dependency was not saved.".to_string(),
+                    ));
+                };
+                if predecessor.project_id != project_id {
+                    return Err(ProjectStoreError::InvalidDependency(
+                        "Predecessor belongs to another project; the dependency was not saved."
+                            .to_string(),
+                    ));
+                }
+                if predecessor_id == task_id {
+                    return Err(ProjectStoreError::InvalidDependency(
+                        "A task cannot depend on itself.".to_string(),
+                    ));
+                }
+                let mut adjacency: HashMap<Uuid, Vec<Uuid>> = HashMap::new();
+                for item in maps
+                    .1
+                    .values()
+                    .filter(|item| item.project_id == project_id)
+                {
+                    for dep in &item.dependencies {
+                        adjacency.entry(dep.predecessor_id).or_default().push(item.id);
+                    }
+                }
+                let mut stack = vec![task_id];
+                let mut visited: std::collections::HashSet<Uuid> = std::collections::HashSet::new();
+                while let Some(current) = stack.pop() {
+                    if !visited.insert(current) {
+                        continue;
+                    }
+                    if current == predecessor_id {
+                        return Err(ProjectStoreError::InvalidDependency(
+                            "Dependency would create a cycle; the edge was not saved."
+                                .to_string(),
+                        ));
+                    }
+                    if let Some(nexts) = adjacency.get(&current) {
+                        stack.extend(nexts.iter().copied());
+                    }
+                }
+            }
             let Some(task) = maps.1.get_mut(&task_id) else {
                 return Ok((None, false));
             };
