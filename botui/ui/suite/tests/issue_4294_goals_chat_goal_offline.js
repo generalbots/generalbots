@@ -18,7 +18,7 @@ assert.ok(goal > base, "goals loads entity-chat-goal.js after entity-chat.js");
 assert.match(html, /01_state_utils\.js\?v=3/);
 assert.match(html, /02_shell\.js\?v=5/);
 assert.match(html, /20b_growth_plan_view\.js\?v=2/);
-assert.match(html, /20c_growth_plan_draft\.js\?v=2/);
+assert.match(html, /20c_growth_plan_draft\.js\?v=3/);
 const helper = read("botui/ui/suite/js/entity-chat-goal.js");
 assert.match(helper, /chat\.planGoal = planGoal;/);
 assert.match(helper, /chat\.attachGoal = attachGoal;/);

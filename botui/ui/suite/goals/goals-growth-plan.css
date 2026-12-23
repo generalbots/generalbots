@@ -214,3 +214,85 @@
   .growth-plan-row { grid-template-columns: minmax(0, 1fr); }
   .growth-plan-body .form-actions button { flex: 1 1 100%; white-space: normal; }
 }
+
+/* #4295/#4297/#4300 — cascade table, review page and reconciliation panel. */
+.growth-plan-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--id-space-2);
+  margin: 0.75rem 0;
+}
+.growth-plan-panel { margin-top: 0.75rem; }
+.growth-plan-cascade-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 2fr);
+  gap: var(--id-space-3);
+  align-items: start;
+}
+.growth-plan-tree,
+.growth-plan-objective-tree,
+.growth-plan-key-results {
+  margin: 0.35rem 0 0;
+  padding-left: 1.2rem;
+}
+.growth-plan-tree ul,
+.growth-plan-objective-tree ul { padding-left: 1.1rem; }
+.growth-plan-table-wrap { overflow-x: auto; max-width: 100%; }
+.growth-plan-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: var(--id-text-sm);
+}
+.growth-plan-table th,
+.growth-plan-table td {
+  padding: 0.4rem 0.5rem;
+  border-bottom: 1px solid var(--border-color);
+  text-align: left;
+  vertical-align: top;
+}
+.growth-plan-table input { min-width: 7rem; }
+.growth-plan-table td input[data-contribution-field="rationale"] { min-width: 12rem; }
+.growth-plan-missing { color: var(--id-accent-text); font-weight: 600; }
+.growth-plan-warning,
+.growth-plan-gap-question {
+  margin: 0.6rem 0;
+  padding: 0.6rem 0.75rem;
+  border: 1px solid var(--border-color);
+  border-radius: var(--id-radius-sm);
+  background: var(--id-accent-soft);
+  color: var(--id-accent-text);
+  font-size: var(--id-text-sm);
+}
+.growth-plan-detail-list {
+  margin: 0.4rem 0;
+  padding-left: 1.2rem;
+  color: var(--text-secondary);
+  font-size: var(--id-text-sm);
+}
+.growth-plan-diff-app { margin: 0.5rem 0; }
+.growth-plan-diff-app summary { cursor: pointer; font-weight: 600; }
+.growth-plan-reconcile-form {
+  padding: var(--id-space-3);
+  border: 1px solid var(--border-color);
+  border-radius: var(--id-radius-sm);
+  background: var(--bg-primary);
+}
+.growth-plan-reconcile-form label,
+.growth-plan-review label { display: flex; flex-direction: column; gap: 0.25rem; font-size: var(--id-text-xs); }
+.growth-plan-reconcile-form input,
+.growth-plan-reconcile-form select,
+.growth-plan-reconcile-form textarea,
+.growth-plan-review input,
+.growth-plan-review select,
+.growth-plan-review textarea {
+  padding: var(--id-space-2) var(--id-space-3);
+  border: 1px solid var(--border-color);
+  border-radius: var(--id-radius-sm);
+  background: var(--gb-field);
+  color: var(--text-primary);
+  font: inherit;
+}
+.growth-plan-events { margin-top: 0.5rem; }
+@container goals-main (max-width: 44rem) {
+  .growth-plan-cascade-grid { grid-template-columns: minmax(0, 1fr); }
+}

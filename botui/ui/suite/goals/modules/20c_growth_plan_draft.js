@@ -221,8 +221,31 @@
     };
     const visibleObjectives = (draft.objectives || []).filter(inScope);
     const visibleContributions = (draft.contributions || []).filter(inScope);
-    html += objectivesHtml(visibleObjectives);
-    html += contributionsHtml(visibleContributions);
+    const canEdit = !draft.review || draft.review.can_edit !== false;
+    const activeTab = ["plan", "review", "reconcile"].indexOf(G.activeTab || "plan") >= 0
+      ? (G.activeTab || "plan") : "plan";
+    const hide = function (name) { return activeTab === name ? "" : ' style="display:none"'; };
+    html += '<div class="growth-plan-tabs" role="tablist" aria-label="' +
+      escapeHtml(t("goals-plan-views-label", "Plan views")) + '">' +
+      [["plan", t("goals-plan-tab-plan", "Plan and cascade")],
+        ["review", t("goals-plan-tab-review", "Review and publish")],
+        ["reconcile", t("goals-plan-tab-reconcile", "Revenue reconciliation")]].map(function (entry) {
+        return '<button type="button" class="view-btn' + (activeTab === entry[0] ? " active" : "") +
+          '" role="tab" aria-selected="' + (activeTab === entry[0] ? "true" : "false") +
+          '" data-growth-plan-tab="' + entry[0] + '">' + escapeHtml(entry[1]) + "</button>";
+      }).join("") + "</div>";
+    if (!canEdit) {
+      html += '<p class="growth-plan-notice" data-growth-plan-readonly>' +
+        escapeHtml(t("goals-plan-role-readonly",
+          "Read-only role: editing, approval and publishing are disabled.")) + "</p>";
+    }
+    html += '<div class="growth-plan-panel" data-growth-plan-panel="plan"' + hide("plan") + ">";
+    if (G.cascadeHtml) {
+      html += G.cascadeHtml(draft, visibleObjectives, visibleContributions);
+    } else {
+      html += objectivesHtml(visibleObjectives);
+      html += contributionsHtml(visibleContributions);
+    }
     html += initiativesHtml(draft.initiatives || [], visibleObjectives);
     html += workItemsHtml(draft.work_items || []);
     html += '<div class="growth-plan-refine">' +
@@ -238,17 +261,26 @@
       "</div></div>";
     html += '<div class="form-actions">' +
       '<button type="button" class="btn-secondary" data-growth-plan-new>' +
-        escapeHtml(t("goals-plan-create", "Create editable plan")) + "</button>" +
-      '<button type="button" class="btn-secondary" data-growth-plan-cancel>' +
+        escapeHtml(t("goals-plan-create", "Create editable plan")) + "</button>";
+    if (canEdit) {
+      html += '<button type="button" class="btn-secondary" data-growth-plan-cancel>' +
         escapeHtml(t("goals-plan-cancel", "Cancel plan")) + "</button>" +
-      '<button type="button" class="btn-primary" id="growth-plan-save">' +
-        escapeHtml(t("goals-plan-save", "Save changes")) + "</button>" +
-      "</div>";
+        '<button type="button" class="btn-primary" id="growth-plan-save">' +
+        escapeHtml(t("goals-plan-save", "Save changes")) + "</button>";
+    }
+    html += "</div>";
     html += G.manualFallbackHtml();
+    html += "</div>";
+    html += '<div class="growth-plan-panel" data-growth-plan-panel="review"' + hide("review") + ">" +
+      (G.reviewHtml ? G.reviewHtml(draft) : "") + "</div>";
+    html += '<div class="growth-plan-panel" data-growth-plan-panel="reconcile"' + hide("reconcile") + ">" +
+      (G.reconcileHtml ? G.reconcileHtml(draft) : "") + "</div>";
     html += "</div>";
     root.innerHTML = html;
     G.status("");
     G.bindDraftEvents(root);
+    if (G.bindReviewEvents) G.bindReviewEvents(root);
+    if (G.bindReconcileEvents) G.bindReconcileEvents(root);
   };
 
   G.bindDraftEvents = function (root) {
@@ -270,6 +302,20 @@
     root.querySelectorAll("[data-growth-plan-manual]").forEach(function (button) {
       button.addEventListener("click", G.openManualFallback);
     });
+    root.querySelectorAll("[data-growth-plan-tab]").forEach(function (tab) {
+      tab.addEventListener("click", function () {
+        const name = String(tab.getAttribute("data-growth-plan-tab") || "plan");
+        G.activeTab = name;
+        root.querySelectorAll("[data-growth-plan-tab]").forEach(function (other) {
+          const active = other === tab;
+          other.classList.toggle("active", active);
+          other.setAttribute("aria-selected", active ? "true" : "false");
+        });
+        root.querySelectorAll("[data-growth-plan-panel]").forEach(function (panel) {
+          panel.style.display = panel.getAttribute("data-growth-plan-panel") === name ? "" : "none";
+        });
+      });
+    });
   };
 
   G.collectContributions = function () {
@@ -278,8 +324,11 @@
       return G.currentDraft ? G.currentDraft.contributions : [];
     }
     const base = Array.isArray(G.currentDraft.contributions) ? G.currentDraft.contributions : [];
+    const rows = Array.from(root.querySelectorAll("[data-contribution-index]"));
     return base.map(function (item, index) {
-      const row = root.querySelector('[data-contribution-index="' + index + '"]');
+      const row = rows.find(function (candidate) {
+        return candidate.getAttribute("data-contribution-key") === String(item.item_key || "");
+      }) || root.querySelector('[data-contribution-index="' + index + '"]');
       if (!row) return item;
       const amount = row.querySelector('[data-contribution-field="amount"]');
       const rationale = row.querySelector('[data-contribution-field="rationale"]');

@@ -1,9 +1,22 @@
 
 function authHeaders(extra) {
+  var base = Object.assign({}, extra || {});
   if (window.GBShared && window.GBShared.auth && typeof window.GBShared.auth.headers === "function") {
-    return window.GBShared.auth.headers(extra);
+    try { base = window.GBShared.auth.headers(base); } catch (_error) { /* keep base */ }
   }
-  return Object.assign({}, extra || {});
+  if (window.GBSecurity && typeof window.GBSecurity.buildAuthHeaders === "function") {
+    try { base = window.GBSecurity.buildAuthHeaders(base); } catch (_error) { /* keep base */ }
+  } else {
+    var token = window.GBSession && typeof window.GBSession.token === "string"
+      ? window.GBSession.token : "";
+    if (token && !base.Authorization) base.Authorization = "Bearer " + token;
+  }
+  var hasCsrf = Object.keys(base).some(function (key) { return key.toLowerCase() === "x-csrf-token"; });
+  if (!hasCsrf) {
+    var match = String(document.cookie || "").match(/(?:^|;\s*)csrf_token=([^;]+)/);
+    if (match) base["X-CSRF-Token"] = decodeURIComponent(match[1]);
+  }
+  return base;
 }
 
 function decisionsT(key, fallback, params) {

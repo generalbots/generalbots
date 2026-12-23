@@ -11,6 +11,11 @@
   G.loadSequence = 0;
   G.currentDraft = null;
   G.currentReadOnly = null;
+  G.activeTab = "plan";
+  G.reviewBusy = false;
+  G.reconcileEvents = [];
+  G.reconcileRequest = null;
+  G.lastPublishPayload = null;
 
   G.storage = function () {
     try { return window.sessionStorage; } catch (error) { return null; }
