@@ -9,7 +9,7 @@ use chrono::{DateTime, NaiveDate, Utc};
 use diesel::{
     r2d2::{ConnectionManager, PooledConnection},
     sql_types::{BigInt, Bool, Nullable, Numeric, Text, Timestamptz, Uuid as SqlUuid},
-    PgConnection, RunQueryDsl,
+    PgConnection, QueryableByName, RunQueryDsl,
 };
 use rust_decimal::Decimal;
 use serde_json::{json, Value};

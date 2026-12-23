@@ -173,7 +173,7 @@
                         <polyline points="10 17 15 12 21 12"></polyline>
                         <line x1="15" y1="12" x2="3" y2="12"></line>
                     </svg>
-                    <span id="authText">Sign in</span>
+                    <span id="authText" data-i18n="auth-sign-in-link">Sign in</span>
                 </a>
             </div>
         </div>
@@ -223,7 +223,8 @@
             avatar.replaceChildren();
             document.getElementById("userName").textContent = "";
             document.getElementById("userEmail").textContent = "";
-            document.getElementById("authText").textContent = "Sign in";
+            document.getElementById("authText").textContent =
+                window.gbT ? window.gbT("auth-sign-in-link", "Sign in") : "Sign in";
         }, { once: true });
 
         async function loadProfile() {
