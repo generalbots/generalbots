@@ -464,3 +464,9 @@ mod import_xml_fidelity_tests;
 #[cfg(test)]
 #[path = "milestone_reference_tests.rs"]
 mod milestone_reference_tests;
+#[cfg(test)]
+#[path = "project_xml_oracle.rs"]
+mod project_xml_oracle;
+#[cfg(test)]
+#[path = "project_xml_oracle_tests.rs"]
+mod project_xml_oracle_tests;

@@ -41,6 +41,7 @@ pub mod shared_link_gates;
 pub mod state;
 pub mod storage;
 pub mod scale_outbox;
+mod storage_cache_scope;
 pub mod storage_core;
 pub mod storage_docx;
 mod storage_docx_tables;

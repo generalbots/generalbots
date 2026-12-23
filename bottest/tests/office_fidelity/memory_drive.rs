@@ -15,6 +15,8 @@ use botlib::traits::{
 #[derive(Debug, Default)]
 pub struct MemoryDrive {
     objects: Mutex<HashMap<String, Vec<u8>>>,
+    read_faults: Mutex<HashMap<String, String>>,
+    writes: Mutex<Vec<String>>,
 }
 
 fn object_key(bucket: &str, key: &str) -> String {
@@ -29,6 +31,41 @@ impl MemoryDrive {
             .ok()
             .and_then(|objects| objects.get(&full).cloned())
     }
+
+    pub fn bytes(&self, bucket: &str, key: &str) -> Option<Vec<u8>> {
+        self.stored(bucket, key)
+    }
+
+    pub fn remove(&self, bucket: &str, key: &str) {
+        if let Ok(mut objects) = self.objects.lock() {
+            objects.remove(&object_key(bucket, key));
+        }
+    }
+
+    pub fn fail_read(&self, bucket: &str, key: &str, error: &str) {
+        if let Ok(mut faults) = self.read_faults.lock() {
+            faults.insert(object_key(bucket, key), error.to_string());
+        }
+    }
+
+    pub fn clear_read(&self, bucket: &str, key: &str) {
+        if let Ok(mut faults) = self.read_faults.lock() {
+            faults.remove(&object_key(bucket, key));
+        }
+    }
+
+    pub fn writes(&self) -> Vec<String> {
+        self.writes
+            .lock()
+            .map(|writes| writes.clone())
+            .unwrap_or_default()
+    }
+
+    pub fn clear_writes(&self) {
+        if let Ok(mut writes) = self.writes.lock() {
+            writes.clear();
+        }
+    }
 }
 
 impl DriveRepository for MemoryDrive {
@@ -40,6 +77,9 @@ impl DriveRepository for MemoryDrive {
         _content_type: Option<&str>,
     ) -> BoxFutureUnit {
         let full = object_key(bucket, key);
+        if let Ok(mut writes) = self.writes.lock() {
+            writes.push(full.clone());
+        }
         match self.objects.lock() {
             Ok(mut objects) => {
                 objects.insert(full, data);
@@ -54,6 +94,14 @@ impl DriveRepository for MemoryDrive {
 
     fn get_object(&self, bucket: &str, key: &str) -> BoxFutureVecU8 {
         let full = object_key(bucket, key);
+        let fault = self
+            .read_faults
+            .lock()
+            .ok()
+            .and_then(|faults| faults.get(&full).cloned());
+        if let Some(error) = fault {
+            return Box::pin(async move { Err(error) });
+        }
         let found = self.stored(bucket, key);
         Box::pin(async move { found.ok_or_else(|| format!("missing object: {full}")) })
     }

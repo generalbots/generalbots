@@ -260,6 +260,28 @@ fn malware_decisions_drive_typed_errors() {
 }
 
 #[test]
+fn malformed_and_truncated_zip_streams_are_typed_refusals() {
+    let valid = docx();
+    let cases: Vec<(&str, Vec<u8>)> = vec![
+        ("empty", Vec::new()),
+        ("plain-text", b"not a zip container".to_vec()),
+        ("truncated-local-header", valid[..8.min(valid.len())].to_vec()),
+        ("truncated-central-directory", valid[..valid.len() / 2].to_vec()),
+    ];
+    for (label, bytes) in cases {
+        let error = inspect_hostile_upload_with(&bytes, "broken.docx", &policy_allowing_unscanned())
+            .expect_err("malformed package must be refused");
+        assert!(
+            matches!(
+                error,
+                UploadError::Empty | UploadError::ArchiveUnsafe { .. }
+            ),
+            "{label}: unexpected refusal {error:?}"
+        );
+    }
+}
+
+#[test]
 fn validate_upload_enforces_the_hostile_policy_for_zip_containers() {
     let bytes = zip_with(&[("word/vbaProject.bin", vec![0x01])]);
 
