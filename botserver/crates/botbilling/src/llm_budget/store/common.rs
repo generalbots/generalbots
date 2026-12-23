@@ -115,25 +115,25 @@ pub(super) struct AccountRow {
     #[diesel(sql_type = SqlUuid)]
     org_id: Uuid,
     #[diesel(sql_type = Text)]
-    plan_id: String,
+    pub(super) plan_id: String,
     #[diesel(sql_type = Date)]
     day_start: NaiveDate,
     #[diesel(sql_type = Date)]
     month_start: NaiveDate,
     #[diesel(sql_type = BigInt)]
-    tokens_used_day: i64,
+    pub(super) tokens_used_day: i64,
     #[diesel(sql_type = BigInt)]
     tokens_reserved_day: i64,
     #[diesel(sql_type = BigInt)]
-    tokens_used_month: i64,
+    pub(super) tokens_used_month: i64,
     #[diesel(sql_type = BigInt)]
     tokens_reserved_month: i64,
     #[diesel(sql_type = BigInt)]
-    spend_micros_used_day: i64,
+    pub(super) spend_micros_used_day: i64,
     #[diesel(sql_type = BigInt)]
     spend_micros_reserved_day: i64,
     #[diesel(sql_type = BigInt)]
-    spend_micros_used_month: i64,
+    pub(super) spend_micros_used_month: i64,
     #[diesel(sql_type = BigInt)]
     spend_micros_reserved_month: i64,
 }

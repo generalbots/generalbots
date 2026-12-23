@@ -92,7 +92,7 @@ fn emit_budget_alert(
     .bind::<Text, _>(&message)
     .execute(conn);
     if let Err(error) = outcome {
-        log::warn!("LLM budget alert persistence failed: {error}");
+        tracing::warn!("LLM budget alert persistence failed: {error}");
     }
 }
 
