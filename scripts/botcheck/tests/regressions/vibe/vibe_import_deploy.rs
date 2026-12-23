@@ -94,6 +94,21 @@ fn deploy_source_treats_import_and_github_checkouts_as_git_backed() {
     );
     contains(
         materialize,
+        "has no commits to deploy",
+        "git-backed projects with an unborn HEAD fail instead of shipping the workspace",
+    );
+    contains(
+        materialize,
+        "has an empty committed tree",
+        "git-backed projects with an empty committed tree fail instead of shipping the workspace",
+    );
+    assert!(
+        !materialize.contains("fallback_files(project, \"no commits yet\")")
+            && !materialize.contains("fallback_files(project, \"empty tree\")"),
+        "git-backed deploys must never fall back to uncommitted workspace files"
+    );
+    contains(
+        materialize,
         "[\"archive\", \"--format=tar\", &revision]",
         "payload is materialized from the git revision (committed HEAD)",
     );
