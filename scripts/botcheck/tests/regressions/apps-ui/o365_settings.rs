@@ -46,9 +46,9 @@ fn disconnect_clears_account_and_ignores_delayed_refresh() -> Result<(), String>
         context
             .with(|ctx| ctx.eval::<(), _>(source))
             .map_err(|e| e.to_string())?;
-        while runtime.is_job_pending() {
-            runtime.execute_pending_job().map_err(|e| e.to_string())?;
-        }
+        context
+            .with(|ctx| ctx.drain_jobs())
+            .map_err(|e| e.to_string())?;
         Ok(())
     };
     let snapshot = || {

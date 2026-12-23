@@ -25,9 +25,9 @@ fn changing_the_selection_invalidates_pending_reveals() -> Result<(), String> {
         let value = context
             .with(|ctx| ctx.eval::<String, _>(format!("{source}\n;String(result)")))
             .map_err(|e| e.to_string())?;
-        while runtime.is_job_pending() {
-            runtime.execute_pending_job().map_err(|e| e.to_string())?;
-        }
+        context
+            .with(|ctx| ctx.drain_jobs())
+            .map_err(|e| e.to_string())?;
         Ok(value)
     };
     run("let result = ''; const window = {}, document = {hidden: false};")?;

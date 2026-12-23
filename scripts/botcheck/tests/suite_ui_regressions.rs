@@ -441,13 +441,9 @@ fn terminal_project_resolver_handles_delayed_and_stale_requests_in_quickjs() {
         ctx.globals().set("source", js.as_str())?;
         ctx.eval::<(), _>(harness)
     }).expect("evaluate terminal resolver scenario");
-    for _ in 0..10_000 {
-        match runtime.execute_pending_job() {
-            Ok(true) => {}
-            Ok(false) => break,
-            Err(error) => panic!("QuickJS promise job failed: {error}"),
-        }
-    }
+    context
+        .with(|ctx| ctx.drain_jobs())
+        .unwrap_or_else(|error| panic!("QuickJS promise job failed: {error}"));
     let result = context
         .with(|ctx| ctx.eval::<String, _>("globalThis.__DONE__ || 'pending'"))
         .expect("read terminal scenario result");

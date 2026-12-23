@@ -60,14 +60,9 @@ fn run_scenario(scenario: &str) -> String {
         Ok(())
     })
     .expect("quickjs setup");
-    let mut jobs = 0usize;
-    while runtime.is_job_pending() {
-        assert!(jobs < MAX_JOBS, "scenario exceeded its Promise job budget");
-        if let Err(error) = runtime.execute_pending_job() {
-            panic!("scenario raised inside a Promise job: {error}");
-        }
-        jobs += 1;
-    }
+    context
+        .with(|ctx| ctx.drain_jobs())
+        .unwrap_or_else(|error| panic!("scenario raised inside a Promise job: {error}"));
     context
         .with(|ctx| ctx.eval::<String, _>("globalThis.__RESULT__ || ''"))
         .expect("read scenario result")

@@ -83,12 +83,9 @@ fn filter_and_keyboard_navigation_stay_on_the_current_grid() -> Result<(), Strin
             .with(|ctx| ctx.eval::<(), _>(source))
             .map_err(|error| format!("load grid scenario: {error}"))?;
     }
-    for _ in 0..100 {
-        if !runtime.is_job_pending() {
-            break;
-        }
-        runtime.execute_pending_job().map_err(|error| error.to_string())?;
-    }
+    context
+        .with(|ctx| ctx.drain_jobs())
+        .map_err(|error| error.to_string())?;
     let result = context
         .with(|ctx| ctx.eval::<String, _>("globalThis.result || 'unfinished'"))
         .map_err(|error| error.to_string())?;

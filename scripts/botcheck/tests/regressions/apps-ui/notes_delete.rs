@@ -37,9 +37,9 @@ fn editor_cannot_delete_and_pending_delete_targets_the_original_note() -> Result
         context
             .with(|ctx| ctx.eval::<(), _>(source))
             .map_err(|e| e.to_string())?;
-        while runtime.is_job_pending() {
-            runtime.execute_pending_job().map_err(|e| e.to_string())?;
-        }
+        context
+            .with(|ctx| ctx.drain_jobs())
+            .map_err(|e| e.to_string())?;
         Ok(())
     };
     run(HARNESS)?;

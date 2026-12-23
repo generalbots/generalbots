@@ -32,9 +32,9 @@ fn browsing_months_and_loading_only_the_last_selected_date() -> Result<(), Strin
         context
             .with(|ctx| ctx.eval::<(), _>(source))
             .map_err(|e| e.to_string())?;
-        while runtime.is_job_pending() {
-            runtime.execute_pending_job().map_err(|e| e.to_string())?;
-        }
+        context
+            .with(|ctx| ctx.drain_jobs())
+            .map_err(|e| e.to_string())?;
         Ok(())
     };
     let value = |source: &str| {

@@ -207,14 +207,9 @@ fn run_quickjs_scenarios() -> serde_json::Value {
     if let Err(error) = loaded {
         panic!("{error}");
     }
-    let mut jobs = 0usize;
-    while runtime.is_job_pending() {
-        assert!(jobs < 50_000, "scenario exceeded its Promise job budget");
-        if let Err(error) = runtime.execute_pending_job() {
-            panic!("scenario raised an exception in a Promise job: {error}");
-        }
-        jobs += 1;
-    }
+    context
+        .with(|ctx| ctx.drain_jobs())
+        .unwrap_or_else(|error| panic!("scenario raised an exception in a Promise job: {error}"));
     let raw = context
         .with(|ctx| ctx.eval::<String, _>("globalThis.__RESULT__ || ''"))
         .expect("read scenario result");

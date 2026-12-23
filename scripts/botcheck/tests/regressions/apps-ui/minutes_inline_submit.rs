@@ -50,9 +50,9 @@ fn one_submission_after_loading_both_apps_and_failed_save_can_retry() -> Result<
         context
             .with(|ctx| ctx.eval::<(), _>(source))
             .map_err(|e| e.to_string())?;
-        while runtime.is_job_pending() {
-            runtime.execute_pending_job().map_err(|e| e.to_string())?;
-        }
+        context
+            .with(|ctx| ctx.drain_jobs())
+            .map_err(|e| e.to_string())?;
         Ok(())
     };
     let snapshot = || {

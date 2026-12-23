@@ -37,16 +37,12 @@ fn execute(inputs: &Inputs) -> Result<String, String> {
     let session = context.with(|ctx| start(&ctx, inputs))?;
 
     // An immediate callback runs only after all Promise jobs from the preceding turn.
-    let mut jobs = 0;
     for _ in 0..MAX_IMMEDIATES {
-        while runtime.is_job_pending() {
-            if jobs >= MAX_JOBS || Instant::now() >= deadline {
-                return Err("Settings did not settle within its Promise job budget".into());
-            }
-            runtime
-                .execute_pending_job()
-                .map_err(|_| "Settings raised an exception in a Promise job".to_owned())?;
-            jobs += 1;
+        if let Err(error) = context.with(|ctx| ctx.drain_jobs()) {
+            return Err(context.with(|ctx| match error.into_value(&ctx) {
+                Ok(value) => format!("Settings raised an exception in a Promise job: {value:?}"),
+                Err(err) => format!("Settings raised an exception in a Promise job: {error} ({err})"),
+            }));
         }
         let ran_immediate = context.with(|ctx| -> rquickjs::Result<bool> {
             let step: Function = session.clone().restore(&ctx)?.get("step")?;

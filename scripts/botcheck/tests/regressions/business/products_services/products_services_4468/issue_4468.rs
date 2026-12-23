@@ -86,17 +86,11 @@ fn vibe_run_overlay_status_and_project_switches_reconcile() {
         return;
     }
     let mut jobs = 0usize;
-    while runtime.is_job_pending() {
-        if jobs >= MAX_JOBS {
-            assert!(false, "scenario exceeded its Promise job budget");
-            return;
-        }
-        if runtime.execute_pending_job().is_err() {
-            assert!(false, "scenario raised an exception in a Promise job");
-            return;
-        }
-        jobs += 1;
+    if let Err(error) = context.with(|ctx| ctx.drain_jobs()) {
+        assert!(false, "scenario raised an exception in a Promise job: {error}");
+        return;
     }
+    let _ = jobs;
     let raw = context.with(|ctx| ctx.eval::<String, _>("globalThis.__RESULT__ || ''"));
     let raw = match raw {
         Ok(raw) => raw,

@@ -434,14 +434,9 @@ fn jukebox_polls_once_and_releases_audio_on_dispose() {
     if let Err(error) = loaded {
         panic!("{error}");
     }
-    let mut jobs = 0usize;
-    while runtime.is_job_pending() {
-        assert!(jobs < MAX_JOBS, "jukebox scenario exceeded its Promise job budget");
-        if let Err(error) = runtime.execute_pending_job() {
-            panic!("jukebox scenario raised an exception in a Promise job: {error}");
-        }
-        jobs += 1;
-    }
+    context
+        .with(|ctx| ctx.drain_jobs())
+        .unwrap_or_else(|error| panic!("jukebox scenario raised an exception in a Promise job: {error}"));
     let result = context
         .with(|ctx| ctx.eval::<String, _>("globalThis.__RESULT__ || ''"))
         .expect("read jukebox scenario result");

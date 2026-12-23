@@ -57,27 +57,20 @@ pub fn run(root: &Path, source: &str) -> Result<String, String> {
         Ok::<_, String>(Persistent::save(&ctx, verdict))
     })?;
 
-    for _ in 0..MAX_JOBS {
-        match runtime.execute_pending_job() {
-            Ok(true) => {}
-            Ok(false) => {
-                if rejections.get() != 0 {
-                    return Err("unhandled promise rejection in shared UI case".to_owned());
-                }
-                return context.with(|ctx| {
-                    verdict
-                        .restore(&ctx)
-                        .and_then(|function| function.call(()))
-                        .catch(&ctx)
-                        .map_err(|e| e.to_string())
-                });
-            }
-            Err(error) => {
-                return Err(error
-                    .0
-                    .with(|ctx| format!("shared UI promise job: {:?}", ctx.catch())));
-            }
-        }
+    if let Err(error) = context.with(|ctx| ctx.drain_jobs()) {
+        return Err(context.with(|ctx| match error.into_value(&ctx) {
+            Ok(value) => format!("shared UI promise job: {value:?}"),
+            Err(err) => format!("shared UI promise job: {error} ({err})"),
+        }));
     }
-    Err("shared UI case exceeded the promise job limit".to_owned())
+    if rejections.get() != 0 {
+        return Err("unhandled promise rejection in shared UI case".to_owned());
+    }
+    context.with(|ctx| {
+        verdict
+            .restore(&ctx)
+            .and_then(|function| function.call(()))
+            .catch(&ctx)
+            .map_err(|e| e.to_string())
+    })
 }

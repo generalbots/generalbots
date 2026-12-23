@@ -124,15 +124,12 @@ pub fn run_ui(root: &Path) -> (bool, String, usize) {
     if let Err(error) = failed_start {
         return (false, format!("UI webtest failed to start: {error}"), 0);
     }
-    let mut jobs = 0usize;
-    while runtime.is_job_pending() {
-        if jobs >= MAX_JOBS || Instant::now() >= deadline {
-            return (false, "UI webtest exceeded its Promise job budget".to_string(), 0);
-        }
-        if runtime.execute_pending_job().is_err() {
-            return (false, "UI webtest raised an exception in a Promise job".to_string(), 0);
-        }
-        jobs += 1;
+    if let Err(error) = context.with(|ctx| ctx.drain_jobs()) {
+        return (
+            false,
+            format!("UI webtest raised an exception in a Promise job: {error}"),
+            0,
+        );
     }
     let result: String = context
         .with(|ctx| ctx.eval::<String, _>("globalThis.__RESULT__ || ''"))

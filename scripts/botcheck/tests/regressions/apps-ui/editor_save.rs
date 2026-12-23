@@ -49,12 +49,9 @@ fn editor_save_regressions_cover_matrix_revert_close_and_retry() {
         Ok(())
     });
     loaded.expect("load editor modules");
-    let mut jobs = 0usize;
-    while runtime.is_job_pending() {
-        assert!(jobs < 100_000, "scenario exceeded promise job budget");
-        runtime.execute_pending_job().expect("promise job");
-        jobs += 1;
-    }
+    context
+        .with(|ctx| ctx.drain_jobs())
+        .expect("promise job");
     let raw = context
         .with(|ctx| ctx.eval::<String, _>("globalThis.__RESULT_4508__ || ''"))
         .expect("scenario result");
