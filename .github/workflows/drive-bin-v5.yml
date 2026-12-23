@@ -2,7 +2,7 @@ name: Vendored drive binaries v4
 
 # OtterIO and OC publish real release binaries with checksums. The release
 # workflow therefore vendors the pinned upstream assets into the internal
-# `drive-bin-v4` release instead of building a server from source. Re-run it
+# `drive-bin-v5` release instead of building a server from source. Re-run it
 # only to rebuild that internal release; it refuses to replace an existing one.
 
 on:
@@ -25,7 +25,7 @@ jobs:
       - name: Fetch the pinned OtterIO server binaries
         run: |
           set -euo pipefail
-          OUT="$GITHUB_WORKSPACE/dist/drive-bin-v4"
+          OUT="$GITHUB_WORKSPACE/dist/drive-bin-v5"
           mkdir -p "$OUT"
           BASE="https://github.com/soulteary/otterio/releases/download/RELEASE.2026-11-25T20-30-00Z"
           curl -fsSL --retry 3 -o "$OUT/otterio" "$BASE/otterio-linux-amd64"
@@ -36,7 +36,7 @@ jobs:
       - name: Fetch the pinned OC client archives
         run: |
           set -euo pipefail
-          OUT="$GITHUB_WORKSPACE/dist/drive-bin-v4"
+          OUT="$GITHUB_WORKSPACE/dist/drive-bin-v5"
           BASE="https://github.com/soulteary/oc/releases/download/RELEASE.2026-11-25T20-30-01Z"
           curl -fsSL --retry 3 -o "$OUT/oc-RELEASE.2026-11-25T20-30-01Z-linux-amd64.tar.gz" \
             "$BASE/oc-RELEASE.2026-11-25T20-30-01Z-linux-amd64.tar.gz"
@@ -48,28 +48,28 @@ jobs:
       - name: Create the checksum manifest
         run: |
           set -euo pipefail
-          cd "$GITHUB_WORKSPACE/dist/drive-bin-v4"
+          cd "$GITHUB_WORKSPACE/dist/drive-bin-v5"
           sha256sum otterio \
             oc-RELEASE.2026-11-25T20-30-01Z-linux-amd64.tar.gz \
             otterio.exe \
             oc-RELEASE.2026-11-25T20-30-01Z-windows-amd64.zip > SHA256SUMS-drive-bin
           cat SHA256SUMS-drive-bin
 
-      - name: Publish the internal drive-bin-v4 release
+      - name: Publish the internal drive-bin-v5 release
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          if gh release view drive-bin-v4 >/dev/null 2>&1; then
-            echo "::error::drive-bin-v4 already exists; refusing to replace it"
+          if gh release view drive-bin-v5 >/dev/null 2>&1; then
+            echo "::error::drive-bin-v5 already exists; refusing to replace it"
             exit 1
           fi
-          gh release create drive-bin-v4 \
-            dist/drive-bin-v4/otterio \
-            dist/drive-bin-v4/oc-RELEASE.2026-11-25T20-30-01Z-linux-amd64.tar.gz \
-            dist/drive-bin-v4/otterio.exe \
-            dist/drive-bin-v4/oc-RELEASE.2026-11-25T20-30-01Z-windows-amd64.zip \
-            dist/drive-bin-v4/SHA256SUMS-drive-bin \
+          gh release create drive-bin-v5 \
+            dist/drive-bin-v5/otterio \
+            dist/drive-bin-v5/oc-RELEASE.2026-11-25T20-30-01Z-linux-amd64.tar.gz \
+            dist/drive-bin-v5/otterio.exe \
+            dist/drive-bin-v5/oc-RELEASE.2026-11-25T20-30-01Z-windows-amd64.zip \
+            dist/drive-bin-v5/SHA256SUMS-drive-bin \
             --prerelease \
             --title "Vendored drive binaries v4 (OtterIO + OC)" \
             --notes "Pinned upstream OtterIO and OC release assets, verified by their published SHA-256 digests. Internal asset for the General Bots release workflow."

@@ -212,11 +212,11 @@ bundle or SLSA provenance and does not inherit the product release's claims.
 
 The Drive helper binaries are not built from this repository. `otterio` and
 the `oc` archive are upstream release assets fetched from the internal,
-pinned `drive-bin-v4` release. `release.yml` verifies each download against
+pinned `drive-bin-v5` release. `release.yml` verifies each download against
 `SHA256SUMS-drive-bin` before it enters `dist/`; the same bytes then appear in
 `MANIFEST.json`, `SHA256SUMS`, the signed assets and the release provenance
 subject list. Their upstream source revision and digests are recorded by the
-`drive-bin-v4` workflow and release, while the product release record proves
+`drive-bin-v5` workflow and release, while the product release record proves
 that the packaged copy is the verified copy.
 
 

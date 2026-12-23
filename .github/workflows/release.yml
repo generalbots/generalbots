@@ -273,10 +273,10 @@ jobs:
         run: |
           set -euo pipefail
           # OtterIO and OC are pinned upstream release assets, vendored in the
-          # internal drive-bin-v4 release. Keep the exact filenames expected by
+          # internal drive-bin-v5 release. Keep the exact filenames expected by
           # 3rdparty.toml; their published SHA-256 digests are the integrity gate.
           mkdir -p dist/installers
-          BASE="https://github.com/generalbots/generalbots/releases/download/drive-bin-v4"
+          BASE="https://github.com/generalbots/generalbots/releases/download/drive-bin-v5"
           for f in otterio \
                    oc-RELEASE.2026-11-25T20-30-01Z-linux-amd64.tar.gz \
                    SHA256SUMS-drive-bin; do
@@ -805,7 +805,7 @@ jobs:
 
       # #1793 — the payload must carry the services that have a Windows build,
       # not just the executables. The Windows OtterIO binary and the OC archive
-      # come from the pinned `drive-bin-v4` release; their digests are verified
+      # come from the pinned `drive-bin-v5` release; their digests are verified
       # against that release's SHA256SUMS file. Zitadel publishes
       # checksums.txt and Caddy's checksums.txt is SHA-512. Redis and Qdrant
       # publish no checksum asset; their digests were recorded from the pinned
@@ -817,7 +817,7 @@ jobs:
           $ErrorActionPreference = 'Stop'
           $stage = 'dist\installers'
           $resources = 'botserver\botserver-installers'
-          $driveBase = 'https://github.com/generalbots/generalbots/releases/download/drive-bin-v4'
+          $driveBase = 'https://github.com/generalbots/generalbots/releases/download/drive-bin-v5'
           New-Item -ItemType Directory -Force $stage, $resources | Out-Null
 
           $downloads = @(
@@ -851,13 +851,13 @@ jobs:
           Invoke-WebRequest -Uri "$driveBase/SHA256SUMS-drive-bin" -OutFile $driveSums -UseBasicParsing
           foreach ($name in @('otterio.exe', 'oc-RELEASE.2026-11-25T20-30-01Z-windows-amd64.zip')) {
             $line = Select-String -Path $driveSums -Pattern "\s+$([regex]::Escape($name))$" | Select-Object -First 1
-            if (-not $line) { throw "drive-bin-v4 SHA256SUMS has no $name entry" }
+            if (-not $line) { throw "drive-bin-v5 SHA256SUMS has no $name entry" }
             $expected = ($line.Line -split '\s+')[0].ToLowerInvariant()
             $actual = (Get-FileHash (Join-Path $stage $name) -Algorithm SHA256).Hash.ToLowerInvariant()
             if ($actual -ne $expected) {
               throw "checksum mismatch for ${name}: expected $expected, got $actual"
             }
-            Write-Host "verified $name (SHA256, drive-bin-v4)"
+            Write-Host "verified $name (SHA256, drive-bin-v5)"
           }
 
           Get-ChildItem $stage -File |
