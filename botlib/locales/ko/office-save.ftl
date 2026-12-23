@@ -67,3 +67,4 @@ office-save-no-report = 서버가 저장 결과를 보고하지 않았습니다.
 
 office-save-classification-export = 분류: {label}
 office-save-classification-downgrade = 분류: {label} — 이 내보내기에 워터마크가 적용되지 않았습니다.
+office-save-reason-source-conflict = 열린 파일이 연 후 Drive에서 변경되었습니다

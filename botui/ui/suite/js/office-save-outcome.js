@@ -34,6 +34,8 @@
     "no-snapshot": ["office-save-reason-no-snapshot", "no source workbook was retained"],
     non_ooxml_source: ["office-save-reason-non-ooxml-source", "the source file is not an OOXML package"],
     "non-ooxml-source": ["office-save-reason-non-ooxml-source", "the source file is not an OOXML package"],
+    // #4690 — Sheet detected a changed remote revision and refused to overwrite.
+    source_conflict: ["office-save-reason-source-conflict", "the opened file changed on Drive since it was opened"],
     // #3301 — botdocs `SaveBackError::FidelityRefused::code()`: the opened
     // `.docx` was not patched because the patch would have destroyed something.
     doc_save_fidelity_refused: [
@@ -99,6 +101,7 @@
     write_denied: "write_failed",
     produce_failed: "write_failed",
     link_revoke_failed: "write_failed",
+    conflict: "source_conflict",
     storage_failed: "write_failed",
     write_timeout: "write_failed",
     retry_exhausted: "write_failed"

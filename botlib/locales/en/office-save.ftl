@@ -68,3 +68,4 @@ office-save-no-report = The server did not report a save outcome.
 
 office-save-classification-export = Classification: {label}
 office-save-classification-downgrade = Classification: {label} — the watermark was not applied to this export.
+office-save-reason-source-conflict = the opened file changed on Drive since it was opened

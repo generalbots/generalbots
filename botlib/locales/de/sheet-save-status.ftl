@@ -1,0 +1,21 @@
+# General Bots — de — Sheets save/source-update/calculation status (#4690)
+sheet-save-status-title-saved = Gespeichert
+sheet-save-status-title-no-source = In General Bots gespeichert
+sheet-save-status-title-pending = Speichern wartet auf Wiederholung
+sheet-save-status-title-conflict = Quelle geändert — nicht überschrieben
+sheet-save-status-title-failed = Speichern fehlgeschlagen
+sheet-save-status-model-saved = Arbeitsmodell gespeichert
+sheet-save-status-no-source = Keine Drive-Datei zu aktualisieren; die Arbeitsmappe ist in General Bots gespeichert.
+sheet-save-status-in-place = Geöffnete Datei aktualisiert: { $path }
+sheet-save-status-sibling = Gespeicherte Kopie: { $path } (geöffnete Datei unverändert)
+sheet-save-status-pending = Schreiben nach { $path } wartet auf Wiederholung ({ $code }, Versuch { $attempts })
+sheet-save-status-conflict = Die Remote-Datei hat sich seit dem Öffnen geändert; { $path } wurde nicht überschrieben
+sheet-save-status-failed = Schreiben nach { $path } fehlgeschlagen ({ $code }); Änderungen bleiben im Arbeitsmodell
+sheet-save-status-copy-destination = Kopierziel: { $path }
+sheet-save-status-calculation-no-formulas = Berechnung: keine Formeln in dieser Arbeitsmappe.
+sheet-save-status-calculation-cached-unverified = Berechnung: Formelergebnisse sind zwischengespeichert und ungeprüft — nicht neu berechnet.
+sheet-save-status-calculation-missing-cache = Berechnung: { $count } Formelzelle(n) ohne zwischengespeichertes Ergebnis.
+sheet-save-status-calculation-not-checked = Berechnung: Aktualität nicht geprüft.
+sheet-save-status-copy-action = Kopie speichern…
+sheet-save-status-copy-action-label = Kopie speichern unter { $path }
+sheet-save-status-dismiss = Speicherstatus ausblenden

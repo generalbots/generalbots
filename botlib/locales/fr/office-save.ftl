@@ -67,3 +67,4 @@ office-save-no-report = Le serveur n'a pas indiqué le résultat de l'enregistre
 
 office-save-classification-export = Classification : {label}
 office-save-classification-downgrade = Classification : {label} — le filigrane n'a pas été appliqué à cette exportation.
+office-save-reason-source-conflict = le fichier ouvert a changé sur Drive depuis son ouverture

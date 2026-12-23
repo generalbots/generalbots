@@ -67,3 +67,4 @@ office-save-no-report = サーバーは保存結果を報告しませんでし�
 
 office-save-classification-export = 分類: {label}
 office-save-classification-downgrade = 分類: {label} — このエクスポートには透かしが適用されていません。
+office-save-reason-source-conflict = 開いているファイルが開いた後に Drive で変更されました

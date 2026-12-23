@@ -1,0 +1,21 @@
+# General Bots — ko — Sheets save/source-update/calculation status (#4690)
+sheet-save-status-title-saved = 저장됨
+sheet-save-status-title-no-source = General Bots에 저장됨
+sheet-save-status-title-pending = 저장 재시도 대기 중
+sheet-save-status-title-conflict = 원본 변경 — 덮어쓰지 않음
+sheet-save-status-title-failed = 저장 실패
+sheet-save-status-model-saved = 작업 모델이 저장됨
+sheet-save-status-no-source = 업데이트할 Drive 파일이 없습니다. 통합 문서는 General Bots에 저장되었습니다.
+sheet-save-status-in-place = 열린 파일 업데이트됨: { $path }
+sheet-save-status-sibling = 복사본 저장됨: { $path } (열린 파일 변경 없음)
+sheet-save-status-pending = { $path } 쓰기 재시도 대기 ({ $code }, 시도 { $attempts })
+sheet-save-status-conflict = 열린 후 원격 파일이 변경되어 { $path }을(를) 덮어쓰지 않았습니다
+sheet-save-status-failed = { $path } 쓰기 실패 ({ $code }); 편집 내용은 작업 모델에 남아 있습니다
+sheet-save-status-copy-destination = 복사본 대상: { $path }
+sheet-save-status-calculation-no-formulas = 계산: 이 통합 문서에 수식이 없습니다.
+sheet-save-status-calculation-cached-unverified = 계산: 수식 결과가 캐시되어 있으며 검증되지 않음 — 새로 계산되지 않았습니다.
+sheet-save-status-calculation-missing-cache = 계산: 캐시된 결과가 없는 수식 셀 { $count }개.
+sheet-save-status-calculation-not-checked = 계산: 최신 여부가 확인되지 않음.
+sheet-save-status-copy-action = 복사본 저장…
+sheet-save-status-copy-action-label = { $path }에 복사본 저장
+sheet-save-status-dismiss = 저장 상태 닫기

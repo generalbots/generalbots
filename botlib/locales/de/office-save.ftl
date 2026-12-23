@@ -67,3 +67,4 @@ office-save-no-report = Der Server hat kein Speicherergebnis gemeldet.
 
 office-save-classification-export = Klassifizierung: {label}
 office-save-classification-downgrade = Klassifizierung: {label} — das Wasserzeichen wurde auf diesen Export nicht angewendet.
+office-save-reason-source-conflict = die geöffnete Datei hat sich seit dem Öffnen auf Drive geändert

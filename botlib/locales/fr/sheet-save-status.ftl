@@ -1,0 +1,21 @@
+# General Bots — fr — Sheets save/source-update/calculation status (#4690)
+sheet-save-status-title-saved = Enregistré
+sheet-save-status-title-no-source = Enregistré dans General Bots
+sheet-save-status-title-pending = Enregistrement en attente de nouvelle tentative
+sheet-save-status-title-conflict = Source modifiée — non remplacée
+sheet-save-status-title-failed = Échec de l’enregistrement
+sheet-save-status-model-saved = Modèle de travail enregistré
+sheet-save-status-no-source = Aucun fichier Drive à mettre à jour ; le classeur est enregistré dans General Bots.
+sheet-save-status-in-place = Fichier ouvert mis à jour : { $path }
+sheet-save-status-sibling = Copie enregistrée : { $path } (fichier ouvert inchangé)
+sheet-save-status-pending = Écriture de { $path } en attente de nouvelle tentative ({ $code }, tentative { $attempts })
+sheet-save-status-conflict = Le fichier distant a changé depuis son ouverture ; { $path } n’a pas été remplacé
+sheet-save-status-failed = Échec de l’écriture de { $path } ({ $code }) ; les modifications restent dans le modèle de travail
+sheet-save-status-copy-destination = Destination de la copie : { $path }
+sheet-save-status-calculation-no-formulas = Calcul : aucune formule dans ce classeur.
+sheet-save-status-calculation-cached-unverified = Calcul : les résultats des formules sont en cache et non vérifiés — non recalculés maintenant.
+sheet-save-status-calculation-missing-cache = Calcul : { $count } cellule(s) de formule sans résultat en cache.
+sheet-save-status-calculation-not-checked = Calcul : fraîcheur non vérifiée.
+sheet-save-status-copy-action = Enregistrer une copie…
+sheet-save-status-copy-action-label = Enregistrer une copie vers { $path }
+sheet-save-status-dismiss = Masquer l’état d’enregistrement

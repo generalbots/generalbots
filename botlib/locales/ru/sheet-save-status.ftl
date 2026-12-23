@@ -1,0 +1,21 @@
+# General Bots — ru — Sheets save/source-update/calculation status (#4690)
+sheet-save-status-title-saved = Сохранено
+sheet-save-status-title-no-source = Сохранено в General Bots
+sheet-save-status-title-pending = Сохранение ожидает повтора
+sheet-save-status-title-conflict = Исходный файл изменён — не перезаписан
+sheet-save-status-title-failed = Не удалось сохранить
+sheet-save-status-model-saved = Рабочая модель сохранена
+sheet-save-status-no-source = Нет файла Drive для обновления; книга сохранена в General Bots.
+sheet-save-status-in-place = Открытый файл обновлён: { $path }
+sheet-save-status-sibling = Копия сохранена: { $path } (открытый файл не изменён)
+sheet-save-status-pending = Запись в { $path } ожидает повтора ({ $code }, попытка { $attempts })
+sheet-save-status-conflict = Удалённый файл изменился после открытия; { $path } не перезаписан
+sheet-save-status-failed = Не удалось записать { $path } ({ $code }); изменения остались в рабочей модели
+sheet-save-status-copy-destination = Назначение копии: { $path }
+sheet-save-status-calculation-no-formulas = Расчёт: в книге нет формул.
+sheet-save-status-calculation-cached-unverified = Расчёт: результаты формул взяты из кэша и не проверены — не пересчитаны сейчас.
+sheet-save-status-calculation-missing-cache = Расчёт: { $count } ячейк(и) формул без кэшированного результата.
+sheet-save-status-calculation-not-checked = Расчёт: актуальность не проверена.
+sheet-save-status-copy-action = Сохранить копию…
+sheet-save-status-copy-action-label = Сохранить копию в { $path }
+sheet-save-status-dismiss = Скрыть статус сохранения

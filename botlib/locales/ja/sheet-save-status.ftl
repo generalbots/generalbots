@@ -1,0 +1,21 @@
+# General Bots — ja — Sheets save/source-update/calculation status (#4690)
+sheet-save-status-title-saved = 保存済み
+sheet-save-status-title-no-source = General Bots に保存済み
+sheet-save-status-title-pending = 保存の再試行待ち
+sheet-save-status-title-conflict = 元ファイルが変更 — 上書きしませんでした
+sheet-save-status-title-failed = 保存に失敗しました
+sheet-save-status-model-saved = 作業モデルを保存しました
+sheet-save-status-no-source = 更新する Drive ファイルはありません。ブックは General Bots に保存されています。
+sheet-save-status-in-place = 開いているファイルを更新しました: { $path }
+sheet-save-status-sibling = コピーを保存しました: { $path }（開いているファイルは変更なし）
+sheet-save-status-pending = { $path } への書き込みを再試行待ち（{ $code }、試行 { $attempts }）
+sheet-save-status-conflict = 開いた後にリモートファイルが変更されたため { $path } は上書きされませんでした
+sheet-save-status-failed = { $path } への書き込みに失敗しました（{ $code }）。編集は作業モデルに残っています
+sheet-save-status-copy-destination = コピー先: { $path }
+sheet-save-status-calculation-no-formulas = 計算: このブックに数式はありません。
+sheet-save-status-calculation-cached-unverified = 計算: 数式の結果はキャッシュ済みで未検証 — 再計算されていません。
+sheet-save-status-calculation-missing-cache = 計算: キャッシュされた結果がない数式セル: { $count }
+sheet-save-status-calculation-not-checked = 計算: 最新性は未確認です。
+sheet-save-status-copy-action = コピーを保存…
+sheet-save-status-copy-action-label = { $path } にコピーを保存
+sheet-save-status-dismiss = 保存ステータスを閉じる
