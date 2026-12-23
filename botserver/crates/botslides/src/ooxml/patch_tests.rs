@@ -217,3 +217,99 @@ fn a_plan_that_resolves_to_nothing_keeps_the_package() {
     assert_eq!(patched.slides_patched, 0);
     assert_eq!(patched.bytes, original, "an unchanged save keeps the bytes");
 }
+
+#[test]
+fn moving_one_editor_pixel_writes_exactly_12700_emu_and_is_idempotent() {
+    let xml = slide_xml(&[text_shape(127_000, 254_000, 5_080_000, 1_270_000, &["Text"])]);
+    let original = package(&[("ppt/slides/slide1.xml", &xml)]);
+    let geometry = GeometryPx {
+        x: 11.0,
+        y: 20.0,
+        width: 400.0,
+        height: 100.0,
+    };
+    let plan = SlidePatch {
+        part: "ppt/slides/slide1.xml".to_string(),
+        shapes: vec![ShapePatch {
+            shape: 0,
+            paragraphs: Vec::new(),
+            geometry: Some(geometry),
+            format: None,
+        }],
+        tables: Vec::new(),
+    };
+    let patched = update_pptx_parts(&original, &[plan]).expect("patch");
+    let content = part(&patched.bytes, "ppt/slides/slide1.xml");
+    assert!(content.contains("<a:off x=\"139700\" y=\"254000\"/>"), "{content}");
+    assert!(content.contains("<a:ext cx=\"5080000\" cy=\"1270000\"/>"), "{content}");
+
+    let again = update_pptx_parts(
+        &patched.bytes,
+        &[SlidePatch {
+            part: "ppt/slides/slide1.xml".to_string(),
+            shapes: vec![ShapePatch {
+                shape: 0,
+                paragraphs: Vec::new(),
+                geometry: Some(geometry),
+                format: None,
+            }],
+            tables: Vec::new(),
+        }],
+    )
+    .expect("second patch");
+    assert_eq!(
+        again.bytes, patched.bytes,
+        "a repeated save of the same position must not drift"
+    );
+}
+
+#[test]
+fn a_zero_height_line_stays_zero_height_when_moved() {
+    let xml = slide_xml(&[text_shape(0, 0, 1_270_000, 0, &["Line"])]);
+    let original = package(&[("ppt/slides/slide1.xml", &xml)]);
+    let plan = SlidePatch {
+        part: "ppt/slides/slide1.xml".to_string(),
+        shapes: vec![ShapePatch {
+            shape: 0,
+            paragraphs: Vec::new(),
+            geometry: Some(GeometryPx {
+                x: 10.0,
+                y: 0.0,
+                width: 100.0,
+                height: 0.5,
+            }),
+            format: None,
+        }],
+        tables: Vec::new(),
+    };
+    let patched = update_pptx_parts(&original, &[plan]).expect("patch");
+    let content = part(&patched.bytes, "ppt/slides/slide1.xml");
+    assert!(content.contains("<a:off x=\"127000\" y=\"0\"/>"), "{content}");
+    assert!(
+        content.contains("<a:ext cx=\"1270000\" cy=\"0\"/>"),
+        "the minimum UI extent must never be serialized as authored geometry: {content}"
+    );
+}
+
+#[test]
+fn out_of_range_geometry_is_refused_instead_of_skipped() {
+    let xml = slide_xml(&[text_shape(0, 0, 1_270_000, 127_000, &["Text"])]);
+    let original = package(&[("ppt/slides/slide1.xml", &xml)]);
+    let plan = SlidePatch {
+        part: "ppt/slides/slide1.xml".to_string(),
+        shapes: vec![ShapePatch {
+            shape: 0,
+            paragraphs: Vec::new(),
+            geometry: Some(GeometryPx {
+                x: f64::NAN,
+                y: 0.0,
+                width: 100.0,
+                height: 10.0,
+            }),
+            format: None,
+        }],
+        tables: Vec::new(),
+    };
+    let error = update_pptx_parts(&original, &[plan]).expect_err("NaN must be refused");
+    assert!(error.contains("EMU range"), "{error}");
+}

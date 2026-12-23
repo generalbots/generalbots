@@ -14,7 +14,7 @@ use super::edits::{apply_edits, emu_value, single_line, Edit};
 use super::format_patch::plan_shape_format;
 use super::package::rewrite_package;
 use super::paragraphs::render_paragraph;
-use super::plan::{GeometryPx, ParagraphOp, SlidePatch, SlideStructure};
+use super::plan::{GeometryPx, ParagraphOp, SlidePatch, SlideStructure, MIN_EXTENT_PX};
 use super::scan::{escape_xml, scan_shapes, Shape};
 use super::structure::slide_structure_edits;
 use super::table;
@@ -148,7 +148,7 @@ fn plan_edits(
             )
         })?;
         if let Some(geometry) = shape_patch.geometry {
-            push_geometry_edits(shape, geometry, edits, seq);
+            push_geometry_edits(&patch.part, shape_patch.shape, shape, geometry, edits, seq)?;
         }
         for op in &shape_patch.paragraphs {
             push_paragraph_edit(xml, shape, op, &patch.part, edits, seq)?;
@@ -233,32 +233,42 @@ fn plan_edits(
 }
 
 fn push_geometry_edits(
+    part: &str,
+    shape_index: usize,
     shape: &Shape,
     geometry: GeometryPx,
     edits: &mut Vec<Edit>,
     seq: &mut usize,
-) {
+) -> Result<(), String> {
     let Some(source) = shape.geometry.as_ref() else {
-        return;
+        return Err(format!(
+            "{part}: shape {shape_index} has no a:xfrm geometry to patch"
+        ));
     };
-    let desired = [
-        emu_value(geometry.x),
-        emu_value(geometry.y),
-        emu_value(geometry.width),
-        emu_value(geometry.height),
-    ];
+    let values = [geometry.x, geometry.y, geometry.width, geometry.height];
+    let mut desired = [0i64; 4];
+    for (index, value) in values.iter().enumerate() {
+        desired[index] = emu_value(*value).ok_or_else(|| {
+            format!("{part}: shape {shape_index} geometry is outside the EMU range")
+        })?;
+    }
     let ranges = [source.off.0, source.off.1, source.ext.0, source.ext.1];
     let current = [source.emu.0, source.emu.1, source.emu.2, source.emu.3];
+    let lifted_min = emu_value(MIN_EXTENT_PX).unwrap_or_default();
     for (index, range) in ranges.iter().enumerate() {
-        let Some(value) = desired[index] else {
-            continue;
-        };
+        let value = desired[index];
         if value == current[index] {
+            continue;
+        }
+        // A zero-height line stays a line: the drawing minimum is a UI hit
+        // area, never authored geometry to serialize back into the package.
+        if index >= 2 && current[index] <= 0 && value == lifted_min {
             continue;
         }
         edits.push(Edit::new(range.0, range.1, value.to_string(), *seq));
         *seq = seq.saturating_add(1);
     }
+    Ok(())
 }
 
 fn push_paragraph_edit(

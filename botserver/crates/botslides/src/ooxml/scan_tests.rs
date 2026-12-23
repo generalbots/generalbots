@@ -144,3 +144,37 @@ fn a_text_box_flag_marks_an_empty_shape_as_text() {
     assert!(shape.text_shape);
     assert!(shape.paragraphs.is_empty());
 }
+
+#[test]
+fn a_field_paragraph_is_marked_as_a_field() {
+    let xml = shape(
+        "<a:p><a:fld id=\"{GUID}\" type=\"slidenum\"><a:rPr/><a:t>1</a:t></a:fld></a:p>",
+    );
+    let paragraph = first_paragraph(&xml);
+    assert!(paragraph.field, "a:fld is not editable plain text");
+    assert_eq!(paragraph.text, "1");
+}
+
+#[test]
+fn duplicate_shape_ids_are_detected_within_a_slide() {
+    let xml = "<p:sld><p:spTree>\
+        <p:sp><p:nvSpPr><p:cNvPr id=\"4\" name=\"A\"/></p:nvSpPr></p:sp>\
+        <p:sp><p:nvSpPr><p:cNvPr id=\"4\" name=\"B\"/></p:nvSpPr></p:sp>\
+        </p:spTree></p:sld>";
+    assert_eq!(super::scan::duplicate_shape_id(xml), Some(4));
+    let unique = xml.replace("id=\"4\" name=\"B\"", "id=\"5\" name=\"B\"");
+    assert_eq!(super::scan::duplicate_shape_id(&unique), None);
+}
+
+#[test]
+fn malformed_group_nesting_is_reported() {
+    assert!(!super::scan::group_nesting_unresolved(
+        "<p:grpSp><p:sp/></p:grpSp>"
+    ));
+    assert!(super::scan::group_nesting_unresolved(
+        "<p:grpSp><p:sp/>"
+    ));
+    assert!(super::scan::group_nesting_unresolved(
+        "</p:grpSp><p:sp/>"
+    ));
+}

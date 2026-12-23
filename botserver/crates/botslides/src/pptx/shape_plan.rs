@@ -91,10 +91,24 @@ pub fn plan_shapes(
             });
             return None;
         }
+        if let Some(paragraph) = plan.field_unsupported {
+            report.warn(PptxPatchWarning::ParagraphFieldUnsupported {
+                part: source.part.clone(),
+                paragraph,
+            });
+            return None;
+        }
         if let Some(paragraph) = plan.run_formatting_unsupported {
             report.warn(PptxPatchWarning::RunFormattingUnsupported {
                 part: source.part.clone(),
                 paragraph,
+            });
+            return None;
+        }
+        if source_shape.grouped && !plan.ops.is_empty() {
+            report.warn(PptxPatchWarning::GroupedShapeText {
+                slide: index,
+                shape: model_index,
             });
             return None;
         }

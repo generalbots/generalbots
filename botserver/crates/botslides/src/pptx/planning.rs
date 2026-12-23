@@ -218,6 +218,13 @@ fn plan_notes_edit(
                 report.preserved = report.preserved.saturating_add(notes.paragraphs.len());
                 return Some(None);
             }
+            if let Some(reason) = &notes.invalid {
+                report.warn(PptxPatchWarning::NotesTargetInvalid {
+                    slide: index,
+                    reason: reason.clone(),
+                });
+                return None;
+            }
             let plan = plan_notes(&notes.body, &model_notes);
             if plan.structure_mismatch {
                 report.warn(PptxPatchWarning::NotesStructureChanged { slide: index });
@@ -225,6 +232,13 @@ fn plan_notes_edit(
             }
             if let Some(paragraph) = plan.unanchored {
                 report.warn(PptxPatchWarning::NotesUnanchored {
+                    part: notes.part.clone(),
+                    paragraph,
+                });
+                return None;
+            }
+            if let Some(paragraph) = plan.field_unsupported {
+                report.warn(PptxPatchWarning::ParagraphFieldUnsupported {
                     part: notes.part.clone(),
                     paragraph,
                 });

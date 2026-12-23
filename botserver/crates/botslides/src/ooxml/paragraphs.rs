@@ -23,13 +23,19 @@ pub struct ParagraphPlan {
     /// A changed paragraph has multiple source runs whose formatting cannot
     /// be represented by the flat editor model.
     pub run_formatting_unsupported: Option<usize>,
+    /// A changed paragraph contains an `a:fld` field whose semantics would be
+    /// destroyed by rewriting its cached `a:t` text.
+    pub field_unsupported: Option<usize>,
     /// The model added a paragraph and the shape has none to borrow from.
     pub insert_unanchored: bool,
 }
 
 impl ParagraphPlan {
     pub fn is_empty(&self) -> bool {
-        self.ops.is_empty() && self.unanchored.is_none() && !self.insert_unanchored
+        self.ops.is_empty()
+            && self.unanchored.is_none()
+            && self.field_unsupported.is_none()
+            && !self.insert_unanchored
     }
 }
 
@@ -56,7 +62,9 @@ fn plan_positional(shape: &Shape, source: &[&str], model: &[&str]) -> ParagraphP
             plan.preserved += 1;
             continue;
         }
-        if shape
+        if shape.paragraphs.get(index).is_some_and(|paragraph| paragraph.field) {
+            plan.field_unsupported = Some(index);
+        } else if shape
             .paragraphs
             .get(index)
             .is_some_and(|paragraph| paragraph.runs.len() > 1)
@@ -88,6 +96,9 @@ fn plan_aligned(shape: &Shape, source: &[&str], model: &[&str]) -> ParagraphPlan
     for (index, matched) in source_match.iter().enumerate() {
         match matched {
             Some(model_index) if source[index] == model[*model_index] => plan.preserved += 1,
+            Some(_) if shape.paragraphs.get(index).is_some_and(|paragraph| paragraph.field) => {
+                plan.field_unsupported = Some(index);
+            }
             Some(model_index)
                 if shape
                     .paragraphs

@@ -79,13 +79,14 @@
 
   /* #4140 — a save is durable only when the server names the object it wrote.
    * A `success: true` model-only receipt without a target used to be rendered
-   * as "Saved" while the deck stayed local; it is a refusal here. `not_written`
-   * still means the deck model was stored (the Drive copy failed), so it is
-   * durable for closing and the shared notice carries the degraded warning. */
+   * as "Saved" while the deck stayed local; it is a refusal here. #4700:
+   * `not_written` means the deck JSON was stored but the PowerPoint write-back
+   * failed; it is not durable for closing or export, so the editor stays open
+   * with the retry/conflict path instead of clearing dirtiness. */
   function isDurableSave(body) {
     if (!body || body.success === false || body.ok === false) return false;
+    if (body.fidelity === "not_written") return false;
     if (body.durable === true || body.server_id || body.serverId) return true;
-    if (body.fidelity === "not_written") return true;
     var target = body.target || body.save_target;
     if (target && (target.path || target.bucket)) return true;
     var writeBack = body.write_back;
@@ -442,6 +443,7 @@
 
   function noteDurableSave(body) {
     state.lastSaveBody = body;
+    if (!isDurableSave(body)) return;
     state.notPersisted = false;
     var meta = deckMeta();
     if (meta) {
@@ -475,11 +477,19 @@
           error.notPersisted = true;
           throw error;
         }
+        if (epoch !== undefined && epoch !== persistEpoch) {
+          var stale = new Error("presentation changed");
+          stale.stale = true;
+          throw stale;
+        }
         var conflict = conflictFromBody(body);
         if (conflict) {
-          noteDurableSave(body);
-          state.titleDirty = false;
-          state.notPersisted = false;
+          state.lastSaveBody = body;
+          if (isDurableSave(body)) {
+            noteDurableSave(body);
+            state.titleDirty = false;
+            state.notPersisted = false;
+          }
           showConflict(conflict, {
             origin: "save",
             deckId: (body && body.id) || deckId(),
@@ -492,11 +502,6 @@
           refused.notPersisted = true;
           refused.body = body || {};
           throw refused;
-        }
-        if (epoch !== undefined && epoch !== persistEpoch) {
-          var stale = new Error("presentation changed");
-          stale.stale = true;
-          throw stale;
         }
         noteDurableSave(body);
         state.titleDirty = false;
@@ -517,6 +522,11 @@
     state.lastSaveBody = null;
     state.lastError = null;
     state.failures = 0;
+  }
+
+  function markEdited() {
+    persistEpoch += 1;
+    state.titleDirty = true;
   }
 
   async function ensurePersisted(options) {
@@ -851,7 +861,13 @@
       } catch (error) {
         return Promise.reject(error);
       }
-      return isDeckWrite(input, init) ? track(promise, requestUrl(input)) : promise;
+      var url = requestUrl(input);
+      var deckWrite = isDeckWrite(input, init);
+      // A deck mutation starts a newer edit epoch: an older in-flight save
+      // response must not clear dirtiness or close the deck (#4700). Save
+      // requests themselves are epoch-checked by persistDeck.
+      if (deckWrite && !isSaveRequest(url)) persistEpoch += 1;
+      return deckWrite ? track(promise, url) : promise;
     };
   }
 
@@ -880,6 +896,7 @@
       if (!isDeckWrite(htmxPath(detail), { method: htmxMethod(detail) })) return;
       // htmx already owns the title write; do not duplicate it on close.
       if (htmxPath(detail) === "/api/slides/save") state.titleDirty = false;
+      else persistEpoch += 1;
       state.pending += 1;
       var resolve;
       var done = new Promise(function (fulfil) { resolve = fulfil; });
@@ -896,8 +913,20 @@
         var body = bodyFromXhr(detail.xhr);
         var conflict = conflictFromBody(body);
         if (conflict) {
-          noteDurableSave(body);
-          clearSaveStatus();
+          state.lastSaveBody = body;
+          if (isDurableSave(body)) {
+            noteDurableSave(body);
+            state.titleDirty = false;
+            state.notPersisted = false;
+            clearSaveStatus();
+          } else {
+            state.titleDirty = true;
+            state.lastError = {
+              status: (detail.xhr && detail.xhr.status) || 0,
+              body: body || {}
+            };
+            markSaveRefused(body);
+          }
           showConflict(conflict, { origin: "save", deckId: deckId(), body: body });
         } else if (detail.successful === false || !isDurableSave(body)) {
           // #4140 — a 4xx/5xx or a success receipt without an object identity
@@ -956,8 +985,13 @@
       return response.json().catch(function () { return null; }).then(function (body) {
         var conflict = conflictFromBody(body);
         if (conflict) {
-          noteDurableSave(body);
-          state.lastError = null;
+          if (isDurableSave(body)) {
+            noteDurableSave(body);
+            state.lastError = null;
+          } else {
+            state.titleDirty = true;
+            state.lastError = { status: response.status, body: body || {} };
+          }
           showConflict(conflict, { origin: "save", deckId: id, body: body });
           return response;
         }
@@ -1082,7 +1116,7 @@
     var input = titleInput();
     if (input && typeof input.addEventListener === "function" && !input.__gbSlidesCloseBound) {
       input.__gbSlidesCloseBound = true;
-      input.addEventListener("input", function () { state.titleDirty = true; });
+      input.addEventListener("input", function () { markEdited(); });
     }
     installFetchTracker();
     installHtmxTracker();
@@ -1106,7 +1140,7 @@
     hasUnsaved: function () {
       return state.failures > 0 || state.titleDirty || state.pending > 0 || state.notPersisted;
     },
-    markDirty: function () { state.titleDirty = true; }
+    markDirty: function () { markEdited(); }
   };
   // Existing deck writers can opt into the queue without changing their fetch
   // call sites; the wrapper above already tracks them.

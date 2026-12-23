@@ -268,20 +268,22 @@ fn write_geometry(clone: &str, geometry: GeometryPx) -> Result<String, String> {
         .geometry
         .as_ref()
         .ok_or_else(|| "the cloned shape has no a:xfrm to write a rectangle into".to_string())?;
-    let desired = [
-        emu_value(geometry.x),
-        emu_value(geometry.y),
-        emu_value(geometry.width),
-        emu_value(geometry.height),
-    ];
+    let values = [geometry.x, geometry.y, geometry.width, geometry.height];
+    let mut desired = [0i64; 4];
+    for (index, value) in values.iter().enumerate() {
+        desired[index] = emu_value(*value)
+            .ok_or_else(|| "a shape clone geometry is outside the EMU range".to_string())?;
+    }
     let ranges = [source.off.0, source.off.1, source.ext.0, source.ext.1];
     let current = [source.emu.0, source.emu.1, source.emu.2, source.emu.3];
+    let lifted_min = emu_value(super::plan::MIN_EXTENT_PX).unwrap_or_default();
     let mut edits = Vec::new();
     for (index, range) in ranges.iter().enumerate() {
-        let Some(value) = desired[index] else {
-            continue;
-        };
+        let value = desired[index];
         if value == current[index] {
+            continue;
+        }
+        if index >= 2 && current[index] <= 0 && value == lifted_min {
             continue;
         }
         edits.push(Edit::new(range.0, range.1, value.to_string(), index));
