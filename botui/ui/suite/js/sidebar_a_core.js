@@ -306,6 +306,17 @@
     var collapsedHost = document.getElementById("sidebarUserCollapsed");
     var displayName = String((user && (user.display_name || user.first_name || user.username)) || getActiveUsername());
     var initial = displayName.charAt(0).toUpperCase();
+    if (user && Array.isArray(user.roles) && window.__GB_SESSION__) {
+      var wasAdmin = window.__GB_SESSION__.role === "admin";
+      window.__GB_SESSION__.roles = user.roles.slice();
+      window.__GB_SESSION__.role = user.roles.indexOf("admin") !== -1
+        ? "admin"
+        : (window.__GB_SESSION__.role || "user");
+      if (!wasAdmin && window.__GB_SESSION__.role === "admin" &&
+          window.WindowManager && typeof window.WindowManager.revalidateAppAccess === "function") {
+        window.WindowManager.revalidateAppAccess();
+      }
+    }
     publishUserProfile(user);
 
     if (host) {

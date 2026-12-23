@@ -7,6 +7,8 @@
  * Run: node botui/ui/suite/tests/issue_4450_mobile_gaps_offline.js */
 var h = require("./shared_ui_harness");
 var test = h.test, assert = h.assert;
+var fs = require("fs");
+var path = require("path");
 var peopleCss = h.src("people/people-layout-search.css");
 var autoState = h.src("automations/automations-state.js");
 var autoRender = h.src("automations/automations-render.js");
@@ -14,6 +16,9 @@ var retailJs = h.src("retail/retail.js");
 var researchHtml = h.src("research/research.html");
 var fraudHtml = h.src("fraud/fraud.html");
 var taxHtml = h.src("tax/tax.html");
+var sidebar = fs.readFileSync(path.resolve(__dirname, "../js/sidebar_a_core.js"), "utf8");
+var registry = fs.readFileSync(path.resolve(__dirname, "../js/window-manager/01_registry.js"), "utf8");
+var agentPlan = fs.readFileSync(path.resolve(__dirname, "../../../../botserver/src/apps/agent_plan_handler.rs"), "utf8");
 
 test("People clips the closed off-canvas detail panel to the phone width", function () {
   var container = peopleCss.match(/\.people-container\s*\{[\s\S]*?\}/);
@@ -55,6 +60,20 @@ test("Fraud and Tax direct pages load shared formatters before their controllers
   var taxJs = taxHtml.indexOf('/suite/tax/tax.js');
   assert(taxShared >= 0 && taxJs > taxShared,
     "Tax loads gb-shared_b before tax.js");
+});
+
+test("Admin shell role follows /api/auth/me roles", function () {
+  assert(/user\.roles\.indexOf\("admin"\) !== -1/.test(sidebar), "sidebar maps admin role into session");
+  assert(/window\.WindowManager\.revalidateAppAccess\(\)/.test(sidebar), "role refresh revalidates app access");
+  assert(/Array\.isArray\(session\.roles\) && session\.roles\.indexOf\("admin"\) !== -1/.test(registry),
+    "canSeeAdminApps accepts session roles");
+});
+
+test("Migration is compiled in every build so the shell opens its real route", function () {
+  assert(/"migration" => true/.test(agentPlan) || /"preview" \| "migration" => true/.test(agentPlan),
+    "is_app_compiled includes migration");
+  assert(/id: "migration"[^\n]*hxGet: "\/suite\/migration\/migration\.html"/.test(registry),
+    "registry points Migration at its real page");
 });
 
 h.finish();
