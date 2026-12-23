@@ -1,5 +1,6 @@
 /*
- * Layout tokens used by standalone Docs and Sheets pages.
+ * Layout tokens used by standalone Docs and Sheets pages (loaded by
+ * standalone-security-bootstrap.js when the desktop shell is absent).
  *
  * The desktop shell loads css/app/01_root.css, which aliases the identity
  * palette and defines the suite z-index/type scales. Direct navigation to
