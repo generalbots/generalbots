@@ -1,0 +1,19 @@
+[package]
+name = "botooxml"
+version.workspace = true
+edition = "2021"
+description = "General Bots pure Rust OOXML core and portable display-list rendering primitives"
+license = "MIT"
+authors = ["General Bots"]
+repository = "https://github.com/generalbots/generalbots"
+
+[lib]
+crate-type = ["rlib", "cdylib"]
+
+[features]
+default = []
+
+[dependencies]
+
+[lints]
+workspace = true

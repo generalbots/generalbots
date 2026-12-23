@@ -109,6 +109,7 @@ members = [
   "botserver/crates/botnvidia",
   "botserver/crates/botpaper",
   "botserver/crates/botpeople",
+  "botserver/crates/botooxml",
   "botserver/crates/botplan",
   "botserver/crates/botplayer",
   "botserver/crates/botproducts",
@@ -263,6 +264,7 @@ botmultimodal = { path = "botserver/crates/botmultimodal" }
 botnvidia = { path = "botserver/crates/botnvidia" }
 botpaper = { path = "botserver/crates/botpaper" }
 botpeople = { path = "botserver/crates/botpeople" }
+botooxml = { path = "botserver/crates/botooxml" }
 botplan = { path = "botserver/crates/botplan" }
 botplayer = { path = "botserver/crates/botplayer" }
 botproducts = { path = "botserver/crates/botproducts" }

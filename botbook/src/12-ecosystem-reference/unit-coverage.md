@@ -11,16 +11,16 @@ The attribute count is a static function count, not a line-coverage percentage, 
 
 ## Summary
 
-- Workspace members (Cargo.toml): **142**
-- `.rs` files scanned: **7661**
-- Test attributes (`#[test]` / `#[tokio::test]`): **15787**
-- Members with source test attributes: **137**
+- Workspace members (Cargo.toml): **143**
+- `.rs` files scanned: **7694**
+- Test attributes (`#[test]` / `#[tokio::test]`): **15852**
+- Members with source test attributes: **138**
 - Members with no source test attributes: **5**
 - Members with 1–4 test attributes: **20**
 - CI full-library selections: **34**
 - CI full-binary selections: **0**
 - CI platform-specific / integration-only / filtered selections: **1 / 2 / 4**
-- Deferred members with explicit disposition: **101**
+- Deferred members with explicit disposition: **102**
 - Excluded standalone/vendored manifests (outside the denominator): **8**
 - Configured coverage floors (separate measured gate): **7**
 
@@ -85,6 +85,7 @@ Run one crate at a time (`cargo test -p <crate> --lib`); the workspace graph doe
 | `botworkspaces` | `botserver/crates/botworkspaces` | lib | 70 | `block_ops`, `domain`, `page_move`, `page_ops`, +2 more |
 | `botscale` | `botserver/crates/botscale` | lib; integration: acceptance, architecture, capacity_qualification, hyperscale_cells, rolling_upgrade | 68 | `acceptance (integration)`, `architecture (integration)`, `capacity_qualification (integration)`, `hyperscale_cells (integration)`, +1 more |
 | `botconnectors` | `botserver/crates/botconnectors` | lib | 66 | `api`, `api_scope`, `knowledge`, `supplier_boundary` |
+| `botooxml` | `botserver/crates/botooxml` | lib | 65 | `bridge`, `compare`, `display_list`, `fixture`, +6 more |
 | `botbrowserpolicy` | `botserver/crates/botbrowserpolicy` | lib | 64 | `api`, `budget_adversarial`, `jwt`, `policy_adversarial` |
 | `botautomation` | `botserver/crates/botautomation` | lib; integration: delayed_work_queue | 62 | `api_helpers`, `delayed_work_queue (integration)`, `mod (integration)` |
 | `botpeople` | `botserver/crates/botpeople` | lib | 62 | `directory`, `export`, `scope`, `time_clock_schedule` |
@@ -221,7 +222,7 @@ Generated from `workspace-test-matrix.toml` and the workflow selectors in the tr
 | Platform-specific | 1 |
 | Integration-only | 2 |
 | Filtered / feature-specific | 4 |
-| Deferred (reviewed disposition) | 101 |
+| Deferred (reviewed disposition) | 102 |
 
 ### Selected members
 
@@ -343,6 +344,7 @@ Generated from `workspace-test-matrix.toml` and the workflow selectors in the tr
 | `botmultimodal` | 8 | workspace-test maintainers | Library has source test attributes but is not in the workspace-tests matrix yet; no full-library selector is claimed. | #4162 follow-up: add to workspace-tests after the per-crate memory budget check |
 | `botnvidia` | 0 | workspace-test maintainers | No source test attributes under the member tree; there is no unit-test selection to claim yet. | #4162 review: add focused tests or record the explicit thin-glue rationale |
 | `botoffice` | 1 | workspace-test maintainers | Library has source test attributes but is not in the workspace-tests matrix yet; no full-library selector is claimed. | #4162 follow-up: add to workspace-tests after the per-crate memory budget check |
+| `botooxml` | 65 | workspace-test maintainers | Library has source test attributes but is not in the workspace-tests matrix yet; no full-library selector is claimed. | #4162 follow-up: add to workspace-tests after the per-crate memory budget check |
 | `botpeople` | 62 | workspace-test maintainers | Library has source test attributes but is not in the workspace-tests matrix yet; no full-library selector is claimed. | #4162 follow-up: add to workspace-tests after the per-crate memory budget check |
 | `botplan` | 39 | workspace-test maintainers | Library has source test attributes but is not in the workspace-tests matrix yet; no full-library selector is claimed. | #4162 follow-up: add to workspace-tests after the per-crate memory budget check |
 | `botplayer` | 14 | workspace-test maintainers | Library has source test attributes but is not in the workspace-tests matrix yet; no full-library selector is claimed. | #4162 follow-up: add to workspace-tests after the per-crate memory budget check |
