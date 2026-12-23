@@ -5,7 +5,8 @@
  * #4204 — standalone Sheets modals must sit above the grid. The shared
  * standalone bootstrap has to load the layout token scale (--z-modal etc.),
  * otherwise advanced chart/pivot dialogs use z-index:auto and controls are
- * not clickable in a browser.
+ * not clickable in a browser. Loaded by the shared standalone bootstrap so
+ * both Docs and Sheets resolve the same z-index scale.
  */
 
 const fs = require("fs");
