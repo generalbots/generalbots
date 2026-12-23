@@ -197,3 +197,31 @@
 .sl-thumb-window-spacer { flex: 0 0 auto; width: 100%; pointer-events: none; }
 .sl-sorter-grid .sl-thumb-window-spacer { grid-column: 1 / -1; width: auto; }
 .sl-windowed { scrollbar-gutter: stable; }
+
+/* #4194 — explicit dirty-property ledger and save/export destination status. */
+.sl-deck-ledger {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 6px 10px;
+  margin: 4px 0;
+  font-size: 11px;
+  line-height: 1.4;
+  color: var(--id-text-muted, #555);
+  border: 1px solid var(--id-line, #d0d5dd);
+  border-radius: var(--id-radius-sm, 6px);
+  background: var(--id-surface-alt, #f8fafc);
+  max-width: 100%;
+}
+.sl-deck-ledger .sl-ledger-line { white-space: normal; overflow-wrap: anywhere; }
+.sl-deck-ledger .sl-ledger-outstanding { font-weight: 600; color: var(--id-text, #111); }
+.sl-deck-ledger .sl-ledger-list {
+  margin: 2px 0 0 16px;
+  padding: 0;
+  list-style: disc;
+  max-height: 88px;
+  overflow: auto;
+}
+.sl-deck-ledger .sl-ledger-list li { overflow-wrap: anywhere; }
+.sl-deck-ledger .sl-ledger-clean { color: var(--id-success-text, #166534); }
+.sl-deck-ledger[data-export-state="failed"] .sl-ledger-save-state { color: var(--id-danger-text, #b00020); }

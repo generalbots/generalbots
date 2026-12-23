@@ -973,9 +973,20 @@ window.GBSlidesExport = function (event) {
       no_source_package: "no original package was retained"
     }[reason] || reason || "some features cannot be written into PowerPoint";
     var details = "This download will be rebuilt from the editor model (" + reasonLabel + ").";
+    var affectedText = "";
+    if (typeof window.GBSlidesExportWarningDetails === "function") {
+      try {
+        var affected = window.GBSlidesExportWarningDetails(codes);
+        if (affected && affected.text) affectedText = affected.text;
+        if (affected && affected.slides && affected.slides.length) {
+          details += " Affected slides: " + affected.slides.join(", ") + ".";
+        }
+      } catch (_) { affectedText = ""; }
+    }
     if (codes) details += " Unsupported changes: " + codes.split(",").map(function (code) {
       return code.trim();
     }).filter(Boolean).join(", ") + ".";
+    if (affectedText) details += " Affected: " + affectedText + ".";
     details += " Choose Cancel to keep editing, or continue to save a separate copy.";
     return details;
   }
@@ -1161,9 +1172,15 @@ window.GBSlidesExport = function (event) {
             app: "slides"
           });
         }
+        if (typeof window.GBSlidesMarkExported === "function") {
+          window.GBSlidesMarkExported(exportHeaders);
+        }
         gbSlidesSetExportBusy(targetForm, false);
         gbSlidesCloseExportForm(targetForm);
       } catch (error) {
+        if (window.GBSlidesLedger && typeof window.GBSlidesLedger.markExportFailed === "function") {
+          window.GBSlidesLedger.markExportFailed(error, exportHeaders);
+        }
         gbSlidesReportExportFailure(targetForm, gbSlidesExportFailureMessage(error, format));
       }
     } finally {

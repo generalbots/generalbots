@@ -262,8 +262,11 @@
         return api.setStatus(key, fallback, params);
       }
     };
-    staging.appendChild(U.localNote());
-    staging.appendChild(U.deferredNote());
+    var isModelChart = !!(existing && existing.__modelElementId);
+    if (!isModelChart) {
+      staging.appendChild(U.localNote());
+      staging.appendChild(U.deferredNote());
+    }
     staging.appendChild(dataGrid(working, holder.redraw));
     staging.appendChild(stylingPanel(working, holder.redraw));
     if (typeof E.extraPanels === "function") E.extraPanels(target, working, existing, holder);
@@ -327,5 +330,170 @@
     });
     holder.dialog = dialog;
     return dialog;
+  };
+
+  // #4188 — imported chart elements live in the deck model as chart_data. The
+  // local chart store never saw them, so the chart button used to open a fresh
+  // Q1/Q2/Q3 sample instead of the selected imported chart. Read the model,
+  // edit its categories/series, and persist through element/update.
+  function chartAuthHeaders(base) {
+    var headers = Object.assign({ "Content-Type": "application/json" }, base || {});
+    var security = window.GBSecurity;
+    if (security && typeof security.buildAuthHeaders === "function") {
+      headers = security.buildAuthHeaders(headers);
+    }
+    if (!headers["X-CSRF-Token"] && !headers["x-csrf-token"]) {
+      var match = String(document.cookie || "").match(/(?:^|;\s*)csrf_token=([^;]+)/);
+      if (match) headers["X-CSRF-Token"] = decodeURIComponent(match[1]);
+    }
+    return headers;
+  }
+
+  E.fromModel = function (data, slideIndex) {
+    var raw = data && typeof data === "object" ? data : {};
+    var labels = Array.isArray(raw.labels) ? raw.labels.map(function (v) { return String(v); }) : [];
+    var datasets = Array.isArray(raw.datasets) ? raw.datasets : [];
+    var rawType = String(raw.chart_type || "column").toLowerCase();
+    var type = C.TYPES.indexOf(rawType) >= 0 ? rawType : "column";
+    return C.normalize({
+      slideIndex: C.num(slideIndex, 0),
+      type: type,
+      categories: labels,
+      series: datasets.map(function (item, index) {
+        var source = item && typeof item === "object" ? item : {};
+        return {
+          id: "s" + (index + 1),
+          name: source.label === undefined || source.label === null ? "" : String(source.label),
+          values: Array.isArray(source.data) ? source.data : [],
+          color: source.color ? String(source.color) : "",
+          axis: "primary"
+        };
+      }),
+      legend: true,
+      gridlines: true,
+      numberFormat: "0"
+    });
+  };
+
+  E.toModel = function (working) {
+    return {
+      chart_type: working.type || "column",
+      labels: (working.categories || []).map(function (value) { return String(value); }),
+      datasets: (working.series || []).map(function (series) {
+        return {
+          label: series.name || "",
+          data: (series.values || []).map(function (value) { return C.num(value, 0); }),
+          color: series.color || "#FFA65B"
+        };
+      })
+    };
+  };
+
+  E.renderModelPreview = function (node, data) {
+    if (!node) return;
+    var labels = Array.isArray(data.labels) ? data.labels : [];
+    var datasets = Array.isArray(data.datasets) ? data.datasets : [];
+    var max = 0;
+    datasets.forEach(function (series) {
+      (series.data || []).forEach(function (value) {
+        var n = Math.abs(Number(value) || 0);
+        if (n > max) max = n;
+      });
+    });
+    if (max <= 0) max = 1;
+    var groups = labels.map(function (label, index) {
+      var bars = datasets.map(function (series) {
+        var value = Number((series.data || [])[index] || 0);
+        var pct = Math.max(0, Math.min(100, Math.abs(value) / max * 100));
+        return '<div style="flex:1;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;height:100%;">' +
+          '<div style="width:70%;height:' + pct.toFixed(2) + '%;background:' +
+          (series.color || "#ffa65b") + ';border-radius:2px 2px 0 0;"></div></div>';
+      }).join("");
+      return '<div style="flex:1;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;height:100%;">' +
+        '<div style="display:flex;align-items:flex-end;gap:2px;flex:1;width:100%;justify-content:center;">' + bars + '</div>' +
+        '<span style="font-size:10px;color:#475569;">' + String(label)
+          .replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;") + '</span></div>';
+    }).join("");
+    node.innerHTML = '<div style="width:100%;height:100%;display:flex;flex-direction:column;gap:4px;padding:4px;box-sizing:border-box;">' +
+      '<div style="font-weight:600;font-size:13px;color:#0f172a;"></div>' +
+      '<div style="flex:1;display:flex;align-items:flex-end;gap:6px;min-height:40px;">' + groups + '</div></div>';
+  };
+
+  E.openModel = function (elementId, slideIndex) {
+    var deck = C.deckId();
+    var slide = C.num(slideIndex, 0);
+    function loadElement() {
+      return fetch('/api/slides/load?id=' + encodeURIComponent(deck), {
+        headers: { Accept: "application/json" }, credentials: "same-origin"
+      }).then(function (response) {
+        if (!response.ok) throw new Error("HTTP " + response.status);
+        return response.json();
+      }).then(function (deckJson) {
+        var slideObj = deckJson && deckJson.slides ? deckJson.slides[slide] : null;
+        var element = slideObj && Array.isArray(slideObj.elements)
+          ? slideObj.elements.filter(function (item) { return item.id === elementId; })[0] : null;
+        if (!element || !element.content || !element.content.chart_data) {
+          throw new Error("chart element not found");
+        }
+        return element;
+      });
+    }
+    return loadElement().then(function (element) {
+      var working = E.fromModel(element.content.chart_data, slide);
+      var existing = C.clone(working);
+      existing.__modelElementId = elementId;
+      existing.__modelSlide = slide;
+      var holder = {};
+      var dialog = U.openDialog({
+        titleKey: "slides-charts-title",
+        titleFallback: "Chart editor",
+        onBuild: function (api) {
+          holder.api = api;
+          holder.redraw = function (structure) {
+            if (structure === true) {
+              api.body.textContent = "";
+              E.compose(api, working, existing, holder);
+              return;
+            }
+            if (typeof holder.refreshPreview === "function") holder.refreshPreview();
+            if (typeof holder.refreshA11y === "function") holder.refreshA11y();
+            api.setStatus("slides-charts-status-preview", "Preview updated");
+          };
+          api.addButton("slides-charts-save", "Save chart", function () {
+            loadElement().then(function (current) {
+              var before = JSON.parse(JSON.stringify(current));
+              var updated = JSON.parse(JSON.stringify(current));
+              updated.content.chart_data = E.toModel(working);
+              return fetch("/api/slides/element/update", {
+                method: "POST",
+                credentials: "same-origin",
+                headers: chartAuthHeaders(),
+                body: JSON.stringify({ presentation_id: deck, slide_index: slide, element: updated })
+              }).then(function (response) {
+                if (!response.ok) throw new Error("HTTP " + response.status);
+                if (window.SlidesUndo && typeof window.SlidesUndo.recordElementChange === "function") {
+                  window.SlidesUndo.recordElementChange(elementId, before, updated, slide);
+                }
+                var node = document.querySelector('#slide-canvas .sl-element[data-id="' + elementId + '"]');
+                if (node) E.renderModelPreview(node, updated.content.chart_data);
+                holder.saved = working;
+                api.setStatus("slides-charts-status-saved", "Chart saved");
+              });
+            }).catch(function () {
+              api.setStatus("slides-charts-status-invalid", "Could not save this chart.");
+            });
+          }, "primary");
+          api.addButton("slides-charts-close", "Close", function () { api.close(); });
+          holder.redraw(true);
+        }
+      });
+      holder.dialog = dialog;
+      return dialog;
+    }).catch(function () {
+      if (typeof C.tr === "function") {
+        C.tr("slides-charts-model-missing", "Select an imported chart on the slide to edit it.");
+      }
+      return null;
+    });
   };
 })(typeof window !== "undefined" ? window : globalThis);

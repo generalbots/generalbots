@@ -37,10 +37,90 @@
     if (!table) return;
     STM.restoreTable(table);
     syncFrom(table);
+    // Imported tables arrive as plain HTML (no stm-table class or data-stm
+    // coordinates), so the cell click handler used to ignore every cell.
+    // Render the parsed model once through the editable table markup.
+    if (!table.classList.contains("stm-table") || !table.querySelector("[data-stm-r]")) {
+      STM.tableRender(table, state.model, state.options);
+      syncFrom(table);
+    }
     if (state.panel) {
       state.panel.hidden = false;
       STM.syncTablePanel();
     }
+  };
+
+  /* #4188 — persist table edits into the deck model, not only localStorage.
+     Imported tables are real SlideElement.table_data objects; the full
+     element is sent through element/update so the edit survives save and
+     reopen and the PPTX exporter can patch the native table. */
+  function modelTablePayload(model, existing) {
+    var base = existing && existing.content && existing.content.table_data
+      ? existing.content.table_data : {};
+    var rows = (model.grid || []).length;
+    var cols = model.cols || Math.max.apply(null, (model.grid || []).map(function (row) {
+      return (row || []).length;
+    }).concat([1]));
+    var cells = (model.grid || []).map(function (row) {
+      var out = [];
+      for (var c = 0; c < cols; c += 1) {
+        var cell = row && row[c] ? row[c] : null;
+        if (!cell) {
+          out.push({ content: "", colspan: 1, rowspan: 1 });
+        } else {
+          var next = {
+            content: cell.text === undefined || cell.text === null ? "" : String(cell.text),
+            colspan: Math.max(1, parseInt(cell.colspan, 10) || 1),
+            rowspan: Math.max(1, parseInt(cell.rowspan, 10) || 1)
+          };
+          if (cell.style) next.style = cell.style;
+          out.push(next);
+        }
+      }
+      return out;
+    });
+    return {
+      rows: rows,
+      cols: cols,
+      cells: cells,
+      col_widths: Array.isArray(base.col_widths) ? base.col_widths : [],
+      row_heights: Array.isArray(base.row_heights) ? base.row_heights : []
+    };
+  }
+  STM.modelTablePayload = modelTablePayload;
+
+  STM.persistTableServer = function (table, model, recordUndo) {
+    var record = recordUndo !== false;
+    if (!table) return Promise.resolve(false);
+    var elementId = STM.elementIdOf(table);
+    if (!elementId) return Promise.resolve(false);
+    var deck = STM.deck();
+    var slide = STM.slide();
+    var node = table.closest ? table.closest(".sl-element[data-type=table]") : null;
+    return STM.getJson("/api/slides/load?id=" + encodeURIComponent(deck)).then(function (deckJson) {
+      var slideObj = deckJson && deckJson.slides ? deckJson.slides[slide] : null;
+      var element = slideObj && Array.isArray(slideObj.elements)
+        ? slideObj.elements.filter(function (item) { return item.id === elementId; })[0] : null;
+      if (!element) throw new Error("table element not found");
+      var firstSync = !node || !node.__gbTableLastElement;
+      var beforeElement = firstSync ? JSON.parse(JSON.stringify(element))
+        : JSON.parse(JSON.stringify(node.__gbTableLastElement));
+      var updated = JSON.parse(JSON.stringify(element));
+      updated.content = updated.content || {};
+      updated.content.table_data = modelTablePayload(model, element);
+      return STM.postJson("/api/slides/element/update", {
+        presentation_id: deck,
+        slide_index: slide,
+        element: updated
+      }).then(function (saved) {
+        if (node) node.__gbTableLastElement = JSON.parse(JSON.stringify(updated));
+        if (record && window.SlidesUndo && typeof window.SlidesUndo.recordElementChange === "function" &&
+            JSON.stringify(beforeElement) !== JSON.stringify(updated)) {
+          window.SlidesUndo.recordElementChange(elementId, beforeElement, updated, slide);
+        }
+        return saved || true;
+      });
+    });
   };
 
   STM.tableCommit = function (table, before, after, key, fallback) {
@@ -57,6 +137,14 @@
     STM.persistTable(table, newModel, newOptions);
     syncFrom(table);
     STM.status(key, fallback);
+    STM.persistTableServer(table, newModel).catch(function () {
+      table && STM.tableRender(table, oldModel, oldOptions);
+      if (table) {
+        STM.persistTable(table, oldModel, oldOptions);
+        syncFrom(table);
+      }
+      STM.status("slides-stm-table-save-failed", "Could not save table changes — the previous table was kept.");
+    });
   };
 
   function applyMutation(mutator, key, fallback) {
@@ -184,6 +272,9 @@
       STM.tableRender(table, action.before, action.beforeOptions);
       STM.persistTable(table, action.before, action.beforeOptions);
       syncFrom(table);
+      STM.persistTableServer(table, action.before, false).catch(function () {
+        STM.status("slides-stm-table-save-failed", "Could not save table changes — the previous table was kept.");
+      });
     }
     state.redo.push(action);
     STM.status("slides-stm-undo-done", "Undo applied");
@@ -196,6 +287,9 @@
       STM.tableRender(table, action.after, action.afterOptions);
       STM.persistTable(table, action.after, action.afterOptions);
       syncFrom(table);
+      STM.persistTableServer(table, action.after, false).catch(function () {
+        STM.status("slides-stm-table-save-failed", "Could not save table changes — the previous table was kept.");
+      });
     }
     state.undo.push(action);
     STM.status("slides-stm-redo-done", "Redo applied");

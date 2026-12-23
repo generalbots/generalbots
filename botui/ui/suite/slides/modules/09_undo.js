@@ -318,6 +318,32 @@
     return true;
   }
 
+  // #4188 — a persisted chart/table edit is a whole-element change. The
+  // snapshot restores both content (chart_data/table_data) and rendered DOM.
+  function applyElementAction(action, element) {
+    if (!element) return false;
+    var deck = action.deck || getDeckId();
+    var slide = targetSlide(action);
+    fetch("/api/slides/element/update", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        "X-CSRF-Token": (typeof slidesCsrfHeaders === "function"
+          ? (slidesCsrfHeaders({})["X-CSRF-Token"] || "")
+          : ((String(document.cookie || "").match(/(?:^|;\s*)csrf_token=([^;]+)/) || [])[1] || ""))
+      },
+      credentials: "same-origin",
+      body: JSON.stringify({ presentation_id: deck, slide_index: slide, element: element })
+    }).then(function (response) {
+      if (!response.ok) throw new Error("slides element persist " + response.status);
+      if (typeof window.refreshSlideView === "function") window.refreshSlideView(slide);
+    }).catch(function (err) {
+      console.warn("[slides-undo] failed to persist element update", err);
+      toast(t("collab-offline-queued", "Offline — the change will sync when you reconnect"));
+    });
+    return true;
+  }
+
   // Undo of a delete: restore the payload on the anchor's slide, never twice.
   function applyRestoreAction(action) {
     if (findElement(action.elementId)) return true;
@@ -352,6 +378,7 @@
     var applied = false;
     try {
       if (action.type === "style") applied = applyStyleAction(action, action.before, action.after);
+      else if (action.type === "element") applied = applyElementAction(action, action.before);
       else if (action.type === "delete") applied = applyRestoreAction(action);
     } finally {
       applying = false;
@@ -371,6 +398,7 @@
     var applied = false;
     try {
       if (action.type === "style") applied = applyStyleAction(action, action.after, action.before);
+      else if (action.type === "element") applied = applyElementAction(action, action.after);
       else if (action.type === "delete") applied = applyDeleteAction(action);
     } finally {
       applying = false;
@@ -437,6 +465,19 @@
       stack.splice(index, 1);
       updateButtons();
       return true;
+    },
+    recordElementChange: function (elementId, before, after, slideIndex) {
+      if (!elementId || !before || !after) return null;
+      if (JSON.stringify(before) === JSON.stringify(after)) return null;
+      bindDeck();
+      var index = typeof slideIndex === "number" ? slideIndex : getSlideIndex();
+      var anchor = bindAnchor(elementId, index);
+      return push({
+        type: "element", elementId: elementId,
+        deck: getDeckId(), slideIndex: index, anchor: anchor,
+        before: JSON.parse(JSON.stringify(before)),
+        after: JSON.parse(JSON.stringify(after))
+      });
     },
     recordDelete: function (elementId, element, slideIndex) {
       if (!elementId || !element) return;
