@@ -53,7 +53,7 @@ fn default_llm_limits(plan_id: &str) -> (Option<i64>, Option<i64>, Option<i64>, 
     }
 }
 
-fn llm_budget_json(conn: &mut diesel::PgConnection, user_id: Uuid) -> serde_json::Value {
+pub(super) fn llm_budget_json(conn: &mut diesel::PgConnection, user_id: Uuid) -> serde_json::Value {
     let org_id = diesel::sql_query(
         "SELECT org_id FROM user_organizations WHERE user_id = $1 \
          ORDER BY COALESCE(is_default, false) DESC, joined_at ASC LIMIT 1",
