@@ -410,7 +410,7 @@ botserver version [--all]
 ```bash
 # Simple version
 botserver version
-# Output: botserver 7.1.3
+# Output: botserver 7.2.1
 
 # Detailed version with all components
 botserver version --all
@@ -419,7 +419,7 @@ botserver version --all
 **Output with --all:**
 
 ```
-botserver 7.1.3
+botserver 7.2.1
 
 Build Information:
   rustc: rustc 1.83.0 (90b35a623 2024-11-26)

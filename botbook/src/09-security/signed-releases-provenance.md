@@ -174,11 +174,11 @@ record. They are not verification results for a published release.
 
 | Case | Channel / release | Asset and evidence | Decision |
 |------|-------------------|--------------------|----------|
-| Complete | product `v7.1.3`, commit/run match | Every expected asset: checksum, tested-build (where `TESTED.json` covers it), artifact signature, provenance and SBOM verified or explicitly `out_of_scope` with reason; native signing recorded separately. | Release claims verified for the exact digests; no missing required evidence. |
+| Complete | product `v7.2.1`, commit/run match | Every expected asset: checksum, tested-build (where `TESTED.json` covers it), artifact signature, provenance and SBOM verified or explicitly `out_of_scope` with reason; native signing recorded separately. | Release claims verified for the exact digests; no missing required evidence. |
 | Checksums only | product fixture | Checksum `verified`; tested-build, artifact signature, provenance, SBOM and native signing `pending`/`unavailable` with reasons. | Reports checksum only; signatures and provenance unverified. |
-| Partial | product `v7.1.3` | Asset A verified; sibling Asset B checksum verified, artifact signature `pending` because verification has not finished; unsigned `.deb` keeps artifact signature `verified` and native signing `unavailable`. | Not complete; Asset B remains pending and never borrows Asset A's result. |
-| Failed | product `v7.1.3` | Any required check `failed`, for example a signature mismatch. | Do not publish or promote; final verification returns the release to draft. |
-| Rollback | earlier product release fixture, old commit/run/digest | Complete record from the earlier release, same schema and vocabulary. | Use the earlier record and bytes for rollback; keep it distinct from `v7.1.3`; a rebuilt digest cannot inherit it. |
+| Partial | product `v7.2.1` | Asset A verified; sibling Asset B checksum verified, artifact signature `pending` because verification has not finished; unsigned `.deb` keeps artifact signature `verified` and native signing `unavailable`. | Not complete; Asset B remains pending and never borrows Asset A's result. |
+| Failed | product `v7.2.1` | Any required check `failed`, for example a signature mismatch. | Do not publish or promote; final verification returns the release to draft. |
+| Rollback | earlier product release fixture, old commit/run/digest | Complete record from the earlier release, same schema and vocabulary. | Use the earlier record and bytes for rollback; keep it distinct from `v7.2.1`; a rebuilt digest cannot inherit it. |
 | Mobile absent by policy | product release with `MOBILE_SERVER_URL` unset | Mobile output `out_of_scope` with reason "not dispatched by product policy". | Not a failed verification; mobile has no product cosign claim. |
 | Expected mobile missing | mobile channel after dispatch | Expected APK/AAB/IPA not produced: `unavailable`/`failed`/`pending` with the actual job result reason. | Not `out_of_scope`; mobile record incomplete. |
 

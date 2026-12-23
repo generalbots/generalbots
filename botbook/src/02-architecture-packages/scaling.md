@@ -491,7 +491,7 @@ Health check response:
 ```json
 {
   "status": "healthy",
-  "version": "7.1.3",
+  "version": "7.2.1",
   "uptime": 86400,
   "checks": {
     "database": "ok",
