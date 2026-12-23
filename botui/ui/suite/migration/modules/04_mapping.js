@@ -243,6 +243,13 @@
       : String(index);
   }
 
+  function identityLabel(row) {
+    var name = row.name || row.address || "";
+    var address = row.address || "";
+    if (!address || address === name) return name;
+    return name + " (" + address + ")";
+  }
+
   function rowNode(row, index) {
     var unresolved = isUnmatched(row);
     var focusedId = stableKey(row, index);
@@ -259,7 +266,7 @@
     check.className = "gb-mig-check";
     check.setAttribute("data-focus-key", "toggle");
     check.checked = Boolean(state.mapping.selected[focusedId]);
-    check.setAttribute("aria-label", M.t("migration-mapping-select-row", "Select {name}", { name: row.name || row.address }));
+    check.setAttribute("aria-label", M.t("migration-mapping-select-row", "Select {name}", { name: identityLabel(row) }));
     check.addEventListener("change", function () {
       state.mapping.selected[focusedId] = check.checked;
       node.setAttribute("data-selected", String(check.checked));
@@ -279,7 +286,7 @@
 
     var select = document.createElement("select");
     select.setAttribute("data-focus-key", "target");
-    select.setAttribute("aria-label", M.t("migration-mapping-target", "Target user for {name}", { name: row.name || row.address }));
+    select.setAttribute("aria-label", M.t("migration-mapping-target", "Target user for {name}", { name: identityLabel(row) }));
     targetOptions(row, select);
     select.value = row.target || "";
     select.setAttribute("data-state", row.match === "duplicate" ? "duplicate" : unresolved ? "unmatched" : "matched");
@@ -379,7 +386,7 @@
         node.appendChild(info);
         var select = document.createElement("select");
         select.setAttribute("data-focus-key", "target");
-        select.setAttribute("aria-label", M.t("migration-mapping-target", "Target user for {name}", { name: row.name || row.address }));
+        select.setAttribute("aria-label", M.t("migration-mapping-target", "Target user for {name}", { name: identityLabel(row) }));
         targetOptions(row, select);
         select.value = row.target || "";
         select.setAttribute("aria-invalid", String(isUnmatched(row)));
