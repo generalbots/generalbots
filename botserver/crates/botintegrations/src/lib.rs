@@ -20,6 +20,7 @@ pub mod banking_pluggy_sync;
 pub mod banking_truelayer;
 pub mod banking_truelayer_provider;
 pub mod plaid_handlers;
+pub mod publishing;
 #[cfg(test)]
 mod plaid_tests;
 pub mod plaid_webhook_handler;

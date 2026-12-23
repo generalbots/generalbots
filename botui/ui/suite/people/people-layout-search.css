@@ -5,6 +5,10 @@
     background: var(--bg-primary);
     position: relative;
     container: people-content / inline-size;
+    /* #4450 — the closed detail panel is translated off-canvas; clip it so it
+       never widens the phone document (People measured 696px at a 360px view). */
+    overflow: hidden;
+    max-width: 100%;
 }
 
 .people-header {

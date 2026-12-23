@@ -4,7 +4,18 @@ var state={branches:[],stock:[],promos:[],suppliers:[],topProducts:[],currentTab
 
 var kit = window.GBAppKit;
 function escapeHtml(value){ return kit.escapeHtml(value); }
-function label(key,fallback,params){ return window.gbT?window.gbT(key,fallback,params):fallback; }
+function retailInterpolate(text,params){
+    if(!params) return text;
+    return Object.keys(params).reduce(function(value,name){
+        var escaped=name.replace(/[.*+?^${}()|[\]\\]/g,"\\$&");
+        return value.replace(new RegExp("\\{\\s*\\$?"+escaped+"\\s*\\}","g"),String(params[name]));
+    },text);
+}
+function label(key,fallback,params){
+    var text=window.gbT?window.gbT(key,fallback,params):fallback;
+    if(text==null) text=fallback;
+    return retailInterpolate(String(text),params);
+}
 function metricMoney(value){ return window.GBRetailMetrics?window.GBRetailMetrics.money(value):'—'; }
 function metricFinite(value){ return window.GBRetailMetrics?window.GBRetailMetrics.finite(value):null; }
 function showFeedback(msg,type){ return kit.showFeedback('retail', msg, type); }
