@@ -729,6 +729,11 @@ jobs:
     if: ${{ github.server_url == 'https://github.com' }}
     runs-on: windows-latest
     timeout-minutes: 150
+    env:
+      # Bound rustc/LLVM memory on the 16 GB Windows runner; parallel
+      # release codegen with default jobs exhausted memory and produced
+      # invalid rmeta metadata during v7.2.2.
+      CARGO_BUILD_JOBS: "2"
     # #2110 — a Windows runner failure used to be swallowed here, so the tag
     # published a Linux-only release. The platform assets are part of the
     # release contract now: a red Windows job fails the release instead of
