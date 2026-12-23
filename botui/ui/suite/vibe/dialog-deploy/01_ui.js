@@ -4,6 +4,21 @@
     var D = window.VibeDialogs;
     M.state = { projects: [], projectId: null, history: [] };
 
+    function publishGuidanceText() {
+        var guidance = window.VibePublishGuidance;
+        if (guidance && typeof guidance.summary === "function") return guidance.summary("");
+        return "Static website publish limits: 256 MiB total, 4,000 files, " +
+            "25 MiB per file (the generalbots.org websites fit these limits); " +
+            "source/app publish limit: 20 MiB total and 2,000 files. " +
+            "If a site exceeds a limit, trim the largest files/directories, " +
+            "set Publish directory to the static root (for example site), or " +
+            "offload large media to object storage/CDN, reference its URL in the " +
+            "site, and remove it from the published directory (git-backed repos " +
+            "can also mark large assets export-ignore in .gitattributes). Only " +
+            "files under Publish directory are published; rejection errors list " +
+            "actual bytes/files and the largest directories and files.";
+    }
+
     function sidebar() {
         var box = document.createElement("div");
         box.className = "vibe-dialog-sidebar";
@@ -88,6 +103,10 @@
 
         box.appendChild(toolbar);
         box.appendChild(grid);
+        var guidance = D.el("div", "vibe-publish-guidance", publishGuidanceText());
+        guidance.id = "vibeDeployPublishGuidance";
+        if (typeof guidance.setAttribute === "function") guidance.setAttribute("role", "note");
+        box.appendChild(guidance);
         box.appendChild(secBox);
         return box;
     }

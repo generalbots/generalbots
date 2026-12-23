@@ -57,6 +57,39 @@
     return current ? String(current) : "";
   }
 
+  function selectedProjectKind() {
+    var kind = String(window.currentProjectKind || "").toLowerCase();
+    if (kind) return kind;
+    try {
+      var pid = projectId();
+      if (pid && typeof knownProjects !== "undefined" && Array.isArray(knownProjects)) {
+        var match = knownProjects.find(function (project) {
+          var id = project && (project.project_id || project.id);
+          return id != null && String(id) === pid;
+        });
+        if (match && match.project_type) return String(match.project_type).toLowerCase();
+      }
+    } catch (e) { /* project kind is optional guidance context */ }
+    return "";
+  }
+
+  function publishGuidanceText() {
+    var kind = selectedProjectKind();
+    var guidance = window.VibePublishGuidance;
+    if (guidance && typeof guidance.summary === "function") {
+      return guidance.summary(kind || "website");
+    }
+    return "Static website publish limits: 256 MiB total, 4,000 files, " +
+      "25 MiB per file (the generalbots.org websites fit these limits). " +
+      "If a site exceeds a limit, trim the largest files/directories, " +
+      "set Publish directory to the static root (for example site), or " +
+      "offload large media to object storage/CDN, reference its URL in the " +
+      "site, and remove it from the published directory (git-backed repos " +
+      "can also mark large assets export-ignore in .gitattributes). Only " +
+      "files under Publish directory are published; rejection errors list " +
+      "actual bytes/files and the largest directories and files.";
+  }
+
   var deployTargetRevision = 0;
 
   function deployTarget() {
@@ -206,9 +239,15 @@
       row.remove();
       button.focus();
     });
+    var guidance = document.createElement("div");
+    guidance.className = "vibe-deploy-guidance";
+    guidance.id = "vibeDeployGuidance";
+    guidance.setAttribute("role", "note");
+    guidance.textContent = publishGuidanceText();
     row.appendChild(label);
     row.appendChild(confirm);
     row.appendChild(cancel);
+    row.appendChild(guidance);
     parent.appendChild(row);
     confirm.focus({ preventScroll: true });
     return false;

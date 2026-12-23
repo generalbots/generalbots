@@ -277,6 +277,16 @@ cursor: pointer;
     font-family: var(--id-font-mono); font-size: var(--text-2xs);
 }
 .vibe-np-err { color: var(--id-danger-text); font-size: var(--text-2xs); margin-top: 8px; min-height: 0; }
+.vibe-publish-guidance {
+    margin-top: 8px;
+    padding: 8px 10px;
+    border: 1px solid var(--border, color-mix(in srgb, var(--id-muted) 30%, transparent));
+    border-radius: var(--id-radius-sm);
+    background: var(--bg2, var(--id-paper));
+    color: var(--text-muted, var(--id-muted));
+    font-size: var(--text-2xs);
+    line-height: 1.45;
+}
 .vibe-np-foot {
     display: flex; justify-content: flex-end; gap: 8px;
     padding: 12px 16px;
