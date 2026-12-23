@@ -16,12 +16,23 @@ const refs = pages(books.legacy);
 const guides = Object.values(books).filter(book => book.book !== "legacy");
 const destinations = [...guides.map(book => `/${book.book}/en/`), indexUrl];
 
-function checkHeader(html, path) {
+const ids = new Map();
+const fragments = [];
+function checkPage(html, path) {
   const nav = links(html.match(/<header\b[\s\S]*?<\/header>/)?.[0] ?? "");
   for (const url of destinations) assert.ok(nav.has(url), `Missing ${url} from header on ${path}`);
+  ids.set(path, new Set(Array.from(html.matchAll(/\bid="([^"]+)"/g), match => match[1])));
+  const base = new URL(path, "https://docs.generalbots.org");
+  for (const href of links(html)) {
+    if (!href.includes("#")) continue;
+    const url = new URL(href, base);
+    if (url.origin === base.origin && url.hash) {
+      fragments.push([path, url.pathname, decodeURIComponent(url.hash.slice(1))]);
+    }
+  }
 }
 
-checkHeader(index, indexUrl);
+checkPage(index, indexUrl);
 for (const url of destinations.slice(0, -1)) assert.ok(found.has(url), `No direct guide link to ${url}`);
 for (const href of found) {
   if (href.startsWith("#")) assert.ok(index.includes(`id="${href.slice(1)}"`), `Broken topic ${href}`);
@@ -37,18 +48,21 @@ const backlinks = new Map();
 for (const { href, pageSlug } of refs) {
   assert.ok(found.has(href), `Reference index omits ${href}`);
   const page = read(href);
-  checkHeader(page, href);
+  checkPage(page, href);
   assert.ok(page.includes(`data-page-slug="${pageSlug}"`), `Wrong page at ${href}`);
   backlinks.set(href, links(page));
 }
 
 let pairs = 0;
 for (const guide of guides) {
-  const landing = links(read(`/${guide.book}/en/`));
+  const cover = `/${guide.book}/en/`;
+  const html = read(cover);
+  checkPage(html, cover);
+  const landing = links(html);
   for (const { href } of pages(guide)) {
     assert.ok(landing.has(href), `Missing guide chapter on landing: ${href}`);
     const page = read(href);
-    checkHeader(page, href);
+    checkPage(page, href);
     const block = page.match(/<nav [^>]*aria-label="Technical reference"[^>]*>[\s\S]*?<\/nav>/)?.[0];
     const targets = links(block ?? "");
     assert.ok(targets.delete(indexUrl) && targets.size, `Missing technical links on ${href}`);
@@ -58,4 +72,10 @@ for (const guide of guides) {
     }
   }
 }
-console.log(`Reference index OK: ${refs.length} pages, ${guides.flatMap(pages).length} guide chapters, ${pairs} reciprocal links`);
+let checked = 0;
+for (const [from, path, fragment] of fragments) {
+  if (!ids.has(path)) continue;
+  assert.ok(ids.get(path).has(fragment), `Missing ${path}#${fragment} linked from ${from}`);
+  checked++;
+}
+console.log(`Reference index OK: ${refs.length} pages, ${guides.flatMap(pages).length} guide chapters, ${pairs} reciprocal links, ${checked} section links`);
