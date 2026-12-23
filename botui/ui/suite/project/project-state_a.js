@@ -102,6 +102,14 @@ function setProjectActionsEnabled(enabled) {
     // #3749 — the phone More menu offers the same Export action.
     const menuExportBtn = document.getElementById('project-export-menu-btn');
     if (menuExportBtn) menuExportBtn.disabled = !enabled;
+    const originalExportBtn = document.getElementById('project-export-original-menu-btn');
+    if (originalExportBtn) {
+        originalExportBtn.disabled = !enabled;
+        if (!enabled) {
+            originalExportBtn.hidden = true;
+            window.__projectExportOriginalInfo = null;
+        }
+    }
     const fitBtn = document.getElementById('fit-gantt-btn');
     if (fitBtn) fitBtn.disabled = !enabled;
 }

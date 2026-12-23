@@ -147,6 +147,10 @@ project-export-save-copy-anyway = Trotzdem eine Kopie speichern
 project-export-overwrite-refused = Das destruktive Überschreiben wurde abgelehnt, da die Treue des nativen Microsoft Project-Speicherns nicht nachgewiesen werden konnte. Die Originaldatei blieb unverändert; speichern Sie eine Kopie oder exportieren Sie das Projekt als XML.
 project-export-xml-action = Projekt als XML exportieren
 project-export-unsupported-fields = {count} Feld(er) können nicht mit voller Wiedergabetreue gespeichert werden: {fields}. Speichern Sie eine Kopie oder exportieren Sie das Projekt als XML.
+project-export-original-action = Originaldatei herunterladen
+project-export-original-title = Die ursprünglich hochgeladene Datei herunterladen (nicht bearbeitet)
+project-export-original-unavailable = Die ursprünglich hochgeladene Datei wurde für dieses Projekt nicht aufbewahrt. Exportieren Sie stattdessen das Projekt als XML (.xml); es wurde keine bearbeitete .mpp-Datei geschrieben.
+project-export-original-corrupt = Die aufbewahrte Originaldatei hat ihre Integritätsprüfung nicht bestanden und wird nicht heruntergeladen. Exportieren Sie stattdessen das Projekt als XML (.xml).
 # #4088 — Simulation der Ressourcenüberlastung
 project-load-title = Ressourcenauslastung
 project-load-hint = Temporäre Vorschau — nichts wird gespeichert

@@ -7,6 +7,7 @@ pub(crate) use diesel::prelude::*;
 pub(crate) use log::warn;
 pub(crate) use serde::{Deserialize, Serialize};
 pub(crate) use crate::import::ImportResult;
+pub(crate) use crate::retained_source::*;
 pub(crate) use crate::types::*;
 
 /// Postgres pool shared by every persistence operation. Kept as a concrete
@@ -23,6 +24,10 @@ struct OrgSnapshot {
     tasks: Vec<ProjectTask>,
     resources: Vec<Resource>,
     assignments: Vec<ResourceAssignment>,
+    /// P01 — exact uploaded source bytes retained with the snapshot so an
+    /// authorized original-byte download survives restart and tenant reload.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    retained_sources: Vec<RetainedProjectSource>,
 }
 
 /// Why a project mutation was refused. Every variant is surfaced to the
@@ -85,6 +90,7 @@ pub struct ProjectService {
     pub(crate) tasks: Arc<RwLock<HashMap<Uuid, ProjectTask>>>,
     pub(crate) resources: Arc<RwLock<HashMap<Uuid, Resource>>>,
     pub(crate) assignments: Arc<RwLock<HashMap<Uuid, ResourceAssignment>>>,
+    pub(crate) retained_sources: Arc<RwLock<HashMap<Uuid, RetainedProjectSource>>>,
     pool: Option<DbPool>,
     pub(crate) commit_gate: Arc<tokio::sync::Mutex<()>>,
     pub(crate) org_revisions: Arc<RwLock<HashMap<Uuid, u64>>>,
@@ -99,6 +105,30 @@ impl ProjectService {
     #[must_use]
     pub fn is_durable(&self) -> bool {
         self.pool.is_some()
+    }
+
+    /// P01 — retrieve a retained source only when it is bound to both the
+    /// project and the caller's tenant organization.
+    pub async fn authorized_retained_source(
+        &self,
+        project_id: Uuid,
+        organization_id: Uuid,
+    ) -> Option<RetainedProjectSource> {
+        self.retained_sources
+            .read()
+            .await
+            .get(&project_id)
+            .filter(|record| record.bound_to(project_id, organization_id))
+            .cloned()
+    }
+
+    /// P01 — retained source existence without exposing bytes to callers.
+    pub async fn retained_source(&self, project_id: Uuid) -> Option<RetainedProjectSource> {
+        self.retained_sources
+            .read()
+            .await
+            .get(&project_id)
+            .cloned()
     }
 }
 
@@ -116,6 +146,8 @@ mod durability_concurrency_tests;
 mod durability_large_plan_tests;
 #[cfg(test)]
 mod durability_revision_tests;
+#[cfg(test)]
+mod durability_retained_source_tests;
 mod add_dependency;
 mod durable;
 mod project_service;

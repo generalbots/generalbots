@@ -147,6 +147,10 @@ project-export-save-copy-anyway = 仍然保存副本
 project-export-overwrite-refused = 由于无法确认原生 Microsoft Project 保存的保真度，破坏性覆盖已被拒绝。原始文件保持不变；请保存副本或将项目导出为 XML。
 project-export-xml-action = 导出项目 XML
 project-export-unsupported-fields = 有 {count} 个字段无法以完全保真度保存：{fields}。请保存副本或将项目导出为 XML。
+project-export-original-action = 下载原始文件
+project-export-original-title = 下载上传的原始文件（未编辑）
+project-export-original-unavailable = 此项目未保留上传的原始文件。请改为将项目导出为 XML (.xml)；未写入任何编辑后的 .mpp 文件。
+project-export-original-corrupt = 保留的原始文件未通过完整性检查，因此不会被下载。请改为将项目导出为 XML (.xml)。
 # #4088 — 资源超负荷模拟
 project-load-title = 资源负荷
 project-load-hint = 临时预览 — 不会保存

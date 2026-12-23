@@ -181,12 +181,26 @@ pub fn capabilities_json() -> Value {
             },
             "original": {
                 "format": "original",
-                "read": false,
+                "read": true,
                 "write": false,
+                "write_verified": false,
+                "download": true,
+                "supported": true,
                 "retained_source_required": true,
-                "available": false,
-                "note": "Original-byte download is offered only when a project retained its exact source revision; otherwise download the regenerated XML copy or JSON snapshot."
+                "available": "when_retained",
+                "route": "/api/projects/{project_id}/export?format=original",
+                "info_route": "/api/projects/{project_id}/export?format=original-info",
+                "tested_build": build,
+                "note": "format=original returns the exact retained uploaded source bytes with its original filename and disposition only when source retention is available for the project. It never writes or relabels an edited MPP; use format=xml for the regenerated editable Project XML copy."
             }
+        },
+        "source_retention": {
+            "retained_on_import": true,
+            "retained_on_revision_apply": true,
+            "bound_to": ["project_id", "organization_id", "revision"],
+            "integrity": "byte_length_and_fnv1a_checksum",
+            "download_format": "original",
+            "requires_project_access": true
         },
         "writer": {
             "verified": MPP_NATIVE_WRITE_VERIFIED,

@@ -147,6 +147,10 @@ project-export-save-copy-anyway = そのままコピーを保存
 project-export-overwrite-refused = ネイティブの Microsoft Project 保存の忠実度を確認できなかったため、破壊的な上書きは拒否されました。元のファイルは変更されていません。コピーを保存するか、プロジェクトを XML としてエクスポートしてください。
 project-export-xml-action = プロジェクトを XML としてエクスポート
 project-export-unsupported-fields = {count} 個のフィールドは完全な忠実度で保存できません: {fields}。コピーを保存するか、プロジェクトを XML としてエクスポートしてください。
+project-export-original-action = 元のファイルをダウンロード
+project-export-original-title = アップロードされた元のファイルをダウンロード（編集なし）
+project-export-original-unavailable = このプロジェクトでは、アップロードされた元のファイルが保持されていません。代わりにプロジェクトを XML (.xml) としてエクスポートしてください。編集済みの .mpp は書き出されていません。
+project-export-original-corrupt = 保持されている元のファイルが整合性チェックに失敗したため、ダウンロードされません。代わりにプロジェクトを XML (.xml) としてエクスポートしてください。
 # #4088 — リソース過負荷シミュレーション
 project-load-title = リソース負荷
 project-load-hint = 一時的なプレビュー — 保存されません

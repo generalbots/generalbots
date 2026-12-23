@@ -41,6 +41,10 @@ pub async fn export_project(
     Query(query): Query<ExportQuery>,
 ) -> Result<axum::response::Response, ApiError> {
     let project = require_project(&service, &user, project_id).await?;
+    let retained_source = service
+        .authorized_retained_source(project.id, project.organization_id)
+        .await;
+    let retained_available = retained_source.is_some();
     let tasks = service.get_tasks_for_project(project_id).await;
     let resources = service.get_resources_for_project(project_id).await;
     let assignments = service.get_assignments_for_project(project_id).await;
@@ -126,12 +130,88 @@ pub async fn export_project(
         "capabilities" => {
             return Ok(Json(export::mpp::capabilities_json()).into_response());
         }
+        "original-info" | "original_info" => {
+            let payload = match retained_source.as_ref() {
+                Some(record) => match record.decode_bytes() {
+                    Ok(_) => record.metadata_json(),
+                    Err(error) => {
+                        log::warn!(
+                            "retained project source integrity failure project={project_id}: {error}"
+                        );
+                        serde_json::json!({
+                            "available": false,
+                            "reason": "retained_source_corrupt",
+                            "message": "The retained original source failed integrity verification and will not be served; export the regenerated Project XML copy instead."
+                        })
+                    }
+                },
+                None => serde_json::json!({
+                    "available": false,
+                    "reason": "original_source_not_retained",
+                    "message": "The original uploaded source bytes were not retained for this project; export the regenerated Project XML copy instead."
+                }),
+            };
+            return Ok(Json(payload).into_response());
+        }
+        "original" => {
+            let Some(record) = retained_source.as_ref() else {
+                return Ok((
+                    StatusCode::NOT_FOUND,
+                    Json(serde_json::json!({
+                        "error": "original_source_not_retained",
+                        "format": "original",
+                        "retained_source_available": false,
+                        "message": "The original uploaded source bytes were not retained for this project; export the regenerated Project XML copy instead."
+                    })),
+                )
+                    .into_response());
+            };
+            let bytes = match record.decode_bytes() {
+                Ok(bytes) => bytes,
+                Err(error) => {
+                    log::warn!(
+                        "retained project source integrity failure project={project_id}: {error}"
+                    );
+                    return Ok((
+                        StatusCode::CONFLICT,
+                        Json(serde_json::json!({
+                            "error": "retained_source_corrupt",
+                            "format": "original",
+                            "retained_source_available": false,
+                            "message": "The retained original source failed integrity verification and will not be served; export the regenerated Project XML copy instead."
+                        })),
+                    )
+                        .into_response());
+                }
+            };
+            let filename = if record.filename.trim().is_empty() {
+                format!(
+                    "{}.{}",
+                    base,
+                    extension_for_source_kind(&record.source_kind)
+                )
+            } else {
+                record.filename.clone()
+            };
+            let content_type = if record.content_type.trim().is_empty() {
+                canonical_content_type(&record.source_kind)
+            } else {
+                record.content_type.as_str()
+            };
+            return Ok(download_bytes_response(
+                content_type,
+                &filename,
+                bytes,
+                Some(("x-gb-export-format", "original-retained-source")),
+            ));
+        }
         "mpp-preflight" | "mpp_preflight" => {
+            let source_present = query.source_present.unwrap_or(false) || retained_available;
             let preflight = export::mpp::mpp_save_preflight(
                 &project,
                 &tasks,
                 &resources,
-                query.source_present.unwrap_or(false),
+                source_present,
             );
             let payload = serde_json::to_value(&preflight).unwrap_or_else(|_| {
                 serde_json::json!({
@@ -156,7 +236,7 @@ pub async fn export_project(
                 &project,
                 &tasks,
                 &resources,
-                query.source_present.unwrap_or(false),
+                query.source_present.unwrap_or(false) || retained_available,
             );
             if save_mode == "overwrite" {
                 if let Err(refusal) =

@@ -146,6 +146,10 @@ project-export-save-copy-anyway = 그래도 사본 저장
 project-export-overwrite-refused = 네이티브 Microsoft Project 저장 충실도를 확인할 수 없어 덮어쓰기 요청이 거부되었습니다. 원본 파일은 변경되지 않았습니다. 사본을 저장하거나 프로젝트를 XML로 내보내세요.
 project-export-xml-action = 프로젝트 XML로 내보내기
 project-export-unsupported-fields = {count}개 필드를 완전한 충실도로 저장할 수 없습니다: {fields}. 사본을 저장하거나 프로젝트를 XML로 내보내세요.
+project-export-original-action = 원본 파일 다운로드
+project-export-original-title = 업로드된 원본 파일 다운로드(편집되지 않음)
+project-export-original-unavailable = 이 프로젝트에는 업로드된 원본 파일이 보관되지 않았습니다. 대신 프로젝트를 XML(.xml)로 내보내세요. 편집된 .mpp 파일은 작성되지 않았습니다.
+project-export-original-corrupt = 보관된 원본 파일이 무결성 검사를 통과하지 못해 다운로드되지 않습니다. 대신 프로젝트를 XML(.xml)로 내보내세요.
 project-import-mpp-version-unsupported = 이 파일은 {version}입니다. Microsoft Project 2010 이상만 직접 읽을 수 있습니다. Microsoft Project에서 파일 > 다른 이름으로 저장 > XML을 선택하세요. 프로젝트가 생성되지 않았습니다.
 project-import-mpp-password = 이 Microsoft Project(.mpp) 파일은 암호로 보호되어 있어 내용을 읽을 수 없습니다. Microsoft Project에서 암호를 제거한 후 다시 시도하거나 XML로 저장하세요. 프로젝트가 생성되지 않았습니다.
 

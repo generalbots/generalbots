@@ -38,6 +38,7 @@ pub(super) type Maps = (
     HashMap<Uuid, ProjectTask>,
     HashMap<Uuid, Resource>,
     HashMap<Uuid, ResourceAssignment>,
+    HashMap<Uuid, RetainedProjectSource>,
 );
 
 impl ProjectService {
@@ -46,7 +47,7 @@ impl ProjectService {
         org_id: Uuid,
         revision: u64,
     ) -> OrgSnapshot {
-        let (projects, tasks, resources, assignments) = maps;
+        let (projects, tasks, resources, assignments, retained_sources) = maps;
         let project_ids: HashSet<Uuid> = projects
             .values()
             .filter(|project| project.organization_id == org_id)
@@ -75,6 +76,13 @@ impl ProjectService {
         snap.assignments = assignments
             .values()
             .filter(|assignment| task_ids.contains(&assignment.task_id))
+            .cloned()
+            .collect();
+        snap.retained_sources = retained_sources
+            .values()
+            .filter(|source| {
+                source.organization_id == org_id && project_ids.contains(&source.project_id)
+            })
             .cloned()
             .collect();
         snap
@@ -122,6 +130,7 @@ impl ProjectService {
         *self.tasks.write().await = staged.1;
         *self.resources.write().await = staged.2;
         *self.assignments.write().await = staged.3;
+        *self.retained_sources.write().await = staged.4;
     }
 
     /// Stage a mutation on cloned maps, write only the affected organization's
@@ -156,7 +165,8 @@ impl ProjectService {
             let tasks = self.tasks.read().await.clone();
             let resources = self.resources.read().await.clone();
             let assignments = self.assignments.read().await.clone();
-            (projects, tasks, resources, assignments)
+            let retained_sources = self.retained_sources.read().await.clone();
+            (projects, tasks, resources, assignments, retained_sources)
         };
         let pre_org = staged.0.get(&project_id).map(|project| project.organization_id);
         if let Some(expected) = expected_revision {
@@ -252,6 +262,13 @@ impl ProjectService {
             });
             for assignment in snapshot.assignments {
                 assignments.insert(assignment.id, assignment);
+            }
+        }
+        {
+            let mut retained = self.retained_sources.write().await;
+            retained.retain(|project_id, _| !stale_project_ids.contains(project_id));
+            for source in snapshot.retained_sources {
+                retained.insert(source.project_id, source);
             }
         }
         let mut revisions = self.org_revisions.write().await;
@@ -389,6 +406,7 @@ impl ProjectService {
             maps.1.retain(|_, task| task.project_id != project_id);
             maps.2.retain(|_, resource| resource.project_id != project_id);
             maps.3.retain(|_, assignment| !task_ids.contains(&assignment.task_id));
+            maps.4.remove(&project_id);
             Ok((maps.0.remove(&project_id).is_some(), true))
         })
         .await
@@ -406,6 +424,16 @@ impl ProjectService {
         self.import_data_durable_checked(result, None).await
     }
 
+    /// P01 — durable import with optional retained original source bytes.
+    pub async fn import_data_durable_with_source(
+        &self,
+        result: ImportResult,
+        retained_source: Option<RetainedSourceInput>,
+    ) -> Result<ImportResult, ProjectStoreError> {
+        self.import_data_durable_checked_with_source(result, None, retained_source)
+            .await
+    }
+
     /// Same durable import with an optional project revision check for
     /// replacing an existing active project. Idempotent replay is checked
     /// before the revision so a lost response can be retried with the same key.
@@ -414,16 +442,30 @@ impl ProjectService {
         result: ImportResult,
         expected_revision: Option<u64>,
     ) -> Result<ImportResult, ProjectStoreError> {
+        self.import_data_durable_checked_with_source(result, expected_revision, None)
+            .await
+    }
+
+    /// P01 — same durable import, atomically storing exact uploaded source
+    /// bytes together with the project snapshot when provided.
+    pub async fn import_data_durable_checked_with_source(
+        &self,
+        result: ImportResult,
+        expected_revision: Option<u64>,
+        retained_source: Option<RetainedSourceInput>,
+    ) -> Result<ImportResult, ProjectStoreError> {
         let project_id = result.project.id;
         let org_id = result.project.organization_id;
         let import_key = result.project.settings.import_key.clone();
+        let has_retained_source = retained_source.is_some();
         let _gate = self.commit_gate.lock().await;
         let mut maps: Maps = {
             let projects = self.projects.read().await.clone();
             let tasks = self.tasks.read().await.clone();
             let resources = self.resources.read().await.clone();
             let assignments = self.assignments.read().await.clone();
-            (projects, tasks, resources, assignments)
+            let retained_sources = self.retained_sources.read().await.clone();
+            (projects, tasks, resources, assignments, retained_sources)
         };
         if let Some(key) = import_key.as_deref() {
             if let Some(existing) = maps
@@ -498,6 +540,9 @@ impl ProjectService {
         maps.2.retain(|_, resource| resource.project_id != project_id);
         maps.3
             .retain(|_, assignment| !old_task_ids.contains(&assignment.task_id));
+        if !has_retained_source && previous_revision > 0 {
+            maps.4.remove(&project_id);
+        }
         let mut staged_result = result;
         staged_result.project.revision = if previous_revision == 0 {
             1
@@ -514,6 +559,17 @@ impl ProjectService {
         }
         for assignment in &staged_result.assignments {
             maps.3.insert(assignment.id, assignment.clone());
+        }
+        if let Some(source) = retained_source {
+            maps.4.insert(
+                project_id,
+                RetainedProjectSource::from_input(
+                    project_id,
+                    org_id,
+                    staged_result.project.revision,
+                    source,
+                ),
+            );
         }
         self.persist_staged_org(&maps, org_id).await?;
         self.publish_staged(maps).await;
@@ -819,6 +875,27 @@ impl ProjectService {
         apply_key: String,
         output: crate::revision::RevisionApplyOutput,
     ) -> Result<crate::revision::RevisionApplyResult, ProjectStoreError> {
+        self.apply_revision_durable_with_source(
+            project_id,
+            expected_revision,
+            apply_key,
+            output,
+            None,
+        )
+        .await
+    }
+
+    /// P01 — apply one revision and atomically retain its uploaded source
+    /// bytes bound to the new project revision, or preserve the prior retained
+    /// source when the caller did not supply a file (programmatic revision).
+    pub async fn apply_revision_durable_with_source(
+        &self,
+        project_id: Uuid,
+        expected_revision: Option<u64>,
+        apply_key: String,
+        output: crate::revision::RevisionApplyOutput,
+        retained_source: Option<RetainedSourceInput>,
+    ) -> Result<crate::revision::RevisionApplyResult, ProjectStoreError> {
         self.commit_staged(project_id, expected_revision, move |maps| {
             let crate::revision::RevisionApplyOutput {
                 project: next_project,
@@ -956,6 +1033,17 @@ impl ProjectService {
                 maps.3.insert(assignment.id, assignment.clone());
                 stored_assignments.push(assignment);
             }
+            if let Some(source) = retained_source {
+                maps.4.insert(
+                    project_id,
+                    RetainedProjectSource::from_input(
+                        project_id,
+                        merged.organization_id,
+                        applied_revision,
+                        source,
+                    ),
+                );
+            }
             maps.0.insert(project_id, merged.clone());
             Ok((
                 crate::revision::RevisionApplyResult {
@@ -1035,6 +1123,10 @@ impl ProjectService {
                 maps.3.insert(assignment.id, assignment.clone());
                 stored_assignments.push(assignment);
             }
+            // P01 — a rollback restores an older plan state; it no longer
+            // corresponds to the last uploaded source file, so do not serve
+            // those bytes as the original of the rolled-back project.
+            maps.4.remove(&project_id);
             maps.0.insert(project_id, restored.clone());
             Ok((
                 Some(crate::revision::RevisionApplyResult {

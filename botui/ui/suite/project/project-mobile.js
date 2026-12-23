@@ -162,6 +162,8 @@
         if (source && target) target.disabled = !!source.disabled;
         var mppTarget = byId("project-export-mpp-menu-btn");
         if (mppTarget && source && source.disabled) mppTarget.disabled = true;
+        var originalTarget = byId("project-export-original-menu-btn");
+        if (originalTarget && source && source.disabled) originalTarget.disabled = true;
     }
 
     function toggleProjectMoreMenu(forceOpen) {
@@ -271,6 +273,10 @@
         onClick("project-export-menu-btn", function () {
             closeProjectMoreMenu(false);
             if (typeof window.exportProject === "function") window.exportProject("xml");
+        });
+        onClick("project-export-original-menu-btn", function () {
+            closeProjectMoreMenu(false);
+            if (typeof window.exportProject === "function") window.exportProject("original");
         });
         onClick("project-export-mpp-menu-btn", function () {
             closeProjectMoreMenu(false);

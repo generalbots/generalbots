@@ -147,6 +147,10 @@ project-export-save-copy-anyway = Enregistrer une copie quand même
 project-export-overwrite-refused = L'écrasement destructif a été refusé car la fidélité de l'enregistrement natif Microsoft Project n'a pas pu être établie. Le fichier d'origine est resté intact ; enregistrez une copie ou exportez le projet en XML.
 project-export-xml-action = Exporter le projet XML
 project-export-unsupported-fields = {count} champ(s) ne peuvent pas être enregistrés avec une fidélité complète : {fields}. Enregistrez une copie ou exportez le projet en XML.
+project-export-original-action = Télécharger le fichier d'origine
+project-export-original-title = Télécharger le fichier d'origine téléversé (non modifié)
+project-export-original-unavailable = Le fichier d'origine téléversé n'a pas été conservé pour ce projet. Exportez plutôt le projet en XML (.xml) ; aucun fichier .mpp modifié n'a été écrit.
+project-export-original-corrupt = Le fichier d'origine conservé a échoué à son contrôle d'intégrité et ne sera pas téléchargé. Exportez plutôt le projet en XML (.xml).
 # #4088 — simulation de surcharge des ressources
 project-load-title = Charge des ressources
 project-load-hint = Aperçu temporaire — rien n'est enregistré

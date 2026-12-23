@@ -6,6 +6,7 @@ pub(crate) use std::sync::Arc;
 pub(crate) use uuid::Uuid;
 pub(crate) use crate::export;
 pub(crate) use crate::import::{ImportFormat, ImportOptions, ProjectImportService};
+pub(crate) use crate::retained_source::*;
 pub(crate) use crate::service::{ProjectService, ProjectStoreError};
 pub(crate) use crate::types::*;
 
@@ -92,6 +93,9 @@ mod export_project;
 mod import_revision;
 mod tracking;
 mod acceleration;
+
+#[cfg(test)]
+mod export_original_tests;
 
 pub use forbidden::*;
 pub use get_timeline::*;

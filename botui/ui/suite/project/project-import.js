@@ -621,9 +621,40 @@ async function projectExportPreflight() {
     return resp.json();
 }
 
+/* P01/P08 — the original upload is offered only when the server retained its
+ * exact bytes for this project. An unavailable source stays hidden, never
+ * advertised as an edited MPP. */
+async function refreshProjectExportOriginalAction() {
+    const button = document.getElementById('project-export-original-menu-btn');
+    if (!button) return;
+    const projectId = currentProjectId;
+    window.__projectExportOriginalInfo = null;
+    if (!projectId) {
+        button.hidden = true;
+        button.disabled = true;
+        return;
+    }
+    try {
+        const resp = await fetch(`/api/projects/${projectId}/export?format=original-info`);
+        if (!resp.ok) throw new Error('HTTP ' + resp.status);
+        const info = await resp.json();
+        if (currentProjectId !== projectId) return;
+        const available = !!(info && info.available === true);
+        window.__projectExportOriginalInfo = available ? info : null;
+        button.hidden = !available;
+        button.disabled = !available;
+    } catch (e) {
+        if (currentProjectId !== projectId) return;
+        window.__projectExportOriginalInfo = null;
+        button.hidden = true;
+        button.disabled = true;
+    }
+}
+
 /* The native .mpp save entry only appears when the server advertises a verified
  * writer for this build. An unavailable writer is never advertised as a button. */
 async function refreshProjectExportMppAction() {
+    refreshProjectExportOriginalAction();
     const button = document.getElementById('project-export-mpp-menu-btn');
     if (!button) return;
     if (!currentProjectId) {
@@ -695,6 +726,24 @@ async function downloadProjectExport(fmt, acknowledgeLoss) {
                 'error',
                 projectExportFieldLinks(detail.preflight)
             );
+        } else if (detail && detail.error === 'original_source_not_retained') {
+            showProjectExportNotice(
+                projectT(
+                    'project-export-original-unavailable',
+                    'The original uploaded file was not retained for this project. Export Project XML (.xml) instead; no edited .mpp was written.'
+                ),
+                [projectExportXmlAction(), projectExportCancelAction()],
+                'error'
+            );
+        } else if (detail && detail.error === 'retained_source_corrupt') {
+            showProjectExportNotice(
+                projectT(
+                    'project-export-original-corrupt',
+                    'The retained original file failed its integrity check and will not be downloaded. Export Project XML (.xml) instead.'
+                ),
+                [projectExportXmlAction(), projectExportCancelAction()],
+                'error'
+            );
         } else {
             const reason = (detail && (detail.message || detail.error)) || resp.status;
             projectAlert(projectT('project-export-failed', 'Export failed: ' + resp.status, { error: reason }));
@@ -703,7 +752,10 @@ async function downloadProjectExport(fmt, acknowledgeLoss) {
     }
     const blob = await resp.blob();
     const name = (currentProjectData && (currentProjectData.name || 'project')) || 'project';
-    const fallbackName = name + '.' + (fmt === 'mpp-legacy-xml' || fmt === 'mpp_xml_v1' ? 'xml' : fmt);
+    const originalInfo = window.__projectExportOriginalInfo;
+    const fallbackName = fmt === 'original'
+        ? ((originalInfo && originalInfo.filename) || (name + '.original'))
+        : name + '.' + (fmt === 'mpp-legacy-xml' || fmt === 'mpp_xml_v1' ? 'xml' : fmt);
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
@@ -744,6 +796,10 @@ async function exportProject(format) {
     }
     const fmt = String(format || 'xml').toLowerCase();
     try {
+        if (fmt === 'original') {
+            await downloadProjectExport('original');
+            return;
+        }
         if (fmt === 'mpp') {
             const caps = await projectExportCapabilities();
             const mppCap = caps && caps.export && caps.export.mpp;

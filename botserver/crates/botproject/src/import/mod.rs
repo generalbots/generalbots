@@ -25,6 +25,20 @@ pub enum ImportFormat {
     Trello,
 }
 
+impl ImportFormat {
+    pub fn as_str(&self) -> &'static str {
+        match self {
+            Self::MsProjectXml => "ms_project_xml",
+            Self::MsProjectMpp => "ms_project_mpp",
+            Self::Csv => "csv",
+            Self::Json => "json",
+            Self::Jira => "jira",
+            Self::Asana => "asana",
+            Self::Trello => "trello",
+        }
+    }
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct ImportOptions {
     pub format: ImportFormat,

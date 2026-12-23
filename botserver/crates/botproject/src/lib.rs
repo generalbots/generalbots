@@ -4,6 +4,7 @@ pub mod import;
 pub mod milestone_report;
 pub mod project_xml_patch;
 pub mod reporting;
+pub mod retained_source;
 pub mod revision;
 pub mod tracking;
 mod types;
@@ -14,6 +15,7 @@ mod resource_units;
 mod work_time;
 
 pub use types::*;
+pub use retained_source::*;
 pub use resource_units::*;
 pub use milestone_report::*;
 pub use reporting::*;

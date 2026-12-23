@@ -46,6 +46,7 @@ impl ProjectService {
             tasks: Arc::new(RwLock::new(HashMap::new())),
             resources: Arc::new(RwLock::new(HashMap::new())),
             assignments: Arc::new(RwLock::new(HashMap::new())),
+            retained_sources: Arc::new(RwLock::new(HashMap::new())),
             pool,
             commit_gate: Arc::new(tokio::sync::Mutex::new(())),
             org_revisions: Arc::new(RwLock::new(HashMap::new())),
@@ -153,6 +154,12 @@ impl ProjectService {
                     assignments.entry(a.id).or_insert(a);
                 }
             }
+            {
+                let mut retained = self.retained_sources.write().await;
+                for source in snap.retained_sources {
+                    retained.entry(source.project_id).or_insert(source);
+                }
+            }
         }
     }
 
@@ -164,6 +171,7 @@ impl ProjectService {
             let tasks = self.tasks.read().await;
             let resources = self.resources.read().await;
             let assignments = self.assignments.read().await;
+            let retained = self.retained_sources.read().await;
             let revisions = self.org_revisions.read().await;
 
             let mut by_org: HashMap<Uuid, OrgSnapshot> = HashMap::new();
@@ -171,6 +179,13 @@ impl ProjectService {
             for p in projects.values() {
                 project_org.insert(p.id, p.organization_id);
                 by_org.entry(p.organization_id).or_default().projects.push(p.clone());
+            }
+            for source in retained.values() {
+                if let Some(org) = project_org.get(&source.project_id) {
+                    if *org == source.organization_id {
+                        by_org.entry(*org).or_default().retained_sources.push(source.clone());
+                    }
+                }
             }
             let mut task_org: HashMap<Uuid, Uuid> = HashMap::new();
             for t in tasks.values() {
