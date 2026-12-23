@@ -231,6 +231,25 @@ mod csrf_exemption_tests {
         );
     }
 
+    #[test]
+    fn storefront_selection_exemptions_stay_same_origin_fenced() {
+        let manager = production_manager();
+        for path in [
+            "/api/cloud/storefront/context",
+            "/api/cloud/storefront/context/clear",
+        ] {
+            assert!(manager.is_exempt_path(path), "{path} must be exempt");
+            assert!(
+                manager
+                    .config()
+                    .origin_check_paths
+                    .iter()
+                    .any(|entry| entry == path),
+                "{path} must still require same-origin"
+            );
+        }
+    }
+
     /// A cookie-only suite session has no token to put in the double-submit
     /// header, so logout must be path-exempt — otherwise every real Sign out
     /// answers 403 and the HttpOnly cookie is never cleared. The exemption is

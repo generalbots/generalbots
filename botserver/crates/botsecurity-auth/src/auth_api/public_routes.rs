@@ -73,6 +73,17 @@ pub fn platform_public_routes() -> Vec<PublicRoute> {
     routes.read("/api/cloud/plans/:plan_id");
     routes.read("/api/cloud/offers");
     routes.read("/api/cloud/llm-providers");
+    // #4227 — public storefront seller directory, published offers, trusted
+    // origin resolution and browser-bound signup selection. Selection writes
+    // only create an opaque row bound to the browser flow cookie; no account,
+    // customer, invoice or auth credential is created without the auth flow.
+    routes.read("/api/cloud/storefront/providers");
+    routes.read("/api/cloud/storefront/offers");
+    routes.read("/api/cloud/storefront/resolve");
+    routes.read("/api/cloud/storefront/context");
+    routes.read("/api/cloud/storefront/handoff");
+    routes.form(Method::POST, "/api/cloud/storefront/context");
+    routes.form(Method::POST, "/api/cloud/storefront/context/clear");
     // #4241 — public Cloud/Login HTMX fragments. Offers and templates contain
     // only caller-independent catalogue data; signup status is authorized by
     // the HttpOnly gb-signup-resume cookie inside the handler.
@@ -536,6 +547,25 @@ mod tests {
         assert!(!is_public(Method::GET, "/api/scale/edge/caddyfile"));
         assert!(!is_public(Method::GET, "/api/scale/placements"));
         assert!(!is_public(Method::POST, "/api/scale/placements"));
+    }
+
+    #[test]
+    fn storefront_public_routes_are_exact_and_writes_stay_limited() {
+        for path in [
+            "/api/cloud/storefront/providers",
+            "/api/cloud/storefront/offers",
+            "/api/cloud/storefront/resolve",
+            "/api/cloud/storefront/context",
+            "/api/cloud/storefront/handoff",
+        ] {
+            assert!(is_public(Method::GET, path), "GET {path} must be public");
+            assert!(!is_public(Method::POST, path), "POST {path} must stay private");
+            assert!(!is_public(Method::GET, &format!("{path}/extra")));
+        }
+        assert!(is_public(Method::POST, "/api/cloud/storefront/context"));
+        assert!(is_public(Method::POST, "/api/cloud/storefront/context/clear"));
+        assert!(!is_public(Method::POST, "/api/cloud/storefront/context/other"));
+        assert!(!is_public(Method::PUT, "/api/cloud/storefront/context"));
     }
 
     #[test]

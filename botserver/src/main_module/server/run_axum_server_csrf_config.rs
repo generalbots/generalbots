@@ -64,6 +64,12 @@ pub(super) fn build_csrf_config(no_security: bool) -> CsrfConfig {
             // same-origin Origin/Referer on these paths before honouring the
             // exemption. Bearer/other API paths keep the exemption.
             "/api/cloud/auth*".into(),
+            // #4227 — anonymous signup seller/offer selection and clear. These
+            // exact routes create only an opaque browser-flow-bound selection
+            // row/cookie, never an account or commercial record, and remain
+            // fenced by same-origin checks in `origin_check_paths` below.
+            "/api/cloud/storefront/context".into(),
+            "/api/cloud/storefront/context/clear".into(),
             // #2683 — `/api/sheet*` and `/suite/sheet*` are deliberately NOT
             // exempt. They are browser-reached, cookie/session-capable,
             // state-changing endpoints (`POST /api/sheet/save`, `/delete`,
@@ -112,6 +118,8 @@ pub(super) fn build_csrf_config(no_security: bool) -> CsrfConfig {
         origin_check_paths: vec![
             "/api/cloud/auth/login".into(),
             "/api/cloud/auth/signup".into(),
+            "/api/cloud/storefront/context".into(),
+            "/api/cloud/storefront/context/clear".into(),
             // #2815 — the logout exemption is only honoured for a request
             // whose Origin/Referer is the same host, so another site cannot
             // force a sign-out or probe the cookie's scope.

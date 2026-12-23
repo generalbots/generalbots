@@ -45,13 +45,28 @@ async fn cloud_jwt_middleware(
         return next.run(request).await;
     }
 
-    // Public GET endpoints for anonymous product/plan browsing
+    // #4227 — anonymous signup selection: writes only an opaque,
+    // browser-flow-bound selection row and HttpOnly cookies; no account,
+    // customer, invoice or auth state is created here.
+    if request.method() == "POST"
+        && (path == "/api/cloud/storefront/context"
+            || path == "/api/cloud/storefront/context/clear")
+    {
+        return next.run(request).await;
+    }
+
+    // Public GET endpoints for anonymous product/plan/seller browsing
     if request.method() == "GET"
-        && (path.starts_with("/api/cloud/store")
+        && ((path == "/api/cloud/store" || path.starts_with("/api/cloud/store/"))
             || path.starts_with("/api/cloud/plans")
             || path.starts_with("/api/cloud/offers")
             || path.starts_with("/api/cloud/llm-providers")
             || path.starts_with("/api/cloud/ai/offers")
+            || path == "/api/cloud/storefront/providers"
+            || path == "/api/cloud/storefront/offers"
+            || path == "/api/cloud/storefront/resolve"
+            || path == "/api/cloud/storefront/context"
+            || path == "/api/cloud/storefront/handoff"
             || path.starts_with("/api/products/")
             || path.starts_with("/api/catalog/"))
         {
@@ -410,6 +425,33 @@ pub fn configure_cloud_api_routes(config: SaasConfig) -> Router<Arc<SaasService>
         .route("/api/cloud/provider/offers/:offer_id/publish", post(publish_provider_offer))
         // Delegated provider workspace/customer operations (#4239)
         .merge(crate::provider_workspace::configure_provider_workspace_routes())
+        // Storefront context (#4227) — public seller directory, published
+        // offers, trusted-origin resolution and browser-bound signup selection.
+        .route(
+            "/api/cloud/storefront/providers",
+            get(crate::domains::storefront_context::list_storefront_providers),
+        )
+        .route(
+            "/api/cloud/storefront/offers",
+            get(crate::domains::storefront_context::storefront_offers),
+        )
+        .route(
+            "/api/cloud/storefront/resolve",
+            get(crate::domains::storefront_context::resolve_storefront_entry),
+        )
+        .route(
+            "/api/cloud/storefront/context",
+            get(crate::domains::storefront_context::get_storefront_context)
+                .post(crate::domains::storefront_context::issue_storefront_context),
+        )
+        .route(
+            "/api/cloud/storefront/context/clear",
+            post(crate::domains::storefront_context::clear_storefront_context),
+        )
+        .route(
+            "/api/cloud/storefront/handoff",
+            get(crate::domains::storefront_context::storefront_auth_handoff),
+        )
         // Domains (CRUD — admin only, all require JWT)
         .route("/api/cloud/domains", get(crate::domains::list_domains).post(crate::domains::create_domain))
         .route("/api/cloud/domains/:id", put(crate::domains::update_domain).delete(crate::domains::delete_domain))

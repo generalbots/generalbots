@@ -127,6 +127,54 @@
   margin: 0;
 }
 
+.signup-review .signup-storefront {
+  grid-column: 1 / -1;
+  display: grid;
+  gap: var(--id-space-3, 12px);
+  padding: var(--id-space-4, 16px);
+  border: 1px solid var(--id-line);
+  border-radius: var(--id-radius-card);
+  background: var(--id-surface-solid);
+}
+
+.signup-storefront[hidden] {
+  display: none !important;
+}
+
+.signup-storefront-offers {
+  display: grid;
+  gap: var(--id-space-2, 8px);
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr));
+}
+
+.signup-storefront-offer {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 2px var(--id-space-2, 8px);
+  align-items: center;
+  min-block-size: 44px;
+  padding: var(--id-space-3, 12px);
+  border: 1px solid var(--id-line);
+  border-radius: var(--id-radius-sm);
+  cursor: pointer;
+}
+
+.signup-storefront-offer:has(:checked) {
+  border-color: var(--id-accent);
+  background: var(--id-selected-bg, var(--id-accent-soft));
+}
+
+.signup-storefront-offer-name {
+  font-weight: 700;
+  color: var(--fg, var(--id-ink));
+}
+
+.signup-storefront-offer-price {
+  grid-column: 2;
+  font-size: var(--id-text-xs, 0.75rem);
+  color: var(--muted, var(--id-muted));
+}
+
 .signup-review .plan-option,
 .signup-offer-summary {
   display: grid;

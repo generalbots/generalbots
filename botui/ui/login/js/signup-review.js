@@ -775,7 +775,10 @@
     var selectedByQuery = null;
     if (queryOffer) {
       selectedByQuery = findOffer(queryOffer);
-      if (!selectedByQuery) state.missingOffer = true;
+      // #4227 — a seller-scoped storefront offer is resolved by the mounted
+      // signup-storefront directory; it must not be reported unavailable by
+      // the legacy General Bots plan list before that catalogue loads.
+      if (!selectedByQuery && !queryProvider) state.missingOffer = true;
     }
     if (!selectedByQuery && queryPlan) {
       selectedByQuery = firstOfferForPlan(queryPlan);
@@ -797,7 +800,7 @@
     } else {
       state.plan = normalizePlanId(checkedInput && checkedInput.value) || "free";
     }
-    state.preselected = !!(queryProvider || queryOffer || queryPlan);
+    state.preselected = !!selectedByQuery || (!!queryPlan && !queryProvider && !queryOffer);
     state.offerEditing = !state.preselected;
     if (state.missingOffer) {
       state.offerId = null;
@@ -1979,6 +1982,14 @@
         renderAll();
       },
       syncFromDom: syncFromDom,
+      applyStorefrontSeller: function (info) {
+        if (!info || !info.seller) return;
+        var sellerName = String(info.seller);
+        state.offers.forEach(function (offer) { offer.seller = sellerName; });
+        if (state.config) state.config.seller = sellerName;
+        if (win) win.GB_SIGNUP_SELLER = sellerName;
+        renderAll();
+      },
       currentPresentation: function () {
         return actionPresentation(currentOffer(), { win: win });
       },

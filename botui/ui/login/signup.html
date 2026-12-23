@@ -66,6 +66,14 @@
       </div>
 
       <div class="plan-chooser" id="plan-chooser">
+        <div id="signup-storefront" class="signup-storefront" hidden>
+          <div class="form-group">
+            <label class="form-label" for="signup-seller" data-i18n="signup-seller-label">Host</label>
+            <select id="signup-seller" class="form-input" name="provider_select" autocomplete="off"></select>
+          </div>
+          <div id="signup-storefront-offers" class="signup-storefront-offers" role="radiogroup" aria-label="Published offers" data-i18n-aria-label="signup-offers-label"></div>
+          <p id="signup-storefront-status" class="form-help" role="status" aria-live="polite"></p>
+        </div>
         <label class="plan-option selected" data-plan="free">
           <input type="radio" name="plan" value="free" checked>
           <span class="plan-option-name" data-i18n="signup-plan-free-name">Free</span>
@@ -219,7 +227,9 @@ window.CLOUD_CONFIG = {
 <script src="/js/sso-handoff.js"></script>
 <script src="/js/signup-resume.js"></script>
 <script src="/js/cloud-auth.js"></script>
+<script src="/cloud/js/storefront-context.js"></script>
 <script src="/js/signup-review.js"></script>
+<script src="/js/signup-storefront.js"></script>
 <script>
 (function(){
 var params=new URLSearchParams(window.location.search);

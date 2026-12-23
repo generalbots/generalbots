@@ -65,6 +65,16 @@ pub(crate) fn anonymous_routes() -> Vec<RoutePermission> {
         // only enabled, usable providers. Admin writes below keep the handler
         // platform-admin gate.
         RoutePermission::new("/api/cloud/auth/providers", "GET", "").with_anonymous(true),
+        // #4227 — public storefront reads and browser-bound signup selection.
+        // Reads expose only active opted-in sellers and published offers; the
+        // selection writes create no account/customer/auth state.
+        RoutePermission::new("/api/cloud/storefront/providers", "GET", "").with_anonymous(true),
+        RoutePermission::new("/api/cloud/storefront/offers", "GET", "").with_anonymous(true),
+        RoutePermission::new("/api/cloud/storefront/resolve", "GET", "").with_anonymous(true),
+        RoutePermission::new("/api/cloud/storefront/context", "GET", "").with_anonymous(true),
+        RoutePermission::new("/api/cloud/storefront/context", "POST", "").with_anonymous(true),
+        RoutePermission::new("/api/cloud/storefront/context/clear", "POST", "").with_anonymous(true),
+        RoutePermission::new("/api/cloud/storefront/handoff", "GET", "").with_anonymous(true),
         // Cloud dashboard: list the caller's workspace bots (scoped by the
         // JWT claims inside the handler; any authenticated tenant user).
         RoutePermission::new("/api/cloud/bots", "GET", ""),
@@ -338,6 +348,46 @@ mod tests {
                     .await
                     .is_allowed(),
                 "{method} {path} must reach the platform-admin gate"
+            );
+        }
+    }
+
+    #[tokio::test]
+    async fn storefront_public_catalogue_is_anonymous_and_unlisted_writes_stay_denied() {
+        let manager = RbacManager::with_defaults();
+        manager
+            .register_routes(super::super::build_default_route_permissions())
+            .await;
+        let anonymous = AuthenticatedUser::anonymous();
+        for (method, path) in [
+            ("GET", "/api/cloud/storefront/providers"),
+            ("GET", "/api/cloud/storefront/offers"),
+            ("GET", "/api/cloud/storefront/resolve"),
+            ("GET", "/api/cloud/storefront/context"),
+            ("GET", "/api/cloud/storefront/handoff"),
+            ("POST", "/api/cloud/storefront/context"),
+            ("POST", "/api/cloud/storefront/context/clear"),
+        ] {
+            assert!(
+                manager
+                    .check_route_access(path, method, &anonymous)
+                    .await
+                    .is_allowed(),
+                "{method} {path} must admit anonymous signup storefront access"
+            );
+        }
+        for (method, path) in [
+            ("POST", "/api/cloud/storefront/providers"),
+            ("POST", "/api/cloud/storefront/offers"),
+            ("PUT", "/api/cloud/storefront/context"),
+            ("DELETE", "/api/cloud/storefront/context"),
+        ] {
+            assert!(
+                !manager
+                    .check_route_access(path, method, &anonymous)
+                    .await
+                    .is_allowed(),
+                "{method} {path} must stay denied"
             );
         }
     }
