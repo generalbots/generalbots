@@ -33,8 +33,9 @@ test("Automations interpolates fallback labels", function () {
 });
 
 test("Automations guards gbFormatDateTime when the shared helper is absent", function () {
-  assert(/typeof gbFormatDateTime === "function" \? gbFormatDateTime\(d\)/.test(autoRender),
-    "autoFmtWhen checks the global before calling it");
+  assert(/typeof window\.gbFormatDateTime === "function"/.test(autoRender) &&
+    /d\.toLocaleString\(\)/.test(autoRender),
+    "autoFmtWhen guards the formatter and keeps a fallback");
 });
 
 test("Retail interpolates fallback labels", function () {
@@ -70,7 +71,7 @@ test("Admin shell role follows /api/auth/me roles", function () {
 });
 
 test("Migration is compiled in every build so the shell opens its real route", function () {
-  assert(/"migration" => true/.test(agentPlan) || /"preview" \| "migration" => true/.test(agentPlan),
+  assert(/"migration"\s*=>\s*true|\|\s*"migration"\s*\|/.test(agentPlan),
     "is_app_compiled includes migration");
   assert(/id: "migration"[^\n]*hxGet: "\/suite\/migration\/migration\.html"/.test(registry),
     "registry points Migration at its real page");
