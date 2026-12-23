@@ -2,7 +2,7 @@
 
 # API / hr
 
-24 routes in the `hr` family. `Inventory` says whether the route is also listed in the API command catalog; `Registered in` is the file that mounts it.
+25 routes in the `hr` family. `Inventory` says whether the route is also listed in the API command catalog; `Registered in` is the file that mounts it.
 
 Base URL: `http://localhost:8080` — see
 [Network Contract](../../02-architecture-packages/network-contract.md).
@@ -16,6 +16,7 @@ Base URL: `http://localhost:8080` — see
 | GET | `/api/hr/dashboard` | schema not modeled | no | `botserver/crates/bothr/src/routes.rs` |
 | GET | `/api/hr/employees` | registered in crates/bothr/src/routes.rs | yes | `botserver/crates/bothr/src/routes.rs` |
 | POST | `/api/hr/employees` | schema not modeled | no | `botserver/crates/bothr/src/routes.rs` |
+| GET | `/api/hr/employees/:param` | schema not modeled | no | `botserver/crates/bothr/src/routes.rs` |
 | PUT | `/api/hr/employees/:param` | registered in crates/bothr/src/routes.rs | yes | `botserver/crates/bothr/src/routes.rs` |
 | GET | `/api/hr/payroll` | schema not modeled | no | `botserver/crates/bothr/src/routes.rs` |
 | POST | `/api/hr/payroll/run` | schema not modeled | no | `botserver/crates/bothr/src/routes.rs` |

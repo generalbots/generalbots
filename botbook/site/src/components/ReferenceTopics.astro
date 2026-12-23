@@ -1,8 +1,8 @@
 ---
-import { referenceUrl, topics, type Topic } from "../lib/reference";
+import { referenceUrl, topics } from "../lib/reference";
 
 interface Props {
-  current?: Topic;
+  current?: (typeof topics)[number];
 }
 const { current } = Astro.props;
 ---

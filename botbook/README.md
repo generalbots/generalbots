@@ -2,7 +2,7 @@
 
 <p align="center"><img src="../logo.svg" alt="General Bots" width="200"></p>
 
-**Version:** 7.2.1  
+**Version:** 7.2.2
 **Purpose:** Comprehensive documentation for General Bots (mdBook format)
 
 ---
@@ -292,7 +292,7 @@ Use WhatsApp-style HTML format for bot interactions:
 - All documentation MUST match actual source code
 - Extract real keywords from botserver/src/basic/keywords/
 - Use actual examples from botserver/templates/
-- Version numbers must be 7.2.1
+- Use the product version from `[workspace.package]` in the root `Cargo.toml`
 - No placeholder content - only verified features
 ```
 
@@ -386,7 +386,7 @@ We welcome contributions! See our [Contributing Guidelines](https://github.com/g
 - **Keywords** - NEVER use underscores - always spaces
 - **NO ASCII art** - Use SVG diagrams only
 - **Official icons** - Use icons from botui/ui/suite/assets/icons/
-- **Version 7.2.1** - Always reference 7.2.1
+- **Version** - Match the root Cargo manifest
 - **GIT WORKFLOW** - ALWAYS push to ALL repositories (github, alm)
 
 ---

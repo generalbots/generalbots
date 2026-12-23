@@ -287,7 +287,7 @@ Indexes: `idx_ip_rotations_org(org_id, is_active)`
 
 ### marketing_campaigns
 
-- Domain: `people` · Feature gate: `#[cfg(feature = "people")]` · Migration: `6.5.47-campaign-worker`
+- Domain: `people` · Feature gate: `#[cfg(feature = "people")]` · Migration: `6.10.18-marketing-campaign-email-eml`
 - Rust source: `botschema/src/people/people_skills_tables.rs`
 
 | Column | SQL type | Null | Default | Key | References |
@@ -313,6 +313,7 @@ Indexes: `idx_ip_rotations_org(org_id, is_active)`
 | stop_requested | BOOLEAN | yes | false | — | — |
 | started_at | timestamptz | yes | — | — | — |
 | completed_at | timestamptz | yes | — | — | — |
+| email_eml | TEXT | yes | — | — | — |
 
 Drift: not found in migrations: `campaign_type`, `ends_at`, `starts_at`; in migrations only: `channel`, `scheduled_at`
 

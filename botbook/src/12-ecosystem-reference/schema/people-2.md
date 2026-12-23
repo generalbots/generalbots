@@ -26,7 +26,7 @@ Part of the [generated database reference](./index.md).
 
 ### marketing_recipients
 
-- Domain: `people` · Feature gate: `#[cfg(feature = "people")]` · Migration: `6.5.48-marketing-recipients-reconcile`
+- Domain: `people` · Feature gate: `#[cfg(feature = "people")]` · Migration: `6.10.17-marketing-recipients-contact-fk`
 - Rust source: `botschema/src/people/people_skills_tables.rs`
 
 | Column | SQL type | Null | Default | Key | References |

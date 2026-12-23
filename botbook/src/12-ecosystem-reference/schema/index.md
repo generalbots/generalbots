@@ -10,7 +10,7 @@ This reference is generated from `botschema/src/**` (`table!`, `joinable!`) and
 python3 scripts/gen_schema_reference.py
 ```
 
-Tables: **391** · columns: **4783** · domains: **44** · join edges: **204** · `allow_tables_to_appear_in_same_query!` groups: **20**
+Tables: **393** · columns: **4809** · domains: **44** · join edges: **204** · `allow_tables_to_appear_in_same_query!` groups: **20**
 
 ## Domains
 
@@ -27,7 +27,7 @@ Tables: **391** · columns: **4783** · domains: **44** · join edges: **204** �
 | `calendar` | 5 | [calendar](./calendar.md) |
 | `canvas` | 5 | [canvas](./canvas.md) |
 | `channels` | 2 | [channels](./channels.md) |
-| `cloud` | 18 | [cloud-2](./cloud-2.md) · [cloud](./cloud.md) |
+| `cloud` | 19 | [cloud-2](./cloud-2.md) · [cloud](./cloud.md) |
 | `commercial` | 11 | [commercial](./commercial.md) |
 | `compliance` | 18 | [compliance-2](./compliance-2.md) · [compliance](./compliance.md) |
 | `consent` | 2 | [consent](./consent.md) |
@@ -35,7 +35,7 @@ Tables: **391** · columns: **4783** · domains: **44** · join edges: **204** �
 | `dashboards` | 5 | [dashboards](./dashboards.md) |
 | `database_manager` | 2 | [database_manager](./database_manager.md) |
 | `desktop` | 2 | [desktop](./desktop.md) |
-| `drive` | 4 | [drive](./drive.md) |
+| `drive` | 5 | [drive](./drive.md) |
 | `email_integration` | 6 | [email_integration](./email_integration.md) |
 | `goals` | 15 | [goals-2](./goals-2.md) · [goals](./goals.md) |
 | `integrations` | 7 | [integrations](./integrations.md) |
@@ -74,7 +74,7 @@ Tables: **391** · columns: **4783** · domains: **44** · join edges: **204** �
 | `#[cfg(feature = "calendar")]` | 5 |
 | `#[cfg(feature = "canvas")]` | 5 |
 | `#[cfg(feature = "channels")]` | 2 |
-| `#[cfg(feature = "cloud")]` | 33 |
+| `#[cfg(feature = "cloud")]` | 35 |
 | `#[cfg(feature = "compliance")]` | 18 |
 | `#[cfg(feature = "consent")]` | 2 |
 | `#[cfg(feature = "dashboards")]` | 5 |

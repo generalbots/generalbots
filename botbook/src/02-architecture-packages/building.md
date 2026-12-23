@@ -798,7 +798,7 @@ After building, verify the binary works:
 ./target/release/botserver --version
 ```
 
-Expected output: `botserver 7.2.1` or similar.
+Expected output: `botserver 7.2.2` or similar.
 
 ## Development Builds
 
@@ -1016,7 +1016,7 @@ Verify installation:
 botserver --version
 ```
 
-Expected output: `botserver 7.2.1` or similar.
+Expected output: `botserver 7.2.2` or similar.
 
 ## Quick Reference
 

@@ -6,18 +6,18 @@ import { reference } from "./reference";
 // The ledger records exclusive ownership. A reader can also need a page owned
 // by another edition, or a generated table (which has no narrative owner).
 const guides = new Map(books.flatMap(({ id }) =>
-  flatPagesFor(id).map(page => [`${id}/${page.pageSlug}`, page] as const)));
+  flatPagesFor(id).map(page => [`${id}/${page.pageSlug}`, page])));
 const byGuide = new Map();
 const byReference = new Map();
 
-function connect(key: string, slug: string) {
+function connect(key, slug) {
   const guide = guides.get(key);
   if (!guide) throw new Error(`Unpublished BotBook guide: ${key}`);
   const { page } = reference(slug);
   if (!byGuide.has(key)) byGuide.set(key, new Set());
   if (!byReference.has(slug)) byReference.set(slug, new Set());
-  byGuide.get(key)!.add(page);
-  byReference.get(slug)!.add(guide);
+  byGuide.get(key).add(page);
+  byReference.get(slug).add(guide);
 }
 
 const api = "08-rest-api-tools/generated";
@@ -32,6 +32,7 @@ const runbooks = `${config}/operations/index`;
 
 // Lead with lookup tables on the pages that teach readers to use them.
 const highlights = {
+  "dev/00-start-here/source-map": ["02-architecture-packages/crates", "12-ecosystem-reference/unit-coverage"],
   "dev/12-reference/rest-api": [`${api}/index`, `${api}/api-chat`, network],
   "dev/12-reference/websocket": [`${api}/api-ws`, "07-user-interface/ws-protocol"],
   "dev/12-reference/basic": [`${basic}/index`, `${basic}/grammar-summary`, `${basic}/dialog`],
@@ -115,10 +116,10 @@ for (const key of guides.keys()) {
   if (match) connect(key, match[1]);
 }
 
-export function referencesFor(key: string) {
+export function referencesFor(key) {
   return Array.from(byGuide.get(key) ?? []);
 }
 
-export function guidesFor(slug: string) {
+export function guidesFor(slug) {
   return Array.from(byReference.get(slug) ?? []);
 }

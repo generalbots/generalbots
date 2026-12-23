@@ -261,7 +261,7 @@ Every service exposes `/health`:
 ```json
 {
   "status": "healthy",
-  "version": "7.2.1",
+  "version": "7.2.2",
   "checks": {
     "database": {"status": "ok", "latency_ms": 5},
     "cache": {"status": "ok", "latency_ms": 2},

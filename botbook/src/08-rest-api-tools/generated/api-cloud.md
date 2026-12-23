@@ -2,7 +2,7 @@
 
 # API / cloud
 
-69 routes in the `cloud` family. `Inventory` says whether the route is also listed in the API command catalog; `Registered in` is the file that mounts it.
+165 routes in the `cloud` family. `Inventory` says whether the route is also listed in the API command catalog; `Registered in` is the file that mounts it.
 
 Base URL: `http://localhost:8080` — see
 [Network Contract](../../02-architecture-packages/network-contract.md).
@@ -19,15 +19,60 @@ Base URL: `http://localhost:8080` — see
 | PUT | `/api/cloud/admin/auth-providers/:param/secret` | schema not modeled | no | `botserver/crates/botcloud/src/api/mod.rs` |
 | POST | `/api/cloud/admin/auth-providers/:param/secret/rotate` | schema not modeled | no | `botserver/crates/botcloud/src/api/mod.rs` |
 | POST | `/api/cloud/admin/auth-providers/:param/test` | schema not modeled | no | `botserver/crates/botcloud/src/api/mod.rs` |
+| GET | `/api/cloud/admin/installations/:param/feature-switch` | schema not modeled | no | `botserver/crates/botcloud/src/api/mod.rs` |
+| PUT | `/api/cloud/admin/installations/:param/feature-switch` | schema not modeled | no | `botserver/crates/botcloud/src/api/mod.rs` |
+| GET | `/api/cloud/admin/installations/:param/ownership-summary` | schema not modeled | no | `botserver/crates/botcloud/src/api/mod.rs` |
+| POST | `/api/cloud/admin/installations/:param/reconciliation/apply` | schema not modeled | no | `botserver/crates/botcloud/src/api/mod.rs` |
+| POST | `/api/cloud/admin/installations/:param/reconciliation/dry-run` | schema not modeled | no | `botserver/crates/botcloud/src/api/mod.rs` |
+| POST | `/api/cloud/admin/installations/:param/reconciliation/quarantine/:param/resolve` | schema not modeled | no | `botserver/crates/botcloud/src/api/mod.rs` |
+| GET | `/api/cloud/admin/installations/:param/review-queue` | schema not modeled | no | `botserver/crates/botcloud/src/api/mod.rs` |
+| GET | `/api/cloud/admin/saas-providers` | schema not modeled | no | `botserver/crates/botcloud/src/api/mod.rs` |
+| POST | `/api/cloud/admin/saas-providers` | schema not modeled | no | `botserver/crates/botcloud/src/api/mod.rs` |
+| GET | `/api/cloud/admin/saas-providers/:param` | schema not modeled | no | `botserver/crates/botcloud/src/api/mod.rs` |
+| PUT | `/api/cloud/admin/saas-providers/:param` | schema not modeled | no | `botserver/crates/botcloud/src/api/mod.rs` |
+| POST | `/api/cloud/admin/saas-providers/:param/domains` | schema not modeled | no | `botserver/crates/botcloud/src/api/mod.rs` |
+| POST | `/api/cloud/admin/saas-providers/:param/grants` | schema not modeled | no | `botserver/crates/botcloud/src/api/mod.rs` |
+| DELETE | `/api/cloud/admin/saas-providers/:param/grants/:param` | schema not modeled | no | `botserver/crates/botcloud/src/api/mod.rs` |
+| GET | `/api/cloud/admin/saas-providers/:param/impact` | schema not modeled | no | `botserver/crates/botcloud/src/api/mod.rs` |
+| POST | `/api/cloud/admin/saas-providers/:param/transfer` | schema not modeled | no | `botserver/crates/botcloud/src/api/mod.rs` |
+| GET | `/api/cloud/admin/saas-providers/eligible-organizations` | schema not modeled | no | `botserver/crates/botcloud/src/api/mod.rs` |
+| GET | `/api/cloud/admin/saas-providers/search` | schema not modeled | no | `botserver/crates/botcloud/src/api/mod.rs` |
 | GET | `/api/cloud/admin/server-capacity` | registered in crates/botcloud/src/api.rs | yes | `botserver/crates/botcloud/src/api/mod.rs` |
+| POST | `/api/cloud/ai/adjustments` | schema not modeled | no | `botserver/crates/botcloud/src/api/mod.rs` |
+| GET | `/api/cloud/ai/offers` | schema not modeled | no | `botserver/crates/botcloud/src/api/mod.rs` |
+| POST | `/api/cloud/ai/offers` | schema not modeled | no | `botserver/crates/botcloud/src/api/mod.rs` |
+| POST | `/api/cloud/ai/packs` | schema not modeled | no | `botserver/crates/botcloud/src/api/mod.rs` |
+| GET | `/api/cloud/ai/provider/usage` | schema not modeled | no | `botserver/crates/botcloud/src/api/mod.rs` |
+| POST | `/api/cloud/ai/quotes` | schema not modeled | no | `botserver/crates/botcloud/src/api/mod.rs` |
+| POST | `/api/cloud/ai/subscriptions` | schema not modeled | no | `botserver/crates/botcloud/src/api/mod.rs` |
+| POST | `/api/cloud/ai/subscriptions/:param/overage-consent` | schema not modeled | no | `botserver/crates/botcloud/src/api/mod.rs` |
+| GET | `/api/cloud/ai/subscriptions/:param/usage` | schema not modeled | no | `botserver/crates/botcloud/src/api/mod.rs` |
+| POST | `/api/cloud/ai/topups/verify` | schema not modeled | no | `botserver/crates/botcloud/src/api/mod.rs` |
+| POST | `/api/cloud/ai/usage/release` | schema not modeled | no | `botserver/crates/botcloud/src/api/mod.rs` |
+| POST | `/api/cloud/ai/usage/reserve` | schema not modeled | no | `botserver/crates/botcloud/src/api/mod.rs` |
+| POST | `/api/cloud/ai/usage/settle` | schema not modeled | no | `botserver/crates/botcloud/src/api/mod.rs` |
 | POST | `/api/cloud/appstore/purchase` | registered in crates/botcloud/src/api.rs | yes | `botserver/crates/botcloud/src/api/mod.rs` |
 | POST | `/api/cloud/auth/login` | registered in crates/botcloud/src/api.rs | yes | `botserver/crates/botcloud/src/api/mod.rs` |
 | GET | `/api/cloud/auth/providers` | schema not modeled | no | `botserver/crates/botcloud/src/api/mod.rs` |
 | POST | `/api/cloud/auth/signup` | registered in crates/botcloud/src/api.rs | yes | `botserver/crates/botcloud/src/api/mod.rs` |
 | GET | `/api/cloud/billing-portal` | registered in crates/botcloud/src/api.rs | yes | `botserver/crates/botcloud/src/api/mod.rs` |
 | GET | `/api/cloud/bots` | registered in crates/botcloud/src/api.rs | yes | `botserver/crates/botcloud/src/api/mod.rs` |
+| POST | `/api/cloud/bots` | schema not modeled | no | `botserver/crates/botcloud/src/api/mod.rs` |
+| GET | `/api/cloud/bots/create-context` | schema not modeled | no | `botserver/crates/botcloud/src/api/mod.rs` |
+| GET | `/api/cloud/bots/creations` | schema not modeled | no | `botserver/crates/botcloud/src/api/mod.rs` |
+| GET | `/api/cloud/bots/creations/:param` | schema not modeled | no | `botserver/crates/botcloud/src/api/mod.rs` |
 | POST | `/api/cloud/checkout` | registered in crates/botcloud/src/api.rs | yes | `botserver/crates/botcloud/src/api/mod.rs` |
 | GET | `/api/cloud/checkout/success` | registered in crates/botcloud/src/api.rs | yes | `botserver/crates/botcloud/src/api/mod.rs` |
+| GET | `/api/cloud/commercial/records/:param` | schema not modeled | no | `botserver/crates/botcloud/src/api/mod.rs` |
+| POST | `/api/cloud/commercial/records/:param/bulk-archive` | schema not modeled | no | `botserver/crates/botcloud/src/api/mod.rs` |
+| GET | `/api/cloud/commercial/records/:param/count` | schema not modeled | no | `botserver/crates/botcloud/src/api/mod.rs` |
+| GET | `/api/cloud/commercial/records/:param/detail/:param` | schema not modeled | no | `botserver/crates/botcloud/src/api/mod.rs` |
+| POST | `/api/cloud/commercial/records/:param/events` | schema not modeled | no | `botserver/crates/botcloud/src/api/mod.rs` |
+| GET | `/api/cloud/commercial/records/:param/export` | schema not modeled | no | `botserver/crates/botcloud/src/api/mod.rs` |
+| POST | `/api/cloud/commercial/records/:param/jobs` | schema not modeled | no | `botserver/crates/botcloud/src/api/mod.rs` |
+| POST | `/api/cloud/commercial/records/:param/mutate/:param` | schema not modeled | no | `botserver/crates/botcloud/src/api/mod.rs` |
+| POST | `/api/cloud/commercial/records/:param/notifications` | schema not modeled | no | `botserver/crates/botcloud/src/api/mod.rs` |
+| GET | `/api/cloud/commercial/records/:param/search` | schema not modeled | no | `botserver/crates/botcloud/src/api/mod.rs` |
 | GET | `/api/cloud/domains` | registered in crates/botcloud/src/api.rs | yes | `botserver/crates/botcloud/src/api/mod.rs` |
 | POST | `/api/cloud/domains` | schema not modeled | no | `botserver/crates/botcloud/src/api/mod.rs` |
 | DELETE | `/api/cloud/domains/:param` | schema not modeled | no | `botserver/crates/botcloud/src/api/mod.rs` |
@@ -45,10 +90,23 @@ Base URL: `http://localhost:8080` — see
 | POST | `/api/cloud/organizations/:param/branches` | schema not modeled | no | `botserver/crates/botcloud/src/api/mod.rs` |
 | DELETE | `/api/cloud/organizations/:param/branches/:param` | schema not modeled | no | `botserver/crates/botcloud/src/api/mod.rs` |
 | PUT | `/api/cloud/organizations/:param/branches/:param` | registered in crates/botcloud/src/api.rs | yes | `botserver/crates/botcloud/src/api/mod.rs` |
+| GET | `/api/cloud/organizations/:param/private-cloud/deployments` | schema not modeled | no | `botserver/crates/botcloud/src/api/mod.rs` |
+| POST | `/api/cloud/organizations/:param/private-cloud/deployments` | schema not modeled | no | `botserver/crates/botcloud/src/api/mod.rs` |
+| GET | `/api/cloud/organizations/:param/private-cloud/deployments/:param` | schema not modeled | no | `botserver/crates/botcloud/src/api/mod.rs` |
+| POST | `/api/cloud/organizations/:param/private-cloud/deployments/:param/transition` | schema not modeled | no | `botserver/crates/botcloud/src/api/mod.rs` |
+| GET | `/api/cloud/organizations/:param/private-cloud/quote-requests` | schema not modeled | no | `botserver/crates/botcloud/src/api/mod.rs` |
+| POST | `/api/cloud/organizations/:param/private-cloud/quote-requests` | schema not modeled | no | `botserver/crates/botcloud/src/api/mod.rs` |
+| GET | `/api/cloud/organizations/:param/private-cloud/quote-requests/:param` | schema not modeled | no | `botserver/crates/botcloud/src/api/mod.rs` |
+| POST | `/api/cloud/organizations/:param/private-cloud/quote-requests/:param/transition` | schema not modeled | no | `botserver/crates/botcloud/src/api/mod.rs` |
 | GET | `/api/cloud/organizations/:param/workspaces` | registered in crates/botcloud/src/api.rs | yes | `botserver/crates/botcloud/src/api/mod.rs` |
 | POST | `/api/cloud/organizations/:param/workspaces` | schema not modeled | no | `botserver/crates/botcloud/src/api/mod.rs` |
 | DELETE | `/api/cloud/organizations/:param/workspaces/:param` | schema not modeled | no | `botserver/crates/botcloud/src/api/mod.rs` |
 | PUT | `/api/cloud/organizations/:param/workspaces/:param` | registered in crates/botcloud/src/api.rs | yes | `botserver/crates/botcloud/src/api/mod.rs` |
+| GET | `/api/cloud/organizations/:param/workspaces/:param/migrations` | schema not modeled | no | `botserver/crates/botcloud/src/api/mod.rs` |
+| POST | `/api/cloud/organizations/:param/workspaces/:param/migrations` | schema not modeled | no | `botserver/crates/botcloud/src/api/mod.rs` |
+| GET | `/api/cloud/organizations/:param/workspaces/:param/migrations/:param` | schema not modeled | no | `botserver/crates/botcloud/src/api/mod.rs` |
+| POST | `/api/cloud/organizations/:param/workspaces/:param/migrations/:param/action` | schema not modeled | no | `botserver/crates/botcloud/src/api/mod.rs` |
+| GET | `/api/cloud/organizations/:param/workspaces/:param/migrations/:param/audit` | schema not modeled | no | `botserver/crates/botcloud/src/api/mod.rs` |
 | GET | `/api/cloud/organizations/:param/workspaces/:param/resources` | registered in crates/botcloud/src/api.rs | yes | `botserver/crates/botcloud/src/api/mod.rs` |
 | POST | `/api/cloud/organizations/:param/workspaces/:param/resources` | schema not modeled | no | `botserver/crates/botcloud/src/api/mod.rs` |
 | DELETE | `/api/cloud/organizations/:param/workspaces/:param/resources/:param` | registered in crates/botcloud/src/api.rs | yes | `botserver/crates/botcloud/src/api/mod.rs` |
@@ -65,11 +123,39 @@ Base URL: `http://localhost:8080` — see
 | GET | `/api/cloud/profile` | registered in crates/botcloud/src/api.rs | yes | `botserver/crates/botcloud/src/api/mod.rs` |
 | POST | `/api/cloud/profile` | schema not modeled | no | `botserver/crates/botcloud/src/api/mod.rs` |
 | PUT | `/api/cloud/profile` | schema not modeled | no | `botserver/crates/botcloud/src/api/mod.rs` |
+| GET | `/api/cloud/provider/offers` | schema not modeled | no | `botserver/crates/botcloud/src/api/mod.rs` |
+| POST | `/api/cloud/provider/offers` | schema not modeled | no | `botserver/crates/botcloud/src/api/mod.rs` |
+| PUT | `/api/cloud/provider/offers/:param` | schema not modeled | no | `botserver/crates/botcloud/src/api/mod.rs` |
+| POST | `/api/cloud/provider/offers/:param/publish` | schema not modeled | no | `botserver/crates/botcloud/src/api/mod.rs` |
+| GET | `/api/cloud/provider/workspaces` | schema not modeled | no | `botserver/crates/botcloud/src/provider_workspace/routes.rs` |
+| GET | `/api/cloud/provider/workspaces/:param/billing/invoices` | schema not modeled | no | `botserver/crates/botcloud/src/provider_workspace/routes.rs` |
+| GET | `/api/cloud/provider/workspaces/:param/billing/quotes` | schema not modeled | no | `botserver/crates/botcloud/src/provider_workspace/routes.rs` |
+| GET | `/api/cloud/provider/workspaces/:param/customers` | schema not modeled | no | `botserver/crates/botcloud/src/provider_workspace/routes.rs` |
+| GET | `/api/cloud/provider/workspaces/:param/customers/:param` | schema not modeled | no | `botserver/crates/botcloud/src/provider_workspace/routes.rs` |
+| POST | `/api/cloud/provider/workspaces/:param/customers/:param/retry` | schema not modeled | no | `botserver/crates/botcloud/src/provider_workspace/routes.rs` |
+| GET | `/api/cloud/provider/workspaces/:param/customers/:param/timeline` | schema not modeled | no | `botserver/crates/botcloud/src/provider_workspace/routes.rs` |
+| POST | `/api/cloud/provider/workspaces/:param/financial-actions` | schema not modeled | no | `botserver/crates/botcloud/src/provider_workspace/routes.rs` |
+| GET | `/api/cloud/provider/workspaces/:param/grants` | schema not modeled | no | `botserver/crates/botcloud/src/provider_workspace/routes.rs` |
+| POST | `/api/cloud/provider/workspaces/:param/grants` | schema not modeled | no | `botserver/crates/botcloud/src/provider_workspace/routes.rs` |
+| POST | `/api/cloud/provider/workspaces/:param/grants/:param/revoke` | schema not modeled | no | `botserver/crates/botcloud/src/provider_workspace/routes.rs` |
+| GET | `/api/cloud/provider/workspaces/:param/handoff` | schema not modeled | no | `botserver/crates/botcloud/src/provider_workspace/routes.rs` |
+| GET | `/api/cloud/provider/workspaces/:param/offers` | schema not modeled | no | `botserver/crates/botcloud/src/provider_workspace/routes.rs` |
+| POST | `/api/cloud/provider/workspaces/:param/offers` | schema not modeled | no | `botserver/crates/botcloud/src/provider_workspace/routes.rs` |
+| GET | `/api/cloud/provider/workspaces/:param/onboarding` | schema not modeled | no | `botserver/crates/botcloud/src/provider_workspace/routes.rs` |
+| GET | `/api/cloud/provider/workspaces/:param/overview` | schema not modeled | no | `botserver/crates/botcloud/src/provider_workspace/routes.rs` |
+| GET | `/api/cloud/provider/workspaces/:param/products` | schema not modeled | no | `botserver/crates/botcloud/src/provider_workspace/routes.rs` |
+| POST | `/api/cloud/provider/workspaces/:param/quotes` | schema not modeled | no | `botserver/crates/botcloud/src/provider_workspace/routes.rs` |
+| POST | `/api/cloud/provider/workspaces/:param/quotes/:param/accept` | schema not modeled | no | `botserver/crates/botcloud/src/provider_workspace/routes.rs` |
+| POST | `/api/cloud/provider/workspaces/:param/quotes/:param/decline` | schema not modeled | no | `botserver/crates/botcloud/src/provider_workspace/routes.rs` |
+| POST | `/api/cloud/quotes` | schema not modeled | no | `botserver/crates/botcloud/src/api/mod.rs` |
+| GET | `/api/cloud/quotes/:param` | schema not modeled | no | `botserver/crates/botcloud/src/api/mod.rs` |
+| POST | `/api/cloud/quotes/:param/confirm` | schema not modeled | no | `botserver/crates/botcloud/src/api/mod.rs` |
 | GET | `/api/cloud/services` | registered in crates/botcloud/src/api.rs | yes | `botserver/crates/botcloud/src/api/mod.rs` |
 | POST | `/api/cloud/services/:param/cancel` | registered in crates/botcloud/src/api.rs | yes | `botserver/crates/botcloud/src/api/mod.rs` |
 | GET | `/api/cloud/store` | registered in crates/botcloud/src/api.rs | yes | `botserver/crates/botcloud/src/api/mod.rs` |
 | POST | `/api/cloud/store/purchase` | registered in crates/botcloud/src/api.rs | yes | `botserver/crates/botcloud/src/api/mod.rs` |
 | POST | `/api/cloud/tenant/settings/byok` | registered in crates/botcloud/src/api.rs | yes | `botserver/crates/botcloud/src/api/mod.rs` |
+| GET | `/api/cloud/tenant/settings/llm-status` | schema not modeled | no | `botserver/crates/botcloud/src/api/mod.rs` |
 | GET | `/api/cloud/tenant/settings/oauth/:param/start` | schema not modeled | no | `botserver/crates/botcloud/src/api/mod.rs` |
 | GET | `/api/cloud/tenant/settings/oauth/google/callback` | schema not modeled | no | `botserver/crates/botcloud/src/api/mod.rs` |
 | POST | `/api/cloud/topup` | registered in crates/botcloud/src/api.rs | yes | `botserver/crates/botcloud/src/api/mod.rs` |
@@ -77,6 +163,16 @@ Base URL: `http://localhost:8080` — see
 | POST | `/api/cloud/vouchers` | registered in crates/botcloud/src/api.rs | yes | `botserver/crates/botcloud/src/api/mod.rs` |
 | GET | `/api/cloud/vouchers/my` | registered in crates/botcloud/src/api.rs | yes | `botserver/crates/botcloud/src/api/mod.rs` |
 | POST | `/api/cloud/vouchers/redeem` | registered in crates/botcloud/src/api.rs | yes | `botserver/crates/botcloud/src/api/mod.rs` |
+| GET | `/cloud/partials/admin/ownership-summary` | schema not modeled | no | `botserver/crates/botcloud/src/cloud_ui.rs` |
+| POST | `/cloud/partials/bots/create` | schema not modeled | no | `botserver/crates/botcloud/src/cloud_ui.rs` |
+| GET | `/cloud/partials/bots/new` | schema not modeled | no | `botserver/crates/botcloud/src/cloud_ui.rs` |
+| GET | `/cloud/partials/bots/status/:param` | schema not modeled | no | `botserver/crates/botcloud/src/cloud_ui.rs` |
+| GET | `/cloud/partials/home/bots` | schema not modeled | no | `botserver/crates/botcloud/src/cloud_ui.rs` |
+| GET | `/cloud/partials/offers` | schema not modeled | no | `botserver/crates/botcloud/src/cloud_ui.rs` |
+| GET | `/cloud/partials/public/offers` | schema not modeled | no | `botserver/crates/botcloud/src/cloud_ui.rs` |
+| GET | `/cloud/partials/public/templates` | schema not modeled | no | `botserver/crates/botcloud/src/cloud_ui.rs` |
 | GET | `/cloud/partials/sidebar.html` | registered in crates/botcloud/src/cloud_ui.rs | yes | `botserver/crates/botcloud/src/cloud_ui.rs` |
+| GET | `/cloud/partials/signup/status` | schema not modeled | no | `botserver/crates/botcloud/src/cloud_ui.rs` |
+| GET | `/cloud/partials/templates` | schema not modeled | no | `botserver/crates/botcloud/src/cloud_ui.rs` |
 
 [All families](./README.md)
