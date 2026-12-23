@@ -79,3 +79,26 @@ Drift: in migrations only: `bot_id`
 | granted_by | UUID | yes | — | — | — |
 | created_at | TIMESTAMPTZ | no | NOW() | — | — |
 | expires_at | TIMESTAMPTZ | yes | — | — | — |
+
+### storage_quotas
+
+- Domain: `drive` · Feature gate: `#[cfg(feature = "cloud")]` · Migration: `6.10.19-drive-storage-quotas`
+- Rust source: `botschema/src/drive.rs`
+
+| Column | SQL type | Null | Default | Key | References |
+|---|---|---|---|---|---|
+| id | UUID | no | gen_random_uuid() | PK | — |
+| user_id | UUID | yes | — | FK | users.id |
+| bot_id | UUID | yes | — | FK | bots.id |
+| quota_bytes | BIGINT | no | 5368709120 | — | — |
+| used_bytes | BIGINT | no | 0 | — | — |
+| warning_threshold_percent | INTEGER | yes | 90 | — | — |
+| last_calculated_at | TIMESTAMPTZ | yes | NOW() | — | — |
+| org_id | UUID | yes | — | FK | organizations.org_id |
+| branch_id | UUID | yes | — | FK | branches.id |
+| plan_id | VARCHAR(64) | yes | — | — | — |
+| unlimited | BOOLEAN | no | FALSE | — | — |
+| reserved_bytes | BIGINT | no | 0 | — | — |
+| updated_at | TIMESTAMPTZ | no | NOW() | — | — |
+
+Indexes: `uq_storage_quotas_org(org_id)`

@@ -1,6 +1,6 @@
 # botbook Development Guide
 
-**Version:** 7.2.1
+**Version:** 7.2.2
 **Purpose:** Documentation for General Bots (mdBook)
 
 ---
@@ -82,7 +82,7 @@ botbook/
 - All documentation MUST match actual source code
 - Extract real keywords from botserver/src/basic/keywords/
 - Use actual examples from botserver/templates/
-- Version numbers must be 7.2.1
+- Use the product version from `[workspace.package]` in the root `Cargo.toml`
 - No placeholder content - only verified features
 ```
 
@@ -290,7 +290,7 @@ After testing each tool, document:
 - **Clarity** - Accessible to BASIC enthusiasts
 - **Keywords** - NEVER use underscores - always spaces
 - **NO ASCII art** - Use SVG diagrams only
-- **Version 7.2.1** - Always reference 7.2.1
+- **Version** - Match the root Cargo manifest
 - **GIT WORKFLOW** - ALWAYS push to ALL repositories (github, alm)
 - **TESTING** - Test tools ONE BY ONE, fix ALL errors before moving to next tool
 - **NO STOP** - DO NOT STOP testing until ALL tools have ZERO errors - fix immediately and re-test

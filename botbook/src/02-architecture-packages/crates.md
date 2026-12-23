@@ -1,81 +1,33 @@
 # Module Structure 🟡 BETA
 
-`botserver` is **not** a single crate. The repository is a Cargo workspace with
-**123 members**, version **7.2.1** (`[workspace.package] version` in the root
-`Cargo.toml`). Two vendored office-document crates (`3rdparty/docx-rs`,
-`3rdparty/umya-spreadsheet`) are explicitly excluded from the workspace.
-
-Everything on this page is derived from the manifests and the source tree:
-
-```bash
-python3 - <<'PY'
-import re
-t = open("Cargo.toml", encoding="utf-8").read()
-i = t.index("\nmembers = [") + 1
-j = t.index("[", i)
-depth = 0
-for k in range(j, len(t)):
-    if t[k] == "[": depth += 1
-    elif t[k] == "]":
-        depth -= 1
-        if depth == 0:
-            print(len(re.findall(r'"([^"]+)"', t[j:k])))
-            break
-PY
-```
+The root `Cargo.toml` declares **142 members** for General Bots **7.2.2**.
+The [unit test inventory](../12-ecosystem-reference/unit-coverage.md) lists
+each package's targets and test modules.
 
 ## Workspace layout
 
-| Group | Members | Location |
+| Location | Members | Contents |
 |---|---:|---|
-| Application crates | 6 | `botserver`, `botui`, `botlib`, `botschema`, `bottest`, `botapp` |
-| Feature crates | 117 | `botserver/crates/*` |
-| Vendored, excluded | 2 | `3rdparty/docx-rs`, `3rdparty/umya-spreadsheet` |
+| Repository root | 6 | `botserver`, `botui`, `botlib`, `botschema`, `bottest`, `botapp` |
+| `botserver/crates/` | 136 | Services, role binaries, feature crates and libraries |
 
-`[workspace] default-members` is `botserver`, `botui`, `botlib`, `botschema` —
-a bare `cargo build` at the root builds those four, not the 117 feature crates.
+The workspace excludes `botdevice` and three vendored packages under
+`3rdparty/` (`docx-rs`, `umya-spreadsheet` and `pdf-extract`).
+At the workspace root, `cargo build` selects the 14 packages in
+`default-members`. Use `-p` to select a package explicitly.
 
-| Member | Kind | Responsibility |
+## Server targets
+
+| Target | Source | Purpose |
 |---|---|---|
-| `botserver` | binary crate | HTTP/WS server, bootstrap, route mounting, BASIC host |
-| `botui` | binary crate | static front ends for suite (3000), cloud (4000), login (5000) |
-| `botlib` | library | shared models, `MessageType`, i18n, database helpers |
-| `botschema` | library | the single home of every Diesel `table!` macro |
-| `bottest` | test crate | cross-crate integration suites |
-| `botapp` | binary (Tauri 2) | desktop shell that supervises the botserver sidecar |
-
-## botserver has no library target
-
-`botserver/Cargo.toml` declares no `[lib]` and no `[[bin]]`; the binary is the
-default `src/main.rs`. There is **no `src/lib.rs`**, so nothing is "exported for
-external use". Consequences:
-
-- `cargo test -p botserver` fails with *"no library targets found"*; unit tests
-  build with `cargo test -p botserver --bin botserver`.
-- Other crates cannot `use botserver::...`; they depend on `botcore`,
-  `botbasic_*`, `botsecurity*` and the other libraries instead.
-
-`src/main.rs` declares two unconditional modules and re-exports the bootstrap
-surface:
-
-```rust
-pub mod main_module;
-pub mod session_pool;
-pub use main_module::{BootstrapProgress, health_check, health_check_simple,
-                      receive_client_errors};
-```
-
-`soon_features.rs` still exists in the tree but is **not** declared in the
-module tree (`grep` finds no `mod soon_features` and no consumer), so it is
-never compiled — a retired, orphaned file (#2541).
-
-Every other top-level module is feature-gated (`#[cfg(feature = "…")]`), e.g.
-`analytics`, `billing`, `management` (`saas`), `vibe`, `basic` (`scripting`).
+| `botserver` | `botserver/src/main.rs` | Default executable. It can launch the local gateway and realtime pair or call `bothttp_runtime::run`. |
+| `bothttp_runtime` | `botserver/src/lib.rs` | Library containing the server runtime and feature-gated modules |
+| `botserver-tools` | `scripts/botcheck/src/bin/botserver-tools.rs` | VM approval tools, enabled by the `agent-vm` feature |
 
 ## Request flow
 
 ```
-src/main.rs
+src/lib.rs (bothttp_runtime)
   └── main_module::init            bootstrap: config → Vault → DB pool → cache
         └── main_module::server    Axum router, middleware, auth + rate limits
               ├── main_module/routes/*        hand-written route modules
@@ -100,7 +52,7 @@ src/main.rs
 
 ## Feature crates
 
-`botserver/Cargo.toml` defines the bundles; each one pulls a feature crate:
+`botserver/Cargo.toml` defines these feature bundles.
 
 | Bundle | Expands to |
 |---|---|
@@ -109,20 +61,21 @@ src/main.rs
 | `lightweight` | `chat`, `tasks`, `people` |
 | `full` | `chat`, `people`, `mail`, `tasks`, `calendar`, `drive`, `docs`, `llm`, `cache`, `compliance`, `tax` |
 | `chat-drive` | `chat`, `drive`, `agent-vm` and the office workbench |
-| `desktop-local` | `chat`, `drive`, `security`, `directory`, `llm`, `vectordb`, `settings`, `no-security`, `kb-extraction`, `botcore/desktop-local` |
+| `desktop-local` | `all-apps`, `embed-ui`, `mail`, `botcore/default`, `botcore/desktop-local`, `botdrive/desktop-local` |
 | `default` | `all-apps` + `botcore/default` |
 
 Bundles `core`, `standard` and `enterprise` do **not** exist — see
 `03-knowledge-ai/editions.md`.
 
-## Crate map (117 members)
+## Crate map
 
-Description column is the crate's own `description` in its `Cargo.toml`; `—`
-means the manifest carries none (do not assume a responsibility from the name).
+The table lists packages under `botserver/crates/` from the workspace
+manifest. A dash means the package omits `description` in its `Cargo.toml`.
 
-| Crate | Responsibility (from `Cargo.toml`) |
+| Crate | Description from the manifest |
 |---|---|
 | `botagent` | — |
+| `botagents` | General Bots agents/automation worker executable |
 | `botanalytics` | General Bots analytics, insights, OKR goals tracking, and reporting |
 | `botapi` | — |
 | `botattendance` | General Bots attendance module - queue, SLA, webhooks, LLM assist, keyword services |
@@ -134,7 +87,7 @@ means the manifest carries none (do not assume a responsibility from the name).
 | `botbasic_comms` | BASIC communication keywords - messaging, email, SMS, social, chat, webhooks, calendar |
 | `botbasic_compiler` | BASIC compiler - syntax transforms, goto logic, save conversion, tool parsing |
 | `botbasic_core` | BASIC language core keywords - arrays, math, validation, datetime, strings, control flow, hearing, procedures, errors |
-| `botbasic_data` | BASIC data keywords - database operations, tables, memory, KB, CRM, products |
+| `botbasic_data` | BASIC data keywords - database operations, tables, memory, KB, XRM, products |
 | `botbasic_system` | BASIC system keywords - bot management, file ops, scheduling, security, app server, face API |
 | `botbasic_types` | Shared types and runtime trait for BASIC keyword crates |
 | `botbilling` | General Bots billing, invoicing, quotas, and subscription management |
@@ -145,14 +98,18 @@ means the manifest carries none (do not assume a responsibility from the name).
 | `botcalendar` | — |
 | `botcanvas` | — |
 | `botchannelbindings` | General Bots channel bindings - per-bot default phone, WhatsApp and Telegram identities plus call logs |
-| `botchannels-core` | General Bots channels core: OAuth and media upload |
 | `botchannels` | General Bots social media channel integrations |
+| `botchannels-core` | General Bots channels core: OAuth and media upload |
 | `botclock` | Electronic time clock (Registro de Ponto Eletrônico) with Brazilian CLT rules in botbrazil. |
 | `botcloud` | General Bots SaaS - public checkout & subscriber dashboard using botbilling |
 | `botcompliance` | — |
 | `botconnectors` | Enterprise knowledge connectors - permissioned indexing, redaction and search backend over external chat, mail and drive sources. |
 | `botconsent` | General Bots per-app agent consent system - grants, pending prompts and audit for application action classes |
-| `botcontacts` | — |
+| `botcontracts` | Stable contracts shared by General Bots execution roles and applications |
+| `botcontracts-ai` | — |
+| `botcontracts-auth` | — |
+| `botcontracts-events` | — |
+| `botcontracts-storage` | — |
 | `botcore` | — |
 | `botcorebot` | — |
 | `botcoredirectory` | — |
@@ -174,12 +131,15 @@ means the manifest carries none (do not assume a responsibility from the name).
 | `boteval` | LLM response evaluation framework (datasets, contracts, runner, CI gate) |
 | `botevents` | General Bots run event contract: envelope, sequencer, validation and redaction |
 | `botfraud` | — |
+| `botgateway` | General Bots gateway role executable |
 | `botgit` | — |
 | `botgl` | — |
 | `bothandoff` | — |
 | `bothr` | — |
+| `botinference` | General Bots inference worker executable |
 | `botinstagram` | — |
 | `botintegrations` | — |
+| `botintegrationworker` | General Bots integrations worker executable |
 | `botinventory` | — |
 | `botitsm` | — |
 | `botkyc` | — |
@@ -188,6 +148,7 @@ means the manifest carries none (do not assume a responsibility from the name).
 | `botllm` | General Bots LLM provider implementations and core types |
 | `botlog` | Redacting log facade for sensitive identifiers |
 | `botm365` | Microsoft 365 integration: SharePoint connector, OAuth2 with Zitadel, Graph client. |
+| `botmail` | General Bots mail worker executable |
 | `botmaintenance` | General Bots system maintenance and cleanup |
 | `botmarketing` | General Bots marketing campaigns, email, WhatsApp, IP routing, warmup, and advisor |
 | `botmarketplace` | General Bots Skills Marketplace - public catalog, publish/install into bot Drive buckets, starter skills |
@@ -199,6 +160,7 @@ means the manifest carries none (do not assume a responsibility from the name).
 | `botmsteams` | — |
 | `botmultimodal` | General Bots multimodal AI client (image, video, audio, speech) |
 | `botnvidia` | General Bots NVIDIA GPU monitoring module |
+| `botoffice` | General Bots Office worker executable |
 | `botpaper` | — |
 | `botpeople` | — |
 | `botplan` | General Bots project planner (Gantt + Kanban) with real-time collaboration |
@@ -209,19 +171,24 @@ means the manifest carries none (do not assume a responsibility from the name).
 | `botproviders` | — |
 | `botpublic` | P2P payloads and public profile for General Bots — #1866 #1867 (in progress) |
 | `botqdrant` | General Bots Qdrant vector database client |
+| `botrealtime-role` | General Bots realtime role executable |
 | `botresearch` | Research module for General Bots - web search, knowledge base exploration, and deep research |
 | `botretail` | Retail management (Bling-style): products, stock, variations, price lists, POS, NFCe via botbrazil. |
+| `botroleengines` | Concrete application-engine adapters assembled by distributed role executables |
 | `botsales` | — |
 | `botsampledata` | Idempotent demo data seeding for a production-ready General Bots instance. |
+| `botscale` | Local and distributed coordination adapters for General Bots scale roles |
+| `botscale-pg` | PostgreSQL durable adapters for General Bots scale coordination |
+| `botscheduler` | General Bots scheduler/leases executable |
 | `botsearch` | General Bots full-text search service |
+| `botsecurity` | General Bots security infrastructure (facade crate) |
 | `botsecurity-auth` | General Bots auth: authentication, authorization, session management |
 | `botsecurity-core` | General Bots security core: guards, sanitizers, validators |
 | `botsecurity-crypto` | General Bots crypto: TLS, CA, encryption, certificates |
 | `botsecurity-protection` | General Bots protection: firewall, IDS, hardening automation |
-| `botsecurity` | General Bots security infrastructure (facade crate) |
 | `botsettings` | — |
-| `botsheet-core` | General Bots sheet core: types, formulas, state |
 | `botsheet` | — |
+| `botsheet-core` | General Bots sheet core: types, formulas, state |
 | `botslides` | — |
 | `botsocial` | — |
 | `botsources` | — |
@@ -234,22 +201,22 @@ means the manifest carries none (do not assume a responsibility from the name).
 | `bottimeseries` | General Bots time-series metrics service (InfluxDB-compatible) |
 | `botuifragments` | HTMX UI fragment routes for bot apps. |
 | `botvibe` | — |
+| `botvibe-control` | General Bots Vibe control-plane executable |
+| `botvibe-host` | General Bots Vibe host agent executable |
 | `botvideo` | — |
 | `botvision` | — |
 | `botweba` | General Bots web application builder |
 | `botwhatsapp` | — |
 | `botworkspaces` | — |
+| `botxrm` | — |
+| `botzip` | — |
 
 ## Build and test commands that work
 
 ```bash
-cargo build -p botserver                    # the server binary
-cargo build -p botserver --no-default-features --features minimal
-cargo test  -p botcore                      # any library crate
-cargo test  -p botserver --bin botserver    # binary-crate unit tests
-cargo test  -p bottest                      # cross-crate integration
-cargo check -p <crate>                      # syntax/type gate
+cargo build -p botserver --bin botserver
+cargo check -p botserver --lib
+cargo test -p botserver --lib
+cargo test -p botserver --bin botserver
+cargo test -p botcore --lib
 ```
-
-Never claim a workspace crate is a module of the `botserver` binary: a crate is
-reached through `dep:<crate>` in a feature and mounted by a host module.

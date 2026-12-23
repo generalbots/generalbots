@@ -46,7 +46,7 @@ function label(page) {
 
 for (const part of legacyNav.parts) {
   for (const [index, item] of part.pages.entries()) {
-    const topic = topics.find(({ pattern }) => pattern.test(item.pageSlug))!;
+    const topic = topics.find(({ pattern }) => pattern.test(item.pageSlug));
     const page = { ...item, title: label(item) };
     topic.pages.push(page);
     // Keep bookmarks from the former part-based sidebar working.
@@ -61,7 +61,7 @@ for (const topic of topics) {
   topic.pages.sort((a, b) => collator.compare(a.title, b.title));
 }
 
-export function reference(slug: string) {
+export function reference(slug) {
   const entry = bySlug.get(slug);
   if (!entry) throw new Error(`Unpublished BotBook reference: ${slug}`);
   return entry;

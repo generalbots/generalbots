@@ -29,8 +29,8 @@ Body: `{"component": "<name>"}` (required).
 ```json
 {
   "component": "botserver",
-  "current": "7.2.1",
-  "latest": "7.2.1",
+  "current": "7.2.2",
+  "latest": "7.2.2",
   "update_available": false
 }
 ```

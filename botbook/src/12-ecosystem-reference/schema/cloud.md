@@ -10,6 +10,7 @@ Part of the [generated database reference](./index.md).
 - [billing_payment_methods](#billing_payment_methods)
 - [bot_domains](#bot_domains)
 - [cloud_audit_log](#cloud_audit_log)
+- [cloud_auth_providers](#cloud_auth_providers)
 - [cloud_bot_provisions](#cloud_bot_provisions)
 - [cloud_voucher_redemptions](#cloud_voucher_redemptions)
 - [cloud_vouchers](#cloud_vouchers)
@@ -21,7 +22,6 @@ Part of the [generated database reference](./index.md).
 - [provider_commercial_links](#provider_commercial_links)
 - [provider_offers](#provider_offers)
 - [provider_review_items](#provider_review_items)
-- [provider_workspace_grants](#provider_workspace_grants)
 
 ### billing_customers
 
@@ -92,6 +92,26 @@ Indexes: `idx_billing_payment_methods_branch(branch_id)`, `idx_billing_payment_m
 | created_at | TIMESTAMPTZ | no | NOW() | — | — |
 
 Indexes: `idx_cloud_audit_log_branch(branch_id, created_at DESC)`
+
+### cloud_auth_providers
+
+- Domain: `cloud` · Feature gate: `#[cfg(feature = "cloud")]` · Migration: `7.0.0-cloud-auth-providers`
+- Rust source: `botschema/src/cloud.rs`
+
+| Column | SQL type | Null | Default | Key | References |
+|---|---|---|---|---|---|
+| id | UUID | no | gen_random_uuid() | PK | — |
+| provider | VARCHAR(32) | no | — | UQ | — |
+| enabled | BOOLEAN | no | FALSE | — | — |
+| client_id | VARCHAR(255) | no | '' | — | — |
+| microsoft_tenant | VARCHAR(128) | yes | — | — | — |
+| allowed_email_domains | JSONB | no | '[]'::jsonb | — | — |
+| redirect_uri | VARCHAR(700) | no | '' | — | — |
+| version | BIGINT | no | 1 | — | — |
+| secret_version | BIGINT | no | 0 | — | — |
+| updated_by | VARCHAR(320) | yes | — | — | — |
+| created_at | TIMESTAMPTZ | no | NOW() | — | — |
+| updated_at | TIMESTAMPTZ | no | NOW() | — | — |
 
 ### cloud_bot_provisions
 
@@ -376,26 +396,3 @@ Indexes: `idx_provider_commercial_links_customer(provider_org_id, customer_org_i
 | updated_at | TIMESTAMPTZ | no | NOW() | — | — |
 
 Indexes: `idx_provider_review_items_open(provider_org_id, customer_org_id, status)`
-
-### provider_workspace_grants
-
-- Domain: `cloud` · Feature gate: `#[cfg(feature = "cloud")]` · Migration: `6.10.0-provider-commercial-workspace`
-- Rust source: `botschema/src/cloud.rs`
-
-| Column | SQL type | Null | Default | Key | References |
-|---|---|---|---|---|---|
-| id | UUID | no | gen_random_uuid() | PK | — |
-| provider_org_id | UUID | no | — | FK | organizations.org_id |
-| user_id | UUID | yes | — | — | — |
-| user_email | VARCHAR(255) | no | — | — | — |
-| role | VARCHAR(40) | no | — | — | — |
-| extra_scopes | JSONB | no | '[]'::jsonb | — | — |
-| granted_by | UUID | yes | — | — | — |
-| granted_by_email | VARCHAR(255) | yes | — | — | — |
-| granted_at | TIMESTAMPTZ | no | NOW() | — | — |
-| revoked_at | TIMESTAMPTZ | yes | — | — | — |
-| revoked_by | UUID | yes | — | — | — |
-| revoked_by_email | VARCHAR(255) | yes | — | — | — |
-| updated_at | TIMESTAMPTZ | no | NOW() | — | — |
-
-Indexes: `idx_provider_workspace_grants_actor(provider_org_id, lower(user_email)`

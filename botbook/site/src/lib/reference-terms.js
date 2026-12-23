@@ -1,7 +1,7 @@
 // Index individual identifiers from the same tables readers see. Avoid
 // indexing descriptions, source paths or incidental mentions in examples.
 export function lookupTerms(slug, body) {
-  let pattern: RegExp;
+  let pattern;
   if (slug.startsWith("08-rest-api-tools/generated/")) {
     pattern = /^\| ([A-Z]+) \| `([^`]+)` \|/gm;
   } else if (slug.startsWith("12-ecosystem-reference/schema/")) {

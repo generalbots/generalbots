@@ -8,8 +8,16 @@ nullable foreign keys.
 ```mermaid
 graph LR
   drive_files -.->|branch_id| branches
+  storage_quotas -.->|bot_id| bots
+  storage_quotas -.->|branch_id| branches
+  storage_quotas -.->|org_id| organizations
+  storage_quotas -.->|user_id| users
 ```
 
 | From | Column | To | Nullable | Source |
 |---|---|---|---|---|
 | `drive_files` | `branch_id` | `branches` | yes | migrations |
+| `storage_quotas` | `bot_id` | `bots` | yes | migrations |
+| `storage_quotas` | `branch_id` | `branches` | yes | migrations |
+| `storage_quotas` | `org_id` | `organizations` | yes | migrations |
+| `storage_quotas` | `user_id` | `users` | yes | migrations |

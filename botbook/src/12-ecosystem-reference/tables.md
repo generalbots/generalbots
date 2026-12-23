@@ -2,7 +2,7 @@
 
 # Database Tables
 
-All **391** tables declared in `botschema` are documented in the
+All **393** tables declared in `botschema` are documented in the
 [generated schema reference](./schema/index.md); this page is only its index.
 Regenerate with `python3 scripts/gen_schema_reference.py`.
 
@@ -100,6 +100,7 @@ Regenerate with `python3 scripts/gen_schema_reference.py`.
 | `chat_preferences` | `core` | 7 | 6.8.2-chat-preferences | [core](./schema/core-2.md) |
 | `clicks` | `core` | 4 | 6.5.15.1-consolidated | [core](./schema/core-2.md) |
 | `cloud_audit_log` | `cloud` | 8 | 6.5.71-billing-payment-cards | [cloud](./schema/cloud-2.md) |
+| `cloud_auth_providers` | `cloud` | 12 | 7.0.0-cloud-auth-providers | [cloud](./schema/cloud-2.md) |
 | `cloud_bot_provisions` | `cloud` | 19 | 6.9.100-cloud-bot-provisions | [cloud](./schema/cloud-2.md) |
 | `cloud_voucher_redemptions` | `cloud` | 8 | 6.5.17-cloud-vouchers | [cloud](./schema/cloud-2.md) |
 | `cloud_vouchers` | `cloud` | 9 | 6.5.17-cloud-vouchers | [cloud](./schema/cloud-2.md) |
@@ -192,13 +193,13 @@ Regenerate with `python3 scripts/gen_schema_reference.py`.
 | `legal_document_versions` | `compliance` | 7 | 6.5.15.1-consolidated | [compliance](./schema/compliance-2.md) |
 | `legal_documents` | `compliance` | 16 | 6.5.23-branch-scope-cleanup | [compliance](./schema/compliance-2.md) |
 | `marketing_campaign_events` | `people` | 9 | 6.5.47-campaign-worker | [people](./schema/people-2.md) |
-| `marketing_campaigns` | `people` | 21 | 6.5.47-campaign-worker | [people](./schema/people-2.md) |
+| `marketing_campaigns` | `people` | 22 | 6.10.18-marketing-campaign-email-eml | [people](./schema/people-2.md) |
 | `marketing_contacts` | `people` | 10 | 6.10.15-marketing-list-integrity | [people](./schema/people-2.md) |
 | `marketing_email_opens` | `people` | 7 | 6.7.12-missing-feature-tables | [people](./schema/people-2.md) |
 | `marketing_list_contacts` | `people` | 3 | 6.10.15-marketing-list-integrity | [people](./schema/people-2.md) |
 | `marketing_lists` | `people` | 14 | 6.5.36-schema-reconcile | [people](./schema/people-2.md) |
 | `marketing_publish_keys` | `people` | 6 | 6.9.61-campaign-publish-idempotency | [people](./schema/people-2.md) |
-| `marketing_recipients` | `people` | 18 | 6.5.48-marketing-recipients-reconcile | [people](./schema/people-2.md) |
+| `marketing_recipients` | `people` | 18 | 6.10.17-marketing-recipients-contact-fk | [people](./schema/people-2.md) |
 | `marketing_suppressions` | `people` | 6 | 6.9.2-marketing-suppressions | [people](./schema/people-2.md) |
 | `marketing_templates` | `people` | 15 | 6.5.23-branch-scope-cleanup | [people](./schema/people-2.md) |
 | `meeting_chat_messages` | `meet` | 10 | 6.5.15.1-consolidated | [meet](./schema/meet.md) |
@@ -311,6 +312,7 @@ Regenerate with `python3 scripts/gen_schema_reference.py`.
 | `social_posts` | `social` | 24 | 6.5.15.1-consolidated | [social](./schema/social.md) |
 | `social_praises` | `social` | 11 | 6.5.15.1-consolidated | [social](./schema/social.md) |
 | `social_reactions` | `social` | 6 | 6.5.15.1-consolidated | [social](./schema/social.md) |
+| `storage_quotas` | `drive` | 13 | 6.10.19-drive-storage-quotas | [drive](./schema/drive.md) |
 | `support_tickets` | `tickets` | 26 | 6.9.58-ticket-tables-branch-id | [tickets](./schema/tickets.md) |
 | `system_automations` | `core` | 11 | 6.5.23-branch-scope-cleanup | [core](./schema/core-2.md) |
 | `tasks` | `core` | 25 | 6.10.7-task-response-tracking | [core](./schema/core-2.md) |

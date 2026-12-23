@@ -2,7 +2,7 @@
 
 # API / xrm
 
-194 routes in the `xrm` family. `Inventory` says whether the route is also listed in the API command catalog; `Registered in` is the file that mounts it.
+197 routes in the `xrm` family. `Inventory` says whether the route is also listed in the API command catalog; `Registered in` is the file that mounts it.
 
 Base URL: `http://localhost:8080` — see
 [Network Contract](../../02-architecture-packages/network-contract.md).
@@ -34,9 +34,11 @@ Base URL: `http://localhost:8080` — see
 | PUT | `/api/xrm/campaigns/:param` | schema not modeled | no | `botserver/crates/botmarketing/src/routes.rs` |
 | POST | `/api/xrm/campaigns/:param/approval` | schema not modeled | no | `botserver/crates/botmarketing/src/routes.rs` |
 | POST | `/api/xrm/campaigns/:param/control/:param` | schema not modeled | no | `botserver/crates/botmarketing/src/routes.rs` |
+| GET | `/api/xrm/campaigns/:param/eml` | schema not modeled | no | `botserver/crates/botmarketing/src/routes.rs` |
 | GET | `/api/xrm/campaigns/:param/events` | schema not modeled | no | `botserver/crates/botmarketing/src/routes.rs` |
 | POST | `/api/xrm/campaigns/:param/publish` | schema not modeled | no | `botserver/crates/botmarketing/src/routes.rs` |
 | GET | `/api/xrm/campaigns/:param/recipients` | schema not modeled | no | `botserver/crates/botmarketing/src/routes.rs` |
+| POST | `/api/xrm/campaigns/:param/recipients` | schema not modeled | no | `botserver/crates/botmarketing/src/routes.rs` |
 | POST | `/api/xrm/campaigns/:param/send` | registered in crates/botmarketing/src/routes.rs | yes | `botserver/crates/botmarketing/src/routes.rs` |
 | POST | `/api/xrm/campaigns/worker/:param` | schema not modeled | no | `botserver/crates/botmarketing/src/routes.rs` |
 | GET | `/api/xrm/categories` | schema not modeled | no | `botserver/crates/botxrm/src/routes.rs` |
@@ -81,6 +83,7 @@ Base URL: `http://localhost:8080` — see
 | POST | `/api/xrm/harvest` | write-free harvest of publicly published e-mails and social links; login/CAPTCHA pages go to a human | yes | `botserver/crates/botxrm/src/forms/api.rs` |
 | GET | `/api/xrm/harvest/runs` | schema not modeled | no | `botserver/crates/botxrm/src/forms/api.rs` |
 | GET | `/api/xrm/harvest/runs/:param` | schema not modeled | no | `botserver/crates/botxrm/src/forms/api.rs` |
+| POST | `/api/xrm/historical/import` | schema not modeled | no | `botserver/crates/botxrm/src/routes.rs` |
 | POST | `/api/xrm/hunt/apply` | apply a reviewed harvest proposal with confirm=true and expected_proposal | yes | `botserver/crates/botxrm/src/forms/api.rs` |
 | POST | `/api/xrm/hunt/dry-run` | classify a public page and return a reviewed harvest proposal without writing | yes | `botserver/crates/botxrm/src/forms/api.rs` |
 | GET | `/api/xrm/ideas` | schema not modeled | no | `botserver/crates/botxrm/src/routes.rs` |

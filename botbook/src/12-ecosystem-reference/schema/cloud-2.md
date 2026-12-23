@@ -4,6 +4,29 @@
 
 Part of the [generated database reference](./index.md).
 
+### provider_workspace_grants
+
+- Domain: `cloud` · Feature gate: `#[cfg(feature = "cloud")]` · Migration: `6.10.0-provider-commercial-workspace`
+- Rust source: `botschema/src/cloud.rs`
+
+| Column | SQL type | Null | Default | Key | References |
+|---|---|---|---|---|---|
+| id | UUID | no | gen_random_uuid() | PK | — |
+| provider_org_id | UUID | no | — | FK | organizations.org_id |
+| user_id | UUID | yes | — | — | — |
+| user_email | VARCHAR(255) | no | — | — | — |
+| role | VARCHAR(40) | no | — | — | — |
+| extra_scopes | JSONB | no | '[]'::jsonb | — | — |
+| granted_by | UUID | yes | — | — | — |
+| granted_by_email | VARCHAR(255) | yes | — | — | — |
+| granted_at | TIMESTAMPTZ | no | NOW() | — | — |
+| revoked_at | TIMESTAMPTZ | yes | — | — | — |
+| revoked_by | UUID | yes | — | — | — |
+| revoked_by_email | VARCHAR(255) | yes | — | — | — |
+| updated_at | TIMESTAMPTZ | no | NOW() | — | — |
+
+Indexes: `idx_provider_workspace_grants_actor(provider_org_id, lower(user_email)`
+
 ### provider_workspace_settings
 
 - Domain: `cloud` · Feature gate: `#[cfg(feature = "cloud")]` · Migration: `6.10.0-provider-commercial-workspace`
