@@ -2,6 +2,9 @@ window.vibeMcp = window.vibeMcp || {
     _state: {
         projectId: "",
         botId: "",
+        runId: "",
+        runState: "",
+        runToolCallCount: null,
         seq: 0,
         servers: [],
         error: "",
@@ -30,6 +33,17 @@ window.vibeMcp = window.vibeMcp || {
         if (document && typeof document.addEventListener === "function") {
             ["gb:vibe-project", "gb:vibe-project-created", "gb:vibe-mcp-refresh", "gb:mcp-config-changed"].forEach(function (name) {
                 document.addEventListener(name, function () { self.refreshServers(); });
+            });
+            document.addEventListener("gb:vibe-run-context", function (event) {
+                var detail = (event && event.detail) || {};
+                var pid = self._projectId();
+                if (detail.project_id && pid && String(detail.project_id) !== String(pid)) return;
+                var previousRunId = String(self._state.runId || "");
+                var nextRunId = detail.run_id != null ? String(detail.run_id) : "";
+                self._setRunContext(detail);
+                if (nextRunId && (nextRunId !== previousRunId || (!self._state.botId && detail.bot_id))) {
+                    self.refreshServers();
+                }
             });
         }
         if (typeof window.addEventListener === "function") {
@@ -105,6 +119,114 @@ window.vibeMcp = window.vibeMcp || {
         return "";
     },
 
+    /* A run carries the bot identity it executed against. Website/app
+     * projects often have no payload.bot_id, so the selected or latest run is
+     * the authoritative fallback for the MCP panel's bot mapping. */
+    _isUsableBotId: function (value) {
+        var id = String(value || "").trim();
+        if (!this._isSafeBotId(id)) return false;
+        return !/^0{8}-0{4}-0{4}-0{4}-0{12}$/.test(id);
+    },
+
+    _normalizeRunContext: function (raw) {
+        if (!raw || typeof raw !== "object") return null;
+        var runId = raw.run_id != null ? raw.run_id : raw.runId;
+        if (!runId) return null;
+        var bot = typeof raw.bot_id === "string" ? raw.bot_id
+            : (typeof raw.botId === "string" ? raw.botId : "");
+        bot = this._isUsableBotId(bot) ? String(bot).trim() : "";
+        var count = raw.tool_call_count;
+        if (count === null || typeof count === "undefined" || count === "") {
+            count = raw.toolCallCount;
+        }
+        if (count === null || typeof count === "undefined" || count === "") {
+            count = null;
+        } else {
+            count = Number(count);
+            if (!isFinite(count) || count < 0) count = null;
+        }
+        return {
+            runId: String(runId),
+            projectId: (raw.project_id != null ? raw.project_id
+                : (raw.projectId != null ? raw.projectId : "")) + "",
+            botId: bot,
+            state: raw.state != null ? String(raw.state) : "",
+            toolCallCount: count
+        };
+    },
+
+    _setRunContext: function (run) {
+        var ctx = run ? this._normalizeRunContext(run) : null;
+        this._state.runId = ctx ? ctx.runId : "";
+        this._state.runState = ctx ? ctx.state : "";
+        this._state.runToolCallCount = ctx ? ctx.toolCallCount : null;
+        var node = document && typeof document.getElementById === "function"
+            ? document.getElementById("vibeMcpRun")
+            : null;
+        if (!node) return;
+        if (!ctx) {
+            node.textContent = this.t("vibe-mcp-run-none", "Run: —");
+            if (typeof node.removeAttribute === "function") node.removeAttribute("data-run-id");
+            return;
+        }
+        var text = this.t("vibe-mcp-run", "Run: {run}", { run: ctx.runId });
+        if (ctx.state) {
+            text += " · " + this.t("vibe-mcp-run-state", "State: {state}", { state: ctx.state });
+        }
+        if (ctx.toolCallCount !== null) {
+            text += " · " + this.t("vibe-mcp-run-calls", "{count} tool calls", { count: ctx.toolCallCount });
+        }
+        node.textContent = text;
+        if (typeof node.setAttribute === "function") node.setAttribute("data-run-id", ctx.runId);
+    },
+
+    _selectedRun: function (projectId) {
+        if (!window.VibeRun || typeof window.VibeRun.current !== "function") return null;
+        var raw = null;
+        try { raw = window.VibeRun.current(); } catch (ignore) { raw = null; }
+        var ctx = this._normalizeRunContext(raw);
+        if (!ctx) return null;
+        if (ctx.projectId && projectId && ctx.projectId !== String(projectId)) return null;
+        return ctx;
+    },
+
+    _fetchRunContext: function (projectId, seq) {
+        var self = this;
+        var selected = this._selectedRun(projectId);
+        if (selected && selected.botId) return Promise.resolve(selected);
+        if (selected && selected.runId) {
+            return this.request("/api/vibe/run/" + encodeURIComponent(selected.runId), {
+                headers: { "Accept": "application/json" },
+                cache: "no-store"
+            }).then(function (response) {
+                return self._readJson(response);
+            }).then(function (raw) {
+                var ctx = self._normalizeRunContext(raw);
+                if (!ctx || (ctx.projectId && String(ctx.projectId) !== String(projectId))) return selected;
+                return ctx;
+            }).catch(function () { return selected; });
+        }
+        return this.request("/api/vibe/runs?limit=8&project_id=" + encodeURIComponent(projectId), {
+            headers: { "Accept": "application/json" },
+            cache: "no-store"
+        }).then(function (response) {
+            return self._readJson(response);
+        }).then(function (data) {
+            var runs = Array.isArray(data) ? data : (data && Array.isArray(data.runs) ? data.runs : []);
+            var filtered = runs.filter(function (run) {
+                return run && run.run_id &&
+                    (!run.project_id || String(run.project_id) === String(projectId));
+            });
+            if (!filtered.length) return null;
+            var active = filtered.find(function (run) {
+                var runState = String(run.state || "").toLowerCase();
+                return runState === "running" || runState === "pending" ||
+                    runState === "awaiting_approval";
+            });
+            return self._normalizeRunContext(active || filtered[0]);
+        }).catch(function () { return null; });
+    },
+
     _setBotContext: function (botId) {
         var id = this._isSafeBotId(botId) ? String(botId).trim() : "";
         this._state.botId = id;
@@ -133,9 +255,10 @@ window.vibeMcp = window.vibeMcp || {
         return null;
     },
 
-    resolveBotId: function (projectId) {
+    resolveBotId: function (projectId, fallbackBotId) {
         var self = this;
         if (!projectId) return Promise.resolve("");
+        var fallback = this._isUsableBotId(fallbackBotId) ? String(fallbackBotId).trim() : "";
         var cached = this._extractBotId(this._knownProject(projectId));
         if (!cached && typeof window.currentProjectBotId === "string" &&
             String(window.currentProjectBotIdProject || "") === String(projectId) &&
@@ -160,13 +283,14 @@ window.vibeMcp = window.vibeMcp || {
                 throw new Error(self.t("vibe-mcp-project-map-failed", "Could not resolve the bot linked to this project"));
             }
             var project = payload.project || (payload.data && payload.data.project) || payload.data || payload;
-            var botId = self._extractBotId(project);
+            var botId = self._extractBotId(project) || fallback;
             if (botId && projectId === self._projectId()) {
                 window.currentProjectBotId = botId;
                 window.currentProjectBotIdProject = String(projectId);
             }
             return botId;
         }).catch(function () {
+            if (fallback) return fallback;
             throw new Error(self.t("vibe-mcp-project-map-failed", "Could not resolve the bot linked to this project"));
         });
     },
@@ -295,6 +419,7 @@ window.vibeMcp = window.vibeMcp || {
         this._state.servers = [];
         this._state.error = "";
         this._state.unavailable = "";
+        this._setRunContext(null);
         this._setBotContext("");
         this._setStatus("", false);
         this._publishAvailability();
@@ -311,14 +436,18 @@ window.vibeMcp = window.vibeMcp || {
         if (listContainer) {
             listContainer.innerHTML = '<div class="mcp-loading">' + this._esc(this.t("vibe-loading-servers", "Loading servers...")) + "</div>";
         }
-        return this.resolveBotId(projectId).then(function (botId) {
+        return this._fetchRunContext(projectId, seq).then(function (runCtx) {
             if (seq !== self._state.seq || projectId !== self._projectId()) return;
-            if (!botId) {
-                self._renderUnavailable(self.t("vibe-mcp-no-bot-mapping", "No bot is linked to this project."));
-                return;
-            }
-            self._setBotContext(String(botId));
-            return self._fetchServers(projectId, botId, seq);
+            self._setRunContext(runCtx);
+            return self.resolveBotId(projectId, runCtx && runCtx.botId).then(function (botId) {
+                if (seq !== self._state.seq || projectId !== self._projectId()) return;
+                if (!botId) {
+                    self._renderUnavailable(self.t("vibe-mcp-no-bot-mapping", "No bot is linked to this project."));
+                    return;
+                }
+                self._setBotContext(String(botId));
+                return self._fetchServers(projectId, botId, seq);
+            });
         }).catch(function (err) {
             if (seq !== self._state.seq || projectId !== self._projectId()) return;
             self._setBotContext("");
@@ -700,6 +829,8 @@ window.vibeMcp = window.vibeMcp || {
         var detail = {
             projectId: this._state.projectId,
             botId: this._state.botId,
+            runId: this._state.runId || "",
+            runState: this._state.runState || "",
             healthyServers: connected.length,
             totalServers: servers.length,
             tools: tools,

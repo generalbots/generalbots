@@ -423,7 +423,15 @@
         retry: _retryFallback,
         deploy: _deployFallback,
         pause: pauseRun,
-        stop: runStop
+        stop: runStop,
+        current: function () {
+            if (!state.runId && !state.run) return null;
+            if (state.run) return state.run;
+            return { run_id: String(state.runId) };
+        },
+        currentRunId: function () {
+            return state.runId ? String(state.runId) : "";
+        }
     };
     window.VibeTransport = {
         play: window.VibeRun.play,

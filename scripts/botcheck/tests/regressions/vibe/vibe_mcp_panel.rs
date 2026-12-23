@@ -49,9 +49,11 @@ fn mcp_panel_is_mounted_once_in_the_vibe_shell_and_toolbar_command_path() {
         1,
         "the Vibe shell loads the MCP controller once"
     );
+    contains(&shell, "id=\"vibeMcpRun\"", "run context region");
     contains(&shell, "id=\"vibeMcpBot\"", "bot context region");
     contains(&shell, "role=\"status\" aria-live=\"polite\"", "status announcement");
     contains(&shell, "data-i18n=\"vibe-mcp-check-all\"", "localized check-all button");
+    contains(&partial, "id=\"vibeMcpRun\"", "standalone run context region");
     contains(&partial, "id=\"vibeMcpBot\"", "standalone bot context region");
 
     contains(&build, "\"vibe-palette-mcp\"", "toolbar MCP command");
@@ -75,6 +77,11 @@ fn mcp_actions_resolve_the_authorized_bot_and_drop_stale_project_results() {
     contains(&mcp, "_setBotContext", "visible resolved bot context");
     contains(&mcp, "vibe-mcp-bot", "localized bot context key");
     contains(&mcp, "data-bot-id", "bot context data attribute");
+    contains(&mcp, "_fetchRunContext", "selected/latest run context resolution");
+    contains(&mcp, "_setRunContext", "visible run context");
+    contains(&mcp, "vibe-mcp-run", "localized run context key");
+    contains(&mcp, "data-run-id", "run context data attribute");
+    contains(&mcp, "gb:vibe-run-context", "run context event subscription");
     contains(&mcp, "projectId === self._projectId()", "cache only the current project mapping");
     contains(&mcp, "_stillOnProject", "stale project guard");
     contains(&mcp, "seq !== self._state.seq || projectId !== self._projectId()", "stale list guard");
@@ -155,6 +162,10 @@ fn mcp_locale_catalogs_cover_toolbar_bot_context_and_panel_strings() {
     let keys = [
         "vibe-mcp-toolbar",
         "vibe-mcp-bot",
+        "vibe-mcp-run",
+        "vibe-mcp-run-none",
+        "vibe-mcp-run-state",
+        "vibe-mcp-run-calls",
         "vibe-mcp-check-all",
         "vibe-mcp-check",
         "vibe-mcp-select-project",

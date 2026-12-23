@@ -386,6 +386,22 @@
         return false;
     }
 
+    function markPollStale(requestedRunId, requestedRevision, requestedProject) {
+        if (state.runId !== requestedRunId || state.viewRevision !== requestedRevision) return;
+        if (String(activeProjectId() || "") !== requestedProject) return;
+        state.pollStale = true;
+        state.pollStaleFor = requestedRunId;
+        renderRunCard();
+        syncExecOverlay();
+    }
+
+    function pollResponseFailed(data) {
+        /* api() normalizes transport and HTTP failures to {success:false}
+         * instead of rejecting, so stale detection must inspect the body as
+         * well as the catch path. */
+        return !data || data.success === false || data.network_error === true || !data.run_id;
+    }
+
     function pollRun() {
         var requestedRunId = String(state.runId || "");
         var requestedRevision = state.viewRevision;
@@ -394,7 +410,10 @@
         var sequence = ++pollRunSeq;
         api("/api/vibe/run/" + requestedRunId).then(function (data) {
             if (sequence !== pollRunSeq) return;
-            if (!data || !data.run_id) return;
+            if (pollResponseFailed(data)) {
+                markPollStale(requestedRunId, requestedRevision, requestedProject);
+                return;
+            }
             if (String(data.run_id) !== requestedRunId) return;
             if (state.runId !== requestedRunId || state.viewRevision !== requestedRevision ||
                 String(activeProjectId() || "") !== requestedProject) {
@@ -425,6 +444,10 @@
                 String(data.current_operation || "") !== String((state.run && state.run.current_operation) || "") ||
                 String(data.waiting_condition || "") !== String((state.run && state.run.waiting_condition) || "");
             state.run = data;
+            if (typeof document !== "undefined" && typeof document.dispatchEvent === "function" &&
+                typeof CustomEvent !== "undefined") {
+                document.dispatchEvent(new CustomEvent("gb:vibe-run-context", { detail: data }));
+            }
             if (typeof observeRunForCancellation === "function") observeRunForCancellation(data);
             var runState = String(data.state || "").toLowerCase();
             var terminal = ["completed", "failed", "cancelled"].indexOf(runState) !== -1;
@@ -497,11 +520,7 @@
             }
         }).catch(function () {
             if (sequence !== pollRunSeq) return;
-            if (state.runId !== requestedRunId || state.viewRevision !== requestedRevision) return;
-            if (String(activeProjectId() || "") !== requestedProject) return;
-            state.pollStale = true;
-            state.pollStaleFor = requestedRunId;
-            renderRunCard();
+            markPollStale(requestedRunId, requestedRevision, requestedProject);
         });
     }
 

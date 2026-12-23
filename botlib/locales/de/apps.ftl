@@ -308,6 +308,10 @@ vibe-mcp-invalid-response = Der Server hat eine ungültige Antwort zurückgegebe
 vibe-mcp-request-failed = Anfrage fehlgeschlagen
 vibe-mcp-http-error = Anfrage fehlgeschlagen (HTTP {status})
 vibe-mcp-bot = Bot: {bot}
+vibe-mcp-run = Lauf: {run}
+vibe-mcp-run-none = Lauf: —
+vibe-mcp-run-state = Status: {state}
+vibe-mcp-run-calls = {count} Werkzeugaufrufe
 
 # semantic i18n key (#2542)
 pos-title = Kassensystem

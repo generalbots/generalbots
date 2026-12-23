@@ -308,6 +308,10 @@ vibe-mcp-invalid-response = 서버가 잘못된 응답을 반환했습니다
 vibe-mcp-request-failed = 요청에 실패했습니다
 vibe-mcp-http-error = 요청에 실패했습니다 (HTTP {status})
 vibe-mcp-bot = 봇: {bot}
+vibe-mcp-run = 실행: {run}
+vibe-mcp-run-none = 실행: —
+vibe-mcp-run-state = 상태: {state}
+vibe-mcp-run-calls = {count} 도구 호출
 
 # semantic i18n key (#2542)
 pos-title = 판매 시점 관리
