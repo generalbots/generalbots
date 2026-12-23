@@ -238,8 +238,15 @@ impl QuotaManager {
 
         // `build_check_result` computes the same allow/deny decision against
         // the locked pre-increment value; use the transaction's outcome as the
-        // authoritative answer for this reservation.
-        let mut result = self.build_check_result(metric, amount, outcome.current, limit);
+        // authoritative answer for this reservation. On denial report the
+        // committed current value, not the rejected would-be increment.
+        let mut result = if outcome.allowed {
+            self.build_check_result(metric, amount, outcome.current, limit)
+        } else {
+            let mut denied = self.build_check_result(metric, 0, outcome.current, limit);
+            denied.allowed = false;
+            denied
+        };
         result.allowed = outcome.allowed;
         Ok(result)
     }
