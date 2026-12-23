@@ -45,10 +45,16 @@ pub async fn handle_save_status(
         Some(hook) => hook.status(&user_id, &sheet_id).await,
         None => SaveBackState::NoTarget,
     };
+    let source_update = super::save_update::source_update_json(&write_back);
     Ok(Json(serde_json::json!({
         "id": sheet_id,
         "pending": write_back.is_pending(),
         "code": write_back.response_code(),
         "write_back": write_back,
+        "source_update": source_update,
+        "calculation": {
+            "state": "not_checked",
+            "verified_fresh": false,
+        },
     })))
 }

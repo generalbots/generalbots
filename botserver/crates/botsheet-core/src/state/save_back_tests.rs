@@ -24,6 +24,7 @@ fn only_transport_failures_are_retryable() {
         SaveBackCode::WriteDenied,
         SaveBackCode::ProduceFailed,
         SaveBackCode::LinkRevokeFailed,
+        SaveBackCode::Conflict,
         SaveBackCode::RetryExhausted,
     ] {
         assert!(
@@ -32,6 +33,27 @@ fn only_transport_failures_are_retryable() {
             code.as_str()
         );
     }
+    assert_eq!(SaveBackCode::Conflict.as_str(), "conflict");
+}
+
+#[test]
+fn older_pending_records_without_identity_fields_still_deserialize() {
+    let old = r#"{
+        "sheet_id":"s1",
+        "owner_id":"alice",
+        "bucket":"gbo",
+        "path":"drive/budget.xlsx",
+        "code":"storage_failed",
+        "attempts":1,
+        "terminal":false,
+        "updated_at":"2026-12-23T12:00:00Z"
+    }"#;
+    let record: PendingWriteRecord = serde_json::from_str(old).expect("old marker");
+    assert!(record.source_revision.is_none());
+    assert!(record.operation_id.is_none());
+    assert!(!record.target_in_place);
+    let encoded = serde_json::to_value(&record).expect("serialize");
+    assert_eq!(encoded["sheet_id"], "s1");
 }
 
 #[test]

@@ -52,6 +52,9 @@ pub(super) fn desired_cell(cell: &CellData) -> Desired {
         };
     }
     if let Some(value) = &cell.value {
+        if super::xlsx_cell_guard::looks_like_text_identifier(value) {
+            return Desired::Text(value.clone());
+        }
         if let Ok(n) = value.parse::<f64>() {
             return Desired::Number(n);
         }
@@ -136,7 +139,12 @@ pub(super) fn build_cell(
     warnings: &mut Vec<PassthroughWarning>,
 ) -> String {
     let prefix = prefix_of_source(source);
-    let wanted_type = desired.type_attr(shared);
+    let keep_inline = matches!(desired, Desired::Text(_)) && source_is_inline(source);
+    let wanted_type = if keep_inline {
+        Some("inlineStr")
+    } else {
+        desired.type_attr(shared)
+    };
     let opening = open_cell(source, reference, &prefix, wanted_type);
     let body = match desired {
         Desired::Formula(formula) => {
@@ -162,11 +170,25 @@ pub(super) fn build_cell(
             if let Some(raw) = source {
                 warn_rich_text(raw, part, reference, warnings);
             }
-            text_body(text, shared, &prefix)
+            text_body(text, shared, &prefix, keep_inline)
         }
         Desired::Empty => String::new(),
     };
     finish_cell(opening, body)
+}
+
+fn source_is_inline(source: Option<&str>) -> bool {
+    let Some(raw) = source else {
+        return false;
+    };
+    let mut scanner = XmlScanner::new(raw);
+    let Ok(Some(tag)) = scanner.next_tag() else {
+        return false;
+    };
+    tag.attrs
+        .iter()
+        .find(|attr| attr.ns.is_none() && attr.local == "t")
+        .is_some_and(|attr| attr.value == "inlineStr")
 }
 
 /// Builds a concrete (non-shared) formula cell, optionally with a refreshed
@@ -247,15 +269,20 @@ pub(super) fn build_new_cell(
             let v = qualified(prefix, "v");
             format!("<{v}>{}</{v}>", xml_escape(error))
         }
-        Desired::Text(text) => text_body(text, shared, prefix),
+        Desired::Text(text) => text_body(text, shared, prefix, false),
         Desired::Empty => String::new(),
     };
     finish_cell(opening, body)
 }
 
 /// The inline/shared body of a text cell.
-fn text_body(text: &str, shared: &mut SharedStrings, prefix: &str) -> String {
-    match shared.lookup_or_append(text) {
+fn text_body(text: &str, shared: &mut SharedStrings, prefix: &str, force_inline: bool) -> String {
+    let index = if force_inline {
+        None
+    } else {
+        shared.lookup_or_append(text)
+    };
+    match index {
         Some(index) => {
             let v = qualified(prefix, "v");
             format!("<{v}>{index}</{v}>")

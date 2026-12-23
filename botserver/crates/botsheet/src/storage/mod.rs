@@ -16,16 +16,19 @@ pub mod format_codes;
 pub mod import;
 pub mod import_binary;
 pub mod import_ods;
+mod xlsx_calc_guard;
 mod xlsx_cell_build;
 mod xlsx_cell_cache;
 mod xlsx_cell_dimension;
 mod xlsx_cell_emit;
+mod xlsx_cell_guard;
 mod xlsx_cell_match;
 mod xlsx_cell_patch;
 mod xlsx_cell_scan;
 mod xlsx_cell_shared;
 #[cfg(test)]
 mod xlsx_cell_shared_tests;
+pub mod xlsx_cell_state;
 mod xlsx_chart_cache;
 pub mod xlsx_comments;
 pub mod xlsx_external_links;
@@ -58,6 +61,8 @@ mod xlsx_prefixed_fixture;
 mod xlsx_prefixed_tests;
 #[cfg(all(test, feature = "xlsx"))]
 mod xlsx_prefixed_patch_tests;
+#[cfg(test)]
+mod xlsx_structural_guard_tests;
 pub(crate) mod xlsx_print_names;
 #[cfg(feature = "xlsx")]
 pub mod xlsx_pivots;
@@ -94,6 +99,7 @@ mod xlsx_rules_tests;
 pub mod xlsx_shared_strings;
 pub mod xlsx_source;
 pub mod xlsx_workbook;
+pub mod xlsx_workbook_meta;
 pub mod xlsx_workbook_patch;
 pub mod xlsx_write;
 pub mod xlsx_write_charts;

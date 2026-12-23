@@ -306,10 +306,13 @@ fn prefixed_shared_strings_append_with_table_prefix_and_preserve_existing_entrie
         let sst = q(&style.main, "sst");
         let appended = format!("<{si}><{t} xml:space=\"preserve\">Reviewed</{t}></{si}>");
         let expected = before_shared
-            .replace("count=\"36\"", "count=\"37\"")
             .replace("uniqueCount=\"36\"", "uniqueCount=\"37\"")
             .replace(&format!("</{sst}>"), &format!("{appended}</{sst}>"));
         assert_eq!(after_shared, expected, "style {:?}", style.main);
+        assert!(
+            after_shared.contains("count=\"36\""),
+            "count must stay the 36 shared-string cell references: {after_shared}"
+        );
 
         let after_sheet = part_text(&after, "xl/worksheets/sheet1.xml");
         let h7 = cell_fragment(&after_sheet, "H7");

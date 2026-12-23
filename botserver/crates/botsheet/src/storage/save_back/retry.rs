@@ -9,6 +9,7 @@
 use std::time::Duration;
 
 use super::*;
+use super::remote::hash_bytes;
 
 /// Records a terminal failure and returns the outcome the save reports.
 pub(super) async fn terminal(
@@ -105,14 +106,24 @@ fn spawn(
             };
             let attempt = match inner.prepare(&snapshot, &target) {
                 Ok(prepared) => {
-                    inner
-                        .put(&prepared.bucket, &target.path, prepared.bytes)
+                    let candidate_hash = hash_bytes(&prepared.bytes);
+                    match inner
+                        .precheck_upload(&key, &prepared.bucket, &target, &snapshot, &candidate_hash)
                         .await
+                    {
+                        Ok(true) => Ok(candidate_hash),
+                        Ok(false) => inner
+                            .put(&prepared.bucket, &target.path, prepared.bytes)
+                            .await
+                            .map(|()| candidate_hash),
+                        Err(code) => Err(code),
+                    }
                 }
                 Err(code) => Err(code),
             };
             match attempt {
-                Ok(()) => {
+                Ok(candidate_hash) => {
+                    inner.remember_committed(&key, &candidate_hash);
                     inner.clear_record(&snapshot).await;
                     inner.set_state(
                         &key,
@@ -235,11 +246,22 @@ pub(super) async fn recover(
             };
         }
     };
-    match inner
-        .put(&prepared.bucket, &target.path, prepared.bytes)
+    let candidate_hash = hash_bytes(&prepared.bytes);
+    let attempt = match inner
+        .precheck_upload(key, &prepared.bucket, &target, &sheet, &candidate_hash)
         .await
     {
+        Ok(true) => Ok(()),
+        Ok(false) => {
+            inner
+                .put(&prepared.bucket, &target.path, prepared.bytes)
+                .await
+        }
+        Err(code) => Err(code),
+    };
+    match attempt {
         Ok(()) => {
+            inner.remember_committed(key, &candidate_hash);
             inner.clear_record(&sheet).await;
             let state = SaveBackState::ok(spent, &target.path, target.in_place);
             inner.remember(

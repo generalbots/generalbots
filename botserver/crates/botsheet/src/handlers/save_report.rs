@@ -15,6 +15,8 @@
 use axum::{http::StatusCode, Json};
 use botsheet_core::types::SheetSaveOutcome;
 
+use super::save_update::source_update_json;
+
 pub type SaveReply = Result<Json<serde_json::Value>, (StatusCode, Json<serde_json::Value>)>;
 
 /// A plain success reply for actions that do not write a file (rename, …).
@@ -45,6 +47,7 @@ pub fn save_reply(
     message: String,
     outcome: &SheetSaveOutcome,
     worksheet_count: usize,
+    calculation: serde_json::Value,
 ) -> SaveReply {
     let write_back = &outcome.write_back;
     let mut body = serde_json::json!({
@@ -56,6 +59,8 @@ pub fn save_reply(
         // paints the My Sheets card from this instead of guessing.
         "worksheet_count": worksheet_count,
         "write_back": write_back,
+        "source_update": source_update_json(write_back),
+        "calculation": calculation,
     });
     match write_back.response_code() {
         None => {

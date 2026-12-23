@@ -29,6 +29,7 @@ pub mod range_bounds;
 pub mod resize;
 pub mod save_report;
 pub mod save_status;
+pub mod save_update;
 pub mod validation;
 pub mod window;
 pub mod worksheets;
