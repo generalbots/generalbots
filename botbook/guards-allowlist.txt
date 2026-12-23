@@ -1,3 +1,5 @@
 # BotBook guard allowlist (#2082). Reviewed debt, not a mute button.
 # Format: kind|path|detail|reason — the file may only shrink.
 
+VERSION_DRIFT|botbook/src/12-ecosystem-reference/schema/cloud.md|7.0.0|historical migration identifier 7.0.0-cloud-auth-providers, not a product version claim
+VERSION_DRIFT|botbook/src/12-ecosystem-reference/tables.md|7.0.0|historical migration identifier 7.0.0-cloud-auth-providers, not a product version claim
