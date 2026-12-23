@@ -546,6 +546,7 @@ terminal-context-vm-failed = 此项目的 { $env } 虚拟机启动失败。请�
 terminal-context-vm-stopped = 此项目的 { $env } 虚拟机已停止。请使用“运行”启动它，然后重新打开终端。
 terminal-context-vm-not-running = 此项目的 { $env } 虚拟机未在运行（{ $status }）。请使用“运行”启动它，然后重新打开终端。
 terminal-context-vm-unavailable = 此项目的 { $env } 虚拟机提供程序不可用。请使用“运行”恢复它，然后重新打开终端。
+terminal-context-vm-busy = 此项目的虚拟机操作已在进行中。请在完成后重试。
 terminal-context-forbidden = 您无权访问此项目的 { $env } 虚拟机。
 terminal-context-lookup-failed = 无法验证此项目的 { $env } 虚拟机。请使用“运行”启动它，或重试。
 terminal-shell-attach-failed = 无法连接到虚拟机 shell（退出码 { $code }）。请使用“运行”启动虚拟机，然后选择“重新连接”。

@@ -550,6 +550,7 @@ terminal-context-vm-failed = 이 프로젝트의 { $env } VM 시작에 실패했
 terminal-context-vm-stopped = 이 프로젝트의 { $env } VM이 중지되었습니다. 실행을 눌러 시작한 후 터미널을 다시 여세요.
 terminal-context-vm-not-running = 이 프로젝트의 { $env } VM이 실행 중이 아닙니다 ({ $status }). 실행을 눌러 시작한 후 터미널을 다시 여세요.
 terminal-context-vm-unavailable = 이 프로젝트의 { $env } VM 공급자를 사용할 수 없습니다. 실행을 눌러 복구한 후 터미널을 다시 여세요.
+terminal-context-vm-busy = 이 프로젝트의 VM 작업이 이미 진행 중입니다. 완료된 후 다시 시도하세요.
 terminal-context-forbidden = 이 프로젝트의 { $env } VM에 접근할 수 없습니다.
 terminal-context-lookup-failed = 이 프로젝트의 { $env } VM을 확인할 수 없습니다. 실행을 눌러 시작하거나 다시 시도하세요.
 terminal-shell-attach-failed = VM 셸에 연결하지 못했습니다(종료 코드 { $code }). 실행을 눌러 VM을 시작한 후 다시 연결을 선택하세요.

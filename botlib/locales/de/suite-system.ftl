@@ -546,6 +546,7 @@ terminal-context-vm-failed = Die { $env }-VM dieses Projekts konnte nicht gestar
 terminal-context-vm-stopped = Die { $env }-VM dieses Projekts ist gestoppt. Verwende Ausführen, um sie zu starten, und öffne das Terminal erneut.
 terminal-context-vm-not-running = Die { $env }-VM dieses Projekts läuft nicht ({ $status }). Verwende Ausführen, um sie zu starten, und öffne das Terminal erneut.
 terminal-context-vm-unavailable = Der Anbieter der { $env }-VM ist nicht verfügbar. Verwende Ausführen, um sie wiederherzustellen, und öffne das Terminal erneut.
+terminal-context-vm-busy = Für dieses Projekt läuft bereits ein VM-Vorgang. Versuche es erneut, wenn er abgeschlossen ist.
 terminal-context-forbidden = Du hast keinen Zugriff auf die { $env }-VM dieses Projekts.
 terminal-context-lookup-failed = Die { $env }-VM dieses Projekts konnte nicht überprüft werden. Verwende Ausführen, um sie zu starten, oder versuche es erneut.
 terminal-shell-attach-failed = Verbindung zur VM-Shell fehlgeschlagen (Exit-Code { $code }). Verwende Ausführen, um die VM zu starten, und wähle dann Verbinden.

@@ -550,6 +550,7 @@ terminal-context-vm-failed = A VM de { $env } deste projeto falhou ao iniciar. U
 terminal-context-vm-stopped = A VM de { $env } deste projeto está parada. Use Executar para iniciá-la e reabra o terminal.
 terminal-context-vm-not-running = A VM de { $env } deste projeto não está em execução ({ $status }). Use Executar para iniciá-la e reabra o terminal.
 terminal-context-vm-unavailable = O provedor da VM de { $env } está indisponível. Use Executar para recuperá-la e reabra o terminal.
+terminal-context-vm-busy = Uma operação de VM para este projeto já está em andamento. Tente novamente quando terminar.
 terminal-context-forbidden = Você não tem acesso à VM de { $env } deste projeto.
 terminal-context-lookup-failed = Não foi possível verificar a VM de { $env } deste projeto. Use Executar para iniciá-la ou tente novamente.
 terminal-shell-attach-failed = Não foi possível conectar ao shell da VM (código de saída { $code }). Use Executar para iniciar a VM e escolha Reconectar.
