@@ -20,6 +20,9 @@ mod office_roundtrip_tests;
 #[cfg(test)]
 #[path = "office_isolation_tests.rs"]
 mod office_isolation_tests;
+#[cfg(test)]
+#[path = "presence_tests.rs"]
+mod presence_tests;
 
 // Co-editing correctness primitives (#2447). Re-exported so callers can adopt
 // them incrementally without changing the transport path in this slice.

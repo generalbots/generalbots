@@ -90,6 +90,10 @@ mod handle_docs_connection;
 // #3716 — per-socket coalescing and the explicit resync frame.
 mod send_queue;
 
+#[cfg(test)]
+#[path = "presence_tests.rs"]
+mod presence_tests;
+
 use extract_user_from_token::*;
 pub use get_collab_channels::*;
 pub use handle_docs_connection::*;

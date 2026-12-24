@@ -22,6 +22,82 @@ mod websocket_auth;
 
 use self::websocket_auth::{extract_user_from_request, reason_code, unauthorized, WsAuthQuery};
 
+/// Records the verified socket identity as the one presence row for this user
+/// in the workbook and returns the audience-safe public identity for join/leave
+/// frames. Reconnects replace the previous row instead of duplicating it
+/// (#3050); a restricted workbook never stores a raw name/cell in the room.
+pub(super) async fn record_presence(
+    sheet_id: &str,
+    user_id: &str,
+    user_name: &str,
+    user_color: &str,
+    audience: super::AudiencePolicy,
+) -> (String, String, String) {
+    let (public_id, public_name, public_color) =
+        if audience.presence == PresenceAudience::Full {
+            (
+                user_id.to_string(),
+                user_name.to_string(),
+                user_color.to_string(),
+            )
+        } else {
+            let safe = scrub_presence(
+                audience,
+                &[UserPresence {
+                    user_id: user_id.to_string(),
+                    user_name: user_name.to_string(),
+                    user_color: user_color.to_string(),
+                    current_cell: None,
+                    current_worksheet: None,
+                    last_active: Utc::now(),
+                    status: "active".to_string(),
+                }],
+            );
+            match safe.into_iter().next() {
+                Some(member) => (member.user_id, member.user_name, member.user_color),
+                None => (
+                    user_id.to_string(),
+                    user_name.to_string(),
+                    user_color.to_string(),
+                ),
+            }
+        };
+    {
+        let mut presence = get_presence().write().await;
+        let users = presence.entry(sheet_id.to_string()).or_default();
+        users.retain(|member| member.user_id != user_id);
+        users.push(UserPresence {
+            user_id: user_id.to_string(),
+            user_name: user_name.to_string(),
+            user_color: user_color.to_string(),
+            current_cell: None,
+            current_worksheet: Some(0),
+            last_active: Utc::now(),
+            status: "active".to_string(),
+        });
+    }
+    (public_id, public_name, public_color)
+}
+
+/// Replaces the frame's claimed identity with the verified socket identity so
+/// a peer cannot attribute a cursor or edit to somebody else.
+pub(super) fn stamp_frame_identity(
+    collab_msg: &mut CollabMessage,
+    sheet_id: &str,
+    user_id: &str,
+    user_name: &str,
+    user_color: &str,
+) {
+    collab_msg.user_id = user_id.to_string();
+    collab_msg.user_name = user_name.to_string();
+    collab_msg.user_color = user_color.to_string();
+    collab_msg.sheet_id = sheet_id.to_string();
+    collab_msg.timestamp = Utc::now();
+    if collab_msg.value.is_none() {
+        collab_msg.value = collab_msg.content.clone();
+    }
+}
+
 fn forbidden_sheet() -> Response {
     (
         axum::http::StatusCode::FORBIDDEN,
@@ -105,43 +181,8 @@ pub async fn handle_sheet_connection(
     let user_id_for_send = user_id.clone();
     let user_color = get_random_color();
     let audience = sheet_audience(&sheet_id);
-    let (public_id, public_name, public_color) = if audience.presence == PresenceAudience::Full {
-        (user_id.clone(), user_name.clone(), user_color.clone())
-    } else {
-        let safe = scrub_presence(
-            audience,
-            &[UserPresence {
-                user_id: user_id.clone(),
-                user_name: user_name.clone(),
-                user_color: user_color.clone(),
-                current_cell: None,
-                current_worksheet: None,
-                last_active: Utc::now(),
-                status: "active".to_string(),
-            }],
-        );
-        match safe.into_iter().next() {
-            Some(member) => (member.user_id, member.user_name, member.user_color),
-            None => (user_id.clone(), user_name.clone(), user_color.clone()),
-        }
-    };
-
-    {
-        let mut presence = get_presence().write().await;
-        let users = presence.entry(sheet_id.clone()).or_default();
-        // #3050 — reconnects pushed a second entry per user (the roster showed
-        // duplicates); update the existing presence instead.
-        users.retain(|member| member.user_id != user_id);
-        users.push(UserPresence {
-            user_id: user_id.clone(),
-            user_name: user_name.clone(),
-            user_color: user_color.clone(),
-            current_cell: None,
-            current_worksheet: Some(0),
-            last_active: Utc::now(),
-            status: "active".to_string(),
-        });
-    }
+    let (public_id, public_name, public_color) =
+        record_presence(&sheet_id, &user_id, &user_name, &user_color, audience).await;
 
     let join_msg = CollabMessage {
         msg_type: "join".to_string(),
@@ -250,14 +291,13 @@ pub async fn handle_sheet_connection(
                     if let Ok(mut collab_msg) = serde_json::from_str::<CollabMessage>(&text) {
                         // Identity is always the verified socket, never the
                         // frame: a peer cannot claim to be somebody else.
-                        collab_msg.user_id = user_id_clone.clone();
-                        collab_msg.user_name = user_name_clone.clone();
-                        collab_msg.user_color = user_color_clone.clone();
-                        collab_msg.sheet_id = sheet_id_clone.clone();
-                        collab_msg.timestamp = Utc::now();
-                        if collab_msg.value.is_none() {
-                            collab_msg.value = collab_msg.content.clone();
-                        }
+                        stamp_frame_identity(
+                            &mut collab_msg,
+                            &sheet_id_clone,
+                            &user_id_clone,
+                            &user_name_clone,
+                            &user_color_clone,
+                        );
                         super::socket_frames::handle_message(
                             &state_clone,
                             collab_msg,

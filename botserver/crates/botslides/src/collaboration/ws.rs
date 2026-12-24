@@ -1,5 +1,6 @@
 use super::ws_guard::{
-    authorize_slides_ws, mark_slides_presence_active, register_slides_presence,
+    authorize_slides_ws, clear_slides_typing, mark_slides_presence_active,
+    register_slides_presence, stamp_slide_frame,
 };
 use crate::collaboration::ws_auth::{
     access_token_cookie, extract_user_from_token, reason_code, unauthorized, WsAuthQuery,
@@ -148,11 +149,13 @@ async fn handle_slides_connection(
                 Ok(Message::Text(text)) => {
                     if let Ok(mut slide_msg) = serde_json::from_str::<SlideMessage>(&text) {
                         let mut suppress = false;
-                        slide_msg.user_id = user_id_clone.clone();
-                        slide_msg.user_name = user_name_clone.clone();
-                        slide_msg.user_color = user_color_clone.clone();
-                        slide_msg.presentation_id = presentation_id_clone.clone();
-                        slide_msg.timestamp = chrono::Utc::now();
+                        stamp_slide_frame(
+                            &mut slide_msg,
+                            &presentation_id_clone,
+                            &user_id_clone,
+                            &user_name_clone,
+                            &user_color_clone,
+                        );
                         if slide_msg.msg_type == "ping" {
                             mark_slides_presence_active(&presentation_id_clone, &user_id_clone)
                                 .await;
@@ -190,10 +193,7 @@ async fn handle_slides_connection(
                                 }
                             }
                             "typing_stop" => {
-                                let mut typing = get_typing().write().await;
-                                if let Some(indicators) = typing.get_mut(&presentation_id_clone) {
-                                    indicators.retain(|t| t.user_id != user_id_clone);
-                                }
+                                clear_slides_typing(&presentation_id_clone, &user_id_clone).await;
                             }
                             "selection" => {
                                 if let Some(data) = &slide_msg.data {

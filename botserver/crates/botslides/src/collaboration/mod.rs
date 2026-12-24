@@ -199,17 +199,21 @@ pub async fn handle_get_typing<D: DriveOps + Send + Sync + 'static>(
     if !can_join_deck_collab(state.as_ref(), &presentation_id, &user).await {
         return forbidden_presence();
     }
-    let typing = get_typing().read().await;
-    let indicators = match typing.get(&presentation_id) {
-        Some(indicators) => indicators.clone(),
-        None => Vec::new(),
-    };
-
     let now = Utc::now();
-    let active: Vec<&TypingIndicator> = indicators
-        .iter()
-        .filter(|t| (now - t.started_at).num_seconds() < 5)
-        .collect();
+    let active: Vec<TypingIndicator> = {
+        let mut typing = get_typing().write().await;
+        let active = match typing.get_mut(&presentation_id) {
+            Some(indicators) => {
+                indicators.retain(|t| (now - t.started_at).num_seconds() < 5);
+                indicators.clone()
+            }
+            None => Vec::new(),
+        };
+        if active.is_empty() {
+            typing.remove(&presentation_id);
+        }
+        active
+    };
 
     Json(serde_json::json!({ "typing": active })).into_response()
 }
