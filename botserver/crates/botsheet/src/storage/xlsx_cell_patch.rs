@@ -26,7 +26,7 @@ use super::xlsx_cell_build::{
 };
 use super::xlsx_cell_dimension::expand_dimension;
 use super::xlsx_cell_emit::parse_cell_key;
-use super::xlsx_cell_guard::{validate_number, CellGuards};
+use super::xlsx_cell_guard::{validate_number, validate_numeric_edit, CellGuards};
 use super::xlsx_cell_match::{matches_source, source_parts};
 use super::xlsx_cell_scan::{
     scan_sheet, ScannedCell, ScannedRow, ScannedSheet,
@@ -120,6 +120,7 @@ pub(crate) fn patch_cells(
                 if let Some(rewrite) = rewrites.get(&reference) {
                     applied_rewrites.insert(reference.clone());
                     guards.check_rewrite(&reference, row, col)?;
+                    validate_numeric_edit(&reference, desired.number(), cell)?;
                     let replacement = match rewrite {
                         SharedRewrite::Formula {
                             body,
@@ -180,6 +181,7 @@ pub(crate) fn patch_cells(
                     continue;
                 }
                 guards.check_rewrite(&reference, row, col)?;
+                validate_numeric_edit(&reference, desired.number(), cell)?;
                 check_phonetic_edit(source_raw, &desired, &reference, shared)?;
                 let replacement = build_cell(
                     Some(source_raw),
@@ -195,6 +197,7 @@ pub(crate) fn patch_cells(
             }
             None => {
                 guards.check_insert(&reference, row, col)?;
+                validate_numeric_edit(&reference, desired.number(), cell)?;
                 let prefix = if scan.rows.contains_key(&row) {
                     row_prefix
                 } else {

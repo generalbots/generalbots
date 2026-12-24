@@ -8,7 +8,7 @@
 //!   the group plan;
 //! * non-finite numeric input is refused before any bytes are produced.
 
-use crate::types::Worksheet;
+use crate::types::{CellData, Worksheet};
 
 use super::xlsx_cell_scan::{parse_reference, ScannedFormula, ScannedSheet};
 use super::xlsx_xml::{is_spreadsheet_ns, plain_attr, XmlScanner};
@@ -72,6 +72,7 @@ impl CellRange {
 pub(crate) struct CellGuards {
     pub(crate) merges: Vec<CellRange>,
     pub(crate) array_ranges: Vec<CellRange>,
+    protection: Option<botsheet_core::types::SheetProtection>,
 }
 
 impl CellGuards {
@@ -80,7 +81,10 @@ impl CellGuards {
         xml: &str,
         worksheet: &Worksheet,
     ) -> Result<Self, String> {
-        let mut guards = Self::default();
+        let mut guards = Self {
+            protection: worksheet.protection.clone(),
+            ..Self::default()
+        };
         let mut scanner = XmlScanner::new(xml);
         while let Some(tag) = scanner.next_tag()? {
             if tag.closing || tag.local != "mergeCell" || !is_spreadsheet_ns(tag.ns.as_deref()) {
@@ -114,9 +118,28 @@ impl CellGuards {
         Ok(guards)
     }
 
+    fn check_protected(&self, reference: &str, row: u32, col: u32) -> Result<(), String> {
+        let Some(protection) = self.protection.as_ref() else {
+            return Ok(());
+        };
+        if !protection.protected {
+            return Ok(());
+        }
+        if !protection.locked_cells.is_empty() {
+            let key = format!("{row},{col}");
+            if !protection.locked_cells.iter().any(|cell| cell == &key) {
+                return Ok(());
+            }
+        }
+        Err(format!(
+            "cell {reference}: worksheet is protected; unprotect it before editing cells"
+        ))
+    }
+
     /// Refuses rewriting an existing non-anchor merged member or array/spill
-    /// follower.
+    /// follower, or any cell of a protected worksheet.
     pub(crate) fn check_rewrite(&self, reference: &str, row: u32, col: u32) -> Result<(), String> {
+        self.check_protected(reference, row, col)?;
         for merge in &self.merges {
             if merge.contains(row, col) && !merge.is_anchor(row, col) {
                 return Err(format!(
@@ -136,9 +159,10 @@ impl CellGuards {
         Ok(())
     }
 
-    /// Refuses inserting a new cell inside a merged range or derived formula
-    /// range.
+    /// Refuses inserting a new cell inside a merged range, derived formula
+    /// range or protected worksheet.
     pub(crate) fn check_insert(&self, reference: &str, row: u32, col: u32) -> Result<(), String> {
+        self.check_protected(reference, row, col)?;
         for merge in &self.merges {
             if merge.contains(row, col) {
                 return Err(format!(
@@ -177,10 +201,114 @@ pub(crate) fn validate_number(reference: &str, number: f64) -> Result<(), String
     }
     if number.abs() > 1.0e308 {
         return Err(format!(
-            "cell {reference}: number is outside the xlsx representation range"
+            "cell {reference}: number is outside the xlsx representation range; refusing to lose precision"
         ));
     }
     Ok(())
+}
+
+/// Refuses a numeric edit whose decimal text or value cannot round-trip through
+/// the xlsx numeric representation (15 significant decimal digits).
+pub(crate) fn validate_numeric_edit(
+    reference: &str,
+    number: Option<f64>,
+    cell: &CellData,
+) -> Result<(), String> {
+    let Some(number) = number else {
+        return Ok(());
+    };
+    if cell.typed.is_none() {
+        if let Some(raw) = cell.value.as_deref() {
+            validate_numeric_text(reference, raw)?;
+        }
+    }
+    let Some((_, digits, _)) = canonical_decimal(&number.to_string()) else {
+        return Err(format!(
+            "cell {reference}: number cannot be represented in xlsx without losing precision"
+        ));
+    };
+    if digits != "0" && digits.len() > 15 {
+        return Err(format!(
+            "cell {reference}: number has more than 15 significant digits and cannot be represented in xlsx without losing precision"
+        ));
+    }
+    Ok(())
+}
+
+/// True when `text` parses to the same exact decimal value as the f64 it
+/// becomes; a decimal that rounds is refused instead of silently changed.
+pub(crate) fn validate_numeric_text(reference: &str, text: &str) -> Result<(), String> {
+    let trimmed = text.trim();
+    let Ok(number) = trimmed.parse::<f64>() else {
+        return Ok(());
+    };
+    if !number.is_finite() {
+        return Ok(());
+    }
+    let Some(input) = canonical_decimal(trimmed) else {
+        return Err(format!(
+            "cell {reference}: numeric text cannot be represented in xlsx without losing precision"
+        ));
+    };
+    let Some(parsed) = canonical_decimal(&number.to_string()) else {
+        return Err(format!(
+            "cell {reference}: numeric text cannot be represented in xlsx without losing precision"
+        ));
+    };
+    if input != parsed {
+        return Err(format!(
+            "cell {reference}: numeric text cannot be represented in xlsx without losing precision"
+        ));
+    }
+    Ok(())
+}
+
+/// Canonical decimal form `(negative, significant_digits, exponent)` where the
+/// value is `digits * 10^exponent` with leading/trailing zeros removed.
+fn canonical_decimal(text: &str) -> Option<(bool, String, i32)> {
+    let mut rest = text.trim();
+    if rest.is_empty() {
+        return None;
+    }
+    let negative = if let Some(stripped) = rest.strip_prefix('-') {
+        rest = stripped;
+        true
+    } else {
+        if let Some(stripped) = rest.strip_prefix('+') {
+            rest = stripped;
+        }
+        false
+    };
+    let exp_index = rest.find(|ch| ch == 'e' || ch == 'E');
+    let (mantissa, exponent_part) = match exp_index {
+        Some(index) => (&rest[..index], Some(&rest[index + 1..])),
+        None => (rest, None),
+    };
+    let exponent: i32 = match exponent_part {
+        Some(part) => part.parse().ok()?,
+        None => 0,
+    };
+    let (integer, fraction) = match mantissa.split_once('.') {
+        Some((left, right)) => (left, right),
+        None => (mantissa, ""),
+    };
+    if (integer.is_empty() && fraction.is_empty())
+        || !integer.chars().all(|ch| ch.is_ascii_digit())
+        || !fraction.chars().all(|ch| ch.is_ascii_digit())
+    {
+        return None;
+    }
+    let mut digits = format!("{integer}{fraction}");
+    let mut exponent = exponent.checked_sub(fraction.len() as i32)?;
+    let Some(first) = digits.find(|ch: char| ch != '0') else {
+        return Some((false, "0".to_string(), 0));
+    };
+    digits.drain(..first);
+    while digits.ends_with('0') {
+        digits.pop();
+        exponent = exponent.checked_add(1)?;
+    }
+    Some((negative, digits, exponent))
 }
 
 /// True when a raw display string is an identifier like `0017` that must stay
@@ -249,5 +377,17 @@ mod tests {
         assert!(validate_number("B2", 9.0).is_ok());
         assert!(validate_number("B2", f64::NAN).is_err());
         assert!(validate_number("B2", f64::INFINITY).is_err());
+        assert!(validate_number("B2", 1.0e308).is_ok());
+        assert!(validate_number("B2", 1.1e308).is_err());
+        assert!(validate_numeric_text("B2", "0.1").is_ok());
+        assert!(validate_numeric_text("B2", "1.20").is_ok());
+        assert!(validate_numeric_text("B2", "1e3").is_ok());
+        let error = validate_numeric_text("B2", "9007199254740993").expect_err("precision");
+        assert!(error.contains("precision"), "{error}");
+        let precise = CellData {
+            value: Some("1.2345678901234567".to_string()),
+            ..Default::default()
+        };
+        assert!(validate_numeric_edit("B2", Some(1.2345678901234567), &precise).is_err());
     }
 }
