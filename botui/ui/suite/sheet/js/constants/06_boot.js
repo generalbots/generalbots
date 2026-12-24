@@ -408,11 +408,23 @@
   });
 
   function initCollab(scopeBody) {
-    if (!window.GBCollab) return;
     var inst = activeInstance(scopeBody);
-    var gridFn = function () { return activeGrid(inst || scopeBody); };
     var docId = D.currentSheetId(inst);
     var SV = window.SheetVersion;
+    var gridFn = function () { return activeGrid(inst || scopeBody); };
+    // #4690 — a reloaded workbook must reconcile/show any persisted save-back
+    // marker as soon as its real id is bound, even when collab is unavailable.
+    // Scratch/unsaved ids are refused here and the open pipeline de-duplicates
+    // the boot/open passes so the endpoint is not fetched twice.
+    var realDoc = !D.isRealSheetId || D.isRealSheetId(docId);
+    if (realDoc) {
+      if (window.SheetOpenPipeline && typeof window.SheetOpenPipeline.refreshSaveStatus === "function") {
+        window.SheetOpenPipeline.refreshSaveStatus(docId, { instance: inst, ctx: inst || scopeBody });
+      } else if (window.SheetSaveStatus && typeof window.SheetSaveStatus.refresh === "function") {
+        window.SheetSaveStatus.refresh(docId, inst || scopeBody);
+      }
+    }
+    if (!window.GBCollab) return;
     function noteReconciled(result) {
       if (!SV || !result || !result.applied) return;
       SV.announce(tr(
@@ -431,7 +443,6 @@
     // The boot sentinel "current" is an unsaved scratch workbook with no
     // server session: `/version` and `/ws/sheet/:id` would 404/refuse. Wait
     // for `loadSheet`/`newSheet` to bind a real id and call this again.
-    var realDoc = !D.isRealSheetId || D.isRealSheetId(docId);
     if (SV && realDoc) {
       SV.refresh(docId);
     }

@@ -295,6 +295,8 @@ pub fn sibling_xlsx_path(source_path: &str) -> String {
 /// typed outcome is part of the save result — never a detached task that only
 /// logs its error.
 #[cfg(all(test, feature = "xlsx"))]
+mod save_back_identity_tests;
+#[cfg(all(test, feature = "xlsx"))]
 mod save_back_replay_tests;
 #[cfg(all(test, feature = "xlsx"))]
 mod save_copy_tests;

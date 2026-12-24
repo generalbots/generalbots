@@ -57,8 +57,10 @@ pub(super) fn marker_matches_workbook(
         && (record.source_revision.is_none() || record.source_revision == source_revision(sheet))
 }
 
-/// True when a marker's operation id matches the candidate being replayed or
-/// the legacy id format written before candidate hashes were recorded.
+/// True when a marker's operation id matches the exact candidate being
+/// replayed or the exact legacy id written before candidate hashes were
+/// recorded. A marker with the same workbook/timestamp/path but a different
+/// candidate hash is a foreign/stale operation and must not replay (#4693).
 pub(super) fn marker_matches_operation(
     recorded: Option<&str>,
     sheet: &Spreadsheet,
@@ -69,9 +71,7 @@ pub(super) fn marker_matches_operation(
         return true;
     };
     let legacy = operation_id(sheet, target, None);
-    recorded == legacy
-        || recorded == operation_id(sheet, target, Some(candidate_hash))
-        || recorded.starts_with(&format!("{legacy}:"))
+    recorded == legacy || recorded == operation_id(sheet, target, Some(candidate_hash))
 }
 
 impl WriterInner {

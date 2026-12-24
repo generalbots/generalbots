@@ -230,6 +230,11 @@
     }).then(function (body) {
       if (!body) return null;
       if (expectedBar && !expectedBar.parentNode) return null;
+      // #4690 — a passive open refresh with no persisted marker answers
+      // `no_target`; do not paint a misleading "no source" strip on every load.
+      if (!expectedBar && body.write_back && body.write_back.state === "no_target") {
+        return null;
+      }
       var nextOpts = {};
       Object.keys(opts || {}).forEach(function (key) { nextOpts[key] = opts[key]; });
       if (expectedBar && expectedBar.__sheetSaveStatusHost) {
