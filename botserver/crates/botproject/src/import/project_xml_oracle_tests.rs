@@ -152,7 +152,8 @@ fn project_xml_roundtrip_reopen_second_edit_and_undo() {
         &imported.tasks,
         &imported.resources,
         &imported.assignments,
-    );
+    )
+    .expect("MS Project XML export");
     let deltas = compare_project_xml(PROJECT_XML, &exported).expect("parse exported project XML");
     assert!(
         deltas.is_empty(),
@@ -170,7 +171,8 @@ fn project_xml_roundtrip_reopen_second_edit_and_undo() {
         &imported.tasks,
         &imported.resources,
         &imported.assignments,
-    );
+    )
+    .expect("MS Project XML export");
     assert_only_allowed_change(PROJECT_XML, &edited, "task[1].Name", "Design", "Design v2")
         .expect("first edit must be the only semantic delta");
 
@@ -192,7 +194,8 @@ fn project_xml_roundtrip_reopen_second_edit_and_undo() {
         &reopened.tasks,
         &reopened.resources,
         &reopened.assignments,
-    );
+    )
+    .expect("MS Project XML export");
     let deltas = compare_project_xml(PROJECT_XML, &second).expect("parse second edit");
     assert_eq!(deltas.len(), 2, "second edit adds one more delta: {deltas:?}");
 
@@ -211,7 +214,8 @@ fn project_xml_roundtrip_reopen_second_edit_and_undo() {
         &undone.tasks,
         &undone.resources,
         &undone.assignments,
-    );
+    )
+    .expect("MS Project XML export");
     let deltas = compare_project_xml(PROJECT_XML, &restored).expect("parse undo export");
     assert!(
         deltas.is_empty(),

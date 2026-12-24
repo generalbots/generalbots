@@ -21,6 +21,7 @@ use std::sync::OnceLock;
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 
+#[path = "office_release_gates_decision.rs"]
 mod decision;
 pub use decision::{
     decide, decide_by_names, ReleaseContext, ReleaseDecision, ReleaseGrant, ReleaseRefusal,
