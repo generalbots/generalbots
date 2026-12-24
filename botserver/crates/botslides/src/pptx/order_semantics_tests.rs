@@ -3,7 +3,7 @@
 //! missing/foreign parts and cross-section ambiguity fail closed.
 
 use super::surgery::{apply_slide_changes, SlideChanges};
-use super::test_support::{full_deck, part, raw_entry, rewrite_part};
+use super::test_support::{full_deck, part, raw_entry, rewrite_part, text_box};
 
 const SLIDE1: &str = "ppt/slides/slide1.xml";
 const SLIDE2: &str = "ppt/slides/slide2.xml";
@@ -118,8 +118,11 @@ fn a_reorder_blocks_missing_foreign_or_duplicate_persistent_ids() {
 
 #[test]
 fn a_three_slide_reorder_moves_last_to_first_and_reopens_in_new_order() {
+    let first = text_box(10, 20, 400, 100, &["First"], true);
+    let second = text_box(10, 20, 400, 100, &["Second"], true);
+    let third = text_box(10, 20, 400, 100, &["Third"], true);
     let original = full_deck(
-        &["First", "Second", "Third"],
+        &[&first, &second, &third],
         &[Some("Note one"), Some("Note two"), Some("Note three")],
     );
     let output = apply_slide_changes(&original, &reorder(&[SLIDE3, SLIDE1, SLIDE2]))

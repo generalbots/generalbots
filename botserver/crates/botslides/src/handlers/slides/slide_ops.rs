@@ -296,7 +296,7 @@ mod notes_target_tests {
         let index = notes_slide_index(&deck, &request(0, Some("second")))
             .expect("reordered slide id resolves to its new index");
         assert_eq!(index, 0);
-        let index = notes_slide_index(&deck, &request(1, Some("second")))
+        let index = notes_slide_index(&deck, &request(1, Some("first")))
             .expect("matching id and index resolve");
         assert_eq!(index, 1);
     }

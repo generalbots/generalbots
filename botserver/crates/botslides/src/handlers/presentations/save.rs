@@ -437,6 +437,7 @@ async fn handle_save_presentation_with_policy<D: DriveOps>(
     if let Some(binding) = source_binding.as_ref() {
         response = response.with_source_binding(binding);
     }
+    response.model_revision = Some(model_revision);
     // #3268 — patch counters/warnings travel with the save response.
     match patch {
         Some(patch) => Ok(Json(response.with_patch(patch))),

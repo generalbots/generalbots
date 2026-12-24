@@ -106,15 +106,12 @@ fn editing_one_run_of_a_multi_run_paragraph_preserves_the_others() {
          <a:r><a:rPr i=\"1\"/><a:t>Q1</a:t></a:r></a:p>",
     );
     let original = full_deck(&[&body], &[None]);
-    let patched = match preserve_pptx(
-        &original,
-        &source_of(&original),
-        &[model(vec![shape(
-            &["Bold Q2"],
-            (10.0, 20.0, 400.0, 100.0),
-        )])],
-    )
-    .expect("preserve")
+    let source = source_of(&original);
+    let mut imported = super::load_pptx(&original).expect("import");
+    imported.slides[0].elements[0].content.text = Some("Bold Q2".to_string());
+    let imported = super::model_slides(&imported);
+    let patched = match preserve_pptx(&original, &source, &imported)
+        .expect("preserve")
     {
         PreservedPptx::Patched(bytes, report) => {
             assert_eq!(report.preserved, 0);

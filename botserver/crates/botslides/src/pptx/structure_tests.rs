@@ -48,13 +48,8 @@ fn insert_at(anchor: usize, anchor_id: Option<u32>, after: bool, text: &str) -> 
 }
 
 fn two_identified_boxes(first_id: u32, second_id: u32) -> Vec<u8> {
-    full_deck(
-        &[
-            &identified_box(first_id, "First", 20),
-            &identified_box(second_id, "Second", 200),
-        ],
-        &[None],
-    )
+    let body = format!("{}{}", identified_box(first_id, "First", 20), identified_box(second_id, "Second", 200));
+    full_deck(&[&body], &[None])
 }
 
 #[test]
