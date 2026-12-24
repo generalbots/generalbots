@@ -117,13 +117,22 @@
   }
 
   function schedule(sheetId) {
-    const ctx = context();
-    if (!ctx.body || (sheetId != null && String(sheetId) !== ctx.id)) return;
-    const previous = scheduled.get(ctx.grid);
+    const initial = context();
+    if (!initial.grid || !initial.body || (sheetId != null && String(sheetId) !== initial.id)) return;
+    const previous = scheduled.get(initial.grid);
     if (previous) clearTimeout(previous.timer);
     const revision = (previous?.revision || 0) + 1;
-    const timer = setTimeout(function () { void refresh(ctx, revision); }, debounceMs);
-    scheduled.set(ctx.grid, { revision, timer });
+    const timer = setTimeout(function () {
+      // Resolve the worksheet when the debounce fires. A gb-sheet-tab event
+      // reaches this document listener before the shared window listener
+      // updates the active worksheet, so capturing context synchronously
+      // would read the previous tab and then reject the refresh after its
+      // range reads as stale (#4252).
+      const ctx = context();
+      if (!ctx.body || (sheetId != null && String(sheetId) !== ctx.id)) return;
+      void refresh(ctx, revision);
+    }, debounceMs);
+    scheduled.set(initial.grid, { revision, timer });
   }
 
   defaults.notifyChartDataChanged = schedule;
@@ -133,5 +142,8 @@
       return snapshot?.signature === JSON.stringify(references(chart)) ? data.model(chart, snapshot.read) : null;
     },
   };
-  document.addEventListener("gb-sheet-tab", function () { schedule(); });
+  document.addEventListener("gb-sheet-tab", function () {
+    // Let the bubbling tab event finish updating the active worksheet first.
+    setTimeout(function () { schedule(); }, 0);
+  });
 })();
