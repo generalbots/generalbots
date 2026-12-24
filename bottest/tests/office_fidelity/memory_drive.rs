@@ -12,10 +12,20 @@ use botlib::traits::{
     BoxFutureVecDriveObject, BoxFutureVecString, BoxFutureVecU8, DriveListResult, DriveRepository,
 };
 
+#[derive(Debug, Clone)]
+enum WriteFault {
+    /// Refuse before the object version changes.
+    BeforeCommit(String),
+    /// Commit the new object, then lose the acknowledgement returned to the
+    /// caller. This is the ambiguous "did my write land?" failure.
+    AfterCommit(String),
+}
+
 #[derive(Debug, Default)]
 pub struct MemoryDrive {
     objects: Mutex<HashMap<String, Vec<u8>>>,
     read_faults: Mutex<HashMap<String, String>>,
+    write_faults: Mutex<HashMap<String, WriteFault>>,
     writes: Mutex<Vec<String>>,
 }
 
@@ -54,6 +64,37 @@ impl MemoryDrive {
         }
     }
 
+    /// A read timeout is still a failed read, distinct from a missing object or
+    /// a denied capability; only the error text tells the production path which
+    /// typed refusal reason to report.
+    pub fn timeout_read(&self, bucket: &str, key: &str) {
+        self.fail_read(bucket, key, "connection timed out");
+    }
+
+    pub fn fail_write(&self, bucket: &str, key: &str, error: &str) {
+        if let Ok(mut faults) = self.write_faults.lock() {
+            faults.insert(
+                object_key(bucket, key),
+                WriteFault::BeforeCommit(error.to_string()),
+            );
+        }
+    }
+
+    pub fn lose_write_ack(&self, bucket: &str, key: &str, error: &str) {
+        if let Ok(mut faults) = self.write_faults.lock() {
+            faults.insert(
+                object_key(bucket, key),
+                WriteFault::AfterCommit(error.to_string()),
+            );
+        }
+    }
+
+    pub fn clear_write_fault(&self, bucket: &str, key: &str) {
+        if let Ok(mut faults) = self.write_faults.lock() {
+            faults.remove(&object_key(bucket, key));
+        }
+    }
+
     pub fn writes(&self) -> Vec<String> {
         self.writes
             .lock()
@@ -65,6 +106,16 @@ impl MemoryDrive {
         if let Ok(mut writes) = self.writes.lock() {
             writes.clear();
         }
+    }
+
+    pub fn keys(&self) -> Vec<String> {
+        let mut keys: Vec<String> = self
+            .objects
+            .lock()
+            .map(|objects| objects.keys().cloned().collect())
+            .unwrap_or_default();
+        keys.sort();
+        keys
     }
 }
 
@@ -80,10 +131,25 @@ impl DriveRepository for MemoryDrive {
         if let Ok(mut writes) = self.writes.lock() {
             writes.push(full.clone());
         }
+        let fault = self
+            .write_faults
+            .lock()
+            .ok()
+            .and_then(|faults| faults.get(&full).cloned());
+        let after_commit_error = match fault {
+            Some(WriteFault::BeforeCommit(error)) => {
+                return Box::pin(async move { Err(error) });
+            }
+            Some(WriteFault::AfterCommit(error)) => Some(error),
+            None => None,
+        };
         match self.objects.lock() {
             Ok(mut objects) => {
                 objects.insert(full, data);
-                Box::pin(async { Ok(()) })
+                match after_commit_error {
+                    Some(error) => Box::pin(async move { Err(error) }),
+                    None => Box::pin(async { Ok(()) }),
+                }
             }
             Err(error) => {
                 let message = format!("memory drive unavailable: {error}");
