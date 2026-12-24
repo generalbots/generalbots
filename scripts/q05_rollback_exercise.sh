@@ -77,6 +77,7 @@ start_server() {
     Q05_BUCKET="$bucket" \
     Q05_BIND="127.0.0.1:$port" \
     Q05_BUILD_SHA="$build_sha" \
+    Q05_FIXTURE="$fixture" \
     DATABASE_URL="$DATABASE_URL" \
     GB_OFFICE_RELEASE_DOCS_SAVE=true \
     GB_OFFICE_RELEASE_DOCS_SAVE_TEST_TENANTS=1 \
@@ -301,6 +302,7 @@ verify_cold_reopen() {
         "Not a deployed staging or full botserver distribution run: the harness boots only the actual botdocs Axum route table in an example process with loopback test-header identity, on-disk Drive stand-in and a PostgreSQL pool for the drive_public_links/resource_permissions lookups.",
         "Storage is a local filesystem stand-in implementing DriveRepository, not OtterIO/S3; the imported fixture is a synthetic two-paragraph DOCX, not tenant data.",
         "No real browser or visual DOM UAT ran; the Node test loads the shipped GBOfflineDraft and Docs save modules in a vm sandbox and talks to the real harness over HTTP.",
+        "The loopback test-only harness registers a fixture-scoped malware scanner stub that returns Clean only for the exact bundled synthetic DOCX bytes; it is not a real malware scan. Production botserver boot still registers ClamAV fail-closed.",
         "Only the Docs save/story-patch capability was exercised at runtime; Sheets, Slides, Project and native MPP writing remain contract-only/disabled.",
         "The Docs UI does not yet call /api/docs/docx/story-patch directly; the new-client refusal is a real HTTP story-patch request whose rejected edit is stored via GBOfflineDraft, then recovered by the old-client /api/docs/save path.",
         "office_release_gates.json keeps status contract-only, live_proof not-run and tested_build null until a real staging run supplies evidence; this scheduled CI artifact names its own tested build SHA."
@@ -328,6 +330,7 @@ verify_cold_reopen() {
     echo "## Honest limitations"
     echo "- Not deployed staging or full botserver: only the real \`botdocs\` router in a test-only example process, loopback header identity, local-disk \`DriveRepository\`, and PostgreSQL tables for public-link revocation/permission checks."
     echo "- No OtterIO/S3, no real tenant data, no real browser/DOM UAT; the Node test drives shipped draft/save modules in a vm sandbox against real HTTP."
+    echo "- The loopback test-only harness registers a fixture-scoped malware scanner stub that returns Clean only for the exact bundled synthetic DOCX bytes; it is not a real malware scan. Production botserver boot still registers ClamAV fail-closed."
     echo "- Only Docs save/story-patch was exercised; Sheets, Slides, Project and native MPP stay contract-only/disabled."
     echo "- The Docs UI does not yet call \`/api/docs/docx/story-patch\`; refusal recovery is a direct HTTP request stored through \`GBOfflineDraft\`, then restored through legacy \`/api/docs/save\`."
     echo "- \`office_release_gates.json\` remains \`contract-only\` / \`live_proof: not-run\` / \`tested_build: null\` because this is a CI harness artifact, not a deployed staging run."

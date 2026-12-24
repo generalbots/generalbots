@@ -386,6 +386,10 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         .map_err(|_| "Q05_STORAGE_DIR is required (persistent on-disk Drive root)")?;
     let database_url =
         std::env::var("DATABASE_URL").map_err(|_| "DATABASE_URL is required (PostgreSQL)")?;
+    let fixture_path = std::env::var("Q05_FIXTURE")
+        .map_err(|_| "Q05_FIXTURE is required (synthetic DOCX accepted by the test-only scanner)")?;
+    let fixture_bytes = fs::read(&fixture_path)
+        .map_err(|error| format!("read fixture {fixture_path}: {error}"))?;
     let bucket = std::env::var("Q05_BUCKET").unwrap_or_else(|_| "q05-tenant".to_string());
     let bind = std::env::var("Q05_BIND").unwrap_or_else(|_| "127.0.0.1:18085".to_string());
     let address: SocketAddr = bind
@@ -421,6 +425,30 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         "Q05_HARNESS_BUILD_SHA={}",
         std::env::var("Q05_BUILD_SHA").unwrap_or_else(|_| "unknown".to_string())
     );
+
+    // The production import gate fails closed without a registered scanner.
+    // This loopback test-only harness registers a deterministic scanner that
+    // accepts only the bundled synthetic fixture bytes, so it cannot be used
+    // to admit arbitrary uploads even if someone runs the example locally.
+    let scanner: Box<botsecurity_core::upload_policy::MalwareScanner> =
+        Box::new(move |data: &[u8], _filename: &str| {
+            if data == fixture_bytes.as_slice() {
+                botsecurity_core::upload_policy::MalwareScanDecision::Clean {
+                    scanner: "q05-synthetic-fixture-scanner".to_string(),
+                }
+            } else {
+                botsecurity_core::upload_policy::MalwareScanDecision::Failed {
+                    detail: "q05 harness scanner only accepts the bundled synthetic fixture"
+                        .to_string(),
+                }
+            }
+        });
+    if !botsecurity_core::upload_policy::set_malware_scanner(scanner) {
+        return Err(
+            "upload malware scanner hook already occupied; refusing Q05 harness startup".into(),
+        );
+    }
+    eprintln!("Q05_HARNESS_SCANNER=fixture-only:{fixture_path}");
 
     let app: Router = botdocs::configure_docs_routes()
         .route("/__q05/health", get(health))
