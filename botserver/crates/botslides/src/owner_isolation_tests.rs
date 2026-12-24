@@ -4,6 +4,10 @@
 //! caller can only reach the decks under `users/{their id}/presentations/`.
 
 use crate::auth::SlidesUser;
+use crate::collaboration::{
+    get_presence, get_typing, handle_get_presence, handle_get_typing, TypingIndicator,
+    UserPresence,
+};
 use crate::handlers::handle_new_presentation;
 use crate::storage::{
     create_new_presentation, delete_presentation_from_drive, list_presentations_from_drive,
@@ -11,6 +15,7 @@ use crate::storage::{
 };
 use crate::SlidesState;
 use axum::body::Body;
+use axum::extract::{Path, State};
 use axum::http::{Request, StatusCode};
 use axum::routing::get;
 use axum::Router;
@@ -262,4 +267,105 @@ async fn listed_deck_reopens_with_saved_typography_and_background() {
         "font-size:23.5px", "justify-content:flex-end"] {
         assert!(html.contains(css), "missing {css}");
     }
+}
+
+
+
+#[tokio::test]
+async fn presence_rest_requires_auth_and_isolates_decks() {
+    let drive = MemoryDrive::default();
+    let deck = seed(&drive, "user-a", "Alice deck").await;
+    let id = deck.id.clone();
+    get_presence().write().await.insert(
+        id.clone(),
+        vec![UserPresence {
+            user_id: "user-a".into(),
+            user_name: "Alice".into(),
+            user_color: "#FF6B6B".into(),
+            current_slide: Some(0),
+            current_element: None,
+            last_active: chrono::Utc::now(),
+            status: "active".into(),
+        }],
+    );
+
+    let app = Router::new()
+        .route(
+            "/api/slides/:presentation_id/presence",
+            get(handle_get_presence::<MemoryDrive>),
+        )
+        .with_state(slides_state(MemoryDrive::default()));
+    let anonymous = app
+        .oneshot(
+            Request::builder()
+                .uri(format!("/api/slides/{id}/presence"))
+                .body(Body::empty())
+                .expect("request"),
+        )
+        .await
+        .expect("response");
+    assert_eq!(anonymous.status(), StatusCode::UNAUTHORIZED);
+
+    let state = slides_state(drive);
+    let denied = handle_get_presence(
+        State(state.clone()),
+        SlidesUser::new("user-b", "Bob"),
+        Path(id.clone()),
+    )
+    .await;
+    assert_eq!(denied.status(), StatusCode::FORBIDDEN);
+    let allowed = handle_get_presence(
+        State(state.clone()),
+        SlidesUser::new("user-a", "Alice"),
+        Path(id.clone()),
+    )
+    .await;
+    assert_eq!(allowed.status(), StatusCode::OK);
+    let body = axum::body::to_bytes(allowed.into_body(), usize::MAX)
+        .await
+        .expect("body");
+    let payload: serde_json::Value = serde_json::from_slice(&body).expect("json");
+    assert_eq!(payload["users"][0]["user_id"], serde_json::json!("user-a"));
+
+    let now = chrono::Utc::now();
+    get_typing().write().await.insert(
+        id.clone(),
+        vec![
+            TypingIndicator {
+                user_id: "old".into(),
+                user_name: "Old".into(),
+                slide_index: 0,
+                element_id: "e0".into(),
+                started_at: now - chrono::Duration::seconds(20),
+            },
+            TypingIndicator {
+                user_id: "user-a".into(),
+                user_name: "Alice".into(),
+                slide_index: 0,
+                element_id: "e1".into(),
+                started_at: now,
+            },
+        ],
+    );
+    let typing = handle_get_typing(
+        State(state.clone()),
+        SlidesUser::new("user-a", "Alice"),
+        Path(id.clone()),
+    )
+    .await;
+    assert_eq!(typing.status(), StatusCode::OK);
+    let body = axum::body::to_bytes(typing.into_body(), usize::MAX)
+        .await
+        .expect("body");
+    let payload: serde_json::Value = serde_json::from_slice(&body).expect("json");
+    assert_eq!(payload["typing"].as_array().map(Vec::len), Some(1));
+    assert_eq!(payload["typing"][0]["user_id"], serde_json::json!("user-a"));
+    assert_eq!(
+        get_typing().read().await.get(&id).map(Vec::len),
+        Some(1),
+        "expired typing is pruned"
+    );
+
+    get_presence().write().await.remove(&id);
+    get_typing().write().await.remove(&id);
 }

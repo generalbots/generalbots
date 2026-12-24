@@ -166,6 +166,33 @@ mod tests {
     }
 
     #[test]
+    fn a_lagged_socket_gets_an_explicit_resync_and_keeps_edits() {
+        let (tx, mut rx) = tokio::sync::broadcast::channel(4);
+        for index in 0..12 {
+            if tx.send(frame("edit", "a", &index.to_string())).is_err() {
+                break;
+            }
+        }
+        let (drained, skipped) = drain_ready(&mut rx);
+        let skipped = skipped.unwrap_or(0);
+        assert!(skipped > 0, "overflowing the room buffer reports skipped frames");
+        let resync = resync_frame("doc-1", skipped);
+        assert_eq!(resync.msg_type, "resync");
+        assert!(
+            resync.user_id.is_empty(),
+            "a resync is addressed to this socket, not filtered as a peer frame"
+        );
+        let kept = coalesce(vec![resync, frame("edit", "a", "latest")]);
+        assert_eq!(kept.len(), 2);
+        assert_eq!(kept[0].msg_type, "resync");
+        assert_eq!(kept[1].msg_type, "edit");
+        assert!(
+            !drained.is_empty() && drained.len() <= MAX_COALESCED,
+            "the frame budget bounds what one wake drains"
+        );
+    }
+
+    #[test]
     fn draining_stops_at_the_budget_and_reports_no_drop_when_current() {
         let (tx, mut rx) = tokio::sync::broadcast::channel(MAX_COALESCED + 8);
         for index in 0..MAX_COALESCED + 4 {

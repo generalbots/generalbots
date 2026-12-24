@@ -10,7 +10,7 @@ use super::*;
 use crate::auth::DocUser;
 use crate::legacy::is_legacy_owner;
 use crate::state::DocState;
-use axum::http::StatusCode;
+use axum::http::{HeaderMap, StatusCode};
 use diesel::{sql_query, sql_types::Text, QueryableByName, RunQueryDsl};
 
 pub fn get_collab_channels() -> &'static CollaborationChannels {
@@ -71,6 +71,27 @@ pub async fn handle_get_presence(
     let users = presence.get(&doc_id).cloned().unwrap_or_else(Vec::new);
     Json(serde_json::json!({ "users": users })).into_response()
 }
+/// Typing rows older than this are no longer returned or retained (#3012).
+const TYPING_TTL_SECS: i64 = 5;
+
+pub(super) fn retain_active_typing(
+    typing: &mut HashMap<String, Vec<TypingIndicator>>,
+    doc_id: &str,
+    now: chrono::DateTime<Utc>,
+) -> Vec<TypingIndicator> {
+    let active = match typing.get_mut(doc_id) {
+        Some(indicators) => {
+            indicators.retain(|t| (now - t.started_at).num_seconds() < TYPING_TTL_SECS);
+            indicators.clone()
+        }
+        None => Vec::new(),
+    };
+    if active.is_empty() {
+        typing.remove(doc_id);
+    }
+    active
+}
+
 pub async fn handle_get_typing(
     State(state): State<Arc<DocState>>,
     user: DocUser,
@@ -79,14 +100,10 @@ pub async fn handle_get_typing(
     if let Err(response) = authorize_presence(&state, &doc_id, &user).await {
         return response;
     }
-    let typing = get_typing().read().await;
-    let indicators = typing.get(&doc_id).cloned().unwrap_or_else(Vec::new);
-
-    let now = Utc::now();
-    let active: Vec<&TypingIndicator> = indicators
-        .iter()
-        .filter(|t| (now - t.started_at).num_seconds() < 5)
-        .collect();
+    let active = {
+        let mut typing = get_typing().write().await;
+        retain_active_typing(&mut *typing, &doc_id, Utc::now())
+    };
 
     Json(serde_json::json!({ "typing": active })).into_response()
 }
@@ -271,9 +288,13 @@ pub(super) async fn authorize_doc_ws(
     let Some(owner) = DocUser::verified(user_id, user_name) else {
         return Err(DocAccessError::InvalidIdentity);
     };
+    // Ownership is sufficient and needs no permission-store round trip; a
+    // shared document resolves its explicit grant from the store.
+    if owns_doc(state, &owner, doc_id).await {
+        return Ok(());
+    }
     let role = resolve_doc_role(state, doc_id, user_id, user_name);
-    let is_owner = owns_doc(state, &owner, doc_id).await;
-    if grants_doc_access(role.as_deref(), is_owner) {
+    if grants_doc_access(role.as_deref(), false) {
         Ok(())
     } else {
         Err(DocAccessError::Forbidden)
@@ -308,9 +329,11 @@ pub async fn handle_docs_websocket(
     ws: WebSocketUpgrade,
     Path(doc_id): Path<String>,
     Query(q): Query<WsAuthQuery>,
+    headers: HeaderMap,
     State(state): State<Arc<DocState>>,
 ) -> Response {
-    let identity = match extract_user_from_token(&q.token) {
+    let token = ws_token(&q.token, &headers);
+    let identity = match extract_user_from_token(&token) {
         Ok(identity) => identity,
         Err(reason) => {
             log::warn!(

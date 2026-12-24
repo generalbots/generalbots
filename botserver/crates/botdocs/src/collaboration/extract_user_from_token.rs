@@ -11,7 +11,7 @@
 //! the edit gate are attributed to, so it has to be the *same* id the Docs REST
 //! handlers use. See [`canonical_user_id`].
 
-use axum::http::StatusCode;
+use axum::http::{HeaderMap, StatusCode};
 use axum::response::{IntoResponse, Response};
 use axum::Json;
 use botsecurity_core::canonical_identity;
@@ -42,6 +42,35 @@ pub(super) fn canonical_user_id(sub: &str) -> Result<String, JwtVerifyError> {
     canonical_identity::canonical_user_id(sub)
         .map(|id| id.to_string())
         .ok_or(JwtVerifyError::MissingSubject)
+}
+
+/// Reads the suite credential cookie for cookie-only WebSocket upgrades.
+/// The value is still verified as a signed JWT by [`extract_user_from_token`].
+pub(super) fn access_token_cookie(headers: &HeaderMap) -> Option<String> {
+    headers
+        .get(axum::http::header::COOKIE)?
+        .to_str()
+        .ok()?
+        .split(';')
+        .find_map(|cookie| {
+            let (name, value) = cookie.trim().split_once('=')?;
+            if name == "gb-access-token" {
+                let value = value.trim();
+                if value.is_empty() { None } else { Some(value.to_string()) }
+            } else {
+                None
+            }
+        })
+}
+
+/// The WebSocket credential source order: explicit `?token=` first, then the
+/// HttpOnly `gb-access-token` cookie the browser upgrade carries (#3705).
+pub(super) fn ws_token(query_token: &str, headers: &HeaderMap) -> String {
+    let query = query_token.trim();
+    if !query.is_empty() {
+        return query.to_string();
+    }
+    access_token_cookie(headers).unwrap_or_default()
 }
 
 /// Resolves `(user_id, display_name)` from a **verified** document token.

@@ -9,8 +9,11 @@
 //! foreign-key token yields an error instead of an identity, so the upgrade is
 //! refused and no writable guest session is created.
 
-use super::{canonical_user_id, extract_user_from_token, reason_code, unauthorized};
-use axum::http::StatusCode;
+use super::{
+    access_token_cookie, canonical_user_id, extract_user_from_token, reason_code, unauthorized,
+    ws_token,
+};
+use axum::http::{HeaderMap, HeaderValue, StatusCode};
 use base64::{engine::general_purpose::URL_SAFE_NO_PAD, Engine as _};
 use botsecurity_core::verified_jwt::{resolve_saas_jwt_secret, JwtVerifyError};
 use hmac::{Hmac, Mac};
@@ -226,4 +229,30 @@ fn every_refusal_maps_to_a_distinct_machine_readable_code() {
     unique.sort_unstable();
     unique.dedup();
     assert_eq!(unique.len(), codes.len(), "{codes:?}");
+}
+
+
+#[test]
+fn cookie_session_token_is_used_for_docs_ws_upgrade_when_query_is_empty() {
+    let jwt = token(claims());
+    let mut headers = HeaderMap::new();
+    headers.insert(
+        axum::http::header::COOKIE,
+        HeaderValue::from_str(&format!("theme=dark; gb-access-token={jwt}; lang=en"))
+            .expect("cookie header"),
+    );
+    assert_eq!(access_token_cookie(&headers), Some(jwt.clone()));
+    assert_eq!(ws_token("", &headers), jwt);
+    assert_eq!(ws_token("  ", &headers), jwt);
+    assert_eq!(
+        extract_user_from_token(&ws_token("", &headers)),
+        extract_user_from_token(&jwt),
+        "the cookie resolves the same verified identity as an explicit token"
+    );
+
+    let explicit = "query-token-value";
+    assert_eq!(ws_token(explicit, &headers), explicit);
+    let blank = HeaderMap::new();
+    assert_eq!(ws_token("", &blank), "");
+    assert_eq!(access_token_cookie(&blank), None);
 }
