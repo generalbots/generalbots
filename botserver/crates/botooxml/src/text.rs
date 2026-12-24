@@ -142,6 +142,9 @@ impl FontFace {
     /// Pinned advance width in em. Values are deterministic across native and
     /// WASM builds; they are approximations, not font table dumps.
     pub fn advance_em(&self, ch: char, bold: bool, italic: bool) -> f64 {
+        if is_combining(ch) || is_variation_selector(ch) || is_skin_tone(ch) || ch == '\u{200D}' {
+            return 0.0;
+        }
         let mut width = if ch.is_ascii() {
             match ch {
                 ' ' => 0.278,
@@ -157,8 +160,6 @@ impl FontFace {
             1.0
         } else if is_emoji(ch) || is_regional_indicator(ch) {
             1.0
-        } else if is_combining(ch) || is_variation_selector(ch) || is_skin_tone(ch) || ch == '\u{200D}' {
-            0.0
         } else if is_arabic(ch) || is_hebrew(ch) {
             0.55
         } else if is_latin_extended(ch) {

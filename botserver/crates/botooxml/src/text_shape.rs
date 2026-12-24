@@ -160,12 +160,6 @@ pub fn shape_text(
     if let Some(warning) = resolved.warning {
         warnings.push(warning);
     }
-    if matches!(script, Script::Arabic | Script::Hebrew) {
-        warnings.push(ShapingWarning::UnsupportedShaping {
-            script,
-            approximation: "contextual joining and mark positioning are approximated with pinned metrics",
-        });
-    }
     let graphemes = grapheme_clusters(text);
     let mut logical = Vec::new();
     let mut grapheme_index = 0usize;
@@ -248,6 +242,20 @@ pub fn shape_text(
         grapheme_index += 1;
     }
     logical.sort_by_key(|cluster| cluster.start_byte);
+    let has_arabic = logical.iter().any(|cluster| cluster.script == Script::Arabic);
+    let has_hebrew = logical.iter().any(|cluster| cluster.script == Script::Hebrew);
+    if has_arabic {
+        warnings.push(ShapingWarning::UnsupportedShaping {
+            script: Script::Arabic,
+            approximation: "contextual joining and mark positioning are approximated with pinned metrics",
+        });
+    }
+    if has_hebrew {
+        warnings.push(ShapingWarning::UnsupportedShaping {
+            script: Script::Hebrew,
+            approximation: "contextual joining and mark positioning are approximated with pinned metrics",
+        });
+    }
     let mut runs: Vec<(TextDirection, Vec<usize>)> = Vec::new();
     for (index, cluster) in logical.iter().enumerate() {
         match runs.last_mut() {
@@ -321,7 +329,7 @@ pub fn shape_text(
             glyph_end,
             x_css_px: x,
             advance_css_px: cluster.advance_css_px,
-            is_rtl: cluster.direction == TextDirection::Rtl && base == TextDirection::Rtl,
+            is_rtl: cluster.direction == TextDirection::Rtl,
             script: cluster.script,
         });
         x += cluster.advance_css_px;
