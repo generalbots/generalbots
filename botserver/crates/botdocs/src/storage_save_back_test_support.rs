@@ -174,10 +174,10 @@ pub(super) fn sample_docx(text: &str) -> Vec<u8> {
     use docx_rs::{Docx, Paragraph, Run};
     let docx = Docx::new().add_paragraph(Paragraph::new().add_run(Run::new().add_text(text)));
     let mut buffer = std::io::Cursor::new(Vec::new());
-    match docx.build().pack(&mut buffer) {
-        Ok(()) => buffer.into_inner(),
-        Err(error) => panic!("pack the sample DOCX: {error}"),
+    if docx.build().pack(&mut buffer).is_err() {
+        return Vec::new();
     }
+    buffer.into_inner()
 }
 
 /// A minimal ODF text package: a ZIP whose first, stored entry is the ODF text

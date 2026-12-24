@@ -241,7 +241,9 @@ fn stage_reader_in<R: Read>(
                 file: Some(file),
             });
         }
-        let payload = staged.as_mut().expect("staging file was just created");
+        let Some(payload) = staged.as_mut() else {
+            return StageOutcome::Failed("clamav staging file disappeared".to_string());
+        };
         if let Err(error) = payload.write_chunk(&buffer[..read_len]) {
             return StageOutcome::Failed(format!("clamav staging file write: {error}"));
         }
@@ -397,33 +399,34 @@ mod tests {
     }
 
     #[test]
-    fn staging_is_private_and_cleanup_removes_file() {
+    fn staging_is_private_and_cleanup_removes_file() -> Result<(), String> {
         let payload = b"staging-cleanup-probe";
         let dir = std::env::temp_dir().join(SCAN_DIR);
-        let path = stage(payload).expect("stage payload");
+        let path = stage(payload).map_err(|error| format!("stage payload: {error}"))?;
         assert!(path.starts_with(&dir));
         assert_eq!(
-            std::fs::read(&path).expect("read staged payload"),
+            std::fs::read(&path).map_err(|error| format!("read staged payload: {error}"))?,
             payload
         );
         #[cfg(unix)]
         {
             use std::os::unix::fs::PermissionsExt;
             let file_mode = std::fs::metadata(&path)
-                .expect("staged file metadata")
+                .map_err(|error| format!("staged file metadata: {error}"))?
                 .permissions()
                 .mode()
                 & 0o777;
             assert_eq!(file_mode, 0o600, "staged payload must be owner-only");
             let dir_mode = std::fs::metadata(&dir)
-                .expect("staging dir metadata")
+                .map_err(|error| format!("staging dir metadata: {error}"))?
                 .permissions()
                 .mode()
                 & 0o777;
             assert_eq!(dir_mode, 0o700, "staging dir must be owner-only");
         }
-        std::fs::remove_file(&path).expect("cleanup staged payload");
+        std::fs::remove_file(&path).map_err(|error| format!("cleanup staged payload: {error}"))?;
         assert!(!path.exists(), "cleanup must remove the staged payload");
+        Ok(())
     }
 
     #[test]

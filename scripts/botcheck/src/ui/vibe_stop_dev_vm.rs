@@ -9,30 +9,32 @@ use std::fs;
 use std::path::Path;
 
 #[test]
-fn vibe_automatic_dev_vm_cleanup_fixtures() {
+fn vibe_automatic_dev_vm_cleanup_fixtures() -> Result<(), String> {
     let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
     let source = format!(
         "{}\n{}",
         vibe_stop_dev_vm_setup::SOURCE,
         vibe_stop_dev_vm_cases::SOURCE
     );
-    let result = run(&root, &source).expect("issue 4464 fixture run");
+    let result = run(&root, &source)
+        .map_err(|error| format!("issue 4464 fixture run: {error}"))?;
     assert!(
         result.contains("1 passed, 0 failed"),
         "unexpected fixture result: {result}"
     );
+    Ok(())
 }
 
 #[test]
-fn vibe_automatic_cleanup_contracts_and_locales() {
+fn vibe_automatic_cleanup_contracts_and_locales() -> Result<(), String> {
     let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
     let read = |rel: &str| {
         fs::read_to_string(root.join(rel))
-            .unwrap_or_else(|error| panic!("read {rel}: {error}"))
+            .map_err(|error| format!("read {rel}: {error}"))
     };
-    let controls = read("botui/ui/suite/vibe/vibe-shell/toolbar/03_controls.js");
-    let devvm = read("botui/ui/suite/vibe/vibe-shell/toolbar/03_dev_vm.js");
-    let partial = read("botui/ui/suite/partials/vibe.html");
+    let controls = read("botui/ui/suite/vibe/vibe-shell/toolbar/03_controls.js")?;
+    let devvm = read("botui/ui/suite/vibe/vibe-shell/toolbar/03_dev_vm.js")?;
+    let partial = read("botui/ui/suite/partials/vibe.html")?;
     assert!(!controls.contains("|| vms[0]"), "first-row fallback must be removed");
     assert!(
         partial.contains("vibe-shell/toolbar/03_dev_vm.js"),
@@ -57,14 +59,15 @@ fn vibe_automatic_cleanup_contracts_and_locales() {
         "vibe-dev-vm-stop-unconfirmed",
     ];
     for locale in ["en", "it", "ru", "pt-BR", "es", "fr", "de", "ja", "ko", "zh-CN"] {
-        let ftl = read(&format!("botlib/locales/{locale}/suite-vibe.ftl"));
+        let ftl = read(&format!("botlib/locales/{locale}/suite-vibe.ftl"))?;
         for key in keys {
             assert!(ftl.contains(&format!("{key} =")), "{locale} missing {key}");
         }
     }
-    let workspace = read("botserver/crates/botvibe/src/projects_api/workspace_files.rs");
+    let workspace = read("botserver/crates/botvibe/src/projects_api/workspace_files.rs")?;
     assert!(
         workspace.contains("\"vm_id\": vm.id"),
         "run response exposes instance identity"
     );
+    Ok(())
 }
