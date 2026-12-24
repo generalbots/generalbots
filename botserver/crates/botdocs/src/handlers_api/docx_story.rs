@@ -54,14 +54,14 @@ pub struct DocxStoryPatchResponse {
     pub docx_patch: DocxPatchReport,
 }
 
-fn bad_request(code: &str, error: &str) -> (StatusCode, Json<Value>) {
+pub(crate) fn bad_request(code: &str, error: &str) -> (StatusCode, Json<Value>) {
     (
         StatusCode::BAD_REQUEST,
         Json(json!({ "error": error, "code": code })),
     )
 }
 
-fn validate_doc_id(doc_id: &str) -> Result<(), (StatusCode, Json<Value>)> {
+pub(crate) fn validate_doc_id(doc_id: &str) -> Result<(), (StatusCode, Json<Value>)> {
     if doc_id.is_empty()
         || doc_id == "."
         || doc_id == ".."
@@ -209,7 +209,7 @@ async fn handle_patch_docx_story_with_store(
     }
     // #3010/#3014 — same owner/shared-edit resolution as the normal save. An
     // unauthorized caller never reaches the storage service or the bucket.
-    let state_ref: &DocState = state;
+    let state_ref: &DocState = state.as_ref();
     let Some(namespace) = super::crud::save_namespace(state_ref, &user, doc_id).await else {
         return Err(super::export::export_acl::write_denied(
             super::export::export_acl::shared_write_role(state_ref, &user, doc_id)
@@ -268,7 +268,7 @@ async fn handle_patch_docx_story_with_store(
 
 #[cfg(test)]
 #[path = "docx_story_handler_test_support.rs"]
-mod test_support;
+pub(crate) mod test_support;
 #[cfg(test)]
 #[path = "docx_story_handler_tests.rs"]
 mod tests;
