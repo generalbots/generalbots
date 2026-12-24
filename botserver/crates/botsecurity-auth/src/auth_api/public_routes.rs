@@ -559,8 +559,17 @@ mod tests {
             "/api/cloud/storefront/handoff",
         ] {
             assert!(is_public(Method::GET, path), "GET {path} must be public");
-            assert!(!is_public(Method::POST, path), "POST {path} must stay private");
             assert!(!is_public(Method::GET, &format!("{path}/extra")));
+        }
+        // #4227 — only the browser-bound signup context selection is a public
+        // write; every other storefront write stays authenticated.
+        for path in [
+            "/api/cloud/storefront/providers",
+            "/api/cloud/storefront/offers",
+            "/api/cloud/storefront/resolve",
+            "/api/cloud/storefront/handoff",
+        ] {
+            assert!(!is_public(Method::POST, path), "POST {path} must stay private");
         }
         assert!(is_public(Method::POST, "/api/cloud/storefront/context"));
         assert!(is_public(Method::POST, "/api/cloud/storefront/context/clear"));

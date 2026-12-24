@@ -131,6 +131,11 @@ pub(crate) fn anonymous_routes() -> Vec<RoutePermission> {
         RoutePermission::new("/api/cloud/subscriptions", "GET", ""),
         RoutePermission::new("/api/cloud/invoices", "GET", ""),
         RoutePermission::new("/api/cloud/plans", "GET", ""),
+        // The public auth gate admits anonymous GET /api/cloud/offers before
+        // RBAC (auth_api::public_routes); keep the authenticated catalogue entry
+        // so direct RBAC checks still deny anonymous callers and admit signed-in
+        // tenant users, matching /api/cloud/plans.
+        RoutePermission::new("/api/cloud/offers", "GET", ""),
         // #4647 — durable platform LLM usage/allowance for the caller's org.
         RoutePermission::new("/api/cloud/llm/usage", "GET", ""),
         // #4233 — server-priced quote checkout. Creating/reading a quote only
