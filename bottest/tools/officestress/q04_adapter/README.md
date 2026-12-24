@@ -26,10 +26,15 @@ per operation so sub-millisecond work remains measurable above timer resolution.
 Generated `officestress:` fixtures are intentionally OOXML-like rather than
 full Word/PowerPoint documents. The adapter first uses the strict library open;
 if that rejects a generated fixture, Slides retries its manifest relationship
-normalisation and otherwise each app runs a minimal deterministic in-process
-library workflow scaled from fixture size. It never invents a timing or writes
-a PASS verdict; a real library failure exits nonzero so the harness stays
-`UNVERIFIED`.
+normalisation and otherwise each app runs a bounded deterministic in-process
+library workflow built from the fixture size: Docs and Sheets construct
+synthetic inputs whose paragraph/row count is clamped to 8..512, and Slides
+falls back to a minimal synthetic presentation. For the 25/50 MiB generated
+large fixtures this means the fallback exercises the bounded synthetic path,
+not parsing the full generated payload; the reported `decoded_bytes` is the
+size actually produced by that path. The adapter never invents a timing or
+writes a PASS verdict; a real library failure exits nonzero so the harness
+stays `UNVERIFIED`.
 
 ## Authorized runner command
 
@@ -57,7 +62,9 @@ metadata placeholders if a runner template includes them.
 
 ## Sample contract
 
-`{sample_file}` contains exactly these seven finite, non-negative numeric keys:
+`{sample_file}` contains exactly these seven finite numeric keys. All five
+latencies are non-negative and `decoded_bytes` / `bytes_rewritten` must be
+positive for a non-empty workload:
 
 ```json
 {
@@ -72,8 +79,9 @@ metadata placeholders if a runner template includes them.
 ```
 
 The example values above are placeholders in documentation only; the adapter
-always emits measured values. Content keys such as `content`, `text`, `body`,
-`payload` or `data` are never written.
+always emits measured values with positive byte counts and the harness rejects
+zero byte counts as missing/unverified measurements. Content keys such as
+`content`, `text`, `body`, `payload` or `data` are never written.
 
 ## Files
 
@@ -98,3 +106,25 @@ must stay `UNVERIFIED` until executed there. The opt-in
 `candidate_ref` sequentially on the same runner and enforces the baseline
 comparison; unless that run produces matching hardware and `ENFORCED`
 comparison evidence, the A02 comparison stays `UNVERIFIED`.
+
+## Closure status and residual gaps (#4718)
+
+* **Budgets are not ratified.** `ops/office-slo.yaml` keeps
+  `office_q04.status: declared-pending-measurement`; the declared ceilings are
+  provisional targets to ratify from observed run artifacts, not measurements.
+  No latency, RSS or byte number is committed to the repository.
+* **Cold/warm scope.** The harness invokes a fresh adapter process for every
+  sample, cold samples first on freshly materialised fixtures and warm samples
+  afterwards. The adapter does not carry in-process warm state between
+  samples.
+* **Large generated fixtures.** As noted above, strict open rejects the
+  OOXML-like `officestress:` fixtures, so the bounded synthetic fallback is
+  what gets measured for large classes. Large-class results therefore do not
+  prove full 25/50 MiB payload parsing and should not be used to ratify those
+  ceilings without either real large fixtures or an explicit scope decision.
+* **Fresh-reader reopen.** The adapter measures save/export output bytes but
+  does not reopen the rewritten bytes from a fresh reader; a cold-reopen proof
+  for Q04 save evidence remains outstanding unless supplied by separate
+  suite-level tests.
+* **Blocked app.** `project` remains out of scope in `blocked_scope` pending
+  the A04/Q03 standalone MSPDI baseline fixture.

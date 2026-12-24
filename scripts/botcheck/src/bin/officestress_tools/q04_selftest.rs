@@ -253,6 +253,27 @@ fn test_schema_and_gate(config: &Value, checks: &mut Checks) -> Result<(), Strin
         evaluate_report(&missing_cancel, config, None).get("verdict").and_then(Value::as_str) == Some("UNVERIFIED"),
         "Q04 missing cancellation_time_ms stays UNVERIFIED",
     );
+    for metric in ["decoded_bytes", "bytes_rewritten"] {
+        let mut zero_metric = report.clone();
+        if let Some(sample) = zero_metric
+            .get_mut("cases")
+            .and_then(Value::as_array_mut)
+            .and_then(|cases| cases.first_mut())
+            .and_then(|case| case.get_mut("cold"))
+            .and_then(|stage| stage.get_mut("samples"))
+            .and_then(Value::as_array_mut)
+            .and_then(|samples| samples.first_mut())
+            .and_then(Value::as_object_mut)
+        {
+            sample.insert(metric.to_string(), json!(0));
+        }
+        checks.check(
+            !validate_report(&zero_metric, config).is_empty()
+                && evaluate_report(&zero_metric, config, None).get("verdict").and_then(Value::as_str)
+                    == Some("UNVERIFIED"),
+            &format!("Q04 zero {metric} stays UNVERIFIED"),
+        );
+    }
     let mut content = report.clone();
     if let Some(sample) = content
         .get_mut("cases")
@@ -477,15 +498,20 @@ pub(super) fn self_test_with_config(config_path: &Path) -> i32 {
         println!("Q04 self-test: unexpected error: {error}");
         return 1;
     }
-    println!(
-        "Q04 harness self-test: {}/{} checks passed",
-        checks.checks, checks.checks
-    );
     if !checks.failures.is_empty() {
         for failure in &checks.failures {
             println!("  FAIL {failure}");
         }
+        let passed = checks.checks - checks.failures.len() as i64;
+        println!(
+            "Q04 harness self-test: {passed}/{} checks passed",
+            checks.checks
+        );
         return 1;
     }
+    println!(
+        "Q04 harness self-test: {}/{} checks passed",
+        checks.checks, checks.checks
+    );
     0
 }

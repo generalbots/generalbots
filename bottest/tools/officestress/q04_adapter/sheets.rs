@@ -45,8 +45,8 @@ pub(crate) fn run(input: &Arc<Vec<u8>>, fixture_name: &str) -> Result<Metrics, S
             XlsxWindowRange::first_viewport(),
         )
         .map_err(|error| format!("sheets first viewport failed: {error}"))?;
-        rows_examined = viewport.rows_examined;
-        cells_examined = viewport.cells_examined;
+        rows_examined = viewport.rows_examined as usize;
+        cells_examined = viewport.cells_examined as usize;
         Ok(())
     })?;
     if rows_examined == 0 && cells_examined == 0 {

@@ -79,8 +79,10 @@ fn validate_sample(sample: &Value, label: &str) -> Vec<String> {
     for metric in METRIC_FIELDS {
         match object.get(metric) {
             Some(value) if finite_non_negative(value) => {
-                if metric == "peak_rss_bytes" && value.as_f64().unwrap_or(0.0) <= 0.0 {
-                    problems.push(format!("{label}.peak_rss_bytes must be positive"));
+                if matches!(metric, "peak_rss_bytes" | "decoded_bytes" | "bytes_rewritten")
+                    && value.as_f64().unwrap_or(0.0) <= 0.0
+                {
+                    problems.push(format!("{label}.{metric} must be positive"));
                 }
             }
             Some(_) => problems.push(format!("{label}.{metric} must be finite and non-negative")),
@@ -240,7 +242,13 @@ pub(super) fn validate_sample_input(sample: &Value, label: &str) -> Vec<String> 
     }
     for field in SAMPLE_INPUT_FIELDS {
         match object.get(field) {
-            Some(value) if finite_non_negative(value) => {}
+            Some(value) if finite_non_negative(value) => {
+                if matches!(field, "decoded_bytes" | "bytes_rewritten")
+                    && value.as_f64().unwrap_or(0.0) <= 0.0
+                {
+                    problems.push(format!("{label}.{field} must be positive"));
+                }
+            }
             Some(_) => problems.push(format!("{label}.{field} must be finite and non-negative")),
             None => problems.push(format!("{label}.{field} is missing")),
         }
