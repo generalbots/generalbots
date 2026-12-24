@@ -11,8 +11,7 @@ use crate::limits::Limits;
 use crate::opc::relationships::{
     traverse_parts, verify_external_targets, Relationships, RELATIONSHIPS_NAMESPACE,
 };
-use crate::opc::inventory::MemberRole;
-use crate::opc::OpcPackage;
+use crate::opc::inventory::{MemberRole, OpcPackage};
 use crate::report::{CheckStatus, EvidenceItem};
 use crate::sha256::sha256;
 use crate::transaction::{
@@ -59,8 +58,9 @@ fn opc_inventory_records_members_profile_and_content_types() {
         package
             .read_part("word/media/image1.png", &Limits::default())
             .unwrap()
-            .unwrap(),
-        b"PNGDATA"
+            .unwrap()
+            .as_slice(),
+        &b"PNGDATA"[..]
     );
     assert_eq!(package.content_types.defaults().len(), 3);
     assert_eq!(package.content_types.overrides().len(), 1);
@@ -72,9 +72,9 @@ fn opc_inventory_records_members_profile_and_content_types() {
 #[test]
 fn opc_resolves_nonstandard_main_part_and_rejects_bad_packages() {
     let limits = Limits::default();
-    let content_types = br#"<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Override PartName="/custom/main.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/></Types>"#;
-    let rels = br#"<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="main" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="custom/main.xml"/></Relationships>"#;
-    let main = br#"<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"/>"#;
+    let content_types: &[u8] = br#"<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Override PartName="/custom/main.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/></Types>"#;
+    let rels: &[u8] = br#"<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="main" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="custom/main.xml"/></Relationships>"#;
+    let main: &[u8] = br#"<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"/>"#;
     let package_bytes = stored_zip(&[
         ("[Content_Types].xml", content_types),
         ("_rels/.rels", rels),
@@ -88,7 +88,7 @@ fn opc_resolves_nonstandard_main_part_and_rejects_bad_packages() {
         ("[Content_Types].xml", cont_types_placeholder()),
         (
             "_rels/.rels",
-            br#"<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/></Relationships>"#,
+            blob(br#"<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/></Relationships>"#),
         ),
     ]);
     assert!(matches!(
@@ -100,9 +100,9 @@ fn opc_resolves_nonstandard_main_part_and_rejects_bad_packages() {
         ("[Content_Types].xml", cont_types_placeholder()),
         (
             "_rels/.rels",
-            br#"<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/></Relationships>"#,
+            blob(br#"<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/></Relationships>"#),
         ),
-        ("word/document.xml", br#"<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"/>"#),
+        ("word/document.xml", blob(br#"<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"/>"#)),
     ]);
     assert!(matches!(
         OpcPackage::parse(duplicate_id, &limits),
@@ -113,9 +113,9 @@ fn opc_resolves_nonstandard_main_part_and_rejects_bad_packages() {
         ("[Content_Types].xml", cont_types_placeholder()),
         (
             "_rels/.rels",
-            br#"<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="../../evil.xml"/></Relationships>"#,
+            blob(br#"<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="../../evil.xml"/></Relationships>"#),
         ),
-        ("word/document.xml", br#"<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"/>"#),
+        ("word/document.xml", blob(br#"<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"/>"#)),
     ]);
     assert!(matches!(
         OpcPackage::parse(escaping, &limits),
@@ -125,10 +125,10 @@ fn opc_resolves_nonstandard_main_part_and_rejects_bad_packages() {
     let dangling = stored_zip(&[
         ("[Content_Types].xml", cont_types_placeholder()),
         ("_rels/.rels", ROOT_RELS_DOCX),
-        ("word/document.xml", br#"<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"/>"#),
+        ("word/document.xml", blob(br#"<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"/>"#)),
         (
             "word/_rels/document.xml.rels",
-            br#"<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId9" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/image" Target="media/missing.png"/></Relationships>"#,
+            blob(br#"<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId9" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/image" Target="media/missing.png"/></Relationships>"#),
         ),
     ]);
     assert!(matches!(
@@ -139,10 +139,10 @@ fn opc_resolves_nonstandard_main_part_and_rejects_bad_packages() {
     let mismatched = stored_zip(&[
         (
             "[Content_Types].xml",
-            br#"<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/></Types>"#,
+            blob(br#"<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/></Types>"#),
         ),
         ("_rels/.rels", ROOT_RELS_DOCX),
-        ("word/document.xml", br#"<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"/>"#),
+        ("word/document.xml", blob(br#"<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"/>"#)),
     ]);
     assert!(matches!(
         validate_envelope(&mismatched, DeclaredFormat::Docx, &limits),
@@ -157,21 +157,21 @@ fn cont_types_placeholder() -> &'static [u8] {
 #[test]
 fn opc_relationships_resolve_per_owner_preserve_externals_and_cycle() {
     let limits = Limits::default();
-    let ppt_content_types = br#"<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Default Extension="png" ContentType="image/png"/><Override PartName="/ppt/presentation.xml" ContentType="application/vnd.openxmlformats-officedocument.presentationml.presentation.main+xml"/></Types>"#;
-    let root_rels = br#"<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="ppt/presentation.xml"/></Relationships>"#;
-    let presentation_rels = br#"<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/slide" Target="slides/slide1.xml"/><Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/slide" Target="slides/slide2.xml"/></Relationships>"#;
-    let slide1_rels = br#"<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/image" Target="../media/image1.png"/><Relationship Id="rId9" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/hyperlink" Target="https://example.invalid/x" TargetMode="External"/></Relationships>"#;
-    let slide2_rels = br#"<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/image" Target="../media/image2.png"/></Relationships>"#;
-    let pres = br#"<p:presentation xmlns:p="http://schemas.openxmlformats.org/presentationml/2006/main"/>"#;
-    let slide = br#"<p:sld xmlns:p="http://schemas.openxmlformats.org/presentationml/2006/main"/>"#;
+    let ppt_content_types: &[u8] = br#"<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Default Extension="png" ContentType="image/png"/><Override PartName="/ppt/presentation.xml" ContentType="application/vnd.openxmlformats-officedocument.presentationml.presentation.main+xml"/></Types>"#;
+    let root_rels: &[u8] = br#"<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="ppt/presentation.xml"/></Relationships>"#;
+    let presentation_rels: &[u8] = br#"<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/slide" Target="slides/slide1.xml"/><Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/slide" Target="slides/slide2.xml"/></Relationships>"#;
+    let slide1_rels: &[u8] = br#"<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/image" Target="../media/image1.png"/><Relationship Id="rId9" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/hyperlink" Target="https://example.invalid/x" TargetMode="External"/></Relationships>"#;
+    let slide2_rels: &[u8] = br#"<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/image" Target="../media/image2.png"/></Relationships>"#;
+    let pres: &[u8] = br#"<p:presentation xmlns:p="http://schemas.openxmlformats.org/presentationml/2006/main"/>"#;
+    let slide: &[u8] = br#"<p:sld xmlns:p="http://schemas.openxmlformats.org/presentationml/2006/main"/>"#;
     let bytes = stored_zip(&[
         ("[Content_Types].xml", ppt_content_types),
         ("_rels/.rels", root_rels),
         ("ppt/presentation.xml", pres),
         ("ppt/slides/slide1.xml", slide),
         ("ppt/slides/slide2.xml", slide),
-        ("ppt/media/image1.png", b"I1"),
-        ("ppt/media/image2.png", b"I2"),
+        ("ppt/media/image1.png", blob(b"I1")),
+        ("ppt/media/image2.png", blob(b"I2")),
         ("ppt/_rels/presentation.xml.rels", presentation_rels),
         ("ppt/slides/_rels/slide1.xml.rels", slide1_rels),
         ("ppt/slides/_rels/slide2.xml.rels", slide2_rels),
@@ -205,7 +205,7 @@ fn opc_relationships_resolve_per_owner_preserve_externals_and_cycle() {
     let mut changed = package.relationships.clone();
     for rels in &mut changed {
         if rels.owner == "ppt/slides/slide1.xml" {
-            let map = br#"<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/image" Target="../media/image1.png"/><Relationship Id="rId9" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/hyperlink" Target="https://evil.invalid/y" TargetMode="External"/></Relationships>"#;
+            let map = blob(br#"<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/image" Target="../media/image1.png"/><Relationship Id="rId9" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/hyperlink" Target="https://evil.invalid/y" TargetMode="External"/></Relationships>"#);
             *rels = Relationships::parse_for_owner(
                 "ppt/slides/slide1.xml",
                 &XmlSourceMap::parse(map, &limits).unwrap(),

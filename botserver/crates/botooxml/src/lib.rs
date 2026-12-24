@@ -75,3 +75,5 @@ pub const RENDERER_VERSION: &str = concat!("botooxml/", env!("CARGO_PKG_VERSION"
 
 #[cfg(test)]
 mod tests;
+#[cfg(test)]
+mod wasm_tests;

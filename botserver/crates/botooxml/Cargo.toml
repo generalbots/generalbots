@@ -8,16 +8,21 @@ authors = ["General Bots"]
 repository = "https://github.com/generalbots/generalbots"
 
 [lib]
+# rlib keeps the normal Rust library API; cdylib carries the target-gated WASM
+# C-ABI exports in `src/wasm.rs` (compiled only on wasm32; no wasm-bindgen).
 crate-type = ["rlib", "cdylib"]
 
 [features]
+# No browser/JS bridge feature is required for the lib-only wasm compile;
+# downstream adapters opt into their own glue.
 default = []
 
 [dependencies]
-# Raw DEFLATE (ZIP method 8) only. flate2's default backend is the pure-Rust
-# miniz_oxide implementation. No renderer, app crate, network, database or
-# native codec dependency.
-flate2 = { workspace = true }
+# Raw DEFLATE (ZIP method 8) only. The workspace pins flate2 to its explicit
+# pure-Rust `miniz_oxide` backend with default features disabled so the
+# lib-only wasm32-unknown-unknown build never pulls a native zlib codec
+# (R07 #4711).
+flate2 = { workspace = true, features = ["miniz_oxide"] }
 
 [lints]
 workspace = true

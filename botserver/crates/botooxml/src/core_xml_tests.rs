@@ -11,8 +11,7 @@ use crate::limits::Limits;
 use crate::opc::relationships::{
     traverse_parts, verify_external_targets, Relationships, RELATIONSHIPS_NAMESPACE,
 };
-use crate::opc::inventory::MemberRole;
-use crate::opc::OpcPackage;
+use crate::opc::inventory::{MemberRole, OpcPackage};
 use crate::report::{CheckStatus, EvidenceItem};
 use crate::sha256::sha256;
 use crate::transaction::{
@@ -87,14 +86,14 @@ fn xml_preserves_bom_and_keeps_comment_and_cdata_lossless() {
 fn xml_rejects_dtd_entities_bad_nesting_prefixes_and_encodings() {
     let limits = Limits::default();
     let cases: &[&[u8]] = &[
-        b"<!DOCTYPE root [<!ENTITY xxe SYSTEM \"file:///etc/passwd\">]><root>&xxe;</root>",
-        b"<root>&custom;</root>",
-        b"<a:root/>",
-        b"<root><a></root>",
-        b"<root attr=\"1\" attr=\"2\"/>",
-        b"<root></root><root/>",
-        b"<?xml version=\"1.0\" encoding=\"ISO-8859-1\"?><root/>",
-        b"<?xml version=\"1.0\"?><root><![CDATA[unterminated</root>",
+        blob(b"<!DOCTYPE root [<!ENTITY xxe SYSTEM \"file:///etc/passwd\">]><root>&xxe;</root>"),
+        blob(b"<root>&custom;</root>"),
+        blob(b"<a:root/>"),
+        blob(b"<root><a></root>"),
+        blob(b"<root attr=\"1\" attr=\"2\"/>"),
+        blob(b"<root></root><root/>"),
+        blob(b"<?xml version=\"1.0\" encoding=\"ISO-8859-1\"?><root/>"),
+        blob(b"<?xml version=\"1.0\"?><root><![CDATA[unterminated</root>"),
     ];
     for case in cases {
         assert!(
@@ -230,24 +229,24 @@ fn envelope_detection_routes_zip_xml_and_refuses_cfb_and_mismatches() {
 
 #[test]
 fn zip_reader_handles_stored_and_deflate_with_crc_and_limits() {
-    let stored_bytes = b"hello stored";
+    let stored_bytes: &[u8] = b"hello stored";
     let zip = stored_zip(&[("a.txt", stored_bytes)]);
     let archive = ZipArchive::parse(zip.clone(), &Limits::default()).unwrap();
-    assert_eq!(archive.read_member(0, &Limits::default()).unwrap().as_slice(), stored_bytes.as_slice());
+    assert_eq!(archive.read_member(0, &Limits::default()).unwrap().as_slice(), &stored_bytes[..]);
     assert_eq!(archive.members()[0].raw_sha256, sha256(stored_bytes));
 
-    let deflated_plain = b"<root>hello</root>";
+    let deflated_plain: &[u8] = b"<root>hello</root>";
     let compressed_plain = raw_deflate(deflated_plain);
     let deflated = build_zip(&[(
         "a.xml",
         8,
         compressed_plain.as_slice(),
-        deflated_plain.as_slice(),
+        &deflated_plain[..],
     )]);
     let archive = ZipArchive::parse(deflated, &Limits::default()).unwrap();
     assert_eq!(
         archive.read_member(0, &Limits::default()).unwrap().as_slice(),
-        deflated_plain.as_slice()
+        &deflated_plain[..]
     );
 
     let bomb_plain = vec![b'A'; 100_000];
@@ -262,14 +261,17 @@ fn zip_reader_handles_stored_and_deflate_with_crc_and_limits() {
         ZipArchive::parse(bomb.clone(), &Limits::default()),
         Err(CoreError::UnsafeSize(_))
     ));
+    let compressed_len = bomb_compressed.len() as u64;
+    let ratio_needed = (100_000u64 + compressed_len - 1) / compressed_len;
+    assert!(ratio_needed > Limits::default().max_compression_ratio);
     let ratio_ok = Limits {
-        max_compression_ratio: 870,
+        max_compression_ratio: ratio_needed,
         ..Limits::default()
     };
     let archive = ZipArchive::parse(bomb.clone(), &ratio_ok).unwrap();
     assert_eq!(archive.read_member(0, &ratio_ok).unwrap().len(), 100_000);
     let ratio_too_low = Limits {
-        max_compression_ratio: 869,
+        max_compression_ratio: ratio_needed - 1,
         ..Limits::default()
     };
     assert!(matches!(
@@ -277,14 +279,14 @@ fn zip_reader_handles_stored_and_deflate_with_crc_and_limits() {
         Err(CoreError::UnsafeSize(_))
     ));
 
-    let bad_crc = build_zip(&[("bad.txt", 0, b"AAAA", b"BBBB")]);
+    let bad_crc = build_zip(&[("bad.txt", 0, blob(b"AAAA"), blob(b"BBBB"))]);
     let archive = ZipArchive::parse(bad_crc, &Limits::default()).unwrap();
     assert!(matches!(
         archive.read_member(0, &Limits::default()),
         Err(CoreError::InvalidZip(_))
     ));
 
-    let two = stored_zip(&[("a", b"1"), ("b", b"2")]);
+    let two = stored_zip(&[("a", blob(b"1")), ("b", blob(b"2"))]);
     let entries_ok = Limits {
         max_entries: 2,
         ..Limits::default()
@@ -302,18 +304,18 @@ fn zip_reader_handles_stored_and_deflate_with_crc_and_limits() {
         max_name_bytes: 1,
         ..Limits::default()
     };
-    assert!(ZipArchive::parse(stored_zip(&[("a", b"1")]), &name_ok).is_ok());
+    assert!(ZipArchive::parse(stored_zip(&[("a", blob(b"1"))]), &name_ok).is_ok());
     assert!(matches!(
-        ZipArchive::parse(stored_zip(&[("long", b"1")]), &name_ok),
+        ZipArchive::parse(stored_zip(&[("long", blob(b"1"))]), &name_ok),
         Err(CoreError::Limit { counter: "name_bytes", .. })
     ));
     let part_ok = Limits {
         max_part_uncompressed_bytes: 4,
         ..Limits::default()
     };
-    assert!(ZipArchive::parse(stored_zip(&[("a", b"1234")]), &part_ok).is_ok());
+    assert!(ZipArchive::parse(stored_zip(&[("a", blob(b"1234"))]), &part_ok).is_ok());
     assert!(matches!(
-        ZipArchive::parse(stored_zip(&[("a", b"12345")]), &part_ok),
+        ZipArchive::parse(stored_zip(&[("a", blob(b"12345"))]), &part_ok),
         Err(CoreError::Limit { counter: "part_uncompressed_bytes", .. })
     ));
     let total_ok = Limits {
@@ -342,7 +344,7 @@ fn zip_reader_rejects_traversal_duplicates_and_encrypted_or_unsupported() {
         "a/./b.xml",
         "a/%2e%2e/b.xml",
     ] {
-        let zip = stored_zip(&[(bad_name, b"x")]);
+        let zip = stored_zip(&[(bad_name, blob(b"x"))]);
         assert!(
             matches!(
                 ZipArchive::parse(zip, &limits),
@@ -351,13 +353,13 @@ fn zip_reader_rejects_traversal_duplicates_and_encrypted_or_unsupported() {
             "expected unsafe name for {bad_name}"
         );
     }
-    let duplicate = stored_zip(&[("word/document.xml", b"a"), ("WORD/document.xml", b"b")]);
+    let duplicate = stored_zip(&[("word/document.xml", blob(b"a")), ("WORD/document.xml", blob(b"b"))]);
     assert!(matches!(
         ZipArchive::parse(duplicate, &limits),
         Err(CoreError::DuplicateEntry(_))
     ));
 
-    let mut encrypted = stored_zip(&[("a.txt", b"x")]);
+    let mut encrypted = stored_zip(&[("a.txt", blob(b"x"))]);
     if let Some(position) = encrypted
         .windows(4)
         .position(|window| window == &[0x50, 0x4b, 0x01, 0x02][..])
@@ -369,7 +371,7 @@ fn zip_reader_rejects_traversal_duplicates_and_encrypted_or_unsupported() {
         Err(CoreError::UnsupportedFormat(_))
     ));
 
-    let unsupported_method = build_zip(&[("a.txt", 99, b"x", b"x")]);
+    let unsupported_method = build_zip(&[("a.txt", 99, blob(b"x"), blob(b"x"))]);
     assert!(matches!(
         ZipArchive::parse(unsupported_method, &limits),
         Err(CoreError::UnsupportedEncoding(_))
