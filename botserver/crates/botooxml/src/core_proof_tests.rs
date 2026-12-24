@@ -287,3 +287,40 @@ fn c11_adapter_translation_preserves_error_codes_and_zero_tampered_publish() {
     assert_eq!(reconciled.status, CommitOutcomeStatus::Committed);
     assert_eq!(lost_adapter.backend.publish_count(), 1);
 }
+
+#[test]
+fn c11_package_adapter_translates_refusal_codes_and_preserves_original() {
+    let limits = Limits::default();
+    let original = make_docx(&docx_document("<w:p><w:r><w:t>Hello</w:t></w:r></w:p>"));
+    let verification = VerificationRequest {
+        format: DocumentFormat::Docx,
+        original_sha256: sha256(&original),
+        allowed_changes: Vec::new(),
+        required_values: Vec::new(),
+        required_evidence: Vec::new(),
+        evidence: Vec::new(),
+    };
+    let request = CommitRequest {
+        identity: identity_for("doc.docx", "req-pkg-adapter", "op-pkg-adapter", "rev-1"),
+        format: DocumentFormat::Docx,
+        original: original.clone(),
+        candidate: original.clone(),
+    };
+    let mut adapter = HostOfficeAdapter::new(MemoryBackend::new());
+    adapter.backend.seed("doc.docx", "rev-1", &original);
+    adapter.backend.revoke("alice", "doc.docx");
+    let prepared = adapter
+        .prepare_verified(request, &verification, &limits)
+        .unwrap();
+    let error = adapter.commit(&prepared, &limits).unwrap_err();
+    assert_eq!(error.code, "permission_denied");
+    assert_eq!(adapter.backend.publish_count(), 0);
+    assert_eq!(
+        adapter.backend.staged(prepared.identity()).unwrap(),
+        original.as_slice()
+    );
+    assert_eq!(
+        adapter.backend.published_bytes("doc.docx").unwrap(),
+        original.as_slice()
+    );
+}

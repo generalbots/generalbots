@@ -9,7 +9,7 @@ use crate::format::{DeclaredFormat, DocumentFormat, EnvelopeKind};
 use crate::input::{detect_envelope, validate_envelope};
 use crate::limits::Limits;
 use crate::opc::relationships::{
-    traverse_parts, verify_external_targets, Relationships, RELATIONSHIPS_NAMESPACE,
+    traverse_parts, verify_external_targets, Relationships, TargetMode, RELATIONSHIPS_NAMESPACE,
 };
 use crate::opc::inventory::{MemberRole, OpcPackage, PackageProfile};
 use crate::report::{CheckStatus, EvidenceItem};
@@ -49,6 +49,7 @@ fn opc_inventory_records_members_profile_and_content_types() {
     assert_eq!(package.members[3].content_type.as_deref(), Some("image/png"));
     assert_eq!(package.members[4].role, MemberRole::Other);
     assert!(package.members.iter().all(|member| member.raw_copy_capable));
+    assert!(package.members.iter().all(|member| member.order == member.index));
     let media = package.member("word/media/image1.png").unwrap();
     assert_eq!(media.compression.as_str(), "stored");
     assert_eq!(media.uncompressed_size, 7);
@@ -187,11 +188,23 @@ fn opc_relationships_resolve_per_owner_preserve_externals_and_cycle() {
         slide1.by_id("rId1").unwrap().resolved_part.as_deref(),
         Some("ppt/media/image1.png")
     );
+    assert_eq!(slide1.by_id("rId1").unwrap().raw_target, "../media/image1.png");
+    assert_eq!(slide1.by_id("rId1").unwrap().target_mode, TargetMode::Internal);
     assert_eq!(slide1.by_id("rId9").unwrap().raw_target, "https://example.invalid/x");
     assert_eq!(
         slide1.by_id("rId9").unwrap().target_mode,
-        crate::opc::relationships::TargetMode::External
+        TargetMode::External
     );
+    assert_eq!(
+        slide1.by_id("rId9").unwrap().external_target.as_deref(),
+        Some("https://example.invalid/x")
+    );
+    assert!(slide1.external_targets().contains(&(
+        "ppt/slides/slide1.xml".to_string(),
+        "rId9".to_string(),
+        "http://schemas.openxmlformats.org/officeDocument/2006/relationships/hyperlink".to_string(),
+        "https://example.invalid/x".to_string(),
+    )));
     let slide2 = package
         .relationships
         .iter()
@@ -283,6 +296,9 @@ fn opc_profile_flags_prohibit_preservation_writes() {
     assert!(parsed.profile.active_content);
     assert_eq!(parsed.profile.label(), "active_content");
     assert!(!parsed.preservation_allowed());
+    let embedded = parsed.member("word/embeddings/oleObject1.bin").unwrap();
+    assert_eq!(embedded.role, MemberRole::EmbeddedObject);
+    assert_eq!(embedded.content_type, None);
     assert!(matches!(
         parsed.require_preservation_allowed(),
         Err(CoreError::UnsupportedFormat(_))
@@ -311,4 +327,66 @@ fn opc_profile_flags_prohibit_preservation_writes() {
     };
     assert_eq!(unsupported_profile.label(), "unsupported");
     assert!(!unsupported_profile.preservation_allowed());
+}
+
+#[test]
+fn opc_rejects_duplicate_content_types_and_ambiguous_main_relationship() {
+    let limits = Limits::default();
+    let document = docx_document("<w:p><w:r><w:t>Hello</w:t></w:r></w:p>");
+
+    let duplicate_member = stored_zip(&[
+        ("[Content_Types].xml", CONTENT_TYPES_DOCX),
+        ("_rels/.rels", ROOT_RELS_DOCX),
+        ("word/document.xml", document.as_slice()),
+        ("WORD/document.xml", document.as_slice()),
+    ]);
+    assert!(matches!(
+        OpcPackage::parse(duplicate_member, &limits),
+        Err(CoreError::DuplicateEntry(_))
+    ));
+
+    let duplicate_override: &[u8] = br#"<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/><Override PartName="word/DOCUMENT.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/></Types>"#;
+    let duplicate_override_pkg = stored_zip(&[
+        ("[Content_Types].xml", duplicate_override),
+        ("_rels/.rels", ROOT_RELS_DOCX),
+        ("word/document.xml", document.as_slice()),
+    ]);
+    assert!(matches!(
+        OpcPackage::parse(duplicate_override_pkg, &limits),
+        Err(CoreError::InvalidXml(_))
+    ));
+
+    let duplicate_default: &[u8] = br#"<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Default Extension=".XML" ContentType="application/xml"/><Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/></Types>"#;
+    let duplicate_default_pkg = stored_zip(&[
+        ("[Content_Types].xml", duplicate_default),
+        ("_rels/.rels", ROOT_RELS_DOCX),
+        ("word/document.xml", document.as_slice()),
+    ]);
+    assert!(matches!(
+        OpcPackage::parse(duplicate_default_pkg, &limits),
+        Err(CoreError::InvalidXml(_))
+    ));
+
+    let missing_main_type: &[u8] = br#"<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/></Types>"#;
+    let missing_type_pkg = stored_zip(&[
+        ("[Content_Types].xml", missing_main_type),
+        ("_rels/.rels", ROOT_RELS_DOCX),
+        ("word/document.xml", document.as_slice()),
+    ]);
+    assert!(matches!(
+        OpcPackage::parse(missing_type_pkg, &limits),
+        Err(CoreError::InvalidRelationship(_))
+    ));
+
+    let ambiguous_rels: &[u8] = br#"<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/><Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/copy.xml"/></Relationships>"#;
+    let ambiguous_main_pkg = stored_zip(&[
+        ("[Content_Types].xml", CONTENT_TYPES_DOCX),
+        ("_rels/.rels", ambiguous_rels),
+        ("word/document.xml", document.as_slice()),
+        ("word/copy.xml", document.as_slice()),
+    ]);
+    assert!(matches!(
+        OpcPackage::parse(ambiguous_main_pkg, &limits),
+        Err(CoreError::InvalidRelationship(_))
+    ));
 }

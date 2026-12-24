@@ -165,6 +165,14 @@ fn transaction_two_writers_one_winner_and_lost_ack_requires_reconciliation() {
     );
     assert_eq!(backend.publish_count(), 1);
     assert_eq!(backend.published_bytes("doc.xml").unwrap(), candidate_a.as_slice());
+    assert_eq!(
+        commit(&prepared_b, &mut backend, &limits)
+            .unwrap_err()
+            .code(),
+        "conflict"
+    );
+    assert_eq!(backend.publish_count(), 1);
+    assert_eq!(backend.published_bytes("doc.xml").unwrap(), candidate_a.as_slice());
 
     let mut lost_backend = MemoryBackend::new();
     lost_backend.seed("doc.xml", "rev-1", &original);
@@ -323,6 +331,46 @@ fn transaction_package_authorized_edit_cold_reopens_and_denies_extra_edit() {
         Some("verification_failed")
     );
     assert_eq!(untouched_backend.publish_count(), 0);
+}
+
+#[test]
+fn transaction_identity_validation_and_failed_precondition_leave_source_unchanged() {
+    let limits = Limits::default();
+    let original = b"<root><p>old</p></root>".to_vec();
+    let (_, candidate) = xml_rename_request(&original, "new");
+    let request = CommitRequest {
+        identity: identity("req-pre", "op-pre", "rev-1"),
+        format: DocumentFormat::Xml,
+        original: original.clone(),
+        candidate: candidate.clone(),
+    };
+
+    let mut bad_actor = request.clone();
+    bad_actor.identity.actor = "   ".to_string();
+    assert!(matches!(
+        prepare_commit(bad_actor, &limits),
+        Err(CoreError::InvalidEnvelope(_))
+    ));
+    let mut bad_file = request.clone();
+    bad_file.identity.file = "doc\n.xml".to_string();
+    assert!(matches!(
+        prepare_commit(bad_file, &limits),
+        Err(CoreError::InvalidEnvelope(_))
+    ));
+
+    let mut backend = MemoryBackend::new();
+    backend.seed("doc.xml", "rev-1", &original);
+    backend.fail_next_precondition();
+    let prepared = prepare_commit(request, &limits).unwrap();
+    assert_eq!(
+        commit(&prepared, &mut backend, &limits)
+            .unwrap_err()
+            .code(),
+        "conflict"
+    );
+    assert_eq!(backend.publish_count(), 0);
+    assert_eq!(backend.published_bytes("doc.xml").unwrap(), original.as_slice());
+    assert_eq!(backend.staged(prepared.identity()).unwrap(), candidate.as_slice());
 }
 
 #[test]
