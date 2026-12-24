@@ -1,6 +1,6 @@
 //! Slides workload: PPTX import -> slide viewport/edit -> PPTX export (#4718).
 
-use super::metrics::{elapsed_ms, measure_edit_latency_ms, Metrics};
+use super::metrics::{elapsed_ms, measure_batch_latency_ms, Metrics};
 use super::probe::measure_cancellation;
 use botslides::ooxml::package::rewrite_package;
 use botslides::pptx::{export_pptx_with_original, export_to_pptx, load_pptx};
@@ -32,19 +32,21 @@ pub(crate) fn run(input: &Arc<Vec<u8>>) -> Result<Metrics, String> {
         return Err("slides open decoded no deck model bytes".to_string());
     }
 
-    let viewport_started = Instant::now();
     let first_slide = presentation
         .slides
         .first()
         .ok_or_else(|| "slides deck has no slides".to_string())?;
-    let viewport_len = export_to_svg(first_slide, 1280, 720).len();
-    let first_viewport_ms = elapsed_ms(viewport_started);
+    let mut viewport_len = 0usize;
+    let first_viewport_ms = measure_batch_latency_ms(|| {
+        viewport_len = export_to_svg(first_slide, 1280, 720).len();
+        Ok(())
+    })?;
     if viewport_len == 0 {
         return Err("slides first viewport rendered no output".to_string());
     }
 
     let mut inserted = false;
-    let edit_latency_ms = measure_edit_latency_ms(|| {
+    let edit_latency_ms = measure_batch_latency_ms(|| {
         const EDIT_MARKER: &str = "\nq04 deterministic edit";
         let first_slide = presentation
             .slides

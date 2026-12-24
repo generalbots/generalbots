@@ -48,18 +48,19 @@ pub(crate) fn round_ms(value: f64) -> f64 {
     (value * 1_000_000.0).round() / 1_000_000.0
 }
 
-/// Minimum measured batch duration for the edit latency phase. A single edit
-/// of a small fixture can complete in a few hundred nanoseconds, below usable
-/// timer resolution; averaging a batch that spans at least this duration
-/// produces a repeatable per-edit latency without loosening the regression gate.
-pub(crate) const EDIT_BATCH_MIN_MS: f64 = 5.0;
-const EDIT_BATCH_MAX_ITERATIONS: u64 = 1_000_000;
+/// Minimum measured batch duration for the edit/viewport latency phases. A
+/// single operation on a small fixture can complete in a few microseconds or
+/// less, below usable timer resolution; averaging a batch that spans at least
+/// this duration produces a repeatable per-operation latency without loosening
+/// the regression gate.
+pub(crate) const BATCH_MIN_MS: f64 = 5.0;
+const BATCH_MAX_ITERATIONS: u64 = 1_000_000;
 
-/// Measure the average per-edit latency over a batch of repeated operations.
-/// One unmeasured warm-up edit faults in code and allocator paths; the timed
-/// batch then runs until it spans `EDIT_BATCH_MIN_MS` and reports total elapsed
-/// time divided by the number of measured edits.
-pub(crate) fn measure_edit_latency_ms<F>(mut operation: F) -> Result<f64, String>
+/// Measure the average per-operation latency over a batch of repeated
+/// operations. One unmeasured warm-up operation faults in code and allocator
+/// paths; the timed batch then runs until it spans `BATCH_MIN_MS` and reports
+/// total elapsed time divided by the number of measured operations.
+pub(crate) fn measure_batch_latency_ms<F>(mut operation: F) -> Result<f64, String>
 where
     F: FnMut() -> Result<(), String>,
 {
@@ -69,11 +70,11 @@ where
     loop {
         operation()?;
         iterations += 1;
-        if iterations >= 16 && started.elapsed().as_secs_f64() * 1000.0 >= EDIT_BATCH_MIN_MS {
+        if iterations >= 16 && started.elapsed().as_secs_f64() * 1000.0 >= BATCH_MIN_MS {
             break;
         }
-        if iterations >= EDIT_BATCH_MAX_ITERATIONS {
-            return Err("edit batch did not reach minimum timed duration".to_string());
+        if iterations >= BATCH_MAX_ITERATIONS {
+            return Err("operation batch did not reach minimum timed duration".to_string());
         }
     }
     let total_ms = started.elapsed().as_secs_f64() * 1000.0;
