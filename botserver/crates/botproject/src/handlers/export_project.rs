@@ -102,7 +102,8 @@ pub async fn export_project(
 
     let format = query
         .format
-        .unwrap_or_else(|| "xml".to_string())
+        .as_deref()
+        .unwrap_or("xml")
         .to_lowercase();
     let base = export::sanitize_filename(&project.name);
     let slot = query.slot.or(query.baseline).unwrap_or(0).min(10);
