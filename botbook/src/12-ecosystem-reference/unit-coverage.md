@@ -12,8 +12,8 @@ The attribute count is a static function count, not a line-coverage percentage, 
 ## Summary
 
 - Workspace members (Cargo.toml): **143**
-- `.rs` files scanned: **7912**
-- Test attributes (`#[test]` / `#[tokio::test]`): **16277**
+- `.rs` files scanned: **7949**
+- Test attributes (`#[test]` / `#[tokio::test]`): **16400**
 - Members with source test attributes: **138**
 - Members with no source test attributes: **5**
 - Members with 1–4 test attributes: **20**
@@ -30,14 +30,14 @@ Run one crate at a time (`cargo test -p <crate> --lib`); the workspace graph doe
 
 | Package | Member path | Targets | Test attributes | Test modules |
 |---------|-------------|---------|----------------:|--------------|
-| `botserver` | `botserver` | lib; bin: botserver, botserver-tools; feature-gated test files: 40 | 1835 | `activity`, `agent_log`, `apply`, `attached`, +68 more |
+| `botserver` | `botserver` | lib; bin: botserver, botserver-tools; feature-gated test files: 40 | 1844 | `activity`, `agent_log`, `apply`, `attached`, +71 more |
 | `botsecurity-core` | `botserver/crates/botsecurity-core` | lib | 656 | `adversarial`, `artifact_classification`, `artifact_classification_ooxml`, `byte_scan_cancel`, +17 more |
-| `botsheet` | `botserver/crates/botsheet` | lib; feature-gated test files: 2 | 625 | `aggregate`, `ai`, `cascade`, `cash_flow`, +66 more |
-| `botslides` | `botserver/crates/botslides` | lib; integration: pptx_preservation, pptx_slide_order, pptx_slide_order_identity, pptx_structural | 597 | `ai`, `alignment`, `create`, `deckgen`, +60 more |
-| `botdocs` | `botserver/crates/botdocs` | lib | 555 | `approval`, `ast`, `audit (integration)`, `auth`, +62 more |
+| `botsheet` | `botserver/crates/botsheet` | lib; feature-gated test files: 2 | 653 | `aggregate`, `ai`, `cascade`, `cash_flow`, +71 more |
+| `botslides` | `botserver/crates/botslides` | lib; integration: pptx_preservation, pptx_slide_order, pptx_slide_order_identity, pptx_structural | 620 | `ai`, `alignment`, `create`, `deckgen`, +65 more |
+| `botdocs` | `botserver/crates/botdocs` | lib | 584 | `approval`, `ast`, `audit (integration)`, `auth`, +68 more |
 | `botvibe` | `botserver/crates/botvibe` | lib; integration: domains_caa, git_engine_flow, knowledge_graph, members_api, tool_executor, tool_schemas | 514 | `budget`, `contract`, `contract_git`, `contract_handler`, +26 more |
 | `botanalytics` | `botserver/crates/botanalytics` | lib | 471 | `activity`, `alerts`, `alignment_tree`, `analytics_types`, +42 more |
-| `bottest` | `bottest` | lib; bin: bottest; integration: catalog_commands, e2e, email_integration_test, fuzz_regressions, integration, media_filing, media_filing_test, office_fidelity, office_q04_adapter_test, office_stress_test, slo_budget_test, unit | 454 | `accessibility (integration)`, `anonymous_allowlist (integration)`, `api (integration)`, `auth_flow (integration)`, +64 more |
+| `bottest` | `bottest` | lib; bin: bottest; integration: catalog_commands, e2e, email_integration_test, fuzz_regressions, integration, media_filing, media_filing_test, office_fidelity, office_q04_adapter_test, office_stress_test, slo_budget_test, unit | 460 | `accessibility (integration)`, `anonymous_allowlist (integration)`, `api (integration)`, `auth_flow (integration)`, +69 more |
 | `botcloud` | `botserver/crates/botcloud` | lib; feature-gated test files: 1 | 434 | `api`, `checkout_order_binding`, `commercial_rules`, `commercial_scope`, +19 more |
 | `botcore` | `botserver/crates/botcore` | lib; feature-gated test files: 4 | 431 | `containment`, `from_vault`, `gate`, `index`, +8 more |
 | `botsecurity-auth` | `botserver/crates/botsecurity-auth` | lib; feature-gated test files: 2 | 403 | `access_policy`, `admin_shaped_routes`, `app_routes_agent_mode`, `app_routes_approvals`, +22 more |
@@ -53,7 +53,7 @@ Run one crate at a time (`cargo test -p <crate> --lib`); the workspace graph doe
 | `botbasic_core` | `botserver/crates/botbasic_core` | lib | 257 | `drive_path`, `resolve_from_scope_row` |
 | `botlib` | `botlib` | lib; feature-gated test files: 4 | 241 | `api`, `attachment`, `bundle_plural`, `catalog_note`, +5 more |
 | `botbilling` | `botserver/crates/botbilling` | lib | 232 | `commercial`, `format`, `lib`, `metric`, +5 more |
-| `botproject` | `botserver/crates/botproject` | lib; integration: mpp_reader_integration | 207 | `calendar_preservation`, `durability_concurrency`, `durability_failure`, `durability_large_plan`, +40 more |
+| `botproject` | `botserver/crates/botproject` | lib; integration: mpp_reader_integration | 219 | `calendar_distinct`, `calendar_preservation`, `durability_concurrency`, `durability_failure`, +44 more |
 | `botbasic_compiler` | `botserver/crates/botbasic_compiler` | lib; integration: manifest_annotations | 199 | `blocks`, `convert_if_then`, `convert_multiword`, `convert_while_wend_select`, +6 more |
 | `botxrm` | `botserver/crates/botxrm` | lib | 178 | `contacts_csv`, `csv_parse`, `forecast`, `integrity`, +2 more |
 | `botsecurity-crypto` | `botserver/crates/botsecurity-crypto` | lib | 172 | `ca`, `config_key_registry`, `config_key_registry_rules`, `encryption`, +6 more |
@@ -65,10 +65,10 @@ Run one crate at a time (`cargo test -p <crate> --lib`); the workspace graph doe
 | `botbasic_data` | `botserver/crates/botbasic_data` | lib; integration: table_definition_tests; feature-gated test files: 2 | 131 | `csv`, `filter`, `find`, `find_limit`, +4 more |
 | `botcoredirectory` | `botserver/crates/botcoredirectory` | lib | 124 | `logout` |
 | `botbasic_comms` | `botserver/crates/botbasic_comms` | lib; feature-gated test files: 4 | 114 | `delegate_to_bot`, `options`, `recurrence`, `sms_priority`, +4 more |
+| `botooxml` | `botserver/crates/botooxml` | lib | 112 | `bridge`, `compare`, `compare_office`, `core_edit`, +15 more |
 | `botsources` | `botserver/crates/botsources` | lib; integration: bundled_skills, connector_guard, mcp_discovery, mcp_discovery_recovery; feature-gated test files: 2 | 109 | `bundled_skills (integration)`, `connector_guard (integration)`, `integrations_handlers`, `mcp_discovery (integration)`, +2 more |
 | `botvideo` | `botserver/crates/botvideo` | lib | 105 | `analytics`, `chat_ai`, `effects`, `image_to_video`, +4 more |
 | `botbasic_ai` | `botserver/crates/botbasic_ai` | lib | 101 | `from_config`, `http_signature`, `multimodal`, `outbound`, +1 more |
-| `botooxml` | `botserver/crates/botooxml` | lib | 96 | `bridge`, `compare`, `compare_office`, `core_edit`, +14 more |
 | `botdomains` | `botserver/crates/botdomains` | lib | 95 | `cloudflare`, `desec`, `dynadot`, `namecheap`, +1 more |
 | `botsecurity-protection` | `botserver/crates/botsecurity-protection` | lib | 95 | inline `#[cfg(test)]` modules |
 | `botbanking` | `botserver/crates/botbanking` | lib | 92 | `cashflow_rules`, `dashboard`, `handlers`, `intent`, +4 more |
@@ -264,7 +264,7 @@ Generated from `workspace-test-matrix.toml` and the workflow selectors in the tr
 | `botsources` | full_library | workspace-tests | cargo test -p ${{ matrix.crate }} --lib |
 | `bottasks` | full_library | workspace-tests | cargo test -p ${{ matrix.crate }} --lib |
 | `bottelegram` | full_library | workspace-tests | cargo test -p ${{ matrix.crate }} --lib |
-| `bottest` | integration_only | bottest-unit, data-integrity | cargo test -p bottest --features integration --test integration data_integrity -- --nocapture --test-threads=1 <br> cargo test -p bottest --test fuzz_regressions <br> cargo test -p bottest --test slo_budget_test <br> cargo test -p bottest --test unit |
+| `bottest` | integration_only | bottest-unit, data-integrity, office-fidelity | cargo test --locked -p bottest --test office_fidelity <br> cargo test --locked -p bottest --test office_q04_adapter_test <br> cargo test -p bottest --features integration --test integration data_integrity -- --nocapture --test-threads=1 <br> cargo test -p bottest --test fuzz_regressions <br> cargo test -p bottest --test slo_budget_test <br> cargo test -p bottest --test unit |
 | `botui` | full_library | workspace-tests | cargo test -p ${{ matrix.crate }} --lib |
 | `botvibe` | full_library | vm-hours-metering-tests, workspace-tests | cargo test -p ${{ matrix.crate }} --lib <br> cargo test -p botvibe --lib metering -- --nocapture |
 | `botvision` | full_library | workspace-tests | cargo test -p ${{ matrix.crate }} --lib |
