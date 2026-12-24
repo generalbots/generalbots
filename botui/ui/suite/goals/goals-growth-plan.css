@@ -296,3 +296,42 @@
 @container goals-main (max-width: 44rem) {
   .growth-plan-cascade-grid { grid-template-columns: minmax(0, 1fr); }
 }
+
+/* #4299 — initiative charters, WBS/Gantt schedule and Project/Goals links. */
+.growth-plan-initiative-actions { margin: 0.5rem 0; }
+.growth-plan-initiative-preview { margin-top: 0.5rem; }
+.growth-plan-preview-links,
+.growth-plan-initiative-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem 1rem;
+  margin: 0.5rem 0;
+  font-size: var(--id-text-sm);
+}
+.growth-plan-preview-links a,
+.growth-plan-initiative-links a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  color: var(--id-accent-text);
+  font-weight: 600;
+}
+.growth-plan-initiative { grid-template-columns: minmax(0, 1fr); }
+.growth-plan-initiative-charter { width: 100%; min-width: 0; }
+.growth-plan-initiative-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem;
+  margin: 0.25rem 0;
+}
+.growth-plan-initiative .growth-plan-table {
+  margin: 0.5rem 0;
+  border: 1px solid var(--border-color);
+}
+.growth-plan-initiative .growth-plan-table th { white-space: nowrap; }
+.growth-plan-initiative [data-initiative-wbs] td { overflow-wrap: anywhere; }
+@container goals-main (max-width: 32rem) {
+  .growth-plan-preview-links a,
+  .growth-plan-initiative-links a { width: 100%; }
+}

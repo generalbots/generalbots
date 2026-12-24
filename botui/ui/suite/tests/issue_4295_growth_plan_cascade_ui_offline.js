@@ -9,8 +9,8 @@ const read = (rel) => fs.readFileSync(path.join(ROOT, rel), "utf8");
 const html = read("botui/ui/suite/goals/goals.html");
 assert.match(html, /20e_growth_plan_cascade\.js/);
 assert.match(html, /20f_growth_plan_reconcile\.js/);
-assert.match(html, /goals-growth-plan\.css\?v=3/);
-assert.match(html, /20c_growth_plan_draft\.js\?v=3/);
+assert.match(html, /goals-growth-plan\.css\?v=4/);
+assert.match(html, /20c_growth_plan_draft\.js\?v=4/);
 
 const { G } = loadGrowthPlanUi();
 const salesId = "11111111-1111-1111-1111-111111111111";
