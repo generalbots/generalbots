@@ -52,10 +52,21 @@ pub(super) fn build_affected_tasks(
         .collect();
     let incoming_successors = successors_by_task(&incoming.tasks);
     let current_successors = successors_by_task(current_tasks);
+    let mut incoming_to_current: HashMap<Uuid, Uuid> = HashMap::new();
+    let mut current_to_incoming: HashMap<Uuid, Uuid> = HashMap::new();
+    for row in rows {
+        if row.entity != "task" {
+            continue;
+        }
+        if let (Some(incoming_id), Some(current_id)) = (row.incoming_id, row.current_id) {
+            incoming_to_current.entry(incoming_id).or_insert(current_id);
+            current_to_incoming.entry(current_id).or_insert(incoming_id);
+        }
+    }
 
     let mut affected: Vec<AffectedTask> = Vec::new();
     let mut included: HashSet<Uuid> = HashSet::new();
-    let mut queue: VecDeque<(Uuid, Option<i64>, bool)> = VecDeque::new();
+    let mut queue: VecDeque<(Uuid, Option<i64>)> = VecDeque::new();
 
     for row in rows {
         if row.entity != "task" || row.kind == "unchanged" {
@@ -77,14 +88,15 @@ pub(super) fn build_affected_tasks(
                             .map(|entry| entry.early_finish)
                             .or(Some(task.end_date)),
                     });
-                    queue.push_back((id, row.source_uid, true));
+                    queue.push_back((id, row.source_uid));
                 }
                 continue;
             }
         }
         if let Some(id) = row.current_id {
             if let Some(task) = current_by_id.get(&id) {
-                if included.insert(id) {
+                let key = current_to_incoming.get(&id).copied().unwrap_or(id);
+                if included.insert(key) {
                     affected.push(AffectedTask {
                         source_uid: row.source_uid,
                         name: task.name.clone(),
@@ -93,40 +105,46 @@ pub(super) fn build_affected_tasks(
                         expected_start_date: Some(task.start_date),
                         expected_finish_date: Some(task.end_date),
                     });
-                    queue.push_back((id, row.source_uid, false));
+                    queue.push_back((key, row.source_uid));
                 }
             }
         }
     }
 
-    while let Some((task_id, origin_uid, incoming_side)) = queue.pop_front() {
-        let successors = if incoming_side {
-            incoming_successors.get(&task_id)
-        } else {
-            current_successors.get(&task_id)
-        };
-        let Some(successors) = successors else {
-            continue;
-        };
-        for successor_id in successors {
-            if !included.insert(*successor_id) {
+    while let Some((task_key, origin_uid)) = queue.pop_front() {
+        let mut successors: Vec<Uuid> = Vec::new();
+        if incoming_by_id.contains_key(&task_key) {
+            if let Some(nexts) = incoming_successors.get(&task_key) {
+                successors.extend(nexts.iter().copied());
+            }
+        }
+        let current_id = incoming_to_current
+            .get(&task_key)
+            .copied()
+            .or_else(|| current_by_id.contains_key(&task_key).then_some(task_key));
+        if let Some(current_id) = current_id {
+            if let Some(nexts) = current_successors.get(&current_id) {
+                for next in nexts {
+                    let key = current_to_incoming.get(next).copied().unwrap_or(*next);
+                    successors.push(key);
+                }
+            }
+        }
+        for successor_key in successors {
+            if !included.insert(successor_key) {
                 continue;
             }
-            if incoming_side {
-                let Some(task) = incoming_by_id.get(successor_id) else {
-                    continue;
-                };
-                let scheduled = schedule.tasks.get(successor_id);
+            let origin = origin_uid
+                .map(|uid| uid.to_string())
+                .unwrap_or_else(|| "local".to_string());
+            let reason = format!("dependency_successor_of:{origin}");
+            if let Some(task) = incoming_by_id.get(&successor_key) {
+                let scheduled = schedule.tasks.get(&successor_key);
                 affected.push(AffectedTask {
                     source_uid: task.meta.source.source_uid,
                     name: task.name.clone(),
                     kind: "dependency_impact".to_string(),
-                    reason: format!(
-                        "dependency_successor_of:{}",
-                        origin_uid
-                            .map(|uid| uid.to_string())
-                            .unwrap_or_else(|| "local".to_string())
-                    ),
+                    reason,
                     expected_start_date: scheduled
                         .map(|entry| entry.early_start)
                         .or(Some(task.start_date)),
@@ -134,25 +152,17 @@ pub(super) fn build_affected_tasks(
                         .map(|entry| entry.early_finish)
                         .or(Some(task.end_date)),
                 });
-                queue.push_back((*successor_id, origin_uid, true));
-            } else {
-                let Some(task) = current_by_id.get(successor_id) else {
-                    continue;
-                };
+                queue.push_back((successor_key, origin_uid));
+            } else if let Some(task) = current_by_id.get(&successor_key) {
                 affected.push(AffectedTask {
                     source_uid: task.meta.source.source_uid,
                     name: task.name.clone(),
                     kind: "dependency_impact".to_string(),
-                    reason: format!(
-                        "dependency_successor_of:{}",
-                        origin_uid
-                            .map(|uid| uid.to_string())
-                            .unwrap_or_else(|| "local".to_string())
-                    ),
+                    reason,
                     expected_start_date: Some(task.start_date),
                     expected_finish_date: Some(task.end_date),
                 });
-                queue.push_back((*successor_id, origin_uid, false));
+                queue.push_back((successor_key, origin_uid));
             }
         }
     }

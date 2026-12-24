@@ -81,6 +81,17 @@ fn validate_decisions(preview: &ImportPreview, decisions: &[RevisionDecision]) -
         }
         return Err(RevisionError::ScheduleConflict(message));
     }
+    if !preview.unresolved_references.is_empty() {
+        let message = preview
+            .unresolved_references
+            .iter()
+            .map(|issue| format!("{}: {}", issue.code, issue.message))
+            .collect::<Vec<_>>()
+            .join("; ");
+        return Err(RevisionError::UnresolvedReferences(format!(
+            "Unresolved references block applying the revision: {message}"
+        )));
+    }
     Ok(())
 }
 

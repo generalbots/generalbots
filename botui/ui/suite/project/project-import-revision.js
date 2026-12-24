@@ -310,7 +310,8 @@
                 esc(t("project-import-as-new", "Import as new")) + '</button>' +
                 '<button type="button" class="btn-cancel" id="project-import-revision-cancel">' +
                 esc(t("action-cancel", "Cancel")) + '</button></div>';
-        } else if (preview.blocking_issues && preview.blocking_issues.length) {
+        } else if ((preview.blocking_issues && preview.blocking_issues.length) ||
+            (preview.unresolved_references && preview.unresolved_references.length)) {
             html += '<div class="form-actions"><button type="button" class="btn-primary" id="project-import-revision-apply" disabled>' +
                 esc(t("project-import-apply-revision", "Apply revision")) + '</button>' +
                 '<button type="button" class="btn-cancel" id="project-import-revision-cancel">' +

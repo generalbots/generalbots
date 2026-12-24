@@ -370,7 +370,8 @@ pub fn preview_import(
         &pending_decisions,
         &blocking,
     );
-    let can_apply_without_decisions = pending_decisions.is_empty() && blocking.is_empty();
+    let can_apply_without_decisions =
+        pending_decisions.is_empty() && blocking.is_empty() && unresolved_references.is_empty();
     let project_start_date = Some(incoming.project.start_date);
     let project_finish_date = incoming
         .project
