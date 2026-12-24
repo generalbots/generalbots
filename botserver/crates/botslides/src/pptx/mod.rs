@@ -54,6 +54,14 @@ mod preserve_tests;
 mod preserve_format_tests;
 
 #[cfg(test)]
+#[path = "notes_placeholder_preserve_tests.rs"]
+mod notes_placeholder_preserve_tests;
+
+#[cfg(test)]
+#[path = "move_transform_preserve_tests.rs"]
+mod move_transform_preserve_tests;
+
+#[cfg(test)]
 #[path = "alignment_tests.rs"]
 mod alignment_tests;
 
