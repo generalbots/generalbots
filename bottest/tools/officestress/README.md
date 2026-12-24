@@ -189,8 +189,15 @@ The eight measured fields are `peak_rss_bytes`, `decoded_bytes`,
 `peak_rss_bytes` from the workload process; a workload adapter writes the other
 seven numeric fields to the `{sample_file}` placeholder. Content/PII keys are
 rejected, missing samples remain `UNVERIFIED`, and `q04 --gate` exits nonzero
-unless every sample is present and within budget. Q04 reports keep the A02
-comparison `UNVERIFIED` until an actual measured A02 baseline exists.
+unless every sample is present and within budget. A02 records the timing
+protocol with `measurements: null`, so there is no historical A02 measurement to
+replay. Passing `--baseline PATH` compares the candidate against a measured
+`MEASURED` Q04 report only when all five hardware fields, including `runner_id`,
+match; the gate then enforces a 10% per-metric regression limit and reports
+`comparison=ENFORCED` and `a02_comparison=ENFORCED`. Without an eligible
+baseline the comparison stays `UNVERIFIED` (or
+`UNVERIFIED_HARDWARE_MISMATCH` / `UNVERIFIED_BASELINE_INVALID`), and a supplied
+ineligible baseline makes the CLI fail closed.
 
 ```bash
 # Offline contract + self-test (also runs from `measure --self-test`).
@@ -211,3 +218,20 @@ cargo run --locked --quiet --manifest-path scripts/botcheck/Cargo.toml --no-defa
   --report /tmp/opencode/officestress-q04/report.json \
   --baseline /tmp/opencode/officestress-q04/baseline.json
 ```
+
+`q04 --run --baseline baseline.json` records both the budget gate and the
+same-hardware baseline comparison in the candidate report. To obtain a fresh
+like-for-like A02-protocol baseline, dispatch the opt-in measurement workflow;
+it builds the baseline and candidate adapters in release profile and runs both
+sequentially in one job so the captured hardware fields and `runner_id` are
+identical:
+
+```bash
+gh workflow run office-q04.yml --ref <candidate-branch> \
+  -f baseline_ref=af2be656344171e64d211138a24049a3a50ccd4f \
+  -f candidate_ref=<candidate-sha>
+```
+
+The uploaded artifacts include `baseline.json`, `report.json`, `refs.txt` and
+the summaries. No measurement is committed to the repository, and any absent
+or mismatched run remains `UNVERIFIED`.

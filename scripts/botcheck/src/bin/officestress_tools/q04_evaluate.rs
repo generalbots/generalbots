@@ -191,6 +191,18 @@ pub fn evaluate_report(report: &Value, config: &Value, baseline: Option<&Value>)
     } else {
         "UNVERIFIED_BASELINE_INVALID"
     };
+    let a02_reason = match comparison {
+        "ENFORCED" => {
+            "candidate compared with a measured baseline on matching hardware (10% regression limit)"
+        }
+        "UNVERIFIED_HARDWARE_MISMATCH" => {
+            "baseline hardware fields or runner_id do not match the candidate"
+        }
+        "UNVERIFIED_BASELINE_INVALID" => {
+            "supplied baseline is not a valid MEASURED Q04 report for this workload matrix"
+        }
+        _ => "no measured baseline report supplied; A02 records the timing protocol only",
+    };
     let verdict = if breaches.is_empty() { "PASS" } else { "FAIL" };
     json!({
         "verdict": verdict,
@@ -199,8 +211,8 @@ pub fn evaluate_report(report: &Value, config: &Value, baseline: Option<&Value>)
         "cases": results,
         "breaches": breaches,
         "comparison": comparison,
-        "a02_comparison": "UNVERIFIED",
-        "a02_reason": "A02 records the timing protocol only; no measured A02 baseline exists yet",
+        "a02_comparison": comparison,
+        "a02_reason": a02_reason,
     })
 }
 
@@ -208,13 +220,17 @@ pub fn render(result: &Value) -> String {
     let verdict = result.get("verdict").and_then(Value::as_str).unwrap_or("UNVERIFIED");
     let checked = result.get("checked").and_then(Value::as_i64).unwrap_or(0);
     let comparison = result.get("comparison").and_then(Value::as_str).unwrap_or("UNVERIFIED");
+    let a02_comparison = result
+        .get("a02_comparison")
+        .and_then(Value::as_str)
+        .unwrap_or("UNVERIFIED");
     let breaches = result
         .get("breaches")
         .and_then(Value::as_array)
         .cloned()
         .unwrap_or_default();
     let mut lines = vec![format!(
-        "Rust Office Q04 gate: verdict={verdict} checked={checked} breaches={} comparison={comparison} a02_comparison=UNVERIFIED",
+        "Rust Office Q04 gate: verdict={verdict} checked={checked} breaches={} comparison={comparison} a02_comparison={a02_comparison}",
         breaches.len()
     )];
     if let Some(cases) = result.get("cases").and_then(Value::as_array) {
@@ -239,9 +255,9 @@ pub fn render(result: &Value) -> String {
         if let Some(reason) = result.get("reason").and_then(Value::as_str) {
             lines.push(format!("  UNVERIFIED reason: {reason}"));
         }
-        if result.get("a02_reason").is_some() {
-            lines.push("  A02 comparison: UNVERIFIED (protocol only; no measured baseline)".to_string());
-        }
+    }
+    if let Some(reason) = result.get("a02_reason").and_then(Value::as_str) {
+        lines.push(format!("  A02 comparison: {a02_comparison} ({reason})"));
     }
     lines.join("\n")
 }

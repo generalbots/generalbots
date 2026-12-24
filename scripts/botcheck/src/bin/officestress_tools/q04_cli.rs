@@ -109,7 +109,11 @@ pub(super) fn gate_mode(args: &Args, verbose: bool) -> i32 {
             println!("{}", render(&result));
         }
     }
-    if result.get("verdict").and_then(Value::as_str) == Some("PASS") {
+    let comparison_enforced =
+        result.get("comparison").and_then(Value::as_str) == Some("ENFORCED");
+    let passed = result.get("verdict").and_then(Value::as_str) == Some("PASS")
+        && (args.baseline.is_none() || comparison_enforced);
+    if passed {
         0
     } else {
         1
@@ -202,7 +206,11 @@ pub fn run_cli(argv: &[String]) -> i32 {
                 .get("gate")
                 .cloned()
                 .unwrap_or_else(|| evaluate_report(&report, &config, None));
-            if gate.get("verdict").and_then(Value::as_str) == Some("PASS") { 0 } else { 1 }
+            let comparison_enforced =
+                gate.get("comparison").and_then(Value::as_str) == Some("ENFORCED");
+            let passed = gate.get("verdict").and_then(Value::as_str) == Some("PASS")
+                && (args.baseline.is_none() || comparison_enforced);
+            if passed { 0 } else { 1 }
         }
         _ => 2,
     }
