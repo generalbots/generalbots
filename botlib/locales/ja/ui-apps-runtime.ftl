@@ -151,6 +151,17 @@ project-export-original-action = 元のファイルをダウンロード
 project-export-original-title = アップロードされた元のファイルをダウンロード（編集なし）
 project-export-original-unavailable = このプロジェクトでは、アップロードされた元のファイルが保持されていません。代わりにプロジェクトを XML (.xml) としてエクスポートしてください。編集済みの .mpp は書き出されていません。
 project-export-original-corrupt = 保持されている元のファイルが整合性チェックに失敗したため、ダウンロードされません。代わりにプロジェクトを XML (.xml) としてエクスポートしてください。
+project-task-xml-rename-title = 保持されたプロジェクト XML で名前を変更
+project-task-xml-rename-label = 新しいタスク名
+project-task-xml-rename-action = 名前を変更して XML を保持
+project-task-xml-rename-success = 保持されたプロジェクト XML で名前を変更しました。その Name 部分のみ変更されています（リビジョン {revision}）。
+project-task-xml-rename-failed = バイトを保持する XML 名前変更が拒否されました: {error}。タスクもソースバイトも変更されていません。
+project-task-xml-rename-unavailable = このプロジェクトには直接パッチできる保持済みプロジェクト XML がありません。タスクはプロジェクトモデルで名前変更できますが、エクスポート XML は再生成されます。
+project-task-xml-rename-fallback-action = プロジェクトモデルのみで名前を変更
+project-task-xml-rename-fallback-success = プロジェクトモデルでタスク名を変更しました。エクスポートされるプロジェクト XML は再生成され、バイト単位では保持されません。
+project-export-preserved-action = 保持済みプロジェクト XML をダウンロード
+project-export-preserved-unavailable = 現在のプロジェクトリビジョンに一致する新しいバイト保持 XML 候補がありません。代わりにプロジェクト XML をエクスポートして再生成してください。
+project-export-regenerated-xml-action = 再生成したプロジェクト XML をエクスポート
 # #4088 — リソース過負荷シミュレーション
 project-load-title = リソース負荷
 project-load-hint = 一時的なプレビュー — 保存されません

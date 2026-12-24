@@ -192,6 +192,19 @@ pub fn capabilities_json() -> Value {
                 "info_route": "/api/projects/{project_id}/export?format=original-info",
                 "tested_build": build,
                 "note": "format=original returns the exact retained uploaded source bytes with its original filename and disposition only when source retention is available for the project. It never writes or relabels an edited MPP; use format=xml for the regenerated editable Project XML copy."
+            },
+            "preserved": {
+                "format": "preserved",
+                "read": true,
+                "write": false,
+                "byte_preserving": true,
+                "available": "when_preserved_candidate_matches_revision",
+                "source_retention_required": true,
+                "requires_byte_preserving_edit": true,
+                "route": "/api/projects/{project_id}/export?format=preserved",
+                "regenerated_fallback_format": "xml",
+                "tested_build": build,
+                "note": "format=preserved returns the retained Project XML candidate after byte-preserving single-task rename patches, only when it matches the current project revision. MPP/CSV/JSON sources and stale or corrupt candidates are refused; format=xml remains the explicitly regenerated fallback."
             }
         },
         "source_retention": {
@@ -200,7 +213,30 @@ pub fn capabilities_json() -> Value {
             "bound_to": ["project_id", "organization_id", "revision"],
             "integrity": "byte_length_and_fnv1a_checksum",
             "download_format": "original",
-            "requires_project_access": true
+            "requires_project_access": true,
+            "byte_preserving_task_rename": {
+                "route": "/api/projects/{project_id}/tasks/{task_id}/rename-xml",
+                "method": "PUT",
+                "requires": [
+                    "retained_ms_project_xml_source",
+                    "matching_project_revision",
+                    "task_source_uid",
+                    "single_matching_task_name_span"
+                ],
+                "preserves": "all_source_bytes_except_single_task_name_span",
+                "refuses": [
+                    "mpp_or_non_xml",
+                    "missing_source",
+                    "stale_source",
+                    "missing_task_source_uid",
+                    "ambiguous_task_uid",
+                    "ambiguous_name_node",
+                    "current_name_mismatch",
+                    "malformed_source_xml"
+                ],
+                "preserved_download_format": "preserved",
+                "regenerated_fallback_format": "xml"
+            }
         },
         "writer": {
             "verified": MPP_NATIVE_WRITE_VERIFIED,

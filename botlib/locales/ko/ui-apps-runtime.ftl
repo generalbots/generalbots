@@ -150,6 +150,17 @@ project-export-original-action = 원본 파일 다운로드
 project-export-original-title = 업로드된 원본 파일 다운로드(편집되지 않음)
 project-export-original-unavailable = 이 프로젝트에는 업로드된 원본 파일이 보관되지 않았습니다. 대신 프로젝트를 XML(.xml)로 내보내세요. 편집된 .mpp 파일은 작성되지 않았습니다.
 project-export-original-corrupt = 보관된 원본 파일이 무결성 검사를 통과하지 못해 다운로드되지 않습니다. 대신 프로젝트를 XML(.xml)로 내보내세요.
+project-task-xml-rename-title = 보관된 프로젝트 XML에서 이름 변경
+project-task-xml-rename-label = 새 작업 이름
+project-task-xml-rename-action = 이름 변경 및 XML 보존
+project-task-xml-rename-success = 보관된 프로젝트 XML에서 이름을 변경했습니다. 해당 Name 부분만 변경되었습니다(리비전 {revision}).
+project-task-xml-rename-failed = 바이트 보존 XML 이름 변경이 거부되었습니다: {error}. 작업이나 원본 바이트는 변경되지 않았습니다.
+project-task-xml-rename-unavailable = 이 프로젝트에는 직접 패치할 보관된 프로젝트 XML이 없습니다. 작업은 프로젝트 모델에서 이름을 변경할 수 있지만 내보낸 XML은 다시 생성됩니다.
+project-task-xml-rename-fallback-action = 프로젝트 모델에서만 이름 변경
+project-task-xml-rename-fallback-success = 프로젝트 모델에서 작업 이름을 변경했습니다. 내보낸 프로젝트 XML은 다시 생성되며 바이트 단위로 보존되지 않습니다.
+project-export-preserved-action = 보존된 프로젝트 XML 다운로드
+project-export-preserved-unavailable = 현재 프로젝트 리비전과 일치하는 최신 바이트 보존 XML 후보가 없습니다. 대신 프로젝트 XML을 내보내 문서를 다시 생성하세요.
+project-export-regenerated-xml-action = 재생성된 프로젝트 XML 내보내기
 project-import-mpp-version-unsupported = 이 파일은 {version}입니다. Microsoft Project 2010 이상만 직접 읽을 수 있습니다. Microsoft Project에서 파일 > 다른 이름으로 저장 > XML을 선택하세요. 프로젝트가 생성되지 않았습니다.
 project-import-mpp-password = 이 Microsoft Project(.mpp) 파일은 암호로 보호되어 있어 내용을 읽을 수 없습니다. Microsoft Project에서 암호를 제거한 후 다시 시도하거나 XML로 저장하세요. 프로젝트가 생성되지 않았습니다.
 

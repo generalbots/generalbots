@@ -77,6 +77,65 @@ fn retained_source_binds_project_organization_revision_and_verifies_integrity() 
 }
 
 #[test]
+fn patched_candidate_preserves_original_bytes_and_verifies_candidate_integrity() {
+    let project_id = Uuid::from_u128(11);
+    let organization_id = Uuid::from_u128(22);
+    let original = b"<Project><Tasks><Task><UID>7</UID><Name>Survey</Name></Task></Tasks></Project>"
+        .to_vec();
+    let source = RetainedProjectSource::from_input(
+        project_id,
+        organization_id,
+        1,
+        RetainedSourceInput {
+            source_kind: "ms_project_xml".to_string(),
+            filename: "plan.xml".to_string(),
+            content_type: canonical_content_type("ms_project_xml").to_string(),
+            bytes: original.clone(),
+        },
+    );
+    let before = source
+        .current_source_snapshot()
+        .expect("original source snapshot");
+    assert!(!before.edited);
+    assert_eq!(before.revision, 1);
+    assert_eq!(before.bytes, original);
+    assert_eq!(source.candidate_bytes().expect("no candidate"), None);
+
+    let patched = b"<Project><Tasks><Task><UID>7</UID><Name>Survey &amp; estimate</Name></Task></Tasks></Project>"
+        .to_vec();
+    let next = source.with_patched_candidate(patched.clone(), 2);
+    assert_eq!(
+        next.decode_bytes().expect("original stays exact"),
+        original,
+        "the original upload remains immutable for honest original download"
+    );
+    assert_eq!(
+        next.candidate_bytes().expect("candidate verifies"),
+        Some(patched.clone())
+    );
+    let current = next.current_source_snapshot().expect("current snapshot");
+    assert!(current.edited);
+    assert_eq!(current.revision, 2);
+    assert_eq!(current.bytes, patched);
+
+    let mut corrupt = next.clone();
+    if let Some(candidate) = corrupt.candidate.as_mut() {
+        candidate.bytes_base64 = encode_source_bytes(b"tampered candidate");
+    }
+    assert!(corrupt.candidate_bytes().is_err());
+    assert!(corrupt.current_source_snapshot().is_err());
+    assert_eq!(
+        corrupt.decode_bytes().expect("original still verifies"),
+        original
+    );
+    let metadata = next.metadata_json();
+    assert_eq!(metadata["edited"], serde_json::json!(true));
+    assert_eq!(metadata["candidate"]["available"], serde_json::json!(true));
+    assert_eq!(metadata["candidate"]["revision"], serde_json::json!(2));
+    assert!(metadata["candidate"].get("bytes_base64").is_none());
+}
+
+#[test]
 fn canonical_types_and_extensions_follow_the_source_kind() {
     assert_eq!(canonical_content_type("ms_project_xml"), "application/xml");
     assert_eq!(

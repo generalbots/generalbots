@@ -9,11 +9,55 @@ use uuid::Uuid;
 const BASE64_ALPHABET: &[u8; 64] =
     b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
 
+/// P03 — a byte-preserving edited candidate derived from the retained source.
+/// It is kept beside the immutable original upload so `format=original` stays
+/// exact and `format=preserved` only serves an edit when it matches the
+/// current project revision.
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+pub struct RetainedSourceCandidate {
+    pub revision: u64,
+    pub byte_len: usize,
+    pub checksum: String,
+    #[serde(default)]
+    pub bytes_base64: String,
+}
+
+impl RetainedSourceCandidate {
+    pub fn from_bytes(bytes: &[u8], revision: u64) -> Self {
+        Self {
+            revision,
+            byte_len: bytes.len(),
+            checksum: source_checksum(bytes),
+            bytes_base64: encode_source_bytes(bytes),
+        }
+    }
+
+    pub fn decode_bytes(&self) -> Result<Vec<u8>, String> {
+        let bytes = decode_source_bytes(&self.bytes_base64)?;
+        if bytes.len() != self.byte_len {
+            return Err("retained candidate length does not match its metadata".to_string());
+        }
+        if source_checksum(&bytes) != self.checksum {
+            return Err("retained candidate checksum does not match its metadata".to_string());
+        }
+        Ok(bytes)
+    }
+}
+
+/// The newest retained source view: the verified edited candidate when present,
+/// otherwise the verified original upload.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct RetainedCurrentSource {
+    pub bytes: Vec<u8>,
+    pub revision: u64,
+    pub edited: bool,
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
 pub struct RetainedProjectSource {
     pub project_id: Uuid,
     pub organization_id: Uuid,
-    /// Project revision at the moment the source bytes were imported/applied.
+    /// Project revision at the moment the original source was imported/applied.
     pub revision: u64,
     /// Canonical source kind (`ms_project_xml`, `ms_project_mpp`, `csv`, `json`).
     pub source_kind: String,
@@ -24,6 +68,9 @@ pub struct RetainedProjectSource {
     pub checksum: String,
     #[serde(default)]
     pub bytes_base64: String,
+    /// Byte-preserving edited XML candidate at `candidate.revision`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub candidate: Option<RetainedSourceCandidate>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -51,6 +98,7 @@ impl RetainedProjectSource {
             byte_len: input.bytes.len(),
             checksum: source_checksum(&input.bytes),
             bytes_base64: encode_source_bytes(&input.bytes),
+            candidate: None,
         }
     }
 
@@ -67,13 +115,55 @@ impl RetainedProjectSource {
         Ok(bytes)
     }
 
+    /// Decode and verify the byte-preserving edited candidate when one exists.
+    pub fn candidate_bytes(&self) -> Result<Option<Vec<u8>>, String> {
+        match &self.candidate {
+            Some(candidate) => Ok(Some(candidate.decode_bytes()?)),
+            None => Ok(None),
+        }
+    }
+
+    /// Latest retained source view: the candidate if edited, else the original.
+    pub fn current_source_snapshot(&self) -> Result<RetainedCurrentSource, String> {
+        match &self.candidate {
+            Some(candidate) => Ok(RetainedCurrentSource {
+                bytes: candidate.decode_bytes()?,
+                revision: candidate.revision,
+                edited: true,
+            }),
+            None => Ok(RetainedCurrentSource {
+                bytes: self.decode_bytes()?,
+                revision: self.revision,
+                edited: false,
+            }),
+        }
+    }
+
+    /// Return a copy with the immutable original preserved and the patched XML
+    /// candidate bound to the new project revision.
+    pub fn with_patched_candidate(&self, bytes: Vec<u8>, revision: u64) -> Self {
+        let mut next = self.clone();
+        next.candidate = Some(RetainedSourceCandidate::from_bytes(&bytes, revision));
+        next
+    }
+
     pub fn bound_to(&self, project_id: Uuid, organization_id: Uuid) -> bool {
         self.project_id == project_id && self.organization_id == organization_id
     }
 
     pub fn metadata_json(&self) -> serde_json::Value {
+        let candidate = match &self.candidate {
+            Some(candidate) => serde_json::json!({
+                "available": candidate.decode_bytes().is_ok(),
+                "revision": candidate.revision,
+                "byte_len": candidate.byte_len,
+                "checksum": candidate.checksum,
+            }),
+            None => serde_json::json!({ "available": false }),
+        };
         serde_json::json!({
             "available": true,
+            "edited": self.candidate.is_some(),
             "project_id": self.project_id,
             "revision": self.revision,
             "source_kind": self.source_kind,
@@ -81,6 +171,7 @@ impl RetainedProjectSource {
             "content_type": self.content_type,
             "byte_len": self.byte_len,
             "checksum": self.checksum,
+            "candidate": candidate,
         })
     }
 }

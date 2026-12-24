@@ -612,6 +612,135 @@ impl ProjectService {
         .await
     }
 
+    /// P03 — rename one task by patching exactly one `Task/Name` span in the
+    /// retained Project XML candidate, updating the task, project revision and
+    /// retained candidate atomically. MPP/non-XML, missing/stale/corrupt
+    /// sources, missing task UIDs and ambiguous/mismatching XML nodes refuse.
+    pub async fn rename_task_preserving_xml_durable(
+        &self,
+        project_id: Uuid,
+        task_id: Uuid,
+        new_name: String,
+        expected_revision: Option<u64>,
+    ) -> Result<TaskXmlRenameResult, ProjectStoreError> {
+        if new_name.trim().is_empty() {
+            return Err(ProjectStoreError::TaskXmlRename(
+                TaskXmlRenameRefusal::EmptyName,
+            ));
+        }
+        self.commit_staged(project_id, expected_revision, move |maps| {
+            let Some(project) = maps.0.get(&project_id).cloned() else {
+                return Err(ProjectStoreError::NotFound);
+            };
+            let Some(task) = maps.1.get(&task_id).cloned() else {
+                return Err(ProjectStoreError::NotFound);
+            };
+            if task.project_id != project_id {
+                return Err(ProjectStoreError::NotFound);
+            }
+            let Some(record) = maps.4.get(&project_id).cloned() else {
+                return Err(ProjectStoreError::TaskXmlRename(
+                    TaskXmlRenameRefusal::MissingSource,
+                ));
+            };
+            if !record.bound_to(project_id, project.organization_id) {
+                return Err(ProjectStoreError::TaskXmlRename(
+                    TaskXmlRenameRefusal::MissingSource,
+                ));
+            }
+            if record.source_kind != "ms_project_xml" {
+                return Err(ProjectStoreError::TaskXmlRename(
+                    TaskXmlRenameRefusal::UnsupportedSourceKind,
+                ));
+            }
+            let source = record.current_source_snapshot().map_err(|message| {
+                ProjectStoreError::TaskXmlRename(
+                    TaskXmlRenameRefusal::RetainedSourceCorrupt(message),
+                )
+            })?;
+            if source.revision != project.revision {
+                return Err(ProjectStoreError::TaskXmlRename(
+                    TaskXmlRenameRefusal::StaleSource {
+                        project_revision: project.revision,
+                        source_revision: source.revision,
+                    },
+                ));
+            }
+            let Some(task_uid) = task.meta.source.source_uid else {
+                return Err(ProjectStoreError::TaskXmlRename(
+                    TaskXmlRenameRefusal::MissingTaskSourceUid,
+                ));
+            };
+            let outcome = crate::project_xml_patch::patch_task_name(
+                Some(&source.bytes),
+                crate::import::ImportFormat::MsProjectXml,
+                task_uid,
+                &task.name,
+                &new_name,
+            )
+            .map_err(|refusal| {
+                ProjectStoreError::TaskXmlRename(TaskXmlRenameRefusal::Patch(refusal))
+            })?;
+            if !outcome.changed {
+                let result = TaskXmlRenameResult {
+                    project_id,
+                    task,
+                    revision: project.revision,
+                    changed: false,
+                    escaped_name: outcome.escaped_name,
+                    source_kind: record.source_kind,
+                    filename: record.filename,
+                    source_revision: source.revision,
+                    source_byte_len: source.bytes.len(),
+                    source_checksum: source_checksum(&source.bytes),
+                    original_upload_preserved: true,
+                    preserved_download_format: PRESERVED_XML_DOWNLOAD_FORMAT.to_string(),
+                    preserved_download_route: format!(
+                        "/api/projects/{project_id}/export?format={PRESERVED_XML_DOWNLOAD_FORMAT}"
+                    ),
+                };
+                return Ok((result, false));
+            }
+            let new_revision = project.revision.saturating_add(1);
+            let checksum = source_checksum(&outcome.bytes);
+            let byte_len = outcome.bytes.len();
+            let mut updated_task = task;
+            updated_task.name = new_name;
+            updated_task.updated_at = Utc::now();
+            maps.1.insert(task_id, updated_task.clone());
+            let patched_record = record.with_patched_candidate(outcome.bytes, new_revision);
+            let source_kind = patched_record.source_kind.clone();
+            let filename = patched_record.filename.clone();
+            maps.4.insert(project_id, patched_record);
+            let Some(project_mut) = maps.0.get_mut(&project_id) else {
+                return Err(ProjectStoreError::NotFound);
+            };
+            project_mut.revision = new_revision;
+            project_mut.updated_at = Utc::now();
+            Ok((
+                TaskXmlRenameResult {
+                    project_id,
+                    task: updated_task,
+                    revision: new_revision,
+                    changed: true,
+                    escaped_name: outcome.escaped_name,
+                    source_kind,
+                    filename,
+                    source_revision: new_revision,
+                    source_byte_len: byte_len,
+                    source_checksum: checksum,
+                    original_upload_preserved: true,
+                    preserved_download_format: PRESERVED_XML_DOWNLOAD_FORMAT.to_string(),
+                    preserved_download_route: format!(
+                        "/api/projects/{project_id}/export?format={PRESERVED_XML_DOWNLOAD_FORMAT}"
+                    ),
+                },
+                true,
+            ))
+        })
+        .await
+    }
+
     pub async fn delete_task_durable(
         &self,
         task_id: Uuid,

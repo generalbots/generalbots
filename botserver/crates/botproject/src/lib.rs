@@ -6,6 +6,7 @@ pub mod project_xml_patch;
 pub mod reporting;
 pub mod retained_source;
 pub mod revision;
+pub mod task_xml_rename;
 pub mod tracking;
 mod types;
 mod service;
@@ -16,6 +17,7 @@ mod work_time;
 
 pub use types::*;
 pub use retained_source::*;
+pub use task_xml_rename::*;
 pub use resource_units::*;
 pub use milestone_report::*;
 pub use reporting::*;
@@ -66,6 +68,10 @@ pub fn configure(service: Arc<ProjectService>) -> Router<Arc<ProjectService>> {
         .route(
             "/projects/:project_id/tasks/:task_id",
             put(update_project_task).delete(delete_project_task),
+        )
+        .route(
+            "/projects/:project_id/tasks/:task_id/rename-xml",
+            put(rename_project_task_preserving_xml),
         )
         .route(
             "/projects/:project_id/baselines",
@@ -133,6 +139,10 @@ pub fn configure(service: Arc<ProjectService>) -> Router<Arc<ProjectService>> {
         .route(
             "/api/projects/:project_id/tasks/:task_id",
             put(update_project_task).delete(delete_project_task),
+        )
+        .route(
+            "/api/projects/:project_id/tasks/:task_id/rename-xml",
+            put(rename_project_task_preserving_xml),
         )
         .route(
             "/api/projects/:project_id/baselines",

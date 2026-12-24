@@ -110,6 +110,11 @@ function setProjectActionsEnabled(enabled) {
             window.__projectExportOriginalInfo = null;
         }
     }
+    const preservedExportBtn = document.getElementById('project-export-preserved-menu-btn');
+    if (preservedExportBtn) {
+        preservedExportBtn.disabled = !enabled;
+        if (!enabled) preservedExportBtn.hidden = true;
+    }
     const fitBtn = document.getElementById('fit-gantt-btn');
     if (fitBtn) fitBtn.disabled = !enabled;
 }
@@ -779,6 +784,9 @@ function showTaskDetail(taskId) {
     const predOptions = otherTasks
         .map((t) => `<option value="${t.id}">${t.name || t.id}</option>`)
         .join('');
+    const xmlRenameName = String(task.name || '')
+        .replace(/&/g, '&amp;').replace(/"/g, '&quot;')
+        .replace(/</g, '&lt;').replace(/>/g, '&gt;');
     panel.innerHTML = `
         <h4 class="td-title">${task.name || 'Task'}
             <button type="button" class="btn-secondary td-inspect-btn" id="task-inspect-btn"
@@ -793,6 +801,14 @@ function showTaskDetail(taskId) {
             <div><label>${projectT('project-task-deadline', 'Deadline')}</label><span>${(task.deadline || (task.meta && task.meta.deadline)) || '-'}</span></div>
         </div>
         ${typeof window.taskScheduleMarkup === 'function' ? window.taskScheduleMarkup(task) : ''}
+        <div class="td-section td-xml-rename" id="td-xml-rename-section">
+            <h5>${projectT('project-task-xml-rename-title', 'Rename in retained Project XML')}</h5>
+            <label for="td-xml-rename-input">${projectT('project-task-xml-rename-label', 'New task name')}</label>
+            <input type="text" id="td-xml-rename-input" class="form-input" value="${xmlRenameName}" />
+            <button type="button" class="btn-primary" id="td-xml-rename-btn"
+                onclick="renameTaskPreservingXml('${taskId}')">${projectT('project-task-xml-rename-action', 'Rename & preserve XML')}</button>
+            <p id="td-xml-rename-feedback" class="td-progress-feedback" role="status" aria-live="polite"></p>
+        </div>
         ${projectAnalysisSection(taskId)}
         <div class="form-group td-progress">
             <label for="td-progress-input">Progress: <span id="td-progress-label">${pct}%</span></label>

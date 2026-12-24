@@ -151,6 +151,17 @@ project-export-original-action = Télécharger le fichier d'origine
 project-export-original-title = Télécharger le fichier d'origine téléversé (non modifié)
 project-export-original-unavailable = Le fichier d'origine téléversé n'a pas été conservé pour ce projet. Exportez plutôt le projet en XML (.xml) ; aucun fichier .mpp modifié n'a été écrit.
 project-export-original-corrupt = Le fichier d'origine conservé a échoué à son contrôle d'intégrité et ne sera pas téléchargé. Exportez plutôt le projet en XML (.xml).
+project-task-xml-rename-title = Renommer dans le XML de projet conservé
+project-task-xml-rename-label = Nouveau nom de tâche
+project-task-xml-rename-action = Renommer et conserver le XML
+project-task-xml-rename-success = Renommé dans le XML de projet conservé ; seule cette plage Name a changé (révision {revision}).
+project-task-xml-rename-failed = Le renommage XML conservant les octets a été refusé : {error}. Ni la tâche ni les octets source n’ont été modifiés.
+project-task-xml-rename-unavailable = Ce projet ne dispose pas d’un XML de projet conservé à corriger sur place. La tâche peut être renommée dans le modèle du projet, mais le XML exporté sera régénéré.
+project-task-xml-rename-fallback-action = Renommer uniquement dans le modèle du projet
+project-task-xml-rename-fallback-success = Tâche renommée dans le modèle du projet. Le XML de projet exporté sera régénéré, sans conservation octet par octet.
+project-export-preserved-action = Télécharger le XML de projet conservé
+project-export-preserved-unavailable = Aucun candidat XML à conservation d’octets à jour ne correspond à la révision actuelle du projet. Exportez le XML de projet pour régénérer le document.
+project-export-regenerated-xml-action = Exporter le XML de projet régénéré
 # #4088 — simulation de surcharge des ressources
 project-load-title = Charge des ressources
 project-load-hint = Aperçu temporaire — rien n'est enregistré

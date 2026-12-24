@@ -8,6 +8,7 @@ pub(crate) use log::warn;
 pub(crate) use serde::{Deserialize, Serialize};
 pub(crate) use crate::import::ImportResult;
 pub(crate) use crate::retained_source::*;
+pub(crate) use crate::task_xml_rename::*;
 pub(crate) use crate::types::*;
 
 /// Postgres pool shared by every persistence operation. Kept as a concrete
@@ -56,6 +57,8 @@ pub enum ProjectStoreError {
     /// P05 — a missing predecessor, self-link or dependency cycle blocks the
     /// proposed edge; nothing was committed.
     InvalidDependency(String),
+    /// P03 — byte-preserving Project XML task rename was refused before write.
+    TaskXmlRename(TaskXmlRenameRefusal),
 }
 
 impl From<diesel::result::Error> for ProjectStoreError {
@@ -81,6 +84,7 @@ impl std::fmt::Display for ProjectStoreError {
                 write!(formatter, "project transient storage failed: {message}")
             }
             Self::InvalidDependency(message) => write!(formatter, "{message}"),
+            Self::TaskXmlRename(refusal) => write!(formatter, "{refusal}"),
         }
     }
 }
@@ -148,6 +152,8 @@ mod durability_large_plan_tests;
 mod durability_revision_tests;
 #[cfg(test)]
 mod durability_retained_source_tests;
+#[cfg(test)]
+mod durability_task_xml_rename_tests;
 mod add_dependency;
 mod durable;
 mod project_service;

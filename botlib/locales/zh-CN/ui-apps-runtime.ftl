@@ -151,6 +151,17 @@ project-export-original-action = 下载原始文件
 project-export-original-title = 下载上传的原始文件（未编辑）
 project-export-original-unavailable = 此项目未保留上传的原始文件。请改为将项目导出为 XML (.xml)；未写入任何编辑后的 .mpp 文件。
 project-export-original-corrupt = 保留的原始文件未通过完整性检查，因此不会被下载。请改为将项目导出为 XML (.xml)。
+project-task-xml-rename-title = 在保留的项目 XML 中重命名
+project-task-xml-rename-label = 新任务名称
+project-task-xml-rename-action = 重命名并保留 XML
+project-task-xml-rename-success = 已在保留的项目 XML 中重命名；仅该 Name 片段发生变化（修订 {revision}）。
+project-task-xml-rename-failed = 逐字节保留 XML 的重命名被拒绝：{error}。任务和源字节均未更改。
+project-task-xml-rename-unavailable = 此项目没有可原地修补的保留项目 XML。可在项目模型中重命名任务，但导出的 XML 将被重新生成。
+project-task-xml-rename-fallback-action = 仅在项目模型中重命名
+project-task-xml-rename-fallback-success = 已在项目模型中重命名任务。导出的项目 XML 将重新生成，而不是逐字节保留。
+project-export-preserved-action = 下载保留的项目 XML
+project-export-preserved-unavailable = 没有与当前项目修订匹配的最新逐字节保留 XML 候选。请改为导出项目 XML 以重新生成文档。
+project-export-regenerated-xml-action = 导出重新生成的项目 XML
 # #4088 — 资源超负荷模拟
 project-load-title = 资源负荷
 project-load-hint = 临时预览 — 不会保存

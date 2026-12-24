@@ -151,6 +151,17 @@ project-export-original-action = Originaldatei herunterladen
 project-export-original-title = Die ursprünglich hochgeladene Datei herunterladen (nicht bearbeitet)
 project-export-original-unavailable = Die ursprünglich hochgeladene Datei wurde für dieses Projekt nicht aufbewahrt. Exportieren Sie stattdessen das Projekt als XML (.xml); es wurde keine bearbeitete .mpp-Datei geschrieben.
 project-export-original-corrupt = Die aufbewahrte Originaldatei hat ihre Integritätsprüfung nicht bestanden und wird nicht heruntergeladen. Exportieren Sie stattdessen das Projekt als XML (.xml).
+project-task-xml-rename-title = Im aufbewahrten Projekt-XML umbenennen
+project-task-xml-rename-label = Neuer Aufgabenname
+project-task-xml-rename-action = Umbenennen & XML erhalten
+project-task-xml-rename-success = Im aufbewahrten Projekt-XML umbenannt; nur dieser Name-Bereich wurde geändert (Revision {revision}).
+project-task-xml-rename-failed = Byte-erhaltende XML-Umbenennung abgelehnt: {error}. Weder Aufgabe noch Quelldatei wurden geändert.
+project-task-xml-rename-unavailable = Für dieses Projekt ist kein aufbewahrtes Projekt-XML zum direkten Patchen vorhanden. Die Aufgabe kann im Projektmodell umbenannt werden, exportiertes XML wird jedoch neu erzeugt.
+project-task-xml-rename-fallback-action = Nur im Projektmodell umbenennen
+project-task-xml-rename-fallback-success = Aufgabe im Projektmodell umbenannt. Exportiertes Projekt-XML wird neu erzeugt und nicht byteweise erhalten.
+project-export-preserved-action = Erhaltenes Projekt-XML herunterladen
+project-export-preserved-unavailable = Kein aktueller byte-erhaltender XML-Kandidat passt zur aktuellen Projektversion. Exportieren Sie Projekt-XML, um das Dokument neu zu erzeugen.
+project-export-regenerated-xml-action = Neu erzeugtes Projekt-XML exportieren
 # #4088 — Simulation der Ressourcenüberlastung
 project-load-title = Ressourcenauslastung
 project-load-hint = Temporäre Vorschau — nichts wird gespeichert

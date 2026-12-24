@@ -7,6 +7,7 @@ pub(crate) use uuid::Uuid;
 pub(crate) use crate::export;
 pub(crate) use crate::import::{ImportFormat, ImportOptions, ProjectImportService};
 pub(crate) use crate::retained_source::*;
+pub(crate) use crate::task_xml_rename::*;
 pub(crate) use crate::service::{ProjectService, ProjectStoreError};
 pub(crate) use crate::types::*;
 
@@ -93,9 +94,12 @@ mod export_project;
 mod import_revision;
 mod tracking;
 mod acceleration;
+mod task_xml_rename;
 
 #[cfg(test)]
 mod export_original_tests;
+#[cfg(test)]
+mod task_xml_rename_tests;
 
 pub use forbidden::*;
 pub use get_timeline::*;
@@ -103,3 +107,4 @@ pub use export_project::*;
 pub use import_revision::*;
 pub use tracking::*;
 pub use acceleration::*;
+pub use task_xml_rename::*;
