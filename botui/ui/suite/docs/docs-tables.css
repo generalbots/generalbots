@@ -125,7 +125,9 @@
 }
 .docs-doc-view table.docs-tbl-style-dark th {
   background: var(--id-ink, #111827);
-  color: var(--id-on-accent, #ffffff);
+  /* Light --id-on-accent is dark ink for the orange accent background, so it
+     must not be reused on the dark preset header (it would be 1:1 contrast). */
+  color: #ffffff;
   border-color: var(--id-ink, #111827);
   font-weight: 700;
 }
