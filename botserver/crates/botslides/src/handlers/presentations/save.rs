@@ -307,11 +307,12 @@ async fn handle_save_presentation_with_policy<D: DriveOps>(
                         log::warn!(
                             "slides save-back refused for {bucket}/{path} ({warning_codes}); the source package is untouched"
                         );
+                        let refusal_reason = reason.unwrap_or("patch_refused");
                         write_failure = Some((
-                            "patch_refused",
+                            refusal_reason,
                             format!("the original package cannot hold this edit ({warning_codes})"),
                         ));
-                        response_code = Some(("patch_refused", false));
+                        response_code = Some((refusal_reason, false));
                     } else {
                         let revoke = |bucket: &str, key: &str| {
                             botdrive::drive_handlers::revoke_links_for_pool(
