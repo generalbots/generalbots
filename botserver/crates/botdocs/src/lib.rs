@@ -68,6 +68,7 @@ mod utils_markdown;
 pub mod utils_ooxml;
 pub mod utils_pdf;
 
+mod office_bridge;
 mod re_cache;
 
 use axum::{Router, routing::get};

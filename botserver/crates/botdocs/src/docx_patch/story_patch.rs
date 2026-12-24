@@ -13,6 +13,7 @@ use crate::docx_fidelity::{
     build_story_map, parse_source_paragraph, validate_document_preservation,
     validate_text_edit_allowed, StoryMapError,
 };
+use crate::office_bridge::revalidate_text_replacement;
 
 use super::package::{read_story_parts, rewrite_story_part};
 use super::{DocxPatchOutcome, DocxPatchReport, DocxPatchWarning};
@@ -128,6 +129,11 @@ pub fn patch_story_paragraph(
     }
     if source.display_text.is_empty() {
         return refused(DocxPatchWarning::UnpatchableParagraph { paragraph: index });
+    }
+    if let Err(error) = revalidate_text_replacement(&source.display_text, new_text) {
+        return refused(DocxPatchWarning::PreservationConflict {
+            detail: format!("bridge revalidation refused story edit: {error}"),
+        });
     }
     if let Err(detail) =
         validate_text_edit_allowed(xml, start, end, &source.display_text, new_text)

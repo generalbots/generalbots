@@ -348,5 +348,17 @@ fn story_edit_refuses_ambiguous_id_protected_field_and_invalid_targets() -> Resu
         matches!(multi_line, StoryPatchError::UnsupportedTarget(_)),
         "unexpected multi-line result: {multi_line:?}"
     );
+    let huge = "x".repeat(botooxml::bridge::MAX_DOCUMENT_BYTES + 1);
+    let oversized = patch_story_paragraph(&original, "word/footer1.xml", "FOOT_ONCE", &huge)
+        .expect("oversized replacement becomes a typed refusal");
+    assert!(oversized.bytes.is_none());
+    assert!(
+        matches!(
+            oversized.report.warnings.first(),
+            Some(DocxPatchWarning::PreservationConflict { .. })
+        ),
+        "unexpected oversized result: {:?}",
+        oversized.report
+    );
     Ok(())
 }

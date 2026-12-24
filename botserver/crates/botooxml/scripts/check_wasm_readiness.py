@@ -229,7 +229,7 @@ def check_sources() -> tuple[int, list[str]]:
                 fail(f"{relative}: forbidden {label} {match.group(0)!r}")
         if is_wasm_abi:
             exports_found = re.findall(r'pub extern "C" fn (gb_[a-z_]+)', text)
-            for required in ("gb_bridge_protocol_version", "gb_alloc", "gb_free", "gb_process"):
+            for required in ("gb_bridge_protocol_version", "gb_alloc", "gb_free", "gb_process", "gb_reset"):
                 if required not in exports_found:
                     fail(f"src/wasm.rs is missing bounded ABI export {required}")
             if "#[link" in text:

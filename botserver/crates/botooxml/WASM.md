@@ -35,8 +35,8 @@ claim browser UAT or parity-test execution is complete.
   pub mod wasm;
   ```
   It exports only bounded C-ABI symbols (`gb_bridge_protocol_version`,
-  `gb_alloc`, `gb_free`, `gb_process`) and keeps raw-memory `unsafe` confined
-  to that file and target.
+  `gb_alloc`, `gb_free`, `gb_process`, `gb_reset`) and keeps raw-memory
+  `unsafe` confined to that file and target.
 - Every other crate-root module and `pub use` is target-independent so
   non-wasm builds keep the normal library API. Any future wasm-only wrapper or
   export must stay attached to a `cfg(target_arch = "wasm32")` item and must

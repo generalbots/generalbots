@@ -12,7 +12,7 @@ use std::slice;
 
 use crate::bridge::{
     normalize_response, process_bridge_request_bytes, BridgeEngine, BridgeError, HostFocus,
-    BRIDGE_PROTOCOL_VERSION, MAX_BRIDGE_MESSAGE_BYTES,
+    BRIDGE_PROTOCOL_VERSION, MAX_BRIDGE_MESSAGE_BYTES, MAX_DOCUMENT_BYTES,
 };
 
 const MAX_OUTPUT_BYTES: usize = MAX_BRIDGE_MESSAGE_BYTES * 2;
@@ -112,4 +112,37 @@ pub extern "C" fn gb_process(
     // and bytes.len() <= output_cap was just checked.
     unsafe { std::ptr::copy_nonoverlapping(bytes.as_ptr(), output_ptr, bytes.len()); }
     bytes.len() as i32
+}
+
+/// Replaces the bridge engine with authoritative text and revision.
+/// Returns 0 on success or -1 for invalid UTF-8, bounds or revision encoding.
+#[no_mangle]
+pub extern "C" fn gb_reset(
+    text_ptr: *const u8,
+    text_len: usize,
+    revision_low: u32,
+    revision_high: u32,
+) -> i32 {
+    if text_len > MAX_DOCUMENT_BYTES || (text_len > 0 && text_ptr.is_null()) {
+        return -1;
+    }
+    let bytes = if text_len == 0 {
+        &[]
+    } else {
+        // SAFETY: text_ptr/text_len were validated against the document bound;
+        // the host owns the input buffer for the duration of the call.
+        unsafe { slice::from_raw_parts(text_ptr, text_len) }
+    };
+    let text = match std::str::from_utf8(bytes) {
+        Ok(text) => text,
+        Err(_) => return -1,
+    };
+    let revision = ((revision_high as u64) << 32) | revision_low as u64;
+    // SAFETY: WASM linear memory is single-threaded; the raw pointer avoids a
+    // mutable static reference while replacing the one session slot.
+    unsafe {
+        let slot = &mut *std::ptr::addr_of_mut!(BRIDGE_ENGINE);
+        *slot = Some(BridgeEngine::new(text, revision));
+    }
+    0
 }

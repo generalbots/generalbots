@@ -58,6 +58,7 @@
     var processedOrder = [];
     var cancelled = Object.create(null);
     var committedCompositions = Object.create(null);
+    var needsReconcile = false;
     var queue = Promise.resolve();
 
     function remember(envelope, appliedChanged) {
@@ -163,7 +164,13 @@
       }
       var beforeText = text;
       var beforeRevision = revision;
-      return Promise.resolve().then(function () {
+      var processCall = Promise.resolve();
+      if (needsReconcile && typeof transport.reconcile === "function") {
+        processCall = processCall.then(function () {
+          return transport.reconcile(text, revision);
+        }).then(function () { needsReconcile = false; });
+      }
+      return processCall.then(function () {
         return transport.process(prepared.bytes, copyFocus(sentFocus));
       }).then(function (raw) {
         if (cancelled[envelope.opaqueId]) {
@@ -272,6 +279,7 @@
       cancel: function (opaqueId) {
         var id = opaqueIdHex(opaqueId);
         cancelled[id] = true;
+        needsReconcile = true;
         if (transport && typeof transport.cancel === "function") {
           try { transport.cancel(id); } catch (_) {}
         }
