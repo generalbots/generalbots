@@ -90,6 +90,7 @@ pub struct MentionNotification {
 
 mod access_gate;
 mod extract_user_from_token;
+mod frame_fence;
 mod get_collab_channels;
 mod handle_docs_connection;
 // #3716 — per-socket coalescing and the explicit resync frame.

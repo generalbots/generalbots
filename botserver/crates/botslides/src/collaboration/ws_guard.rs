@@ -141,8 +141,8 @@ pub(super) async fn register_slides_presence(
     user_color: &str,
     generation: u64,
 ) {
-    let mut presence = get_presence().write().await;
     let mut owners = get_presence_owners().write().await;
+    let mut presence = get_presence().write().await;
     register_slides_presence_row(
         &mut *presence,
         &mut *owners,
@@ -158,16 +158,16 @@ pub(super) async fn release_slides_presence(
     presentation_id: &str,
     user_id: &str,
     generation: u64,
-) {
-    let mut presence = get_presence().write().await;
+) -> bool {
     let mut owners = get_presence_owners().write().await;
+    let mut presence = get_presence().write().await;
     release_slides_presence_row(
         &mut *presence,
         &mut *owners,
         presentation_id,
         user_id,
         generation,
-    );
+    )
 }
 
 pub(super) async fn mark_slides_presence_active(presentation_id: &str, user_id: &str) {

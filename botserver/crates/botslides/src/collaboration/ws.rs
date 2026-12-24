@@ -1,3 +1,7 @@
+use super::ws_frames::{
+    apply_slide_cursor_frame, apply_slide_selection_frame, apply_slide_typing_start_frame,
+    apply_slide_typing_stop_frame, owns_slides_generation,
+};
 use super::ws_guard::{
     authorize_slides_ws, clear_slides_typing, mark_slides_presence_active,
     next_presence_generation, register_slides_presence, release_slides_presence, resync_frame,
@@ -7,9 +11,9 @@ use crate::collaboration::ws_auth::{
     access_token_cookie, extract_user_from_token, reason_code, unauthorized, WsAuthQuery,
 };
 use crate::collaboration::{
-    get_mentions, get_presence, get_presenter_control, get_questions, get_selections,
-    get_slide_channels, get_typing, MentionNotification, PresenterControl, Question, SelectionInfo,
-    TypingIndicator,
+    get_mentions, get_presence, get_presence_owners, get_presenter_control, get_questions,
+    get_selections, get_slide_channels, get_typing, MentionNotification, PresenterControl,
+    Question,
 };
 use crate::storage::DriveOps;
 use crate::types::SlideMessage;
@@ -160,6 +164,20 @@ async fn handle_slides_connection(
                 Ok(Message::Text(text)) => {
                     if let Ok(mut slide_msg) = serde_json::from_str::<SlideMessage>(&text) {
                         let mut suppress = false;
+                        // A newer socket for this user owns the room row now;
+                        // ignore late frames from the superseded connection.
+                        let owners = get_presence_owners().read().await;
+                        if !owns_slides_generation(
+                            &owners,
+                            &presentation_id_clone,
+                            &user_id_clone,
+                            presence_generation,
+                        ) {
+                            log::debug!(
+                                "slides collab: ignored stale socket frame for {user_id_clone} on {presentation_id_clone}"
+                            );
+                            continue;
+                        }
                         stamp_slide_frame(
                             &mut slide_msg,
                             &presentation_id_clone,
@@ -176,14 +194,17 @@ async fn handle_slides_connection(
                         match slide_msg.msg_type.as_str() {
                             "slide_change" | "cursor" => {
                                 let mut presence = get_presence().write().await;
-                                if let Some(users) = presence.get_mut(&presentation_id_clone) {
-                                    for user in users.iter_mut() {
-                                        if user.user_id == user_id_clone {
-                                            user.current_slide = slide_msg.slide_index;
-                                            user.current_element = slide_msg.element_id.clone();
-                                            user.last_active = chrono::Utc::now();
-                                        }
-                                    }
+                                if !apply_slide_cursor_frame(
+                                    &mut *presence,
+                                    &owners,
+                                    &presentation_id_clone,
+                                    &user_id_clone,
+                                    presence_generation,
+                                    slide_msg.slide_index,
+                                    slide_msg.element_id.as_deref(),
+                                    chrono::Utc::now(),
+                                ) {
+                                    continue;
                                 }
                             }
                             "typing_start" => {
@@ -191,43 +212,60 @@ async fn handle_slides_connection(
                                     (slide_msg.slide_index, &slide_msg.element_id)
                                 {
                                     let mut typing = get_typing().write().await;
-                                    let indicators =
-                                        typing.entry(presentation_id_clone.clone()).or_default();
-                                    indicators.retain(|t| t.user_id != user_id_clone);
-                                    indicators.push(TypingIndicator {
-                                        user_id: user_id_clone.clone(),
-                                        user_name: user_name_clone.clone(),
-                                        slide_index: slide_idx,
-                                        element_id: element_id.clone(),
-                                        started_at: chrono::Utc::now(),
-                                    });
+                                    if !apply_slide_typing_start_frame(
+                                        &mut *typing,
+                                        &owners,
+                                        &presentation_id_clone,
+                                        &user_id_clone,
+                                        &user_name_clone,
+                                        presence_generation,
+                                        slide_idx,
+                                        element_id.as_str(),
+                                        chrono::Utc::now(),
+                                    ) {
+                                        continue;
+                                    }
                                 }
                             }
                             "typing_stop" => {
-                                clear_slides_typing(&presentation_id_clone, &user_id_clone).await;
+                                let mut typing = get_typing().write().await;
+                                if !apply_slide_typing_stop_frame(
+                                    &mut *typing,
+                                    &owners,
+                                    &presentation_id_clone,
+                                    &user_id_clone,
+                                    presence_generation,
+                                ) {
+                                    continue;
+                                }
                             }
                             "selection" => {
                                 if let Some(data) = &slide_msg.data {
-                                    let mut sels_map = get_selections().write().await;
-                                    let sels =
-                                        sels_map.entry(presentation_id_clone.clone()).or_default();
-                                    sels.retain(|s| s.user_id != user_id_clone);
-
-                                    if let (Some(slide_idx), Some(element_ids)) = (
+                                    let selection = match (
                                         data.get("slide_index").and_then(|v| v.as_u64()),
                                         data.get("element_ids").and_then(|v| v.as_array()),
                                     ) {
-                                        let ids: Vec<String> = element_ids
-                                            .iter()
-                                            .filter_map(|v| v.as_str().map(|s| s.to_string()))
-                                            .collect();
-                                        sels.push(SelectionInfo {
-                                            user_id: user_id_clone.clone(),
-                                            user_name: user_name_clone.clone(),
-                                            user_color: user_color_clone.clone(),
-                                            slide_index: slide_idx as usize,
-                                            element_ids: ids,
-                                        });
+                                        (Some(slide_idx), Some(element_ids)) => {
+                                            let ids = element_ids
+                                                .iter()
+                                                .filter_map(|v| v.as_str().map(str::to_string))
+                                                .collect::<Vec<_>>();
+                                            Some((slide_idx as usize, ids))
+                                        }
+                                        _ => None,
+                                    };
+                                    let mut sels_map = get_selections().write().await;
+                                    if !apply_slide_selection_frame(
+                                        &mut *sels_map,
+                                        &owners,
+                                        &presentation_id_clone,
+                                        &user_id_clone,
+                                        &user_name_clone,
+                                        &user_color_clone,
+                                        presence_generation,
+                                        selection,
+                                    ) {
+                                        continue;
                                     }
                                 }
                             }
@@ -447,19 +485,19 @@ async fn handle_slides_connection(
         _ = send_task => {}
     }
 
-    release_slides_presence(
+    let released = release_slides_presence(
         &presentation_id_leave,
         &user_id_leave,
         presence_generation,
     )
     .await;
-
-    {
-        let mut typing = get_typing().write().await;
-        if let Some(indicators) = typing.get_mut(&presentation_id_leave) {
-            indicators.retain(|t| t.user_id != user_id_leave);
-        }
+    if !released {
+        // A newer socket owns this user now; its typing, selection and roster
+        // row must survive this socket's teardown.
+        return;
     }
+
+    clear_slides_typing(&presentation_id_leave, &user_id_leave).await;
 
     {
         let mut sels = get_selections().write().await;
