@@ -4,8 +4,10 @@
 //! `botui/ui/suite/fraud/fraud.js` polled it on every authenticated app open,
 //! so the console showed a 404. These tests drive the production router
 //! factory with a connection-less pool and assert that the path the frontend
-//! actually calls is registered and answers 200. An unregistered path is the
-//! non-vacuity control: routing still returns 404 where nothing is mounted.
+//! actually calls is registered and answers with the deliberate non-404
+//! result: 200 for the catalogue and 501 (generation unavailable) for POST.
+//! An unregistered path is the non-vacuity control: routing still returns 404
+//! where nothing is mounted.
 
 use axum::body::Body;
 use axum::http::{Request, StatusCode};
@@ -55,7 +57,16 @@ async fn reports_list_path_is_mounted_not_404() {
 #[tokio::test]
 async fn reports_generate_path_is_mounted_not_404() {
     let (status, body) = request("POST", FRAUD_REPORTS_PATH).await;
-    assert_eq!(status, StatusCode::OK, "body: {body}");
+    // Report generation is intentionally unavailable in this build (#4418);
+    // the route must still be mounted and answer with that typed refusal
+    // rather than routing's 404.
+    assert_eq!(status, StatusCode::NOT_IMPLEMENTED, "body: {body}");
+    assert!(
+        body.contains("\"error\":\"report_generation_unavailable\""),
+        "body: {body}"
+    );
+    assert!(body.contains("\"available\":false"), "body: {body}");
+    assert!(body.contains("\"success\":false"), "body: {body}");
 }
 
 #[tokio::test]
@@ -80,7 +91,7 @@ fn suite_fraud_caller_matches_registered_route() {
         })
         .expect("API_BASE in fraud.js");
     assert!(
-        source.contains("fetchData('reports', 'reports')"),
+        source.contains("fetch(`${API_BASE}/reports`)"),
         "reports poll missing"
     );
     assert_eq!(
