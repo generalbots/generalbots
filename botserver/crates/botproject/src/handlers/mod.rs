@@ -106,6 +106,8 @@ mod export_units_tests;
 mod task_xml_rename_tests;
 #[cfg(test)]
 mod import_revision_unresolved_tests;
+#[cfg(test)]
+mod tracking_baseline_tests;
 
 pub use forbidden::*;
 pub use get_timeline::*;
