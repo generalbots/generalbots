@@ -2542,6 +2542,92 @@ jobs:
           set -euo pipefail
           cargo test --locked --quiet --manifest-path scripts/botcheck/Cargo.toml \
             --no-default-features --features tools --test office
+      - name: Q02 hostile and oversized bounded-reader memory proof (#4719)
+        run: |
+          set -euo pipefail
+          artifact="target/q02-memory.txt"
+          mkdir -p target
+          if [ ! -x /usr/bin/time ]; then
+            sudo apt-get update
+            sudo apt-get install -y time
+          fi
+          cargo test --locked -p bottest --test office_fidelity --no-run \
+            --message-format=json \
+            | jq -r 'select(
+                .reason == "compiler-artifact"
+                and .target.name == "office_fidelity"
+                and .profile.test == true
+                and .executable != null
+              ) | .executable' \
+            > /tmp/q02-test-bin.txt
+          test_bin="$(tail -n 1 /tmp/q02-test-bin.txt)"
+          if [ -z "$test_bin" ] || [ ! -x "$test_bin" ]; then
+            echo "office_fidelity test binary was not produced" >&2
+            exit 1
+          fi
+          : > "$artifact"
+          : > /tmp/q02-peaks.txt
+          build_command="cargo test --locked -p bottest --test office_fidelity"
+          build_command="${build_command} --no-run --message-format=json"
+          {
+            echo "target=office_fidelity"
+            echo "build_command=${build_command}"
+            echo "runner_os=${RUNNER_OS:-unknown}"
+            echo "runner_arch=${RUNNER_ARCH:-unknown}"
+            echo "kernel=$(uname -sr)"
+          } >> "$artifact"
+          failed=0
+          run_case() {
+            name="$1"
+            filter="$2"
+            out_file="/tmp/q02-${name}.out"
+            time_file="/tmp/q02-${name}.time"
+            set +e
+            /usr/bin/time -v -o "$time_file" \
+              "$test_bin" --nocapture --test-threads=1 "$filter" \
+              > "$out_file" 2>&1
+            status=$?
+            set -e
+            cat "$out_file"
+            peak="$(sed -n \
+              's/.*Maximum resident set size (kbytes):[[:space:]]*\([0-9][0-9]*\).*/\1/p' \
+              "$time_file" | tail -n 1)"
+            passed="$(sed -n \
+              's/.*test result: ok\. \([0-9][0-9]*\) passed;.*/\1/p' \
+              "$out_file" | tail -n 1)"
+            passed="${passed:-0}"
+            {
+              echo "case_${name}_filter=${filter}"
+              echo "case_${name}_exit=${status}"
+              echo "case_${name}_tests_passed=${passed}"
+              echo "case_${name}_peak_rss_kb=${peak:-unknown}"
+            } >> "$artifact"
+            if [ -n "$peak" ]; then
+              echo "$peak" >> /tmp/q02-peaks.txt
+            fi
+            if [ "$status" -ne 0 ] || [ -z "$peak" ] || [ "$passed" -le 0 ]; then
+              failed=1
+            fi
+          }
+          run_case hostile "hostile::"
+          run_case q02_bounds "q02_bounds::"
+          max_peak="$(sort -n /tmp/q02-peaks.txt | tail -n 1 || true)"
+          {
+            echo "peak_rss_kb=${max_peak:-unknown}"
+            echo "command=office_fidelity test binary --nocapture --test-threads=1"
+            echo "filters=hostile:: q02_bounds::"
+          } >> "$artifact"
+          cat "$artifact"
+          if [ "$failed" -ne 0 ]; then
+            exit 1
+          fi
+      - name: Upload Q02 memory summary (#4719)
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: q02-memory
+          path: target/q02-memory.txt
+          if-no-files-found: warn
 
   bottest-unit:
     if: ${{ github.server_url == 'https://github.com' }}
