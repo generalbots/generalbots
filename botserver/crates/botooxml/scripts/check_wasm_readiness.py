@@ -297,6 +297,8 @@ def check_ci_workflow() -> None:
         "cache-scope: botooxml-wasm",
         "rustup target add wasm32-unknown-unknown",
         "cargo check --locked -p botooxml --target wasm32-unknown-unknown --no-default-features --lib",
+        "cargo build --locked -p botooxml --target wasm32-unknown-unknown --no-default-features --lib --release",
+        "node botserver/crates/botooxml/scripts/wasm_runtime_smoke.mjs target/wasm32-unknown-unknown/release/botooxml.wasm",
         "python3 botserver/crates/botooxml/scripts/check_wasm_readiness.py",
     ):
         if required not in block:
@@ -316,7 +318,7 @@ def main() -> int:
     print(f"- locked package candidates from botooxml (pure Rust only): {', '.join(graph)}")
     print("- root lib exports: normal modules ungated; only wasm module is cfg-gated")
     print(f"- wasm cfg item gates: {wasm_cfg_count}; ABI exports: {', '.join(wasm_exports)}")
-    print("- CI workflow: botooxml-wasm installs wasm32-unknown-unknown and runs cargo check --locked -p botooxml --target wasm32-unknown-unknown")
+    print("- CI workflow: botooxml-wasm installs wasm32-unknown-unknown, checks and builds the release cdylib, and runs the Node runtime smoke proof")
     print("- unsafe/native linkage confined to gated src/wasm.rs; no host-only std APIs")
     print("- all crate .rs files are <= 450 lines")
     return 0
