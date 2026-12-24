@@ -186,7 +186,7 @@
         { path: source.copy_action.destination || "" },
       ));
       button.addEventListener("click", function () {
-        copyAction(source, response, ctx, bar);
+        copyAction(source, response, ctx, bar, button);
       });
       bar.appendChild(button);
     }
@@ -237,7 +237,22 @@
     }).catch(function () { return null; });
   }
 
-  function copyAction(source, response, ctx, bar) {
+  function notify(message, isError) {
+    if (typeof window.sheetNotify === "function") {
+      window.sheetNotify(message, isError);
+    }
+  }
+
+  function copyFailure(bar, reason, code) {
+    if (bar) bar.setAttribute("data-copy-error", code || "copy_failed");
+    notify(t(
+      "sheet-save-status-copy-failed",
+      "Could not save a copy: { $reason }",
+      { reason: reason || "" },
+    ), true);
+  }
+
+  function copyAction(source, response, ctx, bar, button) {
     var action = source.copy_action || {};
     var M = model();
     var detail = {
@@ -249,9 +264,8 @@
     };
     var handled = false;
     if (typeof window.GBSheetSaveCopy === "function") {
-      handled = true;
       try {
-        if (window.GBSheetSaveCopy(detail) === false) handled = false;
+        if (window.GBSheetSaveCopy(detail) !== false) handled = true;
       } catch (error) {
         if (typeof console !== "undefined" && console.error) {
           console.error("sheet save copy action failed", error);
@@ -278,14 +292,82 @@
         }
       }
     }
-    if (!handled && typeof window.sheetNotify === "function") {
-      window.sheetNotify(t(
-        "sheet-save-status-copy-destination",
-        "Copy destination: { $path }",
-        { path: detail.destination },
-      ), false);
+    if (handled) return Promise.resolve({ ok: true, handled: true, detail: detail });
+    if (!M || !M.isRealSheetId(detail.sheetId)) {
+      copyFailure(bar, "", "sheet_id_required");
+      return Promise.resolve({ ok: false, error: "sheet_id_required" });
     }
-    return detail;
+    var hasFetch = typeof fetch === "function"
+      || (window.GBSession && typeof window.GBSession.fetch === "function");
+    if (!hasFetch) {
+      notify(t(
+        "sheet-save-status-copy-network",
+        "Could not reach the server to save the copy.",
+      ), true);
+      return Promise.resolve({ ok: false, error: "network_error" });
+    }
+    if (button) {
+      button.disabled = true;
+      button.setAttribute("aria-busy", "true");
+    }
+    function restore() {
+      if (!button) return;
+      button.disabled = false;
+      button.removeAttribute("aria-busy");
+    }
+    var options = {
+      method: "POST",
+      credentials: "same-origin",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ id: String(detail.sheetId), destination: detail.destination }),
+    };
+    var request = window.GBSession && typeof window.GBSession.fetch === "function"
+      ? window.GBSession.fetch("/api/sheet/save-copy", options)
+      : fetch("/api/sheet/save-copy", options);
+    return Promise.resolve(request).then(function (res) {
+      return Promise.resolve(res && typeof res.json === "function" ? res.json() : null)
+        .catch(function () { return null; })
+        .then(function (body) { return { res: res || {}, body: body || {} }; });
+    }).then(function (outcome) {
+      restore();
+      var res = outcome.res;
+      var body = outcome.body;
+      if (!res.ok || body.success === false) {
+        var reason = body.error || body.message || (res.status ? String(res.status) : "");
+        copyFailure(bar, reason, body.code);
+        return { ok: false, body: body, status: res.status };
+      }
+      var copy = body.copy || {};
+      var destination = copy.destination || detail.destination;
+      if (bar) {
+        bar.removeAttribute("data-copy-error");
+        bar.setAttribute("data-copy-saved", destination);
+        var bodyNode = bar.querySelector ? bar.querySelector(".sheet-save-status-body") : null;
+        if (bodyNode) {
+          var line = el("div", "sheet-save-status-line sheet-save-status-copy-saved");
+          line.textContent = t(
+            "sheet-save-status-copy-saved",
+            "Saved a copy to { $path }",
+            { path: destination },
+          );
+          bodyNode.appendChild(line);
+        }
+      }
+      notify(t(
+        "sheet-save-status-copy-saved",
+        "Saved a copy to { $path }",
+        { path: destination },
+      ), false);
+      return { ok: true, body: body, destination: destination };
+    }).catch(function (error) {
+      restore();
+      if (bar) bar.setAttribute("data-copy-error", "network_error");
+      notify(t(
+        "sheet-save-status-copy-network",
+        "Could not reach the server to save the copy.",
+      ), true);
+      return { ok: false, error: error && error.message ? error.message : "network_error" };
+    });
   }
 
   function clear(ctx, opts) {

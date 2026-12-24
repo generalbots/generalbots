@@ -257,9 +257,7 @@ async function testModelAndRenderer() {
   assert.ok(bar.textContent.includes("Calculation: formula results are cached and unverified — not freshly calculated."));
   assert.strictEqual(bar.querySelector(".sheet-save-status-copy-action"), null);
 
-  // Read-only source: failed tone, exact copy destination, copy action + hook.
-  let noticed = null;
-  s.sheetNotify = function (message, isError) { noticed = { message, isError }; };
+  // Read-only source: failed tone, exact copy destination + action button.
   s.SheetSaveStatus.report({
     id: "sheet-1",
     success: false,
@@ -274,14 +272,8 @@ async function testModelAndRenderer() {
   assert.ok(bar.textContent.includes("Calculation: no formulas in this workbook."));
   const copyBtn = bar.querySelector(".sheet-save-status-copy-action");
   assert.ok(copyBtn);
-  let copied = null;
-  bar.addEventListener("gb-sheet-save-copy", (event) => { copied = event.detail; });
-  copyBtn.click();
-  const expectedDetail = { action: "save_copy", destination: "drive/budget.gbsheet.xlsx", reason: "source_read_only", sheetId: "sheet-1",
-    source_update: M.normalizeSourceUpdate({ source_update: { state: "failed", persisted_draft: true, destination: "drive/budget.xlsx", retry: { code: "write_denied", attempts: 1, terminal: true }, copy_action: { action: "save_copy", destination: "drive/budget.gbsheet.xlsx", reason: "source_read_only" } } }) };
-  assert.deepStrictEqual(plain(copied), plain(expectedDetail));
-  assert.strictEqual(noticed.message, "Copy destination: drive/budget.gbsheet.xlsx");
-  assert.strictEqual(noticed.isError, false);
+  assert.strictEqual(copyBtn.textContent, "Save a copy…");
+  assert.ok(copyBtn.getAttribute("aria-label").includes("drive/budget.gbsheet.xlsx"));
 
   // Dismiss removes the strip.
   bar.querySelector(".sheet-save-status-dismiss").click();

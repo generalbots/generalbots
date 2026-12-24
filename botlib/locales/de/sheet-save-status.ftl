@@ -18,4 +18,7 @@ sheet-save-status-calculation-missing-cache = Berechnung: { $count } Formelzelle
 sheet-save-status-calculation-not-checked = Berechnung: Aktualität nicht geprüft.
 sheet-save-status-copy-action = Kopie speichern…
 sheet-save-status-copy-action-label = Kopie speichern unter { $path }
+sheet-save-status-copy-saved = Kopie gespeichert unter { $path }
+sheet-save-status-copy-failed = Kopie konnte nicht gespeichert werden: { $reason }
+sheet-save-status-copy-network = Der Server zum Speichern der Kopie ist nicht erreichbar.
 sheet-save-status-dismiss = Speicherstatus ausblenden

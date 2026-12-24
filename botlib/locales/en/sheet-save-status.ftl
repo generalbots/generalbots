@@ -18,4 +18,7 @@ sheet-save-status-calculation-missing-cache = Calculation: { $count } formula ce
 sheet-save-status-calculation-not-checked = Calculation: freshness not checked.
 sheet-save-status-copy-action = Save a copy…
 sheet-save-status-copy-action-label = Save a copy to { $path }
+sheet-save-status-copy-saved = Saved a copy to { $path }
+sheet-save-status-copy-failed = Could not save a copy: { $reason }
+sheet-save-status-copy-network = Could not reach the server to save the copy.
 sheet-save-status-dismiss = Dismiss save status

@@ -127,7 +127,7 @@ impl DurableSaveBack {
         Self::with_parts(drive, SaveBackPolicy::default(), Arc::new(StorageLinks))
     }
 
-    fn with_parts(
+    pub(super) fn with_parts(
         drive: Arc<dyn DriveOps>,
         policy: SaveBackPolicy,
         links: Arc<dyn PublicLinks>,
@@ -288,8 +288,13 @@ impl WriterInner {
         match tokio::time::timeout(self.policy.attempt_timeout, upload).await {
             Ok(Ok(())) => Ok(()),
             Ok(Err(error)) => {
+                let denied = super::save_copy::is_read_only_error(&error);
                 log::warn!("sheet save-back: upload of {path} failed: {error}");
-                Err(SaveBackCode::StorageFailed)
+                Err(if denied {
+                    SaveBackCode::WriteDenied
+                } else {
+                    SaveBackCode::StorageFailed
+                })
             }
             Err(_) => {
                 log::warn!(

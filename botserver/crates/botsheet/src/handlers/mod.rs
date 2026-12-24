@@ -27,6 +27,7 @@ pub mod print_report;
 pub mod print_scale;
 pub mod range_bounds;
 pub mod resize;
+pub mod save_copy;
 pub mod save_report;
 pub mod save_status;
 pub mod save_update;

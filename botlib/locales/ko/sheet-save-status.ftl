@@ -18,4 +18,7 @@ sheet-save-status-calculation-missing-cache = 계산: 캐시된 결과가 없는
 sheet-save-status-calculation-not-checked = 계산: 최신 여부가 확인되지 않음.
 sheet-save-status-copy-action = 복사본 저장…
 sheet-save-status-copy-action-label = { $path }에 복사본 저장
+sheet-save-status-copy-saved = 복사본 저장됨: { $path }
+sheet-save-status-copy-failed = 복사본을 저장하지 못했습니다: { $reason }
+sheet-save-status-copy-network = 복사본을 저장하러 서버에 연결할 수 없습니다.
 sheet-save-status-dismiss = 저장 상태 닫기

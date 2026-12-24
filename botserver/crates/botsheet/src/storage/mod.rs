@@ -288,5 +288,8 @@ pub fn sibling_xlsx_path(source_path: &str) -> String {
 /// model, records a pending-write marker and schedules a bounded retry. The
 /// typed outcome is part of the save result — never a detached task that only
 /// logs its error.
+#[cfg(all(test, feature = "xlsx"))]
+mod save_copy_tests;
+pub mod save_copy;
 pub(crate) mod save_back;
 pub use save_back::create_save_back_hook;

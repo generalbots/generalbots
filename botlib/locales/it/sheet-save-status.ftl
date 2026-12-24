@@ -18,4 +18,7 @@ sheet-save-status-calculation-missing-cache = Calcolo: { $count } cella/e formul
 sheet-save-status-calculation-not-checked = Calcolo: aggiornamento non verificato.
 sheet-save-status-copy-action = Salva una copia…
 sheet-save-status-copy-action-label = Salva una copia in { $path }
+sheet-save-status-copy-saved = Copia salvata in { $path }
+sheet-save-status-copy-failed = Impossibile salvare una copia: { $reason }
+sheet-save-status-copy-network = Impossibile raggiungere il server per salvare la copia.
 sheet-save-status-dismiss = Chiudi stato di salvataggio

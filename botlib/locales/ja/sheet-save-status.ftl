@@ -18,4 +18,7 @@ sheet-save-status-calculation-missing-cache = 計算: キャッシュされた�
 sheet-save-status-calculation-not-checked = 計算: 最新性は未確認です。
 sheet-save-status-copy-action = コピーを保存…
 sheet-save-status-copy-action-label = { $path } にコピーを保存
+sheet-save-status-copy-saved = コピーを保存しました: { $path }
+sheet-save-status-copy-failed = コピーを保存できませんでした: { $reason }
+sheet-save-status-copy-network = コピーを保存するためにサーバーに接続できませんでした。
 sheet-save-status-dismiss = 保存ステータスを閉じる
