@@ -120,3 +120,80 @@ fn out_of_range_model_selection_is_refused_by_the_planner() {
         other => panic!("out-of-range run selection must refuse: {other:?}"),
     }
 }
+
+
+fn titled_text_box(id: u32, name: &str, text: &str, y: i64) -> String {
+    text_box(10, y, 400, 100, &[text], true).replace(
+        "<p:sp><p:nvSpPr>",
+        &format!("<p:sp><p:nvSpPr><p:cNvPr id=\"{id}\" name=\"{name}\"/>"),
+    )
+}
+
+#[test]
+fn same_shape_id_on_two_slides_and_identical_titles_edit_only_the_target() {
+    let first = titled_text_box(4, "Title", "First slide Q1", 20);
+    let second = format!(
+        "{}{}",
+        titled_text_box(4, "Title", "Q1", 20),
+        titled_text_box(5, "Title", "Q1", 140)
+    );
+    let original = full_deck(&[&first, &second], &[None, None]);
+    let source = source_of(&original);
+    let untouched_parts = [
+        "ppt/slides/slide1.xml",
+        "ppt/presentation.xml",
+        "ppt/_rels/presentation.xml.rels",
+        "ppt/slideMasters/slideMaster1.xml",
+        "[Content_Types].xml",
+    ];
+    let original_parts: Vec<Vec<u8>> = untouched_parts
+        .iter()
+        .map(|part_name| raw_entry(&original, *part_name))
+        .collect();
+
+    let mut model = model_slides(&load_pptx(&original).expect("import"));
+    assert_eq!(model.len(), 2);
+    assert_eq!(model[1].shapes.len(), 2);
+    model[1].shapes[1].paragraphs = vec!["Q2".to_string()];
+
+    let patched = match preserve_pptx(&original, &source, &model).expect("preserve") {
+        PreservedPptx::Patched(bytes, report) => {
+            assert!(report.warnings.is_empty(), "{report:?}");
+            assert_eq!(report.re_emitted, 1);
+            assert_eq!(report.slides_patched, 1);
+            bytes
+        }
+        other => panic!("two identically titled shapes must patch: {other:?}"),
+    };
+    let slide2 = part(&patched, "ppt/slides/slide2.xml");
+    assert_eq!(slide2.matches("<a:t>Q1</a:t>").count(), 1, "{slide2}");
+    assert_eq!(slide2.matches("<a:t>Q2</a:t>").count(), 1, "{slide2}");
+    assert!(!slide2.contains("First slide Q1"), "{slide2}");
+    for (part_name, before) in untouched_parts.iter().zip(original_parts) {
+        assert_eq!(raw_entry(&patched, *part_name), before, "{part_name} must stay identical");
+    }
+
+    let reopened = crate::ooxml::load_pptx_preserving(&patched).expect("cold reopen");
+    assert_eq!(
+        reopened.slides[0].shapes.iter().map(|shape| shape.id).collect::<Vec<_>>(),
+        vec![Some(4)]
+    );
+    assert_eq!(
+        reopened.slides[1].shapes.iter().map(|shape| shape.id).collect::<Vec<_>>(),
+        vec![Some(4), Some(5)]
+    );
+    assert_eq!(reopened.slides[0].texts, vec!["First slide Q1".to_string()]);
+    assert_eq!(
+        reopened.slides[1].texts,
+        vec!["Q1".to_string(), "Q2".to_string()]
+    );
+    let imported = load_pptx(&patched).expect("reopen editor model");
+    assert_eq!(
+        imported.slides[1]
+            .elements
+            .iter()
+            .filter_map(|element| element.content.text.as_deref())
+            .collect::<Vec<_>>(),
+        vec!["Q1", "Q2"]
+    );
+}

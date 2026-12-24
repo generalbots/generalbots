@@ -233,6 +233,10 @@ async fn stale_revision_export_route_returns_409_without_touching_the_source() {
     assert_eq!(body["revision"].as_u64(), Some(stale));
     assert_eq!(body["current_revision"].as_u64(), Some(current));
     assert_eq!(body["retryable"], false);
+    assert!(
+        !bytes.starts_with(b"PK"),
+        "a stale export must not return a silently regenerated package"
+    );
     assert_eq!(
         drive.get_object("gbo", &source_path).await.expect("source"),
         before,
@@ -282,6 +286,10 @@ async fn unreadable_source_export_route_returns_409_refusal() {
     assert_eq!(body["code"], "slides_export_refused");
     assert_eq!(body["reason"], "source_unreadable");
     assert_eq!(body["retryable"], false);
+    assert!(
+        !bytes.starts_with(b"PK"),
+        "an unreadable source must not return a regenerated recovery download"
+    );
 }
 
 #[tokio::test]
@@ -316,6 +324,10 @@ async fn refused_and_failed_patch_exports_return_409_refusals() {
         assert_eq!(body["reason"], label);
         assert_eq!(body["warnings"], warning, "{label}");
         assert_eq!(body["retryable"], false, "{label}");
+        assert!(
+            !bytes.starts_with(b"PK"),
+            "{label}: refusal must not return a regenerated download"
+        );
     }
 }
 

@@ -296,13 +296,9 @@ fn push_geometry_edits(
             "{part}: shape {shape_index} has no a:xfrm geometry to patch"
         ));
     };
-    let values = [geometry.x, geometry.y, geometry.width, geometry.height];
-    let mut desired = [0i64; 4];
-    for (index, value) in values.iter().enumerate() {
-        desired[index] = emu_value(*value).ok_or_else(|| {
-            format!("{part}: shape {shape_index} geometry is outside the EMU range")
-        })?;
-    }
+    let desired = geometry.emu_values().ok_or_else(|| {
+        format!("{part}: shape {shape_index} geometry is outside the EMU range")
+    })?;
     let ranges = [source.off.0, source.off.1, source.ext.0, source.ext.1];
     let current = [source.emu.0, source.emu.1, source.emu.2, source.emu.3];
     let lifted_min = emu_value(MIN_EXTENT_PX).unwrap_or_default();

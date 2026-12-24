@@ -324,6 +324,10 @@ async fn save_cold_reopen_preserves_shape_order_media_and_export_revision() {
     assert_eq!(saved["success"], true);
     let saved_revision = saved["model_revision"].as_u64().expect("save publishes revision");
     assert!(saved_revision > old_revision);
+    assert_eq!(saved["fidelity"], "preserved");
+    assert_eq!(saved["target"]["bucket"], "test-bucket");
+    assert_eq!(saved["target"]["path"], source_path.as_str());
+    assert_eq!(saved["target"]["in_place"], true);
     assert_eq!(saved["patch"]["re_emitted"].as_u64(), Some(1));
     assert_eq!(saved["patch"]["preserved"].as_u64(), Some(5));
     assert!(
