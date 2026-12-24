@@ -170,6 +170,46 @@
     };
   }
 
+  // #4690 — ask the save-status endpoint once per real workbook open so a
+  // persisted marker is shown/reconciled after reload without a second fetch
+  // from the boot and open passes. Scratch/local ids never reach the server.
+  var openStatusRequests = Object.create(null);
+
+  function refreshSaveStatus(sheetId, options) {
+    options = options || {};
+    var id = String(sheetId == null ? "" : sheetId).trim();
+    if (!isRealId(id)) return Promise.resolve(null);
+    if (typeof options.ownsOpen === "function" && !options.ownsOpen()) return Promise.resolve(null);
+    var status = window.SheetSaveStatus;
+    if (!status || typeof status.refresh !== "function") return Promise.resolve(null);
+    var inst = options.instance || null;
+    var scope = inst ? String(inst.windowId || "instance") : "global";
+    var generation = inst && inst.openSeq != null ? String(inst.openSeq) : "";
+    var key = scope + "|" + id + "|" + generation;
+    var slot = inst || window;
+    if (slot.__sheetSaveStatusRefreshKey === key) return Promise.resolve(null);
+    if (openStatusRequests[key]) return openStatusRequests[key];
+    slot.__sheetSaveStatusRefreshKey = key;
+    var ctx = options.ctx || inst || null;
+    if (!ctx && options.host) ctx = { body: options.host, inst: inst };
+    var pending;
+    try {
+      pending = status.refresh(id, ctx);
+    } catch (_) {
+      if (slot.__sheetSaveStatusRefreshKey === key) slot.__sheetSaveStatusRefreshKey = null;
+      return Promise.resolve(null);
+    }
+    var request = Promise.resolve(pending).catch(function () {
+      if (slot.__sheetSaveStatusRefreshKey === key) slot.__sheetSaveStatusRefreshKey = null;
+      return null;
+    });
+    openStatusRequests[key] = request;
+    request.then(function () {
+      if (openStatusRequests[key] === request) delete openStatusRequests[key];
+    });
+    return request;
+  }
+
   function tokenHeader() {
     var token = "";
     try {
@@ -363,7 +403,8 @@
     rangeLabel: rangeLabel,
     parseA1Range: parseA1Range,
     coversFirstViewport: coversFirstViewport,
-    fetchFirstViewport: fetchFirstViewport
+    fetchFirstViewport: fetchFirstViewport,
+    refreshSaveStatus: refreshSaveStatus
   };
   D.SheetOpenPipeline = api;
   window.SheetOpenPipeline = api;
