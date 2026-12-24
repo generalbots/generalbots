@@ -5,15 +5,9 @@
  * renders a real ARIA tree and never touches the diagram pixels. Model:
  * groups/children (type "group"|"item"), selectedId, linksFor(itemId). */
 (function (window) {
-  function t(key, fallback, params) {
-    return window.gbT ? window.gbT(key, fallback, params) : fallback;
-  }
-
-  function el(tag, className) {
-    var node = document.createElement(tag);
-    if (className) node.className = className;
-    return node;
-  }
+  var outlineHelpers = window.GBDiagramOutlineHelpers;
+  var t = outlineHelpers.t;
+  var el = outlineHelpers.el;
 
   var instances = 0;
 
