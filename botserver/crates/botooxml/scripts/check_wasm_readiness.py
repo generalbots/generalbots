@@ -48,6 +48,17 @@ def resolve_lock_package(packages: dict, spec: str) -> dict:
     return candidates[0]
 
 
+REQUIRED_WASM_EXPORTS = (
+    "gb_bridge_protocol_version",
+    "gb_alloc",
+    "gb_free",
+    "gb_process",
+    "gb_display_list_digest",
+    "gb_reset",
+)
+OPTIONAL_WASM_EXPORTS: tuple[str, ...] = ()
+
+
 def check_manifest_contract() -> tuple[str, list[str]]:
     root_manifest = load_toml(ROOT / "Cargo.toml")
     crate_manifest = load_toml(CRATE / "Cargo.toml")
@@ -229,16 +240,13 @@ def check_sources() -> tuple[int, list[str]]:
                 fail(f"{relative}: forbidden {label} {match.group(0)!r}")
         if is_wasm_abi:
             exports_found = re.findall(r'pub extern "C" fn (gb_[a-z_]+)', text)
-            for required in (
-                "gb_bridge_protocol_version",
-                "gb_alloc",
-                "gb_free",
-                "gb_process",
-                "gb_display_list_digest",
-                "gb_reset",
-            ):
+            for required in REQUIRED_WASM_EXPORTS:
                 if required not in exports_found:
                     fail(f"src/wasm.rs is missing bounded ABI export {required}")
+            known_exports = REQUIRED_WASM_EXPORTS + OPTIONAL_WASM_EXPORTS
+            unknown = sorted(export for export in exports_found if export not in known_exports)
+            if unknown:
+                fail(f"src/wasm.rs has unexpected bounded ABI export(s): {', '.join(unknown)}")
             if "#[link" in text:
                 fail("src/wasm.rs must not declare native linker bindings")
             wasm_exports = sorted(exports_found)
@@ -264,9 +272,43 @@ def check_sources() -> tuple[int, list[str]]:
     return wasm_cfg_count, wasm_exports
 
 
+def check_ci_workflow() -> None:
+    workflow = ROOT / ".github" / "workflows" / "ci.yml"
+    try:
+        lines = workflow.read_text(encoding="utf-8").splitlines()
+    except OSError as error:
+        fail(f"cannot read CI workflow {workflow}: {error}")
+    for trigger in ("  push:", "  pull_request:", "  workflow_dispatch:"):
+        if trigger not in lines:
+            fail(f"CI workflow is missing trigger {trigger.strip()}")
+    job_id = "botooxml-wasm"
+    start = next((i for i, line in enumerate(lines) if line == f"  {job_id}:"), None)
+    if start is None:
+        fail(f"CI workflow is missing the {job_id} job")
+    end = len(lines)
+    job_header = re.compile(r"^  [A-Za-z0-9_-]+:\s*$")
+    for index in range(start + 1, len(lines)):
+        if job_header.match(lines[index]):
+            end = index
+            break
+    block = "\n".join(lines[start:end])
+    for required in (
+        "if: ${{ github.server_url == 'https://github.com' }}",
+        "cache-scope: botooxml-wasm",
+        "rustup target add wasm32-unknown-unknown",
+        "cargo check --locked -p botooxml --target wasm32-unknown-unknown --no-default-features --lib",
+        "python3 botserver/crates/botooxml/scripts/check_wasm_readiness.py",
+    ):
+        if required not in block:
+            fail(f"CI job {job_id!r} is missing required pattern: {required}")
+    if "continue-on-error: true" in block:
+        fail(f"CI job {job_id!r} must be blocking, not continue-on-error")
+
+
 def main() -> int:
     crate_path, graph = check_manifest_contract()
     wasm_cfg_count, wasm_exports = check_sources()
+    check_ci_workflow()
     print("wasm-readiness: OK")
     print(f"- crate: {crate_path}")
     print("- workspace flate2: default-features = false, features = [\"miniz_oxide\"]")
@@ -274,6 +316,7 @@ def main() -> int:
     print(f"- locked package candidates from botooxml (pure Rust only): {', '.join(graph)}")
     print("- root lib exports: normal modules ungated; only wasm module is cfg-gated")
     print(f"- wasm cfg item gates: {wasm_cfg_count}; ABI exports: {', '.join(wasm_exports)}")
+    print("- CI workflow: botooxml-wasm installs wasm32-unknown-unknown and runs cargo check --locked -p botooxml --target wasm32-unknown-unknown")
     print("- unsafe/native linkage confined to gated src/wasm.rs; no host-only std APIs")
     print("- all crate .rs files are <= 450 lines")
     return 0
