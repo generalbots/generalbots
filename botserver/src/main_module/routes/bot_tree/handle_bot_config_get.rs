@@ -375,10 +375,7 @@ pub async fn handle_bot_create(
     ) {
         return (
             StatusCode::PAYMENT_REQUIRED,
-            Json(serde_json::json!({
-                "error": "entitlement_exceeded",
-                "message": error.to_string(),
-            })),
+            Json(serde_json::json!({ "error": "entitlement_exceeded", "message": error.to_string() })),
         )
             .into_response();
     }

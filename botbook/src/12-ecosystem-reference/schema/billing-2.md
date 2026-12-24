@@ -69,7 +69,7 @@ Indexes: `idx_billing_receipt_traces_consent(branch_id, consent_connection_id, e
 
 ### billing_recurring
 
-- Domain: `billing` · Feature gate: `#[cfg(feature = "billing")]` · Migration: `6.5.23-branch-scope-cleanup`
+- Domain: `billing` · Feature gate: `#[cfg(feature = "billing")]` · Migration: `6.10.22-entitlement-plan-keys`
 - Rust source: `botschema/src/billing/payments.rs`
 
 | Column | SQL type | Null | Default | Key | References |
@@ -95,6 +95,7 @@ Indexes: `idx_billing_receipt_traces_consent(branch_id, consent_connection_id, e
 | created_at | TIMESTAMPTZ | no | NOW() | — | — |
 | updated_at | TIMESTAMPTZ | no | NOW() | — | — |
 | branch_id | UUID | yes | — | FK | branches.id |
+| plan_key | VARCHAR(64) | yes | — | — | — |
 
 ### billing_tax_rates
 
