@@ -310,7 +310,7 @@ async fn stale_preview_token_after_project_change_and_missing_restore_base_are_r
     let preview = preview_json(
         &service,
         &user,
-        upload(NEXT_XML.as_bytes(), "next.xml", project.id, Some(1), None, vec![]),
+        upload(REV_XML.as_bytes(), "revision.xml", project.id, Some(1), None, vec![]),
     )
     .await
     .expect("preview at revision 1");

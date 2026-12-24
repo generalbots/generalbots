@@ -195,6 +195,18 @@ async fn original_download_is_tenant_scoped_and_refuses_absent_or_corrupt_bytes(
         missing_info_json["reason"],
         serde_json::json!("original_source_not_retained")
     );
+    assert_eq!(
+        missing_info_json["preserved_available"],
+        serde_json::json!(false)
+    );
+    assert_eq!(
+        missing_info_json["preserved_download_format"],
+        serde_json::json!("preserved")
+    );
+    assert_eq!(
+        missing_info_json["regenerated_fallback_format"],
+        serde_json::json!("xml")
+    );
 
     let mut snapshot = service
         .export_snapshot_json(org)
@@ -223,6 +235,38 @@ async fn original_download_is_tenant_scoped_and_refuses_absent_or_corrupt_bytes(
     assert_eq!(
         corrupt_json["error"],
         serde_json::json!("retained_source_corrupt")
+    );
+
+    let corrupt_info = export_project(
+        State(corrupted_service.clone()),
+        Extension(user),
+        Path(project.id),
+        Query(query("original-info")),
+    )
+    .await
+    .expect("corrupt info response");
+    assert_eq!(corrupt_info.status(), StatusCode::OK);
+    let corrupt_info_body = axum::body::to_bytes(corrupt_info.into_body(), usize::MAX)
+        .await
+        .expect("corrupt info body");
+    let corrupt_info_json: serde_json::Value =
+        serde_json::from_slice(&corrupt_info_body).expect("corrupt info JSON");
+    assert_eq!(corrupt_info_json["available"], serde_json::json!(false));
+    assert_eq!(
+        corrupt_info_json["reason"],
+        serde_json::json!("retained_source_corrupt")
+    );
+    assert_eq!(
+        corrupt_info_json["preserved_available"],
+        serde_json::json!(false)
+    );
+    assert_eq!(
+        corrupt_info_json["preserved_download_format"],
+        serde_json::json!("preserved")
+    );
+    assert_eq!(
+        corrupt_info_json["regenerated_fallback_format"],
+        serde_json::json!("xml")
     );
 }
 
