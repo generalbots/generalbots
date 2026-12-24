@@ -3,7 +3,7 @@
 use serde_json::{json, Value};
 use std::collections::BTreeMap;
 
-use super::config::{read_sample_policy, specs_from_config};
+use super::config::{read_regression_aggregation, read_sample_policy, specs_from_config};
 use super::validate::validate_report;
 use super::{
     WorkloadSpec, BASELINE_TASK, COLD_SAMPLES, HARDWARE_FIELDS, ISSUE, METRIC_FIELDS,
@@ -37,6 +37,42 @@ fn max_metrics_for_case(case: &Value) -> BTreeMap<String, f64> {
         }
     }
     maxima
+}
+
+fn median_metrics_for_case(case: &Value) -> BTreeMap<String, f64> {
+    let mut values: BTreeMap<String, Vec<f64>> = BTreeMap::new();
+    for mode in ["cold", "warm"] {
+        if let Some(samples) = case
+            .get(mode)
+            .and_then(|stage| stage.get("samples"))
+            .and_then(Value::as_array)
+        {
+            for sample in samples {
+                if let Some(object) = sample.as_object() {
+                    for metric in METRIC_FIELDS {
+                        if let Some(value) = object.get(metric).and_then(Value::as_f64) {
+                            values.entry(metric.to_string()).or_default().push(value);
+                        }
+                    }
+                }
+            }
+        }
+    }
+    let mut medians = BTreeMap::new();
+    for (metric, mut list) in values {
+        if list.is_empty() {
+            continue;
+        }
+        list.sort_by(|a, b| a.partial_cmp(b).unwrap_or(std::cmp::Ordering::Equal));
+        let middle = list.len() / 2;
+        let median = if list.len() % 2 == 1 {
+            list[middle]
+        } else {
+            (list[middle - 1] + list[middle]) / 2.0
+        };
+        medians.insert(metric, (median * 10_000.0).round() / 10_000.0);
+    }
+    medians
 }
 
 fn hardware_equal(left: &Value, right: &Value) -> bool {
@@ -87,6 +123,10 @@ pub fn evaluate_report(report: &Value, config: &Value, baseline: Option<&Value>)
         Ok(specs) => specs,
         Err(error) => return unverified_result(vec![error], None),
     };
+    let regression_aggregation = match read_regression_aggregation(config) {
+        Ok(aggregation) => aggregation,
+        Err(error) => return unverified_result(vec![error], None),
+    };
     let baseline_eligible = baseline
         .map(|base| {
             validate_report(base, config).is_empty()
@@ -98,7 +138,7 @@ pub fn evaluate_report(report: &Value, config: &Value, baseline: Option<&Value>)
                 }).unwrap_or(false)
         })
         .unwrap_or(false);
-    let baseline_peaks: BTreeMap<String, BTreeMap<String, f64>> = if baseline_eligible {
+    let baseline_medians: BTreeMap<String, BTreeMap<String, f64>> = if baseline_eligible {
         baseline
             .and_then(|base| base.get("cases").and_then(Value::as_array))
             .map(|cases| {
@@ -107,7 +147,7 @@ pub fn evaluate_report(report: &Value, config: &Value, baseline: Option<&Value>)
                     .filter_map(|case| {
                         case.get("id")
                             .and_then(Value::as_str)
-                            .map(|id| (id.to_string(), max_metrics_for_case(case)))
+                            .map(|id| (id.to_string(), median_metrics_for_case(case)))
                     })
                     .collect()
             })
@@ -136,6 +176,7 @@ pub fn evaluate_report(report: &Value, config: &Value, baseline: Option<&Value>)
             continue;
         };
         let maxima = max_metrics_for_case(case);
+        let medians = median_metrics_for_case(case);
         let mut local: Vec<String> = Vec::new();
         for metric in METRIC_FIELDS {
             let actual = maxima.get(metric).copied().unwrap_or(0.0);
@@ -147,15 +188,15 @@ pub fn evaluate_report(report: &Value, config: &Value, baseline: Option<&Value>)
             }
         }
         if baseline_eligible {
-            if let Some(base_metrics) = baseline_peaks.get(&spec.id) {
+            if let Some(base_metrics) = baseline_medians.get(&spec.id) {
                 for metric in METRIC_FIELDS {
                     let before = base_metrics.get(metric).copied().unwrap_or(0.0);
-                    let after = maxima.get(metric).copied().unwrap_or(0.0);
+                    let after = medians.get(metric).copied().unwrap_or(0.0);
                     if before > 0.0 {
                         let percent = (after - before) / before * 100.0;
                         if percent > REGRESSION_PCT {
                             local.push(format!(
-                                "{metric} regressed {percent:.1}% over baseline (limit {REGRESSION_PCT:.0}%)"
+                                "{metric} median regressed {percent:.1}% over baseline median (limit {REGRESSION_PCT:.0}%)"
                             ));
                         }
                     }
@@ -169,6 +210,7 @@ pub fn evaluate_report(report: &Value, config: &Value, baseline: Option<&Value>)
             "class": spec.class.clone(),
             "sample_counts": {"cold": spec.cold_samples, "warm": spec.warm_samples},
             "max_metrics": maxima,
+            "comparison_metrics": medians,
             "budgets": spec.budgets.clone(),
             "met": met,
         }));
@@ -212,6 +254,7 @@ pub fn evaluate_report(report: &Value, config: &Value, baseline: Option<&Value>)
         "breaches": breaches,
         "comparison": comparison,
         "a02_comparison": comparison,
+        "regression_aggregation": regression_aggregation,
         "a02_reason": a02_reason,
     })
 }
@@ -269,6 +312,7 @@ pub fn render(result: &Value) -> String {
 pub fn build_plan(config: &Value) -> Result<Value, String> {
     let specs = specs_from_config(config)?;
     let (cold, warm, aggregation) = read_sample_policy(config)?;
+    let regression_aggregation = read_regression_aggregation(config)?;
     let workloads: Vec<Value> = specs
         .iter()
         .map(|spec| {
@@ -296,6 +340,7 @@ pub fn build_plan(config: &Value) -> Result<Value, String> {
             "cold_samples": cold,
             "warm_samples": warm,
             "aggregation": aggregation,
+            "regression_aggregation": regression_aggregation,
             "required_sample_counts": {"cold": COLD_SAMPLES, "warm": WARM_SAMPLES},
         },
         "hardware_fields": HARDWARE_FIELDS,

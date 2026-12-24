@@ -7,7 +7,7 @@ use std::path::{Path, PathBuf};
 
 use super::{
     WorkloadSpec, ALLOWED_FORMATS, BASELINE_TASK, COLD_SAMPLES, HARDWARE_FIELDS, ISSUE,
-    METRIC_FIELDS, REQUIRED_APPS, REQUIRED_CLASSES, TASK, WARM_SAMPLES,
+    METRIC_FIELDS, REGRESSION_AGGREGATION, REQUIRED_APPS, REQUIRED_CLASSES, TASK, WARM_SAMPLES,
 };
 
 pub(super) fn repo_root() -> PathBuf {
@@ -269,6 +269,16 @@ pub(super) fn read_sample_policy(config: &Value) -> Result<(i64, i64, String), S
     Ok((cold, warm, aggregation))
 }
 
+pub(super) fn read_regression_aggregation(config: &Value) -> Result<String, String> {
+    let policy = config
+        .get("sample_policy")
+        .and_then(Value::as_object)
+        .ok_or_else(|| "office_q04.sample_policy must be a mapping".to_string())?;
+    non_empty_string(policy.get("regression_aggregation")).ok_or_else(|| {
+        "sample_policy.regression_aggregation must be a non-empty string".to_string()
+    })
+}
+
 pub(super) fn specs_from_config(config: &Value) -> Result<Vec<WorkloadSpec>, String> {
     let (cold_samples, warm_samples, _) = read_sample_policy(config)?;
     if cold_samples < 1 || warm_samples < 1 {
@@ -381,6 +391,16 @@ pub(super) fn validate_config(config: &Value) -> Vec<String> {
             }
             if aggregation != "per_sample_max" {
                 problems.push("sample_policy.aggregation must be per_sample_max".to_string());
+            }
+        }
+        Err(error) => problems.push(error),
+    }
+    match read_regression_aggregation(config) {
+        Ok(aggregation) => {
+            if aggregation != REGRESSION_AGGREGATION {
+                problems.push(format!(
+                    "sample_policy.regression_aggregation must be {REGRESSION_AGGREGATION}"
+                ));
             }
         }
         Err(error) => problems.push(error),

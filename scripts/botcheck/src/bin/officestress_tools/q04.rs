@@ -16,6 +16,7 @@ pub const SCHEMA: i64 = 1;
 pub const COLD_SAMPLES: i64 = 3;
 pub const WARM_SAMPLES: i64 = 3;
 pub const REGRESSION_PCT: f64 = 10.0;
+pub const REGRESSION_AGGREGATION: &str = "median_of_samples";
 
 pub const HARDWARE_FIELDS: [&str; 5] = [
     "cpu_model",

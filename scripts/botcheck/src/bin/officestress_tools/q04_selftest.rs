@@ -124,6 +124,17 @@ fn test_config(config: &Value, checks: &mut Checks) {
         policy.insert("cold_samples".to_string(), json!(2));
     }
     checks.check(!validate_config(&short_policy).is_empty(), "Q04 short sample policy rejected");
+    let mut bad_regression_aggregation = config.clone();
+    if let Some(policy) = bad_regression_aggregation
+        .get_mut("sample_policy")
+        .and_then(Value::as_object_mut)
+    {
+        policy.insert("regression_aggregation".to_string(), json!("per_sample_max"));
+    }
+    checks.check(
+        !validate_config(&bad_regression_aggregation).is_empty(),
+        "Q04 non-median regression aggregation rejected",
+    );
     let mut missing_metric = config.clone();
     if let Some(metrics) = missing_metric.get_mut("metrics").and_then(Value::as_array_mut) {
         metrics.retain(|item| item.as_str() != Some("cancellation_time_ms"));
@@ -268,8 +279,9 @@ fn test_schema_and_gate(config: &Value, checks: &mut Checks) -> Result<(), Strin
         evaluate_report(&no_hardware, config, None).get("verdict").and_then(Value::as_str) == Some("UNVERIFIED"),
         "Q04 missing hardware stays UNVERIFIED",
     );
-    let mut regression = report.clone();
-    if let Some(case) = regression
+    let baseline = report.clone();
+    let mut single_outlier = report.clone();
+    if let Some(case) = single_outlier
         .get_mut("cases")
         .and_then(Value::as_array_mut)
         .and_then(|cases| cases.first_mut())
@@ -285,7 +297,41 @@ fn test_schema_and_gate(config: &Value, checks: &mut Checks) -> Result<(), Strin
             sample.insert("peak_rss_bytes".to_string(), json!(((before * 1.25).max(1.0)).floor()));
         }
     }
-    let baseline = report.clone();
+    let noisy = evaluate_report(&single_outlier, config, Some(&baseline));
+    checks.check(
+        noisy.get("verdict").and_then(Value::as_str) == Some("PASS")
+            && noisy.get("comparison").and_then(Value::as_str) == Some("ENFORCED")
+            && noisy.get("regression_aggregation").and_then(Value::as_str)
+                == Some("median_of_samples"),
+        "Q04 single-sample outlier does not fail median regression comparison",
+    );
+    let mut regression = report.clone();
+    if let Some(case) = regression
+        .get_mut("cases")
+        .and_then(Value::as_array_mut)
+        .and_then(|cases| cases.first_mut())
+    {
+        for mode in ["cold", "warm"] {
+            if let Some(samples) = case
+                .get_mut(mode)
+                .and_then(|stage| stage.get_mut("samples"))
+                .and_then(Value::as_array_mut)
+            {
+                for sample in samples {
+                    if let Some(object) = sample.as_object_mut() {
+                        let before = object
+                            .get("peak_rss_bytes")
+                            .and_then(Value::as_f64)
+                            .unwrap_or(1.0);
+                        object.insert(
+                            "peak_rss_bytes".to_string(),
+                            json!(((before * 1.25).max(1.0)).floor()),
+                        );
+                    }
+                }
+            }
+        }
+    }
     let regressed = evaluate_report(&regression, config, Some(&baseline));
     let regressed_ok = regressed
         .get("breaches")
@@ -304,7 +350,7 @@ fn test_schema_and_gate(config: &Value, checks: &mut Checks) -> Result<(), Strin
             && regressed.get("comparison").and_then(Value::as_str) == Some("ENFORCED")
             && regressed.get("a02_comparison").and_then(Value::as_str) == Some("ENFORCED")
             && regressed_ok,
-        "Q04 matching-hardware 10% regression fails",
+        "Q04 matching-hardware systematic 10% median regression fails",
     );
     let mut different_hardware = baseline.clone();
     if let Some(object) = different_hardware.get_mut("hardware").and_then(Value::as_object_mut) {

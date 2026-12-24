@@ -194,7 +194,12 @@ protocol with `measurements: null`, so there is no historical A02 measurement to
 replay. Passing `--baseline PATH` compares the candidate against a measured
 `MEASURED` Q04 report only when all five hardware fields, including `runner_id`,
 match; the gate then enforces a 10% per-metric regression limit and reports
-`comparison=ENFORCED` and `a02_comparison=ENFORCED`. Without an eligible
+`comparison=ENFORCED` and `a02_comparison=ENFORCED`. Absolute budgets are
+checked against the per-sample maximum (worst cold/warm sample), while the
+baseline regression comparison uses the median of all cold+warm samples: this
+keeps the 10% gate strict against systematic shifts while preventing a single
+scheduler-jitter outlier on sub-millisecond work from producing a false
+regression. Both `max_metrics` and `comparison_metrics` are recorded per case. Without an eligible
 baseline the comparison stays `UNVERIFIED` (or
 `UNVERIFIED_HARDWARE_MISMATCH` / `UNVERIFIED_BASELINE_INVALID`), and a supplied
 ineligible baseline makes the CLI fail closed.

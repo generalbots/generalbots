@@ -191,7 +191,12 @@ office_q04:
   sample_policy:
     cold_samples: 3
     warm_samples: 3
+    # Absolute budgets are enforced on the worst (max) sample; baseline
+    # regression comparison uses the median of all cold+warm samples so a
+    # single scheduler-jitter outlier on sub-millisecond work cannot create a
+    # false regression while a systematic median shift still fails the 10% gate.
     aggregation: per_sample_max
+    regression_aggregation: median_of_samples
   hardware_fields: [cpu_model, logical_cpus, memory_bytes, os_kernel, runner_id]
   metrics: [peak_rss_bytes, decoded_bytes, open_latency_ms, first_viewport_ms, edit_latency_ms, save_latency_ms, cancellation_time_ms, bytes_rewritten]
   # Budget formulas (declared, not measured):

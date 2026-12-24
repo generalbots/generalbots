@@ -7,8 +7,10 @@ name: Office Q04 measurements
 # historical numbers to replay. This workflow measures a baseline revision and
 # the candidate revision sequentially on the same runner so all five hardware
 # fields (including runner_id) match, using the release-profile adapter. The
-# candidate gate then enforces both the declared budgets and the 10% baseline
-# regression limit. No measurements are committed to the repo; absent this
+# candidate gate enforces the declared budgets on per-sample maxima and the 10%
+# baseline regression limit on the median of all cold+warm samples (so a
+# single scheduler outlier cannot create a false regression while a systematic
+# shift still fails). No measurements are committed to the repo; absent this
 # run, reports and A02 comparisons stay UNVERIFIED.
 
 on:
