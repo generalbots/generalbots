@@ -369,39 +369,5 @@ fn header_number(count: usize) -> axum::http::HeaderValue {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::check_export_revision;
-    use crate::storage::create_new_presentation;
-    use crate::types::{presentation_revision, ExportRequest};
-
-    #[test]
-    fn an_export_selected_at_the_current_revision_is_allowed() {
-        let presentation = create_new_presentation("owner");
-        let revision = presentation_revision(&presentation);
-        let request: ExportRequest = serde_json::from_str(&format!(
-            r#"{{"id":"{}","format":"pptx","revision":{}}}"#,
-            presentation.id, revision
-        ))
-        .expect("export request");
-        assert!(check_export_revision(&request, &presentation).is_ok());
-    }
-
-    #[test]
-    fn an_export_selected_at_an_older_revision_is_refused_with_409() {
-        let presentation = create_new_presentation("owner");
-        let revision = presentation_revision(&presentation);
-        let request: ExportRequest = serde_json::from_str(&format!(
-            r#"{{"id":"{}","format":"pptx","revision":{}}}"#,
-            presentation.id,
-            revision.saturating_sub(1)
-        ))
-        .expect("export request");
-        let (status, body) = check_export_revision(&request, &presentation)
-            .expect_err("stale export must be refused");
-        assert_eq!(status, axum::http::StatusCode::CONFLICT);
-        assert_eq!(body.0["code"], "stale_revision");
-        assert_eq!(body.0["revision"], revision.saturating_sub(1));
-        assert_eq!(body.0["current_revision"], revision);
-        assert_eq!(body.0["retryable"], false);
-    }
-}
+#[path = "export_tests.rs"]
+mod tests;

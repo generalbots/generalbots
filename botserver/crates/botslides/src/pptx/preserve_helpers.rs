@@ -1,13 +1,13 @@
-//! Preserve-path refusal and structural-slide planning helpers.
+//! Refusal reports and structural slide changes for the preserve path.
 
 use crate::types::{PptxPatchReport, PptxPatchWarning};
 
-use super::super::alignment::SlideAlignment;
-use super::super::graph::GraphFailure;
-use super::super::model::ModelSlide;
-use super::super::source::SourceTexts;
-use super::super::surgery::{inherited_layout, NewSlide, SlideChanges};
-use super::PreservedPptx;
+use super::alignment::SlideAlignment;
+use super::graph::GraphFailure;
+use super::model::ModelSlide;
+use super::preserve::PreservedPptx;
+use super::source::SourceTexts;
+use super::surgery::{inherited_layout, NewSlide, SlideChanges};
 
 /// Names the native graph that refused the save and writes nothing.
 pub(super) fn refuse_graph(

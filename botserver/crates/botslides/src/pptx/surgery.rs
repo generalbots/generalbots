@@ -300,16 +300,28 @@ fn validate_reorder_semantics(
         let Some(xml) = read_part_text(original, part)? else {
             continue;
         };
-        if !xml.contains("hlinksldjump") && !xml.contains("hlinkshowjump") {
-            continue;
-        }
-        let slide_document = Document::parse(&xml)
-            .map_err(|error| format!("slide {part} is unreadable for internal links: {error}"))?;
         let rels = read_part_text(original, &rels_part_name(part))?;
         let slide_relationships = rels
             .as_deref()
             .map(relationships)
             .unwrap_or_default();
+        for rel in &slide_relationships {
+            if !rel.is_slide {
+                continue;
+            }
+            let target = resolve_part_target(part, &rel.target);
+            if !kept_parts.contains(target.as_str()) {
+                return Err(format!(
+                    "internal slide link on {part} has slide relationship {} targeting slide {target} that is not kept by the reorder",
+                    rel.id
+                ));
+            }
+        }
+        if !xml.contains("hlinksldjump") && !xml.contains("hlinkshowjump") {
+            continue;
+        }
+        let slide_document = Document::parse(&xml)
+            .map_err(|error| format!("slide {part} is unreadable for internal links: {error}"))?;
         for element in &slide_document.elements {
             if element.local != "hlinkClick" && element.local != "hlinkMouseOver" {
                 continue;

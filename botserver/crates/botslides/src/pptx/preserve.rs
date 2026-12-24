@@ -36,19 +36,15 @@ use crate::ooxml::update_pptx_parts_and_structure;
 use crate::types::{PptxPatchReport, PptxPatchWarning};
 
 use super::alignment::align_slides;
-use super::fingerprint::ReferenceFingerprints;
 use super::graph::GraphicGraphs;
 use super::model::ModelSlide;
 use super::notes_create::{apply_notes_creations, notes_master, NewNotes};
 use super::planning::plan_slide;
+use super::preserve_helpers::{build_changes, refuse_graph, refused_from};
+use super::reference_fingerprint::ReferenceFingerprints;
 use super::shape_plan::{align_shapes, model_rect};
-use super::surgery::apply_slide_changes_tracked;
 use super::source::SourceTexts;
-
-#[path = "preserve_support.rs"]
-mod preserve_support;
-
-use preserve_support::{build_changes, refuse_graph, refused_from};
+use super::surgery::apply_slide_changes_tracked;
 
 #[derive(Debug, PartialEq, Eq)]
 pub enum PreservedPptx {
@@ -377,7 +373,7 @@ pub fn preserve_pptx(
     if let Err(failure) = graphs.verify_with_chart_updates(&bytes, &chart_updates) {
         return Ok(refuse_graph(source, failure, true, report));
     }
-    if let Err(failure) = references.verify(&bytes) {
+    if let Err(failure) = references.verify_with_chart_updates(&bytes, &chart_updates) {
         log::warn!(
             "slides export: reference fingerprint changed on {}: {}",
             failure.slide_part,

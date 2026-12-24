@@ -23,11 +23,14 @@ mod master;
 mod merge;
 mod model;
 mod notes_create;
+mod notes_creation_guard;
 pub(crate) mod order;
 mod paint;
 mod planning;
 mod preserve;
 mod preserve_export;
+mod preserve_helpers;
+mod reference_fingerprint;
 mod shape_plan;
 mod source;
 mod static_parts;
@@ -64,6 +67,10 @@ mod issue_4259_tests;
 #[cfg(test)]
 #[path = "structure_tests.rs"]
 mod structure_tests;
+
+#[cfg(test)]
+#[path = "reference_fingerprint_tests.rs"]
+mod reference_fingerprint_tests;
 
 #[cfg(test)]
 #[path = "notes_create_tests.rs"]

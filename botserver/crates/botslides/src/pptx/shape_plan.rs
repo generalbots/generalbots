@@ -15,7 +15,7 @@
 use crate::ooxml::format::diff;
 use crate::ooxml::paragraphs::{common_pairs, plan_shape};
 use crate::ooxml::plan::{
-    extent_px, GeometryPx, ShapeInsert, ShapePatch, ShapeStructure, EMU_PER_PX,
+    extent_px, GeometryPx, ShapeInsert, ShapePatch, ShapeRemoval, ShapeStructure, EMU_PER_PX,
 };
 use crate::ooxml::scan::Shape;
 use crate::types::{PptxPatchReport, PptxPatchWarning};
@@ -39,19 +39,19 @@ pub fn plan_shapes(
     model: &ModelSlide,
     report: &mut PptxPatchReport,
 ) -> Option<PlannedShapes> {
-    let (mapping, removed) =
-        align_shapes(&source.shapes, &model.shapes);
+    let (mapping, removed) = align_shapes(&source.shapes, &model.shapes);
+    let removed: Vec<ShapeRemoval> = removed
+        .into_iter()
+        .map(|shape| ShapeRemoval { shape, shape_id: source.shapes.get(shape).and_then(|s| s.id) })
+        .collect();
     let mut patches = Vec::new();
     let mut inserted = Vec::new();
 
     for (model_index, model_shape) in model.shapes.iter().enumerate() {
         let Some(source_index) = mapping.get(model_index).copied().flatten() else {
             let anchor = insert_anchor(&mapping, model_index, &source.shapes);
-            let anchor_rotation = anchor
-                .as_ref()
-                .and_then(|anchor| source.shapes.get(anchor.index))
-                .map(|shape| shape.rotation)
-                .unwrap_or(0.0);
+            let anchor_shape = anchor.as_ref().and_then(|anchor| source.shapes.get(anchor.index));
+            let anchor_rotation = anchor_shape.map(|shape| shape.rotation).unwrap_or(0.0);
             if rotation_differs(anchor_rotation, model_shape.rotation) {
                 report.warn(PptxPatchWarning::ShapeRotationUnsupported {
                     slide: index,
@@ -62,6 +62,7 @@ pub fn plan_shapes(
             report.re_emitted = report.re_emitted.saturating_add(model_shape.paragraphs.len());
             inserted.push(ShapeInsert {
                 anchor: anchor.as_ref().map(|anchor| anchor.index).unwrap_or(usize::MAX),
+                anchor_id: anchor_shape.and_then(|shape| shape.id),
                 after: anchor.map(|anchor| anchor.after).unwrap_or(true),
                 paragraphs: model_shape.paragraphs.clone(),
                 geometry: Some(model_shape.rect),

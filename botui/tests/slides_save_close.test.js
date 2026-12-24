@@ -97,6 +97,22 @@ h.test("not_written refuses to close even after a retry cycle", async () => {
   h.assert(closed === false, "the editor must remain open while source write is pending");
 });
 
+h.test("text_patch_failed is not durable even when a target is present", async () => {
+  const app = fixture(() =>
+    response({
+      success: true,
+      id: "deck1",
+      fidelity: "regenerated+theme",
+      reason: "text_patch_failed",
+      target: { bucket: "gbo", path: "users/u/deck.gbslides.pptx" },
+    })
+  );
+  app.meta.persisted = false;
+  const result = await app.window.GBSlidesClose.ensurePersisted();
+  h.assert(result.ok === false, "a failed patch must not report durable success");
+  h.assert(app.window.GBSlidesClose.hasUnsaved(), "closing must stay blocked");
+});
+
 h.test("an older save response cannot clear a newer dirty edit", async () => {
   let release = null;
   const app = fixture(
