@@ -1,16 +1,17 @@
 #!/usr/bin/env node
+"use strict";
+
 // Real headless-browser Worker proof for the built botooxml WASM module
 // (R07 #4711). Serves only the built artifact, the existing bridge/worker JS
 // and the smoke page on loopback, drives an already-started Chrome over CDP
 // (same google-chrome --headless=new pattern as CI app smoke) and reports the
 // page assertions. No npm packages and no fake WebAssembly are used.
 
-import { readFileSync } from "node:fs";
-import { createServer } from "node:http";
-import path from "node:path";
-import { fileURLToPath } from "node:url";
+const { readFileSync } = require("node:fs");
+const { createServer } = require("node:http");
+const path = require("node:path");
 
-const SCRIPT_DIR = path.dirname(fileURLToPath(import.meta.url));
+const SCRIPT_DIR = __dirname;
 const REPO_ROOT = path.resolve(SCRIPT_DIR, "../../../..");
 const JS_DIR = path.join(REPO_ROOT, "botui", "ui", "suite", "js");
 
@@ -20,13 +21,13 @@ function fail(message) {
 
 function resolveWasmPath() {
   const explicit = process.argv[2];
-  if (!explicit) fail("usage: wasm_browser_smoke.mjs <botooxml.wasm> <cdp-url>");
+  if (!explicit) fail("usage: wasm_browser_smoke.js <botooxml.wasm> <cdp-url>");
   return path.resolve(explicit);
 }
 
 function resolveCdpUrl() {
   const explicit = process.argv[3];
-  if (!explicit) fail("usage: wasm_browser_smoke.mjs <botooxml.wasm> <cdp-url>");
+  if (!explicit) fail("usage: wasm_browser_smoke.js <botooxml.wasm> <cdp-url>");
   return explicit.replace(/\/+$/, "");
 }
 

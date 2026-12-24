@@ -2,7 +2,7 @@
 /*
  * #4711 — real-browser proof for the botooxml WASM bridge.
  *
- * Runs in a headless Chromium page served by wasm_browser_smoke.mjs. It loads
+ * Runs in a headless Chromium page served by wasm_browser_smoke.js. It loads
  * the built botooxml.wasm in the page and in a real classic Web Worker, then
  * checks protocol/display-list parity, host edit/undo/rerender focus and
  * not-saved semantics, and fail-closed worker/stale-response behaviour.

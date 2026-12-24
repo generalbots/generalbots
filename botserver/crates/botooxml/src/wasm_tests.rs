@@ -135,12 +135,12 @@ fn ci_workflow_runs_botooxml_wasm32_check_and_script_covers_exports() {
         "cache-scope: botooxml-wasm",
         "rustup target add wasm32-unknown-unknown",
         "cargo check --locked -p botooxml --target wasm32-unknown-unknown",
-        "python3 botserver/crates/botooxml/scripts/check_wasm_readiness.py",
+        "node botserver/crates/botooxml/scripts/check_wasm_readiness.js",
     ] {
         assert!(workflow.contains(required), "CI workflow missing {required}");
     }
     let wasm_source = include_str!("wasm.rs");
-    let script = include_str!("../scripts/check_wasm_readiness.py");
+    let script = include_str!("../scripts/check_wasm_readiness.js");
     for export in [
         "gb_bridge_protocol_version",
         "gb_alloc",

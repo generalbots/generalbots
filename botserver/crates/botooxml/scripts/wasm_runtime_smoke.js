@@ -1,13 +1,14 @@
 #!/usr/bin/env node
+"use strict";
+
 // Real wasm32 runtime proof for the botooxml bounded C-ABI (R01 #4709 / R07
 // #4711). This runs only the built cdylib in Node's WebAssembly runtime; it
 // needs no external imports, npm packages or native libraries.
 
-import { readFileSync } from "node:fs";
-import path from "node:path";
-import { fileURLToPath } from "node:url";
+const { readFileSync } = require("node:fs");
+const path = require("node:path");
 
-const SCRIPT_DIR = path.dirname(fileURLToPath(import.meta.url));
+const SCRIPT_DIR = __dirname;
 const CRATE_DIR = path.resolve(SCRIPT_DIR, "..");
 const REPO_ROOT = path.resolve(CRATE_DIR, "../../..");
 
@@ -364,9 +365,7 @@ async function main() {
   for (const message of checks) console.log(`  [PASS] ${message}`);
 }
 
-try {
-  await main();
-} catch (error) {
+main().catch((error) => {
   console.error(`wasm-runtime-smoke: FAIL: ${error instanceof Error ? error.message : String(error)}`);
   process.exitCode = 1;
-}
+});

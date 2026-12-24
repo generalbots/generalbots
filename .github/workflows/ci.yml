@@ -227,7 +227,7 @@ jobs:
         with:
           cache-scope: botooxml-wasm
       - name: Static WASM readiness contract
-        run: python3 botserver/crates/botooxml/scripts/check_wasm_readiness.py
+        run: node botserver/crates/botooxml/scripts/check_wasm_readiness.js
       - name: Run botooxml bridge and worker offline tests
         run: |
           node botui/ui/suite/tests/issue_4711_botooxml_bridge_offline.js
@@ -242,7 +242,7 @@ jobs:
       - name: Verify WASM artifact path
         run: test -s target/wasm32-unknown-unknown/release/botooxml.wasm
       - name: Run botooxml WASM runtime smoke proof
-        run: node botserver/crates/botooxml/scripts/wasm_runtime_smoke.mjs target/wasm32-unknown-unknown/release/botooxml.wasm
+        run: node botserver/crates/botooxml/scripts/wasm_runtime_smoke.js target/wasm32-unknown-unknown/release/botooxml.wasm
       - name: Run botooxml real-browser Worker WASM smoke proof
         run: |
           set -euo pipefail
@@ -257,7 +257,7 @@ jobs:
             sleep 1
           done
           curl -sf -o /dev/null http://127.0.0.1:9223/json/version
-          node botserver/crates/botooxml/scripts/wasm_browser_smoke.mjs \
+          node botserver/crates/botooxml/scripts/wasm_browser_smoke.js \
             target/wasm32-unknown-unknown/release/botooxml.wasm http://127.0.0.1:9223
 
   # #2586 Phase A — make both mobile platforms visible on every pull request.

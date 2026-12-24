@@ -55,7 +55,7 @@ revalidation is complete.
 ## Static check (runs without cargo/rustc)
 
 ```bash
-python3 botserver/crates/botooxml/scripts/check_wasm_readiness.py
+node botserver/crates/botooxml/scripts/check_wasm_readiness.js
 ```
 
 It checks the workspace/crate manifest feature contract, the lock package
@@ -65,7 +65,7 @@ isolation and the 450-line file cap.
 
 ## Node.js runtime smoke proof (runs in CI)
 
-`botserver/crates/botooxml/scripts/wasm_runtime_smoke.mjs` loads the built
+`botserver/crates/botooxml/scripts/wasm_runtime_smoke.js` loads the built
 `target/wasm32-unknown-unknown/release/botooxml.wasm` using Node's standard
 WebAssembly API (no npm packages), fails clearly if the module declares any
 imports, and exercises the real exported ABI:
@@ -88,7 +88,7 @@ CI passes the artifact path explicitly.
 
 ## Headless-browser Web Worker smoke proof (runs in CI)
 
-`botserver/crates/botooxml/scripts/wasm_browser_smoke.mjs` serves only the
+`botserver/crates/botooxml/scripts/wasm_browser_smoke.js` serves only the
 built `botooxml.wasm`, the existing `botui/ui/suite/js/office-botooxml-*.js`
 host/worker modules and a smoke page on loopback, then drives an
 already-started Chrome/Chromium over the CDP endpoint (the same
@@ -127,15 +127,15 @@ Run from the repository root:
 
 ```bash
 rustup target add wasm32-unknown-unknown
-python3 botserver/crates/botooxml/scripts/check_wasm_readiness.py
+node botserver/crates/botooxml/scripts/check_wasm_readiness.js
 node botui/ui/suite/tests/issue_4711_botooxml_bridge_offline.js
 node botui/ui/suite/tests/issue_4711_botooxml_worker_offline.js
 node botui/ui/suite/tests/issue_4711_botooxml_reset_offline.js
 cargo check --locked -p botooxml --target wasm32-unknown-unknown --no-default-features --lib
 cargo build --locked -p botooxml --target wasm32-unknown-unknown --no-default-features --lib --release
-node botserver/crates/botooxml/scripts/wasm_runtime_smoke.mjs target/wasm32-unknown-unknown/release/botooxml.wasm
+node botserver/crates/botooxml/scripts/wasm_runtime_smoke.js target/wasm32-unknown-unknown/release/botooxml.wasm
 # With a local Chrome started on --remote-debugging-port=9223:
-node botserver/crates/botooxml/scripts/wasm_browser_smoke.mjs \
+node botserver/crates/botooxml/scripts/wasm_browser_smoke.js \
   target/wasm32-unknown-unknown/release/botooxml.wasm http://127.0.0.1:9223
 cargo check --locked -p botooxml --lib
 cargo test --locked -p botooxml --lib
