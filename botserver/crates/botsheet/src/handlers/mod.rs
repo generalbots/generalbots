@@ -84,3 +84,7 @@ mod isolation_tests;
 #[cfg(test)]
 #[path = "storage_failure_tests.rs"]
 mod storage_failure_tests;
+
+#[cfg(test)]
+#[path = "save_preview_refusal_tests.rs"]
+mod save_preview_refusal_tests;

@@ -281,6 +281,7 @@ pub fn sibling_xlsx_path(source_path: &str) -> String {
     let base = source_path
         .strip_suffix(".xlsx")
         .or_else(|| source_path.strip_suffix(".xlsm"))
+        .or_else(|| source_path.strip_suffix(".xlsb"))
         .or_else(|| source_path.strip_suffix(".xls"))
         .or_else(|| source_path.strip_suffix(".ods"))
         .unwrap_or(source_path);
@@ -304,6 +305,8 @@ pub fn sibling_xlsx_path(source_path: &str) -> String {
 mod save_back_identity_tests;
 #[cfg(all(test, feature = "xlsx"))]
 mod save_back_replay_tests;
+#[cfg(all(test, feature = "xlsx"))]
+mod save_back_converted_source_tests;
 #[cfg(all(test, feature = "xlsx"))]
 mod save_copy_tests;
 pub mod save_copy;

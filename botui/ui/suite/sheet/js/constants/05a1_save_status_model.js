@@ -30,7 +30,7 @@
     var text = String(path || "");
     if (!text || text.endsWith(".gbsheet.xlsx")) return text;
     var base = text;
-    [".xlsx", ".xlsm", ".xls", ".ods"].some(function (suffix) {
+    [".xlsx", ".xlsm", ".xlsb", ".xls", ".ods"].some(function (suffix) {
       if (!text.endsWith(suffix)) return false;
       base = text.slice(0, text.length - suffix.length);
       return true;
