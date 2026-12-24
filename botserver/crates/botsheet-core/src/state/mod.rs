@@ -211,8 +211,8 @@ pub use drive_delete::delete_sheet_from_drive;
 
 mod persistence;
 pub use persistence::{
-    load_sheet_by_id, load_sheet_from_drive, persist_sheet_to_drive, resolve_sheet_id,
-    save_sheet_to_drive,
+    load_persisted_sheet_by_id, load_sheet_by_id, load_sheet_from_drive, persist_sheet_to_drive,
+    resolve_sheet_id, save_sheet_to_drive,
 };
 
 mod shared_access;
