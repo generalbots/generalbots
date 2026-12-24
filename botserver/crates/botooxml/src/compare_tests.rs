@@ -236,6 +236,90 @@ fn environment_mismatch_and_missing_image_are_unverified() {
 }
 
 #[test]
+fn geometry_tolerance_boundary_and_pinned_environment_checks_are_explicit() {
+    let approved = baseline(AppKind::Project, "project-node");
+    let mut at_limit = candidate(AppKind::Project, "project-node");
+    if let Some(node) = at_limit.semantic.first_mut() {
+        node.bounds_css_px.x_css_px += 0.5;
+    }
+    let passed = compare_previews(Some(&approved), &at_limit, Some(&tolerance()));
+    assert_eq!(passed.verdict, ComparisonVerdict::Passed);
+    assert_eq!(passed.geometry_deltas[0].dx_css_px, 0.5);
+    assert_eq!(passed.geometry_deltas[0].max_abs_css_px, 0.5);
+
+    let mut beyond = candidate(AppKind::Project, "project-node");
+    if let Some(node) = beyond.semantic.first_mut() {
+        node.bounds_css_px.x_css_px += 0.5001;
+    }
+    let failed = compare_previews(Some(&approved), &beyond, Some(&tolerance()));
+    assert_eq!(failed.verdict, ComparisonVerdict::Failed);
+    assert!(failed.failures.iter().any(|failure| matches!(
+        failure,
+        ComparisonFailure::GeometryDelta { uid, tolerance_css_px, .. }
+            if uid == "project-node" && *tolerance_css_px == 0.5
+    )));
+
+    let mutations: Vec<(&str, Box<dyn Fn(&mut CandidatePreview)>)> = vec![
+        (
+            "time zone",
+            Box::new(|candidate| candidate.environment.time_zone = "America/Sao_Paulo".to_string()),
+        ),
+        (
+            "scale",
+            Box::new(|candidate| candidate.environment.scale_css_px = 2.0),
+        ),
+        (
+            "viewport",
+            Box::new(|candidate| candidate.environment.viewport.width_css_px = 1024.0),
+        ),
+        (
+            "renderer version",
+            Box::new(|candidate| {
+                candidate.environment.renderer_version = "botooxml/other".to_string()
+            }),
+        ),
+    ];
+    for (label, mutate) in mutations {
+        let mut changed = candidate(AppKind::Project, "project-node");
+        mutate(&mut changed);
+        let report = compare_previews(Some(&approved), &changed, Some(&tolerance()));
+        assert_eq!(report.verdict, ComparisonVerdict::Unverified, "{label}");
+        assert_eq!(
+            report.unverified,
+            Some(UnverifiedReason::EnvironmentMismatch(label.to_string()))
+        );
+        assert!(!report.image_compared);
+    }
+
+    let mut invalid_tolerance = tolerance();
+    invalid_tolerance.geometry_delta_css_px = -1.0;
+    let report = compare_previews(
+        Some(&approved),
+        &candidate(AppKind::Project, "project-node"),
+        Some(&invalid_tolerance),
+    );
+    assert_eq!(report.verdict, ComparisonVerdict::Unverified);
+    assert!(matches!(
+        report.unverified,
+        Some(UnverifiedReason::EnvironmentMismatch(message)) if message.contains("geometry delta")
+    ));
+
+    let mut bad_fraction = tolerance();
+    bad_fraction.max_changed_region_fraction = 1.5;
+    let report = compare_previews(
+        Some(&approved),
+        &candidate(AppKind::Project, "project-node"),
+        Some(&bad_fraction),
+    );
+    assert_eq!(report.verdict, ComparisonVerdict::Unverified);
+    assert!(matches!(
+        report.unverified,
+        Some(UnverifiedReason::EnvironmentMismatch(message))
+            if message.contains("changed region fraction")
+    ));
+}
+
+#[test]
 fn compare_is_deterministic_and_never_updates_the_golden_baseline() {
     let approved = baseline(AppKind::Docs, "doc-node");
     let saved = approved.clone();

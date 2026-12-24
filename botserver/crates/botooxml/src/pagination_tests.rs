@@ -135,8 +135,23 @@ fn longer_edit_moves_only_expected_following_content() {
             base_lines.first().map(|line| line.bounds_css_px.y_css_px),
             edited_lines.first().map(|line| line.bounds_css_px.y_css_px)
         );
-        let base_second = base_lines.iter().find(|line| line.paragraph_index == 1);
-        let edited_second = edited_lines.iter().find(|line| line.paragraph_index == 1);
+        let base_second = base_lines
+            .iter()
+            .find(|line| line.paragraph_index == 1)
+            .copied();
+        let edited_second = edited_lines
+            .iter()
+            .find(|line| line.paragraph_index == 1)
+            .copied();
+        assert_eq!(
+            base_second.map(|line| line.text.as_str()),
+            Some("Gamma delta")
+        );
+        assert_eq!(
+            edited_second.map(|line| line.text.as_str()),
+            Some("Gamma delta"),
+            "only the edited paragraph's flow changes, following text stays intact"
+        );
         assert!(base_second.is_some() && edited_second.is_some());
         if let (Some(base_second), Some(edited_second)) = (base_second, edited_second) {
             assert!(edited_second.bounds_css_px.y_css_px > base_second.bounds_css_px.y_css_px);
@@ -197,10 +212,8 @@ fn missing_paragraph_and_page_overflow_fail_preview() {
             blocks: vec![DocBlock::Paragraph(style)],
         }],
     };
-    let preview = match paginate_document(&document) {
-        Ok(preview) => preview,
-        Err(_) => return,
-    };
+    let preview = paginate_document(&document)
+        .expect("whitespace paragraph paginates and is then caught by preview validation");
     assert_eq!(
         preview.validate_against(&document),
         Err(PreviewFailure::MissingParagraph {

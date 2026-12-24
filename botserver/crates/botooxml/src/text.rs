@@ -6,11 +6,14 @@
 //! resolution, ligatures, bidi run metadata, a glyph-to-text cluster map,
 //! cursor stops, selection ranges and line-break opportunities.
 //!
-//! External shaping crates (`rustybuzz`, `ttf-parser`, `unicode-bidi`,
-//! `unicode-linebreak`, `unicode-segmentation`) are not present in the
-//! offline workspace lock, so contextual Arabic forms and full UAX #29/#14
-//! rules are approximated with explicit [`ShapingWarning`] diagnostics rather
-//! than silently claimed as exact. Missing fonts fall back with a warning and
+//! This crate has no direct dependency on shape crates (`rustybuzz`,
+//! `ttf-parser`, `unicode-bidi`, `unicode-linebreak`, `unicode-segmentation`):
+//! `rustybuzz`, `ttf-parser` and `unicode-linebreak` are absent from the lock,
+//! while `unicode-bidi` and `unicode-segmentation` appear only transitively
+//! for other workspace crates. Contextual Arabic forms and full UAX #29/#14
+//! rules are therefore approximated with explicit [`ShapingWarning`]
+//! diagnostics rather than silently claimed as exact; see
+//! `R02_FONT_EVALUATION.md`. Missing fonts fall back with a warning and
 //! unknown glyphs keep a positive replacement advance instead of clipping.
 
 use std::collections::BTreeMap;
