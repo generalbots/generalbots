@@ -2513,6 +2513,36 @@ jobs:
       - name: Desktop shell security regression tests (#2497)
         run: cargo test -p botapp --test desktop_ipc_security
 
+  # #4792 — the Office fidelity integration target and Q04 offline adapter
+  # contract are not selected by the general unit/workspace jobs. Run them in a
+  # dedicated offline job so A02/A04/Q01/Q02/Q03/Q05 have executed CI evidence.
+  # No database, Drive, OtterIO, network or LLM is used; fixtures are bundled or
+  # synthesized in memory, and Q04 measured `--run` stays in its separate job.
+  office-fidelity:
+    name: Office fidelity integration (#4792)
+    if: ${{ github.server_url == 'https://github.com' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: ./.github/actions/rust-setup
+        with:
+          cache-scope: office-fidelity
+      - name: Office fidelity integration contract
+        run: cargo test --locked -p bottest --test office_fidelity
+      - name: Q04 adapter offline source contract
+        run: cargo test --locked -p bottest --test office_q04_adapter_test
+      - name: Office fidelity certifier self-test
+        run: |
+          set -euo pipefail
+          cargo run --locked --quiet --manifest-path scripts/botcheck/Cargo.toml \
+            --no-default-features --features tools --bin office-fidelity -- --self-test
+      - name: Office fidelity certifier and A04 controls
+        run: |
+          set -euo pipefail
+          cargo test --locked --quiet --manifest-path scripts/botcheck/Cargo.toml \
+            --no-default-features --features tools --test office
+
   bottest-unit:
     if: ${{ github.server_url == 'https://github.com' }}
     runs-on: ubuntu-latest
