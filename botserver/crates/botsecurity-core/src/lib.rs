@@ -18,6 +18,7 @@ mod jwt_secret_store;
 pub mod log_sanitizer;
 pub mod office_active_content;
 pub mod office_release_gates;
+pub mod office_release_rollout;
 pub mod panic_handler;
 pub mod path_guard;
 pub mod permission_matrix;
