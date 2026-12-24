@@ -122,3 +122,34 @@ fn wasm_abi_exports_are_bounded_gated_and_free_of_host_apis() {
     assert!(!wasm_source.contains("std::time::"));
     assert!(!wasm_source.contains("#[cfg(not(target_arch = \"wasm32\"))]"));
 }
+
+#[test]
+fn ci_workflow_runs_botooxml_wasm32_check_and_script_covers_exports() {
+    let workflow = include_str!("../../../../.github/workflows/ci.yml");
+    for required in [
+        "botooxml-wasm:",
+        "cache-scope: botooxml-wasm",
+        "rustup target add wasm32-unknown-unknown",
+        "cargo check --locked -p botooxml --target wasm32-unknown-unknown",
+        "python3 botserver/crates/botooxml/scripts/check_wasm_readiness.py",
+    ] {
+        assert!(workflow.contains(required), "CI workflow missing {required}");
+    }
+    let wasm_source = include_str!("wasm.rs");
+    let script = include_str!("../scripts/check_wasm_readiness.py");
+    for export in [
+        "gb_bridge_protocol_version",
+        "gb_alloc",
+        "gb_free",
+        "gb_process",
+    ] {
+        assert!(
+            wasm_source.contains(&format!("pub extern \"C\" fn {export}")),
+            "missing WASM ABI export {export}"
+        );
+        assert!(script.contains(export), "script does not cover {export}");
+    }
+    for optional in ["gb_reset", "gb_display_list_digest"] {
+        assert!(script.contains(optional), "script does not recognize {optional}");
+    }
+}
