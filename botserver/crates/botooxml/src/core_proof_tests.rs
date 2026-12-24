@@ -5,6 +5,7 @@ use crate::edit::target::{resolve_operation, EditOperation, TargetSelector};
 use crate::edit::apply_splices;
 use crate::error::CoreError;
 use crate::format::DocumentFormat;
+use crate::sha256::sha256;
 use crate::transaction::{
     commit, prepare_verified_commit, CommitOutcome, CommitOutcomeStatus, CommitRequest,
     MemoryBackend, PreparedCommit,
