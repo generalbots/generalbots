@@ -30,17 +30,20 @@ a PASS verdict; a real library failure exits nonzero so the harness stays
 
 ## Authorized runner command
 
-Build the example once (not run in the offline coding lane):
+Build the example in the release profile once (not run in the offline coding
+lane). The Q04 budgets target the production profile: the workspace dev profile
+uses `opt-level = 0`, which distorts formula-heavy Sheets open times and is not
+representative evidence.
 
 ```bash
-cargo build --locked -p bottest --example office_q04_adapter
+cargo build --locked --release -p bottest --example office_q04_adapter
 ```
 
 Then run from the repository root:
 
 ```bash
 cargo run --locked --quiet --manifest-path scripts/botcheck/Cargo.toml --no-default-features --features tools --bin officestress-tools -- q04 --run \
-  --workload-cmd 'target/debug/examples/office_q04_adapter --app {app} --class {class} --fixture {fixture} --mode {mode} --iteration {iteration} --sample-file {sample_file}' \
+  --workload-cmd 'target/release/examples/office_q04_adapter --app {app} --class {class} --fixture {fixture} --mode {mode} --iteration {iteration} --sample-file {sample_file}' \
   --report /tmp/opencode/officestress-q04/report.json
 ```
 
@@ -73,7 +76,7 @@ always emits measured values. Content keys such as `content`, `text`, `body`,
 
 | File | Role |
 |------|------|
-| `bottest/examples/office_q04_adapter.rs` | Cargo example entry point (`cargo build -p bottest --example office_q04_adapter`) |
+| `bottest/examples/office_q04_adapter.rs` | Cargo example entry point (`cargo build --release -p bottest --example office_q04_adapter`) |
 | `bottest/tools/officestress/q04_adapter/mod.rs` | CLI orchestration and exit codes |
 | `bottest/tools/officestress/q04_adapter/args.rs` | Harness placeholder argument parser |
 | `bottest/tools/officestress/q04_adapter/metrics.rs` | Seven-field metrics model and validation |

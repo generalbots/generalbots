@@ -182,15 +182,30 @@ fn adapter_cli_and_docs_match_the_q04_runner_contract() {
     assert!(entry.contains("q04_adapter::run"));
     let readme = read(README);
     for marker in [
-        "cargo build --locked -p bottest --example office_q04_adapter",
+        "cargo build --locked --release -p bottest --example office_q04_adapter",
         "officestress-tools -- q04 --run",
-        "--workload-cmd 'target/debug/examples/office_q04_adapter --app {app} --class {class} --fixture {fixture} --mode {mode} --iteration {iteration} --sample-file {sample_file}'",
+        "--workload-cmd 'target/release/examples/office_q04_adapter --app {app} --class {class} --fixture {fixture} --mode {mode} --iteration {iteration} --sample-file {sample_file}'",
         "peak_rss_bytes",
         "UNVERIFIED",
         "No document text",
     ] {
         assert!(readme.contains(marker), "adapter README lost marker: {marker}");
     }
+    let workflow = read("../.github/workflows/office-q04.yml");
+    for marker in [
+        "cargo build --locked --release -p bottest --example office_q04_adapter",
+        "test -x target/release/examples/office_q04_adapter",
+        "--workload-cmd 'target/release/examples/office_q04_adapter --app {app}",
+    ] {
+        assert!(
+            workflow.contains(marker),
+            "Q04 measurement workflow lost release-profile marker: {marker}"
+        );
+    }
+    assert!(
+        !workflow.contains("target/debug/examples/office_q04_adapter"),
+        "Q04 measurement workflow must not measure the unoptimized debug adapter"
+    );
     for field in SAMPLE_FIELDS {
         assert!(
             readme.contains(field),

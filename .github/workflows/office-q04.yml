@@ -32,10 +32,13 @@ jobs:
       - uses: ./.github/actions/rust-setup
         with:
           cache-scope: office-q04-measure
+      # Measure the release profile (the profile shipped binaries use). The
+      # workspace dev profile is opt-level 0, which distorts formula-heavy
+      # Sheets open times and is not representative of the SLO target.
       - name: Build Q04 workload adapter
-        run: cargo build --locked -p bottest --example office_q04_adapter
+        run: cargo build --locked --release -p bottest --example office_q04_adapter
       - name: Verify Q04 adapter binary
-        run: test -x target/debug/examples/office_q04_adapter
+        run: test -x target/release/examples/office_q04_adapter
       - name: Run Q04 harness self-test
         run: |
           set -euo pipefail
@@ -54,7 +57,7 @@ jobs:
           status=0
           cargo run --locked --quiet --manifest-path scripts/botcheck/Cargo.toml --no-default-features --features tools --bin officestress-tools -- q04 --run \
             --require-runtime \
-            --workload-cmd 'target/debug/examples/office_q04_adapter --app {app} --class {class} --fixture {fixture} --mode {mode} --iteration {iteration} --sample-file {sample_file}' \
+            --workload-cmd 'target/release/examples/office_q04_adapter --app {app} --class {class} --fixture {fixture} --mode {mode} --iteration {iteration} --sample-file {sample_file}' \
             --report /tmp/opencode/officestress-q04/report.json \
             | tee /tmp/opencode/officestress-q04/summary.txt || status=$?
           if [ -s /tmp/opencode/officestress-q04/summary.txt ]; then
