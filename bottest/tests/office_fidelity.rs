@@ -43,6 +43,8 @@ mod isolation;
 mod memory_drive;
 #[path = "office_fidelity/pptx.rs"]
 mod pptx;
+#[path = "office_fidelity/q02_bounds.rs"]
+mod q02_bounds;
 #[path = "office_fidelity/xlsx.rs"]
 mod xlsx;
 

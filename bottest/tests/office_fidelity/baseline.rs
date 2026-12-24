@@ -3,9 +3,10 @@
 //! The baseline is a checked-in observation record: input length, immutable
 //! source identity (path + SHA-256), part paths, content types, relationship
 //! edges, semantic probes and current save disposition for every bundled
-//! DOCX/XLSX/PPTX fixture. The test recomputes each observation from the
-//! pristine bytes; a mismatch, a missing fixture or a missing observation is a
-//! hard failure. The original fixtures are only read, never rewritten.
+//! DOCX/XLSX/PPTX fixture plus the standalone Project XML control. The test
+//! recomputes each observation from the pristine bytes; a mismatch, a missing
+//! fixture or a missing observation is a hard failure. The original fixtures
+//! are only read, never rewritten.
 //!
 //! The Q04 timing protocol is declared in the same record with
 //! `measurements: null`: no latency or memory number may be invented here.
@@ -49,6 +50,40 @@ pub(super) fn sha256_hex(bytes: &[u8]) -> String {
         out.push_str(&format!("{:02x}", *byte));
     }
     out
+}
+
+pub(super) fn xml_root_name(bytes: &[u8]) -> Option<String> {
+    let text = String::from_utf8_lossy(bytes);
+    let mut rest: &str = text.as_ref();
+    loop {
+        let start = rest.find('<')?;
+        let after = &rest[start + 1..];
+        if after.starts_with('?') {
+            let end = after.find("?>")?;
+            rest = &after[end + 2..];
+            continue;
+        }
+        if after.starts_with("!--") {
+            let end = after.find("-->")?;
+            rest = &after[end + 3..];
+            continue;
+        }
+        if after.starts_with('!') {
+            let end = after.find('>')?;
+            rest = &after[end + 1..];
+            continue;
+        }
+        let name: String = after
+            .chars()
+            .take_while(|ch| {
+                ch.is_ascii_alphanumeric() || matches!(ch, '_' | '-' | ':' | '.')
+            })
+            .collect();
+        if name.is_empty() {
+            return None;
+        }
+        return Some(name.rsplit(':').next().unwrap_or(name.as_str()).to_string());
+    }
 }
 
 pub(super) fn zip_parts(bytes: &[u8]) -> Result<Vec<(String, Vec<u8>)>, String> {
