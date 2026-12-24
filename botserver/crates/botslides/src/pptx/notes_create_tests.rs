@@ -41,6 +41,12 @@ fn speaker_notes_on_a_slide_without_a_page_create_the_part() {
         "the text sits in the notes body placeholder: {notes}"
     );
     let notes_rels = part(&patched, "ppt/notesSlides/_rels/notesSlide1.xml.rels");
+    assert!(
+        notes_rels.contains(
+            "Type=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships/notesMaster\""
+        ),
+        "{notes_rels}"
+    );
     assert!(notes_rels.contains("notesMasters/notesMaster1.xml"), "{notes_rels}");
     assert!(notes_rels.contains("slides/slide1.xml"), "{notes_rels}");
     let slide_rels = part(&patched, "ppt/slides/_rels/slide1.xml.rels");
@@ -261,12 +267,23 @@ fn an_orphan_notes_master_is_linked_into_presentation_and_content_types() {
     assert!(presentation.contains("notesMasterId"), "{presentation}");
     let presentation_rels = part(&patched, "ppt/_rels/presentation.xml.rels");
     assert!(presentation_rels.contains("notesMasters/notesMaster1.xml"), "{presentation_rels}");
-    assert!(presentation_rels.contains("/notesMaster"), "{presentation_rels}");
+    assert!(
+        presentation_rels.contains(
+            "http://schemas.openxmlformats.org/officeDocument/2006/relationships/notesMaster"
+        ),
+        "{presentation_rels}"
+    );
     let types = part(&patched, "[Content_Types].xml");
     assert!(types.contains("/ppt/notesMasters/notesMaster1.xml"), "{types}");
     assert!(types.contains("presentationml.notesMaster+xml"), "{types}");
     let notes_rels = part(&patched, "ppt/notesSlides/_rels/notesSlide1.xml.rels");
     assert!(notes_rels.contains("notesMasters/notesMaster1.xml"), "{notes_rels}");
+    assert!(
+        notes_rels.contains(
+            "http://schemas.openxmlformats.org/officeDocument/2006/relationships/notesMaster"
+        ),
+        "{notes_rels}"
+    );
     assert!(crate::ooxml::notes::notes_backlink(&notes_rels, NOTES1, SLIDE1));
 }
 
