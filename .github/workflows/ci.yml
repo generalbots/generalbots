@@ -46,6 +46,11 @@ on:
         type: choice
         options: ["false", "true"]
         default: "false"
+      q05_rollback:
+        description: Run the Q05 process-level Docs rollback exercise (#4721)
+        required: false
+        type: boolean
+        default: false
   schedule:
     # #2119 — the deep quality run: libfuzzer needs more than a 90 s PR budget,
     # and the flake scan needs accumulated CI history.
@@ -2645,6 +2650,94 @@ jobs:
           name: q02-memory
           path: target/q02-memory.txt
           if-no-files-found: warn
+
+  # #4721 (Q05) — scheduled process-level rollback exercise. This is a
+  # staging-like CI harness, NOT deployed staging: it boots only the real
+  # botdocs Axum route table in a test-only example process with persistent
+  # on-disk Drive state and disposable PostgreSQL lookups. The artifact names
+  # the exact tested build SHA and records the exercise's limitations; the
+  # release matrix stays contract-only/not-run until a real staging run
+  # supplies its own evidence.
+  office-q05-rollback:
+    name: Office Q05 rollback exercise (#4721)
+    if: ${{ github.server_url == 'https://github.com' && (github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && github.event.inputs.q05_rollback == 'true')) }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    services:
+      postgres:
+        image: postgres:18
+        env:
+          POSTGRES_USER: gb
+          POSTGRES_PASSWORD: gb
+          POSTGRES_DB: botserver
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U gb -d botserver"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 30
+    env:
+      DATABASE_URL: postgres://gb:gb@127.0.0.1:5432/botserver
+      PGPASSWORD: gb
+      Q05_WORK_DIR: ${{ runner.temp }}/q05-rollback
+      Q05_EVIDENCE_DIR: ${{ runner.temp }}/q05-rollback/evidence
+      Q05_STORAGE_DIR: ${{ runner.temp }}/q05-rollback/storage
+      Q05_BUCKET: q05-tenant
+      Q05_OWNER: q05-owner
+      Q05_PORT: "18085"
+      Q05_BUILD_SHA: ${{ github.sha }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: "22"
+      - uses: ./.github/actions/rust-setup
+        with:
+          cache-scope: office-q05-rollback
+      - name: Install PostgreSQL client
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends postgresql-client
+      - name: Apply the Docs DB lookup tables used by the harness
+        run: |
+          set -euo pipefail
+          psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f botserver/migrations/6.5.61-drive-public-links/up.sql
+          psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f botserver/migrations/6.5.66-resource-permissions/up.sql
+      - name: Build botdocs process-level rollback harness
+        run: cargo build --locked -p botdocs --example q05_rollback_stage
+      - name: Enabled writer phase (HTTP import + allowed story patch)
+        run: bash scripts/q05_rollback_exercise.sh start-enabled
+      - name: Restart with rollback and verify refusal/no-write
+        run: bash scripts/q05_rollback_exercise.sh start-rollback
+      - name: Old-client browser-local draft recovery against live rollback 409
+        run: |
+          set -euo pipefail
+          DOC_ID="$(cat "$Q05_WORK_DIR/doc-id")"
+          read -r Q05_PACKAGE_FILE < "$Q05_WORK_DIR/package.path"
+          read -r Q05_PACKAGE_SHA256 < "$Q05_WORK_DIR/package.sha256"
+          export Q05_HARNESS_URL="http://127.0.0.1:${Q05_PORT}"
+          export Q05_DOC_ID="$DOC_ID"
+          export Q05_PACKAGE_FILE
+          export Q05_PACKAGE_SHA256
+          export Q05_RESULT_DIR="$Q05_EVIDENCE_DIR"
+          node botui/ui/suite/tests/issue_4721_q05_rollback_draft_recovery_offline.js
+      - name: Cold reopen verification and evidence summary
+        run: |
+          set -euo pipefail
+          bash scripts/q05_rollback_exercise.sh verify-cold-reopen
+          cat "$Q05_EVIDENCE_DIR/evidence.md" >> "$GITHUB_STEP_SUMMARY"
+      - name: Upload Q05 rollback evidence
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: q05-rollback-evidence-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/q05-rollback/evidence
+          if-no-files-found: warn
+          retention-days: 30
+      - name: Stop Q05 harness processes
+        if: always()
+        run: bash scripts/q05_rollback_exercise.sh stop-all || true
 
   bottest-unit:
     if: ${{ github.server_url == 'https://github.com' }}
