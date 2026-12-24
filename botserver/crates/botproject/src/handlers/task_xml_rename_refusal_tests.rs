@@ -272,6 +272,97 @@ async fn xml_rename_route_refuses_ambiguous_missing_uid_mismatch_and_empty_name(
     assert_eq!(service.get_task(empty_task.id).await.expect("task").name, "Survey");
 }
 
+#[tokio::test]
+async fn xml_rename_refusals_for_unknown_nil_and_cross_tenant_never_write() {
+    let service = Arc::new(ProjectService::new());
+    let org = Uuid::new_v4();
+    let owner = Uuid::new_v4();
+    let user = caller(org);
+    let bytes = FIXTURE.as_bytes().to_vec();
+    let result = import_fixture(&bytes, org, owner);
+    let task = task_with_uid(&result.tasks, 7);
+    let project = store_with_source(
+        &service,
+        result,
+        "ms_project_xml",
+        "plan.xml",
+        &bytes,
+    )
+    .await;
+    let before_project = service.get_project(project.id).await.expect("project");
+    let before_task = service.get_task(task.id).await.expect("task");
+    let retained_before = service
+        .authorized_retained_source(project.id, org)
+        .await
+        .expect("retained source");
+    assert_eq!(retained_before.decode_bytes().expect("original"), bytes);
+    assert_eq!(retained_before.candidate_bytes().expect("candidate"), None);
+
+    let unknown_project = Uuid::new_v4();
+    let (status, body) = error_json(
+        rename_project_task_preserving_xml(
+            State(service.clone()),
+            Extension(user.clone()),
+            Path((unknown_project, task.id)),
+            Json(RenameTaskXmlRequest {
+                name: "Should not apply".to_string(),
+                base_revision: Some(1),
+            }),
+        )
+        .await
+        .expect_err("unknown project must be refused"),
+    );
+    assert_eq!(status, StatusCode::NOT_FOUND);
+    assert_eq!(body["error"], serde_json::json!("Project not found"));
+
+    let anonymous = AuthenticatedUser::new(Uuid::nil(), "anonymous".into());
+    let (status, body) = error_json(
+        rename_project_task_preserving_xml(
+            State(service.clone()),
+            Extension(anonymous),
+            Path((project.id, task.id)),
+            Json(RenameTaskXmlRequest {
+                name: "Should not apply".to_string(),
+                base_revision: Some(1),
+            }),
+        )
+        .await
+        .expect_err("nil user must be refused"),
+    );
+    assert_eq!(status, StatusCode::FORBIDDEN);
+    assert_eq!(body["error"], serde_json::json!("Forbidden"));
+
+    let intruder = caller(Uuid::new_v4());
+    let (status, body) = error_json(
+        rename_project_task_preserving_xml(
+            State(service.clone()),
+            Extension(intruder),
+            Path((project.id, task.id)),
+            Json(RenameTaskXmlRequest {
+                name: "Should not apply".to_string(),
+                base_revision: Some(1),
+            }),
+        )
+        .await
+        .expect_err("cross-tenant rename must be refused"),
+    );
+    assert_eq!(status, StatusCode::FORBIDDEN);
+    assert_eq!(body["error"], serde_json::json!("Forbidden"));
+
+    let after_project = service.get_project(project.id).await.expect("project");
+    let after_task = service.get_task(task.id).await.expect("task");
+    assert_eq!(after_project.revision, before_project.revision);
+    assert_eq!(after_project.name, before_project.name);
+    assert_eq!(after_task.name, before_task.name);
+    assert_eq!(after_task.name, "Survey");
+    let retained_after = service
+        .authorized_retained_source(project.id, org)
+        .await
+        .expect("retained source");
+    assert_eq!(retained_after.decode_bytes().expect("original"), bytes);
+    assert_eq!(retained_after.candidate_bytes().expect("candidate"), None);
+}
+
 #[test]
 fn capability_manifest_documents_byte_preserving_rename_and_preserved_download() {
     let caps = crate::export::mpp::capabilities_json();

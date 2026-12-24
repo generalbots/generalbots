@@ -95,6 +95,8 @@ fn project_planning_notes() -> Vec<String> {
             .to_string(),
         "Distinguish a new draft, a change to the active revision and a read-only question. Bind every follow-up to the exact draft_id and project_id; use project.planning.question (or a read-only question close such as \"quem esta sobrecarregado?\"/\"explain the delay\"/\"compare the revised deadline\") and keep the draft revision unchanged. If automation is disabled, the service is unavailable or the caller has viewer permissions, keep the brief and offer the manual Project form path; do not claim success. Intake must commit no Project rows, assignments or notifications."
             .to_string(),
+        "Never claim an edited Microsoft Project (.mpp) file was saved or suggest a native .mpp save while native MPP write is disabled. Say the editable internal plan is saved in Project and suggest a Project XML (.xml) copy (byte-preserving when available, otherwise a regenerated Project XML copy)."
+            .to_string(),
     ]
 }
 

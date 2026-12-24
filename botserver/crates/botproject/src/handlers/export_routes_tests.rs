@@ -178,6 +178,12 @@ async fn generated_exports_are_tenant_scoped_and_label_formats_honestly() {
     assert_eq!(caps["writer"]["verified"], serde_json::json!(false));
     assert_eq!(caps["export"]["original"]["download"], serde_json::json!(true));
     assert_eq!(caps["export"]["preserved"]["byte_preserving"], serde_json::json!(true));
+    let wording = caps["agent_wording"].as_str().expect("agent wording");
+    assert!(wording.contains("editable internal project plan"));
+    assert!(wording.contains("Native Microsoft Project (.mpp) write is disabled"));
+    assert!(wording.contains("no edited .mpp file was saved"));
+    assert!(wording.contains("Project XML (.xml) copy"));
+    assert!(wording.contains("regenerated Project XML copy"));
 
     let unknown = export_project(
         State(service.clone()),

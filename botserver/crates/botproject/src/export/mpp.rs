@@ -114,12 +114,31 @@ fn save_actions(project_id: Uuid) -> Vec<MppSaveAction> {
     ]
 }
 
+/// P08 — capability-driven wording for Project agent replies and export actions.
+/// Never claim an edited `.mpp` was saved while native write is unverified.
+pub fn export_action_wording_for(native_write_verified: bool) -> &'static str {
+    if native_write_verified {
+        "The editable internal project plan is saved in Project. Native Microsoft Project (.mpp) write is verified for this build; save a .mpp copy through the verified writer. Export a Project XML (.xml) copy or a regenerated Project XML copy when needed."
+    } else {
+        "The editable internal project plan is saved in Project. Native Microsoft Project (.mpp) write is disabled in this build, so no edited .mpp file was saved. Export a Project XML (.xml) copy; use the byte-preserving XML copy when available, otherwise export a regenerated Project XML copy."
+    }
+}
+
+/// Current-build wording derived from the verified native-writer capability.
+pub fn export_action_wording() -> String {
+    export_action_wording_for(
+        MPP_NATIVE_WRITE_VERIFIED && !MPP_SUPPORTED_WRITE_VERSIONS.is_empty(),
+    )
+    .to_string()
+}
+
 /// Capability manifest exposed to the UI and API clients. Read, native write
 /// and Project XML are separate entries, each tied to the tested build.
 pub fn capabilities_json() -> Value {
     let build = env!("CARGO_PKG_VERSION");
     json!({
         "build": build,
+        "agent_wording": export_action_wording(),
         "import": {
             "mpp": {
                 "format": "mpp",

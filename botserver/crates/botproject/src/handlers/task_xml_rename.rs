@@ -15,6 +15,9 @@ pub async fn rename_project_task_preserving_xml(
     Path((project_id, task_id)): Path<(Uuid, Uuid)>,
     Json(req): Json<RenameTaskXmlRequest>,
 ) -> Result<Json<TaskXmlRenameResult>, ApiError> {
+    if user.user_id.is_nil() {
+        return Err(forbidden());
+    }
     let project = require_project(&service, &user, project_id).await?;
     let task = require_task(&service, &user, task_id).await?;
     if task.project_id != project.id {
