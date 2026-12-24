@@ -117,7 +117,10 @@ fn monday_holiday_appears_as_nonworking_time() {
         if let Some(tuesday) = tuesday {
             assert!(tuesday.working);
         }
-        assert_eq!(geometry.rendered_days, 11);
+        assert_eq!(request.date_margin_days, 1);
+        assert_eq!(geometry.effective_start_day, -2);
+        assert_eq!(geometry.effective_end_day, 10);
+        assert_eq!(geometry.rendered_days, 13);
     }
 }
 
@@ -140,12 +143,13 @@ fn milestone_baseline_and_critical_styles_are_derived() {
         };
         assert_eq!(bar.width_css_px, 3.0 * 40.0);
         assert!(bar.critical);
-        assert_eq!(bar.x_css_px, (1.0 - (-1.0)) * 40.0);
+        assert_eq!(bar.x_css_px, (1.0 - (-2.0)) * 40.0);
         let baseline = match &design.baseline_bar {
             Some(baseline) => baseline,
             None => return,
         };
         assert_eq!(baseline.width_css_px, 3.0 * 40.0);
+        assert_eq!(baseline.x_css_px, (0.0 - (-2.0)) * 40.0);
         assert_eq!(baseline.fill, Color { r: 107, g: 114, b: 128, a: 255 });
         if let Some(bar) = &build.bar {
             assert!(!bar.critical);
@@ -193,8 +197,8 @@ fn accessible_labels_and_dependency_endpoints_are_emitted() {
     if let Some(fs) = fs {
         assert_eq!(fs.predecessor_uid, 1);
         assert_eq!(fs.successor_uid, 2);
-        assert_eq!(fs.from_x_css_px, (4.0 - (-1.0)) * 40.0);
-        assert_eq!(fs.to_x_css_px, (4.0 - (-1.0)) * 40.0);
+        assert_eq!(fs.from_x_css_px, (4.0 - (-2.0)) * 40.0);
+        assert_eq!(fs.to_x_css_px, (4.0 - (-2.0)) * 40.0);
         assert_eq!(fs.lag_days, 1);
         let design_y = geometry.rows.iter().find(|row| row.uid == 1).map(|row| row.top_css_px + row.height_css_px / 2.0);
         assert_eq!(Some(fs.from_y_css_px), design_y);
@@ -205,8 +209,8 @@ fn accessible_labels_and_dependency_endpoints_are_emitted() {
         .find(|endpoint| endpoint.code == "SS");
     assert!(ss.is_some());
     if let Some(ss) = ss {
-        assert_eq!(ss.from_x_css_px, (4.0 - (-1.0)) * 40.0);
-        assert_eq!(ss.to_x_css_px, (7.0 - (-1.0)) * 40.0);
+        assert_eq!(ss.from_x_css_px, (4.0 - (-2.0)) * 40.0);
+        assert_eq!(ss.to_x_css_px, (7.0 - (-2.0)) * 40.0);
     }
 }
 

@@ -31,7 +31,8 @@ fn named_lengths_expose_unit_and_value_without_hidden_rounding() {
     let emu = Length::from_emu(127_000).map(|l| l.value());
     assert_eq!(emu, Ok(127_000.0));
     let points = Length::from_points(10.0).and_then(|l| l.to_css_px());
-    assert_eq!(points, Ok(13.333_333_333_333_334));
+    // IEEE-754 result of 10.0 * (4.0 / 3.0), one ulp below 40.0 / 3.0.
+    assert_eq!(points, Ok(13.333_333_333_333_332));
     let half = css_px_to_points(0.75);
     assert_eq!(half, Ok(0.5625));
 }
