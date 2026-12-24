@@ -76,6 +76,42 @@ async fn opted_in_test_tenant_story_patch_is_allowed() -> Result<(), String> {
 }
 
 #[tokio::test]
+async fn feature_switch_off_refuses_story_patch_without_writes() -> Result<(), String> {
+    let drive = Arc::new(MemoryDrive::default());
+    let package = story_package()?;
+    let initial_html = convert_docx_to_html(&package)?;
+    let doc_id = "release-feature-off";
+    seed_story_document(&drive, doc_id, &package, &initial_html, 4);
+    let before = drive.snapshot();
+    let policy = ResolvedRolloutPolicy::from_pairs(vec![
+        (FEATURE.to_string(), "false".to_string()),
+        (OPT_IN.to_string(), "1".to_string()),
+        (OPT_IN_TENANTS_ENV.to_string(), BUCKET.to_string()),
+    ]);
+    let state = state_with_story_store_and_rollout(Arc::clone(&drive), policy);
+
+    let (status, Json(body)) = handle_patch_docx_story(
+        State(Arc::clone(&state)),
+        user(ALICE),
+        Json(request(
+            doc_id,
+            "word/document.xml",
+            "BODY_B",
+            "Second disabled-feature edit",
+        )),
+    )
+    .await
+    .expect_err("disabled feature switch must refuse the new writer");
+    assert_eq!(status, StatusCode::FORBIDDEN);
+    assert_eq!(body["code"], "office_release_feature_disabled");
+    assert_eq!(body["fallback_allowed"], false);
+    assert_eq!(body["legacy_route_available"], true);
+    assert_eq!(body["legacy_route"], "/api/docs/save");
+    assert_eq!(drive.snapshot(), before, "disabled feature must not write any object");
+    Ok(())
+}
+
+#[tokio::test]
 async fn story_patch_refuses_non_opted_in_tenant_without_writes() -> Result<(), String> {
     let drive = Arc::new(MemoryDrive::default());
     let package = story_package()?;

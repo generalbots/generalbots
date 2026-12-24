@@ -2412,6 +2412,7 @@ jobs:
         run: |
           cargo test --locked -p botdocs --lib office_bridge::tests
           cargo test --locked -p botdocs --lib docx_patch::story_tests
+          cargo test --locked -p botdocs --lib handlers_api::docx_story::release_gate_tests
           cargo test --locked -p botdocs --lib handlers_api::docx_story::router_tests
           cargo test --locked -p botdocs --lib handlers_api::docx_story::roundtrip_tests
           cargo test --locked -p botdocs --lib handlers_api::docx_story_map::multi_story_router_tests
@@ -2572,6 +2573,8 @@ jobs:
           cache-scope: office-fidelity
       - name: Office fidelity integration contract
         run: cargo test --locked -p bottest --test office_fidelity
+      - name: Q05 release gate and rollout unit proofs (#4721)
+        run: cargo test --locked -p botsecurity-core --lib office_release
       - name: Q04 adapter offline source contract
         run: cargo test --locked -p bottest --test office_q04_adapter_test
       - name: Office fidelity certifier self-test

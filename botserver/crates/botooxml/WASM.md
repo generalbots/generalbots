@@ -82,6 +82,8 @@ imports, and exercises the real exported ABI:
   normalized response
   `GBR1|id=07...07|seq=1|rev=1|outcome=applied:true|save=not-saved|focus=9:0-5:false|text=46696e616c`,
   including output-capacity refusal and deterministic repeat after reset.
+- an out-of-bounds edit range is refused with `rejected:invalid-text-range`
+  and leaves text, revision and `save=not-saved` unchanged.
 
 The script honors `CARGO_TARGET_DIR` when no explicit artifact path is passed;
 CI passes the artifact path explicitly.
@@ -103,7 +105,8 @@ browser `WebAssembly` and `Worker` implementations to check:
 - `gb_display_list_digest` yields the same pinned magic, FNV-1a64 digest,
   coordinates and byte-for-byte repeatability as the native/Node fixture;
 - direct `gb_process` matches the pinned normalized native parity response
-  and reports `save=not-saved`;
+  and reports `save=not-saved`; the real Worker also refuses an out-of-bounds
+  byte range without mutating state or reporting a save;
 - a real classic Worker (`office-botooxml-worker.js`) fetches and initializes
   `botooxml.wasm`, and its response through `office-botooxml-worker-transport.js`
   matches the same parity fixture;

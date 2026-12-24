@@ -286,4 +286,13 @@ fn shipped_rust_gate_and_product_endpoint_wiring_exist() {
             .contains("botsecurity_core::office_release_gates::capabilities_json()"),
         "/api/product reads the shared release matrix instead of duplicating it"
     );
+    let workflow = read(".github/workflows/ci.yml");
+    assert!(
+        workflow.contains("cargo test --locked -p botsecurity-core --lib office_release"),
+        "CI must execute the Q05 release gate and rollout unit tests"
+    );
+    assert!(
+        workflow.contains("handlers_api::docx_story::release_gate_tests"),
+        "CI must execute the Q05 Docs story-patch release-gate tests"
+    );
 }
