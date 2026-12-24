@@ -40,16 +40,20 @@ const FIXTURE: &str = r#"<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
   </Assignments>
 </Project>"#;
 
-fn import_fixture() -> ImportResult {
+fn import_xml(xml: &str) -> ImportResult {
     ProjectImportService::new()
         .import(
-            FIXTURE.as_bytes(),
+            xml.as_bytes(),
             ImportOptions {
                 format: ImportFormat::MsProjectXml,
                 ..ImportOptions::default()
             },
         )
         .expect("fixture imports")
+}
+
+fn import_fixture() -> ImportResult {
+    import_xml(FIXTURE)
 }
 
 fn export(
@@ -391,7 +395,7 @@ fn known_baseline_slots_round_trip_units_and_actuals_while_unknown_units_refuse(
     assert!(exported.contains("<ActualWork>PT2H30M</ActualWork>"));
     assert!(exported.contains("<ActualWork>PT1H30M</ActualWork>"));
 
-    let reopened = import(&exported);
+    let reopened = import_xml(&exported);
     assert_eq!(reopened.project.baselines.len(), 2);
     for (expected_slot, expected_actual) in [(0_u8, 2.5_f32), (1_u8, 1.5_f32)] {
         let slot = reopened
