@@ -43,6 +43,9 @@ pub(super) fn original_info_response(
                 serde_json::json!({
                     "available": false,
                     "reason": "retained_source_corrupt",
+                    "preserved_available": false,
+                    "preserved_download_format": "preserved",
+                    "regenerated_fallback_format": "xml",
                     "message": "The retained original source failed integrity verification and will not be served; export the regenerated Project XML copy instead."
                 })
             }
@@ -50,6 +53,9 @@ pub(super) fn original_info_response(
         None => serde_json::json!({
             "available": false,
             "reason": "original_source_not_retained",
+            "preserved_available": false,
+            "preserved_download_format": "preserved",
+            "regenerated_fallback_format": "xml",
             "message": "The original uploaded source bytes were not retained for this project; export the regenerated Project XML copy instead."
         }),
     };
