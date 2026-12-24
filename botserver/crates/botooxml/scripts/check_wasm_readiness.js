@@ -847,6 +847,7 @@ function checkCiWorkflow() {
     "cargo check --locked -p botooxml --target wasm32-unknown-unknown --no-default-features --lib",
     "cargo build --locked -p botooxml --target wasm32-unknown-unknown --no-default-features --lib --release",
     "node botserver/crates/botooxml/scripts/wasm_runtime_smoke.js target/wasm32-unknown-unknown/release/botooxml.wasm",
+    "cargo test --locked -p botooxml --lib bridge",
     "node botui/ui/suite/tests/issue_4711_botooxml_bridge_offline.js",
     "node botui/ui/suite/tests/issue_4711_botooxml_worker_offline.js",
     "node botui/ui/suite/tests/issue_4711_botooxml_reset_offline.js",
@@ -862,9 +863,39 @@ function checkCiWorkflow() {
     "wasm_runtime_smoke.js",
     "wasm_browser_smoke.js",
     "wasm_browser_smoke_page.js",
+    "wasm_app_shell_smoke_page.js",
   ]) {
     if (!isFile(path.join(CRATE, "scripts", script))) {
       fail(`missing WASM runtime proof script ${script}`);
+    }
+  }
+  const docsHtml = path.join(ROOT, "botui", "ui", "suite", "docs", "docs.html");
+  let docsSource;
+  try {
+    docsSource = fs.readFileSync(docsHtml, "utf8");
+  } catch (error) {
+    fail(`cannot read Docs shell ${docsHtml}: ${error}`);
+  }
+  for (const required of [
+    "office-botooxml-bridge-codec.js",
+    "office-botooxml-bridge.js",
+    "office-botooxml-worker-transport.js",
+    "office-botooxml-docs-host.js",
+  ]) {
+    if (!docsSource.includes(required)) {
+      fail(`Docs shell is missing botooxml host asset ${required}`);
+    }
+  }
+  const hostJs = path.join(ROOT, "botui", "ui", "suite", "js", "office-botooxml-docs-host.js");
+  let hostSource;
+  try {
+    hostSource = fs.readFileSync(hostJs, "utf8");
+  } catch (error) {
+    fail(`cannot read Docs botooxml host ${hostJs}: ${error}`);
+  }
+  for (const required of ["GB_BOTOOXML_WASM_URL", "gb-botooxml-wasm-url", "worker-unavailable"]) {
+    if (!hostSource.includes(required)) {
+      fail(`Docs botooxml host is missing feature-detect/fail-closed token ${required}`);
     }
   }
   if (block.includes("continue-on-error: true")) {
@@ -883,7 +914,7 @@ function main() {
   console.log(`- locked package candidates from botooxml (pure Rust only): ${graph.join(", ")}`);
   console.log("- root lib exports: normal modules ungated; only wasm module is cfg-gated");
   console.log(`- wasm cfg item gates: ${wasmCfgCount}; ABI exports: ${wasmExports.join(", ")}`);
-  console.log("- CI workflow: botooxml-wasm installs wasm32-unknown-unknown, checks and builds the release cdylib, runs the offline bridge/worker tests and the Node plus headless-Chrome Worker runtime smoke proofs");
+  console.log("- CI workflow: botooxml-wasm installs wasm32-unknown-unknown, checks and builds the release cdylib, runs native bridge + offline bridge/worker tests and the Node plus headless-Chrome Worker and real Docs app-shell smoke proofs");
   console.log("- unsafe/native linkage confined to gated src/wasm.rs; no host-only std APIs");
   console.log("- all crate .rs files are <= 450 lines");
   return 0;

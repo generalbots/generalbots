@@ -1,19 +1,32 @@
 #!/usr/bin/env node
 "use strict";
-
 // Real headless-browser Worker proof for the built botooxml WASM module
 // (R07 #4711). Serves only the built artifact, the existing bridge/worker JS
 // and the smoke page on loopback, drives an already-started Chrome over CDP
 // (same google-chrome --headless=new pattern as CI app smoke) and reports the
 // page assertions. No npm packages and no fake WebAssembly are used.
 
-const { readFileSync } = require("node:fs");
+const { readFileSync, statSync } = require("node:fs");
 const { createServer } = require("node:http");
 const path = require("node:path");
 
 const SCRIPT_DIR = __dirname;
 const REPO_ROOT = path.resolve(SCRIPT_DIR, "../../../..");
 const JS_DIR = path.join(REPO_ROOT, "botui", "ui", "suite", "js");
+const SUITE_DIR = path.join(REPO_ROOT, "botui", "ui", "suite");
+const MIME = {
+  ".html": "text/html; charset=utf-8",
+  ".js": "text/javascript; charset=utf-8",
+  ".css": "text/css; charset=utf-8",
+  ".json": "application/json; charset=utf-8",
+  ".svg": "image/svg+xml",
+  ".wasm": "application/wasm",
+  ".ico": "image/x-icon",
+  ".png": "image/png",
+  ".woff": "font/woff",
+  ".woff2": "font/woff2",
+  ".ttf": "font/ttf",
+};
 
 function fail(message) {
   throw new Error(message);
@@ -79,17 +92,75 @@ function buildRoutes(wasmPath) {
       body: readAsset(path.join(JS_DIR, name)),
     });
   }
+  const shellDoc = {
+    id: "doc-shell", title: "Shell Document",
+    content: "<p>Draft</p>", version: 1,
+  };
+  const shellFragment = [
+    "<div class=\"docs-pages\" data-pages=\"1\">",
+    "<article class=\"docs-doc-view\" contenteditable=\"true\" spellcheck=\"true\" ",
+    "data-doc-id=\"doc-shell\" data-page-h=\"1123\" ",
+    "style=\"width:794px;min-height:1123px;padding:96px;\"><p>Draft</p></article></div>",
+  ].join("");
+  const json = (value) => ({
+    type: "application/json; charset=utf-8",
+    body: Buffer.from(JSON.stringify(value)),
+  });
+  const html = (value) => ({
+    type: "text/html; charset=utf-8",
+    body: Buffer.from(value),
+  });
+  const saved = {
+    success: true, id: shellDoc.id, version: 2, previous_version: 1,
+    title: shellDoc.title, fidelity: "preserved",
+  };
+  routes.set("/api/auth", json({
+    is_authenticated: true, user_id: "r07-shell", bot_name: "default",
+  }));
+  routes.set("/api/docs/list", json([{ id: shellDoc.id, title: shellDoc.title }]));
+  routes.set("/api/docs/load", json(shellDoc));
+  routes.set("/api/docs/new", json(shellDoc));
+  routes.set("/api/docs/save", json(saved));
+  routes.set("/api/docs/autosave", json(saved));
+  routes.set("/suite/docs/fragments/view", html(shellFragment));
+  routes.set("/suite/docs/fragments/doc-list", html(
+    `<button type="button" class="dc-file-row" data-doc-id="${shellDoc.id}">${shellDoc.title}</button>`
+  ));
   return routes;
+}
+
+function suiteRoute(pathname) {
+  let relative;
+  try {
+    relative = decodeURIComponent(pathname.slice("/suite/".length));
+  } catch (_) {
+    return null;
+  }
+  const file = path.resolve(SUITE_DIR, relative);
+  if (!file.startsWith(SUITE_DIR + path.sep)) return null;
+  try {
+    if (!statSync(file).isFile()) return null;
+  } catch (_) {
+    return null;
+  }
+  return {
+    type: MIME[path.extname(file).toLowerCase()] || "application/octet-stream",
+    body: readAsset(file),
+  };
 }
 
 function startServer(routes) {
   const server = createServer((request, response) => {
-    if (request.method !== "GET" && request.method !== "HEAD") {
+    if (request.method !== "GET" && request.method !== "HEAD" &&
+        request.method !== "POST") {
       response.writeHead(405, { "content-type": "text/plain; charset=utf-8" });
       response.end("method not allowed");
       return;
     }
-    const route = routes.get((request.url || "/").split("?")[0]);
+    if (request.method === "POST") request.resume();
+    const pathname = (request.url || "/").split("?")[0];
+    let route = routes.get(pathname);
+    if (!route && pathname.startsWith("/suite/")) route = suiteRoute(pathname);
     if (!route) {
       response.writeHead(404, { "content-type": "text/plain; charset=utf-8" });
       response.end("not found");
@@ -240,55 +311,98 @@ function connectCdp(wsUrl, timeoutMs = 90000) {
   });
 }
 
+async function openPage(cdpUrl, url, preload) {
+  const target = await cdpJson(`${cdpUrl}/json/new?about:blank`, "PUT");
+  if (!target.webSocketDebuggerUrl || !target.id) {
+    fail("CDP did not return a tab websocket URL/id");
+  }
+  const cdp = await connectCdp(target.webSocketDebuggerUrl);
+  try {
+    await cdp.send("Runtime.enable");
+    await cdp.send("Page.enable");
+    if (preload) {
+      await cdp.send("Page.addScriptToEvaluateOnNewDocument", { source: preload });
+    }
+    const loaded = cdp.waitForEvent("Page.loadEventFired", 60000);
+    await cdp.send("Page.navigate", { url });
+    await loaded;
+    return { targetId: target.id, cdp };
+  } catch (error) {
+    cdp.close();
+    try { await fetch(`${cdpUrl}/json/close/${encodeURIComponent(target.id)}`); } catch (_) {}
+    throw error;
+  }
+}
+
+async function closePage(cdpUrl, page) {
+  if (!page) return;
+  page.cdp.close();
+  try {
+    await fetch(`${cdpUrl}/json/close/${encodeURIComponent(page.targetId)}`);
+  } catch (_) {}
+}
+
+async function takeProof(page, expression, label) {
+  const evaluated = await page.cdp.send("Runtime.evaluate", {
+    expression, awaitPromise: true, returnByValue: true,
+  });
+  if (evaluated.exceptionDetails) {
+    const detail = evaluated.exceptionDetails.exception &&
+      evaluated.exceptionDetails.exception.description
+      ? evaluated.exceptionDetails.exception.description : evaluated.exceptionDetails.text;
+    fail(`${label} evaluation failed: ${detail}`);
+  }
+  const result = evaluated.result && evaluated.result.value;
+  if (!result || result.status !== "pass" || !Array.isArray(result.checks)) {
+    const message = result && result.error ? result.error : JSON.stringify(result);
+    fail(`${label} failed: ${message}`);
+  }
+  if (page.cdp.exceptions.length > 0) {
+    fail(`${label} reported ${page.cdp.exceptions.length} uncaught exception(s)`);
+  }
+  console.log(`${label}: OK (${result.checks.length} checks)`);
+  for (const message of result.checks) console.log(`  [PASS] ${message}`);
+  return result;
+}
+
 async function main() {
   const wasmPath = resolveWasmPath();
   const cdpUrl = resolveCdpUrl();
   const routes = buildRoutes(wasmPath);
   const { server, port } = await startServer(routes);
-  let targetId = null;
-  let cdp = null;
+  const shellScript = readAsset(path.join(SCRIPT_DIR, "wasm_app_shell_smoke_page.js"))
+    .toString("utf8");
+  let page = null;
   try {
-    const targetUrl = `http://127.0.0.1:${port}/smoke.html`;
-    const target = await cdpJson(`${cdpUrl}/json/new?about:blank`, "PUT");
-    targetId = target.id;
-    if (!target.webSocketDebuggerUrl || !targetId) {
-      fail("CDP did not return a tab websocket URL/id");
-    }
-    cdp = await connectCdp(target.webSocketDebuggerUrl);
-    await cdp.send("Runtime.enable");
-    await cdp.send("Page.enable");
-    const loaded = cdp.waitForEvent("Page.loadEventFired", 30000);
-    await cdp.send("Page.navigate", { url: targetUrl });
-    await loaded;
-    const evaluated = await cdp.send("Runtime.evaluate", {
-      expression: "window.__R07_BROWSER_SMOKE__ || Promise.reject(new Error(\"browser smoke page did not start\"))",
-      awaitPromise: true,
-      returnByValue: true,
-    });
-    if (evaluated.exceptionDetails) {
-      const detail = evaluated.exceptionDetails.exception &&
-        evaluated.exceptionDetails.exception.description
-        ? evaluated.exceptionDetails.exception.description
-        : evaluated.exceptionDetails.text;
-      fail(`browser smoke evaluation failed: ${detail}`);
-    }
-    const result = evaluated.result && evaluated.result.value;
-    if (!result || result.status !== "pass" || !Array.isArray(result.checks)) {
-      const message = result && result.error ? result.error : JSON.stringify(result);
-      fail(`browser smoke failed: ${message}`);
-    }
-    if (cdp.exceptions.length > 0) {
-      fail(`browser reported ${cdp.exceptions.length} uncaught exception(s)`);
-    }
-    console.log(`wasm-browser-smoke: OK (${result.checks.length} checks)`);
-    for (const message of result.checks) console.log(`  [PASS] ${message}`);
+    page = await openPage(cdpUrl, `http://127.0.0.1:${port}/smoke.html`);
+    await takeProof(page,
+      "window.__R07_BROWSER_SMOKE__ || Promise.reject(new Error(\"browser smoke page did not start\"))",
+      "wasm-browser-smoke");
+    await closePage(cdpUrl, page);
+    page = null;
+    const shellUrl = `http://127.0.0.1:${port}/suite/docs/docs.html?id=doc-shell`;
+    const readyPreload = [
+      'window.GB_BOTOOXML_WASM_URL = "/botooxml.wasm";',
+      'window.__R07_APP_SHELL_MODE__ = "ready";',
+      shellScript,
+    ].join("\n");
+    page = await openPage(cdpUrl, shellUrl, readyPreload);
+    await takeProof(page,
+      "window.__R07_APP_SHELL_SMOKE__ || Promise.reject(new Error(\"Docs app-shell smoke did not start\"))",
+      "wasm-app-shell-smoke");
+    await closePage(cdpUrl, page);
+    page = null;
+    const failedPreload = [
+      'window.GB_BOTOOXML_WASM_URL = "/missing-botooxml.wasm";',
+      'window.__R07_APP_SHELL_MODE__ = "failed";',
+      shellScript,
+    ].join("\n");
+    page = await openPage(cdpUrl, shellUrl, failedPreload);
+    await takeProof(page,
+      "window.__R07_APP_SHELL_SMOKE__ || Promise.reject(new Error(\"failed-WASM Docs app-shell smoke did not start\"))",
+      "wasm-app-shell-failed-wasm-smoke");
   } finally {
-    if (cdp) cdp.close();
-    if (targetId) {
-      try {
-        await fetch(`${cdpUrl}/json/close/${encodeURIComponent(targetId)}`);
-      } catch (_) {}
-    }
+    await closePage(cdpUrl, page);
     await new Promise((resolve) => server.close(() => resolve()));
   }
 }

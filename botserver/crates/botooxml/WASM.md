@@ -88,14 +88,15 @@ CI passes the artifact path explicitly.
 
 ## Headless-browser Web Worker smoke proof (runs in CI)
 
-`botserver/crates/botooxml/scripts/wasm_browser_smoke.js` serves only the
-built `botooxml.wasm`, the existing `botui/ui/suite/js/office-botooxml-*.js`
-host/worker modules and a smoke page on loopback, then drives an
-already-started Chrome/Chromium over the CDP endpoint (the same
+`botserver/crates/botooxml/scripts/wasm_browser_smoke.js` serves the built
+`botooxml.wasm`, the existing `botui/ui/suite/js/office-botooxml-*.js`
+host/worker modules, a smoke page and the repository's real Docs shell assets
+plus minimal mock `/api/docs/*` and fragment responses on loopback, then drives
+an already-started Chrome/Chromium over the CDP endpoint (the same
 `google-chrome --headless=new --remote-debugging-port=...` pattern used by the
 CI app-console smoke; no Playwright/Puppeteer/Selenium or npm dependency).
-The browser page (`wasm_browser_smoke_page.js`) uses the real browser
-`WebAssembly` and `Worker` implementations to check:
+The standalone browser page (`wasm_browser_smoke_page.js`) uses the real
+browser `WebAssembly` and `Worker` implementations to check:
 
 - the fetched artifact compiles and instantiates in the browser with no
   imports, the six bounded ABI exports and protocol version `1`;
@@ -113,13 +114,37 @@ The browser page (`wasm_browser_smoke_page.js`) uses the real browser
   in a real Worker and an unsupported/missing Worker host all fail closed
   without mutating text/revision/focus or reporting save success.
 
+The same harness then loads the actual `/suite/docs/docs.html` shell with its
+real editor modules and the injected `wasm_app_shell_smoke_page.js`:
+`docs.html` now loads the bridge/worker modules and a feature-detected
+`office-botooxml-docs-host.js`. The host stays inert unless
+`window.GB_BOTOOXML_WASM_URL` (or a `meta[name="gb-botooxml-wasm-url"]`) names
+a WASM artifact; the smoke test supplies the built artifact, waits for the real
+`#docs-content article[contenteditable]`, and verifies:
+
+- the Docs host captures real DOM selection and keyboard focus, IME
+  composition start/end, input/clipboard events and the article's
+  contenteditable/`aria-label` accessibility contract without preventing those
+  host events;
+- an edit through the real Worker uses the captured DOM host focus/IME echo,
+  returns `save=not-saved`, advances only the bridge shadow (not the editor DOM
+  or save status), replays duplicate envelopes and rejects a stale sequence;
+- a second Docs tab configured with a missing WASM URL fails closed with
+  `worker-unavailable`, refuses the bridge edit without changing DOM text or
+  save status, and keeps the real editor editable.
+
 `botui/ui/suite/tests/issue_4711_botooxml_bridge_offline.js`,
 `issue_4711_botooxml_worker_offline.js` and
 `issue_4711_botooxml_reset_offline.js` also run in the same CI job for codec,
 cancellation/reset timeout and fake-Worker edge coverage. Their fake harnesses
-are not real browser evidence; the headless-browser script is the browser
-Worker/runtime evidence, and neither replaces integrated app-shell UAT, a
-browser compatibility matrix or server-side revalidation of persisted saves.
+are not real browser evidence. The Docs harness uses controllable local mock
+endpoints, not the Rust botdocs server; it does not prove a browser edit ->
+real handler revalidation -> persisted save -> cold reopen loop. That native
+server evidence comes from the named `botooxml` bridge tests in the
+`botooxml-wasm` job and the named `botdocs` handler/story-patch/revalidation/
+cold-reopen tests in `workspace-tests`. A live loopback browser-to-Rust proof
+still needs a dedicated seeded fixture server and is a remaining caveat before
+#4711 closure.
 
 ## Exact CI commands for an authorized runner
 
@@ -139,11 +164,19 @@ node botserver/crates/botooxml/scripts/wasm_browser_smoke.js \
   target/wasm32-unknown-unknown/release/botooxml.wasm http://127.0.0.1:9223
 cargo check --locked -p botooxml --lib
 cargo test --locked -p botooxml --lib
+cargo test --locked -p botdocs --lib office_bridge::tests
+cargo test --locked -p botdocs --lib docx_patch::story_tests
+cargo test --locked -p botdocs --lib handlers_api::docx_story::router_tests
+cargo test --locked -p botdocs --lib handlers_api::docx_story::roundtrip_tests
+cargo test --locked -p botdocs --lib handlers_api::docx_story_map::multi_story_router_tests
 ```
 
 The wasm check proves lib-only compilation, the Node smoke proves the built
 cdylib ABI executes in a real WebAssembly runtime, and the headless-browser
-smoke proves the same artifact executes in a real browser Web Worker and host
-bridge path. None is integrated app-shell UAT or server persistence
-verification. Local `cargo`/`rustc` execution is unavailable in this lane; CI
-remains the compile and runtime-test authority.
+smoke proves the same artifact executes in a real browser Web Worker and in the
+real Docs shell's feature-detected host/DOM path. The native botooxml/botdocs
+tests prove server-side bridge revalidation, persisted story-patch saves and
+cold reopen at the handler/storage layer. None of these alone is a full live
+browser-to-server UAT or a browser compatibility matrix; local `cargo`/`rustc`
+execution remains unavailable in this lane, so CI remains the compile and
+runtime-test authority.

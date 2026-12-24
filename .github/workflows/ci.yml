@@ -16,7 +16,7 @@ name: CI
 #   product       always/preview/hidden classification and feature coverage
 #   readiness     one gate over every readiness check + the BotBook scoreboard (#2121)
 #   windows       Windows agent/VM adapter compile check
-#   wasm          botooxml wasm32-unknown-unknown build + Node/browser WASM smoke (#4711)
+#   wasm          botooxml wasm32-unknown-unknown build + Node/browser Worker + Docs shell WASM smoke (#4711)
 #
 # The `guard` job also runs the security-directive gates (IMP-07 rate limiting,
 # IMP-08 CSRF, IMP-09 headers, #2125 JWT) so a router cannot ship unguarded.
@@ -216,8 +216,9 @@ jobs:
   # subset. The crate depends only on flate2 pinned to the miniz_oxide backend
   # (no native zlib or wasm-bindgen), and src/wasm.rs is target-gated for
   # wasm32; this job installs the target, builds the cdylib, and runs the
-  # bounded C-ABI exports in Node and a real headless Chrome Web Worker, plus
-  # the offline bridge/worker host tests.
+  # bounded C-ABI exports in Node, a real headless Chrome Web Worker and the
+  # real Docs shell (with the offline bridge/worker host tests and native
+  # botooxml bridge tests).
   botooxml-wasm:
     name: botooxml WASM build and runtime smoke (#4711)
     if: ${{ github.server_url == 'https://github.com' }}
@@ -248,7 +249,9 @@ jobs:
         run: test -s target/wasm32-unknown-unknown/release/botooxml.wasm
       - name: Run botooxml WASM runtime smoke proof
         run: node botserver/crates/botooxml/scripts/wasm_runtime_smoke.js target/wasm32-unknown-unknown/release/botooxml.wasm
-      - name: Run botooxml real-browser Worker WASM smoke proof
+      - name: Run native botooxml bridge tests
+        run: cargo test --locked -p botooxml --lib bridge
+      - name: Run botooxml real-browser Worker and Docs app-shell smoke proof
         run: |
           set -euo pipefail
           google-chrome --headless=new --no-sandbox --disable-gpu \
@@ -2400,6 +2403,18 @@ jobs:
           cache-scope: workspace-tests
       - name: Unit tests (${{ matrix.crate }})
         run: cargo test -p ${{ matrix.crate }} --lib
+
+      # #4711 — named native evidence for the botdocs side of the botooxml
+      # bridge: server revalidation seam, oversized refusal, real story-patch
+      # Axum route, persisted save and cold reopen of the stored package.
+      - name: Native botdocs bridge revalidation and cold-reopen tests (#4711)
+        if: matrix.crate == 'botdocs'
+        run: |
+          cargo test --locked -p botdocs --lib office_bridge::tests
+          cargo test --locked -p botdocs --lib docx_patch::story_tests
+          cargo test --locked -p botdocs --lib handlers_api::docx_story::router_tests
+          cargo test --locked -p botdocs --lib handlers_api::docx_story::roundtrip_tests
+          cargo test --locked -p botdocs --lib handlers_api::docx_story_map::multi_story_router_tests
 
       - name: Project MPP reader compiled integration tests (#4267)
         if: matrix.crate == 'botproject'
