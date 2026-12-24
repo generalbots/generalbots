@@ -19,6 +19,9 @@ pub fn get_collab_channels() -> &'static CollaborationChannels {
 pub fn get_presence() -> &'static PresenceMap {
     PRESENCE.get_or_init(|| Arc::new(tokio::sync::RwLock::new(HashMap::new())))
 }
+pub fn get_presence_owners() -> &'static PresenceOwners {
+    PRESENCE_OWNERS.get_or_init(|| Arc::new(tokio::sync::RwLock::new(HashMap::new())))
+}
 pub fn get_typing() -> &'static TypingMap {
     TYPING.get_or_init(|| Arc::new(tokio::sync::RwLock::new(HashMap::new())))
 }
@@ -119,10 +122,20 @@ pub async fn handle_get_selections(
     let sels = selections.get(&doc_id).cloned().unwrap_or_else(Vec::new);
     Json(serde_json::json!({ "selections": sels })).into_response()
 }
-pub async fn handle_get_mentions(Path(user_id): Path<String>) -> impl IntoResponse {
+pub async fn handle_get_mentions(user: DocUser, Path(user_id): Path<String>) -> Response {
+    if user_id != user.id() {
+        return (
+            StatusCode::FORBIDDEN,
+            Json(serde_json::json!({
+                "error": "mentions_forbidden",
+                "code": "docs_mentions_forbidden",
+            })),
+        )
+            .into_response();
+    }
     let mentions = get_mentions().read().await;
     let user_mentions = mentions.get(&user_id).cloned().unwrap_or_else(Vec::new);
-    Json(serde_json::json!({ "mentions": user_mentions }))
+    Json(serde_json::json!({ "mentions": user_mentions })).into_response()
 }
 
 /// #2733 — why a document collaboration upgrade was refused.

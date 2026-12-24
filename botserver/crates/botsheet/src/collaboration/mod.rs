@@ -90,6 +90,11 @@ pub type PresenceMap = Arc<tokio::sync::RwLock<HashMap<String, Vec<UserPresence>
 
 static PRESENCE: std::sync::OnceLock<PresenceMap> = std::sync::OnceLock::new();
 
+/// Which socket generation owns each user's presence row in a sheet room.
+pub type PresenceOwners = Arc<tokio::sync::RwLock<HashMap<String, HashMap<String, u64>>>>;
+
+static PRESENCE_OWNERS: std::sync::OnceLock<PresenceOwners> = std::sync::OnceLock::new();
+
 pub type TypingMap = Arc<tokio::sync::RwLock<HashMap<String, Vec<TypingIndicator>>>>;
 
 static TYPING: std::sync::OnceLock<TypingMap> = std::sync::OnceLock::new();
@@ -153,6 +158,10 @@ pub fn get_collab_channels() -> &'static CollaborationChannels {
 
 pub fn get_presence() -> &'static PresenceMap {
     PRESENCE.get_or_init(|| Arc::new(tokio::sync::RwLock::new(HashMap::new())))
+}
+
+pub fn get_presence_owners() -> &'static PresenceOwners {
+    PRESENCE_OWNERS.get_or_init(|| Arc::new(tokio::sync::RwLock::new(HashMap::new())))
 }
 
 pub fn get_typing() -> &'static TypingMap {
@@ -328,10 +337,23 @@ pub async fn handle_get_selections(
     Ok(Json(serde_json::json!({ "selections": sels })))
 }
 
-pub async fn handle_get_mentions(Path(user_id): Path<String>) -> impl IntoResponse {
+pub async fn handle_get_mentions(
+    user: Option<Extension<SheetUser>>,
+    Path(user_id): Path<String>,
+) -> Result<Json<serde_json::Value>, SheetError> {
+    let caller = resolve_user_id(user.as_deref())?;
+    if caller != user_id {
+        return Err((
+            StatusCode::FORBIDDEN,
+            Json(serde_json::json!({
+                "error": "mentions_forbidden",
+                "code": "sheet_mentions_forbidden",
+            })),
+        ));
+    }
     let mentions = get_mentions().read().await;
     let user_mentions = mentions.get(&user_id).cloned().unwrap_or_else(Vec::new);
-    Json(serde_json::json!({ "mentions": user_mentions }))
+    Ok(Json(serde_json::json!({ "mentions": user_mentions })))
 }
 
 /// Broadcasts a REST-originated cell write with the `seq` it took from the

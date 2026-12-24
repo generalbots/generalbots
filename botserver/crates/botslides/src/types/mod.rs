@@ -125,6 +125,10 @@ pub struct SlideMessage {
     pub element_id: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub data: Option<serde_json::Value>,
+    /// Optional string payload for server-emitted control frames such as
+    /// `resync`, shared with the Docs/Sheets wire shape.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub content: Option<String>,
     /// The browser sends `Date.now()` (epoch millis); the server stamps the
     /// authoritative time anyway, so accept millis and default when absent.
     #[serde(default = "chrono::Utc::now", with = "chrono::serde::ts_milliseconds")]

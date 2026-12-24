@@ -11,9 +11,13 @@ use tower::ServiceExt;
 
 use super::get_collab_channels::retain_active_typing;
 use super::handle_docs_connection::{
-    adopt_frame_identity, clear_typing_for, touch_presence, upsert_presence,
+    adopt_frame_identity, clear_typing_for, next_presence_generation, register_presence_owner,
+    release_presence_owner, touch_presence, upsert_presence,
 };
-use super::{get_presence, handle_get_presence, TypingIndicator, UserPresence};
+use super::{
+    get_mentions, get_presence, handle_get_mentions, handle_get_presence, MentionNotification,
+    TypingIndicator, UserPresence,
+};
 use crate::auth::DocUser;
 use crate::handlers_api::docx_story::test_support::{state, MemoryDrive};
 use crate::types::CollabMessage;
@@ -75,6 +79,101 @@ async fn docs_presence_rest_requires_auth_and_isolates_documents() {
     let value: serde_json::Value = serde_json::from_slice(&body).expect("json");
     assert_eq!(value["users"][0]["user_id"], serde_json::json!("alice"));
     get_presence().write().await.remove(id);
+}
+
+#[test]
+fn stale_docs_socket_teardown_keeps_the_reconnected_presence_row() {
+    let mut presence: HashMap<String, Vec<UserPresence>> = HashMap::new();
+    let mut owners: HashMap<String, HashMap<String, u64>> = HashMap::new();
+    let old_generation = next_presence_generation();
+    register_presence_owner(
+        &mut presence,
+        &mut owners,
+        "doc-a",
+        "u1",
+        "Alice",
+        "#111",
+        Utc::now(),
+        old_generation,
+    );
+    let new_generation = next_presence_generation();
+    register_presence_owner(
+        &mut presence,
+        &mut owners,
+        "doc-a",
+        "u1",
+        "Alice 2",
+        "#222",
+        Utc::now(),
+        new_generation,
+    );
+    assert!(
+        !release_presence_owner(
+            &mut presence,
+            &mut owners,
+            "doc-a",
+            "u1",
+            old_generation
+        ),
+        "an old socket cannot release the newer generation"
+    );
+    let rows = presence.get("doc-a").expect("roster");
+    assert_eq!(rows.len(), 1);
+    assert_eq!(rows[0].user_name, "Alice 2");
+    assert!(release_presence_owner(
+        &mut presence,
+        &mut owners,
+        "doc-a",
+        "u1",
+        new_generation
+    ));
+    assert!(presence.get("doc-a").map_or(true, |rows| rows.is_empty()));
+    assert!(owners.get("doc-a").map_or(true, |room| room.is_empty()));
+}
+
+#[tokio::test]
+async fn docs_mentions_require_identity_and_scope_to_the_caller() {
+    let app = Router::new().route("/api/docs/mentions/:user_id", get(handle_get_mentions));
+    let mention = MentionNotification {
+        id: "m1".into(),
+        doc_id: "doc-a".into(),
+        from_user_id: "bob".into(),
+        from_user_name: "Bob".into(),
+        to_user_id: "alice".into(),
+        position: 2,
+        message: "@alice please review".into(),
+        created_at: Utc::now(),
+        read: false,
+    };
+    get_mentions().write().await.insert("alice".into(), vec![mention]);
+
+    let anonymous = app
+        .clone()
+        .oneshot(request("/api/docs/mentions/alice", None))
+        .await
+        .expect("anonymous");
+    assert_eq!(anonymous.status(), StatusCode::UNAUTHORIZED);
+    let foreign = app
+        .clone()
+        .oneshot(request(
+            "/api/docs/mentions/alice",
+            Some(DocUser::verified("bob", "bob@example.com").expect("bob")),
+        ))
+        .await
+        .expect("foreign");
+    assert_eq!(foreign.status(), StatusCode::FORBIDDEN);
+    let owner = app
+        .oneshot(request(
+            "/api/docs/mentions/alice",
+            Some(DocUser::verified("alice", "alice@example.com").expect("alice")),
+        ))
+        .await
+        .expect("owner");
+    assert_eq!(owner.status(), StatusCode::OK);
+    let body = to_bytes(owner.into_body(), usize::MAX).await.expect("body");
+    let value: serde_json::Value = serde_json::from_slice(&body).expect("json");
+    assert_eq!(value["mentions"][0]["id"], serde_json::json!("m1"));
+    get_mentions().write().await.remove("alice");
 }
 
 #[test]

@@ -27,6 +27,11 @@ pub type PresenceMap = Arc<tokio::sync::RwLock<HashMap<String, Vec<UserPresence>
 
 static PRESENCE: std::sync::OnceLock<PresenceMap> = std::sync::OnceLock::new();
 
+/// Which socket generation owns each user's presence row in a deck room.
+pub type PresenceOwners = Arc<tokio::sync::RwLock<HashMap<String, HashMap<String, u64>>>>;
+
+static PRESENCE_OWNERS: std::sync::OnceLock<PresenceOwners> = std::sync::OnceLock::new();
+
 pub type TypingMap = Arc<tokio::sync::RwLock<HashMap<String, Vec<TypingIndicator>>>>;
 
 static TYPING: std::sync::OnceLock<TypingMap> = std::sync::OnceLock::new();
@@ -120,6 +125,10 @@ pub fn get_slide_channels() -> &'static SlideChannels {
 
 pub fn get_presence() -> &'static PresenceMap {
     PRESENCE.get_or_init(|| Arc::new(tokio::sync::RwLock::new(HashMap::new())))
+}
+
+pub fn get_presence_owners() -> &'static PresenceOwners {
+    PRESENCE_OWNERS.get_or_init(|| Arc::new(tokio::sync::RwLock::new(HashMap::new())))
 }
 
 pub fn get_typing() -> &'static TypingMap {
@@ -234,13 +243,26 @@ pub async fn handle_get_selections<D: DriveOps + Send + Sync + 'static>(
     Json(serde_json::json!({ "selections": sels })).into_response()
 }
 
-pub async fn handle_get_mentions(Path(user_id): Path<String>) -> impl IntoResponse {
+pub async fn handle_get_mentions(
+    user: SlidesUser,
+    Path(user_id): Path<String>,
+) -> Response {
+    if user.owner_id() != user_id {
+        return (
+            StatusCode::FORBIDDEN,
+            Json(serde_json::json!({
+                "error": "mentions_forbidden",
+                "code": "slides_mentions_forbidden",
+            })),
+        )
+            .into_response();
+    }
     let mentions = get_mentions().read().await;
     let user_mentions = match mentions.get(&user_id) {
         Some(mentions) => mentions.clone(),
         None => Vec::new(),
     };
-    Json(serde_json::json!({ "mentions": user_mentions }))
+    Json(serde_json::json!({ "mentions": user_mentions })).into_response()
 }
 
 pub async fn handle_get_questions(Path(presentation_id): Path<String>) -> impl IntoResponse {
@@ -280,6 +302,7 @@ pub async fn broadcast_slide_change(
             slide_index,
             element_id: element_id.map(|s| s.to_string()),
             data,
+            content: None,
             timestamp: Utc::now(),
         };
         if let Err(e) = tx.send(msg) {
