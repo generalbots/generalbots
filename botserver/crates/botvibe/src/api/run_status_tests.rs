@@ -34,7 +34,7 @@ async fn register_created_run(
     harness.api.runs.write().await.insert(run.run_id, run.clone());
     harness
         .state
-        .active_runs()
+        .runs
         .write()
         .await
         .insert(run.run_id, run.clone());
@@ -180,7 +180,7 @@ async fn persisted_run_stays_readable_when_memory_map_is_empty() {
     harness.api.runs.write().await.remove(&run.run_id);
     harness
         .state
-        .active_runs()
+        .runs
         .write()
         .await
         .remove(&run.run_id);
