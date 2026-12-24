@@ -17,6 +17,10 @@ const DECISION_PATH: &str =
     "botserver/crates/botsecurity-core/src/office_release_gates_decision.rs";
 const TESTS_PATH: &str =
     "botserver/crates/botsecurity-core/src/office_release_gates_tests.rs";
+const ROLLOUT_PATH: &str =
+    "botserver/crates/botsecurity-core/src/office_release_rollout.rs";
+const ROLLOUT_TESTS_PATH: &str =
+    "botserver/crates/botsecurity-core/src/office_release_rollout_tests.rs";
 const LIB_PATH: &str = "botserver/crates/botsecurity-core/src/lib.rs";
 const PRODUCT_HANDLER_PATH: &str = "botserver/src/main_module/routes/product_handlers.rs";
 const FLAG_PREFIX: &str = "GB_OFFICE_RELEASE_";
@@ -201,12 +205,18 @@ fn shipped_rust_gate_and_product_endpoint_wiring_exist() {
     let decision = read(DECISION_PATH);
     let gate_source = format!("{module}\n{decision}");
     let tests = read(TESTS_PATH);
+    let rollout = read(ROLLOUT_PATH);
+    let rollout_tests = read(ROLLOUT_TESTS_PATH);
     let lib = read(LIB_PATH);
     let handler = read(PRODUCT_HANDLER_PATH);
 
     assert!(
         lib.contains("pub mod office_release_gates;"),
         "release gate module is exported from botsecurity-core"
+    );
+    assert!(
+        lib.contains("pub mod office_release_rollout;"),
+        "runtime rollout module is exported from botsecurity-core"
     );
     assert!(
         module.contains("mod decision;"),
@@ -223,8 +233,37 @@ fn shipped_rust_gate_and_product_endpoint_wiring_exist() {
         "OPT_IN_TENANTS_ENV",
         "pub fn capabilities_json()",
         "pub fn decide_by_names(",
+        "pub fn capabilities_json_with_rollout(",
+        "ResolvedRolloutPolicy::from_env()",
     ] {
         assert!(gate_source.contains(needle), "release gate source missing {needle:?}");
+    }
+    for needle in [
+        "pub struct ResolvedRolloutPolicy",
+        "pub fn from_pairs",
+        "pub fn from_env()",
+        "pub fn enforce_rust_write(",
+        "ROLLBACK_ENV",
+        "CONFIG_INVALID_CODE",
+        "ROLLBACK_CODE",
+        "SHADOW_READ_ONLY_CODE",
+        "MPP_NATIVE_WRITE_CODE",
+        "opted_in_tenant_count",
+        "shadow_read_only",
+        "live_proof",
+    ] {
+        assert!(rollout.contains(needle), "rollout module missing {needle:?}");
+    }
+    for marker in [
+        "malformed_boolean_config_fails_closed_without_leaking_raw_value",
+        "unknown_release_flags_fail_closed_but_legacy_route_stays_allowed",
+        "unknown_and_missing_tenants_are_refused_and_allowlist_is_redacted",
+        "rollback_switch_stops_new_rust_writes_immediately",
+        "shadow_mode_stays_read_only_and_writer_helper_refuses_writes",
+        "mpp_native_write_stays_disabled_under_rollback_and_bad_config",
+        "product_capabilities_expose_resolved_rollout_honestly",
+    ] {
+        assert!(rollout_tests.contains(marker), "rollout test missing {marker:?}");
     }
     for marker in [
         "matrix_covers_every_format_operation_pair_and_records_capability_metadata",

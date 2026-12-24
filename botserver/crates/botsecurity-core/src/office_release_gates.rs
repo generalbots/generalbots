@@ -282,10 +282,21 @@ pub fn policy() -> &'static ReleasePolicy {
 }
 
 /// Honest capability payload published in `/api/product` under
-/// `office_release_capabilities`. No runtime mutation is attempted here.
+/// `office_release_capabilities`, including the resolved runtime rollout
+/// policy from the process environment. No runtime mutation is attempted here.
 #[must_use]
 pub fn capabilities_json() -> Value {
-    serde_json::to_value(policy()).unwrap_or_else(|error| {
+    let rollout = crate::office_release_rollout::ResolvedRolloutPolicy::from_env();
+    capabilities_json_with_rollout(&rollout)
+}
+
+/// Deterministic variant used by tests and config-file callers that already
+/// resolved the rollout policy.
+#[must_use]
+pub fn capabilities_json_with_rollout(
+    rollout: &crate::office_release_rollout::ResolvedRolloutPolicy,
+) -> Value {
+    let mut value = serde_json::to_value(policy()).unwrap_or_else(|error| {
         log::error!("office release gate serialization failed: {error}");
         json!({
             "version": 0,
@@ -300,7 +311,11 @@ pub fn capabilities_json() -> Value {
             },
             "capabilities": []
         })
-    })
+    });
+    if let Some(object) = value.as_object_mut() {
+        object.insert("rollout".to_string(), rollout.to_json());
+    }
+    value
 }
 
 #[cfg(test)]
