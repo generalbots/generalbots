@@ -19,7 +19,8 @@ use botsheet_core::types::PassthroughWarning;
 use std::collections::{HashMap, HashSet};
 
 use super::xlsx_cell_cache::{
-    formula_cache_from_cell, formula_cache_matches, refresh_formula_cache,
+    formula_cache_from_cell, formula_cache_from_source, formula_cache_matches,
+    refresh_formula_cache,
 };
 use super::xlsx_cell_build::{
     build_cell, build_formula_cell, build_new_cell, desired_cell, qualified, Desired,
@@ -48,6 +49,8 @@ pub(crate) struct CellPatch {
     pub(crate) reemitted: usize,
     /// Coordinates whose source/cached result changed on this save.
     pub(crate) changed_cells: Vec<(u32, u32)>,
+    /// True when the model changed semantic content (not only missing caches).
+    pub(crate) semantic_edit: bool,
     /// Typed degradations for this part.
     pub(crate) warnings: Vec<PassthroughWarning>,
 }
@@ -98,6 +101,7 @@ pub(crate) fn patch_cells(
     let mut preserved = 0usize;
     let mut reemitted = 0usize;
     let mut changed_cells: Vec<(u32, u32)> = Vec::new();
+    let mut semantic_edit = false;
     let mut warnings: Vec<PassthroughWarning> = Vec::new();
     let mut edits: Vec<(usize, usize, String)> = Vec::new();
     let mut insertions: HashMap<u32, Vec<(u32, String)>> = HashMap::new();
@@ -123,6 +127,10 @@ pub(crate) fn patch_cells(
                     applied_rewrites.insert(reference.clone());
                     guards.check_rewrite(&reference, row, col)?;
                     validate_numeric_edit(&reference, desired.number(), cell)?;
+                    let semantic = match rewrite {
+                        SharedRewrite::Formula { changed, .. } => *changed,
+                        SharedRewrite::Normal => true,
+                    };
                     let replacement = match rewrite {
                         SharedRewrite::Formula {
                             body,
@@ -152,7 +160,10 @@ pub(crate) fn patch_cells(
                     };
                     edits.push((source.start, source.end, replacement));
                     reemitted += 1;
-                    changed_cells.push((row, col));
+                    if semantic {
+                        semantic_edit = true;
+                        changed_cells.push((row, col));
+                    }
                     continue;
                 }
                 if let Desired::Formula(body) = &desired {
@@ -170,6 +181,9 @@ pub(crate) fn patch_cells(
                             continue;
                         }
                         guards.check_rewrite(&reference, row, col)?;
+                        if formula_cache_from_source(source_raw).is_some() {
+                            semantic_edit = true;
+                        }
                         let replacement = refresh_formula_cache(source_raw, cache.as_ref());
                         edits.push((source.start, source.end, replacement));
                         reemitted += 1;
@@ -195,6 +209,7 @@ pub(crate) fn patch_cells(
                 );
                 edits.push((source.start, source.end, replacement));
                 reemitted += 1;
+                semantic_edit = true;
                 changed_cells.push((row, col));
             }
             None => {
@@ -211,6 +226,7 @@ pub(crate) fn patch_cells(
                 let built = build_new_cell(&prefix, &reference, &desired, shared);
                 insertions.entry(row).or_default().push((col, built));
                 reemitted += 1;
+                semantic_edit = true;
                 changed_cells.push((row, col));
             }
         }
@@ -256,6 +272,7 @@ pub(crate) fn patch_cells(
             preserved,
             reemitted,
             changed_cells,
+            semantic_edit,
             warnings,
         });
     }
@@ -301,6 +318,7 @@ pub(crate) fn patch_cells(
         preserved,
         reemitted,
         changed_cells,
+        semantic_edit,
         warnings,
     })
 }

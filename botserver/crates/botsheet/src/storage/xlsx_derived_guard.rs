@@ -123,13 +123,6 @@ pub(crate) fn refusal_for_changed_cells_with(
     }
 
     for cell in roots.iter().chain(reachable.iter()) {
-        if cycles.contains(cell) {
-            return Some(format!(
-                "cell {}{}! refusing to preserve a cache whose dependency closure reaches a cycle",
-                label(&cell.0),
-                a1(cell.1, cell.2)
-            ));
-        }
         if let Some(formula) = formulas.get(cell) {
             if has_external_workbook_ref(formula) {
                 return Some(format!(
@@ -155,6 +148,13 @@ pub(crate) fn refusal_for_changed_cells_with(
             if let Some(reason) = array_member_refusal(cell, worksheets, raw_arrays, is_root) {
                 return Some(reason);
             }
+        }
+        if cycles.contains(cell) {
+            return Some(format!(
+                "cell {}{}! refusing to preserve a cache whose dependency closure reaches a cycle",
+                label(&cell.0),
+                a1(cell.1, cell.2)
+            ));
         }
     }
     None
@@ -198,7 +198,7 @@ fn derived_formula_refusal(
     if let Some(table_ref) = refs.tables.first() {
         let target = table_ref
             .as_deref()
-            .map(|name| format!("'{name}' "))
+            .map(|name| format!(" '{name}'"))
             .unwrap_or_default();
         let detail = match context.resolve_table(
             table_ref.as_deref(),
@@ -207,14 +207,14 @@ fn derived_formula_refusal(
             cell.2,
         ) {
             TableResolution::Range(_) => {
-                "uses a structured table reference that the local formula engine cannot recalculate"
+                "that the local formula engine cannot recalculate"
             }
             TableResolution::Untraceable => {
-                "uses a structured table reference whose table range cannot be traced offline"
+                "whose table range cannot be traced offline"
             }
         };
         return Some(format!(
-            "{location} {target}{detail}; refusing to preserve a stale cache"
+            "{location} uses a structured table reference{target} {detail}; refusing to preserve a stale cache"
         ));
     }
     if let Some(function) = &refs.dynamic_function {
