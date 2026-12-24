@@ -46,6 +46,8 @@ pub mod xlsx_comments;
 pub mod xlsx_external_links;
 pub mod xlsx_formula;
 pub mod xlsx_pivot_refresh;
+#[cfg(all(test, feature = "xlsx"))]
+mod xlsx_pivot_refresh_tests;
 #[cfg(test)]
 mod xlsx_dirty_patch_tests;
 #[cfg(test)]

@@ -2541,7 +2541,7 @@ jobs:
         run: |
           set -euo pipefail
           cargo test --locked --quiet --manifest-path scripts/botcheck/Cargo.toml \
-            --no-default-features --features tools --test office
+            --no-default-features --features tools,runner --test office
       - name: Q02 hostile and oversized bounded-reader memory proof (#4719)
         run: |
           set -euo pipefail
