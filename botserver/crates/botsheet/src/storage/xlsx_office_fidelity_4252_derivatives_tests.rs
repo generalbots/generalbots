@@ -18,24 +18,23 @@ fn manual_calculation_and_zero_denominator_derivatives_reconcile() {
     let mut manual_sheet = import(&manual);
     apply_k2_correction(&mut manual_sheet, 34145.0);
     assert_no_errors(&manual_sheet);
-    let manual_saved = save(&manual_sheet);
-    let manual_saved_parts = read_entries(&manual_saved).expect("manual saved");
+    let error = crate::storage::produce_xlsx(&manual_sheet)
+        .err()
+        .expect("manual mode must refuse recalculated dependent caches");
+    assert!(error.contains("manual calculation"), "{error}");
+    assert!(
+        error.contains("refusing to preserve"),
+        "refusal must be explicit: {error}"
+    );
     assert_eq!(
-        part_text(&manual_saved_parts, "xl/workbook.xml"),
+        manual_sheet.source_bytes.as_deref(),
+        Some(manual.as_slice()),
+        "refused manual save leaves the source package untouched"
+    );
+    assert_eq!(
+        part_text(&read_entries(&manual).expect("manual source"), "xl/workbook.xml"),
         manual_workbook,
         "manual calculation mode stays intact"
-    );
-    assert!(cell_xml(
-        &part_text(&manual_saved_parts, "xl/worksheets/sheet3.xml"),
-        "B5"
-    )
-    .contains("<v>193312</v>"));
-    let manual_reopen = import(&manual_saved);
-    assert_no_errors(&manual_reopen);
-    close(
-        number(&manual_reopen, "Pivot Mensal", "B5"),
-        193312.0,
-        "manual derivative B5",
     );
 
     let mut zero_parts = read_entries(&original).expect("zero denominator package");

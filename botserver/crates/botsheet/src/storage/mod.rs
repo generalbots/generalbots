@@ -16,6 +16,12 @@ pub mod format_codes;
 pub mod import;
 pub mod import_binary;
 pub mod import_ods;
+#[cfg(all(test, feature = "xlsx"))]
+mod xlsx_acceptance_fixture;
+#[cfg(all(test, feature = "xlsx"))]
+mod xlsx_acceptance_gap_tests;
+#[cfg(all(test, feature = "xlsx"))]
+mod xlsx_derived_chart_acceptance_tests;
 mod xlsx_calc_guard;
 mod xlsx_cell_build;
 mod xlsx_cell_cache;

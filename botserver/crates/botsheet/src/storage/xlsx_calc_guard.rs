@@ -4,8 +4,13 @@
 //! dependency closure of every changed cell. A closure that reaches a cycle, a
 //! missing sheet or an external workbook reference cannot be verified offline:
 //! the save is refused instead of writing a plausible stale value. No network
-//! fetch is ever attempted. Manual calculation mode keeps the existing Excel
-//! contract (the authored cache is written and the workbook keeps its flag).
+//! fetch is ever attempted.
+//!
+//! Manual calculation mode (`calcMode="manual"`) follows the same fail-closed
+//! rule for caches: an independent literal edit that leaves authored formula
+//! caches untouched keeps the manual flag and succeeds, while any formula edit
+//! or recalculated formula/chart cache write is refused before package bytes
+//! are produced because Excel would not recalculate those caches automatically.
 
 use std::collections::{HashMap, HashSet, VecDeque};
 
