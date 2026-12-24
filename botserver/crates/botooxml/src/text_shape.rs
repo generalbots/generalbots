@@ -170,12 +170,10 @@ pub fn shape_text(
     let mut logical = Vec::new();
     let mut grapheme_index = 0usize;
     while grapheme_index < graphemes.len() {
-        let grapheme = match graphemes.get(grapheme_index) {
-            Some(grapheme) => *grapheme,
+        let (start, end) = match graphemes.get(grapheme_index) {
+            Some(grapheme) => (grapheme.start_byte, grapheme.end_byte),
             None => break,
         };
-        let start = grapheme.start_byte;
-        let end = grapheme.end_byte;
         let slice = text.get(start..end).unwrap_or("");
         let first = slice.chars().next().unwrap_or(' ');
         if first.is_ascii() {

@@ -227,7 +227,7 @@ fn validate_scale(scale: Option<ScaleMetadata>, label: &'static str) -> Result<(
     Ok(())
 }
 
-fn check_finite(value: f64, label: &'static str) -> Result<(), DisplayListError> {
+pub(super) fn check_finite(value: f64, label: &'static str) -> Result<(), DisplayListError> {
     if !value.is_finite() {
         return Err(DisplayListError::NonFinite(label));
     }

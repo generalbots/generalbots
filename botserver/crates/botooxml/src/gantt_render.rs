@@ -48,7 +48,7 @@ pub fn render_gantt(
     let effective_start_day = request.visible_start_day - request.date_margin_days;
     let effective_end_day = request.visible_end_day + request.date_margin_days;
     let px_per_day = request.zoom.px_per_day();
-    let mut working_bands = Vec::new();
+    let mut working_bands: Vec<WorkingBand> = Vec::new();
     let mut day = effective_start_day;
     while day <= effective_end_day {
         let working = schedule.calendar.is_working_day(day);

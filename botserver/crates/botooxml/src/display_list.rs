@@ -12,6 +12,8 @@ use std::fmt;
 use crate::text::TextDirection;
 use crate::units::{require_scale, ScaleMetadata, UnitError};
 
+use self::validate::check_finite;
+
 pub const DISPLAY_LIST_VERSION: u32 = 1;
 pub const MAX_COORD_CSS_PX: f64 = 1.0e9;
 pub type NodeId = u64;

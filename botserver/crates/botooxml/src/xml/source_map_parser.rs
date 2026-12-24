@@ -1,7 +1,7 @@
 //! Streaming XML parser for the lossless source map.
 
 use super::decode::{decode_text, find_pseudo_attribute};
-use super::{is_space, MiscKind, TextKind, XmlElement, XmlMisc, XmlText};
+use super::{is_space, MiscKind, TextKind, XmlAttribute, XmlElement, XmlMisc, XmlText};
 use crate::error::CoreError;
 use crate::limits::Limits;
 use crate::xml::namespaces::{validate_qname, NamespaceStack, XMLNS_NAMESPACE};

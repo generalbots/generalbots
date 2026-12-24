@@ -1,6 +1,6 @@
 use super::{
-    BridgeEngine, BridgeEnvelope, BridgeError, BridgeOperation, BridgeOutcome, BridgeResponse,
-    HostFocus, OpaqueId, SaveStatus, MAX_BRIDGE_MESSAGE_BYTES,
+    server_revalidate_response, BridgeEngine, BridgeEnvelope, BridgeError, BridgeOperation,
+    BridgeOutcome, BridgeResponse, HostFocus, OpaqueId, SaveStatus, MAX_BRIDGE_MESSAGE_BYTES,
 };
 
 pub fn hex_encode(bytes: &[u8]) -> String {
