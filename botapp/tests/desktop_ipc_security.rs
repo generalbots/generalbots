@@ -292,6 +292,16 @@ fn remote_origin_scripts_cannot_invoke_wizard_reset_stack() {
         "open_release_url",
         "local_password_reset",
         "take_desktop_session",
+        "desktop_open_app_window",
+        "desktop_open_launcher_window",
+        "desktop_open_settings_window",
+        "desktop_focus_main_window",
+        "desktop_broadcast_session_cleared",
+        "desktop_is_native_window_host",
+        "desktop_request_quit",
+        "desktop_quit_response",
+        "desktop_read_local_file",
+        "desktop_pick_local_file",
     ]
     .into_iter()
     .collect();
