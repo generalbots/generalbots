@@ -8,6 +8,17 @@ pub const FREE_PLAN_ID: &str = "free";
 pub const STANDARD_PLAN_ID: &str = "shared";
 pub const PRIVATE_PLAN_ID: &str = "private-cloud";
 
+/// Resolve a contract through its explicit `plan_key`. Descriptions are only
+/// accepted as a validated legacy fallback; unknown/ambiguous contracts are
+/// rejected instead of defaulting to Standard.
+pub fn plan_id_from_contract(
+    plan_key: Option<&str>,
+    description: Option<&str>,
+    amount_minor: i64,
+) -> Result<String, botbilling::entitlements::PlanIdentityError> {
+    botbilling::entitlements::resolve_plan_key_for_contract(plan_key, description, amount_minor)
+}
+
 /// Maps the persisted recurring-subscription description back onto a plan ID.
 pub fn plan_id_from_subscription(description: Option<&str>, amount_is_zero: bool) -> String {
     let Some(description) = description else {
@@ -116,6 +127,21 @@ pub fn standard_comparison_for(plan_id: &str) -> Option<StandardComparison> {
 mod tests {
     use super::*;
     use crate::bot_create::types::BotCreateError;
+
+    #[test]
+    fn explicit_contract_plan_key_beats_description_and_amount() {
+        assert_eq!(
+            plan_id_from_contract(Some("free"), Some("Private Cloud"), 999),
+            Ok("free".to_string())
+        );
+        assert_eq!(
+            plan_id_from_contract(Some("shared"), Some("Free Plan"), 0),
+            Ok("shared".to_string())
+        );
+        assert!(plan_id_from_contract(Some("enterprise"), None, 399).is_err());
+        assert!(plan_id_from_contract(None, Some("Shared and Private"), 0).is_err());
+        assert!(plan_id_from_contract(None, None, 399).is_err());
+    }
 
     #[test]
     fn subscription_descriptions_resolve_to_canonical_plans() {

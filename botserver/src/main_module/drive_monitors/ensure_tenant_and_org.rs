@@ -247,6 +247,14 @@ pub(super) fn create_bot_from_drive(
         return Ok(());
     }
 
+    #[cfg(feature = "billing")]
+    botbilling::entitlements::assert_org_entitlement_tx(
+        &mut conn,
+        org_id,
+        Some(branch_id),
+        botbilling::entitlements::EntitlementResource::Bots,
+    )
+    .map_err(|error| error.to_string())?;
     let result = sql_query(format!(
         "INSERT INTO bots (id, name, slug, org_id, branch_id, is_default_for_branch, \
                           is_active, created_at, updated_at, llm_provider, llm_config, \

@@ -25,6 +25,13 @@ pub(super) fn insert_bot_row(row: NewBotRow<'_>) -> Result<(), String> {
         branch_id,
         database_name,
     } = row;
+    botbilling::entitlements::assert_org_entitlement_tx(
+        conn,
+        org_id,
+        Some(branch_id),
+        botbilling::entitlements::EntitlementResource::Bots,
+    )
+    .map_err(|error| error.to_string())?;
     diesel::sql_query(
         "INSERT INTO bots (id, name, slug, description, org_id, branch_id, \
              database_name, llm_provider, llm_config, context_provider, context_config, \

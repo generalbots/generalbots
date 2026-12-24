@@ -18,7 +18,7 @@ root = sys.argv[1]
 
 def key(name):
     if name == "6.0.2-01-core":
-        return (6, 0, 10, 1, name)
+        return ((6, 0, 10, 1), name)
     version = name.split("-", 1)[0]
     parts = []
     for part in version.split("."):
@@ -26,7 +26,7 @@ def key(name):
             parts.append(int(part))
         except ValueError:
             parts.append(2**64 - 1)
-    return (*parts, name)
+    return (tuple(parts), name)
 
 for name in sorted((n for n in os.listdir(root) if os.path.isdir(os.path.join(root, n))), key=key):
     print(name)

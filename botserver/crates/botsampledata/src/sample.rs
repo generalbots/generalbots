@@ -124,6 +124,13 @@ pub fn ensure_sample_scope(conn: &mut diesel::PgConnection) -> Result<SampleScop
     .map_err(|e| format!("fail to create sample branch: {e}"))?;
 
     // 4. Bot bound to the sample branch (a workspace bot for the demo tenant).
+    botbilling::entitlements::assert_org_entitlement_tx(
+        conn,
+        scope.org_id,
+        Some(scope.branch_id),
+        botbilling::entitlements::EntitlementResource::Bots,
+    )
+    .map_err(|error| error.to_string())?;
     sql_query(
         "INSERT INTO bots (id, name, slug, org_id, branch_id, tenant_id, is_default_for_branch, \
                            is_active, created_at, updated_at, llm_provider, llm_config, \

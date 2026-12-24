@@ -374,12 +374,18 @@ pub fn create_billing_subscription(subscription: NewSubscription<'_>) -> Result<
         now.date_naive() + chrono::Duration::days(365)
     };
 
+    let plan_key = botbilling::entitlements::resolve_plan_key_for_contract(
+        Some(plan),
+        Some(&format!("Assinatura {plan} - {frequency}")),
+        0,
+    )
+    .map_err(|e| e.to_string())?;
     diesel::sql_query(
         r#"INSERT INTO billing_recurring
            (id, branch_id, customer_name, customer_email, status, frequency, interval_count,
             amount, currency, description, next_invoice_date, start_date, last_invoice_id,
-            invoices_generated, created_at, updated_at)
-           VALUES ($1, $2, $3, $4, 'active', $5, $6, $7, $8, $9, $10, $11, $12, 1, $13, $13)"#,
+            invoices_generated, created_at, updated_at, plan_key)
+           VALUES ($1, $2, $3, $4, 'active', $5, $6, $7, $8, $9, $10, $11, $12, 1, $13, $13, $14)"#,
     )
     .bind::<DieselUuid, _>(id)
     .bind::<DieselUuid, _>(branch_id)
@@ -394,6 +400,7 @@ pub fn create_billing_subscription(subscription: NewSubscription<'_>) -> Result<
     .bind::<Date, _>(now.date_naive())
     .bind::<DieselUuid, _>(invoice_id)
     .bind::<Timestamptz, _>(now)
+    .bind::<Text, _>(&plan_key)
     .execute(&mut conn)
     .map_err(|e| format!("Insert billing_recurring: {e}"))?;
 

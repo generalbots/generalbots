@@ -108,13 +108,19 @@ pub fn create_trial_subscription(
     let now = Utc::now();
     let trial_end = now.date_naive() + Duration::days(trial_days as i64);
 
+    let plan_key = botbilling::entitlements::resolve_plan_key_for_contract(
+        Some(plan),
+        None,
+        0,
+    )
+    .map_err(|e| e.to_string())?;
     diesel::sql_query(
         r#"INSERT INTO billing_recurring
            (id, branch_id, customer_name, customer_email, status, frequency, interval_count,
             amount, currency, description, next_invoice_date, start_date, last_invoice_id,
-            invoices_generated, created_at, updated_at)
+            invoices_generated, created_at, updated_at, plan_key)
            VALUES ($1, $2, $3, $4, 'trialing', 'monthly', 1, 0.0, 'USD',
-                   $5, $6, $7, NULL, 0, $8, $8)"#,
+                   $5, $6, $7, NULL, 0, $8, $8, $9)"#,
     )
     .bind::<DieselUuid, _>(sub_id)
     .bind::<DieselUuid, _>(branch_id)
@@ -124,6 +130,7 @@ pub fn create_trial_subscription(
     .bind::<Date, _>(trial_end)
     .bind::<Date, _>(now.date_naive())
     .bind::<Timestamptz, _>(now)
+    .bind::<Text, _>(&plan_key)
     .execute(&mut conn)
     .map_err(|e| format!("Insert trial subscription: {e}"))?;
 
@@ -145,9 +152,9 @@ pub fn create_free_subscription(
         r#"INSERT INTO billing_recurring
            (id, branch_id, customer_name, customer_email, status, frequency, interval_count,
             amount, currency, description, next_invoice_date, start_date, last_invoice_id,
-            invoices_generated, created_at, updated_at)
+            invoices_generated, created_at, updated_at, plan_key)
            VALUES ($1, $2, $3, $4, 'active', 'monthly', 1, 0.0, 'USD',
-                   'Free Plan', $7, $5, NULL, 0, $6, $6)"#,
+                   'Free Plan', $7, $5, NULL, 0, $6, $6, 'free')"#,
     )
     .bind::<DieselUuid, _>(sub_id)
     .bind::<DieselUuid, _>(branch_id)
