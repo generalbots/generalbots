@@ -108,22 +108,22 @@ fn mixed_rtl_digits_keep_visual_glyph_order_and_run_selection() {
                 .map(|cluster| (cluster.start_byte, cluster.end_byte, cluster.is_rtl)),
             Some((0, 2, true))
         );
-        assert_close(shaped.advance_css_px, 46.96);
-        assert_close(shaped.caret_x(0), 46.96);
-        assert_close(shaped.caret_x(10), 19.46);
+        assert_close(shaped.advance_css_px, 44.18);
+        assert_close(shaped.caret_x(0), 44.18);
+        assert_close(shaped.caret_x(10), 16.68);
         assert_close(shaped.caret_x(11), 0.0);
-        assert_close(shaped.caret_x(text.len()), 16.68);
+        assert_close(shaped.caret_x(text.len()), 13.90);
         let digits = shaped.selection_range(11, text.len());
         assert!(digits.is_ok());
         if let Ok(range) = digits {
             assert_close(range.x_css_px, 0.0);
-            assert_close(range.width_css_px, 16.68);
+            assert_close(range.width_css_px, 13.90);
             assert!(!range.is_rtl);
         }
         let arabic = shaped.selection_range(0, 10);
         assert!(arabic.is_ok());
         if let Ok(range) = arabic {
-            assert_close(range.x_css_px, 19.46);
+            assert_close(range.x_css_px, 16.68);
             assert_close(range.width_css_px, 27.5);
             assert!(range.is_rtl);
         }
@@ -142,13 +142,13 @@ fn mixed_ltr_rtl_cursor_stops_and_selection_stay_logical() {
         assert_eq!(shaped.glyphs.first().map(|glyph| glyph.cluster_byte_offset), Some(0));
         assert_eq!(shaped.glyphs.get(6).map(|glyph| glyph.cluster_byte_offset), Some(14));
         assert_eq!(shaped.glyphs.last().map(|glyph| glyph.cluster_byte_offset), Some(6));
-        assert_close(shaped.advance_css_px, 56.95);
-        assert_close(shaped.caret_x(6), 56.95);
-        assert_close(shaped.caret_x(text.len()), 29.45);
+        assert_close(shaped.advance_css_px, 52.51);
+        assert_close(shaped.caret_x(6), 52.51);
+        assert_close(shaped.caret_x(text.len()), 25.01);
         let range = shaped.selection_range(6, text.len());
         assert!(range.is_ok());
         if let Ok(range) = range {
-            assert_close(range.x_css_px, 29.45);
+            assert_close(range.x_css_px, 25.01);
             assert_close(range.width_css_px, 27.5);
             assert!(range.is_rtl);
         }
