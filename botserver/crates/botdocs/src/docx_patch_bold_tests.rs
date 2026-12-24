@@ -310,7 +310,8 @@ fn plain_bold_on_then_off_keeps_other_properties_and_schema_order() -> Result<()
         ),
         "bold off must write explicit off instead of deleting evidence: {off_xml}"
     );
-    assert_eq!(off_xml.matches("<w:b").count(), 1, "{off_xml}");
+    assert_eq!(off_xml.matches("<w:b ").count(), 1, "{off_xml}");
+    assert!(!off_xml.contains("<w:b/>"), "explicit off only: {off_xml}");
     Ok(())
 }
 

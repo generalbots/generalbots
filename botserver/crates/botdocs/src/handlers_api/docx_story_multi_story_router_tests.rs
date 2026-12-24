@@ -117,7 +117,7 @@ fn all_story_package() -> Result<Vec<u8>, String> {
     let mut edits = botcore::office_zip::PackageEdits::new();
     edits.put("word/header1.xml", header.into_bytes());
     edits.put("word/footer1.xml", footer.into_bytes());
-    edits.add("word/footnotes.xml", footnotes.into_bytes());
+    edits.put("word/footnotes.xml", footnotes.into_bytes());
     edits.add("word/endnotes.xml", endnotes.into_bytes());
     edits.add("word/custom/preserve.bin", vec![0, 159, 146, 150, 255, 1, 2, 3]);
     botcore::office_zip::rewrite_package_editing(&base, &edits)

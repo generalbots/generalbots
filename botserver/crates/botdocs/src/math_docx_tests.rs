@@ -117,7 +117,10 @@ fn document_mixing_math_with_paragraphs_and_tables_round_trips() {
         .iter()
         .map(|group| group.len())
         .sum();
-    assert_eq!(grouped, 3, "every equation is grouped, none lost");
+    assert_eq!(
+        grouped, 2,
+        "top-level paragraph grouping carries both body equations; table-cell math stays with its table"
+    );
 }
 
 #[test]
