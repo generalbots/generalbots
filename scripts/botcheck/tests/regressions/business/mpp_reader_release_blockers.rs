@@ -113,9 +113,13 @@ fn the_reader_is_wired_through_handler_normalization_and_limits() {
         .find("crate::import::enforce_import_limits(&result)")
         .unwrap_or_else(|| panic!("handler must enforce import limits"));
     let commit_at = handler
-        .find("service.import_data_durable(result)")
+        .find("import_data_durable_with_source(result")
         .unwrap_or_else(|| panic!("handler must persist only after limits"));
     assert!(limit_at < commit_at, "limits run before storage");
+    assert!(
+        handler.contains("RetainedSourceInput {"),
+        "handler must bind retained original source bytes to the stored project"
+    );
 
     assert!(policy.contains("extensions: &[\"xml\", \"mpp\", \"csv\", \"json\"]"));
     assert!(helpers.contains("\"application/vnd.ms-project\""));

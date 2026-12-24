@@ -73,11 +73,49 @@ pub struct RevisionRow {
     pub finish_date: Option<chrono::NaiveDate>,
 }
 
+/// P05 — one task in the expected affected set of a proposed revision, with
+/// its direct change or downstream dependency impact and expected dates.
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+pub struct AffectedTask {
+    pub source_uid: Option<i64>,
+    pub name: String,
+    /// `added`, `moved`, `changed`, `deleted`, `conflicting` or
+    /// `dependency_impact`.
+    pub kind: String,
+    pub reason: String,
+    pub expected_start_date: Option<chrono::NaiveDate>,
+    pub expected_finish_date: Option<chrono::NaiveDate>,
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct ImportPreview {
     pub target_project_id: Option<Uuid>,
     pub source_plan_id: Option<String>,
     pub source_plan_uid: Option<i64>,
+    /// P01/P08 — content-classified source kind and the exact output filename
+    /// the exporter would use for a regenerated Project XML copy.
+    #[serde(default)]
+    pub source_kind: String,
+    #[serde(default)]
+    pub output_filename: String,
+    /// P04/P08 — `minute` when exact times of day are stored, `date` when the
+    /// plan only carries calendar dates.
+    #[serde(default)]
+    pub schedule_precision: String,
+    /// P08 — `preview_only_not_saved` until committed; `already_applied` when
+    /// this exact revision key was already saved.
+    #[serde(default)]
+    pub internal_save_status: String,
+    /// P07 — approval token binding source bytes, current revision and the
+    /// exact affected entity set; compare rejects a stale or altered approval.
+    #[serde(default)]
+    pub approval_token: String,
+    /// P05 — expected affected task set (direct rows plus downstream links).
+    #[serde(default)]
+    pub affected_tasks: Vec<AffectedTask>,
+    /// P05/P06 — conditions that block apply without any decision choice.
+    #[serde(default)]
+    pub blocking_issues: Vec<RevisionIssue>,
     /// #4267 — project-level dates and counts shown before committing either a
     /// new import or a revision.
     #[serde(default)]
@@ -147,6 +185,11 @@ pub enum RevisionError {
     LineageMismatch(String),
     MissingDecision(String),
     InvalidDecision(String),
+    /// P05 — a cycle, missing predecessor or impossible constraint blocks the
+    /// proposed schedule.
+    ScheduleConflict(String),
+    /// P06 — an unknown resource unit scaling version is refused.
+    InvalidResourceUnits(String),
 }
 
 impl std::fmt::Display for RevisionError {
@@ -156,6 +199,8 @@ impl std::fmt::Display for RevisionError {
             Self::LineageMismatch(message) => write!(formatter, "{message}"),
             Self::MissingDecision(message) => write!(formatter, "{message}"),
             Self::InvalidDecision(message) => write!(formatter, "{message}"),
+            Self::ScheduleConflict(message) => write!(formatter, "{message}"),
+            Self::InvalidResourceUnits(message) => write!(formatter, "{message}"),
         }
     }
 }

@@ -11,6 +11,7 @@ use super::preview::preview_import;
 use super::preview_helpers::{
     actuals_conflict, has_local_actuals, incoming_has_actuals, task_is_approved,
 };
+use super::schedule_impact::validate_final_schedule;
 use super::types::*;
 
 fn decision_choice(
@@ -63,6 +64,22 @@ fn validate_decisions(preview: &ImportPreview, decisions: &[RevisionDecision]) -
         return Err(RevisionError::LineageMismatch(
             "The source plan lineage does not match the current project. Import this file as a new project instead.".to_string(),
         ));
+    }
+    if !preview.blocking_issues.is_empty() {
+        let message = preview
+            .blocking_issues
+            .iter()
+            .map(|issue| issue.message.clone())
+            .collect::<Vec<_>>()
+            .join("; ");
+        if preview
+            .blocking_issues
+            .iter()
+            .any(|issue| issue.code == "UNKNOWN_RESOURCE_UNITS_VERSION")
+        {
+            return Err(RevisionError::InvalidResourceUnits(message));
+        }
+        return Err(RevisionError::ScheduleConflict(message));
     }
     Ok(())
 }
@@ -181,6 +198,12 @@ pub fn apply_import(
     settings.import_key = current_project.settings.import_key.clone();
     if settings.calendars.is_empty() {
         settings.calendars = current_project.settings.calendars.clone();
+    }
+    if settings.preserved_source_xml.is_empty() {
+        settings.preserved_source_xml = current_project.settings.preserved_source_xml.clone();
+    }
+    if settings.source_kind.is_none() {
+        settings.source_kind = current_project.settings.source_kind.clone();
     }
     if settings.source_calendar_uid.is_none() {
         settings.source_calendar_uid = current_project.settings.source_calendar_uid;
@@ -341,6 +364,16 @@ pub fn apply_import(
     }
 
     let final_task_ids: HashSet<Uuid> = next_tasks.iter().map(|task| task.id).collect();
+    for task in &next_tasks {
+        for dependency in &task.dependencies {
+            if !final_task_ids.contains(&dependency.predecessor_id) {
+                return Err(RevisionError::ScheduleConflict(format!(
+                    "Task '{}' references a missing predecessor; the proposed schedule is blocked.",
+                    task.name
+                )));
+            }
+        }
+    }
     for task in &mut next_tasks {
         if let Some(parent) = task.parent_id {
             if !final_task_ids.contains(&parent) {
@@ -350,6 +383,8 @@ pub fn apply_import(
         task.dependencies
             .retain(|dependency| final_task_ids.contains(&dependency.predecessor_id));
     }
+    validate_final_schedule(&merged_project, &next_tasks)
+        .map_err(RevisionError::ScheduleConflict)?;
 
     // ---- Resources and assignments --------------------------------------
     let (next_resources, next_assignments) = super::apply_entities::merge_entities(

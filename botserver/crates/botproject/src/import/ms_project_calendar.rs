@@ -112,6 +112,10 @@ pub(super) struct CalendarSummary {
     pub hours_mismatch: Option<(f32, f32)>,
     /// A working weekday is shorter than the project's hours per day.
     pub partial_week: bool,
+    /// P04 — the source declared no calendar hours; 8 hours/day was assumed.
+    pub default_hours_assumed: bool,
+    /// P04 — the referenced/selected calendar was missing from the file.
+    pub calendar_missing: bool,
 }
 
 #[derive(Debug, Clone, Default)]
@@ -168,6 +172,8 @@ impl CalendarSummary {
             .filter_map(|spec| spec.hours)
             .find(|hours| *hours > 0.0);
         let declared = declared_hours.filter(|hours| hours.is_finite() && *hours > 0.0);
+        let default_hours_assumed = declared.is_none() && calendar_hours.is_none();
+        let calendar_missing = calendar_uid.is_some() && selected.is_none();
         let hours_per_day = declared.or(calendar_hours).unwrap_or(8.0);
         let mismatch = match (declared, calendar_hours) {
             (Some(declared), Some(calendar)) if (declared - calendar).abs() > 0.05 => {
@@ -232,6 +238,8 @@ impl CalendarSummary {
             resource_calendars,
             hours_mismatch: mismatch,
             partial_week: false,
+            default_hours_assumed,
+            calendar_missing,
         }
     }
 }

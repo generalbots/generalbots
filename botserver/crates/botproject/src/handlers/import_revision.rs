@@ -10,6 +10,7 @@ struct ParsedImport {
     project_id: Option<Uuid>,
     base_revision: Option<u64>,
     decisions: Vec<RevisionDecision>,
+    approval_token: Option<String>,
     idempotency_key: Option<String>,
 }
 
@@ -33,6 +34,7 @@ async fn parse_import_multipart(
     let mut project_id: Option<Uuid> = None;
     let mut base_revision: Option<u64> = None;
     let mut decisions: Vec<RevisionDecision> = Vec::new();
+    let mut approval_token: Option<String> = None;
 
     while let Ok(Some(field)) = multipart.next_field().await {
         match field.name() {
@@ -79,6 +81,14 @@ async fn parse_import_multipart(
                     }
                 }
             }
+            Some("approval_token") => {
+                if let Ok(text) = field.text().await {
+                    let trimmed = text.trim();
+                    if !trimmed.is_empty() {
+                        approval_token = Some(trimmed.to_string());
+                    }
+                }
+            }
             Some("decisions") => {
                 if let Ok(text) = field.text().await {
                     let trimmed = text.trim();
@@ -119,6 +129,7 @@ async fn parse_import_multipart(
         project_id,
         base_revision,
         decisions,
+        approval_token,
         idempotency_key,
     })
 }
@@ -190,6 +201,20 @@ fn revision_api_error(error: RevisionError) -> ApiError {
             })),
         ),
         RevisionError::InvalidDecision(message) => bad_request(&message),
+        RevisionError::ScheduleConflict(message) => (
+            StatusCode::CONFLICT,
+            Json(serde_json::json!({
+                "error": message,
+                "code": "schedule_blocked",
+            })),
+        ),
+        RevisionError::InvalidResourceUnits(message) => (
+            StatusCode::CONFLICT,
+            Json(serde_json::json!({
+                "error": message,
+                "code": "resource_units_unknown",
+            })),
+        ),
     }
 }
 
@@ -266,6 +291,27 @@ pub async fn compare_project_import(
     let tasks = service.get_tasks_for_project(project_id).await;
     let resources = service.get_resources_for_project(project_id).await;
     let assignments = service.get_assignments_for_project(project_id).await;
+    let preview = revision::preview_import(
+        Some(&project),
+        &tasks,
+        &resources,
+        &assignments,
+        &result,
+    );
+    let presented_token = upload
+        .approval_token
+        .as_deref()
+        .ok_or_else(|| bad_request("approval_token from the preview is required to apply"))?;
+    if presented_token != preview.approval_token.as_str() {
+        return Err((
+            StatusCode::CONFLICT,
+            Json(serde_json::json!({
+                "error": "The previewed approval is stale: the source, current project revision or affected entity set changed. Preview the revision again before applying.",
+                "code": "stale_preview",
+                "durable": false,
+            })),
+        ));
+    }
     let output = revision::apply_import(
         &project,
         &tasks,
@@ -276,8 +322,39 @@ pub async fn compare_project_import(
     )
     .map_err(revision_api_error)?;
     let apply_key = revision::revision_apply_key(project_id, &result);
+    let source_kind = result
+        .project
+        .settings
+        .source_kind
+        .clone()
+        .unwrap_or_else(|| {
+            upload_format(&upload.filename, upload.explicit_format.as_deref())
+                .as_str()
+                .to_string()
+        });
+    let retained_filename = if upload.filename.trim().is_empty() {
+        format!(
+            "{}.{}",
+            crate::export::sanitize_filename(&result.project.name),
+            extension_for_source_kind(&source_kind)
+        )
+    } else {
+        upload.filename.clone()
+    };
+    let retained_source = RetainedSourceInput {
+        source_kind: source_kind.clone(),
+        filename: retained_filename,
+        content_type: canonical_content_type(&source_kind).to_string(),
+        bytes: upload.bytes.clone(),
+    };
     let applied = service
-        .apply_revision_durable(project_id, upload.base_revision, apply_key, output)
+        .apply_revision_durable_with_source(
+            project_id,
+            Some(project.revision),
+            apply_key,
+            output,
+            Some(retained_source),
+        )
         .await
         .map_err(store_error)?;
     Ok(Json(applied))

@@ -1,6 +1,6 @@
 pub(crate) use super::{
     baseline_slot_name, AssignmentMeta, BaselineApproval, BaselineAssignment, BaselineRevision,
-    BaselineTask, CalendarDefinition, CalendarException, DailyActualWork, DependencyType, Project,
+    BaselineTask, CalendarDefinition, CalendarException, DailyActualWork, DependencyType, PreservedXmlElement, Project,
     ProjectBaselineSlot, ProjectSettings, ProjectStatus, ProjectTask, TimePhasedValue,
     Resource, ResourceAssignment, ResourceMeta, ResourceType, ScheduleDirection, SourceIdentity,
     TaskConstraintType, TaskDependency, TaskMeta, TaskMode, TaskPriority, TaskStatus, TaskType,
@@ -23,6 +23,20 @@ pub enum ImportFormat {
     Jira,
     Asana,
     Trello,
+}
+
+impl ImportFormat {
+    pub fn as_str(&self) -> &'static str {
+        match self {
+            Self::MsProjectXml => "ms_project_xml",
+            Self::MsProjectMpp => "ms_project_mpp",
+            Self::Csv => "csv",
+            Self::Json => "json",
+            Self::Jira => "jira",
+            Self::Asana => "asana",
+            Self::Trello => "trello",
+        }
+    }
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -446,9 +460,11 @@ mod import_ms_project_mpp;
 mod mpp_plan;
 mod mpp_support;
 mod import_ms_project_xml;
+mod mspdi_format;
 mod import_xml_dependencies;
 mod import_xml_fidelity;
 mod ms_project_calendar;
+mod preserved_xml;
 mod parse_date_flexible;
 
 use ms_project_calendar::*;
@@ -464,3 +480,6 @@ mod import_xml_fidelity_tests;
 #[cfg(test)]
 #[path = "milestone_reference_tests.rs"]
 mod milestone_reference_tests;
+#[cfg(test)]
+#[path = "calendar_preservation_tests.rs"]
+mod calendar_preservation_tests;

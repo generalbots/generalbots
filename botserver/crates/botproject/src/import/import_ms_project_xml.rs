@@ -14,6 +14,12 @@ impl ProjectImportService {
             .read_to_string(&mut xml_content)
             .map_err(|e| format!("Failed to read XML content: {e}"))?;
 
+        if let Err(error) = super::mspdi_format::validate_mspdi_document(&xml_content) {
+            return Err(format!(
+                "Unsupported Project XML: {error}. No project was created."
+            ));
+        }
+
         // #3576 — refuse an oversized task list before `quick_xml` allocates
         // the document tree, not just after the parse.
         if let Err(error) = super::preflight_ms_project_xml(&xml_content) {
@@ -37,6 +43,7 @@ impl ProjectImportService {
 
         let mut fidelity = FidelityReport::default();
         fidelity.scan_unsupported_tags(&xml_content);
+        stats.custom_fields_imported = fidelity.custom_field_count() as u32;
 
         let resource_calendar_uids = ms_project
             .resources
@@ -150,8 +157,10 @@ impl ProjectImportService {
                 },
                 source_plan_id: source_plan_id.clone(),
                 source_plan_uid,
+                source_kind: Some("ms_project_xml".to_string()),
                 // #4274 — internal work-unit contract: percentage points.
                 resource_units_version: RESOURCE_UNITS_PERCENT_VERSION,
+                preserved_source_xml: fidelity.preserved_elements(),
                 ..ProjectSettings::default()
             },
             status_date: ms_project
@@ -259,6 +268,11 @@ impl ProjectImportService {
                         }
                         (if is_milestone { 0 } else { 1 }, None)
                     }
+                };
+                let raw_source_duration = if duration_minutes.is_none() {
+                    ms_task.duration.clone()
+                } else {
+                    None
                 };
 
                 let task_calendar = crate::work_time::settings_for_calendar(
@@ -437,6 +451,7 @@ impl ProjectImportService {
                         end_datetime: Some(task_end_datetime),
                         elapsed_duration,
                         calendar_uid: ms_task.calendar_uid.filter(|uid| *uid > 0),
+                        raw_source_duration,
                         task_mode: Some(task_mode),
                         constraint_type: Some(constraint_type),
                         constraint_date,

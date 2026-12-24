@@ -621,6 +621,8 @@ pub(crate) async fn import_project_upload_durable(
         _ => format_from_filename(&filename),
     };
 
+    let source_kind = format.as_str();
+
     let options = ImportOptions {
         format,
         organization_id: user_org(user),
@@ -647,5 +649,25 @@ pub(crate) async fn import_project_upload_durable(
         bad_request(&error.message())
     })?;
 
-    service.import_data_durable(result).await.map_err(store_error)
+    // P01 — retain exact uploaded bytes bound to the new project revision so
+    // an authorized original download returns the source file unchanged.
+    let retained_filename = if filename.trim().is_empty() {
+        format!(
+            "{}.{}",
+            crate::export::sanitize_filename(&result.project.name),
+            extension_for_source_kind(source_kind)
+        )
+    } else {
+        filename.clone()
+    };
+    let retained_source = RetainedSourceInput {
+        source_kind: source_kind.to_string(),
+        filename: retained_filename,
+        content_type: canonical_content_type(source_kind).to_string(),
+        bytes: bytes.to_vec(),
+    };
+    service
+        .import_data_durable_with_source(result, Some(retained_source))
+        .await
+        .map_err(store_error)
 }

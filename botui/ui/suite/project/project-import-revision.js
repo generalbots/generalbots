@@ -181,35 +181,6 @@
         });
     }
 
-    function countsText(preview) {
-        return t("project-import-preview-counts",
-            "{tasks} tasks · {resources} resources · {assignments} assignments · {calendars} calendars", {
-                tasks: preview.task_count || 0,
-                resources: preview.resource_count || 0,
-                assignments: preview.assignment_count || 0,
-                calendars: preview.calendar_count || 0
-            });
-    }
-
-    function rowDetails(row) {
-        var details = [];
-        if (row.parent_source_uid != null || row.outline_level != null) {
-            details.push(t("project-import-preview-hierarchy-detail",
-                "Parent UID {parent} · outline {level}", {
-                    parent: row.parent_source_uid == null ? "—" : String(row.parent_source_uid),
-                    level: row.outline_level == null ? "—" : String(row.outline_level)
-                }));
-        }
-        if (row.start_date || row.finish_date) {
-            details.push((row.start_date || "—") + " → " + (row.finish_date || "—"));
-        }
-        if (row.is_milestone) details.push(t("project-import-preview-milestone-detail", "Milestone"));
-        if (row.changed_fields && row.changed_fields.length) details.push(row.changed_fields.join(", "));
-        if (row.dependency_effects && row.dependency_effects.length) details.push(row.dependency_effects.join("; "));
-        if (row.milestone_effect) details.push(row.milestone_effect);
-        return details;
-    }
-
     function renderPreview() {
         var preview = state && state.preview;
         var host = modalHost();
@@ -243,7 +214,12 @@
         }
         var dates = projectDatesText(preview);
         if (dates) html += '<p class="project-import-preview-dates">' + esc(dates) + '</p>';
-        html += '<p class="project-import-preview-counts">' + esc(countsText(preview)) + '</p>';
+        var meta = window.ProjectImportPreviewMeta;
+        var countsText = meta && typeof meta.countsText === "function" ? meta.countsText(preview, t) : "";
+        html += '<p class="project-import-preview-counts">' + esc(countsText) + '</p>';
+        if (meta && typeof meta.render === "function") {
+            html += meta.render(preview, esc, t);
+        }
         if (!isNew) {
             html += '<p class="project-import-lineage project-import-lineage-' + esc(preview.lineage_status || "uncertain") + '">' +
                 esc(t(lineageKey, lineageFallback)) + '</p>' +
@@ -272,7 +248,7 @@
             '</tr></thead><tbody>';
         (preview.rows || []).forEach(function (row) {
             var kindKey = "project-import-change-" + (row.kind || "unchanged");
-            var details = rowDetails(row);
+            var details = (meta && typeof meta.rowDetails === "function") ? meta.rowDetails(row, t) : [];
             html += '<tr data-change-kind="' + esc(row.kind) + '">' +
                 '<td>' + esc(row.entity) + '</td>' +
                 '<td>' + esc(row.source_uid == null ? "—" : row.source_uid) + '</td>' +
@@ -307,6 +283,11 @@
         } else if (preview.lineage_status === "mismatch") {
             html += '<div class="form-actions"><button type="button" class="btn-secondary" id="project-import-revision-new">' +
                 esc(t("project-import-as-new", "Import as new")) + '</button>' +
+                '<button type="button" class="btn-cancel" id="project-import-revision-cancel">' +
+                esc(t("action-cancel", "Cancel")) + '</button></div>';
+        } else if (preview.blocking_issues && preview.blocking_issues.length) {
+            html += '<div class="form-actions"><button type="button" class="btn-primary" id="project-import-revision-apply" disabled>' +
+                esc(t("project-import-apply-revision", "Apply revision")) + '</button>' +
                 '<button type="button" class="btn-cancel" id="project-import-revision-cancel">' +
                 esc(t("action-cancel", "Cancel")) + '</button></div>';
         } else {
@@ -376,6 +357,9 @@
             form.append("base_revision", String(currentProjectData.revision));
         }
         form.append("decisions", JSON.stringify(collected.decisions));
+        if (state.preview && state.preview.approval_token) {
+            form.append("approval_token", state.preview.approval_token);
+        }
         try {
             var resp = await fetch("/api/projects/import/compare", {
                 method: "POST",
@@ -395,9 +379,21 @@
                 loadProjectData(projectId);
             }
             if (typeof showProjectImportNotice === "function") {
+                var actions = [];
+                if (result.rollback_id) {
+                    actions.push({
+                        label: t("project-import-restore-action", "Restore prior revision"),
+                        action: "restore",
+                        onClick: function () {
+                            if (window.ProjectImportRevisionRestore && typeof window.ProjectImportRevisionRestore.restore === "function") {
+                                window.ProjectImportRevisionRestore.restore(projectId, result.rollback_id, result.revision);
+                            }
+                        }
+                    });
+                }
                 showProjectImportNotice(
                     t("project-import-applied", "Revision {revision} applied as one durable change.", { revision: result.revision || "" }),
-                    [], "success"
+                    actions, "success"
                 );
             }
         } catch (error) {

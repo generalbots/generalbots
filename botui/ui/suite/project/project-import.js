@@ -262,7 +262,7 @@ function hideProjectImportNotice() {
 function projectImportButton(label, action, handler) {
     const button = document.createElement('button');
     button.type = 'button';
-    button.className = action === 'xml' ? 'btn-secondary' : 'btn-cancel';
+    button.className = (action === 'xml' || action === 'restore') ? 'btn-secondary' : 'btn-cancel';
     button.setAttribute('data-project-import-action', action);
     button.textContent = label;
     button.addEventListener('click', handler);
@@ -558,6 +558,28 @@ function projectExportCancelAction() {
     };
 }
 
+function projectExportRegeneratedXmlAction() {
+    return {
+        label: projectT('project-export-regenerated-xml-action', 'Export regenerated Project XML'),
+        action: 'xml-regenerated',
+        onClick: function () {
+            hideProjectExportNotice();
+            exportProject('xml');
+        }
+    };
+}
+
+function projectExportPreservedAction() {
+    return {
+        label: projectT('project-export-preserved-action', 'Download preserved Project XML'),
+        action: 'preserved',
+        onClick: function () {
+            hideProjectExportNotice();
+            downloadProjectExport('preserved');
+        }
+    };
+}
+
 function projectExportSaveCopyAnywayAction() {
     return {
         label: projectT('project-export-save-copy-anyway', 'Save a copy anyway'),
@@ -621,9 +643,55 @@ async function projectExportPreflight() {
     return resp.json();
 }
 
+/* P01/P08 — the original upload is offered only when the server retained its
+ * exact bytes for this project. An unavailable source stays hidden, never
+ * advertised as an edited MPP. */
+async function refreshProjectExportOriginalAction() {
+    const button = document.getElementById('project-export-original-menu-btn');
+    const preservedButton = document.getElementById('project-export-preserved-menu-btn');
+    if (!button && !preservedButton) return;
+    const projectId = currentProjectId;
+    const hideButtons = function () {
+        window.__projectExportOriginalInfo = null;
+        if (button) {
+            button.hidden = true;
+            button.disabled = true;
+        }
+        if (preservedButton) {
+            preservedButton.hidden = true;
+            preservedButton.disabled = true;
+        }
+    };
+    if (!projectId) {
+        hideButtons();
+        return;
+    }
+    try {
+        const resp = await fetch(`/api/projects/${projectId}/export?format=original-info`);
+        if (!resp.ok) throw new Error('HTTP ' + resp.status);
+        const info = await resp.json();
+        if (currentProjectId !== projectId) return;
+        const available = !!(info && info.available === true);
+        const preservedAvailable = !!(info && info.preserved_available === true);
+        window.__projectExportOriginalInfo = available ? info : null;
+        if (button) {
+            button.hidden = !available;
+            button.disabled = !available;
+        }
+        if (preservedButton) {
+            preservedButton.hidden = !preservedAvailable;
+            preservedButton.disabled = !preservedAvailable;
+        }
+    } catch (e) {
+        if (currentProjectId !== projectId) return;
+        hideButtons();
+    }
+}
+
 /* The native .mpp save entry only appears when the server advertises a verified
  * writer for this build. An unavailable writer is never advertised as a button. */
 async function refreshProjectExportMppAction() {
+    refreshProjectExportOriginalAction();
     const button = document.getElementById('project-export-mpp-menu-btn');
     if (!button) return;
     if (!currentProjectId) {
@@ -675,7 +743,17 @@ async function downloadProjectExport(fmt, acknowledgeLoss) {
             );
             return;
         }
-        if (detail && detail.error === 'destructive_overwrite_refused') {
+        if (fmt === 'preserved' && detail &&
+            ['preserved_xml_missing', 'xml_source_stale', 'byte_preserving_rename_unavailable', 'retained_source_corrupt'].indexOf(detail.code) >= 0) {
+            showProjectExportNotice(
+                detail.message || projectT(
+                    'project-export-preserved-unavailable',
+                    'No fresh byte-preserving XML candidate matches the current project revision. Export Project XML regenerates the document instead.'
+                ),
+                [projectExportRegeneratedXmlAction(), projectExportCancelAction()],
+                'warning'
+            );
+        } else if (detail && detail.error === 'destructive_overwrite_refused') {
             showProjectExportNotice(
                 projectT(
                     'project-export-overwrite-refused',
@@ -695,6 +773,24 @@ async function downloadProjectExport(fmt, acknowledgeLoss) {
                 'error',
                 projectExportFieldLinks(detail.preflight)
             );
+        } else if (detail && detail.error === 'original_source_not_retained') {
+            showProjectExportNotice(
+                projectT(
+                    'project-export-original-unavailable',
+                    'The original uploaded file was not retained for this project. Export Project XML (.xml) instead; no edited .mpp was written.'
+                ),
+                [projectExportXmlAction(), projectExportCancelAction()],
+                'error'
+            );
+        } else if (detail && detail.error === 'retained_source_corrupt') {
+            showProjectExportNotice(
+                projectT(
+                    'project-export-original-corrupt',
+                    'The retained original file failed its integrity check and will not be downloaded. Export Project XML (.xml) instead.'
+                ),
+                [projectExportXmlAction(), projectExportCancelAction()],
+                'error'
+            );
         } else {
             const reason = (detail && (detail.message || detail.error)) || resp.status;
             projectAlert(projectT('project-export-failed', 'Export failed: ' + resp.status, { error: reason }));
@@ -703,14 +799,198 @@ async function downloadProjectExport(fmt, acknowledgeLoss) {
     }
     const blob = await resp.blob();
     const name = (currentProjectData && (currentProjectData.name || 'project')) || 'project';
+    const originalInfo = window.__projectExportOriginalInfo;
+    const fallbackName = fmt === 'original'
+        ? ((originalInfo && originalInfo.filename) || (name + '.original'))
+        : fmt === 'preserved'
+            ? name + '.xml'
+            : name + '.' + (fmt === 'mpp-legacy-xml' || fmt === 'mpp_xml_v1' ? 'xml' : fmt);
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
-    a.download = name + '.' + fmt;
+    a.download = projectExportFilenameFromResponse(resp, fallbackName);
     document.body.appendChild(a);
     a.click();
     a.remove();
     URL.revokeObjectURL(url);
+}
+
+/* P08 — the server Content-Disposition filename is authoritative. The old
+ * code always forced name + '.' + fmt, so a sanitized export name was lost. */
+function projectExportFilenameFromResponse(resp, fallback) {
+    let header = '';
+    try {
+        header = (resp && resp.headers && typeof resp.headers.get === 'function')
+            ? (resp.headers.get('Content-Disposition') || resp.headers.get('content-disposition') || '')
+            : '';
+    } catch (e) {
+        header = '';
+    }
+    if (!header) return fallback;
+    const starred = header.match(/filename\*\s*=\s*(?:UTF-8'')?([^;]+)/i);
+    if (starred && starred[1]) {
+        const value = starred[1].trim().replace(/^"|"$/g, '');
+        try { return decodeURIComponent(value); } catch (e) { return value; }
+    }
+    const plain = header.match(/filename\s*=\s*"([^"]+)"/i) || header.match(/filename\s*=\s*([^;]+)/i);
+    if (plain && plain[1]) return plain[1].trim().replace(/^"|"$/g, '');
+    return fallback;
+}
+
+async function refreshAfterTaskXmlRename(taskId) {
+    if (currentProjectId && typeof loadProjectData === 'function') {
+        try { await loadProjectData(currentProjectId); } catch (e) { /* reload best effort */ }
+    }
+    if (taskId && typeof showTaskDetail === 'function') showTaskDetail(taskId);
+}
+
+async function renameTaskInProjectModel(taskId, requestedName) {
+    if (!currentProjectId || !taskId) return;
+    const projectId = currentProjectId;
+    const body = typeof projectMutationBody === 'function'
+        ? projectMutationBody({ name: requestedName })
+        : { name: requestedName };
+    try {
+        const resp = await fetch(`/api/projects/${encodeURIComponent(projectId)}/tasks/${encodeURIComponent(taskId)}`, {
+            method: 'PUT',
+            headers: projectCsrfHeaders({ 'Content-Type': 'application/json' }),
+            credentials: 'same-origin',
+            body: JSON.stringify(body)
+        });
+        let data = null;
+        try { data = await resp.json(); } catch (e) { data = null; }
+        if (!resp.ok) {
+            const detail = data || {};
+            const message = (detail.code === 'revision_conflict' && typeof projectConflictMessage === 'function')
+                ? projectConflictMessage(detail)
+                : (detail.error || detail.message || ('HTTP ' + resp.status));
+            showProjectExportNotice(
+                projectT('project-task-update-failed', 'Could not save the task change.') + ' ' + message,
+                [projectExportCancelAction()],
+                'error'
+            );
+            return;
+        }
+        await refreshAfterTaskXmlRename(taskId);
+        showProjectExportNotice(
+            projectT(
+                'project-task-xml-rename-fallback-success',
+                'Task renamed in the project model. Exported Project XML will be regenerated, not byte-for-byte preserved.'
+            ),
+            [projectExportRegeneratedXmlAction(), projectExportCancelAction()],
+            'warning'
+        );
+    } catch (error) {
+        projectAlert(projectT('project-error', 'Error: ' + (error && error.message ? error.message : String(error)), {
+            error: error && error.message ? error.message : String(error)
+        }));
+    }
+}
+
+/* P03 — rename from the task details panel by patching one Task/Name span in
+ * the retained Project XML candidate. Refusals never silently regenerate XML:
+ * only a missing/unsupported source offers an explicit model-only rename
+ * whose export is labelled regenerated. */
+async function renameTaskPreservingXml(taskId) {
+    if (!currentProjectId || !taskId) {
+        projectAlert(projectT('project-select-project-first', 'Select a project first'));
+        return;
+    }
+    const input = document.getElementById('td-xml-rename-input');
+    const feedback = document.getElementById('td-xml-rename-feedback');
+    const requestedName = input ? String(input.value || '').trim() : '';
+    if (!requestedName) {
+        if (feedback) feedback.textContent = projectT('project-task-name-required', 'Please enter a task name');
+        return;
+    }
+    if (feedback) feedback.textContent = '';
+    const projectId = currentProjectId;
+    const body = typeof projectMutationBody === 'function'
+        ? projectMutationBody({ name: requestedName })
+        : { name: requestedName };
+    try {
+        const resp = await fetch(`/api/projects/${encodeURIComponent(projectId)}/tasks/${encodeURIComponent(taskId)}/rename-xml`, {
+            method: 'PUT',
+            headers: projectCsrfHeaders({ 'Content-Type': 'application/json' }),
+            credentials: 'same-origin',
+            body: JSON.stringify(body)
+        });
+        let data = null;
+        try { data = await resp.json(); } catch (e) { data = null; }
+        if (!resp.ok) {
+            const detail = data || {};
+            if (resp.status === 409 && detail.code === 'revision_conflict') {
+                const message = typeof projectConflictMessage === 'function'
+                    ? projectConflictMessage(detail)
+                    : (detail.error || detail.message || ('HTTP ' + resp.status));
+                showProjectExportNotice(
+                    message,
+                    [{
+                        label: projectT('action-retry', 'Retry'),
+                        action: 'retry',
+                        onClick: function () {
+                            hideProjectExportNotice();
+                            renameTaskPreservingXml(taskId);
+                        }
+                    }, projectExportCancelAction()],
+                    'warning'
+                );
+                return;
+            }
+            const modelOnlyFallback = detail.code === 'byte_preserving_rename_unavailable' &&
+                (detail.reason === 'unsupported_source_kind' || detail.reason === 'missing_source');
+            if (modelOnlyFallback) {
+                showProjectExportNotice(
+                    projectT(
+                        'project-task-xml-rename-unavailable',
+                        'This project has no retained Project XML source to patch in place. The task can be renamed in the project model, but exported XML will be regenerated.'
+                    ),
+                    [{
+                        label: projectT('project-task-xml-rename-fallback-action', 'Rename in project model only'),
+                        action: 'model-fallback',
+                        onClick: function () {
+                            hideProjectExportNotice();
+                            renameTaskInProjectModel(taskId, requestedName);
+                        }
+                    }, projectExportCancelAction()],
+                    'warning'
+                );
+                return;
+            }
+            const reason = detail.message || detail.error || ('HTTP ' + resp.status);
+            if (feedback) feedback.textContent = reason;
+            showProjectExportNotice(
+                projectT(
+                    'project-task-xml-rename-failed',
+                    'Byte-preserving XML rename refused: {error}. No task or source bytes were changed.',
+                    { error: reason }
+                ),
+                [projectExportCancelAction()],
+                'error'
+            );
+            return;
+        }
+        if (data && data.task) {
+            const local = findCurrentTask(taskId);
+            if (local) Object.assign(local, data.task);
+            if (currentProjectData && data.revision != null) currentProjectData.revision = data.revision;
+        }
+        await refreshAfterTaskXmlRename(taskId);
+        if (feedback) feedback.textContent = '';
+        showProjectExportNotice(
+            projectT(
+                'project-task-xml-rename-success',
+                'Renamed in the retained Project XML; only that Name span changed (revision {revision}).',
+                { revision: data && data.revision != null ? data.revision : '' }
+            ),
+            [projectExportPreservedAction(), projectExportCancelAction()],
+            'success'
+        );
+    } catch (error) {
+        const message = error && error.message ? error.message : String(error);
+        if (feedback) feedback.textContent = message;
+        projectAlert(projectT('project-error', 'Error: ' + message, { error: message }));
+    }
 }
 
 async function exportProject(format) {
@@ -721,6 +1001,10 @@ async function exportProject(format) {
     }
     const fmt = String(format || 'xml').toLowerCase();
     try {
+        if (fmt === 'original') {
+            await downloadProjectExport('original');
+            return;
+        }
         if (fmt === 'mpp') {
             const caps = await projectExportCapabilities();
             const mppCap = caps && caps.export && caps.export.mpp;
