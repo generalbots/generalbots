@@ -39,6 +39,14 @@ mod docx;
 mod hostile;
 #[path = "office_fidelity/isolation.rs"]
 mod isolation;
+#[path = "office_fidelity/isolation_evidence.rs"]
+mod isolation_evidence;
+#[path = "office_fidelity/isolation_faults.rs"]
+mod isolation_faults;
+#[path = "office_fidelity/isolation_isolation.rs"]
+mod isolation_isolation;
+#[path = "office_fidelity/isolation_publish.rs"]
+mod isolation_publish;
 #[path = "office_fidelity/memory_drive.rs"]
 mod memory_drive;
 #[path = "office_fidelity/pptx.rs"]

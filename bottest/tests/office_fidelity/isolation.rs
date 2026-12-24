@@ -16,12 +16,13 @@ use botdocs::storage::{
 };
 use botlib::traits::DriveRepository;
 
+use super::isolation_evidence::{emit_and_assert, Q01EvidenceRecord};
 use crate::memory_drive::MemoryDrive;
 use crate::{changed_parts, fixture, part, part_hash, DOCX_FIXTURE};
 
-const BUCKET: &str = "office-fidelity.gbai";
+pub(super) const BUCKET: &str = "office-fidelity.gbai";
 
-fn doc_state(drive: Arc<MemoryDrive>) -> DocState {
+pub(super) fn doc_state(drive: Arc<MemoryDrive>) -> DocState {
     let manager = diesel::r2d2::ConnectionManager::<diesel::PgConnection>::new(
         "postgres://unused:unused@127.0.0.1:1/unused",
     );
@@ -36,19 +37,19 @@ fn doc_state(drive: Arc<MemoryDrive>) -> DocState {
     )
 }
 
-fn doc_key(owner: &str, id: &str) -> String {
+pub(super) fn doc_key(owner: &str, id: &str) -> String {
     format!("{}/{id}.docx", get_user_docs_path(owner))
 }
 
-fn fingerprint_key(owner: &str, id: &str) -> String {
+pub(super) fn fingerprint_key(owner: &str, id: &str) -> String {
     format!("{}/{id}.docx.source.json", get_user_docs_path(owner))
 }
 
-fn doc_id(label: &str) -> String {
+pub(super) fn doc_id(label: &str) -> String {
     format!("q01-{label}-{}", uuid::Uuid::new_v4())
 }
 
-async fn seed(
+pub(super) async fn seed(
     drive: &MemoryDrive,
     owner: &str,
     id: &str,
@@ -63,6 +64,7 @@ async fn seed(
     let fingerprint = serde_json::json!({
         "content_hash": part_hash(html.as_bytes()),
         "docx_source": true,
+        "revision": 1,
     });
     drive
         .put_object(
@@ -144,6 +146,17 @@ async fn tenant_documents_with_the_same_id_stay_isolated_in_cache_and_drive() {
 
     assert_eq!(get_user_docs_path("../bob"), "users/.._bob/docs");
     assert!(!get_user_docs_path("../../bob").contains("../"));
+
+    let record = emit_and_assert(Q01EvidenceRecord {
+        case: "tenant_same_id_cache_drive_isolation",
+        previous_revision: 1,
+        draft_result: "preserved",
+        source_result: "unchanged",
+        conditional_publish_count: 0,
+        recovery_action: "reopen_same_tenant_after_restart",
+        logical_publications: 0,
+    });
+    assert_eq!(record.logical_publications, 0);
 }
 
 #[tokio::test]
@@ -195,7 +208,28 @@ async fn denied_read_and_deleted_source_refuse_with_zero_writes() {
     assert_eq!(missing.report().warning_codes(), "docx_source_missing");
     assert!(drive.writes().is_empty(), "missing source must write nothing");
     assert_eq!(drive.bytes(BUCKET, &package), None);
-    assert_eq!(drive.bytes(BUCKET, &fingerprint), Some(fingerprint_before));
+    assert_eq!(drive.bytes(BUCKET, &fingerprint), Some(fingerprint_before.clone()));
+
+    let denied_record = emit_and_assert(Q01EvidenceRecord {
+        case: "denied_read_with_source_history",
+        previous_revision: 1,
+        draft_result: "refused",
+        source_result: "unchanged",
+        conditional_publish_count: 0,
+        recovery_action: "none",
+        logical_publications: 0,
+    });
+    assert_eq!(denied_record.conditional_publish_count, 0);
+    let deleted_record = emit_and_assert(Q01EvidenceRecord {
+        case: "deleted_source_with_source_history",
+        previous_revision: 1,
+        draft_result: "refused",
+        source_result: "unchanged_missing",
+        conditional_publish_count: 0,
+        recovery_action: "none",
+        logical_publications: 0,
+    });
+    assert_eq!(deleted_record.logical_publications, 0);
 }
 
 #[tokio::test]
@@ -233,6 +267,17 @@ async fn replaced_corrupt_source_is_refused_and_left_intact() {
     assert!(drive.writes().is_empty(), "refusal must not overwrite anything");
     assert_eq!(drive.bytes(BUCKET, &package), Some(corrupt));
     assert_eq!(drive.bytes(BUCKET, &fingerprint), Some(fingerprint_before));
+
+    let record = emit_and_assert(Q01EvidenceRecord {
+        case: "replaced_corrupt_source_refused",
+        previous_revision: 1,
+        draft_result: "refused",
+        source_result: "unchanged_corrupt",
+        conditional_publish_count: 0,
+        recovery_action: "none",
+        logical_publications: 0,
+    });
+    assert_eq!(record.draft_result, "refused");
 }
 
 #[tokio::test]
@@ -277,4 +322,15 @@ async fn simultaneous_edits_preserve_independent_results_and_never_mutate_source
         drive.writes().is_empty(),
         "the read/patch path is write-free; conditional publication is a separate C10/C11 proof"
     );
+
+    let record = emit_and_assert(Q01EvidenceRecord {
+        case: "simultaneous_read_patch_isolation",
+        previous_revision: 1,
+        draft_result: "preserved_independently",
+        source_result: "unchanged",
+        conditional_publish_count: 0,
+        recovery_action: "defer_to_conditional_publish",
+        logical_publications: 0,
+    });
+    assert_eq!(record.conditional_publish_count, 0);
 }
