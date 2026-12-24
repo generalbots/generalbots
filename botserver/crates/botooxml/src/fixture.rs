@@ -7,6 +7,11 @@ use crate::units::ScaleMetadata;
 /// Fixed-point logical coordinate scale: one CSS pixel is 1000 units.
 pub const NORMALIZED_UNITS_PER_CSS_PX: f64 = 1_000.0;
 
+/// Magic prefix for the bounded native/WASM display-list parity payload.
+pub const DISPLAY_LIST_PARITY_MAGIC: [u8; 8] = *b"GBDLP001";
+/// Bound for the serialized parity output buffer (same order as bridge).
+pub const MAX_DISPLAY_LIST_MESSAGE_BYTES: usize = 1 << 20;
+
 /// Builds a hand-authored scene with every display-list record kind.
 pub fn hand_authored_scene() -> RenderOutput {
     let scale = Some(ScaleMetadata::unity());
@@ -200,9 +205,7 @@ pub fn normalize_scene(output: &RenderOutput) -> Result<Vec<i64>, DisplayListErr
     Ok(out)
 }
 
-/// Stable FNV-1a 64-bit digest over normalized coordinates.
-pub fn scene_digest(output: &RenderOutput) -> Result<u64, DisplayListError> {
-    let normalized = normalize_scene(output)?;
+fn digest_normalized(normalized: &[i64]) -> u64 {
     let mut hash: u64 = 0xcbf29ce484222325;
     for value in normalized {
         for byte in value.to_le_bytes() {
@@ -210,7 +213,40 @@ pub fn scene_digest(output: &RenderOutput) -> Result<u64, DisplayListError> {
             hash = hash.wrapping_mul(0x100000001b3);
         }
     }
-    Ok(hash)
+    hash
+}
+
+/// Stable FNV-1a 64-bit digest over normalized coordinates.
+pub fn scene_digest(output: &RenderOutput) -> Result<u64, DisplayListError> {
+    let normalized = normalize_scene(output)?;
+    Ok(digest_normalized(&normalized))
+}
+
+/// Serializes the shared hand-authored fixture parity payload:
+/// magic + digest (u64 LE) + coordinate count (u32 LE) + i64 LE coordinates.
+/// The same bytes are produced by native tests and the target-gated WASM
+/// `gb_display_list_digest` output buffer.
+pub fn display_list_parity_payload() -> Result<Vec<u8>, DisplayListError> {
+    let normalized = normalize_scene(&hand_authored_scene())?;
+    let digest = digest_normalized(&normalized);
+    let count = u32::try_from(normalized.len())
+        .map_err(|_| DisplayListError::Overflow("display list coordinate count"))?;
+    let capacity = 8usize
+        .checked_add(8)
+        .and_then(|size| size.checked_add(4))
+        .and_then(|size| normalized.len().checked_mul(8).and_then(|items| size.checked_add(items)))
+        .ok_or(DisplayListError::Overflow("display list payload"))?;
+    if capacity > MAX_DISPLAY_LIST_MESSAGE_BYTES {
+        return Err(DisplayListError::Overflow("display list payload"));
+    }
+    let mut payload = Vec::with_capacity(capacity);
+    payload.extend_from_slice(&DISPLAY_LIST_PARITY_MAGIC);
+    payload.extend_from_slice(&digest.to_le_bytes());
+    payload.extend_from_slice(&count.to_le_bytes());
+    for value in normalized {
+        payload.extend_from_slice(&value.to_le_bytes());
+    }
+    Ok(payload)
 }
 
 #[cfg(test)]
