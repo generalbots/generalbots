@@ -1,11 +1,17 @@
 pub mod ws;
 pub mod ws_auth;
+mod ws_guard;
 
 pub use ws::handle_slides_websocket;
 
+use crate::access::can_join_deck_collab;
+use crate::auth::SlidesUser;
+use crate::storage::DriveOps;
 use crate::types::SlideMessage;
-use axum::extract::Path;
-use axum::response::IntoResponse;
+use crate::SlidesState;
+use axum::extract::{Path, State};
+use axum::http::StatusCode;
+use axum::response::{IntoResponse, Response};
 use axum::Json;
 use chrono::Utc;
 use serde::{Deserialize, Serialize};
@@ -136,7 +142,25 @@ pub fn get_presenter_control() -> &'static PresenterControlMap {
     PRESENTER_CONTROL.get_or_init(|| Arc::new(tokio::sync::RwLock::new(HashMap::new())))
 }
 
-pub async fn handle_get_collaborators(Path(presentation_id): Path<String>) -> impl IntoResponse {
+fn forbidden_presence() -> Response {
+    (
+        StatusCode::FORBIDDEN,
+        Json(serde_json::json!({
+            "error": "deck_access_denied",
+            "code": "slides_collab_forbidden",
+        })),
+    )
+        .into_response()
+}
+
+pub async fn handle_get_collaborators<D: DriveOps + Send + Sync + 'static>(
+    State(state): State<Arc<SlidesState<D>>>,
+    user: SlidesUser,
+    Path(presentation_id): Path<String>,
+) -> Response {
+    if !can_join_deck_collab(state.as_ref(), &presentation_id, &user).await {
+        return forbidden_presence();
+    }
     let presence = get_presence().read().await;
     // No presence recorded for a deck is the normal, empty case.
     let users: Vec<&UserPresence> = match presence.get(&presentation_id) {
@@ -148,18 +172,33 @@ pub async fn handle_get_collaborators(Path(presentation_id): Path<String>) -> im
         "count": users.len(),
         "users": users
     }))
+    .into_response()
 }
 
-pub async fn handle_get_presence(Path(presentation_id): Path<String>) -> impl IntoResponse {
+pub async fn handle_get_presence<D: DriveOps + Send + Sync + 'static>(
+    State(state): State<Arc<SlidesState<D>>>,
+    user: SlidesUser,
+    Path(presentation_id): Path<String>,
+) -> Response {
+    if !can_join_deck_collab(state.as_ref(), &presentation_id, &user).await {
+        return forbidden_presence();
+    }
     let presence = get_presence().read().await;
     let users = match presence.get(&presentation_id) {
         Some(users) => users.clone(),
         None => Vec::new(),
     };
-    Json(serde_json::json!({ "users": users }))
+    Json(serde_json::json!({ "users": users })).into_response()
 }
 
-pub async fn handle_get_typing(Path(presentation_id): Path<String>) -> impl IntoResponse {
+pub async fn handle_get_typing<D: DriveOps + Send + Sync + 'static>(
+    State(state): State<Arc<SlidesState<D>>>,
+    user: SlidesUser,
+    Path(presentation_id): Path<String>,
+) -> Response {
+    if !can_join_deck_collab(state.as_ref(), &presentation_id, &user).await {
+        return forbidden_presence();
+    }
     let typing = get_typing().read().await;
     let indicators = match typing.get(&presentation_id) {
         Some(indicators) => indicators.clone(),
@@ -172,16 +211,23 @@ pub async fn handle_get_typing(Path(presentation_id): Path<String>) -> impl Into
         .filter(|t| (now - t.started_at).num_seconds() < 5)
         .collect();
 
-    Json(serde_json::json!({ "typing": active }))
+    Json(serde_json::json!({ "typing": active })).into_response()
 }
 
-pub async fn handle_get_selections(Path(presentation_id): Path<String>) -> impl IntoResponse {
+pub async fn handle_get_selections<D: DriveOps + Send + Sync + 'static>(
+    State(state): State<Arc<SlidesState<D>>>,
+    user: SlidesUser,
+    Path(presentation_id): Path<String>,
+) -> Response {
+    if !can_join_deck_collab(state.as_ref(), &presentation_id, &user).await {
+        return forbidden_presence();
+    }
     let selections = get_selections().read().await;
     let sels = match selections.get(&presentation_id) {
         Some(sels) => sels.clone(),
         None => Vec::new(),
     };
-    Json(serde_json::json!({ "selections": sels }))
+    Json(serde_json::json!({ "selections": sels })).into_response()
 }
 
 pub async fn handle_get_mentions(Path(user_id): Path<String>) -> impl IntoResponse {

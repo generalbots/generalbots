@@ -115,6 +115,9 @@ collab-audience-participant = Participant
 collab-no-one-else = Personne d'autre n'est ici
 collab-unavailable = Collaboration indisponible
 collab-retry = Réessayer
+collab-follow-title = Collaborateurs et suivi
+collab-collaborator-joined = { $name } a rejoint
+collab-resync = Synchronisation des modifications manquées…
 
 update-available-title = Mise à jour disponible — v{ $version }
 update-now = Mettre à jour maintenant

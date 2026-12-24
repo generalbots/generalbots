@@ -121,6 +121,9 @@ collab-audience-participant = Участник
 collab-no-one-else = Здесь больше никого нет.
 collab-unavailable = Отсутствие сотрудничества
 collab-retry = Повторить
+collab-follow-title = Сотрудники и отслеживание
+collab-collaborator-joined = { $name } присоединился
+collab-resync = Синхронизация пропущенных изменений…
 
 update-available-title = Обновление: v{ $version }
 update-now = Обновить

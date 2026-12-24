@@ -22,6 +22,22 @@ mod websocket_auth;
 
 use self::websocket_auth::{extract_user_from_request, reason_code, unauthorized, WsAuthQuery};
 
+fn forbidden_sheet() -> Response {
+    (
+        axum::http::StatusCode::FORBIDDEN,
+        [
+            ("x-auth-error", "forbidden_resource"),
+            ("x-auth-reason", "sheet_access_denied"),
+        ],
+        axum::Json(serde_json::json!({
+            "error": "sheet_access_denied",
+            "code": "sheet_ws_forbidden",
+            "reason": "sheet_access_denied",
+        })),
+    )
+        .into_response()
+}
+
 pub async fn handle_sheet_websocket(
     ws: WebSocketUpgrade,
     State(state): State<Arc<SheetState>>,
@@ -33,9 +49,21 @@ pub async fn handle_sheet_websocket(
     // upgrade is authenticated by the HttpOnly `gb-access-token` cookie when
     // the query string carries none. Bearer (non-browser clients) still wins.
     match extract_user_from_request(&headers, &q.token) {
-        Ok(identity) => ws
-            .on_upgrade(move |socket| handle_sheet_connection(socket, state, sheet_id, identity))
-            .into_response(),
+        Ok(identity) => {
+            if state
+                .sessions
+                .get_or_load(state.as_ref(), &identity.0, &sheet_id)
+                .await
+                .is_err()
+            {
+                log::warn!("sheet ws refused for sheet {sheet_id}: sheet_access_denied");
+                return forbidden_sheet();
+            }
+            ws.on_upgrade(move |socket| {
+                handle_sheet_connection(socket, state, sheet_id, identity)
+            })
+            .into_response()
+        }
         Err(reason) => {
             log::warn!(
                 "sheet ws refused for sheet {sheet_id}: {}",

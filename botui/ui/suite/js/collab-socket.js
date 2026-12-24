@@ -12,7 +12,58 @@
     }
   }
 
+  // Ephemeral cursor/selection updates are coalesced per frame type so a
+  // burst of pointer or selection events never floods the socket. Sending is
+  // still bounded to one pending frame per type; acknowledged edits and
+  // presence/typing frames never pass through this queue.
+  function createEphemeralQueue(delayMs, send) {
+    var pending = new Map();
+    var timer = null;
+    function flush() {
+      if (timer) {
+        clearTimeout(timer);
+        timer = null;
+      }
+      if (!pending.size) return;
+      var batch = pending;
+      pending = new Map();
+      batch.forEach(function (message) {
+        try { send(message); } catch (_) { /* a closed socket drops the stale frame */ }
+      });
+    }
+    return {
+      push: function (message) {
+        if (!message || !message.msg_type) return false;
+        pending.set(message.msg_type, message);
+        if (!timer) timer = setTimeout(flush, delayMs);
+        return true;
+      },
+      flush: flush,
+      clear: function () {
+        if (timer) {
+          clearTimeout(timer);
+          timer = null;
+        }
+        pending.clear();
+      },
+      size: function () { return pending.size; }
+    };
+  }
+
+  function resyncInfo(message) {
+    var payload = null;
+    if (message && typeof message.content === "string") {
+      try { payload = JSON.parse(message.content); } catch (_) { payload = null; }
+    }
+    return {
+      reason: payload && payload.reason ? String(payload.reason) : "lagged",
+      skipped: payload && typeof payload.skipped === "number" ? payload.skipped : Number(payload && payload.skipped) || 0
+    };
+  }
+
   window.GBCollabSocket = { closeIfOpen: closeIfOpen };
+  window.GBCollabSocket.createEphemeralQueue = createEphemeralQueue;
+  window.GBCollabSocket.resyncInfo = resyncInfo;
 })(window);
 
 (function (window) {
@@ -50,8 +101,10 @@
   function avatar(user, size) {
     const px = size || 28;
     const initial = (user.user_name || user.name || "?").trim().charAt(0).toUpperCase();
+    const label = user.user_name || user.name || user.user_id;
     return el("span", {
-      class: "gb-collab-avatar", title: user.user_name || user.name || user.user_id,
+      class: "gb-collab-avatar", title: label,
+      role: "img", "aria-label": label,
       data: { userId: user.user_id, color: user.user_color || user.color },
       style: {
         display: "inline-flex", alignItems: "center", justifyContent: "center",

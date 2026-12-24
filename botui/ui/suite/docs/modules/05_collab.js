@@ -239,6 +239,32 @@ function initCollab() {
   var typingEl = document.getElementById("typing-indicator");
   var currentDocId = "";
   var syncScheduled = false;
+  var typingTimer = null;
+  function typingMap() { return (window.__gbTypingUsers = window.__gbTypingUsers || new Map()); }
+  function renderTyping() {
+    var map = typingMap();
+    var now = Date.now();
+    var arr = [];
+    var next = Infinity;
+    map.forEach(function (m, id) {
+      var raw = m && m.timestamp;
+      var ms = typeof raw === "number" ? raw : (typeof raw === "string" ? Date.parse(raw) : 0);
+      var age = ms > 0 ? now - ms : 0;
+      if (age >= 5000) { map.delete(id); return; }
+      if (ms > 0) next = Math.min(next, 5000 - age);
+      arr.push(m);
+    });
+    if (typingTimer) { clearTimeout(typingTimer); typingTimer = null; }
+    if (arr.length && isFinite(next)) typingTimer = setTimeout(renderTyping, Math.max(100, next));
+    if (window.GBCollab && window.GBCollab.helpers) {
+      window.GBCollab.helpers.renderTypingIndicator(typingEl, arr);
+    }
+  }
+  function pruneTyping(users) {
+    var active = new Set((users || []).map(function (u) { return u && u.user_id; }));
+    typingMap().forEach(function (_, id) { if (!active.has(id)) typingMap().delete(id); });
+    renderTyping();
+  }
 
   function renderedDocId() {
     var article = document.querySelector("article[contenteditable]");
@@ -272,6 +298,8 @@ function initCollab() {
       }
     },
     onDisconnect: function () {
+      typingMap().clear();
+      renderTyping();
       if (window.DocsPresence) window.DocsPresence.clearAll();
     },
     onMessage: function (msg) {
@@ -283,20 +311,27 @@ function initCollab() {
     },
     onPresence: function (users) {
       if (window.DocsPresence) window.DocsPresence.sync(users);
+      pruneTyping(users);
+    },
+    onResync: function (info) {
+      window.__gbLastResync = info || { reason: "lagged", skipped: 0 };
+      if (window.DocsConflictGuard && typeof window.DocsConflictGuard.markRemote === "function") {
+        window.DocsConflictGuard.markRemote(currentDocId);
+      }
+      if (window.DocsNav && typeof window.DocsNav.markEditorStale === "function") {
+        window.DocsNav.markEditorStale("remote-resync");
+      }
+      if (window.GBCollabA11y && typeof window.GBCollabA11y.announce === "function") {
+        var text = window.gbT ? window.gbT("collab-resync", "Syncing missed changes…") : "Syncing missed changes…";
+        window.GBCollabA11y.announce(text);
+      }
     },
     onTyping: function (msg) {
-      var map = (window.__gbTypingUsers = window.__gbTypingUsers || new Map());
+      var map = typingMap();
+      if (!msg) return;
       if (msg.msg_type === "typing_start") map.set(msg.user_id, msg);
       else map.delete(msg.user_id);
-      var arr = Array.from(map.values()).filter(function (m) {
-        var raw = m && m.timestamp;
-        var ms = typeof raw === "number" ? raw : (typeof raw === "string" ? Date.parse(raw) : 0);
-        var age = ms > 0 ? Date.now() - ms : 0;
-        return age < 5000;
-      });
-      if (window.GBCollab && window.GBCollab.helpers) {
-        window.GBCollab.helpers.renderTypingIndicator(typingEl, arr);
-      }
+      renderTyping();
     },
     onEdit: function (msg) {
       if (!msg) return;

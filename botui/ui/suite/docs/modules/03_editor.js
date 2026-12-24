@@ -1,10 +1,8 @@
 "use strict";
-
 // ensureDocArticle in 03a_article.js publishes data-gb-field-alias", "document body".
 function getActiveArticle() {
   return document.querySelector("article[contenteditable]");
 }
-
 function updatePageCount(measuredHeight) {
   var el = document.getElementById("pageCount");
   if (!el) return;
@@ -320,7 +318,9 @@ function attachEditorHandlers(host) {
   });
   article.addEventListener("click", function () {
     if (window.GBCollab && window.GBCollab.isConnected && window.GBCollab.isConnected()) {
-      window.GBCollab.sendCursor(getCaretCharacterOffsetWithin(article));
+      var clickOffsets = getSelectionCharacterOffsets(article);
+      if (clickOffsets.start !== clickOffsets.end) window.GBCollab.sendSelection(clickOffsets.start, clickOffsets.end);
+      else window.GBCollab.sendCursor(clickOffsets.start || getCaretCharacterOffsetWithin(article));
     }
   });
   updatePageCount();

@@ -58,7 +58,7 @@ pub fn configure_slides_routes<D: DriveOps + Send + Sync + 'static>() -> Router<
         .route("/api/slides/:id", get(handle_get_presentation_by_id::<D>))
         .route(
             "/api/slides/:id/collaborators",
-            get(handle_get_collaborators),
+            get(handle_get_collaborators::<D>),
         )
         .route("/api/slides/slide/add", post(handle_add_slide::<D>))
         .route("/api/slides/slide/delete", post(handle_delete_slide::<D>))
@@ -130,15 +130,15 @@ pub fn configure_slides_routes<D: DriveOps + Send + Sync + 'static>() -> Router<
         )
         .route(
             "/api/slides/:presentation_id/presence",
-            get(handle_get_presence),
+            get(handle_get_presence::<D>),
         )
         .route(
             "/api/slides/:presentation_id/typing",
-            get(handle_get_typing),
+            get(handle_get_typing::<D>),
         )
         .route(
             "/api/slides/:presentation_id/selections",
-            get(handle_get_selections),
+            get(handle_get_selections::<D>),
         )
         .route("/api/slides/mentions/:user_id", get(handle_get_mentions))
         .route(

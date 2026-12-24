@@ -1,9 +1,24 @@
 "use strict";
 (function () {
-  const cursors = new Map();  
-  const typings = new Map();  
-  let onlineUsers = [];       
-  let announcedOnce = false;  
+  const cursors = new Map();
+  const selections = new Map();
+  const typings = new Map();
+  let onlineUsers = [];
+  let announcedOnce = false;
+
+  function tr(key, fallback, params) {
+    var text = fallback;
+    if (typeof window.gbT === "function") {
+      try { text = window.gbT(key, fallback, params) || fallback; } catch (_) { text = fallback; }
+    } else if (window.i18n && typeof window.i18n.t === "function") {
+      var value = window.i18n.t(key, params);
+      if (value && value !== key) text = value;
+    }
+    if (params) Object.keys(params).forEach(function (name) {
+      text = String(text).replace(new RegExp("\\{\\s*\\$?" + name + "\\s*\\}", "g"), params[name]);
+    });
+    return text;
+  }
 
   function elById(id) {
     if (!id) return null;
@@ -22,26 +37,60 @@
     cursors.delete(userId);
   }
 
-  function showCursor(userId, name, color, elementId, slide) {
+  function removeSelection(userId) {
+    const s = selections.get(userId);
+    if (s && s.overlays) {
+      s.overlays.forEach(function (overlay) {
+        if (overlay && overlay.parentNode) overlay.parentNode.removeChild(overlay);
+      });
+    }
+    selections.delete(userId);
+  }
+
+  function removeUser(userId) {
     removeCursor(userId);
-    const entry = { overlay: null, elementId: elementId, slide: slide };
-    cursors.set(userId, entry);
+    removeSelection(userId);
+  }
+
+  function overlayFor(userId, elementId, name, color, className, showLabel) {
     const el = elById(elementId);
-    if (!el) return;
+    if (!el) return null;
     const overlay = document.createElement("div");
-    overlay.className = "sl-remote-cursor";
+    overlay.className = className;
+    overlay.dataset.userId = userId;
+    overlay.setAttribute("aria-hidden", "true");
     overlay.style.cssText =
       "position:absolute;inset:0;border:2px solid " + color + ";border-radius:2px;" +
       "pointer-events:none;z-index:6;box-shadow:0 0 0 1px color-mix(in srgb, var(--id-surface-solid) 20%, transparent);";
-    const tag = document.createElement("div");
-    tag.textContent = name;
-    tag.style.cssText =
-      "position:absolute;top:-18px;left:0;padding:1px 6px;font-size:10px;line-height:14px;" +
-      "font-weight:600;color:var(--id-surface-solid);background:" + color + ";border-radius:3px 3px 3px 0;" +
-      "white-space:nowrap;pointer-events:none;box-shadow:0 1px 2px color-mix(in srgb, var(--id-ink) 40%, transparent);";
-    overlay.appendChild(tag);
+    if (showLabel) {
+      const tag = document.createElement("div");
+      tag.textContent = name;
+      tag.setAttribute("aria-hidden", "true");
+      tag.style.cssText =
+        "position:absolute;top:-18px;left:0;padding:1px 6px;font-size:10px;line-height:14px;" +
+        "font-weight:600;color:var(--id-surface-solid);background:" + color + ";border-radius:3px 3px 3px 0;" +
+        "white-space:nowrap;pointer-events:none;box-shadow:0 1px 2px color-mix(in srgb, var(--id-ink) 40%, transparent);";
+      overlay.appendChild(tag);
+    }
     el.appendChild(overlay);
-    entry.overlay = overlay;
+    return overlay;
+  }
+
+  function showCursor(userId, name, color, elementId, slide) {
+    removeUser(userId);
+    const entry = { overlay: null, elementId: elementId, slide: slide };
+    cursors.set(userId, entry);
+    entry.overlay = overlayFor(userId, elementId, name, color, "sl-remote-cursor", true);
+  }
+
+  function showSelection(userId, name, color, ids, slide) {
+    removeUser(userId);
+    const entry = { overlays: [], elementId: ids[0], slide: slide };
+    selections.set(userId, entry);
+    ids.forEach(function (elementId, index) {
+      const overlay = overlayFor(userId, elementId, name, color, "sl-remote-cursor sl-remote-selection", index === 0);
+      if (overlay) entry.overlays.push(overlay);
+    });
   }
 
   function clearTyping(userId) {
@@ -56,7 +105,9 @@
     if (!el) return;
     const pill = document.createElement("div");
     pill.className = "sl-remote-typing";
-    pill.textContent = name + " is typing…";
+    pill.dataset.userId = userId;
+    pill.setAttribute("aria-hidden", "true");
+    pill.textContent = tr("collab-typing-one", "{ $name } is typing…", { name: name });
     pill.style.cssText =
       "position:absolute;top:-20px;left:0;padding:2px 8px;font-size:11px;line-height:16px;" +
       "font-style:italic;color:var(--id-gray-100);background:" + color + ";border-radius:999px;" +
@@ -73,18 +124,25 @@
   window.SlidesPresence = {
     cursor: function (msg) {
       var A = window.GBCollabAudience;
-      if (A && !A.cursorAllowed(A.current())) { if (msg) removeCursor(msg.user_id); return; }
-      if (!msg || !msg.element_id) { if (msg) removeCursor(msg.user_id); return; }
+      if (A && !A.cursorAllowed(A.current())) { if (msg) removeUser(msg.user_id); return; }
+      if (!msg || !msg.element_id) { if (msg) removeUser(msg.user_id); return; }
       showCursor(msg.user_id, msg.user_name || "User", msg.user_color || presenceColor(), msg.element_id, msg.slide_index);
     },
 
     selection: function (msg) {
       var A = window.GBCollabAudience;
-      if (A && !A.selectionAllowed(A.current())) { if (msg) removeCursor(msg.user_id); return; }
-      if (!msg || !msg.data) return;
-      const ids = Array.isArray(msg.data.element_ids) ? msg.data.element_ids : [];
-      if (!ids.length) { removeCursor(msg.user_id); return; }
-      showCursor(msg.user_id, msg.user_name || "User", msg.user_color || presenceColor(), ids[0], msg.slide_index);
+      if (A && !A.selectionAllowed(A.current())) { if (msg) removeUser(msg.user_id); return; }
+      if (!msg || !msg.data) { if (msg) removeUser(msg.user_id); return; }
+      let data = msg.data;
+      if (typeof data === "string") {
+        try { data = JSON.parse(data); } catch (_) { data = null; }
+      }
+      const ids = data && Array.isArray(data.element_ids)
+        ? data.element_ids.filter(function (id) { return typeof id === "string" && id; })
+        : [];
+      if (!ids.length) { removeUser(msg.user_id); return; }
+      const slide = typeof data.slide_index === "number" ? data.slide_index : msg.slide_index;
+      showSelection(msg.user_id, msg.user_name || "User", msg.user_color || presenceColor(), ids, slide);
     },
 
     typing: function (msg) {
@@ -103,11 +161,14 @@
       onlineUsers = safe;
       const active = new Set(onlineUsers.map(function (u) { return u.user_id; }));
       cursors.forEach(function (_, id) { if (!active.has(id)) removeCursor(id); });
+      selections.forEach(function (_, id) { if (!active.has(id)) removeSelection(id); });
       typings.forEach(function (_, id) { if (!active.has(id)) clearTyping(id); });
       if (announcedOnce) {
         onlineUsers.forEach(function (u) {
           if (!prev.has(u.user_id) && window.GBCollabA11y) {
-            window.GBCollabA11y.announce((u.user_name || "A collaborator") + " joined");
+            window.GBCollabA11y.announce(tr("collab-collaborator-joined", "{ $name } joined", {
+              name: u.user_name || tr("collab-audience-participant", "Participant")
+            }));
           }
         });
       }
@@ -121,7 +182,7 @@
     follow: function (userId) {
       const A = window.GBCollabAudience;
       if (A && !A.followAllowed(A.current())) return;
-      const c = cursors.get(userId);
+      const c = cursors.get(userId) || selections.get(userId);
       if (!c) return;
       const reveal = function (remaining) {
         const el = elById(c.elementId);
@@ -144,7 +205,9 @@
 
     clearAll: function () {
       cursors.forEach(function (_, id) { removeCursor(id); });
+      selections.forEach(function (_, id) { removeSelection(id); });
       typings.forEach(function (_, id) { clearTyping(id); });
+      onlineUsers = [];
     }
   };
 })();
