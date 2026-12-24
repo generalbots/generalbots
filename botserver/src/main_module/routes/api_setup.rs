@@ -55,10 +55,7 @@ pub fn setup_api_routes() -> Router<Arc<AppState>> {
             "/api/settings/sample",
             get(super::sample_settings::handle_get).put(super::sample_settings::handle_put),
         )
-        .route(
-            "/api/settings/sample/preview",
-            get(super::sample_settings::handle_preview),
-        )
+        .route("/api/settings/sample/preview", get(super::sample_settings::handle_preview))
         .route(
             "/api/manifest",
             get(super::product_handlers::get_workspace_manifest),

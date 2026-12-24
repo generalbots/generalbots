@@ -1,0 +1,70 @@
+use super::catalog::{
+    catalog, default_groups, normalize_groups, ASSET_KINDS, SUPPORTED_LOCALES, TEMPLATE_ORDER,
+};
+use super::state::{sanitize_stored, StoredSelection};
+
+#[test]
+fn embedded_catalog_covers_ten_templates_ten_locales_and_71_apps() {
+    let catalog = catalog().expect("embedded catalog must parse");
+    assert_eq!(catalog.version, 1);
+    assert_eq!(catalog.templates.len(), 10);
+    let app_count: usize = catalog.app_groups.values().map(Vec::len).sum();
+    assert_eq!(app_count, 71, "catalog must cover all 71 registry app IDs");
+    for template_id in TEMPLATE_ORDER {
+        let template = catalog
+            .templates
+            .get(*template_id)
+            .unwrap_or_else(|| panic!("missing template {template_id}"));
+        assert_eq!(template.locales.len(), 10, "{template_id} needs ten locales");
+        assert_eq!(template.staff.len(), 5, "{template_id} needs five colleagues");
+        for locale in SUPPORTED_LOCALES {
+            let assets = template
+                .locales
+                .get(*locale)
+                .unwrap_or_else(|| panic!("{template_id} missing locale {locale}"));
+            for kind in ASSET_KINDS {
+                assert!(assets.contains_key(*kind), "{template_id}/{locale} missing {kind}");
+            }
+        }
+    }
+}
+
+#[test]
+fn group_normalization_orders_and_rejects_unknown_groups() {
+    let groups = normalize_groups(&[
+        "utilities".to_string(),
+        "collaboration".to_string(),
+        "collaboration".to_string(),
+    ])
+    .expect("known groups normalize");
+    assert_eq!(groups, vec!["collaboration".to_string(), "utilities".to_string()]);
+    assert!(normalize_groups(&["not-a-group".to_string()]).is_err());
+}
+
+#[test]
+fn default_groups_include_independent_groups_from_the_issue_table() {
+    let education = default_groups("education");
+    assert!(education.contains(&"collaboration".to_string()));
+    assert!(education.contains(&"work".to_string()));
+    assert!(education.contains(&"billing".to_string()));
+    assert!(education.contains(&"utilities".to_string()));
+
+    let media = default_groups("media-marketing");
+    assert!(media.contains(&"creative".to_string()));
+}
+
+#[test]
+fn sanitize_stored_drops_unknown_template_and_groups() {
+    let state = sanitize_stored(StoredSelection {
+        template: Some("nope".to_string()),
+        groups: vec!["collaboration".to_string()],
+        revision: 4,
+        locale: Some("sv".to_string()),
+        last_template: Some("education".to_string()),
+    });
+    assert!(state.template.is_none());
+    assert!(state.groups.is_empty());
+    assert_eq!(state.revision, 4);
+    assert!(state.locale.is_none());
+    assert_eq!(state.last_template.as_deref(), Some("education"));
+}
