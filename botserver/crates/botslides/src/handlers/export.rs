@@ -371,3 +371,7 @@ fn header_number(count: usize) -> axum::http::HeaderValue {
 #[cfg(test)]
 #[path = "export_tests.rs"]
 mod tests;
+
+#[cfg(test)]
+#[path = "export_roundtrip_tests.rs"]
+mod export_roundtrip_tests;
