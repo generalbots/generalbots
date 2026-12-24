@@ -116,6 +116,7 @@ sizes. Each case carries:
 | `scripts/botcheck/src/bin/officestress_tools/matrix.rs` | policy constants, feature matrix, config resolution |
 | `scripts/botcheck/src/bin/officestress_tools/builders.rs` | content builders + feature-marker verification |
 | `scripts/botcheck/src/bin/officestress_tools/zip.rs` | deterministic ZIP writer, sizing, SHA-256 |
+| `scripts/botcheck/src/bin/officestress_tools/q04.rs` | Q04 workload/budget plan, runner contract and fail-closed gate (#4718) |
 
 ## Measurement harness (`officestress-tools measure`)
 
@@ -173,3 +174,40 @@ The harness is infrastructure: the 2/4/8 GB cgroup run, a real server PID,
 browser heap/wire observations and the full import/export workloads must be
 supplied by a hardware/UAT lane. This repo lane only proves the harness logic,
 the SKIP path and the gate's fail-closed behaviour.
+
+## Q04 Rust Office workload matrix (`officestress-tools q04`)
+
+`ops/office-slo.yaml` `office_q04` declares the Rust Office Q04 matrix (#4718):
+docs/sheets/slides x small/typical/large, cold and warm deterministic sample
+counts (3 each), hardware fields, the eight evidence metrics and provisional
+budgets. It is a declaration, never a measurement. `project` is explicitly in
+`blocked_scope` until A04/Q03 supply a standalone MSPDI baseline fixture.
+
+The eight measured fields are `peak_rss_bytes`, `decoded_bytes`,
+`open_latency_ms`, `first_viewport_ms`, `edit_latency_ms`, `save_latency_ms`,
+`cancellation_time_ms` and `bytes_rewritten`. The harness measures
+`peak_rss_bytes` from the workload process; a workload adapter writes the other
+seven numeric fields to the `{sample_file}` placeholder. Content/PII keys are
+rejected, missing samples remain `UNVERIFIED`, and `q04 --gate` exits nonzero
+unless every sample is present and within budget. Q04 reports keep the A02
+comparison `UNVERIFIED` until an actual measured A02 baseline exists.
+
+```bash
+# Offline contract + self-test (also runs from `measure --self-test`).
+cargo run --locked --quiet --manifest-path scripts/botcheck/Cargo.toml --no-default-features --features tools --bin officestress-tools -- q04 --self-test
+
+# Repeatable plan: lists workloads, budgets and deterministic sample counts,
+# with measurements=null (never invents numbers).
+cargo run --locked --quiet --manifest-path scripts/botcheck/Cargo.toml --no-default-features --features tools --bin officestress-tools -- q04 --plan
+
+# Hardware runner: requires an authorized Q03/R08 workload adapter that writes
+# the seven sample fields to {sample_file}; the harness adds peak_rss_bytes.
+cargo run --locked --quiet --manifest-path scripts/botcheck/Cargo.toml --no-default-features --features tools --bin officestress-tools -- q04 --run \
+  --workload-cmd '<authorized workload adapter> --app {app} --class {class} --fixture {fixture} --mode {mode} --iteration {iteration} --sample-file {sample_file}' \
+  --report /tmp/opencode/officestress-q04/report.json
+
+# Re-evaluate a real report; missing/invalid data stays UNVERIFIED and fails closed.
+cargo run --locked --quiet --manifest-path scripts/botcheck/Cargo.toml --no-default-features --features tools --bin officestress-tools -- q04 --gate \
+  --report /tmp/opencode/officestress-q04/report.json \
+  --baseline /tmp/opencode/officestress-q04/baseline.json
+```
