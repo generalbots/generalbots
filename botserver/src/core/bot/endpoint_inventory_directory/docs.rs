@@ -151,6 +151,11 @@ pub(crate) const ROUTES: &[ApiEndpoint] = &[
     },
     ApiEndpoint {
         method: "GET",
+        path: "/api/docs/export/odt",
+        summary: "registered in crates/botdocs/src/lib.rs",
+    },
+    ApiEndpoint {
+        method: "GET",
         path: "/api/docs/export/pdf",
         summary: "registered in crates/botdocs/src/lib.rs",
     },
