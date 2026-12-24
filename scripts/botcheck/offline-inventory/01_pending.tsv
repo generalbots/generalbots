@@ -29,3 +29,5 @@ botui/ui/suite/tests/issue_4363_terminal_offline.js	pending-review	suite-offline
 botui/ui/suite/tests/issue_4304_tasks_deadline_load_offline.js	pending-review	suite-offline	none	-	reviewed-rust-botcheck-only
 botui/ui/suite/tests/issue_4294_goals_chat_goal_offline.js	pending-review	suite-offline	none	-	reviewed-rust-botcheck-only
 botui/ui/suite/tests/issue_4342_run_stale_mcp_context_offline.js	pending-review	suite-vibe	none	-	reviewed-rust-botcheck-only
+botui/ui/suite/tests/issue_4711_botooxml_bridge_offline.js	pending-review	suite-office	none	-	reviewed-rust-botcheck-only
+botui/ui/suite/tests/issue_4711_botooxml_worker_offline.js	pending-review	suite-office	none	-	reviewed-rust-botcheck-only
