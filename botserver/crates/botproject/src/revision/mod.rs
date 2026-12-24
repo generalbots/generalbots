@@ -32,3 +32,5 @@ mod revision_4275_roundtrip_tests;
 mod revision_4275_apply_tests;
 #[cfg(test)]
 mod project_revision_guard_tests;
+#[cfg(test)]
+mod revision_source_binding_tests;
