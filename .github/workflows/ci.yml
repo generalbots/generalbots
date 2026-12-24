@@ -2292,6 +2292,10 @@ jobs:
           - botsettings
           - botsecurity-auth
           - botdocs
+          # #4792 — shared pure-Rust OOXML core tests (envelopes, OPC inventory,
+          # XML source maps, splices, verification and conditional commit) live
+          # in botooxml; run the crate's library suite in CI.
+          - botooxml
           - botslides
           # Office document ownership (#2137): the owner-scoping tests live in
           # the crate, so the matrix must run botpaper's unit tests.

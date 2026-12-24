@@ -1,0 +1,261 @@
+//! Core OOXML tests split by domain (moved from the original long test module).
+
+use super::*;
+use crate::edit::splice::Splice;
+use crate::edit::target::{resolve_operation, selector_value, EditOperation, ElementStep, TargetSelector};
+use crate::edit::{apply_splices, apply_xml_splices, EscapeContext};
+use crate::error::CoreError;
+use crate::format::{DeclaredFormat, DocumentFormat, EnvelopeKind};
+use crate::input::{detect_envelope, validate_envelope};
+use crate::limits::Limits;
+use crate::opc::relationships::{
+    traverse_parts, verify_external_targets, Relationships, RELATIONSHIPS_NAMESPACE,
+};
+use crate::opc::inventory::MemberRole;
+use crate::opc::OpcPackage;
+use crate::report::{CheckStatus, EvidenceItem};
+use crate::sha256::sha256;
+use crate::transaction::{
+    commit, prepare_commit, prepare_verified_commit, CommitIdentity, CommitOutcomeStatus,
+    CommitRequest, MemoryBackend,
+};
+use crate::verify::{
+    verify_and_require, verify_candidate, AllowedChange, EffectKind, RequiredValue,
+    SemanticEffect, VerificationRequest,
+};
+use crate::xml::XmlSourceMap;
+use crate::zip::{crc32, ZipArchive};
+use flate2::write::DeflateEncoder;
+use flate2::Compression as FlateCompression;
+use std::io::Write;
+
+// -------------------------------------------------------------- C09 verification
+
+#[test]
+fn verification_passes_standalone_rename_and_denies_unchanged_or_extra_edits() {
+    let original = b"<root><p>old</p></root>";
+    let map = XmlSourceMap::parse(original, &Limits::default()).unwrap();
+    let selector = TargetSelector::Text {
+        path: vec![root_step("root"), step(None, "p", None)],
+        text_index: 0,
+    };
+    let operation = EditOperation {
+        format: DocumentFormat::Xml,
+        revision: sha256(original),
+        selector: selector.clone(),
+        expected_original: "old".to_string(),
+        replacement: "new".to_string(),
+        context: Vec::new(),
+    };
+    let splice = resolve_operation(&map, &operation, DocumentFormat::Xml).unwrap();
+    let (start, end) = splice.range();
+    let candidate =
+        apply_splices(original, std::slice::from_ref(&splice), &Limits::default()).unwrap();
+    let allowed = AllowedChange {
+        part: None,
+        start,
+        end,
+        replacement: splice.replacement().to_vec(),
+        effect: SemanticEffect {
+            kind: EffectKind::ReplaceText,
+            target: "root/p".to_string(),
+        },
+    };
+    let request = VerificationRequest {
+        format: DocumentFormat::Xml,
+        original_sha256: sha256(original),
+        allowed_changes: vec![allowed.clone()],
+        required_values: vec![RequiredValue {
+            part: None,
+            selector: selector.clone(),
+            expected: "new".to_string(),
+        }],
+        required_evidence: vec!["visual".to_string()],
+        evidence: vec![EvidenceItem {
+            name: "visual".to_string(),
+            required: true,
+            status: CheckStatus::Passed,
+            detail: "optional visual check passed".to_string(),
+        }],
+    };
+    let outcome =
+        verify_and_require(&request, original, &candidate, &Limits::default()).unwrap();
+    assert!(outcome.report.passed());
+    assert!(outcome.report.first_failure().is_none());
+    assert!(outcome.reopened.is_some());
+
+    let unchanged = verify_candidate(&request, original, original, &Limits::default());
+    assert!(!unchanged.report.passed());
+    assert!(unchanged.report.checks.iter().any(|check| {
+        check.name == "intended_value[0]" && check.status == CheckStatus::Failed
+    }));
+    assert_eq!(
+        unchanged.require_verified().unwrap_err().code(),
+        "verification_failed"
+    );
+
+    let extra_original = b"<root><p>old</p><p>keep</p></root>".to_vec();
+    let extra_map = XmlSourceMap::parse(&extra_original, &Limits::default()).unwrap();
+    let mut extra_operation = operation.clone();
+    extra_operation.revision = sha256(&extra_original);
+    extra_operation.selector = TargetSelector::Text {
+        path: vec![root_step("root"), step(None, "p", Some(0))],
+        text_index: 0,
+    };
+    let splice = resolve_operation(&extra_map, &extra_operation, DocumentFormat::Xml).unwrap();
+    let extra_second = Splice::text(19, 23, "BOOM", EscapeContext::Text).unwrap();
+    let (allowed_range_start, allowed_range_end) = splice.range();
+    let candidate_with_extra = apply_splices(
+        &extra_original,
+        &[splice, extra_second],
+        &Limits::default(),
+    )
+    .unwrap();
+    let extra_request = VerificationRequest {
+        format: DocumentFormat::Xml,
+        original_sha256: sha256(&extra_original),
+        allowed_changes: vec![AllowedChange {
+            part: None,
+            start: allowed_range_start,
+            end: allowed_range_end,
+            replacement: b"new".to_vec(),
+            effect: SemanticEffect {
+                kind: EffectKind::ReplaceText,
+                target: "root/p[0]".to_string(),
+            },
+        }],
+        required_values: vec![RequiredValue {
+            part: None,
+            selector: extra_operation.selector.clone(),
+            expected: "new".to_string(),
+        }],
+        required_evidence: Vec::new(),
+        evidence: Vec::new(),
+    };
+    let extra_report =
+        verify_candidate(&extra_request, &extra_original, &candidate_with_extra, &Limits::default());
+    assert!(!extra_report.report.passed());
+    assert!(extra_report.report.checks.iter().any(|check| {
+        check.name == "intended_byte_ranges" && check.status == CheckStatus::Failed
+    }));
+}
+
+#[test]
+fn verification_missing_required_evidence_denies_and_optional_unverified_is_visible() {
+    let original = b"<root/>";
+    let request = VerificationRequest {
+        format: DocumentFormat::Xml,
+        original_sha256: sha256(original),
+        allowed_changes: Vec::new(),
+        required_values: Vec::new(),
+        required_evidence: vec!["required-proof".to_string()],
+        evidence: vec![EvidenceItem {
+            name: "optional-visual".to_string(),
+            required: false,
+            status: CheckStatus::Unverified,
+            detail: "visual comparison not run".to_string(),
+        }],
+    };
+    let outcome = verify_candidate(&request, original, original, &Limits::default());
+    assert!(!outcome.report.passed());
+    assert!(outcome.report.optional_unverified.contains(&"optional-visual".to_string()));
+    assert!(outcome.report.checks.iter().any(|check| {
+        check.name == "evidence:required-proof" && check.status == CheckStatus::Failed
+    }));
+
+    let optional_only = VerificationRequest {
+        required_evidence: Vec::new(),
+        ..request
+    };
+    let ok = verify_and_require(&optional_only, original, original, &Limits::default()).unwrap();
+    assert!(ok.report.passed());
+    assert!(ok.report.optional_unverified.contains(&"optional-visual".to_string()));
+    assert!(ok.report.checks.iter().any(|check| {
+        check.name == "evidence:optional-visual"
+            && check.status == CheckStatus::Unverified
+            && !check.required
+    }));
+}
+
+#[test]
+fn verification_package_edit_preserves_untouched_members_and_reopens_cold() {
+    let limits = Limits::default();
+    let original_document = docx_document("<w:p><w:r><w:t>Hello</w:t></w:r></w:p>");
+    let original = make_docx_with_media(&original_document, b"PNGDATA");
+    let package = OpcPackage::parse(original.clone(), &limits).unwrap();
+    let document_map = package
+        .read_xml_part("word/document.xml", &limits)
+        .unwrap()
+        .unwrap();
+    let t_path = vec![
+        step(Some(NS_W), "document", None),
+        step(Some(NS_W), "body", None),
+        step(Some(NS_W), "p", None),
+        step(Some(NS_W), "r", None),
+        step(Some(NS_W), "t", None),
+    ];
+    let selector = TargetSelector::Text {
+        path: t_path,
+        text_index: 0,
+    };
+    let operation = EditOperation {
+        format: DocumentFormat::Docx,
+        revision: sha256(document_map.bytes()),
+        selector: selector.clone(),
+        expected_original: "Hello".to_string(),
+        replacement: "Hello World".to_string(),
+        context: vec!["paragraph 1".to_string()],
+    };
+    let splice =
+        resolve_operation(&document_map, &operation, DocumentFormat::Docx).unwrap();
+    let (start, end) = splice.range();
+    let new_document =
+        apply_splices(document_map.bytes(), std::slice::from_ref(&splice), &limits).unwrap();
+    let candidate = make_docx_with_media(&new_document, b"PNGDATA");
+    let request = VerificationRequest {
+        format: DocumentFormat::Docx,
+        original_sha256: sha256(&original),
+        allowed_changes: vec![AllowedChange {
+            part: Some("word/document.xml".to_string()),
+            start,
+            end,
+            replacement: splice.replacement().to_vec(),
+            effect: SemanticEffect {
+                kind: EffectKind::ReplaceText,
+                target: "w:document/w:body/w:p/w:r/w:t".to_string(),
+            },
+        }],
+        required_values: vec![RequiredValue {
+            part: Some("word/document.xml".to_string()),
+            selector,
+            expected: "Hello World".to_string(),
+        }],
+        required_evidence: Vec::new(),
+        evidence: Vec::new(),
+    };
+    let outcome = verify_and_require(&request, &original, &candidate, &limits).unwrap();
+    assert!(outcome.report.passed());
+    match outcome.reopened.as_ref().unwrap() {
+        crate::verify::ReopenedCandidate::Opc(reopened) => {
+            assert_eq!(reopened.document_format, DocumentFormat::Docx);
+            let document = reopened
+                .read_xml_part("word/document.xml", &limits)
+                .unwrap()
+                .unwrap();
+            let t_nodes = document
+                .elements
+                .iter()
+                .filter(|element| element.local == "t")
+                .collect::<Vec<_>>();
+            assert_eq!(document.text(t_nodes[0].text_nodes[0]).unwrap().value, "Hello World");
+        }
+        _ => panic!("expected OPC reopen"),
+    }
+
+    let tampered = make_docx_with_media(&new_document, b"EVIL");
+    let tampered_report = verify_candidate(&request, &original, &tampered, &limits);
+    assert!(!tampered_report.report.passed());
+    assert!(tampered_report.report.checks.iter().any(|check| {
+        check.name == "intended_byte_ranges" && check.status == CheckStatus::Failed
+    }));
+}

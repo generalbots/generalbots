@@ -11,13 +11,13 @@ The attribute count is a static function count, not a line-coverage percentage, 
 
 ## Summary
 
-- Workspace members (Cargo.toml): **142**
-- `.rs` files scanned: **7661**
-- Test attributes (`#[test]` / `#[tokio::test]`): **15787**
-- Members with source test attributes: **137**
+- Workspace members (Cargo.toml): **143**
+- `.rs` files scanned: **7726**
+- Test attributes (`#[test]` / `#[tokio::test]`): **15878**
+- Members with source test attributes: **138**
 - Members with no source test attributes: **5**
 - Members with 1–4 test attributes: **20**
-- CI full-library selections: **34**
+- CI full-library selections: **35**
 - CI full-binary selections: **0**
 - CI platform-specific / integration-only / filtered selections: **1 / 2 / 4**
 - Deferred members with explicit disposition: **101**
@@ -71,6 +71,7 @@ Run one crate at a time (`cargo test -p <crate> --lib`); the workspace graph doe
 | `botdomains` | `botserver/crates/botdomains` | lib | 95 | `cloudflare`, `desec`, `dynadot`, `namecheap`, +1 more |
 | `botsecurity-protection` | `botserver/crates/botsecurity-protection` | lib | 95 | inline `#[cfg(test)]` modules |
 | `botbanking` | `botserver/crates/botbanking` | lib | 92 | `cashflow_rules`, `dashboard`, `handlers`, `intent`, +4 more |
+| `botooxml` | `botserver/crates/botooxml` | lib | 91 | `bridge`, `compare`, `core_edit`, `core_opc`, +12 more |
 | `botui` | `botui` | lib; bin: botui; feature-gated test files: 4 | 90 | `security_headers` |
 | `botcalendar` | `botserver/crates/botcalendar` | lib | 87 | `convert`, `free_slots`, `imip`, `imip_reply`, +1 more |
 | `botbasic_system` | `botserver/crates/botbasic_system` | lib; feature-gated test files: 2 | 83 | `coerce_value`, `cosine_similarity`, `create_task`, `error_type`, +5 more |
@@ -216,7 +217,7 @@ Generated from `workspace-test-matrix.toml` and the workflow selectors in the tr
 
 | Category | Members |
 |----------|--------:|
-| Full library (`--lib`, unfiltered) | 34 |
+| Full library (`--lib`, unfiltered) | 35 |
 | Full binary (`--bin`, unfiltered) | 0 |
 | Platform-specific | 1 |
 | Integration-only | 2 |
@@ -246,6 +247,7 @@ Generated from `workspace-test-matrix.toml` and the workflow selectors in the tr
 | `botlib` | full_library | workspace-tests | cargo test -p ${{ matrix.crate }} --lib |
 | `botlog` | full_library | workspace-tests | cargo test -p ${{ matrix.crate }} --lib |
 | `botmsteams` | full_library | workspace-tests | cargo test -p ${{ matrix.crate }} --lib |
+| `botooxml` | full_library | workspace-tests | cargo test -p ${{ matrix.crate }} --lib |
 | `botpaper` | full_library | workspace-tests | cargo test -p ${{ matrix.crate }} --lib |
 | `botproducts` | full_library | workspace-tests | cargo test -p ${{ matrix.crate }} --lib |
 | `botproject` | full_library | workspace-tests | cargo test --color never -p botproject --lib import_xml_fidelity_tests <br> cargo test --color never -p botproject --test mpp_reader_integration <br> cargo test -p ${{ matrix.crate }} --lib |
