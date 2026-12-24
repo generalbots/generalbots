@@ -87,6 +87,11 @@ fn blank_cell_to_text_to_blank_keeps_properties_grid_borders_and_style() -> Resu
         "minimal run inserted under authored paragraph style: {typed_xml}"
     );
     for preserved in [
+        concat!(
+            r#"<w:tcPr><w:tcW w:w="3000" w:type="dxa"/>"#,
+            r#"<w:shd w:val="clear" w:color="auto" w:fill="FCE4D6"/>"#,
+            r#"<w:tcBorders><w:top w:val="single" w:sz="4" w:space="0" w:color="445566"/></w:tcBorders></w:tcPr>"#
+        ),
         r#"<w:shd w:val="clear" w:color="auto" w:fill="FCE4D6"/>"#,
         r#"<w:tcBorders><w:top w:val="single" w:sz="4" w:space="0" w:color="445566"/></w:tcBorders>"#,
         r#"<w:gridCol w:w="3000"/><w:gridCol w:w="3000"/>"#,
@@ -131,6 +136,11 @@ fn blank_cell_to_text_to_blank_keeps_properties_grid_borders_and_style() -> Resu
     );
     for preserved in [
         r#"<w:p><w:pPr><w:pStyle w:val="CellQuote"/></w:pPr></w:p>"#,
+        concat!(
+            r#"<w:tcPr><w:tcW w:w="3000" w:type="dxa"/>"#,
+            r#"<w:shd w:val="clear" w:color="auto" w:fill="FCE4D6"/>"#,
+            r#"<w:tcBorders><w:top w:val="single" w:sz="4" w:space="0" w:color="445566"/></w:tcBorders></w:tcPr>"#
+        ),
         r#"<w:shd w:val="clear" w:color="auto" w:fill="FCE4D6"/>"#,
         r#"<w:gridCol w:w="3000"/><w:gridCol w:w="3000"/>"#,
         r#"<w:tblStyle w:val="TableGrid"/>"#,
@@ -230,3 +240,77 @@ fn blank_cell_edit_refuses_vertical_merge_and_continuation() -> Result<(), Strin
 
 #[path = "docx_patch_table_blank_merge_tests.rs"]
 mod merge_tests;
+
+#[test]
+fn blank_cell_structure_refusals_leave_package_rows_and_paragraphs_unchanged()
+-> Result<(), String> {
+    let cell_document = |cell_xml: &str| {
+        format!(
+            concat!(
+                r#"<?xml version="1.0" encoding="UTF-8" standalone="yes"?>"#,
+                r#"<w:document {NS}><w:body>"#,
+                r#"<w:p><w:r><w:t>Before</w:t></w:r></w:p>"#,
+                r#"<w:tbl><w:tblPr><w:tblStyle w:val="TableGrid"/></w:tblPr>"#,
+                r#"<w:tblGrid><w:gridCol w:w="3000"/></w:tblGrid>"#,
+                r#"<w:tr>{cell_xml}</w:tr></w:tbl>"#,
+                r#"<w:p><w:r><w:t>After</w:t></w:r></w:p>"#,
+                r#"</w:body></w:document>"#
+            ),
+            NS = NS,
+            cell_xml = cell_xml
+        )
+    };
+    let cases = [
+        (
+            "multiple candidate paragraphs",
+            r#"<w:tc><w:tcPr/><w:p/><w:p/></w:tc>"#,
+        ),
+        (
+            "nested table",
+            concat!(
+                r#"<w:tc><w:tcPr/><w:p/><w:tbl><w:tblPr/>"#,
+                r#"<w:tblGrid><w:gridCol w:w="1000"/></w:tblGrid>"#,
+                r#"<w:tr><w:tc><w:tcPr/><w:p/></w:tc></w:tr></w:tbl></w:tc>"#
+            ),
+        ),
+        (
+            "ambiguous merged continuation",
+            r#"<w:tc><w:tcPr><w:vMerge/></w:tcPr><w:p/></w:tc>"#,
+        ),
+    ];
+    for (label, cell_xml) in cases {
+        let original = blank_cell_package(&cell_document(cell_xml))?;
+        let baseline = crate::storage_docx::convert_docx_to_html(&original)
+            .map_err(|error| format!("{label} import: {error}"))?;
+        assert!(
+            baseline.contains("<p><br></p>"),
+            "{label} fixture has a blank cell paragraph: {baseline}"
+        );
+        let actual = baseline.replacen("<p><br></p>", "<p>Typed text</p>", 1);
+        assert_ne!(actual, baseline);
+        let model = crate::storage_core::html_to_paragraphs(&actual);
+        let outcome = patch_docx_with_content(&original, &model, &actual)
+            .map_err(|error| format!("{label}: {}", error.code()))?;
+        assert!(outcome.bytes.is_none(), "{label} must refuse the whole patch");
+        assert_eq!(
+            outcome.report.warnings,
+            vec![DocxPatchWarning::TableStructureChange { table: 0 }],
+            "{label}: {}",
+            outcome.report.warning_codes()
+        );
+        let reopened = crate::storage_docx::convert_docx_to_html(&original)
+            .map_err(|error| format!("{label} reopen original: {error}"))?;
+        assert_eq!(reopened, baseline, "{label} changed the original package");
+        assert_eq!(
+            reopened.matches("<tr").count(),
+            baseline.matches("<tr").count(),
+            "{label} erased or added a row"
+        );
+        assert_eq!(
+            reopened.matches("<p").count(),
+            baseline.matches("<p").count(),
+            "{label} erased or duplicated a paragraph"
+        );
+    }
+    Ok(())
+}

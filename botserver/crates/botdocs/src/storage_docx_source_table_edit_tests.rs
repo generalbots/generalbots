@@ -258,6 +258,7 @@ async fn blank_table_cell_roundtrips_through_storage_blank_text_blank() -> Resul
         "{saved_xml}"
     );
     for preserved in [
+        r#"<w:tcPr><w:tcW w:w="3000" w:type="dxa"/><w:shd w:val="clear" w:color="auto" w:fill="FCE4D6"/></w:tcPr>"#,
         r#"w:fill="FCE4D6""#,
         "<w:tblBorders>",
         "TableGrid",
@@ -304,6 +305,7 @@ async fn blank_table_cell_roundtrips_through_storage_blank_text_blank() -> Resul
     assert!(!blanked_xml.contains("Typed storage text"), "{blanked_xml}");
     for preserved in [
         r#"<w:p><w:pPr><w:pStyle w:val="CellQuote"/></w:pPr></w:p>"#,
+        r#"<w:tcPr><w:tcW w:w="3000" w:type="dxa"/><w:shd w:val="clear" w:color="auto" w:fill="FCE4D6"/></w:tcPr>"#,
         r#"w:fill="FCE4D6""#,
         "<w:tblBorders>",
         "TableGrid",

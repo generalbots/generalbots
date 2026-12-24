@@ -217,3 +217,60 @@ fn reused_paragraph_id_and_unresolvable_story_cannot_select_a_target() -> Result
     ));
     Ok(())
 }
+
+#[test]
+fn story_map_keeps_section_bindings_and_inherited_header_footer_links_readable()
+-> Result<(), String> {
+    let doc_xml = document(concat!(
+        r#"<w:p><w:pPr><w:sectPr>"#,
+        r#"<w:headerReference w:type="default" r:id="rIdH"/>"#,
+        r#"<w:footerReference w:type="default" r:id="rIdF"/>"#,
+        r#"</w:sectPr></w:pPr><w:r><w:t>Section one</w:t></w:r></w:p>"#,
+        r#"<w:p><w:hyperlink r:id="rIdLink"><w:r><w:t>Linked</w:t></w:r></w:hyperlink></w:p>"#,
+        r#"<w:sectPr><w:pgSz w:w="12240" w:h="15840"/></w:sectPr>"#
+    ));
+    let rels = concat!(
+        r#"<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">"#,
+        r#"<Relationship Id="rIdH" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/header" Target="header1.xml"/>"#,
+        r#"<Relationship Id="rIdF" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/footer" Target="footer1.xml"/>"#,
+        r#"<Relationship Id="rIdLink" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/hyperlink" Target="https://example.invalid/report" TargetMode="External"/>"#,
+        r#"</Relationships>"#
+    );
+    let map = build_story_map(&[("word/document.xml", doc_xml.as_str())])
+        .map_err(|error| error.to_string())?;
+    assert!(map
+        .nodes()
+        .iter()
+        .any(|node| node.handle.kind == StoryNodeKind::Text && node.text == "Section one"));
+    assert!(map
+        .nodes()
+        .iter()
+        .any(|node| node.handle.kind == StoryNodeKind::Text && node.text == "Linked"));
+
+    let sections = crate::docx_fidelity::sections::section_summaries_from_document(&doc_xml);
+    assert_eq!(sections.len(), 2);
+    assert!(sections[1].headers.is_empty(), "second section inherits header binding");
+    let bindings = crate::docx_fidelity::sections::effective_header_footer_bindings(
+        &doc_xml,
+        Some(rels),
+    );
+    let find = |section: usize, kind: &str| {
+        bindings
+            .iter()
+            .find(|binding| binding.section == section && binding.kind == kind)
+            .map(|binding| binding.target.as_str())
+    };
+    assert_eq!(find(0, "header"), Some("word/header1.xml"));
+    assert_eq!(
+        find(1, "header"),
+        Some("word/header1.xml"),
+        "second section keeps the inherited header target readable"
+    );
+    assert_eq!(find(0, "footer"), Some("word/footer1.xml"));
+    assert_eq!(find(1, "footer"), Some("word/footer1.xml"));
+
+    let hyperlinks = crate::docx_fidelity::anchors::hyperlink_anchors(&doc_xml);
+    assert_eq!(hyperlinks.len(), 1);
+    assert!(hyperlinks[0].contains("rIdLink"));
+    Ok(())
+}
