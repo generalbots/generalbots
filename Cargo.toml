@@ -88,6 +88,7 @@ members = [
   "botserver/crates/botconnectors",
   "botserver/crates/botconsent",
   "botserver/crates/botdocs",
+  "botserver/crates/botooxml",
   "botserver/crates/botzip",
   "botserver/crates/botdomains",
   "botserver/crates/botdrive",
@@ -245,6 +246,7 @@ botchannelbindings = { path = "botserver/crates/botchannelbindings" }
 botconnectors = { path = "botserver/crates/botconnectors" }
 botconsent = { path = "botserver/crates/botconsent" }
 botdocs = { path = "botserver/crates/botdocs" }
+botooxml = { path = "botserver/crates/botooxml" }
 botemail = { path = "botserver/crates/botemail" }
 botlearn = { path = "botserver/crates/botlearn" }
 botlegal = { path = "botserver/crates/botlegal" }
@@ -423,7 +425,10 @@ tempfile = "3"
 walkdir = "2.5.0"
 
 # ─── COMPRESSION / ARCHIVES ───
-flate2 = "1.0"
+# Pure-Rust miniz_oxide DEFLATE backend only (R07 #4711): keep default features
+# off so native zlib/libz-ng backends and the rust_backend alias cannot be
+# selected implicitly for wasm32-unknown-unknown.
+flate2 = { version = "1.0", default-features = false, features = ["miniz_oxide"] }
 zip = "9.2"
 tar = "0.4"
 zstd = "0.14"

@@ -70,8 +70,12 @@ fn bookmark_snapshots_pair_both_ends_and_record_exact_spans() {
 #[test]
 fn protected_runs_keep_field_and_hidden_boundaries() {
     let anchors = read("botserver/crates/botdocs/src/docx_fidelity/anchors.rs");
-    let fields = read("botserver/crates/botdocs/src/docx_fidelity/fields.rs");
-    let source = read("botserver/crates/botdocs/src/docx_fidelity/source.rs");
+    let fields = read("botserver/crates/botdocs/src/docx_fidelity/fields_toggle.rs");
+    let source = format!(
+        "{}\n{}",
+        read("botserver/crates/botdocs/src/docx_fidelity/source.rs"),
+        read("botserver/crates/botdocs/src/docx_fidelity/source_run.rs")
+    );
     let runs = read("botserver/crates/botdocs/src/docx_patch/runs.rs");
     let format = read("botserver/crates/botdocs/src/docx_fidelity/format.rs");
     for marker in [
@@ -121,10 +125,16 @@ fn field_display_recording_is_separate_from_save_refusal() {
     ] {
         assert!(display.contains(marker), "display recording contract missing: {marker}");
     }
+    let model = read("botserver/crates/botdocs/src/docx_patch/model.rs");
+    assert!(
+        model.contains("pub unsupported_display: Vec<crate::docx_fidelity::UnsupportedDisplayRecord>"),
+        "patch display report missing: pub unsupported_display: Vec<crate::docx_fidelity::UnsupportedDisplayRecord>"
+    );
     let patch = read("botserver/crates/botdocs/src/docx_patch/mod.rs");
-    for marker in ["pub unsupported_display: Vec<crate::docx_fidelity::UnsupportedDisplayRecord>", "attach_unsupported_display"] {
-        assert!(patch.contains(marker), "patch display report missing: {marker}");
-    }
+    assert!(
+        patch.contains("attach_unsupported_display"),
+        "patch display report missing: attach_unsupported_display"
+    );
 }
 
 #[test]
@@ -258,14 +268,18 @@ fn ooxml_loader_and_patcher_keep_story_coordinates_and_editor_boundaries() {
     for marker in ["pub fn html_to_paragraphs", "pub async fn load_docx_from_bytes"] {
         assert!(storage.contains(marker), "storage contract missing: {marker}");
     }
-    let patch = read("botserver/crates/botdocs/src/docx_patch/mod.rs");
+    let validate = read("botserver/crates/botdocs/src/docx_fidelity/validate.rs");
     for marker in [
-        "validate_document_preservation",
-        "validate_text_edit_allowed",
-        "patch_rich_paragraph",
+        "pub fn validate_document_preservation",
+        "pub fn validate_text_edit_allowed",
     ] {
-        assert!(patch.contains(marker), "patch contract missing: {marker}");
+        assert!(validate.contains(marker), "patch contract missing: {marker}");
     }
+    let format = read("botserver/crates/botdocs/src/docx_fidelity/format.rs");
+    assert!(
+        format.contains("pub fn patch_rich_paragraph"),
+        "patch contract missing: pub fn patch_rich_paragraph"
+    );
     let fidelity = read("botserver/crates/botdocs/src/docx_fidelity/mod.rs");
     for marker in [
         "pub mod fields",

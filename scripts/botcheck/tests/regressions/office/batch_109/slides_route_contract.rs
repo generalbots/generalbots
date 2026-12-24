@@ -117,7 +117,11 @@ fn every_shipped_caller_uses_exact_registered_path() {
         );
     }
 
-    let delta = read("botui/ui/suite/slides/modules/13_delta.js");
+    let delta = [
+        read("botui/ui/suite/slides/modules/13_delta.js"),
+        read("botui/ui/suite/slides/modules/13_delta_helpers.js"),
+    ]
+    .join("\n");
     require_text(&delta, "return fetch(url, {", "delta posts through fetch");
     require_text(&delta, "method: \"POST\"", "delta keeps POST verb");
 

@@ -16,6 +16,7 @@ name: CI
 #   product       always/preview/hidden classification and feature coverage
 #   readiness     one gate over every readiness check + the BotBook scoreboard (#2121)
 #   windows       Windows agent/VM adapter compile check
+#   wasm          botooxml wasm32-unknown-unknown build + Node/browser Worker + Docs shell WASM smoke (#4711)
 #
 # The `guard` job also runs the security-directive gates (IMP-07 rate limiting,
 # IMP-08 CSRF, IMP-09 headers, #2125 JWT) so a router cannot ship unguarded.
@@ -45,6 +46,11 @@ on:
         type: choice
         options: ["false", "true"]
         default: "false"
+      q05_rollback:
+        description: Run the Q05 process-level Docs rollback exercise (#4721)
+        required: false
+        type: boolean
+        default: false
   schedule:
     # #2119 — the deep quality run: libfuzzer needs more than a 90 s PR budget,
     # and the flake scan needs accumulated CI history.
@@ -205,6 +211,70 @@ jobs:
 
       - name: Check the Windows agent/VM adapters
         run: cargo check --lib -p botagent -p botvibe
+
+  # #4711 — real compile and runtime gate for the pure-Rust botooxml WASM
+  # subset. The crate depends only on flate2 pinned to the miniz_oxide backend
+  # (no native zlib or wasm-bindgen), and src/wasm.rs is target-gated for
+  # wasm32; this job installs the target, builds the cdylib, and runs the
+  # bounded C-ABI exports in Node, a real headless Chrome Web Worker and the
+  # real Docs shell (with the offline bridge/worker host tests and native
+  # botooxml bridge tests).
+  botooxml-wasm:
+    name: botooxml WASM build and runtime smoke (#4711)
+    if: ${{ github.server_url == 'https://github.com' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: "22"
+      - uses: ./.github/actions/rust-setup
+        with:
+          cache-scope: botooxml-wasm
+      - name: Static WASM readiness contract
+        run: node botserver/crates/botooxml/scripts/check_wasm_readiness.js
+      - name: Run botooxml bridge and worker offline tests
+        run: |
+          node botui/ui/suite/tests/issue_4711_botooxml_bridge_offline.js
+          node botui/ui/suite/tests/issue_4711_botooxml_worker_offline.js
+          node botui/ui/suite/tests/issue_4711_botooxml_reset_offline.js
+      - name: Run Docs D07 UI and agent parity offline tests (#4685)
+        run: |
+          node botui/ui/suite/tests/issue_4685_d07_path_convergence_offline.js
+          node botui/ui/suite/tests/issue_4685_d07_recovery_choices_offline.js
+          node botui/ui/suite/tests/issue_4685_d07_ui_states_revision_offline.js
+          node botui/ui/suite/tests/issue_4685_docx_table_save_offline.js
+          node botui/ui/suite/tests/issue_4685_large_save_policy_offline.js
+          node botui/ui/suite/tests/issue_4685_refused_draft_reopen_offline.js
+      - name: Install wasm32-unknown-unknown target
+        run: rustup target add wasm32-unknown-unknown
+      - name: Check botooxml for wasm32-unknown-unknown
+        run: cargo check --locked -p botooxml --target wasm32-unknown-unknown --no-default-features --lib
+      - name: Build botooxml cdylib for wasm32-unknown-unknown
+        run: cargo build --locked -p botooxml --target wasm32-unknown-unknown --no-default-features --lib --release
+      - name: Verify WASM artifact path
+        run: test -s target/wasm32-unknown-unknown/release/botooxml.wasm
+      - name: Run botooxml WASM runtime smoke proof
+        run: node botserver/crates/botooxml/scripts/wasm_runtime_smoke.js target/wasm32-unknown-unknown/release/botooxml.wasm
+      - name: Run native botooxml bridge tests
+        run: cargo test --locked -p botooxml --lib bridge
+      - name: Run botooxml real-browser Worker and Docs app-shell smoke proof
+        run: |
+          set -euo pipefail
+          google-chrome --headless=new --no-sandbox --disable-gpu \
+            --remote-debugging-port=9223 --remote-allow-origins='*' \
+            --user-data-dir="$RUNNER_TEMP/chrome-botooxml" about:blank \
+            > /tmp/chrome-botooxml.log 2>&1 &
+          CHROME_PID=$!
+          trap 'kill "$CHROME_PID" 2>/dev/null || true' EXIT
+          for _ in $(seq 1 30); do
+            if curl -sf -o /dev/null http://127.0.0.1:9223/json/version; then break; fi
+            sleep 1
+          done
+          curl -sf -o /dev/null http://127.0.0.1:9223/json/version
+          node botserver/crates/botooxml/scripts/wasm_browser_smoke.js \
+            target/wasm32-unknown-unknown/release/botooxml.wasm http://127.0.0.1:9223
 
   # #2586 Phase A — make both mobile platforms visible on every pull request.
   # The two compile jobs are non-blocking only while `mobile`/`thin-client` are
@@ -2292,6 +2362,10 @@ jobs:
           - botsettings
           - botsecurity-auth
           - botdocs
+          # #4792 — shared pure-Rust OOXML core tests (envelopes, OPC inventory,
+          # XML source maps, splices, verification and conditional commit) live
+          # in botooxml; run the crate's library suite in CI.
+          - botooxml
           - botslides
           # Office document ownership (#2137): the owner-scoping tests live in
           # the crate, so the matrix must run botpaper's unit tests.
@@ -2337,6 +2411,19 @@ jobs:
           cache-scope: workspace-tests
       - name: Unit tests (${{ matrix.crate }})
         run: cargo test -p ${{ matrix.crate }} --lib
+
+      # #4711 — named native evidence for the botdocs side of the botooxml
+      # bridge: server revalidation seam, oversized refusal, real story-patch
+      # Axum route, persisted save and cold reopen of the stored package.
+      - name: Native botdocs bridge revalidation and cold-reopen tests (#4711)
+        if: matrix.crate == 'botdocs'
+        run: |
+          cargo test --locked -p botdocs --lib office_bridge::tests
+          cargo test --locked -p botdocs --lib docx_patch::story_tests
+          cargo test --locked -p botdocs --lib handlers_api::docx_story::release_gate_tests
+          cargo test --locked -p botdocs --lib handlers_api::docx_story::router_tests
+          cargo test --locked -p botdocs --lib handlers_api::docx_story::roundtrip_tests
+          cargo test --locked -p botdocs --lib handlers_api::docx_story_map::multi_story_router_tests
 
       - name: Project MPP reader compiled integration tests (#4267)
         if: matrix.crate == 'botproject'
@@ -2476,6 +2563,207 @@ jobs:
           packages: build-essential clang mold pkg-config zstd libpq-dev libssl-dev liblzma-dev zlib1g-dev libwebkit2gtk-4.1-dev libayatana-appindicator3-dev librsvg2-dev patchelf
       - name: Desktop shell security regression tests (#2497)
         run: cargo test -p botapp --test desktop_ipc_security
+
+  # #4792 — the Office fidelity integration target and Q04 offline adapter
+  # contract are not selected by the general unit/workspace jobs. Run them in a
+  # dedicated offline job so A02/A04/Q01/Q02/Q03/Q05 have executed CI evidence.
+  # No database, Drive, OtterIO, network or LLM is used; fixtures are bundled or
+  # synthesized in memory, and Q04 measured `--run` stays in its separate job.
+  office-fidelity:
+    name: Office fidelity integration (#4792)
+    if: ${{ github.server_url == 'https://github.com' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: ./.github/actions/rust-setup
+        with:
+          cache-scope: office-fidelity
+      - name: Office fidelity integration contract
+        run: cargo test --locked -p bottest --test office_fidelity
+      - name: Q05 release gate and rollout unit proofs (#4721)
+        run: cargo test --locked -p botsecurity-core --lib office_release
+      - name: Q04 adapter offline source contract
+        run: cargo test --locked -p bottest --test office_q04_adapter_test
+      - name: Office fidelity certifier self-test
+        run: |
+          set -euo pipefail
+          cargo run --locked --quiet --manifest-path scripts/botcheck/Cargo.toml \
+            --no-default-features --features tools --bin office-fidelity -- --self-test
+      - name: Q02 hostile and oversized bounded-reader memory proof (#4719)
+        run: |
+          set -euo pipefail
+          artifact="target/q02-memory.txt"
+          mkdir -p target
+          if [ ! -x /usr/bin/time ]; then
+            sudo apt-get update
+            sudo apt-get install -y time
+          fi
+          cargo test --locked -p bottest --test office_fidelity --no-run \
+            --message-format=json \
+            | jq -r 'select(
+                .reason == "compiler-artifact"
+                and .target.name == "office_fidelity"
+                and .profile.test == true
+                and .executable != null
+              ) | .executable' \
+            > /tmp/q02-test-bin.txt
+          test_bin="$(tail -n 1 /tmp/q02-test-bin.txt)"
+          if [ -z "$test_bin" ] || [ ! -x "$test_bin" ]; then
+            echo "office_fidelity test binary was not produced" >&2
+            exit 1
+          fi
+          : > "$artifact"
+          : > /tmp/q02-peaks.txt
+          build_command="cargo test --locked -p bottest --test office_fidelity"
+          build_command="${build_command} --no-run --message-format=json"
+          {
+            echo "target=office_fidelity"
+            echo "build_command=${build_command}"
+            echo "runner_os=${RUNNER_OS:-unknown}"
+            echo "runner_arch=${RUNNER_ARCH:-unknown}"
+            echo "kernel=$(uname -sr)"
+          } >> "$artifact"
+          failed=0
+          run_case() {
+            name="$1"
+            filter="$2"
+            out_file="/tmp/q02-${name}.out"
+            time_file="/tmp/q02-${name}.time"
+            set +e
+            /usr/bin/time -v -o "$time_file" \
+              "$test_bin" --nocapture --test-threads=1 "$filter" \
+              > "$out_file" 2>&1
+            status=$?
+            set -e
+            cat "$out_file"
+            peak="$(sed -n \
+              's/.*Maximum resident set size (kbytes):[[:space:]]*\([0-9][0-9]*\).*/\1/p' \
+              "$time_file" | tail -n 1)"
+            passed="$(sed -n \
+              's/.*test result: ok\. \([0-9][0-9]*\) passed;.*/\1/p' \
+              "$out_file" | tail -n 1)"
+            passed="${passed:-0}"
+            {
+              echo "case_${name}_filter=${filter}"
+              echo "case_${name}_exit=${status}"
+              echo "case_${name}_tests_passed=${passed}"
+              echo "case_${name}_peak_rss_kb=${peak:-unknown}"
+            } >> "$artifact"
+            if [ -n "$peak" ]; then
+              echo "$peak" >> /tmp/q02-peaks.txt
+            fi
+            if [ "$status" -ne 0 ] || [ -z "$peak" ] || [ "$passed" -le 0 ]; then
+              failed=1
+            fi
+          }
+          run_case hostile "hostile::"
+          run_case q02_bounds "q02_bounds::"
+          max_peak="$(sort -n /tmp/q02-peaks.txt | tail -n 1 || true)"
+          {
+            echo "peak_rss_kb=${max_peak:-unknown}"
+            echo "command=office_fidelity test binary --nocapture --test-threads=1"
+            echo "filters=hostile:: q02_bounds::"
+          } >> "$artifact"
+          cat "$artifact"
+          if [ "$failed" -ne 0 ]; then
+            exit 1
+          fi
+      - name: Upload Q02 memory summary (#4719)
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: q02-memory
+          path: target/q02-memory.txt
+          if-no-files-found: warn
+
+  # #4721 (Q05) — scheduled process-level rollback exercise. This is a
+  # staging-like CI harness, NOT deployed staging: it boots only the real
+  # botdocs Axum route table in a test-only example process with persistent
+  # on-disk Drive state and disposable PostgreSQL lookups. The artifact names
+  # the exact tested build SHA and records the exercise's limitations; the
+  # release matrix stays contract-only/not-run until a real staging run
+  # supplies its own evidence.
+  office-q05-rollback:
+    name: Office Q05 rollback exercise (#4721)
+    if: ${{ github.server_url == 'https://github.com' && (github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && github.event.inputs.q05_rollback == 'true')) }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    services:
+      postgres:
+        image: postgres:18
+        env:
+          POSTGRES_USER: gb
+          POSTGRES_PASSWORD: gb
+          POSTGRES_DB: botserver
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U gb -d botserver"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 30
+    env:
+      DATABASE_URL: postgres://gb:gb@127.0.0.1:5432/botserver
+      PGPASSWORD: gb
+      Q05_WORK_DIR: ${{ github.workspace }}/target/q05-rollback
+      Q05_EVIDENCE_DIR: ${{ github.workspace }}/target/q05-rollback/evidence
+      Q05_STORAGE_DIR: ${{ github.workspace }}/target/q05-rollback/storage
+      Q05_BUCKET: q05-tenant
+      Q05_OWNER: q05-owner
+      Q05_PORT: "18085"
+      Q05_BUILD_SHA: ${{ github.sha }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: "22"
+      - uses: ./.github/actions/rust-setup
+        with:
+          cache-scope: office-q05-rollback
+      - name: Install PostgreSQL client
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends postgresql-client
+      - name: Apply the Docs DB lookup tables used by the harness
+        run: |
+          set -euo pipefail
+          psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f botserver/migrations/6.5.61-drive-public-links/up.sql
+          psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f botserver/migrations/6.5.66-resource-permissions/up.sql
+      - name: Build botdocs process-level rollback harness
+        run: cargo build --locked -p botdocs --example q05_rollback_stage
+      - name: Enabled writer phase (HTTP import + allowed story patch)
+        run: bash scripts/q05_rollback_exercise.sh start-enabled
+      - name: Restart with rollback and verify refusal/no-write
+        run: bash scripts/q05_rollback_exercise.sh start-rollback
+      - name: Old-client browser-local draft recovery against live rollback 409
+        run: |
+          set -euo pipefail
+          DOC_ID="$(cat "$Q05_WORK_DIR/doc-id")"
+          read -r Q05_PACKAGE_FILE < "$Q05_WORK_DIR/package.path"
+          read -r Q05_PACKAGE_SHA256 < "$Q05_WORK_DIR/package.sha256"
+          export Q05_HARNESS_URL="http://127.0.0.1:${Q05_PORT}"
+          export Q05_DOC_ID="$DOC_ID"
+          export Q05_PACKAGE_FILE
+          export Q05_PACKAGE_SHA256
+          export Q05_RESULT_DIR="$Q05_EVIDENCE_DIR"
+          node botui/ui/suite/tests/issue_4721_q05_rollback_draft_recovery_offline.js
+      - name: Cold reopen verification and evidence summary
+        run: |
+          set -euo pipefail
+          bash scripts/q05_rollback_exercise.sh verify-cold-reopen
+          cat "$Q05_EVIDENCE_DIR/evidence.md" >> "$GITHUB_STEP_SUMMARY"
+      - name: Upload Q05 rollback evidence
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: q05-rollback-evidence-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ github.workspace }}/target/q05-rollback/evidence
+          if-no-files-found: warn
+          retention-days: 30
+      - name: Stop Q05 harness processes
+        if: always()
+        run: bash scripts/q05_rollback_exercise.sh stop-all || true
 
   bottest-unit:
     if: ${{ github.server_url == 'https://github.com' }}

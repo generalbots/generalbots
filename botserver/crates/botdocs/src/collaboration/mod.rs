@@ -31,6 +31,11 @@ pub type PresenceMap = Arc<tokio::sync::RwLock<HashMap<String, Vec<UserPresence>
 
 static PRESENCE: std::sync::OnceLock<PresenceMap> = std::sync::OnceLock::new();
 
+/// Which socket generation owns each user's presence row in a document room.
+pub type PresenceOwners = Arc<tokio::sync::RwLock<HashMap<String, HashMap<String, u64>>>>;
+
+static PRESENCE_OWNERS: std::sync::OnceLock<PresenceOwners> = std::sync::OnceLock::new();
+
 pub type TypingMap = Arc<tokio::sync::RwLock<HashMap<String, Vec<TypingIndicator>>>>;
 
 static TYPING: std::sync::OnceLock<TypingMap> = std::sync::OnceLock::new();
@@ -85,10 +90,15 @@ pub struct MentionNotification {
 
 mod access_gate;
 mod extract_user_from_token;
+mod frame_fence;
 mod get_collab_channels;
 mod handle_docs_connection;
 // #3716 — per-socket coalescing and the explicit resync frame.
 mod send_queue;
+
+#[cfg(test)]
+#[path = "presence_tests.rs"]
+mod presence_tests;
 
 use extract_user_from_token::*;
 pub use get_collab_channels::*;

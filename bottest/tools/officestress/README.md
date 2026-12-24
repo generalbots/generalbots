@@ -116,6 +116,8 @@ sizes. Each case carries:
 | `scripts/botcheck/src/bin/officestress_tools/matrix.rs` | policy constants, feature matrix, config resolution |
 | `scripts/botcheck/src/bin/officestress_tools/builders.rs` | content builders + feature-marker verification |
 | `scripts/botcheck/src/bin/officestress_tools/zip.rs` | deterministic ZIP writer, sizing, SHA-256 |
+| `scripts/botcheck/src/bin/officestress_tools/q04.rs` | Q04 workload/budget plan, runner contract and fail-closed gate (#4718) |
+| `scripts/botcheck/src/bin/officestress_tools/q04_*.rs` | Q04 config, validation, evaluation, runner, CLI and self-test modules |
 
 ## Measurement harness (`officestress-tools measure`)
 
@@ -173,3 +175,74 @@ The harness is infrastructure: the 2/4/8 GB cgroup run, a real server PID,
 browser heap/wire observations and the full import/export workloads must be
 supplied by a hardware/UAT lane. This repo lane only proves the harness logic,
 the SKIP path and the gate's fail-closed behaviour.
+
+## Q04 Rust Office workload matrix (`officestress-tools q04`)
+
+`ops/office-slo.yaml` `office_q04` declares the Rust Office Q04 matrix (#4718):
+docs/sheets/slides x small/typical/large, cold and warm deterministic sample
+counts (3 each), hardware fields, the eight evidence metrics and provisional
+budgets. It is a declaration, never a measurement. `project` is explicitly in
+`blocked_scope` until A04/Q03 supply a standalone MSPDI baseline fixture.
+
+The eight measured fields are `peak_rss_bytes`, `decoded_bytes`,
+`open_latency_ms`, `first_viewport_ms`, `edit_latency_ms`, `save_latency_ms`,
+`cancellation_time_ms` and `bytes_rewritten`. The harness measures
+`peak_rss_bytes` from the workload process; a workload adapter writes the other
+seven numeric fields to the `{sample_file}` placeholder. Content/PII keys are
+rejected, missing samples remain `UNVERIFIED`, and `q04 --gate` exits nonzero
+unless every sample is present and within budget. A02 records the timing
+protocol with `measurements: null`, so there is no historical A02 measurement to
+replay. Passing `--baseline PATH` compares the candidate against a measured
+`MEASURED` Q04 report only when all five hardware fields, including `runner_id`,
+match; the gate then enforces a 10% per-metric regression limit and reports
+`comparison=ENFORCED` and `a02_comparison=ENFORCED`. Absolute budgets are
+checked against the per-sample maximum (worst cold/warm sample), while the
+baseline regression comparison uses the median of all cold+warm samples: this
+keeps the 10% gate strict against systematic shifts while preventing a single
+scheduler-jitter outlier on sub-millisecond work from producing a false
+regression. Both `max_metrics` and `comparison_metrics` are recorded per case. Without an eligible
+baseline the comparison stays `UNVERIFIED` (or
+`UNVERIFIED_HARDWARE_MISMATCH` / `UNVERIFIED_BASELINE_INVALID`), and a supplied
+ineligible baseline makes the CLI fail closed.
+
+```bash
+# Offline contract + self-test (also runs from `measure --self-test`).
+cargo run --locked --quiet --manifest-path scripts/botcheck/Cargo.toml --no-default-features --features tools --bin officestress-tools -- q04 --self-test
+
+# Repeatable plan: lists workloads, budgets and deterministic sample counts,
+# with measurements=null (never invents numbers).
+cargo run --locked --quiet --manifest-path scripts/botcheck/Cargo.toml --no-default-features --features tools --bin officestress-tools -- q04 --plan
+
+# Hardware runner: requires an authorized Q03/R08 workload adapter that writes
+# the seven sample fields to {sample_file}; the harness adds peak_rss_bytes.
+cargo run --locked --quiet --manifest-path scripts/botcheck/Cargo.toml --no-default-features --features tools --bin officestress-tools -- q04 --run \
+  --workload-cmd '<authorized workload adapter> --app {app} --class {class} --fixture {fixture} --mode {mode} --iteration {iteration} --sample-file {sample_file}' \
+  --report /tmp/opencode/officestress-q04/report.json
+
+# Re-evaluate a real report; missing/invalid data stays UNVERIFIED and fails closed.
+cargo run --locked --quiet --manifest-path scripts/botcheck/Cargo.toml --no-default-features --features tools --bin officestress-tools -- q04 --gate \
+  --report /tmp/opencode/officestress-q04/report.json \
+  --baseline /tmp/opencode/officestress-q04/baseline.json
+```
+
+`q04 --run --baseline baseline.json` records both the budget gate and the
+same-hardware baseline comparison in the candidate report. To obtain a fresh
+like-for-like A02-protocol baseline, dispatch the opt-in measurement workflow;
+it builds the baseline and candidate adapters in release profile and runs both
+sequentially in one job so the captured hardware fields and `runner_id` are
+identical:
+
+```bash
+gh workflow run office-q04.yml --ref <candidate-branch> \
+  -f baseline_ref=af2be656344171e64d211138a24049a3a50ccd4f \
+  -f candidate_ref=<candidate-sha>
+```
+
+The uploaded artifacts include `baseline.json`, `report.json`, `refs.txt` and
+the summaries. No measurement is committed to the repository, and any absent
+or mismatched run remains `UNVERIFIED`. Budget ratification remains pending
+(`office_q04.status: declared-pending-measurement`) until the declared ceilings
+are reviewed against a successful same-run artifact; zero `decoded_bytes` or
+`bytes_rewritten` values are rejected as unverified, and the Q04 adapter notes
+in `q04_adapter/README.md` record the remaining large-fixture and fresh-reader
+reopen scope gaps.

@@ -84,7 +84,7 @@ fn epic_backend_contracts_keep_axis_totals_and_persistence_hooks() {
     );
     assert_contains(
         &passthrough,
-        "super::xlsx_pivot_refresh::reconcile_pivot_caches(&mut entries, sheet, &changed_cells)?;",
+        "super::xlsx_pivot_refresh::reconcile_pivot_caches(&entries, sheet, &changed_cells)?;",
         "pivot caches reconcile on cell edits",
     );
     assert_contains(

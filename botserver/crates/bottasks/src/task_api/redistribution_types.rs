@@ -15,8 +15,10 @@ pub struct BackupCandidate {
     pub active: bool,
     pub same_branch: bool,
     pub skills: Vec<String>,
-    pub free_hours: f64,
+    pub free_hours: Option<f64>,
     pub blocked: bool,
+    #[serde(default)]
+    pub on_leave: bool,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]

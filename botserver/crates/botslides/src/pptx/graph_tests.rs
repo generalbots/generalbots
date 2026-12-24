@@ -230,6 +230,36 @@ fn edge_summary(package: &[u8], owner: &str) -> Vec<(String, String, String)> {
 }
 
 #[test]
+fn the_same_relationship_id_on_separate_owners_resolves_per_owner() {
+    let original = native_deck(|entries| {
+        for (name, body) in entries.iter_mut() {
+            if name == "ppt/slides/_rels/slide2.xml.rels" {
+                *body = rels(&[("rIdShared", IMAGE_REL, "../media/other.png")]);
+            }
+        }
+        entries.push((
+            "ppt/media/other.png".to_string(),
+            "other image bytes".to_string(),
+        ));
+    });
+    let slide1 = edge_summary(&original, "ppt/slides/slide1.xml");
+    let slide2 = edge_summary(&original, "ppt/slides/slide2.xml");
+    assert!(
+        slide1
+            .iter()
+            .any(|(id, _, target)| id == "rIdShared" && target == "ppt/media/shared.png"),
+        "{slide1:?}"
+    );
+    assert!(
+        slide2
+            .iter()
+            .any(|(id, _, target)| id == "rIdShared" && target == "ppt/media/other.png"),
+        "{slide2:?}"
+    );
+    assert_ne!(slide1, slide2, "rId values are scoped by their owning part");
+}
+
+#[test]
 fn preserve_path_keeps_chart_workbook_smartart_and_shared_media_byte_identical() {
     let original = native_deck(|_| {});
     let source = source_of(&original);

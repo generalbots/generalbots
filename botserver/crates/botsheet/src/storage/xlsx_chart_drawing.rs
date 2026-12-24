@@ -66,6 +66,14 @@ pub(super) fn update_anchor(
             let position = chart.position.clone();
             let to_col = position.col + (position.width / 64).max(4);
             let to_row = position.row + (position.height / 20).max(8);
+            let from_matches = anchor_coord(block, "from", "col") == Some(position.col)
+                && anchor_coord(block, "from", "row") == Some(position.row);
+            let to_matches = !block.contains("<xdr:to>")
+                || (anchor_coord(block, "to", "col") == Some(to_col)
+                    && anchor_coord(block, "to", "row") == Some(to_row));
+            if from_matches && to_matches {
+                return None;
+            }
             let from_xml = format!(
                 "<xdr:from><xdr:col>{}</xdr:col><xdr:colOff>0</xdr:colOff><xdr:row>{}</xdr:row><xdr:rowOff>0</xdr:rowOff></xdr:from>",
                 position.col, position.row
@@ -89,6 +97,19 @@ pub(super) fn update_anchor(
         cursor = end;
     }
     None
+}
+
+fn anchor_coord(block: &str, section: &str, tag: &str) -> Option<u32> {
+    let open = format!("<xdr:{section}>");
+    let close = format!("</xdr:{section}>");
+    let start = block.find(&open)? + open.len();
+    let end = block[start..].find(&close)? + start;
+    let part = &block[start..end];
+    let tag_open = format!("<xdr:{tag}>");
+    let tag_close = format!("</xdr:{tag}>");
+    let tag_start = part.find(&tag_open)? + tag_open.len();
+    let tag_end = part[tag_start..].find(&tag_close)? + tag_start;
+    part[tag_start..tag_end].trim().parse().ok()
 }
 
 fn replace_between(xml: &str, open: &str, close: &str, replacement: &str) -> Option<String> {

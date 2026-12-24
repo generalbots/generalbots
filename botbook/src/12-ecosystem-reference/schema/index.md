@@ -10,7 +10,7 @@ This reference is generated from `botschema/src/**` (`table!`, `joinable!`) and
 python3 scripts/gen_schema_reference.py
 ```
 
-Tables: **393** · columns: **4809** · domains: **44** · join edges: **204** · `allow_tables_to_appear_in_same_query!` groups: **20**
+Tables: **393** · columns: **4810** · domains: **44** · join edges: **204** · `allow_tables_to_appear_in_same_query!` groups: **20**
 
 ## Domains
 

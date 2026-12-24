@@ -70,7 +70,88 @@ pub(super) fn store_error(error: ProjectStoreError) -> ApiError {
                 })),
             )
         }
+        ProjectStoreError::InvalidDependency(message) => (
+            StatusCode::BAD_REQUEST,
+            Json(serde_json::json!({
+                "error": message,
+                "code": "dependency_blocked",
+                "durable": false,
+            })),
+        ),
+        ProjectStoreError::TaskXmlRename(refusal) => task_xml_rename_error(refusal),
+        ProjectStoreError::InvalidResourceUnits(message) => (
+            StatusCode::CONFLICT,
+            Json(serde_json::json!({
+                "error": message,
+                "code": "resource_units_unknown",
+                "durable": false,
+            })),
+        ),
+        ProjectStoreError::BaseRevisionRequired => (
+            StatusCode::BAD_REQUEST,
+            Json(serde_json::json!({
+                "error": "base_revision is required for this project mutation",
+                "code": "base_revision_required",
+                "durable": false,
+            })),
+        ),
     }
+}
+
+/// P03 — map a byte-preserving rename refusal to a stable API error while
+/// leaving the task and retained source bytes unchanged.
+pub(super) fn task_xml_rename_error(refusal: TaskXmlRenameRefusal) -> ApiError {
+    let status = if matches!(&refusal, TaskXmlRenameRefusal::EmptyName) {
+        StatusCode::BAD_REQUEST
+    } else {
+        StatusCode::CONFLICT
+    };
+    let mut body = serde_json::json!({
+        "error": refusal.to_string(),
+        "code": refusal.code(),
+        "reason": refusal.reason(),
+        "durable": false,
+        "source_bytes_preserved": true,
+    });
+    if let Some(object) = body.as_object_mut() {
+        match refusal {
+            TaskXmlRenameRefusal::StaleSource {
+                project_revision,
+                source_revision,
+            } => {
+                object.insert(
+                    "project_revision".to_string(),
+                    serde_json::json!(project_revision),
+                );
+                object.insert(
+                    "source_revision".to_string(),
+                    serde_json::json!(source_revision),
+                );
+            }
+            TaskXmlRenameRefusal::Patch(
+                crate::project_xml_patch::PatchRefusal::CurrentNameMismatch {
+                    expected,
+                    found,
+                },
+            ) => {
+                object.insert("expected_name".to_string(), serde_json::json!(expected));
+                object.insert("found_name".to_string(), serde_json::json!(found));
+            }
+            TaskXmlRenameRefusal::Patch(
+                crate::project_xml_patch::PatchRefusal::TaskUidNotFound(uid),
+            )
+            | TaskXmlRenameRefusal::Patch(
+                crate::project_xml_patch::PatchRefusal::AmbiguousTaskUid(uid),
+            )
+            | TaskXmlRenameRefusal::Patch(
+                crate::project_xml_patch::PatchRefusal::AmbiguousNameNode(uid),
+            ) => {
+                object.insert("task_uid".to_string(), serde_json::json!(uid));
+            }
+            _ => {}
+        }
+    }
+    (status, Json(body))
 }
 /// Detect the import format from a file extension, defaulting to MS Project
 /// XML (the interchange format MS Project writes via File > Save As > XML).

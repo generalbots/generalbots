@@ -234,7 +234,8 @@ fn the_export_preserves_hours_calendar_exact_duration_lag_and_work() {
         &result.tasks,
         &result.resources,
         &result.assignments,
-    );
+    )
+    .expect("MS Project XML export");
     assert!(xml.contains("<MinutesPerDay>360</MinutesPerDay>"));
     assert!(xml.contains("<CalendarUID>2</CalendarUID>"));
     assert!(xml.contains("<Name>Six hour</Name>"));
@@ -254,7 +255,8 @@ fn the_fixture_round_trips_import_export_import() {
         &first.tasks,
         &first.resources,
         &first.assignments,
-    );
+    )
+    .expect("MS Project XML export");
     let second = import(&xml);
     assert_eq!(second.project.settings.hours_per_day, 6.0);
     assert_eq!(second.project.settings.source_calendar_uid, Some(2));

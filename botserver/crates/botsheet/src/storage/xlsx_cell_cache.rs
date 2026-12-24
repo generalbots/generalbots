@@ -169,6 +169,8 @@ pub(crate) fn formula_cache_matches(raw: &str, cache: Option<&FormulaCache>) -> 
             }
             match (source_type.as_deref(), cache.type_attr) {
                 (None, None) | (Some("n"), None) => true,
+                // Legacy formula cells may carry a string cache without `t="str"`.
+                (None, Some("str")) => true,
                 (Some(source), Some(expected)) => source == expected,
                 _ => false,
             }

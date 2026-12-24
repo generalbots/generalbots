@@ -343,10 +343,10 @@ fn align_from_ooxml(value: &str) -> Option<String> {
 /// Maps a canvas alignment string onto the vocabulary [`TextFormat`] holds.
 pub fn normalize_align(value: &str) -> Option<String> {
     match value.trim().to_ascii_lowercase().as_str() {
-        "left" | "start" => Some("left".to_string()),
-        "center" | "centre" | "middle" => Some("center".to_string()),
-        "right" | "end" => Some("right".to_string()),
-        "justify" | "just" => Some("justify".to_string()),
+        "left" | "start" | "l" => Some("left".to_string()),
+        "center" | "centre" | "middle" | "ctr" => Some("center".to_string()),
+        "right" | "end" | "r" => Some("right".to_string()),
+        "justify" | "just" | "dist" => Some("justify".to_string()),
         _ => None,
     }
 }

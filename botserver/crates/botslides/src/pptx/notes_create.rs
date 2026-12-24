@@ -14,14 +14,21 @@
 
 use std::collections::HashSet;
 
+use crate::ooxml::notes;
 use crate::ooxml::package::{
     part_names, read_part_text, rewrite_package_editing, PackageEdits,
 };
 use crate::ooxml::scan::escape_xml;
+use crate::ooxml::xml::Document;
 
+use super::notes_creation_guard::{
+    complete_master_link, ensure_master_content_type, referenced_notes_parts,
+    validate_created_notes, validate_created_notes_rels,
+};
 use super::surgery_parts::{add_content_type, next_relationship_id};
 
 const CONTENT_TYPES: &str = "[Content_Types].xml";
+const PRESENTATION: &str = "ppt/presentation.xml";
 const PRESENTATION_RELS: &str = "ppt/_rels/presentation.xml.rels";
 const NOTES_SLIDE_CONTENT_TYPE: &str =
     "application/vnd.openxmlformats-officedocument.presentationml.notesSlide+xml";
@@ -46,18 +53,44 @@ pub struct NewNotes {
     pub lines: Vec<String>,
 }
 
-/// The notes master of the package, as a package name (`ppt/notesMasters/…`).
+/// The valid notes master of the package, as a package name (`ppt/notesMasters/…`).
+/// A relationship to a missing or unreadable master is not accepted; an orphan
+/// part is accepted only when it parses as a notes master and is linked during
+/// creation.
 pub fn notes_master(original: &[u8]) -> Result<Option<String>, String> {
+    let names: HashSet<String> = part_names(original)?.into_iter().collect();
     if let Some(rels) = read_part_text(original, PRESENTATION_RELS)? {
         if let Some(target) = relationship_target(&rels, "/notesMaster") {
-            return Ok(Some(package_name(&target)));
+            let name = package_name(&target);
+            if names.contains(&name) && is_notes_master_part(original, &name)? {
+                return Ok(Some(name));
+            }
+            return Ok(None);
         }
     }
-    let mut names = part_names(original)?;
-    names.sort();
-    Ok(names
+    let mut candidates: Vec<String> = names
         .into_iter()
-        .find(|name| name.starts_with("ppt/notesMasters/") && name.ends_with(".xml")))
+        .filter(|name| name.starts_with("ppt/notesMasters/") && name.ends_with(".xml"))
+        .collect();
+    candidates.sort();
+    for name in candidates {
+        if is_notes_master_part(original, &name)? {
+            return Ok(Some(name));
+        }
+    }
+    Ok(None)
+}
+
+fn is_notes_master_part(original: &[u8], name: &str) -> Result<bool, String> {
+    let Some(xml) = read_part_text(original, name)? else {
+        return Ok(false);
+    };
+    let Ok(document) = Document::parse(&xml) else {
+        return Ok(false);
+    };
+    Ok(document
+        .root()
+        .is_some_and(|root| root.local == "notesMaster"))
 }
 
 /// Writes every missing notes page, then the package once.
@@ -69,14 +102,19 @@ pub fn apply_notes_creations(
         return Ok(original.to_vec());
     }
     let Some(master) = notes_master(original)? else {
-        return Err("the package has no notes master".to_string());
+        return Err("the package has no valid notes master".to_string());
     };
     let Some(content_types) = read_part_text(original, CONTENT_TYPES)? else {
         return Err("the package has no [Content_Types].xml".to_string());
     };
     let existing: HashSet<String> = part_names(original)?.into_iter().collect();
-    let mut types = content_types;
+    let referenced = referenced_notes_parts(original, &existing)?;
+    let mut types = ensure_master_content_type(content_types, &master);
     let mut edits = PackageEdits::new();
+    if let Some((presentation, rels)) = complete_master_link(original, &master)? {
+        edits.put(PRESENTATION, presentation.into_bytes());
+        edits.put(PRESENTATION_RELS, rels.into_bytes());
+    }
     let mut number = existing
         .iter()
         .filter_map(|name| {
@@ -88,22 +126,26 @@ pub fn apply_notes_creations(
         .max()
         .unwrap_or(0)
         .saturating_add(1);
-    let mut written: HashSet<String> = existing;
+    let mut written: HashSet<String> = existing.clone();
+    written.extend(referenced);
+    let mut seen_slides: HashSet<String> = HashSet::new();
 
     for creation in creations {
-        let part = loop {
-            let candidate = format!("ppt/notesSlides/notesSlide{number}.xml");
-            number = number.saturating_add(1);
-            if !written.contains(&candidate) {
-                break candidate;
-            }
-        };
-        written.insert(part.clone());
-        edits.add(&part, notes_page_xml(&creation.lines).into_bytes());
-        edits.add(
-            &rels_part_name(&part),
-            notes_rels_xml(&master, &creation.slide_part).into_bytes(),
-        );
+        if !creation.slide_part.starts_with("ppt/slides/")
+            || !creation.slide_part.ends_with(".xml")
+            || !existing.contains(&creation.slide_part)
+        {
+            return Err(format!(
+                "notes creation target {} is not an existing slide part",
+                creation.slide_part
+            ));
+        }
+        if !seen_slides.insert(creation.slide_part.clone()) {
+            return Err(format!(
+                "duplicate notes creation for slide {}",
+                creation.slide_part
+            ));
+        }
         let slide_rels = rels_part_name(&creation.slide_part);
         let (current, existed) = match read_part_text(original, &slide_rels)? {
             Some(rels) => (rels, true),
@@ -114,8 +156,48 @@ pub fn apply_notes_creations(
                 false,
             ),
         };
+        match notes::notes_part_checked(&current, &creation.slide_part) {
+            Ok(Some(target)) => {
+                return Err(format!(
+                    "{} already has notes target {target}; refusing to overwrite or share it",
+                    creation.slide_part
+                ))
+            }
+            Err(reason) => {
+                return Err(format!(
+                    "{} has ambiguous notes relationships: {reason}",
+                    creation.slide_part
+                ))
+            }
+            Ok(None) => {}
+        }
+
+        let part = loop {
+            let candidate = format!("ppt/notesSlides/notesSlide{number}.xml");
+            number = number.saturating_add(1);
+            if !written.contains(&candidate) {
+                break candidate;
+            }
+        };
+        written.insert(part.clone());
+        let notes_xml = notes_page_xml(&creation.lines);
+        validate_created_notes(&part, &notes_xml, &creation.lines)?;
+        let notes_rels = notes_rels_xml(&master, &creation.slide_part);
+        validate_created_notes_rels(&part, &notes_rels, &master, &creation.slide_part)?;
+        edits.add(&part, notes_xml.into_bytes());
+        edits.add(&rels_part_name(&part), notes_rels.into_bytes());
         let target = format!("../notesSlides/{}", base_of(&part));
-        let updated = add_relationship(&current, NOTES_SLIDE_REL, &target).into_bytes();
+        let updated = add_relationship(&current, NOTES_SLIDE_REL, &target);
+        match notes::notes_part_checked(&updated, &creation.slide_part)? {
+            Some(found) if found == part => {}
+            _ => {
+                return Err(format!(
+                    "created notes relationship on {} does not resolve to {part}",
+                    creation.slide_part
+                ))
+            }
+        }
+        let updated = updated.into_bytes();
         if existed {
             edits.put(&slide_rels, updated);
         } else {

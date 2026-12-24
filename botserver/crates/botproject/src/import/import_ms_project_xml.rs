@@ -14,6 +14,12 @@ impl ProjectImportService {
             .read_to_string(&mut xml_content)
             .map_err(|e| format!("Failed to read XML content: {e}"))?;
 
+        if let Err(error) = super::mspdi_format::validate_mspdi_document(&xml_content) {
+            return Err(format!(
+                "Unsupported Project XML: {error}. No project was created."
+            ));
+        }
+
         // #3576 — refuse an oversized task list before `quick_xml` allocates
         // the document tree, not just after the parse.
         if let Err(error) = super::preflight_ms_project_xml(&xml_content) {
@@ -37,6 +43,7 @@ impl ProjectImportService {
 
         let mut fidelity = FidelityReport::default();
         fidelity.scan_unsupported_tags(&xml_content);
+        stats.custom_fields_imported = fidelity.custom_field_count() as u32;
 
         let resource_calendar_uids = ms_project
             .resources
@@ -150,8 +157,10 @@ impl ProjectImportService {
                 },
                 source_plan_id: source_plan_id.clone(),
                 source_plan_uid,
+                source_kind: Some("ms_project_xml".to_string()),
                 // #4274 — internal work-unit contract: percentage points.
                 resource_units_version: RESOURCE_UNITS_PERCENT_VERSION,
+                preserved_source_xml: fidelity.preserved_elements(),
                 ..ProjectSettings::default()
             },
             status_date: ms_project
@@ -260,6 +269,11 @@ impl ProjectImportService {
                         (if is_milestone { 0 } else { 1 }, None)
                     }
                 };
+                let raw_source_duration = if duration_minutes.is_none() {
+                    ms_task.duration.clone()
+                } else {
+                    None
+                };
 
                 let task_calendar = crate::work_time::settings_for_calendar(
                     &project.settings,
@@ -339,7 +353,7 @@ impl ProjectImportService {
                             .collect()
                     })
                     .unwrap_or_default();
-                let actual_hours = parse_ms_work(&ms_task.actual_work).or_else(|| {
+                let actual_hours = parse_ms_work(&ms_task.actual_work, hours_per_day).or_else(|| {
                     if actual_work.is_empty() {
                         None
                     } else {
@@ -407,7 +421,7 @@ impl ProjectImportService {
                     priority,
                     assigned_to: Vec::new(),
                     dependencies: Vec::new(),
-                    estimated_hours: parse_ms_work(&ms_task.work),
+                    estimated_hours: parse_ms_work(&ms_task.work, hours_per_day),
                     actual_hours,
                     cost: ms_task.cost,
                     notes: ms_task.notes.clone(),
@@ -421,7 +435,7 @@ impl ProjectImportService {
                     actual_start: ms_task.actual_start.as_deref().and_then(parse_ms_date),
                     actual_finish: ms_task.actual_finish.as_deref().and_then(parse_ms_date),
                     remaining_duration_days,
-                    remaining_work_hours: parse_ms_work(&ms_task.remaining_work),
+                    remaining_work_hours: parse_ms_work(&ms_task.remaining_work, hours_per_day),
                     physical_percent_complete,
                     percent_work_complete,
                     actual_work,
@@ -437,6 +451,7 @@ impl ProjectImportService {
                         end_datetime: Some(task_end_datetime),
                         elapsed_duration,
                         calendar_uid: ms_task.calendar_uid.filter(|uid| *uid > 0),
+                        raw_source_duration,
                         task_mode: Some(task_mode),
                         constraint_type: Some(constraint_type),
                         constraint_date,
@@ -635,7 +650,7 @@ impl ProjectImportService {
                                 }
                             }
 
-                            let work_parsed = parse_ms_work(&ms_assignment.work);
+                            let work_parsed = parse_ms_work(&ms_assignment.work, hours_per_day);
                             let work_present = work_parsed.is_some();
                             let work_hours = work_parsed.unwrap_or(0.0);
                             let resource_type = resources
@@ -755,8 +770,8 @@ impl ProjectImportService {
                                 let date = entry.date.as_deref().and_then(parse_ms_date)?;
                                 Some(TimePhasedValue {
                                     date,
-                                    planned_work_hours: parse_ms_work(&entry.planned_work).unwrap_or(0.0),
-                                    actual_work_hours: parse_ms_work(&entry.actual_work).unwrap_or(0.0),
+                                    planned_work_hours: parse_ms_work(&entry.planned_work, hours_per_day).unwrap_or(0.0),
+                                    actual_work_hours: parse_ms_work(&entry.actual_work, hours_per_day).unwrap_or(0.0),
                                     planned_cost: entry.planned_cost.unwrap_or(0.0),
                                     earned_cost: 0.0,
                                     actual_cost: entry.actual_cost.unwrap_or(0.0),
@@ -785,8 +800,8 @@ impl ProjectImportService {
                             duration_days,
                             duration_working_minutes: duration_minutes
                                 .map(|minutes| minutes.round().clamp(0.0, u32::MAX as f64) as u32),
-                            work_hours: parse_ms_work(&baseline_task.work).unwrap_or(0.0),
-                            actual_hours: parse_ms_work(&baseline_task.actual_work).unwrap_or(0.0),
+                            work_hours: parse_ms_work(&baseline_task.work, hours_per_day).unwrap_or(0.0),
+                            actual_hours: parse_ms_work(&baseline_task.actual_work, hours_per_day).unwrap_or(0.0),
                             cost: baseline_task.cost.unwrap_or(0.0),
                             percent_complete: baseline_task.percent_complete.unwrap_or(0).clamp(0, 100) as u8,
                             is_summary: baseline_task.summary.unwrap_or(false),
@@ -829,7 +844,7 @@ impl ProjectImportService {
                                 assignment.units.unwrap_or(1.0),
                                 baseline_resource_type,
                             ),
-                            work_hours: parse_ms_work(&assignment.work).unwrap_or(0.0),
+                            work_hours: parse_ms_work(&assignment.work, hours_per_day).unwrap_or(0.0),
                             cost: assignment.cost.unwrap_or(0.0),
                             start_date,
                             end_date,
@@ -934,8 +949,8 @@ impl ProjectImportService {
                                 .unwrap_or(1),
                             duration_working_minutes: duration_minutes
                                 .map(|minutes| minutes.round().clamp(0.0, u32::MAX as f64) as u32),
-                            work_hours: parse_ms_work(&baseline.work).unwrap_or(0.0),
-                            actual_hours: parse_ms_work(&baseline.actual_work).unwrap_or(0.0),
+                            work_hours: parse_ms_work(&baseline.work, hours_per_day).unwrap_or(0.0),
+                            actual_hours: parse_ms_work(&baseline.actual_work, hours_per_day).unwrap_or(0.0),
                             cost: baseline.cost.unwrap_or(0.0),
                             percent_complete: source_task.map(|task| task.percent_complete).unwrap_or(0),
                             is_summary: source_task.map(|task| task.is_summary).unwrap_or(false),

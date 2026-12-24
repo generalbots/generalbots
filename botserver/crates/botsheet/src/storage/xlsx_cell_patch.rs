@@ -19,14 +19,18 @@ use botsheet_core::types::PassthroughWarning;
 use std::collections::{HashMap, HashSet};
 
 use super::xlsx_cell_cache::{
-    formula_cache_from_cell, formula_cache_matches, refresh_formula_cache,
+    formula_cache_from_cell, formula_cache_from_source, formula_cache_matches,
+    refresh_formula_cache,
 };
 use super::xlsx_cell_build::{
     build_cell, build_formula_cell, build_new_cell, desired_cell, qualified, Desired,
 };
 use super::xlsx_cell_dimension::expand_dimension;
 use super::xlsx_cell_emit::parse_cell_key;
-use super::xlsx_cell_match::{matches_source, source_parts};
+use super::xlsx_cell_guard::{validate_number, validate_numeric_edit, CellGuards};
+use super::xlsx_cell_match::{
+    check_rich_text_edit, matches_source, source_parts, source_shared_index,
+};
 use super::xlsx_cell_scan::{
     scan_sheet, ScannedCell, ScannedRow, ScannedSheet,
 };
@@ -35,6 +39,7 @@ use super::xlsx_formula::formulas_equivalent;
 use super::xlsx_shared_strings::SharedStrings;
 
 /// Result of patching one worksheet part.
+#[derive(Debug)]
 pub(crate) struct CellPatch {
     /// New worksheet bytes (the original bytes when nothing changed).
     pub(crate) xml: Vec<u8>,
@@ -44,6 +49,12 @@ pub(crate) struct CellPatch {
     pub(crate) reemitted: usize,
     /// Coordinates whose source/cached result changed on this save.
     pub(crate) changed_cells: Vec<(u32, u32)>,
+    /// True when the model changed semantic content (not only missing caches).
+    pub(crate) semantic_edit: bool,
+    /// True when a formula was added, changed or removed on this sheet.
+    pub(crate) formula_changed: bool,
+    /// True when a formula cache `<v>`/`t` was refreshed on this sheet.
+    pub(crate) cache_written: bool,
     /// Typed degradations for this part.
     pub(crate) warnings: Vec<PassthroughWarning>,
 }
@@ -57,6 +68,33 @@ pub(crate) fn patch_cells(
 ) -> Result<CellPatch, String> {
     let text = String::from_utf8_lossy(xml);
     let scan = scan_sheet(&text)?;
+    if !scan.duplicates.is_empty() {
+        return Err(format!(
+            "worksheet {part}: {}",
+            scan.duplicates.join("; ")
+        ));
+    }
+    let guards = CellGuards::from_source(&scan, &text, worksheet)?;
+    if shared.has_table() {
+        for cell in &scan.cells {
+            let raw = &text[cell.start..cell.end];
+            match source_shared_index(raw) {
+                Some(Err(())) => {
+                    return Err(format!(
+                        "cell {}: shared-string index is missing or not numeric",
+                        cell.reference
+                    ));
+                }
+                Some(Ok(index)) if !shared.is_valid_index(index) => {
+                    return Err(format!(
+                        "cell {}: shared-string index {} is outside the table ({} entries)",
+                        cell.reference, index, shared.unique
+                    ));
+                }
+                _ => {}
+            }
+        }
+    }
     let rewrites = shared_rewrites(&scan, worksheet, &text);
     let derived = shared_derived_formulas(&scan);
     let mut by_reference: HashMap<&str, &ScannedCell> = HashMap::with_capacity(scan.cells.len());
@@ -67,6 +105,9 @@ pub(crate) fn patch_cells(
     let mut preserved = 0usize;
     let mut reemitted = 0usize;
     let mut changed_cells: Vec<(u32, u32)> = Vec::new();
+    let mut semantic_edit = false;
+    let mut formula_changed = false;
+    let mut cache_written = false;
     let mut warnings: Vec<PassthroughWarning> = Vec::new();
     let mut edits: Vec<(usize, usize, String)> = Vec::new();
     let mut insertions: HashMap<u32, Vec<(u32, String)>> = HashMap::new();
@@ -76,6 +117,9 @@ pub(crate) fn patch_cells(
         let (row, col) = parse_cell_key(key)?;
         let reference = format!("{}{}", super::xlsx_write::get_col_letter(col + 1), row + 1);
         let desired = desired_cell(cell);
+        if let Desired::Number(number) = &desired {
+            validate_number(&reference, *number)?;
+        }
         let row_prefix = scan
             .rows
             .get(&row)
@@ -87,6 +131,12 @@ pub(crate) fn patch_cells(
                 let source_raw = &text[source.start..source.end];
                 if let Some(rewrite) = rewrites.get(&reference) {
                     applied_rewrites.insert(reference.clone());
+                    guards.check_rewrite(&reference, row, col)?;
+                    validate_numeric_edit(&reference, desired.number(), cell)?;
+                    let semantic = match rewrite {
+                        SharedRewrite::Formula { changed, .. } => *changed,
+                        SharedRewrite::Normal => true,
+                    };
                     let replacement = match rewrite {
                         SharedRewrite::Formula {
                             body,
@@ -102,18 +152,31 @@ pub(crate) fn patch_cells(
                             &mut warnings,
                             *changed,
                         ),
-                        SharedRewrite::Normal => build_cell(
-                            Some(source_raw),
-                            &reference,
-                            &desired,
-                            shared,
-                            part,
-                            &mut warnings,
-                        ),
+                        SharedRewrite::Normal => {
+                            check_rich_text_edit(source_raw, &desired, &reference, shared)?;
+                            build_cell(
+                                Some(source_raw),
+                                &reference,
+                                &desired,
+                                shared,
+                                part,
+                                &mut warnings,
+                            )
+                        }
                     };
                     edits.push((source.start, source.end, replacement));
                     reemitted += 1;
-                    changed_cells.push((row, col));
+                    // Shared-group reconciliation materializes the group
+                    // members as concrete formulas and rewrites their caches,
+                    // even when the member's expression is unchanged.
+                    formula_changed = true;
+                    if matches!(rewrite, SharedRewrite::Formula { .. }) {
+                        cache_written = true;
+                    }
+                    if semantic {
+                        semantic_edit = true;
+                        changed_cells.push((row, col));
+                    }
                     continue;
                 }
                 if let Desired::Formula(body) = &desired {
@@ -130,6 +193,11 @@ pub(crate) fn patch_cells(
                             preserved += 1;
                             continue;
                         }
+                        guards.check_rewrite(&reference, row, col)?;
+                        cache_written = true;
+                        if formula_cache_from_source(source_raw).is_some() {
+                            semantic_edit = true;
+                        }
                         let replacement = refresh_formula_cache(source_raw, cache.as_ref());
                         edits.push((source.start, source.end, replacement));
                         reemitted += 1;
@@ -142,6 +210,9 @@ pub(crate) fn patch_cells(
                     preserved += 1;
                     continue;
                 }
+                guards.check_rewrite(&reference, row, col)?;
+                validate_numeric_edit(&reference, desired.number(), cell)?;
+                check_rich_text_edit(source_raw, &desired, &reference, shared)?;
                 let replacement = build_cell(
                     Some(source_raw),
                     &reference,
@@ -152,9 +223,18 @@ pub(crate) fn patch_cells(
                 );
                 edits.push((source.start, source.end, replacement));
                 reemitted += 1;
+                semantic_edit = true;
+                if matches!(desired, Desired::Formula(_)) || parts.has_formula {
+                    formula_changed = true;
+                }
                 changed_cells.push((row, col));
             }
             None => {
+                guards.check_insert(&reference, row, col)?;
+                validate_numeric_edit(&reference, desired.number(), cell)?;
+                if matches!(desired, Desired::Formula(_)) {
+                    formula_changed = true;
+                }
                 let prefix = if scan.rows.contains_key(&row) {
                     row_prefix
                 } else {
@@ -166,6 +246,7 @@ pub(crate) fn patch_cells(
                 let built = build_new_cell(&prefix, &reference, &desired, shared);
                 insertions.entry(row).or_default().push((col, built));
                 reemitted += 1;
+                semantic_edit = true;
                 changed_cells.push((row, col));
             }
         }
@@ -190,6 +271,7 @@ pub(crate) fn patch_cells(
             continue;
         };
         let source_raw = &text[cell.start..cell.end];
+        guards.check_rewrite(&cell.reference, cell.row, cell.col)?;
         let replacement = build_formula_cell(
             Some(source_raw),
             &cell.reference,
@@ -202,6 +284,8 @@ pub(crate) fn patch_cells(
         );
         edits.push((cell.start, cell.end, replacement));
         reemitted += 1;
+        formula_changed = true;
+        cache_written = true;
     }
 
     if edits.is_empty() && insertions.is_empty() {
@@ -210,6 +294,9 @@ pub(crate) fn patch_cells(
             preserved,
             reemitted,
             changed_cells,
+            semantic_edit,
+            formula_changed,
+            cache_written,
             warnings,
         });
     }
@@ -255,6 +342,9 @@ pub(crate) fn patch_cells(
         preserved,
         reemitted,
         changed_cells,
+        semantic_edit,
+        formula_changed,
+        cache_written,
         warnings,
     })
 }
@@ -334,5 +424,3 @@ fn insert_new_rows(
     edits.push((close, close, block));
     Ok(())
 }
-
-

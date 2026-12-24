@@ -73,7 +73,7 @@ pub(super) fn root_rels_xml() -> String {
 pub(super) fn presentation_xml(slide_count: usize, page: SlidePage) -> String {
     let mut sld_ids = String::new();
     for i in 1..=slide_count {
-        sld_ids.push_str(&format!("<p:sldId id=\"{i}\" r:id=\"rId{i}\"/>"));
+        sld_ids.push_str(&format!("<p:sldId id=\"{i}\" r:id=\"rId{}\"/>", i + 2));
     }
     let (slide_w, slide_h) = page.emu();
     format!(

@@ -11,6 +11,7 @@ use botsheet_core::types::{PassthroughWarning, PassthroughWarningCode};
 
 use super::xlsx_cell_cache::FormulaCache;
 use super::xlsx_cell_emit::parse_attributes;
+use super::xlsx_cell_match::{single_run_inline_body, source_shared_index};
 use super::xlsx_shared_strings::SharedStrings;
 use super::xlsx_xml::{is_spreadsheet_ns, xml_escape as escape_xml, XmlScanner};
 
@@ -25,6 +26,13 @@ pub(super) enum Desired {
 }
 
 impl Desired {
+    pub(super) fn number(&self) -> Option<f64> {
+        match self {
+            Self::Number(number) => Some(*number),
+            _ => None,
+        }
+    }
+
     fn type_attr(&self, shared: &SharedStrings) -> Option<&'static str> {
         match self {
             Self::Number(_) | Self::Formula(_) | Self::Empty => None,
@@ -52,6 +60,9 @@ pub(super) fn desired_cell(cell: &CellData) -> Desired {
         };
     }
     if let Some(value) = &cell.value {
+        if super::xlsx_cell_guard::looks_like_text_identifier(value) {
+            return Desired::Text(value.clone());
+        }
         if let Ok(n) = value.parse::<f64>() {
             return Desired::Number(n);
         }
@@ -136,7 +147,12 @@ pub(super) fn build_cell(
     warnings: &mut Vec<PassthroughWarning>,
 ) -> String {
     let prefix = prefix_of_source(source);
-    let wanted_type = desired.type_attr(shared);
+    let keep_inline = matches!(desired, Desired::Text(_)) && source_is_inline(source);
+    let wanted_type = if keep_inline {
+        Some("inlineStr")
+    } else {
+        desired.type_attr(shared)
+    };
     let opening = open_cell(source, reference, &prefix, wanted_type);
     let body = match desired {
         Desired::Formula(formula) => {
@@ -159,14 +175,38 @@ pub(super) fn build_cell(
             format!("<{v}>{}</{v}>", xml_escape(error))
         }
         Desired::Text(text) => {
-            if let Some(raw) = source {
-                warn_rich_text(raw, part, reference, warnings);
+            if keep_inline {
+                single_run_inline_body(source.unwrap_or(""), text)
+                    .unwrap_or_else(|| text_body(text, shared, &prefix, true))
+            } else if let Some(Ok(index)) = source.and_then(|raw| source_shared_index(raw)) {
+                match shared.lookup_or_append_rich(index, text) {
+                    Some(new_index) => {
+                        let v = qualified(&prefix, "v");
+                        format!("<{v}>{new_index}</{v}>")
+                    }
+                    None => text_body(text, shared, &prefix, false),
+                }
+            } else {
+                text_body(text, shared, &prefix, false)
             }
-            text_body(text, shared, &prefix)
         }
         Desired::Empty => String::new(),
     };
     finish_cell(opening, body)
+}
+
+fn source_is_inline(source: Option<&str>) -> bool {
+    let Some(raw) = source else {
+        return false;
+    };
+    let mut scanner = XmlScanner::new(raw);
+    let Ok(Some(tag)) = scanner.next_tag() else {
+        return false;
+    };
+    tag.attrs
+        .iter()
+        .find(|attr| attr.ns.is_none() && attr.local == "t")
+        .is_some_and(|attr| attr.value == "inlineStr")
 }
 
 /// Builds a concrete (non-shared) formula cell, optionally with a refreshed
@@ -247,15 +287,20 @@ pub(super) fn build_new_cell(
             let v = qualified(prefix, "v");
             format!("<{v}>{}</{v}>", xml_escape(error))
         }
-        Desired::Text(text) => text_body(text, shared, prefix),
+        Desired::Text(text) => text_body(text, shared, prefix, false),
         Desired::Empty => String::new(),
     };
     finish_cell(opening, body)
 }
 
 /// The inline/shared body of a text cell.
-fn text_body(text: &str, shared: &mut SharedStrings, prefix: &str) -> String {
-    match shared.lookup_or_append(text) {
+fn text_body(text: &str, shared: &mut SharedStrings, prefix: &str, force_inline: bool) -> String {
+    let index = if force_inline {
+        None
+    } else {
+        shared.lookup_or_append(text)
+    };
+    match index {
         Some(index) => {
             let v = qualified(prefix, "v");
             format!("<{v}>{index}</{v}>")
@@ -269,27 +314,6 @@ fn text_body(text: &str, shared: &mut SharedStrings, prefix: &str) -> String {
             )
         }
     }
-}
-
-fn warn_rich_text(
-    source: &str,
-    part: &str,
-    reference: &str,
-    warnings: &mut Vec<PassthroughWarning>,
-) {
-    let Some(is) = child_is(source) else {
-        return;
-    };
-    if !is.contains("<r") || !is.contains("rPr") {
-        return;
-    }
-    warnings.push(PassthroughWarning {
-        code: PassthroughWarningCode::RichTextFlattened,
-        part: part.to_string(),
-        reference: reference.to_string(),
-        detail: "inline rich text is not modelled; the edited cell keeps the flattened text only"
-            .to_string(),
-    });
 }
 
 fn warn_formula_structure(
@@ -314,26 +338,6 @@ fn warn_formula_structure(
         detail: "the edited formula replaced a shared/array/data-table formula; its structure attributes were not carried over"
             .to_string(),
     });
-}
-
-fn child_is(element: &str) -> Option<&str> {
-    let mut scanner = XmlScanner::new(element);
-    loop {
-        let tag = scanner.next_tag().ok()??;
-        if tag.closing || tag.local != "is" || !is_spreadsheet_ns(tag.ns.as_deref()) {
-            continue;
-        }
-        if tag.self_closing {
-            return Some("");
-        }
-        let body_start = tag.end;
-        loop {
-            let close = scanner.next_tag().ok()??;
-            if close.closing && close.local == "is" {
-                return Some(&element[body_start..close.start]);
-            }
-        }
-    }
 }
 
 fn child_formula_tag(element: &str) -> Option<&str> {

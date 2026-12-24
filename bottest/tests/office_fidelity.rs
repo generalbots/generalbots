@@ -27,12 +27,36 @@ use std::collections::BTreeMap;
 use std::io::{Cursor, Read};
 use std::path::PathBuf;
 
+#[path = "office_fidelity/baseline.rs"]
+mod baseline;
+#[path = "office_fidelity/baseline_tests.rs"]
+mod baseline_tests;
+#[path = "office_fidelity/baseline_validate.rs"]
+mod baseline_validate;
 #[path = "office_fidelity/docx.rs"]
 mod docx;
+#[path = "office_fidelity/hostile.rs"]
+mod hostile;
+#[path = "office_fidelity/isolation.rs"]
+mod isolation;
+#[path = "office_fidelity/isolation_evidence.rs"]
+mod isolation_evidence;
+#[path = "office_fidelity/isolation_faults.rs"]
+mod isolation_faults;
+#[path = "office_fidelity/isolation_isolation.rs"]
+mod isolation_isolation;
+#[path = "office_fidelity/isolation_publish.rs"]
+mod isolation_publish;
+#[path = "office_fidelity/isolation_revocation.rs"]
+mod isolation_revocation;
 #[path = "office_fidelity/memory_drive.rs"]
 mod memory_drive;
 #[path = "office_fidelity/pptx.rs"]
 mod pptx;
+#[path = "office_fidelity/q02_bounds.rs"]
+mod q02_bounds;
+#[path = "office_fidelity/rollout_enforcement.rs"]
+mod rollout_enforcement;
 #[path = "office_fidelity/xlsx.rs"]
 mod xlsx;
 

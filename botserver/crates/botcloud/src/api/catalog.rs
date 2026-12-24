@@ -112,6 +112,7 @@ pub(crate) async fn list_services(
             end_date,
             org_id,
             branch_id,
+            plan_key,
         ))
         .into_boxed();
 
@@ -136,14 +137,20 @@ pub(crate) async fn list_services(
             Option<chrono::NaiveDate>,
             Uuid,
             Uuid,
+            Option<String>,
         )>(&mut conn)
         .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, format!("Query: {e}")))?;
 
-    let result: Vec<serde_json::Value> = subs.into_iter().map(|(sid, cname, desc, freq, stat, amt, cur, _interval, sdate, cdate, revision, next_date, end_date_value, sub_org_id, sub_branch_id)| {
+    let result: Vec<serde_json::Value> = subs.into_iter().map(|(sid, cname, desc, freq, stat, amt, cur, _interval, sdate, cdate, revision, next_date, end_date_value, sub_org_id, sub_branch_id, plan_key_value)| {
         let plan_label = desc.as_deref().unwrap_or(&cname);
         let amount_f = botbilling::api_models::bd_to_f64(&amt);
-        let amount_minor = amount_f.max(0.0).round() as u64;
-        let plan_id = botbilling::plans::infer_plan_id_from_recurring(desc.as_deref(), amount_minor);
+        let amount_minor = amount_f.max(0.0).round() as i64;
+        let plan_id = botbilling::entitlements::resolve_plan_key_for_contract(
+            plan_key_value.as_deref(),
+            desc.as_deref(),
+            amount_minor,
+        )
+        .unwrap_or_else(|_| "free".to_string());
         let display_name = botbilling::plans::display_label_for_plan(&plan_id)
             .unwrap_or("Free")
             .to_string();

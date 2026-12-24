@@ -40,12 +40,35 @@ pub struct GeometryPx {
 impl GeometryPx {
     /// Whether two rectangles are the same within half a pixel — the rounding
     /// of `px → EMU → px` must never turn an untouched shape into a patch.
+    /// Non-finite model values are always an edit so they reach the range
+    /// refusal instead of comparing false against every authored rectangle.
     pub fn differs_from(&self, other: &Self) -> bool {
         const TOLERANCE: f64 = 0.5;
-        (self.x - other.x).abs() > TOLERANCE
+        !self.is_finite()
+            || !other.is_finite()
+            || (self.x - other.x).abs() > TOLERANCE
             || (self.y - other.y).abs() > TOLERANCE
             || (self.width - other.width).abs() > TOLERANCE
             || (self.height - other.height).abs() > TOLERANCE
+    }
+
+    /// True when every coordinate is a finite number.
+    pub fn is_finite(&self) -> bool {
+        self.x.is_finite()
+            && self.y.is_finite()
+            && self.width.is_finite()
+            && self.height.is_finite()
+    }
+
+    /// The four authored coordinates quantized once to EMU, or `None` when a
+    /// value is non-finite or outside the safe EMU range.
+    pub fn emu_values(&self) -> Option<[i64; 4]> {
+        let values = [self.x, self.y, self.width, self.height];
+        let mut out = [0i64; 4];
+        for (index, value) in values.iter().enumerate() {
+            out[index] = super::edits::emu_value(*value)?;
+        }
+        Some(out)
     }
 }
 
@@ -74,8 +97,14 @@ pub struct TextFormat {
 /// One paragraph edit, addressed by its position in the source shape.
 #[derive(Debug, Clone, PartialEq)]
 pub enum ParagraphOp {
-    /// The paragraph text changed: rewrite its first run, empty the rest.
-    Rewrite { index: usize, text: String },
+    /// The paragraph text changed. `run` selects the run whose `<a:t>` span
+    /// may be edited; `None` lets the patch infer one only when unambiguous.
+    /// `text` is always the complete new paragraph text.
+    Rewrite {
+        index: usize,
+        run: Option<usize>,
+        text: String,
+    },
     /// The paragraph no longer exists in the model: drop the whole `<a:p>`.
     Remove { index: usize },
     /// The model holds a paragraph the source does not: insert a copy of
@@ -90,8 +119,13 @@ pub enum ParagraphOp {
 /// What one shape of a slide needs.
 #[derive(Debug, Clone, PartialEq)]
 pub struct ShapePatch {
-    /// Index in the slide's `p:sp` document order.
+    /// Index in the slide's `p:sp` document order. Retained as the fallback
+    /// address for shapes with no `p:cNvPr/@id` and legacy callers.
     pub shape: usize,
+    /// Persisted nonvisual shape id (`p:cNvPr/@id`) when the source names one.
+    /// The patch resolves this id first so a source reorder cannot redirect an
+    /// edit to another shape.
+    pub shape_id: Option<u32>,
     pub paragraphs: Vec<ParagraphOp>,
     /// A model rectangle that differs from the package one.
     pub geometry: Option<GeometryPx>,
@@ -139,7 +173,11 @@ impl SlidePatch {
 #[derive(Debug, Clone, PartialEq)]
 pub struct ShapeInsert {
     /// Source shape index to clone, in the slide's `p:sp` document order.
+    /// Retained as the fallback when `anchor_id` is absent.
     pub anchor: usize,
+    /// Persisted `p:cNvPr/@id` of the shape to clone. Resolved before the
+    /// positional anchor; a missing or duplicated id refuses the insert.
+    pub anchor_id: Option<u32>,
     /// Write the clone after the anchor, or before it.
     pub after: bool,
     /// The model's paragraphs, one entry per line.
@@ -151,11 +189,21 @@ pub struct ShapeInsert {
     pub format: Option<TextFormat>,
 }
 
-/// The shapes a model gained or lost, addressed by source index.
+/// One shape the model removed from a slide.
+#[derive(Debug, Clone, PartialEq)]
+pub struct ShapeRemoval {
+    /// Positional fallback in the slide's `p:sp` document order.
+    pub shape: usize,
+    /// Persisted `p:cNvPr/@id` when the source names one. Resolved first; a
+    /// missing or duplicated id refuses the removal.
+    pub shape_id: Option<u32>,
+}
+
+/// The shapes a model gained or lost.
 #[derive(Debug, Clone, PartialEq, Default)]
 pub struct ShapeStructure {
     pub inserted: Vec<ShapeInsert>,
-    pub removed: Vec<usize>,
+    pub removed: Vec<ShapeRemoval>,
 }
 
 impl ShapeStructure {

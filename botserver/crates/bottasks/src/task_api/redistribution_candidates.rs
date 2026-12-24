@@ -15,8 +15,9 @@ use crate::task_api::redistribution::{
     remaining_hours, RedistributionCandidateInput, RedistributionTask,
 };
 use crate::task_api::redistribution_people::{
-    all_active_users, custom_field_skills, default_candidate, load_person, parse_weekly_hours,
-    person_on_leave, person_primary_team, person_skill_names, user_projects,
+    all_active_users, custom_field_skills, default_candidate, is_directory_excluded_user,
+    load_person, parse_weekly_hours, person_on_leave, person_primary_team, person_skill_names,
+    user_email, user_projects,
 };
 
 #[derive(Debug, Clone, QueryableByName)]
@@ -205,7 +206,18 @@ pub(crate) fn load_authoritative_candidates(
     let ids: Vec<Uuid> = if requested.is_empty() {
         all_active_users(conn, branch_id)?
     } else {
-        requested.iter().map(|candidate| candidate.user_id).collect()
+        let mut unique = Vec::with_capacity(requested.len());
+        for user_id in requested.iter().map(|candidate| candidate.user_id) {
+            if unique.contains(&user_id) {
+                continue;
+            }
+            let email = user_email(conn, user_id)?;
+            if is_directory_excluded_user(user_id, email.as_deref()) {
+                continue;
+            }
+            unique.push(user_id);
+        }
+        unique
     };
     let today = now.date_naive();
     let deadline_day = task_due.map(|due| due.date_naive()).unwrap_or(today);

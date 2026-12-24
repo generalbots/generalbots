@@ -23,11 +23,15 @@ mod master;
 mod merge;
 mod model;
 mod notes_create;
+mod notes_creation_guard;
+mod order_semantics;
 pub(crate) mod order;
 mod paint;
 mod planning;
 mod preserve;
 mod preserve_export;
+mod preserve_helpers;
+mod reference_fingerprint;
 mod shape_plan;
 mod source;
 mod static_parts;
@@ -50,6 +54,14 @@ mod preserve_tests;
 mod preserve_format_tests;
 
 #[cfg(test)]
+#[path = "notes_placeholder_preserve_tests.rs"]
+mod notes_placeholder_preserve_tests;
+
+#[cfg(test)]
+#[path = "move_transform_preserve_tests.rs"]
+mod move_transform_preserve_tests;
+
+#[cfg(test)]
 #[path = "alignment_tests.rs"]
 mod alignment_tests;
 
@@ -64,6 +76,26 @@ mod issue_4259_tests;
 #[cfg(test)]
 #[path = "structure_tests.rs"]
 mod structure_tests;
+
+#[cfg(test)]
+#[path = "shape_identity_tests.rs"]
+mod shape_identity_tests;
+
+#[cfg(test)]
+#[path = "run_selection_tests.rs"]
+mod run_selection_tests;
+
+#[cfg(test)]
+#[path = "s02_target_refusal_tests.rs"]
+mod s02_target_refusal_tests;
+
+#[cfg(test)]
+#[path = "order_semantics_tests.rs"]
+mod order_semantics_tests;
+
+#[cfg(test)]
+#[path = "reference_fingerprint_tests.rs"]
+mod reference_fingerprint_tests;
 
 #[cfg(test)]
 #[path = "notes_create_tests.rs"]

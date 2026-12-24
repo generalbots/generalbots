@@ -216,7 +216,9 @@ pub(super) fn slide_xml(
     let bg = hex_color(slide.background.color.as_ref(), "FFFFFF");
     let mut shapes = String::new();
     for (i, element) in slide.elements.iter().enumerate() {
-        let id = i + 1;
+        // The group root already owns nonvisual id 1; shapes start at 2 so
+        // every drawing object on the slide has a unique p:cNvPr/@id.
+        let id = i + 2;
         // #2457 — the old "Tables/charts have no native shape writer here"
         // degradation is gone: tables become native a:tbl graphicFrames and
         // charts become real chart parts with cached series, never text boxes.

@@ -1,6 +1,7 @@
 use super::{
-    ensure_sweep_started, get_collab_channels, get_presence, get_random_color, get_selections,
-    get_typing, scrub_presence, sheet_audience, PresenceAudience, UserPresence,
+    ensure_sweep_started, get_collab_channels, get_presence, get_presence_owners,
+    get_random_color, get_selections, get_typing, scrub_presence, sheet_audience,
+    PresenceAudience, UserPresence,
 };
 use crate::state::SheetState;
 use crate::types::CollabMessage;
@@ -14,6 +15,8 @@ use axum::{
 };
 use chrono::Utc;
 use futures_util::{SinkExt, StreamExt};
+use std::collections::HashMap;
+use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::Arc;
 
 use tokio::sync::broadcast;
@@ -21,6 +24,191 @@ use tokio::sync::broadcast;
 mod websocket_auth;
 
 use self::websocket_auth::{extract_user_from_request, reason_code, unauthorized, WsAuthQuery};
+
+static NEXT_PRESENCE_GENERATION: AtomicU64 = AtomicU64::new(1);
+
+/// Returns a process-unique socket generation used to guard presence teardown.
+pub(super) fn next_presence_generation() -> u64 {
+    NEXT_PRESENCE_GENERATION.fetch_add(1, Ordering::Relaxed)
+}
+
+/// Registers a sheet presence row and records which socket generation owns it.
+pub(super) fn register_sheet_presence(
+    presence: &mut HashMap<String, Vec<UserPresence>>,
+    owners: &mut HashMap<String, HashMap<String, u64>>,
+    sheet_id: &str,
+    user_id: &str,
+    user_name: &str,
+    user_color: &str,
+    generation: u64,
+    now: chrono::DateTime<Utc>,
+) {
+    let users = presence.entry(sheet_id.to_string()).or_default();
+    users.retain(|member| member.user_id != user_id);
+    users.push(UserPresence {
+        user_id: user_id.to_string(),
+        user_name: user_name.to_string(),
+        user_color: user_color.to_string(),
+        current_cell: None,
+        current_worksheet: Some(0),
+        last_active: now,
+        status: "active".to_string(),
+    });
+    owners
+        .entry(sheet_id.to_string())
+        .or_default()
+        .insert(user_id.to_string(), generation);
+}
+
+/// Removes the presence row only when this socket still owns it.
+pub(super) fn release_sheet_presence(
+    presence: &mut HashMap<String, Vec<UserPresence>>,
+    owners: &mut HashMap<String, HashMap<String, u64>>,
+    sheet_id: &str,
+    user_id: &str,
+    generation: u64,
+) -> bool {
+    let current = owners
+        .get(sheet_id)
+        .and_then(|room| room.get(user_id))
+        .copied();
+    if current != Some(generation) {
+        return false;
+    }
+    let remove_room = if let Some(room) = owners.get_mut(sheet_id) {
+        room.remove(user_id);
+        room.is_empty()
+    } else {
+        false
+    };
+    if remove_room {
+        owners.remove(sheet_id);
+    }
+    let remove_users = if let Some(users) = presence.get_mut(sheet_id) {
+        users.retain(|member| member.user_id != user_id);
+        users.is_empty()
+    } else {
+        false
+    };
+    if remove_users {
+        presence.remove(sheet_id);
+    }
+    true
+}
+
+/// The explicit "you missed frames" frame, matching Docs protocol semantics.
+pub(super) fn resync_frame(sheet_id: &str, skipped: u64) -> CollabMessage {
+    CollabMessage {
+        msg_type: "resync".to_string(),
+        sheet_id: sheet_id.to_string(),
+        user_id: String::new(),
+        user_name: String::new(),
+        user_color: String::new(),
+        row: None,
+        col: None,
+        value: None,
+        content: Some(
+            serde_json::json!({ "reason": "lagged", "skipped": skipped }).to_string(),
+        ),
+        worksheet_index: None,
+        seq: None,
+        target_user_id: None,
+        timestamp: Utc::now(),
+    }
+}
+
+/// Records the verified socket identity as the one presence row for this user
+/// in the workbook and returns the audience-safe public identity for join/leave
+/// frames. Reconnects replace the previous row instead of duplicating it
+/// (#3050); a restricted workbook never stores a raw name/cell in the room.
+pub(super) async fn record_presence(
+    sheet_id: &str,
+    user_id: &str,
+    user_name: &str,
+    user_color: &str,
+    audience: super::AudiencePolicy,
+    generation: u64,
+) -> (String, String, String) {
+    let (public_id, public_name, public_color) =
+        if audience.presence == PresenceAudience::Full {
+            (
+                user_id.to_string(),
+                user_name.to_string(),
+                user_color.to_string(),
+            )
+        } else {
+            let safe = scrub_presence(
+                audience,
+                &[UserPresence {
+                    user_id: user_id.to_string(),
+                    user_name: user_name.to_string(),
+                    user_color: user_color.to_string(),
+                    current_cell: None,
+                    current_worksheet: None,
+                    last_active: Utc::now(),
+                    status: "active".to_string(),
+                }],
+            );
+            match safe.into_iter().next() {
+                Some(member) => (member.user_id, member.user_name, member.user_color),
+                None => (
+                    user_id.to_string(),
+                    user_name.to_string(),
+                    user_color.to_string(),
+                ),
+            }
+        };
+    {
+        let mut owners = get_presence_owners().write().await;
+        let mut presence = get_presence().write().await;
+        register_sheet_presence(
+            &mut *presence,
+            &mut *owners,
+            sheet_id,
+            user_id,
+            user_name,
+            user_color,
+            generation,
+            Utc::now(),
+        );
+    }
+    (public_id, public_name, public_color)
+}
+
+/// Replaces the frame's claimed identity with the verified socket identity so
+/// a peer cannot attribute a cursor or edit to somebody else.
+pub(super) fn stamp_frame_identity(
+    collab_msg: &mut CollabMessage,
+    sheet_id: &str,
+    user_id: &str,
+    user_name: &str,
+    user_color: &str,
+) {
+    collab_msg.user_id = user_id.to_string();
+    collab_msg.user_name = user_name.to_string();
+    collab_msg.user_color = user_color.to_string();
+    collab_msg.sheet_id = sheet_id.to_string();
+    collab_msg.timestamp = Utc::now();
+    if collab_msg.value.is_none() {
+        collab_msg.value = collab_msg.content.clone();
+    }
+}
+
+fn forbidden_sheet() -> Response {
+    (
+        axum::http::StatusCode::FORBIDDEN,
+        [
+            ("x-auth-error", "forbidden_resource"),
+            ("x-auth-reason", "sheet_access_denied"),
+        ],
+        axum::Json(serde_json::json!({
+            "error": "sheet_access_denied",
+            "code": "sheet_ws_forbidden",
+            "reason": "sheet_access_denied",
+        })),
+    )
+        .into_response()
+}
 
 pub async fn handle_sheet_websocket(
     ws: WebSocketUpgrade,
@@ -33,9 +221,21 @@ pub async fn handle_sheet_websocket(
     // upgrade is authenticated by the HttpOnly `gb-access-token` cookie when
     // the query string carries none. Bearer (non-browser clients) still wins.
     match extract_user_from_request(&headers, &q.token) {
-        Ok(identity) => ws
-            .on_upgrade(move |socket| handle_sheet_connection(socket, state, sheet_id, identity))
-            .into_response(),
+        Ok(identity) => {
+            if state
+                .sessions
+                .get_or_load(state.as_ref(), &identity.0, &sheet_id)
+                .await
+                .is_err()
+            {
+                log::warn!("sheet ws refused for sheet {sheet_id}: sheet_access_denied");
+                return forbidden_sheet();
+            }
+            ws.on_upgrade(move |socket| {
+                handle_sheet_connection(socket, state, sheet_id, identity)
+            })
+            .into_response()
+        }
         Err(reason) => {
             log::warn!(
                 "sheet ws refused for sheet {sheet_id}: {}",
@@ -77,43 +277,16 @@ pub async fn handle_sheet_connection(
     let user_id_for_send = user_id.clone();
     let user_color = get_random_color();
     let audience = sheet_audience(&sheet_id);
-    let (public_id, public_name, public_color) = if audience.presence == PresenceAudience::Full {
-        (user_id.clone(), user_name.clone(), user_color.clone())
-    } else {
-        let safe = scrub_presence(
-            audience,
-            &[UserPresence {
-                user_id: user_id.clone(),
-                user_name: user_name.clone(),
-                user_color: user_color.clone(),
-                current_cell: None,
-                current_worksheet: None,
-                last_active: Utc::now(),
-                status: "active".to_string(),
-            }],
-        );
-        match safe.into_iter().next() {
-            Some(member) => (member.user_id, member.user_name, member.user_color),
-            None => (user_id.clone(), user_name.clone(), user_color.clone()),
-        }
-    };
-
-    {
-        let mut presence = get_presence().write().await;
-        let users = presence.entry(sheet_id.clone()).or_default();
-        // #3050 — reconnects pushed a second entry per user (the roster showed
-        // duplicates); update the existing presence instead.
-        users.retain(|member| member.user_id != user_id);
-        users.push(UserPresence {
-            user_id: user_id.clone(),
-            user_name: user_name.clone(),
-            user_color: user_color.clone(),
-            current_cell: None,
-            current_worksheet: Some(0),
-            last_active: Utc::now(),
-            status: "active".to_string(),
-        });
-    }
+    let presence_generation = next_presence_generation();
+    let (public_id, public_name, public_color) = record_presence(
+        &sheet_id,
+        &user_id,
+        &user_name,
+        &user_color,
+        audience,
+        presence_generation,
+    )
+    .await;
 
     let join_msg = CollabMessage {
         msg_type: "join".to_string(),
@@ -181,6 +354,21 @@ pub async fn handle_sheet_connection(
         while let Some(msg) = receiver.next().await {
             match msg {
                 Ok(Message::Text(text)) => {
+                    // A newer socket for this user owns the room row; ignore
+                    // late frames from the superseded connection until it
+                    // closes, including targeted control frames.
+                    let owners = get_presence_owners().read().await;
+                    if !super::socket_frames::owns_sheet_generation(
+                        &owners,
+                        &sheet_id_clone,
+                        &user_id_clone,
+                        presence_generation,
+                    ) {
+                        log::debug!(
+                            "sheet collab: ignored stale socket frame for {user_id_clone} on {sheet_id_clone}"
+                        );
+                        continue;
+                    }
                     // #3210 — undo/redo/anchor/offline-replay frames carry data
                     // the edit envelope does not model, so they are parsed
                     // first and answered only to this connection.
@@ -222,18 +410,19 @@ pub async fn handle_sheet_connection(
                     if let Ok(mut collab_msg) = serde_json::from_str::<CollabMessage>(&text) {
                         // Identity is always the verified socket, never the
                         // frame: a peer cannot claim to be somebody else.
-                        collab_msg.user_id = user_id_clone.clone();
-                        collab_msg.user_name = user_name_clone.clone();
-                        collab_msg.user_color = user_color_clone.clone();
-                        collab_msg.sheet_id = sheet_id_clone.clone();
-                        collab_msg.timestamp = Utc::now();
-                        if collab_msg.value.is_none() {
-                            collab_msg.value = collab_msg.content.clone();
-                        }
+                        stamp_frame_identity(
+                            &mut collab_msg,
+                            &sheet_id_clone,
+                            &user_id_clone,
+                            &user_name_clone,
+                            &user_color_clone,
+                        );
                         super::socket_frames::handle_message(
                             &state_clone,
                             collab_msg,
                             &broadcast_tx_clone,
+                            &owners,
+                            presence_generation,
                         )
                         .await;
                     } else {
@@ -255,6 +444,7 @@ pub async fn handle_sheet_connection(
     });
 
     let public_id_for_send = public_id.clone();
+    let sheet_id_for_send = sheet_id.clone();
     let send_task = tokio::spawn(async move {
         loop {
             tokio::select! {
@@ -267,7 +457,19 @@ pub async fn handle_sheet_connection(
                     }
                 }
                 msg = broadcast_rx.recv() => {
-                    let Ok(msg) = msg else { break };
+                    let msg = match msg {
+                        Ok(msg) => msg,
+                        Err(broadcast::error::RecvError::Lagged(skipped)) => {
+                            let resync = resync_frame(&sheet_id_for_send, skipped);
+                            if let Ok(json) = serde_json::to_string(&resync) {
+                                if sender.send(Message::Text(json)).await.is_err() {
+                                    break;
+                                }
+                            }
+                            continue;
+                        }
+                        Err(broadcast::error::RecvError::Closed) => break,
+                    };
                     if msg.user_id == user_id_for_send || msg.user_id == public_id_for_send {
                         continue;
                     }
@@ -305,11 +507,21 @@ pub async fn handle_sheet_connection(
         _ = send_task => {}
     }
 
-    {
+    let released = {
+        let mut owners = get_presence_owners().write().await;
         let mut presence = get_presence().write().await;
-        if let Some(users) = presence.get_mut(&sheet_id_leave) {
-            users.retain(|u| u.user_id != user_id_leave);
-        }
+        release_sheet_presence(
+            &mut *presence,
+            &mut *owners,
+            &sheet_id_leave,
+            &user_id_leave,
+            presence_generation,
+        )
+    };
+    if !released {
+        // A newer socket owns this user now; its typing, selection and roster
+        // row must survive this socket's teardown.
+        return;
     }
 
     {

@@ -193,17 +193,25 @@ pub fn preview_redistribution(
     let mut eligible = Vec::new();
     let mut excluded = Vec::new();
     for candidate in candidates {
+        let free_hours = candidate
+            .free_hours
+            .filter(|value| value.is_finite())
+            .map(|value| value.max(0.0));
         let reason = if Some(candidate.user_id) == task.current_assignee {
             Some(ExclusionReason::CurrentOwner)
         } else if !candidate.active {
             Some(ExclusionReason::Inactive)
         } else if !candidate.same_branch {
             Some(ExclusionReason::OtherTenant)
+        } else if candidate.on_leave {
+            Some(ExclusionReason::OnLeave)
         } else if candidate.blocked {
             Some(ExclusionReason::BlockedByDependency)
         } else if !has_required_skills(&task.required_skills, &candidate.skills) {
             Some(ExclusionReason::MissingSkill)
-        } else if candidate.free_hours + 0.001 < remaining {
+        } else if free_hours.is_none() {
+            Some(ExclusionReason::UnknownAvailability)
+        } else if free_hours.is_some_and(|hours| hours + 0.001 < remaining) {
             Some(ExclusionReason::InsufficientCapacity)
         } else {
             None
@@ -215,8 +223,9 @@ pub fn preview_redistribution(
             });
             continue;
         }
-        let free_before = rounded_hours(candidate.free_hours.max(0.0));
-        let free_after = rounded_hours((candidate.free_hours - remaining).max(0.0));
+        let free = free_hours.unwrap_or(0.0);
+        let free_before = rounded_hours(free);
+        let free_after = rounded_hours((free - remaining).max(0.0));
         eligible.push(EligibleCandidate {
             user_id: candidate.user_id,
             free_before,

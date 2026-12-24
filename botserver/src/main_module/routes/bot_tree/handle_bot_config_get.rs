@@ -366,6 +366,19 @@ pub async fn handle_bot_create(
     // bots (`WS access denied` / close 1006). Bots created by a signed-in
     // user must be chattable immediately, exactly like the drive-discovered
     // ones on dev.
+    #[cfg(feature = "billing")]
+    if let Err(error) = botbilling::entitlements::assert_org_entitlement_tx(
+        &mut conn,
+        org_id,
+        None,
+        botbilling::entitlements::EntitlementResource::Bots,
+    ) {
+        return (
+            StatusCode::PAYMENT_REQUIRED,
+            Json(serde_json::json!({ "error": "entitlement_exceeded", "message": error.to_string() })),
+        )
+            .into_response();
+    }
     let result = diesel::sql_query(
         "INSERT INTO bots (id, name, description, parent_bot_id, org_id, branch_id, llm_provider, llm_config, \
                 context_provider, context_config, enabled_tabs_json, is_active, is_public, created_at, updated_at) \
@@ -432,35 +445,4 @@ pub fn configure_bot_tree_routes() -> Router<Arc<AppState>> {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    fn org(n: u128) -> Uuid {
-        Uuid::from_u128(n)
-    }
-
-    #[test]
-    fn scope_grants_platform_admin_and_public_bots() {
-        let foreign = org(99);
-        // A platform admin may read any bot, even a foreign private one.
-        assert!(bot_config_in_scope(false, foreign, &[], true));
-        // A public bot is readable by authenticated non-admins.
-        assert!(bot_config_in_scope(true, foreign, &[], false));
-    }
-
-    #[test]
-    fn two_tenant_isolation() {
-        let tenant_a = org(1);
-        let tenant_b = org(2);
-        let caller_a_orgs = [tenant_a];
-
-        // Caller A may read its own tenant's private bot.
-        assert!(bot_config_in_scope(false, tenant_a, &caller_a_orgs, false));
-        // Caller A may NOT read tenant B's private bot — must be a 404.
-        assert!(!bot_config_in_scope(false, tenant_b, &caller_a_orgs, false));
-        // A public bot of tenant B is visible to caller A.
-        assert!(bot_config_in_scope(true, tenant_b, &caller_a_orgs, false));
-        // A caller with no orgs cannot read any private bot.
-        assert!(!bot_config_in_scope(false, tenant_a, &[], false));
-    }
-}
+mod tests;

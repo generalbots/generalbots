@@ -17,9 +17,9 @@ issue = 4162
 workflow = ".github/workflows/ci.yml"
 
 [expected]
-members = 142
-members_with_test_markers = 137
-full_library = 34
+members = 143
+members_with_test_markers = 138
+full_library = 35
 full_binary = 0
 filtered = 4
 platform_specific = 1

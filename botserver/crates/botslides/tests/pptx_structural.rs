@@ -295,6 +295,7 @@ fn adding_a_slide_writes_one_fresh_part_and_keeps_every_original() {
         source_id: None,
         shapes: vec![ModelShape {
             paragraphs: vec![text.to_string()],
+            run_selection: None,
             rect: GeometryPx {
                 x: 10.0,
                 y: 10.0,
@@ -308,11 +309,13 @@ fn adding_a_slide_writes_one_fresh_part_and_keeps_every_original() {
         pictures: 0,
         picture_frames: Vec::new(),
         picture_rotations: Vec::new(),
+        picture_signatures: Vec::new(),
         charts: 0,
         chart_rotations: Vec::new(),
         chart_data: Vec::new(),
         table_rotations: Vec::new(),
         other: Vec::new(),
+        other_signatures: Vec::new(),
         notes: Vec::new(),
         part_xml: format!(
             "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>\

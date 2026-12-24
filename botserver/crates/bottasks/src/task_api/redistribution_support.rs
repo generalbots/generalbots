@@ -2,12 +2,13 @@
 //! redistribution preview/execute endpoints (#4311).
 
 use axum::{
+    extract::rejection::JsonRejection,
     http::StatusCode,
     response::{IntoResponse, Json, Response},
 };
 use chrono::{DateTime, Utc};
 use diesel::prelude::*;
-use diesel::sql_types::{Text, Uuid as SqlUuid};
+use diesel::sql_types::{Nullable, Text, Timestamptz, Uuid as SqlUuid};
 use serde_json::{json, Value};
 use uuid::Uuid;
 
@@ -19,6 +20,23 @@ use crate::task_api::redistribution::{
 use crate::task_api::redistribution_candidates::{
     load_authoritative_candidates, TaskSnapshot,
 };
+
+/// Client hints are optional selectors; the server expands the authoritative
+/// branch pool when none are supplied. Bounds keep a stale/broken client from
+/// freezing the worker or triggering a size-limit failure mid-request.
+pub(crate) const MAX_CANDIDATE_HINTS: usize = 128;
+
+#[derive(QueryableByName)]
+pub(crate) struct StoredResultRow {
+    #[diesel(sql_type = Nullable<Text>)]
+    pub result: Option<String>,
+}
+
+#[derive(QueryableByName)]
+pub(crate) struct UpdatedAtRow {
+    #[diesel(sql_type = Nullable<Timestamptz>)]
+    pub updated_at: Option<DateTime<Utc>>,
+}
 
 pub(crate) enum ExecuteError {
     BadRequest(String),
@@ -37,6 +55,32 @@ impl From<diesel::result::Error> for ExecuteError {
 
 pub(crate) fn error_response(status: StatusCode, code: &str, message: &str) -> Response {
     (status, Json(json!({"error": code, "message": message}))).into_response()
+}
+
+pub(crate) fn rejection_response(rejection: JsonRejection) -> Response {
+    let status = rejection.status();
+    if status == StatusCode::PAYLOAD_TOO_LARGE {
+        error_response(
+            status,
+            "payload_too_large",
+            "Redistribution request is too large; omit candidate hints so the server loads the authoritative backup pool from storage",
+        )
+    } else {
+        error_response(status, "bad_request", &rejection.body_text())
+    }
+}
+
+pub(crate) fn validate_candidate_hints(
+    candidates: &[RedistributionCandidateInput],
+) -> Result<(), Response> {
+    if candidates.len() > MAX_CANDIDATE_HINTS {
+        return Err(error_response(
+            StatusCode::PAYLOAD_TOO_LARGE,
+            "payload_too_large",
+            "Too many candidate hints; omit candidates so the server loads the authoritative backup pool from storage",
+        ));
+    }
+    Ok(())
 }
 
 pub(crate) fn execute_error_response(error: ExecuteError) -> Response {

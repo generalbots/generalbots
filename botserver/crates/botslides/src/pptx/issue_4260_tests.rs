@@ -18,7 +18,7 @@ use super::preserve::{preserve_pptx, PreservedPptx};
 use super::test_support::{part, raw_entry, source_of};
 use crate::ooxml::{
     load_pptx_preserving, update_pptx_parts_and_structure, GeometryPx, ParagraphOp, ShapePatch,
-    ShapeStructure, SlidePatch, SlideStructure, TextFormat,
+    ShapeRemoval, ShapeStructure, SlidePatch, SlideStructure, TextFormat,
 };
 
 #[test]
@@ -170,6 +170,7 @@ fn adding_a_plain_box_uses_a_fresh_id_and_transfers_no_effect() {
     let mut model = model_from(&original);
     model[0].shapes.push(ModelShape {
         paragraphs: vec!["Adjacent box".to_string()],
+        run_selection: None,
         rect: GeometryPx {
             x: 10.0,
             y: 300.0,
@@ -297,7 +298,10 @@ fn unrelated_removal_is_allowed_but_target_removal_and_range_split_are_refused()
         part: "ppt/slides/slide1.xml".to_string(),
         shapes: ShapeStructure {
             inserted: Vec::new(),
-            removed: vec![target_index],
+            removed: vec![ShapeRemoval {
+                shape: target_index,
+                shape_id: Some(12),
+            }],
         },
         tables: Vec::new(),
     };
@@ -313,6 +317,7 @@ fn unrelated_removal_is_allowed_but_target_removal_and_range_split_are_refused()
         part: "ppt/slides/slide1.xml".to_string(),
         shapes: vec![ShapePatch {
             shape: target_index,
+            shape_id: None,
             paragraphs: vec![ParagraphOp::Insert {
                 anchor: 0,
                 after: true,

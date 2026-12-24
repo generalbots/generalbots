@@ -98,7 +98,7 @@ pub(super) fn parse_ms_duration_minutes(raw: Option<&str>, hours_per_day: f32) -
     Some(total)
 }
 
-pub(super) fn parse_ms_work(work: &Option<String>) -> Option<f32> {
-    let minutes = parse_ms_duration_minutes(work.as_deref(), 8.0)?;
+pub(super) fn parse_ms_work(work: &Option<String>, hours_per_day: f32) -> Option<f32> {
+    let minutes = parse_ms_duration_minutes(work.as_deref(), hours_per_day)?;
     Some((minutes / 60.0) as f32)
 }

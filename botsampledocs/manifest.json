@@ -1781,6 +1781,26 @@
               "require_nonzero_exit": true,
               "reject_even_at_threshold_1": true
             }
+          },
+          {
+            "id": "XLSX-CLOSE-01-FAIL-CACHED-VALUE",
+            "kind": "xml_text_replace",
+            "part": "xl/worksheets/sheet1.xml",
+            "from": "<v>360</v>",
+            "to": "<v>361</v>",
+            "require_same_element_counts": true,
+            "expected_diagnostic": {
+              "category": "value",
+              "parts": [
+                "xl/worksheets/sheet1.xml"
+              ],
+              "must_include": [
+                "C2",
+                "cached/value changed 360 -> 361"
+              ],
+              "require_nonzero_exit": true,
+              "reject_even_at_threshold_1": true
+            }
           }
         ],
         "run_command": "cargo run --locked --manifest-path scripts/botcheck/Cargo.toml --bin office-fidelity -- combined-controls --manifest botsampledocs/manifest.json --root . --json /tmp/combined-controls.json",

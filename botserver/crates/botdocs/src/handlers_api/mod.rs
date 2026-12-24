@@ -1,8 +1,13 @@
 pub mod admission;
+#[cfg(test)]
+#[path = "d07_save_parity_tests.rs"]
+mod d07_save_parity_tests;
 pub mod ai;
 pub mod ast;
 pub mod comments;
 pub mod crud;
+pub mod docx_story;
+pub mod docx_story_map;
 pub mod export;
 pub mod import;
 pub mod kb_backfill;
@@ -11,6 +16,7 @@ pub mod kb_search;
 pub mod list;
 pub mod notes;
 pub mod open_from_drive;
+pub mod release_write_gate;
 pub mod review_pair;
 pub mod structure;
 pub mod styles;
@@ -22,6 +28,8 @@ pub use ai::*;
 pub use ast::*;
 pub use comments::*;
 pub use crud::*;
+pub use docx_story::*;
+pub use docx_story_map::*;
 pub use export::*;
 pub use import::*;
 pub use kb_backfill::*;

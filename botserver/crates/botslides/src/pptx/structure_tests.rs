@@ -7,7 +7,50 @@
 //! source slot and writes the model's text and rectangle into the copy.
 
 use super::preserve::{preserve_pptx, PreservedPptx};
+use super::shape_plan::plan_shapes;
 use super::test_support::{full_deck, model, part, shape, source_of, table, text_box};
+use crate::ooxml::{
+    update_pptx_parts_and_structure, GeometryPx, ShapeInsert, ShapeRemoval, ShapeStructure,
+    SlideStructure,
+};
+use crate::types::PptxPatchReport;
+
+const SLIDE1: &str = "ppt/slides/slide1.xml";
+
+fn rect() -> (f64, f64, f64, f64) {
+    (10.0, 20.0, 400.0, 100.0)
+}
+
+fn identified_box(id: u32, text: &str, y: i64) -> String {
+    text_box(10, y, 400, 100, &[text], true).replace(
+        "<p:sp><p:nvSpPr>",
+        &format!("<p:sp><p:nvSpPr><p:cNvPr id=\"{id}\" name=\"Box {id}\"/>"),
+    )
+}
+
+fn shape_structure(removed: Vec<ShapeRemoval>, inserted: Vec<ShapeInsert>) -> SlideStructure {
+    SlideStructure {
+        part: SLIDE1.to_string(),
+        shapes: ShapeStructure { inserted, removed },
+        tables: Vec::new(),
+    }
+}
+
+fn insert_at(anchor: usize, anchor_id: Option<u32>, after: bool, text: &str) -> ShapeInsert {
+    ShapeInsert {
+        anchor,
+        anchor_id,
+        after,
+        paragraphs: vec![text.to_string()],
+        geometry: None,
+        format: None,
+    }
+}
+
+fn two_identified_boxes(first_id: u32, second_id: u32) -> Vec<u8> {
+    let body = format!("{}{}", identified_box(first_id, "First", 20), identified_box(second_id, "Second", 200));
+    full_deck(&[&body], &[None])
+}
 
 #[test]
 fn a_new_shape_is_patched_as_a_clone_of_its_neighbour() {
@@ -260,4 +303,139 @@ fn a_new_table_row_is_refused_when_it_has_no_cell_to_clone() {
         }
         other => panic!("a spanned table cannot be rebuilt: {other:?}"),
     }
+}
+
+#[test]
+fn persisted_shape_ids_take_precedence_over_positional_anchors() {
+    let original = two_identified_boxes(10, 20);
+    let removal = shape_structure(
+        vec![ShapeRemoval {
+            shape: 0,
+            shape_id: Some(20),
+        }],
+        Vec::new(),
+    );
+    let patched = update_pptx_parts_and_structure(&original, &[], &[removal])
+        .expect("id-addressed removal");
+    let xml = part(&patched.bytes, SLIDE1);
+    assert!(xml.contains("First"), "First stays: {xml}");
+    assert!(!xml.contains("Second"), "id 20 is removed despite shape 0: {xml}");
+
+    let insertion = shape_structure(
+        Vec::new(),
+        vec![insert_at(0, Some(20), true, "Inserted after id 20")],
+    );
+    let patched = update_pptx_parts_and_structure(&original, &[], &[insertion])
+        .expect("id-addressed insertion");
+    let xml = part(&patched.bytes, SLIDE1);
+    let second = xml.find("Second").expect("second shape kept");
+    let inserted = xml.find("Inserted after id 20").expect("new shape written");
+    assert!(inserted > second, "anchor id 20 wins over positional 0: {xml}");
+}
+
+#[test]
+fn legacy_positional_anchors_are_used_only_when_the_id_is_explicitly_absent() {
+    let original = two_identified_boxes(10, 20);
+    let removal = shape_structure(
+        vec![ShapeRemoval {
+            shape: 0,
+            shape_id: None,
+        }],
+        Vec::new(),
+    );
+    let patched = update_pptx_parts_and_structure(&original, &[], &[removal])
+        .expect("legacy positional removal");
+    let xml = part(&patched.bytes, SLIDE1);
+    assert!(!xml.contains("First"), "position 0 is removed: {xml}");
+    assert!(xml.contains("Second"), "position 1 stays: {xml}");
+
+    let insertion = shape_structure(
+        Vec::new(),
+        vec![insert_at(1, None, false, "Inserted before position 1")],
+    );
+    let patched = update_pptx_parts_and_structure(&original, &[], &[insertion])
+        .expect("legacy positional insertion");
+    let xml = part(&patched.bytes, SLIDE1);
+    let new_shape = xml.find("Inserted before position 1").expect("new shape written");
+    let second = xml.find("Second").expect("second shape kept");
+    assert!(new_shape < second, "anchor position 1 with after=false: {xml}");
+}
+
+#[test]
+fn missing_or_duplicated_persisted_shape_ids_fail_closed() {
+    let original = two_identified_boxes(10, 20);
+    let cases = [
+        (
+            "missing removal id",
+            shape_structure(
+                vec![ShapeRemoval {
+                    shape: 0,
+                    shape_id: Some(99),
+                }],
+                Vec::new(),
+            ),
+        ),
+        (
+            "missing insert anchor id",
+            shape_structure(Vec::new(), vec![insert_at(0, Some(99), true, "New")]),
+        ),
+    ];
+    for (label, structure) in cases {
+        let error = match update_pptx_parts_and_structure(&original, &[], &[structure]) {
+            Ok(_) => panic!("{label} must fail"),
+            Err(error) => error,
+        };
+        assert!(error.contains("shape id 99 is not in the source package"), "{label}: {error}");
+    }
+
+    let duplicated = two_identified_boxes(7, 7);
+    let duplicate_cases = [
+        (
+            "duplicate removal id",
+            shape_structure(
+                vec![ShapeRemoval {
+                    shape: 0,
+                    shape_id: Some(7),
+                }],
+                Vec::new(),
+            ),
+        ),
+        (
+            "duplicate insert anchor id",
+            shape_structure(Vec::new(), vec![insert_at(0, Some(7), true, "New")]),
+        ),
+    ];
+    for (label, structure) in duplicate_cases {
+        let error = match update_pptx_parts_and_structure(&duplicated, &[], &[structure]) {
+            Ok(_) => panic!("{label} must fail"),
+            Err(error) => error,
+        };
+        assert!(
+            error.contains("duplicate p:cNvPr/@id 7 is ambiguous because it appears more than once"),
+            "{label}: {error}"
+        );
+    }
+}
+
+#[test]
+fn planned_shape_structure_carries_persisted_ids_for_removal_and_insert() {
+    let original = two_identified_boxes(10, 20);
+    let source = source_of(&original);
+    let model_slide = model(vec![
+        shape(&["Second"], (10.0, 200.0, 400.0, 100.0)),
+        shape(&["Third"], (10.0, 400.0, 400.0, 100.0)),
+    ]);
+    let mut report = PptxPatchReport::new();
+    let planned = plan_shapes(0, &source.slides[0], &model_slide, &mut report)
+        .expect("shape structure plan");
+    assert_eq!(
+        planned.structure.removed,
+        vec![ShapeRemoval {
+            shape: 0,
+            shape_id: Some(10),
+        }]
+    );
+    assert_eq!(planned.structure.inserted.len(), 1);
+    assert_eq!(planned.structure.inserted[0].anchor, 1);
+    assert_eq!(planned.structure.inserted[0].anchor_id, Some(20));
 }

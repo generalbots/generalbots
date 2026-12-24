@@ -228,6 +228,7 @@ pub async fn handle_update_element<D: DriveOps>(
             }
             if let Some(text) = payload.get("text").and_then(|value| value.as_str()) {
                 existing.content.text = Some(text.to_string());
+                existing.content.text_run = super::wire::text_run_selection(&payload);
             }
             // #2184 — the formatting row edits the selected element's style.
             // Merge only the keys present so a colour change never wipes the

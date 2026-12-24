@@ -11,6 +11,8 @@ pub use save_back::{
     PendingWriteRecord, SaveBackCode, SaveBackJournal, SaveBackPolicy, SaveBackState,
     SaveBackWriter,
 };
+mod save_back_committed;
+pub use save_back_committed::{CommittedWriteRecord, SaveBackLedger};
 
 /// #2459 — runtime-wide metrics handle. The runtime sets it once at boot with
 /// the very collector the exporter scrapes, so states built here share it.
@@ -209,8 +211,8 @@ pub use drive_delete::delete_sheet_from_drive;
 
 mod persistence;
 pub use persistence::{
-    load_sheet_by_id, load_sheet_from_drive, persist_sheet_to_drive, resolve_sheet_id,
-    save_sheet_to_drive,
+    load_persisted_sheet_by_id, load_sheet_by_id, load_sheet_from_drive, persist_sheet_to_drive,
+    resolve_sheet_id, save_sheet_to_drive,
 };
 
 mod shared_access;

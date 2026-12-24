@@ -72,7 +72,7 @@ Regenerate with `python3 scripts/gen_schema_reference.py`.
 | `billing_quote_items` | `billing` | 11 | 6.5.15.1-consolidated | [billing](./schema/billing-2.md) |
 | `billing_quotes` | `billing` | 27 | 6.5.23-branch-scope-cleanup | [billing](./schema/billing-2.md) |
 | `billing_receipt_traces` | `billing` | 34 | 6.10.5-receipt-tracing | [billing](./schema/billing-2.md) |
-| `billing_recurring` | `billing` | 21 | 6.5.23-branch-scope-cleanup | [billing](./schema/billing-2.md) |
+| `billing_recurring` | `billing` | 22 | 6.10.22-entitlement-plan-keys | [billing](./schema/billing-2.md) |
 | `billing_tax_rates` | `billing` | 11 | 6.5.23-branch-scope-cleanup | [billing](./schema/billing-2.md) |
 | `billing_usage_alerts` | `billing` | 17 | 6.5.23-branch-scope-cleanup | [billing](./schema/billing-2.md) |
 | `bot_configuration` | `core` | 7 | 6.5.23-branch-scope-cleanup | [core](./schema/core-2.md) |

@@ -218,3 +218,37 @@ fn scan_timing_scopes_repeated_shape_ids_to_each_slide() {
     assert_eq!(one.highest_shape_id(), Some(5));
     assert_eq!(two.highest_shape_id(), Some(5));
 }
+
+#[test]
+fn duplicate_or_malformed_persisted_ids_fail_closed_in_the_shape_index() {
+    let duplicate = concat!(
+        "<p:sld xmlns:p=\"http://schemas.openxmlformats.org/presentationml/2006/main\">",
+        "<p:cSld><p:spTree><p:sp><p:nvSpPr><p:cNvPr id=\"5\" name=\"Shape\"/>",
+        "</p:nvSpPr></p:sp><p:pic><p:nvPicPr><p:cNvPr id=\"5\" name=\"Picture\"/>",
+        "</p:nvPicPr></p:pic></p:spTree></p:cSld></p:sld>"
+    );
+    let info = scan_timing(duplicate);
+    assert!(info.shape_index.is_empty(), "ambiguous ids must not index a guess");
+    assert!(
+        info.shape_identity_issue
+            .as_ref()
+            .is_some_and(|issue| issue.describe().contains("duplicate p:cNvPr/@id 5")),
+        "{:?}",
+        info.shape_identity_issue
+    );
+
+    let malformed = concat!(
+        "<p:sld xmlns:p=\"http://schemas.openxmlformats.org/presentationml/2006/main\">",
+        "<p:cSld><p:spTree><p:sp><p:nvSpPr><p:cNvPr id=\"bad\" name=\"Shape\"/>",
+        "</p:nvSpPr></p:sp></p:spTree></p:cSld></p:sld>"
+    );
+    let info = scan_timing(malformed);
+    assert!(info.shape_index.is_empty(), "malformed ids must not index positionally");
+    assert!(
+        info.shape_identity_issue
+            .as_ref()
+            .is_some_and(|issue| issue.describe().contains("malformed p:cNvPr/@id")),
+        "{:?}",
+        info.shape_identity_issue
+    );
+}

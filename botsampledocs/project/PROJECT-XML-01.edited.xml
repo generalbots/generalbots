@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<Project xmlns="http://schemas.microsoft.com/project">
+  <Name>Rust Office Oracle</Name>
+  <StartDate>2026-09-01T09:00:00</StartDate>
+  <FinishDate>2026-09-04T17:00:00</FinishDate>
+  <MinutesPerDay>480</MinutesPerDay>
+  <Tasks>
+    <Task><UID>1</UID><Name>Design v2</Name><WBS>1</WBS><OutlineLevel>1</OutlineLevel><Start>2026-09-01T09:00:00</Start><Finish>2026-09-02T17:00:00</Finish><Duration>PT16H</Duration></Task>
+    <Task><UID>2</UID><Name>Build</Name><WBS>2</WBS><OutlineLevel>1</OutlineLevel><Start>2026-09-03T09:00:00</Start><Finish>2026-09-04T17:00:00</Finish><Duration>PT16H</Duration><PredecessorLink><PredecessorUID>1</PredecessorUID><Type>1</Type><LinkLag>0</LinkLag></PredecessorLink></Task>
+  </Tasks>
+  <Resources>
+    <Resource><UID>10</UID><Name>Ana</Name><Type>1</Type></Resource>
+    <Resource><UID>11</UID><Name>Beto</Name><Type>1</Type></Resource>
+  </Resources>
+  <Assignments>
+    <Assignment><UID>1</UID><TaskUID>1</TaskUID><ResourceUID>10</ResourceUID><Units>1</Units><Work>PT16H</Work><Start>2026-09-01T09:00:00</Start><Finish>2026-09-02T17:00:00</Finish></Assignment>
+    <Assignment><UID>2</UID><TaskUID>2</TaskUID><ResourceUID>11</ResourceUID><Units>1</Units><Work>PT16H</Work><Start>2026-09-03T09:00:00</Start><Finish>2026-09-04T17:00:00</Finish></Assignment>
+  </Assignments>
+</Project>

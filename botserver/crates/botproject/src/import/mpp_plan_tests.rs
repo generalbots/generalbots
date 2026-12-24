@@ -447,7 +447,8 @@ fn mpp_zero_duration_milestone_round_trip_keeps_gate_instants_durations_successo
         &imported.tasks,
         &imported.resources,
         &imported.assignments,
-    );
+    )
+    .expect("MS Project XML export");
     assert!(xml.contains("<Start>2026-09-04T14:00:00</Start>"));
     assert!(xml.contains("<Finish>2026-09-04T14:00:00</Finish>"));
     assert!(xml.contains("<Start>2026-09-07T08:00:00</Start>"));

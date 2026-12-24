@@ -26,6 +26,7 @@ pub mod plans;
 mod private_cloud_defaults;
 mod private_cloud_order;
 pub mod credit_review;
+pub mod entitlements;
 pub mod payment_posting;
 pub mod private_cloud;
 pub mod quotas;

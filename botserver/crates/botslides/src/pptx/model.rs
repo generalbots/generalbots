@@ -9,7 +9,7 @@
 use crate::ooxml::format::{normalize_align, normalize_color};
 use crate::ooxml::GeometryPx;
 use crate::ooxml::TextFormat;
-use crate::types::{ChartData, Presentation, Slide, SlideElement};
+use crate::types::{ChartData, Presentation, Slide, SlideElement, TextRunSelection};
 
 /// Paragraphs of one slide as the editor model sees them: each text element
 /// contributes one entry per `\n`-separated line, in document order. Blank
@@ -29,6 +29,8 @@ pub fn slide_paragraphs(slide: &Slide) -> Vec<String> {
 #[derive(Debug, Clone)]
 pub struct ModelShape {
     pub paragraphs: Vec<String>,
+    /// Explicit paragraph/run target for a multi-run edit (#4694 S02).
+    pub run_selection: Option<TextRunSelection>,
     pub rect: GeometryPx,
     /// Text formatting the canvas holds for this shape (#3268). Import fills
     /// it from the package, so an untouched deck compares equal on both sides.
@@ -56,6 +58,9 @@ pub struct ModelSlide {
     pub picture_frames: Vec<GeometryPx>,
     /// Picture rotations in degrees, in document order (#4194).
     pub picture_rotations: Vec<f64>,
+    /// Fingerprints of picture content the patch path cannot rewrite (source,
+    /// crop, label and style), parallel to `picture_frames`.
+    pub picture_signatures: Vec<String>,
     pub charts: usize,
     /// Chart frame rotations in degrees, in document order (#4194).
     pub chart_rotations: Vec<f64>,
@@ -67,6 +72,9 @@ pub struct ModelSlide {
     /// Their presence on a slide with a source package is refused, never
     /// dropped.
     pub other: Vec<String>,
+    /// Fingerprints of those unmodelled elements (geometry, text, rotation and
+    /// style), parallel to `other`.
+    pub other_signatures: Vec<String>,
     /// Speaker notes, one entry per line (#3268).
     pub notes: Vec<String>,
     /// XML for a fresh `ppt/slides/slideN.xml` when this slide is added to an
@@ -106,10 +114,12 @@ pub fn model_slides(presentation: &Presentation) -> Vec<ModelSlide> {
             let mut pictures = 0usize;
             let mut picture_frames = Vec::new();
             let mut picture_rotations = Vec::new();
+            let mut picture_signatures = Vec::new();
             let mut charts = 0usize;
             let mut chart_rotations = Vec::new();
             let mut chart_data = Vec::new();
             let mut other = Vec::new();
+            let mut other_signatures = Vec::new();
             for element in &slide.elements {
                 match element.element_type.as_str() {
                     "text" | "shape" => shapes.push(model_shape(element)),
@@ -122,6 +132,7 @@ pub fn model_slides(presentation: &Presentation) -> Vec<ModelSlide> {
                             height: element.height,
                         });
                         picture_rotations.push(element.rotation);
+                        picture_signatures.push(picture_signature(element));
                     }
                     "chart" => {
                         charts = charts.saturating_add(1);
@@ -146,7 +157,10 @@ pub fn model_slides(presentation: &Presentation) -> Vec<ModelSlide> {
                             table_rotations.push(element.rotation);
                         }
                     }
-                    kind => other.push(kind.to_string()),
+                    kind => {
+                        other.push(kind.to_string());
+                        other_signatures.push(unsupported_signature(element));
+                    }
                 }
             }
             let mut images = Vec::new();
@@ -159,11 +173,13 @@ pub fn model_slides(presentation: &Presentation) -> Vec<ModelSlide> {
                 pictures,
                 picture_frames,
                 picture_rotations,
+                picture_signatures,
                 charts,
                 chart_rotations,
                 chart_data,
                 table_rotations,
                 other,
+                other_signatures,
                 notes: slide
                     .notes
                     .as_deref()
@@ -181,6 +197,72 @@ pub fn model_slides(presentation: &Presentation) -> Vec<ModelSlide> {
         .collect()
 }
 
+/// FNV-1a hash bytes; stable across runs and cheap enough for media data URIs.
+fn hash_bytes(mut hash: u64, bytes: &[u8]) -> u64 {
+    for byte in bytes {
+        hash ^= u64::from(*byte);
+        hash = hash.wrapping_mul(0x100000001b3);
+    }
+    hash
+}
+
+fn hash_text(seed: u64, text: &str) -> u64 {
+    let hash = hash_bytes(seed, &(text.len() as u64).to_le_bytes());
+    hash_bytes(hash, text.as_bytes())
+}
+
+fn hash_optional_text(seed: u64, text: Option<&str>) -> u64 {
+    match text {
+        Some(text) => hash_text(hash_bytes(seed, &[1]), text),
+        None => hash_bytes(seed, &[0]),
+    }
+}
+
+fn hash_f64(seed: u64, value: f64) -> u64 {
+    hash_bytes(seed, &value.to_bits().to_le_bytes())
+}
+
+/// Fingerprint of an image's unmodelled attributes (crop, source, label and
+/// style). Frame and rotation changes stay on their own typed checks.
+fn picture_signature(element: &SlideElement) -> String {
+    let mut hash = 0xcbf29ce484222325u64;
+    hash = hash_optional_text(hash, element.content.text.as_deref());
+    hash = hash_optional_text(hash, element.content.html.as_deref());
+    hash = hash_optional_text(hash, element.content.src.as_deref());
+    hash = hash_optional_text(hash, element.content.shape_type.as_deref());
+    hash = hash_text(hash, &format!("{:?}", element.style));
+    hash = match element.content.crop {
+        Some(crop) => {
+            let hash = hash_bytes(hash, &[1]);
+            let hash = hash_f64(hash, crop.left);
+            let hash = hash_f64(hash, crop.top);
+            let hash = hash_f64(hash, crop.right);
+            hash_f64(hash, crop.bottom)
+        }
+        None => hash_bytes(hash, &[0]),
+    };
+    hash = hash_bytes(hash, &[if element.locked { 1 } else { 0 }]);
+    format!("{hash:016x}")
+}
+
+/// Fingerprint of an unsupported graphic target (SmartArt, OLE object or
+/// unknown graphic). Any edit to it must refuse because the patch path only
+/// writes `p:sp` text/geometry.
+fn unsupported_signature(element: &SlideElement) -> String {
+    let mut hash = 0xcbf29ce484222325u64;
+    hash = hash_optional_text(hash, element.content.text.as_deref());
+    hash = hash_optional_text(hash, element.content.html.as_deref());
+    hash = hash_optional_text(hash, element.content.shape_type.as_deref());
+    hash = hash_text(hash, &format!("{:?}", element.style));
+    hash = hash_f64(hash, element.x);
+    hash = hash_f64(hash, element.y);
+    hash = hash_f64(hash, element.width);
+    hash = hash_f64(hash, element.height);
+    hash = hash_f64(hash, element.rotation);
+    hash = hash_bytes(hash, &[if element.locked { 1 } else { 0 }]);
+    format!("{hash:016x}")
+}
+
 fn model_shape(element: &SlideElement) -> ModelShape {
     let paragraphs = element
         .content
@@ -195,6 +277,7 @@ fn model_shape(element: &SlideElement) -> ModelShape {
         .unwrap_or_default();
     ModelShape {
         paragraphs,
+        run_selection: element.content.text_run,
         rect: GeometryPx {
             x: element.x,
             y: element.y,

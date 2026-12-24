@@ -170,6 +170,178 @@ office_memory:
     structured: true
     include_document_content: false
 
+# ---------------------------------------------------------------------------
+# #4718 (Q04) — Rust Office workload classes, profiles and declared budgets.
+#
+# This is a DECLARATION, not evidence. No latency, RSS, decoded-byte or
+# bytes-rewritten number below is a measurement. Measurements must come from an
+# authorized hardware runner executing `officestress-tools q04 --run` with a
+# workload adapter that writes the documented sample file; missing samples stay
+# UNVERIFIED and can never become PASS. A02 records the same timing protocol
+# and workload classes (small/typical/large, cold/warm) so future measurements
+# compare like-for-like. Budgets are provisional ceilings to ratify before a
+# capability is enabled; they are not baseline observations.
+office_q04:
+  issue: 4718
+  task: Q04
+  baseline_task: A02
+  status: declared-pending-measurement
+  blocked_scope: "project app is blocked pending an A04/Q03 standalone MSPDI baseline fixture; no project measurements are invented here"
+  notes: "Run q04 --self-test and --plan offline; run --run on an authorized runner with a real workload adapter; no measured values are committed by this file."
+  sample_policy:
+    cold_samples: 3
+    warm_samples: 3
+    # Absolute budgets are enforced on the worst (max) sample; baseline
+    # regression comparison uses the median of all cold+warm samples so a
+    # single scheduler-jitter outlier on sub-millisecond work cannot create a
+    # false regression while a systematic median shift still fails the 10% gate.
+    aggregation: per_sample_max
+    regression_aggregation: median_of_samples
+  hardware_fields: [cpu_model, logical_cpus, memory_bytes, os_kernel, runner_id]
+  metrics: [peak_rss_bytes, decoded_bytes, open_latency_ms, first_viewport_ms, edit_latency_ms, save_latency_ms, cancellation_time_ms, bytes_rewritten]
+  # Budget formulas (declared, not measured):
+  # - peak_rss_bytes: 300 MiB for small/typical; large uses the #2530 ceilings
+  #   (docs 900 MiB, sheets 1200 MiB, slides 1100 MiB).
+  # - decoded_bytes: 8x declared fixture_bytes; bytes_rewritten: 2x fixture_bytes.
+  # - open_latency_ms: max(1000, ceil(fixture_bytes / 1 MiB) * 1000) from the
+  #   #2459 1 MiB / 1000 ms reference; viewport/edit/save/cancel are class caps.
+  workloads:
+    - id: docs-small
+      app: docs
+      class: small
+      format: docx
+      fixture: bottest/tests/fixtures/office-fidelity/Alex_Rivera_Resume_Futuristic.docx
+      fixture_bytes: 39302
+      budgets:
+        peak_rss_bytes: 314572800
+        decoded_bytes: 314416
+        open_latency_ms: 1000
+        first_viewport_ms: 250
+        edit_latency_ms: 250
+        save_latency_ms: 2000
+        cancellation_time_ms: 250
+        bytes_rewritten: 78604
+    - id: docs-typical
+      app: docs
+      class: typical
+      format: docx
+      fixture: bottest/tests/fixtures/office-fidelity/FIN-204_Fee_review.docx
+      fixture_bytes: 38996
+      budgets:
+        peak_rss_bytes: 314572800
+        decoded_bytes: 311968
+        open_latency_ms: 1000
+        first_viewport_ms: 500
+        edit_latency_ms: 500
+        save_latency_ms: 5000
+        cancellation_time_ms: 500
+        bytes_rewritten: 77992
+    - id: docs-large
+      app: docs
+      class: large
+      format: docx
+      fixture: officestress:docs-large
+      fixture_bytes: 26214400
+      budgets:
+        peak_rss_bytes: 943718400
+        decoded_bytes: 209715200
+        open_latency_ms: 25000
+        first_viewport_ms: 2000
+        edit_latency_ms: 2000
+        save_latency_ms: 30000
+        cancellation_time_ms: 2000
+        bytes_rewritten: 52428800
+    - id: sheets-small
+      app: sheets
+      class: small
+      format: xlsx
+      fixture: botsampledocs/cases/XLSX-CLOSE-01.xlsx
+      fixture_bytes: 36199
+      budgets:
+        peak_rss_bytes: 314572800
+        decoded_bytes: 289592
+        open_latency_ms: 1000
+        first_viewport_ms: 250
+        edit_latency_ms: 250
+        save_latency_ms: 2000
+        cancellation_time_ms: 250
+        bytes_rewritten: 72398
+    - id: sheets-typical
+      app: sheets
+      class: typical
+      format: xlsx
+      fixture: bottest/tests/fixtures/office-fidelity/Painel_Financeiro_Completo.xlsx
+      fixture_bytes: 54128
+      budgets:
+        peak_rss_bytes: 314572800
+        decoded_bytes: 433024
+        open_latency_ms: 1000
+        first_viewport_ms: 500
+        edit_latency_ms: 500
+        save_latency_ms: 5000
+        cancellation_time_ms: 500
+        bytes_rewritten: 108256
+    - id: sheets-large
+      app: sheets
+      class: large
+      format: xlsx
+      fixture: officestress:sheets-large
+      fixture_bytes: 26214400
+      budgets:
+        peak_rss_bytes: 1258291200
+        decoded_bytes: 209715200
+        open_latency_ms: 25000
+        first_viewport_ms: 2000
+        edit_latency_ms: 2000
+        save_latency_ms: 30000
+        cancellation_time_ms: 2000
+        bytes_rewritten: 52428800
+    - id: slides-small
+      app: slides
+      class: small
+      format: pptx
+      fixture: botsampledocs/cases/PPTX-BOARD-01.pptx
+      fixture_bytes: 46823
+      budgets:
+        peak_rss_bytes: 314572800
+        decoded_bytes: 374584
+        open_latency_ms: 1000
+        first_viewport_ms: 250
+        edit_latency_ms: 250
+        save_latency_ms: 2000
+        cancellation_time_ms: 250
+        bytes_rewritten: 93646
+    - id: slides-typical
+      app: slides
+      class: typical
+      format: pptx
+      fixture: bottest/tests/fixtures/office-fidelity/Rice_and_Beans_Nutrition.pptx
+      fixture_bytes: 3149431
+      budgets:
+        peak_rss_bytes: 314572800
+        decoded_bytes: 25195448
+        open_latency_ms: 4000
+        first_viewport_ms: 500
+        edit_latency_ms: 500
+        save_latency_ms: 5000
+        cancellation_time_ms: 500
+        bytes_rewritten: 6298862
+    - id: slides-large
+      app: slides
+      class: large
+      format: pptx
+      fixture: officestress:slides-large
+      fixture_bytes: 52428800
+      budgets:
+        peak_rss_bytes: 1153433600
+        decoded_bytes: 419430400
+        open_latency_ms: 50000
+        first_viewport_ms: 2000
+        edit_latency_ms: 2000
+        save_latency_ms: 30000
+        cancellation_time_ms: 2000
+        bytes_rewritten: 104857600
+
 deferred:
   - Client instrumentation/Web Vitals and custom marks collection
   - Backend metrics emission and Prometheus exposure/endpoints

@@ -103,6 +103,7 @@ fn model_of(paragraphs: &[&str]) -> Vec<ModelSlide> {
         source_id: None,
         shapes: vec![ModelShape {
             paragraphs: paragraphs.iter().map(|line| line.to_string()).collect(),
+            run_selection: None,
             rect: GeometryPx {
                 x: 0.0,
                 y: 0.0,
@@ -116,11 +117,13 @@ fn model_of(paragraphs: &[&str]) -> Vec<ModelSlide> {
         pictures: 0,
         picture_frames: Vec::new(),
         picture_rotations: Vec::new(),
+        picture_signatures: Vec::new(),
         charts: 0,
         chart_rotations: Vec::new(),
         chart_data: Vec::new(),
         table_rotations: Vec::new(),
         other: Vec::new(),
+        other_signatures: Vec::new(),
         notes: Vec::new(),
         part_xml: String::new(),
         needs_media: false,
@@ -182,6 +185,7 @@ fn a_shape_added_by_the_editor_is_patched_into_the_slide() {
     let mut model = model_of(&["One"]);
     model[0].shapes.push(ModelShape {
         paragraphs: vec!["New box".to_string()],
+        run_selection: None,
         rect: GeometryPx {
             x: 0.0,
             y: 200.0,
@@ -236,6 +240,7 @@ fn a_shape_added_to_a_slide_with_no_frame_to_clone_is_refused() {
     let mut model = model_of(&["One"]);
     model[0].shapes.push(ModelShape {
         paragraphs: vec!["New box".to_string()],
+        run_selection: None,
         rect: GeometryPx {
             x: 0.0,
             y: 200.0,

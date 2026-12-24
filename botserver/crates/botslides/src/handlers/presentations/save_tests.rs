@@ -102,6 +102,7 @@ fn state_with_drive(drive: Option<MemoryDrive>) -> Arc<SlidesState<MemoryDrive>>
         get_default_bot: Arc::new(|_conn: &mut diesel::PgConnection| {
             (uuid::Uuid::nil(), "test-bot".to_string())
         }),
+        revoke_links: None,
     })
 }
 

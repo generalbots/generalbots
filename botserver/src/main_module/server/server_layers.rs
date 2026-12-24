@@ -286,6 +286,7 @@ pub(super) fn add_slides_routes(r: Router, s: &Arc<AppState>) -> Router {
             .unwrap_or_else(|| "default".to_string());
             (uuid::Uuid::nil(), name)
         }),
+        revoke_links: None,
     });
     r.merge(
         crate::slides::routes::configure_slides_routes()

@@ -14,13 +14,18 @@ pub mod notes;
 pub mod package;
 pub mod paragraphs;
 pub mod patch;
+mod picture_scan;
 pub mod plan;
 pub mod scan;
+mod run_selection;
+mod shape_identity;
+mod shape_structure;
 mod structure;
 pub mod table;
 mod timing_index;
 mod timing_model;
 pub(crate) mod timing;
+mod timing_transition;
 pub(crate) mod xml;
 
 pub use package::{
@@ -29,9 +34,9 @@ pub use package::{
 };
 pub use patch::{update_pptx_parts, update_pptx_parts_and_structure, PatchedPackage};
 pub use plan::{
-    extent_px, CellEdit, GeometryPx, ParagraphOp, ShapeInsert, ShapePatch, ShapeStructure,
-    SlidePatch, SlideStructure, TableCellPlan, TableColumnPlan, TableGridPatch, TableGridPlan,
-    TablePatch, TableRowPlan, TextFormat, EMU_PER_PX, MIN_EXTENT_PX,
+    extent_px, CellEdit, GeometryPx, ParagraphOp, ShapeInsert, ShapePatch, ShapeRemoval,
+    ShapeStructure, SlidePatch, SlideStructure, TableCellPlan, TableColumnPlan, TableGridPatch,
+    TableGridPlan, TablePatch, TableRowPlan, TextFormat, EMU_PER_PX, MIN_EXTENT_PX,
 };
 pub use scan::{
     paragraph_texts, scan_chart_rotations, scan_picture_frames, scan_picture_rotations,
@@ -49,6 +54,10 @@ mod format_tests;
 #[cfg(test)]
 #[path = "scan_tests.rs"]
 mod scan_tests;
+
+#[cfg(test)]
+#[path = "run_selection_tests.rs"]
+mod run_selection_tests;
 
 #[cfg(test)]
 #[path = "table_tests.rs"]
@@ -136,6 +145,22 @@ pub fn load_pptx_preserving(bytes: &[u8]) -> Result<OoxmlPresentation, String> {
             notes: slide_notes(&mut archive, part_name),
         });
     }
+    let mut notes_uses: std::collections::HashMap<String, usize> = std::collections::HashMap::new();
+    for slide in &slides {
+        if let Some(notes) = &slide.notes {
+            if !notes.part.is_empty() {
+                *notes_uses.entry(notes.part.clone()).or_insert(0) += 1;
+            }
+        }
+    }
+    for slide in &mut slides {
+        if let Some(notes) = &mut slide.notes {
+            if !notes.part.is_empty() && notes_uses.get(&notes.part).copied().unwrap_or(0) > 1 {
+                let reason = format!("notes target {} is shared by more than one slide", notes.part);
+                notes.invalid = Some(reason);
+            }
+        }
+    }
 
     Ok(OoxmlPresentation {
         original_bytes: bytes.to_vec(),
@@ -147,9 +172,47 @@ pub fn load_pptx_preserving(bytes: &[u8]) -> Result<OoxmlPresentation, String> {
 fn slide_notes(archive: &mut ZipArchive<Cursor<&[u8]>>, slide_part: &str) -> Option<notes::NotesPart> {
     let base = slide_part.rsplit('/').next()?;
     let rels = read_part(archive, &format!("ppt/slides/_rels/{base}.rels"))?;
-    let notes_name = notes::notes_part(&rels, slide_part)?;
-    let xml = read_part(archive, &notes_name)?;
-    Some(notes::parse_notes(&notes_name, &xml))
+    let notes_name = match notes::notes_part_checked(&rels, slide_part) {
+        Ok(Some(name)) => name,
+        Ok(None) => return None,
+        Err(reason) => {
+            return Some(notes::NotesPart {
+                part: String::new(),
+                paragraphs: Vec::new(),
+                body: Vec::new(),
+                invalid: Some(reason),
+            })
+        }
+    };
+    let Some(xml) = read_part(archive, &notes_name) else {
+        return Some(notes::NotesPart {
+            part: notes_name.clone(),
+            paragraphs: Vec::new(),
+            body: Vec::new(),
+            invalid: Some(format!("notes target {notes_name} is missing")),
+        });
+    };
+    let mut notes = notes::parse_notes(&notes_name, &xml);
+    let notes_base = notes_name.rsplit('/').next().unwrap_or(&notes_name);
+    let notes_rels_name = match notes_name.rsplit_once('/') {
+        Some((dir, _)) => format!("{dir}/_rels/{notes_base}.rels"),
+        None => format!("_rels/{notes_base}.rels"),
+    };
+    match read_part(archive, &notes_rels_name) {
+        Some(notes_rels) => {
+            if !notes::notes_backlink(&notes_rels, &notes_name, slide_part) {
+                notes.invalid = Some(format!(
+                    "notes target {notes_name} has no backlink to {slide_part}"
+                ));
+            }
+        }
+        None => {
+            notes.invalid = Some(format!(
+                "notes target {notes_name} has no relationship part for its backlink"
+            ));
+        }
+    }
+    Some(notes)
 }
 
 fn read_part(archive: &mut ZipArchive<Cursor<&[u8]>>, name: &str) -> Option<String> {

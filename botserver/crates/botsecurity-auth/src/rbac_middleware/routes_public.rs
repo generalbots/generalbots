@@ -131,6 +131,11 @@ pub(crate) fn anonymous_routes() -> Vec<RoutePermission> {
         RoutePermission::new("/api/cloud/subscriptions", "GET", ""),
         RoutePermission::new("/api/cloud/invoices", "GET", ""),
         RoutePermission::new("/api/cloud/plans", "GET", ""),
+        // The public auth gate admits anonymous GET /api/cloud/offers before
+        // RBAC (auth_api::public_routes); keep the authenticated catalogue entry
+        // so direct RBAC checks still deny anonymous callers and admit signed-in
+        // tenant users, matching /api/cloud/plans.
+        RoutePermission::new("/api/cloud/offers", "GET", ""),
         // #4647 — durable platform LLM usage/allowance for the caller's org.
         RoutePermission::new("/api/cloud/llm/usage", "GET", ""),
         // #4233 — server-priced quote checkout. Creating/reading a quote only
@@ -151,6 +156,13 @@ pub(crate) fn anonymous_routes() -> Vec<RoutePermission> {
         RoutePermission::new("/api/cloud/provider/offers", "POST", ""),
         RoutePermission::new("/api/cloud/provider/offers/**", "PUT", ""),
         RoutePermission::new("/api/cloud/provider/offers/**", "POST", ""),
+        // #4239 — delegated provider workspace/customer operations. Every
+        // handler resolves the caller's provider grant and required scope, so
+        // RBAC admits authenticated callers instead of returning 403 before
+        // the handler can answer with a typed provider error.
+        RoutePermission::new("/api/cloud/provider/workspaces", "GET", ""),
+        RoutePermission::new("/api/cloud/provider/workspaces/**", "GET", ""),
+        RoutePermission::new("/api/cloud/provider/workspaces/**", "POST", ""),
         RoutePermission::new("/api/cloud/payment-cards", "GET", ""),
         RoutePermission::new("/api/cloud/payment-cards", "POST", ""),
         RoutePermission::new("/api/cloud/payment-cards/setup", "POST", ""),

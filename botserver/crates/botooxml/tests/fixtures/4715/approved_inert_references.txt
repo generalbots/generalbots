@@ -1,0 +1,16 @@
+# R08 approved inert external reference metadata already present in this tree.
+# Source: botsampledocs/manifest.json revision 2026-12-17.1.
+# Approval: offline-baseline-freeze-wave2-4246.
+# Scope: LibreOffice 26.8.2.2 headless PDF export -> pdftoppm 96 dpi PNG,
+# C.UTF-8 locale, UTC timezone, scale 1.0. These are offline LibreOffice render
+# baselines, NOT Microsoft Office native renders and NOT browser captures.
+# They are recorded as prior approved fixture metadata only; R08 adds no PNG
+# decoder/rasterizer dependency and does not claim native/browser pixel evidence.
+app=docs case=DOCX-RESUME-01 path=botsampledocs/cases/renders/DOCX-RESUME-01/no-edit-page-1.png sha256=0712ad21efbf40223dd76dac7fc24e697056c5046c8ce33dddb19983fd8732dc
+app=docs case=DOCX-AGREEMENT-01 path=botsampledocs/cases/renders/DOCX-AGREEMENT-01/no-edit-page-1.png sha256=5f06a14d54d36d433c6f335ff1a5afcdbc600730e5829bf3b631293dd3410872
+app=sheet case=XLSX-PAINEL-01 path=botsampledocs/cases/renders/XLSX-PAINEL-01/no-edit-page-01.png sha256=350bd2efaf1a0d23914252153b0635a22b742904605d1425aa3e963ca354e2ba
+app=sheet case=XLSX-CLOSE-01 path=botsampledocs/cases/renders/XLSX-CLOSE-01/no-edit-page-1.png sha256=84e81f3355a25f33a4ccd450b08ac971dae508e5f5f790d1993111c499aa2c77
+app=slides case=PPTX-NUTRITION-01 path=botsampledocs/cases/renders/PPTX-NUTRITION-01/no-edit-page-01.png sha256=a08d61fd4cfca2b8cb309439b2207858ceeab92d445869c25c89e063b267a968
+app=slides case=PPTX-BOARD-01 path=botsampledocs/cases/renders/PPTX-BOARD-01/no-edit-page-1.png sha256=ab09110e2a471bfe7b60755cc158084b30107dd5833902fd2e469149bb9241ad
+app=project status=none-approved-render-baseline
+native_browser=unverified-no-approved-capture

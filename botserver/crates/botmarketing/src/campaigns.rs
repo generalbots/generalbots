@@ -130,6 +130,20 @@ pub async fn list_campaigns(
     if resolved.is_none() {
         campaigns.retain(|campaign| !targeted(campaign));
     }
+    // #4640 — delivery counters are derived from the recipient queue so the
+    // monitor shows live queued/pending/suppressed/failed totals (including
+    // dead_letter failures) before and after a reload.
+    let campaign_ids: Vec<Uuid> = campaigns.iter().map(|campaign| campaign.id).collect();
+    let summaries = crate::campaign_recipients::campaign_recipient_summaries(&mut conn, &campaign_ids)
+        .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, format!("Recipient summary error: {e}")))?;
+    for campaign in &mut campaigns {
+        let summary = summaries.get(&campaign.id).cloned().unwrap_or_default();
+        let merged = crate::campaign_recipients::metrics_with_summary(
+            campaign.metrics.as_ref(),
+            &summary,
+        );
+        campaign.metrics = Some(merged);
+    }
     Ok(Json(campaigns))
 }
 

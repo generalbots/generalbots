@@ -4,9 +4,11 @@ use serde::{Deserialize, Serialize};
 mod patch_report;
 mod requests;
 mod save_report;
+mod text_run;
 pub use patch_report::*;
 pub use requests::*;
 pub use save_report::*;
+pub use text_run::TextRunSelection;
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct CollaborationCursor {
@@ -123,6 +125,10 @@ pub struct SlideMessage {
     pub element_id: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub data: Option<serde_json::Value>,
+    /// Optional string payload for server-emitted control frames such as
+    /// `resync`, shared with the Docs/Sheets wire shape.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub content: Option<String>,
     /// The browser sends `Date.now()` (epoch millis); the server stamps the
     /// authoritative time anyway, so accept millis and default when absent.
     #[serde(default = "chrono::Utc::now", with = "chrono::serde::ts_milliseconds")]
@@ -272,6 +278,8 @@ pub struct ElementContent {
     pub chart_data: Option<ChartData>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub table_data: Option<TableData>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub text_run: Option<TextRunSelection>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, Default)]

@@ -4,7 +4,8 @@
 //! umya's cell reader keeps only the LAST run's `<t>`, so the imported model text
 //! is one run, not the concatenation. The comparator must accept that (the runs
 //! are not modelled for inline strings) and preserve the source bytes instead of
-//! re-emitting a flattened cell — while a real text edit still warns.
+//! re-emitting a flattened cell — while a real text edit is refused instead
+//! of flattening the runs.
 
 use botsheet_core::engine::value::CellValue;
 use botsheet_core::types::{PassthroughReport, PassthroughWarningCode};
@@ -127,10 +128,10 @@ fn untouched_inline_rich_text_survives_the_import_round_trip() {
     );
 }
 
-/// (b) A genuine text edit still can't keep the runs; the save succeeds and
-/// names `rich_text_flattened`.
+/// (b) A genuine text edit cannot keep the runs: the save is refused instead
+/// of flattening the rich text.
 #[test]
-fn edited_inline_rich_text_still_reports_rich_text_flattened() {
+fn edited_inline_rich_text_is_refused() {
     let package = rich_text_package();
     let mut sheet =
         crate::storage::import_spreadsheet_bytes(&package, "rich.xlsx", "owner").expect("import");
@@ -141,21 +142,9 @@ fn edited_inline_rich_text_still_reports_rich_text_flattened() {
     cell.typed = Some(CellValue::Text("Changed".to_string()));
     cell.value = Some("Changed".to_string());
 
-    let produced = crate::storage::produce_xlsx(&sheet).expect("the save must succeed");
-    let bytes = part(&produced.bytes, "xl/worksheets/sheet1.xml");
-    let worksheet = String::from_utf8_lossy(&bytes);
-    assert!(worksheet.contains("Changed"), "the edited text was written");
-    assert!(
-        !worksheet.contains("<rPr>"),
-        "the edited cell carries flattened text, not runs"
-    );
-    assert!(
-        produced.report.warnings.iter().any(|warning| warning.code
-            == PassthroughWarningCode::RichTextFlattened
-            && warning.reference == "A1"),
-        "{:?}",
-        produced.report.warnings
-    );
+    let error = crate::storage::produce_xlsx(&sheet).expect_err("rich-text edit must be refused");
+    assert!(error.contains("inline rich-text runs"), "{error}");
+    assert!(error.contains("flatten"), "{error}");
 }
 
 /// (c) The plain save response message carries the same counters as the
@@ -291,9 +280,10 @@ fn three_run_rich_text_and_shared_strings_survive_untouched() {
     );
 }
 
-/// A one-run inline rich cell that is genuinely edited still warns.
+/// A single-run inline rich cell keeps its run properties when its text is
+/// edited; the other three-run cell stays byte-identical.
 #[test]
-fn one_run_inline_rich_edit_still_warns() {
+fn single_run_inline_rich_edit_preserves_the_run() {
     let package = entity_package();
     let mut sheet =
         crate::storage::import_spreadsheet_bytes(&package, "rich3.xlsx", "owner").expect("import");
@@ -304,18 +294,91 @@ fn one_run_inline_rich_edit_still_warns() {
     cell.typed = Some(CellValue::Text("Mês alterado".to_string()));
     cell.value = Some("Mês alterado".to_string());
 
-    let produced = crate::storage::produce_xlsx(&sheet).expect("the save must succeed");
-    assert!(
-        produced.report.warnings.iter().any(|warning| warning.code
-            == PassthroughWarningCode::RichTextFlattened
-            && warning.reference == "B2"),
-        "{:?}",
-        produced.report.warnings
+    let produced = crate::storage::produce_xlsx(&sheet).expect("single-run rich edit succeeds");
+    let bytes = part(&produced.bytes, "xl/worksheets/sheet1.xml");
+    let worksheet = String::from_utf8_lossy(&bytes);
+    assert!(worksheet.contains(
+        r#"<c r="B2" t="inlineStr"><is><r><rPr><b val="1"/></rPr><t xml:space="preserve">Mês alterado</t></r></is></c>"#
+    ), "single run properties and text must survive: {worksheet}");
+    assert!(worksheet.contains(
+        r#"<r><rPr><i val="1"/></rPr><t>it&#225;lico</t></r>"#
+    ), "the three-run cell must stay byte-identical: {worksheet}");
+    assert_eq!(produced.report.cells_reemitted, 1);
+}
+
+/// A shared-string entry with rich runs cannot be flattened by a text edit.
+#[test]
+fn shared_rich_text_edit_is_refused() {
+    let shared_xml = concat!(
+        r#"<sst xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">"#,
+        r#"<si><r><rPr><b val="1"/></rPr><t>Bold</t></r><r><t> tail</t></r></si></sst>"#
     );
+    let mut shared = super::xlsx_shared_strings::SharedStrings::from_xml(Some(shared_xml));
+    let sheet_xml = concat!(
+        r#"<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetData>"#,
+        r#"<row r="1"><c r="A1" t="s"><v>0</v></c></row></sheetData></worksheet>"#
+    );
+    let mut worksheet = crate::types::Worksheet::default();
+    worksheet.name = "Sheet1".to_string();
+    let mut cell = crate::types::CellData::default();
+    cell.typed = Some(CellValue::Text("Changed".to_string()));
+    worksheet.data.insert("0,0".to_string(), cell);
+    let error = super::xlsx_cell_patch::patch_cells(
+        sheet_xml.as_bytes(), &worksheet, "xl/worksheets/sheet1.xml", &mut shared)
+        .expect_err("shared rich-text edit refused");
+    assert!(error.contains("shared-string entry 0 carries rich-text runs"), "{error}");
+    assert!(error.contains("flatten"), "{error}");
+}
+
+/// A single-run shared rich entry is copy-on-write: appending a new entry with
+/// the new text keeps the original entry and its other cell byte-identical.
+#[test]
+fn shared_single_run_rich_edit_copies_entry_and_preserves_run_properties() {
+    let shared_xml = concat!(
+        r#"<sst xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" count="2" uniqueCount="1">"#,
+        r#"<si><r><rPr><i val="1"/></rPr><t xml:space="preserve">Old </t></r></si></sst>"#
+    );
+    let mut shared = super::xlsx_shared_strings::SharedStrings::from_xml(Some(shared_xml));
+    let sheet_xml = concat!(
+        r#"<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetData>"#,
+        r#"<row r="1"><c r="A1" t="s"><v>0</v></c><c r="B1" t="s"><v>0</v></c></row>"#,
+        r#"</sheetData></worksheet>"#
+    );
+    let mut worksheet = crate::types::Worksheet::default();
+    worksheet.name = "Sheet1".to_string();
+    let mut cell = crate::types::CellData::default();
+    cell.typed = Some(CellValue::Text("New ".to_string()));
+    worksheet.data.insert("0,0".to_string(), cell);
+    let patch = super::xlsx_cell_patch::patch_cells(
+        sheet_xml.as_bytes(),
+        &worksheet,
+        "xl/worksheets/sheet1.xml",
+        &mut shared,
+    )
+    .expect("single-run shared rich edit");
+    let ws = String::from_utf8_lossy(&patch.xml);
+    assert!(ws.contains(r#"<c r="A1" t="s"><v>1</v></c>"#), "{ws}");
+    assert!(ws.contains(r#"<c r="B1" t="s"><v>0</v></c>"#), "B1 keeps the original entry: {ws}");
+    let rewritten = super::xlsx_shared_strings::rewrite_shared_strings(
+        shared_xml,
+        &shared.appended,
+        shared.unique,
+        2,
+    )
+    .expect("rewrite shared strings");
+    assert!(rewritten.contains(
+        r#"<si><r><rPr><i val="1"/></rPr><t xml:space="preserve">Old </t></r></si>"#
+    ), "the original entry must stay byte-identical: {rewritten}");
+    assert!(rewritten.contains(
+        r#"<si><r><rPr><i val="1"/></rPr><t xml:space="preserve">New </t></r></si>"#
+    ), "the appended entry must preserve run properties and whitespace: {rewritten}");
+    assert!(rewritten.contains(r#"uniqueCount="2""#), "{rewritten}");
+    assert!(rewritten.contains(r#"count="2""#), "{rewritten}");
 }
 
 /// Appending a new string must keep every existing `<si>` byte-identical and
-/// only add the new entry (table attributes aside).
+/// only add the new entry (table attributes aside). An edited inline cell
+/// keeps its inline storage instead of being moved into the shared table.
 #[test]
 fn appended_string_keeps_existing_entries_byte_identical() {
     let package = entity_package();
@@ -323,8 +386,8 @@ fn appended_string_keeps_existing_entries_byte_identical() {
         crate::storage::import_spreadsheet_bytes(&package, "rich3.xlsx", "owner").expect("import");
     let cell = sheet.worksheets[0]
         .data
-        .get_mut("1,1")
-        .expect("the one-run rich cell");
+        .get_mut("1,2")
+        .expect("the shared-string cell");
     cell.typed = Some(CellValue::Text("Novo".to_string()));
     cell.value = Some("Novo".to_string());
 
@@ -343,14 +406,35 @@ fn appended_string_keeps_existing_entries_byte_identical() {
         shared.contains(r#"uniqueCount="2""#),
         "only the table attributes move: {shared}"
     );
+    assert!(
+        shared.contains(r#"count="1""#),
+        "count is reconciled to the one shared-string reference: {shared}"
+    );
     let worksheet =
         String::from_utf8_lossy(&part(&produced.bytes, "xl/worksheets/sheet1.xml")).to_string();
     assert!(
-        worksheet.contains(r#"<c r="C2" t="s"><v>0</v></c>"#),
-        "the untouched shared-string cell still points at entry 0: {worksheet}"
+        worksheet.contains(r#"<c r="C2" t="s"><v>1</v></c>"#),
+        "the edited shared cell references the appended entry: {worksheet}"
+    );
+
+    let mut inline_edit = crate::storage::import_spreadsheet_bytes(&package, "rich3.xlsx", "owner")
+        .expect("import");
+    let inline = inline_edit.worksheets[0]
+        .data
+        .get_mut("1,1")
+        .expect("inline cell");
+    inline.typed = Some(CellValue::Text("Mês alterado".to_string()));
+    inline.value = Some("Mês alterado".to_string());
+    let produced_inline = crate::storage::produce_xlsx(&inline_edit).expect("save inline edit");
+    let inline_ws =
+        String::from_utf8_lossy(&part(&produced_inline.bytes, "xl/worksheets/sheet1.xml"))
+            .to_string();
+    assert!(
+        inline_ws.contains(r#"<c r="B2" t="inlineStr">"#),
+        "an edited inline cell must stay inline: {inline_ws}"
     );
     assert!(
-        worksheet.contains(r#"<c r="B2" t="s"><v>1</v></c>"#),
-        "the edited cell references the appended entry: {worksheet}"
+        inline_ws.contains("Mês alterado"),
+        "the edited inline text is written: {inline_ws}"
     );
 }

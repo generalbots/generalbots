@@ -27,8 +27,10 @@ pub mod print_report;
 pub mod print_scale;
 pub mod range_bounds;
 pub mod resize;
+pub mod save_copy;
 pub mod save_report;
 pub mod save_status;
+pub mod save_update;
 pub mod validation;
 pub mod window;
 pub mod worksheets;
@@ -82,3 +84,7 @@ mod isolation_tests;
 #[cfg(test)]
 #[path = "storage_failure_tests.rs"]
 mod storage_failure_tests;
+
+#[cfg(test)]
+#[path = "save_preview_refusal_tests.rs"]
+mod save_preview_refusal_tests;

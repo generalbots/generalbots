@@ -44,9 +44,38 @@ pub enum PptxPatchWarning {
     /// The editor removed content whose source XML the preserve path cannot
     /// safely delete without rebuilding the package.
     ElementRemoved { slide: usize, kind: String },
+    /// A read-only unsupported target (SmartArt diagram, embedded object or
+    /// unknown graphic) was edited, but the patch path cannot rewrite it.
+    UnsupportedTargetEdited { slide: usize, kind: String },
     /// The shape lives inside a `p:grpSp`: its offsets are in group
     /// coordinates, so a model rectangle cannot be written into them.
     GroupedShapeGeometry { slide: usize, shape: usize },
+    /// A changed text shape lives inside a `p:grpSp`: its text is addressed by
+    /// group-relative position, which is ambiguous across grouped targets.
+    GroupedShapeText { slide: usize, shape: usize },
+    /// A changed paragraph carries an `a:fld` field: rewriting its `a:t` would
+    /// destroy the field semantics instead of editing plain text.
+    ParagraphFieldUnsupported { part: String, paragraph: usize },
+    /// The model moved/resized a shape whose source has no readable `a:xfrm`,
+    /// so the intended authored rectangle cannot be verified.
+    ShapeGeometryMissing { slide: usize, shape: usize },
+    /// A geometry value is non-finite or outside the EMU range.
+    GeometryOutOfRange { part: String, shape: usize },
+    /// The notes target is missing, shared or has a broken backlink or an
+    /// unexpected placeholder; creating a guessed page is not allowed.
+    NotesTargetInvalid { slide: usize, reason: String },
+    /// A slide has duplicate `p:cNvPr/@id` values, so a shape identity cannot
+    /// be resolved unambiguously.
+    ShapeIdentityAmbiguous { slide: usize, shape: usize },
+    /// Group nesting is malformed or cannot be resolved, so group membership
+    /// is not safe to edit.
+    GroupStructureUnresolved { slide: usize },
+    /// A reference fingerprint (layout ancestry, theme, timing targets,
+    /// transitions, chart links or media) changed after the patch.
+    ReferenceFingerprintChanged { slide: usize, kind: String },
+    /// A slide reorder would change the meaning of sections, custom shows or
+    /// internal slide links whose targets cannot be verified.
+    SlideOrderBlocked { slide: usize },
     /// The paragraph changed but has no `<a:t>` run (an equation, a field, an
     /// empty placeholder); writing here would have to guess.
     ParagraphUnanchored { part: String, paragraph: usize },
@@ -73,8 +102,8 @@ pub enum PptxPatchWarning {
         row: usize,
         column: usize,
     },
-    /// The model moved/resized a picture, which the preserve path cannot patch
-    /// without rewriting the picture XML (#4194).
+    /// The model moved, resized, rotated, cropped or replaced a picture, which
+    /// the preserve path cannot patch without rewriting the picture XML (#4194).
     PictureTransformUnsupported { slide: usize, picture: usize },
     /// The model rotated a shape, which the preserve path cannot patch (#4194).
     ShapeRotationUnsupported { slide: usize, shape: usize },
@@ -109,7 +138,17 @@ impl PptxPatchWarning {
             Self::ShapeInsertUnanchored { .. } => "shape_insert_unanchored",
             Self::ElementAdded { .. } => "element_added",
             Self::ElementRemoved { .. } => "element_removed",
+            Self::UnsupportedTargetEdited { .. } => "unsupported_target_edited",
             Self::GroupedShapeGeometry { .. } => "grouped_shape_geometry",
+            Self::GroupedShapeText { .. } => "grouped_shape_text",
+            Self::ParagraphFieldUnsupported { .. } => "paragraph_field_unsupported",
+            Self::ShapeGeometryMissing { .. } => "shape_geometry_missing",
+            Self::GeometryOutOfRange { .. } => "geometry_out_of_range",
+            Self::NotesTargetInvalid { .. } => "notes_target_invalid",
+            Self::ShapeIdentityAmbiguous { .. } => "shape_identity_ambiguous",
+            Self::GroupStructureUnresolved { .. } => "group_structure_unresolved",
+            Self::ReferenceFingerprintChanged { .. } => "reference_fingerprint_changed",
+            Self::SlideOrderBlocked { .. } => "slide_order_blocked",
             Self::ParagraphUnanchored { .. } => "paragraph_unanchored",
             Self::RunFormattingUnsupported { .. } => "run_formatting_unsupported",
             Self::FormattingUnsupported { .. } => "formatting_unsupported",

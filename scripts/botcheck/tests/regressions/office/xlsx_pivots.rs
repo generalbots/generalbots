@@ -172,7 +172,7 @@ fn unrelated_edit_keeps_pivots_caches_records_and_chart_sheet_parts_identical() 
 }
 
 #[test]
-fn source_edit_marks_every_intersecting_local_cache_and_never_touches_other_parts() {
+fn source_edit_refuses_every_intersecting_local_cache_without_mutating_parts() {
     let mut entries = vec![
         (
             "xl/pivotTables/pivotTable1.xml".to_string(),
@@ -187,82 +187,65 @@ fn source_edit_marks_every_intersecting_local_cache_and_never_touches_other_part
             cache_definition(r#"<worksheetSource ref="$A$1:$D$13" sheet="Sheet1"/>"#),
         ),
         (
-            "xl/pivotCache/pivotCacheDefinition3.xml".to_string(),
-            b"<pivotCacheDefinition xmlns=\"http://schemas.openxmlformats.org/spreadsheetml/2006/main\"><cacheSource type=\"external\"><worksheetSource ref=\"A1:D13\" sheet=\"Sheet1\"/></cacheSource></pivotCacheDefinition>".to_vec(),
-        ),
-        (
             "xl/chartsheets/sheet1.xml".to_string(),
             b"<chartsheet><drawing r:id=\"rId1\"/></chartsheet>".to_vec(),
         ),
     ];
-    let pivot_before = entries[0].1.clone();
-    let chart_before = entries[4].1.clone();
-    let external_before = entries[3].1.clone();
+    let before = entries.clone();
     let model = sheet("Sheet1", None);
-    // Sheet1!C2 is inside the shared source range.
-    xlsx_pivot_refresh::reconcile_pivot_caches(&mut entries, &model, &changed("Sheet1", 1, 2))
-        .expect("reconcile");
-
-    for name in [
-        "xl/pivotCache/pivotCacheDefinition1.xml",
-        "xl/pivotCache/pivotCacheDefinition2.xml",
-    ] {
-        let xml = cache_text(&entries, name);
-        assert!(
-            xml.contains(r#"refreshOnLoad="1""#),
-            "{name} must carry an explicit pending refresh marker: {xml}"
-        );
-        assert!(
-            xml.contains(r#"<worksheetSource"#),
-            "{name} must keep the local worksheet source: {xml}"
-        );
-        assert!(
-            xml.contains(r#"<cacheField name="Category"/>"#)
-                && xml.contains(r#"<cacheField name="Cost"/>"#),
-            "{name} must keep cache field order: {xml}"
-        );
-    }
-    assert_eq!(
-        entries[0].1, pivot_before,
-        "pivot definitions must never be replaced with rendered values"
+    // Sheet1!C2 is inside the shared source range: refuse instead of writing
+    // a stale cache with only a refresh marker (#4691).
+    let error =
+        xlsx_pivot_refresh::reconcile_pivot_caches(&mut entries, &model, &changed("Sheet1", 1, 2))
+            .expect_err("intersecting local pivot cache must refuse");
+    assert!(
+        error.contains("changed cells intersect pivot cache source Sheet1!A1:D13"),
+        "unexpected refusal: {error}"
     );
-    assert_eq!(
-        entries[3].1, external_before,
-        "external caches must not be marked for refresh"
-    );
-    assert_eq!(
-        entries[4].1, chart_before,
-        "the chart sheet part must stay untouched"
-    );
+    assert_eq!(entries, before, "refusal must not mutate any package part");
 
     let fixture = with_chart_sheet_entries();
     let mut entries = fixture.clone();
-    xlsx_pivot_refresh::reconcile_pivot_caches(&mut entries, &model, &changed("Sheet1", 1, 2))
-        .expect("reconcile shared caches");
-    for index in 1..=3 {
-        let name = format!("xl/pivotCache/pivotCacheDefinition{index}.xml");
-        assert_eq!(
-            cache_text(&entries, &name)
-                .matches(r#"refreshOnLoad="1""#)
-                .count(),
-            1,
-            "{name} must carry one pending refresh marker"
-        );
-    }
-    for (index, (name, data)) in entries.iter().enumerate() {
-        if name.starts_with("xl/pivotTables/")
-            || name.starts_with("xl/pivotCache/pivotCacheRecords")
-            || name.starts_with("xl/chartsheets/")
-            || name.starts_with("xl/drawings/")
-            || name.starts_with("xl/charts/")
-        {
-            assert_eq!(data, &fixture[index].1, "{name} must stay untouched");
-        }
-    }
+    let error =
+        xlsx_pivot_refresh::reconcile_pivot_caches(&mut entries, &model, &changed("Sheet1", 1, 2))
+            .expect_err("shared local pivot caches must refuse");
+    assert!(
+        error.contains("changed cells intersect pivot cache source Sheet1!A1:D13"),
+        "unexpected refusal: {error}"
+    );
+    assert_eq!(
+        entries, fixture,
+        "pivot/chart/records and cache parts must stay byte-identical on refusal"
+    );
 }
 
 #[test]
-fn named_table_source_refreshes_without_rewriting_it_to_a_range() {
+fn external_cache_source_is_refused_when_an_edit_needs_dependency_verification() {
+    let definition =
+        String::from_utf8(cache_definition(r#"<worksheetSource ref="A1:D13" sheet="Sheet1"/>"#))
+            .expect("fixture utf-8")
+            .replace(
+                "<cacheSource type=\"worksheet\">",
+                "<cacheSource type=\"external\">",
+            );
+    let mut entries = vec![(
+        "xl/pivotCache/pivotCacheDefinition3.xml".to_string(),
+        definition.into_bytes(),
+    )];
+    let before = entries.clone();
+    let model = sheet("Sheet1", None);
+    let error =
+        xlsx_pivot_refresh::reconcile_pivot_caches(&mut entries, &model, &changed("Sheet1", 1, 2))
+            .expect_err("external pivot cache must refuse");
+    assert!(
+        error.contains("cannot be verified offline"),
+        "unexpected refusal: {error}"
+    );
+    assert_eq!(entries, before, "external cache part must stay untouched");
+}
+
+#[test]
+fn named_table_source_refusal_keeps_table_name_and_unrelated_edits_untouched() {
     let table = TableConfig {
         name: "Tabelle1".to_string(),
         start_row: 0,
@@ -276,17 +259,17 @@ fn named_table_source_refreshes_without_rewriting_it_to_a_range() {
         "xl/pivotCache/pivotCacheDefinition2.xml".to_string(),
         cache_definition(source),
     )];
-    xlsx_pivot_refresh::reconcile_pivot_caches(
-        &mut entries,
-        &model,
-        &changed("Tabelle1", 1, 5),
-    )
-    .expect("reconcile table");
-    let xml = cache_text(&entries, "xl/pivotCache/pivotCacheDefinition2.xml");
-    assert!(xml.contains(r#"refreshOnLoad="1""#), "{xml}");
+    let before = entries.clone();
+    let error =
+        xlsx_pivot_refresh::reconcile_pivot_caches(&mut entries, &model, &changed("Tabelle1", 1, 5))
+            .expect_err("intersecting named table cache must refuse");
     assert!(
-        xml.contains(r#"<worksheetSource name="Tabelle1"/>"#),
-        "named table source must stay a table, not a range: {xml}"
+        error.contains("pivot cache source Tabelle1"),
+        "unexpected refusal: {error}"
+    );
+    assert_eq!(
+        entries, before,
+        "refused table cache definition must preserve the named source unchanged"
     );
 
     let mut untouched = vec![(
@@ -343,7 +326,11 @@ fn pivot_extraction_and_emission_contracts_preserve_native_parts() {
     );
 
     let refresh = repo_file("botserver/crates/botsheet/src/storage/xlsx_pivot_refresh.rs");
-    assert_contains(&refresh, r#"refreshOnLoad="1""#, "pending refresh state");
+    assert_contains(
+        &refresh,
+        "changed cells intersect pivot cache source",
+        "intersecting caches are refused instead of writing a stale refresh marker",
+    );
     assert_contains(
         &refresh,
         "kind.eq_ignore_ascii_case(\"worksheet\")",
@@ -363,7 +350,7 @@ fn workbook_and_relationships_distinguish_chart_sheets() {
     );
     assert_contains(
         &workbook,
-        "return Ok(preserve_only_bindings(&orig, &rels, sheet));",
+        "return Ok(preserve_only_bindings(&orig, &rels, &meta, sheet));",
         "chart/dialog/macro sheets keep structure unchanged",
     );
     let patch = repo_file("botserver/crates/botsheet/src/storage/xlsx_workbook_patch.rs");

@@ -15,7 +15,7 @@
 use crate::ooxml::format::diff;
 use crate::ooxml::paragraphs::{common_pairs, plan_shape};
 use crate::ooxml::plan::{
-    extent_px, GeometryPx, ShapeInsert, ShapePatch, ShapeStructure, EMU_PER_PX,
+    extent_px, GeometryPx, ShapeInsert, ShapePatch, ShapeRemoval, ShapeStructure, EMU_PER_PX,
 };
 use crate::ooxml::scan::Shape;
 use crate::types::{PptxPatchReport, PptxPatchWarning};
@@ -39,19 +39,19 @@ pub fn plan_shapes(
     model: &ModelSlide,
     report: &mut PptxPatchReport,
 ) -> Option<PlannedShapes> {
-    let (mapping, removed) =
-        align_shapes(&source.shapes, &model.shapes);
+    let (mapping, removed) = align_shapes(&source.shapes, &model.shapes);
+    let removed: Vec<ShapeRemoval> = removed
+        .into_iter()
+        .map(|shape| ShapeRemoval { shape, shape_id: source.shapes.get(shape).and_then(|s| s.id) })
+        .collect();
     let mut patches = Vec::new();
     let mut inserted = Vec::new();
 
     for (model_index, model_shape) in model.shapes.iter().enumerate() {
         let Some(source_index) = mapping.get(model_index).copied().flatten() else {
             let anchor = insert_anchor(&mapping, model_index, &source.shapes);
-            let anchor_rotation = anchor
-                .as_ref()
-                .and_then(|anchor| source.shapes.get(anchor.index))
-                .map(|shape| shape.rotation)
-                .unwrap_or(0.0);
+            let anchor_shape = anchor.as_ref().and_then(|anchor| source.shapes.get(anchor.index));
+            let anchor_rotation = anchor_shape.map(|shape| shape.rotation).unwrap_or(0.0);
             if rotation_differs(anchor_rotation, model_shape.rotation) {
                 report.warn(PptxPatchWarning::ShapeRotationUnsupported {
                     slide: index,
@@ -62,6 +62,7 @@ pub fn plan_shapes(
             report.re_emitted = report.re_emitted.saturating_add(model_shape.paragraphs.len());
             inserted.push(ShapeInsert {
                 anchor: anchor.as_ref().map(|anchor| anchor.index).unwrap_or(usize::MAX),
+                anchor_id: anchor_shape.and_then(|shape| shape.id),
                 after: anchor.map(|anchor| anchor.after).unwrap_or(true),
                 paragraphs: model_shape.paragraphs.clone(),
                 geometry: Some(model_shape.rect),
@@ -83,9 +84,16 @@ pub fn plan_shapes(
             });
             return None;
         }
-        let plan = plan_shape(source_shape, &model_shape.paragraphs);
+        let plan = plan_shape(source_shape, &model_shape.paragraphs, model_shape.run_selection);
         if let Some(paragraph) = plan.unanchored {
             report.warn(PptxPatchWarning::ParagraphUnanchored {
+                part: source.part.clone(),
+                paragraph,
+            });
+            return None;
+        }
+        if let Some(paragraph) = plan.field_unsupported {
+            report.warn(PptxPatchWarning::ParagraphFieldUnsupported {
                 part: source.part.clone(),
                 paragraph,
             });
@@ -107,7 +115,14 @@ pub fn plan_shapes(
         report.preserved = report.preserved.saturating_add(plan.preserved);
         report.re_emitted = report.re_emitted.saturating_add(plan.re_emitted);
 
-        let geometry = moved_geometry(index, source_index, source_shape, model_shape, report)?;
+        let geometry = moved_geometry(
+            index,
+            source_index,
+            &source.part,
+            source_shape,
+            model_shape,
+            report,
+        )?;
         // #3268 — a formatting-only edit (bold, size, colour, font, alignment)
         // is not a rewrite: the run text stays and only the `a:rPr`/`a:pPr`
         // elements the user changed are patched. A value the shape holds
@@ -123,6 +138,7 @@ pub fn plan_shapes(
         if !plan.ops.is_empty() || geometry.is_some() || format_diff.changed {
             patches.push(ShapePatch {
                 shape: source_index,
+                shape_id: source_shape.id,
                 paragraphs: plan.ops,
                 geometry,
                 format: format_diff.changed.then(|| model_shape.format.clone()),
@@ -192,6 +208,7 @@ fn insert_anchor(
 fn moved_geometry(
     index: usize,
     shape_index: usize,
+    part: &str,
     source_shape: &Shape,
     model_shape: &ModelShape,
     report: &mut PptxPatchReport,
@@ -206,6 +223,13 @@ fn moved_geometry(
     if source_shape.grouped {
         report.warn(PptxPatchWarning::GroupedShapeGeometry {
             slide: index,
+            shape: shape_index,
+        });
+        return None;
+    }
+    if !model_shape.rect.is_finite() || model_shape.rect.emu_values().is_none() {
+        report.warn(PptxPatchWarning::GeometryOutOfRange {
+            part: part.to_string(),
             shape: shape_index,
         });
         return None;
@@ -403,4 +427,30 @@ fn model_text(shape: &ModelShape) -> String {
         .map(|line| line.trim())
         .collect::<Vec<_>>()
         .join("\n")
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use super::super::test_support::{full_deck, model, shape, source_of, text_box};
+
+    #[test]
+    fn planned_shape_patches_carry_the_persisted_shape_id() {
+        let body = text_box(10, 20, 400, 100, &["Body"], true).replace(
+            "<p:sp><p:nvSpPr>",
+            "<p:sp><p:nvSpPr><p:cNvPr id=\"42\" name=\"Box\"/>",
+        );
+        let original = full_deck(&[&body], &[None]);
+        let source = source_of(&original);
+        let slides = vec![model(vec![shape(
+            &["Body edited"],
+            (10.0, 20.0, 400.0, 100.0),
+        )])];
+        let mut report = PptxPatchReport::new();
+        let planned = plan_shapes(0, &source.slides[0], &slides[0], &mut report)
+            .expect("shape plan");
+        assert_eq!(planned.patches.len(), 1);
+        assert_eq!(planned.patches[0].shape_id, Some(42));
+        assert_eq!(planned.patches[0].shape, 0);
+    }
 }

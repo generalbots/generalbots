@@ -9,6 +9,11 @@
 
 use super::plan::ParagraphOp;
 use super::scan::{escape_xml, find_open, Shape};
+use crate::types::TextRunSelection;
+
+pub(crate) use super::run_selection::resolve_run_edit;
+#[cfg(test)]
+pub(crate) use super::run_selection::single_run_edit;
 
 /// What a shape needs, plus the counts for the patch report.
 #[derive(Debug, Default, PartialEq)]
@@ -20,22 +25,42 @@ pub struct ParagraphPlan {
     pub re_emitted: usize,
     /// A changed paragraph with no `<a:t>` run: writing it would have to guess.
     pub unanchored: Option<usize>,
-    /// A changed paragraph has multiple source runs whose formatting cannot
-    /// be represented by the flat editor model.
+    /// A changed paragraph cannot be written into one verified run: the edit
+    /// crosses runs, is ambiguous at a boundary, or the selected run is invalid.
     pub run_formatting_unsupported: Option<usize>,
+    /// A changed paragraph contains an `a:fld` field whose semantics would be
+    /// destroyed by rewriting its cached `a:t` text.
+    pub field_unsupported: Option<usize>,
     /// The model added a paragraph and the shape has none to borrow from.
     pub insert_unanchored: bool,
 }
 
 impl ParagraphPlan {
     pub fn is_empty(&self) -> bool {
-        self.ops.is_empty() && self.unanchored.is_none() && !self.insert_unanchored
+        self.ops.is_empty()
+            && self.unanchored.is_none()
+            && self.field_unsupported.is_none()
+            && self.run_formatting_unsupported.is_none()
+            && !self.insert_unanchored
     }
 }
 
 /// Plans one shape. `model` holds the shape's paragraphs as the editor model
-/// sees them (one entry per line, blank lines already dropped).
-pub fn plan_shape(shape: &Shape, model: &[String]) -> ParagraphPlan {
+/// sees them (one entry per line, blank lines already dropped). `selection`
+/// optionally names the exact model paragraph and run allowed to change; it is
+/// verified instead of falling back to diff inference.
+pub fn plan_shape(
+    shape: &Shape,
+    model: &[String],
+    selection: Option<TextRunSelection>,
+) -> ParagraphPlan {
+    if let Some(target) = selection {
+        if target.paragraph >= model.len() {
+            let mut plan = ParagraphPlan::default();
+            plan.run_formatting_unsupported = Some(target.paragraph);
+            return plan;
+        }
+    }
     let source: Vec<&str> = shape
         .paragraphs
         .iter()
@@ -43,39 +68,77 @@ pub fn plan_shape(shape: &Shape, model: &[String]) -> ParagraphPlan {
         .collect();
     let model: Vec<&str> = model.iter().map(|line| line.trim()).collect();
     if source.len() == model.len() {
-        plan_positional(shape, &source, &model)
+        plan_positional(shape, &source, &model, selection)
     } else {
-        plan_aligned(shape, &source, &model)
+        plan_aligned(shape, &source, &model, selection)
     }
 }
 
-fn plan_positional(shape: &Shape, source: &[&str], model: &[&str]) -> ParagraphPlan {
+fn plan_changed(
+    shape: &Shape,
+    source_index: usize,
+    model_index: usize,
+    model_text: &str,
+    selection: Option<TextRunSelection>,
+    plan: &mut ParagraphPlan,
+) {
+    let Some(paragraph) = shape.paragraphs.get(source_index) else {
+        plan.unanchored = Some(source_index);
+        return;
+    };
+    if paragraph.field {
+        plan.field_unsupported = Some(source_index);
+        return;
+    }
+    if paragraph.runs.is_empty() {
+        plan.unanchored = Some(source_index);
+        return;
+    }
+    let requested = selection
+        .filter(|target| target.paragraph == model_index)
+        .map(|target| target.run);
+    let resolved = if paragraph.runs.len() > 1 || requested.is_some() {
+        resolve_run_edit(&paragraph.text, model_text, &paragraph.run_lengths, requested)
+            .map(|edit| edit.run)
+    } else {
+        Ok(0)
+    };
+    match resolved {
+        Ok(run) => {
+            plan.ops.push(ParagraphOp::Rewrite {
+                index: source_index,
+                run: Some(run),
+                text: model_text.to_string(),
+            });
+            plan.re_emitted += 1;
+        }
+        Err(_) => plan.run_formatting_unsupported = Some(source_index),
+    }
+}
+
+fn plan_positional(
+    shape: &Shape,
+    source: &[&str],
+    model: &[&str],
+    selection: Option<TextRunSelection>,
+) -> ParagraphPlan {
     let mut plan = ParagraphPlan::default();
     for (index, (source_text, model_text)) in source.iter().zip(model.iter()).enumerate() {
         if source_text == model_text {
             plan.preserved += 1;
             continue;
         }
-        if shape
-            .paragraphs
-            .get(index)
-            .is_some_and(|paragraph| paragraph.runs.len() > 1)
-        {
-            plan.run_formatting_unsupported = Some(index);
-        } else if has_run(shape, index) {
-            plan.ops.push(ParagraphOp::Rewrite {
-                index,
-                text: (*model_text).to_string(),
-            });
-            plan.re_emitted += 1;
-        } else {
-            plan.unanchored = Some(index);
-        }
+        plan_changed(shape, index, index, model_text, selection, &mut plan);
     }
     plan
 }
 
-fn plan_aligned(shape: &Shape, source: &[&str], model: &[&str]) -> ParagraphPlan {
+fn plan_aligned(
+    shape: &Shape,
+    source: &[&str],
+    model: &[&str],
+    selection: Option<TextRunSelection>,
+) -> ParagraphPlan {
     let mut plan = ParagraphPlan::default();
     let pairs = common_pairs(source, model);
     let mut source_match = vec![None; source.len()];
@@ -84,26 +147,24 @@ fn plan_aligned(shape: &Shape, source: &[&str], model: &[&str]) -> ParagraphPlan
         source_match[source_index] = Some(model_index);
         model_match[model_index] = Some(source_index);
     }
+    if let Some(target) = selection {
+        if model_match.get(target.paragraph).copied().flatten().is_none() {
+            plan.run_formatting_unsupported = Some(target.paragraph);
+            return plan;
+        }
+    }
 
     for (index, matched) in source_match.iter().enumerate() {
         match matched {
             Some(model_index) if source[index] == model[*model_index] => plan.preserved += 1,
-            Some(model_index)
-                if shape
-                    .paragraphs
-                    .get(index)
-                    .is_some_and(|paragraph| paragraph.runs.len() > 1) =>
-            {
-                plan.run_formatting_unsupported = Some(index);
-            }
-            Some(model_index) if has_run(shape, index) => {
-                plan.ops.push(ParagraphOp::Rewrite {
-                    index,
-                    text: model[*model_index].to_string(),
-                });
-                plan.re_emitted += 1;
-            }
-            Some(_) => plan.unanchored = Some(index),
+            Some(model_index) => plan_changed(
+                shape,
+                index,
+                *model_index,
+                model[*model_index],
+                selection,
+                &mut plan,
+            ),
             None => plan.ops.push(ParagraphOp::Remove { index }),
         }
     }

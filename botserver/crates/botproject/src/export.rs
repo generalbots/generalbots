@@ -16,6 +16,126 @@ pub use mpp::*;
 pub use mpp_host::*;
 pub use mpp_roundtrip::*;
 
+/// P06 — export-boundary refusal. An unknown resource unit scaling version
+/// must never be silently converted as if it were percentage points.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum ExportError {
+    ResourceUnits {
+        entity: String,
+        source_uid: Option<i64>,
+        name: Option<String>,
+        error: ResourceUnitsError,
+    },
+}
+
+impl ExportError {
+    fn resource_units(
+        entity: &str,
+        source_uid: Option<i64>,
+        name: Option<&str>,
+        error: ResourceUnitsError,
+    ) -> Self {
+        Self::ResourceUnits {
+            entity: entity.to_string(),
+            source_uid,
+            name: name.map(str::to_string),
+            error,
+        }
+    }
+
+    /// Stable API error code shared with the revision write guard.
+    pub fn code(&self) -> &'static str {
+        match self {
+            Self::ResourceUnits { .. } => "resource_units_unknown",
+        }
+    }
+
+    pub fn entity(&self) -> &str {
+        match self {
+            Self::ResourceUnits { entity, .. } => entity,
+        }
+    }
+
+    pub fn source_uid(&self) -> Option<i64> {
+        match self {
+            Self::ResourceUnits { source_uid, .. } => *source_uid,
+        }
+    }
+
+    pub fn name(&self) -> Option<&str> {
+        match self {
+            Self::ResourceUnits { name, .. } => name.as_deref(),
+        }
+    }
+
+    pub fn units_error(&self) -> &ResourceUnitsError {
+        match self {
+            Self::ResourceUnits { error, .. } => error,
+        }
+    }
+}
+
+impl std::fmt::Display for ExportError {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            Self::ResourceUnits {
+                entity,
+                source_uid,
+                name,
+                error,
+            } => {
+                write!(formatter, "{entity}")?;
+                if let Some(name) = name {
+                    write!(formatter, " '{name}'")?;
+                }
+                if let Some(uid) = source_uid {
+                    write!(formatter, " (source UID {uid})")?;
+                }
+                write!(formatter, ": {error}")
+            }
+        }
+    }
+}
+
+impl std::error::Error for ExportError {}
+
+fn validate_export_units(
+    project: &Project,
+    resources: &[Resource],
+    assignments: &[ResourceAssignment],
+) -> Result<(), ExportError> {
+    let project_version = project.settings.resource_units_version;
+    validate_units_version(None, project_version).map_err(|error| {
+        ExportError::resource_units(
+            "project",
+            project.settings.source_plan_uid,
+            Some(&project.name),
+            error,
+        )
+    })?;
+    for resource in resources {
+        validate_units_version(resource.meta.units_version, project_version).map_err(|error| {
+            ExportError::resource_units(
+                "resource",
+                resource.meta.source.source_uid,
+                Some(&resource.name),
+                error,
+            )
+        })?;
+    }
+    for assignment in assignments {
+        validate_units_version(assignment.meta.units_version, project_version).map_err(|error| {
+            ExportError::resource_units(
+                "assignment",
+                assignment.meta.source.source_uid,
+                None,
+                error,
+            )
+        })?;
+    }
+    Ok(())
+}
+
 /// Map a task dependency type to the MS Project `PredecessorLink` `Type`
 /// integer. See the reverse mapping in [`crate::import`]: 0=FF, 1=FS, 2=SF,
 /// 3=SS.
@@ -133,8 +253,12 @@ fn compare_wbs_codes(left: &str, right: &str) -> std::cmp::Ordering {
             (Some(_), None) => return std::cmp::Ordering::Greater,
             (Some(left_part), Some(right_part)) => {
                 let order = match (left_part.parse::<u64>(), right_part.parse::<u64>()) {
-                    (Ok(left_number), Ok(right_number)) => left_number.cmp(&right_number),
-                    _ => left_part.cmp(right_part),
+                    (Ok(left_number), Ok(right_number)) => left_number
+                        .cmp(&right_number)
+                        .then_with(|| left_part.cmp(right_part)),
+                    (Ok(_), Err(_)) => std::cmp::Ordering::Less,
+                    (Err(_), Ok(_)) => std::cmp::Ordering::Greater,
+                    (Err(_), Err(_)) => left_part.cmp(right_part),
                 };
                 if order != std::cmp::Ordering::Equal {
                     return order;
@@ -232,13 +356,58 @@ where
     map
 }
 
-/// Build an MS Project XML document from the project snapshot.
+/// P08 — one filename rule shared by the export handler and import preview so
+/// the displayed output filename is exactly the server download name.
+pub fn sanitize_filename(name: &str) -> String {
+    if name.trim().is_empty() {
+        return "project".to_string();
+    }
+    let cleaned: String = name
+        .chars()
+        .map(|c| {
+            if c.is_ascii_alphanumeric() || c == '-' || c == '_' {
+                c
+            } else {
+                '-'
+            }
+        })
+        .collect();
+    if cleaned.is_empty() {
+        "project".to_string()
+    } else {
+        cleaned
+    }
+}
+
+pub fn export_filename(project_name: &str, extension: &str) -> String {
+    format!(
+        "{}.{}",
+        sanitize_filename(project_name),
+        extension.trim_start_matches('.')
+    )
+}
+
+/// P06 — checked spelling used by export callers that must surface a refusal
+/// instead of producing a guessed XML document.
+pub fn export_ms_project_xml_checked(
+    project: &Project,
+    tasks: &[ProjectTask],
+    resources: &[Resource],
+    assignments: &[ResourceAssignment],
+) -> Result<String, ExportError> {
+    export_ms_project_xml(project, tasks, resources, assignments)
+}
+
+/// Build an MS Project XML document from the project snapshot. P06 — an
+/// unknown resource unit scaling version is refused before any `<MaxUnits>`
+/// or `<Units>` ratio is derived.
 pub fn export_ms_project_xml(
     project: &Project,
     tasks: &[ProjectTask],
     resources: &[Resource],
     assignments: &[ResourceAssignment],
-) -> String {
+) -> Result<String, ExportError> {
+    validate_export_units(project, resources, assignments)?;
     let hours_per_day = project.settings.hours_per_day.max(0.1);
     let mut out = String::with_capacity(4096);
     out.push_str("<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>\n");
@@ -432,13 +601,22 @@ pub fn export_ms_project_xml(
                         .find(|resource| resource.id == assignment.resource_id)
                         .map(|resource| resource.resource_type)
                         .unwrap_or(ResourceType::Work);
+                    let baseline_units = baseline_assignment_xml_units(
+                        assignment.units,
+                        baseline_resource_type,
+                        &project.settings,
+                    )
+                    .map_err(|error| {
+                        ExportError::resource_units(
+                            "baseline_assignment",
+                            None,
+                            Some(&assignment.resource_name),
+                            error,
+                        )
+                    })?;
                     out.push_str(&format!(
                         "<Units>{}</Units>\n",
-                        format_xml_ratio(baseline_assignment_xml_units(
-                            assignment.units,
-                            baseline_resource_type,
-                            &project.settings,
-                        ))
+                        format_xml_ratio(baseline_units)
                     ));
                     out.push_str(&format!(
                         "<Work>{}</Work>\n",
@@ -583,9 +761,12 @@ pub fn export_ms_project_xml(
         if task.meta.elapsed_duration {
             out.push_str("<ElapsedDuration>1</ElapsedDuration>\n");
         }
-        let duration = match task.duration_working_minutes {
-            Some(minutes) => ms_duration_minutes(minutes),
-            None => ms_duration_days(task.duration_days, hours_per_day),
+        let duration = match task.meta.raw_source_duration.as_deref() {
+            Some(raw) => escape_xml(raw),
+            None => match task.duration_working_minutes {
+                Some(minutes) => ms_duration_minutes(minutes),
+                None => ms_duration_days(task.duration_days, hours_per_day),
+            },
         };
         out.push_str(&format!("<Duration>{duration}</Duration>\n"));
         out.push_str(&format!(
@@ -681,6 +862,13 @@ pub fn export_ms_project_xml(
             ));
             out.push_str("</PredecessorLink>\n");
         }
+        // P02 — re-emit unsupported XML inside the same Task context.
+        emit_preserved_xml(
+            &mut out,
+            &project.settings.preserved_source_xml,
+            PRESERVED_PARENT_TASK,
+            task.meta.source.source_uid,
+        );
         out.push_str("</Task>\n");
     }
     out.push_str("</Tasks>\n");
@@ -705,9 +893,17 @@ pub fn export_ms_project_xml(
         if let Some(email) = &resource.email {
             out.push_str(&format!("<EmailAddress>{}</EmailAddress>\n", escape_xml(email)));
         }
+        let max_units = resource_xml_max_units(resource, &project.settings).map_err(|error| {
+            ExportError::resource_units(
+                "resource",
+                resource.meta.source.source_uid,
+                Some(&resource.name),
+                error,
+            )
+        })?;
         out.push_str(&format!(
             "<MaxUnits>{}</MaxUnits>\n",
-            format_xml_ratio(resource_xml_max_units(resource, &project.settings))
+            format_xml_ratio(max_units)
         ));
         if let Some(rate) = resource.standard_rate {
             out.push_str(&format!("<StandardRate>{}</StandardRate>\n", rate));
@@ -715,6 +911,13 @@ pub fn export_ms_project_xml(
         if let Some(rate) = resource.overtime_rate {
             out.push_str(&format!("<OvertimeRate>{}</OvertimeRate>\n", rate));
         }
+        // P02 — re-emit unsupported XML inside the same Resource context.
+        emit_preserved_xml(
+            &mut out,
+            &project.settings.preserved_source_xml,
+            PRESERVED_PARENT_RESOURCE,
+            resource.meta.source.source_uid,
+        );
         out.push_str("</Resource>\n");
     }
     out.push_str("</Resources>\n");
@@ -740,13 +943,22 @@ pub fn export_ms_project_xml(
             .map(|resource| resource.resource_type)
             .unwrap_or(ResourceType::Work);
         if assignment.meta.units_present != Some(false) {
+            let units = assignment_xml_units(
+                assignment,
+                assignment_resource_type,
+                &project.settings,
+            )
+            .map_err(|error| {
+                ExportError::resource_units(
+                    "assignment",
+                    assignment.meta.source.source_uid,
+                    None,
+                    error,
+                )
+            })?;
             out.push_str(&format!(
                 "<Units>{}</Units>\n",
-                format_xml_ratio(assignment_xml_units(
-                    assignment,
-                    assignment_resource_type,
-                    &project.settings,
-                ))
+                format_xml_ratio(units)
             ));
         }
         if assignment.meta.work_present != Some(false) || assignment.work_hours > 0.0 {
@@ -770,12 +982,48 @@ pub fn export_ms_project_xml(
             ))
         ));
         out.push_str(&format!("<Cost>{}</Cost>\n", assignment.cost));
+        // P02 — re-emit unsupported XML inside the same Assignment context.
+        emit_preserved_xml(
+            &mut out,
+            &project.settings.preserved_source_xml,
+            PRESERVED_PARENT_ASSIGNMENT,
+            assignment.meta.source.source_uid,
+        );
         out.push_str("</Assignment>\n");
     }
     out.push_str("</Assignments>\n");
 
+    // P02 — unsupported project-level source elements (and legacy snapshots
+    // with no parent context) stay at project root rather than being moved
+    // into an unrelated task/resource/assignment.
+    emit_preserved_xml(
+        &mut out,
+        &project.settings.preserved_source_xml,
+        PRESERVED_PARENT_PROJECT,
+        None,
+    );
+
     out.push_str("</Project>\n");
-    out
+    Ok(out)
+}
+
+fn emit_preserved_xml(
+    out: &mut String,
+    elements: &[PreservedXmlElement],
+    parent_kind: &str,
+    parent_uid: Option<i64>,
+) {
+    for element in elements {
+        if !element.belongs_to_parent(parent_kind, parent_uid) {
+            continue;
+        }
+        let xml = element.xml.trim();
+        if xml.is_empty() {
+            continue;
+        }
+        out.push_str(xml);
+        out.push('\n');
+    }
 }
 
 fn effective_primary_exceptions(settings: &ProjectSettings) -> Vec<CalendarException> {

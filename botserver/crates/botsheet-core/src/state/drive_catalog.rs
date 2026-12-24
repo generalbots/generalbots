@@ -57,6 +57,8 @@ pub(super) fn canonical_keys(prefix: &str, sheet_id: &str) -> Vec<String> {
         format!("{prefix}{sheet_id}.xlsx"),
         // #3208 — the durable oplog mirror belongs to the workbook.
         format!("{prefix}{sheet_id}.ops.json"),
+        // #4693 — the committed save-back revision ledger belongs to the workbook.
+        format!("{prefix}{sheet_id}.save-back"),
     ]
 }
 

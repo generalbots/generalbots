@@ -83,13 +83,15 @@ pub fn promote_expired_trials_in_db(conn: &mut diesel::PgConnection) -> Result<u
         customer_email: String,
         #[diesel(sql_type = Text)]
         description: String,
+        #[diesel(sql_type = Nullable<Text>)]
+        plan_key: Option<String>,
     }
 
     let today = chrono::Utc::now().date_naive();
 
     use diesel::RunQueryDsl;
     let expired: Vec<TrialRow> = sql_query(
-        "SELECT id, branch_id, org_id, bot_id, customer_name, customer_email, description \
+        "SELECT id, branch_id, org_id, bot_id, customer_name, customer_email, description, plan_key \
          FROM billing_recurring WHERE status = 'trialing' AND next_invoice_date <= $1",
     )
     .bind::<Date, _>(today)
@@ -100,18 +102,25 @@ pub fn promote_expired_trials_in_db(conn: &mut diesel::PgConnection) -> Result<u
     let mut promoted = 0usize;
 
     for row in &expired {
-        // description format: "{plan} - {trial_days} Day Trial" (Standard is
-        // the public alias of the persisted shared tier).
-        let raw_plan_name = row
-            .description
-            .split(" - ")
-            .next()
-            .unwrap_or("")
-            .trim()
-            .to_lowercase();
-        let plan_name = crate::plans::canonical_plan_id(&raw_plan_name)
-            .unwrap_or(raw_plan_name.as_str())
-            .to_string();
+        // Explicit `plan_key` wins; legacy rows fall back to a validated
+        // description instead of blindly splitting free text.
+        let plan_name = crate::entitlements::resolve_plan_key_for_contract(
+            row.plan_key.as_deref(),
+            Some(row.description.as_str()),
+            0,
+        )
+        .unwrap_or_else(|_| {
+            let raw_plan_name = row
+                .description
+                .split(" - ")
+                .next()
+                .unwrap_or("")
+                .trim()
+                .to_lowercase();
+            crate::plans::canonical_plan_id(&raw_plan_name)
+                .unwrap_or(raw_plan_name.as_str())
+                .to_string()
+        });
         let amount_cents = match plans.get(&plan_name) {
             Some(PlanConfig { price: PlanPrice::Fixed { amount, .. }, .. }) => *amount,
             _ => {
@@ -128,12 +137,13 @@ pub fn promote_expired_trials_in_db(conn: &mut diesel::PgConnection) -> Result<u
         // 1. Promote the subscription itself.
         sql_query(
             "UPDATE billing_recurring SET status = 'active', amount = $2, \
-             start_date = $3, next_invoice_date = $3, end_date = $3, updated_at = NOW() \
+             start_date = $3, next_invoice_date = $3, end_date = $3, plan_key = $4, updated_at = NOW() \
              WHERE id = $1",
         )
         .bind::<DieselUuid, _>(row.id)
         .bind::<Double, _>(amount_dollars)
         .bind::<Date, _>(new_invoice_date)
+        .bind::<Text, _>(&plan_name)
         .execute(conn)
         .map_err(|e| format!("Update trial subscription {}: {e}", row.id))?;
 

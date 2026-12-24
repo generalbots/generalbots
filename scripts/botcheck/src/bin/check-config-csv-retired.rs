@@ -53,6 +53,7 @@ const READ_HINTS: [&str; 11] = [
 ];
 const ENTRY_POINT: &str = "sync_bot_config(";
 const ENTRY_POINT_EXEMPT: &str = "botserver/crates/botdrive/src/drive_monitor/types/config_import/guard_tests.rs";
+const SELF_SOURCE: &str = "scripts/botcheck/src/bin/check-config-csv-retired.rs";
 
 const NO_READ: [(&str, &str); 4] = [
     ("botserver/crates/botdrive/src/drive_monitor/types/classify_file.rs", "classifies the object as `config` so the importer can find it"),
@@ -236,7 +237,12 @@ fn check_ownership(root: &Path, docs: &[String], table_text: Option<&str>) -> Re
 
 fn run_repo(root: &Path) -> Result<ExitCode, String> {
     let mut findings = Vec::new();
-    let rust_files = tracked("*.rs")?;
+    // The checker's own self-test fixtures embed synthetic `config.csv` and
+    // `sync_bot_config` strings; they are test data, not repository readers.
+    let rust_files: Vec<String> = tracked("*.rs")?
+        .into_iter()
+        .filter(|path| path != SELF_SOURCE)
+        .collect();
     let (read_findings, stale) = check_reads(root, &rust_files)?;
     findings.extend(read_findings);
     findings.extend(check_entry_point(root, &rust_files)?);

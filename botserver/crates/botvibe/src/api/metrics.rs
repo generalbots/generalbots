@@ -156,10 +156,9 @@ pub(crate) async fn create_run(
     // they logged in through. When the explicit bot is not granted, fall back
     // to the session's effective bot instead of rejecting — the run still
     // executes, scoped to the caller's own domain bot.
-    let bot_id = match req.bot_id {
+    let bot_id = match preferred_run_bot_id(req.bot_id, user.current_bot_id) {
         Some(bid)
-            if !bid.is_nil()
-                && !user.is_admin()
+            if !user.is_admin()
                 && !bot_accessible_to_user(api.state.db_pool(), &user, &bid) =>
         {
             let fallback = resolve_effective_bot_id(api.state.db_pool(), &user);

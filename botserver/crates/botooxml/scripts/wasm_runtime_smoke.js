@@ -1,0 +1,421 @@
+#!/usr/bin/env node
+"use strict";
+
+// Real wasm32 runtime proof for the botooxml bounded C-ABI (R01 #4709 / R07
+// #4711). This runs only the built cdylib in Node's WebAssembly runtime; it
+// needs no external imports, npm packages or native libraries.
+
+const { readFileSync } = require("node:fs");
+const path = require("node:path");
+
+const SCRIPT_DIR = __dirname;
+const CRATE_DIR = path.resolve(SCRIPT_DIR, "..");
+const REPO_ROOT = path.resolve(CRATE_DIR, "../../..");
+
+const MAX_BRIDGE_MESSAGE_BYTES = 1 << 20;
+const MAX_DISPLAY_LIST_MESSAGE_BYTES = 1 << 20;
+const DISPLAY_LIST_MAGIC = "GBDLP001";
+const DISPLAY_LIST_DIGEST = 0xadae4e4e22979931n;
+const DISPLAY_LIST_COORDINATES = [
+  1, 0, 0, 800000, 600000,
+  1, 0, 0, 800000, 600000, 1000,
+  10, 1000, 0, 0, 1000, 12000, 24000,
+  11, 0, 0, 800000, 600000, 0,
+  1, 12000, 24000, 120000, 20000, 16000, 40000, 1, 0, 9000, 2, 1, 8000,
+  2, 12000, 60000, 88000, 1000,
+  3, 12000, 80000, 160000, 90000,
+  1, 12000, 24000, 120000, 20000, 8000, 20000, 128000, 28000, 4000,
+];
+const DISPLAY_LIST_PAYLOAD_BYTES = 20 + DISPLAY_LIST_COORDINATES.length * 8;
+const PARITY_REQUEST = [
+  "GBR1",
+  "version=1",
+  "id=07070707070707070707070707070707",
+  "revision=0",
+  "sequence=1",
+  "budget=1048576",
+  "op=edit",
+  "range=0:5",
+  "text=46696e616c",
+  "composition=42",
+].join("\n");
+const PARITY_RESPONSE =
+  "GBR1|id=07070707070707070707070707070707|seq=1|rev=1|outcome=applied:true|save=not-saved|focus=9:0-5:false|text=46696e616c";
+const INVALID_RANGE_REQUEST = [
+  "GBR1",
+  "version=1",
+  "id=08080808080808080808080808080808",
+  "revision=0",
+  "sequence=1",
+  "budget=1048576",
+  "op=edit",
+  "range=0:99",
+  "text=46696e616c",
+  "composition=43",
+].join("\n");
+const INVALID_RANGE_RESPONSE =
+  "GBR1|id=08080808080808080808080808080808|seq=1|rev=0|outcome=rejected:invalid-text-range|save=not-saved|focus=9:0-5:false|text=4472616674";
+
+const checks = [];
+
+function check(condition, message) {
+  if (!condition) throw new Error(message);
+  checks.push(message);
+}
+
+function fail(message) {
+  throw new Error(message);
+}
+
+function resolveWasmPath() {
+  const explicit = process.argv[2];
+  if (explicit) return path.resolve(explicit);
+  const targetDir = process.env.CARGO_TARGET_DIR
+    ? path.resolve(process.env.CARGO_TARGET_DIR)
+    : path.join(REPO_ROOT, "target");
+  return path.join(targetDir, "wasm32-unknown-unknown", "release", "botooxml.wasm");
+}
+
+function fnv1a64(values) {
+  let hash = 0xcbf29ce484222325n;
+  const mask = 0xffffffffffffffffn;
+  const buffer = Buffer.alloc(8);
+  for (const value of values) {
+    buffer.writeBigInt64LE(BigInt(value));
+    for (const byte of buffer) {
+      hash ^= BigInt(byte);
+      hash = (hash * 0x100000001b3n) & mask;
+    }
+  }
+  return hash;
+}
+
+async function main() {
+  const wasmPath = resolveWasmPath();
+  let wasmBytes;
+  try {
+    wasmBytes = readFileSync(wasmPath);
+  } catch (error) {
+    fail(`cannot read WASM artifact ${wasmPath}: ${error.message}`);
+  }
+  check(
+    wasmBytes.length >= 8 &&
+      wasmBytes[0] === 0x00 &&
+      wasmBytes[1] === 0x61 &&
+      wasmBytes[2] === 0x73 &&
+      wasmBytes[3] === 0x6d,
+    `artifact has the WebAssembly binary header (${wasmPath})`,
+  );
+
+  const module = await WebAssembly.compile(wasmBytes);
+  const imports = WebAssembly.Module.imports(module);
+  if (imports.length > 0) {
+    const names = imports
+      .map((entry) => `${entry.module}.${entry.name} (${entry.kind})`)
+      .join(", ");
+    fail(`botooxml.wasm must have no external imports, found: ${names}`);
+  }
+  checks.push("module has no external imports");
+
+  const instance = await WebAssembly.instantiate(module, {});
+  const exports = instance.exports;
+  const requiredFunctions = [
+    "gb_bridge_protocol_version",
+    "gb_alloc",
+    "gb_free",
+    "gb_process",
+    "gb_display_list_digest",
+    "gb_reset",
+  ];
+  for (const name of requiredFunctions) {
+    check(
+      typeof exports[name] === "function",
+      `export ${name} is a callable function`,
+    );
+  }
+  const memory = exports.memory;
+  if (!(memory instanceof WebAssembly.Memory)) {
+    fail("botooxml.wasm must export its linear memory as `memory`");
+  }
+  checks.push("linear memory export is available");
+
+  const memoryBytes = () => new Uint8Array(memory.buffer);
+  const writeBytes = (ptr, bytes) => {
+    const memoryView = memoryBytes();
+    const source = bytes instanceof Uint8Array ? bytes : new Uint8Array(bytes);
+    if (ptr <= 0 || ptr + source.length > memoryView.length) {
+      fail(`WASM memory write out of bounds: ptr=${ptr} len=${source.length}`);
+    }
+    memoryView.set(source, ptr);
+  };
+  const readBytes = (ptr, len) => {
+    const memoryView = memoryBytes();
+    if (ptr <= 0 || len < 0 || ptr + len > memoryView.length) {
+      fail(`WASM memory read out of bounds: ptr=${ptr} len=${len}`);
+    }
+    return Uint8Array.from(memoryView.subarray(ptr, ptr + len));
+  };
+  const encode = (text) => new TextEncoder().encode(text);
+  const decode = (bytes) => new TextDecoder("utf-8", { fatal: true }).decode(bytes);
+
+  check(
+    exports.gb_bridge_protocol_version() === 1,
+    "gb_bridge_protocol_version returns protocol version 1",
+  );
+
+  check(exports.gb_alloc(0) === 0, "gb_alloc refuses zero length");
+  check(
+    exports.gb_alloc(MAX_BRIDGE_MESSAGE_BYTES + 1) === 0,
+    "gb_alloc refuses requests above MAX_BRIDGE_MESSAGE_BYTES",
+  );
+  const scratchPtr = exports.gb_alloc(16);
+  check(scratchPtr !== 0, "gb_alloc returns a non-null pointer for a bounded buffer");
+  writeBytes(scratchPtr, Uint8Array.from({ length: 16 }, (_, index) => index + 1));
+  check(
+    readBytes(scratchPtr, 16).every((byte, index) => byte === index + 1),
+    "allocated WASM memory is readable and writable by the host",
+  );
+  exports.gb_free(0, 16);
+  exports.gb_free(scratchPtr, 0);
+  exports.gb_free(scratchPtr, MAX_BRIDGE_MESSAGE_BYTES + 1);
+  exports.gb_free(scratchPtr, 16);
+  checks.push("gb_free ignores null/invalid bounds and frees allocated buffers");
+
+  const digestSink = exports.gb_alloc(DISPLAY_LIST_PAYLOAD_BYTES);
+  check(digestSink !== 0, "gb_alloc provides a display-list output buffer");
+  check(
+    exports.gb_display_list_digest(0, DISPLAY_LIST_PAYLOAD_BYTES) === -1,
+    "gb_display_list_digest refuses a null output pointer",
+  );
+  check(
+    exports.gb_display_list_digest(digestSink, 0) === -1,
+    "gb_display_list_digest refuses zero capacity",
+  );
+  check(
+    exports.gb_display_list_digest(digestSink, MAX_DISPLAY_LIST_MESSAGE_BYTES + 1) === -1,
+    "gb_display_list_digest refuses capacity above MAX_DISPLAY_LIST_MESSAGE_BYTES",
+  );
+  check(
+    exports.gb_display_list_digest(digestSink, DISPLAY_LIST_PAYLOAD_BYTES - 1) ===
+      -DISPLAY_LIST_PAYLOAD_BYTES,
+    "gb_display_list_digest reports negative required capacity",
+  );
+  writeBytes(digestSink, new Uint8Array(DISPLAY_LIST_PAYLOAD_BYTES).fill(0xaa));
+  const digestWritten = exports.gb_display_list_digest(
+    digestSink,
+    DISPLAY_LIST_PAYLOAD_BYTES,
+  );
+  check(
+    digestWritten === DISPLAY_LIST_PAYLOAD_BYTES,
+    `gb_display_list_digest writes the expected ${DISPLAY_LIST_PAYLOAD_BYTES}-byte payload`,
+  );
+  const digestPayload = readBytes(digestSink, digestWritten);
+  check(
+    decode(digestPayload.subarray(0, 8)) === DISPLAY_LIST_MAGIC,
+    `display-list payload magic is ${DISPLAY_LIST_MAGIC}`,
+  );
+  const payloadView = new DataView(
+    digestPayload.buffer,
+    digestPayload.byteOffset,
+    digestPayload.byteLength,
+  );
+  check(
+    payloadView.getBigUint64(8, true) === DISPLAY_LIST_DIGEST,
+    "display-list payload digest matches pinned host parity fixture",
+  );
+  check(
+    payloadView.getUint32(16, true) === DISPLAY_LIST_COORDINATES.length,
+    "display-list payload coordinate count matches pinned host parity fixture",
+  );
+  const decodedCoordinates = [];
+  for (let index = 0; index < DISPLAY_LIST_COORDINATES.length; index += 1) {
+    decodedCoordinates.push(Number(payloadView.getBigInt64(20 + index * 8, true)));
+  }
+  check(
+    decodedCoordinates.length === DISPLAY_LIST_COORDINATES.length &&
+      decodedCoordinates.every((value, index) => value === DISPLAY_LIST_COORDINATES[index]),
+    "display-list payload normalized coordinates match pinned host parity fixture",
+  );
+  check(
+    fnv1a64(decodedCoordinates) === DISPLAY_LIST_DIGEST,
+    "display-list payload digest is FNV-1a 64 over the decoded coordinates",
+  );
+  writeBytes(digestSink, new Uint8Array(DISPLAY_LIST_PAYLOAD_BYTES).fill(0x55));
+  const digestRepeat = exports.gb_display_list_digest(
+    digestSink,
+    DISPLAY_LIST_PAYLOAD_BYTES,
+  );
+  check(
+    digestRepeat === digestWritten &&
+      readBytes(digestSink, digestRepeat).every(
+        (byte, index) => byte === digestPayload[index],
+      ),
+    "display-list payload is byte-for-byte deterministic across calls",
+  );
+  exports.gb_free(digestSink, DISPLAY_LIST_PAYLOAD_BYTES);
+
+  const requestBytes = encode(PARITY_REQUEST);
+  const expectedResponseBytes = encode(PARITY_RESPONSE);
+  const inputPtr = exports.gb_alloc(requestBytes.length);
+  const outputPtr = exports.gb_alloc(expectedResponseBytes.length);
+  check(
+    inputPtr !== 0 && outputPtr !== 0,
+    "gb_alloc provides bridge input and output buffers",
+  );
+  writeBytes(inputPtr, requestBytes);
+
+  check(
+    exports.gb_reset(0, requestBytes.length, 0, 0) === -1,
+    "gb_reset refuses a null text pointer with non-zero length",
+  );
+  const invalidPtr = exports.gb_alloc(2);
+  check(invalidPtr !== 0, "gb_alloc provides an invalid UTF-8 test buffer");
+  writeBytes(invalidPtr, Uint8Array.from([0xff, 0xfe]));
+  check(
+    exports.gb_reset(invalidPtr, 2, 0, 0) === -1,
+    "gb_reset refuses invalid UTF-8 document bytes",
+  );
+  exports.gb_free(invalidPtr, 2);
+  check(
+    exports.gb_reset(0, 0, 0, 0) === 0,
+    "gb_reset accepts an empty document",
+  );
+  const draftBytes = encode("Draft");
+  const draftPtr = exports.gb_alloc(draftBytes.length);
+  check(draftPtr !== 0, "gb_alloc provides the reset document buffer");
+  writeBytes(draftPtr, draftBytes);
+  check(
+    exports.gb_reset(draftPtr, draftBytes.length, 0, 0) === 0,
+    "gb_reset installs authoritative text and revision 0",
+  );
+
+  check(
+    exports.gb_process(0, requestBytes.length, outputPtr, expectedResponseBytes.length, 9, 0, 5, 0) === -1,
+    "gb_process refuses a null input pointer",
+  );
+  check(
+    exports.gb_process(inputPtr, requestBytes.length, 0, expectedResponseBytes.length, 9, 0, 5, 0) === -1,
+    "gb_process refuses a null output pointer",
+  );
+  check(
+    exports.gb_process(inputPtr, 0, outputPtr, expectedResponseBytes.length, 9, 0, 5, 0) === -1,
+    "gb_process refuses zero-length input",
+  );
+  check(
+    exports.gb_process(inputPtr, requestBytes.length, outputPtr, 0, 9, 0, 5, 0) === -1,
+    "gb_process refuses zero output capacity",
+  );
+  check(
+    exports.gb_process(inputPtr, requestBytes.length, outputPtr, expectedResponseBytes.length, 9, 5, 0, 0) === -1,
+    "gb_process refuses reversed selection bounds",
+  );
+  check(
+    exports.gb_process(inputPtr, requestBytes.length, outputPtr, 1, 9, 0, 5, 0) ===
+      -expectedResponseBytes.length,
+    "gb_process reports negative required capacity for a short output buffer",
+  );
+  check(
+    exports.gb_reset(draftPtr, draftBytes.length, 0, 0) === 0,
+    "gb_reset restores the initial state after a short-output refusal",
+  );
+  writeBytes(outputPtr, new Uint8Array(expectedResponseBytes.length).fill(0xaa));
+  const responseWritten = exports.gb_process(
+    inputPtr,
+    requestBytes.length,
+    outputPtr,
+    expectedResponseBytes.length,
+    9,
+    0,
+    5,
+    0,
+  );
+  check(
+    responseWritten === expectedResponseBytes.length,
+    "gb_process applies the encoded parity edit and writes the normalized response",
+  );
+  const responseBytes = readBytes(outputPtr, responseWritten);
+  const responseText = decode(responseBytes);
+  check(
+    responseText === PARITY_RESPONSE,
+    "gb_process normalized response matches the pinned host parity fixture",
+  );
+  check(
+    responseText.includes("outcome=applied:true") &&
+      responseText.includes("save=not-saved") &&
+      responseText.includes("rev=1") &&
+      responseText.includes("text=46696e616c"),
+    "gb_process normalized response preserves outcome/save/revision/text invariants",
+  );
+
+  // Start from the same reset state again and prove bit-for-bit determinism.
+  check(
+    exports.gb_reset(draftPtr, draftBytes.length, 0, 0) === 0,
+    "gb_reset restores the same initial state for determinism",
+  );
+  writeBytes(outputPtr, new Uint8Array(expectedResponseBytes.length).fill(0x55));
+  const repeatedWritten = exports.gb_process(
+    inputPtr,
+    requestBytes.length,
+    outputPtr,
+    expectedResponseBytes.length,
+    9,
+    0,
+    5,
+    0,
+  );
+  check(
+    repeatedWritten === responseWritten &&
+      readBytes(outputPtr, repeatedWritten).every(
+        (byte, index) => byte === responseBytes[index],
+      ),
+    "gb_process response is byte-for-byte deterministic after reset",
+  );
+
+  const invalidRequestBytes = encode(INVALID_RANGE_REQUEST);
+  const invalidInputPtr = exports.gb_alloc(invalidRequestBytes.length);
+  const invalidOutputPtr = exports.gb_alloc(256);
+  check(
+    invalidInputPtr !== 0 && invalidOutputPtr !== 0,
+    "gb_alloc provides buffers for the untrusted byte-range refusal proof",
+  );
+  check(
+    exports.gb_reset(draftPtr, draftBytes.length, 0, 0) === 0,
+    "gb_reset restores Draft before the untrusted byte-range check",
+  );
+  writeBytes(invalidInputPtr, invalidRequestBytes);
+  const invalidWritten = exports.gb_process(
+    invalidInputPtr,
+    invalidRequestBytes.length,
+    invalidOutputPtr,
+    256,
+    9,
+    0,
+    5,
+    0,
+  );
+  const invalidResponse = decode(readBytes(invalidOutputPtr, invalidWritten));
+  check(
+    invalidWritten > 0 && invalidResponse === INVALID_RANGE_RESPONSE,
+    "gb_process refuses an out-of-bounds byte range without mutating text or revision",
+  );
+  check(
+    invalidResponse.includes("outcome=rejected:invalid-text-range") &&
+      invalidResponse.includes("save=not-saved") &&
+      invalidResponse.includes("rev=0") &&
+      invalidResponse.includes("text=4472616674"),
+    "untrusted byte-range refusal preserves not-saved/source-text invariants",
+  );
+  exports.gb_free(invalidInputPtr, invalidRequestBytes.length);
+  exports.gb_free(invalidOutputPtr, 256);
+  exports.gb_free(draftPtr, draftBytes.length);
+  exports.gb_free(inputPtr, requestBytes.length);
+  exports.gb_free(outputPtr, expectedResponseBytes.length);
+
+  console.log(`wasm-runtime-smoke: OK (${checks.length} checks)`);
+  for (const message of checks) console.log(`  [PASS] ${message}`);
+}
+
+main().catch((error) => {
+  console.error(`wasm-runtime-smoke: FAIL: ${error instanceof Error ? error.message : String(error)}`);
+  process.exitCode = 1;
+});

@@ -181,6 +181,13 @@ fn deck(bodies: &[&str], notes: &[Option<&str>], with_notes_master: bool) -> Vec
                 notes_xml(&paragraphs, true),
             ));
             entries.push((
+                format!("ppt/notesSlides/_rels/notesSlide{number}.xml.rels"),
+                format!(
+                    "<Relationships xmlns=\"http://schemas.openxmlformats.org/package/2006/relationships\">\
+                     <Relationship Id=\"rId1\" Type=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships/slide\" Target=\"../slides/slide{number}.xml\"/></Relationships>"
+                ),
+            ));
+            entries.push((
                 format!("ppt/slides/_rels/slide{number}.xml.rels"),
                 format!(
                     "<Relationships xmlns=\"http://schemas.openxmlformats.org/package/2006/relationships\">\
@@ -218,6 +225,63 @@ pub(super) fn has_part(bytes: &[u8], name: &str) -> bool {
     found
 }
 
+/// Rebuilds a package with one text part replaced. Used only by focused tests.
+pub(super) fn rewrite_part(bytes: &[u8], target: &str, update: impl FnOnce(&str) -> String) -> Vec<u8> {
+    let mut archive = ZipArchive::new(Cursor::new(bytes.to_vec())).expect("zip");
+    let mut update = Some(update);
+    let mut entries = Vec::new();
+    for index in 0..archive.len() {
+        let mut file = archive.by_index(index).expect("entry");
+        let name = file.name().map(std::borrow::Cow::into_owned).unwrap_or_default();
+        let mut content = String::new();
+        file.read_to_string(&mut content).expect("read");
+        if name == target {
+            if let Some(update) = update.take() {
+                content = update(&content);
+            }
+        }
+        entries.push((name, content));
+    }
+    package(&entries)
+}
+
+/// Rebuilds a package without one part. Used only by focused tests.
+pub(super) fn remove_part(bytes: &[u8], target: &str) -> Vec<u8> {
+    let mut archive = ZipArchive::new(Cursor::new(bytes.to_vec())).expect("zip");
+    let mut entries = Vec::new();
+    for index in 0..archive.len() {
+        let mut file = archive.by_index(index).expect("entry");
+        let name = file.name().map(std::borrow::Cow::into_owned).unwrap_or_default();
+        if name == target {
+            continue;
+        }
+        let mut content = String::new();
+        file.read_to_string(&mut content).expect("read");
+        entries.push((name, content));
+    }
+    package(&entries)
+}
+
+/// Rebuilds a package with one text part added. Used only by focused tests.
+pub(super) fn add_part(bytes: &[u8], target: &str, content: &str) -> Vec<u8> {
+    let mut archive = ZipArchive::new(Cursor::new(bytes.to_vec())).expect("zip");
+    let mut entries = Vec::new();
+    for index in 0..archive.len() {
+        let mut file = archive.by_index(index).expect("entry");
+        let name = file.name().map(std::borrow::Cow::into_owned).unwrap_or_default();
+        let mut existing = String::new();
+        file.read_to_string(&mut existing).expect("read");
+        if name == target {
+            existing = content.to_string();
+        }
+        entries.push((name, existing));
+    }
+    if !entries.iter().any(|(name, _)| name == target) {
+        entries.push((target.to_string(), content.to_string()));
+    }
+    package(&entries)
+}
+
 /// The entry's compressed bytes, exactly as the package stores them.
 pub(super) fn raw_entry(bytes: &[u8], name: &str) -> Vec<u8> {
     let mut archive = ZipArchive::new(Cursor::new(bytes.to_vec())).expect("zip");
@@ -247,6 +311,7 @@ pub(super) fn styled_shape(
 ) -> ModelShape {
     ModelShape {
         paragraphs: paragraphs.iter().map(|text| text.to_string()).collect(),
+        run_selection: None,
         rect: GeometryPx {
             x: rect.0,
             y: rect.1,
@@ -284,11 +349,13 @@ pub(super) fn model_with(shapes: Vec<ModelShape>, notes: &[&str]) -> ModelSlide 
         pictures: 0,
         picture_frames: Vec::new(),
         picture_rotations: Vec::new(),
+        picture_signatures: Vec::new(),
         charts: 0,
         chart_rotations: Vec::new(),
         chart_data: Vec::new(),
         table_rotations: Vec::new(),
         other: Vec::new(),
+        other_signatures: Vec::new(),
         notes: notes.iter().map(|line| line.to_string()).collect(),
         part_xml: slide_xml(&body),
         needs_media: false,

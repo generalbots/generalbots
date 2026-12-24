@@ -9,6 +9,8 @@ pub mod layouts;
 pub mod ooxml;
 pub mod pptx;
 pub mod routes;
+pub mod slide_scene_adapter;
+pub mod slide_scene_compare;
 pub mod storage;
 pub mod types;
 pub mod ui;
@@ -22,12 +24,16 @@ use botlib::db_pool::DbPool;
 
 pub type GetDefaultBotFn =
     Arc<dyn Fn(&mut diesel::PgConnection) -> (uuid::Uuid, String) + Send + Sync>;
+/// Save-back public-link revocation hook; `None` uses the DB-backed Drive
+/// revoker so links cannot survive an overwritten source object.
+pub type RevokeLinksFn = Arc<dyn Fn(&str, &str) -> Result<(), String> + Send + Sync>;
 
 pub struct SlidesState<D: DriveOps> {
     pub drive: Option<D>,
     pub conn: Arc<DbPool>,
     pub bucket_name: String,
     pub get_default_bot: GetDefaultBotFn,
+    pub revoke_links: Option<RevokeLinksFn>,
 }
 
 #[cfg(test)]

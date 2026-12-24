@@ -339,8 +339,8 @@ fn rendered_tables_skip_merged_continuation_cells() {
         },
     )];
     let html = render_slide_scene(&slide);
-    assert_eq!(html.matches("<th").count(), 1);
-    assert_eq!(html.matches("<td").count(), 2);
+    assert_eq!(html.matches("<th").count(), 2);
+    assert_eq!(html.matches("<td").count(), 1);
     assert!(html.contains("rowspan=\"2\""));
     assert!(!html.contains("stale"));
 }

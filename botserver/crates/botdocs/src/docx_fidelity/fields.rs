@@ -2,9 +2,16 @@
 //! Instructions such as REF, PAGEREF and IF stay opaque and are never executed.
 
 use crate::docx_fidelity::anchors::StoryLocation;
-use crate::docx_fidelity::rich::CharStyle;
 use crate::math_omml_scan::{next_tag, tag_attr, Tag};
 use crate::storage_core::decode_html_entities;
+
+#[path = "fields_toggle.rs"]
+mod fields_toggle;
+pub use fields_toggle::ToggleState;
+pub(crate) use fields_toggle::{
+    parse_rpr_properties, rpr_has_unsupported_revision, rpr_toggle_state, toggle_on,
+    validate_rpr_toggles,
+};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum FieldKind {
@@ -92,39 +99,6 @@ fn qualified(body: &str) -> &str {
         .unwrap_or("")
 }
 
-pub(crate) fn toggle_on(tag_body: &str) -> bool {
-    match tag_attr(tag_body, "w:val") {
-        Some(value) => !matches!(
-            value.trim().to_ascii_lowercase().as_str(),
-            "0" | "false" | "off" | "none"
-        ),
-        None => true,
-    }
-}
-
-pub(crate) fn parse_rpr_properties(rpr: &str) -> (CharStyle, bool) {
-    let mut style = CharStyle::default();
-    let mut hidden = false;
-    let mut pos = 0usize;
-    while let Some(tag) = next_tag(rpr, pos) {
-        pos = tag.end;
-        if tag.closing {
-            continue;
-        }
-        let name = qualified(tag.body);
-        if name == "w:rPr" {
-            continue;
-        }
-        match name {
-            "w:b" => style.bold = toggle_on(tag.body),
-            "w:i" => style.italic = toggle_on(tag.body),
-            "w:u" => style.underline = toggle_on(tag.body),
-            "w:vanish" | "w:webHidden" | "w:specVanish" => hidden |= toggle_on(tag.body),
-            _ => {}
-        }
-    }
-    (style, hidden)
-}
 
 /// Complex field nesting depth at the start of `xml[..until]`, including fields
 /// whose `begin` lives in an earlier paragraph (TOC fields).

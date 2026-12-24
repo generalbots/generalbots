@@ -83,10 +83,19 @@ pub(crate) fn run_ownership_scope(api: &VibeApiInner, run: &VibeRun) -> Option<R
     })
 }
 
+/// Fallback when the bot row backing a run is gone or unavailable. The run
+/// still carries the verified acting user stamped at creation, so only that
+/// same user may read it; no other user gains access without bot scope.
+pub(crate) fn orphan_run_owned_by(run_user_id: Uuid, caller_user_id: Uuid) -> bool {
+    run_user_id == caller_user_id
+}
+
 /// Loads a run by id only when it belongs to the verified caller. Covers live
 /// state, the in-memory map and the persisted store (runs survive restarts);
-/// a missing row, a missing bot scope or a foreign owner all become `None`,
-/// which handlers translate into the same 404.
+/// a foreign owner becomes `None`, which handlers translate into the same
+/// 404. A run whose bot scope cannot be resolved is still readable by its
+/// recorded creator so a newly created run is never listed and immediately
+/// 404 while its bot row is missing.
 pub(crate) async fn load_owned_run(
     api: &VibeApiInner,
     run_id: Uuid,
@@ -104,7 +113,9 @@ pub(crate) async fn load_owned_run(
         }
     };
     let candidate = candidate.or_else(|| api.runs_store.get_run(run_id))?;
-    let scope = run_ownership_scope(api, &candidate)?;
+    let Some(scope) = run_ownership_scope(api, &candidate) else {
+        return orphan_run_owned_by(candidate.user_id, caller.user_id).then_some(candidate);
+    };
     if run_owned_by(&scope, caller) {
         Some(candidate)
     } else {
@@ -161,5 +172,12 @@ mod tests {
     fn an_asserting_caller_cannot_read_an_unscoped_legacy_run() {
         assert!(!run_owned_by(&scope(1, 0, 0), &scope(1, 10, 20)));
         assert!(!run_owned_by(&scope(1, 10, 0), &scope(1, 10, 20)));
+    }
+
+    #[test]
+    fn orphan_run_without_bot_scope_is_readable_only_by_its_creator() {
+        let owner = Uuid::from_u128(1);
+        assert!(orphan_run_owned_by(owner, owner));
+        assert!(!orphan_run_owned_by(owner, Uuid::from_u128(2)));
     }
 }

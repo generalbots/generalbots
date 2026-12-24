@@ -111,11 +111,15 @@ pub fn plan_slide(
     // #4260 — a structural edit must not silently detach timing references or
     // split paragraph ranges. Text rewrites inside the same paragraphs are safe.
     for removed in &shapes.structure.removed {
-        if let Some(id) = source.shapes.get(*removed).and_then(|shape| shape.id) {
+        let shape_index = removed.shape;
+        let id = removed
+            .shape_id
+            .or_else(|| source.shapes.get(shape_index).and_then(|shape| shape.id));
+        if let Some(id) = id {
             if source.timing.dependency_summary(id).referenced {
                 report.warn(PptxPatchWarning::AnimationDependencyUnsupported {
                     slide: index,
-                    shape: *removed,
+                    shape: shape_index,
                 });
                 return None;
             }
@@ -143,20 +147,29 @@ pub fn plan_slide(
             }
         }
     }
-    let mut edits = SlideEdits::default();
     let slide_patch = SlidePatch {
         part: source.part.clone(),
         shapes: shapes.patches,
         tables: tables.patches,
     };
-    if !slide_patch.is_empty() {
-        edits.patches.push(slide_patch);
-    }
     let structure = SlideStructure {
         part: source.part.clone(),
         shapes: shapes.structure,
         tables: tables.grids,
     };
+    if (!slide_patch.is_empty() || !structure.is_empty()) {
+        if let Some(issue) = &source.timing.shape_identity_issue {
+            report.warn(PptxPatchWarning::ShapeIdentityAmbiguous {
+                slide: index,
+                shape: issue.warning_shape(),
+            });
+            return None;
+        }
+    }
+    let mut edits = SlideEdits::default();
+    if !slide_patch.is_empty() {
+        edits.patches.push(slide_patch);
+    }
     if !structure.is_empty() {
         edits.structure = Some(structure);
     }
@@ -218,6 +231,13 @@ fn plan_notes_edit(
                 report.preserved = report.preserved.saturating_add(notes.paragraphs.len());
                 return Some(None);
             }
+            if let Some(reason) = &notes.invalid {
+                report.warn(PptxPatchWarning::NotesTargetInvalid {
+                    slide: index,
+                    reason: reason.clone(),
+                });
+                return None;
+            }
             let plan = plan_notes(&notes.body, &model_notes);
             if plan.structure_mismatch {
                 report.warn(PptxPatchWarning::NotesStructureChanged { slide: index });
@@ -225,6 +245,20 @@ fn plan_notes_edit(
             }
             if let Some(paragraph) = plan.unanchored {
                 report.warn(PptxPatchWarning::NotesUnanchored {
+                    part: notes.part.clone(),
+                    paragraph,
+                });
+                return None;
+            }
+            if let Some(paragraph) = plan.field_unsupported {
+                report.warn(PptxPatchWarning::ParagraphFieldUnsupported {
+                    part: notes.part.clone(),
+                    paragraph,
+                });
+                return None;
+            }
+            if let Some(paragraph) = plan.run_formatting_unsupported {
+                report.warn(PptxPatchWarning::RunFormattingUnsupported {
                     part: notes.part.clone(),
                     paragraph,
                 });

@@ -257,6 +257,34 @@ pub async fn create_recruitment(headers: HeaderMap, Json(item): Json<serde_json:
     Ok(Json(serde_json::json!({"item": {"id": id, "position": position, "department": department, "status": "open", "visibility": "internal", "candidates": 0, "opened_at": now}})))
 }
 
+pub async fn list_review_cycles(headers: HeaderMap) -> Result<Json<serde_json::Value>, (StatusCode, String)> {
+    ensure_schema_sync()?;
+    let branch = resolve_branch(&headers);
+    let pool = db::pool()?;
+    let mut conn = pool.get().map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, format!("Pool error: {e}")))?;
+    #[derive(diesel::QueryableByName)]
+    struct Cycle {
+        #[diesel(sql_type = diesel::sql_types::Uuid)] id: Uuid,
+        #[diesel(sql_type = diesel::sql_types::Text)] name: String,
+        #[diesel(sql_type = diesel::sql_types::Date)] start_date: chrono::NaiveDate,
+        #[diesel(sql_type = diesel::sql_types::Date)] end_date: chrono::NaiveDate,
+        #[diesel(sql_type = diesel::sql_types::Text)] status: String,
+        #[diesel(sql_type = diesel::sql_types::BigInt)] completed: i64,
+        #[diesel(sql_type = diesel::sql_types::BigInt)] total: i64,
+    }
+    let cycles: Vec<Cycle> = diesel::sql_query(
+        "SELECT id, name, start_date, end_date, status, completed, total
+         FROM hr_review_cycles WHERE branch_id = $1 ORDER BY start_date DESC LIMIT 200",
+    ).bind::<diesel::sql_types::Uuid, _>(branch)
+    .load(&mut conn).map_err(db::map_diesel_err)?;
+    let items: Vec<serde_json::Value> = cycles.into_iter().map(|c| serde_json::json!({
+        "id": c.id, "name": c.name,
+        "start_date": c.start_date.to_string(), "end_date": c.end_date.to_string(),
+        "status": c.status, "completed": c.completed, "total": c.total,
+    })).collect();
+    Ok(Json(serde_json::json!({"items": items})))
+}
+
 pub async fn start_review_cycle(headers: HeaderMap, Json(item): Json<serde_json::Value>) -> Result<Json<serde_json::Value>, (StatusCode, String)> {
     ensure_schema_sync()?;
     let branch = resolve_branch(&headers);

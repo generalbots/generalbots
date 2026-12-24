@@ -3,8 +3,6 @@
 //! unavailable and unadvertised, never faked with XML or by overwriting the
 //! source plan, until a Microsoft Project desktop round trip is proven.
 
-use std::collections::BTreeSet;
-
 use serde::Serialize;
 use serde_json::{json, Value};
 use uuid::Uuid;
@@ -12,6 +10,10 @@ use uuid::Uuid;
 use super::mpp_host::*;
 use super::mpp_roundtrip::version_results_json;
 use crate::types::*;
+
+#[path = "mpp_preflight.rs"]
+mod mpp_preflight;
+pub use mpp_preflight::mpp_save_preflight;
 
 /// Flipped only by a writer build with a recorded desktop round trip.
 pub const MPP_NATIVE_WRITE_VERIFIED: bool = false;
@@ -112,12 +114,31 @@ fn save_actions(project_id: Uuid) -> Vec<MppSaveAction> {
     ]
 }
 
+/// P08 — capability-driven wording for Project agent replies and export actions.
+/// Never claim an edited `.mpp` was saved while native write is unverified.
+pub fn export_action_wording_for(native_write_verified: bool) -> &'static str {
+    if native_write_verified {
+        "The editable internal project plan is saved in Project. Native Microsoft Project (.mpp) write is verified for this build; save a .mpp copy through the verified writer. Export a Project XML (.xml) copy or a regenerated Project XML copy when needed."
+    } else {
+        "The editable internal project plan is saved in Project. Native Microsoft Project (.mpp) write is disabled in this build, so no edited .mpp file was saved. Export a Project XML (.xml) copy; use the byte-preserving XML copy when available, otherwise export a regenerated Project XML copy."
+    }
+}
+
+/// Current-build wording derived from the verified native-writer capability.
+pub fn export_action_wording() -> String {
+    export_action_wording_for(
+        MPP_NATIVE_WRITE_VERIFIED && !MPP_SUPPORTED_WRITE_VERSIONS.is_empty(),
+    )
+    .to_string()
+}
+
 /// Capability manifest exposed to the UI and API clients. Read, native write
 /// and Project XML are separate entries, each tied to the tested build.
 pub fn capabilities_json() -> Value {
     let build = env!("CARGO_PKG_VERSION");
     json!({
         "build": build,
+        "agent_wording": export_action_wording(),
         "import": {
             "mpp": {
                 "format": "mpp",
@@ -178,6 +199,64 @@ pub fn capabilities_json() -> Value {
                 "content_type": "application/json; charset=utf-8",
                 "extension": "json",
                 "tested_build": build
+            },
+            "original": {
+                "format": "original",
+                "read": true,
+                "write": false,
+                "write_verified": false,
+                "download": true,
+                "supported": true,
+                "retained_source_required": true,
+                "available": "when_retained",
+                "route": "/api/projects/{project_id}/export?format=original",
+                "info_route": "/api/projects/{project_id}/export?format=original-info",
+                "tested_build": build,
+                "note": "format=original returns the exact retained uploaded source bytes with its original filename and disposition only when source retention is available for the project. It never writes or relabels an edited MPP; use format=xml for the regenerated editable Project XML copy."
+            },
+            "preserved": {
+                "format": "preserved",
+                "read": true,
+                "write": false,
+                "byte_preserving": true,
+                "available": "when_preserved_candidate_matches_revision",
+                "source_retention_required": true,
+                "requires_byte_preserving_edit": true,
+                "route": "/api/projects/{project_id}/export?format=preserved",
+                "regenerated_fallback_format": "xml",
+                "tested_build": build,
+                "note": "format=preserved returns the retained Project XML candidate after byte-preserving single-task rename patches, only when it matches the current project revision. MPP/CSV/JSON sources and stale or corrupt candidates are refused; format=xml remains the explicitly regenerated fallback."
+            }
+        },
+        "source_retention": {
+            "retained_on_import": true,
+            "retained_on_revision_apply": true,
+            "bound_to": ["project_id", "organization_id", "revision"],
+            "integrity": "byte_length_and_fnv1a_checksum",
+            "download_format": "original",
+            "requires_project_access": true,
+            "byte_preserving_task_rename": {
+                "route": "/api/projects/{project_id}/tasks/{task_id}/rename-xml",
+                "method": "PUT",
+                "requires": [
+                    "retained_ms_project_xml_source",
+                    "matching_project_revision",
+                    "task_source_uid",
+                    "single_matching_task_name_span"
+                ],
+                "preserves": "all_source_bytes_except_single_task_name_span",
+                "refuses": [
+                    "mpp_or_non_xml",
+                    "missing_source",
+                    "stale_source",
+                    "missing_task_source_uid",
+                    "ambiguous_task_uid",
+                    "ambiguous_name_node",
+                    "current_name_mismatch",
+                    "malformed_source_xml"
+                ],
+                "preserved_download_format": "preserved",
+                "regenerated_fallback_format": "xml"
             }
         },
         "writer": {
@@ -197,184 +276,6 @@ pub fn capabilities_json() -> Value {
             "note": "The old format=mpp XML fallback is removed; use format=xml or the versioned mpp-legacy-xml transition alias."
         }
     })
-}
-
-fn task_link(task_id: Uuid) -> String {
-    format!("#task-{task_id}")
-}
-
-fn push_field(
-    fields: &mut Vec<MppUnsupportedField>,
-    field: &str,
-    scope: &str,
-    affected_count: usize,
-    task_ids: Vec<Uuid>,
-) {
-    if affected_count == 0 {
-        return;
-    }
-    let task_links = task_ids.iter().map(|id| task_link(*id)).collect();
-    fields.push(MppUnsupportedField {
-        field: field.to_string(),
-        scope: scope.to_string(),
-        affected_count,
-        task_ids,
-        task_links,
-    });
-}
-
-/// Inspect what a native save would drop and show affected counts with task
-/// links before any write. Save a copy is the default and the source bytes are
-/// never touched when writing is unavailable, cancelled or refused.
-pub fn mpp_save_preflight(
-    project: &Project,
-    tasks: &[ProjectTask],
-    resources: &[Resource],
-    source_bytes_present: bool,
-) -> MppSavePreflight {
-    let mut fields = Vec::new();
-
-    if project.status_date.is_some() {
-        push_field(&mut fields, "status_date", "project", 1, Vec::new());
-    }
-    push_field(
-        &mut fields,
-        "baselines",
-        "project",
-        project.baselines.len(),
-        Vec::new(),
-    );
-    let mut exception_dates: BTreeSet<chrono::NaiveDate> =
-        project.settings.holidays.iter().copied().collect();
-    for exception in &project.settings.calendar_exceptions {
-        exception_dates.insert(exception.date);
-    }
-    for calendar in &project.settings.calendars {
-        for exception in &calendar.exceptions {
-            exception_dates.insert(exception.date);
-        }
-    }
-    push_field(
-        &mut fields,
-        "calendar_exceptions",
-        "project",
-        exception_dates.len(),
-        Vec::new(),
-    );
-    if !project.settings.working_windows.is_empty() {
-        push_field(
-            &mut fields,
-            "working_windows",
-            "project",
-            project.settings.working_windows.len(),
-            Vec::new(),
-        );
-    }
-    if !project.settings.calendars.is_empty() {
-        push_field(
-            &mut fields,
-            "calendars",
-            "project",
-            project.settings.calendars.len(),
-            Vec::new(),
-        );
-    }
-
-    let collect = |predicate: &dyn Fn(&ProjectTask) -> bool| -> Vec<Uuid> {
-        tasks
-            .iter()
-            .filter(|task| predicate(task))
-            .map(|task| task.id)
-            .collect()
-    };
-    let actual_ids = collect(&|task| {
-        task.actual_start.is_some() || task.actual_finish.is_some()
-    });
-    push_field(
-        &mut fields,
-        "actual_dates",
-        "task",
-        actual_ids.len(),
-        actual_ids,
-    );
-    let remaining_ids = collect(&|task| {
-        task.remaining_duration_days.is_some()
-            || task.remaining_work_hours.is_some()
-            || task.physical_percent_complete.is_some()
-            || task.percent_work_complete.is_some()
-    });
-    push_field(
-        &mut fields,
-        "remaining_work",
-        "task",
-        remaining_ids.len(),
-        remaining_ids,
-    );
-    let actual_work_ids = collect(&|task| !task.actual_work.is_empty());
-    push_field(
-        &mut fields,
-        "actual_work",
-        "task",
-        actual_work_ids.len(),
-        actual_work_ids,
-    );
-    let cost_ids = collect(&|task| task.fixed_cost.is_some());
-    push_field(&mut fields, "fixed_cost", "task", cost_ids.len(), cost_ids);
-    let manual_ids = collect(&|task| {
-        task.is_manual.is_some()
-            || task.meta.task_mode.is_some()
-            || task.meta.constraint_type.is_some()
-            || task.meta.constraint_date.is_some()
-            || task.meta.deadline.is_some()
-    });
-    push_field(
-        &mut fields,
-        "task_mode",
-        "task",
-        manual_ids.len(),
-        manual_ids,
-    );
-    let constraint_ids = collect(&|task| {
-        matches!(
-            task.meta.constraint_type,
-            Some(value) if value != TaskConstraintType::AsSoonAsPossible
-        ) || task.meta.constraint_date.is_some()
-            || task.meta.deadline.is_some()
-    });
-    push_field(
-        &mut fields,
-        "task_constraints",
-        "task",
-        constraint_ids.len(),
-        constraint_ids,
-    );
-
-    let resource_calendars = resources
-        .iter()
-        .filter(|resource| resource.calendar_id.is_some())
-        .count();
-    push_field(
-        &mut fields,
-        "resource_calendars",
-        "resource",
-        resource_calendars,
-        Vec::new(),
-    );
-
-    let affected_total = fields.iter().map(|field| field.affected_count).sum();
-    let native_write_available = MPP_NATIVE_WRITE_VERIFIED;
-    let fidelity_established = native_write_available && fields.is_empty();
-    MppSavePreflight {
-        save_mode: "save_copy".to_string(),
-        native_write_available,
-        fidelity_established,
-        destructive_overwrite_allowed: fidelity_established,
-        source_bytes_preserved: true,
-        source_present: source_bytes_present,
-        unsupported_fields: fields,
-        affected_total,
-        actions: save_actions(project.id),
-    }
 }
 
 /// Refuse a destructive overwrite whenever native fidelity is not proven.

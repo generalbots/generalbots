@@ -57,7 +57,11 @@ fn round_trip_verification_seam_and_version_results_are_wired() {
     let mpp = read("botserver/crates/botproject/src/export/mpp.rs");
     let export = read("botserver/crates/botproject/src/export.rs");
     let roundtrip = read("botserver/crates/botproject/src/export/mpp_roundtrip.rs");
-    let handler = read("botserver/crates/botproject/src/handlers/export_project.rs");
+    let handler = format!(
+        "{}\n{}",
+        read("botserver/crates/botproject/src/handlers/export_project.rs"),
+        read("botserver/crates/botproject/src/handlers/export_project_mpp.rs")
+    );
 
     assert!(export.contains("pub mod mpp_roundtrip;"));
     assert!(export.contains("pub use mpp_roundtrip::*;"));
@@ -76,8 +80,12 @@ fn round_trip_verification_seam_and_version_results_are_wired() {
 #[test]
 fn native_mpp_save_requires_save_copy_preflight_and_rejects_fake_outputs() {
     let mpp = read("botserver/crates/botproject/src/export/mpp.rs");
-    let handler = read("botserver/crates/botproject/src/handlers/export_project.rs");
     let query = read("botserver/crates/botproject/src/handlers/mod.rs");
+    let handler = format!(
+        "{}\n{}",
+        read("botserver/crates/botproject/src/handlers/export_project.rs"),
+        read("botserver/crates/botproject/src/handlers/export_project_mpp.rs")
+    );
 
     assert!(query.contains("pub save_mode: Option<String>"));
     assert!(query.contains("pub source_present: Option<bool>"));

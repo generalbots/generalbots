@@ -38,6 +38,7 @@ pub(super) type Maps = (
     HashMap<Uuid, ProjectTask>,
     HashMap<Uuid, Resource>,
     HashMap<Uuid, ResourceAssignment>,
+    HashMap<Uuid, RetainedProjectSource>,
 );
 
 impl ProjectService {
@@ -46,7 +47,7 @@ impl ProjectService {
         org_id: Uuid,
         revision: u64,
     ) -> OrgSnapshot {
-        let (projects, tasks, resources, assignments) = maps;
+        let (projects, tasks, resources, assignments, retained_sources) = maps;
         let project_ids: HashSet<Uuid> = projects
             .values()
             .filter(|project| project.organization_id == org_id)
@@ -75,6 +76,13 @@ impl ProjectService {
         snap.assignments = assignments
             .values()
             .filter(|assignment| task_ids.contains(&assignment.task_id))
+            .cloned()
+            .collect();
+        snap.retained_sources = retained_sources
+            .values()
+            .filter(|source| {
+                source.organization_id == org_id && project_ids.contains(&source.project_id)
+            })
             .cloned()
             .collect();
         snap
@@ -122,6 +130,7 @@ impl ProjectService {
         *self.tasks.write().await = staged.1;
         *self.resources.write().await = staged.2;
         *self.assignments.write().await = staged.3;
+        *self.retained_sources.write().await = staged.4;
     }
 
     /// Stage a mutation on cloned maps, write only the affected organization's
@@ -156,7 +165,8 @@ impl ProjectService {
             let tasks = self.tasks.read().await.clone();
             let resources = self.resources.read().await.clone();
             let assignments = self.assignments.read().await.clone();
-            (projects, tasks, resources, assignments)
+            let retained_sources = self.retained_sources.read().await.clone();
+            (projects, tasks, resources, assignments, retained_sources)
         };
         let pre_org = staged.0.get(&project_id).map(|project| project.organization_id);
         if let Some(expected) = expected_revision {
@@ -252,6 +262,13 @@ impl ProjectService {
             });
             for assignment in snapshot.assignments {
                 assignments.insert(assignment.id, assignment);
+            }
+        }
+        {
+            let mut retained = self.retained_sources.write().await;
+            retained.retain(|project_id, _| !stale_project_ids.contains(project_id));
+            for source in snapshot.retained_sources {
+                retained.insert(source.project_id, source);
             }
         }
         let mut revisions = self.org_revisions.write().await;
@@ -389,6 +406,7 @@ impl ProjectService {
             maps.1.retain(|_, task| task.project_id != project_id);
             maps.2.retain(|_, resource| resource.project_id != project_id);
             maps.3.retain(|_, assignment| !task_ids.contains(&assignment.task_id));
+            maps.4.remove(&project_id);
             Ok((maps.0.remove(&project_id).is_some(), true))
         })
         .await
@@ -406,6 +424,16 @@ impl ProjectService {
         self.import_data_durable_checked(result, None).await
     }
 
+    /// P01 — durable import with optional retained original source bytes.
+    pub async fn import_data_durable_with_source(
+        &self,
+        result: ImportResult,
+        retained_source: Option<RetainedSourceInput>,
+    ) -> Result<ImportResult, ProjectStoreError> {
+        self.import_data_durable_checked_with_source(result, None, retained_source)
+            .await
+    }
+
     /// Same durable import with an optional project revision check for
     /// replacing an existing active project. Idempotent replay is checked
     /// before the revision so a lost response can be retried with the same key.
@@ -414,16 +442,36 @@ impl ProjectService {
         result: ImportResult,
         expected_revision: Option<u64>,
     ) -> Result<ImportResult, ProjectStoreError> {
+        self.import_data_durable_checked_with_source(result, expected_revision, None)
+            .await
+    }
+
+    /// P01 — same durable import, atomically storing exact uploaded source
+    /// bytes together with the project snapshot when provided.
+    pub async fn import_data_durable_checked_with_source(
+        &self,
+        result: ImportResult,
+        expected_revision: Option<u64>,
+        retained_source: Option<RetainedSourceInput>,
+    ) -> Result<ImportResult, ProjectStoreError> {
         let project_id = result.project.id;
         let org_id = result.project.organization_id;
+        crate::resource_units::validate_resource_units(
+            &result.project,
+            &result.resources,
+            &result.assignments,
+        )
+        .map_err(|error| ProjectStoreError::InvalidResourceUnits(error.to_string()))?;
         let import_key = result.project.settings.import_key.clone();
+        let has_retained_source = retained_source.is_some();
         let _gate = self.commit_gate.lock().await;
         let mut maps: Maps = {
             let projects = self.projects.read().await.clone();
             let tasks = self.tasks.read().await.clone();
             let resources = self.resources.read().await.clone();
             let assignments = self.assignments.read().await.clone();
-            (projects, tasks, resources, assignments)
+            let retained_sources = self.retained_sources.read().await.clone();
+            (projects, tasks, resources, assignments, retained_sources)
         };
         if let Some(key) = import_key.as_deref() {
             if let Some(existing) = maps
@@ -498,6 +546,9 @@ impl ProjectService {
         maps.2.retain(|_, resource| resource.project_id != project_id);
         maps.3
             .retain(|_, assignment| !old_task_ids.contains(&assignment.task_id));
+        if !has_retained_source && previous_revision > 0 {
+            maps.4.remove(&project_id);
+        }
         let mut staged_result = result;
         staged_result.project.revision = if previous_revision == 0 {
             1
@@ -514,6 +565,17 @@ impl ProjectService {
         }
         for assignment in &staged_result.assignments {
             maps.3.insert(assignment.id, assignment.clone());
+        }
+        if let Some(source) = retained_source {
+            maps.4.insert(
+                project_id,
+                RetainedProjectSource::from_input(
+                    project_id,
+                    org_id,
+                    staged_result.project.revision,
+                    source,
+                ),
+            );
         }
         self.persist_staged_org(&maps, org_id).await?;
         self.publish_staged(maps).await;
@@ -552,6 +614,135 @@ impl ProjectService {
             maps.1.insert(task_id, task);
             Self::bump_project(maps, project_id);
             Ok((maps.1.get(&task_id).cloned(), true))
+        })
+        .await
+    }
+
+    /// P03 — rename one task by patching exactly one `Task/Name` span in the
+    /// retained Project XML candidate, updating the task, project revision and
+    /// retained candidate atomically. MPP/non-XML, missing/stale/corrupt
+    /// sources, missing task UIDs and ambiguous/mismatching XML nodes refuse.
+    pub async fn rename_task_preserving_xml_durable(
+        &self,
+        project_id: Uuid,
+        task_id: Uuid,
+        new_name: String,
+        expected_revision: Option<u64>,
+    ) -> Result<TaskXmlRenameResult, ProjectStoreError> {
+        if new_name.trim().is_empty() {
+            return Err(ProjectStoreError::TaskXmlRename(
+                TaskXmlRenameRefusal::EmptyName,
+            ));
+        }
+        self.commit_staged(project_id, expected_revision, move |maps| {
+            let Some(project) = maps.0.get(&project_id).cloned() else {
+                return Err(ProjectStoreError::NotFound);
+            };
+            let Some(task) = maps.1.get(&task_id).cloned() else {
+                return Err(ProjectStoreError::NotFound);
+            };
+            if task.project_id != project_id {
+                return Err(ProjectStoreError::NotFound);
+            }
+            let Some(record) = maps.4.get(&project_id).cloned() else {
+                return Err(ProjectStoreError::TaskXmlRename(
+                    TaskXmlRenameRefusal::MissingSource,
+                ));
+            };
+            if !record.bound_to(project_id, project.organization_id) {
+                return Err(ProjectStoreError::TaskXmlRename(
+                    TaskXmlRenameRefusal::MissingSource,
+                ));
+            }
+            if record.source_kind != "ms_project_xml" {
+                return Err(ProjectStoreError::TaskXmlRename(
+                    TaskXmlRenameRefusal::UnsupportedSourceKind,
+                ));
+            }
+            let source = record.current_source_snapshot().map_err(|message| {
+                ProjectStoreError::TaskXmlRename(
+                    TaskXmlRenameRefusal::RetainedSourceCorrupt(message),
+                )
+            })?;
+            if source.revision != project.revision {
+                return Err(ProjectStoreError::TaskXmlRename(
+                    TaskXmlRenameRefusal::StaleSource {
+                        project_revision: project.revision,
+                        source_revision: source.revision,
+                    },
+                ));
+            }
+            let Some(task_uid) = task.meta.source.source_uid else {
+                return Err(ProjectStoreError::TaskXmlRename(
+                    TaskXmlRenameRefusal::MissingTaskSourceUid,
+                ));
+            };
+            let outcome = crate::project_xml_patch::patch_task_name(
+                Some(&source.bytes),
+                crate::import::ImportFormat::MsProjectXml,
+                task_uid,
+                &task.name,
+                &new_name,
+            )
+            .map_err(|refusal| {
+                ProjectStoreError::TaskXmlRename(TaskXmlRenameRefusal::Patch(refusal))
+            })?;
+            if !outcome.changed {
+                let result = TaskXmlRenameResult {
+                    project_id,
+                    task,
+                    revision: project.revision,
+                    changed: false,
+                    escaped_name: outcome.escaped_name,
+                    source_kind: record.source_kind,
+                    filename: record.filename,
+                    source_revision: source.revision,
+                    source_byte_len: source.bytes.len(),
+                    source_checksum: source_checksum(&source.bytes),
+                    original_upload_preserved: true,
+                    preserved_download_format: PRESERVED_XML_DOWNLOAD_FORMAT.to_string(),
+                    preserved_download_route: format!(
+                        "/api/projects/{project_id}/export?format={PRESERVED_XML_DOWNLOAD_FORMAT}"
+                    ),
+                };
+                return Ok((result, false));
+            }
+            let new_revision = project.revision.saturating_add(1);
+            let checksum = source_checksum(&outcome.bytes);
+            let byte_len = outcome.bytes.len();
+            let mut updated_task = task;
+            updated_task.name = new_name;
+            updated_task.updated_at = Utc::now();
+            maps.1.insert(task_id, updated_task.clone());
+            let patched_record = record.with_patched_candidate(outcome.bytes, new_revision);
+            let source_kind = patched_record.source_kind.clone();
+            let filename = patched_record.filename.clone();
+            maps.4.insert(project_id, patched_record);
+            let Some(project_mut) = maps.0.get_mut(&project_id) else {
+                return Err(ProjectStoreError::NotFound);
+            };
+            project_mut.revision = new_revision;
+            project_mut.updated_at = Utc::now();
+            Ok((
+                TaskXmlRenameResult {
+                    project_id,
+                    task: updated_task,
+                    revision: new_revision,
+                    changed: true,
+                    escaped_name: outcome.escaped_name,
+                    source_kind,
+                    filename,
+                    source_revision: new_revision,
+                    source_byte_len: byte_len,
+                    source_checksum: checksum,
+                    original_upload_preserved: true,
+                    preserved_download_format: PRESERVED_XML_DOWNLOAD_FORMAT.to_string(),
+                    preserved_download_route: format!(
+                        "/api/projects/{project_id}/export?format={PRESERVED_XML_DOWNLOAD_FORMAT}"
+                    ),
+                },
+                true,
+            ))
         })
         .await
     }
@@ -622,6 +813,50 @@ impl ProjectService {
         };
         let project_id = task.project_id;
         self.commit_staged(project_id, expected_revision, move |maps| {
+            {
+                let Some(predecessor) = maps.1.get(&predecessor_id) else {
+                    return Err(ProjectStoreError::InvalidDependency(
+                        "Predecessor task not found; the dependency was not saved.".to_string(),
+                    ));
+                };
+                if predecessor.project_id != project_id {
+                    return Err(ProjectStoreError::InvalidDependency(
+                        "Predecessor belongs to another project; the dependency was not saved."
+                            .to_string(),
+                    ));
+                }
+                if predecessor_id == task_id {
+                    return Err(ProjectStoreError::InvalidDependency(
+                        "A task cannot depend on itself.".to_string(),
+                    ));
+                }
+                let mut adjacency: HashMap<Uuid, Vec<Uuid>> = HashMap::new();
+                for item in maps
+                    .1
+                    .values()
+                    .filter(|item| item.project_id == project_id)
+                {
+                    for dep in &item.dependencies {
+                        adjacency.entry(dep.predecessor_id).or_default().push(item.id);
+                    }
+                }
+                let mut stack = vec![task_id];
+                let mut visited: std::collections::HashSet<Uuid> = std::collections::HashSet::new();
+                while let Some(current) = stack.pop() {
+                    if !visited.insert(current) {
+                        continue;
+                    }
+                    if current == predecessor_id {
+                        return Err(ProjectStoreError::InvalidDependency(
+                            "Dependency would create a cycle; the edge was not saved."
+                                .to_string(),
+                        ));
+                    }
+                    if let Some(nexts) = adjacency.get(&current) {
+                        stack.extend(nexts.iter().copied());
+                    }
+                }
+            }
             let Some(task) = maps.1.get_mut(&task_id) else {
                 return Ok((None, false));
             };
@@ -775,7 +1010,36 @@ impl ProjectService {
         apply_key: String,
         output: crate::revision::RevisionApplyOutput,
     ) -> Result<crate::revision::RevisionApplyResult, ProjectStoreError> {
-        self.commit_staged(project_id, expected_revision, move |maps| {
+        self.apply_revision_durable_with_source(
+            project_id,
+            expected_revision,
+            apply_key,
+            output,
+            None,
+        )
+        .await
+    }
+
+    /// P01 — apply one revision and atomically retain its uploaded source
+    /// bytes bound to the new project revision, or preserve the prior retained
+    /// source when the caller did not supply a file (programmatic revision).
+    pub async fn apply_revision_durable_with_source(
+        &self,
+        project_id: Uuid,
+        expected_revision: Option<u64>,
+        apply_key: String,
+        output: crate::revision::RevisionApplyOutput,
+        retained_source: Option<RetainedSourceInput>,
+    ) -> Result<crate::revision::RevisionApplyResult, ProjectStoreError> {
+        let expected_base =
+            expected_revision.ok_or(ProjectStoreError::BaseRevisionRequired)?;
+        crate::resource_units::validate_resource_units(
+            &output.project,
+            &output.resources,
+            &output.assignments,
+        )
+        .map_err(|error| ProjectStoreError::InvalidResourceUnits(error.to_string()))?;
+        self.commit_staged(project_id, Some(expected_base), move |maps| {
             let crate::revision::RevisionApplyOutput {
                 project: next_project,
                 tasks: next_tasks,
@@ -912,6 +1176,17 @@ impl ProjectService {
                 maps.3.insert(assignment.id, assignment.clone());
                 stored_assignments.push(assignment);
             }
+            if let Some(source) = retained_source {
+                maps.4.insert(
+                    project_id,
+                    RetainedProjectSource::from_input(
+                        project_id,
+                        merged.organization_id,
+                        applied_revision,
+                        source,
+                    ),
+                );
+            }
             maps.0.insert(project_id, merged.clone());
             Ok((
                 crate::revision::RevisionApplyResult {
@@ -938,7 +1213,9 @@ impl ProjectService {
         rollback_id: Uuid,
         expected_revision: Option<u64>,
     ) -> Result<Option<crate::revision::RevisionApplyResult>, ProjectStoreError> {
-        self.commit_staged(project_id, expected_revision, move |maps| {
+        let expected_base =
+            expected_revision.ok_or(ProjectStoreError::BaseRevisionRequired)?;
+        self.commit_staged(project_id, Some(expected_base), move |maps| {
             let Some(existing) = maps.0.get(&project_id).cloned() else {
                 return Ok((None, false));
             };
@@ -968,6 +1245,12 @@ impl ProjectService {
                 .filter(|record| record.id != rollback_id)
                 .cloned()
                 .collect();
+            crate::resource_units::validate_resource_units(
+                &restored,
+                &rollback.previous_resources,
+                &rollback.previous_assignments,
+            )
+            .map_err(|error| ProjectStoreError::InvalidResourceUnits(error.to_string()))?;
 
             maps.1.retain(|_, task| task.project_id != project_id);
             maps.2
@@ -991,6 +1274,10 @@ impl ProjectService {
                 maps.3.insert(assignment.id, assignment.clone());
                 stored_assignments.push(assignment);
             }
+            // P01 — a rollback restores an older plan state; it no longer
+            // corresponds to the last uploaded source file, so do not serve
+            // those bytes as the original of the rolled-back project.
+            maps.4.remove(&project_id);
             maps.0.insert(project_id, restored.clone());
             Ok((
                 Some(crate::revision::RevisionApplyResult {
@@ -1000,7 +1287,7 @@ impl ProjectService {
                     resources: stored_resources,
                     assignments: stored_assignments,
                     idempotent: false,
-                    rollback_id: Some(rollback_id),
+                    rollback_id: None,
                     applied_changes: crate::revision::RevisionChangeSummary::default(),
                     warnings: Vec::new(),
                 }),

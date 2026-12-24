@@ -12,9 +12,10 @@ use super::xml::{attr_any_local, attr_unprefixed, Document, Element};
 
 pub(crate) use super::timing_index::count_non_table_graphic_frames;
 use super::timing_model::{
-    BuildEntry, ConnectorLink, DependencySummary, EffectTarget, TransitionInfo, TriggerInfo,
+    BuildEntry, ConnectorLink, DependencySummary, EffectTarget, TriggerInfo,
 };
 pub(crate) use super::timing_model::TimingInfo;
+use super::timing_transition::scan_transition;
 
 impl TimingInfo {
     pub fn is_animated(&self, shape_id: u32) -> bool {
@@ -154,6 +155,7 @@ pub fn scan_timing(xml: &str) -> TimingInfo {
         return TimingInfo::default();
     };
     let mut info = TimingInfo::default();
+    info.shape_identity_issue = super::scan::shape_identity_issue(xml);
     info.shape_index = build_shape_index(&document, xml);
     for (index, element) in document.elements.iter().enumerate() {
         match element.local.as_str() {
@@ -333,52 +335,6 @@ fn scan_condition(
     });
 }
 
-fn scan_transition(
-    document: &Document,
-    index: usize,
-    element: &Element,
-    info: &mut TimingInfo,
-) {
-    let mut attributes = std::collections::BTreeMap::new();
-    for attr in &element.attrs {
-        attributes.insert(attr.qname(), attr.value.clone());
-    }
-    let duration_ms = attr_unprefixed(element, "advTm")
-        .or_else(|| attr_any_local(element, "advTm"))
-        .or_else(|| attr_any_local(element, "dur"))
-        .and_then(|value| value.trim().parse::<u64>().ok());
-    let speed = attr_unprefixed(element, "spd")
-        .or_else(|| attr_any_local(element, "spd"))
-        .map(str::to_string);
-    let advance_on_click = attr_unprefixed(element, "advClick")
-        .or_else(|| attr_any_local(element, "advClick"))
-        .and_then(parse_bool);
-    let effect_child = document.children(index).find(|(_, child)| {
-        child.local != "sndAc" && child.local != "extLst" && !child.local.is_empty()
-    });
-    let effect = effect_child.map(|(_, child)| child.local.clone());
-    let direction = effect_child
-        .and_then(|(_, child)| {
-            attr_unprefixed(child, "dir").or_else(|| attr_any_local(child, "dir"))
-        })
-        .map(str::to_string);
-    info.transitions.push(TransitionInfo {
-        duration_ms,
-        speed,
-        advance_on_click,
-        effect,
-        direction,
-        attributes,
-    });
-}
-
-fn parse_bool(value: &str) -> Option<bool> {
-    match value.trim().to_ascii_lowercase().as_str() {
-        "1" | "true" => Some(true),
-        "0" | "false" => Some(false),
-        _ => None,
-    }
-}
 
 fn shape_id_attr(element: &Element) -> Option<u32> {
     parse_u32_attr(element, "spid")

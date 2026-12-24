@@ -16,16 +16,15 @@ use botlib::traits::{BoxFutureUnit, BoxFutureVecU8, DriveRepository};
 
 use crate::docx_patch::{DocxPatchReport, DocxPatchWarning};
 use crate::state::{DbPool, DocState};
-use crate::storage_core::{
-    cache_document_bytes, get_cached_document_bytes, get_user_docs_path, html_to_paragraphs,
-};
+use crate::storage_cache_scope::{cache_for_owner, get_for_owner};
+use crate::storage_core::{get_user_docs_path, html_to_paragraphs};
 use crate::storage_docx::convert_html_to_docx;
 
 pub use crate::docx_source_types::{
     DocxBytes, DocxFidelity, DocxPackage, DocxRegenerate, DocxSourceError,
 };
 
-const DOCX_CONTENT_TYPE: &str =
+pub(crate) const DOCX_CONTENT_TYPE: &str =
     "application/vnd.openxmlformats-officedocument.wordprocessingml.document";
 
 /// The object-store surface the source snapshot needs, narrowed from
@@ -98,7 +97,7 @@ fn source_fingerprint_path(user_identifier: &str, doc_id: &str) -> String {
 /// Stable 64-bit FNV-1a fingerprint of the HTML the stored package represents.
 /// Used to tell "the user changed nothing" from "the text changed" without
 /// comparing normalised paragraphs, which differ from the package by design.
-fn content_fingerprint(content: &str) -> String {
+pub(crate) fn content_fingerprint(content: &str) -> String {
     let mut hash: u64 = 0xcbf2_9ce4_8422_2325;
     for byte in content.as_bytes() {
         hash ^= u64::from(*byte);
@@ -168,12 +167,12 @@ async fn lookup_original_docx(
     user_identifier: &str,
     doc_id: &str,
 ) -> SourceLookup {
-    if let Some(bytes) = get_cached_document_bytes(doc_id).await {
+    if let Some(bytes) = get_for_owner(user_identifier, doc_id).await {
         return SourceLookup::Found(bytes);
     }
     match store.read(&docx_path(user_identifier, doc_id)).await {
         Ok(bytes) => {
-            cache_document_bytes(doc_id, bytes.clone()).await;
+            cache_for_owner(user_identifier, doc_id, bytes.clone()).await;
             SourceLookup::Found(bytes)
         }
         Err(error) if error_looks_missing(&error) => {
@@ -312,6 +311,11 @@ pub(crate) async fn bytes_with_fidelity_from(
                 report = DocxPatchReport::refused(DocxPatchWarning::PackageUnreadable {
                     detail: error.code().to_string(),
                 });
+                // #4255 — a truncated ZIP package may still hold recoverable
+                // bytes; never replace it with a rebuild, even on opt-in.
+                if original_bytes.starts_with(b"PK\x03\x04") {
+                    return Err(DocxSourceError::Refused(report));
+                }
                 DocxSourceError::Refused(report.clone())
             }
         };
@@ -339,16 +343,8 @@ pub(crate) async fn bytes_with_fidelity_from(
         SourceLookup::None => {}
     }
     let bytes = convert_html_to_docx(title, content).map_err(DocxSourceError::Rebuild)?;
-    let fidelity = if stored_package {
-        DocxFidelity::Degraded
-    } else {
-        DocxFidelity::Regenerated
-    };
-    Ok(DocxBytes {
-        bytes,
-        fidelity,
-        patch: report,
-    })
+    let fidelity = if stored_package { DocxFidelity::Degraded } else { DocxFidelity::Regenerated };
+    Ok(DocxBytes { bytes, fidelity, patch: report })
 }
 
 /// #2042 — persist the package so the next save (and every save after a
@@ -399,7 +395,7 @@ pub(crate) async fn persist_original_to(
             .await;
         return Err(format!("Failed to store the original DOCX: {error}"));
     }
-    cache_document_bytes(doc_id, bytes.to_vec()).await;
+    cache_for_owner(user_identifier, doc_id, bytes.to_vec()).await;
     store
         .write(
             &source_fingerprint_path(user_identifier, doc_id),

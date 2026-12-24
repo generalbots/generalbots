@@ -176,6 +176,7 @@ impl ProjectImportService {
             serde_json::from_str(&content).map_err(|e| format!("Failed to parse JSON: {e}"))?;
 
         let mut settings = json_project.settings.unwrap_or_default();
+        settings.source_kind = Some("json".to_string());
         if settings.source_plan_id.is_none() {
             settings.source_plan_id = json_project
                 .source_plan_id
@@ -359,6 +360,7 @@ impl ProjectImportService {
                         end_datetime,
                         elapsed_duration: json_task.elapsed_duration,
                         calendar_uid: json_task.calendar_uid,
+                        raw_source_duration: None,
                         task_mode: Some(task_mode),
                         constraint_type: Some(constraint_type),
                         constraint_date,

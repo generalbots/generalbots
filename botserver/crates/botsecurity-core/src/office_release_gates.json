@@ -1,0 +1,62 @@
+{
+  "version": 1,
+  "issue": 4721,
+  "task": "Q05",
+  "fail_closed": true,
+  "evidence": {
+    "status": "contract-only",
+    "live_proof": "not-run",
+    "tested_build": null,
+    "known_limitations": [
+      "Only Rust unit and static contract checks are recorded here; no live staging rollback, browser UAT or native desktop round trip is claimed.",
+      "New Rust routes are advertised as opt-in or shadow-only; legacy routes remain the default and more capable path.",
+      "Slides has no server-side edit undo route; deck history is generation history, not an edit undo stack.",
+      "Native Microsoft Project (.mpp) writing remains disabled until a verified desktop round trip exists; Project XML/CSV/JSON remain available."
+    ]
+  },
+  "mpp_native_write": {
+    "enabled": false,
+    "code": "mpp_native_write_disabled",
+    "reason": "Native Microsoft Project (.mpp) writing stays disabled until a verified Microsoft Project desktop round trip exists. Use Project XML export; MPP14 import remains available."
+  },
+  "legacy_policy": {
+    "preserved": true,
+    "more_capable": true,
+    "silent_fallback": false,
+    "original_download_preserved": true,
+    "draft_recovery_preserved": true
+  },
+  "rollback_policy": {
+    "stops_new_writer_immediately": true,
+    "original_download_preserved": true,
+    "draft_recovery_preserved": true,
+    "silent_fallback": false
+  },
+  "formats": ["docs", "sheets", "slides", "project"],
+  "operations": ["open", "edit", "save", "export", "undo"],
+  "capabilities": [
+    {"format": "docs", "operation": "open", "renderer": "docs-html", "version": "rust-office-v1", "legacy": {"route": "/api/docs/load", "stage": "legacy_stable", "more_capable": true}, "rust": {"route": "docs.rust.open", "stage": "opt_in_test_tenants", "feature_flag": "GB_OFFICE_RELEASE_DOCS_OPEN", "opt_in_flag": "GB_OFFICE_RELEASE_DOCS_OPEN_TEST_TENANTS", "shadow_flag": null}},
+    {"format": "docs", "operation": "edit", "renderer": "docs-html", "version": "rust-office-v1", "legacy": {"route": "/api/docs/save", "stage": "legacy_stable", "more_capable": true}, "rust": {"route": "docs.rust.edit", "stage": "shadow_read_only", "feature_flag": "GB_OFFICE_RELEASE_DOCS_EDIT", "opt_in_flag": null, "shadow_flag": "GB_OFFICE_RELEASE_DOCS_EDIT_SHADOW"}},
+    {"format": "docs", "operation": "save", "renderer": "docs-docx-patch", "version": "rust-office-v1", "note": "First opt-in test-tenant writer candidate; live proof is not-run.", "legacy": {"route": "/api/docs/save", "stage": "legacy_stable", "more_capable": true}, "rust": {"route": "docs.rust.save", "stage": "opt_in_test_tenants", "feature_flag": "GB_OFFICE_RELEASE_DOCS_SAVE", "opt_in_flag": "GB_OFFICE_RELEASE_DOCS_SAVE_TEST_TENANTS", "shadow_flag": null}},
+    {"format": "docs", "operation": "export", "renderer": "docs-docx-patch", "version": "rust-office-v1", "legacy": {"route": "/api/docs/export/docx", "stage": "legacy_stable", "more_capable": true}, "rust": {"route": "docs.rust.export", "stage": "shadow_read_only", "feature_flag": "GB_OFFICE_RELEASE_DOCS_EXPORT", "opt_in_flag": null, "shadow_flag": "GB_OFFICE_RELEASE_DOCS_EXPORT_SHADOW"}},
+    {"format": "docs", "operation": "undo", "renderer": "docs-semantic", "version": "rust-office-v1", "legacy": {"route": "/api/docs/history", "stage": "legacy_stable", "more_capable": true}, "rust": {"route": "docs.rust.undo", "stage": "shadow_read_only", "feature_flag": "GB_OFFICE_RELEASE_DOCS_UNDO", "opt_in_flag": null, "shadow_flag": "GB_OFFICE_RELEASE_DOCS_UNDO_SHADOW"}},
+
+    {"format": "sheets", "operation": "open", "renderer": "sheets-grid", "version": "rust-office-v1", "legacy": {"route": "/api/sheet/load", "stage": "legacy_stable", "more_capable": true}, "rust": {"route": "sheets.rust.open", "stage": "opt_in_test_tenants", "feature_flag": "GB_OFFICE_RELEASE_SHEETS_OPEN", "opt_in_flag": "GB_OFFICE_RELEASE_SHEETS_OPEN_TEST_TENANTS", "shadow_flag": null}},
+    {"format": "sheets", "operation": "edit", "renderer": "sheets-grid", "version": "rust-office-v1", "legacy": {"route": "/api/sheet/cell", "stage": "legacy_stable", "more_capable": true}, "rust": {"route": "sheets.rust.edit", "stage": "shadow_read_only", "feature_flag": "GB_OFFICE_RELEASE_SHEETS_EDIT", "opt_in_flag": null, "shadow_flag": "GB_OFFICE_RELEASE_SHEETS_EDIT_SHADOW"}},
+    {"format": "sheets", "operation": "save", "renderer": "sheets-xlsx-patch", "version": "rust-office-v1", "legacy": {"route": "/api/sheet/save", "stage": "legacy_stable", "more_capable": true}, "rust": {"route": "sheets.rust.save", "stage": "shadow_read_only", "feature_flag": "GB_OFFICE_RELEASE_SHEETS_SAVE", "opt_in_flag": null, "shadow_flag": "GB_OFFICE_RELEASE_SHEETS_SAVE_SHADOW"}},
+    {"format": "sheets", "operation": "export", "renderer": "sheets-xlsx-patch", "version": "rust-office-v1", "legacy": {"route": "/api/sheet/export", "stage": "legacy_stable", "more_capable": true}, "rust": {"route": "sheets.rust.export", "stage": "shadow_read_only", "feature_flag": "GB_OFFICE_RELEASE_SHEETS_EXPORT", "opt_in_flag": null, "shadow_flag": "GB_OFFICE_RELEASE_SHEETS_EXPORT_SHADOW"}},
+    {"format": "sheets", "operation": "undo", "renderer": "sheets-collab", "version": "rust-office-v1", "legacy": {"route": "/ws/sheet/:sheet_id", "stage": "legacy_stable", "more_capable": true}, "rust": {"route": "sheets.rust.undo", "stage": "shadow_read_only", "feature_flag": "GB_OFFICE_RELEASE_SHEETS_UNDO", "opt_in_flag": null, "shadow_flag": "GB_OFFICE_RELEASE_SHEETS_UNDO_SHADOW"}},
+
+    {"format": "slides", "operation": "open", "renderer": "slides-html", "version": "rust-office-v1", "legacy": {"route": "/api/slides/load", "stage": "legacy_stable", "more_capable": true}, "rust": {"route": "slides.rust.open", "stage": "opt_in_test_tenants", "feature_flag": "GB_OFFICE_RELEASE_SLIDES_OPEN", "opt_in_flag": "GB_OFFICE_RELEASE_SLIDES_OPEN_TEST_TENANTS", "shadow_flag": null}},
+    {"format": "slides", "operation": "edit", "renderer": "slides-pptx", "version": "rust-office-v1", "legacy": {"route": "/api/slides/element/update", "stage": "legacy_stable", "more_capable": true}, "rust": {"route": "slides.rust.edit", "stage": "shadow_read_only", "feature_flag": "GB_OFFICE_RELEASE_SLIDES_EDIT", "opt_in_flag": null, "shadow_flag": "GB_OFFICE_RELEASE_SLIDES_EDIT_SHADOW"}},
+    {"format": "slides", "operation": "save", "renderer": "slides-pptx", "version": "rust-office-v1", "legacy": {"route": "/api/slides/save", "stage": "legacy_stable", "more_capable": true}, "rust": {"route": "slides.rust.save", "stage": "shadow_read_only", "feature_flag": "GB_OFFICE_RELEASE_SLIDES_SAVE", "opt_in_flag": null, "shadow_flag": "GB_OFFICE_RELEASE_SLIDES_SAVE_SHADOW"}},
+    {"format": "slides", "operation": "export", "renderer": "slides-pptx", "version": "rust-office-v1", "legacy": {"route": "/api/slides/export", "stage": "legacy_stable", "more_capable": true}, "rust": {"route": "slides.rust.export", "stage": "shadow_read_only", "feature_flag": "GB_OFFICE_RELEASE_SLIDES_EXPORT", "opt_in_flag": null, "shadow_flag": "GB_OFFICE_RELEASE_SLIDES_EXPORT_SHADOW"}},
+    {"format": "slides", "operation": "undo", "renderer": "slides-pptx", "version": "rust-office-v1", "note": "No server-side edit undo route is claimed; deck history is generation history.", "legacy": {"route": null, "stage": "unsupported", "more_capable": false}, "rust": {"route": "slides.rust.undo", "stage": "unsupported", "feature_flag": "GB_OFFICE_RELEASE_SLIDES_UNDO", "opt_in_flag": null, "shadow_flag": null}},
+
+    {"format": "project", "operation": "open", "renderer": "project-xml", "version": "rust-office-v1", "legacy": {"route": "/api/projects/:project_id", "stage": "legacy_stable", "more_capable": true}, "rust": {"route": "project.rust.open", "stage": "opt_in_test_tenants", "feature_flag": "GB_OFFICE_RELEASE_PROJECT_OPEN", "opt_in_flag": "GB_OFFICE_RELEASE_PROJECT_OPEN_TEST_TENANTS", "shadow_flag": null}},
+    {"format": "project", "operation": "edit", "renderer": "project-revision", "version": "rust-office-v1", "legacy": {"route": "/api/projects/:project_id", "stage": "legacy_stable", "more_capable": true}, "rust": {"route": "project.rust.edit", "stage": "shadow_read_only", "feature_flag": "GB_OFFICE_RELEASE_PROJECT_EDIT", "opt_in_flag": null, "shadow_flag": "GB_OFFICE_RELEASE_PROJECT_EDIT_SHADOW"}},
+    {"format": "project", "operation": "save", "renderer": "project-revision", "version": "rust-office-v1", "note": "Project saves stay XML/JSON model revisions; native MPP writing is disabled.", "legacy": {"route": "/api/projects/:project_id", "stage": "legacy_stable", "more_capable": true}, "rust": {"route": "project.rust.save", "stage": "shadow_read_only", "feature_flag": "GB_OFFICE_RELEASE_PROJECT_SAVE", "opt_in_flag": null, "shadow_flag": "GB_OFFICE_RELEASE_PROJECT_SAVE_SHADOW"}},
+    {"format": "project", "operation": "export", "renderer": "project-export", "version": "rust-office-v1", "note": "Legacy capabilities advertise XML/CSV/JSON/report exports; native MPP writing remains disabled.", "legacy": {"route": "/api/projects/:project_id/export?format=xml", "stage": "legacy_stable", "more_capable": true}, "rust": {"route": "project.rust.export", "stage": "shadow_read_only", "feature_flag": "GB_OFFICE_RELEASE_PROJECT_EXPORT", "opt_in_flag": null, "shadow_flag": "GB_OFFICE_RELEASE_PROJECT_EXPORT_SHADOW"}},
+    {"format": "project", "operation": "undo", "renderer": "project-revision", "version": "rust-office-v1", "legacy": {"route": "/api/projects/:project_id/revisions/:rollback_id/restore", "stage": "legacy_stable", "more_capable": true}, "rust": {"route": "project.rust.undo", "stage": "shadow_read_only", "feature_flag": "GB_OFFICE_RELEASE_PROJECT_UNDO", "opt_in_flag": null, "shadow_flag": "GB_OFFICE_RELEASE_PROJECT_UNDO_SHADOW"}}
+  ]
+}

@@ -15,7 +15,7 @@
 //! a lookup error must never widen access.
 
 use crate::auth::SlidesUser;
-use crate::storage::DriveOps;
+use crate::storage::{load_presentation_by_id, DriveOps};
 use crate::SlidesState;
 use diesel::prelude::*;
 use diesel::sql_types::Text as SqlText;
@@ -168,6 +168,38 @@ pub async fn resolve_deck_scope_with_own<D: DriveOps>(
         }
     }
     resolve_deck_scope(state, deck_id, user)
+}
+
+/// Whether a caller may join the live collaboration room for `deck_id`.
+///
+/// The WebSocket and presence REST routes use the same grant resolution as
+/// deck reads, and when storage is configured they still require the deck to
+/// exist in the resolved owner's namespace. A drive-less test state keeps the
+/// historical upgrade contract while production cannot join a guessed id.
+pub async fn can_join_deck_collab<D: DriveOps>(
+    state: &SlidesState<D>,
+    deck_id: &str,
+    user: &SlidesUser,
+) -> bool {
+    let id = deck_id.trim();
+    if id.is_empty()
+        || id != deck_id
+        || id == "current"
+        || id == "new"
+        || id.contains('/')
+        || id.contains('\\')
+        || id.contains("..")
+    {
+        return false;
+    }
+    let Some(drive) = state.drive.as_ref() else {
+        return true;
+    };
+    let scope = resolve_deck_scope_with_own(state, id, user).await;
+    scope.can_read()
+        && load_presentation_by_id(drive, &scope.storage_owner, id)
+            .await
+            .is_ok()
 }
 
 #[derive(QueryableByName)]

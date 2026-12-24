@@ -16,21 +16,38 @@ pub mod format_codes;
 pub mod import;
 pub mod import_binary;
 pub mod import_ods;
+#[cfg(all(test, feature = "xlsx"))]
+mod xlsx_acceptance_fixture;
+#[cfg(all(test, feature = "xlsx"))]
+mod xlsx_acceptance_gap_tests;
+#[cfg(all(test, feature = "xlsx"))]
+mod xlsx_derived_chart_acceptance_tests;
+mod xlsx_calc_guard;
 mod xlsx_cell_build;
 mod xlsx_cell_cache;
 mod xlsx_cell_dimension;
 mod xlsx_cell_emit;
+mod xlsx_cell_guard;
 mod xlsx_cell_match;
 mod xlsx_cell_patch;
 mod xlsx_cell_scan;
 mod xlsx_cell_shared;
 #[cfg(test)]
 mod xlsx_cell_shared_tests;
+pub mod xlsx_cell_state;
 mod xlsx_chart_cache;
+mod xlsx_derived_arrays;
+mod xlsx_derived_classify;
+mod xlsx_derived_guard;
+#[cfg(test)]
+mod xlsx_derived_guard_tests;
+mod xlsx_derived_refs;
 pub mod xlsx_comments;
 pub mod xlsx_external_links;
 pub mod xlsx_formula;
 pub mod xlsx_pivot_refresh;
+#[cfg(all(test, feature = "xlsx"))]
+mod xlsx_pivot_refresh_tests;
 #[cfg(test)]
 mod xlsx_dirty_patch_tests;
 #[cfg(test)]
@@ -58,6 +75,8 @@ mod xlsx_prefixed_fixture;
 mod xlsx_prefixed_tests;
 #[cfg(all(test, feature = "xlsx"))]
 mod xlsx_prefixed_patch_tests;
+#[cfg(test)]
+mod xlsx_structural_guard_tests;
 pub(crate) mod xlsx_print_names;
 #[cfg(feature = "xlsx")]
 pub mod xlsx_pivots;
@@ -94,6 +113,7 @@ mod xlsx_rules_tests;
 pub mod xlsx_shared_strings;
 pub mod xlsx_source;
 pub mod xlsx_workbook;
+pub mod xlsx_workbook_meta;
 pub mod xlsx_workbook_patch;
 pub mod xlsx_write;
 pub mod xlsx_write_charts;
@@ -263,6 +283,7 @@ pub fn sibling_xlsx_path(source_path: &str) -> String {
     let base = source_path
         .strip_suffix(".xlsx")
         .or_else(|| source_path.strip_suffix(".xlsm"))
+        .or_else(|| source_path.strip_suffix(".xlsb"))
         .or_else(|| source_path.strip_suffix(".xls"))
         .or_else(|| source_path.strip_suffix(".ods"))
         .unwrap_or(source_path);
@@ -282,5 +303,16 @@ pub fn sibling_xlsx_path(source_path: &str) -> String {
 /// model, records a pending-write marker and schedules a bounded retry. The
 /// typed outcome is part of the save result — never a detached task that only
 /// logs its error.
+#[cfg(all(test, feature = "xlsx"))]
+mod save_back_identity_tests;
+#[cfg(all(test, feature = "xlsx"))]
+mod save_back_replay_tests;
+#[cfg(all(test, feature = "xlsx"))]
+mod save_back_converted_source_tests;
+#[cfg(all(test, feature = "xlsx"))]
+mod save_back_handler_status_tests;
+#[cfg(all(test, feature = "xlsx"))]
+mod save_copy_tests;
+pub mod save_copy;
 pub(crate) mod save_back;
 pub use save_back::create_save_back_hook;

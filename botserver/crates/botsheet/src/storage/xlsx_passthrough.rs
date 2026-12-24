@@ -21,10 +21,13 @@
 use crate::types::Spreadsheet;
 use botsheet_core::types::{PassthroughReport, PassthroughWarningCode};
 
-use super::xlsx_shared_strings::{rewrite_shared_strings, SharedStrings};
+use super::xlsx_shared_strings::{
+    count_shared_references, rewrite_shared_strings, SharedStrings,
+};
 use super::xlsx_zip_preserve::{read_entries, write_package};
 
 /// Bytes of the patched package plus what the patch did with the model.
+#[derive(Debug)]
 pub struct MergeOutcome {
     pub bytes: Vec<u8>,
     pub report: PassthroughReport,
@@ -127,9 +130,33 @@ fn patch_package(
     // never a corrupted package).
     let shared_xml = entry_text(&entries, "xl/sharedStrings.xml").ok();
     let mut shared = SharedStrings::from_xml(shared_xml.as_deref());
+    let workbook_xml = entry_text(&entries, "xl/workbook.xml").ok();
+    let manual_calculation = workbook_xml
+        .as_deref()
+        .and_then(|xml| super::xlsx_workbook_meta::WorkbookMeta::parse(xml, None).ok())
+        .is_some_and(|meta| meta.is_manual_calculation());
+    let original_shared_refs = if shared.has_table() {
+        Some(shared_reference_count(&entries)?)
+    } else {
+        None
+    };
+    let derived_context = super::xlsx_derived_refs::DerivedContext::new(
+        &sheet.worksheets,
+        sheet.named_ranges.as_deref().unwrap_or(&[]),
+        workbook_xml.as_deref(),
+        &entries,
+    );
+    let raw_arrays = super::xlsx_derived_arrays::raw_array_ranges(
+        &entries,
+        &resolution.bindings,
+        &sheet.worksheets,
+    );
     let mut report = PassthroughReport::new();
     let mut changed_cells: std::collections::HashSet<(String, u32, u32)> =
         std::collections::HashSet::new();
+    let mut semantic_edit = false;
+    let mut formula_changed = false;
+    let mut cache_written = false;
 
     // 3. Rewrite only the worksheet cell data; everything else stays verbatim.
     for (index, worksheet) in sheet.worksheets.iter().enumerate() {
@@ -164,6 +191,9 @@ fn patch_package(
         }
         report.cells_preserved = report.cells_preserved.saturating_add(patch.preserved);
         report.cells_reemitted = report.cells_reemitted.saturating_add(patch.reemitted);
+        semantic_edit |= patch.semantic_edit;
+        formula_changed |= patch.formula_changed;
+        cache_written |= patch.cache_written;
         for (row, col) in patch.changed_cells {
             changed_cells.insert((worksheet.name.clone(), row, col));
         }
@@ -177,12 +207,30 @@ fn patch_package(
         }
     }
 
-    // 4. Persist any strings appended during the patch back into the table. When
-    //    nothing was appended the part is not touched at all (#3265).
-    if !shared.appended.is_empty() {
-        if let Some(original) = shared_xml.as_deref() {
-            let rewritten = rewrite_shared_strings(original, &shared.appended, shared.unique)
-                .map_err(|_| "sharedStrings.xml rewrite failed — aborting save".to_string())?;
+    // Manual calculation mode: Excel does not recalculate caches on input
+    // edits. Preserve an independent literal edit (existing caches untouched),
+    // but refuse to write recalculated formula caches or formula edits.
+    if manual_calculation && (formula_changed || cache_written) {
+        return Err(
+            "workbook is in manual calculation mode; refusing to preserve a formula edit or recalculated formula cache"
+                .to_string(),
+        );
+    }
+
+    // 4. Persist new strings and reconcile the shared-string count whenever the
+    //    number of `t="s"` references changed, even without an append (#4688).
+    //    Untouched tables stay byte-identical (#3265).
+    let reference_count = if shared.has_table() {
+        Some(shared_reference_count(&entries)?)
+    } else {
+        None
+    };
+    let count_changed = reference_count.is_some_and(|count| Some(count) != original_shared_refs);
+    if !shared.appended.is_empty() || count_changed {
+        if let (Some(original), Some(reference_count)) = (shared_xml.as_deref(), reference_count) {
+            let rewritten =
+                rewrite_shared_strings(original, &shared.appended, shared.unique, reference_count)
+                    .map_err(|_| "sharedStrings.xml rewrite failed — aborting save".to_string())?;
             if let Some(entry) = entries
                 .iter_mut()
                 .find(|(n, _)| n == "xl/sharedStrings.xml")
@@ -192,14 +240,82 @@ fn patch_package(
         }
     }
 
-    if !changed_cells.is_empty() {
-        super::xlsx_chart_cache::reconcile_chart_caches(&mut entries, sheet, &changed_cells)?;
-        super::xlsx_pivot_refresh::reconcile_pivot_caches(&mut entries, sheet, &changed_cells)?;
+    if semantic_edit && !changed_cells.is_empty() {
+        // #4692/#4691 — a changed cell whose dependency closure reaches a
+        // cycle, missing sheet, external workbook, defined name, structured
+        // table reference or dynamic spill/array formula cannot be verified
+        // offline: refuse the preservation write instead of keeping a stale
+        // cache.
+        if let Some(reason) = super::xlsx_derived_guard::refusal_for_changed_cells_with(
+            &sheet.worksheets,
+            &changed_cells,
+            &derived_context,
+            &raw_arrays,
+        ) {
+            return Err(reason);
+        }
+        let charts_changed =
+            super::xlsx_chart_cache::reconcile_chart_caches(&mut entries, sheet, &changed_cells)?;
+        if manual_calculation && charts_changed {
+            return Err(
+                "workbook is in manual calculation mode; refusing to preserve a recalculated chart cache"
+                    .to_string(),
+            );
+        }
+        super::xlsx_pivot_refresh::reconcile_pivot_caches(&entries, sheet, &changed_cells)?;
+    }
+
+    if let Some(reason) =
+        external_link_refusal(&entries, sheet, &changed_cells, semantic_edit, &resolution)
+    {
+        return Err(reason);
     }
 
     // 5. Apply workbook-level changes: rename/add/delete sheets, rewiring
     //    workbook.xml, relationships and content-types.
     Ok((entries, report, resolution))
+}
+
+fn shared_reference_count(entries: &[(String, Vec<u8>)]) -> Result<usize, String> {
+    let mut count = 0usize;
+    for (name, data) in entries {
+        if name.starts_with("xl/worksheets/") && name.ends_with(".xml") {
+            let text = String::from_utf8_lossy(data);
+            count += count_shared_references(&text)?;
+        }
+    }
+    Ok(count)
+}
+
+/// Fail closed when a changed workbook carries externalLinks that cannot be
+/// traced or refreshed offline.
+fn external_link_refusal(
+    entries: &[(String, Vec<u8>)],
+    sheet: &Spreadsheet,
+    changed: &std::collections::HashSet<(String, u32, u32)>,
+    semantic_edit: bool,
+    resolution: &super::xlsx_workbook::WorkbookResolution,
+) -> Option<String> {
+    let has_changes = (semantic_edit && !changed.is_empty())
+        || !resolution.deleted_targets.is_empty()
+        || !resolution.renames().is_empty()
+        || resolution.bindings.iter().any(|binding| binding.is_new);
+    if !has_changes {
+        return None;
+    }
+    if let Some(part) = super::xlsx_external_links::preserved_external_link_marker(entries) {
+        return Some(format!(
+            "workbook externalLinks ({part}) cannot be traced or refreshed offline; refusing to preserve a possibly stale external cache"
+        ));
+    }
+    let links = sheet.external_links.as_ref()?;
+    if links.is_empty() {
+        return None;
+    }
+    Some(format!(
+        "workbook externalLinks ({} model links) cannot be traced or refreshed offline; refusing to preserve a possibly stale external cache",
+        links.len()
+    ))
 }
 
 /// A minimal, namespace-correct worksheet part for a freshly added sheet.

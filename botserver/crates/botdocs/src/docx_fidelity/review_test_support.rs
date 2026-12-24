@@ -148,6 +148,50 @@ pub(super) fn synthetic_comment_parts() -> Vec<(&'static str, String)> {
     ]
 }
 
+pub(super) const DOCX_RS_EMPTY_COMMENTS_XML: &str = concat!(
+    r#"<?xml version="1.0" encoding="UTF-8" standalone="yes"?>"#,
+    r#"<w:comments xmlns:o="urn:schemas-microsoft-com:office:office" "#,
+    r#"xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships" "#,
+    r#"xmlns:v="urn:schemas-microsoft-com:vml" "#,
+    r#"xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main" "#,
+    r#"xmlns:w10="urn:schemas-microsoft-com:office:word" "#,
+    r#"xmlns:wp="http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing" "#,
+    r#"xmlns:wps="http://schemas.microsoft.com/office/word/2010/wordprocessingShape" "#,
+    r#"xmlns:wpg="http://schemas.microsoft.com/office/word/2010/wordprocessingGroup" "#,
+    r#"xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006" "#,
+    r#"xmlns:wp14="http://schemas.microsoft.com/office/word/2010/wordprocessingDrawing" "#,
+    r#"xmlns:w14="http://schemas.microsoft.com/office/word/2010/wordml" "#,
+    r#"mc:Ignorable="w14 wp14" />"#
+);
+
+/// The comment parts and relationships docx-rs writes for a document without
+/// comments: an empty `word/comments.xml` with no document relationship, plus
+/// the unconditional empty `commentsExtended` relationship.
+pub(super) fn docx_rs_empty_comment_parts() -> BTreeMap<String, Vec<u8>> {
+    let extended = format!(
+        r#"<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w15:commentsEx xmlns:w15="{W15_NS}" />"#
+    );
+    let rels = relationships(&[(
+        "rId5",
+        "http://schemas.microsoft.com/office/2011/relationships/commentsExtended",
+        "commentsExtended.xml",
+    )]);
+    BTreeMap::from([
+        (
+            "word/comments.xml".to_string(),
+            DOCX_RS_EMPTY_COMMENTS_XML.as_bytes().to_vec(),
+        ),
+        (
+            "word/commentsExtended.xml".to_string(),
+            extended.into_bytes(),
+        ),
+        (
+            "word/_rels/document.xml.rels".to_string(),
+            rels.into_bytes(),
+        ),
+    ])
+}
+
 pub(super) fn thread_parts() -> BTreeMap<String, Vec<u8>> {
     let rels = relationships(&[
         ("rId1", COMMENTS_REL, "comments.xml"),

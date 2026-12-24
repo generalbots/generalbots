@@ -75,6 +75,7 @@ fn model_slide_with_id(source_id: Option<&str>, texts: &[&str]) -> ModelSlide {
         source_id: source_id.map(str::to_string),
         shapes: vec![ModelShape {
             paragraphs: texts.iter().map(|text| text.to_string()).collect(),
+            run_selection: None,
             rect: GeometryPx {
                 x: 0.0,
                 y: 0.0,
@@ -88,11 +89,13 @@ fn model_slide_with_id(source_id: Option<&str>, texts: &[&str]) -> ModelSlide {
         pictures: 0,
         picture_frames: Vec::new(),
         picture_rotations: Vec::new(),
+        picture_signatures: Vec::new(),
         charts: 0,
         chart_rotations: Vec::new(),
         chart_data: Vec::new(),
         table_rotations: Vec::new(),
         other: Vec::new(),
+        other_signatures: Vec::new(),
         notes: Vec::new(),
         part_xml: String::new(),
         needs_media: false,
@@ -280,7 +283,11 @@ fn duplicate_model_source_ids_are_reported_ambiguous() {
 fn picture_only_slides_without_identity_are_duplicate_and_ambiguous() {
     let source = source_of(vec![
         source_picture_slide("ppt/slides/slide1.xml", "", 0.0),
-        source_picture_slide("ppt/slides/slide2.xml", "", 0.0),
+        source_picture_slide(
+            "ppt/slides/slide2.xml",
+            "pptx:257:ppt/slides/slide2.xml",
+            0.0,
+        ),
     ]);
     let delete = align_slides(&source, &[model_picture_slide(None, 0.0)]);
     assert!(

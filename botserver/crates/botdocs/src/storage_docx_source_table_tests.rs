@@ -4,7 +4,6 @@
 //! a cell must still patch only that paragraph and leave the cell counts alone.
 use super::test_support::*;
 use super::*;
-use docx_rs::{Docx, Paragraph, Run, Table, TableCell, TableRow};
 
 #[tokio::test]
 async fn imported_resume_cell_paragraphs_survive_an_edited_save() {
@@ -244,167 +243,6 @@ async fn production_open_edit_save_reopen_keeps_the_resume_cell_counts() {
     assert!(reopened_model[edited_at + 1].starts_with("alex.rivera@nexusmail.io"));
 }
 
-fn styled_table_docx() -> Vec<u8> {
-    fn cell(text: &str) -> TableCell {
-        TableCell::new().add_paragraph(Paragraph::new().add_run(Run::new().add_text(text)))
-    }
-    let table = Table::new(vec![
-        TableRow::new(vec![cell("Header"), cell("Value")]),
-        TableRow::new(vec![cell("Row"), cell("kept")]),
-        TableRow::new(vec![TableCell::new().add_paragraph(Paragraph::new())]),
-    ])
-    .style("TableGrid");
-    let docx = Docx::new()
-        .add_paragraph(Paragraph::new().add_run(Run::new().add_text("Before")))
-        .add_table(table)
-        .add_paragraph(Paragraph::new().add_run(Run::new().add_text("After")));
-    let mut buffer = std::io::Cursor::new(Vec::new());
-    docx.build()
-        .pack(&mut buffer)
-        .expect("pack the styled table fixture");
-    buffer.into_inner()
-}
-
-/// #4210 — a table style and empty row survive an untouched save and a cell
-/// text edit; neither is silently dropped or rebuilt away.
-#[tokio::test]
-async fn table_style_and_empty_row_survive_an_edited_save() -> Result<(), String> {
-    let original = styled_table_docx();
-    let html = crate::storage_docx::convert_docx_to_html(&original)
-        .map_err(|error| format!("import: {error}"))?;
-    assert!(
-        html.contains(r#"data-docx-tbl-style="TableGrid""#),
-        "the source table style is carried into the HTML model: {html}"
-    );
-    assert_eq!(html.matches("<tr>").count(), 3, "empty row imported: {html}");
-
-    let store = MemoryStore::default();
-    let doc_id = new_doc_id("styled-table");
-    persist_original_to(&store, "carol", &doc_id, &original, &html)
-        .await
-        .map_err(|error| format!("persist: {error}"))?;
-    crate::storage_core::remove_from_cache(&doc_id).await;
-
-    let untouched = bytes_with_fidelity_from(
-        &store,
-        "carol",
-        &doc_id,
-        "Table",
-        &html,
-        DocxRegenerate::Refuse,
-    )
-    .await
-    .map_err(|error| format!("untouched save: {error}"))?;
-    assert_eq!(untouched.bytes, original, "untouched save returns the source package");
-
-    let edited_html = html.replace("kept", "kept edited");
-    assert_ne!(edited_html, html, "the fixture contains the edited cell text");
-    let saved = bytes_with_fidelity_from(
-        &store,
-        "carol",
-        &doc_id,
-        "Table",
-        &edited_html,
-        DocxRegenerate::Refuse,
-    )
-    .await
-    .map_err(|error| format!("edited save: {error}"))?;
-    assert_eq!(saved.fidelity, DocxFidelity::Preserved);
-    assert!(
-        saved.patch.warnings.is_empty(),
-        "the cell edit must preserve the table: {}",
-        saved.patch.warning_codes()
-    );
-
-    let xml = document_xml(&saved.bytes);
-    assert!(xml.contains("kept edited"), "the edit landed in its cell");
-    assert!(
-        xml.contains("<w:tblPr>") && xml.contains("w:tblStyle") && xml.contains("TableGrid"),
-        "tblPr/tblStyle must survive the save: {xml}"
-    );
-    assert_eq!(xml.matches("<w:tr>").count(), 3, "the empty row survives: {xml}");
-    assert_eq!(
-        xml.matches("<w:tc>").count(),
-        document_xml(&original).matches("<w:tc>").count(),
-        "no cell is dropped or added: {xml}"
-    );
-    Ok(())
-}
-
-/// #4210/#4207 — table style patches in place; row structure edits refuse.
-#[tokio::test]
-async fn edited_table_style_patches_and_empty_rows_refuse() -> Result<(), String> {
-    let original = styled_table_docx();
-    let html = crate::storage_docx::convert_docx_to_html(&original)
-        .map_err(|error| format!("import: {error}"))?;
-    let empty_row = html
-        .split("<tr>")
-        .skip(1)
-        .map(|row| format!("<tr>{row}"))
-        .find(|row| row.contains("<p><br></p>"))
-        .and_then(|row| row.find("</tr>").map(|end| row[..end + "</tr>".len()].to_string()))
-        .ok_or_else(|| format!("the fixture has an empty row: {html}"))?;
-
-    let store = MemoryStore::default();
-    let doc_id = new_doc_id("table-edits");
-    persist_original_to(&store, "carol", &doc_id, &original, &html)
-        .await
-        .map_err(|error| format!("persist: {error}"))?;
-    crate::storage_core::remove_from_cache(&doc_id).await;
-
-    let style_edit = html.replace(
-        "<table ",
-        r#"<table class="docs-table docs-tbl-style-grid" "#,
-    );
-    assert_ne!(style_edit, html);
-    let saved = bytes_with_fidelity_from(
-        &store,
-        "carol",
-        &doc_id,
-        "Table",
-        &style_edit,
-        DocxRegenerate::Refuse,
-    )
-    .await
-    .map_err(|error| format!("style edit: {error}"))?;
-    assert_eq!(saved.fidelity, DocxFidelity::Preserved);
-    assert!(
-        saved.patch.warnings.is_empty(),
-        "style edit must patch: {}",
-        saved.patch.warning_codes()
-    );
-    let saved_xml = document_xml(&saved.bytes);
-    assert!(saved_xml.contains("<w:tblBorders>"), "borders written: {saved_xml}");
-    assert!(saved_xml.contains("TableGrid"), "existing style kept");
-
-    let removed_row = html
-        .replace(&empty_row, "")
-        .replace("After", "After edited");
-    assert_ne!(removed_row, html);
-    let added_row = html.replace("</table>", &format!("{empty_row}</table>"));
-    assert_ne!(added_row, html);
-    for content in [removed_row.as_str(), added_row.as_str()] {
-        match bytes_with_fidelity_from(
-            &store,
-            "carol",
-            &doc_id,
-            "Table",
-            content,
-            DocxRegenerate::Refuse,
-        )
-        .await
-        {
-            Err(DocxSourceError::Refused(report)) => {
-                assert_eq!(report.warning_codes(), "table_structure_change");
-                assert!(report.is_refused());
-            }
-            Err(other) => return Err(format!("unexpected refusal: {other}")),
-            Ok(_) => return Err("row structure edit must be refused".to_string()),
-        }
-        assert_eq!(store.bytes(&docx_path("carol", &doc_id)), Some(original.clone()));
-    }
-    Ok(())
-}
 
 /// Paragraph count of every `<td>` of every table, in document order.
 fn table_cell_paragraph_counts(html: &str) -> Vec<Vec<usize>> {
@@ -445,3 +283,6 @@ fn cell_paragraph_texts(html: &str) -> Vec<Vec<String>> {
         })
         .collect()
 }
+
+#[path = "storage_docx_source_table_edit_tests.rs"]
+mod edit_tests;

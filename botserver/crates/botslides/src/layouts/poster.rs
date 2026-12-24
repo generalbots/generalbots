@@ -58,6 +58,7 @@ fn shape(
             shape_type: Some("rectangle".to_string()),
             chart_data: None,
             table_data: None,
+            text_run: None,
         },
         style: ElementStyle {
             fill: Some(fill.to_string()),
@@ -120,6 +121,7 @@ fn text_box(
             shape_type: None,
             chart_data: None,
             table_data: None,
+            text_run: None,
         },
         style: ElementStyle {
             fill: None,

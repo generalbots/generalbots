@@ -41,6 +41,7 @@ pub mod org_handlers;
 pub mod peer_network;
 pub mod product_handlers;
 pub mod sandbox_routes;
+pub mod sample_settings;
 pub mod scale;
 pub mod security_setup;
 pub mod speech_duplex;

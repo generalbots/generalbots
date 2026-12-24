@@ -336,9 +336,8 @@ fn unrelated_edit_keeps_every_pivot_cache_and_chart_sheet_part_identical() {
 }
 
 #[test]
-fn source_edit_marks_all_three_local_caches_pending_without_touching_pivots() {
+fn source_edit_intersecting_pivot_caches_is_refused() {
     let package = native_fixture();
-    let source = parts(&package);
     let mut sheet = import_spreadsheet_bytes(&package, "native.xlsx", "owner").expect("import");
     let cell = sheet.worksheets[0]
         .data
@@ -346,54 +345,10 @@ fn source_edit_marks_all_three_local_caches_pending_without_touching_pivots() {
         .expect("Sheet1!C2 exists");
     cell.value = Some("889018".to_string());
     cell.typed = Some(botsheet_core::engine::value::CellValue::Number(889018.0));
-    let produced = produce_xlsx(&sheet).expect("save");
-    assert_eq!(produced.plan, XlsxPlan::Preserve);
-    let saved = parts(&produced.bytes);
-    for index in 1..=3 {
-        let name = format!("xl/pivotCache/pivotCacheDefinition{index}.xml");
-        let xml = text(&saved, &name);
-        assert!(xml.contains(r#"refreshOnLoad="1""#), "{name}: {xml}");
-        assert!(xml.contains(r#"<worksheetSource ref="A1:D13" sheet="Sheet1"/>"#));
-        assert_eq!(
-            xml.matches(r#"refreshOnLoad="1""#).count(),
-            1,
-            "{name} must carry one pending marker"
-        );
-        if index == 2 {
-            assert!(xml.contains(r#"<cacheField name="Date">"#));
-        }
-        assert_ne!(entry(&saved, &name), entry(&source, &name));
-    }
-    for name in protected_parts(&source) {
-        if name.starts_with("xl/pivotCache/pivotCacheDefinition") {
-            continue;
-        }
-        assert_eq!(
-            entry(&saved, &name),
-            entry(&source, &name),
-            "{name} must stay untouched on a source edit"
-        );
-    }
-    assert!(text(&saved, "xl/worksheets/sheet1.xml").contains("889018"));
-    validate_links(&saved).expect("saved links");
-
-    let reloaded = import_spreadsheet_bytes(&produced.bytes, "native.xlsx", "owner")
-        .expect("reopen saved");
-    let second = produce_xlsx(&reloaded).expect("second save");
-    assert_eq!(second.plan, XlsxPlan::Preserve);
-    let saved_again = parts(&second.bytes);
-    for index in 1..=3 {
-        let name = format!("xl/pivotCache/pivotCacheDefinition{index}.xml");
-        assert_eq!(
-            text(&saved_again, &name).matches(r#"refreshOnLoad="1""#).count(),
-            1,
-            "second save must not duplicate the pending marker"
-        );
-        assert_eq!(entry(&saved_again, &name), entry(&saved, &name));
-    }
-    for name in protected_parts(&source) {
-        assert_eq!(entry(&saved_again, &name), entry(&saved, &name));
-    }
+    let error = produce_xlsx(&sheet).expect_err("intersecting pivot caches must refuse save");
+    assert!(error.contains("pivot cache"), "{error}");
+    assert!(error.contains("stale"), "{error}");
+    assert!(error.contains("offline"), "{error}");
 }
 
 #[test]
@@ -417,26 +372,8 @@ fn named_table_source_stays_a_table_while_range_source_stays_a_range() {
         .expect("Sheet1!C2 exists");
     cell.value = Some("889018".to_string());
     cell.typed = Some(botsheet_core::engine::value::CellValue::Number(889018.0));
-    let produced = produce_xlsx(&edited).expect("save");
-    assert_eq!(produced.plan, XlsxPlan::Preserve);
-    let saved = parts(&produced.bytes);
-    assert!(
-        text(&saved, "xl/pivotCache/pivotCacheDefinition1.xml")
-            .contains(r#"<worksheetSource name="ExpenseTable"/>"#),
-        "named table source must stay a table"
-    );
-    assert!(
-        text(&saved, "xl/pivotCache/pivotCacheDefinition2.xml")
-            .contains(r#"<worksheetSource ref="A1:D13" sheet="Sheet1"/>"#),
-        "range source must stay a range"
-    );
-    for index in 1..=2 {
-        let xml = text(&saved, &format!("xl/pivotCache/pivotCacheDefinition{index}.xml"));
-        assert!(xml.contains(r#"refreshOnLoad="1""#), "{xml}");
-    }
-    assert_eq!(
-        entry(&saved, "xl/tables/table1.xml"),
-        entry(&source, "xl/tables/table1.xml")
-    );
-    validate_links(&saved).expect("saved named links");
+    let error = produce_xlsx(&edited).expect_err("intersecting table/range pivots must refuse save");
+    assert!(error.contains("pivot cache"), "{error}");
+    assert!(error.contains("stale"), "{error}");
+    assert_eq!(parts(&package), source, "refused save leaves package untouched");
 }

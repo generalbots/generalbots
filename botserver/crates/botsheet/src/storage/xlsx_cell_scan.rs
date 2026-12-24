@@ -6,7 +6,7 @@
 //! multiline start tags are supported; same-local-name extension elements in a
 //! foreign namespace are ignored.
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 
 use super::xlsx_xml::{is_spreadsheet_ns, xml_unescape, XmlScanner};
 
@@ -58,6 +58,9 @@ pub(crate) struct ScannedSheet {
     pub rows: HashMap<u32, ScannedRow>,
     pub sheet_data: Option<ScannedSheetData>,
     pub main_prefix: String,
+    /// Duplicate coordinates or row numbers found while scanning; a writable
+    /// target must be refused when this list is non-empty (#4687, #4689).
+    pub duplicates: Vec<String>,
 }
 
 struct PendingFormula {
@@ -87,6 +90,7 @@ pub(crate) fn scan_sheet(xml: &str) -> Result<ScannedSheet, String> {
     let mut scanner = XmlScanner::new(xml);
     let mut cells = Vec::new();
     let mut rows = HashMap::new();
+    let mut duplicates: Vec<String> = Vec::new();
     let mut sheet_data = None;
     let mut pending_sheet_data: Option<ScannedSheetData> = None;
     let mut main_prefix = String::new();
@@ -145,20 +149,20 @@ pub(crate) fn scan_sheet(xml: &str) -> Result<ScannedSheet, String> {
             if spreadsheet && tag.local == "row" {
                 if let Some(pending) = row.take() {
                     if let Some(row_number) = pending.row {
-                        rows.insert(
-                            row_number,
-                            ScannedRow {
-                                prefix: pending.prefix,
-                                qname: pending.qname,
-                                start: pending.start,
-                                open_end: pending.open_end,
-                                content_start: pending.open_end,
-                                content_end: tag.start,
-                                #[cfg(test)]
-                                close_end: tag.end,
-                                self_closing: false,
-                            },
-                        );
+                        let scanned = ScannedRow {
+                            prefix: pending.prefix,
+                            qname: pending.qname,
+                            start: pending.start,
+                            open_end: pending.open_end,
+                            content_start: pending.open_end,
+                            content_end: tag.start,
+                            #[cfg(test)]
+                            close_end: tag.end,
+                            self_closing: false,
+                        };
+                        if rows.insert(row_number, scanned).is_some() {
+                            duplicates.push(format!("duplicate row {}", row_number + 1));
+                        }
                     }
                 }
                 continue;
@@ -227,20 +231,20 @@ pub(crate) fn scan_sheet(xml: &str) -> Result<ScannedSheet, String> {
             let row_number = plain(&tag, "r").and_then(|r| r.parse::<u32>().ok()).map(|r| r.saturating_sub(1));
             if tag.self_closing {
                 if let Some(row_number) = row_number {
-                    rows.insert(
-                        row_number,
-                        ScannedRow {
-                            prefix: tag.prefix.clone(),
-                            qname: tag.qname.clone(),
-                            start: tag.start,
-                            open_end: tag.end,
-                            content_start: tag.end,
-                            content_end: tag.end,
-                            #[cfg(test)]
-                            close_end: tag.end,
-                            self_closing: true,
-                        },
-                    );
+                    let scanned = ScannedRow {
+                        prefix: tag.prefix.clone(),
+                        qname: tag.qname.clone(),
+                        start: tag.start,
+                        open_end: tag.end,
+                        content_start: tag.end,
+                        content_end: tag.end,
+                        #[cfg(test)]
+                        close_end: tag.end,
+                        self_closing: true,
+                    };
+                    if rows.insert(row_number, scanned).is_some() {
+                        duplicates.push(format!("duplicate row {}", row_number + 1));
+                    }
                 }
             } else {
                 row = Some(PendingRow {
@@ -284,11 +288,18 @@ pub(crate) fn scan_sheet(xml: &str) -> Result<ScannedSheet, String> {
         }
     }
     cells.sort_by(|a, b| (a.row, a.col).cmp(&(b.row, b.col)));
+    let mut seen: HashSet<&str> = HashSet::with_capacity(cells.len());
+    for cell in &cells {
+        if !seen.insert(cell.reference.as_str()) {
+            duplicates.push(format!("duplicate cell {}", cell.reference));
+        }
+    }
     Ok(ScannedSheet {
         cells,
         rows,
         sheet_data,
         main_prefix,
+        duplicates,
     })
 }
 

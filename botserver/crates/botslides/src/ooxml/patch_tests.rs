@@ -30,6 +30,22 @@ fn slide_xml(shapes: &[String]) -> String {
     )
 }
 
+fn identified_text_shape(
+    id: u32,
+    x: i64,
+    y: i64,
+    cx: i64,
+    cy: i64,
+    paragraphs: &[&str],
+) -> String {
+    text_shape(x, y, cx, cy, paragraphs).replace(
+        "<p:sp><p:spPr>",
+        &format!(
+            "<p:sp><p:nvSpPr><p:cNvPr id=\"{id}\" name=\"Box {id}\"/></p:nvSpPr><p:spPr>"
+        ),
+    )
+}
+
 fn package(entries: &[(&str, &str)]) -> Vec<u8> {
     let mut buf = Cursor::new(Vec::new());
     {
@@ -72,8 +88,10 @@ fn only_the_planned_part_changes() {
         part: "ppt/slides/slide2.xml".to_string(),
         shapes: vec![ShapePatch {
             shape: 0,
+            shape_id: None,
             paragraphs: vec![ParagraphOp::Rewrite {
                 index: 0,
+                run: None,
                 text: "Two edited".to_string(),
             }],
             geometry: None,
@@ -103,6 +121,7 @@ fn an_inserted_paragraph_inherits_its_neighbour_formatting() {
         part: "ppt/slides/slide1.xml".to_string(),
         shapes: vec![ShapePatch {
             shape: 0,
+            shape_id: None,
             paragraphs: vec![ParagraphOp::Insert {
                 anchor: 0,
                 after: true,
@@ -148,6 +167,7 @@ fn a_removed_paragraph_leaves_the_others_verbatim() {
         part: "ppt/slides/slide1.xml".to_string(),
         shapes: vec![ShapePatch {
             shape: 0,
+            shape_id: None,
             paragraphs: vec![ParagraphOp::Remove { index: 1 }],
             geometry: None,
             format: None,
@@ -176,6 +196,7 @@ fn a_moved_shape_writes_only_the_rectangle_numbers() {
         part: "ppt/slides/slide1.xml".to_string(),
         shapes: vec![ShapePatch {
             shape: 0,
+            shape_id: None,
             paragraphs: Vec::new(),
             // Pixels: 50/20 at 200x100 (the source is 10/20 at 400x100).
             geometry: Some(GeometryPx {
@@ -204,8 +225,10 @@ fn a_plan_that_resolves_to_nothing_keeps_the_package() {
         part: "ppt/slides/slide1.xml".to_string(),
         shapes: vec![ShapePatch {
             shape: 0,
+            shape_id: None,
             paragraphs: vec![ParagraphOp::Rewrite {
                 index: 0,
+                run: None,
                 text: "Same".to_string(),
             }],
             geometry: None,
@@ -217,3 +240,53 @@ fn a_plan_that_resolves_to_nothing_keeps_the_package() {
     assert_eq!(patched.slides_patched, 0);
     assert_eq!(patched.bytes, original, "an unchanged save keeps the bytes");
 }
+
+#[test]
+fn moving_one_editor_pixel_writes_exactly_12700_emu_and_is_idempotent() {
+    let xml = slide_xml(&[text_shape(127_000, 254_000, 5_080_000, 1_270_000, &["Text"])]);
+    let original = package(&[("ppt/slides/slide1.xml", &xml)]);
+    let geometry = GeometryPx {
+        x: 11.0,
+        y: 20.0,
+        width: 400.0,
+        height: 100.0,
+    };
+    let plan = SlidePatch {
+        part: "ppt/slides/slide1.xml".to_string(),
+        shapes: vec![ShapePatch {
+            shape: 0,
+            shape_id: None,
+            paragraphs: Vec::new(),
+            geometry: Some(geometry),
+            format: None,
+        }],
+        tables: Vec::new(),
+    };
+    let patched = update_pptx_parts(&original, &[plan]).expect("patch");
+    let content = part(&patched.bytes, "ppt/slides/slide1.xml");
+    assert!(content.contains("<a:off x=\"139700\" y=\"254000\"/>"), "{content}");
+    assert!(content.contains("<a:ext cx=\"5080000\" cy=\"1270000\"/>"), "{content}");
+
+    let again = update_pptx_parts(
+        &patched.bytes,
+        &[SlidePatch {
+            part: "ppt/slides/slide1.xml".to_string(),
+            shapes: vec![ShapePatch {
+                shape: 0,
+                shape_id: None,
+                paragraphs: Vec::new(),
+                geometry: Some(geometry),
+                format: None,
+            }],
+            tables: Vec::new(),
+        }],
+    )
+    .expect("second patch");
+    assert_eq!(
+        again.bytes, patched.bytes,
+        "a repeated save of the same position must not drift"
+    );
+}
+
+#[path = "patch_geometry_tests.rs"]
+mod geometry_tests;

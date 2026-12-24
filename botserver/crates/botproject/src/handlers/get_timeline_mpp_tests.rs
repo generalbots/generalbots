@@ -65,6 +65,28 @@ async fn public_handler_pipeline_imports_real_mpp14_fixture_and_persists_it() {
     assert_eq!(service.get_all_projects().await.len(), 1);
     let stored = service.get_tasks_for_project(result.project.id).await;
     assert_eq!(stored.len(), 4);
+
+    // P01 — the real upload pipeline retains the exact source bytes bound to
+    // this project, tenant and revision for an honest original download.
+    let retained = service
+        .authorized_retained_source(result.project.id, org)
+        .await
+        .expect("original MPP bytes retained");
+    assert_eq!(retained.project_id, result.project.id);
+    assert_eq!(retained.organization_id, org);
+    assert_eq!(retained.revision, result.project.revision);
+    assert_eq!(retained.source_kind, "ms_project_mpp");
+    assert_eq!(retained.filename, "nested.mpp");
+    assert_eq!(retained.content_type, "application/vnd.ms-project");
+    assert_eq!(retained.byte_len, bytes.len());
+    assert_eq!(
+        retained.decode_bytes().expect("retained MPP bytes verify"),
+        bytes.to_vec()
+    );
+    assert!(service
+        .authorized_retained_source(result.project.id, Uuid::new_v4())
+        .await
+        .is_none());
 }
 
 #[tokio::test]
