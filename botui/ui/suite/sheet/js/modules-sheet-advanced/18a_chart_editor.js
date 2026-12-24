@@ -14,6 +14,7 @@ window.SheetChartEditor = (function () {
 
   function field(labelText, control) {
     const row = document.createElement("label");
+    row.className = "ss-charting-field";
     row.style.cssText = "display:block;margin-bottom:8px;";
     const span = document.createElement("span");
     span.textContent = labelText;
@@ -27,6 +28,47 @@ window.SheetChartEditor = (function () {
     return row;
   }
 
+  function input(type, id, value) {
+    const control = document.createElement("input");
+    control.type = type;
+    control.id = id;
+    if (value != null) control.value = value;
+    return control;
+  }
+
+  function select(id, options, selected) {
+    const control = document.createElement("select");
+    control.id = id;
+    options.forEach(function (pair) {
+      const option = document.createElement("option");
+      option.value = pair[0];
+      option.textContent = t(pair[1], pair[2]);
+      if (pair[0] === selected) option.selected = true;
+      control.appendChild(option);
+    });
+    return control;
+  }
+
+  function initialSeries(chart) {
+    const datasets = Array.isArray(chart.datasets) ? chart.datasets : [];
+    const definitions = chart.definition && Array.isArray(chart.definition.series) ? chart.definition.series : [];
+    const count = Math.max(datasets.length, definitions.length);
+    const out = [];
+    for (let i = 0; i < count; i += 1) {
+      const dataset = datasets[i] || {};
+      const definition = definitions[i] || {};
+      out.push({
+        label: dataset.label != null ? String(dataset.label) : String(definition.name || ""),
+        values: String(definition.values_ref || ""),
+        color: String(dataset.color || "#2563eb"),
+        type: String(dataset.type || "auto"),
+        axis: String(dataset.axis || "primary"),
+        format: String(dataset.format || ""),
+      });
+    }
+    return out;
+  }
+
   function open(chart, anchorEl, onApply) {
     const existing = document.getElementById("ss-chart-editor");
     if (existing) existing.remove();
@@ -36,50 +78,141 @@ window.SheetChartEditor = (function () {
       data_range: chart.data_range || "",
       label_range: chart.label_range || "",
     };
+    const originalOptions = chart.options || {};
 
     const box = document.createElement("div");
     box.id = "ss-chart-editor";
     box.setAttribute("role", "dialog");
     box.setAttribute("aria-label", t("sheet-charting-edit-title", "Edit chart"));
     box.style.cssText =
-      "position:fixed;z-index:var(--z-overlay);min-width:250px;padding:14px;border-radius: var(--id-radius-sm);" +
+      "position:fixed;z-index:var(--z-overlay);width:min(520px,92vw);max-height:84vh;overflow:auto;padding:14px;border-radius: var(--id-radius-sm);" +
       "background:var(--sheet-bg-elevated,var(--id-ink));color:var(--sheet-fg,var(--id-gray-100));" +
       "border:1px solid var(--sheet-border,var(--id-ink));box-shadow:0 10px 30px color-mix(in srgb, var(--id-ink) 45%, transparent);" +
       "font:13px system-ui,sans-serif;";
 
-    const titleInput = document.createElement("input");
-    titleInput.type = "text";
-    titleInput.value = chart.title || "";
-    titleInput.id = "ssChartTitle";
-
-    const typeSelect = document.createElement("select");
-    typeSelect.id = "ssChartType";
-    const typeOptions = [["bar", "Bar"], ["column", "Column"], ["line", "Line"], ["area", "Area"], ["pie", "Pie"], ["scatter", "Scatter"]];
-    const currentType = chart.chart_type || "bar";
-    if (!typeOptions.some(function (pair) { return pair[0] === currentType; })) {
-      typeOptions.push([currentType, currentType]);
-    }
-    typeOptions.forEach(function (pair) {
+    const titleInput = input("text", "ssChartTitle", chart.title || "");
+    const typeOptions = [["bar", "sheet-charting-type-bar", "Bar"], ["column", "sheet-charting-type-column", "Column"], ["line", "sheet-charting-type-line", "Line"], ["area", "sheet-charting-type-area", "Area"], ["pie", "sheet-charting-type-pie", "Pie"], ["scatter", "sheet-charting-type-scatter", "Scatter"]];
+    const typeSelect = select("ssChartType", typeOptions, original.chart_type);
+    if (!typeOptions.some(function (pair) { return pair[0] === original.chart_type; })) {
       const option = document.createElement("option");
-      option.value = pair[0];
-      const typeKey = "sheet-charting-type-" + pair[0];
-      option.textContent = t(typeKey, pair[1]);
-      option.setAttribute("data-i18n", typeKey);
-      if (currentType === pair[0]) option.selected = true;
+      option.value = original.chart_type;
+      option.textContent = t("sheet-charting-type-" + original.chart_type, original.chart_type);
+      option.selected = true;
       typeSelect.appendChild(option);
-    });
-
-    const rangeInput = document.createElement("input");
-    rangeInput.type = "text";
-    rangeInput.value = chart.data_range || "";
-    rangeInput.id = "ssChartRange";
+    }
+    const rangeInput = input("text", "ssChartRange", chart.data_range || "");
     rangeInput.placeholder = "A1:B11";
-
-    const labelInput = document.createElement("input");
-    labelInput.type = "text";
-    labelInput.value = chart.label_range || "";
-    labelInput.id = "ssChartLabelRange";
+    const labelInput = input("text", "ssChartLabelRange", chart.label_range || "");
     labelInput.placeholder = "A2:A11";
+
+    const pane = document.createElement("div");
+    pane.className = "ss-charting-data-pane";
+    const paneTitle = document.createElement("h3");
+    paneTitle.className = "ss-charting-pane-title";
+    paneTitle.textContent = t("sheet-charting-data-pane", "Chart data");
+    pane.appendChild(paneTitle);
+    const backing = document.createElement("p");
+    backing.className = "ss-charting-backing";
+    backing.textContent = chart.id
+      ? t("sheet-charting-backing-workbook", "Workbook-backed chart — unsupported edits are disclosed before saving.")
+      : t("sheet-charting-backing-local", "Local only — this chart is not stored in the workbook package yet.");
+    pane.appendChild(backing);
+
+    const seriesList = document.createElement("div");
+    seriesList.id = "ssChartSeriesList";
+    seriesList.className = "ss-charting-series-list";
+    const series = initialSeries(chart);
+    series.forEach(function (item, index) {
+      const row = document.createElement("div");
+      row.className = "ss-charting-series-row ss-chart-series-row";
+      row.setAttribute("data-series-index", String(index));
+      const name = input("text", "ssChartSeriesLabel" + index, item.label);
+      name.className = "ss-charting-series-label";
+      name.setAttribute("aria-label", t("sheet-charting-series-name", "Series name"));
+      const values = input("text", "ssChartSeriesRange" + index, item.values);
+      values.className = "ss-charting-series-values";
+      values.placeholder = "B2:B3";
+      values.setAttribute("aria-label", t("sheet-charting-series-range", "Y values range"));
+      const color = input("color", "ssChartSeriesColor" + index, item.color);
+      color.className = "ss-charting-series-color";
+      color.setAttribute("aria-label", t("sheet-charting-series-color", "Series color"));
+      const type = select("ssChartSeriesType" + index, [
+        ["auto", "sheet-charting-series-type-auto", "Series type: auto"],
+        ["bar", "sheet-charting-type-bar", "Bar"],
+        ["column", "sheet-charting-type-column", "Column"],
+        ["line", "sheet-charting-type-line", "Line"],
+        ["area", "sheet-charting-type-area", "Area"],
+        ["scatter", "sheet-charting-type-scatter", "Scatter"],
+      ], item.type);
+      type.className = "ss-charting-series-type";
+      type.setAttribute("aria-label", t("sheet-charting-series-type", "Series type"));
+      const axis = select("ssChartSeriesAxis" + index, [
+        ["primary", "sheet-charting-axis-primary", "Primary axis"],
+        ["secondary", "sheet-charting-secondary-axis", "Secondary axis"],
+      ], item.axis);
+      axis.className = "ss-charting-series-axis";
+      axis.setAttribute("aria-label", t("sheet-charting-series-axis", "Series axis"));
+      const format = input("text", "ssChartSeriesFormat" + index, item.format);
+      format.className = "ss-charting-series-format";
+      format.placeholder = "#,##0.0";
+      format.setAttribute("aria-label", t("sheet-charting-series-format", "Series number format"));
+      row.appendChild(name);
+      row.appendChild(values);
+      row.appendChild(color);
+      row.appendChild(type);
+      row.appendChild(axis);
+      row.appendChild(format);
+      seriesList.appendChild(row);
+    });
+    pane.appendChild(field(t("sheet-charting-data-pane", "Series"), seriesList));
+
+    const styleRow = document.createElement("div");
+    styleRow.className = "ss-charting-style-row";
+    const legendSelect = select("ssChartLegend", [
+      ["auto", "sheet-charting-legend-auto", "Legend: auto"],
+      ["top", "sheet-charting-legend-top", "Legend: top"],
+      ["right", "sheet-charting-legend-right", "Legend: right"],
+      ["bottom", "sheet-charting-legend-bottom", "Legend: bottom"],
+      ["left", "sheet-charting-legend-left", "Legend: left"],
+      ["none", "sheet-charting-legend-none", "Legend: hidden"],
+    ], originalOptions.legend || originalOptions.legend_position || "auto");
+    const dataLabelsToggle = input("checkbox", "ssChartDataLabels");
+    dataLabelsToggle.checked = !!originalOptions.dataLabels;
+    const dataLabelsWrap = document.createElement("label");
+    dataLabelsWrap.appendChild(dataLabelsToggle);
+    dataLabelsWrap.appendChild(document.createTextNode(" " + t("sheet-charting-data-labels", "Data labels")));
+    const xTitleInput = input("text", "ssChartXTitle", originalOptions.xTitle || originalOptions.x_axis_title || "");
+    const yTitleInput = input("text", "ssChartYTitle", originalOptions.yTitle || originalOptions.y_axis_title || "");
+    const axisUnitInput = input("text", "ssChartAxisUnit", originalOptions.axisUnit || "");
+    axisUnitInput.className = "ss-charting-axis-unit";
+    axisUnitInput.setAttribute("aria-label", t("sheet-charting-axis-unit", "Axis units"));
+    const formatInput = input("text", "ssChartNumberFormat", originalOptions.numberFormat || "");
+    const missingSelect = select("ssChartMissing", [
+      ["gap", "sheet-charting-missing-gap", "Missing values: gap"],
+      ["zero", "sheet-charting-missing-zero", "Missing values: zero"],
+      ["connect", "sheet-charting-missing-connect", "Missing values: connect"],
+    ], originalOptions.missing || "gap");
+    const minInput = input("number", "ssChartMin", originalOptions.min != null ? originalOptions.min : "");
+    const maxInput = input("number", "ssChartMax", originalOptions.max != null ? originalOptions.max : "");
+    styleRow.appendChild(legendSelect);
+    styleRow.appendChild(dataLabelsWrap);
+    styleRow.appendChild(xTitleInput);
+    styleRow.appendChild(yTitleInput);
+    styleRow.appendChild(formatInput);
+    styleRow.appendChild(missingSelect);
+    pane.appendChild(styleRow);
+    pane.appendChild(field(t("sheet-charting-axis-unit", "Axis units"), axisUnitInput));
+    const bounds = document.createElement("div");
+    bounds.className = "ss-charting-bounds";
+    bounds.appendChild(field(t("sheet-charting-min", "Minimum bound"), minInput));
+    bounds.appendChild(field(t("sheet-charting-max", "Maximum bound"), maxInput));
+    pane.appendChild(bounds);
+
+    const status = document.createElement("p");
+    status.id = "ssChartStatus";
+    status.className = "ss-charting-status";
+    status.setAttribute("role", "status");
+    status.setAttribute("aria-live", "polite");
 
     const actions = document.createElement("div");
     actions.style.cssText = "display:flex;gap:8px;justify-content:flex-end;margin-top:10px;";
@@ -105,8 +238,50 @@ window.SheetChartEditor = (function () {
     box.appendChild(field(t("sheet-charting-editor-type", "Type"), typeSelect));
     box.appendChild(field(t("sheet-charting-editor-data-range", "Data range"), rangeInput));
     box.appendChild(field(t("sheet-charting-editor-category-range", "Category range"), labelInput));
+    box.appendChild(pane);
+    box.appendChild(status);
     box.appendChild(actions);
     document.body.appendChild(box);
+
+    function unsupportedState() {
+      const rows = Array.prototype.map.call(seriesList.querySelectorAll(".ss-charting-series-row"), function (row) {
+        const value = function (selector) {
+          const element = row.querySelector(selector);
+          return element ? element.value : "";
+        };
+        return {
+          label: value(".ss-charting-series-label"),
+          values: value(".ss-charting-series-values"),
+          color: value(".ss-charting-series-color"),
+          type: value(".ss-charting-series-type"),
+          axis: value(".ss-charting-series-axis"),
+          format: value(".ss-charting-series-format"),
+        };
+      });
+      return JSON.stringify({
+        options: {
+          legend: legendSelect.value,
+          dataLabels: dataLabelsToggle.checked,
+          xTitle: xTitleInput.value,
+          yTitle: yTitleInput.value,
+          axisUnit: axisUnitInput.value,
+          numberFormat: formatInput.value,
+          missing: missingSelect.value,
+          min: minInput.value,
+          max: maxInput.value,
+        },
+        series: rows,
+      });
+    }
+
+    const initialUnsupported = unsupportedState();
+    const clearRefusal = function () {
+      box.removeAttribute("data-unsupported-edits");
+      status.removeAttribute("data-state");
+      status.textContent = "";
+    };
+    box.addEventListener("input", clearRefusal);
+    box.addEventListener("change", clearRefusal);
 
     const rect = anchorEl && anchorEl.getBoundingClientRect
       ? anchorEl.getBoundingClientRect()
@@ -129,19 +304,26 @@ window.SheetChartEditor = (function () {
     };
     cancel.addEventListener("click", close);
     save.addEventListener("click", function () {
-      close();
-      if (typeof onApply === "function") {
-        const changes = {};
-        const nextTitle = titleInput.value;
-        const nextType = typeSelect.value;
-        const nextRange = rangeInput.value.trim();
-        const nextLabel = labelInput.value.trim();
-        if (nextTitle !== original.title) changes.title = nextTitle;
-        if (nextType !== original.chart_type) changes.chart_type = nextType;
-        if (nextRange && nextRange !== original.data_range) changes.data_range = nextRange;
-        if (nextLabel !== original.label_range) changes.label_range = nextLabel;
-        if (Object.keys(changes).length) onApply(changes);
+      if (unsupportedState() !== initialUnsupported) {
+        const refusal = t("sheet-charting-unsupported-edits",
+          "This workbook-backed chart cannot save series, style, axis units, bounds or analysis changes yet. Supported edits are title, type, data range and category range. No changes were saved.");
+        status.textContent = refusal;
+        status.setAttribute("data-state", "error");
+        box.setAttribute("data-unsupported-edits", "true");
+        if (window.sheetNotify) window.sheetNotify(refusal, true);
+        return;
       }
+      const changes = {};
+      const nextTitle = titleInput.value;
+      const nextType = typeSelect.value;
+      const nextRange = rangeInput.value.trim();
+      const nextLabel = labelInput.value.trim();
+      if (nextTitle !== original.title) changes.title = nextTitle;
+      if (nextType !== original.chart_type) changes.chart_type = nextType;
+      if (nextRange && nextRange !== original.data_range.trim()) changes.data_range = nextRange;
+      if (nextLabel !== original.label_range.trim()) changes.label_range = nextLabel;
+      close();
+      if (typeof onApply === "function" && Object.keys(changes).length) onApply(changes);
     });
     setTimeout(function () {
       document.addEventListener("pointerdown", dismiss);

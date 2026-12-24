@@ -174,13 +174,17 @@
     wrapper.innerHTML = renderSvg(def, width, height);
     layer.appendChild(wrapper);
 
-    const badge = document.createElement("span");
-    badge.className = "ss-charting-badge";
-    badge.textContent = t("sheet-charting-local-only", "Local only");
-    badge.setAttribute("data-i18n", "sheet-charting-local-only");
-    badge.setAttribute("data-i18n-title", "sheet-charting-local-note");
-    badge.setAttribute("role", "note");
-    layer.appendChild(badge);
+    const localOnly = Boolean(local || def.localOnly);
+    layer.setAttribute("data-ss-charting-backing", localOnly ? "local" : "workbook");
+    if (localOnly) {
+      const badge = document.createElement("span");
+      badge.className = "ss-charting-badge";
+      badge.textContent = t("sheet-charting-local-only", "Local only");
+      badge.setAttribute("data-i18n", "sheet-charting-local-only");
+      badge.setAttribute("data-i18n-title", "sheet-charting-local-note");
+      badge.setAttribute("role", "note");
+      layer.appendChild(badge);
+    }
 
     let table = dataTable(def, model);
     layer.appendChild(table);
@@ -216,7 +220,9 @@
 
     layer.setAttribute("data-ss-charting", def.chart_type);
     layer.setAttribute("data-ss-charting-id", id);
-    layer.setAttribute("title", t("sheet-charting-edit-hint", "Double-click to edit this local chart"));
+    layer.setAttribute("title", localOnly
+      ? t("sheet-charting-edit-hint", "Double-click to edit this local chart")
+      : t("sheet-charting-edit-hint-basic", "Double-click to edit"));
     layer.addEventListener("dblclick", function (event) {
       event.preventDefault();
       event.stopImmediatePropagation();

@@ -279,11 +279,11 @@
   }
 
   function reloadWorkbook() {
-    return fetch("/api/sheet/load?id=" + encodeURIComponent(chartSheetId()))
+    return fetch("/api/sheet/load?id=" + encodeURIComponent(chartSheetId()), { credentials: "same-origin" })
       .then(function (r) { return r.json(); })
       .then(function (sheet) {
         if (sheet && !sheet.error) window.__LOADED_SHEET = sheet;
-        renderAll();
+        (window.SheetCharting && window.SheetCharting.renderAll ? window.SheetCharting.renderAll : renderAll)();
         return sheet;
       })
       .catch(function () { return null; });

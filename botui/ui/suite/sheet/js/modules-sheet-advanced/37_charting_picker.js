@@ -7,6 +7,56 @@
     "sunburst", "combo", "stacked-bar", "stacked-column", "clustered-bar", "clustered-column",
   ];
   const HIERARCHY = { heatmap: true, treemap: true, sunburst: true };
+  const SERIES_TYPES = [
+    { value: "auto", key: "sheet-charting-series-type-auto", fallback: "Series type: auto" },
+    { value: "bar", key: "sheet-charting-type-bar", fallback: "Bar" },
+    { value: "column", key: "sheet-charting-type-column", fallback: "Column" },
+    { value: "line", key: "sheet-charting-type-line", fallback: "Line" },
+    { value: "area", key: "sheet-charting-type-area", fallback: "Area" },
+    { value: "scatter", key: "sheet-charting-type-scatter", fallback: "Scatter" },
+  ];
+
+  function isLocalSource(source) {
+    if (!source) return true;
+    return source.localOnly === true || /^local-/.test(String(source.id || ""));
+  }
+
+  function isWorkbookSource(source) {
+    return Boolean(source && source.id && !isLocalSource(source));
+  }
+
+  function currentSheetId() {
+    try {
+      if (window.SheetCharts && typeof window.SheetCharts.currentSheetId === "function") {
+        const value = window.SheetCharts.currentSheetId();
+        if (value) return String(value);
+      }
+      if (window.__LOADED_SHEET && window.__LOADED_SHEET.id) return String(window.__LOADED_SHEET.id);
+      if (window.__SHEET_INITIAL_ID) return String(window.__SHEET_INITIAL_ID);
+    } catch (error) { /* fall through */ }
+    return "current";
+  }
+
+  function currentWorksheetIndex() {
+    try {
+      if (window.SheetCharts && typeof window.SheetCharts.currentWorksheetIndex === "function") {
+        return Number(window.SheetCharts.currentWorksheetIndex()) || 0;
+      }
+      if (window.SheetCore && typeof window.SheetCore.wsIndex === "function") {
+        return Number(window.SheetCore.wsIndex()) || 0;
+      }
+    } catch (error) { /* fall through */ }
+    return 0;
+  }
+
+  function csrfHeaders() {
+    const headers = { "Content-Type": "application/json" };
+    try {
+      const match = String(document.cookie || "").match(/(?:^|;\s*)csrf_token=([^;]+)/);
+      if (match) headers["X-CSRF-Token"] = decodeURIComponent(match[1]);
+    } catch (error) { /* cookie unavailable */ }
+    return headers;
+  }
 
   function sheetNames() {
     const sheet = window.__LOADED_SHEET;
@@ -202,7 +252,8 @@
     const backing = document.createElement("p");
     backing.id = "ss-charting-backing-warning";
     backing.className = "ss-charting-backing";
-    backing.textContent = source.id
+    const workbookSource = isWorkbookSource(source);
+    backing.textContent = workbookSource
       ? label("sheet-charting-backing-workbook", "Workbook-backed chart — unsupported edits are disclosed before saving.")
       : label("sheet-charting-backing-local", "Local only — this chart is not stored in the workbook package yet.");
     dataPane.appendChild(backing);
@@ -265,12 +316,16 @@
       { value: "zero", key: "sheet-charting-missing-zero", fallback: "Missing values: zero" },
       { value: "connect", key: "sheet-charting-missing-connect", fallback: "Missing values: connect" }
     ], (source.options && source.options.missing) || "gap");
+    const axisUnitInput = input("text", "ss-charting-axis-unit", (source.options && source.options.axisUnit) || "");
+    axisUnitInput.className = "ss-charting-axis-unit";
+    axisUnitInput.setAttribute("aria-label", label("sheet-charting-axis-unit", "Axis units"));
     styleRow.appendChild(legendSelect);
     styleRow.appendChild(dataLabelsWrap);
     styleRow.appendChild(xTitleInput);
     styleRow.appendChild(yTitleInput);
     styleRow.appendChild(formatInput);
     styleRow.appendChild(missingSelect);
+    styleRow.appendChild(field("sheet-charting-axis-unit", "Axis units", axisUnitInput));
     dataPane.appendChild(styleRow);
 
     const seriesList = document.createElement("div");
@@ -292,11 +347,19 @@
     body.appendChild(dataPane);
 
     let seriesConfig = Array.isArray(source.seriesConfig) ? source.seriesConfig.map(function (item) {
-      return { label: String(item.label || ""), values: String(item.values || ""), color: String(item.color || "") };
+      return {
+        label: String(item.label || ""),
+        values: String(item.values || ""),
+        color: String(item.color || ""),
+        type: String(item.type || "auto"),
+        axis: String(item.axis || "primary"),
+        format: String(item.format || ""),
+      };
     }) : null;
     let seriesDirty = false;
     let transposed = !!(source.options && source.options.transposed);
     let currentBound = { labels: [], series: [] };
+    let initialUnsupported = "";
 
     function seriesHeader(index) {
       return columnRange(rangeInput.value, sheetSelect.value, (function () {
@@ -321,7 +384,14 @@
             data = window.SheetChartingData.seriesRangeValues ? window.SheetChartingData.seriesRangeValues(ref) : [];
           }
           if (!data.length && bound.series[index] && bound.series[index].data) data = bound.series[index].data.slice();
-          return { label: item.label || bound.series[index] && bound.series[index].label || ("Series " + (index + 1)), data: data, color: item.color || "" };
+          return {
+            label: item.label || bound.series[index] && bound.series[index].label || ("Series " + (index + 1)),
+            data: data,
+            color: item.color || "",
+            type: item.type || "auto",
+            axis: item.axis || "primary",
+            format: item.format || "",
+          };
         });
         if (resolved.some(function (item) { return item.data.some(function (v) { return v != null; }); })) {
           bound = { range: effectiveRange, labels: bound.labels || [], series: resolved };
@@ -347,6 +417,19 @@
         const colorInput = input("color", "ss-charting-series-color-" + index, item.color || "#2563eb");
         colorInput.className = "ss-charting-series-color";
         colorInput.setAttribute("aria-label", label("sheet-charting-series-color", "Series color"));
+        const typeSelect = select("ss-charting-series-type-" + index, SERIES_TYPES, item.type || "auto");
+        typeSelect.className = "ss-charting-series-type";
+        typeSelect.setAttribute("aria-label", label("sheet-charting-series-type", "Series type"));
+        const axisSelect = select("ss-charting-series-axis-" + index, [
+          { value: "primary", key: "sheet-charting-axis-primary", fallback: "Primary axis" },
+          { value: "secondary", key: "sheet-charting-secondary-axis", fallback: "Secondary axis" },
+        ], item.axis || "primary");
+        axisSelect.className = "ss-charting-series-axis";
+        axisSelect.setAttribute("aria-label", label("sheet-charting-series-axis", "Series axis"));
+        const formatInput = input("text", "ss-charting-series-format-" + index, item.format || "");
+        formatInput.className = "ss-charting-series-format";
+        formatInput.placeholder = "#,##0.0";
+        formatInput.setAttribute("aria-label", label("sheet-charting-series-format", "Series number format"));
         const up = button("sheet-charting-series-up", "Up", "ss-charting-series-move");
         up.setAttribute("data-direction", "-1");
         up.disabled = index === 0;
@@ -358,6 +441,9 @@
         row.appendChild(nameInput);
         row.appendChild(valuesInput);
         row.appendChild(colorInput);
+        row.appendChild(typeSelect);
+        row.appendChild(axisSelect);
+        row.appendChild(formatInput);
         row.appendChild(up);
         row.appendChild(down);
         row.appendChild(remove);
@@ -373,9 +459,15 @@
         const labelInput = row.querySelector(".ss-charting-series-label");
         const valuesInput = row.querySelector(".ss-charting-series-values");
         const colorInput = row.querySelector(".ss-charting-series-color");
+        const typeSelect = row.querySelector(".ss-charting-series-type");
+        const axisSelect = row.querySelector(".ss-charting-series-axis");
+        const formatInput = row.querySelector(".ss-charting-series-format");
         if (labelInput) seriesConfig[index].label = labelInput.value;
         if (valuesInput) seriesConfig[index].values = valuesInput.value;
         if (colorInput) seriesConfig[index].color = colorInput.value;
+        if (typeSelect) seriesConfig[index].type = typeSelect.value;
+        if (axisSelect) seriesConfig[index].axis = axisSelect.value;
+        if (formatInput) seriesConfig[index].format = formatInput.value;
       });
     }
 
@@ -423,9 +515,25 @@
     transposeBtn.addEventListener("click", function () { transposed = !transposed; refresh(); });
     addSeriesBtn.addEventListener("click", function () {
       updateSeriesConfigFromDom();
-      if (!seriesConfig) seriesConfig = (currentBound.series || []).map(function (item) { return { label: item.label || "", values: "", color: "" }; });
+      if (!seriesConfig) seriesConfig = (currentBound.series || []).map(function (item) {
+        return {
+          label: item.label || "",
+          values: "",
+          color: item.color || "",
+          type: item.type || "auto",
+          axis: item.axis || "primary",
+          format: item.format || "",
+        };
+      });
       const index = seriesConfig.length;
-      seriesConfig.push({ label: "Series " + (index + 1), values: seriesHeader(index), color: "" });
+      seriesConfig.push({
+        label: "Series " + (index + 1),
+        values: seriesHeader(index),
+        color: "",
+        type: "auto",
+        axis: "primary",
+        format: "",
+      });
       seriesDirty = true;
       renderSeriesList();
       refresh();
@@ -563,9 +671,25 @@
         label_range: categoryInput.value,
         labels: bound.labels,
         datasets: bound.series.map(function (series) {
-          return { label: series.label, data: series.data, color: series.color || "" };
+          return {
+            label: series.label,
+            data: series.data,
+            color: series.color || "",
+            type: series.type || "auto",
+            axis: series.axis || "primary",
+            format: series.format || "",
+          };
         }),
-        seriesConfig: seriesConfig ? seriesConfig.slice() : [],
+        seriesConfig: seriesConfig ? seriesConfig.map(function (item) {
+          return {
+            label: item.label || "",
+            values: item.values || "",
+            color: item.color || "",
+            type: item.type || "auto",
+            axis: item.axis || "primary",
+            format: item.format || "",
+          };
+        }) : [],
         options: {
           palette: paletteSelect.value,
           min: minInput.value,
@@ -581,7 +705,8 @@
           yTitle: yTitleInput.value,
           numberFormat: formatInput.value,
           missing: missingSelect.value,
-          localOnly: !source.id
+          axisUnit: axisUnitInput.value,
+          localOnly: !workbookSource
         },
         analysis: {
           trendline: trendSelect.value,
@@ -596,7 +721,7 @@
           variance: varianceBox.checked,
         },
         position: source.position || defaultPosition(rangeInput.value),
-        localOnly: !source.id,
+        localOnly: !workbookSource,
       };
     }
 
@@ -605,7 +730,14 @@
       currentBound = computeBound();
       if (!seriesConfig) {
         seriesConfig = (currentBound.series || []).map(function (item, index) {
-          return { label: item.label || "", values: seriesHeader(index), color: item.color || "" };
+          return {
+            label: item.label || "",
+            values: seriesHeader(index),
+            color: item.color || "",
+            type: item.type || "auto",
+            axis: item.axis || "primary",
+            format: item.format || "",
+          };
         });
       }
       if (!skipSeriesList) renderSeriesList();
@@ -631,6 +763,106 @@
       status.textContent = label("sheet-charting-status-preview", "Preview updated for {type}.", {
         type: label("sheet-charting-type-" + selectedType, selectedType),
       });
+    }
+
+    function unsupportedState() {
+      return JSON.stringify({
+        options: {
+          palette: paletteSelect.value,
+          min: minInput.value,
+          max: maxInput.value,
+          bins: binsInput.value,
+          maxDepth: depthSelect.value,
+          header: headerToggle.checked,
+          labelColumn: labelToggle.checked,
+          transposed: transposed,
+          legend: legendSelect.value,
+          dataLabels: dataLabelsToggle.checked,
+          xTitle: xTitleInput.value,
+          yTitle: yTitleInput.value,
+          numberFormat: formatInput.value,
+          missing: missingSelect.value,
+          axisUnit: axisUnitInput.value,
+        },
+        seriesConfig: (seriesConfig || []).map(function (item) {
+          return {
+            label: item.label || "",
+            values: item.values || "",
+            color: item.color || "",
+            type: item.type || "auto",
+            axis: item.axis || "primary",
+            format: item.format || "",
+          };
+        }),
+        analysis: {
+          trendline: trendSelect.value,
+          movingPeriod: document.getElementById("ss-charting-period-input").value,
+          errorBars: errorBox.checked,
+          errorPercent: document.getElementById("ss-charting-error-input").value,
+          referenceValue: referenceValue.value,
+          referenceLabel: referenceLabel.value,
+          targetLow: document.getElementById("ss-charting-target-low-input").value,
+          targetHigh: document.getElementById("ss-charting-target-high-input").value,
+          variance: varianceBox.checked,
+        },
+      });
+    }
+
+    function supportedChanges() {
+      const changes = {};
+      const nextTitle = titleInput.value;
+      const nextType = selectedType;
+      const nextRange = applySheet(rangeInput.value.trim(), sheetSelect.value);
+      const nextLabel = categoryInput.value.trim() ? applySheet(categoryInput.value.trim(), sheetSelect.value) : "";
+      if (nextTitle !== String(source.title || "")) changes.title = nextTitle;
+      if (nextType !== String(source.chart_type || "")) changes.chart_type = nextType;
+      if (nextRange && nextRange !== String(source.data_range || "").trim()) changes.data_range = nextRange;
+      if (nextLabel !== String(source.label_range || "").trim()) changes.label_range = nextLabel;
+      return changes;
+    }
+
+    function reloadWorkbookAfterUpdate() {
+      const id = currentSheetId();
+      return fetch("/api/sheet/load?id=" + encodeURIComponent(id), { credentials: "same-origin" })
+        .then(function (response) { return response && response.ok ? response.json() : null; })
+        .then(function (sheet) {
+          if (sheet && !sheet.error) window.__LOADED_SHEET = sheet;
+          if (window.SheetCharting && typeof window.SheetCharting.renderAll === "function") {
+            window.SheetCharting.renderAll();
+          } else if (window.SheetChartsRender && typeof window.SheetChartsRender.renderAll === "function") {
+            window.SheetChartsRender.renderAll();
+          }
+          if (window.SheetTabs && typeof window.SheetTabs.render === "function") window.SheetTabs.render();
+          else if (window.SheetCore && typeof window.SheetCore.renderTabBar === "function") window.SheetCore.renderTabBar();
+        })
+        .catch(function () { return null; });
+    }
+
+    function saveWorkbookChart(changes) {
+      const payload = {
+        sheet_id: currentSheetId(),
+        worksheet_index: currentWorksheetIndex(),
+        chart_id: source.id,
+      };
+      if (changes.chart_type) payload.chart_type = changes.chart_type;
+      if (changes.title != null) payload.title = changes.title;
+      if (changes.data_range != null) payload.data_range = changes.data_range;
+      if (changes.label_range != null) payload.label_range = changes.label_range;
+      return fetch("/api/sheet/chart/update", {
+        method: "POST",
+        headers: csrfHeaders(),
+        credentials: "same-origin",
+        body: JSON.stringify(payload),
+      })
+        .then(function (response) {
+          return response.json().catch(function () { return {}; }).then(function (result) {
+            if (!response.ok || !result || !result.success) {
+              throw new Error((result && (result.error || result.message)) || ("HTTP " + response.status));
+            }
+            return result;
+          });
+        })
+        .then(function (result) { return reloadWorkbookAfterUpdate().then(function () { return result; }); });
     }
 
     typeButtons.forEach(function (option, index) {
@@ -714,7 +946,45 @@
         rangeInput.focus();
         return;
       }
-      if (source.id) {
+      if (workbookSource) {
+        if (unsupportedState() !== initialUnsupported) {
+          const refusal = label("sheet-charting-unsupported-edits",
+            "This workbook-backed chart cannot save series, style, axis units, bounds or analysis changes yet. Supported edits are title, type, data range and category range. No changes were saved.");
+          status.textContent = refusal;
+          status.setAttribute("data-state", "error");
+          dialog.setAttribute("data-unsupported-edits", "true");
+          if (window.sheetNotify) window.sheetNotify(refusal, true);
+          return;
+        }
+        const changes = supportedChanges();
+        if (!Object.keys(changes).length) {
+          closeDialog(dialog, restore, onKey, onDown);
+          return;
+        }
+        apply.disabled = true;
+        apply.setAttribute("aria-busy", "true");
+        status.textContent = label("sheet-charting-status-saving", "Saving chart changes…");
+        saveWorkbookChart(changes).then(function () {
+          apply.disabled = false;
+          apply.removeAttribute("aria-busy");
+          const message = label("sheet-charting-status-updated", "Workbook chart updated.");
+          status.textContent = message;
+          if (window.sheetNotify) window.sheetNotify(message, false);
+          closeDialog(dialog, restore, onKey, onDown);
+        }).catch(function (error) {
+          apply.disabled = false;
+          apply.removeAttribute("aria-busy");
+          const message = label("sheet-charting-error-update", "Could not update the chart: {error}", {
+            error: error && error.message ? error.message : "error",
+          });
+          status.textContent = message;
+          status.setAttribute("data-state", "error");
+          dialog.setAttribute("data-save-error", "true");
+          if (window.sheetNotify) window.sheetNotify(message, true);
+        });
+        return;
+      }
+      if (isLocalSource(source) && source.id) {
         const list = window.SheetCharting.localCharts();
         const index = list.findIndex(function (item) { return item.id === source.id; });
         if (index >= 0) list[index] = def;
@@ -734,6 +1004,7 @@
     document.addEventListener("pointerdown", onDown, true);
     window.SheetChartingPicker.dialog = dialog;
     refresh();
+    initialUnsupported = unsupportedState();
     titleInput.focus();
   }
 

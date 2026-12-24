@@ -284,7 +284,14 @@
       if (!labels.length && categories.length) labels = categories.slice();
       const resolvedNames = item.name_ref ? seriesRangeLabels(item.name_ref, read) : [];
       const liveName = resolvedNames.length && String(resolvedNames[0]).trim() !== "" ? String(resolvedNames[0]).trim() : "";
-      series.push({ label: liveName || item.name || (existing && existing.label) || "", color: (existing && existing.color) || "", data: data });
+      series.push({
+        label: liveName || item.name || (existing && existing.label) || "",
+        color: (existing && existing.color) || "",
+        type: (existing && existing.type) || "auto",
+        axis: (existing && existing.axis) || "primary",
+        format: (existing && existing.format) || "",
+        data: data,
+      });
     });
     if (!series.length) return null;
     return { labels: labels.length ? labels : (def.labels || []).slice(), series: series };
@@ -298,7 +305,17 @@
     if (!labels.length) labels = bound.labels && bound.labels.length ? bound.labels : (def.labels || []).slice();
     if (!def.datasets || !def.datasets.length) return { labels: labels, series: live };
     if (!read && live.length !== def.datasets.length) return null;
-    return { labels: labels, series: live.map(function (item, index) { const existing = def.datasets[index] || {}; return { label: existing.label || item.label || "", color: existing.color || "", data: item.data }; }) };
+    return { labels: labels, series: live.map(function (item, index) {
+      const existing = def.datasets[index] || {};
+      return {
+        label: existing.label || item.label || "",
+        color: existing.color || "",
+        type: existing.type || item.type || "auto",
+        axis: existing.axis || item.axis || "primary",
+        format: existing.format || item.format || "",
+        data: item.data,
+      };
+    }) };
   }
   function model(definition, read) {
     const def = definition || {};
@@ -324,6 +341,9 @@
         return {
           label: dataset.label || "",
           color: dataset.color || "",
+          type: dataset.type || "auto",
+          axis: dataset.axis || "primary",
+          format: dataset.format || "",
           // Keep source values immutable (#4212); options.min/max only bound
           // the viewport in the renderer.
           data: numbers(dataset.data),
