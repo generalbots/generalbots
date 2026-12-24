@@ -348,4 +348,3 @@ fn visit_relationship_node(
     state.insert(node.to_string(), 2);
     Ok(())
 }
-
