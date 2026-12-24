@@ -2,8 +2,13 @@
 
 use super::xlsx_acceptance_fixture::*;
 const AUTO_CALC: &str = r#"<calcPr calcId="124519" fullCalcOnLoad="1"/>"#;
+const MANUAL_CALC: &str = r#"<calcPr calcId="124519" calcMode="manual"/>"#;
 
 fn chart_package(chart_formula: &str) -> Vec<u8> {
+    chart_package_with_calc(chart_formula, AUTO_CALC)
+}
+
+fn chart_package_with_calc(chart_formula: &str, calc_pr: &str) -> Vec<u8> {
     let sheet_xml = concat!(
         r#"<?xml version="1.0" encoding="UTF-8" standalone="yes"?>"#,
         r#"<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" "#,
@@ -78,7 +83,7 @@ fn chart_package(chart_formula: &str) -> Vec<u8> {
         &[sheet_xml],
         None,
         "",
-        AUTO_CALC,
+        calc_pr,
         &[
             ("xl/worksheets/_rels/sheet1.xml.rels", sheet_rels.as_bytes()),
             ("xl/drawings/drawing1.xml", drawing.as_bytes()),
@@ -136,6 +141,49 @@ fn x06_chart_cache_refreshes_changed_point_and_keeps_unrelated_parts() {
         .expect("reopened chart model");
     assert_eq!(charts[0].datasets[0].data, vec![9.0, 8.0]);
     assert_eq!(charts[0].labels, vec!["Jan", "Feb"]);
+}
+
+#[test]
+fn x05_manual_mode_refuses_chart_cache_rewrite_and_keeps_unrelated_chart() {
+    let bytes = chart_package_with_calc("Sheet1!$B$2:$B$3", MANUAL_CALC);
+    let original_chart = part(&bytes, "xl/charts/chart1.xml");
+    let original_workbook = part(&bytes, "xl/workbook.xml");
+
+    let mut affected = import(&bytes);
+    set_number(&mut affected, 0, "1,1", 9.0);
+    let error = crate::storage::produce_xlsx(&affected)
+        .expect_err("manual mode must refuse chart cache rewrites");
+    assert!(error.contains("manual calculation"), "{error}");
+    assert!(
+        error.contains("refusing to preserve a recalculated chart cache"),
+        "{error}"
+    );
+    assert_eq!(
+        affected.source_bytes.as_deref(),
+        Some(bytes.as_slice()),
+        "refused manual chart save leaves source bytes untouched"
+    );
+    assert_eq!(
+        part(&bytes, "xl/charts/chart1.xml"),
+        original_chart,
+        "source package chart bytes remain untouched"
+    );
+
+    let mut safe = import(&bytes);
+    set_number(&mut safe, 0, "0,4", 4.0);
+    let saved = crate::storage::produce_xlsx(&safe).expect("independent literal in manual workbook");
+    assert_eq!(saved.plan, crate::storage::XlsxPlan::Preserve);
+    assert_eq!(
+        part(&saved.bytes, "xl/charts/chart1.xml"),
+        original_chart,
+        "unrelated manual edit must not rewrite the chart part"
+    );
+    assert_eq!(part(&saved.bytes, "xl/workbook.xml"), original_workbook);
+    assert!(
+        part_text(&saved.bytes, "xl/worksheets/sheet1.xml")
+            .contains(r#"<c r="E1"><v>4</v></c>"#),
+        "independent literal is written"
+    );
 }
 
 #[test]
