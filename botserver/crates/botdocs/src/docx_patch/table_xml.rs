@@ -339,8 +339,17 @@ pub(super) fn replace_child(root_xml: &str, target: &str, replacement: Option<St
     let Some(root) = next_tag(root_xml, 0) else {
         return root_xml.to_string();
     };
-    if root.closing || root.self_closing {
+    if root.closing {
         return root_xml.to_string();
+    }
+    if root.self_closing {
+        let Some(replacement) = replacement else {
+            return root_xml.to_string();
+        };
+        let body = root.body.trim_end();
+        let body = body.strip_suffix('/').unwrap_or(body).trim_end();
+        let qualified = body.split_whitespace().next().unwrap_or("");
+        return format!("<{body}>{replacement}</{qualified}>");
     }
     let close_start = root_xml
         .rfind("</")

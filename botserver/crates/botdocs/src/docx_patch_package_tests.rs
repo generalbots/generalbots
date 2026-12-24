@@ -156,7 +156,13 @@ fn fin204_noop_and_edits_preserve_package_and_other_paragraphs() -> Result<(), S
         let edited_html = html.replacen(title, replacement, 1);
         assert_ne!(edited_html, html, "title edit {label} must apply");
         let edited_model = crate::storage_core::html_to_paragraphs(&edited_html);
-        assert_eq!(edited_model, model, "plain model stays aligned for {label}");
+        assert_eq!(edited_model.len(), model.len(), "plain model stays aligned for {label}");
+        assert_eq!(edited_model[0], expected_text, "plain model text for {label}");
+        assert_eq!(
+            &edited_model[1..],
+            &model[1..],
+            "plain model keeps other paragraphs aligned for {label}"
+        );
         let outcome = patch_docx_with_content(&original, &edited_model, &edited_html)
             .map_err(|error| format!("{label}: {}", error.code()))?;
         let patched = outcome.bytes.ok_or_else(|| {

@@ -70,7 +70,7 @@ fn story_package_with_notes() -> Result<Vec<u8>, String> {
         W14_NS = W14_NS
     );
     let mut edits = botcore::office_zip::PackageEdits::new();
-    edits.add("word/footnotes.xml", footnotes.into_bytes());
+    edits.put("word/footnotes.xml", footnotes.into_bytes());
     edits.add("word/endnotes.xml", endnotes.into_bytes());
     botcore::office_zip::rewrite_package_editing(&base, &edits)
 }

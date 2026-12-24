@@ -273,7 +273,12 @@ fn story_edit_targets_each_story_and_preserves_every_other_part_and_paragraph()
 #[test]
 fn story_edit_noop_returns_original_package_bytes() -> Result<(), String> {
     let original = story_package()?;
-    let outcome = patch_story_paragraph(&original, "word/footer1.xml", "FOOT_ONCE", "Repeated")
+    let outcome = patch_story_paragraph(
+        &original,
+        "word/footer1.xml",
+        "FOOT_ONCE",
+        "Repeated tail",
+    )
         .map_err(|error| error.to_string())?;
     assert_eq!(outcome.bytes.as_deref(), Some(original.as_slice()));
     assert_eq!(outcome.report.re_emitted, 0);

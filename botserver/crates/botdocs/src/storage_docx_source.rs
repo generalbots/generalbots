@@ -311,6 +311,11 @@ pub(crate) async fn bytes_with_fidelity_from(
                 report = DocxPatchReport::refused(DocxPatchWarning::PackageUnreadable {
                     detail: error.code().to_string(),
                 });
+                // #4255 — a truncated ZIP package may still hold recoverable
+                // bytes; never replace it with a rebuild, even on opt-in.
+                if original_bytes.starts_with(b"PK\x03\x04") {
+                    return Err(DocxSourceError::Refused(report));
+                }
                 DocxSourceError::Refused(report.clone())
             }
         };
@@ -338,16 +343,8 @@ pub(crate) async fn bytes_with_fidelity_from(
         SourceLookup::None => {}
     }
     let bytes = convert_html_to_docx(title, content).map_err(DocxSourceError::Rebuild)?;
-    let fidelity = if stored_package {
-        DocxFidelity::Degraded
-    } else {
-        DocxFidelity::Regenerated
-    };
-    Ok(DocxBytes {
-        bytes,
-        fidelity,
-        patch: report,
-    })
+    let fidelity = if stored_package { DocxFidelity::Degraded } else { DocxFidelity::Regenerated };
+    Ok(DocxBytes { bytes, fidelity, patch: report })
 }
 
 /// #2042 — persist the package so the next save (and every save after a

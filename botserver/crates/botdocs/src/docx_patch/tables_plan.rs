@@ -341,7 +341,7 @@ pub(super) fn plan_cell_changes(
                 continue;
             }
             let Some(xml_cell) = effective.get(effective_index) else {
-                return Err(DocxPatchWarning::TableStyleChange { table: table_index });
+                return Err(DocxPatchWarning::TableStructureChange { table: table_index });
             };
             effective_index += 1;
             if actual_attrs == expected_attrs {
