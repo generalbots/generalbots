@@ -192,6 +192,10 @@ fn assert_package_transaction_matrix(
         candidate
     );
     assert_eq!(
+        edit_backend.recoverable(case.filename, "rev-1").unwrap(),
+        original
+    );
+    assert_eq!(
         edit_backend.published_bytes(case.filename).unwrap(),
         candidate
     );
@@ -275,6 +279,27 @@ fn assert_package_transaction_matrix(
     lost_backend.lose_next_acknowledgement();
     assert_eq!(
         commit(&lost_prepared, &mut lost_backend, limits)
+            .unwrap_err()
+            .code(),
+        "reconcile_required"
+    );
+    assert_eq!(lost_backend.publish_count(), 1);
+    assert_eq!(
+        lost_backend.published_bytes(case.filename).unwrap(),
+        candidate
+    );
+    let blocked_prepared = prepare_commit(
+        CommitRequest {
+            identity: identity_for(case.filename, "req-blocked", "op-blocked", "rev-1"),
+            format: case.format,
+            original: original.to_vec(),
+            candidate: candidate.to_vec(),
+        },
+        limits,
+    )
+    .unwrap();
+    assert_eq!(
+        commit(&blocked_prepared, &mut lost_backend, limits)
             .unwrap_err()
             .code(),
         "reconcile_required"

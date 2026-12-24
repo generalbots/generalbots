@@ -355,3 +355,55 @@ fn verification_rejects_protected_profiles_and_identity_mismatch() {
         check.name == "identity_binding" && check.status == CheckStatus::Failed
     }));
 }
+
+#[test]
+fn verification_rejects_changed_external_relationship_target() {
+    let limits = Limits::default();
+    let document = docx_document("<w:p><w:r><w:t>Hello</w:t></w:r></w:p>");
+    let original_rels: &[u8] = br#"<?xml version="1.0" encoding="UTF-8"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/><Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/hyperlink" Target="https://example.invalid/original" TargetMode="External"/></Relationships>"#;
+    let original = stored_zip(&[
+        ("[Content_Types].xml", CONTENT_TYPES_DOCX),
+        ("_rels/.rels", original_rels),
+        ("word/document.xml", document.as_slice()),
+    ]);
+    let original_text = std::str::from_utf8(original_rels).unwrap();
+    let target = "https://example.invalid/original";
+    let start = original_text.find(target).unwrap();
+    let end = start + target.len();
+    let replacement = b"https://evil.invalid/changed".to_vec();
+    let changed_text = original_text.replace(target, std::str::from_utf8(&replacement).unwrap());
+    let candidate = stored_zip(&[
+        ("[Content_Types].xml", CONTENT_TYPES_DOCX),
+        ("_rels/.rels", changed_text.as_bytes()),
+        ("word/document.xml", document.as_slice()),
+    ]);
+    let request = VerificationRequest {
+        format: DocumentFormat::Docx,
+        original_sha256: sha256(&original),
+        allowed_changes: vec![AllowedChange {
+            part: Some("_rels/.rels".to_string()),
+            start,
+            end,
+            replacement,
+            effect: SemanticEffect {
+                kind: EffectKind::ReplaceAttribute,
+                target: "_rels/.rels".to_string(),
+            },
+        }],
+        required_values: Vec::new(),
+        required_evidence: Vec::new(),
+        evidence: Vec::new(),
+    };
+    let outcome = verify_candidate(&request, &original, &candidate, &limits);
+    assert!(!outcome.report.passed());
+    assert!(outcome.report.checks.iter().any(|check| {
+        check.name == "intended_byte_ranges" && check.status == CheckStatus::Passed
+    }));
+    assert!(outcome.report.checks.iter().any(|check| {
+        check.name == "opc_identity_bindings" && check.status == CheckStatus::Failed
+    }));
+    assert_eq!(
+        outcome.require_verified().unwrap_err().code(),
+        "verification_failed"
+    );
+}

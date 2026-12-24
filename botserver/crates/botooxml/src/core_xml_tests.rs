@@ -66,6 +66,34 @@ fn xml_text_span_after_emoji_and_entity_maps_to_exact_bytes() {
     assert!(map.decoded_to_raw_offset(0, 1).is_err());
     let end = map.decoded_to_raw_offset(0, node.value.len()).unwrap();
     assert_eq!(end, node.end);
+
+    let numeric = parse_map("<r>&#x1F600;x</r>");
+    let node = numeric.text(0).unwrap();
+    assert_eq!(node.value, "😀x");
+    assert_eq!(&numeric.bytes()[node.start..node.end], b"&#x1F600;x");
+    let entity_start = numeric.decoded_to_raw_offset(0, 0).unwrap();
+    assert_eq!(
+        &numeric.bytes()[entity_start..entity_start + 9],
+        b"&#x1F600;"
+    );
+    assert!(numeric.decoded_to_raw_offset(0, 1).is_err());
+    let after_entity = numeric.decoded_to_raw_offset(0, 4).unwrap();
+    assert_eq!(numeric.bytes()[after_entity], b'x');
+}
+
+#[test]
+fn xml_self_closing_tag_and_processing_instruction_spans_are_exact() {
+    let map = parse_map("<?pi data?><root> <br/> </root>");
+    assert_eq!(map.elements.len(), 2);
+    assert_eq!(map.misc.len(), 1);
+    assert_eq!(
+        map.misc[0].kind,
+        crate::xml::MiscKind::ProcessingInstruction
+    );
+    assert_eq!(map.misc[0].value, "pi data");
+    let empty = map.element(1).unwrap();
+    assert!(empty.self_closing);
+    assert_eq!(&map.bytes()[empty.start..empty.end], b"<br/>");
 }
 
 #[test]
@@ -94,6 +122,7 @@ fn xml_rejects_dtd_entities_bad_nesting_prefixes_and_encodings() {
         blob(b"<root></root><root/>"),
         blob(b"<?xml version=\"1.0\" encoding=\"ISO-8859-1\"?><root/>"),
         blob(b"<?xml version=\"1.0\"?><root><![CDATA[unterminated</root>"),
+        blob(b"<root>\x01</root>"),
     ];
     for case in cases {
         assert!(
@@ -375,6 +404,37 @@ fn zip_reader_rejects_traversal_duplicates_and_encrypted_or_unsupported() {
     assert!(matches!(
         ZipArchive::parse(unsupported_method, &limits),
         Err(CoreError::UnsupportedEncoding(_))
+    ));
+}
+
+#[test]
+fn zip_reader_rejects_inflated_overflow_bad_encoding_and_input_limit() {
+    let limits = Limits::default();
+    let plain = vec![b'A'; 10];
+    let compressed = raw_deflate(&plain);
+    let declared_too_small = build_zip(&[("a.txt", 8, compressed.as_slice(), &plain[..6])]);
+    let archive = ZipArchive::parse(declared_too_small, &limits).unwrap();
+    assert!(matches!(archive.read_member(0, &limits), Err(CoreError::InvalidZip(_))));
+
+    let stored_mismatch = build_zip(&[("a.txt", 0, blob(b"AA"), blob(b"BBB"))]);
+    assert!(matches!(ZipArchive::parse(stored_mismatch, &limits), Err(CoreError::InvalidZip(_))));
+
+    let mut bad_name = stored_zip(&[("x", blob(b"1"))]);
+    let central = bad_name
+        .windows(4)
+        .position(|window| window == &[0x50, 0x4b, 0x01, 0x02][..])
+        .expect("central directory entry");
+    bad_name[30] = 0xFF;
+    bad_name[central + 46] = 0xFF;
+    assert!(matches!(ZipArchive::parse(bad_name, &limits), Err(CoreError::UnsupportedEncoding(_))));
+
+    let zip = stored_zip(&[("a", blob(b"1"))]);
+    let exact = Limits { max_input_bytes: zip.len() as u64, ..Limits::default() };
+    assert!(ZipArchive::parse(zip.clone(), &exact).is_ok());
+    let tight = Limits { max_input_bytes: zip.len() as u64 - 1, ..Limits::default() };
+    assert!(matches!(
+        ZipArchive::parse(zip, &tight),
+        Err(CoreError::Limit { counter: "input_bytes", .. })
     ));
 }
 

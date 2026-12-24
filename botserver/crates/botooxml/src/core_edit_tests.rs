@@ -222,6 +222,26 @@ fn splices_apply_in_any_order_preserve_bytes_and_refuse_unsafe_edits() {
     assert_eq!(reparsed.text(0).unwrap().value, "<a&b>");
 }
 
+#[test]
+fn failed_splice_operation_discards_entire_candidate() {
+    let limits = Limits::default();
+    let original = b"<root><p>old</p><p>keep</p></root>";
+    let good = Splice::text(9, 12, "new", EscapeContext::Text).unwrap();
+    let overlap = Splice::raw(11, 13, b"X".to_vec());
+    assert!(matches!(
+        apply_splices(original, &[good.clone(), overlap], &limits),
+        Err(CoreError::InvalidSplice(_))
+    ));
+    assert_eq!(&original[..], &b"<root><p>old</p><p>keep</p></root>"[..]);
+
+    let malformed = Splice::raw(19, 23, b"<broken".to_vec());
+    assert!(matches!(
+        apply_xml_splices(original, &[good, malformed], &limits),
+        Err(CoreError::InvalidXml(_))
+    ));
+    assert_eq!(&original[..], &b"<root><p>old</p><p>keep</p></root>"[..]);
+}
+
 fn first_text() -> Splice {
     Splice::text(0, 1, "X", EscapeContext::Text).unwrap()
 }

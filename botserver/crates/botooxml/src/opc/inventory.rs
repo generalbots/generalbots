@@ -4,7 +4,9 @@ use crate::error::CoreError;
 use crate::format::DocumentFormat;
 use crate::limits::Limits;
 use crate::opc::content_types::ContentTypes;
-use crate::opc::relationships::{Relationships, TargetMode};
+use crate::opc::relationships::{
+    Relationships, TargetMode, OFFICE_DOCUMENT_STRICT, OFFICE_DOCUMENT_TRANSITIONAL,
+};
 use crate::opc::normalize_part_name;
 use crate::sha256::sha256;
 use crate::xml::XmlSourceMap;
@@ -156,11 +158,20 @@ impl OpcPackage {
                 .is_some_and(|member| !member.is_directory)
         })?;
 
-        let main_edge = root_relationships
-            .main_document()
+        let mut main_edges = root_relationships.edges().iter().filter(|edge| {
+            edge.rel_type == OFFICE_DOCUMENT_TRANSITIONAL
+                || edge.rel_type == OFFICE_DOCUMENT_STRICT
+        });
+        let main_edge = main_edges
+            .next()
             .ok_or(CoreError::InvalidRelationship(
                 "missing officeDocument main relationship",
             ))?;
+        if main_edges.next().is_some() {
+            return Err(CoreError::InvalidRelationship(
+                "ambiguous officeDocument main relationship",
+            ));
+        }
         if main_edge.target_mode != TargetMode::Internal {
             return Err(CoreError::InvalidRelationship(
                 "main document relationship must be internal",

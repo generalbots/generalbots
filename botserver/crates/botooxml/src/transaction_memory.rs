@@ -27,6 +27,7 @@ pub struct MemoryBackend {
     next_sequence: u64,
     publish_count: usize,
     lost_ack_once: bool,
+    precondition_failure_once: bool,
 }
 
 impl MemoryBackend {
@@ -67,6 +68,11 @@ impl MemoryBackend {
     /// Simulates one lost publish acknowledgement (the write still happens).
     pub fn lose_next_acknowledgement(&mut self) {
         self.lost_ack_once = true;
+    }
+
+    /// Simulates one conditional-publish precondition failure without writing.
+    pub fn fail_next_precondition(&mut self) {
+        self.precondition_failure_once = true;
     }
 
     /// Current published bytes of a file.
@@ -152,6 +158,10 @@ impl CommitBackend for MemoryBackend {
             return Err(CoreError::CommitRefused(
                 "provider cannot guarantee conditional update",
             ));
+        }
+        if self.precondition_failure_once {
+            self.precondition_failure_once = false;
+            return Ok(PublishOutcome::PreconditionFailed);
         }
         let Some(existing) = self.files.get(file) else {
             return Ok(PublishOutcome::PreconditionFailed);
