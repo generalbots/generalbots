@@ -215,7 +215,7 @@ function failedPayload() {
   assert.strictEqual(button.disabled, false);
   assert.strictEqual(bar.getAttribute("data-copy-error"), "sheet_copy_destination_exists");
   assert.deepStrictEqual(notes[notes.length - 1], {
-    message: "Could not save a copy: The copy destination already exists: " + DEST,
+    message: "Could not save a copy: the destination already exists (" + DEST + "). Choose a different destination or remove the existing file, then retry.",
     isError: true,
   });
 

@@ -36,6 +36,62 @@
     "non-ooxml-source": ["office-save-reason-non-ooxml-source", "the source file is not an OOXML package"],
     // #4690 — Sheet detected a changed remote revision and refused to overwrite.
     source_conflict: ["office-save-reason-source-conflict", "the opened file changed on Drive since it was opened"],
+    // #4690/#4691/#4693 — Sheets typed refusal and status reasons.
+    write_denied: ["office-save-reason-write-denied", "the opened file is read-only or cannot be overwritten by this account"],
+    derived_reference: [
+      "office-save-reason-derived-reference",
+      "the workbook could not be rewritten safely because a changed formula reaches a derived or untraceable reference (defined name, structured table, spill/array range, cycle, external workbook or missing sheet)"
+    ],
+    untraceable_reference: [
+      "office-save-reason-untraceable-reference",
+      "a defined name or structured table reference cannot be traced offline"
+    ],
+    link_revoke_failed: [
+      "office-save-reason-link-revoke-failed",
+      "the file's shared links could not be revoked before the update"
+    ],
+    storage_unavailable: [
+      "office-save-reason-storage-unavailable",
+      "the workbook storage is temporarily unavailable"
+    ],
+    access_denied: [
+      "office-save-reason-access-denied",
+      "this account does not have permission for this action"
+    ],
+    not_found: ["office-save-reason-not-found", "the workbook could not be found"],
+    preview_incomplete: [
+      "office-save-reason-preview-incomplete",
+      "the workbook is still a first-viewport preview and is not fully loaded"
+    ],
+    resource_limit: [
+      "office-save-reason-resource-limit",
+      "the request exceeds a spreadsheet memory, size or range limit"
+    ],
+    server_busy: ["office-save-reason-server-busy", "the server is busy with another office export"],
+    destination_exists: [
+      "office-save-reason-destination-exists",
+      "the copy destination already exists"
+    ],
+    destination_mismatch: [
+      "office-save-reason-destination-mismatch",
+      "the copy destination is not the canonical sibling path"
+    ],
+    destination_unsafe: [
+      "office-save-reason-destination-unsafe",
+      "the copy destination is not a safe sibling path"
+    ],
+    copy_unavailable: [
+      "office-save-reason-copy-unavailable",
+      "Save a copy is not available for this workbook state"
+    ],
+    copy_invalid: [
+      "office-save-reason-copy-invalid",
+      "the produced copy was not a valid OOXML workbook"
+    ],
+    worksheet_protected: [
+      "office-save-reason-worksheet-protected",
+      "the worksheet or range is protected against this change"
+    ],
     // #3301 — botdocs `SaveBackError::FidelityRefused::code()`: the opened
     // `.docx` was not patched because the patch would have destroyed something.
     doc_save_fidelity_refused: [
@@ -110,17 +166,84 @@
     worksheet_not_patched: ["office-save-warning-worksheet-not-patched", "A worksheet part was left untouched; its cells may not match the editor."]
   };
 
-  // #3272 — the sheet write-back reports its own typed state. These codes all
-  // mean the same thing to a reader: the Drive file was not written.
+  // #3272 — the sheet write-back reports its own typed state. Each code maps
+  // to the reason the save notice explains, with an actionable next step.
   var WRITE_BACK_REASONS = {
-    write_denied: "write_failed",
-    produce_failed: "write_failed",
-    link_revoke_failed: "write_failed",
+    write_denied: "write_denied",
+    produce_failed: "derived_reference",
+    link_revoke_failed: "link_revoke_failed",
     conflict: "source_conflict",
     storage_failed: "write_failed",
     write_timeout: "write_failed",
+    timed_out: "write_failed",
     retry_exhausted: "write_failed"
   };
+
+  // Top-level save/status/copy refusal codes that do not carry write_back.
+  var TOP_LEVEL_REASONS = {
+    office_payload_too_large: "resource_limit",
+    office_memory_budget_exceeded: "resource_limit",
+    office_busy: "server_busy",
+    sheet_storage_unavailable: "storage_unavailable",
+    sheet_preview_incomplete: "preview_incomplete",
+    sheet_range_too_large: "resource_limit",
+    sheet_acl_denied: "access_denied",
+    sheet_read_only: "access_denied",
+    sheet_unauthenticated: "access_denied",
+    policy_range_protected: "worksheet_protected",
+    policy_range_role_denied: "access_denied",
+    policy_export_denied: "access_denied",
+    worksheet_protected: "worksheet_protected",
+    sheet_not_found: "not_found",
+    sheet_id_required: "not_found",
+    sheet_not_saved: "not_found",
+    sheet_copy_no_source: "copy_unavailable",
+    sheet_copy_not_available: "copy_unavailable",
+    sheet_copy_destination_mismatch: "destination_mismatch",
+    sheet_copy_destination_unsafe: "destination_unsafe",
+    sheet_copy_forbidden: "access_denied",
+    sheet_copy_destination_exists: "destination_exists",
+    sheet_copy_storage_unavailable: "storage_unavailable",
+    sheet_copy_produce_failed: "derived_reference",
+    sheet_copy_candidate_invalid: "copy_invalid",
+    sheet_copy_upload_failed: "write_failed"
+  };
+
+  var NEXT_STEP_KEYS = {
+    write_denied: ["office-save-next-step-write-denied", "Use Save a copy to write the sibling workbook, or ask the owner for edit access."],
+    source_conflict: ["office-save-next-step-source-conflict", "Reload the latest Drive file or use Save a copy before saving again; your edits remain in the working model."],
+    derived_reference: ["office-save-next-step-derived-reference", "Remove or simplify the affected formula or reference, then retry; your edits remain in the working model."],
+    untraceable_reference: ["office-save-next-step-derived-reference", "Remove or simplify the affected formula or reference, then retry; your edits remain in the working model."],
+    link_revoke_failed: ["office-save-next-step-link-revoke-failed", "Retry the save; if it keeps failing, ask an administrator to check the file's sharing links."],
+    write_failed: ["office-save-next-step-write-failed", "Wait for the automatic retry or save again when the connection is restored; your edits remain in the working model."],
+    storage_unavailable: ["office-save-next-step-storage-unavailable", "Retry after the connection is restored; your edits remain in the working model."],
+    access_denied: ["office-save-next-step-access-denied", "Ask the workbook owner for edit access or sign in with the right account, then retry."],
+    not_found: ["office-save-next-step-not-found", "Reload the workbook list or save the workbook again before retrying."],
+    preview_incomplete: ["office-save-next-step-preview-incomplete", "Wait for the full workbook to finish loading, then save again."],
+    resource_limit: ["office-save-next-step-resource-limit", "Reduce the workbook size, cell count or requested range, then retry."],
+    server_busy: ["office-save-next-step-server-busy", "Wait a few seconds and retry; your edits remain in the working model."],
+    destination_exists: ["office-save-next-step-destination-exists", "Choose a different destination or remove the existing file, then retry."],
+    destination_mismatch: ["office-save-next-step-destination-mismatch", "Use the canonical .gbsheet.xlsx sibling destination offered by the save status."],
+    destination_unsafe: ["office-save-next-step-destination-unsafe", "Use the canonical .gbsheet.xlsx sibling destination offered by the save status."],
+    copy_unavailable: ["office-save-next-step-copy-unavailable", "Save the workbook again and use the copy action offered after a read-only refusal."],
+    copy_invalid: ["office-save-next-step-copy-invalid", "Retry the copy; if it keeps failing, simplify the workbook or contact support."],
+    worksheet_protected: ["office-save-next-step-worksheet-protected", "Unlock the protected sheet or range in the owner account, then retry."]
+  };
+
+  function typedCodeOf(response) {
+    if (response.code) return String(response.code);
+    var error = typeof response.error === "string" ? response.error.trim() : "";
+    return /^[a-z][a-z0-9_]+$/.test(error) && TOP_LEVEL_REASONS[error] ? error : null;
+  }
+
+  function classifyProduce(detail) {
+    var text = String(detail || "").toLowerCase();
+    if (!text) return "derived_reference";
+    if (text.indexOf("untraceable") !== -1 || text.indexOf("cannot be traced") !== -1) {
+      return "untraceable_reference";
+    }
+    return "derived_reference";
+  }
 
   function numberOrNull(value) {
     if (value === null || value === undefined || value === "") return null;
@@ -199,11 +322,17 @@
     if (warningCount === null) warningCount = warnings.length + patchReasons.length;
     var fidelity = response.fidelity || response.save_fidelity || null;
     var reason = response.reason || response.fidelity_reason || null;
+    var topCode = typedCodeOf(response);
+    var writeBackCode = writeBack && writeBack.code ? String(writeBack.code) : null;
     var ok = response.success !== false && response.ok !== false;
     if (writeBack && (writeBack.state === "pending_retry" || writeBack.state === "failed")) {
       ok = false;
       fidelity = "not_written";
       reason = reason || WRITE_BACK_REASONS[writeBack.code] || "write_failed";
+    }
+    if (!ok && !reason && topCode) reason = TOP_LEVEL_REASONS[topCode] || null;
+    if (!ok && writeBackCode === "produce_failed") {
+      reason = classifyProduce(response.error || response.message || writeBack.reason);
     }
     // #4140 — for Slides a `model_only` receipt is a save only when it names
     // the deck object the server created/updated. Without that identity the
@@ -244,7 +373,11 @@
       untouched: untouched,
       classification: response.classification || null,
       message: response.message || response.error || null,
-      filename: options.filename || null
+      filename: options.filename || null,
+      app: options.app || null,
+      code: topCode || writeBackCode || null,
+      writeBackCode: writeBackCode,
+      calculation: response.calculation || null
     };
   }
 
@@ -269,8 +402,12 @@
     normalize: normalize,
     isDegraded: isDegraded,
     numberOrNull: numberOrNull,
+    classifyProduce: classifyProduce,
     FIDELITY_KEYS: FIDELITY_KEYS,
     REASON_KEYS: REASON_KEYS,
+    NEXT_STEP_KEYS: NEXT_STEP_KEYS,
+    WRITE_BACK_REASONS: WRITE_BACK_REASONS,
+    TOP_LEVEL_REASONS: TOP_LEVEL_REASONS,
     WARNING_KEYS: WARNING_KEYS,
     PATCH_WARNING_KEYS: PATCH_WARNING_KEYS
   };
