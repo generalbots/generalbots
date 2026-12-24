@@ -627,6 +627,13 @@ jobs:
           # The suite window cannot be driven headless, so start the sidecar it
           # would start and assert the API and the page it serves.
           cd "$WORK/$PKG" || exit 1
+          # Production posture (the default) refuses to boot without a CSRF
+          # signing secret. This disposable smoke stack has no Vault security
+          # secret yet, so provide an ephemeral >=32-byte key as the documented
+          # deployment environment variable instead of lowering the posture.
+          SMOKE_CSRF_SECRET="$(openssl rand -hex 32)"
+          BOTSERVER_ENV=production \
+          CSRF_SECRET="$SMOKE_CSRF_SECRET" \
           BOTSERVER_STACK_PATH="$STACK" \
           BOTSERVER_INSTALLERS_PATH="$HOME/.local/share/generalbots/installers" \
           BOTUI_PATH="$PWD/ui/suite" \
