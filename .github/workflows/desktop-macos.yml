@@ -81,7 +81,14 @@ jobs:
   macos:
     name: macOS app and dmg
     if: ${{ github.server_url == 'https://github.com' }}
-    runs-on: macos-15
+    # Standard macOS arm64 (`macos-15`) jobs are being cancelled after ~15
+    # minutes without acquiring a hosted runner during the Dec 2026 capacity
+    # shortage (actions/runner-images#15291); `timeout-minutes` does not
+    # extend runner acquisition. Use the documented Intel pool instead. This
+    # workflow already detects the runner architecture, stages the matching
+    # sidecar and names the artifact with that arch, and release.yml accepts
+    # either arch in the macOS asset globs.
+    runs-on: macos-15-intel
     timeout-minutes: 300
     # #2110 — macOS is part of the release contract. This job used to carry
     # continue-on-error, so a broken macOS build silently produced a Linux-only
