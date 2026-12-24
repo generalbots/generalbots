@@ -45,7 +45,7 @@ fn decode_parity_payload(payload: &[u8]) -> Option<(u64, Vec<i64>)> {
     }
     let coordinates = payload[20..]
         .chunks_exact(8)
-        .map(|chunk| i64::from_le_bytes(chunk.try_into().ok()))
+        .map(|chunk| chunk.try_into().ok().map(i64::from_le_bytes))
         .collect::<Option<Vec<_>>>()?;
     Some((digest, coordinates))
 }
