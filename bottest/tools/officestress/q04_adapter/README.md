@@ -22,6 +22,8 @@ Timings are wall-clock milliseconds from `Instant`, rounded to 0.000001 ms.
 The first-viewport and edit-latency phases warm up once and then time batches of
 repeated deterministic operations spanning at least 5 ms, reporting the average
 per operation so sub-millisecond work remains measurable above timer resolution.
+The cancellation phase likewise averages repeated real cancellation cycles until
+the measured time spans at least 5 ms.
 
 Generated `officestress:` fixtures are intentionally OOXML-like rather than
 full Word/PowerPoint documents. The adapter first uses the strict library open;
