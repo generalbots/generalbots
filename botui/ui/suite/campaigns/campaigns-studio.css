@@ -247,6 +247,23 @@
     color: var(--id-text);
 }
 
+.studio-monitor-table tr.is-active td:first-child {
+    box-shadow: inset 3px 0 0 var(--id-accent);
+}
+
+.campaign-status.paused,
+.campaign-status.needs_review,
+.campaign-status.approved {
+    background: color-mix(in srgb, var(--id-accent) 15%, transparent);
+    color: var(--id-accent-text);
+}
+
+.campaign-status.failed,
+.campaign-status.stopped {
+    background: color-mix(in srgb, var(--id-danger) 15%, transparent);
+    color: var(--id-danger-text);
+}
+
 /* #3376 — Templates tab hosts the shared templates module. */
 .campaigns-templates-host {
     min-height: 320px;

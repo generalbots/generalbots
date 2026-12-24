@@ -42,7 +42,7 @@
     body.textContent = "";
     var row = document.createElement("tr");
     var cell = document.createElement("td");
-    cell.colSpan = 11;
+    cell.colSpan = 15;
     cell.setAttribute("role", "status");
     cell.setAttribute("aria-live", "polite");
     cell.style.cssText = "padding:40px;text-align:center;color:var(--text-secondary,var(--id-muted));";

@@ -667,6 +667,10 @@ campaigns-table-clicked = Clics
 
 # semantic i18n key (#2542)
 campaigns-table-replied = Respondidos
+campaigns-table-suppressed = Suprimidos
+campaigns-table-failed = Fallidos
+campaigns-table-pending = Pendientes
+campaigns-table-queued = En cola
 
 # semantic i18n key (#2542)
 campaigns-new-list = Nueva lista
@@ -2261,6 +2265,7 @@ campaigns-add-recipients-prompt = Añada correos de destinatarios separados por 
 campaigns-add-recipients-empty = Introduzca al menos una dirección de correo.
 campaigns-recipients-added = {added} destinatarios añadidos; {skipped} duplicados omitidos.
 campaigns-add-recipients-failed = No se pudieron añadir destinatarios: {message}
+campaigns-add-recipients-invalid = Estas direcciones de correo no son válidas: {list}
 campaigns-control-failed = No se pudo actualizar la campaña: {message}
 campaigns-paused = Campaña pausada.
 campaigns-resumed = Campaña reanudada.

@@ -431,6 +431,10 @@ campaigns-table-clicked = 已点击
 
 # semantic i18n key (#2542)
 campaigns-table-replied = 已回复
+campaigns-table-suppressed = 已抑制
+campaigns-table-failed = 失败
+campaigns-table-pending = 待处理
+campaigns-table-queued = 队列中
 
 # semantic i18n key (#2542)
 campaigns-new-list = 新建列表
@@ -2072,6 +2076,7 @@ campaigns-add-recipients-prompt = 请添加收件人邮箱，用逗号或换行�
 campaigns-add-recipients-empty = 请输入至少一个邮箱地址。
 campaigns-recipients-added = 已添加 {added} 位收件人；跳过 {skipped} 个重复地址。
 campaigns-add-recipients-failed = 无法添加收件人：{message}
+campaigns-add-recipients-invalid = 这些邮箱地址无效：{list}
 campaigns-control-failed = 无法更新活动：{message}
 campaigns-paused = 活动已暂停。
 campaigns-resumed = 活动已继续。
