@@ -1,6 +1,7 @@
 pub(crate) mod acceleration;
 pub mod export;
 pub mod gantt_adapter;
+pub mod gantt_compare;
 pub mod import;
 pub mod milestone_report;
 pub mod reporting;
