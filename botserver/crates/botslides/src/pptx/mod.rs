@@ -24,6 +24,7 @@ mod merge;
 mod model;
 mod notes_create;
 mod notes_creation_guard;
+mod order_semantics;
 pub(crate) mod order;
 mod paint;
 mod planning;
@@ -71,6 +72,10 @@ mod structure_tests;
 #[cfg(test)]
 #[path = "shape_identity_tests.rs"]
 mod shape_identity_tests;
+
+#[cfg(test)]
+#[path = "order_semantics_tests.rs"]
+mod order_semantics_tests;
 
 #[cfg(test)]
 #[path = "reference_fingerprint_tests.rs"]
