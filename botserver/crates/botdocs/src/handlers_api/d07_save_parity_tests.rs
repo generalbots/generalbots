@@ -379,7 +379,7 @@ async fn normal_save_and_autosave_report_the_same_docx_fidelity_refusal() -> Res
 
     let save_drive = seeded_source_drive(&source);
     let save_state = state(Arc::clone(&save_drive));
-    let (_, Json(save_response)) = handle_docs_save(
+    let Json(save_response) = handle_docs_save(
         State(Arc::clone(&save_state)),
         user(),
         Json(request()),
@@ -389,7 +389,7 @@ async fn normal_save_and_autosave_report_the_same_docx_fidelity_refusal() -> Res
     let save_body = serde_json::to_value(&save_response).map_err(|error| error.to_string())?;
     let auto_drive = seeded_source_drive(&source);
     let auto_state = state(Arc::clone(&auto_drive));
-    let (_, Json(auto_response)) = handle_autosave(
+    let Json(auto_response) = handle_autosave(
         State(Arc::clone(&auto_state)),
         user(),
         Json(request()),
