@@ -334,6 +334,10 @@ campaigns-table-clicked = 클릭됨
 
 # semantic i18n key (#2542)
 campaigns-table-replied = 응답됨
+campaigns-table-suppressed = 억제됨
+campaigns-table-failed = 실패
+campaigns-table-pending = 대기 중
+campaigns-table-queued = 대기열
 
 # semantic i18n key (#2542)
 campaigns-new-list = 새 목록
@@ -2245,6 +2249,7 @@ campaigns-add-recipients-prompt = 수신자 이메일을 쉼표 또는 줄바꿈
 campaigns-add-recipients-empty = 이메일 주소를 하나 이상 입력하세요.
 campaigns-recipients-added = 수신자 {added}명을 추가했고 중복 {skipped}개를 건너뛰었습니다.
 campaigns-add-recipients-failed = 수신자를 추가할 수 없습니다: {message}
+campaigns-add-recipients-invalid = 다음 이메일 주소가 유효하지 않습니다: {list}
 campaigns-control-failed = 캠페인을 업데이트할 수 없습니다: {message}
 campaigns-paused = 캠페인이 일시정지되었습니다.
 campaigns-resumed = 캠페인이 재개되었습니다.

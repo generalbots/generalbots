@@ -667,6 +667,10 @@ campaigns-table-clicked = Нажатый
 
 # semantic i18n key (#2542)
 campaigns-table-replied = Повторяемые
+campaigns-table-suppressed = Подавлены
+campaigns-table-failed = Ошибки
+campaigns-table-pending = Ожидает
+campaigns-table-queued = В очереди
 
 # semantic i18n key (#2542)
 campaigns-new-list = Новый список
@@ -2268,6 +2272,7 @@ campaigns-add-recipients-prompt = Добавьте адреса получате
 campaigns-add-recipients-empty = Введите хотя бы один адрес электронной почты.
 campaigns-recipients-added = Добавлено получателей: {added}; пропущено дубликатов: {skipped}.
 campaigns-add-recipients-failed = Не удалось добавить получателей: {message}
+campaigns-add-recipients-invalid = Эти адреса электронной почты недействительны: {list}
 campaigns-control-failed = Не удалось обновить кампанию: {message}
 campaigns-paused = Кампания приостановлена.
 campaigns-resumed = Кампания возобновлена.

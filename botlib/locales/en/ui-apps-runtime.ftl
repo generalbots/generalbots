@@ -667,6 +667,10 @@ campaigns-table-clicked = Clicked
 
 # semantic i18n key (#2542)
 campaigns-table-replied = Replied
+campaigns-table-suppressed = Suppressed
+campaigns-table-failed = Failed
+campaigns-table-pending = Pending
+campaigns-table-queued = Queued
 
 # semantic i18n key (#2542)
 campaigns-new-list = New List
@@ -2268,6 +2272,7 @@ campaigns-add-recipients-prompt = Add recipient e-mails separated by commas or n
 campaigns-add-recipients-empty = Enter at least one e-mail address.
 campaigns-recipients-added = Added {added} recipients; {skipped} duplicates skipped.
 campaigns-add-recipients-failed = Could not add recipients: {message}
+campaigns-add-recipients-invalid = These e-mail addresses are not valid: {list}
 campaigns-control-failed = Could not update the campaign: {message}
 campaigns-paused = Campaign paused.
 campaigns-resumed = Campaign resumed.

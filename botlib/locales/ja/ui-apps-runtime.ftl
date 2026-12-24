@@ -431,6 +431,10 @@ campaigns-table-clicked = クリック済み
 
 # semantic i18n key (#2542)
 campaigns-table-replied = 返信済み
+campaigns-table-suppressed = 抑制済み
+campaigns-table-failed = 失敗
+campaigns-table-pending = 保留中
+campaigns-table-queued = 待機中
 
 # semantic i18n key (#2542)
 campaigns-new-list = 新しいリスト
@@ -2072,6 +2076,7 @@ campaigns-add-recipients-prompt = 宛先メールアドレスをカンマまた�
 campaigns-add-recipients-empty = メールアドレスを1つ以上入力してください。
 campaigns-recipients-added = {added} 件の宛先を追加しました。重複 {skipped} 件をスキップしました。
 campaigns-add-recipients-failed = 宛先を追加できませんでした: {message}
+campaigns-add-recipients-invalid = これらのメールアドレスは無効です: {list}
 campaigns-control-failed = キャンペーンを更新できませんでした: {message}
 campaigns-paused = キャンペーンを一時停止しました。
 campaigns-resumed = キャンペーンを再開しました。
