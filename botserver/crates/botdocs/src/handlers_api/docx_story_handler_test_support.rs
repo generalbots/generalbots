@@ -42,6 +42,10 @@ impl MemoryDrive {
             .get(&(bucket.to_string(), key.to_string()))
             .cloned()
     }
+
+    pub(crate) fn snapshot(&self) -> HashMap<(String, String), Vec<u8>> {
+        self.map().clone()
+    }
 }
 
 impl botlib::traits::DriveRepository for MemoryDrive {
@@ -186,6 +190,16 @@ pub(crate) fn state(drive: Arc<MemoryDrive>) -> Arc<DocState> {
 pub(crate) fn state_with_story_store(drive: Arc<MemoryDrive>) -> Arc<DocState> {
     let store: Arc<dyn DocxSourceStore> = Arc::new(DriveSourceStore(Arc::clone(&drive)));
     Arc::new(base_state(drive).with_story_store(store))
+}
+
+pub(crate) fn state_with_story_store_and_rollout(
+    drive: Arc<MemoryDrive>,
+    rollout: botsecurity_core::office_release_rollout::ResolvedRolloutPolicy,
+) -> Arc<DocState> {
+    let store: Arc<dyn DocxSourceStore> = Arc::new(DriveSourceStore(Arc::clone(&drive)));
+    let mut state = base_state(drive).with_story_store(store);
+    state.release_rollout_override = Some(rollout);
+    Arc::new(state)
 }
 
 pub(crate) fn user(id: &str) -> DocUser {

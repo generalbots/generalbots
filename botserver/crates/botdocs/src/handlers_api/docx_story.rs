@@ -216,6 +216,8 @@ async fn handle_patch_docx_story_with_store(
                 .unwrap_or(crate::access_control::Role::Viewer),
         ));
     };
+    // #4721 — release gate before admission, storage writes or history hooks.
+    super::release_write_gate::enforce_docs_story_patch(state_ref)?;
     let payload_bytes = (doc_id.len() as u64)
         .saturating_add(part.len() as u64)
         .saturating_add(para_id.len() as u64)
@@ -275,6 +277,9 @@ mod tests;
 #[cfg(test)]
 #[path = "docx_story_handler_roundtrip_tests.rs"]
 mod roundtrip_tests;
+#[cfg(test)]
+#[path = "docx_story_release_gate_tests.rs"]
+mod release_gate_tests;
 #[cfg(test)]
 #[path = "docx_story_router_tests.rs"]
 mod router_tests;
