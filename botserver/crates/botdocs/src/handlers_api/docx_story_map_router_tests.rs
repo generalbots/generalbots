@@ -137,7 +137,11 @@ async fn router_story_map_returns_all_story_handles_boundaries_and_protected_sta
     assert_eq!(body_a["handle"]["story"], "document");
     assert_eq!(body_a["handle"]["kind"], "paragraph");
     assert_eq!(body_a["editable"], true);
-    assert!(body_a["handle"]["path"].as_array().is_some_and(|p| !p.is_empty()));
+    assert_eq!(
+        body_a["handle"]["path"],
+        serde_json::json!([]),
+        "a root-level paragraph has no structural ancestors"
+    );
     let body_b = find_node(&body, "word/document.xml", "BODY_B").ok_or("BODY_B handle missing")?;
     assert_eq!(body_b["handle"]["story"], "document");
     let header = find_node(&body, "word/header1.xml", "HDR_ONCE")
