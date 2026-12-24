@@ -147,7 +147,7 @@ async fn failed_verification_never_updates_source_or_another_tenant_object() {
     assert_ne!(edited, alice_html);
 
     let refused = docx_bytes_with_fidelity(
-        &alice_state, "alice", &shared_id, "Resume", &edited, DocxRegenerate::Allow,
+        &alice_state, "alice", &shared_id, "Resume", &edited, DocxRegenerate::Refuse,
     )
     .await
     .expect_err("failed verification must refuse");

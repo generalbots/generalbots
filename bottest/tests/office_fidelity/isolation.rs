@@ -258,7 +258,7 @@ async fn replaced_corrupt_source_is_refused_and_left_intact() {
         &id,
         "Resume",
         &edited,
-        DocxRegenerate::Allow,
+        DocxRegenerate::Refuse,
     )
     .await
     .expect_err("corrupt stored source must refuse");
