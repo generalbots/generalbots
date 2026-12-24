@@ -75,13 +75,56 @@ pub enum ProjectStatus {
 
 /// P02 — an unrecognised source XML element kept verbatim so a save/export
 /// never silently drops ExtendedAttribute, custom field, timephased or vendor
-/// data. The raw XML slice is re-emitted unchanged by the XML exporter.
+/// data. The raw XML slice is re-emitted unchanged inside the same parent
+/// context (Project, Task, Resource or Assignment).
 #[derive(Debug, Clone, Serialize, Deserialize, Default, PartialEq, Eq)]
 pub struct PreservedXmlElement {
     #[serde(default)]
     pub element: String,
     #[serde(default)]
     pub xml: String,
+    /// P02 — owning source context: `project`, `task`, `resource` or
+    /// `assignment`. Empty on legacy snapshots means project root.
+    #[serde(default)]
+    pub parent_kind: String,
+    /// P02 — source `<UID>` of the owning Task/Resource/Assignment, if any.
+    #[serde(default)]
+    pub parent_uid: Option<i64>,
+}
+
+pub const PRESERVED_PARENT_PROJECT: &str = "project";
+pub const PRESERVED_PARENT_TASK: &str = "task";
+pub const PRESERVED_PARENT_RESOURCE: &str = "resource";
+pub const PRESERVED_PARENT_ASSIGNMENT: &str = "assignment";
+
+impl PreservedXmlElement {
+    /// Legacy records with no saved context are project-level, matching the
+    /// pre-parent-aware exporter behavior.
+    pub fn effective_parent_kind(&self) -> &str {
+        let kind = self.parent_kind.trim();
+        if kind.is_empty() {
+            PRESERVED_PARENT_PROJECT
+        } else {
+            kind
+        }
+    }
+
+    pub fn belongs_to_parent(&self, parent_kind: &str, parent_uid: Option<i64>) -> bool {
+        let actual = self.effective_parent_kind();
+        let tracked = actual == PRESERVED_PARENT_TASK
+            || actual == PRESERVED_PARENT_RESOURCE
+            || actual == PRESERVED_PARENT_ASSIGNMENT;
+        if parent_kind == PRESERVED_PARENT_PROJECT {
+            actual == PRESERVED_PARENT_PROJECT || !tracked
+        } else {
+            (parent_kind == PRESERVED_PARENT_TASK
+                || parent_kind == PRESERVED_PARENT_RESOURCE
+                || parent_kind == PRESERVED_PARENT_ASSIGNMENT)
+                && actual == parent_kind
+                && self.parent_uid.is_some()
+                && self.parent_uid == parent_uid
+        }
+    }
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]

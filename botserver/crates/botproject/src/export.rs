@@ -712,6 +712,13 @@ pub fn export_ms_project_xml(
             ));
             out.push_str("</PredecessorLink>\n");
         }
+        // P02 — re-emit unsupported XML inside the same Task context.
+        emit_preserved_xml(
+            &mut out,
+            &project.settings.preserved_source_xml,
+            PRESERVED_PARENT_TASK,
+            task.meta.source.source_uid,
+        );
         out.push_str("</Task>\n");
     }
     out.push_str("</Tasks>\n");
@@ -746,6 +753,13 @@ pub fn export_ms_project_xml(
         if let Some(rate) = resource.overtime_rate {
             out.push_str(&format!("<OvertimeRate>{}</OvertimeRate>\n", rate));
         }
+        // P02 — re-emit unsupported XML inside the same Resource context.
+        emit_preserved_xml(
+            &mut out,
+            &project.settings.preserved_source_xml,
+            PRESERVED_PARENT_RESOURCE,
+            resource.meta.source.source_uid,
+        );
         out.push_str("</Resource>\n");
     }
     out.push_str("</Resources>\n");
@@ -801,14 +815,41 @@ pub fn export_ms_project_xml(
             ))
         ));
         out.push_str(&format!("<Cost>{}</Cost>\n", assignment.cost));
+        // P02 — re-emit unsupported XML inside the same Assignment context.
+        emit_preserved_xml(
+            &mut out,
+            &project.settings.preserved_source_xml,
+            PRESERVED_PARENT_ASSIGNMENT,
+            assignment.meta.source.source_uid,
+        );
         out.push_str("</Assignment>\n");
     }
     out.push_str("</Assignments>\n");
 
-    // P02 — unsupported source elements (ExtendedAttribute, custom fields,
-    // timephased and vendor XML) are re-emitted verbatim so export preserves
-    // them instead of silently dropping data the schedule model does not own.
-    for element in &project.settings.preserved_source_xml {
+    // P02 — unsupported project-level source elements (and legacy snapshots
+    // with no parent context) stay at project root rather than being moved
+    // into an unrelated task/resource/assignment.
+    emit_preserved_xml(
+        &mut out,
+        &project.settings.preserved_source_xml,
+        PRESERVED_PARENT_PROJECT,
+        None,
+    );
+
+    out.push_str("</Project>\n");
+    out
+}
+
+fn emit_preserved_xml(
+    out: &mut String,
+    elements: &[PreservedXmlElement],
+    parent_kind: &str,
+    parent_uid: Option<i64>,
+) {
+    for element in elements {
+        if !element.belongs_to_parent(parent_kind, parent_uid) {
+            continue;
+        }
         let xml = element.xml.trim();
         if xml.is_empty() {
             continue;
@@ -816,9 +857,6 @@ pub fn export_ms_project_xml(
         out.push_str(xml);
         out.push('\n');
     }
-
-    out.push_str("</Project>\n");
-    out
 }
 
 fn effective_primary_exceptions(settings: &ProjectSettings) -> Vec<CalendarException> {
