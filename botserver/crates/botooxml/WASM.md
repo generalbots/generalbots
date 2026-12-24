@@ -35,8 +35,9 @@ claim browser UAT or parity-test execution is complete.
   pub mod wasm;
   ```
   It exports only bounded C-ABI symbols (`gb_bridge_protocol_version`,
-  `gb_alloc`, `gb_free`, `gb_process`, `gb_display_list_digest`) and keeps
-  raw-memory `unsafe` confined to that file and target.
+  It exports only bounded C-ABI symbols (`gb_bridge_protocol_version`,
+  `gb_alloc`, `gb_free`, `gb_process`, `gb_display_list_digest`, `gb_reset`)
+  and keeps raw-memory `unsafe` confined to that file and target.
 - `gb_display_list_digest` writes the bounded display-list parity payload for
   the hand-authored R01 fixture (magic, FNV-1a digest and normalized fixed-point
   coordinates/rects) to a caller buffer capped by

@@ -20,7 +20,7 @@ function createFakeWasm(options) {
   const allocations = Object.create(null);
   let nextPtr = 1024;
   const stats = {
-    instantiateCalls: 0, allocCalls: 0, freeCalls: 0, processCalls: 0,
+    instantiateCalls: 0, allocCalls: 0, freeCalls: 0, processCalls: 0, resetCalls: 0,
     badFrees: 0, liveAllocations: 0
   };
   const engine = { text: "", revision: 0, history: [] };
@@ -55,6 +55,28 @@ function createFakeWasm(options) {
       delete allocations[ptr];
       stats.liveAllocations -= 1;
       resetIfIdle();
+    },
+    gb_reset: function (textPtr, textLen, revisionLow, revisionHigh) {
+      stats.resetCalls += 1;
+      if (opts.resetError) throw new Error("reset trap");
+      if (typeof textLen !== "number" || Math.floor(textLen) !== textLen ||
+          textLen < 0 || textLen > codec.MAX_DOCUMENT_BYTES) return -1;
+      if (textLen > 0 && (typeof textPtr !== "number" || textPtr <= 0 ||
+          textPtr + textLen > buffer.byteLength)) return -1;
+      let text;
+      try {
+        const bytes = textLen > 0
+          ? new Uint8Array(buffer).slice(textPtr, textPtr + textLen) : new Uint8Array(0);
+        text = wire.utf8Decode(bytes);
+      } catch (_) {
+        return -1;
+      }
+      const revision = (revisionLow >>> 0) + (revisionHigh >>> 0) * 4294967296;
+      if (!Number.isSafeInteger(revision)) return -1;
+      engine.text = text;
+      engine.revision = revision;
+      engine.history = [];
+      return 0;
     },
     gb_process: function (inputPtr, inputLen, outputPtr, outputCap,
       focusNode, selectionStart, selectionEnd, imeComposing) {

@@ -185,6 +185,13 @@ test("worker script fails closed on missing, uninstantiable or wrong-version was
     ).init({ wasmBytes: WASM_BYTES }),
     "worker-unavailable"
   );
+  const missingReset = H.createFakeWasm({ missingExport: "gb_reset" });
+  await rejectsCode(
+    WT.createWorkerTransport(
+      H.createScriptWorker({ WebAssembly: missingReset.WebAssembly }), { timeoutMs: 1000 }
+    ).init({ wasmBytes: WASM_BYTES }),
+    "worker-unavailable"
+  );
   const wrongVersion = H.createFakeWasm({ protocolVersion: 2 });
   await rejectsCode(
     WT.createWorkerTransport(
@@ -380,6 +387,41 @@ test("host cancellation forwards through worker transport and ignores late repli
   });
   await settle();
   assert.deepStrictEqual(host.snapshot(), { text: "abc", revision: 0, focus: hostFocus });
+});
+
+test("in-flight cancel reconciles worker state before the next host edit", async () => {
+  const fake = H.createFakeWasm();
+  const worker = H.createScriptWorker({ WebAssembly: fake.WebAssembly });
+  const transport = WT.createWorkerTransport(worker, { timeoutMs: 1000 });
+  const state = await transport.init({ wasmBytes: WASM_BYTES, text: "abc" });
+  assert.deepStrictEqual(state, { protocolVersion: 1, text: "abc", revision: 1 });
+  const hostFocus = focus(2, 0, 1, false);
+  const host = B.createClient({
+    transport: transport, text: state.text, revision: state.revision, focus: hostFocus
+  });
+  const pending = host.edit({
+    opaqueId: id(5), startByte: 0, endByte: 3, replacement: "xyz"
+  });
+  for (let i = 0; i < 10 && !worker.sent.some(function (item) {
+    return item.type === "gb-bridge-process";
+  }); i += 1) await Promise.resolve();
+  host.cancel(id(5));
+  const cancelled = await pending;
+  assert.deepStrictEqual(cancelled.outcome, { kind: "cancelled" });
+  await settle();
+  assert.strictEqual(fake.engine.text, "xyz", "late worker mutation is the race");
+  assert.strictEqual(fake.engine.revision, 2);
+  assert.deepStrictEqual(host.snapshot(), { text: "abc", revision: 1, focus: hostFocus });
+  const next = await host.edit({
+    opaqueId: id(6), startByte: 0, endByte: 3, replacement: "q"
+  });
+  assert.deepStrictEqual(next.outcome, { kind: "applied", changed: true });
+  assert.strictEqual(next.text, "q");
+  assert.strictEqual(next.documentRevision, 2);
+  assert.ok(fake.stats.resetCalls >= 1, "worker reset reconciled before next edit");
+  assert.strictEqual(fake.engine.text, "q");
+  await rejectsCode(transport.reconcile("a".repeat(B.MAX_DOCUMENT_BYTES + 1), 1), "too-large");
+  await rejectsCode(transport.reconcile("abc", -1), "malformed-encoding");
 });
 
 (async function main() {

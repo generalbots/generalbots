@@ -235,6 +235,7 @@ def check_sources() -> tuple[int, list[str]]:
                 "gb_free",
                 "gb_process",
                 "gb_display_list_digest",
+                "gb_reset",
             ):
                 if required not in exports_found:
                     fail(f"src/wasm.rs is missing bounded ABI export {required}")

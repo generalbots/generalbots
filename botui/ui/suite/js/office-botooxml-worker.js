@@ -7,6 +7,7 @@
  *   gb-bridge-init    -> gb-bridge-init-ok | gb-bridge-error
  *   gb-bridge-process -> gb-bridge-response | gb-bridge-error
  *   gb-bridge-cancel  (marks an opaque id cancelled before it is processed)
+ *   gb-bridge-reset   (loads authoritative text/revision after a late cancel)
  *
  * No WASM binary is assumed or fetched unless init names a wasmUrl, or the
  * caller transfers bounded wasmBytes. WebAssembly, exports, memory and
@@ -122,6 +123,37 @@
     }
   }
 
+  function resetWithWasm(context, text, revision) {
+    if (typeof context.exports.gb_reset !== "function") {
+      throw bridgeError("worker-unavailable", "missing gb_reset export");
+    }
+    var bytes = wire.utf8Encode(text);
+    if (bytes.length > codec.MAX_DOCUMENT_BYTES) throw bridgeError("too-large", "reset text too large");
+    var ptr = 0;
+    try {
+      if (bytes.length > 0) {
+        ptr = context.exports.gb_alloc(bytes.length);
+        if (typeof ptr !== "number" || Math.floor(ptr) !== ptr || ptr <= 0) {
+          throw bridgeError("worker-unavailable", "reset allocation failed");
+        }
+        var buffer = context.exports.memory.buffer;
+        if (!buffer || ptr + bytes.length > buffer.byteLength) {
+          throw bridgeError("worker-unavailable", "reset outside wasm memory");
+        }
+        new Uint8Array(buffer).set(bytes, ptr);
+      }
+      var low = (revision % 4294967296) >>> 0;
+      var high = Math.floor(revision / 4294967296) >>> 0;
+      var result = context.exports.gb_reset(ptr, bytes.length, low, high);
+      if (result !== 0) throw bridgeError("worker-unavailable", "gb_reset refused state");
+    } catch (error) {
+      if (error && error.code) throw error;
+      throw bridgeError("worker-unavailable", error && error.message);
+    } finally {
+      try { if (ptr) context.exports.gb_free(ptr, bytes.length); } catch (_) {}
+    }
+  }
+
   function fetchWasm(url) {
     var fetchFn = typeof scope.fetch === "function" ? scope.fetch :
       (typeof fetch === "function" ? fetch : null);
@@ -188,7 +220,7 @@
             typeof exports.memory.buffer.byteLength !== "number") {
           throw bridgeError("worker-unavailable", "missing wasm memory");
         }
-        var required = ["gb_alloc", "gb_free", "gb_process", "gb_bridge_protocol_version"];
+        var required = ["gb_alloc", "gb_free", "gb_process", "gb_bridge_protocol_version", "gb_reset"];
         for (var i = 0; i < required.length; i += 1) {
           if (typeof exports[required[i]] !== "function") {
             throw bridgeError("worker-unavailable", "missing wasm export " + required[i]);
@@ -328,6 +360,38 @@
     }
   }
 
+  function handleReset(message) {
+    var requestId = message.requestId;
+    if (!validRequestId(requestId)) {
+      postError(null, "malformed-encoding", "bad requestId");
+      return;
+    }
+    if (!state || !wire || !codec) {
+      postError(requestId, "worker-unavailable", "not initialized");
+      return;
+    }
+    try {
+      var text = message.text;
+      if (typeof text !== "string") throw bridgeError("malformed-encoding", "text");
+      if (wire.utf8Encode(text).length > codec.MAX_DOCUMENT_BYTES) {
+        throw bridgeError("too-large", "text exceeds document bound");
+      }
+      var revision = wire.integer(message.revision, wire.MAX_SAFE);
+      resetWithWasm(state, text, revision);
+      state.text = text;
+      state.revision = revision;
+      cancelled = Object.create(null);
+      post({
+        type: "gb-bridge-reset-ok",
+        requestId: requestId,
+        text: text,
+        revision: revision
+      }, []);
+    } catch (error) {
+      postError(requestId, errorCode(error), errorDetail(error));
+    }
+  }
+
   function handleCancel(message) {
     try {
       if (!wire) throw bridgeError("worker-unavailable", "codec unavailable");
@@ -348,6 +412,7 @@
       if (message.type === "gb-bridge-init") handleInit(message);
       else if (message.type === "gb-bridge-process") handleProcess(message);
       else if (message.type === "gb-bridge-cancel") handleCancel(message);
+      else if (message.type === "gb-bridge-reset") handleReset(message);
       else throw bridgeError("malformed-encoding", "unknown message type");
     } catch (error) {
       postError(validRequestId(message && message.requestId) ? message.requestId : null,

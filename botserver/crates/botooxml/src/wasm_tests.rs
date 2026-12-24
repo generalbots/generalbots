@@ -109,6 +109,7 @@ fn wasm_abi_exports_are_bounded_gated_and_free_of_host_apis() {
         "pub extern \"C\" fn gb_free",
         "pub extern \"C\" fn gb_process",
         "pub extern \"C\" fn gb_display_list_digest",
+        "pub extern \"C\" fn gb_reset",
     ] {
         assert!(wasm_source.contains(export), "missing WASM ABI export {export}");
     }

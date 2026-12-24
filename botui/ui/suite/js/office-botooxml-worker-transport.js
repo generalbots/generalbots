@@ -2,21 +2,17 @@
 /*
  * #4711 — Web Worker transport wrapper for the botooxml bridge host shell.
  *
- * Transport protocol (bounded, explicit init before edits):
- *   main -> worker:
- *     {type:"gb-bridge-init", requestId, initialText, expectedRevision,
- *      wasmUrl? | wasmBytes?}
- *     {type:"gb-bridge-process", requestId, input:ArrayBuffer, focus}
- *     {type:"gb-bridge-cancel", opaqueId}
- *   worker -> main:
- *     {type:"gb-bridge-init-ok", requestId, protocolVersion, text, revision}
- *     {type:"gb-bridge-response", requestId, output:ArrayBuffer}
- *     {type:"gb-bridge-error", requestId, code, message?}
+ * Protocol (bounded, explicit init before edits):
+ *   main->worker: gb-bridge-init{requestId,initialText,expectedRevision,wasmUrl?|wasmBytes?},
+ *     gb-bridge-process{requestId,input,focus}, gb-bridge-cancel{opaqueId},
+ *     gb-bridge-reset{requestId,text,revision}
+ *   worker->main: gb-bridge-init-ok{requestId,protocolVersion,text,revision},
+ *     gb-bridge-response{requestId,output}, gb-bridge-error{requestId,code,message?},
+ *     gb-bridge-reset-ok{requestId,text,revision}
  *
- * Message sizes, wasm bytes, transferable copies, timers and protocol fields
- * are validated here. Missing/invalid workers, wasm load/instantiate failures,
- * malformed messages and timeouts fail closed. No WASM binary is fetched or
- * assumed by this module; init() requires an explicit wasmUrl or wasmBytes.
+ * Message sizes, wasm bytes, transferable copies, timers and protocol fields are
+ * validated here. Missing/invalid workers, wasm load/instantiate failures,
+ * malformed messages and timeouts fail closed; init requires an explicit wasm source.
  */
 (function (root, factory) {
   "use strict";
@@ -45,10 +41,8 @@
   var BridgeError = wire.BridgeError;
 
   function validRequestId(value) {
-    return typeof value === "string" && value.length > 0 &&
-      value.length <= MAX_REQUEST_ID_CHARS;
+    return typeof value === "string" && value.length > 0 && value.length <= MAX_REQUEST_ID_CHARS;
   }
-
   function validErrorCode(value) {
     return typeof value === "string" && /^[a-z0-9-]+$/.test(value);
   }
@@ -79,11 +73,7 @@
     var disposed = false;
     var listenerMode = null;
 
-    function newRequestId() {
-      var id = "gb-" + nextRequestId;
-      nextRequestId += 1;
-      return id;
-    }
+    function newRequestId() { nextRequestId += 1; return "gb-" + (nextRequestId - 1); }
 
     function post(message, transfer) {
       if (disposed) throw new BridgeError("worker-unavailable");
@@ -117,14 +107,10 @@
 
     function handleErrorMessage(data) {
       if (data.requestId !== null && data.requestId !== undefined &&
-          !validRequestId(data.requestId)) {
-        throw new BridgeError("malformed-encoding");
-      }
+          !validRequestId(data.requestId)) throw new BridgeError("malformed-encoding");
       if (!validErrorCode(data.code)) throw new BridgeError("malformed-encoding");
-      if (data.message !== undefined &&
-          (typeof data.message !== "string" || data.message.length > MAX_ERROR_CHARS)) {
-        throw new BridgeError("malformed-encoding");
-      }
+      if (data.message !== undefined && (typeof data.message !== "string" ||
+          data.message.length > MAX_ERROR_CHARS)) throw new BridgeError("malformed-encoding");
       if (data.requestId === null || data.requestId === undefined) {
         throw new BridgeError("worker-unavailable");
       }
@@ -174,6 +160,27 @@
       });
     }
 
+    function handleResetOk(data) {
+      if (!validRequestId(data.requestId) || typeof data.text !== "string") {
+        throw new BridgeError("malformed-encoding");
+      }
+      if (wire.utf8Encode(data.text).length > codec.MAX_DOCUMENT_BYTES) {
+        throw new BridgeError("too-large");
+      }
+      var revision = wire.integer(data.revision, wire.MAX_SAFE);
+      var entry = pending[data.requestId];
+      if (!entry) return;
+      if (entry.kind !== "reset") throw new BridgeError("malformed-encoding");
+      if (data.text !== entry.expectedText || revision !== entry.expectedRevision) {
+        rejectEntry(data.requestId, new BridgeError("revalidation-failed"));
+        return;
+      }
+      delete pending[data.requestId];
+      if (entry.timer !== null) clearTimer(entry.timer);
+      InitState = { protocolVersion: entry.protocolVersion, text: data.text, revision: revision };
+      entry.resolve({ text: data.text, revision: revision });
+    }
+
     function handleResponse(data) {
       if (!validRequestId(data.requestId)) throw new BridgeError("malformed-encoding");
       var output = data.output;
@@ -207,6 +214,7 @@
           throw new BridgeError("malformed-encoding");
         }
         if (data.type === "gb-bridge-init-ok") handleInitOk(data);
+        else if (data.type === "gb-bridge-reset-ok") handleResetOk(data);
         else if (data.type === "gb-bridge-response") handleResponse(data);
         else if (data.type === "gb-bridge-error") handleErrorMessage(data);
         else throw new BridgeError("malformed-encoding");
@@ -355,6 +363,34 @@
       }
     }
 
+    function reconcile(text, revision) {
+      if (disposed || faulted || !initialized) {
+        return Promise.reject(faulted ? failedError : new BridgeError("worker-unavailable"));
+      }
+      if (typeof text !== "string") return Promise.reject(new BridgeError("malformed-encoding"));
+      if (wire.utf8Encode(text).length > codec.MAX_DOCUMENT_BYTES) {
+        return Promise.reject(new BridgeError("too-large"));
+      }
+      var expectedRevision;
+      try { expectedRevision = wire.integer(revision, wire.MAX_SAFE); }
+      catch (error) { return Promise.reject(error); }
+      var requestId = newRequestId();
+      return new Promise(function (resolve, reject) {
+        var timer = setTimer(function () {
+          if (pending[requestId]) faultAll(new BridgeError("timeout"));
+        }, timeoutMs);
+        pending[requestId] = {
+          kind: "reset", resolve: resolve, reject: reject, timer: timer,
+          expectedText: text, expectedRevision: expectedRevision,
+          protocolVersion: InitState.protocolVersion
+        };
+        try {
+          post({ type: "gb-bridge-reset", requestId: requestId,
+            text: text, revision: expectedRevision }, []);
+        } catch (_) { faultAll(new BridgeError("worker-unavailable")); }
+      });
+    }
+
     function cancel(opaqueId) {
       var id = wire.opaqueIdHex(opaqueId);
       cancelled[id] = true;
@@ -390,6 +426,7 @@
     return {
       init: init,
       process: processRequest,
+      reconcile: reconcile,
       cancel: cancel,
       dispose: dispose,
       isInitialized: function () { return initialized && !faulted && !disposed; },
