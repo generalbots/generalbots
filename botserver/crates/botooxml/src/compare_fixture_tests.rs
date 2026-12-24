@@ -8,6 +8,8 @@ use crate::display_list::Rect;
 
 const INERT_RGBA: &[u8] = include_bytes!("../tests/fixtures/4715/inert_reference_4x4.rgba");
 const PINNED_ENVIRONMENT: &str = include_str!("../tests/fixtures/4715/pinned_environment.txt");
+const APPROVED_INERT_REFERENCES: &str =
+    include_str!("../tests/fixtures/4715/approved_inert_references.txt");
 
 fn fixture_map() -> BTreeMap<String, String> {
     let mut map = BTreeMap::new();
@@ -130,6 +132,16 @@ fn pinned_fixture_environment_and_tolerance_are_explicit_and_valid() {
     assert_eq!(tolerance.allowed_antialias_delta, 2);
     assert_eq!(tolerance.max_changed_region_fraction, 0.01);
     assert_eq!(inert_image().rgba.len(), 64);
+
+    assert!(APPROVED_INERT_REFERENCES.contains("app=docs"));
+    assert!(APPROVED_INERT_REFERENCES.contains("app=sheet"));
+    assert!(APPROVED_INERT_REFERENCES.contains("app=slides"));
+    assert!(APPROVED_INERT_REFERENCES.contains("app=project status=none-approved-render-baseline"));
+    assert!(APPROVED_INERT_REFERENCES.contains("native_browser=unverified"));
+    let hashes: Vec<&str> = APPROVED_INERT_REFERENCES
+        .lines().filter_map(|line| line.split("sha256=").nth(1)).collect();
+    assert_eq!(hashes.len(), 6);
+    assert!(hashes.iter().all(|h| h.len() == 64 && h.bytes().all(|b| b.is_ascii_hexdigit())));
 }
 
 #[test]
@@ -395,4 +407,44 @@ fn fixture_unverified_states_never_become_passed_and_baseline_is_not_updated() {
         Some(UnverifiedReason::MissingImageBaseline)
     );
     assert_eq!(approved, approved_saved);
+}
+
+#[test]
+fn fixture_antialias_and_changed_region_tolerances_are_enforced_with_region_evidence() {
+    let approved = baseline(AppKind::Slides, "slides-node");
+    let bumped = |delta: u8| {
+        let mut preview = candidate(AppKind::Slides, "slides-node");
+        if let Some(image) = preview.image.as_mut() {
+            image.rgba[0] = image.rgba[0].saturating_add(delta);
+        }
+        preview
+    };
+    let antialias = compare_previews(Some(&approved), &bumped(2), Some(&pinned_tolerance()));
+    assert_eq!(antialias.verdict, ComparisonVerdict::Passed);
+    assert!(antialias.changed_regions.is_empty());
+    let exceeded = compare_previews(Some(&approved), &bumped(3), Some(&pinned_tolerance()));
+    assert_eq!(exceeded.verdict, ComparisonVerdict::Failed);
+
+    let pixel_image = |black_pixels: usize| {
+        let mut rgba = vec![255u8; 400];
+        for pixel in 0..black_pixels {
+            rgba[pixel * 4..pixel * 4 + 4].copy_from_slice(&[0, 0, 0, 255]);
+        }
+        ImageFrame { width: 10, height: 10, rgba }
+    };
+    let mut reference = approved;
+    reference.reference_image = Some(pixel_image(0));
+    let mut changed = candidate(AppKind::Slides, "slides-node");
+    changed.image = Some(pixel_image(1));
+    let at_limit = compare_previews(Some(&reference), &changed, Some(&pinned_tolerance()));
+    assert_eq!(at_limit.verdict, ComparisonVerdict::Passed);
+    assert_eq!(at_limit.changed_regions.len(), 1);
+    assert_eq!(at_limit.changed_regions[0].changed_pixels, 1);
+    changed.image = Some(pixel_image(2));
+    let beyond_limit = compare_previews(Some(&reference), &changed, Some(&pinned_tolerance()));
+    assert_eq!(beyond_limit.verdict, ComparisonVerdict::Failed);
+    assert!(matches!(
+        beyond_limit.failures.first(),
+        Some(ComparisonFailure::ImageChangedRegions { changed_pixels: 2, .. })
+    ));
 }

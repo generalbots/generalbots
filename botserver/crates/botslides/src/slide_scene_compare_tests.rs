@@ -209,12 +209,26 @@ fn slide_scene_positive_inert_image_and_clipped_hit_control_failure() {
         metadata().environment.clone(),
         output.clone(),
     );
+    let baseline_saved = baseline.clone();
     let positive = compare_office_preview(&metadata(), output.clone(), Some(&baseline));
     assert_eq!(positive.verdict, ComparisonVerdict::Passed);
     assert!(positive.semantic_first);
     assert!(positive.image_compared);
     assert!(positive.changed_regions.is_empty());
     assert_eq!(positive.geometry_deltas.len(), baseline.semantic.len());
+    assert_eq!(baseline, baseline_saved);
+
+    let mut wrong_uid = output.clone();
+    if let Some(node) = wrong_uid.semantic.iter_mut().find(|node| node.uid == "slides:0:shape:10") {
+        node.uid = "slides:0:shape:99".to_string();
+    }
+    let uid_report = compare_office_preview(&metadata(), wrong_uid, Some(&baseline));
+    assert_eq!(uid_report.verdict, ComparisonVerdict::Failed);
+    assert!(!uid_report.image_compared);
+    assert!(uid_report.failures.iter().any(|failure| matches!(
+        failure,
+        ComparisonFailure::UidMismatch { .. }
+    )));
 
     let mut damaged = output;
     if let Some(image) = damaged.image.as_mut() {
@@ -242,4 +256,5 @@ fn slide_scene_positive_inert_image_and_clipped_hit_control_failure() {
         ComparisonFailure::ClippedControl { control_uid, .. }
             if control_uid == "slides:0:hit:10"
     )));
+    assert_eq!(baseline, baseline_saved);
 }
