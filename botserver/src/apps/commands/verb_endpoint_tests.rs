@@ -339,3 +339,96 @@ fn agent_docs_save_refusal_codes_survive_navigation() {
         assert_eq!(value["deep_link"], "app://docs?file=doc-1", "{warning}");
     }
 }
+
+/// #4681/#4792 — the Docs story-patch agent verb binds the explicit story/paraId
+/// route, forwards the target contract and opens the patched document.
+#[test]
+fn docs_story_patch_binds_story_route_and_maps_explicit_target() {
+    let binding = verb_endpoint("docs.story.patch").expect("docs.story.patch is bound");
+    assert_eq!(binding.method, "POST");
+    assert_eq!(binding.path, "/api/docs/docx/story-patch");
+    let command = command_by_name("docs.story.patch").expect("docs.story.patch is declared");
+    assert_eq!(command.app, "docs");
+    for param in ["file_id", "part", "para_id", "text", "expected_version"] {
+        assert!(
+            command.params.iter().any(|(name, _)| *name == param),
+            "docs.story.patch must document {param}"
+        );
+    }
+
+    let mut params = Map::new();
+    params.insert("file_id".to_string(), Value::String("doc-1".to_string()));
+    params.insert("part".to_string(), Value::String("word/header1.xml".to_string()));
+    params.insert("para_id".to_string(), Value::String("HDR_ONCE".to_string()));
+    params.insert("text".to_string(), Value::String("Edited header".to_string()));
+    params.insert("expected_version".to_string(), serde_json::json!(4));
+    let mapped = binding.map_params(&params);
+    assert_eq!(mapped.get("id"), Some(&Value::String("doc-1".to_string())));
+    assert!(mapped.get("file_id").is_none());
+    assert_eq!(
+        mapped.get("part"),
+        Some(&Value::String("word/header1.xml".to_string()))
+    );
+    assert_eq!(
+        mapped.get("para_id"),
+        Some(&Value::String("HDR_ONCE".to_string()))
+    );
+    assert_eq!(
+        mapped.get("text"),
+        Some(&Value::String("Edited header".to_string()))
+    );
+    assert_eq!(mapped.get("expected_version"), Some(&serde_json::json!(4)));
+
+    let result = serde_json::json!({
+        "id": "doc-1",
+        "part": "word/header1.xml",
+        "para_id": "HDR_ONCE",
+        "changed": true,
+        "version": 5,
+        "previous_version": 4,
+        "docx_patch": { "preserved": 1, "re_emitted": 1, "warnings": [] }
+    });
+    let value = crate::apps::commands::with_navigation("docs.story.patch", &params, result);
+    assert_eq!(value["id"], "doc-1");
+    assert_eq!(value["changed"], true);
+    assert_eq!(value["version"], 5);
+    assert_eq!(value["deep_link"], "app://docs?file=doc-1");
+}
+
+/// #4681/#4792 — typed story-patch refusal codes and `docx_patch` warnings stay
+/// intact through the agent navigation wrapper, matching HTTP clients.
+#[test]
+fn agent_docs_story_patch_refusal_codes_survive_navigation() {
+    let mut params = Map::new();
+    params.insert("file_id".to_string(), Value::String("doc-1".to_string()));
+    for (code, warning) in [
+        ("docx_story_patch_refused", Some("docx_preservation_conflict")),
+        ("docx_story_target_not_found", None),
+        ("docx_story_target_ambiguous", None),
+        ("docx_story_target_unsupported", None),
+        ("docx_story_package_missing", None),
+        ("docx_story_package_unreadable", None),
+        ("docx_story_package_integrity", None),
+        ("docx_story_drive_bound", None),
+        ("doc_save_version_conflict", None),
+    ] {
+        let mut result = serde_json::json!({
+            "id": "doc-1",
+            "changed": false,
+            "code": code,
+            "docx_patch": { "preserved": 0, "re_emitted": 0, "warnings": [] }
+        });
+        if let Some(warning) = warning {
+            result["docx_patch"]["warnings"] = serde_json::json!([{ "code": warning }]);
+        }
+        let value = crate::apps::commands::with_navigation("docs.story.patch", &params, result);
+        assert_eq!(value["code"], code, "{code}");
+        assert_eq!(value["deep_link"], "app://docs?file=doc-1", "{code}");
+        if let Some(warning) = warning {
+            assert_eq!(
+                value["docx_patch"]["warnings"][0]["code"], warning,
+                "{code} warning"
+            );
+        }
+    }
+}

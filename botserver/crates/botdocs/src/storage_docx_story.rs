@@ -173,9 +173,34 @@ pub(crate) async fn patch_story_document(
     expected_version: Option<u64>,
 ) -> Result<DocxStorySaveReceipt, DocxStorySaveError> {
     let store = DriveDocxSourceStore::from_state(state);
+    patch_story_with_store(
+        state,
+        &store,
+        namespace,
+        doc_id,
+        part,
+        para_id,
+        text,
+        expected_version,
+    )
+    .await
+}
+
+/// Same operation with an injected source store, so the handler route can be
+/// exercised end-to-end in tests without a live database or Drive bucket.
+pub(crate) async fn patch_story_with_store(
+    state: &DocState,
+    store: &dyn DocxSourceStore,
+    namespace: &str,
+    doc_id: &str,
+    part: &str,
+    para_id: &str,
+    text: &str,
+    expected_version: Option<u64>,
+) -> Result<DocxStorySaveReceipt, DocxStorySaveError> {
     let _save_guard = state.lock_document_save(&doc_path(namespace, doc_id)).await;
     patch_story_in_store(
-        &store,
+        store,
         namespace,
         doc_id,
         part,

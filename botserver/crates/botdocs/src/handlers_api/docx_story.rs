@@ -12,6 +12,7 @@ use crate::docx_fidelity::StoryMapError;
 use crate::docx_patch::{DocxPatchReport, StoryPatchError};
 use crate::handlers_api::admission::admit;
 use crate::state::DocState;
+use crate::storage_docx_source::{DocxSourceStore, DriveDocxSourceStore};
 use crate::storage_docx_story::{self, DocxStorySaveError};
 use axum::{
     extract::State,
@@ -180,6 +181,18 @@ pub async fn handle_patch_docx_story(
     user: DocUser,
     Json(req): Json<DocxStoryPatchRequest>,
 ) -> Result<Json<DocxStoryPatchResponse>, (StatusCode, Json<Value>)> {
+    let store = DriveDocxSourceStore::from_state(&state);
+    handle_patch_docx_story_with_store(&state, user, req, &store).await
+}
+
+/// Handler body with an injected source store; production always passes the
+/// Drive-backed store from `DocState`, tests pass an in-memory one.
+async fn handle_patch_docx_story_with_store(
+    state: &Arc<DocState>,
+    user: DocUser,
+    req: DocxStoryPatchRequest,
+    store: &dyn DocxSourceStore,
+) -> Result<Json<DocxStoryPatchResponse>, (StatusCode, Json<Value>)> {
     let doc_id = req.id.trim();
     super::crud::reject_current_doc_id(Some(doc_id))?;
     validate_doc_id(doc_id)?;
@@ -193,9 +206,10 @@ pub async fn handle_patch_docx_story(
     }
     // #3010/#3014 — same owner/shared-edit resolution as the normal save. An
     // unauthorized caller never reaches the storage service or the bucket.
-    let Some(namespace) = super::crud::save_namespace(&state, &user, doc_id).await else {
+    let state_ref: &DocState = state;
+    let Some(namespace) = super::crud::save_namespace(state_ref, &user, doc_id).await else {
         return Err(super::export::export_acl::write_denied(
-            super::export::export_acl::shared_write_role(&state, &user, doc_id)
+            super::export::export_acl::shared_write_role(state_ref, &user, doc_id)
                 .unwrap_or(crate::access_control::Role::Viewer),
         ));
     };
@@ -206,8 +220,9 @@ pub async fn handle_patch_docx_story(
     let permit = admit(WorkClass::OfficeJsonSave, payload_bytes, Some(user.id())).await?;
     log::debug!("docs story patch admitted: {}", permit.class().as_str());
 
-    let receipt = storage_docx_story::patch_story_document(
-        &state,
+    let receipt = storage_docx_story::patch_story_with_store(
+        state_ref,
+        store,
         &namespace,
         doc_id,
         part,
@@ -220,7 +235,7 @@ pub async fn handle_patch_docx_story(
 
     if receipt.changed {
         super::history::capture_snapshot(
-            &state,
+            state,
             doc_id,
             &receipt.title,
             &receipt.previous_content,
@@ -249,5 +264,11 @@ pub async fn handle_patch_docx_story(
 }
 
 #[cfg(test)]
+#[path = "docx_story_handler_test_support.rs"]
+mod test_support;
+#[cfg(test)]
 #[path = "docx_story_handler_tests.rs"]
 mod tests;
+#[cfg(test)]
+#[path = "docx_story_handler_roundtrip_tests.rs"]
+mod roundtrip_tests;
