@@ -71,6 +71,14 @@ sample-group-utilities-name = Timer 和 Notepad
 sample-group-utilities-desc = 建议的例程和简短清单。
 sample-group-support-name = 支持
 sample-group-support-desc = 两个状态不同的请求。
+sample-group-work-name = 工作
+sample-group-work-desc = 审批、任务、计划、目标、考勤、学习、列表、人事和项目。
+sample-group-creative-name = 创意
+sample-group-creative-desc = 故事板、音频、画布和设计工具。
+sample-group-development-name = 开发
+sample-group-development-desc = Vibe 项目、研究、记忆、编辑器、数据库、集成、插件、终端和自动化。
+sample-group-operations-name = 运营
+sample-group-operations-desc = 事件、分析、监控、关于、设置、桌面、保管库和迁移。
 
 sample-app-drive = Drive
 sample-app-calendar = Calendar

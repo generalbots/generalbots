@@ -71,6 +71,14 @@ sample-group-utilities-name = Timer 및 Notepad
 sample-group-utilities-desc = 추천 루틴과 짧은 체크리스트.
 sample-group-support-name = 지원
 sample-group-support-desc = 상태가 다른 두 요청.
+sample-group-work-name = 업무
+sample-group-work-desc = 승인, 작업, 계획, 목표, 근태, 학습, 목록, HR, 프로젝트.
+sample-group-creative-name = 크리에이티브
+sample-group-creative-desc = 스토리보드, 오디오, 캔버스, 디자인 도구.
+sample-group-development-name = 개발
+sample-group-development-desc = Vibe 프로젝트, 리서치, 메모리, 편집기, 데이터베이스, 통합, 플러그인, 터미널, 자동화.
+sample-group-operations-name = 운영
+sample-group-operations-desc = 이벤트, 분석, 모니터링, 정보, 설정, 데스크톱, 금고, 마이그레이션.
 
 sample-app-drive = Drive
 sample-app-calendar = Calendar

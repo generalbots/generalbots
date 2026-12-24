@@ -71,6 +71,14 @@ sample-group-utilities-name = Timer и Notepad
 sample-group-utilities-desc = Предложенный распорядок и короткий список.
 sample-group-support-name = Поддержка
 sample-group-support-desc = Две заявки с разными статусами.
+sample-group-work-name = Работа
+sample-group-work-desc = Согласования, задачи, планы, цели, табель, обучение, списки, HR и проекты.
+sample-group-creative-name = Творчество
+sample-group-creative-desc = Раскадровки, аудио, холст и инструменты дизайна.
+sample-group-development-name = Разработка
+sample-group-development-desc = Проекты Vibe, исследования, память, редактор, база данных, интеграции, плагины, терминал и автоматизации.
+sample-group-operations-name = Операции
+sample-group-operations-desc = События, аналитика, мониторинг, о системе, настройки, рабочий стол, хранилище и миграция.
 
 sample-app-drive = Drive
 sample-app-calendar = Calendar
