@@ -1,13 +1,13 @@
 //! A02 (#4666) — fixture-level observation checks for the package baseline.
 
 use std::fs;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 use serde_json::Value;
 
 use super::baseline::{
     baseline_edges, computed_content_types, computed_edges, json_pairs, repo_root, sha256_hex,
-    zip_parts,
+    xml_root_name, zip_parts,
 };
 
 pub(super) fn validate_fixture(root: &Path, entry: &Value) -> Vec<String> {
@@ -19,22 +19,36 @@ pub(super) fn validate_fixture(root: &Path, entry: &Value) -> Vec<String> {
             return errors;
         }
     };
-    for required in [
-        "format",
-        "path",
-        "bytes",
-        "sha256",
-        "part_paths",
-        "content_types",
-        "relationship_edges",
-        "xml_probes",
-        "text_probes",
-    ] {
-        if entry.get(required).is_none() {
+    let format = entry.get("format").and_then(Value::as_str).unwrap_or("");
+    let required: &[&str] = if format == "project-xml" {
+        &[
+            "format",
+            "path",
+            "bytes",
+            "sha256",
+            "root",
+            "xml_probes",
+            "text_probes",
+        ]
+    } else {
+        &[
+            "format",
+            "path",
+            "bytes",
+            "sha256",
+            "part_paths",
+            "content_types",
+            "relationship_edges",
+            "xml_probes",
+            "text_probes",
+        ]
+    };
+    for required in required {
+        if entry.get(*required).is_none() {
             errors.push(format!("{name}: missing baseline observation {required}"));
         }
     }
-    let path = root.join(name);
+    let path = fixture_path(root, entry, name, format);
     let bytes = match fs::read(&path) {
         Ok(bytes) => bytes,
         Err(error) => {
@@ -62,6 +76,10 @@ pub(super) fn validate_fixture(root: &Path, entry: &Value) -> Vec<String> {
         }
     } else {
         errors.push(format!("{name}: missing sha256 observation"));
+    }
+    if format == "project-xml" {
+        validate_project_xml(entry, name, &bytes, &mut errors);
+        return errors;
     }
     let parts = match zip_parts(&bytes) {
         Ok(parts) => parts,
@@ -119,6 +137,40 @@ pub(super) fn validate_fixture(root: &Path, entry: &Value) -> Vec<String> {
         (None, _) => errors.push(format!("{name}: missing relationship_edges observation")),
         (_, Err(error)) => errors.push(format!("{name}: relationship parse: {error}")),
     }
+    validate_probes(entry, name, &parts, &mut errors);
+    errors
+}
+
+fn fixture_path(root: &Path, entry: &Value, name: &str, format: &str) -> PathBuf {
+    if format == "project-xml" {
+        if let Some(relative) = entry.get("path").and_then(Value::as_str) {
+            return repo_root().join(relative);
+        }
+    }
+    root.join(name)
+}
+
+fn validate_project_xml(entry: &Value, name: &str, bytes: &[u8], errors: &mut Vec<String>) {
+    match entry.get("root").and_then(Value::as_str) {
+        Some(expected) => match xml_root_name(bytes) {
+            Some(actual) if actual == expected => {}
+            Some(actual) => errors.push(format!(
+                "{name}: XML root mismatch expected {expected} actual {actual}"
+            )),
+            None => errors.push(format!("{name}: XML root could not be read")),
+        },
+        None => errors.push(format!("{name}: missing root observation")),
+    }
+    let parts = vec![("project.xml".to_string(), bytes.to_vec())];
+    validate_probes(entry, name, &parts, errors);
+}
+
+fn validate_probes(
+    entry: &Value,
+    name: &str,
+    parts: &[(String, Vec<u8>)],
+    errors: &mut Vec<String>,
+) {
     if let Some(probes) = entry.get("xml_probes").and_then(Value::as_array) {
         for probe in probes {
             let part = probe.get("part").and_then(Value::as_str).unwrap_or("");
@@ -158,7 +210,6 @@ pub(super) fn validate_fixture(root: &Path, entry: &Value) -> Vec<String> {
     } else {
         errors.push(format!("{name}: missing text_probes observation"));
     }
-    errors
 }
 
 pub(super) fn validate_baseline(root: &Path, baseline: &Value) -> Vec<String> {
@@ -184,7 +235,7 @@ pub(super) fn validate_baseline(root: &Path, baseline: &Value) -> Vec<String> {
         }
         errors.extend(validate_fixture(root, entry));
     }
-    for required in ["docx", "xlsx", "pptx"] {
+    for required in ["docx", "xlsx", "pptx", "project-xml"] {
         if !formats.contains(required) {
             errors.push(format!("baseline is missing bundled format {required}"));
         }

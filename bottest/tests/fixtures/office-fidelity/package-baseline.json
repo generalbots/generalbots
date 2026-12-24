@@ -2,7 +2,7 @@
   "schema_version": 1,
   "issue": 4666,
   "task": "A02",
-  "corpus": "bottest office-fidelity fixtures",
+  "corpus": "bottest office-fidelity fixtures + botsampledocs Project XML control",
   "status": "recorded-from-pristine-fixtures; execution-verification-by-CI",
   "immutability": "Every fixture is identified by path, byte length and SHA-256. Tests read the pristine fixture and never rewrite it.",
   "fixtures": [
@@ -3070,6 +3070,51 @@
           "contains": "complete, affordable nutrition."
         }
       ]
+    },
+    {
+      "name": "PROJECT-XML-01.xml",
+      "format": "project-xml",
+      "path": "botsampledocs/project/PROJECT-XML-01.xml",
+      "bytes": 1356,
+      "sha256": "b24eb1898a6349b746ee9cb0bd72c93f7f2516db8f538c8f542492f28c35e6e1",
+      "root": "Project",
+      "xml_probes": [
+        {
+          "part": "project.xml",
+          "needle": "<Project",
+          "count": 1
+        },
+        {
+          "part": "project.xml",
+          "needle": "<Task>",
+          "count": 2
+        },
+        {
+          "part": "project.xml",
+          "needle": "<Resource>",
+          "count": 2
+        },
+        {
+          "part": "project.xml",
+          "needle": "<Assignment>",
+          "count": 2
+        },
+        {
+          "part": "project.xml",
+          "needle": "<PredecessorLink>",
+          "count": 1
+        }
+      ],
+      "text_probes": [
+        {
+          "part": "project.xml",
+          "contains": "<Name>Rust Office Oracle</Name>"
+        },
+        {
+          "part": "project.xml",
+          "contains": "<PredecessorUID>1</PredecessorUID>"
+        }
+      ]
     }
   ],
   "timing_protocol": {
@@ -3152,6 +3197,16 @@
       "evidence": [
         "bottest/tests/office_fidelity/pptx.rs::pptx_untouched_save_returns_the_source_package",
         "bottest/tests/office_fidelity/pptx.rs::pptx_single_text_edit_changes_only_the_edited_slide"
+      ]
+    },
+    {
+      "fixture": "PROJECT-XML-01.xml",
+      "format": "project-xml",
+      "disposition": "preserve-untouched-and-allow-exact-task-name-edit",
+      "evidence": [
+        "scripts/botcheck/src/bin/office_fidelity/project_xml.rs::compare_project_xml_bytes",
+        "scripts/botcheck/src/bin/office_fidelity/project_xml.rs::apply_allowed_deltas",
+        "scripts/botcheck/tests/regressions/office/office_project_controls.rs::project_manifest_verify_and_combined_controls_run_green"
       ]
     }
   ]

@@ -174,6 +174,36 @@ mod tests {
     }
 
     #[test]
+    fn staging_is_private_and_cleanup_removes_file() {
+        let payload = b"staging-cleanup-probe";
+        let dir = std::env::temp_dir().join(SCAN_DIR);
+        let path = stage(payload).expect("stage payload");
+        assert!(path.starts_with(&dir));
+        assert_eq!(
+            std::fs::read(&path).expect("read staged payload"),
+            payload
+        );
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::PermissionsExt;
+            let file_mode = std::fs::metadata(&path)
+                .expect("staged file metadata")
+                .permissions()
+                .mode()
+                & 0o777;
+            assert_eq!(file_mode, 0o600, "staged payload must be owner-only");
+            let dir_mode = std::fs::metadata(&dir)
+                .expect("staging dir metadata")
+                .permissions()
+                .mode()
+                & 0o777;
+            assert_eq!(dir_mode, 0o700, "staging dir must be owner-only");
+        }
+        std::fs::remove_file(&path).expect("cleanup staged payload");
+        assert!(!path.exists(), "cleanup must remove the staged payload");
+    }
+
+    #[test]
     fn clean_and_empty_results_are_distinct() {
         assert_eq!(
             infected_signature("Scanning /tmp/x.bin\nInfected files: 0\n"),
