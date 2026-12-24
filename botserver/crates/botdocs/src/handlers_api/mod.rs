@@ -12,6 +12,7 @@ pub mod kb_search;
 pub mod list;
 pub mod notes;
 pub mod open_from_drive;
+pub mod release_write_gate;
 pub mod review_pair;
 pub mod structure;
 pub mod styles;

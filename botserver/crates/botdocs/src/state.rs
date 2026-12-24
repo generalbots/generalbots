@@ -263,6 +263,7 @@ pub struct DocState {
     save_locks: tokio::sync::Mutex<std::collections::HashMap<String, Arc<tokio::sync::Mutex<()>>>>,
     /// Test-only source-store override for router/HTTP tests; production is `None`.
     pub(crate) story_store_override: Option<Arc<dyn crate::storage_docx_source::DocxSourceStore>>,
+    pub(crate) release_rollout_override: Option<botsecurity_core::office_release_rollout::ResolvedRolloutPolicy>,
 }
 
 impl DocState {
@@ -285,6 +286,7 @@ impl DocState {
             metrics_collector,
             save_locks: tokio::sync::Mutex::new(std::collections::HashMap::new()),
             story_store_override: None,
+            release_rollout_override: None,
         }
     }
 

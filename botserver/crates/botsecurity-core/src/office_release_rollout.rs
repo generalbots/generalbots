@@ -7,8 +7,8 @@
 //! `GB_OFFICE_RELEASE_*` keys invalidate the rollout config so every new Rust
 //! write fails closed while legacy routes stay available.
 //!
-//! Future Rust writers call [`enforce_rust_write`] once before mutating or
-//! emitting bytes. Native MPP writing stays disabled and shadow mode can never
+//! Rust writers call [`enforce_rust_write`] once before mutating or emitting
+//! bytes. Native MPP writing stays disabled and shadow mode can never
 //! perform a write, even when every flag is enabled.
 
 use std::collections::BTreeSet;
@@ -34,6 +34,10 @@ pub const SHADOW_READ_ONLY_CODE: &str = "office_release_shadow_read_only";
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ResolvedRolloutPolicy {
     pub config_valid: bool,
+    /// True when at least one `GB_OFFICE_RELEASE_*` key was supplied. An
+    /// unconfigured process keeps the pre-Q05 route behavior for existing
+    /// handlers; once configured, enforcement is fail-closed.
+    pub configured: bool,
     pub rollback_active: bool,
     pub enabled_flags: BTreeSet<String>,
     pub opted_in_tenants: BTreeSet<String>,
@@ -46,6 +50,7 @@ impl Default for ResolvedRolloutPolicy {
     fn default() -> Self {
         Self {
             config_valid: true,
+            configured: false,
             rollback_active: false,
             enabled_flags: BTreeSet::new(),
             opted_in_tenants: BTreeSet::new(),
@@ -144,7 +149,13 @@ impl ResolvedRolloutPolicy {
 
     fn parse_entries(entries: Vec<(String, Option<String>)>) -> Self {
         let known = known_flag_names();
-        let mut resolved = Self::default();
+        let configured = entries
+            .iter()
+            .any(|(key, _)| key.starts_with(FLAG_PREFIX));
+        let mut resolved = Self {
+            configured,
+            ..Self::default()
+        };
         let mut errors = Vec::new();
         for (key, value) in entries {
             if !key.starts_with(FLAG_PREFIX) {
