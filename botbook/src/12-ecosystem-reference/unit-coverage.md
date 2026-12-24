@@ -12,7 +12,7 @@ The attribute count is a static function count, not a line-coverage percentage, 
 ## Summary
 
 - Workspace members (Cargo.toml): **143**
-- `.rs` files scanned: **7895**
+- `.rs` files scanned: **7912**
 - Test attributes (`#[test]` / `#[tokio::test]`): **16277**
 - Members with source test attributes: **138**
 - Members with no source test attributes: **5**
@@ -30,7 +30,7 @@ Run one crate at a time (`cargo test -p <crate> --lib`); the workspace graph doe
 
 | Package | Member path | Targets | Test attributes | Test modules |
 |---------|-------------|---------|----------------:|--------------|
-| `botserver` | `botserver` | lib; bin: botserver, botserver-tools; feature-gated test files: 40 | 1835 | `activity`, `agent_log`, `apply`, `attached`, +66 more |
+| `botserver` | `botserver` | lib; bin: botserver, botserver-tools; feature-gated test files: 40 | 1835 | `activity`, `agent_log`, `apply`, `attached`, +68 more |
 | `botsecurity-core` | `botserver/crates/botsecurity-core` | lib | 656 | `adversarial`, `artifact_classification`, `artifact_classification_ooxml`, `byte_scan_cancel`, +17 more |
 | `botsheet` | `botserver/crates/botsheet` | lib; feature-gated test files: 2 | 625 | `aggregate`, `ai`, `cascade`, `cash_flow`, +66 more |
 | `botslides` | `botserver/crates/botslides` | lib; integration: pptx_preservation, pptx_slide_order, pptx_slide_order_identity, pptx_structural | 597 | `ai`, `alignment`, `create`, `deckgen`, +60 more |
@@ -47,7 +47,7 @@ Run one crate at a time (`cargo test -p <crate> --lib`); the workspace graph doe
 | `botcompliance` | `botserver/crates/botcompliance` | lib | 354 | `access_review`, `audit`, `audit_boundary`, `audit_logs`, +21 more |
 | `botsheet-core` | `botserver/crates/botsheet-core` | lib | 339 | `arrays`, `chart_data`, `chart_report`, `collab_log`, +16 more |
 | `botcorepkg` | `botserver/crates/botcorepkg` | lib | 312 | `desktop_hardening`, `dns_config`, `edge_ha`, `edge_ha_apply`, +16 more |
-| `botllm` | `botserver/crates/botllm` | lib | 296 | `extract_base_url`, `from_config`, `gate`, `gate_soak`, +13 more |
+| `botllm` | `botserver/crates/botllm` | lib | 296 | `extract_base_url`, `from_config`, `gate`, `gate_soak`, +14 more |
 | `botemail` | `botserver/crates/botemail` | lib; feature-gated test files: 3 | 276 | `auto_responder`, `conversation`, `conversation_render`, `drain`, +7 more |
 | `botagent` | `botserver/crates/botagent` | lib | 267 | `agent`, `bridge`, `bridge_live`, `error`, +11 more |
 | `botbasic_core` | `botserver/crates/botbasic_core` | lib | 257 | `drive_path`, `resolve_from_scope_row` |
@@ -57,7 +57,7 @@ Run one crate at a time (`cargo test -p <crate> --lib`); the workspace graph doe
 | `botbasic_compiler` | `botserver/crates/botbasic_compiler` | lib; integration: manifest_annotations | 199 | `blocks`, `convert_if_then`, `convert_multiword`, `convert_while_wend_select`, +6 more |
 | `botxrm` | `botserver/crates/botxrm` | lib | 178 | `contacts_csv`, `csv_parse`, `forecast`, `integrity`, +2 more |
 | `botsecurity-crypto` | `botserver/crates/botsecurity-crypto` | lib | 172 | `ca`, `config_key_registry`, `config_key_registry_rules`, `encryption`, +6 more |
-| `botmarketing` | `botserver/crates/botmarketing` | lib | 169 | `analytics`, `body`, `click_sign`, `email_tracking_link`, +2 more |
+| `botmarketing` | `botserver/crates/botmarketing` | lib | 169 | `analytics`, `body`, `click_sign`, `direct_send_gate`, +3 more |
 | `botintegrations` | `botserver/crates/botintegrations` | lib; integration: vault_path | 167 | `auth`, `callback`, `payload`, `plaid`, +2 more |
 | `botautotask` | `botserver/crates/botautotask` | lib | 143 | `compile_prompt`, `extract_json_object`, `log_level`, `manifest`, +4 more |
 | `botevents` | `botserver/crates/botevents` | lib | 142 | `agui`, `dispatcher`, `envelope`, `events`, +8 more |
