@@ -3791,6 +3791,7 @@ dependencies = [
  "botcore",
  "botdrive",
  "botlib",
+ "botooxml",
  "botsecurity-auth",
  "botsecurity-core",
  "botuifragments",

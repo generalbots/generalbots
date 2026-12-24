@@ -12,8 +12,8 @@ The attribute count is a static function count, not a line-coverage percentage, 
 ## Summary
 
 - Workspace members (Cargo.toml): **143**
-- `.rs` files scanned: **7736**
-- Test attributes (`#[test]` / `#[tokio::test]`): **15900**
+- `.rs` files scanned: **7742**
+- Test attributes (`#[test]` / `#[tokio::test]`): **15904**
 - Members with source test attributes: **138**
 - Members with no source test attributes: **5**
 - Members with 1–4 test attributes: **20**
@@ -33,7 +33,7 @@ Run one crate at a time (`cargo test -p <crate> --lib`); the workspace graph doe
 | `botserver` | `botserver` | lib; bin: botserver, botserver-tools; feature-gated test files: 39 | 1829 | `activity`, `agent_log`, `apply`, `attached`, +66 more |
 | `botsecurity-core` | `botserver/crates/botsecurity-core` | lib | 625 | `adversarial`, `artifact_classification`, `artifact_classification_ooxml`, `canonical_identity`, +13 more |
 | `botsheet` | `botserver/crates/botsheet` | lib; feature-gated test files: 2 | 567 | `aggregate`, `ai`, `cascade`, `cash_flow`, +58 more |
-| `botslides` | `botserver/crates/botslides` | lib; integration: pptx_preservation, pptx_slide_order, pptx_slide_order_identity, pptx_structural | 509 | `ai`, `alignment`, `create`, `deckgen`, +51 more |
+| `botslides` | `botserver/crates/botslides` | lib; integration: pptx_preservation, pptx_slide_order, pptx_slide_order_identity, pptx_structural | 513 | `ai`, `alignment`, `create`, `deckgen`, +53 more |
 | `botdocs` | `botserver/crates/botdocs` | lib | 507 | `approval`, `ast`, `audit (integration)`, `auth`, +49 more |
 | `botvibe` | `botserver/crates/botvibe` | lib; integration: domains_caa, git_engine_flow, knowledge_graph, members_api, tool_executor, tool_schemas | 505 | `budget`, `contract`, `contract_git`, `contract_handler`, +26 more |
 | `botanalytics` | `botserver/crates/botanalytics` | lib | 471 | `activity`, `alerts`, `alignment_tree`, `analytics_types`, +42 more |
