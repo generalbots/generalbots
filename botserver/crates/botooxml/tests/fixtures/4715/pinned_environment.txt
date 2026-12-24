@@ -1,0 +1,12 @@
+# R08 inert fixture metadata for the semantic-first compare oracle.
+# Synthetic fixture values only; not captured native/browser render evidence.
+fonts=Helvetica,Arial
+locale=en-US
+time_zone=UTC
+scale_css_px=1.0
+viewport_width_css_px=1280.0
+viewport_height_css_px=720.0
+renderer_version=botooxml/7.2.2
+geometry_delta_css_px=0.5
+allowed_antialias_delta=2
+max_changed_region_fraction=0.01

@@ -7,7 +7,7 @@ use crate::compare::{
     ViewportSize,
 };
 use crate::display_list::{
-    Accessibility, Color, DisplayList, Glyph, HitRect, Image, ImageCrop, Page, PageId, Path,
+    Accessibility, Clip, Color, DisplayList, Glyph, HitRect, Image, ImageCrop, Page, PageId, Path,
     PathCommand, Point, Rect, RenderOutput, Size, Stroke, TextRun, Viewport,
 };
 use crate::text::TextDirection;
@@ -220,7 +220,7 @@ fn office_preview_comparison_handles_semantics_images_and_unverified_states() {
     let output = semantic_output();
     let baseline = office_baseline(
         AppKind::Sheet,
-        "office-case-baseline",
+        "office-case",
         base_metadata.environment.clone(),
         output.clone(),
     );
@@ -283,4 +283,49 @@ fn office_preview_comparison_handles_semantics_images_and_unverified_states() {
         font_report.unverified,
         Some(UnverifiedReason::MissingFont("Helvetica".to_string()))
     );
+}
+
+#[test]
+fn docs_hit_target_outside_page_or_clip_is_a_clipped_control_failure() {
+    let baseline_output = docs_display_list_output(&sample_display_output());
+    let baseline = office_baseline(
+        AppKind::Docs,
+        "office-case",
+        metadata().environment.clone(),
+        baseline_output,
+    );
+    let mut docs_metadata = metadata();
+    docs_metadata.app = AppKind::Docs;
+    let tolerant = docs_metadata.with_tolerance(tolerance());
+
+    let mut outside_page = sample_display_output();
+    outside_page.display_list.hit_rects[0].hit_bounds_css_px = Rect::new(180.0, 8.0, 32.0, 22.0);
+    let report = compare_office_preview(
+        &tolerant,
+        docs_display_list_output(&outside_page),
+        Some(&baseline),
+    );
+    assert_eq!(report.verdict, ComparisonVerdict::Failed);
+    assert!(report.failures.iter().any(|failure| matches!(
+        failure,
+        ComparisonFailure::ClippedControl { control_uid, .. } if control_uid == "docs:hit:2"
+    )));
+
+    let mut outside_clip = sample_display_output();
+    outside_clip.display_list.clips.push(Clip {
+        id: 20,
+        rect_css_px: Rect::new(0.0, 0.0, 20.0, 20.0),
+        radius_css_px: 0.0,
+    });
+    outside_clip.display_list.text_runs[0].clip_id = Some(20);
+    let report = compare_office_preview(
+        &tolerant,
+        docs_display_list_output(&outside_clip),
+        Some(&baseline),
+    );
+    assert_eq!(report.verdict, ComparisonVerdict::Failed);
+    assert!(report.failures.iter().any(|failure| matches!(
+        failure,
+        ComparisonFailure::ClippedControl { control_uid, .. } if control_uid == "docs:hit:2"
+    )));
 }

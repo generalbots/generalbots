@@ -182,6 +182,7 @@ pub enum ComparisonVerdict {
 pub enum UnverifiedReason {
     MissingBaseline,
     MissingTolerance,
+    InvalidTolerance(String),
     MissingFont(String),
     SkippedTest,
     EnvironmentMismatch(String),
@@ -190,20 +191,28 @@ pub enum UnverifiedReason {
 
 #[derive(Debug, Clone, PartialEq)]
 pub enum ComparisonFailure {
+    AppMismatch { expected: AppKind, actual: AppKind },
+    CaseMismatch { expected: String, actual: String },
     InvalidBaseline(String),
     InvalidCandidate(String),
     MissingSemanticUid(String),
     ExtraSemanticUid(String),
     UidMismatch { expected: String, actual: String },
     GeometryDelta { uid: String, delta_css_px: f64, tolerance_css_px: f64 },
+    KindChanged { uid: String, expected: String, actual: String },
+    LabelChanged { uid: String, expected: String, actual: String },
     LostGlyph { uid: String, glyph: String },
+    ExtraGlyph { uid: String, glyph: String },
     TextChanged { uid: String },
     MissingControl { uid: String, control_uid: String },
+    ExtraControl { uid: String, control_uid: String },
+    ControlChanged { uid: String, control_uid: String },
     ClippedControl { uid: String, control_uid: String },
     EffectChanged { uid: String, expected: Option<String>, actual: Option<String> },
     ImageSizeMismatch { expected: (usize, usize), actual: (usize, usize) },
     ImageChangedRegions { changed_pixels: usize, fraction: f64, max_fraction: f64 },
     InvalidImage(String),
+    InvalidImageBaseline(String),
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -309,3 +318,6 @@ pub use eval::compare_previews;
 #[cfg(test)]
 #[path = "compare_tests.rs"]
 mod tests;
+#[cfg(test)]
+#[path = "compare_fixture_tests.rs"]
+mod fixture_tests;

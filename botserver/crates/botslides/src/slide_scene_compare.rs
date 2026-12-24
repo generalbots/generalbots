@@ -2,7 +2,8 @@
 
 use botooxml::compare::{ApprovedBaseline, ComparisonReport};
 use botooxml::compare_office::{
-    compare_office_preview, semantic_node, OfficePreviewMetadata, OfficePreviewOutput,
+    compare_office_preview, rect_fits_within, semantic_control, semantic_node,
+    OfficePreviewMetadata, OfficePreviewOutput,
 };
 use botooxml::display_list::Rect;
 
@@ -60,6 +61,21 @@ pub fn slide_scene_output(geometry: &PresentationSceneGeometry) -> OfficePreview
                 shape.stacking_order,
                 shape.unsupported
             ));
+            if let Some(hit) = slide.hit_targets.iter().find(|hit| hit.uid == shape.uid) {
+                let slide_bounds = Rect::new(0.0, 0.0, slide.width_css_px, slide.height_css_px);
+                let hit_bounds = Rect::new(
+                    hit.hit_bounds_css_px.x_css_px,
+                    hit.hit_bounds_css_px.y_css_px,
+                    hit.hit_bounds_css_px.width_css_px,
+                    hit.hit_bounds_css_px.height_css_px,
+                );
+                node.controls.push(semantic_control(
+                    format!("{prefix}:hit:{}", hit.uid),
+                    "hit-target",
+                    shape.name.clone(),
+                    !rect_fits_within(slide_bounds, hit_bounds),
+                ));
+            }
             nodes.push(node);
         }
         for hit in &slide.hit_targets {

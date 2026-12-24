@@ -2,7 +2,8 @@
 
 use botooxml::compare::{ApprovedBaseline, ComparisonReport};
 use botooxml::compare_office::{
-    compare_office_preview, semantic_node, OfficePreviewMetadata, OfficePreviewOutput,
+    compare_office_preview, rect_fits_within, semantic_control, semantic_node,
+    OfficePreviewMetadata, OfficePreviewOutput,
 };
 use botooxml::display_list::Rect;
 
@@ -80,7 +81,23 @@ pub fn sheet_viewport_output(geometry: &SheetViewportGeometry) -> OfficePreviewO
         nodes.push(node);
     }
     if let Some(hit) = &geometry.hit {
-        nodes.push(semantic_node(
+        let viewport_bounds = Rect::new(0.0, 0.0, geometry.width_css_px, geometry.height_css_px);
+        let cell_bounds = geometry
+            .cells
+            .iter()
+            .find(|cell| cell.row == hit.row && cell.col == hit.col)
+            .map(|cell| {
+                Rect::new(
+                    cell.bounds_css_px.x_css_px,
+                    cell.bounds_css_px.y_css_px,
+                    cell.bounds_css_px.width_css_px,
+                    cell.bounds_css_px.height_css_px,
+                )
+            });
+        let clipped = cell_bounds
+            .map(|bounds| !rect_fits_within(viewport_bounds, bounds))
+            .unwrap_or(false);
+        let mut hit_node = semantic_node(
             "sheet:hit",
             "hit-target",
             format!("cell-{}-{}", hit.row, hit.col),
@@ -89,7 +106,14 @@ pub fn sheet_viewport_output(geometry: &SheetViewportGeometry) -> OfficePreviewO
                 "writable={};frozen={},{};anchor={:?}",
                 hit.writable, hit.frozen_row, hit.frozen_col, hit.merged_anchor
             ),
+        );
+        hit_node.controls.push(semantic_control(
+            "sheet:hit-target",
+            "hit-target",
+            format!("cell-{}-{}", hit.row, hit.col),
+            clipped,
         ));
+        nodes.push(hit_node);
     }
     OfficePreviewOutput::semantic(nodes).sorted()
 }

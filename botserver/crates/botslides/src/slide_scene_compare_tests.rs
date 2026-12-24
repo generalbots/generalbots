@@ -4,9 +4,10 @@ use crate::slide_scene_adapter::{
     SceneRect, SceneShapeGeometry, SceneTextBox, SceneTransform, SlideSceneGeometry,
 };
 use botooxml::compare::{
-    AppKind, ComparisonFailure, ComparisonVerdict, RenderTolerance, UnverifiedReason, ViewportSize,
+    AppKind, ComparisonFailure, ComparisonVerdict, ImageFrame, RenderTolerance, UnverifiedReason,
+    ViewportSize,
 };
-use botooxml::compare_office::{office_baseline, OfficePreviewMetadata};
+use botooxml::compare_office::{compare_office_preview, office_baseline, OfficePreviewMetadata};
 
 fn tolerance() -> RenderTolerance {
     RenderTolerance {
@@ -132,7 +133,7 @@ fn slide_scene_preview_is_deterministic_and_passes_against_its_baseline() {
         .any(|node| node.uid == "slides:0:shape:10" && node.text == "Hello"));
     let baseline = office_baseline(
         AppKind::Slides,
-        "slides-scene-baseline",
+        "slides-scene-case",
         metadata().environment.clone(),
         first.clone(),
     );
@@ -147,7 +148,7 @@ fn slide_scene_preview_is_deterministic_and_passes_against_its_baseline() {
 fn damaged_slide_scene_reports_geometry_effect_and_diagnostic_deltas() {
     let baseline = office_baseline(
         AppKind::Slides,
-        "slides-scene-baseline",
+        "slides-scene-case",
         metadata().environment.clone(),
         slide_scene_output(&geometry()),
     );
@@ -185,4 +186,60 @@ fn slide_scene_without_baseline_is_unverified() {
     assert_eq!(report.verdict, ComparisonVerdict::Unverified);
     assert_eq!(report.unverified, Some(UnverifiedReason::MissingBaseline));
     assert!(report.failures.is_empty());
+}
+
+const INERT_RGBA: &[u8] = include_bytes!(
+    "../../botooxml/tests/fixtures/4715/inert_reference_4x4.rgba"
+);
+
+fn inert_image() -> ImageFrame {
+    ImageFrame {
+        width: 4,
+        height: 4,
+        rgba: INERT_RGBA.to_vec(),
+    }
+}
+
+#[test]
+fn slide_scene_positive_inert_image_and_clipped_hit_control_failure() {
+    let output = slide_scene_output(&geometry()).with_image(inert_image());
+    let baseline = office_baseline(
+        AppKind::Slides,
+        "slides-scene-case",
+        metadata().environment.clone(),
+        output.clone(),
+    );
+    let positive = compare_office_preview(&metadata(), output.clone(), Some(&baseline));
+    assert_eq!(positive.verdict, ComparisonVerdict::Passed);
+    assert!(positive.semantic_first);
+    assert!(positive.image_compared);
+    assert!(positive.changed_regions.is_empty());
+    assert_eq!(positive.geometry_deltas.len(), baseline.semantic.len());
+
+    let mut damaged = output;
+    if let Some(image) = damaged.image.as_mut() {
+        if let Some(pixel) = image.rgba.get_mut(0..4) {
+            pixel.copy_from_slice(&[0, 0, 0, 255]);
+        }
+    }
+    let report = compare_office_preview(&metadata(), damaged, Some(&baseline));
+    assert_eq!(report.verdict, ComparisonVerdict::Failed);
+    assert!(report.image_compared);
+    assert_eq!(report.changed_regions.len(), 1);
+    if let Some(region) = report.changed_regions.first() {
+        assert_eq!(region.changed_pixels, 1);
+    }
+
+    let mut clipped = geometry();
+    clipped.slides[0].hit_targets[0].hit_bounds_css_px.x_css_px = 1200.0;
+    clipped.slides[0].hit_targets[0].hit_bounds_css_px.width_css_px = 200.0;
+    let clipped_output = slide_scene_output(&clipped).with_image(inert_image());
+    let clipped_report = compare_office_preview(&metadata(), clipped_output, Some(&baseline));
+    assert_eq!(clipped_report.verdict, ComparisonVerdict::Failed);
+    assert!(!clipped_report.image_compared);
+    assert!(clipped_report.failures.iter().any(|failure| matches!(
+        failure,
+        ComparisonFailure::ClippedControl { control_uid, .. }
+            if control_uid == "slides:0:hit:10"
+    )));
 }

@@ -37,7 +37,7 @@ pub fn compare_previews(
         return super::unverified(
             candidate,
             Some(baseline),
-            UnverifiedReason::EnvironmentMismatch(error.to_string()),
+            UnverifiedReason::InvalidTolerance(error.to_string()),
         );
     }
     for font in &baseline.environment.fonts {
@@ -48,6 +48,13 @@ pub fn compare_previews(
                 UnverifiedReason::MissingFont(font.clone()),
             );
         }
+    }
+    if baseline.environment.fonts != candidate.environment.fonts {
+        return super::unverified(
+            candidate,
+            Some(baseline),
+            UnverifiedReason::EnvironmentMismatch("fonts".to_string()),
+        );
     }
     if baseline.environment.locale != candidate.environment.locale {
         return super::unverified(candidate, Some(baseline), UnverifiedReason::EnvironmentMismatch("locale".to_string()));
@@ -69,6 +76,18 @@ pub fn compare_previews(
         );
     }
     let mut failures = Vec::new();
+    if baseline.app != candidate.app {
+        failures.push(ComparisonFailure::AppMismatch {
+            expected: baseline.app.clone(),
+            actual: candidate.app.clone(),
+        });
+    }
+    if baseline.case_id != candidate.case_id {
+        failures.push(ComparisonFailure::CaseMismatch {
+            expected: baseline.case_id.clone(),
+            actual: candidate.case_id.clone(),
+        });
+    }
     let mut geometry_deltas = Vec::new();
     let mut effects = Vec::new();
     let mut baseline_nodes: BTreeMap<&str, &SemanticNode> = BTreeMap::new();
@@ -148,7 +167,7 @@ pub fn compare_previews(
         (Some(reference), Some(image)) => {
             image_compared = true;
             if let Err(error) = reference.validate() {
-                failures.push(ComparisonFailure::InvalidBaseline(error.to_string()));
+                failures.push(ComparisonFailure::InvalidImageBaseline(error.to_string()));
             } else if let Err(error) = image.validate() {
                 failures.push(ComparisonFailure::InvalidImage(error.to_string()));
             } else if reference.width != image.width || reference.height != image.height {
@@ -228,28 +247,60 @@ fn compare_semantic_node(
             tolerance_css_px: tolerance.geometry_delta_css_px,
         });
     }
+    if expected.kind != actual.kind {
+        failures.push(ComparisonFailure::KindChanged {
+            uid: expected.uid.clone(),
+            expected: expected.kind.clone(),
+            actual: actual.kind.clone(),
+        });
+    }
+    if expected.label != actual.label {
+        failures.push(ComparisonFailure::LabelChanged {
+            uid: expected.uid.clone(),
+            expected: expected.label.clone(),
+            actual: actual.label.clone(),
+        });
+    }
     if expected.text != actual.text {
         failures.push(ComparisonFailure::TextChanged {
             uid: expected.uid.clone(),
         });
     }
+    let mut expected_glyphs: BTreeMap<&str, usize> = BTreeMap::new();
     for glyph in &expected.glyphs {
-        if !actual.glyphs.contains(glyph) {
+        *expected_glyphs.entry(glyph.as_str()).or_insert(0) += 1;
+    }
+    let mut actual_glyphs: BTreeMap<&str, usize> = BTreeMap::new();
+    for glyph in &actual.glyphs {
+        *actual_glyphs.entry(glyph.as_str()).or_insert(0) += 1;
+    }
+    for (glyph, expected_count) in &expected_glyphs {
+        let actual_count = actual_glyphs.get(glyph).copied().unwrap_or(0);
+        for _ in actual_count..*expected_count {
             failures.push(ComparisonFailure::LostGlyph {
                 uid: expected.uid.clone(),
-                glyph: glyph.clone(),
+                glyph: (*glyph).to_string(),
             });
         }
     }
-    if expected.glyphs.len() != actual.glyphs.len() && failures.iter().all(|f| !matches!(f, ComparisonFailure::LostGlyph { uid, .. } if uid == &expected.uid)) {
-        failures.push(ComparisonFailure::LostGlyph {
-            uid: expected.uid.clone(),
-            glyph: format!("count {} -> {}", expected.glyphs.len(), actual.glyphs.len()),
-        });
+    for (glyph, actual_count) in &actual_glyphs {
+        let expected_count = expected_glyphs.get(glyph).copied().unwrap_or(0);
+        for _ in expected_count..*actual_count {
+            failures.push(ComparisonFailure::ExtraGlyph {
+                uid: expected.uid.clone(),
+                glyph: (*glyph).to_string(),
+            });
+        }
     }
     for control in &expected.controls {
         match actual.controls.iter().find(|candidate| candidate.uid == control.uid) {
             Some(candidate_control) => {
+                if candidate_control.role != control.role || candidate_control.label != control.label {
+                    failures.push(ComparisonFailure::ControlChanged {
+                        uid: expected.uid.clone(),
+                        control_uid: control.uid.clone(),
+                    });
+                }
                 if candidate_control.clipped && !control.clipped {
                     // Reported by the candidate-wide clipped-control pass below.
                     let _ = candidate_control;
@@ -259,6 +310,14 @@ fn compare_semantic_node(
                 uid: expected.uid.clone(),
                 control_uid: control.uid.clone(),
             }),
+        }
+    }
+    for candidate_control in &actual.controls {
+        if !expected.controls.iter().any(|control| control.uid == candidate_control.uid) {
+            failures.push(ComparisonFailure::ExtraControl {
+                uid: expected.uid.clone(),
+                control_uid: candidate_control.uid.clone(),
+            });
         }
     }
     if expected.effect != actual.effect {

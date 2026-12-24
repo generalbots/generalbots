@@ -2,7 +2,8 @@
 
 use botooxml::compare::{ApprovedBaseline, ComparisonReport};
 use botooxml::compare_office::{
-    compare_office_preview, semantic_node, OfficePreviewMetadata, OfficePreviewOutput,
+    compare_office_preview, rect_fits_within, semantic_control, semantic_node,
+    OfficePreviewMetadata, OfficePreviewOutput,
 };
 use botooxml::display_list::Rect;
 
@@ -68,6 +69,14 @@ pub fn gantt_geometry_output(geometry: &TimelineGanttGeometry) -> OfficePreviewO
             row.bar.is_some(),
             row.baseline_bar.is_some(),
             row.milestone.is_some()
+        ));
+        let gantt_bounds = Rect::new(0.0, 0.0, width, height);
+        let row_bounds = Rect::new(0.0, row.top_css_px, width, row.height_css_px);
+        node.controls.push(semantic_control(
+            format!("project:row-hit:{}", row.uid),
+            "row-select",
+            row.accessible_label.clone(),
+            !rect_fits_within(gantt_bounds, row_bounds),
         ));
         nodes.push(node);
 
