@@ -206,6 +206,7 @@ async function testModelAndRenderer() {
   assert.strictEqual(sibling.state, "saved_sibling");
   assert.strictEqual(sibling.source_updated, false);
   assert.strictEqual(sibling.destination, "drive/budget.gbsheet.xlsx");
+  assert.strictEqual(M.siblingPath("drive/budget.xlsb"), "drive/budget.gbsheet.xlsx");
   assert.strictEqual(M.sourceTone(sibling), "is-warn");
   assert.ok(M.sourceLines(sibling).some((l) => l.key === "sheet-save-status-sibling"));
 
