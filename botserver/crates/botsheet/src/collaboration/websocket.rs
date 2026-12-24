@@ -159,8 +159,8 @@ pub(super) async fn record_presence(
             }
         };
     {
-        let mut presence = get_presence().write().await;
         let mut owners = get_presence_owners().write().await;
+        let mut presence = get_presence().write().await;
         register_sheet_presence(
             &mut *presence,
             &mut *owners,
@@ -354,6 +354,21 @@ pub async fn handle_sheet_connection(
         while let Some(msg) = receiver.next().await {
             match msg {
                 Ok(Message::Text(text)) => {
+                    // A newer socket for this user owns the room row; ignore
+                    // late frames from the superseded connection until it
+                    // closes, including targeted control frames.
+                    let owners = get_presence_owners().read().await;
+                    if !super::socket_frames::owns_sheet_generation(
+                        &owners,
+                        &sheet_id_clone,
+                        &user_id_clone,
+                        presence_generation,
+                    ) {
+                        log::debug!(
+                            "sheet collab: ignored stale socket frame for {user_id_clone} on {sheet_id_clone}"
+                        );
+                        continue;
+                    }
                     // #3210 — undo/redo/anchor/offline-replay frames carry data
                     // the edit envelope does not model, so they are parsed
                     // first and answered only to this connection.
@@ -406,6 +421,8 @@ pub async fn handle_sheet_connection(
                             &state_clone,
                             collab_msg,
                             &broadcast_tx_clone,
+                            &owners,
+                            presence_generation,
                         )
                         .await;
                     } else {
@@ -490,16 +507,21 @@ pub async fn handle_sheet_connection(
         _ = send_task => {}
     }
 
-    {
-        let mut presence = get_presence().write().await;
+    let released = {
         let mut owners = get_presence_owners().write().await;
+        let mut presence = get_presence().write().await;
         release_sheet_presence(
             &mut *presence,
             &mut *owners,
             &sheet_id_leave,
             &user_id_leave,
             presence_generation,
-        );
+        )
+    };
+    if !released {
+        // A newer socket owns this user now; its typing, selection and roster
+        // row must survive this socket's teardown.
+        return;
     }
 
     {

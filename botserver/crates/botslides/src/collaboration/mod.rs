@@ -1,5 +1,6 @@
 pub mod ws;
 pub mod ws_auth;
+mod ws_frames;
 mod ws_guard;
 
 pub use ws::handle_slides_websocket;

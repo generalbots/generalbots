@@ -9,6 +9,10 @@ use axum::Router;
 use chrono::{Duration, Utc};
 use tower::ServiceExt;
 
+use super::frame_fence::{
+    apply_cursor_frame, apply_selection_frame, apply_typing_start_frame,
+    apply_typing_stop_frame, owns_presence_generation,
+};
 use super::get_collab_channels::retain_active_typing;
 use super::handle_docs_connection::{
     adopt_frame_identity, clear_typing_for, next_presence_generation, register_presence_owner,
@@ -16,7 +20,7 @@ use super::handle_docs_connection::{
 };
 use super::{
     get_mentions, get_presence, handle_get_mentions, handle_get_presence, MentionNotification,
-    TypingIndicator, UserPresence,
+    SelectionInfo, TypingIndicator, UserPresence,
 };
 use crate::auth::DocUser;
 use crate::handlers_api::docx_story::test_support::{state, MemoryDrive};
@@ -129,6 +133,141 @@ fn stale_docs_socket_teardown_keeps_the_reconnected_presence_row() {
     ));
     assert!(presence.get("doc-a").map_or(true, |rows| rows.is_empty()));
     assert!(owners.get("doc-a").map_or(true, |room| room.is_empty()));
+}
+
+#[test]
+fn stale_docs_socket_frames_are_ignored_after_reconnect() {
+    let mut presence: HashMap<String, Vec<UserPresence>> = HashMap::new();
+    let mut owners: HashMap<String, HashMap<String, u64>> = HashMap::new();
+    let mut typing: HashMap<String, Vec<TypingIndicator>> = HashMap::new();
+    let mut selections: HashMap<String, Vec<SelectionInfo>> = HashMap::new();
+    let old_generation = next_presence_generation();
+    register_presence_owner(
+        &mut presence,
+        &mut owners,
+        "doc-fence",
+        "u1",
+        "Alice",
+        "#111",
+        Utc::now(),
+        old_generation,
+    );
+    let new_generation = next_presence_generation();
+    register_presence_owner(
+        &mut presence,
+        &mut owners,
+        "doc-fence",
+        "u1",
+        "Alice 2",
+        "#222",
+        Utc::now(),
+        new_generation,
+    );
+
+    assert!(
+        !owns_presence_generation(&owners, "doc-fence", "u1", old_generation),
+        "the old socket no longer owns the room row"
+    );
+    assert!(owns_presence_generation(
+        &owners,
+        "doc-fence",
+        "u1",
+        new_generation
+    ));
+    assert!(!apply_cursor_frame(
+        &mut presence,
+        &owners,
+        "doc-fence",
+        "u1",
+        old_generation,
+        Some(99),
+        Utc::now()
+    ));
+    assert!(!apply_typing_start_frame(
+        &mut typing,
+        &owners,
+        "doc-fence",
+        "u1",
+        "Alice",
+        old_generation,
+        3,
+        Utc::now()
+    ));
+    assert!(!apply_selection_frame(
+        &mut selections,
+        &owners,
+        "doc-fence",
+        "u1",
+        "Alice",
+        "#111",
+        old_generation,
+        Some((1, 4))
+    ));
+    let rows = presence.get("doc-fence").expect("roster");
+    assert_eq!(rows.len(), 1);
+    assert_eq!(rows[0].user_name, "Alice 2");
+    assert_eq!(rows[0].cursor_position, None);
+    assert!(typing.get("doc-fence").map_or(true, Vec::is_empty));
+    assert!(selections.get("doc-fence").map_or(true, Vec::is_empty));
+
+    assert!(apply_cursor_frame(
+        &mut presence,
+        &owners,
+        "doc-fence",
+        "u1",
+        new_generation,
+        Some(12),
+        Utc::now()
+    ));
+    assert!(apply_typing_start_frame(
+        &mut typing,
+        &owners,
+        "doc-fence",
+        "u1",
+        "Alice 2",
+        new_generation,
+        7,
+        Utc::now()
+    ));
+    assert!(apply_selection_frame(
+        &mut selections,
+        &owners,
+        "doc-fence",
+        "u1",
+        "Alice 2",
+        "#222",
+        new_generation,
+        Some((2, 6))
+    ));
+    assert_eq!(
+        presence["doc-fence"][0].cursor_position,
+        Some(12),
+        "the new socket still updates its own row"
+    );
+    assert_eq!(typing["doc-fence"].len(), 1);
+    assert_eq!(typing["doc-fence"][0].user_name, "Alice 2");
+    assert_eq!(selections["doc-fence"].len(), 1);
+    assert_eq!(selections["doc-fence"][0].start_position, 2);
+
+    assert!(
+        !apply_typing_stop_frame(
+            &mut typing,
+            &owners,
+            "doc-fence",
+            "u1",
+            old_generation
+        ),
+        "a stale stop cannot clear the reconnected socket's typing"
+    );
+    assert_eq!(typing["doc-fence"].len(), 1);
+    assert!(apply_typing_stop_frame(
+        &mut typing,
+        &owners,
+        "doc-fence",
+        "u1",
+        new_generation
+    ));
+    assert!(typing["doc-fence"].is_empty());
 }
 
 #[tokio::test]

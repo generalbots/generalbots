@@ -13,8 +13,9 @@ use super::websocket::{
     resync_frame, stamp_frame_identity,
 };
 use super::{
-    get_mentions, get_presence, get_typing, handle_get_mentions, handle_get_presence,
-    sweep_collab_stale, AudiencePolicy, MentionNotification, TypingIndicator, UserPresence,
+    get_mentions, get_presence, get_presence_owners, get_selections, get_typing,
+    handle_get_mentions, handle_get_presence, sweep_collab_stale, AudiencePolicy,
+    MentionNotification, TypingIndicator, UserPresence,
 };
 use crate::handlers::create_sheet::{handle_create_sheet, CreateSheetRequest};
 use crate::types::CollabMessage;
@@ -227,20 +228,28 @@ async fn reconnect_dedupes_presence_and_ping_refreshes_without_broadcast() {
     let stale = Utc::now() - Duration::seconds(200);
     get_presence().write().await.get_mut(id).expect("roster")[0].last_active = stale;
     let (tx, mut rx) = tokio::sync::broadcast::channel(8);
+    let owners = get_presence_owners().read().await.clone();
     let mut ping = cursor(id, "u1");
     ping.msg_type = "ping".into();
     stamp_frame_identity(&mut ping, id, "u1", "Alice 2", "#222");
-    handle_message(&state, ping, &tx).await;
+    handle_message(&state, ping, &tx, &owners, second_generation).await;
     let refreshed = get_presence().read().await.get(id).map(|r| r[0].last_active);
     assert!(refreshed.is_some_and(|now| now > stale), "ping refreshes activity");
     assert!(matches!(rx.try_recv(), Err(TryRecvError::Empty)), "ping is not broadcast");
     get_presence().write().await.remove(id);
+    get_presence_owners().write().await.remove(id);
 }
 
 #[tokio::test]
 async fn cursor_attribution_typing_clear_and_expiry() {
     let (state, _drive) = state();
     let id = "sheet-presence-cursor";
+    let generation = next_presence_generation();
+    let mut owners: HashMap<String, HashMap<String, u64>> = HashMap::new();
+    owners
+        .entry(id.to_string())
+        .or_default()
+        .insert("u-alice".into(), generation);
     get_presence().write().await.insert(id.into(), vec![row("u-alice", None)]);
     let mut forged = cursor(id, "mallory");
     forged.sheet_id = "other-sheet".into();
@@ -249,16 +258,16 @@ async fn cursor_attribution_typing_clear_and_expiry() {
     assert_eq!(forged.value.as_deref(), Some("B3"));
 
     let (tx, mut rx) = tokio::sync::broadcast::channel(8);
-    handle_message(&state, forged, &tx).await;
+    handle_message(&state, forged, &tx, &owners, generation).await;
     assert_eq!(rx.try_recv().expect("cursor").user_id, "u-alice");
     assert_eq!(
         get_presence().read().await.get(id).and_then(|r| r[0].current_cell.as_deref()),
         Some("B3")
     );
 
-    handle_message(&state, typed(id, "typing_start"), &tx).await;
+    handle_message(&state, typed(id, "typing_start"), &tx, &owners, generation).await;
     assert_eq!(get_typing().read().await.get(id).map(Vec::len), Some(1));
-    handle_message(&state, typed(id, "typing_stop"), &tx).await;
+    handle_message(&state, typed(id, "typing_stop"), &tx, &owners, generation).await;
     assert_eq!(get_typing().read().await.get(id).map(Vec::len), Some(0));
 
     let mut map = get_typing().write().await;
@@ -288,4 +297,104 @@ async fn cursor_attribution_typing_clear_and_expiry() {
     assert_eq!(rows[0].user_id, "fresh");
     get_presence().write().await.remove(id);
     get_typing().write().await.remove(id);
+}
+
+#[tokio::test]
+async fn stale_sheet_socket_late_cursor_typing_and_selection_are_ignored() {
+    let (state, _drive) = state();
+    let id = "sheet-stale-frame-fence";
+    let old_generation = next_presence_generation();
+    let mut ownership_presence: HashMap<String, Vec<UserPresence>> = HashMap::new();
+    let mut owners: HashMap<String, HashMap<String, u64>> = HashMap::new();
+    register_sheet_presence(
+        &mut ownership_presence,
+        &mut owners,
+        id,
+        "u1",
+        "Alice",
+        "#111",
+        old_generation,
+        Utc::now(),
+    );
+    let new_generation = next_presence_generation();
+    register_sheet_presence(
+        &mut ownership_presence,
+        &mut owners,
+        id,
+        "u1",
+        "Alice 2",
+        "#222",
+        new_generation,
+        Utc::now(),
+    );
+    let current_row = ownership_presence.get(id).expect("roster")[0].clone();
+    get_presence().write().await.insert(id.into(), vec![current_row]);
+    let (tx, mut rx) = tokio::sync::broadcast::channel(8);
+
+    let mut old_cursor = cursor(id, "u1");
+    stamp_frame_identity(&mut old_cursor, id, "u1", "Alice", "#111");
+    handle_message(&state, old_cursor, &tx, &owners, old_generation).await;
+    assert!(matches!(rx.try_recv(), Err(TryRecvError::Empty)));
+    assert_eq!(
+        get_presence().read().await.get(id).and_then(|r| r[0].current_cell.clone()),
+        None,
+        "stale cursor does not overwrite the reconnected row"
+    );
+
+    let mut old_typing = cursor(id, "u1");
+    old_typing.msg_type = "typing_start".into();
+    old_typing.row = Some(1);
+    old_typing.col = Some(1);
+    old_typing.worksheet_index = Some(0);
+    stamp_frame_identity(&mut old_typing, id, "u1", "Alice", "#111");
+    handle_message(&state, old_typing, &tx, &owners, old_generation).await;
+    assert!(get_typing().read().await.get(id).map_or(true, Vec::is_empty));
+
+    let mut old_selection = cursor(id, "u1");
+    old_selection.msg_type = "selection".into();
+    old_selection.value = Some(
+        serde_json::json!({
+            "start_row": 1,
+            "start_col": 1,
+            "end_row": 2,
+            "end_col": 2,
+            "worksheet_index": 0
+        })
+        .to_string(),
+    );
+    stamp_frame_identity(&mut old_selection, id, "u1", "Alice", "#111");
+    handle_message(&state, old_selection, &tx, &owners, old_generation).await;
+    assert!(get_selections().read().await.get(id).map_or(true, Vec::is_empty));
+    assert!(matches!(rx.try_recv(), Err(TryRecvError::Empty)));
+
+    let mut fresh = cursor(id, "u1");
+    stamp_frame_identity(&mut fresh, id, "u1", "Alice 2", "#222");
+    handle_message(&state, fresh, &tx, &owners, new_generation).await;
+    assert_eq!(rx.try_recv().expect("fresh cursor").msg_type, "cursor");
+    assert_eq!(
+        get_presence().read().await.get(id).and_then(|r| r[0].current_cell.as_deref()),
+        Some("B3")
+    );
+    let mut fresh_typing = cursor(id, "u1");
+    fresh_typing.msg_type = "typing_start".into();
+    fresh_typing.row = Some(1);
+    fresh_typing.col = Some(1);
+    fresh_typing.worksheet_index = Some(0);
+    stamp_frame_identity(&mut fresh_typing, id, "u1", "Alice 2", "#222");
+    handle_message(&state, fresh_typing, &tx, &owners, new_generation).await;
+    assert_eq!(get_typing().read().await.get(id).map(Vec::len), Some(1));
+
+    let mut old_stop = cursor(id, "u1");
+    old_stop.msg_type = "typing_stop".into();
+    stamp_frame_identity(&mut old_stop, id, "u1", "Alice", "#111");
+    handle_message(&state, old_stop, &tx, &owners, old_generation).await;
+    assert_eq!(
+        get_typing().read().await.get(id).map(Vec::len),
+        Some(1),
+        "stale typing_stop cannot clear the reconnected socket's typing"
+    );
+
+    get_presence().write().await.remove(id);
+    get_typing().write().await.remove(id);
+    get_selections().write().await.remove(id);
 }
