@@ -43,22 +43,26 @@ pub(crate) fn run(input: &Arc<Vec<u8>>) -> Result<Metrics, String> {
         return Err("slides first viewport rendered no output".to_string());
     }
 
-    let mut added = false;
+    let mut inserted = false;
     let edit_latency_ms = measure_edit_latency_ms(|| {
+        const EDIT_MARKER: &str = "\nq04 deterministic edit";
         let first_slide = presentation
             .slides
             .first_mut()
             .ok_or_else(|| "slides deck has no slides".to_string())?;
-        if !added {
-            for element in &mut first_slide.elements {
-                if let Some(text) = element.content.text.as_mut() {
-                    if !text.is_empty() {
-                        text.push_str("\nq04 deterministic edit");
-                        added = true;
-                        return Ok(());
-                    }
+        for element in &mut first_slide.elements {
+            if let Some(text) = element.content.text.as_mut() {
+                if !text.is_empty() {
+                    let base_len = text
+                        .strip_suffix(EDIT_MARKER)
+                        .map_or(text.len(), str::len);
+                    text.truncate(base_len);
+                    text.push_str(EDIT_MARKER);
+                    return Ok(());
                 }
             }
+        }
+        if !inserted {
             first_slide.elements.push(SlideElement {
                 id: "q04-deterministic-edit".to_string(),
                 element_type: "text".to_string(),
@@ -76,25 +80,7 @@ pub(crate) fn run(input: &Arc<Vec<u8>>) -> Result<Metrics, String> {
                 z_index: 100,
                 locked: false,
             });
-            added = true;
-            return Ok(());
-        }
-        for element in &mut first_slide.elements {
-            if let Some(text) = element.content.text.as_mut() {
-                if !text.is_empty() {
-                    text.push_str("\nq04 deterministic edit");
-                    return Ok(());
-                }
-            }
-        }
-        if let Some(element) = first_slide
-            .elements
-            .iter_mut()
-            .find(|element| element.id == "q04-deterministic-edit")
-        {
-            if let Some(text) = element.content.text.as_mut() {
-                text.push_str("\nq04 deterministic edit");
-            }
+            inserted = true;
         }
         Ok(())
     })?;
