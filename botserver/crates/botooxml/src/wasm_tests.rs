@@ -108,10 +108,13 @@ fn wasm_abi_exports_are_bounded_gated_and_free_of_host_apis() {
         "pub extern \"C\" fn gb_alloc",
         "pub extern \"C\" fn gb_free",
         "pub extern \"C\" fn gb_process",
+        "pub extern \"C\" fn gb_display_list_digest",
     ] {
         assert!(wasm_source.contains(export), "missing WASM ABI export {export}");
     }
     assert!(wasm_source.contains("MAX_BRIDGE_MESSAGE_BYTES"));
+    assert!(wasm_source.contains("MAX_DISPLAY_LIST_MESSAGE_BYTES"));
+    assert!(wasm_source.contains("display_list_parity_payload"));
     assert!(!wasm_source.contains("wasm_bindgen"));
     assert!(!wasm_source.contains("wasm-bindgen"));
     assert!(!wasm_source.contains("std::fs::"));

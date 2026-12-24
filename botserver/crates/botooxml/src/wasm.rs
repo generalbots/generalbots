@@ -14,6 +14,7 @@ use crate::bridge::{
     normalize_response, process_bridge_request_bytes, BridgeEngine, BridgeError, HostFocus,
     BRIDGE_PROTOCOL_VERSION, MAX_BRIDGE_MESSAGE_BYTES,
 };
+use crate::fixture::{display_list_parity_payload, MAX_DISPLAY_LIST_MESSAGE_BYTES};
 
 const MAX_OUTPUT_BYTES: usize = MAX_BRIDGE_MESSAGE_BYTES * 2;
 
@@ -112,4 +113,25 @@ pub extern "C" fn gb_process(
     // and bytes.len() <= output_cap was just checked.
     unsafe { std::ptr::copy_nonoverlapping(bytes.as_ptr(), output_ptr, bytes.len()); }
     bytes.len() as i32
+}
+
+/// Writes the bounded deterministic display-list parity payload for the
+/// hand-authored R01 fixture into `output_ptr` (magic, digest, normalized
+/// coordinates). Returns written bytes, negative required capacity, or -1.
+#[no_mangle]
+pub extern "C" fn gb_display_list_digest(output_ptr: *mut u8, output_cap: usize) -> i32 {
+    if output_ptr.is_null() || output_cap == 0 || output_cap > MAX_DISPLAY_LIST_MESSAGE_BYTES {
+        return -1;
+    }
+    let payload = match display_list_parity_payload() {
+        Ok(payload) => payload,
+        Err(_) => return -1,
+    };
+    if payload.len() > output_cap {
+        return -(payload.len().min(i32::MAX as usize) as i32);
+    }
+    // SAFETY: output_ptr is valid for output_cap bytes per the host contract
+    // and payload.len() <= output_cap was just checked.
+    unsafe { std::ptr::copy_nonoverlapping(payload.as_ptr(), output_ptr, payload.len()); }
+    payload.len() as i32
 }

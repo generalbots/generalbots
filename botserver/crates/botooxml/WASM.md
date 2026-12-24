@@ -35,8 +35,13 @@ claim browser UAT or parity-test execution is complete.
   pub mod wasm;
   ```
   It exports only bounded C-ABI symbols (`gb_bridge_protocol_version`,
-  `gb_alloc`, `gb_free`, `gb_process`) and keeps raw-memory `unsafe` confined
-  to that file and target.
+  `gb_alloc`, `gb_free`, `gb_process`, `gb_display_list_digest`) and keeps
+  raw-memory `unsafe` confined to that file and target.
+- `gb_display_list_digest` writes the bounded display-list parity payload for
+  the hand-authored R01 fixture (magic, FNV-1a digest and normalized fixed-point
+  coordinates/rects) to a caller buffer capped by
+  `MAX_DISPLAY_LIST_MESSAGE_BYTES`. Native tests consume the same shared
+  serializer; this proves parity of the pure function, not a browser runtime.
 - Every other crate-root module and `pub use` is target-independent so
   non-wasm builds keep the normal library API. Any future wasm-only wrapper or
   export must stay attached to a `cfg(target_arch = "wasm32")` item and must
