@@ -279,6 +279,49 @@ fn comment_part_requirement(parts: &BTreeMap<String, Vec<u8>>, suffix: &str) -> 
     }
 }
 
+/// Whether `word/comments.xml` contains only an empty `<w:comments/>` root.
+///
+/// docx-rs always writes this content type and part even when no comments
+/// exist, but omits its document relationship in that case. A content-free
+/// orphan part carries no review data to detach, so validation treats it as
+/// absent; any comment entry or other child content stays strict.
+fn comments_part_is_content_free(xml: &str) -> bool {
+    let mut saw_root = false;
+    let mut closed = false;
+    let mut in_root = false;
+    let mut pos = 0usize;
+    while let Some(tag) = next_tag(xml, pos) {
+        if (in_root || closed) && !xml[pos..tag.start].trim().is_empty() {
+            return false;
+        }
+        if tag.local != "comments" {
+            return false;
+        }
+        if tag.self_closing {
+            if saw_root {
+                return false;
+            }
+            saw_root = true;
+            closed = true;
+        } else if tag.closing {
+            if !in_root {
+                return false;
+            }
+            in_root = false;
+            closed = true;
+        } else {
+            if saw_root {
+                return false;
+            }
+            saw_root = true;
+            in_root = true;
+            closed = false;
+        }
+        pos = tag.end;
+    }
+    saw_root && !in_root && closed && xml[pos..].trim().is_empty()
+}
+
 /// Verifies that comment ids and every comment-related OPC part stay attached
 /// to `word/document.xml` through its relationships, preserving unknown
 /// extension parts verbatim.
@@ -357,7 +400,14 @@ pub(crate) fn validate_comment_parts(
             continue;
         };
         if !has_relationship_to(&part, suffix) {
-            return Err(format!("{part} has no document relationship"));
+            let empty_docx_rs_orphan = suffix == "comments"
+                && document_ids.is_empty()
+                && part_text(parts, &part)
+                    .map(|xml| comments_part_is_content_free(&xml))
+                    .unwrap_or(false);
+            if !empty_docx_rs_orphan {
+                return Err(format!("{part} has no document relationship"));
+            }
         }
     }
     if !document_ids.is_empty() && !has_relationship_to("word/comments.xml", "comments") {
