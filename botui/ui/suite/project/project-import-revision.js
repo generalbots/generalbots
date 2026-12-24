@@ -53,6 +53,13 @@
             typeof projectIsLoaded === "function" && projectIsLoaded();
     }
 
+    function projectBaseRevision() {
+        if (typeof currentProjectData === "undefined" || !currentProjectData ||
+            currentProjectData.revision == null) return null;
+        var value = Number(currentProjectData.revision);
+        return isFinite(value) ? value : null;
+    }
+
     function offerMode(file, input, runNewImport) {
         var host = modalHost();
         if (!host) { runNewImport(); return; }
@@ -122,9 +129,8 @@
         form.append("file", file);
         if (state.mode === "compare" && typeof currentProjectId !== "undefined" && currentProjectId) {
             form.append("project_id", currentProjectId);
-            if (typeof currentProjectData !== "undefined" && currentProjectData && currentProjectData.revision != null) {
-                form.append("base_revision", String(currentProjectData.revision));
-            }
+            var previewBase = projectBaseRevision();
+            if (previewBase != null) form.append("base_revision", String(previewBase));
         }
         try {
             var resp = await fetch("/api/projects/import/preview", {
@@ -353,8 +359,11 @@
         var form = new FormData();
         form.append("file", state.file);
         form.append("project_id", typeof currentProjectId !== "undefined" ? String(currentProjectId) : "");
-        if (typeof currentProjectData !== "undefined" && currentProjectData && currentProjectData.revision != null) {
-            form.append("base_revision", String(currentProjectData.revision));
+        var applyBase = state.preview && state.preview.base_revision != null
+            ? Number(state.preview.base_revision)
+            : projectBaseRevision();
+        if (applyBase != null && isFinite(applyBase)) {
+            form.append("base_revision", String(applyBase));
         }
         form.append("decisions", JSON.stringify(collected.decisions));
         if (state.preview && state.preview.approval_token) {

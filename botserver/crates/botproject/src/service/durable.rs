@@ -1031,13 +1031,15 @@ impl ProjectService {
         output: crate::revision::RevisionApplyOutput,
         retained_source: Option<RetainedSourceInput>,
     ) -> Result<crate::revision::RevisionApplyResult, ProjectStoreError> {
+        let expected_base =
+            expected_revision.ok_or(ProjectStoreError::BaseRevisionRequired)?;
         crate::resource_units::validate_resource_units(
             &output.project,
             &output.resources,
             &output.assignments,
         )
         .map_err(|error| ProjectStoreError::InvalidResourceUnits(error.to_string()))?;
-        self.commit_staged(project_id, expected_revision, move |maps| {
+        self.commit_staged(project_id, Some(expected_base), move |maps| {
             let crate::revision::RevisionApplyOutput {
                 project: next_project,
                 tasks: next_tasks,
@@ -1211,7 +1213,9 @@ impl ProjectService {
         rollback_id: Uuid,
         expected_revision: Option<u64>,
     ) -> Result<Option<crate::revision::RevisionApplyResult>, ProjectStoreError> {
-        self.commit_staged(project_id, expected_revision, move |maps| {
+        let expected_base =
+            expected_revision.ok_or(ProjectStoreError::BaseRevisionRequired)?;
+        self.commit_staged(project_id, Some(expected_base), move |maps| {
             let Some(existing) = maps.0.get(&project_id).cloned() else {
                 return Ok((None, false));
             };
@@ -1283,7 +1287,7 @@ impl ProjectService {
                     resources: stored_resources,
                     assignments: stored_assignments,
                     idempotent: false,
-                    rollback_id: Some(rollback_id),
+                    rollback_id: None,
                     applied_changes: crate::revision::RevisionChangeSummary::default(),
                     warnings: Vec::new(),
                 }),

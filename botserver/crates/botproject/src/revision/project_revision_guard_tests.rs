@@ -84,6 +84,7 @@ fn preview_exposes_affected_tasks_metadata_and_approval_token() {
     assert!(preview.output_filename.ends_with(".xml"));
     assert!(!preview.output_filename.contains(' '));
     assert!(preview.schedule_precision == "minute" || preview.schedule_precision == "date");
+    assert_eq!(preview.base_revision, Some(current.project.revision));
     assert_eq!(preview.internal_save_status, "preview_only_not_saved");
     assert!(!preview.approval_token.is_empty());
     let direct = preview
@@ -165,6 +166,17 @@ fn approval_token_binds_source_project_revision_and_affected_entity_set() {
         &altered,
     );
     assert_ne!(first.approval_token, altered_preview.approval_token);
+
+    let mut kind_changed = incoming.clone();
+    kind_changed.project.settings.source_kind = Some("json".to_string());
+    let kind_preview = preview_import(
+        Some(&current.project),
+        &current.tasks,
+        &current.resources,
+        &current.assignments,
+        &kind_changed,
+    );
+    assert_ne!(first.approval_token, kind_preview.approval_token);
 
     let mut revised_project = current.project.clone();
     revised_project.revision = 7;

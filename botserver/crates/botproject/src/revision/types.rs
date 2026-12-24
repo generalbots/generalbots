@@ -90,6 +90,10 @@ pub struct AffectedTask {
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct ImportPreview {
     pub target_project_id: Option<Uuid>,
+    /// P07 — current project revision this preview and its approval token are
+    /// bound to. `None` for a new-project preview.
+    #[serde(default)]
+    pub base_revision: Option<u64>,
     pub source_plan_id: Option<String>,
     pub source_plan_uid: Option<i64>,
     /// P01/P08 — content-classified source kind and the exact output filename
