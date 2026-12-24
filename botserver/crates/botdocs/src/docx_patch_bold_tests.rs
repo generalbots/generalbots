@@ -35,7 +35,7 @@ fn bold_inherited_document() -> String {
     ))
 }
 
-fn styles_package(xml: &str) -> Result<Vec<u8>, String> {
+fn package_with_styles(xml: &str, styles_xml: &str) -> Result<Vec<u8>, String> {
     let seed = docx_rs::Docx::new()
         .add_paragraph(docx_rs::Paragraph::new().add_run(docx_rs::Run::new().add_text("seed")))
         .build();
@@ -48,11 +48,175 @@ fn styles_package(xml: &str) -> Result<Vec<u8>, String> {
         &[DOCUMENT_PART, "word/styles.xml"],
         |name, _content| match name {
             DOCUMENT_PART => Ok(Some(xml.as_bytes().to_vec())),
-            "word/styles.xml" => Ok(Some(BOLD_STYLES.as_bytes().to_vec())),
+            "word/styles.xml" => Ok(Some(styles_xml.as_bytes().to_vec())),
             _ => Ok(None),
         },
     )
     .map_err(|error| format!("rewrite package: {error}"))
+}
+
+const EM_STYLES: &str = concat!(
+    r#"<?xml version="1.0" encoding="UTF-8" standalone="yes"?>"#,
+    r#"<w:styles xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">"#,
+    r#"<w:style w:type="character" w:styleId="EmChar"><w:rPr>"#,
+    r#"<w:i/><w:u w:val="single"/></w:rPr></w:style>"#,
+    r#"</w:styles>"#
+);
+
+fn em_inherited_document() -> String {
+    document(concat!(
+        r#"<w:p>"#,
+        r#"<w:r><w:rPr><w:rStyle w:val="EmChar"/><w:rFonts w:ascii="Calibri" w:hAnsi="Calibri"/><w:sz w:val="24"/><w:lang w:val="en-US"/></w:rPr><w:t>Alpha</w:t></w:r>"#,
+        r#"<w:r><w:rPr><w:rStyle w:val="EmChar"/><w:rFonts w:ascii="Calibri" w:hAnsi="Calibri"/><w:sz w:val="24"/><w:lang w:val="en-US"/></w:rPr><w:t xml:space="preserve"> Beta</w:t></w:r>"#,
+        r#"</w:p>"#
+    ))
+}
+
+#[test]
+fn inherited_italic_and_underline_can_be_explicitly_disabled_keeping_sibling()
+-> Result<(), String> {
+    let xml = em_inherited_document();
+    let package = package_with_styles(&xml, EM_STYLES)?;
+    let imported = crate::storage_docx::convert_docx_to_html(&package)?;
+    assert!(
+        imported.contains("<u><em>Alpha</em></u>")
+            && imported.contains("<u><em> Beta</em></u>"),
+        "converter must resolve inherited italic/underline: {imported}"
+    );
+    let desired_html = r#"<p><span style="font-style: normal; text-decoration-line: none;">Alpha</span><u><em> Beta</em></u></p>"#;
+    let model = crate::storage_core::html_to_paragraphs(desired_html);
+    let outcome = patch_docx_with_content(&package, &model, desired_html)
+        .map_err(|error| error.code().to_string())?;
+    let patched = outcome.bytes.ok_or_else(|| {
+        format!("italic/underline off refused: {}", outcome.report.warning_codes())
+    })?;
+    assert_eq!(outcome.report.warnings, Vec::new());
+    let after_xml = crate::ooxml::main_document_xml(&patched)?;
+    crate::docx_fidelity::validate_package_fidelity(&package, &patched)
+        .map_err(|errors| errors.join("; "))?;
+    assert!(
+        after_xml.contains(
+            r#"<w:rStyle w:val="EmChar"/><w:rFonts w:ascii="Calibri" w:hAnsi="Calibri"/><w:i w:val="0"/><w:sz w:val="24"/><w:u w:val="none"/><w:lang w:val="en-US"/></w:rPr><w:t>Alpha</w:t>"#
+        ),
+        "explicit italic/underline off must be schema-ordered and keep style/font/size/lang: {after_xml}"
+    );
+    let sibling = r#"<w:r><w:rPr><w:rStyle w:val="EmChar"/><w:rFonts w:ascii="Calibri" w:hAnsi="Calibri"/><w:sz w:val="24"/><w:lang w:val="en-US"/></w:rPr><w:t xml:space="preserve"> Beta</w:t></w:r>"#;
+    assert!(
+        after_xml.contains(sibling),
+        "sibling using the same emphasis style must stay byte-identical: {after_xml}"
+    );
+
+    let table = StyleTable::from_xml(EM_STYLES);
+    let spans = crate::docx_patch::scan_paragraphs(&after_xml);
+    let span = spans.first().ok_or("paragraph span")?;
+    let source = parse_source_paragraph_with_styles(&after_xml, span.start, span.end, &table);
+    assert_eq!(source.runs.len(), 2);
+    assert_eq!(source.runs[0].italic_state, ToggleState::Off);
+    assert_eq!(source.runs[0].underline_state, ToggleState::Off);
+    assert!(!source.runs[0].style.italic && !source.runs[0].style.underline);
+    assert_eq!(source.runs[1].italic_state, ToggleState::Missing);
+    assert_eq!(source.runs[1].underline_state, ToggleState::Missing);
+    assert!(source.runs[1].style.italic && source.runs[1].style.underline);
+
+    let reopened = crate::storage_docx::convert_docx_to_html(&patched)?;
+    assert!(
+        reopened.contains("<u><em> Beta</em></u>"),
+        "sibling keeps inherited emphasis after reopen: {reopened}"
+    );
+    assert!(
+        !reopened.contains("<u><em>Alpha</em></u>"),
+        "disabled run must not render inherited emphasis: {reopened}"
+    );
+    Ok(())
+}
+
+#[test]
+fn plain_italic_and_underline_toggles_keep_schema_order_and_sibling_rpr()
+-> Result<(), String> {
+    let xml = document(concat!(
+        r#"<w:p><w:r><w:rPr><w:rFonts w:ascii="Calibri" w:hAnsi="Calibri"/><w:sz w:val="24"/><w:lang w:val="en-US"/></w:rPr><w:t>Plain </w:t></w:r>"#,
+        r#"<w:r><w:rPr><w:rFonts w:ascii="Arial" w:hAnsi="Arial"/><w:sz w:val="20"/><w:lang w:val="en-US"/></w:rPr><w:t>sibling</w:t></w:r></w:p>"#
+    ));
+    let sibling = r#"<w:r><w:rPr><w:rFonts w:ascii="Arial" w:hAnsi="Arial"/><w:sz w:val="20"/><w:lang w:val="en-US"/></w:rPr><w:t>sibling</w:t></w:r>"#;
+    for (on_html, off_html, on_rpr, off_rpr, tag) in [
+        (
+            "<p><em>Plain </em>sibling</p>",
+            "<p>Plain sibling</p>",
+            r#"<w:rFonts w:ascii="Calibri" w:hAnsi="Calibri"/><w:i/><w:sz w:val="24"/><w:lang w:val="en-US"/>"#,
+            r#"<w:rFonts w:ascii="Calibri" w:hAnsi="Calibri"/><w:i w:val="0"/><w:sz w:val="24"/><w:lang w:val="en-US"/>"#,
+            "<w:i",
+        ),
+        (
+            "<p><u>Plain </u>sibling</p>",
+            "<p>Plain sibling</p>",
+            r#"<w:rFonts w:ascii="Calibri" w:hAnsi="Calibri"/><w:sz w:val="24"/><w:u w:val="single"/><w:lang w:val="en-US"/>"#,
+            r#"<w:rFonts w:ascii="Calibri" w:hAnsi="Calibri"/><w:sz w:val="24"/><w:u w:val="none"/><w:lang w:val="en-US"/>"#,
+            "<w:u ",
+        ),
+    ] {
+        let on_model = crate::storage_core::html_to_paragraphs(on_html);
+        let (on_xml, on_report) =
+            patch_document_xml_with_content(&xml, &on_model, Some(on_html));
+        let on_xml =
+            on_xml.ok_or_else(|| format!("{on_html} refused: {}", on_report.warning_codes()))?;
+        assert_eq!(on_report.warnings, Vec::new());
+        assert!(
+            on_xml.contains(&format!("<w:rPr>{on_rpr}</w:rPr>")),
+            "explicit on must be schema ordered: {on_xml}"
+        );
+        assert!(on_xml.contains(sibling), "sibling rPr must stay byte-identical: {on_xml}");
+        assert_eq!(on_xml.matches(tag).count(), 1, "one explicit property: {on_xml}");
+
+        let off_model = crate::storage_core::html_to_paragraphs(off_html);
+        let (off_xml, off_report) =
+            patch_document_xml_with_content(&on_xml, &off_model, Some(off_html));
+        let off_xml =
+            off_xml.ok_or_else(|| format!("{off_html} refused: {}", off_report.warning_codes()))?;
+        assert_eq!(off_report.warnings, Vec::new());
+        assert!(
+            off_xml.contains(&format!("<w:rPr>{off_rpr}</w:rPr>")),
+            "explicit off must be schema ordered: {off_xml}"
+        );
+        assert!(off_xml.contains(sibling), "sibling rPr must stay byte-identical: {off_xml}");
+        assert_eq!(off_xml.matches(tag).count(), 1, "one explicit property: {off_xml}");
+    }
+    Ok(())
+}
+
+#[test]
+fn duplicate_italic_or_underline_properties_are_refused() -> Result<(), String> {
+    for (rpr, html, property) in [
+        (
+            r#"<w:i/><w:i w:val="0"/>"#,
+            "<p><em>Bad</em></p>",
+            "w:i",
+        ),
+        (
+            r#"<w:u w:val="single"/><w:u w:val="none"/>"#,
+            "<p><u>Bad</u></p>",
+            "w:u",
+        ),
+    ] {
+        let xml = document(&format!(
+            r#"<w:p><w:r><w:rPr>{rpr}</w:rPr><w:t>Bad</w:t></w:r></w:p>"#
+        ));
+        let model = crate::storage_core::html_to_paragraphs(html);
+        let (patched, report) = patch_document_xml_with_content(&xml, &model, Some(html));
+        assert!(patched.is_none(), "duplicate {property} must refuse");
+        assert_eq!(report.warning_codes(), "unpatchable_paragraph");
+        let spans = crate::docx_patch::scan_paragraphs(&xml);
+        let source =
+            crate::docx_fidelity::parse_source_paragraph(&xml, spans[0].start, spans[0].end);
+        assert!(
+            source.runs[0].rpr_error.is_some(),
+            "source parser must record the duplicate {property}"
+        );
+    }
+    Ok(())
+}
+
+fn styles_package(xml: &str) -> Result<Vec<u8>, String> {
+    package_with_styles(xml, BOLD_STYLES)
 }
 
 #[test]

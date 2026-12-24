@@ -16,7 +16,7 @@ pub use crate::storage_drive_listing::{delete_document_from_drive, list_document
 /// Document fields persisted beside the HTML body. The editor's title+content
 /// autosave must never erase them, so every write merges the previous
 /// sidecar and a full `Document` save overlays its own values.
-const DOC_META_EXTRAS: [&str; 9] = [
+pub(crate) const DOC_META_EXTRAS: [&str; 9] = [
     "collaborators",
     "track_changes",
     "track_changes_enabled",

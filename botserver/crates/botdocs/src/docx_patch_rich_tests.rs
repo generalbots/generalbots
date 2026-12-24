@@ -194,10 +194,14 @@ fn underline_removal_splits_only_selected_part_and_keeps_other_properties() -> R
     let model = crate::storage_core::html_to_paragraphs(html);
     let (patched, report) = patch_document_xml_with_content(&xml, &model, Some(html));
     let patched = patched.ok_or_else(|| format!("underline removal refused: {}", report.warning_codes()))?;
-    assert_eq!(patched.matches("<w:u ").count(), 1, "underline survives only on review: {patched}");
+    assert_eq!(
+        patched.matches("<w:u ").count(),
+        2,
+        "explicit none plus surviving single underline: {patched}"
+    );
     assert!(
-        patched.contains(r#"<w:rFonts w:ascii="Calibri" w:hAnsi="Calibri"/><w:b/><w:sz w:val="30"/><w:lang w:val="en"/></w:rPr><w:t xml:space="preserve">Fee </w:t>"#),
-        "removed underline must keep font/bold/size/lang: {patched}"
+        patched.contains(r#"<w:rFonts w:ascii="Calibri" w:hAnsi="Calibri"/><w:b/><w:sz w:val="30"/><w:u w:val="none"/><w:lang w:val="en"/></w:rPr><w:t xml:space="preserve">Fee </w:t>"#),
+        "removed underline must write explicit none and keep font/bold/size/lang: {patched}"
     );
     assert!(
         patched.contains(r#"<w:rFonts w:ascii="Calibri" w:hAnsi="Calibri"/><w:b/><w:sz w:val="30"/><w:u w:val="single"/><w:lang w:val="en"/></w:rPr><w:t>review</w:t>"#),

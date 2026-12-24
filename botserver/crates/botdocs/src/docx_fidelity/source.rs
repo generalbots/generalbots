@@ -13,6 +13,9 @@ mod source_parse;
 
 use source_parse::parse_source_paragraph_inner;
 
+#[path = "source_run.rs"]
+mod source_run;
+
 #[derive(Debug, Clone)]
 pub struct TextSpan {
     pub open_start: usize,
@@ -38,6 +41,10 @@ pub struct SourceRun {
     pub style: CharStyle,
     /// Explicit `<w:b>` state of this run: missing, explicit on or explicit off.
     pub bold_state: ToggleState,
+    /// Explicit `<w:i>` state of this run: missing, explicit on or explicit off.
+    pub italic_state: ToggleState,
+    /// Explicit `<w:u>` state of this run: missing, explicit on or explicit off.
+    pub underline_state: ToggleState,
     /// Conflicting/unknown run properties that make a formatting patch unsafe.
     pub rpr_error: Option<String>,
     pub protected: bool,
@@ -66,6 +73,22 @@ pub struct SourceParagraph {
     pub has_special_tokens: bool,
     /// Revision-history markup outside the supported review anchors.
     pub has_unknown_revision_markup: bool,
+}
+
+/// Parses the paragraph occupying `xml[start..end]` (the full `<w:p>` span).
+pub fn parse_source_paragraph(xml: &str, start: usize, end: usize) -> SourceParagraph {
+    parse_source_paragraph_inner(xml, start, end, None)
+}
+
+/// Parses one paragraph with `word/styles.xml` bold/italic/underline
+/// inheritance resolved.
+pub fn parse_source_paragraph_with_styles(
+    xml: &str,
+    start: usize,
+    end: usize,
+    styles: &StyleTable,
+) -> SourceParagraph {
+    parse_source_paragraph_inner(xml, start, end, Some(styles))
 }
 
 /// Whether a run is a protected review/field/note region.

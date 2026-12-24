@@ -1,5 +1,7 @@
 //! Table splice planners split from `tables.rs` to keep each file focused.
 
+use std::collections::BTreeSet;
+
 use super::super::runs::Splice;
 use super::super::table_cells::{plan_cell_text_edit, CellTextEdit};
 use super::super::table_edit::{
@@ -7,12 +9,16 @@ use super::super::table_edit::{
 };
 use super::super::table_scan::{HtmlTable, XmlTable};
 use super::super::table_xml::{
-    plan_cell_splice, replace_child, table_grid_range, table_props_range, xml_table_cells,
-    XmlCell,
+    plan_cell_splice, replace_child, table_grid_range, table_props_range, xml_table_cells, XmlCell,
 };
 use super::super::DocxPatchWarning;
 use super::TableEditPlan;
 use crate::math_omml_scan::next_tag;
+
+#[path = "tables_geometry.rs"]
+mod tables_geometry;
+
+use tables_geometry::validate_row_cell_geometry;
 
 pub(super) fn cell_empty_changes(
     actual: &HtmlTable,
@@ -71,6 +77,7 @@ pub(super) fn plan_cell_text_edits(
     {
         return Err(structure_change());
     }
+    let mut validated_rows = BTreeSet::new();
     for &(row_index, cell_index) in empty_changes {
         let actual_row_attrs = actual
             .cell_attrs
@@ -82,6 +89,13 @@ pub(super) fn plan_cell_text_edits(
             .ok_or_else(|| structure_change())?;
         if actual_row_attrs.len() != expected_row_attrs.len() {
             return Err(structure_change());
+        }
+        let xml_cells = xml_rows
+            .get(row_index)
+            .ok_or_else(|| structure_change())?;
+        if validated_rows.insert(row_index) {
+            validate_row_cell_geometry(xml_cells, actual_row_attrs, expected_row_attrs)
+                .map_err(|_| structure_change())?;
         }
         let actual_attrs = actual_row_attrs
             .get(cell_index)
@@ -99,9 +113,6 @@ pub(super) fn plan_cell_text_edits(
             .take(cell_index)
             .filter(|attrs| !classes(attrs).contains("docs-cell-grid-gap"))
             .count();
-        let xml_cells = xml_rows
-            .get(row_index)
-            .ok_or_else(|| structure_change())?;
         let effective: Vec<&XmlCell> = xml_cells
             .iter()
             .filter(|cell| !cell.continuation)
