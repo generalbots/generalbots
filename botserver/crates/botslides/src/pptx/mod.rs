@@ -23,6 +23,7 @@ mod master;
 mod merge;
 mod model;
 mod notes_create;
+mod notes_creation_guard;
 pub(crate) mod order;
 mod paint;
 mod planning;

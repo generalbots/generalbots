@@ -317,6 +317,21 @@ fn a_reorder_blocks_an_internal_link_to_an_unkept_slide() {
 }
 
 #[test]
+fn a_reorder_blocks_a_dangling_slide_relationship() {
+    let original = deck();
+    let linked = rewrite_part(&original, "ppt/slides/_rels/slide2.xml.rels", |rels| {
+        rels.replace(
+            "</Relationships>",
+            "<Relationship Id=\"rIdSlide\" Type=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships/slide\" Target=\"slide99.xml\"/></Relationships>",
+        )
+    });
+    let error = apply_slide_changes(&linked, &reorder())
+        .expect_err("dangling slide relationship must block");
+    assert!(error.contains("internal slide link"), "{error}");
+    assert!(error.contains("slide relationship rIdSlide"), "{error}");
+}
+
+#[test]
 fn a_reorder_allows_verifiable_sections_custom_shows_and_internal_links() {
     let original = deck();
     let with_show = rewrite_part(&original, "ppt/presentation.xml", |xml| {
