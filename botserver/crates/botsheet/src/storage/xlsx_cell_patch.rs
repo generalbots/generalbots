@@ -27,14 +27,15 @@ use super::xlsx_cell_build::{
 use super::xlsx_cell_dimension::expand_dimension;
 use super::xlsx_cell_emit::parse_cell_key;
 use super::xlsx_cell_guard::{validate_number, CellGuards};
-use super::xlsx_cell_match::{matches_source, source_parts};
+use super::xlsx_cell_match::{
+    check_rich_text_edit, matches_source, source_parts, source_shared_index,
+};
 use super::xlsx_cell_scan::{
     scan_sheet, ScannedCell, ScannedRow, ScannedSheet,
 };
 use super::xlsx_cell_shared::{shared_derived_formulas, shared_rewrites, SharedRewrite};
 use super::xlsx_formula::formulas_equivalent;
 use super::xlsx_shared_strings::SharedStrings;
-use super::xlsx_xml::{is_spreadsheet_ns, plain_attr, XmlScanner};
 
 /// Result of patching one worksheet part.
 pub(crate) struct CellPatch {
@@ -136,7 +137,7 @@ pub(crate) fn patch_cells(
                             *changed,
                         ),
                         SharedRewrite::Normal => {
-                            check_phonetic_edit(source_raw, &desired, &reference, shared)?;
+                            check_rich_text_edit(source_raw, &desired, &reference, shared)?;
                             build_cell(
                                 Some(source_raw),
                                 &reference,
@@ -180,7 +181,7 @@ pub(crate) fn patch_cells(
                     continue;
                 }
                 guards.check_rewrite(&reference, row, col)?;
-                check_phonetic_edit(source_raw, &desired, &reference, shared)?;
+                check_rich_text_edit(source_raw, &desired, &reference, shared)?;
                 let replacement = build_cell(
                     Some(source_raw),
                     &reference,
@@ -375,63 +376,3 @@ fn insert_new_rows(
     edits.push((close, close, block));
     Ok(())
 }
-
-/// Parses the shared-string index of a `t="s"` source cell. `None` means the
-/// cell is not a shared-string cell; `Some(Err(()))` means it claims to be one
-/// without a valid numeric index.
-fn source_shared_index(raw: &str) -> Option<Result<usize, ()>> {
-    let mut scanner = XmlScanner::new(raw);
-    let tag = scanner.next_tag().ok()??;
-    if plain_attr(&tag, "t") != Some("s") {
-        return None;
-    }
-    let mut pending: Option<usize> = None;
-    while let Ok(Some(tag)) = scanner.next_tag() {
-        if tag.local != "v" || !is_spreadsheet_ns(tag.ns.as_deref()) {
-            continue;
-        }
-        if tag.closing {
-            if let Some(start) = pending.take() {
-                if start <= tag.start {
-                    let text = raw[start..tag.start].trim();
-                    return Some(text.parse::<usize>().map_err(|_| ()));
-                }
-            }
-        } else if tag.self_closing {
-            return Some(Err(()));
-        } else {
-            pending = Some(tag.end);
-        }
-    }
-    Some(Err(()))
-}
-
-/// Refuses flattening an edited shared string that carries phonetic markup.
-fn check_phonetic_edit(
-    source_raw: &str,
-    desired: &Desired,
-    reference: &str,
-    shared: &SharedStrings,
-) -> Result<(), String> {
-    if !matches!(desired, Desired::Text(_)) {
-        return Ok(());
-    }
-    if let Some(Ok(index)) = source_shared_index(source_raw) {
-        if shared.has_phonetic_at(index) {
-            return Err(format!(
-                "cell {reference}: shared-string entry {index} carries phonetic markup that cannot be flattened by an edit"
-            ));
-        }
-    }
-    let mut scanner = XmlScanner::new(source_raw);
-    while let Ok(Some(tag)) = scanner.next_tag() {
-        if !tag.closing && tag.local == "rPh" && is_spreadsheet_ns(tag.ns.as_deref()) {
-            return Err(format!(
-                "cell {reference}: inline phonetic markup cannot be flattened by an edit"
-            ));
-        }
-    }
-    Ok(())
-}
-
-

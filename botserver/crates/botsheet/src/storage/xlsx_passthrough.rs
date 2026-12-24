@@ -231,7 +231,7 @@ fn patch_package(
             return Err(reason);
         }
         super::xlsx_chart_cache::reconcile_chart_caches(&mut entries, sheet, &changed_cells)?;
-        super::xlsx_pivot_refresh::reconcile_pivot_caches(&mut entries, sheet, &changed_cells)?;
+        super::xlsx_pivot_refresh::reconcile_pivot_caches(&entries, sheet, &changed_cells)?;
     }
 
     // 5. Apply workbook-level changes: rename/add/delete sheets, rewiring

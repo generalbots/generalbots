@@ -1,9 +1,10 @@
-//! Pivot cache refresh marker for source edits (#4254).
+//! Pivot cache refusal policy for source edits (#4254, #4691).
 //!
 //! Unrelated edits leave every pivot definition, cache definition and cache
 //! records part byte-identical. When an edited cell intersects a pivot cache's
-//! local source range, the cache definition gets `refreshOnLoad="1"` so Excel
-//! refreshes the cache instead of displaying stale totals as calculated.
+//! local source range, the offline preserve path cannot refresh the cache
+//! exactly, so it refuses the save instead of writing a stale cache with only
+//! a refresh marker.
 
 use std::collections::HashSet;
 
@@ -15,14 +16,14 @@ use super::xlsx_xml::{is_spreadsheet_ns, plain_attr, XmlScanner};
 pub(crate) type ChangedCells = HashSet<(String, u32, u32)>;
 
 pub(crate) fn reconcile_pivot_caches(
-    entries: &mut [(String, Vec<u8>)],
+    entries: &[(String, Vec<u8>)],
     sheet: &Spreadsheet,
     changed: &ChangedCells,
 ) -> Result<(), String> {
     if changed.is_empty() {
         return Ok(());
     }
-    for (name, data) in entries.iter_mut() {
+    for (name, data) in entries {
         let Some(file) = name.strip_prefix("xl/pivotCache/") else {
             continue;
         };
@@ -30,11 +31,8 @@ pub(crate) fn reconcile_pivot_caches(
             continue;
         }
         let text = String::from_utf8_lossy(data).to_string();
-        let updated = reconcile_definition(&text, sheet, changed)
-            .map_err(|reason| format!("{name}: pivot cache refresh marker failed: {reason}"))?;
-        if updated != text {
-            *data = updated.into_bytes();
-        }
+        reconcile_definition(&text, sheet, changed)
+            .map_err(|reason| format!("{name}: {reason}"))?;
     }
     Ok(())
 }
@@ -62,7 +60,9 @@ fn reconcile_definition(
             source = Some(tag);
         }
     }
-    let Some(root) = root else { return Ok(xml.to_string()); };
+    if root.is_none() {
+        return Ok(xml.to_string());
+    }
     if !source_type
         .as_deref()
         .is_some_and(|kind| kind.eq_ignore_ascii_case("worksheet"))
@@ -144,26 +144,16 @@ fn reconcile_definition(
     if !intersects {
         return Ok(xml.to_string());
     }
-    if let Some(attr) = root
-        .attrs
-        .iter()
-        .find(|attr| attr.ns.is_none() && attr.local == "refreshOnLoad")
-    {
-        if attr.value == "1" || attr.value.eq_ignore_ascii_case("true") {
-            return Ok(xml.to_string());
-        }
-        let mut out = xml.to_string();
-        out.replace_range(attr.value_start..attr.value_end, "1");
-        return Ok(out);
-    }
-    let insert = if root.self_closing {
-        root.end - 2
-    } else {
-        root.end - 1
+    let source_label = match (sheet_name, reference, table_name) {
+        (Some(sheet), Some(reference), _) => format!("{sheet}!{reference}"),
+        (Some(sheet), None, Some(table)) => format!("{sheet}!{table}"),
+        (_, _, Some(table)) => table.to_string(),
+        (Some(sheet), None, None) => sheet.to_string(),
+        _ => "unknown source".to_string(),
     };
-    let mut out = xml.to_string();
-    out.replace_range(insert..insert, r#" refreshOnLoad="1""#);
-    Ok(out)
+    Err(format!(
+        "changed cells intersect pivot cache source {source_label}; pivot caches cannot be refreshed or verified offline, refusing to preserve a stale cache"
+    ))
 }
 
 fn parse_range(reference: &str) -> Option<(u32, u32, u32, u32)> {
@@ -197,7 +187,7 @@ mod tests {
     }
 
     #[test]
-    fn worksheet_source_marks_only_intersecting_caches() {
+    fn worksheet_source_leaves_unrelated_caches_untouched_and_refuses_intersecting_ones() {
         let xml = concat!(
             r#"<pivotCacheDefinition xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">"#,
             r#"<cacheSource type="worksheet"><worksheetSource ref="A1:B5" sheet="Data"/></cacheSource>"#,
@@ -206,9 +196,11 @@ mod tests {
         let sheet = crate::storage::create_new_spreadsheet("owner");
         let untouched = reconcile_definition(xml, &sheet, &changed("Other", 0, 0)).expect("ok");
         assert_eq!(untouched, xml);
-        let refreshed =
-            reconcile_definition(xml, &sheet, &changed("Data", 1, 1)).expect("refreshed");
-        assert!(refreshed.contains(r#"refreshOnLoad="1""#), "{refreshed}");
+        let error = reconcile_definition(xml, &sheet, &changed("Data", 1, 1))
+            .expect_err("intersecting pivot cache refused");
+        assert!(error.contains("pivot cache"), "{error}");
+        assert!(error.contains("stale"), "{error}");
+        assert!(error.contains("offline"), "{error}");
     }
 
     #[test]

@@ -240,10 +240,10 @@ fn style_only_change_does_not_rewrite_the_value() {
     assert_eq!(merged.report.cells_reemitted, 0);
 }
 
-/// #3265 acceptance 3 — an edited inline rich-text cell cannot keep its runs;
-/// the save succeeds and the report names the degradation with a type.
+/// #4691/#4688 — an edited inline rich-text cell cannot keep its runs; refuse
+/// the preservation write instead of saving flattened text.
 #[test]
-fn edited_rich_text_reports_the_flattened_runs() {
+fn edited_rich_text_is_refused_instead_of_flattening() {
     let original = attributed_package();
     let mut model = attributed_model(&original);
     model.worksheets[0].data.insert(
@@ -251,33 +251,10 @@ fn edited_rich_text_reports_the_flattened_runs() {
         cell(CellValue::Text("Rich!".to_string())),
     );
 
-    let merged = crate::storage::xlsx_passthrough::merge_into_original_report(&original, &model)
-        .expect("the save must still succeed");
-    let after = text_of(&parts(&merged.bytes), "xl/worksheets/sheet1.xml");
-    assert!(
-        after.contains(r#"<c r="A1" s="1" cm="1" vm="2" t="inlineStr">"#),
-        "metadata survives the rebuild and inline strings stay inline: {after}"
-    );
-    assert!(
-        after.contains("Rich!"),
-        "the edited inline cell carries its flattened text: {after}"
-    );
-    assert!(
-        !after.contains("<rPr>"),
-        "the edited cell carries the flattened text, not runs"
-    );
-    let shared = text_of(&parts(&merged.bytes), "xl/sharedStrings.xml");
-    assert!(
-        !shared.contains("Rich!"),
-        "an inline string must not be converted into a shared-string entry"
-    );
-    assert!(merged.report.is_degraded());
-    assert_eq!(
-        merged.report.warnings[0].code,
-        PassthroughWarningCode::RichTextFlattened
-    );
-    assert_eq!(merged.report.warnings[0].reference, "A1");
-    assert_eq!(merged.report.warning_codes(), "rich_text_flattened");
+    let error = crate::storage::xlsx_passthrough::merge_into_original_report(&original, &model)
+        .expect_err("rich-text edit must be refused");
+    assert!(error.contains("inline rich-text runs"), "{error}");
+    assert!(error.contains("flatten"), "{error}");
 }
 
 /// #3265 acceptance 3 — replacing a shared formula cannot keep its `si`/`ref`;
