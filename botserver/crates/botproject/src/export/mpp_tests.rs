@@ -219,3 +219,25 @@ fn validation_rejects_xml_renamed_and_original_bytes_after_edits() {
     changed[100] = 1;
     assert!(validate_mpp_copy_output(project.id, Some(&original), &changed, true).is_ok());
 }
+
+#[test]
+fn agent_export_action_wording_never_claims_edited_mpp_was_saved() {
+    assert!(
+        !MPP_NATIVE_WRITE_VERIFIED,
+        "this test asserts the current build has native MPP write disabled"
+    );
+    let wording = export_action_wording();
+    assert!(wording.contains("editable internal project plan"));
+    assert!(wording.contains("Native Microsoft Project (.mpp) write is disabled"));
+    assert!(wording.contains("no edited .mpp file was saved"));
+    assert!(wording.contains("Project XML (.xml) copy"));
+    assert!(wording.contains("byte-preserving XML copy"));
+    assert!(wording.contains("regenerated Project XML copy"));
+    assert!(!wording.contains("write is verified"));
+    assert!(!wording.contains("saved an edited .mpp"));
+
+    let verified = export_action_wording_for(true);
+    assert!(verified.contains("write is verified"));
+    assert!(!verified.contains("disabled"));
+    assert!(!verified.contains("no edited .mpp file was saved"));
+}

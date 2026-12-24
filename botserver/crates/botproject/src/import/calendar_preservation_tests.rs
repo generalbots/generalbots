@@ -303,3 +303,59 @@ fn day_based_work_uses_declared_calendar_hours_instead_of_eight() {
     assert!(exported.contains("<Work>PT6H</Work>"));
     assert!(!exported.contains("<Work>PT8H</Work>"));
 }
+
+#[test]
+fn missing_calendar_reference_warns_discloses_in_preview_and_uses_declared_hours() {
+    let xml = r#"<?xml version="1.0"?>
+<Project>
+  <Name>Missing calendar</Name>
+  <StartDate>2026-09-07T09:00:00</StartDate>
+  <MinutesPerDay>360</MinutesPerDay>
+  <CalendarUID>99</CalendarUID>
+  <Tasks>
+    <Task>
+      <UID>7</UID>
+      <Name>Survey</Name>
+      <WBS>1</WBS>
+      <OutlineLevel>1</OutlineLevel>
+      <CalendarUID>99</CalendarUID>
+      <Start>2026-09-07T09:00:00</Start>
+      <Duration>PT6H</Duration>
+    </Task>
+  </Tasks>
+</Project>"#;
+    let imported = import(xml);
+    let missing: Vec<_> = imported
+        .warnings
+        .iter()
+        .filter(|warning| warning.code == "CALENDAR_NOT_FOUND")
+        .collect();
+    assert_eq!(missing.len(), 1, "missing calendar is named once");
+    assert!(missing[0].message.contains("CalendarUID"));
+    assert!(missing[0].message.contains("Confirm working days and hours"));
+    assert!(!imported
+        .warnings
+        .iter()
+        .any(|warning| warning.code == "CALENDAR_HOURS_DEFAULTED"));
+    assert_eq!(
+        imported.project.settings.hours_per_day, 6.0,
+        "declared 6h day is kept instead of guessing 8h"
+    );
+    assert_ne!(imported.project.settings.hours_per_day, 8.0);
+    let task = &imported.tasks[0];
+    assert_eq!(task.meta.calendar_uid, Some(99));
+    assert_eq!(task.duration_working_minutes, Some(360));
+
+    let preview = crate::revision::preview_import(None, &[], &[], &[], &imported);
+    assert!(preview
+        .warnings
+        .iter()
+        .any(|warning| warning.code == "CALENDAR_NOT_FOUND"));
+    let disclosed = preview
+        .unresolved_references
+        .iter()
+        .find(|issue| issue.code == "CALENDAR_NOT_FOUND")
+        .expect("preview discloses the missing calendar reference");
+    assert!(disclosed.message.contains("CalendarUID"));
+    assert!(disclosed.message.contains("Confirm working days and hours"));
+}
