@@ -56,8 +56,8 @@ Run one crate at a time (`cargo test -p <crate> --lib`); the workspace graph doe
 | `botproject` | `botserver/crates/botproject` | lib; integration: mpp_reader_integration | 220 | `calendar_distinct`, `calendar_preservation`, `durability_concurrency`, `durability_failure`, +44 more |
 | `botbasic_compiler` | `botserver/crates/botbasic_compiler` | lib; integration: manifest_annotations | 199 | `blocks`, `convert_if_then`, `convert_multiword`, `convert_while_wend_select`, +6 more |
 | `botxrm` | `botserver/crates/botxrm` | lib | 178 | `contacts_csv`, `csv_parse`, `forecast`, `integrity`, +2 more |
-| `botsecurity-crypto` | `botserver/crates/botsecurity-crypto` | lib | 172 | `ca`, `config_key_registry`, `config_key_registry_rules`, `encryption`, +6 more |
 | `botmarketing` | `botserver/crates/botmarketing` | lib | 172 | `analytics`, `body`, `click_sign`, `direct_send_gate`, +3 more |
+| `botsecurity-crypto` | `botserver/crates/botsecurity-crypto` | lib | 172 | `ca`, `config_key_registry`, `config_key_registry_rules`, `encryption`, +6 more |
 | `botintegrations` | `botserver/crates/botintegrations` | lib; integration: vault_path | 167 | `auth`, `callback`, `payload`, `plaid`, +2 more |
 | `botautotask` | `botserver/crates/botautotask` | lib | 143 | `compile_prompt`, `extract_json_object`, `log_level`, `manifest`, +4 more |
 | `botevents` | `botserver/crates/botevents` | lib | 142 | `agui`, `dispatcher`, `envelope`, `events`, +8 more |
@@ -98,11 +98,11 @@ Run one crate at a time (`cargo test -p <crate> --lib`); the workspace graph doe
 | `botretail` | `botserver/crates/botretail` | lib | 49 | `catalog`, `pos`, `pricing`, `promotion`, +1 more |
 | `botcanvas` | `botserver/crates/botcanvas` | lib | 47 | `auth`, `convert`, `export`, `models`, +2 more |
 | `boteval` | `botserver/crates/boteval` | lib; bin: boteval-run; feature-gated test files: 1 | 45 | inline `#[cfg(test)]` modules |
+| `bottasks` | `botserver/crates/bottasks` | lib | 45 | `deadline_delivery`, `deadline_reply_timeline`, `redistribution` |
 | `botdatabase` | `botserver/crates/botdatabase` | lib | 44 | inline `#[cfg(test)]` modules |
 | `botinstagram` | `botserver/crates/botinstagram` | lib | 41 | `adapter`, `auth`, `campaign`, `types` |
 | `botkyc` | `botserver/crates/botkyc` | lib | 41 | `commit`, `compliance`, `handlers`, `intent`, +2 more |
 | `botmsteams` | `botserver/crates/botmsteams` | lib | 41 | `adapter`, `fixtures`, `jwt`, `types` |
-| `bottasks` | `botserver/crates/bottasks` | lib | 45 | `deadline_delivery`, `deadline_reply_timeline`, `redistribution` |
 | `botdashboards` | `botserver/crates/botdashboards` | lib | 39 | `dashboard`, `data_sources`, `storage` |
 | `botdeployment` | `botserver/crates/botdeployment` | lib | 39 | `gateway_auth_acceptance` |
 | `botplan` | `botserver/crates/botplan` | lib | 39 | `auth`, `collaboration`, `default_status`, `handler`, +1 more |

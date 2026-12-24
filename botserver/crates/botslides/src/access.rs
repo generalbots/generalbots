@@ -15,7 +15,7 @@
 //! a lookup error must never widen access.
 
 use crate::auth::SlidesUser;
-use crate::storage::DriveOps;
+use crate::storage::{load_presentation_by_id, DriveOps};
 use crate::SlidesState;
 use diesel::prelude::*;
 use diesel::sql_types::Text as SqlText;
