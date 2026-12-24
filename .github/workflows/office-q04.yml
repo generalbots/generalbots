@@ -11,6 +11,8 @@ name: Office Q04 measurements
 # runner.
 
 on:
+  push:
+    branches: ["measure/office-q04"]
   workflow_dispatch:
 
 permissions:
