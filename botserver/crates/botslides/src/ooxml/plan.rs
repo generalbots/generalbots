@@ -144,7 +144,11 @@ impl SlidePatch {
 #[derive(Debug, Clone, PartialEq)]
 pub struct ShapeInsert {
     /// Source shape index to clone, in the slide's `p:sp` document order.
+    /// Retained as the fallback when `anchor_id` is absent.
     pub anchor: usize,
+    /// Persisted `p:cNvPr/@id` of the shape to clone. Resolved before the
+    /// positional anchor; a missing or duplicated id refuses the insert.
+    pub anchor_id: Option<u32>,
     /// Write the clone after the anchor, or before it.
     pub after: bool,
     /// The model's paragraphs, one entry per line.
@@ -156,11 +160,21 @@ pub struct ShapeInsert {
     pub format: Option<TextFormat>,
 }
 
-/// The shapes a model gained or lost, addressed by source index.
+/// One shape the model removed from a slide.
+#[derive(Debug, Clone, PartialEq)]
+pub struct ShapeRemoval {
+    /// Positional fallback in the slide's `p:sp` document order.
+    pub shape: usize,
+    /// Persisted `p:cNvPr/@id` when the source names one. Resolved first; a
+    /// missing or duplicated id refuses the removal.
+    pub shape_id: Option<u32>,
+}
+
+/// The shapes a model gained or lost.
 #[derive(Debug, Clone, PartialEq, Default)]
 pub struct ShapeStructure {
     pub inserted: Vec<ShapeInsert>,
-    pub removed: Vec<usize>,
+    pub removed: Vec<ShapeRemoval>,
 }
 
 impl ShapeStructure {

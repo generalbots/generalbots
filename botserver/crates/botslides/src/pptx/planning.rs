@@ -111,11 +111,15 @@ pub fn plan_slide(
     // #4260 — a structural edit must not silently detach timing references or
     // split paragraph ranges. Text rewrites inside the same paragraphs are safe.
     for removed in &shapes.structure.removed {
-        if let Some(id) = source.shapes.get(*removed).and_then(|shape| shape.id) {
+        let shape_index = removed.shape;
+        let id = removed
+            .shape_id
+            .or_else(|| source.shapes.get(shape_index).and_then(|shape| shape.id));
+        if let Some(id) = id {
             if source.timing.dependency_summary(id).referenced {
                 report.warn(PptxPatchWarning::AnimationDependencyUnsupported {
                     slide: index,
-                    shape: *removed,
+                    shape: shape_index,
                 });
                 return None;
             }
