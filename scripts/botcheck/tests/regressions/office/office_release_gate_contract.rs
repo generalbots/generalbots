@@ -1,0 +1,250 @@
+//! #4721 (Q05) — static contract for the Office release-by-format matrix.
+//!
+//! Reads the embedded JSON policy and the shipped Rust/endpoint wiring. This is
+//! an offline source contract only: it deliberately does not claim a live
+//! staging rollback, browser UAT or native desktop round trip.
+
+use serde_json::Value;
+use std::collections::BTreeSet;
+use std::fs;
+use std::path::PathBuf;
+
+const POLICY_PATH: &str =
+    "botserver/crates/botsecurity-core/src/office_release_gates.json";
+const MODULE_PATH: &str =
+    "botserver/crates/botsecurity-core/src/office_release_gates.rs";
+const DECISION_PATH: &str =
+    "botserver/crates/botsecurity-core/src/office_release_gates_decision.rs";
+const TESTS_PATH: &str =
+    "botserver/crates/botsecurity-core/src/office_release_gates_tests.rs";
+const LIB_PATH: &str = "botserver/crates/botsecurity-core/src/lib.rs";
+const PRODUCT_HANDLER_PATH: &str = "botserver/src/main_module/routes/product_handlers.rs";
+const FLAG_PREFIX: &str = "GB_OFFICE_RELEASE_";
+
+fn repo_root() -> PathBuf {
+    PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../..")
+}
+
+fn read(rel: &str) -> String {
+    let path = repo_root().join(rel);
+    fs::read_to_string(&path)
+        .unwrap_or_else(|error| panic!("could not read {}: {error}", path.display()))
+}
+
+fn policy() -> Value {
+    let text = read(POLICY_PATH);
+    serde_json::from_str(&text)
+        .unwrap_or_else(|error| panic!("invalid release gate JSON {POLICY_PATH}: {error}"))
+}
+
+fn str_list(value: &Value, key: &str) -> Vec<String> {
+    value
+        .get(key)
+        .and_then(Value::as_array)
+        .map(|items| {
+            items
+                .iter()
+                .filter_map(Value::as_str)
+                .map(str::to_string)
+                .collect()
+        })
+        .unwrap_or_default()
+}
+
+fn field<'a>(value: &'a Value, pointer: &str) -> &'a str {
+    value
+        .pointer(pointer)
+        .and_then(Value::as_str)
+        .unwrap_or_else(|| panic!("missing string at {pointer}"))
+}
+
+#[test]
+fn matrix_covers_every_format_and_operation_with_honest_gate_stages() {
+    let policy = policy();
+    assert_eq!(policy["version"], Value::from(1));
+    assert_eq!(policy["issue"], Value::from(4721));
+    assert_eq!(policy["task"], Value::from("Q05"));
+    assert_eq!(policy["fail_closed"], Value::Bool(true));
+    let formats: Vec<String> = str_list(&policy, "formats");
+    let operations: Vec<String> = str_list(&policy, "operations");
+    let format_refs: Vec<&str> = formats.iter().map(String::as_str).collect();
+    let operation_refs: Vec<&str> = operations.iter().map(String::as_str).collect();
+    assert_eq!(format_refs, vec!["docs", "sheets", "slides", "project"]);
+    assert_eq!(operation_refs, vec!["open", "edit", "save", "export", "undo"]);
+
+    let rows = policy["capabilities"]
+        .as_array()
+        .expect("capabilities array");
+    assert_eq!(rows.len(), 20, "four formats x five operations");
+    let mut pairs = BTreeSet::new();
+    let mut flags = BTreeSet::new();
+    for row in rows {
+        let format = field(row, "/format");
+        let operation = field(row, "/operation");
+        assert!(formats.iter().any(|known| known.as_str() == format), "{format}");
+        assert!(operations.iter().any(|known| known.as_str() == operation), "{operation}");
+        assert!(pairs.insert(format!("{format}/{operation}")), "duplicate {format}/{operation}");
+        assert!(!field(row, "/renderer").trim().is_empty());
+        assert!(!field(row, "/version").trim().is_empty());
+        let legacy_stage = field(row, "/legacy/stage");
+        let rust_stage = field(row, "/rust/stage");
+        assert!(
+            matches!(legacy_stage, "legacy_stable" | "unsupported"),
+            "legacy stage {legacy_stage}"
+        );
+        assert!(
+            matches!(
+                rust_stage,
+                "stable" | "opt_in_test_tenants" | "shadow_read_only" | "disabled" | "unsupported"
+            ),
+            "rust stage {rust_stage}"
+        );
+        assert_ne!(rust_stage, "stable", "no new Rust route claims stable release");
+        assert_ne!(rust_stage, "disabled", "disabled rows use unsupported/MPP policy");
+        let each_flag = [
+            Some(field(row, "/rust/feature_flag")),
+            row.pointer("/rust/opt_in_flag").and_then(Value::as_str),
+            row.pointer("/rust/shadow_flag").and_then(Value::as_str),
+        ];
+        for flag in each_flag.into_iter().flatten() {
+            assert!(flag.starts_with(FLAG_PREFIX), "flag prefix {flag}");
+            assert!(flags.insert(flag.to_string()), "duplicate flag {flag}");
+        }
+        assert!(field(row, "/rust/route").starts_with(format));
+        if legacy_stage == "legacy_stable" {
+            assert!(
+                row.pointer("/legacy/route")
+                    .and_then(Value::as_str)
+                    .is_some_and(|route| !route.is_empty()),
+                "legacy route for {format}/{operation}"
+            );
+            assert_eq!(row["legacy"]["more_capable"], Value::Bool(true));
+        } else {
+            assert_eq!(row["legacy"]["more_capable"], Value::Bool(false));
+        }
+        match operation {
+            "open" => {
+                assert_eq!(rust_stage, "opt_in_test_tenants", "open {format}");
+                assert!(row.pointer("/rust/opt_in_flag").and_then(Value::as_str).is_some());
+                assert!(row.pointer("/rust/shadow_flag").is_none_or(Value::is_null));
+            }
+            "undo" if format == "slides" => {
+                assert_eq!(legacy_stage, "unsupported");
+                assert_eq!(rust_stage, "unsupported");
+            }
+            _ if format == "docs" && operation == "save" => {
+                assert_eq!(
+                    rust_stage, "opt_in_test_tenants",
+                    "only the first test-tenant writer candidate is opt-in"
+                );
+                assert!(row.pointer("/rust/opt_in_flag").and_then(Value::as_str).is_some());
+            }
+            _ => {
+                assert_eq!(rust_stage, "shadow_read_only", "{format}/{operation}");
+                assert!(row.pointer("/rust/shadow_flag").and_then(Value::as_str).is_some());
+                assert!(row.pointer("/rust/opt_in_flag").is_none_or(Value::is_null));
+            }
+        }
+    }
+    assert_eq!(pairs.len(), 20);
+}
+
+#[test]
+fn release_evidence_mpp_and_rollback_contracts_are_honest() {
+    let policy = policy();
+    assert_eq!(policy["mpp_native_write"]["enabled"], Value::Bool(false));
+    assert_eq!(
+        policy["mpp_native_write"]["code"],
+        Value::from("mpp_native_write_disabled")
+    );
+    let reason = field(&policy, "/mpp_native_write/reason");
+    assert!(reason.contains("disabled"));
+    assert!(reason.contains("desktop round trip"));
+    assert_eq!(policy["evidence"]["status"], Value::from("contract-only"));
+    assert_eq!(policy["evidence"]["live_proof"], Value::from("not-run"));
+    assert!(policy["evidence"]["tested_build"].is_null());
+    assert!(
+        policy["evidence"]["known_limitations"]
+            .as_array()
+            .is_some_and(|items| !items.is_empty()),
+        "known limitations are recorded instead of claiming live proof"
+    );
+    assert_eq!(policy["legacy_policy"]["preserved"], Value::Bool(true));
+    assert_eq!(policy["legacy_policy"]["more_capable"], Value::Bool(true));
+    assert_eq!(policy["legacy_policy"]["silent_fallback"], Value::Bool(false));
+    assert_eq!(
+        policy["legacy_policy"]["original_download_preserved"],
+        Value::Bool(true)
+    );
+    assert_eq!(
+        policy["legacy_policy"]["draft_recovery_preserved"],
+        Value::Bool(true)
+    );
+    assert_eq!(
+        policy["rollback_policy"]["stops_new_writer_immediately"],
+        Value::Bool(true)
+    );
+    assert_eq!(
+        policy["rollback_policy"]["original_download_preserved"],
+        Value::Bool(true)
+    );
+    assert_eq!(
+        policy["rollback_policy"]["draft_recovery_preserved"],
+        Value::Bool(true)
+    );
+    assert_eq!(policy["rollback_policy"]["silent_fallback"], Value::Bool(false));
+}
+
+#[test]
+fn shipped_rust_gate_and_product_endpoint_wiring_exist() {
+    let module = read(MODULE_PATH);
+    let decision = read(DECISION_PATH);
+    let gate_source = format!("{module}\n{decision}");
+    let tests = read(TESTS_PATH);
+    let lib = read(LIB_PATH);
+    let handler = read(PRODUCT_HANDLER_PATH);
+
+    assert!(
+        lib.contains("pub mod office_release_gates;"),
+        "release gate module is exported from botsecurity-core"
+    );
+    assert!(
+        module.contains("mod decision;"),
+        "release gate module is split from its pure decision layer"
+    );
+    for needle in [
+        "include_str!(\"office_release_gates.json\")",
+        "fail_closed_policy",
+        "MPP_NATIVE_WRITE_CODE",
+        "fallback_allowed: false",
+        "RustStage::ShadowReadOnly",
+        "write_allowed: false",
+        "RustStage::OptInTestTenants",
+        "OPT_IN_TENANTS_ENV",
+        "pub fn capabilities_json()",
+        "pub fn decide_by_names(",
+    ] {
+        assert!(gate_source.contains(needle), "release gate source missing {needle:?}");
+    }
+    for marker in [
+        "matrix_covers_every_format_operation_pair_and_records_capability_metadata",
+        "legacy_routes_remain_allowed_when_every_new_feature_switch_is_off",
+        "feature_switch_immediately_stops_opt_in_writer_without_fallback",
+        "shadow_mode_is_read_only_even_when_the_operation_is_a_save",
+        "test_tenant_opt_in_requires_feature_opt_in_flag_and_allowlisted_tenant",
+        "unsupported_and_unknown_capabilities_fail_closed",
+        "mpp_native_write_stays_disabled_even_with_every_gate_enabled",
+        "capabilities_json_exposes_the_matrix_and_keeps_legacy_mpp_and_evidence_honest",
+    ] {
+        assert!(tests.contains(marker), "release gate Rust test missing {marker:?}");
+    }
+    assert!(
+        handler.contains("\"office_release_capabilities\""),
+        "/api/product advertises office_release_capabilities"
+    );
+    assert!(
+        handler
+            .contains("botsecurity_core::office_release_gates::capabilities_json()"),
+        "/api/product reads the shared release matrix instead of duplicating it"
+    );
+}

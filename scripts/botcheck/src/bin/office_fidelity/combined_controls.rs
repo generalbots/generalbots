@@ -341,7 +341,12 @@ pub fn run_combined_controls(
                 continue;
             }
         }
-        match run_combined_case(&root, case, cache_arg) {
+        let result = if super::project_xml::is_project_kind(&get_str(case, "format")) {
+            super::project_controls::run_project_case(&root, case, cache_arg)
+        } else {
+            run_combined_case(&root, case, cache_arg)
+        };
+        match result {
             Ok(report) => case_reports.push(report),
             Err(err) => errors.push(format!("{}: {}", id, err)),
         }

@@ -24,6 +24,7 @@
 //! the quarantine payload and scan record in [`malware`], on a scanner's
 //! positive decision.
 
+use std::collections::{BTreeMap, BTreeSet};
 use std::io::{Cursor, Read};
 use std::sync::OnceLock;
 
@@ -53,6 +54,11 @@ const MAX_RELATIONSHIPS_BYTES: u64 = 1024 * 1024;
 /// Upper bound for one embedded `ppt/embeddings/*.xlsx` workbook inspected
 /// recursively before being handed to the Presentation parser (#4261).
 const MAX_EMBEDDED_WORKBOOK_BYTES: u64 = 32 * 1024 * 1024;
+
+mod structure;
+use structure::{
+    entry_alias, scan_relationship_xml, scan_xml_header, validate_relationship_budget,
+};
 
 /// Limits applied by [`inspect_hostile_upload_with`].
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -226,6 +232,7 @@ pub fn inspect_hostile_upload_with_scanner(
     // refused before it can cost anything to unpack.
     let mut uncompressed = 0u64;
     let mut compressed = 0u64;
+    let mut entries: BTreeSet<String> = BTreeSet::new();
     for index in 0..archive.len() {
         // Metadata-only entry: `by_index` can fail while constructing a reader
         // for an encrypted part, which must be reported as *encrypted*, not as
@@ -235,22 +242,28 @@ pub fn inspect_hostile_upload_with_scanner(
             .map_err(|_| UploadError::ArchiveUnsafe {
                 reason: "unreadable entry",
             })?;
-        let name = entry
+        let raw_name = entry
             .name()
             .map_err(|_| UploadError::ArchiveUnsafe {
                 reason: "unsafe entry name",
             })?
-            .to_ascii_lowercase();
+            .to_string();
         if entry.encrypted() {
             return Err(UploadError::ArchiveEncrypted);
-        }
-        if macro_strip::is_executable_part(&name) {
-            return Err(UploadError::ArchiveMacro { part: name });
         }
         if entry.enclosed_name().is_none() {
             return Err(UploadError::ArchiveUnsafe {
                 reason: "unsafe entry name",
             });
+        }
+        let name = entry_alias(&raw_name);
+        if !entries.insert(name.clone()) {
+            return Err(UploadError::ArchiveUnsafe {
+                reason: "duplicate entry alias",
+            });
+        }
+        if macro_strip::is_executable_part(&name) {
+            return Err(UploadError::ArchiveMacro { part: name });
         }
         compressed = compressed.saturating_add(entry.compressed_size());
         uncompressed = uncompressed.saturating_add(entry.size());
@@ -274,18 +287,20 @@ pub fn inspect_hostile_upload_with_scanner(
     }
 
     // Pass 2: bounded body reads only after the size gates have passed.
+    let mut relationship_edges: BTreeMap<String, BTreeSet<String>> = BTreeMap::new();
     for index in 0..archive.len() {
         let mut entry = archive
             .by_index(index)
             .map_err(|_| UploadError::ArchiveUnsafe {
                 reason: "unreadable entry",
             })?;
-        let name = entry
+        let raw_name = entry
             .name()
             .map_err(|_| UploadError::ArchiveUnsafe {
                 reason: "unsafe entry name",
             })?
-            .to_ascii_lowercase();
+            .to_string();
+        let name = entry_alias(&raw_name);
         if is_container_part(&name) {
             if starts_with_zip_magic(&mut entry) {
                 if policy.allow_ppt_embedded_workbooks && is_ppt_embedded_workbook_part(&name) {
@@ -341,10 +356,11 @@ pub fn inspect_hostile_upload_with_scanner(
             }
             scan_xml_header(&body)?;
             if name.ends_with(".rels") {
-                scan_relationship_xml(&body)?;
+                scan_relationship_xml(&body, &name, &entries, &mut relationship_edges)?;
             }
         }
     }
+    validate_relationship_budget(&relationship_edges)?;
 
     let malware_scan = match scanner {
         Some(scanner) => malware::scan_with(scanner, data, filename),
@@ -373,27 +389,6 @@ pub fn validate_relationship_target(target: &str) -> Result<(), UploadError> {
         validate_url_ssrf_strict(value).map_err(|error| UploadError::RelationshipTargetUnsafe {
             kind: error.kind().as_str(),
         })?;
-    }
-    Ok(())
-}
-
-/// A DOCTYPE is the only place an internal/external entity can be declared.
-/// The first 1 MiB is enough to see a prolog; deeper XML limits are enforced
-/// by the streaming scanners at the import boundary.
-fn scan_xml_header(body: &[u8]) -> Result<(), UploadError> {
-    let upper = body.to_ascii_uppercase();
-    if upper.windows(b"<!DOCTYPE".len()).any(|w| w == b"<!DOCTYPE") {
-        return Err(UploadError::ArchiveUnsafe {
-            reason: "xml doctype",
-        });
-    }
-    Ok(())
-}
-
-fn scan_relationship_xml(body: &[u8]) -> Result<(), UploadError> {
-    let text = String::from_utf8_lossy(body);
-    for target in attribute_values(&text, "Target") {
-        validate_relationship_target(&unescape_xml(&target))?;
     }
     Ok(())
 }

@@ -1,0 +1,3158 @@
+{
+  "schema_version": 1,
+  "issue": 4666,
+  "task": "A02",
+  "corpus": "bottest office-fidelity fixtures",
+  "status": "recorded-from-pristine-fixtures; execution-verification-by-CI",
+  "immutability": "Every fixture is identified by path, byte length and SHA-256. Tests read the pristine fixture and never rewrite it.",
+  "fixtures": [
+    {
+      "name": "Alex_Rivera_Resume_Futuristic.docx",
+      "format": "docx",
+      "path": "bottest/tests/fixtures/office-fidelity/Alex_Rivera_Resume_Futuristic.docx",
+      "bytes": 39302,
+      "sha256": "6c4bd777d19cad248c570ecbcca3e18159ba7665aff13379ea3297657c43310d",
+      "part_count": 17,
+      "part_paths": [
+        "[Content_Types].xml",
+        "_rels/.rels",
+        "customXml/_rels/item1.xml.rels",
+        "customXml/item1.xml",
+        "customXml/itemProps1.xml",
+        "docProps/app.xml",
+        "docProps/core.xml",
+        "docProps/thumbnail.jpeg",
+        "word/_rels/document.xml.rels",
+        "word/document.xml",
+        "word/fontTable.xml",
+        "word/numbering.xml",
+        "word/settings.xml",
+        "word/styles.xml",
+        "word/stylesWithEffects.xml",
+        "word/theme/theme1.xml",
+        "word/webSettings.xml"
+      ],
+      "content_types": {
+        "defaults": [
+          {
+            "extension": "jpeg",
+            "content_type": "image/jpeg"
+          },
+          {
+            "extension": "rels",
+            "content_type": "application/vnd.openxmlformats-package.relationships+xml"
+          },
+          {
+            "extension": "xml",
+            "content_type": "application/xml"
+          }
+        ],
+        "overrides": [
+          {
+            "part_name": "/customXml/itemProps1.xml",
+            "content_type": "application/vnd.openxmlformats-officedocument.customXmlProperties+xml"
+          },
+          {
+            "part_name": "/docProps/app.xml",
+            "content_type": "application/vnd.openxmlformats-officedocument.extended-properties+xml"
+          },
+          {
+            "part_name": "/docProps/core.xml",
+            "content_type": "application/vnd.openxmlformats-package.core-properties+xml"
+          },
+          {
+            "part_name": "/word/document.xml",
+            "content_type": "application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"
+          },
+          {
+            "part_name": "/word/fontTable.xml",
+            "content_type": "application/vnd.openxmlformats-officedocument.wordprocessingml.fontTable+xml"
+          },
+          {
+            "part_name": "/word/numbering.xml",
+            "content_type": "application/vnd.openxmlformats-officedocument.wordprocessingml.numbering+xml"
+          },
+          {
+            "part_name": "/word/settings.xml",
+            "content_type": "application/vnd.openxmlformats-officedocument.wordprocessingml.settings+xml"
+          },
+          {
+            "part_name": "/word/styles.xml",
+            "content_type": "application/vnd.openxmlformats-officedocument.wordprocessingml.styles+xml"
+          },
+          {
+            "part_name": "/word/stylesWithEffects.xml",
+            "content_type": "application/vnd.ms-word.stylesWithEffects+xml"
+          },
+          {
+            "part_name": "/word/theme/theme1.xml",
+            "content_type": "application/vnd.openxmlformats-officedocument.theme+xml"
+          },
+          {
+            "part_name": "/word/webSettings.xml",
+            "content_type": "application/vnd.openxmlformats-officedocument.wordprocessingml.webSettings+xml"
+          }
+        ]
+      },
+      "relationship_edges": [
+        {
+          "owner": "",
+          "id": "rId1",
+          "type": "http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument",
+          "target": "word/document.xml",
+          "target_mode": "",
+          "external": false,
+          "resolved_target": "word/document.xml"
+        },
+        {
+          "owner": "",
+          "id": "rId2",
+          "type": "http://schemas.openxmlformats.org/package/2006/relationships/metadata/thumbnail",
+          "target": "docProps/thumbnail.jpeg",
+          "target_mode": "",
+          "external": false,
+          "resolved_target": "docProps/thumbnail.jpeg"
+        },
+        {
+          "owner": "",
+          "id": "rId3",
+          "type": "http://schemas.openxmlformats.org/package/2006/relationships/metadata/core-properties",
+          "target": "docProps/core.xml",
+          "target_mode": "",
+          "external": false,
+          "resolved_target": "docProps/core.xml"
+        },
+        {
+          "owner": "",
+          "id": "rId4",
+          "type": "http://schemas.openxmlformats.org/officeDocument/2006/relationships/extended-properties",
+          "target": "docProps/app.xml",
+          "target_mode": "",
+          "external": false,
+          "resolved_target": "docProps/app.xml"
+        },
+        {
+          "owner": "customXml/item1.xml",
+          "id": "rId1",
+          "type": "http://schemas.openxmlformats.org/officeDocument/2006/relationships/customXmlProps",
+          "target": "itemProps1.xml",
+          "target_mode": "",
+          "external": false,
+          "resolved_target": "customXml/itemProps1.xml"
+        },
+        {
+          "owner": "word/document.xml",
+          "id": "rId1",
+          "type": "http://schemas.openxmlformats.org/officeDocument/2006/relationships/customXml",
+          "target": "../customXml/item1.xml",
+          "target_mode": "",
+          "external": false,
+          "resolved_target": "customXml/item1.xml"
+        },
+        {
+          "owner": "word/document.xml",
+          "id": "rId2",
+          "type": "http://schemas.openxmlformats.org/officeDocument/2006/relationships/numbering",
+          "target": "numbering.xml",
+          "target_mode": "",
+          "external": false,
+          "resolved_target": "word/numbering.xml"
+        },
+        {
+          "owner": "word/document.xml",
+          "id": "rId3",
+          "type": "http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles",
+          "target": "styles.xml",
+          "target_mode": "",
+          "external": false,
+          "resolved_target": "word/styles.xml"
+        },
+        {
+          "owner": "word/document.xml",
+          "id": "rId4",
+          "type": "http://schemas.microsoft.com/office/2007/relationships/stylesWithEffects",
+          "target": "stylesWithEffects.xml",
+          "target_mode": "",
+          "external": false,
+          "resolved_target": "word/stylesWithEffects.xml"
+        },
+        {
+          "owner": "word/document.xml",
+          "id": "rId5",
+          "type": "http://schemas.openxmlformats.org/officeDocument/2006/relationships/settings",
+          "target": "settings.xml",
+          "target_mode": "",
+          "external": false,
+          "resolved_target": "word/settings.xml"
+        },
+        {
+          "owner": "word/document.xml",
+          "id": "rId6",
+          "type": "http://schemas.openxmlformats.org/officeDocument/2006/relationships/webSettings",
+          "target": "webSettings.xml",
+          "target_mode": "",
+          "external": false,
+          "resolved_target": "word/webSettings.xml"
+        },
+        {
+          "owner": "word/document.xml",
+          "id": "rId7",
+          "type": "http://schemas.openxmlformats.org/officeDocument/2006/relationships/fontTable",
+          "target": "fontTable.xml",
+          "target_mode": "",
+          "external": false,
+          "resolved_target": "word/fontTable.xml"
+        },
+        {
+          "owner": "word/document.xml",
+          "id": "rId8",
+          "type": "http://schemas.openxmlformats.org/officeDocument/2006/relationships/theme",
+          "target": "theme/theme1.xml",
+          "target_mode": "",
+          "external": false,
+          "resolved_target": "word/theme/theme1.xml"
+        }
+      ],
+      "xml_probes": [
+        {
+          "part": "word/document.xml",
+          "needle": "<w:color ",
+          "count": 61
+        },
+        {
+          "part": "word/document.xml",
+          "needle": "<w:ins",
+          "count": 14
+        },
+        {
+          "part": "word/document.xml",
+          "needle": "<w:p",
+          "count": 113
+        },
+        {
+          "part": "word/document.xml",
+          "needle": "<w:r>",
+          "count": 65
+        },
+        {
+          "part": "word/document.xml",
+          "needle": "<w:sectPr",
+          "count": 1
+        },
+        {
+          "part": "word/document.xml",
+          "needle": "<w:sz ",
+          "count": 65
+        },
+        {
+          "part": "word/document.xml",
+          "needle": "<w:t ",
+          "count": 19
+        },
+        {
+          "part": "word/document.xml",
+          "needle": "<w:t>",
+          "count": 40
+        },
+        {
+          "part": "word/document.xml",
+          "needle": "<w:tbl",
+          "count": 56
+        },
+        {
+          "part": "word/document.xml",
+          "needle": "<w:tc",
+          "count": 130
+        },
+        {
+          "part": "word/document.xml",
+          "needle": "<w:tr",
+          "count": 25
+        },
+        {
+          "part": "word/fontTable.xml",
+          "needle": "<w:p",
+          "count": 16
+        },
+        {
+          "part": "word/numbering.xml",
+          "needle": "<w:p",
+          "count": 15
+        },
+        {
+          "part": "word/settings.xml",
+          "needle": "<w:p",
+          "count": 1
+        },
+        {
+          "part": "word/styles.xml",
+          "needle": "<w:color ",
+          "count": 268
+        },
+        {
+          "part": "word/styles.xml",
+          "needle": "<w:ins",
+          "count": 702
+        },
+        {
+          "part": "word/styles.xml",
+          "needle": "<w:numPr",
+          "count": 7
+        },
+        {
+          "part": "word/styles.xml",
+          "needle": "<w:p",
+          "count": 208
+        },
+        {
+          "part": "word/styles.xml",
+          "needle": "<w:sz ",
+          "count": 26
+        },
+        {
+          "part": "word/styles.xml",
+          "needle": "<w:tbl",
+          "count": 1776
+        },
+        {
+          "part": "word/styles.xml",
+          "needle": "<w:tc",
+          "count": 1001
+        },
+        {
+          "part": "word/stylesWithEffects.xml",
+          "needle": "<w:color ",
+          "count": 267
+        },
+        {
+          "part": "word/stylesWithEffects.xml",
+          "needle": "<w:ins",
+          "count": 702
+        },
+        {
+          "part": "word/stylesWithEffects.xml",
+          "needle": "<w:numPr",
+          "count": 7
+        },
+        {
+          "part": "word/stylesWithEffects.xml",
+          "needle": "<w:p",
+          "count": 205
+        },
+        {
+          "part": "word/stylesWithEffects.xml",
+          "needle": "<w:sz ",
+          "count": 25
+        },
+        {
+          "part": "word/stylesWithEffects.xml",
+          "needle": "<w:tbl",
+          "count": 1776
+        },
+        {
+          "part": "word/stylesWithEffects.xml",
+          "needle": "<w:tc",
+          "count": 1001
+        }
+      ],
+      "text_probes": [
+        {
+          "part": "word/document.xml",
+          "contains": "ALEX RIVERA"
+        },
+        {
+          "part": "word/document.xml",
+          "contains": "AI SYSTEMS ARCHITECT"
+        },
+        {
+          "part": "word/document.xml",
+          "contains": "/"
+        }
+      ]
+    },
+    {
+      "name": "FIN-204_Fee_review.docx",
+      "format": "docx",
+      "path": "bottest/tests/fixtures/office-fidelity/FIN-204_Fee_review.docx",
+      "bytes": 38996,
+      "sha256": "9c3fe74a88f3e699e087ff08958c0099f7eee7b232e41a972d9f9052694190fa",
+      "part_count": 19,
+      "part_paths": [
+        "[Content_Types].xml",
+        "_rels/.rels",
+        "customXml/_rels/item1.xml.rels",
+        "customXml/item1.xml",
+        "customXml/itemProps1.xml",
+        "docProps/app.xml",
+        "docProps/core.xml",
+        "docProps/thumbnail.jpeg",
+        "word/_rels/document.xml.rels",
+        "word/document.xml",
+        "word/fontTable.xml",
+        "word/footer1.xml",
+        "word/header1.xml",
+        "word/numbering.xml",
+        "word/settings.xml",
+        "word/styles.xml",
+        "word/stylesWithEffects.xml",
+        "word/theme/theme1.xml",
+        "word/webSettings.xml"
+      ],
+      "content_types": {
+        "defaults": [
+          {
+            "extension": "jpeg",
+            "content_type": "image/jpeg"
+          },
+          {
+            "extension": "rels",
+            "content_type": "application/vnd.openxmlformats-package.relationships+xml"
+          },
+          {
+            "extension": "xml",
+            "content_type": "application/xml"
+          }
+        ],
+        "overrides": [
+          {
+            "part_name": "/customXml/itemProps1.xml",
+            "content_type": "application/vnd.openxmlformats-officedocument.customXmlProperties+xml"
+          },
+          {
+            "part_name": "/docProps/app.xml",
+            "content_type": "application/vnd.openxmlformats-officedocument.extended-properties+xml"
+          },
+          {
+            "part_name": "/docProps/core.xml",
+            "content_type": "application/vnd.openxmlformats-package.core-properties+xml"
+          },
+          {
+            "part_name": "/word/document.xml",
+            "content_type": "application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"
+          },
+          {
+            "part_name": "/word/fontTable.xml",
+            "content_type": "application/vnd.openxmlformats-officedocument.wordprocessingml.fontTable+xml"
+          },
+          {
+            "part_name": "/word/footer1.xml",
+            "content_type": "application/vnd.openxmlformats-officedocument.wordprocessingml.footer+xml"
+          },
+          {
+            "part_name": "/word/header1.xml",
+            "content_type": "application/vnd.openxmlformats-officedocument.wordprocessingml.header+xml"
+          },
+          {
+            "part_name": "/word/numbering.xml",
+            "content_type": "application/vnd.openxmlformats-officedocument.wordprocessingml.numbering+xml"
+          },
+          {
+            "part_name": "/word/settings.xml",
+            "content_type": "application/vnd.openxmlformats-officedocument.wordprocessingml.settings+xml"
+          },
+          {
+            "part_name": "/word/styles.xml",
+            "content_type": "application/vnd.openxmlformats-officedocument.wordprocessingml.styles+xml"
+          },
+          {
+            "part_name": "/word/stylesWithEffects.xml",
+            "content_type": "application/vnd.ms-word.stylesWithEffects+xml"
+          },
+          {
+            "part_name": "/word/theme/theme1.xml",
+            "content_type": "application/vnd.openxmlformats-officedocument.theme+xml"
+          },
+          {
+            "part_name": "/word/webSettings.xml",
+            "content_type": "application/vnd.openxmlformats-officedocument.wordprocessingml.webSettings+xml"
+          }
+        ]
+      },
+      "relationship_edges": [
+        {
+          "owner": "",
+          "id": "rId1",
+          "type": "http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument",
+          "target": "word/document.xml",
+          "target_mode": "",
+          "external": false,
+          "resolved_target": "word/document.xml"
+        },
+        {
+          "owner": "",
+          "id": "rId2",
+          "type": "http://schemas.openxmlformats.org/package/2006/relationships/metadata/thumbnail",
+          "target": "docProps/thumbnail.jpeg",
+          "target_mode": "",
+          "external": false,
+          "resolved_target": "docProps/thumbnail.jpeg"
+        },
+        {
+          "owner": "",
+          "id": "rId3",
+          "type": "http://schemas.openxmlformats.org/package/2006/relationships/metadata/core-properties",
+          "target": "docProps/core.xml",
+          "target_mode": "",
+          "external": false,
+          "resolved_target": "docProps/core.xml"
+        },
+        {
+          "owner": "",
+          "id": "rId4",
+          "type": "http://schemas.openxmlformats.org/officeDocument/2006/relationships/extended-properties",
+          "target": "docProps/app.xml",
+          "target_mode": "",
+          "external": false,
+          "resolved_target": "docProps/app.xml"
+        },
+        {
+          "owner": "customXml/item1.xml",
+          "id": "rId1",
+          "type": "http://schemas.openxmlformats.org/officeDocument/2006/relationships/customXmlProps",
+          "target": "itemProps1.xml",
+          "target_mode": "",
+          "external": false,
+          "resolved_target": "customXml/itemProps1.xml"
+        },
+        {
+          "owner": "word/document.xml",
+          "id": "rId1",
+          "type": "http://schemas.openxmlformats.org/officeDocument/2006/relationships/customXml",
+          "target": "../customXml/item1.xml",
+          "target_mode": "",
+          "external": false,
+          "resolved_target": "customXml/item1.xml"
+        },
+        {
+          "owner": "word/document.xml",
+          "id": "rId10",
+          "type": "http://schemas.openxmlformats.org/officeDocument/2006/relationships/footer",
+          "target": "footer1.xml",
+          "target_mode": "",
+          "external": false,
+          "resolved_target": "word/footer1.xml"
+        },
+        {
+          "owner": "word/document.xml",
+          "id": "rId2",
+          "type": "http://schemas.openxmlformats.org/officeDocument/2006/relationships/numbering",
+          "target": "numbering.xml",
+          "target_mode": "",
+          "external": false,
+          "resolved_target": "word/numbering.xml"
+        },
+        {
+          "owner": "word/document.xml",
+          "id": "rId3",
+          "type": "http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles",
+          "target": "styles.xml",
+          "target_mode": "",
+          "external": false,
+          "resolved_target": "word/styles.xml"
+        },
+        {
+          "owner": "word/document.xml",
+          "id": "rId4",
+          "type": "http://schemas.microsoft.com/office/2007/relationships/stylesWithEffects",
+          "target": "stylesWithEffects.xml",
+          "target_mode": "",
+          "external": false,
+          "resolved_target": "word/stylesWithEffects.xml"
+        },
+        {
+          "owner": "word/document.xml",
+          "id": "rId5",
+          "type": "http://schemas.openxmlformats.org/officeDocument/2006/relationships/settings",
+          "target": "settings.xml",
+          "target_mode": "",
+          "external": false,
+          "resolved_target": "word/settings.xml"
+        },
+        {
+          "owner": "word/document.xml",
+          "id": "rId6",
+          "type": "http://schemas.openxmlformats.org/officeDocument/2006/relationships/webSettings",
+          "target": "webSettings.xml",
+          "target_mode": "",
+          "external": false,
+          "resolved_target": "word/webSettings.xml"
+        },
+        {
+          "owner": "word/document.xml",
+          "id": "rId7",
+          "type": "http://schemas.openxmlformats.org/officeDocument/2006/relationships/fontTable",
+          "target": "fontTable.xml",
+          "target_mode": "",
+          "external": false,
+          "resolved_target": "word/fontTable.xml"
+        },
+        {
+          "owner": "word/document.xml",
+          "id": "rId8",
+          "type": "http://schemas.openxmlformats.org/officeDocument/2006/relationships/theme",
+          "target": "theme/theme1.xml",
+          "target_mode": "",
+          "external": false,
+          "resolved_target": "word/theme/theme1.xml"
+        },
+        {
+          "owner": "word/document.xml",
+          "id": "rId9",
+          "type": "http://schemas.openxmlformats.org/officeDocument/2006/relationships/header",
+          "target": "header1.xml",
+          "target_mode": "",
+          "external": false,
+          "resolved_target": "word/header1.xml"
+        }
+      ],
+      "xml_probes": [
+        {
+          "part": "word/document.xml",
+          "needle": "<w:color ",
+          "count": 30
+        },
+        {
+          "part": "word/document.xml",
+          "needle": "<w:footerReference",
+          "count": 1
+        },
+        {
+          "part": "word/document.xml",
+          "needle": "<w:headerReference",
+          "count": 1
+        },
+        {
+          "part": "word/document.xml",
+          "needle": "<w:p",
+          "count": 58
+        },
+        {
+          "part": "word/document.xml",
+          "needle": "<w:r>",
+          "count": 30
+        },
+        {
+          "part": "word/document.xml",
+          "needle": "<w:sectPr",
+          "count": 1
+        },
+        {
+          "part": "word/document.xml",
+          "needle": "<w:sz ",
+          "count": 30
+        },
+        {
+          "part": "word/document.xml",
+          "needle": "<w:t ",
+          "count": 4
+        },
+        {
+          "part": "word/document.xml",
+          "needle": "<w:t>",
+          "count": 26
+        },
+        {
+          "part": "word/document.xml",
+          "needle": "<w:tbl",
+          "count": 6
+        },
+        {
+          "part": "word/document.xml",
+          "needle": "<w:tc",
+          "count": 45
+        },
+        {
+          "part": "word/document.xml",
+          "needle": "<w:tr",
+          "count": 5
+        },
+        {
+          "part": "word/fontTable.xml",
+          "needle": "<w:p",
+          "count": 16
+        },
+        {
+          "part": "word/footer1.xml",
+          "needle": "<w:color ",
+          "count": 1
+        },
+        {
+          "part": "word/footer1.xml",
+          "needle": "<w:p",
+          "count": 3
+        },
+        {
+          "part": "word/footer1.xml",
+          "needle": "<w:r>",
+          "count": 1
+        },
+        {
+          "part": "word/footer1.xml",
+          "needle": "<w:sz ",
+          "count": 1
+        },
+        {
+          "part": "word/footer1.xml",
+          "needle": "<w:t>",
+          "count": 1
+        },
+        {
+          "part": "word/header1.xml",
+          "needle": "<w:color ",
+          "count": 1
+        },
+        {
+          "part": "word/header1.xml",
+          "needle": "<w:p",
+          "count": 3
+        },
+        {
+          "part": "word/header1.xml",
+          "needle": "<w:r>",
+          "count": 1
+        },
+        {
+          "part": "word/header1.xml",
+          "needle": "<w:sz ",
+          "count": 1
+        },
+        {
+          "part": "word/header1.xml",
+          "needle": "<w:t>",
+          "count": 1
+        },
+        {
+          "part": "word/numbering.xml",
+          "needle": "<w:p",
+          "count": 15
+        },
+        {
+          "part": "word/settings.xml",
+          "needle": "<w:p",
+          "count": 1
+        },
+        {
+          "part": "word/styles.xml",
+          "needle": "<w:color ",
+          "count": 268
+        },
+        {
+          "part": "word/styles.xml",
+          "needle": "<w:ins",
+          "count": 702
+        },
+        {
+          "part": "word/styles.xml",
+          "needle": "<w:numPr",
+          "count": 7
+        },
+        {
+          "part": "word/styles.xml",
+          "needle": "<w:p",
+          "count": 207
+        },
+        {
+          "part": "word/styles.xml",
+          "needle": "<w:sz ",
+          "count": 25
+        },
+        {
+          "part": "word/styles.xml",
+          "needle": "<w:tbl",
+          "count": 1776
+        },
+        {
+          "part": "word/styles.xml",
+          "needle": "<w:tc",
+          "count": 1001
+        },
+        {
+          "part": "word/stylesWithEffects.xml",
+          "needle": "<w:color ",
+          "count": 267
+        },
+        {
+          "part": "word/stylesWithEffects.xml",
+          "needle": "<w:ins",
+          "count": 702
+        },
+        {
+          "part": "word/stylesWithEffects.xml",
+          "needle": "<w:numPr",
+          "count": 7
+        },
+        {
+          "part": "word/stylesWithEffects.xml",
+          "needle": "<w:p",
+          "count": 205
+        },
+        {
+          "part": "word/stylesWithEffects.xml",
+          "needle": "<w:sz ",
+          "count": 25
+        },
+        {
+          "part": "word/stylesWithEffects.xml",
+          "needle": "<w:tbl",
+          "count": 1776
+        },
+        {
+          "part": "word/stylesWithEffects.xml",
+          "needle": "<w:tc",
+          "count": 1001
+        }
+      ],
+      "text_probes": [
+        {
+          "part": "word/document.xml",
+          "contains": "Fee review"
+        },
+        {
+          "part": "word/document.xml",
+          "contains": "Decision by 4 pm"
+        },
+        {
+          "part": "word/document.xml",
+          "contains": "Team schedule"
+        }
+      ]
+    },
+    {
+      "name": "Painel_Financeiro_Completo.xlsx",
+      "format": "xlsx",
+      "path": "bottest/tests/fixtures/office-fidelity/Painel_Financeiro_Completo.xlsx",
+      "bytes": 54128,
+      "sha256": "39e3e650a0fd430cb76424c947acb028344a2d0d402df499d548923b6192a33b",
+      "part_count": 22,
+      "part_paths": [
+        "[Content_Types].xml",
+        "_rels/.rels",
+        "docProps/app.xml",
+        "docProps/core.xml",
+        "xl/_rels/workbook.xml.rels",
+        "xl/charts/chart1.xml",
+        "xl/charts/chart2.xml",
+        "xl/charts/chart3.xml",
+        "xl/charts/chart4.xml",
+        "xl/drawings/_rels/drawing1.xml.rels",
+        "xl/drawings/drawing1.xml",
+        "xl/styles.xml",
+        "xl/theme/theme1.xml",
+        "xl/workbook.xml",
+        "xl/worksheets/_rels/sheet1.xml.rels",
+        "xl/worksheets/sheet1.xml",
+        "xl/worksheets/sheet2.xml",
+        "xl/worksheets/sheet3.xml",
+        "xl/worksheets/sheet4.xml",
+        "xl/worksheets/sheet5.xml",
+        "xl/worksheets/sheet6.xml",
+        "xl/worksheets/sheet7.xml"
+      ],
+      "content_types": {
+        "defaults": [
+          {
+            "extension": "rels",
+            "content_type": "application/vnd.openxmlformats-package.relationships+xml"
+          },
+          {
+            "extension": "xml",
+            "content_type": "application/xml"
+          }
+        ],
+        "overrides": [
+          {
+            "part_name": "/docProps/app.xml",
+            "content_type": "application/vnd.openxmlformats-officedocument.extended-properties+xml"
+          },
+          {
+            "part_name": "/docProps/core.xml",
+            "content_type": "application/vnd.openxmlformats-package.core-properties+xml"
+          },
+          {
+            "part_name": "/xl/charts/chart1.xml",
+            "content_type": "application/vnd.openxmlformats-officedocument.drawingml.chart+xml"
+          },
+          {
+            "part_name": "/xl/charts/chart2.xml",
+            "content_type": "application/vnd.openxmlformats-officedocument.drawingml.chart+xml"
+          },
+          {
+            "part_name": "/xl/charts/chart3.xml",
+            "content_type": "application/vnd.openxmlformats-officedocument.drawingml.chart+xml"
+          },
+          {
+            "part_name": "/xl/charts/chart4.xml",
+            "content_type": "application/vnd.openxmlformats-officedocument.drawingml.chart+xml"
+          },
+          {
+            "part_name": "/xl/drawings/drawing1.xml",
+            "content_type": "application/vnd.openxmlformats-officedocument.drawing+xml"
+          },
+          {
+            "part_name": "/xl/styles.xml",
+            "content_type": "application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"
+          },
+          {
+            "part_name": "/xl/theme/theme1.xml",
+            "content_type": "application/vnd.openxmlformats-officedocument.theme+xml"
+          },
+          {
+            "part_name": "/xl/workbook.xml",
+            "content_type": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"
+          },
+          {
+            "part_name": "/xl/worksheets/sheet1.xml",
+            "content_type": "application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"
+          },
+          {
+            "part_name": "/xl/worksheets/sheet2.xml",
+            "content_type": "application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"
+          },
+          {
+            "part_name": "/xl/worksheets/sheet3.xml",
+            "content_type": "application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"
+          },
+          {
+            "part_name": "/xl/worksheets/sheet4.xml",
+            "content_type": "application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"
+          },
+          {
+            "part_name": "/xl/worksheets/sheet5.xml",
+            "content_type": "application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"
+          },
+          {
+            "part_name": "/xl/worksheets/sheet6.xml",
+            "content_type": "application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"
+          },
+          {
+            "part_name": "/xl/worksheets/sheet7.xml",
+            "content_type": "application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"
+          }
+        ]
+      },
+      "relationship_edges": [
+        {
+          "owner": "",
+          "id": "rId1",
+          "type": "http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument",
+          "target": "xl/workbook.xml",
+          "target_mode": "",
+          "external": false,
+          "resolved_target": "xl/workbook.xml"
+        },
+        {
+          "owner": "",
+          "id": "rId2",
+          "type": "http://schemas.openxmlformats.org/package/2006/relationships/metadata/core-properties",
+          "target": "docProps/core.xml",
+          "target_mode": "",
+          "external": false,
+          "resolved_target": "docProps/core.xml"
+        },
+        {
+          "owner": "",
+          "id": "rId3",
+          "type": "http://schemas.openxmlformats.org/officeDocument/2006/relationships/extended-properties",
+          "target": "docProps/app.xml",
+          "target_mode": "",
+          "external": false,
+          "resolved_target": "docProps/app.xml"
+        },
+        {
+          "owner": "xl/drawings/drawing1.xml",
+          "id": "rId1",
+          "type": "http://schemas.openxmlformats.org/officeDocument/2006/relationships/chart",
+          "target": "/xl/charts/chart1.xml",
+          "target_mode": "",
+          "external": false,
+          "resolved_target": "xl/charts/chart1.xml"
+        },
+        {
+          "owner": "xl/drawings/drawing1.xml",
+          "id": "rId2",
+          "type": "http://schemas.openxmlformats.org/officeDocument/2006/relationships/chart",
+          "target": "/xl/charts/chart2.xml",
+          "target_mode": "",
+          "external": false,
+          "resolved_target": "xl/charts/chart2.xml"
+        },
+        {
+          "owner": "xl/drawings/drawing1.xml",
+          "id": "rId3",
+          "type": "http://schemas.openxmlformats.org/officeDocument/2006/relationships/chart",
+          "target": "/xl/charts/chart3.xml",
+          "target_mode": "",
+          "external": false,
+          "resolved_target": "xl/charts/chart3.xml"
+        },
+        {
+          "owner": "xl/drawings/drawing1.xml",
+          "id": "rId4",
+          "type": "http://schemas.openxmlformats.org/officeDocument/2006/relationships/chart",
+          "target": "/xl/charts/chart4.xml",
+          "target_mode": "",
+          "external": false,
+          "resolved_target": "xl/charts/chart4.xml"
+        },
+        {
+          "owner": "xl/workbook.xml",
+          "id": "rId1",
+          "type": "http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet",
+          "target": "/xl/worksheets/sheet1.xml",
+          "target_mode": "",
+          "external": false,
+          "resolved_target": "xl/worksheets/sheet1.xml"
+        },
+        {
+          "owner": "xl/workbook.xml",
+          "id": "rId2",
+          "type": "http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet",
+          "target": "/xl/worksheets/sheet2.xml",
+          "target_mode": "",
+          "external": false,
+          "resolved_target": "xl/worksheets/sheet2.xml"
+        },
+        {
+          "owner": "xl/workbook.xml",
+          "id": "rId3",
+          "type": "http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet",
+          "target": "/xl/worksheets/sheet3.xml",
+          "target_mode": "",
+          "external": false,
+          "resolved_target": "xl/worksheets/sheet3.xml"
+        },
+        {
+          "owner": "xl/workbook.xml",
+          "id": "rId4",
+          "type": "http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet",
+          "target": "/xl/worksheets/sheet4.xml",
+          "target_mode": "",
+          "external": false,
+          "resolved_target": "xl/worksheets/sheet4.xml"
+        },
+        {
+          "owner": "xl/workbook.xml",
+          "id": "rId5",
+          "type": "http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet",
+          "target": "/xl/worksheets/sheet5.xml",
+          "target_mode": "",
+          "external": false,
+          "resolved_target": "xl/worksheets/sheet5.xml"
+        },
+        {
+          "owner": "xl/workbook.xml",
+          "id": "rId6",
+          "type": "http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet",
+          "target": "/xl/worksheets/sheet6.xml",
+          "target_mode": "",
+          "external": false,
+          "resolved_target": "xl/worksheets/sheet6.xml"
+        },
+        {
+          "owner": "xl/workbook.xml",
+          "id": "rId7",
+          "type": "http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet",
+          "target": "/xl/worksheets/sheet7.xml",
+          "target_mode": "",
+          "external": false,
+          "resolved_target": "xl/worksheets/sheet7.xml"
+        },
+        {
+          "owner": "xl/workbook.xml",
+          "id": "rId8",
+          "type": "http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles",
+          "target": "styles.xml",
+          "target_mode": "",
+          "external": false,
+          "resolved_target": "xl/styles.xml"
+        },
+        {
+          "owner": "xl/workbook.xml",
+          "id": "rId9",
+          "type": "http://schemas.openxmlformats.org/officeDocument/2006/relationships/theme",
+          "target": "theme/theme1.xml",
+          "target_mode": "",
+          "external": false,
+          "resolved_target": "xl/theme/theme1.xml"
+        },
+        {
+          "owner": "xl/worksheets/sheet1.xml",
+          "id": "rId1",
+          "type": "http://schemas.openxmlformats.org/officeDocument/2006/relationships/drawing",
+          "target": "/xl/drawings/drawing1.xml",
+          "target_mode": "",
+          "external": false,
+          "resolved_target": "xl/drawings/drawing1.xml"
+        }
+      ],
+      "xml_probes": [
+        {
+          "part": "xl/charts/chart1.xml",
+          "needle": "<chartSpace",
+          "count": 1
+        },
+        {
+          "part": "xl/charts/chart1.xml",
+          "needle": "<f>",
+          "count": 6
+        },
+        {
+          "part": "xl/charts/chart1.xml",
+          "needle": "<numFmt ",
+          "count": 1
+        },
+        {
+          "part": "xl/charts/chart2.xml",
+          "needle": "<chartSpace",
+          "count": 1
+        },
+        {
+          "part": "xl/charts/chart2.xml",
+          "needle": "<f>",
+          "count": 3
+        },
+        {
+          "part": "xl/charts/chart2.xml",
+          "needle": "<numFmt ",
+          "count": 1
+        },
+        {
+          "part": "xl/charts/chart3.xml",
+          "needle": "<chartSpace",
+          "count": 1
+        },
+        {
+          "part": "xl/charts/chart3.xml",
+          "needle": "<f>",
+          "count": 2
+        },
+        {
+          "part": "xl/charts/chart4.xml",
+          "needle": "<chartSpace",
+          "count": 1
+        },
+        {
+          "part": "xl/charts/chart4.xml",
+          "needle": "<f>",
+          "count": 6
+        },
+        {
+          "part": "xl/charts/chart4.xml",
+          "needle": "<numFmt ",
+          "count": 1
+        },
+        {
+          "part": "xl/styles.xml",
+          "needle": "<numFmt ",
+          "count": 5
+        },
+        {
+          "part": "xl/workbook.xml",
+          "needle": "<definedName",
+          "count": 2
+        },
+        {
+          "part": "xl/workbook.xml",
+          "needle": "<sheet ",
+          "count": 7
+        },
+        {
+          "part": "xl/worksheets/sheet1.xml",
+          "needle": "<c ",
+          "count": 150
+        },
+        {
+          "part": "xl/worksheets/sheet1.xml",
+          "needle": "<drawing ",
+          "count": 1
+        },
+        {
+          "part": "xl/worksheets/sheet1.xml",
+          "needle": "<f>",
+          "count": 15
+        },
+        {
+          "part": "xl/worksheets/sheet1.xml",
+          "needle": "<is>",
+          "count": 25
+        },
+        {
+          "part": "xl/worksheets/sheet1.xml",
+          "needle": "<mergeCell ",
+          "count": 38
+        },
+        {
+          "part": "xl/worksheets/sheet1.xml",
+          "needle": "<row ",
+          "count": 18
+        },
+        {
+          "part": "xl/worksheets/sheet1.xml",
+          "needle": "<t>",
+          "count": 23
+        },
+        {
+          "part": "xl/worksheets/sheet1.xml",
+          "needle": "<v>",
+          "count": 17
+        },
+        {
+          "part": "xl/worksheets/sheet2.xml",
+          "needle": "<c ",
+          "count": 5941
+        },
+        {
+          "part": "xl/worksheets/sheet2.xml",
+          "needle": "<conditionalFormatting",
+          "count": 1
+        },
+        {
+          "part": "xl/worksheets/sheet2.xml",
+          "needle": "<f>",
+          "count": 912
+        },
+        {
+          "part": "xl/worksheets/sheet2.xml",
+          "needle": "<is>",
+          "count": 2293
+        },
+        {
+          "part": "xl/worksheets/sheet2.xml",
+          "needle": "<pane ",
+          "count": 1
+        },
+        {
+          "part": "xl/worksheets/sheet2.xml",
+          "needle": "<row ",
+          "count": 457
+        },
+        {
+          "part": "xl/worksheets/sheet2.xml",
+          "needle": "<t>",
+          "count": 2293
+        },
+        {
+          "part": "xl/worksheets/sheet2.xml",
+          "needle": "<v>",
+          "count": 3648
+        },
+        {
+          "part": "xl/worksheets/sheet3.xml",
+          "needle": "<c ",
+          "count": 262
+        },
+        {
+          "part": "xl/worksheets/sheet3.xml",
+          "needle": "<conditionalFormatting",
+          "count": 3
+        },
+        {
+          "part": "xl/worksheets/sheet3.xml",
+          "needle": "<f>",
+          "count": 225
+        },
+        {
+          "part": "xl/worksheets/sheet3.xml",
+          "needle": "<is>",
+          "count": 37
+        },
+        {
+          "part": "xl/worksheets/sheet3.xml",
+          "needle": "<pane ",
+          "count": 1
+        },
+        {
+          "part": "xl/worksheets/sheet3.xml",
+          "needle": "<row ",
+          "count": 28
+        },
+        {
+          "part": "xl/worksheets/sheet3.xml",
+          "needle": "<t>",
+          "count": 37
+        },
+        {
+          "part": "xl/worksheets/sheet3.xml",
+          "needle": "<v>",
+          "count": 225
+        },
+        {
+          "part": "xl/worksheets/sheet4.xml",
+          "needle": "<c ",
+          "count": 202
+        },
+        {
+          "part": "xl/worksheets/sheet4.xml",
+          "needle": "<conditionalFormatting",
+          "count": 1
+        },
+        {
+          "part": "xl/worksheets/sheet4.xml",
+          "needle": "<f>",
+          "count": 142
+        },
+        {
+          "part": "xl/worksheets/sheet4.xml",
+          "needle": "<is>",
+          "count": 40
+        },
+        {
+          "part": "xl/worksheets/sheet4.xml",
+          "needle": "<pane ",
+          "count": 1
+        },
+        {
+          "part": "xl/worksheets/sheet4.xml",
+          "needle": "<row ",
+          "count": 19
+        },
+        {
+          "part": "xl/worksheets/sheet4.xml",
+          "needle": "<t>",
+          "count": 40
+        },
+        {
+          "part": "xl/worksheets/sheet4.xml",
+          "needle": "<v>",
+          "count": 142
+        },
+        {
+          "part": "xl/worksheets/sheet5.xml",
+          "needle": "<c ",
+          "count": 66
+        },
+        {
+          "part": "xl/worksheets/sheet5.xml",
+          "needle": "<conditionalFormatting",
+          "count": 1
+        },
+        {
+          "part": "xl/worksheets/sheet5.xml",
+          "needle": "<f>",
+          "count": 48
+        },
+        {
+          "part": "xl/worksheets/sheet5.xml",
+          "needle": "<is>",
+          "count": 17
+        },
+        {
+          "part": "xl/worksheets/sheet5.xml",
+          "needle": "<pane ",
+          "count": 1
+        },
+        {
+          "part": "xl/worksheets/sheet5.xml",
+          "needle": "<row ",
+          "count": 10
+        },
+        {
+          "part": "xl/worksheets/sheet5.xml",
+          "needle": "<t>",
+          "count": 17
+        },
+        {
+          "part": "xl/worksheets/sheet5.xml",
+          "needle": "<v>",
+          "count": 48
+        },
+        {
+          "part": "xl/worksheets/sheet6.xml",
+          "needle": "<c ",
+          "count": 135
+        },
+        {
+          "part": "xl/worksheets/sheet6.xml",
+          "needle": "<f>",
+          "count": 94
+        },
+        {
+          "part": "xl/worksheets/sheet6.xml",
+          "needle": "<is>",
+          "count": 27
+        },
+        {
+          "part": "xl/worksheets/sheet6.xml",
+          "needle": "<pane ",
+          "count": 1
+        },
+        {
+          "part": "xl/worksheets/sheet6.xml",
+          "needle": "<row ",
+          "count": 21
+        },
+        {
+          "part": "xl/worksheets/sheet6.xml",
+          "needle": "<t>",
+          "count": 27
+        },
+        {
+          "part": "xl/worksheets/sheet6.xml",
+          "needle": "<v>",
+          "count": 94
+        },
+        {
+          "part": "xl/worksheets/sheet7.xml",
+          "needle": "<c ",
+          "count": 17
+        },
+        {
+          "part": "xl/worksheets/sheet7.xml",
+          "needle": "<is>",
+          "count": 17
+        },
+        {
+          "part": "xl/worksheets/sheet7.xml",
+          "needle": "<row ",
+          "count": 9
+        },
+        {
+          "part": "xl/worksheets/sheet7.xml",
+          "needle": "<t>",
+          "count": 17
+        }
+      ],
+      "text_probes": [
+        {
+          "part": "xl/workbook.xml",
+          "contains": "name=\"Dashboard\""
+        },
+        {
+          "part": "xl/workbook.xml",
+          "contains": "name=\"Dados\""
+        },
+        {
+          "part": "xl/workbook.xml",
+          "contains": "name=\"Pivot Mensal\""
+        }
+      ]
+    },
+    {
+      "name": "Rice_and_Beans_Nutrition.pptx",
+      "format": "pptx",
+      "path": "bottest/tests/fixtures/office-fidelity/Rice_and_Beans_Nutrition.pptx",
+      "bytes": 3149431,
+      "sha256": "c93cbd2f6e7d9bb98350ba26c9af23a1674f33908316f33d0cff1c25ae4eeeb0",
+      "part_count": 68,
+      "part_paths": [
+        "[Content_Types].xml",
+        "_rels/.rels",
+        "docProps/app.xml",
+        "docProps/core.xml",
+        "docProps/thumbnail.jpeg",
+        "ppt/_rels/presentation.xml.rels",
+        "ppt/media/image1.jpg",
+        "ppt/media/image10.jpg",
+        "ppt/media/image2.jpg",
+        "ppt/media/image3.png",
+        "ppt/media/image4.png",
+        "ppt/media/image5.jpg",
+        "ppt/media/image6.jpg",
+        "ppt/media/image7.jpg",
+        "ppt/media/image8.jpg",
+        "ppt/media/image9.jpg",
+        "ppt/presProps.xml",
+        "ppt/presentation.xml",
+        "ppt/printerSettings/printerSettings1.bin",
+        "ppt/slideLayouts/_rels/slideLayout1.xml.rels",
+        "ppt/slideLayouts/_rels/slideLayout10.xml.rels",
+        "ppt/slideLayouts/_rels/slideLayout11.xml.rels",
+        "ppt/slideLayouts/_rels/slideLayout2.xml.rels",
+        "ppt/slideLayouts/_rels/slideLayout3.xml.rels",
+        "ppt/slideLayouts/_rels/slideLayout4.xml.rels",
+        "ppt/slideLayouts/_rels/slideLayout5.xml.rels",
+        "ppt/slideLayouts/_rels/slideLayout6.xml.rels",
+        "ppt/slideLayouts/_rels/slideLayout7.xml.rels",
+        "ppt/slideLayouts/_rels/slideLayout8.xml.rels",
+        "ppt/slideLayouts/_rels/slideLayout9.xml.rels",
+        "ppt/slideLayouts/slideLayout1.xml",
+        "ppt/slideLayouts/slideLayout10.xml",
+        "ppt/slideLayouts/slideLayout11.xml",
+        "ppt/slideLayouts/slideLayout2.xml",
+        "ppt/slideLayouts/slideLayout3.xml",
+        "ppt/slideLayouts/slideLayout4.xml",
+        "ppt/slideLayouts/slideLayout5.xml",
+        "ppt/slideLayouts/slideLayout6.xml",
+        "ppt/slideLayouts/slideLayout7.xml",
+        "ppt/slideLayouts/slideLayout8.xml",
+        "ppt/slideLayouts/slideLayout9.xml",
+        "ppt/slideMasters/_rels/slideMaster1.xml.rels",
+        "ppt/slideMasters/slideMaster1.xml",
+        "ppt/slides/_rels/slide1.xml.rels",
+        "ppt/slides/_rels/slide10.xml.rels",
+        "ppt/slides/_rels/slide11.xml.rels",
+        "ppt/slides/_rels/slide2.xml.rels",
+        "ppt/slides/_rels/slide3.xml.rels",
+        "ppt/slides/_rels/slide4.xml.rels",
+        "ppt/slides/_rels/slide5.xml.rels",
+        "ppt/slides/_rels/slide6.xml.rels",
+        "ppt/slides/_rels/slide7.xml.rels",
+        "ppt/slides/_rels/slide8.xml.rels",
+        "ppt/slides/_rels/slide9.xml.rels",
+        "ppt/slides/slide1.xml",
+        "ppt/slides/slide10.xml",
+        "ppt/slides/slide11.xml",
+        "ppt/slides/slide2.xml",
+        "ppt/slides/slide3.xml",
+        "ppt/slides/slide4.xml",
+        "ppt/slides/slide5.xml",
+        "ppt/slides/slide6.xml",
+        "ppt/slides/slide7.xml",
+        "ppt/slides/slide8.xml",
+        "ppt/slides/slide9.xml",
+        "ppt/tableStyles.xml",
+        "ppt/theme/theme1.xml",
+        "ppt/viewProps.xml"
+      ],
+      "content_types": {
+        "defaults": [
+          {
+            "extension": "bin",
+            "content_type": "application/vnd.openxmlformats-officedocument.presentationml.printerSettings"
+          },
+          {
+            "extension": "jpeg",
+            "content_type": "image/jpeg"
+          },
+          {
+            "extension": "jpg",
+            "content_type": "image/jpeg"
+          },
+          {
+            "extension": "png",
+            "content_type": "image/png"
+          },
+          {
+            "extension": "rels",
+            "content_type": "application/vnd.openxmlformats-package.relationships+xml"
+          },
+          {
+            "extension": "xml",
+            "content_type": "application/xml"
+          }
+        ],
+        "overrides": [
+          {
+            "part_name": "/docProps/app.xml",
+            "content_type": "application/vnd.openxmlformats-officedocument.extended-properties+xml"
+          },
+          {
+            "part_name": "/docProps/core.xml",
+            "content_type": "application/vnd.openxmlformats-package.core-properties+xml"
+          },
+          {
+            "part_name": "/ppt/presProps.xml",
+            "content_type": "application/vnd.openxmlformats-officedocument.presentationml.presProps+xml"
+          },
+          {
+            "part_name": "/ppt/presentation.xml",
+            "content_type": "application/vnd.openxmlformats-officedocument.presentationml.presentation.main+xml"
+          },
+          {
+            "part_name": "/ppt/slideLayouts/slideLayout1.xml",
+            "content_type": "application/vnd.openxmlformats-officedocument.presentationml.slideLayout+xml"
+          },
+          {
+            "part_name": "/ppt/slideLayouts/slideLayout10.xml",
+            "content_type": "application/vnd.openxmlformats-officedocument.presentationml.slideLayout+xml"
+          },
+          {
+            "part_name": "/ppt/slideLayouts/slideLayout11.xml",
+            "content_type": "application/vnd.openxmlformats-officedocument.presentationml.slideLayout+xml"
+          },
+          {
+            "part_name": "/ppt/slideLayouts/slideLayout2.xml",
+            "content_type": "application/vnd.openxmlformats-officedocument.presentationml.slideLayout+xml"
+          },
+          {
+            "part_name": "/ppt/slideLayouts/slideLayout3.xml",
+            "content_type": "application/vnd.openxmlformats-officedocument.presentationml.slideLayout+xml"
+          },
+          {
+            "part_name": "/ppt/slideLayouts/slideLayout4.xml",
+            "content_type": "application/vnd.openxmlformats-officedocument.presentationml.slideLayout+xml"
+          },
+          {
+            "part_name": "/ppt/slideLayouts/slideLayout5.xml",
+            "content_type": "application/vnd.openxmlformats-officedocument.presentationml.slideLayout+xml"
+          },
+          {
+            "part_name": "/ppt/slideLayouts/slideLayout6.xml",
+            "content_type": "application/vnd.openxmlformats-officedocument.presentationml.slideLayout+xml"
+          },
+          {
+            "part_name": "/ppt/slideLayouts/slideLayout7.xml",
+            "content_type": "application/vnd.openxmlformats-officedocument.presentationml.slideLayout+xml"
+          },
+          {
+            "part_name": "/ppt/slideLayouts/slideLayout8.xml",
+            "content_type": "application/vnd.openxmlformats-officedocument.presentationml.slideLayout+xml"
+          },
+          {
+            "part_name": "/ppt/slideLayouts/slideLayout9.xml",
+            "content_type": "application/vnd.openxmlformats-officedocument.presentationml.slideLayout+xml"
+          },
+          {
+            "part_name": "/ppt/slideMasters/slideMaster1.xml",
+            "content_type": "application/vnd.openxmlformats-officedocument.presentationml.slideMaster+xml"
+          },
+          {
+            "part_name": "/ppt/slides/slide1.xml",
+            "content_type": "application/vnd.openxmlformats-officedocument.presentationml.slide+xml"
+          },
+          {
+            "part_name": "/ppt/slides/slide10.xml",
+            "content_type": "application/vnd.openxmlformats-officedocument.presentationml.slide+xml"
+          },
+          {
+            "part_name": "/ppt/slides/slide11.xml",
+            "content_type": "application/vnd.openxmlformats-officedocument.presentationml.slide+xml"
+          },
+          {
+            "part_name": "/ppt/slides/slide2.xml",
+            "content_type": "application/vnd.openxmlformats-officedocument.presentationml.slide+xml"
+          },
+          {
+            "part_name": "/ppt/slides/slide3.xml",
+            "content_type": "application/vnd.openxmlformats-officedocument.presentationml.slide+xml"
+          },
+          {
+            "part_name": "/ppt/slides/slide4.xml",
+            "content_type": "application/vnd.openxmlformats-officedocument.presentationml.slide+xml"
+          },
+          {
+            "part_name": "/ppt/slides/slide5.xml",
+            "content_type": "application/vnd.openxmlformats-officedocument.presentationml.slide+xml"
+          },
+          {
+            "part_name": "/ppt/slides/slide6.xml",
+            "content_type": "application/vnd.openxmlformats-officedocument.presentationml.slide+xml"
+          },
+          {
+            "part_name": "/ppt/slides/slide7.xml",
+            "content_type": "application/vnd.openxmlformats-officedocument.presentationml.slide+xml"
+          },
+          {
+            "part_name": "/ppt/slides/slide8.xml",
+            "content_type": "application/vnd.openxmlformats-officedocument.presentationml.slide+xml"
+          },
+          {
+            "part_name": "/ppt/slides/slide9.xml",
+            "content_type": "application/vnd.openxmlformats-officedocument.presentationml.slide+xml"
+          },
+          {
+            "part_name": "/ppt/tableStyles.xml",
+            "content_type": "application/vnd.openxmlformats-officedocument.presentationml.tableStyles+xml"
+          },
+          {
+            "part_name": "/ppt/theme/theme1.xml",
+            "content_type": "application/vnd.openxmlformats-officedocument.theme+xml"
+          },
+          {
+            "part_name": "/ppt/viewProps.xml",
+            "content_type": "application/vnd.openxmlformats-officedocument.presentationml.viewProps+xml"
+          }
+        ]
+      },
+      "relationship_edges": [
+        {
+          "owner": "",
+          "id": "rId1",
+          "type": "http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument",
+          "target": "ppt/presentation.xml",
+          "target_mode": "",
+          "external": false,
+          "resolved_target": "ppt/presentation.xml"
+        },
+        {
+          "owner": "",
+          "id": "rId2",
+          "type": "http://schemas.openxmlformats.org/package/2006/relationships/metadata/thumbnail",
+          "target": "docProps/thumbnail.jpeg",
+          "target_mode": "",
+          "external": false,
+          "resolved_target": "docProps/thumbnail.jpeg"
+        },
+        {
+          "owner": "",
+          "id": "rId3",
+          "type": "http://schemas.openxmlformats.org/package/2006/relationships/metadata/core-properties",
+          "target": "docProps/core.xml",
+          "target_mode": "",
+          "external": false,
+          "resolved_target": "docProps/core.xml"
+        },
+        {
+          "owner": "",
+          "id": "rId4",
+          "type": "http://schemas.openxmlformats.org/officeDocument/2006/relationships/extended-properties",
+          "target": "docProps/app.xml",
+          "target_mode": "",
+          "external": false,
+          "resolved_target": "docProps/app.xml"
+        },
+        {
+          "owner": "ppt/presentation.xml",
+          "id": "rId1",
+          "type": "http://schemas.openxmlformats.org/officeDocument/2006/relationships/slideMaster",
+          "target": "slideMasters/slideMaster1.xml",
+          "target_mode": "",
+          "external": false,
+          "resolved_target": "ppt/slideMasters/slideMaster1.xml"
+        },
+        {
+          "owner": "ppt/presentation.xml",
+          "id": "rId10",
+          "type": "http://schemas.openxmlformats.org/officeDocument/2006/relationships/slide",
+          "target": "slides/slide4.xml",
+          "target_mode": "",
+          "external": false,
+          "resolved_target": "ppt/slides/slide4.xml"
+        },
+        {
+          "owner": "ppt/presentation.xml",
+          "id": "rId11",
+          "type": "http://schemas.openxmlformats.org/officeDocument/2006/relationships/slide",
+          "target": "slides/slide5.xml",
+          "target_mode": "",
+          "external": false,
+          "resolved_target": "ppt/slides/slide5.xml"
+        },
+        {
+          "owner": "ppt/presentation.xml",
+          "id": "rId12",
+          "type": "http://schemas.openxmlformats.org/officeDocument/2006/relationships/slide",
+          "target": "slides/slide6.xml",
+          "target_mode": "",
+          "external": false,
+          "resolved_target": "ppt/slides/slide6.xml"
+        },
+        {
+          "owner": "ppt/presentation.xml",
+          "id": "rId13",
+          "type": "http://schemas.openxmlformats.org/officeDocument/2006/relationships/slide",
+          "target": "slides/slide7.xml",
+          "target_mode": "",
+          "external": false,
+          "resolved_target": "ppt/slides/slide7.xml"
+        },
+        {
+          "owner": "ppt/presentation.xml",
+          "id": "rId14",
+          "type": "http://schemas.openxmlformats.org/officeDocument/2006/relationships/slide",
+          "target": "slides/slide8.xml",
+          "target_mode": "",
+          "external": false,
+          "resolved_target": "ppt/slides/slide8.xml"
+        },
+        {
+          "owner": "ppt/presentation.xml",
+          "id": "rId15",
+          "type": "http://schemas.openxmlformats.org/officeDocument/2006/relationships/slide",
+          "target": "slides/slide9.xml",
+          "target_mode": "",
+          "external": false,
+          "resolved_target": "ppt/slides/slide9.xml"
+        },
+        {
+          "owner": "ppt/presentation.xml",
+          "id": "rId16",
+          "type": "http://schemas.openxmlformats.org/officeDocument/2006/relationships/slide",
+          "target": "slides/slide10.xml",
+          "target_mode": "",
+          "external": false,
+          "resolved_target": "ppt/slides/slide10.xml"
+        },
+        {
+          "owner": "ppt/presentation.xml",
+          "id": "rId17",
+          "type": "http://schemas.openxmlformats.org/officeDocument/2006/relationships/slide",
+          "target": "slides/slide11.xml",
+          "target_mode": "",
+          "external": false,
+          "resolved_target": "ppt/slides/slide11.xml"
+        },
+        {
+          "owner": "ppt/presentation.xml",
+          "id": "rId2",
+          "type": "http://schemas.openxmlformats.org/officeDocument/2006/relationships/printerSettings",
+          "target": "printerSettings/printerSettings1.bin",
+          "target_mode": "",
+          "external": false,
+          "resolved_target": "ppt/printerSettings/printerSettings1.bin"
+        },
+        {
+          "owner": "ppt/presentation.xml",
+          "id": "rId3",
+          "type": "http://schemas.openxmlformats.org/officeDocument/2006/relationships/presProps",
+          "target": "presProps.xml",
+          "target_mode": "",
+          "external": false,
+          "resolved_target": "ppt/presProps.xml"
+        },
+        {
+          "owner": "ppt/presentation.xml",
+          "id": "rId4",
+          "type": "http://schemas.openxmlformats.org/officeDocument/2006/relationships/viewProps",
+          "target": "viewProps.xml",
+          "target_mode": "",
+          "external": false,
+          "resolved_target": "ppt/viewProps.xml"
+        },
+        {
+          "owner": "ppt/presentation.xml",
+          "id": "rId5",
+          "type": "http://schemas.openxmlformats.org/officeDocument/2006/relationships/theme",
+          "target": "theme/theme1.xml",
+          "target_mode": "",
+          "external": false,
+          "resolved_target": "ppt/theme/theme1.xml"
+        },
+        {
+          "owner": "ppt/presentation.xml",
+          "id": "rId6",
+          "type": "http://schemas.openxmlformats.org/officeDocument/2006/relationships/tableStyles",
+          "target": "tableStyles.xml",
+          "target_mode": "",
+          "external": false,
+          "resolved_target": "ppt/tableStyles.xml"
+        },
+        {
+          "owner": "ppt/presentation.xml",
+          "id": "rId7",
+          "type": "http://schemas.openxmlformats.org/officeDocument/2006/relationships/slide",
+          "target": "slides/slide1.xml",
+          "target_mode": "",
+          "external": false,
+          "resolved_target": "ppt/slides/slide1.xml"
+        },
+        {
+          "owner": "ppt/presentation.xml",
+          "id": "rId8",
+          "type": "http://schemas.openxmlformats.org/officeDocument/2006/relationships/slide",
+          "target": "slides/slide2.xml",
+          "target_mode": "",
+          "external": false,
+          "resolved_target": "ppt/slides/slide2.xml"
+        },
+        {
+          "owner": "ppt/presentation.xml",
+          "id": "rId9",
+          "type": "http://schemas.openxmlformats.org/officeDocument/2006/relationships/slide",
+          "target": "slides/slide3.xml",
+          "target_mode": "",
+          "external": false,
+          "resolved_target": "ppt/slides/slide3.xml"
+        },
+        {
+          "owner": "ppt/slideLayouts/slideLayout1.xml",
+          "id": "rId1",
+          "type": "http://schemas.openxmlformats.org/officeDocument/2006/relationships/slideMaster",
+          "target": "../slideMasters/slideMaster1.xml",
+          "target_mode": "",
+          "external": false,
+          "resolved_target": "ppt/slideMasters/slideMaster1.xml"
+        },
+        {
+          "owner": "ppt/slideLayouts/slideLayout10.xml",
+          "id": "rId1",
+          "type": "http://schemas.openxmlformats.org/officeDocument/2006/relationships/slideMaster",
+          "target": "../slideMasters/slideMaster1.xml",
+          "target_mode": "",
+          "external": false,
+          "resolved_target": "ppt/slideMasters/slideMaster1.xml"
+        },
+        {
+          "owner": "ppt/slideLayouts/slideLayout11.xml",
+          "id": "rId1",
+          "type": "http://schemas.openxmlformats.org/officeDocument/2006/relationships/slideMaster",
+          "target": "../slideMasters/slideMaster1.xml",
+          "target_mode": "",
+          "external": false,
+          "resolved_target": "ppt/slideMasters/slideMaster1.xml"
+        },
+        {
+          "owner": "ppt/slideLayouts/slideLayout2.xml",
+          "id": "rId1",
+          "type": "http://schemas.openxmlformats.org/officeDocument/2006/relationships/slideMaster",
+          "target": "../slideMasters/slideMaster1.xml",
+          "target_mode": "",
+          "external": false,
+          "resolved_target": "ppt/slideMasters/slideMaster1.xml"
+        },
+        {
+          "owner": "ppt/slideLayouts/slideLayout3.xml",
+          "id": "rId1",
+          "type": "http://schemas.openxmlformats.org/officeDocument/2006/relationships/slideMaster",
+          "target": "../slideMasters/slideMaster1.xml",
+          "target_mode": "",
+          "external": false,
+          "resolved_target": "ppt/slideMasters/slideMaster1.xml"
+        },
+        {
+          "owner": "ppt/slideLayouts/slideLayout4.xml",
+          "id": "rId1",
+          "type": "http://schemas.openxmlformats.org/officeDocument/2006/relationships/slideMaster",
+          "target": "../slideMasters/slideMaster1.xml",
+          "target_mode": "",
+          "external": false,
+          "resolved_target": "ppt/slideMasters/slideMaster1.xml"
+        },
+        {
+          "owner": "ppt/slideLayouts/slideLayout5.xml",
+          "id": "rId1",
+          "type": "http://schemas.openxmlformats.org/officeDocument/2006/relationships/slideMaster",
+          "target": "../slideMasters/slideMaster1.xml",
+          "target_mode": "",
+          "external": false,
+          "resolved_target": "ppt/slideMasters/slideMaster1.xml"
+        },
+        {
+          "owner": "ppt/slideLayouts/slideLayout6.xml",
+          "id": "rId1",
+          "type": "http://schemas.openxmlformats.org/officeDocument/2006/relationships/slideMaster",
+          "target": "../slideMasters/slideMaster1.xml",
+          "target_mode": "",
+          "external": false,
+          "resolved_target": "ppt/slideMasters/slideMaster1.xml"
+        },
+        {
+          "owner": "ppt/slideLayouts/slideLayout7.xml",
+          "id": "rId1",
+          "type": "http://schemas.openxmlformats.org/officeDocument/2006/relationships/slideMaster",
+          "target": "../slideMasters/slideMaster1.xml",
+          "target_mode": "",
+          "external": false,
+          "resolved_target": "ppt/slideMasters/slideMaster1.xml"
+        },
+        {
+          "owner": "ppt/slideLayouts/slideLayout8.xml",
+          "id": "rId1",
+          "type": "http://schemas.openxmlformats.org/officeDocument/2006/relationships/slideMaster",
+          "target": "../slideMasters/slideMaster1.xml",
+          "target_mode": "",
+          "external": false,
+          "resolved_target": "ppt/slideMasters/slideMaster1.xml"
+        },
+        {
+          "owner": "ppt/slideLayouts/slideLayout9.xml",
+          "id": "rId1",
+          "type": "http://schemas.openxmlformats.org/officeDocument/2006/relationships/slideMaster",
+          "target": "../slideMasters/slideMaster1.xml",
+          "target_mode": "",
+          "external": false,
+          "resolved_target": "ppt/slideMasters/slideMaster1.xml"
+        },
+        {
+          "owner": "ppt/slideMasters/slideMaster1.xml",
+          "id": "rId1",
+          "type": "http://schemas.openxmlformats.org/officeDocument/2006/relationships/slideLayout",
+          "target": "../slideLayouts/slideLayout1.xml",
+          "target_mode": "",
+          "external": false,
+          "resolved_target": "ppt/slideLayouts/slideLayout1.xml"
+        },
+        {
+          "owner": "ppt/slideMasters/slideMaster1.xml",
+          "id": "rId10",
+          "type": "http://schemas.openxmlformats.org/officeDocument/2006/relationships/slideLayout",
+          "target": "../slideLayouts/slideLayout10.xml",
+          "target_mode": "",
+          "external": false,
+          "resolved_target": "ppt/slideLayouts/slideLayout10.xml"
+        },
+        {
+          "owner": "ppt/slideMasters/slideMaster1.xml",
+          "id": "rId11",
+          "type": "http://schemas.openxmlformats.org/officeDocument/2006/relationships/slideLayout",
+          "target": "../slideLayouts/slideLayout11.xml",
+          "target_mode": "",
+          "external": false,
+          "resolved_target": "ppt/slideLayouts/slideLayout11.xml"
+        },
+        {
+          "owner": "ppt/slideMasters/slideMaster1.xml",
+          "id": "rId12",
+          "type": "http://schemas.openxmlformats.org/officeDocument/2006/relationships/theme",
+          "target": "../theme/theme1.xml",
+          "target_mode": "",
+          "external": false,
+          "resolved_target": "ppt/theme/theme1.xml"
+        },
+        {
+          "owner": "ppt/slideMasters/slideMaster1.xml",
+          "id": "rId2",
+          "type": "http://schemas.openxmlformats.org/officeDocument/2006/relationships/slideLayout",
+          "target": "../slideLayouts/slideLayout2.xml",
+          "target_mode": "",
+          "external": false,
+          "resolved_target": "ppt/slideLayouts/slideLayout2.xml"
+        },
+        {
+          "owner": "ppt/slideMasters/slideMaster1.xml",
+          "id": "rId3",
+          "type": "http://schemas.openxmlformats.org/officeDocument/2006/relationships/slideLayout",
+          "target": "../slideLayouts/slideLayout3.xml",
+          "target_mode": "",
+          "external": false,
+          "resolved_target": "ppt/slideLayouts/slideLayout3.xml"
+        },
+        {
+          "owner": "ppt/slideMasters/slideMaster1.xml",
+          "id": "rId4",
+          "type": "http://schemas.openxmlformats.org/officeDocument/2006/relationships/slideLayout",
+          "target": "../slideLayouts/slideLayout4.xml",
+          "target_mode": "",
+          "external": false,
+          "resolved_target": "ppt/slideLayouts/slideLayout4.xml"
+        },
+        {
+          "owner": "ppt/slideMasters/slideMaster1.xml",
+          "id": "rId5",
+          "type": "http://schemas.openxmlformats.org/officeDocument/2006/relationships/slideLayout",
+          "target": "../slideLayouts/slideLayout5.xml",
+          "target_mode": "",
+          "external": false,
+          "resolved_target": "ppt/slideLayouts/slideLayout5.xml"
+        },
+        {
+          "owner": "ppt/slideMasters/slideMaster1.xml",
+          "id": "rId6",
+          "type": "http://schemas.openxmlformats.org/officeDocument/2006/relationships/slideLayout",
+          "target": "../slideLayouts/slideLayout6.xml",
+          "target_mode": "",
+          "external": false,
+          "resolved_target": "ppt/slideLayouts/slideLayout6.xml"
+        },
+        {
+          "owner": "ppt/slideMasters/slideMaster1.xml",
+          "id": "rId7",
+          "type": "http://schemas.openxmlformats.org/officeDocument/2006/relationships/slideLayout",
+          "target": "../slideLayouts/slideLayout7.xml",
+          "target_mode": "",
+          "external": false,
+          "resolved_target": "ppt/slideLayouts/slideLayout7.xml"
+        },
+        {
+          "owner": "ppt/slideMasters/slideMaster1.xml",
+          "id": "rId8",
+          "type": "http://schemas.openxmlformats.org/officeDocument/2006/relationships/slideLayout",
+          "target": "../slideLayouts/slideLayout8.xml",
+          "target_mode": "",
+          "external": false,
+          "resolved_target": "ppt/slideLayouts/slideLayout8.xml"
+        },
+        {
+          "owner": "ppt/slideMasters/slideMaster1.xml",
+          "id": "rId9",
+          "type": "http://schemas.openxmlformats.org/officeDocument/2006/relationships/slideLayout",
+          "target": "../slideLayouts/slideLayout9.xml",
+          "target_mode": "",
+          "external": false,
+          "resolved_target": "ppt/slideLayouts/slideLayout9.xml"
+        },
+        {
+          "owner": "ppt/slides/slide1.xml",
+          "id": "rId1",
+          "type": "http://schemas.openxmlformats.org/officeDocument/2006/relationships/slideLayout",
+          "target": "../slideLayouts/slideLayout7.xml",
+          "target_mode": "",
+          "external": false,
+          "resolved_target": "ppt/slideLayouts/slideLayout7.xml"
+        },
+        {
+          "owner": "ppt/slides/slide1.xml",
+          "id": "rId2",
+          "type": "http://schemas.openxmlformats.org/officeDocument/2006/relationships/image",
+          "target": "../media/image1.jpg",
+          "target_mode": "",
+          "external": false,
+          "resolved_target": "ppt/media/image1.jpg"
+        },
+        {
+          "owner": "ppt/slides/slide10.xml",
+          "id": "rId1",
+          "type": "http://schemas.openxmlformats.org/officeDocument/2006/relationships/slideLayout",
+          "target": "../slideLayouts/slideLayout7.xml",
+          "target_mode": "",
+          "external": false,
+          "resolved_target": "ppt/slideLayouts/slideLayout7.xml"
+        },
+        {
+          "owner": "ppt/slides/slide10.xml",
+          "id": "rId2",
+          "type": "http://schemas.openxmlformats.org/officeDocument/2006/relationships/image",
+          "target": "../media/image5.jpg",
+          "target_mode": "",
+          "external": false,
+          "resolved_target": "ppt/media/image5.jpg"
+        },
+        {
+          "owner": "ppt/slides/slide11.xml",
+          "id": "rId1",
+          "type": "http://schemas.openxmlformats.org/officeDocument/2006/relationships/slideLayout",
+          "target": "../slideLayouts/slideLayout7.xml",
+          "target_mode": "",
+          "external": false,
+          "resolved_target": "ppt/slideLayouts/slideLayout7.xml"
+        },
+        {
+          "owner": "ppt/slides/slide2.xml",
+          "id": "rId1",
+          "type": "http://schemas.openxmlformats.org/officeDocument/2006/relationships/slideLayout",
+          "target": "../slideLayouts/slideLayout7.xml",
+          "target_mode": "",
+          "external": false,
+          "resolved_target": "ppt/slideLayouts/slideLayout7.xml"
+        },
+        {
+          "owner": "ppt/slides/slide2.xml",
+          "id": "rId2",
+          "type": "http://schemas.openxmlformats.org/officeDocument/2006/relationships/image",
+          "target": "../media/image2.jpg",
+          "target_mode": "",
+          "external": false,
+          "resolved_target": "ppt/media/image2.jpg"
+        },
+        {
+          "owner": "ppt/slides/slide3.xml",
+          "id": "rId1",
+          "type": "http://schemas.openxmlformats.org/officeDocument/2006/relationships/slideLayout",
+          "target": "../slideLayouts/slideLayout7.xml",
+          "target_mode": "",
+          "external": false,
+          "resolved_target": "ppt/slideLayouts/slideLayout7.xml"
+        },
+        {
+          "owner": "ppt/slides/slide4.xml",
+          "id": "rId1",
+          "type": "http://schemas.openxmlformats.org/officeDocument/2006/relationships/slideLayout",
+          "target": "../slideLayouts/slideLayout7.xml",
+          "target_mode": "",
+          "external": false,
+          "resolved_target": "ppt/slideLayouts/slideLayout7.xml"
+        },
+        {
+          "owner": "ppt/slides/slide4.xml",
+          "id": "rId2",
+          "type": "http://schemas.openxmlformats.org/officeDocument/2006/relationships/image",
+          "target": "../media/image3.png",
+          "target_mode": "",
+          "external": false,
+          "resolved_target": "ppt/media/image3.png"
+        },
+        {
+          "owner": "ppt/slides/slide5.xml",
+          "id": "rId1",
+          "type": "http://schemas.openxmlformats.org/officeDocument/2006/relationships/slideLayout",
+          "target": "../slideLayouts/slideLayout7.xml",
+          "target_mode": "",
+          "external": false,
+          "resolved_target": "ppt/slideLayouts/slideLayout7.xml"
+        },
+        {
+          "owner": "ppt/slides/slide5.xml",
+          "id": "rId2",
+          "type": "http://schemas.openxmlformats.org/officeDocument/2006/relationships/image",
+          "target": "../media/image4.png",
+          "target_mode": "",
+          "external": false,
+          "resolved_target": "ppt/media/image4.png"
+        },
+        {
+          "owner": "ppt/slides/slide6.xml",
+          "id": "rId1",
+          "type": "http://schemas.openxmlformats.org/officeDocument/2006/relationships/slideLayout",
+          "target": "../slideLayouts/slideLayout7.xml",
+          "target_mode": "",
+          "external": false,
+          "resolved_target": "ppt/slideLayouts/slideLayout7.xml"
+        },
+        {
+          "owner": "ppt/slides/slide6.xml",
+          "id": "rId2",
+          "type": "http://schemas.openxmlformats.org/officeDocument/2006/relationships/image",
+          "target": "../media/image5.jpg",
+          "target_mode": "",
+          "external": false,
+          "resolved_target": "ppt/media/image5.jpg"
+        },
+        {
+          "owner": "ppt/slides/slide6.xml",
+          "id": "rId3",
+          "type": "http://schemas.openxmlformats.org/officeDocument/2006/relationships/image",
+          "target": "../media/image2.jpg",
+          "target_mode": "",
+          "external": false,
+          "resolved_target": "ppt/media/image2.jpg"
+        },
+        {
+          "owner": "ppt/slides/slide7.xml",
+          "id": "rId1",
+          "type": "http://schemas.openxmlformats.org/officeDocument/2006/relationships/slideLayout",
+          "target": "../slideLayouts/slideLayout7.xml",
+          "target_mode": "",
+          "external": false,
+          "resolved_target": "ppt/slideLayouts/slideLayout7.xml"
+        },
+        {
+          "owner": "ppt/slides/slide7.xml",
+          "id": "rId2",
+          "type": "http://schemas.openxmlformats.org/officeDocument/2006/relationships/image",
+          "target": "../media/image6.jpg",
+          "target_mode": "",
+          "external": false,
+          "resolved_target": "ppt/media/image6.jpg"
+        },
+        {
+          "owner": "ppt/slides/slide8.xml",
+          "id": "rId1",
+          "type": "http://schemas.openxmlformats.org/officeDocument/2006/relationships/slideLayout",
+          "target": "../slideLayouts/slideLayout7.xml",
+          "target_mode": "",
+          "external": false,
+          "resolved_target": "ppt/slideLayouts/slideLayout7.xml"
+        },
+        {
+          "owner": "ppt/slides/slide8.xml",
+          "id": "rId2",
+          "type": "http://schemas.openxmlformats.org/officeDocument/2006/relationships/image",
+          "target": "../media/image7.jpg",
+          "target_mode": "",
+          "external": false,
+          "resolved_target": "ppt/media/image7.jpg"
+        },
+        {
+          "owner": "ppt/slides/slide9.xml",
+          "id": "rId1",
+          "type": "http://schemas.openxmlformats.org/officeDocument/2006/relationships/slideLayout",
+          "target": "../slideLayouts/slideLayout7.xml",
+          "target_mode": "",
+          "external": false,
+          "resolved_target": "ppt/slideLayouts/slideLayout7.xml"
+        },
+        {
+          "owner": "ppt/slides/slide9.xml",
+          "id": "rId2",
+          "type": "http://schemas.openxmlformats.org/officeDocument/2006/relationships/image",
+          "target": "../media/image8.jpg",
+          "target_mode": "",
+          "external": false,
+          "resolved_target": "ppt/media/image8.jpg"
+        },
+        {
+          "owner": "ppt/slides/slide9.xml",
+          "id": "rId3",
+          "type": "http://schemas.openxmlformats.org/officeDocument/2006/relationships/image",
+          "target": "../media/image9.jpg",
+          "target_mode": "",
+          "external": false,
+          "resolved_target": "ppt/media/image9.jpg"
+        },
+        {
+          "owner": "ppt/slides/slide9.xml",
+          "id": "rId4",
+          "type": "http://schemas.openxmlformats.org/officeDocument/2006/relationships/image",
+          "target": "../media/image10.jpg",
+          "target_mode": "",
+          "external": false,
+          "resolved_target": "ppt/media/image10.jpg"
+        }
+      ],
+      "xml_probes": [
+        {
+          "part": "ppt/presentation.xml",
+          "needle": "<p:sldId ",
+          "count": 11
+        },
+        {
+          "part": "ppt/slideLayouts/slideLayout1.xml",
+          "needle": "<a:p>",
+          "count": 5
+        },
+        {
+          "part": "ppt/slideLayouts/slideLayout1.xml",
+          "needle": "<a:rPr",
+          "count": 4
+        },
+        {
+          "part": "ppt/slideLayouts/slideLayout1.xml",
+          "needle": "<a:t>",
+          "count": 4
+        },
+        {
+          "part": "ppt/slideLayouts/slideLayout1.xml",
+          "needle": "<p:grpSp",
+          "count": 1
+        },
+        {
+          "part": "ppt/slideLayouts/slideLayout1.xml",
+          "needle": "<p:sp>",
+          "count": 5
+        },
+        {
+          "part": "ppt/slideLayouts/slideLayout1.xml",
+          "needle": "<p:txBody",
+          "count": 5
+        },
+        {
+          "part": "ppt/slideLayouts/slideLayout10.xml",
+          "needle": "<a:p>",
+          "count": 9
+        },
+        {
+          "part": "ppt/slideLayouts/slideLayout10.xml",
+          "needle": "<a:rPr",
+          "count": 8
+        },
+        {
+          "part": "ppt/slideLayouts/slideLayout10.xml",
+          "needle": "<a:t>",
+          "count": 8
+        },
+        {
+          "part": "ppt/slideLayouts/slideLayout10.xml",
+          "needle": "<p:grpSp",
+          "count": 1
+        },
+        {
+          "part": "ppt/slideLayouts/slideLayout10.xml",
+          "needle": "<p:sp>",
+          "count": 5
+        },
+        {
+          "part": "ppt/slideLayouts/slideLayout10.xml",
+          "needle": "<p:txBody",
+          "count": 5
+        },
+        {
+          "part": "ppt/slideLayouts/slideLayout11.xml",
+          "needle": "<a:p>",
+          "count": 9
+        },
+        {
+          "part": "ppt/slideLayouts/slideLayout11.xml",
+          "needle": "<a:rPr",
+          "count": 8
+        },
+        {
+          "part": "ppt/slideLayouts/slideLayout11.xml",
+          "needle": "<a:t>",
+          "count": 8
+        },
+        {
+          "part": "ppt/slideLayouts/slideLayout11.xml",
+          "needle": "<p:grpSp",
+          "count": 1
+        },
+        {
+          "part": "ppt/slideLayouts/slideLayout11.xml",
+          "needle": "<p:sp>",
+          "count": 5
+        },
+        {
+          "part": "ppt/slideLayouts/slideLayout11.xml",
+          "needle": "<p:txBody",
+          "count": 5
+        },
+        {
+          "part": "ppt/slideLayouts/slideLayout2.xml",
+          "needle": "<a:p>",
+          "count": 9
+        },
+        {
+          "part": "ppt/slideLayouts/slideLayout2.xml",
+          "needle": "<a:rPr",
+          "count": 8
+        },
+        {
+          "part": "ppt/slideLayouts/slideLayout2.xml",
+          "needle": "<a:t>",
+          "count": 8
+        },
+        {
+          "part": "ppt/slideLayouts/slideLayout2.xml",
+          "needle": "<p:grpSp",
+          "count": 1
+        },
+        {
+          "part": "ppt/slideLayouts/slideLayout2.xml",
+          "needle": "<p:sp>",
+          "count": 5
+        },
+        {
+          "part": "ppt/slideLayouts/slideLayout2.xml",
+          "needle": "<p:txBody",
+          "count": 5
+        },
+        {
+          "part": "ppt/slideLayouts/slideLayout3.xml",
+          "needle": "<a:p>",
+          "count": 5
+        },
+        {
+          "part": "ppt/slideLayouts/slideLayout3.xml",
+          "needle": "<a:rPr",
+          "count": 4
+        },
+        {
+          "part": "ppt/slideLayouts/slideLayout3.xml",
+          "needle": "<a:t>",
+          "count": 4
+        },
+        {
+          "part": "ppt/slideLayouts/slideLayout3.xml",
+          "needle": "<p:grpSp",
+          "count": 1
+        },
+        {
+          "part": "ppt/slideLayouts/slideLayout3.xml",
+          "needle": "<p:sp>",
+          "count": 5
+        },
+        {
+          "part": "ppt/slideLayouts/slideLayout3.xml",
+          "needle": "<p:txBody",
+          "count": 5
+        },
+        {
+          "part": "ppt/slideLayouts/slideLayout4.xml",
+          "needle": "<a:p>",
+          "count": 14
+        },
+        {
+          "part": "ppt/slideLayouts/slideLayout4.xml",
+          "needle": "<a:rPr",
+          "count": 13
+        },
+        {
+          "part": "ppt/slideLayouts/slideLayout4.xml",
+          "needle": "<a:t>",
+          "count": 13
+        },
+        {
+          "part": "ppt/slideLayouts/slideLayout4.xml",
+          "needle": "<p:grpSp",
+          "count": 1
+        },
+        {
+          "part": "ppt/slideLayouts/slideLayout4.xml",
+          "needle": "<p:sp>",
+          "count": 6
+        },
+        {
+          "part": "ppt/slideLayouts/slideLayout4.xml",
+          "needle": "<p:txBody",
+          "count": 6
+        },
+        {
+          "part": "ppt/slideLayouts/slideLayout5.xml",
+          "needle": "<a:p>",
+          "count": 16
+        },
+        {
+          "part": "ppt/slideLayouts/slideLayout5.xml",
+          "needle": "<a:rPr",
+          "count": 15
+        },
+        {
+          "part": "ppt/slideLayouts/slideLayout5.xml",
+          "needle": "<a:t>",
+          "count": 15
+        },
+        {
+          "part": "ppt/slideLayouts/slideLayout5.xml",
+          "needle": "<p:grpSp",
+          "count": 1
+        },
+        {
+          "part": "ppt/slideLayouts/slideLayout5.xml",
+          "needle": "<p:sp>",
+          "count": 8
+        },
+        {
+          "part": "ppt/slideLayouts/slideLayout5.xml",
+          "needle": "<p:txBody",
+          "count": 8
+        },
+        {
+          "part": "ppt/slideLayouts/slideLayout6.xml",
+          "needle": "<a:p>",
+          "count": 4
+        },
+        {
+          "part": "ppt/slideLayouts/slideLayout6.xml",
+          "needle": "<a:rPr",
+          "count": 3
+        },
+        {
+          "part": "ppt/slideLayouts/slideLayout6.xml",
+          "needle": "<a:t>",
+          "count": 3
+        },
+        {
+          "part": "ppt/slideLayouts/slideLayout6.xml",
+          "needle": "<p:grpSp",
+          "count": 1
+        },
+        {
+          "part": "ppt/slideLayouts/slideLayout6.xml",
+          "needle": "<p:sp>",
+          "count": 4
+        },
+        {
+          "part": "ppt/slideLayouts/slideLayout6.xml",
+          "needle": "<p:txBody",
+          "count": 4
+        },
+        {
+          "part": "ppt/slideLayouts/slideLayout7.xml",
+          "needle": "<a:p>",
+          "count": 3
+        },
+        {
+          "part": "ppt/slideLayouts/slideLayout7.xml",
+          "needle": "<a:rPr",
+          "count": 2
+        },
+        {
+          "part": "ppt/slideLayouts/slideLayout7.xml",
+          "needle": "<a:t>",
+          "count": 2
+        },
+        {
+          "part": "ppt/slideLayouts/slideLayout7.xml",
+          "needle": "<p:grpSp",
+          "count": 1
+        },
+        {
+          "part": "ppt/slideLayouts/slideLayout7.xml",
+          "needle": "<p:sp>",
+          "count": 3
+        },
+        {
+          "part": "ppt/slideLayouts/slideLayout7.xml",
+          "needle": "<p:txBody",
+          "count": 3
+        },
+        {
+          "part": "ppt/slideLayouts/slideLayout8.xml",
+          "needle": "<a:p>",
+          "count": 10
+        },
+        {
+          "part": "ppt/slideLayouts/slideLayout8.xml",
+          "needle": "<a:rPr",
+          "count": 9
+        },
+        {
+          "part": "ppt/slideLayouts/slideLayout8.xml",
+          "needle": "<a:t>",
+          "count": 9
+        },
+        {
+          "part": "ppt/slideLayouts/slideLayout8.xml",
+          "needle": "<p:grpSp",
+          "count": 1
+        },
+        {
+          "part": "ppt/slideLayouts/slideLayout8.xml",
+          "needle": "<p:sp>",
+          "count": 6
+        },
+        {
+          "part": "ppt/slideLayouts/slideLayout8.xml",
+          "needle": "<p:txBody",
+          "count": 6
+        },
+        {
+          "part": "ppt/slideLayouts/slideLayout9.xml",
+          "needle": "<a:p>",
+          "count": 6
+        },
+        {
+          "part": "ppt/slideLayouts/slideLayout9.xml",
+          "needle": "<a:rPr",
+          "count": 4
+        },
+        {
+          "part": "ppt/slideLayouts/slideLayout9.xml",
+          "needle": "<a:t>",
+          "count": 4
+        },
+        {
+          "part": "ppt/slideLayouts/slideLayout9.xml",
+          "needle": "<p:grpSp",
+          "count": 1
+        },
+        {
+          "part": "ppt/slideLayouts/slideLayout9.xml",
+          "needle": "<p:sp>",
+          "count": 6
+        },
+        {
+          "part": "ppt/slideLayouts/slideLayout9.xml",
+          "needle": "<p:txBody",
+          "count": 6
+        },
+        {
+          "part": "ppt/slideMasters/slideMaster1.xml",
+          "needle": "<a:p>",
+          "count": 9
+        },
+        {
+          "part": "ppt/slideMasters/slideMaster1.xml",
+          "needle": "<a:rPr",
+          "count": 8
+        },
+        {
+          "part": "ppt/slideMasters/slideMaster1.xml",
+          "needle": "<a:t>",
+          "count": 8
+        },
+        {
+          "part": "ppt/slideMasters/slideMaster1.xml",
+          "needle": "<p:grpSp",
+          "count": 1
+        },
+        {
+          "part": "ppt/slideMasters/slideMaster1.xml",
+          "needle": "<p:sp>",
+          "count": 5
+        },
+        {
+          "part": "ppt/slideMasters/slideMaster1.xml",
+          "needle": "<p:txBody",
+          "count": 5
+        },
+        {
+          "part": "ppt/slides/slide1.xml",
+          "needle": "<a:p>",
+          "count": 19
+        },
+        {
+          "part": "ppt/slides/slide1.xml",
+          "needle": "<a:rPr",
+          "count": 13
+        },
+        {
+          "part": "ppt/slides/slide1.xml",
+          "needle": "<a:t>",
+          "count": 13
+        },
+        {
+          "part": "ppt/slides/slide1.xml",
+          "needle": "<p:grpSp",
+          "count": 1
+        },
+        {
+          "part": "ppt/slides/slide1.xml",
+          "needle": "<p:pic>",
+          "count": 1
+        },
+        {
+          "part": "ppt/slides/slide1.xml",
+          "needle": "<p:sld ",
+          "count": 1
+        },
+        {
+          "part": "ppt/slides/slide1.xml",
+          "needle": "<p:sp>",
+          "count": 17
+        },
+        {
+          "part": "ppt/slides/slide1.xml",
+          "needle": "<p:txBody",
+          "count": 17
+        },
+        {
+          "part": "ppt/slides/slide10.xml",
+          "needle": "<a:p>",
+          "count": 19
+        },
+        {
+          "part": "ppt/slides/slide10.xml",
+          "needle": "<a:rPr",
+          "count": 13
+        },
+        {
+          "part": "ppt/slides/slide10.xml",
+          "needle": "<a:t>",
+          "count": 13
+        },
+        {
+          "part": "ppt/slides/slide10.xml",
+          "needle": "<p:grpSp",
+          "count": 1
+        },
+        {
+          "part": "ppt/slides/slide10.xml",
+          "needle": "<p:pic>",
+          "count": 1
+        },
+        {
+          "part": "ppt/slides/slide10.xml",
+          "needle": "<p:sld ",
+          "count": 1
+        },
+        {
+          "part": "ppt/slides/slide10.xml",
+          "needle": "<p:sp>",
+          "count": 18
+        },
+        {
+          "part": "ppt/slides/slide10.xml",
+          "needle": "<p:txBody",
+          "count": 18
+        },
+        {
+          "part": "ppt/slides/slide11.xml",
+          "needle": "<a:p>",
+          "count": 20
+        },
+        {
+          "part": "ppt/slides/slide11.xml",
+          "needle": "<a:rPr",
+          "count": 14
+        },
+        {
+          "part": "ppt/slides/slide11.xml",
+          "needle": "<a:t>",
+          "count": 14
+        },
+        {
+          "part": "ppt/slides/slide11.xml",
+          "needle": "<p:grpSp",
+          "count": 1
+        },
+        {
+          "part": "ppt/slides/slide11.xml",
+          "needle": "<p:sld ",
+          "count": 1
+        },
+        {
+          "part": "ppt/slides/slide11.xml",
+          "needle": "<p:sp>",
+          "count": 20
+        },
+        {
+          "part": "ppt/slides/slide11.xml",
+          "needle": "<p:txBody",
+          "count": 20
+        },
+        {
+          "part": "ppt/slides/slide2.xml",
+          "needle": "<a:p>",
+          "count": 21
+        },
+        {
+          "part": "ppt/slides/slide2.xml",
+          "needle": "<a:rPr",
+          "count": 19
+        },
+        {
+          "part": "ppt/slides/slide2.xml",
+          "needle": "<a:t>",
+          "count": 19
+        },
+        {
+          "part": "ppt/slides/slide2.xml",
+          "needle": "<p:grpSp",
+          "count": 1
+        },
+        {
+          "part": "ppt/slides/slide2.xml",
+          "needle": "<p:pic>",
+          "count": 1
+        },
+        {
+          "part": "ppt/slides/slide2.xml",
+          "needle": "<p:sld ",
+          "count": 1
+        },
+        {
+          "part": "ppt/slides/slide2.xml",
+          "needle": "<p:sp>",
+          "count": 19
+        },
+        {
+          "part": "ppt/slides/slide2.xml",
+          "needle": "<p:txBody",
+          "count": 19
+        },
+        {
+          "part": "ppt/slides/slide3.xml",
+          "needle": "<a:p>",
+          "count": 30
+        },
+        {
+          "part": "ppt/slides/slide3.xml",
+          "needle": "<a:rPr",
+          "count": 19
+        },
+        {
+          "part": "ppt/slides/slide3.xml",
+          "needle": "<a:t>",
+          "count": 19
+        },
+        {
+          "part": "ppt/slides/slide3.xml",
+          "needle": "<p:grpSp",
+          "count": 1
+        },
+        {
+          "part": "ppt/slides/slide3.xml",
+          "needle": "<p:sld ",
+          "count": 1
+        },
+        {
+          "part": "ppt/slides/slide3.xml",
+          "needle": "<p:sp>",
+          "count": 30
+        },
+        {
+          "part": "ppt/slides/slide3.xml",
+          "needle": "<p:txBody",
+          "count": 30
+        },
+        {
+          "part": "ppt/slides/slide4.xml",
+          "needle": "<a:p>",
+          "count": 11
+        },
+        {
+          "part": "ppt/slides/slide4.xml",
+          "needle": "<a:rPr",
+          "count": 10
+        },
+        {
+          "part": "ppt/slides/slide4.xml",
+          "needle": "<a:t>",
+          "count": 10
+        },
+        {
+          "part": "ppt/slides/slide4.xml",
+          "needle": "<p:grpSp",
+          "count": 1
+        },
+        {
+          "part": "ppt/slides/slide4.xml",
+          "needle": "<p:pic>",
+          "count": 1
+        },
+        {
+          "part": "ppt/slides/slide4.xml",
+          "needle": "<p:sld ",
+          "count": 1
+        },
+        {
+          "part": "ppt/slides/slide4.xml",
+          "needle": "<p:sp>",
+          "count": 7
+        },
+        {
+          "part": "ppt/slides/slide4.xml",
+          "needle": "<p:txBody",
+          "count": 7
+        },
+        {
+          "part": "ppt/slides/slide5.xml",
+          "needle": "<a:p>",
+          "count": 12
+        },
+        {
+          "part": "ppt/slides/slide5.xml",
+          "needle": "<a:rPr",
+          "count": 10
+        },
+        {
+          "part": "ppt/slides/slide5.xml",
+          "needle": "<a:t>",
+          "count": 10
+        },
+        {
+          "part": "ppt/slides/slide5.xml",
+          "needle": "<p:grpSp",
+          "count": 1
+        },
+        {
+          "part": "ppt/slides/slide5.xml",
+          "needle": "<p:pic>",
+          "count": 1
+        },
+        {
+          "part": "ppt/slides/slide5.xml",
+          "needle": "<p:sld ",
+          "count": 1
+        },
+        {
+          "part": "ppt/slides/slide5.xml",
+          "needle": "<p:sp>",
+          "count": 9
+        },
+        {
+          "part": "ppt/slides/slide5.xml",
+          "needle": "<p:txBody",
+          "count": 9
+        },
+        {
+          "part": "ppt/slides/slide6.xml",
+          "needle": "<a:p>",
+          "count": 17
+        },
+        {
+          "part": "ppt/slides/slide6.xml",
+          "needle": "<a:rPr",
+          "count": 13
+        },
+        {
+          "part": "ppt/slides/slide6.xml",
+          "needle": "<a:t>",
+          "count": 13
+        },
+        {
+          "part": "ppt/slides/slide6.xml",
+          "needle": "<p:grpSp",
+          "count": 1
+        },
+        {
+          "part": "ppt/slides/slide6.xml",
+          "needle": "<p:pic>",
+          "count": 2
+        },
+        {
+          "part": "ppt/slides/slide6.xml",
+          "needle": "<p:sld ",
+          "count": 1
+        },
+        {
+          "part": "ppt/slides/slide6.xml",
+          "needle": "<p:sp>",
+          "count": 15
+        },
+        {
+          "part": "ppt/slides/slide6.xml",
+          "needle": "<p:txBody",
+          "count": 15
+        },
+        {
+          "part": "ppt/slides/slide7.xml",
+          "needle": "<a:p>",
+          "count": 15
+        },
+        {
+          "part": "ppt/slides/slide7.xml",
+          "needle": "<a:rPr",
+          "count": 14
+        },
+        {
+          "part": "ppt/slides/slide7.xml",
+          "needle": "<a:t>",
+          "count": 14
+        },
+        {
+          "part": "ppt/slides/slide7.xml",
+          "needle": "<p:grpSp",
+          "count": 1
+        },
+        {
+          "part": "ppt/slides/slide7.xml",
+          "needle": "<p:pic>",
+          "count": 1
+        },
+        {
+          "part": "ppt/slides/slide7.xml",
+          "needle": "<p:sld ",
+          "count": 1
+        },
+        {
+          "part": "ppt/slides/slide7.xml",
+          "needle": "<p:sp>",
+          "count": 14
+        },
+        {
+          "part": "ppt/slides/slide7.xml",
+          "needle": "<p:txBody",
+          "count": 14
+        },
+        {
+          "part": "ppt/slides/slide8.xml",
+          "needle": "<a:p>",
+          "count": 16
+        },
+        {
+          "part": "ppt/slides/slide8.xml",
+          "needle": "<a:rPr",
+          "count": 10
+        },
+        {
+          "part": "ppt/slides/slide8.xml",
+          "needle": "<a:t>",
+          "count": 10
+        },
+        {
+          "part": "ppt/slides/slide8.xml",
+          "needle": "<p:grpSp",
+          "count": 1
+        },
+        {
+          "part": "ppt/slides/slide8.xml",
+          "needle": "<p:pic>",
+          "count": 1
+        },
+        {
+          "part": "ppt/slides/slide8.xml",
+          "needle": "<p:sld ",
+          "count": 1
+        },
+        {
+          "part": "ppt/slides/slide8.xml",
+          "needle": "<p:sp>",
+          "count": 15
+        },
+        {
+          "part": "ppt/slides/slide8.xml",
+          "needle": "<p:txBody",
+          "count": 15
+        },
+        {
+          "part": "ppt/slides/slide9.xml",
+          "needle": "<a:p>",
+          "count": 16
+        },
+        {
+          "part": "ppt/slides/slide9.xml",
+          "needle": "<a:rPr",
+          "count": 12
+        },
+        {
+          "part": "ppt/slides/slide9.xml",
+          "needle": "<a:t>",
+          "count": 12
+        },
+        {
+          "part": "ppt/slides/slide9.xml",
+          "needle": "<p:grpSp",
+          "count": 1
+        },
+        {
+          "part": "ppt/slides/slide9.xml",
+          "needle": "<p:pic>",
+          "count": 3
+        },
+        {
+          "part": "ppt/slides/slide9.xml",
+          "needle": "<p:sld ",
+          "count": 1
+        },
+        {
+          "part": "ppt/slides/slide9.xml",
+          "needle": "<p:sp>",
+          "count": 16
+        },
+        {
+          "part": "ppt/slides/slide9.xml",
+          "needle": "<p:txBody",
+          "count": 16
+        }
+      ],
+      "text_probes": [
+        {
+          "part": "ppt/slides/slide1.xml",
+          "contains": "Beans"
+        },
+        {
+          "part": "ppt/slides/slide1.xml",
+          "contains": "The everyday plate that delivers"
+        },
+        {
+          "part": "ppt/slides/slide1.xml",
+          "contains": "complete, affordable nutrition."
+        }
+      ]
+    }
+  ],
+  "timing_protocol": {
+    "status": "declared-unmeasured",
+    "comparison_task": "Q04",
+    "baseline_task": "A02",
+    "workload_classes": [
+      {
+        "class": "small",
+        "description": "bundled fixture or generated package under 50 KiB"
+      },
+      {
+        "class": "typical",
+        "description": "bundled complex fixture (FIN-204, Painel, Rice_and_Beans)"
+      },
+      {
+        "class": "large",
+        "description": "officestress synthetic 5-100 MB package per format"
+      }
+    ],
+    "runs": {
+      "cold": 3,
+      "warm": 3,
+      "sample_count_recorded_required": true
+    },
+    "metrics": [
+      "hardware",
+      "peak_rss_bytes",
+      "decoded_bytes",
+      "open_latency_ms",
+      "first_viewport_ms",
+      "edit_latency_ms",
+      "save_latency_ms",
+      "cancellation_time_ms",
+      "bytes_rewritten",
+      "sample_counts"
+    ],
+    "hardware_capture": [
+      "cpu_model",
+      "logical_cpus",
+      "memory_bytes",
+      "os_kernel",
+      "runner_id"
+    ],
+    "measurements": null,
+    "policy": "No latency or memory number may be invented. Measurements stay unverified until recorded by an authorized runner."
+  },
+  "save_dispositions": [
+    {
+      "fixture": "Alex_Rivera_Resume_Futuristic.docx",
+      "format": "docx",
+      "disposition": "preserve-untouched-and-patch-single-part",
+      "evidence": [
+        "bottest/tests/office_fidelity/docx.rs::docx_untouched_save_returns_the_stored_package",
+        "bottest/tests/office_fidelity/docx.rs::docx_single_text_edit_changes_only_the_document_part"
+      ]
+    },
+    {
+      "fixture": "FIN-204_Fee_review.docx",
+      "format": "docx",
+      "disposition": "preserve-untouched-header-footer-table",
+      "evidence": [
+        "botserver/crates/botdocs/src/storage_docx_retry_tests.rs::a_cold_failure_and_retry_keep_the_workday_header_footer_and_table",
+        "botsampledocs/manifest.json negative_controls NEG-DOCX-CHANGED-HEADER source"
+      ]
+    },
+    {
+      "fixture": "Painel_Financeiro_Completo.xlsx",
+      "format": "xlsx",
+      "disposition": "preserve-untouched-patch-single-worksheet-and-recalculate",
+      "evidence": [
+        "botserver/crates/botsheet/src/storage/xlsx_office_fidelity_4252_save_tests.rs::save_reconciles_stale_caches_preserves_parts_and_survives_reopen_and_revert",
+        "bottest/tests/office_fidelity/xlsx.rs::xlsx_untouched_save_keeps_every_part_identical"
+      ]
+    },
+    {
+      "fixture": "Rice_and_Beans_Nutrition.pptx",
+      "format": "pptx",
+      "disposition": "preserve-untouched-and-patch-single-slide",
+      "evidence": [
+        "bottest/tests/office_fidelity/pptx.rs::pptx_untouched_save_returns_the_source_package",
+        "bottest/tests/office_fidelity/pptx.rs::pptx_single_text_edit_changes_only_the_edited_slide"
+      ]
+    }
+  ]
+}

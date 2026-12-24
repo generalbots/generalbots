@@ -55,6 +55,10 @@ mod office_combined_corpus_controls;
 mod office_fidelity_certification;
 #[path = "regressions/office/office_fidelity_controls.rs"]
 mod office_fidelity_controls;
+#[path = "regressions/office/office_project_controls.rs"]
+mod office_project_controls;
+#[path = "regressions/office/office_release_gate_contract.rs"]
+mod office_release_gate_contract;
 #[path = "regressions/office/office_fidelity_corpus.rs"]
 mod office_fidelity_corpus;
 #[path = "regressions/office/pptx_animation_preservation.rs"]

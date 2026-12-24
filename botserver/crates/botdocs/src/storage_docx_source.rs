@@ -16,9 +16,8 @@ use botlib::traits::{BoxFutureUnit, BoxFutureVecU8, DriveRepository};
 
 use crate::docx_patch::{DocxPatchReport, DocxPatchWarning};
 use crate::state::{DbPool, DocState};
-use crate::storage_core::{
-    cache_document_bytes, get_cached_document_bytes, get_user_docs_path, html_to_paragraphs,
-};
+use crate::storage_cache_scope::{cache_for_owner, get_for_owner};
+use crate::storage_core::{get_user_docs_path, html_to_paragraphs};
 use crate::storage_docx::convert_html_to_docx;
 
 pub use crate::docx_source_types::{
@@ -168,12 +167,12 @@ async fn lookup_original_docx(
     user_identifier: &str,
     doc_id: &str,
 ) -> SourceLookup {
-    if let Some(bytes) = get_cached_document_bytes(doc_id).await {
+    if let Some(bytes) = get_for_owner(user_identifier, doc_id).await {
         return SourceLookup::Found(bytes);
     }
     match store.read(&docx_path(user_identifier, doc_id)).await {
         Ok(bytes) => {
-            cache_document_bytes(doc_id, bytes.clone()).await;
+            cache_for_owner(user_identifier, doc_id, bytes.clone()).await;
             SourceLookup::Found(bytes)
         }
         Err(error) if error_looks_missing(&error) => {
@@ -399,7 +398,7 @@ pub(crate) async fn persist_original_to(
             .await;
         return Err(format!("Failed to store the original DOCX: {error}"));
     }
-    cache_document_bytes(doc_id, bytes.to_vec()).await;
+    cache_for_owner(user_identifier, doc_id, bytes.to_vec()).await;
     store
         .write(
             &source_fingerprint_path(user_identifier, doc_id),

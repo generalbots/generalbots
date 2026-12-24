@@ -4,8 +4,8 @@
 //! here writes a document: it refreshes (or deliberately leaves alone) the
 //! `.docx` sibling that makes a faithful export possible.
 
+use crate::storage_cache_scope::get_for_owner;
 use crate::state::DocState;
-use crate::storage_core::get_cached_document_bytes;
 use crate::storage_docx_source::{DocxBytes, DocxFidelity, DocxPackage, DocxRegenerate, DocxSourceError};
 
 /// #2042 — refresh the package kept beside the document.
@@ -75,7 +75,7 @@ pub(crate) async fn refresh_package(
     content: &str,
     regenerate: DocxRegenerate,
 ) -> Option<DocxPackage> {
-    let has_source_package = get_cached_document_bytes(doc_id).await.is_some()
+    let has_source_package = get_for_owner(user_identifier, doc_id).await.is_some()
         || matches!(
             state
                 .drive

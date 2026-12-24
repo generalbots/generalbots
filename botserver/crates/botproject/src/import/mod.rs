@@ -483,3 +483,9 @@ mod milestone_reference_tests;
 #[cfg(test)]
 #[path = "calendar_preservation_tests.rs"]
 mod calendar_preservation_tests;
+#[cfg(test)]
+#[path = "project_xml_oracle.rs"]
+mod project_xml_oracle;
+#[cfg(test)]
+#[path = "project_xml_oracle_tests.rs"]
+mod project_xml_oracle_tests;
