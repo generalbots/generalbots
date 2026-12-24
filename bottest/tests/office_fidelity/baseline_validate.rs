@@ -48,6 +48,35 @@ pub(super) fn validate_fixture(root: &Path, entry: &Value) -> Vec<String> {
             errors.push(format!("{name}: missing baseline observation {required}"));
         }
     }
+    let Some(recorded_path) = entry.get("path").and_then(Value::as_str) else {
+        return errors;
+    };
+    if recorded_path.trim().is_empty() {
+        errors.push(format!("{name}: baseline path is missing or empty"));
+        return errors;
+    }
+    if Path::new(recorded_path).is_absolute() {
+        errors.push(format!(
+            "{name}: baseline path must be repository-relative: {recorded_path}"
+        ));
+        return errors;
+    }
+    if format != "project-xml" {
+        let expected_path = root.join(name);
+        let recorded_full = repo_root().join(recorded_path);
+        match (fs::canonicalize(&recorded_full), fs::canonicalize(&expected_path)) {
+            (Ok(recorded), Ok(expected)) if recorded == expected => {}
+            (Ok(_), Ok(_)) => errors.push(format!(
+                "{name}: baseline path {recorded_path} does not identify the bundled fixture"
+            )),
+            (Err(error), _) => errors.push(format!(
+                "{name}: baseline path {recorded_path} is unreadable: {error}"
+            )),
+            (_, Err(error)) => errors.push(format!(
+                "{name}: bundled fixture path is unreadable: {error}"
+            )),
+        }
+    }
     let path = fixture_path(root, entry, name, format);
     let bytes = match fs::read(&path) {
         Ok(bytes) => bytes,
@@ -88,6 +117,14 @@ pub(super) fn validate_fixture(root: &Path, entry: &Value) -> Vec<String> {
             return errors;
         }
     };
+    if let Some(expected_count) = entry.get("part_count").and_then(Value::as_u64) {
+        if expected_count as usize != parts.len() {
+            errors.push(format!(
+                "{name}: part_count mismatch expected {expected_count} actual {}",
+                parts.len()
+            ));
+        }
+    }
     if let Some(expected_paths) = entry.get("part_paths").and_then(Value::as_array) {
         let actual: Vec<String> = parts.iter().map(|(part, _)| part.clone()).collect();
         let expected: Vec<String> = expected_paths
@@ -172,10 +209,17 @@ fn validate_probes(
     errors: &mut Vec<String>,
 ) {
     if let Some(probes) = entry.get("xml_probes").and_then(Value::as_array) {
+        if probes.is_empty() {
+            errors.push(format!("{name}: xml_probes observation is empty"));
+        }
         for probe in probes {
             let part = probe.get("part").and_then(Value::as_str).unwrap_or("");
             let needle = probe.get("needle").and_then(Value::as_str).unwrap_or("");
             let expected = probe.get("count").and_then(Value::as_u64).unwrap_or(0) as usize;
+            if needle.is_empty() {
+                errors.push(format!("{name}: xml_probe part {part} has an empty needle"));
+                continue;
+            }
             let Some((_, content)) = parts.iter().find(|(name, _)| name == part) else {
                 errors.push(format!("{name}: xml_probe part {part} is missing"));
                 continue;
@@ -198,6 +242,10 @@ fn validate_probes(
         for probe in probes {
             let part = probe.get("part").and_then(Value::as_str).unwrap_or("");
             let needle = probe.get("contains").and_then(Value::as_str).unwrap_or("");
+            if needle.is_empty() {
+                errors.push(format!("{name}: text_probe part {part} has an empty needle"));
+                continue;
+            }
             let Some((_, content)) = parts.iter().find(|(name, _)| name == part) else {
                 errors.push(format!("{name}: text_probe part {part} is missing"));
                 continue;

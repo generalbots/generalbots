@@ -9,7 +9,8 @@ use std::sync::Mutex;
 
 use botlib::traits::{
     BoxFutureBool, BoxFutureDriveList, BoxFutureOptionDriveMeta, BoxFutureUnit,
-    BoxFutureVecDriveObject, BoxFutureVecString, BoxFutureVecU8, DriveListResult, DriveRepository,
+    BoxFutureVecDriveObject, BoxFutureVecString, BoxFutureVecU8, DriveListResult,
+    DriveObjectMetadata, DriveRepository,
 };
 
 #[derive(Debug, Clone)]
@@ -223,8 +224,16 @@ impl DriveRepository for MemoryDrive {
         Box::pin(async move { Ok(exists) })
     }
 
-    fn get_object_metadata(&self, _bucket: &str, _key: &str) -> BoxFutureOptionDriveMeta {
-        Box::pin(async { Ok(None) })
+    fn get_object_metadata(&self, bucket: &str, key: &str) -> BoxFutureOptionDriveMeta {
+        let found = self
+            .stored(bucket, key)
+            .map(|bytes| DriveObjectMetadata {
+                size: bytes.len() as u64,
+                content_type: None,
+                last_modified: None,
+                etag: Some(format!("\"{}\"", crate::part_hash(&bytes))),
+            });
+        Box::pin(async move { Ok(found) })
     }
 
     fn create_bucket_if_not_exists(&self, _bucket: &str) -> BoxFutureUnit {
