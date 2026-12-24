@@ -189,7 +189,7 @@ pub(crate) fn state_with_story_store(drive: Arc<MemoryDrive>) -> Arc<DocState> {
 }
 
 pub(crate) fn user(id: &str) -> DocUser {
-    DocUser::verified(id, id).expect("verified test user")
+    DocUser::test_user(id)
 }
 
 pub(crate) fn request(doc_id: &str, part: &str, para_id: &str, text: &str) -> DocxStoryPatchRequest {

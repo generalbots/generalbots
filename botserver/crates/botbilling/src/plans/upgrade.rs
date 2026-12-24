@@ -260,9 +260,9 @@ pub fn evaluate_standard_upgrade(
 
     // Every new transition must carry the server-priced quote that was shown
     // to the customer. A nil/missing quote is rejected instead of minting one.
-    if !matches!(request.quote_id, Some(id) if !id.is_nil()) {
+    let Some(quote_id) = request.quote_id.filter(|id| !id.is_nil()) else {
         return UpgradeEligibility::Rejected(UpgradeRejection::QuoteMismatch);
-    }
+    };
 
     match snapshot.canonical_plan_id() {
         Some("free") => {}
@@ -323,9 +323,7 @@ pub fn evaluate_standard_upgrade(
         TrialDecision::NotEligible { .. } => None,
     };
     let quote = ServerPriceQuote {
-        quote_id: request
-            .quote_id
-            .expect("quote_id validated before pricing"),
+        quote_id,
         technical_plan_id: "shared".to_string(),
         display_name: if plan.name.trim().is_empty() {
             "Standard".to_string()
