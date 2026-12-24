@@ -259,6 +259,38 @@
       viewport.cols.start >= startCol && viewport.cols.end <= endCol + 1;
   }
 
+  function geometryQuery(grid, options) {
+    if (!window.SheetViewportGeometry ||
+        typeof window.SheetViewportGeometry.queryString !== "function") return "";
+    return window.SheetViewportGeometry.queryString(grid, {
+      viewportWidth: options.viewportWidth,
+      viewportHeight: options.viewportHeight,
+      zoom: options.zoom,
+      scrollX: options.scrollX,
+      scrollY: options.scrollY,
+      host: options.host,
+      hitPoint: options.hitPoint
+    });
+  }
+
+  function consumeViewportGeometry(grid, body, sheetId, index) {
+    if (!window.SheetViewportGeometry) return null;
+    if (!grid || typeof grid !== "object") return null;
+    if (!body || !body.viewport_geometry) {
+      if (typeof window.SheetViewportGeometry.clear === "function") {
+        window.SheetViewportGeometry.clear(grid);
+      }
+      return null;
+    }
+    var scope = typeof grid.currentCacheScope === "function"
+      ? grid.currentCacheScope() : null;
+    return window.SheetViewportGeometry.apply(grid, body.viewport_geometry, {
+      scope: scope,
+      sheetId: sheetId,
+      worksheetIndex: index
+    });
+  }
+
   // Fetch just the first viewport. The caller keeps its whole-workbook read in
   // flight; this shows populated cells as soon as the bounded window answers.
   // A stale open (or a scratch/unsaved id) never paints.
@@ -271,9 +303,11 @@
     var index = options.worksheetIndex == null ? 0 : options.worksheetIndex;
     var viewport = viewportOf(grid, options);
     var range = options.rangeLabel || rangeLabel(viewport);
+    var geometryParams = geometryQuery(grid, options);
     var url = "/api/sheet/" + encodeURIComponent(String(sheetId)) +
       "/window?range=" + encodeURIComponent(range) +
-      "&sheet=" + encodeURIComponent(String(index));
+      "&sheet=" + encodeURIComponent(String(index)) +
+      (geometryParams ? "&" + geometryParams : "");
     var fetcher = typeof fetch === "function" ? fetch : (window.fetch || null);
     if (!fetcher) return Promise.resolve(null);
     return fetcher(url, { method: "GET", headers: tokenHeader(), credentials: "same-origin" })
@@ -292,6 +326,7 @@
           grid.skipFirstRange = true;
           grid.init(host);
         }
+        var geometry = consumeViewportGeometry(grid, body, sheetId, index);
         var metrics = prime(body.cells, grid, {
           worksheetIndex: index,
           reset: true,
@@ -308,6 +343,9 @@
           bytes: metrics.bytes,
           elapsedMs: metrics.elapsedMs,
           source: "window",
+          geometry: geometry
+            ? window.SheetViewportGeometry.summary(geometry)
+            : { applied: false },
           at: typeof Date !== "undefined" && Date.now ? Date.now() : 0
         };
         window.__SHEET_FIRST_PAINT = evidence;
