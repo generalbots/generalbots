@@ -8,7 +8,15 @@ captures from a native renderer or browser.
   renderer version and explicit comparison tolerances for the fixture case.
 - `inert_reference_4x4.rgba` is 4x4 raw RGBA (64 bytes) used only as inert
   reference image data. It is approved fixture data, not external evidence.
+- `approved_inert_references.txt` records prior in-tree approved external
+  reference metadata from `botsampledocs/manifest.json` (pinned LibreOffice
+  render SHA-256 values, scope and pending status). It is inert metadata, not
+  a decoded or compared capture, and project/native/browser raster evidence is
+  explicitly unverified.
+- `R08_ACCEPTANCE.md` maps each acceptance criterion to concrete code, tests,
+  fixtures and CI jobs without claiming unrun evidence.
 
 Real native-vs-browser raster evidence still requires an approved external
 reference image and an authorized renderer run; until then that image evidence
-is explicitly unverified rather than fabricated from these fixtures.
+is explicitly unverified rather than fabricated from these fixtures. No
+rasterizer dependency is added and no golden/baseline file is rewritten.

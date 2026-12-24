@@ -13,7 +13,7 @@ The attribute count is a static function count, not a line-coverage percentage, 
 
 - Workspace members (Cargo.toml): **143**
 - `.rs` files scanned: **7965**
-- Test attributes (`#[test]` / `#[tokio::test]`): **16442**
+- Test attributes (`#[test]` / `#[tokio::test]`): **16444**
 - Members with source test attributes: **138**
 - Members with no source test attributes: **5**
 - Members with 1–4 test attributes: **20**
@@ -34,7 +34,7 @@ Run one crate at a time (`cargo test -p <crate> --lib`); the workspace graph doe
 | `botsecurity-core` | `botserver/crates/botsecurity-core` | lib | 656 | `adversarial`, `artifact_classification`, `artifact_classification_ooxml`, `byte_scan_cancel`, +17 more |
 | `botsheet` | `botserver/crates/botsheet` | lib; feature-gated test files: 2 | 654 | `aggregate`, `ai`, `cascade`, `cash_flow`, +72 more |
 | `botslides` | `botserver/crates/botslides` | lib; integration: pptx_preservation, pptx_slide_order, pptx_slide_order_identity, pptx_structural | 621 | `ai`, `alignment`, `create`, `deckgen`, +65 more |
-| `botdocs` | `botserver/crates/botdocs` | lib | 586 | `approval`, `ast`, `audit (integration)`, `auth`, +68 more |
+| `botdocs` | `botserver/crates/botdocs` | lib | 587 | `approval`, `ast`, `audit (integration)`, `auth`, +68 more |
 | `botvibe` | `botserver/crates/botvibe` | lib; integration: domains_caa, git_engine_flow, knowledge_graph, members_api, tool_executor, tool_schemas | 520 | `budget`, `contract`, `contract_git`, `contract_handler`, +27 more |
 | `botanalytics` | `botserver/crates/botanalytics` | lib | 471 | `activity`, `alerts`, `alignment_tree`, `analytics_types`, +42 more |
 | `bottest` | `bottest` | lib; bin: bottest; integration: catalog_commands, e2e, email_integration_test, fuzz_regressions, integration, media_filing, media_filing_test, office_fidelity, office_q04_adapter_test, office_stress_test, slo_budget_test, unit | 460 | `accessibility (integration)`, `anonymous_allowlist (integration)`, `api (integration)`, `auth_flow (integration)`, +69 more |
@@ -64,7 +64,7 @@ Run one crate at a time (`cargo test -p <crate> --lib`); the workspace graph doe
 | `botmeet` | `botserver/crates/botmeet` | lib | 138 | `secret_resolution` |
 | `botbasic_data` | `botserver/crates/botbasic_data` | lib; integration: table_definition_tests; feature-gated test files: 2 | 131 | `csv`, `filter`, `find`, `find_limit`, +4 more |
 | `botcoredirectory` | `botserver/crates/botcoredirectory` | lib | 124 | `logout` |
-| `botooxml` | `botserver/crates/botooxml` | lib | 122 | `bridge`, `compare`, `compare_fixture`, `compare_office`, +16 more |
+| `botooxml` | `botserver/crates/botooxml` | lib | 123 | `bridge`, `compare`, `compare_fixture`, `compare_office`, +16 more |
 | `botbasic_comms` | `botserver/crates/botbasic_comms` | lib; feature-gated test files: 4 | 114 | `delegate_to_bot`, `options`, `recurrence`, `sms_priority`, +4 more |
 | `botsources` | `botserver/crates/botsources` | lib; integration: bundled_skills, connector_guard, mcp_discovery, mcp_discovery_recovery; feature-gated test files: 2 | 109 | `bundled_skills (integration)`, `connector_guard (integration)`, `integrations_handlers`, `mcp_discovery (integration)`, +2 more |
 | `botvideo` | `botserver/crates/botvideo` | lib | 105 | `analytics`, `chat_ai`, `effects`, `image_to_video`, +4 more |

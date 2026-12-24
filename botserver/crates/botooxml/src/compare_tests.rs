@@ -171,6 +171,8 @@ fn lost_glyph_wrong_uid_and_clipped_control_fail_even_with_identical_pixels() {
     }
     let uid_report = compare_previews(Some(&approved), &wrong_uid, Some(&tolerance()));
     assert_eq!(uid_report.verdict, ComparisonVerdict::Failed);
+    assert!(!uid_report.image_compared);
+    assert!(uid_report.changed_regions.is_empty());
     assert!(uid_report.failures.iter().any(|failure| matches!(
         failure,
         ComparisonFailure::UidMismatch { expected, actual }
@@ -183,6 +185,7 @@ fn lost_glyph_wrong_uid_and_clipped_control_fail_even_with_identical_pixels() {
     }
     let clipped_report = compare_previews(Some(&approved), &clipped, Some(&tolerance()));
     assert_eq!(clipped_report.verdict, ComparisonVerdict::Failed);
+    assert!(!clipped_report.image_compared);
     assert!(clipped_report.failures.iter().any(|failure| matches!(
         failure,
         ComparisonFailure::ClippedControl { control_uid, .. } if control_uid == "doc-node-control"

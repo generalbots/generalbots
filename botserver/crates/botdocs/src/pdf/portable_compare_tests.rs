@@ -205,3 +205,55 @@ fn docs_pdf_preview_positive_image_and_damaged_changed_region() {
         Some(ComparisonFailure::ImageChangedRegions { changed_pixels: 1, .. })
     ));
 }
+
+#[test]
+fn docs_pdf_lost_glyph_and_wrong_uid_fail_before_damaged_image_and_baseline_stays_unchanged() {
+    let output = pdf_pages_preview_output(&[sample_page()], 7)
+        .expect("valid page projection")
+        .with_image(inert_image());
+    let baseline = office_baseline(
+        AppKind::Docs,
+        "docs-pdf-preview",
+        metadata().environment.clone(),
+        output.clone(),
+    );
+    let baseline_saved = baseline.clone();
+
+    let mut lost = output.clone();
+    if let Some(image) = lost.image.as_mut() {
+        if let Some(pixel) = image.rgba.get_mut(0..4) {
+            pixel.copy_from_slice(&[0, 0, 0, 255]);
+        }
+    }
+    if let Some(node) = lost.semantic.iter_mut().find(|node| node.text == "Hello") {
+        let _ = node.glyphs.pop();
+    }
+    let lost_report = compare_office_preview(&metadata(), lost, Some(&baseline));
+    assert_eq!(lost_report.verdict, ComparisonVerdict::Failed);
+    assert!(!lost_report.image_compared);
+    assert!(lost_report.changed_regions.is_empty());
+    assert!(lost_report.failures.iter().any(|failure| matches!(
+        failure,
+        ComparisonFailure::LostGlyph { glyph, .. } if glyph == "o"
+    )));
+
+    let mut wrong_uid = output;
+    if let Some(image) = wrong_uid.image.as_mut() {
+        if let Some(pixel) = image.rgba.get_mut(0..4) {
+            pixel.copy_from_slice(&[0, 0, 0, 255]);
+        }
+    }
+    if let Some(node) = wrong_uid.semantic.iter_mut().find(|node| node.text == "Hello") {
+        node.uid.push_str("-renamed");
+    }
+    let uid_report = compare_office_preview(&metadata(), wrong_uid, Some(&baseline));
+    assert_eq!(uid_report.verdict, ComparisonVerdict::Failed);
+    assert!(!uid_report.image_compared);
+    assert!(uid_report.changed_regions.is_empty());
+    assert!(uid_report.failures.iter().any(|failure| matches!(
+        failure,
+        ComparisonFailure::UidMismatch { expected, actual }
+            if expected.starts_with("docs:text:") && actual.ends_with("-renamed")
+    )));
+    assert_eq!(baseline, baseline_saved);
+}
