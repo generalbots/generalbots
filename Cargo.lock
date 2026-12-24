@@ -2215,6 +2215,7 @@ dependencies = [
  "botcore",
  "botdrive",
  "botlib",
+ "botooxml",
  "botscale-pg",
  "botsecurity-auth",
  "botsecurity-core",
