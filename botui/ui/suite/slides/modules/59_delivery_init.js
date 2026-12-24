@@ -285,7 +285,11 @@
       P.root.setAttribute("data-presenter-mode", presenterMode ? "presenter" : "audience");
     }
     if (!P.active) {
-      P.previousFocus = document.activeElement;
+      var previous = document.activeElement;
+      if (!previous || previous === document.body || previous === document.documentElement) {
+        previous = document.getElementById("presenterBtn") || previous;
+      }
+      P.previousFocus = previous;
       P.active = true;
       P.deck = D.deck();
       P.revision = D.revision();
@@ -335,7 +339,12 @@
     if (document.fullscreenElement && document.exitFullscreen) {
       try { document.exitFullscreen().catch(function () { /* optional */ }); } catch (error) { /* optional */ }
     }
-    if (P.previousFocus && typeof P.previousFocus.focus === "function") P.previousFocus.focus();
+    var restore = P.previousFocus;
+    if (!restore || restore === document.body || restore === document.documentElement ||
+        (typeof restore.isConnected === "boolean" && !restore.isConnected)) {
+      restore = document.getElementById("presenterBtn");
+    }
+    if (restore && typeof restore.focus === "function") restore.focus();
     P.previousFocus = null;
     return true;
   }

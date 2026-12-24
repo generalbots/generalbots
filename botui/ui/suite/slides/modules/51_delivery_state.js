@@ -198,7 +198,41 @@
     var total = parseInt(raw, 10);
     return isFinite(total) && total > 0 ? total : 0;
   }
+  function nodeAttached(node) {
+    if (!node) return false;
+    if (typeof node.isConnected === "boolean") return node.isConnected;
+    var host = railHost();
+    if (host && typeof host.contains === "function") {
+      try { return host.contains(node); } catch (error) { /* detached probe */ }
+    }
+    var cursor = node;
+    while (cursor) {
+      if (cursor === document.body || cursor === document.documentElement) return true;
+      cursor = cursor.parentNode;
+    }
+    return false;
+  }
+  function mountRailThumb(index) {
+    var host = railHost();
+    var W = window.GBSlidesThumbWindow;
+    if (!host || !W || typeof W.stateOf !== "function" ||
+        typeof W.scrollToIndex !== "function") return null;
+    var state = W.stateOf(host);
+    if (!state || !state.active) return null;
+    try {
+      W.scrollToIndex(host, index);
+    } catch (error) { return null; }
+    return thumbFor(index);
+  }
   function thumbFor(index) {
+    var host = railHost();
+    var W = window.GBSlidesThumbWindow;
+    if (W && typeof W.stateOf === "function") {
+      var state = W.stateOf(host);
+      if (state && state.records && state.records[index] && state.records[index].node) {
+        return state.records[index].node;
+      }
+    }
     var list = railNodes();
     for (var i = 0; i < list.length; i += 1) {
       var node = list[i];
@@ -321,11 +355,20 @@
     var resolved = Math.max(0, Math.min(count - 1, index));
     var thumbs = railNodes();
     var thumb = thumbFor(resolved) || thumbs[resolved];
-    if (thumb && typeof thumb.click === "function") {
+    // A virtualized rail keeps every record in memory but only mounts the
+    // visible slice. Clicking a detached thumb is a no-op because the
+    // delegated listener lives on the host, so scroll the target into the
+    // mounted window before clicking it.
+    if (!thumb || !nodeAttached(thumb)) thumb = mountRailThumb(resolved) || thumb;
+    if (thumb && nodeAttached(thumb) && typeof thumb.click === "function") {
       if (typeof thumb.scrollIntoView === "function") {
         try { thumb.scrollIntoView({ block: "nearest" }); } catch (error) { /* detached */ }
       }
       thumb.click();
+      return true;
+    }
+    if (thumb && typeof window.gbSlidesNavigateThumb === "function") {
+      window.gbSlidesNavigateThumb(thumb);
       return true;
     }
     if (window.GBSlidesOutline && typeof window.GBSlidesOutline.jump === "function") {

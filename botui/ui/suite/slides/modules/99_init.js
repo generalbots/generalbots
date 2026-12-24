@@ -316,6 +316,10 @@ function applyOpenedDeck(presentation, id, options) {
   });
   pointDeckAt(id);
   bindDeckTitle(id, deckDisplayName(presentation, options.fallbackFile), scope);
+  if (presentation && typeof presentation === 'object') {
+    window.__SLIDES_PRESENTATION__ = presentation;
+    window.__SLIDES_CURRENT_DECK__ = presentation;
+  }
   if (window.SlidesAnimationPersistence && presentation) {
     if (options.reset) window.SlidesAnimationPersistence.resetDeck();
     else if (typeof window.SlidesAnimationPersistence.hydrate === 'function') {
@@ -580,6 +584,8 @@ function loadNewBlankDeck() {
     notice: ''
   });
   pointDeckAt(id);
+  window.__SLIDES_PRESENTATION__ = null;
+  window.__SLIDES_CURRENT_DECK__ = null;
   if (window.SlidesAnimationPersistence) window.SlidesAnimationPersistence.resetDeck();
   requestDeckView(id, generation, '&new=1');
   requestDeckThumbnails(id, generation, '&new=1');
