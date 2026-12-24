@@ -1,6 +1,14 @@
 "use strict";
 
 (function (namespace) {
+    function tr(key, fallback) {
+        return typeof window.gbT === "function" ? window.gbT(key, fallback) : fallback;
+    }
+
+    function setStatusText(root, value) {
+        namespace.query(root, "[data-connected-status]").textContent = value;
+    }
+
     function formatDate(value) {
         if (!value) return "Never";
         var date = new Date(value);
@@ -48,7 +56,7 @@
 
     namespace.renderConnectedLoading = function (root) {
         var view = namespace.query(root, "[data-connected-view]");
-        namespace.query(root, "[data-connected-status]").textContent = "Loading connected services";
+        setStatusText(root, tr("integrations-loading-connected-services", "Loading connected services"));
         view.setAttribute("aria-busy", "true");
         view.innerHTML = '<div class="integrations-skeleton-grid" aria-hidden="true">' + namespace.skeletonCards(3) + '</div>';
     };
@@ -111,14 +119,14 @@
 
     namespace.renderConnectedUnavailable = function (root) {
         var view = namespace.query(root, "[data-connected-view]");
-        namespace.query(root, "[data-connected-status]").textContent = "Status unavailable";
+        setStatusText(root, tr("o365-status-unknown", "Status unavailable"));
         view.setAttribute("aria-busy", "false");
         view.innerHTML = namespace.stateView("!", "Status unavailable", "The workspace context service did not answer, so connections cannot be listed right now. This is a status check failure, not a disconnected account. The provider catalog in Explore remains available.", "retry-connected", "Check again", true);
     };
 
     namespace.renderConnectedError = function (root, reason) {
         var view = namespace.query(root, "[data-connected-view]");
-        namespace.query(root, "[data-connected-status]").textContent = "Status unavailable";
+        setStatusText(root, tr("o365-status-unknown", "Status unavailable"));
         view.setAttribute("aria-busy", "false");
         var copy = "The connection service did not answer this request, so the list cannot be shown. " +
             "This is a status check failure, not a disconnected account.";
@@ -130,7 +138,7 @@
 
     namespace.renderConnectedNoContext = function (root) {
         var view = namespace.query(root, "[data-connected-view]");
-        namespace.query(root, "[data-connected-status]").textContent = "No active bot/workspace context";
+        setStatusText(root, tr("settings-ai-no-active-bot", "No active bot/workspace context"));
         view.setAttribute("aria-busy", "false");
         view.innerHTML = namespace.stateView("0", "No active bot/workspace context",
             "Connections belong to a bot. This installation has no active bot yet, so there is nothing to list; the provider catalog in Explore is still available.",
