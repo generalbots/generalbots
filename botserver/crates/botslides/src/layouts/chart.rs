@@ -93,6 +93,7 @@ pub fn chart_element(chart: &ChartSpec, theme: &PresentationTheme) -> SlideEleme
                 datasets,
             }),
             table_data: None,
+            text_run: None,
         },
         style: ElementStyle {
             fill: None,

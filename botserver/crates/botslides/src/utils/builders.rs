@@ -23,6 +23,7 @@ pub fn create_title_slide(theme: &PresentationTheme) -> Slide {
                     shape_type: None,
                     chart_data: None,
                     table_data: None,
+                    text_run: None,
                 },
                 style: ElementStyle {
                     fill: None,
@@ -60,6 +61,7 @@ pub fn create_title_slide(theme: &PresentationTheme) -> Slide {
                     shape_type: None,
                     chart_data: None,
                     table_data: None,
+                    text_run: None,
                 },
                 style: ElementStyle {
                     fill: None,
@@ -118,6 +120,7 @@ pub fn create_content_slide(theme: &PresentationTheme) -> Slide {
                     shape_type: None,
                     chart_data: None,
                     table_data: None,
+                    text_run: None,
                 },
                 style: ElementStyle {
                     fill: None,
@@ -155,6 +158,7 @@ pub fn create_content_slide(theme: &PresentationTheme) -> Slide {
                     shape_type: None,
                     chart_data: None,
                     table_data: None,
+                    text_run: None,
                 },
                 style: ElementStyle {
                     fill: None,

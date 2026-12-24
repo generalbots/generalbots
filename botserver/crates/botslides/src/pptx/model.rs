@@ -9,7 +9,7 @@
 use crate::ooxml::format::{normalize_align, normalize_color};
 use crate::ooxml::GeometryPx;
 use crate::ooxml::TextFormat;
-use crate::types::{ChartData, Presentation, Slide, SlideElement};
+use crate::types::{ChartData, Presentation, Slide, SlideElement, TextRunSelection};
 
 /// Paragraphs of one slide as the editor model sees them: each text element
 /// contributes one entry per `\n`-separated line, in document order. Blank
@@ -29,6 +29,8 @@ pub fn slide_paragraphs(slide: &Slide) -> Vec<String> {
 #[derive(Debug, Clone)]
 pub struct ModelShape {
     pub paragraphs: Vec<String>,
+    /// Explicit paragraph/run target for a multi-run edit (#4694 S02).
+    pub run_selection: Option<TextRunSelection>,
     pub rect: GeometryPx,
     /// Text formatting the canvas holds for this shape (#3268). Import fills
     /// it from the package, so an untouched deck compares equal on both sides.
@@ -195,6 +197,7 @@ fn model_shape(element: &SlideElement) -> ModelShape {
         .unwrap_or_default();
     ModelShape {
         paragraphs,
+        run_selection: element.content.text_run,
         rect: GeometryPx {
             x: element.x,
             y: element.y,

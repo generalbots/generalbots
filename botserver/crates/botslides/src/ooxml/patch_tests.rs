@@ -91,6 +91,7 @@ fn only_the_planned_part_changes() {
             shape_id: None,
             paragraphs: vec![ParagraphOp::Rewrite {
                 index: 0,
+                run: None,
                 text: "Two edited".to_string(),
             }],
             geometry: None,
@@ -227,6 +228,7 @@ fn a_plan_that_resolves_to_nothing_keeps_the_package() {
             shape_id: None,
             paragraphs: vec![ParagraphOp::Rewrite {
                 index: 0,
+                run: None,
                 text: "Same".to_string(),
             }],
             geometry: None,

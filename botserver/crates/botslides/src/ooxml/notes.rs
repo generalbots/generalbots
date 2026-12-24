@@ -172,6 +172,8 @@ pub struct NotesPlan {
     pub unanchored: Option<usize>,
     /// A changed note paragraph carries an `a:fld` field.
     pub field_unsupported: Option<usize>,
+    /// A changed note paragraph cannot be edited in one verified run.
+    pub run_formatting_unsupported: Option<usize>,
     /// The model added a note paragraph and the body has none to anchor on.
     pub insert_unanchored: bool,
     /// The notes page holds a number of body shapes the model text cannot be
@@ -190,7 +192,7 @@ pub fn plan_notes(body: &[(usize, Shape)], model: &[String]) -> NotesPlan {
     }
     if body.len() == 1 {
         let (index, shape) = &body[0];
-        let single = plan_shape(shape, model);
+        let single = plan_shape(shape, model, None);
         plan.shapes.push(ShapePatch {
             shape: *index,
             shape_id: shape.id,
@@ -202,6 +204,7 @@ pub fn plan_notes(body: &[(usize, Shape)], model: &[String]) -> NotesPlan {
         plan.re_emitted = single.re_emitted;
         plan.unanchored = single.unanchored;
         plan.field_unsupported = single.field_unsupported;
+        plan.run_formatting_unsupported = single.run_formatting_unsupported;
         plan.insert_unanchored = single.insert_unanchored;
         return plan;
     }
@@ -219,11 +222,13 @@ pub fn plan_notes(body: &[(usize, Shape)], model: &[String]) -> NotesPlan {
     for ((index, shape), count) in body.iter().zip(counts.iter()) {
         let end = offset.saturating_add(*count).min(model.len());
         let slice = model.get(offset..end).unwrap_or(&[]);
-        let part = plan_shape(shape, slice);
+        let part = plan_shape(shape, slice, None);
         plan.preserved = plan.preserved.saturating_add(part.preserved);
         plan.re_emitted = plan.re_emitted.saturating_add(part.re_emitted);
         plan.unanchored = plan.unanchored.or(part.unanchored);
         plan.field_unsupported = plan.field_unsupported.or(part.field_unsupported);
+        plan.run_formatting_unsupported =
+            plan.run_formatting_unsupported.or(part.run_formatting_unsupported);
         plan.insert_unanchored |= part.insert_unanchored;
         if !part.ops.is_empty() {
             plan.shapes.push(ShapePatch {

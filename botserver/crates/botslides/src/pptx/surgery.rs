@@ -17,10 +17,7 @@ use std::collections::HashSet;
 use crate::ooxml::package::{
     part_names, read_part_text, rewrite_package_editing, PackageEdits,
 };
-use crate::ooxml::xml::{
-    attr_any_local, attr_in_ns, attr_unprefixed, resolve_part_target, Document, OFFICE_REL_NS,
-};
-
+use super::order_semantics::validate_reorder_semantics;
 use super::surgery_cleanup::owned_slide_parts;
 use super::surgery_parts::{
     add_content_type, layout_target, next_relationship_id, next_slide_id, prune_custom_shows,
@@ -127,9 +124,20 @@ pub fn apply_slide_changes_tracked(
             .map(String::as_str)
             .collect::<Vec<_>>()
             != requested_parts;
-    if reordering {
-        validate_reorder_semantics(original, &presentation, &entries, &kept_parts)?;
-    }
+    let presentation = if reordering {
+        if changes.order.iter().any(|slot| slot.is_none()) {
+            return Err("the slide order asks for a new slide that was not provided".to_string());
+        }
+        validate_reorder_semantics(
+            original,
+            &presentation,
+            &entries,
+            &kept_parts,
+            &requested_parts,
+        )?
+    } else {
+        presentation
+    };
 
     // Build the new slide list in final order, keeping every kept slide's raw
     // `<p:sldId>` tag and relationship id exactly as they were.
@@ -230,142 +238,8 @@ pub fn apply_slide_changes_tracked(
     Ok(AppliedSlides { bytes, created })
 }
 
-/// Sections, custom shows and internal slide links are only allowed through a
-/// reorder when every reference still resolves to a kept slide. Anything the
-/// verifier cannot resolve (dangling target, missing relationship, foreign id)
-/// refuses the reorder instead of silently changing its meaning.
-fn validate_reorder_semantics(
-    original: &[u8],
-    presentation: &str,
-    entries: &[super::surgery_parts::Relationship],
-    kept_parts: &HashSet<&str>,
-) -> Result<(), String> {
-    let document = Document::parse(presentation)
-        .map_err(|error| format!("presentation.xml is unreadable: {error}"))?;
-    let persistent_ids: HashSet<u32> = slide_id_entries(presentation)
-        .iter()
-        .map(|entry| entry.id)
-        .collect();
-    for (index, element) in document.elements.iter().enumerate() {
-        if element.local == "custShow" {
-            for (_, child) in document.descendants(index) {
-                if child.local != "sld" {
-                    continue;
-                }
-                let Some(relationship_id) = attr_in_ns(child, "id", OFFICE_REL_NS)
-                    .or_else(|| attr_any_local(child, "id"))
-                else {
-                    return Err("custom show slide reference has no relationship id".to_string());
-                };
-                let Some(entry) = entries
-                    .iter()
-                    .find(|entry| entry.is_slide && entry.id == relationship_id.trim())
-                else {
-                    return Err(format!(
-                        "custom show references unknown slide relationship {relationship_id}"
-                    ));
-                };
-                let part = target_part(&entry.target);
-                if !kept_parts.contains(part.as_str()) {
-                    return Err(format!(
-                        "custom show references slide {part} that is not kept by the reorder"
-                    ));
-                }
-            }
-        }
-        if element.local == "section" || element.local == "sectionLst" {
-            for (_, child) in document.descendants(index) {
-                if child.local != "sldId" {
-                    continue;
-                }
-                let Some(raw_id) = attr_unprefixed(child, "id")
-                    .or_else(|| attr_any_local(child, "id"))
-                else {
-                    return Err("section slide reference has no persistent id".to_string());
-                };
-                let Ok(id) = raw_id.trim().parse::<u32>() else {
-                    return Err(format!("section slide id {raw_id} is not numeric"));
-                };
-                if !persistent_ids.contains(&id) {
-                    return Err(format!(
-                        "section references slide id {id} that is not in the deck"
-                    ));
-                }
-            }
-        }
-    }
-
-    for part in kept_parts {
-        let part = *part;
-        let Some(xml) = read_part_text(original, part)? else {
-            continue;
-        };
-        let rels = read_part_text(original, &rels_part_name(part))?;
-        let slide_relationships = rels
-            .as_deref()
-            .map(relationships)
-            .unwrap_or_default();
-        for rel in &slide_relationships {
-            if !rel.is_slide {
-                continue;
-            }
-            let target = resolve_part_target(part, &rel.target);
-            if !kept_parts.contains(target.as_str()) {
-                return Err(format!(
-                    "internal slide link on {part} has slide relationship {} targeting slide {target} that is not kept by the reorder",
-                    rel.id
-                ));
-            }
-        }
-        if !xml.contains("hlinksldjump") && !xml.contains("hlinkshowjump") {
-            continue;
-        }
-        let slide_document = Document::parse(&xml)
-            .map_err(|error| format!("slide {part} is unreadable for internal links: {error}"))?;
-        for element in &slide_document.elements {
-            if element.local != "hlinkClick" && element.local != "hlinkMouseOver" {
-                continue;
-            }
-            let action = attr_unprefixed(element, "action")
-                .or_else(|| attr_any_local(element, "action"))
-                .unwrap_or("");
-            let lower = action.to_ascii_lowercase();
-            if !lower.contains("hlinksldjump") && !lower.contains("hlinkshowjump") {
-                continue;
-            }
-            let Some(relationship_id) = attr_in_ns(element, "id", OFFICE_REL_NS)
-                .or_else(|| attr_any_local(element, "id"))
-            else {
-                return Err(format!(
-                    "internal slide link on {part} has no relationship id"
-                ));
-            };
-            let Some(rel) = slide_relationships
-                .iter()
-                .find(|rel| rel.id == relationship_id.trim())
-            else {
-                return Err(format!(
-                    "internal slide link on {part} references missing relationship {relationship_id}"
-                ));
-            };
-            if !rel.is_slide {
-                return Err(format!(
-                    "internal slide link on {part} relationship {relationship_id} is not a slide target"
-                ));
-            }
-            let target = resolve_part_target(part, &rel.target);
-            if !kept_parts.contains(target.as_str()) {
-                return Err(format!(
-                    "internal slide link on {part} targets slide {target} that is not kept by the reorder"
-                ));
-            }
-        }
-    }
-    Ok(())
-}
-
 /// `slides/slide3.xml` → `ppt/slides/slide3.xml`.
-fn target_part(target: &str) -> String {
+pub(super) fn target_part(target: &str) -> String {
     let target = target.trim_start_matches('/');
     if let Some(rest) = target.strip_prefix("slides/") {
         format!("ppt/slides/{rest}")
@@ -377,7 +251,7 @@ fn target_part(target: &str) -> String {
 }
 
 /// `ppt/slides/slide3.xml` → `ppt/slides/_rels/slide3.xml.rels`.
-fn rels_part_name(part: &str) -> String {
+pub(super) fn rels_part_name(part: &str) -> String {
     let base = part.rsplit('/').next().unwrap_or(part);
     match part.rsplit_once('/') {
         Some((dir, _)) => format!("{dir}/_rels/{base}.rels"),

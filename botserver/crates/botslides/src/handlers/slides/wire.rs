@@ -8,6 +8,7 @@
 
 use crate::types::{
     ChartData, ChartDataset, ElementContent, ElementStyle, SlideElement, TableCell, TableData,
+    TextRunSelection,
 };
 use uuid::Uuid;
 
@@ -36,6 +37,29 @@ pub(super) fn slide_index_of(payload: &serde_json::Value) -> usize {
                 .and_then(|value| value.parse::<u64>().ok())
         })
         .unwrap_or(0) as usize
+}
+
+/// Explicit paragraph/run address for a multi-run text replacement (#4694).
+/// Accepts `text_run: {paragraph, run}` or flat `paragraph_index`+`run_index`.
+pub(super) fn text_run_selection(payload: &serde_json::Value) -> Option<TextRunSelection> {
+    if let Some(value) = payload.get("text_run") {
+        if let Ok(selection) = serde_json::from_value::<TextRunSelection>(value.clone()) {
+            return Some(selection);
+        }
+    }
+    let index = |key: &str| {
+        payload.get(key).and_then(|value| {
+            value.as_u64().and_then(|number| usize::try_from(number).ok()).or_else(|| {
+                value
+                    .as_str()
+                    .and_then(|text| text.trim().parse::<usize>().ok())
+            })
+        })
+    };
+    Some(TextRunSelection {
+        paragraph: index("paragraph_index")?,
+        run: index("run_index")?,
+    })
 }
 
 pub(super) fn wire_element(payload: &serde_json::Value) -> Option<SlideElement> {
@@ -197,6 +221,7 @@ pub(super) fn wire_element(payload: &serde_json::Value) -> Option<SlideElement> 
             shape_type: text("shape_type"),
             chart_data,
             table_data,
+            text_run: text_run_selection(payload),
         },
         style: ElementStyle {
             fill: text("fill"),
@@ -211,4 +236,44 @@ pub(super) fn wire_element(payload: &serde_json::Value) -> Option<SlideElement> 
         z_index: 0,
         locked: false,
     })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{text_run_selection, wire_element};
+    use crate::types::{ElementContent, TextRunSelection};
+    use serde_json::json;
+
+    #[test]
+    fn explicit_text_run_is_accepted_in_nested_and_flat_payloads() {
+        let nested = json!({ "text_run": { "paragraph": 1, "run": 2 } });
+        assert_eq!(
+            text_run_selection(&nested),
+            Some(TextRunSelection { paragraph: 1, run: 2 })
+        );
+        let flat = json!({ "paragraph_index": "1", "run_index": 2 });
+        assert_eq!(
+            text_run_selection(&flat),
+            Some(TextRunSelection { paragraph: 1, run: 2 })
+        );
+        let element = wire_element(&json!({
+            "element_id": "e1", "element_type": "text", "text": "Bold Xplain",
+            "paragraph_index": 0, "run_index": 1
+        }))
+        .expect("flat element");
+        assert_eq!(element.content.text.as_deref(), Some("Bold Xplain"));
+        assert_eq!(
+            element.content.text_run,
+            Some(TextRunSelection { paragraph: 0, run: 1 })
+        );
+        let content: ElementContent = serde_json::from_value(json!({
+            "text": "Bold Xplain",
+            "text_run": { "paragraph": 0, "run": 1 }
+        }))
+        .expect("nested model content");
+        assert_eq!(
+            content.text_run,
+            Some(TextRunSelection { paragraph: 0, run: 1 })
+        );
+    }
 }

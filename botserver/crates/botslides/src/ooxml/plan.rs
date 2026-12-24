@@ -74,8 +74,14 @@ pub struct TextFormat {
 /// One paragraph edit, addressed by its position in the source shape.
 #[derive(Debug, Clone, PartialEq)]
 pub enum ParagraphOp {
-    /// The paragraph text changed: rewrite its first run, empty the rest.
-    Rewrite { index: usize, text: String },
+    /// The paragraph text changed. `run` selects the run whose `<a:t>` span
+    /// may be edited; `None` lets the patch infer one only when unambiguous.
+    /// `text` is always the complete new paragraph text.
+    Rewrite {
+        index: usize,
+        run: Option<usize>,
+        text: String,
+    },
     /// The paragraph no longer exists in the model: drop the whole `<a:p>`.
     Remove { index: usize },
     /// The model holds a paragraph the source does not: insert a copy of

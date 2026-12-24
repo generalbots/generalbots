@@ -308,6 +308,7 @@ pub(super) fn styled_shape(
 ) -> ModelShape {
     ModelShape {
         paragraphs: paragraphs.iter().map(|text| text.to_string()).collect(),
+        run_selection: None,
         rect: GeometryPx {
             x: rect.0,
             y: rect.1,
