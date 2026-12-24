@@ -11,6 +11,8 @@ pub use save_back::{
     PendingWriteRecord, SaveBackCode, SaveBackJournal, SaveBackPolicy, SaveBackState,
     SaveBackWriter,
 };
+mod save_back_committed;
+pub use save_back_committed::{CommittedWriteRecord, SaveBackLedger};
 
 /// #2459 — runtime-wide metrics handle. The runtime sets it once at boot with
 /// the very collector the exporter scrapes, so states built here share it.
