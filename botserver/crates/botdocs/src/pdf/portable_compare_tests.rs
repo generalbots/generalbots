@@ -1,8 +1,8 @@
 use super::pdf_pages_preview_output;
 use crate::pdf::model::{Line, Page, PlacedImage, Rule, Segment, Tag};
 use botooxml::compare::{
-    AppKind, ComparisonFailure, ComparisonVerdict, RenderTolerance, UnverifiedReason,
-    ViewportSize,
+    AppKind, ComparisonFailure, ComparisonVerdict, ImageFrame, RenderTolerance,
+    UnverifiedReason, ViewportSize,
 };
 use botooxml::compare_office::{compare_office_preview, office_baseline, OfficePreviewMetadata};
 
@@ -95,7 +95,7 @@ fn actual_pdf_pages_feed_the_compare_oracle_deterministically() {
         .any(|node| node.uid.starts_with("docs:image:") && node.text == "Logo"));
     let baseline = office_baseline(
         AppKind::Docs,
-        "docs-pdf-baseline",
+        "docs-pdf-preview",
         metadata().environment.clone(),
         first.clone(),
     );
@@ -111,7 +111,7 @@ fn actual_pdf_pages_feed_the_compare_oracle_deterministically() {
 fn damaged_pdf_layout_reports_geometry_and_effect_deltas() {
     let baseline = office_baseline(
         AppKind::Docs,
-        "docs-pdf-baseline",
+        "docs-pdf-preview",
         metadata().environment.clone(),
         pdf_pages_preview_output(&[sample_page()], 7).expect("valid page projection"),
     );
@@ -155,4 +155,53 @@ fn absent_native_or_browser_baseline_stays_unverified() {
     assert_eq!(report.unverified, Some(UnverifiedReason::MissingBaseline));
     assert!(report.failures.is_empty());
     assert!(!report.image_compared);
+}
+
+const INERT_RGBA: &[u8] = include_bytes!(
+    "../../../botooxml/tests/fixtures/4715/inert_reference_4x4.rgba"
+);
+
+fn inert_image() -> ImageFrame {
+    ImageFrame {
+        width: 4,
+        height: 4,
+        rgba: INERT_RGBA.to_vec(),
+    }
+}
+
+#[test]
+fn docs_pdf_preview_positive_image_and_damaged_changed_region() {
+    let output = pdf_pages_preview_output(&[sample_page()], 7)
+        .expect("valid page projection")
+        .with_image(inert_image());
+    let baseline = office_baseline(
+        AppKind::Docs,
+        "docs-pdf-preview",
+        metadata().environment.clone(),
+        output.clone(),
+    );
+    let positive = compare_office_preview(&metadata(), output.clone(), Some(&baseline));
+    assert_eq!(positive.verdict, ComparisonVerdict::Passed);
+    assert!(positive.semantic_first);
+    assert!(positive.image_compared);
+    assert!(positive.changed_regions.is_empty());
+    assert_eq!(positive.geometry_deltas.len(), baseline.semantic.len());
+
+    let mut damaged = output;
+    if let Some(image) = damaged.image.as_mut() {
+        if let Some(pixel) = image.rgba.get_mut(0..4) {
+            pixel.copy_from_slice(&[0, 0, 0, 255]);
+        }
+    }
+    let report = compare_office_preview(&metadata(), damaged, Some(&baseline));
+    assert_eq!(report.verdict, ComparisonVerdict::Failed);
+    assert!(report.image_compared);
+    assert_eq!(report.changed_regions.len(), 1);
+    if let Some(region) = report.changed_regions.first() {
+        assert_eq!(region.changed_pixels, 1);
+    }
+    assert!(matches!(
+        report.failures.first(),
+        Some(ComparisonFailure::ImageChangedRegions { changed_pixels: 1, .. })
+    ));
 }

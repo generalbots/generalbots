@@ -1,0 +1,14 @@
+# R08 preview-comparison inert fixtures
+
+These files are synthetic, hand-authored test data for the pure-Rust
+semantic-first comparison oracle (`botooxml::compare`), not screenshots or
+captures from a native renderer or browser.
+
+- `pinned_environment.txt` pins fonts, locale, time zone, scale, viewport,
+  renderer version and explicit comparison tolerances for the fixture case.
+- `inert_reference_4x4.rgba` is 4x4 raw RGBA (64 bytes) used only as inert
+  reference image data. It is approved fixture data, not external evidence.
+
+Real native-vs-browser raster evidence still requires an approved external
+reference image and an authorized renderer run; until then that image evidence
+is explicitly unverified rather than fabricated from these fixtures.

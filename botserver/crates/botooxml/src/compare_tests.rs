@@ -56,7 +56,7 @@ fn image(width: usize, height: usize, pixel: [u8; 4]) -> ImageFrame {
 fn baseline(app: AppKind, uid: &str) -> ApprovedBaseline {
     ApprovedBaseline {
         app,
-        case_id: format!("approved-{uid}"),
+        case_id: format!("case-{uid}"),
         environment: environment(&["Helvetica", "Arial"]),
         semantic: vec![node(uid, "shape", Rect::new(10.0, 20.0, 100.0, 40.0), "Title", &["g1", "g2"])],
         reference_image: Some(image(3, 2, [255, 255, 255, 255])),
@@ -66,7 +66,7 @@ fn baseline(app: AppKind, uid: &str) -> ApprovedBaseline {
 fn candidate(app: AppKind, uid: &str) -> CandidatePreview {
     CandidatePreview {
         app,
-        case_id: format!("candidate-{uid}"),
+        case_id: format!("case-{uid}"),
         environment: environment(&["Helvetica", "Arial"]),
         semantic: vec![node(uid, "shape", Rect::new(10.0, 20.0, 100.0, 40.0), "Title", &["g1", "g2"])],
         image: Some(image(3, 2, [255, 255, 255, 255])),
@@ -301,7 +301,8 @@ fn geometry_tolerance_boundary_and_pinned_environment_checks_are_explicit() {
     assert_eq!(report.verdict, ComparisonVerdict::Unverified);
     assert!(matches!(
         report.unverified,
-        Some(UnverifiedReason::EnvironmentMismatch(message)) if message.contains("geometry delta")
+        Some(UnverifiedReason::InvalidTolerance(ref message))
+            if message.contains("geometry delta")
     ));
 
     let mut bad_fraction = tolerance();
@@ -314,7 +315,7 @@ fn geometry_tolerance_boundary_and_pinned_environment_checks_are_explicit() {
     assert_eq!(report.verdict, ComparisonVerdict::Unverified);
     assert!(matches!(
         report.unverified,
-        Some(UnverifiedReason::EnvironmentMismatch(message))
+        Some(UnverifiedReason::InvalidTolerance(ref message))
             if message.contains("changed region fraction")
     ));
 }

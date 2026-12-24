@@ -4,9 +4,10 @@ use crate::viewport_adapter::{
     SheetViewportGeometry, SheetViewportHit,
 };
 use botooxml::compare::{
-    AppKind, ComparisonFailure, ComparisonVerdict, RenderTolerance, UnverifiedReason, ViewportSize,
+    AppKind, ComparisonFailure, ComparisonVerdict, ImageFrame, RenderTolerance, UnverifiedReason,
+    ViewportSize,
 };
-use botooxml::compare_office::{office_baseline, OfficePreviewMetadata};
+use botooxml::compare_office::{compare_office_preview, office_baseline, OfficePreviewMetadata};
 
 fn tolerance() -> RenderTolerance {
     RenderTolerance {
@@ -103,7 +104,7 @@ fn sheet_viewport_preview_is_deterministic_and_passes_against_its_baseline() {
         .all(|pair| pair[0].uid < pair[1].uid));
     let baseline = office_baseline(
         AppKind::Sheet,
-        "sheet-viewport-baseline",
+        "sheet-viewport-case",
         metadata().environment.clone(),
         first.clone(),
     );
@@ -118,7 +119,7 @@ fn sheet_viewport_preview_is_deterministic_and_passes_against_its_baseline() {
 fn damaged_sheet_viewport_reports_geometry_effect_and_text_deltas() {
     let baseline = office_baseline(
         AppKind::Sheet,
-        "sheet-viewport-baseline",
+        "sheet-viewport-case",
         metadata().environment.clone(),
         sheet_viewport_output(&geometry()),
     );
@@ -156,4 +157,58 @@ fn sheet_viewport_without_baseline_is_unverified() {
     assert_eq!(report.verdict, ComparisonVerdict::Unverified);
     assert_eq!(report.unverified, Some(UnverifiedReason::MissingBaseline));
     assert!(report.failures.is_empty());
+}
+
+const INERT_RGBA: &[u8] = include_bytes!(
+    "../../botooxml/tests/fixtures/4715/inert_reference_4x4.rgba"
+);
+
+fn inert_image() -> ImageFrame {
+    ImageFrame {
+        width: 4,
+        height: 4,
+        rgba: INERT_RGBA.to_vec(),
+    }
+}
+
+#[test]
+fn sheet_viewport_positive_inert_image_and_clipped_hit_control_failure() {
+    let output = sheet_viewport_output(&geometry()).with_image(inert_image());
+    let baseline = office_baseline(
+        AppKind::Sheet,
+        "sheet-viewport-case",
+        metadata().environment.clone(),
+        output.clone(),
+    );
+    let positive = compare_office_preview(&metadata(), output.clone(), Some(&baseline));
+    assert_eq!(positive.verdict, ComparisonVerdict::Passed);
+    assert!(positive.semantic_first);
+    assert!(positive.image_compared);
+    assert!(positive.changed_regions.is_empty());
+    assert_eq!(positive.geometry_deltas.len(), baseline.semantic.len());
+
+    let mut damaged = output;
+    if let Some(image) = damaged.image.as_mut() {
+        if let Some(pixel) = image.rgba.get_mut(0..4) {
+            pixel.copy_from_slice(&[0, 0, 0, 255]);
+        }
+    }
+    let report = compare_office_preview(&metadata(), damaged, Some(&baseline));
+    assert_eq!(report.verdict, ComparisonVerdict::Failed);
+    assert!(report.image_compared);
+    assert_eq!(report.changed_regions.len(), 1);
+    if let Some(region) = report.changed_regions.first() {
+        assert_eq!(region.changed_pixels, 1);
+    }
+
+    let mut clipped = geometry();
+    clipped.cells[0].bounds_css_px.x_css_px = 790.0;
+    let clipped_output = sheet_viewport_output(&clipped).with_image(inert_image());
+    let clipped_report = compare_office_preview(&metadata(), clipped_output, Some(&baseline));
+    assert_eq!(clipped_report.verdict, ComparisonVerdict::Failed);
+    assert!(clipped_report.failures.iter().any(|failure| matches!(
+        failure,
+        ComparisonFailure::ClippedControl { control_uid, .. }
+            if control_uid == "sheet:hit-target"
+    )));
 }

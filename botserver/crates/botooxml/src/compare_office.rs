@@ -146,6 +146,44 @@ pub fn semantic_control(
     }
 }
 
+/// True when `inner` lies inside `outer`, allowing only floating rounding.
+pub fn rect_fits_within(outer: Rect, inner: Rect) -> bool {
+    let epsilon = 1e-6;
+    inner.x_css_px >= outer.x_css_px - epsilon
+        && inner.y_css_px >= outer.y_css_px - epsilon
+        && inner.right() <= outer.right() + epsilon
+        && inner.bottom() <= outer.bottom() + epsilon
+}
+
+fn node_clip_id(list: &DisplayList, node: NodeId) -> Option<NodeId> {
+    if let Some(run) = list.text_runs.iter().find(|run| run.id == node) {
+        return run.clip_id;
+    }
+    if let Some(path) = list.paths.iter().find(|path| path.id == node) {
+        return path.clip_id;
+    }
+    list.images
+        .iter()
+        .find(|image| image.id == node)
+        .and_then(|image| image.clip_id)
+}
+
+fn hit_is_clipped(list: &DisplayList, node: NodeId, hit_bounds: Rect) -> bool {
+    if let Some(clip_id) = node_clip_id(list, node) {
+        match list.clips.iter().find(|clip| clip.id == clip_id) {
+            Some(clip) if rect_fits_within(clip.rect_css_px, hit_bounds) => {}
+            _ => return true,
+        }
+    }
+    if list.pages.is_empty() {
+        return true;
+    }
+    !list
+        .pages
+        .iter()
+        .any(|page| rect_fits_within(page.bounds_css_px, hit_bounds))
+}
+
 /// Converts the Docs portable display list (built from PDF pages) into stable
 /// semantic nodes. Accessible role/label and hit targets remain attached.
 pub fn docs_display_list_output(output: &RenderOutput) -> OfficePreviewOutput {
@@ -196,11 +234,12 @@ pub fn docs_display_list_output(output: &RenderOutput) -> OfficePreviewOutput {
             run.font_family, run.font_size_css_px, run.direction
         ));
         if let Some(hit) = list.hit_rects.iter().find(|hit| hit.node == run.id) {
+            let clipped = hit_is_clipped(list, run.id, hit.hit_bounds_css_px);
             node.controls.push(semantic_control(
                 format!("docs:hit:{}", run.id),
                 "hit-target",
                 format!("expanded:{:.2}", hit.expanded_css_px),
-                false,
+                clipped,
             ));
         }
         nodes.push(node);
@@ -227,11 +266,12 @@ pub fn docs_display_list_output(output: &RenderOutput) -> OfficePreviewOutput {
             path.stroke, path.fill
         ));
         if let Some(hit) = list.hit_rects.iter().find(|hit| hit.node == path.id) {
+            let clipped = hit_is_clipped(list, path.id, hit.hit_bounds_css_px);
             node.controls.push(semantic_control(
                 format!("docs:hit:{}", path.id),
                 "hit-target",
                 format!("expanded:{:.2}", hit.expanded_css_px),
-                false,
+                clipped,
             ));
         }
         nodes.push(node);
@@ -258,11 +298,12 @@ pub fn docs_display_list_output(output: &RenderOutput) -> OfficePreviewOutput {
             image.image_id, image.crop
         ));
         if let Some(hit) = list.hit_rects.iter().find(|hit| hit.node == image.id) {
+            let clipped = hit_is_clipped(list, image.id, hit.hit_bounds_css_px);
             node.controls.push(semantic_control(
                 format!("docs:hit:{}", image.id),
                 "hit-target",
                 format!("expanded:{:.2}", hit.expanded_css_px),
-                false,
+                clipped,
             ));
         }
         nodes.push(node);
