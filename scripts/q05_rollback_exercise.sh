@@ -235,17 +235,21 @@ verify_cold_reopen() {
   [[ "$actual_fingerprint_hash" == "$expected_fingerprint_hash" ]] \
     || fail "stored package fingerprint changed: $actual_fingerprint_hash != $expected_fingerprint_hash"
 
+  [[ -f "$evidence_dir/node-result.json" ]] \
+    || fail "old-client draft recovery evidence missing; run the Node recovery step first"
+  jq -e '.status == "PASS" and (.failures | type == "array" and length == 0)' \
+    "$evidence_dir/node-result.json" >/dev/null \
+    || fail "old-client draft recovery did not pass"
+
   start_server cold 1
   local status
   status="$(curl -sS --max-time 30 -o "$evidence_dir/07-cold-load.json" -w '%{http_code}' \
     -H "x-q05-owner: $owner" "$base_url/api/docs/load?id=$doc_id")"
   [[ "$status" == 200 ]] || { cat "$evidence_dir/07-cold-load.json" >&2; fail "cold load returned HTTP $status"; }
-  if [[ -f "$evidence_dir/node-result.json" ]]; then
-    local expected_body
-    expected_body="$(jq -r '.restored_body' "$evidence_dir/node-result.json")"
-    jq -e --arg body "$expected_body" '.content == $body' "$evidence_dir/07-cold-load.json" >/dev/null \
-      || { cat "$evidence_dir/07-cold-load.json" >&2; fail "cold load did not match the old-client restored body"; }
-  fi
+  local expected_body
+  expected_body="$(jq -r '.restored_body' "$evidence_dir/node-result.json")"
+  jq -e --arg body "$expected_body" '.content == $body' "$evidence_dir/07-cold-load.json" >/dev/null \
+    || { cat "$evidence_dir/07-cold-load.json" >&2; fail "cold load did not match the old-client restored body"; }
 
   status="$(curl -sS --max-time 60 -D "$evidence_dir/08-cold-export.headers" \
     -o "$evidence_dir/08-cold-export.docx" -w '%{http_code}' \
@@ -255,20 +259,20 @@ verify_cold_reopen() {
   grep -iq '^x-gb-docx-fidelity:' "$evidence_dir/08-cold-export.headers" \
     || fail "cold DOCX export did not report its fidelity header"
 
-  local cold_package_hash
+  local cold_package_hash cold_fingerprint_hash
   cold_package_hash="$(file_sha256 "$package_file")"
   [[ "$cold_package_hash" == "$expected_package_hash" ]] \
     || fail "cold export/load changed the stored DOCX package"
+  cold_fingerprint_hash="$(file_sha256 "$fingerprint_file")"
+  [[ "$cold_fingerprint_hash" == "$expected_fingerprint_hash" ]] \
+    || fail "cold export/load changed the stored package fingerprint"
   snapshot_storage "$evidence_dir/snapshots/post-cold-reopen.sha256"
   stop_server cold
 
   local harness_sha fixture_sha node_status
   harness_sha="$(file_sha256 "$harness_bin")"
   fixture_sha="$(file_sha256 "$fixture")"
-  node_status="unknown"
-  if [[ -f "$evidence_dir/node-result.json" ]]; then
-    node_status="$(jq -r '.status // "unknown"' "$evidence_dir/node-result.json")"
-  fi
+  node_status="$(jq -r '.status // "unknown"' "$evidence_dir/node-result.json")"
 
   jq -n \
     --arg build_sha "$build_sha" \
@@ -278,7 +282,7 @@ verify_cold_reopen() {
     --arg package_before "$expected_package_hash" \
     --arg package_after "$cold_package_hash" \
     --arg fingerprint_before "$expected_fingerprint_hash" \
-    --arg fingerprint_after "$actual_fingerprint_hash" \
+    --arg fingerprint_after "$cold_fingerprint_hash" \
     --arg node_status "$node_status" \
     '{
       issue: 4721,

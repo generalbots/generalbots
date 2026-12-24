@@ -41,6 +41,20 @@ const PARITY_REQUEST = [
 ].join("\n");
 const PARITY_RESPONSE =
   "GBR1|id=07070707070707070707070707070707|seq=1|rev=1|outcome=applied:true|save=not-saved|focus=9:0-5:false|text=46696e616c";
+const INVALID_RANGE_REQUEST = [
+  "GBR1",
+  "version=1",
+  "id=08080808080808080808080808080808",
+  "revision=0",
+  "sequence=1",
+  "budget=1048576",
+  "op=edit",
+  "range=0:99",
+  "text=46696e616c",
+  "composition=43",
+].join("\n");
+const INVALID_RANGE_RESPONSE =
+  "GBR1|id=08080808080808080808080808080808|seq=1|rev=0|outcome=rejected:invalid-text-range|save=not-saved|focus=9:0-5:false|text=4472616674";
 
 const checks = [];
 
@@ -357,6 +371,42 @@ async function main() {
     "gb_process response is byte-for-byte deterministic after reset",
   );
 
+  const invalidRequestBytes = encode(INVALID_RANGE_REQUEST);
+  const invalidInputPtr = exports.gb_alloc(invalidRequestBytes.length);
+  const invalidOutputPtr = exports.gb_alloc(256);
+  check(
+    invalidInputPtr !== 0 && invalidOutputPtr !== 0,
+    "gb_alloc provides buffers for the untrusted byte-range refusal proof",
+  );
+  check(
+    exports.gb_reset(draftPtr, draftBytes.length, 0, 0) === 0,
+    "gb_reset restores Draft before the untrusted byte-range check",
+  );
+  writeBytes(invalidInputPtr, invalidRequestBytes);
+  const invalidWritten = exports.gb_process(
+    invalidInputPtr,
+    invalidRequestBytes.length,
+    invalidOutputPtr,
+    256,
+    9,
+    0,
+    5,
+    0,
+  );
+  const invalidResponse = decode(readBytes(invalidOutputPtr, invalidWritten));
+  check(
+    invalidWritten > 0 && invalidResponse === INVALID_RANGE_RESPONSE,
+    "gb_process refuses an out-of-bounds byte range without mutating text or revision",
+  );
+  check(
+    invalidResponse.includes("outcome=rejected:invalid-text-range") &&
+      invalidResponse.includes("save=not-saved") &&
+      invalidResponse.includes("rev=0") &&
+      invalidResponse.includes("text=4472616674"),
+    "untrusted byte-range refusal preserves not-saved/source-text invariants",
+  );
+  exports.gb_free(invalidInputPtr, invalidRequestBytes.length);
+  exports.gb_free(invalidOutputPtr, 256);
   exports.gb_free(draftPtr, draftBytes.length);
   exports.gb_free(inputPtr, requestBytes.length);
   exports.gb_free(outputPtr, expectedResponseBytes.length);

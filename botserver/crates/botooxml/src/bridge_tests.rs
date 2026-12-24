@@ -34,18 +34,11 @@ fn fixture_round_trips_and_native_wasm_normalized_outcome_is_equal() {
         assert_eq!(envelope.sequence, 1);
         assert_eq!(encode_envelope(envelope), input);
     }
+    let expected = "GBR1|id=07070707070707070707070707070707|seq=1|rev=1|outcome=applied:true|save=not-saved|focus=9:0-5:false|text=46696e616c";
     let first = run_parity_fixture();
     let second = run_parity_fixture();
     assert_eq!(first, second);
-    assert!(first.is_ok());
-    if let Ok(first) = first {
-        assert!(first.contains("outcome=applied:true"));
-        assert!(first.contains("save=not-saved"));
-        assert!(first.contains("rev=1"));
-        assert!(first.contains("id=07070707070707070707070707070707"));
-        assert!(first.contains("text=46696e616c"));
-        assert!(first.contains("focus=9:0-5:false"));
-    }
+    assert_eq!(first, Ok(expected.to_string()));
 }
 
 #[test]

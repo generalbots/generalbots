@@ -249,6 +249,15 @@
       check(edited.saveStatus.kind === "not-saved",
         "browser Worker edit reports save=not-saved");
 
+      var invalidRange = await host.edit({
+        opaqueId: id(4), startByte: 0, endByte: 99, replacement: "Bad"
+      });
+      check(invalidRange.outcome.kind === "rejected" &&
+        invalidRange.outcome.code === "invalid-text-range" &&
+        invalidRange.saveStatus.kind === "not-saved" &&
+        invalidRange.text === "Final" && invalidRange.documentRevision === 2,
+      "browser Worker refuses an out-of-bounds byte range without mutating state or saving");
+
       var duplicateComposition = await host.edit({
         opaqueId: id(2), startByte: 0, endByte: 5,
         replacement: "Other", compositionId: 77
