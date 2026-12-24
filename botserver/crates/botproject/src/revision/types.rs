@@ -194,6 +194,8 @@ pub enum RevisionError {
     ScheduleConflict(String),
     /// P06 — an unknown resource unit scaling version is refused.
     InvalidResourceUnits(String),
+    /// P06 — unresolved task, resource or assignment references block apply.
+    UnresolvedReferences(String),
 }
 
 impl std::fmt::Display for RevisionError {
@@ -205,6 +207,7 @@ impl std::fmt::Display for RevisionError {
             Self::InvalidDecision(message) => write!(formatter, "{message}"),
             Self::ScheduleConflict(message) => write!(formatter, "{message}"),
             Self::InvalidResourceUnits(message) => write!(formatter, "{message}"),
+            Self::UnresolvedReferences(message) => write!(formatter, "{message}"),
         }
     }
 }

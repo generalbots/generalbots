@@ -34,3 +34,5 @@ mod revision_4275_apply_tests;
 mod project_revision_guard_tests;
 #[cfg(test)]
 mod revision_source_binding_tests;
+#[cfg(test)]
+mod project_p06_p05_fix_tests;

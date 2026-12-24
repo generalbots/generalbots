@@ -3,15 +3,15 @@ use super::*;
 use botsecurity_core::upload_policy::{self, UploadClass};
 use crate::revision::{self, RevisionApplyResult, RevisionDecision, RevisionError};
 
-struct ParsedImport {
-    bytes: Vec<u8>,
-    filename: String,
-    explicit_format: Option<String>,
-    project_id: Option<Uuid>,
-    base_revision: Option<u64>,
-    decisions: Vec<RevisionDecision>,
-    approval_token: Option<String>,
-    idempotency_key: Option<String>,
+pub(super) struct ParsedImport {
+    pub(super) bytes: Vec<u8>,
+    pub(super) filename: String,
+    pub(super) explicit_format: Option<String>,
+    pub(super) project_id: Option<Uuid>,
+    pub(super) base_revision: Option<u64>,
+    pub(super) decisions: Vec<RevisionDecision>,
+    pub(super) approval_token: Option<String>,
+    pub(super) idempotency_key: Option<String>,
 }
 
 #[derive(Deserialize)]
@@ -215,6 +215,8 @@ fn revision_api_error(error: RevisionError) -> ApiError {
                 "code": "resource_units_unknown",
             })),
         ),
+        RevisionError::UnresolvedReferences(message) =>
+            (StatusCode::CONFLICT, Json(serde_json::json!({"error": message, "code": "unresolved_references"}))),
     }
 }
 
@@ -271,7 +273,7 @@ fn verify_base_revision(
     Ok(base)
 }
 
-async fn preview_import_request(
+pub(super) async fn preview_import_request(
     service: &Arc<ProjectService>,
     user: &AuthenticatedUser,
     upload: ParsedImport,
@@ -305,7 +307,7 @@ async fn preview_import_request(
     )))
 }
 
-async fn compare_import_request(
+pub(super) async fn compare_import_request(
     service: &Arc<ProjectService>,
     user: &AuthenticatedUser,
     upload: ParsedImport,
@@ -434,12 +436,7 @@ pub async fn restore_project_revision(
     .map(Json)
 }
 
-fn lift_some<T>(value: Option<T>, missing: &str) -> Result<T, ApiError> {
-    match value {
-        Some(value) => Ok(value),
-        None => Err(not_found(missing)),
-    }
-}
+fn lift_some<T>(value: Option<T>, missing: &str) -> Result<T, ApiError> { value.ok_or_else(|| not_found(missing)) }
 
 #[cfg(test)]
 #[path = "import_revision_tests.rs"]
