@@ -296,7 +296,8 @@ fn opc_profile_flags_prohibit_preservation_writes() {
     assert!(parsed.profile.active_content);
     assert_eq!(parsed.profile.label(), "active_content");
     assert!(!parsed.preservation_allowed());
-    let embedded = parsed.member("word/embeddings/oleObject1.bin").unwrap();
+    let embedded = parsed.member("word/embeddings/oleobject1.bin").unwrap();
+    assert_eq!(embedded.name, "word/embeddings/oleObject1.bin");
     assert_eq!(embedded.role, MemberRole::EmbeddedObject);
     assert_eq!(embedded.content_type, None);
     assert!(matches!(
