@@ -8,7 +8,8 @@ use super::corpus::{
     get_str, read_manifest, resolve_pinned_input, resolve_root, write_json_report,
 };
 use super::package::{
-    apply_allowed_deltas, compare_packages, load_package_bytes, load_package_path, Delta,
+    apply_allowed_deltas, compare_packages, load_package_bytes, load_package_path,
+    structural_counts, Delta,
 };
 use super::super::support::{sha256_hex, zip_entries, zip_read_entry, zip_stored, ZipBuildEntry};
 use serde_json::{Map, Value};
@@ -143,42 +144,73 @@ fn evaluate_failing_mutation(
         Value::String(expected_category.clone()),
     );
     match mutated {
-        Ok(mutated_pkg) => match compare_packages(patched, &mutated_pkg) {
-            Ok(comparison) => {
-                let rejected = !comparison.passed();
-                let category_ok = comparison
-                    .deltas
-                    .iter()
-                    .any(|delta| delta.category == expected_category);
-                let diagnostic = diagnostics_text(&comparison.deltas);
-                let diagnostics_ok = must_include
-                    .iter()
-                    .all(|needle| diagnostic.contains(needle));
-                let passed = rejected && category_ok && diagnostics_ok;
-                item.insert("rejected".to_string(), Value::Bool(rejected));
-                item.insert("category_ok".to_string(), Value::Bool(category_ok));
-                item.insert("diagnostics_ok".to_string(), Value::Bool(diagnostics_ok));
-                item.insert("passed".to_string(), Value::Bool(passed));
-                item.insert("diagnostic".to_string(), Value::String(diagnostic));
-                item.insert(
-                    "deltas".to_string(),
-                    Value::Array(
-                        comparison
-                            .deltas
-                            .iter()
-                            .map(|delta| delta.to_value())
-                            .collect(),
-                    ),
-                );
+        Ok(mutated_pkg) => {
+            let counts_before = structural_counts(patched, format);
+            let counts_after = structural_counts(&mutated_pkg, format);
+            let element_counts_equal = counts_before == counts_after;
+            let require_same_counts = spec
+                .get("require_same_element_counts")
+                .and_then(Value::as_bool)
+                .unwrap_or(false);
+            let same_element_counts_ok = !require_same_counts || element_counts_equal;
+            let counts_before_value =
+                serde_json::to_value(&counts_before).unwrap_or(Value::Null);
+            let counts_after_value =
+                serde_json::to_value(&counts_after).unwrap_or(Value::Null);
+            match compare_packages(patched, &mutated_pkg) {
+                Ok(comparison) => {
+                    let rejected = !comparison.passed();
+                    let category_ok = comparison
+                        .deltas
+                        .iter()
+                        .any(|delta| delta.category == expected_category);
+                    let diagnostic = diagnostics_text(&comparison.deltas);
+                    let diagnostics_ok = must_include
+                        .iter()
+                        .all(|needle| diagnostic.contains(needle));
+                    let passed = rejected
+                        && category_ok
+                        && diagnostics_ok
+                        && same_element_counts_ok;
+                    item.insert("rejected".to_string(), Value::Bool(rejected));
+                    item.insert("category_ok".to_string(), Value::Bool(category_ok));
+                    item.insert("diagnostics_ok".to_string(), Value::Bool(diagnostics_ok));
+                    item.insert(
+                        "require_same_element_counts".to_string(),
+                        Value::Bool(require_same_counts),
+                    );
+                    item.insert(
+                        "element_counts_equal".to_string(),
+                        Value::Bool(element_counts_equal),
+                    );
+                    item.insert(
+                        "same_element_counts_ok".to_string(),
+                        Value::Bool(same_element_counts_ok),
+                    );
+                    item.insert("element_counts_before".to_string(), counts_before_value);
+                    item.insert("element_counts_after".to_string(), counts_after_value);
+                    item.insert("passed".to_string(), Value::Bool(passed));
+                    item.insert("diagnostic".to_string(), Value::String(diagnostic));
+                    item.insert(
+                        "deltas".to_string(),
+                        Value::Array(
+                            comparison
+                                .deltas
+                                .iter()
+                                .map(|delta| delta.to_value())
+                                .collect(),
+                        ),
+                    );
+                }
+                Err(err) => {
+                    item.insert("passed".to_string(), Value::Bool(false));
+                    item.insert(
+                        "diagnostic".to_string(),
+                        Value::String(format!("comparison-error:{}", err)),
+                    );
+                }
             }
-            Err(err) => {
-                item.insert("passed".to_string(), Value::Bool(false));
-                item.insert(
-                    "diagnostic".to_string(),
-                    Value::String(format!("comparison-error:{}", err)),
-                );
-            }
-        },
+        }
         Err(err) => {
             item.insert("passed".to_string(), Value::Bool(false));
             item.insert("diagnostic".to_string(), Value::String(err));
