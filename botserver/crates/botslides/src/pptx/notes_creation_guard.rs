@@ -9,7 +9,7 @@ use std::collections::HashSet;
 
 use crate::ooxml::notes;
 use crate::ooxml::package::read_part_text;
-use crate::ooxml::scan::{duplicate_shape_id, group_nesting_unresolved};
+use crate::ooxml::scan::{group_nesting_unresolved, shape_identity_issue};
 use crate::ooxml::xml::{
     attr_any_local, attr_unprefixed, element_matches, resolve_part_target, Document,
     PACKAGE_REL_NS,
@@ -183,7 +183,7 @@ pub(super) fn validate_created_notes(
             "created notes page {part} body placeholder is not type=body"
         ));
     }
-    if duplicate_shape_id(xml).is_some() || group_nesting_unresolved(xml) {
+    if shape_identity_issue(xml).is_some() || group_nesting_unresolved(xml) {
         return Err(format!(
             "created notes page {part} has ambiguous shape or group identity"
         ));

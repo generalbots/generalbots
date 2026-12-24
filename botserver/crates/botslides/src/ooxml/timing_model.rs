@@ -2,6 +2,8 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
+use super::scan::ShapeIdentityIssue;
+
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct ShapeIndexEntry {
     /// Drawing object kind (`sp`, `grpSp`, `pic`, `cxnSp`, `graphicFrame`, ...).
@@ -58,6 +60,9 @@ pub struct TransitionInfo {
 
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct TimingInfo {
+    /// Duplicate or malformed persisted drawing-object ids on the slide. When
+    /// present, `shape_index` is empty and shape/structural addressing refuses.
+    pub shape_identity_issue: Option<ShapeIdentityIssue>,
     /// Every nonvisual shape id of the slide, including group ids and objects
     /// outside `p:sp`, keyed by id (never by sibling position).
     pub shape_index: BTreeMap<u32, ShapeIndexEntry>,

@@ -14,14 +14,17 @@ pub mod notes;
 pub mod package;
 pub mod paragraphs;
 pub mod patch;
+mod picture_scan;
 pub mod plan;
 pub mod scan;
+mod shape_identity;
 mod shape_structure;
 mod structure;
 pub mod table;
 mod timing_index;
 mod timing_model;
 pub(crate) mod timing;
+mod timing_transition;
 pub(crate) mod xml;
 
 pub use package::{

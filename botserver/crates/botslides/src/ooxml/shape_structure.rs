@@ -21,6 +21,9 @@ pub(crate) fn apply_shape_structure(
     edits: &mut Vec<Edit>,
     seq: &mut usize,
 ) -> Result<(), String> {
+    if let Some(issue) = super::scan::shape_identity_issue(xml) {
+        return Err(format!("{part}: {}", issue.describe()));
+    }
     for removed in &structure.removed {
         let shape_index =
             resolve_shape_index(part, shapes, removed.shape, removed.shape_id, "remove")?;
