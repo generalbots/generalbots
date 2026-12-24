@@ -27,6 +27,7 @@ use super::xlsx_shared_strings::{
 use super::xlsx_zip_preserve::{read_entries, write_package};
 
 /// Bytes of the patched package plus what the patch did with the model.
+#[derive(Debug)]
 pub struct MergeOutcome {
     pub bytes: Vec<u8>,
     pub report: PassthroughReport,
