@@ -1,5 +1,10 @@
 use super::*;
 
+#[path = "export_project_original.rs"]
+mod original;
+#[path = "export_project_mpp.rs"]
+mod mpp_formats;
+
 fn download_bytes_response(
     content_type: &str,
     filename: &str,
@@ -131,332 +136,29 @@ pub async fn export_project(
             return Ok(Json(export::mpp::capabilities_json()).into_response());
         }
         "original-info" | "original_info" => {
-            let payload = match retained_source.as_ref() {
-                Some(record) => match record.decode_bytes() {
-                    Ok(_) => {
-                        let mut metadata = record.metadata_json();
-                        if let Some(object) = metadata.as_object_mut() {
-                            let preserved_available = record
-                                .candidate
-                                .as_ref()
-                                .map(|candidate| {
-                                    candidate.revision == project.revision
-                                        && candidate.decode_bytes().is_ok()
-                                })
-                                .unwrap_or(false);
-                            object.insert(
-                                "preserved_available".to_string(),
-                                serde_json::json!(preserved_available),
-                            );
-                            object.insert(
-                                "preserved_download_format".to_string(),
-                                serde_json::json!("preserved"),
-                            );
-                            object.insert(
-                                "regenerated_fallback_format".to_string(),
-                                serde_json::json!("xml"),
-                            );
-                        }
-                        metadata
-                    }
-                    Err(error) => {
-                        log::warn!(
-                            "retained project source integrity failure project={project_id}: {error}"
-                        );
-                        serde_json::json!({
-                            "available": false,
-                            "reason": "retained_source_corrupt",
-                            "message": "The retained original source failed integrity verification and will not be served; export the regenerated Project XML copy instead."
-                        })
-                    }
-                },
-                None => serde_json::json!({
-                    "available": false,
-                    "reason": "original_source_not_retained",
-                    "message": "The original uploaded source bytes were not retained for this project; export the regenerated Project XML copy instead."
-                }),
-            };
-            return Ok(Json(payload).into_response());
+            return original::original_info_response(&project, project_id, &retained_source);
         }
         "original" => {
-            let Some(record) = retained_source.as_ref() else {
-                return Ok((
-                    StatusCode::NOT_FOUND,
-                    Json(serde_json::json!({
-                        "error": "original_source_not_retained",
-                        "format": "original",
-                        "retained_source_available": false,
-                        "message": "The original uploaded source bytes were not retained for this project; export the regenerated Project XML copy instead."
-                    })),
-                )
-                    .into_response());
-            };
-            let bytes = match record.decode_bytes() {
-                Ok(bytes) => bytes,
-                Err(error) => {
-                    log::warn!(
-                        "retained project source integrity failure project={project_id}: {error}"
-                    );
-                    return Ok((
-                        StatusCode::CONFLICT,
-                        Json(serde_json::json!({
-                            "error": "retained_source_corrupt",
-                            "format": "original",
-                            "retained_source_available": false,
-                            "message": "The retained original source failed integrity verification and will not be served; export the regenerated Project XML copy instead."
-                        })),
-                    )
-                        .into_response());
-                }
-            };
-            let filename = if record.filename.trim().is_empty() {
-                format!(
-                    "{}.{}",
-                    base,
-                    extension_for_source_kind(&record.source_kind)
-                )
-            } else {
-                record.filename.clone()
-            };
-            let content_type = if record.content_type.trim().is_empty() {
-                canonical_content_type(&record.source_kind)
-            } else {
-                record.content_type.as_str()
-            };
-            return Ok(download_bytes_response(
-                content_type,
-                &filename,
-                bytes,
-                Some(("x-gb-export-format", "original-retained-source")),
-            ));
+            return original::original_response(&project, project_id, &base, &retained_source);
         }
         "preserved" | "preserved_xml" | "preserved-xml" => {
-            const FALLBACK: &str = "Export Project XML (format=xml) instead; it is regenerated from the project model and is not byte-for-byte preserved.";
-            let Some(record) = retained_source.as_ref() else {
-                return Ok((
-                    StatusCode::NOT_FOUND,
-                    Json(serde_json::json!({
-                        "error": "preserved_xml_unavailable",
-                        "code": "byte_preserving_rename_unavailable",
-                        "reason": "missing_source",
-                        "fallback_format": "xml",
-                        "fallback_is_regenerated": true,
-                        "message": "No retained Project XML source exists for this project. Export Project XML (format=xml) instead; it is regenerated from the project model and is not byte-for-byte preserved."
-                    })),
-                )
-                    .into_response());
-            };
-            if record.source_kind != "ms_project_xml" {
-                return Ok((
-                    StatusCode::CONFLICT,
-                    Json(serde_json::json!({
-                        "error": "preserved_xml_unavailable",
-                        "code": "byte_preserving_rename_unavailable",
-                        "reason": "unsupported_source_kind",
-                        "fallback_format": "xml",
-                        "fallback_is_regenerated": true,
-                        "message": format!(
-                            "The retained source is {} rather than standalone Project XML, so no byte-preserving candidate exists. {}",
-                            record.source_kind, FALLBACK
-                        )
-                    })),
-                )
-                    .into_response());
-            }
-            let Some(candidate) = record.candidate.as_ref() else {
-                return Ok((
-                    StatusCode::NOT_FOUND,
-                    Json(serde_json::json!({
-                        "error": "preserved_xml_unavailable",
-                        "code": "preserved_xml_missing",
-                        "reason": "no_preserved_candidate",
-                        "fallback_format": "xml",
-                        "fallback_is_regenerated": true,
-                        "message": "No byte-preserving XML rename candidate exists for this project yet. Export Project XML (format=xml) instead; it is regenerated from the project model and is not byte-for-byte preserved."
-                    })),
-                )
-                    .into_response());
-            };
-            let bytes = match candidate.decode_bytes() {
-                Ok(bytes) => bytes,
-                Err(error) => {
-                    log::warn!(
-                        "retained project candidate integrity failure project={project_id}: {error}"
-                    );
-                    return Ok((
-                        StatusCode::CONFLICT,
-                        Json(serde_json::json!({
-                            "error": "retained_source_corrupt",
-                            "code": "retained_source_corrupt",
-                            "reason": "retained_source_corrupt",
-                            "fallback_format": "xml",
-                            "fallback_is_regenerated": true,
-                            "message": "The retained Project XML candidate failed integrity verification and will not be served. Export Project XML (format=xml) instead; it is regenerated from the project model.",
-                        })),
-                    )
-                        .into_response());
-                }
-            };
-            if candidate.revision != project.revision {
-                return Ok((
-                    StatusCode::CONFLICT,
-                    Json(serde_json::json!({
-                        "error": "preserved_xml_unavailable",
-                        "code": "xml_source_stale",
-                        "reason": "stale_source",
-                        "project_revision": project.revision,
-                        "source_revision": candidate.revision,
-                        "fallback_format": "xml",
-                        "fallback_is_regenerated": true,
-                        "message": "The byte-preserving Project XML candidate is stale for the current project revision. Export Project XML (format=xml) instead; it is regenerated from the project model and is not byte-for-byte preserved."
-                    })),
-                )
-                    .into_response());
-            }
-            let filename = if record.filename.trim().is_empty() {
-                format!(
-                    "{}.{}",
-                    base,
-                    extension_for_source_kind(&record.source_kind)
-                )
-            } else {
-                record.filename.clone()
-            };
-            let content_type = if record.content_type.trim().is_empty() {
-                canonical_content_type(&record.source_kind)
-            } else {
-                record.content_type.as_str()
-            };
-            return Ok(download_bytes_response(
-                content_type,
-                &filename,
-                bytes,
-                Some(("x-gb-export-format", "ms-project-xml-preserved")),
-            ));
+            return original::preserved_response(&project, project_id, &base, &retained_source);
         }
         "mpp-preflight" | "mpp_preflight" => {
             let source_present = query.source_present.unwrap_or(false) || retained_available;
-            let preflight = export::mpp::mpp_save_preflight(
-                &project,
-                &tasks,
-                &resources,
-                source_present,
-            );
-            let payload = serde_json::to_value(&preflight).unwrap_or_else(|_| {
-                serde_json::json!({
-                    "error": "preflight_unavailable",
-                    "message": "Could not encode the MPP save preflight; nothing was written."
-                })
-            });
-            return Ok(Json(payload).into_response());
+            return mpp_formats::mpp_preflight_response(&project, &tasks, &resources, source_present);
         }
         "mpp" => {
-            let save_mode = query
-                .save_mode
-                .as_deref()
-                .unwrap_or("copy")
-                .to_lowercase();
-            if save_mode != "copy" && save_mode != "overwrite" {
-                return Err(bad_request(
-                    "Unsupported MPP save mode (use save_mode=copy or save_mode=overwrite)",
-                ));
-            }
-            let preflight = export::mpp::mpp_save_preflight(
+            return mpp_formats::mpp_response(
                 &project,
                 &tasks,
                 &resources,
-                query.source_present.unwrap_or(false) || retained_available,
+                &assignments,
+                project_id,
+                &query,
+                retained_available,
+                &base,
             );
-            if save_mode == "overwrite" {
-                if let Err(refusal) =
-                    export::mpp::ensure_destructive_overwrite_allowed(&preflight)
-                {
-                    let payload = serde_json::json!({
-                        "error": "destructive_overwrite_refused",
-                        "format": "mpp",
-                        "save_mode": "overwrite",
-                        "message": refusal,
-                        "source_bytes_preserved": true,
-                        "preflight": preflight,
-                    });
-                    return Ok((StatusCode::CONFLICT, Json(payload)).into_response());
-                }
-            }
-            if export::mpp::native_write_verified() {
-                let generated = match export::mpp::export_mpp_copy(
-                    project_id,
-                    &project,
-                    &tasks,
-                    &resources,
-                    &assignments,
-                ) {
-                    Ok(bytes) => bytes,
-                    Err(error) => {
-                        let payload =
-                            serde_json::to_value(&error).unwrap_or(serde_json::Value::Null);
-                        return Ok((StatusCode::NOT_IMPLEMENTED, Json(payload)).into_response());
-                    }
-                };
-                if let Err(error) = export::mpp::validate_mpp_copy_output(
-                    project_id,
-                    None,
-                    &generated,
-                    true,
-                ) {
-                    let payload =
-                        serde_json::to_value(&error).unwrap_or(serde_json::Value::Null);
-                    return Ok((StatusCode::BAD_GATEWAY, Json(payload)).into_response());
-                }
-                if let Err(reason) =
-                    export::read_native_mpp_independently(&generated)
-                {
-                    let payload = serde_json::json!({
-                        "error": "not_native_mpp",
-                        "format": "mpp",
-                        "message": export::mpp::MPP_NATIVE_WRITE_REASON,
-                        "reason": reason,
-                        "source_bytes_preserved": true,
-                    });
-                    return Ok((StatusCode::BAD_GATEWAY, Json(payload)).into_response());
-                }
-                return Ok(download_bytes_response(
-                    "application/vnd.ms-project",
-                    &format!("{base}.mpp"),
-                    generated,
-                    Some(("x-gb-export-format", "ms-project-native-mpp")),
-                ));
-            }
-            let error = export::mpp::MppWriteError::unsupported(project_id);
-            let mut payload = serde_json::to_value(&error).unwrap_or_else(|_| {
-                serde_json::json!({
-                    "error": "unsupported_format",
-                    "format": "mpp",
-                    "read_supported": true,
-                    "write_supported": false,
-                    "message": export::mpp::MPP_NATIVE_WRITE_REASON
-                })
-            });
-            if let Some(object) = payload.as_object_mut() {
-                object.insert("save_mode".to_string(), serde_json::json!(save_mode));
-                object.insert(
-                    "unsupported_fields".to_string(),
-                    serde_json::to_value(&preflight.unsupported_fields)
-                        .unwrap_or(serde_json::Value::Null),
-                );
-                object.insert(
-                    "affected_total".to_string(),
-                    serde_json::json!(preflight.affected_total),
-                );
-                object.insert(
-                    "source_bytes_preserved".to_string(),
-                    serde_json::json!(preflight.source_bytes_preserved),
-                );
-                object.insert(
-                    "preflight".to_string(),
-                    serde_json::to_value(&preflight).unwrap_or(serde_json::Value::Null),
-                );
-            }
-            return Ok((StatusCode::NOT_IMPLEMENTED, Json(payload)).into_response());
         }
         "xml" => {
             let body =

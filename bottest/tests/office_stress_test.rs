@@ -12,7 +12,15 @@ const GENERATOR: &str = "scripts/botcheck/src/bin/officestress_tools/generator.r
 const RUNNER: &str = "scripts/botcheck/src/bin/officestress_tools/runner.rs";
 const PROFILES: &str = "scripts/botcheck/src/bin/officestress_tools/profiles.rs";
 const SELFTEST: &str = "scripts/botcheck/src/bin/officestress_tools/selftest.rs";
-const Q04: &str = "scripts/botcheck/src/bin/officestress_tools/q04.rs";
+const Q04_PARTS: [&str; 7] = [
+    "scripts/botcheck/src/bin/officestress_tools/q04.rs",
+    "scripts/botcheck/src/bin/officestress_tools/q04_config.rs",
+    "scripts/botcheck/src/bin/officestress_tools/q04_validate.rs",
+    "scripts/botcheck/src/bin/officestress_tools/q04_evaluate.rs",
+    "scripts/botcheck/src/bin/officestress_tools/q04_runner.rs",
+    "scripts/botcheck/src/bin/officestress_tools/q04_cli.rs",
+    "scripts/botcheck/src/bin/officestress_tools/q04_selftest.rs",
+];
 const OFFICESTRESS_TOOLS: &str = "scripts/botcheck/src/bin/officestress-tools.rs";
 const SLO: &str = "ops/office-slo.yaml";
 const CI: &str = ".github/workflows/ci.yml";
@@ -24,6 +32,14 @@ fn root() -> PathBuf {
 fn read(relative: &str) -> String {
     let path = root().join(relative);
     fs::read_to_string(&path).unwrap_or_else(|error| panic!("read {}: {error}", path.display()))
+}
+
+fn read_q04() -> String {
+    Q04_PARTS
+        .iter()
+        .map(|path| read(path))
+        .collect::<Vec<_>>()
+        .join("\n")
 }
 
 #[test]
@@ -151,7 +167,7 @@ fn q04_declaration_covers_workloads_metrics_budgets_and_deterministic_samples() 
     ] {
         assert!(slo.contains(marker), "Q04 declaration lost marker: {marker}");
     }
-    let q04 = read(Q04);
+    let q04 = read_q04();
     for marker in [
         "pub const ISSUE: i64 = 4718;",
         "pub const BASELINE_TASK: &str = \"A02\";",
@@ -167,7 +183,7 @@ fn q04_declaration_covers_workloads_metrics_budgets_and_deterministic_samples() 
 
 #[test]
 fn q04_self_test_proves_missing_measurements_and_budgets_fail_closed() {
-    let q04 = read(Q04);
+    let q04 = read_q04();
     for marker in [
         "Q04 plan contains no measurements",
         "Q04 missing cold sample stays UNVERIFIED",
@@ -189,7 +205,7 @@ fn q04_self_test_proves_missing_measurements_and_budgets_fail_closed() {
 
 #[test]
 fn q04_runner_contract_measures_rss_latency_and_bytes_without_content() {
-    let q04 = read(Q04);
+    let q04 = read_q04();
     for marker in [
         "peak_rss_mb",
         "peak_rss_bytes",

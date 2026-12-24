@@ -26,11 +26,9 @@
   var STYLE_ID = "gb-office-save-style";
   var MAX_LISTED_WARNINGS = 4;
   var styleInjected = false;
-
   function outcome() {
     return window.GBOfficeOutcome;
   }
-
   function t(key, fallback, params) {
     var text = fallback || key;
     if (typeof window.gbT === "function") {
@@ -42,7 +40,6 @@
     }
     return String(text);
   }
-
   function ensureStyle() {
     if (styleInjected) return;
     styleInjected = true;
@@ -71,7 +68,6 @@
     var parent = document.head || document.body;
     if (parent) parent.appendChild(style);
   }
-
   function clearChildren(node) {
     while (node.firstChild) node.removeChild(node.firstChild);
   }
