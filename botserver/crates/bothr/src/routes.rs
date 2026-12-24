@@ -48,6 +48,6 @@ pub fn configure<S: Clone + Send + Sync + 'static>() -> Router<S> {
         .route("/api/hr/payroll/run", post(handlers::run_payroll))
         .route("/api/hr/benefits", get(handlers::list_benefits))
         .route("/api/hr/training", get(handlers::list_training).post(handlers::add_course))
-        .route("/api/hr/review-cycles", post(handlers::start_review_cycle))
+        .route("/api/hr/review-cycles", get(handlers::list_review_cycles).post(handlers::start_review_cycle))
         .route("/api/hr/reports", get(handlers::list_reports))
 }

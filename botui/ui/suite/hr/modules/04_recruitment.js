@@ -6,6 +6,10 @@ const { fetchApi, esc, escAttr, createModal, showFeedback, loadStats, loadTraini
 
 const loadPerformance = (...args) => app.loadPerformance(...args);
 
+function promptUser(message, defaultValue, failure, onOk) {
+  if (!window.GBModal || typeof window.GBModal.prompt !== 'function') { showFeedback(failure, 'error'); return; }
+  return window.GBModal.prompt(message, defaultValue, onOk);
+}
 const DEPARTMENTS = [
   { value: 'engineering', key: 'hr-dept-engineering', fallback: 'Engineering' },
   { value: 'sales', key: 'dashboards-filter-sales', fallback: 'Sales' },
@@ -393,7 +397,7 @@ function startReview() {
   // #4096 — the suggestion comes from the local calendar quarter (or the
   // organization's declared period), and the user can still rename it.
   const draft = reviewCycleDraft();
-  GBModal.prompt(reviewCyclePromptLabel(), draft.name, async function (name) {
+  promptUser(reviewCyclePromptLabel(), draft.name, reviewCycleStartFailedMessage(), async function (name) {
     const cycleName = String(name == null ? '' : name).trim();
     if (!cycleName) return;
     const body = { name: cycleName };
@@ -412,10 +416,10 @@ function startReview() {
 }
 
 function addCourse() {
-  GBModal.prompt('Course name:', function (course) {
+  promptUser('Course name:', '', 'Failed to add course', function (course) {
     if (!course) return;
-    GBModal.prompt('Provider:', '', function (provider) {
-      GBModal.prompt('Duration (e.g. 4h):', '', async function (duration) {
+    promptUser('Provider:', '', 'Failed to add course', function (provider) {
+      promptUser('Duration (e.g. 4h):', '', 'Failed to add course', async function (duration) {
         try {
           await fetchApi('/training', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ course, provider: provider || '', duration: duration || '', assigned: 0, completed: 0, status: 'open' }) });
           await loadTraining();
