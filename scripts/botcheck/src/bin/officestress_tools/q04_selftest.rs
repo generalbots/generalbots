@@ -302,6 +302,7 @@ fn test_schema_and_gate(config: &Value, checks: &mut Checks) -> Result<(), Strin
     checks.check(
         regressed.get("verdict").and_then(Value::as_str) == Some("FAIL")
             && regressed.get("comparison").and_then(Value::as_str) == Some("ENFORCED")
+            && regressed.get("a02_comparison").and_then(Value::as_str) == Some("ENFORCED")
             && regressed_ok,
         "Q04 matching-hardware 10% regression fails",
     );
@@ -311,8 +312,37 @@ fn test_schema_and_gate(config: &Value, checks: &mut Checks) -> Result<(), Strin
     }
     let mismatch = evaluate_report(&report, config, Some(&different_hardware));
     checks.check(
-        mismatch.get("comparison").and_then(Value::as_str) == Some("UNVERIFIED_HARDWARE_MISMATCH"),
+        mismatch.get("comparison").and_then(Value::as_str) == Some("UNVERIFIED_HARDWARE_MISMATCH")
+            && mismatch.get("a02_comparison").and_then(Value::as_str)
+                == Some("UNVERIFIED_HARDWARE_MISMATCH"),
         "Q04 mismatched hardware comparison stays UNVERIFIED",
+    );
+    let mut other_runner = baseline.clone();
+    if let Some(object) = other_runner.get_mut("hardware").and_then(Value::as_object_mut) {
+        object.insert("runner_id".to_string(), json!("other-runner"));
+    }
+    let runner_mismatch = evaluate_report(&report, config, Some(&other_runner));
+    checks.check(
+        runner_mismatch.get("comparison").and_then(Value::as_str)
+            == Some("UNVERIFIED_HARDWARE_MISMATCH")
+            && runner_mismatch.get("a02_comparison").and_then(Value::as_str)
+                == Some("UNVERIFIED_HARDWARE_MISMATCH"),
+        "Q04 runner_id mismatch comparison stays UNVERIFIED",
+    );
+    let invalid_baseline = json!({"status": "UNVERIFIED", "cases": []});
+    let invalid = evaluate_report(&report, config, Some(&invalid_baseline));
+    checks.check(
+        invalid.get("comparison").and_then(Value::as_str) == Some("UNVERIFIED_BASELINE_INVALID")
+            && invalid.get("a02_comparison").and_then(Value::as_str)
+                == Some("UNVERIFIED_BASELINE_INVALID"),
+        "Q04 invalid baseline comparison stays UNVERIFIED",
+    );
+    let in_budget = evaluate_report(&report, config, Some(&baseline));
+    checks.check(
+        in_budget.get("verdict").and_then(Value::as_str) == Some("PASS")
+            && in_budget.get("comparison").and_then(Value::as_str) == Some("ENFORCED")
+            && in_budget.get("a02_comparison").and_then(Value::as_str) == Some("ENFORCED"),
+        "Q04 matching-hardware in-budget baseline comparison is enforced",
     );
     let skip = json!({
         "schema": SCHEMA, "issue": ISSUE, "task": TASK, "baseline_task": BASELINE_TASK,
@@ -332,10 +362,34 @@ fn test_cli_gate(config_path: &Path, config: &Value, checks: &mut Checks, tmp: &
     let good_args = Args {
         action: "gate".to_string(),
         config: config_path.to_path_buf(),
-        report: measured,
+        report: measured.clone(),
         ..Args::default()
     };
     checks.check(gate_mode(&good_args, false) == 0, "Q04 gate CLI passes an in-budget report");
+    let baseline = tmp.join("q04-baseline.json");
+    write_json(&synthetic_report(config)?, &baseline)?;
+    let matched_args = Args {
+        baseline: Some(baseline),
+        ..good_args.clone()
+    };
+    checks.check(
+        gate_mode(&matched_args, false) == 0,
+        "Q04 gate CLI enforces a matching-hardware baseline",
+    );
+    let mut mismatch = synthetic_report(config)?;
+    if let Some(object) = mismatch.get_mut("hardware").and_then(Value::as_object_mut) {
+        object.insert("runner_id".to_string(), json!("other-runner"));
+    }
+    let mismatch_path = tmp.join("q04-baseline-mismatch.json");
+    write_json(&mismatch, &mismatch_path)?;
+    let mismatch_args = Args {
+        baseline: Some(mismatch_path),
+        ..good_args.clone()
+    };
+    checks.check(
+        gate_mode(&mismatch_args, false) == 1,
+        "Q04 gate CLI fails closed on mismatched-hardware baseline",
+    );
     let unverified = tmp.join("q04-unverified.json");
     write_json(
         &json!({

@@ -3,15 +3,25 @@ name: Office Q04 measurements
 # Opt-in hardware measurement job for Q04 (#4718). This workflow is
 # workflow_dispatch-only so normal pull-request and push CI load is unchanged.
 #
-# The harness captures hardware fields and peak RSS per sample, drives the real
-# Docs/Sheets/Slides workload adapter, enforces the declared Q04 budgets, and
-# uploads the resulting report. No measurements are committed to the repo and
-# no measured A02/Q04 baseline exists yet, so the report's A02 comparison stays
-# UNVERIFIED; budget gate verdicts and real sample values come only from this
-# runner.
+# A02 records the timing protocol only (measurements: null); it contains no
+# historical numbers to replay. This workflow measures a baseline revision and
+# the candidate revision sequentially on the same runner so all five hardware
+# fields (including runner_id) match, using the release-profile adapter. The
+# candidate gate then enforces both the declared budgets and the 10% baseline
+# regression limit. No measurements are committed to the repo; absent this
+# run, reports and A02 comparisons stay UNVERIFIED.
 
 on:
   workflow_dispatch:
+    inputs:
+      baseline_ref:
+        description: "Ref measured as the A02-protocol baseline (must contain the Q04 adapter)"
+        required: true
+        default: "af2be656344171e64d211138a24049a3a50ccd4f"
+      candidate_ref:
+        description: "Ref measured as the Q04 candidate (empty = workflow ref)"
+        required: false
+        default: ""
 
 permissions:
   contents: read
@@ -24,21 +34,50 @@ jobs:
   measure:
     name: Office Q04 real measurements (#4718)
     runs-on: ubuntu-latest
-    timeout-minutes: 90
+    timeout-minutes: 150
     steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - name: Checkout Q04 candidate
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
+          ref: ${{ inputs.candidate_ref || github.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Checkout A02 baseline
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          ref: ${{ inputs.baseline_ref }}
+          path: baseline
+          fetch-depth: 0
           persist-credentials: false
       - uses: ./.github/actions/rust-setup
         with:
           cache-scope: office-q04-measure
+      - name: Record measured revisions
+        env:
+          BASELINE_INPUT_REF: ${{ inputs.baseline_ref }}
+          CANDIDATE_INPUT_REF: ${{ inputs.candidate_ref || github.sha }}
+        run: |
+          set -euo pipefail
+          mkdir -p /tmp/opencode/officestress-q04
+          {
+            echo "baseline_input_ref=${BASELINE_INPUT_REF}"
+            echo "baseline_sha=$(git -C baseline rev-parse HEAD)"
+            echo "candidate_input_ref=${CANDIDATE_INPUT_REF}"
+            echo "candidate_sha=$(git rev-parse HEAD)"
+            echo "workflow_ref=${GITHUB_REF}"
+            echo "workflow_run_id=${GITHUB_RUN_ID}"
+          } | tee /tmp/opencode/officestress-q04/refs.txt
       # Measure the release profile (the profile shipped binaries use). The
       # workspace dev profile is opt-level 0, which distorts formula-heavy
       # Sheets open times and is not representative of the SLO target.
-      - name: Build Q04 workload adapter
+      - name: Build Q04 workload adapter (candidate)
         run: cargo build --locked --release -p bottest --example office_q04_adapter
-      - name: Verify Q04 adapter binary
-        run: test -x target/release/examples/office_q04_adapter
+      - name: Verify Q04 adapter binary (candidate)
+        run: |
+          set -euo pipefail
+          test -x target/release/examples/office_q04_adapter
+          mkdir -p /tmp/opencode/officestress-q04/bin
+          cp target/release/examples/office_q04_adapter /tmp/opencode/officestress-q04/bin/office_q04_adapter_candidate
       - name: Run Q04 harness self-test
         run: |
           set -euo pipefail
@@ -50,33 +89,99 @@ jobs:
           cargo run --locked --quiet --manifest-path scripts/botcheck/Cargo.toml --no-default-features --features tools --bin officestress-tools -- q04 --plan \
             > /tmp/opencode/officestress-q04/plan.json
           echo "Q04 plan written to /tmp/opencode/officestress-q04/plan.json"
-      - name: Run Q04 Rust Office workload measurements
+      - name: Free candidate target before baseline build
+        run: |
+          set -euo pipefail
+          rm -rf target
+          mkdir -p target/release/examples
+          cp /tmp/opencode/officestress-q04/bin/office_q04_adapter_candidate target/release/examples/office_q04_adapter
+      - name: Build Q04 workload adapter (baseline)
+        working-directory: baseline
+        run: cargo build --locked --release -p bottest --example office_q04_adapter
+      - name: Capture Q04 baseline adapter
+        working-directory: baseline
+        run: |
+          set -euo pipefail
+          test -x target/release/examples/office_q04_adapter
+          cp target/release/examples/office_q04_adapter /tmp/opencode/officestress-q04/bin/office_q04_adapter_baseline
+          rm -rf target
+      - name: Run Q04 baseline measurements
+        run: |
+          set -euo pipefail
+          mkdir -p /tmp/opencode/officestress-q04
+          cargo run --locked --quiet --manifest-path scripts/botcheck/Cargo.toml --no-default-features --features tools --bin officestress-tools -- q04 --run \
+            --require-runtime \
+            --out /tmp/opencode/officestress-q04/baseline-samples \
+            --workload-cmd '/tmp/opencode/officestress-q04/bin/office_q04_adapter_baseline --app {app} --class {class} --fixture {fixture} --mode {mode} --iteration {iteration} --sample-file {sample_file}' \
+            --report /tmp/opencode/officestress-q04/baseline.json \
+            | tee /tmp/opencode/officestress-q04/baseline-summary.txt
+          cat /tmp/opencode/officestress-q04/baseline-summary.txt >> "$GITHUB_STEP_SUMMARY"
+      - name: Run Q04 candidate measurements against baseline
         run: |
           set -euo pipefail
           mkdir -p /tmp/opencode/officestress-q04
           status=0
           cargo run --locked --quiet --manifest-path scripts/botcheck/Cargo.toml --no-default-features --features tools --bin officestress-tools -- q04 --run \
             --require-runtime \
+            --baseline /tmp/opencode/officestress-q04/baseline.json \
+            --out /tmp/opencode/officestress-q04/candidate-samples \
             --workload-cmd 'target/release/examples/office_q04_adapter --app {app} --class {class} --fixture {fixture} --mode {mode} --iteration {iteration} --sample-file {sample_file}' \
             --report /tmp/opencode/officestress-q04/report.json \
             | tee /tmp/opencode/officestress-q04/summary.txt || status=$?
           if [ -s /tmp/opencode/officestress-q04/summary.txt ]; then
             cat /tmp/opencode/officestress-q04/summary.txt >> "$GITHUB_STEP_SUMMARY"
           fi
-          {
-            echo ""
-            echo "A02/Q04 measured baseline comparison remains UNVERIFIED: no committed measured baseline exists yet."
-            echo "Real hardware fields, peak RSS and budget gate results are in the uploaded report.json."
-          } >> "$GITHUB_STEP_SUMMARY"
           exit "$status"
-      - name: Upload Q04 measurement report
+      - name: Verify same-run A02 baseline comparison evidence
+        run: |
+          set -euo pipefail
+          python3 - <<'PY' | tee -a "$GITHUB_STEP_SUMMARY"
+          import json
+          from pathlib import Path
+
+          baseline = json.loads(Path("/tmp/opencode/officestress-q04/baseline.json").read_text())
+          candidate = json.loads(Path("/tmp/opencode/officestress-q04/report.json").read_text())
+          fields = ["cpu_model", "logical_cpus", "memory_bytes", "os_kernel", "runner_id"]
+
+          assert baseline.get("status") == "MEASURED", "baseline report is not MEASURED"
+          assert candidate.get("status") == "MEASURED", "candidate report is not MEASURED"
+          assert baseline.get("hardware") == candidate.get("hardware"), "hardware mismatch between baseline and candidate"
+          for field in fields:
+              assert baseline["hardware"].get(field), f"missing hardware field {field}"
+          gate = candidate.get("gate", {})
+          assert gate.get("verdict") == "PASS", f"candidate gate verdict is {gate.get('verdict')}"
+          assert gate.get("comparison") == "ENFORCED", f"baseline comparison is {gate.get('comparison')}"
+          assert gate.get("a02_comparison") == "ENFORCED", f"A02 comparison is {gate.get('a02_comparison')}"
+          assert gate.get("breaches") == [], f"candidate gate has breaches: {gate.get('breaches')}"
+          for label, report in (("baseline", baseline), ("candidate", candidate)):
+              cases = report.get("cases", [])
+              assert len(cases) == 9, f"{label} report has {len(cases)} cases"
+              for case in cases:
+                  for mode in ("cold", "warm"):
+                      stage = case.get(mode, {})
+                      samples = stage.get("samples", [])
+                      assert stage.get("sample_count") == 3 and len(samples) == 3, f"{label} {case.get('id')} {mode} sample count mismatch"
+          print(
+              "Q04 same-run evidence: baseline={} candidate={} hardware_equal=true comparison={} a02_comparison={} verdict={}".format(
+                  baseline.get("status"),
+                  candidate.get("status"),
+                  gate.get("comparison"),
+                  gate.get("a02_comparison"),
+                  gate.get("verdict"),
+              )
+          )
+          PY
+      - name: Upload Q04 measurement reports
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: office-q04-measure-${{ github.run_id }}-${{ github.run_attempt }}
           path: |
             /tmp/opencode/officestress-q04/report.json
+            /tmp/opencode/officestress-q04/baseline.json
             /tmp/opencode/officestress-q04/summary.txt
+            /tmp/opencode/officestress-q04/baseline-summary.txt
             /tmp/opencode/officestress-q04/plan.json
+            /tmp/opencode/officestress-q04/refs.txt
           if-no-files-found: warn
           retention-days: 30

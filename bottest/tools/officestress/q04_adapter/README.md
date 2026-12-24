@@ -89,5 +89,9 @@ always emits measured values. Content keys such as `content`, `text`, `body`,
 
 The offline lane verifies source contracts only. Building the example, running
 `q04 --run` on authorized hardware, collecting real `peak_rss_bytes`, and
-comparing against a measured A02 baseline remain runner/UAT work and must stay
-`UNVERIFIED` until executed there.
+comparing against a measured A02-protocol baseline remain runner/UAT work and
+must stay `UNVERIFIED` until executed there. The opt-in
+`.github/workflows/office-q04.yml` workflow measures `baseline_ref` and
+`candidate_ref` sequentially on the same runner and enforces the baseline
+comparison; unless that run produces matching hardware and `ENFORCED`
+comparison evidence, the A02 comparison stays `UNVERIFIED`.
