@@ -2680,9 +2680,9 @@ jobs:
     env:
       DATABASE_URL: postgres://gb:gb@127.0.0.1:5432/botserver
       PGPASSWORD: gb
-      Q05_WORK_DIR: ${{ runner.temp }}/q05-rollback
-      Q05_EVIDENCE_DIR: ${{ runner.temp }}/q05-rollback/evidence
-      Q05_STORAGE_DIR: ${{ runner.temp }}/q05-rollback/storage
+      Q05_WORK_DIR: ${{ github.workspace }}/target/q05-rollback
+      Q05_EVIDENCE_DIR: ${{ github.workspace }}/target/q05-rollback/evidence
+      Q05_STORAGE_DIR: ${{ github.workspace }}/target/q05-rollback/storage
       Q05_BUCKET: q05-tenant
       Q05_OWNER: q05-owner
       Q05_PORT: "18085"
@@ -2732,7 +2732,7 @@ jobs:
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: q05-rollback-evidence-${{ github.run_id }}-${{ github.run_attempt }}
-          path: ${{ runner.temp }}/q05-rollback/evidence
+          path: ${{ github.workspace }}/target/q05-rollback/evidence
           if-no-files-found: warn
           retention-days: 30
       - name: Stop Q05 harness processes
