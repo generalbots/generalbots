@@ -256,3 +256,86 @@ fn slides_create_binds_the_presentation_create_endpoint() {
         assert!(response_has_id(&body), "created deck must carry its id");
     }
 }
+
+/// #4685 — every agent-facing Docs save verb posts the same save contract and
+/// only carries the rebuilt-copy opt-in (`allow_regenerate`) when the caller
+/// explicitly asks for it.
+#[test]
+fn docs_save_verbs_bind_save_endpoints_and_keep_explicit_rebuild_opt_in() {
+    for (name, path) in [
+        ("docs.update", "/api/docs/save"),
+        ("docs.save", "/api/docs/save"),
+        ("docs.autosave", "/api/docs/autosave"),
+    ] {
+        let binding = verb_endpoint(name).unwrap_or_else(|| panic!("{name} is bound"));
+        assert_eq!(binding.method, "POST", "{name} uses the wrong method");
+        assert_eq!(binding.path, path, "{name} binds the wrong path");
+
+        let mut params = Map::new();
+        params.insert("file_id".to_string(), Value::String("doc-1".to_string()));
+        params.insert(
+            "content".to_string(),
+            Value::String("<p>x</p>".to_string()),
+        );
+        let mapped = binding.map_params(&params);
+        assert_eq!(
+            mapped.get("id"),
+            Some(&Value::String("doc-1".to_string())),
+            "{name} renames file_id to the handler id"
+        );
+        assert_eq!(
+            mapped.get("content"),
+            Some(&Value::String("<p>x</p>".to_string())),
+            "{name} forwards the content"
+        );
+        assert!(
+            !mapped.contains_key("allow_regenerate"),
+            "{name} must not rebuild an opened package unless explicitly asked"
+        );
+
+        params.insert("allow_regenerate".to_string(), Value::Bool(true));
+        let opted = binding.map_params(&params);
+        assert_eq!(
+            opted.get("allow_regenerate"),
+            Some(&Value::Bool(true)),
+            "{name} forwards the explicit rebuilt-copy opt-in"
+        );
+    }
+}
+
+/// #4685 — the agent path wraps the endpoint response with navigation; the
+/// refusal reason, warning code and untouched object must survive unchanged.
+#[test]
+fn agent_docs_save_refusal_codes_survive_navigation() {
+    let mut params = Map::new();
+    params.insert("file_id".to_string(), Value::String("doc-1".to_string()));
+    for (warning, reason) in [
+        ("table_style_change", "doc_save_fidelity_refused"),
+        ("table_structure_change", "doc_save_fidelity_refused"),
+        ("docx_source_read_failed", "docx_patch_refused"),
+        ("docx_source_missing", "docx_patch_refused"),
+        ("docx_preservation_conflict", "docx_patch_refused"),
+    ] {
+        let result = serde_json::json!({
+            "id": "doc-1",
+            "success": true,
+            "fidelity": "model_only",
+            "fidelity_reason": reason,
+            "untouched_source": { "bucket": "bot", "path": "report.docx", "in_place": false },
+            "docx_patch": {
+                "preserved": 0,
+                "re_emitted": 0,
+                "warnings": [{ "code": warning }]
+            }
+        });
+        let value = crate::apps::commands::with_navigation("docs.save", &params, result);
+        assert_eq!(value["fidelity"], "model_only", "{warning}");
+        assert_eq!(value["fidelity_reason"], reason, "{warning}");
+        assert_eq!(
+            value["docx_patch"]["warnings"][0]["code"], warning,
+            "{warning}"
+        );
+        assert_eq!(value["untouched_source"]["path"], "report.docx", "{warning}");
+        assert_eq!(value["deep_link"], "app://docs?file=doc-1", "{warning}");
+    }
+}

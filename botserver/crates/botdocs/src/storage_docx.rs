@@ -3,6 +3,7 @@ use std::collections::HashMap;
 use base64::Engine as _;
 use docx_rs::*;
 
+use crate::docx_fidelity::StyleTable;
 use crate::storage_core::escape_html;
 use crate::storage_docx_tables::{push_data_tag_html, push_table_html};
 
@@ -79,9 +80,20 @@ fn toggle_enabled<T: serde::Serialize>(toggle: Option<&T>) -> bool {
 
 /// Renders one run's text with its emphasis and line-break children. Used by
 /// both paragraphs and hyperlinks because docx-rs nests runs inside links.
-fn run_html(run: &Run, images: &HashMap<String, String>) -> String {
+fn run_html(
+    run: &Run,
+    images: &HashMap<String, String>,
+    paragraph_style: Option<&str>,
+    styles: &StyleTable,
+) -> String {
     let mut run_text = String::new();
-    let is_bold = toggle_enabled(run.run_property.bold.as_ref());
+    let is_bold = match run.run_property.bold.as_ref() {
+        Some(bold) => toggle_enabled(Some(bold)),
+        None => styles.resolve_bold(
+            paragraph_style,
+            run.run_property.style.as_ref().map(|style| style.val.as_str()),
+        ),
+    };
     let is_italic = toggle_enabled(run.run_property.italic.as_ref());
     let is_underline = toggle_enabled(run.run_property.underline.as_ref());
     for child in &run.children {
@@ -171,25 +183,34 @@ fn heading_level(para: &Paragraph) -> Option<u8> {
 fn paragraph_children_inner_html(
     children: &[ParagraphChild],
     images: &HashMap<String, String>,
+    paragraph_style: Option<&str>,
+    styles: &StyleTable,
 ) -> String {
     let mut inner = String::new();
     for content in children {
         match content {
-            ParagraphChild::Run(run) => inner.push_str(&run_html(run, images)),
+            ParagraphChild::Run(run) => {
+                inner.push_str(&run_html(run, images, paragraph_style, styles))
+            }
             ParagraphChild::Hyperlink(link) => {
-                inner.push_str(&paragraph_children_inner_html(&link.children, images));
+                inner.push_str(&paragraph_children_inner_html(
+                    &link.children,
+                    images,
+                    paragraph_style,
+                    styles,
+                ));
             }
             ParagraphChild::Insert(insert) => {
                 for child in &insert.children {
                     if let InsertChild::Run(run) = child {
-                        inner.push_str(&run_html(run, images));
+                        inner.push_str(&run_html(run, images, paragraph_style, styles));
                     }
                 }
             }
             ParagraphChild::MoveTo(moved) => {
                 for child in &moved.children {
                     if let MoveToChild::Run(run) = child {
-                        inner.push_str(&run_html(run, images));
+                        inner.push_str(&run_html(run, images, paragraph_style, styles));
                     }
                 }
             }
@@ -200,8 +221,17 @@ fn paragraph_children_inner_html(
     inner
 }
 
-fn paragraph_inner_html(para: &Paragraph, images: &HashMap<String, String>) -> String {
-    paragraph_children_inner_html(&para.children, images)
+fn paragraph_inner_html(
+    para: &Paragraph,
+    images: &HashMap<String, String>,
+    styles: &StyleTable,
+) -> String {
+    let paragraph_style = para
+        .property
+        .style
+        .as_ref()
+        .map(|style| style.val.as_str());
+    paragraph_children_inner_html(&para.children, images, paragraph_style, styles)
 }
 
 /// Full block HTML for one paragraph, body or table cell. `extra_inner` carries
@@ -211,8 +241,9 @@ pub(crate) fn paragraph_block_html(
     para: &Paragraph,
     images: &HashMap<String, String>,
     extra_inner: &str,
+    styles: &StyleTable,
 ) -> String {
-    let inner = format!("{}{}", paragraph_inner_html(para, images), extra_inner);
+    let inner = format!("{}{}", paragraph_inner_html(para, images, styles), extra_inner);
     let heading = heading_level(para);
     let mut html = String::new();
     push_paragraph(&mut html, &inner, heading);
@@ -225,6 +256,9 @@ pub(crate) fn paragraph_block_html(
 pub fn convert_docx_to_html(bytes: &[u8]) -> Result<String, String> {
     let docx = docx_rs::read_docx(bytes).map_err(|e| format!("Failed to parse DOCX: {e}"))?;
     let images = document_images(&docx);
+    let styles = crate::docx_patch::read_styles_xml(bytes)
+        .map(|xml| StyleTable::from_xml(&xml))
+        .unwrap_or_default();
     // docx-rs does not model OMML at all, so equations are read from the raw
     // part and appended to their paragraph here. This is the *fallback* path
     // (`load_docx_preserving` normally wins); the ordered importer is
@@ -249,14 +283,19 @@ pub fn convert_docx_to_html(bytes: &[u8]) -> Result<String, String> {
                     }
                 }
                 paragraph_index += 1;
-                html.push_str(&paragraph_block_html(&para, &images, &extra_inner));
+                html.push_str(&paragraph_block_html(
+                    &para,
+                    &images,
+                    &extra_inner,
+                    &styles,
+                ));
             }
             DocumentChild::Table(table) => {
-                push_table_html(&mut html, &table, &images, &mut table_cursor)
+                push_table_html(&mut html, &table, &images, &mut table_cursor, &styles)
             }
             // A structured document tag keeps its paragraphs as blocks.
             DocumentChild::StructuredDataTag(tag) => {
-                push_data_tag_html(&mut html, &tag, &images, &mut table_cursor)
+                push_data_tag_html(&mut html, &tag, &images, &mut table_cursor, &styles)
             }
             // A generated table of contents is plain text for the editor.
             DocumentChild::TableOfContents(toc) => {

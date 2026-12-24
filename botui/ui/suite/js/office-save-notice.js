@@ -50,19 +50,22 @@
     var style = document.createElement("style");
     style.id = STYLE_ID;
     style.textContent =
-      ".gb-office-save{display:flex;flex-direction:column;gap:2px;padding:6px 12px;" +
+      ".gb-office-save{display:flex;flex-direction:column;gap:2px;padding:6px 12px;min-width:0;" +
+      "max-width:100%;box-sizing:border-box;overflow-wrap:anywhere;" +
       "border-top:1px solid var(--id-line);background:var(--id-paper);color:var(--id-ink);" +
       "font-size:var(--id-text-xs);line-height:1.45;}" +
       ".gb-office-save[hidden]{display:none;}" +
       ".gb-office-save.is-warn{border-left:3px solid var(--id-warn);background:var(--id-warn-soft);}" +
       ".gb-office-save.is-error{border-left:3px solid var(--id-danger);background:var(--id-danger-soft);}" +
       ".gb-office-save.is-ok{border-left:3px solid var(--id-success);}" +
-      ".gb-office-save-head{display:flex;align-items:center;justify-content:space-between;gap:8px;}" +
-      ".gb-office-save-head strong{font-weight:600;}" +
+      ".gb-office-save-head{display:flex;align-items:center;justify-content:space-between;gap:8px;min-width:0;}" +
+      ".gb-office-save-head strong{font-weight:600;min-width:0;overflow-wrap:anywhere;}" +
       ".gb-office-save-dismiss{background:none;border:0;color:var(--id-muted);cursor:pointer;" +
-      "font-size:var(--id-text-sm);line-height:1;padding:2px 6px;border-radius:var(--id-radius-sm);}" +
+      "font-size:var(--id-text-sm);line-height:1;padding:2px 6px;border-radius:var(--id-radius-sm);flex:0 0 auto;}" +
       ".gb-office-save-dismiss:hover{color:var(--id-ink);}" +
-      ".gb-office-save-line{color:var(--id-muted);}" +
+      ".gb-office-save-dismiss:focus-visible{outline:2px solid var(--id-accent);outline-offset:1px;}" +
+      ".gb-office-save-body{display:flex;flex-direction:column;gap:2px;min-width:0;}" +
+      ".gb-office-save-line{color:var(--id-muted);min-width:0;overflow-wrap:anywhere;}" +
       ".gb-office-save-line.is-warn{color:var(--id-warn-text);}" +
       ".gb-office-save-line.is-error{color:var(--id-danger-text);}";
     var parent = document.head || document.body;

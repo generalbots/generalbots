@@ -28,14 +28,21 @@ mod finish;
 mod package;
 mod runs;
 mod scan;
+mod story_patch;
 mod table_attrs;
+mod table_cells;
 mod table_edit;
 mod table_scan;
 mod table_xml;
 mod tables;
 
 pub(crate) use scan::{own_content, scan_paragraphs, ParagraphSpan};
+pub(crate) use package::read_styles_xml;
+pub use story_patch::{patch_story_paragraph, StoryPatchError};
 
+use crate::docx_fidelity::{
+    parse_source_paragraph, parse_source_paragraph_with_styles, StyleTable,
+};
 use finish::finish_patch;
 use package::read_document_part;
 use runs::{paragraph_splices, paragraph_text};
@@ -236,11 +243,14 @@ pub fn patch_docx_with_content(
     } else {
         None
     };
+    let styles_xml = read_styles_xml(original);
+    let style_table = styles_xml.as_deref().map(StyleTable::from_xml);
     let (patched, report) = patch_document_xml_core(
         &xml,
         model_paragraphs,
         Some(content_html),
         baseline_html.as_deref(),
+        style_table.as_ref(),
     );
     let report = crate::docx_fidelity::attach_unsupported_display(report, &xml, DOCUMENT_PART);
     finish_patch(original, xml, patched, report)
@@ -264,7 +274,8 @@ pub(crate) fn patch_document_xml_with_content(
     model_paragraphs: &[String],
     content_html: Option<&str>,
 ) -> (Option<String>, DocxPatchReport) {
-    let (patched, report) = patch_document_xml_core(xml, model_paragraphs, content_html, None);
+    let (patched, report) =
+        patch_document_xml_core(xml, model_paragraphs, content_html, None, None);
     (patched, crate::docx_fidelity::attach_unsupported_display(report, xml, DOCUMENT_PART))
 }
 
@@ -273,14 +284,22 @@ fn patch_document_xml_core(
     model_paragraphs: &[String],
     content_html: Option<&str>,
     baseline_html: Option<&str>,
+    styles: Option<&StyleTable>,
 ) -> (Option<String>, DocxPatchReport) {
-    let mut table_splices: Vec<runs::Splice> = Vec::new();
-    if let Some(html) = content_html {
+    let table_plan = if let Some(html) = content_html {
         match tables::plan_table_edits(xml, html, baseline_html) {
-            Ok(found) => table_splices = found,
+            Ok(plan) => plan,
             Err(warning) => return (None, DocxPatchReport::refused(warning)),
         }
-    }
+    } else {
+        tables::TableEditPlan::default()
+    };
+    let tables::TableEditPlan {
+        splices: table_splices,
+        blank_paragraph_starts,
+        skip_paragraph_starts,
+        cleared_paragraphs,
+    } = table_plan;
     let spans = scan_paragraphs(xml);
     let mut targets: Vec<usize> = Vec::new();
     let mut source_texts: Vec<String> = Vec::new();
@@ -289,8 +308,13 @@ fn patch_document_xml_core(
         // Alignment uses the same text the editor model holds, so a paragraph
         // with no patchable run (an unusual namespace prefix, `m:t` text) is
         // still counted and can be reported instead of silently skipped.
+        let span = &spans[index];
+        if skip_paragraph_starts.contains(&span.start) {
+            continue;
+        }
         let visible = paragraph_model_text(xml, &spans, index);
-        if visible.trim().is_empty() {
+        let blank_cell_target = blank_paragraph_starts.contains(&span.start);
+        if visible.trim().is_empty() && !blank_cell_target {
             continue;
         }
         targets.push(index);
@@ -313,6 +337,7 @@ fn patch_document_xml_core(
     let rich_paragraphs = rich_paragraphs
         .as_ref()
         .filter(|rich| rich.len() == model_paragraphs.len());
+    report.re_emitted = cleared_paragraphs;
     let mut splices: Vec<runs::Splice> = table_splices;
     for (slot, index) in targets.iter().enumerate() {
         let span = &spans[*index];
@@ -320,13 +345,48 @@ fn patch_document_xml_core(
             .and_then(|items| items.get(slot))
             .filter(|rich| normalise(&rich.text) == normalise(model_paragraphs[slot].as_str()))
         {
-            let source = crate::docx_fidelity::parse_source_paragraph(xml, span.start, span.end);
+            let source = match styles {
+                Some(table) => parse_source_paragraph_with_styles(
+                    xml, span.start, span.end, table,
+                ),
+                None => parse_source_paragraph(xml, span.start, span.end),
+            };
             // Exact semantic comparison: text (including runs of spaces and
             // non-breaking spaces) plus the effective inline style. Normalised
             // text is only for locating the edit in the legacy plain path.
             if source.display_text == rich.text && source.styles == rich.styles {
                 report.preserved += 1;
                 continue;
+            }
+            if source.runs.is_empty()
+                && source.display_text.is_empty()
+                && blank_paragraph_starts.contains(&span.start)
+            {
+                let plain = rich
+                    .styles
+                    .iter()
+                    .all(|style| *style == crate::docx_fidelity::CharStyle::default());
+                if !plain || rich.text.is_empty() {
+                    report
+                        .warnings
+                        .push(DocxPatchWarning::UnpatchableParagraph { paragraph: slot });
+                    return (None, report);
+                }
+                if let Some(splice) =
+                    table_cells::blank_paragraph_splice(xml, span.start, span.end, &rich.text)
+                {
+                    splices.push(runs::Splice {
+                        start: splice.start,
+                        end: splice.end,
+                        replacement: splice.replacement,
+                    });
+                    report.re_emitted += 1;
+                    continue;
+                }
+                report
+                    .warnings
+                    .push(DocxPatchWarning::UnpatchableParagraph { paragraph: slot });
+                return (None, report);
             }
             if source.runs.is_empty() || source.has_special_tokens {
                 // A formatting-only or spacing-only delta cannot be expressed
@@ -457,3 +517,15 @@ mod rich_tests;
 #[cfg(test)]
 #[path = "../docx_patch_package_tests.rs"]
 mod package_tests;
+#[cfg(test)]
+#[path = "../docx_patch_bold_tests.rs"]
+mod bold_tests;
+#[cfg(test)]
+#[path = "../docx_patch_table_blank_tests.rs"]
+mod table_blank_tests;
+#[cfg(test)]
+#[path = "../docx_patch_warning_code_tests.rs"]
+mod warning_code_tests;
+#[cfg(test)]
+#[path = "../docx_patch_story_tests.rs"]
+mod story_tests;

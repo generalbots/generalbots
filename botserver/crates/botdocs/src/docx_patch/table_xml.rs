@@ -3,7 +3,7 @@
 use super::runs::Splice;
 use super::table_edit::CellChanges;
 use super::table_scan::XmlTable;
-use crate::math_omml_scan::next_tag;
+use crate::math_omml_scan::{next_tag, tag_attr};
 
 pub(super) fn plan_cell_splice(xml: &str, cell: &XmlCell, changes: &CellChanges) -> Option<Splice> {
     let Some((start, end)) = cell.tcpr else {
@@ -158,17 +158,32 @@ fn closing_end(
     None
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) enum VMerge {
+    None,
+    Restart,
+    Continue,
+}
+
 #[derive(Clone)]
 pub(super) struct XmlCell {
     pub(super) open_end: usize,
+    pub(super) close_start: usize,
     pub(super) tcpr: Option<(usize, usize)>,
     pub(super) continuation: bool,
+    pub(super) grid_span: u32,
+    pub(super) v_merge: VMerge,
+}
+
+struct CellBuilder {
+    open_end: usize,
+    tcpr: Option<(usize, usize)>,
 }
 
 pub(super) fn xml_table_cells(xml: &str, table: &XmlTable) -> Vec<Vec<XmlCell>> {
     let mut rows: Vec<Vec<XmlCell>> = Vec::new();
     let mut row: Option<Vec<XmlCell>> = None;
-    let mut cell: Option<(usize, Option<(usize, usize)>)> = None;
+    let mut cell: Option<CellBuilder> = None;
     let mut nested_tables = 0usize;
     let mut pos = table.open_end;
     while let Some(tag) = next_tag(xml, pos) {
@@ -199,35 +214,41 @@ pub(super) fn xml_table_cells(xml: &str, table: &XmlTable) -> Vec<Vec<XmlCell>> 
             }
             "tc" => {
                 if tag.opening {
-                    cell = Some((tag.end, None));
+                    cell = Some(CellBuilder {
+                        open_end: tag.end,
+                        tcpr: None,
+                    });
                 } else if tag.closing {
-                    if let Some((open_end, tcpr)) = cell.take() {
-                        let continuation = tcpr
-                            .map(|(start, end)| is_vmerge_continuation(&xml[start..end]))
-                            .unwrap_or(false);
+                    if let Some(builder) = cell.take() {
+                        let (grid_span, v_merge) = match builder.tcpr {
+                            Some((start, end)) => parse_tcpr_merge(&xml[start..end]),
+                            None => (1, VMerge::None),
+                        };
+                        let continuation = v_merge == VMerge::Continue;
                         if let Some(current) = row.as_mut() {
                             current.push(XmlCell {
-                                open_end,
-                                tcpr,
+                                open_end: builder.open_end,
+                                close_start: tag.start,
+                                tcpr: builder.tcpr,
                                 continuation,
+                                grid_span,
+                                v_merge,
                             });
                         }
                     }
                 }
             }
             "tcPr" => {
-                if let Some((_, tcpr)) = cell.as_mut() {
+                if let Some(builder) = cell.as_mut() {
                     if tag.closing {
                         continue;
                     }
                     if tag.self_closing {
-                        *tcpr = Some((tag.start, tag.end));
-                    } else {
-                        if let Some(range) =
-                            closing_end(xml, tag.start, tag.end, "tcPr", table.close_start)
-                        {
-                            *tcpr = Some(range);
-                        }
+                        builder.tcpr = Some((tag.start, tag.end));
+                    } else if let Some(range) =
+                        closing_end(xml, tag.start, tag.end, "tcPr", table.close_start)
+                    {
+                        builder.tcpr = Some(range);
                     }
                 }
             }
@@ -240,13 +261,37 @@ pub(super) fn xml_table_cells(xml: &str, table: &XmlTable) -> Vec<Vec<XmlCell>> 
     rows
 }
 
-fn is_vmerge_continuation(tcpr: &str) -> bool {
-    let Some(index) = tcpr.find("w:vMerge") else {
-        return false;
-    };
-    let rest = &tcpr[index..];
-    let end = rest.find("/>").or_else(|| rest.find('>')).unwrap_or(rest.len());
-    !rest[..end].contains("restart")
+fn parse_tcpr_merge(tcpr: &str) -> (u32, VMerge) {
+    let mut grid_span = 1u32;
+    let mut v_merge = VMerge::None;
+    let mut pos = 0usize;
+    while let Some(tag) = next_tag(tcpr, pos) {
+        pos = tag.end;
+        if tag.closing {
+            continue;
+        }
+        match tag.local {
+            "gridSpan" => {
+                if let Some(value) = tag_attr(tag.body, "w:val") {
+                    if let Ok(span) = value.trim().parse::<u32>() {
+                        if span > 0 {
+                            grid_span = span;
+                        }
+                    }
+                }
+            }
+            "vMerge" => {
+                let value = tag_attr(tag.body, "w:val").unwrap_or_default();
+                v_merge = if value.eq_ignore_ascii_case("restart") {
+                    VMerge::Restart
+                } else {
+                    VMerge::Continue
+                };
+            }
+            _ => {}
+        }
+    }
+    (grid_span, v_merge)
 }
 
 fn child_element(xml: &str, target: &str) -> Option<String> {

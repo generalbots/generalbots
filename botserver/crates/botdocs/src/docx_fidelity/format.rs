@@ -6,6 +6,7 @@
 //! bold/italic/underline property is added or removed. Review/field regions and
 //! anchors that an edit would cross are refused instead of guessed.
 
+use crate::docx_fidelity::fields::validate_rpr_toggles;
 use crate::docx_fidelity::rich::{CharStyle, RichParagraph};
 use crate::docx_fidelity::source::{is_review_marker, SourceParagraph, SourceRun};
 use crate::math_omml_scan::next_tag;
@@ -34,6 +35,11 @@ pub fn patch_rich_paragraph(
     }
     if source.has_special_tokens {
         return RichPatchResult::Fallback;
+    }
+    if source.has_unknown_revision_markup
+        || source.runs.iter().any(|run| run.rpr_error.is_some())
+    {
+        return RichPatchResult::Refuse;
     }
     let old_text = source.display_text.as_str();
     let new_text = desired.text.as_str();
@@ -180,7 +186,9 @@ pub fn patch_rich_paragraph(
             .find(|run| !run.protected)
             .map(|run| (run.open_tag.as_str(), run.rpr.as_deref(), run.style));
         let (open_tag, rpr, style) = template.unwrap_or(("<w:r>", None, CharStyle::default()));
-        let replacement = build_runs_xml(open_tag, rpr, style, &desired_middle);
+        let Some(replacement) = build_runs_xml(open_tag, rpr, style, &desired_middle) else {
+            return RichPatchResult::Refuse;
+        };
         extra_splice = Some(FidelitySplice {
             start: position,
             end: position,
@@ -216,7 +224,9 @@ pub fn patch_rich_paragraph(
         if out.is_empty() {
             continue;
         }
-        let replacement = rebuild_run_xml(run, out);
+        let Some(replacement) = rebuild_run_xml(run, out) else {
+            return RichPatchResult::Refuse;
+        };
         if replacement != xml[run.run_start..run.run_end] {
             splices.push(FidelitySplice {
                 start: run.run_start,
@@ -535,7 +545,7 @@ fn escape_xml(text: &str) -> String {
         .replace('\'', "&apos;")
 }
 
-fn rebuild_run_xml(run: &SourceRun, out: &[(char, CharStyle)]) -> String {
+fn rebuild_run_xml(run: &SourceRun, out: &[(char, CharStyle)]) -> Option<String> {
     build_runs_xml(
         &run.open_tag,
         run.rpr.as_deref(),
@@ -549,7 +559,7 @@ fn build_runs_xml(
     original_rpr: Option<&str>,
     source_style: CharStyle,
     out: &[(char, CharStyle)],
-) -> String {
+) -> Option<String> {
     let mut groups: Vec<(String, CharStyle)> = Vec::new();
     for (ch, style) in out {
         if let Some(last) = groups.last_mut() {
@@ -565,7 +575,7 @@ fn build_runs_xml(
         if text.is_empty() {
             continue;
         }
-        let rpr = modified_rpr(original_rpr, source_style, style);
+        let rpr = modified_rpr(original_rpr, source_style, style).ok()?;
         xml.push_str(open_tag);
         xml.push_str(&rpr);
         if needs_preserve(&text) {
@@ -576,21 +586,31 @@ fn build_runs_xml(
         xml.push_str(&escape_xml(&text));
         xml.push_str("</w:t></w:r>");
     }
-    xml
+    Some(xml)
 }
 
-fn modified_rpr(original_rpr: Option<&str>, source: CharStyle, target: CharStyle) -> String {
-    if source == target {
-        return original_rpr.unwrap_or("").to_string();
+fn modified_rpr(
+    original_rpr: Option<&str>,
+    source: CharStyle,
+    target: CharStyle,
+) -> Result<String, ()> {
+    let original = original_rpr.unwrap_or("");
+    if !original.is_empty() {
+        validate_rpr_toggles(original).map_err(|_| ())?;
     }
-    let mut rpr = original_rpr.unwrap_or("").to_string();
+    if source == target {
+        return Ok(original.to_string());
+    }
+    let mut rpr = original.to_string();
     let mut additions: Vec<(&'static str, &'static str)> = Vec::new();
     if source.bold != target.bold {
+        rpr = remove_local_tag(&rpr, "w:b");
         if target.bold {
-            rpr = remove_local_tag(&rpr, "w:b");
             additions.push(("w:b", "<w:b/>"));
         } else {
-            rpr = remove_local_tag(&rpr, "w:b");
+            // Always write an explicit off: removing an inherited property
+            // would leave the shared style's bold in effect after reopening.
+            additions.push(("w:b", "<w:b w:val=\"0\"/>"));
         }
     }
     if source.italic != target.italic {
@@ -610,7 +630,7 @@ fn modified_rpr(original_rpr: Option<&str>, source: CharStyle, target: CharStyle
         }
     }
     if additions.is_empty() {
-        return rpr;
+        return Ok(rpr);
     }
     if rpr.is_empty() {
         rpr = "<w:rPr></w:rPr>".to_string();
@@ -618,7 +638,7 @@ fn modified_rpr(original_rpr: Option<&str>, source: CharStyle, target: CharStyle
     for (name, addition) in additions {
         rpr = insert_rpr_property(&rpr, name, addition);
     }
-    rpr
+    Ok(rpr)
 }
 
 fn rpr_name(body: &str) -> &str {

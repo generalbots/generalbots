@@ -7,7 +7,10 @@
 //! the patcher cannot express (row/cell structure, unsupported formatting)
 //! still produce typed refusals and leave the package untouched.
 
+use std::collections::BTreeSet;
+
 use super::runs::Splice;
+use super::table_cells::{plan_cell_text_edit, CellTextEdit};
 use super::table_edit::{
     classes, collect_cell_changes, collect_table_changes, css_map, parse_length_value,
     TablePropChanges,
@@ -21,12 +24,24 @@ use super::DocxPatchWarning;
 use crate::math_omml_scan::next_tag;
 use crate::storage_core::html_to_paragraphs;
 
+#[derive(Default)]
+pub(crate) struct TableEditPlan {
+    pub(super) splices: Vec<Splice>,
+    /// Blank cell paragraphs that become text and must be included in the
+    /// paragraph alignment (normally empty paragraphs are skipped).
+    pub(super) blank_paragraph_starts: BTreeSet<usize>,
+    /// Populated cell paragraphs cleared to blank; the table splices already
+    /// rewrote them, so the paragraph patcher must skip them.
+    pub(super) skip_paragraph_starts: BTreeSet<usize>,
+    pub(super) cleared_paragraphs: usize,
+}
+
 /// Legacy (no re-imported baseline) table checks: hand-built table markup can
 /// only edit paragraph text.
-fn check_legacy(xml: &str, html_tables: &[HtmlTable]) -> Result<Vec<Splice>, DocxPatchWarning> {
+fn check_legacy(xml: &str, html_tables: &[HtmlTable]) -> Result<TableEditPlan, DocxPatchWarning> {
     let xml_tables = parse_xml_tables(xml);
     if html_tables.is_empty() && xml_tables.is_empty() {
-        return Ok(Vec::new());
+        return Ok(TableEditPlan::default());
     }
     if html_tables.len() != xml_tables.len() {
         return Err(DocxPatchWarning::TableStructureChange {
@@ -41,7 +56,7 @@ fn check_legacy(xml: &str, html_tables: &[HtmlTable]) -> Result<Vec<Splice>, Doc
             return Err(DocxPatchWarning::TableStructureChange { table });
         }
     }
-    Ok(Vec::new())
+    Ok(TableEditPlan::default())
 }
 
 /// Plan the table splices for `html` against the package's own re-imported
@@ -50,7 +65,7 @@ pub(crate) fn plan_table_edits(
     xml: &str,
     html: &str,
     baseline_html: Option<&str>,
-) -> Result<Vec<Splice>, DocxPatchWarning> {
+) -> Result<TableEditPlan, DocxPatchWarning> {
     let html_tables = parse_html_tables(html);
     let Some(baseline_html) = baseline_html else {
         return check_legacy(xml, &html_tables);
@@ -58,7 +73,7 @@ pub(crate) fn plan_table_edits(
     let baseline_tables = parse_html_tables(baseline_html);
     if html_tables.is_empty() && !baseline_tables.is_empty() {
         if html_to_paragraphs(html).len() == html_to_paragraphs(baseline_html).len() {
-            return Ok(Vec::new());
+            return Ok(TableEditPlan::default());
         }
         return Err(DocxPatchWarning::TableStructureChange { table: 0 });
     }
@@ -73,18 +88,15 @@ pub(crate) fn plan_table_edits(
             table: html_tables.len().min(xml_tables.len()),
         });
     }
-    let mut splices = Vec::new();
+    let mut plan = TableEditPlan::default();
     for (table_index, ((actual, expected), xml_table)) in html_tables
         .iter()
         .zip(baseline_tables.iter())
         .zip(xml_tables.iter())
         .enumerate()
     {
-        if actual.structure != expected.structure {
-            return Err(DocxPatchWarning::TableStructureChange {
-                table: table_index,
-            });
-        }
+        let empty_changes = cell_empty_changes(actual, expected)
+            .map_err(|_| DocxPatchWarning::TableStructureChange { table: table_index })?;
         if actual.row_styles != expected.row_styles {
             return Err(DocxPatchWarning::TableStyleChange { table: table_index });
         }
@@ -94,16 +106,175 @@ pub(crate) fn plan_table_edits(
         if let Some(splice) = plan_table_props(xml, xml_table, &table_props)
             .map_err(|_| DocxPatchWarning::TableStyleChange { table: table_index })?
         {
-            splices.push(splice);
+            plan.splices.push(splice);
         }
         if let Some(splice) = plan_grid_changes(xml, xml_table, actual, expected)
             .map_err(|_| DocxPatchWarning::TableStyleChange { table: table_index })?
         {
-            splices.push(splice);
+            plan.splices.push(splice);
         }
-        plan_cell_changes(xml, xml_table, actual, expected, table_index, &mut splices)?;
+        plan_cell_changes(
+            xml,
+            xml_table,
+            actual,
+            expected,
+            table_index,
+            &mut plan.splices,
+        )?;
+        plan_cell_text_edits(
+            xml,
+            xml_table,
+            actual,
+            expected,
+            &empty_changes,
+            table_index,
+            &mut plan,
+        )?;
     }
-    Ok(splices)
+    Ok(plan)
+}
+
+fn cell_empty_changes(
+    actual: &HtmlTable,
+    expected: &HtmlTable,
+) -> Result<Vec<(usize, usize)>, ()> {
+    if actual.structure.len() != expected.structure.len() {
+        return Err(());
+    }
+    let mut changes = Vec::new();
+    for (row_index, (actual_row, expected_row)) in actual
+        .structure
+        .iter()
+        .zip(expected.structure.iter())
+        .enumerate()
+    {
+        if actual_row.section != expected_row.section
+            || actual_row.cells.len() != expected_row.cells.len()
+        {
+            return Err(());
+        }
+        for (cell_index, (actual_cell, expected_cell)) in actual_row
+            .cells
+            .iter()
+            .zip(expected_row.cells.iter())
+            .enumerate()
+        {
+            if actual_cell.tag != expected_cell.tag || actual_cell.span != expected_cell.span {
+                return Err(());
+            }
+            if actual_cell.empty != expected_cell.empty {
+                changes.push((row_index, cell_index));
+            }
+        }
+    }
+    Ok(changes)
+}
+
+fn plan_cell_text_edits(
+    xml: &str,
+    table: &XmlTable,
+    actual: &HtmlTable,
+    expected: &HtmlTable,
+    empty_changes: &[(usize, usize)],
+    table_index: usize,
+    plan: &mut TableEditPlan,
+) -> Result<(), DocxPatchWarning> {
+    if empty_changes.is_empty() {
+        return Ok(());
+    }
+    let structure_change = || DocxPatchWarning::TableStructureChange { table: table_index };
+    let xml_rows = xml_table_cells(xml, table);
+    if actual.cell_attrs.len() != xml_rows.len()
+        || expected.cell_attrs.len() != xml_rows.len()
+        || actual.cell_inner.len() != xml_rows.len()
+        || expected.cell_inner.len() != xml_rows.len()
+    {
+        return Err(structure_change());
+    }
+    for &(row_index, cell_index) in empty_changes {
+        let actual_row_attrs = actual
+            .cell_attrs
+            .get(row_index)
+            .ok_or_else(|| structure_change())?;
+        let expected_row_attrs = expected
+            .cell_attrs
+            .get(row_index)
+            .ok_or_else(|| structure_change())?;
+        if actual_row_attrs.len() != expected_row_attrs.len() {
+            return Err(structure_change());
+        }
+        let actual_attrs = actual_row_attrs
+            .get(cell_index)
+            .ok_or_else(|| structure_change())?;
+        let expected_attrs = expected_row_attrs
+            .get(cell_index)
+            .ok_or_else(|| structure_change())?;
+        if classes(actual_attrs).contains("docs-cell-grid-gap")
+            || classes(expected_attrs).contains("docs-cell-grid-gap")
+        {
+            return Err(structure_change());
+        }
+        let effective_index = actual_row_attrs
+            .iter()
+            .take(cell_index)
+            .filter(|attrs| !classes(attrs).contains("docs-cell-grid-gap"))
+            .count();
+        let xml_cells = xml_rows
+            .get(row_index)
+            .ok_or_else(|| structure_change())?;
+        let effective: Vec<&XmlCell> = xml_cells
+            .iter()
+            .filter(|cell| !cell.continuation)
+            .collect();
+        let xml_cell = effective
+            .get(effective_index)
+            .ok_or_else(|| structure_change())?;
+        let actual_inner = actual
+            .cell_inner
+            .get(row_index)
+            .and_then(|row| row.get(cell_index))
+            .ok_or_else(|| structure_change())?;
+        let expected_inner = expected
+            .cell_inner
+            .get(row_index)
+            .and_then(|row| row.get(cell_index))
+            .ok_or_else(|| structure_change())?;
+        let actual_empty = actual
+            .structure
+            .get(row_index)
+            .and_then(|row| row.cells.get(cell_index))
+            .map(|cell| cell.empty)
+            .ok_or_else(|| structure_change())?;
+        let expected_empty = expected
+            .structure
+            .get(row_index)
+            .and_then(|row| row.cells.get(cell_index))
+            .map(|cell| cell.empty)
+            .ok_or_else(|| structure_change())?;
+        let blank_to_text = expected_empty && !actual_empty;
+        match plan_cell_text_edit(
+            xml,
+            xml_cell,
+            actual_inner,
+            expected_inner,
+            blank_to_text,
+        )
+        .map_err(|_| structure_change())?
+        {
+            CellTextEdit::BlankToText { paragraph_start } => {
+                plan.blank_paragraph_starts.insert(paragraph_start);
+            }
+            CellTextEdit::TextToBlank {
+                paragraph_start,
+                splices,
+            } => {
+                plan.skip_paragraph_starts.insert(paragraph_start);
+                plan.cleared_paragraphs += 1;
+                plan.splices.extend(splices);
+            }
+        }
+    }
+    Ok(())
 }
 
 fn plan_table_props(
