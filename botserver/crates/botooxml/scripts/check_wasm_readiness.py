@@ -299,10 +299,18 @@ def check_ci_workflow() -> None:
         "cargo check --locked -p botooxml --target wasm32-unknown-unknown --no-default-features --lib",
         "cargo build --locked -p botooxml --target wasm32-unknown-unknown --no-default-features --lib --release",
         "node botserver/crates/botooxml/scripts/wasm_runtime_smoke.mjs target/wasm32-unknown-unknown/release/botooxml.wasm",
+        "node botui/ui/suite/tests/issue_4711_botooxml_bridge_offline.js",
+        "node botui/ui/suite/tests/issue_4711_botooxml_worker_offline.js",
+        "node botui/ui/suite/tests/issue_4711_botooxml_reset_offline.js",
+        "node botserver/crates/botooxml/scripts/wasm_browser_smoke.mjs",
+        "google-chrome --headless=new",
         "python3 botserver/crates/botooxml/scripts/check_wasm_readiness.py",
     ):
         if required not in block:
             fail(f"CI job {job_id!r} is missing required pattern: {required}")
+    for script in ("wasm_runtime_smoke.mjs", "wasm_browser_smoke.mjs", "wasm_browser_smoke_page.js"):
+        if not (CRATE / "scripts" / script).is_file():
+            fail(f"missing WASM runtime proof script {script}")
     if "continue-on-error: true" in block:
         fail(f"CI job {job_id!r} must be blocking, not continue-on-error")
 
@@ -318,7 +326,7 @@ def main() -> int:
     print(f"- locked package candidates from botooxml (pure Rust only): {', '.join(graph)}")
     print("- root lib exports: normal modules ungated; only wasm module is cfg-gated")
     print(f"- wasm cfg item gates: {wasm_cfg_count}; ABI exports: {', '.join(wasm_exports)}")
-    print("- CI workflow: botooxml-wasm installs wasm32-unknown-unknown, checks and builds the release cdylib, and runs the Node runtime smoke proof")
+    print("- CI workflow: botooxml-wasm installs wasm32-unknown-unknown, checks and builds the release cdylib, runs the offline bridge/worker tests and the Node plus headless-Chrome Worker runtime smoke proofs")
     print("- unsafe/native linkage confined to gated src/wasm.rs; no host-only std APIs")
     print("- all crate .rs files are <= 450 lines")
     return 0

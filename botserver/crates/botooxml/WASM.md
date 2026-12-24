@@ -4,8 +4,10 @@ Scope: the shared pure-Rust OOXML/XML core, portable display-list/shaping
 primitives and bounded bridge protocol must compile and execute for
 `wasm32-unknown-unknown` without native codecs, JS bindings or host-only APIs.
 DOM, IME, selection, keyboard, clipboard, accessibility, files and transport
-stay in the host. This file records the compile-readiness and Node runtime
-smoke contract; it does not claim browser UAT is complete.
+stay in the host. This file records the compile-readiness, Node runtime smoke
+and headless-browser Worker runtime contracts; it does not claim integrated
+app-shell UAT, a full browser compatibility matrix or server persistence
+revalidation is complete.
 
 ## Manifest and dependency contract
 
@@ -84,6 +86,41 @@ imports, and exercises the real exported ABI:
 The script honors `CARGO_TARGET_DIR` when no explicit artifact path is passed;
 CI passes the artifact path explicitly.
 
+## Headless-browser Web Worker smoke proof (runs in CI)
+
+`botserver/crates/botooxml/scripts/wasm_browser_smoke.mjs` serves only the
+built `botooxml.wasm`, the existing `botui/ui/suite/js/office-botooxml-*.js`
+host/worker modules and a smoke page on loopback, then drives an
+already-started Chrome/Chromium over the CDP endpoint (the same
+`google-chrome --headless=new --remote-debugging-port=...` pattern used by the
+CI app-console smoke; no Playwright/Puppeteer/Selenium or npm dependency).
+The browser page (`wasm_browser_smoke_page.js`) uses the real browser
+`WebAssembly` and `Worker` implementations to check:
+
+- the fetched artifact compiles and instantiates in the browser with no
+  imports, the six bounded ABI exports and protocol version `1`;
+- `gb_display_list_digest` yields the same pinned magic, FNV-1a64 digest,
+  coordinates and byte-for-byte repeatability as the native/Node fixture;
+- direct `gb_process` matches the pinned normalized native parity response
+  and reports `save=not-saved`;
+- a real classic Worker (`office-botooxml-worker.js`) fetches and initializes
+  `botooxml.wasm`, and its response through `office-botooxml-worker-transport.js`
+  matches the same parity fixture;
+- the bridge host shell applies an edit through that real Worker, commits a
+  composition id once, replays a duplicate envelope idempotently, preserves
+  host focus/IME across edit/rerender/undo and keeps `save=not-saved`;
+- forged `saved-verified`, stale/other opaque-id responses, a failed WASM fetch
+  in a real Worker and an unsupported/missing Worker host all fail closed
+  without mutating text/revision/focus or reporting save success.
+
+`botui/ui/suite/tests/issue_4711_botooxml_bridge_offline.js`,
+`issue_4711_botooxml_worker_offline.js` and
+`issue_4711_botooxml_reset_offline.js` also run in the same CI job for codec,
+cancellation/reset timeout and fake-Worker edge coverage. Their fake harnesses
+are not real browser evidence; the headless-browser script is the browser
+Worker/runtime evidence, and neither replaces integrated app-shell UAT, a
+browser compatibility matrix or server-side revalidation of persisted saves.
+
 ## Exact CI commands for an authorized runner
 
 Run from the repository root:
@@ -91,14 +128,22 @@ Run from the repository root:
 ```bash
 rustup target add wasm32-unknown-unknown
 python3 botserver/crates/botooxml/scripts/check_wasm_readiness.py
+node botui/ui/suite/tests/issue_4711_botooxml_bridge_offline.js
+node botui/ui/suite/tests/issue_4711_botooxml_worker_offline.js
+node botui/ui/suite/tests/issue_4711_botooxml_reset_offline.js
 cargo check --locked -p botooxml --target wasm32-unknown-unknown --no-default-features --lib
 cargo build --locked -p botooxml --target wasm32-unknown-unknown --no-default-features --lib --release
 node botserver/crates/botooxml/scripts/wasm_runtime_smoke.mjs target/wasm32-unknown-unknown/release/botooxml.wasm
+# With a local Chrome started on --remote-debugging-port=9223:
+node botserver/crates/botooxml/scripts/wasm_browser_smoke.mjs \
+  target/wasm32-unknown-unknown/release/botooxml.wasm http://127.0.0.1:9223
 cargo check --locked -p botooxml --lib
 cargo test --locked -p botooxml --lib
 ```
 
-The wasm check proves lib-only compilation, and the Node smoke proves the
-built cdylib ABI executes in a real WebAssembly runtime; neither is browser
-UAT. Local `cargo`/`rustc` execution is unavailable in this lane; CI remains
-the compile and runtime-test authority.
+The wasm check proves lib-only compilation, the Node smoke proves the built
+cdylib ABI executes in a real WebAssembly runtime, and the headless-browser
+smoke proves the same artifact executes in a real browser Web Worker and host
+bridge path. None is integrated app-shell UAT or server persistence
+verification. Local `cargo`/`rustc` execution is unavailable in this lane; CI
+remains the compile and runtime-test authority.
