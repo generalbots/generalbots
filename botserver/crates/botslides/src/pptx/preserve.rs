@@ -40,7 +40,9 @@ use super::graph::GraphicGraphs;
 use super::model::ModelSlide;
 use super::notes_create::{apply_notes_creations, notes_master, NewNotes};
 use super::planning::plan_slide;
-use super::preserve_helpers::{build_changes, refuse_graph, refused_from};
+use super::preserve_helpers::{
+    build_changes, refuse_graph, refused_from, unmodelled_target_warning,
+};
 use super::reference_fingerprint::ReferenceFingerprints;
 use super::shape_plan::{align_shapes, model_rect};
 use super::source::SourceTexts;
@@ -90,6 +92,12 @@ pub fn preserve_pptx(
             ) else {
                 continue;
             };
+            if let Some(warning) =
+                unmodelled_target_warning(*model_index, model_slide, baseline_slide)
+            {
+                report.warn(warning);
+                return Ok(refused_from(report));
+            }
             if baseline_slide.shapes.len() != source_slide.shapes.len() {
                 continue;
             }

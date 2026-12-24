@@ -9,6 +9,70 @@ use super::preserve::PreservedPptx;
 use super::source::SourceTexts;
 use super::surgery::{inherited_layout, NewSlide, SlideChanges};
 
+/// A picture or unsupported target edit the preserve planner cannot write.
+/// These are detected against a fresh import of the original package so an
+/// untouched deck still compares equal; any real change refuses instead of
+/// silently keeping the stale element.
+pub(super) fn unmodelled_target_warning(
+    slide: usize,
+    model: &ModelSlide,
+    baseline: &ModelSlide,
+) -> Option<PptxPatchWarning> {
+    if model.pictures == baseline.pictures
+        && model.picture_signatures != baseline.picture_signatures
+    {
+        let picture = model
+            .picture_signatures
+            .iter()
+            .zip(baseline.picture_signatures.iter())
+            .position(|(current, original)| current != original)
+            .unwrap_or_default();
+        return Some(PptxPatchWarning::PictureTransformUnsupported { slide, picture });
+    }
+    if model.other != baseline.other {
+        if model.other.len() > baseline.other.len() {
+            let kind = model
+                .other
+                .iter()
+                .zip(baseline.other.iter())
+                .find_map(|(current, original)| (current != original).then(|| current.clone()))
+                .or_else(|| model.other.get(baseline.other.len()).cloned())
+                .unwrap_or_else(|| "unsupported".to_string());
+            return Some(PptxPatchWarning::ElementAdded { slide, kind });
+        }
+        if model.other.len() < baseline.other.len() {
+            let kind = baseline
+                .other
+                .iter()
+                .zip(model.other.iter())
+                .find_map(|(original, current)| (original != current).then(|| original.clone()))
+                .or_else(|| baseline.other.get(model.other.len()).cloned())
+                .unwrap_or_else(|| "unsupported".to_string());
+            return Some(PptxPatchWarning::ElementRemoved { slide, kind });
+        }
+        let kind = model
+            .other
+            .iter()
+            .zip(baseline.other.iter())
+            .find_map(|(current, original)| (current != original).then(|| current.clone()))
+            .unwrap_or_else(|| "unsupported".to_string());
+        return Some(PptxPatchWarning::UnsupportedTargetEdited { slide, kind });
+    }
+    if model.other_signatures != baseline.other_signatures {
+        let index = model
+            .other_signatures
+            .iter()
+            .zip(baseline.other_signatures.iter())
+            .position(|(current, original)| current != original);
+        let kind = index
+            .and_then(|index| model.other.get(index).cloned())
+            .or_else(|| model.other.first().cloned())
+            .unwrap_or_else(|| "unsupported".to_string());
+        return Some(PptxPatchWarning::UnsupportedTargetEdited { slide, kind });
+    }
+    None
+}
+
 /// Names the native graph that refused the save and writes nothing.
 pub(super) fn refuse_graph(
     source: &SourceTexts,

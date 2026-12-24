@@ -44,6 +44,9 @@ pub enum PptxPatchWarning {
     /// The editor removed content whose source XML the preserve path cannot
     /// safely delete without rebuilding the package.
     ElementRemoved { slide: usize, kind: String },
+    /// A read-only unsupported target (SmartArt diagram, embedded object or
+    /// unknown graphic) was edited, but the patch path cannot rewrite it.
+    UnsupportedTargetEdited { slide: usize, kind: String },
     /// The shape lives inside a `p:grpSp`: its offsets are in group
     /// coordinates, so a model rectangle cannot be written into them.
     GroupedShapeGeometry { slide: usize, shape: usize },
@@ -99,8 +102,8 @@ pub enum PptxPatchWarning {
         row: usize,
         column: usize,
     },
-    /// The model moved/resized a picture, which the preserve path cannot patch
-    /// without rewriting the picture XML (#4194).
+    /// The model moved, resized, rotated, cropped or replaced a picture, which
+    /// the preserve path cannot patch without rewriting the picture XML (#4194).
     PictureTransformUnsupported { slide: usize, picture: usize },
     /// The model rotated a shape, which the preserve path cannot patch (#4194).
     ShapeRotationUnsupported { slide: usize, shape: usize },
@@ -135,6 +138,7 @@ impl PptxPatchWarning {
             Self::ShapeInsertUnanchored { .. } => "shape_insert_unanchored",
             Self::ElementAdded { .. } => "element_added",
             Self::ElementRemoved { .. } => "element_removed",
+            Self::UnsupportedTargetEdited { .. } => "unsupported_target_edited",
             Self::GroupedShapeGeometry { .. } => "grouped_shape_geometry",
             Self::GroupedShapeText { .. } => "grouped_shape_text",
             Self::ParagraphFieldUnsupported { .. } => "paragraph_field_unsupported",

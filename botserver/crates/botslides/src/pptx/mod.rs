@@ -86,6 +86,10 @@ mod shape_identity_tests;
 mod run_selection_tests;
 
 #[cfg(test)]
+#[path = "s02_target_refusal_tests.rs"]
+mod s02_target_refusal_tests;
+
+#[cfg(test)]
 #[path = "order_semantics_tests.rs"]
 mod order_semantics_tests;
 
