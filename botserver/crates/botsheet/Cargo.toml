@@ -12,6 +12,7 @@ botdrive = { workspace = true }
 botsecurity-core = { workspace = true }
 botuifragments = { workspace = true }
 botsheet-core = { workspace = true }
+botooxml = { workspace = true }
 botcoresecrets = { workspace = true }
 serde = { workspace = true, features = ["derive"] }
 serde_json = { workspace = true }

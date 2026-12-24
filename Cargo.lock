@@ -3733,6 +3733,7 @@ dependencies = [
  "botcoresecrets",
  "botdrive",
  "botlib",
+ "botooxml",
  "botsecurity-core",
  "botsheet-core",
  "botuifragments",
