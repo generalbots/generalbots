@@ -173,3 +173,187 @@ fn numeric_ranges_are_subject_to_the_same_window_budget() {
     assert!(WindowRange::bounded(1, 1, 0, 0).is_none());
     assert!(WindowRange::bounded(1_048_575, 16_383, 1_048_575, 16_383).is_some());
 }
+
+fn viewport_sheet() -> botsheet_core::types::Spreadsheet {
+    let mut worksheet = Worksheet {
+        name: "Sheet1".to_string(),
+        frozen_rows: Some(1),
+        frozen_cols: Some(1),
+        row_heights: Some(std::collections::HashMap::from([(0, 30)])),
+        column_widths: Some(std::collections::HashMap::from([(0, 12)])),
+        ..Worksheet::default()
+    };
+    worksheet.data.insert(
+        "2,2".to_string(),
+        CellData {
+            value: Some("target".to_string()),
+            ..CellData::default()
+        },
+    );
+    botsheet_core::types::Spreadsheet {
+        id: "sheet-r04".to_string(),
+        name: "R04".to_string(),
+        owner_id: "u-alice".to_string(),
+        worksheets: vec![worksheet],
+        created_at: chrono::Utc::now(),
+        updated_at: chrono::Utc::now(),
+        named_ranges: None,
+        external_links: None,
+        source_bucket: None,
+        source_path: None,
+        source_bytes: None,
+        acl: std::collections::HashMap::new(),
+    }
+}
+
+fn viewport_window_query() -> WindowQuery {
+    WindowQuery {
+        range: Some("A1:F8".to_string()),
+        sheet: Some(0),
+        viewport_width: Some(420.0),
+        viewport_height: Some(280.0),
+        zoom: Some(1.5),
+        scroll_x: Some(30.0),
+        scroll_y: Some(20.0),
+        font_family: None,
+        font_size: None,
+        margin_rows: None,
+        margin_cols: None,
+        max_rows: None,
+        max_cols: None,
+        sheet_rows: Some(32),
+        sheet_cols: Some(32),
+        hit_x: Some(10.0),
+        hit_y: Some(10.0),
+    }
+}
+
+async fn viewport_test_state() -> (std::sync::Arc<SheetState>, crate::auth::SheetUser) {
+    let state = std::sync::Arc::new(SheetState::new(None));
+    let user = crate::auth::SheetUser::verified("u-alice", "Alice");
+    state
+        .sessions
+        .insert("u-alice", "sheet-r04", viewport_sheet())
+        .await;
+    (state, user)
+}
+
+async fn window_json(
+    state: std::sync::Arc<SheetState>,
+    user: crate::auth::SheetUser,
+    query: WindowQuery,
+) -> Result<serde_json::Value, SheetError> {
+    let response = handle_sheet_window(
+        State(state),
+        Some(Extension(user)),
+        HeaderMap::new(),
+        Path("sheet-r04".to_string()),
+        Query(query),
+    )
+    .await?;
+    assert_eq!(response.status(), StatusCode::OK);
+    let bytes = axum::body::to_bytes(response.into_body(), 256 * 1024)
+        .await
+        .expect("window response body");
+    Ok(serde_json::from_slice(&bytes).expect("window response json"))
+}
+
+#[tokio::test(flavor = "current_thread")]
+async fn window_handler_returns_bounded_viewport_geometry_for_requested_view() {
+    let (state, user) = viewport_test_state().await;
+    let body = window_json(state, user, viewport_window_query())
+        .await
+        .expect("window response");
+    assert_eq!(body["id"], serde_json::json!("sheet-r04"));
+    assert_eq!(body["cells"]["2,2"]["value"], serde_json::json!("target"));
+
+    let geometry = body
+        .get("viewport_geometry")
+        .expect("additive viewport geometry");
+    assert_eq!(geometry["zoom"], serde_json::json!(1.5));
+    assert_eq!(geometry["scroll_x_css_px"], serde_json::json!(30.0));
+    assert_eq!(geometry["scroll_y_css_px"], serde_json::json!(20.0));
+    assert_eq!(geometry["frozen_rows"], serde_json::json!(1));
+    assert_eq!(geometry["frozen_cols"], serde_json::json!(1));
+    assert!(geometry["allocated_cells"].as_u64().is_some_and(|n| n > 0));
+    assert!(geometry["rows"].as_array().is_some_and(|rows| {
+        rows.iter().any(|band| {
+            band["row"] == serde_json::json!(0)
+                && band["frozen"] == serde_json::json!(true)
+        })
+    }));
+    assert!(geometry["cols"].as_array().is_some_and(|cols| {
+        cols.iter().any(|band| {
+            band["col"] == serde_json::json!(0)
+                && band["frozen"] == serde_json::json!(true)
+        })
+    }));
+    assert!(geometry["cells"].as_array().is_some_and(|cells| {
+        cells.iter().any(|cell| {
+            cell["row"] == serde_json::json!(2)
+                && cell["col"] == serde_json::json!(2)
+                && cell["display_value"] == serde_json::json!("target")
+                && cell["formula_fresh"] == serde_json::json!(false)
+                && cell["verified_value"].is_null()
+        })
+    }));
+    let hit = geometry.get("hit").expect("hit mapping");
+    assert_eq!(hit["row"], serde_json::json!(0));
+    assert_eq!(hit["col"], serde_json::json!(0));
+    assert_eq!(hit["frozen_row"], serde_json::json!(true));
+    assert_eq!(hit["frozen_col"], serde_json::json!(true));
+    assert_eq!(hit["writable"], serde_json::json!(true));
+}
+
+#[tokio::test(flavor = "current_thread")]
+async fn window_handler_keeps_legacy_response_without_viewport_query() {
+    let (state, user) = viewport_test_state().await;
+    let mut query = viewport_window_query();
+    query.viewport_width = None;
+    query.viewport_height = None;
+    query.zoom = None;
+    query.scroll_x = None;
+    query.scroll_y = None;
+    query.sheet_rows = None;
+    query.sheet_cols = None;
+    query.hit_x = None;
+    query.hit_y = None;
+    let body = window_json(state, user, query).await.expect("legacy response");
+    assert_eq!(body["cells"]["2,2"]["value"], serde_json::json!("target"));
+    assert!(body.get("viewport_geometry").is_none());
+}
+
+#[tokio::test(flavor = "current_thread")]
+async fn window_handler_rejects_invalid_viewport_queries() {
+    let (state, user) = viewport_test_state().await;
+
+    let mut partial_hit = viewport_window_query();
+    partial_hit.hit_y = None;
+    let (status, Json(body)) = window_json(state.clone(), user.clone(), partial_hit)
+        .await
+        .expect_err("partial hit must be refused");
+    assert_eq!(status, StatusCode::BAD_REQUEST);
+    assert_eq!(body["code"], "sheet_viewport_invalid");
+    assert!(body["detail"]
+        .as_str()
+        .is_some_and(|detail| detail.contains("hit_x and hit_y")));
+
+    let mut bad_zoom = viewport_window_query();
+    bad_zoom.zoom = Some(0.0);
+    let (status, Json(body)) = window_json(state.clone(), user.clone(), bad_zoom)
+        .await
+        .expect_err("zero zoom must be refused");
+    assert_eq!(status, StatusCode::BAD_REQUEST);
+    assert_eq!(body["code"], "sheet_viewport_invalid");
+    assert!(body["detail"]
+        .as_str()
+        .is_some_and(|detail| detail.contains("zoom")));
+
+    let mut non_finite = viewport_window_query();
+    non_finite.viewport_width = Some(f64::NAN);
+    let (status, Json(body)) = window_json(state, user, non_finite)
+        .await
+        .expect_err("non-finite viewport width must be refused");
+    assert_eq!(status, StatusCode::BAD_REQUEST);
+    assert_eq!(body["code"], "sheet_viewport_invalid");
+}

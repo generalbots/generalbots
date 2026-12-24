@@ -31,6 +31,19 @@
   function frozen() {
     const sheet = window.__LOADED_SHEET;
     const g = grid();
+    if (g && window.SheetViewportGeometry &&
+        typeof window.SheetViewportGeometry.frozenCounts === "function") {
+      const fromGeometry = window.SheetViewportGeometry.frozenCounts(g);
+      if (fromGeometry) {
+        let rows = Math.max(0, Math.floor(fromGeometry.rows || 0));
+        let cols = Math.max(0, Math.floor(fromGeometry.cols || 0));
+        if (g) {
+          rows = Math.min(rows, g.totalRows);
+          cols = Math.min(cols, g.totalCols);
+        }
+        return { rows: rows, cols: cols };
+      }
+    }
     const idx = window.SheetCore && window.SheetCore.wsIndex ? window.SheetCore.wsIndex() : 0;
     if (!sheet || !sheet.worksheets || !sheet.worksheets[idx]) return { rows: 0, cols: 0 };
     const ws = sheet.worksheets[idx];
