@@ -91,10 +91,24 @@ pub fn plan_shapes(
             });
             return None;
         }
+        if let Some(paragraph) = plan.field_unsupported {
+            report.warn(PptxPatchWarning::ParagraphFieldUnsupported {
+                part: source.part.clone(),
+                paragraph,
+            });
+            return None;
+        }
         if let Some(paragraph) = plan.run_formatting_unsupported {
             report.warn(PptxPatchWarning::RunFormattingUnsupported {
                 part: source.part.clone(),
                 paragraph,
+            });
+            return None;
+        }
+        if source_shape.grouped && !plan.ops.is_empty() {
+            report.warn(PptxPatchWarning::GroupedShapeText {
+                slide: index,
+                shape: model_index,
             });
             return None;
         }
@@ -123,6 +137,7 @@ pub fn plan_shapes(
         if !plan.ops.is_empty() || geometry.is_some() || format_diff.changed {
             patches.push(ShapePatch {
                 shape: source_index,
+                shape_id: source_shape.id,
                 paragraphs: plan.ops,
                 geometry,
                 format: format_diff.changed.then(|| model_shape.format.clone()),
@@ -403,4 +418,30 @@ fn model_text(shape: &ModelShape) -> String {
         .map(|line| line.trim())
         .collect::<Vec<_>>()
         .join("\n")
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use super::super::test_support::{full_deck, model, shape, source_of, text_box};
+
+    #[test]
+    fn planned_shape_patches_carry_the_persisted_shape_id() {
+        let body = text_box(10, 20, 400, 100, &["Body"], true).replace(
+            "<p:sp><p:nvSpPr>",
+            "<p:sp><p:nvSpPr><p:cNvPr id=\"42\" name=\"Box\"/>",
+        );
+        let original = full_deck(&[&body], &[None]);
+        let source = source_of(&original);
+        let slides = vec![model(vec![shape(
+            &["Body edited"],
+            (10.0, 20.0, 400.0, 100.0),
+        )])];
+        let mut report = PptxPatchReport::new();
+        let planned = plan_shapes(0, &source.slides[0], &slides[0], &mut report)
+            .expect("shape plan");
+        assert_eq!(planned.patches.len(), 1);
+        assert_eq!(planned.patches[0].shape_id, Some(42));
+        assert_eq!(planned.patches[0].shape, 0);
+    }
 }

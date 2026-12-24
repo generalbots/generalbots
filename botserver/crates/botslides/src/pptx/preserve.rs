@@ -36,6 +36,7 @@ use crate::ooxml::update_pptx_parts_and_structure;
 use crate::types::{PptxPatchReport, PptxPatchWarning};
 
 use super::alignment::{align_slides, SlideAlignment};
+use super::fingerprint::ReferenceFingerprints;
 use super::graph::{GraphFailure, GraphicGraphs};
 use super::model::ModelSlide;
 use super::notes_create::{apply_notes_creations, notes_master, NewNotes};
@@ -105,6 +106,13 @@ pub fn preserve_pptx(
                 ) else {
                     continue;
                 };
+                if source_shape.geometry.is_none() && shape.rect.differs_from(&imported.rect) {
+                    report.warn(PptxPatchWarning::ShapeGeometryMissing {
+                        slide: *model_index,
+                        shape: model_shape_index,
+                    });
+                    return Ok(refused_from(report));
+                }
                 // #4189 — import composes enclosing group transforms into the
                 // visible rectangle/rotation. An untouched grouped shape still
                 // matches the fresh import, so keep the source-local rectangle
@@ -171,9 +179,35 @@ pub fn preserve_pptx(
     for (model_index, source_index) in &alignment.pairs {
         let source_slide = &source.slides[*source_index];
         let model_slide = &model[*model_index];
+        if let Some(xml) = crate::ooxml::read_part_text(original, &source_slide.part)? {
+            if crate::ooxml::scan::group_nesting_unresolved(&xml) {
+                report.warn(PptxPatchWarning::GroupStructureUnresolved {
+                    slide: *model_index,
+                });
+                return Ok(refused_from(report));
+            }
+        }
         let Some(edits) = plan_slide(*model_index, source_slide, model_slide, &mut report) else {
             return Ok(refused_from(report));
         };
+        let touches_slide = edits.structure.is_some()
+            || edits
+                .patches
+                .iter()
+                .any(|patch| patch.part == source_slide.part);
+        if touches_slide {
+            if let Some(xml) =
+                crate::ooxml::read_part_text(original, &source_slide.part)?
+            {
+                if let Some(id) = crate::ooxml::scan::duplicate_shape_id(&xml) {
+                    report.warn(PptxPatchWarning::ShapeIdentityAmbiguous {
+                        slide: *model_index,
+                        shape: id as usize,
+                    });
+                    return Ok(refused_from(report));
+                }
+            }
+        }
         patches.extend(edits.patches);
         if let Some(structure) = edits.structure {
             structures.push(structure);
@@ -239,6 +273,29 @@ pub fn preserve_pptx(
             return Ok(refuse_graph(source, failure, false, report));
         }
     };
+    // #4697 — independent reference fingerprints over layout ancestry, theme,
+    // timing targets, transitions, chart links and media. Captured before the
+    // patch and verified against the written package below.
+    let references = match ReferenceFingerprints::capture(original, &protected_parts) {
+        Ok(references) => references,
+        Err(failure) => {
+            log::warn!(
+                "slides export: reference fingerprint on {} refused: {}",
+                failure.slide_part,
+                failure.detail
+            );
+            let slide = source
+                .slides
+                .iter()
+                .position(|slide| slide.part == failure.slide_part)
+                .unwrap_or_default();
+            report.warn(PptxPatchWarning::ReferenceFingerprintChanged {
+                slide,
+                kind: failure.kind.to_string(),
+            });
+            return Ok(refused_from(report));
+        }
+    };
 
     let mut parts_written = 0usize;
     let mut bytes = original.to_vec();
@@ -261,7 +318,11 @@ pub fn preserve_pptx(
             Err(error) => {
                 let slide = alignment.removed.first().copied().unwrap_or_default();
                 log::warn!("slides export: slide surgery refused: {error}");
-                report.warn(PptxPatchWarning::SlideDeleteBlocked { slide });
+                if order_only {
+                    report.warn(PptxPatchWarning::SlideOrderBlocked { slide });
+                } else {
+                    report.warn(PptxPatchWarning::SlideDeleteBlocked { slide });
+                }
                 return Ok(refused_from(report));
             }
         };
@@ -312,6 +373,23 @@ pub fn preserve_pptx(
     }
     if let Err(failure) = graphs.verify_with_chart_updates(&bytes, &chart_updates) {
         return Ok(refuse_graph(source, failure, true, report));
+    }
+    if let Err(failure) = references.verify(&bytes) {
+        log::warn!(
+            "slides export: reference fingerprint changed on {}: {}",
+            failure.slide_part,
+            failure.detail
+        );
+        let slide = source
+            .slides
+            .iter()
+            .position(|slide| slide.part == failure.slide_part)
+            .unwrap_or_default();
+        report.warn(PptxPatchWarning::ReferenceFingerprintChanged {
+            slide,
+            kind: failure.kind.to_string(),
+        });
+        return Ok(refused_from(report));
     }
     report.slides_patched = parts_written;
     Ok(PreservedPptx::Patched(bytes, report))

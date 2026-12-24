@@ -313,6 +313,7 @@ fn unrelated_removal_is_allowed_but_target_removal_and_range_split_are_refused()
         part: "ppt/slides/slide1.xml".to_string(),
         shapes: vec![ShapePatch {
             shape: target_index,
+            shape_id: None,
             paragraphs: vec![ParagraphOp::Insert {
                 anchor: 0,
                 after: true,

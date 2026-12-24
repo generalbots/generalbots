@@ -27,11 +27,25 @@ pub struct NotesPart {
     /// Body text shapes: their index in the part's `scan_shapes` order, and the
     /// shape itself, so a patch can address them without re-deriving the list.
     pub body: Vec<(usize, Shape)>,
+    /// Set when the part itself cannot be edited safely (core properties or
+    /// fixture metadata): shared target, broken backlink, unexpected placeholder.
+    pub invalid: Option<String>,
 }
 
 /// Reads a notes part into the text the model holds.
 pub fn parse_notes(part: &str, xml: &str) -> NotesPart {
-    let body: Vec<(usize, Shape)> = scan_shapes(xml)
+    let shapes = scan_shapes(xml);
+    let unexpected = shapes.iter().find_map(|shape| match shape.placeholder.as_deref() {
+        Some(kind)
+            if !kind.is_empty()
+                && kind != "body"
+                && !NON_TEXT_PLACEHOLDERS.contains(&kind) =>
+        {
+            Some(kind.to_string())
+        }
+        _ => None,
+    });
+    let body: Vec<(usize, Shape)> = shapes
         .into_iter()
         .enumerate()
         .filter(|(_, shape)| is_notes_text(shape))
@@ -48,6 +62,7 @@ pub fn parse_notes(part: &str, xml: &str) -> NotesPart {
         part: part.to_string(),
         paragraphs,
         body,
+        invalid: unexpected.map(|kind| format!("unexpected notes placeholder '{kind}'")),
     }
 }
 
@@ -70,7 +85,15 @@ pub fn is_notes_text(shape: &Shape) -> bool {
 /// emit both, so the decision is made on the target: a relationship naming a
 /// `notesSlides/` part is the notes page.
 pub fn notes_part(rels_xml: &str, slide_part: &str) -> Option<String> {
-    let document = crate::ooxml::xml::Document::parse(rels_xml).ok()?;
+    notes_part_checked(rels_xml, slide_part).ok().flatten()
+}
+
+/// Resolves the notes target while rejecting an ambiguous relationship set: a
+/// slide with more than one notes-slide relationship has no single target.
+pub fn notes_part_checked(rels_xml: &str, slide_part: &str) -> Result<Option<String>, String> {
+    let document = crate::ooxml::xml::Document::parse(rels_xml)
+        .map_err(|error| format!("slide relationships are unreadable: {error}"))?;
+    let mut targets = Vec::new();
     for element in &document.elements {
         if !crate::ooxml::xml::element_matches(
             element,
@@ -79,23 +102,64 @@ pub fn notes_part(rels_xml: &str, slide_part: &str) -> Option<String> {
         ) {
             continue;
         }
-        if crate::ooxml::xml::attr_unprefixed(element, "TargetMode")
-            .is_some_and(|mode| mode.eq_ignore_ascii_case("External"))
-        {
-            continue;
-        }
+        let kind = crate::ooxml::xml::attr_unprefixed(element, "Type")
+            .or_else(|| crate::ooxml::xml::attr_any_local(element, "Type"))
+            .unwrap_or("");
+        let external = crate::ooxml::xml::attr_unprefixed(element, "TargetMode")
+            .or_else(|| crate::ooxml::xml::attr_any_local(element, "TargetMode"))
+            .is_some_and(|mode| mode.eq_ignore_ascii_case("External"));
         let Some(target) = crate::ooxml::xml::attr_unprefixed(element, "Target")
             .or_else(|| crate::ooxml::xml::attr_any_local(element, "Target"))
         else {
             continue;
         };
+        let kind_is_notes = kind.trim_end_matches('/').rsplit('/').next() == Some("notesSlide");
         let resolved = crate::ooxml::xml::resolve_part_target(slide_part, target);
-        if !resolved.contains("notesSlides/") {
+        if !kind_is_notes && !resolved.contains("notesSlides/") {
             continue;
         }
-        return Some(resolved);
+        if external {
+            return Err(format!("notes relationship targets external resource '{target}'"));
+        }
+        if !targets.contains(&resolved) {
+            targets.push(resolved);
+        }
     }
-    None
+    if targets.len() > 1 {
+        return Err(format!(
+            "slide has multiple notes targets: {}",
+            targets.join(", ")
+        ));
+    }
+    Ok(targets.pop())
+}
+
+/// True when a notes relationship part links back to the owning slide.
+pub fn notes_backlink(rels_xml: &str, notes_part: &str, slide_part: &str) -> bool {
+    let Ok(document) = crate::ooxml::xml::Document::parse(rels_xml) else {
+        return false;
+    };
+    document.elements.iter().any(|element| {
+        if !crate::ooxml::xml::element_matches(
+            element,
+            "Relationship",
+            crate::ooxml::xml::PACKAGE_REL_NS,
+        ) {
+            return false;
+        }
+        if crate::ooxml::xml::attr_unprefixed(element, "TargetMode")
+            .or_else(|| crate::ooxml::xml::attr_any_local(element, "TargetMode"))
+            .is_some_and(|mode| mode.eq_ignore_ascii_case("External"))
+        {
+            return false;
+        }
+        let Some(target) = crate::ooxml::xml::attr_unprefixed(element, "Target")
+            .or_else(|| crate::ooxml::xml::attr_any_local(element, "Target"))
+        else {
+            return false;
+        };
+        crate::ooxml::xml::resolve_part_target(notes_part, target) == slide_part
+    })
 }
 
 /// A planned notes patch.
@@ -104,8 +168,10 @@ pub struct NotesPlan {
     pub shapes: Vec<ShapePatch>,
     pub preserved: usize,
     pub re_emitted: usize,
-    /// A changed note paragraph with no `<a:t>` run.
+    /// A changed note paragraph has no `<a:t>` run.
     pub unanchored: Option<usize>,
+    /// A changed note paragraph carries an `a:fld` field.
+    pub field_unsupported: Option<usize>,
     /// The model added a note paragraph and the body has none to anchor on.
     pub insert_unanchored: bool,
     /// The notes page holds a number of body shapes the model text cannot be
@@ -127,6 +193,7 @@ pub fn plan_notes(body: &[(usize, Shape)], model: &[String]) -> NotesPlan {
         let single = plan_shape(shape, model);
         plan.shapes.push(ShapePatch {
             shape: *index,
+            shape_id: shape.id,
             paragraphs: single.ops,
             geometry: None,
             format: None,
@@ -134,6 +201,7 @@ pub fn plan_notes(body: &[(usize, Shape)], model: &[String]) -> NotesPlan {
         plan.preserved = single.preserved;
         plan.re_emitted = single.re_emitted;
         plan.unanchored = single.unanchored;
+        plan.field_unsupported = single.field_unsupported;
         plan.insert_unanchored = single.insert_unanchored;
         return plan;
     }
@@ -155,10 +223,12 @@ pub fn plan_notes(body: &[(usize, Shape)], model: &[String]) -> NotesPlan {
         plan.preserved = plan.preserved.saturating_add(part.preserved);
         plan.re_emitted = plan.re_emitted.saturating_add(part.re_emitted);
         plan.unanchored = plan.unanchored.or(part.unanchored);
+        plan.field_unsupported = plan.field_unsupported.or(part.field_unsupported);
         plan.insert_unanchored |= part.insert_unanchored;
         if !part.ops.is_empty() {
             plan.shapes.push(ShapePatch {
                 shape: *index,
+                shape_id: shape.id,
                 paragraphs: part.ops,
                 geometry: None,
                 format: None,

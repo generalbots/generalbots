@@ -71,6 +71,7 @@ pub async fn handle_export_presentation<D: DriveOps>(
         }
     };
 
+    check_export_revision(&req, &presentation)?;
     let req_format = req.format.trim().to_ascii_lowercase();
     if req_format == "svg" && presentation.slides.is_empty() {
         return Err((
@@ -178,7 +179,22 @@ pub async fn handle_export_presentation<D: DriveOps>(
             fidelity_reason = exported.reason;
             // #3268 — the export headers mirror the patch counters, so a client
             // that only sees the downloaded file still knows what happened.
-            patch = Some(exported.patch);
+            patch = Some(exported.patch.clone());
+            // #4700 — a refused patch or unreadable source must not silently
+            // turn into a regenerated download; the client reports the refusal
+            // and keeps the editor open.
+            if exported.refused {
+                return Err((
+                    StatusCode::CONFLICT,
+                    Json(serde_json::json!({
+                        "error": "This presentation cannot be exported safely: the original PowerPoint package is unavailable or the edit cannot be written without changing it.",
+                        "code": "slides_export_refused",
+                        "reason": exported.reason,
+                        "warnings": exported.patch.warning_codes(),
+                        "retryable": false
+                    })),
+                ));
+            }
             // #3718 — carry the source label in the exported package custom
             // properties, not only in the response headers.
             let bytes = stamp_ooxml_classification(&exported.bytes, &classification).map_err(
@@ -274,6 +290,30 @@ pub async fn handle_export_presentation<D: DriveOps>(
     Ok((headers, body))
 }
 
+/// Rejects an export selected against an older model revision.
+fn check_export_revision(
+    req: &ExportRequest,
+    presentation: &crate::types::Presentation,
+) -> Result<(), (StatusCode, Json<serde_json::Value>)> {
+    let Some(expected) = req.revision else {
+        return Ok(());
+    };
+    let current = crate::types::presentation_revision(presentation);
+    if expected == current {
+        return Ok(());
+    }
+    Err((
+        StatusCode::CONFLICT,
+        Json(serde_json::json!({
+            "error": "stale revision: the deck changed after this export was selected",
+            "code": "stale_revision",
+            "revision": expected,
+            "current_revision": current,
+            "retryable": false
+        })),
+    ))
+}
+
 /// #3718 — prefer the label stored with the model; fall back to the source
 /// package when a legacy JSON deck predates the field. No implicit level.
 async fn resolve_classification<D: DriveOps>(
@@ -326,4 +366,42 @@ fn header_value(value: &str) -> axum::http::HeaderValue {
 
 fn header_number(count: usize) -> axum::http::HeaderValue {
     header_value(&count.to_string())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::check_export_revision;
+    use crate::storage::create_new_presentation;
+    use crate::types::{presentation_revision, ExportRequest};
+
+    #[test]
+    fn an_export_selected_at_the_current_revision_is_allowed() {
+        let presentation = create_new_presentation("owner");
+        let revision = presentation_revision(&presentation);
+        let request: ExportRequest = serde_json::from_str(&format!(
+            r#"{{"id":"{}","format":"pptx","revision":{}}}"#,
+            presentation.id, revision
+        ))
+        .expect("export request");
+        assert!(check_export_revision(&request, &presentation).is_ok());
+    }
+
+    #[test]
+    fn an_export_selected_at_an_older_revision_is_refused_with_409() {
+        let presentation = create_new_presentation("owner");
+        let revision = presentation_revision(&presentation);
+        let request: ExportRequest = serde_json::from_str(&format!(
+            r#"{{"id":"{}","format":"pptx","revision":{}}}"#,
+            presentation.id,
+            revision.saturating_sub(1)
+        ))
+        .expect("export request");
+        let (status, body) = check_export_revision(&request, &presentation)
+            .expect_err("stale export must be refused");
+        assert_eq!(status, axum::http::StatusCode::CONFLICT);
+        assert_eq!(body.0["code"], "stale_revision");
+        assert_eq!(body.0["revision"], revision.saturating_sub(1));
+        assert_eq!(body.0["current_revision"], revision);
+        assert_eq!(body.0["retryable"], false);
+    }
 }

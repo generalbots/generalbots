@@ -3,6 +3,7 @@
 
 use std::io::{Cursor, Read, Write};
 
+use super::test_support::rewrite_part;
 use super::{apply_slide_changes, NewSlide, SlideChanges};
 use zip::write::SimpleFileOptions;
 use zip::{CompressionMethod, ZipArchive};
@@ -241,4 +242,112 @@ fn an_empty_change_keeps_the_whole_package() {
         removed: Vec::new(),
     };
     assert_eq!(apply_slide_changes(&original, &changes).expect("surgery"), original);
+}
+
+#[test]
+fn a_duplicate_slide_in_the_reorder_is_refused() {
+    let original = deck();
+    let changes = SlideChanges {
+        order: vec![Some(SLIDE1), Some(SLIDE1)],
+        new_slides: Vec::new(),
+        removed: Vec::new(),
+    };
+    let error = apply_slide_changes(&original, &changes).expect_err("duplicate slide must fail");
+    assert!(error.contains("repeats part"), "{error}");
+}
+
+fn reorder() -> SlideChanges<'static> {
+    SlideChanges {
+        order: vec![Some(SLIDE2), Some(SLIDE1)],
+        new_slides: Vec::new(),
+        removed: Vec::new(),
+    }
+}
+
+fn with_presentation_extra(extra: &str) -> Vec<u8> {
+    let original = deck();
+    rewrite_part(&original, "ppt/presentation.xml", |xml| {
+        xml.replace("</p:presentation>", &format!("{extra}</p:presentation>"))
+    })
+}
+
+#[test]
+fn a_reorder_blocks_a_custom_show_with_a_missing_target() {
+    let original = with_presentation_extra(
+        "<p:custShowLst><p:custShow id=\"0\" name=\"Broken\"><p:sldLst>\
+         <p:sld r:id=\"rId99\"/></p:sldLst></p:custShow></p:custShowLst>",
+    );
+    let error = apply_slide_changes(&original, &reorder())
+        .expect_err("dangling custom show must block");
+    assert!(error.contains("custom show references unknown"), "{error}");
+}
+
+#[test]
+fn a_reorder_blocks_a_section_with_a_foreign_slide_id() {
+    let original = with_presentation_extra(
+        "<p:extLst><p:ext uri=\"{TEST}\">\
+         <p14:sectionLst xmlns:p14=\"http://schemas.microsoft.com/office/powerpoint/2010/main\">\
+         <p14:section name=\"Bad\" id=\"{00000000-0000-0000-0000-000000000001}\">\
+         <p14:sldIdLst><p14:sldId id=\"999\"/></p14:sldIdLst>\
+         </p14:section></p14:sectionLst></p:ext></p:extLst>",
+    );
+    let error = apply_slide_changes(&original, &reorder())
+        .expect_err("foreign section id must block");
+    assert!(error.contains("section references slide id 999"), "{error}");
+}
+
+#[test]
+fn a_reorder_blocks_an_internal_link_to_an_unkept_slide() {
+    let original = deck();
+    let linked = rewrite_part(&original, SLIDE2, |xml| {
+        xml.replace(
+            "<p:txBody>",
+            "<p:txBody><a:hlinkClick r:id=\"rIdLink\" action=\"ppaction://hlinksldjump\"/>",
+        )
+    });
+    let linked = rewrite_part(&linked, "ppt/slides/_rels/slide2.xml.rels", |rels| {
+        rels.replace(
+            "</Relationships>",
+            "<Relationship Id=\"rIdLink\" Type=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships/slide\" Target=\"slide99.xml\"/></Relationships>",
+        )
+    });
+    let error = apply_slide_changes(&linked, &reorder())
+        .expect_err("dangling internal link must block");
+    assert!(error.contains("internal slide link"), "{error}");
+}
+
+#[test]
+fn a_reorder_allows_verifiable_sections_custom_shows_and_internal_links() {
+    let original = deck();
+    let with_show = rewrite_part(&original, "ppt/presentation.xml", |xml| {
+        xml.replace(
+            "</p:presentation>",
+            "<p:custShowLst><p:custShow id=\"0\" name=\"Focus\"><p:sldLst>\
+             <p:sld r:id=\"rId3\"/><p:sld r:id=\"rId2\"/></p:sldLst></p:custShow></p:custShowLst>\
+             <p:extLst><p:ext uri=\"{TEST}\">\
+             <p14:sectionLst xmlns:p14=\"http://schemas.microsoft.com/office/powerpoint/2010/main\">\
+             <p14:section name=\"Main\" id=\"{00000000-0000-0000-0000-000000000001}\">\
+             <p14:sldIdLst><p14:sldId id=\"256\"/><p14:sldId id=\"257\"/>\
+             </p14:sldIdLst></p14:section></p14:sectionLst></p:ext></p:extLst></p:presentation>",
+        )
+    });
+    let linked = rewrite_part(&with_show, SLIDE2, |xml| {
+        xml.replace(
+            "<p:txBody>",
+            "<p:txBody><a:hlinkClick r:id=\"rIdLink\" action=\"ppaction://hlinksldjump\"/>",
+        )
+    });
+    let linked = rewrite_part(&linked, "ppt/slides/_rels/slide2.xml.rels", |rels| {
+        rels.replace(
+            "</Relationships>",
+            "<Relationship Id=\"rIdLink\" Type=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships/slide\" Target=\"slide1.xml\"/></Relationships>",
+        )
+    });
+    let output =
+        apply_slide_changes(&linked, &reorder()).expect("verifiable references allow reorder");
+    let presentation = part(&output, "ppt/presentation.xml");
+    assert!(presentation.contains("custShow") && presentation.contains("sectionLst"));
+    let second = presentation.find("id=\"257\"").expect("id257");
+    let first = presentation.find("id=\"256\"").expect("id256");
+    assert!(second < first, "{presentation}");
 }

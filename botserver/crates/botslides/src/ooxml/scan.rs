@@ -20,6 +20,12 @@ pub struct Paragraph {
     pub text: String,
     /// Byte ranges of the run *contents* (not the tags) inside the scanned XML.
     pub runs: Vec<(usize, usize)>,
+    /// True when the paragraph contains an `a:fld` field. Its `a:t` text is a
+    /// cached field value, not editable plain text.
+    pub field: bool,
+    /// Byte lengths of each run's unescaped text, in `runs` order. Their sum
+    /// is `text.len()`; used to map a minimal edit onto one run.
+    pub run_lengths: Vec<usize>,
     /// Byte range of the whole `<a:p …>…</a:p>` element.
     pub start: usize,
     pub end: usize,
@@ -318,6 +324,7 @@ pub fn find_open(xml: &str, from: usize, tag: &str) -> Option<usize> {
 fn scan_paragraph(xml: &str, start: usize, end: usize) -> Paragraph {
     let body = &xml[start..end];
     let mut runs = Vec::new();
+    let mut run_lengths = Vec::new();
     let mut text = String::new();
     let mut cursor = 0;
 
@@ -332,16 +339,71 @@ fn scan_paragraph(xml: &str, start: usize, end: usize) -> Paragraph {
         let content_end = content_start + close;
 
         runs.push((start + content_start, start + content_end));
-        text.push_str(&unescape_xml(&body[content_start..content_end]));
+        let unescaped = unescape_xml(&body[content_start..content_end]);
+        run_lengths.push(unescaped.len());
+        text.push_str(&unescaped);
         cursor = content_end + "</a:t>".len();
     }
 
     Paragraph {
         text,
         runs,
+        field: find_open(body, 0, "<a:fld").is_some(),
+        run_lengths,
         start,
         end,
     }
+}
+
+/// The first repeated `p:cNvPr/@id` in a slide part, or `None` when every id
+/// is unique. Shape identity is scoped to one slide, so a duplicate makes an
+/// edit target ambiguous.
+pub fn duplicate_shape_id(xml: &str) -> Option<u32> {
+    let document = super::xml::Document::parse(xml).ok()?;
+    let mut seen = std::collections::HashSet::new();
+    for element in &document.elements {
+        if element.local != "cNvPr" {
+            continue;
+        }
+        let Some(id) = super::xml::attr_unprefixed(element, "id")
+            .or_else(|| super::xml::attr_any_local(element, "id"))
+            .and_then(|value| value.trim().parse::<u32>().ok())
+        else {
+            continue;
+        };
+        if !seen.insert(id) {
+            return Some(id);
+        }
+    }
+    None
+}
+
+/// True when `p:grpSp` open/close tags do not nest cleanly, so group
+/// membership cannot be trusted for an edit.
+pub fn group_nesting_unresolved(xml: &str) -> bool {
+    let mut depth: usize = 0;
+    let mut cursor = 0usize;
+    loop {
+        let next_open = find_open(xml, cursor, "<p:grpSp");
+        let next_close = xml[cursor..]
+            .find("</p:grpSp>")
+            .map(|offset| cursor + offset);
+        match (next_open, next_close) {
+            (Some(open), close) if open < close.unwrap_or(usize::MAX) => {
+                depth = depth.saturating_add(1);
+                cursor = open + "<p:grpSp".len();
+            }
+            (_, Some(close)) => {
+                if depth == 0 {
+                    return true;
+                }
+                depth -= 1;
+                cursor = close + "</p:grpSp>".len();
+            }
+            _ => break,
+        }
+    }
+    depth != 0
 }
 
 /// The rectangle of a shape block, addressed by the byte ranges of the four

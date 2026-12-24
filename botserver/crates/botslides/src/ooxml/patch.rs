@@ -13,9 +13,9 @@
 use super::edits::{apply_edits, emu_value, single_line, Edit};
 use super::format_patch::plan_shape_format;
 use super::package::rewrite_package;
-use super::paragraphs::render_paragraph;
-use super::plan::{GeometryPx, ParagraphOp, SlidePatch, SlideStructure};
-use super::scan::{escape_xml, scan_shapes, Shape};
+use super::paragraphs::{render_paragraph, single_run_edit};
+use super::plan::{GeometryPx, ParagraphOp, SlidePatch, SlideStructure, MIN_EXTENT_PX};
+use super::scan::{escape_xml, scan_shapes, unescape_xml, Shape};
 use super::structure::slide_structure_edits;
 use super::table;
 
@@ -100,14 +100,17 @@ fn patch_slide_xml(
                 )
             });
             if changes_paragraph_count {
-                if let Some(id) = shapes
-                    .get(shape_patch.shape)
-                    .and_then(|shape| shape.id)
-                {
+                let shape_index = resolve_shape_index(
+                    &patch.part,
+                    &shapes,
+                    shape_patch.shape,
+                    shape_patch.shape_id,
+                )?;
+                if let Some(id) = shapes.get(shape_index).and_then(|shape| shape.id) {
                     if timing.paragraph_edit_forbidden(id) {
                         return Err(format!(
                             "{}: shape {} is an animated paragraph target and cannot split its paragraph range",
-                            patch.part, shape_patch.shape
+                            patch.part, shape_index
                         ));
                     }
                 }
@@ -131,6 +134,40 @@ fn patch_slide_xml(
     apply_edits(xml, edits).map(Some)
 }
 
+/// Resolves a planned shape to the scanned `p:sp` index. A persisted
+/// `p:cNvPr/@id` wins over the positional index; a missing or duplicated id is
+/// refused instead of patching a guess.
+fn resolve_shape_index(
+    part: &str,
+    shapes: &[Shape],
+    shape_index: usize,
+    shape_id: Option<u32>,
+) -> Result<usize, String> {
+    if let Some(id) = shape_id {
+        let mut matches = shapes
+            .iter()
+            .enumerate()
+            .filter(|(_, shape)| shape.id == Some(id))
+            .map(|(index, _)| index);
+        let first = matches.next();
+        if matches.next().is_some() {
+            return Err(format!(
+                "{part}: shape id {id} is ambiguous because it appears more than once"
+            ));
+        }
+        return first.ok_or_else(|| {
+            format!("{part}: shape id {id} is not in the source package")
+        });
+    }
+    if shape_index < shapes.len() {
+        Ok(shape_index)
+    } else {
+        Err(format!(
+            "{part}: shape {shape_index} is not in the source package"
+        ))
+    }
+}
+
 /// Every text/geometry/cell splice of one [`SlidePatch`].
 fn plan_edits(
     xml: &str,
@@ -141,14 +178,20 @@ fn plan_edits(
     seq: &mut usize,
 ) -> Result<(), String> {
     for shape_patch in &patch.shapes {
-        let shape = shapes.get(shape_patch.shape).ok_or_else(|| {
+        let shape_index = resolve_shape_index(
+            &patch.part,
+            shapes,
+            shape_patch.shape,
+            shape_patch.shape_id,
+        )?;
+        let shape = shapes.get(shape_index).ok_or_else(|| {
             format!(
                 "{}: shape {} is not in the source package",
-                patch.part, shape_patch.shape
+                patch.part, shape_index
             )
         })?;
         if let Some(geometry) = shape_patch.geometry {
-            push_geometry_edits(shape, geometry, edits, seq);
+            push_geometry_edits(&patch.part, shape_index, shape, geometry, edits, seq)?;
         }
         for op in &shape_patch.paragraphs {
             push_paragraph_edit(xml, shape, op, &patch.part, edits, seq)?;
@@ -233,32 +276,42 @@ fn plan_edits(
 }
 
 fn push_geometry_edits(
+    part: &str,
+    shape_index: usize,
     shape: &Shape,
     geometry: GeometryPx,
     edits: &mut Vec<Edit>,
     seq: &mut usize,
-) {
+) -> Result<(), String> {
     let Some(source) = shape.geometry.as_ref() else {
-        return;
+        return Err(format!(
+            "{part}: shape {shape_index} has no a:xfrm geometry to patch"
+        ));
     };
-    let desired = [
-        emu_value(geometry.x),
-        emu_value(geometry.y),
-        emu_value(geometry.width),
-        emu_value(geometry.height),
-    ];
+    let values = [geometry.x, geometry.y, geometry.width, geometry.height];
+    let mut desired = [0i64; 4];
+    for (index, value) in values.iter().enumerate() {
+        desired[index] = emu_value(*value).ok_or_else(|| {
+            format!("{part}: shape {shape_index} geometry is outside the EMU range")
+        })?;
+    }
     let ranges = [source.off.0, source.off.1, source.ext.0, source.ext.1];
     let current = [source.emu.0, source.emu.1, source.emu.2, source.emu.3];
+    let lifted_min = emu_value(MIN_EXTENT_PX).unwrap_or_default();
     for (index, range) in ranges.iter().enumerate() {
-        let Some(value) = desired[index] else {
-            continue;
-        };
+        let value = desired[index];
         if value == current[index] {
+            continue;
+        }
+        // A zero-height line stays a line: the drawing minimum is a UI hit
+        // area, never authored geometry to serialize back into the package.
+        if index >= 2 && current[index] <= 0 && value == lifted_min {
             continue;
         }
         edits.push(Edit::new(range.0, range.1, value.to_string(), *seq));
         *seq = seq.saturating_add(1);
     }
+    Ok(())
 }
 
 fn push_paragraph_edit(
@@ -280,21 +333,58 @@ fn push_paragraph_edit(
             if paragraph.runs.is_empty() {
                 return Err(format!("{part}: paragraph {index} has no text run"));
             }
-            for (run_index, (start, end)) in paragraph.runs.iter().enumerate() {
-                let start = *start;
-                let end = *end;
-                edits.push(Edit::new(
-                    start,
-                    end,
-                    if run_index == 0 {
-                        escape_xml(text)
-                    } else {
-                        String::new()
-                    },
-                    *seq,
-                ));
+            if paragraph.runs.len() > 1 {
+                let edit = single_run_edit(&paragraph.text, text, &paragraph.run_lengths)
+                    .ok_or_else(|| {
+                        format!(
+                            "{part}: paragraph {index} edit spans multiple runs and cannot be represented without flattening run formatting"
+                        )
+                    })?;
+                let (start, end) = paragraph.runs.get(edit.run).copied().ok_or_else(|| {
+                    format!("{part}: paragraph {index} run {} does not exist", edit.run)
+                })?;
+                let old_content = xml.get(start..end).ok_or_else(|| {
+                    format!("{part}: paragraph {index} run {} is outside the slide XML", edit.run)
+                })?;
+                let old_text = unescape_xml(old_content);
+                let expected_len = paragraph.run_lengths.get(edit.run).copied().unwrap_or_default();
+                let run_start: usize = paragraph.run_lengths.iter().take(edit.run).sum();
+                if old_text.len() != expected_len
+                    || edit.source_start < run_start
+                    || edit.source_end < edit.source_start
+                    || edit.source_end > run_start.saturating_add(expected_len)
+                    || edit.target_start > edit.target_end
+                    || edit.target_end > text.len()
+                {
+                    return Err(format!(
+                        "{part}: paragraph {index} run {} offsets do not match the source XML",
+                        edit.run
+                    ));
+                }
+                let local_start = edit.source_start - run_start;
+                let local_end = edit.source_end - run_start;
+                if !old_text.is_char_boundary(local_start)
+                    || !old_text.is_char_boundary(local_end)
+                    || !text.is_char_boundary(edit.target_start)
+                    || !text.is_char_boundary(edit.target_end)
+                {
+                    return Err(format!(
+                        "{part}: paragraph {index} run {} edit is not on a character boundary",
+                        edit.run
+                    ));
+                }
+                let replacement = &text[edit.target_start..edit.target_end];
+                let mut updated = String::with_capacity(old_text.len() + replacement.len());
+                updated.push_str(&old_text[..local_start]);
+                updated.push_str(replacement);
+                updated.push_str(&old_text[local_end..]);
+                edits.push(Edit::new(start, end, escape_xml(&updated), *seq));
                 *seq = seq.saturating_add(1);
+                return Ok(());
             }
+            let (start, end) = paragraph.runs[0];
+            edits.push(Edit::new(start, end, escape_xml(text), *seq));
+            *seq = seq.saturating_add(1);
         }
         ParagraphOp::Remove { index } => {
             let paragraph = shape.paragraphs.get(*index).ok_or_else(|| {

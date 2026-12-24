@@ -181,6 +181,13 @@ fn deck(bodies: &[&str], notes: &[Option<&str>], with_notes_master: bool) -> Vec
                 notes_xml(&paragraphs, true),
             ));
             entries.push((
+                format!("ppt/notesSlides/_rels/notesSlide{number}.xml.rels"),
+                format!(
+                    "<Relationships xmlns=\"http://schemas.openxmlformats.org/package/2006/relationships\">\
+                     <Relationship Id=\"rId1\" Type=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships/slide\" Target=\"../slides/slide{number}.xml\"/></Relationships>"
+                ),
+            ));
+            entries.push((
                 format!("ppt/slides/_rels/slide{number}.xml.rels"),
                 format!(
                     "<Relationships xmlns=\"http://schemas.openxmlformats.org/package/2006/relationships\">\
@@ -216,6 +223,60 @@ pub(super) fn has_part(bytes: &[u8], name: &str) -> bool {
     let mut archive = ZipArchive::new(Cursor::new(bytes.to_vec())).expect("zip");
     let found = archive.by_name(name).is_ok();
     found
+}
+
+/// Rebuilds a package with one text part replaced. Used only by focused tests.
+pub(super) fn rewrite_part(bytes: &[u8], target: &str, update: impl FnOnce(&str) -> String) -> Vec<u8> {
+    let mut archive = ZipArchive::new(Cursor::new(bytes.to_vec())).expect("zip");
+    let mut entries = Vec::new();
+    for index in 0..archive.len() {
+        let mut file = archive.by_index(index).expect("entry");
+        let name = file.name().map(std::borrow::Cow::into_owned).unwrap_or_default();
+        let mut content = String::new();
+        file.read_to_string(&mut content).expect("read");
+        if name == target {
+            content = update(&content);
+        }
+        entries.push((name, content));
+    }
+    package(&entries)
+}
+
+/// Rebuilds a package without one part. Used only by focused tests.
+pub(super) fn remove_part(bytes: &[u8], target: &str) -> Vec<u8> {
+    let mut archive = ZipArchive::new(Cursor::new(bytes.to_vec())).expect("zip");
+    let mut entries = Vec::new();
+    for index in 0..archive.len() {
+        let mut file = archive.by_index(index).expect("entry");
+        let name = file.name().map(std::borrow::Cow::into_owned).unwrap_or_default();
+        if name == target {
+            continue;
+        }
+        let mut content = String::new();
+        file.read_to_string(&mut content).expect("read");
+        entries.push((name, content));
+    }
+    package(&entries)
+}
+
+/// Rebuilds a package with one text part added. Used only by focused tests.
+pub(super) fn add_part(bytes: &[u8], target: &str, content: &str) -> Vec<u8> {
+    let mut archive = ZipArchive::new(Cursor::new(bytes.to_vec())).expect("zip");
+    let mut entries = Vec::new();
+    for index in 0..archive.len() {
+        let mut file = archive.by_index(index).expect("entry");
+        let name = file.name().map(std::borrow::Cow::into_owned).unwrap_or_default();
+        let mut existing = String::new();
+        file.read_to_string(&mut existing).expect("read");
+        if name == target {
+            existing = content.to_string();
+        }
+        entries.push((name, existing));
+    }
+    if !entries.iter().any(|(name, _)| name == target) {
+        entries.push((target.to_string(), content.to_string()));
+    }
+    package(&entries)
 }
 
 /// The entry's compressed bytes, exactly as the package stores them.

@@ -114,6 +114,31 @@ fn the_export_request_accepts_both_id_field_names() {
 }
 
 #[test]
+fn the_export_request_carries_an_optional_selected_revision() {
+    let numeric: ExportRequest =
+        serde_json::from_str(r#"{"id":"p","format":"pptx","revision":1725000000123}"#)
+            .expect("numeric revision");
+    assert_eq!(numeric.revision, Some(1_725_000_000_123));
+
+    let textual: ExportRequest =
+        serde_json::from_str(r#"{"id":"p","format":"pptx","revision":" 1725000000123 "}"#)
+            .expect("string revision");
+    assert_eq!(textual.revision, Some(1_725_000_000_123));
+
+    for body in [
+        r#"{"id":"p","format":"pptx"}"#,
+        r#"{"id":"p","format":"pptx","revision":null}"#,
+        r#"{"id":"p","format":"pptx","revision":""}"#,
+        r#"{"id":"p","format":"pptx","revision":"stale"}"#,
+        r#"{"id":"p","format":"pptx","revision":-1}"#,
+    ] {
+        let request: ExportRequest =
+            serde_json::from_str(body).expect("must not reject legacy export");
+        assert_eq!(request.revision, None, "{body}");
+    }
+}
+
+#[test]
 fn an_add_slide_carries_the_batch_operation_and_frozen_revision() {
     // #3712 - the AI adapter sends a batch id, a stable operation id per
     // queued slide and the deck revision it was created against.

@@ -90,8 +90,13 @@ pub enum ParagraphOp {
 /// What one shape of a slide needs.
 #[derive(Debug, Clone, PartialEq)]
 pub struct ShapePatch {
-    /// Index in the slide's `p:sp` document order.
+    /// Index in the slide's `p:sp` document order. Retained as the fallback
+    /// address for shapes with no `p:cNvPr/@id` and legacy callers.
     pub shape: usize,
+    /// Persisted nonvisual shape id (`p:cNvPr/@id`) when the source names one.
+    /// The patch resolves this id first so a source reorder cannot redirect an
+    /// edit to another shape.
+    pub shape_id: Option<u32>,
     pub paragraphs: Vec<ParagraphOp>,
     /// A model rectangle that differs from the package one.
     pub geometry: Option<GeometryPx>,
