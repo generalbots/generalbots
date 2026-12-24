@@ -102,7 +102,11 @@ fn native_mpp_entry_is_discoverable_and_ships_in_rust_checks() {
 
 #[test]
 fn mpp_save_copy_is_explicit_and_never_maps_to_xml() {
-    let handler = read("botserver/crates/botproject/src/handlers/export_project.rs");
+    let handler = format!(
+        "{}\n{}",
+        read("botserver/crates/botproject/src/handlers/export_project.rs"),
+        read("botserver/crates/botproject/src/handlers/export_project_mpp.rs")
+    );
     let mpp = read("botserver/crates/botproject/src/export/mpp.rs");
     let frontend = read("botui/ui/suite/project/project-import.js");
     let html = read("botui/ui/suite/project/project.html");

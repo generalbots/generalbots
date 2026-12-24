@@ -122,6 +122,7 @@ fn save_copy_preflight_discloses_unsupported_fields_with_task_links() {
     assert!(!preflight.fidelity_established);
     assert!(!preflight.destructive_overwrite_allowed);
     assert!(preflight.source_bytes_preserved);
+    assert!(preflight.source_present);
     assert_eq!(preflight.affected_total, 3);
     let actual = preflight
         .unsupported_fields
@@ -163,6 +164,11 @@ fn preflight_counts_calendar_exceptions_and_calendars() {
         source: crate::types::SourceIdentity::default(),
     }];
     let preflight = mpp_save_preflight(&project, &[], &[], false);
+    assert!(!preflight.source_present);
+    assert!(
+        !preflight.source_bytes_preserved,
+        "a project with no retained source cannot claim preserved source bytes"
+    );
     let exceptions = preflight
         .unsupported_fields
         .iter()

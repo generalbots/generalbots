@@ -68,13 +68,12 @@ fn xml_export_response(
     tasks: &[ProjectTask],
     resources: &[Resource],
     assignments: &[ResourceAssignment],
-    base: &str,
     header_format: &'static str,
 ) -> axum::response::Response {
     match export::export_ms_project_xml_checked(project, tasks, resources, assignments) {
         Ok(body) => download_response(
             "application/xml; charset=utf-8",
-            &format!("{base}.xml"),
+            &crate::export_download_filename::export_download_filename(&project.name, "xml"),
             body,
             Some(("x-gb-export-format", header_format)),
         ),
@@ -213,7 +212,6 @@ pub async fn export_project(
                 &tasks,
                 &resources,
                 &assignments,
-                &base,
                 "ms-project-xml",
             ));
         }
@@ -226,7 +224,6 @@ pub async fn export_project(
                 &tasks,
                 &resources,
                 &assignments,
-                &base,
                 "ms-project-xml-legacy-v1",
             ));
         }

@@ -99,6 +99,10 @@ mod task_xml_rename;
 #[cfg(test)]
 mod export_original_tests;
 #[cfg(test)]
+mod export_original_mpp_tests;
+#[cfg(test)]
+mod import_preview_outcome_tests;
+#[cfg(test)]
 mod export_routes_tests;
 #[cfg(test)]
 mod export_units_tests;

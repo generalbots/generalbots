@@ -122,8 +122,10 @@
     function failPreview(message) {
         var sourceFile = state && state.file;
         var sourceInput = state && state.input;
-        var mppRefusal = (typeof projectImportIsNativeMpp === "function" && projectImportIsNativeMpp(sourceFile)) ||
-            (typeof projectImportLooksUnsupportedMpp === "function" && projectImportLooksUnsupportedMpp(message));
+        var detail = String(message || "");
+        var mppSource = typeof projectImportIsNativeMpp === "function" && projectImportIsNativeMpp(sourceFile);
+        var mppVersion = typeof projectImportMppVersion === "function" ? projectImportMppVersion(detail) : "";
+        var mppRefusal = mppSource && (!!mppVersion || /password protected|mpp_unsupported/i.test(detail));
         if (mppRefusal && typeof showUnsupportedMppImportNotice === "function") {
             closeModal();
             if (sourceInput) sourceInput.value = "";

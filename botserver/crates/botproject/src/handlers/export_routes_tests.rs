@@ -152,7 +152,7 @@ async fn generated_exports_are_tenant_scoped_and_label_formats_honestly() {
     assert_eq!(refusal["error"], serde_json::json!("unsupported_format"));
     assert_eq!(refusal["format"], serde_json::json!("mpp"));
     assert_eq!(refusal["write_supported"], serde_json::json!(false));
-    assert_eq!(refusal["source_bytes_preserved"], serde_json::json!(true));
+    assert_eq!(refusal["source_bytes_preserved"], serde_json::json!(false));
     let refusal_text = String::from_utf8_lossy(&body);
     assert!(!refusal_text.contains("<Project"));
     assert!(!refusal_text.contains(".mpp\""));
@@ -167,7 +167,16 @@ async fn generated_exports_are_tenant_scoped_and_label_formats_honestly() {
         serde_json::json!("destructive_overwrite_refused")
     );
     assert_eq!(overwrite["save_mode"], serde_json::json!("overwrite"));
-    assert_eq!(overwrite["source_bytes_preserved"], serde_json::json!(true));
+    assert_eq!(overwrite["source_bytes_preserved"], serde_json::json!(false));
+
+    let (status, _, preflight_body) =
+        response_parts(&service, &user, project.id, query("mpp-preflight", None)).await;
+    assert_eq!(status, StatusCode::OK);
+    let preflight: serde_json::Value =
+        serde_json::from_slice(&preflight_body).expect("preflight");
+    assert_eq!(preflight["source_present"], serde_json::json!(false));
+    assert_eq!(preflight["source_bytes_preserved"], serde_json::json!(false));
+    assert_eq!(preflight["native_write_available"], serde_json::json!(false));
 
     let (status, _, body) =
         response_parts(&service, &user, project.id, query("capabilities", None)).await;

@@ -145,7 +145,7 @@ async fn original_download_is_tenant_scoped_and_refuses_absent_or_corrupt_bytes(
     let other_tenant = caller(Uuid::new_v4());
     let denied = export_project(
         State(service.clone()),
-        Extension(other_tenant),
+        Extension(other_tenant.clone()),
         Path(project.id),
         Query(query("original")),
     )
@@ -153,6 +153,16 @@ async fn original_download_is_tenant_scoped_and_refuses_absent_or_corrupt_bytes(
     .err()
     .expect("cross-tenant original download must be refused");
     assert_eq!(denied.0, StatusCode::FORBIDDEN);
+    let denied_info = export_project(
+        State(service.clone()),
+        Extension(other_tenant),
+        Path(project.id),
+        Query(query("original-info")),
+    )
+    .await
+    .err()
+    .expect("cross-tenant original info must be refused");
+    assert_eq!(denied_info.0, StatusCode::FORBIDDEN);
 
     let plain_result = import_result(org, owner, "No retained source");
     let plain = service

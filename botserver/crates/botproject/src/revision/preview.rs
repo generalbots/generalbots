@@ -355,7 +355,8 @@ pub fn preview_import(
         .source_kind
         .clone()
         .unwrap_or_else(|| "unknown".to_string());
-    let output_filename = crate::export::export_filename(&incoming.project.name, "xml");
+    let output_filename =
+        crate::export_download_filename::export_download_filename(&incoming.project.name, "xml");
     let schedule_precision = schedule_precision(incoming);
     let internal_save_status = if already_applied {
         "already_applied"
