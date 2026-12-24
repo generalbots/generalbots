@@ -129,6 +129,18 @@ fn patch_package(
     // never a corrupted package).
     let shared_xml = entry_text(&entries, "xl/sharedStrings.xml").ok();
     let mut shared = SharedStrings::from_xml(shared_xml.as_deref());
+    let workbook_xml = entry_text(&entries, "xl/workbook.xml").ok();
+    let derived_context = super::xlsx_derived_refs::DerivedContext::new(
+        &sheet.worksheets,
+        sheet.named_ranges.as_deref().unwrap_or(&[]),
+        workbook_xml.as_deref(),
+        &entries,
+    );
+    let raw_arrays = super::xlsx_derived_arrays::raw_array_ranges(
+        &entries,
+        &resolution.bindings,
+        &sheet.worksheets,
+    );
     let mut report = PassthroughReport::new();
     let mut changed_cells: std::collections::HashSet<(String, u32, u32)> =
         std::collections::HashSet::new();
@@ -206,11 +218,16 @@ fn patch_package(
 
     if !changed_cells.is_empty() {
         // #4692/#4691 — a changed cell whose dependency closure reaches a
-        // cycle, missing sheet or external workbook cannot be verified offline:
-        // refuse the preservation write instead of keeping a stale cache.
-        if let Some(reason) =
-            super::xlsx_calc_guard::refusal_for_changed_cells(&sheet.worksheets, &changed_cells)
-        {
+        // cycle, missing sheet, external workbook, defined name, structured
+        // table reference or dynamic spill/array formula cannot be verified
+        // offline: refuse the preservation write instead of keeping a stale
+        // cache.
+        if let Some(reason) = super::xlsx_derived_guard::refusal_for_changed_cells_with(
+            &sheet.worksheets,
+            &changed_cells,
+            &derived_context,
+            &raw_arrays,
+        ) {
             return Err(reason);
         }
         super::xlsx_chart_cache::reconcile_chart_caches(&mut entries, sheet, &changed_cells)?;

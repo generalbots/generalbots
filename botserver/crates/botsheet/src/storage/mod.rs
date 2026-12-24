@@ -30,6 +30,12 @@ mod xlsx_cell_shared;
 mod xlsx_cell_shared_tests;
 pub mod xlsx_cell_state;
 mod xlsx_chart_cache;
+mod xlsx_derived_arrays;
+mod xlsx_derived_classify;
+mod xlsx_derived_guard;
+#[cfg(test)]
+mod xlsx_derived_guard_tests;
+mod xlsx_derived_refs;
 pub mod xlsx_comments;
 pub mod xlsx_external_links;
 pub mod xlsx_formula;

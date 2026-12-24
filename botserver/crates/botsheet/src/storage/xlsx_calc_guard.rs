@@ -9,11 +9,12 @@
 
 use std::collections::{HashMap, HashSet, VecDeque};
 
-use botsheet_core::dependency_graph::{extract_cross_sheet_cells, extract_referenced_cells};
 use botsheet_core::types::Worksheet;
 
+use super::xlsx_derived_refs::DerivedContext;
+
 pub(crate) type ChangedCells = HashSet<(String, u32, u32)>;
-type CellId = (String, u32, u32);
+pub(crate) type CellId = (String, u32, u32);
 
 /// Returns the refusal reason when the changed cells reach a dependency that
 /// cannot be verified safely, or `None` when the closure is independent or
@@ -22,101 +23,11 @@ pub(crate) fn refusal_for_changed_cells(
     worksheets: &[Worksheet],
     changed: &ChangedCells,
 ) -> Option<String> {
-    if changed.is_empty() {
-        return None;
-    }
-    let keys: Vec<String> = worksheets
-        .iter()
-        .enumerate()
-        .map(|(index, worksheet)| sheet_key(worksheet, index))
-        .collect();
-    let known: HashSet<&str> = keys.iter().map(String::as_str).collect();
-
-    let mut dependents: HashMap<CellId, Vec<CellId>> = HashMap::new();
-    let mut formulas: HashMap<CellId, String> = HashMap::new();
-    for (index, worksheet) in worksheets.iter().enumerate() {
-        let owner = &keys[index];
-        for (key, cell) in &worksheet.data {
-            let Some(formula) = cell.formula.as_deref() else {
-                continue;
-            };
-            let Some((row, col)) = parse_key(key) else {
-                continue;
-            };
-            let id = (owner.clone(), row, col);
-            formulas.insert(id.clone(), formula.to_string());
-            let mut refs: HashSet<CellId> = extract_referenced_cells(formula)
-                .into_iter()
-                .map(|(r, c)| (owner.clone(), r, c))
-                .collect();
-            for (sheet, (r, c)) in extract_cross_sheet_cells(formula) {
-                refs.insert((sheet.to_ascii_lowercase(), r, c));
-            }
-            for reference in refs {
-                dependents.entry(reference).or_default().push(id.clone());
-            }
-        }
-    }
-
-    let mut roots: Vec<CellId> = Vec::new();
-    for (name, row, col) in changed {
-        let key = name.to_ascii_lowercase();
-        if keys.iter().any(|candidate| *candidate == key) {
-            roots.push((key, *row, *col));
-        }
-    }
-
-    let cycles = workbook_cycles(&dependents);
-    let mut visited: HashSet<CellId> = HashSet::new();
-    let mut queue: VecDeque<CellId> = VecDeque::new();
-    for root in &roots {
-        visited.insert(root.clone());
-        queue.push_back(root.clone());
-    }
-    let mut reachable: Vec<CellId> = Vec::new();
-    while let Some(cell) = queue.pop_front() {
-        if let Some(next) = dependents.get(&cell) {
-            for dependent in next {
-                if visited.insert(dependent.clone()) {
-                    reachable.push(dependent.clone());
-                    queue.push_back(dependent.clone());
-                }
-            }
-        }
-    }
-
-    for cell in roots.iter().chain(reachable.iter()) {
-        if cycles.contains(cell) {
-            return Some(format!(
-                "cell {}{}! refusing to preserve a cache whose dependency closure reaches a cycle",
-                label(&cell.0),
-                a1(cell.1, cell.2)
-            ));
-        }
-        if let Some(formula) = formulas.get(cell) {
-            if has_external_workbook_ref(formula) {
-                return Some(format!(
-                    "cell {}{}! references an external workbook that cannot be verified offline",
-                    label(&cell.0),
-                    a1(cell.1, cell.2)
-                ));
-            }
-            for (sheet, _) in extract_cross_sheet_cells(formula) {
-                let lowered = sheet.to_ascii_lowercase();
-                if !known.contains(lowered.as_str()) && !has_external_workbook_ref(formula) {
-                    return Some(format!(
-                        "cell {}{}! references missing worksheet '{sheet}', so its cached value cannot be verified",
-                        label(&cell.0),
-                        a1(cell.1, cell.2)
-                    ));
-                }
-            }
-        }
-    }
-    None
+    let context = DerivedContext::new(worksheets, &[], None, &[]);
+    super::xlsx_derived_guard::refusal_for_changed_cells_with(worksheets, changed, &context, &[])
 }
 
-fn workbook_cycles(dependents: &HashMap<CellId, Vec<CellId>>) -> HashSet<CellId> {
+pub(crate) fn workbook_cycles(dependents: &HashMap<CellId, Vec<CellId>>) -> HashSet<CellId> {
     let mut reverse: HashMap<CellId, Vec<CellId>> = HashMap::new();
     for (referenced, readers) in dependents {
         for reader in readers {
@@ -192,7 +103,7 @@ pub(crate) fn has_external_workbook_ref(formula: &str) -> bool {
     false
 }
 
-fn sheet_key(worksheet: &Worksheet, index: usize) -> String {
+pub(crate) fn sheet_key(worksheet: &Worksheet, index: usize) -> String {
     if worksheet.name.is_empty() {
         format!("#{index}")
     } else {
@@ -200,12 +111,12 @@ fn sheet_key(worksheet: &Worksheet, index: usize) -> String {
     }
 }
 
-fn parse_key(key: &str) -> Option<(u32, u32)> {
+pub(crate) fn parse_key(key: &str) -> Option<(u32, u32)> {
     let (row, col) = key.split_once(',')?;
     Some((row.parse().ok()?, col.parse().ok()?))
 }
 
-fn a1(row: u32, col: u32) -> String {
+pub(crate) fn a1(row: u32, col: u32) -> String {
     let mut value = col + 1;
     let mut letters = String::new();
     while value > 0 {
@@ -216,7 +127,7 @@ fn a1(row: u32, col: u32) -> String {
     format!("{letters}{}", row + 1)
 }
 
-fn label(key: &str) -> String {
+pub(crate) fn label(key: &str) -> String {
     if key.is_empty() {
         "?".to_string()
     } else {
