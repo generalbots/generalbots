@@ -410,3 +410,8 @@ mod automations_catalogue_tests;
 #[cfg(test)]
 #[path = "app_routes_plugins_tests.rs"]
 mod plugin_catalogue_tests;
+
+// #4681/#4792 — docs story-patch route stays authenticated-user writable.
+#[cfg(test)]
+#[path = "app_routes_docs_story_tests.rs"]
+mod docs_story_route_tests;

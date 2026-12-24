@@ -261,6 +261,8 @@ pub struct DocState {
     /// inside this process; a stale save from another replica is still refused
     /// by the version precondition.
     save_locks: tokio::sync::Mutex<std::collections::HashMap<String, Arc<tokio::sync::Mutex<()>>>>,
+    /// Test-only source-store override for router/HTTP tests; production is `None`.
+    pub(crate) story_store_override: Option<Arc<dyn crate::storage_docx_source::DocxSourceStore>>,
 }
 
 impl DocState {
@@ -282,7 +284,15 @@ impl DocState {
             kb_index,
             metrics_collector,
             save_locks: tokio::sync::Mutex::new(std::collections::HashMap::new()),
+            story_store_override: None,
         }
+    }
+
+    /// Install an in-memory source store for router/HTTP tests.
+    #[cfg(test)]
+    pub(crate) fn with_story_store(mut self, store: Arc<dyn crate::storage_docx_source::DocxSourceStore>) -> Self {
+        self.story_store_override = Some(store);
+        self
     }
 
     /// #3710 — hold the per-document save lock while the stored version is read

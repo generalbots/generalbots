@@ -163,7 +163,7 @@ impl botlib::traits::DriveRepository for MemoryDrive {
     }
 }
 
-pub(crate) fn state(drive: Arc<MemoryDrive>) -> Arc<DocState> {
+fn base_state(drive: Arc<MemoryDrive>) -> DocState {
     let manager = diesel::r2d2::ConnectionManager::<diesel::PgConnection>::new(
         "postgres://unused:unused@127.0.0.1:1/unused",
     );
@@ -171,12 +171,21 @@ pub(crate) fn state(drive: Arc<MemoryDrive>) -> Arc<DocState> {
         .max_size(1)
         .connection_timeout(std::time::Duration::from_millis(50))
         .build_unchecked(manager);
-    Arc::new(DocState::with_in_memory_kb_index(
+    DocState::with_in_memory_kb_index(
         Arc::new(pool),
         drive,
         BUCKET.to_string(),
         Arc::new(MetricsCollector::default()),
-    ))
+    )
+}
+
+pub(crate) fn state(drive: Arc<MemoryDrive>) -> Arc<DocState> {
+    Arc::new(base_state(drive))
+}
+
+pub(crate) fn state_with_story_store(drive: Arc<MemoryDrive>) -> Arc<DocState> {
+    let store: Arc<dyn DocxSourceStore> = Arc::new(DriveSourceStore(Arc::clone(&drive)));
+    Arc::new(base_state(drive).with_story_store(store))
 }
 
 pub(crate) fn user(id: &str) -> DocUser {
@@ -205,6 +214,7 @@ pub(crate) fn seed_document(drive: &MemoryDrive, doc_id: &str, package: Option<&
 
 /// In-memory `DocxSourceStore` over the same Drive bucket, so the handler core
 /// can run the real storage service without a database-backed link revocation.
+#[derive(Debug)]
 pub(crate) struct DriveSourceStore(pub(crate) Arc<MemoryDrive>);
 
 impl DocxSourceStore for DriveSourceStore {
