@@ -14,6 +14,7 @@ const CHAIN_BASE: &str = r#"<?xml version="1.0"?>
 <Project>
   <Name>Chain</Name>
   <SourcePlanId>plan-chain</SourcePlanId>
+  <StartDate>2026-09-07T00:00:00</StartDate>
   <MinutesPerDay>480</MinutesPerDay>
   <Tasks>
     <Task><UID>1</UID><Name>A</Name><WBS>1</WBS><OutlineLevel>1</OutlineLevel><Start>2026-09-07T00:00:00</Start><Finish>2026-09-07T00:00:00</Finish><Duration>PT8H</Duration></Task>
@@ -26,6 +27,7 @@ const CHAIN_RENAMED: &str = r#"<?xml version="1.0"?>
 <Project>
   <Name>Chain</Name>
   <SourcePlanId>plan-chain</SourcePlanId>
+  <StartDate>2026-09-07T00:00:00</StartDate>
   <MinutesPerDay>480</MinutesPerDay>
   <Tasks>
     <Task><UID>1</UID><Name>A</Name><WBS>1</WBS><OutlineLevel>1</OutlineLevel><Start>2026-09-07T00:00:00</Start><Finish>2026-09-07T00:00:00</Finish><Duration>PT8H</Duration></Task>

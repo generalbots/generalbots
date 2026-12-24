@@ -3,7 +3,7 @@
 
 use std::sync::Arc;
 
-use axum::http::StatusCode;
+use axum::{http::StatusCode, Json};
 use serde_json::Value;
 
 use super::test_support::*;
@@ -11,7 +11,9 @@ use super::{error_response, handle_patch_docx_story_with_store};
 use crate::docx_fidelity::StoryMapError;
 use crate::docx_patch::{DocxPatchReport, DocxPatchWarning, StoryPatchError};
 use crate::storage_docx::convert_docx_to_html;
-use crate::storage_docx_story::test_support::{assert_only_part_changed, zip_parts};
+use crate::storage_docx_story::test_support::{
+    assert_only_part_changed, story_package, zip_parts,
+};
 use crate::storage_docx_story::{
     doc_path, meta_path, package_path, DocxStorySaveError,
 };
