@@ -135,27 +135,35 @@ fn longer_edit_moves_only_expected_following_content() {
             base_lines.first().map(|line| line.bounds_css_px.y_css_px),
             edited_lines.first().map(|line| line.bounds_css_px.y_css_px)
         );
-        let base_second = base_lines
+        let base_following: Vec<&LineBox> = base_lines
             .iter()
-            .find(|line| line.paragraph_index == 1)
-            .copied();
-        let edited_second = edited_lines
+            .copied()
+            .filter(|line| line.paragraph_index == 1)
+            .collect();
+        let edited_following: Vec<&LineBox> = edited_lines
             .iter()
-            .find(|line| line.paragraph_index == 1)
-            .copied();
+            .copied()
+            .filter(|line| line.paragraph_index == 1)
+            .collect();
+        assert!(!base_following.is_empty() && !edited_following.is_empty());
+        let base_text: Vec<&str> = base_following
+            .iter()
+            .map(|line| line.text.as_str())
+            .collect();
+        let edited_text: Vec<&str> = edited_following
+            .iter()
+            .map(|line| line.text.as_str())
+            .collect();
+        assert_eq!(base_text.join(" "), "Gamma delta");
         assert_eq!(
-            base_second.map(|line| line.text.as_str()),
-            Some("Gamma delta")
-        );
-        assert_eq!(
-            edited_second.map(|line| line.text.as_str()),
-            Some("Gamma delta"),
+            edited_text, base_text,
             "only the edited paragraph's flow changes, following text stays intact"
         );
-        assert!(base_second.is_some() && edited_second.is_some());
-        if let (Some(base_second), Some(edited_second)) = (base_second, edited_second) {
-            assert!(edited_second.bounds_css_px.y_css_px > base_second.bounds_css_px.y_css_px);
-        }
+        assert_eq!(edited_text.join(" "), "Gamma delta");
+        assert!(
+            edited_following[0].bounds_css_px.y_css_px
+                > base_following[0].bounds_css_px.y_css_px
+        );
         let edited_para0: Vec<&LineBox> = edited_lines
             .iter()
             .copied()
