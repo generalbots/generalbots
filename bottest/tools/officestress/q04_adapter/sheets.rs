@@ -1,6 +1,6 @@
 //! Sheets workload: XLSX import -> bounded viewport/edit -> XLSX save (#4718).
 
-use super::metrics::{elapsed_ms, measure_edit_latency_ms, Metrics};
+use super::metrics::{elapsed_ms, measure_batch_latency_ms, Metrics};
 use super::probe::measure_cancellation;
 use botsheet::storage::xlsx_first_window::{read_first_window, XlsxWindowRange};
 use botsheet::storage::{
@@ -36,19 +36,24 @@ pub(crate) fn run(input: &Arc<Vec<u8>>, fixture_name: &str) -> Result<Metrics, S
         return Err("sheets open decoded no workbook model bytes".to_string());
     }
 
-    let viewport_started = Instant::now();
-    let viewport = read_first_window(
-        active_bytes.as_slice(),
-        0,
-        XlsxWindowRange::first_viewport(),
-    )
-    .map_err(|error| format!("sheets first viewport failed: {error}"))?;
-    let first_viewport_ms = elapsed_ms(viewport_started);
-    if viewport.rows_examined == 0 && viewport.cells_examined == 0 {
+    let mut rows_examined = 0usize;
+    let mut cells_examined = 0usize;
+    let first_viewport_ms = measure_batch_latency_ms(|| {
+        let viewport = read_first_window(
+            active_bytes.as_slice(),
+            0,
+            XlsxWindowRange::first_viewport(),
+        )
+        .map_err(|error| format!("sheets first viewport failed: {error}"))?;
+        rows_examined = viewport.rows_examined;
+        cells_examined = viewport.cells_examined;
+        Ok(())
+    })?;
+    if rows_examined == 0 && cells_examined == 0 {
         return Err("sheets first viewport examined no rows".to_string());
     }
 
-    let edit_latency_ms = measure_edit_latency_ms(|| {
+    let edit_latency_ms = measure_batch_latency_ms(|| {
         let worksheet = sheet
             .worksheets
             .first_mut()

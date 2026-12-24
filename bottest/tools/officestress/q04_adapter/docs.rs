@@ -1,6 +1,6 @@
 //! Docs workload: DOCX import -> semantic viewport/edit -> DOCX export (#4718).
 
-use super::metrics::{elapsed_ms, measure_edit_latency_ms, Metrics};
+use super::metrics::{elapsed_ms, measure_batch_latency_ms, Metrics};
 use super::probe::measure_cancellation;
 use botdocs::semantic::{
     parse, patch, read_blocks, render, BlockKind, Operation, ReadOptions,
@@ -30,18 +30,24 @@ pub(crate) fn run(input: &Arc<Vec<u8>>) -> Result<Metrics, String> {
         return Err("docs open decoded no document model bytes".to_string());
     }
 
-    let viewport_started = Instant::now();
-    let document = parse(&html);
-    let viewport = read_blocks(
-        &document,
-        &ReadOptions {
-            page: Some(1),
-            from: 0,
-            budget_tokens: 4_000,
-        },
-    );
-    let first_viewport_ms = elapsed_ms(viewport_started);
-    if viewport.total_blocks == 0 && document.blocks.is_empty() && !html.is_empty() {
+    let mut document = None;
+    let mut last_total_blocks = 0usize;
+    let first_viewport_ms = measure_batch_latency_ms(|| {
+        let parsed = parse(&html);
+        let viewport = read_blocks(
+            &parsed,
+            &ReadOptions {
+                page: Some(1),
+                from: 0,
+                budget_tokens: 4_000,
+            },
+        );
+        last_total_blocks = viewport.total_blocks;
+        document = Some(parsed);
+        Ok(())
+    })?;
+    let document = document.ok_or_else(|| "docs first viewport produced no document".to_string())?;
+    if last_total_blocks == 0 && document.blocks.is_empty() && !html.is_empty() {
         return Err("docs first viewport found no semantic blocks".to_string());
     }
 
@@ -57,7 +63,7 @@ pub(crate) fn run(input: &Arc<Vec<u8>>) -> Result<Metrics, String> {
         }],
     };
     let mut edited_html = String::new();
-    let edit_latency_ms = measure_edit_latency_ms(|| {
+    let edit_latency_ms = measure_batch_latency_ms(|| {
         let patched = patch(&document, 1, 1, &operations)
             .map_err(|error| format!("docs edit failed: {error:?}"))?;
         edited_html = render(&patched.document);
