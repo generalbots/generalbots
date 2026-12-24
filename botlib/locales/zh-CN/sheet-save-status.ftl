@@ -18,4 +18,7 @@ sheet-save-status-calculation-missing-cache = 计算：{ $count } 个公式单�
 sheet-save-status-calculation-not-checked = 计算：尚未检查新鲜度。
 sheet-save-status-copy-action = 保存副本…
 sheet-save-status-copy-action-label = 将副本保存到 { $path }
+sheet-save-status-copy-saved = 副本已保存到 { $path }
+sheet-save-status-copy-failed = 无法保存副本：{ $reason }
+sheet-save-status-copy-network = 无法连接服务器保存副本。
 sheet-save-status-dismiss = 关闭保存状态

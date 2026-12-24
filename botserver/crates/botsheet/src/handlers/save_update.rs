@@ -80,7 +80,7 @@ pub fn source_update_json(state: &SaveBackState) -> Value {
                 match destination.as_deref() {
                     Some(path) => json!({
                         "action": "save_copy",
-                        "destination": copy_destination(path),
+                        "destination": crate::storage::save_copy::copy_destination(path),
                         "reason": "source_read_only",
                     }),
                     None => Value::Null,
@@ -103,14 +103,6 @@ pub fn source_update_json(state: &SaveBackState) -> Value {
                 "copy_action": copy_action,
             })
         }
-    }
-}
-
-fn copy_destination(path: &str) -> String {
-    if path.ends_with(".gbsheet.xlsx") {
-        path.to_string()
-    } else {
-        crate::storage::sibling_xlsx_path(path)
     }
 }
 

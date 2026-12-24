@@ -18,4 +18,7 @@ sheet-save-status-calculation-missing-cache = Calcul : { $count } cellule(s) de 
 sheet-save-status-calculation-not-checked = Calcul : fraîcheur non vérifiée.
 sheet-save-status-copy-action = Enregistrer une copie…
 sheet-save-status-copy-action-label = Enregistrer une copie vers { $path }
+sheet-save-status-copy-saved = Copie enregistrée dans { $path }
+sheet-save-status-copy-failed = Impossible d’enregistrer une copie : { $reason }
+sheet-save-status-copy-network = Impossible de joindre le serveur pour enregistrer la copie.
 sheet-save-status-dismiss = Masquer l’état d’enregistrement

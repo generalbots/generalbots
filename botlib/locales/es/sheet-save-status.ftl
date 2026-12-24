@@ -18,4 +18,7 @@ sheet-save-status-calculation-missing-cache = Cálculo: { $count } celda(s) de f
 sheet-save-status-calculation-not-checked = Cálculo: actualización no verificada.
 sheet-save-status-copy-action = Guardar una copia…
 sheet-save-status-copy-action-label = Guardar una copia en { $path }
+sheet-save-status-copy-saved = Copia guardada en { $path }
+sheet-save-status-copy-failed = No se pudo guardar una copia: { $reason }
+sheet-save-status-copy-network = No se pudo contactar con el servidor para guardar la copia.
 sheet-save-status-dismiss = Descartar estado de guardado

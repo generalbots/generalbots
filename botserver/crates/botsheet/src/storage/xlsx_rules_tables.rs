@@ -79,9 +79,42 @@ pub(crate) fn parse_tables(
     workbook_xml: &str,
     worksheets: &[Worksheet],
 ) -> Vec<TableInfo> {
-    let rels = files
-        .get("xl/_rels/workbook.xml.rels")
-        .map(|data| String::from_utf8_lossy(data))
+    parse_tables_with(
+        |name| files.get(name).map(Vec::as_slice),
+        workbook_xml,
+        worksheets,
+    )
+}
+
+/// Same as [`parse_tables`] over the preserve path's entry list, avoiding a
+/// clone of every package part just to look up table definitions (#4691).
+pub(crate) fn parse_tables_from_entries(
+    entries: &[(String, Vec<u8>)],
+    workbook_xml: &str,
+    worksheets: &[Worksheet],
+) -> Vec<TableInfo> {
+    parse_tables_with(
+        |name| {
+            entries
+                .iter()
+                .find(|(part, _)| part == name)
+                .map(|(_, data)| data.as_slice())
+        },
+        workbook_xml,
+        worksheets,
+    )
+}
+
+fn parse_tables_with<'a, F>(
+    lookup: F,
+    workbook_xml: &str,
+    worksheets: &[Worksheet],
+) -> Vec<TableInfo>
+where
+    F: Fn(&str) -> Option<&'a [u8]>,
+{
+    let rels = lookup("xl/_rels/workbook.xml.rels")
+        .map(String::from_utf8_lossy)
         .map(|text| relationship_map(&text))
         .unwrap_or_default();
     let mut sheet_parts: HashMap<String, String> = HashMap::new();
@@ -108,7 +141,7 @@ pub(crate) fn parse_tables(
         };
         let file = sheet_part.rsplit('/').next().unwrap_or(&sheet_part);
         let rels_path = format!("xl/worksheets/_rels/{file}.rels");
-        let Some(rels_data) = files.get(&rels_path) else {
+        let Some(rels_data) = lookup(&rels_path) else {
             continue;
         };
         let sheet_rels = relationship_map(&String::from_utf8_lossy(rels_data));
@@ -119,7 +152,7 @@ pub(crate) fn parse_tables(
             let Some(part) = resolve_package_target("xl/worksheets", target) else {
                 continue;
             };
-            let Some(data) = files.get(&part) else {
+            let Some(data) = lookup(&part) else {
                 continue;
             };
             if let Some(table) = parse_table(&String::from_utf8_lossy(data), sheet_index) {

@@ -30,6 +30,12 @@ mod xlsx_cell_shared;
 mod xlsx_cell_shared_tests;
 pub mod xlsx_cell_state;
 mod xlsx_chart_cache;
+mod xlsx_derived_arrays;
+mod xlsx_derived_classify;
+mod xlsx_derived_guard;
+#[cfg(test)]
+mod xlsx_derived_guard_tests;
+mod xlsx_derived_refs;
 pub mod xlsx_comments;
 pub mod xlsx_external_links;
 pub mod xlsx_formula;
@@ -288,5 +294,8 @@ pub fn sibling_xlsx_path(source_path: &str) -> String {
 /// model, records a pending-write marker and schedules a bounded retry. The
 /// typed outcome is part of the save result — never a detached task that only
 /// logs its error.
+#[cfg(all(test, feature = "xlsx"))]
+mod save_copy_tests;
+pub mod save_copy;
 pub(crate) mod save_back;
 pub use save_back::create_save_back_hook;

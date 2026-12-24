@@ -18,4 +18,7 @@ sheet-save-status-calculation-missing-cache = Расчёт: { $count } ячей�
 sheet-save-status-calculation-not-checked = Расчёт: актуальность не проверена.
 sheet-save-status-copy-action = Сохранить копию…
 sheet-save-status-copy-action-label = Сохранить копию в { $path }
+sheet-save-status-copy-saved = Копия сохранена в { $path }
+sheet-save-status-copy-failed = Не удалось сохранить копию: { $reason }
+sheet-save-status-copy-network = Не удалось связаться с сервером для сохранения копии.
 sheet-save-status-dismiss = Скрыть статус сохранения
