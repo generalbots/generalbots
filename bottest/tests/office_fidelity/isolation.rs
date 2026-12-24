@@ -125,7 +125,7 @@ async fn tenant_documents_with_the_same_id_stay_isolated_in_cache_and_drive() {
         "an untouched cold save must not write any object"
     );
     assert_eq!(drive.bytes(BUCKET, &doc_key("alice", &shared_id)), Some(alice_bytes));
-    assert_eq!(drive.bytes(BUCKET, &doc_key("bob", &shared_id)), Some(bob_bytes));
+    assert_eq!(drive.bytes(BUCKET, &doc_key("bob", &shared_id)), Some(bob_bytes.clone()));
 
     // Restart: clearing the cache and building a fresh state must reopen the
     // same tenant's durable package.
