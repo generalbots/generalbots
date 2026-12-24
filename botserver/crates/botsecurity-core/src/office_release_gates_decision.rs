@@ -59,9 +59,13 @@ impl ReleaseContext {
         }
     }
 
+    /// Resolve the same documented runtime rollout switches as
+    /// [`crate::office_release_rollout::ResolvedRolloutPolicy::from_env`].
+    /// Keeping the process read in that one rollout loader preserves its
+    /// malformed/unknown-key validation and avoids a second ad-hoc env scan.
     #[must_use]
     pub fn from_env(tenant_id: Option<&str>) -> Self {
-        Self::from_lookup(tenant_id, |name| std::env::var(name).ok())
+        crate::office_release_rollout::ResolvedRolloutPolicy::from_env().context(tenant_id)
     }
 
     #[must_use]
