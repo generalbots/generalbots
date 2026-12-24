@@ -15,16 +15,34 @@ results that were not measured.
   - grapheme-safe clusters for combining marks, variation selectors, skin
     tones, ZWJ emoji sequences and regional-indicator pairs;
   - script/direction classification (Latin, Arabic, Hebrew, CJK, Emoji,
-    Common) and mixed-direction run ordering;
+    Common) and mixed-direction run ordering; Arabic/Hebrew clusters emit an
+    `UnsupportedShaping` warning even when embedded in a Latin-based run, and
+    embedded RTL clusters keep `is_rtl` for selection/caret geometry;
   - synthetic Latin ligature records (`ff`, `fi`, `fl`, `ffi`, `ffl`);
   - glyph-to-cluster, cursor-stop and selection-range maps;
   - cluster-boundary line-break opportunities for spaces, hyphens and CJK;
   - explicit `ShapingWarning` records for missing fonts, unknown glyphs,
-    approximated Arabic/Hebrew shaping and mixed-direction runs.
+    approximated Arabic/Hebrew shaping and mixed-direction runs;
+  - zero-width combining marks, variation selectors, skin tones and ZWJ stay
+    zero-width under bold/italic metrics.
 - Existing unit tests in `src/text_tests.rs` define cases for English
   ligatures, Arabic approximation, mixed RTL digits, combining accents, CJK
   and emoji clusters, missing-font/unknown-glyph warnings, grapheme-safe line
-  breaks and pinned metrics.
+  breaks, pinned metrics, deterministic widths/selection/cursor snapshots,
+  glyph-to-text map lookup, oversized-input and selection-range refusals, and
+  bold/italic zero-width marks.
+
+## CI coverage
+
+- `workspace-tests` (`.github/workflows/ci.yml`, matrix entry `botooxml`)
+  runs `cargo test -p botooxml --lib`, which compiles the crate and runs every
+  `text::tests::*` case above.
+- `botooxml-wasm` runs wasm32 check/build/smoke plus
+  `cargo test --locked -p botooxml --lib bridge`; that filter matches only
+  bridge tests, so `text::tests` evidence comes from `workspace-tests`.
+- `workspace-test-matrix` validates that `botooxml` stays a full-library
+  selection; `check_wasm_readiness.js` enforces the single-dependency pure-Rust
+  manifest and the 450-line source limit.
 
 ## What is missing for the R02 positive check
 
