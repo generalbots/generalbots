@@ -177,7 +177,7 @@ pub fn mpp_save_preflight(
         native_write_available,
         fidelity_established,
         destructive_overwrite_allowed: fidelity_established,
-        source_bytes_preserved: true,
+        source_bytes_preserved: source_bytes_present,
         source_present: source_bytes_present,
         unsupported_fields: fields,
         affected_total,

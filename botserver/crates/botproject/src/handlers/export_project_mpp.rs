@@ -55,12 +55,13 @@ pub(super) fn mpp_response(
         if let Err(refusal) =
             export::mpp::ensure_destructive_overwrite_allowed(&preflight)
         {
+            let source_bytes_preserved = preflight.source_bytes_preserved;
             let payload = serde_json::json!({
                 "error": "destructive_overwrite_refused",
                 "format": "mpp",
                 "save_mode": "overwrite",
                 "message": refusal,
-                "source_bytes_preserved": true,
+                "source_bytes_preserved": source_bytes_preserved,
                 "preflight": preflight,
             });
             return Ok((StatusCode::CONFLICT, Json(payload)).into_response());
@@ -94,12 +95,13 @@ pub(super) fn mpp_response(
         if let Err(reason) =
             export::read_native_mpp_independently(&generated)
         {
+            let source_bytes_preserved = preflight.source_bytes_preserved;
             let payload = serde_json::json!({
                 "error": "not_native_mpp",
                 "format": "mpp",
                 "message": export::mpp::MPP_NATIVE_WRITE_REASON,
                 "reason": reason,
-                "source_bytes_preserved": true,
+                "source_bytes_preserved": source_bytes_preserved,
             });
             return Ok((StatusCode::BAD_GATEWAY, Json(payload)).into_response());
         }

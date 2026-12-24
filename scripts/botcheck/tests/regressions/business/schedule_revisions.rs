@@ -338,6 +338,38 @@ fn committed_fixture_and_runtime_regression_cover_issue_scenario() {
 }
 
 #[test]
+fn p08_honest_original_and_export_errors_stay_wired() {
+    let revision = read("botui/ui/suite/project/project-import-revision.js");
+    let preview_meta = read("botui/ui/suite/project/project-import-preview-meta.js");
+    let export = read("botui/ui/suite/project/project-import.js");
+    assert!(revision.contains("projectImportMppVersion(detail)"));
+    assert!(revision.contains("/password protected|mpp_unsupported/i.test(detail)"));
+    assert!(!revision.contains("projectImportLooksUnsupportedMpp(message)"));
+    for needle in [
+        "source_kind",
+        "schedule_precision",
+        "internal_save_status",
+        "output_filename",
+        "affected_tasks",
+    ] {
+        assert!(preview_meta.contains(needle), "preview metadata missing {needle}");
+    }
+    assert!(export.contains("format=original-info"));
+    assert!(export.contains("downloadProjectExport('preserved')"));
+    assert!(export.contains("projectExportFilenameFromResponse"));
+    assert!(export.contains("format=capabilities"));
+    assert!(export.contains("mpp.write === true && mpp.write_verified === true"));
+    let preflight = read("botserver/crates/botproject/src/export/mpp_preflight.rs");
+    assert!(preflight.contains("source_bytes_preserved: source_bytes_present"));
+    assert!(!preflight.contains("source_bytes_preserved: true"));
+    let export_rs = read("botserver/crates/botproject/src/export_download_filename.rs");
+    assert!(export_rs.contains("download.{extension}"));
+    let offline = read("botui/ui/tests/project_import_revision_offline.js");
+    assert!(offline.contains("exportChoices"));
+    assert!(offline.contains("mobileSafePreviewRendering"));
+}
+
+#[test]
 fn revision_production_files_stay_panic_free_and_bounded() {
     for rel in [
         "botserver/crates/botproject/src/revision/mod.rs",

@@ -38,6 +38,16 @@ times of day other than midnight, calendar exceptions (holidays and part-day
 weeks), additional or resource calendars, baselines and time-phased data — are
 listed in an import warning rather than applied silently.
 
+Import and revision compare first open a preview (`POST
+/api/projects/import/preview`; `botui/ui/suite/project/project-import-revision.js`
+and `project-import-preview-meta.js`). The preview exposes the source kind,
+schedule precision (`minute` or `date`), affected tasks with expected dates,
+import warnings, internal save status (`preview_only_not_saved` or
+`already_applied`), the exact regenerated XML output filename, blocking issues
+and every conflict row and pending decision. Nothing is stored until **Create
+project** or **Apply revision**; a stale base revision or stale approval token
+is refused and the preview itself never writes.
+
 ### Export and native `.mpp` save
 
 **Export Project XML** writes the standard Microsoft Project XML (`.xml`) file.
@@ -56,6 +66,16 @@ file with `Content-Disposition` naming `.xml` and
 defaults to **save a copy**, preserves the original bytes, and refuses a
 destructive overwrite unless native fidelity is established; cancellation or
 a write failure leaves the source untouched.
+
+`format=original-info` and `format=original` expose metadata or the exact
+retained uploaded bytes with the original filename and content type only for an
+authorized project whose source was retained; absent or corrupt retained sources
+are refused with `original_source_not_retained` or `retained_source_corrupt`.
+`format=preserved` serves only a fresh byte-preserving task-rename candidate
+whose revision matches the current project; stale, missing or non-XML sources
+are refused with `fallback_format=xml` and `fallback_is_regenerated=true`.
+`format=xml` is always the regenerated Project XML copy, and the browser uses
+the server `Content-Disposition` filename rather than synthesizing one.
 
 Host requirements for the writer candidates:
 
@@ -101,7 +121,9 @@ project picker opens from a drawer, task details open as a bottom sheet, and
 **Open** (import) and **Export** live in a **More** menu. A view picker replaces
 the segmented toggle and starts on the task-list view. Dependencies are linked
 with the named predecessor, type and lag controls in the task-detail sheet,
-never by dragging. Every control keeps a 44 px target
+never by dragging. The import preview dialog becomes a full-width phone dialog
+with locally scrolling metadata, conflict table, affected-task and decision
+lists. Every control keeps a 44 px target
 (`botui/ui/suite/project/project-mobile.css`,
 `botui/ui/suite/project/project-mobile.js`).
 
