@@ -314,12 +314,9 @@ async fn handle_save_presentation_with_policy<D: DriveOps>(
                         ));
                         response_code = Some((refusal_reason, false));
                     } else {
-                        let revoke = |bucket: &str, key: &str| {
-                            botdrive::drive_handlers::revoke_links_for_pool(
-                                &state.conn,
-                                bucket,
-                                key,
-                            )
+                        let revoke = |bucket: &str, key: &str| match &state.revoke_links {
+                            Some(revoke) => revoke(bucket, key),
+                            None => botdrive::drive_handlers::revoke_links_for_pool(&state.conn, bucket, key),
                         };
                         match super::save_target::write_source_back(
                             drive,

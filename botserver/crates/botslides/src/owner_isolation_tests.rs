@@ -176,6 +176,7 @@ fn slides_state(drive: MemoryDrive) -> std::sync::Arc<SlidesState<MemoryDrive>> 
         get_default_bot: std::sync::Arc::new(|_conn: &mut diesel::PgConnection| {
             (uuid::Uuid::nil(), "test-bot".to_string())
         }),
+        revoke_links: None,
     })
 }
 

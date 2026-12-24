@@ -4,7 +4,7 @@
 
 use super::planning::plan_slide;
 use super::preserve::{preserve_pptx, PreservedPptx};
-use super::test_support::{full_deck, model, part, shape, source_of, text_box};
+use super::test_support::{add_part, full_deck, model, part, shape, source_of, text_box};
 use crate::ooxml::{
     update_pptx_parts_and_structure, ParagraphOp, ShapePatch, SlidePatch,
 };
@@ -52,6 +52,20 @@ fn connector(id: &str) -> String {
     )
 }
 
+fn chart_deck(body: &str) -> Vec<u8> {
+    let base = full_deck(&[body], &[None]);
+    let rels = "<Relationships xmlns=\"http://schemas.openxmlformats.org/package/2006/relationships\">\
+        <Relationship Id=\"rIdChart\" Type=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships/chart\" Target=\"../charts/chart1.xml\"/>\
+        </Relationships>";
+    let base = add_part(&base, "ppt/slides/_rels/slide1.xml.rels", rels);
+    let chart_xml = "<c:chartSpace xmlns:c=\"http://schemas.openxmlformats.org/drawingml/2006/chart\" xmlns:a=\"http://schemas.openxmlformats.org/drawingml/2006/main\">\
+        <c:chart><c:plotArea><c:barChart><c:ser><c:tx><c:v>Sales</c:v></c:tx>\
+        <c:cat><c:strRef><c:strCache><c:pt idx=\"0\"><c:v>Jan</c:v></c:pt></c:strCache></c:strRef></c:cat>\
+        <c:val><c:numRef><c:numCache><c:pt idx=\"0\"><c:v>1</c:v></c:pt></c:numCache></c:numRef></c:val>\
+        </c:ser></c:barChart></c:plotArea></c:chart></c:chartSpace>";
+    add_part(&base, "ppt/charts/chart1.xml", chart_xml)
+}
+
 fn edit_model(pictures: usize, charts: usize) -> super::model::ModelSlide {
     let mut slide = model(vec![shape(
         &["Edited"],
@@ -90,7 +104,11 @@ fn preserve_refuses_duplicate_ids_across_picture_group_chart_and_connector() {
     ];
     for (label, extra, pictures, charts) in cases {
         let body = format!("{}{}", body_shape("7"), extra);
-        let original = full_deck(&[&body], &[None]);
+        let original = if label == "chart" {
+            chart_deck(&body)
+        } else {
+            full_deck(&[&body], &[None])
+        };
         match preserve_pptx(
             &original,
             &source_of(&original),

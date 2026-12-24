@@ -84,6 +84,7 @@ fn state(drive: MemoryDrive) -> Arc<SlidesState<MemoryDrive>> {
         get_default_bot: Arc::new(|_conn: &mut diesel::PgConnection| {
             (uuid::Uuid::nil(), "q03-bot".to_string())
         }),
+        revoke_links: None,
     })
 }
 

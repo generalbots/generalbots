@@ -67,6 +67,7 @@ fn state(drive: MemoryDrive) -> Arc<SlidesState<MemoryDrive>> {
         get_default_bot: Arc::new(|_conn: &mut diesel::PgConnection| {
             (uuid::Uuid::nil(), "test-bot".to_string())
         }),
+        revoke_links: None,
     })
 }
 
@@ -198,13 +199,14 @@ fn an_export_selected_at_an_older_revision_is_refused_with_409() {
 }
 
 #[test]
-fn a_patch_failure_is_refused_and_never_reported_as_an_in_place_save() {
+fn an_out_of_range_patch_is_refused_and_never_reported_as_an_in_place_save() {
     let (mut deck, package) = fixture_deck();
     deck.slides[0].elements[0].x = 1.0e30;
     let exported = crate::pptx::export_pptx_with_original(&deck, Some(&package))
         .expect("regenerated recovery preview");
-    assert!(exported.refused, "text_patch_failed must refuse write-back");
-    assert_eq!(exported.reason, Some("text_patch_failed"));
+    assert!(exported.refused, "geometry_out_of_range must refuse write-back");
+    assert_eq!(exported.reason, Some("patch_refused"));
+    assert_eq!(exported.patch.warning_codes(), "geometry_out_of_range");
     assert!(!exported.in_place);
     assert!(exported.fidelity.starts_with("regenerated"));
 }
@@ -293,21 +295,20 @@ async fn unreadable_source_export_route_returns_409_refusal() {
 }
 
 #[tokio::test]
-async fn refused_and_failed_patch_exports_return_409_refusals() {
+async fn refused_patch_exports_return_409_refusals() {
     let cases = [
         (
-            "patch_refused",
             "empty_presentation",
             (|deck: &mut Presentation| deck.slides.clear()) as fn(&mut Presentation),
         ),
         (
-            "text_patch_failed",
-            "",
+            "geometry_out_of_range",
             (|deck: &mut Presentation| deck.slides[0].elements[0].x = 1.0e30)
                 as fn(&mut Presentation),
         ),
     ];
-    for (label, warning, mutate) in cases {
+    for (warning, mutate) in cases {
+        let label = "patch_refused";
         let drive = MemoryDrive::default();
         let (mut deck, package) = fixture_deck();
         mutate(&mut deck);
@@ -318,15 +319,15 @@ async fn refused_and_failed_patch_exports_return_409_refusals() {
             .await
             .expect("export response");
         let (status, _, bytes) = response_parts(response).await;
-        assert_eq!(status, StatusCode::CONFLICT, "{label}");
+        assert_eq!(status, StatusCode::CONFLICT, "{warning}");
         let body: Value = serde_json::from_slice(&bytes).expect("refusal JSON");
-        assert_eq!(body["code"], "slides_export_refused", "{label}");
-        assert_eq!(body["reason"], label);
-        assert_eq!(body["warnings"], warning, "{label}");
-        assert_eq!(body["retryable"], false, "{label}");
+        assert_eq!(body["code"], "slides_export_refused", "{warning}");
+        assert_eq!(body["reason"], label, "{warning}");
+        assert_eq!(body["warnings"], warning, "{warning}");
+        assert_eq!(body["retryable"], false, "{warning}");
         assert!(
             !bytes.starts_with(b"PK"),
-            "{label}: refusal must not return a regenerated download"
+            "{warning}: refusal must not return a regenerated download"
         );
     }
 }
@@ -398,7 +399,7 @@ async fn one_save_then_cold_reopen_then_export_uses_the_persisted_revision() {
 }
 
 #[tokio::test]
-async fn a_text_patch_failed_save_is_not_written_and_names_no_target() {
+async fn an_out_of_range_geometry_save_is_not_written_and_names_no_target() {
     let drive = MemoryDrive::default();
     let (mut deck, package) = fixture_deck();
     deck.source_bucket = Some("test-bucket".to_string());
@@ -416,9 +417,12 @@ async fn a_text_patch_failed_save_is_not_written_and_names_no_target() {
     let body: Value = serde_json::from_slice(&bytes).expect("save JSON");
     assert_eq!(body["success"], true);
     assert_eq!(body["fidelity"], "not_written");
-    assert_eq!(body["reason"], "text_patch_failed");
-    assert_eq!(body["code"], "text_patch_failed");
+    assert_eq!(body["reason"], "patch_refused");
+    assert_eq!(body["code"], "patch_refused");
     assert_eq!(body["retryable"], false);
     assert!(body.get("target").is_none(), "nothing durable was written");
-    assert!(body.get("patch").is_some(), "patch refusal stays observable");
+    assert_eq!(
+        body["patch"]["warnings"][0]["code"], "geometry_out_of_range",
+        "patch refusal stays observable"
+    );
 }

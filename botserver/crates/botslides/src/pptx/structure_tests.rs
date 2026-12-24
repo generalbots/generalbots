@@ -411,7 +411,7 @@ fn missing_or_duplicated_persisted_shape_ids_fail_closed() {
             Err(error) => error,
         };
         assert!(
-            error.contains("shape id 7 is ambiguous because it appears more than once"),
+            error.contains("duplicate p:cNvPr/@id 7 is ambiguous because it appears more than once"),
             "{label}: {error}"
         );
     }
