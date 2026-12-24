@@ -181,6 +181,12 @@
 
   // Top-level save/status/copy refusal codes that do not carry write_back.
   var TOP_LEVEL_REASONS = {
+    // #4685 — Docs source precondition (`doc_save_conflict`) and stored
+    // revision (`doc_save_version_conflict`) conflicts use the same
+    // revision-conflict policy as Sheets, so large-save and normal-save
+    // refusals share one vocabulary.
+    doc_save_conflict: "source_conflict",
+    doc_save_version_conflict: "source_conflict",
     office_payload_too_large: "resource_limit",
     office_memory_budget_exceeded: "resource_limit",
     office_busy: "server_busy",
