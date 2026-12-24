@@ -1,9 +1,11 @@
 //! One plain paragraph blank-cell edits for DOCX tables (#4679 / D03).
 //!
 //! Narrow, explicit support: a target physical cell must contain exactly one
-//! direct plain paragraph and no nested table/unsupported direct child. Fields,
-//! bookmarks, tracked changes, content controls, multiple paragraphs and any
-//! vertical-merge cell are refused instead of being rewritten by guesswork.
+//! direct plain paragraph and no nested table/unsupported direct child.
+//! Horizontal `<w:gridSpan>` cells are supported only when the re-imported
+//! HTML shape matches their span; fields, bookmarks, tracked changes, content
+//! controls, multiple paragraphs and any vertical-merge cell are refused
+//! instead of being rewritten by guesswork.
 
 use super::runs::Splice;
 use super::table_xml::{VMerge, XmlCell};
