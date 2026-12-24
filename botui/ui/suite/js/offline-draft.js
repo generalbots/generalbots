@@ -222,7 +222,8 @@
       "background:#7c2d12;color:#fdba74;border:1px solid #9a3412;border-radius:999px;" +
       "padding:8px 18px;font-size:13px;font-weight:600;box-shadow:0 4px 16px rgba(0,0,0,.45);" +
       "font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;display:none;" +
-      "align-items:center;gap:10px;white-space:nowrap;";
+      "align-items:center;justify-content:center;gap:10px;flex-wrap:wrap;text-align:center;" +
+      "max-width:calc(100vw - 24px);box-sizing:border-box;white-space:normal;overflow-wrap:anywhere;";
     document.body.appendChild(banner);
     return banner;
   }
@@ -236,10 +237,12 @@
     b.appendChild(label);
     if (o.actionLabel && typeof o.onAction === "function") {
       var btn = document.createElement("button");
+      btn.setAttribute("type", "button");
       btn.textContent = o.actionLabel;
       btn.style.cssText =
-        "background:#fdba74;color:#7c2d12;border:none;border-radius:999px;padding:4px 12px;" +
-        "font-size:12px;font-weight:700;cursor:pointer;";
+        "background:#fdba74;color:#7c2d12;border:none;border-radius:999px;padding:6px 12px;" +
+        "font-size:12px;font-weight:700;cursor:pointer;max-width:100%;white-space:normal;" +
+        "overflow-wrap:anywhere;min-height:32px;";
       btn.addEventListener("click", function () { o.onAction(); });
       b.appendChild(btn);
     }

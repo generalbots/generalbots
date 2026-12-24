@@ -388,14 +388,27 @@ function scheduleSave(id, content) {
         // earlier conflict is resolved: its later save is the current result.
         if (guard && typeof guard.settle === "function") guard.settle(docId);
         var mergeStatus = guard ? guard.status(docId) : "";
-        if (active()) setSaveStatus(
-          mergeStatus
-            ? mergeStatus
-            : (degraded
-              ? docsT("office-save-title-degraded", "Saved with a warning")
-              : docsT("docs-all-changes-saved", "All changes saved")),
-          !!mergeStatus || degraded
-        );
+        var pendingConflict = !!(guard && typeof guard.pending === "function" &&
+          guard.pending(docId).length);
+        if (active()) {
+          // #4685 — a merged save whose overlapping blocks still need review
+          // is not a clean success; clear the receipt instead of painting Saved.
+          if (pendingConflict) {
+            setSaveConflictStatus(
+              mergeStatus || docsT("docs-save-conflict",
+                "Conflict — both versions kept; review the document")
+            );
+          } else {
+            setSaveStatus(
+              mergeStatus
+                ? mergeStatus
+                : (degraded
+                  ? docsT("office-save-title-degraded", "Saved with a warning")
+                  : docsT("docs-all-changes-saved", "All changes saved")),
+              !!mergeStatus || degraded
+            );
+          }
+        }
         if (typeof window.gbPerfSignal === "function") window.gbPerfSignal("docs", "save");
         if (window.GBCollabActivity) {
           window.GBCollabActivity.record({

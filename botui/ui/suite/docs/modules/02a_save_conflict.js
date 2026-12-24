@@ -50,7 +50,9 @@ function docsShowRefusalOutcome(body, status) {
 function docsSendSave(docId, entry, localBody, url) {
   var guard = docsConflictGuard();
   var body = localBody;
+  var lastExpectedVersion = entry ? entry.baseVersion : undefined;
   function send(attempt, expectedVersion) {
+    lastExpectedVersion = expectedVersion;
     var payloadBody = {
       id: docId,
       content: body,
@@ -109,7 +111,12 @@ function docsSendSave(docId, entry, localBody, url) {
     body = prepared && prepared.body !== undefined ? prepared.body : localBody;
     return send(0, prepared ? prepared.expectedVersion : entry.baseVersion)
       .then(function (saved) {
-        return { saved: saved, body: body, prepared: prepared || {} };
+        // #4685 — a 409 recovery retries on the revision the refusal returned.
+        // Hand that final revision to the guard observer, not the pre-retry
+        // base, or a successful merge looks like an overwritten save.
+        var finalPrepared = prepared || {};
+        finalPrepared.expectedVersion = lastExpectedVersion;
+        return { saved: saved, body: body, prepared: finalPrepared };
       });
   });
 }

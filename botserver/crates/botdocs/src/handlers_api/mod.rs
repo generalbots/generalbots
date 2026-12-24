@@ -1,4 +1,7 @@
 pub mod admission;
+#[cfg(test)]
+#[path = "d07_save_parity_tests.rs"]
+mod d07_save_parity_tests;
 pub mod ai;
 pub mod ast;
 pub mod comments;
