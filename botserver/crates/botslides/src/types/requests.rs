@@ -96,7 +96,13 @@ pub struct SavePresentationRequest {
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct LoadQuery {
+    #[serde(default)]
     pub id: Option<String>,
+    /// Additive R05 read options: request slide scene geometry on the read.
+    #[serde(default, alias = "sceneGeometry")]
+    pub scene_geometry: Option<String>,
+    #[serde(default, alias = "includeSceneGeometry")]
+    pub include_scene_geometry: Option<String>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
