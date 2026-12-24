@@ -181,6 +181,9 @@ pub async fn handle_patch_docx_story(
     user: DocUser,
     Json(req): Json<DocxStoryPatchRequest>,
 ) -> Result<Json<DocxStoryPatchResponse>, (StatusCode, Json<Value>)> {
+    if let Some(store) = state.story_store_override.as_deref() {
+        return handle_patch_docx_story_with_store(&state, user, req, store.as_ref()).await;
+    }
     let store = DriveDocxSourceStore::from_state(&state);
     handle_patch_docx_story_with_store(&state, user, req, &store).await
 }
@@ -272,3 +275,6 @@ mod tests;
 #[cfg(test)]
 #[path = "docx_story_handler_roundtrip_tests.rs"]
 mod roundtrip_tests;
+#[cfg(test)]
+#[path = "docx_story_router_tests.rs"]
+mod router_tests;

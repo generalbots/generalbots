@@ -43,6 +43,7 @@ botcore = { workspace = true }
 [dev-dependencies]
 hmac = { workspace = true }
 sha2 = { workspace = true }
+tower = { workspace = true, features = ["util"] }
 
 [lints]
 workspace = true
