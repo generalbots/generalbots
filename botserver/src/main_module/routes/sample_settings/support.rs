@@ -46,10 +46,7 @@ pub(super) fn locale_for_headers_or_override(
     override_value: Option<&str>,
 ) -> (Locale, &'static str) {
     if let Some(canonical) = override_value.and_then(canonical_supported) {
-        let locale = match Locale::new(canonical) {
-            Ok(locale) => locale,
-            Err(_) => Locale::default(),
-        };
+        let locale = Locale::new(canonical).unwrap_or_default();
         return (locale, canonical);
     }
     let negotiated = i18n::locale_from_headers(headers);
@@ -57,9 +54,6 @@ pub(super) fn locale_for_headers_or_override(
     let canonical = canonical_supported(&rendered)
         .or_else(|| canonical_supported(negotiated.language()))
         .unwrap_or("en");
-    let locale = match Locale::new(canonical) {
-        Ok(locale) => locale,
-        Err(_) => negotiated,
-    };
+    let locale = Locale::new(canonical).unwrap_or(negotiated);
     (locale, canonical)
 }

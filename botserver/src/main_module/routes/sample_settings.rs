@@ -181,10 +181,7 @@ fn state_payload(
         .as_deref()
         .and_then(canonical_supported)
         .unwrap_or(display_locale_code);
-    let active_locale = match Locale::new(active_locale_code) {
-        Ok(locale) => locale,
-        Err(_) => Locale::default(),
-    };
+    let active_locale = Locale::new(active_locale_code).unwrap_or_default();
     let examples = match (
         state.template.as_deref(),
         state.template.as_deref().and_then(|id| catalog.templates.get(id)),
