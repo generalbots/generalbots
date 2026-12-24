@@ -184,6 +184,69 @@ pub struct WindowQuery {
     pub range: Option<String>,
     #[serde(default)]
     pub sheet: Option<usize>,
+    #[serde(default)]
+    pub viewport_width: Option<f64>,
+    #[serde(default)]
+    pub viewport_height: Option<f64>,
+    #[serde(default)]
+    pub zoom: Option<f64>,
+    #[serde(default)]
+    pub scroll_x: Option<f64>,
+    #[serde(default)]
+    pub scroll_y: Option<f64>,
+    #[serde(default)]
+    pub font_family: Option<String>,
+    #[serde(default)]
+    pub font_size: Option<f64>,
+    #[serde(default)]
+    pub margin_rows: Option<u32>,
+    #[serde(default)]
+    pub margin_cols: Option<u32>,
+    #[serde(default)]
+    pub max_rows: Option<u32>,
+    #[serde(default)]
+    pub max_cols: Option<u32>,
+    #[serde(default)]
+    pub sheet_rows: Option<u32>,
+    #[serde(default)]
+    pub sheet_cols: Option<u32>,
+    #[serde(default)]
+    pub hit_x: Option<f64>,
+    #[serde(default)]
+    pub hit_y: Option<f64>,
+}
+
+impl WindowQuery {
+    fn viewport_query(&self) -> crate::viewport_adapter::SheetViewportQuery {
+        crate::viewport_adapter::SheetViewportQuery {
+            viewport_width: self.viewport_width,
+            viewport_height: self.viewport_height,
+            zoom: self.zoom,
+            scroll_x: self.scroll_x,
+            scroll_y: self.scroll_y,
+            font_family: self.font_family.clone(),
+            font_size: self.font_size,
+            margin_rows: self.margin_rows,
+            margin_cols: self.margin_cols,
+            max_rows: self.max_rows,
+            max_cols: self.max_cols,
+            sheet_rows: self.sheet_rows,
+            sheet_cols: self.sheet_cols,
+            hit_x: self.hit_x,
+            hit_y: self.hit_y,
+        }
+    }
+}
+
+fn viewport_error(error: crate::viewport_adapter::SheetViewportError) -> SheetError {
+    (
+        StatusCode::BAD_REQUEST,
+        Json(serde_json::json!({
+            "error": "Invalid viewport request",
+            "code": "sheet_viewport_invalid",
+            "detail": error.to_string(),
+        })),
+    )
 }
 
 /// Builds an ETag that changes on every edit (session version) and survives a
@@ -207,6 +270,7 @@ pub async fn handle_sheet_window(
     Query(query): Query<WindowQuery>,
 ) -> Result<Response, SheetError> {
     let user_id = resolve_user_id(user.as_deref())?;
+    let viewport_query = query.viewport_query();
 
     let raw_range = query.range.ok_or_else(|| {
         (
@@ -329,10 +393,18 @@ pub async fn handle_sheet_window(
         return Ok(response);
     }
 
+    let requested_viewport = viewport_query.into_request().map_err(viewport_error)?;
+    let viewport_geometry = match requested_viewport {
+        Some(request) => Some(
+            crate::viewport_adapter::worksheet_viewport_geometry(worksheet, &request, locale)
+                .map_err(viewport_error)?,
+        ),
+        None => None,
+    };
     let tiles = bounded_window_tiles(range)?;
     let rects: Vec<CellRect> = tiles.iter().map(|tile| tile.rect).collect();
     let cells = collect_tile_cells(worksheet, &rects, locale);
-    let body = serde_json::json!({
+    let mut body = serde_json::json!({
         "id": sheet_id,
         "worksheet": sheet_index,
         "worksheet_name": worksheet.name,
@@ -340,6 +412,13 @@ pub async fn handle_sheet_window(
         "version": version,
         "cells": cells,
     });
+    if let Some(geometry) = viewport_geometry {
+        if let Ok(value) = serde_json::to_value(&geometry) {
+            if let Some(map) = body.as_object_mut() {
+                map.insert("viewport_geometry".to_string(), value);
+            }
+        }
+    }
     let mut response = Json(body).into_response();
     response.headers_mut().insert(header::ETAG, etag_value);
     Ok(response)

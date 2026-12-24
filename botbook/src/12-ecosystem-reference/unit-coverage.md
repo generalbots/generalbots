@@ -12,8 +12,8 @@ The attribute count is a static function count, not a line-coverage percentage, 
 ## Summary
 
 - Workspace members (Cargo.toml): **143**
-- `.rs` files scanned: **7727**
-- Test attributes (`#[test]` / `#[tokio::test]`): **15881**
+- `.rs` files scanned: **7736**
+- Test attributes (`#[test]` / `#[tokio::test]`): **15900**
 - Members with source test attributes: **138**
 - Members with no source test attributes: **5**
 - Members with 1–4 test attributes: **20**
@@ -32,10 +32,10 @@ Run one crate at a time (`cargo test -p <crate> --lib`); the workspace graph doe
 |---------|-------------|---------|----------------:|--------------|
 | `botserver` | `botserver` | lib; bin: botserver, botserver-tools; feature-gated test files: 39 | 1829 | `activity`, `agent_log`, `apply`, `attached`, +66 more |
 | `botsecurity-core` | `botserver/crates/botsecurity-core` | lib | 625 | `adversarial`, `artifact_classification`, `artifact_classification_ooxml`, `canonical_identity`, +13 more |
-| `botsheet` | `botserver/crates/botsheet` | lib; feature-gated test files: 2 | 560 | `aggregate`, `ai`, `cascade`, `cash_flow`, +57 more |
+| `botsheet` | `botserver/crates/botsheet` | lib; feature-gated test files: 2 | 567 | `aggregate`, `ai`, `cascade`, `cash_flow`, +58 more |
 | `botslides` | `botserver/crates/botslides` | lib; integration: pptx_preservation, pptx_slide_order, pptx_slide_order_identity, pptx_structural | 509 | `ai`, `alignment`, `create`, `deckgen`, +51 more |
+| `botdocs` | `botserver/crates/botdocs` | lib | 507 | `approval`, `ast`, `audit (integration)`, `auth`, +49 more |
 | `botvibe` | `botserver/crates/botvibe` | lib; integration: domains_caa, git_engine_flow, knowledge_graph, members_api, tool_executor, tool_schemas | 505 | `budget`, `contract`, `contract_git`, `contract_handler`, +26 more |
-| `botdocs` | `botserver/crates/botdocs` | lib | 501 | `approval`, `ast`, `audit (integration)`, `auth`, +48 more |
 | `botanalytics` | `botserver/crates/botanalytics` | lib | 471 | `activity`, `alerts`, `alignment_tree`, `analytics_types`, +42 more |
 | `botcloud` | `botserver/crates/botcloud` | lib; feature-gated test files: 1 | 433 | `api`, `checkout_order_binding`, `commercial_rules`, `commercial_scope`, +19 more |
 | `botcore` | `botserver/crates/botcore` | lib; feature-gated test files: 4 | 431 | `containment`, `from_vault`, `gate`, `index`, +8 more |
@@ -60,8 +60,8 @@ Run one crate at a time (`cargo test -p <crate> --lib`); the workspace graph doe
 | `botintegrations` | `botserver/crates/botintegrations` | lib; integration: vault_path | 163 | `auth`, `callback`, `payload`, `plaid`, +2 more |
 | `botautotask` | `botserver/crates/botautotask` | lib | 143 | `compile_prompt`, `extract_json_object`, `log_level`, `manifest`, +4 more |
 | `botevents` | `botserver/crates/botevents` | lib | 142 | `agui`, `dispatcher`, `envelope`, `events`, +8 more |
+| `botproject` | `botserver/crates/botproject` | lib; integration: mpp_reader_integration | 141 | `durability_concurrency`, `durability_failure`, `durability_large_plan`, `export`, +19 more |
 | `botmeet` | `botserver/crates/botmeet` | lib | 138 | `secret_resolution` |
-| `botproject` | `botserver/crates/botproject` | lib; integration: mpp_reader_integration | 135 | `durability_concurrency`, `durability_failure`, `durability_large_plan`, `export`, +18 more |
 | `botbasic_data` | `botserver/crates/botbasic_data` | lib; integration: table_definition_tests; feature-gated test files: 2 | 131 | `csv`, `filter`, `find`, `find_limit`, +4 more |
 | `botcoredirectory` | `botserver/crates/botcoredirectory` | lib | 124 | `logout` |
 | `botbasic_comms` | `botserver/crates/botbasic_comms` | lib; feature-gated test files: 4 | 114 | `delegate_to_bot`, `options`, `recurrence`, `sms_priority`, +4 more |

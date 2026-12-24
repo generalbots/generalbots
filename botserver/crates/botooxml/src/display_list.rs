@@ -396,6 +396,8 @@ impl DisplayList {
 #[path = "display_list_validate.rs"]
 mod validate;
 
+pub use self::validate::RenderOutput;
+
 #[cfg(test)]
 #[path = "display_list_tests.rs"]
 mod tests;
