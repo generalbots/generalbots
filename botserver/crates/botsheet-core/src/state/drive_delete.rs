@@ -109,15 +109,21 @@ pub async fn delete_sheet_from_drive(
     let prefix = format!("{}/", get_user_sheets_path(user_id));
 
     // Enumerate every object of the workbook (`.json`, `.meta.json`, `.xlsx`,
-    // save-back siblings). A listing failure falls back to the canonical keys
-    // instead of pretending the workbook does not exist.
-    let mut targets: HashSet<String> = canonical_keys(&prefix, id).into_iter().collect();
+    // save-back siblings). Only a listing failure falls back to the canonical
+    // keys; a successful listing is authoritative, so keys it did not return
+    // must not cost a delete request.
     let listing = workbook_keys(drive, &prefix, id, DELETE_LIST_TIMEOUT).await;
     let listing_ok = listing.is_ok();
     let mut existed = false;
-    if let Ok(keys) = listing {
-        existed = !keys.is_empty();
-        targets.extend(keys);
+    let mut targets: HashSet<String> = HashSet::new();
+    match listing {
+        Ok(keys) => {
+            existed = !keys.is_empty();
+            targets.extend(keys);
+        }
+        Err(_) => {
+            targets.extend(canonical_keys(&prefix, id));
+        }
     }
     if !existed {
         if listing_ok {
