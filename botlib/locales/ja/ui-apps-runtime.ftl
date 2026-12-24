@@ -147,6 +147,21 @@ project-export-save-copy-anyway = そのままコピーを保存
 project-export-overwrite-refused = ネイティブの Microsoft Project 保存の忠実度を確認できなかったため、破壊的な上書きは拒否されました。元のファイルは変更されていません。コピーを保存するか、プロジェクトを XML としてエクスポートしてください。
 project-export-xml-action = プロジェクトを XML としてエクスポート
 project-export-unsupported-fields = {count} 個のフィールドは完全な忠実度で保存できません: {fields}。コピーを保存するか、プロジェクトを XML としてエクスポートしてください。
+project-export-original-action = 元のファイルをダウンロード
+project-export-original-title = アップロードされた元のファイルをダウンロード（編集なし）
+project-export-original-unavailable = このプロジェクトでは、アップロードされた元のファイルが保持されていません。代わりにプロジェクトを XML (.xml) としてエクスポートしてください。編集済みの .mpp は書き出されていません。
+project-export-original-corrupt = 保持されている元のファイルが整合性チェックに失敗したため、ダウンロードされません。代わりにプロジェクトを XML (.xml) としてエクスポートしてください。
+project-task-xml-rename-title = 保持されたプロジェクト XML で名前を変更
+project-task-xml-rename-label = 新しいタスク名
+project-task-xml-rename-action = 名前を変更して XML を保持
+project-task-xml-rename-success = 保持されたプロジェクト XML で名前を変更しました。その Name 部分のみ変更されています（リビジョン {revision}）。
+project-task-xml-rename-failed = バイトを保持する XML 名前変更が拒否されました: {error}。タスクもソースバイトも変更されていません。
+project-task-xml-rename-unavailable = このプロジェクトには直接パッチできる保持済みプロジェクト XML がありません。タスクはプロジェクトモデルで名前変更できますが、エクスポート XML は再生成されます。
+project-task-xml-rename-fallback-action = プロジェクトモデルのみで名前を変更
+project-task-xml-rename-fallback-success = プロジェクトモデルでタスク名を変更しました。エクスポートされるプロジェクト XML は再生成され、バイト単位では保持されません。
+project-export-preserved-action = 保持済みプロジェクト XML をダウンロード
+project-export-preserved-unavailable = 現在のプロジェクトリビジョンに一致する新しいバイト保持 XML 候補がありません。代わりにプロジェクト XML をエクスポートして再生成してください。
+project-export-regenerated-xml-action = 再生成したプロジェクト XML をエクスポート
 # #4088 — リソース過負荷シミュレーション
 project-load-title = リソース負荷
 project-load-hint = 一時的なプレビュー — 保存されません
@@ -416,6 +431,10 @@ campaigns-table-clicked = クリック済み
 
 # semantic i18n key (#2542)
 campaigns-table-replied = 返信済み
+campaigns-table-suppressed = 抑制済み
+campaigns-table-failed = 失敗
+campaigns-table-pending = 保留中
+campaigns-table-queued = 待機中
 
 # semantic i18n key (#2542)
 campaigns-new-list = 新しいリスト
@@ -2057,8 +2076,19 @@ campaigns-add-recipients-prompt = 宛先メールアドレスをカンマまた�
 campaigns-add-recipients-empty = メールアドレスを1つ以上入力してください。
 campaigns-recipients-added = {added} 件の宛先を追加しました。重複 {skipped} 件をスキップしました。
 campaigns-add-recipients-failed = 宛先を追加できませんでした: {message}
+campaigns-add-recipients-invalid = これらのメールアドレスは無効です: {list}
 campaigns-control-failed = キャンペーンを更新できませんでした: {message}
 campaigns-paused = キャンペーンを一時停止しました。
 campaigns-resumed = キャンペーンを再開しました。
 campaigns-stopped = キャンペーンを停止しました。
 campaigns-control-done = キャンペーンを更新しました。
+project-import-preview-source-kind = ソースの種類
+project-import-preview-schedule-precision = スケジュールの精度
+project-import-preview-save-status = 内部保存状態
+project-import-preview-output-filename = 出力ファイル名
+project-import-preview-affected-tasks = 影響が予想されるタスク
+project-import-preview-blocked = このリビジョンは適用できません
+project-import-restore-action = 以前のリビジョンを復元
+project-import-restored = 以前のリビジョンをリビジョン {revision} として復元しました。
+project-import-preview-stale = プレビューは古くなっています。適用する前にリビジョンを再度プレビューしてください。
+project-import-approval-required = 適用する前に、最新の承認を得るためリビジョンを再度プレビューしてください。

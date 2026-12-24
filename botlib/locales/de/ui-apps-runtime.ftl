@@ -147,6 +147,21 @@ project-export-save-copy-anyway = Trotzdem eine Kopie speichern
 project-export-overwrite-refused = Das destruktive Überschreiben wurde abgelehnt, da die Treue des nativen Microsoft Project-Speicherns nicht nachgewiesen werden konnte. Die Originaldatei blieb unverändert; speichern Sie eine Kopie oder exportieren Sie das Projekt als XML.
 project-export-xml-action = Projekt als XML exportieren
 project-export-unsupported-fields = {count} Feld(er) können nicht mit voller Wiedergabetreue gespeichert werden: {fields}. Speichern Sie eine Kopie oder exportieren Sie das Projekt als XML.
+project-export-original-action = Originaldatei herunterladen
+project-export-original-title = Die ursprünglich hochgeladene Datei herunterladen (nicht bearbeitet)
+project-export-original-unavailable = Die ursprünglich hochgeladene Datei wurde für dieses Projekt nicht aufbewahrt. Exportieren Sie stattdessen das Projekt als XML (.xml); es wurde keine bearbeitete .mpp-Datei geschrieben.
+project-export-original-corrupt = Die aufbewahrte Originaldatei hat ihre Integritätsprüfung nicht bestanden und wird nicht heruntergeladen. Exportieren Sie stattdessen das Projekt als XML (.xml).
+project-task-xml-rename-title = Im aufbewahrten Projekt-XML umbenennen
+project-task-xml-rename-label = Neuer Aufgabenname
+project-task-xml-rename-action = Umbenennen & XML erhalten
+project-task-xml-rename-success = Im aufbewahrten Projekt-XML umbenannt; nur dieser Name-Bereich wurde geändert (Revision {revision}).
+project-task-xml-rename-failed = Byte-erhaltende XML-Umbenennung abgelehnt: {error}. Weder Aufgabe noch Quelldatei wurden geändert.
+project-task-xml-rename-unavailable = Für dieses Projekt ist kein aufbewahrtes Projekt-XML zum direkten Patchen vorhanden. Die Aufgabe kann im Projektmodell umbenannt werden, exportiertes XML wird jedoch neu erzeugt.
+project-task-xml-rename-fallback-action = Nur im Projektmodell umbenennen
+project-task-xml-rename-fallback-success = Aufgabe im Projektmodell umbenannt. Exportiertes Projekt-XML wird neu erzeugt und nicht byteweise erhalten.
+project-export-preserved-action = Erhaltenes Projekt-XML herunterladen
+project-export-preserved-unavailable = Kein aktueller byte-erhaltender XML-Kandidat passt zur aktuellen Projektversion. Exportieren Sie Projekt-XML, um das Dokument neu zu erzeugen.
+project-export-regenerated-xml-action = Neu erzeugtes Projekt-XML exportieren
 # #4088 — Simulation der Ressourcenüberlastung
 project-load-title = Ressourcenauslastung
 project-load-hint = Temporäre Vorschau — nichts wird gespeichert
@@ -416,6 +431,10 @@ campaigns-table-clicked = Geklickt
 
 # semantic i18n key (#2542)
 campaigns-table-replied = Beantwortet
+campaigns-table-suppressed = Unterdrückt
+campaigns-table-failed = Fehlgeschlagen
+campaigns-table-pending = Ausstehend
+campaigns-table-queued = In Warteschlange
 
 # semantic i18n key (#2542)
 campaigns-new-list = Neue Liste
@@ -2057,8 +2076,19 @@ campaigns-add-recipients-prompt = Empfänger-E-Mails durch Kommas oder Zeilen ge
 campaigns-add-recipients-empty = Geben Sie mindestens eine E-Mail-Adresse ein.
 campaigns-recipients-added = {added} Empfänger hinzugefügt; {skipped} Duplikate übersprungen.
 campaigns-add-recipients-failed = Empfänger konnten nicht hinzugefügt werden: {message}
+campaigns-add-recipients-invalid = Diese E-Mail-Adressen sind ungültig: {list}
 campaigns-control-failed = Kampagne konnte nicht aktualisiert werden: {message}
 campaigns-paused = Kampagne pausiert.
 campaigns-resumed = Kampagne fortgesetzt.
 campaigns-stopped = Kampagne gestoppt.
 campaigns-control-done = Kampagne aktualisiert.
+project-import-preview-source-kind = Quelltyp
+project-import-preview-schedule-precision = Zeitplangenauigkeit
+project-import-preview-save-status = Interner Speicherstatus
+project-import-preview-output-filename = Ausgabedateiname
+project-import-preview-affected-tasks = Erwartete betroffene Aufgaben
+project-import-preview-blocked = Diese Revision kann nicht angewendet werden
+project-import-restore-action = Vorherige Revision wiederherstellen
+project-import-restored = Vorherige Revision als Revision {revision} wiederhergestellt.
+project-import-preview-stale = Die Vorschau ist veraltet. Vergleichen Sie die Revision erneut, bevor Sie sie anwenden.
+project-import-approval-required = Vergleichen Sie die Revision erneut, um vor dem Anwenden eine aktuelle Freigabe zu erhalten.

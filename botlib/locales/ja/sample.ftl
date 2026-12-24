@@ -71,6 +71,14 @@ sample-group-utilities-name = Timer と Notepad
 sample-group-utilities-desc = おすすめのルーティンと短いチェックリスト。
 sample-group-support-name = サポート
 sample-group-support-desc = 状態の異なる2件のリクエスト。
+sample-group-work-name = 業務
+sample-group-work-desc = 承認、タスク、計画、目標、勤怠、学習、リスト、人事、プロジェクト。
+sample-group-creative-name = クリエイティブ
+sample-group-creative-desc = ストーリーボード、音声、キャンバス、デザインツール。
+sample-group-development-name = 開発
+sample-group-development-desc = Vibe プロジェクト、調査、メモリ、エディター、データベース、連携、プラグイン、ターミナル、自動化。
+sample-group-operations-name = 運用
+sample-group-operations-desc = イベント、分析、監視、概要、設定、デスクトップ、保管庫、移行。
 
 sample-app-drive = Drive
 sample-app-calendar = Calendar

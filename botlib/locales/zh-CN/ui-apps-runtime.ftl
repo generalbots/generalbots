@@ -147,6 +147,21 @@ project-export-save-copy-anyway = 仍然保存副本
 project-export-overwrite-refused = 由于无法确认原生 Microsoft Project 保存的保真度，破坏性覆盖已被拒绝。原始文件保持不变；请保存副本或将项目导出为 XML。
 project-export-xml-action = 导出项目 XML
 project-export-unsupported-fields = 有 {count} 个字段无法以完全保真度保存：{fields}。请保存副本或将项目导出为 XML。
+project-export-original-action = 下载原始文件
+project-export-original-title = 下载上传的原始文件（未编辑）
+project-export-original-unavailable = 此项目未保留上传的原始文件。请改为将项目导出为 XML (.xml)；未写入任何编辑后的 .mpp 文件。
+project-export-original-corrupt = 保留的原始文件未通过完整性检查，因此不会被下载。请改为将项目导出为 XML (.xml)。
+project-task-xml-rename-title = 在保留的项目 XML 中重命名
+project-task-xml-rename-label = 新任务名称
+project-task-xml-rename-action = 重命名并保留 XML
+project-task-xml-rename-success = 已在保留的项目 XML 中重命名；仅该 Name 片段发生变化（修订 {revision}）。
+project-task-xml-rename-failed = 逐字节保留 XML 的重命名被拒绝：{error}。任务和源字节均未更改。
+project-task-xml-rename-unavailable = 此项目没有可原地修补的保留项目 XML。可在项目模型中重命名任务，但导出的 XML 将被重新生成。
+project-task-xml-rename-fallback-action = 仅在项目模型中重命名
+project-task-xml-rename-fallback-success = 已在项目模型中重命名任务。导出的项目 XML 将重新生成，而不是逐字节保留。
+project-export-preserved-action = 下载保留的项目 XML
+project-export-preserved-unavailable = 没有与当前项目修订匹配的最新逐字节保留 XML 候选。请改为导出项目 XML 以重新生成文档。
+project-export-regenerated-xml-action = 导出重新生成的项目 XML
 # #4088 — 资源超负荷模拟
 project-load-title = 资源负荷
 project-load-hint = 临时预览 — 不会保存
@@ -416,6 +431,10 @@ campaigns-table-clicked = 已点击
 
 # semantic i18n key (#2542)
 campaigns-table-replied = 已回复
+campaigns-table-suppressed = 已抑制
+campaigns-table-failed = 失败
+campaigns-table-pending = 待处理
+campaigns-table-queued = 队列中
 
 # semantic i18n key (#2542)
 campaigns-new-list = 新建列表
@@ -2057,8 +2076,19 @@ campaigns-add-recipients-prompt = 请添加收件人邮箱，用逗号或换行�
 campaigns-add-recipients-empty = 请输入至少一个邮箱地址。
 campaigns-recipients-added = 已添加 {added} 位收件人；跳过 {skipped} 个重复地址。
 campaigns-add-recipients-failed = 无法添加收件人：{message}
+campaigns-add-recipients-invalid = 这些邮箱地址无效：{list}
 campaigns-control-failed = 无法更新活动：{message}
 campaigns-paused = 活动已暂停。
 campaigns-resumed = 活动已继续。
 campaigns-stopped = 活动已停止。
 campaigns-control-done = 活动已更新。
+project-import-preview-source-kind = 来源类型
+project-import-preview-schedule-precision = 进度计划精度
+project-import-preview-save-status = 内部保存状态
+project-import-preview-output-filename = 输出文件名
+project-import-preview-affected-tasks = 预计受影响的任务
+project-import-preview-blocked = 无法应用此修订
+project-import-restore-action = 恢复上一修订
+project-import-restored = 已将上一修订恢复为修订 {revision}。
+project-import-preview-stale = 预览已过期。应用前请重新预览此修订。
+project-import-approval-required = 请重新预览此修订，以在应用前获取最新批准。

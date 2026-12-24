@@ -115,6 +115,9 @@ collab-audience-participant = 参加者
 collab-no-one-else = 他の人はここにいません
 collab-unavailable = コラボレーションを利用できません
 collab-retry = 再試行
+collab-follow-title = 共同編集者とフォロー
+collab-collaborator-joined = { $name } が参加しました
+collab-resync = 見逃した変更を同期しています…
 
 update-available-title = 更新が利用可能 — v{ $version }
 update-now = 今すぐ更新

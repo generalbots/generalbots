@@ -146,6 +146,21 @@ project-export-save-copy-anyway = 그래도 사본 저장
 project-export-overwrite-refused = 네이티브 Microsoft Project 저장 충실도를 확인할 수 없어 덮어쓰기 요청이 거부되었습니다. 원본 파일은 변경되지 않았습니다. 사본을 저장하거나 프로젝트를 XML로 내보내세요.
 project-export-xml-action = 프로젝트 XML로 내보내기
 project-export-unsupported-fields = {count}개 필드를 완전한 충실도로 저장할 수 없습니다: {fields}. 사본을 저장하거나 프로젝트를 XML로 내보내세요.
+project-export-original-action = 원본 파일 다운로드
+project-export-original-title = 업로드된 원본 파일 다운로드(편집되지 않음)
+project-export-original-unavailable = 이 프로젝트에는 업로드된 원본 파일이 보관되지 않았습니다. 대신 프로젝트를 XML(.xml)로 내보내세요. 편집된 .mpp 파일은 작성되지 않았습니다.
+project-export-original-corrupt = 보관된 원본 파일이 무결성 검사를 통과하지 못해 다운로드되지 않습니다. 대신 프로젝트를 XML(.xml)로 내보내세요.
+project-task-xml-rename-title = 보관된 프로젝트 XML에서 이름 변경
+project-task-xml-rename-label = 새 작업 이름
+project-task-xml-rename-action = 이름 변경 및 XML 보존
+project-task-xml-rename-success = 보관된 프로젝트 XML에서 이름을 변경했습니다. 해당 Name 부분만 변경되었습니다(리비전 {revision}).
+project-task-xml-rename-failed = 바이트 보존 XML 이름 변경이 거부되었습니다: {error}. 작업이나 원본 바이트는 변경되지 않았습니다.
+project-task-xml-rename-unavailable = 이 프로젝트에는 직접 패치할 보관된 프로젝트 XML이 없습니다. 작업은 프로젝트 모델에서 이름을 변경할 수 있지만 내보낸 XML은 다시 생성됩니다.
+project-task-xml-rename-fallback-action = 프로젝트 모델에서만 이름 변경
+project-task-xml-rename-fallback-success = 프로젝트 모델에서 작업 이름을 변경했습니다. 내보낸 프로젝트 XML은 다시 생성되며 바이트 단위로 보존되지 않습니다.
+project-export-preserved-action = 보존된 프로젝트 XML 다운로드
+project-export-preserved-unavailable = 현재 프로젝트 리비전과 일치하는 최신 바이트 보존 XML 후보가 없습니다. 대신 프로젝트 XML을 내보내 문서를 다시 생성하세요.
+project-export-regenerated-xml-action = 재생성된 프로젝트 XML 내보내기
 project-import-mpp-version-unsupported = 이 파일은 {version}입니다. Microsoft Project 2010 이상만 직접 읽을 수 있습니다. Microsoft Project에서 파일 > 다른 이름으로 저장 > XML을 선택하세요. 프로젝트가 생성되지 않았습니다.
 project-import-mpp-password = 이 Microsoft Project(.mpp) 파일은 암호로 보호되어 있어 내용을 읽을 수 없습니다. Microsoft Project에서 암호를 제거한 후 다시 시도하거나 XML로 저장하세요. 프로젝트가 생성되지 않았습니다.
 
@@ -319,6 +334,10 @@ campaigns-table-clicked = 클릭됨
 
 # semantic i18n key (#2542)
 campaigns-table-replied = 응답됨
+campaigns-table-suppressed = 억제됨
+campaigns-table-failed = 실패
+campaigns-table-pending = 대기 중
+campaigns-table-queued = 대기열
 
 # semantic i18n key (#2542)
 campaigns-new-list = 새 목록
@@ -2230,8 +2249,19 @@ campaigns-add-recipients-prompt = 수신자 이메일을 쉼표 또는 줄바꿈
 campaigns-add-recipients-empty = 이메일 주소를 하나 이상 입력하세요.
 campaigns-recipients-added = 수신자 {added}명을 추가했고 중복 {skipped}개를 건너뛰었습니다.
 campaigns-add-recipients-failed = 수신자를 추가할 수 없습니다: {message}
+campaigns-add-recipients-invalid = 다음 이메일 주소가 유효하지 않습니다: {list}
 campaigns-control-failed = 캠페인을 업데이트할 수 없습니다: {message}
 campaigns-paused = 캠페인이 일시정지되었습니다.
 campaigns-resumed = 캠페인이 재개되었습니다.
 campaigns-stopped = 캠페인이 중지되었습니다.
 campaigns-control-done = 캠페인이 업데이트되었습니다.
+project-import-preview-source-kind = 원본 종류
+project-import-preview-schedule-precision = 일정 정밀도
+project-import-preview-save-status = 내부 저장 상태
+project-import-preview-output-filename = 출력 파일 이름
+project-import-preview-affected-tasks = 영향을 받을 것으로 예상되는 작업
+project-import-preview-blocked = 이 수정본은 적용할 수 없습니다
+project-import-restore-action = 이전 수정본 복원
+project-import-restored = 이전 수정본을 {revision}번 수정본으로 복원했습니다.
+project-import-preview-stale = 미리보기가 오래되었습니다. 적용하기 전에 수정본을 다시 미리 보세요.
+project-import-approval-required = 적용하기 전에 최신 승인을 받으려면 수정본을 다시 미리 보세요.
