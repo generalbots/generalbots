@@ -26,8 +26,9 @@ async fn cached_resource_decision_tracks_group_membership() {
         .check_resource_access(&user, "document", "doc-1", "read")
         .await;
     assert!(allowed.is_allowed(), "new member must be allowed immediately: {}", allowed.reason);
-    // Cache keys include the full principal (org, bot, auth state and roles),
-    // not just the user id, so a role change cannot reuse another grant.
+    // Cache keys are `resource:{principal}:{type}:{id}:{permission}`. The
+    // principal starts with the user id and includes org, bot, auth state and
+    // roles, so a role change cannot reuse another grant.
     let key_prefix = format!("resource:{user_id}:");
     let cache = manager.permission_cache.read().await;
     assert!(
@@ -75,14 +76,16 @@ async fn global_invalidation_expires_cached_route_allow() {
         .await;
     assert!(allowed.is_allowed(), "admin must be allowed: {}", allowed.reason);
     assert!(!allowed.cache_hit);
-    // Cache keys include the full principal (org, bot, auth state and roles),
-    // not just the user id, so a role change cannot reuse another grant.
+    // Route cache keys are `route:{principal}:{METHOD}:{path}` — method comes
+    // before the path, unlike resource keys where the type/id/permission trail
+    // the principal. The principal starts with the user id and includes org,
+    // bot, auth state and roles.
     let key_prefix = format!("route:{user_id}:");
     let cache = manager.permission_cache.read().await;
     assert!(
         cache.iter().any(|(key, entry)| {
             key.starts_with(key_prefix.as_str())
-                && key.ends_with(":/api/admin/groups:GET")
+                && key.ends_with(":GET:/api/admin/groups")
                 && entry.value.is_allowed()
         }),
         "the route allow must have been cached"
@@ -90,6 +93,21 @@ async fn global_invalidation_expires_cached_route_allow() {
     drop(cache);
 
     invalidate_rbac_cache();
+
+    // The same principal must miss the stale entry rather than be served it;
+    // recomputing the allow also keeps the authorization decision intact.
+    let allowed_again = manager
+        .check_route_access("/api/admin/groups", "GET", &admin)
+        .await;
+    assert!(
+        allowed_again.is_allowed(),
+        "admin must still be allowed after cache invalidation: {}",
+        allowed_again.reason
+    );
+    assert!(
+        !allowed_again.cache_hit,
+        "global invalidation must expire the cached route allow"
+    );
 
     let denied = manager
         .check_route_access("/api/admin/groups", "GET", &revoked)
