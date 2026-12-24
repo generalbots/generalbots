@@ -2280,3 +2280,5 @@ project-import-preview-affected-tasks = Tarefas afetadas previstas
 project-import-preview-blocked = Esta revisão não pode ser aplicada
 project-import-restore-action = Restaurar revisão anterior
 project-import-restored = Revisão anterior restaurada como revisão {revision}.
+project-import-preview-stale = A visualização está desatualizada. Visualize a revisão novamente antes de aplicar.
+project-import-approval-required = Visualize a revisão novamente para obter uma aprovação atual antes de aplicar.

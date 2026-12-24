@@ -435,3 +435,6 @@ async fn stale_preview_token_after_project_change_and_missing_restore_base_are_r
         3
     );
 }
+
+#[path = "revision_auth_tests.rs"]
+mod revision_auth_tests;

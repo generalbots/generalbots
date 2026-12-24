@@ -60,6 +60,20 @@
         return isFinite(value) ? value : null;
     }
 
+    function revisionErrorMessage(result, status) {
+        var data = result || {};
+        if (data.code === "revision_conflict" && typeof projectConflictMessage === "function") {
+            return projectConflictMessage(data);
+        }
+        if (data.code === "stale_preview") {
+            return t("project-import-preview-stale", "The preview is stale. Preview the revision again before applying.");
+        }
+        if (data.code === "approval_token_required") {
+            return t("project-import-approval-required", "Preview the revision again to get a fresh approval before applying.");
+        }
+        return data.error || data.message || ("HTTP " + status);
+    }
+
     function offerMode(file, input, runNewImport) {
         var host = modalHost();
         if (!host) { runNewImport(); return; }
@@ -105,12 +119,27 @@
         closeModal();
     }
 
+    function failPreview(message) {
+        var sourceFile = state && state.file;
+        var sourceInput = state && state.input;
+        var mppRefusal = (typeof projectImportIsNativeMpp === "function" && projectImportIsNativeMpp(sourceFile)) ||
+            (typeof projectImportLooksUnsupportedMpp === "function" && projectImportLooksUnsupportedMpp(message));
+        if (mppRefusal && typeof showUnsupportedMppImportNotice === "function") {
+            closeModal();
+            if (sourceInput) sourceInput.value = "";
+            showUnsupportedMppImportNotice(message);
+            return;
+        }
+        renderMessage(t("project-import-preview-failed", "Could not compare the schedule: {error}", { error: message }));
+    }
+
     async function loadPreview(file, input, mode) {
         if (!state) state = { file: file, input: input, runNewImport: null, preview: null, busy: false };
         state.mode = mode === "compare" ? "compare" : "new";
         state.file = file;
         state.input = input;
         state.preview = null;
+        var requestState = state;
         var host = modalHost();
         if (host) {
             host.innerHTML =
@@ -139,26 +168,16 @@
                 body: form
             });
             var detail = await resp.json().catch(function () { return {}; });
-            if (!state) return;
-            if (!resp.ok) throw new Error(detail.error || ("HTTP " + resp.status));
+            if (state !== requestState) return;
+            if (!resp.ok) {
+                failPreview(revisionErrorMessage(detail, resp.status));
+                return;
+            }
             state.preview = detail;
             renderPreview();
         } catch (error) {
-            if (!state) return;
-            var message = error && error.message ? error.message : String(error);
-            var sourceFile = state.file;
-            var sourceInput = state.input;
-            var mppRefusal = (typeof projectImportIsNativeMpp === "function" && projectImportIsNativeMpp(sourceFile)) ||
-                (typeof projectImportLooksUnsupportedMpp === "function" && projectImportLooksUnsupportedMpp(message));
-            if (mppRefusal && typeof showUnsupportedMppImportNotice === "function") {
-                closeModal();
-                if (sourceInput) sourceInput.value = "";
-                showUnsupportedMppImportNotice(message);
-                return;
-            }
-            renderMessage(t("project-import-preview-failed", "Could not compare the schedule: {error}", {
-                error: message
-            }));
+            if (state !== requestState) return;
+            failPreview(error && error.message ? error.message : String(error));
         }
     }
 
@@ -376,7 +395,7 @@
                 body: form
             });
             var result = await resp.json().catch(function () { return {}; });
-            if (!resp.ok) throw new Error(result.error || ("HTTP " + resp.status));
+            if (!resp.ok) throw new Error(revisionErrorMessage(result, resp.status));
             var projectId = result.project && result.project.id ? result.project.id : currentProjectId;
             var savedInput = state && state.input;
             closeModal();
@@ -408,7 +427,7 @@
         } catch (error) {
             if (errorNode) errorNode.textContent = error && error.message ? error.message : String(error);
             if (button) button.disabled = false;
-            state.busy = false;
+            if (state) state.busy = false;
         }
     }
 

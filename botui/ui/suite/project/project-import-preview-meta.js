@@ -33,8 +33,8 @@
         }
         var blockers = Array.isArray(preview.blocking_issues) ? preview.blocking_issues : [];
         if (blockers.length) {
-            html += '<section class="project-import-blockers" role="alert">' +
-                '<h4>' + esc(t("project-import-preview-blocked", "This revision cannot be applied")) + '</h4>' +
+            html += '<section class="project-import-blockers" role="alert" aria-labelledby="project-import-blockers-title">' +
+                '<h4 id="project-import-blockers-title">' + esc(t("project-import-preview-blocked", "This revision cannot be applied")) + '</h4>' +
                 '<ul class="project-import-blocker-list" tabindex="0">';
             blockers.forEach(function (issue) {
                 html += '<li>' + esc((issue && issue.message) || String(issue)) + '</li>';

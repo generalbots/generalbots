@@ -2281,3 +2281,5 @@ project-import-preview-affected-tasks = Ожидаемые затронутые 
 project-import-preview-blocked = Эта ревизия не может быть применена
 project-import-restore-action = Восстановить предыдущую ревизию
 project-import-restored = Предыдущая ревизия восстановлена как ревизия {revision}.
+project-import-preview-stale = Предпросмотр устарел. Перед применением снова просмотрите ревизию.
+project-import-approval-required = Снова просмотрите ревизию, чтобы получить актуальное одобрение перед применением.

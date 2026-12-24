@@ -204,6 +204,18 @@
     overflow-wrap: anywhere;
 }
 
+.project-import-affected-list li,
+.project-import-blocker-list li,
+.project-import-decision {
+    min-width: 0;
+    overflow-wrap: anywhere;
+}
+
+.project-import-decision select {
+    width: 100%;
+    min-width: 0;
+}
+
 .project-import-affected h4,
 .project-import-blockers h4 {
     margin: var(--id-space-2) 0;
