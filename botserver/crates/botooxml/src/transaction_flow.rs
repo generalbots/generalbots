@@ -115,10 +115,10 @@ pub fn rebuild_source_map(
     match format {
         DocumentFormat::Xml => {
             let map = XmlSourceMap::parse(bytes, limits)?;
-            let root_local = map
-                .element(map.root)
-                .map(|element| element.local.clone())
-                .unwrap_or_default();
+            let root_local = match map.element(map.root) {
+                Some(element) => element.local.clone(),
+                None => String::new(),
+            };
             let canonical = format!("xml:{}:{}", map.elements.len(), root_local);
             Ok(SourceMapSummary {
                 kind: "xml",

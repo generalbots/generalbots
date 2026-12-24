@@ -19,12 +19,12 @@ workflow = ".github/workflows/ci.yml"
 [expected]
 members = 143
 members_with_test_markers = 138
-full_library = 34
+full_library = 35
 full_binary = 0
 filtered = 4
 platform_specific = 1
 integration_only = 2
-deferred = 102
+deferred = 101
 exclusions = 8
 
 # Deterministic offline fixture selections. These are verified against the
@@ -183,7 +183,6 @@ crates = [
   "botmonitoring",
   "botmultimodal",
   "botoffice",
-  "botooxml",
   "botpeople",
   "botplan",
   "botplayer",

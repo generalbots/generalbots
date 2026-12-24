@@ -10,9 +10,12 @@ mod core_edit_tests;
 mod core_verify_tests;
 #[path = "core_transaction_tests.rs"]
 mod core_transaction_tests;
+#[path = "core_package_transaction_tests.rs"]
+mod core_package_transaction_tests;
 
 use crate::edit::target::ElementStep;
 use crate::limits::Limits;
+use crate::transaction::CommitIdentity;
 use crate::xml::XmlSourceMap;
 use crate::zip::crc32;
 use flate2::write::DeflateEncoder;
@@ -139,4 +142,20 @@ fn step(namespace: Option<&str>, local: &str, occurrence: Option<usize>) -> Elem
 
 fn root_step(local: &str) -> ElementStep {
     step(None, local, None)
+}
+
+fn identity_for(
+    file: &str,
+    request_id: &str,
+    operation_id: &str,
+    revision: &str,
+) -> CommitIdentity {
+    CommitIdentity {
+        actor: "alice".to_string(),
+        tenant: "tenant-1".to_string(),
+        file: file.to_string(),
+        revision: revision.to_string(),
+        request_id: request_id.to_string(),
+        operation_id: operation_id.to_string(),
+    }
 }

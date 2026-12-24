@@ -209,8 +209,8 @@ pub fn prepare_commit(
     limits.check_input_len(request.candidate.len())?;
     flow::validate_envelope_for(request.format, &request.original)?;
     flow::validate_envelope_for(request.format, &request.candidate)?;
-    let _ = rebuild_source_map(request.format, &request.original, limits)?;
-    let _ = rebuild_source_map(request.format, &request.candidate, limits)?;
+    let _original_map = rebuild_source_map(request.format, &request.original, limits)?;
+    let _candidate_map = rebuild_source_map(request.format, &request.candidate, limits)?;
     let original_sha256 = sha256(&request.original);
     let candidate_sha256 = sha256(&request.candidate);
     let binding = flow::binding_digest(
@@ -250,7 +250,7 @@ pub fn prepare_verified_commit(
         &request.candidate,
         limits,
     )?;
-    let _ = outcome.reopened;
+    let _reopened = outcome.reopened;
     prepare_commit(request, limits)
 }
 

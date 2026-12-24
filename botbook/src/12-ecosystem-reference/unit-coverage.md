@@ -12,15 +12,15 @@ The attribute count is a static function count, not a line-coverage percentage, 
 ## Summary
 
 - Workspace members (Cargo.toml): **143**
-- `.rs` files scanned: **7725**
-- Test attributes (`#[test]` / `#[tokio::test]`): **15876**
+- `.rs` files scanned: **7726**
+- Test attributes (`#[test]` / `#[tokio::test]`): **15878**
 - Members with source test attributes: **138**
 - Members with no source test attributes: **5**
 - Members with 1–4 test attributes: **20**
-- CI full-library selections: **34**
+- CI full-library selections: **35**
 - CI full-binary selections: **0**
 - CI platform-specific / integration-only / filtered selections: **1 / 2 / 4**
-- Deferred members with explicit disposition: **102**
+- Deferred members with explicit disposition: **101**
 - Excluded standalone/vendored manifests (outside the denominator): **8**
 - Configured coverage floors (separate measured gate): **7**
 
@@ -71,8 +71,8 @@ Run one crate at a time (`cargo test -p <crate> --lib`); the workspace graph doe
 | `botdomains` | `botserver/crates/botdomains` | lib | 95 | `cloudflare`, `desec`, `dynadot`, `namecheap`, +1 more |
 | `botsecurity-protection` | `botserver/crates/botsecurity-protection` | lib | 95 | inline `#[cfg(test)]` modules |
 | `botbanking` | `botserver/crates/botbanking` | lib | 92 | `cashflow_rules`, `dashboard`, `handlers`, `intent`, +4 more |
+| `botooxml` | `botserver/crates/botooxml` | lib | 91 | `bridge`, `compare`, `core_edit`, `core_opc`, +12 more |
 | `botui` | `botui` | lib; bin: botui; feature-gated test files: 4 | 90 | `security_headers` |
-| `botooxml` | `botserver/crates/botooxml` | lib | 89 | `bridge`, `compare`, `core_edit`, `core_opc`, +11 more |
 | `botcalendar` | `botserver/crates/botcalendar` | lib | 87 | `convert`, `free_slots`, `imip`, `imip_reply`, +1 more |
 | `botbasic_system` | `botserver/crates/botbasic_system` | lib; feature-gated test files: 2 | 83 | `coerce_value`, `cosine_similarity`, `create_task`, `error_type`, +5 more |
 | `botmonitoring` | `botserver/crates/botmonitoring` | lib | 83 | `collector`, `policy`, `serializers`, `tile_drilldown` |
@@ -217,12 +217,12 @@ Generated from `workspace-test-matrix.toml` and the workflow selectors in the tr
 
 | Category | Members |
 |----------|--------:|
-| Full library (`--lib`, unfiltered) | 34 |
+| Full library (`--lib`, unfiltered) | 35 |
 | Full binary (`--bin`, unfiltered) | 0 |
 | Platform-specific | 1 |
 | Integration-only | 2 |
 | Filtered / feature-specific | 4 |
-| Deferred (reviewed disposition) | 102 |
+| Deferred (reviewed disposition) | 101 |
 
 ### Selected members
 
@@ -247,6 +247,7 @@ Generated from `workspace-test-matrix.toml` and the workflow selectors in the tr
 | `botlib` | full_library | workspace-tests | cargo test -p ${{ matrix.crate }} --lib |
 | `botlog` | full_library | workspace-tests | cargo test -p ${{ matrix.crate }} --lib |
 | `botmsteams` | full_library | workspace-tests | cargo test -p ${{ matrix.crate }} --lib |
+| `botooxml` | full_library | workspace-tests | cargo test -p ${{ matrix.crate }} --lib |
 | `botpaper` | full_library | workspace-tests | cargo test -p ${{ matrix.crate }} --lib |
 | `botproducts` | full_library | workspace-tests | cargo test -p ${{ matrix.crate }} --lib |
 | `botproject` | full_library | workspace-tests | cargo test --color never -p botproject --lib import_xml_fidelity_tests <br> cargo test --color never -p botproject --test mpp_reader_integration <br> cargo test -p ${{ matrix.crate }} --lib |
@@ -344,7 +345,6 @@ Generated from `workspace-test-matrix.toml` and the workflow selectors in the tr
 | `botmultimodal` | 8 | workspace-test maintainers | Library has source test attributes but is not in the workspace-tests matrix yet; no full-library selector is claimed. | #4162 follow-up: add to workspace-tests after the per-crate memory budget check |
 | `botnvidia` | 0 | workspace-test maintainers | No source test attributes under the member tree; there is no unit-test selection to claim yet. | #4162 review: add focused tests or record the explicit thin-glue rationale |
 | `botoffice` | 1 | workspace-test maintainers | Library has source test attributes but is not in the workspace-tests matrix yet; no full-library selector is claimed. | #4162 follow-up: add to workspace-tests after the per-crate memory budget check |
-| `botooxml` | 89 | workspace-test maintainers | Library has source test attributes but is not in the workspace-tests matrix yet; no full-library selector is claimed. | #4162 follow-up: add to workspace-tests after the per-crate memory budget check |
 | `botpeople` | 62 | workspace-test maintainers | Library has source test attributes but is not in the workspace-tests matrix yet; no full-library selector is claimed. | #4162 follow-up: add to workspace-tests after the per-crate memory budget check |
 | `botplan` | 39 | workspace-test maintainers | Library has source test attributes but is not in the workspace-tests matrix yet; no full-library selector is claimed. | #4162 follow-up: add to workspace-tests after the per-crate memory budget check |
 | `botplayer` | 14 | workspace-test maintainers | Library has source test attributes but is not in the workspace-tests matrix yet; no full-library selector is claimed. | #4162 follow-up: add to workspace-tests after the per-crate memory budget check |

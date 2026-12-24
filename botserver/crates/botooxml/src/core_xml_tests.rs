@@ -360,7 +360,7 @@ fn zip_reader_rejects_traversal_duplicates_and_encrypted_or_unsupported() {
     let mut encrypted = stored_zip(&[("a.txt", b"x")]);
     if let Some(position) = encrypted
         .windows(4)
-        .position(|window| window == [0x50, 0x4b, 0x01, 0x02])
+        .position(|window| window == &[0x50, 0x4b, 0x01, 0x02][..])
     {
         encrypted[position + 8] |= 0x01;
     }

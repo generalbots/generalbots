@@ -32,14 +32,7 @@ use std::io::Write;
 // ---------------------------------------------------------- C10/C11 transaction
 
 fn identity(request_id: &str, operation_id: &str, revision: &str) -> CommitIdentity {
-    CommitIdentity {
-        actor: "alice".to_string(),
-        tenant: "tenant-1".to_string(),
-        file: "doc.xml".to_string(),
-        revision: revision.to_string(),
-        request_id: request_id.to_string(),
-        operation_id: operation_id.to_string(),
-    }
+    identity_for("doc.xml", request_id, operation_id, revision)
 }
 
 fn xml_rename_request(original: &[u8], replacement: &str) -> (Vec<u8>, Vec<u8>) {
