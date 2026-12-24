@@ -37,6 +37,15 @@ const PATCH_RS = path.join(
   "docx_patch",
   "mod.rs"
 );
+const PATCH_MODEL_RS = path.join(
+  ROOT,
+  "botserver",
+  "crates",
+  "botdocs",
+  "src",
+  "docx_patch",
+  "model.rs"
+);
 const LOCALES = ["en", "it", "ru", "pt-BR", "es", "fr", "de", "ja", "ko", "zh-CN"];
 
 let passed = 0;
@@ -143,17 +152,23 @@ check(
 const { Element, textOf, buttonsOf, isReachableButton } = require("./issue_4685_save_dom_harness");
 
 // --- executable refusal-code parity --------------------------------------
-const patchSource = read(PATCH_RS);
-const warningBlock = patchSource.slice(
-  patchSource.indexOf("impl DocxPatchWarning"),
-  patchSource.indexOf("pub enum DocxPatchError")
-);
-const rustCodes = Array.from(
-  warningBlock.matchAll(/=>\s*"([a-z0-9_]+)"/g),
-  function (match) {
-    return match[1];
-  }
-);
+// The typed warning enum/impl may live in mod.rs or its current model.rs
+// split; read whichever authoritative file currently owns the impl block.
+let rustCodes = [];
+[PATCH_MODEL_RS, PATCH_RS].forEach(function (patchFile) {
+  if (rustCodes.length || !fs.existsSync(patchFile)) return;
+  const patchSource = read(patchFile);
+  const start = patchSource.indexOf("impl DocxPatchWarning");
+  if (start < 0) return;
+  const end = patchSource.indexOf("pub enum DocxPatchError", start);
+  const warningBlock = patchSource.slice(start, end < 0 ? undefined : end);
+  rustCodes = Array.from(
+    warningBlock.matchAll(/=>\s*"([a-z0-9_]+)"/g),
+    function (match) {
+      return match[1];
+    }
+  );
+});
 const expectedCodes = [
   "paragraph_count_drift",
   "unpatchable_paragraph",
