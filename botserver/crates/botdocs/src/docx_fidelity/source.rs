@@ -4,14 +4,15 @@
 //! their effective inline style signature, and the position of every review,
 //! field and note anchor relative to that text. Nothing here mutates XML.
 
-use crate::docx_fidelity::fields::{
-    complex_field_depth_before, parse_rpr_properties, rpr_toggle_state,
-    validate_rpr_toggles, ToggleState,
-};
+use crate::docx_fidelity::fields::{complex_field_depth_before, ToggleState};
 use crate::docx_fidelity::rich::CharStyle;
 use crate::docx_fidelity::styles::StyleTable;
 use crate::math_omml_scan::{next_tag, tag_attr};
 use crate::storage_core::decode_html_entities;
+
+#[path = "source_run.rs"]
+mod source_run;
+use source_run::RunBuilder;
 
 #[derive(Debug, Clone)]
 pub struct TextSpan {
@@ -38,6 +39,10 @@ pub struct SourceRun {
     pub style: CharStyle,
     /// Explicit `<w:b>` state of this run: missing, explicit on or explicit off.
     pub bold_state: ToggleState,
+    /// Explicit `<w:i>` state of this run: missing, explicit on or explicit off.
+    pub italic_state: ToggleState,
+    /// Explicit `<w:u>` state of this run: missing, explicit on or explicit off.
+    pub underline_state: ToggleState,
     /// Conflicting/unknown run properties that make a formatting patch unsafe.
     pub rpr_error: Option<String>,
     pub protected: bool,
@@ -97,119 +102,14 @@ fn marker_name(tag_body: &str) -> Option<String> {
     }
 }
 
-struct RunBuilder {
-    start: usize,
-    open_end: usize,
-    open_tag: String,
-    rpr: Option<String>,
-    protected: bool,
-    has_other_children: bool,
-    text_spans: Vec<TextSpan>,
-    tokens: Vec<RunToken>,
-}
-
-impl RunBuilder {
-    fn finish(
-        self,
-        xml: &str,
-        close_start: usize,
-        close_end: usize,
-        paragraph_style: Option<&str>,
-        styles: Option<&StyleTable>,
-    ) -> SourceRun {
-        let display_text = tokens_text(&self.tokens, &self.text_spans);
-        let (mut style, hidden) = self
-            .rpr
-            .as_deref()
-            .map(parse_rpr_properties)
-            .unwrap_or_default();
-        let mut bold_state = ToggleState::Missing;
-        let mut rpr_error = None;
-        if let Some(rpr) = self.rpr.as_deref() {
-            if let Err(error) = validate_rpr_toggles(rpr) {
-                rpr_error = Some(error);
-            }
-            match rpr_toggle_state(rpr, "w:b") {
-                Ok(state) => bold_state = state,
-                Err(error) => {
-                    if rpr_error.is_none() {
-                        rpr_error = Some(error);
-                    }
-                }
-            }
-        }
-        let run_style_id = self
-            .rpr
-            .as_deref()
-            .and_then(run_style_id)
-            .map(str::to_string);
-        let inherited_bold = styles
-            .map(|table| {
-                table.resolve_bold(paragraph_style, run_style_id.as_deref())
-            })
-            .unwrap_or(false);
-        style.bold = bold_state.apply(inherited_bold);
-        let has_special = self
-            .tokens
-            .iter()
-            .any(|token| matches!(token, RunToken::Literal(_)));
-        let simple = !self.has_other_children
-            && !has_special
-            && !self.text_spans.is_empty()
-            && self.open_end <= close_start
-            && self.start < close_end
-            && self.open_tag.starts_with("<w:r");
-        let _ = xml;
-        SourceRun {
-            run_start: self.start,
-            run_end: close_end,
-            open_tag: self.open_tag,
-            rpr: self.rpr,
-            style,
-            bold_state,
-            rpr_error,
-            protected: self.protected || hidden,
-            hidden,
-            simple,
-            text_spans: self.text_spans,
-            tokens: self.tokens,
-            display_text,
-        }
-    }
-}
-
-fn run_style_id(rpr: &str) -> Option<&str> {
-    let mut pos = 0usize;
-    while let Some(tag) = next_tag(rpr, pos) {
-        pos = tag.end;
-        if !tag.closing && tag.local == "rStyle" {
-            return tag_attr(tag.body, "w:val");
-        }
-    }
-    None
-}
-
-fn tokens_text(tokens: &[RunToken], spans: &[TextSpan]) -> String {
-    let mut out = String::new();
-    for token in tokens {
-        match token {
-            RunToken::Text(index) => {
-                if let Some(span) = spans.get(*index) {
-                    out.push_str(&span.text);
-                }
-            }
-            RunToken::Literal(text) => out.push_str(text),
-        }
-    }
-    out
-}
 
 /// Parses the paragraph occupying `xml[start..end]` (the full `<w:p>` span).
 pub fn parse_source_paragraph(xml: &str, start: usize, end: usize) -> SourceParagraph {
     parse_source_paragraph_inner(xml, start, end, None)
 }
 
-/// Parses one paragraph with `word/styles.xml` inheritance resolved for bold.
+/// Parses one paragraph with `word/styles.xml` bold/italic/underline
+/// inheritance resolved.
 pub fn parse_source_paragraph_with_styles(
     xml: &str,
     start: usize,

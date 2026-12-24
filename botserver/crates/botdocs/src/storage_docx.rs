@@ -87,15 +87,23 @@ fn run_html(
     styles: &StyleTable,
 ) -> String {
     let mut run_text = String::new();
+    let run_style = run
+        .run_property
+        .style
+        .as_ref()
+        .map(|style| style.val.as_str());
     let is_bold = match run.run_property.bold.as_ref() {
         Some(bold) => toggle_enabled(Some(bold)),
-        None => styles.resolve_bold(
-            paragraph_style,
-            run.run_property.style.as_ref().map(|style| style.val.as_str()),
-        ),
+        None => styles.resolve_bold(paragraph_style, run_style),
     };
-    let is_italic = toggle_enabled(run.run_property.italic.as_ref());
-    let is_underline = toggle_enabled(run.run_property.underline.as_ref());
+    let is_italic = match run.run_property.italic.as_ref() {
+        Some(italic) => toggle_enabled(Some(italic)),
+        None => styles.resolve_italic(paragraph_style, run_style),
+    };
+    let is_underline = match run.run_property.underline.as_ref() {
+        Some(underline) => toggle_enabled(Some(underline)),
+        None => styles.resolve_underline(paragraph_style, run_style),
+    };
     for child in &run.children {
         match child {
             RunChild::Text(text) => run_text.push_str(&escape_html(&text.text)),

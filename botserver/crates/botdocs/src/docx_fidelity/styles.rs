@@ -1,10 +1,11 @@
 //! Character-style resolution for DOCX fidelity patches (#4682 / D04).
 //!
-//! The editor needs to tell three bold states apart: an absent `<w:b>` that
-//! inherits from a paragraph/character style, an explicit `<w:b/>` and an
-//! explicit `<w:b w:val="0"/>`. This module reads `word/styles.xml` into a
-//! small, read-only inheritance table so the source parser can report the
-//! effective bold state without rewriting shared styles.
+//! The editor needs to tell three emphasis states apart: an absent property
+//! that inherits from a paragraph/character style, an explicit on (`<w:b/>`,
+//! `<w:i/>`, `<w:u w:val="single"/>`) and an explicit off (`<w:b w:val="0"/>`,
+//! `<w:i w:val="0"/>`, `<w:u w:val="none"/>`). This module reads
+//! `word/styles.xml` into a small, read-only inheritance table so the source
+//! parser can report the effective state without rewriting shared styles.
 
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -15,13 +16,29 @@ use crate::math_omml_scan::{next_tag, tag_attr};
 struct StyleEntry {
     based_on: Option<String>,
     bold: ToggleState,
+    italic: ToggleState,
+    underline: ToggleState,
 }
 
-/// Effective bold inheritance from `word/styles.xml`.
+/// Effective bold/italic/underline inheritance from `word/styles.xml`.
 #[derive(Debug, Clone, Default)]
 pub struct StyleTable {
     default_bold: ToggleState,
+    default_italic: ToggleState,
+    default_underline: ToggleState,
     styles: BTreeMap<String, StyleEntry>,
+}
+
+fn entry_bold(entry: &StyleEntry) -> ToggleState {
+    entry.bold
+}
+
+fn entry_italic(entry: &StyleEntry) -> ToggleState {
+    entry.italic
+}
+
+fn entry_underline(entry: &StyleEntry) -> ToggleState {
+    entry.underline
 }
 
 impl StyleTable {
@@ -60,12 +77,16 @@ impl StyleTable {
                     }
                     continue;
                 }
-                if style_depth == 1 {
-                    if local == "basedOn" && !tag.closing {
+                if style_depth == 1 && !tag.closing {
+                    if local == "basedOn" {
                         current_entry.based_on =
                             tag_attr(tag.body, "w:val").map(str::to_string);
-                    } else if local == "b" && !tag.closing {
+                    } else if local == "b" {
                         current_entry.bold = ToggleState::from_tag_body(tag.body);
+                    } else if local == "i" {
+                        current_entry.italic = ToggleState::from_tag_body(tag.body);
+                    } else if local == "u" {
+                        current_entry.underline = ToggleState::from_tag_body(tag.body);
                     }
                 }
                 continue;
@@ -86,8 +107,13 @@ impl StyleTable {
                 }
                 continue;
             }
-            if doc_defaults > 0 && local == "b" && !tag.closing {
-                table.default_bold = ToggleState::from_tag_body(tag.body);
+            if doc_defaults > 0 && !tag.closing {
+                match local {
+                    "b" => table.default_bold = ToggleState::from_tag_body(tag.body),
+                    "i" => table.default_italic = ToggleState::from_tag_body(tag.body),
+                    "u" => table.default_underline = ToggleState::from_tag_body(tag.body),
+                    _ => {}
+                }
             }
         }
         if let Some(id) = current_id.take() {
@@ -116,18 +142,22 @@ impl StyleTable {
         chain
     }
 
-    /// Resolves one named style's bold state, applying `basedOn` from root to leaf.
-    pub fn style_bold(&self, style_id: &str) -> Option<bool> {
+    fn resolve_style_toggle(
+        &self,
+        style_id: &str,
+        default: ToggleState,
+        pick: fn(&StyleEntry) -> ToggleState,
+    ) -> Option<bool> {
         if !self.styles.contains_key(style_id) {
             return None;
         }
-        let mut value: Option<bool> = match self.default_bold {
+        let mut value: Option<bool> = match default {
             ToggleState::Missing => None,
             ToggleState::On => Some(true),
             ToggleState::Off => Some(false),
         };
         for entry in self.style_chain(style_id) {
-            match entry.bold {
+            match pick(entry) {
                 ToggleState::Missing => {}
                 ToggleState::On => value = Some(true),
                 ToggleState::Off => value = Some(false),
@@ -136,17 +166,65 @@ impl StyleTable {
         Some(value.unwrap_or(false))
     }
 
+    fn resolve_toggle(
+        &self,
+        paragraph_style: Option<&str>,
+        run_style: Option<&str>,
+        default: ToggleState,
+        pick: fn(&StyleEntry) -> ToggleState,
+    ) -> bool {
+        let mut value = matches!(default, ToggleState::On);
+        if let Some(resolved) =
+            paragraph_style.and_then(|id| self.resolve_style_toggle(id, default, pick))
+        {
+            value = resolved;
+        }
+        if let Some(resolved) =
+            run_style.and_then(|id| self.resolve_style_toggle(id, default, pick))
+        {
+            value = resolved;
+        }
+        value
+    }
+
+    /// Resolves one named style's bold state, applying `basedOn` from root to leaf.
+    pub fn style_bold(&self, style_id: &str) -> Option<bool> {
+        self.resolve_style_toggle(style_id, self.default_bold, entry_bold)
+    }
+
+    /// Resolves one named style's italic state, applying `basedOn` from root to leaf.
+    pub fn style_italic(&self, style_id: &str) -> Option<bool> {
+        self.resolve_style_toggle(style_id, self.default_italic, entry_italic)
+    }
+
+    /// Resolves one named style's underline state, applying `basedOn` from root to leaf.
+    pub fn style_underline(&self, style_id: &str) -> Option<bool> {
+        self.resolve_style_toggle(style_id, self.default_underline, entry_underline)
+    }
+
     /// Effective bold state for a run before its direct `<w:b>` override:
     /// document defaults, paragraph style chain, then character style chain.
     pub fn resolve_bold(&self, paragraph_style: Option<&str>, run_style: Option<&str>) -> bool {
-        let mut value = matches!(self.default_bold, ToggleState::On);
-        if let Some(style_id) = paragraph_style.and_then(|id| self.style_bold(id)) {
-            value = style_id;
-        }
-        if let Some(style_id) = run_style.and_then(|id| self.style_bold(id)) {
-            value = style_id;
-        }
-        value
+        self.resolve_toggle(paragraph_style, run_style, self.default_bold, entry_bold)
+    }
+
+    /// Effective italic state for a run before its direct `<w:i>` override.
+    pub fn resolve_italic(&self, paragraph_style: Option<&str>, run_style: Option<&str>) -> bool {
+        self.resolve_toggle(paragraph_style, run_style, self.default_italic, entry_italic)
+    }
+
+    /// Effective underline state for a run before its direct `<w:u>` override.
+    pub fn resolve_underline(
+        &self,
+        paragraph_style: Option<&str>,
+        run_style: Option<&str>,
+    ) -> bool {
+        self.resolve_toggle(
+            paragraph_style,
+            run_style,
+            self.default_underline,
+            entry_underline,
+        )
     }
 }
 
