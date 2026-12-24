@@ -312,7 +312,7 @@ async fn handle_save_presentation_with_policy<D: DriveOps>(
                             refusal_reason,
                             format!("the original package cannot hold this edit ({warning_codes})"),
                         ));
-                        response_code = Some((refusal_reason, false));
+                        response_code = Some((refusal_reason, exported.retryable));
                     } else {
                         let revoke = |bucket: &str, key: &str| match &state.revoke_links {
                             Some(revoke) => revoke(bucket, key),

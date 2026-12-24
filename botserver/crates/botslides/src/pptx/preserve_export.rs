@@ -5,7 +5,9 @@
 //! route and the save-back) can report the same facts without guessing.
 
 use crate::ooxml::load_pptx_preserving;
-use crate::storage::{load_presentation_pptx, DriveOps};
+use crate::storage::{
+    load_presentation_pptx_checked, storage_failure_kind, DriveOps, StorageFailureKind,
+};
 use crate::types::{PptxPatchReport, Presentation};
 
 use super::merge::keep_original_theme;
@@ -35,6 +37,13 @@ pub struct ExportedPptx {
     /// True when `bytes` is the opened package itself (patched or unchanged),
     /// so a save-back may write it to the same Drive object (#3268).
     pub in_place: bool,
+    /// True when a transient storage error prevented reading the source
+    /// package; the caller may retry the same revision without losing edits
+    /// (#4700).
+    pub retryable: bool,
+    /// Why the source package could not be read, distinguishing missing
+    /// (no error), inaccessible and temporary failures (#4700).
+    pub source_failure: Option<StorageFailureKind>,
 }
 
 /// Export a deck as PPTX, preferring the preserved original package.
@@ -43,7 +52,25 @@ pub async fn export_presentation_pptx<D: DriveOps>(
     user_id: &str,
     presentation: &Presentation,
 ) -> Result<ExportedPptx, String> {
-    let original = load_presentation_pptx(drive, user_id, &presentation.id).await;
+    let original = match load_presentation_pptx_checked(drive, user_id, &presentation.id).await {
+        Ok(original) => original,
+        Err(error) => {
+            log::warn!(
+                "slides export: source package for {} could not be read: {error}",
+                presentation.id
+            );
+            let kind = storage_failure_kind(&error);
+            let mut exported = export_pptx_with_original(presentation, None)?;
+            // Keep the recovery bytes for direct diagnostics, but refuse every
+            // authoritative download/write-back until the source is readable.
+            exported.reason = Some("source_unreadable");
+            exported.refused = true;
+            exported.in_place = false;
+            exported.retryable = kind == StorageFailureKind::Temporary;
+            exported.source_failure = Some(kind);
+            return Ok(exported);
+        }
+    };
     export_pptx_with_original(presentation, original.as_deref())
 }
 
@@ -71,6 +98,8 @@ pub fn export_pptx_with_original(
                             patch: report,
                             refused: false,
                             in_place: true,
+                            retryable: false,
+                            source_failure: None,
                         })
                     }
                     Ok(PreservedPptx::Refused(report)) => {
@@ -121,6 +150,8 @@ pub fn export_pptx_with_original(
                 patch,
                 refused,
                 in_place: false,
+                retryable: false,
+                source_failure: None,
             });
         }
     }
@@ -131,5 +162,7 @@ pub fn export_pptx_with_original(
         patch,
         refused,
         in_place: false,
+        retryable: false,
+        source_failure: None,
     })
 }

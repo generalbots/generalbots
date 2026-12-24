@@ -1,5 +1,8 @@
 use crate::auth::SlidesUser;
-use crate::storage::{load_presentation_by_id, DriveOps, PRESENTATION_NOT_FOUND};
+use crate::storage::{
+    load_presentation_by_id, storage_failure_kind, DriveOps, StorageFailureKind,
+    PRESENTATION_NOT_FOUND,
+};
 use botsecurity_core::artifact_classification::{
     evaluate, read_ooxml_classification, stamp_ooxml_classification, ArtifactDecision,
     ArtifactGrant, ArtifactKind, ArtifactMetadata, Classification,
@@ -59,15 +62,37 @@ pub async fn handle_export_presentation<D: DriveOps>(
             ))
         }
         Err(error) => {
-            log::warn!("slides export: refusing missing read failure as not found: {error}");
-            return Err((
-                StatusCode::SERVICE_UNAVAILABLE,
-                Json(serde_json::json!({
-                    "error": "Could not read the presentation. Your deck is unchanged — try again.",
-                    "code": "slides_export_read_failed",
-                    "retryable": true
-                })),
-            ));
+            return Err(match storage_failure_kind(&error) {
+                StorageFailureKind::Inaccessible => (
+                    StatusCode::FORBIDDEN,
+                    Json(serde_json::json!({
+                        "error": "The presentation storage is inaccessible. Your deck is unchanged.",
+                        "code": "slides_export_inaccessible",
+                        "retryable": false
+                    })),
+                ),
+                StorageFailureKind::Missing => (
+                    StatusCode::NOT_FOUND,
+                    Json(serde_json::json!({
+                        "error": "This presentation was deleted or is no longer available.",
+                        "code": "slides_export_not_found",
+                        "retryable": false
+                    })),
+                ),
+                StorageFailureKind::Temporary => {
+                    log::warn!(
+                        "slides export: refusing missing read failure as not found: {error}"
+                    );
+                    (
+                        StatusCode::SERVICE_UNAVAILABLE,
+                        Json(serde_json::json!({
+                            "error": "Could not read the presentation. Your deck is unchanged — try again.",
+                            "code": "slides_export_read_failed",
+                            "retryable": true
+                        })),
+                    )
+                }
+            });
         }
     };
 
@@ -184,16 +209,22 @@ pub async fn handle_export_presentation<D: DriveOps>(
             // turn into a regenerated download; the client reports the refusal
             // and keeps the editor open.
             if exported.refused {
-                return Err((
-                    StatusCode::CONFLICT,
-                    Json(serde_json::json!({
-                        "error": "This presentation cannot be exported safely: the original PowerPoint package is unavailable or the edit cannot be written without changing it.",
-                        "code": "slides_export_refused",
-                        "reason": exported.reason,
-                        "warnings": exported.patch.warning_codes(),
-                        "retryable": false
-                    })),
-                ));
+                let status = match exported.source_failure {
+                    Some(StorageFailureKind::Temporary) => StatusCode::SERVICE_UNAVAILABLE,
+                    Some(StorageFailureKind::Inaccessible) => StatusCode::FORBIDDEN,
+                    _ => StatusCode::CONFLICT,
+                };
+                let mut body = serde_json::json!({
+                    "error": "This presentation cannot be exported safely: the original PowerPoint package is unavailable or the edit cannot be written without changing it.",
+                    "code": "slides_export_refused",
+                    "reason": exported.reason,
+                    "warnings": exported.patch.warning_codes(),
+                    "retryable": exported.retryable
+                });
+                if let Some(kind) = exported.source_failure {
+                    body["failure"] = serde_json::json!(failure_label(kind));
+                }
+                return Err((status, Json(body)));
             }
             // #3718 — carry the source label in the exported package custom
             // properties, not only in the response headers.
@@ -336,6 +367,15 @@ async fn resolve_classification<D: DriveOps>(
     Err((StatusCode::UNPROCESSABLE_ENTITY, "classification_missing"))
 }
 
+/// Machine label for a source-package read failure classification.
+fn failure_label(kind: StorageFailureKind) -> &'static str {
+    match kind {
+        StorageFailureKind::Missing => "missing",
+        StorageFailureKind::Inaccessible => "inaccessible",
+        StorageFailureKind::Temporary => "temporary",
+    }
+}
+
 /// Add the classifier headers to the PPTX download.
 fn insert_headers(headers: &mut axum::http::HeaderMap, metadata: &ArtifactMetadata) {
     headers.insert(
@@ -375,3 +415,7 @@ mod tests;
 #[cfg(test)]
 #[path = "export_roundtrip_tests.rs"]
 mod export_roundtrip_tests;
+
+#[cfg(test)]
+#[path = "export_source_failure_tests.rs"]
+mod export_source_failure_tests;

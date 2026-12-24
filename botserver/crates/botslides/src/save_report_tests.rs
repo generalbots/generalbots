@@ -101,6 +101,33 @@ fn a_deck_saved_as_its_own_object_reports_the_durable_identity() {
 }
 
 #[test]
+fn a_source_read_failure_reports_retryability_without_a_target() {
+    let retryable = PresentationSaveResponse::write_failed(
+        "deck-source-retry".to_string(),
+        "source_read_failed",
+        "Presentation saved, but the Drive copy was not updated".to_string(),
+    )
+    .with_failure_code("source_read_failed", true);
+    let body = value(&retryable);
+    assert_eq!(body["fidelity"].as_str(), Some("not_written"));
+    assert_eq!(body["reason"].as_str(), Some("source_read_failed"));
+    assert_eq!(body["code"].as_str(), Some("source_read_failed"));
+    assert_eq!(body["retryable"].as_bool(), Some(true));
+    assert!(body.get("target").is_none(), "a transient failure wrote no target");
+
+    let inaccessible = PresentationSaveResponse::write_failed(
+        "deck-source-denied".to_string(),
+        "source_inaccessible",
+        "Presentation saved, but the Drive copy was not updated".to_string(),
+    )
+    .with_failure_code("source_inaccessible", false);
+    let body = value(&inaccessible);
+    assert_eq!(body["code"].as_str(), Some("source_inaccessible"));
+    assert_eq!(body["retryable"].as_bool(), Some(false));
+    assert!(body.get("target").is_none(), "an inaccessible source wrote no target");
+}
+
+#[test]
 fn a_preserved_save_reports_the_patch_counts() {
     let mut report = PptxPatchReport::new();
     report.preserve_paragraph();
