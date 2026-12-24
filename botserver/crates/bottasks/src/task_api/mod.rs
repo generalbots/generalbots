@@ -16,6 +16,8 @@ pub mod redistribution_helpers;
 pub mod redistribution_people;
 pub mod redistribution_preview;
 pub mod redistribution_support;
+#[cfg(test)]
+mod redistribution_tests;
 pub mod redistribution_types;
 pub mod stats;
 pub mod ui_fragments;

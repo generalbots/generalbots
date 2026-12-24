@@ -68,3 +68,4 @@ botui/ui/suite/tests/issue_4712_sheet_viewport_geometry_offline.js	pending-revie
 botui/ui/suite/tests/issue_4717_project_gantt_geometry_offline.js	pending-review	suite-project	none	-	reviewed-rust-botcheck-only
 botui/ui/suite/tests/issue_4725_automations_standalone_boot_offline.js	pending-review	suite-offline	none	-	reviewed-rust-botcheck-only
 botui/ui/suite/tests/issue_4778_tax_standalone_boot_offline.js	pending-review	suite-offline	none	-	reviewed-rust-botcheck-only
+botui/ui/suite/tests/issue_4311_tasks_redistribution_offline.js	pending-review	suite-offline	none	-	reviewed-rust-botcheck-only

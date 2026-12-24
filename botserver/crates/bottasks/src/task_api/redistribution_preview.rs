@@ -1,7 +1,7 @@
 //! Read-only redistribution preview endpoint (#4311).
 
 use axum::{
-    extract::{Path, State},
+    extract::{rejection::JsonRejection, Path, State},
     http::{HeaderMap, StatusCode},
     response::{IntoResponse, Json, Response},
 };
@@ -22,7 +22,8 @@ use crate::task_api::redistribution_candidates::{
     build_task, load_branch_tasks, load_last_owner_response, moved_in_window, recent_owners,
 };
 use crate::task_api::redistribution_support::{
-    error_response, evaluation_response, load_candidates_for,
+    error_response, evaluation_response, load_candidates_for, rejection_response,
+    validate_candidate_hints,
 };
 
 #[derive(Debug, serde::Deserialize)]
@@ -96,12 +97,19 @@ pub async fn handle_redistribution_preview(
     State(state): State<Arc<TasksState>>,
     headers: HeaderMap,
     Path(task_id): Path<String>,
-    Json(payload): Json<RedistributionPreviewRequest>,
+    payload: Result<Json<RedistributionPreviewRequest>, JsonRejection>,
 ) -> Response {
     let task_id = match task_id.parse::<Uuid>() {
         Ok(id) => id,
         Err(_) => return error_response(StatusCode::BAD_REQUEST, "bad_request", "Invalid task ID"),
     };
+    let payload = match payload {
+        Ok(Json(payload)) => payload,
+        Err(rejection) => return rejection_response(rejection),
+    };
+    if let Err(response) = validate_candidate_hints(&payload.candidates) {
+        return response;
+    }
     match preview_inner(&state, &headers, task_id, payload).await {
         Ok(value) => {
             let evaluation = value.get("evaluation").cloned().unwrap_or(Value::Null);
