@@ -11,6 +11,19 @@ pub(crate) const MAX_INTENT_CHARS: usize = 4000;
 /// Upper bound on a single run's wall-clock timeout (#925).
 pub(crate) const MAX_TIMEOUT_SECONDS: u64 = 3600;
 
+/// Prefers the explicit request bot, then the authenticated session/bot
+/// context (set by middleware or the trusted chat loopback `X-Bot-ID`), so a
+/// run created from Chat is readable under the same bot/project scope that
+/// requested it. A nil id is treated as absent.
+pub(crate) fn preferred_run_bot_id(
+    requested: Option<Uuid>,
+    session: Option<Uuid>,
+) -> Option<Uuid> {
+    requested
+        .filter(|id| !id.is_nil())
+        .or_else(|| session.filter(|id| !id.is_nil()))
+}
+
 /// Resolves a nil bot id to the caller's own org bot (when the user belongs to
 /// an organization) or the default bot otherwise, so vibe runs resolve the
 /// correct LLM config (Vault + config.csv) instead of always hitting `default`.

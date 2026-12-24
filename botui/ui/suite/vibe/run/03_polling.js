@@ -237,11 +237,11 @@
         var activeRun = state.runId ? String(state.runId) : "";
         var normalized = normalizeEvents(list).filter(function (event) {
             if (!event) return false;
-            if (activeRun && event.run_id) {
-                var eventRun = String(event.run_id);
-                // Older fixture events use the generic id "run"; drop any
-                // explicit id belonging to another run so a previous run
-                // cannot change the active totals.
+            if (activeRun) {
+                var eventRun = event.run_id != null ? String(event.run_id) : "";
+                // Older fixture events use the generic id "run". Drop events
+                // with another id or no id so a previous run (or an unscoped
+                // replay) can never change the active totals.
                 if (eventRun !== activeRun && eventRun !== "run") return false;
             }
             return true;
@@ -392,8 +392,39 @@
         if (String(activeProjectId() || "") !== requestedProject) return;
         state.pollStale = true;
         state.pollStaleFor = requestedRunId;
+        if (!state.run) {
+            var card = q("vibeRunCard");
+            if (card) card.classList.add("visible");
+            setText("vibeRunId", "RUN " + shortRunId(requestedRunId));
+            setText("vibeRunState", vibeT("vibe-run-count-stale", "Status stale — retrying"));
+            setText("vibeRunOutcome", "\u26A0 " + vibeT("vibe-run-count-stale", "Status stale — retrying"));
+            setText("vibeRunToolCalls", vibeT("vibe-run-tool-calls-unknown", "tool calls —"));
+        }
         renderRunCard();
         syncExecOverlay();
+    }
+
+    function pollResponseMissing(data) {
+        if (!data || data.network_error === true) return false;
+        var status = Number(data.http_status) || 0;
+        if (status === 404 || status === 410) return true;
+        var error = String(data.error || data.message || "").toLowerCase();
+        return data.success === false && /(run not found|not found|expired)/.test(error);
+    }
+
+    function clearMissingRunSelection(requestedRunId, requestedRevision, requestedProject, sequence) {
+        if (sequence !== pollRunSeq) return;
+        if (state.runId !== requestedRunId || state.viewRevision !== requestedRevision) return;
+        if (String(activeProjectId() || "") !== requestedProject) return;
+        stopPolling();
+        stopTicker();
+        delete state.cancelRequests[requestedRunId];
+        if (typeof forgetArchivedRun === "function") forgetArchivedRun(requestedRunId);
+        state.viewRevision += 1;
+        resetView();
+        uiMsg("\u26A0 " + vibeT("vibe-run-not-found",
+            "Run not found or expired — cleared selection."));
+        if (typeof reconcileRunVisuals === "function") reconcileRunVisuals();
     }
 
     function pollResponseFailed(data) {
@@ -411,6 +442,10 @@
         var sequence = ++pollRunSeq;
         api("/api/vibe/run/" + requestedRunId).then(function (data) {
             if (sequence !== pollRunSeq) return;
+            if (pollResponseMissing(data)) {
+                clearMissingRunSelection(requestedRunId, requestedRevision, requestedProject, sequence);
+                return;
+            }
             if (pollResponseFailed(data)) {
                 markPollStale(requestedRunId, requestedRevision, requestedProject, sequence);
                 return;

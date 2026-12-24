@@ -27,6 +27,8 @@ mod tool_outcome_tests;
 #[cfg(test)]
 mod retry_tests;
 #[cfg(test)]
+mod run_status_tests;
+#[cfg(test)]
 mod tests;
 mod tool_capabilities;
 mod tools;
@@ -63,8 +65,9 @@ pub(crate) use metrics::create_run;
 pub use metrics::{CreateRunResponse, ListRunsQuery, MetricsResponse};
 pub use run::PipelineResponse;
 pub(crate) use run::{
-    bot_accessible_to_user, get_pipeline, get_run_events, list_runs, resolve_effective_bot_id,
-    resolve_project, truncate_chars, UnpublishSiteRequest, MAX_INTENT_CHARS, MAX_TIMEOUT_SECONDS,
+    bot_accessible_to_user, get_pipeline, get_run_events, list_runs, preferred_run_bot_id,
+    resolve_effective_bot_id, resolve_project, truncate_chars, UnpublishSiteRequest,
+    MAX_INTENT_CHARS, MAX_TIMEOUT_SECONDS,
 };
 pub(crate) use run_metrics::{
     cancel_run, get_global_metrics, get_run, get_run_metrics, promote_project_site,
