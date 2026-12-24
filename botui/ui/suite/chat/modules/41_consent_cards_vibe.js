@@ -175,9 +175,18 @@
         cache: "no-store",
         headers: authHeaders()
       }).then(function (r) {
-        if (!r.ok) throw new Error("HTTP " + r.status);
+        if (!r.ok) {
+          var httpError = new Error("HTTP " + r.status);
+          httpError.status = r.status;
+          throw httpError;
+        }
         return r.json();
       }).then(function (data) {
+        if (data && data.run_id && String(data.run_id) !== String(runId)) {
+          var mismatch = new Error("run id mismatch");
+          mismatch.status = 409;
+          throw mismatch;
+        }
         var s = String((data && data.state) || "").toLowerCase();
         if (s === "pending" || s === "queued") {
           paint("chat-consent-vibe-run-queued", "Run #{id} — queued", "queued");
@@ -201,9 +210,12 @@
           return;
         }
         schedule(2000);
-      }).catch(function () {
+      }).catch(function (error) {
         paint("chat-consent-vibe-run-stale",
           "Run #{id} — status unavailable, open Run Logger", "stale");
+        var status = Number(error && error.status) || 0;
+        var message = String((error && error.message) || "").toLowerCase();
+        if (status === 404 || status === 410 || /expired|not found/.test(message)) return;
         schedule(3000);
       });
     }

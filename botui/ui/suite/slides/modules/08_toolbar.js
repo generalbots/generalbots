@@ -800,6 +800,34 @@ function gbSlidesActiveDeckId(form) {
   return validId(form && form.dataset && form.dataset.presentationId);
 }
 
+function gbSlidesNormalizeRevision(value) {
+  var number = NaN;
+  if (typeof value === "number") number = value;
+  else if (typeof value === "string" && /^\d+$/.test(value.trim())) {
+    number = Number(value.trim());
+  }
+  if (!isFinite(number) || number < 0) return null;
+  return Math.floor(number);
+}
+
+function gbSlidesCurrentRevision() {
+  var raw = null;
+  if (window.GBSlidesClose && typeof window.GBSlidesClose.revision === "function") {
+    raw = window.GBSlidesClose.revision();
+  }
+  if (raw === null || raw === undefined) {
+    var meta = typeof window.gbSlidesDeckMeta === "function" ? window.gbSlidesDeckMeta() : null;
+    raw = meta && meta.revision;
+  }
+  return gbSlidesNormalizeRevision(raw);
+}
+
+function gbSlidesExportBody(deckId, format, revision) {
+  var body = { presentation_id: deckId, format: format };
+  if (revision !== null && revision !== undefined) body.revision = revision;
+  return body;
+}
+
 function gbSlidesSetExportProgress(form, message, percent, state) {
   if (!form || typeof form.querySelector !== "function") return null;
   var host = form.querySelector('[data-slides-export-progress]') ||
@@ -843,6 +871,14 @@ function gbSlidesExportFailureMessage(error, format) {
   if (code === "slides_export_not_found" || status === 404) {
     return gbSlidesExportT("slides-export-not-found",
       "This presentation was deleted or is no longer available. Your edits are kept here.");
+  }
+  if (code === "slides_export_refused") {
+    return gbSlidesExportT("slides-export-refused",
+      "This presentation cannot be exported safely because the original PowerPoint package is unavailable or the edit cannot be written. Your deck is unchanged — keep editing.");
+  }
+  if (code === "stale_revision" || status === 409) {
+    return gbSlidesExportT("slides-export-stale-revision",
+      "This presentation changed after the export was selected. Your deck is unchanged — reload the presentation and try again.");
   }
   if (status === 401 || status === 403) {
     return gbSlidesExportT("slides-export-denied",
@@ -900,6 +936,7 @@ window.GBSlidesExport = function (event) {
     ? form.querySelector('[name="format"]') : null;
   var format = formatSelect && formatSelect.value ? formatSelect.value : "pptx";
   var deck = gbSlidesActiveDeckId(form);
+  var selectedRevision = gbSlidesCurrentRevision();
   var headers = { "Content-Type": "application/json" };
   var security = window.GBSecurity;
   if (security && typeof security.buildAuthHeaders === "function") {
@@ -1084,7 +1121,7 @@ window.GBSlidesExport = function (event) {
     return Promise.resolve(error);
   }
 
-  async function runExport(deckId, targetForm) {
+  async function runExport(deckId, targetForm, revision) {
     discloseAnimationExport();
     gbSlidesSetExportBusy(targetForm, true);
     gbSlidesSetExportProgress(targetForm,
@@ -1104,7 +1141,7 @@ window.GBSlidesExport = function (event) {
           var response = await fetch("/api/slides/export", {
             method: "POST",
             headers: headers,
-            body: JSON.stringify({ presentation_id: deckId, format: "html" }),
+            body: JSON.stringify(gbSlidesExportBody(deckId, "html", revision)),
           });
           if (!response.ok) throw await readResponseFailure(response);
           var html = await response.text();
@@ -1134,7 +1171,7 @@ window.GBSlidesExport = function (event) {
         var exportResponse = await fetch("/api/slides/export", {
           method: "POST",
           headers: headers,
-          body: JSON.stringify({ presentation_id: deckId, format: format }),
+          body: JSON.stringify(gbSlidesExportBody(deckId, format, revision)),
         });
         if (!exportResponse.ok) throw await readResponseFailure(exportResponse);
         exportHeaders = exportResponse.headers;
@@ -1224,7 +1261,14 @@ window.GBSlidesExport = function (event) {
           deck = result.id;
           if (form && form.dataset) form.dataset.presentationId = deck;
         }
-        runExport(deck, form).then(clearExportInFlight, function (error) {
+        var ensuredRevision = gbSlidesNormalizeRevision(result.revision);
+        if (ensuredRevision !== null) {
+          selectedRevision = ensuredRevision;
+        } else {
+          var latestRevision = gbSlidesCurrentRevision();
+          if (latestRevision !== null) selectedRevision = latestRevision;
+        }
+        runExport(deck, form, selectedRevision).then(clearExportInFlight, function (error) {
           clearExportInFlight();
           gbSlidesReportExportFailure(form, gbSlidesExportFailureMessage(error, format));
         });
@@ -1246,7 +1290,7 @@ window.GBSlidesExport = function (event) {
         gbSlidesExportFailureMessage({ code: "slides_export_unsaved" }, format));
       return false;
     }
-    runExport(deck, form).then(clearExportInFlight, function (error) {
+    runExport(deck, form, selectedRevision).then(clearExportInFlight, function (error) {
       clearExportInFlight();
       gbSlidesReportExportFailure(form, gbSlidesExportFailureMessage(error, format));
     });

@@ -7,7 +7,6 @@
   const TYPING_AWAY_MS = 4000;
   const STATUS_ID = "gb-collab-status";
   const STORAGE_KEYS = { TOKEN: "gb-access-token", WS_TOKEN: "gb-ws-token", USER: "gb-user-data" };
-
   function readUser() {
     try {
       const raw = localStorage.getItem(STORAGE_KEYS.USER);
@@ -23,7 +22,6 @@
     const id = "anon-" + Math.random().toString(36).slice(2, 10);
     return { id: id, name: "Guest", color: pickColor(id) };
   }
-
   // #3705 — a cookie-only SSO session has no JS-readable token: the
   // `gb-access-token` cookie is HttpOnly on purpose. Ask the shared
   // `GBSession` helper first (it may legitimately hold one on an embedded or
@@ -45,7 +43,6 @@
       return rest.indexOf("eyJ") === 0 ? rest : "";
     } catch (_) { return ""; }
   }
-
   window.setGBWSToken = function (token) {
     try {
       ["localStorage", "sessionStorage"].forEach(function (name) {
@@ -56,7 +53,6 @@
       });
     } catch (_) {   }
   };
-
   var R = window.GBCollabRender;
   var pickColor = R.pickColor;
   var el = R.el;
@@ -66,12 +62,8 @@
   var renderPresenceCount = R.renderPresenceCount;
   var renderTypingIndicator = R.renderTypingIndicator;
   var tr = R.tr;
-
-
   function T(key, fallback) { return window.gbT ? window.gbT(key, fallback) : fallback; }
-
   function audienceApi() { return window.GBCollabAudience || null; }
-
   function audienceInput(opts) {
     return {
       classification: opts && (opts.classification || opts.classificationLevel),
@@ -80,16 +72,12 @@
       isAnonymous: !!(opts && opts.isAnonymous)
     };
   }
-
-
   function defaultUrl(app, docId) {
     const loc = window.location;
     const proto = loc.protocol === "https:" ? "wss:" : "ws:";
     return proto + "//" + loc.host + "/ws/" + app + "/" + encodeURIComponent(docId);
   }
-
-  function GBCollab() { this.opts = {}; this.user = readUser(); this.knownUsers = new Map(); this._audienceIds = new Set(); this._audience = audienceInput({}); this._audienceCount = 0; this.callbacks = {}; this.collaboratorsEl = null; this.typingEl = null; this.connected = false; this.ws = null; this.disposed = false; this.reconnectAttempts = 0; this.terminal = false; this._manualClose = false; }
-
+  function GBCollab() { this.opts = {}; this.user = readUser(); this.knownUsers = new Map(); this._audienceIds = new Set(); this._audience = audienceInput({}); this._audienceCount = 0; this.callbacks = {}; this.collaboratorsEl = null; this.typingEl = null; this.connected = false; this.ws = null; this.disposed = false; this.reconnectAttempts = 0; this.terminal = false; this._manualClose = false; this._ephemeral = null; this.resync = null; }
   GBCollab.prototype._init = function (opts) {
     this.opts = opts || {};
     this.app = this.opts.app;
@@ -106,6 +94,7 @@
     this._manualClose = false;
     this.user = readUser();
     this.lastSeq = this.opts.lastSeq || 0;
+    this.resync = null;
     this.knownUsers = new Map();
     this._audienceIds = new Set();
     this._audience = audienceInput(this.opts);
@@ -117,17 +106,19 @@
       onMessage: this.opts.onMessage || function () {},
       onEdit: this.opts.onEdit || function () {},
       onConnect: this.opts.onConnect || function () {},
-      onDisconnect: this.opts.onDisconnect || function () {}
+      onDisconnect: this.opts.onDisconnect || function () {},
+      onResync: this.opts.onResync || null
     };
+    if (this._ephemeral) this._ephemeral.clear(); this._ephemeral = window.GBCollabSocket && window.GBCollabSocket.createEphemeralQueue
+      ? window.GBCollabSocket.createEphemeralQueue(33, function (message) { this._sendRaw(message); }.bind(this))
+      : null;
     this.collaboratorsEl = this.opts.collaboratorsEl || document.getElementById("collaborators");
     this.typingEl = this.opts.typingEl || document.getElementById("typing-indicator");
   };
-
   GBCollab.prototype._policy = function () {
     var A = audienceApi();
     return A ? A.policy(this._audience || {}) : null;
   };
-
   GBCollab.prototype.setAudience = function (input) {
     var A = audienceApi();
     this._audience = Object.assign({}, this._audience || {}, input || {});
@@ -139,11 +130,8 @@
     if (this.callbacks && this.callbacks.onPresence) this.callbacks.onPresence([]);
     return this._policy();
   };
-
   GBCollab.prototype.getAudience = function () { return this._policy(); };
-
   GBCollab.prototype._audienceCountOf = function () { return this._audienceIds.size; };
-
   GBCollab.prototype.connect = function (opts) {
     this._init(opts || this.opts);
     this.setAudience(this._audience);
@@ -185,6 +173,8 @@
     ws.addEventListener("open", function () {
       this.connected = true;
       this.reconnectAttempts = 0;
+      if (this._ephemeral) this._ephemeral.clear();
+      this.resync = null;
       this.terminal = false;
       this._clearUnavailable();
       this._sendRaw({ msg_type: "hello", user_id: this.user.id, user_name: this.user.name, user_color: this.user.color, doc_id: this.docId });
@@ -205,6 +195,7 @@
       this.connected = false;
       this._stopHeartbeat();
       this.callbacks.onDisconnect();
+      if (this._ephemeral) this._ephemeral.clear();
       this.knownUsers.clear();
       this._audienceIds.clear();
       this._audienceCount = 0;
@@ -314,6 +305,12 @@
     const t = msg.msg_type;
     var A = audienceApi();
     var pol = this._policy();
+    if (t === "resync") {
+      this.resync = window.GBCollabSocket.resyncInfo(msg);
+      if (this.callbacks.onResync) this.callbacks.onResync(this.resync);
+      else this.callbacks.onMessage(msg);
+      return;
+    }
     if (t === "join" || t === "leave" || t === "presence" || t === "pong") {
       if (msg.user_id && msg.user_id !== this.user.id) {
         if (t === "leave") this._audienceIds.delete(msg.user_id);
@@ -373,6 +370,7 @@
     else if (type === "typing_start" || type === "typing_stop") { if (!this._allows("typing")) return false; }
     else if (type === "mention") { if (!this._allows("mention")) return false; }
     const msg = Object.assign({ msg_type: type, user_id: this.user.id, user_name: this.user.name, user_color: this.user.color, doc_id: this.docId, timestamp: Date.now() }, payload || {});
+    if ((type === "cursor" || type === "cell_select" || type === "selection") && this.ws && this.ws.readyState === 1 && this._ephemeral) return this._ephemeral.push(msg);
     return this._sendRaw(msg);
   };
   function positionPayload(position, col) {
@@ -425,6 +423,7 @@
     if (this.reconnectTimer) { clearTimeout(this.reconnectTimer); this.reconnectTimer = null; }
     this._manualClose = true; this.terminal = false;
     this._stopHeartbeat();
+    if (this._ephemeral) this._ephemeral.clear();
     this._clearUnavailable();
     if (this.ws) { try { this.ws.close(); } catch (_) { window.gbLogError ? gbLogError(_, "disconnect") : console.error("disconnect", _); } this.ws = null; }
   };
@@ -434,6 +433,7 @@
     this.disposed = true; this._manualClose = true; this.terminal = false;
     if (this.reconnectTimer) { clearTimeout(this.reconnectTimer); this.reconnectTimer = null; } if (this.typingTimer) { clearTimeout(this.typingTimer); this.typingTimer = null; }
     this._stopHeartbeat(); this.connected = false;
+    if (this._ephemeral) this._ephemeral.clear();
     if (this.ws) { try { this.ws.close(); } catch (_) { window.gbLogError ? gbLogError(_, "dispose") : console.error("dispose", _); } this.ws = null; }
     this._clearUnavailable(); this.host = null;
   };
@@ -442,6 +442,7 @@
   GBCollab.prototype.getKnownUsers = function () { return this._visibleUsers(); };
   GBCollab.prototype.getAudienceCount = function () { return this._audienceCountOf(); };
   GBCollab.prototype.isConnected = function () { return this.connected; };
+  GBCollab.prototype.getResyncState = function () { return this.resync; };
   GBCollab.helpers = { renderAvatars: renderAvatars, renderPresenceCount: renderPresenceCount, renderTypingIndicator: renderTypingIndicator, avatar: avatar, pickColor: pickColor, escapeHtml: escapeHtml, el: el };
   window.GBCollab = new GBCollab();
   window.GBCollab.helpers = GBCollab.helpers;

@@ -148,6 +148,20 @@ document.addEventListener('DOMContentLoaded', async () => {
         if (probe.ok) saasNav.style.display = 'flex';
       }
     } catch (_) { /* capability probe is best-effort */ }
+
+    try {
+      const providerNav = document.getElementById('nav-provider-workspace');
+      if (providerNav) {
+        const probe = await fetch(`${API_BASE}/provider/workspaces`, {
+          credentials: 'include',
+          headers: { 'Authorization': `Bearer ${token}`, 'Accept': 'application/json' },
+        });
+        if (probe.ok) {
+          const body = await probe.json();
+          if (Array.isArray(body.workspaces) && body.workspaces.length > 0) providerNav.style.display = 'flex';
+        }
+      }
+    } catch (_) { /* provider workspace probe is best-effort */ }
   } else {
     const emailEl = document.getElementById('sidebar-email');
     if (emailEl) emailEl.textContent = gbT('cloud-anon-browse', 'Browse anonymously');

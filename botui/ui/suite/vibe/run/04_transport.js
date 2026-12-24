@@ -23,11 +23,16 @@
         state.runWaitCondition = "";
         state.pollStale = false;
         state.pollStaleFor = "";
+        clearRunCardDisplay();
         var card = q("vibeRunCard");
-        if (card) card.classList.remove("visible");
-        var sources = q("vibeSourcesSection");
-        if (sources) sources.style.display = "none";
+        if (card) card.classList.add("visible");
         setText("vibeRunId", "RUN " + shortRunId(state.runId));
+        setText("vibeRunState", vibeT("vibe-run-loading", "LOADING"));
+        var dock = q("vibeRunDockState");
+        if (dock) {
+            dock.textContent = vibeT("vibe-run-loading", "LOADING");
+            dock.className = "vibe-chip state-pending";
+        }
         renderRunCard();
         renderEventLog();
         renderTodoBoard();

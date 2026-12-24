@@ -102,6 +102,19 @@ function setProjectActionsEnabled(enabled) {
     // #3749 — the phone More menu offers the same Export action.
     const menuExportBtn = document.getElementById('project-export-menu-btn');
     if (menuExportBtn) menuExportBtn.disabled = !enabled;
+    const originalExportBtn = document.getElementById('project-export-original-menu-btn');
+    if (originalExportBtn) {
+        originalExportBtn.disabled = !enabled;
+        if (!enabled) {
+            originalExportBtn.hidden = true;
+            window.__projectExportOriginalInfo = null;
+        }
+    }
+    const preservedExportBtn = document.getElementById('project-export-preserved-menu-btn');
+    if (preservedExportBtn) {
+        preservedExportBtn.disabled = !enabled;
+        if (!enabled) preservedExportBtn.hidden = true;
+    }
     const fitBtn = document.getElementById('fit-gantt-btn');
     if (fitBtn) fitBtn.disabled = !enabled;
 }
@@ -302,6 +315,7 @@ async function loadProjectData(projectId, options) {
     currentProjectAnalysis = null;
     resourceById = {};
     taskNameCache = {};
+    if (window.ProjectGanttGeometryRender) window.ProjectGanttGeometryRender.clear();
     const appRoot = document.querySelector('.project-app');
     if (appRoot) appRoot.classList.add('has-project');
     setProjectActionsEnabled(false);
@@ -395,6 +409,19 @@ async function loadProjectData(projectId, options) {
             console.warn('Failed to load project analysis:', analysisError);
         }
 
+        // #4717 — additive validated Gantt geometry is an optional read. A failed
+        // or malformed response keeps the legacy Gantt renderer as the fallback.
+        let timelineView = null;
+        try {
+            if (window.ProjectGanttGeometryRender && typeof window.ProjectGanttGeometryRender.fetchTimeline === 'function') {
+                timelineView = await window.ProjectGanttGeometryRender.fetchTimeline(projectId);
+                if (generation !== projectLoadGeneration) return;
+            }
+        } catch (timelineError) {
+            if (generation !== projectLoadGeneration) return;
+            console.warn('Failed to load project timeline geometry:', timelineError);
+        }
+
         // Commit the staged project and rows only after every required read
         // completed, then paint every view.
         currentProjectData = stagedProject;
@@ -405,6 +432,9 @@ async function loadProjectData(projectId, options) {
 
         tasks.forEach((t) => { taskNameCache[t.id] = t.name || t.title || t.id; });
         currentTasks = tasks;
+        if (window.ProjectGanttGeometryRender) {
+            window.ProjectGanttGeometryRender.applyTimeline(projectId, timelineView, tasks);
+        }
         setProjectActionsEnabled(true);
 
         renderProjectHeader(currentProjectData, tasks);
@@ -771,6 +801,9 @@ function showTaskDetail(taskId) {
     const predOptions = otherTasks
         .map((t) => `<option value="${t.id}">${t.name || t.id}</option>`)
         .join('');
+    const xmlRenameName = String(task.name || '')
+        .replace(/&/g, '&amp;').replace(/"/g, '&quot;')
+        .replace(/</g, '&lt;').replace(/>/g, '&gt;');
     panel.innerHTML = `
         <h4 class="td-title">${task.name || 'Task'}
             <button type="button" class="btn-secondary td-inspect-btn" id="task-inspect-btn"
@@ -785,6 +818,14 @@ function showTaskDetail(taskId) {
             <div><label>${projectT('project-task-deadline', 'Deadline')}</label><span>${(task.deadline || (task.meta && task.meta.deadline)) || '-'}</span></div>
         </div>
         ${typeof window.taskScheduleMarkup === 'function' ? window.taskScheduleMarkup(task) : ''}
+        <div class="td-section td-xml-rename" id="td-xml-rename-section">
+            <h5>${projectT('project-task-xml-rename-title', 'Rename in retained Project XML')}</h5>
+            <label for="td-xml-rename-input">${projectT('project-task-xml-rename-label', 'New task name')}</label>
+            <input type="text" id="td-xml-rename-input" class="form-input" value="${xmlRenameName}" />
+            <button type="button" class="btn-primary" id="td-xml-rename-btn"
+                onclick="renameTaskPreservingXml('${taskId}')">${projectT('project-task-xml-rename-action', 'Rename & preserve XML')}</button>
+            <p id="td-xml-rename-feedback" class="td-progress-feedback" role="status" aria-live="polite"></p>
+        </div>
         ${projectAnalysisSection(taskId)}
         <div class="form-group td-progress">
             <label for="td-progress-input">Progress: <span id="td-progress-label">${pct}%</span></label>

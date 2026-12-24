@@ -8,13 +8,21 @@ const ROOT = path.resolve(__dirname, "../../../..");
 const read = (rel) => fs.readFileSync(path.join(ROOT, rel), "utf8");
 
 const chatHtml = read("botui/ui/suite/partials/chat.html");
-assert.match(chatHtml, /chat-task-deadlines\.js\?v=1/);
+assert.match(chatHtml, /chat-task-deadlines\.js\?v=2/);
 const wsB = read("botui/ui/suite/chat/chat-websocket_b.js");
 assert.ok(!/ws\.close\(1008/.test(wsB), "WebSocket close must use a browser-valid code");
 assert.match(wsB, /ws\.close\(4008, "Session mismatch"\)/);
 const multi = read("botui/ui/suite/chat/modules/multichat/04_socket.js");
 assert.ok(!/ws\.close\(1008/.test(multi));
 assert.match(multi, /ws\.close\(4008, "Session mismatch"\)/);
+
+function fixedDateClass(fixedNow) {
+  if (fixedNow == null) return Date;
+  return class FixedDate extends Date {
+    constructor(...args) { super(...(args.length ? args : [fixedNow])); }
+    static now() { return fixedNow; }
+  };
+}
 
 function loadChat(overrides) {
   const messages = [];
@@ -45,7 +53,7 @@ function loadChat(overrides) {
   const ctx = {
     window: win, document: doc, console: console,
     fetch: function () { return win.fetch.apply(win, arguments); },
-    Intl: Intl, Date: Date, Object: Object, Array: Array, String: String, Number: Number,
+    Intl: Intl, Date: fixedDateClass(overrides.now), Object: Object, Array: Array, String: String, Number: Number,
     JSON: JSON, Promise: Promise, RegExp: RegExp, Error: Error,
     encodeURIComponent: encodeURIComponent, decodeURIComponent: decodeURIComponent,
     setTimeout: setTimeout,
@@ -54,6 +62,20 @@ function loadChat(overrides) {
   const file = path.join(ROOT, "botui/ui/suite/chat/chat-task-deadlines.js");
   vm.runInContext(fs.readFileSync(file, "utf8"), ctx, { filename: file });
   return { win: win, doc: doc, messages: messages, statuses: statuses, api: win.GBTasksChatDeadlines };
+}
+
+const NOW = Date.parse("2026-12-23T12:00:00Z"); // 09:00 America/Sao_Paulo
+const BASE_TASK = {
+  id: "33333333-3333-3333-3333-333333333333",
+  title: "Launch campaign",
+  updated_at: "2026-12-23T12:00:00Z",
+  due_timezone: "America/Sao_Paulo",
+  due_date: "2026-12-24T15:00:00Z", // 12:00 America/Sao_Paulo
+};
+
+function payloadFor(text, task, now) {
+  const chat = loadChat({ fetch: async () => ({ ok: true, status: 200, text: async () => "{}" }) });
+  return chat.api.buildFollowUpPayload(Object.assign({}, BASE_TASK, task || {}), text, now == null ? NOW : now);
 }
 
 function wait(ms) { return new Promise(r => setTimeout(r, ms)); }
@@ -116,22 +138,77 @@ function wait(ms) { return new Promise(r => setTimeout(r, ms)); }
   assert.strictEqual(calls.length, 0, "ambiguous/unscoped query asks clarification");
   assert.match(chat.messages[chat.messages.length - 1].content, /Select a task, project or owner/);
 
+  // Natural-language requested follow-up time maps to the deadline policy offsets.
+  let built = payloadFor("Cobre só a tarefa selecionada amanhã às 9h");
+  assert.strictEqual(built.requestedMs, Date.parse("2026-12-24T12:00:00Z"));
+  assert.strictEqual(built.payload.advance_minutes, 180);
+  assert.strictEqual(built.payload.grace_minutes, 0);
+  built = payloadFor("Cobre a tarefa amanha as 9h");
+  assert.strictEqual(built.payload.advance_minutes, 180);
+  assert.strictEqual(built.payload.grace_minutes, 0);
+  built = payloadFor("Cobre a tarefa hoje às 17h30");
+  assert.strictEqual(built.payload.advance_minutes, 1110); // 17:30 Sao_Paulo = 20:30Z, 18h30 before due
+  assert.strictEqual(built.payload.grace_minutes, 0);
+  built = payloadFor("Follow up tomorrow at 9am");
+  assert.strictEqual(built.payload.advance_minutes, 180);
+  assert.strictEqual(built.payload.grace_minutes, 0);
+  built = payloadFor("Follow up in 2 hours");
+  assert.strictEqual(built.payload.advance_minutes, 1500); // 14:00Z vs 15:00Z next day
+  assert.strictEqual(built.payload.grace_minutes, 0);
+  built = payloadFor("Cobre em 2 horas");
+  assert.strictEqual(built.payload.advance_minutes, 1500);
+  assert.strictEqual(built.payload.grace_minutes, 0);
+  built = payloadFor("Cobre a tarefa selecionada sem horário");
+  assert.strictEqual(built.payload.advance_minutes, 60);
+  assert.strictEqual(built.payload.grace_minutes, 30);
+  built = payloadFor("Cobre amanhã às 9h", { due_date: "2026-12-24T10:00:00Z" });
+  assert.strictEqual(built.payload.advance_minutes, 0);
+  assert.strictEqual(built.payload.grace_minutes, 120);
+  assert.strictEqual(payloadFor("Cobre hoje às 8h").error.reason, "past");
+  assert.strictEqual(payloadFor("Cobre hoje às 9h", {}, NOW + 3600000).error.reason, "past");
+  assert.strictEqual(payloadFor("Cobre tomorrow at 9").error.reason, "ambiguous");
+  assert.strictEqual(payloadFor("Cobre amanhã às 25h").error.reason, "ambiguous");
+
+  // Past/ambiguous requests never post a preview policy.
+  chat = loadChat({
+    now: NOW,
+    selectedTaskId: "33333333-3333-3333-3333-333333333333",
+    fetch: async function (url, init) {
+      calls.push({ url, method: (init && init.method) || "GET", body: init && init.body ? JSON.parse(init.body) : null });
+      if (url.indexOf("/deadline") >= 0 && url.indexOf("/deadline/policy") < 0) {
+        return { ok: true, status: 200, text: async () => JSON.stringify({ task: BASE_TASK, deadline: {} }) };
+      }
+      return { ok: true, status: 200, text: async () => "{}" };
+    },
+  });
+  calls = [];
+  chat.api.intercept("Cobre hoje às 8h", {});
+  await wait(20);
+  assert.strictEqual(calls.filter(c => c.body && c.body.action === "preview").length, 0);
+  assert.match(chat.messages[chat.messages.length - 1].content, /already in the past.*no policy was created/i);
+  calls = [];
+  chat.api.intercept("Cobre tomorrow at 9", {});
+  await wait(20);
+  assert.strictEqual(calls.filter(c => c.body && c.body.action === "preview").length, 0);
+  assert.match(chat.messages[chat.messages.length - 1].content, /could not resolve a single future time/i);
+
   // Follow-up preview: preview only writes=0 sends=0, cancel is local, approve twice schedules once.
   const taskId = "33333333-3333-3333-3333-333333333333";
   calls = [];
   chat = loadChat({
+    now: NOW,
     selectedTaskId: taskId,
     fetch: async function (url, init) {
       const body = init && init.body ? JSON.parse(init.body) : null;
       calls.push({ url, method: (init && init.method) || "GET", body: body });
       if (url.indexOf("/deadline") >= 0 && url.indexOf("/deadline/policy") < 0) {
-        return { ok: true, status: 200, text: async () => JSON.stringify({ task: { id: taskId, title: "Launch campaign", updated_at: "2026-12-23T12:00:00Z", due_timezone: "America/Sao_Paulo", due_date: "2026-12-24T12:00:00Z" }, deadline: {} }) };
+        return { ok: true, status: 200, text: async () => JSON.stringify({ task: { id: taskId, title: "Launch campaign", updated_at: "2026-12-23T12:00:00Z", due_timezone: "America/Sao_Paulo", due_date: "2026-12-24T15:00:00Z" }, deadline: {} }) };
       }
       if (url.indexOf("/deadline/policy") >= 0 && body && body.action === "preview") {
         return { ok: true, status: 200, text: async () => JSON.stringify({
           preview: true, task_id: taskId, task_updated_at: "2026-12-23T12:00:00Z", owner_id: "owner-1",
-          policy: { mode: "follow_up_only", timezone: "America/Sao_Paulo", grace_minutes: 30, advance_minutes: 60, max_attempts: 1 },
-          next_action: { next_stage: "advance", stages: [{ stage: "advance", scheduled_for: "2026-12-24T11:00:00Z" }] }, writes: 0, sends: 0,
+          policy: { mode: "follow_up_only", timezone: "America/Sao_Paulo", grace_minutes: body.grace_minutes, advance_minutes: body.advance_minutes, max_attempts: 1 },
+          next_action: { next_stage: "advance", stages: [{ stage: "advance", scheduled_for: "2026-12-24T12:00:00Z" }] }, writes: 0, sends: 0,
         }) };
       }
       if (url.indexOf("/deadline/policy") >= 0 && body && body.action === "approve") {
@@ -151,6 +228,8 @@ function wait(ms) { return new Promise(r => setTimeout(r, ms)); }
   assert.strictEqual(previewCall.body.mode, "follow_up_only");
   assert.strictEqual(previewCall.body.max_attempts, 1);
   assert.strictEqual(previewCall.body.timezone, "America/Sao_Paulo");
+  assert.strictEqual(previewCall.body.advance_minutes, 180);
+  assert.strictEqual(previewCall.body.grace_minutes, 0);
   assert.ok(previewCall.body.request_id.indexOf("chat-followup:") === 0);
   assert.ok(calls.every(c => !(c.body && c.body.action === "approve")), "preview must not approve or write");
   reply = chat.messages[chat.messages.length - 1].content;

@@ -170,6 +170,46 @@
     };
   }
 
+  // #4690 — ask the save-status endpoint once per real workbook open so a
+  // persisted marker is shown/reconciled after reload without a second fetch
+  // from the boot and open passes. Scratch/local ids never reach the server.
+  var openStatusRequests = Object.create(null);
+
+  function refreshSaveStatus(sheetId, options) {
+    options = options || {};
+    var id = String(sheetId == null ? "" : sheetId).trim();
+    if (!isRealId(id)) return Promise.resolve(null);
+    if (typeof options.ownsOpen === "function" && !options.ownsOpen()) return Promise.resolve(null);
+    var status = window.SheetSaveStatus;
+    if (!status || typeof status.refresh !== "function") return Promise.resolve(null);
+    var inst = options.instance || null;
+    var scope = inst ? String(inst.windowId || "instance") : "global";
+    var generation = inst && inst.openSeq != null ? String(inst.openSeq) : "";
+    var key = scope + "|" + id + "|" + generation;
+    var slot = inst || window;
+    if (slot.__sheetSaveStatusRefreshKey === key) return Promise.resolve(null);
+    if (openStatusRequests[key]) return openStatusRequests[key];
+    slot.__sheetSaveStatusRefreshKey = key;
+    var ctx = options.ctx || inst || null;
+    if (!ctx && options.host) ctx = { body: options.host, inst: inst };
+    var pending;
+    try {
+      pending = status.refresh(id, ctx);
+    } catch (_) {
+      if (slot.__sheetSaveStatusRefreshKey === key) slot.__sheetSaveStatusRefreshKey = null;
+      return Promise.resolve(null);
+    }
+    var request = Promise.resolve(pending).catch(function () {
+      if (slot.__sheetSaveStatusRefreshKey === key) slot.__sheetSaveStatusRefreshKey = null;
+      return null;
+    });
+    openStatusRequests[key] = request;
+    request.then(function () {
+      if (openStatusRequests[key] === request) delete openStatusRequests[key];
+    });
+    return request;
+  }
+
   function tokenHeader() {
     var token = "";
     try {
@@ -259,6 +299,38 @@
       viewport.cols.start >= startCol && viewport.cols.end <= endCol + 1;
   }
 
+  function geometryQuery(grid, options) {
+    if (!window.SheetViewportGeometry ||
+        typeof window.SheetViewportGeometry.queryString !== "function") return "";
+    return window.SheetViewportGeometry.queryString(grid, {
+      viewportWidth: options.viewportWidth,
+      viewportHeight: options.viewportHeight,
+      zoom: options.zoom,
+      scrollX: options.scrollX,
+      scrollY: options.scrollY,
+      host: options.host,
+      hitPoint: options.hitPoint
+    });
+  }
+
+  function consumeViewportGeometry(grid, body, sheetId, index) {
+    if (!window.SheetViewportGeometry) return null;
+    if (!grid || typeof grid !== "object") return null;
+    if (!body || !body.viewport_geometry) {
+      if (typeof window.SheetViewportGeometry.clear === "function") {
+        window.SheetViewportGeometry.clear(grid);
+      }
+      return null;
+    }
+    var scope = typeof grid.currentCacheScope === "function"
+      ? grid.currentCacheScope() : null;
+    return window.SheetViewportGeometry.apply(grid, body.viewport_geometry, {
+      scope: scope,
+      sheetId: sheetId,
+      worksheetIndex: index
+    });
+  }
+
   // Fetch just the first viewport. The caller keeps its whole-workbook read in
   // flight; this shows populated cells as soon as the bounded window answers.
   // A stale open (or a scratch/unsaved id) never paints.
@@ -271,9 +343,11 @@
     var index = options.worksheetIndex == null ? 0 : options.worksheetIndex;
     var viewport = viewportOf(grid, options);
     var range = options.rangeLabel || rangeLabel(viewport);
+    var geometryParams = geometryQuery(grid, options);
     var url = "/api/sheet/" + encodeURIComponent(String(sheetId)) +
       "/window?range=" + encodeURIComponent(range) +
-      "&sheet=" + encodeURIComponent(String(index));
+      "&sheet=" + encodeURIComponent(String(index)) +
+      (geometryParams ? "&" + geometryParams : "");
     var fetcher = typeof fetch === "function" ? fetch : (window.fetch || null);
     if (!fetcher) return Promise.resolve(null);
     return fetcher(url, { method: "GET", headers: tokenHeader(), credentials: "same-origin" })
@@ -292,6 +366,7 @@
           grid.skipFirstRange = true;
           grid.init(host);
         }
+        var geometry = consumeViewportGeometry(grid, body, sheetId, index);
         var metrics = prime(body.cells, grid, {
           worksheetIndex: index,
           reset: true,
@@ -308,6 +383,9 @@
           bytes: metrics.bytes,
           elapsedMs: metrics.elapsedMs,
           source: "window",
+          geometry: geometry
+            ? window.SheetViewportGeometry.summary(geometry)
+            : { applied: false },
           at: typeof Date !== "undefined" && Date.now ? Date.now() : 0
         };
         window.__SHEET_FIRST_PAINT = evidence;
@@ -325,7 +403,8 @@
     rangeLabel: rangeLabel,
     parseA1Range: parseA1Range,
     coversFirstViewport: coversFirstViewport,
-    fetchFirstViewport: fetchFirstViewport
+    fetchFirstViewport: fetchFirstViewport,
+    refreshSaveStatus: refreshSaveStatus
   };
   D.SheetOpenPipeline = api;
   window.SheetOpenPipeline = api;

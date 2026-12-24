@@ -225,8 +225,9 @@
 
   function isDurableSave(body) {
     if (!body || body.success === false || body.ok === false) return false;
+    if (body.fidelity === "not_written") return false;
+    if (body.reason === "text_patch_failed") return false;
     if (body.durable === true || body.server_id || body.serverId) return true;
-    if (body.fidelity === "not_written") return true;
     var target = body.target || body.save_target;
     if (target && (target.path || target.bucket)) return true;
     var writeBack = body.write_back;

@@ -12,7 +12,9 @@
 
     <div class="setting-card sample-intro" id="sample-intro-card">
         <div class="sample-meta">
-            <span class="sample-chip" id="sample-current-locale" data-i18n="sample-current-language">Current language: English</span>
+            <!-- Dynamic value: settings-sample.js fills the language parameter;
+                 a plain data-i18n pass would overwrite it with raw { $language }. -->
+            <span class="sample-chip" id="sample-current-locale"></span>
             <span class="sample-chip sample-personal" data-i18n="sample-personal-workspace">Personal to this workspace</span>
             <span class="sample-badge" data-i18n="sample-badge">Sample</span>
         </div>
@@ -112,6 +114,38 @@
                     <span class="sample-group-name" data-i18n="sample-group-support-name">Support</span>
                     <span class="sample-group-desc" data-i18n="sample-group-support-desc">Two requests with different statuses.</span>
                     <span class="sample-group-reason" data-sample-reason="support" hidden></span>
+                </span>
+            </label>
+            <label class="sample-group-row" data-sample-group-row="work">
+                <input type="checkbox" class="sample-group-toggle" role="switch" data-sample-group="work" id="sample-group-work" />
+                <span class="sample-group-copy">
+                    <span class="sample-group-name" data-i18n="sample-group-work-name">Work</span>
+                    <span class="sample-group-desc" data-i18n="sample-group-work-desc">Approvals, tasks, plans, goals, time clock, learning, lists, HR and projects.</span>
+                    <span class="sample-group-reason" data-sample-reason="work" hidden></span>
+                </span>
+            </label>
+            <label class="sample-group-row" data-sample-group-row="creative">
+                <input type="checkbox" class="sample-group-toggle" role="switch" data-sample-group="creative" id="sample-group-creative" />
+                <span class="sample-group-copy">
+                    <span class="sample-group-name" data-i18n="sample-group-creative-name">Creative</span>
+                    <span class="sample-group-desc" data-i18n="sample-group-creative-desc">Storyboards, audio, canvas and design tools.</span>
+                    <span class="sample-group-reason" data-sample-reason="creative" hidden></span>
+                </span>
+            </label>
+            <label class="sample-group-row" data-sample-group-row="development">
+                <input type="checkbox" class="sample-group-toggle" role="switch" data-sample-group="development" id="sample-group-development" />
+                <span class="sample-group-copy">
+                    <span class="sample-group-name" data-i18n="sample-group-development-name">Development</span>
+                    <span class="sample-group-desc" data-i18n="sample-group-development-desc">Vibe projects, research, memory, editor, database, integrations, plugins, terminal and automations.</span>
+                    <span class="sample-group-reason" data-sample-reason="development" hidden></span>
+                </span>
+            </label>
+            <label class="sample-group-row" data-sample-group-row="operations">
+                <input type="checkbox" class="sample-group-toggle" role="switch" data-sample-group="operations" id="sample-group-operations" />
+                <span class="sample-group-copy">
+                    <span class="sample-group-name" data-i18n="sample-group-operations-name">Operations</span>
+                    <span class="sample-group-desc" data-i18n="sample-group-operations-desc">Events, analytics, monitoring, about, settings, desktop, vault and migration.</span>
+                    <span class="sample-group-reason" data-sample-reason="operations" hidden></span>
                 </span>
             </label>
         </div>

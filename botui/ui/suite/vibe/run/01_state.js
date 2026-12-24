@@ -124,8 +124,7 @@
         state.pollStaleFor = "";
         state.paused = false;
         if (typeof clearVibeAgentStatus === "function") clearVibeAgentStatus(activeProjectId());
-        var card = q("vibeRunCard");
-        if (card) card.classList.remove("visible");
+        clearRunCardDisplay();
         if (typeof renderEventLog === "function") {
             renderEventLog();
         } else {
@@ -138,10 +137,7 @@
             }
         }
         if (typeof renderTodoBoard === "function") renderTodoBoard();
-        var sources = q("vibeSourcesSection");
-        if (sources) sources.style.display = "none";
         setText("vibeRunId", "—");
-        setText("vibeRunOutcome", "");
         var dock = q("vibeRunDockState");
         if (dock) {
             dock.textContent = window.gbT ? window.gbT("vibe-run-state-idle", "IDLE") : "IDLE";
@@ -215,10 +211,22 @@
         reconcileRunVisuals();
     });
 
+    function forgetArchivedRun(runId) {
+        var id = String(runId || "");
+        if (!id) return;
+        Object.keys(projectOutputs).forEach(function (key) {
+            var entry = projectOutputs[key];
+            if (!entry) return;
+            if (entry.archivedRuns && entry.archivedRuns[id]) delete entry.archivedRuns[id];
+            if (String(entry.runId || "") === id) delete projectOutputs[key];
+        });
+    }
+
     window.VibeRunArchive = {
         snapshot: snapshotOutput,
         record: archiveRunRecord,
         restore: restoreOutput,
+        forget: forgetArchivedRun,
         activeProject: activeProjectId
     };
 
@@ -371,6 +379,28 @@
     function setText(id, text) {
         var el = q(id);
         if (el) el.textContent = text;
+    }
+
+    function clearRunCardDisplay() {
+        setText("vibeRunId", "—");
+        setText("vibeRunIntent", "—");
+        setText("vibeRunToolCalls", vibeT("vibe-run-tool-calls-unknown", "tool calls —"));
+        setText("vibeRunOutcome", "");
+        setText("vibeRunState", vibeT("vibe-run-state-idle", "IDLE"));
+        var stateEl = q("vibeRunState");
+        if (stateEl) stateEl.className = "vibe-chip state-pending";
+        setText("vibeRunPhase", "—");
+        setText("vibeRunElapsed", "0s");
+        setText("vibeRunCurrentOperation", "");
+        setText("vibeRunLastResult", "");
+        var fill = q("vibeRunProgress");
+        if (fill) fill.style.width = "0%";
+        var card = q("vibeRunCard");
+        if (card) card.classList.remove("visible");
+        var sources = q("vibeSourcesSection");
+        if (sources) sources.style.display = "none";
+        var log = q("vibeRunnerLogList");
+        if (log && log.dataset) log.dataset.eventsSignature = "";
     }
 
     function chipState(state) {

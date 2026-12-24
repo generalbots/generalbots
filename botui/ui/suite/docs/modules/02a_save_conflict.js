@@ -33,12 +33,26 @@ function docsSeedConflictEntry(entry, docId) {
     }
   }
 }
+// #4685 — a refused HTTP save is surfaced through the shared outcome notice
+// even when the editor also keeps a local draft, so conflict and payload-limit
+// refusals carry the same reason/recovery wording as agent and local paths.
+function docsShowRefusalOutcome(body, status) {
+  if (!window.GBOfficeSaveNotice || typeof window.GBOfficeSaveNotice.show !== "function") return;
+  if (!body || typeof body !== "object") return;
+  var refusal = {};
+  Object.keys(body).forEach(function (key) { refusal[key] = body[key]; });
+  refusal.success = false;
+  if (!refusal.message && !refusal.error) refusal.message = "HTTP " + status;
+  window.GBOfficeSaveNotice.show(refusal, { app: "docs", dedupe: true });
+}
 // Returns `{saved, body, prepared}`. A 409 is a real conditional-write refusal:
 // merge the refused body onto the current revision and retry, never replace it.
 function docsSendSave(docId, entry, localBody, url) {
   var guard = docsConflictGuard();
   var body = localBody;
+  var lastExpectedVersion = entry ? entry.baseVersion : undefined;
   function send(attempt, expectedVersion) {
+    lastExpectedVersion = expectedVersion;
     var payloadBody = {
       id: docId,
       content: body,
@@ -61,6 +75,7 @@ function docsSendSave(docId, entry, localBody, url) {
       if (response.status === 409) {
         return response.json().catch(function () { return null; }).then(function (refusal) {
           if (!guard || attempt >= guard.MAX_RETRIES) {
+            docsShowRefusalOutcome(refusal, 409);
             var conflict = new Error("conflict");
             conflict.conflict = refusal;
             conflict.body = body;
@@ -74,9 +89,17 @@ function docsSendSave(docId, entry, localBody, url) {
         });
       }
       if (!response.ok) {
-        var failure = new Error("http " + response.status);
-        failure.status = response.status;
-        throw failure;
+        return Promise.resolve()
+          .then(function () {
+            return typeof response.json === "function" ? response.json() : null;
+          })
+          .catch(function () { return null; })
+          .then(function (refusal) {
+            docsShowRefusalOutcome(refusal, response.status);
+            var failure = new Error("http " + response.status);
+            failure.status = response.status;
+            throw failure;
+          });
       }
       return response.json();
     });
@@ -88,7 +111,12 @@ function docsSendSave(docId, entry, localBody, url) {
     body = prepared && prepared.body !== undefined ? prepared.body : localBody;
     return send(0, prepared ? prepared.expectedVersion : entry.baseVersion)
       .then(function (saved) {
-        return { saved: saved, body: body, prepared: prepared || {} };
+        // #4685 — a 409 recovery retries on the revision the refusal returned.
+        // Hand that final revision to the guard observer, not the pre-retry
+        // base, or a successful merge looks like an overwritten save.
+        var finalPrepared = prepared || {};
+        finalPrepared.expectedVersion = lastExpectedVersion;
+        return { saved: saved, body: body, prepared: finalPrepared };
       });
   });
 }
@@ -156,6 +184,9 @@ function setSaveFailureStatus(text, options) {
   el.textContent = text;
   el.style.color = SAVE_ERR_COLOR;
   el.removeAttribute("data-conflict");
+  // #4685 — the retry/copy buttons must wrap inside the 360px status bar
+  // instead of being clipped by the single-line receipt style.
+  el.setAttribute("data-failure", "1");
   docsSaveFailureAction(el, docsT("docs-save-retry", "Retry"), o.retry);
   // A copy button without the export helper would be a dead end; the copy
   // action only exists when docs-export-helpers.js is loaded.

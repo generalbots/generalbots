@@ -15,10 +15,12 @@
     var style = document.createElement("style");
     style.id = STYLE_ID;
     style.textContent =
-      ".gb-office-save-actions{display:flex;flex-wrap:wrap;gap:6px;padding-top:2px;}" +
+      ".gb-office-save-actions{display:flex;flex-wrap:wrap;gap:6px;padding-top:2px;" +
+      "min-width:0;max-width:100%;}" +
       ".gb-office-save-action{background:var(--id-surface-solid);color:var(--id-ink);" +
       "border:1px solid var(--id-line);border-radius:var(--id-radius-sm);cursor:pointer;" +
-      "font-size:var(--id-text-xs);padding:3px 8px;}" +
+      "font-size:var(--id-text-xs);padding:3px 8px;max-width:100%;white-space:normal;" +
+      "text-align:left;overflow-wrap:anywhere;}" +
       ".gb-office-save-action:hover{border-color:var(--id-accent);}" +
       ".gb-office-save-action:focus-visible{outline:2px solid var(--id-accent);outline-offset:1px;}";
     var parent = document.head || document.body;

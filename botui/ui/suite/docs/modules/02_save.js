@@ -18,6 +18,7 @@ function setSaveStatus(text, isError) {
     // #4127 — only a conflict warning wraps; every other status keeps the
     // compact single-line receipt of the status bar.
     el.removeAttribute("data-conflict");
+    el.removeAttribute("data-failure");
   }
 }
 
@@ -59,13 +60,21 @@ function docsClearSaveReceipt() {
 // #4127 — a conflict replaces the success receipt and is rendered as a
 // warning that wraps to the full width of the status bar (no ellipsis), so the
 // explanation is readable at 1366x768 and 1024x768.
-function setSaveConflictStatus(text) {
+// #4685 — a conflict never offers a blind Retry; a safe Save a copy action is
+// appended when the caller can preserve the unsaved body.
+function setSaveConflictStatus(text, options) {
   var el = document.getElementById("saveStatus");
   if (!el) return;
+  var o = options || {};
   el.textContent = text;
   el.style.color = SAVE_ERR_COLOR;
   el.setAttribute("data-conflict", "1");
+  el.removeAttribute("data-failure");
   docsClearSaveReceipt();
+  if (typeof o.copy === "function" && typeof docsSaveFailureAction === "function") {
+    el.setAttribute("data-failure", "1");
+    docsSaveFailureAction(el, docsT("docs-save-copy", "Save a copy"), o.copy);
+  }
 }
 
 // Keep the queue across desktop window remounts. A delayed response from an
@@ -386,14 +395,27 @@ function scheduleSave(id, content) {
         // earlier conflict is resolved: its later save is the current result.
         if (guard && typeof guard.settle === "function") guard.settle(docId);
         var mergeStatus = guard ? guard.status(docId) : "";
-        if (active()) setSaveStatus(
-          mergeStatus
-            ? mergeStatus
-            : (degraded
-              ? docsT("office-save-title-degraded", "Saved with a warning")
-              : docsT("docs-all-changes-saved", "All changes saved")),
-          !!mergeStatus || degraded
-        );
+        var pendingConflict = !!(guard && typeof guard.pending === "function" &&
+          guard.pending(docId).length);
+        if (active()) {
+          // #4685 — a merged save whose overlapping blocks still need review
+          // is not a clean success; clear the receipt instead of painting Saved.
+          if (pendingConflict) {
+            setSaveConflictStatus(
+              mergeStatus || docsT("docs-save-conflict",
+                "Conflict — both versions kept; review the document")
+            );
+          } else {
+            setSaveStatus(
+              mergeStatus
+                ? mergeStatus
+                : (degraded
+                  ? docsT("office-save-title-degraded", "Saved with a warning")
+                  : docsT("docs-all-changes-saved", "All changes saved")),
+              !!mergeStatus || degraded
+            );
+          }
+        }
         if (typeof window.gbPerfSignal === "function") window.gbPerfSignal("docs", "save");
         if (window.GBCollabActivity) {
           window.GBCollabActivity.record({
@@ -455,12 +477,20 @@ function scheduleSave(id, content) {
         if (kept) {
           var guardNow = typeof docsConflictGuard === "function" ? docsConflictGuard() : null;
           var conflictStatus = err && err.conflict && guardNow ? guardNow.status(docId) : "";
+          var draftCopy = function () { docsSaveRecoverableCopy(failedBody, entry.title); };
           if (conflictStatus) {
-            setSaveConflictStatus(conflictStatus);
+            setSaveConflictStatus(conflictStatus, { copy: draftCopy });
           } else {
-            setSaveStatus(
+            // #4685 — a kept draft still offers explicit recovery: Save a copy
+            // always, and Retry only for a non-conflict failure (never a blind
+            // retry against a changed revision).
+            var draftRecovery = { copy: draftCopy };
+            if (!(err && err.conflict)) {
+              draftRecovery.retry = function () { scheduleSave(docId, failedBody, entry.title); };
+            }
+            docsSaveFailureStatus(
               docsT("docs-save-draft-kept", "Save failed — draft kept locally"),
-              true
+              draftRecovery
             );
           }
           docsShowDraftBanner(

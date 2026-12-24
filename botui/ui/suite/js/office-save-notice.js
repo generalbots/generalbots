@@ -26,11 +26,9 @@
   var STYLE_ID = "gb-office-save-style";
   var MAX_LISTED_WARNINGS = 4;
   var styleInjected = false;
-
   function outcome() {
     return window.GBOfficeOutcome;
   }
-
   function t(key, fallback, params) {
     var text = fallback || key;
     if (typeof window.gbT === "function") {
@@ -42,7 +40,6 @@
     }
     return String(text);
   }
-
   function ensureStyle() {
     if (styleInjected) return;
     styleInjected = true;
@@ -50,29 +47,30 @@
     var style = document.createElement("style");
     style.id = STYLE_ID;
     style.textContent =
-      ".gb-office-save{display:flex;flex-direction:column;gap:2px;padding:6px 12px;" +
+      ".gb-office-save{display:flex;flex-direction:column;gap:2px;padding:6px 12px;min-width:0;" +
+      "max-width:100%;box-sizing:border-box;overflow-wrap:anywhere;" +
       "border-top:1px solid var(--id-line);background:var(--id-paper);color:var(--id-ink);" +
       "font-size:var(--id-text-xs);line-height:1.45;}" +
       ".gb-office-save[hidden]{display:none;}" +
       ".gb-office-save.is-warn{border-left:3px solid var(--id-warn);background:var(--id-warn-soft);}" +
       ".gb-office-save.is-error{border-left:3px solid var(--id-danger);background:var(--id-danger-soft);}" +
       ".gb-office-save.is-ok{border-left:3px solid var(--id-success);}" +
-      ".gb-office-save-head{display:flex;align-items:center;justify-content:space-between;gap:8px;}" +
-      ".gb-office-save-head strong{font-weight:600;}" +
+      ".gb-office-save-head{display:flex;align-items:center;justify-content:space-between;gap:8px;min-width:0;}" +
+      ".gb-office-save-head strong{font-weight:600;min-width:0;overflow-wrap:anywhere;}" +
       ".gb-office-save-dismiss{background:none;border:0;color:var(--id-muted);cursor:pointer;" +
-      "font-size:var(--id-text-sm);line-height:1;padding:2px 6px;border-radius:var(--id-radius-sm);}" +
+      "font-size:var(--id-text-sm);line-height:1;padding:2px 6px;border-radius:var(--id-radius-sm);flex:0 0 auto;}" +
       ".gb-office-save-dismiss:hover{color:var(--id-ink);}" +
-      ".gb-office-save-line{color:var(--id-muted);}" +
+      ".gb-office-save-dismiss:focus-visible{outline:2px solid var(--id-accent);outline-offset:1px;}" +
+      ".gb-office-save-body{display:flex;flex-direction:column;gap:2px;min-width:0;}" +
+      ".gb-office-save-line{color:var(--id-muted);min-width:0;overflow-wrap:anywhere;}" +
       ".gb-office-save-line.is-warn{color:var(--id-warn-text);}" +
       ".gb-office-save-line.is-error{color:var(--id-danger-text);}";
     var parent = document.head || document.body;
     if (parent) parent.appendChild(style);
   }
-
   function clearChildren(node) {
     while (node.firstChild) node.removeChild(node.firstChild);
   }
-
   function addLine(container, text, className) {
     if (!text) return;
     var line = document.createElement("div");
@@ -80,7 +78,6 @@
     line.textContent = text;
     container.appendChild(line);
   }
-
   function titleFor(state) {
     if (!state.ok) return t("office-save-title-failed", "Save failed");
     var degraded = outcome().isDegraded(state);
@@ -93,7 +90,6 @@
       ? t("office-save-title-degraded", "Saved with a warning")
       : t("office-save-title-saved", "Saved");
   }
-
   function targetLine(state) {
     if (state.kind === "export") {
       return state.filename
@@ -118,7 +114,6 @@
     }
     return null;
   }
-
   function fidelityLine(state) {
     if (!state.fidelity) return null;
     var entry = outcome().FIDELITY_KEYS[state.fidelity];
@@ -127,7 +122,6 @@
     }
     return t(entry[0], entry[1]);
   }
-
   /* #3718 — every durable export carries the source classification. A
    * thumbnail-only downgrade is shown honestly: the label is present, the
    * watermark is not, and the notice says which control is missing. */
@@ -139,7 +133,6 @@
       ? t("office-save-classification-downgrade", "Classification: {label} — the watermark was not applied to this export.", { label: label })
       : t("office-save-classification-export", "Classification: {label}", { label: label });
   }
-
   /* #3301 — name the object the server deliberately did not write. */
   function untouchedLine(state) {
     if (!state.untouched) return null;
@@ -147,7 +140,6 @@
     if (!path) return null;
     return t("office-save-target-untouched", "The opened file was left untouched: {path}", { path: path });
   }
-
   function patchWarningText(warning) {
     var entry = outcome().PATCH_WARNING_KEYS[warning.code];
     if (!entry) {
@@ -155,7 +147,6 @@
     }
     return t(entry[0], entry[1], warning.params);
   }
-
   function reasonLine(state) {
     if (!state.reason) return null;
     var entry = outcome().REASON_KEYS[state.reason];
@@ -173,7 +164,13 @@
       : t("office-save-warning-unknown", "Warning: {code}", { code: state.reason });
     return t("office-save-reason", "Why: {reason}", { reason: text });
   }
-
+  function nextStepLine(state) {
+    if (!state.reason) return null;
+    var map = outcome().NEXT_STEP_KEYS || {};
+    var step = map[state.reason];
+    if (!step) return null;
+    return t("office-save-next-step", "Next step: {step}", { step: t(step[0], step[1]) });
+  }
   function warningLine(state) {
     if (!state.ok) return null;
     // #3301/#3272 — the editor content was saved and the Drive file was not.
@@ -188,14 +185,12 @@
     }
     return null;
   }
-
   /* #4137 — the desktop shell loads Docs, Sheet and Slides into one document.
    * The window is the routing key: `window-body-<app>` when the id is stable,
    * otherwise the last surface marked with the app identity. */
   function safeAppId(app) {
     return app && /^[a-z0-9_-]+$/i.test(String(app)) ? String(app) : null;
   }
-
   function windowRoot(app, hint) {
     if (hint && hint.nodeType === 1) return hint;
     var id = safeAppId(app);
@@ -211,12 +206,10 @@
     }
     return null;
   }
-
   function desktopShell() {
     if (typeof window.WindowManager === "object" && window.WindowManager) return true;
     return typeof document.getElementById === "function" && !!document.getElementById("desktop-content");
   }
-
   /* #4137 — find the host without creating one. Returns null when the app's
    * window is gone (a delayed response must not land in another window). */
   function findHost(opts) {
@@ -302,16 +295,21 @@
     if (!state.ok) {
       // #4140 — a Slides save without an object identity is not a save; the
       // receipt must say so, never repeat a legacy "saved successfully" text.
+      var typedSheet = (state.app === "sheet" || state.writeBackCode)
+        && state.reason && outcome().REASON_KEYS[state.reason];
       var failureText = state.reason === "not_persisted"
         ? t(
           "slides-save-not-persisted",
           "Not saved — this presentation has no server copy yet. Your edits are kept; try again."
         )
-        : (state.message || t("office-save-no-report", "The server did not report a save outcome."));
+        : (typedSheet
+          ? t("office-save-failure-keeps-edits", "The Drive file was not updated; your edits remain in the working model.")
+          : (state.message || t("office-save-no-report", "The server did not report a save outcome.")));
       addLine(body, failureText, "is-error");
       if (state.reason !== "not_persisted") {
         addLine(body, reasonLine(state), "is-error");
       }
+      addLine(body, nextStepLine(state), "is-error");
       host.hidden = false;
       return state;
     }

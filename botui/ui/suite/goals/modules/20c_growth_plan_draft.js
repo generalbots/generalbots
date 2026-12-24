@@ -134,6 +134,7 @@
     }
     G.currentReadOnly = null;
     G.currentDraft = draft;
+    G.initiativePreview = draft.initiative_preview || null;
     G.saveSelection({
       view: "growth-plan",
       plan_id: draft.draft_id || "",
@@ -246,7 +247,9 @@
       html += objectivesHtml(visibleObjectives);
       html += contributionsHtml(visibleContributions);
     }
-    html += initiativesHtml(draft.initiatives || [], visibleObjectives);
+    html += typeof G.initiativesSectionHtml === "function"
+      ? G.initiativesSectionHtml(draft, visibleObjectives)
+      : initiativesHtml(draft.initiatives || [], visibleObjectives);
     html += workItemsHtml(draft.work_items || []);
     html += '<div class="growth-plan-refine">' +
       '<label for="growth-plan-refine-input">' +

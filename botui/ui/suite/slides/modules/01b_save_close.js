@@ -30,6 +30,7 @@
   if (state.conflict === undefined) state.conflict = null;
   if (typeof state.notPersisted !== "boolean") state.notPersisted = false;
   if (state.lastSaveBody === undefined) state.lastSaveBody = null;
+  if (state.revision === undefined) state.revision = null;
   var persistEpoch = 0;
 
   function t(key, fallback) {
@@ -79,13 +80,15 @@
 
   /* #4140 — a save is durable only when the server names the object it wrote.
    * A `success: true` model-only receipt without a target used to be rendered
-   * as "Saved" while the deck stayed local; it is a refusal here. `not_written`
-   * still means the deck model was stored (the Drive copy failed), so it is
-   * durable for closing and the shared notice carries the degraded warning. */
+   * as "Saved" while the deck stayed local; it is a refusal here. #4700:
+   * `not_written` means the deck JSON was stored but the PowerPoint write-back
+   * failed; it is not durable for closing or export, so the editor stays open
+   * with the retry/conflict path instead of clearing dirtiness. */
   function isDurableSave(body) {
     if (!body || body.success === false || body.ok === false) return false;
+    if (body.fidelity === "not_written") return false;
+    if (body.reason === "text_patch_failed") return false;
     if (body.durable === true || body.server_id || body.serverId) return true;
-    if (body.fidelity === "not_written") return true;
     var target = body.target || body.save_target;
     if (target && (target.path || target.bucket)) return true;
     var writeBack = body.write_back;
@@ -116,6 +119,55 @@
     } catch {
       return null;
     }
+  }
+
+  // #4700 — the deck revision used by exports is the server's numeric
+  // `updated_at` epoch millisecond: save responses publish it as
+  // `model_revision`, and load responses carry the timestamp directly.
+  function normalizeRevision(value) {
+    var number = NaN;
+    if (typeof value === "number") number = value;
+    else if (typeof value === "string" && /^\d+$/.test(value.trim())) {
+      number = Number(value.trim());
+    }
+    if (!isFinite(number) || number < 0) return null;
+    return Math.floor(number);
+  }
+
+  function timestampRevision(value) {
+    var numeric = normalizeRevision(value);
+    if (numeric !== null) return numeric;
+    if (typeof value !== "string" || !value.trim()) return null;
+    var millis = Date.parse(value);
+    if (!isFinite(millis) || millis < 0) return null;
+    return Math.floor(millis);
+  }
+
+  function revisionOf(value) {
+    if (value && typeof value === "object") {
+      var direct = normalizeRevision(value.model_revision);
+      if (direct !== null) return direct;
+      if (value.updated_at !== undefined) return timestampRevision(value.updated_at);
+      return null;
+    }
+    if (typeof value === "string") return timestampRevision(value);
+    return normalizeRevision(value);
+  }
+
+  function currentRevision() {
+    var meta = deckMeta();
+    var fromMeta = normalizeRevision(meta && meta.revision);
+    if (fromMeta !== null) return fromMeta;
+    return normalizeRevision(state.revision);
+  }
+
+  function rememberRevision(value) {
+    var revision = revisionOf(value);
+    if (revision === null) return null;
+    state.revision = revision;
+    var meta = deckMeta();
+    if (meta) meta.revision = revision;
+    return revision;
   }
 
   /* #4201 — source-version conflicts must offer a choice instead of looking
@@ -442,6 +494,8 @@
 
   function noteDurableSave(body) {
     state.lastSaveBody = body;
+    if (!isDurableSave(body)) return;
+    rememberRevision(body);
     state.notPersisted = false;
     var meta = deckMeta();
     if (meta) {
@@ -475,28 +529,42 @@
           error.notPersisted = true;
           throw error;
         }
+        if (epoch !== undefined && epoch !== persistEpoch) {
+          var stale = new Error("presentation changed");
+          stale.stale = true;
+          throw stale;
+        }
         var conflict = conflictFromBody(body);
         if (conflict) {
-          noteDurableSave(body);
-          state.titleDirty = false;
-          state.notPersisted = false;
+          state.lastSaveBody = body;
           showConflict(conflict, {
             origin: "save",
             deckId: (body && body.id) || deckId(),
             body: body
           });
-          return body;
+          if (isDurableSave(body)) {
+            noteDurableSave(body);
+            state.titleDirty = false;
+            state.notPersisted = false;
+            return body;
+          }
+          // #4700 — a source-version conflict is not a durable save: keep the
+          // pending edits dirty and never let close/export treat it as saved.
+          state.titleDirty = true;
+          state.notPersisted = true;
+          var conflictError = new Error(
+            (body && (body.message || body.error)) || "presentation changed on Drive");
+          conflictError.status = response.status;
+          conflictError.body = body || {};
+          conflictError.code = body && body.code;
+          conflictError.notPersisted = true;
+          throw conflictError;
         }
         if (!isDurableSave(body)) {
           var refused = new Error("presentation not persisted");
           refused.notPersisted = true;
           refused.body = body || {};
           throw refused;
-        }
-        if (epoch !== undefined && epoch !== persistEpoch) {
-          var stale = new Error("presentation changed");
-          stale.stale = true;
-          throw stale;
         }
         noteDurableSave(body);
         state.titleDirty = false;
@@ -517,6 +585,14 @@
     state.lastSaveBody = null;
     state.lastError = null;
     state.failures = 0;
+    state.revision = null;
+    var meta = deckMeta();
+    if (meta) meta.revision = null;
+  }
+
+  function markEdited() {
+    persistEpoch += 1;
+    state.titleDirty = true;
   }
 
   async function ensurePersisted(options) {
@@ -536,7 +612,8 @@
       return {
         ok: true,
         id: id,
-        target: targetFromBody(state.lastSaveBody) || (meta && meta.saveTarget) || null
+        target: targetFromBody(state.lastSaveBody) || (meta && meta.saveTarget) || null,
+        revision: currentRevision()
       };
     }
     if (persistInFlight) return persistInFlight;
@@ -582,17 +659,24 @@
         }
         var savedId = (body && body.id) || id;
         var target = targetFromBody(body);
+        var revision = rememberRevision(body);
         var current = deckMeta();
         if (current) {
           current.id = savedId;
           current.persisted = true;
           if (target) current.saveTarget = target;
+          if (revision !== null) current.revision = revision;
           if (typeof pointDeckAt === "function") pointDeckAt(savedId);
           if (typeof window.gbSlidesUpdateDeckHeader === "function") {
             window.gbSlidesUpdateDeckHeader();
           }
         }
-        return { ok: true, id: savedId, target: target };
+        return {
+          ok: true,
+          id: savedId,
+          target: target,
+          revision: revision !== null ? revision : currentRevision()
+        };
       } catch (error) {
         if (error && error.stale) {
           return { ok: false, cancelled: true, reason: "stale" };
@@ -851,7 +935,13 @@
       } catch (error) {
         return Promise.reject(error);
       }
-      return isDeckWrite(input, init) ? track(promise, requestUrl(input)) : promise;
+      var url = requestUrl(input);
+      var deckWrite = isDeckWrite(input, init);
+      // A deck mutation starts a newer edit epoch: an older in-flight save
+      // response must not clear dirtiness or close the deck (#4700). Save
+      // requests themselves are epoch-checked by persistDeck.
+      if (deckWrite && !isSaveRequest(url)) persistEpoch += 1;
+      return deckWrite ? track(promise, url) : promise;
     };
   }
 
@@ -880,6 +970,7 @@
       if (!isDeckWrite(htmxPath(detail), { method: htmxMethod(detail) })) return;
       // htmx already owns the title write; do not duplicate it on close.
       if (htmxPath(detail) === "/api/slides/save") state.titleDirty = false;
+      else persistEpoch += 1;
       state.pending += 1;
       var resolve;
       var done = new Promise(function (fulfil) { resolve = fulfil; });
@@ -896,8 +987,20 @@
         var body = bodyFromXhr(detail.xhr);
         var conflict = conflictFromBody(body);
         if (conflict) {
-          noteDurableSave(body);
-          clearSaveStatus();
+          state.lastSaveBody = body;
+          if (isDurableSave(body)) {
+            noteDurableSave(body);
+            state.titleDirty = false;
+            state.notPersisted = false;
+            clearSaveStatus();
+          } else {
+            state.titleDirty = true;
+            state.lastError = {
+              status: (detail.xhr && detail.xhr.status) || 0,
+              body: body || {}
+            };
+            markSaveRefused(body);
+          }
           showConflict(conflict, { origin: "save", deckId: deckId(), body: body });
         } else if (detail.successful === false || !isDurableSave(body)) {
           // #4140 — a 4xx/5xx or a success receipt without an object identity
@@ -956,8 +1059,13 @@
       return response.json().catch(function () { return null; }).then(function (body) {
         var conflict = conflictFromBody(body);
         if (conflict) {
-          noteDurableSave(body);
-          state.lastError = null;
+          if (isDurableSave(body)) {
+            noteDurableSave(body);
+            state.lastError = null;
+          } else {
+            state.titleDirty = true;
+            state.lastError = { status: response.status, body: body || {} };
+          }
           showConflict(conflict, { origin: "save", deckId: id, body: body });
           return response;
         }
@@ -1082,7 +1190,7 @@
     var input = titleInput();
     if (input && typeof input.addEventListener === "function" && !input.__gbSlidesCloseBound) {
       input.__gbSlidesCloseBound = true;
-      input.addEventListener("input", function () { state.titleDirty = true; });
+      input.addEventListener("input", function () { markEdited(); });
     }
     installFetchTracker();
     installHtmxTracker();
@@ -1101,12 +1209,15 @@
     saveTarget: function () {
       return targetFromBody(state.lastSaveBody) || (deckMeta() && deckMeta().saveTarget) || null;
     },
+    revision: currentRevision,
+    revisionOf: revisionOf,
+    rememberRevision: rememberRevision,
     pending: function () { return state.pending; },
     notPersisted: function () { return state.notPersisted; },
     hasUnsaved: function () {
       return state.failures > 0 || state.titleDirty || state.pending > 0 || state.notPersisted;
     },
-    markDirty: function () { state.titleDirty = true; }
+    markDirty: function () { markEdited(); }
   };
   // Existing deck writers can opt into the queue without changing their fetch
   // call sites; the wrapper above already tracks them.

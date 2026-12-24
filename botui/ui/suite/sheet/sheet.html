@@ -19,7 +19,7 @@
 <link rel="stylesheet" href="/suite/sheet/css/15_connect.css" />
 <link rel="stylesheet" href="/suite/sheet/css/16_functions.css" />
 <link rel="stylesheet" href="/suite/sheet/css/17_conflict.css" />
-<link rel="stylesheet" href="/suite/sheet/css/18_recalc_warning.css" />
+<link rel="stylesheet" href="/suite/sheet/css/18_recalc_warning.css" /><link rel="stylesheet" href="/suite/sheet/css/18b_save_status.css" />
 <link rel="stylesheet" href="/suite/sheet/css/19_panel_inspector.css" />
 <link rel="stylesheet" href="/suite/sheet/css/20_ai_panel.css" /><link rel="stylesheet" href="/suite/sheet/css/21_pivot.css" /><link rel="stylesheet" href="/suite/sheet/css/21a_pivot_result.css" />
 <link rel="stylesheet" href="/suite/css/toolbar-overflow.css" />
@@ -146,6 +146,7 @@
             </div>
             <div class="toolbar-right">
                 <div class="collaborators" id="collaborators" data-max-avatars="6"></div>
+                <button class="btn-icon" id="followBtn" type="button" title="" aria-label="Collaborators and follow" data-i18n-title="collab-follow-title" data-i18n-aria-label="collab-follow-title" onclick="event.stopPropagation(); window.GBCollabFollow && window.GBCollabFollow.toggle(this, function(){ return window.SheetPresence; })"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9.5" cy="7" r="3.5"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg></button>
                 <button class="btn-icon" id="shareBtn" data-gb-command="sheet.share" data-i18n-aria-label="command-share" hx-post="/suite/sheet/modals/share" hx-vals='js:window.gbSheetShareValues()' hx-target="#sheet-modal-container" hx-swap="innerHTML" data-i18n-title="command-share">
                     <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="18" cy="5" r="3"></circle><circle cx="6" cy="12" r="3"></circle><circle cx="18" cy="19" r="3"></circle><line x1="8.59" y1="13.51" x2="15.42" y2="17.49"></line><line x1="15.41" y1="6.51" x2="8.59" y2="10.49"></line></svg>
                 </button>
@@ -274,7 +275,6 @@
     <div class="modal-host" id="sheet-modal-container"></div>
     <input type="file" id="sheetImportInput" accept=".xlsx,.xls,.ods" style="display:none" onchange="GBSheetImportFile(this)" />
 </div>
-
 <div class="gb-state gb-state-loading"><span class="gb-state-msg" data-i18n="xrm-loading">Loading…</span></div>
 <div class="gb-state gb-state-error"><span class="gb-state-msg" data-i18n="app-service-unavailable">Service unavailable</span></div>
 <script src="/suite/js/standalone-security-bootstrap.js"></script>
@@ -290,8 +290,11 @@
 <script src="/suite/js/collab-socket.js"></script>
 <script src="/suite/js/collab-audience.js"></script>
 <script src="/suite/js/collab.js"></script>
+<script src="/suite/js/collab-a11y.js"></script>
+<script src="/suite/js/collab-follow.js"></script>
 <script src="/suite/js/collab-undo.js"></script>
 <script src="/suite/js/collab-anchors.js"></script>
+<script src="/suite/js/collab-undo-recovery.js?v=1"></script>
 <script src="/suite/js/collab-undo-preview.js"></script>
 <script src="/suite/js/collab-comments/01_helpers.js"></script>
 <script src="/suite/js/gb-color-picker.js"></script>
@@ -358,12 +361,7 @@
 <script src="/suite/js/office-task-dialog-fields.js?v=1"></script>
 <script src="/suite/js/office-task-dialog.js?v=1"></script>
 <script src="/suite/sheet/js/constants/05_sheet_api.js?v=2"></script>
-<script src="/suite/sheet/js/constants/05a_recalc_warning.js"></script>
-<script src="/suite/sheet/js/constants/05b_open_pipeline.js"></script>
-<script src="/suite/sheet/js/modules-sheet-advanced/46_window_cache.js"></script>
-<script src="/suite/sheet/js/constants/06a_offline_replay.js"></script>
-<script src="/suite/sheet/js/constants/06_boot.js"></script>
-
+<script src="/suite/sheet/js/constants/05a_recalc_warning.js"></script><script src="/suite/sheet/js/constants/05a1_save_status_model.js"></script><script src="/suite/sheet/js/constants/05a2_save_status.js"></script><script src="/suite/sheet/js/constants/05a3_viewport_geometry.js"></script><script src="/suite/sheet/js/constants/05b_open_pipeline.js"></script><script src="/suite/sheet/js/modules-sheet-advanced/46_window_cache.js"></script><script src="/suite/sheet/js/constants/06a_offline_replay.js"></script><script src="/suite/sheet/js/constants/06_boot.js"></script>
 <script src="/suite/js/toolbar-command.js"></script>
 <script src="/suite/js/toolbar-overflow.js"></script>
 <script src="/suite/sheet/sheet-inline/04_toolbar_overflow.js"></script>
@@ -450,4 +448,3 @@
 <script src="/suite/sheet/js/modules-sheet-advanced/84_functions_boot.js"></script>
 <script src="/suite/sheet/sheet-inline/05_mobile.js"></script>
 <script src="/suite/sheet/js/modules-sheet-advanced/90_validation_manager.js"></script>
-

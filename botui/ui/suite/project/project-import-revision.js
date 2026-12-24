@@ -53,6 +53,27 @@
             typeof projectIsLoaded === "function" && projectIsLoaded();
     }
 
+    function projectBaseRevision() {
+        if (typeof currentProjectData === "undefined" || !currentProjectData ||
+            currentProjectData.revision == null) return null;
+        var value = Number(currentProjectData.revision);
+        return isFinite(value) ? value : null;
+    }
+
+    function revisionErrorMessage(result, status) {
+        var data = result || {};
+        if (data.code === "revision_conflict" && typeof projectConflictMessage === "function") {
+            return projectConflictMessage(data);
+        }
+        if (data.code === "stale_preview") {
+            return t("project-import-preview-stale", "The preview is stale. Preview the revision again before applying.");
+        }
+        if (data.code === "approval_token_required") {
+            return t("project-import-approval-required", "Preview the revision again to get a fresh approval before applying.");
+        }
+        return data.error || data.message || ("HTTP " + status);
+    }
+
     function offerMode(file, input, runNewImport) {
         var host = modalHost();
         if (!host) { runNewImport(); return; }
@@ -98,12 +119,29 @@
         closeModal();
     }
 
+    function failPreview(message) {
+        var sourceFile = state && state.file;
+        var sourceInput = state && state.input;
+        var detail = String(message || "");
+        var mppSource = typeof projectImportIsNativeMpp === "function" && projectImportIsNativeMpp(sourceFile);
+        var mppVersion = typeof projectImportMppVersion === "function" ? projectImportMppVersion(detail) : "";
+        var mppRefusal = mppSource && (!!mppVersion || /password protected|mpp_unsupported/i.test(detail));
+        if (mppRefusal && typeof showUnsupportedMppImportNotice === "function") {
+            closeModal();
+            if (sourceInput) sourceInput.value = "";
+            showUnsupportedMppImportNotice(message);
+            return;
+        }
+        renderMessage(t("project-import-preview-failed", "Could not compare the schedule: {error}", { error: message }));
+    }
+
     async function loadPreview(file, input, mode) {
         if (!state) state = { file: file, input: input, runNewImport: null, preview: null, busy: false };
         state.mode = mode === "compare" ? "compare" : "new";
         state.file = file;
         state.input = input;
         state.preview = null;
+        var requestState = state;
         var host = modalHost();
         if (host) {
             host.innerHTML =
@@ -122,9 +160,8 @@
         form.append("file", file);
         if (state.mode === "compare" && typeof currentProjectId !== "undefined" && currentProjectId) {
             form.append("project_id", currentProjectId);
-            if (typeof currentProjectData !== "undefined" && currentProjectData && currentProjectData.revision != null) {
-                form.append("base_revision", String(currentProjectData.revision));
-            }
+            var previewBase = projectBaseRevision();
+            if (previewBase != null) form.append("base_revision", String(previewBase));
         }
         try {
             var resp = await fetch("/api/projects/import/preview", {
@@ -133,26 +170,16 @@
                 body: form
             });
             var detail = await resp.json().catch(function () { return {}; });
-            if (!state) return;
-            if (!resp.ok) throw new Error(detail.error || ("HTTP " + resp.status));
+            if (state !== requestState) return;
+            if (!resp.ok) {
+                failPreview(revisionErrorMessage(detail, resp.status));
+                return;
+            }
             state.preview = detail;
             renderPreview();
         } catch (error) {
-            if (!state) return;
-            var message = error && error.message ? error.message : String(error);
-            var sourceFile = state.file;
-            var sourceInput = state.input;
-            var mppRefusal = (typeof projectImportIsNativeMpp === "function" && projectImportIsNativeMpp(sourceFile)) ||
-                (typeof projectImportLooksUnsupportedMpp === "function" && projectImportLooksUnsupportedMpp(message));
-            if (mppRefusal && typeof showUnsupportedMppImportNotice === "function") {
-                closeModal();
-                if (sourceInput) sourceInput.value = "";
-                showUnsupportedMppImportNotice(message);
-                return;
-            }
-            renderMessage(t("project-import-preview-failed", "Could not compare the schedule: {error}", {
-                error: message
-            }));
+            if (state !== requestState) return;
+            failPreview(error && error.message ? error.message : String(error));
         }
     }
 
@@ -179,35 +206,6 @@
             start: start || "—",
             finish: finish || "—"
         });
-    }
-
-    function countsText(preview) {
-        return t("project-import-preview-counts",
-            "{tasks} tasks · {resources} resources · {assignments} assignments · {calendars} calendars", {
-                tasks: preview.task_count || 0,
-                resources: preview.resource_count || 0,
-                assignments: preview.assignment_count || 0,
-                calendars: preview.calendar_count || 0
-            });
-    }
-
-    function rowDetails(row) {
-        var details = [];
-        if (row.parent_source_uid != null || row.outline_level != null) {
-            details.push(t("project-import-preview-hierarchy-detail",
-                "Parent UID {parent} · outline {level}", {
-                    parent: row.parent_source_uid == null ? "—" : String(row.parent_source_uid),
-                    level: row.outline_level == null ? "—" : String(row.outline_level)
-                }));
-        }
-        if (row.start_date || row.finish_date) {
-            details.push((row.start_date || "—") + " → " + (row.finish_date || "—"));
-        }
-        if (row.is_milestone) details.push(t("project-import-preview-milestone-detail", "Milestone"));
-        if (row.changed_fields && row.changed_fields.length) details.push(row.changed_fields.join(", "));
-        if (row.dependency_effects && row.dependency_effects.length) details.push(row.dependency_effects.join("; "));
-        if (row.milestone_effect) details.push(row.milestone_effect);
-        return details;
     }
 
     function renderPreview() {
@@ -243,7 +241,12 @@
         }
         var dates = projectDatesText(preview);
         if (dates) html += '<p class="project-import-preview-dates">' + esc(dates) + '</p>';
-        html += '<p class="project-import-preview-counts">' + esc(countsText(preview)) + '</p>';
+        var meta = window.ProjectImportPreviewMeta;
+        var countsText = meta && typeof meta.countsText === "function" ? meta.countsText(preview, t) : "";
+        html += '<p class="project-import-preview-counts">' + esc(countsText) + '</p>';
+        if (meta && typeof meta.render === "function") {
+            html += meta.render(preview, esc, t);
+        }
         if (!isNew) {
             html += '<p class="project-import-lineage project-import-lineage-' + esc(preview.lineage_status || "uncertain") + '">' +
                 esc(t(lineageKey, lineageFallback)) + '</p>' +
@@ -272,7 +275,7 @@
             '</tr></thead><tbody>';
         (preview.rows || []).forEach(function (row) {
             var kindKey = "project-import-change-" + (row.kind || "unchanged");
-            var details = rowDetails(row);
+            var details = (meta && typeof meta.rowDetails === "function") ? meta.rowDetails(row, t) : [];
             html += '<tr data-change-kind="' + esc(row.kind) + '">' +
                 '<td>' + esc(row.entity) + '</td>' +
                 '<td>' + esc(row.source_uid == null ? "—" : row.source_uid) + '</td>' +
@@ -307,6 +310,12 @@
         } else if (preview.lineage_status === "mismatch") {
             html += '<div class="form-actions"><button type="button" class="btn-secondary" id="project-import-revision-new">' +
                 esc(t("project-import-as-new", "Import as new")) + '</button>' +
+                '<button type="button" class="btn-cancel" id="project-import-revision-cancel">' +
+                esc(t("action-cancel", "Cancel")) + '</button></div>';
+        } else if ((preview.blocking_issues && preview.blocking_issues.length) ||
+            (preview.unresolved_references && preview.unresolved_references.length)) {
+            html += '<div class="form-actions"><button type="button" class="btn-primary" id="project-import-revision-apply" disabled>' +
+                esc(t("project-import-apply-revision", "Apply revision")) + '</button>' +
                 '<button type="button" class="btn-cancel" id="project-import-revision-cancel">' +
                 esc(t("action-cancel", "Cancel")) + '</button></div>';
         } else {
@@ -372,10 +381,16 @@
         var form = new FormData();
         form.append("file", state.file);
         form.append("project_id", typeof currentProjectId !== "undefined" ? String(currentProjectId) : "");
-        if (typeof currentProjectData !== "undefined" && currentProjectData && currentProjectData.revision != null) {
-            form.append("base_revision", String(currentProjectData.revision));
+        var applyBase = state.preview && state.preview.base_revision != null
+            ? Number(state.preview.base_revision)
+            : projectBaseRevision();
+        if (applyBase != null && isFinite(applyBase)) {
+            form.append("base_revision", String(applyBase));
         }
         form.append("decisions", JSON.stringify(collected.decisions));
+        if (state.preview && state.preview.approval_token) {
+            form.append("approval_token", state.preview.approval_token);
+        }
         try {
             var resp = await fetch("/api/projects/import/compare", {
                 method: "POST",
@@ -383,7 +398,7 @@
                 body: form
             });
             var result = await resp.json().catch(function () { return {}; });
-            if (!resp.ok) throw new Error(result.error || ("HTTP " + resp.status));
+            if (!resp.ok) throw new Error(revisionErrorMessage(result, resp.status));
             var projectId = result.project && result.project.id ? result.project.id : currentProjectId;
             var savedInput = state && state.input;
             closeModal();
@@ -395,15 +410,27 @@
                 loadProjectData(projectId);
             }
             if (typeof showProjectImportNotice === "function") {
+                var actions = [];
+                if (result.rollback_id) {
+                    actions.push({
+                        label: t("project-import-restore-action", "Restore prior revision"),
+                        action: "restore",
+                        onClick: function () {
+                            if (window.ProjectImportRevisionRestore && typeof window.ProjectImportRevisionRestore.restore === "function") {
+                                window.ProjectImportRevisionRestore.restore(projectId, result.rollback_id, result.revision);
+                            }
+                        }
+                    });
+                }
                 showProjectImportNotice(
                     t("project-import-applied", "Revision {revision} applied as one durable change.", { revision: result.revision || "" }),
-                    [], "success"
+                    actions, "success"
                 );
             }
         } catch (error) {
             if (errorNode) errorNode.textContent = error && error.message ? error.message : String(error);
             if (button) button.disabled = false;
-            state.busy = false;
+            if (state) state.busy = false;
         }
     }
 

@@ -82,7 +82,9 @@
     var cellEl = this.bodyInner.querySelector('[data-row="' + row + '"][data-col="' + col + '"]');
     if (cellEl) cellEl.focus({preventScroll: true});
     if (window.GBCollab && window.GBCollab.isConnected && window.GBCollab.isConnected()) {
-      window.GBCollab.sendCursor(row, col);
+      var wsIndex = (this.instance && typeof this.instance.worksheetIndex === "number")
+        ? this.instance.worksheetIndex : (D.WORKSHEET_INDEX || 0);
+      window.GBCollab.send("cursor", { row: row, col: col, worksheet_index: wsIndex });
     }
     if (this.bodyInner && (this.__blurWiredFor !== this.bodyInner)) {
       this.__blurWiredFor = this.bodyInner;
