@@ -16,6 +16,8 @@
   G.reconcileEvents = [];
   G.reconcileRequest = null;
   G.lastPublishPayload = null;
+  G.initiativePreview = null;
+  G.initiativePreviewBusy = false;
 
   G.storage = function () {
     try { return window.sessionStorage; } catch (error) { return null; }
@@ -169,18 +171,18 @@
     return (value.currency ? String(value.currency) + " " : "") + String(value.amount);
   };
 
-  G.initiativeCharterHtml = function (item, objectives) {
+  // #4299 source contract fallback; the rich renderer lives in 20j.
+  G.initiativeCharterHtml = function (item, objectives, draft) {
+    if (typeof G.initiativeCharterDetailsHtml === "function") {
+      return G.initiativeCharterDetailsHtml(item, objectives, draft);
+    }
     const title = escapeHtml(String(item.title || ""));
-    const why = item.why_needed ? '<p class="form-help">' +
-      escapeHtml(String(item.why_needed)) + "</p>" : "";
     const keys = Array.isArray(item.key_result_keys) ? item.key_result_keys : [];
-    let titles = keys.slice();
+    const titles = keys.slice();
     if (Array.isArray(objectives)) {
       objectives.forEach(function (objective) {
         (objective.key_results || []).forEach(function (kr) {
-          if (keys.indexOf(kr.item_key) !== -1 && kr.title) {
-            titles[titles.indexOf(kr.item_key)] = kr.title;
-          }
+          if (keys.indexOf(kr.item_key) !== -1 && kr.title) titles[titles.indexOf(kr.item_key)] = kr.title;
         });
       });
     }
@@ -190,22 +192,18 @@
     const cost = '<p class="form-help"><strong>' +
       escapeHtml(t("goals-plan-cost", "Cost to start")) + ":</strong> " +
       escapeHtml(item.budget == null || item.budget === ""
-        ? t("goals-plan-not-provided", "Not provided")
-        : String(item.budget)) +
-      "</p>";
-    const whenParts = [item.start_date, item.finish_date].filter(Boolean).map(String);
+        ? t("goals-plan-not-provided", "Not provided") : String(item.budget)) + "</p>";
     const when = '<p class="form-help"><strong>' +
       escapeHtml(t("goals-plan-when", "When it contributes")) + ":</strong> " +
-      escapeHtml(whenParts.join(" → ")) + "</p>";
+      escapeHtml([item.start_date, item.finish_date].filter(Boolean).map(String).join(" → ")) + "</p>";
     const infeasible = item.infeasible_reason ? '<p class="form-help">' +
       escapeHtml(t("goals-plan-infeasible", "Cannot be delivered as proposed")) + ": " +
       escapeHtml(String(item.infeasible_reason)) + "</p>" : "";
     const link = String(item.project_deep_link || "");
     const project = /^(app:\/\/|\/)/.test(link)
       ? '<p><a href="' + escapeHtml(link) + '">' +
-        escapeHtml(t("goals-plan-open-project", "Open in Project")) + "</a></p>"
-      : "";
-    return "<div>" + title + why + keyLine + cost + when + infeasible + project + "</div>";
+        escapeHtml(t("goals-plan-open-project", "Open in Project")) + "</a></p>" : "";
+    return "<div>" + title + keyLine + cost + when + infeasible + project + "</div>";
   };
 
   G.proposeInitiativesButtonHtml = function () {
@@ -215,12 +213,59 @@
       "</button>";
   };
 
+  G.readInitiativePreview = function (payload) {
+    if (!payload || typeof payload !== "object") return null;
+    let source = payload;
+    if (!Array.isArray(source.initiatives)) {
+      const nested = source.draft || source.preview;
+      if (!nested || !Array.isArray(nested.initiatives)) return null;
+      source = Object.assign({}, nested, {
+        draft_id: source.draft_id || nested.draft_id || "",
+        revision: source.revision != null ? source.revision : nested.revision,
+        project_preview_link: nested.project_preview_link || source.project_preview_link || "",
+        goals_return_link: nested.goals_return_link || source.goals_return_link || "",
+        zero_live_records: nested.zero_live_records != null
+          ? nested.zero_live_records : source.zero_live_records,
+      });
+    }
+    return {
+      draft_id: source.draft_id || "",
+      revision: source.revision != null ? source.revision : null,
+      initiatives: source.initiatives.slice(),
+      work_items: Array.isArray(source.work_items) ? source.work_items.slice() : null,
+      project_preview_link: String(source.project_preview_link || ""),
+      goals_return_link: String(source.goals_return_link || ""),
+      zero_live_records: source.zero_live_records !== false,
+    };
+  };
+
+  G.applyInitiativePreview = function (draft, preview) {
+    if (!draft || !preview) return null;
+    draft.initiatives = preview.initiatives.slice();
+    if (Array.isArray(preview.work_items)) draft.work_items = preview.work_items.slice();
+    if (preview.revision != null) draft.revision = preview.revision;
+    draft.initiative_preview = {
+      draft_id: draft.draft_id || preview.draft_id || "",
+      revision: preview.revision,
+      project_preview_link: preview.project_preview_link,
+      goals_return_link: preview.goals_return_link,
+      zero_live_records: preview.zero_live_records,
+    };
+    G.initiativePreview = draft.initiative_preview;
+    return draft;
+  };
+
   G.proposeInitiatives = async function () {
-    if (!G.currentDraft || !G.currentDraft.draft_id) return;
+    if (!G.currentDraft || !G.currentDraft.draft_id) return null;
+    if (G.initiativePreviewBusy) return null;
+    G.initiativePreviewBusy = true;
+    const draftId = G.currentDraft.draft_id;
+    const button = document.querySelector ? document.querySelector("[data-growth-plan-propose-initiatives]") : null;
+    if (button) button.disabled = true;
     G.status(t("goals-plan-loading", "Loading the plan…"));
     try {
       const response = await fetch(
-        "/api/goals/growth-plan/" + encodeURIComponent(G.currentDraft.draft_id) + "/initiatives/preview",
+        "/api/goals/growth-plan/" + encodeURIComponent(draftId) + "/initiatives/preview",
         {
           method: "POST",
           headers: G.headers(),
@@ -230,20 +275,28 @@
       );
       if (!response.ok) {
         G.status(G.errorMessage(await G.readError(response)));
-        return;
+        return null;
       }
-      const preview = await response.json();
-      if (preview && Array.isArray(preview.initiatives)) {
-        G.currentDraft.initiatives = preview.initiatives;
+      const preview = G.readInitiativePreview(await response.json());
+      if (!preview) {
+        G.status(G.errorMessage({ status: response.status, code: "growth_plan_invalid" }));
+        return null;
       }
-      if (preview && Array.isArray(preview.work_items) && preview.work_items.length) {
-        G.currentDraft.work_items = preview.work_items;
-      }
+      G.applyInitiativePreview(G.currentDraft, preview);
+      G.activeTab = "plan";
       G.renderDraft(G.currentDraft);
-      G.status(t("goals-plan-initiatives-ready",
-        "Proposed initiatives are ready. Nothing has been created yet."));
+      G.status(preview.initiatives.length
+        ? t("goals-plan-initiatives-ready",
+          "Proposed initiatives are ready. Nothing has been created yet.")
+        : t("goals-plan-initiatives-none",
+          "No initiatives were proposed for the authorized departments yet. Nothing has been created."));
+      return preview;
     } catch (error) {
       G.status(G.errorMessage(null));
+      return null;
+    } finally {
+      G.initiativePreviewBusy = false;
+      if (button) button.disabled = false;
     }
   };
 

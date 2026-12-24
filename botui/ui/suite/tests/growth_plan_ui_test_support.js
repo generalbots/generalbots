@@ -71,6 +71,7 @@ function loadGrowthPlanUi(overrides) {
     "20d_growth_plan_actions.js", "20e_growth_plan_cascade.js",
     "20f_growth_plan_reconcile.js", "20g_growth_plan_reconcile_actions.js",
     "20h_growth_plan_review.js", "20i_growth_plan_review_actions.js",
+    "20j_growth_plan_initiatives.js",
   ];
   modules.forEach(function (name) {
     const file = path.join(SUITE, "goals/modules", name);
