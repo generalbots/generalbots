@@ -66,6 +66,7 @@ impl XlsxPlan {
 }
 
 /// xlsx bytes plus the path that produced them.
+#[derive(Debug)]
 pub struct ProducedXlsx {
     pub bytes: Vec<u8>,
     pub plan: XlsxPlan,

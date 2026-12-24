@@ -38,6 +38,7 @@ use super::xlsx_formula::formulas_equivalent;
 use super::xlsx_shared_strings::SharedStrings;
 
 /// Result of patching one worksheet part.
+#[derive(Debug)]
 pub(crate) struct CellPatch {
     /// New worksheet bytes (the original bytes when nothing changed).
     pub(crate) xml: Vec<u8>,
