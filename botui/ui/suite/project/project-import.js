@@ -262,7 +262,7 @@ function hideProjectImportNotice() {
 function projectImportButton(label, action, handler) {
     const button = document.createElement('button');
     button.type = 'button';
-    button.className = (action === 'xml' || action === 'restore') ? 'btn-secondary' : 'btn-cancel';
+    button.className = (action === 'xml' || action === 'xml-regenerated' || action === 'restore' || action === 'preserved') ? 'btn-secondary' : 'btn-cancel';
     button.setAttribute('data-project-import-action', action);
     button.textContent = label;
     button.addEventListener('click', handler);
@@ -694,18 +694,21 @@ async function refreshProjectExportMppAction() {
     refreshProjectExportOriginalAction();
     const button = document.getElementById('project-export-mpp-menu-btn');
     if (!button) return;
-    if (!currentProjectId) {
+    const projectId = currentProjectId;
+    if (!projectId) {
         button.hidden = true;
         button.disabled = true;
         return;
     }
     try {
         const caps = await projectExportCapabilities();
+        if (currentProjectId !== projectId) return;
         const mpp = caps && caps.export && caps.export.mpp;
         const verified = !!(mpp && mpp.write === true && mpp.write_verified === true);
         button.hidden = !verified;
         button.disabled = !verified;
     } catch (e) {
+        if (currentProjectId !== projectId) return;
         button.hidden = true;
         button.disabled = true;
     }
@@ -743,8 +746,10 @@ async function downloadProjectExport(fmt, acknowledgeLoss) {
             );
             return;
         }
-        if (fmt === 'preserved' && detail &&
-            ['preserved_xml_missing', 'xml_source_stale', 'byte_preserving_rename_unavailable', 'retained_source_corrupt'].indexOf(detail.code) >= 0) {
+        const preservedRefused = fmt === 'preserved' && detail && (
+            ['preserved_xml_missing', 'xml_source_stale', 'byte_preserving_rename_unavailable', 'retained_source_corrupt'].indexOf(detail.code) >= 0 ||
+            detail.error === 'preserved_xml_unavailable' || detail.fallback_is_regenerated === true);
+        if (preservedRefused) {
             showProjectExportNotice(
                 detail.message || projectT(
                     'project-export-preserved-unavailable',
@@ -827,9 +832,11 @@ function projectExportFilenameFromResponse(resp, fallback) {
         header = '';
     }
     if (!header) return fallback;
-    const starred = header.match(/filename\*\s*=\s*(?:UTF-8'')?([^;]+)/i);
+    const starred = header.match(/filename\*\s*=\s*([^;]+)/i);
     if (starred && starred[1]) {
-        const value = starred[1].trim().replace(/^"|"$/g, '');
+        let value = starred[1].trim().replace(/^"|"$/g, '');
+        const encoded = value.match(/^[A-Za-z0-9!#$&+.^_`|~-]+'[^']*'(.*)$/);
+        if (encoded) value = encoded[1].replace(/^"|"$/g, '');
         try { return decodeURIComponent(value); } catch (e) { return value; }
     }
     const plain = header.match(/filename\s*=\s*"([^"]+)"/i) || header.match(/filename\s*=\s*([^;]+)/i);

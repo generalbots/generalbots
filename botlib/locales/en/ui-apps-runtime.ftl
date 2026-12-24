@@ -2281,3 +2281,5 @@ project-import-preview-affected-tasks = Expected affected tasks
 project-import-preview-blocked = This revision cannot be applied
 project-import-restore-action = Restore prior revision
 project-import-restored = Prior revision restored as revision {revision}.
+project-import-preview-stale = The preview is stale. Preview the revision again before applying.
+project-import-approval-required = Preview the revision again to get a fresh approval before applying.

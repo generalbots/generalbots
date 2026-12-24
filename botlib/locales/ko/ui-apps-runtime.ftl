@@ -2258,3 +2258,5 @@ project-import-preview-affected-tasks = 영향을 받을 것으로 예상되는 
 project-import-preview-blocked = 이 수정본은 적용할 수 없습니다
 project-import-restore-action = 이전 수정본 복원
 project-import-restored = 이전 수정본을 {revision}번 수정본으로 복원했습니다.
+project-import-preview-stale = 미리보기가 오래되었습니다. 적용하기 전에 수정본을 다시 미리 보세요.
+project-import-approval-required = 적용하기 전에 최신 승인을 받으려면 수정본을 다시 미리 보세요.

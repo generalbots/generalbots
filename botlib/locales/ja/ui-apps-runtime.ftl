@@ -2085,3 +2085,5 @@ project-import-preview-affected-tasks = 影響が予想されるタスク
 project-import-preview-blocked = このリビジョンは適用できません
 project-import-restore-action = 以前のリビジョンを復元
 project-import-restored = 以前のリビジョンをリビジョン {revision} として復元しました。
+project-import-preview-stale = プレビューは古くなっています。適用する前にリビジョンを再度プレビューしてください。
+project-import-approval-required = 適用する前に、最新の承認を得るためリビジョンを再度プレビューしてください。

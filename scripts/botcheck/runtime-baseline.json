@@ -346,6 +346,7 @@
   "node-javascript a29d9bdcd61b2b94 botui/ui/suite/tests/issue_4644_mpp_fixtures_no_node_offline.js": 1,
   "node-javascript a29d9bdcd61b2b94 botui/ui/suite/tests/issue_4656_contact_calendar_events_scope_offline.js": 1,
   "node-javascript a29d9bdcd61b2b94 botui/ui/suite/tests/support/issue_4420_database_harness.js": 1,
+  "node-javascript a29d9bdcd61b2b94 botui/ui/tests/project_import_revision_offline.js": 1,
   "node-javascript a326ba6514d53615 botui/ui/suite/js/vendor/vs/base/worker/workerMain.js": 1,
   "node-javascript a326ba6514d53615 botui/ui/suite/js/vendor/vs/vs/base/worker/workerMain.js": 1,
   "node-javascript a902942a2128aaae botui/ui/suite/desktop/vendor/novnc/vendor/pako/lib/zlib/deflate.js": 1,

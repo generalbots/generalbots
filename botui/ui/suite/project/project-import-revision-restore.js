@@ -28,7 +28,13 @@
                 }
             );
             var result = await resp.json().catch(function () { return {}; });
-            if (!resp.ok) throw new Error(result.error || ("HTTP " + resp.status));
+            if (!resp.ok) {
+                var message = result.error || result.message || ("HTTP " + resp.status);
+                if (result.code === "revision_conflict" && typeof projectConflictMessage === "function") {
+                    message = projectConflictMessage(result);
+                }
+                throw new Error(message);
+            }
             if (typeof hideProjectImportNotice === "function") hideProjectImportNotice();
             if (typeof loadProjectList === "function") loadProjectList();
             if (typeof selectProject === "function") selectProject(projectId);

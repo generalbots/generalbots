@@ -2085,3 +2085,5 @@ project-import-preview-affected-tasks = 预计受影响的任务
 project-import-preview-blocked = 无法应用此修订
 project-import-restore-action = 恢复上一修订
 project-import-restored = 已将上一修订恢复为修订 {revision}。
+project-import-preview-stale = 预览已过期。应用前请重新预览此修订。
+project-import-approval-required = 请重新预览此修订，以在应用前获取最新批准。
