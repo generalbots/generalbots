@@ -642,6 +642,10 @@ pub struct TimelineView {
     pub project_name: String,
     pub items: Vec<TimelineItem>,
     pub date_range: DateRange,
+    /// Additive portable Gantt geometry computed from the calendar-aware CPM.
+    /// Omitted when legacy fields are sufficient or geometry cannot be built.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub gantt_geometry: Option<crate::gantt_adapter::TimelineGanttGeometry>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]

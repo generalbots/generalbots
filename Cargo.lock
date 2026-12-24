@@ -3111,6 +3111,7 @@ dependencies = [
  "alterion-mpp-parser",
  "axum 0.7.9",
  "botlib",
+ "botooxml",
  "botsecurity-auth",
  "botsecurity-core",
  "chrono",

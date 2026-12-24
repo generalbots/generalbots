@@ -12,8 +12,8 @@ The attribute count is a static function count, not a line-coverage percentage, 
 ## Summary
 
 - Workspace members (Cargo.toml): **143**
-- `.rs` files scanned: **7729**
-- Test attributes (`#[test]` / `#[tokio::test]`): **15884**
+- `.rs` files scanned: **7732**
+- Test attributes (`#[test]` / `#[tokio::test]`): **15890**
 - Members with source test attributes: **138**
 - Members with no source test attributes: **5**
 - Members with 1–4 test attributes: **20**
@@ -60,8 +60,8 @@ Run one crate at a time (`cargo test -p <crate> --lib`); the workspace graph doe
 | `botintegrations` | `botserver/crates/botintegrations` | lib; integration: vault_path | 163 | `auth`, `callback`, `payload`, `plaid`, +2 more |
 | `botautotask` | `botserver/crates/botautotask` | lib | 143 | `compile_prompt`, `extract_json_object`, `log_level`, `manifest`, +4 more |
 | `botevents` | `botserver/crates/botevents` | lib | 142 | `agui`, `dispatcher`, `envelope`, `events`, +8 more |
+| `botproject` | `botserver/crates/botproject` | lib; integration: mpp_reader_integration | 141 | `durability_concurrency`, `durability_failure`, `durability_large_plan`, `export`, +19 more |
 | `botmeet` | `botserver/crates/botmeet` | lib | 138 | `secret_resolution` |
-| `botproject` | `botserver/crates/botproject` | lib; integration: mpp_reader_integration | 135 | `durability_concurrency`, `durability_failure`, `durability_large_plan`, `export`, +18 more |
 | `botbasic_data` | `botserver/crates/botbasic_data` | lib; integration: table_definition_tests; feature-gated test files: 2 | 131 | `csv`, `filter`, `find`, `find_limit`, +4 more |
 | `botcoredirectory` | `botserver/crates/botcoredirectory` | lib | 124 | `logout` |
 | `botbasic_comms` | `botserver/crates/botbasic_comms` | lib; feature-gated test files: 4 | 114 | `delegate_to_bot`, `options`, `recurrence`, `sms_priority`, +4 more |
