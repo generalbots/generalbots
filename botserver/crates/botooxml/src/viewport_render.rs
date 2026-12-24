@@ -132,6 +132,8 @@ pub fn render_viewport(
             }
         }
     }
+    drop(row_bands);
+    drop(col_bands);
     let allocated_cells = cells.len() + rows.len() + cols.len();
     Ok(ViewportRender {
         request: request.clone(),

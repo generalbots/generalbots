@@ -1,3 +1,5 @@
+use super::*;
+
 #[test]
 fn twips_points_emu_and_css_px_round_trip() {
     assert_eq!(twips_to_emu(1440), Ok(914_400));

@@ -7,9 +7,7 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
-use super::{
-    attribute_values, has_uri_scheme, unescape_xml, validate_relationship_target, UploadError,
-};
+use super::{validate_relationship_target, UploadError};
 
 /// #4719 — bounded ceilings for XML depth and relationship-graph checks.
 ///
@@ -347,4 +345,69 @@ fn visit_relationship_node(
     stack.pop();
     state.insert(node.to_string(), 2);
     Ok(())
+}
+
+pub(super) fn has_uri_scheme(value: &str) -> bool {
+    let cut = value.find(['/', '?', '#']).unwrap_or(value.len());
+    let head = &value[..cut];
+    match head.find(':') {
+        Some(position) => {
+            position > 0
+                && head.as_bytes()[0].is_ascii_alphabetic()
+                && head[..position]
+                    .chars()
+                    .all(|c| c.is_ascii_alphanumeric() || matches!(c, '+' | '-' | '.'))
+        }
+        None => false,
+    }
+}
+
+fn attribute_values(text: &str, attribute: &str) -> Vec<String> {
+    let bytes = text.as_bytes();
+    let needle = attribute.as_bytes();
+    let mut values = Vec::new();
+    let mut position = 0usize;
+    while position + needle.len() <= bytes.len() {
+        if &bytes[position..position + needle.len()] == needle {
+            let mut cursor = position + needle.len();
+            while cursor < bytes.len() && bytes[cursor].is_ascii_whitespace() {
+                cursor += 1;
+            }
+            if cursor < bytes.len() && bytes[cursor] == b'=' {
+                cursor += 1;
+                while cursor < bytes.len() && bytes[cursor].is_ascii_whitespace() {
+                    cursor += 1;
+                }
+                if cursor < bytes.len() && matches!(bytes[cursor], b'"' | b'\'') {
+                    let quote = bytes[cursor];
+                    cursor += 1;
+                    let value_start = cursor;
+                    while cursor < bytes.len() && bytes[cursor] != quote {
+                        cursor += 1;
+                    }
+                    if let Ok(value) =
+                        std::str::from_utf8(&bytes[value_start..cursor.min(bytes.len())])
+                    {
+                        if !value.is_empty() {
+                            values.push(value.to_string());
+                        }
+                    }
+                    position = cursor.saturating_add(1);
+                    continue;
+                }
+            }
+        }
+        position += 1;
+    }
+    values
+}
+
+fn unescape_xml(value: &str) -> String {
+    value
+        .replace("&amp;", "&")
+        .replace("&quot;", "\"")
+        .replace("&apos;", "'")
+        .replace("&lt;", "<")
+        .replace("&gt;", ">")
+        .replace("&#47;", "/")
 }

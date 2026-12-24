@@ -7,8 +7,7 @@
 use std::io::Read;
 
 use super::{
-    inspect_hostile_upload_with_scanner, HostileFilePolicy, HostileFileReport,
-    MalwareScanDecision, MalwareScanner,
+    HostileFilePolicy, HostileFileReport, MalwareScanDecision, MalwareScanner,
 };
 use crate::antivirus::byte_scan::{
     self, ByteScanVerdict, CancelSignal, CancellableScanOutcome,
@@ -94,8 +93,9 @@ pub fn inspect_hostile_upload_with_cancellable_scanner(
     cancel: &CancelSignal,
 ) -> Result<HostileFileReport, UploadError> {
     let adapted_impl = |bytes: &[u8], name: &str| scanner(bytes, name, cancel);
-    let adapted: &MalwareScanner = &adapted_impl;
-    inspect_hostile_upload_with_scanner(data, filename, policy, Some(adapted))
+    let adapted: &(dyn Fn(&[u8], &str) -> MalwareScanDecision + Send + Sync + '_) =
+        &adapted_impl;
+    super::inspect_hostile_upload_with_scanner_ref(data, filename, policy, Some(adapted))
 }
 
 /// Installs the ClamAV adapter as the one-shot process-wide scanner.

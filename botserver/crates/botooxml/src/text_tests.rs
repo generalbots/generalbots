@@ -203,7 +203,7 @@ fn break_opportunities_never_split_a_grapheme() {
     let text = "a\u{0301} b-c";
     let clusters = grapheme_clusters(text);
     let breaks = line_break_opportunities(text);
-    for offset in breaks {
+    for &offset in &breaks {
         assert!(clusters.iter().any(|cluster| cluster.start_byte == offset));
     }
     assert!(breaks.contains(&("a\u{0301}".len() + 1)));
