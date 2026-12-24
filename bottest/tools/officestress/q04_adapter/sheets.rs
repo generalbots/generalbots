@@ -36,8 +36,8 @@ pub(crate) fn run(input: &Arc<Vec<u8>>, fixture_name: &str) -> Result<Metrics, S
         return Err("sheets open decoded no workbook model bytes".to_string());
     }
 
-    let mut rows_examined = 0u32;
-    let mut cells_examined = 0u32;
+    let mut rows_examined = 0usize;
+    let mut cells_examined = 0usize;
     let first_viewport_ms = measure_batch_latency_ms(|| {
         let viewport = read_first_window(
             active_bytes.as_slice(),
