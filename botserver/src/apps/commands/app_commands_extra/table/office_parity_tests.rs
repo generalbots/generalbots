@@ -63,6 +63,12 @@ const EXPECTED: &[(&str, &str, &str, &str)] = &[
     ),
     ("docs.styles.list", "docs", "GET", "/api/docs/styles"),
     ("docs.toc.update", "docs", "POST", "/api/docs/toc/update"),
+    (
+        "docs.story.patch",
+        "docs",
+        "POST",
+        "/api/docs/docx/story-patch",
+    ),
     ("sheet.comment.add", "sheet", "POST", "/api/sheet/comment"),
     (
         "sheet.comment.reply",

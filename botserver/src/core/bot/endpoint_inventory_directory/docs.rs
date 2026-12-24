@@ -106,6 +106,11 @@ pub(crate) const ROUTES: &[ApiEndpoint] = &[
     },
     ApiEndpoint {
         method: "POST",
+        path: "/api/docs/docx/story-patch",
+        summary: "registered in crates/botdocs/src/lib.rs; story-scoped DOCX paragraph patch by explicit part and w14:paraId",
+    },
+    ApiEndpoint {
+        method: "POST",
         path: "/api/docs/endnote",
         summary: "registered in crates/botdocs/src/lib.rs",
     },

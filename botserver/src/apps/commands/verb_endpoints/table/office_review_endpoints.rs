@@ -95,6 +95,13 @@ pub(super) static OFFICE_REVIEW_ENDPOINTS: &[VerbEndpoint] = &[
         &[("file_id", "doc_id")],
         &[],
     ),
+    bind(
+        "docs.story.patch",
+        "POST",
+        "/api/docs/docx/story-patch",
+        &[("file_id", "id")],
+        &[],
+    ),
     // ——— Sheets ———
     bind(
         "sheet.comment.add",

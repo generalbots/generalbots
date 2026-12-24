@@ -165,6 +165,26 @@ pub(super) static OFFICE_REVIEW_OPS: &[AppCommand] = &[
         None,
         false,
     ),
+    // #4681/#4792 — story-scoped DOCX package edit by explicit story part and
+    // `w14:paraId`; every other package part stays byte-identical.
+    cmd(
+        "docs",
+        "docs.story.patch",
+        "Patch DOCX story paragraph",
+        "Replace one DOCX paragraph selected by explicit story part and w14:paraId, preserving every other package part (scope: write; confirm: no; undo: one batch entry).",
+        &[
+            ("file_id", "document id"),
+            ("part", "story part, e.g. word/document.xml or word/header1.xml"),
+            ("para_id", "w14:paraId of the target paragraph"),
+            ("text", "replacement single-line paragraph text"),
+            (
+                "expected_version",
+                "optional base document revision for optimistic concurrency",
+            ),
+        ],
+        Some("app://docs?file={file_id}"),
+        false,
+    ),
     // ——— Sheets: cell comments and worksheet structure ———
     cmd(
         "sheet",
