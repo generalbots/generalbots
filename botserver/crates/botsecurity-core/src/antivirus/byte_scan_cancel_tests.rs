@@ -42,6 +42,22 @@ impl Read for CancellingReader {
     }
 }
 
+struct OversizeReader {
+    remaining: usize,
+}
+
+impl Read for OversizeReader {
+    fn read(&mut self, buf: &mut [u8]) -> io::Result<usize> {
+        if self.remaining == 0 {
+            return Ok(0);
+        }
+        let len = buf.len().min(self.remaining);
+        buf[..len].fill(b'x');
+        self.remaining -= len;
+        Ok(len)
+    }
+}
+
 struct FailingReader {
     first: bool,
 }
@@ -82,6 +98,33 @@ fn cancellation_stops_staging_early_and_leaves_no_temp_files() {
         dir_entries(dir),
         vec!["keep.txt".to_string()],
         "cancelled staging must leave no temporary file"
+    );
+}
+
+#[test]
+fn oversized_stream_is_rejected_and_temp_file_is_removed() {
+    let temp = tempfile::tempdir().expect("tempdir");
+    let dir = temp.path();
+    fs::write(dir.join("keep.txt"), b"keep").expect("sentinel");
+    let total = MAX_SCAN_BYTES + STAGE_CHUNK_BYTES;
+    let outcome = scan_reader_cancellable_in(
+        dir,
+        OversizeReader { remaining: total },
+        &CancelSignal::new(),
+    );
+    match outcome {
+        CancellableScanOutcome::Completed(ByteScanVerdict::Failed { detail }) => {
+            assert!(
+                detail.contains("payload exceeds"),
+                "unexpected oversize detail: {detail}"
+            );
+        }
+        other => panic!("expected typed oversize failure, got {other:?}"),
+    }
+    assert_eq!(
+        dir_entries(dir),
+        vec!["keep.txt".to_string()],
+        "oversize rejection must leave no temporary file"
     );
 }
 
