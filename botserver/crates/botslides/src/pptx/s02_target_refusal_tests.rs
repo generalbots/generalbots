@@ -240,11 +240,11 @@ fn a_selected_run_cannot_bypass_the_field_refusal() {
         "<a:p><a:fld id=\"{GUID}\" type=\"slidenum\"><a:rPr/><a:t>1</a:t></a:fld></a:p>",
     );
     let original = full_deck(&[&body], &[None]);
-    let mut model = model(vec![shape(&["2"], (10.0, 20.0, 400.0, 100.0))]);
-    model[0].shapes[0].run_selection = Some(TextRunSelection { paragraph: 0, run: 0 });
+    let mut edited = model(vec![shape(&["2"], (10.0, 20.0, 400.0, 100.0))]);
+    edited.shapes[0].run_selection = Some(TextRunSelection { paragraph: 0, run: 0 });
     assert_refused(
         &original,
-        &[model],
+        &[edited],
         "paragraph_field_unsupported",
     );
 }
@@ -325,7 +325,7 @@ fn editing_an_inherited_title_patches_only_the_slide_target() {
     ];
     let before: Vec<Vec<u8>> = protected
         .iter()
-        .map(|name| raw_entry(&original, name))
+        .map(|name| raw_entry(&original, *name))
         .collect();
 
     let patched = match preserve_pptx(&original, &source_of(&original), &model).expect("preserve")
@@ -341,7 +341,7 @@ fn editing_an_inherited_title_patches_only_the_slide_target() {
     assert!(slide.contains("<a:t>Edited inherited title</a:t>"), "{slide}");
     for (name, original_bytes) in protected.iter().zip(before) {
         assert_eq!(
-            raw_entry(&patched, name),
+            raw_entry(&patched, *name),
             original_bytes,
             "{name} must stay byte-identical; a slide title edit must never become a master edit"
         );
