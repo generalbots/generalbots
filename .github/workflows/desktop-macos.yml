@@ -82,7 +82,7 @@ jobs:
     name: macOS app and dmg
     if: ${{ github.server_url == 'https://github.com' }}
     runs-on: macos-15
-    timeout-minutes: 120
+    timeout-minutes: 300
     # #2110 — macOS is part of the release contract. This job used to carry
     # continue-on-error, so a broken macOS build silently produced a Linux-only
     # release. A red build now fails `release.yml` before anything is published.
