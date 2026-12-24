@@ -28,6 +28,8 @@ pub(crate) struct SharedStrings {
     pub(crate) unique: usize,
     /// New decoded strings appended during this merge, in order.
     pub(crate) appended: Vec<String>,
+    /// Phonetic-run flag per existing entry, in index order.
+    phonetic: Vec<bool>,
     /// Whether the package carries a usable `sharedStrings.xml` table. Without
     /// one there is no part to append to, so text cells stay inline strings.
     has_table: bool,
@@ -37,12 +39,14 @@ impl SharedStrings {
     pub(crate) fn from_xml(xml: Option<&str>) -> Self {
         let mut index_of = HashMap::new();
         let mut texts = Vec::new();
+        let mut phonetic = Vec::new();
         let mut unique = 0usize;
         let usable = match xml {
             Some(xml) => collect_entries(
                 xml,
                 &mut index_of,
                 &mut texts,
+                &mut phonetic,
                 &mut unique,
             ),
             None => false,
@@ -50,6 +54,7 @@ impl SharedStrings {
         if !usable {
             index_of.clear();
             texts.clear();
+            phonetic.clear();
             unique = 0;
         }
         SharedStrings {
@@ -57,6 +62,7 @@ impl SharedStrings {
             texts,
             unique,
             appended: Vec::new(),
+            phonetic,
             has_table: usable,
         }
     }
@@ -69,6 +75,17 @@ impl SharedStrings {
     /// The decoded text at `index`, for the dirty-cell comparison.
     pub(crate) fn text_at(&self, index: usize) -> Option<&str> {
         self.texts.get(index).map(String::as_str)
+    }
+
+    /// True when `index` addresses an existing table entry.
+    pub(crate) fn is_valid_index(&self, index: usize) -> bool {
+        index < self.texts.len()
+    }
+
+    /// True when the existing entry at `index` carries phonetic runs (`<rPh>`)
+    /// the model cannot rewrite without dropping them.
+    pub(crate) fn has_phonetic_at(&self, index: usize) -> bool {
+        self.phonetic.get(index).copied().unwrap_or(false)
     }
 
     /// Returns the index for `text`, appending it when it is new. Returns
@@ -97,6 +114,7 @@ fn collect_entries(
     xml: &str,
     index_of: &mut HashMap<String, usize>,
     texts: &mut Vec<String>,
+    phonetic: &mut Vec<bool>,
     unique: &mut usize,
 ) -> bool {
     let mut scanner = XmlScanner::new(xml);
@@ -104,6 +122,7 @@ fn collect_entries(
     let mut saw_sst_close = false;
     let mut in_si = false;
     let mut si_text = String::new();
+    let mut si_phonetic = false;
     let mut pending_t: Option<usize> = None;
     let mut phonetic_depth = 0usize;
     loop {
@@ -126,12 +145,16 @@ fn collect_entries(
             continue;
         }
         // Phonetic runs (`<rPh>`) are not part of the cell text the model
-        // keeps; their `<t>` children must not leak into the comparison.
+        // keeps; their `<t>` children must not leak into the comparison, and an
+        // edited cell referencing such an entry is refused instead of flattening.
         if tag.local == "rPh" {
             if tag.closing {
                 phonetic_depth = phonetic_depth.saturating_sub(1);
             } else if !tag.self_closing {
                 phonetic_depth += 1;
+            }
+            if in_si {
+                si_phonetic = true;
             }
             continue;
         }
@@ -141,16 +164,18 @@ fn collect_entries(
         if tag.local == "si" {
             if tag.closing {
                 if in_si {
-                    push_entry(&si_text, index_of, texts, unique);
+                    push_entry(&si_text, si_phonetic, index_of, texts, phonetic, unique);
                     in_si = false;
                     si_text.clear();
+                    si_phonetic = false;
                     pending_t = None;
                 }
             } else if tag.self_closing {
-                push_entry("", index_of, texts, unique);
+                push_entry("", false, index_of, texts, phonetic, unique);
             } else {
                 in_si = true;
                 si_text.clear();
+                si_phonetic = false;
                 pending_t = None;
             }
             continue;
@@ -175,25 +200,46 @@ fn collect_entries(
 
 fn push_entry(
     raw_text: &str,
+    has_phonetic: bool,
     index_of: &mut HashMap<String, usize>,
     texts: &mut Vec<String>,
+    phonetic: &mut Vec<bool>,
     unique: &mut usize,
 ) {
     let text = xml_unescape(raw_text);
     index_of.entry(text.clone()).or_insert(*unique);
     texts.push(text);
+    phonetic.push(has_phonetic);
     *unique += 1;
 }
 
-/// Appends new `<si>` entries to `xl/sharedStrings.xml` and bumps the
-/// `uniqueCount`/`count` attributes. `count` is a preallocation hint (Excel and
-/// LibreOffice recompute it), so it is bumped by the append count rather than
-/// reconciled per-cell; `uniqueCount` is exact. Every existing `<si>` keeps its
-/// exact bytes: new entries are inserted just before `</sst>`.
+/// Counts `<c t="s">` cells in one worksheet part. Used to reconcile the
+/// `sst/@count` attribute against the actual references after a patch.
+pub(crate) fn count_shared_references(xml: &str) -> Result<usize, String> {
+    let mut scanner = XmlScanner::new(xml);
+    let mut count = 0usize;
+    while let Some(tag) = scanner.next_tag()? {
+        if tag.closing || tag.local != "c" || !is_spreadsheet_ns(tag.ns.as_deref()) {
+            continue;
+        }
+        if super::xlsx_xml::plain_attr(&tag, "t") == Some("s") {
+            count += 1;
+        }
+    }
+    Ok(count)
+}
+
+/// Appends new `<si>` entries to `xl/sharedStrings.xml` and reconciles the
+/// `uniqueCount`/`count` attributes. `uniqueCount` is the exact number of
+/// entries; `count` is the total number of shared-string cell references in
+/// the saved worksheets, so it no longer drifts when an edit moves a cell from
+/// an old entry to a new one. Every existing `<si>` keeps its exact bytes: new
+/// entries are inserted just before `</sst>`.
 pub(crate) fn rewrite_shared_strings(
     xml: &str,
     appended: &[String],
     old_unique: usize,
+    reference_count: usize,
 ) -> Result<String, String> {
     let mut scanner = XmlScanner::new(xml);
     let mut open: Option<XmlTag> = None;
@@ -244,11 +290,10 @@ pub(crate) fn rewrite_shared_strings(
             ));
         } else if attr.local == "count" {
             has_count = true;
-            let base = attr.value.parse::<usize>().unwrap_or(0);
             edits.push((
                 attr.value_start,
                 attr.value_end,
-                (base + appended.len()).to_string(),
+                reference_count.to_string(),
             ));
         }
     }
@@ -257,7 +302,7 @@ pub(crate) fn rewrite_shared_strings(
         missing.push_str(&format!(r#" uniqueCount="{new_unique}""#));
     }
     if !has_count {
-        missing.push_str(&format!(r#" count="{}""#, appended.len()));
+        missing.push_str(&format!(r#" count="{reference_count}""#));
     }
     if !missing.is_empty() {
         let insert = if open.self_closing {

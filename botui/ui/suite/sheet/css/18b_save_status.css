@@ -1,0 +1,80 @@
+/* #4690 — real save/source-update/calculation status strip.
+ * Tokens only (DESIGN-SYSTEM). Never claims an old cache is freshly calculated.
+ */
+.sheet-save-status {
+  display: flex;
+  flex-direction: column;
+  gap: var(--id-space-1);
+  margin: var(--id-space-2) var(--id-space-3) 0;
+  padding: var(--id-space-2) var(--id-space-3);
+  border: 1px solid var(--id-line);
+  border-left-width: 3px;
+  border-radius: var(--id-radius-sm);
+  background: var(--id-paper);
+  color: var(--id-ink);
+  font-family: var(--id-font-sans);
+  font-size: var(--id-text-sm);
+  line-height: 1.4;
+  flex-shrink: 0;
+}
+
+.sheet-save-status.is-ok { border-left-color: var(--id-success); }
+.sheet-save-status.is-warn { border-left-color: var(--id-warn); background: var(--id-warn-soft); color: var(--id-warn-text); }
+.sheet-save-status.is-error { border-left-color: var(--id-danger); background: var(--id-danger-soft); color: var(--id-danger-text); }
+
+.sheet-save-status-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--id-space-2);
+  font-weight: 600;
+}
+
+.sheet-save-status-body {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.sheet-save-status-line,
+.sheet-save-status-calc {
+  color: var(--id-muted);
+  font-size: var(--id-text-xs);
+  overflow-wrap: anywhere;
+}
+
+.sheet-save-status-calc {
+  font-family: var(--id-font-mono);
+}
+
+.sheet-save-status-dismiss {
+  flex-shrink: 0;
+  background: none;
+  border: 0;
+  color: var(--id-muted);
+  cursor: pointer;
+  font: inherit;
+  font-size: var(--id-text-sm);
+  line-height: 1;
+  padding: 2px 6px;
+  border-radius: var(--id-radius-sm);
+}
+
+.sheet-save-status-dismiss:hover { color: var(--id-ink); }
+.sheet-save-status-dismiss:focus-visible { box-shadow: var(--id-focus); outline: none; }
+
+.sheet-save-status-copy-action {
+  align-self: flex-start;
+  margin-top: var(--id-space-1);
+  padding: 4px var(--id-space-3);
+  border: 1px solid var(--id-line);
+  border-radius: var(--id-radius-sm);
+  background: var(--id-surface-solid);
+  color: var(--id-ink);
+  font: inherit;
+  font-size: var(--id-text-xs);
+  cursor: pointer;
+}
+
+.sheet-save-status-copy-action:hover { background: var(--id-fill); }
+.sheet-save-status-copy-action:focus-visible { box-shadow: var(--id-focus); outline: none; }

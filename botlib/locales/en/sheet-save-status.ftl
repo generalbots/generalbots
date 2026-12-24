@@ -1,0 +1,21 @@
+# General Bots — en — Sheets save/source-update/calculation status (#4690)
+sheet-save-status-title-saved = Saved
+sheet-save-status-title-no-source = Saved in General Bots
+sheet-save-status-title-pending = Save pending retry
+sheet-save-status-title-conflict = Source changed — not overwritten
+sheet-save-status-title-failed = Save failed
+sheet-save-status-model-saved = Working model saved
+sheet-save-status-no-source = No Drive file to update; the workbook is saved in General Bots.
+sheet-save-status-in-place = Updated opened file: { $path }
+sheet-save-status-sibling = Saved copy: { $path } (opened file unchanged)
+sheet-save-status-pending = Write to { $path } pending retry ({ $code }, attempt { $attempts })
+sheet-save-status-conflict = Remote file changed since it was opened; { $path } was not overwritten
+sheet-save-status-failed = Write to { $path } failed ({ $code }); edits remain in the working model
+sheet-save-status-copy-destination = Copy destination: { $path }
+sheet-save-status-calculation-no-formulas = Calculation: no formulas in this workbook.
+sheet-save-status-calculation-cached-unverified = Calculation: formula results are cached and unverified — not freshly calculated.
+sheet-save-status-calculation-missing-cache = Calculation: { $count } formula cell(s) have no cached result.
+sheet-save-status-calculation-not-checked = Calculation: freshness not checked.
+sheet-save-status-copy-action = Save a copy…
+sheet-save-status-copy-action-label = Save a copy to { $path }
+sheet-save-status-dismiss = Dismiss save status

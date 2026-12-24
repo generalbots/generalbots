@@ -70,3 +70,4 @@ office-save-no-report = 服务器未报告保存结果。
 
 office-save-classification-export = 分类：{label}
 office-save-classification-downgrade = 分类：{label} — 此导出未应用水印。
+office-save-reason-source-conflict = 打开的文件在打开后已在 Drive 上更改

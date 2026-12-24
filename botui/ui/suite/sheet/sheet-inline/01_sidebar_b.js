@@ -41,12 +41,30 @@ async function saveSheet(arg) {
         body: JSON.stringify(payload)
     }).then(function(r) {
         return r.json().then(function(j) {
-            if (!r.ok) throw new Error((j && j.error) || 'save failed');
+            if (!r.ok) {
+                // #4690 — a 502 save reply still carries write_back, source_update
+                // and calculation. Render the real status before throwing so the
+                // editor never reduces it to a generic failure.
+                if (window.SheetSaveStatus && typeof window.SheetSaveStatus.report === "function") {
+                    window.SheetSaveStatus.report(j || {}, ctx, { status: r.status });
+                }
+                var error = new Error((j && (j.error || j.message)) || 'save failed');
+                error.responseBody = j || null;
+                throw error;
+            }
             return j;
         });
     }).then(function(j) {
         if (!stillOpen()) return false;
-        if (!j || j.success === false) throw new Error((j && j.message) || "Save failed");
+        if (!j || j.success === false) {
+            if (window.SheetSaveStatus && typeof window.SheetSaveStatus.report === "function") {
+                window.SheetSaveStatus.report(j || {}, ctx, { status: 200 });
+            }
+            throw new Error((j && j.message) || "Save failed");
+        }
+        if (window.SheetSaveStatus && typeof window.SheetSaveStatus.report === "function") {
+            window.SheetSaveStatus.report(j || {}, ctx);
+        }
         // #3270 — the save response names the file written and the fidelity
         // achieved. Show that instead of a bare "✓ Sheet saved" toast.
         if (window.GBOfficeSaveNotice) {
@@ -95,10 +113,10 @@ async function saveSheet(arg) {
         return true;
     }).catch(function(err) {
         if (window.GBOfficeSaveNotice) {
-          window.GBOfficeSaveNotice.show(
-            { success: false, message: (err && err.message) ? err.message : null },
-            { app: "sheet", root: originRoot }
-          );
+          var failedBody = (err && err.responseBody)
+            ? Object.assign({}, err.responseBody, { success: false })
+            : { success: false, message: (err && err.message) ? err.message : null };
+          window.GBOfficeSaveNotice.show(failedBody, { app: "sheet", root: originRoot });
         }
         sheetNotify('Save failed: ' + (err && err.message ? err.message : 'unknown error'), true);
     });

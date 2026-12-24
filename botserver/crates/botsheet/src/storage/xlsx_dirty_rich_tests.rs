@@ -315,7 +315,8 @@ fn one_run_inline_rich_edit_still_warns() {
 }
 
 /// Appending a new string must keep every existing `<si>` byte-identical and
-/// only add the new entry (table attributes aside).
+/// only add the new entry (table attributes aside). An edited inline cell
+/// keeps its inline storage instead of being moved into the shared table.
 #[test]
 fn appended_string_keeps_existing_entries_byte_identical() {
     let package = entity_package();
@@ -323,8 +324,8 @@ fn appended_string_keeps_existing_entries_byte_identical() {
         crate::storage::import_spreadsheet_bytes(&package, "rich3.xlsx", "owner").expect("import");
     let cell = sheet.worksheets[0]
         .data
-        .get_mut("1,1")
-        .expect("the one-run rich cell");
+        .get_mut("1,2")
+        .expect("the shared-string cell");
     cell.typed = Some(CellValue::Text("Novo".to_string()));
     cell.value = Some("Novo".to_string());
 
@@ -343,14 +344,35 @@ fn appended_string_keeps_existing_entries_byte_identical() {
         shared.contains(r#"uniqueCount="2""#),
         "only the table attributes move: {shared}"
     );
+    assert!(
+        shared.contains(r#"count="1""#),
+        "count is reconciled to the one shared-string reference: {shared}"
+    );
     let worksheet =
         String::from_utf8_lossy(&part(&produced.bytes, "xl/worksheets/sheet1.xml")).to_string();
     assert!(
-        worksheet.contains(r#"<c r="C2" t="s"><v>0</v></c>"#),
-        "the untouched shared-string cell still points at entry 0: {worksheet}"
+        worksheet.contains(r#"<c r="C2" t="s"><v>1</v></c>"#),
+        "the edited shared cell references the appended entry: {worksheet}"
+    );
+
+    let mut inline_edit = crate::storage::import_spreadsheet_bytes(&package, "rich3.xlsx", "owner")
+        .expect("import");
+    let inline = inline_edit.worksheets[0]
+        .data
+        .get_mut("1,1")
+        .expect("inline cell");
+    inline.typed = Some(CellValue::Text("Mês alterado".to_string()));
+    inline.value = Some("Mês alterado".to_string());
+    let produced_inline = crate::storage::produce_xlsx(&inline_edit).expect("save inline edit");
+    let inline_ws =
+        String::from_utf8_lossy(&part(&produced_inline.bytes, "xl/worksheets/sheet1.xml"))
+            .to_string();
+    assert!(
+        inline_ws.contains(r#"<c r="B2" t="inlineStr">"#),
+        "an edited inline cell must stay inline: {inline_ws}"
     );
     assert!(
-        worksheet.contains(r#"<c r="B2" t="s"><v>1</v></c>"#),
-        "the edited cell references the appended entry: {worksheet}"
+        inline_ws.contains("Mês alterado"),
+        "the edited inline text is written: {inline_ws}"
     );
 }

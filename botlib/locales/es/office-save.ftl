@@ -70,3 +70,4 @@ office-save-no-report = El servidor no informó el resultado del guardado.
 
 office-save-classification-export = Clasificación: {label}
 office-save-classification-downgrade = Clasificación: {label} — la marca de agua no se aplicó a esta exportación.
+office-save-reason-source-conflict = el archivo abierto cambió en Drive desde que se abrió

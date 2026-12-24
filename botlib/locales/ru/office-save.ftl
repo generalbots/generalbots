@@ -70,3 +70,4 @@ office-save-no-report = Сервер не сообщил результат со
 
 office-save-classification-export = Классификация: {label}
 office-save-classification-downgrade = Классификация: {label} — водяной знак не применён к этому экспорту.
+office-save-reason-source-conflict = открытый файл изменился на Drive после открытия

@@ -255,8 +255,12 @@ fn edited_rich_text_reports_the_flattened_runs() {
         .expect("the save must still succeed");
     let after = text_of(&parts(&merged.bytes), "xl/worksheets/sheet1.xml");
     assert!(
-        after.contains(r#"<c r="A1" s="1" cm="1" vm="2" t="s">"#),
-        "metadata survives the rebuild: {after}"
+        after.contains(r#"<c r="A1" s="1" cm="1" vm="2" t="inlineStr">"#),
+        "metadata survives the rebuild and inline strings stay inline: {after}"
+    );
+    assert!(
+        after.contains("Rich!"),
+        "the edited inline cell carries its flattened text: {after}"
     );
     assert!(
         !after.contains("<rPr>"),
@@ -264,8 +268,8 @@ fn edited_rich_text_reports_the_flattened_runs() {
     );
     let shared = text_of(&parts(&merged.bytes), "xl/sharedStrings.xml");
     assert!(
-        shared.contains("Rich!"),
-        "the edited text reached the table"
+        !shared.contains("Rich!"),
+        "an inline string must not be converted into a shared-string entry"
     );
     assert!(merged.report.is_degraded());
     assert_eq!(

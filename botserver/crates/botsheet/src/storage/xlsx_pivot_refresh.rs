@@ -63,13 +63,20 @@ fn reconcile_definition(
         }
     }
     let Some(root) = root else { return Ok(xml.to_string()); };
-    let Some(source) = source else { return Ok(xml.to_string()); };
     if !source_type
         .as_deref()
         .is_some_and(|kind| kind.eq_ignore_ascii_case("worksheet"))
     {
-        return Ok(xml.to_string());
+        return Err(format!(
+            "pivot cache source type '{}' cannot be verified offline; refusing a possibly stale dependent cache",
+            source_type.as_deref().unwrap_or("unknown")
+        ));
     }
+    let Some(source) = source else {
+        return Err(
+            "pivot cache has no worksheetSource; dependency cannot be verified offline".to_string(),
+        );
+    };
     let sheet_name = plain_attr(&source, "sheet");
     let reference = plain_attr(&source, "ref");
     let table_name = plain_attr(&source, "name");
@@ -176,4 +183,53 @@ fn parse_range(reference: &str) -> Option<(u32, u32, u32, u32)> {
         first.0.max(second.0),
         first.1.max(second.1),
     ))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::collections::HashSet;
+
+    fn changed(sheet: &str, row: u32, col: u32) -> ChangedCells {
+        let mut cells = HashSet::new();
+        cells.insert((sheet.to_string(), row, col));
+        cells
+    }
+
+    #[test]
+    fn worksheet_source_marks_only_intersecting_caches() {
+        let xml = concat!(
+            r#"<pivotCacheDefinition xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">"#,
+            r#"<cacheSource type="worksheet"><worksheetSource ref="A1:B5" sheet="Data"/></cacheSource>"#,
+            r#"</pivotCacheDefinition>"#
+        );
+        let sheet = crate::storage::create_new_spreadsheet("owner");
+        let untouched = reconcile_definition(xml, &sheet, &changed("Other", 0, 0)).expect("ok");
+        assert_eq!(untouched, xml);
+        let refreshed =
+            reconcile_definition(xml, &sheet, &changed("Data", 1, 1)).expect("refreshed");
+        assert!(refreshed.contains(r#"refreshOnLoad="1""#), "{refreshed}");
+    }
+
+    #[test]
+    fn external_or_missing_pivot_source_is_refused_instead_of_left_stale() {
+        let external = concat!(
+            r#"<pivotCacheDefinition xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">"#,
+            r#"<cacheSource type="external"><worksheetSource ref="A1:B2" sheet="Data"/></cacheSource>"#,
+            r#"</pivotCacheDefinition>"#
+        );
+        let sheet = crate::storage::create_new_spreadsheet("owner");
+        let error = reconcile_definition(external, &sheet, &changed("Data", 0, 0))
+            .expect_err("external pivot refused");
+        assert!(error.contains("cannot be verified offline"), "{error}");
+
+        let missing = concat!(
+            r#"<pivotCacheDefinition xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">"#,
+            r#"<cacheSource type="worksheet"/>"#,
+            r#"</pivotCacheDefinition>"#
+        );
+        let error = reconcile_definition(missing, &sheet, &changed("Data", 0, 0))
+            .expect_err("missing source refused");
+        assert!(error.contains("no worksheetSource"), "{error}");
+    }
 }

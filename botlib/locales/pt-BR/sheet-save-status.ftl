@@ -1,0 +1,21 @@
+# General Bots — pt-BR — Sheets save/source-update/calculation status (#4690)
+sheet-save-status-title-saved = Salvo
+sheet-save-status-title-no-source = Salvo no General Bots
+sheet-save-status-title-pending = Salvamento aguardando nova tentativa
+sheet-save-status-title-conflict = Origem alterada — não sobrescrito
+sheet-save-status-title-failed = Falha ao salvar
+sheet-save-status-model-saved = Modelo de trabalho salvo
+sheet-save-status-no-source = Nenhum arquivo do Drive para atualizar; a planilha foi salva no General Bots.
+sheet-save-status-in-place = Arquivo aberto atualizado: { $path }
+sheet-save-status-sibling = Cópia salva: { $path } (arquivo aberto inalterado)
+sheet-save-status-pending = Gravação em { $path } aguardando nova tentativa ({ $code }, tentativa { $attempts })
+sheet-save-status-conflict = O arquivo remoto mudou desde que foi aberto; { $path } não foi sobrescrito
+sheet-save-status-failed = Falha ao gravar em { $path } ({ $code }); as edições permanecem no modelo de trabalho
+sheet-save-status-copy-destination = Destino da cópia: { $path }
+sheet-save-status-calculation-no-formulas = Cálculo: nenhuma fórmula nesta planilha.
+sheet-save-status-calculation-cached-unverified = Cálculo: resultados de fórmulas em cache e não verificados — não recalculados agora.
+sheet-save-status-calculation-missing-cache = Cálculo: { $count } célula(s) de fórmula sem resultado em cache.
+sheet-save-status-calculation-not-checked = Cálculo: atualização não verificada.
+sheet-save-status-copy-action = Salvar uma cópia…
+sheet-save-status-copy-action-label = Salvar uma cópia em { $path }
+sheet-save-status-dismiss = Dispensar status de salvamento

@@ -339,6 +339,26 @@ async fn status_finishes_a_write_recorded_before_a_restart() {
         .expect("save");
     assert!(outcome.write_back.is_pending());
     assert!(drive.has(MARKER));
+    let record = botsheet_core::state::SaveBackJournal::new(drive.clone())
+        .load("alice", "s1")
+        .await
+        .expect("marker read")
+        .expect("marker present");
+    let expected_revision = sheet.source_bytes.as_deref().map(hash_bytes);
+    assert_eq!(
+        record.source_revision.as_deref(),
+        expected_revision.as_deref(),
+        "the pending marker carries the opened source revision"
+    );
+    assert!(
+        record
+            .operation_id
+            .as_deref()
+            .is_some_and(|id| id.starts_with("s1:")),
+        "the pending marker carries the operation identity: {:?}",
+        record.operation_id
+    );
+    assert!(record.target_in_place);
 
     let after = writer(&drive, fast_policy(4, 1));
     let recovered = after.status("alice", "s1").await;
@@ -346,4 +366,62 @@ async fn status_finishes_a_write_recorded_before_a_restart() {
     assert!(drive.has(TARGET));
     assert!(!drive.has(MARKER));
     assert_eq!(drive.puts_of(TARGET), 2);
+}
+
+#[tokio::test(flavor = "current_thread")]
+async fn changed_remote_revision_is_refused_without_overwriting_the_source() {
+    let drive = Arc::new(TestDrive::default());
+    let writer = writer(&drive, fast_policy(4, 1));
+    let state = state_with(&drive, &writer);
+    let sheet = workbook();
+    lock(&drive.objects).insert(TARGET.to_string(), b"external edit".to_vec());
+
+    let outcome = botsheet_core::state::save_sheet_to_drive(&state, "alice", &sheet)
+        .await
+        .expect("the model save succeeds");
+    assert!(outcome.write_back.is_failed());
+    assert_eq!(outcome.write_back.code(), Some(SaveBackCode::Conflict));
+    assert_eq!(drive.puts_of(TARGET), 0, "the source must not be overwritten");
+    assert_eq!(
+        lock(&drive.objects).get(TARGET).map(Vec::as_slice),
+        Some(&b"external edit"[..])
+    );
+    assert!(drive.has(WORKING_COPY), "the working model stays durable");
+    let record = botsheet_core::state::SaveBackJournal::new(drive.clone())
+        .load("alice", "s1")
+        .await
+        .expect("marker read")
+        .expect("marker present");
+    assert!(record.terminal);
+    assert_eq!(record.code, SaveBackCode::Conflict);
+}
+
+#[tokio::test(flavor = "current_thread")]
+async fn retry_after_restart_finishes_without_rewriting_a_candidate_that_landed() {
+    let drive = Arc::new(TestDrive::default());
+    let first = writer(&drive, fast_policy(4, 1));
+    let state = state_with(&drive, &first);
+    let sheet = workbook();
+    let saved = botsheet_core::state::save_sheet_to_drive(&state, "alice", &sheet)
+        .await
+        .expect("first save");
+    assert!(saved.write_back.is_ok());
+    assert_eq!(drive.puts_of(TARGET), 1);
+
+    // A fresh writer stands in for a process that restarted after the upload
+    // landed but before the response reached the caller.
+    let restarted = writer(&drive, fast_policy(4, 1));
+    let recovered = restarted.status("alice", "s1").await;
+    assert!(recovered.is_ok());
+    let second_state = state_with(&drive, &restarted);
+    let outcome = botsheet_core::state::save_sheet_to_drive(&second_state, "alice", &sheet)
+        .await
+        .expect("retryable save");
+    assert!(outcome.write_back.is_ok());
+    assert_eq!(
+        drive.puts_of(TARGET),
+        1,
+        "an identical candidate already on the server is not uploaded again"
+    );
+    assert!(drive.has(TARGET));
 }

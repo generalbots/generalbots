@@ -104,6 +104,10 @@ struct WriterInner {
     policy: SaveBackPolicy,
     pending: Mutex<HashMap<String, Pending>>,
     generations: Mutex<HashMap<String, u64>>,
+    /// SHA-256 of the bytes this process most recently committed per workbook,
+    /// so a later save can distinguish our own prior revision from a concurrent
+    /// external edit (#4693).
+    committed: Mutex<HashMap<String, String>>,
     locks: KeyedLocks,
 }
 
@@ -136,6 +140,7 @@ impl DurableSaveBack {
                 policy,
                 pending: Mutex::new(HashMap::new()),
                 generations: Mutex::new(HashMap::new()),
+                committed: Mutex::new(HashMap::new()),
                 locks: KeyedLocks::default(),
             }),
         }
@@ -313,6 +318,14 @@ impl WriterInner {
             code,
             attempts,
             terminal,
+            source_revision: sheet.source_bytes.as_deref().map(hash_bytes),
+            operation_id: Some(format!(
+                "{}:{}:{}",
+                sheet.id,
+                sheet.updated_at.timestamp_millis(),
+                path
+            )),
+            target_in_place: sheet.source_path.as_deref() == Some(path),
             updated_at: chrono::Utc::now(),
         };
         if let Err(error) = self.journal.record(&record).await {
@@ -345,7 +358,10 @@ fn outcome(passthrough: Option<PassthroughReport>, state: SaveBackState) -> Shee
     }
 }
 
+mod remote;
 mod retry;
+
+use self::remote::hash_bytes;
 
 #[cfg(test)]
 #[path = "save_back_tests.rs"]
@@ -378,11 +394,22 @@ impl SaveBackWriter for DurableSaveBack {
             }
         };
         let passthrough = prepared.passthrough.clone();
-        match inner
-            .put(&prepared.bucket, &target.path, prepared.bytes)
+        let candidate_hash = hash_bytes(&prepared.bytes);
+        let attempt = match inner
+            .precheck_upload(&key, &prepared.bucket, &target, sheet, &candidate_hash)
             .await
         {
+            Ok(true) => Ok(()),
+            Ok(false) => {
+                inner
+                    .put(&prepared.bucket, &target.path, prepared.bytes)
+                    .await
+            }
+            Err(code) => Err(code),
+        };
+        match attempt {
             Ok(()) => {
+                inner.remember_committed(&key, &candidate_hash);
                 inner.clear_record(sheet).await;
                 let state = SaveBackState::ok(1, &target.path, target.in_place);
                 inner.remember(

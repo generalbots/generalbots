@@ -1,0 +1,21 @@
+# General Bots — zh-CN — Sheets save/source-update/calculation status (#4690)
+sheet-save-status-title-saved = 已保存
+sheet-save-status-title-no-source = 已保存到 General Bots
+sheet-save-status-title-pending = 保存等待重试
+sheet-save-status-title-conflict = 源文件已更改 — 未覆盖
+sheet-save-status-title-failed = 保存失败
+sheet-save-status-model-saved = 工作模型已保存
+sheet-save-status-no-source = 没有可更新的 Drive 文件；工作簿已保存在 General Bots 中。
+sheet-save-status-in-place = 已更新打开的文件：{ $path }
+sheet-save-status-sibling = 已保存副本：{ $path }（打开的文件未更改）
+sheet-save-status-pending = 写入 { $path } 等待重试（{ $code }，第 { $attempts } 次）
+sheet-save-status-conflict = 打开后远程文件已更改；未覆盖 { $path }
+sheet-save-status-failed = 写入 { $path } 失败（{ $code }）；编辑内容保留在工作模型中
+sheet-save-status-copy-destination = 副本目标：{ $path }
+sheet-save-status-calculation-no-formulas = 计算：此工作簿没有公式。
+sheet-save-status-calculation-cached-unverified = 计算：公式结果为缓存且未经验证——不是刚刚计算的。
+sheet-save-status-calculation-missing-cache = 计算：{ $count } 个公式单元格没有缓存结果。
+sheet-save-status-calculation-not-checked = 计算：尚未检查新鲜度。
+sheet-save-status-copy-action = 保存副本…
+sheet-save-status-copy-action-label = 将副本保存到 { $path }
+sheet-save-status-dismiss = 关闭保存状态

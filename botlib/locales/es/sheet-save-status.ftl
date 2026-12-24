@@ -1,0 +1,21 @@
+# General Bots — es — Sheets save/source-update/calculation status (#4690)
+sheet-save-status-title-saved = Guardado
+sheet-save-status-title-no-source = Guardado en General Bots
+sheet-save-status-title-pending = Guardado pendiente de reintento
+sheet-save-status-title-conflict = Origen cambiado — no sobrescrito
+sheet-save-status-title-failed = Error al guardar
+sheet-save-status-model-saved = Modelo de trabajo guardado
+sheet-save-status-no-source = No hay archivo de Drive que actualizar; el libro se guardó en General Bots.
+sheet-save-status-in-place = Archivo abierto actualizado: { $path }
+sheet-save-status-sibling = Copia guardada: { $path } (archivo abierto sin cambios)
+sheet-save-status-pending = Escritura en { $path } pendiente de reintento ({ $code }, intento { $attempts })
+sheet-save-status-conflict = El archivo remoto cambió desde que se abrió; { $path } no se sobrescribió
+sheet-save-status-failed = Error al escribir { $path } ({ $code }); las ediciones permanecen en el modelo de trabajo
+sheet-save-status-copy-destination = Destino de la copia: { $path }
+sheet-save-status-calculation-no-formulas = Cálculo: no hay fórmulas en este libro.
+sheet-save-status-calculation-cached-unverified = Cálculo: los resultados de fórmulas están en caché y sin verificar — no recalculados ahora.
+sheet-save-status-calculation-missing-cache = Cálculo: { $count } celda(s) de fórmula sin resultado en caché.
+sheet-save-status-calculation-not-checked = Cálculo: actualización no verificada.
+sheet-save-status-copy-action = Guardar una copia…
+sheet-save-status-copy-action-label = Guardar una copia en { $path }
+sheet-save-status-dismiss = Descartar estado de guardado

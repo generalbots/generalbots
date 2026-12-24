@@ -21,7 +21,9 @@
 use crate::types::Spreadsheet;
 use botsheet_core::types::{PassthroughReport, PassthroughWarningCode};
 
-use super::xlsx_shared_strings::{rewrite_shared_strings, SharedStrings};
+use super::xlsx_shared_strings::{
+    count_shared_references, rewrite_shared_strings, SharedStrings,
+};
 use super::xlsx_zip_preserve::{read_entries, write_package};
 
 /// Bytes of the patched package plus what the patch did with the model.
@@ -178,11 +180,21 @@ fn patch_package(
     }
 
     // 4. Persist any strings appended during the patch back into the table. When
-    //    nothing was appended the part is not touched at all (#3265).
+    //    nothing was appended the part is not touched at all (#3265). The
+    //    `count` attribute is reconciled against the actual references in the
+    //    saved worksheet parts (#4688).
     if !shared.appended.is_empty() {
         if let Some(original) = shared_xml.as_deref() {
-            let rewritten = rewrite_shared_strings(original, &shared.appended, shared.unique)
-                .map_err(|_| "sharedStrings.xml rewrite failed — aborting save".to_string())?;
+            let mut reference_count = 0usize;
+            for (name, data) in &entries {
+                if name.starts_with("xl/worksheets/") && name.ends_with(".xml") {
+                    let text = String::from_utf8_lossy(data);
+                    reference_count += count_shared_references(&text)?;
+                }
+            }
+            let rewritten =
+                rewrite_shared_strings(original, &shared.appended, shared.unique, reference_count)
+                    .map_err(|_| "sharedStrings.xml rewrite failed — aborting save".to_string())?;
             if let Some(entry) = entries
                 .iter_mut()
                 .find(|(n, _)| n == "xl/sharedStrings.xml")
@@ -193,6 +205,14 @@ fn patch_package(
     }
 
     if !changed_cells.is_empty() {
+        // #4692/#4691 — a changed cell whose dependency closure reaches a
+        // cycle, missing sheet or external workbook cannot be verified offline:
+        // refuse the preservation write instead of keeping a stale cache.
+        if let Some(reason) =
+            super::xlsx_calc_guard::refusal_for_changed_cells(&sheet.worksheets, &changed_cells)
+        {
+            return Err(reason);
+        }
         super::xlsx_chart_cache::reconcile_chart_caches(&mut entries, sheet, &changed_cells)?;
         super::xlsx_pivot_refresh::reconcile_pivot_caches(&mut entries, sheet, &changed_cells)?;
     }
