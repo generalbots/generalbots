@@ -34,6 +34,8 @@ pub(crate) const DOC_META_EXTRAS: [&str; 9] = [
 /// file's live links. Fail closed: the save is refused when revocation fails,
 /// otherwise the link would publish the new bytes to its old audience.
 fn revoke_public_links(state: &DocState, key: &str) -> Result<(), String> {
+    #[cfg(test)]
+    if state.skip_public_link_revocation { return Ok(()); }
     botdrive::drive_handlers::revoke_links_for_pool(&state.pool, &state.bucket_name, key)
 }
 
@@ -417,7 +419,6 @@ pub async fn load_document_from_drive(
         .and_then(|s| DateTime::parse_from_rfc3339(s).ok())
         .map(|d| d.with_timezone(&Utc))
         .unwrap_or_else(Utc::now);
-
     Ok(Some(Document {
         id: doc_id.to_string(),
         title,
@@ -444,7 +445,6 @@ pub async fn load_document_from_drive(
         classification: meta_field(&meta, "classification"),
     }))
 }
-
 #[cfg(test)]
 #[path = "storage_drive_revision_tests.rs"] mod revision_tests;
 #[cfg(test)] #[path = "storage_drive_cold_save_tests.rs"] mod cold_save_tests;

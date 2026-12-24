@@ -264,6 +264,9 @@ pub struct DocState {
     /// Test-only source-store override for router/HTTP tests; production is `None`.
     pub(crate) story_store_override: Option<Arc<dyn crate::storage_docx_source::DocxSourceStore>>,
     pub(crate) release_rollout_override: Option<botsecurity_core::office_release_rollout::ResolvedRolloutPolicy>,
+    /// Test-only: in-memory router tests skip DB public-link revocation.
+    #[cfg(test)]
+    pub(crate) skip_public_link_revocation: bool,
 }
 
 impl DocState {
@@ -287,6 +290,8 @@ impl DocState {
             save_locks: tokio::sync::Mutex::new(std::collections::HashMap::new()),
             story_store_override: None,
             release_rollout_override: None,
+            #[cfg(test)]
+            skip_public_link_revocation: false,
         }
     }
 
@@ -365,7 +370,6 @@ impl DocState {
             Err(_) => uuid::Uuid::new_v5(&uuid::Uuid::NAMESPACE_URL, bucket.as_bytes()),
         }
     }
-
     /// Strictly best-effort: the document is already durable when this runs,
     /// so a projection or index failure is logged and swallowed — it must
     /// never turn a successful save into an HTTP error.
@@ -409,7 +413,6 @@ impl DocState {
             log::warn!("botdocs: KB index projection for document {doc_id} failed: {e}");
         }
     }
-
     /// #2499 — drop a deleted document's `{doc_id}.html` points; busy locks are logged, not fatal.
     pub fn remove_from_kb(&self, doc_id: &str) {
         if doc_id.trim().is_empty() {
@@ -433,18 +436,15 @@ impl DocState {
             map.retain(|_, meta| meta.file != source_prefix);
         }
     }
-
     /// #2499 — replay persisted documents from Drive into the process-local
     /// index on boot. Best effort; returns the number re-indexed.
     pub async fn reindex_persisted_documents(&self) -> usize {
         crate::handlers_api::kb_backfill::reindex_persisted_documents(self).await
     }
 }
-
 #[cfg(test)]
 #[path = "state_history_tests.rs"]
 mod history_tests;
-
 #[cfg(test)]
 #[path = "state_kb_tests.rs"]
 mod state_kb_tests;
