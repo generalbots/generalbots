@@ -55,7 +55,7 @@ fn every_warning_variant_has_one_code_and_serializes_under_it() {
     let report = DocxPatchReport {
         preserved: 0,
         re_emitted: 0,
-        warnings,
+        warnings: warnings.to_vec(),
         unsupported_display: Vec::new(),
     };
     assert_eq!(report.warning_codes(), codes.join(","));

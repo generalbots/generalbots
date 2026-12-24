@@ -359,12 +359,10 @@ pub fn preview_approval_token(
         .iter()
         .map(|row| {
             format!(
-                "row|{}|{:?}|{}|{:?}|{:?}|{}|{}|{}",
+                "row|{}|{:?}|{}|{}|{}|{}",
                 row.entity,
                 row.source_uid,
                 row.kind,
-                row.current_id,
-                row.incoming_id,
                 row.changed_fields.join(","),
                 row.dependency_effects.join(","),
                 row.requires_decision
@@ -380,9 +378,10 @@ pub fn preview_approval_token(
         .iter()
         .map(|decision| {
             format!(
-                "decision|{}|{:?}|{}|{}",
+                "decision|{}|{}|{:?}|{}|{}",
                 decision.code,
-                decision.subject_id,
+                decision.entity,
+                decision.source_uid,
                 decision.choices.join(","),
                 decision.message
             )

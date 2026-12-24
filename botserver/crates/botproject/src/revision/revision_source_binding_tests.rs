@@ -119,3 +119,81 @@ fn timezone_preview_keeps_affected_successor_set_and_rows_bind_approval() {
         )
     );
 }
+
+#[test]
+fn approval_token_survives_fresh_import_uuids_but_binds_decisions_and_blockers() {
+    let current = import_xml(LOCAL_XML);
+    let incoming_a = import_xml(&LOCAL_XML.replace("<Name>B</Name>", "<Name>B renamed</Name>"));
+    let incoming_b = import_xml(&LOCAL_XML.replace("<Name>B</Name>", "<Name>B renamed</Name>"));
+    let preview_a = preview_import(
+        Some(&current.project),
+        &current.tasks,
+        &current.resources,
+        &current.assignments,
+        &incoming_a,
+    );
+    let preview_b = preview_import(
+        Some(&current.project),
+        &current.tasks,
+        &current.resources,
+        &current.assignments,
+        &incoming_b,
+    );
+    assert_eq!(preview_a.approval_token, preview_b.approval_token);
+
+    let decision_a = crate::revision::PendingDecision {
+        code: "CONFLICTING_LOCAL_ACTUALS".to_string(),
+        subject_id: Some(uuid::Uuid::new_v4()),
+        entity: "task".to_string(),
+        source_uid: Some(2),
+        message: "keep local actuals".to_string(),
+        choices: vec!["keep_local".to_string(), "use_incoming".to_string()],
+    };
+    let mut decision_b = decision_a.clone();
+    decision_b.subject_id = Some(uuid::Uuid::new_v4());
+    let blocker = crate::revision::RevisionIssue {
+        entity: "task".to_string(),
+        source_uid: Some(2),
+        code: "DEPENDENCY_CYCLE".to_string(),
+        message: "cycle".to_string(),
+    };
+    let token_a = preview_approval_token(
+        Some(&current.project),
+        &incoming_a,
+        &preview_a.rows,
+        &[decision_a.clone()],
+        &[blocker.clone()],
+    );
+    let token_b = preview_approval_token(
+        Some(&current.project),
+        &incoming_b,
+        &preview_b.rows,
+        &[decision_b],
+        &[blocker.clone()],
+    );
+    assert_eq!(token_a, token_b);
+    let mut changed_decision = decision_a.clone();
+    changed_decision.message = "different decision".to_string();
+    assert_ne!(
+        token_a,
+        preview_approval_token(
+            Some(&current.project),
+            &incoming_a,
+            &preview_a.rows,
+            &[changed_decision],
+            &[blocker.clone()],
+        )
+    );
+    let mut changed_blocker = blocker;
+    changed_blocker.message = "different blocker".to_string();
+    assert_ne!(
+        token_a,
+        preview_approval_token(
+            Some(&current.project),
+            &incoming_a,
+            &preview_a.rows,
+            &[decision_a],
+            &[changed_blocker],
+        )
+    );
+}
