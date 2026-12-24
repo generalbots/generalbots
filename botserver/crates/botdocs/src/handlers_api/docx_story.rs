@@ -182,7 +182,7 @@ pub async fn handle_patch_docx_story(
     Json(req): Json<DocxStoryPatchRequest>,
 ) -> Result<Json<DocxStoryPatchResponse>, (StatusCode, Json<Value>)> {
     if let Some(store) = state.story_store_override.as_deref() {
-        return handle_patch_docx_story_with_store(&state, user, req, store.as_ref()).await;
+        return handle_patch_docx_story_with_store(&state, user, req, store).await;
     }
     let store = DriveDocxSourceStore::from_state(&state);
     handle_patch_docx_story_with_store(&state, user, req, &store).await

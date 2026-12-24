@@ -4,6 +4,7 @@
 //! `rPr` mutation stay readable under the 450-line file cap.
 
 use crate::docx_fidelity::rich::{CharStyle, RichParagraph};
+use crate::docx_fidelity::FidelitySplice;
 use crate::docx_fidelity::source::{is_review_marker, SourceParagraph, SourceRun};
 use crate::math_omml_scan::next_tag;
 
