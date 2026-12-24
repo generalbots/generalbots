@@ -155,13 +155,15 @@ async fn the_config_path_accepts_the_write_the_settings_panel_sends() {
 }
 
 /// The editor that owns the toggles calls the same route the handler registers.
+/// The five switches moved out of `settings-agent-runtime.js` into
+/// `settings-attendant-assist.js`; that module owns the load/save calls now.
 /// A rename in either place fails here, which is the exact drift that left the
 /// five switches without a writer (#3239).
 #[test]
 fn settings_agent_module_calls_the_registered_config_route() {
     let root = PathBuf::from(env!("CARGO_MANIFEST_DIR"));
-    let module = root.join("../botui/ui/suite/settings/settings-agent-runtime.js");
-    let source = std::fs::read_to_string(&module).expect("settings agent module");
+    let module = root.join("../botui/ui/suite/settings/settings-attendant-assist.js");
+    let source = std::fs::read_to_string(&module).expect("settings attendant assist module");
     let called = panel_llm_paths(&source);
     assert!(
         called
@@ -189,6 +191,11 @@ fn settings_agent_module_calls_the_registered_config_route() {
 }
 
 /// Every `/api/attendance/llm…` literal in a JS source, deduplicated.
+///
+/// A string literal that ends in `/` and is immediately concatenated with a
+/// variable (for example `"/api/attendance/llm/config/" + botId`) carries the
+/// same dynamic segment a `${...}` template carries, so normalise it to
+/// `:param` as well.
 fn panel_llm_paths(source: &str) -> Vec<String> {
     let mut paths: Vec<String> = Vec::new();
     let mut rest = source;
@@ -197,7 +204,15 @@ fn panel_llm_paths(source: &str) -> Vec<String> {
         let end = tail
             .find(['"', '\'', '`', '?', ' ', '\\'])
             .unwrap_or(tail.len());
-        let path = normalise_params(&tail[..end]);
+        let mut path = normalise_params(&tail[..end]);
+        let delimiter = tail[end..].chars().next();
+        let after = tail[end..].chars().skip(1).collect::<String>();
+        let concatenated_param = matches!(delimiter, Some('"') | Some('\''))
+            && path.ends_with('/')
+            && after.trim_start().starts_with('+');
+        if concatenated_param {
+            path.push_str(":param");
+        }
         if !paths.contains(&path) {
             paths.push(path);
         }
@@ -252,6 +267,18 @@ fn panel_param_normalisation_covers_both_spellings() {
     assert_eq!(
         normalise_params("/api/attendance/llm/config/${conv?.bot_id || "),
         "/api/attendance/llm/config/:param"
+    );
+}
+
+#[test]
+fn panel_llm_paths_normalises_concatenated_parameters() {
+    assert_eq!(
+        panel_llm_paths(r#"fetch("/api/attendance/llm/config/" + encodeURIComponent(id));"#),
+        vec!["/api/attendance/llm/config/:param".to_string()]
+    );
+    assert_eq!(
+        panel_llm_paths(r#"fetch("/api/attendance/llm/tips");"#),
+        vec!["/api/attendance/llm/tips".to_string()]
     );
 }
 
