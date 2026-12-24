@@ -287,6 +287,46 @@ fn story_edit_noop_returns_original_package_bytes() -> Result<(), String> {
 }
 
 #[test]
+fn story_edit_skips_tracked_change_and_content_control_boundaries()
+-> Result<(), String> {
+    let document = format!(
+        concat!(
+            r#"<?xml version="1.0" encoding="UTF-8" standalone="yes"?>"#,
+            r#"<w:document {NAMESPACES}><w:body>"#,
+            r#"<w:p w14:paraId="PLAIN"><w:r><w:t>Plain</w:t></w:r></w:p>"#,
+            r#"<w:p w14:paraId="TRACKED"><w:ins w:id="1" w:author="A">"#,
+            r#"<w:r><w:t>Tracked</w:t></w:r></w:ins></w:p>"#,
+            r#"<w:sdt><w:sdtPr/><w:sdtContent>"#,
+            r#"<w:p w14:paraId="CONTROL"><w:r><w:t>Controlled</w:t></w:r></w:p>"#,
+            r#"</w:sdtContent></w:sdt>"#,
+            r#"</w:body></w:document>"#
+        ),
+        NAMESPACES = NAMESPACES
+    );
+    let original = story_package_with_document(&document)?;
+    let edited = patch_story_paragraph(&original, "word/document.xml", "PLAIN", "Plain edited")
+        .map_err(|error| error.to_string())?;
+    let edited_bytes = edited.bytes.ok_or("plain sibling must remain editable")?;
+    let edited_parts = zip_parts(&edited_bytes)?;
+    let edited_xml = text_part(&edited_parts, "word/document.xml")?;
+    assert!(edited_xml.contains("Plain edited"));
+    assert!(edited_xml.contains("w:author=\"A\"") && edited_xml.contains("Tracked"));
+    assert!(edited_xml.contains("Controlled"));
+
+    for para_id in ["TRACKED", "CONTROL"] {
+        let refused = patch_story_paragraph(&original, "word/document.xml", para_id, "Edited")
+            .map_err(|error| error.to_string())?;
+        assert!(refused.bytes.is_none(), "{para_id} protected markup must not edit");
+        assert_eq!(
+            refused.report.warning_codes(),
+            "docx_preservation_conflict",
+            "{para_id} must name the protected boundary refusal"
+        );
+    }
+    Ok(())
+}
+
+#[test]
 fn story_edit_refuses_ambiguous_id_protected_field_and_invalid_targets() -> Result<(), String> {
     let duplicate_document = format!(
         concat!(

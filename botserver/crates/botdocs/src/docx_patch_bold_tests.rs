@@ -359,3 +359,33 @@ fn unknown_revision_markup_in_paragraph_or_rpr_is_refused() -> Result<(), String
     assert!(source.runs[0].rpr_error.is_some());
     Ok(())
 }
+
+#[test]
+fn plain_bold_toggle_preserves_run_and_paragraph_revision_metadata()
+-> Result<(), String> {
+    let xml = document(concat!(
+        r#"<w:p w:rsidP="00CC"><w:r w:rsidR="00AA" w:rsidRPr="00BB">"#,
+        r#"<w:rPr><w:rFonts w:ascii="Calibri" w:hAnsi="Calibri"/><w:sz w:val="24"/><w:lang w:val="en-US"/></w:rPr>"#,
+        r#"<w:t>Plain</w:t></w:r></w:p>"#
+    ));
+    let on_html = "<p><strong>Plain</strong></p>";
+    let model = crate::storage_core::html_to_paragraphs(on_html);
+    let (on_xml, on_report) =
+        patch_document_xml_with_content(&xml, &model, Some(on_html));
+    let on_xml = on_xml.ok_or_else(|| format!("bold on refused: {}", on_report.warning_codes()))?;
+    assert!(
+        on_xml.contains(r#"<w:p w:rsidP="00CC"><w:r w:rsidR="00AA" w:rsidRPr="00BB">"#),
+        "run/paragraph revision metadata must survive bold on: {on_xml}"
+    );
+    let off_html = "<p>Plain</p>";
+    let model = crate::storage_core::html_to_paragraphs(off_html);
+    let (off_xml, off_report) =
+        patch_document_xml_with_content(&on_xml, &model, Some(off_html));
+    let off_xml = off_xml.ok_or_else(|| format!("bold off refused: {}", off_report.warning_codes()))?;
+    assert!(
+        off_xml.contains(r#"<w:p w:rsidP="00CC"><w:r w:rsidR="00AA" w:rsidRPr="00BB">"#),
+        "run/paragraph revision metadata must survive bold off: {off_xml}"
+    );
+    assert!(off_xml.contains(r#"<w:b w:val="0"/>"#));
+    Ok(())
+}
