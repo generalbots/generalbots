@@ -11,7 +11,7 @@ use crate::limits::Limits;
 use crate::opc::relationships::{
     traverse_parts, verify_external_targets, Relationships, RELATIONSHIPS_NAMESPACE,
 };
-use crate::opc::inventory::{MemberRole, OpcPackage};
+use crate::opc::inventory::{MemberRole, OpcPackage, PackageProfile};
 use crate::report::{CheckStatus, EvidenceItem};
 use crate::sha256::sha256;
 use crate::transaction::{
@@ -234,4 +234,81 @@ fn opc_relationships_resolve_per_owner_preserve_externals_and_cycle() {
         r#"<Relationships xmlns="{RELATIONSHIPS_NAMESPACE}"><Relationship Id="1" Type="t" Target="../../../evil"/></Relationships>"#
     );
     assert!(Relationships::parse_for_owner("a/b.xml", &parse_map(&escaping_rels)).is_err());
+}
+
+#[test]
+fn opc_profile_flags_prohibit_preservation_writes() {
+    let limits = Limits::default();
+    let document = docx_document("<w:p><w:r><w:t>Hello</w:t></w:r></w:p>");
+
+    let macro_content_types: &[u8] = br#"<?xml version="1.0" encoding="UTF-8"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/word/document.xml" ContentType="application/vnd.ms-word.document.macroEnabled.main+xml"/></Types>"#;
+    let macro_package = stored_zip(&[
+        ("[Content_Types].xml", macro_content_types),
+        ("_rels/.rels", ROOT_RELS_DOCX),
+        ("word/document.xml", document.as_slice()),
+        ("word/vbaProject.bin", blob(b"opaque macros")),
+    ]);
+    let parsed = OpcPackage::parse(macro_package, &limits).unwrap();
+    assert!(parsed.profile.macro_enabled);
+    assert!(parsed.profile.active_content);
+    assert_eq!(parsed.profile.label(), "macro_enabled");
+    assert!(!parsed.preservation_allowed());
+    assert!(matches!(
+        parsed.require_preservation_allowed(),
+        Err(CoreError::UnsupportedFormat(_))
+    ));
+
+    let signed_package = stored_zip(&[
+        ("[Content_Types].xml", CONTENT_TYPES_DOCX),
+        ("_rels/.rels", ROOT_RELS_DOCX),
+        ("word/document.xml", document.as_slice()),
+        ("_xmlsignatures/origin.sigs", blob(b"opaque signature")),
+    ]);
+    let parsed = OpcPackage::parse(signed_package, &limits).unwrap();
+    assert!(parsed.profile.signed);
+    assert_eq!(parsed.profile.label(), "signed");
+    assert!(!parsed.preservation_allowed());
+    assert!(matches!(
+        parsed.require_preservation_allowed(),
+        Err(CoreError::UnsupportedFormat(_))
+    ));
+
+    let active_package = stored_zip(&[
+        ("[Content_Types].xml", CONTENT_TYPES_DOCX),
+        ("_rels/.rels", ROOT_RELS_DOCX),
+        ("word/document.xml", document.as_slice()),
+        ("word/embeddings/oleObject1.bin", blob(b"opaque embedded object")),
+    ]);
+    let parsed = OpcPackage::parse(active_package, &limits).unwrap();
+    assert!(parsed.profile.active_content);
+    assert_eq!(parsed.profile.label(), "active_content");
+    assert!(!parsed.preservation_allowed());
+    assert!(matches!(
+        parsed.require_preservation_allowed(),
+        Err(CoreError::UnsupportedFormat(_))
+    ));
+
+    let mut encrypted_package = make_docx(&document);
+    let central = encrypted_package
+        .windows(4)
+        .position(|window| window == &[0x50, 0x4b, 0x01, 0x02][..])
+        .expect("central directory entry");
+    encrypted_package[central + 8] |= 0x01;
+    assert!(matches!(
+        OpcPackage::parse(encrypted_package, &limits),
+        Err(CoreError::UnsupportedFormat(_))
+    ));
+
+    let encrypted_profile = PackageProfile {
+        encrypted: true,
+        ..PackageProfile::default()
+    };
+    assert_eq!(encrypted_profile.label(), "encrypted");
+    assert!(!encrypted_profile.preservation_allowed());
+    let unsupported_profile = PackageProfile {
+        unsupported: Some("legacy container".to_string()),
+        ..PackageProfile::default()
+    };
+    assert_eq!(unsupported_profile.label(), "unsupported");
+    assert!(!unsupported_profile.preservation_allowed());
 }
