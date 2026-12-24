@@ -321,8 +321,8 @@ async fn concurrent_saves_never_upload_the_same_file_together() {
     );
     assert_eq!(
         drive.puts_of(TARGET),
-        2,
-        "one file write per save, no extra retry"
+        1,
+        "an identical concurrent duplicate operation is uploaded once"
     );
 }
 

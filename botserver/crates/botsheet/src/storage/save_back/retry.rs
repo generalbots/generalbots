@@ -19,9 +19,10 @@ pub(super) async fn terminal(
     code: SaveBackCode,
     attempts: u32,
     passthrough: Option<PassthroughReport>,
+    operation_id: &str,
 ) -> SheetSaveOutcome {
     inner
-        .record(sheet, &target.bucket, &target.path, code, attempts, true)
+        .record(sheet, target, code, attempts, true, operation_id)
         .await;
     outcome(
         passthrough,
@@ -43,11 +44,12 @@ pub(super) async fn schedule(
     generation: u64,
     code: SaveBackCode,
     passthrough: Option<PassthroughReport>,
+    operation_id: &str,
 ) -> SheetSaveOutcome {
     let attempts = 1u32;
     if !code.is_retryable() || attempts >= inner.policy.max_attempts {
         let code = terminal_code(code);
-        return terminal(inner, sheet, target, code, attempts, passthrough).await;
+        return terminal(inner, sheet, target, code, attempts, passthrough, operation_id).await;
     }
     let state = SaveBackState::PendingRetry {
         code,
@@ -56,7 +58,7 @@ pub(super) async fn schedule(
         path: target.path.clone(),
     };
     inner
-        .record(sheet, &target.bucket, &target.path, code, attempts, false)
+        .record(sheet, target, code, attempts, false, operation_id)
         .await;
     inner.remember(
         key,
@@ -72,6 +74,7 @@ pub(super) async fn schedule(
         generation,
         target.clone(),
         attempts,
+        operation_id.to_string(),
     );
     outcome(passthrough, state)
 }
@@ -92,6 +95,7 @@ fn spawn(
     generation: u64,
     target: SaveBackTarget,
     mut attempts: u32,
+    operation_id: String,
 ) {
     tokio::spawn(async move {
         loop {
@@ -123,8 +127,15 @@ fn spawn(
             };
             match attempt {
                 Ok(candidate_hash) => {
-                    inner.remember_committed(&key, &candidate_hash);
-                    inner.clear_record(&snapshot).await;
+                    inner
+                        .commit_success(
+                            &key,
+                            &snapshot,
+                            &target,
+                            &operation_id,
+                            &candidate_hash,
+                        )
+                        .await;
                     inner.set_state(
                         &key,
                         generation,
@@ -143,11 +154,11 @@ fn spawn(
                         inner
                             .record(
                                 &snapshot,
-                                &target.bucket,
-                                &target.path,
+                                &target,
                                 code,
                                 attempts,
                                 true,
+                                &operation_id,
                             )
                             .await;
                         inner.set_state(
@@ -164,11 +175,11 @@ fn spawn(
                     inner
                         .record(
                             &snapshot,
-                            &target.bucket,
-                            &target.path,
+                            &target,
                             code,
                             attempts,
                             false,
+                            &operation_id,
                         )
                         .await;
                     inner.set_state(
@@ -228,16 +239,29 @@ pub(super) async fn recover(
     let Some(target) = super::super::save_back_target(&sheet) else {
         return SaveBackState::NoTarget;
     };
+    let spent = record.attempts.max(1);
+    if !super::identity::marker_matches_workbook(&sheet, &target, &record) {
+        log::warn!(
+            "sheet save-back: refusing stale pending marker for {sheet_id}; source revision or target changed"
+        );
+        inner
+            .record_preserving_identity(&record, SaveBackCode::Conflict, spent, true)
+            .await;
+        return SaveBackState::Failed {
+            code: SaveBackCode::Conflict,
+            attempts: spent,
+            path: record.path,
+        };
+    }
     let generation = inner.next_generation(key);
     inner.forget(key);
-    let spent = record.attempts.max(1);
     let _guard = inner.locks.lock(key).await;
 
     let prepared = match inner.prepare(&sheet, &target) {
         Ok(prepared) => prepared,
         Err(code) => {
             inner
-                .record(&sheet, &target.bucket, &target.path, code, spent, true)
+                .record_preserving_identity(&record, code, spent, true)
                 .await;
             return SaveBackState::Failed {
                 code,
@@ -247,6 +271,25 @@ pub(super) async fn recover(
         }
     };
     let candidate_hash = hash_bytes(&prepared.bytes);
+    let operation_id = super::identity::operation_id(&sheet, &target, Some(&candidate_hash));
+    if !super::identity::marker_matches_operation(
+        record.operation_id.as_deref(),
+        &sheet,
+        &target,
+        &candidate_hash,
+    ) {
+        log::warn!(
+            "sheet save-back: refusing replayed marker for {sheet_id}; operation no longer matches the recovered candidate"
+        );
+        inner
+            .record_preserving_identity(&record, SaveBackCode::Conflict, spent, true)
+            .await;
+        return SaveBackState::Failed {
+            code: SaveBackCode::Conflict,
+            attempts: spent,
+            path: target.path,
+        };
+    }
     let attempt = match inner
         .precheck_upload(key, &prepared.bucket, &target, &sheet, &candidate_hash)
         .await
@@ -261,8 +304,9 @@ pub(super) async fn recover(
     };
     match attempt {
         Ok(()) => {
-            inner.remember_committed(key, &candidate_hash);
-            inner.clear_record(&sheet).await;
+            inner
+                .commit_success(key, &sheet, &target, &operation_id, &candidate_hash)
+                .await;
             let state = SaveBackState::ok(spent, &target.path, target.in_place);
             inner.remember(
                 key,
@@ -301,11 +345,11 @@ pub(super) async fn recover(
             inner
                 .record(
                     &sheet,
-                    &target.bucket,
-                    &target.path,
+                    &target,
                     code,
                     attempts,
                     terminal,
+                    &operation_id,
                 )
                 .await;
             inner.remember(
@@ -323,6 +367,7 @@ pub(super) async fn recover(
                     generation,
                     target,
                     attempts,
+                    operation_id,
                 );
             }
             state

@@ -18,8 +18,8 @@
 
 use botsheet_core::state::{
     get_user_sheets_path,
-    save_back::{PendingWriteRecord, SaveBackCode, SaveBackJournal, SaveBackPolicy, SaveBackState},
-    DriveOps, SaveBackWriter, SheetSaveHook,
+    save_back::{SaveBackCode, SaveBackJournal, SaveBackPolicy, SaveBackState},
+    DriveOps, SaveBackLedger, SaveBackWriter, SheetSaveHook,
 };
 use botsheet_core::types::{PassthroughReport, SheetSaveOutcome, Spreadsheet};
 use std::collections::HashMap;
@@ -100,6 +100,7 @@ struct Prepared {
 struct WriterInner {
     drive: Arc<dyn DriveOps>,
     journal: SaveBackJournal,
+    ledger: SaveBackLedger,
     links: Arc<dyn PublicLinks>,
     policy: SaveBackPolicy,
     pending: Mutex<HashMap<String, Pending>>,
@@ -135,6 +136,7 @@ impl DurableSaveBack {
         Self {
             inner: Arc::new(WriterInner {
                 journal: SaveBackJournal::new(Arc::clone(&drive)),
+                ledger: SaveBackLedger::new(Arc::clone(&drive)),
                 drive,
                 links,
                 policy,
@@ -306,47 +308,6 @@ impl WriterInner {
         }
     }
 
-    async fn record(
-        &self,
-        sheet: &Spreadsheet,
-        bucket: &str,
-        path: &str,
-        code: SaveBackCode,
-        attempts: u32,
-        terminal: bool,
-    ) {
-        let record = PendingWriteRecord {
-            sheet_id: sheet.id.clone(),
-            owner_id: sheet.owner_id.clone(),
-            bucket: bucket.to_string(),
-            path: path.to_string(),
-            code,
-            attempts,
-            terminal,
-            source_revision: sheet.source_bytes.as_deref().map(hash_bytes),
-            operation_id: Some(format!(
-                "{}:{}:{}",
-                sheet.id,
-                sheet.updated_at.timestamp_millis(),
-                path
-            )),
-            target_in_place: sheet.source_path.as_deref() == Some(path),
-            updated_at: chrono::Utc::now(),
-        };
-        if let Err(error) = self.journal.record(&record).await {
-            log::warn!("sheet save-back: cannot record the pending write of {path}: {error}");
-        }
-    }
-
-    async fn clear_record(&self, sheet: &Spreadsheet) {
-        if let Err(error) = self.journal.clear(&sheet.owner_id, &sheet.id).await {
-            log::warn!(
-                "sheet save-back: cannot clear the pending write of {}: {error}",
-                sheet.id
-            );
-        }
-    }
-
     /// Regenerates the package from the persisted model after a restart.
     async fn load_workbook(&self, owner_id: &str, sheet_id: &str) -> Result<Spreadsheet, String> {
         let path = format!("{}/{sheet_id}.json", get_user_sheets_path(owner_id));
@@ -363,6 +324,7 @@ fn outcome(passthrough: Option<PassthroughReport>, state: SaveBackState) -> Shee
     }
 }
 
+mod identity;
 mod remote;
 mod retry;
 
@@ -391,15 +353,21 @@ impl SaveBackWriter for DurableSaveBack {
         let generation = inner.next_generation(&key);
         inner.forget(&key);
         let _guard = inner.locks.lock(&key).await;
+        if let Err(code) = inner.check_ledger_epoch(sheet).await {
+            let operation_id = identity::operation_id(sheet, &target, None);
+            return retry::terminal(&inner, sheet, &target, code, 1, None, &operation_id).await;
+        }
 
         let prepared = match inner.prepare(sheet, &target) {
             Ok(prepared) => prepared,
             Err(code) => {
-                return retry::terminal(&inner, sheet, &target, code, 1, None).await;
+                let operation_id = identity::operation_id(sheet, &target, None);
+                return retry::terminal(&inner, sheet, &target, code, 1, None, &operation_id).await;
             }
         };
         let passthrough = prepared.passthrough.clone();
         let candidate_hash = hash_bytes(&prepared.bytes);
+        let operation_id = identity::operation_id(sheet, &target, Some(&candidate_hash));
         let attempt = match inner
             .precheck_upload(&key, &prepared.bucket, &target, sheet, &candidate_hash)
             .await
@@ -414,8 +382,9 @@ impl SaveBackWriter for DurableSaveBack {
         };
         match attempt {
             Ok(()) => {
-                inner.remember_committed(&key, &candidate_hash);
-                inner.clear_record(sheet).await;
+                inner
+                    .commit_success(&key, sheet, &target, &operation_id, &candidate_hash)
+                    .await;
                 let state = SaveBackState::ok(1, &target.path, target.in_place);
                 inner.remember(
                     &key,
@@ -428,7 +397,17 @@ impl SaveBackWriter for DurableSaveBack {
                 outcome(passthrough, state)
             }
             Err(code) => {
-                retry::schedule(&inner, sheet, &target, &key, generation, code, passthrough).await
+                retry::schedule(
+                    &inner,
+                    sheet,
+                    &target,
+                    &key,
+                    generation,
+                    code,
+                    passthrough,
+                    &operation_id,
+                )
+                .await
             }
         }
     }
