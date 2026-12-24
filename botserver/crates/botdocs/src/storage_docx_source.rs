@@ -25,7 +25,7 @@ pub use crate::docx_source_types::{
     DocxBytes, DocxFidelity, DocxPackage, DocxRegenerate, DocxSourceError,
 };
 
-const DOCX_CONTENT_TYPE: &str =
+pub(crate) const DOCX_CONTENT_TYPE: &str =
     "application/vnd.openxmlformats-officedocument.wordprocessingml.document";
 
 /// The object-store surface the source snapshot needs, narrowed from
@@ -98,7 +98,7 @@ fn source_fingerprint_path(user_identifier: &str, doc_id: &str) -> String {
 /// Stable 64-bit FNV-1a fingerprint of the HTML the stored package represents.
 /// Used to tell "the user changed nothing" from "the text changed" without
 /// comparing normalised paragraphs, which differ from the package by design.
-fn content_fingerprint(content: &str) -> String {
+pub(crate) fn content_fingerprint(content: &str) -> String {
     let mut hash: u64 = 0xcbf2_9ce4_8422_2325;
     for byte in content.as_bytes() {
         hash ^= u64::from(*byte);

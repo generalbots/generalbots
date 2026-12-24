@@ -47,6 +47,7 @@ mod storage_docx_tables;
 pub mod storage_docx_hf;
 pub mod docx_source_types;
 pub mod storage_docx_source;
+pub mod storage_docx_story;
 pub mod storage_docx_upgrade;
 pub mod storage_drive;
 pub mod storage_drive_listing;
@@ -125,6 +126,13 @@ pub fn configure_docs_routes() -> Router<Arc<DocState>> {
         .route(
             "/api/docs/delete",
             axum::routing::post(handle_delete_document),
+        )
+        // #4681/#4792 — story-scoped DOCX package edit by explicit story/paraId.
+        .route(
+            "/api/docs/docx/story-patch",
+            axum::routing::post(handle_patch_docx_story).layer(upload_policy::body_limit(
+                upload_policy::UploadClass::DocumentImport,
+            )),
         )
         // #3718 — the source classification uses the same write gate as a save.
         .route(
