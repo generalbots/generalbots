@@ -175,7 +175,8 @@ fn export_reemits_unknown_fragments_in_the_same_parent_context() {
         &imported.tasks,
         &imported.resources,
         &imported.assignments,
-    );
+    )
+    .expect("MS Project XML export");
 
     let task_one = block(&exported, "Task", 1);
     assert!(task_one.contains("task-one-attr"));
@@ -272,7 +273,8 @@ fn noop_and_rename_keep_unknown_fragments_with_the_right_parent() {
         &imported.tasks,
         &imported.resources,
         &imported.assignments,
-    );
+    )
+    .expect("MS Project XML export");
     let task_one = block(&exported, "Task", 1);
     assert!(exported.contains("<Name>Alpha renamed &amp; verified</Name>"));
     assert!(task_one.contains("task-one-attr"));
@@ -303,7 +305,8 @@ fn legacy_context_free_elements_remain_project_level() {
         &imported.tasks,
         &imported.resources,
         &imported.assignments,
-    );
+    )
+    .expect("MS Project XML export");
     assert!(exported.contains("legacy-root"));
     for (tag, uid) in [("Task", 1), ("Task", 2), ("Resource", 7), ("Assignment", 3)] {
         assert!(

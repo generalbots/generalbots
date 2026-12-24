@@ -31,6 +31,52 @@ fn download_response(
     download_bytes_response(content_type, filename, body.into_bytes(), extra_header)
 }
 
+/// P06 — refuse a regenerated XML download when the model's resource unit
+/// scaling provenance is unknown, instead of writing a guessed ratio.
+fn xml_export_refusal(error: export::ExportError) -> axum::response::Response {
+    log::warn!(
+        "project XML export refused: code={} entity={} source_uid={:?} name={:?}",
+        error.code(),
+        error.entity(),
+        error.source_uid(),
+        error.name()
+    );
+    let units = error.units_error();
+    let payload = serde_json::json!({
+        "error": "Project XML export refused: unknown resource unit scaling version.",
+        "code": error.code(),
+        "format": "xml",
+        "entity": error.entity(),
+        "source_uid": error.source_uid(),
+        "name": error.name(),
+        "record_version": units.record_version,
+        "project_version": units.project_version,
+        "detail": error.to_string(),
+        "message": "No XML file was exported and the project was left unchanged. Unknown resource unit scaling versions cannot be written as if they were percentage points.",
+        "durable": false,
+    });
+    (StatusCode::CONFLICT, Json(payload)).into_response()
+}
+
+fn xml_export_response(
+    project: &Project,
+    tasks: &[ProjectTask],
+    resources: &[Resource],
+    assignments: &[ResourceAssignment],
+    base: &str,
+    header_format: &'static str,
+) -> axum::response::Response {
+    match export::export_ms_project_xml_checked(project, tasks, resources, assignments) {
+        Ok(body) => download_response(
+            "application/xml; charset=utf-8",
+            &format!("{base}.xml"),
+            body,
+            Some(("x-gb-export-format", header_format)),
+        ),
+        Err(error) => xml_export_refusal(error),
+    }
+}
+
 /// Export a project to MS Project XML (default), CSV, or JSON as a file
 /// download. `format=capabilities` reports separate read/write/XML support;
 /// `format=mpp` is a native-only request and never silently returns XML.
@@ -459,26 +505,26 @@ pub async fn export_project(
             return Ok((StatusCode::NOT_IMPLEMENTED, Json(payload)).into_response());
         }
         "xml" => {
-            let body =
-                export::export_ms_project_xml(&project, &tasks, &resources, &assignments);
-            return Ok(download_response(
-                "application/xml; charset=utf-8",
-                &format!("{base}.xml"),
-                body,
-                Some(("x-gb-export-format", "ms-project-xml")),
+            return Ok(xml_export_response(
+                &project,
+                &tasks,
+                &resources,
+                &assignments,
+                &base,
+                "ms-project-xml",
             ));
         }
         "mpp-legacy-xml" | "mpp_xml_v1" => {
             // Versioned transition for documented consumers that used the old
             // format=mpp XML fallback. The response says XML in both filename
             // and headers; it is never presented as a native .mpp file.
-            let body =
-                export::export_ms_project_xml(&project, &tasks, &resources, &assignments);
-            return Ok(download_response(
-                "application/xml; charset=utf-8",
-                &format!("{base}.xml"),
-                body,
-                Some(("x-gb-export-format", "ms-project-xml-legacy-v1")),
+            return Ok(xml_export_response(
+                &project,
+                &tasks,
+                &resources,
+                &assignments,
+                &base,
+                "ms-project-xml-legacy-v1",
             ));
         }
         "csv" => {

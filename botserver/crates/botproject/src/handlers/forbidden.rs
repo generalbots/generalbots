@@ -79,6 +79,14 @@ pub(super) fn store_error(error: ProjectStoreError) -> ApiError {
             })),
         ),
         ProjectStoreError::TaskXmlRename(refusal) => task_xml_rename_error(refusal),
+        ProjectStoreError::InvalidResourceUnits(message) => (
+            StatusCode::CONFLICT,
+            Json(serde_json::json!({
+                "error": message,
+                "code": "resource_units_unknown",
+                "durable": false,
+            })),
+        ),
     }
 }
 
