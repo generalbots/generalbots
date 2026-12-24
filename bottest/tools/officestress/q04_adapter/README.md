@@ -18,7 +18,10 @@ Each app is driven in-process through its public library surface:
 
 `decoded_bytes` is the decoded HTML/model size actually produced from the fixture.
 `bytes_rewritten` is the byte length actually produced by the save/export step.
-Timings are wall-clock milliseconds from `Instant`, rounded to 0.0001 ms.
+Timings are wall-clock milliseconds from `Instant`, rounded to 0.000001 ms.
+The edit-latency phase warms up once and then times a batch of repeated
+deterministic edits spanning at least 5 ms, reporting the average per edit so
+sub-microsecond edits remain measurable above timer resolution.
 
 Generated `officestress:` fixtures are intentionally OOXML-like rather than
 full Word/PowerPoint documents. The adapter first uses the strict library open;
@@ -89,5 +92,9 @@ always emits measured values. Content keys such as `content`, `text`, `body`,
 
 The offline lane verifies source contracts only. Building the example, running
 `q04 --run` on authorized hardware, collecting real `peak_rss_bytes`, and
-comparing against a measured A02 baseline remain runner/UAT work and must stay
-`UNVERIFIED` until executed there.
+comparing against a measured A02-protocol baseline remain runner/UAT work and
+must stay `UNVERIFIED` until executed there. The opt-in
+`.github/workflows/office-q04.yml` workflow measures `baseline_ref` and
+`candidate_ref` sequentially on the same runner and enforces the baseline
+comparison; unless that run produces matching hardware and `ENFORCED`
+comparison evidence, the A02 comparison stays `UNVERIFIED`.

@@ -1,6 +1,6 @@
 //! Sheets workload: XLSX import -> bounded viewport/edit -> XLSX save (#4718).
 
-use super::metrics::{elapsed_ms, Metrics};
+use super::metrics::{elapsed_ms, measure_edit_latency_ms, Metrics};
 use super::probe::measure_cancellation;
 use botsheet::storage::xlsx_first_window::{read_first_window, XlsxWindowRange};
 use botsheet::storage::{
@@ -48,15 +48,16 @@ pub(crate) fn run(input: &Arc<Vec<u8>>, fixture_name: &str) -> Result<Metrics, S
         return Err("sheets first viewport examined no rows".to_string());
     }
 
-    let edit_started = Instant::now();
-    let worksheet = sheet
-        .worksheets
-        .first_mut()
-        .ok_or_else(|| "sheets workbook has no worksheets".to_string())?;
-    worksheet
-        .data
-        .insert("0,5".to_string(), text_cell("q04 deterministic edit"));
-    let edit_latency_ms = elapsed_ms(edit_started);
+    let edit_latency_ms = measure_edit_latency_ms(|| {
+        let worksheet = sheet
+            .worksheets
+            .first_mut()
+            .ok_or_else(|| "sheets workbook has no worksheets".to_string())?;
+        worksheet
+            .data
+            .insert("0,5".to_string(), text_cell("q04 deterministic edit"));
+        Ok(())
+    })?;
 
     let save_started = Instant::now();
     let bytes_rewritten = match produce_xlsx(&sheet) {

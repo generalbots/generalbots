@@ -1,6 +1,6 @@
 //! Docs workload: DOCX import -> semantic viewport/edit -> DOCX export (#4718).
 
-use super::metrics::{elapsed_ms, Metrics};
+use super::metrics::{elapsed_ms, measure_edit_latency_ms, Metrics};
 use super::probe::measure_cancellation;
 use botdocs::semantic::{
     parse, patch, read_blocks, render, BlockKind, Operation, ReadOptions,
@@ -45,7 +45,6 @@ pub(crate) fn run(input: &Arc<Vec<u8>>) -> Result<Metrics, String> {
         return Err("docs first viewport found no semantic blocks".to_string());
     }
 
-    let edit_started = Instant::now();
     let operations = match document.blocks.first() {
         Some(block) => vec![Operation::Replace {
             id: block.id.clone(),
@@ -57,10 +56,13 @@ pub(crate) fn run(input: &Arc<Vec<u8>>) -> Result<Metrics, String> {
             text: "q04 deterministic edit".to_string(),
         }],
     };
-    let patched = patch(&document, 1, 1, &operations)
-        .map_err(|error| format!("docs edit failed: {error:?}"))?;
-    let edited_html = render(&patched.document);
-    let edit_latency_ms = elapsed_ms(edit_started);
+    let mut edited_html = String::new();
+    let edit_latency_ms = measure_edit_latency_ms(|| {
+        let patched = patch(&document, 1, 1, &operations)
+            .map_err(|error| format!("docs edit failed: {error:?}"))?;
+        edited_html = render(&patched.document);
+        Ok(())
+    })?;
 
     let save_started = Instant::now();
     let saved = convert_html_to_docx("q04 workload", &edited_html)
