@@ -70,7 +70,7 @@ fn median_metrics_for_case(case: &Value) -> BTreeMap<String, f64> {
         } else {
             (list[middle - 1] + list[middle]) / 2.0
         };
-        medians.insert(metric, (median * 10_000.0).round() / 10_000.0);
+        medians.insert(metric, (median * 1_000_000.0).round() / 1_000_000.0);
     }
     medians
 }

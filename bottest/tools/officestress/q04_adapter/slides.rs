@@ -1,6 +1,6 @@
 //! Slides workload: PPTX import -> slide viewport/edit -> PPTX export (#4718).
 
-use super::metrics::{elapsed_ms, Metrics};
+use super::metrics::{elapsed_ms, measure_edit_latency_ms, Metrics};
 use super::probe::measure_cancellation;
 use botslides::ooxml::package::rewrite_package;
 use botslides::pptx::{export_pptx_with_original, export_to_pptx, load_pptx};
@@ -43,41 +43,61 @@ pub(crate) fn run(input: &Arc<Vec<u8>>) -> Result<Metrics, String> {
         return Err("slides first viewport rendered no output".to_string());
     }
 
-    let edit_started = Instant::now();
-    let first_slide = presentation
-        .slides
-        .first_mut()
-        .ok_or_else(|| "slides deck has no slides".to_string())?;
-    let mut edited = false;
-    for element in &mut first_slide.elements {
-        if let Some(text) = element.content.text.as_mut() {
-            if !text.is_empty() {
-                text.push_str("\nq04 deterministic edit");
-                edited = true;
-                break;
+    let mut added = false;
+    let edit_latency_ms = measure_edit_latency_ms(|| {
+        let first_slide = presentation
+            .slides
+            .first_mut()
+            .ok_or_else(|| "slides deck has no slides".to_string())?;
+        if !added {
+            for element in &mut first_slide.elements {
+                if let Some(text) = element.content.text.as_mut() {
+                    if !text.is_empty() {
+                        text.push_str("\nq04 deterministic edit");
+                        added = true;
+                        return Ok(());
+                    }
+                }
+            }
+            first_slide.elements.push(SlideElement {
+                id: "q04-deterministic-edit".to_string(),
+                element_type: "text".to_string(),
+                x: 24.0,
+                y: 24.0,
+                width: 320.0,
+                height: 60.0,
+                rotation: 0.0,
+                content: ElementContent {
+                    text: Some("q04 deterministic edit".to_string()),
+                    ..Default::default()
+                },
+                style: ElementStyle::default(),
+                animations: Vec::new(),
+                z_index: 100,
+                locked: false,
+            });
+            added = true;
+            return Ok(());
+        }
+        for element in &mut first_slide.elements {
+            if let Some(text) = element.content.text.as_mut() {
+                if !text.is_empty() {
+                    text.push_str("\nq04 deterministic edit");
+                    return Ok(());
+                }
             }
         }
-    }
-    if !edited {
-        first_slide.elements.push(SlideElement {
-            id: "q04-deterministic-edit".to_string(),
-            element_type: "text".to_string(),
-            x: 24.0,
-            y: 24.0,
-            width: 320.0,
-            height: 60.0,
-            rotation: 0.0,
-            content: ElementContent {
-                text: Some("q04 deterministic edit".to_string()),
-                ..Default::default()
-            },
-            style: ElementStyle::default(),
-            animations: Vec::new(),
-            z_index: 100,
-            locked: false,
-        });
-    }
-    let edit_latency_ms = elapsed_ms(edit_started);
+        if let Some(element) = first_slide
+            .elements
+            .iter_mut()
+            .find(|element| element.id == "q04-deterministic-edit")
+        {
+            if let Some(text) = element.content.text.as_mut() {
+                text.push_str("\nq04 deterministic edit");
+            }
+        }
+        Ok(())
+    })?;
 
     let save_started = Instant::now();
     let bytes_rewritten = {

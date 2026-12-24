@@ -18,7 +18,10 @@ Each app is driven in-process through its public library surface:
 
 `decoded_bytes` is the decoded HTML/model size actually produced from the fixture.
 `bytes_rewritten` is the byte length actually produced by the save/export step.
-Timings are wall-clock milliseconds from `Instant`, rounded to 0.0001 ms.
+Timings are wall-clock milliseconds from `Instant`, rounded to 0.000001 ms.
+The edit-latency phase warms up once and then times a batch of repeated
+deterministic edits spanning at least 5 ms, reporting the average per edit so
+sub-microsecond edits remain measurable above timer resolution.
 
 Generated `officestress:` fixtures are intentionally OOXML-like rather than
 full Word/PowerPoint documents. The adapter first uses the strict library open;
