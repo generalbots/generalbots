@@ -84,7 +84,7 @@ fn final_view_import_keeps_insertions_and_excludes_deleted_ghost_text() {
 }
 #[test]
 fn revision_wrappers_and_deleted_text_stay_untouched() {
-    let source = read("botserver/crates/botdocs/src/docx_fidelity/source.rs");
+    let source = read("botserver/crates/botdocs/src/docx_fidelity/source_parse.rs");
     contains(&source, "let mut deleted_depth = 0usize;", "source deleted depth");
     contains(
         &source,

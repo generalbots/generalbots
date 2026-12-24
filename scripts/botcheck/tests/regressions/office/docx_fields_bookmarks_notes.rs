@@ -70,8 +70,12 @@ fn bookmark_snapshots_pair_both_ends_and_record_exact_spans() {
 #[test]
 fn protected_runs_keep_field_and_hidden_boundaries() {
     let anchors = read("botserver/crates/botdocs/src/docx_fidelity/anchors.rs");
-    let fields = read("botserver/crates/botdocs/src/docx_fidelity/fields.rs");
-    let source = read("botserver/crates/botdocs/src/docx_fidelity/source.rs");
+    let fields = read("botserver/crates/botdocs/src/docx_fidelity/fields_toggle.rs");
+    let source = format!(
+        "{}\n{}",
+        read("botserver/crates/botdocs/src/docx_fidelity/source.rs"),
+        read("botserver/crates/botdocs/src/docx_fidelity/source_run.rs")
+    );
     let runs = read("botserver/crates/botdocs/src/docx_patch/runs.rs");
     let format = read("botserver/crates/botdocs/src/docx_fidelity/format.rs");
     for marker in [
@@ -121,10 +125,16 @@ fn field_display_recording_is_separate_from_save_refusal() {
     ] {
         assert!(display.contains(marker), "display recording contract missing: {marker}");
     }
+    let model = read("botserver/crates/botdocs/src/docx_patch/model.rs");
+    assert!(
+        model.contains("pub unsupported_display: Vec<crate::docx_fidelity::UnsupportedDisplayRecord>"),
+        "patch display report missing: pub unsupported_display: Vec<crate::docx_fidelity::UnsupportedDisplayRecord>"
+    );
     let patch = read("botserver/crates/botdocs/src/docx_patch/mod.rs");
-    for marker in ["pub unsupported_display: Vec<crate::docx_fidelity::UnsupportedDisplayRecord>", "attach_unsupported_display"] {
-        assert!(patch.contains(marker), "patch display report missing: {marker}");
-    }
+    assert!(
+        patch.contains("attach_unsupported_display"),
+        "patch display report missing: attach_unsupported_display"
+    );
 }
 
 #[test]

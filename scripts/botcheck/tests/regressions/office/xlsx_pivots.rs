@@ -343,7 +343,11 @@ fn pivot_extraction_and_emission_contracts_preserve_native_parts() {
     );
 
     let refresh = repo_file("botserver/crates/botsheet/src/storage/xlsx_pivot_refresh.rs");
-    assert_contains(&refresh, r#"refreshOnLoad="1""#, "pending refresh state");
+    assert_contains(
+        &refresh,
+        "changed cells intersect pivot cache source",
+        "intersecting caches are refused instead of writing a stale refresh marker",
+    );
     assert_contains(
         &refresh,
         "kind.eq_ignore_ascii_case(\"worksheet\")",
@@ -363,7 +367,7 @@ fn workbook_and_relationships_distinguish_chart_sheets() {
     );
     assert_contains(
         &workbook,
-        "return Ok(preserve_only_bindings(&orig, &rels, sheet));",
+        "return Ok(preserve_only_bindings(&orig, &rels, &meta, sheet));",
         "chart/dialog/macro sheets keep structure unchanged",
     );
     let patch = repo_file("botserver/crates/botsheet/src/storage/xlsx_workbook_patch.rs");

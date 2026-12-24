@@ -104,7 +104,11 @@ fn import_resolves_each_slide_with_its_own_master_theme() {
 
 #[test]
 fn preserve_keeps_inheritance_and_uses_the_neighbouring_layout_for_new_slides() {
-    let preserve = source("botserver/crates/botslides/src/pptx/preserve.rs");
+    let preserve = [
+        source("botserver/crates/botslides/src/pptx/preserve.rs"),
+        source("botserver/crates/botslides/src/pptx/preserve_helpers.rs"),
+    ]
+    .join("\n");
     has(
         &preserve,
         "if authored.bold.is_none() && shape.format.bold == imported.format.bold {",

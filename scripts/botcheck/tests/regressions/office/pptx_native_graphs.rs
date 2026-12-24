@@ -24,7 +24,7 @@ use support::unique_temp_dir;
 
 #[test]
 fn preserve_path_snapshots_and_verifies_native_graphs() {
-    let preserve = source("botserver/crates/botslides/src/pptx/preserve.rs");
+    let preserve = [source("botserver/crates/botslides/src/pptx/preserve.rs"), source("botserver/crates/botslides/src/pptx/preserve_helpers.rs")].join("\n");
     has(
         &preserve,
         "GraphicGraphs::capture(original, &protected_parts)",

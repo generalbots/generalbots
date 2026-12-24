@@ -89,7 +89,11 @@ fn slide_timing_scan_indexes_ids_groups_builds_connectors_triggers_and_transitio
 fn ordinary_edits_splice_only_and_destructive_dependency_edits_refuse() {
     let planning = read("botserver/crates/botslides/src/pptx/planning.rs");
     let patch = read("botserver/crates/botslides/src/ooxml/patch.rs");
-    let structure = read("botserver/crates/botslides/src/ooxml/structure.rs");
+    let structure = [
+        read("botserver/crates/botslides/src/ooxml/structure.rs"),
+        read("botserver/crates/botslides/src/ooxml/shape_structure.rs"),
+    ]
+    .join("\n");
     let shape_plan = read("botserver/crates/botslides/src/pptx/shape_plan.rs");
     let preserve = read("botserver/crates/botslides/src/pptx/preserve.rs");
 
@@ -120,7 +124,7 @@ fn ordinary_edits_splice_only_and_destructive_dependency_edits_refuse() {
     );
     has(
         &structure,
-        "next_shape_id(xml, &timing)?",
+        "next_shape_id(xml, timing)?",
         "fresh id allocation checks the slide index",
     );
     has(
