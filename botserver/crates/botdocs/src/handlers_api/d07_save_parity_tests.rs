@@ -201,12 +201,14 @@ fn state(drive: Arc<MemoryDrive>) -> Arc<DocState> {
         .max_size(1)
         .connection_timeout(std::time::Duration::from_millis(50))
         .build_unchecked(manager);
-    Arc::new(DocState::with_in_memory_kb_index(
+    let mut state = DocState::with_in_memory_kb_index(
         Arc::new(pool),
         drive,
         BUCKET.to_string(),
         Arc::new(MetricsCollector::default()),
-    ))
+    );
+    state.skip_public_link_revocation = true;
+    Arc::new(state)
 }
 
 fn user() -> DocUser {
@@ -240,6 +242,34 @@ fn save_request(content: &str, expected_version: Option<u64>) -> DocsSaveRequest
         classification: None,
         allow_regenerate: false,
     }
+}
+
+fn sample_docx(text: &str) -> Result<Vec<u8>, String> {
+    use docx_rs::{Docx, Paragraph, Run};
+    let mut buffer = std::io::Cursor::new(Vec::new());
+    Docx::new()
+        .add_paragraph(Paragraph::new().add_run(Run::new().add_text(text)))
+        .build()
+        .pack(&mut buffer)
+        .map_err(|error| format!("pack the D07 source fixture: {error}"))?;
+    Ok(buffer.into_inner())
+}
+
+fn seeded_source_drive(source: &[u8]) -> Arc<MemoryDrive> {
+    let drive = Arc::new(MemoryDrive::default());
+    seed_doc(&drive, "<p>server body</p>", 1);
+    drive.seed(SOURCE_KEY, source);
+    let binding = serde_json::json!({
+        "bucket": BUCKET,
+        "key": SOURCE_KEY,
+        "version": object_etag(source),
+        "size": source.len() as u64
+    });
+    drive.seed(
+        &SourceBinding::sidecar_key(ALICE, DOC),
+        binding.to_string().as_bytes(),
+    );
+    drive
 }
 
 #[tokio::test]
@@ -331,5 +361,75 @@ async fn normal_save_and_autosave_report_the_same_drive_source_conflict() -> Res
     assert_eq!(save_body["expected_version"].as_str(), Some(stale_version.as_str()));
     assert_eq!(save_body["current_version"].as_str(), Some(current_version.as_str()));
     assert_eq!(drive.snapshot(), before, "a source conflict must write nothing");
+    Ok(())
+}
+
+#[tokio::test]
+async fn normal_save_and_autosave_report_the_same_docx_fidelity_refusal() -> Result<(), String> {
+    let source = sample_docx("Only paragraph")?;
+    let edit = "<p>First</p><p>Second</p>";
+    let request = || {
+        let mut req = save_request(edit, Some(1));
+        req.drive_source = Some(DriveSource {
+            bucket: BUCKET.to_string(),
+            path: SOURCE_KEY.to_string(),
+        });
+        req
+    };
+
+    let save_drive = seeded_source_drive(&source);
+    let save_state = state(Arc::clone(&save_drive));
+    let (_, Json(save_response)) = handle_docs_save(
+        State(Arc::clone(&save_state)),
+        user(),
+        Json(request()),
+    )
+    .await
+    .map_err(|(status, Json(body))| format!("normal save refused: {status}: {body}"))?;
+    let save_body = serde_json::to_value(&save_response).map_err(|error| error.to_string())?;
+    let auto_drive = seeded_source_drive(&source);
+    let auto_state = state(Arc::clone(&auto_drive));
+    let (_, Json(auto_response)) = handle_autosave(
+        State(Arc::clone(&auto_state)),
+        user(),
+        Json(request()),
+    )
+    .await
+    .map_err(|(status, Json(body))| format!("autosave refused: {status}: {body}"))?;
+    let auto_body = serde_json::to_value(&auto_response).map_err(|error| error.to_string())?;
+
+    assert_eq!(save_body["success"].as_bool(), Some(true));
+    assert_eq!(
+        save_body, auto_body,
+        "normal save and autosave share the fidelity refusal contract"
+    );
+    assert_eq!(save_body["fidelity"].as_str(), Some("model_only"));
+    assert_eq!(
+        save_body["fidelity_reason"].as_str(),
+        Some("doc_save_fidelity_refused")
+    );
+    assert_eq!(save_body["target"]["in_place"].as_bool(), Some(false));
+    assert_eq!(save_body["untouched_source"]["path"].as_str(), Some(SOURCE_KEY));
+    assert_eq!(
+        save_body["untouched_source"]["in_place"].as_bool(),
+        Some(false)
+    );
+    assert_eq!(
+        save_body["docx_patch"]["warnings"][0]["code"].as_str(),
+        Some("paragraph_count_drift")
+    );
+    let docs_path = format!("{}/{DOC}.html", get_user_docs_path(ALICE));
+    for (drive, label) in [(&save_drive, "save"), (&auto_drive, "autosave")] {
+        assert_eq!(
+            drive.read(BUCKET, SOURCE_KEY),
+            Some(source.clone()),
+            "{label} must leave the opened DOCX byte-identical"
+        );
+        assert_eq!(
+            drive.read(BUCKET, &docs_path).as_deref(),
+            Some(edit.as_bytes()),
+            "{label} must keep the editable edit in the Docs copy"
+        );
+    }
     Ok(())
 }

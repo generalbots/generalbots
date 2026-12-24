@@ -239,6 +239,14 @@ jobs:
           node botui/ui/suite/tests/issue_4711_botooxml_bridge_offline.js
           node botui/ui/suite/tests/issue_4711_botooxml_worker_offline.js
           node botui/ui/suite/tests/issue_4711_botooxml_reset_offline.js
+      - name: Run Docs D07 UI and agent parity offline tests (#4685)
+        run: |
+          node botui/ui/suite/tests/issue_4685_d07_path_convergence_offline.js
+          node botui/ui/suite/tests/issue_4685_d07_recovery_choices_offline.js
+          node botui/ui/suite/tests/issue_4685_d07_ui_states_revision_offline.js
+          node botui/ui/suite/tests/issue_4685_docx_table_save_offline.js
+          node botui/ui/suite/tests/issue_4685_large_save_policy_offline.js
+          node botui/ui/suite/tests/issue_4685_refused_draft_reopen_offline.js
       - name: Install wasm32-unknown-unknown target
         run: rustup target add wasm32-unknown-unknown
       - name: Check botooxml for wasm32-unknown-unknown

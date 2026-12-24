@@ -301,6 +301,77 @@ function response(status, ok, body) {
     "the continued edit is saved with no stale draft left behind"
   );
 
+  // --- 4. a conflict-refused draft also reopens editable ------------------
+  const conflictStorage = makeStorage();
+  conflictStorage.setItem("gb-local-identity", "user-1/workspace-a");
+  const conflictBody = "<p>conflict draft survives cold reopen</p>";
+  const conflictPage = makePage(conflictStorage, "<p>server body</p>", function () {
+    return response(409, false, {
+      error: "The document changed since you loaded it",
+      code: "doc_save_version_conflict",
+      id: "doc-1",
+      expected_version: 1,
+      current_version: 2,
+      current_content: "<p>remote body</p>",
+      retry_with: { expected_version: 2 },
+    });
+  });
+  conflictPage.article.innerHTML = conflictBody;
+  conflictPage.sandbox.scheduleSave("doc-1", conflictBody, "Report");
+  await conflictPage.sandbox.flushDocSave("doc-1");
+  const conflictDraft = conflictPage.sandbox.GBOfflineDraft.load("docs:doc-1");
+  check(
+    conflictPage.fetchCalls.length === 1 &&
+      !!conflictDraft && conflictDraft.c === conflictBody &&
+      conflictPage.saveStatus.textContent === "Save failed — draft kept locally" &&
+      conflictPage.article.innerHTML === conflictBody &&
+      !conflictPage.sandbox.docsIsReadOnly(),
+    "a conflict refusal keeps the edited body as an editable local draft"
+  );
+  const reopenedConflict = makePage(conflictStorage, "<p>server body</p>", function (call, index) {
+    const previous = index === 1 ? 2 : 3;
+    return response(200, true, {
+      id: "doc-1", success: true,
+      target: { bucket: "u.gbai", path: "docs/u/doc-1.json", in_place: true },
+      fidelity: "in_place",
+      previous_version: String(previous),
+      new_version: String(previous + 1),
+      message: "Saved conflict draft",
+    });
+  });
+  reopenedConflict.sandbox.checkDocDraftOnLoad();
+  const conflictBanner = findNode(reopenedConflict.document.body, function (node) {
+    return node.id === "gb-offline-banner";
+  });
+  const conflictRestore = buttonsOf(conflictBanner)[0];
+  check(
+    !!conflictBanner && conflictBanner.style.display === "flex" &&
+      !!conflictRestore && conflictRestore.textContent === "Restore",
+    "reopening a conflict-refused document offers the stored draft"
+  );
+  if (conflictRestore) conflictRestore.click();
+  await reopenedConflict.sandbox.flushDocSave("doc-1");
+  check(
+    reopenedConflict.fetchCalls.length === 1 &&
+      parseBody(reopenedConflict.fetchCalls[0]).content === conflictBody &&
+      parseBody(reopenedConflict.fetchCalls[0]).allow_regenerate === undefined &&
+      reopenedConflict.article.innerHTML === conflictBody &&
+      reopenedConflict.saveStatus.textContent === "All changes saved" &&
+      reopenedConflict.article.getAttribute("contenteditable") === "true" &&
+      reopenedConflict.sandbox.GBOfflineDraft.load("docs:doc-1") === null,
+    "the restored conflict draft saves through the normal queue and stays editable"
+  );
+  const conflictNext = "<p>continued edit after conflict reopen</p>";
+  reopenedConflict.article.innerHTML = conflictNext;
+  reopenedConflict.sandbox.scheduleSave("doc-1", conflictNext, "Report");
+  await reopenedConflict.sandbox.flushDocSave("doc-1");
+  check(
+    reopenedConflict.fetchCalls.length === 2 &&
+      parseBody(reopenedConflict.fetchCalls[1]).content === conflictNext &&
+      reopenedConflict.saveStatus.textContent === "All changes saved",
+    "a reopened conflict draft remains editable and saves the next edit"
+  );
+
   if (failures.length) {
     console.error("#4685 refused draft reopen checks failed: " + failures.length + " (passed " + passed + ")");
     process.exit(1);

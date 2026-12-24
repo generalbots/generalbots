@@ -60,14 +60,21 @@ function docsClearSaveReceipt() {
 // #4127 — a conflict replaces the success receipt and is rendered as a
 // warning that wraps to the full width of the status bar (no ellipsis), so the
 // explanation is readable at 1366x768 and 1024x768.
-function setSaveConflictStatus(text) {
+// #4685 — a conflict never offers a blind Retry; a safe Save a copy action is
+// appended when the caller can preserve the unsaved body.
+function setSaveConflictStatus(text, options) {
   var el = document.getElementById("saveStatus");
   if (!el) return;
+  var o = options || {};
   el.textContent = text;
   el.style.color = SAVE_ERR_COLOR;
   el.setAttribute("data-conflict", "1");
   el.removeAttribute("data-failure");
   docsClearSaveReceipt();
+  if (typeof o.copy === "function" && typeof docsSaveFailureAction === "function") {
+    el.setAttribute("data-failure", "1");
+    docsSaveFailureAction(el, docsT("docs-save-copy", "Save a copy"), o.copy);
+  }
 }
 
 // Keep the queue across desktop window remounts. A delayed response from an
@@ -470,12 +477,20 @@ function scheduleSave(id, content) {
         if (kept) {
           var guardNow = typeof docsConflictGuard === "function" ? docsConflictGuard() : null;
           var conflictStatus = err && err.conflict && guardNow ? guardNow.status(docId) : "";
+          var draftCopy = function () { docsSaveRecoverableCopy(failedBody, entry.title); };
           if (conflictStatus) {
-            setSaveConflictStatus(conflictStatus);
+            setSaveConflictStatus(conflictStatus, { copy: draftCopy });
           } else {
-            setSaveStatus(
+            // #4685 — a kept draft still offers explicit recovery: Save a copy
+            // always, and Retry only for a non-conflict failure (never a blind
+            // retry against a changed revision).
+            var draftRecovery = { copy: draftCopy };
+            if (!(err && err.conflict)) {
+              draftRecovery.retry = function () { scheduleSave(docId, failedBody, entry.title); };
+            }
+            docsSaveFailureStatus(
               docsT("docs-save-draft-kept", "Save failed — draft kept locally"),
-              true
+              draftRecovery
             );
           }
           docsShowDraftBanner(
