@@ -51,6 +51,10 @@ pub(crate) struct CellPatch {
     pub(crate) changed_cells: Vec<(u32, u32)>,
     /// True when the model changed semantic content (not only missing caches).
     pub(crate) semantic_edit: bool,
+    /// True when a formula was added, changed or removed on this sheet.
+    pub(crate) formula_changed: bool,
+    /// True when a formula cache `<v>`/`t` was refreshed on this sheet.
+    pub(crate) cache_written: bool,
     /// Typed degradations for this part.
     pub(crate) warnings: Vec<PassthroughWarning>,
 }
@@ -102,6 +106,8 @@ pub(crate) fn patch_cells(
     let mut reemitted = 0usize;
     let mut changed_cells: Vec<(u32, u32)> = Vec::new();
     let mut semantic_edit = false;
+    let mut formula_changed = false;
+    let mut cache_written = false;
     let mut warnings: Vec<PassthroughWarning> = Vec::new();
     let mut edits: Vec<(usize, usize, String)> = Vec::new();
     let mut insertions: HashMap<u32, Vec<(u32, String)>> = HashMap::new();
@@ -160,6 +166,13 @@ pub(crate) fn patch_cells(
                     };
                     edits.push((source.start, source.end, replacement));
                     reemitted += 1;
+                    // Shared-group reconciliation materializes the group
+                    // members as concrete formulas and rewrites their caches,
+                    // even when the member's expression is unchanged.
+                    formula_changed = true;
+                    if matches!(rewrite, SharedRewrite::Formula { .. }) {
+                        cache_written = true;
+                    }
                     if semantic {
                         semantic_edit = true;
                         changed_cells.push((row, col));
@@ -181,6 +194,7 @@ pub(crate) fn patch_cells(
                             continue;
                         }
                         guards.check_rewrite(&reference, row, col)?;
+                        cache_written = true;
                         if formula_cache_from_source(source_raw).is_some() {
                             semantic_edit = true;
                         }
@@ -210,11 +224,17 @@ pub(crate) fn patch_cells(
                 edits.push((source.start, source.end, replacement));
                 reemitted += 1;
                 semantic_edit = true;
+                if matches!(desired, Desired::Formula(_)) || parts.has_formula {
+                    formula_changed = true;
+                }
                 changed_cells.push((row, col));
             }
             None => {
                 guards.check_insert(&reference, row, col)?;
                 validate_numeric_edit(&reference, desired.number(), cell)?;
+                if matches!(desired, Desired::Formula(_)) {
+                    formula_changed = true;
+                }
                 let prefix = if scan.rows.contains_key(&row) {
                     row_prefix
                 } else {
@@ -264,6 +284,8 @@ pub(crate) fn patch_cells(
         );
         edits.push((cell.start, cell.end, replacement));
         reemitted += 1;
+        formula_changed = true;
+        cache_written = true;
     }
 
     if edits.is_empty() && insertions.is_empty() {
@@ -273,6 +295,8 @@ pub(crate) fn patch_cells(
             reemitted,
             changed_cells,
             semantic_edit,
+            formula_changed,
+            cache_written,
             warnings,
         });
     }
@@ -319,6 +343,8 @@ pub(crate) fn patch_cells(
         reemitted,
         changed_cells,
         semantic_edit,
+        formula_changed,
+        cache_written,
         warnings,
     })
 }
