@@ -36,16 +36,31 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 150
     steps:
-      - name: Checkout Q04 candidate
+      - name: Checkout repository history
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
-          ref: ${{ inputs.candidate_ref || github.sha }}
+          ref: ${{ github.sha }}
           fetch-depth: 0
           persist-credentials: false
+      - name: Resolve Q04 input refs and check out candidate
+        id: resolve-q04-refs
+        env:
+          BASELINE_INPUT_REF: ${{ inputs.baseline_ref }}
+          CANDIDATE_INPUT_REF: ${{ inputs.candidate_ref || github.sha }}
+        run: |
+          set -euo pipefail
+          # actions/checkout only accepts branch/tag names or full 40-char SHAs
+          # in its ref input. Resolve short SHAs and other revisions here so
+          # workflow_dispatch inputs work consistently.
+          baseline_sha="$(git rev-parse --verify "${BASELINE_INPUT_REF}^{commit}")"
+          candidate_sha="$(git rev-parse --verify "${CANDIDATE_INPUT_REF}^{commit}")"
+          git checkout --detach "${candidate_sha}"
+          echo "baseline_sha=${baseline_sha}" >> "$GITHUB_OUTPUT"
+          echo "candidate_sha=${candidate_sha}" >> "$GITHUB_OUTPUT"
       - name: Checkout A02 baseline
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
-          ref: ${{ inputs.baseline_ref }}
+          ref: ${{ steps.resolve-q04-refs.outputs.baseline_sha }}
           path: baseline
           fetch-depth: 0
           persist-credentials: false
