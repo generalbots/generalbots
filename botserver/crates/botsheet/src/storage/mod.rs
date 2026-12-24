@@ -310,6 +310,8 @@ mod save_back_replay_tests;
 #[cfg(all(test, feature = "xlsx"))]
 mod save_back_converted_source_tests;
 #[cfg(all(test, feature = "xlsx"))]
+mod save_back_handler_status_tests;
+#[cfg(all(test, feature = "xlsx"))]
 mod save_copy_tests;
 pub mod save_copy;
 pub(crate) mod save_back;
