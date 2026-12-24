@@ -160,4 +160,32 @@ h.test("a durable save clears dirtiness and allows close", async () => {
   h.assert(closed === true, "a clean durable deck can close");
 });
 
+h.test("a source-version conflict keeps the editor open and stays not persisted", async () => {
+  const app = fixture(
+    () =>
+      response({
+        success: true,
+        id: "deck1",
+        fidelity: "not_written",
+        reason: "source_version_conflict",
+        code: "source_version_conflict",
+        conflict: {
+          code: "source_version_conflict",
+          message: "the Drive file changed after it was opened",
+          options: ["save_my_copy", "reload_from_drive", "review_changes"],
+          pending_edits: true,
+        },
+      }),
+    { allowDiscard: false }
+  );
+  app.meta.persisted = false;
+  const result = await app.window.GBSlidesClose.ensurePersisted();
+  h.assert(result.ok === false, "a conflict must not report durable success");
+  h.assert(app.window.GBSlidesClose.notPersisted(), "the conflict leaves the deck unpersisted");
+  h.assert(app.window.GBSlidesClose.hasUnsaved(), "pending edits stay dirty after a conflict");
+  h.assert(app.meta.persisted === false, "conflict must not mark the local deck persisted");
+  const closed = await app.root.gbBeforeClose();
+  h.assert(closed === false, "the editor stays open on conflict");
+});
+
 h.finish();

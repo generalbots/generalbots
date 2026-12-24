@@ -2,7 +2,7 @@
 
 use super::super::preserve::{preserve_pptx, PreservedPptx};
 use super::super::test_support::{
-    add_part, full_deck, full_deck_with_notes_master, model, model_with, remove_part,
+    add_part, full_deck, full_deck_with_notes_master, has_part, model, model_with, remove_part,
     rewrite_part, shape, source_of, text_box,
 };
 
@@ -85,6 +85,23 @@ fn moving_a_shape_without_an_authored_transform_is_refused() {
             assert_eq!(report.slides_patched, 0);
         }
         other => panic!("a missing transform must be refused when moved: {other:?}"),
+    }
+}
+
+#[test]
+fn out_of_range_geometry_is_refused_with_a_typed_code() {
+    let original = full_deck(&[&text_box(10, 20, 400, 100, &["Text"], true)], &[None]);
+    let source = source_of(&original);
+    for value in [f64::NAN, f64::INFINITY, 1.0e30] {
+        let mut edited = model(vec![shape(&["Text"], (10.0, 20.0, 400.0, 100.0))]);
+        edited[0].shapes[0].rect.x = value;
+        match preserve_pptx(&original, &source, &[edited]).expect("preserve") {
+            PreservedPptx::Refused(report) => {
+                assert_eq!(report.warning_codes(), "geometry_out_of_range", "{value}");
+                assert_eq!(report.slides_patched, 0, "{value}");
+            }
+            other => panic!("out-of-range geometry {value} must refuse: {other:?}"),
+        }
     }
 }
 
@@ -193,6 +210,40 @@ fn a_missing_notes_target_is_refused_instead_of_creating_a_guessed_page() {
         }
         other => panic!("a dangling notes target must refuse: {other:?}"),
     }
+}
+
+#[test]
+fn a_broken_notes_backlink_is_refused_without_creating_a_page() {
+    let original = full_deck(
+        &[&text_box(10, 20, 400, 100, &["Body"], true)],
+        &[Some("Talk about rice")],
+    );
+    let broken = rewrite_part(
+        &original,
+        "ppt/notesSlides/_rels/notesSlide1.xml.rels",
+        |rels| rels.replace("slides/slide1.xml", "slides/slide2.xml"),
+    );
+    match preserve_pptx(
+        &broken,
+        &source_of(&broken),
+        &[model_with(
+            vec![shape(&["Body"], (10.0, 20.0, 400.0, 100.0))],
+            &["Talk about beans"],
+        )],
+    )
+    .expect("preserve")
+    {
+        PreservedPptx::Refused(report) => {
+            assert_eq!(report.warning_codes(), "notes_target_invalid");
+            assert_eq!(report.slides_patched, 0);
+        }
+        other => panic!("a notes page with a broken backlink must refuse: {other:?}"),
+    }
+    assert!(
+        !has_part(&broken, "ppt/notesSlides/notesSlide2.xml"),
+        "refusal must not create a guessed replacement notes part"
+    );
+    assert!(has_part(&broken, "ppt/notesSlides/notesSlide1.xml"));
 }
 
 #[test]

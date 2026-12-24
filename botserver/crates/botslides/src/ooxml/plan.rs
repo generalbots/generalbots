@@ -40,12 +40,35 @@ pub struct GeometryPx {
 impl GeometryPx {
     /// Whether two rectangles are the same within half a pixel — the rounding
     /// of `px → EMU → px` must never turn an untouched shape into a patch.
+    /// Non-finite model values are always an edit so they reach the range
+    /// refusal instead of comparing false against every authored rectangle.
     pub fn differs_from(&self, other: &Self) -> bool {
         const TOLERANCE: f64 = 0.5;
-        (self.x - other.x).abs() > TOLERANCE
+        !self.is_finite()
+            || !other.is_finite()
+            || (self.x - other.x).abs() > TOLERANCE
             || (self.y - other.y).abs() > TOLERANCE
             || (self.width - other.width).abs() > TOLERANCE
             || (self.height - other.height).abs() > TOLERANCE
+    }
+
+    /// True when every coordinate is a finite number.
+    pub fn is_finite(&self) -> bool {
+        self.x.is_finite()
+            && self.y.is_finite()
+            && self.width.is_finite()
+            && self.height.is_finite()
+    }
+
+    /// The four authored coordinates quantized once to EMU, or `None` when a
+    /// value is non-finite or outside the safe EMU range.
+    pub fn emu_values(&self) -> Option<[i64; 4]> {
+        let values = [self.x, self.y, self.width, self.height];
+        let mut out = [0i64; 4];
+        for (index, value) in values.iter().enumerate() {
+            out[index] = super::edits::emu_value(*value)?;
+        }
+        Some(out)
     }
 }
 

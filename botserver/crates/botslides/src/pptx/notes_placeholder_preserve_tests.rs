@@ -2,8 +2,8 @@
 //! footer placeholders, the notes master and both slide relationships intact.
 
 use super::test_support::{
-    full_deck_with_notes_master, model_with, part, raw_entry, rewrite_part, shape, source_of,
-    text_box,
+    add_part, full_deck_with_notes_master, model_with, part, raw_entry, rewrite_part, shape,
+    source_of, text_box,
 };
 use super::{notes_master, preserve::preserve_pptx, PreservedPptx};
 use crate::ooxml::notes::{notes_backlink, notes_part};
@@ -204,4 +204,79 @@ fn editing_notes_body_keeps_dt_sld_num_ftr_master_and_backlink_untouched() {
     assert_eq!(notes.paragraphs, vec!["Talk about beans".to_string()]);
     let editor = crate::pptx::load_pptx(&patched).expect("reopen editor model");
     assert_eq!(editor.slides[0].notes.as_deref(), Some("Talk about beans"));
+}
+
+
+#[test]
+fn one_notes_edit_leaves_slide_text_other_notes_and_narration_media_identical() {
+    let base = full_deck_with_notes_master(
+        &[
+            &text_box(10, 20, 400, 100, &["Body one"], true),
+            &text_box(10, 20, 400, 100, &["Body two"], true),
+        ],
+        &[Some("Talk about rice"), Some("Keep other notes")],
+    );
+    let media_part = "ppt/media/narration.m4a";
+    let with_media = add_part(&base, media_part, "narration audio bytes");
+    let slide_one_rels = "<Relationships xmlns=\"http://schemas.openxmlformats.org/package/2006/relationships\">\
+        <Relationship Id=\"rId1\" Type=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships/notesSlide\" Target=\"../notesSlides/notesSlide1.xml\"/>\
+        <Relationship Id=\"rId2\" Type=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships/audio\" Target=\"../media/narration.m4a\"/>\
+        </Relationships>";
+    let original = rewrite_part(
+        &with_media,
+        "ppt/slides/_rels/slide1.xml.rels",
+        |_| slide_one_rels.to_string(),
+    );
+    let source = source_of(&original);
+    let model = [
+        model_with(
+            vec![shape(&["Body one"], (10.0, 20.0, 400.0, 100.0))],
+            &["Talk about beans"],
+        ),
+        model_with(
+            vec![shape(&["Body two"], (10.0, 20.0, 400.0, 100.0))],
+            &["Keep other notes"],
+        ),
+    ];
+    let patched = match preserve_pptx(&original, &source, &model).expect("preserve") {
+        PreservedPptx::Patched(bytes, report) => {
+            assert!(report.warnings.is_empty(), "{report:?}");
+            assert_eq!(report.slides_patched, 1, "only the selected notes page changes");
+            bytes
+        }
+        other => panic!("editing one notes body must patch: {other:?}"),
+    };
+    assert_eq!(
+        part(&patched, NOTES_PART),
+        part(&original, NOTES_PART).replace("Talk about rice", "Talk about beans")
+    );
+    for untouched in [
+        SLIDE_PART,
+        "ppt/slides/slide2.xml",
+        "ppt/notesSlides/notesSlide2.xml",
+        NOTES_RELS,
+        "ppt/slides/_rels/slide2.xml.rels",
+        "ppt/notesSlides/_rels/notesSlide2.xml.rels",
+        "ppt/slides/_rels/slide1.xml.rels",
+        NOTES_MASTER,
+        media_part,
+    ] {
+        assert_eq!(
+            raw_entry(&patched, untouched),
+            raw_entry(&original, untouched),
+            "{untouched} must stay byte-identical"
+        );
+    }
+    assert_eq!(part(&patched, media_part), "narration audio bytes");
+    let reopened = crate::ooxml::load_pptx_preserving(&patched).expect("cold reopen");
+    assert_eq!(reopened.slides[0].texts, vec!["Body one".to_string()]);
+    assert_eq!(reopened.slides[1].texts, vec!["Body two".to_string()]);
+    assert_eq!(
+        reopened.slides[0].notes.as_ref().map(|notes| notes.paragraphs.clone()),
+        Some(vec!["Talk about beans".to_string()])
+    );
+    assert_eq!(
+        reopened.slides[1].notes.as_ref().map(|notes| notes.paragraphs.clone()),
+        Some(vec!["Keep other notes".to_string()])
+    );
 }

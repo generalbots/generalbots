@@ -219,3 +219,49 @@ fn planner_refuses_out_of_range_paragraph_or_run_selection() {
     assert!(bad_single.ops.is_empty());
     assert_eq!(bad_single.run_formatting_unsupported, Some(0));
 }
+
+
+#[test]
+fn a_run_edit_keeps_bullets_hyperlinks_line_breaks_end_properties_and_language() {
+    let body = shape_xml(
+        "<a:pPr marL=\"228600\" lvl=\"1\"><a:buChar char=\"\u{2022}\"/></a:pPr>\
+         <a:r><a:rPr b=\"1\" lang=\"en-US\"><a:hlinkClick r:id=\"rId7\"/></a:rPr><a:t>Q1</a:t></a:r>\
+         <a:br/><a:r><a:rPr i=\"1\" lang=\"pt-BR\"/><a:t>continued</a:t></a:r>\
+         <a:endParaRPr lang=\"en-US\"/>",
+    );
+    let original = package(&[(S1, slide_xml(&body).as_str())]);
+    let original_slide = part(&original, S1);
+    let plan = SlidePatch {
+        part: S1.to_string(),
+        shapes: vec![ShapePatch {
+            shape: 0,
+            shape_id: None,
+            paragraphs: vec![ParagraphOp::Rewrite {
+                index: 0,
+                run: Some(0),
+                text: "Q2continued".to_string(),
+            }],
+            geometry: None,
+            format: None,
+        }],
+        tables: Vec::new(),
+    };
+    let patched = update_pptx_parts(&original, &[plan]).expect("selected rich run patch");
+    let content = part(&patched.bytes, S1);
+    assert_eq!(
+        content,
+        original_slide.replace("<a:t>Q1</a:t>", "<a:t>Q2</a:t>"),
+        "only the selected run's text span may change"
+    );
+    for marker in [
+        "<a:pPr marL=\"228600\" lvl=\"1\">",
+        "<a:buChar char=\"\u{2022}\"/>",
+        "<a:hlinkClick r:id=\"rId7\"/>",
+        "<a:br/>",
+        "<a:rPr b=\"1\" lang=\"en-US\">",
+        "<a:rPr i=\"1\" lang=\"pt-BR\"/>",
+        "<a:endParaRPr lang=\"en-US\"/>",
+    ] {
+        assert!(content.contains(marker), "run edit lost {marker}: {content}");
+    }
+}

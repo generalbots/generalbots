@@ -115,7 +115,14 @@ pub fn plan_shapes(
         report.preserved = report.preserved.saturating_add(plan.preserved);
         report.re_emitted = report.re_emitted.saturating_add(plan.re_emitted);
 
-        let geometry = moved_geometry(index, source_index, source_shape, model_shape, report)?;
+        let geometry = moved_geometry(
+            index,
+            source_index,
+            &source.part,
+            source_shape,
+            model_shape,
+            report,
+        )?;
         // #3268 — a formatting-only edit (bold, size, colour, font, alignment)
         // is not a rewrite: the run text stays and only the `a:rPr`/`a:pPr`
         // elements the user changed are patched. A value the shape holds
@@ -201,6 +208,7 @@ fn insert_anchor(
 fn moved_geometry(
     index: usize,
     shape_index: usize,
+    part: &str,
     source_shape: &Shape,
     model_shape: &ModelShape,
     report: &mut PptxPatchReport,
@@ -215,6 +223,13 @@ fn moved_geometry(
     if source_shape.grouped {
         report.warn(PptxPatchWarning::GroupedShapeGeometry {
             slide: index,
+            shape: shape_index,
+        });
+        return None;
+    }
+    if !model_shape.rect.is_finite() || model_shape.rect.emu_values().is_none() {
+        report.warn(PptxPatchWarning::GeometryOutOfRange {
+            part: part.to_string(),
             shape: shape_index,
         });
         return None;

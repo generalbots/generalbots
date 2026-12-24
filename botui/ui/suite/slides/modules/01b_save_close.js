@@ -486,17 +486,28 @@
         var conflict = conflictFromBody(body);
         if (conflict) {
           state.lastSaveBody = body;
-          if (isDurableSave(body)) {
-            noteDurableSave(body);
-            state.titleDirty = false;
-            state.notPersisted = false;
-          }
           showConflict(conflict, {
             origin: "save",
             deckId: (body && body.id) || deckId(),
             body: body
           });
-          return body;
+          if (isDurableSave(body)) {
+            noteDurableSave(body);
+            state.titleDirty = false;
+            state.notPersisted = false;
+            return body;
+          }
+          // #4700 — a source-version conflict is not a durable save: keep the
+          // pending edits dirty and never let close/export treat it as saved.
+          state.titleDirty = true;
+          state.notPersisted = true;
+          var conflictError = new Error(
+            (body && (body.message || body.error)) || "presentation changed on Drive");
+          conflictError.status = response.status;
+          conflictError.body = body || {};
+          conflictError.code = body && body.code;
+          conflictError.notPersisted = true;
+          throw conflictError;
         }
         if (!isDurableSave(body)) {
           var refused = new Error("presentation not persisted");
