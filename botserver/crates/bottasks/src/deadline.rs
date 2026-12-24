@@ -532,17 +532,24 @@ pub fn plan_reminder_jobs(
         return plan;
     };
     let advance_at = due_date - Duration::minutes(policy.advance_minutes.max(0));
-    plan.push(ReminderPlanItem {
-        stage: ReminderStage::Advance,
-        scheduled_for: advance_at,
-        recipient: Some(owner),
-    });
     let grace_at = due_date + Duration::minutes(policy.grace_minutes.max(0));
-    plan.push(ReminderPlanItem {
-        stage: ReminderStage::Grace,
-        scheduled_for: grace_at,
-        recipient: Some(owner),
-    });
+    // Zero offsets suppress the redundant stage. When both are zero an explicit
+    // single-time follow-up still schedules exactly one advance notice at due.
+    let single_at = policy.advance_minutes <= 0 && policy.grace_minutes <= 0;
+    if single_at || policy.advance_minutes > 0 {
+        plan.push(ReminderPlanItem {
+            stage: ReminderStage::Advance,
+            scheduled_for: advance_at,
+            recipient: Some(owner),
+        });
+    }
+    if !single_at && policy.grace_minutes > 0 {
+        plan.push(ReminderPlanItem {
+            stage: ReminderStage::Grace,
+            scheduled_for: grace_at,
+            recipient: Some(owner),
+        });
+    }
     let escalation_at = add_business_minutes(
         grace_at,
         policy.unanswered_business_minutes.max(0),
@@ -644,5 +651,35 @@ mod tests {
         let grace = items.iter().find(|i| i.stage == ReminderStage::Grace).expect("grace");
         assert_eq!(advance.scheduled_for, due - Duration::minutes(60));
         assert_eq!(grace.scheduled_for, due + Duration::minutes(30));
+    }
+
+    #[test]
+    fn zero_offsets_schedule_a_single_stage_at_requested_time() {
+        let zone = Tz::America__Sao_Paulo;
+        let due = zone
+            .with_ymd_and_hms(2026, 12, 24, 12, 0, 0)
+            .single()
+            .expect("due")
+            .with_timezone(&Utc);
+        let owner = Uuid::new_v4();
+        let mut policy = policy();
+        policy.advance_minutes = 180;
+        policy.grace_minutes = 0;
+        let items = plan_reminder_jobs(due, Some(owner), &policy);
+        assert_eq!(items.len(), 1);
+        assert_eq!(items[0].stage, ReminderStage::Advance);
+        assert_eq!(items[0].scheduled_for, due - Duration::minutes(180));
+        policy.advance_minutes = 0;
+        policy.grace_minutes = 120;
+        let items = plan_reminder_jobs(due, Some(owner), &policy);
+        assert_eq!(items.len(), 1);
+        assert_eq!(items[0].stage, ReminderStage::Grace);
+        assert_eq!(items[0].scheduled_for, due + Duration::minutes(120));
+        policy.advance_minutes = 0;
+        policy.grace_minutes = 0;
+        let items = plan_reminder_jobs(due, Some(owner), &policy);
+        assert_eq!(items.len(), 1);
+        assert_eq!(items[0].stage, ReminderStage::Advance);
+        assert_eq!(items[0].scheduled_for, due);
     }
 }
