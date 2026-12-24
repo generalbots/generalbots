@@ -63,12 +63,35 @@ pub fn canonical_user_id(sub: &str) -> Result<String, JwtVerifyError> {
 /// subject, so a collaborator never gets to choose their own label. The id is
 /// the canonical one from [`canonical_user_id`], never the raw claim.
 pub fn extract_user_from_token(token: &str) -> Result<(String, String), JwtVerifyError> {
-    let verified = verify_saas_jwt(token)?;
-    let name = verified
-        .email
-        .clone()
-        .unwrap_or_else(|| verified.sub.clone());
-    Ok((canonical_user_id(&verified.sub)?, name))
+    match verify_saas_jwt(token) {
+        Ok(verified) => {
+            let name = verified
+                .email
+                .clone()
+                .unwrap_or_else(|| verified.sub.clone());
+            Ok((canonical_user_id(&verified.sub)?, name))
+        }
+        Err(error) => {
+            // Suite/cloud cookie sessions use an opaque `gb_*` server-issued
+            // token rather than a signed JWT. Accept it only when it is present
+            // in the verified login-session cache (which rehydrates after
+            // restarts); unknown or forged values keep the JWT refusal.
+            if let Some(entry) = botsecurity_core::lookup_session_cache(token) {
+                let subject = if entry.user_id.trim().is_empty() {
+                    entry.email.clone()
+                } else {
+                    entry.user_id.clone()
+                };
+                let name = if entry.email.trim().is_empty() {
+                    subject.clone()
+                } else {
+                    entry.email.clone()
+                };
+                return Ok((canonical_user_id(&subject)?, name));
+            }
+            Err(error)
+        }
+    }
 }
 
 /// Resolves the collaborator from every credential a WS upgrade can carry.
