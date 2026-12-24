@@ -200,6 +200,126 @@ fn fnv1a_hex(bytes: &[u8]) -> String {
     format!("{hash:016x}")
 }
 
+/// P07 — source metadata omitted from the semantic plan fingerprint (timezone
+/// disclosures, preserved unknown XML, time-of-day/constraint metadata and
+/// import warnings) still changes the approval seen by the planner.
+fn source_binding_fingerprint(incoming: &ImportResult) -> String {
+    let mut buffer = String::new();
+    buffer.push_str(&format!(
+        "project_meta|{:?}|{:?}|{:?}|{:?}|{:?}|{:?}|{:?}|{:?}\n",
+        incoming.project.status_date,
+        incoming.project.settings.schedule_direction,
+        incoming.project.settings.project_start_datetime,
+        incoming.project.settings.project_finish_datetime,
+        incoming.project.settings.source_calendar_uid,
+        incoming.project.settings.source_calendar_name,
+        incoming.project.settings.preserved_source_xml,
+        incoming.warnings
+    ));
+    let task_uid_by_id: std::collections::HashMap<uuid::Uuid, Option<i64>> = incoming
+        .tasks
+        .iter()
+        .map(|task| (task.id, task.meta.source.source_uid))
+        .collect();
+    let resource_uid_by_id: std::collections::HashMap<uuid::Uuid, Option<i64>> = incoming
+        .resources
+        .iter()
+        .map(|resource| (resource.id, resource.meta.source.source_uid))
+        .collect();
+    let mut tasks: Vec<&ProjectTask> = incoming.tasks.iter().collect();
+    tasks.sort_by_key(|task| {
+        (
+            task.meta.source.source_uid.unwrap_or(i64::MAX),
+            task.wbs.clone(),
+            task.name.clone(),
+        )
+    });
+    for task in tasks {
+        let parent_uid = task
+            .parent_id
+            .and_then(|parent_id| task_uid_by_id.get(&parent_id).copied().flatten());
+        buffer.push_str(&format!(
+            "task_meta|{}|{}|{}|{}|{}|{}|{}|{}|{}|{}|{}|{}|{}|{}|{}|{}|{}|{}|{}|{}|{}|{}|{}\n",
+            format!("{:?}", task.meta.source.source_uid),
+            format!("{:?}", parent_uid),
+            format!("{:?}", task.meta.start_datetime),
+            format!("{:?}", task.meta.end_datetime),
+            format!("{:?}", task.meta.raw_source_duration),
+            format!("{:?}", task.meta.task_mode),
+            format!("{:?}", task.meta.constraint_type),
+            format!("{:?}", task.meta.constraint_date),
+            format!("{:?}", task.meta.deadline),
+            format!("{:?}", task.meta.elapsed_duration),
+            format!("{:?}", task.meta.calendar_uid),
+            format!("{:?}", task.actual_start),
+            format!("{:?}", task.actual_finish),
+            format!("{:?}", task.actual_hours),
+            format!("{:?}", task.actual_work),
+            format!("{:?}", task.remaining_duration_days),
+            format!("{:?}", task.remaining_work_hours),
+            format!("{:?}", task.physical_percent_complete),
+            format!("{:?}", task.percent_work_complete),
+            format!("{:?}", task.status),
+            format!("{:?}", task.fixed_cost),
+            format!("{:?}", task.is_manual),
+            format!("{:?}", task.meta.source.sibling_order)
+        ));
+    }
+    let mut resources: Vec<&Resource> = incoming.resources.iter().collect();
+    resources.sort_by_key(|resource| {
+        (
+            resource.meta.source.source_uid.unwrap_or(i64::MAX),
+            resource.name.clone(),
+        )
+    });
+    for resource in resources {
+        buffer.push_str(&format!(
+            "resource_meta|{:?}|{:?}|{:?}\n",
+            resource.meta.source.source_uid,
+            resource.meta.calendar_uid,
+            resource.meta.units_version
+        ));
+    }
+    let mut assignments: Vec<&ResourceAssignment> = incoming.assignments.iter().collect();
+    assignments.sort_by_key(|assignment| {
+        (
+            assignment.meta.source.source_uid.unwrap_or(i64::MAX),
+            task_uid_by_id
+                .get(&assignment.task_id)
+                .copied()
+                .flatten()
+                .unwrap_or(i64::MAX),
+            resource_uid_by_id
+                .get(&assignment.resource_id)
+                .copied()
+                .flatten()
+                .unwrap_or(i64::MAX),
+        )
+    });
+    for assignment in assignments {
+        let task_uid = task_uid_by_id
+            .get(&assignment.task_id)
+            .copied()
+            .flatten();
+        let resource_uid = resource_uid_by_id
+            .get(&assignment.resource_id)
+            .copied()
+            .flatten();
+        buffer.push_str(&format!(
+            "assignment_meta|{:?}|{:?}|{:?}|{:?}|{:?}|{:?}|{:?}|{:?}\n",
+            assignment.meta.source.source_uid,
+            task_uid,
+            resource_uid,
+            assignment.meta.units_present,
+            assignment.meta.work_present,
+            assignment.meta.start_datetime,
+            assignment.meta.end_datetime,
+            assignment.meta.units_version
+        ));
+    }
+    fnv1a_hex(buffer.as_bytes())
+}
+
 pub fn revision_apply_key(project_id: uuid::Uuid, incoming: &ImportResult) -> String {
     format!("revision:{project_id}:{}", plan_fingerprint(incoming))
 }
@@ -231,6 +351,9 @@ pub fn preview_approval_token(
             .as_deref()
             .unwrap_or(""),
     );
+    buffer.push('\n');
+    buffer.push_str("source_detail|");
+    buffer.push_str(&source_binding_fingerprint(incoming));
     buffer.push('\n');
     let mut row_keys: Vec<String> = rows
         .iter()

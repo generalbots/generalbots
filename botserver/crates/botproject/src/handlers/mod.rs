@@ -99,6 +99,8 @@ mod task_xml_rename;
 #[cfg(test)]
 mod export_original_tests;
 #[cfg(test)]
+mod export_routes_tests;
+#[cfg(test)]
 mod export_units_tests;
 #[cfg(test)]
 mod task_xml_rename_tests;

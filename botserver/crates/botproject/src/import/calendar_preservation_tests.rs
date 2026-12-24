@@ -250,3 +250,56 @@ fn unknown_custom_timephased_and_vendor_xml_is_preserved_and_exported() {
         elements.len()
     );
 }
+
+#[test]
+fn day_based_work_uses_declared_calendar_hours_instead_of_eight() {
+    let xml = r#"<?xml version="1.0" encoding="UTF-8"?>
+<Project xmlns="http://schemas.microsoft.com/project">
+  <Name>Six hour work</Name>
+  <StartDate>2026-09-07T09:00:00</StartDate>
+  <MinutesPerDay>360</MinutesPerDay>
+  <CalendarUID>1</CalendarUID>
+  <Calendars>
+    <Calendar>
+      <UID>1</UID><Name>Six hour split</Name><IsBaseCalendar>1</IsBaseCalendar>
+      <WeekDays>
+        <WeekDay><DayType>2</DayType><DayWorking>1</DayWorking><WorkingTimes><WorkingTime><FromTime>09:00:00</FromTime><ToTime>12:00:00</ToTime></WorkingTime><WorkingTime><FromTime>13:00:00</FromTime><ToTime>16:00:00</ToTime></WorkingTime></WorkingTimes></WeekDay>
+      </WeekDays>
+    </Calendar>
+  </Calendars>
+  <Tasks>
+    <Task>
+      <UID>1</UID><Name>Work in days</Name><WBS>1</WBS><OutlineLevel>1</OutlineLevel>
+      <Start>2026-09-07T09:00:00</Start><Duration>P1D</Duration>
+      <Work>P1D</Work><ActualWork>P1D</ActualWork><RemainingWork>P1D</RemainingWork>
+    </Task>
+  </Tasks>
+  <Resources>
+    <Resource><UID>7</UID><Name>Crew</Name><Type>1</Type><MaxUnits>1</MaxUnits></Resource>
+  </Resources>
+  <Assignments>
+    <Assignment><UID>3</UID><TaskUID>1</TaskUID><ResourceUID>7</ResourceUID><Units>1</Units><Work>P1D</Work></Assignment>
+  </Assignments>
+</Project>"#;
+    let imported = import(xml);
+    assert_eq!(imported.project.settings.hours_per_day, 6.0);
+    let task = &imported.tasks[0];
+    assert_eq!(task.duration_working_minutes, Some(360));
+    assert_eq!(task.estimated_hours, Some(6.0));
+    assert_eq!(task.actual_hours, Some(6.0));
+    assert_eq!(task.remaining_work_hours, Some(6.0));
+    assert_eq!(imported.assignments[0].work_hours, 6.0);
+    assert_eq!(imported.assignments[0].meta.work_present, Some(true));
+
+    let exported = export_ms_project_xml(
+        &imported.project,
+        &imported.tasks,
+        &imported.resources,
+        &imported.assignments,
+    )
+    .expect("six hour work export");
+    assert!(exported.contains("<ActualWork>PT6H</ActualWork>"));
+    assert!(exported.contains("<RemainingWork>PT6H</RemainingWork>"));
+    assert!(exported.contains("<Work>PT6H</Work>"));
+    assert!(!exported.contains("<Work>PT8H</Work>"));
+}
