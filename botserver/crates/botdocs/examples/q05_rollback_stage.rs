@@ -270,9 +270,10 @@ impl DriveRepository for DiskDrive {
 
     fn delete_objects(&self, bucket: &str, keys: Vec<String>) -> BoxFutureUnit {
         let drive = self.clone();
+        let bucket = bucket.to_owned();
         Box::pin(async move {
             for key in keys {
-                let path = drive.object_path(bucket, &key)?;
+                let path = drive.object_path(&bucket, &key)?;
                 match fs::remove_file(&path) {
                     Ok(()) => {}
                     Err(error) if error.kind() == std::io::ErrorKind::NotFound => {}
