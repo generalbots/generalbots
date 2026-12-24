@@ -12,6 +12,8 @@ mod core_verify_tests;
 mod core_transaction_tests;
 #[path = "core_package_transaction_tests.rs"]
 mod core_package_transaction_tests;
+#[path = "core_proof_tests.rs"]
+mod core_proof_tests;
 
 use crate::edit::target::ElementStep;
 use crate::limits::Limits;

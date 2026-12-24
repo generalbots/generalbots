@@ -258,3 +258,100 @@ fn verification_package_edit_preserves_untouched_members_and_reopens_cold() {
         check.name == "intended_byte_ranges" && check.status == CheckStatus::Failed
     }));
 }
+
+#[test]
+fn verification_rejects_protected_profiles_and_identity_mismatch() {
+    let limits = Limits::default();
+    let original_document = docx_document("<w:p><w:r><w:t>Hello</w:t></w:r></w:p>");
+    let original = make_docx(&original_document);
+    let map = XmlSourceMap::parse(&original_document, &limits).unwrap();
+    let selector = TargetSelector::Text {
+        path: vec![
+            step(Some(NS_W), "document", None),
+            step(Some(NS_W), "body", None),
+            step(Some(NS_W), "p", None),
+            step(Some(NS_W), "r", None),
+            step(Some(NS_W), "t", None),
+        ],
+        text_index: 0,
+    };
+    let operation = EditOperation {
+        format: DocumentFormat::Docx,
+        revision: sha256(&original_document),
+        selector: selector.clone(),
+        expected_original: "Hello".to_string(),
+        replacement: "Hi".to_string(),
+        context: Vec::new(),
+    };
+    let splice = resolve_operation(&map, &operation, DocumentFormat::Docx).unwrap();
+    let (start, end) = splice.range();
+    let new_document =
+        apply_splices(&original_document, std::slice::from_ref(&splice), &limits).unwrap();
+    let request = VerificationRequest {
+        format: DocumentFormat::Docx,
+        original_sha256: sha256(&original),
+        allowed_changes: vec![AllowedChange {
+            part: Some("word/document.xml".to_string()),
+            start,
+            end,
+            replacement: b"Hi".to_vec(),
+            effect: SemanticEffect {
+                kind: EffectKind::ReplaceText,
+                target: "w:document/w:body/w:p/w:r/w:t".to_string(),
+            },
+        }],
+        required_values: vec![RequiredValue {
+            part: Some("word/document.xml".to_string()),
+            selector: selector.clone(),
+            expected: "Hi".to_string(),
+        }],
+        required_evidence: Vec::new(),
+        evidence: Vec::new(),
+    };
+
+    let standard = make_docx(&new_document);
+    assert!(verify_and_require(&request, &original, &standard, &limits).is_ok());
+
+    let signed = stored_zip(&[
+        ("[Content_Types].xml", CONTENT_TYPES_DOCX),
+        ("_rels/.rels", ROOT_RELS_DOCX),
+        ("word/document.xml", new_document.as_slice()),
+        ("_xmlsignatures/origin.sigs", blob(b"opaque signature")),
+    ]);
+    let macro_content_types: &[u8] = br#"<?xml version="1.0" encoding="UTF-8"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/word/document.xml" ContentType="application/vnd.ms-word.document.macroEnabled.main+xml"/></Types>"#;
+    let macro_enabled = stored_zip(&[
+        ("[Content_Types].xml", macro_content_types),
+        ("_rels/.rels", ROOT_RELS_DOCX),
+        ("word/document.xml", new_document.as_slice()),
+        ("word/vbaProject.bin", blob(b"opaque macros")),
+    ]);
+    let active = stored_zip(&[
+        ("[Content_Types].xml", CONTENT_TYPES_DOCX),
+        ("_rels/.rels", ROOT_RELS_DOCX),
+        ("word/document.xml", new_document.as_slice()),
+        ("word/embeddings/oleObject1.bin", blob(b"opaque embedded object")),
+    ]);
+    for (candidate, label) in [
+        (&signed, "signed"),
+        (&macro_enabled, "macro_enabled"),
+        (&active, "active_content"),
+    ] {
+        let report = verify_candidate(&request, &original, candidate, &limits);
+        assert!(!report.report.passed());
+        assert!(report.report.checks.iter().any(|check| {
+            check.name == "opc_profile"
+                && check.status == CheckStatus::Failed
+                && check.detail == format!("package profile is {label}")
+        }));
+    }
+
+    let mismatched_identity = VerificationRequest {
+        original_sha256: [0u8; 32],
+        ..request
+    };
+    let report = verify_candidate(&mismatched_identity, &original, &standard, &limits);
+    assert!(!report.report.passed());
+    assert!(report.report.checks.iter().any(|check| {
+        check.name == "identity_binding" && check.status == CheckStatus::Failed
+    }));
+}
