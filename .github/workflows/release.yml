@@ -224,7 +224,17 @@ jobs:
     needs: [release, bundle]
     if: ${{ github.server_url == 'https://github.com' }}
     runs-on: ubuntu-22.04
-    timeout-minutes: 120
+    timeout-minutes: 180
+    env:
+      # `rust-setup` already installs mold, but .cargo/config.toml no longer
+      # selects it for Linux. Without it the fat-LTO botserver link ran for
+      # >40 minutes with no output and the runner was shut down mid-link
+      # (v7.2.2 run 51550874295, job 159324178892). debuginfo=0 overrides the
+      # config's local-dev debuginfo=1 for the stripped release build, and
+      # CARGO_BUILD_JOBS matches the 4-vCPU runner instead of the config's 32.
+      RUSTFLAGS: "-C debuginfo=0 -C link-arg=-fuse-ld=mold"
+      CARGO_TARGET_X86_64_UNKNOWN_LINUX_GNU_LINKER: clang
+      CARGO_BUILD_JOBS: "4"
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
@@ -728,7 +738,11 @@ jobs:
     needs: [release, bundle-windows]
     if: ${{ github.server_url == 'https://github.com' }}
     runs-on: windows-latest
-    timeout-minutes: 150
+    # The fat-LTO botserver link has varied from ~72m to >140m on the 4-vCPU
+    # Windows runner: one successful run still took 146m end-to-end (leaving
+    # 4m under the old 150m cap), and run 51550874295 timed out mid-link at
+    # 150m before any packaging step ran. Give the link and packaging headroom.
+    timeout-minutes: 240
     env:
       # Bound rustc/LLVM memory on the 16 GB Windows runner; parallel
       # release codegen with default jobs exhausted memory and produced
