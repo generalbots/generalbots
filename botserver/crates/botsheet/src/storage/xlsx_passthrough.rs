@@ -145,6 +145,7 @@ fn patch_package(
     let mut report = PassthroughReport::new();
     let mut changed_cells: std::collections::HashSet<(String, u32, u32)> =
         std::collections::HashSet::new();
+    let mut semantic_edit = false;
 
     // 3. Rewrite only the worksheet cell data; everything else stays verbatim.
     for (index, worksheet) in sheet.worksheets.iter().enumerate() {
@@ -179,6 +180,7 @@ fn patch_package(
         }
         report.cells_preserved = report.cells_preserved.saturating_add(patch.preserved);
         report.cells_reemitted = report.cells_reemitted.saturating_add(patch.reemitted);
+        semantic_edit |= patch.semantic_edit;
         for (row, col) in patch.changed_cells {
             changed_cells.insert((worksheet.name.clone(), row, col));
         }
@@ -217,7 +219,7 @@ fn patch_package(
         }
     }
 
-    if !changed_cells.is_empty() {
+    if semantic_edit && !changed_cells.is_empty() {
         // #4692/#4691 — a changed cell whose dependency closure reaches a
         // cycle, missing sheet, external workbook, defined name, structured
         // table reference or dynamic spill/array formula cannot be verified
@@ -235,7 +237,9 @@ fn patch_package(
         super::xlsx_pivot_refresh::reconcile_pivot_caches(&entries, sheet, &changed_cells)?;
     }
 
-    if let Some(reason) = external_link_refusal(&entries, sheet, &changed_cells, &resolution) {
+    if let Some(reason) =
+        external_link_refusal(&entries, sheet, &changed_cells, semantic_edit, &resolution)
+    {
         return Err(reason);
     }
 
@@ -250,9 +254,10 @@ fn external_link_refusal(
     entries: &[(String, Vec<u8>)],
     sheet: &Spreadsheet,
     changed: &std::collections::HashSet<(String, u32, u32)>,
+    semantic_edit: bool,
     resolution: &super::xlsx_workbook::WorkbookResolution,
 ) -> Option<String> {
-    let has_changes = !changed.is_empty()
+    let has_changes = (semantic_edit && !changed.is_empty())
         || !resolution.deleted_targets.is_empty()
         || !resolution.renames().is_empty()
         || resolution.bindings.iter().any(|binding| binding.is_new);
