@@ -11,8 +11,7 @@ use crate::limits::Limits;
 use crate::opc::relationships::{
     traverse_parts, verify_external_targets, Relationships, RELATIONSHIPS_NAMESPACE,
 };
-use crate::opc::inventory::MemberRole;
-use crate::opc::OpcPackage;
+use crate::opc::inventory::{MemberRole, OpcPackage};
 use crate::report::{CheckStatus, EvidenceItem};
 use crate::sha256::sha256;
 use crate::transaction::{
@@ -51,7 +50,7 @@ fn target_selects_second_identical_word_and_refuses_stale_or_ambiguous() {
     let splice = resolve_operation(&map, &operation, DocumentFormat::Xml).unwrap();
     let (candidate, rebuilt) =
         apply_xml_splices(original, &[splice], &Limits::default()).unwrap();
-    assert_eq!(candidate.as_slice(), b"<root><p>same</p><p>changed</p></root>");
+    assert_eq!(candidate.as_slice(), &b"<root><p>same</p><p>changed</p></root>"[..]);
     assert_eq!(selector_value(&map, &selector).unwrap(), "same");
     assert_eq!(selector_value(&rebuilt, &selector).unwrap(), "changed");
     assert!(matches!(
@@ -112,7 +111,7 @@ fn target_attribute_escapes_once_and_round_trips() {
         apply_xml_splices(original, &[splice], &Limits::default()).unwrap();
     assert_eq!(
         candidate.as_slice(),
-        b"<root><p id=\"b&amp;c&quot;d&lt;e\"/></root>"
+        &b"<root><p id=\"b&amp;c&quot;d&lt;e\"/></root>"[..]
     );
     assert_eq!(selector_value(&rebuilt, &selector).unwrap(), "b&c\"d<e");
 }
@@ -219,7 +218,7 @@ fn splices_apply_in_any_order_preserve_bytes_and_refuse_unsafe_edits() {
     let escaped = Splice::text(3, 4, "<a&b>", EscapeContext::Text).unwrap();
     let (out, reparsed) =
         apply_xml_splices(b"<r>x</r>", &[escaped], &Limits::default()).unwrap();
-    assert_eq!(out.as_slice(), b"<r>&lt;a&amp;b&gt;</r>");
+    assert_eq!(out.as_slice(), &b"<r>&lt;a&amp;b&gt;</r>"[..]);
     assert_eq!(reparsed.text(0).unwrap().value, "<a&b>");
 }
 
@@ -258,6 +257,6 @@ fn second_edit_resolves_against_new_revision() {
     let splice = resolve_operation(&middle_map, &second, DocumentFormat::Xml).unwrap();
     let (final_bytes, final_map) =
         apply_xml_splices(&middle, &[splice], &Limits::default()).unwrap();
-    assert_eq!(final_bytes.as_slice(), b"<root><p>ONE</p><p>TWO</p></root>");
+    assert_eq!(final_bytes.as_slice(), &b"<root><p>ONE</p><p>TWO</p></root>"[..]);
     assert_eq!(final_map.elements.len(), 3);
 }

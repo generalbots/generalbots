@@ -11,8 +11,7 @@ use crate::limits::Limits;
 use crate::opc::relationships::{
     traverse_parts, verify_external_targets, Relationships, RELATIONSHIPS_NAMESPACE,
 };
-use crate::opc::inventory::MemberRole;
-use crate::opc::OpcPackage;
+use crate::opc::inventory::{MemberRole, OpcPackage};
 use crate::report::{CheckStatus, EvidenceItem};
 use crate::sha256::sha256;
 use crate::transaction::{

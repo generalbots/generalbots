@@ -24,6 +24,10 @@ use std::io::Write;
 
 const NS_W: &str = "http://schemas.openxmlformats.org/wordprocessingml/2006/main";
 
+fn blob(bytes: &[u8]) -> &[u8] {
+    bytes
+}
+
 fn push_u16(out: &mut Vec<u8>, value: u16) {
     out.extend_from_slice(&value.to_le_bytes());
 }
@@ -118,7 +122,7 @@ fn make_docx_with_media(document_xml: &[u8], media: &[u8]) -> Vec<u8> {
         ("_rels/.rels", ROOT_RELS_DOCX),
         ("word/document.xml", document_xml),
         ("word/media/image1.png", media),
-        ("custom/unknown.bin", b"opaque"),
+        ("custom/unknown.bin", blob(b"opaque")),
     ])
 }
 

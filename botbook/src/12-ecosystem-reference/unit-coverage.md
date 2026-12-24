@@ -12,8 +12,8 @@ The attribute count is a static function count, not a line-coverage percentage, 
 ## Summary
 
 - Workspace members (Cargo.toml): **143**
-- `.rs` files scanned: **7726**
-- Test attributes (`#[test]` / `#[tokio::test]`): **15878**
+- `.rs` files scanned: **7727**
+- Test attributes (`#[test]` / `#[tokio::test]`): **15881**
 - Members with source test attributes: **138**
 - Members with no source test attributes: **5**
 - Members with 1–4 test attributes: **20**
@@ -71,7 +71,7 @@ Run one crate at a time (`cargo test -p <crate> --lib`); the workspace graph doe
 | `botdomains` | `botserver/crates/botdomains` | lib | 95 | `cloudflare`, `desec`, `dynadot`, `namecheap`, +1 more |
 | `botsecurity-protection` | `botserver/crates/botsecurity-protection` | lib | 95 | inline `#[cfg(test)]` modules |
 | `botbanking` | `botserver/crates/botbanking` | lib | 92 | `cashflow_rules`, `dashboard`, `handlers`, `intent`, +4 more |
-| `botooxml` | `botserver/crates/botooxml` | lib | 91 | `bridge`, `compare`, `core_edit`, `core_opc`, +12 more |
+| `botooxml` | `botserver/crates/botooxml` | lib | 94 | `bridge`, `compare`, `core_edit`, `core_opc`, +13 more |
 | `botui` | `botui` | lib; bin: botui; feature-gated test files: 4 | 90 | `security_headers` |
 | `botcalendar` | `botserver/crates/botcalendar` | lib | 87 | `convert`, `free_slots`, `imip`, `imip_reply`, +1 more |
 | `botbasic_system` | `botserver/crates/botbasic_system` | lib; feature-gated test files: 2 | 83 | `coerce_value`, `cosine_similarity`, `create_task`, `error_type`, +5 more |

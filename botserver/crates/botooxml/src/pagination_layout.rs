@@ -77,7 +77,12 @@ pub(super) fn open_page(active: &mut ActiveSection, pages: &mut Vec<PageRecord>)
     });
     active.current_page = page_index;
     active.y = active.content_top;
-    let _ = (active.header_height, active.footer_height, active.header, active.footer);
+    let _ = (
+        active.header_height,
+        active.footer_height,
+        active.header.as_deref(),
+        active.footer.as_deref(),
+    );
 }
 
 pub(super) fn layout_paragraph(
