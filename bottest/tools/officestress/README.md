@@ -117,6 +117,7 @@ sizes. Each case carries:
 | `scripts/botcheck/src/bin/officestress_tools/builders.rs` | content builders + feature-marker verification |
 | `scripts/botcheck/src/bin/officestress_tools/zip.rs` | deterministic ZIP writer, sizing, SHA-256 |
 | `scripts/botcheck/src/bin/officestress_tools/q04.rs` | Q04 workload/budget plan, runner contract and fail-closed gate (#4718) |
+| `scripts/botcheck/src/bin/officestress_tools/q04_*.rs` | Q04 config, validation, evaluation, runner, CLI and self-test modules |
 
 ## Measurement harness (`officestress-tools measure`)
 
@@ -239,4 +240,9 @@ gh workflow run office-q04.yml --ref <candidate-branch> \
 
 The uploaded artifacts include `baseline.json`, `report.json`, `refs.txt` and
 the summaries. No measurement is committed to the repository, and any absent
-or mismatched run remains `UNVERIFIED`.
+or mismatched run remains `UNVERIFIED`. Budget ratification remains pending
+(`office_q04.status: declared-pending-measurement`) until the declared ceilings
+are reviewed against a successful same-run artifact; zero `decoded_bytes` or
+`bytes_rewritten` values are rejected as unverified, and the Q04 adapter notes
+in `q04_adapter/README.md` record the remaining large-fixture and fresh-reader
+reopen scope gaps.
