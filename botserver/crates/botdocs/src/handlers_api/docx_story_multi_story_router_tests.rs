@@ -218,9 +218,10 @@ async fn http_story_edits_run_across_all_story_kinds_and_the_map_stays_read_only
         assert_eq!(node["handle"]["story"], story, "{part}#{para_id} story");
         assert_eq!(node["handle"]["kind"], "paragraph");
         assert_eq!(node["editable"], true, "{part}#{para_id} editable");
-        assert!(
-            node["handle"]["path"].as_array().is_some_and(|path| !path.is_empty()),
-            "{part}#{para_id} structural path missing"
+        assert_eq!(
+            node["handle"]["path"],
+            serde_json::json!([]),
+            "{part}#{para_id} root-level paragraph has no structural ancestors"
         );
         let handle = node["handle"]["node"].as_u64().ok_or("handle index missing")?;
         assert!(seen_handles.insert(handle), "handle index reused: {handle}");
