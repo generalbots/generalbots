@@ -333,7 +333,8 @@ fn default_timeline_request(
     }
 
     let mut request = GanttRenderRequest::new(min_day, max_day, GanttZoom::Day);
-    request.max_days = MAX_GANTT_DAYS as usize;
+    request.max_days = usize::try_from(MAX_GANTT_DAYS)
+        .map_err(|_| GanttAdapterError::InvalidDate("day limit"))?;
     request.max_rows = MAX_GANTT_ROWS.min(80);
     let margin = i64::from(request.date_margin_days);
     let max_span = MAX_GANTT_DAYS - margin.saturating_mul(2);
