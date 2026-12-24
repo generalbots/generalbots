@@ -45,6 +45,8 @@ mod memory_drive;
 mod pptx;
 #[path = "office_fidelity/q02_bounds.rs"]
 mod q02_bounds;
+#[path = "office_fidelity/rollout_enforcement.rs"]
+mod rollout_enforcement;
 #[path = "office_fidelity/xlsx.rs"]
 mod xlsx;
 

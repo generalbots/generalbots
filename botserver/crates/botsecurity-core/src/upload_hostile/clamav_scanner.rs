@@ -4,8 +4,16 @@
 //! ever fabricating a clean result: engine errors and oversized payloads stay
 //! failures so the gate refuses the upload.
 
-use super::{MalwareScanDecision, MalwareScanner};
-use crate::antivirus::byte_scan::{self, ByteScanVerdict};
+use std::io::Read;
+
+use super::{
+    inspect_hostile_upload_with_scanner, HostileFilePolicy, HostileFileReport,
+    MalwareScanDecision, MalwareScanner,
+};
+use crate::antivirus::byte_scan::{
+    self, ByteScanVerdict, CancelSignal, CancellableScanOutcome,
+};
+use crate::upload_error::UploadError;
 
 /// Scanner name reported in the durable scan record.
 pub const SCANNER_NAME: &str = "clamav";
@@ -19,6 +27,75 @@ pub fn scan_with_clamav(data: &[u8], _filename: &str) -> MalwareScanDecision {
         }
         ByteScanVerdict::Failed { detail } => MalwareScanDecision::Failed { detail },
     }
+}
+
+/// Cancellation-aware scanner hook for the hostile upload gate.
+pub type CancellableMalwareScanner =
+    dyn Fn(&[u8], &str, &CancelSignal) -> MalwareScanDecision + Send + Sync;
+
+fn map_cancellable_outcome(outcome: CancellableScanOutcome) -> MalwareScanDecision {
+    match outcome {
+        CancellableScanOutcome::Completed(ByteScanVerdict::Clean { scanner }) => {
+            MalwareScanDecision::Clean { scanner }
+        }
+        CancellableScanOutcome::Completed(ByteScanVerdict::Infected {
+            scanner,
+            signature,
+        }) => MalwareScanDecision::Infected { scanner, signature },
+        CancellableScanOutcome::Completed(ByteScanVerdict::Failed { detail }) => {
+            MalwareScanDecision::Failed { detail }
+        }
+        CancellableScanOutcome::Cancelled { bytes_read } => MalwareScanDecision::Failed {
+            detail: format!("clamav scan cancelled after {bytes_read} bytes"),
+        },
+    }
+}
+
+/// Cancellable ClamAV adapter for in-memory upload payloads. Cancellation and
+/// oversize streaming failures stay typed `Failed` decisions, never `Clean`.
+pub fn scan_with_clamav_cancellable(
+    data: &[u8],
+    _filename: &str,
+    cancel: &CancelSignal,
+) -> MalwareScanDecision {
+    map_cancellable_outcome(byte_scan::scan_bytes_cancellable(data, cancel))
+}
+
+/// Streaming ClamAV adapter using the bounded cancellable staging reader.
+pub fn scan_reader_with_clamav_cancellable<R: Read>(
+    reader: R,
+    _filename: &str,
+    cancel: &CancelSignal,
+) -> MalwareScanDecision {
+    map_cancellable_outcome(byte_scan::scan_reader_cancellable(reader, cancel))
+}
+
+/// Run the real hostile upload gate with the cancellable ClamAV adapter. The
+/// gate enforces existing upload limits first; cancellation or scanner failure
+/// returns typed `UploadError::MalwareScanFailed`, never an accepted upload.
+pub fn inspect_hostile_upload_with_clamav_cancel(
+    data: &[u8],
+    filename: &str,
+    policy: &HostileFilePolicy,
+    cancel: &CancelSignal,
+) -> Result<HostileFileReport, UploadError> {
+    let scanner: &CancellableMalwareScanner = &scan_with_clamav_cancellable;
+    inspect_hostile_upload_with_cancellable_scanner(
+        data, filename, policy, scanner, cancel,
+    )
+}
+
+/// Cancellable scanner injection point for tests and alternate AV adapters.
+pub fn inspect_hostile_upload_with_cancellable_scanner(
+    data: &[u8],
+    filename: &str,
+    policy: &HostileFilePolicy,
+    scanner: &CancellableMalwareScanner,
+    cancel: &CancelSignal,
+) -> Result<HostileFileReport, UploadError> {
+    let adapted_impl = |bytes: &[u8], name: &str| scanner(bytes, name, cancel);
+    let adapted: &MalwareScanner = &adapted_impl;
+    inspect_hostile_upload_with_scanner(data, filename, policy, Some(adapted))
 }
 
 /// Installs the ClamAV adapter as the one-shot process-wide scanner.
@@ -145,3 +222,7 @@ mod tests {
         Ok(())
     }
 }
+
+#[cfg(test)]
+#[path = "clamav_scanner_cancellable_tests.rs"]
+mod cancellable_tests;
