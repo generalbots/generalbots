@@ -236,7 +236,7 @@ Generated from `workspace-test-matrix.toml` and the workflow selectors in the tr
 | `botbasic_types` | full_library | workspace-tests | cargo test -p ${{ matrix.crate }} --lib |
 | `botchannels` | full_library | workspace-tests | cargo test -p ${{ matrix.crate }} --lib |
 | `botcore` | filtered | botcore-admission-tests, feature-manifest | cargo test -p botcore --lib --no-default-features --features chat shared::memory_admission::gate::tests:: <br> cargo test -p botcore --no-default-features --features desktop-local,chat,drive manifest_reports_only_requested_features |
-| `botdocs` | full_library | bottest-unit, malware-clamav, workspace-tests | cargo test -p ${{ matrix.crate }} --lib <br> cargo test -p botdocs --lib hostile_ <br> cargo test -p botdocs --lib hostile_corpus |
+| `botdocs` | full_library | bottest-unit, malware-clamav, workspace-tests | cargo test --locked -p botdocs --lib docx_patch::story_tests <br> cargo test --locked -p botdocs --lib handlers_api::docx_story::roundtrip_tests <br> cargo test --locked -p botdocs --lib handlers_api::docx_story::router_tests <br> cargo test --locked -p botdocs --lib handlers_api::docx_story_map::multi_story_router_tests <br> cargo test --locked -p botdocs --lib office_bridge::tests <br> cargo test -p ${{ matrix.crate }} --lib <br> cargo test -p botdocs --lib hostile_ <br> cargo test -p botdocs --lib hostile_corpus |
 | `botdrive` | full_library | workspace-tests | cargo test -p ${{ matrix.crate }} --lib |
 | `botemail` | full_library | workspace-tests | cargo test -p ${{ matrix.crate }} --lib |
 | `boterp` | full_library | workspace-tests | cargo test -p ${{ matrix.crate }} --lib |
@@ -247,7 +247,7 @@ Generated from `workspace-test-matrix.toml` and the workflow selectors in the tr
 | `botlib` | full_library | workspace-tests | cargo test -p ${{ matrix.crate }} --lib |
 | `botlog` | full_library | workspace-tests | cargo test -p ${{ matrix.crate }} --lib |
 | `botmsteams` | full_library | workspace-tests | cargo test -p ${{ matrix.crate }} --lib |
-| `botooxml` | full_library | workspace-tests | cargo test -p ${{ matrix.crate }} --lib |
+| `botooxml` | full_library | botooxml-wasm, workspace-tests | cargo test --locked -p botooxml --lib bridge <br> cargo test -p ${{ matrix.crate }} --lib |
 | `botpaper` | full_library | workspace-tests | cargo test -p ${{ matrix.crate }} --lib |
 | `botproducts` | full_library | workspace-tests | cargo test -p ${{ matrix.crate }} --lib |
 | `botproject` | full_library | workspace-tests | cargo test --color never -p botproject --lib import_xml_fidelity_tests <br> cargo test --color never -p botproject --test mpp_reader_integration <br> cargo test -p ${{ matrix.crate }} --lib |
