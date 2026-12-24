@@ -295,6 +295,7 @@ fn adding_a_slide_writes_one_fresh_part_and_keeps_every_original() {
         source_id: None,
         shapes: vec![ModelShape {
             paragraphs: vec![text.to_string()],
+            run_selection: None,
             rect: GeometryPx {
                 x: 10.0,
                 y: 10.0,

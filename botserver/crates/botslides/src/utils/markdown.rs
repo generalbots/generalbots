@@ -80,6 +80,7 @@ pub fn slides_from_markdown(md: &str) -> Vec<Slide> {
                                 shape_type: None,
                                 chart_data: None,
                                 table_data: None,
+                                text_run: None,
                             },
                             style: ElementStyle::default(),
                             animations: vec![],

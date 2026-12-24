@@ -170,6 +170,7 @@ fn adding_a_plain_box_uses_a_fresh_id_and_transfers_no_effect() {
     let mut model = model_from(&original);
     model[0].shapes.push(ModelShape {
         paragraphs: vec!["Adjacent box".to_string()],
+        run_selection: None,
         rect: GeometryPx {
             x: 10.0,
             y: 300.0,

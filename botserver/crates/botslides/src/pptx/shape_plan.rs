@@ -84,7 +84,7 @@ pub fn plan_shapes(
             });
             return None;
         }
-        let plan = plan_shape(source_shape, &model_shape.paragraphs);
+        let plan = plan_shape(source_shape, &model_shape.paragraphs, model_shape.run_selection);
         if let Some(paragraph) = plan.unanchored {
             report.warn(PptxPatchWarning::ParagraphUnanchored {
                 part: source.part.clone(),

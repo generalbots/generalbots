@@ -85,6 +85,7 @@ fn text_element(
             shape_type: None,
             chart_data: None,
             table_data: None,
+            text_run: None,
         },
         style: ElementStyle {
             fill: None,

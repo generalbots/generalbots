@@ -17,6 +17,7 @@ pub mod patch;
 mod picture_scan;
 pub mod plan;
 pub mod scan;
+mod run_selection;
 mod shape_identity;
 mod shape_structure;
 mod structure;
@@ -53,6 +54,10 @@ mod format_tests;
 #[cfg(test)]
 #[path = "scan_tests.rs"]
 mod scan_tests;
+
+#[cfg(test)]
+#[path = "run_selection_tests.rs"]
+mod run_selection_tests;
 
 #[cfg(test)]
 #[path = "table_tests.rs"]

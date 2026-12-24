@@ -74,6 +74,10 @@ mod structure_tests;
 mod shape_identity_tests;
 
 #[cfg(test)]
+#[path = "run_selection_tests.rs"]
+mod run_selection_tests;
+
+#[cfg(test)]
 #[path = "order_semantics_tests.rs"]
 mod order_semantics_tests;
 

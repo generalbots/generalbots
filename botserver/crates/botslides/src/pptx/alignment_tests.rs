@@ -75,6 +75,7 @@ fn model_slide_with_id(source_id: Option<&str>, texts: &[&str]) -> ModelSlide {
         source_id: source_id.map(str::to_string),
         shapes: vec![ModelShape {
             paragraphs: texts.iter().map(|text| text.to_string()).collect(),
+            run_selection: None,
             rect: GeometryPx {
                 x: 0.0,
                 y: 0.0,

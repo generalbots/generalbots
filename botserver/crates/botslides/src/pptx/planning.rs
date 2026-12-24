@@ -257,6 +257,13 @@ fn plan_notes_edit(
                 });
                 return None;
             }
+            if let Some(paragraph) = plan.run_formatting_unsupported {
+                report.warn(PptxPatchWarning::RunFormattingUnsupported {
+                    part: notes.part.clone(),
+                    paragraph,
+                });
+                return None;
+            }
             if plan.insert_unanchored {
                 report.warn(PptxPatchWarning::NotesInsertUnanchored {
                     part: notes.part.clone(),

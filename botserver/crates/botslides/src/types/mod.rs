@@ -4,9 +4,11 @@ use serde::{Deserialize, Serialize};
 mod patch_report;
 mod requests;
 mod save_report;
+mod text_run;
 pub use patch_report::*;
 pub use requests::*;
 pub use save_report::*;
+pub use text_run::TextRunSelection;
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct CollaborationCursor {
@@ -272,6 +274,8 @@ pub struct ElementContent {
     pub chart_data: Option<ChartData>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub table_data: Option<TableData>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub text_run: Option<TextRunSelection>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, Default)]

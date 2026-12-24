@@ -70,6 +70,7 @@ fn rewrite_patch(shape_id: Option<u32>) -> SlidePatch {
             shape_id,
             paragraphs: vec![ParagraphOp::Rewrite {
                 index: 0,
+                run: None,
                 text: "Edited".to_string(),
             }],
             geometry: None,

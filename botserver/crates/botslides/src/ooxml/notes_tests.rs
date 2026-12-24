@@ -68,6 +68,7 @@ fn a_retyped_note_plans_one_rewrite() {
         plan.shapes[0].paragraphs,
         vec![ParagraphOp::Rewrite {
             index: 0,
+            run: Some(0),
             text: "Talk about beans".to_string()
         }]
     );
