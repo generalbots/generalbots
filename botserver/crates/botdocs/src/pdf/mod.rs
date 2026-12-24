@@ -21,6 +21,7 @@ pub mod layout;
 pub mod model;
 pub mod portable;
 pub mod portable_compare;
+pub mod portable_pagination;
 pub mod structure;
 pub mod style;
 pub mod table;
@@ -41,6 +42,10 @@ pub use portable::{
     pdf_pages_to_display_list, render_pdf_display_list, PdfDisplayListError,
 };
 pub use portable_compare::pdf_pages_preview_output;
+pub use portable_pagination::{
+    blocks_to_constrained_document, paginate_blocks, render_pdf_with_pagination_preview,
+    PaginationPreviewError, PdfExportRender, PdfPaginationPreview,
+};
 
 /// A filed export failure, mapped to an HTTP status by the handler.
 #[derive(Clone, Debug, PartialEq, Eq)]
