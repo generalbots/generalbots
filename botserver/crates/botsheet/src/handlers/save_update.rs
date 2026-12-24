@@ -153,6 +153,37 @@ pub fn calculation_json(worksheets: &[Worksheet]) -> Value {
     })
 }
 
+/// Typed fallback when the persisted workbook/source cannot be inspected for
+/// calculation coverage. Never claims a cache state or freshness it did not
+/// read.
+pub fn calculation_not_checked(error: &str) -> Value {
+    let lowered = error.to_ascii_lowercase();
+    let (reason, retryable) = if lowered.contains("drive not available")
+        || lowered.contains("failed to load sheet")
+        || lowered.contains("storage")
+        || lowered.contains("timed out")
+    {
+        ("storage_unavailable", true)
+    } else if lowered.contains("access denied") {
+        ("access_denied", false)
+    } else if lowered.contains("sheet not found") || lowered.contains("not found") {
+        ("sheet_not_found", false)
+    } else if lowered.contains("failed to parse") || lowered.contains("unreadable") {
+        ("workbook_unreadable", false)
+    } else {
+        ("source_unavailable", true)
+    };
+    json!({
+        "state": "not_checked",
+        "verified_fresh": false,
+        "reason": reason,
+        "retryable": retryable,
+        "formula_cells": Value::Null,
+        "missing_cache": Value::Null,
+        "error_cells": Value::Null,
+    })
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -241,5 +272,20 @@ mod tests {
         assert_eq!(body["state"], "missing_cache");
         assert_eq!(body["missing_cache"], 1);
         assert_eq!(body["verified_fresh"], false);
+    }
+
+    #[test]
+    fn unavailable_calculation_status_is_typed_and_never_fresh() {
+        let missing = calculation_not_checked("Sheet not found");
+        assert_eq!(missing["state"], "not_checked");
+        assert_eq!(missing["verified_fresh"], false);
+        assert_eq!(missing["reason"], "sheet_not_found");
+        assert_eq!(missing["retryable"], false);
+        assert!(missing["formula_cells"].is_null());
+        let storage = calculation_not_checked("Failed to load sheet");
+        assert_eq!(storage["reason"], "storage_unavailable");
+        assert_eq!(storage["retryable"], true);
+        let denied = calculation_not_checked("Access denied: sheet is not shared with this user");
+        assert_eq!(denied["reason"], "access_denied");
     }
 }

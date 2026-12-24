@@ -10,7 +10,7 @@ use crate::auth::{resolve_user_id, SheetUser};
 use axum::extract::{Extension, Query, State};
 use axum::http::StatusCode;
 use axum::Json;
-use botsheet_core::state::{resolve_sheet_id, SaveBackState, SheetState};
+use botsheet_core::state::{load_persisted_sheet_by_id, resolve_sheet_id, SaveBackState, SheetState};
 use botsheet_core::types::LoadQuery;
 use std::sync::Arc;
 
@@ -46,15 +46,25 @@ pub async fn handle_save_status(
         None => SaveBackState::NoTarget,
     };
     let source_update = super::save_update::source_update_json(&write_back);
+    let calculation = match load_persisted_sheet_by_id(&state, &user_id, &sheet_id).await {
+        Ok(sheet) => super::save_update::calculation_json(&sheet.worksheets),
+        Err(error) => {
+            log::debug!(
+                "sheet save-status: calculation source unavailable for {sheet_id}: {error}"
+            );
+            super::save_update::calculation_not_checked(&error)
+        }
+    };
     Ok(Json(serde_json::json!({
         "id": sheet_id,
         "pending": write_back.is_pending(),
         "code": write_back.response_code(),
         "write_back": write_back,
         "source_update": source_update,
-        "calculation": {
-            "state": "not_checked",
-            "verified_fresh": false,
-        },
+        "calculation": calculation,
     })))
 }
+
+#[cfg(test)]
+#[path = "save_status_tests.rs"]
+mod tests;
