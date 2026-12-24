@@ -2239,6 +2239,7 @@ dependencies = [
  "serde_json",
  "sha2 0.10.9",
  "tokio",
+ "tower 0.4.13",
  "uuid",
  "zip",
 ]
