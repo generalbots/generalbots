@@ -135,7 +135,7 @@ fn strict_export_refusal_is_preserved_by_pagination_preview_service() {
 
 #[test]
 fn production_pdf_export_handler_calls_pagination_preview_service() {
-    let handler = include_str!("../../handlers_api/export.rs");
+    let handler = include_str!("../handlers_api/export.rs");
     assert!(handler.contains("render_pdf_with_pagination_preview"));
     assert!(handler.contains("pagination_warning"));
 }
