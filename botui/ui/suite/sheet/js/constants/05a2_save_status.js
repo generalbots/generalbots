@@ -172,6 +172,8 @@
     });
     var calcNode = textLine("sheet-save-status-calc", specText(M.calculationSpec(calc)));
     calcNode.setAttribute("data-calculation-state", calc.state);
+    if (calc.reason) calcNode.setAttribute("data-calculation-reason", calc.reason);
+    if (calc.state === "not_checked") calcNode.setAttribute("data-calculation-retryable", calc.retryable ? "true" : "false");
     calcNode.setAttribute("data-verified-fresh", calc.verified_fresh ? "true" : "false");
     body.appendChild(calcNode);
     bar.appendChild(body);
@@ -243,13 +245,24 @@
     }
   }
 
-  function copyFailure(bar, reason, code) {
+  function copyFailure(bar, reason, code, body) {
     if (bar) bar.setAttribute("data-copy-error", code || "copy_failed");
-    notify(t(
-      "sheet-save-status-copy-failed",
-      "Could not save a copy: { $reason }",
-      { reason: reason || "" },
-    ), true);
+    var M = model();
+    var spec = M && typeof M.copyErrorSpec === "function"
+      ? M.copyErrorSpec(code, body || {}, reason)
+      : { key: "sheet-save-status-copy-failed", fallback: "Could not save a copy: { $reason }", params: { reason: reason || "" } };
+    var message = t(spec.key, spec.fallback, spec.params);
+    if (bar) {
+      var bodyNode = bar.querySelector ? bar.querySelector(".sheet-save-status-body") : null;
+      if (bodyNode) {
+        var old = bodyNode.querySelector ? bodyNode.querySelector(".sheet-save-status-copy-error") : null;
+        if (old && old.parentNode) old.parentNode.removeChild(old);
+        var line = el("div", "sheet-save-status-line is-error sheet-save-status-copy-error");
+        line.textContent = message;
+        bodyNode.appendChild(line);
+      }
+    }
+    notify(message, true);
   }
 
   function copyAction(source, response, ctx, bar, button) {
@@ -294,7 +307,7 @@
     }
     if (handled) return Promise.resolve({ ok: true, handled: true, detail: detail });
     if (!M || !M.isRealSheetId(detail.sheetId)) {
-      copyFailure(bar, "", "sheet_id_required");
+      copyFailure(bar, "", "sheet_id_required", {});
       return Promise.resolve({ ok: false, error: "sheet_id_required" });
     }
     var hasFetch = typeof fetch === "function"
@@ -334,7 +347,7 @@
       var body = outcome.body;
       if (!res.ok || body.success === false) {
         var reason = body.error || body.message || (res.status ? String(res.status) : "");
-        copyFailure(bar, reason, body.code);
+        copyFailure(bar, reason, body.code, body);
         return { ok: false, body: body, status: res.status };
       }
       var copy = body.copy || {};
@@ -342,6 +355,9 @@
       if (bar) {
         bar.removeAttribute("data-copy-error");
         bar.setAttribute("data-copy-saved", destination);
+        bar.removeAttribute("data-copy-error");
+        var oldErr = bar.querySelector ? bar.querySelector(".sheet-save-status-copy-error") : null;
+        if (oldErr && oldErr.parentNode) oldErr.parentNode.removeChild(oldErr);
         var bodyNode = bar.querySelector ? bar.querySelector(".sheet-save-status-body") : null;
         if (bodyNode) {
           var line = el("div", "sheet-save-status-line sheet-save-status-copy-saved");
