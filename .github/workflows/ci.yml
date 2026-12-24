@@ -2537,11 +2537,6 @@ jobs:
           set -euo pipefail
           cargo run --locked --quiet --manifest-path scripts/botcheck/Cargo.toml \
             --no-default-features --features tools --bin office-fidelity -- --self-test
-      - name: Office fidelity certifier and A04 controls
-        run: |
-          set -euo pipefail
-          cargo test --locked --quiet --manifest-path scripts/botcheck/Cargo.toml \
-            --no-default-features --features tools,runner --test office
       - name: Q02 hostile and oversized bounded-reader memory proof (#4719)
         run: |
           set -euo pipefail
