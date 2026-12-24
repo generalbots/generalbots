@@ -355,6 +355,9 @@ where
 /// P08 — one filename rule shared by the export handler and import preview so
 /// the displayed output filename is exactly the server download name.
 pub fn sanitize_filename(name: &str) -> String {
+    if name.trim().is_empty() {
+        return "project".to_string();
+    }
     let cleaned: String = name
         .chars()
         .map(|c| {
