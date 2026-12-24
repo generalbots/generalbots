@@ -231,6 +231,16 @@
       }
       state.current = clone(deck);
       state.lastRevision = deck && deck.updated_at ? deck.updated_at : state.lastRevision;
+      if (typeof window.gbSlidesDeckMeta === "function") {
+        var meta = window.gbSlidesDeckMeta();
+        if (meta && (!meta.id || meta.id === deckId)) {
+          var revision = window.GBSlidesClose &&
+            typeof window.GBSlidesClose.revisionOf === "function"
+            ? window.GBSlidesClose.revisionOf(deck)
+            : null;
+          if (revision !== null && revision !== undefined) meta.revision = revision;
+        }
+      }
       state.fetchedAt = Date.now();
       render();
       return deck;
