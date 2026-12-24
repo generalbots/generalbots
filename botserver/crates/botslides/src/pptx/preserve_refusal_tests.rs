@@ -32,7 +32,7 @@ fn an_edited_field_paragraph_is_refused() {
 }
 
 #[test]
-fn an_edited_grouped_shape_text_is_refused() {
+fn an_edited_grouped_shape_text_preserves_the_group() {
     let box_xml = text_box(10, 20, 400, 100, &["Grouped text"], true);
     let body = format!(
         "<p:grpSp><p:grpSpPr><a:xfrm><a:off x=\"0\" y=\"0\"/><a:ext cx=\"100\" cy=\"100\"/></a:xfrm></p:grpSpPr>{box_xml}</p:grpSp>"
@@ -48,11 +48,17 @@ fn an_edited_grouped_shape_text_is_refused() {
     )
     .expect("preserve")
     {
-        PreservedPptx::Refused(report) => {
-            assert_eq!(report.warning_codes(), "grouped_shape_text");
-            assert_eq!(report.slides_patched, 0);
+        PreservedPptx::Patched(bytes, report) => {
+            assert!(report.warnings.is_empty(), "{report:?}");
+            let xml = super::super::test_support::part(&bytes, "ppt/slides/slide1.xml");
+            assert!(xml.contains("<a:t>Changed grouped</a:t>"), "{xml}");
+            assert!(xml.contains("<p:grpSp>"), "group structure survives: {xml}");
+            assert!(
+                xml.contains("<a:ext cx=\"100\" cy=\"100\"/>"),
+                "group transform survives: {xml}"
+            );
         }
-        other => panic!("grouped text edits must be refused: {other:?}"),
+        other => panic!("grouped text edits must preserve the group: {other:?}"),
     }
 }
 
@@ -113,8 +119,10 @@ fn duplicate_shape_identity_blocks_an_edit_on_that_slide() {
 
 #[test]
 fn malformed_group_nesting_blocks_an_edit_on_that_slide() {
+    // Well-formed XML whose group close tag has legal XML whitespace; the
+    // scanner cannot match it literally and must fail closed on the grouping.
     let body = format!(
-        "<p:grpSp><p:grpSpPr/>{}</p:sp>",
+        "<p:grpSp><p:grpSpPr/>{}</p:grpSp >",
         text_box(10, 20, 400, 100, &["Inside"], true)
     );
     let original = full_deck(&[&body], &[None]);

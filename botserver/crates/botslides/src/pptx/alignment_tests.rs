@@ -281,7 +281,11 @@ fn duplicate_model_source_ids_are_reported_ambiguous() {
 fn picture_only_slides_without_identity_are_duplicate_and_ambiguous() {
     let source = source_of(vec![
         source_picture_slide("ppt/slides/slide1.xml", "", 0.0),
-        source_picture_slide("ppt/slides/slide2.xml", "", 0.0),
+        source_picture_slide(
+            "ppt/slides/slide2.xml",
+            "pptx:257:ppt/slides/slide2.xml",
+            0.0,
+        ),
     ]);
     let delete = align_slides(&source, &[model_picture_slide(None, 0.0)]);
     assert!(

@@ -520,6 +520,24 @@ pub(crate) fn css_color(value: Option<&str>, fallback: &str) -> String {
     fallback.to_string()
 }
 
+/// OOXML `a:srcRect` fractions use 1/100000 units; render the data attribute
+/// at that precision instead of the 4-decimal CSS percentage rounding.
+fn crop_fraction(value: f64) -> String {
+    let rounded = (value * 100_000.0).round() / 100_000.0;
+    let mut text = format!("{rounded:.5}");
+    while text.ends_with('0') {
+        text.pop();
+    }
+    if text.ends_with('.') {
+        text.pop();
+    }
+    if text == "-0" {
+        "0".to_string()
+    } else {
+        text
+    }
+}
+
 /// A compact CSS percentage without noisy trailing zeros.
 fn css_percent(value: f64) -> String {
     let rounded = (value * 10_000.0).round() / 10_000.0;
@@ -558,10 +576,10 @@ pub(crate) fn render_picture_html(
         let top = -crop.top / visible_height * 100.0;
         let crop_attr = format!(
             "l={} t={} r={} b={}",
-            css_percent(crop.left),
-            css_percent(crop.top),
-            css_percent(crop.right),
-            css_percent(crop.bottom)
+            crop_fraction(crop.left),
+            crop_fraction(crop.top),
+            crop_fraction(crop.right),
+            crop_fraction(crop.bottom)
         );
         return format!(
             r#"<div class="picture-crop" data-crop="{crop_attr}" style="position:relative;width:100%;height:100%;overflow:hidden;{inert_css}"><img src="{source}" alt=""{draggable} style="position:absolute;display:block;left:{}%;top:{}%;width:{}%;height:{}%;max-width:none;object-fit:fill;{inert_css}"/></div>"#,

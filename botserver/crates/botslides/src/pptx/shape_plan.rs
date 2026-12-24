@@ -106,13 +106,6 @@ pub fn plan_shapes(
             });
             return None;
         }
-        if source_shape.grouped && !plan.ops.is_empty() {
-            report.warn(PptxPatchWarning::GroupedShapeText {
-                slide: index,
-                shape: model_index,
-            });
-            return None;
-        }
         if plan.insert_unanchored {
             report.warn(PptxPatchWarning::ParagraphInsertUnanchored {
                 part: source.part.clone(),
