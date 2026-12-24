@@ -30,6 +30,22 @@ fn slide_xml(shapes: &[String]) -> String {
     )
 }
 
+fn identified_text_shape(
+    id: u32,
+    x: i64,
+    y: i64,
+    cx: i64,
+    cy: i64,
+    paragraphs: &[&str],
+) -> String {
+    text_shape(x, y, cx, cy, paragraphs).replace(
+        "<p:sp><p:spPr>",
+        &format!(
+            "<p:sp><p:nvSpPr><p:cNvPr id=\"{id}\" name=\"Box {id}\"/></p:nvSpPr><p:spPr>"
+        ),
+    )
+}
+
 fn package(entries: &[(&str, &str)]) -> Vec<u8> {
     let mut buf = Cursor::new(Vec::new());
     {
@@ -72,6 +88,7 @@ fn only_the_planned_part_changes() {
         part: "ppt/slides/slide2.xml".to_string(),
         shapes: vec![ShapePatch {
             shape: 0,
+            shape_id: None,
             paragraphs: vec![ParagraphOp::Rewrite {
                 index: 0,
                 text: "Two edited".to_string(),
@@ -103,6 +120,7 @@ fn an_inserted_paragraph_inherits_its_neighbour_formatting() {
         part: "ppt/slides/slide1.xml".to_string(),
         shapes: vec![ShapePatch {
             shape: 0,
+            shape_id: None,
             paragraphs: vec![ParagraphOp::Insert {
                 anchor: 0,
                 after: true,
@@ -148,6 +166,7 @@ fn a_removed_paragraph_leaves_the_others_verbatim() {
         part: "ppt/slides/slide1.xml".to_string(),
         shapes: vec![ShapePatch {
             shape: 0,
+            shape_id: None,
             paragraphs: vec![ParagraphOp::Remove { index: 1 }],
             geometry: None,
             format: None,
@@ -176,6 +195,7 @@ fn a_moved_shape_writes_only_the_rectangle_numbers() {
         part: "ppt/slides/slide1.xml".to_string(),
         shapes: vec![ShapePatch {
             shape: 0,
+            shape_id: None,
             paragraphs: Vec::new(),
             // Pixels: 50/20 at 200x100 (the source is 10/20 at 400x100).
             geometry: Some(GeometryPx {
@@ -204,6 +224,7 @@ fn a_plan_that_resolves_to_nothing_keeps_the_package() {
         part: "ppt/slides/slide1.xml".to_string(),
         shapes: vec![ShapePatch {
             shape: 0,
+            shape_id: None,
             paragraphs: vec![ParagraphOp::Rewrite {
                 index: 0,
                 text: "Same".to_string(),
@@ -232,6 +253,7 @@ fn moving_one_editor_pixel_writes_exactly_12700_emu_and_is_idempotent() {
         part: "ppt/slides/slide1.xml".to_string(),
         shapes: vec![ShapePatch {
             shape: 0,
+            shape_id: None,
             paragraphs: Vec::new(),
             geometry: Some(geometry),
             format: None,
@@ -249,6 +271,7 @@ fn moving_one_editor_pixel_writes_exactly_12700_emu_and_is_idempotent() {
             part: "ppt/slides/slide1.xml".to_string(),
             shapes: vec![ShapePatch {
                 shape: 0,
+                shape_id: None,
                 paragraphs: Vec::new(),
                 geometry: Some(geometry),
                 format: None,
@@ -271,6 +294,7 @@ fn a_zero_height_line_stays_zero_height_when_moved() {
         part: "ppt/slides/slide1.xml".to_string(),
         shapes: vec![ShapePatch {
             shape: 0,
+            shape_id: None,
             paragraphs: Vec::new(),
             geometry: Some(GeometryPx {
                 x: 10.0,
@@ -302,6 +326,7 @@ fn a_multi_run_edit_inside_one_run_preserves_other_runs_and_properties() {
         part: "ppt/slides/slide1.xml".to_string(),
         shapes: vec![ShapePatch {
             shape: 0,
+            shape_id: None,
             paragraphs: vec![ParagraphOp::Rewrite {
                 index: 0,
                 text: "Bold Q2".to_string(),
@@ -330,6 +355,7 @@ fn a_multi_run_edit_in_the_first_run_keeps_later_runs_verbatim() {
         part: "ppt/slides/slide1.xml".to_string(),
         shapes: vec![ShapePatch {
             shape: 0,
+            shape_id: None,
             paragraphs: vec![ParagraphOp::Rewrite {
                 index: 0,
                 text: "Q2 & notes".to_string(),
@@ -346,6 +372,90 @@ fn a_multi_run_edit_in_the_first_run_keeps_later_runs_verbatim() {
 }
 
 #[test]
+fn a_shape_patch_resolves_by_persisted_shape_id_not_positional_index() {
+    let xml = slide_xml(&[
+        identified_text_shape(10, 0, 0, 1_270_000, 127_000, &["First"]),
+        identified_text_shape(20, 0, 127_000, 1_270_000, 127_000, &["Second"]),
+    ]);
+    let original = package(&[("ppt/slides/slide1.xml", &xml)]);
+    let plan = SlidePatch {
+        part: "ppt/slides/slide1.xml".to_string(),
+        shapes: vec![ShapePatch {
+            // Deliberately points at the positional index of shape id 10 while
+            // carrying the persisted id of shape id 20.
+            shape: 0,
+            shape_id: Some(20),
+            paragraphs: vec![ParagraphOp::Rewrite {
+                index: 0,
+                text: "Second edited".to_string(),
+            }],
+            geometry: None,
+            format: None,
+        }],
+        tables: Vec::new(),
+    };
+    let patched = update_pptx_parts(&original, &[plan]).expect("patch");
+    let content = part(&patched.bytes, "ppt/slides/slide1.xml");
+    assert!(content.contains("<a:t>Second edited</a:t>"), "{content}");
+    assert!(content.contains("<a:t>First</a:t>"), "positional index 0 must stay untouched: {content}");
+    assert!(!content.contains(">Second<"), "{content}");
+}
+
+#[test]
+fn a_shape_patch_with_a_missing_persisted_id_is_refused() {
+    let xml = slide_xml(&[identified_text_shape(
+        10,
+        0,
+        0,
+        1_270_000,
+        127_000,
+        &["First"],
+    )]);
+    let original = package(&[("ppt/slides/slide1.xml", &xml)]);
+    let plan = SlidePatch {
+        part: "ppt/slides/slide1.xml".to_string(),
+        shapes: vec![ShapePatch {
+            shape: 0,
+            shape_id: Some(99),
+            paragraphs: vec![ParagraphOp::Rewrite {
+                index: 0,
+                text: "Changed".to_string(),
+            }],
+            geometry: None,
+            format: None,
+        }],
+        tables: Vec::new(),
+    };
+    let error = update_pptx_parts(&original, &[plan]).expect_err("missing shape id must refuse");
+    assert!(error.contains("shape id 99 is not in the source package"), "{error}");
+}
+
+#[test]
+fn a_shape_patch_with_a_duplicate_persisted_id_is_refused() {
+    let xml = slide_xml(&[
+        identified_text_shape(7, 0, 0, 1_270_000, 127_000, &["First"]),
+        identified_text_shape(7, 0, 127_000, 1_270_000, 127_000, &["Second"]),
+    ]);
+    let original = package(&[("ppt/slides/slide1.xml", &xml)]);
+    let plan = SlidePatch {
+        part: "ppt/slides/slide1.xml".to_string(),
+        shapes: vec![ShapePatch {
+            shape: 0,
+            shape_id: Some(7),
+            paragraphs: vec![ParagraphOp::Rewrite {
+                index: 0,
+                text: "Changed".to_string(),
+            }],
+            geometry: None,
+            format: None,
+        }],
+        tables: Vec::new(),
+    };
+    let error = update_pptx_parts(&original, &[plan]).expect_err("duplicate shape id must refuse");
+    assert!(error.contains("ambiguous"), "{error}");
+}
+
+#[test]
 fn out_of_range_geometry_is_refused_instead_of_skipped() {
     let xml = slide_xml(&[text_shape(0, 0, 1_270_000, 127_000, &["Text"])]);
     let original = package(&[("ppt/slides/slide1.xml", &xml)]);
@@ -353,6 +463,7 @@ fn out_of_range_geometry_is_refused_instead_of_skipped() {
         part: "ppt/slides/slide1.xml".to_string(),
         shapes: vec![ShapePatch {
             shape: 0,
+            shape_id: None,
             paragraphs: Vec::new(),
             geometry: Some(GeometryPx {
                 x: f64::NAN,

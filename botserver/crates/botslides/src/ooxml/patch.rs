@@ -100,14 +100,17 @@ fn patch_slide_xml(
                 )
             });
             if changes_paragraph_count {
-                if let Some(id) = shapes
-                    .get(shape_patch.shape)
-                    .and_then(|shape| shape.id)
-                {
+                let shape_index = resolve_shape_index(
+                    &patch.part,
+                    &shapes,
+                    shape_patch.shape,
+                    shape_patch.shape_id,
+                )?;
+                if let Some(id) = shapes.get(shape_index).and_then(|shape| shape.id) {
                     if timing.paragraph_edit_forbidden(id) {
                         return Err(format!(
                             "{}: shape {} is an animated paragraph target and cannot split its paragraph range",
-                            patch.part, shape_patch.shape
+                            patch.part, shape_index
                         ));
                     }
                 }
@@ -131,6 +134,40 @@ fn patch_slide_xml(
     apply_edits(xml, edits).map(Some)
 }
 
+/// Resolves a planned shape to the scanned `p:sp` index. A persisted
+/// `p:cNvPr/@id` wins over the positional index; a missing or duplicated id is
+/// refused instead of patching a guess.
+fn resolve_shape_index(
+    part: &str,
+    shapes: &[Shape],
+    shape_index: usize,
+    shape_id: Option<u32>,
+) -> Result<usize, String> {
+    if let Some(id) = shape_id {
+        let mut matches = shapes
+            .iter()
+            .enumerate()
+            .filter(|(_, shape)| shape.id == Some(id))
+            .map(|(index, _)| index);
+        let first = matches.next();
+        if matches.next().is_some() {
+            return Err(format!(
+                "{part}: shape id {id} is ambiguous because it appears more than once"
+            ));
+        }
+        return first.ok_or_else(|| {
+            format!("{part}: shape id {id} is not in the source package")
+        });
+    }
+    if shape_index < shapes.len() {
+        Ok(shape_index)
+    } else {
+        Err(format!(
+            "{part}: shape {shape_index} is not in the source package"
+        ))
+    }
+}
+
 /// Every text/geometry/cell splice of one [`SlidePatch`].
 fn plan_edits(
     xml: &str,
@@ -141,14 +178,20 @@ fn plan_edits(
     seq: &mut usize,
 ) -> Result<(), String> {
     for shape_patch in &patch.shapes {
-        let shape = shapes.get(shape_patch.shape).ok_or_else(|| {
+        let shape_index = resolve_shape_index(
+            &patch.part,
+            shapes,
+            shape_patch.shape,
+            shape_patch.shape_id,
+        )?;
+        let shape = shapes.get(shape_index).ok_or_else(|| {
             format!(
                 "{}: shape {} is not in the source package",
-                patch.part, shape_patch.shape
+                patch.part, shape_index
             )
         })?;
         if let Some(geometry) = shape_patch.geometry {
-            push_geometry_edits(&patch.part, shape_patch.shape, shape, geometry, edits, seq)?;
+            push_geometry_edits(&patch.part, shape_index, shape, geometry, edits, seq)?;
         }
         for op in &shape_patch.paragraphs {
             push_paragraph_edit(xml, shape, op, &patch.part, edits, seq)?;

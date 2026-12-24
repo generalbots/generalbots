@@ -193,6 +193,7 @@ pub fn plan_notes(body: &[(usize, Shape)], model: &[String]) -> NotesPlan {
         let single = plan_shape(shape, model);
         plan.shapes.push(ShapePatch {
             shape: *index,
+            shape_id: shape.id,
             paragraphs: single.ops,
             geometry: None,
             format: None,
@@ -227,6 +228,7 @@ pub fn plan_notes(body: &[(usize, Shape)], model: &[String]) -> NotesPlan {
         if !part.ops.is_empty() {
             plan.shapes.push(ShapePatch {
                 shape: *index,
+                shape_id: shape.id,
                 paragraphs: part.ops,
                 geometry: None,
                 format: None,
