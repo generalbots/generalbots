@@ -92,6 +92,88 @@ function check(condition, label) {
     "Retry resends the same unsaved body and preserves it until success"
   );
 
+  // --- 1b. Kept-draft refusals still offer explicit safe recovery choices --
+  const keptConflictPage = h.makeDocsPage({
+    responses: [{
+      status: 409,
+      body: {
+        error: "The document changed since you loaded it",
+        code: "doc_save_version_conflict",
+        id: "doc-1",
+        expected_version: 1,
+        current_version: 2,
+        current_content: "<p>remote body</p>",
+      },
+    }],
+  });
+  const keptConflictCopies = [];
+  keptConflictPage.sandbox.gbDocsSaveBlob = function (blob, name) {
+    keptConflictCopies.push({ blob: blob, name: name });
+  };
+  const keptConflictBody = "<p>conflict body stays recoverable</p>";
+  await h.schedule(keptConflictPage, keptConflictBody, "Report");
+  const keptConflictActions = h.buttonsOf(keptConflictPage.saveStatus);
+  const keptConflictCopy = keptConflictActions.find(function (button) {
+    return button.textContent === "Save a copy";
+  });
+  check(
+    keptConflictPage.saveStatus.getAttribute("data-failure") === "1" &&
+      keptConflictActions.length === 1 &&
+      keptConflictActions.every(isReachableButton) &&
+      !!keptConflictCopy &&
+      !keptConflictActions.some(function (button) {
+        return button.textContent === "Retry";
+      }) &&
+      !!keptConflictPage.sandbox.GBOfflineDraft.load("docs:doc-1"),
+    "a conflicted kept draft offers Save a copy and never a blind Retry"
+  );
+  if (keptConflictCopy) keptConflictCopy.click();
+  const keptConflictText = keptConflictCopies.length
+    ? await keptConflictCopies[0].blob.text() : "";
+  check(
+    keptConflictCopies.length === 1 && keptConflictCopies[0].name === "Report.html" &&
+      keptConflictText.indexOf(keptConflictBody) !== -1,
+    "Save a copy exports the exact conflicted body"
+  );
+
+  const keptLimitPage = h.makeDocsPage({
+    responses: [
+      {
+        status: 413,
+        body: { success: false, code: "office_payload_too_large", error: "Document too large" },
+      },
+      { status: 200, body: h.inPlaceResponse(1, 2) },
+    ],
+  });
+  keptLimitPage.sandbox.gbDocsSaveBlob = function () {};
+  const keptLimitBody = "<p>large draft kept and retryable</p>";
+  await h.schedule(keptLimitPage, keptLimitBody, "Report");
+  const keptLimitActions = h.buttonsOf(keptLimitPage.saveStatus);
+  const keptRetry = keptLimitActions.find(function (button) {
+    return button.textContent === "Retry";
+  });
+  const keptCopy = keptLimitActions.find(function (button) {
+    return button.textContent === "Save a copy";
+  });
+  check(
+    keptLimitPage.saveStatus.getAttribute("data-failure") === "1" &&
+      keptLimitActions.length === 2 && keptLimitActions.every(isReachableButton) &&
+      !!keptRetry && !!keptCopy &&
+      keptLimitPage.saveStatus.textContent === "Save failed — draft kept locally" &&
+      !!keptLimitPage.sandbox.GBOfflineDraft.load("docs:doc-1"),
+    "a kept 413 draft offers reachable Retry and Save a copy choices"
+  );
+  if (keptRetry) keptRetry.click();
+  await keptLimitPage.sandbox.flushDocSave("doc-1");
+  check(
+    keptLimitPage.calls.length === 2 &&
+      h.parseBody(keptLimitPage.calls[1]).content === keptLimitBody &&
+      h.parseBody(keptLimitPage.calls[1]).allow_regenerate === undefined &&
+      keptLimitPage.saveStatus.textContent === "All changes saved" &&
+      keptLimitPage.article.innerHTML === keptLimitBody,
+    "Retry on a kept 413 draft resends the same body through the normal queue"
+  );
+
   // --- 2. Explicit rebuilt copy preserves the body and the original --------
   const rebuildPage = h.makeDocsPage({
     responses: [

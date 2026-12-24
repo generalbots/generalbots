@@ -368,5 +368,26 @@ mod loopback_error_message_tests {
         let message = loopback_error_message("POST", "/api/docs/delete", 404, &plain);
         assert_eq!(message, "POST /api/docs/delete -> HTTP 404: Document not found");
         assert!(!message.contains("[]"));
+
+        let conflict = json!({
+            "error": "The Drive file changed since you opened it",
+            "code": "doc_save_conflict",
+            "expected_version": "\"v1\"",
+            "current_version": "\"v2\"",
+        });
+        let message = loopback_error_message("POST", "/api/docs/save", 409, &conflict);
+        assert!(
+            message.ends_with("[doc_save_conflict]"),
+            "docs save source conflict keeps its typed code: {message}"
+        );
+        let too_large = json!({
+            "error": "Document too large",
+            "code": "office_payload_too_large",
+        });
+        let message = loopback_error_message("POST", "/api/docs/autosave", 413, &too_large);
+        assert!(
+            message.ends_with("[office_payload_too_large]"),
+            "docs autosave size refusal keeps its typed code: {message}"
+        );
     }
 }
