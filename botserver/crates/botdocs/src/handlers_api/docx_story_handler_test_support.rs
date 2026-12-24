@@ -202,6 +202,19 @@ pub(crate) fn state_with_story_store_and_rollout(
     Arc::new(state)
 }
 
+/// In-memory router state for the rollback proof: also skips the DB-only
+/// public-link revocation hook so a legacy save can succeed without PostgreSQL.
+pub(crate) fn state_with_story_store_and_rollout_for_router_proof(
+    drive: Arc<MemoryDrive>,
+    rollout: botsecurity_core::office_release_rollout::ResolvedRolloutPolicy,
+) -> Arc<DocState> {
+    let store: Arc<dyn DocxSourceStore> = Arc::new(DriveSourceStore(Arc::clone(&drive)));
+    let mut state = base_state(drive).with_story_store(store);
+    state.skip_public_link_revocation = true;
+    state.release_rollout_override = Some(rollout);
+    Arc::new(state)
+}
+
 pub(crate) fn user(id: &str) -> DocUser {
     DocUser::test_user(id)
 }
