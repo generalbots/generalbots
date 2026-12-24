@@ -50,6 +50,9 @@
       window.GBOfficeSaveNotice.show(result, { app: "slides" });
     }
     if (result.fidelity === "not_written" || result.reason === "text_patch_failed") throw new Error("PowerPoint file not updated");
+    if (window.GBSlidesClose && typeof window.GBSlidesClose.rememberRevision === "function") {
+      window.GBSlidesClose.rememberRevision(result);
+    }
     if (window.htmx && root.isConnected) {
       htmx.trigger(root.querySelector("#sidebar-files"), "slidesSaved");
     }

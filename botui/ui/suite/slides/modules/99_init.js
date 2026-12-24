@@ -58,10 +58,28 @@ function slidesT(key, fallback, params) {
 function slidesDeckMeta() {
   if (!slidesOpenState.deckMeta) {
     slidesOpenState.deckMeta = {
-      id: '', persisted: true, source: null, saveTarget: null, notice: '', localOnlyObjects: []
+      id: '', persisted: true, source: null, saveTarget: null, notice: '', localOnlyObjects: [],
+      revision: null
     };
   }
   return slidesOpenState.deckMeta;
+}
+function slidesDeckRevision(presentation) {
+  if (window.GBSlidesClose && typeof window.GBSlidesClose.revisionOf === 'function') {
+    return window.GBSlidesClose.revisionOf(presentation);
+  }
+  if (!presentation) return null;
+  var raw = presentation.model_revision;
+  if (typeof raw === 'number' && isFinite(raw) && raw >= 0) return Math.floor(raw);
+  if (typeof raw === 'string' && /^\d+$/.test(raw.trim())) {
+    var numeric = Number(raw.trim());
+    return isFinite(numeric) && numeric >= 0 ? Math.floor(numeric) : null;
+  }
+  if (presentation.updated_at) {
+    var millis = Date.parse(presentation.updated_at);
+    if (isFinite(millis) && millis >= 0) return Math.floor(millis);
+  }
+  return null;
 }
 function slidesDeckIsLocal() {
   var meta = slidesDeckMeta();
@@ -285,6 +303,7 @@ function applyOpenedDeck(presentation, id, options) {
     persisted: options.persisted !== false,
     source: source,
     saveTarget: target,
+    revision: slidesDeckRevision(presentation),
     localOnlyObjects: [],
     notice: options.notice || (
       presentation && (presentation.read_only === true || presentation.permission === 'view' ||
@@ -556,6 +575,7 @@ function loadNewBlankDeck() {
     persisted: false,
     source: { kind: 'new' },
     saveTarget: null,
+    revision: null,
     localOnlyObjects: [],
     notice: ''
   });

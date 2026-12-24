@@ -30,6 +30,7 @@
   if (state.conflict === undefined) state.conflict = null;
   if (typeof state.notPersisted !== "boolean") state.notPersisted = false;
   if (state.lastSaveBody === undefined) state.lastSaveBody = null;
+  if (state.revision === undefined) state.revision = null;
   var persistEpoch = 0;
 
   function t(key, fallback) {
@@ -118,6 +119,55 @@
     } catch {
       return null;
     }
+  }
+
+  // #4700 — the deck revision used by exports is the server's numeric
+  // `updated_at` epoch millisecond: save responses publish it as
+  // `model_revision`, and load responses carry the timestamp directly.
+  function normalizeRevision(value) {
+    var number = NaN;
+    if (typeof value === "number") number = value;
+    else if (typeof value === "string" && /^\d+$/.test(value.trim())) {
+      number = Number(value.trim());
+    }
+    if (!isFinite(number) || number < 0) return null;
+    return Math.floor(number);
+  }
+
+  function timestampRevision(value) {
+    var numeric = normalizeRevision(value);
+    if (numeric !== null) return numeric;
+    if (typeof value !== "string" || !value.trim()) return null;
+    var millis = Date.parse(value);
+    if (!isFinite(millis) || millis < 0) return null;
+    return Math.floor(millis);
+  }
+
+  function revisionOf(value) {
+    if (value && typeof value === "object") {
+      var direct = normalizeRevision(value.model_revision);
+      if (direct !== null) return direct;
+      if (value.updated_at !== undefined) return timestampRevision(value.updated_at);
+      return null;
+    }
+    if (typeof value === "string") return timestampRevision(value);
+    return normalizeRevision(value);
+  }
+
+  function currentRevision() {
+    var meta = deckMeta();
+    var fromMeta = normalizeRevision(meta && meta.revision);
+    if (fromMeta !== null) return fromMeta;
+    return normalizeRevision(state.revision);
+  }
+
+  function rememberRevision(value) {
+    var revision = revisionOf(value);
+    if (revision === null) return null;
+    state.revision = revision;
+    var meta = deckMeta();
+    if (meta) meta.revision = revision;
+    return revision;
   }
 
   /* #4201 — source-version conflicts must offer a choice instead of looking
@@ -445,6 +495,7 @@
   function noteDurableSave(body) {
     state.lastSaveBody = body;
     if (!isDurableSave(body)) return;
+    rememberRevision(body);
     state.notPersisted = false;
     var meta = deckMeta();
     if (meta) {
@@ -534,6 +585,9 @@
     state.lastSaveBody = null;
     state.lastError = null;
     state.failures = 0;
+    state.revision = null;
+    var meta = deckMeta();
+    if (meta) meta.revision = null;
   }
 
   function markEdited() {
@@ -558,7 +612,8 @@
       return {
         ok: true,
         id: id,
-        target: targetFromBody(state.lastSaveBody) || (meta && meta.saveTarget) || null
+        target: targetFromBody(state.lastSaveBody) || (meta && meta.saveTarget) || null,
+        revision: currentRevision()
       };
     }
     if (persistInFlight) return persistInFlight;
@@ -604,17 +659,24 @@
         }
         var savedId = (body && body.id) || id;
         var target = targetFromBody(body);
+        var revision = rememberRevision(body);
         var current = deckMeta();
         if (current) {
           current.id = savedId;
           current.persisted = true;
           if (target) current.saveTarget = target;
+          if (revision !== null) current.revision = revision;
           if (typeof pointDeckAt === "function") pointDeckAt(savedId);
           if (typeof window.gbSlidesUpdateDeckHeader === "function") {
             window.gbSlidesUpdateDeckHeader();
           }
         }
-        return { ok: true, id: savedId, target: target };
+        return {
+          ok: true,
+          id: savedId,
+          target: target,
+          revision: revision !== null ? revision : currentRevision()
+        };
       } catch (error) {
         if (error && error.stale) {
           return { ok: false, cancelled: true, reason: "stale" };
@@ -1147,6 +1209,9 @@
     saveTarget: function () {
       return targetFromBody(state.lastSaveBody) || (deckMeta() && deckMeta().saveTarget) || null;
     },
+    revision: currentRevision,
+    revisionOf: revisionOf,
+    rememberRevision: rememberRevision,
     pending: function () { return state.pending; },
     notPersisted: function () { return state.notPersisted; },
     hasUnsaved: function () {
