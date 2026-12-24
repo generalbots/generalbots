@@ -16,7 +16,7 @@ name: CI
 #   product       always/preview/hidden classification and feature coverage
 #   readiness     one gate over every readiness check + the BotBook scoreboard (#2121)
 #   windows       Windows agent/VM adapter compile check
-#   wasm          botooxml wasm32-unknown-unknown compile check (#4711)
+#   wasm          botooxml wasm32-unknown-unknown build + Node runtime smoke (#4711)
 #
 # The `guard` job also runs the security-directive gates (IMP-07 rate limiting,
 # IMP-08 CSRF, IMP-09 headers, #2125 JWT) so a router cannot ship unguarded.
@@ -207,17 +207,21 @@ jobs:
       - name: Check the Windows agent/VM adapters
         run: cargo check --lib -p botagent -p botvibe
 
-  # #4711 — real compile gate for the pure-Rust botooxml WASM subset. The
-  # crate depends only on flate2 pinned to the miniz_oxide backend (no native
-  # zlib or wasm-bindgen), and src/wasm.rs is target-gated for wasm32; this job
-  # installs the target and proves the bounded C-ABI exports compile.
+  # #4711 — real compile and runtime gate for the pure-Rust botooxml WASM
+  # subset. The crate depends only on flate2 pinned to the miniz_oxide backend
+  # (no native zlib or wasm-bindgen), and src/wasm.rs is target-gated for
+  # wasm32; this job installs the target, builds the cdylib, and runs the
+  # bounded C-ABI exports in Node's real WebAssembly runtime.
   botooxml-wasm:
-    name: botooxml WASM compile check (#4711)
+    name: botooxml WASM build and runtime smoke (#4711)
     if: ${{ github.server_url == 'https://github.com' }}
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820023 # v4.4.0
+        with:
+          node-version: "22"
       - uses: ./.github/actions/rust-setup
         with:
           cache-scope: botooxml-wasm
@@ -227,6 +231,12 @@ jobs:
         run: rustup target add wasm32-unknown-unknown
       - name: Check botooxml for wasm32-unknown-unknown
         run: cargo check --locked -p botooxml --target wasm32-unknown-unknown --no-default-features --lib
+      - name: Build botooxml cdylib for wasm32-unknown-unknown
+        run: cargo build --locked -p botooxml --target wasm32-unknown-unknown --no-default-features --lib --release
+      - name: Verify WASM artifact path
+        run: test -s target/wasm32-unknown-unknown/release/botooxml.wasm
+      - name: Run botooxml WASM runtime smoke proof
+        run: node botserver/crates/botooxml/scripts/wasm_runtime_smoke.mjs target/wasm32-unknown-unknown/release/botooxml.wasm
 
   # #2586 Phase A — make both mobile platforms visible on every pull request.
   # The two compile jobs are non-blocking only while `mobile`/`thin-client` are

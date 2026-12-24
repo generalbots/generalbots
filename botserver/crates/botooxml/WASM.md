@@ -1,11 +1,11 @@
-# botooxml WASM compile-readiness (R07 #4711)
+# botooxml WASM readiness and runtime smoke (R07 #4711)
 
 Scope: the shared pure-Rust OOXML/XML core, portable display-list/shaping
-primitives and bounded bridge protocol must compile for
+primitives and bounded bridge protocol must compile and execute for
 `wasm32-unknown-unknown` without native codecs, JS bindings or host-only APIs.
 DOM, IME, selection, keyboard, clipboard, accessibility, files and transport
-stay in the host. This file records the compile-readiness contract; it does not
-claim browser UAT or parity-test execution is complete.
+stay in the host. This file records the compile-readiness and Node runtime
+smoke contract; it does not claim browser UAT is complete.
 
 ## Manifest and dependency contract
 
@@ -35,7 +35,6 @@ claim browser UAT or parity-test execution is complete.
   pub mod wasm;
   ```
   It exports only bounded C-ABI symbols (`gb_bridge_protocol_version`,
-  It exports only bounded C-ABI symbols (`gb_bridge_protocol_version`,
   `gb_alloc`, `gb_free`, `gb_process`, `gb_display_list_digest`, `gb_reset`)
   and keeps raw-memory `unsafe` confined to that file and target.
 - `gb_display_list_digest` writes the bounded display-list parity payload for
@@ -62,6 +61,29 @@ graph and forbidden native/bridge packages, target-independent root exports,
 the wasm module gate, wasm ABI export presence, host-only API tokens, `unsafe`
 isolation and the 450-line file cap.
 
+## Node.js runtime smoke proof (runs in CI)
+
+`botserver/crates/botooxml/scripts/wasm_runtime_smoke.mjs` loads the built
+`target/wasm32-unknown-unknown/release/botooxml.wasm` using Node's standard
+WebAssembly API (no npm packages), fails clearly if the module declares any
+imports, and exercises the real exported ABI:
+
+- `gb_bridge_protocol_version` returns `1`.
+- `gb_alloc`/`gb_free` refuse zero and oversized requests, round-trip bounded
+  linear memory, and tolerate null/invalid frees.
+- `gb_display_list_digest` decodes the parity payload: magic `GBDLP001`,
+  pinned FNV-1a64 digest `0xadae4e4e22979931`, count `57`, the exact normalized
+  hand-authored fixture coordinates from `fixture.rs`, negative required
+  capacity on short buffers, and byte-for-byte repeatability.
+- `gb_reset` enforces bounds and UTF-8 validity, then a `gb_process` request
+  encoded by `bridge_codec.rs` (`parity_fixture_request`) produces the exact
+  normalized response
+  `GBR1|id=07...07|seq=1|rev=1|outcome=applied:true|save=not-saved|focus=9:0-5:false|text=46696e616c`,
+  including output-capacity refusal and deterministic repeat after reset.
+
+The script honors `CARGO_TARGET_DIR` when no explicit artifact path is passed;
+CI passes the artifact path explicitly.
+
 ## Exact CI commands for an authorized runner
 
 Run from the repository root:
@@ -70,10 +92,13 @@ Run from the repository root:
 rustup target add wasm32-unknown-unknown
 python3 botserver/crates/botooxml/scripts/check_wasm_readiness.py
 cargo check --locked -p botooxml --target wasm32-unknown-unknown --no-default-features --lib
+cargo build --locked -p botooxml --target wasm32-unknown-unknown --no-default-features --lib --release
+node botserver/crates/botooxml/scripts/wasm_runtime_smoke.mjs target/wasm32-unknown-unknown/release/botooxml.wasm
 cargo check --locked -p botooxml --lib
 cargo test --locked -p botooxml --lib
 ```
 
-The wasm check proves lib-only compilation, not browser bridge parity or live
+The wasm check proves lib-only compilation, and the Node smoke proves the
+built cdylib ABI executes in a real WebAssembly runtime; neither is browser
 UAT. Local `cargo`/`rustc` execution is unavailable in this lane; CI remains
-the compile/test authority.
+the compile and runtime-test authority.
