@@ -8,13 +8,17 @@ use tokio::sync::broadcast::error::TryRecvError;
 
 use super::office_roundtrip_support::{alice, bob, state};
 use super::socket_frames::handle_message;
-use super::websocket::{record_presence, stamp_frame_identity};
+use super::websocket::{
+    next_presence_generation, record_presence, register_sheet_presence, release_sheet_presence,
+    resync_frame, stamp_frame_identity,
+};
 use super::{
-    get_presence, get_typing, handle_get_presence, sweep_collab_stale, AudiencePolicy,
-    TypingIndicator, UserPresence,
+    get_mentions, get_presence, get_typing, handle_get_mentions, handle_get_presence,
+    sweep_collab_stale, AudiencePolicy, MentionNotification, TypingIndicator, UserPresence,
 };
 use crate::handlers::create_sheet::{handle_create_sheet, CreateSheetRequest};
 use crate::types::CollabMessage;
+use std::collections::HashMap;
 
 fn row(id: &str, cell: Option<&str>) -> UserPresence {
     UserPresence {
@@ -93,11 +97,126 @@ async fn presence_rest_requires_auth_and_rejects_a_foreign_workbook() {
     get_presence().write().await.remove(&id);
 }
 
+#[test]
+fn stale_sheet_socket_teardown_keeps_the_reconnected_presence_row() {
+    let mut presence: HashMap<String, Vec<UserPresence>> = HashMap::new();
+    let mut owners: HashMap<String, HashMap<String, u64>> = HashMap::new();
+    let old_generation = next_presence_generation();
+    register_sheet_presence(
+        &mut presence,
+        &mut owners,
+        "sheet-a",
+        "u1",
+        "Alice",
+        "#111",
+        old_generation,
+        Utc::now(),
+    );
+    let new_generation = next_presence_generation();
+    register_sheet_presence(
+        &mut presence,
+        &mut owners,
+        "sheet-a",
+        "u1",
+        "Alice 2",
+        "#222",
+        new_generation,
+        Utc::now(),
+    );
+    assert!(!release_sheet_presence(
+        &mut presence,
+        &mut owners,
+        "sheet-a",
+        "u1",
+        old_generation
+    ));
+    let rows = presence.get("sheet-a").expect("roster");
+    assert_eq!(rows.len(), 1);
+    assert_eq!(rows[0].user_name, "Alice 2");
+    assert!(release_sheet_presence(
+        &mut presence,
+        &mut owners,
+        "sheet-a",
+        "u1",
+        new_generation
+    ));
+    assert!(presence.get("sheet-a").map_or(true, |rows| rows.is_empty()));
+    assert!(owners.get("sheet-a").map_or(true, |room| room.is_empty()));
+}
+
+#[tokio::test]
+async fn lagged_sheet_receiver_emits_docs_compatible_resync_frame() {
+    let (tx, mut rx) = tokio::sync::broadcast::channel::<CollabMessage>(2);
+    for _ in 0..8 {
+        let _ = tx.send(cursor("sheet-resync", "u1"));
+    }
+    let skipped = match rx.recv().await {
+        Err(tokio::sync::broadcast::error::RecvError::Lagged(skipped)) => skipped,
+        _ => panic!("overflowing the room buffer must report lag"),
+    };
+    let frame = resync_frame("sheet-resync", skipped);
+    assert_eq!(frame.msg_type, "resync");
+    assert_eq!(frame.sheet_id, "sheet-resync");
+    assert!(frame.user_id.is_empty());
+    let content = frame.content.clone().unwrap_or_default();
+    let payload: serde_json::Value = serde_json::from_str(&content).expect("resync payload");
+    assert_eq!(payload["reason"], serde_json::json!("lagged"));
+    assert_eq!(payload["skipped"], serde_json::json!(skipped));
+    let wire = serde_json::to_value(&frame).expect("wire frame");
+    assert_eq!(wire["msg_type"], serde_json::json!("resync"));
+    assert_eq!(wire["content"], serde_json::json!(content));
+}
+
+#[tokio::test]
+async fn mentions_require_identity_and_scope_to_the_caller() {
+    get_mentions().write().await.insert(
+        "u-alice".into(),
+        vec![MentionNotification {
+            id: "m1".into(),
+            sheet_id: "sheet-a".into(),
+            from_user_id: "u-bob".into(),
+            from_user_name: "Bob".into(),
+            to_user_id: "u-alice".into(),
+            cell: "A1".into(),
+            message: "@Alice please check".into(),
+            created_at: Utc::now(),
+            read: false,
+        }],
+    );
+    let anonymous = handle_get_mentions(None, Path("u-alice".into())).await;
+    assert_eq!(anonymous.expect_err("anonymous").0, StatusCode::UNAUTHORIZED);
+    let foreign = handle_get_mentions(Some(Extension(bob())), Path("u-alice".into())).await;
+    assert_eq!(foreign.expect_err("foreign").0, StatusCode::FORBIDDEN);
+    let owner = handle_get_mentions(Some(Extension(alice())), Path("u-alice".into()))
+        .await
+        .expect("owner");
+    assert_eq!(owner.0["mentions"][0]["id"], serde_json::json!("m1"));
+    get_mentions().write().await.remove("u-alice");
+}
+
 #[tokio::test]
 async fn reconnect_dedupes_presence_and_ping_refreshes_without_broadcast() {
     let id = "sheet-presence-reconnect";
-    let _ = record_presence(id, "u1", "Alice", "#111", AudiencePolicy::full()).await;
-    let _ = record_presence(id, "u1", "Alice 2", "#222", AudiencePolicy::full()).await;
+    let first_generation = next_presence_generation();
+    let _ = record_presence(
+        id,
+        "u1",
+        "Alice",
+        "#111",
+        AudiencePolicy::full(),
+        first_generation,
+    )
+    .await;
+    let second_generation = next_presence_generation();
+    let _ = record_presence(
+        id,
+        "u1",
+        "Alice 2",
+        "#222",
+        AudiencePolicy::full(),
+        second_generation,
+    )
+    .await;
     {
         let presence = get_presence().read().await;
         let rows = presence.get(id).expect("roster");

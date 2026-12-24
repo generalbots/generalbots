@@ -31,6 +31,11 @@ pub type PresenceMap = Arc<tokio::sync::RwLock<HashMap<String, Vec<UserPresence>
 
 static PRESENCE: std::sync::OnceLock<PresenceMap> = std::sync::OnceLock::new();
 
+/// Which socket generation owns each user's presence row in a document room.
+pub type PresenceOwners = Arc<tokio::sync::RwLock<HashMap<String, HashMap<String, u64>>>>;
+
+static PRESENCE_OWNERS: std::sync::OnceLock<PresenceOwners> = std::sync::OnceLock::new();
+
 pub type TypingMap = Arc<tokio::sync::RwLock<HashMap<String, Vec<TypingIndicator>>>>;
 
 static TYPING: std::sync::OnceLock<TypingMap> = std::sync::OnceLock::new();

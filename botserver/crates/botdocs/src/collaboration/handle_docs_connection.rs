@@ -1,5 +1,13 @@
 use super::*;
 use super::send_queue::{coalesce, drain_ready, resync_frame};
+use std::sync::atomic::{AtomicU64, Ordering};
+
+static NEXT_PRESENCE_GENERATION: AtomicU64 = AtomicU64::new(1);
+
+/// Returns a process-unique socket generation used to guard presence teardown.
+pub(super) fn next_presence_generation() -> u64 {
+    NEXT_PRESENCE_GENERATION.fetch_add(1, Ordering::Relaxed)
+}
 
 /// Stamps verified socket identity over any claimed cursor attribution.
 pub(super) fn adopt_frame_identity(
@@ -35,6 +43,63 @@ pub(super) fn upsert_presence(
         status: "active".to_string(),
     });
 }
+/// Registers a presence row and records which socket generation owns it.
+pub(super) fn register_presence_owner(
+    presence: &mut HashMap<String, Vec<UserPresence>>,
+    owners: &mut HashMap<String, HashMap<String, u64>>,
+    doc_id: &str,
+    user_id: &str,
+    user_name: &str,
+    user_color: &str,
+    now: chrono::DateTime<Utc>,
+    generation: u64,
+) {
+    upsert_presence(
+        presence, doc_id, user_id, user_name, user_color, now,
+    );
+    owners
+        .entry(doc_id.to_string())
+        .or_default()
+        .insert(user_id.to_string(), generation);
+}
+
+/// Removes the presence row only when this socket still owns it. An old
+/// socket's late teardown must not clobber a newer reconnect's row.
+pub(super) fn release_presence_owner(
+    presence: &mut HashMap<String, Vec<UserPresence>>,
+    owners: &mut HashMap<String, HashMap<String, u64>>,
+    doc_id: &str,
+    user_id: &str,
+    generation: u64,
+) -> bool {
+    let current = owners
+        .get(doc_id)
+        .and_then(|room| room.get(user_id))
+        .copied();
+    if current != Some(generation) {
+        return false;
+    }
+    let remove_room = if let Some(room) = owners.get_mut(doc_id) {
+        room.remove(user_id);
+        room.is_empty()
+    } else {
+        false
+    };
+    if remove_room {
+        owners.remove(doc_id);
+    }
+    let remove_users = if let Some(users) = presence.get_mut(doc_id) {
+        users.retain(|member| member.user_id != user_id);
+        users.is_empty()
+    } else {
+        false
+    };
+    if remove_users {
+        presence.remove(doc_id);
+    }
+    true
+}
+
 /// Refreshes activity without emitting a presence frame.
 pub(super) fn touch_presence(
     presence: &mut HashMap<String, Vec<UserPresence>>,
@@ -83,16 +148,20 @@ pub(super) async fn handle_docs_connection(
     let user_id_for_send = user_id.clone();
     let user_color = get_random_color();
 
+    let presence_generation = next_presence_generation();
     {
         let now = Utc::now();
         let mut presence = get_presence().write().await;
-        upsert_presence(
+        let mut owners = get_presence_owners().write().await;
+        register_presence_owner(
             &mut *presence,
+            &mut *owners,
             &doc_id,
             &user_id,
             &user_name,
             &user_color,
             now,
+            presence_generation,
         );
     }
 
@@ -376,9 +445,14 @@ pub(super) async fn handle_docs_connection(
 
     {
         let mut presence = get_presence().write().await;
-        if let Some(users) = presence.get_mut(&doc_id_leave) {
-            users.retain(|u| u.user_id != user_id_leave);
-        }
+        let mut owners = get_presence_owners().write().await;
+        release_presence_owner(
+            &mut *presence,
+            &mut *owners,
+            &doc_id_leave,
+            &user_id_leave,
+            presence_generation,
+        );
     }
 
     {

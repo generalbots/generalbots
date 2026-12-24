@@ -1,6 +1,7 @@
 use super::ws_guard::{
     authorize_slides_ws, clear_slides_typing, mark_slides_presence_active,
-    register_slides_presence, stamp_slide_frame,
+    next_presence_generation, register_slides_presence, release_slides_presence, resync_frame,
+    stamp_slide_frame,
 };
 use crate::collaboration::ws_auth::{
     access_token_cookie, extract_user_from_token, reason_code, unauthorized, WsAuthQuery,
@@ -87,7 +88,15 @@ async fn handle_slides_connection(
         colors[idx].to_string()
     };
 
-    register_slides_presence(&presentation_id, &user_id, &user_name, &user_color).await;
+    let presence_generation = next_presence_generation();
+    register_slides_presence(
+        &presentation_id,
+        &user_id,
+        &user_name,
+        &user_color,
+        presence_generation,
+    )
+    .await;
 
     let join_msg = SlideMessage {
         msg_type: "join".to_string(),
@@ -98,6 +107,7 @@ async fn handle_slides_connection(
         slide_index: None,
         element_id: None,
         data: None,
+        content: None,
         timestamp: chrono::Utc::now(),
     };
 
@@ -125,6 +135,7 @@ async fn handle_slides_connection(
                     slide_index: peer.current_slide,
                     element_id: peer.current_element.clone(),
                     data: None,
+                    content: None,
                     timestamp: chrono::Utc::now(),
                 };
                 let Ok(json) = serde_json::to_string(&roster_msg) else {
@@ -388,8 +399,22 @@ async fn handle_slides_connection(
         }
     });
 
+    let presentation_id_for_send = presentation_id.clone();
     let send_task = tokio::spawn(async move {
-        while let Ok(msg) = broadcast_rx.recv().await {
+        loop {
+            let msg = match broadcast_rx.recv().await {
+                Ok(msg) => msg,
+                Err(tokio::sync::broadcast::error::RecvError::Lagged(skipped)) => {
+                    let resync = resync_frame(&presentation_id_for_send, skipped);
+                    if let Ok(json) = serde_json::to_string(&resync) {
+                        if sender.send(Message::Text(json)).await.is_err() {
+                            break;
+                        }
+                    }
+                    continue;
+                }
+                Err(tokio::sync::broadcast::error::RecvError::Closed) => break,
+            };
             if msg.user_id == user_id_for_send {
                 continue;
             }
@@ -413,6 +438,7 @@ async fn handle_slides_connection(
         slide_index: None,
         element_id: None,
         data: None,
+        content: None,
         timestamp: chrono::Utc::now(),
     };
 
@@ -421,12 +447,12 @@ async fn handle_slides_connection(
         _ = send_task => {}
     }
 
-    {
-        let mut presence = get_presence().write().await;
-        if let Some(users) = presence.get_mut(&presentation_id_leave) {
-            users.retain(|u| u.user_id != user_id_leave);
-        }
-    }
+    release_slides_presence(
+        &presentation_id_leave,
+        &user_id_leave,
+        presence_generation,
+    )
+    .await;
 
     {
         let mut typing = get_typing().write().await;

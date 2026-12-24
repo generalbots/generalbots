@@ -1,6 +1,7 @@
 use super::{
-    ensure_sweep_started, get_collab_channels, get_presence, get_random_color, get_selections,
-    get_typing, scrub_presence, sheet_audience, PresenceAudience, UserPresence,
+    ensure_sweep_started, get_collab_channels, get_presence, get_presence_owners,
+    get_random_color, get_selections, get_typing, scrub_presence, sheet_audience,
+    PresenceAudience, UserPresence,
 };
 use crate::state::SheetState;
 use crate::types::CollabMessage;
@@ -14,6 +15,8 @@ use axum::{
 };
 use chrono::Utc;
 use futures_util::{SinkExt, StreamExt};
+use std::collections::HashMap;
+use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::Arc;
 
 use tokio::sync::broadcast;
@@ -21,6 +24,98 @@ use tokio::sync::broadcast;
 mod websocket_auth;
 
 use self::websocket_auth::{extract_user_from_request, reason_code, unauthorized, WsAuthQuery};
+
+static NEXT_PRESENCE_GENERATION: AtomicU64 = AtomicU64::new(1);
+
+/// Returns a process-unique socket generation used to guard presence teardown.
+pub(super) fn next_presence_generation() -> u64 {
+    NEXT_PRESENCE_GENERATION.fetch_add(1, Ordering::Relaxed)
+}
+
+/// Registers a sheet presence row and records which socket generation owns it.
+pub(super) fn register_sheet_presence(
+    presence: &mut HashMap<String, Vec<UserPresence>>,
+    owners: &mut HashMap<String, HashMap<String, u64>>,
+    sheet_id: &str,
+    user_id: &str,
+    user_name: &str,
+    user_color: &str,
+    generation: u64,
+    now: chrono::DateTime<Utc>,
+) {
+    let users = presence.entry(sheet_id.to_string()).or_default();
+    users.retain(|member| member.user_id != user_id);
+    users.push(UserPresence {
+        user_id: user_id.to_string(),
+        user_name: user_name.to_string(),
+        user_color: user_color.to_string(),
+        current_cell: None,
+        current_worksheet: Some(0),
+        last_active: now,
+        status: "active".to_string(),
+    });
+    owners
+        .entry(sheet_id.to_string())
+        .or_default()
+        .insert(user_id.to_string(), generation);
+}
+
+/// Removes the presence row only when this socket still owns it.
+pub(super) fn release_sheet_presence(
+    presence: &mut HashMap<String, Vec<UserPresence>>,
+    owners: &mut HashMap<String, HashMap<String, u64>>,
+    sheet_id: &str,
+    user_id: &str,
+    generation: u64,
+) -> bool {
+    let current = owners
+        .get(sheet_id)
+        .and_then(|room| room.get(user_id))
+        .copied();
+    if current != Some(generation) {
+        return false;
+    }
+    let remove_room = if let Some(room) = owners.get_mut(sheet_id) {
+        room.remove(user_id);
+        room.is_empty()
+    } else {
+        false
+    };
+    if remove_room {
+        owners.remove(sheet_id);
+    }
+    let remove_users = if let Some(users) = presence.get_mut(sheet_id) {
+        users.retain(|member| member.user_id != user_id);
+        users.is_empty()
+    } else {
+        false
+    };
+    if remove_users {
+        presence.remove(sheet_id);
+    }
+    true
+}
+
+/// The explicit "you missed frames" frame, matching Docs protocol semantics.
+pub(super) fn resync_frame(sheet_id: &str, skipped: u64) -> CollabMessage {
+    CollabMessage {
+        msg_type: "resync".to_string(),
+        sheet_id: sheet_id.to_string(),
+        user_id: String::new(),
+        user_name: String::new(),
+        user_color: String::new(),
+        row: None,
+        col: None,
+        value: None,
+        content: Some(
+            serde_json::json!({ "reason": "lagged", "skipped": skipped }).to_string(),
+        ),
+        worksheet_index: None,
+        seq: None,
+        target_user_id: None,
+        timestamp: Utc::now(),
+    }
+}
 
 /// Records the verified socket identity as the one presence row for this user
 /// in the workbook and returns the audience-safe public identity for join/leave
@@ -32,6 +127,7 @@ pub(super) async fn record_presence(
     user_name: &str,
     user_color: &str,
     audience: super::AudiencePolicy,
+    generation: u64,
 ) -> (String, String, String) {
     let (public_id, public_name, public_color) =
         if audience.presence == PresenceAudience::Full {
@@ -64,17 +160,17 @@ pub(super) async fn record_presence(
         };
     {
         let mut presence = get_presence().write().await;
-        let users = presence.entry(sheet_id.to_string()).or_default();
-        users.retain(|member| member.user_id != user_id);
-        users.push(UserPresence {
-            user_id: user_id.to_string(),
-            user_name: user_name.to_string(),
-            user_color: user_color.to_string(),
-            current_cell: None,
-            current_worksheet: Some(0),
-            last_active: Utc::now(),
-            status: "active".to_string(),
-        });
+        let mut owners = get_presence_owners().write().await;
+        register_sheet_presence(
+            &mut *presence,
+            &mut *owners,
+            sheet_id,
+            user_id,
+            user_name,
+            user_color,
+            generation,
+            Utc::now(),
+        );
     }
     (public_id, public_name, public_color)
 }
@@ -181,8 +277,16 @@ pub async fn handle_sheet_connection(
     let user_id_for_send = user_id.clone();
     let user_color = get_random_color();
     let audience = sheet_audience(&sheet_id);
-    let (public_id, public_name, public_color) =
-        record_presence(&sheet_id, &user_id, &user_name, &user_color, audience).await;
+    let presence_generation = next_presence_generation();
+    let (public_id, public_name, public_color) = record_presence(
+        &sheet_id,
+        &user_id,
+        &user_name,
+        &user_color,
+        audience,
+        presence_generation,
+    )
+    .await;
 
     let join_msg = CollabMessage {
         msg_type: "join".to_string(),
@@ -323,6 +427,7 @@ pub async fn handle_sheet_connection(
     });
 
     let public_id_for_send = public_id.clone();
+    let sheet_id_for_send = sheet_id.clone();
     let send_task = tokio::spawn(async move {
         loop {
             tokio::select! {
@@ -335,7 +440,19 @@ pub async fn handle_sheet_connection(
                     }
                 }
                 msg = broadcast_rx.recv() => {
-                    let Ok(msg) = msg else { break };
+                    let msg = match msg {
+                        Ok(msg) => msg,
+                        Err(broadcast::error::RecvError::Lagged(skipped)) => {
+                            let resync = resync_frame(&sheet_id_for_send, skipped);
+                            if let Ok(json) = serde_json::to_string(&resync) {
+                                if sender.send(Message::Text(json)).await.is_err() {
+                                    break;
+                                }
+                            }
+                            continue;
+                        }
+                        Err(broadcast::error::RecvError::Closed) => break,
+                    };
                     if msg.user_id == user_id_for_send || msg.user_id == public_id_for_send {
                         continue;
                     }
@@ -375,9 +492,14 @@ pub async fn handle_sheet_connection(
 
     {
         let mut presence = get_presence().write().await;
-        if let Some(users) = presence.get_mut(&sheet_id_leave) {
-            users.retain(|u| u.user_id != user_id_leave);
-        }
+        let mut owners = get_presence_owners().write().await;
+        release_sheet_presence(
+            &mut *presence,
+            &mut *owners,
+            &sheet_id_leave,
+            &user_id_leave,
+            presence_generation,
+        );
     }
 
     {
