@@ -11,6 +11,7 @@ use botsheet_core::types::{PassthroughWarning, PassthroughWarningCode};
 
 use super::xlsx_cell_cache::FormulaCache;
 use super::xlsx_cell_emit::parse_attributes;
+use super::xlsx_cell_match::{single_run_inline_body, source_shared_index};
 use super::xlsx_shared_strings::SharedStrings;
 use super::xlsx_xml::{is_spreadsheet_ns, xml_escape as escape_xml, XmlScanner};
 
@@ -167,10 +168,20 @@ pub(super) fn build_cell(
             format!("<{v}>{}</{v}>", xml_escape(error))
         }
         Desired::Text(text) => {
-            if let Some(raw) = source {
-                warn_rich_text(raw, part, reference, warnings);
+            if keep_inline {
+                single_run_inline_body(source.unwrap_or(""), text)
+                    .unwrap_or_else(|| text_body(text, shared, &prefix, true))
+            } else if let Some(Ok(index)) = source.and_then(|raw| source_shared_index(raw)) {
+                match shared.lookup_or_append_rich(index, text) {
+                    Some(new_index) => {
+                        let v = qualified(&prefix, "v");
+                        format!("<{v}>{new_index}</{v}>")
+                    }
+                    None => text_body(text, shared, &prefix, false),
+                }
+            } else {
+                text_body(text, shared, &prefix, false)
             }
-            text_body(text, shared, &prefix, keep_inline)
         }
         Desired::Empty => String::new(),
     };
@@ -298,27 +309,6 @@ fn text_body(text: &str, shared: &mut SharedStrings, prefix: &str, force_inline:
     }
 }
 
-fn warn_rich_text(
-    source: &str,
-    part: &str,
-    reference: &str,
-    warnings: &mut Vec<PassthroughWarning>,
-) {
-    let Some(is) = child_is(source) else {
-        return;
-    };
-    if !is.contains("<r") || !is.contains("rPr") {
-        return;
-    }
-    warnings.push(PassthroughWarning {
-        code: PassthroughWarningCode::RichTextFlattened,
-        part: part.to_string(),
-        reference: reference.to_string(),
-        detail: "inline rich text is not modelled; the edited cell keeps the flattened text only"
-            .to_string(),
-    });
-}
-
 fn warn_formula_structure(
     source: &str,
     part: &str,
@@ -341,26 +331,6 @@ fn warn_formula_structure(
         detail: "the edited formula replaced a shared/array/data-table formula; its structure attributes were not carried over"
             .to_string(),
     });
-}
-
-fn child_is(element: &str) -> Option<&str> {
-    let mut scanner = XmlScanner::new(element);
-    loop {
-        let tag = scanner.next_tag().ok()??;
-        if tag.closing || tag.local != "is" || !is_spreadsheet_ns(tag.ns.as_deref()) {
-            continue;
-        }
-        if tag.self_closing {
-            return Some("");
-        }
-        let body_start = tag.end;
-        loop {
-            let close = scanner.next_tag().ok()??;
-            if close.closing && close.local == "is" {
-                return Some(&element[body_start..close.start]);
-            }
-        }
-    }
 }
 
 fn child_formula_tag(element: &str) -> Option<&str> {
