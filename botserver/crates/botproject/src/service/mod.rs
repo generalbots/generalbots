@@ -59,6 +59,11 @@ pub enum ProjectStoreError {
     InvalidDependency(String),
     /// P03 — byte-preserving Project XML task rename was refused before write.
     TaskXmlRename(TaskXmlRenameRefusal),
+    /// P06 — unknown resource unit scaling version refused before write.
+    InvalidResourceUnits(String),
+    /// P07 — a revision apply/restore requires the expected current base
+    /// revision; missing base revisions are refused before any write.
+    BaseRevisionRequired,
 }
 
 impl From<diesel::result::Error> for ProjectStoreError {
@@ -85,6 +90,11 @@ impl std::fmt::Display for ProjectStoreError {
             }
             Self::InvalidDependency(message) => write!(formatter, "{message}"),
             Self::TaskXmlRename(refusal) => write!(formatter, "{refusal}"),
+            Self::InvalidResourceUnits(message) => write!(formatter, "{message}"),
+            Self::BaseRevisionRequired => write!(
+                formatter,
+                "base_revision is required for this project mutation"
+            ),
         }
     }
 }

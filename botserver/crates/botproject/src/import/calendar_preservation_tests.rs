@@ -187,7 +187,8 @@ fn unsupported_duration_text_is_kept_raw_and_re_exported() {
         &imported.tasks,
         &imported.resources,
         &imported.assignments,
-    );
+    )
+    .expect("MS Project XML export");
     assert!(exported.contains("<Duration>5</Duration>"));
 }
 
@@ -237,7 +238,8 @@ fn unknown_custom_timephased_and_vendor_xml_is_preserved_and_exported() {
         &imported.tasks,
         &imported.resources,
         &imported.assignments,
-    );
+    )
+    .expect("MS Project XML export");
     assert!(exported.contains("<ExtendedAttribute><FieldID>188743731</FieldID><Value>Custom</Value></ExtendedAttribute>"));
     assert!(exported.contains("<TimephasedData><Type>1</Type>"));
     assert!(exported.contains("<VendorExtension><VendorTag>abc</VendorTag></VendorExtension>"));

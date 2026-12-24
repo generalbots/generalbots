@@ -219,7 +219,18 @@ pub fn preview_approval_token(
     let project_id = current.map(|project| project.id).unwrap_or_else(uuid::Uuid::nil);
     buffer.push_str(&revision_apply_key(project_id, incoming));
     buffer.push('|');
+    buffer.push_str("base_revision|");
     buffer.push_str(&current.map(|project| project.revision).unwrap_or(0).to_string());
+    buffer.push('|');
+    buffer.push_str("source_kind|");
+    buffer.push_str(
+        incoming
+            .project
+            .settings
+            .source_kind
+            .as_deref()
+            .unwrap_or(""),
+    );
     buffer.push('\n');
     let mut row_keys: Vec<String> = rows
         .iter()

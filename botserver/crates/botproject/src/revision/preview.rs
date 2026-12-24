@@ -388,6 +388,7 @@ pub fn preview_import(
         .or_else(|| incoming.tasks.iter().filter_map(|task| task.meta.end_datetime).max());
     ImportPreview {
         target_project_id: current.map(|project| project.id),
+        base_revision: current.map(|project| project.revision),
         source_plan_id: incoming.project.settings.source_plan_id.clone(),
         source_plan_uid: incoming.project.settings.source_plan_uid,
         source_kind,

@@ -84,12 +84,23 @@ fn preview_exposes_affected_tasks_metadata_and_approval_token() {
     assert!(preview.output_filename.ends_with(".xml"));
     assert!(!preview.output_filename.contains(' '));
     assert!(preview.schedule_precision == "minute" || preview.schedule_precision == "date");
+    assert_eq!(preview.base_revision, Some(current.project.revision));
     assert_eq!(preview.internal_save_status, "preview_only_not_saved");
     assert!(!preview.approval_token.is_empty());
-    assert!(preview
+    let direct = preview
         .affected_tasks
         .iter()
-        .any(|task| task.source_uid == Some(2) && task.kind == "changed"));
+        .find(|task| task.source_uid == Some(2) && task.kind == "changed")
+        .expect("changed B is in the affected set");
+    assert_eq!(direct.name, "B renamed");
+    assert_eq!(
+        direct.expected_start_date,
+        chrono::NaiveDate::from_ymd_opt(2026, 9, 8)
+    );
+    assert_eq!(
+        direct.expected_finish_date,
+        chrono::NaiveDate::from_ymd_opt(2026, 9, 8)
+    );
     let successor = preview
         .affected_tasks
         .iter()
@@ -97,6 +108,32 @@ fn preview_exposes_affected_tasks_metadata_and_approval_token() {
         .expect("successor C is in the affected set");
     assert_eq!(successor.kind, "dependency_impact");
     assert!(successor.reason.contains("dependency_successor_of:2"));
+    assert_eq!(
+        successor.expected_start_date,
+        chrono::NaiveDate::from_ymd_opt(2026, 9, 9)
+    );
+    assert_eq!(
+        successor.expected_finish_date,
+        chrono::NaiveDate::from_ymd_opt(2026, 9, 9)
+    );
+    for (uid, start, finish) in [
+        (2, (2026, 9, 8), (2026, 9, 8)),
+        (3, (2026, 9, 9), (2026, 9, 9)),
+    ] {
+        let row = preview
+            .rows
+            .iter()
+            .find(|row| row.entity == "task" && row.source_uid == Some(uid))
+            .expect("preview row carries expected dates");
+        assert_eq!(
+            row.start_date,
+            chrono::NaiveDate::from_ymd_opt(start.0, start.1, start.2)
+        );
+        assert_eq!(
+            row.finish_date,
+            chrono::NaiveDate::from_ymd_opt(finish.0, finish.1, finish.2)
+        );
+    }
 }
 
 #[test]
@@ -129,6 +166,17 @@ fn approval_token_binds_source_project_revision_and_affected_entity_set() {
         &altered,
     );
     assert_ne!(first.approval_token, altered_preview.approval_token);
+
+    let mut kind_changed = incoming.clone();
+    kind_changed.project.settings.source_kind = Some("json".to_string());
+    let kind_preview = preview_import(
+        Some(&current.project),
+        &current.tasks,
+        &current.resources,
+        &current.assignments,
+        &kind_changed,
+    );
+    assert_ne!(first.approval_token, kind_preview.approval_token);
 
     let mut revised_project = current.project.clone();
     revised_project.revision = 7;
