@@ -4,14 +4,20 @@ function pauseTask(taskId) {
 
   fetch(`/api/tasks/${taskId}/pause`, {
     method: "POST",
-    headers: { "Content-Type": "application/json" },
+    headers: typeof authHeaders === "function"
+      ? authHeaders({ "Content-Type": "application/json" })
+      : { "Content-Type": "application/json" },
   })
     .then((response) => response.json())
     .then((result) => {
       if (result.success) {
         showToast("Task paused", "success");
         addAgentLog("success", `[OK] Task #${taskId} paused`);
-        htmx.trigger(document.body, "taskCreated");
+        if (typeof updateScopedTask === "function") {
+          updateScopedTask(taskId, (result && result.task) || { status: "paused" }, false);
+        } else if (window.htmx && typeof window.htmx.trigger === "function") {
+          try { window.htmx.trigger(document.body, "taskCreated"); } catch (_error) { /* local state already updated */ }
+        }
         if (TasksState.selectedTaskId === taskId) {
           loadTaskDetails(taskId);
         }
@@ -43,14 +49,20 @@ async function cancelTask(taskId) {
 
   fetch(`/api/tasks/${taskId}/cancel`, {
     method: "POST",
-    headers: { "Content-Type": "application/json" },
+    headers: typeof authHeaders === "function"
+      ? authHeaders({ "Content-Type": "application/json" })
+      : { "Content-Type": "application/json" },
   })
     .then((response) => response.json())
     .then((result) => {
-      if (result.success) {
+      if (result && (result.success || result.status === "cancelled")) {
         showToast("Task cancelled", "success");
         addAgentLog("success", `[OK] Task #${taskId} cancelled`);
-        htmx.trigger(document.body, "taskCreated");
+        if (typeof updateScopedTask === "function") {
+          updateScopedTask(taskId, (result && result.task) || { status: "cancelled" }, false);
+        } else if (window.htmx && typeof window.htmx.trigger === "function") {
+          try { window.htmx.trigger(document.body, "taskCreated"); } catch (_error) { /* local state already updated */ }
+        }
         if (TasksState.selectedTaskId === taskId) {
           loadTaskDetails(taskId);
         }

@@ -171,7 +171,11 @@
     list.setAttribute("hx-get", resolved);
     fetch(resolved, { credentials: "include", headers: { "HX-Request": "true" } })
       .then(function (response) {
-        if (!response.ok) throw new Error("HTTP " + response.status);
+        if (!response.ok) {
+          var failure = new Error("HTTP " + response.status);
+          failure.status = response.status;
+          throw failure;
+        }
         return response.text();
       })
       .then(function (html) {
@@ -186,7 +190,7 @@
       })
       .catch(function (error) {
         if (seq !== listRequestSeq) return;
-        list.setAttribute("aria-busy", "false");
+        showTaskListError(list, error && error.status ? error.status : 0);
         console.warn("task list refresh failed: " + error.message);
       });
   }
@@ -361,14 +365,11 @@
     listFallbackTimer = window.setTimeout(function () {
       listFallbackTimer = null;
       if (!taskListStillLoading()) return;
-      fetch("/api/ui/tasks?filter=all", { credentials: "include" })
-        .then(function (response) {
-          if (response.ok) return;
-          showTaskListError(byId("task-list"), response.status);
-        })
-        .catch(function () {
-          showTaskListError(byId("task-list"), 0);
-        });
+      if (typeof window.syncTaskFilters === "function") {
+        window.syncTaskFilters();
+      } else {
+        loadTaskList("/api/ui/tasks?filter=all", { resetOffset: true });
+      }
     }, 3000);
     if (window.GBAppLifecycle && typeof window.GBAppLifecycle.onDispose === "function") {
       window.GBAppLifecycle.onDispose(tasksFiltersInstance(), stopListFallback);

@@ -1,4 +1,3 @@
-
 function authHeaders(extra) {
   var base = Object.assign({}, extra || {});
   if (window.GBShared && window.GBShared.auth && typeof window.GBShared.auth.headers === "function") {
@@ -18,23 +17,17 @@ function authHeaders(extra) {
   }
   return base;
 }
-
 function decisionsT(key, fallback, params) {
   return window.gbT ? window.gbT(key, fallback, params) : fallback;
 }
-
 function selectDecision(element, value) {
   document.getElementById("window-tasks").querySelectorAll(".decision-option").forEach((opt) => {
     opt.classList.remove("selected");
   }, 100);
-
   element.classList.add("selected");
-
   TasksState.selectedDecision = value;
-
   addAgentLog("info", `[DECISION] Selected: ${value}`);
 }
-
 function setDecisionError(message) {
   const section = document.getElementById("window-tasks").querySelector(".decision-required-section");
   if (!section) return;
@@ -48,27 +41,56 @@ function setDecisionError(message) {
   }
   region.textContent = message;
 }
-
 function clearDecisionError() {
   const section = document.getElementById("window-tasks").querySelector(".decision-required-section");
   const region = section ? section.querySelector(".decision-error") : null;
   if (region) region.remove();
 }
-
+function updateScopedTask(taskId, patch, removed) {
+  if (!taskId) return;
+  const id = String(taskId);
+  if (typeof TasksState !== "undefined" && TasksState) {
+    if (!Array.isArray(TasksState.tasks)) TasksState.tasks = [];
+    TasksState.tasks = removed
+      ? TasksState.tasks.filter((item) => String(item && item.id) !== id)
+      : TasksState.tasks.map((item) => String(item && item.id) === id ? Object.assign({}, item, patch || {}) : item);
+    if (removed && String(TasksState.selectedTaskId || "") === id) {
+      TasksState.selectedTaskId = null;
+      TasksState.selectedDecision = null;
+    }
+  }
+  const root = document.getElementById("window-tasks") || document;
+  const card = root && root.querySelector ? root.querySelector('.task-card[data-task-id="' + id + '"]') : null;
+  if (card && removed && card.parentNode) card.parentNode.removeChild(card);
+  if (card && !removed && patch && patch.status) {
+    const cls = isDoneStatus(patch.status) ? "complete" : patch.status;
+    const badge = card.querySelector(".task-card-status");
+    if (badge) { badge.textContent = patch.status; badge.className = "task-card-status " + cls; }
+    card.classList.remove("todo", "in-progress", "paused", "blocked", "complete", "completed", "running", "active");
+    card.classList.add(cls);
+  }
+  const list = document.getElementById("task-list");
+  const url = list && list.getAttribute ? (list.getAttribute("data-gb-list-url") || list.getAttribute("hx-get")) : "";
+  if (typeof window.loadTaskList === "function") {
+    try { window.loadTaskList(url || "/api/ui/tasks?filter=all", { resetOffset: false }); } catch (_error) { /* keep local state */ }
+  }
+  if (window.htmx && typeof window.htmx.trigger === "function") {
+    try { window.htmx.trigger(document.body, "taskCreated"); } catch (_error) { /* best effort */ }
+  } else if (document.body && typeof document.body.dispatchEvent === "function" && typeof window.CustomEvent === "function") {
+    try { document.body.dispatchEvent(new window.CustomEvent("taskCreated", { bubbles: true })); } catch (_error) { /* best effort */ }
+  }
+}
 function submitDecision() {
   const selectedOption = document.getElementById("window-tasks").querySelector(".decision-option.selected");
   if (!selectedOption) {
     showToast(decisionsT("tasks-decision-option-required", "Please select an option"), "warning");
     return;
   }
-
   const value = TasksState.selectedDecision;
   const taskId = TasksState.selectedTaskId;
-
   addAgentLog("accent", `[AGENT] Applying decision: ${value}`);
   addAgentLog("info", `[TASK] Resuming task #${taskId}...`);
   clearDecisionError();
-
   fetch(`/api/tasks/${taskId}/decide`, {
     method: "POST",
     headers: authHeaders({ "Content-Type": "application/json" }),
@@ -87,16 +109,16 @@ function submitDecision() {
         const detail = (result && result.error) || decisionsT("tasks-decision-unknown-error", "Unknown error");
         throw new Error(detail);
       }
+      TasksState.selectedDecision = null;
       showToast(decisionsT("tasks-decision-applied", "Decision applied successfully"), "success");
       addAgentLog("success", `[OK] Decision applied, task resuming`);
       clearDecisionError();
-
+      const nextTask = (result && result.task) || { status: "running" };
       const decisionSection = document.getElementById("window-tasks").querySelector(
         ".decision-required-section",
       );
-      if (decisionSection) {
-        decisionSection.style.display = "none";
-      }
+      if (decisionSection) decisionSection.style.display = "none";
+      updateScopedTask(taskId, nextTask, false);
     })
     .catch((error) => {
       const detail = (error && error.message) || decisionsT("tasks-decision-unknown-error", "Unknown error");
@@ -108,17 +130,13 @@ function submitDecision() {
       addAgentLog("error", `[ERROR] Failed to apply decision: ${detail}`);
     });
 }
-
 function showDecisionRequired(decision) {
   addAgentLog("warning", `[ALERT] Decision required: ${decision.title}`);
   showToast(`Decision required: ${decision.title}`, "warning");
 }
-
-
 function toggleProgressLog() {
   const stepList = document.getElementById("window-tasks").querySelector(".step-list");
   const toggle = document.getElementById("window-tasks").querySelector(".progress-log-toggle");
-
   if (stepList.style.display === "none") {
     stepList.style.display = "flex";
     toggle.textContent = "Collapse";
@@ -127,10 +145,8 @@ function toggleProgressLog() {
     toggle.textContent = "Expand";
   }
 }
-
 function updateStepProgress(taskId, step) {
   if (taskId !== TasksState.selectedTaskId) return;
-
   const stepItems = document.getElementById("window-tasks").querySelectorAll(".step-item");
   stepItems.forEach((item, index) => {
     if (index < step.index) {
@@ -151,38 +167,29 @@ function updateStepProgress(taskId, step) {
     }
   }, 100);
 }
-
-
 function addAgentLog(level, message) {
   if (TasksState.agentLogPaused) return;
-
   const log = document.getElementById("agent-log");
   if (!log) return;
-
   const now = new Date();
   const timestamp = now.toTimeString().split(" ")[0].substring(0, 8);
-
   const line = document.createElement("div");
   line.className = `activity-line ${level}`;
   line.innerHTML = `
         <span class="activity-timestamp">${timestamp}</span>
         <span class="activity-message">${message}</span>
     `;
-
   log.insertBefore(line, log.firstChild);
-
   while (log.children.length > 100) {
     log.removeChild(log.lastChild);
   }
 }
-
 function scrollAgentLogToBottom() {
   const log = document.getElementById("agent-log");
   if (log) {
     log.scrollTop = 0;  
   }
 }
-
 function clearAgentLog() {
   const log = document.getElementById("agent-log");
   if (log) {
@@ -190,7 +197,6 @@ function clearAgentLog() {
     addAgentLog("info", "[SYSTEM] Log cleared");
   }
 }
-
 function toggleAgentLogPause() {
   TasksState.agentLogPaused = !TasksState.agentLogPaused;
   const pauseBtn = document.getElementById("window-tasks").querySelector(".agent-activity-btn:last-child");
@@ -202,11 +208,8 @@ function toggleAgentLogPause() {
     TasksState.agentLogPaused ? "[SYSTEM] Log paused" : "[SYSTEM] Log resumed",
   );
 }
-
-
 function editTask(taskId) {
   if (!taskId) return;
-
   // #4313 — each open is a distinct editor instance; a late GET from a
   // previously opened task must never overwrite the newer draft.
   const openInstance = (TasksState.editingTaskInstance || 0) + 1;
@@ -217,7 +220,6 @@ function editTask(taskId) {
   TasksState.editingSaveToken = null;
   if (typeof setTaskEditBusy === "function") setTaskEditBusy(false);
   if (typeof clearEditFeedback === "function") clearEditFeedback();
-
   fetch(`/api/tasks/${taskId}`, {
     credentials: "same-origin",
     headers: authHeaders({ "Content-Type": "application/json" }),
@@ -234,7 +236,6 @@ function editTask(taskId) {
         showToast("Task not found", "error");
         return;
       }
-
       TasksState.editingTaskId = task.id || taskId;
       document.getElementById("task-edit-id").value = task.id || taskId;
       document.getElementById("task-edit-title").value = task.title || "";
@@ -275,7 +276,6 @@ function editTask(taskId) {
         window.GBTasksCapacityView.refresh("task-edit-assignee");
       }
       document.getElementById("task-edit-parent").value = task.parent_id || "";
-
       const done = isDoneStatus(task.status);
       document.getElementById("task-edit-complete-btn").style.display = done
         ? "none"
@@ -283,7 +283,6 @@ function editTask(taskId) {
       document.getElementById("task-edit-reopen-btn").style.display = done
         ? ""
         : "none";
-
       document.getElementById("task-edit-modal").style.display = "flex";
     })
     .catch((error) => {
@@ -293,7 +292,6 @@ function editTask(taskId) {
       console.error("[TASK] editTask error:", error);
     });
 }
-
 function closeTaskEditor() {
   const modal = document.getElementById("task-edit-modal");
   if (modal) modal.style.display = "none";
@@ -312,31 +310,26 @@ function closeTaskEditor() {
     saveButton.setAttribute("aria-busy", "false");
   }
 }
-
 function completeTaskFromEditor() {
   const taskId =
     TasksState.editingTaskId ||
     document.getElementById("task-edit-id").value;
   if (taskId) completeTask(taskId);
 }
-
 function reopenTaskFromEditor() {
   const taskId =
     TasksState.editingTaskId ||
     document.getElementById("task-edit-id").value;
   if (taskId) reopenTask(taskId);
 }
-
 function deleteTaskFromEditor() {
   const taskId =
     TasksState.editingTaskId ||
     document.getElementById("task-edit-id").value;
   if (taskId) deleteTask(taskId);
 }
-
 function completeTask(taskId) {
   if (!taskId) return;
-
   fetch(`/api/tasks/${taskId}/complete`, {
     method: "POST",
     headers: authHeaders({ "Content-Type": "application/json" }),
@@ -349,7 +342,7 @@ function completeTask(taskId) {
       }
       showToast("Task completed", "success");
       closeTaskEditor();
-      htmx.trigger(document.body, "taskCreated");
+      updateScopedTask(taskId, (result && result.task) || { status: "completed" }, false);
       if (TasksState.selectedTaskId === taskId) {
         loadTaskDetails(taskId);
       }
@@ -359,10 +352,8 @@ function completeTask(taskId) {
       console.error("[TASK] completeTask error:", error);
     });
 }
-
 function reopenTask(taskId) {
   if (!taskId) return;
-
   fetch(`/api/tasks/${taskId}/reopen`, {
     method: "POST",
     headers: authHeaders({ "Content-Type": "application/json" }),
@@ -375,7 +366,7 @@ function reopenTask(taskId) {
       }
       showToast("Task reopened", "success");
       closeTaskEditor();
-      htmx.trigger(document.body, "taskCreated");
+      updateScopedTask(taskId, (result && result.task) || { status: "todo" }, false);
       if (TasksState.selectedTaskId === taskId) {
         loadTaskDetails(taskId);
       }
@@ -385,7 +376,6 @@ function reopenTask(taskId) {
       console.error("[TASK] reopenTask error:", error);
     });
 }
-
 async function deleteTask(taskId) {
   if (!taskId) return;
   const ok = typeof gbConfirm === "function"
@@ -396,7 +386,6 @@ async function deleteTask(taskId) {
   if (!ok) {
     return;
   }
-
   fetch(`/api/tasks/${taskId}`, {
     method: "DELETE",
     headers: authHeaders({ "Content-Type": "application/json" }),
@@ -409,21 +398,18 @@ async function deleteTask(taskId) {
       }
       showToast("Task deleted", "success");
       closeTaskEditor();
-      if (TasksState.selectedTaskId === taskId) {
-        deselectTask();
-      }
-      htmx.trigger(document.body, "taskCreated");
+      const wasSelected = String(TasksState.selectedTaskId || "") === String(taskId);
+      updateScopedTask(taskId, null, true);
+      if (wasSelected && typeof deselectTask === "function") deselectTask();
     })
     .catch((error) => {
       showToast("Failed to delete task", "error");
       console.error("[TASK] deleteTask error:", error);
     });
 }
-
 function isDoneStatus(status) {
   return ["done", "complete", "completed", "resolved"].includes(status);
 }
-
 function priorityToIndex(priority) {
   if (typeof priority === "number" && !Number.isNaN(priority)) {
     return String(Math.max(0, Math.min(3, priority)));
@@ -438,4 +424,3 @@ function priorityToIndex(priority) {
   };
   return map[String(priority || "").toLowerCase()] || "1";
 }
-
