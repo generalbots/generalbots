@@ -77,12 +77,60 @@ fn baseline_rejects_tampered_source_identity_and_missing_observations() {
         "missing fixture must fail: {errors:?}"
     );
 
+    let mut tampered_path = baseline.clone();
+    tampered_path["fixtures"][0]["path"] = Value::String(
+        "bottest/tests/fixtures/office-fidelity/FIN-204_Fee_review.docx".to_string(),
+    );
+    let errors = validate_baseline(&root, &tampered_path);
+    assert!(
+        errors
+            .iter()
+            .any(|error| error.contains("does not identify the bundled fixture")),
+        "a path pointing at another fixture must fail identity validation: {errors:?}"
+    );
+
+    let mut tampered_part_count = baseline.clone();
+    tampered_part_count["fixtures"][0]["part_count"] = Value::from(1_u64);
+    let errors = validate_baseline(&root, &tampered_part_count);
+    assert!(
+        errors.iter().any(|error| error.contains("part_count mismatch")),
+        "tampered part count must fail: {errors:?}"
+    );
+
     let mut tampered_probe = baseline.clone();
     tampered_probe["fixtures"][0]["xml_probes"][0]["count"] = Value::from(999_999_u64);
     let errors = validate_baseline(&root, &tampered_probe);
     assert!(
         errors.iter().any(|error| error.contains("xml_probe")),
         "tampered semantic probe must fail: {errors:?}"
+    );
+
+    let mut empty_xml_probes = baseline.clone();
+    empty_xml_probes["fixtures"][0]["xml_probes"] = Value::Array(Vec::new());
+    let errors = validate_baseline(&root, &empty_xml_probes);
+    assert!(
+        errors
+            .iter()
+            .any(|error| error.contains("xml_probes observation is empty")),
+        "empty xml probes must not count as observations: {errors:?}"
+    );
+
+    let mut empty_text_probes = baseline.clone();
+    empty_text_probes["fixtures"][0]["text_probes"] = Value::Array(Vec::new());
+    let errors = validate_baseline(&root, &empty_text_probes);
+    assert!(
+        errors
+            .iter()
+            .any(|error| error.contains("text_probes observation is empty")),
+        "empty text probes must not count as observations: {errors:?}"
+    );
+
+    let mut empty_probe_needle = baseline.clone();
+    empty_probe_needle["fixtures"][0]["xml_probes"][0]["needle"] = Value::String(String::new());
+    let errors = validate_baseline(&root, &empty_probe_needle);
+    assert!(
+        errors.iter().any(|error| error.contains("empty needle")),
+        "empty probe needles must fail: {errors:?}"
     );
 
     let mut missing_observation = baseline.clone();
@@ -191,6 +239,16 @@ fn project_xml_baseline_rejects_tamper_and_missing_observations() {
             .iter()
             .any(|error| error.contains("missing baseline observation xml_probes")),
         "missing Project XML probes observation must fail: {errors:?}"
+    );
+
+    let mut empty_probes = baseline.clone();
+    empty_probes["fixtures"][index]["xml_probes"] = Value::Array(Vec::new());
+    let errors = validate_baseline(&root, &empty_probes);
+    assert!(
+        errors
+            .iter()
+            .any(|error| error.contains("xml_probes observation is empty")),
+        "empty Project XML probes must fail: {errors:?}"
     );
 
     let mut missing_disposition = baseline.clone();

@@ -47,6 +47,8 @@ mod isolation_faults;
 mod isolation_isolation;
 #[path = "office_fidelity/isolation_publish.rs"]
 mod isolation_publish;
+#[path = "office_fidelity/isolation_revocation.rs"]
+mod isolation_revocation;
 #[path = "office_fidelity/memory_drive.rs"]
 mod memory_drive;
 #[path = "office_fidelity/pptx.rs"]
