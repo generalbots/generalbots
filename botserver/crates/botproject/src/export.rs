@@ -253,8 +253,12 @@ fn compare_wbs_codes(left: &str, right: &str) -> std::cmp::Ordering {
             (Some(_), None) => return std::cmp::Ordering::Greater,
             (Some(left_part), Some(right_part)) => {
                 let order = match (left_part.parse::<u64>(), right_part.parse::<u64>()) {
-                    (Ok(left_number), Ok(right_number)) => left_number.cmp(&right_number),
-                    _ => left_part.cmp(right_part),
+                    (Ok(left_number), Ok(right_number)) => left_number
+                        .cmp(&right_number)
+                        .then_with(|| left_part.cmp(right_part)),
+                    (Ok(_), Err(_)) => std::cmp::Ordering::Less,
+                    (Err(_), Ok(_)) => std::cmp::Ordering::Greater,
+                    (Err(_), Err(_)) => left_part.cmp(right_part),
                 };
                 if order != std::cmp::Ordering::Equal {
                     return order;
