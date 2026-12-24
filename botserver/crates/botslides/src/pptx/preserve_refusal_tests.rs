@@ -94,7 +94,7 @@ fn out_of_range_geometry_is_refused_with_a_typed_code() {
     let source = source_of(&original);
     for value in [f64::NAN, f64::INFINITY, 1.0e30] {
         let mut edited = model(vec![shape(&["Text"], (10.0, 20.0, 400.0, 100.0))]);
-        edited[0].shapes[0].rect.x = value;
+        edited.shapes[0].rect.x = value;
         match preserve_pptx(&original, &source, &[edited]).expect("preserve") {
             PreservedPptx::Refused(report) => {
                 assert_eq!(report.warning_codes(), "geometry_out_of_range", "{value}");
