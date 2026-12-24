@@ -20,6 +20,7 @@ use super::structure::slide_structure_edits;
 use super::table;
 
 /// A patched package and how many slide parts were rewritten.
+#[derive(Debug)]
 pub struct PatchedPackage {
     pub bytes: Vec<u8>,
     pub slides_patched: usize,

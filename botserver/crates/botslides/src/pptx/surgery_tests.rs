@@ -3,7 +3,7 @@
 
 use std::io::{Cursor, Read, Write};
 
-use super::test_support::rewrite_part;
+use crate::pptx::test_support::rewrite_part;
 use super::{apply_slide_changes, NewSlide, SlideChanges};
 use zip::write::SimpleFileOptions;
 use zip::{CompressionMethod, ZipArchive};

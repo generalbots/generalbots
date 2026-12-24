@@ -228,6 +228,7 @@ pub(super) fn has_part(bytes: &[u8], name: &str) -> bool {
 /// Rebuilds a package with one text part replaced. Used only by focused tests.
 pub(super) fn rewrite_part(bytes: &[u8], target: &str, update: impl FnOnce(&str) -> String) -> Vec<u8> {
     let mut archive = ZipArchive::new(Cursor::new(bytes.to_vec())).expect("zip");
+    let mut update = Some(update);
     let mut entries = Vec::new();
     for index in 0..archive.len() {
         let mut file = archive.by_index(index).expect("entry");
@@ -235,7 +236,9 @@ pub(super) fn rewrite_part(bytes: &[u8], target: &str, update: impl FnOnce(&str)
         let mut content = String::new();
         file.read_to_string(&mut content).expect("read");
         if name == target {
-            content = update(&content);
+            if let Some(update) = update.take() {
+                content = update(&content);
+            }
         }
         entries.push((name, content));
     }
