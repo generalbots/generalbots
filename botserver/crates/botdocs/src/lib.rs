@@ -49,6 +49,7 @@ pub mod storage_docx_hf;
 pub mod docx_source_types;
 pub mod storage_docx_source;
 pub mod storage_docx_story;
+pub mod storage_docx_story_map;
 pub mod storage_docx_upgrade;
 pub mod storage_drive;
 pub mod storage_drive_listing;
@@ -128,6 +129,8 @@ pub fn configure_docs_routes() -> Router<Arc<DocState>> {
             "/api/docs/delete",
             axum::routing::post(handle_delete_document),
         )
+        // #4681/#4792 — read-only story handles over the stored DOCX package.
+        .route("/api/docs/docx/stories", get(handle_get_docx_stories))
         // #4681/#4792 — story-scoped DOCX package edit by explicit story/paraId.
         .route(
             "/api/docs/docx/story-patch",
