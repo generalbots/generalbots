@@ -202,3 +202,11 @@ mod verb_endpoint_tests;
 #[cfg(all(test, feature = "slides"))]
 #[path = "office_dual_path_tests.rs"]
 mod office_dual_path_tests;
+
+#[cfg(all(test, feature = "sheet"))]
+#[path = "office_sheet_dual_path_tests.rs"]
+mod office_sheet_dual_path_tests;
+
+#[cfg(all(test, feature = "docs"))]
+#[path = "office_docs_dual_path_tests.rs"]
+mod office_docs_dual_path_tests;
