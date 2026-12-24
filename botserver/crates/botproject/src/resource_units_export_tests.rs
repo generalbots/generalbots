@@ -300,6 +300,130 @@ fn snapshot_reading_preserves_unknown_versions_while_legacy_stays_lenient() {
     assert!(exported.contains("<Units>0.01</Units>"));
 }
 
+fn baseline_slot(
+    slot: u8,
+    name: &str,
+    imported: &ImportResult,
+    actual_hours: f32,
+) -> ProjectBaselineSlot {
+    let task = &imported.tasks[0];
+    let resource = &imported.resources[0];
+    let now = chrono::Utc::now();
+    ProjectBaselineSlot {
+        slot,
+        name: name.to_string(),
+        revisions: vec![BaselineRevision {
+            id: uuid::Uuid::new_v4(),
+            revision: 1,
+            author: "PM".to_string(),
+            reason: "Approved baseline".to_string(),
+            approval: BaselineApproval {
+                approved: true,
+                approved_by: "Owner".to_string(),
+                approver_id: None,
+                approved_at: now,
+                effective_at: now,
+            },
+            captured_at: now,
+            project_start: task.start_date,
+            project_finish: Some(task.end_date),
+            currency: imported.project.settings.currency.clone(),
+            tasks: vec![BaselineTask {
+                task_id: task.id,
+                name: task.name.clone(),
+                wbs: task.wbs.clone(),
+                outline_level: task.outline_level,
+                start_date: task.start_date,
+                end_date: task.end_date,
+                duration_days: task.duration_days,
+                duration_working_minutes: task.duration_working_minutes,
+                work_hours: 4.0,
+                actual_hours,
+                cost: 0.0,
+                percent_complete: 25,
+                is_summary: false,
+                is_milestone: false,
+                time_phased: Vec::new(),
+            }],
+            assignments: vec![BaselineAssignment {
+                assignment_id: uuid::Uuid::new_v4(),
+                task_id: task.id,
+                resource_id: resource.id,
+                resource_name: resource.name.clone(),
+                units: 50.0,
+                work_hours: 4.0,
+                cost: 0.0,
+                start_date: task.start_date,
+                end_date: task.end_date,
+                standard_rate: None,
+                overtime_rate: None,
+            }],
+        }],
+    }
+}
+
+#[test]
+fn known_baseline_slots_round_trip_units_and_actuals_while_unknown_units_refuse() {
+    let imported = import_fixture();
+    let mut project = imported.project.clone();
+    project.baselines = vec![
+        baseline_slot(0, "Baseline", &imported, 2.5),
+        baseline_slot(1, "Baseline1", &imported, 1.5),
+    ];
+    let exported = export(
+        &project,
+        &imported.tasks,
+        &imported.resources,
+        &imported.assignments,
+    )
+    .expect("known baseline slots export");
+    assert!(exported.contains("<BaselineSlot>"));
+    assert_eq!(
+        exported.matches("<BaselineAssignment>").count(),
+        2,
+        "both baseline slots exported"
+    );
+    assert_eq!(
+        exported.matches("<Units>0.5</Units>").count(),
+        3,
+        "live assignment and both baseline assignments each convert 50% once"
+    );
+    assert!(exported.contains("<ActualWork>PT2H30M</ActualWork>"));
+    assert!(exported.contains("<ActualWork>PT1H30M</ActualWork>"));
+
+    let reopened = import(&exported);
+    assert_eq!(reopened.project.baselines.len(), 2);
+    for (expected_slot, expected_actual) in [(0_u8, 2.5_f32), (1_u8, 1.5_f32)] {
+        let slot = reopened
+            .project
+            .baselines
+            .iter()
+            .find(|slot| slot.slot == expected_slot)
+            .expect("baseline slot survives cold reopen");
+        let revision = slot.latest().expect("baseline revision");
+        assert_eq!(revision.tasks[0].actual_hours, expected_actual);
+        assert_eq!(revision.assignments.len(), 1);
+        assert_eq!(
+            revision.assignments[0].units, 50.0,
+            "baseline Units ratio converts back to percent exactly once"
+        );
+        assert_eq!(revision.assignments[0].work_hours, 4.0);
+    }
+
+    let mut unknown = project;
+    unknown.settings.resource_units_version = 9;
+    let error = export(
+        &unknown,
+        &imported.tasks,
+        &imported.resources,
+        &imported.assignments,
+    )
+    .expect_err("unknown project scaling cannot export baseline slots");
+    assert_eq!(error.code(), "resource_units_unknown");
+    assert_eq!(error.entity(), "project");
+    assert_eq!(error.units_error().project_version, 9);
+}
+
 fn assert_close_unit(actual: f64, expected: f64, label: &str) {
     assert!(
         (actual - expected).abs() < 1e-6,
