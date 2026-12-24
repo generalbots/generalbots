@@ -69,7 +69,7 @@ async fn failed_public_link_revocation_fails_closed_without_writing() {
         .await
         .expect_err("a failed link revocation must fail closed");
     assert_eq!(error.code(), "doc_save_revoke_failed");
-    assert_eq!(error.status(), axum::http::StatusCode::CONFLICT);
+    assert_eq!(error.status(), http::StatusCode::CONFLICT);
     let body = error.body();
     assert_eq!(body["code"], "doc_save_revoke_failed");
     assert_eq!(body["target"]["bucket"].as_str(), Some(BUCKET));
