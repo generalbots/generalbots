@@ -286,3 +286,6 @@ pub async fn handle_get_docx_stories(
 #[cfg(test)]
 #[path = "docx_story_map_router_tests.rs"]
 mod router_tests;
+#[cfg(test)]
+#[path = "docx_story_multi_story_router_tests.rs"]
+mod multi_story_router_tests;
