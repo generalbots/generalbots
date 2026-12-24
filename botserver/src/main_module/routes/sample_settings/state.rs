@@ -65,4 +65,3 @@ pub(super) fn load_state(conn: &mut diesel::PgConnection, user_id: uuid::Uuid) -
         Err(_) => StoredSelection::default(),
     }
 }
-
