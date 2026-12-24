@@ -34,6 +34,8 @@ const NOTES_SLIDE_CONTENT_TYPE: &str =
     "application/vnd.openxmlformats-officedocument.presentationml.notesSlide+xml";
 const NOTES_SLIDE_REL: &str =
     "http://schemas.openxmlformats.org/officeDocument/2006/relationships/notesSlide";
+const NOTES_MASTER_REL: &str =
+    "http://schemas.openxmlformats.org/officeDocument/2006/relationships/notesMaster";
 const SLIDE_REL: &str =
     "http://schemas.openxmlformats.org/officeDocument/2006/relationships/slide";
 const RELS_NS: &str = "http://schemas.openxmlformats.org/package/2006/relationships";
