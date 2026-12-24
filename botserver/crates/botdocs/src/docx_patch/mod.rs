@@ -28,6 +28,7 @@ mod finish;
 mod package;
 mod runs;
 mod scan;
+mod story_patch;
 mod table_attrs;
 mod table_cells;
 mod table_edit;
@@ -37,6 +38,7 @@ mod tables;
 
 pub(crate) use scan::{own_content, scan_paragraphs, ParagraphSpan};
 pub(crate) use package::read_styles_xml;
+pub use story_patch::{patch_story_paragraph, StoryPatchError};
 
 use crate::docx_fidelity::{
     parse_source_paragraph, parse_source_paragraph_with_styles, StyleTable,
@@ -524,3 +526,6 @@ mod table_blank_tests;
 #[cfg(test)]
 #[path = "../docx_patch_warning_code_tests.rs"]
 mod warning_code_tests;
+#[cfg(test)]
+#[path = "../docx_patch_story_tests.rs"]
+mod story_tests;
