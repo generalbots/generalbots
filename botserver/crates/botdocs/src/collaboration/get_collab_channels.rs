@@ -28,7 +28,25 @@ pub fn get_selections() -> &'static SelectionMap {
 pub fn get_mentions() -> &'static MentionMap {
     MENTIONS.get_or_init(|| Arc::new(tokio::sync::RwLock::new(HashMap::new())))
 }
-pub async fn handle_get_collaborators(Path(doc_id): Path<String>) -> impl IntoResponse {
+async fn authorize_presence(
+    state: &DocState,
+    doc_id: &str,
+    user: &DocUser,
+) -> Result<(), Response> {
+    let identity = (user.id().to_string(), user.display_name().to_string());
+    authorize_doc_ws(state, doc_id, &identity)
+        .await
+        .map_err(forbidden)
+}
+
+pub async fn handle_get_collaborators(
+    State(state): State<Arc<DocState>>,
+    user: DocUser,
+    Path(doc_id): Path<String>,
+) -> Response {
+    if let Err(response) = authorize_presence(&state, &doc_id, &user).await {
+        return response;
+    }
     let presence = get_presence().read().await;
     let users: Vec<&UserPresence> = presence
         .get(&doc_id)
@@ -39,13 +57,28 @@ pub async fn handle_get_collaborators(Path(doc_id): Path<String>) -> impl IntoRe
         "count": users.len(),
         "users": users
     }))
+    .into_response()
 }
-pub async fn handle_get_presence(Path(doc_id): Path<String>) -> impl IntoResponse {
+pub async fn handle_get_presence(
+    State(state): State<Arc<DocState>>,
+    user: DocUser,
+    Path(doc_id): Path<String>,
+) -> Response {
+    if let Err(response) = authorize_presence(&state, &doc_id, &user).await {
+        return response;
+    }
     let presence = get_presence().read().await;
     let users = presence.get(&doc_id).cloned().unwrap_or_else(Vec::new);
-    Json(serde_json::json!({ "users": users }))
+    Json(serde_json::json!({ "users": users })).into_response()
 }
-pub async fn handle_get_typing(Path(doc_id): Path<String>) -> impl IntoResponse {
+pub async fn handle_get_typing(
+    State(state): State<Arc<DocState>>,
+    user: DocUser,
+    Path(doc_id): Path<String>,
+) -> Response {
+    if let Err(response) = authorize_presence(&state, &doc_id, &user).await {
+        return response;
+    }
     let typing = get_typing().read().await;
     let indicators = typing.get(&doc_id).cloned().unwrap_or_else(Vec::new);
 
@@ -55,12 +88,19 @@ pub async fn handle_get_typing(Path(doc_id): Path<String>) -> impl IntoResponse 
         .filter(|t| (now - t.started_at).num_seconds() < 5)
         .collect();
 
-    Json(serde_json::json!({ "typing": active }))
+    Json(serde_json::json!({ "typing": active })).into_response()
 }
-pub async fn handle_get_selections(Path(doc_id): Path<String>) -> impl IntoResponse {
+pub async fn handle_get_selections(
+    State(state): State<Arc<DocState>>,
+    user: DocUser,
+    Path(doc_id): Path<String>,
+) -> Response {
+    if let Err(response) = authorize_presence(&state, &doc_id, &user).await {
+        return response;
+    }
     let selections = get_selections().read().await;
     let sels = selections.get(&doc_id).cloned().unwrap_or_else(Vec::new);
-    Json(serde_json::json!({ "selections": sels }))
+    Json(serde_json::json!({ "selections": sels })).into_response()
 }
 pub async fn handle_get_mentions(Path(user_id): Path<String>) -> impl IntoResponse {
     let mentions = get_mentions().read().await;

@@ -115,6 +115,9 @@ collab-audience-participant = 参与者
 collab-no-one-else = 没有其他人在此
 collab-unavailable = 协作不可用
 collab-retry = 重试
+collab-follow-title = 协作者与跟随
+collab-collaborator-joined = { $name } 已加入
+collab-resync = 正在同步遗漏的更改…
 
 update-available-title = 有可用更新 — v{ $version }
 update-now = 立即更新

@@ -489,6 +489,12 @@
         }
         if (window.SheetPresence) window.SheetPresence.clearAll();
       },
+      onResync: function (info) {
+        window.__gbSheetResync = info || { reason: "lagged", skipped: 0 };
+        if (SV) SV.markStale(docId);
+        var text = window.gbT ? window.gbT("collab-resync", "Syncing missed changes…") : "Syncing missed changes…";
+        if (window.GBCollabA11y) window.GBCollabA11y.announce(text);
+      },
       onMessage: function (msg) {
         if (!msg) return;
         // #3210 — the merge reply for the reconnect batch is addressed to this
@@ -509,6 +515,9 @@
         if (msg.msg_type === "cursor" || msg.msg_type === "cell_select") {
           window.SheetPresence.cursor(msg);
         }
+      },
+      onSelection: function (msg) {
+        if (window.SheetPresence) window.SheetPresence.selection(msg);
       },
       onTyping: function (msg) {
         if (!msg || !window.SheetPresence) return;

@@ -5,11 +5,15 @@
   }
 
   var panel = null;
+  var trigger = null;
 
   function build() {
     if (panel && panel.parentNode) return panel;
     panel = document.createElement("div");
+    panel.id = "gb-follow-panel";
     panel.className = "gb-follow-panel";
+    panel.setAttribute("role", "menu");
+    panel.setAttribute("aria-label", t("collab-follow-title", "Collaborators and follow"));
     panel.style.cssText =
       "position:fixed;top:0;left:0;display:none;background:var(--id-surface-solid);border:1px solid var(--id-line);" +
       "border-radius:var(--id-radius-sm);padding:6px;z-index:var(--z-blocker);min-width:200px;max-height:320px;overflow-y:auto;" +
@@ -43,9 +47,10 @@
       p.appendChild(empty);
       return;
     }
-
     list.forEach(function (u) {
       var row = document.createElement("div");
+      row.setAttribute("role", "menuitem");
+      row.setAttribute("tabindex", "0");
       row.style.cssText =
         "display:flex;align-items:center;gap:8px;padding:6px 8px;border-radius:var(--id-radius-sm);" +
         "cursor:pointer;color:var(--id-ink);font-size:13px;";
@@ -63,28 +68,50 @@
       if (follow) {
         var hint = document.createElement("span");
         hint.textContent = "→";
+        hint.setAttribute("aria-hidden", "true");
         hint.style.cssText = "margin-left:auto;color:var(--id-muted);font-size:12px;";
         row.appendChild(hint);
-        row.addEventListener("click", function () {
+        var followUser = function () {
           try { getPresence().follow(u.user_id); } catch (_) { window.gbLogError ? gbLogError(_, "render") : console.error("render", _); }
           hide();
+        };
+        row.addEventListener("click", followUser);
+        row.addEventListener("keydown", function (event) {
+          if (event.key !== "Enter" && event.key !== " ") return;
+          event.preventDefault();
+          followUser();
         });
       }
       p.appendChild(row);
     });
   }
 
+  function firstRow(panel) {
+    var row = panel.querySelector('[role="menuitem"]');
+    if (row) return row;
+    for (var i = 0; i < panel.children.length; i += 1) {
+      if (panel.children[i].getAttribute("role") === "menuitem") return panel.children[i];
+    }
+    return null;
+  }
+
   function show(button, getPresence) {
     var p = build();
+    trigger = button || null;
     render(getPresence);
     var r = button.getBoundingClientRect();
     p.style.display = "block";
     p.style.top = Math.min(r.bottom + 6, window.innerHeight - 220) + "px";
     p.style.left = Math.max(8, r.right - 200) + "px";
+    var first = firstRow(p);
+    if (first && typeof first.focus === "function") first.focus();
   }
 
   function hide() {
-    if (panel) panel.style.display = "none";
+    if (!panel) return;
+    panel.style.display = "none";
+    if (trigger && typeof trigger.focus === "function" && document.activeElement &&
+        panel.contains(document.activeElement)) trigger.focus();
   }
 
   function toggle(button, getPresence) {

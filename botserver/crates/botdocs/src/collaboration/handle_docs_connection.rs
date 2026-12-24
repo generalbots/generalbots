@@ -27,6 +27,7 @@ pub(super) async fn handle_docs_connection(
     {
         let mut presence = get_presence().write().await;
         let users = presence.entry(doc_id.clone()).or_default();
+        users.retain(|member| member.user_id != user_id);
         users.push(UserPresence {
             user_id: user_id.clone(),
             user_name: user_name.clone(),
@@ -111,6 +112,15 @@ pub(super) async fn handle_docs_connection(
                         collab_msg.user_color = user_color_clone.clone();
                         collab_msg.doc_id = doc_id_clone.clone();
                         collab_msg.timestamp = Utc::now();
+                        if collab_msg.msg_type == "ping" {
+                            let mut presence = get_presence().write().await;
+                            if let Some(users) = presence.get_mut(&doc_id_clone) {
+                                for user in users.iter_mut().filter(|u| u.user_id == user_id_clone) {
+                                    user.last_active = Utc::now();
+                                }
+                            }
+                            continue;
+                        }
 
                         // #3012 — a delta that changes the body needs an
                         // editing grant. Without this check a commenter's

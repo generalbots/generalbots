@@ -41,8 +41,15 @@ pub use version::{replay, stage, stale_snapshot, StaleWrite, WriteOutcome, Write
 
 pub use websocket::{handle_sheet_connection, handle_sheet_websocket};
 
+use crate::auth::{resolve_user_id, SheetError, SheetUser};
+use crate::state::SheetState;
 use crate::types::CollabMessage;
-use axum::{extract::Path, response::IntoResponse, Json};
+use axum::{
+    extract::{Extension, Path, State},
+    http::StatusCode,
+    response::IntoResponse,
+    Json,
+};
 use chrono::Utc;
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
@@ -220,28 +227,79 @@ pub fn ensure_sweep_started() {
     });
 }
 
-pub async fn handle_get_collaborators(Path(sheet_id): Path<String>) -> impl IntoResponse {
+fn forbidden_presence() -> SheetError {
+    (
+        StatusCode::FORBIDDEN,
+        Json(serde_json::json!({
+            "error": "sheet_access_denied",
+            "code": "sheet_collab_forbidden",
+        })),
+    )
+}
+
+async fn authorize_presence(
+    state: &Arc<SheetState>,
+    user: Option<&SheetUser>,
+    sheet_id: &str,
+) -> Result<(), SheetError> {
+    let user_id = resolve_user_id(user)?;
+    let has_room = {
+        let presence = get_presence().read().await;
+        let typing = get_typing().read().await;
+        let selections = get_selections().read().await;
+        presence.contains_key(sheet_id)
+            || typing.contains_key(sheet_id)
+            || selections.contains_key(sheet_id)
+    };
+    if has_room
+        && state
+            .sessions
+            .get_or_load(state.as_ref(), &user_id, sheet_id)
+            .await
+            .is_err()
+    {
+        return Err(forbidden_presence());
+    }
+    Ok(())
+}
+
+pub async fn handle_get_collaborators(
+    State(state): State<Arc<SheetState>>,
+    user: Option<Extension<SheetUser>>,
+    Path(sheet_id): Path<String>,
+) -> Result<Json<serde_json::Value>, SheetError> {
+    authorize_presence(&state, user.as_deref(), &sheet_id).await?;
     let presence = get_presence().read().await;
     let raw = presence.get(&sheet_id).cloned().unwrap_or_else(Vec::new);
     let users = scrub_presence(sheet_audience(&sheet_id), &raw);
 
-    Json(serde_json::json!({
+    Ok(Json(serde_json::json!({
         "count": raw.len(),
         "users": users
-    }))
+    })))
 }
 
-pub async fn handle_get_presence(Path(sheet_id): Path<String>) -> impl IntoResponse {
+pub async fn handle_get_presence(
+    State(state): State<Arc<SheetState>>,
+    user: Option<Extension<SheetUser>>,
+    Path(sheet_id): Path<String>,
+) -> Result<Json<serde_json::Value>, SheetError> {
+    authorize_presence(&state, user.as_deref(), &sheet_id).await?;
     let presence = get_presence().read().await;
     let raw = presence.get(&sheet_id).cloned().unwrap_or_else(Vec::new);
     let users = scrub_presence(sheet_audience(&sheet_id), &raw);
-    Json(serde_json::json!({ "count": raw.len(), "users": users }))
+    Ok(Json(serde_json::json!({ "count": raw.len(), "users": users })))
 }
 
-pub async fn handle_get_typing(Path(sheet_id): Path<String>) -> impl IntoResponse {
+pub async fn handle_get_typing(
+    State(state): State<Arc<SheetState>>,
+    user: Option<Extension<SheetUser>>,
+    Path(sheet_id): Path<String>,
+) -> Result<Json<serde_json::Value>, SheetError> {
+    authorize_presence(&state, user.as_deref(), &sheet_id).await?;
     let audience = sheet_audience(&sheet_id);
     if !audience.typing {
-        return Json(serde_json::json!({ "typing": Vec::<TypingIndicator>::new() }));
+        return Ok(Json(serde_json::json!({ "typing": Vec::<TypingIndicator>::new() })));
     }
     let typing = get_typing().read().await;
     let indicators = typing.get(&sheet_id).cloned().unwrap_or_else(Vec::new);
@@ -252,14 +310,19 @@ pub async fn handle_get_typing(Path(sheet_id): Path<String>) -> impl IntoRespons
         .filter(|t| (now - t.started_at).num_seconds() < 5)
         .collect();
 
-    Json(serde_json::json!({ "typing": active }))
+    Ok(Json(serde_json::json!({ "typing": active })))
 }
 
-pub async fn handle_get_selections(Path(sheet_id): Path<String>) -> impl IntoResponse {
+pub async fn handle_get_selections(
+    State(state): State<Arc<SheetState>>,
+    user: Option<Extension<SheetUser>>,
+    Path(sheet_id): Path<String>,
+) -> Result<Json<serde_json::Value>, SheetError> {
+    authorize_presence(&state, user.as_deref(), &sheet_id).await?;
     let selections = get_selections().read().await;
     let raw = selections.get(&sheet_id).cloned().unwrap_or_else(Vec::new);
     let sels = scrub_selections(sheet_audience(&sheet_id), &raw);
-    Json(serde_json::json!({ "selections": sels }))
+    Ok(Json(serde_json::json!({ "selections": sels })))
 }
 
 pub async fn handle_get_mentions(Path(user_id): Path<String>) -> impl IntoResponse {

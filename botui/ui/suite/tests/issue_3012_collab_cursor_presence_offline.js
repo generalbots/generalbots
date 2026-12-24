@@ -1,0 +1,336 @@
+"use strict";
+/* #3012 / #3050 / #3055 / #3716 — shared realtime cursor/presence contracts. */
+var h = require("./shared_ui_harness");
+var test = h.test;
+var assert = h.assert;
+
+function timers() {
+  var queue = [];
+  return {
+    setTimeout: function (fn, ms) { queue.push({ fn: fn, ms: ms }); return queue.length; },
+    clearTimeout: function (id) { if (queue[id - 1]) queue[id - 1].cancelled = true; },
+    flush: function () {
+      var list = queue.splice(0);
+      list.forEach(function (item) { if (!item.cancelled) item.fn(); });
+    }
+  };
+}
+
+function gbT(key, fallback, params) {
+  var map = { "collab-typing-one": "{name} digitando…" };
+  var text = map[key] || fallback || key;
+  Object.keys(params || {}).forEach(function (name) {
+    text = text.replace(new RegExp("\\{\\s*\\$?" + name + "\\s*\\}", "g"), String(params[name]));
+  });
+  return text;
+}
+
+function newWin(doc, opts) {
+  opts = opts || {};
+  var clock = opts.timers || timers();
+  var storage = {
+    _v: { "gb-user-data": JSON.stringify({ id: "u1", name: "Alice", color: "#FF6B6B" }) },
+    getItem: function (k) { return this._v[k] === undefined ? null : this._v[k]; },
+    setItem: function (k, v) { this._v[k] = String(v); },
+    removeItem: function (k) { delete this._v[k]; }
+  };
+  var win = {
+    document: doc, location: { protocol: "http:", host: "suite.test" },
+    localStorage: storage, sessionStorage: storage,
+    setTimeout: clock.setTimeout, clearTimeout: clock.clearTimeout,
+    addEventListener: function () {}, innerHeight: 800, innerWidth: 1200,
+    gbT: opts.gbT || gbT, _clock: clock
+  };
+  win.window = win;
+  return win;
+}
+
+function load(win, doc, rel, extras) {
+  var names = ["window", "document", "localStorage", "sessionStorage", "setTimeout", "clearTimeout",
+    "requestAnimationFrame", "NodeFilter", "WebSocket"].concat((extras || {}).names || []);
+  var values = [win, doc, win.localStorage, win.sessionStorage, win.setTimeout, win.clearTimeout,
+    function (fn) { fn(); }, { SHOW_TEXT: 4 }, win.WebSocket].concat((extras || {}).values || []);
+  return new Function(names.join(","), h.src(rel) + "\nreturn typeof initCollab === 'function' ? { initCollab: initCollab } : null;")
+    .apply(null, values);
+}
+
+test("collab.js coalesces cursor and selection bursts and preserves edits", function () {
+  var doc = h.makeDocument();
+  var win = newWin(doc);
+  var sockets = [];
+  win.WebSocket = function (url) {
+    this.url = url; this.readyState = 0; this.sent = []; this.listeners = {};
+    var self = this;
+    this.addEventListener = function (t, fn) { (self.listeners[t] = self.listeners[t] || []).push(fn); };
+    this.send = function (data) { self.sent.push(JSON.parse(data)); };
+    this.close = function () { self.readyState = 3; };
+    sockets.push(this);
+  };
+  load(win, doc, "js/collab-socket.js");
+  load(win, doc, "js/collab.js");
+  var gb = win.GBCollab;
+  var resyncs = [];
+  gb.connect({ app: "docs", docId: "doc-1", url: "ws://suite.test/ws/docs/doc-1", onResync: function (info) { resyncs.push(info); } });
+  var ws = sockets[0];
+  ws.readyState = 1;
+  (ws.listeners.open || []).forEach(function (fn) { fn(); });
+  assert(ws.sent.length === 1 && ws.sent[0].msg_type === "hello", "hello is sent on open");
+  for (var i = 1; i <= 12; i += 1) gb.sendCursor(i);
+  gb.sendSelection(2, 5);
+  gb.sendSelection(3, 9);
+  assert(ws.sent.length === 1, "ephemeral bursts are not sent synchronously");
+  assert(gb._ephemeral.size() === 2, "one pending frame per ephemeral kind");
+  gb.sendEdit({ position: 1, content: "x", length: 1, removeLength: 0 });
+  assert(ws.sent.length === 2 && ws.sent[1].msg_type === "edit", "edits are never coalesced behind cursors");
+  gb._ephemeral.flush();
+  var cursors = ws.sent.filter(function (m) { return m.msg_type === "cursor"; });
+  var selections = ws.sent.filter(function (m) { return m.msg_type === "selection"; });
+  assert(cursors.length === 1 && cursors[0].position === 12, "only the newest cursor survives");
+  assert(selections.length === 1 && JSON.parse(selections[0].content).start === 3, "only the newest selection survives");
+  ws.readyState = 1;
+  (ws.listeners.message || []).forEach(function (fn) {
+    fn({ data: JSON.stringify({ msg_type: "resync", content: JSON.stringify({ reason: "lagged", skipped: 7 }) }) });
+  });
+  assert(resyncs.length === 1 && resyncs[0].skipped === 7 && gb.getResyncState().reason === "lagged",
+    "resync frame reaches explicit state and callback");
+  gb.sendCursor(1);
+  gb.disconnect();
+  gb._ephemeral.flush();
+  assert(ws.sent.filter(function (m) { return m.msg_type === "cursor"; }).length === 1,
+    "disconnect drops stale queued cursors");
+  assert(win.GBCollabRender !== undefined, "shared renderer stays available");
+});
+
+test("presence avatars and follow panel expose keyboard/accessible state", function () {
+  var doc = h.makeDocument();
+  var win = newWin(doc);
+  var announces = [];
+  win.GBCollabA11y = { announce: function (text) { announces.push(text); }, flush: function () {} };
+  doc.querySelector = function (sel) {
+    return sel === "#gb-follow-panel" ? doc.getElementById("gb-follow-panel") : null;
+  };
+  load(win, doc, "js/collab-socket.js");
+  load(win, doc, "js/collab-follow.js");
+  load(win, doc, "js/collab-a11y.js");
+  var box = doc.createElement("div");
+  win.GBCollabRender.renderAvatars(box, [{ user_id: "u2", user_name: "Bob", user_color: "#4ECDC4" }]);
+  assert(box.children[0].getAttribute("role") === "img", "avatar is labeled as an image");
+  assert(box.children[0].getAttribute("aria-label") === "Bob", "avatar exposes the peer name");
+  var followed = null;
+  var presence = {
+    list: function () { return [{ user_id: "u2", user_name: "Bob" }]; },
+    follow: function (id) { followed = id; }
+  };
+  var button = doc.createElement("button");
+  button.getBoundingClientRect = function () { return { bottom: 40, right: 220 }; };
+  doc.body.appendChild(button);
+  win.GBCollabFollow.toggle(button, function () { return presence; });
+  var panel = doc.getElementById("gb-follow-panel");
+  assert(panel && panel.style.display === "block", "follow panel opens with stable id");
+  assert(panel.getAttribute("role") === "menu" && /follow/i.test(panel.getAttribute("aria-label")), "follow panel has menu semantics");
+  var row = panel.children.filter(function (c) { return c.getAttribute("role") === "menuitem"; })[0];
+  assert(row && row.getAttribute("tabindex") === "0", "follow row is keyboard reachable");
+  assert(doc.activeElement === row, "opening moves focus to the first peer");
+  row._listeners.keydown[0]({ key: "Enter", preventDefault: function () {} });
+  assert(followed === "u2" && panel.style.display === "none", "Enter follows and closes");
+  assert(doc.activeElement === button, "closing returns focus to the trigger");
+  win.GBCollabFollow.toggle(button, function () { return presence; });
+  (doc._listeners.keydown || []).forEach(function (fn) {
+    fn({ key: "Escape", defaultPrevented: false, stopPropagation: function () {} });
+  });
+  assert(panel.style.display === "none", "Escape closes the follow panel");
+});
+
+function docsFixture() {
+  var doc = h.makeDocument();
+  var baseCreate = doc.createElement;
+  doc.createElement = function (tag) {
+    var el = baseCreate(tag);
+    if (String(tag).toLowerCase() === "div") {
+      Object.defineProperty(el, "innerHTML", {
+        get: function () { return el._html || ""; },
+        set: function (value) {
+          el._html = String(value);
+          if (el._html === "") { el.children = []; el._map = {}; }
+        }
+      });
+    }
+    return el;
+  };
+  var win = newWin(doc);
+  win.GBCollabAudience = { current: function () { return { cursor: true, selection: true }; }, cursorAllowed: function () { return true; },
+    selectionAllowed: function () { return true; }, followAllowed: function () { return true; }, typingAllowed: function () { return true; },
+    visibleUsers: function (p, users) { return users || []; } };
+  win.GBCollabA11y = { announce: function (text) { win.__announced = text; } };
+  var article = doc.createElement("article");
+  article.setAttribute("contenteditable", "true");
+  var textNode = { nodeType: 3, nodeValue: "Hello world", parentNode: article };
+  doc.querySelector = function (sel) { return sel === "article[contenteditable]" ? article : null; };
+  doc.createTreeWalker = function () {
+    var done = false;
+    return { nextNode: function () { if (done) return null; done = true; return textNode; } };
+  };
+  var rect = { left: 10, top: 20, width: 40, height: 18 };
+  doc.createRange = function () {
+    return {
+      startContainer: textNode, setStart: function () {}, setEnd: function () {},
+      getBoundingClientRect: function () { return rect; }, getClientRects: function () { return [rect]; }
+    };
+  };
+  load(win, doc, "js/collab-audience.js");
+  load(win, doc, "docs/modules/07_presence.js");
+  return { doc: doc, win: win, article: article };
+}
+
+test("docs presence renders accessible caret/selection and clears departed peers", function () {
+  var f = docsFixture();
+  f.win.DocsPresence.cursor({ user_id: "u2", user_name: "Bob", user_color: "#4ECDC4", position: 2 });
+  var overlay = f.doc.body.children[0];
+  assert(overlay.getAttribute("aria-hidden") === "true", "presence overlay is decorative to AT");
+  var caret = overlay.children[0];
+  assert(caret.className === "docs-presence-caret" && caret.dataset.userId === "u2", "caret is anchored and attributed");
+  assert(caret.children[0].textContent === "Bob" && caret.getAttribute("aria-hidden") === "true", "caret tag is named and hidden");
+  f.win.DocsPresence.selection({ user_id: "u2", user_name: "Bob", user_color: "#4ECDC4", content: JSON.stringify({ start: 1, end: 5 }) });
+  assert(overlay.children.every(function (c) { return c.className === "docs-presence-selection"; }), "selection replaces the caret");
+  assert(overlay.children[0].dataset.userId === "u2" && overlay.children[0].getAttribute("aria-hidden") === "true", "selection highlight is attributed");
+  f.win.DocsPresence.sync([{ user_id: "u2", user_name: "Bob" }]);
+  f.win.DocsPresence.sync([]);
+  assert(overlay.children.length === 0, "sync removes a departed peer overlay");
+  f.win.DocsPresence.cursor({ user_id: "u2", user_name: "Bob", position: 2 });
+  f.win.GBCollabAudience.setContext({ classification: "restricted" });
+  f.win.DocsPresence.cursor({ user_id: "u2", user_name: "Bob", position: 3 });
+  assert(overlay.children.length === 0, "restricted audience suppresses cursors");
+});
+
+test("docs typing indicator clears when a peer leaves or disconnects", function () {
+  var doc = h.makeDocument();
+  var win = newWin(doc);
+  var article = doc.createElement("article");
+  article.dataset.docId = "doc-1";
+  var typingEl = doc.createElement("span");
+  var rendered = [];
+  var captured = null;
+  doc.getElementById = function (id) { return id === "typing-indicator" ? typingEl : null; };
+  doc.querySelector = function (sel) { return sel === "article[contenteditable]" ? article : null; };
+  doc.addEventListener = function () {};
+  win.GBCollab = {
+    opts: {}, isConnected: function () { return true; },
+    connect: function (opts) { captured = opts; win.GBCollab.opts = opts; },
+    helpers: { renderTypingIndicator: function (node, list) { rendered = list.slice(); } }
+  };
+  win.DocsConflictGuard = { markRemote: function (id) { win.__remote = id; } };
+  win.DocsNav = { markEditorStale: function (why) { win.__stale = why; } };
+  win.GBCollabA11y = { announce: function (text) { win.__announced = text; } };
+  var api = load(win, doc, "docs/modules/05_collab.js");
+  api.initCollab();
+  assert(captured && typeof captured.onTyping === "function", "docs init captures collab callbacks");
+  captured.onTyping({ msg_type: "typing_start", user_id: "u2", user_name: "Bob", timestamp: Date.now() });
+  assert(rendered.length === 1 && rendered[0].user_id === "u2", "typing start renders one peer");
+  captured.onPresence([{ user_id: "u9", user_name: "Other" }]);
+  assert(rendered.length === 0, "presence sync removes a departed typist");
+  captured.onTyping({ msg_type: "typing_start", user_id: "u2", user_name: "Bob", timestamp: Date.now() });
+  captured.onDisconnect();
+  assert(rendered.length === 0, "disconnect clears stale typing");
+  captured.onTyping({ msg_type: "typing_start", user_id: "u3", user_name: "Cara", timestamp: Date.now() });
+  captured.onResync({ reason: "lagged", skipped: 4 });
+  assert(win.__gbLastResync.skipped === 4 && win.__remote === "doc-1" && win.__stale === "remote-resync",
+    "resync marks the editor stale and remote");
+  assert(/syncing/i.test(win.__announced), "resync is announced");
+  captured.onTyping({ msg_type: "typing_stop", user_id: "u3" });
+  assert(rendered.length === 0, "typing stop clears the indicator");
+});
+
+test("sheet presence renders cursors/selection, localizes typing and supports follow", function () {
+  var doc = h.makeDocument();
+  var win = newWin(doc);
+  var sent = [];
+  win.GBCollab = { isConnected: function () { return true; }, send: function (type, payload) { sent.push({ type: type, payload: payload }); } };
+  win.GBCollabAudience = { current: function () { return {}; }, visibleUsers: function (p, u) { return u || []; },
+    cursorAllowed: function () { return true; }, selectionAllowed: function () { return true; }, typingAllowed: function () { return true; }, followAllowed: function () { return true; } };
+  var layerHost = doc.createElement("div");
+  layerHost.querySelector = function () { return { style: { height: "24px" } }; };
+  var followed = null;
+  win.SheetVirtualGrid = {
+    bodyInner: layerHost, totalCols: 30, totalRows: 100,
+    colXOf: function (c) { return 48 + c * 96; }, colWidthOf: function () { return 96; },
+    ensureVisible: function (r, c) { followed = [r, c]; }
+  };
+  win.SheetDefaults = { getActiveSheetInstance: function () { return { worksheetIndex: 0 }; } };
+  load(win, doc, "sheet/js/modules-sheet-advanced/21_presence.js");
+  var p = win.SheetPresence;
+  p.cursor({ user_id: "u2", user_name: "Bob", user_color: "#4ECDC4", row: 2, col: 1, worksheet_index: 0 });
+  var layer = layerHost.children[0];
+  var cursor = layer.children.filter(function (n) { return /ss-remote-cursor/.test(n.className); })[0];
+  assert(cursor && cursor.dataset.userId === "u2" && cursor.children[0].textContent === "Bob", "cell cursor is named and attributed");
+  assert(cursor.getAttribute("aria-hidden") === "true", "cell cursor is hidden from screen readers");
+  p.typing({ user_id: "u2", user_name: "Bob", user_color: "#4ECDC4", row: 2, col: 1, worksheet_index: 0 });
+  var pill = layer.children.filter(function (n) { return /ss-remote-typing/.test(n.className); })[0];
+  assert(pill.textContent === "Bob digitando…", "typing pill uses the catalog translation");
+  p.selection({ user_id: "u2", user_name: "Bob", user_color: "#4ECDC4", worksheet_index: 0,
+    value: JSON.stringify({ start_row: 1, start_col: 1, end_row: 2, end_col: 2, worksheet_index: 0 }) });
+  var box = layer.children.filter(function (n) { return /ss-remote-selection/.test(n.className); })[0];
+  assert(box && box.children[0].textContent === "Bob", "range selection is highlighted with the peer name");
+  p.sync([{ user_id: "u2", user_name: "Bob" }]);
+  assert(p.list().length === 1, "list exposes the visible roster");
+  p.follow("u2");
+  assert(followed[0] === 1 && followed[1] === 1, "follow scrolls to the peer selection or cell");
+  p.sync([]);
+  assert(layer.children.length === 0 && p.list().length === 0, "sync clears departed cell overlays");
+  var listeners = doc._listeners || {};
+  p.cursor({ user_id: "u2", user_name: "Bob", row: 1, col: 1, worksheet_index: 0 });
+  listeners["gb-sheet-selection"][0]({ detail: { startRow: 1, startCol: 1, endRow: 2, endCol: 2 } });
+  assert(sent.length === 1 && sent[0].type === "selection" && JSON.parse(sent[0].payload.value).worksheet_index === 0,
+    "range selection travels on the throttled selection channel");
+  sent.length = 0;
+  listeners["gb-sheet-selection"][0]({ detail: { startRow: 3, startCol: 3, endRow: 3, endCol: 3 } });
+  assert(sent.length === 1 && sent[0].type === "cursor" && sent[0].payload.row === 3, "single cell selection stays a cursor frame");
+  p.clearAll();
+});
+
+test("slides presence highlights every selected element and clears on sync", function () {
+  var doc = h.makeDocument();
+  var win = newWin(doc);
+  var elements = {};
+  ["e1", "e2"].forEach(function (id) {
+    var el = doc.createElement("div");
+    el.scrolled = 0;
+    el.scrollIntoView = function () { el.scrolled += 1; };
+    elements[id] = el;
+  });
+  win.SlideCanvas = { elementById: function (id) { return elements[id] || null; } };
+  win.GBCollabAudience = { current: function () { return {}; }, visibleUsers: function (p, u) { return u || []; },
+    cursorAllowed: function () { return true; }, selectionAllowed: function () { return true; }, typingAllowed: function () { return true; }, followAllowed: function () { return true; } };
+  win.GBCollabA11y = { announce: function (text) { win.__announced = text; } };
+  doc.querySelector = function () { return null; };
+  load(win, doc, "slides/modules/05_presence.js");
+  var p = win.SlidesPresence;
+  p.cursor({ user_id: "u2", user_name: "Bob", user_color: "#4ECDC4", element_id: "e1", slide_index: 0 });
+  assert(elements.e1.children[0].className === "sl-remote-cursor" && elements.e1.children[0].children[0].textContent === "Bob", "element cursor is tagged");
+  assert(elements.e1.children[0].getAttribute("aria-hidden") === "true", "element cursor is decorative to AT");
+  p.selection({ user_id: "u2", user_name: "Bob", user_color: "#4ECDC4", slide_index: 0, data: { slide_index: 0, element_ids: ["e1", "e2"] } });
+  assert(elements.e1.children.length === 1 && elements.e2.children.length === 1, "multi-selection outlines every element");
+  assert(elements.e1.children[0].children.length === 1 && elements.e2.children[0].children.length === 0, "only the first outline carries the name");
+  p.typing({ user_id: "u2", user_name: "Bob", user_color: "#4ECDC4", element_id: "e1", slide_index: 0 });
+  var pill = elements.e1.children.filter(function (n) { return /sl-remote-typing/.test(n.className); })[0];
+  assert(pill && pill.textContent === "Bob digitando…", "slides typing uses the catalog translation");
+  p.sync([{ user_id: "u2", user_name: "Bob" }]);
+  p.follow("u2");
+  assert(elements.e1.scrolled >= 1, "follow reveals the peer element");
+  p.sync([]);
+  assert(elements.e1.children.length === 0 && elements.e2.children.length === 0, "sync clears departed slide overlays");
+  p.cursor({ user_id: "u2", user_name: "Bob", element_id: "e1" });
+  p.clearAll();
+  assert(elements.e1.children.length === 0, "clearAll removes overlays");
+});
+
+test("sheet shell ships follow controls and shared accessibility scripts", function () {
+  var html = h.src("sheet/sheet.html");
+  assert(html.indexOf('id="followBtn"') !== -1, "sheet toolbar has a follow trigger");
+  assert(html.indexOf('data-i18n-title="collab-follow-title"') !== -1, "follow trigger is localized");
+  assert(html.indexOf('/suite/js/collab-follow.js') !== -1, "sheet loads the follow panel");
+  assert(html.indexOf('/suite/js/collab-a11y.js') !== -1, "sheet loads the live-region helper");
+  var collab = h.src("js/collab.js");
+  assert(collab.replace(/\n$/, "").split("\n").length <= 449, "collab.js stays under the 450-line hard limit");
+});
+
+h.finish();

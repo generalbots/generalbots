@@ -797,6 +797,13 @@ function initCollab() {
     onDisconnect: function () {
       if (window.SlidesPresence) window.SlidesPresence.clearAll();
     },
+    onResync: function (info) {
+      window.__gbSlidesResync = info || { reason: "lagged", skipped: 0 };
+      if (window.GBCollabA11y) {
+        var text = typeof gbT === "function" ? gbT("collab-resync", "Syncing missed changes…") : "Syncing missed changes…";
+        window.GBCollabA11y.announce(text);
+      }
+    },
     onMessage: function (msg) {
       if (!msg) return;
       var t = msg.msg_type;

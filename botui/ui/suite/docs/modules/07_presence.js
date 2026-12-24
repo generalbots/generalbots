@@ -7,6 +7,17 @@
   let overlay = null;
   let rafId = null;
 
+  function tr(key, fallback, params) {
+    var text = fallback;
+    if (window.gbT) {
+      try { text = window.gbT(key, fallback, params) || fallback; } catch (_) { text = fallback; }
+    }
+    if (params) Object.keys(params).forEach(function (name) {
+      text = String(text).replace(new RegExp("\\{\\s*\\$?" + name + "\\s*\\}", "g"), params[name]);
+    });
+    return text;
+  }
+
   function getArticle() {
     return document.querySelector("article[contenteditable]");
   }
@@ -15,6 +26,7 @@
     if (overlay && overlay.parentNode) return overlay;
     overlay = document.createElement("div");
     overlay.className = "docs-presence-overlay";
+    overlay.setAttribute("aria-hidden", "true");
     overlay.style.cssText =
       "position:fixed;inset:0;pointer-events:none;z-index:60;overflow:hidden;";
     document.body.appendChild(overlay);
@@ -56,6 +68,7 @@
   function buildTag(name, color) {
     var tag = document.createElement("div");
     tag.className = "docs-presence-tag";
+    tag.setAttribute("aria-hidden", "true");
     tag.textContent = name;
     tag.style.cssText =
       "position:absolute;top:-20px;left:0;padding:1px 6px;font-size: var(--id-text-xs);line-height:16px;" +
@@ -76,6 +89,8 @@
       var rect = range.getBoundingClientRect();
       var caret = document.createElement("div");
       caret.className = "docs-presence-caret";
+      caret.dataset.userId = userId;
+      caret.setAttribute("aria-hidden", "true");
       caret.style.cssText =
         "position:absolute;width:2px;height:" + Math.max(14, rect.height || 18) + "px;" +
         "background:" + info.color + ";";
@@ -95,6 +110,8 @@
         if (!r || (r.width < 1 && r.height < 1)) continue;
         var hl = document.createElement("div");
         hl.className = "docs-presence-selection";
+        hl.dataset.userId = userId;
+        hl.setAttribute("aria-hidden", "true");
         hl.style.cssText =
           "position:absolute;background:" + color + ";opacity:0.22;border-radius:1px;";
         hl.style.left = r.left + "px";
@@ -127,6 +144,7 @@
       var A = window.GBCollabAudience;
       if (A && !A.cursorAllowed(A.current())) { cursors.delete(msg.user_id); scheduleRender(); return; }
       if (typeof msg.position !== "number") { cursors.delete(msg.user_id); scheduleRender(); return; }
+      selections.delete(msg.user_id);
       cursors.set(msg.user_id, {
         name: msg.user_name || "User",
         color: msg.user_color || "var(--id-accent-text)",
@@ -157,6 +175,7 @@
         scheduleRender();
         return;
       }
+      cursors.delete(msg.user_id);
       selections.set(msg.user_id, {
         name: msg.user_name || "User",
         color: msg.user_color || "var(--id-accent-text)",
@@ -178,7 +197,9 @@
       if (announcedOnce) {
         onlineUsers.forEach(function (u) {
           if (!prev.has(u.user_id) && window.GBCollabA11y) {
-            window.GBCollabA11y.announce((u.user_name || "A collaborator") + " joined");
+            window.GBCollabA11y.announce(tr("collab-collaborator-joined", "{ $name } joined", {
+              name: u.user_name || tr("collab-audience-participant", "Participant")
+            }));
           }
         });
       }

@@ -1,10 +1,13 @@
+use super::ws_guard::{
+    authorize_slides_ws, mark_slides_presence_active, register_slides_presence,
+};
 use crate::collaboration::ws_auth::{
     access_token_cookie, extract_user_from_token, reason_code, unauthorized, WsAuthQuery,
 };
 use crate::collaboration::{
     get_mentions, get_presence, get_presenter_control, get_questions, get_selections,
     get_slide_channels, get_typing, MentionNotification, PresenterControl, Question, SelectionInfo,
-    TypingIndicator, UserPresence,
+    TypingIndicator,
 };
 use crate::storage::DriveOps;
 use crate::types::SlideMessage;
@@ -18,12 +21,12 @@ use axum::response::{IntoResponse, Response};
 use futures_util::{SinkExt, StreamExt};
 use std::sync::Arc;
 
-pub async fn handle_slides_websocket<D: DriveOps>(
+pub async fn handle_slides_websocket<D: DriveOps + Send + Sync + 'static>(
     ws: WebSocketUpgrade,
     Path(presentation_id): Path<String>,
     Query(q): Query<WsAuthQuery>,
     headers: HeaderMap,
-    State(_state): State<Arc<SlidesState<D>>>,
+    State(state): State<Arc<SlidesState<D>>>,
 ) -> Response {
     // Browser sessions no longer expose a readable token; the same-origin
     // upgrade carries the HttpOnly cookie, which is verified identically.
@@ -33,9 +36,16 @@ pub async fn handle_slides_websocket<D: DriveOps>(
         q.token.trim().to_string()
     };
     match extract_user_from_token(&token) {
-        Ok(identity) => ws
-            .on_upgrade(move |socket| handle_slides_connection(socket, presentation_id, identity))
-            .into_response(),
+        Ok(identity) => {
+            match authorize_slides_ws(state.as_ref(), &presentation_id, &identity).await {
+                Ok(()) => ws
+                    .on_upgrade(move |socket| {
+                        handle_slides_connection(socket, presentation_id, identity)
+                    })
+                    .into_response(),
+                Err(response) => response,
+            }
+        }
         Err(reason) => {
             log::warn!(
                 "slides ws refused for presentation {presentation_id}: {}",
@@ -76,19 +86,7 @@ async fn handle_slides_connection(
         colors[idx].to_string()
     };
 
-    {
-        let mut presence = get_presence().write().await;
-        let users = presence.entry(presentation_id.clone()).or_default();
-        users.push(UserPresence {
-            user_id: user_id.clone(),
-            user_name: user_name.clone(),
-            user_color: user_color.clone(),
-            current_slide: Some(0),
-            current_element: None,
-            last_active: chrono::Utc::now(),
-            status: "active".to_string(),
-        });
-    }
+    register_slides_presence(&presentation_id, &user_id, &user_name, &user_color).await;
 
     let join_msg = SlideMessage {
         msg_type: "join".to_string(),
@@ -155,6 +153,11 @@ async fn handle_slides_connection(
                         slide_msg.user_color = user_color_clone.clone();
                         slide_msg.presentation_id = presentation_id_clone.clone();
                         slide_msg.timestamp = chrono::Utc::now();
+                        if slide_msg.msg_type == "ping" {
+                            mark_slides_presence_active(&presentation_id_clone, &user_id_clone)
+                                .await;
+                            continue;
+                        }
 
                         match slide_msg.msg_type.as_str() {
                             "slide_change" | "cursor" => {
