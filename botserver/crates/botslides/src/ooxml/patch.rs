@@ -15,7 +15,7 @@ use super::format_patch::plan_shape_format;
 use super::package::rewrite_package;
 use super::paragraphs::{render_paragraph, single_run_edit};
 use super::plan::{GeometryPx, ParagraphOp, SlidePatch, SlideStructure, MIN_EXTENT_PX};
-use super::scan::{escape_xml, scan_shapes, unescape_xml, Shape};
+use super::scan::{escape_xml, scan_shapes, shape_identity_issue, unescape_xml, Shape};
 use super::structure::slide_structure_edits;
 use super::table;
 
@@ -85,6 +85,13 @@ fn patch_slide_xml(
     patch: Option<&SlidePatch>,
     structure: Option<&SlideStructure>,
 ) -> Result<Option<String>, String> {
+    let part = patch
+        .map(|patch| patch.part.as_str())
+        .or_else(|| structure.map(|structure| structure.part.as_str()))
+        .unwrap_or("");
+    if let Some(issue) = shape_identity_issue(xml) {
+        return Err(format!("{part}: {}", issue.describe()));
+    }
     let shapes = scan_shapes(xml);
     let tables = table::scan_tables(xml);
     let timing = super::timing::scan_timing(xml);

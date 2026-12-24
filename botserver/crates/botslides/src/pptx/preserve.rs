@@ -198,10 +198,10 @@ pub fn preserve_pptx(
             if let Some(xml) =
                 crate::ooxml::read_part_text(original, &source_slide.part)?
             {
-                if let Some(id) = crate::ooxml::scan::duplicate_shape_id(&xml) {
+                if let Some(issue) = crate::ooxml::scan::shape_identity_issue(&xml) {
                     report.warn(PptxPatchWarning::ShapeIdentityAmbiguous {
                         slide: *model_index,
-                        shape: id as usize,
+                        shape: issue.warning_shape(),
                     });
                     return Ok(refused_from(report));
                 }

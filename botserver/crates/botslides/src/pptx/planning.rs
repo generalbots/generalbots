@@ -147,20 +147,29 @@ pub fn plan_slide(
             }
         }
     }
-    let mut edits = SlideEdits::default();
     let slide_patch = SlidePatch {
         part: source.part.clone(),
         shapes: shapes.patches,
         tables: tables.patches,
     };
-    if !slide_patch.is_empty() {
-        edits.patches.push(slide_patch);
-    }
     let structure = SlideStructure {
         part: source.part.clone(),
         shapes: shapes.structure,
         tables: tables.grids,
     };
+    if (!slide_patch.is_empty() || !structure.is_empty()) {
+        if let Some(issue) = &source.timing.shape_identity_issue {
+            report.warn(PptxPatchWarning::ShapeIdentityAmbiguous {
+                slide: index,
+                shape: issue.warning_shape(),
+            });
+            return None;
+        }
+    }
+    let mut edits = SlideEdits::default();
+    if !slide_patch.is_empty() {
+        edits.patches.push(slide_patch);
+    }
     if !structure.is_empty() {
         edits.structure = Some(structure);
     }

@@ -69,6 +69,10 @@ mod issue_4259_tests;
 mod structure_tests;
 
 #[cfg(test)]
+#[path = "shape_identity_tests.rs"]
+mod shape_identity_tests;
+
+#[cfg(test)]
 #[path = "reference_fingerprint_tests.rs"]
 mod reference_fingerprint_tests;
 

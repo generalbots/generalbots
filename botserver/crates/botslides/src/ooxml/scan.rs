@@ -14,6 +14,13 @@
 
 use super::format::{scan_format, ShapeFormat};
 
+pub use super::picture_scan::{
+    scan_chart_rotations, scan_picture_frames, scan_picture_rotations,
+};
+pub use super::shape_identity::{
+    duplicate_shape_id, shape_identity_issue, ShapeIdentityIssue,
+};
+
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Paragraph {
     /// Unescaped concatenation of every `<a:t>` run in the paragraph.
@@ -121,7 +128,7 @@ pub fn shape_blocks(xml: &str) -> Vec<(usize, usize)> {
 /// Byte ranges of every block that opens with `open` and closes with `close`,
 /// in document order. `find_open` rejects longer names sharing the prefix, so
 /// `<p:spPr>` is not a shape and `<a:trPr>` is not a table row.
-fn block_ranges(xml: &str, open: &str, close: &str) -> Vec<(usize, usize)> {
+pub(super) fn block_ranges(xml: &str, open: &str, close: &str) -> Vec<(usize, usize)> {
     let mut out = Vec::new();
     let mut cursor = 0;
     while let Some(start) = find_open(xml, cursor, open) {
@@ -175,7 +182,7 @@ fn shape_id(block: &str) -> Option<u32> {
         })
 }
 
-fn shape_rotation(block: &str) -> f64 {
+pub(super) fn shape_rotation(block: &str) -> f64 {
     // A `p:sp` carries `a:xfrm`; a picture / table / chart graphic frame
     // carries `p:xfrm` (or `a:xfrm` for the picture's own `p:spPr`).
     let open = match (find_open(block, 0, "<a:xfrm"), find_open(block, 0, "<p:xfrm")) {
@@ -201,72 +208,6 @@ pub(super) fn xfrm_rotation(block: &str) -> f64 {
     shape_rotation(block)
 }
 
-/// Authored rotation of every picture (`p:pic`) in a slide, in document order.
-pub fn scan_picture_rotations(xml: &str) -> Vec<f64> {
-    block_ranges(xml, "<p:pic", "</p:pic>")
-        .into_iter()
-        .map(|(start, end)| shape_rotation(&xml[start..end]))
-        .collect()
-}
-
-/// Authored rotation of every chart frame (`p:graphicFrame` with `c:chart`) in
-/// a slide, in document order.
-pub fn scan_chart_rotations(xml: &str) -> Vec<f64> {
-    block_ranges(xml, "<p:graphicFrame", "</p:graphicFrame>")
-        .into_iter()
-        .map(|(start, end)| &xml[start..end])
-        .filter(|block| block.contains("<c:chart"))
-        .map(shape_rotation)
-        .collect()
-}
-
-/// Authored frames of every picture (`p:pic`) in a slide, in document order.
-pub fn scan_picture_frames(xml: &str) -> Vec<crate::ooxml::GeometryPx> {
-    let mut frames = Vec::new();
-    for (start, end) in block_ranges(xml, "<p:pic", "</p:pic>") {
-        let block = &xml[start..end];
-        let Some(x) = picture_coord(block, "<a:off", "x") else {
-            continue;
-        };
-        let Some(y) = picture_coord(block, "<a:off", "y") else {
-            continue;
-        };
-        let Some(cx) = picture_coord(block, "<a:ext", "cx") else {
-            continue;
-        };
-        let Some(cy) = picture_coord(block, "<a:ext", "cy") else {
-            continue;
-        };
-        frames.push(crate::ooxml::GeometryPx {
-            x: x / crate::ooxml::EMU_PER_PX,
-            y: y / crate::ooxml::EMU_PER_PX,
-            width: extent_px(cx),
-            height: extent_px(cy),
-        });
-    }
-    frames
-}
-
-/// One `a:off`/`a:ext` coordinate of a picture, in raw EMU. Callers convert
-/// offsets to pixels and extents through `extent_px` once, never twice.
-fn picture_coord(block: &str, tag: &str, attr: &str) -> Option<f64> {
-    let start = find_open(block, 0, tag)?;
-    let tag_end = block[start..].find('>')?;
-    let value = attribute_text(&block[start..start + tag_end + 1], attr)?
-        .trim()
-        .parse::<f64>()
-        .ok()?;
-    Some(value)
-}
-
-fn extent_px(emu: f64) -> f64 {
-    let px = emu / crate::ooxml::EMU_PER_PX;
-    if px > 0.0 {
-        px
-    } else {
-        crate::ooxml::MIN_EXTENT_PX
-    }
-}
 
 /// The visible paragraph texts, trimmed, in document order. Empty paragraphs
 /// are formatting artifacts the editor model cannot represent, so they are
@@ -355,28 +296,6 @@ fn scan_paragraph(xml: &str, start: usize, end: usize) -> Paragraph {
     }
 }
 
-/// The first repeated `p:cNvPr/@id` in a slide part, or `None` when every id
-/// is unique. Shape identity is scoped to one slide, so a duplicate makes an
-/// edit target ambiguous.
-pub fn duplicate_shape_id(xml: &str) -> Option<u32> {
-    let document = super::xml::Document::parse(xml).ok()?;
-    let mut seen = std::collections::HashSet::new();
-    for element in &document.elements {
-        if element.local != "cNvPr" {
-            continue;
-        }
-        let Some(id) = super::xml::attr_unprefixed(element, "id")
-            .or_else(|| super::xml::attr_any_local(element, "id"))
-            .and_then(|value| value.trim().parse::<u32>().ok())
-        else {
-            continue;
-        };
-        if !seen.insert(id) {
-            return Some(id);
-        }
-    }
-    None
-}
 
 /// True when `p:grpSp` open/close tags do not nest cleanly, so group
 /// membership cannot be trusted for an edit.

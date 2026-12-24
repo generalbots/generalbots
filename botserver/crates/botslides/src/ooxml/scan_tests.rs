@@ -167,6 +167,51 @@ fn duplicate_shape_ids_are_detected_within_a_slide() {
 }
 
 #[test]
+fn duplicate_persisted_ids_cover_all_drawing_object_kinds() {
+    use super::scan::{shape_identity_issue, ShapeIdentityIssue};
+    let shape = "<p:sp><p:nvSpPr><p:cNvPr id=\"7\" name=\"Shape\"/></p:nvSpPr></p:sp>";
+    let duplicates = [
+        "<p:pic><p:nvPicPr><p:cNvPr id=\"7\" name=\"Picture\"/></p:nvPicPr></p:pic>",
+        "<p:grpSp><p:nvGrpSpPr><p:cNvPr id=\"7\" name=\"Group\"/></p:nvGrpSpPr></p:grpSp>",
+        "<p:graphicFrame><p:nvGraphicFramePr><p:cNvPr id=\"7\" name=\"Chart\"/></p:nvGraphicFramePr><c:chart/></p:graphicFrame>",
+        "<p:cxnSp><p:nvCxnSpPr><p:cNvPr id=\"7\" name=\"Connector\"/></p:nvCxnSpPr></p:cxnSp>",
+    ];
+    for other in duplicates {
+        let xml = format!("<p:sld><p:spTree>{shape}{other}</p:spTree></p:sld>");
+        assert_eq!(
+            shape_identity_issue(&xml),
+            Some(ShapeIdentityIssue::Duplicate(7)),
+            "{other}"
+        );
+    }
+    let unique = format!(
+        "<p:sld><p:spTree>{}{}</p:spTree></p:sld>",
+        shape,
+        duplicates[0].replace("id=\"7\"", "id=\"8\"")
+    );
+    assert_eq!(shape_identity_issue(&unique), None);
+}
+
+#[test]
+fn malformed_and_missing_persisted_ids_are_reported() {
+    use super::scan::{duplicate_shape_id, shape_identity_issue, ShapeIdentityIssue};
+    for bad in ["", "abc", "-1", "4.5", "4294967296", "+4"] {
+        let xml = format!(
+            "<p:sld><p:spTree><p:sp><p:nvSpPr><p:cNvPr id=\"{bad}\" name=\"Bad\"/></p:nvSpPr></p:sp></p:spTree></p:sld>"
+        );
+        let issue = shape_identity_issue(&xml).expect("malformed id must fail closed");
+        assert!(matches!(&issue, ShapeIdentityIssue::Malformed(_)), "{bad}: {issue:?}");
+        assert!(issue.describe().contains("malformed p:cNvPr/@id"), "{bad}");
+        assert_eq!(duplicate_shape_id(&xml), None);
+    }
+    let missing = "<p:sld><p:spTree><p:pic><p:nvPicPr><p:cNvPr name=\"No id\"/></p:nvPicPr></p:pic></p:spTree></p:sld>";
+    assert!(matches!(
+        shape_identity_issue(missing),
+        Some(ShapeIdentityIssue::Malformed(_))
+    ));
+}
+
+#[test]
 fn malformed_group_nesting_is_reported() {
     assert!(!super::scan::group_nesting_unresolved(
         "<p:grpSp><p:sp/></p:grpSp>"
