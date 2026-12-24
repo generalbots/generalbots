@@ -218,6 +218,9 @@
           text: decoded.text
         };
       }, function () {
+        if (cancelled[envelope.opaqueId]) {
+          return response(envelope, { kind: "cancelled" }, sentFocus, text, revision);
+        }
         return rejected(envelope, "worker-unavailable", sentFocus);
       });
     }
@@ -269,6 +272,9 @@
       cancel: function (opaqueId) {
         var id = opaqueIdHex(opaqueId);
         cancelled[id] = true;
+        if (transport && typeof transport.cancel === "function") {
+          try { transport.cancel(id); } catch (_) {}
+        }
         return id;
       },
       snapshot: function () {
