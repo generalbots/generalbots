@@ -129,7 +129,7 @@ fn workbook(source_path: &str) -> Spreadsheet {
     sheet
 }
 
-fn state(
+fn state_with_status(
     drive: &Arc<MemDrive>,
     status: SaveBackState,
     seed_path: &str,
@@ -163,7 +163,7 @@ fn expect_err(result: HandlerReply) -> (StatusCode, serde_json::Value) {
 #[tokio::test(flavor = "current_thread")]
 async fn anonymous_request_is_unauthorized_and_writes_nothing() {
     let drive = Arc::new(MemDrive::default());
-    let state = state(&drive, denied(SIBLING), SOURCE);
+    let state = state_with_status(&drive, denied(SIBLING), SOURCE);
     let error = handle_save_copy(State(state), None, Json(req(Some(SIBLING)))).await;
     let (status, body) = expect_err(error);
     assert_eq!(status, StatusCode::UNAUTHORIZED);
@@ -174,7 +174,7 @@ async fn anonymous_request_is_unauthorized_and_writes_nothing() {
 #[tokio::test(flavor = "current_thread")]
 async fn denied_source_writes_the_verified_candidate_to_the_exact_sibling() {
     let drive = Arc::new(MemDrive::default());
-    let state = state(&drive, denied(SIBLING), SOURCE);
+    let state = state_with_status(&drive, denied(SIBLING), SOURCE);
     let before = drive.get(WORKBOOK).expect("workbook seeded");
     let reply = handle_save_copy(
         State(state),
@@ -204,7 +204,7 @@ async fn denied_source_writes_the_verified_candidate_to_the_exact_sibling() {
 #[tokio::test(flavor = "current_thread")]
 async fn destination_omitted_still_uses_the_canonical_sibling() {
     let drive = Arc::new(MemDrive::default());
-    let state = state(&drive, denied(SIBLING), SOURCE);
+    let state = state_with_status(&drive, denied(SIBLING), SOURCE);
     let reply = handle_save_copy(State(state), Some(Extension(alice())), Json(req(None)))
         .await
         .expect("save copy succeeds with computed destination");
@@ -216,7 +216,7 @@ async fn destination_omitted_still_uses_the_canonical_sibling() {
 async fn existing_destination_is_refused_without_overwriting() {
     let drive = Arc::new(MemDrive::default());
     drive.seed(SIBLING, b"existing copy");
-    let state = state(&drive, denied(SIBLING), SOURCE);
+    let state = state_with_status(&drive, denied(SIBLING), SOURCE);
     let error = handle_save_copy(
         State(state),
         Some(Extension(alice())),
@@ -234,7 +234,7 @@ async fn existing_destination_is_refused_without_overwriting() {
 #[tokio::test(flavor = "current_thread")]
 async fn mismatched_or_unsafe_destination_is_refused() {
     let drive = Arc::new(MemDrive::default());
-    let state = state(&drive, denied(SIBLING), SOURCE);
+    let state = state_with_status(&drive, denied(SIBLING), SOURCE);
     let error = handle_save_copy(
         State(state),
         Some(Extension(alice())),
@@ -250,7 +250,7 @@ async fn mismatched_or_unsafe_destination_is_refused() {
     let unsafe_source = "users/u-alice/drive/../budget.xlsx";
     let unsafe_target = "users/u-alice/drive/../budget.gbsheet.xlsx";
     let drive = Arc::new(MemDrive::default());
-    let state = state(&drive, denied(unsafe_target), unsafe_source);
+    let state = state_with_status(&drive, denied(unsafe_target), unsafe_source);
     let error = handle_save_copy(State(state), Some(Extension(alice())), Json(req(None))).await;
     let (status, body) = expect_err(error);
     assert_eq!(status, StatusCode::UNPROCESSABLE_ENTITY);
@@ -263,7 +263,7 @@ async fn foreign_owner_path_is_forbidden() {
     let drive = Arc::new(MemDrive::default());
     let foreign_source = "users/u-bob/drive/budget.xlsx";
     let foreign_sibling = "users/u-bob/drive/budget.gbsheet.xlsx";
-    let state = state(&drive, denied(foreign_sibling), foreign_source);
+    let state = state_with_status(&drive, denied(foreign_sibling), foreign_source);
     let error = handle_save_copy(
         State(state),
         Some(Extension(alice())),
@@ -279,7 +279,7 @@ async fn foreign_owner_path_is_forbidden() {
 #[tokio::test(flavor = "current_thread")]
 async fn non_denied_write_back_state_cannot_use_the_copy_endpoint() {
     let drive = Arc::new(MemDrive::default());
-    let state = state(&drive, SaveBackState::ok(1, SIBLING, false), SOURCE);
+    let state = state_with_status(&drive, SaveBackState::ok(1, SIBLING, false), SOURCE);
     let error = handle_save_copy(
         State(state),
         Some(Extension(alice())),

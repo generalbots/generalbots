@@ -27,6 +27,7 @@ use super::xlsx_shared_strings::{
 use super::xlsx_zip_preserve::{read_entries, write_package};
 
 /// Bytes of the patched package plus what the patch did with the model.
+#[derive(Debug)]
 pub struct MergeOutcome {
     pub bytes: Vec<u8>,
     pub report: PassthroughReport,
@@ -234,9 +235,43 @@ fn patch_package(
         super::xlsx_pivot_refresh::reconcile_pivot_caches(&entries, sheet, &changed_cells)?;
     }
 
+    if let Some(reason) = external_link_refusal(&entries, sheet, &changed_cells, &resolution) {
+        return Err(reason);
+    }
+
     // 5. Apply workbook-level changes: rename/add/delete sheets, rewiring
     //    workbook.xml, relationships and content-types.
     Ok((entries, report, resolution))
+}
+
+/// Fail closed when a changed workbook carries externalLinks that cannot be
+/// traced or refreshed offline.
+fn external_link_refusal(
+    entries: &[(String, Vec<u8>)],
+    sheet: &Spreadsheet,
+    changed: &std::collections::HashSet<(String, u32, u32)>,
+    resolution: &super::xlsx_workbook::WorkbookResolution,
+) -> Option<String> {
+    let has_changes = !changed.is_empty()
+        || !resolution.deleted_targets.is_empty()
+        || !resolution.renames().is_empty()
+        || resolution.bindings.iter().any(|binding| binding.is_new);
+    if !has_changes {
+        return None;
+    }
+    if let Some(part) = super::xlsx_external_links::preserved_external_link_marker(entries) {
+        return Some(format!(
+            "workbook externalLinks ({part}) cannot be traced or refreshed offline; refusing to preserve a possibly stale external cache"
+        ));
+    }
+    let links = sheet.external_links.as_ref()?;
+    if links.is_empty() {
+        return None;
+    }
+    Some(format!(
+        "workbook externalLinks ({} model links) cannot be traced or refreshed offline; refusing to preserve a possibly stale external cache",
+        links.len()
+    ))
 }
 
 /// A minimal, namespace-correct worksheet part for a freshly added sheet.

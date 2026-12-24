@@ -26,6 +26,13 @@ pub(super) enum Desired {
 }
 
 impl Desired {
+    pub(super) fn number(&self) -> Option<f64> {
+        match self {
+            Self::Number(number) => Some(*number),
+            _ => None,
+        }
+    }
+
     fn type_attr(&self, shared: &SharedStrings) -> Option<&'static str> {
         match self {
             Self::Number(_) | Self::Formula(_) | Self::Empty => None,
