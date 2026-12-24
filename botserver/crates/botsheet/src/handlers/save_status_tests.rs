@@ -111,6 +111,27 @@ impl SaveBackWriter for StubWriter {
     }
 }
 
+struct OwnerRecordingWriter {
+    state: SaveBackState,
+    seen: Mutex<Vec<String>>,
+}
+
+#[async_trait::async_trait]
+impl SaveBackWriter for OwnerRecordingWriter {
+    async fn write_back(&self, _sheet: &Spreadsheet) -> SheetSaveOutcome {
+        SheetSaveOutcome::default()
+    }
+
+    async fn status(&self, owner_id: &str, sheet_id: &str) -> SaveBackState {
+        lock(&self.seen).push(format!("{owner_id}/{sheet_id}"));
+        if owner_id == OWNER {
+            self.state.clone()
+        } else {
+            SaveBackState::NoTarget
+        }
+    }
+}
+
 fn state_with(
     drive: Option<Arc<TestDrive>>,
     hook: Option<Arc<dyn SaveBackWriter>>,
@@ -337,4 +358,46 @@ async fn status_requires_auth_and_keeps_write_back_payload_with_calculation() {
     assert_eq!(reply["calculation"]["state"], "cached_unverified");
     assert_eq!(reply["calculation"]["verified_fresh"], false);
     assert_eq!(reply["calculation"]["formula_cells"], 1);
+}
+
+#[tokio::test(flavor = "current_thread")]
+async fn status_queries_the_workbook_owner_for_a_shared_edit() {
+    let drive = Arc::new(TestDrive::default());
+    let mut sheet = workbook(
+        OWNER,
+        vec![
+            ("0,0", literal_cell("1")),
+            (
+                "0,1",
+                formula_cell("=A1+1", Some("2"), Some(CellValue::Number(2.0))),
+            ),
+        ],
+    );
+    sheet.acl.insert("u-bob".to_string(), "edit".to_string());
+    drive.seed("users/u-bob/sheets/s1.json", &sheet);
+    let write_back = SaveBackState::PendingRetry {
+        code: SaveBackCode::StorageFailed,
+        attempts: 1,
+        next_retry_in_ms: 500,
+        path: "users/u-alice/drive/budget.xlsx".to_string(),
+    };
+    let writer = Arc::new(OwnerRecordingWriter {
+        state: write_back,
+        seen: Mutex::new(Vec::new()),
+    });
+    let hook: Arc<dyn SaveBackWriter> = writer.clone();
+    let reply = status(state_with(Some(drive.clone()), Some(hook)), Some(bob()), ID)
+        .await
+        .expect("shared status succeeds")
+        .0;
+    assert_eq!(*lock(&writer.seen), vec!["u-alice/s1".to_string()]);
+    assert_eq!(reply["write_back"]["state"], "pending_retry");
+    assert_eq!(reply["source_update"]["state"], "pending_retry");
+    assert_eq!(
+        reply["source_update"]["destination"],
+        "users/u-alice/drive/budget.xlsx"
+    );
+    assert_eq!(reply["calculation"]["state"], "cached_unverified");
+    assert_eq!(reply["calculation"]["verified_fresh"], false);
+    assert_eq!(drive.writes(), 0, "status must not mutate the workbook");
 }
