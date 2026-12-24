@@ -26,14 +26,19 @@ async fn cached_resource_decision_tracks_group_membership() {
         .check_resource_access(&user, "document", "doc-1", "read")
         .await;
     assert!(allowed.is_allowed(), "new member must be allowed immediately: {}", allowed.reason);
+    // Cache keys include the full principal (org, bot, auth state and roles),
+    // not just the user id, so a role change cannot reuse another grant.
+    let key_prefix = format!("resource:{user_id}:");
+    let cache = manager.permission_cache.read().await;
     assert!(
-        manager
-            .permission_cache
-            .read()
-            .await
-            .contains_key(&format!("resource:document:doc-1:read:{user_id}")),
+        cache.iter().any(|(key, entry)| {
+            key.starts_with(key_prefix.as_str())
+                && key.ends_with(":document:doc-1:read")
+                && entry.value.is_allowed()
+        }),
         "the allow must have been cached"
     );
+    drop(cache);
 
     manager.remove_user_from_group(user_id, "editors").await;
     let denied = manager
@@ -70,14 +75,19 @@ async fn global_invalidation_expires_cached_route_allow() {
         .await;
     assert!(allowed.is_allowed(), "admin must be allowed: {}", allowed.reason);
     assert!(!allowed.cache_hit);
+    // Cache keys include the full principal (org, bot, auth state and roles),
+    // not just the user id, so a role change cannot reuse another grant.
+    let key_prefix = format!("route:{user_id}:");
+    let cache = manager.permission_cache.read().await;
     assert!(
-        manager
-            .permission_cache
-            .read()
-            .await
-            .contains_key(&format!("route:/api/admin/groups:GET:{user_id}")),
+        cache.iter().any(|(key, entry)| {
+            key.starts_with(key_prefix.as_str())
+                && key.ends_with(":/api/admin/groups:GET")
+                && entry.value.is_allowed()
+        }),
         "the route allow must have been cached"
     );
+    drop(cache);
 
     invalidate_rbac_cache();
 
