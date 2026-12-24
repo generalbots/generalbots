@@ -1,0 +1,158 @@
+use super::pdf_pages_preview_output;
+use crate::pdf::model::{Line, Page, PlacedImage, Rule, Segment, Tag};
+use botooxml::compare::{
+    AppKind, ComparisonFailure, ComparisonVerdict, RenderTolerance, UnverifiedReason,
+    ViewportSize,
+};
+use botooxml::compare_office::{compare_office_preview, office_baseline, OfficePreviewMetadata};
+
+fn tolerance() -> RenderTolerance {
+    RenderTolerance {
+        geometry_delta_css_px: 0.5,
+        allowed_antialias_delta: 0,
+        max_changed_region_fraction: 0.0,
+    }
+}
+
+fn metadata() -> OfficePreviewMetadata {
+    OfficePreviewMetadata::rust_office(
+        AppKind::Docs,
+        "docs-pdf-preview",
+        ViewportSize {
+            width_css_px: 1280.0,
+            height_css_px: 720.0,
+        },
+        vec!["Helvetica".to_string()],
+        "en-US",
+        "UTC",
+    )
+    .with_tolerance(tolerance())
+}
+
+fn sample_page() -> Page {
+    let mut page = Page::default();
+    page.lines.push(Line {
+        x: 56.0,
+        y: 760.0,
+        size: 12.0,
+        segments: vec![Segment {
+            text: "Hello".to_string(),
+            bold: false,
+            italic: false,
+            mono: false,
+        }],
+        width: 30.0,
+        link: None,
+        tag: Some(Tag::P),
+        block: 0,
+    });
+    page.images.push(PlacedImage {
+        x: 56.0,
+        y: 620.0,
+        width: 72.0,
+        height: 36.0,
+        alt: "Logo".to_string(),
+        jpeg: None,
+        block: 1,
+    });
+    page.rules.push(Rule {
+        x: 56.0,
+        y: 610.0,
+        width: 100.0,
+        height: 1.0,
+        stroke: 0.5,
+    });
+    page.page_no = 1;
+    page.page_count = 1;
+    page
+}
+
+#[test]
+fn actual_pdf_pages_feed_the_compare_oracle_deterministically() {
+    let pages = vec![sample_page()];
+    let first = pdf_pages_preview_output(&pages, 7).expect("valid page projection");
+    let second = pdf_pages_preview_output(&pages, 7).expect("valid page projection");
+    assert_eq!(first, second);
+    assert!(first
+        .semantic
+        .windows(2)
+        .all(|pair| pair[0].uid < pair[1].uid));
+    assert!(first
+        .semantic
+        .iter()
+        .any(|node| node.uid.starts_with("docs:page:")));
+    assert!(first
+        .semantic
+        .iter()
+        .any(|node| node.uid.starts_with("docs:text:") && node.text == "Hello"));
+    assert!(first
+        .semantic
+        .iter()
+        .any(|node| node.uid.starts_with("docs:path:")));
+    assert!(first
+        .semantic
+        .iter()
+        .any(|node| node.uid.starts_with("docs:image:") && node.text == "Logo"));
+    let baseline = office_baseline(
+        AppKind::Docs,
+        "docs-pdf-baseline",
+        metadata().environment.clone(),
+        first.clone(),
+    );
+    let report = compare_office_preview(&metadata(), first, Some(&baseline));
+    assert_eq!(report.verdict, ComparisonVerdict::Passed);
+    assert_eq!(report.compared_nodes, baseline.semantic.len());
+    assert_eq!(report.geometry_deltas.len(), baseline.semantic.len());
+    assert!(report.semantic_first);
+    assert!(report.failures.is_empty());
+}
+
+#[test]
+fn damaged_pdf_layout_reports_geometry_and_effect_deltas() {
+    let baseline = office_baseline(
+        AppKind::Docs,
+        "docs-pdf-baseline",
+        metadata().environment.clone(),
+        pdf_pages_preview_output(&[sample_page()], 7).expect("valid page projection"),
+    );
+    let mut damaged_page = sample_page();
+    if let Some(line) = damaged_page.lines.first_mut() {
+        line.x += 4.0;
+    }
+    if let Some(rule) = damaged_page.rules.first_mut() {
+        rule.stroke = 2.0;
+    }
+    let report = compare_office_preview(
+        &metadata(),
+        pdf_pages_preview_output(&[damaged_page], 7).expect("valid damaged page projection"),
+        Some(&baseline),
+    );
+    assert_eq!(report.verdict, ComparisonVerdict::Failed);
+    assert!(!report.image_compared);
+    assert!(report
+        .failures
+        .iter()
+        .any(|failure| matches!(failure, ComparisonFailure::GeometryDelta { .. })));
+    assert!(report
+        .failures
+        .iter()
+        .any(|failure| matches!(failure, ComparisonFailure::EffectChanged { .. })));
+    assert!(report
+        .effects
+        .iter()
+        .any(|delta| delta.uid.starts_with("docs:path:")));
+    assert!(report
+        .geometry_deltas
+        .iter()
+        .any(|delta| delta.uid.starts_with("docs:text:") && delta.dx_css_px > 5.0));
+}
+
+#[test]
+fn absent_native_or_browser_baseline_stays_unverified() {
+    let output = pdf_pages_preview_output(&[sample_page()], 7).expect("valid page projection");
+    let report = compare_office_preview(&metadata(), output, None);
+    assert_eq!(report.verdict, ComparisonVerdict::Unverified);
+    assert_eq!(report.unverified, Some(UnverifiedReason::MissingBaseline));
+    assert!(report.failures.is_empty());
+    assert!(!report.image_compared);
+}

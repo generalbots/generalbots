@@ -15,6 +15,7 @@
 
 pub mod bridge;
 pub mod compare;
+pub mod compare_office;
 pub mod display_list;
 pub mod edit;
 pub mod error;

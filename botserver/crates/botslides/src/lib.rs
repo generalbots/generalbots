@@ -10,6 +10,7 @@ pub mod ooxml;
 pub mod pptx;
 pub mod routes;
 pub mod slide_scene_adapter;
+pub mod slide_scene_compare;
 pub mod storage;
 pub mod types;
 pub mod ui;

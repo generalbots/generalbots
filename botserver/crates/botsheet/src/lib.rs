@@ -18,5 +18,6 @@ pub mod storage;
 pub mod tenant_access;
 pub mod ui_fragments;
 pub mod viewport_adapter;
+pub mod viewport_compare;
 
 mod re_cache;
