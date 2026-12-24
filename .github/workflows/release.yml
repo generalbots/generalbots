@@ -1901,15 +1901,15 @@ jobs:
             exit 1
           fi
           chmod +x scripts/build_iso.sh
-          # The pinned tag can predate the raised --max-mb default in main, so
-          # pass GitHub's 2 GiB cap (minus headroom) explicitly: the offline
-          # installer tarball makes this carrier ~2022 MiB.
+          # The unpinned raw carrier can exceed GitHub's single-asset 2 GiB
+          # cap because it carries the unpacked tree; verify it whole, then
+          # split it into <2 GiB parts for publication below.
           scripts/build_iso.sh \
             --payload "$PAYLOAD" \
             --out dist/generalbots-payload.iso \
             --version "$VERSION" \
             --label "GENERALBOTS_PAYLOAD_${VERSION}" \
-            --max-mb 2040
+            --max-mb 4096
 
       - name: Smoke-test the carrier (payload + El Torito)
         # Lists the image through xorriso: the payload must be there, the
@@ -1921,18 +1921,29 @@ jobs:
             --expect SHA256SUMS-linux \
             --expect README.txt
 
-      - name: Record carrier checksums
+      - name: Split the payload carrier below GitHub's 2 GiB asset cap
         run: |
           set -euo pipefail
-          test -s dist/generalbots-payload.iso
-          (cd dist && sha256sum generalbots-payload.iso > SHA256SUMS-payload && cat SHA256SUMS-payload)
+          cd dist
+          test -s generalbots-payload.iso
+          sha256sum generalbots-payload.iso > generalbots-payload.iso.sha256
+          RAW_BYTES=$(stat -c %s generalbots-payload.iso)
+          # Keep every published part well under the 2 GiB per-asset cap.
+          split -b 1500M -d --additional-suffix=.part generalbots-payload.iso generalbots-payload.iso.
+          rm -f generalbots-payload.iso
+          sha256sum generalbots-payload.iso.*.part > SHA256SUMS-payload
+          sha256sum -c SHA256SUMS-payload
+          PART_COUNT=$(find . -maxdepth 1 -type f -name 'generalbots-payload.iso.*.part' | wc -l)
+          echo "payload carrier: ${RAW_BYTES} raw bytes across ${PART_COUNT} parts"
+          ls -lh generalbots-payload.iso.*.part generalbots-payload.iso.sha256 SHA256SUMS-payload
 
       - name: Upload the payload carrier
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: generalbots-payload-image
           path: |
-            dist/generalbots-payload.iso
+            dist/generalbots-payload.iso.*.part
+            dist/generalbots-payload.iso.sha256
             dist/SHA256SUMS-payload
           if-no-files-found: error
           retention-days: 7
@@ -2200,11 +2211,14 @@ jobs:
           fi
           (cd dist && sha256sum -c SHA256SUMS-os)
           grep -q '  generalbots-os\.iso\.zst\..*\.part$' dist/SHA256SUMS-os
-          # Payload data medium — explicitly NOT an operating system
-          require generalbots-payload.iso
+          # Payload data medium — explicitly NOT an operating system (split for the 2 GiB cap)
+          require generalbots-payload.iso.sha256
           require SHA256SUMS-payload
+          if ! compgen -G "dist/generalbots-payload.iso.*.part" >/dev/null; then
+            missing+=("generalbots-payload.iso.*.part")
+          fi
           (cd dist && sha256sum -c SHA256SUMS-payload)
-          grep -q '  generalbots-payload\.iso$' dist/SHA256SUMS-payload
+          grep -q '  generalbots-payload\.iso\..*\.part$' dist/SHA256SUMS-payload
           # Metadata
           require MANIFEST.json
           require SHA256SUMS
@@ -2223,7 +2237,7 @@ jobs:
           required = [
               "generalbots-os.iso.zst.sha256",
               "SHA256SUMS-os",
-              "generalbots-payload.iso",
+              "generalbots-payload.iso.sha256",
               "SHA256SUMS-payload",
               "generalbots-x64.msi",
               "generalbots-x64-setup.exe",
@@ -2231,6 +2245,8 @@ jobs:
           absent = [name for name in required if name not in assets]
           if absent:
               sys.exit(f"MANIFEST.json does not cover {absent}")
+          if not any(name.startswith("generalbots-payload.iso.") and name.endswith(".part") for name in assets):
+              sys.exit("MANIFEST.json carries no payload carrier parts")
           if not any("-macos-" in name for name in assets):
               sys.exit("MANIFEST.json carries no macOS asset")
           print(f"manifest covers {len(assets)} assets")
@@ -2377,10 +2393,12 @@ jobs:
               display manager, no login shell); the QEMU boot smoke and the
               in-image shell assertions are required before it is published.
               This is the only bootable OS image in the release.
-            - Payload carrier: `generalbots-payload.iso` +
-              `SHA256SUMS-payload` — a GRUB data medium carrying the Linux
-              tarball under `/general-bots/` for machines without network
-              access. It is NOT a bootable operating system.
+            - Payload carrier: `generalbots-payload.iso.NN.part` (reassemble
+              with `cat generalbots-payload.iso.*.part > generalbots-payload.iso`),
+              plus `generalbots-payload.iso.sha256` and `SHA256SUMS-payload` — a
+              GRUB data medium carrying the Linux tarball under `/general-bots/`
+              for machines without network access. It is NOT a bootable
+              operating system.
 
             `MANIFEST.json` lists every asset with its SHA-256 and size;
             `SHA256SUMS` verifies the whole release in one command. The
