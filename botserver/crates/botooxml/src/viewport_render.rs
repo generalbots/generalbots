@@ -24,11 +24,12 @@ pub struct EditHit {
     pub frozen_col: bool,
     pub merged_anchor: Option<CellCoord>,
     pub writable: bool,
+    pub bounds_css_px: Rect,
 }
 
 impl EditHit {
     pub fn hit_bounds(&self) -> Rect {
-        Rect::new(0.0, 0.0, 0.0, 0.0)
+        self.bounds_css_px
     }
 }
 
@@ -61,6 +62,12 @@ impl ViewportRender {
             frozen_col: col_band.frozen,
             merged_anchor: anchor,
             writable: anchor.is_none(),
+            bounds_css_px: Rect::new(
+                col_band.left_css_px,
+                row_band.top_css_px,
+                col_band.width_css_px,
+                row_band.height_css_px,
+            ),
         })
     }
 

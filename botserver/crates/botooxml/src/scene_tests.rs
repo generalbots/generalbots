@@ -249,6 +249,99 @@ fn static_frame_never_counts_as_validated_animation_playback() {
 }
 
 #[test]
+fn placeholder_master_layout_slide_precedence_keeps_crop_fill_and_style_overrides() {
+    let mut master = master_fixture();
+    let mut master_picture =
+        ShapeRecord::new(30, "Master Picture", Rect::new(10.0, 10.0, 100.0, 80.0));
+    master_picture.placeholder = Some(PlaceholderRef {
+        kind: "picture".to_string(),
+        idx: Some(0),
+    });
+    master_picture.rotation_deg = 10.0;
+    master_picture.fill = Some(Color { r: 1, g: 2, b: 3, a: 255 });
+    master_picture.crop = Some(ImageCrop {
+        left: 0.1,
+        top: 0.1,
+        right: 0.1,
+        bottom: 0.1,
+    });
+    master_picture.text_box = Some(text_box(
+        "Master Picture",
+        TextFormat {
+            font_family: Some("Aptos Display".to_string()),
+            font_size_css_px: Some(18.0),
+            ..TextFormat::default()
+        },
+    ));
+    master.shapes.push(master_picture);
+
+    let mut layout = layout_fixture();
+    let mut layout_picture =
+        ShapeRecord::new(30, "Layout Picture", Rect::new(20.0, 20.0, 120.0, 90.0));
+    layout_picture.placeholder = Some(PlaceholderRef {
+        kind: "PICTURE".to_string(),
+        idx: Some(0),
+    });
+    layout_picture.fill = Some(Color { r: 4, g: 5, b: 6, a: 255 });
+    layout_picture.crop = Some(ImageCrop {
+        left: 0.25,
+        top: 0.05,
+        right: 0.25,
+        bottom: 0.05,
+    });
+    layout_picture.text_box = Some(text_box(
+        "Layout Picture",
+        TextFormat {
+            font_size_css_px: Some(20.0),
+            ..TextFormat::default()
+        },
+    ));
+    layout.shapes.push(layout_picture);
+
+    let mut slide = slide_fixture();
+    let mut slide_picture =
+        ShapeRecord::new(30, "Slide Picture", Rect::new(30.0, 40.0, 140.0, 100.0));
+    slide_picture.placeholder = Some(PlaceholderRef {
+        kind: "picture".to_string(),
+        idx: Some(0),
+    });
+    slide_picture.rotation_deg = 15.0;
+    slide_picture.text_box = Some(text_box(
+        "Slide Picture",
+        TextFormat {
+            font_size_css_px: Some(22.0),
+            ..TextFormat::default()
+        },
+    ));
+    slide.shapes.push(slide_picture);
+
+    let scene = match compose_slide(1280.0, 720.0, &master, &layout, &slide, 4.0) {
+        Ok(scene) => scene,
+        Err(error) => panic!("scene composition failed: {error}"),
+    };
+    let picture = scene.shape(30).expect("overlaid placeholder keeps master UID");
+    assert_eq!(picture.origin, ShapeOrigin::Slide);
+    assert_eq!(picture.authored_bounds_css_px, Rect::new(30.0, 40.0, 140.0, 100.0));
+    assert_eq!(picture.rotation_deg, 15.0);
+    assert_eq!(picture.fill, Some(Color { r: 4, g: 5, b: 6, a: 255 }));
+    assert_eq!(
+        picture.crop,
+        Some(ImageCrop {
+            left: 0.25,
+            top: 0.05,
+            right: 0.25,
+            bottom: 0.05,
+        }),
+        "slide override without crop inherits the layout crop"
+    );
+    let text = picture.text_box.as_ref().expect("picture text box");
+    assert_eq!(text.paragraphs, vec!["Slide Picture".to_string()]);
+    assert_eq!(text.format.font_size_css_px, Some(22.0));
+    assert_eq!(text.format.font_family.as_deref(), Some("Aptos Display"));
+    assert_eq!(scene.shapes.iter().filter(|shape| shape.uid == 30).count(), 1);
+}
+
+#[test]
 fn invalid_slide_size_and_duplicate_uid_are_refused() {
     let result = compose_slide(
         0.0,

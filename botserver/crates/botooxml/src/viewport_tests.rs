@@ -1,5 +1,5 @@
 use super::*;
-use crate::display_list::Point;
+use crate::display_list::{Point, Rect};
 
 fn default_model() -> WorksheetViewportModel {
     match WorksheetViewportModel::new("Helvetica", 11.0, 1000, 100) {
@@ -283,4 +283,67 @@ fn request_limits_and_invalid_zoom_are_refused() {
     assert_eq!(request.validate(), Err(ViewportError::InvalidZoom));
     let request = ViewportRequest::new(f64::NAN, 300.0, 0.0, 0.0, 1.0);
     assert_eq!(request.validate(), Err(ViewportError::NonFinite("viewport width")));
+}
+
+#[test]
+fn custom_row_height_and_column_width_follow_zoom_scroll_and_edit_hits() {
+    let mut model = default_model();
+    let row_default = model.row_axis.default_size_css_px;
+    let col_default = model.col_axis.default_size_css_px;
+    assert!(model.set_row_height(1, 30.0).is_ok());
+    assert!(model.set_col_width(1, 100.0).is_ok());
+    let coord = CellCoord { row: 1, col: 1 };
+    assert!(model.set_cell(coord, SourceCell::value("custom")).is_ok());
+    let zoom = 2.0;
+    let scroll_y = 10.0;
+    let scroll_x = 5.0;
+    let request = ViewportRequest::new(500.0, 400.0, scroll_x, scroll_y, zoom);
+    let render = render_viewport(&model, &request);
+    assert!(render.is_ok());
+    if let Ok(render) = render {
+        let row = render.rows.iter().find(|band| band.row == 1);
+        let col = render.cols.iter().find(|band| band.col == 1);
+        assert!(row.is_some() && col.is_some());
+        if let (Some(row), Some(col)) = (row, col) {
+            let expected_top = row_default * zoom - scroll_y;
+            let expected_left = col_default * zoom - scroll_x;
+            assert!((row.top_css_px - expected_top).abs() < 1.0e-9);
+            assert!((row.height_css_px - 60.0).abs() < 1.0e-9);
+            assert!((col.left_css_px - expected_left).abs() < 1.0e-9);
+            assert!((col.width_css_px - 200.0).abs() < 1.0e-9);
+            let cell = render.cell_at(1, 1);
+            assert!(cell.is_some());
+            if let Some(cell) = cell {
+                assert_eq!(cell.bounds_css_px.x_css_px, col.left_css_px);
+                assert_eq!(cell.bounds_css_px.y_css_px, row.top_css_px);
+                assert_eq!(cell.bounds_css_px.width_css_px, col.width_css_px);
+                assert_eq!(cell.bounds_css_px.height_css_px, row.height_css_px);
+            }
+            let hit = render.hit_test(
+                &model,
+                Point {
+                    x_css_px: col.left_css_px + col.width_css_px / 2.0,
+                    y_css_px: row.top_css_px + row.height_css_px / 2.0,
+                },
+            );
+            assert_eq!(hit.as_ref().map(|hit| (hit.coord, hit.writable)), Ok((coord, true)));
+            assert_eq!(
+                hit.as_ref().map(EditHit::hit_bounds),
+                Ok(Rect::new(
+                    col.left_css_px,
+                    row.top_css_px,
+                    col.width_css_px,
+                    row.height_css_px,
+                ))
+            );
+        }
+    }
+    assert_eq!(
+        model.set_row_height(3, f64::NAN),
+        Err(ViewportError::NonFinite("row height"))
+    );
+    assert_eq!(
+        model.set_col_width(3, 0.0),
+        Err(ViewportError::InvalidDimensions("column width"))
+    );
 }
