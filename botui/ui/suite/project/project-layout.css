@@ -286,3 +286,17 @@
     }
 }
 
+/* #4717 — additive Gantt geometry bands and drag-preview refusal status. */
+.gantt-band {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    pointer-events: none;
+    z-index: 0;
+}
+.gantt-band.nonworking { background: rgba(127, 127, 127, 0.10); }
+.gantt-band.holiday { background: rgba(220, 38, 38, 0.10); }
+.gantt-row[data-gantt-uid] { z-index: 1; }
+.project-gantt-preview-status { padding: 0 1rem; min-height: 0; }
+.project-gantt-preview-status:empty { display: none; }
+.project-gantt-preview-status[data-tone="error"] { color: var(--id-danger); }

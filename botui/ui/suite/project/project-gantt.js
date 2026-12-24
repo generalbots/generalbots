@@ -454,6 +454,15 @@ function renderGantt(tasks, zoom) {
   var visibleIds = {};
   visibleSource.forEach(function (task) { visibleIds[String(task.id)] = true; });
   tasks = displayTasks.filter(function (task) { return visibleIds[String(task.id)]; });
+  // #4717 — consume additive validated TimelineView.gantt_geometry when available.
+  if (window.ProjectGanttGeometryRender && window.ProjectGanttGeometryRender.consume(allTasks, zoom, {
+    visibleTaskIds: visibleIds,
+    schedule: schedule,
+    chartScroll: chartScroll,
+    tableScroll: tableScroll
+  })) return;
+  bodyEl.setAttribute("data-gantt-source", "legacy");
+  headerEl.setAttribute("data-gantt-source", "legacy");
   var pxPerDay = GANTT_PX_PER_DAY[zoom] || GANTT_PX_PER_DAY.week;
   var range = ganttDateRange(displayTasks);
   var totalWidth = range.days * pxPerDay;
@@ -537,3 +546,5 @@ window.ganttLinkType = ganttLinkType;
 window.ganttEndpointX = ganttEndpointX;
 window.ganttSchedule = ganttSchedule;
 window.ganttCriticalMap = ganttCriticalMap;
+window.ganttRenderHeader = ganttRenderHeader;
+window.syncGanttScroll = syncGanttScroll;

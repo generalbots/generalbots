@@ -315,6 +315,7 @@ async function loadProjectData(projectId, options) {
     currentProjectAnalysis = null;
     resourceById = {};
     taskNameCache = {};
+    if (window.ProjectGanttGeometryRender) window.ProjectGanttGeometryRender.clear();
     const appRoot = document.querySelector('.project-app');
     if (appRoot) appRoot.classList.add('has-project');
     setProjectActionsEnabled(false);
@@ -408,6 +409,19 @@ async function loadProjectData(projectId, options) {
             console.warn('Failed to load project analysis:', analysisError);
         }
 
+        // #4717 — additive validated Gantt geometry is an optional read. A failed
+        // or malformed response keeps the legacy Gantt renderer as the fallback.
+        let timelineView = null;
+        try {
+            if (window.ProjectGanttGeometryRender && typeof window.ProjectGanttGeometryRender.fetchTimeline === 'function') {
+                timelineView = await window.ProjectGanttGeometryRender.fetchTimeline(projectId);
+                if (generation !== projectLoadGeneration) return;
+            }
+        } catch (timelineError) {
+            if (generation !== projectLoadGeneration) return;
+            console.warn('Failed to load project timeline geometry:', timelineError);
+        }
+
         // Commit the staged project and rows only after every required read
         // completed, then paint every view.
         currentProjectData = stagedProject;
@@ -418,6 +432,9 @@ async function loadProjectData(projectId, options) {
 
         tasks.forEach((t) => { taskNameCache[t.id] = t.name || t.title || t.id; });
         currentTasks = tasks;
+        if (window.ProjectGanttGeometryRender) {
+            window.ProjectGanttGeometryRender.applyTimeline(projectId, timelineView, tasks);
+        }
         setProjectActionsEnabled(true);
 
         renderProjectHeader(currentProjectData, tasks);
