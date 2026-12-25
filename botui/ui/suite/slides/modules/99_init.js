@@ -1382,7 +1382,7 @@ function bindSlidesCommands() {
     if (event.preventDefault) event.preventDefault();
     if (event.stopImmediatePropagation) event.stopImmediatePropagation();
     else if (event.stopPropagation) event.stopPropagation();
-    window.GBSlidesPresent();
+    window.GBSlidesPresent({ returnFocus: button, invoker: button });
   }, true);
   document.addEventListener('keydown', function (event) {
     var target = event.target;
@@ -1402,7 +1402,13 @@ function bindSlidesCommands() {
       if (!isSlidesScopeTarget(target)) return;
       if (event.preventDefault) event.preventDefault();
       if (event.stopPropagation) event.stopPropagation();
-      window.GBSlidesPresent({ from: event.shiftKey ? 'current' : 'beginning' });
+      var invoker = document.activeElement && document.activeElement !== document.body
+        ? document.activeElement : target;
+      window.GBSlidesPresent({
+        from: event.shiftKey ? 'current' : 'beginning',
+        returnFocus: invoker,
+        invoker: invoker
+      });
     }
   });
 }

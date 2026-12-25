@@ -216,11 +216,14 @@ window.GBSlidesStartPresent = function (options) {
   // current scene. Audience Present stays free of notes/timers/chrome; the
   // presenter view keeps its dock. Never fall back to a fullscreen editor.
   if (delivery && delivery.presenter && typeof delivery.presenter.start === "function") {
-    if (delivery.presenter.start({
+    var startOptions = {
       from: from,
       presenter: options.presenter === true,
       fullscreen: options.fullscreen !== false
-    }) === true) {
+    };
+    if (options.returnFocus) startOptions.returnFocus = options.returnFocus;
+    if (options.invoker) startOptions.invoker = options.invoker;
+    if (delivery.presenter.start(startOptions) === true) {
       if (window.SlidesPresenter && window.SlidesPresenter.takePresenter) {
         window.SlidesPresenter.takePresenter();
       }
