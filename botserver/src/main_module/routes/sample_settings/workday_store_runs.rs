@@ -234,18 +234,6 @@ pub(crate) fn mark_run_active(
     Ok(())
 }
 
-pub(crate) fn bump_run_revision(pool: &Pool, run_id: Uuid, revision: i64) -> Result<(), String> {
-    let mut conn = pool.get().map_err(|error| pool_err(error))?;
-    sql_query(
-        "UPDATE sample_workday_runs SET revision = $2, updated_at = NOW() WHERE id = $1",
-    )
-    .bind::<SqlUuid, _>(run_id)
-    .bind::<BigInt, _>(revision)
-    .execute(&mut conn)
-    .map_err(|error| pool_err(error))?;
-    Ok(())
-}
-
 pub(crate) fn suspend_run(pool: &Pool, run_id: Uuid, reason: &str) -> Result<(), String> {
     let mut conn = pool.get().map_err(|error| pool_err(error))?;
     sql_query(

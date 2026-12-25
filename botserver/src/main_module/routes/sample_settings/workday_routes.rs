@@ -216,9 +216,9 @@ pub async fn handle_status(
 }
 
 #[derive(Deserialize)]
-pub(super) struct SignInBody {
-    email: String,
-    password: String,
+pub struct SignInBody {
+    pub email: String,
+    pub password: String,
 }
 
 pub async fn handle_sign_in(
@@ -247,7 +247,7 @@ pub async fn handle_sign_in(
             Json(json!({"error": "invalid_credentials", "message": "Invalid email or password"})),
         )
             .into_response(),
-        Err(SignInFailure::Expired) | Err(SignInFailure::Inactive) => (
+        Err(SignInFailure::Expired) => (
             StatusCode::FORBIDDEN,
             Json(json!({"error": "credential_expired", "message": "The training credential expired or was revoked. Ask the run owner to issue a new one."})),
         )
@@ -268,10 +268,12 @@ fn workday_model_session_ttl() -> i64 {
 }
 
 pub use super::workday_route_credentials::{
-    handle_credentials, handle_reset, handle_revoke,
+    handle_credentials, handle_reset, handle_revoke, ResetBody,
 };
 pub use super::workday_route_drive::{
-    handle_drive_content, handle_drive_list, handle_drive_update,
+    handle_drive_content, handle_drive_list, handle_drive_update, DriveQuery, DriveUpdateBody,
 };
-pub use super::workday_route_events::handle_events;
-pub use super::workday_route_records::{handle_records, handle_transition};
+pub use super::workday_route_events::{handle_events, EventsQuery};
+pub use super::workday_route_records::{
+    handle_records, handle_transition, RecordsQuery, TransitionBody,
+};

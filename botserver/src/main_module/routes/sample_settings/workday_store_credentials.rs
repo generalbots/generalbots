@@ -166,7 +166,6 @@ pub(crate) struct SampleSession {
     pub(crate) run_id: Uuid,
     pub(crate) participant_id: Uuid,
     pub(crate) role: String,
-    pub(crate) user_id: Uuid,
     pub(crate) display_name: String,
     pub(crate) email: String,
 }
@@ -175,7 +174,6 @@ pub(crate) struct SampleSession {
 pub(crate) enum SignInFailure {
     Invalid,
     Expired,
-    Inactive,
     Storage(String),
 }
 
@@ -238,7 +236,6 @@ pub(crate) fn sign_in_participant(
             run_id: candidate.run_id,
             participant_id: candidate.id,
             role: candidate.role,
-            user_id: candidate.user_id,
             display_name: candidate.display_name,
             email: candidate.email,
         },
@@ -260,8 +257,6 @@ pub(crate) fn resolve_sample_session(
         run_id: Uuid,
         #[diesel(sql_type = SqlUuid)]
         participant_id: Uuid,
-        #[diesel(sql_type = SqlUuid)]
-        user_id: Uuid,
         #[diesel(sql_type = Text)]
         role: String,
         #[diesel(sql_type = Text)]
@@ -270,7 +265,7 @@ pub(crate) fn resolve_sample_session(
         email: String,
     }
     let row = sql_query(
-        "SELECT p.run_id, p.id AS participant_id, p.user_id, p.role, p.display_name, p.email \
+        "SELECT p.run_id, p.id AS participant_id, p.role, p.display_name, p.email \
          FROM sample_workday_sessions s \
          JOIN sample_workday_participants p ON p.id = s.participant_id \
          JOIN sample_workday_runs r ON r.id = s.run_id \
@@ -286,7 +281,6 @@ pub(crate) fn resolve_sample_session(
         run_id: row.run_id,
         participant_id: row.participant_id,
         role: row.role,
-        user_id: row.user_id,
         display_name: row.display_name,
         email: row.email,
     }))

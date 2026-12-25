@@ -93,11 +93,11 @@ pub async fn handle_drive_list(
 }
 
 #[derive(Deserialize)]
-pub(super) struct DriveQuery {
+pub struct DriveQuery {
     #[serde(default)]
-    path: Option<String>,
+    pub path: Option<String>,
     #[serde(default)]
-    id: Option<String>,
+    pub id: Option<String>,
 }
 
 pub async fn handle_drive_content(
@@ -157,19 +157,19 @@ pub async fn handle_drive_content(
 }
 
 #[derive(Deserialize)]
-pub(super) struct DriveUpdateBody {
+pub struct DriveUpdateBody {
     #[serde(default)]
-    path: Option<String>,
+    pub path: Option<String>,
     #[serde(default)]
-    id: Option<String>,
+    pub id: Option<String>,
     #[serde(default)]
-    content_text: Option<String>,
+    pub content_text: Option<String>,
     #[serde(default)]
-    content_base64: Option<String>,
+    pub content_base64: Option<String>,
     #[serde(default)]
-    cell: Option<String>,
+    pub cell: Option<String>,
     #[serde(default)]
-    value: Option<f64>,
+    pub value: Option<f64>,
 }
 
 pub async fn handle_drive_update(
@@ -251,7 +251,6 @@ pub async fn handle_drive_update(
                 .into_response()
         }
         Err(DriveUpdateFailure::NotFound) => not_found("sample drive file was not found"),
-        Err(DriveUpdateFailure::Forbidden) => forbidden("this role cannot edit the sample file"),
         Err(DriveUpdateFailure::Invalid(message)) => bad_request("invalid_update", &message),
         Err(DriveUpdateFailure::Storage(error)) => {
             log::warn!("sample-workday drive update failed: {error}");

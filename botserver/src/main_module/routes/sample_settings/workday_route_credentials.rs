@@ -124,11 +124,11 @@ pub async fn handle_revoke(
 }
 
 #[derive(Deserialize)]
-pub(super) struct ResetBody {
+pub struct ResetBody {
     #[serde(default)]
-    confirm: bool,
+    pub confirm: bool,
     #[serde(default)]
-    expected_revision: Option<i64>,
+    pub expected_revision: Option<i64>,
 }
 
 pub async fn handle_reset(

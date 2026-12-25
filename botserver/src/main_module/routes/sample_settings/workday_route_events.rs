@@ -30,11 +30,11 @@ fn parse_events_token(headers: &HeaderMap, query: &EventsQuery) -> Option<String
 }
 
 #[derive(Deserialize)]
-pub(super) struct EventsQuery {
+pub struct EventsQuery {
     #[serde(default)]
-    access_token: Option<String>,
+    pub access_token: Option<String>,
     #[serde(default)]
-    after: Option<i64>,
+    pub after: Option<i64>,
 }
 
 type SampleEventStream = Pin<Box<dyn futures::Stream<Item = Result<SseEvent, Infallible>> + Send>>;

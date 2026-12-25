@@ -151,11 +151,7 @@ pub(super) fn folder_labels(template_id: &str, locale: &str) -> Vec<(String, Str
 #[derive(Debug, Default, Clone)]
 pub(super) struct ParsedEmail {
     pub(super) subject: String,
-    pub(super) from: String,
-    pub(super) to: String,
-    pub(super) cc: String,
     pub(super) message_id: String,
-    pub(super) date: String,
     pub(super) body: String,
 }
 
@@ -214,11 +210,7 @@ pub(super) fn parse_eml(bytes: &[u8]) -> ParsedEmail {
     let body_text = extract_text_part(body);
     ParsedEmail {
         subject: find("subject"),
-        from: find("from"),
-        to: find("to"),
-        cc: find("cc"),
         message_id: find("message-id"),
-        date: find("date"),
         body: body_text,
     }
 }

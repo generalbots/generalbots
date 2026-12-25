@@ -18,9 +18,9 @@ use super::workday_store::{
 };
 
 #[derive(Deserialize)]
-pub(super) struct RecordsQuery {
+pub struct RecordsQuery {
     #[serde(default)]
-    app: Option<String>,
+    pub app: Option<String>,
 }
 
 pub async fn handle_records(
@@ -85,10 +85,10 @@ pub async fn handle_records(
 }
 
 #[derive(Deserialize)]
-pub(super) struct TransitionBody {
-    action: String,
+pub struct TransitionBody {
+    pub action: String,
     #[serde(default)]
-    comment: String,
+    pub comment: String,
 }
 
 pub async fn handle_transition(

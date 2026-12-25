@@ -70,7 +70,6 @@ pub(crate) struct DriveUpdateOutcome {
 #[derive(Debug)]
 pub(crate) enum DriveUpdateFailure {
     NotFound,
-    Forbidden,
     Invalid(String),
     Storage(String),
 }

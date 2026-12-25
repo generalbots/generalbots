@@ -65,7 +65,8 @@ use support::{
 pub use workday_routes::{
     handle_credentials, handle_drive_content, handle_drive_list, handle_drive_update,
     handle_events, handle_records, handle_reset, handle_revoke, handle_sign_in,
-    handle_status as handle_run_status, handle_transition,
+    handle_status as handle_run_status, handle_transition, SignInBody, ResetBody,
+    RecordsQuery, TransitionBody, DriveQuery, DriveUpdateBody, EventsQuery,
 };
 
 /// Preference key holding the personal sample selection for one user.

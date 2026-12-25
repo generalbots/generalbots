@@ -50,11 +50,10 @@ pub(crate) async fn apply_workday(
     let new_revision = next_revision.min(i64::MAX as u64) as i64;
     let mut previous_active: Option<RunRow> = load_active_run(db_pool(state), owner_user_id)
         .map_err(|error| OpsError::unavailable("sample_storage_unavailable", error))?;
-    let mut locale_changed = false;
     let mut removed_mirror_rows: Vec<DriveObjectRow> = Vec::new();
     let run = if let Some(active) = previous_active.clone() {
         if active.template_id == template_id {
-            locale_changed = active.locale != locale_code;
+            let locale_changed = active.locale != locale_code;
             if locale_changed {
                 let removed = delete_unedited_drive_objects(db_pool(state), active.id)
                     .map_err(|error| OpsError::unavailable("sample_storage_unavailable", error))?;

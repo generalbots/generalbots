@@ -87,8 +87,6 @@ pub(super) struct CatalogStaff {
 pub(super) struct CatalogLearner {
     #[serde(default)]
     pub(super) alias: String,
-    #[serde(default)]
-    pub(super) source: String,
 }
 
 #[derive(Debug, Clone, Deserialize)]

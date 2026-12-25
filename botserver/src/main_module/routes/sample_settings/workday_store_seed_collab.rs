@@ -20,18 +20,14 @@ pub(crate) fn seed_collaboration_app(
     let locale = ctx.locale;
     let brief_asset = ctx.brief_asset;
     let tracker_asset = ctx.tracker_asset;
-    let request_asset = ctx.request_asset;
-    let meeting_asset = ctx.meeting_asset;
     let task_title = ctx.task_title;
     let task_context = ctx.task_context;
     let task_request = ctx.task_request;
     let request_subject = ctx.request_subject;
     let parsed_request = ctx.parsed_request;
     let parsed_meeting = ctx.parsed_meeting;
-    let review_rows = ctx.review_rows;
     let total_planned = ctx.total_planned;
     let total_checked = ctx.total_checked;
-    let total_pending = ctx.total_pending;
     let previous_date = ctx.previous_date;
     let due_at = ctx.due_at;
     let meeting_start = ctx.meeting_start;
@@ -44,7 +40,6 @@ pub(crate) fn seed_collaboration_app(
     let communications_addr = ctx.communications_addr;
     let service_addr = ctx.service_addr;
     let team_folder = ctx.team_folder;
-    let cases_folder = ctx.cases_folder;
     let folder_index = ctx.folder_index;
     let tracker_record = ctx.tracker_record;
     let role_id = |role: &str| ctx.role_id(role);

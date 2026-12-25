@@ -19,14 +19,11 @@ pub(super) struct PackAsset {
     pub(super) kind: String,
     pub(super) filename: String,
     pub(super) sha256: String,
-    pub(super) mime: String,
     pub(super) bytes: Vec<u8>,
 }
 
 #[derive(Debug, Clone)]
 pub(super) struct PackBundle {
-    pub(super) template_id: String,
-    pub(super) locale: String,
     pub(super) catalog_version: i32,
     pub(super) catalog_sha256: Option<String>,
     pub(super) pack_sha256: String,
@@ -238,14 +235,11 @@ fn verify_bundle(
             kind: kind.clone(),
             filename: filename.clone(),
             sha256: expected_asset_sha,
-            mime: super::workday_model::mime_for(&filename).to_string(),
             bytes,
         });
     }
 
     Ok(PackBundle {
-        template_id: template_id.to_string(),
-        locale: locale_code.to_string(),
         catalog_version,
         catalog_sha256,
         pack_sha256: actual_sha,

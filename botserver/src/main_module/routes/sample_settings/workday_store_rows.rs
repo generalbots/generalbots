@@ -17,10 +17,6 @@ pub(crate) struct RunRow {
     pub id: Uuid,
     #[diesel(sql_type = SqlUuid)]
     pub owner_user_id: Uuid,
-    #[diesel(sql_type = Nullable<SqlUuid>)]
-    pub source_org_id: Option<Uuid>,
-    #[diesel(sql_type = Nullable<SqlUuid>)]
-    pub source_branch_id: Option<Uuid>,
     #[diesel(sql_type = Text)]
     pub template_id: String,
     #[diesel(sql_type = Text)]
@@ -65,10 +61,6 @@ pub(crate) struct RunRow {
 pub(crate) struct ParticipantRow {
     #[diesel(sql_type = SqlUuid)]
     pub id: Uuid,
-    #[diesel(sql_type = SqlUuid)]
-    pub run_id: Uuid,
-    #[diesel(sql_type = SqlUuid)]
-    pub user_id: Uuid,
     #[diesel(sql_type = Text)]
     pub role: String,
     #[diesel(sql_type = Text)]
@@ -82,19 +74,11 @@ pub(crate) struct ParticipantRow {
     #[diesel(sql_type = Integer)]
     pub credential_version: i32,
     #[diesel(sql_type = Nullable<Timestamptz>)]
-    pub credential_issued_at: Option<DateTime<Utc>>,
-    #[diesel(sql_type = Nullable<Timestamptz>)]
     pub credential_expires_at: Option<DateTime<Utc>>,
-    #[diesel(sql_type = Nullable<Timestamptz>)]
-    pub credential_revealed_at: Option<DateTime<Utc>>,
     #[diesel(sql_type = Bool)]
     pub active: bool,
     #[diesel(sql_type = Nullable<Timestamptz>)]
     pub revoked_at: Option<DateTime<Utc>>,
-    #[diesel(sql_type = Timestamptz)]
-    pub created_at: DateTime<Utc>,
-    #[diesel(sql_type = Timestamptz)]
-    pub updated_at: DateTime<Utc>,
 }
 
 #[derive(Debug, Clone, QueryableByName)]
@@ -113,8 +97,6 @@ pub(crate) struct ParticipantSecretRow {
     pub display_name: String,
     #[diesel(sql_type = Text)]
     pub password_hash: String,
-    #[diesel(sql_type = Integer)]
-    pub credential_version: i32,
     #[diesel(sql_type = Nullable<Timestamptz>)]
     pub credential_expires_at: Option<DateTime<Utc>>,
     #[diesel(sql_type = Bool)]
@@ -127,16 +109,12 @@ pub(crate) struct ParticipantSecretRow {
 pub(crate) struct DriveObjectRow {
     #[diesel(sql_type = SqlUuid)]
     pub id: Uuid,
-    #[diesel(sql_type = SqlUuid)]
-    pub run_id: Uuid,
     #[diesel(sql_type = Text)]
     pub path: String,
     #[diesel(sql_type = Text)]
     pub folder: String,
     #[diesel(sql_type = Text)]
     pub filename: String,
-    #[diesel(sql_type = Text)]
-    pub group_id: String,
     #[diesel(sql_type = Text)]
     pub mime_type: String,
     #[diesel(sql_type = BigInt)]
@@ -153,12 +131,6 @@ pub(crate) struct DriveObjectRow {
     pub drive_key: Option<String>,
     #[diesel(sql_type = Bool)]
     pub drive_mirrored: bool,
-    #[diesel(sql_type = Nullable<SqlUuid>)]
-    pub updated_by_user_id: Option<Uuid>,
-    #[diesel(sql_type = Timestamptz)]
-    pub created_at: DateTime<Utc>,
-    #[diesel(sql_type = Timestamptz)]
-    pub updated_at: DateTime<Utc>,
 }
 
 #[derive(Debug, Clone, QueryableByName)]
@@ -184,8 +156,6 @@ pub(crate) struct DriveContentRow {
 pub(crate) struct RecordRow {
     #[diesel(sql_type = SqlUuid)]
     pub id: Uuid,
-    #[diesel(sql_type = SqlUuid)]
-    pub run_id: Uuid,
     #[diesel(sql_type = Text)]
     pub app_id: String,
     #[diesel(sql_type = Text)]
@@ -200,8 +170,6 @@ pub(crate) struct RecordRow {
     pub owner_participant_id: Option<Uuid>,
     #[diesel(sql_type = Integer)]
     pub version: i32,
-    #[diesel(sql_type = Timestamptz)]
-    pub created_at: DateTime<Utc>,
     #[diesel(sql_type = Timestamptz)]
     pub updated_at: DateTime<Utc>,
 }
@@ -218,12 +186,6 @@ pub(crate) struct EventRow {
     pub kind: String,
     #[diesel(sql_type = Jsonb)]
     pub app_ids: Value,
-    #[diesel(sql_type = Nullable<SqlUuid>)]
-    pub actor_user_id: Option<Uuid>,
-    #[diesel(sql_type = Nullable<SqlUuid>)]
-    pub actor_participant_id: Option<Uuid>,
-    #[diesel(sql_type = Nullable<Text>)]
-    pub idempotency_key: Option<String>,
     #[diesel(sql_type = Jsonb)]
     pub payload: Value,
     #[diesel(sql_type = Timestamptz)]
