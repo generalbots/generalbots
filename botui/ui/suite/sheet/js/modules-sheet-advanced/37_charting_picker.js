@@ -346,7 +346,11 @@
     dataPane.appendChild(rangeBadge);
     body.appendChild(dataPane);
 
-    let seriesConfig = Array.isArray(source.seriesConfig) ? source.seriesConfig.map(function (item) {
+    const sourceOptions = source.options || {};
+    const initialSeriesConfig = Array.isArray(source.seriesConfig)
+      ? source.seriesConfig
+      : (Array.isArray(sourceOptions.seriesConfig) ? sourceOptions.seriesConfig : null);
+    let seriesConfig = Array.isArray(initialSeriesConfig) ? initialSeriesConfig.map(function (item) {
       return {
         label: String(item.label || ""),
         values: String(item.values || ""),
@@ -600,7 +604,7 @@
     form.appendChild(binsField);
     form.appendChild(depthField);
 
-    const analysis = source.analysis || {};
+    const analysis = source.analysis || (source.options && source.options.analysis) || {};
     const analysisFields = document.createElement("fieldset");
     analysisFields.className = "ss-charting-analysis";
     const legend = document.createElement("legend");
@@ -865,6 +869,38 @@
         .then(function (result) { return reloadWorkbookAfterUpdate().then(function () { return result; }); });
     }
 
+    function saveNewWorkbookChart(def) {
+      const options = Object.assign({}, def.options || {});
+      options.localOnly = false;
+      const payload = {
+        sheet_id: currentSheetId(),
+        worksheet_index: currentWorksheetIndex(),
+        chart_type: def.chart_type,
+        title: def.title || "",
+        data_range: def.data_range,
+        label_range: def.label_range || null,
+        position: def.position || defaultPosition(def.data_range),
+        options: options,
+        analysis: def.analysis || {},
+        series_config: Array.isArray(def.seriesConfig) ? def.seriesConfig : [],
+      };
+      return fetch("/api/sheet/chart", {
+        method: "POST",
+        headers: csrfHeaders(),
+        credentials: "same-origin",
+        body: JSON.stringify(payload),
+      })
+        .then(function (response) {
+          return response.json().catch(function () { return {}; }).then(function (result) {
+            if (!response.ok || !result || result.success === false) {
+              throw new Error((result && (result.error || result.message)) || ("HTTP " + response.status));
+            }
+            return result;
+          });
+        })
+        .then(function (result) { return reloadWorkbookAfterUpdate().then(function () { return result; }); });
+    }
+
     typeButtons.forEach(function (option, index) {
       option.addEventListener("click", function () {
         selectedType = option.dataset.type;
@@ -989,15 +1025,35 @@
         const index = list.findIndex(function (item) { return item.id === source.id; });
         if (index >= 0) list[index] = def;
         window.SheetCharting.renderAll();
-      } else {
-        window.SheetCharting.addLocal(def);
+        const message = label("sheet-charting-status-applied", "Local chart added: {type}.", {
+          type: label("sheet-charting-type-" + selectedType, selectedType),
+        });
+        status.textContent = message;
+        if (window.sheetNotify) window.sheetNotify(message, false);
+        closeDialog(dialog, restore, onKey, onDown);
+        return;
       }
-      const message = label("sheet-charting-status-applied", "Local chart added: {type}.", {
-        type: label("sheet-charting-type-" + selectedType, selectedType),
+      apply.disabled = true;
+      apply.setAttribute("aria-busy", "true");
+      status.textContent = label("sheet-charting-status-saving", "Saving chart changes…");
+      saveNewWorkbookChart(def).then(function () {
+        apply.disabled = false;
+        apply.removeAttribute("aria-busy");
+        const message = label("sheet-charting-status-created", "Chart saved to the workbook.");
+        status.textContent = message;
+        if (window.sheetNotify) window.sheetNotify(message, false);
+        closeDialog(dialog, restore, onKey, onDown);
+      }).catch(function (error) {
+        apply.disabled = false;
+        apply.removeAttribute("aria-busy");
+        const message = label("sheet-charting-error-create", "Could not create the chart: {error}", {
+          error: error && error.message ? error.message : "error",
+        });
+        status.textContent = message;
+        status.setAttribute("data-state", "error");
+        dialog.setAttribute("data-save-error", "true");
+        if (window.sheetNotify) window.sheetNotify(message, true);
       });
-      status.textContent = message;
-      if (window.sheetNotify) window.sheetNotify(message, false);
-      closeDialog(dialog, restore, onKey, onDown);
     });
 
     document.addEventListener("keydown", onKey, true);

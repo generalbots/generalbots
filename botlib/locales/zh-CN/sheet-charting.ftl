@@ -38,6 +38,7 @@ sheet-charting-variance-callouts = 差异标注
 sheet-charting-status-ready = 请选择图表类型和数据区域。
 sheet-charting-status-preview = 已更新 {type} 的预览。
 sheet-charting-status-applied = 已添加本地图表：{type}。
+sheet-charting-status-created = 图表已保存到工作簿。
 sheet-charting-status-empty = 所选区域中没有数值数据。
 sheet-charting-status-invalid-range = 请输入类似 A1:D10 的区域。
 sheet-charting-local-only = 仅本地

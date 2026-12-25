@@ -413,6 +413,7 @@ pub struct ChartPosition {
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, Default)]
+#[serde(default)]
 pub struct ChartOptions {
     pub show_legend: bool,
     pub show_grid: bool,
@@ -423,6 +424,12 @@ pub struct ChartOptions {
     pub x_axis_title: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub y_axis_title: Option<String>,
+    /// Client-side chart configuration not modelled as OOXML fields yet
+    /// (advanced picker palette, bounds, analysis overlays and series
+    /// presentation). Kept when the workbook JSON round-trips so a reopened
+    /// chart keeps its saved configuration.
+    #[serde(flatten)]
+    pub extra: std::collections::BTreeMap<String, serde_json::Value>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]

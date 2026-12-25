@@ -38,6 +38,7 @@ sheet-charting-variance-callouts = Abweichungsanmerkungen
 sheet-charting-status-ready = Wählen Sie einen Diagrammtyp und einen Datenbereich.
 sheet-charting-status-preview = Vorschau aktualisiert für {type}.
 sheet-charting-status-applied = Lokales Diagramm hinzugefügt: {type}.
+sheet-charting-status-created = Diagramm in der Arbeitsmappe gespeichert.
 sheet-charting-status-empty = Keine numerischen Daten im ausgewählten Bereich.
 sheet-charting-status-invalid-range = Geben Sie einen Bereich wie A1:D10 ein.
 sheet-charting-local-only = Nur lokal

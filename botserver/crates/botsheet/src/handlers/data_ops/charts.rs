@@ -12,7 +12,7 @@ use crate::auth::{resolve_user_id, SheetUser};
 use crate::state::SheetState;
 use crate::storage::chart_read::resolve_chart_data;
 use crate::types::{
-    ChartConfig, ChartOptions, ChartPosition, ChartRequest, DeleteChartRequest, MoveChartRequest,
+    ChartConfig, ChartPosition, ChartRequest, DeleteChartRequest, MoveChartRequest,
     SaveResponse, UpdateChartRequest,
 };
 use axum::{
@@ -27,7 +27,7 @@ use uuid::Uuid;
 pub async fn handle_create_chart(
     State(state): State<Arc<SheetState>>,
     user: Option<Extension<SheetUser>>,
-    Json(req): Json<ChartRequest>,
+    Json(mut req): Json<ChartRequest>,
 ) -> Result<Json<SaveResponse>, HandlerError> {
     let user_id = resolve_user_id(user.as_deref())?;
     let (session, resolved_sheet_id) =
@@ -48,6 +48,15 @@ pub async fn handle_create_chart(
     }
 
     let original = sheet.clone();
+    let mut options = req.options.take().unwrap_or_default();
+    if let Some(value) = req.series_config.take() {
+        options
+            .extra
+            .insert("seriesConfig".to_string(), value);
+    }
+    if let Some(value) = req.analysis.take() {
+        options.extra.insert("analysis".to_string(), value);
+    }
     // Resolve the table before mutably borrowing the worksheet so named
     // series, categories and source-sheet references are all stored (#4214).
     let resolved = resolve_chart_data(
@@ -96,7 +105,7 @@ pub async fn handle_create_chart(
             .or_else(|| req.label_range.clone())
             .unwrap_or_default(),
         position,
-        options: ChartOptions::default(),
+        options,
         datasets,
         labels: resolved.labels,
         definition: Some(definition),
@@ -198,7 +207,7 @@ pub async fn handle_move_chart(
 pub async fn handle_update_chart(
     State(state): State<Arc<SheetState>>,
     user: Option<Extension<SheetUser>>,
-    Json(req): Json<UpdateChartRequest>,
+    Json(mut req): Json<UpdateChartRequest>,
 ) -> Result<Json<SaveResponse>, HandlerError> {
     let user_id = resolve_user_id(user.as_deref())?;
     let (session, resolved_sheet_id) =
@@ -218,6 +227,9 @@ pub async fn handle_update_chart(
         ));
     }
 
+    let incoming_options = req.options.take();
+    let incoming_series_config = req.series_config.take();
+    let incoming_analysis = req.analysis.take();
     let original = sheet.clone();
     let existing = sheet.worksheets[req.worksheet_index]
         .charts
@@ -308,6 +320,20 @@ pub async fn handle_update_chart(
         {
             chart.label_range = categories_ref;
         }
+    }
+    if let Some(incoming) = incoming_options {
+        for (key, value) in incoming.extra {
+            chart.options.extra.insert(key, value);
+        }
+    }
+    if let Some(value) = incoming_series_config {
+        chart
+            .options
+            .extra
+            .insert("seriesConfig".to_string(), value);
+    }
+    if let Some(value) = incoming_analysis {
+        chart.options.extra.insert("analysis".to_string(), value);
     }
     if let Some(definition) = chart.definition.as_mut() {
         apply_definition_edit(

@@ -302,6 +302,79 @@ async fn insert_refresh_and_xlsx_reopen_keep_exact_values_and_native_parts() {
 }
 
 #[tokio::test]
+async fn refresh_accepts_display_captioned_value_fields_and_updates_placed_cells() {
+    let (state, drive) = seeded_state(shared_workbook()).await;
+    let inserted = call_pivot(
+        &state,
+        json!({
+            "sheet_id": "book",
+            "worksheet_index": 0,
+            "worksheet_name": "Sheet1",
+            "source_range": "A1:D4",
+            "rows": ["Region"],
+            "values": [{ "field": "Sales", "agg": "SUM" }],
+            "name": "Captioned",
+            "mode": "insert",
+            "destination": { "type": "new" }
+        }),
+    )
+    .await;
+    let pivot_id = inserted["pivot_id"].as_str().expect("pivot id").to_string();
+    let session = state.sessions.get_or_load(&state, "u-1", "book").await.expect("session");
+    {
+        let mut sheet = session.sheet.write().await;
+        sheet.worksheets[0].data.insert("3,1".to_string(), text("60"));
+    }
+    // Reopened saved pivots expose data fields as captions such as
+    // "Sales (SUM)". Refresh must resolve the base header and the suffix
+    // aggregation instead of rejecting the field as unknown.
+    let refreshed = call_pivot(
+        &state,
+        json!({
+            "sheet_id": "book",
+            "worksheet_index": 0,
+            "worksheet_name": "Sheet1",
+            "source_range": "A1:D4",
+            "pivot_id": pivot_id,
+            "name": "Captioned",
+            "mode": "refresh",
+            "rows": ["Region"],
+            "values": [{ "field": "Sales (SUM)" }],
+            "definition": {
+                "rows": [{ "field": "Region" }],
+                "values": [{ "field": "Sales (SUM)" }]
+            },
+            "destination": {
+                "type": "existing",
+                "worksheet_index": 1,
+                "worksheet_name": "Captioned",
+                "start_cell": "A1",
+                "overwrite": true
+            }
+        }),
+    )
+    .await;
+    assert_eq!(refreshed["result"]["grandTotal"], json!(100.0));
+    assert_eq!(refreshed["result"]["rowTotals"]["East"], json!(20.0));
+    let after = saved_workbook(&drive).await;
+    assert_eq!(after.worksheets[1].data["1,1"].value.as_deref(), Some("20"));
+    assert_eq!(after.worksheets[1].data["3,1"].value.as_deref(), Some("100"));
+    let produced = crate::storage::produce_xlsx(&after).expect("export");
+    let mut archive = zip::ZipArchive::new(std::io::Cursor::new(&produced.bytes)).expect("zip");
+    let mut cache_records = String::new();
+    for index in 0..archive.len() {
+        let mut file = archive.by_index(index).expect("zip entry");
+        if file.name().unwrap_or_default().starts_with("xl/pivotCache/pivotCacheRecords") {
+            std::io::Read::read_to_string(&mut file, &mut cache_records).expect("cache xml");
+        }
+    }
+    assert!(cache_records.contains(r#"<n v="60"/>"#), "{cache_records}");
+    let reopened = crate::storage::import_spreadsheet_bytes(&produced.bytes, "captioned.xlsx", "u-1")
+        .expect("reopen xlsx");
+    assert_eq!(reopened.worksheets[1].data["3,1"].value.as_deref(), Some("100"));
+}
+
+#[tokio::test]
 async fn delete_removes_only_the_pivot_sheet_and_is_persisted() {
     let (state, drive) = seeded_state(shared_workbook()).await;
     let inserted = call_pivot(

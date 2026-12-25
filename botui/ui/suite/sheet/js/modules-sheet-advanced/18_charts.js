@@ -2,19 +2,16 @@
 
 (function () {
   const HEADER_W = 48;
-
   function grid() {
     if (window.SheetCore && window.SheetCore.getGrid) return window.SheetCore.getGrid();
     return window.SheetVirtualGrid || null;
   }
 
   const wsIndex = window.SheetCore.wsIndex;
-
   function cw(idx) {
     if (window.SheetCore && window.SheetCore.colWidth) return window.SheetCore.colWidth(idx);
     return 96;
   }
-
   function cx(idx) {
     if (window.SheetCore && window.SheetCore.colX) return window.SheetCore.colX(idx);
     return HEADER_W + idx * 96;
@@ -41,15 +38,17 @@
     return String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&apos;");
   }
 
-  function chartMax(c) {
-    let max = 0;
+  function chartDomain(c) {
+    let min = 0, max = 0;
     c.datasets.forEach(function (d) {
       (d.data || []).forEach(function (v) {
-        const n = Number(v) || 0;
-        if (n > max) max = n;
+        const n = Number(v);
+        if (!Number.isFinite(n)) return;
+        if (n < min) min = n; if (n > max) max = n;
       });
     });
-    return max > 0 ? max * 1.1 : 1;
+    const low = min < 0 ? min * 1.1 : 0, high = max > 0 ? max * 1.1 : 1;
+    return { min: low, max: high > low ? high : low + 1 };
   }
 
   function fmtTick(v) {
@@ -73,11 +72,10 @@
     return text;
   }
 
-  function drawYAxis(svgParts, pad, plotH, max, w) {
-    const ticks = 4;
+  function drawYAxis(svgParts, pad, plotH, domain, w) {
+    const ticks = 4, span = domain.max - domain.min;
     for (let i = 0; i <= ticks; i++) {
-      const val = (max / ticks) * i;
-      const y = pad.t + plotH - (i / ticks) * plotH;
+      const val = domain.min + (span / ticks) * i, y = pad.t + plotH - (i / ticks) * plotH;
       svgParts.push('<line x1="' + pad.l + '" y1="' + y + '" x2="' + (w - pad.r) + '" y2="' + y + '" style="stroke:var(--sheet-border, var(--id-line))" stroke-width="0.5"/>');
       svgParts.push('<text x="' + (pad.l - 4) + '" y="' + (y + 3) + '" style="fill:' + LABEL_FILL + '" font-size="10" text-anchor="end">' + escapeXml(fmtTick(val)) + '</text>');
     }
@@ -98,7 +96,7 @@
   }
 
   function barChart(c, w, h) {
-    const max = chartMax(c);
+    const domain = chartDomain(c), span = domain.max - domain.min;
     const labels = c.labels && c.labels.length ? c.labels : (c.datasets[0] && c.datasets[0].data ? c.datasets[0].data.map(function (_, i) { return String(i + 1); }) : []);
     const pad = { l: 42, r: 10, t: 22, b: 34 };
     const plotW = Math.max(10, w - pad.l - pad.r);
@@ -107,7 +105,8 @@
     parts.push('<svg xmlns="http://www.w3.org/2000/svg" width="' + w + '" height="' + h + '" viewBox="0 0 ' + w + ' ' + h + '">');
     parts.push('<rect width="100%" height="100%" style="fill:var(--sheet-bg, var(--id-surface-solid))" rx="5"/>');
     parts.push('<text x="' + (w / 2) + '" y="15" style="fill:' + LABEL_FILL + '" font-size="12" font-weight="600" text-anchor="middle" font-family="sans-serif">' + escapeXml(c.title || chartText("sheet-charting-default-title", "Chart")) + '</text>');
-    drawYAxis(parts, pad, plotH, max, w);
+    drawYAxis(parts, pad, plotH, domain, w);
+    const zeroY = pad.t + plotH - ((0 - domain.min) / span) * plotH;
     const count = Math.max(labels.length, 1);
     const series = c.datasets.length || 1;
     const groupW = plotW / count;
@@ -116,9 +115,10 @@
       for (let sIdx = 0; sIdx < c.datasets.length; sIdx++) {
         const d = c.datasets[sIdx];
         const v = Number((d.data || [])[i] || 0);
-        const bh = Math.max(0, (v / max) * plotH);
+        const valueY = pad.t + plotH - ((v - domain.min) / span) * plotH;
+        const y = Math.min(zeroY, valueY);
+        const bh = Math.abs(zeroY - valueY);
         const x = pad.l + i * groupW + (groupW * 0.15) + sIdx * barW;
-        const y = pad.t + plotH - bh;
         parts.push('<rect x="' + x + '" y="' + y + '" width="' + Math.max(1, barW - 1) + '" height="' + bh + '" style="fill:' + escapeXml(d.color || "var(--id-accent)") + '"/>');
       }
       if (labels[i] != null) {
@@ -131,7 +131,7 @@
   }
 
   function lineChart(c, w, h) {
-    const max = chartMax(c);
+    const domain = chartDomain(c), span = domain.max - domain.min;
     const labels = c.labels && c.labels.length ? c.labels : (c.datasets[0] && c.datasets[0].data ? c.datasets[0].data.map(function (_, i) { return String(i + 1); }) : []);
     const pad = { l: 42, r: 10, t: 22, b: 34 };
     const plotW = Math.max(10, w - pad.l - pad.r);
@@ -140,7 +140,7 @@
     parts.push('<svg xmlns="http://www.w3.org/2000/svg" width="' + w + '" height="' + h + '" viewBox="0 0 ' + w + ' ' + h + '">');
     parts.push('<rect width="100%" height="100%" style="fill:var(--sheet-bg, var(--id-surface-solid))" rx="5"/>');
     parts.push('<text x="' + (w / 2) + '" y="15" style="fill:' + LABEL_FILL + '" font-size="12" font-weight="600" text-anchor="middle">' + escapeXml(c.title || chartText("sheet-charting-default-title", "Chart")) + '</text>');
-    drawYAxis(parts, pad, plotH, max, w);
+    drawYAxis(parts, pad, plotH, domain, w);
     const count = Math.max(labels.length, 1);
     for (let sIdx = 0; sIdx < c.datasets.length; sIdx++) {
       const d = c.datasets[sIdx];
@@ -148,7 +148,7 @@
       let pts = [];
       for (let i = 0; i < data.length; i++) {
         const x = pad.l + (data.length === 1 ? plotW / 2 : (i / (count - 1 || 1)) * plotW);
-        const y = pad.t + plotH - ((Number(data[i]) || 0) / max) * plotH;
+        const y = pad.t + plotH - ((((Number(data[i]) || 0) - domain.min) / span) * plotH);
         pts.push(x + "," + y);
       }
       parts.push('<polyline points="' + pts.join(" ") + '" fill="none" style="stroke:' + escapeXml(d.color || "var(--id-accent)") + '" stroke-width="2"/>');

@@ -71,7 +71,10 @@
   }
 
   function renderSvg(definition, width, height) {
-    const def = definition || {};
+    const rawDef = definition || {};
+    const def = Object.assign({}, rawDef, {
+      analysis: rawDef.analysis || (rawDef.options && rawDef.options.analysis) || {},
+    });
     const type = def.chart_type || "";
     const model = window.SheetChartRefresh?.model(def) || window.SheetChartingData.model(def);
     const colors = window.SheetChartingPalette.colors(model.series, def.options && def.options.palette);

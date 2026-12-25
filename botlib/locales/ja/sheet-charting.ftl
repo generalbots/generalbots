@@ -38,6 +38,7 @@ sheet-charting-variance-callouts = 差異の注釈
 sheet-charting-status-ready = グラフの種類とデータ範囲を選択してください。
 sheet-charting-status-preview = {type} のプレビューを更新しました。
 sheet-charting-status-applied = ローカルグラフを追加しました: {type}。
+sheet-charting-status-created = グラフをブックに保存しました。
 sheet-charting-status-empty = 選択した範囲に数値データがありません。
 sheet-charting-status-invalid-range = A1:D10 のような範囲を入力してください。
 sheet-charting-local-only = ローカルのみ

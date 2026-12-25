@@ -131,6 +131,7 @@ pub(crate) fn config_from_definition(definition: &ChartDefinition) -> ChartConfi
             legend_position: definition.legend_position.clone(),
             x_axis_title: None,
             y_axis_title: None,
+            extra: Default::default(),
         },
         datasets,
         labels,

@@ -38,6 +38,7 @@ sheet-charting-variance-callouts = Variance callouts
 sheet-charting-status-ready = Choose a chart type and a data range.
 sheet-charting-status-preview = Preview updated for {type}.
 sheet-charting-status-applied = Local chart added: {type}.
+sheet-charting-status-created = Chart saved to the workbook.
 sheet-charting-status-empty = No numeric data in the selected range.
 sheet-charting-status-invalid-range = Enter a range such as A1:D10.
 sheet-charting-local-only = Local only

@@ -38,6 +38,7 @@ sheet-charting-variance-callouts = Anotaciones de variación
 sheet-charting-status-ready = Elija un tipo de gráfico y un rango de datos.
 sheet-charting-status-preview = Vista previa actualizada para {type}.
 sheet-charting-status-applied = Gráfico local añadido: {type}.
+sheet-charting-status-created = Gráfico guardado en el libro.
 sheet-charting-status-empty = No hay datos numéricos en el rango seleccionado.
 sheet-charting-status-invalid-range = Introduzca un rango como A1:D10.
 sheet-charting-local-only = Solo local

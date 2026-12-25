@@ -38,6 +38,7 @@ sheet-charting-variance-callouts = Anotações de variação
 sheet-charting-status-ready = Escolha um tipo de gráfico e um intervalo de dados.
 sheet-charting-status-preview = Prévia atualizada para {type}.
 sheet-charting-status-applied = Gráfico local adicionado: {type}.
+sheet-charting-status-created = Gráfico salvo na pasta de trabalho.
 sheet-charting-status-empty = Não há dados numéricos no intervalo selecionado.
 sheet-charting-status-invalid-range = Informe um intervalo como A1:D10.
 sheet-charting-local-only = Apenas local

@@ -444,6 +444,32 @@ function flush() {
     "basic unsupported edit discloses that no changes were saved");
   refusedBasic.remove();
 
+  // A new advanced chart from the toolbar persists to the workbook instead of
+  // living only in the in-memory local chart list.
+  fetchCalls.length = 0;
+  localCharts.length = 0;
+  Picker.open(undefined, doc.body);
+  doc.getElementById("ss-charting-title-input").value = "Advanced Persisted";
+  doc.querySelector(".ss-charting-apply").click();
+  await flush();
+  await flush();
+  await flush();
+  const createCall = fetchCalls.find(function (call) {
+    return /\/api\/sheet\/chart$/.test(call.url);
+  });
+  check(!!createCall, "new advanced chart posts /api/sheet/chart");
+  check(createCall && createCall.body && createCall.body.title === "Advanced Persisted" &&
+    createCall.body.chart_type === "waterfall" && createCall.body.data_range === "A1:C3" &&
+    createCall.body.sheet_id === sheet.id && createCall.body.worksheet_index === 0,
+    "advanced chart create payload carries sheet, type, title and range");
+  check(createCall && createCall.body.options && createCall.body.options.palette === "cvd" &&
+    createCall.body.options.localOnly === false &&
+    createCall.body.analysis && Array.isArray(createCall.body.series_config),
+    "advanced chart create payload carries options, analysis and series config");
+  check(localCharts.length === 0, "new advanced chart is not written to local-only storage");
+  check(fetchCalls.some(function (call) { return /\/api\/sheet\/load/.test(call.url); }),
+    "advanced chart create reloads the workbook");
+
   const render = fs.readFileSync(RENDER, "utf8");
   check(/if \(localOnly\)[\s\S]*sheet-charting-local-only/.test(render) &&
     render.indexOf('data-ss-charting-backing') !== -1,

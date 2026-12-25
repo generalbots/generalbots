@@ -38,6 +38,7 @@ sheet-charting-variance-callouts = Annotations d'écart
 sheet-charting-status-ready = Choisissez un type de graphique et une plage de données.
 sheet-charting-status-preview = Aperçu mis à jour pour {type}.
 sheet-charting-status-applied = Graphique local ajouté : {type}.
+sheet-charting-status-created = Graphique enregistré dans le classeur.
 sheet-charting-status-empty = Aucune donnée numérique dans la plage sélectionnée.
 sheet-charting-status-invalid-range = Saisissez une plage comme A1:D10.
 sheet-charting-local-only = Local uniquement

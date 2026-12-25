@@ -279,6 +279,31 @@ mod tests {
     }
 
     #[test]
+    fn chart_options_keep_advanced_picker_fields_across_round_trip() {
+        use crate::types::ChartOptions;
+        let parsed: ChartOptions = serde_json::from_value(serde_json::json!({
+            "show_legend": true,
+            "palette": "contrast",
+            "legend": "top",
+            "analysis": { "trendline": "linear" },
+            "seriesConfig": [{ "label": "Sales", "values": "Sheet1!$B$2:$B$3" }]
+        }))
+        .expect("advanced chart options deserialize");
+        assert!(parsed.show_legend);
+        assert_eq!(
+            parsed.extra.get("palette").and_then(|value| value.as_str()),
+            Some("contrast")
+        );
+        assert_eq!(
+            parsed.extra.get("analysis").and_then(|value| value.get("trendline")).and_then(|value| value.as_str()),
+            Some("linear")
+        );
+        let encoded = serde_json::to_value(&parsed).expect("serialize options");
+        assert_eq!(encoded["legend"], serde_json::json!("top"));
+        assert_eq!(encoded["seriesConfig"][0]["label"], serde_json::json!("Sales"));
+    }
+
+    #[test]
     fn type_edit_keeps_native_ooxml_raw_type_and_bindings() {
         let mut def = definition();
         apply_definition_edit(&mut def, Some("scatter"), None, None);

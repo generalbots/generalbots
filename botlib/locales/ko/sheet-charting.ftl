@@ -38,6 +38,7 @@ sheet-charting-variance-callouts = 편차 주석
 sheet-charting-status-ready = 차트 종류와 데이터 범위를 선택하세요.
 sheet-charting-status-preview = {type} 미리보기를 업데이트했습니다.
 sheet-charting-status-applied = 로컬 차트를 추가했습니다: {type}.
+sheet-charting-status-created = 차트를 통합 문서에 저장했습니다.
 sheet-charting-status-empty = 선택한 범위에 숫자 데이터가 없습니다.
 sheet-charting-status-invalid-range = A1:D10과 같은 범위를 입력하세요.
 sheet-charting-local-only = 로컬 전용

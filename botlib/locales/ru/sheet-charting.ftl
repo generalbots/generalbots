@@ -38,6 +38,7 @@ sheet-charting-variance-callouts = Отзывы по разному
 sheet-charting-status-ready = Выберите тип карты и диапазон данных.
 sheet-charting-status-preview = Обновление данных{type}.
 sheet-charting-status-applied = Местная диаграмма добавлена:{type}.
+sheet-charting-status-created = Диаграмма сохранена в книге.
 sheet-charting-status-empty = Нет цифровых данных в выбранном диапазоне.
 sheet-charting-status-invalid-range = Введите диапазон A1:D10.
 sheet-charting-local-only = Только на местном уровне
