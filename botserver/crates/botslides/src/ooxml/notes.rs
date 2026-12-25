@@ -199,6 +199,7 @@ pub fn plan_notes(body: &[(usize, Shape)], model: &[String]) -> NotesPlan {
             paragraphs: single.ops,
             geometry: None,
             format: None,
+            fill: None,
         });
         plan.preserved = single.preserved;
         plan.re_emitted = single.re_emitted;
@@ -237,6 +238,7 @@ pub fn plan_notes(body: &[(usize, Shape)], model: &[String]) -> NotesPlan {
                 paragraphs: part.ops,
                 geometry: None,
                 format: None,
+                fill: None,
             });
         }
         offset = end;

@@ -59,6 +59,7 @@ fn apply(body: &str, run: Option<usize>, text: &str) -> Result<String, String> {
             }],
             geometry: None,
             format: None,
+            fill: None,
         }],
         tables: Vec::new(),
     };
@@ -243,6 +244,7 @@ fn a_run_edit_keeps_bullets_hyperlinks_line_breaks_end_properties_and_language()
             }],
             geometry: None,
             format: None,
+            fill: None,
         }],
         tables: Vec::new(),
     };

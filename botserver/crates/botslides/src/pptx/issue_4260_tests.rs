@@ -179,6 +179,9 @@ fn adding_a_plain_box_uses_a_fresh_id_and_transfers_no_effect() {
         },
         format: TextFormat::default(),
         rotation: 0.0,
+        fill: None,
+        fill_opacity: None,
+        fill_change: None,
     });
     let patched = match preserve_pptx(&original, &before, &model).expect("preserve") {
         PreservedPptx::Patched(bytes, report) => {
@@ -325,6 +328,7 @@ fn unrelated_removal_is_allowed_but_target_removal_and_range_split_are_refused()
             }],
             geometry: None,
             format: None,
+            fill: None,
         }],
         tables: Vec::new(),
     };

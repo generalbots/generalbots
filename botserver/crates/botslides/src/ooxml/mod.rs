@@ -34,9 +34,10 @@ pub use package::{
 };
 pub use patch::{update_pptx_parts, update_pptx_parts_and_structure, PatchedPackage};
 pub use plan::{
-    extent_px, CellEdit, GeometryPx, ParagraphOp, ShapeInsert, ShapePatch, ShapeRemoval,
-    ShapeStructure, SlidePatch, SlideStructure, TableCellPlan, TableColumnPlan, TableGridPatch,
-    TableGridPlan, TablePatch, TableRowPlan, TextFormat, EMU_PER_PX, MIN_EXTENT_PX,
+    extent_px, CellEdit, FillEdit, GeometryPx, ParagraphOp, ShapeInsert, ShapePatch,
+    ShapeRemoval, ShapeStructure, SlidePatch, SlideStructure, TableCellPlan, TableColumnPlan,
+    TableGridPatch, TableGridPlan, TablePatch, TableRowPlan, TextFormat, EMU_PER_PX,
+    MIN_EXTENT_PX,
 };
 pub use scan::{
     paragraph_texts, scan_chart_rotations, scan_picture_frames, scan_picture_rotations,

@@ -7,6 +7,7 @@
 //! patch path does not model (pictures, charts, tables, anything else).
 
 use crate::ooxml::format::{normalize_align, normalize_color};
+use crate::ooxml::FillEdit;
 use crate::ooxml::GeometryPx;
 use crate::ooxml::TextFormat;
 use crate::types::{ChartData, Presentation, Slide, SlideElement, TextRunSelection};
@@ -35,6 +36,13 @@ pub struct ModelShape {
     /// Text formatting the canvas holds for this shape (#3268). Import fills
     /// it from the package, so an untouched deck compares equal on both sides.
     pub format: TextFormat,
+    /// Canvas fill colour as lower-case `rrggbb`, or `None` for no fill.
+    pub fill: Option<String>,
+    /// Canvas fill alpha (`0.0..=1.0`), when the source fill authored one.
+    pub fill_opacity: Option<f64>,
+    /// Fill change established against the source import; `None` means the
+    /// fill matches the package and must stay byte-identical (#4194).
+    pub fill_change: Option<FillEdit>,
     /// Authored rotation in degrees (#4194).
     pub rotation: f64,
 }
@@ -277,6 +285,7 @@ fn model_shape(element: &SlideElement) -> ModelShape {
                 .collect()
         })
         .unwrap_or_default();
+    let style = &element.style;
     ModelShape {
         paragraphs,
         run_selection: element.content.text_run,
@@ -287,6 +296,12 @@ fn model_shape(element: &SlideElement) -> ModelShape {
             height: element.height,
         },
         format: text_format(element),
+        fill: style.fill.as_deref().and_then(normalize_color),
+        fill_opacity: style
+            .opacity
+            .filter(|value| value.is_finite())
+            .map(|value| value.clamp(0.0, 1.0)),
+        fill_change: None,
         rotation: element.rotation,
     }
 }

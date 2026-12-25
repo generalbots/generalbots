@@ -67,6 +67,7 @@ pub fn plan_shapes(
                 paragraphs: model_shape.paragraphs.clone(),
                 geometry: Some(model_shape.rect),
                 format: Some(model_shape.format.clone()),
+                fill: model_shape.fill_change.clone(),
             });
             continue;
         };
@@ -77,6 +78,13 @@ pub fn plan_shapes(
             });
             return None;
         };
+        if model_shape.fill_change.is_some() && !source_shape.fill_writable {
+            report.warn(PptxPatchWarning::ShapeFillUnsupported {
+                slide: index,
+                shape: model_index,
+            });
+            return None;
+        }
         if rotation_differs(source_shape.rotation, model_shape.rotation) {
             report.warn(PptxPatchWarning::ShapeRotationUnsupported {
                 slide: index,
@@ -135,13 +143,18 @@ pub fn plan_shapes(
             });
             return None;
         }
-        if !plan.ops.is_empty() || geometry.is_some() || format_diff.changed {
+        if !plan.ops.is_empty()
+            || geometry.is_some()
+            || format_diff.changed
+            || model_shape.fill_change.is_some()
+        {
             patches.push(ShapePatch {
                 shape: source_index,
                 shape_id: source_shape.id,
                 paragraphs: plan.ops,
                 geometry,
                 format: format_diff.changed.then(|| model_shape.format.clone()),
+                fill: model_shape.fill_change.clone(),
             });
         }
     }

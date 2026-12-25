@@ -112,6 +112,9 @@ fn model_of(paragraphs: &[&str]) -> Vec<ModelSlide> {
             },
             format: TextFormat::default(),
             rotation: 0.0,
+            fill: None,
+            fill_opacity: None,
+            fill_change: None,
         }],
         tables: Vec::new(),
         pictures: 0,
@@ -194,6 +197,9 @@ fn a_shape_added_by_the_editor_is_patched_into_the_slide() {
         },
         format: TextFormat::default(),
         rotation: 0.0,
+        fill: None,
+        fill_opacity: None,
+        fill_change: None,
     });
     match preserve_pptx(&original, &source, &model).expect("preserve") {
         PreservedPptx::Patched(bytes, report) => {
@@ -249,6 +255,9 @@ fn a_shape_added_to_a_slide_with_no_frame_to_clone_is_refused() {
         },
         format: TextFormat::default(),
         rotation: 0.0,
+        fill: None,
+        fill_opacity: None,
+        fill_change: None,
     });
     match preserve_pptx(&original, &source, &model).expect("preserve") {
         PreservedPptx::Refused(report) => {

@@ -23,10 +23,12 @@
     exportWarnings: [],
     lastExportRevision: null,
     exportFailed: false,
+    flushPending: false,
     lastSaveReceipt: null,
     fetchedAt: 0,
     applying: false
   };
+  if (state.flushPending === undefined) state.flushPending = false;
 
   function tr(key, fallback, params) {
     var text = typeof window.gbT === "function" ? window.gbT(key, fallback, params) : fallback;
@@ -282,8 +284,14 @@
   }
 
   function exportStatusText() {
-    if (state.exportFailed) {
+    if (state.exportFailed || state.exportState === "failed") {
       return tr("slides-ledger-export-failed", "Export failed — the deck is unchanged");
+    }
+    if (state.exportState === "write-failed") {
+      return tr("slides-ledger-write-failed",
+        "PPTX original not updated ({reason}) — the editor model is saved and changes are kept", {
+          reason: state.exportDetail || "write failed"
+        });
     }
     if (state.exportState === "preserved") {
       return tr("slides-ledger-export-preserved", "PPTX original preserved (nothing needed rewriting)");
@@ -296,6 +304,9 @@
     }
     if (state.exportState === "updated") {
       return tr("slides-ledger-export-updated", "Original updated");
+    }
+    if (state.exportState === "model-only") {
+      return tr("slides-ledger-export-model-only", "Model saved only — no source PPTX package was updated");
     }
     return tr("slides-ledger-export-never", "No PPTX export in this session yet");
   }
@@ -463,12 +474,60 @@
   function markExportFailed(error, headers) {
     state.exportFailed = true;
     state.exportState = "failed";
+    state.flushPending = false;
     state.exportDetail = error && error.message ? error.message : "";
     if (headers) {
       var fidelity = headerValue(headers, "x-gb-pptx-fidelity") || "";
       if (fidelity) state.exportState = fidelity;
     }
     render();
+  }
+
+  function markFlushPending(value) {
+    state.flushPending = value !== false;
+    render();
+  }
+
+  function applySaveReceipt(body) {
+    if (!body) return;
+    state.lastSaveReceipt = body;
+    if (body.model_revision) state.lastRevision = body.model_revision;
+    var writeBack = body.write_back;
+    if (writeBack) {
+      if (writeBack.state === "ok") {
+        state.exportFailed = false;
+        state.exportState = writeBack.in_place ? "updated" : "local-copy";
+        state.exportDetail = writeBack.path || writeBack.reason || "";
+      } else {
+        state.exportFailed = false;
+        state.exportState = writeBack.state === "not_written" ? "write-failed" : "regenerated";
+        state.exportDetail = writeBack.reason || writeBack.state || "";
+      }
+      return;
+    }
+    var fidelity = body.fidelity ? String(body.fidelity) : "";
+    if (!fidelity) return;
+    var target = body.target || {};
+    state.exportDetail = body.reason || body.code || target.path || "";
+    if (fidelity === "not_written") {
+      state.exportFailed = false;
+      state.exportState = "write-failed";
+    } else if (fidelity === "model_only") {
+      state.exportFailed = false;
+      state.exportState = "model-only";
+    } else if (target && target.in_place) {
+      state.exportFailed = false;
+      state.exportState = "updated";
+    } else if (target && (target.path || target.bucket)) {
+      state.exportFailed = false;
+      state.exportState = "local-copy";
+    } else if (fidelity === "preserved") {
+      state.exportFailed = false;
+      state.exportState = "preserved";
+    } else if (fidelity === "regenerated" || fidelity === "regenerated+theme") {
+      state.exportFailed = false;
+      state.exportState = "regenerated";
+    }
   }
 
   function statusClass(value) {
@@ -502,7 +561,9 @@
     var meta = (typeof window.gbSlidesDeckMeta === "function" && window.gbSlidesDeckMeta()) || {};
     var saveState = doc.getElementById("slidesSaveState");
     var saveLabel = saveState ? String(saveState.getAttribute("data-state") || saveState.innerText || "").trim().toLowerCase() : "";
-    if (state.modelPending) {
+    if (state.flushPending) {
+      state.modelSaved = false;
+    } else if (state.modelPending) {
       state.modelSaved = false;
     } else if (state.lastRevision && (saveLabel === "saved" || saveLabel === "drive" || state.modelSaved || state.current)) {
       state.modelSaved = true;
@@ -518,8 +579,9 @@
       "Last successful model revision: {revision}", { revision: formatRevision(state.lastRevision) }) });
     lines.push({ cls: "sl-ledger-save-state", text: tr("slides-ledger-model-state",
       "Model: {model} · PPTX: {pptx}", {
-        model: state.modelSaved ? tr("slides-ledger-model-saved", "saved") :
-          tr("slides-ledger-model-pending", "pending / not saved"),
+        model: state.flushPending ? tr("slides-ledger-model-flushing", "saving pending changes…") :
+          (state.modelSaved ? tr("slides-ledger-model-saved", "saved") :
+            tr("slides-ledger-model-pending", "pending / not saved")),
         pptx: exportStatusText()
       }) });
     lines.push({ cls: "sl-ledger-outstanding", text: tr("slides-ledger-outstanding",
@@ -588,17 +650,7 @@
             if (response && response.ok) state.modelSaved = true;
             if (isSave && response && typeof response.clone === "function") {
               response.clone().json().then(function (body) {
-                state.lastSaveReceipt = body || null;
-                if (body && body.model_revision) state.lastRevision = body.model_revision;
-                if (body && body.write_back) {
-                  if (body.write_back.state === "ok") {
-                    state.exportState = body.write_back.in_place ? "updated" : "local-copy";
-                    state.exportDetail = body.write_back.path || "";
-                  } else {
-                    state.exportState = "regenerated";
-                    state.exportDetail = body.write_back.reason || body.write_back.state || "";
-                  }
-                }
+                applySaveReceipt(body);
                 render();
               }).catch(function () {});
             }
@@ -669,6 +721,8 @@
     warningDetails: warningDetails,
     markExported: markExported,
     markExportFailed: markExportFailed,
+    markFlushPending: markFlushPending,
+    applySaveReceipt: applySaveReceipt,
     render: render
   };
   window.GBSlidesExportWarningDetails = function (codes) {

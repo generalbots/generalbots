@@ -107,6 +107,9 @@ pub enum PptxPatchWarning {
     PictureTransformUnsupported { slide: usize, picture: usize },
     /// The model rotated a shape, which the preserve path cannot patch (#4194).
     ShapeRotationUnsupported { slide: usize, shape: usize },
+    /// The model changed a shape fill, but the source shape has no writable
+    /// `p:spPr` to receive the `a:solidFill`/`a:noFill` edit (#4194).
+    ShapeFillUnsupported { slide: usize, shape: usize },
     /// A slide delete/reorder could not be mapped one-to-one by stable source
     /// identity or unique content; writing would guess an owner (#4259).
     SlideIdentityAmbiguous { slide: usize },
@@ -158,6 +161,7 @@ impl PptxPatchWarning {
             Self::TableCellUnanchored { .. } => "table_cell_unanchored",
             Self::PictureTransformUnsupported { .. } => "picture_transform_unsupported",
             Self::ShapeRotationUnsupported { .. } => "shape_rotation_unsupported",
+            Self::ShapeFillUnsupported { .. } => "shape_fill_unsupported",
             Self::SlideIdentityAmbiguous { .. } => "slide_identity_ambiguous",
             Self::SlideDeleteBlocked { .. } => "slide_delete_blocked",
             Self::AnimationDependencyUnsupported { .. } => "animation_dependency_unsupported",

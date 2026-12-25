@@ -5,7 +5,7 @@
 //! positional fallback is used only when the id is explicitly absent.
 
 use super::edits::{apply_edits, emu_value, Edit};
-use super::format_patch::plan_shape_format;
+use super::format_patch::{plan_shape_fill, plan_shape_format};
 use super::paragraphs::render_paragraph;
 use super::plan::{GeometryPx, ShapeInsert, ShapeStructure};
 use super::scan::{attribute_text, escape_xml, find_open, Shape};
@@ -191,6 +191,16 @@ fn render_shape(template: &str, insert: &ShapeInsert, id: u32) -> Result<String,
             if !edits.is_empty() {
                 clone = apply_edits(&clone, edits)?;
             }
+        }
+    }
+    if let Some(fill) = &insert.fill {
+        let scanned = super::scan::scan_shapes(&clone);
+        let shape = scanned
+            .first()
+            .ok_or_else(|| "a new shape clone could not be scanned for fill".to_string())?;
+        if let Some(edit) = plan_shape_fill(&clone, shape, fill)? {
+            let edits = vec![Edit::new(edit.start, edit.end, edit.replacement, 0)];
+            clone = apply_edits(&clone, edits)?;
         }
     }
     Ok(assign_id(&clone, id))

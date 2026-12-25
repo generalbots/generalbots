@@ -319,6 +319,9 @@ pub(super) fn styled_shape(
             height: rect.3,
         },
         format,
+        fill: None,
+        fill_opacity: None,
+        fill_change: None,
         rotation: 0.0,
     }
 }

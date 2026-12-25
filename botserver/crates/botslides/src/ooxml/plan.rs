@@ -116,6 +116,16 @@ pub enum ParagraphOp {
     },
 }
 
+/// A shape fill edit written as the `p:spPr` fill child (#4194).
+#[derive(Debug, Clone, PartialEq)]
+pub enum FillEdit {
+    /// Solid `srgbClr` with the canvas colour (`rrggbb`, lower case) and the
+    /// authored/canvas alpha when one is present.
+    Solid { color: String, opacity: Option<f64> },
+    /// Explicit `a:noFill` (the canvas cleared the fill).
+    None,
+}
+
 /// What one shape of a slide needs.
 #[derive(Debug, Clone, PartialEq)]
 pub struct ShapePatch {
@@ -132,6 +142,9 @@ pub struct ShapePatch {
     /// Text formatting the model changed; `None` when the package already
     /// holds exactly what the canvas shows (#3268).
     pub format: Option<TextFormat>,
+    /// Shape fill the model changed; `None` leaves the source fill untouched
+    /// (#4194).
+    pub fill: Option<FillEdit>,
 }
 
 /// One table cell whose text the model changed.
@@ -161,7 +174,10 @@ pub struct SlidePatch {
 impl SlidePatch {
     pub fn is_empty(&self) -> bool {
         self.shapes.iter().all(|shape| {
-            shape.paragraphs.is_empty() && shape.geometry.is_none() && shape.format.is_none()
+            shape.paragraphs.is_empty()
+                && shape.geometry.is_none()
+                && shape.format.is_none()
+                && shape.fill.is_none()
         }) && self.tables.iter().all(|table| table.cells.is_empty())
     }
 }
@@ -187,6 +203,8 @@ pub struct ShapeInsert {
     /// The canvas formatting, written over the clone's own `a:rPr`/`a:pPr` so
     /// the new shape looks like the editor shows it.
     pub format: Option<TextFormat>,
+    /// The canvas fill for a new shape; `None` keeps the cloned anchor fill.
+    pub fill: Option<FillEdit>,
 }
 
 /// One shape the model removed from a slide.

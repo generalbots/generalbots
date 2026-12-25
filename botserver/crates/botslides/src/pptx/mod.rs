@@ -122,6 +122,10 @@ mod master_tests;
 mod issue_4260_tests;
 
 #[cfg(test)]
+#[path = "issue_4194_tests.rs"]
+mod issue_4194_tests;
+
+#[cfg(test)]
 #[path = "mixed_template_parts.rs"]
 mod mixed_template_parts;
 

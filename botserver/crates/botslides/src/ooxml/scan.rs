@@ -75,6 +75,9 @@ pub struct Shape {
     /// Run and paragraph formatting of the shape, with the byte ranges a
     /// formatting patch rewrites (#3268).
     pub format: ShapeFormat,
+    /// True when the shape carries a `p:spPr` that a fill patch can splice a
+    /// fill child into (#4194).
+    pub fill_writable: bool,
     /// Authored rotation in degrees (`a:xfrm/@rot`), for change detection.
     pub rotation: f64,
     /// Nonvisual shape id (`p:cNvPr/@id`) when present (#4260).
@@ -162,6 +165,7 @@ pub fn scan_shapes(xml: &str) -> Vec<Shape> {
                 grouped: group_depth_before(xml, start) > 0,
                 placeholder: placeholder_type(block),
                 format: scan_format(xml, start, end),
+                fill_writable: find_open_tag(block, 0, "<p:spPr").is_some(),
                 rotation: shape_rotation(block),
                 id: shape_id(block),
             }
@@ -256,6 +260,22 @@ pub fn find_open(xml: &str, from: usize, tag: &str) -> Option<usize> {
         let after = start + tag.len();
         match xml[after..].chars().next() {
             Some('>') | Some(' ') | Some('\t') | Some('\n') | Some('\r') => return Some(start),
+            _ => cursor = after,
+        }
+    }
+    None
+}
+
+/// Like [`find_open`], but also matches a self-closing tag (`<tag/>`).
+pub(crate) fn find_open_tag(xml: &str, from: usize, tag: &str) -> Option<usize> {
+    let mut cursor = from;
+    while let Some(offset) = xml[cursor..].find(tag) {
+        let start = cursor + offset;
+        let after = start + tag.len();
+        match xml[after..].chars().next() {
+            Some('>') | Some('/') | Some(' ') | Some('\t') | Some('\n') | Some('\r') => {
+                return Some(start)
+            }
             _ => cursor = after,
         }
     }

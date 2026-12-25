@@ -3,10 +3,10 @@
 //! and child the model does not carry byte-identical.
 
 use super::format::{
-    block_ranges, changed_fields, ooxml_align, Changed, FormatEdit, ShapeFormat,
+    block_ranges, changed_fields, normalize_color, ooxml_align, Changed, FormatEdit, ShapeFormat,
 };
-use super::plan::TextFormat;
-use super::scan::{escape_xml, find_open};
+use super::plan::{FillEdit, TextFormat};
+use super::scan::{escape_xml, find_open, find_open_tag, Shape};
 
 pub fn plan_shape_format(
     xml: &str,
@@ -68,6 +68,182 @@ pub fn plan_shape_format(
         }
     }
     edits
+}
+
+/// Plans the `p:spPr` fill edit for one shape (#4194). Only the fill child of
+/// the target shape changes; siblings, geometry, outline and effects stay
+/// byte-identical. Shapes with no `p:spPr` cannot receive a fill safely and are
+/// refused with the typed warning instead of pretending the colour was saved.
+pub fn plan_shape_fill(
+    xml: &str,
+    shape: &Shape,
+    fill: &FillEdit,
+) -> Result<Option<FormatEdit>, String> {
+    let (open_end, close_start, self_closing) =
+        shape_properties_span(xml, shape.start, shape.end)
+            .ok_or_else(|| "shape has no writable p:spPr".to_string())?;
+    let rendered = render_fill(fill);
+    if self_closing {
+        let slash = open_end
+            .checked_sub(2)
+            .filter(|slash| xml.get(*slash..open_end) == Some("/>"))
+            .ok_or_else(|| "shape p:spPr is not a valid self-closing element".to_string())?;
+        return Ok(Some(FormatEdit {
+            start: slash,
+            end: open_end,
+            replacement: format!(">{rendered}</p:spPr>"),
+        }));
+    }
+    if let Some((start, end)) = find_existing_fill(xml, open_end, close_start) {
+        return Ok(Some(FormatEdit {
+            start,
+            end,
+            replacement: rendered,
+        }));
+    }
+    let at = fill_insert_position(xml, open_end, close_start);
+    Ok(Some(FormatEdit {
+        start: at,
+        end: at,
+        replacement: rendered,
+    }))
+}
+
+fn shape_properties_span(
+    xml: &str,
+    shape_start: usize,
+    shape_end: usize,
+) -> Option<(usize, usize, bool)> {
+    let open = find_open_tag(xml, shape_start, "<p:spPr")?;
+    if open >= shape_end {
+        return None;
+    }
+    let tag_end = xml.get(open..shape_end)?.find('>')?.saturating_add(open);
+    let open_end = tag_end.saturating_add(1);
+    if xml.get(open..=tag_end)?.ends_with("/>") {
+        return Some((open_end, open_end, true));
+    }
+    let close_start = xml
+        .get(open_end..shape_end)?
+        .find("</p:spPr>")?
+        .saturating_add(open_end);
+    Some((open_end, close_start, false))
+}
+
+const FILL_ELEMENTS: [(&str, &str); 6] = [
+    ("<a:noFill", "</a:noFill>"),
+    ("<a:solidFill", "</a:solidFill>"),
+    ("<a:gradFill", "</a:gradFill>"),
+    ("<a:blipFill", "</a:blipFill>"),
+    ("<a:pattFill", "</a:pattFill>"),
+    ("<a:grpFill", "</a:grpFill>"),
+];
+
+fn find_existing_fill(xml: &str, from: usize, to: usize) -> Option<(usize, usize)> {
+    let skip = skipped_shape_children(xml, from, to);
+    let mut cursor = from;
+    while cursor < to {
+        let mut earliest: Option<(usize, &'static str, &'static str)> = None;
+        for (open, close) in FILL_ELEMENTS {
+            if let Some(start) = find_open_tag(xml, cursor, open) {
+                if start < to && earliest.map_or(true, |(best, _, _)| start < best) {
+                    earliest = Some((start, open, close));
+                }
+            }
+        }
+        let (start, open, close) = earliest?;
+        if let Some((_, skip_end)) = skip
+            .iter()
+            .find(|(skip_start, skip_to)| start >= *skip_start && start < *skip_to)
+        {
+            if *skip_end <= cursor {
+                break;
+            }
+            cursor = *skip_end;
+            continue;
+        }
+        return element_span(xml, start, to, open, close);
+    }
+    None
+}
+
+fn skipped_shape_children(xml: &str, from: usize, to: usize) -> Vec<(usize, usize)> {
+    let mut ranges = Vec::new();
+    for (open, close) in [("<a:ln", "</a:ln>"), ("<a:extLst", "</a:extLst>")] {
+        let mut cursor = from;
+        while let Some((start, end)) = element_span(xml, cursor, to, open, close) {
+            if end <= cursor {
+                break;
+            }
+            ranges.push((start, end));
+            cursor = end;
+        }
+    }
+    ranges
+}
+
+fn element_span(xml: &str, from: usize, to: usize, open: &str, close: &str) -> Option<(usize, usize)> {
+    let start = find_open_tag(xml, from, open)?;
+    if start >= to {
+        return None;
+    }
+    let tag_end = xml.get(start..to)?.find('>')?.saturating_add(start);
+    if xml.get(start..=tag_end)?.ends_with("/>") {
+        return Some((start, tag_end.saturating_add(1)));
+    }
+    let end = xml
+        .get(tag_end..to)?
+        .find(close)?
+        .saturating_add(tag_end)
+        .saturating_add(close.len());
+    if end > to {
+        return None;
+    }
+    Some((start, end))
+}
+
+fn fill_insert_position(xml: &str, from: usize, to: usize) -> usize {
+    [
+        "<a:ln",
+        "<a:effectLst",
+        "<a:effectDag",
+        "<a:scene3d",
+        "<a:sp3d",
+        "<a:extLst",
+    ]
+    .iter()
+    .filter_map(|tag| find_open_tag(xml, from, tag))
+    .filter(|at| *at < to)
+    .min()
+    .unwrap_or(to)
+}
+
+fn render_fill(fill: &FillEdit) -> String {
+    match fill {
+        FillEdit::None => "<a:noFill/>".to_string(),
+        FillEdit::Solid { color, opacity } => {
+            let hex = normalize_color(color)
+                .unwrap_or_else(|| "000000".to_string())
+                .to_ascii_uppercase();
+            let alpha = opacity
+                .filter(|value| value.is_finite())
+                .map(|value| value.clamp(0.0, 1.0))
+                .map(|value| {
+                    format!(
+                        "<a:alpha val=\"{}\"/>",
+                        (value * 100_000.0).round() as i64
+                    )
+                });
+            match alpha {
+                Some(alpha) => format!(
+                    "<a:solidFill><a:srgbClr val=\"{hex}\">{alpha}</a:srgbClr></a:solidFill>"
+                ),
+                None => format!(
+                    "<a:solidFill><a:srgbClr val=\"{hex}\"/></a:solidFill>"
+                ),
+            }
+        }
+    }
 }
 
 fn render_rpr(current: Option<&str>, desired: &TextFormat, changed: Changed) -> String {

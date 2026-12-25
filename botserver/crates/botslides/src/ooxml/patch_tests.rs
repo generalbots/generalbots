@@ -96,6 +96,7 @@ fn only_the_planned_part_changes() {
             }],
             geometry: None,
             format: None,
+            fill: None,
         }],
         tables: Vec::new(),
     };
@@ -129,6 +130,7 @@ fn an_inserted_paragraph_inherits_its_neighbour_formatting() {
             }],
             geometry: None,
             format: None,
+            fill: None,
         }],
         tables: Vec::new(),
     };
@@ -171,6 +173,7 @@ fn a_removed_paragraph_leaves_the_others_verbatim() {
             paragraphs: vec![ParagraphOp::Remove { index: 1 }],
             geometry: None,
             format: None,
+            fill: None,
         }],
         tables: Vec::new(),
     };
@@ -206,6 +209,7 @@ fn a_moved_shape_writes_only_the_rectangle_numbers() {
                 height: 100.0,
             }),
             format: None,
+            fill: None,
         }],
         tables: Vec::new(),
     };
@@ -233,6 +237,7 @@ fn a_plan_that_resolves_to_nothing_keeps_the_package() {
             }],
             geometry: None,
             format: None,
+            fill: None,
         }],
         tables: Vec::new(),
     };
@@ -259,6 +264,7 @@ fn moving_one_editor_pixel_writes_exactly_12700_emu_and_is_idempotent() {
             paragraphs: Vec::new(),
             geometry: Some(geometry),
             format: None,
+            fill: None,
         }],
         tables: Vec::new(),
     };
@@ -277,6 +283,7 @@ fn moving_one_editor_pixel_writes_exactly_12700_emu_and_is_idempotent() {
                 paragraphs: Vec::new(),
                 geometry: Some(geometry),
                 format: None,
+                fill: None,
             }],
             tables: Vec::new(),
         }],

@@ -11,7 +11,7 @@
 //! [`super::package`], which raw-copies every untouched entry.
 
 use super::edits::{apply_edits, emu_value, single_line, Edit};
-use super::format_patch::plan_shape_format;
+use super::format_patch::{plan_shape_fill, plan_shape_format};
 use super::package::rewrite_package;
 use super::paragraphs::{render_paragraph, resolve_run_edit};
 use super::plan::{GeometryPx, ParagraphOp, SlidePatch, SlideStructure, MIN_EXTENT_PX};
@@ -230,6 +230,19 @@ fn plan_edits(
                     format_edit.start,
                     format_edit.end,
                     format_edit.replacement,
+                    *seq,
+                ));
+                *seq = seq.saturating_add(1);
+            }
+        }
+        if let Some(fill) = &shape_patch.fill {
+            let edit = plan_shape_fill(xml, shape, fill)
+                .map_err(|error| format!("{}: shape {shape_index}: {error}", patch.part))?;
+            if let Some(edit) = edit {
+                edits.push(Edit::new(
+                    edit.start,
+                    edit.end,
+                    edit.replacement,
                     *seq,
                 ));
                 *seq = seq.saturating_add(1);

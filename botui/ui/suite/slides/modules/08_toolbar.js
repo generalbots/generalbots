@@ -1216,6 +1216,18 @@ window.GBSlidesExport = function (event) {
     }
   }
 
+  function markLedgerExportFailed(error, headers) {
+    if (window.GBSlidesLedger && typeof window.GBSlidesLedger.markExportFailed === "function") {
+      try { window.GBSlidesLedger.markExportFailed(error, headers); } catch (_) { /* optional */ }
+    }
+  }
+
+  function markLedgerFlushPending(value) {
+    if (window.GBSlidesLedger && typeof window.GBSlidesLedger.markFlushPending === "function") {
+      try { window.GBSlidesLedger.markFlushPending(value !== false); } catch (_) { /* optional */ }
+    }
+  }
+
   function readResponseFailure(response) {
     if (response && typeof response.json === "function") {
       return response.json().catch(function () { return null; }).then(function (body) {
@@ -1326,9 +1338,7 @@ window.GBSlidesExport = function (event) {
         gbSlidesSetExportBusy(targetForm, false);
         gbSlidesCloseExportForm(targetForm);
       } catch (error) {
-        if (window.GBSlidesLedger && typeof window.GBSlidesLedger.markExportFailed === "function") {
-          window.GBSlidesLedger.markExportFailed(error, exportHeaders);
-        }
+        markLedgerExportFailed(error, exportHeaders);
         gbSlidesReportExportFailure(targetForm, gbSlidesExportFailureMessage(error, format));
       }
     } finally {
@@ -1354,8 +1364,10 @@ window.GBSlidesExport = function (event) {
         local ? gbSlidesExportT("slides-export-waiting-save", "Waiting for the presentation to be saved…")
           : gbSlidesExportT("slides-export-flushing", "Saving pending changes…"),
         10, "busy");
+      markLedgerFlushPending(true);
       var pending = ensure({ purpose: format });
       function finishEnsure(result) {
+        markLedgerFlushPending(false);
         if (!result || !result.ok) {
           clearExportInFlight();
           if (result && result.cancelled) {
@@ -1364,6 +1376,7 @@ window.GBSlidesExport = function (event) {
               gbSlidesExportT("slides-export-cancelled", "Export cancelled — your deck is unchanged."), null, "idle");
             return;
           }
+          markLedgerExportFailed(result || { message: "Pending changes were not saved" });
           gbSlidesReportExportFailure(form,
             (result && result.message) || gbSlidesExportFailureMessage(result, format));
           return;
@@ -1381,12 +1394,15 @@ window.GBSlidesExport = function (event) {
         }
         runExport(deck, form, selectedRevision).then(clearExportInFlight, function (error) {
           clearExportInFlight();
+          markLedgerExportFailed(error);
           gbSlidesReportExportFailure(form, gbSlidesExportFailureMessage(error, format));
         });
       }
       if (pending && typeof pending.then === "function") {
         pending.then(finishEnsure, function (error) {
+          markLedgerFlushPending(false);
           clearExportInFlight();
+          markLedgerExportFailed(error);
           gbSlidesReportExportFailure(form, gbSlidesExportFailureMessage(error, format));
         });
         return false;
@@ -1395,14 +1411,17 @@ window.GBSlidesExport = function (event) {
         finishEnsure(pending);
         return false;
       }
+      markLedgerFlushPending(false);
     } else if (local) {
       clearExportInFlight();
-      gbSlidesReportExportFailure(form,
-        gbSlidesExportFailureMessage({ code: "slides_export_unsaved" }, format));
+      var unsaved = gbSlidesExportFailureMessage({ code: "slides_export_unsaved" }, format);
+      markLedgerExportFailed({ message: unsaved });
+      gbSlidesReportExportFailure(form, unsaved);
       return false;
     }
     runExport(deck, form, selectedRevision).then(clearExportInFlight, function (error) {
       clearExportInFlight();
+      markLedgerExportFailed(error);
       gbSlidesReportExportFailure(form, gbSlidesExportFailureMessage(error, format));
     });
     return false;

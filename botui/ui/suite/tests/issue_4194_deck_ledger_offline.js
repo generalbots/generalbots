@@ -29,6 +29,8 @@ check(/GBSlidesExportWarningDetails/.test(toolbar) &&
   /Affected slides:/.test(toolbar) && /GBSlidesMarkExported/.test(toolbar),
   "export confirmation lists affected slides/features before download and marks success");
 check(/markExportFailed/.test(toolbar), "export failures are recorded without clearing changes");
+check(/markLedgerFlushPending/.test(toolbar) && /markLedgerExportFailed/.test(toolbar),
+  "save/export flow marks pending flushes and failed flushes in the ledger");
 
 function fakeNode(tag) {
   return {
@@ -138,6 +140,9 @@ check(/Slide 1/.test(details.text) && /Shape rotation/.test(details.text) &&
 const exportDetails = sandbox.GBSlidesExportWarningDetails("shape_rotation_unsupported");
 check(exportDetails && exportDetails.slides[0] === 1 && /Shape rotation/.test(exportDetails.text),
   "export warning hook returns affected slides and features");
+const fillDetails = Ledger.warningDetails("shape_fill_unsupported");
+check(fillDetails.slides.indexOf(1) >= 0 && /Shape fill \/ colour/.test(fillDetails.text),
+  "shape fill warning names the affected slide and human feature");
 
 check(/users\/u1\/presentations\/deck-4194\.json/.test(Ledger.destinationText()),
   "destination shows the actual Drive save target");
@@ -149,6 +154,36 @@ Ledger.state.exportFailed = true;
 Ledger.state.exportState = "failed";
 check(/failed|cannot|unchanged/i.test(Ledger.state.exportFailed ? "failed" : ""),
   "export failure state is distinct from a saved copy");
+
+Ledger.applySaveReceipt({
+  fidelity: "not_written",
+  reason: "patch_refused",
+  code: "patch_refused",
+  model_revision: 1798149333485
+});
+check(Ledger.state.exportState === "write-failed" && Ledger.state.exportFailed === false,
+  "save-back refusal is recorded as not written while the model save stands");
+check(Ledger.state.lastRevision === 1798149333485,
+  "save receipt updates the last successful model revision");
+
+Ledger.applySaveReceipt({
+  fidelity: "preserved",
+  target: { bucket: "gbo", path: "users/u1/presentations/deck-4194.pptx", in_place: true }
+});
+check(Ledger.state.exportState === "updated", "in-place save receipt reports the original updated");
+Ledger.applySaveReceipt({
+  fidelity: "regenerated+theme",
+  reason: "patch_refused",
+  target: { bucket: "gbo", path: "users/u1/presentations/deck-4194.gbslides.pptx", in_place: false }
+});
+check(Ledger.state.exportState === "local-copy", "sibling copy save receipt is distinct from original update");
+Ledger.applySaveReceipt({ fidelity: "model_only", target: { bucket: "gbo", path: "users/u1/presentations/deck-4194.json" } });
+check(Ledger.state.exportState === "model-only", "model-only save is distinct from a PPTX write");
+
+Ledger.markFlushPending(true);
+check(Ledger.state.flushPending === true, "pending flush state is visible before export");
+Ledger.markFlushPending(false);
+check(Ledger.state.flushPending === false, "flush state clears when the save finishes");
 
 if (failures.length) {
   console.error(`\n${failures.length} failure(s), ${passed} passed`);

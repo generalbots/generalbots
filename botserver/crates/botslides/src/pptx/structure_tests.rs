@@ -44,6 +44,7 @@ fn insert_at(anchor: usize, anchor_id: Option<u32>, after: bool, text: &str) -> 
         paragraphs: vec![text.to_string()],
         geometry: None,
         format: None,
+        fill: None,
     }
 }
 

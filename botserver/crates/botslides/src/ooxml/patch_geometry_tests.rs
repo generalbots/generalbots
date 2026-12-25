@@ -21,6 +21,7 @@ fn a_zero_height_line_stays_zero_height_when_moved() {
                 height: 0.5,
             }),
             format: None,
+            fill: None,
         }],
         tables: Vec::new(),
     };
@@ -54,6 +55,7 @@ fn a_shape_patch_resolves_by_persisted_shape_id_not_positional_index() {
             }],
             geometry: None,
             format: None,
+            fill: None,
         }],
         tables: Vec::new(),
     };
@@ -87,6 +89,7 @@ fn a_shape_patch_with_a_missing_persisted_id_is_refused() {
             }],
             geometry: None,
             format: None,
+            fill: None,
         }],
         tables: Vec::new(),
     };
@@ -113,6 +116,7 @@ fn a_shape_patch_with_a_duplicate_persisted_id_is_refused() {
             }],
             geometry: None,
             format: None,
+            fill: None,
         }],
         tables: Vec::new(),
     };
@@ -137,6 +141,7 @@ fn out_of_range_geometry_is_refused_instead_of_skipped() {
                 height: 10.0,
             }),
             format: None,
+            fill: None,
         }],
         tables: Vec::new(),
     };

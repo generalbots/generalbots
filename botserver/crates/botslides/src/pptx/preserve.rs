@@ -32,7 +32,7 @@
 //! warning and leaves the source untouched, so the caller can never claim a
 //! lossy rebuild as a save.
 
-use crate::ooxml::update_pptx_parts_and_structure;
+use crate::ooxml::{update_pptx_parts_and_structure, FillEdit};
 use crate::types::{PptxPatchReport, PptxPatchWarning};
 
 use super::alignment::align_slides;
@@ -104,6 +104,18 @@ pub fn preserve_pptx(
             let (mapping, _) = align_shapes(&source_slide.shapes, &model_slide.shapes);
             for (model_shape_index, source_shape_index) in mapping.iter().enumerate() {
                 let Some(source_shape_index) = source_shape_index else {
+                    // A shape added to an existing slide has no baseline shape
+                    // to compare against: its canvas fill is its desired fill.
+                    if let Some(shape) = model_slide.shapes.get_mut(model_shape_index) {
+                        if shape.fill_change.is_none() {
+                            if let Some(color) = shape.fill.clone() {
+                                shape.fill_change = Some(FillEdit::Solid {
+                                    color,
+                                    opacity: shape.fill_opacity,
+                                });
+                            }
+                        }
+                    }
                     continue;
                 };
                 let (Some(shape), Some(imported), Some(source_shape)) = (
@@ -158,6 +170,37 @@ pub fn preserve_pptx(
                 }
                 if authored.align.is_none() && shape.format.align == imported.format.align {
                     shape.format.align = None;
+                }
+                // #4194 — compare the canvas fill against the fresh import of
+                // the same package. Equal means the fill is untouched and must
+                // stay byte-identical; a real colour/alpha change becomes a
+                // typed `p:spPr` fill patch instead of being silently kept.
+                if shape.fill == imported.fill && shape.fill_opacity == imported.fill_opacity {
+                    shape.fill_change = None;
+                } else {
+                    shape.fill_change = Some(match shape.fill.as_deref() {
+                        Some(color) => FillEdit::Solid {
+                            color: color.to_string(),
+                            opacity: shape.fill_opacity,
+                        },
+                        None => FillEdit::None,
+                    });
+                }
+            }
+        }
+    }
+    // Added slides have no source shapes to compare against; their canvas fill
+    // is written into the freshly created shape parts.
+    for index in &alignment.added {
+        if let Some(slide) = normalized.get_mut(*index) {
+            for shape in &mut slide.shapes {
+                if shape.fill_change.is_none() {
+                    if let Some(color) = shape.fill.clone() {
+                        shape.fill_change = Some(FillEdit::Solid {
+                            color,
+                            opacity: shape.fill_opacity,
+                        });
+                    }
                 }
             }
         }

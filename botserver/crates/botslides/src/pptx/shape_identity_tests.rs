@@ -89,6 +89,7 @@ fn rewrite_patch(shape_id: Option<u32>) -> SlidePatch {
             }],
             geometry: None,
             format: None,
+            fill: None,
         }],
         tables: Vec::new(),
     }
