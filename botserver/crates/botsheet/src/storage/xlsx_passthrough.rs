@@ -131,10 +131,6 @@ fn patch_package(
     let shared_xml = entry_text(&entries, "xl/sharedStrings.xml").ok();
     let mut shared = SharedStrings::from_xml(shared_xml.as_deref());
     let workbook_xml = entry_text(&entries, "xl/workbook.xml").ok();
-    let manual_calculation = workbook_xml
-        .as_deref()
-        .and_then(|xml| super::xlsx_workbook_meta::WorkbookMeta::parse(xml, None).ok())
-        .is_some_and(|meta| meta.is_manual_calculation());
     let original_shared_refs = if shared.has_table() {
         Some(shared_reference_count(&entries)?)
     } else {
@@ -155,8 +151,6 @@ fn patch_package(
     let mut changed_cells: std::collections::HashSet<(String, u32, u32)> =
         std::collections::HashSet::new();
     let mut semantic_edit = false;
-    let mut formula_changed = false;
-    let mut cache_written = false;
 
     // 3. Rewrite only the worksheet cell data; everything else stays verbatim.
     for (index, worksheet) in sheet.worksheets.iter().enumerate() {
@@ -192,8 +186,6 @@ fn patch_package(
         report.cells_preserved = report.cells_preserved.saturating_add(patch.preserved);
         report.cells_reemitted = report.cells_reemitted.saturating_add(patch.reemitted);
         semantic_edit |= patch.semantic_edit;
-        formula_changed |= patch.formula_changed;
-        cache_written |= patch.cache_written;
         for (row, col) in patch.changed_cells {
             changed_cells.insert((worksheet.name.clone(), row, col));
         }
@@ -205,16 +197,6 @@ fn patch_package(
         } else if let Some(entry) = entries.iter_mut().find(|(n, _)| n == &binding.target) {
             entry.1 = patched;
         }
-    }
-
-    // Manual calculation mode: Excel does not recalculate caches on input
-    // edits. Preserve an independent literal edit (existing caches untouched),
-    // but refuse to write recalculated formula caches or formula edits.
-    if manual_calculation && (formula_changed || cache_written) {
-        return Err(
-            "workbook is in manual calculation mode; refusing to preserve a formula edit or recalculated formula cache"
-                .to_string(),
-        );
     }
 
     // 4. Persist new strings and reconcile the shared-string count whenever the
@@ -254,14 +236,7 @@ fn patch_package(
         ) {
             return Err(reason);
         }
-        let charts_changed =
-            super::xlsx_chart_cache::reconcile_chart_caches(&mut entries, sheet, &changed_cells)?;
-        if manual_calculation && charts_changed {
-            return Err(
-                "workbook is in manual calculation mode; refusing to preserve a recalculated chart cache"
-                    .to_string(),
-            );
-        }
+        super::xlsx_chart_cache::reconcile_chart_caches(&mut entries, sheet, &changed_cells)?;
         super::xlsx_pivot_refresh::reconcile_pivot_caches(&entries, sheet, &changed_cells)?;
     }
 

@@ -100,21 +100,40 @@ fn x05_recalculates_exact_dependencies_and_keeps_independent_cache_bytes() {
 }
 
 #[test]
-fn x05_manual_mode_refuses_formula_and_cache_writes_but_allows_independent_literal() {
+fn x05_manual_mode_preserves_flag_and_refreshes_recalculated_caches() {
     let bytes = formula_fixture(MANUAL_CALC);
     let mut recalculated = import(&bytes);
     set_number(&mut recalculated, 0, "1,1", 9.0);
     recalc_edit(&mut recalculated, 0, 1, 1);
     assert_eq!(number_at(&recalculated, 0, "1,2"), 18.0);
-    let error = crate::storage::produce_xlsx(&recalculated)
-        .expect_err("manual mode must refuse recalculated dependent caches");
-    assert!(error.contains("manual calculation"), "{error}");
-    assert!(error.contains("refusing to preserve"), "{error}");
+    let produced = crate::storage::produce_xlsx(&recalculated)
+        .expect("manual mode save/export must produce an artifact");
+    assert_eq!(produced.plan, crate::storage::XlsxPlan::Preserve);
     assert_eq!(
-        recalculated.source_bytes.as_deref(),
-        Some(bytes.as_slice()),
-        "refused manual save leaves the source package untouched"
+        part_text(&produced.bytes, "xl/workbook.xml"),
+        part_text(&bytes, "xl/workbook.xml"),
+        "manual calculation flag stays intact"
     );
+    let sheet1 = part_text(&produced.bytes, "xl/worksheets/sheet1.xml");
+    assert!(sheet1.contains(r#"<c r="B2"><v>9</v></c>"#), "{sheet1}");
+    assert!(
+        sheet1.contains(r#"<c r="C2"><f>$B$2*2</f><v>18</v></c>"#),
+        "dependent cache refreshed in manual mode: {sheet1}"
+    );
+    assert!(
+        sheet1.contains(r#"<c r="D2"><f>3*4</f><v>12</v></c>"#),
+        "independent formula cache stays byte-identical: {sheet1}"
+    );
+    assert!(
+        part_text(&produced.bytes, "xl/worksheets/sheet2.xml")
+            .contains(r#"<c r="A1"><f>Sheet1!C2+1</f><v>19</v></c>"#),
+        "cross-sheet dependent cache refreshed in manual mode"
+    );
+    let reopened = import(&produced.bytes);
+    assert_eq!(number_at(&reopened, 0, "1,1"), 9.0);
+    assert_eq!(number_at(&reopened, 0, "1,2"), 18.0);
+    assert_eq!(number_at(&reopened, 0, "1,3"), 12.0);
+    assert_eq!(number_at(&reopened, 1, "0,0"), 19.0);
 
     let mut safe = import(&bytes);
     set_number(&mut safe, 0, "1,4", 6.0);
@@ -149,13 +168,23 @@ fn x05_manual_mode_refuses_formula_and_cache_writes_but_allows_independent_liter
     cell.formula = Some("=$B$2*3".to_string());
     cell.typed = Some(CellValue::Number(21.0));
     cell.value = Some("21".to_string());
-    let error = crate::storage::produce_xlsx(&formula_edit)
-        .expect_err("manual mode must refuse formula edits");
-    assert!(error.contains("manual calculation"), "{error}");
+    recalc_edit(&mut formula_edit, 0, 1, 2);
+    let saved = crate::storage::produce_xlsx(&formula_edit)
+        .expect("manual mode formula edit must produce an artifact");
     assert_eq!(
-        formula_edit.source_bytes.as_deref(),
-        Some(bytes.as_slice()),
-        "refused formula edit leaves source bytes untouched"
+        part_text(&saved.bytes, "xl/workbook.xml"),
+        part_text(&bytes, "xl/workbook.xml"),
+        "manual calculation flag stays intact after formula edit"
+    );
+    let sheet1 = part_text(&saved.bytes, "xl/worksheets/sheet1.xml");
+    assert!(
+        sheet1.contains(r#"<c r="C2"><f>$B$2*3</f><v>21</v></c>"#),
+        "edited formula stays live with refreshed cache: {sheet1}"
+    );
+    assert!(
+        part_text(&saved.bytes, "xl/worksheets/sheet2.xml")
+            .contains(r#"<c r="A1"><f>Sheet1!C2+1</f><v>22</v></c>"#),
+        "formula dependents refreshed in manual mode"
     );
 }
 

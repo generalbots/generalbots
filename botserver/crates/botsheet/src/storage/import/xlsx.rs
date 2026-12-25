@@ -32,6 +32,16 @@ pub(crate) fn parse_xlsx_to_worksheets_after_preflight(
     parse_xlsx_to_worksheets_inner(bytes, ext, true)
 }
 
+/// Reads `<calcPr fullCalcOnLoad="1">` from the raw package.
+fn workbook_requests_full_recalculation(bytes: &[u8]) -> bool {
+    match botcore::office_zip::read_part_text(bytes, "xl/workbook.xml") {
+        Ok(Some(xml)) => super::super::xlsx_workbook_meta::WorkbookMeta::parse(&xml, None)
+            .ok()
+            .is_some_and(|meta| meta.full_calc_on_load),
+        _ => false,
+    }
+}
+
 fn parse_xlsx_to_worksheets_inner(
     bytes: &[u8],
     ext: &str,
@@ -214,7 +224,15 @@ fn parse_xlsx_to_worksheets_inner(
                 // the workbook must be calculated before charts resolve their
                 // ranges — otherwise every series comes back empty and the
                 // dashboard shows blank boxes (#2152).
-                let recalculated = botsheet_core::recalc::recalculate_if_needed(&mut worksheets);
+                // #4252/#4247 — a workbook declaring `fullCalcOnLoad="1"` asks
+                // readers to recompute every formula on open. Do that before
+                // resolving charts so injected/stale cached results (cells and
+                // chart numCache) never survive import or get exported back.
+                let recalculated = if workbook_requests_full_recalculation(bytes) {
+                    botsheet_core::recalc::recalculate_workbook(&mut worksheets)
+                } else {
+                    botsheet_core::recalc::recalculate_if_needed(&mut worksheets)
+                };
                 if recalculated > 0 {
                     log::info!("xlsx import recalculated {recalculated} formula cells");
                 }

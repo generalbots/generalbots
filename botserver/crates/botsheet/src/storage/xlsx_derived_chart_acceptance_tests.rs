@@ -144,29 +144,29 @@ fn x06_chart_cache_refreshes_changed_point_and_keeps_unrelated_parts() {
 }
 
 #[test]
-fn x05_manual_mode_refuses_chart_cache_rewrite_and_keeps_unrelated_chart() {
+fn x05_manual_mode_refreshes_chart_cache_and_keeps_unrelated_chart() {
     let bytes = chart_package_with_calc("Sheet1!$B$2:$B$3", MANUAL_CALC);
     let original_chart = part(&bytes, "xl/charts/chart1.xml");
     let original_workbook = part(&bytes, "xl/workbook.xml");
 
     let mut affected = import(&bytes);
     set_number(&mut affected, 0, "1,1", 9.0);
-    let error = crate::storage::produce_xlsx(&affected)
-        .expect_err("manual mode must refuse chart cache rewrites");
-    assert!(error.contains("manual calculation"), "{error}");
-    assert!(
-        error.contains("refusing to preserve a recalculated chart cache"),
-        "{error}"
+    let produced = crate::storage::produce_xlsx(&affected)
+        .expect("manual mode chart save/export must produce an artifact");
+    assert_eq!(produced.plan, crate::storage::XlsxPlan::Preserve);
+    assert_eq!(
+        part(&produced.bytes, "xl/workbook.xml"),
+        original_workbook,
+        "manual calculation flag stays intact"
     );
+    let chart = part_text(&produced.bytes, "xl/charts/chart1.xml");
+    assert!(chart.contains("<c:v>9</c:v>"), "updated chart point: {chart}");
+    assert!(!chart.contains("<c:v>7</c:v>"), "stale chart point removed: {chart}");
+    assert!(chart.contains("<c:v>8</c:v>"), "unchanged point kept: {chart}");
     assert_eq!(
         affected.source_bytes.as_deref(),
         Some(bytes.as_slice()),
-        "refused manual chart save leaves source bytes untouched"
-    );
-    assert_eq!(
-        part(&bytes, "xl/charts/chart1.xml"),
-        original_chart,
-        "source package chart bytes remain untouched"
+        "source package bytes remain untouched"
     );
 
     let mut safe = import(&bytes);

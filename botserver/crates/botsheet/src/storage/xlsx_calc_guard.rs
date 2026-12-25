@@ -6,11 +6,9 @@
 //! the save is refused instead of writing a plausible stale value. No network
 //! fetch is ever attempted.
 //!
-//! Manual calculation mode (`calcMode="manual"`) follows the same fail-closed
-//! rule for caches: an independent literal edit that leaves authored formula
-//! caches untouched keeps the manual flag and succeeds, while any formula edit
-//! or recalculated formula/chart cache write is refused before package bytes
-//! are produced because Excel would not recalculate those caches automatically.
+//! Calculation mode metadata (`calcMode="manual"`) is preserved byte-for-byte;
+//! refreshed formula/chart caches are written from the recalculated model so a
+//! save never exposes stale values under either calculation mode.
 
 use std::collections::{HashMap, HashSet, VecDeque};
 

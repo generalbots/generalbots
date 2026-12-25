@@ -18,24 +18,34 @@ fn manual_calculation_and_zero_denominator_derivatives_reconcile() {
     let mut manual_sheet = import(&manual);
     apply_k2_correction(&mut manual_sheet, 34145.0);
     assert_no_errors(&manual_sheet);
-    let error = crate::storage::produce_xlsx(&manual_sheet)
-        .err()
-        .expect("manual mode must refuse recalculated dependent caches");
-    assert!(error.contains("manual calculation"), "{error}");
-    assert!(
-        error.contains("refusing to preserve"),
-        "refusal must be explicit: {error}"
-    );
+    let manual_saved = save(&manual_sheet);
+    let manual_parts = read_entries(&manual_saved).expect("manual saved package");
     assert_eq!(
-        manual_sheet.source_bytes.as_deref(),
-        Some(manual.as_slice()),
-        "refused manual save leaves the source package untouched"
-    );
-    assert_eq!(
-        part_text(&read_entries(&manual).expect("manual source"), "xl/workbook.xml"),
+        part_text(&manual_parts, "xl/workbook.xml"),
         manual_workbook,
         "manual calculation mode stays intact"
     );
+    assert_eq!(total_formulas(&manual_parts), 1436);
+    let manual_sheet2 = part_text(&manual_parts, "xl/worksheets/sheet2.xml");
+    let manual_sheet3 = part_text(&manual_parts, "xl/worksheets/sheet3.xml");
+    assert!(cell_xml(&manual_sheet2, "K2").contains("<v>34145</v>"));
+    assert!(cell_xml(&manual_sheet2, "L2").contains("<v>-3075</v>"));
+    let manual_b5 = cell_xml(&manual_sheet3, "B5");
+    assert!(manual_b5.contains("<v>193312</v>"), "manual B5 refreshed: {manual_b5}");
+    assert!(!manual_b5.contains("193311"), "manual stale cache must not survive");
+    let manual_chart1 = part_text(&manual_parts, "xl/charts/chart1.xml");
+    assert!(manual_chart1.contains("<v>193312</v>"));
+    assert!(!manual_chart1.contains("<v>193311</v>"));
+    let manual_chart2 = part_text(&manual_parts, "xl/charts/chart2.xml");
+    let manual_margin = (7803.0_f64 / 193312.0_f64).to_string();
+    assert!(
+        manual_chart2.contains(&format!("<v>{manual_margin}</v>")),
+        "manual chart2 cache refreshed: {manual_chart2}"
+    );
+    let manual_reopen = import(&manual_saved);
+    assert_no_errors(&manual_reopen);
+    close(number(&manual_reopen, "Dados", "L2"), -3075.0, "manual reopen L2");
+    close(number(&manual_reopen, "Pivot Mensal", "B5"), 193312.0, "manual reopen B5");
 
     let mut zero_parts = read_entries(&original).expect("zero denominator package");
     replace_part(
