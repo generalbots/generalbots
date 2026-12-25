@@ -245,6 +245,7 @@ check(/<span class="sl-run"/.test(resyncHtml) && /data-bold="true"/.test(resyncH
   /data-bold="false"/.test(resyncHtml), "resync keeps mixed run formatting: " + resyncHtml);
 check(/dir="rtl"/.test(resyncHtml) && /data-bullet="•"/.test(resyncHtml) &&
   /class="sl-bullet"/.test(resyncHtml), "resync keeps RTL and bullet markup: " + resyncHtml);
+check(/color:#ffffff/.test(resyncHtml), "resync emits valid CSS colors for bare hex model colors: " + resyncHtml);
 check(syncHost.textContent === "", "resync did not overwrite the structured host with plain textContent");
 sandbox.SlideCanvas.activeCanvas = function () { return null; };
 

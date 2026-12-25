@@ -279,6 +279,13 @@
       .replace(/"/g, "&quot;");
   }
 
+  function cssColor(value) {
+    var raw = String(value === null || value === undefined ? "" : value).trim();
+    if (!raw) return "";
+    if (/^[0-9a-fA-F]{3}$/.test(raw) || /^[0-9a-fA-F]{6}$/.test(raw)) return "#" + raw;
+    return raw;
+  }
+
   function runHtml(run) {
     var style = "";
     if (run.bold === true) style += "font-weight:700;";
@@ -286,8 +293,8 @@
     if (run.italic === true) style += "font-style:italic;";
     else if (run.italic === false) style += "font-style:normal;";
     if (run.underline === true) style += "text-decoration:underline;";
-    if (run.color) style += "color:" + escapeHtml(run.color) + ";";
-    if (run.highlight) style += "background-color:" + escapeHtml(run.highlight) + ";";
+    if (run.color) style += "color:" + escapeHtml(cssColor(run.color)) + ";";
+    if (run.highlight) style += "background-color:" + escapeHtml(cssColor(run.highlight)) + ";";
     if (run.font_size) style += "font-size:" + Number(run.font_size) + "px;";
     if (run.font_family) style += "font-family:" + escapeHtml(run.font_family) + ";";
     var text = String(run.text || "");

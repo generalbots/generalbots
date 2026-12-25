@@ -85,6 +85,13 @@
     return update;
   }
 
+  function normalizeColor(value) {
+    var raw = String(value === null || value === undefined ? "" : value).trim();
+    if (!raw) return "";
+    if (/^[0-9a-fA-F]{3}$/.test(raw) || /^[0-9a-fA-F]{6}$/.test(raw)) return "#" + raw;
+    return raw;
+  }
+
   function applyStyle(el, style) {
     if (!el || !style || typeof style !== "object") return false;
     var changed = false;
@@ -99,8 +106,8 @@
     set("fontWeight", style.font_weight);
     set("fontStyle", style.font_style);
     set("textAlign", style.text_align);
-    set("color", style.color);
-    set("background", style.fill);
+    set("color", style.color ? normalizeColor(style.color) : style.color);
+    set("background", style.fill ? normalizeColor(style.fill) : style.fill);
     set("fontSize", style.font_size, "px");
     set("fontFamily", style.font_family);
     if (style.rtl !== undefined && style.rtl !== null) {
