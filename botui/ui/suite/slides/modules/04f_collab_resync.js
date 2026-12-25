@@ -74,6 +74,11 @@
     if (element.content && typeof element.content.text === "string") {
       update.text = element.content.text;
     }
+    // #4187 — carry the structured paragraphs/runs/bullet/RTL so resync paints
+    // the same DOM as the server fragment instead of flattening to plain text.
+    if (element.content && typeof element.content === "object") {
+      update.content = element.content;
+    }
     if (element.style && typeof element.style === "object") {
       update.style = element.style;
     }
@@ -98,6 +103,24 @@
     set("background", style.fill);
     set("fontSize", style.font_size, "px");
     set("fontFamily", style.font_family);
+    if (style.rtl !== undefined && style.rtl !== null) {
+      var direction = style.rtl ? "rtl" : "ltr";
+      if (el.style && el.style.direction !== direction) {
+        el.style.direction = direction;
+        changed = true;
+      }
+      if (el.setAttribute) el.setAttribute("dir", direction);
+    }
+    if (style.bullet !== undefined && style.bullet !== null) {
+      if (el.dataset) {
+        if (style.bullet) {
+          el.dataset.bullet = style.bullet;
+        } else {
+          delete el.dataset.bullet;
+          if (el.removeAttribute) el.removeAttribute("data-bullet");
+        }
+      }
+    }
     if (style.opacity !== undefined && style.opacity !== null) {
       var opacity = Number(style.opacity);
       if (isFinite(opacity)) set("opacity", Math.max(0, Math.min(1, opacity)));
@@ -137,12 +160,23 @@
         window.SlideCanvas.updateRotationInput(el);
       }
     }
-    if (typeof update.text === "string") {
+    if (typeof update.text === "string" || (update.content && typeof update.content === "object")) {
       var host = el.querySelector ? el.querySelector(".sl-text, p, span") : null;
-      var target = host || el;
-      if (target.textContent !== update.text) {
-        target.textContent = update.text;
+      var payload = window.SlidesUndoPayload;
+      var rich = !!(update.content && Array.isArray(update.content.paragraphs) &&
+        update.content.paragraphs.length);
+      var rendered = false;
+      if (update.content && payload && typeof payload.renderTextInto === "function" && (rich || host)) {
+        rendered = payload.renderTextInto(el, update.content);
+      }
+      if (rendered) {
         changed = true;
+      } else if (typeof update.text === "string") {
+        var target = host || el;
+        if (target.textContent !== update.text) {
+          target.textContent = update.text;
+          changed = true;
+        }
       }
     }
     if (update.style && applyStyle(el, update.style)) changed = true;

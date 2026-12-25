@@ -135,7 +135,7 @@ pub(super) fn model_signature(slide: &ModelSlide) -> String {
 
 fn format_token(text_format: &TextFormat) -> String {
     format!(
-        "{}:{}:{}:{}:{}:{}",
+        "{}:{}:{}:{}:{}:{}:{}:{}",
         text_format.bold.map(|value| value as u8).unwrap_or(2),
         text_format.italic.map(|value| value as u8).unwrap_or(2),
         text_format
@@ -145,6 +145,8 @@ fn format_token(text_format: &TextFormat) -> String {
         text_format.color.clone().unwrap_or_default(),
         text_format.font.clone().unwrap_or_default(),
         text_format.align.clone().unwrap_or_default(),
+        text_format.bullet.clone().unwrap_or_default(),
+        text_format.rtl.map(|value| value as u8).unwrap_or(2),
     )
 }
 

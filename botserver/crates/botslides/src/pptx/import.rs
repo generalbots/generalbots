@@ -1800,6 +1800,8 @@ fn text_style(sp_xml: &str, theme: &ThemeColors) -> ElementStyle {
         color,
         font_family: format.font,
         text_align: format.align,
+        bullet: format.bullet,
+        rtl: format.rtl,
         ..Default::default()
     }
 }

@@ -171,6 +171,15 @@ pub fn preserve_pptx(
                 if authored.align.is_none() && shape.format.align == imported.format.align {
                     shape.format.align = None;
                 }
+                // #4187 — bullets and RTL are also completed from the source
+                // scan; keep an untouched package byte-identical while letting
+                // a real toggle reach the pPr/bodyPr patch.
+                if authored.bullet.is_none() && shape.format.bullet == imported.format.bullet {
+                    shape.format.bullet = None;
+                }
+                if authored.rtl.is_none() && shape.format.rtl == imported.format.rtl {
+                    shape.format.rtl = None;
+                }
                 // #4194 — compare the canvas fill against the fresh import of
                 // the same package. Equal means the fill is untouched and must
                 // stay byte-identical; a real colour/alpha change becomes a

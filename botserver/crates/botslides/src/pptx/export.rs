@@ -185,7 +185,9 @@ fn slide_shape_xml(element: &SlideElement, id: usize, images: &mut Vec<ImagePart
         "<a:noFill/>".to_string()
     };
     let paragraphs = rich_paragraphs_xml(element, text);
-    let rtl_col = if element.style.rtl == Some(true) {
+    let rtl_col = if element.style.rtl == Some(true)
+        || element.content.paragraphs.iter().any(|paragraph| paragraph.rtl == Some(true))
+    {
         " rtlCol=\"1\""
     } else {
         ""

@@ -17,6 +17,7 @@ fn a_formatting_only_edit_is_patched_into_the_runs() {
         color: Some("ff0000".to_string()),
         font: Some("Arial".to_string()),
         align: Some("center".to_string()),
+        ..TextFormat::default()
     };
     let patched = match preserve_pptx(
         &original,
@@ -121,6 +122,111 @@ fn clearing_a_source_formatting_edits_only_that_property() {
         "the untouched typeface stays: {xml}"
     );
     assert!(xml.contains("<a:t>Body</a:t>"), "the text stays: {xml}");
+}
+
+#[test]
+fn bullet_and_rtl_edits_patch_paragraph_properties_and_body_direction() {
+    let original = full_deck(&[&text_box(10, 20, 400, 100, &["Sales rose"], true)], &[None]);
+    let source = source_of(&original);
+    let mut desired = source.slides[0].shapes[0].format.baseline();
+    desired.bullet = Some("•".to_string());
+    desired.rtl = Some(true);
+    let patched = match preserve_pptx(
+        &original,
+        &source,
+        &[model(vec![styled_shape(
+            &["Sales rose"],
+            (10.0, 20.0, 400.0, 100.0),
+            desired,
+        )])],
+    )
+    .expect("preserve")
+    {
+        PreservedPptx::Patched(bytes, report) => {
+            assert_eq!(report.re_emitted, 0, "no paragraph text was rewritten");
+            assert!(report.warnings.is_empty(), "{report:?}");
+            bytes
+        }
+        other => panic!("a bullet/RTL edit must patch: {other:?}"),
+    };
+    let xml = part(&patched, "ppt/slides/slide1.xml");
+    assert!(
+        xml.contains("<a:bodyPr rtlCol=\"1\"/>"),
+        "the text body direction is written: {xml}"
+    );
+    assert!(
+        xml.contains("rtl=\"1\""),
+        "the paragraph direction is written: {xml}"
+    );
+    assert!(
+        xml.contains("<a:buFont typeface=\"Arial\"/><a:buChar char=\"•\"/>"),
+        "the bullet glyph is written: {xml}"
+    );
+    assert!(xml.contains("<a:t>Sales rose</a:t>"), "the text stays: {xml}");
+
+    let reopened = super::load_pptx(&patched).expect("reopen patched deck");
+    let element = reopened.slides[0]
+        .elements
+        .first()
+        .expect("the callout shape is imported");
+    assert_eq!(element.style.bullet.as_deref(), Some("•"));
+    assert_eq!(element.style.rtl, Some(true));
+    let paragraph = element
+        .content
+        .paragraphs
+        .first()
+        .expect("the paragraph is imported");
+    assert_eq!(paragraph.bullet.as_deref(), Some("•"));
+    assert_eq!(paragraph.rtl, Some(true));
+}
+
+#[test]
+fn numbered_and_cleared_bullets_write_the_matching_drawingml() {
+    let original = full_deck(&[&text_box(10, 20, 400, 100, &["Item"], true)], &[None]);
+    let source = source_of(&original);
+    let mut numbered = source.slides[0].shapes[0].format.baseline();
+    numbered.bullet = Some("auto".to_string());
+    let patched = match preserve_pptx(
+        &original,
+        &source,
+        &[model(vec![styled_shape(
+            &["Item"],
+            (10.0, 20.0, 400.0, 100.0),
+            numbered,
+        )])],
+    )
+    .expect("preserve")
+    {
+        PreservedPptx::Patched(bytes, _) => bytes,
+        other => panic!("a numbered-list edit must patch: {other:?}"),
+    };
+    let xml = part(&patched, "ppt/slides/slide1.xml");
+    assert!(
+        xml.contains("<a:buAutoNum type=\"arabicPeriod\"/>"),
+        "auto numbering is written: {xml}"
+    );
+    assert!(!xml.contains("<a:buChar"), "no bullet glyph remains: {xml}");
+
+    let source = source_of(&patched);
+    let mut cleared = source.slides[0].shapes[0].format.baseline();
+    cleared.bullet = None;
+    let cleared_bytes = match preserve_pptx(
+        &patched,
+        &source,
+        &[model(vec![styled_shape(
+            &["Item"],
+            (10.0, 20.0, 400.0, 100.0),
+            cleared,
+        )])],
+    )
+    .expect("preserve")
+    {
+        PreservedPptx::Patched(bytes, _) => bytes,
+        other => panic!("clearing the list must patch: {other:?}"),
+    };
+    let xml = part(&cleared_bytes, "ppt/slides/slide1.xml");
+    assert!(!xml.contains("<a:buAutoNum"), "numbering is removed: {xml}");
+    assert!(xml.contains("<a:buNone/>"), "explicit no-bullet is written: {xml}");
 }
 
 #[test]

@@ -182,6 +182,72 @@ check(/font-weight:700/.test(restoreHost.innerHTML) && /font-weight:400/.test(re
 check(/Sales /.test(restoreHost.innerHTML) && /grew/.test(restoreHost.innerHTML),
   "undo/redo paint restores mixed text");
 
+// #4187 — collab catch-up/resync applies the authoritative deck after the
+// initial fragment render; it must keep the structured paragraphs/runs/bullet/RTL
+// instead of replacing `.sl-text` with flat textContent.
+vm.runInContext(read("04f_collab_resync.js"), sandbox, { filename: "04f_collab_resync.js" });
+const Resync = sandbox.SlidesCollabResync;
+check(!!Resync && typeof Resync.applyDeck === "function", "collab resync module exposes applyDeck");
+
+const syncHost = el("DIV", { className: "sl-text" });
+const syncEl = el("DIV", {
+  className: "sl-element",
+  dataset: { type: "text", id: "el_b" },
+  style: { left: "72px", top: "115.2px", width: "576px", height: "72px" }
+}, [syncHost]);
+syncEl.querySelector = function (selector) {
+  if (selector === ".sl-text, p, span" || selector === ".sl-text") return syncHost;
+  return null;
+};
+const syncCanvas = el("DIV", { className: "sl-canvas", id: "slide-canvas" }, [syncEl]);
+syncCanvas.dataset.slideId = "0";
+syncCanvas.querySelectorAll = function (selector) {
+  if (selector === ".sl-element") return [syncEl];
+  return [];
+};
+syncCanvas.querySelector = function (selector) {
+  if (selector.indexOf("el_b") >= 0) return syncEl;
+  return null;
+};
+sandbox.SlideCanvas.activeCanvas = function () { return syncCanvas; };
+sandbox.SlideCanvas.elementById = function (id) { return id === "el_b" ? syncEl : null; };
+sandbox.SlideCanvas.syncHandles = function () {};
+sandbox.SlideCanvas.updateRotationInput = function () {};
+const resyncResult = Resync.applyDeck({
+  id: "deck-4187",
+  slides: [{
+    id: "0",
+    elements: [{
+      id: "el_b",
+      element_type: "text",
+      x: 72, y: 115.2, width: 576, height: 72, rotation: 0,
+      content: {
+        text: "Ligne 1\n• Puce café",
+        paragraphs: [
+          { align: "center", runs: [{ text: "Ligne 1", bold: true, font_size: 32, color: "ffffff" }] },
+          {
+            align: "center",
+            bullet: "•",
+            rtl: true,
+            runs: [{ text: "Puce café", bold: false, font_size: 32, color: "ffffff" }]
+          }
+        ]
+      },
+      style: { rtl: true, bullet: "•", color: "ffffff" }
+    }]
+  }]
+}, { id: "deck-4187", refresh: false });
+check(resyncResult && resyncResult.ok && resyncResult.applied === 1, "resync applied the element update");
+const resyncHtml = syncHost.innerHTML;
+check((resyncHtml.match(/class="sl-paragraph"/g) || []).length === 2,
+  "resync keeps both paragraphs instead of flattening to textContent: " + resyncHtml);
+check(/<span class="sl-run"/.test(resyncHtml) && /data-bold="true"/.test(resyncHtml) &&
+  /data-bold="false"/.test(resyncHtml), "resync keeps mixed run formatting: " + resyncHtml);
+check(/dir="rtl"/.test(resyncHtml) && /data-bullet="•"/.test(resyncHtml) &&
+  /class="sl-bullet"/.test(resyncHtml), "resync keeps RTL and bullet markup: " + resyncHtml);
+check(syncHost.textContent === "", "resync did not overwrite the structured host with plain textContent");
+sandbox.SlideCanvas.activeCanvas = function () { return null; };
+
 // Wiring checks: text edits record undo, controls exist, toolbar persists bullet/RTL.
 const canvasJs = read("03_canvas.js");
 const toolbarJs = read("08_toolbar.js");

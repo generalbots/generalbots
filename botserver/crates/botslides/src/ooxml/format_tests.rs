@@ -146,3 +146,30 @@ fn a_mixed_paragraph_alignment_is_not_writable_as_one_value() {
         }
     );
 }
+
+#[test]
+fn bullet_and_rtl_round_trip_through_scan_and_patch() {
+    let xml = "<p:sp><p:txBody><a:bodyPr anchor=\"ctr\" rtlCol=\"0\"/>\
+               <a:p><a:pPr algn=\"ctr\"/><a:r><a:t>Body</a:t></a:r></a:p></p:txBody></p:sp>";
+    let format = scan_format(xml, 0, xml.len());
+    let mut desired = format.baseline();
+    assert_eq!(desired.bullet, None);
+    assert_eq!(desired.rtl, None);
+    desired.bullet = Some("•".to_string());
+    desired.rtl = Some(true);
+    let patched = apply(xml, plan_shape_format(xml, &format, &desired));
+    assert!(
+        patched.contains("<a:pPr algn=\"ctr\" rtl=\"1\"><a:buFont typeface=\"Arial\"/><a:buChar char=\"•\"/></a:pPr>"),
+        "{patched}"
+    );
+    assert!(
+        patched.contains("<a:bodyPr anchor=\"ctr\" rtlCol=\"1\"/>"),
+        "bodyPr keeps anchor and updates rtlCol: {patched}"
+    );
+    let reparsed = scan_format(&patched, 0, patched.len());
+    let baseline = reparsed.baseline();
+    assert_eq!(baseline.bullet.as_deref(), Some("•"));
+    assert_eq!(baseline.rtl, Some(true));
+    assert_eq!(baseline.align.as_deref(), Some("center"));
+    assert_eq!(diff(&reparsed, &desired), FormatDiff::default());
+}

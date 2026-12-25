@@ -20,27 +20,28 @@ pub fn plan_shape_format(
     }
     let mut edits = Vec::new();
     for paragraph in &format.paragraphs {
-        if changed.align {
-            let align = desired.align.as_deref().and_then(ooxml_align);
-            if align.is_some() || desired.align.is_none() {
-                match paragraph.ppr {
-                    Some((start, end)) => {
-                        if let Some(current) = xml.get(start..end) {
+        if changed.align || changed.rtl || changed.bullet {
+            match paragraph.ppr {
+                Some((start, end)) => {
+                    if let Some(current) = xml.get(start..end) {
+                        let replacement = render_ppr(Some(current), desired, changed);
+                        if replacement.as_str() != current {
                             edits.push(FormatEdit {
                                 start,
                                 end,
-                                replacement: render_ppr(Some(current), align),
+                                replacement,
                             });
                         }
                     }
-                    None => {
-                        if let Some(align) = align {
-                            edits.push(FormatEdit {
-                                start: paragraph.insert_at,
-                                end: paragraph.insert_at,
-                                replacement: format!("<a:pPr algn=\"{align}\"/>"),
-                            });
-                        }
+                }
+                None => {
+                    let replacement = render_ppr(None, desired, changed);
+                    if !replacement.is_empty() {
+                        edits.push(FormatEdit {
+                            start: paragraph.insert_at,
+                            end: paragraph.insert_at,
+                            replacement,
+                        });
                     }
                 }
             }
@@ -64,6 +65,27 @@ pub fn plan_shape_format(
                     end: run.insert_at,
                     replacement: render_rpr(None, desired, changed),
                 }),
+            }
+        }
+    }
+    if changed.rtl {
+        if let Some(body_pr) = &format.body_pr {
+            if let Some(current) = xml.get(body_pr.open.0..body_pr.open.1) {
+                let value = if desired.rtl == Some(true) { "1" } else { "0" };
+                let self_closing = current.ends_with("/>");
+                let attrs = set_attr(strip_tag_end(current), "rtlCol", Some(value));
+                let replacement = if self_closing {
+                    format!("{attrs}/>")
+                } else {
+                    format!("{attrs}>")
+                };
+                if replacement.as_str() != current {
+                    edits.push(FormatEdit {
+                        start: body_pr.open.0,
+                        end: body_pr.open.1,
+                        replacement,
+                    });
+                }
             }
         }
     }
@@ -297,18 +319,104 @@ fn flag_value(value: bool) -> &'static str {
     }
 }
 
-fn render_ppr(current: Option<&str>, align: Option<&'static str>) -> String {
-    let Some(element) = current else {
-        return match align {
-            Some(value) => format!("<a:pPr algn=\"{value}\"/>"),
-            None => String::new(),
-        };
+fn render_ppr(current: Option<&str>, desired: &TextFormat, changed: Changed) -> String {
+    let align = desired.align.as_deref().and_then(ooxml_align);
+    let (open, inner) = match current {
+        Some(element) => match split_element(element, "</a:pPr>") {
+            Some((open, inner)) => (open, inner),
+            None => return element.to_string(),
+        },
+        None => ("<a:pPr>", ""),
     };
-    let Some((open, inner)) = split_element(element, "</a:pPr>") else {
-        return element.to_string();
+    let mut attrs = strip_tag_end(open).to_string();
+    let mut inner = inner.to_string();
+    if changed.align {
+        attrs = set_attr(&attrs, "algn", align);
+    }
+    if changed.rtl {
+        let rtl = if desired.rtl == Some(true) { Some("1") } else { None };
+        attrs = set_attr(&attrs, "rtl", rtl);
+    }
+    if changed.bullet {
+        inner = apply_bullet(&inner, desired.bullet.as_deref());
+    }
+    let empty_inner = inner.is_empty();
+    if empty_inner {
+        if attrs.as_str() == "<a:pPr" {
+            String::new()
+        } else {
+            format!("{attrs}/>")
+        }
+    } else {
+        format!("{attrs}>{inner}</a:pPr>")
+    }
+}
+
+const BULLET_ELEMENTS: [&str; 11] = [
+    "<a:buClrTx",
+    "<a:buClr",
+    "<a:buSzTx",
+    "<a:buSzPct",
+    "<a:buSzPts",
+    "<a:buFontTx",
+    "<a:buFont",
+    "<a:buNone",
+    "<a:buAutoNum",
+    "<a:buChar",
+    "<a:buBlip",
+];
+
+fn apply_bullet(inner: &str, bullet: Option<&str>) -> String {
+    let mut ranges: Vec<(usize, usize)> = Vec::new();
+    for tag in BULLET_ELEMENTS {
+        let close = format!("</{}>", &tag[1..]);
+        let mut cursor = 0usize;
+        while let Some(start) = find_open_tag(inner, cursor, tag) {
+            let Some(offset) = inner.get(start..).and_then(|rest| rest.find('>')) else {
+                break;
+            };
+            let tag_end = start.saturating_add(offset);
+            let end = if inner
+                .get(start..=tag_end)
+                .is_some_and(|element| element.ends_with("/>"))
+            {
+                tag_end.saturating_add(1)
+            } else {
+                inner
+                    .get(tag_end..)
+                    .and_then(|rest| rest.find(&close))
+                    .map(|offset| tag_end.saturating_add(offset).saturating_add(close.len()))
+                    .unwrap_or_else(|| tag_end.saturating_add(1))
+            };
+            if end <= start {
+                break;
+            }
+            ranges.push((start, end));
+            cursor = end;
+        }
+    }
+    ranges.sort_by(|left, right| right.0.cmp(&left.0).then(right.1.cmp(&left.1)));
+    let mut stripped = inner.to_string();
+    for (start, end) in ranges {
+        if start < stripped.len() && end <= stripped.len() && start < end {
+            stripped.replace_range(start..end, "");
+        }
+    }
+    let rendered = match bullet.filter(|value| !value.is_empty()) {
+        Some("auto") => "<a:buAutoNum type=\"arabicPeriod\"/>".to_string(),
+        Some(glyph) => format!(
+            "<a:buFont typeface=\"Arial\"/><a:buChar char=\"{}\"/>",
+            escape_xml(glyph)
+        ),
+        None => "<a:buNone/>".to_string(),
     };
-    let attrs = set_attr(strip_tag_end(open), "algn", align);
-    format!("{attrs}>{inner}</a:pPr>")
+    let at = ["<a:tabLst", "<a:defRPr", "<a:extLst"]
+        .iter()
+        .filter_map(|tag| find_open(&stripped, 0, tag))
+        .min()
+        .unwrap_or(stripped.len());
+    stripped.insert_str(at, &rendered);
+    stripped
 }
 
 /// Replaces (or inserts, or removes) one attribute of an opening tag that the

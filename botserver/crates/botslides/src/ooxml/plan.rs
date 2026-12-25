@@ -92,6 +92,10 @@ pub struct TextFormat {
     pub font: Option<String>,
     /// `left` | `center` | `right` | `justify`, from `a:pPr/@algn`.
     pub align: Option<String>,
+    /// Bullet glyph (`•`) from `a:pPr/a:buChar`, or `auto` for `a:buAutoNum`.
+    pub bullet: Option<String>,
+    /// Right-to-left paragraph direction, from `a:pPr/@rtl`.
+    pub rtl: Option<bool>,
 }
 
 /// One paragraph edit, addressed by its position in the source shape.

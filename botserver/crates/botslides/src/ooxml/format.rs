@@ -12,7 +12,7 @@
 //! warning instead of flattening the author's variation.
 
 use super::plan::TextFormat;
-use super::scan::{attribute_text, find_open};
+use super::scan::{attribute_text, find_open, find_open_tag};
 
 /// The `<a:rPr>` of one run, as the canvas model sees it.
 #[derive(Debug, Clone, PartialEq, Default)]
@@ -36,13 +36,26 @@ pub struct ParagraphFormat {
     /// Position right after `<a:p …>`: where a missing `<a:pPr>` is inserted.
     pub insert_at: usize,
     pub align: Option<String>,
+    /// Bullet glyph or `auto` for a numbered list, from the `a:pPr` children.
+    pub bullet: Option<String>,
+    /// `a:pPr/@rtl` flag.
+    pub rtl: Option<bool>,
     pub runs: Vec<RunFormat>,
+}
+
+/// The opening tag of the shape's `<a:bodyPr>` and its authored `rtlCol`.
+#[derive(Debug, Clone, PartialEq, Default)]
+pub struct BodyPrFormat {
+    /// Byte range of the `<a:bodyPr …>` opening tag.
+    pub open: (usize, usize),
+    pub rtl_col: Option<bool>,
 }
 
 /// Everything a formatting patch may rewrite on one shape.
 #[derive(Debug, Clone, PartialEq, Default)]
 pub struct ShapeFormat {
     pub paragraphs: Vec<ParagraphFormat>,
+    pub body_pr: Option<BodyPrFormat>,
 }
 
 impl ShapeFormat {
@@ -62,6 +75,15 @@ impl ShapeFormat {
             color: first_run.and_then(|run| run.color.clone()),
             font: first_run.and_then(|run| run.font.clone()),
             align: self.paragraphs.first().and_then(|paragraph| paragraph.align.clone()),
+            bullet: self
+                .paragraphs
+                .iter()
+                .find_map(|paragraph| paragraph.bullet.clone().filter(|value| !value.is_empty())),
+            rtl: if self.paragraphs.iter().any(|paragraph| paragraph.rtl == Some(true)) {
+                Some(true)
+            } else {
+                None
+            },
         }
     }
 }
@@ -113,7 +135,38 @@ pub fn scan_format(xml: &str, from: usize, to: usize) -> ShapeFormat {
         paragraphs.push(scan_paragraph(xml, start, end));
         cursor = end;
     }
-    ShapeFormat { paragraphs }
+    ShapeFormat {
+        paragraphs,
+        body_pr: scan_body_pr(xml, from, to),
+    }
+}
+
+fn scan_body_pr(xml: &str, from: usize, to: usize) -> Option<BodyPrFormat> {
+    let start = find_open_tag(xml, from, "<a:bodyPr")?;
+    if start >= to {
+        return None;
+    }
+    let tag_end = xml.get(start..to)?.find('>')?.saturating_add(start);
+    let open = xml.get(start..=tag_end)?;
+    Some(BodyPrFormat {
+        open: (start, tag_end.saturating_add(1)),
+        rtl_col: attribute_text(open, "rtlCol").and_then(|value| flag(&value)),
+    })
+}
+
+fn scan_bullet(ppr: &str) -> Option<String> {
+    if let Some(start) = find_open_tag(ppr, 0, "<a:buChar") {
+        let tag = element_open_tag(ppr.get(start..)?).unwrap_or("");
+        return Some(
+            attribute_text(tag, "char")
+                .filter(|value| !value.is_empty())
+                .unwrap_or_else(|| "•".to_string()),
+        );
+    }
+    if find_open_tag(ppr, 0, "<a:buAutoNum").is_some() {
+        return Some("auto".to_string());
+    }
+    None
 }
 
 fn scan_paragraph(xml: &str, start: usize, end: usize) -> ParagraphFormat {
@@ -123,11 +176,16 @@ fn scan_paragraph(xml: &str, start: usize, end: usize) -> ParagraphFormat {
         .map(|offset| start.saturating_add(offset).saturating_add(1))
         .unwrap_or(start);
     let ppr = element_range(xml, start, end, "<a:pPr", "</a:pPr>");
-    let align = ppr
-        .and_then(|(ppr_start, ppr_end)| xml.get(ppr_start..ppr_end))
+    let ppr_xml = ppr.and_then(|(ppr_start, ppr_end)| xml.get(ppr_start..ppr_end));
+    let align = ppr_xml
         .and_then(element_open_tag)
         .and_then(|tag| attribute_text(tag, "algn"))
         .and_then(|value| align_from_ooxml(&value));
+    let rtl = ppr_xml
+        .and_then(element_open_tag)
+        .and_then(|tag| attribute_text(tag, "rtl"))
+        .and_then(|value| flag(&value));
+    let bullet = ppr_xml.and_then(scan_bullet);
 
     let mut runs = Vec::new();
     let body_end = end.saturating_sub("</a:p>".len());
@@ -156,6 +214,8 @@ fn scan_paragraph(xml: &str, start: usize, end: usize) -> ParagraphFormat {
         ppr,
         insert_at,
         align,
+        bullet,
+        rtl,
         runs,
     }
 }
@@ -209,10 +269,16 @@ pub fn diff(format: &ShapeFormat, desired: &TextFormat) -> FormatDiff {
             problem: Some("run"),
         };
     }
-    if changed.align && format.paragraphs.is_empty() {
+    if (changed.align || changed.rtl || changed.bullet) && format.paragraphs.is_empty() {
         return FormatDiff {
             changed: true,
-            problem: Some("align"),
+            problem: Some(if changed.align {
+                "align"
+            } else if changed.rtl {
+                "rtl"
+            } else {
+                "bullet"
+            }),
         };
     }
     if changed.align {
@@ -251,11 +317,20 @@ pub(crate) struct Changed {
     pub(crate) color: bool,
     pub(crate) font: bool,
     pub(crate) align: bool,
+    pub(crate) bullet: bool,
+    pub(crate) rtl: bool,
 }
 
 impl Changed {
     pub(crate) fn any(self) -> bool {
-        self.bold || self.italic || self.size || self.color || self.font || self.align
+        self.bold
+            || self.italic
+            || self.size
+            || self.color
+            || self.font
+            || self.align
+            || self.bullet
+            || self.rtl
     }
 
     pub(crate) fn any_run(self) -> bool {
@@ -271,6 +346,8 @@ pub(crate) fn changed_fields(baseline: &TextFormat, desired: &TextFormat) -> Cha
         color: baseline.color != desired.color,
         font: baseline.font != desired.font,
         align: baseline.align != desired.align,
+        bullet: baseline.bullet != desired.bullet,
+        rtl: baseline.rtl != desired.rtl,
     }
 }
 

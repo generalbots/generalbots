@@ -329,5 +329,24 @@ fn text_format(element: &SlideElement) -> TextFormat {
             .clone()
             .filter(|family| !family.trim().is_empty()),
         align: style.text_align.as_deref().and_then(normalize_align),
+        bullet: style
+            .bullet
+            .clone()
+            .filter(|value| !value.is_empty())
+            .or_else(|| {
+                element
+                    .content
+                    .paragraphs
+                    .iter()
+                    .find_map(|paragraph| paragraph.bullet.clone().filter(|value| !value.is_empty()))
+            }),
+        rtl: style.rtl.or_else(|| {
+            element
+                .content
+                .paragraphs
+                .iter()
+                .any(|paragraph| paragraph.rtl == Some(true))
+                .then_some(true)
+        }),
     }
 }
