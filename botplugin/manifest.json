@@ -12,6 +12,11 @@
   "permissions": ["storage", "tabs", "activeTab", "notifications", "identity"],
   "host_permissions": [
     "https://web.whatsapp.com/*",
+    "https://docs.google.com/document/*",
+    "https://docs.google.com/spreadsheets/*",
+    "https://docs.google.com/presentation/*",
+    "https://sheets.google.com/*",
+    "https://slides.google.com/*",
     "https://*.pragmatismo.com.br/*",
     "https://api.generalbots.com/*",
     "https://*.generalbots.org/*",
@@ -29,6 +34,10 @@
     "https://api.cerebras.ai/*",
     "https://generativelanguage.googleapis.com/*",
     "https://api.mistral.ai/*",
+    "http://localhost/suite/*",
+    "http://localhost/api/*",
+    "http://127.0.0.1/suite/*",
+    "http://127.0.0.1/api/*",
     "http://localhost:8080/*",
     "http://127.0.0.1:8080/*"
   ],
@@ -52,6 +61,40 @@
       ],
       "css": ["styles.css"],
       "run_at": "document_end"
+    },
+    {
+      "matches": [
+        "https://docs.google.com/document/*",
+        "https://docs.google.com/spreadsheets/*",
+        "https://docs.google.com/presentation/*",
+        "https://sheets.google.com/*",
+        "https://slides.google.com/*",
+        "https://*.generalbots.com/suite/docs/*",
+        "https://*.generalbots.com/suite/sheet/*",
+        "https://*.generalbots.com/suite/slides/*",
+        "https://*.generalbots.org/suite/docs/*",
+        "https://*.generalbots.org/suite/sheet/*",
+        "https://*.generalbots.org/suite/slides/*",
+        "https://*.pragmatismo.com.br/suite/docs/*",
+        "https://*.pragmatismo.com.br/suite/sheet/*",
+        "https://*.pragmatismo.com.br/suite/slides/*",
+        "http://localhost/suite/docs/*",
+        "http://localhost/suite/sheet/*",
+        "http://localhost/suite/slides/*",
+        "http://127.0.0.1/suite/docs/*",
+        "http://127.0.0.1/suite/sheet/*",
+        "http://127.0.0.1/suite/slides/*"
+      ],
+      "js": [
+        "office/00_i18n.js",
+        "office/00_core.js",
+        "office/00_selection.js",
+        "office/01_ui.js",
+        "office/02_context.js",
+        "office/03_boot.js"
+      ],
+      "css": ["identity-tokens.css", "fonts.css", "office/office.css"],
+      "run_at": "document_end"
     }
   ],
   "background": {
@@ -60,7 +103,17 @@
   "web_accessible_resources": [
     {
       "resources": ["icons/*", "styles.css"],
-      "matches": ["https://web.whatsapp.com/*"]
+      "matches": [
+        "https://web.whatsapp.com/*",
+        "https://docs.google.com/*",
+        "https://sheets.google.com/*",
+        "https://slides.google.com/*",
+        "https://*.generalbots.com/*",
+        "https://*.generalbots.org/*",
+        "https://*.pragmatismo.com.br/*",
+        "http://localhost/*",
+        "http://127.0.0.1/*"
+      ]
     }
   ],
   "options_page": "options.html"

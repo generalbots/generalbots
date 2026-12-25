@@ -34,6 +34,11 @@ async function loadSettings() {
         debugMode: false,
         showPanel: true,
         shortcut: "Ctrl+Shift+G",
+        officeAssistantEnabled: true,
+        officeDocsEnabled: true,
+        officeSheetsEnabled: true,
+        officeSlidesEnabled: true,
+        officeTargetLanguage: "English",
     };
 
     chrome.storage.sync.get(defaults, (items) => {
@@ -72,6 +77,16 @@ async function loadSettings() {
         document.getElementById("show-panel").checked =
             items.showPanel;
         document.getElementById("shortcut").value = items.shortcut;
+        document.getElementById("office-assistant-enabled").checked =
+            items.officeAssistantEnabled;
+        document.getElementById("office-docs-enabled").checked =
+            items.officeDocsEnabled;
+        document.getElementById("office-sheets-enabled").checked =
+            items.officeSheetsEnabled;
+        document.getElementById("office-slides-enabled").checked =
+            items.officeSlidesEnabled;
+        document.getElementById("office-target-language").value =
+            items.officeTargetLanguage;
     });
 
     chrome.runtime.sendMessage(

@@ -16,6 +16,62 @@ A professional-grade browser extension for **Firefox** and **Brave**, developed 
 - Free AI Router: Routes GeneralBots SaaS chats through each person's own free AI providers
   (Kilo Free, Kiro Free, NVIDIA NIM, LLM7.io, FreeAI, Free.ai, Pollinations, OpenRouter free models,
   Groq, Cerebras, Google Gemini and Mistral free tiers, plus any custom OpenAI-compatible API)
+- Docs/Sheets/Slides assistant: user-initiated selection actions, spreadsheet helpers, slide
+  helpers and editable/read-only fallbacks on General Bots suite apps and compatible office pages
+  (see below)
+
+## Docs, Sheets and Slides assistant
+
+The extension adds a selection assistant to **Docs, Sheets and Slides** on General Bots suite
+surfaces (`/suite/docs/`, `/suite/sheet/`, `/suite/slides/` on configured hosts and localhost),
+Google Docs/Sheets/Slides document pages, and the `sheets.google.com` / `slides.google.com`
+entry points. This is the prioritized Office parity slice from #4798.
+
+### Implemented features
+
+| Feature | Apps | Trigger | Behavior |
+|---|---|---|---|
+| Selection assistant: Summarize, Improve, Simplify, Fix grammar, Explain, Translate | Docs, Sheets, Slides | Selection chip, floating **Ask General Bots** sidebar, `Alt+Shift+G`, context menus | Sends only the chosen selection when you click an action; shows the result with **Apply to selection** (editable targets) or **Copy result** (read-only targets) |
+| Spreadsheet helpers: Explain formula, Generate formula, Clean data | Sheets | Sidebar quick actions | Uses the selected range/cells and active cell context; the assistant returns text or a proposed action, and never silently mutates the sheet |
+| Slide helpers: Outline slide, Speaker notes, Translate slide | Slides | Sidebar quick actions | Uses the active slide's title and element text; speaker notes are excluded from the context |
+| Per-feature settings | All | Options → AI Settings, toolbar popup toggle | Master office toggle, Docs/Sheets/Slides toggles and translation target language |
+| Safe handshake | All | DOM marker (`data-gb-botplugin="present"`, `meta[name="gb-botplugin"]`) and `GB_BOTPLUGIN_READY` `postMessage` | Announces that the extension is present without exposing tokens, credentials or document content |
+
+### Privacy and permissions
+
+- No clipboard read API or broad clipboard permission is requested. Copying a result writes to the
+  clipboard only after the user presses **Copy result**.
+- No document text is read or sent until the user opens the assistant or invokes an action; no
+  content, credentials or tokens are logged.
+- The background worker validates the app/action and routes requests to the existing General Bots
+  endpoints (`/api/docs/ai`, `/api/sheet/ai`, `/api/slides/ai`) using the configured server URL,
+  or the same origin on a General Bots suite page. Stored credentials stay in extension storage
+  and are sent only as an Authorization header to that configured server.
+- Host access stays scoped to the existing WhatsApp/Free AI hosts plus the office document hosts
+  and local suite origins; there is no `<all_urls>` permission.
+- Results are announced through a `role="status" aria-live="polite"` region; the panel has
+  accessible labels, keyboard focus styles and a close button, and follows the light/dark
+  identity tokens with a mobile layout.
+
+### Fallbacks and deferred parity items
+
+- **Read-only selections:** when the host page does not expose an editable DOM target (for example
+  canvas-backed editors), Apply is hidden and the panel explains that the result must be copied.
+- **AI not configured:** `503 ai_unavailable` and network/HTTP failures produce a visible error
+  state and state that nothing was changed. A selection longer than 8,000 characters is refused
+  instead of truncated silently.
+- **Deferred — automatic inline grammar while typing:** intentionally not enabled because it
+  would mutate documents without an explicit action; the explicit Fix grammar action and context
+  menu cover the safe workflow.
+- **Deferred — comments/mentions/templates/export/import conveniences:** suite-native features
+  already cover these; porting them would need broad document metadata permissions and shared
+  templates without a clear privacy benefit.
+- **Deferred — keyboard/clipboard shortcut interception beyond `Alt+Shift+G`:** native Ctrl/Cmd
+  copy/paste/cut must remain untouched; the page-detection and clipboard shortcut layer is tracked
+  separately in #4799/#4800.
+- **Deferred — direct canvas mutation for Google Docs/Sheets/Slides and deck-wide bulk rewrites:**
+  these editors do not expose stable public DOM mutation hooks; the assistant keeps an honest
+  copy-only fallback instead of pretending an edit happened.
 
 ## Download
 

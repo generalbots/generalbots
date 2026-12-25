@@ -83,7 +83,13 @@ jobs:
           # background.js only calls importScripts when that function exists.
           jq '
             .background = {
-              "scripts": ["free-providers.js", "llm-router.js", "background.js"]
+              "scripts": [
+                "free-providers.js",
+                "llm-router.js",
+                "office/00_core.js",
+                "office/background.js",
+                "background.js"
+              ]
             }
             | .browser_specific_settings = {
                 "gecko": {
