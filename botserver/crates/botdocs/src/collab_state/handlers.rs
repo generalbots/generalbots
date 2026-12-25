@@ -71,7 +71,7 @@ async fn resolve_scope(
             role: Role::Owner,
         });
     }
-    if let Some(owner) = shared_owner_namespace(state, user, doc_id) {
+    if let Some(owner) = shared_owner_namespace(state, user, doc_id).await {
         let shared = load_document_from_drive(state, &owner, doc_id)
             .await
             .ok()

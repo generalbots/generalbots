@@ -422,10 +422,10 @@
   GBCollab.prototype.disconnect = function () {
     if (this.reconnectTimer) { clearTimeout(this.reconnectTimer); this.reconnectTimer = null; }
     this._manualClose = true; this.terminal = false;
-    this._stopHeartbeat();
-    if (this._ephemeral) this._ephemeral.clear();
-    this._clearUnavailable();
-    if (this.ws) { try { this.ws.close(); } catch (_) { window.gbLogError ? gbLogError(_, "disconnect") : console.error("disconnect", _); } this.ws = null; }
+    this.connected = false; this._wsGeneration = (this._wsGeneration || 0) + 1;
+    this._stopHeartbeat(); if (this._ephemeral) this._ephemeral.clear(); this._clearUnavailable();
+    if (this.ws) { var oldSocket = this.ws; this.ws = null; try { oldSocket.close(); } catch (_) { window.gbLogError ? gbLogError(_, "disconnect") : console.error("disconnect", _); } }
+    this.knownUsers.clear(); this._audienceIds.clear(); this._audienceCount = 0; this._renderPresence(); if (this.callbacks && typeof this.callbacks.onDisconnect === "function") this.callbacks.onDisconnect();
   };
 
   // #4128 — window teardown: retire the notice and every pending retry.
