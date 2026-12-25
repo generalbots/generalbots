@@ -1,0 +1,39 @@
+name: botooxml WASM artifact
+
+# Builds the bounded botooxml WASM module used by the Docs Web Worker bridge
+# (#4711) and uploads the tested binary as a short-lived artifact for the
+# static UI deployment. Rust compilation stays in GitHub Actions.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  botooxml-wasm-artifact:
+    name: Build and upload botooxml.wasm
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d682000 # v4.4.0
+        with:
+          node-version: "22"
+      - uses: ./.github/actions/rust-setup
+        with:
+          cache-scope: botooxml-wasm
+      - name: Install wasm32-unknown-unknown target
+        run: rustup target add wasm32-unknown-unknown
+      - name: Build botooxml cdylib for wasm32-unknown-unknown
+        run: cargo build --locked -p botooxml --target wasm32-unknown-unknown --no-default-features --lib --release
+      - name: Verify and smoke-test WASM artifact
+        run: |
+          test -s target/wasm32-unknown-unknown/release/botooxml.wasm
+          node botserver/crates/botooxml/scripts/wasm_runtime_smoke.js target/wasm32-unknown-unknown/release/botooxml.wasm
+      - name: Upload botooxml WASM artifact
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: botooxml-wasm
+          path: target/wasm32-unknown-unknown/release/botooxml.wasm
+          if-no-files-found: error
+          retention-days: 1
