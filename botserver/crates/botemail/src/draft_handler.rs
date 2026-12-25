@@ -93,8 +93,12 @@ pub async fn upsert_draft(
                 return Err("Draft not found or access denied".to_string());
             }
 
+            // QueryableByName maps columns to the struct field name (`ts`),
+            // so both timestamp selects must alias the column. Without this
+            // the write committed but the response answered HTTP 500 with
+            // "Column `ts` was not present in query" and no draft id (#4282).
             let row: TimestampRow = diesel::sql_query(
-                "SELECT updated_at FROM email_drafts WHERE id = $1",
+                "SELECT updated_at AS ts FROM email_drafts WHERE id = $1",
             )
             .bind::<diesel::sql_types::Uuid, _>(draft_uuid)
             .get_result(&mut db)
@@ -125,7 +129,7 @@ pub async fn upsert_draft(
             .map_err(|e| format!("Draft insert failed: {e}"))?;
 
             let row: TimestampRow = diesel::sql_query(
-                "SELECT created_at FROM email_drafts WHERE id = $1",
+                "SELECT created_at AS ts FROM email_drafts WHERE id = $1",
             )
             .bind::<diesel::sql_types::Uuid, _>(new_id)
             .get_result(&mut db)

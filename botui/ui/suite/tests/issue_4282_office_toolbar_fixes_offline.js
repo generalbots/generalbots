@@ -49,6 +49,12 @@ const draftHandler = read("botserver/crates/botemail/src/draft_handler.rs");
 assert.ok(draftHandler.includes("let default_bot = state.get_default_bot.clone();"), "draft_handler resolves default bot");
 assert.ok(draftHandler.includes("crate::models::workspace_ids(&mut db, &default_bot)?"), "draft_handler resolves workspace ids");
 assert.ok(draftHandler.includes("attachments, branch_id)") && draftHandler.includes("VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)"), "draft_handler inserts branch_id");
+// #4282 regression — QueryableByName maps the column name to `ts`; both
+// timestamp reads must alias so the INSERT/UPDATE answer 200 with a draft id
+// instead of committing and returning "Column `ts` was not present in query".
+assert.ok(draftHandler.includes("SELECT updated_at AS ts FROM email_drafts WHERE id = $1"), "draft_handler aliases updated_at to ts");
+assert.ok(draftHandler.includes("SELECT created_at AS ts FROM email_drafts WHERE id = $1"), "draft_handler aliases created_at to ts");
+assert.ok(!/SELECT (?:updated_at|created_at) FROM email_drafts WHERE id = \$1/.test(draftHandler), "draft_handler has no unaliased timestamp select");
 const legacyDraft = read("botserver/crates/botemail/src/handlers/messages/decrypt_password.rs");
 assert.ok(legacyDraft.includes("state.get_default_bot.clone()"), "save_draft resolves default bot");
 assert.ok(legacyDraft.includes("crate::models::workspace_ids(&mut db_conn, &default_bot)?"), "save_draft resolves workspace ids");
