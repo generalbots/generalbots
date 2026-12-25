@@ -4,6 +4,10 @@ name: botooxml WASM artifact
 # (#4711) and uploads the tested binary as a short-lived artifact for the
 # static UI deployment. Rust compilation stays in GitHub Actions.
 on:
+  push:
+    branches: [dev2]
+    paths:
+      - .github/workflows/botooxml-wasm-artifact.yml
   workflow_dispatch:
 
 permissions:
