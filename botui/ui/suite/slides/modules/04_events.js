@@ -487,6 +487,12 @@ function gbSlidesBindContentView(viewHost) {
     }
   }
   if (window.SlideCanvas && typeof window.SlideCanvas.attach === "function") window.SlideCanvas.attach(viewHost);
+  // #3055 — a view swap or followed slide switch replaces the canvas DOM.
+  // Repaint remembered peer cursor/selection overlays onto the new elements
+  // right away instead of waiting for the peer to move again.
+  if (window.SlidesPresence && typeof window.SlidesPresence.repaint === "function") {
+    window.SlidesPresence.repaint();
+  }
   if (typeof checkSlidesDraftOnLoad === "function") checkSlidesDraftOnLoad();
 }
 

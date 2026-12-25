@@ -31,19 +31,19 @@
     return document.querySelector('#slides-content [data-id="' + escaped + '"]');
   }
 
+  function removeOverlay(overlay) {
+    if (overlay && overlay.parentNode) overlay.parentNode.removeChild(overlay);
+  }
+
   function removeCursor(userId) {
     const c = cursors.get(userId);
-    if (c && c.overlay && c.overlay.parentNode) c.overlay.parentNode.removeChild(c.overlay);
+    if (c) removeOverlay(c.overlay);
     cursors.delete(userId);
   }
 
   function removeSelection(userId) {
     const s = selections.get(userId);
-    if (s && s.overlays) {
-      s.overlays.forEach(function (overlay) {
-        if (overlay && overlay.parentNode) overlay.parentNode.removeChild(overlay);
-      });
-    }
+    if (s && s.overlays) s.overlays.forEach(removeOverlay);
     selections.delete(userId);
   }
 
@@ -76,21 +76,52 @@
     return overlay;
   }
 
+  function paintCursor(entry) {
+    removeOverlay(entry.overlay);
+    entry.overlay = overlayFor(
+      entry.userId, entry.elementId, entry.name, entry.color,
+      "sl-remote-cursor", true
+    );
+  }
+
+  function paintSelection(entry) {
+    if (entry.overlays) entry.overlays.forEach(removeOverlay);
+    entry.overlays = [];
+    entry.ids.forEach(function (elementId, index) {
+      const overlay = overlayFor(
+        entry.userId, elementId, entry.name, entry.color,
+        "sl-remote-cursor sl-remote-selection", index === 0
+      );
+      if (overlay) entry.overlays.push(overlay);
+    });
+  }
+
   function showCursor(userId, name, color, elementId, slide) {
     removeUser(userId);
-    const entry = { overlay: null, elementId: elementId, slide: slide };
+    const entry = {
+      userId: userId, name: name, color: color,
+      elementId: elementId, slide: slide, overlay: null
+    };
     cursors.set(userId, entry);
-    entry.overlay = overlayFor(userId, elementId, name, color, "sl-remote-cursor", true);
+    paintCursor(entry);
   }
 
   function showSelection(userId, name, color, ids, slide) {
     removeUser(userId);
-    const entry = { overlays: [], elementId: ids[0], slide: slide };
+    const entry = {
+      userId: userId, name: name, color: color,
+      ids: ids.slice(), elementId: ids[0], slide: slide, overlays: []
+    };
     selections.set(userId, entry);
-    ids.forEach(function (elementId, index) {
-      const overlay = overlayFor(userId, elementId, name, color, "sl-remote-cursor sl-remote-selection", index === 0);
-      if (overlay) entry.overlays.push(overlay);
-    });
+    paintSelection(entry);
+  }
+
+  // A slide switch replaces the canvas DOM, detaching every remote overlay.
+  // Keep the remembered peer targets and repaint them onto the new canvas so
+  // following a peer shows their outline immediately without another click.
+  function repaint() {
+    cursors.forEach(paintCursor);
+    selections.forEach(paintSelection);
   }
 
   function clearTyping(userId) {
@@ -185,6 +216,7 @@
       const c = cursors.get(userId) || selections.get(userId);
       if (!c) return;
       const reveal = function (remaining) {
+        repaint();
         const el = elById(c.elementId);
         if (el && el.scrollIntoView) {
           el.scrollIntoView({ behavior: "smooth", block: "center" });
@@ -202,6 +234,8 @@
       }
       reveal(0);
     },
+
+    repaint: repaint,
 
     clearAll: function () {
       cursors.forEach(function (_, id) { removeCursor(id); });

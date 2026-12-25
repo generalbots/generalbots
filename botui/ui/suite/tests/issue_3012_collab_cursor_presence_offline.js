@@ -487,6 +487,62 @@ test("slides presence highlights every selected element and clears on sync", fun
   assert(elements.e1.children.length === 0, "clearAll removes overlays");
 });
 
+test("#3055 slides repaints peer overlays immediately after a followed slide switch", function () {
+  var doc = h.makeDocument();
+  var win = newWin(doc);
+  var current = {};
+  var peerElement = doc.createElement("div");
+  peerElement.scrolled = 0;
+  peerElement.scrollIntoView = function () { peerElement.scrolled += 1; };
+  var peerSecond = doc.createElement("div");
+  var thumb = doc.createElement("div");
+  thumb.clicked = 0;
+  thumb.click = function () {
+    thumb.clicked += 1;
+    current = { e2: peerElement, e3: peerSecond };
+  };
+  doc.querySelector = function (selector) {
+    return selector === '.sl-thumb[data-slide="1"]' ? thumb : null;
+  };
+  win.SlideCanvas = { elementById: function (id) { return current[id] || null; } };
+  win.GBCollabAudience = {
+    current: function () { return {}; }, visibleUsers: function (p, u) { return u || []; },
+    cursorAllowed: function () { return true; }, selectionAllowed: function () { return true; },
+    typingAllowed: function () { return true; }, followAllowed: function () { return true; }
+  };
+  load(win, doc, "slides/modules/05_presence.js");
+  var p = win.SlidesPresence;
+  var localElement = doc.createElement("div");
+  current = { e1: localElement };
+  p.sync([{ user_id: "u2", user_name: "Bob" }]);
+  p.cursor({ user_id: "u2", user_name: "Bob", user_color: "#4ECDC4", element_id: "e2", slide_index: 1 });
+  assert(localElement.children.length === 0, "an off-slide peer cursor is remembered, not painted on the current slide");
+  p.follow("u2");
+  assert(thumb.clicked === 1, "follow switches to the peer's slide");
+  var outlines = peerElement.children.filter(function (n) { return n.className === "sl-remote-cursor"; });
+  assert(outlines.length === 1 && outlines[0].children[0].textContent === "Bob",
+    "follow repaints the peer outline immediately without waiting for another peer click");
+  assert(peerElement.scrolled === 1, "follow still reveals the repainted peer element");
+  p.repaint();
+  assert(peerElement.children.filter(function (n) { return n.className === "sl-remote-cursor"; }).length === 1,
+    "repeated repaint keeps exactly one outline per peer");
+  p.selection({ user_id: "u2", user_name: "Bob", user_color: "#4ECDC4", slide_index: 1,
+    data: { slide_index: 1, element_ids: ["e2", "e3"] } });
+  var replacement2 = doc.createElement("div");
+  var replacement3 = doc.createElement("div");
+  current = { e2: replacement2, e3: replacement3 };
+  p.repaint();
+  assert(replacement2.children.length === 1 && replacement3.children.length === 1,
+    "selection outlines repaint onto a replaced slide canvas");
+  assert(peerElement.children.length === 0 && peerSecond.children.length === 0,
+    "old detached canvas outlines are not left duplicated");
+  p.sync([]);
+  assert(replacement2.children.length === 0 && replacement3.children.length === 0,
+    "sync clears repainted selection overlays");
+  assert(h.src("slides/modules/04_events.js").indexOf("SlidesPresence.repaint") >= 0,
+    "slides view swaps trigger the presence overlay repaint hook");
+});
+
 test("sheet shell ships follow controls and shared accessibility scripts", function () {
   var html = h.src("sheet/sheet.html");
   assert(html.indexOf('id="followBtn"') !== -1, "sheet toolbar has a follow trigger");

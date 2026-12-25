@@ -18,7 +18,6 @@ use axum::Json;
 use diesel::prelude::*;
 use diesel::sql_types::{Nullable, Text, Timestamptz};
 
-use crate::access::storage_owner_for_grantee;
 use crate::storage::{load_presentation_from_drive, DriveOps};
 use crate::types::Presentation;
 use crate::SlidesState;
@@ -58,71 +57,84 @@ pub async fn handle_shared_presentation<D: DriveOps>(
         return Err(not_found());
     }
 
-    let mut conn = state.conn.get().map_err(|e| {
-        log::warn!("slides shared link: connection unavailable: {e}");
-        (
-            StatusCode::SERVICE_UNAVAILABLE,
-            Json(serde_json::json!({ "error": "Storage unavailable" })),
-        )
-    })?;
-
-    let link = diesel::sql_query(
-        "SELECT resource_type, resource_id, owner_id, expires_at \
-         FROM resource_links WHERE token = $1",
-    )
-    .bind::<Text, _>(token)
-    .get_result::<LinkRow>(&mut conn)
-    .optional()
-    .map_err(|e| {
-        log::warn!("slides shared link: lookup failed: {e}");
-        (
-            StatusCode::INTERNAL_SERVER_ERROR,
-            Json(serde_json::json!({ "error": "Link unavailable" })),
-        )
-    })?
-    .ok_or_else(not_found)?;
-
-    if !link.resource_type.eq_ignore_ascii_case("slides") {
-        return Err(not_found());
-    }
-    if link.expires_at.is_some_and(|d| d <= chrono::Utc::now()) {
-        return Err(not_found());
-    }
-
-    // A link minted before `owner_id` existed still has to name a deck owner;
-    // read it from the owner grant instead of guessing a namespace. Either
-    // spelling is mapped through the directory to the storage UUID, so a
-    // legacy mixed-case grant still redeems (#3371).
-    let owner_id = match link.owner_id {
-        Some(owner) if !owner.trim().is_empty() => {
-            storage_owner_for_grantee(&mut conn, &owner)
-                .unwrap_or_else(|| owner.trim().to_ascii_lowercase())
-        }
-        _ => {
-            #[derive(QueryableByName)]
-            struct OwnerRow {
-                #[diesel(sql_type = Text)]
-                grantee_id: String,
-            }
-            let grant = diesel::sql_query(
-                "SELECT grantee_id FROM resource_permissions \
-                 WHERE resource_type = 'slides' AND resource_id = $1 \
-                   AND lower(btrim(role)) = 'owner' \
-                 LIMIT 1",
+    let (resource_id, owner_grantee, candidates) = {
+        let mut conn = state.conn.get().map_err(|e| {
+            log::warn!("slides shared link: connection unavailable: {e}");
+            (
+                StatusCode::SERVICE_UNAVAILABLE,
+                Json(serde_json::json!({ "error": "Storage unavailable" })),
             )
-            .bind::<Text, _>(&link.resource_id)
-            .get_result::<OwnerRow>(&mut conn)
-            .optional()
-            .map_err(|e| {
-                log::warn!("slides shared link: owner lookup failed: {e}");
-                (
-                    StatusCode::INTERNAL_SERVER_ERROR,
-                    Json(serde_json::json!({ "error": "Link unavailable" })),
-                )
-            })?
-            .ok_or_else(not_found)?;
-            storage_owner_for_grantee(&mut conn, &grant.grantee_id).ok_or_else(not_found)?
+        })?;
+
+        let link = diesel::sql_query(
+            "SELECT resource_type, resource_id, owner_id, expires_at \
+             FROM resource_links WHERE token = $1",
+        )
+        .bind::<Text, _>(token)
+        .get_result::<LinkRow>(&mut conn)
+        .optional()
+        .map_err(|e| {
+            log::warn!("slides shared link: lookup failed: {e}");
+            (
+                StatusCode::INTERNAL_SERVER_ERROR,
+                Json(serde_json::json!({ "error": "Link unavailable" })),
+            )
+        })?
+        .ok_or_else(not_found)?;
+
+        if !link.resource_type.eq_ignore_ascii_case("slides") {
+            return Err(not_found());
         }
+        if link.expires_at.is_some_and(|d| d <= chrono::Utc::now()) {
+            return Err(not_found());
+        }
+
+        // A link minted before `owner_id` existed still has to name a deck
+        // owner; read it from the owner grant instead of guessing a namespace.
+        // Both the legacy `users` row and the canonical `user_email_accounts`
+        // mapping are candidate namespaces, selected by probing the deck path
+        // (#3055/#3371).
+        let (owner_grantee, candidates) = match link.owner_id {
+            Some(owner) if !owner.trim().is_empty() => {
+                let mut candidates =
+                    crate::access::owner_namespace_candidates(&mut conn, &owner);
+                if candidates.is_empty() {
+                    candidates.push(owner.trim().to_ascii_lowercase());
+                }
+                (owner, candidates)
+            }
+            _ => {
+                #[derive(QueryableByName)]
+                struct OwnerRow {
+                    #[diesel(sql_type = Text)]
+                    grantee_id: String,
+                }
+                let grant = diesel::sql_query(
+                    "SELECT grantee_id FROM resource_permissions \
+                     WHERE resource_type = 'slides' AND resource_id = $1 \
+                       AND lower(btrim(role)) = 'owner' \
+                     LIMIT 1",
+                )
+                .bind::<Text, _>(&link.resource_id)
+                .get_result::<OwnerRow>(&mut conn)
+                .optional()
+                .map_err(|e| {
+                    log::warn!("slides shared link: owner lookup failed: {e}");
+                    (
+                        StatusCode::INTERNAL_SERVER_ERROR,
+                        Json(serde_json::json!({ "error": "Link unavailable" })),
+                    )
+                })?
+                .ok_or_else(not_found)?;
+                let candidates =
+                    crate::access::owner_namespace_candidates(&mut conn, &grant.grantee_id);
+                if candidates.is_empty() {
+                    return Err(not_found());
+                }
+                (grant.grantee_id, candidates)
+            }
+        };
+        (link.resource_id, owner_grantee, candidates)
     };
 
     let drive = state.drive.as_ref().ok_or_else(|| {
@@ -131,9 +143,16 @@ pub async fn handle_shared_presentation<D: DriveOps>(
             Json(serde_json::json!({ "error": "Drive not configured" })),
         )
     })?;
+    let owner_id = crate::access::resolve_owner_namespace(
+        Some(drive),
+        &resource_id,
+        &candidates,
+    )
+    .await
+    .unwrap_or_else(|| owner_grantee.trim().to_ascii_lowercase());
 
     let presentation =
-        load_presentation_from_drive(drive, &owner_id, &Some(link.resource_id)).await;
+        load_presentation_from_drive(drive, &owner_id, &Some(resource_id)).await;
     match presentation {
         Ok(deck) => Ok(Json(deck)),
         Err(e) => {

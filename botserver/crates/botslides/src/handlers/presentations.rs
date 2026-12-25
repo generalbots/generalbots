@@ -104,7 +104,7 @@ pub(crate) async fn list_visible_presentations<D: DriveOps>(
     let mut seen: HashSet<String> = presentations.iter().map(|item| item.id.clone()).collect();
 
     let mut shared_by_owner: HashMap<String, Vec<String>> = HashMap::new();
-    for (owner, deck_id) in crate::access::shared_deck_namespaces(state, user) {
+    for (owner, deck_id) in crate::access::shared_deck_namespaces(state, user).await {
         if seen.contains(&deck_id) {
             continue;
         }

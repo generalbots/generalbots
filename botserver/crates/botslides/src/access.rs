@@ -11,8 +11,9 @@
 //!
 //! Grants are keyed by email (the collab layer stores `collab_user_id`), while
 //! the Slides storage prefix is the user UUID, so the owner's grant is mapped
-//! through the `users` table. Any failure resolves to the caller's own scope:
-//! a lookup error must never widen access.
+//! through both `users` and `user_email_accounts` and probed against the deck
+//! path. Any failure resolves to the caller's own scope: a lookup error must
+//! never widen access.
 
 use crate::auth::SlidesUser;
 use crate::storage::{load_presentation_by_id, DriveOps};
@@ -20,18 +21,17 @@ use crate::SlidesState;
 use diesel::prelude::*;
 use diesel::sql_types::Text as SqlText;
 
+#[path = "access_namespace.rs"]
+mod access_namespace;
+use access_namespace::{caller_identities, CallerIdentities};
+pub(crate) use access_namespace::{owner_namespace_candidates, resolve_owner_namespace};
+
 #[derive(QueryableByName)]
 struct GrantRow {
     #[diesel(sql_type = SqlText)]
     grantee_id: String,
     #[diesel(sql_type = SqlText)]
     role: String,
-}
-
-#[derive(QueryableByName)]
-struct IdRow {
-    #[diesel(sql_type = SqlText)]
-    id: String,
 }
 
 /// What the caller may do with a deck, and where it is stored.
@@ -61,90 +61,53 @@ impl DeckScope {
     }
 }
 
-fn same_identity(grant: &str, user: &SlidesUser) -> bool {
-    !grant.is_empty()
-        && (grant.eq_ignore_ascii_case(&user.id) || grant.eq_ignore_ascii_case(&user.name))
-}
-
-fn owner_storage_id(conn: &mut PgConnection, grantee_id: &str) -> Option<String> {
-    diesel::sql_query(
-        "SELECT id::text AS id FROM users \
-         WHERE lower(btrim(email)) = lower(btrim($1)) LIMIT 1",
-    )
-    .bind::<SqlText, _>(grantee_id)
-    .load::<IdRow>(conn)
-    .ok()
-    .and_then(|mut rows| rows.pop())
-    .map(|row| row.id)
-}
-
-/// Resolve the Drive storage prefix behind a persisted grantee id.
-///
-/// Grants are canonical lowercase emails (or a user UUID for local accounts);
-/// the storage namespace is always the directory user UUID. A grantee that is
-/// already a UUID is used as-is, and an email is mapped through `users` with a
-/// case-insensitive comparison, so a legacy mixed-case grant still redeems to
-/// the same folder (#3371).
-pub(crate) fn storage_owner_for_grantee(
-    conn: &mut PgConnection,
-    grantee_id: &str,
-) -> Option<String> {
-    let grantee = grantee_id.trim();
-    if grantee.is_empty() {
-        return None;
-    }
-    if let Ok(id) = uuid::Uuid::parse_str(grantee) {
-        return Some(id.to_string());
-    }
-    owner_storage_id(conn, grantee)
-}
-
 /// Resolves the storage owner and the caller's role for `deck_id`.
-pub fn resolve_deck_scope<D: DriveOps>(
+pub async fn resolve_deck_scope<D: DriveOps>(
     state: &SlidesState<D>,
     deck_id: &str,
     user: &SlidesUser,
 ) -> DeckScope {
     let own = DeckScope::own(user);
-    let mut conn = match state.conn.get() {
-        Ok(conn) => conn,
-        Err(_) => return own,
+    let (owner_grantee, candidates, role) = {
+        let mut conn = match state.conn.get() {
+            Ok(conn) => conn,
+            Err(_) => return own,
+        };
+        let grants = diesel::sql_query(
+            "SELECT grantee_id, role FROM resource_permissions \
+             WHERE resource_type = 'slides' AND resource_id = $1",
+        )
+        .bind::<SqlText, _>(deck_id)
+        .load::<GrantRow>(&mut conn);
+        let grants = match grants {
+            Ok(grants) => grants,
+            Err(_) => return own,
+        };
+        let Some(owner_grant) = grants
+            .iter()
+            .find(|grant| grant.role.trim().eq_ignore_ascii_case("owner"))
+        else {
+            // Never shared: the deck belongs to the caller.
+            return own;
+        };
+        let identities = caller_identities(&mut conn, user);
+        if identities.matches(&owner_grant.grantee_id) {
+            return own;
+        }
+        let candidates = owner_namespace_candidates(&mut conn, &owner_grant.grantee_id);
+        let role = match grants.iter().find(|grant| {
+            !grant.role.trim().eq_ignore_ascii_case("owner")
+                && identities.matches(&grant.grantee_id)
+        }) {
+            Some(grant) => grant.role.trim().to_ascii_lowercase(),
+            None => "none".to_string(),
+        };
+        (owner_grant.grantee_id.clone(), candidates, role)
     };
-    let grants = diesel::sql_query(
-        "SELECT grantee_id, role FROM resource_permissions \
-         WHERE resource_type = 'slides' AND resource_id = $1",
-    )
-    .bind::<SqlText, _>(deck_id)
-    .load::<GrantRow>(&mut conn);
-    let grants = match grants {
-        Ok(grants) => grants,
-        Err(_) => return own,
-    };
-    let Some(owner_grant) = grants
-        .iter()
-        .find(|grant| grant.role.trim().eq_ignore_ascii_case("owner"))
-    else {
-        // Never shared: the deck belongs to the caller.
-        return own;
-    };
-    if same_identity(&owner_grant.grantee_id, user) {
-        return own;
-    }
-    let storage_owner = storage_owner_for_grantee(&mut conn, &owner_grant.grantee_id)
-        .unwrap_or_else(|| owner_grant.grantee_id.trim().to_ascii_lowercase());
-    match grants.iter().find(|grant| {
-        !grant.role.trim().eq_ignore_ascii_case("owner")
-            && same_identity(&grant.grantee_id, user)
-    }) {
-        Some(grant) => DeckScope {
-            storage_owner,
-            role: grant.role.trim().to_ascii_lowercase(),
-        },
-        None => DeckScope {
-            storage_owner,
-            role: "none".to_string(),
-        },
-    }
+    let storage_owner = resolve_owner_namespace(state.drive.as_ref(), deck_id, &candidates)
+        .await
+        .unwrap_or_else(|| owner_grantee.trim().to_ascii_lowercase());
+    DeckScope { storage_owner, role }
 }
 
 /// Resolves the deck scope, first honouring a deck that already lives under
@@ -167,7 +130,7 @@ pub async fn resolve_deck_scope_with_own<D: DriveOps>(
             return DeckScope::own(user);
         }
     }
-    resolve_deck_scope(state, deck_id, user)
+    resolve_deck_scope(state, deck_id, user).await
 }
 
 /// Whether a caller may join the live collaboration room for `deck_id`.
@@ -217,39 +180,60 @@ struct SharedGrantRow {
 /// `resource_permissions` rows and the same owner-id mapping, and only returns
 /// read roles. A caller with no grant — or with an unknown role — sees none of
 /// another user's decks, so a store/ACL failure cannot widen the library.
-pub fn shared_deck_namespaces<D: DriveOps>(
+pub async fn shared_deck_namespaces<D: DriveOps>(
     state: &SlidesState<D>,
     user: &SlidesUser,
 ) -> Vec<(String, String)> {
-    let Ok(mut conn) = state.conn.get() else {
-        return Vec::new();
+    let plans = {
+        let Ok(mut conn) = state.conn.get() else {
+            return Vec::new();
+        };
+        let grants = diesel::sql_query(
+            "SELECT m.resource_id AS id, o.grantee_id AS grantee_id \
+             FROM resource_permissions m \
+             JOIN resource_permissions o \
+               ON o.resource_type = m.resource_type \
+              AND o.resource_id = m.resource_id \
+              AND lower(btrim(o.role)) = 'owner' \
+             WHERE m.resource_type = 'slides' \
+               AND lower(btrim(m.grantee_type)) = 'user' \
+               AND lower(btrim(m.role)) IN ('editor', 'commenter', 'viewer') \
+               AND (lower(btrim(m.grantee_id)) = lower(btrim($1)) \
+                    OR lower(btrim(m.grantee_id)) = lower(btrim($2)) \
+                    OR lower(btrim(m.grantee_id)) IN ( \
+                        SELECT lower(btrim(u.email)) FROM users u \
+                        WHERE u.id::text = $3 AND COALESCE(u.is_active, true) = true \
+                        UNION \
+                        SELECT lower(btrim(uea.email)) FROM user_email_accounts uea \
+                        WHERE uea.user_id::text = $3 AND COALESCE(uea.is_active, true) = true \
+                    ))",
+        )
+        .bind::<SqlText, _>(&user.id)
+        .bind::<SqlText, _>(&user.name)
+        .bind::<SqlText, _>(&user.id)
+        .load::<SharedGrantRow>(&mut conn);
+        let Ok(grants) = grants else {
+            return Vec::new();
+        };
+        grants
+            .into_iter()
+            .map(|grant| {
+                let candidates = owner_namespace_candidates(&mut conn, &grant.grantee_id);
+                (grant.id, grant.grantee_id, candidates)
+            })
+            .collect::<Vec<_>>()
     };
-    let grants = diesel::sql_query(
-        "SELECT m.resource_id AS id, o.grantee_id AS grantee_id \
-         FROM resource_permissions m \
-         JOIN resource_permissions o \
-           ON o.resource_type = m.resource_type \
-          AND o.resource_id = m.resource_id \
-          AND lower(btrim(o.role)) = 'owner' \
-         WHERE m.resource_type = 'slides' \
-           AND lower(btrim(m.role)) IN ('editor', 'commenter', 'viewer') \
-           AND (lower(btrim(m.grantee_id)) = lower(btrim($1)) \
-                OR lower(btrim(m.grantee_id)) = lower(btrim($2)))",
-    )
-    .bind::<SqlText, _>(&user.id)
-    .bind::<SqlText, _>(&user.name)
-    .load::<SharedGrantRow>(&mut conn);
-    let Ok(grants) = grants else {
-        return Vec::new();
-    };
-    grants
-        .into_iter()
-        .map(|grant| {
-            let owner = storage_owner_for_grantee(&mut conn, &grant.grantee_id)
-                .unwrap_or_else(|| grant.grantee_id.trim().to_ascii_lowercase());
-            (owner, grant.id)
-        })
-        .collect()
+    let mut shared: Vec<(String, String)> = Vec::new();
+    for (id, owner_grantee, candidates) in plans {
+        if shared.iter().any(|(_, seen)| seen == &id) {
+            continue;
+        }
+        let owner = resolve_owner_namespace(state.drive.as_ref(), &id, &candidates)
+            .await
+            .unwrap_or_else(|| owner_grantee.trim().to_ascii_lowercase());
+        shared.push((owner, id));
+    }
+    shared
 }
 
 /// Records `user` as the deck owner if no owner grant exists yet.
@@ -325,9 +309,10 @@ mod tests {
 
     #[test]
     fn grants_match_both_id_and_email() {
-        assert!(same_identity("uuid-alice", &user()));
-        assert!(same_identity("ALICE@example.com", &user()));
-        assert!(!same_identity("", &user()));
-        assert!(!same_identity("mallory@example.com", &user()));
+        let identities = CallerIdentities::new(&user());
+        assert!(identities.matches("uuid-alice"));
+        assert!(identities.matches("ALICE@example.com"));
+        assert!(!identities.matches(""));
+        assert!(!identities.matches("mallory@example.com"));
     }
 }
