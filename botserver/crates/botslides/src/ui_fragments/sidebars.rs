@@ -703,6 +703,178 @@ pub(crate) fn css_color(value: Option<&str>, fallback: &str) -> String {
     fallback.to_string()
 }
 
+/// Rich text markup for one text/shape element (#4187).
+///
+/// Paragraphs become real `<p>` blocks, soft line breaks become `<br>` and each
+/// authored run becomes its own `<span>` carrying the run's own weight, slant,
+/// colour, highlight and size. When the model has no rich paragraphs (a fresh
+/// text element, a legacy deck JSON) the plain text is split into paragraphs so
+/// multiline content still renders as `<p>` nodes instead of one pre-wrap span.
+pub(crate) fn render_text_html(e: &crate::types::SlideElement) -> String {
+    let paragraphs: Vec<crate::types::TextParagraph> = if !e.content.paragraphs.is_empty() {
+        e.content.paragraphs.clone()
+    } else {
+        let text = e.content.text.as_deref().unwrap_or("");
+        text.split('\n')
+            .map(|line| crate::types::TextParagraph {
+                runs: vec![crate::types::TextRun {
+                    text: line.to_string(),
+                    ..Default::default()
+                }],
+                ..Default::default()
+            })
+            .collect()
+    };
+    if paragraphs.is_empty() {
+        return String::new();
+    }
+    let base_align = e.style.text_align.as_deref().unwrap_or("left");
+    let base_rtl = e.style.rtl.unwrap_or(false);
+    let base_bullet = e.style.bullet.as_deref();
+    let base_line_height = e.style.line_height;
+    let mut html = String::new();
+    for paragraph in &paragraphs {
+        let align = paragraph.align.as_deref().unwrap_or(base_align);
+        let safe_align = match align {
+            "center" | "centre" | "middle" => "center",
+            "right" | "end" => "right",
+            "justify" | "just" => "justify",
+            _ => "left",
+        };
+        let rtl = paragraph.rtl.unwrap_or(base_rtl);
+        let line_height = paragraph.line_height.or(base_line_height);
+        let bullet = paragraph.bullet.as_deref().or(base_bullet);
+        let mut style = format!(
+            "margin:0;padding:0;width:100%;text-align:{safe_align};overflow-wrap:break-word;white-space:pre-wrap;"
+        );
+        if rtl {
+            style.push_str("direction:rtl;unicode-bidi:isolate;");
+        }
+        if let Some(value) = line_height.filter(|value| value.is_finite() && *value > 0.0) {
+            style.push_str(&format!("line-height:{value};"));
+        }
+        let mut marker = String::new();
+        let mut attrs = String::new();
+        if let Some(bullet) = bullet {
+            if !bullet.is_empty() {
+                let glyph = if bullet == "auto" { "•" } else { bullet };
+                style.push_str("position:relative;padding-left:1.2em;");
+                if rtl {
+                    style.push_str("padding-left:0;padding-right:1.2em;");
+                }
+                marker = format!(
+                    "<span class=\"sl-bullet\" aria-hidden=\"true\" style=\"position:absolute;{}:0;\">{}</span>",
+                    if rtl { "right" } else { "left" },
+                    html_escape(glyph)
+                );
+                attrs.push_str(&format!(" data-bullet=\"{}\"", html_escape(glyph)));
+                if bullet == "auto" {
+                    attrs.push_str(" data-list=\"numbered\"");
+                } else {
+                    attrs.push_str(" data-list=\"bullet\"");
+                }
+            }
+        }
+        if rtl {
+            attrs.push_str(" dir=\"rtl\"");
+        }
+        let runs_html = if paragraph.runs.is_empty() {
+            String::new()
+        } else {
+            let mut out = String::new();
+            for run in &paragraph.runs {
+                let mut run_style = String::new();
+                if let Some(bold) = run.bold {
+                    run_style.push_str(if bold {
+                        "font-weight:700;"
+                    } else {
+                        "font-weight:400;"
+                    });
+                }
+                if let Some(italic) = run.italic {
+                    run_style.push_str(if italic {
+                        "font-style:italic;"
+                    } else {
+                        "font-style:normal;"
+                    });
+                }
+                if run.underline == Some(true) {
+                    run_style.push_str("text-decoration:underline;");
+                }
+                if let Some(color) = run.color.as_deref() {
+                    let resolved = css_color(Some(color), "");
+                    if !resolved.is_empty() {
+                        run_style.push_str(&format!("color:{};", html_escape(&resolved)));
+                    }
+                }
+                if let Some(highlight) = run.highlight.as_deref() {
+                    let resolved = css_color(Some(highlight), "");
+                    if !resolved.is_empty() {
+                        run_style.push_str(&format!(
+                            "background-color:{};",
+                            html_escape(&resolved)
+                        ));
+                    }
+                }
+                if let Some(size) = run.font_size.filter(|value| value.is_finite() && *value > 0.0) {
+                    let scale = run
+                        .font_scale
+                        .filter(|value| value.is_finite() && *value > 0.0)
+                        .unwrap_or(1.0);
+                    run_style.push_str(&format!("font-size:{}px;", size * scale));
+                }
+                if let Some(family) = run.font_family.as_deref() {
+                    if !family.trim().is_empty() {
+                        run_style.push_str(&format!(
+                            "font-family:{};",
+                            html_escape(family)
+                        ));
+                    }
+                }
+                let data_bold = match run.bold {
+                    Some(true) => " data-bold=\"true\"",
+                    Some(false) => " data-bold=\"false\"",
+                    None => "",
+                };
+                let data_italic = match run.italic {
+                    Some(true) => " data-italic=\"true\"",
+                    Some(false) => " data-italic=\"false\"",
+                    None => "",
+                };
+                let mut first = true;
+                for segment in run.text.split('\n') {
+                    if !first {
+                        out.push_str("<br>");
+                    }
+                    first = false;
+                    if segment.is_empty() {
+                        continue;
+                    }
+                    out.push_str(&format!(
+                        "<span class=\"sl-run\"{db}{di} style=\"{style}\">{text}</span>",
+                        db = data_bold,
+                        di = data_italic,
+                        style = run_style,
+                        text = html_escape(segment)
+                    ));
+                }
+            }
+            out
+        };
+        html.push_str(&format!(
+            "<p class=\"sl-paragraph\"{attrs} style=\"{style}\">{marker}{runs}</p>",
+            attrs = attrs,
+            style = style,
+            marker = marker,
+            runs = runs_html
+        ));
+    }
+    if html.is_empty() {
+        return html;
+    }
+    format!("<div class=\"sl-text\">{html}</div>")
+}
+
 /// OOXML `a:srcRect` fractions use 1/100000 units; render the data attribute
 /// at that precision instead of the 4-decimal CSS percentage rounding.
 fn crop_fraction(value: f64) -> String {
@@ -1088,11 +1260,14 @@ fn render_slide_mode(slide: &Slide, interactive: bool) -> String {
                 };
                 (inner, "background:transparent;padding:0;".to_string())
             }
-            "shape" => (html_escape(&text), shape_css(e, &fill)),
-            _ => (
-                format!("<span style=\"white-space:pre-wrap;\">{}</span>", html_escape(&text)),
-                "background:transparent;".to_string(),
-            ),
+            "shape" => {
+                if e.content.paragraphs.is_empty() && text.is_empty() {
+                    (String::new(), shape_css(e, &fill))
+                } else {
+                    (render_text_html(e), shape_css(e, &fill))
+                }
+            }
+            _ => (render_text_html(e), "background:transparent;".to_string()),
         };
         let id_attr = if interactive {
             format!("data-id=\"{}\"", html_escape(&e.id))
@@ -1114,10 +1289,16 @@ fn render_slide_mode(slide: &Slide, interactive: bool) -> String {
         } else {
             " aria-hidden=\"true\""
         };
-        // Shapes carry their fill/paint; text boxes stay transparent so the
-        // deck page shows through (#4187).
+        // Shapes carry their fill/paint; a text-bearing shape (the blue rounded
+        // callout) paints the authored preset/radius too (#4187), while plain
+        // text boxes stay transparent so the deck page shows through.
+        let text_has_shape_paint = (kind == "text" || kind == "title")
+            && e.style.fill.is_some()
+            && (e.content.shape_type.is_some() || e.style.border_radius.is_some());
         let background = if kind == "shape" {
             paint
+        } else if text_has_shape_paint {
+            shape_css(e, &fill)
         } else {
             let mut base = paint;
             if let Some(fill_value) = e.style.fill.as_deref() {

@@ -699,7 +699,10 @@ function injectCanvasStyles() {
     ".sl-canvas{position:relative;background:var(--id-gray-100);border-radius:6px;box-shadow:0 8px 32px color-mix(in srgb, var(--id-ink) 40%, transparent);transform-origin:top left;flex:0 0 auto;}"+
     ".sl-element{position:absolute;cursor:move;user-select:none;box-sizing:border-box;outline:none;}"+
     ".sl-preview-element{cursor:default !important;pointer-events:none !important;}"+
-    ".sl-element[data-type='title'] h1,.sl-element[data-type='text'] p{margin:0;padding:4px 8px;}"+
+    ".sl-text{width:100%;min-width:0;}"+
+    ".sl-element .sl-paragraph{margin:0;padding:0;}"+
+    ".sl-element[contenteditable='true'],.sl-element .sl-text[contenteditable='true']{user-select:text;-webkit-user-select:text;cursor:text;}"+
+    ".sl-element[data-type='title'] h1{margin:0;padding:0;}"+
     ".sl-thumb{background:var(--id-ink);border:1px solid var(--id-ink);border-radius:4px;padding:8px;cursor:pointer;transition:border-color 0.15s;}"+
     ".sl-thumb:hover{border-color:var(--id-accent);}"+
     ".sl-thumb.active{border-color:var(--id-accent);background:var(--id-accent-text);}"+

@@ -228,7 +228,23 @@ pub async fn handle_update_element<D: DriveOps>(
             }
             if let Some(text) = payload.get("text").and_then(|value| value.as_str()) {
                 existing.content.text = Some(text.to_string());
+                crate::types::sync_paragraphs_from_text(&mut existing.content.paragraphs, text);
                 existing.content.text_run = super::wire::text_run_selection(&payload);
+            }
+            if let Some(paragraphs) = payload.get("paragraphs").cloned().and_then(|value| {
+                serde_json::from_value::<Vec<crate::types::TextParagraph>>(value).ok()
+            }) {
+                existing.content.paragraphs = paragraphs;
+                if existing.content.text.is_none() {
+                    let joined = existing
+                        .content
+                        .paragraphs
+                        .iter()
+                        .map(crate::types::TextParagraph::plain_text)
+                        .collect::<Vec<_>>()
+                        .join("\n");
+                    existing.content.text = Some(joined);
+                }
             }
             // #2184 — the formatting row edits the selected element's style.
             // Merge only the keys present so a colour change never wipes the
@@ -264,6 +280,58 @@ pub async fn handle_update_element<D: DriveOps>(
                 }
                 if let Some(value) = num("font_size") {
                     existing.style.font_size = Some(value);
+                }
+                if let Some(value) = num("line_height") {
+                    existing.style.line_height = Some(value);
+                    for paragraph in &mut existing.content.paragraphs {
+                        paragraph.line_height = Some(value);
+                    }
+                }
+                if let Some(value) = num("border_radius") {
+                    existing.style.border_radius = Some(value);
+                }
+                if let Some(value) = num("font_scale") {
+                    existing.style.font_scale = Some(value);
+                }
+                if let Some(value) = text("vertical_align") {
+                    existing.style.vertical_align = Some(value);
+                }
+                if let Some(value) = style.get("bullet") {
+                    if value.is_null() || value.as_bool() == Some(false) {
+                        existing.style.bullet = None;
+                    } else if let Some(value) = value.as_str() {
+                        existing.style.bullet = if value.is_empty() {
+                            None
+                        } else {
+                            Some(value.to_string())
+                        };
+                    } else if value.as_bool() == Some(true) {
+                        existing.style.bullet = Some("•".to_string());
+                    }
+                    let next_bullet = existing.style.bullet.clone();
+                    for paragraph in &mut existing.content.paragraphs {
+                        paragraph.bullet = next_bullet.clone();
+                        if next_bullet.is_none() {
+                            paragraph.numbered = None;
+                        } else if next_bullet.as_deref() == Some("auto") {
+                            paragraph.numbered = Some(true);
+                        }
+                    }
+                }
+                let rtl = style.get("rtl").and_then(|value| {
+                    value.as_bool().or_else(|| {
+                        value.as_str().and_then(|text| match text {
+                            "true" | "1" | "on" => Some(true),
+                            "false" | "0" | "off" => Some(false),
+                            _ => None,
+                        })
+                    })
+                });
+                if let Some(value) = rtl {
+                    existing.style.rtl = Some(value);
+                    for paragraph in &mut existing.content.paragraphs {
+                        paragraph.rtl = Some(value);
+                    }
                 }
             }
             presentation.updated_at = Utc::now();

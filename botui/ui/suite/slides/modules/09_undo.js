@@ -207,6 +207,46 @@
     if (Object.prototype.hasOwnProperty.call(style, "font_family")) {
       el.style.fontFamily = style.font_family || "";
     }
+    if (Object.prototype.hasOwnProperty.call(style, "line_height")) {
+      el.style.lineHeight = (style.line_height === null || style.line_height === undefined || style.line_height === "") ? "" : String(style.line_height);
+    }
+    if (Object.prototype.hasOwnProperty.call(style, "border_radius")) {
+      el.style.borderRadius = (style.border_radius === null || style.border_radius === undefined || style.border_radius === "") ? "" : (style.border_radius + "px");
+    }
+    if (Object.prototype.hasOwnProperty.call(style, "rtl")) {
+      el.style.direction = style.rtl ? "rtl" : "ltr";
+      if (el.setAttribute) el.setAttribute("dir", style.rtl ? "rtl" : "ltr");
+    }
+    if (Object.prototype.hasOwnProperty.call(style, "bullet")) {
+      if (el.dataset) el.dataset.bullet = style.bullet || "";
+      if (el.querySelectorAll) {
+        var paragraphs = el.querySelectorAll(".sl-paragraph, p");
+        for (var i = 0; i < paragraphs.length; i += 1) {
+          var glyph = style.bullet === "auto" ? "•" : style.bullet;
+          if (glyph) paragraphs[i].setAttribute("data-bullet", glyph);
+          else paragraphs[i].removeAttribute("data-bullet");
+          var existingMarker = paragraphs[i].querySelector ? paragraphs[i].querySelector(".sl-bullet") : null;
+          if (glyph) {
+            if (!existingMarker && document.createElement) {
+              existingMarker = document.createElement("span");
+              existingMarker.className = "sl-bullet";
+              existingMarker.setAttribute("aria-hidden", "true");
+              existingMarker.textContent = glyph;
+              existingMarker.style.position = "absolute";
+              existingMarker.style.left = "0";
+              paragraphs[i].style.position = "relative";
+              paragraphs[i].style.paddingLeft = "1.2em";
+              paragraphs[i].insertBefore(existingMarker, paragraphs[i].firstChild);
+            } else if (existingMarker) {
+              existingMarker.textContent = glyph;
+            }
+          } else if (existingMarker && existingMarker.parentNode) {
+            existingMarker.parentNode.removeChild(existingMarker);
+            paragraphs[i].style.paddingLeft = "";
+          }
+        }
+      }
+    }
   }
   function readStyle(el, keys) {
     var out = {};
@@ -221,6 +261,16 @@
         out.font_size = isFinite(v) ? v : null;
       } else if (k === "font_family") {
         out.font_family = el.style.fontFamily || "";
+      } else if (k === "line_height") {
+        var lh = parseFloat(el.style.lineHeight);
+        out.line_height = isFinite(lh) ? lh : null;
+      } else if (k === "border_radius") {
+        var br = parseFloat(el.style.borderRadius);
+        out.border_radius = isFinite(br) ? br : null;
+      } else if (k === "rtl") {
+        out.rtl = el.style.direction === "rtl" || (el.getAttribute && el.getAttribute("dir") === "rtl");
+      } else if (k === "bullet") {
+        out.bullet = (el.dataset && el.dataset.bullet) || "";
       }
     });
     return out;
@@ -324,6 +374,10 @@
     if (!element) return false;
     var deck = action.deck || getDeckId();
     var slide = targetSlide(action);
+    var live = findElement(action.elementId);
+    if (live && window.SlidesUndoPayload && typeof window.SlidesUndoPayload.applyToElement === "function") {
+      try { window.SlidesUndoPayload.applyToElement(live, element); } catch (error) { /* refresh is authoritative */ }
+    }
     fetch("/api/slides/element/update", {
       method: "POST",
       headers: {

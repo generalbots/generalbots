@@ -19,6 +19,7 @@ fn text_element(text: &str, x: f64, y: f64, size: f64) -> SlideElement {
             chart_data: None,
             table_data: None,
             text_run: None,
+            paragraphs: Vec::new(),
         },
         style: crate::types::ElementStyle {
             fill: None,
@@ -35,6 +36,9 @@ fn text_element(text: &str, x: f64, y: f64, size: f64) -> SlideElement {
             color: Some("#101820".to_string()),
             line_height: None,
             border_radius: None,
+            rtl: None,
+            bullet: None,
+            font_scale: None,
         },
         animations: vec![],
         z_index: 1,

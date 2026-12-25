@@ -86,6 +86,7 @@ fn text_element(
             chart_data: None,
             table_data: None,
             text_run: None,
+            paragraphs: Vec::new(),
         },
         style: ElementStyle {
             fill: None,
@@ -106,6 +107,9 @@ fn text_element(
             color: Some(box_spec.color.unwrap_or_else(|| theme.colors.text.clone())),
             line_height: Some(1.4),
             border_radius: None,
+            rtl: None,
+            bullet: None,
+            font_scale: None,
         },
         animations: vec![],
         z_index: index as i32 + 1,

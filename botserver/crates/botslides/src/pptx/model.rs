@@ -269,9 +269,11 @@ fn model_shape(element: &SlideElement) -> ModelShape {
         .text
         .as_deref()
         .map(|text| {
+            if text.trim().is_empty() {
+                return Vec::new();
+            }
             text.split('\n')
                 .map(|line| line.trim().to_string())
-                .filter(|line| !line.is_empty())
                 .collect()
         })
         .unwrap_or_default();

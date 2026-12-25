@@ -7,8 +7,8 @@
 //! payload sent when elements move between slides.
 
 use crate::types::{
-    ChartData, ChartDataset, ElementContent, ElementStyle, SlideElement, TableCell, TableData,
-    TextRunSelection,
+    sync_paragraphs_from_text, ChartData, ChartDataset, ElementContent, ElementStyle, SlideElement,
+    TableCell, TableData, TextParagraph, TextRunSelection,
 };
 use uuid::Uuid;
 
@@ -81,7 +81,26 @@ pub(super) fn wire_element(payload: &serde_json::Value) -> Option<SlideElement> 
             .and_then(|value| value.as_f64())
             .unwrap_or(0.0)
     };
-    let number_opt = |key: &str| payload.get(key).and_then(|value| value.as_f64());
+    let number_opt = |key: &str| {
+        payload.get(key).and_then(|value| {
+            value.as_f64().or_else(|| {
+                value
+                    .as_str()
+                    .and_then(|text| text.trim().parse::<f64>().ok())
+            })
+        })
+    };
+    let bool_opt = |key: &str| {
+        payload.get(key).and_then(|value| {
+            value.as_bool().or_else(|| {
+                value.as_str().and_then(|text| match text.trim() {
+                    "true" | "1" | "on" => Some(true),
+                    "false" | "0" | "off" => Some(false),
+                    _ => None,
+                })
+            })
+        })
+    };
     let text = |key: &str| {
         payload
             .get(key)
@@ -211,6 +230,23 @@ pub(super) fn wire_element(payload: &serde_json::Value) -> Option<SlideElement> 
     } else {
         None
     };
+    let text_value = text("chart_title").or_else(|| text("text"));
+    let mut paragraphs: Vec<TextParagraph> = payload
+        .get("paragraphs")
+        .cloned()
+        .and_then(|value| serde_json::from_value::<Vec<TextParagraph>>(value).ok())
+        .unwrap_or_default();
+    if paragraphs.is_empty() {
+        if let Some(value) = text_value.as_deref() {
+            sync_paragraphs_from_text(&mut paragraphs, value);
+        }
+    }
+    let bullet = match payload.get("bullet") {
+        Some(serde_json::Value::String(value)) if !value.is_empty() => Some(value.clone()),
+        Some(serde_json::Value::Bool(true)) => Some("•".to_string()),
+        Some(serde_json::Value::Bool(false)) => None,
+        _ => text("bullet").filter(|value| !value.is_empty()),
+    };
     Some(SlideElement {
         id,
         element_type,
@@ -220,7 +256,7 @@ pub(super) fn wire_element(payload: &serde_json::Value) -> Option<SlideElement> 
         height,
         rotation: number("rotation"),
         content: ElementContent {
-            text: text("chart_title").or_else(|| text("text")),
+            text: text_value,
             html: None,
             src: text("src"),
             crop: payload
@@ -230,6 +266,7 @@ pub(super) fn wire_element(payload: &serde_json::Value) -> Option<SlideElement> 
             chart_data,
             table_data,
             text_run: text_run_selection(payload),
+            paragraphs,
         },
         style: ElementStyle {
             fill: text("fill"),
@@ -237,7 +274,17 @@ pub(super) fn wire_element(payload: &serde_json::Value) -> Option<SlideElement> 
             stroke_width: number_opt("stroke_width").or_else(|| number_opt("strokeWidth")),
             opacity: number_opt("opacity"),
             font_size: number_opt("font_size").or_else(|| number_opt("fontSize")),
+            font_weight: text("font_weight").or_else(|| text("fontWeight")),
+            font_style: text("font_style").or_else(|| text("fontStyle")),
+            font_family: text("font_family").or_else(|| text("fontFamily")),
+            text_align: text("text_align").or_else(|| text("textAlign")),
+            vertical_align: text("vertical_align").or_else(|| text("verticalAlign")),
             color: text("color"),
+            line_height: number_opt("line_height").or_else(|| number_opt("lineHeight")),
+            border_radius: number_opt("border_radius").or_else(|| number_opt("borderRadius")),
+            rtl: bool_opt("rtl"),
+            bullet,
+            font_scale: number_opt("font_scale").or_else(|| number_opt("fontScale")),
             ..Default::default()
         },
         animations: Vec::new(),

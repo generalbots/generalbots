@@ -20,6 +20,114 @@ function slidesCanvasWriteHeaders(base) {
   return headers;
 }
 
+// #4187 — editable text helpers. Paragraph elements separate lines; <br> is a
+// soft line break; the bullet marker span is chrome, never content. Serializing
+// the live editable DOM preserves empty lines so the model/PPTX receive them.
+function slidesTextIsBlock(node) {
+  if (!node || node.nodeType !== 1) return false;
+  var tag = String(node.tagName || "").toLowerCase();
+  return tag === "p" || tag === "div" || tag === "li" || /^h[1-6]$/.test(tag);
+}
+
+function slidesSerializeEditableText(host) {
+  if (!host) return "";
+  function skipNode(node) {
+    if (!node || node.nodeType !== 1) return false;
+    var cls = " " + String(node.className || "") + " ";
+    return cls.indexOf(" sl-bullet ") >= 0 || node.getAttribute("aria-hidden") === "true";
+  }
+  function inlineText(node) {
+    if (!node) return "";
+    if (node.nodeType === 3) return String(node.nodeValue || "");
+    if (node.nodeType !== 1) return "";
+    if (skipNode(node)) return "";
+    var tag = String(node.tagName || "").toLowerCase();
+    if (tag === "br") return "\n";
+    var out = "";
+    var kids = node.childNodes || [];
+    for (var i = 0; i < kids.length; i += 1) out += inlineText(kids[i]);
+    return out;
+  }
+  var parts = [];
+  var pending = "";
+  function flushPending() {
+    if (pending !== "") {
+      parts.push(pending);
+      pending = "";
+    }
+  }
+  function walk(node) {
+    if (!node) return;
+    if (node.nodeType === 3) {
+      pending += String(node.nodeValue || "");
+      return;
+    }
+    if (node.nodeType !== 1) return;
+    if (skipNode(node)) return;
+    var tag = String(node.tagName || "").toLowerCase();
+    if (tag === "br") {
+      pending += "\n";
+      return;
+    }
+    if (slidesTextIsBlock(node)) {
+      flushPending();
+      var block = "";
+      if (tag === "li") block = "• ";
+      var kids = node.childNodes || [];
+      for (var i = 0; i < kids.length; i += 1) block += inlineText(kids[i]);
+      parts.push(block);
+      return;
+    }
+    var children = node.childNodes || [];
+    for (var j = 0; j < children.length; j += 1) walk(children[j]);
+  }
+  var roots = host.childNodes || [];
+  for (var r = 0; r < roots.length; r += 1) walk(roots[r]);
+  flushPending();
+  if (!parts.length) return "";
+  return parts.join("\n");
+}
+
+function slidesEditableHost(el) {
+  if (!el) return null;
+  return el.querySelector ? (el.querySelector(".sl-text") || el.querySelector("p, h1, h2, h3") || el) : el;
+}
+
+function slidesInsertPlainTextAtSelection(text) {
+  if (!text || !window.getSelection || !document.createElement) return false;
+  var selection = window.getSelection();
+  if (!selection || !selection.rangeCount) return false;
+  var range = selection.getRangeAt(0);
+  range.deleteContents();
+  var lines = String(text).replace(/\r\n?/g, "\n").split("\n");
+  var fragment = document.createDocumentFragment();
+  var last = null;
+  for (var i = 0; i < lines.length; i += 1) {
+    if (i > 0) {
+      last = document.createElement("br");
+      fragment.appendChild(last);
+    }
+    if (lines[i] !== "") {
+      last = document.createTextNode(lines[i]);
+      fragment.appendChild(last);
+    }
+  }
+  range.insertNode(fragment);
+  if (last) {
+    range.setStartAfter(last);
+    range.collapse(true);
+    selection.removeAllRanges();
+    selection.addRange(range);
+  }
+  return true;
+}
+
+window.SlidesTextEditing = {
+  serialize: slidesSerializeEditableText,
+  host: slidesEditableHost,
+  insertPlainText: slidesInsertPlainTextAtSelection
+};
+
 // #3877 — the formatting toggles report the element that is selected now, not
 // the value of the last click. Every selection change re-reads that element.
 function slidesSyncFormatToolbar() {
@@ -163,23 +271,59 @@ SlideCanvas.bindElement = function (el) {
   });
   el.addEventListener("dblclick", function (e) {
     if (el.dataset.type === "text" || el.dataset.type === "title") {
-      var t = el.querySelector("p, h1, h2, h3");
+      var t = slidesEditableHost(el);
       if (!t) t = el;
+      var beforeSnapshot = window.SlidesUndoPayload && typeof window.SlidesUndoPayload.elementSnapshot === "function"
+        ? window.SlidesUndoPayload.elementSnapshot(el)
+        : null;
+      var beforeText = slidesSerializeEditableText(t);
       t.contentEditable = "true";
-      t.focus();
-      var slideIdx = parseInt((self.canvas && self.canvas.dataset.slideId) || "0", 10) || 0;
-      t.addEventListener("input", function () {
+      if (t.focus) t.focus();
+      var slideIdx = parseInt((el.closest && el.closest(".sl-canvas") && el.closest(".sl-canvas").dataset.slideId) ||
+        (self.canvas && self.canvas.dataset.slideId) || "0", 10) || 0;
+      var onInput = function () {
         if (window.GBCollab && window.GBCollab.isConnected && window.GBCollab.isConnected()) {
           window.GBCollab.send("typing_start", { slide_index: slideIdx, element_id: el.dataset.id });
         }
-      });
-      t.addEventListener("blur", function () {
+      };
+      var onPaste = function (ev) {
+        var clipboard = ev.clipboardData || window.clipboardData;
+        if (!clipboard || typeof clipboard.getData !== "function") return;
+        var pasted = clipboard.getData("text/plain");
+        if (pasted === null || pasted === undefined) return;
+        ev.preventDefault();
+        slidesInsertPlainTextAtSelection(String(pasted));
+        onInput();
+      };
+      var finish = function () {
+        t.removeEventListener("input", onInput);
+        t.removeEventListener("paste", onPaste);
         if (window.GBCollab && window.GBCollab.isConnected && window.GBCollab.isConnected()) {
           window.GBCollab.send("typing_stop", {});
         }
         t.contentEditable = "false";
-        self.persistElement(el, t.textContent || "");
-      }, { once: true });
+        var text = slidesSerializeEditableText(t);
+        if (text === beforeText) return;
+        var afterSnapshot = window.SlidesUndoPayload && typeof window.SlidesUndoPayload.elementSnapshot === "function"
+          ? window.SlidesUndoPayload.elementSnapshot(el)
+          : null;
+        if (afterSnapshot) afterSnapshot.content.text = text;
+        var entry = null;
+        if (beforeSnapshot && afterSnapshot && window.SlidesUndo && typeof window.SlidesUndo.recordElementChange === "function") {
+          entry = window.SlidesUndo.recordElementChange(el.dataset.id, beforeSnapshot, afterSnapshot, slideIdx);
+        }
+        var request = self.persistElement(el, text);
+        if (request && typeof request.then === "function") {
+          request.then(function () {
+            if (window.htmx && typeof window.refreshSlideView === "function") {
+              window.refreshSlideView(slideIdx);
+            }
+          });
+        }
+      };
+      t.addEventListener("input", onInput);
+      t.addEventListener("paste", onPaste);
+      t.addEventListener("blur", finish, { once: true });
     }
     e.stopPropagation();
   });

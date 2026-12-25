@@ -169,41 +169,177 @@ fn slide_shape_xml(element: &SlideElement, id: usize, images: &mut Vec<ImagePart
     }
 
     // Text box (default for "text"/"title"/anything else with text content).
+    // #4187 — rich paragraphs/runs, bullets, RTL, line spacing and a bearing
+    // shape preset/fill are written into the rebuilt slide too.
     let text = element
         .content
         .text
         .as_deref()
         .or(element.content.html.as_deref())
         .unwrap_or("");
-    let font_size = element.style.font_size.unwrap_or(18.0);
-    let sz = (font_size * 75.0).round() as i32; // px -> hundredths of a point
-    let color = hex_color(element.style.color.as_ref(), "000000");
-    let font_family = xml_escape(&crate::identity::ppt_font(
-        element.style.font_family.as_deref(),
-    ));
-    let bold = if element.style.font_weight.as_deref() == Some("bold") {
-        " b=\"1\""
+    let shape_type = element.content.shape_type.as_deref().unwrap_or("rect");
+    let geom = preset_from_shape_type(shape_type);
+    let sp_pr_fill = if element.style.fill.is_some() {
+        fill_xml(&element.style, "FFFFFF")
+    } else {
+        "<a:noFill/>".to_string()
+    };
+    let paragraphs = rich_paragraphs_xml(element, text);
+    let rtl_col = if element.style.rtl == Some(true) {
+        " rtlCol=\"1\""
     } else {
         ""
     };
 
-    let mut paragraphs = String::new();
-    let lines: Vec<&str> = text.split('\n').collect();
-    if lines.is_empty() {
-        paragraphs.push_str("<a:p><a:endParaRPr lang=\"en-US\"/></a:p>");
-    }
-    for line in lines {
-        paragraphs.push_str(&format!(
-            "<a:p><a:r><a:rPr lang=\"en-US\" sz=\"{sz}\"{bold}><a:solidFill><a:srgbClr val=\"{color}\"/></a:solidFill><a:latin typeface=\"{font_family}\"/></a:rPr><a:t>{}</a:t></a:r><a:endParaRPr lang=\"en-US\"/></a:p>",
-            xml_escape(line)
-        ));
-    }
-
     format!(
         "<p:sp><p:nvSpPr><p:cNvPr id=\"{id}\" name=\"{name}\"/><p:cNvSpPr txBox=\"1\"/><p:nvPr/></p:nvSpPr>\
-         <p:spPr>{xfrm}<a:prstGeom prst=\"rect\"><a:avLst/></a:prstGeom><a:noFill/></p:spPr>\
-         <p:txBody><a:bodyPr wrap=\"square\"><a:spAutoFit/></a:bodyPr><a:lstStyle/>{paragraphs}</p:txBody></p:sp>"
+         <p:spPr>{xfrm}<a:prstGeom prst=\"{geom}\"><a:avLst/></a:prstGeom>{sp_pr_fill}</p:spPr>\
+         <p:txBody><a:bodyPr wrap=\"square\"{rtl_col}><a:spAutoFit/></a:bodyPr><a:lstStyle/>{paragraphs}</p:txBody></p:sp>"
     )
+}
+
+fn rich_paragraphs_xml(element: &SlideElement, fallback_text: &str) -> String {
+    let mut out = String::new();
+    if element.content.paragraphs.is_empty() {
+        let lines: Vec<&str> = fallback_text.split('\n').collect();
+        if lines.is_empty() {
+            return "<a:p><a:endParaRPr lang=\"en-US\"/></a:p>".to_string();
+        }
+        for line in lines {
+            out.push_str(&render_export_paragraph(element, &crate::types::TextParagraph {
+                runs: vec![crate::types::TextRun { text: line.to_string(), ..Default::default() }],
+                ..Default::default()
+            }));
+        }
+        return out;
+    }
+    for paragraph in &element.content.paragraphs {
+        out.push_str(&render_export_paragraph(element, paragraph));
+    }
+    out
+}
+
+fn export_align(value: &str) -> Option<&'static str> {
+    match value.trim().to_ascii_lowercase().as_str() {
+        "left" | "start" | "l" => Some("l"),
+        "center" | "centre" | "middle" | "ctr" => Some("ctr"),
+        "right" | "end" | "r" => Some("r"),
+        "justify" | "just" | "dist" => Some("just"),
+        _ => None,
+    }
+}
+
+fn export_run_xml(element: &SlideElement, run: &crate::types::TextRun) -> String {
+    if run.text.is_empty() {
+        return String::new();
+    }
+    let font_size = run
+        .font_size
+        .or(element.style.font_size)
+        .filter(|value| value.is_finite() && *value > 0.0)
+        .unwrap_or(18.0);
+    let scale = run
+        .font_scale
+        .filter(|value| value.is_finite() && *value > 0.0)
+        .unwrap_or(1.0);
+    let sz = (font_size * scale * 75.0).round() as i32;
+    let color = hex_color(run.color.as_ref().or(element.style.color.as_ref()), "000000");
+    let font_family = xml_escape(&crate::identity::ppt_font(
+        run.font_family
+            .as_deref()
+            .or(element.style.font_family.as_deref()),
+    ));
+    let bold = match run.bold {
+        Some(true) => " b=\"1\"".to_string(),
+        Some(false) => " b=\"0\"".to_string(),
+        None => {
+            if element.style.font_weight.as_deref() == Some("bold") {
+                " b=\"1\"".to_string()
+            } else {
+                String::new()
+            }
+        }
+    };
+    let italic = match run.italic {
+        Some(true) => " i=\"1\"".to_string(),
+        Some(false) => " i=\"0\"".to_string(),
+        None => {
+            if element.style.font_style.as_deref() == Some("italic") {
+                " i=\"1\"".to_string()
+            } else {
+                String::new()
+            }
+        }
+    };
+    let underline = if run.underline == Some(true) {
+        " u=\"sng\""
+    } else {
+        ""
+    };
+    let mut xml = String::new();
+    for (index, segment) in run.text.split('\n').enumerate() {
+        if index > 0 {
+            xml.push_str("<a:br/>");
+        }
+        if segment.is_empty() {
+            continue;
+        }
+        xml.push_str(&format!(
+            "<a:r><a:rPr lang=\"en-US\" sz=\"{sz}\"{bold}{italic}{underline}><a:solidFill><a:srgbClr val=\"{color}\"/></a:solidFill><a:latin typeface=\"{font_family}\"/></a:rPr><a:t>{}</a:t></a:r>",
+            xml_escape(segment)
+        ));
+    }
+    xml
+}
+
+fn render_export_paragraph(element: &SlideElement, paragraph: &crate::types::TextParagraph) -> String {
+    let align = paragraph
+        .align
+        .as_deref()
+        .or(element.style.text_align.as_deref())
+        .and_then(export_align);
+    let rtl = paragraph.rtl.unwrap_or(element.style.rtl.unwrap_or(false));
+    let bullet = paragraph.bullet.as_deref().or(element.style.bullet.as_deref());
+    let line_height = paragraph.line_height.or(element.style.line_height);
+    let mut ppr_attrs = String::new();
+    if let Some(align) = align {
+        ppr_attrs.push_str(&format!(" algn=\"{align}\""));
+    }
+    if rtl {
+        ppr_attrs.push_str(" rtl=\"1\"");
+    }
+    let mut ppr_children = String::new();
+    if let Some(value) = line_height.filter(|value| value.is_finite() && *value > 0.0) {
+        let pct = (value * 100_000.0).round() as i64;
+        ppr_children.push_str(&format!(
+            "<a:lnSpc><a:spcPct val=\"{pct}\"/></a:lnSpc>"
+        ));
+    }
+    if let Some(bullet) = bullet {
+        if !bullet.is_empty() {
+            if bullet == "auto" || paragraph.numbered == Some(true) {
+                ppr_children.push_str("<a:buAutoNum type=\"arabicPeriod\"/>");
+            } else {
+                ppr_children.push_str(&format!(
+                    "<a:buFont typeface=\"Arial\"/><a:buChar char=\"{}\"/>",
+                    xml_escape(bullet)
+                ));
+            }
+        }
+    }
+    let ppr = if ppr_attrs.is_empty() && ppr_children.is_empty() {
+        String::new()
+    } else if ppr_children.is_empty() {
+        format!("<a:pPr{ppr_attrs}/>")
+    } else {
+        format!("<a:pPr{ppr_attrs}>{ppr_children}</a:pPr>")
+    };
+    let mut runs = String::new();
+    for run in &paragraph.runs {
+        runs.push_str(&export_run_xml(element, run));
+    }
+    runs.push_str("<a:endParaRPr lang=\"en-US\"/>");
+    format!("<a:p>{ppr}{runs}</a:p>")
 }
 
 /// XML for one slide part. Also used by the add-slide surgery (#3268), so a

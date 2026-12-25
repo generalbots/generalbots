@@ -217,6 +217,22 @@
         size.value = isFinite(numericSize) ? String(numericSize) : "";
       }
     }
+    var bulletButton = document.getElementById("slBulletBtn");
+    if (bulletButton) {
+      var bulletActive = false;
+      if (el) {
+        var bulletParagraph = el.querySelector && el.querySelector("[data-bullet]");
+        bulletActive = !!(el.style && el.style.listStyleType && el.style.listStyleType !== "none") ||
+          !!(bulletParagraph || (el.dataset && el.dataset.bullet));
+      }
+      setPressed(bulletButton, bulletActive);
+    }
+    var rtlButton = document.getElementById("slRtlBtn");
+    if (rtlButton) {
+      var rtlActive = !!(el && (el.style.direction === "rtl" ||
+        (el.getAttribute && el.getAttribute("dir") === "rtl")));
+      setPressed(rtlButton, rtlActive);
+    }
     var root = toolbarRoot(el);
     syncColorControl(root, "slTextColor", "color", el);
     syncColorControl(root, "slFillColor", "fill", el);
@@ -246,6 +262,53 @@
     if (Object.prototype.hasOwnProperty.call(style, "font_family")) {
       el.style.fontFamily = style.font_family || "";
     }
+    if (Object.prototype.hasOwnProperty.call(style, "line_height")) {
+      el.style.lineHeight = (style.line_height === null || style.line_height === undefined || style.line_height === "") ? "" : String(style.line_height);
+    }
+    if (Object.prototype.hasOwnProperty.call(style, "border_radius")) {
+      el.style.borderRadius = (style.border_radius === null || style.border_radius === undefined || style.border_radius === "") ? "" : (style.border_radius + "px");
+    }
+    if (Object.prototype.hasOwnProperty.call(style, "rtl")) {
+      el.style.direction = style.rtl ? "rtl" : "ltr";
+      if (el.setAttribute) el.setAttribute("dir", style.rtl ? "rtl" : "ltr");
+      if (el.querySelectorAll) {
+        var rtlParagraphs = el.querySelectorAll(".sl-paragraph, p");
+        for (var ri = 0; ri < rtlParagraphs.length; ri += 1) {
+          rtlParagraphs[ri].style.direction = style.rtl ? "rtl" : "ltr";
+          if (rtlParagraphs[ri].setAttribute) rtlParagraphs[ri].setAttribute("dir", style.rtl ? "rtl" : "ltr");
+        }
+      }
+    }
+    if (Object.prototype.hasOwnProperty.call(style, "bullet")) {
+      if (el.dataset) el.dataset.bullet = style.bullet || "";
+      if (el.querySelectorAll) {
+        var bulletParagraphs = el.querySelectorAll(".sl-paragraph, p");
+        for (var bi = 0; bi < bulletParagraphs.length; bi += 1) {
+          var glyph = style.bullet === "auto" ? "•" : style.bullet;
+          var existingMarker = bulletParagraphs[bi].querySelector ? bulletParagraphs[bi].querySelector(".sl-bullet") : null;
+          if (glyph) {
+            bulletParagraphs[bi].setAttribute("data-bullet", glyph);
+            bulletParagraphs[bi].style.paddingLeft = "1.2em";
+            if (!existingMarker && document.createElement) {
+              existingMarker = document.createElement("span");
+              existingMarker.className = "sl-bullet";
+              existingMarker.setAttribute("aria-hidden", "true");
+              existingMarker.textContent = glyph;
+              existingMarker.style.position = "absolute";
+              existingMarker.style.left = "0";
+              bulletParagraphs[bi].style.position = "relative";
+              bulletParagraphs[bi].insertBefore(existingMarker, bulletParagraphs[bi].firstChild);
+            } else if (existingMarker) {
+              existingMarker.textContent = glyph;
+            }
+          } else {
+            bulletParagraphs[bi].removeAttribute("data-bullet");
+            bulletParagraphs[bi].style.paddingLeft = "";
+            if (existingMarker && existingMarker.parentNode) existingMarker.parentNode.removeChild(existingMarker);
+          }
+        }
+      }
+    }
   }
 
   function readCurrentStyle(el, keys) {
@@ -264,6 +327,18 @@
         before[k] = isFinite(v) ? v : null;
       } else if (k === "font_family") {
         before[k] = el.style.fontFamily || "";
+      } else if (k === "line_height") {
+        var lh = parseFloat(el.style.lineHeight);
+        before[k] = isFinite(lh) ? lh : null;
+      } else if (k === "border_radius") {
+        var br = parseFloat(el.style.borderRadius);
+        before[k] = isFinite(br) ? br : null;
+      } else if (k === "rtl") {
+        before[k] = el.style.direction === "rtl" || (el.getAttribute && el.getAttribute("dir") === "rtl");
+      } else if (k === "bullet") {
+        var bp = el.querySelector && el.querySelector("[data-bullet]");
+        before[k] = (el.dataset && el.dataset.bullet) ||
+          (bp && bp.getAttribute ? bp.getAttribute("data-bullet") : "") || "";
       } else {
         before[k] = null;
       }
@@ -462,6 +537,42 @@
           var style = {};
           style[spec[0]] = spec[1];
           persist(style);
+        });
+      },
+    );
+
+    Array.prototype.forEach.call(
+      document.querySelectorAll("[data-slides-bullet]"),
+      function (button) {
+        if (button._gbSlBulletBound) return;
+        button._gbSlBulletBound = true;
+        button.addEventListener("click", function (event) {
+          event.preventDefault();
+          var el = formatTarget();
+          if (!el) { syncToolbar(); return; }
+          var active = false;
+          if (el.querySelector && el.querySelector("[data-bullet]")) active = true;
+          if (el.dataset && el.dataset.bullet) active = true;
+          var glyph = button.getAttribute("data-slides-bullet") || "•";
+          persist({ bullet: active ? "" : (glyph || "•") });
+          syncToolbar();
+        });
+      },
+    );
+
+    Array.prototype.forEach.call(
+      document.querySelectorAll("[data-slides-rtl]"),
+      function (button) {
+        if (button._gbSlRtlBound) return;
+        button._gbSlRtlBound = true;
+        button.addEventListener("click", function (event) {
+          event.preventDefault();
+          var el = formatTarget();
+          if (!el) { syncToolbar(); return; }
+          var active = el.style.direction === "rtl" ||
+            !!(el.getAttribute && el.getAttribute("dir") === "rtl");
+          persist({ rtl: !active });
+          syncToolbar();
         });
       },
     );

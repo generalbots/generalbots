@@ -97,6 +97,7 @@ pub fn chart_element(chart: &ChartSpec, theme: &PresentationTheme) -> SlideEleme
             }),
             table_data: None,
             text_run: None,
+            paragraphs: Vec::new(),
         },
         style: ElementStyle {
             fill: None,
@@ -113,6 +114,9 @@ pub fn chart_element(chart: &ChartSpec, theme: &PresentationTheme) -> SlideEleme
             color: Some(theme.colors.text.clone()),
             line_height: None,
             border_radius: None,
+            rtl: None,
+            bullet: None,
+            font_scale: None,
         },
         animations: vec![],
         z_index: 3,

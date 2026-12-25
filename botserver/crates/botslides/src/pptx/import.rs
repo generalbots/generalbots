@@ -8,6 +8,7 @@ use crate::ooxml::plan::EMU_PER_PX;
 use crate::ooxml::paragraph_texts;
 use crate::types::{
     ElementContent, ElementStyle, Presentation, Slide, SlideBackground, SlideElement,
+    TextParagraph, TextRun,
 };
 
 use super::geometry::shape_type_from_preset;
@@ -685,38 +686,10 @@ fn parse_shape_element(sp_xml: &str, theme: &ThemeColors) -> Option<SlideElement
     let is_tx_box = sp_xml.contains("txBox=\"1\"");
     let id = uuid::Uuid::new_v4().to_string();
 
-    if !text.trim().is_empty() || is_tx_box {
-        return Some(SlideElement {
-            id,
-            element_type: "text".to_string(),
-            x: frame.x,
-            y: frame.y,
-            // #4187 — keep the authored frame bounds; the old minimum inflated
-            // 93 of 131 real text frames and made them overflow.
-            width: frame.width,
-            height: frame.height,
-            // #3812 — a rotated text box keeps its authored angle too.
-            rotation: frame.rotation,
-            content: ElementContent {
-                text: Some(text),
-                ..Default::default()
-            },
-            style: text_style(sp_xml, theme),
-            animations: Vec::new(),
-            z_index: 0,
-            locked: false,
-        });
-    }
-
-    // Fall back to a shape so non-text content is still represented. Its text
-    // formatting is still mirrored from the package: the preserve path compares
-    // every `p:sp` with a model shape, so an empty placeholder must carry the
-    // alignment its source paragraph has or an untouched save would patch it.
+    // #4187 — paint and preset belong to the shape even when it carries text:
+    // a blue `roundRect` callout is a text-bearing shape, not a plain unstyled
+    // text box. Read them once for both branches.
     let mut style = text_style(sp_xml, theme);
-    // #3812 — paint with the colour the deck authored: an explicit `a:srgbClr`,
-    // a theme `a:schemeClr` resolved through the theme part, or a `p:style`
-    // `a:fillRef`. Gray is only for a fill the package states but this model
-    // cannot express, never an override for one it can.
     let paint = shape_fill(sp_xml, theme);
     style.fill = match paint.color {
         FillColor::Solid(color) => Some(color),
@@ -728,13 +701,62 @@ fn parse_shape_element(sp_xml: &str, theme: &ThemeColors) -> Option<SlideElement
         style.stroke = Some(color);
         style.stroke_width = Some(width);
     }
-    // #3812 — a `roundRect` accent is not a rectangle: keep the authored preset
-    // so the canvas and a rebuild draw the shape the author chose.
-    let shape_type = sp_xml
+    let preset = sp_xml
         .find("<a:prstGeom")
         .and_then(|start| attr_value(&sp_xml[start..], "prst"))
-        .map(|preset| shape_type_from_preset(&preset).to_string())
-        .unwrap_or_else(|| "rectangle".to_string());
+        .unwrap_or_else(|| "rect".to_string());
+    let shape_type = shape_type_from_preset(&preset).to_string();
+    if shape_type == "rounded" {
+        style.border_radius = Some(round_rect_radius(sp_xml, frame.width, frame.height));
+    }
+    if let Some(scale) = autofit_font_scale(sp_xml) {
+        style.font_scale = Some(scale);
+    }
+
+    if !text.trim().is_empty() || is_tx_box {
+        let paragraphs = extract_rich_paragraphs(sp_xml, theme, style.font_scale);
+        if let Some(line_height) = paragraphs.iter().find_map(|p| p.line_height) {
+            style.line_height = Some(line_height);
+        }
+        if paragraphs.iter().any(|p| p.rtl == Some(true)) {
+            style.rtl = Some(true);
+        }
+        if let Some(bullet) = paragraphs.iter().find_map(|p| p.bullet.clone()) {
+            style.bullet = Some(bullet);
+        }
+        let mut content = ElementContent {
+            text: Some(text),
+            ..Default::default()
+        };
+        content.paragraphs = paragraphs;
+        // Keep the non-default authored preset so the canvas paints the same
+        // rounded shape as PowerPoint instead of a sharp rectangle.
+        if preset != "rect" && preset != "rectangle" {
+            content.shape_type = Some(shape_type);
+        }
+        return Some(SlideElement {
+            id,
+            element_type: "text".to_string(),
+            x: frame.x,
+            y: frame.y,
+            // #4187 — keep the authored frame bounds; the old minimum inflated
+            // 93 of 131 real text frames and made them overflow.
+            width: frame.width,
+            height: frame.height,
+            // #3812 — a rotated text box keeps its authored angle too.
+            rotation: frame.rotation,
+            content,
+            style,
+            animations: Vec::new(),
+            z_index: 0,
+            locked: false,
+        });
+    }
+
+    // Fall back to a shape so non-text content is still represented. Its text
+    // formatting is still mirrored from the package: the preserve path compares
+    // every `p:sp` with a model shape, so an empty placeholder must carry the
+    // alignment its source paragraph has or an untouched save would patch it.
     Some(SlideElement {
         id,
         element_type: "shape".to_string(),
@@ -1517,6 +1539,247 @@ fn shape_stroke(xml: &str, theme: &ThemeColors) -> Option<(String, f64)> {
     let body_rest = &rest[open_end + 1..];
     let body_end = body_rest.find("</a:lnRef>").unwrap_or(body_rest.len());
     fragment_color(&body_rest[..body_end], theme).map(|color| (color, 1.0))
+}
+
+/// Radius of a `roundRect` in editor pixels from its `a:avLst` adjustment
+/// (PowerPoint's default is 16667 = one sixth of the shorter side).
+fn round_rect_radius(sp_xml: &str, width: f64, height: f64) -> f64 {
+    let mut adjustment = 16_667.0_f64;
+    if let Some(start) = find_tag(sp_xml, "<a:avLst") {
+        let rest = &sp_xml[start..];
+        let end = rest.find("</a:avLst>").unwrap_or(rest.len());
+        let list = &rest[..end];
+        if let Some(gd) = find_tag(list, "<a:gd") {
+            let tag = color_open_attr(list, gd);
+            if attr_value(tag, "name").as_deref() == Some("adj") {
+                if let Some(value) = attr_value(tag, "fmla")
+                    .and_then(|formula| formula.split_whitespace().last().map(str::to_string))
+                    .and_then(|value| value.parse::<f64>().ok())
+                {
+                    if value.is_finite() {
+                        adjustment = value.clamp(0.0, 50_000.0);
+                    }
+                }
+            }
+        }
+    }
+    let short = width.abs().min(height.abs());
+    if short.is_finite() && short > 0.0 {
+        (short * adjustment / 100_000.0).max(0.0)
+    } else {
+        0.0
+    }
+}
+
+/// Auto-fit font scale from `<a:normAutofit fontScale="90000"/>` (1/1000 %).
+fn autofit_font_scale(sp_xml: &str) -> Option<f64> {
+    let start = find_tag(sp_xml, "<a:normAutofit")?;
+    let tag = color_open_attr(sp_xml, start);
+    let raw = attr_value(tag, "fontScale")?.trim().parse::<f64>().ok()?;
+    if raw.is_finite() && raw > 0.0 {
+        Some((raw / 100_000.0).clamp(0.1, 2.0))
+    } else {
+        None
+    }
+}
+
+fn rich_run_color(run_props: &str, theme: &ThemeColors) -> Option<String> {
+    let start = find_tag(run_props, "<a:solidFill")?;
+    let rest = &run_props[start..];
+    let end = rest
+        .find("</a:solidFill>")
+        .map(|offset| offset + "</a:solidFill>".len())
+        .unwrap_or(rest.len());
+    fragment_color(&rest[..end], theme)
+        .and_then(|color| crate::ooxml::format::normalize_color(&color))
+}
+
+fn rich_run_highlight(run_props: &str, theme: &ThemeColors) -> Option<String> {
+    let start = find_tag(run_props, "<a:highlight")?;
+    let rest = &run_props[start..];
+    let end = rest
+        .find("</a:highlight>")
+        .map(|offset| offset + "</a:highlight>".len())
+        .unwrap_or(rest.len());
+    fragment_color(&rest[..end], theme)
+        .and_then(|color| crate::ooxml::format::normalize_color(&color))
+}
+
+fn rich_run_text(inner: &str) -> String {
+    let mut out = String::new();
+    let mut cursor = 0usize;
+    while let Some(start) = crate::ooxml::scan::find_open(inner, cursor, "<a:t") {
+        let Some(open_end) = inner[start..].find('>') else {
+            break;
+        };
+        let body_start = start + open_end + 1;
+        let Some(close) = inner[body_start..].find("</a:t>") else {
+            break;
+        };
+        let end = body_start + close;
+        out.push_str(&crate::ooxml::scan::unescape_xml(&inner[body_start..end]));
+        cursor = end + "</a:t>".len();
+    }
+    out
+}
+
+fn parse_rich_run(run: &str, theme: &ThemeColors, font_scale: Option<f64>) -> TextRun {
+    let text = rich_run_text(run);
+    let props = find_tag(run, "<a:rPr")
+        .map(|start| {
+            let rest = &run[start..];
+            let end = rest.find("</a:rPr>").unwrap_or(rest.len());
+            tag_with_body(rest, end)
+        })
+        .unwrap_or("");
+    let open = props.find('>').map_or(props, |end| &props[..=end]);
+    let raw_size = attr_value(open, "sz")
+        .and_then(|value| value.trim().parse::<f64>().ok())
+        .filter(|value| value.is_finite() && *value > 0.0)
+        .map(|value| value / 75.0);
+    let font_family = find_tag(props, "<a:latin")
+        .map(|start| color_open_attr(props, start))
+        .and_then(|tag| attr_value(tag, "typeface"));
+    let bold = attr_value(open, "b").and_then(|value| ooxml_flag(&value));
+    let italic = attr_value(open, "i").and_then(|value| ooxml_flag(&value));
+    let underline = attr_value(open, "u").map(|value| !value.trim().eq_ignore_ascii_case("none"));
+    TextRun {
+        text,
+        bold,
+        italic,
+        underline,
+        font_size: raw_size,
+        font_family,
+        color: rich_run_color(props, theme),
+        highlight: rich_run_highlight(props, theme),
+        font_scale,
+    }
+}
+
+fn tag_with_body(rest: &str, end: usize) -> &str {
+    // `end` may point at the opening tag of the close; include the whole tag
+    // body so children such as a:solidFill/a:latin are visible to the readers.
+    let capped = end.min(rest.len());
+    &rest[..capped]
+}
+
+fn ooxml_flag(value: &str) -> Option<bool> {
+    match value.trim() {
+        "1" | "true" | "on" => Some(true),
+        "0" | "false" | "off" => Some(false),
+        _ => None,
+    }
+}
+
+fn extract_rich_paragraphs(
+    sp_xml: &str,
+    theme: &ThemeColors,
+    font_scale: Option<f64>,
+) -> Vec<TextParagraph> {
+    let Some(body_start) = find_tag(sp_xml, "<p:txBody") else {
+        return Vec::new();
+    };
+    let rest = &sp_xml[body_start..];
+    let body_end = rest.find("</p:txBody>").unwrap_or(rest.len());
+    let body = &rest[..body_end];
+    let mut paragraphs = Vec::new();
+    for paragraph in block_ranges(body, "<a:p", "</a:p>") {
+        let mut out = TextParagraph::default();
+        if let Some(ppr_start) = find_tag(paragraph, "<a:pPr") {
+            let ppr_rest = &paragraph[ppr_start..];
+            let ppr_end = ppr_rest.find("</a:pPr>").unwrap_or(ppr_rest.len());
+            let ppr = tag_with_body(ppr_rest, ppr_end);
+            let open = ppr.find('>').map_or(ppr, |end| &ppr[..=end]);
+            out.align = attr_value(open, "algn").and_then(|value| match value.trim() {
+                "l" => Some("left".to_string()),
+                "ctr" => Some("center".to_string()),
+                "r" => Some("right".to_string()),
+                "just" | "dist" => Some("justify".to_string()),
+                _ => None,
+            });
+            out.level = attr_value(open, "lvl")
+                .and_then(|value| value.trim().parse::<u8>().ok());
+            out.rtl = attr_value(open, "rtl").and_then(|value| ooxml_flag(&value));
+            out.margin_left = attr_value(open, "marL")
+                .and_then(|value| value.trim().parse::<f64>().ok())
+                .filter(|value| value.is_finite())
+                .map(|value| value / EMU_PER_PX);
+            out.indent = attr_value(open, "indent")
+                .and_then(|value| value.trim().parse::<f64>().ok())
+                .filter(|value| value.is_finite())
+                .map(|value| value / EMU_PER_PX);
+            if let Some(ln_start) = find_tag(ppr, "<a:lnSpc") {
+                let ln_rest = &ppr[ln_start..];
+                let ln_end = ln_rest.find("</a:lnSpc>").unwrap_or(ln_rest.len());
+                let ln = &ln_rest[..ln_end];
+                if let Some(pct_start) = find_tag(ln, "<a:spcPct") {
+                    let tag = color_open_attr(ln, pct_start);
+                    if let Some(value) = attr_value(tag, "val")
+                        .and_then(|value| value.trim().parse::<f64>().ok())
+                        .filter(|value| value.is_finite() && *value > 0.0)
+                    {
+                        out.line_height = Some((value / 100_000.0).clamp(0.1, 10.0));
+                    }
+                }
+            }
+            if let Some(bu_start) = find_tag(ppr, "<a:buChar") {
+                out.bullet = attr_value(color_open_attr(ppr, bu_start), "char")
+                    .filter(|value| !value.is_empty())
+                    .or_else(|| Some("•".to_string()));
+            } else if find_tag(ppr, "<a:buAutoNum").is_some() {
+                out.bullet = Some("auto".to_string());
+                out.numbered = Some(true);
+            } else if find_tag(ppr, "<a:buNone").is_some() {
+                out.bullet = None;
+            }
+        }
+
+        let mut cursor = 0usize;
+        loop {
+            let run_at = crate::ooxml::scan::find_open(paragraph, cursor, "<a:r");
+            let br_at = crate::ooxml::scan::find_open(paragraph, cursor, "<a:br");
+            let fld_at = crate::ooxml::scan::find_open(paragraph, cursor, "<a:fld");
+            let next = [run_at.map(|v| (v, 0u8)), br_at.map(|v| (v, 1u8)), fld_at.map(|v| (v, 2u8))]
+                .into_iter()
+                .flatten()
+                .min_by_key(|(v, _)| *v);
+            let Some((start, kind)) = next else {
+                break;
+            };
+            match kind {
+                0 => {
+                    let Some(close) = paragraph[start..].find("</a:r>") else {
+                        break;
+                    };
+                    let end = start + close + "</a:r>".len();
+                    let run = parse_rich_run(&paragraph[start..end], theme, font_scale);
+                    if !run.text.is_empty() {
+                        out.runs.push(run);
+                    }
+                    cursor = end;
+                }
+                1 => {
+                    // `<a:br>` is a soft line break inside the paragraph.
+                    out.runs.push(TextRun { text: "\n".to_string(), ..Default::default() });
+                    cursor = start + "<a:br".len();
+                }
+                _ => {
+                    let Some(close) = paragraph[start..].find("</a:fld>") else {
+                        break;
+                    };
+                    let end = start + close + "</a:fld>".len();
+                    let run = parse_rich_run(&paragraph[start..end], theme, font_scale);
+                    if !run.text.is_empty() {
+                        out.runs.push(run);
+                    }
+                    cursor = end;
+                }
+            }
+        }
+        // Preserve authored paragraph structure even when it is empty.
+        paragraphs.push(out);
+    }
+    paragraphs
 }
 
 /// The formatting the source shape already carries, so an untouched deck hands

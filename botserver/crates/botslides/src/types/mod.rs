@@ -4,10 +4,12 @@ use serde::{Deserialize, Serialize};
 mod patch_report;
 mod requests;
 mod save_report;
+mod rich_text;
 mod text_run;
 pub use patch_report::*;
 pub use requests::*;
 pub use save_report::*;
+pub use rich_text::{sync_paragraphs_from_text, TextParagraph, TextRun};
 pub use text_run::TextRunSelection;
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -280,6 +282,9 @@ pub struct ElementContent {
     pub table_data: Option<TableData>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub text_run: Option<TextRunSelection>,
+    /// Authored paragraphs/runs with mixed formatting (#4187).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub paragraphs: Vec<TextParagraph>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, Default)]
@@ -312,6 +317,15 @@ pub struct ElementStyle {
     pub line_height: Option<f64>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub border_radius: Option<f64>,
+    /// RTL base direction for text elements/paragraphs (#4187).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub rtl: Option<bool>,
+    /// Default list bullet glyph (`•`) or `auto` for numbered lists.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub bullet: Option<String>,
+    /// Auto-fit font scale from `a:normAutofit/@fontScale` (1.0 = 100%).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub font_scale: Option<f64>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]

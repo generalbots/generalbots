@@ -369,13 +369,17 @@ body {{ font-family: {}, sans-serif; background: {}; }}
                             ));
                         }
                     }
-                    element
-                        .content
-                        .text
-                        .as_deref()
-                        .or(element.content.html.as_deref())
-                        .map(xml_escape)
-                        .unwrap_or_default()
+                    if !element.content.paragraphs.is_empty() {
+                        crate::ui_fragments::sidebars::render_text_html(element)
+                    } else {
+                        element
+                            .content
+                            .text
+                            .as_deref()
+                            .or(element.content.html.as_deref())
+                            .map(xml_escape)
+                            .unwrap_or_default()
+                    }
                 }
                 _ => {
                     push_text_style(&mut style, element, &theme_text);
@@ -383,15 +387,14 @@ body {{ font-family: {}, sans-serif; background: {}; }}
                         let fill = css_color(Some(fill), "transparent");
                         style.push_str(&format!(" background: {fill};"));
                     }
-                    style.push_str(" white-space: pre-wrap; overflow: hidden;");
-                    match element.content.html.as_deref() {
-                        Some(html) if !html.is_empty() => html.to_string(),
-                        _ => element
-                            .content
-                            .text
-                            .as_deref()
-                            .map(xml_escape)
-                            .unwrap_or_default(),
+                    style.push_str(" overflow: hidden;");
+                    if !element.content.paragraphs.is_empty() || element.content.text.is_some() {
+                        crate::ui_fragments::sidebars::render_text_html(element)
+                    } else {
+                        match element.content.html.as_deref() {
+                            Some(html) if !html.is_empty() => html.to_string(),
+                            _ => String::new(),
+                        }
                     }
                 }
             };
