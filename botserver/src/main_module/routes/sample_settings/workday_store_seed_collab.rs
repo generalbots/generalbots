@@ -108,7 +108,7 @@ pub(crate) fn seed_collaboration_app(
                         "to": learner_addr,
                         "cc": review_addr,
                         "subject": request_subject,
-                        "body": if parsed_request.body.trim().is_empty() { task_request.clone() } else { parsed_request.body.clone() },
+                        "body": if parsed_request.body.trim().is_empty() { task_request.to_string() } else { parsed_request.body.clone() },
                         "attachments": attachments,
                         "message_id": if parsed_request.message_id.is_empty() { format!("<{}.{}@sample.invalid>", template.case_id, run_short(run.id)) } else { parsed_request.message_id.clone() },
                         "thread_id": format!("{}-{}", template.case_id, run_short(run.id)),

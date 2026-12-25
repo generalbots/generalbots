@@ -53,6 +53,7 @@ pub(crate) fn write_selection(
         super::SAMPLE_PREF_KEY,
         &value,
     )
+    .map(|_| ())
     .map_err(|error| error.to_string())
 }
 

@@ -1505,7 +1505,7 @@
           '<span class="note">v' + escapeHtml(file.version) + ' · ' + escapeHtml(file.size) + ' bytes</span>' +
           '<button type="button" class="btn-secondary btn-sm" data-download-drive="' + escapeHtml(file.path) + '">' + escapeHtml(t("sample-workday-download")) + '</button></div>';
       }).join("");
-      driveHost.innerHTML = '<div class="sample-example-head"><strong>Drive</strong><span class="sample-badge">' + escapeHtml(t("sample-badge")) + '</span></div>' +
+      driveHost.innerHTML = '<div class="sample-example-head"><strong>' + escapeHtml(t("sample-app-drive", null, "Drive")) + '</strong><span class="sample-badge">' + escapeHtml(t("sample-badge")) + '</span></div>' +
         '<div class="sample-meta">' + folderHtml + '</div>' + fileHtml;
     }
     var recordsHost = byId("sample-workday-records");

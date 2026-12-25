@@ -46,7 +46,8 @@ pub(crate) async fn apply_workday(
             message: failure.message,
         })?;
     let reference_date = catalog.reference_date.clone();
-    let new_revision = current.revision.saturating_add(1);
+    let next_revision = current.revision.saturating_add(1);
+    let new_revision = next_revision.min(i64::MAX as u64) as i64;
     let mut previous_active: Option<RunRow> = load_active_run(db_pool(state), owner_user_id)
         .map_err(|error| OpsError::unavailable("sample_storage_unavailable", error))?;
     let mut locale_changed = false;
@@ -143,7 +144,7 @@ pub(crate) async fn apply_workday(
     let new_selection = StoredSelection {
         template: Some(template_id.to_string()),
         groups: groups.to_vec(),
-        revision: new_revision,
+        revision: next_revision,
         locale: Some(locale_code.to_string()),
         last_template: Some(template_id.to_string()),
     };

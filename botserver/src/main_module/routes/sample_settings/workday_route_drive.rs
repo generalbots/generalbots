@@ -16,7 +16,7 @@ use super::workday_routes::{
     resolve_actor, unauthorized,
 };
 use super::workday_store::{
-    self, list_drive_objects, load_drive_content, run_has_group, update_drive_object,
+    self, list_drive_objects, load_drive_content, update_drive_object,
     DriveUpdateFailure,
 };
 

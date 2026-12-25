@@ -175,7 +175,7 @@ pub async fn handle_reset(
             let selection = StoredSelection {
                 template: Some(fresh.template_id.clone()),
                 groups,
-                revision: fresh.revision,
+                revision: fresh.revision.max(0) as u64,
                 locale: Some(fresh.locale.clone()),
                 last_template: Some(fresh.template_id.clone()),
             };

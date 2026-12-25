@@ -1,6 +1,6 @@
 //! Split persistence helpers for sample workday runs (#4244).
 
-use chrono::DateTime;
+use chrono::{DateTime, Utc};
 use diesel::prelude::*;
 use diesel::sql_query;
 use diesel::sql_types::{

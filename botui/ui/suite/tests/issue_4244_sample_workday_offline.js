@@ -254,7 +254,7 @@ for (const locale of locales) {
     const match = line.match(/^([a-zA-Z0-9_-]+)\s*=\s*(.*)$/);
     if (match) entries[match[1]] = (match[2].match(/\$\s*[a-zA-Z0-9_]+\s*\}/g) || []).sort().join(",");
   }
-  assert.strictEqual(Object.keys(entries).length, 206, `${locale} has 206 sample keys`);
+  assert.strictEqual(Object.keys(entries).length, 214, `${locale} has 214 sample keys`);
   for (const key of [
     "sample-current-language", "sample-unavailable", "sample-preview-counts",
     "sample-credential-expiry", "sample-workday-active", "sample-workday-files",

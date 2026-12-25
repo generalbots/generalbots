@@ -22,9 +22,6 @@ pub(crate) fn seed_work_app(
     let task_title = ctx.task_title;
     let task_context = ctx.task_context;
     let task_request = ctx.task_request;
-    let request_subject = ctx.request_subject;
-    let parsed_request = ctx.parsed_request;
-    let parsed_meeting = ctx.parsed_meeting;
     let review_rows = ctx.review_rows;
     let total_planned = ctx.total_planned;
     let total_checked = ctx.total_checked;
@@ -32,16 +29,6 @@ pub(crate) fn seed_work_app(
     let previous_date = ctx.previous_date;
     let due_at = ctx.due_at;
     let meeting_start = ctx.meeting_start;
-    let meeting_end = ctx.meeting_end;
-    let next_start = ctx.next_start;
-    let next_end = ctx.next_end;
-    let learner_addr = ctx.learner_addr;
-    let operations_addr = ctx.operations_addr;
-    let review_addr = ctx.review_addr;
-    let communications_addr = ctx.communications_addr;
-    let service_addr = ctx.service_addr;
-    let team_folder = ctx.team_folder;
-    let cases_folder = ctx.cases_folder;
     let role_id = |role: &str| ctx.role_id(role);
     let role_name = |role: &str| ctx.role_name(role);
     match app {

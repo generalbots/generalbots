@@ -21,7 +21,8 @@ pub(crate) async fn turn_off(
     owner_user_id: Uuid,
     current: &StoredSelection,
 ) -> Result<(StoredSelection, Vec<String>, Option<RunRow>), OpsError> {
-    let new_revision = current.revision.saturating_add(1);
+    let next_revision = current.revision.saturating_add(1);
+    let new_revision = next_revision.min(i64::MAX as u64) as i64;
     let active = load_active_run(db_pool(state), owner_user_id)
         .map_err(|error| OpsError::unavailable("sample_storage_unavailable", error))?;
     if let Some(run) = active.as_ref() {
@@ -32,7 +33,7 @@ pub(crate) async fn turn_off(
     let new_selection = StoredSelection {
         template: None,
         groups: Vec::new(),
-        revision: new_revision,
+        revision: next_revision,
         locale: None,
         last_template: current
             .template

@@ -9,6 +9,12 @@
   var state = { token: null, runId: null, run: null, records: [], drive: null, source: null, role: "" };
 
   function byId(id) { return document.getElementById(id); }
+  function t(key, fallback) {
+    if (typeof window.gbT === "function") {
+      try { return window.gbT(key, fallback); } catch (_) { return fallback; }
+    }
+    return fallback;
+  }
   function esc(value) {
     return String(value == null ? "" : value).replace(/[&<>"']/g, function (ch) {
       return ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[ch];
@@ -57,7 +63,8 @@
     if (!host) return;
     var drive = state.drive || {};
     if (drive.enabled === false) {
-      host.innerHTML = '<h2>Drive</h2><p class="muted">Collaboration is not enabled in this run.</p>';
+      var disabledHtml = '<h2>' + esc(t("sample-app-drive", "Drive")) + '</h2><p class="muted">' + esc(t("sample-colleague-collaboration-disabled", "Collaboration is not enabled in this run.")) + '</p>';
+      host.innerHTML = disabledHtml;
       return;
     }
     var files = Array.isArray(drive.files) ? drive.files : [];

@@ -383,7 +383,9 @@ pub async fn handle_put(
     let active_matches = active_run
         .as_ref()
         .is_some_and(|run| Some(run.template_id.as_str()) == template.as_deref());
-    if same_selection && (template.is_none() ? active_run.is_none() : active_matches) {
+    let same_effective = same_selection
+        && (if template.is_none() { active_run.is_none() } else { active_matches });
+    if same_effective {
         let mut payload = match state_payload(&current, &display_locale, display_locale_code) { Ok(payload) => payload, Err(message) => return catalog_unavailable(message) };
         payload["run"] = workday_ops::selection_summary(&state, user_id, &current)
             .unwrap_or(Value::Null);

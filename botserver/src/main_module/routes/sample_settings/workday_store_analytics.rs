@@ -2,7 +2,7 @@
 
 use diesel::prelude::*;
 use diesel::sql_query;
-use diesel::sql_types::{BigInt, Jsonb, SqlUuid};
+use diesel::sql_types::{BigInt, Jsonb, Uuid as SqlUuid};
 use serde_json::{json, Value};
 use uuid::Uuid;
 

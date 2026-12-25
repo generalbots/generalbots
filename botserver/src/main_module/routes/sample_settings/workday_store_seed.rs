@@ -195,7 +195,7 @@ pub(crate) fn seed_run_content(
     participants: &[ParticipantRow],
     replace_unedited: bool,
 ) -> Result<(), String> {
-    let locale = Locale::new(&run.locale).unwrap_or_else(|_| Locale::default());
+    let locale = Locale::new(&run.locale).unwrap_or_else(Locale::default);
     let enabled_groups: Vec<String> =
         serde_json::from_value(run.enabled_groups.clone()).unwrap_or_else(|_| Vec::new());
     let roles: HashMap<String, &ParticipantRow> = participants
