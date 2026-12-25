@@ -10,6 +10,8 @@ pub mod collaboration;
 pub mod contract;
 pub mod doc_format_gate;
 pub mod docx_fidelity;
+mod docx_comment_cleanup;
+mod storage_docx_copy;
 pub mod docx_patch;
 pub mod docx_render_compare;
 pub mod docx_table;

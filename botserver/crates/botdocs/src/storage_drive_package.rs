@@ -31,6 +31,26 @@ pub async fn save_document_as_docx(
         regenerate,
     )
     .await?;
+    if saved.fidelity == DocxFidelity::Degraded {
+        // #3264/#4210 — an explicit rebuild of an existing stored package is a
+        // distinct lower-fidelity copy; the opened package, its fingerprint and
+        // the cache stay byte-for-byte untouched.
+        let copy = crate::storage_docx_copy::persist_regenerated_copy(
+            state,
+            user_identifier,
+            doc_id,
+            &saved.bytes,
+        )
+        .await
+        .map_err(DocxSourceError::Store)?;
+        log::info!(
+            "docs: saved regenerated copy {copy} for {doc_id} ({} paragraph(s) preserved, {} re-emitted, patch refused: {})",
+            saved.patch.preserved,
+            saved.patch.re_emitted,
+            saved.patch.warning_codes()
+        );
+        return Ok(saved);
+    }
     // Persist through the same path as the import so the package and its
     // fingerprint stay in step: a later save then knows the HTML this package
     // represents and only patches when the text actually changed.
@@ -99,9 +119,19 @@ pub(crate) async fn refresh_package(
                 .patch
                 .is_refused()
                 .then(|| saved.patch.warning_codes());
+            let (key, source_key) = if saved.fidelity == DocxFidelity::Degraded {
+                (
+                    crate::storage_docx_copy::regenerated_copy_key(docx_path),
+                    Some(docx_path.to_string()),
+                )
+            } else {
+                (docx_path.to_string(), None)
+            };
             Some(DocxPackage::Regenerated {
                 report: saved.patch,
                 reason,
+                key,
+                source_key,
             })
         }
         Err(error) => {

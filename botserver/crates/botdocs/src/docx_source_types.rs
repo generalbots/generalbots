@@ -139,10 +139,14 @@ pub enum DocxPackage {
     /// The package was returned untouched or patched in place.
     Preserved(DocxPatchReport),
     /// A fresh package was built from the flattened model. `reason` names the
-    /// typed refusal the caller overrode (None when no package existed).
+    /// typed refusal the caller overrode (None when no package existed). For a
+    /// rebuild of an existing package `key` is the distinct `.regenerated.docx`
+    /// copy and `source_key` names the untouched stored package.
     Regenerated {
         report: DocxPatchReport,
         reason: Option<String>,
+        key: String,
+        source_key: Option<String>,
     },
     /// The patch failed and no rebuild was allowed: the package at `key` is
     /// byte-for-byte untouched and the Docs HTML holds the edit.

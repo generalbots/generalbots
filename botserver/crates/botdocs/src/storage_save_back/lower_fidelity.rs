@@ -8,17 +8,8 @@ use super::write::{SaveBackPlan, SourceSaveBack};
 use crate::storage_save_back_error::SaveBackError;
 use crate::types_core::SaveTargetInfo;
 
-/// Distinct sibling key for a lower-fidelity copy of `key`.
-pub(super) fn regenerated_copy_key(key: &str) -> String {
-    match key.rsplit_once('.') {
-        Some((stem, extension))
-            if !stem.is_empty() && !extension.is_empty() && !extension.contains('/') =>
-        {
-            format!("{stem}.regenerated.{extension}")
-        }
-        _ => format!("{key}.regenerated"),
-    }
-}
+// Distinct sibling key for a lower-fidelity copy of `key`.
+use crate::storage_docx_copy::regenerated_copy_key;
 
 /// Write the explicitly requested rebuild to [`regenerated_copy_key`] without
 /// touching the opened object or advancing its binding.

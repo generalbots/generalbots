@@ -22,14 +22,14 @@ const USER: &str = "alice";
 const DOC: &str = "quarterly";
 
 #[derive(Debug, Default)]
-struct FaultDrive {
+pub(super) struct FaultDrive {
     objects: Mutex<HashMap<(String, String), Vec<u8>>>,
     read_faults: Mutex<HashMap<String, String>>,
     writes: Mutex<Vec<String>>,
 }
 
 impl FaultDrive {
-    fn new() -> Self {
+    pub(super) fn new() -> Self {
         Self::default()
     }
 
@@ -46,7 +46,7 @@ impl FaultDrive {
             .and_then(|objects| objects.get(&(bucket.to_string(), key.to_string())).cloned())
     }
 
-    fn bytes(&self, key: &str) -> Option<Vec<u8>> {
+    pub(super) fn bytes(&self, key: &str) -> Option<Vec<u8>> {
         self.read(BUCKET, key)
     }
 
@@ -62,13 +62,13 @@ impl FaultDrive {
         }
     }
 
-    fn clear_writes(&self) {
+    pub(super) fn clear_writes(&self) {
         if let Ok(mut writes) = self.writes.lock() {
             writes.clear();
         }
     }
 
-    fn write_log(&self) -> Vec<String> {
+    pub(super) fn write_log(&self) -> Vec<String> {
         self.writes.lock().map(|writes| writes.clone()).unwrap_or_default()
     }
 }
@@ -231,11 +231,11 @@ fn state(drive: Arc<FaultDrive>) -> Arc<DocState> {
     ))
 }
 
-fn no_revoke(_state: &DocState, _key: &str) -> Result<(), String> {
+pub(super) fn no_revoke(_state: &DocState, _key: &str) -> Result<(), String> {
     Ok(())
 }
 
-fn sample_docx(text: &str) -> Vec<u8> {
+pub(super) fn sample_docx(text: &str) -> Vec<u8> {
     use docx_rs::{Docx, Paragraph, Run};
     let docx = Docx::new().add_paragraph(Paragraph::new().add_run(Run::new().add_text(text)));
     let mut buffer = std::io::Cursor::new(Vec::new());
@@ -254,14 +254,14 @@ fn content_fingerprint(content: &str) -> String {
     format!("{hash:016x}")
 }
 
-struct Paths {
-    body: String,
+pub(super) struct Paths {
+    pub(super) body: String,
     meta: String,
-    package: String,
-    fingerprint: String,
+    pub(super) package: String,
+    pub(super) fingerprint: String,
 }
 
-fn paths() -> Paths {
+pub(super) fn paths() -> Paths {
     let base = get_user_docs_path(USER);
     Paths {
         body: format!("{base}/{DOC}.html"),
@@ -271,7 +271,7 @@ fn paths() -> Paths {
     }
 }
 
-fn seed_imported_document(
+pub(super) fn seed_imported_document(
     drive: &FaultDrive,
     paths: &Paths,
     title: &str,
