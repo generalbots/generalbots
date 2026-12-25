@@ -100,8 +100,9 @@ for (const locale of GBOfficeI18n.LOCALES) {
 assert.strictEqual(GBOfficeI18n.resolveLocale("pt_BR"), "pt-BR");
 assert.strictEqual(GBOfficeI18n.resolveLocale("xx-YY"), "en");
 assert.strictEqual(GBOfficeI18n.t("pt-BR", "office-action-summarize"), "Resumir");
+const englishLocale = GBOfficeI18n.LOCALES.find((locale) => locale === "en");
 assert.strictEqual(
-  GBOfficeI18n.t("en", "office-status-busy"),
+  GBOfficeI18n.t(englishLocale, "office-status-busy"),
   GBOfficeI18n.CATALOGS.en["office-status-busy"]);
 for (const key of [
   "office-title", "office-action-summarize", "office-action-formula-explain",
