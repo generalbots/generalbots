@@ -176,6 +176,14 @@ fn note_links_resolve_owning_parts_and_reject_separators() -> Result<(), String>
     validate_note_parts(COMPANION_DOC, Some(COMPANION_RELS), &parts)
         .map_err(|errors| errors.join("; "))?;
 
+    // An untyped note keeps its id: id 0 is a real note in the pinned
+    // DOCX-AGREEMENT-01 fixture, not a reserved separator unless w:type says
+    // so. Treating every non-positive id as a separator refused valid saves.
+    let untyped_zero = r#"<w:footnotes xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:footnote w:id="0"><w:p><w:r><w:t>Real note</w:t></w:r></w:p></w:footnote></w:footnotes>"#;
+    let untyped = parse_note_part(untyped_zero, "word/footnotes.xml")?;
+    assert_eq!(untyped.real_ids, vec!["0".to_string()]);
+    assert!(!untyped.is_separator("0"));
+
     let separator_target = COMPANION_DOC
         .replace("w:footnoteReference w:id=\"2\"", "w:footnoteReference w:id=\"-1\"");
     let errors = validate_note_parts(&separator_target, Some(COMPANION_RELS), &parts)

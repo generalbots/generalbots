@@ -119,17 +119,10 @@ pub fn parse_note_part(xml: &str, part: &str) -> Result<NotePartSnapshot, String
             "continuationseparator" => snapshot.continuation_separator_ids.push(id),
             "continuationnotice" => snapshot.continuation_notice_ids.push(id),
             _ => {
-                let reserved = id
-                    .parse::<i64>()
-                    .map(|value| value <= 0)
-                    .unwrap_or(false);
-                if reserved {
-                    snapshot.separator_ids.push(id);
-                } else if snapshot.real_ids.contains(&id) {
+                if snapshot.real_ids.contains(&id) {
                     return Err(format!("duplicate note id {id} in {part}"));
-                } else {
-                    snapshot.real_ids.push(id);
                 }
+                snapshot.real_ids.push(id);
             }
         }
     }
