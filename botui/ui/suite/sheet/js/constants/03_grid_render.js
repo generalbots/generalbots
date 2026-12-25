@@ -10,6 +10,17 @@
   const VirtualGrid = D.virtualGrid;
 
   VirtualGrid.init = function (host) {
+    // #4282 — re-opening a workbook reuses the per-window grid instance.
+    // Its cell node pool belongs to the closed DOM; reuse would render into
+    // detached nodes and leave the reopened sheet blank.
+    this.pool = [];
+    this.usedCount = 0;
+    this.requestSeq = (this.requestSeq || 0) + 1;
+    this.rangeInFlight = null;
+    this.lastSuccessRange = null;
+    this.failedRange = null;
+    this.lastRenderedRange = null;
+    this.editingCell = null;
     this.host = host;
     this.windowBody = host ? host.closest('[id^="window-body-"]') : null;
     this.windowId = this.windowBody

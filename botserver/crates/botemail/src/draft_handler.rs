@@ -64,6 +64,7 @@ pub async fn upsert_draft(
         .unwrap_or_else(|| serde_json::json!([]));
 
     let pool = state.pool.clone();
+    let default_bot = state.get_default_bot.clone();
     let result = tokio::task::spawn_blocking(move || {
         let mut db = pool.get().map_err(|e| format!("DB pool error: {e}"))?;
 
@@ -102,11 +103,13 @@ pub async fn upsert_draft(
             Ok::<_, String>((draft_uuid, row.ts))
         } else {
             let new_id = Uuid::new_v4();
+            // #4282 — email_drafts.branch_id is NOT NULL after workspace scoping.
+            let (branch_id, _) = crate::models::workspace_ids(&mut db, &default_bot)?;
 
             diesel::sql_query(
                 "INSERT INTO email_drafts \
-                 (id, user_id, account_id, to_address, cc_address, bcc_address, subject, body, attachments) \
-                 VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)",
+                 (id, user_id, account_id, to_address, cc_address, bcc_address, subject, body, attachments, branch_id) \
+                 VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)",
             )
             .bind::<diesel::sql_types::Uuid, _>(new_id)
             .bind::<diesel::sql_types::Uuid, _>(user_id)
@@ -117,6 +120,7 @@ pub async fn upsert_draft(
             .bind::<diesel::sql_types::Nullable<diesel::sql_types::Text>, _>(req.subject.as_deref())
             .bind::<diesel::sql_types::Text, _>(&body_combined)
             .bind::<diesel::sql_types::Jsonb, _>(&attachments)
+            .bind::<diesel::sql_types::Uuid, _>(branch_id)
             .execute(&mut db)
             .map_err(|e| format!("Draft insert failed: {e}"))?;
 

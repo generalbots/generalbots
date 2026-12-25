@@ -69,10 +69,13 @@
     };
     if (payload && payload.style) body.style = payload.style;
     if (payload && payload.format !== undefined) body.format = payload.format;
+    var rangeKey = row + "," + col;
+    var undo = window.SheetUndo;
+    var before = undo && typeof undo.formatSnapshot === "function" ? undo.formatSnapshot([rangeKey]) : null;
     return D.SheetAPI.format(body)
       .then(function () {
         if (body.sheet_id !== D.currentSheetId(inst || grid)) return;
-        var key = row + "," + col;
+        var key = rangeKey;
         var existing = grid.cells.get(key) || {};
         if (payload && payload.format !== undefined) existing.format = payload.format;
         if (payload && payload.style) {
@@ -81,6 +84,10 @@
         grid.cells.set(key, existing);
         grid.lastRenderedRange = null;
         if (grid.requestRange) grid.requestRange();
+        if (undo && before && typeof undo.recordFormat === "function") {
+          undo.recordFormat("Format", before, undo.formatSnapshot([rangeKey]));
+          if (undo.updateButtons) undo.updateButtons();
+        }
       })
       .catch(function (err) {
         if (window.sheetNotify) window.sheetNotify(err.message, true);

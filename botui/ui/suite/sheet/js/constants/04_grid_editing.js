@@ -304,6 +304,12 @@
     var spanRows = Math.max(endRow - startRow + 1, 1);
     var spanCols = Math.max(endCol - startCol + 1, 1);
     var sheetId = D.currentSheetId(inst);
+    var keys = [];
+    for (var rk = startRow; rk <= endRow; rk++) {
+      for (var ck = startCol; ck <= endCol; ck++) keys.push(rk + "," + ck);
+    }
+    var undo = window.SheetUndo;
+    var before = undo && typeof undo.formatSnapshot === "function" ? undo.formatSnapshot(keys) : null;
     return D.SheetAPI.format({
         sheet_id: sheetId,
         worksheet_index: inst && typeof inst.worksheetIndex === "number" ? inst.worksheetIndex : D.WORKSHEET_INDEX,
@@ -326,6 +332,10 @@
         }
       }
       if (typeof self.render === "function" && (spanRows > 1 || spanCols > 1)) self.render();
+      if (undo && before && typeof undo.recordFormat === "function") {
+        undo.recordFormat("Format", before, undo.formatSnapshot(keys));
+        if (undo.updateButtons) undo.updateButtons();
+      }
     }).catch(function (err) {
       if (window.sheetNotify) window.sheetNotify(err.message, true);
       return null;

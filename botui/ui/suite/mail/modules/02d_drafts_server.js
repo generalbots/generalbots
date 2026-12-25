@@ -47,12 +47,27 @@
             })
         };
         if (data.draftId) payload.draft_id = data.draftId;
+        var SAVE_TIMEOUT_MS = 12000;
         function post(body) {
-            return fetch("/api/email/draft/auto", {
+            var controller = null;
+            try { if (typeof AbortController === "function") controller = new AbortController(); } catch (e) {}
+            var timer = null;
+            if (controller && typeof setTimeout === "function") {
+                timer = setTimeout(function () { try { controller.abort(); } catch (e) {} }, SAVE_TIMEOUT_MS);
+            }
+            var options = {
                 method: "POST",
                 headers: headers,
                 credentials: "same-origin",
                 body: JSON.stringify(body)
+            };
+            if (controller) options.signal = controller.signal;
+            return fetch("/api/email/draft/auto", options).then(function (response) {
+                if (timer) clearTimeout(timer);
+                return response;
+            }, function (error) {
+                if (timer) clearTimeout(timer);
+                throw { status: 0, timeout: !!(error && error.name === "AbortError") };
             });
         }
         return post(payload).then(function (response) {
