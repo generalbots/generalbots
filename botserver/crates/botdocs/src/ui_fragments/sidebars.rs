@@ -35,10 +35,11 @@ pub async fn handle_document_view_by_id(
         // "Documento não encontrado" for the granted collaborator.
         _ => {
             let owner = crate::handlers_api::export::export_acl::shared_owner_namespace(
-            &state,
-            &user,
-            &doc_id,
-        );
+                &state,
+                &user,
+                &doc_id,
+            )
+            .await;
             match owner {
                 Some(owner_id) => {
                     match crate::storage_drive::load_document_from_drive(&state, &owner_id, &doc_id)

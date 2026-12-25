@@ -150,6 +150,7 @@ test("collab.js coalesces cursor and selection bursts and preserves edits", func
     "resync frame reaches explicit state and callback");
   gb.sendCursor(1);
   gb.disconnect();
+  assert(!gb.isConnected(), "disconnect resets the local connected flag immediately");
   gb._ephemeral.flush();
   assert(ws.sent.filter(function (m) { return m.msg_type === "cursor"; }).length === 1,
     "disconnect drops stale queued cursors");

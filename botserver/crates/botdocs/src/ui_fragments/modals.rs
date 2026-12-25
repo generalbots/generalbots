@@ -33,7 +33,9 @@ async fn share_title(
         Some(title) => Some(title),
         None => match crate::handlers_api::export::export_acl::shared_owner_namespace(
             state, user, doc_id,
-        ) {
+        )
+        .await
+        {
             Some(owner_id) => {
                 match crate::storage_drive::load_document_from_drive(
                     state,
