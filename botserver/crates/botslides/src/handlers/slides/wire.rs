@@ -189,6 +189,8 @@ pub(super) fn wire_element(payload: &serde_json::Value) -> Option<SlideElement> 
                     label: "Series 1".to_string(),
                     data: vec![1.0, 2.0, 3.0],
                     color: crate::identity::DEFAULT_ACCENT.to_string(),
+                    series_type: None,
+                    axis: None,
                 });
             }
             if labels.is_empty() {
@@ -198,6 +200,12 @@ pub(super) fn wire_element(payload: &serde_json::Value) -> Option<SlideElement> 
                 chart_type: text("chart_type").unwrap_or_else(|| "bar".to_string()),
                 labels,
                 datasets,
+                boundary: value
+                    .get("boundary")
+                    .and_then(|item| item.as_str())
+                    .map(str::trim)
+                    .filter(|text| !text.is_empty())
+                    .map(str::to_string),
             }
         })
     } else {

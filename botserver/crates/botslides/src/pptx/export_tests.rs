@@ -90,7 +90,10 @@ fn chart_data() -> ChartData {
             label: "2026".to_string(),
             data: vec![10.0, 20.0],
             color: "#3b82f6".to_string(),
+            series_type: None,
+            axis: None,
         }],
+        boundary: None,
     }
 }
 
@@ -371,6 +374,8 @@ fn non_finite_chart_values_are_written_as_zero() {
                     label: "bad".to_string(),
                     data: vec![f64::NAN, f64::INFINITY],
                     color: "not-a-color".to_string(),
+                    series_type: None,
+                    axis: None,
                 }],
                 ..chart_data()
             }),

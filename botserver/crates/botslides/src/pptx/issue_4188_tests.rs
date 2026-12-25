@@ -366,7 +366,10 @@ fn css_and_chart_render_fallbacks_reject_invalid_values() {
             label: "S".to_string(),
             data: vec![0.0, f64::NAN],
             color: "#00ff00".to_string(),
+            series_type: None,
+            axis: None,
         }],
+        boundary: None,
     };
     let html = render_chart_html("", &pie);
     assert!(!html.contains("NaN"));
@@ -379,7 +382,10 @@ fn css_and_chart_render_fallbacks_reject_invalid_values() {
             label: "S".to_string(),
             data: vec![-5.0, 10.0],
             color: "red;\" onmouseover=\"x".to_string(),
+            series_type: None,
+            axis: None,
         }],
+        boundary: None,
     };
     let html = render_chart_html("", &bar);
     assert!(html.contains("height:0%"));
@@ -435,4 +441,180 @@ fn css_and_chart_render_fallbacks_reject_invalid_values() {
     assert!(html.contains("&lt;SmartArt&gt;"));
     assert!(html.contains("background:#f1f5f9;"));
     assert!(html.contains("pointer-events:none;"));
+}
+
+
+#[test]
+fn multi_series_and_combo_charts_keep_every_series_type_and_axis() {
+    let chart = "<c:chartSpace><c:chart><c:plotArea>\
+        <c:barChart><c:barDir val=\"col\"/><c:grouping val=\"clustered\"/>\
+        <c:ser><c:idx val=\"0\"/><c:order val=\"0\"/>\
+        <c:tx><c:strRef><c:strCache><c:pt idx=\"0\"><c:v>Sales</c:v></c:pt></c:strCache></c:strRef></c:tx>\
+        <c:spPr><a:solidFill><a:srgbClr val=\"112233\"/></a:solidFill></c:spPr>\
+        <c:cat><c:strRef><c:strCache><c:pt idx=\"0\"><c:v>Jan</c:v></c:pt><c:pt idx=\"1\"><c:v>Feb</c:v></c:pt><c:pt idx=\"2\"><c:v>Mar</c:v></c:pt></c:strCache></c:strRef></c:cat>\
+        <c:val><c:numRef><c:numCache><c:pt idx=\"0\"><c:v>1</c:v></c:pt><c:pt idx=\"1\"><c:v>4</c:v></c:pt><c:pt idx=\"2\"><c:v>6</c:v></c:pt></c:numCache></c:numRef></c:val></c:ser>\
+        <c:ser><c:idx val=\"1\"/><c:order val=\"1\"/>\
+        <c:tx><c:strRef><c:strCache><c:pt idx=\"0\"><c:v>Costs</c:v></c:pt></c:strCache></c:strRef></c:tx>\
+        <c:spPr><a:solidFill><a:srgbClr val=\"445566\"/></a:solidFill></c:spPr>\
+        <c:val><c:numRef><c:numCache><c:pt idx=\"0\"><c:v>2</c:v></c:pt><c:pt idx=\"1\"><c:v>3</c:v></c:pt><c:pt idx=\"2\"><c:v>5</c:v></c:pt></c:numCache></c:numRef></c:val></c:ser>\
+        <c:axId val=\"111\"/><c:axId val=\"222\"/></c:barChart>\
+        <c:catAx><c:axId val=\"111\"/><c:axPos val=\"b\"/></c:catAx>\
+        <c:valAx><c:axId val=\"222\"/><c:axPos val=\"l\"/></c:valAx>\
+        </c:plotArea></c:chart></c:chartSpace>";
+    let imported = load_pptx(&chart_deck(chart, "<a:theme/>")).expect("multi-series chart");
+    let data = imported.slides[0].elements[0]
+        .content
+        .chart_data
+        .as_ref()
+        .expect("chart data");
+    assert_eq!(data.chart_type, "bar");
+    assert_eq!(data.datasets.len(), 2);
+    assert_eq!(data.datasets[0].label, "Sales");
+    assert_eq!(data.datasets[0].data, vec![1.0, 4.0, 6.0]);
+    assert_eq!(data.datasets[0].color, "#112233");
+    assert_eq!(data.datasets[1].label, "Costs");
+    assert_eq!(data.datasets[1].data, vec![2.0, 3.0, 5.0]);
+    assert_eq!(data.datasets[1].color, "#445566");
+    let html = render_chart_html("", data);
+    assert!(html.contains("data-series=\"0\""));
+    assert!(html.contains("data-series=\"1\""));
+    assert!(html.contains("Costs"), "legend names the second series");
+    assert!(html.contains("#445566"), "second series keeps its colour");
+
+    let combo = "<c:chartSpace><c:chart><c:plotArea>\
+        <c:barChart><c:barDir val=\"col\"/><c:grouping val=\"clustered\"/>\
+        <c:ser><c:idx val=\"0\"/><c:order val=\"0\"/>\
+        <c:tx><c:strRef><c:strCache><c:pt idx=\"0\"><c:v>Sales</c:v></c:pt></c:strCache></c:strRef></c:tx>\
+        <c:cat><c:strRef><c:strCache><c:pt idx=\"0\"><c:v>Jan</c:v></c:pt><c:pt idx=\"1\"><c:v>Feb</c:v></c:pt></c:strCache></c:strRef></c:cat>\
+        <c:val><c:numRef><c:numCache><c:pt idx=\"0\"><c:v>3</c:v></c:pt><c:pt idx=\"1\"><c:v>8</c:v></c:pt></c:numCache></c:numRef></c:val></c:ser>\
+        <c:axId val=\"111\"/><c:axId val=\"222\"/></c:barChart>\
+        <c:lineChart><c:grouping val=\"standard\"/>\
+        <c:ser><c:idx val=\"1\"/><c:order val=\"1\"/>\
+        <c:tx><c:strRef><c:strCache><c:pt idx=\"0\"><c:v>Target</c:v></c:pt></c:strCache></c:strRef></c:tx>\
+        <c:val><c:numRef><c:numCache><c:pt idx=\"0\"><c:v>4</c:v></c:pt><c:pt idx=\"1\"><c:v>6</c:v></c:pt></c:numCache></c:numRef></c:val></c:ser>\
+        <c:axId val=\"111\"/><c:axId val=\"333\"/></c:lineChart>\
+        <c:catAx><c:axId val=\"111\"/><c:axPos val=\"b\"/></c:catAx>\
+        <c:valAx><c:axId val=\"222\"/><c:axPos val=\"l\"/></c:valAx>\
+        <c:valAx><c:axId val=\"333\"/><c:axPos val=\"r\"/></c:valAx>\
+        </c:plotArea></c:chart></c:chartSpace>";
+    let imported = load_pptx(&chart_deck(combo, "<a:theme/>")).expect("combo chart");
+    let element = &imported.slides[0].elements[0];
+    let data = element.content.chart_data.as_ref().expect("chart data");
+    assert_eq!(data.chart_type, "combo");
+    assert!(data.boundary.is_none());
+    assert!(!element.locked);
+    assert_eq!(data.datasets.len(), 2);
+    assert_eq!(data.datasets[0].series_type.as_deref(), Some("bar"));
+    assert_eq!(data.datasets[0].axis.as_deref(), Some("primary"));
+    assert_eq!(data.datasets[1].series_type.as_deref(), Some("line"));
+    assert_eq!(data.datasets[1].axis.as_deref(), Some("secondary"));
+    assert_eq!(data.datasets[1].data, vec![4.0, 6.0]);
+    let html = render_chart_html("", data);
+    assert!(html.contains("gbch-combo-bar"));
+    assert!(html.contains("gbch-combo-line"));
+    assert!(html.contains("Target"));
+    assert!(html.contains("data-series=\"1\""));
+
+    let unsupported = "<c:chartSpace><c:chart><c:plotArea>\
+        <c:barChart><c:barDir val=\"col\"/>\
+        <c:ser><c:tx><c:strCache><c:pt idx=\"0\"><c:v>Sales</c:v></c:pt></c:strCache></c:tx>\
+        <c:val><c:numRef><c:numCache><c:pt idx=\"0\"><c:v>1</c:v></c:pt></c:numCache></c:numRef></c:val></c:ser>\
+        </c:barChart><c:radarChart>\
+        <c:ser><c:tx><c:strCache><c:pt idx=\"0\"><c:v>Other</c:v></c:pt></c:strCache></c:tx>\
+        <c:val><c:numRef><c:numCache><c:pt idx=\"0\"><c:v>2</c:v></c:pt></c:numCache></c:numRef></c:val></c:ser>\
+        </c:radarChart></c:plotArea></c:chart></c:chartSpace>";
+    let imported = load_pptx(&chart_deck(unsupported, "<a:theme/>")).expect("unsupported combo");
+    let element = &imported.slides[0].elements[0];
+    let data = element.content.chart_data.as_ref().expect("chart data");
+    assert_eq!(data.chart_type, "combo");
+    assert!(data
+        .boundary
+        .as_deref()
+        .is_some_and(|text| text.contains("Unsupported chart combination")));
+    assert!(element.locked, "an unsupported combination stays read-only");
+    let html = render_chart_html("", data);
+    assert!(html.contains("Unsupported chart combination"));
+}
+
+#[test]
+fn editing_a_chart_syncs_the_embedded_workbook_values() {
+    use crate::ooxml::package::{read_part_bytes, read_part_text};
+
+    let xlsx = package(&[
+        (
+            "[Content_Types].xml".to_string(),
+            "<Types xmlns=\"http://schemas.openxmlformats.org/package/2006/content-types\"/>".to_string(),
+        ),
+        (
+            "xl/workbook.xml".to_string(),
+            "<workbook xmlns=\"http://schemas.openxmlformats.org/spreadsheetml/2006/main\" xmlns:r=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships\"><sheets><sheet name=\"Sheet1\" sheetId=\"1\" r:id=\"rId1\"/></sheets></workbook>".to_string(),
+        ),
+        (
+            "xl/_rels/workbook.xml.rels".to_string(),
+            "<Relationships xmlns=\"http://schemas.openxmlformats.org/package/2006/relationships\"><Relationship Id=\"rId1\" Type=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet\" Target=\"worksheets/sheet1.xml\"/></Relationships>".to_string(),
+        ),
+        (
+            "xl/worksheets/sheet1.xml".to_string(),
+            "<worksheet xmlns=\"http://schemas.openxmlformats.org/spreadsheetml/2006/main\"><sheetData>\
+             <row r=\"1\"><c r=\"A1\" t=\"inlineStr\"><is><t>Label</t></is></c><c r=\"B1\" t=\"inlineStr\"><is><t>Sales</t></is></c></row>\
+             <row r=\"2\"><c r=\"A2\" t=\"inlineStr\"><is><t>Jan</t></is></c><c r=\"B2\" s=\"1\"><v>1</v></c></row>\
+             <row r=\"3\"><c r=\"A3\" t=\"inlineStr\"><is><t>Feb</t></is></c><c r=\"B3\" s=\"1\"><v>4</v></c></row>\
+             </sheetData></worksheet>".to_string(),
+        ),
+    ]);
+    let chart = "<c:chartSpace><c:chart><c:plotArea><c:barChart><c:barDir val=\"col\"/>\
+        <c:ser><c:idx val=\"0\"/><c:order val=\"0\"/>\
+        <c:tx><c:strRef><c:strCache><c:pt idx=\"0\"><c:v>Sales</c:v></c:pt></c:strCache></c:strRef></c:tx>\
+        <c:cat><c:strRef><c:f>Sheet1!$A$2:$A$3</c:f><c:strCache><c:ptCount val=\"2\"/><c:pt idx=\"0\"><c:v>Jan</c:v></c:pt><c:pt idx=\"1\"><c:v>Feb</c:v></c:pt></c:strCache></c:strRef></c:cat>\
+        <c:val><c:numRef><c:f>Sheet1!$B$2:$B$3</c:f><c:numCache><c:formatCode>General</c:formatCode><c:ptCount val=\"2\"/><c:pt idx=\"0\"><c:v>1</c:v></c:pt><c:pt idx=\"1\"><c:v>4</c:v></c:pt></c:numCache></c:numRef></c:val>\
+        </c:ser></c:barChart></c:plotArea>\
+        <c:externalData r:id=\"rId1\"><c:autoUpdate val=\"0\"/></c:externalData>\
+        </c:chart></c:chartSpace>";
+    let deck = full_deck(&[CHART_FRAME], &[None]);
+    let mut entries: Vec<(String, String)> = crate::ooxml::package::read_entries(&deck)
+        .expect("deck entries")
+        .into_iter()
+        .map(|(name, bytes)| (name, String::from_utf8_lossy(&bytes).into_owned()))
+        .collect();
+    entries.push((
+        "ppt/slides/_rels/slide1.xml.rels".to_string(),
+        "<Relationships xmlns=\"http://schemas.openxmlformats.org/package/2006/relationships\"><Relationship Id=\"rId2\" Type=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships/chart\" Target=\"../charts/chart1.xml\"/></Relationships>".to_string(),
+    ));
+    entries.push(("ppt/charts/chart1.xml".to_string(), chart.to_string()));
+    entries.push((
+        "ppt/charts/_rels/chart1.xml.rels".to_string(),
+        "<Relationships xmlns=\"http://schemas.openxmlformats.org/package/2006/relationships\"><Relationship Id=\"rId1\" Type=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships/package\" Target=\"../embeddings/Microsoft_Excel_Sheet1.xlsx\"/></Relationships>".to_string(),
+    ));
+    entries.push((
+        "ppt/embeddings/Microsoft_Excel_Sheet1.xlsx".to_string(),
+        "placeholder".to_string(),
+    ));
+    let outer = package(&entries);
+    let original = crate::ooxml::rewrite_package(
+        &outer,
+        &["ppt/embeddings/Microsoft_Excel_Sheet1.xlsx".to_string()],
+        |_, _| Ok(Some(xlsx.clone())),
+    )
+    .expect("embed workbook");
+
+    let imported = load_pptx(&original).expect("import chart deck");
+    let mut model = crate::pptx::model_slides(&imported);
+    model[0].chart_data[0].datasets[0].data[1] = 7.0;
+    let source = super::test_support::source_of(&original);
+    let patched = match crate::pptx::preserve_pptx(&original, &source, &model).expect("preserve") {
+        crate::pptx::PreservedPptx::Patched(bytes, _) => bytes,
+        other => panic!("expected a patched package, got {other:?}"),
+    };
+    let chart_xml = read_part_text(&patched, "ppt/charts/chart1.xml")
+        .expect("chart read")
+        .expect("chart part");
+    assert!(chart_xml.contains("<c:v>7</c:v>"), "chart cache updated: {chart_xml}");
+    let embedded = read_part_bytes(&patched, "ppt/embeddings/Microsoft_Excel_Sheet1.xlsx")
+        .expect("embedding read")
+        .expect("embedding part");
+    let sheet = read_part_text(&embedded, "xl/worksheets/sheet1.xml")
+        .expect("sheet read")
+        .expect("sheet part");
+    assert!(sheet.contains("<c r=\"B3\" s=\"1\"><v>7</v></c>"), "workbook cell updated: {sheet}");
+    assert!(!sheet.contains("<v>4</v>"), "stale workbook cached value replaced");
 }

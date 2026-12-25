@@ -343,23 +343,27 @@ fn slide_text_lines(slide: &Slide, idx: usize) -> Vec<(String, f32)> {
                         ));
                     }
                 }
-                let values = chart
-                    .datasets
-                    .first()
-                    .map(|dataset| dataset.data.clone())
-                    .unwrap_or_else(Default::default);
-                for (index, value) in values.iter().enumerate().take(12) {
-                    let label = chart
-                        .labels
-                        .get(index)
-                        .cloned()
-                        .unwrap_or_else(Default::default);
-                    lines.push((
-                        format!("{label}: {value}"),
-                        12.0_f32,
-                        element.y as f32 + 20.0 + index as f32 * 16.0,
-                        element.x as f32,
-                    ));
+                let mut row = 0usize;
+                for (dataset_index, dataset) in chart.datasets.iter().enumerate() {
+                    for (index, value) in dataset.data.iter().enumerate().take(12) {
+                        let label = chart
+                            .labels
+                            .get(index)
+                            .cloned()
+                            .unwrap_or_else(Default::default);
+                        let prefix = if dataset_index == 0 || dataset.label.trim().is_empty() {
+                            String::new()
+                        } else {
+                            format!("{} - ", dataset.label.trim())
+                        };
+                        lines.push((
+                            format!("{prefix}{label}: {value}"),
+                            12.0_f32,
+                            element.y as f32 + 20.0 + row as f32 * 16.0,
+                            element.x as f32,
+                        ));
+                        row += 1;
+                    }
                 }
             }
         }

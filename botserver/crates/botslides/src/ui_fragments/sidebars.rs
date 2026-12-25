@@ -332,29 +332,61 @@ fn render_table_html(data: &crate::types::TableData) -> String {
     html
 }
 
-/// Chart renderer shared with the HTML export. Bars for bar/column, a
-/// conic-gradient disc for pie/doughnut and an SVG polyline for line/area;
-/// the first dataset supplies the values and the palette.
+/// Chart renderer shared with the HTML export. Draws every series of
+/// multi-series charts and combination charts (per-series bar/line types),
+/// with series colours and names, and shows an explicit boundary notice when
+/// a chart family/combination is only previewed read-only.
 pub(crate) fn render_chart_html(title: &str, data: &crate::types::ChartData) -> String {
+    const PALETTE: [&str; 6] = [
+        "#3b82f6", "#10b981", "#f59e0b", "#ef4444", "#8b5cf6", "#06b6d4",
+    ];
     let mut html = format!(
         r#"<div style="width:100%;height:100%;display:flex;flex-direction:column;gap:4px;padding:4px;box-sizing:border-box;"><div style="font-weight:600;font-size:13px;color:#0f172a;">{}</div>"#,
         html_escape(title)
     );
-    let dataset = data.datasets.first();
-    let values: Vec<f64> = dataset
-        .map(|item| {
-            item.data
+    if let Some(boundary) = data
+        .boundary
+        .as_deref()
+        .map(str::trim)
+        .filter(|value| !value.is_empty())
+    {
+        html.push_str(&format!(
+            r#"<div style="font-size:10px;line-height:1.25;color:#92400e;background:#fef3c7;border:1px solid #fcd34d;border-radius:3px;padding:2px 4px;">{}</div>"#,
+            html_escape(boundary)
+        ));
+    }
+    let series_values: Vec<Vec<f64>> = data
+        .datasets
+        .iter()
+        .map(|dataset| {
+            dataset
+                .data
                 .iter()
                 .map(|value| if value.is_finite() { *value } else { 0.0 })
                 .collect()
         })
-        .unwrap_or_default();
-    let color = css_color(dataset.map(|item| item.color.as_str()), "#3b82f6");
-    let palette = [
-        "#3b82f6", "#10b981", "#f59e0b", "#ef4444", "#8b5cf6", "#06b6d4",
-    ];
+        .collect();
+    let series_colors: Vec<String> = data
+        .datasets
+        .iter()
+        .enumerate()
+        .map(|(index, dataset)| {
+            css_color(
+                Some(dataset.color.as_str()),
+                PALETTE[index % PALETTE.len()],
+            )
+        })
+        .collect();
+    let color_for = |index: usize| -> String {
+        series_colors
+            .get(index)
+            .cloned()
+            .unwrap_or_else(|| PALETTE[index % PALETTE.len()].to_string())
+    };
     match data.chart_type.as_str() {
         "pie" | "doughnut" => {
+            let values: Vec<f64> = series_values.first().cloned().unwrap_or_default();
+            let color = color_for(0);
             let total: f64 = values
                 .iter()
                 .copied()
@@ -375,7 +407,7 @@ pub(crate) fn render_chart_html(title: &str, data: &crate::types::ChartData) -> 
                     let next = (cursor + share).min(100.0);
                     stops.push_str(&format!(
                         "{} {:.2}% {:.2}%,",
-                        palette[index % palette.len()],
+                        PALETTE[index % PALETTE.len()],
                         cursor,
                         next
                     ));
@@ -405,7 +437,7 @@ pub(crate) fn render_chart_html(title: &str, data: &crate::types::ChartData) -> 
                     .map_or_else(String::new, Clone::clone);
                 html.push_str(&format!(
                     r#"<span><b style="color:{color};">&#9632;</b> {label}: {value}</span>"#,
-                    color = palette[index % palette.len()],
+                    color = color,
                     label = html_escape(&label),
                     value = value
                 ));
@@ -413,35 +445,144 @@ pub(crate) fn render_chart_html(title: &str, data: &crate::types::ChartData) -> 
             html.push_str("</div></div>");
         }
         "line" | "area" => {
-            let max = values.iter().copied().fold(0.0_f64, f64::max).max(1.0);
-            let points: Vec<String> = values
+            let max = series_values
                 .iter()
-                .enumerate()
-                .map(|(index, value)| {
-                    let value = *value;
-                    let x = if values.len() > 1 {
-                        index as f64 / (values.len() - 1) as f64 * 100.0
-                    } else {
-                        0.0
-                    };
-                    let y = 100.0 - (value / max * 90.0).clamp(0.0, 100.0);
-                    format!("{x:.1},{y:.1}")
+                .flatten()
+                .copied()
+                .fold(0.0_f64, f64::max)
+                .max(1.0);
+            let mut svg = String::new();
+            for (series_index, values) in series_values.iter().enumerate() {
+                let color = color_for(series_index);
+                let points: Vec<String> = values
+                    .iter()
+                    .enumerate()
+                    .map(|(index, value)| {
+                        let x = if values.len() > 1 {
+                            index as f64 / (values.len() - 1) as f64 * 100.0
+                        } else {
+                            0.0
+                        };
+                        let y = 100.0 - (value / max * 90.0).clamp(0.0, 100.0);
+                        format!("{x:.1},{y:.1}")
+                    })
+                    .collect();
+                if data.chart_type == "area" && !points.is_empty() {
+                    svg.push_str(&format!(
+                        r#"<polygon points="0,100 {points} 100,100" fill="{color}" fill-opacity="0.25" data-series="{series_index}"/>"#,
+                        points = points.join(" "),
+                        color = html_escape(&color)
+                    ));
+                }
+                if !points.is_empty() {
+                    svg.push_str(&format!(
+                        r#"<polyline points="{points}" fill="none" stroke="{color}" stroke-width="2" data-series="{series_index}"/>"#,
+                        points = points.join(" "),
+                        color = html_escape(&color)
+                    ));
+                }
+            }
+            html.push_str(&format!(
+                r#"<div style="flex:1;display:flex;flex-direction:column;min-height:60px;"><svg viewBox="0 0 100 100" preserveAspectRatio="none" style="flex:1;width:100%;">{svg}</svg><div style="display:flex;justify-content:space-between;font-size:10px;color:#475569;">"#,
+                svg = svg
+            ));
+            for label in &data.labels {
+                html.push_str(&format!("<span>{}</span>", html_escape(label)));
+            }
+            html.push_str("</div></div>");
+        }
+        "combo" => {
+            let max = series_values
+                .iter()
+                .flatten()
+                .copied()
+                .fold(0.0_f64, f64::max)
+                .max(1.0);
+            let category_count = data
+                .labels
+                .len()
+                .max(series_values.iter().map(Vec::len).max().unwrap_or(0))
+                .max(1);
+            let slot_width = 100.0 / category_count as f64;
+            let line_series: Vec<bool> = data
+                .datasets
+                .iter()
+                .map(|dataset| {
+                    let kind = dataset
+                        .series_type
+                        .as_deref()
+                        .unwrap_or("")
+                        .to_ascii_lowercase();
+                    match kind.as_str() {
+                        "line" | "area" => true,
+                        "bar" | "column" | "horizontal" => false,
+                        _ => dataset
+                            .axis
+                            .as_deref()
+                            .is_some_and(|axis| axis.eq_ignore_ascii_case("secondary")),
+                    }
                 })
                 .collect();
-            let area = if data.chart_type == "area" {
-                format!(
-                    r#"<polygon points="0,100 {points} 100,100" fill="{color}" fill-opacity="0.25"/>"#,
-                    points = points.join(" "),
-                    color = html_escape(&color)
-                )
-            } else {
-                String::new()
-            };
+            let bar_count = line_series
+                .iter()
+                .filter(|is_line| !**is_line)
+                .count()
+                .max(1);
+            let mut bar_slot = 0usize;
+            let mut svg = String::new();
+            for (series_index, values) in series_values.iter().enumerate() {
+                let color = color_for(series_index);
+                let is_line = line_series.get(series_index).copied().unwrap_or(false);
+                if is_line {
+                    let points: Vec<String> = values
+                        .iter()
+                        .enumerate()
+                        .map(|(index, value)| {
+                            let x = (index as f64 + 0.5) * slot_width;
+                            let y = 100.0 - (value / max * 88.0).clamp(0.0, 88.0);
+                            format!("{x:.1},{y:.1}")
+                        })
+                        .collect();
+                    if !points.is_empty() {
+                        svg.push_str(&format!(
+                            r#"<polyline points="{points}" fill="none" stroke="{color}" stroke-width="2" class="gbch-combo-line" data-series="{series_index}"/>"#,
+                            points = points.join(" "),
+                            color = html_escape(&color)
+                        ));
+                    }
+                    for (index, value) in values.iter().enumerate() {
+                        let x = (index as f64 + 0.5) * slot_width;
+                        let y = 100.0 - (value / max * 88.0).clamp(0.0, 88.0);
+                        svg.push_str(&format!(
+                            r#"<circle cx="{x:.1}" cy="{y:.1}" r="1.6" fill="{color}" class="gbch-combo-point" data-series="{series_index}"/>"#,
+                            x = x,
+                            y = y,
+                            color = html_escape(&color)
+                        ));
+                    }
+                } else {
+                    let bar_width = (slot_width * 0.7) / bar_count as f64;
+                    for (index, value) in values.iter().enumerate() {
+                        let x = index as f64 * slot_width + slot_width * 0.5
+                            - slot_width * 0.35
+                            + bar_slot as f64 * bar_width;
+                        let y = 100.0 - (value / max * 88.0).clamp(0.0, 88.0);
+                        let height = (100.0 - y).max(0.5);
+                        svg.push_str(&format!(
+                            r#"<rect x="{x:.1}" y="{y:.1}" width="{width:.1}" height="{height:.1}" fill="{color}" class="gbch-combo-bar" data-series="{series_index}"/>"#,
+                            x = x,
+                            y = y,
+                            width = bar_width.max(0.5),
+                            height = height,
+                            color = html_escape(&color)
+                        ));
+                    }
+                    bar_slot += 1;
+                }
+            }
             html.push_str(&format!(
-                r#"<div style="flex:1;display:flex;flex-direction:column;min-height:60px;"><svg viewBox="0 0 100 100" preserveAspectRatio="none" style="flex:1;width:100%;">{area}<polyline points="{points}" fill="none" stroke="{color}" stroke-width="2"/></svg><div style="display:flex;justify-content:space-between;font-size:10px;color:#475569;">"#,
-                area = area,
-                points = points.join(" "),
-                color = html_escape(&color)
+                r#"<div style="flex:1;display:flex;flex-direction:column;min-height:60px;"><svg viewBox="0 0 100 100" preserveAspectRatio="none" style="flex:1;width:100%;">{svg}</svg><div style="display:flex;justify-content:space-between;font-size:10px;color:#475569;">"#,
+                svg = svg
             ));
             for label in &data.labels {
                 html.push_str(&format!("<span>{}</span>", html_escape(label)));
@@ -449,31 +590,73 @@ pub(crate) fn render_chart_html(title: &str, data: &crate::types::ChartData) -> 
             html.push_str("</div></div>");
         }
         _ => {
-            let max = values.iter().copied().fold(0.0_f64, f64::max).max(1.0);
+            let max = series_values
+                .iter()
+                .flatten()
+                .copied()
+                .fold(0.0_f64, f64::max)
+                .max(1.0);
+            let count = data
+                .labels
+                .len()
+                .max(series_values.iter().map(Vec::len).max().unwrap_or(0));
             html.push_str(
                 r#"<div style="flex:1;display:flex;align-items:flex-end;gap:6px;min-height:40px;">"#,
             );
-            for (index, value) in values.iter().enumerate() {
-                let value = *value;
-                let height = if value > 0.0 {
-                    (value / max * 100.0).clamp(2.0, 100.0)
-                } else {
-                    0.0
-                };
-                let height = if height.is_finite() { height } else { 0.0 };
+            for index in 0..count {
                 let label = data
                     .labels
                     .get(index)
                     .map_or_else(String::new, Clone::clone);
+                html.push_str(
+                    r#"<div style="flex:1;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;height:100%;">"#,
+                );
+                html.push_str(
+                    r#"<div style="display:flex;align-items:flex-end;justify-content:center;gap:2px;width:100%;flex:1;">"#,
+                );
+                for (series_index, values) in series_values.iter().enumerate() {
+                    let value = *values.get(index).unwrap_or(&0.0);
+                    let height = if value > 0.0 {
+                        (value / max * 100.0).clamp(2.0, 100.0)
+                    } else {
+                        0.0
+                    };
+                    let height = if height.is_finite() { height } else { 0.0 };
+                    let color = color_for(series_index);
+                    html.push_str(&format!(
+                        r#"<div style="flex:1;max-width:22px;display:flex;flex-direction:column;justify-content:flex-end;align-items:flex-end;height:100%;"><div style="width:100%;height:{height:.0}%;background:{color};border-radius:2px 2px 0 0;" data-series="{series}"></div></div>"#,
+                        height = height,
+                        color = html_escape(&color),
+                        series = series_index
+                    ));
+                }
+                html.push_str("</div>");
                 html.push_str(&format!(
-                    r#"<div style="flex:1;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;height:100%;"><div style="width:70%;height:{height:.0}%;background:{color};border-radius:2px 2px 0 0;"></div><span style="font-size:10px;color:#475569;">{label}</span></div>"#,
-                    height = height,
-                    color = html_escape(&color),
+                    r#"<span style="font-size:10px;color:#475569;">{label}</span></div>"#,
                     label = html_escape(&label)
                 ));
             }
             html.push_str("</div>");
         }
+    }
+    if data.datasets.len() > 1 {
+        html.push_str(
+            r#"<div style="display:flex;flex-wrap:wrap;gap:6px;font-size:10px;color:#334155;">"#,
+        );
+        for (index, dataset) in data.datasets.iter().enumerate() {
+            let label = if dataset.label.trim().is_empty() {
+                format!("Series {}", index + 1)
+            } else {
+                dataset.label.clone()
+            };
+            let color = color_for(index);
+            html.push_str(&format!(
+                r#"<span><b style="color:{color};">&#9632;</b> {label}</span>"#,
+                color = html_escape(&color),
+                label = html_escape(&label)
+            ));
+        }
+        html.push_str("</div>");
     }
     html.push_str("</div>");
     html

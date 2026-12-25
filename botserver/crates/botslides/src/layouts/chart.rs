@@ -71,6 +71,8 @@ pub fn chart_element(chart: &ChartSpec, theme: &PresentationTheme) -> SlideEleme
                 .map(|value| if value.is_finite() { value } else { 0.0 })
                 .collect(),
             color: colors[index % SERIES_SLOTS].clone(),
+            series_type: None,
+            axis: None,
         })
         .collect();
     SlideElement {
@@ -91,6 +93,7 @@ pub fn chart_element(chart: &ChartSpec, theme: &PresentationTheme) -> SlideEleme
                 chart_type: chart.kind.as_str().to_string(),
                 labels,
                 datasets,
+                boundary: None,
             }),
             table_data: None,
             text_run: None,
