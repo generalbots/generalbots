@@ -137,3 +137,5 @@ slides-insert-reflow-title = 既存のコンテンツを再配置しますか？
 slides-insert-reflow-warning = このレイアウトを適用すると、このスライドの既存の { $count } 個の要素が再配置されます。テキストは保持され、位置とサイズが変更されます。
 slides-insert-apply-current-title = 現在のスライドにレイアウトを適用しますか？
 slides-insert-reflow-empty = レイアウトのプレースホルダーが現在のスライドに追加されます。
+slides-bullets = 箇条書き
+slides-rtl = 右から左

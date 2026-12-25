@@ -137,3 +137,5 @@ slides-insert-reflow-title = Réorganiser le contenu existant ?
 slides-insert-reflow-warning = Appliquer cette mise en page réorganise les { $count } élément(s) existant(s) de cette diapositive. Le texte est conservé ; les positions et tailles changent.
 slides-insert-apply-current-title = Appliquer la mise en page à la diapositive actuelle ?
 slides-insert-reflow-empty = Les espaces réservés de la mise en page seront ajoutés à la diapositive actuelle.
+slides-bullets = Puces
+slides-rtl = De droite à gauche

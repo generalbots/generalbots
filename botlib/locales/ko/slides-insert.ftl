@@ -137,3 +137,5 @@ slides-insert-reflow-title = 기존 콘텐츠를 다시 배치할까요?
 slides-insert-reflow-warning = 이 레이아웃을 적용하면 이 슬라이드의 기존 요소 { $count }개가 다시 배치됩니다. 텍스트는 유지되고 위치와 크기가 변경됩니다.
 slides-insert-apply-current-title = 현재 슬라이드에 레이아웃을 적용할까요?
 slides-insert-reflow-empty = 레이아웃 자리 표시자가 현재 슬라이드에 추가됩니다.
+slides-bullets = 글머리 기호
+slides-rtl = 오른쪽에서 왼쪽

@@ -235,7 +235,7 @@ fn rewrite_runs(runs: &mut Vec<TextRun>, new_text: &str) {
     rebuilt.push_str(runs[first].text.get(..prefix_inside).unwrap_or(""));
     rebuilt.push_str(replacement);
     if first == last {
-        rebuilt.push_str(suffix_inside);
+        rebuilt.push_str(&suffix_inside);
     } else {
         rebuilt.push_str(&suffix_inside);
     }

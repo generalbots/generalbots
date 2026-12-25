@@ -137,3 +137,5 @@ slides-insert-reflow-title = Reflow existing content?
 slides-insert-reflow-warning = Applying this layout reflows the { $count } existing element(s) on this slide. Text is preserved; positions and sizes change.
 slides-insert-apply-current-title = Apply layout to current slide?
 slides-insert-reflow-empty = The layout placeholders will be added to the current slide.
+slides-bullets = Bullets
+slides-rtl = Right-to-left

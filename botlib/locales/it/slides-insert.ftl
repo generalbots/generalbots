@@ -137,3 +137,5 @@ slides-insert-reflow-title = Riorganizzare il contenuto esistente?
 slides-insert-reflow-warning = Applicare questo layout riorganizza i { $count } elemento/i esistente/i in questa diapositiva. Il testo viene preservato; posizioni e dimensioni cambiano.
 slides-insert-apply-current-title = Applicare il layout alla diapositiva corrente?
 slides-insert-reflow-empty = I segnaposto del layout verranno aggiunti alla diapositiva corrente.
+slides-bullets = Punti elenco
+slides-rtl = Da destra a sinistra

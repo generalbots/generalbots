@@ -137,3 +137,5 @@ slides-insert-reflow-title = Vorhandene Inhalte neu anordnen?
 slides-insert-reflow-warning = Beim Anwenden dieses Layouts werden die { $count } vorhandenen Element(e) auf dieser Folie neu angeordnet. Der Text bleibt erhalten; Positionen und Größen ändern sich.
 slides-insert-apply-current-title = Layout auf aktuelle Folie anwenden?
 slides-insert-reflow-empty = Die Layout-Platzhalter werden zur aktuellen Folie hinzugefügt.
+slides-bullets = Aufzählungspunkte
+slides-rtl = Rechts nach links

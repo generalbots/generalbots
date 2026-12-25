@@ -137,3 +137,5 @@ slides-insert-reflow-title = Перестроить существующее с�
 slides-insert-reflow-warning = При применении этого макета { $count } существующих элементов на этом слайде будут перестроены. Текст сохраняется; позиции и размеры изменяются.
 slides-insert-apply-current-title = Применить макет к текущему слайду?
 slides-insert-reflow-empty = Заполнители макета будут добавлены на текущий слайд.
+slides-bullets = Маркированный список
+slides-rtl = Справа налево

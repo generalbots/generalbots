@@ -137,3 +137,5 @@ slides-insert-reflow-title = 重新排列现有内容？
 slides-insert-reflow-warning = 应用此布局会重新排列此幻灯片上现有的 { $count } 个元素。文本会保留，但位置和大小会改变。
 slides-insert-apply-current-title = 将布局应用到当前幻灯片？
 slides-insert-reflow-empty = 布局占位符将添加到当前幻灯片。
+slides-bullets = 项目符号
+slides-rtl = 从右到左
