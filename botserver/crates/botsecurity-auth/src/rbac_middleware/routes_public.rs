@@ -1,5 +1,4 @@
 use super::*;
-
 pub(crate) fn anonymous_routes() -> Vec<RoutePermission> {
     vec![
         RoutePermission::new("/health", "GET", "").with_anonymous(true),
@@ -184,6 +183,14 @@ pub(crate) fn anonymous_routes() -> Vec<RoutePermission> {
         RoutePermission::new("/api/client-errors", "GET", ""),
         RoutePermission::new("/api/client-errors", "POST", ""),
         RoutePermission::new("/api/auth/bootstrap", "POST", "").with_anonymous(true),
+        RoutePermission::new("/api/settings/sample/sign-in", "POST", "").with_anonymous(true),
+        RoutePermission::new("/api/settings/sample/runs/:run/status", "GET", "").with_anonymous(true),
+        RoutePermission::new("/api/settings/sample/runs/:run/records", "GET", "").with_anonymous(true),
+        RoutePermission::new("/api/settings/sample/runs/:run/records/:key/transition", "POST", "").with_anonymous(true),
+        RoutePermission::new("/api/settings/sample/runs/:run/drive", "GET", "").with_anonymous(true),
+        RoutePermission::new("/api/settings/sample/runs/:run/drive/content", "GET", "").with_anonymous(true),
+        RoutePermission::new("/api/settings/sample/runs/:run/drive/update", "POST", "").with_anonymous(true),
+        RoutePermission::new("/api/settings/sample/runs/:run/events", "GET", "").with_anonymous(true),
         // Browser extension pairing: the handler verifies and consumes the code.
         RoutePermission::new("/api/ai-accounts/free/pair", "POST", "").with_anonymous(true),
         RoutePermission::new("/api/auth/refresh", "POST", "").with_anonymous(true),

@@ -17,7 +17,6 @@ use axum::{
 };
 use botcore::i18n::Locale;
 use botcore::shared::state::AppState;
-use botsettings::settings_api::try_write_pref;
 use serde::Deserialize;
 use serde_json::{json, Value};
 use std::sync::Arc;
@@ -26,6 +25,29 @@ mod catalog;
 mod preview;
 mod state;
 mod support;
+mod workday_model;
+mod workday_ops;
+mod workday_ops_apply;
+mod workday_ops_lifecycle;
+mod workday_ops_summary;
+mod workday_pack;
+mod workday_route_credentials;
+mod workday_route_drive;
+mod workday_route_events;
+mod workday_route_records;
+mod workday_routes;
+mod workday_store;
+mod workday_store_analytics;
+mod workday_store_credentials;
+mod workday_store_drive;
+mod workday_store_rows;
+mod workday_store_runs;
+mod workday_store_seed;
+mod workday_store_seed_apps;
+mod workday_store_seed_collab;
+mod workday_store_seed_context;
+mod workday_store_seed_work;
+mod workday_store_work;
 #[cfg(test)]
 mod tests;
 
@@ -33,15 +55,21 @@ use catalog::{
     asset_files, catalog, canonical_supported, default_groups, fixture_items, group_fallback_name,
     normalize_groups, template_exists, translated, workday_items, CatalogTemplate,
 };
-use preview::{affected_apps, apps_for_groups, group_availability, template_list};
+use preview::{group_availability, template_list};
 use state::{load_state, StoredSelection};
 use support::{
     bad_request, locale_for_headers_or_override, ok, service_unavailable, unauthorized,
     unsupported_locale,
 };
 
+pub use workday_routes::{
+    handle_credentials, handle_drive_content, handle_drive_list, handle_drive_update,
+    handle_events, handle_records, handle_reset, handle_revoke, handle_sign_in,
+    handle_status as handle_run_status, handle_transition,
+};
+
 /// Preference key holding the personal sample selection for one user.
-const SAMPLE_PREF_KEY: &str = "settings_sample_v1";
+pub(super) const SAMPLE_PREF_KEY: &str = "settings_sample_v1";
 
 /// Embedded fixed catalog (no network access, no external data).
 const CATALOG_JSON: &str = include_str!("../../../../bottemplates/sample-workday/catalog.json");
@@ -235,8 +263,13 @@ pub async fn handle_get(
         }
     };
     let stored = load_state(&mut conn, user_id);
+    drop(conn);
     match state_payload(&stored, &locale, locale_code) {
-        Ok(payload) => ok(payload),
+        Ok(mut payload) => {
+            payload["run"] = workday_ops::selection_summary(&state, user_id, &stored)
+                .unwrap_or(Value::Null);
+            ok(payload)
+        }
         Err(message) => catalog_unavailable(message),
     }
 }
@@ -296,7 +329,11 @@ pub async fn handle_preview(
 }
 
 /// `PUT /api/settings/sample` — persist the selection with an optimistic
-/// `expected_revision` guard and return the new confirmed state.
+/// `expected_revision` guard and return the new confirmed state. Preference
+/// writes still go through the shared `try_write_pref` helper (inside
+/// `workday_ops`) so this endpoint keeps the single source of truth. A template
+/// selection activates/updates a persisted sample workday run; an empty
+/// group set turns samples off and removes the active collaboration mirror.
 pub async fn handle_put(
     State(state): State<Arc<AppState>>,
     headers: HeaderMap,
@@ -315,12 +352,7 @@ pub async fn handle_put(
             return unsupported_locale("unsupported sample locale");
         }
     }
-    let template = match body
-        .template
-        .as_deref()
-        .map(str::trim)
-        .filter(|id| !id.is_empty())
-    {
+    let template = match body.template.as_deref().map(str::trim).filter(|id| !id.is_empty()) {
         Some(id) if template_exists(id) => Some(id.to_string()),
         Some(_) => return bad_request("invalid_template", "unknown sample template"),
         None => None,
@@ -341,45 +373,65 @@ pub async fn handle_put(
         }
     };
     let current = load_state(&mut conn, user_id);
+    drop(conn);
+    let active_run = workday_store::load_active_run(&state.conn, user_id)
+        .ok()
+        .flatten();
+    let same_selection = current.template.as_deref() == template.as_deref()
+        && current.groups.as_slice() == groups.as_slice()
+        && (template.is_none() || current.locale.as_deref() == Some(display_locale_code));
+    let active_matches = active_run
+        .as_ref()
+        .is_some_and(|run| Some(run.template_id.as_str()) == template.as_deref());
+    if same_selection && (template.is_none() ? active_run.is_none() : active_matches) {
+        let mut payload = match state_payload(&current, &display_locale, display_locale_code) { Ok(payload) => payload, Err(message) => return catalog_unavailable(message) };
+        payload["run"] = workday_ops::selection_summary(&state, user_id, &current)
+            .unwrap_or(Value::Null);
+        payload["state"] = json!({
+            "template": &current.template,
+            "groups": &current.groups,
+            "revision": current.revision,
+            "locale": &current.locale,
+            "last_template": &current.last_template
+        });
+        payload["affected_apps"] = json!([]);
+        payload["idempotent"] = json!(true);
+        return ok(payload);
+    }
     let expected = body.expected_revision.unwrap_or(0);
     if expected != current.revision {
-        let mut conflict = match state_payload(&current, &display_locale, display_locale_code) {
-            Ok(payload) => payload,
-            Err(message) => return catalog_unavailable(message),
-        };
+        let mut conflict = match state_payload(&current, &display_locale, display_locale_code) { Ok(payload) => payload, Err(message) => return catalog_unavailable(message) };
+        conflict["run"] = workday_ops::selection_summary(&state, user_id, &current)
+            .unwrap_or(Value::Null);
         conflict["error"] = json!("conflict");
         conflict["message"] = json!("sample selection revision changed");
         conflict["current_revision"] = json!(current.revision);
         return (StatusCode::CONFLICT, Json(conflict));
     }
-    let new_revision = current.revision.saturating_add(1);
-    let new_state = StoredSelection {
-        template: template.clone(),
-        groups,
-        revision: new_revision,
-        locale: if template.is_some() {
-            Some(display_locale_code.to_string())
-        } else {
-            None
-        },
-        last_template: template.or_else(|| current.last_template.clone()),
+    let outcome = if let Some(template_id) = template.as_deref() {
+        workday_ops::apply_workday(&state, user_id, template_id, &groups, display_locale_code, &current)
+            .await
+            .map(|(selection, _, affected)| (selection, affected))
+    } else {
+        workday_ops::turn_off(&state, user_id, &current)
+            .await
+            .map(|(selection, affected, _)| (selection, affected))
     };
-    let affected = affected_apps(&current, &new_state.template, &new_state.groups);
-    let value = match serde_json::to_value(&new_state) {
+    let (new_state, affected) = match outcome {
         Ok(value) => value,
         Err(error) => {
-            log::warn!("sample-settings: could not serialize selection: {error}");
-            return service_unavailable("sample selection could not be saved");
+            let message = if error.message.is_empty() {
+                "sample workday activation failed"
+            } else {
+                error.message.as_str()
+            };
+            return (
+                error.status,
+                Json(json!({"error": error.code, "message": message})),
+            );
         }
     };
-    if let Err(error) = try_write_pref(&mut conn, user_id, SAMPLE_PREF_KEY, &value) {
-        log::warn!("sample-settings: could not persist selection: {error}");
-        return service_unavailable("sample selection could not be saved");
-    }
-    let mut payload = match state_payload(&new_state, &display_locale, display_locale_code) {
-        Ok(payload) => payload,
-        Err(message) => return catalog_unavailable(message),
-    };
+    let mut payload = match state_payload(&new_state, &display_locale, display_locale_code) { Ok(payload) => payload, Err(message) => return catalog_unavailable(message) };
     payload["state"] = json!({
         "template": &new_state.template,
         "groups": &new_state.groups,
@@ -388,5 +440,7 @@ pub async fn handle_put(
         "last_template": &new_state.last_template
     });
     payload["affected_apps"] = json!(affected);
+    payload["run"] = workday_ops::selection_summary(&state, user_id, &new_state)
+        .unwrap_or(Value::Null);
     ok(payload)
 }

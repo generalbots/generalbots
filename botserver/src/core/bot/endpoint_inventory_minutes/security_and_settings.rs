@@ -191,6 +191,61 @@ pub(crate) const ROUTES: &[ApiEndpoint] = &[
     },
     ApiEndpoint {
         method: "POST",
+        path: "/api/settings/sample/sign-in",
+        summary: "registered in src/main_module/routes/sample_settings.rs (#4244 isolated colleague sign-in)",
+    },
+    ApiEndpoint {
+        method: "GET",
+        path: "/api/settings/sample/runs/:run/status",
+        summary: "registered in src/main_module/routes/sample_settings.rs (#4244 run status)",
+    },
+    ApiEndpoint {
+        method: "POST",
+        path: "/api/settings/sample/runs/:run/participants/:id/credentials",
+        summary: "registered in src/main_module/routes/sample_settings.rs (#4244 one-time credential rotation)",
+    },
+    ApiEndpoint {
+        method: "POST",
+        path: "/api/settings/sample/runs/:run/participants/:id/revoke",
+        summary: "registered in src/main_module/routes/sample_settings.rs (#4244 colleague revocation)",
+    },
+    ApiEndpoint {
+        method: "POST",
+        path: "/api/settings/sample/runs/:run/reset",
+        summary: "registered in src/main_module/routes/sample_settings.rs (#4244 confirmed reset)",
+    },
+    ApiEndpoint {
+        method: "GET",
+        path: "/api/settings/sample/runs/:run/records",
+        summary: "registered in src/main_module/routes/sample_settings.rs (#4244 typed records)",
+    },
+    ApiEndpoint {
+        method: "POST",
+        path: "/api/settings/sample/runs/:run/records/:key/transition",
+        summary: "registered in src/main_module/routes/sample_settings.rs (#4244 workflow transitions)",
+    },
+    ApiEndpoint {
+        method: "GET",
+        path: "/api/settings/sample/runs/:run/drive",
+        summary: "registered in src/main_module/routes/sample_settings.rs (#4244 working drive objects)",
+    },
+    ApiEndpoint {
+        method: "GET",
+        path: "/api/settings/sample/runs/:run/drive/content",
+        summary: "registered in src/main_module/routes/sample_settings.rs (#4244 working drive download)",
+    },
+    ApiEndpoint {
+        method: "POST",
+        path: "/api/settings/sample/runs/:run/drive/update",
+        summary: "registered in src/main_module/routes/sample_settings.rs (#4244 editable working copies)",
+    },
+    ApiEndpoint {
+        method: "GET",
+        path: "/api/settings/sample/runs/:run/events",
+        summary: "registered in src/main_module/routes/sample_settings.rs (#4244 live sample refresh)",
+    },
+    ApiEndpoint {
+        method: "POST",
         path: "/api/settings/search",
         summary: "registered in crates/botsettings/src/lib.rs",
     },

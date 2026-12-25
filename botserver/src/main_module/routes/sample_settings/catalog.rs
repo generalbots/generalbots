@@ -47,8 +47,17 @@ pub(super) const ASSET_KINDS: &[&str] = &["brief", "tracker", "request", "meetin
 pub(super) struct Catalog {
     pub(super) version: u32,
     pub(super) reference_date: String,
+    #[serde(default)]
     pub(super) app_groups: BTreeMap<String, Vec<String>>,
+    #[serde(default)]
     pub(super) templates: BTreeMap<String, CatalogTemplate>,
+}
+
+#[derive(Debug, Clone, Deserialize)]
+pub(super) struct CatalogPack {
+    pub(super) path: String,
+    pub(super) sha256: String,
+    pub(super) bytes: u64,
 }
 
 #[derive(Debug, Clone, Deserialize)]
@@ -58,7 +67,13 @@ pub(super) struct CatalogTemplate {
     #[serde(default)]
     pub(super) staff: Vec<CatalogStaff>,
     #[serde(default)]
+    pub(super) learner: Option<CatalogLearner>,
+    #[serde(default)]
+    pub(super) reviews: Vec<CatalogReview>,
+    #[serde(default)]
     pub(super) locales: BTreeMap<String, BTreeMap<String, CatalogAsset>>,
+    #[serde(default)]
+    pub(super) packs: BTreeMap<String, CatalogPack>,
 }
 
 #[derive(Debug, Clone, Deserialize)]
@@ -69,9 +84,29 @@ pub(super) struct CatalogStaff {
 }
 
 #[derive(Debug, Clone, Deserialize)]
+pub(super) struct CatalogLearner {
+    #[serde(default)]
+    pub(super) alias: String,
+    #[serde(default)]
+    pub(super) source: String,
+}
+
+#[derive(Debug, Clone, Deserialize)]
+pub(super) struct CatalogReview {
+    pub(super) item_key: String,
+    pub(super) planned: i64,
+    pub(super) checked: i64,
+    pub(super) owner: String,
+}
+
+#[derive(Debug, Clone, Deserialize)]
 pub(super) struct CatalogAsset {
-    path: String,
-    sha256: String,
+    pub(super) path: String,
+    pub(super) sha256: String,
+    #[serde(default)]
+    pub(super) bytes: Option<u64>,
+    #[serde(default)]
+    pub(super) filename: Option<String>,
 }
 
 pub(super) fn catalog() -> Result<&'static Catalog, &'static str> {
@@ -191,6 +226,14 @@ pub(super) fn normalize_groups(raw: &[String]) -> Result<Vec<String>, String> {
         .collect())
 }
 
+pub(super) fn asset_filename(asset: &CatalogAsset) -> String {
+    asset
+        .filename
+        .clone()
+        .filter(|name| !name.trim().is_empty())
+        .unwrap_or_else(|| asset.path.rsplit('/').next().unwrap_or(&asset.path).to_string())
+}
+
 pub(super) fn asset_files(
     template: &CatalogTemplate,
     locale_code: &str,
@@ -204,14 +247,15 @@ pub(super) fn asset_files(
     if let Some(assets) = locale_assets {
         for kind in ASSET_KINDS {
             if let Some(asset) = assets.get(*kind) {
-                let filename = asset.path.rsplit('/').next().unwrap_or(&asset.path);
-                if !filename.is_empty() && !names.contains(&filename.to_string()) {
-                    names.push(filename.to_string());
+                let filename = asset_filename(asset);
+                if !filename.is_empty() && !names.contains(&filename) {
+                    names.push(filename.clone());
                 }
                 metadata.push(serde_json::json!({
                     "kind": kind,
                     "path": asset.path,
                     "sha256": asset.sha256,
+                    "bytes": asset.bytes,
                     "filename": filename
                 }));
             }

@@ -30,14 +30,8 @@ pub fn setup_api_routes() -> Router<Arc<AppState>> {
         .route("/api/ready", get(crate::main_module::health_ready))
         .route("/ready", get(crate::main_module::health_ready))
         .route(ApiUrls::HEALTH, get(crate::health_check))
-        .route(
-            "/api/config/reload",
-            post(botcore::config_reload::reload_config),
-        )
-        .route(
-            "/api/product",
-            get(super::product_handlers::get_product_config),
-        )
+        .route("/api/config/reload", post(botcore::config_reload::reload_config))
+        .route("/api/product", get(super::product_handlers::get_product_config))
         .route(
             "/api/appearance",
             get(super::appearance::handle_get_appearance)
@@ -56,14 +50,19 @@ pub fn setup_api_routes() -> Router<Arc<AppState>> {
             get(super::sample_settings::handle_get).put(super::sample_settings::handle_put),
         )
         .route("/api/settings/sample/preview", get(super::sample_settings::handle_preview))
-        .route(
-            "/api/manifest",
-            get(super::product_handlers::get_workspace_manifest),
-        )
-        .route(
-            "/api/whats-new",
-            get(super::product_handlers::get_whats_new),
-        )
+        .route("/api/settings/sample/sign-in", post(super::sample_settings::handle_sign_in))
+        .route("/api/settings/sample/runs/:run/status", get(super::sample_settings::handle_run_status))
+        .route("/api/settings/sample/runs/:run/participants/:id/credentials", post(super::sample_settings::handle_credentials))
+        .route("/api/settings/sample/runs/:run/participants/:id/revoke", post(super::sample_settings::handle_revoke))
+        .route("/api/settings/sample/runs/:run/reset", post(super::sample_settings::handle_reset))
+        .route("/api/settings/sample/runs/:run/records", get(super::sample_settings::handle_records))
+        .route("/api/settings/sample/runs/:run/records/:key/transition", post(super::sample_settings::handle_transition))
+        .route("/api/settings/sample/runs/:run/drive", get(super::sample_settings::handle_drive_list))
+        .route("/api/settings/sample/runs/:run/drive/content", get(super::sample_settings::handle_drive_content))
+        .route("/api/settings/sample/runs/:run/drive/update", post(super::sample_settings::handle_drive_update))
+        .route("/api/settings/sample/runs/:run/events", get(super::sample_settings::handle_events))
+        .route("/api/manifest", get(super::product_handlers::get_workspace_manifest))
+        .route("/api/whats-new", get(super::product_handlers::get_whats_new))
         // #2723 — public, read-only advisory API. Handlers serve the canonical
         // records from botlib; anonymous access is declared in
         // botsecurity-auth's routes_public.rs.

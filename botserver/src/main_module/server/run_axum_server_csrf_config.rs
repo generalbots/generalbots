@@ -35,6 +35,11 @@ pub(super) fn build_csrf_config(no_security: bool) -> CsrfConfig {
             "/api/auth/login".into(),
             "/api/auth/refresh".into(),
             "/api/auth/bootstrap".into(),
+            // #4244 — isolated training colleague sign-in and run transitions.
+            // The handlers verify the colleague credential themselves; browser
+            // writes stay behind the same-origin check below.
+            "/api/settings/sample/sign-in".into(),
+            "/api/settings/sample/runs/".into(),
             // Logout is a credential-entry route too: it presents the
             // credential to destroy and changes no other state, so it cannot
             // carry a double-submit token in the cookie-only SSO session. A
@@ -116,6 +121,8 @@ pub(super) fn build_csrf_config(no_security: bool) -> CsrfConfig {
         // #2815: enforce same-origin Origin/Referer on the two anonymous auth
         // POSTs instead of leaving them wholly unprotected by the exemption.
         origin_check_paths: vec![
+            "/api/settings/sample/sign-in".into(),
+            "/api/settings/sample/runs/".into(),
             "/api/cloud/auth/login".into(),
             "/api/cloud/auth/signup".into(),
             "/api/cloud/storefront/context".into(),

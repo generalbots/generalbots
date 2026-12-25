@@ -171,6 +171,42 @@
         <p class="note" id="sample-active-empty" data-i18n="sample-none" hidden>No sample data is active.</p>
     </div>
 
+    <div class="setting-card" id="sample-workday-card" hidden>
+        <div class="card-header">
+            <h2 data-i18n="sample-workday-title">Sample workday</h2>
+            <span class="sample-badge" data-i18n="sample-badge">Sample</span>
+            <span class="sample-chip" id="sample-workday-company"></span>
+            <span class="sample-chip" id="sample-workday-case"></span>
+            <span class="sample-chip" id="sample-workday-locale"></span>
+        </div>
+        <p class="note" id="sample-workday-summary"></p>
+        <div class="sample-actions">
+            <button type="button" class="btn-secondary btn-sm" id="sample-resume-btn" data-i18n="sample-resume" hidden>Resume workday</button>
+            <button type="button" class="btn-secondary btn-sm" id="sample-test-colleagues-btn" data-i18n="sample-test-colleagues" hidden>Test colleagues</button>
+            <button type="button" class="btn-secondary btn-sm" id="sample-start-over-btn" data-i18n="sample-start-over" hidden>Start over</button>
+            <button type="button" class="btn-secondary btn-sm" id="sample-turn-off-btn" data-i18n="sample-turn-off" hidden>Turn off</button>
+            <a class="sample-open-link" id="sample-colleague-link" href="/suite/settings/sample-colleague.html" target="_blank" rel="noopener" data-i18n="sample-colleague-sign-in" hidden>Colleague sign-in</a>
+        </div>
+        <div id="sample-reset-confirm" class="sample-actions" hidden>
+            <span class="note" data-i18n="sample-start-over-confirm">Start over resets only this training company. Your real workspace stays unchanged.</span>
+            <button type="button" class="btn-primary btn-sm" id="sample-reset-confirm-btn" data-i18n="sample-start-over-confirm-action">Confirm start over</button>
+            <button type="button" class="btn-secondary btn-sm" id="sample-reset-cancel-btn" data-i18n="sample-cancel">Cancel</button>
+        </div>
+        <p id="sample-workday-status" class="sample-status note" role="status" aria-live="polite" aria-atomic="true"></p>
+        <div id="sample-workday-participants" class="sample-workday-participants"></div>
+        <div id="sample-credential-box" class="sample-credential-box" hidden>
+            <p class="note" data-i18n="sample-credential-once">Shown once. Copy it now; it will not be shown again after dismissal.</p>
+            <div class="sample-credential-row"><span data-i18n="sample-credential-email">Email</span> <code id="sample-credential-email"></code>
+                <button type="button" class="btn-secondary btn-sm" id="sample-copy-email" data-i18n="sample-copy">Copy</button></div>
+            <div class="sample-credential-row"><span data-i18n="sample-credential-password">Password</span> <code id="sample-credential-password"></code>
+                <button type="button" class="btn-secondary btn-sm" id="sample-copy-password" data-i18n="sample-copy">Copy</button></div>
+            <span class="note" id="sample-credential-expiry"></span>
+            <button type="button" class="btn-secondary btn-sm" id="sample-credential-dismiss" data-i18n="sample-dismiss">Dismiss</button>
+        </div>
+        <div id="sample-workday-drive" class="sample-workday-drive"></div>
+        <div id="sample-workday-records" class="sample-workday-records"></div>
+    </div>
+
     <div class="setting-card" id="sample-detail-card" hidden>
         <div class="card-header">
             <h2 id="sample-detail-title"></h2>

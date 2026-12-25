@@ -61,6 +61,39 @@ the browser actually stored the value; if the write is refused, the edited
 control stays on screen and the footer explains the restriction instead of
 claiming the change was saved.
 
+## Sample workday
+
+**Settings › Sample** starts a private training company for the signed-in
+person. Opening, searching and previewing the ten templates writes nothing; the
+default is off. Choose **Full workday** (all groups) or custom groups, then
+**Apply**. Applying verifies the selected company/locale pack from the fixed
+`raw.githubusercontent.com/generalbots/botsampledocs/main/` catalog (checking
+byte length and SHA-256 before extracting), persists an isolated run, copies the
+brief, tracker, request mail and meeting calendar into the learner's Drive under
+a per-run folder, and seeds typed records for every enabled app group. Repeat
+activation reuses the verified cached pack; turning samples off never needs the
+network.
+
+A run has the learner as owner plus five fictional colleagues. Use **Test
+colleagues** in the workday card to issue or rotate a one-time credential. The
+password is shown once in a no-store response and is never returned again;
+rotate it if dismissed or lost. Each colleague signs in at
+`/suite/settings/sample-colleague.html` (or the **Colleague sign-in** link) in a
+separate browser profile with the generated email and password. Colleague tokens
+are bound to that run and role, cannot administer accounts or reveal credentials,
+and are revoked on rotation, **Turn off**, company switch or expiry.
+
+The workday card lists the localized Drive folders and working copies, can
+download them, and lets a colleague complete tasks, approve or return an
+approval (only the designated reviewer can approve/return), reply to mail/chat,
+and edit the tracker's **Checked** column (for example `E8`). Saving `E8` updates
+the workbook formulas/totals, the linked lists and analytics, and records one
+audit event per transition; an idempotency key makes a retried action a no-op.
+**Start over** asks for confirmation and recreates only that run; **Turn off**
+suspends the run, revokes colleague sessions and removes its Drive mirror while
+keeping the run for a deliberate **Resume workday**. Real search, totals,
+exports and ordinary Drive files remain separate.
+
 ## Memory
 
 **Settings › Memory** is one of two memory surfaces. It holds the short notes

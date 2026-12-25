@@ -67,6 +67,40 @@ is `platform_public_routes()` in
 
 The full, code-derived table is [generated](./generated/).
 
+## Settings → Sample workday API (#4244)
+
+The Settings → Sample panel is backed by persisted, per-user training runs.
+Opening, searching or previewing a template writes nothing; `PUT` with
+`expected_revision` activates or updates the selected company/locale/group set
+and returns the confirmed `state`, `affected_apps` and run summary. A stale
+revision returns `409` with the current state; an empty selection turns samples
+off without downloading anything.
+
+| Method | Path | Access | Purpose |
+|---|---|---|---|
+| GET | `/api/settings/sample` | owner | Confirmed selection plus current run summary |
+| GET | `/api/settings/sample/preview` | owner | Side-effect-free localized template preview |
+| PUT | `/api/settings/sample` | owner | Revisioned activate/update/off; verified pack cache |
+| POST | `/api/settings/sample/sign-in` | training credential | Colleague sign-in; returns `gbs_…` run-bound token |
+| GET | `/api/settings/sample/runs/:run/status` | owner or colleague | Run summary without credentials or hashes |
+| POST | `/api/settings/sample/runs/:run/participants/:id/credentials` | owner | One-time issue/rotation (`Idempotency-Key`), `Cache-Control: no-store` |
+| POST | `/api/settings/sample/runs/:run/participants/:id/revoke` | owner | Revoke colleague credential and sessions |
+| POST | `/api/settings/sample/runs/:run/reset` | owner | Confirmed Start over (`{"confirm":true,"expected_revision":N}`) |
+| GET | `/api/settings/sample/runs/:run/records` | owner or colleague | Typed records for enabled groups (`?app=…` filter) |
+| POST | `/api/settings/sample/runs/:run/records/:key/transition` | owner or colleague | Role-checked action (`approve`, `return`, `resubmit`, `complete`, `reply`) |
+| GET | `/api/settings/sample/runs/:run/drive` | owner or colleague | Working Drive objects and localized folders |
+| GET | `/api/settings/sample/runs/:run/drive/content` | owner or colleague | Download working copy (`?path=` or `?id=`) |
+| POST | `/api/settings/sample/runs/:run/drive/update` | owner or colleague | Save editable copy or `cell`/`value` (e.g. `E8`) |
+| GET | `/api/settings/sample/runs/:run/events` | owner or colleague | SSE `sample` events; colleague access is revalidated per event |
+
+Colleague tokens are stored hashed in `sample_workday_sessions`, scoped to one
+run and participant role, and are never accepted by ordinary tenant APIs.
+Passwords exist only in the one-time credential response and as Argon2 hashes in
+the dedicated participant table; ordinary `users` rows are never created,
+updated or deleted for a run. The fixed catalog URL and selected ZIP are
+verified by byte length and SHA-256 before extraction, and the verified pack is
+cached by digest for offline repeat activation, reset and resume.
+
 ## Response shapes are per family
 
 There is **no universal envelope**. The claim `{"success", "data", "error"}`
