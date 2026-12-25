@@ -729,6 +729,12 @@ jobs:
     if: ${{ github.server_url == 'https://github.com' }}
     runs-on: windows-latest
     timeout-minutes: 150
+    env:
+      # #4796 — sign the Windows installers and binaries when the release
+      # certificate secrets are configured. Without them the release remains
+      # unsigned and says so; with them every artifact is Authenticode
+      # verified below and the job fails on an invalid signature.
+      HAS_WINDOWS_CERT: ${{ secrets.WINDOWS_CERT != '' && secrets.WINDOWS_CERT_PASSWORD != '' }}
     # #2110 — a Windows runner failure used to be swallowed here, so the tag
     # published a Linux-only release. The platform assets are part of the
     # release contract now: a red Windows job fails the release instead of
@@ -948,16 +954,50 @@ jobs:
         shell: pwsh
         run: cargo install tauri-cli --version "^2" --locked
 
+      - name: Prepare Windows code signing (#4796)
+        if: env.HAS_WINDOWS_CERT == 'true'
+        shell: pwsh
+        env:
+          WINDOWS_CERT: ${{ secrets.WINDOWS_CERT }}
+          WINDOWS_CERT_PASSWORD: ${{ secrets.WINDOWS_CERT_PASSWORD }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $pfx = Join-Path $env:RUNNER_TEMP 'windows-signing.pfx'
+          [IO.File]::WriteAllBytes($pfx, [Convert]::FromBase64String($env:WINDOWS_CERT))
+          $password = ConvertTo-SecureString $env:WINDOWS_CERT_PASSWORD -AsPlainText -Force
+          $cert = Import-PfxCertificate -FilePath $pfx -CertStoreLocation Cert:\CurrentUser\My -Password $password
+          Remove-Item $pfx -Force
+          $signConf = Join-Path $env:RUNNER_TEMP 'windows-sign.conf.json'
+          @{ bundle = @{ windows = @{
+              certificateThumbprint = $cert.Thumbprint
+              digestAlgorithm = 'sha256'
+              timestampUrl = 'http://timestamp.digicert.com'
+          } } } | ConvertTo-Json -Depth 5 | Set-Content $signConf -Encoding utf8
+          "WINDOWS_SIGN_CONF=$signConf" >> $env:GITHUB_ENV
+
       - name: Package MSI and NSIS installers
         shell: pwsh
         run: |
+          $ErrorActionPreference = 'Stop'
           $triple = "x86_64-pc-windows-msvc"
           New-Item -ItemType Directory -Force botapp\binaries | Out-Null
           Copy-Item target\release\botserver.exe "botapp\binaries\botserver-$triple.exe"
           New-Item -ItemType Directory -Force botserver\botserver-installers | Out-Null
+          $configs = @('--config', 'tauri.desktop-local.conf.json')
+          if ($env:WINDOWS_SIGN_CONF) { $configs += @('--config', $env:WINDOWS_SIGN_CONF) }
           Push-Location botapp
-          cargo tauri build --features desktop-local,custom-protocol --config tauri.desktop-local.conf.json --bundles msi,nsis
+          cargo tauri build --features desktop-local,custom-protocol @configs --bundles msi,nsis
           Pop-Location
+          if ($env:HAS_WINDOWS_CERT -eq 'true') {
+            $cert = Get-ChildItem Cert:\CurrentUser\My -CodeSigningCert | Select-Object -First 1
+            if (-not $cert) { throw 'no code-signing certificate in the store' }
+            foreach ($binary in @('target\release\botapp.exe', 'target\release\botserver.exe', 'target\release\botui.exe')) {
+              if (Test-Path $binary) {
+                Set-AuthenticodeSignature -FilePath $binary -Certificate $cert -HashAlgorithm SHA256 -TimestampServer 'http://timestamp.digicert.com'
+                if ((Get-AuthenticodeSignature $binary).Status -ne 'Valid') { throw "$binary signature is not Valid" }
+              }
+            }
+          }
 
       - name: Collect Windows installers
         shell: pwsh
@@ -1003,6 +1043,25 @@ jobs:
           }
           Get-ChildItem 'dist\generalbots-x64.msi', 'dist\generalbots-x64-setup.exe' |
             ForEach-Object { Write-Host ("installer ready: {0} ({1:N1} MB)" -f $_.Name, ($_.Length / 1MB)) }
+
+      - name: Verify Windows Authenticode signatures (#4796)
+        if: env.HAS_WINDOWS_CERT == 'true'
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $targets = @(
+            'target\release\botapp.exe',
+            'target\release\botserver.exe',
+            'target\release\botui.exe',
+            'dist\generalbots-x64.msi',
+            'dist\generalbots-x64-setup.exe'
+          )
+          foreach ($name in $targets) {
+            if (-not (Test-Path $name)) { throw "signed release artifact missing: $name" }
+            $status = (Get-AuthenticodeSignature $name).Status
+            Write-Host "signature $name: $status"
+            if ($status -ne 'Valid') { throw "$name is not Authenticode-signed (status: $status)" }
+          }
 
       - name: Assemble release files
         shell: pwsh

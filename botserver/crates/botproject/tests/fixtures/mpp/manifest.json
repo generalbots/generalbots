@@ -12,21 +12,21 @@
   "container_signature_hex": "d0cf11e0a1b11ae1",
   "authoring_matrix": [
     {
-      "authoring_build": "Microsoft Project 2016 (16.0)",
+      "authoring_build": "Synthetic MPP14 fixture authored with the alterion-mpp-parser end-to-end tests (Microsoft.Project 16.0 stream metadata)",
       "application_string": "Microsoft.Project 16.0",
       "format_string": "MSProject.MPP14",
       "generation": "MPP14",
       "fixture": "mpp14-nested.mpp",
-      "status": "verified",
+      "status": "synthetic-unverified-provenance",
       "proof": "botserver/crates/botproject/tests/mpp_reader_integration.rs::mpp14_fixture_reads_through_decoder_handler_persist_restart_and_reference_xml"
     },
     {
-      "authoring_build": "Microsoft Project 2010-2024 (shared MPP14 table layout)",
+      "authoring_build": "Synthetic MPP14 fixture for the shared 2010-2024 table layout (Microsoft Project desktop authoring not yet proven)",
       "application_string": "Microsoft.Project 14.0+|16.0+",
       "format_string": "MSProject.MPP14",
       "generation": "MPP14",
       "fixture": "mpp14-nested.mpp",
-      "status": "verified_by_generation",
+      "status": "synthetic-unverified-provenance",
       "proof": "generation dispatch reads the container format string and the /   114 storage, never the upload filename or product branding"
     }
   ],

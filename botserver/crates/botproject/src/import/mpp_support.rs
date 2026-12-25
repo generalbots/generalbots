@@ -18,9 +18,12 @@ pub(super) struct MppVersionSupport {
     pub note: &'static str,
 }
 
-/// #4267 — authored-in-application builds covered by the checked-in MPP14
-/// fixture suite. The matrix is deliberately separate from the per-generation
-/// product list so an unverified generation can never claim read support.
+/// #4267 — fixture provenance matrix for the checked-in MPP14 fixture suite.
+/// The fixture was authored with the decoder's own synthetic end-to-end tests,
+/// not in desktop Microsoft Project; until an independent Microsoft-authored
+/// fixture and reference XML are checked in, entries honestly stay synthetic
+/// and unverified for provenance. Kept separate from the per-generation product
+/// list so an unverified generation can never claim read support.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(super) struct MppAuthoringBuild {
     pub authoring_build: &'static str,
@@ -34,21 +37,21 @@ pub(super) struct MppAuthoringBuild {
 
 pub(super) const MPP_AUTHORING_BUILD_MATRIX: &[MppAuthoringBuild] = &[
     MppAuthoringBuild {
-        authoring_build: "Microsoft Project 2016 (16.0)",
+        authoring_build: "Synthetic MPP14 fixture authored with the alterion-mpp-parser end-to-end tests (Microsoft.Project 16.0 stream metadata)",
         application_string: "Microsoft.Project 16.0",
         format_string: "MSProject.MPP14",
         generation: "MPP14",
         fixture: "tests/fixtures/mpp/mpp14-nested.mpp",
-        status: "verified",
+        status: "synthetic-unverified-provenance",
         proof: "mpp_reader_integration::mpp14_fixture_reads_through_decoder_handler_persist_restart_and_reference_xml",
     },
     MppAuthoringBuild {
-        authoring_build: "Microsoft Project 2010-2024 (shared MPP14 table layout)",
+        authoring_build: "Synthetic MPP14 fixture for the shared 2010-2024 table layout (Microsoft Project desktop authoring not yet proven)",
         application_string: "Microsoft.Project 14.0+|16.0+",
         format_string: "MSProject.MPP14",
         generation: "MPP14",
         fixture: "tests/fixtures/mpp/mpp14-nested.reference.xml",
-        status: "verified_by_generation",
+        status: "synthetic-unverified-provenance",
         proof: "generation comes from the container format string and /   114 storage, never from the upload filename or product branding",
     },
 ];
@@ -155,17 +158,18 @@ mod tests {
     }
 
     #[test]
-    fn authoring_build_matrix_names_the_checked_in_fixture_and_verification() {
+    fn authoring_build_matrix_names_the_checked_in_fixture_and_honest_provenance() {
         assert!(!MPP_AUTHORING_BUILD_MATRIX.is_empty());
         assert!(MPP_AUTHORING_BUILD_MATRIX
             .iter()
             .all(|entry| entry.generation == "MPP14"
                 && entry.fixture.contains("tests/fixtures/mpp/")
-                && !entry.proof.is_empty()));
+                && !entry.proof.is_empty()
+                && entry.status == "synthetic-unverified-provenance"));
         assert!(MPP_AUTHORING_BUILD_MATRIX
             .iter()
-            .any(|entry| entry.status == "verified"
-                && entry.authoring_build.contains("Microsoft Project")
+            .any(|entry| entry.status == "synthetic-unverified-provenance"
+                && entry.authoring_build.contains("Synthetic")
                 && entry.fixture.ends_with("mpp14-nested.mpp")));
     }
 }

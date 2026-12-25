@@ -363,3 +363,137 @@ fn unreadable_fixtures_are_named_refusals_and_never_create_a_project() {
     assert_eq!(limit_error.what, "tasks");
     assert!(limit_error.message().contains("refused"));
 }
+
+
+/// A03 (#4669) — synthetic MSPDI with task UIDs 7 and 9, resource 5, one
+/// assignment, one finish-to-start link and a task baseline records the
+/// native plan identity, hierarchy, dates, work, baseline and disclosures.
+#[test]
+fn synthetic_mspdi_baseline_records_identity_relationships_and_baseline() {
+    let xml = r#"<?xml version="1.0" encoding="UTF-8"?>
+<Project xmlns="http://schemas.microsoft.com/project">
+  <Name>Baseline Probe</Name>
+  <StartDate>2026-02-02T09:00:00</StartDate>
+  <FinishDate>2026-02-03T17:00:00</FinishDate>
+  <Tasks>
+    <Task>
+      <UID>7</UID>
+      <ID>1</ID>
+      <Name>Parent</Name>
+      <WBS>1</WBS>
+      <OutlineLevel>1</OutlineLevel>
+      <Start>2026-02-02T09:00:00</Start>
+      <Finish>2026-02-02T17:00:00</Finish>
+      <Duration>PT8H0M0S</Duration>
+      <Summary>1</Summary>
+      <Milestone>0</Milestone>
+      <Baseline>
+        <Number>0</Number>
+        <Start>2026-02-02T09:00:00</Start>
+        <Finish>2026-02-02T17:00:00</Finish>
+        <Work>PT8H0M0S</Work>
+        <Duration>PT8H0M0S</Duration>
+      </Baseline>
+    </Task>
+    <Task>
+      <UID>9</UID>
+      <ID>2</ID>
+      <Name>Child</Name>
+      <WBS>1.1</WBS>
+      <OutlineLevel>2</OutlineLevel>
+      <Start>2026-02-03T09:00:00</Start>
+      <Finish>2026-02-03T17:00:00</Finish>
+      <Duration>PT8H0M0S</Duration>
+      <Summary>0</Summary>
+      <Milestone>0</Milestone>
+      <PredecessorLink>
+        <PredecessorUID>7</PredecessorUID>
+        <Type>1</Type>
+        <LinkLag>0</LinkLag>
+      </PredecessorLink>
+      <Baseline>
+        <Number>0</Number>
+        <Start>2026-02-03T09:00:00</Start>
+        <Finish>2026-02-03T17:00:00</Finish>
+        <Work>PT8H0M0S</Work>
+        <Duration>PT8H0M0S</Duration>
+      </Baseline>
+    </Task>
+  </Tasks>
+  <Resources>
+    <Resource>
+      <UID>5</UID>
+      <ID>1</ID>
+      <Name>Resource Five</Name>
+      <Type>1</Type>
+    </Resource>
+  </Resources>
+  <Assignments>
+    <Assignment>
+      <UID>1</UID>
+      <TaskUID>9</TaskUID>
+      <ResourceUID>5</ResourceUID>
+      <Units>1</Units>
+      <Work>PT8H0M0S</Work>
+      <Start>2026-02-03T09:00:00</Start>
+      <Finish>2026-02-03T17:00:00</Finish>
+    </Assignment>
+  </Assignments>
+</Project>"#;
+
+    let result = ProjectImportService::new()
+        .import(xml.as_bytes(), xml_options())
+        .expect("synthetic MSPDI baseline fixture imports");
+
+    assert_eq!(result.project.name, "Baseline Probe");
+    assert_eq!(result.project.start_date.to_string(), "2026-02-02");
+    assert_eq!(result.project.end_date.map(|d| d.to_string()), Some("2026-02-03".to_string()));
+
+    let parent = result
+        .tasks
+        .iter()
+        .find(|task| task.meta.source.source_uid == Some(7))
+        .expect("task UID 7");
+    let child = result
+        .tasks
+        .iter()
+        .find(|task| task.meta.source.source_uid == Some(9))
+        .expect("task UID 9");
+    assert_eq!(child.parent_id, Some(parent.id));
+    assert_eq!(parent.start_date.to_string(), "2026-02-02");
+    assert_eq!(child.start_date.to_string(), "2026-02-03");
+    assert_eq!(child.duration_working_minutes, Some(480));
+    assert_eq!(child.dependencies.len(), 1);
+    assert_eq!(child.dependencies[0].predecessor_id, parent.id);
+    assert_eq!(
+        child.dependencies[0].dependency_type,
+        botproject::DependencyType::FinishToStart
+    );
+
+    let resource = result
+        .resources
+        .iter()
+        .find(|resource| resource.meta.source.source_uid == Some(5))
+        .expect("resource UID 5");
+    assert_eq!(resource.name, "Resource Five");
+    assert_eq!(result.assignments.len(), 1);
+    assert_eq!(result.assignments[0].task_id, child.id);
+    assert_eq!(result.assignments[0].resource_id, resource.id);
+    assert_eq!(result.assignments[0].work_hours, 8.0);
+
+    let slot = result
+        .project
+        .baselines
+        .iter()
+        .find(|slot| slot.slot == 0)
+        .expect("baseline slot 0");
+    let revision = slot.latest().expect("baseline revision");
+    assert_eq!(revision.tasks.len(), 2);
+    assert!(revision.tasks.iter().any(|task| task.name == "Parent" && task.work_hours == 8.0));
+    assert!(revision.tasks.iter().any(|task| task.name == "Child" && task.work_hours == 8.0));
+    assert!(result.warnings.iter().all(|warning| !warning.code.is_empty()));
+
+    let capabilities = botproject::export::mpp::capabilities_json();
+    assert_eq!(capabilities["import"]["xml"]["read"], serde_json::json!(true));
+    assert_eq!(capabilities["import"]["mpp"]["write"], serde_json::json!(false));
+}

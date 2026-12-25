@@ -451,6 +451,14 @@ jobs:
               throw 'incus.exe is not signed but a signing certificate is configured'
             }
           }
+          # #4796 — every published MSI must verify when signing is enabled.
+          if ($env:HAS_WINDOWS_CERT -eq 'true') {
+            foreach ($name in @($versioned, $alias)) {
+              $status = (Get-AuthenticodeSignature (Join-Path 'dist' $name)).Status
+              Write-Host "signature $name: $status"
+              if ($status -ne 'Valid') { throw "$name is not Authenticode-signed (status: $status)" }
+            }
+          }
 
       - name: Software bill of materials (CycloneDX)
         shell: pwsh

@@ -257,7 +257,7 @@ fn mpp14_fixtures_license_matrix_preview_drive_and_integration_are_present() {
 
     let manifest = read("botserver/crates/botproject/tests/fixtures/mpp/manifest.json");
     assert!(manifest.contains("\"authoring_matrix\""));
-    assert!(manifest.contains("Microsoft Project 2016 (16.0)"));
+    assert!(manifest.contains("synthetic-unverified-provenance"));
     assert!(manifest.contains("mpp14-nested.reference.xml"));
     let notices = read("botserver/crates/botproject/THIRD-PARTY-NOTICES.md");
     assert!(notices.contains("alterion-mpp-parser"));

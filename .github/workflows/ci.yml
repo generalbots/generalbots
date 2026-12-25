@@ -2583,6 +2583,10 @@ jobs:
         run: cargo test --locked -p bottest --test office_fidelity
       - name: Q05 release gate and rollout unit proofs (#4721)
         run: cargo test --locked -p botsecurity-core --lib office_release
+      - name: Shared OOXML ZIP preservation tests (#4674)
+        run: cargo test --locked -p botcore --lib --no-default-features --features chat office_zip
+      - name: Hostile upload gate tests (#4245/#4674)
+        run: cargo test --locked -p botsecurity-core --lib upload_hostile
       - name: Q04 adapter offline source contract
         run: cargo test --locked -p bottest --test office_q04_adapter_test
       - name: Office fidelity certifier self-test
