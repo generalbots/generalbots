@@ -404,6 +404,11 @@ pub struct ChartData {
     pub chart_type: String,
     pub labels: Vec<String>,
     pub datasets: Vec<ChartDataset>,
+    /// Set when a chart family/combination cannot be rendered faithfully
+    /// (#4188). The cached values still render, but the boundary is shown to
+    /// the user and the object stays read-only instead of silently collapsing.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub boundary: Option<String>,
 }
 
 /// Default series colour for a chart dataset that arrives without one. The
@@ -421,6 +426,13 @@ pub struct ChartDataset {
     pub data: Vec<f64>,
     #[serde(default = "default_chart_color")]
     pub color: String,
+    /// Per-series chart family for combination charts (#4188), e.g. `line`
+    /// for the line series of a bar+line combo.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub series_type: Option<String>,
+    /// Per-series axis assignment (`primary` or `secondary`), #4188.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub axis: Option<String>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]

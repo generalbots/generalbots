@@ -170,7 +170,8 @@
     actions.appendChild(U.button("slides-charts-add-series", "Add series", function () {
       working.series.push({
         id: C.uid("s"), name: C.tr("slides-charts-series", "Series") + " " + (working.series.length + 1),
-        values: working.categories.map(function () { return 0; }), color: "", axis: "primary"
+        values: working.categories.map(function () { return 0; }), color: "",
+        type: working.type === "combo" ? "line" : "", axis: "primary"
       });
       redraw(true);
     }));
@@ -354,6 +355,7 @@
     var labels = Array.isArray(raw.labels) ? raw.labels.map(function (v) { return String(v); }) : [];
     var datasets = Array.isArray(raw.datasets) ? raw.datasets : [];
     var rawType = String(raw.chart_type || "column").toLowerCase();
+    if (rawType === "horizontal") rawType = "bar";
     var type = C.TYPES.indexOf(rawType) >= 0 ? rawType : "column";
     return C.normalize({
       slideIndex: C.num(slideIndex, 0),
@@ -361,12 +363,19 @@
       categories: labels,
       series: datasets.map(function (item, index) {
         var source = item && typeof item === "object" ? item : {};
+        var seriesType = String(source.series_type || source.type || "").toLowerCase();
+        if (seriesType === "horizontal") seriesType = "bar";
+        if ((C.SERIES_TYPES || ["column", "bar", "line", "area"]).indexOf(seriesType) < 0) {
+          seriesType = type === "combo"
+            ? (source.axis === "secondary" ? "line" : "column") : "";
+        }
         return {
           id: "s" + (index + 1),
           name: source.label === undefined || source.label === null ? "" : String(source.label),
           values: Array.isArray(source.data) ? source.data : [],
           color: source.color ? String(source.color) : "",
-          axis: "primary"
+          type: seriesType,
+          axis: source.axis === "secondary" ? "secondary" : "primary"
         };
       }),
       legend: true,
@@ -376,21 +385,43 @@
   };
 
   E.toModel = function (working) {
+    var combo = working.type === "combo";
     return {
       chart_type: working.type || "column",
       labels: (working.categories || []).map(function (value) { return String(value); }),
       datasets: (working.series || []).map(function (series) {
-        return {
+        var dataset = {
           label: series.name || "",
           data: (series.values || []).map(function (value) { return C.num(value, 0); }),
           color: series.color || "#FFA65B"
         };
+        if (series.axis === "secondary") dataset.axis = "secondary";
+        else if (combo) dataset.axis = "primary";
+        if (combo) {
+          var seriesType = String(series.type || "").toLowerCase();
+          if (seriesType === "horizontal") seriesType = "bar";
+          dataset.series_type = (C.SERIES_TYPES || ["column", "bar", "line", "area"]).indexOf(seriesType) >= 0
+            ? seriesType : (series.axis === "secondary" ? "line" : "column");
+        }
+        return dataset;
       })
     };
   };
 
   E.renderModelPreview = function (node, data) {
     if (!node) return;
+    if (typeof C.build === "function" && typeof C.materialize === "function") {
+      try {
+        var built = C.materialize(C.build(E.fromModel(data, 0), { width: 520, height: 310 }));
+        if (built) {
+          node.textContent = "";
+          node.appendChild(built);
+          return;
+        }
+      } catch (error) {
+        /* fall through to the compact bar preview */
+      }
+    }
     var labels = Array.isArray(data.labels) ? data.labels : [];
     var datasets = Array.isArray(data.datasets) ? data.datasets : [];
     var max = 0;

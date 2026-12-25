@@ -134,6 +134,69 @@ check(/openModel/.test(chartEditor) && /chart_data/.test(chartEditor) &&
 check(/openModel/.test(chartInit) && /data-type="chart"/.test(chartInit),
   "chart toolbar edits the selected/imported model chart instead of a new sample");
 
+// Multi-series / combo model bridge preserves every series, color, type and axis.
+const comboWorking = C.editor.fromModel({
+  chart_type: "combo", labels: ["Jan", "Feb"],
+  datasets: [
+    { label: "Sales", data: [3, 8], color: "#112233", series_type: "column", axis: "primary" },
+    { label: "Target", data: [4, 6], color: "#445566", series_type: "line", axis: "secondary" }
+  ]
+}, 0);
+check(comboWorking.type === "combo", "combo chart type loads into the model chart editor");
+check(comboWorking.series.length === 2 && comboWorking.series[0].type === "column" &&
+  comboWorking.series[1].type === "line",
+  "combo series keep per-series chart types");
+check(comboWorking.series[1].axis === "secondary",
+  "combo series keep their secondary axis assignment");
+check(comboWorking.series[0].values[1] === 8 && comboWorking.series[1].values[0] === 4,
+  "all combo series values load into the editor");
+const comboAgain = C.editor.toModel(comboWorking);
+check(comboAgain.chart_type === "combo" && comboAgain.datasets.length === 2 &&
+  comboAgain.datasets[0].label === "Sales" && comboAgain.datasets[1].label === "Target",
+  "combo series names and count serialize back to chart_data");
+check(comboAgain.datasets[0].series_type === "column" &&
+  comboAgain.datasets[1].series_type === "line" &&
+  comboAgain.datasets[1].axis === "secondary" &&
+  comboAgain.datasets[1].data[1] === 6,
+  "combo type/axis/values survive a model round-trip");
+
+// Combination renderer draws every bar and line series with its own colour.
+const comboRenderSandbox = {
+  console: console, Math: Math, Number: Number, String: String, Array: Array, Object: Object,
+  JSON: JSON, isFinite: isFinite
+};
+comboRenderSandbox.window = comboRenderSandbox;
+vm.createContext(comboRenderSandbox);
+["75_charts_state.js", "76_charts_style.js", "77_charts_render_basic.js",
+  "79_charts_render_cartesian.js"].forEach(function (name) {
+  vm.runInContext(read(name), comboRenderSandbox, { filename: name });
+});
+const GB = comboRenderSandbox.GBSlidesCharts;
+const comboShapes = GB.geom.combo({
+  chart: {
+    categories: ["Jan", "Feb"],
+    series: [
+      { name: "Sales", values: [3, 8], color: "#112233", type: "column", axis: "primary" },
+      { name: "Target", values: [4, 6], color: "#445566", type: "line", axis: "primary" }
+    ],
+    options: { comboSecondary: true }, axisTitles: { x: "", y: "", y2: "" },
+    dataLabels: false, numberFormat: "0"
+  },
+  plot: { x: 58, y: 46, w: 440, h: 214 },
+  values: [[3, 8], [4, 6]], min: 0, max: 8,
+  colors: ["#112233", "#445566"], format: function (v) { return String(v); }
+});
+const comboBars = comboShapes.filter(function (shape) {
+  return shape.attrs["class"] === "gbch-combo-bar" && shape.attrs["data-series"] === 0;
+});
+const comboLines = comboShapes.filter(function (shape) {
+  return shape.attrs["class"] === "gbch-combo-line" && shape.attrs["data-series"] === 1;
+});
+check(comboBars.length === 2 && comboBars.every(function (shape) { return shape.attrs.fill === "#112233"; }),
+  "combo renders all bar series points with their colour");
+check(comboLines.length === 1 && comboLines[0].attrs.stroke === "#445566",
+  "combo renders the line series even on the primary axis");
+
 if (failures.length) {
   console.error(`\n${failures.length} failure(s), ${passed} passed`);
   process.exit(1);

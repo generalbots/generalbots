@@ -5,6 +5,7 @@
 
   C.TYPES = ["column", "bar", "column-stacked", "line", "area", "pie", "donut",
     "scatter", "bubble", "combo", "waterfall"];
+  C.SERIES_TYPES = ["column", "bar", "line", "area"];
   C.NUMBER_FORMATS = ["0", "0.0", "#,##0", "0%", "currency"];
   C.AXES = ["primary", "secondary"];
 
@@ -107,16 +108,19 @@
         return num(v, 0);
       }) : [];
       while (values.length < categories.length) values.push(0);
+      var seriesType = String(source.type || source.series_type || "").toLowerCase();
+      if (seriesType === "horizontal") seriesType = "bar";
       return {
         id: source.id ? String(source.id) : "s" + (index + 1),
         name: source.name === undefined || source.name === null ? "" : String(source.name),
         values: values.slice(0, Math.max(1, categories.length)),
         color: source.color ? String(source.color) : "",
+        type: C.SERIES_TYPES.indexOf(seriesType) >= 0 ? seriesType : "",
         axis: C.AXES.indexOf(source.axis) >= 0 ? source.axis : "primary"
       };
     });
     if (!series.length) {
-      series = [{ id: "s1", name: "Series 1", values: categories.map(function () { return 0; }), color: "", axis: "primary" }];
+      series = [{ id: "s1", name: "Series 1", values: categories.map(function () { return 0; }), color: "", type: "", axis: "primary" }];
     }
     var options = raw.options && typeof raw.options === "object" ? raw.options : {};
     var a11y = raw.a11y && typeof raw.a11y === "object" ? raw.a11y : {};

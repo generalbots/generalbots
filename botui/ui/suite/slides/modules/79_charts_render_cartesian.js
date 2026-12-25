@@ -37,24 +37,51 @@
     var shapes = [];
     var centers = U.categoryCenters(ctx);
     var baseline = U.scaleY(0, ctx);
-    var step = (ctx.plot.w / Math.max(1, centers.length)) * 0.46;
+    var seriesList = ctx.chart.series || [];
+    function isLineSeries(seriesIndex) {
+      var series = seriesList[seriesIndex] || {};
+      var kind = String(series.type || "").toLowerCase();
+      if (kind === "line" || kind === "area") return true;
+      if (kind === "bar" || kind === "column" || kind === "horizontal") return false;
+      return series.axis === "secondary" && ctx.chart.options.comboSecondary;
+    }
+    var lineFlags = ctx.values.map(function (_, index) { return isLineSeries(index); });
+    var barCount = Math.max(1, lineFlags.filter(function (isLine) { return !isLine; }).length);
+    var barSlot = 0;
+    var categoryWidth = ctx.plot.w / Math.max(1, centers.length);
+    var step = (categoryWidth * 0.72) / barCount;
     ctx.values.forEach(function (row, seriesIndex) {
-      var secondary = ctx.chart.series[seriesIndex] && ctx.chart.series[seriesIndex].axis === "secondary";
-      if (!secondary || !ctx.chart.options.comboSecondary) {
+      if (!lineFlags[seriesIndex]) {
+        var offset = -(step * barCount) / 2 + barSlot * step;
         row.forEach(function (value, catIndex) {
           var top = U.scaleY(value, ctx);
+          var x = Math.round(centers[catIndex] + offset);
           shapes.push(U.shape("rect", {
-            x: Math.round(centers[catIndex] - step / 2), y: Math.round(top),
-            width: Math.max(1, Math.round(step)), height: Math.max(1, Math.round(baseline - top)),
+            x: x, y: Math.round(top),
+            width: Math.max(1, Math.round(step * 0.82)),
+            height: Math.max(1, Math.round(baseline - top)),
             fill: ctx.colors[seriesIndex], "class": "gbch-combo-bar", "data-series": seriesIndex
           }));
-          U.dataLabel(shapes, centers[catIndex], top, value, ctx);
+          U.dataLabel(shapes, centers[catIndex] + offset + step * 0.4, top, value, ctx);
         });
+        barSlot += 1;
         return;
       }
+      var series = seriesList[seriesIndex] || {};
+      var kind = String(series.type || "").toLowerCase();
       var points = row.map(function (value, index) {
         return { x: centers[index], y: U.scaleY(value, ctx), value: value };
       });
+      if (kind === "area") {
+        var base = Math.round(U.scaleY(ctx.min, ctx));
+        shapes.push(U.shape("polygon", {
+          points: Math.round(points[0].x) + "," + base + " " +
+            points.map(function (p) { return Math.round(p.x) + "," + Math.round(p.y); }).join(" ") + " " +
+            Math.round(points[points.length - 1].x) + "," + base,
+          fill: ctx.colors[seriesIndex], "fill-opacity": 0.25,
+          "class": "gbch-combo-area", "data-series": seriesIndex
+        }));
+      }
       shapes.push(U.shape("polyline", {
         points: points.map(function (p) { return Math.round(p.x) + "," + Math.round(p.y); }).join(" "),
         fill: "none", stroke: ctx.colors[seriesIndex], "stroke-width": 2,

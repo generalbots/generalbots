@@ -315,8 +315,11 @@ impl ReferenceFingerprints {
                         )
                     })?;
                 if &actual != expected {
-                    let allowed_chart_update = name.starts_with("ppt/charts/")
-                        && name.ends_with(".xml")
+                    let editable_part = (name.starts_with("ppt/charts/")
+                        && name.ends_with(".xml"))
+                        || (name.starts_with("ppt/embeddings/")
+                            && (name.ends_with(".xlsx") || name.ends_with(".xlsm")));
+                    let allowed_chart_update = editable_part
                         && chart_updates
                             .get(name)
                             .is_some_and(|updated| updated.as_slice() == actual.as_slice());

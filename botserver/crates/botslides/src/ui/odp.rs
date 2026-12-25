@@ -79,18 +79,20 @@ office:version="1.2">
                         .clone()
                         .unwrap_or_else(Default::default);
                     if let Some(ref chart) = element.content.chart_data {
-                        let values = chart
-                            .datasets
-                            .first()
-                            .map(|dataset| dataset.data.clone())
-                            .unwrap_or_else(Default::default);
-                        for (index, value) in values.iter().enumerate().take(12) {
-                            let label = chart
-                                .labels
-                                .get(index)
-                                .cloned()
-                                .unwrap_or_else(Default::default);
-                            chart_text.push_str(&format!("\n{label}: {value}"));
+                        for (dataset_index, dataset) in chart.datasets.iter().enumerate() {
+                            for (index, value) in dataset.data.iter().enumerate().take(12) {
+                                let label = chart
+                                    .labels
+                                    .get(index)
+                                    .cloned()
+                                    .unwrap_or_else(Default::default);
+                                let prefix = if dataset_index == 0 || dataset.label.trim().is_empty() {
+                                    String::new()
+                                } else {
+                                    format!("{} - ", dataset.label.trim())
+                                };
+                                chart_text.push_str(&format!("\n{prefix}{label}: {value}"));
+                            }
                         }
                     }
                     if !chart_text.trim().is_empty() {

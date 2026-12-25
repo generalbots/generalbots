@@ -180,27 +180,44 @@ fn draw_element(canvas: &mut Canvas, element: &SlideElement, scale_x: f64, scale
             };
             let title = element.content.text.as_deref().unwrap_or("");
             canvas.text(title, x, y, 16.0 * scale_y, text_color);
-            let Some(first) = chart.datasets.first() else {
+            if chart.datasets.is_empty() {
                 return;
-            };
-            let maximum = first
-                .data
+            }
+            let maximum = chart
+                .datasets
                 .iter()
+                .flat_map(|dataset| dataset.data.iter())
                 .fold(1.0_f64, |highest, value| highest.max(value.abs()));
             let plot_top = y + 30.0 * scale_y;
             let plot_height = (height - 40.0 * scale_y).max(10.0);
-            let columns = first.data.len().max(1) as f64;
+            let columns = chart
+                .labels
+                .len()
+                .max(
+                    chart
+                        .datasets
+                        .iter()
+                        .map(|dataset| dataset.data.len())
+                        .max()
+                        .unwrap_or(0),
+                )
+                .max(1) as f64;
             let column_width = (width / columns).max(1.0);
-            for (index, value) in first.data.iter().enumerate() {
-                let bar_height = ((value / maximum) * plot_height).max(1.0);
+            let series_count = chart.datasets.len().max(1) as f64;
+            let bar_width = (column_width * 0.7) / series_count;
+            for index in 0..columns as usize {
                 let bar_x = x + index as f64 * column_width;
-                canvas.fill(
-                    bar_x + column_width * 0.15,
-                    plot_top + plot_height - bar_height,
-                    column_width * 0.7,
-                    bar_height,
-                    parse_color(&first.color),
-                );
+                for (series_index, dataset) in chart.datasets.iter().enumerate() {
+                    let value = dataset.data.get(index).copied().unwrap_or(0.0);
+                    let bar_height = ((value / maximum) * plot_height).max(1.0);
+                    canvas.fill(
+                        bar_x + column_width * 0.15 + series_index as f64 * bar_width,
+                        plot_top + plot_height - bar_height,
+                        bar_width,
+                        bar_height,
+                        parse_color(&dataset.color),
+                    );
+                }
                 let label = chart
                     .labels
                     .get(index)

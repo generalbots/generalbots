@@ -1134,6 +1134,121 @@ fn fragment_color(fragment: &str, theme: &ThemeColors) -> Option<String> {
     }
 }
 
+fn block_spans(xml: &str, open: &str, close: &str) -> Vec<(usize, usize)> {
+    let mut out = Vec::new();
+    let mut cursor = 0usize;
+    while let Some(start) = crate::ooxml::scan::find_open(xml, cursor, open) {
+        let Some(offset) = xml[start..].find(close) else {
+            break;
+        };
+        let end = start + offset + close.len();
+        out.push((start, end));
+        cursor = end;
+    }
+    out
+}
+
+/// Spans of every chart-type group inside a chart part, in document order.
+/// Combination charts carry several groups (`c:barChart` + `c:lineChart`), so
+/// each series needs its own family instead of collapsing to the first group.
+fn chart_group_spans(chart_xml: &str) -> Vec<(usize, usize, &'static str)> {
+    const TAGS: &[&str] = &[
+        "barChart",
+        "bar3DChart",
+        "lineChart",
+        "line3DChart",
+        "areaChart",
+        "area3DChart",
+        "pieChart",
+        "pie3DChart",
+        "doughnutChart",
+        "scatterChart",
+        "bubbleChart",
+        "radarChart",
+        "surfaceChart",
+        "surface3DChart",
+        "stockChart",
+    ];
+    let mut out = Vec::new();
+    for &tag in TAGS {
+        let open = format!("<c:{tag}");
+        let close = format!("</c:{tag}>");
+        let mut cursor = 0usize;
+        while let Some(start) = crate::ooxml::scan::find_open(chart_xml, cursor, &open) {
+            let Some(offset) = chart_xml[start..].find(&close) else {
+                break;
+            };
+            let end = start + offset + close.len();
+            out.push((start, end, tag));
+            cursor = end;
+        }
+    }
+    out.sort_by_key(|(start, _, _)| *start);
+    out
+}
+
+fn chart_group_family(tag: &str, block: &str) -> &'static str {
+    match tag {
+        "barChart" | "bar3DChart" => {
+            if find_tag_attr(block, "<c:barDir", "val")
+                .is_some_and(|value| value.trim() == "bar")
+            {
+                "horizontal"
+            } else {
+                "bar"
+            }
+        }
+        "lineChart" | "line3DChart" => "line",
+        "areaChart" | "area3DChart" => "area",
+        "pieChart" | "pie3DChart" => "pie",
+        "doughnutChart" => "doughnut",
+        "scatterChart" => "scatter",
+        "bubbleChart" => "bubble",
+        "radarChart" => "radar",
+        "surfaceChart" | "surface3DChart" => "surface",
+        "stockChart" => "stock",
+        _ => "unsupported",
+    }
+}
+
+fn secondary_value_axis_ids(chart_xml: &str) -> Vec<String> {
+    let mut ids = Vec::new();
+    for block in block_ranges(chart_xml, "<c:valAx", "</c:valAx>") {
+        let position = find_tag_attr(block, "<c:axPos", "val").unwrap_or_default();
+        if position.trim() != "r" {
+            continue;
+        }
+        if let Some(id) = find_tag_attr(block, "<c:axId", "val") {
+            let id = id.trim().to_string();
+            if !id.is_empty() && !ids.contains(&id) {
+                ids.push(id);
+            }
+        }
+    }
+    ids
+}
+
+fn group_uses_secondary_axis(group: &str, secondary_ids: &[String]) -> bool {
+    if secondary_ids.is_empty() {
+        return false;
+    }
+    let mut cursor = 0usize;
+    while let Some(start) = crate::ooxml::scan::find_open(group, cursor, "<c:axId") {
+        let rest = &group[start..];
+        let Some(open_end) = rest.find('>') else {
+            break;
+        };
+        let tag = &rest[..=open_end];
+        if let Some(value) = attr_value(tag, "val") {
+            if secondary_ids.iter().any(|id| id == value.trim()) {
+                return true;
+            }
+        }
+        cursor = start + open_end + 1;
+    }
+    false
+}
+
 fn parse_chart_element(
     block: &str,
     rels: &HashMap<String, String>,
@@ -1152,7 +1267,7 @@ fn parse_chart_element(
         file.read_to_string(&mut chart_xml).ok()?;
     }
     let frame = graphic_frame_bounds(block);
-    let chart_type = if chart_xml.contains("<c:doughnutChart") {
+    let fallback_type = if chart_xml.contains("<c:doughnutChart") {
         "doughnut"
     } else if chart_xml.contains("<c:pieChart") || chart_xml.contains("<c:pie3DChart") {
         "pie"
@@ -1167,9 +1282,71 @@ fn parse_chart_element(
     } else {
         "bar"
     };
+    let groups = chart_group_spans(&chart_xml);
+    let secondary_ids = secondary_value_axis_ids(&chart_xml);
+    let mut families: Vec<String> = Vec::new();
+    for (start, end, tag) in &groups {
+        let family = chart_group_family(*tag, &chart_xml[*start..*end]).to_string();
+        if !families.contains(&family) {
+            families.push(family);
+        }
+    }
+    let chart_type = if families.is_empty() {
+        fallback_type.to_string()
+    } else if families.len() == 1 {
+        families[0].clone()
+    } else {
+        "combo".to_string()
+    };
+    let supported_families = [
+        "bar",
+        "horizontal",
+        "line",
+        "area",
+        "pie",
+        "doughnut",
+        "scatter",
+        "bubble",
+    ];
+    let combo_families = ["bar", "horizontal", "line", "area"];
+    let boundary = if groups.is_empty() {
+        None
+    } else if families.len() > 1
+        && families
+            .iter()
+            .all(|family| combo_families.contains(&family.as_str()))
+    {
+        None
+    } else if families.len() > 1 {
+        Some(format!(
+            "Unsupported chart combination: {} (cached values shown, preserved read-only)",
+            families.join(" + ")
+        ))
+    } else if !families.is_empty()
+        && !supported_families.contains(&families[0].as_str())
+    {
+        Some(format!(
+            "Unsupported chart family: {} (cached values shown, preserved read-only)",
+            families[0]
+        ))
+    } else {
+        None
+    };
+    let locked = boundary.is_some();
     let mut labels = Vec::new();
     let mut datasets = Vec::new();
-    for series in block_ranges(&chart_xml, "<c:ser", "</c:ser>") {
+    for (series_start, series_end) in block_spans(&chart_xml, "<c:ser", "</c:ser>") {
+        let series = &chart_xml[series_start..series_end];
+        let mut series_family = chart_type.clone();
+        let mut secondary = false;
+        for (group_start, group_end, tag) in &groups {
+            if series_start >= *group_start && series_end <= *group_end {
+                let group = &chart_xml[*group_start..*group_end];
+                series_family = chart_group_family(*tag, group).to_string();
+                secondary = group_uses_secondary_axis(group, &secondary_ids);
+                break;
+            }
+        }
         let label = find_tag(series, "<c:tx")
             .and_then(|start| {
                 let tx = &series[start..];
@@ -1204,6 +1381,12 @@ fn parse_chart_element(
             label,
             data,
             color,
+            series_type: Some(series_family),
+            axis: Some(if secondary {
+                "secondary".to_string()
+            } else {
+                "primary".to_string()
+            }),
         });
     }
     if datasets.is_empty() {
@@ -1224,16 +1407,17 @@ fn parse_chart_element(
         content: ElementContent {
             text: if title.is_empty() { None } else { Some(title) },
             chart_data: Some(crate::types::ChartData {
-                chart_type: chart_type.to_string(),
+                chart_type,
                 labels,
                 datasets,
+                boundary,
             }),
             ..Default::default()
         },
         style: ElementStyle::default(),
         animations: Vec::new(),
         z_index: 0,
-        locked: false,
+        locked,
     })
 }
 

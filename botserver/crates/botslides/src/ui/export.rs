@@ -544,27 +544,30 @@ pub fn export_to_svg(slide: &Slide, width: u32, height: u32) -> String {
                         element.style.color.as_deref().unwrap_or(DEFAULT_INK),
                         xml_escape(title)
                     ));
-                    let values = match data.datasets.first() {
-                        Some(dataset) => dataset.data.clone(),
-                        None => Vec::new(),
-                    };
                     let mut line_y = element.y + 36.0;
-                    for (index, value) in values.iter().enumerate().take(12) {
-                        let label = match data.labels.get(index) {
-                            Some(label) => label.clone(),
-                            None => String::new(),
-                        };
-                        svg.push_str(&format!(
-                            r##" <text x="{}" y="{}" font-family="{}" font-size="12" fill="{}">{}: {}</text>
+                    for (dataset_index, dataset) in data.datasets.iter().enumerate() {
+                        for (index, value) in dataset.data.iter().enumerate().take(12) {
+                            let label = match data.labels.get(index) {
+                                Some(label) => label.clone(),
+                                None => String::new(),
+                            };
+                            let prefix = if dataset_index == 0 || dataset.label.trim().is_empty() {
+                                String::new()
+                            } else {
+                                format!("{} - ", dataset.label.trim())
+                            };
+                            svg.push_str(&format!(
+                                r##" <text x="{}" y="{}" font-family="{}" font-size="12" fill="{}">{}: {}</text>
 "##,
-                            element.x,
-                            line_y,
-                            crate::identity::ppt_font(element.style.font_family.as_deref()),
-                            element.style.color.as_deref().unwrap_or(DEFAULT_TEXT),
-                            xml_escape(&label),
-                            value
-                        ));
-                        line_y += 16.0;
+                                element.x,
+                                line_y,
+                                crate::identity::ppt_font(element.style.font_family.as_deref()),
+                                element.style.color.as_deref().unwrap_or(DEFAULT_TEXT),
+                                xml_escape(&format!("{prefix}{label}")),
+                                value
+                            ));
+                            line_y += 16.0;
+                        }
                     }
                 }
             }

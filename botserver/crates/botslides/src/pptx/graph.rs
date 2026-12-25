@@ -281,8 +281,11 @@ impl GraphicGraphs {
                     })?;
                 if &actual != expected {
                     if let Some(updated) = chart_updates.get(name) {
-                        if name.starts_with("ppt/charts/")
-                            && name.ends_with(".xml")
+                        let editable_chart_part = name.starts_with("ppt/charts/")
+                            && name.ends_with(".xml");
+                        let editable_workbook = name.starts_with("ppt/embeddings/")
+                            && (name.ends_with(".xlsx") || name.ends_with(".xlsm"));
+                        if (editable_chart_part || editable_workbook)
                             && actual.as_slice() == updated.as_slice()
                         {
                             continue;

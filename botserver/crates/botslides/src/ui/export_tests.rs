@@ -286,7 +286,10 @@ fn svg_renders_table_rows_and_chart_values() {
                     label: "2026".to_string(),
                     data: vec![10.0, 20.0],
                     color: "#3b82f6".to_string(),
+                    series_type: None,
+                    axis: None,
                 }],
+                boundary: None,
             }),
             ..Default::default()
         },
@@ -866,7 +869,10 @@ fn a_deck_with_a_poster_chart_and_table_exports_one_sized_page_each() {
                     label: "2026".to_string(),
                     data: vec![10.0],
                     color: "#3b82f6".to_string(),
+                    series_type: None,
+                    axis: None,
                 }],
+                boundary: None,
             }),
             ..Default::default()
         },
