@@ -1,5 +1,4 @@
 use chrono::{DateTime, Utc};
-
 use crate::state::DocState;
 use crate::storage_core::{count_words, get_user_docs_path};
 use crate::storage_docx_source::{DocxPackage, DocxRegenerate};
@@ -448,3 +447,4 @@ pub async fn load_document_from_drive(
 #[cfg(test)]
 #[path = "storage_drive_revision_tests.rs"] mod revision_tests;
 #[cfg(test)] #[path = "storage_drive_cold_save_tests.rs"] mod cold_save_tests;
+#[cfg(test)] #[path = "storage_drive_import_rebuild_tests.rs"] mod import_rebuild_tests;
