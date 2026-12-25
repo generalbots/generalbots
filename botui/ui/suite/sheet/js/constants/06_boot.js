@@ -455,6 +455,35 @@
       }
       return { classification: level, role: "editor" };
     }
+    function offlineToast(count) {
+      var toast = window.SheetUndo && window.SheetUndo.showToast;
+      if (!toast) return;
+      toast(window.SheetI18n && window.SheetI18n.t
+        ? window.SheetI18n.t("collab-offline-synced", "Back online — { $count } offline edit(s) merged", { count: count })
+        : "Back online — offline edits merged");
+    }
+    function catchUpSheet(force) {
+      var shared = window.GBUndoEngine;
+      if (offlineReplay && typeof offlineReplay.catchUp === "function") {
+        return offlineReplay.catchUp(shared, noteReconciled, offlineToast, { force: !!force });
+      }
+      var ready = Promise.resolve();
+      if (SV && realDoc) {
+        if (force || SV.isStale(docId)) {
+          ready = Promise.resolve(SV.reconcile(docId, gridFn)).then(noteReconciled);
+        } else if (!SV.hasCursor(docId)) {
+          ready = Promise.resolve(SV.refresh(docId));
+        }
+      }
+      return ready.catch(function () {}).then(function () {
+        if (!shared || typeof shared.flush !== "function") return null;
+        if (typeof shared.setOnline === "function") shared.setOnline(true);
+        return shared.flush();
+      }).then(function (result) {
+        if (result && result.synced) offlineToast(result.synced);
+        return result;
+      }).catch(function () {});
+    }
     window.GBCollab.connect(Object.assign({
       app: "sheet",
       docId: docId,
@@ -464,23 +493,7 @@
       },
       opSeqOf: function (op) { return op.seq; },
       onConnect: function () {
-        var shared = window.GBUndoEngine;
-        if (!shared || typeof shared.flush !== "function") return;
-        function offlineToast(count) {
-          var toast = window.SheetUndo && window.SheetUndo.showToast;
-          if (!toast) return;
-          toast(window.SheetI18n && window.SheetI18n.t
-            ? window.SheetI18n.t("collab-offline-synced", "Back online — { $count } offline edit(s) merged", { count: count })
-            : "Back online — offline edits merged");
-        }
-        if (offlineReplay) {
-          offlineReplay.reconnect(shared, noteReconciled, offlineToast);
-          return;
-        }
-        shared.setOnline(true);
-        shared.flush().then(function (result) {
-          if (result && result.synced) offlineToast(result.synced);
-        }).catch(function () {});
+        catchUpSheet(false);
       },
       onDisconnect: function () {
         if (SV) SV.markStale(docId);
@@ -494,6 +507,7 @@
         if (SV) SV.markStale(docId);
         var text = window.gbT ? window.gbT("collab-resync", "Syncing missed changes…") : "Syncing missed changes…";
         if (window.GBCollabA11y) window.GBCollabA11y.announce(text);
+        catchUpSheet(true);
       },
       onMessage: function (msg) {
         if (!msg) return;

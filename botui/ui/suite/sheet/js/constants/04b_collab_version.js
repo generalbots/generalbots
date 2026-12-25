@@ -165,7 +165,9 @@
       .then(function (data) {
         if (!data) return { ok: false };
         var grid = typeof gridFn === "function" ? gridFn() : gridFn;
-        if (data.truncated) return reload(docId, data.version);
+        if (data.truncated || data.resync_required || data.state === "resync_required") {
+          return reload(docId, data.version);
+        }
         var ops = data.ops || [];
         var touched = 0;
         for (var i = 0; i < ops.length; i += 1) {

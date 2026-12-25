@@ -296,6 +296,7 @@ function initCollab() {
       if (window.DocsConflictGuard && typeof window.DocsConflictGuard.markRemote === "function") {
         window.DocsConflictGuard.markRemote(currentDocId);
       }
+      if (typeof window.docsCollabCatchUp === "function") window.docsCollabCatchUp(currentDocId);
     },
     onDisconnect: function () {
       typingMap().clear();
@@ -325,6 +326,7 @@ function initCollab() {
         var text = window.gbT ? window.gbT("collab-resync", "Syncing missed changes…") : "Syncing missed changes…";
         window.GBCollabA11y.announce(text);
       }
+      if (typeof window.docsCollabCatchUp === "function") window.docsCollabCatchUp(currentDocId);
     },
     onTyping: function (msg) {
       var map = typingMap();

@@ -781,18 +781,25 @@ function initCollab() {
     docId: getSlidesPresentationId(),
     collaboratorsEl: document.getElementById("collaborators"),
     onConnect: function () {
-      if (!window.GBUndoEngine || typeof window.GBUndoEngine.flush !== "function") return;
-      window.GBUndoEngine.setOnline(true);
-      window.GBUndoEngine.flush().then(function (result) {
-        if (!result || !result.synced || !(window.GBToasts && window.GBToasts.show)) return;
-        window.GBToasts.show(
-          typeof gbT === "function" ? gbT("slides-title", "Slides") : "Slides",
-          typeof gbT === "function"
-            ? gbT("collab-offline-synced", "Back online — { $count } offline edit(s) merged", { count: result.synced })
-            : "Back online — offline edits merged",
-          "success"
-        );
-      }).catch(function () {});
+      var flushDone = Promise.resolve();
+      var hasFlush = window.GBUndoEngine && typeof window.GBUndoEngine.flush === "function";
+      if (hasFlush) {
+        window.GBUndoEngine.setOnline(true);
+        flushDone = window.GBUndoEngine.flush().then(function (result) {
+          if (!result || !result.synced || !(window.GBToasts && window.GBToasts.show)) return;
+          window.GBToasts.show(
+            typeof gbT === "function" ? gbT("slides-title", "Slides") : "Slides",
+            typeof gbT === "function"
+              ? gbT("collab-offline-synced", "Back online — { $count } offline edit(s) merged", { count: result.synced })
+              : "Back online — offline edits merged",
+            "success"
+          );
+        }).catch(function () {});
+      }
+      var resync = window.SlidesCollabResync;
+      if (resync && typeof resync.catchUp === "function") {
+        flushDone.then(function () { return resync.catchUp(); }).catch(function () {});
+      }
     },
     onDisconnect: function () {
       if (window.SlidesPresence) window.SlidesPresence.clearAll();
@@ -803,10 +810,19 @@ function initCollab() {
         var text = typeof gbT === "function" ? gbT("collab-resync", "Syncing missed changes…") : "Syncing missed changes…";
         window.GBCollabA11y.announce(text);
       }
+      if (window.SlidesCollabResync && typeof window.SlidesCollabResync.catchUp === "function") {
+        window.SlidesCollabResync.catchUp();
+      }
     },
     onMessage: function (msg) {
       if (!msg) return;
       var t = msg.msg_type;
+      if (t === "element_updated" || t === "element_added" || t === "element_deleted") {
+        if (window.SlidesCollabResync && typeof window.SlidesCollabResync.catchUp === "function") {
+          window.SlidesCollabResync.catchUp();
+        }
+        return;
+      }
       if (t === "cursor") { if (window.SlidesPresence) window.SlidesPresence.cursor(msg); }
       else if (t === "laser") { if (window.SlidesPresenter) window.SlidesPresenter.laser(msg); }
       else if (t === "question") { if (window.SlidesPresenter) window.SlidesPresenter.question(msg); }

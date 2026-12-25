@@ -100,23 +100,35 @@
       refresh: function () { if (SV && typeof SV.refresh === "function") SV.refresh(docId); },
     });
 
-    api.reconnect = function (shared, noteReconciled, toast) {
+    api.catchUp = function (shared, noteReconciled, toast, options) {
+      var force = !!(options && options.force);
       var ready = Promise.resolve();
       if (SV) {
-        if (SV.isStale(docId)) {
-          ready = Promise.resolve(SV.reconcile(docId, gridFn)).then(noteReconciled);
+        if (force || SV.isStale(docId)) {
+          ready = Promise.resolve(SV.reconcile(docId, gridFn));
+          if (typeof noteReconciled === "function") ready = ready.then(noteReconciled);
         } else if (!SV.hasCursor(docId)) {
           ready = Promise.resolve(SV.refresh(docId));
         }
       }
       // Reconcile first so applyRemote lifts this client's clocks above the
       // peer's; only then replay the queue as one merged batch.
-      ready.catch(function () {}).then(function () {
-        shared.setOnline(true, { deferFlush: true });
+      return ready.catch(function () {}).then(function () {
+        if (!shared || typeof shared.flush !== "function") return null;
+        if (typeof shared.setOnline === "function") shared.setOnline(true, { deferFlush: true });
         return shared.flush();
       }).then(function (result) {
         if (result && result.synced && typeof toast === "function") toast(result.synced);
+        return result;
       }).catch(function () {});
+    };
+
+    api.reconnect = function (shared, noteReconciled, toast) {
+      return api.catchUp(shared, noteReconciled, toast, { force: false });
+    };
+
+    api.resync = function (shared, noteReconciled, toast) {
+      return api.catchUp(shared, noteReconciled, toast, { force: true });
     };
 
     if (window.GBUndoEngine && typeof window.GBUndoEngine.configure === "function") {
