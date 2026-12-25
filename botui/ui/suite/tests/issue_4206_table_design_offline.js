@@ -18,6 +18,7 @@ const UI = path.join(SUITE, "docs", "modules", "35_tables_ui.js");
 const DIALOGS = path.join(SUITE, "docs", "modules", "35b_tables_dialogs.js");
 const AUTHORING = path.join(SUITE, "docs", "modules", "09_authoring.js");
 const CSS = path.join(SUITE, "docs", "docs-tables.css");
+const VIEW_HTML = path.join(SUITE, "docs", "docs-view-html.js");
 
 let passed = 0;
 const failures = [];
@@ -37,6 +38,7 @@ const ui = read(UI);
 const dialogs = read(DIALOGS);
 const authoring = read(AUTHORING);
 const css = read(CSS);
+const viewHtml = read(VIEW_HTML);
 
 // --- presets, recent choices, clear formatting, custom style --------------
 ["plain", "grid", "banded", "accent", "minimal", "light", "medium", "dark", "custom"].forEach(function (key) {
@@ -90,6 +92,42 @@ check(dialogs.indexOf("data-docs-table-region") !== -1 &&
   "--gb-dtbl-line-color", "--gb-dtbl-line-style", "--gb-dtbl-custom-head-bg"].forEach(function (token) {
   check(css.indexOf(token) !== -1, "CSS covers " + token);
 });
+
+// --- imported Word shading and fragment contrast (#4206) ------------------
+const applyStyleBlock = format.slice(format.indexOf("OPS.applyStyle ="), format.indexOf("function refSetStyleProp"));
+check(applyStyleBlock.indexOf('NS.toggleClass(cell, "docs-cell-shade", false)') !== -1,
+  "applying a preset clears imported docs-cell-shade class");
+check(applyStyleBlock.indexOf('stripInlineDesignProps(clone, "full")') !== -1 &&
+  format.indexOf('node.removeAttribute("bgcolor")') !== -1,
+  "applying a preset strips imported inline shading attributes");
+check(css.indexOf("background-color: var(--gb-surface, var(--id-surface-solid))") !== -1,
+  "table base resolves an opaque theme surface for contrast");
+check(css.indexOf('td.docs-cell-shade,\n.docs-doc-view table.docs-table:not([data-docs-tbl-style]):not([class*="docs-tbl-style-"]) th.docs-cell-shade') !== -1,
+  "imported Word shading paints through the theme shade unless a preset is active");
+check(viewHtml.indexOf("function normalizeArticle") !== -1 &&
+  viewHtml.indexOf("normalizeArticle(article)") !== -1 &&
+  viewHtml.indexOf("background-color") !== -1,
+  "server view fragments strip legacy article inline chrome before render");
+function runViewHtml() {
+  const sandbox = { console: console };
+  sandbox.window = sandbox;
+  vm.createContext(sandbox);
+  vm.runInContext(viewHtml, sandbox, { filename: "docs-view-html.js" });
+  return sandbox.DocsViewHtml;
+}
+const VH = runViewHtml();
+const fakeArticle = {
+  style: "padding:48px 64px;line-height:1.8;color:#cbd5e1;font-size:15px;background:#0f172a;min-height:60vh;outline:none;font-family:Georgia,serif;--keep:1",
+  attrs: { style: "padding:48px 64px;line-height:1.8;color:#cbd5e1;font-size:15px;background:#0f172a;min-height:60vh;outline:none;font-family:Georgia,serif;--keep:1" },
+  getAttribute: function (name) { return Object.prototype.hasOwnProperty.call(this.attrs, name) ? this.attrs[name] : null; },
+  setAttribute: function (name, value) { this.attrs[name] = String(value); },
+  removeAttribute: function (name) { delete this.attrs[name]; }
+};
+VH.normalizeArticle(fakeArticle);
+check(!/background\s*:|color\s*:|padding\s*:/.test(fakeArticle.getAttribute("style") || ""),
+  "legacy dark article chrome is stripped from the view fragment");
+check((fakeArticle.getAttribute("style") || "").indexOf("--keep:1") !== -1,
+  "unrelated article style declarations are preserved");
 
 // --- insert table size grid, explicit header and blank table --------------
 check(authoring.indexOf("docs-tbl-size-cell") !== -1 &&

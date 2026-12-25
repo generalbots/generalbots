@@ -6,6 +6,7 @@
   border-collapse: collapse;
   margin: 0.8em 0;
   width: 100%;
+  background-color: var(--gb-surface, var(--id-surface-solid));
   color: var(--gb-text, var(--b-text, var(--id-ink)));
   print-color-adjust: exact;
   -webkit-print-color-adjust: exact;
@@ -38,6 +39,15 @@
 .docs-doc-view table.docs-table td.docs-cell-shade,
 .docs-doc-view table.docs-table th.docs-cell-shade {
   background: var(--gb-accent-soft, var(--id-accent-soft));
+}
+/* Imported Word cell shading keeps its original hex in the saved HTML for
+ * DOCX round-trips, but its paint resolves through the theme shade so both
+ * light and dark editor themes keep readable ink. Presets exclude this rule
+ * and applyStyle strips docs-cell-shade, so deliberate styles still win. */
+.docs-doc-view table.docs-table:not([data-docs-tbl-style]):not([class*="docs-tbl-style-"]) td.docs-cell-shade,
+.docs-doc-view table.docs-table:not([data-docs-tbl-style]):not([class*="docs-tbl-style-"]) th.docs-cell-shade {
+  background-color: var(--gb-accent-soft, var(--id-accent-soft)) !important;
+  color: var(--gb-text, var(--id-ink)) !important;
 }
 .docs-doc-view table.docs-table td.docs-cell-valign-top,
 .docs-doc-view table.docs-table th.docs-cell-valign-top { vertical-align: top; }
