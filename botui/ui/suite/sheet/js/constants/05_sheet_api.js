@@ -102,27 +102,31 @@
       // submit the same value twice. The duplicate raced the first write, was
       // rejected with an older version, and made Save's flush wait on a write
       // that had already been applied. One in-flight write per cell is enough.
+      // #3705 — while that write is in flight, further edits to the same cell
+      // coalesce into one pending write carrying the newest value instead of
+      // queueing every intermediate value behind it. The pending promise is
+      // still tracked immediately so Save's flush waits for it.
       const writeKey = sheetId + "|" + wsIndex + "|" + key;
-      function sameInput(entry) {
-        return !!entry && entry.value === input.value &&
-          entry.formula === (input.formula || null) && entry.text === !!input.text;
-      }
-      function performWrite() {
-        // #3208 — send the version this browser last applied. The server rejects
-        // a write based on an older version instead of overwriting silently.
-        // Read it at send time so a chained edit uses the version the previous
-        // acknowledgement advanced.
+      const sameInput = function (entry, wanted) {
+        return !!entry && entry.value === wanted.value &&
+          entry.formula === (wanted.formula || null) && entry.text === !!wanted.text;
+      };
+      function performWrite(entry) {
         const body = {
           sheet_id: sheetId,
           worksheet_index: wsIndex,
           row: p.row,
           col: p.col,
-          value: input.value
+          value: entry.value
         };
         // #4139 — mark the input kind explicitly. `formula` carries the raw
         // formula; `text` forces literal text for a quote-prefixed entry.
-        if (input.formula) body.formula = input.formula;
-        if (input.text) body.text = true;
+        if (entry.formula) body.formula = entry.formula;
+        if (entry.text) body.text = true;
+        // #3208 — send the version this browser last applied. The server rejects
+        // a write based on an older version instead of overwriting silently.
+        // Read it at send time so a chained edit uses the version the previous
+        // acknowledgement advanced.
         if (window.SheetVersion && window.SheetVersion.hasCursor(sheetId)) {
           body.since = window.SheetVersion.cursor(sheetId);
         }
@@ -165,24 +169,67 @@
         });
       }
 
-      const pending = cellWrites.get(writeKey);
-      if (sameInput(pending)) return pending.request;
-      // A different value for the same cell waits for the in-flight write, so
-      // it reads the version that write advanced instead of racing it.
-      const start = pending ? pending.request.catch(function () { return null; }) : Promise.resolve();
-      const request = track(sheetId, start.then(performWrite));
+      let state = cellWrites.get(writeKey);
+      if (!state) {
+        state = { running: null, pending: null };
+        cellWrites.set(writeKey, state);
+      }
+      function clearIfIdle() {
+        if (cellWrites.get(writeKey) === state && !state.running && !state.pending) {
+          cellWrites.delete(writeKey);
+        }
+      }
+      function finishEntry(entry, request) {
+        entry.request = request;
+        request.then(function () {
+          if (state.running === entry) state.running = null;
+          clearIfIdle();
+        }, function () {
+          if (state.running === entry) state.running = null;
+          clearIfIdle();
+        });
+        return request;
+      }
+
+      // A duplicate of the latest queued or in-flight value shares its write.
+      if (state.pending && sameInput(state.pending, input)) return state.pending.request;
+      if (!state.pending && state.running && sameInput(state.running, input)) return state.running.request;
+      if (state.pending) {
+        // Newest edit wins: update the queued value in place, no extra write.
+        state.pending.value = input.value;
+        state.pending.formula = input.formula || null;
+        state.pending.text = !!input.text;
+        return state.pending.request;
+      }
+      if (state.running) {
+        const prev = state.running;
+        const entry = {
+          value: input.value,
+          formula: input.formula || null,
+          text: !!input.text,
+          request: null
+        };
+        state.pending = entry;
+        // Track from submission so flush waits even while this waits behind the
+        // in-flight write for the same cell.
+        const request = track(sheetId, prev.request.catch(function () { return null; }).then(function () {
+          state.running = entry;
+          if (state.pending === entry) state.pending = null;
+          return performWrite(entry);
+        }));
+        return finishEntry(entry, request);
+      }
       const entry = {
         value: input.value,
         formula: input.formula || null,
         text: !!input.text,
-        request: request
+        request: null
       };
-      cellWrites.set(writeKey, entry);
-      function forget() {
-        if (cellWrites.get(writeKey) === entry) cellWrites.delete(writeKey);
-      }
-      request.then(forget, forget);
-      return request;
+      state.running = entry;
+      const request = track(sheetId, Promise.resolve().then(function () {
+        return performWrite(entry);
+      }));
+      return finishEntry(entry, request);
     },
 
     /** Version of the live workbook, used to seed the client cursor. */

@@ -214,11 +214,64 @@
       return message;
     }
 
+    // #3705 — paint the edit into the grid model immediately instead of
+    // waiting for the REST acknowledgement. A slow round trip used to leave
+    // the cell showing its old value (and let the local undo preview mistake
+    // its own edit for a conflict). A rejected write rolls the model back.
+    var previousCell = grid.cells && typeof grid.cells.get === "function"
+      ? grid.cells.get(key) : null;
+    var previousSnapshot = previousCell ? Object.assign({}, previousCell) : null;
+    var optimisticCell = null;
+    function cellNode() {
+      return grid.bodyInner
+        ? grid.bodyInner.querySelector('[data-row="' + pos.row + '"][data-col="' + pos.col + '"]')
+        : null;
+    }
+    function displayText(cell) {
+      if (!cell) return "";
+      if (cell.value !== undefined && cell.value !== null && cell.value !== "") return String(cell.value);
+      return cell.formula ? String(cell.formula) : "";
+    }
+    function applyOptimisticCell() {
+      if (!grid.cells || typeof grid.cells.set !== "function") return;
+      var next = Object.assign({}, previousSnapshot || {});
+      if (valueText.charAt(0) === "=") {
+        next.formula = valueText;
+        next.value = previousSnapshot && previousSnapshot.value !== undefined &&
+          previousSnapshot.value !== null && !previousSnapshot.formula
+          ? String(previousSnapshot.value) : "";
+      } else {
+        next.value = valueText;
+        next.formula = undefined;
+      }
+      optimisticCell = next;
+      grid.cells.set(key, next);
+      var node = cellNode();
+      if (node) {
+        node.dataset.formula = next.formula || "";
+        node.textContent = valueText;
+      }
+      grid.lastRenderedRange = null;
+    }
+    function rollbackOptimisticCell() {
+      if (!grid.cells || !optimisticCell || grid.cells.get(key) !== optimisticCell) return;
+      if (previousSnapshot) grid.cells.set(key, previousSnapshot);
+      else if (typeof grid.cells.delete === "function") grid.cells.delete(key);
+      else grid.cells.set(key, { value: "", formula: "" });
+      var node = cellNode();
+      if (node) {
+        node.dataset.formula = previousSnapshot && previousSnapshot.formula ? previousSnapshot.formula : "";
+        node.textContent = displayText(previousSnapshot);
+      }
+    }
+
+    applyOptimisticCell();
     var request;
     try {
       request = api.updateCell(ref, valueText, inst || grid);
     } catch (error) {
       outcome.status = "rejected";
+      rollbackOptimisticCell();
       restoreBar();
       outcome.error = reportFailure();
       return Promise.resolve(outcome);
@@ -247,13 +300,19 @@
         }
         return outcome;
       }
-      restoreBar();
+      // A queued offline edit stays visible locally; only a refusal rolls
+      // the optimistic value back to what the grid held before.
+      if (outcome.status !== "queued") {
+        rollbackOptimisticCell();
+        restoreBar();
+      }
       outcome.error = reportFailure();
       return outcome;
     }, function () {
       // A thrown/rejected transport is not an acknowledgement either.
       outcome.sameBinding = bindingMatches(inst, grid, sheetId, wsIndex);
       outcome.status = "rejected";
+      rollbackOptimisticCell();
       restoreBar();
       outcome.error = reportFailure();
       return outcome;

@@ -84,14 +84,27 @@
     preview.decorate(document.getElementById("redoBtn"), previewFor("redo"), "redo");
   }
 
+  function remoteAvailable() {
+    var remote = window.SheetHistoryRemote;
+    return !!(remote && typeof remote.available === "function" && remote.available());
+  }
+
   function run(direction, force) {
     var entry = api.peekEntry(direction);
-    var plan = previewFor(direction);
-    if (!force && plan.needsReview) {
-      return preview.review(plan, {
-        app: "sheet",
-        onConfirm: function () { run(direction, true); },
-      });
+    // #3705 — with a live collaboration socket the server owns the
+    // per-author history and its overwrite guard. Previewing the stale local
+    // mirror first could pop a review modal and swallow the undo button,
+    // Ctrl+Z and SheetUndo.undo() without ever sending the undo frame. Let the
+    // server plan the inverse and answer undo_ack / undo_refused; keep the
+    // local preview for offline steps only.
+    if (!remoteAvailable()) {
+      var plan = previewFor(direction);
+      if (!force && plan.needsReview) {
+        return preview.review(plan, {
+          app: "sheet",
+          onConfirm: function () { run(direction, true); },
+        });
+      }
     }
     var result = direction === "redo" ? originalRedo() : originalUndo();
     // A refusal must not consume the user's only copy: the local entry is

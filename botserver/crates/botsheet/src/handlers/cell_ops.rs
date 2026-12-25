@@ -299,8 +299,38 @@ pub async fn handle_update_cell(
         )
     };
     let recalc_ms = recalc_started.elapsed().as_secs_f64() * 1000.0;
-    record_office_recalc_optional(Some(state.metrics_collector.as_ref()), recalc_ms, "sheet").await;
     sheet.updated_at = Utc::now();
+
+    let message = Some("Cell updated".to_string());
+    let response = match recalc_outcome {
+        CascadeOutcome::Sheet(outcome) => {
+            CellUpdateResponse::new(req.sheet_id.clone(), message, &outcome).with_seq(stamp.seq)
+        }
+        CascadeOutcome::Workbook(outcome) => {
+            let edited_sheet = sheet
+                .worksheets
+                .get(index)
+                .map(|worksheet| worksheet.name.clone())
+                .unwrap_or_default();
+            CellUpdateResponse::new_workbook(
+                req.sheet_id.clone(),
+                message,
+                &sheet.worksheets,
+                &edited_sheet,
+                &outcome,
+            )
+            .with_seq(stamp.seq)
+        }
+    };
+    // #3705 — do not hold the workbook write lock while awaiting telemetry
+    // or the collaboration broadcast: another editor's request and the peers'
+    // fan-out no longer queue behind this request's bookkeeping. Telemetry is
+    // detached like the paste path already does.
+    drop(sheet);
+    let metrics = Arc::clone(&state.metrics_collector);
+    tokio::spawn(async move {
+        record_office_recalc_optional(Some(metrics.as_ref()), recalc_ms, "sheet").await;
+    });
 
     broadcast_sheet_change(
         &req.sheet_id,
@@ -314,27 +344,6 @@ pub async fn handle_update_cell(
     )
     .await;
 
-    let message = Some("Cell updated".to_string());
-    let response = match recalc_outcome {
-        CascadeOutcome::Sheet(outcome) => {
-            CellUpdateResponse::new(req.sheet_id, message, &outcome).with_seq(stamp.seq)
-        }
-        CascadeOutcome::Workbook(outcome) => {
-            let edited_sheet = sheet
-                .worksheets
-                .get(index)
-                .map(|worksheet| worksheet.name.clone())
-                .unwrap_or_default();
-            CellUpdateResponse::new_workbook(
-                req.sheet_id,
-                message,
-                &sheet.worksheets,
-                &edited_sheet,
-                &outcome,
-            )
-            .with_seq(stamp.seq)
-        }
-    };
     Ok(Json(response))
 }
 

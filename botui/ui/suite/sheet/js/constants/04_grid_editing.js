@@ -221,8 +221,37 @@
       return;
     }
 
+    // #3705 — keep the edited value in the grid model immediately so a
+    // repaint (selection move, remote cursor, undo preview) cannot flash the
+    // old value while the write is in flight. Rejections roll it back.
+    var cellKey = cell.dataset.row + "," + cell.dataset.col;
+    var previousCell = self.cells ? self.cells.get(cellKey) : null;
+    var previousSnapshot = previousCell ? Object.assign({}, previousCell) : null;
+    var optimisticCell = null;
+    function restoreCellModel() {
+      if (!self.cells || !optimisticCell || self.cells.get(cellKey) !== optimisticCell) return;
+      if (previousSnapshot) self.cells.set(cellKey, previousSnapshot);
+      else if (typeof self.cells.delete === "function") self.cells.delete(cellKey);
+      else self.cells.set(cellKey, {});
+    }
+    if (self.cells && typeof self.cells.set === "function" && !isNaN(parseInt(cell.dataset.row, 10)) &&
+        !isNaN(parseInt(cell.dataset.col, 10))) {
+      optimisticCell = Object.assign({}, previousSnapshot || {});
+      if (val.charAt(0) === "=") {
+        optimisticCell.formula = val;
+        optimisticCell.value = previousSnapshot && previousSnapshot.value != null &&
+          !previousSnapshot.formula ? String(previousSnapshot.value) : "";
+      } else {
+        optimisticCell.value = val;
+        optimisticCell.formula = undefined;
+      }
+      self.cells.set(cellKey, optimisticCell);
+      cell.dataset.formula = optimisticCell.formula || "";
+      self.lastRenderedRange = null;
+    }
     D.SheetAPI.updateCell(ref, val, self.instance || self).then(function (res) {
       if (res && res.stale) {
+        // Keep the user's text on screen; the conflict bar resolves it.
         showStaleWrite(self, cell, ref, val, res.conflict);
         return;
       }
@@ -236,6 +265,8 @@
         }
         return;
       }
+      if (res && res.queued) return;
+      restoreCellModel();
       cell.textContent = origVal;
       const message = (res && res.error) || tr("status-error", "Error");
       if (window.sheetNotify) window.sheetNotify(message, true);

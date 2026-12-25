@@ -14,8 +14,26 @@
   var staleDocs = {};
   var banner = null;
 
+  function interpolate(text, params) {
+    if (text === null || text === undefined) return "";
+    var out = String(text);
+    if (!params || typeof params !== "object") return out;
+    Object.keys(params).forEach(function (name) {
+      var escaped = String(name).replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+      var value = params[name] === null || params[name] === undefined ? "" : String(params[name]);
+      out = out.replace(new RegExp("\\{\\s*\\$?\\s*" + escaped + "\\s*\\}", "g"), function () { return value; });
+    });
+    return out;
+  }
   function T(key, fallback, params) {
-    return window.gbT ? (window.gbT(key, fallback, params) || fallback) : fallback;
+    var text = fallback;
+    if (window.SheetI18n && typeof window.SheetI18n.t === "function") {
+      text = window.SheetI18n.t(key, fallback, params);
+    } else if (typeof window.gbT === "function") {
+      text = window.gbT(key, fallback, params);
+    }
+    if (text === null || text === undefined || text === "" || text === key) text = fallback;
+    return interpolate(text, params);
   }
   function docKey(docId) { return docId || "current"; }
 
