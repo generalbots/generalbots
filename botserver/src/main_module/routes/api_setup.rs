@@ -165,6 +165,7 @@ pub fn setup_api_routes() -> Router<Arc<AppState>> {
                 "/api/files/export",
                 axum_post(crate::drive::drive_handlers::export_archive),
             )
+            .route("/api/files/metadata", axum_get(crate::drive::drive_handlers::file_metadata_get).post(crate::drive::drive_handlers::file_metadata))
             .route(
                 "/api/files/write",
                 axum_post(crate::drive::drive_handlers::upload_file_to_drive).layer(

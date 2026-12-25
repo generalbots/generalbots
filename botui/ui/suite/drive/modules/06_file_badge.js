@@ -14,15 +14,32 @@ var DRIVE_BADGE_TONE = {
     xls: "ok", ods: "ok", csv: "ok", ppt: "ok", pptx: "ok"
 };
 
+function driveFormatBadgeInfo(name) {
+    var registry = window.DriveFormatRegistry;
+    if (registry && typeof registry.badgeForName === "function") {
+        return registry.badgeForName(name || "");
+    }
+    return null;
+}
+
 function driveFileBadge(name, isDir) {
     var ext = "";
     if (!isDir && name && name.indexOf(".") > 0) {
         ext = String(name).split(".").pop().toLowerCase();
     }
-    var label = isDir ? "\u25A2" : ((DRIVE_BADGE_LABEL[ext] || ext.slice(0, 4)).toUpperCase() || "\u00B7");
-    var tone = isDir ? "" : (DRIVE_BADGE_TONE[ext] || "");
+    var info = isDir ? null : driveFormatBadgeInfo(name);
+    var label = isDir ? "\u25A2" : (info && info.label) ||
+        ((DRIVE_BADGE_LABEL[ext] || ext.slice(0, 4)).toUpperCase() || "\u00B7");
+    var tone = isDir ? "" : (info && info.tone ? (DRIVE_BADGE_TONE[ext] || info.tone) : DRIVE_BADGE_TONE[ext]) || "";
+    var attrs = "";
+    if (info) {
+        attrs += ' data-format-id="' + escapeHtml(info.format ? info.format.id : "unknown") + '"';
+        attrs += ' data-format-category="' + escapeHtml(info.category || "unknown") + '"';
+        attrs += ' title="' + escapeHtml(info.title || "") + '"';
+        attrs += ' aria-label="' + escapeHtml((info.title || "") + " " + label) + '"';
+    }
     return '<span class="drive-file-badge' + (isDir ? " drive-file-badge-dir" : "") +
-        (tone ? " drive-file-badge-" + tone : "") + '" aria-hidden="true">' +
+        (tone ? " drive-file-badge-" + tone : "") + '"' + attrs + '>' +
         escapeHtml(label) + "</span>";
 }
 
@@ -32,6 +49,16 @@ function driveDecorateFileBadges() {
     var rows = content.querySelectorAll(".file-card, .drive-file-item");
     for (var i = 0; i < rows.length; i++) {
         var row = rows[i];
+        var name = row.getAttribute("data-name") || "";
+        var isFolder = row.getAttribute("data-type") === "folder";
+        var info = !isFolder ? driveFormatBadgeInfo(name) : null;
+        if (info) {
+            row.setAttribute("data-format-id", info.format ? info.format.id : "unknown");
+            row.setAttribute("data-format-category", info.category || "unknown");
+            if (info.format && info.format.mime) {
+                row.setAttribute("data-format-mime", info.format.mime[0] || "");
+            }
+        }
         if (row.getAttribute("data-drive-badge") === "1") continue;
         row.setAttribute("data-drive-badge", "1");
         var host = row.querySelector(".file-card-preview") || row.querySelector(".file-name-col");

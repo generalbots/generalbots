@@ -75,6 +75,60 @@ context menu). It always shows the file name, a type badge and the size, with
 Previews follow the active light/dark theme. Files larger than 4 MB are read
 partially and the window says so.
 
+#### Format registry and metadata cards (#4661)
+
+Every file opens a preview card, even when its bytes cannot be rendered by the
+browser. The card is generated from the versioned shared registry
+(`format_registry.v1.json`, schema `gb.drive.format-registry.v1`, 128 formats)
+and the same contract is available from `POST`/`GET /api/files/metadata`.
+Format identity comes from magic-byte sniffing first; extensions are only a
+hint, and a mismatch (for example plain text named `.zip`) is reported as a
+suspicious extension/content mismatch.
+
+| Format family | Metadata preview adapter | Full content preview |
+|---|---|---|
+| Images (`png`, `jpg`, `gif`, `webp`, `bmp`, `svg`, `ico`, `avif`) | Dimensions, bit depth, colour space, animation flag | Native browser image |
+| Images (`psd`, `tiff`, `heic/heif`, `cr2`, `nef`, `arw`, `dng`, `raw`, `jp2`) | Dimensions where cheap, colour mode, format version | Not available in the browser — metadata card with Download/Open |
+| PDF | Page count, encryption flag, title/author when present | Embedded PDF viewer |
+| Office (`docx`, `xlsx`, `xls`, `ods`, `pptx`) | Package entry count/sizes, sheet or slide count, encryption state | Existing server Office preview plus metadata panel |
+| Text, code, data and config (`txt`, `md`, `csv`, `tsv`, `json`, `xml`, `yaml`, `toml`, `ini`, `cfg`, `conf`, `html`, `css`, source code, `log`, `env`) | Encoding, line count, JSON/XML validity | Existing text, CSV table, JSON and Markdown renderers |
+| Archives (`zip`, `jar`, `war`, `epub`, `apk`, `tar`, `ar`, `deb`) | Entry count, compressed/uncompressed totals, ratio, encryption flag, bounded entry listing, timestamps | Archive listing table (no extraction) |
+| Archives (`7z`, `rar`, `gz`, `tgz`, `bz2`, `tbz2`, `xz`, `txz`, `zst`, `lz4`, `cab`, `cpio`, `rpm`, disk images) | Version/header facts, original filename, declared sizes, encryption where detectable, truncation/corruption status | Not available without extraction — metadata card; `tgz`/`gz` list as metadata only |
+| Audio/video (browser-native containers) | Duration, codec, sample rate, channels, resolution where cheap | Native audio/video player |
+| Audio/video (`mkv`, `avi`, `wmv`, `flv`, `ts`, `aac`) | Codec/container facts | Metadata card with Download/Open |
+| Fonts (`ttf`, `otf`, `woff`, `woff2`) | Format version, table count | Metadata card |
+| Executables, installers and disk images (`exe`, `dll`, `so`, `dylib`, `msi`, `dmg`, `elf`, `apk`) | Architecture, bitness, PE/ELF/Mach-O/UDIF version, signature presence as metadata only | Metadata card; never executed or run |
+| Database (`sqlite`, `db`) | Page size, encoding, SQLite version | Metadata card |
+| Email/calendar/contact (`eml`, `msg`, `ics`, `vcf`) | Subject/from/date or event/contact fields, encoding | Text preview where text-safe, else metadata card |
+| 3D/CAD (`stl`, `obj`, `glb`, `gltf`, `fbx`, `step`, `dwg`) | Format version, triangle/vertex counts where cheap | Text preview for text formats, else metadata card |
+| Unknown/uncatalogued | Format not catalogued, extension, MIME guess, size, SHA-256, detection confidence | Honest no-preview card with Download/Open |
+
+**Limits and safety**
+
+- Metadata extraction is bounded and fail-open: the browser reads at most
+  8 MiB for metadata, the server extractor inspects at most the first 8 MiB
+  (the existing Drive read resolver still buffers the object for the
+  endpoint), archive metadata stops at 2,000 entries and 100 top-level names,
+  TAR header scanning stops at 16 MiB, and text metadata reads the first
+  1 MiB. Metadata failure never blocks Download/Open; the card falls back to
+  generic facts with a **Retry metadata** action.
+- Archives are listed from central-directory/TAR headers only; nothing is
+  extracted or decompressed. Executables are inspected from headers only and
+  are never run. HTML/SVG stay escaped text in the preview (scripts never
+  execute). GPS/EXIF location data and embedded secrets are not displayed.
+- Explicit metadata status codes: `metadata-ok`, `metadata-partial`,
+  `metadata-empty`, `metadata-encrypted`, `metadata-truncated`,
+  `metadata-corrupt`, `metadata-not-catalogued`, `metadata-failed`.
+- SHA-256 is calculated in the browser when available (files within the
+  8 MiB metadata bound) and by the metadata endpoint for every request. The card is a native
+  `<details>` panel with labelled facts, keyboard focus support and a single
+  column layout down to 360 px.
+- Upload allowlists were extended for the safe registry formats (including
+  `7z`, `tar`, `tgz`, `psd`, `heic`, `woff2`, `sqlite`, `iso`, `eml`), while
+  executables/installers/scripts remain blocked. A few formats such as `.7z`
+  and `.rar` show metadata only until the sibling archive-extraction issue
+  adds listing; encrypted 7z/RAR headers are reported only when detectable.
+
 ### Navigation
 
 - **Breadcrumb**: Click any folder in the path to jump back

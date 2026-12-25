@@ -8,6 +8,7 @@
 @import url("/suite/drive/styles/context-menu.css");
 @import url("/suite/drive/styles/modals.css");
 @import url("/suite/drive/styles/drive-preview.css");
+@import url("/suite/drive/styles/drive-preview-metadata.css");
 @import url("/suite/drive/styles/sync.css");
 @import url("/suite/drive/styles/quick-open.css");
 /* #3747 — phone/narrow-window Explorer layout. */

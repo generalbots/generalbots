@@ -132,7 +132,9 @@ function getFileExt(path) {
 }
 
 function isPreviewable(path) {
-    return PREVIEWABLE_EXT.indexOf(getFileExt(path)) !== -1;
+    // #4661 — every Drive file opens a safe preview/metadata card. The
+    // registry decides whether content can be rendered or only described.
+    return !!path;
 }
 
 function officePreviewRefusalMessage(body) {
@@ -185,12 +187,17 @@ async function previewFile(path, bucket) {
                 throw refusal;
             }
             const html = await office.text();
+            const officeMetadata = await fetchDriveFileMetadata(path, previewBucket).catch(function () { return null; });
             if (mountGeneration === driveMountGeneration) {
                 var officeClassification = window.GBArtifactClassification &&
                     typeof window.GBArtifactClassification.classificationFromHtml === "function"
                     ? window.GBArtifactClassification.classificationFromHtml(html) : null;
                 if (officeClassification) stampDriveClassification(path, officeClassification);
-                showOfficePreviewModal(fileName, html);
+                showOfficePreviewModal(fileName, html, {
+                    path: path,
+                    bucket: previewBucket,
+                    metadata: officeMetadata
+                });
             }
             return;
         }
@@ -204,7 +211,7 @@ async function previewFile(path, bucket) {
         var classification = policy && typeof policy.readResponse === "function"
             ? policy.readResponse(response) : null;
         const blob = await response.blob();
-        if (mountGeneration === driveMountGeneration) showPreviewModal(fileName, ext, blob, path, classification);
+        if (mountGeneration === driveMountGeneration) showPreviewModal(fileName, ext, blob, path, classification, previewBucket);
     } catch (err) {
         var refusalText = officePreviewRefusalMessage(err && err.body);
         if (refusalText) {

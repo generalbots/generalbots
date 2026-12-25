@@ -72,6 +72,13 @@ const DRIVE_EXTENSIONS: &[&str] = &[
     "md", "markdown", "json", "xml", "rtf", "mp4", "m4v", "mov", "webm", "mkv", "avi", "mp3",
     "wav", "ogg", "oga", "m4a", "flac", "log", "yaml", "yml", "toml", "ini", "sql", "rs", "ts",
     "css", "py", "bas", "ast", "bin", "dat", "html", "htm", "svg", "mpp",
+    // #4661 — Drive long-tail formats from the shared format registry.
+    "tar", "tgz", "tbz2", "txz", "zst", "lz4", "cab", "iso", "cpio", "ar", "war",
+    "epub", "tsv", "pages", "numbers", "key", "avif", "heic", "heif", "ico", "psd",
+    "cr2", "nef", "arw", "dng", "raw", "jp2", "aac", "opus", "wmv", "flv", "ts",
+    "m3u", "m3u8", "sqlite", "db", "cs", "go", "java", "rb", "c", "h", "cpp",
+    "hpp", "cc", "cxx", "eml", "msg", "vcf", "stl", "obj", "glb", "gltf", "fbx",
+    "step", "stp", "dwg", "ttf", "otf", "woff", "woff2",
 ];
 
 /// Endpoint class: decides the size cap, filename length and extension
@@ -441,7 +448,7 @@ pub fn validate_upload_with_policy(
 
 /// Formats without a reliable leading signature; their extension is the only
 /// type signal available.
-const UNVERIFIABLE_EXTENSIONS: &[&str] = &["bin", "dat", "mpp"];
+const UNVERIFIABLE_EXTENSIONS: &[&str] = &["bin", "dat", "mpp", "stl", "fbx", "raw", "jp2"];
 
 #[path = "upload_policy_helpers.rs"]
 mod helpers;
