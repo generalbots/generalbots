@@ -335,7 +335,8 @@
      guarded loaders are safe when the desktop shell already loaded them. -->
 <script src="/suite/js/gb-shared_a.js"></script>
 <script src="/suite/js/gb-shared_b.js"></script>
-<!-- #4711: bounded botooxml Worker bridge; feature-detected, inert without a configured wasm URL. -->
+<!-- #4711: bounded botooxml Worker bridge; enabled via the built WASM module. -->
+<script>window.GB_BOTOOXML_WASM_URL = "/suite/js/botooxml.wasm";</script>
 <script src="/suite/js/office-botooxml-wire.js"></script>
 <script src="/suite/js/office-botooxml-bridge-codec.js"></script>
 <script src="/suite/js/office-botooxml-bridge.js"></script>
