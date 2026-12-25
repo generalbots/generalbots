@@ -288,8 +288,14 @@ The remaining collaboration reads (`:id/collaborators`, `:id/presence`,
 elapsed_time?, is_paused, settings}`. `presenter/update` takes `{session_id?,
 presentation_id?, current_slide?, is_paused?, settings?}`; `presenter/end`
 takes the same identifiers. `GET presenter/notes?…` returns
-`{slide_index, notes?, next_slide_notes?, next_slide_thumbnail?}`. Sessions are
-keyed by deck id and survive slide changes.
+`{slide_index, notes?, next_slide_notes?, next_slide_thumbnail?}` and resolves
+the stable `slide_id` before the numeric index so a reorder never returns
+another slide's notes. `GET presenter/summary?presentation_id=…` returns the
+pre-show disclosure `{presentation_id, slides, builds, animations, transitions,
+media, timing, static_fallback}`: the presenter view combines it with the open
+model so unsupported transitions, builds, animations and media are listed
+instead of silently ignored, and preserved PowerPoint package timing/media is
+scanned as well. Sessions are keyed by deck id and survive slide changes.
 
 ## AI assistant
 

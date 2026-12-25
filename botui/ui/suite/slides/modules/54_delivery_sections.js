@@ -225,7 +225,8 @@
     },
     redraw: function (P) {
       if (!P.active || !P.current) return;
-      D.renderScene(P.audience, P.current, { info: P.current });
+      if (D.presenterAudience) D.presenterAudience.render(P, P.current);
+      else D.renderScene(P.audience, P.current, { info: P.current });
       if (P.previewCurrent) D.renderScene(P.previewCurrent, P.current, { info: P.current });
       var next = D.presenterSupport ? D.presenterSupport.nextInfo(P.current) : null;
       if (P.previewNext && next) D.renderScene(P.previewNext, next, { info: next });

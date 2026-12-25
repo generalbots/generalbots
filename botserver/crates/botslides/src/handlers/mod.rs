@@ -8,6 +8,7 @@ pub mod media;
 pub mod presentations;
 pub mod shared_link;
 pub mod presenter;
+pub mod presenter_summary;
 pub mod slides;
 
 use axum::http::StatusCode;
@@ -46,6 +47,7 @@ pub use presenter::{
     handle_end_presenter, handle_get_presenter_notes, handle_start_presenter,
     handle_update_presenter,
 };
+pub use presenter_summary::handle_get_presenter_summary;
 pub use slides::{
     handle_add_element, handle_add_slide, handle_apply_theme, handle_apply_transition_to_all,
     handle_delete_element, handle_delete_slide, handle_duplicate_slide, handle_remove_transition,

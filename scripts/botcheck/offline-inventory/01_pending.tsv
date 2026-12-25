@@ -69,3 +69,5 @@ botui/ui/suite/tests/issue_4717_project_gantt_geometry_offline.js	pending-review
 botui/ui/suite/tests/issue_4725_automations_standalone_boot_offline.js	pending-review	suite-offline	none	-	reviewed-rust-botcheck-only
 botui/ui/suite/tests/issue_4778_tax_standalone_boot_offline.js	pending-review	suite-offline	none	-	reviewed-rust-botcheck-only
 botui/ui/suite/tests/issue_4311_tasks_redistribution_offline.js	pending-review	suite-offline	none	-	reviewed-rust-botcheck-only
+botui/ui/suite/tests/issue_4202_presenter_nav_offline.js	pending-review	suite-office	none	-	reviewed-rust-botcheck-only
+botui/ui/suite/tests/issue_4202_presenter_audience_summary_offline.js	pending-review	suite-office	none	-	reviewed-rust-botcheck-only
