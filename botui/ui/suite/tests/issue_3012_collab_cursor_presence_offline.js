@@ -9,9 +9,62 @@ function timers() {
   return {
     setTimeout: function (fn, ms) { queue.push({ fn: fn, ms: ms }); return queue.length; },
     clearTimeout: function (id) { if (queue[id - 1]) queue[id - 1].cancelled = true; },
+    setInterval: function (fn, ms) { queue.push({ fn: fn, ms: ms }); return queue.length; },
+    clearInterval: function (id) { if (queue[id - 1]) queue[id - 1].cancelled = true; },
     flush: function () {
       var list = queue.splice(0);
       list.forEach(function (item) { if (!item.cancelled) item.fn(); });
+    }
+  };
+}
+
+function fakeClock() {
+  var now = 1700000000000;
+  var nextId = 1;
+  var tasks = new Map();
+  function schedule(fn, ms, repeat) {
+    var id = nextId++;
+    var delay = Math.max(0, Number(ms) || 0);
+    tasks.set(id, { id: id, fn: fn, at: now + delay, every: repeat ? Math.max(1, delay) : 0 });
+    return id;
+  }
+  function FakeDate() { return new Date(now); }
+  FakeDate.now = function () { return now; };
+  FakeDate.parse = Date.parse;
+  FakeDate.UTC = Date.UTC;
+  return {
+    Date: FakeDate,
+    setTimeout: function (fn, ms) { return schedule(fn, ms, false); },
+    clearTimeout: function (id) { tasks.delete(id); },
+    setInterval: function (fn, ms) { return schedule(fn, ms, true); },
+    clearInterval: function (id) { tasks.delete(id); },
+    now: function () { return now; },
+    pending: function () { return tasks.size; },
+    intervalCount: function () {
+      var count = 0;
+      tasks.forEach(function (task) { if (task.every) count += 1; });
+      return count;
+    },
+    advance: function (ms) {
+      var target = now + ms;
+      var guard = 0;
+      while (guard++ < 20000) {
+        var due = null;
+        tasks.forEach(function (task) {
+          if (task.at > target) return;
+          if (!due || task.at < due.at || (task.at === due.at && task.id < due.id)) due = task;
+        });
+        if (!due) break;
+        now = due.at;
+        if (due.every) {
+          due.at = now + due.every;
+          due.fn();
+        } else {
+          tasks.delete(due.id);
+          due.fn();
+        }
+      }
+      now = target;
     }
   };
 }
@@ -35,9 +88,10 @@ function newWin(doc, opts) {
     removeItem: function (k) { delete this._v[k]; }
   };
   var win = {
-    document: doc, location: { protocol: "http:", host: "suite.test" },
+    document: doc, location: { protocol: "http:", host: "suite.test" }, Date: opts.Date || Date,
     localStorage: storage, sessionStorage: storage,
     setTimeout: clock.setTimeout, clearTimeout: clock.clearTimeout,
+    setInterval: clock.setInterval, clearInterval: clock.clearInterval,
     addEventListener: function () {}, innerHeight: 800, innerWidth: 1200,
     gbT: opts.gbT || gbT, _clock: clock
   };
@@ -47,8 +101,9 @@ function newWin(doc, opts) {
 
 function load(win, doc, rel, extras) {
   var names = ["window", "document", "localStorage", "sessionStorage", "setTimeout", "clearTimeout",
-    "requestAnimationFrame", "NodeFilter", "WebSocket"].concat((extras || {}).names || []);
+    "setInterval", "clearInterval", "Date", "requestAnimationFrame", "NodeFilter", "WebSocket"].concat((extras || {}).names || []);
   var values = [win, doc, win.localStorage, win.sessionStorage, win.setTimeout, win.clearTimeout,
+    win.setInterval, win.clearInterval, win.Date,
     function (fn) { fn(); }, { SHOW_TEXT: 4 }, win.WebSocket].concat((extras || {}).values || []);
   return new Function(names.join(","), h.src(rel) + "\nreturn typeof initCollab === 'function' ? { initCollab: initCollab } : null;")
     .apply(null, values);
@@ -331,6 +386,149 @@ test("sheet shell ships follow controls and shared accessibility scripts", funct
   assert(html.indexOf('/suite/js/collab-a11y.js') !== -1, "sheet loads the live-region helper");
   var collab = h.src("js/collab.js");
   assert(collab.replace(/\n$/, "").split("\n").length <= 449, "collab.js stays under the 450-line hard limit");
+});
+
+function socketEmit(socket, type, event) {
+  (socket.listeners[type] || []).forEach(function (handler) { handler(event || {}); });
+}
+
+function reconnectFixture() {
+  var doc = h.makeDocument();
+  var clock = fakeClock();
+  var sockets = [];
+  var win = newWin(doc, { timers: clock, Date: clock.Date });
+  win.WebSocket = function (url) {
+    var self = this;
+    this.url = url;
+    this.readyState = 0;
+    this.sent = [];
+    this.listeners = {};
+    this.closeCalls = [];
+    this.stuckClosing = false;
+    this.addEventListener = function (type, handler) {
+      (self.listeners[type] = self.listeners[type] || []).push(handler);
+    };
+    this.send = function (data) { self.sent.push(JSON.parse(data)); };
+    this.close = function (code, reason) {
+      self.closeCalls.push([code, reason]);
+      if (self.readyState === 3) return;
+      if (self.stuckClosing) { self.readyState = 2; return; }
+      self.readyState = 3;
+      socketEmit(self, "close", { code: code || 1000, reason: reason || "" });
+    };
+    sockets.push(this);
+  };
+  load(win, doc, "js/collab-socket.js");
+  load(win, doc, "js/collab.js");
+  return { doc: doc, clock: clock, sockets: sockets, win: win };
+}
+
+function openReconnectSocket(fixture, index) {
+  var socket = fixture.sockets[index];
+  socket.readyState = 1;
+  socketEmit(socket, "open", {});
+  return socket;
+}
+
+function sendJoin(fixture, socket, userId, name) {
+  socketEmit(socket, "message", {
+    data: JSON.stringify({ msg_type: "join", user_id: userId, user_name: name, user_color: "#111111" })
+  });
+}
+
+test("#3055 dropped socket close resets state and reconnects with presence resync", function () {
+  var f = reconnectFixture();
+  var gb = f.win.GBCollab;
+  var presenceSeen = [];
+  var disconnects = 0;
+  gb.connect({
+    app: "slides", docId: "deck-1", url: "ws://suite.test/ws/slides/deck-1",
+    onPresence: function (users) { presenceSeen.push(users.map(function (u) { return u.user_id; })); },
+    onDisconnect: function () { disconnects += 1; }
+  });
+  var ws0 = openReconnectSocket(f, 0);
+  assert(ws0.sent[0].msg_type === "hello", "initial socket announces hello");
+  sendJoin(f, ws0, "u2", "Bob");
+  socketEmit(ws0, "message", { data: JSON.stringify({ msg_type: "resync", content: JSON.stringify({ reason: "lagged", skipped: 3 }) }) });
+  assert(gb.getKnownUsers().length === 1 && gb.getResyncState().skipped === 3, "peer and resync arrive before the drop");
+  ws0.close(1000, "uat-reconnect");
+  assert(!gb.isConnected() && gb.ws === null, "close event clears connected and stale socket state");
+  assert(gb.reconnectAttempts === 1, "close schedules reconnect backoff");
+  assert(gb.getKnownUsers().length === 0 && gb.getResyncState() === null && disconnects === 1,
+    "close clears stale presence/resync and notifies disconnect once");
+  assert(JSON.stringify(presenceSeen[presenceSeen.length - 1]) === "[]", "disconnect publishes an empty presence roster");
+  f.clock.advance(1999);
+  assert(f.sockets.length === 1, "reconnect waits for the backoff interval");
+  f.clock.advance(1);
+  assert(f.sockets.length === 2, "backoff opens a fresh socket");
+  var ws1 = openReconnectSocket(f, 1);
+  assert(gb.isConnected() && ws1.sent[0].msg_type === "hello", "reconnected socket is live and rejoins");
+  assert(gb.reconnectAttempts === 0, "successful open resets reconnect attempts");
+  sendJoin(f, ws0, "u3", "Stale");
+  socketEmit(ws0, "message", { data: JSON.stringify({ msg_type: "resync", content: JSON.stringify({ reason: "lagged", skipped: 99 }) }) });
+  assert(gb.getKnownUsers().length === 0 && gb.getResyncState() === null,
+    "presence and resync frames from the superseded socket are rejected");
+  sendJoin(f, ws1, "u2", "Bob");
+  assert(gb.getKnownUsers().length === 1 && gb.getKnownUsers()[0].user_id === "u2", "join roster on the new socket restores presence");
+  sendJoin(f, ws1, "u2", "Bob");
+  assert(gb.getKnownUsers().length === 1, "duplicate roster joins stay deduped");
+  socketEmit(ws1, "message", { data: JSON.stringify({ msg_type: "resync", content: JSON.stringify({ reason: "lagged", skipped: 5 }) }) });
+  assert(gb.getResyncState().skipped === 5, "fresh resync on the reconnected socket is accepted");
+});
+
+test("#3055 CLOSING socket is force-recycled and reconnects without duplicate timers", function () {
+  var f = reconnectFixture();
+  var gb = f.win.GBCollab;
+  gb.connect({ app: "slides", docId: "deck-1", url: "ws://suite.test/ws/slides/deck-1" });
+  var ws0 = openReconnectSocket(f, 0);
+  sendJoin(f, ws0, "u2", "Bob");
+  assert(f.clock.intervalCount() === 2, "open connection owns one watchdog and one heartbeat timer");
+  ws0.stuckClosing = true;
+  ws0.close(1000, "uat-reconnect");
+  assert(ws0.readyState === 2 && !gb.isConnected(), "manual close in CLOSING reports disconnected immediately");
+  f.clock.advance(1000);
+  assert(gb.ws === null && !gb.connected && gb.reconnectAttempts === 1,
+    "watchdog recycles a stuck CLOSING socket into reconnect backoff");
+  assert(gb.getKnownUsers().length === 0, "forced recycle clears stale peer presence");
+  assert(f.clock.intervalCount() === 0, "recycled socket timers are stopped");
+  socketEmit(ws0, "close", { code: 1000, reason: "late-close" });
+  assert(gb.reconnectAttempts === 1, "late close event does not duplicate reconnect scheduling");
+  f.clock.advance(2000);
+  assert(f.sockets.length === 2, "CLOSING recycle creates a new socket after backoff");
+  var ws1 = openReconnectSocket(f, 1);
+  sendJoin(f, ws1, "u2", "Bob");
+  assert(gb.isConnected() && gb.getKnownUsers().length === 1, "reconnect restores presence after CLOSING recycle");
+  assert(f.clock.intervalCount() === 2, "reconnected socket keeps exactly two timers");
+  f.clock.advance(1000);
+  assert(f.sockets.length === 2, "watchdog does not recycle the fresh open socket");
+  gb.disconnect();
+  assert(f.clock.intervalCount() === 0 && f.clock.pending() === 0, "disconnect clears all timers without leaks");
+});
+
+test("#3055 missed heartbeat pong recycles the socket and restores presence", function () {
+  var f = reconnectFixture();
+  var gb = f.win.GBCollab;
+  gb.connect({ app: "slides", docId: "deck-1", url: "ws://suite.test/ws/slides/deck-1" });
+  var ws0 = openReconnectSocket(f, 0);
+  sendJoin(f, ws0, "u2", "Bob");
+  f.clock.advance(25000);
+  assert(ws0.sent.filter(function (m) { return m.msg_type === "ping"; }).length === 1, "heartbeat sends a ping");
+  socketEmit(ws0, "message", { data: JSON.stringify({ msg_type: "pong" }) });
+  assert(gb.isConnected() && gb.getKnownUsers().length === 1, "pong keeps the connection alive");
+  f.clock.advance(25000);
+  assert(ws0.sent.filter(function (m) { return m.msg_type === "ping"; }).length === 2, "next heartbeat ping is sent");
+  f.clock.advance(10000);
+  assert(gb.ws === null && !gb.connected && gb.reconnectAttempts === 1,
+    "missed pong recycles the socket into reconnect backoff");
+  assert(gb.getKnownUsers().length === 0, "missed pong clears stale presence");
+  f.clock.advance(2000);
+  assert(f.sockets.length === 2, "missed pong reconnect opens a fresh socket");
+  var ws1 = openReconnectSocket(f, 1);
+  sendJoin(f, ws1, "u2", "Bob");
+  assert(gb.isConnected() && gb.getKnownUsers().length === 1, "presence resync restores the peer after pong timeout");
+  sendJoin(f, ws0, "u3", "Stale");
+  assert(gb.getKnownUsers().length === 1 && gb.getKnownUsers()[0].user_id === "u2",
+    "stale presence from the superseded socket is ignored after pong reconnect");
 });
 
 h.finish();
