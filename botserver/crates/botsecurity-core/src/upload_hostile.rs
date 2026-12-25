@@ -78,6 +78,11 @@ pub struct HostileFilePolicy {
     /// same bounded rules instead of being rejected as a nested archive.
     /// Defaults to false; only the PresentationImport upload class enables it.
     pub allow_ppt_embedded_workbooks: bool,
+    /// #4245 — Spreadsheet imports may carry inert OOXML workbook parts under
+    /// `xl/embeddings/` (chart data). They are validated recursively with the
+    /// same bounded rules instead of being rejected as a nested archive.
+    /// Defaults to false; only the SpreadsheetImport upload class enables it.
+    pub allow_sheet_embedded_workbooks: bool,
 }
 
 impl Default for HostileFilePolicy {
@@ -89,6 +94,7 @@ impl Default for HostileFilePolicy {
             max_compression_ratio: DEFAULT_MAX_COMPRESSION_RATIO,
             require_malware_scanner: true,
             allow_ppt_embedded_workbooks: false,
+            allow_sheet_embedded_workbooks: false,
         }
     }
 }
@@ -313,7 +319,7 @@ fn inspect_hostile_upload_with_scanner_ref(
         let name = entry_alias(&raw_name);
         if is_container_part(&name) {
             if starts_with_zip_magic(&mut entry) {
-                if policy.allow_ppt_embedded_workbooks && is_ppt_embedded_workbook_part(&name) {
+                if allows_embedded_workbook(policy, &name) {
                     let limit = policy
                         .max_uncompressed_bytes
                         .min(MAX_EMBEDDED_WORKBOOK_BYTES);
@@ -337,6 +343,7 @@ fn inspect_hostile_upload_with_scanner_ref(
                     }
                     let mut inner_policy = *policy;
                     inner_policy.allow_ppt_embedded_workbooks = false;
+                    inner_policy.allow_sheet_embedded_workbooks = false;
                     inspect_hostile_upload_with_scanner_ref(
                         &embedded,
                         &name,
@@ -347,7 +354,7 @@ fn inspect_hostile_upload_with_scanner_ref(
                 }
                 return Err(UploadError::ArchiveNested { part: name });
             }
-            if policy.allow_ppt_embedded_workbooks && is_ppt_embedded_workbook_part(&name) {
+            if allows_embedded_workbook(policy, &name) {
                 return Err(UploadError::ArchiveUnsafe {
                     reason: "invalid embedded workbook",
                 });
@@ -414,6 +421,16 @@ fn is_container_part(name: &str) -> bool {
 fn is_ppt_embedded_workbook_part(name: &str) -> bool {
     let path = name.trim_start_matches("./").to_ascii_lowercase();
     path.starts_with("ppt/embeddings/") && path.ends_with(".xlsx")
+}
+
+fn is_sheet_embedded_workbook_part(name: &str) -> bool {
+    let path = name.trim_start_matches("./").to_ascii_lowercase();
+    path.starts_with("xl/embeddings/") && path.ends_with(".xlsx")
+}
+
+fn allows_embedded_workbook(policy: &HostileFilePolicy, name: &str) -> bool {
+    (policy.allow_ppt_embedded_workbooks && is_ppt_embedded_workbook_part(name))
+        || (policy.allow_sheet_embedded_workbooks && is_sheet_embedded_workbook_part(name))
 }
 
 fn starts_with_zip_magic(entry: &mut zip::read::ZipFile<'_, impl std::io::Read>) -> bool {

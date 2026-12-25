@@ -434,3 +434,53 @@ fn validate_upload_enforces_the_hostile_policy_for_zip_containers() {
 
     assert!(matches!(error, UploadError::ArchiveMacro { .. }));
 }
+
+#[test]
+fn a_sheet_embedded_workbook_is_accepted_only_with_the_sheet_policy() {
+    let inner = zip_with(&[
+        ("[Content_Types].xml", b"<Types/>".to_vec()),
+        ("xl/workbook.xml", b"<workbook/>".to_vec()),
+    ]);
+    let outer = zip_with(&[
+        ("[Content_Types].xml", b"<Types/>".to_vec()),
+        ("xl/workbook.xml", b"<workbook/>".to_vec()),
+        (
+            "xl/embeddings/Microsoft_Excel_Worksheet1.xlsx",
+            inner.clone(),
+        ),
+    ]);
+
+    let default_error = inspect_hostile_upload_with(&outer, "chart.xlsx", &policy_allowing_unscanned())
+        .expect_err("default policy must still refuse a nested workbook");
+    assert!(matches!(default_error, UploadError::ArchiveNested { .. }));
+
+    let policy = HostileFilePolicy {
+        allow_sheet_embedded_workbooks: true,
+        ..policy_allowing_unscanned()
+    };
+    inspect_hostile_upload_with(&outer, "chart.xlsx", &policy)
+        .expect("spreadsheet imports may carry a validated embedded workbook");
+}
+
+#[test]
+fn a_malicious_sheet_embedded_workbook_is_still_refused_by_the_inner_gate() {
+    let inner = zip_with(&[
+        ("xl/workbook.xml", b"<workbook/>".to_vec()),
+        ("xl/vbaProject.bin", vec![0x01, 0x02]),
+    ]);
+    let outer = zip_with(&[
+        ("xl/workbook.xml", b"<workbook/>".to_vec()),
+        (
+            "xl/embeddings/Microsoft_Excel_Worksheet1.xlsx",
+            inner,
+        ),
+    ]);
+    let policy = HostileFilePolicy {
+        allow_sheet_embedded_workbooks: true,
+        ..policy_allowing_unscanned()
+    };
+
+    let error = inspect_hostile_upload_with(&outer, "chart.xlsx", &policy)
+        .expect_err("the embedded workbook must pass the recursive hostile gate");
+    assert!(matches!(error, UploadError::ArchiveMacro { .. }));
+}

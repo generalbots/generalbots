@@ -423,6 +423,9 @@ pub fn validate_upload_with_policy(
             if class == UploadClass::PresentationImport {
                 hostile_policy.allow_ppt_embedded_workbooks = true;
             }
+            if class == UploadClass::SpreadsheetImport {
+                hostile_policy.allow_sheet_embedded_workbooks = true;
+            }
             let report = crate::upload_hostile::inspect_hostile_upload_with(
                 data,
                 &filename,
