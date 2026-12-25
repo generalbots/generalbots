@@ -154,7 +154,8 @@
       "white-space:nowrap;pointer-events:none;box-shadow:0 1px 2px color-mix(in srgb, var(--id-ink) 40%, transparent);";
     box.appendChild(tag);
     host.appendChild(box);
-    selections.set(userId, { el: box, startRow: startRow, startCol: startCol });
+    const wsIndex = typeof sel.worksheet_index === "number" ? sel.worksheet_index : null;
+    selections.set(userId, { el: box, startRow: startRow, startCol: startCol, endRow: endRow, endCol: endCol, worksheetIndex: wsIndex });
   }
 
   function showTyping(userId, name, color, row, col) {
@@ -196,6 +197,13 @@
     return null;
   }
 
+  function cursorAtSelectionEnd(sel, cell, msg) {
+    if (!sel) return false;
+    if (typeof sel.worksheetIndex === "number" && typeof msg.worksheet_index === "number" &&
+        sel.worksheetIndex !== msg.worksheet_index) return false;
+    return cell.row === sel.endRow && cell.col === sel.endCol;
+  }
+
   window.SheetPresence = {
     cursor: function (msg) {
       if (!msg) return;
@@ -204,8 +212,10 @@
       const cell = resolveCell(msg);
       if (!cell) {
         removeCursor(msg.user_id);
+        removeSelection(msg.user_id);
         return;
       }
+      if (cursorAtSelectionEnd(selections.get(msg.user_id), cell, msg)) return;
       const name = msg.user_name || msg.user_id || "User";
       const color = msg.user_color || "var(--id-accent)";
       removeSelection(msg.user_id);

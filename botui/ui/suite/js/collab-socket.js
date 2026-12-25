@@ -111,6 +111,9 @@
     return {
       push: function (message) {
         if (!message || !message.msg_type) return false;
+        // Refresh insertion order so a newer frame of a coalesced kind is
+        // flushed after older frames of other kinds (selection vs cursor).
+        pending.delete(message.msg_type);
         pending.set(message.msg_type, message);
         if (!timer) timer = setTimeout(flush, delayMs);
         return true;

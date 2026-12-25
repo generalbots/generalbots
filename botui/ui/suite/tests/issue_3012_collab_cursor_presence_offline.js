@@ -156,6 +156,21 @@ test("collab.js coalesces cursor and selection bursts and preserves edits", func
   assert(win.GBCollabRender !== undefined, "shared renderer stays available");
 });
 
+test("ephemeral queue flushes a newer cursor after an older selection", function () {
+  var doc = h.makeDocument();
+  var win = newWin(doc);
+  load(win, doc, "js/collab-socket.js");
+  var sent = [];
+  var queue = win.GBCollabSocket.createEphemeralQueue(33, function (message) { sent.push(message); });
+  queue.push({ msg_type: "cursor", row: 1, col: 1 });
+  queue.push({ msg_type: "selection", value: "old-range" });
+  queue.push({ msg_type: "cursor", row: 3, col: 3 });
+  queue.flush();
+  assert(sent.length === 2 && sent[0].msg_type === "selection" && sent[0].value === "old-range" &&
+    sent[1].msg_type === "cursor" && sent[1].row === 3 && sent[1].col === 3,
+    "coalesced frames preserve the latest cursor/selection ordering");
+});
+
 test("presence avatars and follow panel expose keyboard/accessible state", function () {
   var doc = h.makeDocument();
   var win = newWin(doc);
@@ -340,6 +355,99 @@ test("sheet presence renders cursors/selection, localizes typing and supports fo
   listeners["gb-sheet-selection"][0]({ detail: { startRow: 3, startCol: 3, endRow: 3, endCol: 3 } });
   assert(sent.length === 1 && sent[0].type === "cursor" && sent[0].payload.row === 3, "single cell selection stays a cursor frame");
   p.clearAll();
+});
+
+test("sheet remote range selection survives drag-end cursor and clears on move, blur and leave", function () {
+  var doc = h.makeDocument();
+  var win = newWin(doc);
+  win.GBCollab = { isConnected: function () { return true; }, send: function () {} };
+  win.GBCollabAudience = { current: function () { return {}; }, visibleUsers: function (p, u) { return u || []; },
+    cursorAllowed: function () { return true; }, selectionAllowed: function () { return true; }, typingAllowed: function () { return true; }, followAllowed: function () { return true; } };
+  var layerHost = doc.createElement("div");
+  layerHost.querySelector = function () { return { style: { height: "24px" } }; };
+  win.SheetVirtualGrid = {
+    bodyInner: layerHost, totalCols: 30, totalRows: 100,
+    colXOf: function (c) { return 48 + c * 96; }, colWidthOf: function () { return 96; },
+    ensureVisible: function () {}
+  };
+  win.SheetDefaults = { getActiveSheetInstance: function () { return { worksheetIndex: 0 }; } };
+  load(win, doc, "sheet/js/modules-sheet-advanced/21_presence.js");
+  var p = win.SheetPresence;
+  var range = { user_id: "u2", user_name: "Bob", user_color: "#4ECDC4", worksheet_index: 0,
+    value: JSON.stringify({ start_row: 1, start_col: 1, end_row: 2, end_col: 2, worksheet_index: 0 }) };
+  function count(className) {
+    return layerHost.children[0].children.filter(function (n) { return n.className.indexOf(className) >= 0; }).length;
+  }
+  p.cursor({ user_id: "u2", user_name: "Bob", user_color: "#4ECDC4", row: 1, col: 1, worksheet_index: 0 });
+  p.selection(range);
+  assert(count("ss-remote-selection") === 1 && count("ss-remote-cursor") === 0, "range selection replaces the cell cursor");
+  p.cursor({ user_id: "u2", user_name: "Bob", user_color: "#4ECDC4", row: 2, col: 2, worksheet_index: 0 });
+  assert(count("ss-remote-selection") === 1 && count("ss-remote-cursor") === 0,
+    "trailing drag-end cursor at the range end keeps the selection highlight");
+  p.cursor({ user_id: "u2", user_name: "Bob", user_color: "#4ECDC4", row: 4, col: 4, worksheet_index: 0 });
+  assert(count("ss-remote-selection") === 0 && count("ss-remote-cursor") === 1,
+    "a cursor outside the range clears the old selection");
+  p.selection(range);
+  p.cursor({ user_id: "u2", user_name: "Bob", user_color: "#4ECDC4", worksheet_index: 0 });
+  assert(count("ss-remote-selection") === 0 && count("ss-remote-cursor") === 0,
+    "blur cursor frame clears both cursor and selection");
+  p.selection(range);
+  p.sync([]);
+  assert(layerHost.children[0].children.length === 0, "peer leave still clears the selection highlight");
+});
+
+function gridEditingFixture() {
+  var doc = h.makeDocument();
+  doc.querySelector = function () { return null; };
+  var win = newWin(doc);
+  var sends = [];
+  win.GBCollab = { isConnected: function () { return true; },
+    send: function (type, payload) { sends.push({ type: type, payload: payload }); },
+    sendCursor: function () {}, sendTypingStop: function () {} };
+  var bodyInner = doc.createElement("div");
+  bodyInner.querySelector = function () { return null; };
+  var grid = { bodyInner: bodyInner, cells: new Map(), selectedRow: null, selectedCol: null,
+    instance: { worksheetIndex: 0 }, totalRows: 100, totalCols: 30,
+    ensureVisible: function () {}, requestRange: function () {},
+    colXOf: function (c) { return 48 + c * 96; }, colWidthOf: function () { return 96; } };
+  win.SheetDefaults = { COL_WIDTH: 96, HEADER_WIDTH: 48, WORKSHEET_INDEX: 0, GridProto: {},
+    colName: function (c) { return String.fromCharCode(65 + c); },
+    rTop: function (r) { return r * 24; }, rH: function () { return 24; },
+    parseCellRef: function () { return { row: 0, col: 0 }; },
+    virtualGrid: grid, getActiveSheetInstance: function () { return grid.instance; } };
+  win.SheetVirtualGrid = grid;
+  load(win, doc, "sheet/js/constants/04_grid_editing.js", { names: ["Map"], values: [Map] });
+  return { doc: doc, win: win, grid: grid, sends: sends };
+}
+
+test("sheet range endpoints suppress the trailing collab cursor frame", function () {
+  var f = gridEditingFixture();
+  f.grid.selectCell(2, 2);
+  assert(f.sends.length === 1 && f.sends[0].type === "cursor" && f.sends[0].payload.row === 2,
+    "plain selectCell still broadcasts the cursor");
+  f.sends.length = 0;
+  f.grid.selectCell(2, 2, false, true);
+  assert(f.sends.length === 0, "range drag-end selectCell can skip the redundant cursor frame");
+
+  var doc = h.makeDocument();
+  doc.querySelector = function () { return null; };
+  var win = newWin(doc);
+  var EventCtor = function (name, init) { this.type = name; this.detail = init && init.detail; };
+  win.SheetCore = { setTabBar: function () {}, renderTabBar: function () {} };
+  win.SheetVirtualGrid = { bodyInner: doc.createElement("div"), totalRows: 100, totalCols: 30, cells: new Map(),
+    selectCell: function (row, col, preventScroll, suppressCursor) {
+      this.calls = this.calls || [];
+      this.calls.push({ row: row, col: col, suppress: suppressCursor });
+    } };
+  win.SheetVirtualGrid.bodyInner.addEventListener = function () {};
+  win.SheetVirtualGrid.bodyInner.appendChild = function () {};
+  load(win, doc, "sheet/js/modules-sheet-advanced/01_core_a.js", { names: ["CustomEvent", "Map"], values: [EventCtor, Map] });
+  win.__SheetCore01.setGrid(win.SheetVirtualGrid);
+  load(win, doc, "sheet/js/modules-sheet-advanced/01_core_b.js", { names: ["CustomEvent", "Map"], values: [EventCtor, Map] });
+  win.SheetAdvanced.setRange(1, 1, 2, 2);
+  var calls = win.SheetVirtualGrid.calls || [];
+  assert(calls.length === 1 && calls[0].row === 2 && calls[0].col === 2 && calls[0].suppress === true,
+    "SheetAdvanced.setRange selects the end cell without sending a trailing cursor");
 });
 
 test("slides presence highlights every selected element and clears on sync", function () {

@@ -300,7 +300,7 @@
     document.removeEventListener("mouseup", onDragEnd, true);
     document.removeEventListener("pointermove", onDrag, true);
     document.removeEventListener("pointerup", onDragEnd, true);
-    if (grid && sel) grid.selectCell(sel.endRow, sel.endCol);
+    if (grid && sel) grid.selectCell(sel.endRow, sel.endCol, false, true);
   }
 
   function onFillStart(e) {
