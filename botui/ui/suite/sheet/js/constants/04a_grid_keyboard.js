@@ -85,11 +85,13 @@
   }
 
   function selectRange(g, r1, c1, r2, c2, anchor) {
+    var announced = false;
     if (window.SheetAdvanced && window.SheetAdvanced.setRange) {
       window.SheetAdvanced.setRange(r1, c1, r2, c2);
+      announced = true;
     }
     g.rangeAnchor = anchor;
-    g.selectCell(clampRow(g, r2), clampCol(g, c2));
+    g.selectCell(clampRow(g, r2), clampCol(g, c2), false, announced);
     g.rangeAnchor = anchor;
   }
 
@@ -279,9 +281,9 @@
 
   var originalSelectCell = VirtualGrid.selectCell;
   if (typeof originalSelectCell === "function") {
-    VirtualGrid.selectCell = function (row, col, preventScroll) {
+    VirtualGrid.selectCell = function (row, col, preventScroll, suppressCursor) {
       this.rangeAnchor = { row: row, col: col };
-      return originalSelectCell.call(this, row, col, preventScroll);
+      return originalSelectCell.call(this, row, col, preventScroll, suppressCursor);
     };
   }
 

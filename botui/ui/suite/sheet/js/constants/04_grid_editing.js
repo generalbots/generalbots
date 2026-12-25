@@ -72,7 +72,7 @@
     }
   };
 
-  VirtualGrid.selectCell = function (row, col, preventScroll) {
+  VirtualGrid.selectCell = function (row, col, preventScroll, suppressCursor) {
     if (D.setActiveSheetInstance && this.instance) D.setActiveSheetInstance(this.instance);
     this.selectedRow = row;
     this.selectedCol = col;
@@ -81,7 +81,7 @@
     if (!preventScroll) this.ensureVisible(row, col);
     var cellEl = this.bodyInner.querySelector('[data-row="' + row + '"][data-col="' + col + '"]');
     if (cellEl) cellEl.focus({preventScroll: true});
-    if (window.GBCollab && window.GBCollab.isConnected && window.GBCollab.isConnected()) {
+    if (!suppressCursor && window.GBCollab && window.GBCollab.isConnected && window.GBCollab.isConnected()) {
       var wsIndex = (this.instance && typeof this.instance.worksheetIndex === "number")
         ? this.instance.worksheetIndex : (D.WORKSHEET_INDEX || 0);
       window.GBCollab.send("cursor", { row: row, col: col, worksheet_index: wsIndex });
