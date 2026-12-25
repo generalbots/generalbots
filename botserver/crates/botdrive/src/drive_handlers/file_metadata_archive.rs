@@ -113,9 +113,9 @@ pub(super) fn parse_zip(data: &[u8]) -> ZipInfo {
         }
         info.entries.push(ZipEntryInfo {
             name,
-            pub(super) size: usize_,
-            pub(super) compressed_size: csize,
-            pub(super) modified: dos_time(time, date),
+            size: usize_,
+            compressed_size: csize,
+            modified: dos_time(time, date),
             encrypted,
             directory,
         });
