@@ -19,7 +19,6 @@ office-save-fidelity-preserved = 保真度：已保留 — 原始包保持不变
 office-save-fidelity-regenerated = 保真度：已重新生成 — 从编辑器模型重建
 office-save-fidelity-regenerated-theme = 保真度：已重新生成 — 重建并保留原始主题
 office-save-fidelity-in-place = 保真度：原文件 — 已修改打开的文件
-office-save-fidelity-html = 保真度：HTML 副本 — 无 Office 包
 office-save-fidelity-model-only = 保真度：仅编辑器模型
 office-save-fidelity-not-written = 保真度：未写入 Drive
 office-save-fidelity-unknown = 保真度：{fidelity}
@@ -40,7 +39,6 @@ office-save-cells-reemitted = 重新输出的单元格：{count}
 
 office-save-warning-degraded = 源文件的部分格式可能丢失。
 office-save-warning-not-written = 编辑器内容已保存，但 Drive 文件未更新。
-office-save-warning-html-only = 打开的 Office 文件未更新；仅更改了 General Bots 副本。
 office-save-warning-rich-text-flattened = 富文本已转换为纯文本。
 office-save-warning-formula-structure-lost = 公式的共享/数组结构已丢失。
 office-save-warning-worksheet-not-patched = 某个工作表部分未被修改；其单元格可能与编辑器不一致。

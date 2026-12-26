@@ -19,7 +19,6 @@ office-save-fidelity-preserved = Точность: сохранена — исх
 office-save-fidelity-regenerated = Точность: пересоздана — пакет собран заново из модели редактора
 office-save-fidelity-regenerated-theme = Точность: пересоздана — пакет собран заново, исходная тема сохранена
 office-save-fidelity-in-place = Точность: в самом файле — открытый файл был изменён
-office-save-fidelity-html = Точность: HTML-копия — без пакета Office
 office-save-fidelity-model-only = Точность: только модель редактора
 office-save-fidelity-not-written = Точность: не записано в Drive
 office-save-fidelity-unknown = Точность: {fidelity}
@@ -40,7 +39,6 @@ office-save-cells-reemitted = Ячеек записано заново: {count}
 
 office-save-warning-degraded = Часть исходного форматирования может быть потеряна.
 office-save-warning-not-written = Содержимое редактора сохранено, но файл в Drive не обновлён.
-office-save-warning-html-only = Открытый файл Office не обновлён; изменена только копия в General Bots.
 office-save-warning-rich-text-flattened = Форматированный текст был приведён к простому тексту.
 office-save-warning-formula-structure-lost = Общая/матричная структура формулы потеряна.
 office-save-warning-worksheet-not-patched = Часть листа не была изменена; её ячейки могут не совпадать с редактором.

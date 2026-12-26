@@ -242,9 +242,44 @@ function GBDocsExport(format, id, opts) {
             var fallbackTitle = (document.getElementById("docTitle") && document.getElementById("docTitle").value) ||
                 "document";
             var fallbackSlug = fallbackTitle.replace(/[^\w\-]+/g, "_").replace(/_+/g, "_").replace(/^_|_$/g, "") || "document";
-            if (window.GBToasts) GBToasts.show("Export", "This document has no stored copy yet, so the editor content was saved as HTML.", "info");
-            gbDocsSaveBlob(new Blob([html], { type: "text/html" }), fallbackSlug + ".html");
-            settle("fallback");
+            if (format === "docx") {
+                var docxBlob = typeof docsSaveCopyDocx === "function"
+                    ? docsSaveCopyDocx(fallbackTitle, html) : null;
+                if (!docxBlob) {
+                    if (window.GBToasts) {
+                        GBToasts.show(
+                            docsT("action-export", "Export"),
+                            docsT("docs-export-local-failed", "Could not build the export from the editor content."),
+                            "error",
+                        );
+                    }
+                    settle("error");
+                    return;
+                }
+                gbDocsSaveBlob(docxBlob, fallbackSlug + ".docx");
+                if (window.GBToasts) {
+                    GBToasts.show(
+                        docsT("action-export", "Export"),
+                        docsT("docs-export-local-docx", "This document has no stored copy yet, so a DOCX copy of the editor content was saved."),
+                        "info",
+                    );
+                }
+                settle("fallback");
+                return;
+            }
+            if (format === "html") {
+                gbDocsSaveBlob(new Blob([html], { type: "text/html;charset=utf-8" }), fallbackSlug + ".html");
+                settle("fallback");
+                return;
+            }
+            if (window.GBToasts) {
+                GBToasts.show(
+                    docsT("action-export", "Export"),
+                    docsT("docs-export-local-failed", "Could not build the export from the editor content."),
+                    "error",
+                );
+            }
+            settle("error");
         });
 }
 window.GBDocsExport = GBDocsExport;

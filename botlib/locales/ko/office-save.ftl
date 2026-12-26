@@ -19,7 +19,6 @@ office-save-fidelity-preserved = 충실도: 보존됨 — 원본 패키지를 �
 office-save-fidelity-regenerated = 충실도: 재생성됨 — 편집기 모델에서 다시 작성
 office-save-fidelity-regenerated-theme = 충실도: 재생성됨 — 다시 작성하되 원본 테마 유지
 office-save-fidelity-in-place = 충실도: 원본 파일 — 열린 파일을 수정함
-office-save-fidelity-html = 충실도: HTML 사본 — Office 패키지 없음
 office-save-fidelity-model-only = 충실도: 편집기 모델만
 office-save-fidelity-not-written = 충실도: Drive에 기록되지 않음
 office-save-fidelity-unknown = 충실도: {fidelity}
@@ -40,7 +39,6 @@ office-save-cells-reemitted = 다시 출력된 셀: {count}
 
 office-save-warning-degraded = 원본 서식 일부가 손실될 수 있습니다.
 office-save-warning-not-written = 편집기 내용은 저장되었지만 Drive 파일은 업데이트되지 않았습니다.
-office-save-warning-html-only = 열린 Office 파일은 업데이트되지 않았고 General Bots 사본만 변경되었습니다.
 office-save-warning-rich-text-flattened = 서식 있는 텍스트가 일반 텍스트로 변환되었습니다.
 office-save-warning-formula-structure-lost = 수식의 공유/배열 구조가 손실되었습니다.
 office-save-warning-worksheet-not-patched = 워크시트 일부가 수정되지 않았습니다. 해당 셀이 편집기와 다를 수 있습니다.

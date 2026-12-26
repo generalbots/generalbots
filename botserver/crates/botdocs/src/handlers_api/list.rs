@@ -60,7 +60,7 @@ pub async fn handle_list_documents(
                 created_at: doc.created_at,
                 updated_at: doc.updated_at,
                 word_count: crate::storage_core::count_words(&doc.content),
-                storage_type: "html".to_string(),
+                storage_type: "docx".to_string(),
                 shared: true,
                 owner_name,
                 shared_role: role

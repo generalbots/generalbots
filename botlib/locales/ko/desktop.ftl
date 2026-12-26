@@ -385,6 +385,8 @@ collab-presence-typing = 입력 중: { $names }
 share-email-placeholder = name@example.com
 
 docs-export-denied = 이 문서를 내보낼 권한이 없습니다.
+docs-export-local-docx = 이 문서에는 아직 저장된 사본이 없어 편집기 내용의 DOCX 사본을 저장했습니다.
+docs-export-local-failed = 편집기 내용에서 내보내기를 만들 수 없습니다.
 docs-save-denied = 이 문서를 편집할 권한이 없습니다.
 docs-save-denied-not-saved = 이 문서를 편집할 권한이 없습니다 — 변경 사항이 저장되지 않았습니다. 보관하려면 사본을 저장하세요.
 docs-save-failed = 저장 실패 — 변경 사항이 저장되지 않았습니다

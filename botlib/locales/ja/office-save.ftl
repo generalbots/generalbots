@@ -19,7 +19,6 @@ office-save-fidelity-preserved = 忠実度: 保持 — 元のパッケージを�
 office-save-fidelity-regenerated = 忠実度: 再生成 — エディターモデルから再構築
 office-save-fidelity-regenerated-theme = 忠実度: 再生成 — 再構築し、元のテーマを維持
 office-save-fidelity-in-place = 忠実度: 元のファイル — 開いたファイルを更新
-office-save-fidelity-html = 忠実度: HTML コピー — Office パッケージなし
 office-save-fidelity-model-only = 忠実度: エディターモデルのみ
 office-save-fidelity-not-written = 忠実度: Drive に書き込まれていません
 office-save-fidelity-unknown = 忠実度: {fidelity}
@@ -40,7 +39,6 @@ office-save-cells-reemitted = 再出力したセル: {count}
 
 office-save-warning-degraded = 元の書式の一部が失われる可能性があります。
 office-save-warning-not-written = エディターの内容は保存されましたが、Drive のファイルは更新されていません。
-office-save-warning-html-only = 開いた Office ファイルは更新されず、General Bots のコピーのみが変更されました。
 office-save-warning-rich-text-flattened = リッチテキストはプレーンテキストに変換されました。
 office-save-warning-formula-structure-lost = 数式の共有/配列構造が失われました。
 office-save-warning-worksheet-not-patched = ワークシートの一部が更新されていません。セルがエディターと一致しない可能性があります。

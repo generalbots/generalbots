@@ -26,6 +26,9 @@ const NOTICE = path.join(SUITE, "js", "office-save-notice.js");
 const DOCS_SAVE = path.join(SUITE, "docs", "modules", "02_save.js");
 const DOCS_CONFLICT = path.join(SUITE, "docs", "modules", "02a_save_conflict.js");
 const DOCS_OFFER = path.join(SUITE, "docs", "modules", "02d_save_rebuild_offer.js");
+const EXPORT_CSV = path.join(SUITE, "js", "modules-export", "01_csv_json_html_pdf.js");
+const EXPORT_XLSX = path.join(SUITE, "js", "modules-export", "02_xlsx.js");
+const EXPORT_DOCX = path.join(SUITE, "js", "modules-export", "04_docx_pptx_md.js");
 const DOCS_LAYOUT = path.join(SUITE, "docs", "modules", "04_ui_a_layout.js");
 const DOCS_MOBILE = path.join(SUITE, "docs", "docs-mobile.css");
 const PATCH_RS = path.join(
@@ -374,6 +377,7 @@ const saveSandbox = {
   setTimeout: setTimeout,
   clearTimeout: clearTimeout,
   Blob: Blob,
+  TextEncoder: TextEncoder,
   Map: Map,
   Promise: Promise,
   SAVE_ERR_COLOR: "#b91c1c",
@@ -387,6 +391,9 @@ const saveSandbox = {
 };
 saveSandbox.window.window = saveSandbox.window;
 vm.createContext(saveSandbox);
+[EXPORT_CSV, EXPORT_XLSX, EXPORT_DOCX].forEach(function (file) {
+  vm.runInContext(read(file), saveSandbox, { filename: path.basename(file) });
+});
 vm.runInContext(saveSource, saveSandbox, { filename: "02_save.js" });
 vm.runInContext(conflictSource, saveSandbox, { filename: "02a_save_conflict.js" });
 

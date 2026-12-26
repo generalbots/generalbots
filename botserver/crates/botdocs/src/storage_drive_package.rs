@@ -4,7 +4,6 @@
 //! here writes a document: it refreshes (or deliberately leaves alone) the
 //! `.docx` sibling that makes a faithful export possible.
 
-use crate::storage_cache_scope::get_for_owner;
 use crate::state::DocState;
 use crate::storage_docx_source::{DocxBytes, DocxFidelity, DocxPackage, DocxRegenerate, DocxSourceError};
 
@@ -83,9 +82,10 @@ pub async fn save_document_as_docx(
 
 /// #3264 — what the save did with the DOCX package beside the document.
 ///
-/// A document that never had a package returns `None`. A package that could not
-/// be patched returns [`DocxPackage::NotWritten`] (the package is untouched),
-/// never a silently rebuilt one.
+/// Every Docs save produces the durable `.docx` sibling by default, including
+/// a brand-new document with no prior package or source history. An existing
+/// package that could not be patched returns [`DocxPackage::NotWritten`] (the
+/// package is untouched), never a silently rebuilt one.
 pub(crate) async fn refresh_package(
     state: &DocState,
     user_identifier: &str,
@@ -95,21 +95,6 @@ pub(crate) async fn refresh_package(
     content: &str,
     regenerate: DocxRegenerate,
 ) -> Option<DocxPackage> {
-    let has_source_package = get_for_owner(user_identifier, doc_id).await.is_some()
-        || matches!(
-            state
-                .drive
-                .object_exists(&state.bucket_name, docx_path)
-                .await,
-            Ok(true)
-        )
-        || !matches!(
-            crate::storage_docx_source::has_source_history(state, user_identifier, doc_id).await,
-            Ok(false)
-        );
-    if !has_source_package {
-        return None;
-    }
     match save_document_as_docx(state, user_identifier, doc_id, title, content, regenerate).await {
         Ok(saved) if saved.fidelity == DocxFidelity::Preserved => {
             Some(DocxPackage::Preserved(saved.patch))

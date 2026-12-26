@@ -326,29 +326,24 @@ fn a_refused_package_refresh_is_reported_as_model_only_with_its_source() {
     assert!(message.contains(&package_key), "names the untouched package: {message}");
 }
 
-/// A package that was refreshed keeps the plain "Docs copy only" label; only a
-/// refusal may downgrade the fidelity.
+/// A refreshed package reports the in-place DOCX package, never HTML only.
 #[test]
-fn a_refreshed_package_keeps_the_html_fidelity() {
+fn a_refreshed_package_reports_docx_preserved_fidelity() {
     let report = DriveSaveReport {
         path: format!("users/alice/docs/{DOC}.html"),
         version: 2,
         previous_version: 1,
         size: 42,
         overwrote: true,
-        docx: Some(DocxPackage::Preserved(
-            crate::docx_patch::DocxPatchReport::default(),
-        )),
+        docx: Some(DocxPackage::Preserved(crate::docx_patch::DocxPatchReport::default())),
     };
-    let mut response = DocsSaveResponse {
-        id: DOC.to_string(),
-        success: true,
-        ..DocsSaveResponse::default()
-    };
+    let mut response = DocsSaveResponse { id: DOC.to_string(), success: true, ..DocsSaveResponse::default() };
     describe_namespace_target(&mut response, BOT, &report);
     apply_package_refusal(&mut response, BOT, &report);
-    assert_eq!(response.fidelity.as_deref(), Some("html"));
-    assert!(response.untouched_source.is_none());
+    assert_eq!(response.fidelity.as_deref(), Some("preserved"));
+    let target = response.target.as_ref().expect("target is named");
+    assert_eq!(target.path, format!("users/alice/docs/{DOC}.docx"));
+    assert!(target.in_place && response.untouched_source.is_none());
 }
 
 #[test]

@@ -49,15 +49,49 @@ impl SaveBackOutcome {
     }
 }
 
+/// Canonical `.docx` sibling of a Docs body path.
+fn docx_sibling_path(body_path: &str) -> String {
+    body_path
+        .strip_suffix(".html")
+        .map(|base| format!("{base}.docx"))
+        .unwrap_or_else(|| format!("{body_path}.docx"))
+}
+
 /// Fill the payload for a save that only reached the Docs copy.
+///
+/// Docs defaults to a real DOCX package: the response names that `.docx`
+/// object and its package fidelity instead of reporting an HTML-only copy.
 pub fn describe_namespace_target(
     response: &mut DocsSaveResponse,
     bucket: &str,
     report: &DriveSaveReport,
 ) {
+    let docx_path = docx_sibling_path(&report.path);
+    let (target_path, fidelity, message) = match report.docx.as_ref() {
+        Some(DocxPackage::Preserved(_)) => (
+            docx_path.clone(),
+            SaveFidelity::Preserved,
+            format!("Saved to {docx_path}"),
+        ),
+        Some(DocxPackage::Regenerated {
+            key,
+            source_key: None,
+            reason: None,
+            ..
+        }) => (
+            key.clone(),
+            SaveFidelity::Regenerated,
+            format!("Saved to {key}"),
+        ),
+        _ => (
+            report.path.clone(),
+            SaveFidelity::ModelOnly,
+            format!("Saved to {}", report.path),
+        ),
+    };
     response.target = Some(SaveTargetInfo {
         bucket: bucket.to_string(),
-        path: report.path.clone(),
+        path: target_path,
         in_place: true,
     });
     response.overwrote = report.overwrote;
@@ -65,8 +99,8 @@ pub fn describe_namespace_target(
     response.new_size = Some(report.size);
     response.previous_version = Some(report.previous_version.to_string());
     response.new_version = Some(report.version.to_string());
-    response.fidelity = Some(SaveFidelity::Html.as_str().to_string());
-    response.message = Some(format!("Saved to {}", report.path));
+    response.fidelity = Some(fidelity.as_str().to_string());
+    response.message = Some(message);
 }
 
 /// #3264 — the Docs copy was saved but the DOCX package beside it could not be
@@ -87,6 +121,11 @@ pub(crate) fn apply_package_refusal(
         source_key,
     }) = report.docx.as_ref()
     {
+        // A brand-new document now gets its default `.docx` package generated
+        // in place; that is the canonical save, not a lower-fidelity copy.
+        if source_key.is_none() && reason.is_none() {
+            return;
+        }
         response.target = Some(SaveTargetInfo {
             bucket: bucket.to_string(),
             path: key.clone(),

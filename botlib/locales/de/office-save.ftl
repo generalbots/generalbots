@@ -19,7 +19,6 @@ office-save-fidelity-preserved = Treue: erhalten — das Originalpaket blieb bes
 office-save-fidelity-regenerated = Treue: neu erzeugt — aus dem Editor-Modell neu aufgebaut
 office-save-fidelity-regenerated-theme = Treue: neu erzeugt — neu aufgebaut, Originaldesign beibehalten
 office-save-fidelity-in-place = Treue: in der Datei — die geöffnete Datei wurde geändert
-office-save-fidelity-html = Treue: HTML-Kopie — kein Office-Paket
 office-save-fidelity-model-only = Treue: nur das Editor-Modell
 office-save-fidelity-not-written = Treue: nicht in Drive geschrieben
 office-save-fidelity-unknown = Treue: {fidelity}
@@ -40,7 +39,6 @@ office-save-cells-reemitted = Neu ausgegebene Zellen: {count}
 
 office-save-warning-degraded = Einige Formatierungen der Quelle können verloren gehen.
 office-save-warning-not-written = Der Editor-Inhalt wurde gespeichert, aber die Drive-Datei nicht aktualisiert.
-office-save-warning-html-only = Die geöffnete Office-Datei wurde nicht aktualisiert; nur die General-Bots-Kopie wurde geändert.
 office-save-warning-rich-text-flattened = Rich Text wurde zu reinem Text reduziert.
 office-save-warning-formula-structure-lost = Die gemeinsame/Matrix-Struktur der Formel ging verloren.
 office-save-warning-worksheet-not-patched = Ein Arbeitsblattteil blieb unverändert; seine Zellen können vom Editor abweichen.

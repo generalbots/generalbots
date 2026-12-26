@@ -391,6 +391,8 @@ collab-presence-typing = digitando: { $names }
 share-email-placeholder = nome@exemplo.com
 
 docs-export-denied = Você não tem permissão para exportar este documento.
+docs-export-local-docx = Este documento ainda não tem cópia armazenada, então uma cópia DOCX do conteúdo do editor foi salva.
+docs-export-local-failed = Não foi possível gerar a exportação a partir do conteúdo do editor.
 docs-save-denied = Você não tem permissão para editar este documento.
 docs-save-denied-not-saved = Você não tem permissão para editar este documento — suas alterações não foram salvas. Salve uma cópia para mantê-las.
 docs-save-failed = Falha ao salvar — suas alterações não foram salvas

@@ -16,6 +16,9 @@ const FILES = {
   save: mod("02_save.js"),
   conflict: mod("02a_save_conflict.js"),
   offer: mod("02d_save_rebuild_offer.js"),
+  exportCsv: path.join(SUITE, "js", "modules-export", "01_csv_json_html_pdf.js"),
+  exportXlsx: path.join(SUITE, "js", "modules-export", "02_xlsx.js"),
+  exportDocs: path.join(SUITE, "js", "modules-export", "04_docx_pptx_md.js"),
 };
 
 function read(abs) { return fs.readFileSync(abs, "utf8"); }
@@ -125,7 +128,8 @@ function makeDocsPage(options) {
   const calls = [];
   const sandbox = {
     console: console, Promise: Promise, Date: Date, Math: Math, JSON: JSON,
-    Map: Map, Blob: Blob, localStorage: storage, navigator: { onLine: true },
+    Map: Map, Blob: Blob, TextEncoder: TextEncoder, localStorage: storage,
+    navigator: { onLine: true },
     setTimeout: function () { return 1; }, clearTimeout: function () {},
     addEventListener: function () {}, removeEventListener: function () {},
     docsT: translate, gbT: translate,
@@ -156,7 +160,8 @@ function makeDocsPage(options) {
     saveStatus: saveStatus, officeSaveStatus: host, docTitle: docTitle,
   });
   vm.createContext(sandbox);
-  const files = [FILES.draft, FILES.outcome, FILES.notice, FILES.offer];
+  const files = [FILES.draft, FILES.outcome, FILES.notice, FILES.offer,
+    FILES.exportCsv, FILES.exportXlsx, FILES.exportDocs];
   if (opts.guard) files.push(FILES.merge, FILES.guard);
   files.push(FILES.conflict, FILES.save);
   files.forEach(function (file) { load(sandbox, file); });

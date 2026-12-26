@@ -298,9 +298,9 @@ async fn save_document_with_extras(
         .await
         .map_err(|e| DocsSaveError::Failed(format!("Failed to save metadata: {e}")))?;
 
-    // #2042 — keep the .docx sibling in step with the HTML for documents that
-    // came from a DOCX. Without this a plain editor save never refreshed the
-    // package, so the next export rebuilt from HTML. The Drive copy is checked
+    // #2042 — keep the .docx sibling in step with the body. A brand-new
+    // document gets its default DOCX package generated here; an imported one
+    // is patched so its formatting stays intact. The Drive copy is checked
     // too, because after a restart the process cache is empty.
     let docx_path = format!("{base_path}/{doc_id}.docx");
     let docx = crate::storage_drive_package::refresh_package(

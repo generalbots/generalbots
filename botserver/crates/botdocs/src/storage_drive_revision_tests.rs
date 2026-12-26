@@ -15,7 +15,7 @@ use botlib::traits::{
 };
 
 use super::{
-    DocsSaveError, DocState, DocxRegenerate, DriveSaveReport, get_user_docs_path,
+    DocsSaveError, DocState, DocxPackage, DocxRegenerate, DriveSaveReport, get_user_docs_path,
     load_document_from_drive, save_document_with_extras,
 };
 
@@ -287,6 +287,49 @@ async fn a_restart_reloads_the_last_revision_from_storage() {
 
     let next = saved(save(&after_restart, Some(reloaded.version), "<p>third</p>").await);
     assert_eq!((next.previous_version, next.version), (2, 3));
+}
+
+#[tokio::test]
+async fn a_new_document_saves_a_docx_package_by_default() {
+    let drive = Arc::new(MemoryDrive::new());
+    let state = state(Arc::clone(&drive));
+    let report = saved(save(&state, None, "<p>Fresh document</p>").await);
+    let docx_path = format!("{}/{}.docx", get_user_docs_path(USER), DOC);
+    let fingerprint_path = format!("{}/{}.docx.source.json", get_user_docs_path(USER), DOC);
+
+    let package = drive
+        .read(BUCKET, &docx_path)
+        .expect("a new Docs save must persist a DOCX package by default");
+    assert!(package.starts_with(b"PK\x03\x04"), "the package is a real ZIP");
+    assert!(
+        drive.read(BUCKET, &fingerprint_path).is_some(),
+        "the package fingerprint is persisted beside it"
+    );
+    let html = crate::storage_docx::convert_docx_to_html(&package)
+        .expect("the default DOCX package reopens");
+    assert!(html.contains("Fresh document"), "{html}");
+    match report.docx.as_ref() {
+        Some(DocxPackage::Regenerated {
+            key,
+            source_key: None,
+            reason: None,
+            ..
+        }) => assert_eq!(key, &docx_path),
+        other => panic!("expected the default package creation, got {other:?}"),
+    }
+
+    let mut response = crate::types_core::DocsSaveResponse {
+        id: DOC.to_string(),
+        success: true,
+        ..Default::default()
+    };
+    crate::storage_save_back::describe_namespace_target(&mut response, BUCKET, &report);
+    crate::storage_save_back::apply_package_refusal(&mut response, BUCKET, &report);
+    assert_eq!(response.fidelity.as_deref(), Some("regenerated"));
+    let target = response.target.as_ref().expect("the DOCX target is named");
+    assert_eq!(target.path, docx_path);
+    assert!(target.in_place);
+    assert!(response.untouched_source.is_none());
 }
 
 #[tokio::test]

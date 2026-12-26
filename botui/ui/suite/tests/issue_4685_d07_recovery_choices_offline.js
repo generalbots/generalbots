@@ -77,9 +77,11 @@ function check(condition, label) {
   if (copyButton) copyButton.click();
   const copiedText = copies.length ? await copies[0].blob.text() : "";
   check(
-    copies.length === 1 && copies[0].name === "Report.html" &&
-      copiedText.indexOf(failedBody) !== -1,
-    "Save a copy writes the exact unsaved body, not a server export"
+    copies.length === 1 && copies[0].name === "Report.docx" &&
+      copies[0].blob.type === "application/vnd.openxmlformats-officedocument.wordprocessingml.document" &&
+      copiedText.slice(0, 2) === "PK" &&
+      copiedText.indexOf("failed edit must survive recovery") !== -1,
+    "Save a copy writes the exact unsaved body as a DOCX package, not HTML or a server export"
   );
   if (retryButton) retryButton.click();
   await recoveryPage.sandbox.flushDocSave("doc-1");
@@ -131,9 +133,10 @@ function check(condition, label) {
   const keptConflictText = keptConflictCopies.length
     ? await keptConflictCopies[0].blob.text() : "";
   check(
-    keptConflictCopies.length === 1 && keptConflictCopies[0].name === "Report.html" &&
-      keptConflictText.indexOf(keptConflictBody) !== -1,
-    "Save a copy exports the exact conflicted body"
+    keptConflictCopies.length === 1 && keptConflictCopies[0].name === "Report.docx" &&
+      keptConflictText.slice(0, 2) === "PK" &&
+      keptConflictText.indexOf("conflict body stays recoverable") !== -1,
+    "Save a copy exports the exact conflicted body as DOCX"
   );
 
   const keptLimitPage = h.makeDocsPage({

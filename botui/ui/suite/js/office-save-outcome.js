@@ -15,12 +15,11 @@
     regenerated: ["office-save-fidelity-regenerated", "Fidelity: regenerated — rebuilt from the editor model"],
     "regenerated+theme": ["office-save-fidelity-regenerated-theme", "Fidelity: regenerated — rebuilt, original theme kept"],
     in_place: ["office-save-fidelity-in-place", "Fidelity: in place — the opened file was patched"],
-    html: ["office-save-fidelity-html", "Fidelity: HTML copy — no Office package"],
     model_only: ["office-save-fidelity-model-only", "Fidelity: editor model only"],
     not_written: ["office-save-fidelity-not-written", "Fidelity: not written to Drive"]
   };
 
-  var SAFE_FIDELITY = { preserved: true, in_place: true, html: true, model_only: true };
+  var SAFE_FIDELITY = { preserved: true, in_place: true, model_only: true };
 
   var REASON_KEYS = {
     structural_change: ["office-save-reason-structural-change", "the slide structure changed"],
@@ -396,11 +395,10 @@
     if (outcome.untouched) return true;
     if (outcome.warningCount > 0) return true;
     if (!outcome.fidelity) return false;
-    if (outcome.fidelity === "html" && outcome.target && outcome.target.in_place === false) {
-      // Docs saved only its own copy and deliberately left the opened Office
-      // file untouched; the message explains why.
-      return true;
-    }
+    // A brand-new Docs document gets its default DOCX package generated from
+    // the editor model: regenerated without a refusal reason is the normal
+    // created package, not a degraded source rebuild.
+    if (outcome.fidelity === "regenerated" && !outcome.reason) return false;
     return SAFE_FIDELITY[outcome.fidelity] !== true;
   }
 

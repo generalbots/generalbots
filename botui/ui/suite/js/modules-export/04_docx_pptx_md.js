@@ -241,20 +241,15 @@
     return html;
   }
 
-  function exportDOCX(elem, opts) {
-    const text = elem.textContent || "";
-    const paragraphs = Array.from(elem.querySelectorAll("p, h1, h2, h3, h4, h5, h6, li, blockquote")).map(p => {
-      const tag = p.tagName.toLowerCase();
-      const style = tag.startsWith("h") ? "Heading" + tag.charAt(1) : tag === "blockquote" ? "Quote" : "Normal";
-      return '<w:p><w:pPr><w:pStyle w:val="' + style + '"/></w:pPr><w:r><w:t xml:space="preserve">' + escapeXml(p.textContent) + '</w:t></w:r></w:p>';
-    });
-    if (paragraphs.length === 0) paragraphs.push('<w:p><w:r><w:t xml:space="preserve">' + escapeXml(text) + '</w:t></w:r></w:p>');
+  function docxParagraphXml(style, text) {
+    return '<w:p><w:pPr><w:pStyle w:val="' + style + '"/></w:pPr><w:r><w:t xml:space="preserve">' + escapeXml(text) + '</w:t></w:r></w:p>';
+  }
 
+  function buildDocxBlob(paragraphs, opts) {
     const docXml = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' +
       '<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">' +
-        '<w:body>' + paragraphs.join("") + '</w:body>' +
+        '<w:body>' + paragraphs.map(p => docxParagraphXml(p.style, p.text)).join("") + '</w:body>' +
       '</w:document>';
-
     const files = {
       "[Content_Types].xml":
         '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' +
@@ -272,8 +267,47 @@
     };
     const zip = EIX.makeZipStored(files);
     const blob = new Blob([zip], { type: DOCX_MIME });
-    download((opts && opts.filename) || "export.docx", DOCX_MIME, blob);
+    if (!(opts && opts.skipDownload)) {
+      download((opts && opts.filename) || "export.docx", DOCX_MIME, blob);
+    }
     return blob;
+  }
+
+  function exportDOCX(elem, opts) {
+    const text = elem.textContent || "";
+    const paragraphs = Array.from(elem.querySelectorAll("p, h1, h2, h3, h4, h5, h6, li, blockquote")).map(p => {
+      const tag = p.tagName.toLowerCase();
+      const style = tag.startsWith("h") ? "Heading" + tag.charAt(1) : tag === "blockquote" ? "Quote" : "Normal";
+      return { style: style, text: p.textContent };
+    });
+    if (paragraphs.length === 0) paragraphs.push({ style: "Normal", text: text });
+    return buildDocxBlob(paragraphs, opts);
+  }
+
+  function htmlText(fragment) {
+    return String(fragment == null ? "" : fragment)
+      .replace(/<br\s*\/?>/gi, "\n")
+      .replace(/<[^>]*>/g, "")
+      .replace(/&nbsp;/gi, " ").replace(/&lt;/gi, "<").replace(/&gt;/gi, ">")
+      .replace(/&quot;/gi, '"').replace(/&#39;/gi, "'").replace(/&amp;/gi, "&")
+      .replace(/\n{2,}/g, "\n").trim();
+  }
+
+  function exportDOCXFromHtml(title, html, opts) {
+    const source = String(html == null ? "" : html);
+    const re = /<(h[1-6]|p|li|blockquote)\b[^>]*>([\s\S]*?)<\/\1>/gi;
+    const paragraphs = [];
+    let match;
+    while ((match = re.exec(source))) {
+      const tag = match[1].toLowerCase();
+      const style = tag.startsWith("h") ? "Heading" + tag.charAt(1) : tag === "blockquote" ? "Quote" : "Normal";
+      const text = htmlText(match[2]);
+      if (text) paragraphs.push({ style: style, text: text });
+    }
+    if (paragraphs.length === 0) {
+      paragraphs.push({ style: "Normal", text: htmlText(source) || String(title || "").trim() });
+    }
+    return buildDocxBlob(paragraphs, opts);
   }
 
   function exportPPTX(slides, opts) {
@@ -378,6 +412,7 @@
   window.ExportImportDocs = {
     exportDOC: exportDOC,
     exportDOCX: exportDOCX,
+    exportDOCXFromHtml: exportDOCXFromHtml,
     exportPPTX: exportPPTX,
     exportMarkdown: exportMarkdown,
     lossReport: lossReport

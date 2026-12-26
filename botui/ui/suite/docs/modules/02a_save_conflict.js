@@ -142,24 +142,29 @@ function docsSaveCopyTitle(title) {
   return docsSaveCopyName(current);
 }
 
-function docsSaveCopyHtml(title, content) {
-  var safeTitle = String(title).replace(/[&<>"]/g, function (ch) {
-    return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[ch];
+function docsSaveCopyReady() {
+  return typeof window.gbDocsSaveBlob === "function" &&
+    !!(window.ExportImportDocs &&
+      typeof window.ExportImportDocs.exportDOCXFromHtml === "function");
+}
+
+function docsSaveCopyDocx(title, content) {
+  if (!docsSaveCopyReady()) return null;
+  return window.ExportImportDocs.exportDOCXFromHtml(title, content, {
+    skipDownload: true
   });
-  return "<!doctype html><meta charset=\"utf-8\"><title>" + safeTitle +
-    "</title>" + content;
 }
 
 // The copy is exactly the body the editor holds, never a server export that may
-// already be older than the revision the write failed to save.
+// already be older than the revision the write failed to save. It is a real
+// DOCX package, the default format for new and saved Docs documents.
 function docsSaveRecoverableCopy(content, title) {
   if (typeof content !== "string" || !content) return false;
-  if (typeof window.gbDocsSaveBlob !== "function") return false;
   var name = docsSaveCopyTitle(title);
-  var blob = new Blob([docsSaveCopyHtml(name, content)],
-    { type: "text/html;charset=utf-8" });
+  var blob = docsSaveCopyDocx(name, content);
+  if (!blob) return false;
   var slug = name.replace(/[^\w\-]+/g, "_").replace(/_+/g, "_").replace(/^_|_$/g, "") || "document";
-  window.gbDocsSaveBlob(blob, slug + ".html");
+  window.gbDocsSaveBlob(blob, slug + ".docx");
   return true;
 }
 
@@ -188,9 +193,10 @@ function setSaveFailureStatus(text, options) {
   // instead of being clipped by the single-line receipt style.
   el.setAttribute("data-failure", "1");
   docsSaveFailureAction(el, docsT("docs-save-retry", "Retry"), o.retry);
-  // A copy button without the export helper would be a dead end; the copy
-  // action only exists when docs-export-helpers.js is loaded.
-  if (typeof window.gbDocsSaveBlob === "function") {
+  // A copy button without the DOCX builder would be a dead end; the copy
+  // action only exists when the client export helper is loaded.
+  if (typeof docsSaveCopyReady === "function" ? docsSaveCopyReady()
+    : typeof window.gbDocsSaveBlob === "function") {
     docsSaveFailureAction(el, docsT("docs-save-copy", "Save a copy"), o.copy);
   }
 }

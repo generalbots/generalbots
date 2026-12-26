@@ -385,6 +385,8 @@ collab-presence-typing = tippen: { $names }
 share-email-placeholder = name@beispiel.com
 
 docs-export-denied = Sie haben keine Berechtigung, dieses Dokument zu exportieren.
+docs-export-local-docx = Dieses Dokument hat noch keine gespeicherte Kopie; daher wurde eine DOCX-Kopie des Editorinhalts gespeichert.
+docs-export-local-failed = Der Export konnte nicht aus dem Editorinhalt erstellt werden.
 docs-save-denied = Sie haben keine Berechtigung, dieses Dokument zu bearbeiten.
 docs-save-denied-not-saved = Sie haben keine Berechtigung, dieses Dokument zu bearbeiten — Ihre Änderungen wurden nicht gespeichert. Speichern Sie eine Kopie, um sie zu behalten.
 docs-save-failed = Speichern fehlgeschlagen — Ihre Änderungen wurden nicht gespeichert

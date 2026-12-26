@@ -177,9 +177,6 @@
     if (state.untouched || state.fidelity === "not_written") {
       return t("office-save-warning-not-written", "The editor content was saved, but the Drive file was not updated.");
     }
-    if (state.fidelity === "html" && state.target && state.target.in_place === false) {
-      return t("office-save-warning-html-only", "The opened Office file was not updated; only the General Bots copy changed.");
-    }
     if (outcome().isDegraded(state)) {
       return t("office-save-warning-degraded", "Some formatting from the source may be lost.");
     }
