@@ -1132,7 +1132,11 @@ fn color_open_attr<'a>(xml: &'a str, start: usize) -> &'a str {
     tag.find('>').map_or(tag, |end| &tag[..=end])
 }
 
-fn chart_series_color(series: &str, theme: &ThemeColors) -> String {
+const DEFAULT_SERIES_COLORS: [&str; 6] = [
+    "#4F81BD", "#C0504D", "#9BBB59", "#8064A2", "#4BACC6", "#F79646",
+];
+
+fn chart_series_color(series: &str, theme: &ThemeColors, index: usize) -> String {
     let scope = find_tag(series, "<c:spPr")
         .map(|start| {
             let rest = &series[start..];
@@ -1140,7 +1144,16 @@ fn chart_series_color(series: &str, theme: &ThemeColors) -> String {
             &rest[..end]
         })
         .unwrap_or(series);
-    fragment_color(scope, theme).unwrap_or_else(|| crate::identity::DEFAULT_ACCENT.to_string())
+    // A series with no explicit fill inherits the source chart theme's accent
+    // slot. Using one identity accent for every series made multi-series charts
+    // monochrome and disagreed with PowerPoint/LibreOffice rendering (#4188).
+    fragment_color(scope, theme).unwrap_or_else(|| {
+        theme
+            .resolve(&format!("accent{}", index % 6 + 1))
+            .unwrap_or_else(|| {
+                DEFAULT_SERIES_COLORS[index % DEFAULT_SERIES_COLORS.len()].to_string()
+            })
+    })
 }
 
 fn fragment_color(fragment: &str, theme: &ThemeColors) -> Option<String> {
@@ -1398,7 +1411,8 @@ fn parse_chart_element(
         if labels.is_empty() {
             labels = category_labels(series);
         }
-        let color = chart_series_color(series, theme);
+        let series_index = datasets.len();
+        let color = chart_series_color(series, theme, series_index);
         datasets.push(crate::types::ChartDataset {
             label,
             data,

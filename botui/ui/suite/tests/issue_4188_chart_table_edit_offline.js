@@ -160,6 +160,20 @@ check(comboAgain.datasets[0].series_type === "column" &&
   comboAgain.datasets[1].data[1] === 6,
   "combo type/axis/values survive a model round-trip");
 
+// Uncoloured imported series keep distinct palette colors when saved.
+const uncoloured = C.editor.fromModel({
+  chart_type: "bar", labels: ["Jan"],
+  datasets: [
+    { label: "Sales", data: [1], color: "" },
+    { label: "Costs", data: [2], color: "" }
+  ]
+}, 0);
+const savedColors = C.editor.toModel(uncoloured).datasets.map(function (dataset) {
+  return dataset.color;
+});
+check(!!savedColors[0] && !!savedColors[1] && savedColors[0] !== savedColors[1],
+  "series without an authored color serialize to distinct palette colors");
+
 // Combination renderer draws every bar and line series with its own colour.
 const comboRenderSandbox = {
   console: console, Math: Math, Number: Number, String: String, Array: Array, Object: Object,
@@ -196,6 +210,10 @@ check(comboBars.length === 2 && comboBars.every(function (shape) { return shape.
   "combo renders all bar series points with their colour");
 check(comboLines.length === 1 && comboLines[0].attrs.stroke === "#445566",
   "combo renders the line series even on the primary axis");
+const fallbackA = GB.style.seriesColor({ series: [{ color: "" }, { color: "" }] }, 0, null);
+const fallbackB = GB.style.seriesColor({ series: [{ color: "" }, { color: "" }] }, 1, null);
+check(!!fallbackA && !!fallbackB && fallbackA !== fallbackB,
+  "uncoloured series receive distinct fallback palette colours");
 
 if (failures.length) {
   console.error(`\n${failures.length} failure(s), ${passed} passed`);

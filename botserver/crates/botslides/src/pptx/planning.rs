@@ -203,9 +203,17 @@ fn added_kind(source: &SourceSlide, model: &ModelSlide) -> Option<String> {
 /// the source package untouched instead of reporting a successful patch while
 /// the deleted object remains in the original PPTX.
 fn removed_kind(source: &SourceSlide, model: &ModelSlide) -> Option<String> {
+    // A chart frame whose relationship/part is missing imports as an
+    // "unsupported" read-only placeholder instead of a chart. That placeholder
+    // still accounts for the source chart frame, so an untouched deck must not
+    // be reported as having deleted its chart (#4188). Other unmodelled frames
+    // (SmartArt diagrams, OLE objects) consume the remaining placeholders.
+    let non_chart_frames = source.graphic_frames.saturating_sub(source.charts);
+    let unmodelled_chart_placeholders = model.other.len().saturating_sub(non_chart_frames);
+    let accounted_charts = model.charts.saturating_add(unmodelled_chart_placeholders);
     let checks = [
         (model.pictures < source.pictures, "picture"),
-        (model.charts < source.charts, "chart"),
+        (accounted_charts < source.charts, "chart"),
     ];
     checks
         .iter()

@@ -384,16 +384,31 @@
     });
   };
 
+  function modelSeriesColor(working, index) {
+    var series = (working.series || [])[index] || {};
+    if (series.color) return series.color;
+    if (S && typeof S.seriesColor === "function") {
+      var resolved = S.seriesColor({
+        series: working.series || [],
+        a11y: { colorBlindSafe: false }
+      }, index, E.theme());
+      if (resolved) return resolved;
+    }
+    var palette = (S && S.DEFAULT_PALETTE) ||
+      ["#FFA65B", "#9CBDFE", "#64D7A6", "#64D3C6", "#C0B0FE", "#FFA095"];
+    return palette[index % palette.length];
+  }
+
   E.toModel = function (working) {
     var combo = working.type === "combo";
     return {
       chart_type: working.type || "column",
       labels: (working.categories || []).map(function (value) { return String(value); }),
-      datasets: (working.series || []).map(function (series) {
+      datasets: (working.series || []).map(function (series, index) {
         var dataset = {
           label: series.name || "",
           data: (series.values || []).map(function (value) { return C.num(value, 0); }),
-          color: series.color || "#FFA65B"
+          color: modelSeriesColor(working, index)
         };
         if (series.axis === "secondary") dataset.axis = "secondary";
         else if (combo) dataset.axis = "primary";
@@ -432,13 +447,15 @@
       });
     });
     if (max <= 0) max = 1;
+    var palette = (S && S.DEFAULT_PALETTE) ||
+      ["#FFA65B", "#9CBDFE", "#64D7A6", "#64D3C6", "#C0B0FE", "#FFA095"];
     var groups = labels.map(function (label, index) {
-      var bars = datasets.map(function (series) {
+      var bars = datasets.map(function (series, seriesIndex) {
         var value = Number((series.data || [])[index] || 0);
         var pct = Math.max(0, Math.min(100, Math.abs(value) / max * 100));
         return '<div style="flex:1;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;height:100%;">' +
           '<div style="width:70%;height:' + pct.toFixed(2) + '%;background:' +
-          (series.color || "#ffa65b") + ';border-radius:2px 2px 0 0;"></div></div>';
+          (series.color || palette[seriesIndex % palette.length]) + ';border-radius:2px 2px 0 0;"></div></div>';
       }).join("");
       return '<div style="flex:1;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;height:100%;">' +
         '<div style="display:flex;align-items:flex-end;gap:2px;flex:1;width:100%;justify-content:center;">' + bars + '</div>' +

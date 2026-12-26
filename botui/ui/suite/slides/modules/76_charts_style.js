@@ -25,9 +25,12 @@
   }
   S.tokens = tokens;
 
+  S.DEFAULT_PALETTE = ["#FFA65B", "#9CBDFE", "#64D7A6", "#64D3C6", "#C0B0FE", "#FFA095"];
+
   S.fallbackPalette = function () {
     var source = identity();
-    return source ? source.series() : [];
+    var colors = source ? source.series() : [];
+    return colors && colors.length ? colors : S.DEFAULT_PALETTE;
   };
 
   S.palette = function (theme, seen) {

@@ -405,12 +405,12 @@ fn the_pdf_export_keeps_the_chart_data() {
     assert_eq!(&pdf[..5], b"%PDF-");
     let text = String::from_utf8_lossy(&pdf);
     assert!(
-        text.contains("Point 1: 12"),
-        "the first chart point is in the PDF"
+        text.contains("(Point 1)") && text.contains("(Point 3)"),
+        "the chart categories stay selectable in the PDF"
     );
     assert!(
-        text.contains("Point 3: 9"),
-        "the last chart point is in the PDF"
+        text.contains("(12)") && text.contains("(9)"),
+        "the first and last chart values are painted in the PDF"
     );
 }
 
@@ -917,17 +917,142 @@ fn a_deck_with_a_poster_chart_and_table_exports_one_sized_page_each() {
     assert!(boxes[2].0 > boxes[2].1, "the table slide is landscape");
     let text = String::from_utf8_lossy(&pdf);
     assert!(
-        text.contains("Revenue") && text.contains("Q1: 10"),
-        "native chart data stays selectable in the PDF: {text}"
+        text.contains("(Revenue)") && text.contains("(Q1)") && text.contains("(10)"),
+        "native chart labels and values stay selectable in the PDF: {text}"
     );
     assert!(
-        text.contains("Region | Sales"),
+        text.contains("(Region)") && text.contains("(Sales)"),
         "native table cells stay selectable in the PDF: {text}"
     );
     assert_eq!(
-        text.matches("BT\n").count(),
+        text.matches("/Contents ").count(),
         3,
-        "each page carries its own text layer"
+        "each page carries its own content stream"
+    );
+}
+
+#[test]
+fn pdf_export_paints_positioned_text_shapes_table_and_chart_series_colors() {
+    let mut title = text("Quarterly results", Some(58.0));
+    title.x = 36.0;
+    title.y = 21.0;
+    title.width = 648.0;
+    title.height = 90.0;
+    title.style.color = Some("#1f2937".to_string());
+    title.style.text_align = Some("center".to_string());
+
+    let mut callout = element(
+        "text",
+        ElementContent {
+            text: Some("Sales grew".to_string()),
+            ..Default::default()
+        },
+    );
+    callout.x = 72.0;
+    callout.y = 115.0;
+    callout.width = 576.0;
+    callout.height = 72.0;
+    callout.rotation = 15.0;
+    callout.style.fill = Some("#1240af".to_string());
+    callout.style.color = Some("#ffffff".to_string());
+    callout.style.border_radius = Some(12.0);
+    callout.style.font_weight = Some("bold".to_string());
+
+    let mut chart = element(
+        "chart",
+        ElementContent {
+            text: Some("Sales".to_string()),
+            chart_data: Some(ChartData {
+                chart_type: "bar".to_string(),
+                labels: vec!["Jan".to_string(), "Feb".to_string()],
+                datasets: vec![
+                    ChartDataset {
+                        label: "Sales".to_string(),
+                        data: vec![1.0, 4.0],
+                        color: "#4f81bd".to_string(),
+                        series_type: None,
+                        axis: None,
+                    },
+                    ChartDataset {
+                        label: "Costs".to_string(),
+                        data: vec![2.0, 3.0],
+                        color: "#c0504d".to_string(),
+                        series_type: None,
+                        axis: None,
+                    },
+                ],
+                boundary: None,
+            }),
+            ..Default::default()
+        },
+    );
+    chart.x = 72.0;
+    chart.y = 216.0;
+    chart.width = 288.0;
+    chart.height = 216.0;
+
+    let mut table_element = element(
+        "table",
+        ElementContent {
+            table_data: Some(TableData {
+                rows: 2,
+                cols: 2,
+                cells: vec![
+                    vec![
+                        TableCell {
+                            content: "Sales".to_string(),
+                            ..Default::default()
+                        },
+                        TableCell::default(),
+                    ],
+                    vec![
+                        TableCell {
+                            content: "4".to_string(),
+                            ..Default::default()
+                        },
+                        TableCell::default(),
+                    ],
+                ],
+                col_widths: vec![108.0, 108.0],
+                row_heights: vec![72.0, 72.0],
+            }),
+            ..Default::default()
+        },
+    );
+    table_element.x = 432.0;
+    table_element.y = 216.0;
+    table_element.width = 216.0;
+    table_element.height = 144.0;
+
+    let pdf = export_to_pdf(&presentation(
+        "Fixture B",
+        vec![slide(vec![title, callout, chart, table_element])],
+    ))
+    .expect("pdf");
+    let text = String::from_utf8_lossy(&pdf);
+    assert!(
+        text.contains("0.071 0.251 0.686 rg"),
+        "the callout fill #1240af must paint: {text}"
+    );
+    assert!(
+        text.contains("0.31 0.506 0.741 rg") && text.contains("0.753 0.314 0.302 rg"),
+        "both chart series must paint their own colors: {text}"
+    );
+    assert!(
+        text.contains("0.851 0.851 0.851 RG") && text.contains("0.067 0.067 0.067 rg"),
+        "the table grid and theme header fill must paint: {text}"
+    );
+    let title_line = text
+        .lines()
+        .find(|line| line.contains("(Quarterly results)"))
+        .expect("title text line");
+    assert!(
+        title_line.contains("1 0 0 1 ") && !title_line.contains("1 0 0 1 72 "),
+        "the title must stay at its authored centered position: {title_line}"
+    );
+    assert!(
+        text.contains("(Sales grew)") && text.contains("(Jan)") && text.contains("(Feb)"),
+        "shape and chart label text must remain in the PDF"
     );
 }
 

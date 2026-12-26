@@ -110,6 +110,10 @@ mod import_tests;
 mod issue_4188_tests;
 
 #[cfg(test)]
+#[path = "issue_4188_export_tests.rs"]
+mod issue_4188_export_tests;
+
+#[cfg(test)]
 #[path = "issue_3812_tests.rs"]
 mod issue_3812_tests;
 
