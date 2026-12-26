@@ -14,7 +14,7 @@ use crate::product_map::{
 
 const SAMPLE_SKU_PREFIX: &str = "gb-sample-";
 
-fn is_sample_sku(sku: Option<&str>) -> bool {
+pub(crate) fn is_sample_sku(sku: Option<&str>) -> bool {
     sku.is_some_and(|value| {
         value
             .trim()

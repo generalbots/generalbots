@@ -34,6 +34,10 @@ pub struct Product {
     pub availability: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub available: Option<i64>,
+    /// Reversible branch sample data (`gb-sample-*`) is display-only and can
+    /// never be sold as a real order (#4633).
+    #[serde(default)]
+    pub sample: bool,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]

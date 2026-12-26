@@ -11,6 +11,7 @@ use crate::branch_scope::resolve_branch;
 use crate::db;
 use crate::handlers::{parse_decimal, NewProduct, Product};
 use crate::storage::ensure_schema_sync;
+use crate::validation::is_sample_sku;
 
 pub async fn list_products(headers: HeaderMap) -> Result<Json<Vec<Product>>, (StatusCode, String)> {
     ensure_schema_sync()?;
@@ -30,21 +31,35 @@ pub async fn list_products(headers: HeaderMap) -> Result<Json<Vec<Product>>, (St
     } else {
         None
     };
+    let sample_product_ids: std::collections::HashSet<Uuid> = products
+        .as_ref()
+        .map(|list| {
+            list.iter()
+                .filter(|product| is_sample_sku(product.sku.as_deref()))
+                .map(|product| product.id)
+                .collect()
+        })
+        .unwrap_or_default();
     let (effective, unmatched_products) = crate::product_map::effective_products(rows, products);
     let mut out: Vec<Product> = effective
         .into_iter()
-        .map(|(row, view)| Product {
-            id: row.id,
-            sku: row.sku,
-            name: view.name,
-            price: view.price.to_string(),
-            stock: view.stock,
-            category: row.category,
-            active: view.active,
-            created_at: row.created_at,
-            product_id: view.product_id,
-            availability: Some(view.availability.to_string()),
-            available: view.available,
+        .map(|(row, view)| {
+            let sample = is_sample_sku(Some(&row.sku))
+                || row.product_id.is_some_and(|id| sample_product_ids.contains(&id));
+            Product {
+                id: row.id,
+                sku: row.sku,
+                name: view.name,
+                price: view.price.to_string(),
+                stock: view.stock,
+                category: row.category,
+                active: view.active,
+                created_at: row.created_at,
+                product_id: view.product_id,
+                availability: Some(view.availability.to_string()),
+                available: view.available,
+                sample,
+            }
         })
         .collect();
     for product in unmatched_products {
@@ -56,6 +71,7 @@ pub async fn list_products(headers: HeaderMap) -> Result<Json<Vec<Product>>, (St
         }
         let stock = i64::from(product.stock_quantity);
         let active = product.is_active;
+        let sample = is_sample_sku(product.sku.as_deref());
         let availability = if !active {
             "unavailable"
         } else if stock < 0 {
@@ -77,6 +93,7 @@ pub async fn list_products(headers: HeaderMap) -> Result<Json<Vec<Product>>, (St
             product_id: Some(product.id),
             availability: Some(availability.to_string()),
             available: if active { Some(stock) } else { None },
+            sample,
         });
     }
     out.sort_by(|left, right| left.name.cmp(&right.name));
@@ -140,6 +157,8 @@ pub async fn create_product(headers: HeaderMap, Json(req): Json<NewProduct>) -> 
     .bind::<diesel::sql_types::Nullable<diesel::sql_types::Uuid>, _>(mapped_id)
     .execute(&mut conn)
     .map_err(db::map_diesel_err)?;
+    let sample = is_sample_sku(Some(&req.sku))
+        || mapped.as_ref().is_some_and(|product| is_sample_sku(product.sku.as_deref()));
     let (name, price_out, stock_out, active_out, product_id_out) = match mapped {
         Some(product) => (
             product.name,
@@ -171,5 +190,6 @@ pub async fn create_product(headers: HeaderMap, Json(req): Json<NewProduct>) -> 
         product_id: product_id_out,
         availability: Some(availability.to_string()),
         available: if active_out { Some(stock_out) } else { None },
+        sample,
     }))
 }
