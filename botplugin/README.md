@@ -73,6 +73,20 @@ entry points. This is the prioritized Office parity slice from #4798.
   these editors do not expose stable public DOM mutation hooks; the assistant keeps an honest
   copy-only fallback instead of pretending an edit happened.
 
+## Optional install suggestion
+
+On direct top-level General Bots Docs, Sheet and Slides editor pages, a native
+Ctrl/Cmd+C/V/X shortcut can display a dismissible browser extension suggestion
+when the extension's public presence marker is absent. The suggestion never
+changes the clipboard action, reads clipboard or document contents, or sends
+data. It appears once per session and dismissal persists locally. It includes
+links to the release downloads below.
+
+The hint is excluded from unrelated fields, IME composition, modal dialogs,
+embedded/shared views, print and presentation mode. Desktop-shell fragments
+where the extension manifest does not establish presence do not show the hint,
+since absence there does not establish whether the extension is installed.
+
 ## Download
 
 The CI workflow (`.github/workflows/botplugin.yml`) builds and publishes both packages on

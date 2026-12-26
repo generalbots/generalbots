@@ -390,6 +390,7 @@
   function onKeyDown(e) {
     const g = grid();
     if (!g) return;
+    if (window.GBBotPluginBridge) window.GBBotPluginBridge.consider(e, "sheet");
     if (g.editingCell != null) return;
     const t = e.target;
     if (t && (t.tagName === "INPUT" || t.tagName === "TEXTAREA" || t.tagName === "SELECT" || t.isContentEditable)) return;
