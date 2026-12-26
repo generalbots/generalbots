@@ -31,7 +31,7 @@
         }
         if (row.latency_ms !== undefined && row.latency_ms !== null) {
             lines.push('<span class="integrations-cell-subtext">' +
-                namespace.escapeHtml(t("integrations-diagnostics-latency", "Latency: { $ms } ms", { ms: row.latency_ms })) + '</span>');
+                namespace.escapeHtml(t("integrations-diagnostics-latency", "Latency: " + row.latency_ms + " ms", { ms: row.latency_ms })) + '</span>');
         }
         var expState = expiryState(row.expires_at);
         if (expState === "soon" || expState === "expired") {
