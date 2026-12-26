@@ -17,6 +17,8 @@ The App Store lists the applications available to this installation and lets you
 | **Install / manage** | Add an application to your desktop or remove it from your own layout |
 | **Popularity** | The backend keeps install counts so ranking survives navigation |
 
+When the shared translation service is unavailable, the Store uses its existing English fallback copy with the app name, matched action, requirements and install count filled in.
+
 The preview is a preflight, not a promise. An app that the running build does not
 compile, that needs a component this image does not install, or that has no launch
 route is shown as **Can open: No** with the reason, and its **Preview** action stays

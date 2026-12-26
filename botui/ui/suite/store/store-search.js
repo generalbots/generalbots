@@ -26,14 +26,13 @@
   var indexedLocale = null;
 
   function t(key, fallback, params) {
-    if (typeof window.gbT !== "function") return fallback;
-    var text = window.gbT(key, fallback, params || {});
-    if (text == null) return fallback;
-    text = String(text);
-    Object.keys(params || {}).forEach(function (name) {
-      text = text.replace(new RegExp("\\{\\s*\\$?" + name + "\\s*\\}", "g"), String(params[name]));
+    var text = typeof window.gbT === "function" ? window.gbT(key, fallback, params || {}) : null;
+    // The direct route has no shared translator; only substitute the fallback here.
+    if (text != null && text !== fallback && text !== key) return String(text);
+    return String(fallback).replace(/\{\s*\$?\s*([^{}]+?)\s*\}/g, function (token, name) {
+      return params && Object.prototype.hasOwnProperty.call(params, name)
+        ? String(params[name] == null ? "" : params[name]) : token;
     });
-    return text;
   }
 
   function normalize(value) {
