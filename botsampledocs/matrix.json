@@ -532,17 +532,17 @@
     {
       "id": "NEG-DOCX-CHANGED-HEADER",
       "expected": "rejected",
-      "evidence": "bottest-fidelity negative-controls"
+      "evidence": "office-fidelity negative-controls"
     },
     {
       "id": "NEG-XLSX-WRONG-FORMULA",
       "expected": "rejected",
-      "evidence": "bottest-fidelity negative-controls"
+      "evidence": "office-fidelity negative-controls"
     },
     {
       "id": "NEG-PPTX-SWAPPED-PICTURES",
       "expected": "rejected",
-      "evidence": "bottest-fidelity negative-controls"
+      "evidence": "office-fidelity negative-controls"
     }
   ],
   "known_failures": [],

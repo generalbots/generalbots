@@ -2,8 +2,8 @@
 
 The permanent negative controls are described in `../manifest.json` under
 `negative_controls`. They are also executable offline from the Rust botcheck
-`bottest-fidelity negative-controls` command and from
-`scripts/botcheck/tests/office_fidelity_certification.rs`:
+`office-fidelity negative-controls` command and from
+`scripts/botcheck/tests/regressions/office/office_fidelity_certification.rs`:
 
 | Control | Deliberate break | Required rejection |
 | --- | --- | --- |

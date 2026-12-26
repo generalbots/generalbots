@@ -24,7 +24,7 @@ combined cases below.
 | Case | Format | Pinned file | SHA-256 |
 | --- | --- | --- | --- |
 | `DOCX-AGREEMENT-01` | DOCX | `botsampledocs/cases/DOCX-AGREEMENT-01.docx` | `a0d12d7f4cca997726c382decd05ae6a5ae8c1b2ea0aec2e18c41c161a73ff1e` |
-| `XLSX-CLOSE-01` | XLSX | `botsampledocs/cases/XLSX-CLOSE-01.xlsx` | `b25570f87999e86a9bffe3729ce0b348899da8d1d89ba426d91961ae0c245722` |
+| `XLSX-CLOSE-01` | XLSX | `botsampledocs/cases/XLSX-CLOSE-01.xlsx` | `40e956380fb1208a6d34d54d115482ec4f863df4564850fc960acfdd82c3ab94` |
 | `PPTX-BOARD-01` | PPTX | `botsampledocs/cases/PPTX-BOARD-01.pptx` | `2b68d35182d3aff298a71695b85b87d8ded16a66dea5359a9efc25768d6507b8` |
 
 These three are deterministic synthetic OOXML packages authored in-repo with
@@ -80,45 +80,48 @@ scripts are added.
 
 ```sh
 # Validate manifest pins, required parts/relationships and package counts.
-cargo run --manifest-path scripts/botcheck/Cargo.toml --bin bottest-fidelity -- \
+cargo run --manifest-path scripts/botcheck/Cargo.toml --bin office-fidelity -- \
   verify-manifest --manifest botsampledocs/manifest.json --root .
 
-# Compare pinned originals (dir A) against round-tripped copies (dir B).
-# Exit 0 only when every case is semantically clean and above threshold.
-cargo run --manifest-path scripts/botcheck/Cargo.toml --bin bottest-fidelity -- \
-  certify --manifest botsampledocs/manifest.json \
-  --original botsampledocs/cases \
-  --roundtrip botsampledocs/results/2026-12-17.1/edited \
-  --json /tmp/office-fidelity-certification.json
+# Compare each pinned combined original (dir A) against its round-tripped
+# edited copy (dir B). Exit 0 only when the case is semantically clean and
+# above threshold.
+for case in DOCX-AGREEMENT-01 XLSX-CLOSE-01 PPTX-BOARD-01; do
+  cargo run --manifest-path scripts/botcheck/Cargo.toml --bin office-fidelity -- \
+    certify --manifest botsampledocs/manifest.json --case "$case" \
+    --original botsampledocs/cases \
+    --roundtrip botsampledocs/results/2026-12-17.1/edited \
+    --json "/tmp/office-fidelity-${case}.json" || exit 1
+done
 
 # Run the permanent negative controls (changed header, wrong formula
 # with stale cache, follower-only shared formula, swapped picture targets,
 # wrong-owner notes/comments, same-named cross-master layout redirect) plus
 # harmless packaging controls.
-cargo run --manifest-path scripts/botcheck/Cargo.toml --bin bottest-fidelity -- \
+cargo run --manifest-path scripts/botcheck/Cargo.toml --bin office-fidelity -- \
   negative-controls --manifest botsampledocs/manifest.json --root .
 
 # Materialize pinned inputs into the offline cache, validate from cache with
 # local fixtures absent, and run per-combined-case green/failing controls.
-cargo run --manifest-path scripts/botcheck/Cargo.toml --bin bottest-fidelity -- \
+cargo run --manifest-path scripts/botcheck/Cargo.toml --bin office-fidelity -- \
   prepare-cache --manifest botsampledocs/manifest.json --root . \
   --cache "${BOTSAMPLEDOCS_CACHE:-/tmp/botsampledocs-cache}"
 BOTSAMPLEDOCS_CACHE="${BOTSAMPLEDOCS_CACHE:-/tmp/botsampledocs-cache}" \
-  cargo run --manifest-path scripts/botcheck/Cargo.toml --bin bottest-fidelity -- \
+  cargo run --manifest-path scripts/botcheck/Cargo.toml --bin office-fidelity -- \
   verify-manifest --manifest botsampledocs/manifest.json --root .
-cargo run --manifest-path scripts/botcheck/Cargo.toml --bin bottest-fidelity -- \
+cargo run --manifest-path scripts/botcheck/Cargo.toml --bin office-fidelity -- \
   combined-controls --manifest botsampledocs/manifest.json --root . \
   --json /tmp/combined-controls.json
 
 # Existing feature comparator and self-test, now gated by semantic checks.
-cargo run --manifest-path scripts/botcheck/Cargo.toml --bin bottest-fidelity -- \
+cargo run --manifest-path scripts/botcheck/Cargo.toml --bin office-fidelity -- \
   --original /path/to/originals --roundtrip /path/to/roundtrips \
   --threshold 1 --json /tmp/fidelity.json --md /tmp/fidelity.md
 ```
 
-`scripts/botcheck/tests/office_fidelity_certification.rs` exercises the manifest
+`scripts/botcheck/tests/regressions/office/office_fidelity_certification.rs` exercises the manifest
 pins, the three negative controls and fail-explicit inputs.
-`scripts/botcheck/tests/issue_4245_office_fidelity_corpus.rs` verifies the
+`scripts/botcheck/tests/regressions/office/office_fidelity_corpus.rs` verifies the
 combined corpus, the result reports and the published matrix, certifies the
 edited artifacts through the manifest allowance, and checks that raw edits fail.
 `scripts/botcheck/tests/regressions/office/office_combined_corpus_controls.rs` verifies #4246 metadata,
@@ -127,15 +130,15 @@ rejection, and one green control plus one failing mutation per combined fixture
 with per-case `#4169` logging.
 
 Cache resolution is implemented by
-`scripts/botcheck/src/bin/bottest_fidelity/corpus.rs`:
+`scripts/botcheck/src/bin/office_fidelity/corpus.rs`:
 `BOTSAMPLEDOCS_CACHE/<sha256>/<basename>` is hash-checked first, then the
 repository `local_path`; missing or tampered files fail before work and never
 silently fall back. Combined controls are executed by
-`scripts/botcheck/src/bin/bottest_fidelity/combined_controls.rs`; the committed
+`scripts/botcheck/src/bin/office_fidelity/combined_controls.rs`; the committed
 per-case `#4169` log is `results/2026-12-17.1/issue_4169_log.json`.
 
 The permanent negative controls are also exercised by
-`scripts/botcheck/tests/office_fidelity_certification.rs`:
+`scripts/botcheck/tests/regressions/office/office_fidelity_certification.rs`:
 
 - `NEG-DOCX-CHANGED-HEADER`: `word/header1.xml` `FIN-204` → `FIN-999`.
 - `NEG-XLSX-WRONG-FORMULA`: `sheet1.xml` `F7` `D7-E7` → `D7+E7`, cached `0`

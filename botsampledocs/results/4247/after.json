@@ -2,7 +2,7 @@
   "schema_version": 1,
   "issue": 4247,
   "phase": "after",
-  "tool": "bottest-fidelity semantic comparator",
+  "tool": "office-fidelity semantic comparator",
   "description": "After semantic gate: all 203 positive controls pass at 1.0, all three negative controls fail nonzero with diagnostics even at threshold 1 (similarity diagnostic only), and one legitimate edited case per format passes with exact allowed deltas including justified dependent updates.",
   "positive_controls": {
     "category": "positive controls (203 byte-identical controls)",

@@ -2457,7 +2457,7 @@
       "source": {
         "repository": "generalbots/generalbots",
         "revision": "76bca09b38",
-        "license": "Synthetic fixture generated deterministically by bottest-fidelity (#4253); no third-party workbook bytes vendored.",
+        "license": "Synthetic fixture generated deterministically by office-fidelity (#4253); no third-party workbook bytes vendored.",
         "local_path": null
       },
       "mutation": {
@@ -2514,7 +2514,7 @@
       "source": {
         "repository": "generalbots/generalbots",
         "revision": "76bca09b38",
-        "license": "Synthetic fixture generated deterministically by bottest-fidelity (#4259): two slides with identical visible title Review, distinct notes/comments/authors/media and persistent presentation ids; no third-party bytes vendored.",
+        "license": "Synthetic fixture generated deterministically by office-fidelity (#4259): two slides with identical visible title Review, distinct notes/comments/authors/media and persistent presentation ids; no third-party bytes vendored.",
         "local_path": null
       },
       "mutation": {
@@ -2537,7 +2537,7 @@
       "source": {
         "repository": "generalbots/generalbots",
         "revision": "76bca09b38",
-        "license": "Synthetic fixture generated deterministically by bottest-fidelity (#4259): two slides with identical visible title Review, distinct notes/comments/authors/media and persistent presentation ids; no third-party bytes vendored.",
+        "license": "Synthetic fixture generated deterministically by office-fidelity (#4259): two slides with identical visible title Review, distinct notes/comments/authors/media and persistent presentation ids; no third-party bytes vendored.",
         "local_path": null
       },
       "mutation": {
@@ -2560,7 +2560,7 @@
       "source": {
         "repository": "generalbots/generalbots",
         "revision": "76bca09b38",
-        "license": "Synthetic fixture generated deterministically by bottest-fidelity (#4263): two masters with same-named Title Only layouts, identical slide XML/text/object counts, and separate theme1/theme2 targets; no third-party bytes vendored.",
+        "license": "Synthetic fixture generated deterministically by office-fidelity (#4263): two masters with same-named Title Only layouts, identical slide XML/text/object counts, and separate theme1/theme2 targets; no third-party bytes vendored.",
         "local_path": null
       },
       "mutation": {
@@ -2585,7 +2585,7 @@
       "source": {
         "repository": "generalbots/generalbots",
         "revision": "76bca09b38",
-        "license": "Synthetic fixture generated deterministically by bottest-fidelity (#4254): pivot table cacheId 0 and cache definition without a workbook pivotCacheDefinition relationship; no third-party workbook bytes vendored.",
+        "license": "Synthetic fixture generated deterministically by office-fidelity (#4254): pivot table cacheId 0 and cache definition without a workbook pivotCacheDefinition relationship; no third-party workbook bytes vendored.",
         "local_path": null
       },
       "mutation": {
@@ -2608,7 +2608,7 @@
       "source": {
         "repository": "generalbots/generalbots",
         "revision": "76bca09b38",
-        "license": "Synthetic fixture generated deterministically by bottest-fidelity (#4254): Chart2 chartsheet part linked through a /chartsheet relationship; no third-party workbook bytes vendored.",
+        "license": "Synthetic fixture generated deterministically by office-fidelity (#4254): Chart2 chartsheet part linked through a /chartsheet relationship; no third-party workbook bytes vendored.",
         "local_path": null
       },
       "mutation": {
