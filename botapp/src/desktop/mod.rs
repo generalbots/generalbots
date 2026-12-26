@@ -18,6 +18,7 @@ pub mod activity;
 pub mod app;
 #[cfg(feature = "gblite")]
 pub mod app_lite;
+pub mod app_user_model;
 pub mod associations;
 pub mod commands;
 #[cfg(feature = "desktop-local")]

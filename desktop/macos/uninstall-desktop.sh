@@ -131,6 +131,7 @@ fi
 
 # Remove the owned state folder only when empty; user data stays in
 # ~/Library/Application Support/general-bots.
+rm -f "$MANIFEST_DIR/file-associations.json" 2>/dev/null || true
 rmdir "$MANIFEST_DIR" 2>/dev/null || true
 
 if [ "$ARTIFACTS_ONLY" -eq 1 ]; then

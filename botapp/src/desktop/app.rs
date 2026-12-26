@@ -253,6 +253,12 @@ pub fn run() {
             // #1827 — show the topmost splash while the (possibly heavy) payload
             // extraction and the server stack boot run.
             crate::desktop::splash::show(&app.handle());
+            crate::desktop::app_user_model::initialize_process();
+            if crate::desktop::requests::is_quit_request(&std::env::args().collect::<Vec<_>>()) {
+                info!("--desktop-request-quit with no running host: exiting");
+                crate::desktop::tray::quit(&app.handle());
+                return Ok(());
+            }
 
             // GB_SPLASH_PREVIEW: show just the splash with simulated progress,
             // then exit. Does not start the sidecar, wizard or main window, and

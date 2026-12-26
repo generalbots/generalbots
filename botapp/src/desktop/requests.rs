@@ -82,16 +82,63 @@ fn looks_like_executable(argv0: &str) -> bool {
         || lower.ends_with("botapp")
 }
 
+/// Exact `--desktop-request-quit` switch passed by package removal hooks
+/// (`desktop/linux/prerm.sh`). A running host answers it through the shared
+/// coordinated-quit flow so unsaved work is still prompted before exit.
+pub fn is_quit_request(args: &[String]) -> bool {
+    args.len() == 2 && args[1] == "--desktop-request-quit"
+}
+
+fn open_request(value: &str, cwd: &Path) -> Result<DesktopRequest, String> {
+    if value.trim().is_empty() {
+        return Err("file open needs a local file path".to_string());
+    }
+    if value.contains('\0') {
+        return Err("file path is not valid".to_string());
+    }
+    if value.contains("://") {
+        return Err("file open only accepts local files, not URLs".to_string());
+    }
+    let raw = Path::new(value);
+    let resolved: PathBuf = if raw.is_absolute() {
+        raw.to_path_buf()
+    } else {
+        cwd.join(raw)
+    };
+    if !resolved.is_absolute() {
+        return Err("could not resolve file path".to_string());
+    }
+    let format = format_for_path(&resolved)
+        .ok_or_else(|| "Unsupported file type".to_string())?;
+    if !format.available {
+        return Err(format
+            .reason
+            .unwrap_or("This file type is not available yet")
+            .to_string());
+    }
+    Ok(DesktopRequest::Open {
+        path: resolved.to_string_lossy().into_owned(),
+        app_id: format.target.to_string(),
+        desktop_id: target_desktop_id(format.target),
+    })
+}
+
 /// Parse `--launcher`, `--app <id>` and `--open <path>` into typed requests.
 /// `cwd` is the forwarding process's working directory; relative file paths
 /// are resolved against it. Unknown flags, unknown apps and unsupported or
-/// URL-like inputs are rejected before anything reaches the UI.
+/// URL-like inputs are rejected before anything reaches the UI. Bare
+/// positional local paths are accepted as file-open requests because desktop
+/// entries use `%f` and file managers pass the selected file directly.
 pub fn parse_launch_args(args: &[String], cwd: &Path) -> Result<Vec<DesktopRequest>, String> {
     let mut requests = Vec::new();
     let mut index = 0usize;
     while index < args.len() {
         let arg = &args[index];
-        if index == 0 && !arg.starts_with("--") && looks_like_executable(arg) {
+        if index == 0
+            && !arg.starts_with("--")
+            && looks_like_executable(arg)
+            && format_for_path(Path::new(arg)).is_none()
+        {
             index += 1;
             continue;
         }
@@ -116,38 +163,12 @@ pub fn parse_launch_args(args: &[String], cwd: &Path) -> Result<Vec<DesktopReque
                 let value = args
                     .get(index + 1)
                     .ok_or_else(|| "--open needs a local file path".to_string())?;
-                if value.trim().is_empty() {
-                    return Err("--open needs a local file path".to_string());
-                }
-                if value.contains('\0') {
-                    return Err("--open path is not valid".to_string());
-                }
-                if value.contains("://") {
-                    return Err("--open only accepts local files, not URLs".to_string());
-                }
-                let raw = Path::new(value);
-                let resolved: PathBuf = if raw.is_absolute() {
-                    raw.to_path_buf()
-                } else {
-                    cwd.join(raw)
-                };
-                if !resolved.is_absolute() {
-                    return Err("could not resolve --open path".to_string());
-                }
-                let format = format_for_path(&resolved)
-                    .ok_or_else(|| "Unsupported file type".to_string())?;
-                if !format.available {
-                    return Err(format
-                        .reason
-                        .unwrap_or("This file type is not available yet")
-                        .to_string());
-                }
-                requests.push(DesktopRequest::Open {
-                    path: resolved.to_string_lossy().into_owned(),
-                    app_id: format.target.to_string(),
-                    desktop_id: target_desktop_id(format.target),
-                });
+                requests.push(open_request(value, cwd)?);
                 index += 2;
+            }
+            other if !other.starts_with('-') => {
+                requests.push(open_request(other, cwd)?);
+                index += 1;
             }
             other => {
                 return Err(format!("Unsupported launch argument: {other}"));
@@ -256,148 +277,5 @@ pub fn desktop_take_requests(queue: tauri::State<'_, DesktopLaunchQueue>) -> Vec
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    fn strings(values: &[&str]) -> Vec<String> {
-        values.iter().map(|value| value.to_string()).collect()
-    }
-
-    #[test]
-    fn parses_launcher_and_app_flags_and_aliases() {
-        let requests = parse_launch_args(&strings(&["--launcher"]), Path::new("/tmp")).unwrap();
-        assert_eq!(requests, vec![DesktopRequest::Launcher]);
-        let requests = parse_launch_args(&strings(&["--app", "sheet"]), Path::new("/tmp")).unwrap();
-        assert_eq!(
-            requests,
-            vec![DesktopRequest::App {
-                app_id: "sheet".to_string(),
-                params: None,
-            }]
-        );
-        let requests = parse_launch_args(&strings(&["--app", "crm"]), Path::new("/tmp")).unwrap();
-        assert_eq!(
-            requests,
-            vec![DesktopRequest::App {
-                app_id: "xrm".to_string(),
-                params: None,
-            }]
-        );
-    }
-
-    #[test]
-    fn resolves_relative_open_paths_against_senders_cwd() {
-        let requests = parse_launch_args(
-            &strings(&["--open", "reports/Q3 budget.xlsx"]),
-            Path::new("/home/ana/work"),
-        )
-        .unwrap();
-        let DesktopRequest::Open { path, app_id, desktop_id } = &requests[0] else {
-            panic!("expected open request");
-        };
-        assert_eq!(path, "/home/ana/work/reports/Q3 budget.xlsx");
-        assert_eq!(app_id, "sheet");
-        assert_eq!(desktop_id, "org.generalbots.desktop.app.sheet.desktop");
-    }
-
-    #[test]
-    fn preserves_absolute_paths_with_spaces_and_unicode() {
-        let requests = parse_launch_args(
-            &strings(&["--open", "/home/ana/Reuniões/plano 2026.docx"]),
-            Path::new("/tmp"),
-        )
-        .unwrap();
-        let DesktopRequest::Open { path, app_id, .. } = &requests[0] else {
-            panic!("expected open request");
-        };
-        assert_eq!(path, "/home/ana/Reuniões/plano 2026.docx");
-        assert_eq!(app_id, "docs");
-    }
-
-    #[test]
-    fn supports_multiple_open_requests_and_keeps_order() {
-        let requests = parse_launch_args(
-            &strings(&["--open", "a.csv", "--open", "b.png", "--launcher"]),
-            Path::new("/tmp"),
-        )
-        .unwrap();
-        assert_eq!(requests.len(), 3);
-        assert_eq!(requests[0].kind(), "open");
-        assert_eq!(requests[1].kind(), "open");
-        assert_eq!(requests[2], DesktopRequest::Launcher);
-    }
-
-    #[test]
-    fn rejects_unknown_apps_urls_unsupported_formats_and_unknown_flags() {
-        assert!(parse_launch_args(&strings(&["--app", "not-an-app"]), Path::new("/tmp")).is_err());
-        assert!(parse_launch_args(&strings(&["--app", "preview"]), Path::new("/tmp")).is_err());
-        assert!(parse_launch_args(&strings(&["--app", "settings"]), Path::new("/tmp")).is_err());
-        assert!(parse_launch_args(
-            &strings(&["--open", "https://example.org/file.docx"]),
-            Path::new("/tmp")
-        )
-        .is_err());
-        assert!(parse_launch_args(&strings(&["--open", "setup.exe"]), Path::new("/tmp")).is_err());
-        assert!(parse_launch_args(&strings(&["--open", "report.pdf"]), Path::new("/tmp")).is_err());
-        assert!(parse_launch_args(&strings(&["--shell", "rm"]), Path::new("/tmp")).is_err());
-        assert!(parse_launch_args(&strings(&["--app"]), Path::new("/tmp")).is_err());
-        assert!(parse_launch_args(&strings(&["--open"]), Path::new("/tmp")).is_err());
-    }
-
-    #[test]
-    fn ignores_a_leading_executable_argument() {
-        let requests = parse_launch_args(
-            &strings(&["/opt/general-bots/generalbots", "--app", "docs"]),
-            Path::new("/tmp"),
-        )
-        .unwrap();
-        assert_eq!(requests.len(), 1);
-        assert_eq!(requests[0].kind(), "app");
-    }
-
-    #[test]
-    fn queue_delivers_each_request_exactly_once() {
-        let queue = DesktopLaunchQueue::default();
-        queue
-            .push_args(&strings(&["--app", "sheet"]), Path::new("/tmp"))
-            .unwrap();
-        queue
-            .push_args(&strings(&["--open", "/tmp/a.xlsx"]), Path::new("/tmp"))
-            .unwrap();
-        assert_eq!(queue.len(), 2);
-        let first = queue.take_json();
-        assert_eq!(first.len(), 2);
-        assert_eq!(first[0]["kind"], "app");
-        assert_eq!(first[0]["appId"], "sheet");
-        assert!(first[0]["id"].as_u64().is_some());
-        assert_eq!(first[1]["kind"], "open");
-        assert_eq!(first[1]["path"], "/tmp/a.xlsx");
-        assert_eq!(first[1]["appId"], "sheet");
-        assert!(queue.take_json().is_empty(), "requests must not be delivered twice");
-    }
-
-    #[test]
-    fn failed_parse_does_not_enqueue_partial_requests() {
-        let queue = DesktopLaunchQueue::default();
-        let result = queue.push_args(
-            &strings(&["--app", "sheet", "--open", "unsupported.exe"]),
-            Path::new("/tmp"),
-        );
-        assert!(result.is_err());
-        assert!(queue.is_empty());
-    }
-
-    #[test]
-    fn known_ids_match_desktop_policy_and_have_no_duplicates() {
-        let mut seen = std::collections::BTreeSet::new();
-        for id in KNOWN_DESKTOP_APP_IDS {
-            assert!(seen.insert(*id), "duplicate known app id {id}");
-            assert!(!["settings", "about", "preview", "minutes", "events", "plugins"]
-                .contains(id));
-        }
-        assert!(is_known_desktop_app_id("photos"));
-        assert!(is_known_desktop_app_id("sheet"));
-        assert!(is_known_desktop_app_id("docs"));
-        assert!(is_known_desktop_app_id("slides"));
-    }
-}
+#[path = "requests_tests.rs"]
+mod tests;

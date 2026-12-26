@@ -59,6 +59,35 @@ for candidate in "$HOST_APP/Contents/Resources/icon.icns" "$ROOT/botapp/icons/ic
 done
 [ -n "$ICON_SOURCE" ] || { echo "missing icon.icns artwork" >&2; exit 1; }
 
+# Per-app icons are generated from the same artwork by
+# `generate-icons --out <dir>` (scripts/botcheck, also run by package.sh).
+# Each helper bundle gets its own tinted .icns instead of sharing the host icon.
+APP_ICON_SOURCE=""
+for candidate in \
+  "${GB_DESKTOP_ICON_DIR:-}" \
+  "$HOST_APP/Contents/Resources/icons/macos" \
+  "$(dirname "$HOST_APP")/icons/macos" \
+  "$ROOT/desktop/icons/macos" \
+  "$ROOT/desktop/macos/icons/macos"; do
+  if [ -n "$candidate" ] && [ -d "$candidate" ]; then APP_ICON_SOURCE="$candidate"; break; fi
+done
+find_app_icon() {
+  local app_id="$1"
+  if [ -z "$APP_ICON_SOURCE" ]; then
+    echo "missing per-app icon for $app_id; run: cargo run --manifest-path scripts/botcheck/Cargo.toml --no-default-features --features icons --bin generate-icons -- --root . --out desktop/macos/icons" >&2
+    exit 1
+  fi
+  local icon="$APP_ICON_SOURCE/general-bots-${app_id}.icns"
+  if [ ! -s "$icon" ]; then
+    if [ -n "${GB_DESKTOP_ICON_DIR:-}" ]; then
+      # GB_DESKTOP_ICON_DIR may point at the generator output root (icons/).
+      icon="$GB_DESKTOP_ICON_DIR/macos/general-bots-${app_id}.icns"
+    fi
+  fi
+  [ -s "$icon" ] || { echo "missing per-app icon for $app_id in $APP_ICON_SOURCE" >&2; exit 1; }
+  printf '%s\n' "$icon"
+}
+
 LSREGISTER="/System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister"
 CODESIGN_IDENTITY="${GB_CODESIGN_IDENTITY:--}"
 
@@ -163,7 +192,13 @@ make_helper_bundle() {
     bundle_id="org.generalbots.desktop.app.${app_id}"
   fi
   mkdir -p "$bundle/Contents/MacOS" "$bundle/Contents/Resources"
-  cp "$ICON_SOURCE" "$bundle/Contents/Resources/AppIcon.icns"
+  if [ "$arg_mode" = "launcher" ]; then
+    cp "$ICON_SOURCE" "$bundle/Contents/Resources/AppIcon.icns"
+  else
+    local app_icon
+    app_icon="$(find_app_icon "$app_id")"
+    cp "$app_icon" "$bundle/Contents/Resources/AppIcon.icns"
+  fi
   local plist="$bundle/Contents/Info.plist"
   {
     printf '<?xml version="1.0" encoding="UTF-8"?>\n'

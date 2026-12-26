@@ -65,6 +65,7 @@ libc = { workspace = true }
 
 [target.'cfg(windows)'.dependencies]
 thiserror = { workspace = true }
+raw-window-handle = "0.6"
 # Stops the local stack's services on exit (process list and termination).
 windows-sys = { version = "0.61", features = [
     "Win32_Foundation",

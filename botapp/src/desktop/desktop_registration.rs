@@ -15,6 +15,12 @@ const APPS_TSV: &str = include_str!("../../../desktop/linux/apps.tsv");
 const FORMATS_TSV: &str = include_str!("../../../desktop/linux/file-formats.tsv");
 const LAUNCHER_DESKTOP_ID: &str = "org.generalbots.desktop.Launcher.desktop";
 
+#[path = "desktop_registration_platform.rs"]
+mod platform;
+#[cfg(test)]
+#[path = "desktop_registration_tests.rs"]
+mod tests;
+
 #[derive(Debug, Clone, Default, Serialize, Deserialize, PartialEq, Eq)]
 pub struct DesktopRegistrationSummary {
     pub group_name: String,
@@ -79,56 +85,13 @@ fn exe_dir() -> PathBuf {
 pub fn summary() -> DesktopRegistrationSummary {
     let platform = std::env::consts::OS.to_string();
     match platform.as_str() {
-        "windows" => {
-            let programs = env_path("APPDATA")
-                .unwrap_or_else(|| home_dir().join("AppData").join("Roaming"))
-                .join("Microsoft")
-                .join("Windows")
-                .join("Start Menu")
-                .join("Programs")
-                .join("General Bots");
-            let desktop = home_dir().join("Desktop").join("General Bots.lnk");
-            let manifest = env_path("LOCALAPPDATA")
-                .unwrap_or_else(|| home_dir().join("AppData").join("Local"))
-                .join("GeneralBots")
-                .join("desktop-artifacts.tsv");
-            DesktopRegistrationSummary {
-                group_name: "General Bots".to_string(),
-                group_path: programs.to_string_lossy().into_owned(),
-                launcher_path: programs.join("General Bots.lnk").to_string_lossy().into_owned(),
-                desktop_shortcut: desktop.to_string_lossy().into_owned(),
-                manifest_path: manifest.to_string_lossy().into_owned(),
-                platform,
-                registered: false,
-                icons_ready: false,
-                manual_step: String::new(),
-            }
-        }
-        "macos" => {
-            let applications = if Path::new("/Applications").metadata().map(|m| m.permissions().readonly()).unwrap_or(true) {
-                home_dir().join("Applications")
-            } else {
-                PathBuf::from("/Applications")
-            };
-            let group = applications.join("General Bots");
-            let desktop = home_dir().join("Desktop").join("General Bots");
-            let manifest = home_dir()
-                .join("Library")
-                .join("Application Support")
-                .join("GeneralBots")
-                .join("desktop-artifacts.tsv");
-            DesktopRegistrationSummary {
-                group_name: "General Bots".to_string(),
-                group_path: group.to_string_lossy().into_owned(),
-                launcher_path: group.join("General Bots.app").to_string_lossy().into_owned(),
-                desktop_shortcut: desktop.to_string_lossy().into_owned(),
-                manifest_path: manifest.to_string_lossy().into_owned(),
-                platform,
-                registered: false,
-                icons_ready: false,
-                manual_step: String::new(),
-            }
-        }
+        "windows" => platform::windows_summary(
+            &platform,
+            home_dir(),
+            env_path("APPDATA"),
+            env_path("LOCALAPPDATA"),
+        ),
+        "macos" => platform::macos_summary(&platform, home_dir()),
         _ => {
             let app_dir = linux_data_home().join("applications");
             let launcher = app_dir.join(LAUNCHER_DESKTOP_ID);
@@ -208,6 +171,12 @@ fn mime_types_for(app_id: &str) -> String {
         }
     }
     seen.join(";")
+}
+
+/// Desktop Entry Exec for an app tile: `%f` passes a double-clicked local
+/// file through to the shared host as a file-open request.
+pub fn app_exec_line(exe: &Path, app_id: &str) -> String {
+    format!("{} --app {app_id} %f", desktop_quote(&exe.to_string_lossy()))
 }
 
 fn desktop_entry(
@@ -352,10 +321,7 @@ pub fn register_linux() -> Result<DesktopRegistrationSummary, String> {
             }
             _ => "Office".to_string(),
         };
-        let exec_line = format!(
-            "{} --app {app_id}",
-            desktop_quote(&exe.to_string_lossy())
-        );
+        let exec_line = app_exec_line(&exe, app_id);
         let entry = app_dir.join(format!("org.generalbots.desktop.app.{app_id}.desktop"));
         fs::write(
             &entry,
@@ -457,36 +423,4 @@ pub fn register_installed() -> Result<DesktopRegistrationSummary, String> {
         return Err(info.manual_step);
     }
     register_linux()
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn exec_values_are_quoted_for_desktop_entry_rules() {
-        assert_eq!(desktop_quote("/opt/General Bots/general-bots"), "\"/opt/General Bots/general-bots\"");
-        assert_eq!(desktop_quote("/tmp/a$b\"c"), "\"/tmp/a\\$b\\\"c\"");
-    }
-
-    #[test]
-    fn mime_types_only_include_available_formats_for_the_target_app() {
-        let docs = mime_types_for("docs");
-        assert!(docs.contains("application/vnd.openxmlformats-officedocument.wordprocessingml.document"));
-        assert!(!docs.contains("application/pdf"), "unavailable pdf must not be advertised");
-        let sheet = mime_types_for("sheet");
-        assert!(sheet.contains("text/csv"));
-        assert!(!sheet.contains("application/vnd.ms-excel.sheet.binary.macroEnabled.12"));
-    }
-
-    #[test]
-    fn summary_describes_platform_group_and_shortcut() {
-        let info = summary();
-        assert_eq!(info.group_name, "General Bots");
-        assert!(!info.platform.is_empty());
-        assert!(!info.group_path.is_empty());
-        assert!(!info.launcher_path.is_empty());
-        assert!(!info.desktop_shortcut.is_empty());
-        assert!(!info.manifest_path.is_empty());
-    }
 }

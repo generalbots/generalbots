@@ -221,7 +221,9 @@ while IFS=$'\t' read -r app_id title route category; do
   fi
 
   mime_types="$(awk -F'\t' -v id="$app_id" 'NR > 1 && $5 == id && $7 == "true" { if (!seen[$2]++) { printf "%s%s", (count++ ? ";" : ""), $2 } }' "$TARGET/desktop-file-formats.tsv")"
-  exec_line="$(desktop_quote "$TARGET/start.sh") --app ${app_id}"
+  # %f passes the double-clicked local file to the shared host (--open), so a
+  # file-manager launch opens the actual document in its target app.
+  exec_line="$(desktop_quote "$TARGET/start.sh") --app ${app_id} %f"
   case "$category" in
     ai|business|office|dev|system) desktop_category="$(printf '%s' "$category" | awk '{print toupper(substr($0,1,1)) substr($0,2)}')" ;;
     *) desktop_category="Office" ;;

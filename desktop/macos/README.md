@@ -76,7 +76,11 @@ app resources). It creates `/Applications/General Bots/` with the launcher and
 one lightweight signed helper `.app` per catalog app (distinct bundle IDs,
 icons and `CFBundleDocumentTypes`/UTIs), one **General Bots** Finder alias on
 the Desktop, registers Launch Services metadata and records every owned path in
-`~/Library/Application Support/GeneralBots/desktop-artifacts.tsv`. The helper
+`~/Library/Application Support/GeneralBots/desktop-artifacts.tsv`. Per-app icons
+come from `generate-icons --out <dir>` (run by `desktop/linux/package.sh`);
+point `GB_DESKTOP_ICON_DIR` at the generated `icons/` tree (or package it under
+`Contents/Resources/icons/macos`) so each helper gets its own tinted
+`general-bots-<id>.icns` instead of sharing the host icon. The helper
 launchers forward Finder open-document events (`--open <path>`) and app
 requests (`--app <id>`) to the installed shared host. When `GB_CODESIGN_IDENTITY`
 is set the helpers are signed with that Developer ID identity; otherwise they
