@@ -325,9 +325,7 @@ pub(crate) async fn bytes_with_fidelity_from(
         if !regenerate.allows() {
             return Err(refusal);
         }
-        log::warn!(
-            "docs: rebuilding {doc_id} from the text model on the caller's explicit request"
-        );
+        log::warn!("docs: rebuilding {doc_id} from the text model on the caller's explicit request");
         }
         SourceLookup::Unavailable(warning) => {
             // #4255 — a source history exists but the package could not be
@@ -342,6 +340,8 @@ pub(crate) async fn bytes_with_fidelity_from(
         }
         SourceLookup::None => {}
     }
+    // A new document's default package mirrors the editor body (no title para).
+    let title = if stored_package { title } else { "" };
     let bytes = convert_html_to_docx(title, content).map_err(DocxSourceError::Rebuild)?;
     let fidelity = if stored_package { DocxFidelity::Degraded } else { DocxFidelity::Regenerated };
     Ok(DocxBytes { bytes, fidelity, patch: report })

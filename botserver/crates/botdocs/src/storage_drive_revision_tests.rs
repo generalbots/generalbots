@@ -330,6 +330,17 @@ async fn a_new_document_saves_a_docx_package_by_default() {
     assert_eq!(target.path, docx_path);
     assert!(target.in_place);
     assert!(response.untouched_source.is_none());
+
+    let edited = saved(save(&state, Some(report.version), "<p>Fresh document EDITED</p>").await);
+    match edited.docx.as_ref() {
+        Some(DocxPackage::Preserved(_)) => {}
+        other => panic!("the next edit must patch the default package, got {other:?}"),
+    }
+    let edited_html = crate::storage_docx::convert_docx_to_html(
+        &drive.read(BUCKET, &docx_path).expect("the edited package exists"),
+    )
+    .expect("the edited package reopens");
+    assert!(edited_html.contains("Fresh document EDITED"), "{edited_html}");
 }
 
 #[tokio::test]
