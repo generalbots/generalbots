@@ -50,6 +50,12 @@ pub(crate) fn round_ms(value: f64) -> f64 {
 
 /// Minimum measured batch duration for the edit/viewport latency phases. A
 /// single operation on a small fixture can complete in a few microseconds or
+/// Deterministic edit text used by every Q04 workload; also checked after the
+/// saved package is reopened from fresh bytes.
+pub(crate) const EDIT_MARKER: &str = "q04 deterministic edit";
+
+/// Minimum measured batch duration for the edit/viewport latency phases. A
+/// single operation on a small fixture can complete in a few microseconds or
 /// less, below usable timer resolution; averaging a batch that spans at least
 /// this duration produces a repeatable per-operation latency without loosening
 /// the regression gate.

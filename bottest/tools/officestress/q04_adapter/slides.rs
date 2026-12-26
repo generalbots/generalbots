@@ -1,6 +1,6 @@
 //! Slides workload: PPTX import -> slide viewport/edit -> PPTX export (#4718).
 
-use super::metrics::{elapsed_ms, measure_batch_latency_ms, Metrics};
+use super::metrics::{elapsed_ms, measure_batch_latency_ms, Metrics, EDIT_MARKER};
 use super::probe::measure_cancellation;
 use botslides::ooxml::package::rewrite_package;
 use botslides::pptx::{export_pptx_with_original, export_to_pptx, load_pptx};
@@ -47,7 +47,6 @@ pub(crate) fn run(input: &Arc<Vec<u8>>) -> Result<Metrics, String> {
 
     let mut inserted = false;
     let edit_latency_ms = measure_batch_latency_ms(|| {
-        const EDIT_MARKER: &str = "\nq04 deterministic edit";
         let first_slide = presentation
             .slides
             .first_mut()
@@ -74,7 +73,7 @@ pub(crate) fn run(input: &Arc<Vec<u8>>) -> Result<Metrics, String> {
                 height: 60.0,
                 rotation: 0.0,
                 content: ElementContent {
-                    text: Some("q04 deterministic edit".to_string()),
+                    text: Some(EDIT_MARKER.to_string()),
                     ..Default::default()
                 },
                 style: ElementStyle::default(),
@@ -88,15 +87,15 @@ pub(crate) fn run(input: &Arc<Vec<u8>>) -> Result<Metrics, String> {
     })?;
 
     let save_started = Instant::now();
-    let bytes_rewritten = {
-        let exported = export_pptx_with_original(&presentation, Some(active_bytes.as_slice()))
-            .map_err(|error| format!("slides save failed: {error}"))?;
-        exported.bytes.len() as u64
-    };
+    let saved = export_pptx_with_original(&presentation, Some(active_bytes.as_slice()))
+        .map_err(|error| format!("slides save failed: {error}"))?
+        .bytes;
     let save_latency_ms = elapsed_ms(save_started);
+    let bytes_rewritten = saved.len() as u64;
     if bytes_rewritten == 0 {
         return Err("slides save produced no bytes".to_string());
     }
+    verify_saved_reopen(&saved)?;
 
     let probe_slide: Arc<Slide> = Arc::new(
         presentation
@@ -118,6 +117,28 @@ pub(crate) fn run(input: &Arc<Vec<u8>>) -> Result<Metrics, String> {
         cancellation_time_ms,
         bytes_rewritten,
     })
+}
+
+fn verify_saved_reopen(saved: &[u8]) -> Result<(), String> {
+    let reopened =
+        load_pptx(saved).map_err(|error| format!("slides cold reopen failed: {error}"))?;
+    if reopened.slides.is_empty() {
+        return Err("slides cold reopen decoded no slides".to_string());
+    }
+    let has_edit = reopened.slides.iter().any(|slide| {
+        slide.elements.iter().any(|element| {
+            element
+                .content
+                .text
+                .as_deref()
+                .map(|text| text.contains(EDIT_MARKER))
+                .unwrap_or(false)
+        })
+    });
+    if !has_edit {
+        return Err("slides cold reopen lost the deterministic edit".to_string());
+    }
+    Ok(())
 }
 
 fn open_deck(input: &[u8]) -> Result<Presentation, String> {

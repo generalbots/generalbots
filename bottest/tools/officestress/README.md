@@ -243,6 +243,6 @@ the summaries. No measurement is committed to the repository, and any absent
 or mismatched run remains `UNVERIFIED`. Budget ratification remains pending
 (`office_q04.status: declared-pending-measurement`) until the declared ceilings
 are reviewed against a successful same-run artifact; zero `decoded_bytes` or
-`bytes_rewritten` values are rejected as unverified, and the Q04 adapter notes
-in `q04_adapter/README.md` record the remaining large-fixture and fresh-reader
-reopen scope gaps.
+`bytes_rewritten` values are rejected as unverified. The Q04 adapter reopens
+each saved package with a fresh library reader and fails nonzero on lost edits;
+`q04_adapter/README.md` records the remaining large-fixture scope gap.

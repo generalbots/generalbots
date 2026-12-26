@@ -1,6 +1,6 @@
 //! Sheets workload: XLSX import -> bounded viewport/edit -> XLSX save (#4718).
 
-use super::metrics::{elapsed_ms, measure_batch_latency_ms, Metrics};
+use super::metrics::{elapsed_ms, measure_batch_latency_ms, Metrics, EDIT_MARKER};
 use super::probe::measure_cancellation;
 use botsheet::storage::xlsx_first_window::{read_first_window, XlsxWindowRange};
 use botsheet::storage::{
@@ -60,15 +60,15 @@ pub(crate) fn run(input: &Arc<Vec<u8>>, fixture_name: &str) -> Result<Metrics, S
             .ok_or_else(|| "sheets workbook has no worksheets".to_string())?;
         worksheet
             .data
-            .insert("0,5".to_string(), text_cell("q04 deterministic edit"));
+            .insert("0,5".to_string(), text_cell(EDIT_MARKER));
         Ok(())
     })?;
 
     let save_started = Instant::now();
-    let bytes_rewritten = match produce_xlsx(&sheet) {
-        Ok(produced) => produced.bytes.len() as u64,
+    let saved = match produce_xlsx(&sheet) {
+        Ok(produced) => produced.bytes,
         Err(patch_error) => match convert_to_xlsx(&sheet) {
-            Ok(bytes) => bytes.len() as u64,
+            Ok(bytes) => bytes,
             Err(regenerate_error) => {
                 return Err(format!(
                     "sheets save failed: patch={patch_error}; regenerate={regenerate_error}"
@@ -77,9 +77,11 @@ pub(crate) fn run(input: &Arc<Vec<u8>>, fixture_name: &str) -> Result<Metrics, S
         },
     };
     let save_latency_ms = elapsed_ms(save_started);
+    let bytes_rewritten = saved.len() as u64;
     if bytes_rewritten == 0 {
         return Err("sheets save produced no bytes".to_string());
     }
+    verify_saved_reopen(&saved)?;
 
     let probe_bytes = Arc::clone(&active_bytes);
     let cancellation_time_ms = measure_cancellation(move || {
@@ -132,6 +134,26 @@ fn synthetic_package(size: usize) -> Result<Vec<u8>, String> {
         );
     }
     convert_to_xlsx(&sheet)
+}
+
+fn verify_saved_reopen(saved: &[u8]) -> Result<(), String> {
+    let reopened = import_spreadsheet_bytes(saved, "q04-reopen.xlsx", "q04-runner")
+        .map_err(|error| format!("sheets cold reopen failed: {error}"))?;
+    if decoded_cells_bytes(&reopened) == 0 {
+        return Err("sheets cold reopen decoded no workbook model bytes".to_string());
+    }
+    let has_edit = reopened.worksheets.iter().any(|worksheet| {
+        worksheet.data.values().any(|cell| {
+            cell.value
+                .as_deref()
+                .map(|text| text.contains(EDIT_MARKER))
+                .unwrap_or(false)
+        })
+    });
+    if !has_edit {
+        return Err("sheets cold reopen lost the deterministic edit".to_string());
+    }
+    Ok(())
 }
 
 fn decoded_cells_bytes(sheet: &Spreadsheet) -> u64 {

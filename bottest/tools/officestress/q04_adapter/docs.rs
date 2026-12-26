@@ -1,6 +1,6 @@
 //! Docs workload: DOCX import -> semantic viewport/edit -> DOCX export (#4718).
 
-use super::metrics::{elapsed_ms, measure_batch_latency_ms, Metrics};
+use super::metrics::{elapsed_ms, measure_batch_latency_ms, Metrics, EDIT_MARKER};
 use super::probe::measure_cancellation;
 use botdocs::semantic::{
     parse, patch, read_blocks, render, BlockKind, Operation, ReadOptions,
@@ -54,12 +54,12 @@ pub(crate) fn run(input: &Arc<Vec<u8>>) -> Result<Metrics, String> {
     let operations = match document.blocks.first() {
         Some(block) => vec![Operation::Replace {
             id: block.id.clone(),
-            text: "q04 deterministic edit".to_string(),
+            text: EDIT_MARKER.to_string(),
         }],
         None => vec![Operation::Insert {
             after: None,
             kind: BlockKind::Paragraph,
-            text: "q04 deterministic edit".to_string(),
+            text: EDIT_MARKER.to_string(),
         }],
     };
     let mut edited_html = String::new();
@@ -78,6 +78,7 @@ pub(crate) fn run(input: &Arc<Vec<u8>>) -> Result<Metrics, String> {
     if bytes_rewritten == 0 {
         return Err("docs save produced no bytes".to_string());
     }
+    verify_saved_reopen(&saved)?;
 
     let probe_html = Arc::new(take_chars(&html, 16_384));
     let cancellation_time_ms = measure_cancellation(move || {
@@ -102,6 +103,23 @@ pub(crate) fn run(input: &Arc<Vec<u8>>) -> Result<Metrics, String> {
         cancellation_time_ms,
         bytes_rewritten,
     })
+}
+
+fn verify_saved_reopen(saved: &[u8]) -> Result<(), String> {
+    let reopened_html = convert_docx_to_html(saved)
+        .map_err(|error| format!("docs cold reopen failed: {error}"))?;
+    let reopened = parse(&reopened_html);
+    if reopened.blocks.is_empty() {
+        return Err("docs cold reopen decoded no semantic blocks".to_string());
+    }
+    let has_edit = reopened
+        .blocks
+        .iter()
+        .any(|block| block.text.contains(EDIT_MARKER));
+    if !has_edit {
+        return Err("docs cold reopen lost the deterministic edit".to_string());
+    }
+    Ok(())
 }
 
 fn take_chars(text: &str, limit: usize) -> String {

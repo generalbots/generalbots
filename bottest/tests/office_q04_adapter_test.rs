@@ -119,6 +119,9 @@ fn adapter_drives_existing_docs_sheets_and_slides_library_workflows() {
         "read_blocks(",
         "patch(&document, 1, 1, &operations)",
         "convert_html_to_docx",
+        "verify_saved_reopen(&saved)",
+        "convert_docx_to_html(saved)",
+        "cold reopen lost the deterministic edit",
         "measure_cancellation",
     ] {
         assert!(docs.contains(marker), "Docs workload lost marker: {marker}");
@@ -130,6 +133,9 @@ fn adapter_drives_existing_docs_sheets_and_slides_library_workflows() {
         "XlsxWindowRange::first_viewport()",
         "produce_xlsx(&sheet)",
         "convert_to_xlsx",
+        "verify_saved_reopen(&saved)",
+        "import_spreadsheet_bytes(saved",
+        "cold reopen lost the deterministic edit",
         "measure_cancellation",
     ] {
         assert!(
@@ -144,6 +150,9 @@ fn adapter_drives_existing_docs_sheets_and_slides_library_workflows() {
         "export_to_svg(first_slide, 1280, 720)",
         "export_pptx_with_original(&presentation",
         "rewrite_package",
+        "verify_saved_reopen(&saved)",
+        "load_pptx(saved)",
+        "cold reopen lost the deterministic edit",
         "measure_cancellation",
     ] {
         assert!(
@@ -160,6 +169,150 @@ fn adapter_drives_existing_docs_sheets_and_slides_library_workflows() {
         "measure_cancellation",
     ] {
         assert!(probe.contains(marker), "cancellation probe lost: {marker}");
+    }
+}
+
+fn parse_q04_fixture_rows(
+    slo: &str,
+) -> (Vec<(String, String, u64)>, Vec<String>) {
+    let mut rows: Vec<(String, String, u64)> = Vec::new();
+    let mut errors: Vec<String> = Vec::new();
+    let mut in_block = false;
+    let mut in_workloads = false;
+    let mut id: Option<String> = None;
+    let mut fixture: Option<String> = None;
+    let mut fixture_bytes: Option<u64> = None;
+    for line in slo.lines() {
+        if line.trim() == "office_q04:" {
+            in_block = true;
+            continue;
+        }
+        if !in_block {
+            continue;
+        }
+        if !line.trim().is_empty() && !line.starts_with(' ') {
+            break;
+        }
+        let trimmed = line.trim();
+        if trimmed == "workloads:" {
+            in_workloads = true;
+            continue;
+        }
+        if !in_workloads {
+            continue;
+        }
+        if let Some(value) = trimmed.strip_prefix("- id:") {
+            if let Some(previous) = id.take() {
+                match (fixture.take(), fixture_bytes.take()) {
+                    (Some(path), Some(bytes)) => rows.push((previous, path, bytes)),
+                    _ => errors.push(format!(
+                        "Q04 workload {previous} is missing fixture or fixture_bytes"
+                    )),
+                }
+            }
+            id = Some(value.trim().to_string());
+            fixture = None;
+            fixture_bytes = None;
+        } else if let Some(value) = trimmed.strip_prefix("fixture:") {
+            fixture = Some(value.trim().to_string());
+        } else if let Some(value) = trimmed.strip_prefix("fixture_bytes:") {
+            match value.trim().parse::<u64>() {
+                Ok(parsed) => fixture_bytes = Some(parsed),
+                Err(_) => errors.push(format!(
+                    "Q04 workload {} has invalid fixture_bytes '{}'",
+                    id.as_deref().unwrap_or("-"),
+                    value.trim()
+                )),
+            }
+        }
+    }
+    if let Some(previous) = id.take() {
+        match (fixture.take(), fixture_bytes.take()) {
+            (Some(path), Some(bytes)) => rows.push((previous, path, bytes)),
+            _ => errors.push(format!(
+                "Q04 workload {previous} is missing fixture or fixture_bytes"
+            )),
+        }
+    }
+    (rows, errors)
+}
+
+#[test]
+fn q04_declared_fixture_matrix_matches_bundled_bytes_and_large_spec() {
+    let slo = read("../ops/office-slo.yaml");
+    let (rows, mut errors) = parse_q04_fixture_rows(&slo);
+    if rows.len() != 9 {
+        errors.push(format!("expected 9 Q04 workloads, found {}", rows.len()));
+    }
+    let repo = root().join("..");
+    for (id, fixture, declared_bytes) in &rows {
+        if fixture.starts_with("officestress:") {
+            if !matches!(
+                id.as_str(),
+                "docs-large" | "sheets-large" | "slides-large"
+            ) {
+                errors.push(format!("unexpected generated Q04 workload {id}"));
+            }
+            if *declared_bytes < 5 * 1024 * 1024 {
+                errors.push(format!(
+                    "generated Q04 fixture {id} must declare at least the generator minimum size"
+                ));
+            }
+            continue;
+        }
+        let path = repo.join(fixture);
+        match fs::metadata(&path) {
+            Ok(metadata) if metadata.len() == *declared_bytes => {}
+            Ok(metadata) => errors.push(format!(
+                "Q04 fixture {id} at {} has {} bytes, declared {declared_bytes}",
+                path.display(),
+                metadata.len()
+            )),
+            Err(error) => errors.push(format!(
+                "Q04 fixture {id} missing at {}: {error}",
+                path.display()
+            )),
+        }
+    }
+    for required in [
+        "docs-small",
+        "docs-typical",
+        "docs-large",
+        "sheets-small",
+        "sheets-typical",
+        "sheets-large",
+        "slides-small",
+        "slides-typical",
+        "slides-large",
+    ] {
+        if !rows.iter().any(|(id, _, _)| id == required) {
+            errors.push(format!("Q04 fixture matrix is missing workload {required}"));
+        }
+    }
+    assert!(
+        errors.is_empty(),
+        "Q04 fixture matrix is invalid: {errors:?}"
+    );
+}
+
+#[test]
+fn adapter_reopen_proof_is_shared_and_documented() {
+    let metrics = read("tools/officestress/q04_adapter/metrics.rs");
+    assert!(
+        metrics.contains("pub(crate) const EDIT_MARKER: &str = \"q04 deterministic edit\";"),
+        "Q04 adapter must share one deterministic edit marker"
+    );
+    let readme = read(README);
+    for marker in [
+        "fresh library",
+        "fails nonzero",
+        "reopen validation",
+        "does not add an eighth field",
+    ] {
+        assert!(
+            readme.contains(marker),
+            "Q04 adapter README lost reopen-proof marker: {marker}"
+        );
     }
 }
 

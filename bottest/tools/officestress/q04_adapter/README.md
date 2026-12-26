@@ -18,6 +18,11 @@ Each app is driven in-process through its public library surface:
 
 `decoded_bytes` is the decoded HTML/model size actually produced from the fixture.
 `bytes_rewritten` is the byte length actually produced by the save/export step.
+After the timed save, each adapter reopens the saved bytes from a fresh library
+reader (`convert_docx_to_html` + semantic parse, `import_spreadsheet_bytes`,
+`load_pptx`) and fails nonzero if the deterministic edit or decoded model is
+missing. The reopen validation runs outside `save_latency_ms` and does not add
+an eighth field to the seven-field sample contract.
 Timings are wall-clock milliseconds from `Instant`, rounded to 0.000001 ms.
 The first-viewport and edit-latency phases warm up once and then time batches of
 repeated deterministic operations spanning at least 5 ms, reporting the average
@@ -124,9 +129,10 @@ comparison evidence, the A02 comparison stays `UNVERIFIED`.
   what gets measured for large classes. Large-class results therefore do not
   prove full 25/50 MiB payload parsing and should not be used to ratify those
   ceilings without either real large fixtures or an explicit scope decision.
-* **Fresh-reader reopen.** The adapter measures save/export output bytes but
-  does not reopen the rewritten bytes from a fresh reader; a cold-reopen proof
-  for Q04 save evidence remains outstanding unless supplied by separate
-  suite-level tests.
+* **Fresh-reader reopen.** Each adapter now reopens its saved/exported bytes
+  with a fresh library reader and exits nonzero when the deterministic edit or
+  decoded model is missing. The reopen check is outside `save_latency_ms` and
+  does not add a separate reopen-latency metric to the seven-field sample
+  contract.
 * **Blocked app.** `project` remains out of scope in `blocked_scope` pending
   the A04/Q03 standalone MSPDI baseline fixture.
