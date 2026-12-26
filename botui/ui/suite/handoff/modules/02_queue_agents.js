@@ -54,6 +54,13 @@ Object.assign(app, {
         const container = document.getElementById('queue-list');
         if (!container) return;
         if (!queue.length) {
+            if ((this.state.queue || []).length) {
+                container.innerHTML = '<div class="empty-state" role="status"><p>' +
+                    this.esc(t('gb-state-filtered-title', 'No matching results')) + '</p><p>' +
+                    this.esc(t('gb-state-filtered-desc', 'No results match the current filters.')) +
+                    '</p></div>';
+                return;
+            }
             container.innerHTML = '<div class="empty-state"><p>' +
                 this.esc(t('handoff-queue-empty-title', 'No open handoffs')) + '</p><p>' +
                 this.esc(t('handoff-queue-empty-desc', 'When a customer asks for a person in chat (TRANSFER TO HUMAN) or an agent escalates a conversation, it appears here.')) +
