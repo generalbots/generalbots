@@ -80,6 +80,7 @@ fn uids_carry_relationships_and_hierarchy_independent_of_row_numbers() {
             units: Some(0.5),
             ..Booking::default()
         }],
+        calendars: Vec::new(),
         written_by: "MSProject.MPP14".to_string(),
         warnings: Vec::new(),
     };
@@ -403,6 +404,7 @@ fn mpp_zero_duration_milestone_round_trip_keeps_gate_instants_durations_successo
         bookings: Vec::new(),
         written_by: "MSProject.MPP14".to_string(),
         warnings: Vec::new(),
+        calendars: Vec::new(),
     };
 
     let service = ProjectImportService::new();
