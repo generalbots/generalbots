@@ -27,7 +27,7 @@
 //! ```
 
 use crate::blocks::{u16_at, u32_at};
-use crate::layout::EPOCH_YEAR;
+use crate::layout::{EPOCH_DAY, EPOCH_MONTH, EPOCH_YEAR};
 use crate::model::{Calendar, CalendarDay, CalendarException, Shift, WorkWeek};
 use crate::MppError;
 
@@ -39,7 +39,8 @@ const KIND_DEFAULT: u16 = 1;
 const KIND_WORKING: u16 = 2;
 
 fn epoch() -> chrono::NaiveDate {
-    chrono::NaiveDate::from_ymd_opt(EPOCH_YEAR, 1, 1).expect("the epoch is a valid date")
+    chrono::NaiveDate::from_ymd_opt(EPOCH_YEAR, EPOCH_MONTH, EPOCH_DAY)
+        .expect("the epoch is a valid date")
 }
 
 /// A date as Project's day count.

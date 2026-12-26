@@ -14,11 +14,15 @@ in the workspace `Cargo.toml` and consumed by `botproject` with
 `alterion-mpp-parser = { workspace = true }`. Its runtime dependencies are the
 already-locked `cfb 0.14.0`, `chrono` and `uuid`.
 
-The Apache-2.0 license is on the workspace allowlist in `deny.toml`. The
-vendored source is byte-for-byte upstream except `VENDORED.md`. Native `.mpp`
-writing remains **unadvertised** (`MPP_NATIVE_WRITE_VERIFIED=false`) until a
-recorded Microsoft Project desktop round trip exists (#4266); the writer is
-evaluated only through the candidate seam and independent container reader.
+The Apache-2.0 license is on the workspace allowlist in `deny.toml`. Local
+Apache-2.0 section 4(b) changes are recorded in
+`3rdparty/alterion-mpp-parser/VENDORED.md`: the Microsoft Project timestamp
+epoch was corrected to 1983-12-31 (day 1 = 1984-01-01) and the resource-name
+key `739` fallback was restored. The upstream writer remains unverified against
+Microsoft Project desktop, and native `.mpp` writing remains **unadvertised**
+(`MPP_NATIVE_WRITE_VERIFIED=false`) until a recorded Microsoft Project desktop
+round trip exists (#4266); the writer is evaluated only through the candidate
+seam and independent container reader.
 
 The dependency's end-to-end proof fixtures live in
 `botserver/crates/botproject/tests/fixtures/mpp/` with their reference XML and

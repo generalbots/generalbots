@@ -108,7 +108,8 @@ fn put(
 // ------------------------------------------------------------- encodings
 
 /// A timestamp as Project writes it: tenths of a minute into the day, then
-/// days since 1984. "No date" is all ones.
+/// the day number where 1 is 1984-01-01 (day 0 is 1983-12-31). "No date" is
+/// all ones.
 fn timestamp(at: Option<chrono::NaiveDateTime>) -> Result<[u8; 4], MppError> {
     let Some(at) = at else {
         return Ok(NO_DATE.to_le_bytes());

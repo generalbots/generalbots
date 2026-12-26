@@ -5,4 +5,19 @@
 - License: Apache-2.0 (see `LICENSE`)
 - Why vendored: crates.io publishes only 0.1.1 (read-only); commit
   `bbcd93f` is 0.2.0 with the MPP14 writer used by the #4266 licensed local
-  writer evaluation. Source is byte-for-byte upstream except this note.
+  writer evaluation.
+
+## Local changes (Apache-2.0 section 4(b) notice)
+
+- Corrected the Microsoft Project timestamp epoch: day 0 is 1983-12-31 (so
+  day 1 is 1984-01-01), not 1984-01-01. This was proven by the independent
+  Microsoft Project 16.0 desktop fixture `mpp14-desktop-delivery.mpp`, whose
+  XML reference dates were one day earlier than the vendored reader's output
+  (and matches OfficeIMO's `DateTime(1983, 12, 31).AddDays(value >> 16)`).
+  The writer uses the same corrected day numbering; the synthetic fixture
+  `mpp14-nested.mpp` was adjusted to preserve its intended dates and its
+  manifest SHA-256 was updated.
+- Restored the resource-name fallback key `739` alongside key `1` in
+  `read_resources`, so the synthetic MPP14 fixture (`mpp14-nested.mpp`) still
+  reads its two named resources instead of dropping them. Microsoft Project
+  16.0 files use key `1`; older/synthetic layouts use key `739`.

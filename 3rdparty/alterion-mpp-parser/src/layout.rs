@@ -38,8 +38,11 @@ pub const DEPENDENCY_BASE: u32 = 0x0E40_0000;
 /// Every structure stream opens with this word.
 pub const MAGIC: u32 = 0xFADF_ADBA;
 
-/// Dates are counted in days from here.
-pub const EPOCH_YEAR: i32 = 1984;
+/// Dates are counted in days from here (day 0 is 1983-12-31, so day 1 is
+/// 1984-01-01; Microsoft Project stores the day number this way).
+pub const EPOCH_YEAR: i32 = 1983;
+pub const EPOCH_MONTH: u32 = 12;
+pub const EPOCH_DAY: u32 = 31;
 /// The value Project writes where there is no date.
 pub const NO_DATE: u32 = 0xFFFF_FFFF;
 

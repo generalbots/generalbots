@@ -5,7 +5,7 @@
     "version": "0.2.0",
     "license": "Apache-2.0",
     "source_commit": "bbcd93fab4ab9ac959884cd39735ecfdb1fa7914",
-    "source": "vendored 3rdparty/alterion-mpp-parser at commit bbcd93fab4ab9ac959884cd39735ecfdb1fa7914"
+    "source": "vendored 3rdparty/alterion-mpp-parser at commit bbcd93fab4ab9ac959884cd39735ecfdb1fa7914 plus local date-epoch and resource-name compatibility fixes"
   },
   "generation": "MPP14",
   "generation_policy": "Reviewed fixtures are immutable checked-in OLE Compound Files validated by botproject mpp_reader_integration tests and the sha256 entries in this manifest; there is no Node.js/npm fixture generator.",
@@ -43,7 +43,7 @@
   "fixtures": {
     "mpp14-nested.mpp": {
       "kind": "valid-mpp14",
-      "sha256": "f584e624e3936cd28f025c7061c81c013b4f9d5c1624775eff6f8b6cdf20b9be",
+      "sha256": "ac0fddeae7e672a065ee4804d4a120ff956b579a86bbae8577f4d9c84b0bc35e",
       "reference_xml": "mpp14-nested.reference.xml",
       "expected_task_uids": [
         1,
