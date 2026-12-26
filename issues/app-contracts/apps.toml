@@ -374,6 +374,8 @@ qa_fixture_issue = 4163
 routes = ["/api/ui/paper/ai/expand", "/api/ui/paper/ai/improve", "/api/ui/paper/ai/custom"]
 
 [app.people]
+# Contact search/filter and retry presentation are checked offline; the full
+# signed-in sample-tenant People MVP fixture and UAT remain pending (#4762).
 qa_owner = "business"
 qa_decision = "mixed"
 qa_fixture = "pending"

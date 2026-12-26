@@ -30,6 +30,11 @@ so only one navigation system is on screen at a time.
 
 Manage individual contact records with rich profile information.
 
+An empty directory offers **Add Contact**. A search or letter filter with no
+matching contacts instead reports that nothing matches; it does not suggest
+that the directory is empty. If the contacts service cannot be reached, People
+displays an error and **Try again**, even outside the desktop shell.
+
 | Action | Description |
 |--------|-------------|
 | **Add Contact** | Create contact with name, email, phone, company |
