@@ -47,7 +47,73 @@ hosts on `3000`/`5000`. If Zitadel was restarted independently, resume it first 
 same sourced environment. Check that only one process owns the API port before
 starting another instance.
 
-For authenticated local browser UAT, create the two disposable test accounts with
+### Two-user browser UAT without typing passwords
+On a disposable local installation, start the provisioned stack first. Require
+Zitadel on localhost port 8300, the suite and login on 3000/5000 in either order,
+Chromium, curl, jq, openssl and Python with websocket-client. From the repo run:
+
+```bash
+export BOTSERVER_STACK_PATH=/workspace/web/web-stack  # adjust to installer prefix
+bash scripts/local-uat.sh
+```
+
+On first run the installer's conf/directory/admin-pat.txt imports Alice and Bob
+as regular users. Random passwords stay in ~/.cache/vibe/tmp/gb-uat, outside
+git. Keep this private cache paired with the stack. For a replacement empty
+directory move the old cache aside first. Never reset existing accounts on a
+duplicate error. The launcher uses isolated Chromium profiles, local ephemeral
+CDP ports and the real login form. It verifies /api/auth/me and opens Docs.
+With no display the sessions are headless and separate from the preview.
+Close disposable profiles after testing. Never share profiles or tokens.
+
+The launcher materializes this single-action CDP example only in the private
+cache. Each invocation checks one state or performs one browser action.
+
+<!-- local-uat-cdp -->
+```python
+import json, sys, urllib.request, websocket
+from pathlib import Path
+
+profile, name, login, suite, step = sys.argv[1:]
+port_file = Path(profile) / "DevToolsActivePort"
+if not port_file.exists():
+    sys.exit(1)
+port = int(port_file.read_text().splitlines()[0])
+with urllib.request.urlopen(f"http://127.0.0.1:{port}/json", timeout=3) as response:
+    tabs = [t for t in json.load(response) if t["type"] == "page"]
+if len(tabs) != 1:
+    sys.exit(1)
+ws = websocket.create_connection(tabs[0]["webSocketDebuggerUrl"], suppress_origin=True, timeout=10)
+email = json.dumps(name + ".generalbots@example.com")
+origin = f"http://localhost:{login}"
+desktop = f"http://localhost:{suite}"
+actions = {
+    "ready": "!!document.querySelector('#login-btn') && typeof handleLogin==='function'",
+    "signed": "location.pathname === '/dashboard' || location.origin === '" + desktop + "'",
+    "suite": f"location.assign('{desktop}/suite/desktop.html'); true",
+    "authenticated": f"""fetch('/api/auth/me').then(async r => r.ok &&
+        (await r.json()).email === {email} && !!document.querySelector('.gb-side-app-tile[data-app-id=docs]'))""",
+    "docs": "document.querySelector('.gb-side-app-tile[data-app-id=docs]').click(); true",
+    "editor": "!!document.querySelector('#doc-content[contenteditable=true]')?.offsetWidth",
+}
+if step == "submit":
+    password = json.dumps((Path(profile).parent.parent / name).read_text().strip())
+    actions[step] = f"""document.querySelector('#login-email').value={email};
+        document.querySelector('#login-password').value={password};
+        document.querySelector('#login-btn').click(); true"""
+expected = desktop if step in ("authenticated", "docs", "editor") else origin
+guard = f"if(location.origin !== '{expected}') throw Error();"
+if step in ("signed", "suite"):
+    guard = f"if(!['{origin}','{desktop}'].includes(location.origin)) throw Error();"
+params = dict(expression=guard + actions[step], returnByValue=True, awaitPromise=True)
+ws.send(json.dumps(dict(id=1, method="Runtime.evaluate", params=params)))
+if json.loads(ws.recv()).get("result", {}).get("result", {}).get("value") is not True:
+    sys.exit(1)
+print(name, step, port)
+```
+<!-- end-local-uat-cdp -->
+
+Where the external local-auth tools are installed, create the two disposable test accounts with
 `/workspace/work/local-auth/accounts.py rodriguez create` and
 `accounts.py eric create`, then run each command with `check`. Generated passwords
 are stored only under `~/.cache/vibe/gb-uat-local/*.local`; never copy them to the repository
