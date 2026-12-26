@@ -143,6 +143,8 @@ qa_fixture_issue = 4163
 routes = ["/api/chat", "/api/chat/context", "/api/chat/attachments/preview"]
 
 [app.clock]
+# #4735: offline timezone regression covers local rendering only; keep the
+# signed-in desktop, stopwatch persistence, countdown and widget fixture pending.
 qa_owner = "desktop"
 qa_decision = "decided"
 qa_fixture = "pending"
