@@ -392,3 +392,58 @@ async fn an_interrupted_write_between_package_and_fingerprint_keeps_the_package_
     assert_eq!(store.bytes(&package), Some(original));
 }
 
+#[tokio::test]
+async fn a_failed_package_write_keeps_the_fingerprint_and_retry_patches_once() {
+    let store = FaultStore::default();
+    let doc_id = new_doc_id("failed-overwrite");
+    let original = sample_docx("Old");
+    persist_and_cool(&store, "alice", &doc_id, &original, "<p>Old</p>").await;
+    let package = docx_path("alice", &doc_id);
+    let fingerprint = source_fingerprint_path("alice", &doc_id);
+    let fingerprint_before = store.bytes(&fingerprint).expect("fingerprint");
+    store.fail_write(&package, "storage write unavailable");
+    let error = persist_original_to(
+        &store, "alice", &doc_id, &sample_docx("Edited"), "<p>Edited</p>",
+    )
+    .await
+    .expect_err("the package write must fail");
+    assert!(error.contains("Failed to store the original DOCX"), "{error}");
+    assert_eq!(store.bytes(&package), Some(original.clone()));
+    assert_eq!(store.bytes(&fingerprint), Some(fingerprint_before));
+    store.clear_write(&package);
+    store.clear_writes();
+
+    let saved = bytes_with_fidelity_from(
+        &store, "alice", &doc_id, "Doc", "<p>Edited</p>", DocxRegenerate::Refuse,
+    )
+    .await
+    .expect("the retry patches the verified source");
+    assert_eq!(saved.fidelity, DocxFidelity::Preserved);
+    assert_eq!(document_xml(&saved.bytes).matches("Edited").count(), 1);
+    assert!(store.writes().is_empty());
+    assert_eq!(store.bytes(&package), Some(original));
+}
+
+#[tokio::test]
+async fn a_truncated_package_is_refused_even_when_the_fingerprint_matches() {
+    let store = FaultStore::default();
+    let doc_id = new_doc_id("truncated-untouched");
+    let original = sample_docx("Old");
+    let html = "<p>Old</p>";
+    persist_and_cool(&store, "alice", &doc_id, &original, html).await;
+    let package = docx_path("alice", &doc_id);
+    let fingerprint = source_fingerprint_path("alice", &doc_id);
+    let truncated = original[..original.len() / 2].to_vec();
+    store.seed(&package, &truncated);
+    let fingerprint_before = store.bytes(&fingerprint).expect("fingerprint");
+    store.clear_writes();
+
+    let result = bytes_with_fidelity_from(
+        &store, "alice", &doc_id, "Doc", html, DocxRegenerate::Allow,
+    )
+    .await;
+    assert_refused(result, "package_unreadable");
+    assert!(store.writes().is_empty());
+    assert_eq!(store.bytes(&package), Some(truncated));
+    assert_eq!(store.bytes(&fingerprint), Some(fingerprint_before));
+}

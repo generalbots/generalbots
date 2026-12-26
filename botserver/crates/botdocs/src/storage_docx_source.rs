@@ -269,9 +269,14 @@ pub(crate) async fn bytes_with_fidelity_from(
     match lookup_original_docx(store, user_identifier, doc_id).await {
         SourceLookup::Found(original_bytes) => {
         stored_package = true;
-        // #2044 — untouched save: the HTML is exactly what the import produced,
-        // so return the source package instead of rewriting its XML.
-        if matches_last_saved_content(store, user_identifier, doc_id, content).await {
+        // #2044/#4255 — untouched save: the HTML is exactly what the import
+        // produced and the package is a readable DOCX, so return it unchanged
+        // instead of rewriting its XML. A truncated package is never preserved.
+        if matches!(
+            crate::doc_format_gate::detect(&original_bytes),
+            crate::doc_format_gate::DetectedFormat::Docx
+        ) && matches_last_saved_content(store, user_identifier, doc_id, content).await
+        {
             return Ok(DocxBytes {
                 bytes: original_bytes,
                 fidelity: DocxFidelity::Preserved,
@@ -375,33 +380,34 @@ pub(crate) async fn persist_original_to(
         "docx_source": true,
     });
     let fingerprint_bytes = fingerprint.to_string().into_bytes();
+    let package_key = docx_path(user_identifier, doc_id);
+    let fingerprint_key = source_fingerprint_path(user_identifier, doc_id);
     if let Err(error) = store
-        .write(
-            &docx_path(user_identifier, doc_id),
-            bytes.to_vec(),
-            DOCX_CONTENT_TYPE,
-        )
+        .write(&package_key, bytes.to_vec(), DOCX_CONTENT_TYPE)
         .await
     {
-        // #4255 — even when persisting the package fails, leave the origin
-        // marker so a later cold save cannot mistake the imported document for
-        // a brand new one and overwrite recoverable bytes.
-        let _ = store
-            .write(
-                &source_fingerprint_path(user_identifier, doc_id),
-                fingerprint_bytes,
-                "application/json",
-            )
-            .await;
+        // #4255 — never advance the fingerprint over a package that was not
+        // replaced. Only a document with neither package nor marker gets one.
+        let marker_missing = store
+            .read(&fingerprint_key)
+            .await
+            .err()
+            .is_some_and(|e| error_looks_missing(&e));
+        let package_missing = store
+            .read(&package_key)
+            .await
+            .err()
+            .is_some_and(|e| error_looks_missing(&e));
+        if marker_missing && package_missing {
+            let _ = store
+                .write(&fingerprint_key, fingerprint_bytes, "application/json")
+                .await;
+        }
         return Err(format!("Failed to store the original DOCX: {error}"));
     }
     cache_for_owner(user_identifier, doc_id, bytes.to_vec()).await;
     store
-        .write(
-            &source_fingerprint_path(user_identifier, doc_id),
-            fingerprint_bytes,
-            "application/json",
-        )
+        .write(&fingerprint_key, fingerprint_bytes, "application/json")
         .await
         .map_err(|e| format!("Failed to store the DOCX fingerprint: {e}"))?;
     Ok(())
@@ -431,19 +437,10 @@ pub async fn mark_docx_source_history(
 }
 
 #[cfg(test)] #[path = "storage_docx_test_support.rs"] mod test_support;
-#[cfg(test)]
-#[path = "storage_docx_source_tests.rs"]
-mod tests;
-#[cfg(test)]
-#[path = "storage_docx_source_table_tests.rs"]
-mod table_tests;
-#[cfg(test)]
-#[path = "storage_docx_source_table_atomicity_tests.rs"]
-mod table_atomicity_tests;
-#[cfg(test)]
-#[path = "storage_docx_source_table_verification_tests.rs"]
-mod table_verification_tests;
-#[cfg(test)]
-#[path = "storage_docx_refusal_tests.rs"] mod refusal_tests;
+#[cfg(test)] #[path = "storage_docx_source_tests.rs"] mod tests;
+#[cfg(test)] #[path = "storage_docx_source_table_tests.rs"] mod table_tests;
+#[cfg(test)] #[path = "storage_docx_source_table_atomicity_tests.rs"] mod table_atomicity_tests;
+#[cfg(test)] #[path = "storage_docx_source_table_verification_tests.rs"] mod table_verification_tests;
+#[cfg(test)] #[path = "storage_docx_refusal_tests.rs"] mod refusal_tests;
 #[cfg(test)] #[path = "storage_docx_cold_failure_tests.rs"] mod cold_failure_tests;
 #[cfg(test)] #[path = "storage_docx_retry_tests.rs"] mod retry_tests;
