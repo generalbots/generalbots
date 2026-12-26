@@ -317,5 +317,5 @@ Response:
 
 - [Complete Permissions Reference](./permissions-reference.md) - Complete permission reference
 - [User Authentication](./user-auth.md) - Login and identity
-- [Security Checklist](./security-checklist.md) - Deployment hardening
+- [Security policy for administrators](./security-policy-admin.md) — controls and operator responsibilities
 - [API Endpoints](./api-endpoints.md) - Full API documentation

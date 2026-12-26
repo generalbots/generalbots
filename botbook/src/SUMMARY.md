@@ -619,7 +619,6 @@
 - [Security policy (administration)](./09-security/security-policy-admin.md)
 - [Security policy: what it means for you](./09-security/security-policy-users.md)
 - [Security Protection Tools](./09-security/protection-tools.md)
-- [Security Review Checklist for SaaS Deployment](./09-security/security-checklist.md)
 - [Signed Offline Advisory Bundle (air-gapped deployments)](./09-security/offline-advisory-bundle.md)
 - [Signed Releases, SBOM and SLSA Provenance](./09-security/signed-releases-provenance.md)
 - [SOC 2 Compliance](./09-security/soc2-compliance.md)

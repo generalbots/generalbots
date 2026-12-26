@@ -475,7 +475,6 @@
     ],
     "ops/09-security/security-model": [
       "09-security/README.md",
-      "09-security/security-checklist.md",
       "09-security/security-policy-admin.md",
       "09-security/security-policy-users.md"
     ],

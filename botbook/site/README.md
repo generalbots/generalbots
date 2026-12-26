@@ -24,6 +24,8 @@ and `botbook/src/SUMMARY.md` for the reference:
 - The Rust `prepare-content` tool writes one Markdown file per page into
   `src/content/<book>/en/`, a shared nav tree into `src/data/nav.json`, and
   mirrors `botbook/src/assets` into `public/assets`.
+  Incremental builds keep old copies. If a retired asset conflicts with a redirect,
+  move the generated `public/assets` directory aside and rebuild from the current sources.
 - `src/pages/[book]/en/[...slug].astro` renders the four editions.
 - `src/pages/[...legacy].astro` renders reference pages at their original
   paths (`/01-getting-started/overview.html`, …), rewriting `.md` links to the

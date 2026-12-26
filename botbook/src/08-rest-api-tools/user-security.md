@@ -340,6 +340,6 @@ management, and the suite exposes no UI for them.
 
 - [User Authentication](../09-security/user-auth.md) — the directory flow and token validation
 - [Password Security](../09-security/password-security.md) — policy and hashing
-- [Security checklist](../09-security/security-checklist.md) — deployment review
+- [Security policy for administrators](../09-security/security-policy-admin.md) — controls and operator responsibilities
 - [Generated auth reference](generated/api-auth.md) · [user](generated/api-user.md) · [rbac](generated/api-rbac.md) · [security](generated/api-security.md)
 - [Monitoring API](monitoring-api.md) — audit and health feeds

@@ -54,7 +54,6 @@ Authority: `botserver/crates/botsecurity-auth/src/` (`auth_api/`,
   - [Default groups and group → role seeds](#default-groups-and-group--role-seeds)
 - [Querying permissions at runtime](#querying-permissions-at-runtime)
 - [Data-handling guards tied to authorisation](#data-handling-guards-tied-to-authorisation)
-- [Verification](#verification)
 - [See also](#see-also)
 
 ## Three layers, one request
@@ -787,14 +786,6 @@ group reaches members of its children (`utils.rs:6-31`).
 | Tenant scope on every data app | branch/org scoping in the handlers; regression suite `bottest/tests/integration/tenant_isolation.rs` |
 | Secrets | Vault only; `.env` carries `VAULT_*` alone |
 | Passwords the platform stores itself (desktop local admin) | Argon2id via the `argon2` crate; see [Password Security](./password-security.md) |
-
-## Verification
-
-```bash
-cargo test -p botsecurity-auth              # route table and wildcard matching
-cargo test -p bottest --features integration tenant_isolation
-cargo run --locked --quiet --manifest-path scripts/botcheck/Cargo.toml --no-default-features --features tools,audit --bin ops-tools -- prod_readiness --only security-auth --only security-mfa --only security-webhooks
-```
 
 ## See also
 

@@ -1,6 +1,6 @@
 // Check the published HTML, including links that must work without JavaScript.
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { rowId } from "../src/lib/reference-terms.js";
 
 const { books } = JSON.parse(readFileSync("src/data/nav.json", "utf8"));
@@ -87,6 +87,12 @@ assert.equal(redirects["/03-knowledge-ai/multi-agent-orchestration.html"], "/05-
 assert.equal(redirects["/10-configuration-deployment/production-readiness.html"], "/10-configuration-deployment/operations/runbook-deploy-rollback.html");
 assert.equal(redirects["/07-user-interface/suite-manual.html"], "/standard/en/index.html");
 assert.equal(redirects["/assets/roadmap-complete.html"], indexUrl);
+assert.equal(redirects["/assets/roadmap.html"], indexUrl);
+assert.equal(redirects["/assets/project-report.html"], "/dev/en/01-the-machine/architecture-overview.html");
+assert.equal(redirects["/09-security/security-checklist.html"], "/09-security/security-policy-admin.html");
+for (const file of ["roadmap-complete.md", "project-treemap.svg", "roadmap.svg"]) {
+  assert.ok(!existsSync("dist/assets/" + file), "Retired asset in the public build: " + file);
+}
 for (const url of destinations.slice(0, -1)) assert.ok(found.has(url), `No direct guide link to ${url}`);
 for (const href of found) {
   if (href.startsWith("#")) assert.ok(index.includes(`id="${href.slice(1)}"`), `Broken topic ${href}`);

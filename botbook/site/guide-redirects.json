@@ -47,7 +47,9 @@
   "/12-ecosystem-reference/zapier-make.html": "/standard/en/09-automate/connectors-webhooks.html",
   "/ROADMAP.html": "/reference/index.html",
   "/VERIFICATION-CHECKLIST.html": "/reference/index.html",
+  "/assets/project-report.html": "/dev/en/01-the-machine/architecture-overview.html",
   "/assets/roadmap-complete.html": "/reference/index.html",
+  "/assets/roadmap.html": "/reference/index.html",
   "/executive-vision.html": "/reference/index.html",
   "/introduction.html": "/reference/index.html"
 }
