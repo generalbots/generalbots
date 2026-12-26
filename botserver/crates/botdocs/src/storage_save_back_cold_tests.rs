@@ -215,3 +215,213 @@ fn a_cold_source_fidelity_refusal_reports_model_only_and_names_the_untouched_pac
         report: patch,
     }));
 }
+
+#[tokio::test]
+async fn an_unbound_source_is_authorized_before_any_metadata_read_or_binding()
+-> Result<(), String> {
+    let store = seeded_source(sample_docx("Cross tenant"));
+    let policy = RecordingPolicy::read_only(&store);
+    let save_back = SourceSaveBack::new(&store, BOT, USER, DOC);
+    let refused = save_back
+        .plan(
+            &policy,
+            &SaveBackRequest {
+                content: "<p>My edit</p>",
+                requested: Some(&DriveSource {
+                    bucket: BOT.to_string(),
+                    path: SOURCE.to_string(),
+                }),
+                ..Default::default()
+            },
+        )
+        .await;
+    match refused {
+        Err(error) => {
+            assert_eq!(error.code(), "doc_save_read_only");
+            assert_eq!(error.status(), axum::http::StatusCode::FORBIDDEN);
+            assert_eq!(error.target(), (BOT, SOURCE));
+        }
+        Ok(_) => return Err("a denied destination must be refused before binding".to_string()),
+    }
+    assert!(save_back.binding().await.is_none(), "denied source must not be bound");
+    assert!(store.keys().is_empty(), "no sidecar may be written before authorization");
+    assert!(store.log().is_empty(), "a denied source request writes nothing");
+    Ok(())
+}
+
+#[tokio::test]
+async fn binding_an_absent_source_refuses_without_writing_a_sidecar() -> Result<(), String> {
+    let store = MemoryStore::new();
+    let save_back = SourceSaveBack::new(&store, BOT, USER, DOC);
+    let source = DriveSource {
+        bucket: BOT.to_string(),
+        path: SOURCE.to_string(),
+    };
+    match save_back.bind(&source).await {
+        Ok(_) => return Err("binding an absent source must fail".to_string()),
+        Err(message) => assert!(message.contains("does not exist"), "names absence: {message}"),
+    }
+    assert!(save_back.binding().await.is_none());
+    assert!(store.keys().is_empty(), "no empty-version binding may be recorded");
+    assert!(store.log().is_empty(), "refused bind writes nothing");
+    Ok(())
+}
+
+#[tokio::test]
+async fn a_first_save_naming_an_absent_source_is_refused_without_binding() -> Result<(), String> {
+    let store = MemoryStore::new();
+    let policy = RecordingPolicy::new(&store);
+    let save_back = SourceSaveBack::new(&store, BOT, USER, DOC);
+    let source = DriveSource {
+        bucket: BOT.to_string(),
+        path: SOURCE.to_string(),
+    };
+    let refused = save_back
+        .plan(
+            &policy,
+            &SaveBackRequest {
+                content: "<p>My edit</p>",
+                requested: Some(&source),
+                ..Default::default()
+            },
+        )
+        .await;
+    match refused {
+        Err(error) => {
+            assert_eq!(error.code(), "doc_save_target_missing");
+            assert_eq!(error.status(), axum::http::StatusCode::GONE);
+            assert_eq!(error.target(), (BOT, SOURCE));
+        }
+        Ok(_) => return Err("an absent named source must be refused".to_string()),
+    }
+    assert!(save_back.binding().await.is_none(), "absence must not leave a binding");
+    assert!(store.keys().is_empty());
+    assert!(store.log().is_empty());
+    Ok(())
+}
+
+#[tokio::test]
+async fn a_noop_save_keeps_the_source_and_emits_no_replacement_or_revoke() -> Result<(), String> {
+    let original = sample_docx("Unchanged");
+    let store = seeded_source(original.clone());
+    let policy = RecordingPolicy::new(&store);
+    let save_back = SourceSaveBack::new(&store, BOT, USER, DOC);
+    save_back
+        .bind(&DriveSource {
+            bucket: BOT.to_string(),
+            path: SOURCE.to_string(),
+        })
+        .await
+        .map_err(|error| format!("bind: {error}"))?;
+    let events_before = store.log();
+    let plan = save_back
+        .plan(
+            &policy,
+            &SaveBackRequest {
+                content: "<p>Unchanged</p>",
+                ..Default::default()
+            },
+        )
+        .await
+        .map_err(|error| error.code().to_string())?
+        .ok_or_else(|| "a bound document has a source".to_string())?;
+    let outcome = save_back
+        .write(&policy, &plan)
+        .await
+        .map_err(|error| error.code().to_string())?;
+    assert!(!outcome.overwrote, "a no-op is not a replacement");
+    assert_eq!(outcome.previous_version, outcome.new_version);
+    assert_eq!(outcome.new_version, etag(&original));
+    assert_eq!(outcome.target.path, SOURCE);
+    assert!(outcome.target.in_place);
+    assert_eq!(store.bytes(BOT, SOURCE), Some(original));
+    assert_eq!(store.log(), events_before, "a no-op writes or revokes nothing");
+    let binding = save_back.binding().await.ok_or_else(|| "binding remains".to_string())?;
+    assert_eq!(binding.version, etag(&store.bytes(BOT, SOURCE).ok_or("source")?));
+    Ok(())
+}
+
+#[tokio::test]
+async fn a_failed_public_link_revocation_leaves_source_and_binding_unchanged()
+-> Result<(), String> {
+    let original = sample_docx("Original");
+    let store = seeded_source(original.clone());
+    let policy = RecordingPolicy::fail_revoke(&store);
+    let save_back = SourceSaveBack::new(&store, BOT, USER, DOC);
+    let bound = save_back
+        .bind(&DriveSource {
+            bucket: BOT.to_string(),
+            path: SOURCE.to_string(),
+        })
+        .await
+        .map_err(|error| format!("bind: {error}"))?;
+    let sidecar = SourceBinding::sidecar_key(USER, DOC);
+    let sidecar_before = store.bytes(BOT, &sidecar).ok_or_else(|| "binding".to_string())?;
+    let plan = save_back
+        .plan(
+            &policy,
+            &SaveBackRequest {
+                content: "<p>Edited</p>",
+                ..Default::default()
+            },
+        )
+        .await
+        .map_err(|error| error.code().to_string())?
+        .ok_or_else(|| "a bound document has a source".to_string())?;
+    match save_back.write(&policy, &plan).await {
+        Err(SaveBackError::RevokeFailed { bucket, key }) => {
+            assert_eq!(bucket, BOT);
+            assert_eq!(key, SOURCE);
+        }
+        Err(other) => return Err(format!("unexpected refusal: {}", other.code())),
+        Ok(_) => return Err("a failed revocation must fail closed".to_string()),
+    }
+    assert_eq!(store.bytes(BOT, SOURCE), Some(original), "original bytes must survive");
+    assert_eq!(store.bytes(BOT, &sidecar), Some(sidecar_before), "binding must not advance");
+    assert!(
+        !store.log().iter().any(|event| event == &format!("write:{BOT}/{SOURCE}")),
+        "failed revocation must not write the source"
+    );
+    assert_eq!(save_back.binding().await.ok_or("binding")?.version, bound.version);
+    Ok(())
+}
+
+#[tokio::test]
+async fn overwrite_permission_cannot_bypass_a_fidelity_refusal() -> Result<(), String> {
+    let original = sample_docx("Only paragraph");
+    let store = seeded_source(original.clone());
+    let policy = RecordingPolicy::new(&store);
+    let save_back = SourceSaveBack::new(&store, BOT, USER, DOC);
+    save_back
+        .bind(&DriveSource {
+            bucket: BOT.to_string(),
+            path: SOURCE.to_string(),
+        })
+        .await
+        .map_err(|error| format!("bind: {error}"))?;
+    let events_before = store.log();
+    let refused = save_back
+        .plan(
+            &policy,
+            &SaveBackRequest {
+                content: "<p>First</p><p>Second</p>",
+                overwrite: true,
+                ..Default::default()
+            },
+        )
+        .await;
+    match refused {
+        Err(error @ SaveBackError::FidelityRefused { .. }) => {
+            assert_eq!(error.code(), "doc_save_fidelity_refused");
+            assert_eq!(
+                error.body()["docx_patch"]["warnings"][0]["code"].as_str(),
+                Some("paragraph_count_drift")
+            );
+        }
+        Err(other) => return Err(format!("unexpected refusal: {}", other.code())),
+        Ok(_) => return Err("overwrite must not bypass fidelity verification".to_string()),
+    }
+    assert_eq!(store.bytes(BOT, SOURCE), Some(original));
+    assert_eq!(store.log(), events_before, "refusal writes and revokes nothing");
+    Ok(())
+}

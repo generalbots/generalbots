@@ -4,13 +4,13 @@
 //! moved on and builds the bytes. `write` re-checks the version, revokes the
 //! key's public links and finally overwrites the opened object.
 
+use super::lower_fidelity::plan_docx_package;
 use super::payload::SaveBackOutcome;
 use super::store::{
     DOCX_CONTENT_TYPE, HTML_CONTENT_TYPE, SaveBackPolicy, SaveBackRequest, SaveBackStore,
     SaveFidelity, SourceBinding, object_version,
 };
-use crate::docx_patch::{DocxPatchReport, DocxPatchWarning};
-use crate::storage_core::html_to_paragraphs;
+use crate::docx_patch::DocxPatchReport;
 use crate::storage_save_back_error::SaveBackError;
 use crate::types_core::{DriveSource, SaveTargetInfo};
 
@@ -31,87 +31,6 @@ pub struct SaveBackPlan {
     pub fidelity: SaveFidelity,
     /// #3264 — typed reason behind a `regenerated` fidelity.
     pub fidelity_reason: Option<String>,
-}
-
-/// Bytes planned for one DOCX package plus how faithful they are.
-struct PlannedPackage {
-    bytes: Vec<u8>,
-    report: DocxPatchReport,
-    fidelity: SaveFidelity,
-    reason: Option<String>,
-}
-
-/// Patch the opened package, or say why it was not patched (#3264).
-///
-/// A failed patch is a refusal by default: the opened file stays byte-for-byte
-/// untouched. Only `regenerate: Allow` rebuilds from the flattened model, and
-/// that result is reported as `regenerated` with the typed reason, never as
-/// `preserved`.
-fn plan_docx_package(
-    bucket: &str,
-    key: &str,
-    original: &[u8],
-    request: &SaveBackRequest<'_>,
-) -> Result<PlannedPackage, SaveBackError> {
-    let refusal = |report: DocxPatchReport| SaveBackError::FidelityRefused {
-        bucket: bucket.to_string(),
-        key: key.to_string(),
-        report,
-    };
-    let paragraphs = html_to_paragraphs(request.content);
-    let report = match crate::docx_patch::patch_docx_with_content(
-        original,
-        &paragraphs,
-        request.content,
-    ) {
-        Ok(outcome) => {
-            if let Some(patched) = outcome.bytes {
-                return Ok(PlannedPackage {
-                    bytes: patched,
-                    report: outcome.report,
-                    fidelity: SaveFidelity::InPlace,
-                    reason: None,
-                });
-            }
-            // A positional guess would corrupt the file, and a rebuild would
-            // drop its formatting. Refuse, and keep the package untouched.
-            log::warn!(
-                "docs save-back: {key} cannot be patched safely ({}); the opened file is left untouched",
-                outcome.report.warning_codes()
-            );
-            outcome.report
-        }
-        Err(error) => {
-            log::warn!(
-                "docs save-back: {key} is not a usable package ({}): {}",
-                error.code(),
-                error.detail()
-            );
-            DocxPatchReport::refused(DocxPatchWarning::PackageUnreadable {
-                detail: error.code().to_string(),
-            })
-        }
-    };
-    if !request.regenerate.allows() {
-        return Err(refusal(report));
-    }
-    // Explicit opt-in: rebuild from the flattened model and say so.
-    let rebuilt = crate::storage_docx::convert_html_to_docx(request.title, request.content).map_err(
-        |error| {
-            log::warn!("docs save-back: rebuild of {key} failed: {error}");
-            SaveBackError::RegenerateFailed {
-                bucket: bucket.to_string(),
-                key: key.to_string(),
-            }
-        },
-    )?;
-    let reason = report.warning_codes();
-    Ok(PlannedPackage {
-        bytes: rebuilt,
-        report,
-        fidelity: SaveFidelity::Regenerated,
-        reason: Some(reason),
-    })
 }
 
 /// Save-back bound to one document of one caller.
@@ -146,12 +65,20 @@ impl<'a> SourceSaveBack<'a> {
         if bucket.is_empty() || key.is_empty() {
             return Err("source bucket and path are required".to_string());
         }
-        let metadata = self.store.metadata(bucket, key).await.ok().flatten();
+        let metadata = match self.store.metadata(bucket, key).await {
+            Ok(Some(metadata)) => metadata,
+            Ok(None) => return Err(format!("source {bucket}/{key} does not exist")),
+            Err(error) => {
+                return Err(format!(
+                    "could not read the metadata of {bucket}/{key}: {error}"
+                ));
+            }
+        };
         let binding = SourceBinding {
             bucket: bucket.to_string(),
             key: key.to_string(),
-            version: metadata.as_ref().map(object_version).unwrap_or_default(),
-            size: metadata.map(|meta| meta.size).unwrap_or(0),
+            version: object_version(&metadata),
+            size: metadata.size,
         };
         self.persist(&binding).await?;
         Ok(binding)
@@ -197,16 +124,45 @@ impl<'a> SourceSaveBack<'a> {
         let binding = match self.binding().await {
             Some(binding) => binding,
             None => match request.requested {
-                Some(source) => match self.bind(source).await {
-                    Ok(binding) => binding,
-                    Err(error) => {
-                        // A source the caller named but cannot be read is not a
-                        // failure of the save itself: the Docs copy still holds
-                        // the edit and the response does not claim a write-back.
-                        log::warn!("docs save-back: unreadable source for a save: {error}");
+                Some(source) => {
+                    let bucket = source.bucket.trim();
+                    let key = source.path.trim().trim_start_matches('/');
+                    if bucket.is_empty() || key.is_empty() {
+                        log::warn!("docs save-back: requested source has no bucket or path");
                         return Ok(None);
                     }
-                },
+                    // Re-authorize the named destination before any metadata
+                    // read or sidecar write: an unbound request must not probe
+                    // another tenant's bucket.
+                    policy.authorize(bucket, key)?;
+                    match self.store.metadata(bucket, key).await {
+                        Ok(Some(_)) => match self.bind(source).await {
+                            Ok(binding) => binding,
+                            Err(error) => {
+                                // Metadata is readable but the binding could not
+                                // be persisted: keep the Docs copy and do not
+                                // claim a write-back.
+                                log::warn!("docs save-back: unreadable source for a save: {error}");
+                                return Ok(None);
+                            }
+                        },
+                        Ok(None) => {
+                            return Err(SaveBackError::Missing {
+                                bucket: bucket.to_string(),
+                                key: key.to_string(),
+                            });
+                        }
+                        Err(error) => {
+                            log::warn!(
+                                "docs save-back: metadata read failed for {bucket}/{key}: {error}"
+                            );
+                            return Err(SaveBackError::Missing {
+                                bucket: bucket.to_string(),
+                                key: key.to_string(),
+                            });
+                        }
+                    }
+                }
                 None => return Ok(None),
             },
         };
@@ -238,12 +194,10 @@ impl<'a> SourceSaveBack<'a> {
             });
         }
 
-        let extension = binding
-            .key
-            .rsplit('.')
-            .next()
-            .unwrap_or_default()
-            .to_lowercase();
+        let extension = match binding.key.rsplit_once('.') {
+            Some((_, suffix)) => suffix.to_lowercase(),
+            None => String::new(),
+        };
         let (bytes, content_type, patch, fidelity, fidelity_reason) = match extension.as_str() {
             "docx" => match self.store.read(&binding.bucket, &binding.key).await {
                 Ok(original) => {
@@ -379,6 +333,37 @@ impl<'a> SourceSaveBack<'a> {
                 key: key.to_string(),
                 expected: plan.previous_version.clone(),
                 current: current_version,
+            });
+        }
+
+        // A no-op: identical bytes are not a new revision. Never revoke or
+        // replace the opened object when the editor changed nothing.
+        let current_bytes = match self.store.read(bucket, key).await {
+            Ok(bytes) => bytes,
+            Err(error) => {
+                log::warn!("docs save-back: read before write failed for {bucket}/{key}: {error}");
+                return Err(SaveBackError::WriteFailed {
+                    bucket: bucket.to_string(),
+                    key: key.to_string(),
+                });
+            }
+        };
+        if current_bytes == plan.bytes {
+            return Ok(SaveBackOutcome {
+                target: SaveTargetInfo {
+                    bucket: bucket.to_string(),
+                    path: key.to_string(),
+                    in_place: true,
+                },
+                overwrote: false,
+                previous_size: current.size,
+                new_size: current.size,
+                previous_version: current_version.clone(),
+                new_version: current_version,
+                fidelity: plan.fidelity,
+                fidelity_reason: plan.fidelity_reason.clone(),
+                docx_patch: plan.patch.clone(),
+                message: format!("No changes to save to {key}"),
             });
         }
 

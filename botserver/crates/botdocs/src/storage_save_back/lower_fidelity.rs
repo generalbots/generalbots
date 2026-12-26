@@ -3,10 +3,92 @@
 //! recoverable package is never replaced by regenerated text.
 
 use super::payload::SaveBackOutcome;
-use super::store::{SaveBackPolicy, SaveFidelity, object_version};
+use super::store::{SaveBackPolicy, SaveBackRequest, SaveFidelity, object_version};
 use super::write::{SaveBackPlan, SourceSaveBack};
+use crate::docx_patch::{DocxPatchReport, DocxPatchWarning};
+use crate::storage_core::html_to_paragraphs;
 use crate::storage_save_back_error::SaveBackError;
 use crate::types_core::SaveTargetInfo;
+
+/// Bytes planned for one DOCX package plus how faithful they are.
+pub(super) struct PlannedPackage {
+    pub(super) bytes: Vec<u8>,
+    pub(super) report: DocxPatchReport,
+    pub(super) fidelity: SaveFidelity,
+    pub(super) reason: Option<String>,
+}
+
+/// Patch the opened package, or say why it was not patched (#3264).
+///
+/// A failed patch is a refusal by default: the opened file stays byte-for-byte
+/// untouched. Only `regenerate: Allow` rebuilds from the flattened model, and
+/// that result is reported as `regenerated` with the typed reason, never as
+/// `preserved`.
+pub(super) fn plan_docx_package(
+    bucket: &str,
+    key: &str,
+    original: &[u8],
+    request: &SaveBackRequest<'_>,
+) -> Result<PlannedPackage, SaveBackError> {
+    let refusal = |report: DocxPatchReport| SaveBackError::FidelityRefused {
+        bucket: bucket.to_string(),
+        key: key.to_string(),
+        report,
+    };
+    let paragraphs = html_to_paragraphs(request.content);
+    let report = match crate::docx_patch::patch_docx_with_content(
+        original,
+        &paragraphs,
+        request.content,
+    ) {
+        Ok(outcome) => {
+            if let Some(patched) = outcome.bytes {
+                return Ok(PlannedPackage {
+                    bytes: patched,
+                    report: outcome.report,
+                    fidelity: SaveFidelity::InPlace,
+                    reason: None,
+                });
+            }
+            // A positional guess would corrupt the file, and a rebuild would
+            // drop its formatting. Refuse, and keep the package untouched.
+            log::warn!(
+                "docs save-back: {key} cannot be patched safely ({}); the opened file is left untouched",
+                outcome.report.warning_codes()
+            );
+            outcome.report
+        }
+        Err(error) => {
+            log::warn!(
+                "docs save-back: {key} is not a usable package ({}): {}",
+                error.code(),
+                error.detail()
+            );
+            DocxPatchReport::refused(DocxPatchWarning::PackageUnreadable {
+                detail: error.code().to_string(),
+            })
+        }
+    };
+    if !request.regenerate.allows() {
+        return Err(refusal(report));
+    }
+    // Explicit opt-in: rebuild from the flattened model and say so.
+    let rebuilt = crate::storage_docx::convert_html_to_docx(request.title, request.content)
+        .map_err(|error| {
+            log::warn!("docs save-back: rebuild of {key} failed: {error}");
+            SaveBackError::RegenerateFailed {
+                bucket: bucket.to_string(),
+                key: key.to_string(),
+            }
+        })?;
+    let reason = report.warning_codes();
+    Ok(PlannedPackage {
+        bytes: rebuilt,
+        report,
+        fidelity: SaveFidelity::Regenerated,
+        reason: Some(reason),
+    })
+}
 
 // Distinct sibling key for a lower-fidelity copy of `key`.
 use crate::storage_docx_copy::regenerated_copy_key;
