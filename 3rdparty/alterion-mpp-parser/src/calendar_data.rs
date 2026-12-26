@@ -197,8 +197,8 @@ impl Cursor<'_> {
             KIND_WORKING => CalendarDay::Working(
                 (0..count)
                     .filter_map(|index| {
-                        let start = u16_at(block, 8 + index * 2)? / 10;
-                        let length = u16_at(block, 20 + index * 4)? / 10;
+                        let start = u16_at(block, 8 + index * 2)? as u32 / 10;
+                        let length = u16_at(block, 20 + index * 4)? as u32 / 10;
                         Some(Shift {
                             start_minutes: start,
                             end_minutes: start + length,
