@@ -104,6 +104,15 @@
       return Object.prototype.hasOwnProperty.call(params, name) ? String(params[name]) : "";
     });
   }
+  function listingErrorMessage(err) {
+    const status = err && err.status;
+    if (status === 401) return t("error-http-401", "Authentication required. Please log in.");
+    if (status === 403) return t("error-http-403", "You don't have permission to access this resource.");
+    if (status === 429 || status === 503) {
+      return t("error-http-503", "Service temporarily unavailable. Please try again later.");
+    }
+    return t("photos-drive-error", "Could not reach your Drive.");
+  }
   function load() {
     const grid = element("photosGrid");
     if (!grid || !root.isConnected) return;
@@ -134,7 +143,7 @@
       signal: controller ? controller.signal : undefined,
     })
       .then(function (r) {
-        if (!r.ok) throw new Error("Drive listing failed (HTTP " + r.status + ")");
+        if (!r.ok) throw Object.assign(new Error("Drive listing failed"), { status: r.status });
         return r.json();
       })
       .then(function (payload) {
@@ -158,7 +167,7 @@
       })
       .catch(function (err) {
         if (!disposed && generation === listingGeneration && !(err && err.name === "AbortError")) {
-          renderError(err, generation);
+          renderError(new Error(listingErrorMessage(err)));
         }
       })
       .finally(function () { media.releaseController(controller); });
