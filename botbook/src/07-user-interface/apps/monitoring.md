@@ -45,10 +45,14 @@ Each tile carries its own provenance in that payload: `source`, `scope`,
 `offline`. A missing sample stays "—"; it is never rendered as a zero. The
 snapshot only counts as `live` when the four core tiles (sessions, CPU, memory,
 disk) are inside the 90-second freshness window; otherwise the view is marked
-stale or offline and keeps the last value visible.
+stale or offline and keeps the last value visible. When the feed is unavailable,
+service indicators show the last observed probe time and its running/stopped
+result as stale, not as the current status.
+Services without a sample stay unknown, and the activity indicator is not live.
 
 The grid view uses the coarser panel endpoints: `/api/monitoring/sessions`,
-`/messages`, `/resources`, `/services`, `/bots` and `/services/status`.
+`/messages`, `/resources`, `/services`, `/bots` and `/services/status`. Grid status
+updates do not overwrite the timestamped indicators from the live snapshot.
 
 ## Tile drilldown
 
