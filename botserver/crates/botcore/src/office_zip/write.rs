@@ -29,14 +29,17 @@ pub fn rewrite_package<S: AsRef<str>>(
             continue;
         };
         if let Some(bytes) = replace(target, &content)? {
-            edits.put(target, bytes);
+            if bytes != content {
+                edits.put(target, bytes);
+            }
         }
     }
     rewrite_package_editing(original, &edits)
 }
 
 /// Writes the package back with the given edits applied. Untouched entries are
-/// raw-copied in their original order; new entries are appended.
+/// raw-copied in their original order; new entries are appended. When the edits
+/// cannot change any member, the original archive bytes are returned as is.
 pub fn rewrite_package_editing(original: &[u8], edits: &PackageEdits) -> Result<Vec<u8>, String> {
     if edits.is_empty() {
         // Nothing changed, so the save must hand back the very same file.
@@ -44,6 +47,11 @@ pub fn rewrite_package_editing(original: &[u8], edits: &PackageEdits) -> Result<
     }
 
     let mut archive = open(original)?;
+    if !edits_change_package(&mut archive, edits)? {
+        // Every named replacement equals the source bytes and no member is
+        // added or removed; keep the original archive, metadata included.
+        return Ok(original.to_vec());
+    }
     let comment = archive.comment().to_vec();
     let mut output = Cursor::new(Vec::new());
 
@@ -106,6 +114,10 @@ pub fn rewrite_package_editing(original: &[u8], edits: &PackageEdits) -> Result<
 /// missing from `entries` was deleted, and a name only in `entries` is new.
 pub fn write_package(original: &[u8], entries: &[(String, Vec<u8>)]) -> Result<Vec<u8>, String> {
     let mut archive = open(original)?;
+    if !entries_change_package(&mut archive, entries)? {
+        // The model handed back the same parts; keep the original archive.
+        return Ok(original.to_vec());
+    }
     let comment = archive.comment().to_vec();
     let mut written = vec![false; entries.len()];
     let mut output = Cursor::new(Vec::new());
@@ -169,6 +181,66 @@ pub fn write_package(original: &[u8], entries: &[(String, Vec<u8>)]) -> Result<V
     }
 
     Ok(output.into_inner())
+}
+
+/// Whether any named replacement differs from the source, a removal targets an
+/// existing entry, or an entry is appended.
+fn edits_change_package<R: Read + Seek>(
+    archive: &mut ZipArchive<R>,
+    edits: &PackageEdits,
+) -> Result<bool, String> {
+    for index in 0..archive.len() {
+        let name = {
+            let entry = archive
+                .by_index(index)
+                .map_err(|error| format!("read entry {index}: {error}"))?;
+            entry_name(&entry, index)
+        };
+        let Some(name) = name else {
+            continue;
+        };
+        if edits.drops(&name) {
+            return Ok(true);
+        }
+        if let Some(replacement) = edits.replacement(&name) {
+            if !unchanged(archive, index, replacement)? {
+                return Ok(true);
+            }
+        }
+    }
+    Ok(!edits.added().is_empty())
+}
+
+/// Whether the handed-back entry list differs from the source archive: a part
+/// is missing, added, or its decompressed bytes changed.
+fn entries_change_package<R: Read + Seek>(
+    archive: &mut ZipArchive<R>,
+    entries: &[(String, Vec<u8>)],
+) -> Result<bool, String> {
+    let mut matched = vec![false; entries.len()];
+    for index in 0..archive.len() {
+        let name = {
+            let entry = archive
+                .by_index(index)
+                .map_err(|error| format!("read entry {index}: {error}"))?;
+            entry_name(&entry, index)
+        };
+        let Some(name) = name else {
+            continue;
+        };
+        let Some(position) = entries
+            .iter()
+            .enumerate()
+            .position(|(slot, (entry, _))| !matched[slot] && entry == &name)
+        else {
+            return Ok(true);
+        };
+        matched[position] = true;
+        if !unchanged(archive, index, &entries[position].1)? {
+            return Ok(true);
+        }
+    }
+    Ok(matched.iter().any(|matched| !*matched))
 }
 
 /// Copies one archive entry without decompressing or re-deflating it.

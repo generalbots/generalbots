@@ -13,6 +13,13 @@
 //! which matters for DLP/AV heuristics and for any tooling that diffs
 //! containers. The reference implementation is the Slides patcher (#2041).
 //!
+//! A save with no semantic change hands back the original bytes unchanged. A
+//! modified package is never claimed to be byte-identical to the original as a
+//! whole: the central directory and end records are re-emitted (using ZIP64
+//! records when counts or offsets require them), while untouched member
+//! payloads, their metadata and their order are preserved. Rewritten members
+//! keep their source compression method, timestamp and unix mode.
+//!
 //! Two shapes of the same rewrite are exposed:
 //!
 //! - [`rewrite_package`] / [`rewrite_package_editing`]: the caller names the
