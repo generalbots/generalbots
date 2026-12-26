@@ -26,8 +26,9 @@ jobs:
           cargo test --locked -p botproject --lib
           cargo test --manifest-path 3rdparty/alterion-mpp-parser/Cargo.toml
           cargo test --locked -p botproject --lib export::mpp_writer::tests::write_candidate_artifact_for_projectlibre_uat -- --nocapture
+          cargo test --locked -p botproject --lib export::mpp_writer::tests::write_full_candidate_artifact_for_projectlibre_uat -- --nocapture
       - name: Upload generated MPP candidate
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: mpp-candidate
-          path: target/mpp-candidate.mpp
+          path: target/mpp-candidate*.mpp

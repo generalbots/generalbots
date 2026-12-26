@@ -229,3 +229,127 @@ fn write_candidate_artifact_for_projectlibre_uat() {
     std::fs::write(&root, &bytes).expect("write candidate mpp");
     assert!(bytes.len() > 512);
 }
+
+
+#[test]
+fn write_full_candidate_artifact_for_projectlibre_uat() {
+    let (mut project, mut tasks, mut resources, mut assignments) = sample();
+    project.name = "Round Trip Verification".to_string();
+    project.start_date = date(2026, 10, 5);
+    project.end_date = Some(date(2026, 10, 9));
+    project.settings.hours_per_day = 8.0;
+    project.settings.project_start_datetime = Some(date(2026, 10, 5).and_hms_opt(8, 0, 0).expect("time"));
+    project.settings.project_finish_datetime = Some(date(2026, 10, 9).and_hms_opt(17, 0, 0).expect("time"));
+
+    tasks[0].name = "Renamed Design".to_string();
+    tasks[0].outline_level = 1;
+    tasks[0].is_summary = true;
+    tasks[0].duration_days = 2;
+    tasks[0].duration_working_minutes = Some(960);
+    tasks[0].start_date = date(2026, 10, 5);
+    tasks[0].end_date = date(2026, 10, 6);
+    tasks[0].percent_complete = 50;
+    tasks[0].actual_start = Some(date(2026, 10, 5));
+    tasks[0].actual_finish = Some(date(2026, 10, 5));
+    tasks[0].actual_hours = Some(8.0);
+    tasks[0].estimated_hours = Some(16.0);
+    tasks[0].cost = Some(1000.0);
+    tasks[0].fixed_cost = Some(50.0);
+    tasks[0].notes = Some("Renamed task note".to_string());
+
+    tasks[1].outline_level = 2;
+    tasks[1].duration_days = 2;
+    tasks[1].duration_working_minutes = Some(960);
+    tasks[1].start_date = date(2026, 10, 7);
+    tasks[1].end_date = date(2026, 10, 8);
+    tasks[1].dependencies[0].lag_working_ticks = Some(-4_800);
+
+    tasks[2].outline_level = 2;
+    tasks[2].start_date = date(2026, 10, 9);
+    tasks[2].end_date = date(2026, 10, 9);
+    tasks[2].dependencies[0].lag_working_ticks = Some(2_400);
+
+    resources[0].max_units = 100.0;
+    resources[0].standard_rate = Some(125.0);
+    let mut second = resources[0].clone();
+    second.id = Uuid::from_u128(76);
+    second.name = "Diver".to_string();
+    second.max_units = 50.0;
+    second.standard_rate = Some(80.0);
+    second.meta.source.source_uid = Some(6);
+    resources.push(second);
+
+    let mut second_assignment = assignments[0].clone();
+    second_assignment.id = Uuid::from_u128(77);
+    second_assignment.task_id = tasks[0].id;
+    second_assignment.units = 100.0;
+    second_assignment.work_hours = 16.0;
+    second_assignment.start_date = date(2026, 10, 5);
+    second_assignment.end_date = date(2026, 10, 6);
+    second_assignment.cost = 2000.0;
+    second_assignment.meta.source.source_uid = Some(2);
+    assignments.push(second_assignment);
+
+    let mut third_assignment = assignments[0].clone();
+    third_assignment.id = Uuid::from_u128(78);
+    third_assignment.resource_id = Uuid::from_u128(76);
+    third_assignment.units = 25.0;
+    third_assignment.work_hours = 2.0;
+    third_assignment.cost = 160.0;
+    third_assignment.meta.source.source_uid = Some(3);
+    assignments.push(third_assignment);
+
+    project.baselines = vec![ProjectBaselineSlot {
+        slot: 0,
+        name: "Baseline".to_string(),
+        revisions: vec![BaselineRevision {
+            id: Uuid::from_u128(79),
+            revision: 1,
+            author: "Planner".to_string(),
+            reason: "Approved baseline".to_string(),
+            approval: BaselineApproval {
+                approved: true,
+                approved_by: "Owner".to_string(),
+                approver_id: None,
+                approved_at: Utc::now(),
+                effective_at: Utc::now(),
+            },
+            captured_at: Utc::now(),
+            project_start: date(2026, 10, 5),
+            project_finish: Some(date(2026, 10, 9)),
+            currency: "USD".to_string(),
+            tasks: tasks
+                .iter()
+                .enumerate()
+                .map(|(index, task)| BaselineTask {
+                    task_id: task.id,
+                    name: task.name.clone(),
+                    wbs: task.wbs.clone(),
+                    outline_level: task.outline_level,
+                    start_date: task.start_date,
+                    end_date: task.end_date,
+                    duration_days: task.duration_days,
+                    duration_working_minutes: task.duration_working_minutes,
+                    work_hours: 8.0 * (index as f32 + 1.0),
+                    actual_hours: 4.0,
+                    cost: 100.0 * (index as f64 + 1.0),
+                    percent_complete: 10,
+                    is_summary: task.is_summary,
+                    is_milestone: task.is_milestone,
+                    time_phased: Vec::new(),
+                })
+                .collect(),
+            assignments: Vec::new(),
+        }],
+    }];
+
+    let bytes = candidate_copy(&project, &tasks, &resources, &assignments)
+        .expect("full candidate bytes for ProjectLibre UAT");
+    let root = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+        .join("../../../target/mpp-candidate-full.mpp");
+    if let Some(parent) = root.parent() {
+        std::fs::create_dir_all(parent).expect("target dir");
+    }
+    std::fs::write(&root, &bytes).expect("write full candidate mpp");
+    assert!(bytes.len() > 512);
+}
