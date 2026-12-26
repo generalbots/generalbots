@@ -8,6 +8,7 @@
     var timer = null;
     var ticks = 0;
     var loading = false;
+    var statusKind = "empty";
 
     function rootFor(context) {
         if (window.GBAnalyticsOps && typeof window.GBAnalyticsOps.resolveRoot === "function") {
@@ -63,18 +64,23 @@
         ns.renderFreshness(null);
     }
 
+    function showStatus(kind) {
+        statusKind = kind;
+        ns.setStatus(kind);
+        ns.markAllTables(kind);
+    }
+
     function load() {
         if (loading || !isVisible()) return;
         loading = true;
-        ns.setStatus("loading");
-        ns.markAllTables("loading");
+        showStatus("loading");
 
         fetch(ns.ENDPOINT + "?" + queryString(), {
             headers: { Accept: "application/json" },
             credentials: "same-origin",
         })
             .then(function (response) {
-                if (response.status === 404 || response.status === 204) return null;
+                if (response.status === 204) return null;
                 if (!response.ok) throw new Error("analytics request failed");
                 return response.json();
             })
@@ -82,16 +88,15 @@
                 var model = ns.normalize(payload);
                 if (!model) {
                     clearData();
-                    ns.setStatus("empty");
-                    ns.markAllTables("empty");
+                    showStatus("empty");
                     return;
                 }
                 ns.render(model);
+                statusKind = "ready";
             })
             .catch(function () {
                 clearData();
-                ns.setStatus("error");
-                ns.markAllTables("error");
+                showStatus("error");
             })
             .then(function () {
                 loading = false;
@@ -174,8 +179,8 @@
 
         window.addEventListener("localeChanged", function () {
             if (!isVisible()) return;
-            if (ns.lastModel) ns.render(ns.lastModel);
-            else ns.markAllTables("empty");
+            if (statusKind === "ready" && ns.lastModel) ns.render(ns.lastModel);
+            else showStatus(statusKind);
         });
     }
 
