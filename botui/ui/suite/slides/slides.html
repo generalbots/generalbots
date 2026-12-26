@@ -123,7 +123,7 @@
                     <button class="btn-icon" id="activityBtn" type="button" data-gb-command="slides.activity" data-i18n-title="command-activity" data-i18n-aria-label="command-activity" onclick="event.stopPropagation(); openSlidesActivity()" data-command-priority="53"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><polyline points="12 7 12 12 15.5 14"/></svg></button>
                 </div>
                 <div class="toolbar-group slides-command-group" role="group" aria-label="Export" data-i18n-aria-label="action-export" data-group="export">
-                    <button class="btn-icon" id="slidesSavePptxBtn" type="button" title="Save a copy" aria-label="Save a copy" data-i18n-title="docs-save-copy" data-i18n-aria-label="docs-save-copy" aria-keyshortcuts="Control+Shift+S" data-command-priority="60"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"/><polyline points="17 21 17 13 7 13 7 21"/><polyline points="7 3 7 8 15 8"/></svg></button>
+                    <button class="btn-icon" id="slidesSavePptxBtn" type="button" title="Save a copy" aria-label="Save a copy" data-i18n-title="docs-save-copy" data-i18n-aria-label="docs-save-copy" aria-keyshortcuts="Control+Shift+S" data-command-priority="60" data-command-pinned="true"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"/><polyline points="17 21 17 13 7 13 7 21"/><polyline points="7 3 7 8 15 8"/></svg></button>
                     <button class="btn-icon" id="exportBtn" type="button" hx-post="/suite/slides/forms/export" hx-vals='{"presentation_id":"current"}' hx-target="#slides-modal-container" hx-swap="innerHTML" title="Export" aria-label="Export" data-i18n-title="action-export" data-i18n-aria-label="action-export" data-command-priority="61"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="7 10 12 15 17 10"></polyline><line x1="12" y1="15" x2="12" y2="3"></line></svg></button>
                 </div>
                 <div class="toolbar-group slides-command-group" role="group" aria-label="Delivery tools" data-i18n-aria-label="slides-delivery-tools-open" data-group="delivery">
@@ -381,7 +381,9 @@
 <script src="/suite/slides/modules/85_charts_init.js"></script>
 <script src="/suite/slides/modules/98_open_guard.js"></script>
 <script src="/suite/slides/modules/99_init.js"></script>
-<script src="/suite/slides/modules/99b_deck_ledger.js"></script>
+<script src="/suite/slides/modules/99a_deck_ledger_model.js?v=1"></script>
+<script src="/suite/slides/modules/99b_deck_ledger.js?v=2"></script>
+<script src="/suite/slides/modules/99d_deck_ledger_watch.js?v=1"></script>
 <script src="/suite/js/toolbar-command.js"></script>
 <script src="/suite/js/toolbar-overflow.js"></script>
 <script src="/suite/slides/modules/08_toolbar_overflow.js"></script>

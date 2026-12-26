@@ -437,6 +437,9 @@ function maybeMarkDeckReady() {
       }));
     }
   } catch (_) { /* event is optional in offline harnesses */ }
+  if (typeof resolveDeckOpenWaiters === 'function') {
+    resolveDeckOpenWaiters(state.generation, state.deckId, { ok: true, canvas: true, ready: true });
+  }
   return true;
 }
 
@@ -499,9 +502,12 @@ function abortPendingOpenRequest() {
 }
 
 function loadDeckById(id) {
-  if (!id || id === 'current' || id === 'new') return;
+  if (!id || id === 'current' || id === 'new') return Promise.resolve({ ok: false, reason: 'invalid_id' });
   abortPendingOpenRequest();
   var generation = beginDeckOpen();
+  var opened = typeof waitForDeckOpen === 'function'
+    ? waitForDeckOpen(generation, id)
+    : Promise.resolve({ ok: true, id: id });
   slidesOpenState.viewReady = false;
   slidesOpenState.railReady = false;
   slidesOpenState.ready = false;
@@ -538,6 +544,13 @@ function loadDeckById(id) {
         ? (window.gbT ? window.gbT('slides-deck-read-retry', 'Could not read the presentation. Your current deck was not changed — try again.')
           : 'Could not read the presentation. Your current deck was not changed — try again.')
         : (err && err.message ? err.message : 'Deck not found');
+      if (typeof resolveDeckOpenWaiters === 'function') {
+        resolveDeckOpenWaiters(generation, id, {
+          ok: false,
+          retryable: retryable,
+          reason: (err && (err.code || err.message)) || 'open_failed'
+        });
+      }
       openedDeckRetry(msg, function () { loadDeckById(id); }, scope);
       // #3734 — keep the deck the user is editing on screen. Only a first open
       // with nothing rendered may show the error fragment.
@@ -549,6 +562,7 @@ function loadDeckById(id) {
         requestDeckThumbnails(id, generation);
       }
     });
+  return opened;
 }
 
 function loadNewBlankDeck() {
@@ -1256,7 +1270,7 @@ function slideElementFromDom(el, index) {
   };
 }
 
-window.gbSlidesOpenDeck = function (id) { loadDeckById(id); };
+window.gbSlidesOpenDeck = function (id) { return loadDeckById(id); };
 window.gbSlidesOpenDeckById = loadDeckById;
 window.gbSlidesOpenFromDrive = loadDrivePresentationIntoApp;
 window.gbSlidesOpenFromDevice = openDevicePresentation;

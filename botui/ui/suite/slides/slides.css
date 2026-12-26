@@ -78,6 +78,7 @@
    overflow menu but stay in the DOM so the labeled searchable menu lists them. */
 .slides-toolbar .toolbar-center .tb-overflow-collapsed,
 .slides-toolbar .toolbar-center .toolbar-group.tb-overflow-collapsed { position: absolute !important; left: -9999px !important; visibility: hidden !important; pointer-events: none !important; }
+.slides-toolbar .toolbar-center [data-command-pinned="true"] { flex: 0 0 auto; }
 /* #4195 — static loading/error placeholders must not paint over the editor. */
 .gb-state.gb-state-loading,
 .gb-state.gb-state-error { display: none !important; }
@@ -224,4 +225,17 @@
 }
 .sl-deck-ledger .sl-ledger-list li { overflow-wrap: anywhere; }
 .sl-deck-ledger .sl-ledger-clean { color: var(--id-success-text, #166534); }
+.sl-deck-ledger .sl-ledger-retry {
+  align-self: flex-start;
+  min-height: 32px;
+  padding: 4px 10px;
+  border: 1px solid var(--id-accent, #2563eb);
+  border-radius: var(--id-radius-sm, 6px);
+  background: transparent;
+  color: var(--id-accent-text, #1d4ed8);
+  font: inherit;
+  cursor: pointer;
+}
+.sl-deck-ledger .sl-ledger-retry:hover { background: var(--id-accent-soft, #eff6ff); }
+.sl-deck-ledger .sl-ledger-retry:focus-visible { outline: none; box-shadow: var(--id-focus); }
 .sl-deck-ledger[data-export-state="failed"] .sl-ledger-save-state { color: var(--id-danger-text, #b00020); }

@@ -399,6 +399,14 @@
     return 100 + index;
   }
 
+  /* #4194 — primary document actions stay in the visible row at desktop
+     widths; only secondary commands collapse into the overflow menu. */
+  function isPinnedCommand(el) {
+    if (!el) return false;
+    if (el.id === "slidesSavePptxBtn") return true;
+    return !!(el.getAttribute && el.getAttribute("data-command-pinned") === "true");
+  }
+
   /* #4195 — collapse lower-priority commands into the labeled, searchable
      overflow before the row develops an internal horizontal scroll. Collapsed
      controls stay in the DOM (display is not hidden) so the shared overflow
@@ -415,6 +423,7 @@
       if (el.closest && el.closest(".toolbar-overflow-menu")) continue;
       if (el.closest && el.closest(".gb-command-sheet")) continue;
       el.classList.remove("tb-overflow-collapsed");
+      if (isPinnedCommand(el)) continue;
       items.push(el);
     }
     var groups = root.querySelectorAll(".toolbar-group");

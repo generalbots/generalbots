@@ -490,6 +490,31 @@ function gbSlidesBindContentView(viewHost) {
     }
   }
   if (window.SlideCanvas && typeof window.SlideCanvas.attach === "function") window.SlideCanvas.attach(viewHost);
+  // #4194 — expose the deck identity on the canvas and announce readiness so a
+  // reopen check never mistakes the previous or blank canvas for the opened
+  // deck, and callers awaiting gbSlidesOpenDeck can verify the canvas matches.
+  var deckId = view && view.dataset && view.dataset.presentationId ? view.dataset.presentationId : "";
+  var canvasHost = viewHost.querySelector ? viewHost.querySelector("#slide-canvas") : null;
+  if (!canvasHost && typeof document.getElementById === "function") canvasHost = document.getElementById("slide-canvas");
+  if (canvasHost && deckId) {
+    if (canvasHost.dataset) canvasHost.dataset.deckId = deckId;
+    if (typeof canvasHost.setAttribute === "function") canvasHost.setAttribute("data-deck-id", deckId);
+    var openGen = null;
+    if (viewHost.dataset && viewHost.dataset.gbSlidesOpenGeneration !== undefined) {
+      var parsed = parseInt(viewHost.dataset.gbSlidesOpenGeneration, 10);
+      if (!isNaN(parsed)) openGen = parsed;
+    }
+    try {
+      if (typeof window.CustomEvent === "function" && document.dispatchEvent) {
+        document.dispatchEvent(new CustomEvent("gb:slides-canvas-ready", {
+          detail: { id: deckId, generation: openGen, canvas: canvasHost }
+        }));
+      }
+    } catch (_) { /* event is optional in offline harnesses */ }
+    if (typeof resolveDeckOpenWaiters === "function") {
+      resolveDeckOpenWaiters(openGen, deckId, { ok: true, canvas: true });
+    }
+  }
   // #3055 — a view swap or followed slide switch replaces the canvas DOM.
   // Repaint remembered peer cursor/selection overlays onto the new elements
   // right away instead of waiting for the peer to move again.
