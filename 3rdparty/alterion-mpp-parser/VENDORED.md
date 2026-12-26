@@ -26,3 +26,14 @@
   rejects U+0000 (`unsupported Unicode escape sequence`) when the imported
   snapshot is stored. The import mapper also removes any remaining NUL from
   task notes as defense in depth.
+- Write the minimal `/   214` presentation storage that MPXJ 14.x and
+  ProjectLibre 1.9.8 require (`Props`, empty `CV_iew`, `CFilter`, `CTable`,
+  `CGrouping`, `CEdl`, `CMap`, `CVba` and `CDrawing` storages), plus zeroed
+  custom-field table `Props` (`0x044001`). Missing `/   214` made ProjectLibre
+  and MPXJ reject the generated file before reading any task.
+- Match the MPP14 calendar day block layout read by MPXJ/ProjectLibre: kind at
+  offset 0, shift count at 2, u16 start times at 8 with a two-byte stride, and
+  u16 shift lengths at 20 with a four-byte stride. The previous u32 layout
+  produced zero-length work ranges and `WorkRangeException` in ProjectLibre.
+- Write an RTF notes value for every assignment row so its `VarMeta` entry
+  exists for independent readers instead of dropping the booking record.

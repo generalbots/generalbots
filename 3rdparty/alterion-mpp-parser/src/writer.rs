@@ -6,9 +6,10 @@
 //! is the subset of fields this crate's model carries; everything else in a
 //! record is left zero, or "no date" for dates.
 //!
-//! Views, tables, filters and the other display settings Project keeps under
-//! `/   214` are not written. Neither are hyperlinks, the names given to spare
-//! fields and their lookup lists, nor anything else the model does not hold.
+//! `/   214` gets the minimal presentation storages MPXJ and ProjectLibre
+//! require to open an MPP14 file: empty view, filter and grouping streams and
+//! table/filter `Props`. Hyperlinks, the names given to spare fields and their
+//! lookup lists, and anything else the model does not hold are not written.
 
 use std::io::{Cursor, Write};
 
@@ -1180,5 +1181,48 @@ mod tests {
         let text = String::from_utf8_lossy(&bytes);
         assert!(text.contains(FORMAT));
         assert_eq!(&bytes[12..28], &PROJECT_CLSID.to_bytes_le());
+    }
+
+    #[test]
+    fn generated_file_has_the_presentation_storage_mpxj_requires() {
+        let bytes = to_bytes(&Plan::default()).unwrap();
+        let file = cfb::CompoundFile::open(Cursor::new(bytes)).unwrap();
+        let entries: Vec<(String, bool)> = file
+            .walk()
+            .map(|entry| (entry.path().to_string_lossy().into_owned(), entry.is_stream()))
+            .collect();
+        let has = |path: &str, stream: bool| {
+            entries.iter().any(|(p, s)| p == path && *s == stream)
+        };
+        for path in ["/   214", "/   214/CVba"] {
+            assert!(has(path, false), "missing storage {path}");
+        }
+        for path in [
+            "/   214/Props",
+            "/   214/CV_iew/VarMeta",
+            "/   214/CReport/Var2Data",
+            "/   214/CGrouping/FixedMeta",
+            "/   214/CFilter/FixedData",
+            "/   214/CTable/VarMeta",
+            "/   214/CEdl/FixedMeta",
+            "/   214/CMap/FixedData",
+            "/   214/CDrawing/Var2Data",
+        ] {
+            assert!(has(path, true), "missing stream {path}");
+        }
+    }
+
+    #[test]
+    fn task_resource_and_assignment_props_carry_custom_field_slots() {
+        let bytes = to_bytes(&Plan::default()).unwrap();
+        for table in [TASKS, RESOURCES, BOOKINGS] {
+            let path = format!("{ROOT}/{table}/Props");
+            let mut file = cfb::CompoundFile::open(Cursor::new(bytes.clone())).unwrap();
+            let mut stream = file.open_stream(&path).unwrap();
+            let mut content = Vec::new();
+            std::io::Read::read_to_end(&mut stream, &mut content).unwrap();
+            let props = crate::blocks::Props::parse(&content);
+            assert_eq!(props.bytes(TABLE_CUSTOM_FIELDS).map(|b| b.len()), Some(12), "{table}");
+        }
     }
 }
