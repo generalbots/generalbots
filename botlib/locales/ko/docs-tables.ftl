@@ -124,3 +124,4 @@ docs-tables-formatting-cleared = Table formatting cleared
 docs-tables-fill-applied = Cell fill applied
 docs-tables-borders-applied = Table borders applied
 docs-tables-regions-applied = Table regions updated
+docs-tables-fit-applied = 표 너비가 업데이트되었습니다

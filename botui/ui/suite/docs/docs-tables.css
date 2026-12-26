@@ -584,11 +584,16 @@ html[data-color-scheme="dark"] .docs-doc-view table.docs-tbl-style-dark td {
 }
 @media print {
   #gb-docs-tbl-toolbar,
-  #gb-docs-tbl-toolbar.gb-dtbl-open { display: none; }
+  #gb-docs-tbl-toolbar.gb-dtbl-open,
+  .gb-dtbl-backdrop,
+  .gb-dtbl-dialog { display: none; }
   .docs-doc-view td.gb-dtbl-selected,
-  .docs-doc-view th.gb-dtbl-selected { box-shadow: none; }
+  .docs-doc-view th.gb-dtbl-selected,
+  .docs-doc-view .gb-dtbl-selected { box-shadow: none; }
   .docs-doc-view table.docs-tbl-style-plain td:focus,
   .docs-doc-view table.docs-tbl-style-plain th:focus { outline: none; }
+  .docs-doc-view table.docs-table td:focus,
+  .docs-doc-view table.docs-table th:focus { outline: none; }
   .docs-doc-view table.docs-table {
     width: 100% !important;
     max-width: 100%;
@@ -599,6 +604,8 @@ html[data-color-scheme="dark"] .docs-doc-view table.docs-tbl-style-dark td {
     min-width: 0;
     overflow-wrap: anywhere;
     word-break: break-word;
+    print-color-adjust: exact;
+    -webkit-print-color-adjust: exact;
   }
   .docs-doc-view table.docs-table thead { display: table-header-group; }
   .docs-doc-view table.docs-table tr { break-inside: avoid; }

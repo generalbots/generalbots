@@ -250,6 +250,7 @@
     var design = NS.resolveDesign(table);
     return cloneCommit(table, function (clone) {
       stripInlineDesignProps(clone, "border");
+      if (!design.borders && NS.clearDesignOverrides) NS.clearDesignOverrides(clone, false);
       NS.setDesignState(clone, { borders: !design.borders });
     });
   };
@@ -333,6 +334,7 @@
     var key = String(name || "").replace(/^docs-tbl-style-/, "");
     if (!NS.STYLE_PRESETS || !NS.STYLE_PRESETS[key]) return false;
     var applied = cloneCommit(table, function (clone) {
+      if (NS.clearDesignOverrides) NS.clearDesignOverrides(clone, true);
       stripInlineDesignProps(clone, "full");
       ownNodes(clone, "td,th").forEach(function (cell) {
         NS.toggleClass(cell, "docs-cell-shade", false);
@@ -410,7 +412,7 @@
     if (/^(none|transparent)$/i.test(value)) value = "";
     sel.model.placements.forEach(function (p) {
       if (sel.indexes.indexOf(p.ref._idx) < 0) return;
-      if (value) refClass(p.ref, "docs-cell-shade", false);
+      refClass(p.ref, "docs-cell-shade", false);
       refSetStyleProp(p.ref, "background-color", value);
     });
     var applied = commit(sel.model);

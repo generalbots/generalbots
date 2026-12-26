@@ -13,6 +13,7 @@ const vm = require("vm");
 
 const SUITE = path.resolve(__dirname, "..");
 const MODEL = path.join(SUITE, "docs", "modules", "33_tables_model.js");
+const COMMIT = path.join(SUITE, "docs", "modules", "33b_tables_commit.js");
 const FORMAT = path.join(SUITE, "docs", "modules", "34b_tables_format.js");
 const UI = path.join(SUITE, "docs", "modules", "35_tables_ui.js");
 const DIALOGS = path.join(SUITE, "docs", "modules", "35b_tables_dialogs.js");
@@ -33,6 +34,7 @@ function check(condition, label) {
 function read(file) { return fs.readFileSync(file, "utf8"); }
 
 const model = read(MODEL);
+const commit = read(COMMIT);
 const format = read(FORMAT);
 const ui = read(UI);
 const dialogs = read(DIALOGS);
@@ -95,8 +97,16 @@ check(dialogs.indexOf("data-docs-table-region") !== -1 &&
 
 // --- imported Word shading and fragment contrast (#4206) ------------------
 const applyStyleBlock = format.slice(format.indexOf("OPS.applyStyle ="), format.indexOf("function refSetStyleProp"));
+check(applyStyleBlock.indexOf("NS.clearDesignOverrides(clone, true)") !== -1,
+  "applying a preset clears stale table line/edge/custom overrides");
 check(applyStyleBlock.indexOf('NS.toggleClass(cell, "docs-cell-shade", false)') !== -1,
   "applying a preset clears imported docs-cell-shade class");
+const bordersBlock = format.slice(format.indexOf("OPS.toggleBorders ="), format.indexOf("OPS.toggleShading ="));
+check(bordersBlock.indexOf("if (!design.borders && NS.clearDesignOverrides) NS.clearDesignOverrides(clone, false)") !== -1,
+  "turning borders off clears stale line/edge overrides without dropping custom style colours");
+const fillBlock = format.slice(format.indexOf("OPS.setCellFill ="), format.indexOf("OPS.setBorders ="));
+check(/if \(sel\.indexes\.indexOf\(p\.ref\._idx\) < 0\) return;\s*refClass\(p\.ref, "docs-cell-shade", false\);/.test(fillBlock),
+  "setting or clearing a cell fill always drops the imported shade class");
 check(applyStyleBlock.indexOf('stripInlineDesignProps(clone, "full")') !== -1 &&
   format.indexOf('node.removeAttribute("bgcolor")') !== -1,
   "applying a preset strips imported inline shading attributes");
@@ -108,6 +118,23 @@ check(viewHtml.indexOf("function normalizeArticle") !== -1 &&
   viewHtml.indexOf("normalizeArticle(article)") !== -1 &&
   viewHtml.indexOf("background-color") !== -1,
   "server view fragments strip legacy article inline chrome before render");
+check(/@media print[\s\S]*?\.gb-dtbl-backdrop,\s*\.gb-dtbl-dialog\s*\{\s*display:\s*none/.test(css),
+  "print hides table dialogs and toolbars");
+check(/@media print[\s\S]*?table\.docs-table th,\s*\.docs-doc-view table\.docs-table td\s*\{[^}]*print-color-adjust:\s*exact[\s\S]*?-webkit-print-color-adjust:\s*exact/.test(css),
+  "print keeps preset cell paint exact");
+check(/@media print[\s\S]*?\.docs-doc-view \.gb-dtbl-selected\s*\{\s*box-shadow:\s*none/.test(css) &&
+  /@media print[\s\S]*?table\.docs-table td:focus,\s*\.docs-doc-view table\.docs-table th:focus\s*\{\s*outline:\s*none/.test(css),
+  "print removes selection highlights and editing focus outlines");
+
+const LOCALE_NAMES = ["en", "it", "ru", "pt-BR", "es", "fr", "de", "ja", "ko", "zh-CN"];
+const enKeys = read(path.resolve(SUITE, "..", "..", "..", "botlib", "locales", "en", "docs-tables.ftl"))
+  .match(/^[A-Za-z0-9_-]+(?=\s*=)/gm) || [];
+LOCALE_NAMES.forEach(function (locale) {
+  const catalog = read(path.resolve(SUITE, "..", "..", "..", "botlib", "locales", locale, "docs-tables.ftl"));
+  const keys = catalog.match(/^[A-Za-z0-9_-]+(?=\s*=)/gm) || [];
+  check(catalog.indexOf("docs-tables-fit-applied = ") !== -1, locale + " catalog has docs-tables-fit-applied");
+  check(enKeys.every(function (key) { return keys.indexOf(key) !== -1; }), locale + " table catalog has every English key");
+});
 function runViewHtml() {
   const sandbox = { console: console };
   sandbox.window = sandbox;
@@ -178,6 +205,7 @@ function runModel() {
   sandbox.window.window = sandbox.window;
   vm.createContext(sandbox);
   vm.runInContext(model, sandbox, { filename: "33_tables_model.js" });
+  vm.runInContext(commit, sandbox, { filename: "33b_tables_commit.js" });
   return sandbox.window.DocsTables;
 }
 const NS = runModel();
@@ -191,6 +219,24 @@ const table = new Element("table");
 NS.setDesignState(table, { style: "plain", borders: false, banded: false });
 const plain = NS.resolveDesign(table);
 check(plain.borders === false && plain.banded === false, "runtime clear-formatting design state is plain/no borders");
+
+const overridden = new Element("table");
+["data-docs-tbl-line-color", "data-docs-tbl-line-width", "data-docs-tbl-line-style", "data-docs-tbl-edges"].forEach(function (attr) {
+  overridden.setAttribute(attr, "4px");
+});
+overridden.setAttribute("style", "width:80%;--gb-dtbl-line-width:4px;--gb-dtbl-outer-width:4px;--gb-dtbl-custom-head-bg:#112233;color:#123456");
+NS.clearDesignOverrides(overridden, false);
+check(overridden.getAttribute("data-docs-tbl-line-width") === null &&
+  overridden.getAttribute("data-docs-tbl-edges") === null,
+  "runtime clears stale border/edge attributes");
+check(/width:80%/.test(overridden.getAttribute("style") || "") &&
+  /--gb-dtbl-custom-head-bg:#112233/.test(overridden.getAttribute("style") || "") &&
+  !/--gb-dtbl-line-width/.test(overridden.getAttribute("style") || ""),
+  "runtime removes line override variables while keeping width and custom style colours");
+NS.clearDesignOverrides(overridden, true);
+check(!/--gb-dtbl-custom-head-bg/.test(overridden.getAttribute("style") || "") &&
+  /color:#123456/.test(overridden.getAttribute("style") || ""),
+  "preset cleanup removes stale custom variables while preserving unrelated inline styles");
 
 if (failures.length) {
   console.error("#4206 offline checks failed: " + failures.length + " (passed " + passed + ")");

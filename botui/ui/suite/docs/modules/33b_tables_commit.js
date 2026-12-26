@@ -124,6 +124,21 @@
     return next;
   }
   NS.replaceTable = replaceTable;
+  function clearDesignOverrides(table, includeCustom) {
+    if (!table) return;
+    ["data-docs-tbl-line-color", "data-docs-tbl-line-width", "data-docs-tbl-line-style",
+     "data-docs-tbl-border-width", "data-docs-tbl-edges"].forEach(function (name) {
+      table.removeAttribute(name);
+    });
+    var pattern = includeCustom ? /^--gb-dtbl-/ : /^--gb-dtbl-(line|outer)-/;
+    var raw = String(table.getAttribute("style") || "");
+    var kept = raw.split(";").map(function (decl) { return decl.trim(); }).filter(function (decl) {
+      return decl && !pattern.test(decl);
+    });
+    if (kept.length) table.setAttribute("style", kept.join(";"));
+    else if (table.getAttribute("style") !== null) table.removeAttribute("style");
+  }
+  NS.clearDesignOverrides = clearDesignOverrides;
   function patchElementAttrs(el, attrs, skip) {
     if (!el || !el.getAttribute) return;
     var desired = {}, skipNames = skip || [], existing = [], source = el.attributes;
