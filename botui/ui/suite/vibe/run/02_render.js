@@ -42,8 +42,9 @@
         if (hasCount && isPollStale(run) && !terminal) {
             return vibeT("vibe-run-tool-calls-stale", "tool calls stale");
         }
-        if (!hasCount) return vibeT("vibe-run-tool-calls-unknown", "tool calls —");
-        var label = run.tool_call_count + " " + vibeT("vibe-run-tool-calls", "tool calls");
+        var label = hasCount ? run.tool_call_count + " " + vibeT("vibe-run-tool-calls", "tool calls")
+            : vibeT("vibe-run-tool-calls-unknown", "tool calls —");
+        if (!run) return label;
         if (run.failed_tool_call_count > 0) {
             label += " \u00B7 " + run.failed_tool_call_count + " " + vibeT("vibe-run-failed-calls", "failed");
         }
