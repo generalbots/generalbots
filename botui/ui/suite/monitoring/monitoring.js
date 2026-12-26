@@ -94,15 +94,18 @@
 
   function updateServiceStatusDots(event) {
     if (event.detail.target.id === "service-status-container") {
+      // The grid feed must not overwrite the live snapshot's timestamped indicators.
+      var grid = event.detail.target.closest(".monitoring-grid");
+      if (!grid) return;
       try {
         var data = JSON.parse(event.detail.target.textContent);
         Object.entries(data).forEach(function (entry) {
           var service = entry[0];
           var status = entry[1];
-          var dot = document.querySelector('[data-status="' + service + '"]');
+          var dot = grid.querySelector('[data-status="' + service + '"]');
           if (dot) {
-            dot.classList.remove("running", "warning", "stopped");
-            dot.classList.add(status);
+            dot.classList.remove("running", "warning", "stopped", "unknown");
+            dot.classList.add(["running", "warning", "stopped"].indexOf(status) !== -1 ? status : "unknown");
           }
         });
       } catch (e) {
