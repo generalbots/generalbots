@@ -402,6 +402,11 @@
     box-sizing: border-box;
 }
 
+.ss-export-item:focus-visible {
+    outline: 2px solid var(--id-accent);
+    outline-offset: -2px;
+}
+
 @media (prefers-reduced-motion: reduce) {
     *, *::before, *::after {
         animation-duration: 0.01ms !important;

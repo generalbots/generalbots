@@ -54,3 +54,4 @@ sheet-save-status-copy-error-storage-unavailable = Impossible d’enregistrer un
 sheet-save-status-copy-error-produce-failed = Impossible d’enregistrer une copie : la copie du classeur n’a pas pu être produite ; simplifiez la formule ou la référence concernée et réessayez.
 sheet-save-status-copy-error-candidate-invalid = Impossible d’enregistrer une copie : la copie produite n’était pas un classeur OOXML valide ; réessayez ou contactez le support.
 sheet-save-status-copy-error-upload-failed = Impossible d’enregistrer une copie : la copie n’a pas pu être écrite ; réessayez lorsque la connexion est rétablie.
+sheet-save-status-external-tab = Ce classeur a été enregistré dans un autre onglet. Rechargez-le avant d'enregistrer à nouveau.

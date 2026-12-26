@@ -178,6 +178,9 @@
     layer.appendChild(wrapper);
 
     const localOnly = Boolean(local || def.localOnly);
+    layer.tabIndex = 0;
+    layer.setAttribute("role", "group");
+    layer.setAttribute("aria-label", def.title || t("sheet-charting-default-title", "Chart"));
     layer.setAttribute("data-ss-charting-backing", localOnly ? "local" : "workbook");
     if (localOnly) {
       const badge = document.createElement("span");
@@ -226,11 +229,18 @@
     layer.setAttribute("title", localOnly
       ? t("sheet-charting-edit-hint", "Double-click to edit this local chart")
       : t("sheet-charting-edit-hint-basic", "Double-click to edit"));
-    layer.addEventListener("dblclick", function (event) {
+    const openEditor = function (event) {
       event.preventDefault();
-      event.stopImmediatePropagation();
+      if (event.stopImmediatePropagation) event.stopImmediatePropagation();
+      event.stopPropagation();
       if (window.SheetChartingPicker) window.SheetChartingPicker.open(def, layer);
-    }, true);
+    };
+    layer.addEventListener("dblclick", openEditor, true);
+    layer.addEventListener("keydown", function (event) {
+      if (event.target !== layer) return;
+      if (event.key !== "Enter" && event.key !== " " && event.key !== "F2") return;
+      openEditor(event);
+    });
     return layer;
   }
 

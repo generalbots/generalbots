@@ -201,7 +201,10 @@
 
   function open(existing, anchor) {
     const previous = window.SheetChartingPicker && window.SheetChartingPicker.dialog;
-    if (previous && previous.isConnected) previous.remove();
+    if (previous && previous.isConnected) {
+      if (typeof previous.__close === "function") previous.__close(false);
+      else previous.remove();
+    }
     const restore = document.activeElement;
     const source = existing || {};
     const dialog = document.createElement("div");
@@ -209,6 +212,7 @@
     dialog.setAttribute("role", "dialog");
     dialog.setAttribute("aria-modal", "true");
     dialog.setAttribute("aria-labelledby", "ss-charting-dialog-title");
+    dialog.setAttribute("aria-describedby", "ss-charting-backing-warning");
     dialog.tabIndex = -1;
 
     const heading = document.createElement("h2");
@@ -235,6 +239,7 @@
       const option = button("sheet-charting-type-" + type, type, "ss-charting-type-btn");
       option.setAttribute("role", "radio");
       option.setAttribute("aria-checked", type === selectedType ? "true" : "false");
+      option.tabIndex = type === selectedType ? 0 : -1;
       option.dataset.type = type;
       chooser.appendChild(option);
       typeButtons.push(option);
@@ -377,6 +382,7 @@
       const effectiveRange = applySheet(rangeInput.value, sheetSelect.value);
       const options = { header: headerToggle.checked, labelColumn: labelToggle.checked };
       let bound = window.SheetChartingData.bindRange(effectiveRange, options);
+      if (bound.tooLarge) return bound;
       if (categoryInput.value.trim()) {
         bound.labels = window.SheetChartingData.rangeLabels(applySheet(categoryInput.value, sheetSelect.value));
       }
@@ -751,11 +757,20 @@
       depthField.hidden = selectedType !== "treemap" && selectedType !== "sunburst";
       analysisFields.hidden = hidden;
       const rangeIsValid = Boolean(window.SheetChartingData.parseRange(rangeInput.value));
-      const usable = rangeIsValid && hasNumbers(def);
+      const tooLarge = Boolean(currentBound.tooLarge);
+      const usable = rangeIsValid && !tooLarge && hasNumbers(def);
       apply.disabled = !usable;
       if (!rangeIsValid) {
         preview.textContent = label("sheet-charting-status-invalid-range", "Enter a range such as A1:D10.");
         status.textContent = label("sheet-charting-status-invalid-range", "Enter a range such as A1:D10.");
+        return;
+      }
+      if (tooLarge) {
+        const message = label("sheet-charting-status-too-large",
+          "This range is too large to chart. Select at most {max} cells.",
+          { max: currentBound.limit || window.SheetChartingData.MAX_RANGE_CELLS || 100000 });
+        preview.textContent = message;
+        status.textContent = message;
         return;
       }
       if (!usable) {
@@ -904,7 +919,10 @@
     typeButtons.forEach(function (option, index) {
       option.addEventListener("click", function () {
         selectedType = option.dataset.type;
-        typeButtons.forEach(function (item) { item.setAttribute("aria-checked", item === option ? "true" : "false"); });
+        typeButtons.forEach(function (item) {
+          item.setAttribute("aria-checked", item === option ? "true" : "false");
+          item.tabIndex = item === option ? 0 : -1;
+        });
         refresh();
       });
       option.addEventListener("keydown", function (event) {
@@ -938,8 +956,8 @@
     });
 
     function focusables() {
-      return Array.from(dialog.querySelectorAll("button:not([hidden]), input:not([hidden]), select:not([hidden])"))
-        .filter(function (element) { return element.offsetParent !== null || element === apply; });
+      return Array.from(dialog.querySelectorAll("button:not([hidden]):not([disabled]), input:not([hidden]):not([disabled]), select:not([hidden]):not([disabled]), textarea:not([hidden]):not([disabled])"))
+        .filter(function (element) { return element.offsetParent !== null; });
     }
 
     function onKey(event) {
@@ -966,12 +984,20 @@
       if (!dialog.contains(event.target)) closeDialog(dialog, restore, onKey, onDown);
     }
 
+    dialog.__close = function (focusAnchor) { closeDialog(dialog, focusAnchor === false ? null : restore, onKey, onDown); };
     close.addEventListener("click", function () { closeDialog(dialog, restore, onKey, onDown); });
     cancel.addEventListener("click", function () { closeDialog(dialog, restore, onKey, onDown); });
     apply.addEventListener("click", function () {
       if (!window.SheetChartingData.parseRange(rangeInput.value)) {
         apply.disabled = true;
         status.textContent = label("sheet-charting-status-invalid-range", "Enter a range such as A1:D10.");
+        rangeInput.focus();
+        return;
+      }
+      if (currentBound && currentBound.tooLarge) {
+        status.textContent = label("sheet-charting-status-too-large",
+          "This range is too large to chart. Select at most {max} cells.",
+          { max: currentBound.limit || window.SheetChartingData.MAX_RANGE_CELLS || 100000 });
         rangeInput.focus();
         return;
       }

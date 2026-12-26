@@ -54,3 +54,4 @@ sheet-save-status-copy-error-storage-unavailable = Could not save a copy: the de
 sheet-save-status-copy-error-produce-failed = Could not save a copy: the workbook copy could not be produced; simplify the affected formula or reference and retry.
 sheet-save-status-copy-error-candidate-invalid = Could not save a copy: the produced copy was not a valid OOXML workbook; retry or contact support.
 sheet-save-status-copy-error-upload-failed = Could not save a copy: the copy could not be written; retry when the connection is restored.
+sheet-save-status-external-tab = This workbook was saved in another tab. Reload before saving again.

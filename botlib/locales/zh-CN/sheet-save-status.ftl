@@ -54,3 +54,4 @@ sheet-save-status-copy-error-storage-unavailable = 无法保存副本：无法�
 sheet-save-status-copy-error-produce-failed = 无法保存副本：无法生成工作簿副本；请简化受影响的公式或引用后重试。
 sheet-save-status-copy-error-candidate-invalid = 无法保存副本：生成的副本不是有效的 OOXML 工作簿；请重试或联系支持。
 sheet-save-status-copy-error-upload-failed = 无法保存副本：无法写入副本；连接恢复后重试。
+sheet-save-status-external-tab = 此工作簿已在另一个标签页中保存。请先重新加载，再再次保存。

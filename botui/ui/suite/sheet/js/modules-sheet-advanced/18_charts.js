@@ -16,7 +16,6 @@
     if (window.SheetCore && window.SheetCore.colX) return window.SheetCore.colX(idx);
     return HEADER_W + idx * 96;
   }
-
   function rh(idx) {
     if (window.SheetCore && window.SheetCore.rowHeight) return window.SheetCore.rowHeight(idx);
     return 24;
@@ -33,11 +32,9 @@
     if (!sheet || !sheet.worksheets || !sheet.worksheets[wsIndex()]) return [];
     return sheet.worksheets[wsIndex()].charts || [];
   }
-
   function escapeXml(s) {
     return String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&apos;");
   }
-
   function chartDomain(c) {
     let min = 0, max = 0;
     c.datasets.forEach(function (d) {
@@ -50,7 +47,6 @@
     const low = min < 0 ? min * 1.1 : 0, high = max > 0 ? max * 1.1 : 1;
     return { min: low, max: high > low ? high : low + 1 };
   }
-
   function fmtTick(v) {
     const n = Number(v) || 0;
     const opts = { maximumFractionDigits: Math.abs(n) >= 1000 ? 1 : 2 };
@@ -94,7 +90,6 @@
       if (x > w - 20) break;
     }
   }
-
   function barChart(c, w, h) {
     const domain = chartDomain(c), span = domain.max - domain.min;
     const labels = c.labels && c.labels.length ? c.labels : (c.datasets[0] && c.datasets[0].data ? c.datasets[0].data.map(function (_, i) { return String(i + 1); }) : []);
@@ -319,6 +314,8 @@
   function makeInteractable(layer, chart) {
     layer.style.pointerEvents = "auto";
     layer.style.cursor = "move";
+    layer.tabIndex = 0; layer.setAttribute("role", "group");
+    layer.setAttribute("aria-label", chart.title || chartText("sheet-charting-default-title", "Chart"));
 
     const handle = document.createElement("div");
     handle.className = "ss-chart-resize";
@@ -371,13 +368,15 @@
       beginDrag(event, "resize");
     });
     layer.title = chartText("sheet-charting-edit-hint-basic", "Double-click to edit");
-    layer.addEventListener("dblclick", function (event) {
-      event.preventDefault();
-      event.stopPropagation();
+    const openEditor = function (event) {
+      event.preventDefault(); event.stopPropagation();
       if (!window.SheetChartEditor) return;
-      window.SheetChartEditor.open(chart, layer, function (changes) {
-        updateChart(chart, changes);
-      });
+      window.SheetChartEditor.open(chart, layer, function (changes) { updateChart(chart, changes); });
+    };
+    layer.addEventListener("dblclick", openEditor);
+    layer.addEventListener("keydown", function (event) {
+      if (event.target !== layer || ["Enter", " ", "F2"].indexOf(event.key) === -1) return;
+      openEditor(event);
     });
   }
 

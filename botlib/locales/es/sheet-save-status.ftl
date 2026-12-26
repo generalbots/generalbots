@@ -54,3 +54,4 @@ sheet-save-status-copy-error-storage-unavailable = No se pudo guardar una copia:
 sheet-save-status-copy-error-produce-failed = No se pudo guardar una copia: no se pudo producir la copia del libro; simplifica la fórmula o referencia afectada y vuelve a intentarlo.
 sheet-save-status-copy-error-candidate-invalid = No se pudo guardar una copia: la copia producida no era un libro OOXML válido; vuelve a intentarlo o contacta con soporte.
 sheet-save-status-copy-error-upload-failed = No se pudo guardar una copia: no se pudo escribir la copia; vuelve a intentarlo cuando se restablezca la conexión.
+sheet-save-status-external-tab = Este libro se guardó en otra pestaña. Vuelva a cargarlo antes de guardar de nuevo.

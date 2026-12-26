@@ -54,3 +54,4 @@ sheet-save-status-copy-error-storage-unavailable = 사본을 저장할 수 없�
 sheet-save-status-copy-error-produce-failed = 사본을 저장할 수 없습니다: 통합 문서 사본을 생성할 수 없습니다. 영향받은 수식이나 참조를 단순화한 후 재시도하세요.
 sheet-save-status-copy-error-candidate-invalid = 사본을 저장할 수 없습니다: 생성된 사본이 유효한 OOXML 통합 문서가 아닙니다. 재시도하거나 지원팀에 문의하세요.
 sheet-save-status-copy-error-upload-failed = 사본을 저장할 수 없습니다: 사본을 쓸 수 없습니다. 연결이 복구되면 재시도하세요.
+sheet-save-status-external-tab = 이 통합 문서가 다른 탭에서 저장되었습니다. 다시 저장하기 전에 새로 고치세요.

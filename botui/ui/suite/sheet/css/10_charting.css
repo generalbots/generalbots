@@ -41,6 +41,10 @@
 
 .ss-charting-table-toggle:focus-visible,
 .ss-charting-type-btn:focus-visible,
+.ss-chart-float:focus-visible,
+#ss-chart-editor button:focus-visible,
+#ss-chart-editor input:focus-visible,
+#ss-chart-editor select:focus-visible,
 .ss-charting-dialog button:focus-visible,
 .ss-charting-dialog input:focus-visible,
 .ss-charting-dialog select:focus-visible {

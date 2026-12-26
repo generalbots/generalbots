@@ -54,3 +54,4 @@ sheet-save-status-copy-error-storage-unavailable = Не удалось сохр�
 sheet-save-status-copy-error-produce-failed = Не удалось сохранить копию: не удалось создать копию книги; упростите проблемную формулу или ссылку и повторите попытку.
 sheet-save-status-copy-error-candidate-invalid = Не удалось сохранить копию: созданная копия не является допустимой книгой OOXML; повторите попытку или обратитесь в поддержку.
 sheet-save-status-copy-error-upload-failed = Не удалось сохранить копию: не удалось записать копию; повторите после восстановления соединения.
+sheet-save-status-external-tab = Эта книга сохранена в другой вкладке. Перезагрузите её перед повторным сохранением.

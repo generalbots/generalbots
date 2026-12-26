@@ -54,3 +54,4 @@ sheet-save-status-copy-error-storage-unavailable = コピーを保存できま�
 sheet-save-status-copy-error-produce-failed = コピーを保存できませんでした: ブックのコピーを生成できませんでした。影響を受ける数式または参照を簡略化してから再試行してください。
 sheet-save-status-copy-error-candidate-invalid = コピーを保存できませんでした: 生成されたコピーは有効な OOXML ブックではありませんでした。再試行するか、サポートに連絡してください。
 sheet-save-status-copy-error-upload-failed = コピーを保存できませんでした: コピーを書き込めませんでした。接続が復元されてから再試行してください。
+sheet-save-status-external-tab = このブックは別のタブで保存されました。再度保存する前に再読み込みしてください。

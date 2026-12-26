@@ -54,3 +54,4 @@ sheet-save-status-copy-error-storage-unavailable = Não foi possível salvar uma
 sheet-save-status-copy-error-produce-failed = Não foi possível salvar uma cópia: a cópia da planilha não pôde ser gerada; simplifique a fórmula ou referência afetada e tente novamente.
 sheet-save-status-copy-error-candidate-invalid = Não foi possível salvar uma cópia: a cópia gerada não era uma pasta de trabalho OOXML válida; tente novamente ou contate o suporte.
 sheet-save-status-copy-error-upload-failed = Não foi possível salvar uma cópia: a cópia não pôde ser gravada; tente novamente quando a conexão for restaurada.
+sheet-save-status-external-tab = Esta pasta de trabalho foi salva em outra aba. Recarregue antes de salvar novamente.

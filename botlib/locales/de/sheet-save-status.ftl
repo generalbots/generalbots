@@ -54,3 +54,4 @@ sheet-save-status-copy-error-storage-unavailable = Kopie konnte nicht gespeicher
 sheet-save-status-copy-error-produce-failed = Kopie konnte nicht gespeichert werden: Die Arbeitsmappenkopie konnte nicht erzeugt werden; vereinfachen Sie die betroffene Formel oder Referenz und versuchen Sie es erneut.
 sheet-save-status-copy-error-candidate-invalid = Kopie konnte nicht gespeichert werden: Die erzeugte Kopie war keine gültige OOXML-Arbeitsmappe; versuchen Sie es erneut oder wenden Sie sich an den Support.
 sheet-save-status-copy-error-upload-failed = Kopie konnte nicht gespeichert werden: Die Kopie konnte nicht geschrieben werden; versuchen Sie es erneut, sobald die Verbindung wiederhergestellt ist.
+sheet-save-status-external-tab = Diese Arbeitsmappe wurde in einem anderen Tab gespeichert. Laden Sie sie neu, bevor Sie erneut speichern.

@@ -54,3 +54,4 @@ sheet-save-status-copy-error-storage-unavailable = Impossibile salvare una copia
 sheet-save-status-copy-error-produce-failed = Impossibile salvare una copia: non è stato possibile produrre la copia della cartella di lavoro; semplifica la formula o il riferimento interessato e riprova.
 sheet-save-status-copy-error-candidate-invalid = Impossibile salvare una copia: la copia prodotta non era una cartella di lavoro OOXML valida; riprova o contatta l’assistenza.
 sheet-save-status-copy-error-upload-failed = Impossibile salvare una copia: non è stato possibile scrivere la copia; riprova quando la connessione è ripristinata.
+sheet-save-status-external-tab = Questa cartella di lavoro è stata salvata in un'altra scheda. Ricaricala prima di salvare di nuovo.

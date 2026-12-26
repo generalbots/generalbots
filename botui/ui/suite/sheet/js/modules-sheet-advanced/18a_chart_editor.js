@@ -71,7 +71,11 @@ window.SheetChartEditor = (function () {
 
   function open(chart, anchorEl, onApply) {
     const existing = document.getElementById("ss-chart-editor");
-    if (existing) existing.remove();
+    if (existing) {
+      if (typeof existing.__close === "function") existing.__close(false);
+      else existing.remove();
+    }
+    const restoreFocus = document.activeElement;
     const original = {
       chart_type: chart.chart_type || "bar",
       title: chart.title || "",
@@ -83,7 +87,9 @@ window.SheetChartEditor = (function () {
     const box = document.createElement("div");
     box.id = "ss-chart-editor";
     box.setAttribute("role", "dialog");
+    box.setAttribute("aria-modal", "true");
     box.setAttribute("aria-label", t("sheet-charting-edit-title", "Edit chart"));
+    box.tabIndex = -1;
     box.style.cssText =
       "position:fixed;z-index:var(--z-overlay);width:min(520px,92vw);max-height:84vh;overflow:auto;padding:14px;border-radius: var(--id-radius-sm);" +
       "background:var(--sheet-bg-elevated,var(--id-ink));color:var(--sheet-fg,var(--id-gray-100));" +
@@ -291,18 +297,40 @@ window.SheetChartEditor = (function () {
     box.style.top = Math.max(10, top) + "px";
     box.style.left = Math.max(10, left) + "px";
 
-    const close = function () {
+    const focusables = function () {
+      return Array.prototype.slice.call(box.querySelectorAll("button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled])"))
+        .filter(function (element) { return element.offsetParent !== null; });
+    };
+    const close = function (restore) {
       box.remove();
-      document.removeEventListener("pointerdown", dismiss);
-      document.removeEventListener("keydown", onKey);
+      document.removeEventListener("pointerdown", dismiss, true);
+      document.removeEventListener("keydown", onKey, true);
+      const target = restore === false ? null : (anchorEl && (anchorEl.isConnected === undefined || anchorEl.isConnected) ? anchorEl : restoreFocus);
+      if (target && typeof target.focus === "function") target.focus();
     };
     const dismiss = function (event) {
       if (!box.contains(event.target)) close();
     };
     const onKey = function (event) {
-      if (event.key === "Escape") close();
+      if (event.key === "Escape") {
+        event.preventDefault();
+        event.stopPropagation();
+        close();
+        return;
+      }
+      if (event.key !== "Tab") return;
+      const list = focusables();
+      if (!list.length) return;
+      const first = list[0], last = list[list.length - 1];
+      if (event.shiftKey && document.activeElement === first) {
+        event.preventDefault();
+        last.focus();
+      } else if (!event.shiftKey && document.activeElement === last) {
+        event.preventDefault();
+        first.focus();
+      }
     };
-    cancel.addEventListener("click", close);
+    cancel.addEventListener("click", function () { close(); });
     save.addEventListener("click", function () {
       if (unsupportedState() !== initialUnsupported) {
         const refusal = t("sheet-charting-unsupported-edits",
@@ -325,10 +353,9 @@ window.SheetChartEditor = (function () {
       close();
       if (typeof onApply === "function" && Object.keys(changes).length) onApply(changes);
     });
-    setTimeout(function () {
-      document.addEventListener("pointerdown", dismiss);
-      document.addEventListener("keydown", onKey);
-    }, 0);
+    box.__close = close;
+    document.addEventListener("pointerdown", dismiss, true);
+    document.addEventListener("keydown", onKey, true);
     titleInput.focus();
   }
 

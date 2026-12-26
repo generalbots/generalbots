@@ -148,6 +148,15 @@
       return;
     }
     var bound = Data.bindRange(range);
+    if (bound.tooLarge) {
+      var tooLarge = document.createElement("p");
+      tooLarge.className = "gb-chart-preview-hint";
+      tooLarge.textContent = form.dataset.chartTooLarge || tr("sheet-charting-status-too-large",
+        "This range is too large to chart. Select at most {max} cells.",
+        { max: bound.limit || Data.MAX_RANGE_CELLS || 100000 });
+      preview.appendChild(tooLarge);
+      return;
+    }
     var labels = bound.labels;
     if (labelInput && labelInput.value.trim()) {
       var explicitLabels = typeof Data.rangeLabels === "function"

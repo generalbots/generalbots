@@ -1,4 +1,41 @@
-async function saveSheet(arg) {
+var __gbSheetPendingSaves = window.__GBSheetPendingSaves || (window.__GBSheetPendingSaves = {});
+var __gbSheetTabId = window.__GBSheetTabId || (window.__GBSheetTabId = "tab-" + Date.now() + "-" + Math.random().toString(36).slice(2));
+function _broadcastSheetSaved(id) {
+    if (!id) return;
+    var payload = JSON.stringify({ id: String(id), at: Date.now(), tab: __gbSheetTabId });
+    try { if (window.localStorage) window.localStorage.setItem("gb-sheet-saved:" + id, payload); } catch (_) {}
+    try {
+        if (typeof BroadcastChannel === "function") {
+            var channel = new BroadcastChannel("gb-sheet-saves");
+            channel.postMessage({ id: String(id), at: Date.now(), tab: __gbSheetTabId });
+            channel.close();
+        }
+    } catch (_) {}
+}
+function _onExternalSheetSaved(event) {
+    if (!event || !event.key || event.key.indexOf("gb-sheet-saved:") !== 0) return;
+    var msg = null;
+    try { msg = JSON.parse(event.newValue || "{}"); } catch (_) { return; }
+    if (!msg || !msg.id || msg.tab === __gbSheetTabId) return;
+    var D = window.SheetDefaults || (window.SheetDefaults = {});
+    D.externalSaveAt = D.externalSaveAt || {};
+    D.externalSaveAt[String(msg.id)] = msg.at || Date.now();
+    if (window.SheetVersion && typeof window.SheetVersion.markStale === "function") {
+        window.SheetVersion.markStale(String(msg.id));
+    }
+    var active = typeof D.currentSheetId === "function" ? String(D.currentSheetId()) : "";
+    if (active && active === String(msg.id)) {
+        var text = typeof window.gbT === "function"
+            ? window.gbT("sheet-save-status-external-tab", "This workbook was saved in another tab. Reload before saving again.")
+            : "This workbook was saved in another tab. Reload before saving again.";
+        if (typeof sheetNotify === "function") sheetNotify(text, true);
+    }
+}
+if (!window.__GBSheetSaveTabBound) {
+    window.__GBSheetSaveTabBound = true;
+    if (window.addEventListener) window.addEventListener("storage", _onExternalSheetSaved);
+}
+function saveSheet(arg) {
     var ctx = _sheetCtx(arg);
     // #4133 — a Ctrl+S or close hook fired from another app's window must not
     // save (and re-list) this workbook there.
@@ -19,6 +56,9 @@ async function saveSheet(arg) {
     var id = getLiveSheetId(ctx);
     var payload = { name: name, action: 'save' };
     if (id) payload.id = id;
+    var saveKey = (id && id !== "current" && id !== "loading") ? String(id) : "win:" + (ctx.inst && ctx.inst.windowId ? ctx.inst.windowId : "current");
+    if (__gbSheetPendingSaves[saveKey]) return __gbSheetPendingSaves[saveKey];
+    var saveBody = async function () {
     var grid = ctx.inst ? ctx.inst.grid : window.SheetVirtualGrid;
     if (grid && grid.editingCell) grid.editingCell.blur();
     try {
@@ -35,11 +75,24 @@ async function saveSheet(arg) {
     if (!stillOpen()) return false;
     var revisions = window.SheetDefaults && window.SheetDefaults.dirtyRevisions;
     var revision = revisions && revisions.get(id);
-    return fetch('/api/sheet/save', {
+    var controller = typeof AbortController === "function" ? new AbortController() : null;
+    var saveTimer = null;
+    var fetchOpts = {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(payload)
-    }).then(function(r) {
+    };
+    if (controller) {
+        fetchOpts.signal = controller.signal;
+        if (typeof setTimeout === 'function') {
+            saveTimer = setTimeout(function () { try { controller.abort(); } catch (_) {} }, 60000);
+        }
+    }
+    function clearSaveTimer() {
+        if (saveTimer != null && typeof clearTimeout === 'function') clearTimeout(saveTimer);
+        saveTimer = null;
+    }
+    var request = fetch('/api/sheet/save', fetchOpts).then(function(r) {
         return r.json().then(function(j) {
             if (!r.ok) {
                 // #4690 — a 502 save reply still carries write_back, source_update
@@ -110,6 +163,7 @@ async function saveSheet(arg) {
             }, id !== savedId ? id : null);
         }
         if (typeof window.gbPerfSignal === "function") window.gbPerfSignal("sheet", "save");
+        _broadcastSheetSaved(savedId);
         return true;
     }).catch(function(err) {
         if (window.GBOfficeSaveNotice) {
@@ -119,7 +173,25 @@ async function saveSheet(arg) {
           window.GBOfficeSaveNotice.show(failedBody, { app: "sheet", root: originRoot });
         }
         sheetNotify('Save failed: ' + (err && err.message ? err.message : 'unknown error'), true);
+        return false;
     });
+    return request.then(function (result) {
+        clearSaveTimer();
+        return result;
+    }, function (error) {
+        clearSaveTimer();
+        throw error;
+    });
+    };
+    var tracked = saveBody().then(function (result) {
+        delete __gbSheetPendingSaves[saveKey];
+        return result;
+    }, function (error) {
+        delete __gbSheetPendingSaves[saveKey];
+        throw error;
+    });
+    __gbSheetPendingSaves[saveKey] = tracked;
+    return tracked;
 }
 function GBSheetRefreshNamedRanges(sheetId) {
     var ctx = _sheetCtx();
