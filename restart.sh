@@ -43,7 +43,9 @@ if [ "${1:-}" = "--user" ]; then
   mkdir -p "$BOTSERVER_STACK_PATH" "$BOTSERVER_INSTALLERS_PATH"
   BOTSERVER_STACK_PATH="$(realpath "$BOTSERVER_STACK_PATH")"
   BOTSERVER_INSTALLERS_PATH="$(realpath "$BOTSERVER_INSTALLERS_PATH")"
-  export TMPDIR="$prefix/tmp"
+  # The gateway starts in the stack directory. Keep scanner staging inside
+  # that allowed root even when the development prefix is outside HOME.
+  export TMPDIR="$BOTSERVER_STACK_PATH/tmp"
   export GB_SECRET_DIR="${GB_SECRET_DIR:-$BOTSERVER_STACK_PATH/conf/vault/credentials}"
   install -d -m 700 "$TMPDIR" "$GB_SECRET_DIR"
   if [[ "$(uname -sm)" == "Linux x86_64" ]]; then
