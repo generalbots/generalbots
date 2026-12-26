@@ -439,7 +439,7 @@ ooxmlsdk = { version = "0.15", default-features = false }
 calamine = "0.39"
 pdf-extract = { path = "3rdparty/pdf-extract" }
 quick-xml = { version = "0.42", features = ["serialize"] }
-rust_xlsxwriter = "0.102"
+rust_xlsxwriter = "0.107"
 umya-spreadsheet = { path = "3rdparty/umya-spreadsheet" }
 
 # ─── IMAGE / MEDIA ───
