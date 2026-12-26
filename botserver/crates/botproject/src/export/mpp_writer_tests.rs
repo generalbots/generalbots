@@ -243,7 +243,7 @@ fn write_full_candidate_artifact_for_projectlibre_uat() {
 
     tasks[0].name = "Renamed Design".to_string();
     tasks[0].outline_level = 1;
-    tasks[0].is_summary = true;
+    tasks[0].is_summary = false;
     tasks[0].duration_days = 2;
     tasks[0].duration_working_minutes = Some(960);
     tasks[0].start_date = date(2026, 10, 5);
@@ -257,17 +257,60 @@ fn write_full_candidate_artifact_for_projectlibre_uat() {
     tasks[0].fixed_cost = Some(50.0);
     tasks[0].notes = Some("Renamed task note".to_string());
 
-    tasks[1].outline_level = 2;
+    tasks[1].outline_level = 1;
     tasks[1].duration_days = 2;
     tasks[1].duration_working_minutes = Some(960);
     tasks[1].start_date = date(2026, 10, 7);
     tasks[1].end_date = date(2026, 10, 8);
     tasks[1].dependencies[0].lag_working_ticks = Some(-4_800);
 
-    tasks[2].outline_level = 2;
+    tasks[2].outline_level = 1;
     tasks[2].start_date = date(2026, 10, 9);
     tasks[2].end_date = date(2026, 10, 9);
     tasks[2].dependencies[0].lag_working_ticks = Some(2_400);
+
+    let mut phase = tasks[0].clone();
+    phase.id = Uuid::from_u128(80);
+    phase.name = "Phase".to_string();
+    phase.wbs = "4".to_string();
+    phase.outline_level = 1;
+    phase.is_summary = true;
+    phase.duration_days = 3;
+    phase.duration_working_minutes = Some(1440);
+    phase.start_date = date(2026, 10, 5);
+    phase.end_date = date(2026, 10, 7);
+    phase.percent_complete = 0;
+    phase.actual_start = None;
+    phase.actual_finish = None;
+    phase.actual_hours = None;
+    phase.cost = None;
+    phase.fixed_cost = None;
+    phase.notes = None;
+    phase.is_milestone = false;
+    phase.dependencies.clear();
+    phase.meta.source.source_uid = Some(4);
+    let mut survey = tasks[0].clone();
+    survey.id = Uuid::from_u128(81);
+    survey.name = "Survey".to_string();
+    survey.wbs = "4.1".to_string();
+    survey.outline_level = 2;
+    survey.is_summary = false;
+    survey.duration_days = 1;
+    survey.duration_working_minutes = Some(480);
+    survey.start_date = date(2026, 10, 5);
+    survey.end_date = date(2026, 10, 5);
+    survey.percent_complete = 0;
+    survey.actual_start = None;
+    survey.actual_finish = None;
+    survey.actual_hours = None;
+    survey.cost = None;
+    survey.fixed_cost = None;
+    survey.notes = None;
+    survey.is_milestone = false;
+    survey.dependencies.clear();
+    survey.meta.source.source_uid = Some(5);
+    tasks.push(phase);
+    tasks.push(survey);
 
     resources[0].max_units = 100.0;
     resources[0].standard_rate = Some(125.0);
