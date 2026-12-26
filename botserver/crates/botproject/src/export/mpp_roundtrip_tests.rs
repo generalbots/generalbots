@@ -26,6 +26,10 @@ fn cfb_fixture(stream_name: &str) -> Vec<u8> {
     bytes[0x20..0x22].copy_from_slice(&6u16.to_le_bytes());
     bytes[0x2C..0x30].copy_from_slice(&1u32.to_le_bytes());
     bytes[0x30..0x34].copy_from_slice(&1u32.to_le_bytes());
+    bytes[0x4C..0x50].copy_from_slice(&0u32.to_le_bytes());
+    let fat = &mut bytes[512..1024];
+    fat[0..4].copy_from_slice(&0xFFFF_FFFDu32.to_le_bytes());
+    fat[4..8].copy_from_slice(&0xFFFF_FFFEu32.to_le_bytes());
     let directory = &mut bytes[1024..1536];
     write_dir_entry(&mut directory[0..128], "Root Entry", 5);
     write_dir_entry(&mut directory[128..256], stream_name, 2);

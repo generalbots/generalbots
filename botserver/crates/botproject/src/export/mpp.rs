@@ -83,6 +83,17 @@ impl MppWriteError {
         }
     }
 
+    pub fn native_write_failed(project_id: Uuid) -> Self {
+        Self {
+            error: "native_write_failed",
+            format: "mpp",
+            read_supported: true,
+            write_supported: false,
+            message: "The licensed local MPP14 writer could not produce a native Microsoft Project file. The original file was left untouched; export Project XML instead.",
+            actions: save_actions(project_id),
+        }
+    }
+
     pub fn invalid_native_container(project_id: Uuid) -> Self {
         Self {
             error: "not_native_mpp",
@@ -294,12 +305,16 @@ pub fn ensure_destructive_overwrite_allowed(preflight: &MppSavePreflight) -> Res
 /// bytes disguised with an `.mpp` suffix.
 pub fn export_mpp_copy(
     project_id: Uuid,
-    _project: &Project,
-    _tasks: &[ProjectTask],
-    _resources: &[Resource],
-    _assignments: &[ResourceAssignment],
+    project: &Project,
+    tasks: &[ProjectTask],
+    resources: &[Resource],
+    assignments: &[ResourceAssignment],
 ) -> Result<Vec<u8>, MppWriteError> {
-    Err(MppWriteError::unsupported(project_id))
+    if !MPP_NATIVE_WRITE_VERIFIED {
+        return Err(MppWriteError::unsupported(project_id));
+    }
+    super::mpp_writer::candidate_copy(project, tasks, resources, assignments)
+        .map_err(|_| MppWriteError::native_write_failed(project_id))
 }
 
 /// Whether a payload is a real OLE/CFB Microsoft Project container rather than

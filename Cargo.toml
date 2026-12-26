@@ -27,6 +27,7 @@ exclude = [
   "3rdparty/docx-rs",
   "3rdparty/umya-spreadsheet",
   "3rdparty/pdf-extract",
+  "3rdparty/alterion-mpp-parser",
   "botdevice",
 ]
 members = [
@@ -434,8 +435,9 @@ tar = "0.4"
 zstd = "0.14"
 
 # ─── DOCUMENT PROCESSING ───
-# License-compatible native Microsoft Project (.mpp) reader (reads MPP14).
-alterion-mpp-parser = "0.1.1"
+# License-compatible native Microsoft Project (.mpp) reader/writer (MPP14).
+# Vendored 0.2.0 from upstream commit bbcd93f because crates.io only has 0.1.1.
+alterion-mpp-parser = { path = "3rdparty/alterion-mpp-parser" }
 # Vendored from crates.io with only the `zip` requirement raised to 9.x; see
 # `3rdparty/docx-rs/` and `3rdparty/umya-spreadsheet/`. Swap back to a registry
 # requirement once upstream ships a stable release that accepts zip >= 9.

@@ -8,7 +8,7 @@
 //! bytes. Real Microsoft Project desktop results still have to be recorded for
 //! a build; until then every version reports unavailable.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
@@ -118,14 +118,84 @@ pub fn read_native_mpp_independently(bytes: &[u8]) -> Result<MppIndependentReadR
     let sector_size = 1usize
         .checked_shl(u32::from(sector_shift))
         .ok_or_else(|| "OLE/CFB sector size overflow".to_string())?;
-    let offset = (first_directory as usize)
-        .checked_add(1)
-        .and_then(|sector| sector.checked_mul(sector_size))
-        .ok_or_else(|| "OLE/CFB directory offset overflow".to_string())?;
-    let directory = bytes
-        .get(offset..offset + sector_size)
-        .ok_or_else(|| "OLE/CFB directory sector is truncated".to_string())?;
-    let stream_names = directory_stream_names(directory);
+    let mut fat_sector_ids = Vec::new();
+    for index in 0..109u32 {
+        let Some(id) = le_u32(bytes, 0x4C + (index as usize) * 4) else {
+            break;
+        };
+        if id < MPP_CFB_MAX_REGULAR_SECTOR {
+            fat_sector_ids.push(id);
+        }
+    }
+    let difat_count = le_u32(bytes, 0x48).unwrap_or(0);
+    let mut difat_sector = le_u32(bytes, 0x44).unwrap_or(MPP_CFB_END_OF_CHAIN);
+    let mut difat_seen = BTreeSet::new();
+    for _ in 0..difat_count {
+        if difat_sector >= MPP_CFB_MAX_REGULAR_SECTOR || !difat_seen.insert(difat_sector) {
+            return Err("OLE/CFB DIFAT chain is invalid".to_string());
+        }
+        let offset = (difat_sector as usize)
+            .checked_add(1)
+            .and_then(|sector| sector.checked_mul(sector_size))
+            .ok_or_else(|| "OLE/CFB DIFAT offset overflow".to_string())?;
+        let sector = bytes
+            .get(offset..offset + sector_size)
+            .ok_or_else(|| "OLE/CFB DIFAT sector is truncated".to_string())?;
+        let entries = sector_size / 4;
+        for entry in 0..entries.saturating_sub(1) {
+            let id = le_u32(sector, entry * 4).unwrap_or(MPP_CFB_FREE_SECTOR);
+            if id < MPP_CFB_MAX_REGULAR_SECTOR {
+                fat_sector_ids.push(id);
+            }
+        }
+        difat_sector = le_u32(sector, (entries - 1) * 4).unwrap_or(MPP_CFB_END_OF_CHAIN);
+    }
+    if fat_sector_ids.is_empty() {
+        return Err("OLE/CFB has no FAT sectors".to_string());
+    }
+    let mut fat = Vec::new();
+    for sector_id in fat_sector_ids {
+        let offset = (sector_id as usize)
+            .checked_add(1)
+            .and_then(|sector| sector.checked_mul(sector_size))
+            .ok_or_else(|| "OLE/CFB FAT offset overflow".to_string())?;
+        let sector = bytes
+            .get(offset..offset + sector_size)
+            .ok_or_else(|| "OLE/CFB FAT sector is truncated".to_string())?;
+        for entry in 0..sector_size / 4 {
+            fat.push(le_u32(sector, entry * 4).unwrap_or(MPP_CFB_FREE_SECTOR));
+        }
+    }
+    let mut stream_names = Vec::new();
+    let mut visited = BTreeSet::new();
+    let mut sector = first_directory;
+    loop {
+        if sector >= MPP_CFB_MAX_REGULAR_SECTOR {
+            return Err("OLE/CFB directory chain is invalid".to_string());
+        }
+        if !visited.insert(sector) {
+            return Err("OLE/CFB directory chain has a cycle".to_string());
+        }
+        let offset = (sector as usize)
+            .checked_add(1)
+            .and_then(|value| value.checked_mul(sector_size))
+            .ok_or_else(|| "OLE/CFB directory offset overflow".to_string())?;
+        let directory = bytes
+            .get(offset..offset + sector_size)
+            .ok_or_else(|| "OLE/CFB directory sector is truncated".to_string())?;
+        stream_names.extend(directory_stream_names(directory));
+        let next = fat
+            .get(sector as usize)
+            .copied()
+            .ok_or_else(|| "OLE/CFB directory sector is outside the FAT".to_string())?;
+        if next == MPP_CFB_END_OF_CHAIN {
+            break;
+        }
+        if next == MPP_CFB_FREE_SECTOR || next >= MPP_CFB_MAX_REGULAR_SECTOR {
+            return Err("OLE/CFB directory chain terminates abnormally".to_string());
+        }
+        sector = next;
+    }
     if stream_names.is_empty() {
         return Err("OLE/CFB directory has no named streams".to_string());
     }

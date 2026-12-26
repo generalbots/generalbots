@@ -78,6 +78,7 @@ fn uids_carry_relationships_and_hierarchy_independent_of_row_numbers() {
             task_uid: 1,
             resource_uid: 10,
             units: Some(0.5),
+            ..Booking::default()
         }],
         written_by: "MSProject.MPP14".to_string(),
         warnings: Vec::new(),
@@ -146,6 +147,7 @@ fn missing_relationships_are_disclosed_instead_of_invented() {
             task_uid: 1,
             resource_uid: 99,
             units: Some(1.0),
+            ..Booking::default()
         }],
         ..Plan::default()
     };

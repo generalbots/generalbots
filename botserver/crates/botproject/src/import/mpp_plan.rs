@@ -121,7 +121,7 @@ pub(super) fn plan_to_import_result(
     ));
     warnings.push(warning(
         "MPP_LOSSY_FIELDS",
-        "Task priority, cost, work/actual hours, resource type, max units, email and assignment work/cost are not read from the binary file.",
+        "Task priority, cost, work/actual hours, resource type, max units and email are not read from the binary file.",
     ));
 
     let day_minutes = plan
@@ -439,15 +439,20 @@ pub(super) fn plan_to_import_result(
                         .units
                         .map(percent_from_xml_ratio)
                         .unwrap_or(0.0);
+                    let work_hours = booking
+                        .work_minutes
+                        .map(|minutes| minutes as f32 / 60.0)
+                        .unwrap_or(0.0);
+                    let work_present = booking.work_minutes.is_some();
                     assignments.push(ResourceAssignment {
                         id: Uuid::new_v4(),
                         task_id: *task_id,
                         resource_id: *resource_id,
                         units,
-                        work_hours: 0.0,
+                        work_hours,
                         start_date,
                         end_date,
-                        cost: 0.0,
+                        cost: booking.cost.unwrap_or(0.0),
                         meta: AssignmentMeta {
                             source: SourceIdentity {
                                 source_plan_id: None,
@@ -456,7 +461,7 @@ pub(super) fn plan_to_import_result(
                             },
                             units_version: Some(RESOURCE_UNITS_PERCENT_VERSION),
                             units_present: Some(units_present),
-                            work_present: Some(false),
+                            work_present: Some(work_present),
                             ..AssignmentMeta::default()
                         },
                     });

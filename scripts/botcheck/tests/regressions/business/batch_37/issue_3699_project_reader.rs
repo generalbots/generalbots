@@ -97,8 +97,8 @@ fn mpp_reader_dependency_and_importer_source_contracts() {
 
     require_match(
         &workspace_cargo,
-        r#"alterion-mpp-parser\s*=\s*"0\.1\.1""#,
-        "the workspace declares the reader",
+        r#"alterion-mpp-parser\s*=\s*\{\s*path\s*=\s*"3rdparty/alterion-mpp-parser"\s*\}"#,
+        "the workspace declares the vendored reader/writer",
     );
     require_match(
         &cargo,
@@ -108,8 +108,8 @@ fn mpp_reader_dependency_and_importer_source_contracts() {
     require_match(&lock, r#"name = "alterion-mpp-parser""#, "Cargo.lock pins the reader");
     require_match(
         &lock,
-        r#"checksum = "040109c4fed35c6d8e7cb8cb4160933fa2927b8f21631266853cd2377a67adfe""#,
-        "the lock checksum matches the published crate",
+        r#"version = "0\.2\.0""#,
+        "the lock pins the vendored writer-capable crate",
     );
     require_text(&lock, "\"cfb 0.14.0\"", "the reader uses the already-locked CFB crate");
 
