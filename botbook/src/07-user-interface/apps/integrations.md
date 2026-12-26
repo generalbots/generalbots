@@ -110,6 +110,10 @@ Manage your active integrations:
 - **Disable** — Temporarily disable without deleting
 - **Remove** — Disconnect and remove integration
 
+Connection test diagnostics show the recorded latency in milliseconds,
+including zero when measured. If no latency measurement is recorded, no
+latency line is shown.
+
 ### ETL Jobs
 
 Create and schedule data transformation jobs:

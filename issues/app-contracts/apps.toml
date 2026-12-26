@@ -248,6 +248,8 @@ qa_fixture_issue = 4163
 routes = ["/api/hr", "/api/hr/attendance", "/api/hr/benefits"]
 
 [app.integrations]
+# Passive diagnostics latency text checked offline; connection and
+# sample-tenant MVP UAT/fixture remain pending (#4746).
 qa_owner = "platform"
 qa_decision = "decided"
 qa_fixture = "pending"
