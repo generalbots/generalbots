@@ -37,14 +37,30 @@ const support = "07-user-interface/app-support-matrix";
 
 // Lead with lookup tables on the pages that teach readers to use them.
 const highlights = {
-  "dev/00-start-here/source-map": ["02-architecture-packages/crates", "12-ecosystem-reference/unit-coverage"],
+  "dev/08-apis/rest-api": [`${api}/index`, `${api}/api-autotask`],
+  "dev/01-the-machine/runtime-and-product-profiles": ["02-architecture-packages/cargo-features", "12-ecosystem-reference/product-branding"],
+  "ops/00-start-here/system-in-one-page": ["01-getting-started/overview", network],
+  "ops/00-start-here/support-matrix": [support, "12-ecosystem-reference/product-branding"],
+  "ops/appendices/support-matrix": [support, "02-architecture-packages/cargo-features"],
+  "ops/11-upgrade/profile-checks": ["12-ecosystem-reference/product-branding", support],
+  "ops/11-upgrade/release-process": [releases, `${config}/operations/runbook-deploy-rollback`],
+  "ops/05-services/mail-channels": [signatures, `${apps}/mail`],
+  "ops/11-upgrade/staged-rollout": [`${config}/operations/runbook-deploy-rollback`],
+  "ops/04-configure/product-profiles": ["12-ecosystem-reference/product-branding"],
+  "dev/10-testing-observability/unit-integration-uat": ["02-architecture-packages/test-commands"],
+  "dev/10-testing-observability/ci-quality": ["02-architecture-packages/test-commands"],
+  "standard/07-mail/o365": [`${apps}/o365`, `${api}/api-o365`],
+  "standard/10-channels/whatsapp": [signatures, "08-rest-api-tools/whatsapp-api"],
+  "standard/10-channels/handoff-human": ["03-knowledge-ai/transfer-to-human", `${apps}/attendant`],
+  "standard/08-knowledge/sources-indexing": ["02-architecture-packages/gbkb", context],
+  "standard/08-knowledge/knowledge-base": ["02-architecture-packages/gbkb", context],
+  "dev/00-start-here/source-map": ["02-architecture-packages/crates", "02-architecture-packages/cargo-features"],
   "dev/12-reference/rest-api": [`${api}/index`, `${api}/api-chat`, network],
   "dev/12-reference/websocket": [`${api}/api-ws`, "07-user-interface/ws-protocol"],
   "dev/12-reference/basic": [`${basic}/index`, `${basic}/grammar-summary`, `${basic}/dialog`],
   "dev/12-reference/schema-catalog-cli": [`${schema}/index`, "12-ecosystem-reference/cli-reference", connectors],
   "dev/04-assistant-ai/basic-runtime": [`${basic}/index`, `${basic}/grammar-summary`],
   "dev/08-apis/basic-api-codegen": [`${basic}/index`, `${basic}/grammar-summary`],
-  "dev/08-apis/rest-api": [`${api}/index`],
   "dev/08-apis/websocket-api": [`${api}/api-ws`],
   "dev/08-apis/api-catalog-endpoints": [`${api}/index`, connectors],
   "dev/05-data/models-and-database": [`${schema}/index`],
@@ -117,7 +133,7 @@ const related = [
   [/scheduled-work/, "04-basic-scripting/keyword-set-schedule"],
   [/channel-is-silent|^dev\/07-channels/, signatures],
   [/app-support-matrix|support-matrix|app-registry/, support],
-  [/^standard\//, "07-user-interface/suite-manual"],
+  [/^standard\//, support],
   [/^ops\/(01-install|02-more-installs)/, "01-getting-started/installation"],
   [/^ops\/03-first-day|^ops\/07-people/, "09-security/organizations"],
   [/^ops\/08-data|^dev\/05-data/, `${schema}/index`],
@@ -135,7 +151,7 @@ for (const key of guides.keys()) {
 }
 
 export function referencesFor(key) {
-  return Array.from(byGuide.get(key) ?? []).filter(page => !page.archived);
+  return Array.from(byGuide.get(key) ?? []);
 }
 
 export function guidesFor(slug) {

@@ -45,5 +45,5 @@ and the detail stays in the log.
 ## See also
 
 - [Development setup](./setup.md)
-- [Testing](./testing.md)
+- [Testing](/dev/en/10-testing-observability/test-strategy.html)
 - [Schema overview](./schema.md)

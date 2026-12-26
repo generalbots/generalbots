@@ -115,6 +115,6 @@ host. There is no separate `botserver update <component>` command.
 ## See also
 
 - [Updating components](./updating-components.md) — the pin-change procedure
-- [System in one page](../10-configuration-deployment/README.md) — ports, service map and state ownership
+- [System in one page](../10-configuration-deployment/configuration-sources.md) — ports, service map and state ownership
 - [Security auditing](./security-auditing.md) — vulnerability and supply-chain checks
 - [Troubleshooting](./troubleshooting.md) — a service that will not start

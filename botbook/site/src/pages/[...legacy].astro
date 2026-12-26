@@ -6,10 +6,10 @@ import ReferenceTopics from "../components/ReferenceTopics.astro";
 import RelatedLinks from "../components/RelatedLinks.astro";
 import { bookMeta } from "../lib/books";
 import { guidesFor } from "../lib/guide-links";
-import { reference, referenceUrl } from "../lib/reference";
+import { isReference, reference, referenceUrl } from "../lib/reference";
 
 export async function getStaticPaths() {
-  const entries = await getCollection("docs", ({ data }) => data.book === "legacy");
+  const entries = await getCollection("docs", ({ data }) => data.book === "legacy" && isReference(data.pageSlug));
   const paths = [];
   const bySlug = new Map(entries.map(entry => [entry.data.pageSlug, entry]));
   for (const entry of entries) {
@@ -70,7 +70,7 @@ const guides = guidesFor(data.pageSlug)
           <span hidden data-pagefind-meta="topic">{topic.title}</span>
           <h1 class="page-title" data-pagefind-meta="title" data-page-slug={page.pageSlug}>{page.title}</h1>
           {guides.length > 0 && <RelatedLinks guides links={guides} owner={data.movedTo} />}
-          <div class="prose-body" data-pagefind-body={page.archived ? undefined : ""} data-pagefind-ignore={page.archived ? "all" : undefined}>
+          <div class="prose-body" data-pagefind-body>
             <Content />
           </div>
         </article>

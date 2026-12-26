@@ -346,5 +346,5 @@ reported separately from an empty collection.
 - [Docs API](docs-api.md) — the word processor and its document store
 - [Paper API](paper-api.md) — the note store the app exports to
 - [Sources API](sources-api.md) — the `/api/sources` family, not `/api/ui/research/sources`
-- [Knowledge Base](../03-knowledge-ai/knowledge-base.md) — how `kb_documents` is populated
+- [Knowledge Base](../02-architecture-packages/gbkb.md) — how `kb_documents` is populated
 - [Generated REST reference](generated/api-suite.md) — the three `/suite/research` page routes

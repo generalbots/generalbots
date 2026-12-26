@@ -1,13 +1,6 @@
-# Keyword Reference 🟡 BETA
+# Keyword syntax and script structure
 
-This section lists every BASIC keyword implemented in the General Bots engine. Each keyword page includes:
-
-* **Syntax** – Exact command format
-* **Parameters** – Expected arguments
-* **Description** – What the keyword does
-* **Example** – A short snippet showing usage
-
-The source code for each keyword lives in `src/basic/keywords/`. Only the keywords listed here exist in the system.
+Find a keyword signature, runtime registration or alias in the [BASIC catalog](./generated/index.md). This page covers script structure and naming.
 
 ## Important: Case Insensitivity
 

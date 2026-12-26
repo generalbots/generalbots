@@ -212,6 +212,6 @@ a rebuild. If a workload needs a different ceiling, that is a change to
 
 ## See Also
 
-- [Configuration Parameters](./parameters.md) — the keys that do exist
-- [Retrieval and RAG](../03-knowledge-ai/hybrid-search.md) — what retrieval does, and its limits
+- [Configuration Parameters](../02-architecture-packages/gbot.md) — the keys that do exist
+- [Retrieval and RAG](/standard/en/08-knowledge/retrieval-rag.html) — what retrieval does, and its limits
 - [Security](../09-security/) — rate limiting and request guards

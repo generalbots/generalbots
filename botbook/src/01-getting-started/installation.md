@@ -431,7 +431,7 @@ incus list | grep mycompany
 
 - [Quick Start Guide](./quick-start.md) - Create your first bot
 - [First Conversation](./first-conversation.md) - Test your bot
-- [Configuration Reference](../10-configuration-deployment/) - All settings
+- [Configuration Reference](../10-configuration-deployment/configuration-sources.md) - All settings
 
 ## Related
 

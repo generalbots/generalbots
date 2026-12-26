@@ -667,7 +667,7 @@ POST /api/attendance/resolve/{session_id}
 
 ## See Also
 
-- [LLM-Assisted Attendant](./attendant-llm-assist.md) - AI copilot features
-- [Attendance Queue Module](../06-channels/attendance-queue.md) - Full queue configuration
-- [CRM Automations](../06-channels/attendance-queue.md#crm-automations) - Sales, collections, scheduling
-- [WhatsApp Setup](../07-user-interface/how-to/connect-whatsapp.md) - Channel configuration
+- [LLM-Assisted Attendant](../07-user-interface/apps/attendant.md) - AI copilot features
+- [Attendance Queue Module](/standard/en/10-channels/handoff-human.html) - Full queue configuration
+- [CRM automations](../02-architecture-packages/template-attendance-crm.md#crm-automationsbas---business-workflows) - Sales, collections, scheduling
+- [WhatsApp Setup](/standard/en/10-channels/whatsapp.html) - Channel configuration

@@ -256,4 +256,4 @@ Project operations are available via REST API:
 - [Goals App](./goals.md) — Align projects with strategic objectives
 - [Calendar App](./calendar.md) — Schedule project meetings and deadlines
 - [Drive App](./drive.md) — Store project documents and files
-- [Suite Manual](../suite-manual.md) — Full Suite overview
+- [Suite Manual](/standard/en/index.html) — Full Suite overview

@@ -206,4 +206,4 @@ search is `GET /api/contacts/search`, and contact task routes live under
 - [Mail App](./mail.md) — Send emails to contacts
 - [Calendar App](./calendar.md) — Schedule meetings with contacts
 - [CRM App](./crm.md) — Customer relationship management
-- [Suite Manual](../suite-manual.md) — Full Suite overview
+- [Suite Manual](/standard/en/index.html) — Full Suite overview

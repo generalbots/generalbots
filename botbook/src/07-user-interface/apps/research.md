@@ -416,4 +416,4 @@ TALK "Research report created with " + COUNT(topics) + " topics"
 - [Paper App](./paper.md) - Write documents based on your research
 - [Drive App](./drive.md) - Upload documents to knowledge base
 - [Chat App](./chat.md) - Ask quick questions
-- [How To: Add Documents to Knowledge Base](../how-to/add-kb-documents.md)
+- [How To: Add Documents to Knowledge Base](/standard/en/08-knowledge/sources-indexing.html)

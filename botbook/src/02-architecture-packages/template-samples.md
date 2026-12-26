@@ -713,6 +713,6 @@ If these templates don't fit your needs:
 ## See Also
 
 - [Templates Reference](./templates.md) - Full template list
-- [How To: Create Your First Bot](../07-user-interface/how-to/create-first-bot.md)
+- [How To: Create Your First Bot](../01-getting-started/quick-start.md)
 - [Sources App](../07-user-interface/apps/sources.md) - Managing templates
-- [Write Your First Dialog](../07-user-interface/how-to/write-first-dialog.md)
+- [Write Your First Dialog](../04-basic-scripting/README.md)

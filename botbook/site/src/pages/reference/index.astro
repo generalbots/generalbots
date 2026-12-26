@@ -1,44 +1,34 @@
 ---
 import { getCollection } from "astro:content";
 import { lookupTerms } from "../../lib/reference-terms";
-import { guidesFor } from "../../lib/guide-links";
 import Shell from "../../layouts/Shell.astro";
-import { books, bookMeta } from "../../lib/books";
-import { archive, referenceCount, referenceUrl, shortcuts, topics } from "../../lib/reference";
+import { bookMeta } from "../../lib/books";
+import { directories, isReference, referenceCount, referenceUrl, shortcuts, topics } from "../../lib/reference";
 
-const entries = await getCollection("docs", ({ data }) => data.book === "legacy");
-const tasks = { lite: "Chat and local files", standard: "Use the apps", ops: "Run a server", dev: "Build and extend" };
+const entries = await getCollection("docs", ({ data }) => data.book === "legacy" && isReference(data.pageSlug));
 const terms = new Map(entries.map(({ data, rendered }) => {
   const { labels, headings } = lookupTerms(data.pageSlug, rendered?.html ?? "");
   return [data.pageSlug, { labels, headings }];
 }));
-
-// Suggest a guide only when it actually links to a majority of this topic.
-function topicGuide(pages: { pageSlug: string }[]) {
-  const counts = new Map();
-  for (const { pageSlug } of pages) {
-    for (const guide of guidesFor(pageSlug)) counts.set(guide, (counts.get(guide) ?? 0) + 1);
-  }
-  return Array.from(counts.keys()).find(guide => counts.get(guide) > pages.length / 2);
-}
 ---
 
 <Shell title="Reference index · General Bots" canonical={referenceUrl} active="legacy"
   description="Find an API endpoint, BASIC keyword, database table, connector or setting. Open the Lite, Standard, Ops and Dev guides.">
   <main id="main" class="reference">
     <!-- The old front matter and history bookmarks now open the full index. -->
-    <span class="anchor" id="part-0"></span><span class="anchor" id="part-1"></span>
+    <span class="anchor" id="archive"></span><span class="anchor" id="part-0"></span><span class="anchor" id="part-1"></span>
     <div class="mast">
       <h1>Reference index</h1>
       <span>{topics.length} topics · {referenceCount} references</span>
     </div>
 
+    <p class="intro">Look up a command, route, table, provider or setting. For local chat and files, open the <a href="/lite/en/">Lite guide →</a></p>
     <div id="lookup" hidden>
       <form role="search" aria-label="Reference index">
         <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
           <circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/>
         </svg>
-        <input type="search" id="filter" placeholder="Search the reference"
+        <input type="search" id="filter" placeholder="Search by name or paste a route"
           aria-label="Search the reference" aria-controls="results" spellcheck="false" autocomplete="off" />
         <button type="reset" hidden>Clear</button>
       </form>
@@ -51,71 +41,53 @@ function topicGuide(pages: { pageSlug: string }[]) {
       <p id="matches" role="status"></p>
       <div id="results" hidden>
         <ol></ol>
-        <button type="button" hidden>Show more results</button>
       </div>
     </div>
 
     <div id="directory">
-      <div class="overview">
-        <div class="start">
-          <div>
-            <h2>Quick lookup</h2>
-            <nav class="quick" aria-label="Quick lookup">
-              {shortcuts.map(({ title, href, description, icon }) => (
-                <a href={href}>
-                  <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor"
-                    stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                    <path d={icon}/>
-                  </svg>
-                  <span><strong>{title}</strong>{description}</span>
-                </a>
-              ))}
-            </nav>
-          </div>
-          <div>
-            <h2>Guides</h2>
-            <nav aria-label="Open a guide" class="guides">
-              {books.map(({ id, short }) => (
-                <a href={`/${id}/en/`}><strong>{short}</strong>{tasks[id]}<span aria-hidden="true">→</span></a>
-              ))}
-            </nav>
-          </div>
-        </div>
-        <h2 class="caption">Browse by topic</h2>
-        <nav class="columns" aria-label="Browse by topic">
-          {topics.map(({ title, pages, id }) => (
-            <a href={`#${id}`}>{title}<span>{pages.length} <b aria-hidden="true">›</b></span></a>
-          ))}
-        </nav>
-        <a class="top" href="#archive">Historical links ({archive.pages.length})</a>
-      </div>
+      <nav class="quick" aria-label="Quick lookup">
+        {shortcuts.map(({ title, href, description, icon }) => (
+          <a href={href}>
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+              stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d={icon}/>
+            </svg>
+            <span><strong>{title}</strong>{description}</span>
+          </a>
+        ))}
+      </nav>
 
-      {[...topics, archive].map(({ id, title, pages, aliases }) => {
-        const guide = id === "archive" ? undefined : topicGuide(pages);
-        return (
-          <section data-topic={title} data-archive={id === "archive" ? "" : undefined}>
-            <span class="anchor" id={id}></span>
-            {aliases.map(alias => <span class="anchor" id={alias}></span>)}
-            <div class="caption">
-              <h2>{title}</h2>
-              <a href="#main">← All topics</a>
-            </div>
-            {guide && <a class="guide" href={guide.href}>{bookMeta(guide.book)?.short} guide · {guide.title} →</a>}
-            {id === "archive" && <p>These pages preserve old links. Follow the guide links on a retired page for current instructions.</p>}
-            <ul class="columns">
-              {pages.map(page => {
-                const info = terms.get(page.pageSlug);
-                return (
-                  <li data-terms={info?.labels} data-headings={info?.headings}>
-                    <a href={page.href}>{page.title}</a>
-                  </li>
-                );
-              })}
-            </ul>
-            <a class="top" href="#main">↑ Back to index</a>
+      <nav class="groups" aria-label="Browse by topic">
+        {directories.map(group => (
+          <section aria-labelledby={`guide-${group.book}`}>
+            <h2 id={`guide-${group.book}`}>{group.title}</h2>
+            <a class="guide" href={`/${group.book}/en/`}>Open the {bookMeta(group.book)?.short} guide →</a>
+            {group.topics.map(({ id, title, pages, aliases }) => (
+              <details data-topic={title}>
+                <summary>
+                  <span>{title}</span>
+                  <span class="count">{pages.length}<span class="sr-only"> references</span></span>
+                  <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M3 6l5 5 5-5"/></svg>
+                </summary>
+                <div id={id} class="entries">
+                  {aliases.map(alias => <span class="anchor" id={alias}></span>)}
+                  <ul>
+                    {pages.map(page => {
+                      const info = terms.get(page.pageSlug);
+                      return (
+                        <li data-terms={info?.labels} data-headings={info?.headings}>
+                          <a href={page.href}>{page.title}</a>
+                        </li>
+                      );
+                    })}
+                  </ul>
+                  <a class="top" href="#main">↑ Back to index</a>
+                </div>
+              </details>
+            ))}
           </section>
-        );
-      })}
+        ))}
+      </nav>
     </div>
   </main>
 </Shell>
@@ -132,22 +104,20 @@ function topicGuide(pages: { pageSlug: string }[]) {
     padding: clamp(24px, 4vw, 52px) clamp(18px, 4vw, 40px) 80px;
   }
   .anchor { position: absolute; top: 0; }
-  /* Fragments work before hydration and with JavaScript disabled. */
-  @supports selector(:has(:target)) {
-    #directory:has(section :target) .overview, section:not(:has(:target)) { display: none; }
-  }
+
   a { text-decoration: none; }
   a:hover { color: var(--ink); }
-  .mast, .caption, form, .examples {
+  .mast, form, .examples {
     display: flex;
     gap: 12px;
     align-items: center;
   }
-  .mast, .caption { justify-content: space-between; flex-wrap: wrap; }
-  .mast { margin-bottom: 24px; }
+  .mast { justify-content: space-between; flex-wrap: wrap; }
+  .intro { margin: 8px 0 22px; color: var(--muted); }
+  .intro a, .guide { text-decoration: underline; text-underline-offset: 4px; color: var(--ink); }
   h1 { margin: 0; font-size: clamp(36px, 5vw, 54px); line-height: 1.1; letter-spacing: -.055em; }
   h2 { font-size: 21px; margin: 0; }
-  .guide:hover, .caption a:hover, .top:hover { text-decoration: underline; text-underline-offset: 4px; }
+  .guide:hover, .top:hover { text-decoration: underline; text-underline-offset: 4px; }
   form {
     background: var(--paper);
     border: 1px solid var(--line-strong);
@@ -173,24 +143,50 @@ function topicGuide(pages: { pageSlug: string }[]) {
   .examples { margin-top: 10px; gap: 4px 10px; flex-wrap: wrap; font-size: 13px; color: var(--muted); }
   .examples button { font: 12px/1.6 var(--font-mono); text-decoration: underline; text-decoration-color: var(--line-strong); text-underline-offset: 4px; }
   button:hover { color: var(--ink); text-decoration-color: var(--mark); }
-  .overview, section { margin-top: 32px; }
-  .start { display: grid; grid-template-columns: 2.2fr 1fr; gap: 44px; margin-bottom: 36px; }
-  .guides { display: grid; margin-top: 12px; border-bottom: 1px solid var(--line); }
-  .guides a {
+  .groups {
     display: grid;
-    grid-template-columns: 80px 1fr auto;
-    align-items: center;
-    min-height: 60px;
-    border-top: 1px solid var(--line);
-    padding-inline: 4px;
-    font-size: 14px;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 32px;
+    margin-top: 38px;
   }
-  .guides strong { font-weight: 550; color: var(--ink); }
-  .guides a:hover { background: var(--accent-soft); }
+  .guide { display: inline-block; font-size: 14px; margin: 6px 0 18px; }
+  .mast span, .count { font: 12px var(--font-mono); color: var(--muted); }
+  section { align-self: start; border-bottom: 1px solid var(--line); }
+  details { border-top: 1px solid var(--line); }
+  summary {
+    display: grid;
+    grid-template-columns: 1fr auto 16px;
+    align-items: center;
+    gap: 10px;
+    min-height: 48px;
+    font-size: 15px;
+    padding: 8px 5px;
+    cursor: pointer;
+    color: var(--ink);
+    list-style: none;
+  }
+  summary::-webkit-details-marker { display: none; }
+  summary:hover, details[open] summary { background: var(--accent-soft); }
+  details[open] summary svg { transform: rotate(180deg); }
+  summary, .entries { scroll-margin-top: 108px; }
+  .entries { position: relative; }
+  .entries ul { list-style: none; padding: 0; margin: 0; }
+  .entries a {
+    display: block;
+    font-size: 14px;
+    padding: 10px 12px;
+    overflow-wrap: anywhere;
+    color: var(--ink);
+    border-top: 1px solid var(--line-soft);
+  }
+  .entries a:hover { text-decoration: underline; background: var(--accent-soft); }
+  .entries .top { color: var(--muted); }
+  .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  summary:focus-visible, .entries a:focus-visible { outline: 2px solid var(--ink); outline-offset: -2px; }
   .quick {
     display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    margin-top: 12px;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    margin-top: 22px;
     gap: 1px;
     border-radius: var(--radius);
     overflow: hidden;
@@ -210,12 +206,7 @@ function topicGuide(pages: { pageSlug: string }[]) {
   .quick svg { flex: none; color: var(--mark); }
   .quick a:hover { background: var(--surface-solid); color: var(--ink); }
   .quick a:focus-visible { outline: 2px solid var(--ink); outline-offset: -3px; }
-  .caption { margin-bottom: 12px; }
-  .caption a { font-size: 14px; }
-  .mast span, .columns span { font: 12px var(--font-mono); color: var(--muted); }
-  .columns { columns: 2; column-gap: 44px; list-style: none; margin: 0; padding: 0; }
-  .columns li { break-inside: avoid; }
-  .columns a, #results :global(a) {
+  #results :global(a) {
     display: flex;
     align-items: center;
     justify-content: space-between;
@@ -224,35 +215,25 @@ function topicGuide(pages: { pageSlug: string }[]) {
     padding: 11px 4px;
     font-size: 15px;
     overflow-wrap: anywhere;
-    break-inside: avoid;
     color: var(--ink);
   }
-  .columns a:hover, #results :global(a:hover) { background: var(--accent-soft); }
-  .columns span { white-space: nowrap; }
-  b { font-size: 16px; margin-left: 6px; }
-  .guide, .top { display: inline-block; font-size: 14px; }
-  .guide { margin-bottom: 16px; }
-  .top { margin-top: 24px; }
+  #results :global(li) { content-visibility: auto; contain-intrinsic-size: auto 48px; }
+  #results :global(a:hover) { background: var(--accent-soft); }
   #matches { font-size: 14px; margin: 24px 0 8px; }
   #matches:empty { margin: 0; }
   #results ol { list-style: none; padding: 0; margin: 0; }
   #results :global(a) { text-decoration: none; }
   #results :global(code) { font: 14px/1.6 var(--font-mono); }
   #results :global(small) { font-size: 13px; color: var(--muted); }
-  #results button { margin-top: 12px; text-decoration: underline; text-underline-offset: 3px; }
-  @media (max-width: 960px) {
-    .start { grid-template-columns: 1fr; gap: 24px; margin-bottom: 24px; }
-    .guides { grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 20px; }
-    .guides a { min-height: 48px; }
-    .mast { gap: 8px; margin-bottom: 16px; }
-    .columns { column-gap: 20px; }
+  @media (max-width: 900px) {
+    .groups { grid-template-columns: 1fr; }
+    .quick { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .mast { gap: 8px; }
   }
   @media (max-width: 640px) {
-    .guides, .quick { grid-template-columns: 1fr; }
+    .quick { grid-template-columns: 1fr; }
     .quick a { padding: 12px 14px; }
-    .quick svg { width: 19px; }
-    .columns { columns: 1; }
-    .overview, section { margin-top: 20px; }
+    .quick svg { width: 19px; height: 19px; }
     .examples { gap: 0 4px; }
     form { gap: 8px; padding: 0 12px; }
     input { font-size: 16px; padding-block: 12px; }

@@ -457,4 +457,4 @@ is not modelled in `botschema`: it exists only as a migration
 - [SEND MAIL](../04-basic-scripting/keyword-send-mail.md) — the BASIC keyword
 - [CREATE DRAFT](../04-basic-scripting/keyword-create-draft.md) — draft creation
 - [Email Integration](../03-knowledge-ai/email.md) — the Mail app and triage
-- [Configuration Parameters](../10-configuration-deployment/parameters.md) — runtime settings
+- [Configuration Parameters](../02-architecture-packages/gbot.md) — runtime settings

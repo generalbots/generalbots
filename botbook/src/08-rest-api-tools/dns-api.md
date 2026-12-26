@@ -148,5 +148,5 @@ Every form field passes `validate_dns_record` before it can reach SQL
 ## See Also
 
 - [Generated routes reference](./generated/api-dns.md) — the mounted paths and their source files
-- [Hosting, DNS and MDA integration](../06-channels/hosting-dns.md) — registrar APIs and the email records a tenant needs
+- [Hosting, DNS and MDA integration](../10-configuration-deployment/domains-and-subdomains.md) — registrar APIs and the email records a tenant needs
 - [Generated DNS configuration](../02-architecture-packages/containers.md#generated-dns-configuration) — how the CoreDNS zone is rendered

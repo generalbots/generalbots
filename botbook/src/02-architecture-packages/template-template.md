@@ -331,7 +331,7 @@ Bot:  To add a tool, create a .bas file in your .gbdialog folder:
 - [Templates Reference](./templates.md) - Full template list
 - [Template Samples](./template-samples.md) - Example conversations
 - [gbdialog Reference](../04-basic-scripting/) - BASIC scripting guide
-- [Bot Configuration](../10-configuration-deployment/) - Configuration options
+- [Bot Configuration](../10-configuration-deployment/configuration-sources.md) - Configuration options
 
 ---
 

@@ -94,7 +94,7 @@ These permissions are enforced during vector search, ensuring users only see con
 ## Quick Links
 
 - [Authentication & Permissions](../09-security/) - Basic auth setup
-- [Subscription & Billing](../12-ecosystem-reference/billing.md) - Plan-based access control
+- [Subscription & Billing](../07-user-interface/apps/billing.md) - Plan-based access control
 
 ## Best Practices
 
@@ -103,7 +103,7 @@ These permissions are enforced during vector search, ensuring users only see con
 3. **Regular Audits**: Review permissions and access logs periodically
 4. **Secure KB by Default**: Set restrictive default permissions on sensitive folders
 5. **Enable Audit Logging**: Track all permission changes and access attempts
-## Media capture indicator (#2504)
+## Media capture indicator
 
 The desktop WebView grants microphone and camera access only to origins the
 shell owns; every other origin is denied and the denial is logged. Each grant
@@ -114,7 +114,7 @@ users expect from a laptop — the dot is the software equivalent of the camera
 LED. The origin is included in the accessible label and in the server-side
 audit event; no credentials or internal addresses are logged.
 
-## Kiosk shell shortcut map (#2450)
+## Kiosk shell shortcut map
 
 In the OS edition (`edition=os`, the appliance kiosk) the Tauri bundle is built
 without the `devtools` feature, so no WebKit inspector or developer console is
@@ -138,33 +138,7 @@ screen and the authenticated `/api/system/power` endpoint; they never bypass
 the lock. The escape hatch at boot is deliberately absent — recovery is by
 reprovisioning (see the appliance diagnostics documentation).
 
-### Firewall UAT (#2477)
-
-The image ships a default-deny nftables input chain. The whole provisioned
-stack (8080, 3000, 4000, 5000) binds to loopback in shell mode; the only way
-to open it is the **Allow other devices on my network** switch in
-Settings → Network, which adds the source to `gb_lan_allowed` for 15 minutes
-and then closes it automatically. `desktop/os/check-bind-policy.sh` asserts
-the bind half of this contract at smoke-test time.
-
-To verify the host half from a second machine on the same network:
-
-```sh
-# Default state — the ports must be closed or filtered.
-nmap -Pn -p 8080 <laptop-hostname>    # expect: closed|filtered
-
-# Turn on Settings -> Network -> "Allow other devices on my network" on the
-# laptop, then immediately repeat from the second machine:
-nmap -Pn -p 8080 <laptop-hostname>    # expect: open
-
-# After 15 minutes the switch turns itself off; the port is closed again.
-```
-
-Never hardcode addresses in documentation or scripts — resolve the laptop by
-hostname. A failed "closed" assertion means the bind policy or nftables rule
-regressed and must be fixed before release.
-
-### Keyboard / Fn map (#2462)
+### Keyboard / Fn map
 
 The Settings → Keyboard & Region page owns layout switching (Alt+Shift) and
 the Settings → Peripherals page owns touchpad, Bluetooth and printers. Common
@@ -181,7 +155,7 @@ a native helper:
 
 No shortcut opens a terminal or bypasses the lock screen.
 
-### Session bus surface (#2502)
+### Session bus surface
 
 The kiosk's session bus is not a general power or networking API. Polkit
 (`/etc/polkit-1/rules.d/50-general-bots-kiosk.rules`) denies login1 power and
@@ -202,7 +176,7 @@ The appliance does not claim otherwise; the WebKit web process is sandboxed
 (#2500) and the session-bus restrictions above are defense in depth, not a
 per-page sandbox.
 
-### HTTP error envelope (#2414)
+### HTTP error envelope
 
 New handlers return `botsecurity_core::api_error::ApiError`, which implements
 `IntoResponse` and always produces the same JSON shape:
@@ -218,7 +192,7 @@ count is ratcheted down by `scripts/check_raw_error_strings.py`, a blocking CI
 guard. This envelope is the contract referenced by the API command catalog for
 LLM-driven calls.
 
-## Office imports fail closed without a malware scanner (#2522, #2606)
+## Office imports fail closed without a malware scanner
 
 The shared hostile-file gate in `botsecurity-core` protects every zip-based
 Office import (Docs `.docx`/`.odt`, Sheets `.xlsx`, Slides `.pptx`). It checks
@@ -245,7 +219,7 @@ treating the package as clean. The verdict is recorded on the import report as
 `NotConfigured`, `Clean`, `Infected` or `Failed` — never fabricated as `Clean`
 by the gate itself.
 
-## Data-protection honesty on the OS appliance (#2470)
+## Data-protection honesty on the OS appliance
 
 On the OS edition (`edition=os`) the Settings → Storage & Reset panel exposes a
 data-protection surface whose labels state what this build actually does. The
@@ -266,7 +240,7 @@ localized in `botlib/locales/*/settings-os-appliance.ftl` under the `os-data-*`
 keys, so all eight catalogs describe the deployed behavior instead of a future
 promise.
 
-## Runtime mTLS for inter-service traffic (#2590)
+## Runtime mTLS for inter-service traffic
 
 In a containerized (Incus) install the backing services live in separate
 containers on a private bridge. On that hop, reachability plus a password or
@@ -393,7 +367,7 @@ so clear both sources where applicable.
   returning the mode to plaintext (or leaving it blank) restores the original
   loopback behaviour without any transport migration.
 
-## Enterprise sharing and access control (#2452)
+## Enterprise sharing and access control
 
 This build ships **resource-level sharing for collaboration documents**, not a
 general enterprise ACL/DRM stack. The authority is
@@ -430,7 +404,7 @@ lookup.
 | Watermark / DRM | No document watermark, copy/print restriction or DRM enforcement. The only `brand_watermark` field is a cosmetic option on the generated image-card `CARD` keyword (`botserver/src/basic/keywords/card.rs:155-166`). |
 | Full access audit | `collab_activity` records sharing and editing actions, and a generic `access_logs` table is used by cleanup and SOC 2 evidence queries, but a share-link read (`handle_shared_document`) writes no per-read record. There is no complete "who read what" audit for shared resources. |
 
-## Security policies and evidence
+## Security policies
 
 - [Initial Setup & Admin Bootstrap](./initial-setup.md)
 - [Signed Offline Advisory Bundle (air-gapped deployments)](./offline-advisory-bundle.md)
@@ -438,7 +412,6 @@ lookup.
 - [CVE Issuance Strategy — Decision Record](./cve-issuance-strategy.md)
 - [OSV, VEX and NVD advisory sync](./advisory-feeds-osv-nvd.md)
 - [Advisory subscriptions](./advisory-subscriptions.md)
-- [Production Security Verification (2026-11-06)](./production-verification.md)
 - [Office Accessibility Conformance Baseline (VPAT-style) — Docs, Sheets, Slides](./office-a11y-conformance.md)
 - [Endpoint Security Checklist](./endpoint-checklist.md)
 - [Enterprise Agent Governance](./enterprise-agent-governance.md)
@@ -446,6 +419,6 @@ lookup.
 - [User Context vs System Context](./user-system-context.md)
 ## Related
 
-- [Suite manual](../07-user-interface/suite-manual.md) — where a user meets the security model
+- [Standard guide](/standard/en/)
 - [Secrets management](../10-configuration-deployment/secrets-management.md) — keys, tokens and the Vault layout
 - [User authentication](./user-auth.md) — the token and session implementation

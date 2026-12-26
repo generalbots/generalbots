@@ -470,4 +470,4 @@ swaps the message instead of discarding the response.
 - [Contacts API](generated/api-contacts.md) — contact rows behind the task-contact integration
 - [Generated tasks reference](generated/api-tasks.md) — complete for `botproject`/`botcontacts`, incomplete for `bottasks`
 - [Notifications API](./notifications-api.md) — what the platform can actually deliver
-- [Projects](../03-knowledge-ai/projects.md) — project tasks, Gantt and resources
+- [Projects](/standard/en/05-plan/goals-projects.html) — project tasks, Gantt and resources

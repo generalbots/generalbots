@@ -380,6 +380,6 @@ collaboration-enabled,true
 
 ## See Also
 
-- [Suite Manual](../suite-manual.md) - Complete user guide
+- [Standard guide](/standard/en/)
 - [Drive](./drive.md) - File storage for exports
 - [Chat App](./chat.md) - Create boards via chat

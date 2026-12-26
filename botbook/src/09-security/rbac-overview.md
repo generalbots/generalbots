@@ -268,7 +268,7 @@ All permission changes are logged:
 3. Map admin roles to equivalent roles
 4. Import and test
 
-See [Migration Guide](../12-ecosystem-reference/overview.md) for detailed instructions.
+For directory accounts, see [SCIM provisioning](../08-rest-api-tools/scim-api.md).
 
 ## API Reference
 

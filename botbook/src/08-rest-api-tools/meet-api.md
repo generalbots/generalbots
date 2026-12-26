@@ -412,7 +412,7 @@ column or handler in the crate.
 
 - [Meet — Video Calls](../07-user-interface/apps/meet.md)
 - [Minutes — Meeting Minutes](../07-user-interface/apps/minutes.md)
-- [Meeting whiteboard user guide](../03-knowledge-ai/whiteboard.md)
+- [Meeting whiteboard user guide](../07-user-interface/apps/meet.md)
 - [Schema: meet](../12-ecosystem-reference/schema/meet.md)
 - [API / meet](./generated/api-meet.md) — generated route list
 - [API / minutes](./generated/api-minutes.md) — the minutes family and its union reader

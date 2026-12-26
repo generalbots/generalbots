@@ -12,7 +12,7 @@
 | Providers and supported actions | [Connectors](./06-channels/connectors/index.md) · [Webhook signatures](./06-channels/signature-matrix.md) |
 | Bot files and settings | [Package formats](./02-architecture-packages/README.md) · [Bot keys](./02-architecture-packages/gbot.md) · [Context and cache](./10-configuration-deployment/context-config.md) |
 | Deployment and recovery | [Environment variables](./10-configuration-deployment/environment-variables.md) · [Network contract](./02-architecture-packages/network-contract.md) · [Runbooks](./10-configuration-deployment/operations/README.md) |
-| Apps and access | [Suite controls](./07-user-interface/suite-manual.md) · [App support](./07-user-interface/app-support-matrix.md) · [Permissions](./09-security/permissions-reference.md) |
+| Apps and access | [Standard guide](/standard/en/index.html) · [App support](./07-user-interface/app-support-matrix.md) · [Permissions](./09-security/permissions-reference.md) |
 
 ## Guides
 

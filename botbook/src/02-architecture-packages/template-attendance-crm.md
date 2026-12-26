@@ -409,6 +409,6 @@ Set up alerts for:
 ## See Also
 
 - [Transfer to Human](../03-knowledge-ai/transfer-to-human.md) - Handoff details
-- [LLM-Assisted Attendant](../03-knowledge-ai/attendant-llm-assist.md) - AI copilot features
+- [LLM-Assisted Attendant](../07-user-interface/apps/attendant.md) - AI copilot features
 - [Sales CRM Template](./template-crm.md) - Full CRM without attendance
-- [Attendance Queue Module](../06-channels/attendance-queue.md) - Queue configuration
+- [Attendance Queue Module](/standard/en/10-channels/handoff-human.html) - Queue configuration

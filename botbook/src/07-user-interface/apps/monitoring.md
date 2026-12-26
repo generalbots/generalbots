@@ -134,7 +134,7 @@ configuration keys.
 
 ## See Also
 
-- [Suite Manual](../suite-manual.md) — the rest of the suite
+- [Standard guide](/standard/en/)
 - [Analytics](./analytics.md) — business metrics, including the Operations view
 - [Admin](./admin.md) — system administration
 - [System Limits](../../10-configuration-deployment/system-limits.md) — the ceilings the gauges can hit

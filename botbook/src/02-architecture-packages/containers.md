@@ -389,5 +389,4 @@ incus config device add default incus-sock proxy \
 ## Related
 
 - [Installation](../01-getting-started/installation.md) — the supported install path
-- [Production readiness](../10-configuration-deployment/production-readiness.md) — hardening the containers
 - [Building from source](./building.md) — producing the binary the container runs

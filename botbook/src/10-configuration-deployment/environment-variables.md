@@ -196,6 +196,6 @@ when the file is empty the allowlist above is the whole contract.
 
 - [Secrets Management](./secrets-management.md) — the Vault paths and the rotation runbook
 - [Where Each Setting Lives Now](./config-csv.md) — the owners of the retired `config.csv` keys
-- [Retired CSV Keys](./parameters.md) — the keys the file carried, for audit
+- [Imported settings](../02-architecture-packages/gbot.md) — the keys the file carried, for audit
 - [LLM Configuration](./llm-config.md) — selecting the provider and model in Settings
 - [Installation](../01-getting-started/installation.md) — the installer that writes the stack configuration

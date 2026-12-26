@@ -396,7 +396,7 @@ Tasks with due dates automatically appear on your calendar. When you complete a 
 
 ## See Also
 
-- [Suite Manual](../suite-manual.md) - Complete user guide
+- [Standard guide](/standard/en/)
 - [Tasks App](./tasks.md) - Task integration
 - [Meet App](./meet.md) - Video meetings
-- [Calendar API](../../08-rest-api-tools/calendar-api.md) - API reference
+- [Calendar API](../../08-rest-api-tools/generated/api-calendar.md) - API reference

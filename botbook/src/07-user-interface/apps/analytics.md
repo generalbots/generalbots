@@ -489,5 +489,5 @@ LOG "Weekly report sent to " + COUNT(recipients) + " recipients"
 
 - [Research App](./research.md) - Deep dive into data questions
 - [Paper App](./paper.md) - Create reports from insights
-- [How To: Monitor Your Bot](../how-to/monitor-sessions.md)
+- [How To: Monitor Your Bot](./monitoring.md)
 - [Talk to Data Template](../../02-architecture-packages/templates.md)

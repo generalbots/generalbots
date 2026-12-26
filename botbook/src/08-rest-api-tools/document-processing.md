@@ -268,7 +268,7 @@ reads the PDF **text layer only**: an image-only PDF answers `400` with
 first; the two paths do not chain automatically.
 
 The full Docs contract is [Docs API](./docs-api.md); the KB side is
-[Indexing](../03-knowledge-ai/indexing.md).
+[Indexing](/standard/en/08-knowledge/sources-indexing.html).
 
 ### Office conversion and coexistence
 
@@ -332,7 +332,7 @@ these functions, so no URL reaches them. The old page's `POST /documents/merge`,
 - [Docs API](./docs-api.md) — import, export and the editor contract
 - [Files API](./files-api.md) — storage for the uploaded originals
 - [Vision](../07-user-interface/apps/vision.md) — the suite app
-- [Indexing](../03-knowledge-ai/indexing.md) — knowledge-base ingestion
+- [Indexing](/standard/en/08-knowledge/sources-indexing.html) — knowledge-base ingestion
 
 > The Vision app page explains why `/api/vision/ocr`, `/objects`, `/damage`,
 > `/license-plate`, `/models` and a per-id history export are BotModels or

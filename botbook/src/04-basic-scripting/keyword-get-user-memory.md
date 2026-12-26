@@ -188,6 +188,6 @@ END IF
 
 ## See Also
 
-- [Memory Management](../03-knowledge-ai/memory-management.md) - Complete memory architecture
-- [Multi-Agent Orchestration](../03-knowledge-ai/multi-agent-orchestration.md) - Cross-bot data sharing
+- [Memory Management](../13-ai-os/memory-os-internals.md) - Complete memory architecture
+- [Multi-Agent Orchestration](../05-multi-agent/README.md) - Cross-bot data sharing
 - [User Context](../09-security/user-system-context.md) - User vs system context

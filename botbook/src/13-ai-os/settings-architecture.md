@@ -127,4 +127,4 @@ sections. `admin/index.html` remains as the redirect stub described above.
 - [Settings](../07-user-interface/apps/settings.md) — what a person finds in each section
 - [Window Manager](./workspace-tabs.md) — how apps, including Settings, are opened
 - [General Bots OS (laptop appliance)](./appliance.md) — the edition that unlocks the OS panels
-- [Product configuration](../12-ecosystem-reference/) — `edition`, `shell_mode` and app visibility
+- [Product configuration](../12-ecosystem-reference/product-branding.md) — `edition`, `shell_mode` and app visibility

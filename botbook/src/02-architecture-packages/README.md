@@ -87,10 +87,10 @@ Each package type has its own page. All of them live inside a `.gbai` folder:
 - [Example: Creating a New gbapp Virtual Crate](./example-gbapp.md)
 - [Attendance CRM Template (attendance-crm.gbai)](./template-attendance-crm.md)
 - [Template for Creating Templates (template.gbai)](./template-template.md)
-- [Testing and Safety Tooling](./testing-safety.md)
+- [Rust test commands](./test-commands.md)
 - [Template: Embedded Devices](./template-embedded.md)
 ## Related
 
 - [Quick start](../01-getting-started/quick-start.md) — the shortest path to a running bot
-- [Configuration and deployment](../10-configuration-deployment/) — operating the stack
+- [Configuration and deployment](../10-configuration-deployment/configuration-sources.md) — operating the stack
 - [REST API](../08-rest-api-tools/) — the HTTP surface these modules expose

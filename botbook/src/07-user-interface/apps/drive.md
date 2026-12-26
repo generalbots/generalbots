@@ -362,7 +362,7 @@ drive-quota-gb,10
 
 ## See Also
 
-- [Suite Manual](../suite-manual.md) - Complete user guide
+- [Standard guide](/standard/en/)
 - [Admin vs User Views](../admin-user-views.md) - Permission levels
 - [Chat App](./chat.md) - Upload files via chat
 - [Player App](./player.md) - View files in Player

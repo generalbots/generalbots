@@ -354,5 +354,5 @@ Performance targets guide optimization efforts. Response times should be sub-100
 ## Related
 
 - [Getting started](../01-getting-started/) — the reader-facing entry point
-- [Configuration and deployment](../10-configuration-deployment/) — the operator surface
+- [Configuration and deployment](../10-configuration-deployment/configuration-sources.md) — the operator surface
 - [Network contract](./network-contract.md) — the ports and routes between these services

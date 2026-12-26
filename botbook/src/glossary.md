@@ -204,7 +204,7 @@ Quick lookup for General Bots terms. If you're lost, start here.
 
 **RAG** - Retrieval-Augmented Generation. Pattern where relevant documents are retrieved and provided to the LLM as context.
 
-**Reranking** - Re-scoring retrieved candidates with a dedicated model before they are passed to the LLM. **Not implemented** in the retrieval path: the configuration exists in an unconnected crate, and no re-ranker runs. See [Retrieval and RAG](./03-knowledge-ai/hybrid-search.md).
+**Reranking** - Re-scoring retrieved candidates with a dedicated model before they are passed to the LLM. **Not implemented** in the retrieval path: the configuration exists in an unconnected crate, and no re-ranker runs. See [Retrieval and RAG](/standard/en/08-knowledge/retrieval-rag.html).
 
 **Rhai** - Rust scripting engine that powers the BASIC interpreter. Sandboxed and safe.
 

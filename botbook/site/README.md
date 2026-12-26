@@ -14,7 +14,7 @@ npm run preview  # serve the built site
 ```
 
 `npm run build` uses Cargo for content generation and route fixes. The command produces
-`dist/` and a Pagefind index over every chapter.
+`dist/` and a Pagefind index over the guides and current references.
 
 ## How content is generated
 
@@ -36,10 +36,10 @@ Book names, headlines and landing copy live in `src/lib/books.js`.
 
 ## Reference navigation
 
-- `src/lib/reference.js` groups every published URL by subject. The directory
-  and topic links work without JavaScript. Bookmarks for the old front matter
-  and history (`#part-0` and `#part-1`) open the index. Find retired pages under
-  [Project history](https://docs.generalbots.org/reference/index.html#archive).
+- `src/lib/reference.js` assigns the subjects in `../src/SUMMARY.md` to Standard, Ops and Dev. Lite has a separate link. Each topic opens a native list with every entry, even with JavaScript disabled.
+- `#part-0`, `#part-1` and `#archive` open the index. Other old topic fragments resolve to the corresponding subject.
+- When a page moves to another reference, update `../redirects.json` and regenerate `../redirects.caddy` with `botbook-tools gen_botbook_redirects`. For a move to a guide, use `guide-redirects.json`. Update referring pages to point directly to the destination. The Astro build uses `write-redirects.js` to publish these old URLs as immediate redirects with a fallback link. It rejects missing targets, collisions and chains.
+- The offline cover and the workspace test inventory have separate web destinations. The coverage check requires the inventory in the offline summary. The production readiness and security verification files are inputs to repository checks and remain outside the published directory.
 - `src/lib/reference-terms.js` reads rendered headings and table rows, assigning
   the same fragment IDs to search results and definitions. Search links such as
   [chat models](https://docs.generalbots.org/reference/index.html?q=GET%20%2Fapi%2Fchat%2Fmodels) retain the query.
@@ -75,7 +75,7 @@ before Pagefind indexes them.
 
 Pagefind indexes only `div.prose-body[data-pagefind-body]`, so the sidebar,
 breadcrumbs and chapter metadata never pollute results. Each result carries the
-book and part labels. The dialog opens with `Ctrl/Cmd+K`, `/`, or the header
+guide and section labels, or the reference topic. The dialog opens with `Ctrl/Cmd+K`, `/`, or the header
 button.
 
 ## Verify

@@ -267,4 +267,4 @@ reflection-min-messages,3
 - [ADD BOT](./keyword-add-bot.md) - Detailed ADD BOT reference
 - [DELEGATE TO BOT](./keyword-delegate-to-bot.md) - Delegation details
 - [BOT REFLECTION](./keyword-bot-reflection.md) - Reflection details
-- [Multi-Agent Orchestration](../03-knowledge-ai/multi-agent-orchestration.md) - Complete guide
+- [Multi-Agent Orchestration](../05-multi-agent/README.md) - Complete guide

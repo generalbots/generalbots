@@ -361,4 +361,4 @@ SEND MAIL "compliance@example.com", "Monthly KB Report", report
 
 - [USE KB](./keyword-use-kb.md) - Load knowledge base for queries
 - [CLEAR KB](./keyword-clear-kb.md) - Clear knowledge base
-- [Vector Collections](../03-knowledge-ai/vector-collections.md) - Understanding collections
+- [Vector Collections](./keywords-kb-statistics.md) - Understanding collections

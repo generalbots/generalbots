@@ -197,6 +197,5 @@ Remember: Just add documents and tools, and the LLM does the rest!
 
 ## Related
 
-- [Suite manual](../07-user-interface/suite-manual.md) — everything else the interface does
-- [Production readiness](../10-configuration-deployment/production-readiness.md) — hardening the demo into a deployment
+- [Standard guide](/standard/en/)
 - [BASIC basics](../04-basic-scripting/basics.md) — changing what the bot answers

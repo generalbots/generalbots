@@ -21,7 +21,10 @@ const limit = 3;
   </ul>
   {links.length > limit && (
     <details>
-      <summary>{links.length - limit} more {guides ? "guides" : "references"}</summary>
+      <summary>
+        <span class="expand">Show all {links.length} {guides ? "guides" : "references"}</span>
+        <span class="collapse">Show fewer</span>
+      </summary>
       <ul>
         {links.slice(limit).map(({ href, title }) => <li><a href={href}>{title}</a></li>)}
       </ul>
@@ -42,5 +45,7 @@ const limit = 3;
   li { padding: 2px 0; }
   a { text-underline-offset: 3px; text-decoration-color: var(--muted); }
   summary { cursor: pointer; color: var(--text); margin-top: 8px; }
-  details ul { max-height: 45vh; overflow: auto; padding: 4px; }
+  .collapse, details[open] .expand { display: none; }
+  details[open] .collapse { display: inline; }
+  details ul { padding: 4px; }
 </style>

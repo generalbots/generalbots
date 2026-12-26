@@ -235,5 +235,5 @@ multimodal pipeline (`botmultimodal/src/multimodal/from_provider_all.rs:195`,
 
 - [Document Processing API](../../08-rest-api-tools/document-processing.md) — the layout body, answer, limits and consumers
 - [API / vision](../../08-rest-api-tools/generated/api-vision.md) — the router-derived route table
-- [Indexing](../../03-knowledge-ai/indexing.md) — knowledge-base ingestion of parsed documents
+- [Indexing](/standard/en/08-knowledge/sources-indexing.html) — knowledge-base ingestion of parsed documents
 - [Suite Apps](./README.md) — the app catalog

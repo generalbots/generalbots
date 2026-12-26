@@ -56,7 +56,7 @@ switch in the left sidebar, then open **Migration** from the app menu.
 
 - [API / migration](../../08-rest-api-tools/generated/api-migration.md) - The live importer routes
 - [Incus migration](../../12-ecosystem-reference/incus-migration.md) - Moving BotServer itself
-- [Knowledge Base Migration](../../12-ecosystem-reference/kb-migration.md) - Moving a knowledge base
+- [Knowledge Base Migration](../../02-architecture-packages/gbkb.md) - Moving a knowledge base
 - [Apps overview](./) - Stability classification for the whole suite
 
 

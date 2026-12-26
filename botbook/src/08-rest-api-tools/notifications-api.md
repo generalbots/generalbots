@@ -256,5 +256,5 @@ text; it does not change routing (`register_send_sms_full_keyword.rs:215-236`).
 - [Generated user reference](generated/api-user.md) — the preferences row
 - [Generated misc reference](generated/api-misc-2.md) — the push rows
 - [Generated collaboration reference](generated/api-collab.md) — mentions, unread and read
-- [Channels overview](../06-channels/channels.md) — how delivery channels are configured
+- [Channels overview](../06-channels/signature-matrix.md) — how delivery channels are configured
 - [Tasks API](./tasks-api.md) — the other family with assignment notifications absent

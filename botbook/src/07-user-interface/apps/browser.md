@@ -182,4 +182,4 @@ Browser operations are available via REST API:
 - [Drive App](./drive.md) — Store screenshots and files
 - [Chat App](./chat.md) — AI assistance for web research
 - [Paper App](./paper.md) — Document creation with web content
-- [Suite Manual](../suite-manual.md) — Full Suite overview
+- [Suite Manual](/standard/en/index.html) — Full Suite overview

@@ -355,8 +355,8 @@ of that is in `botattendant`.
 | search, pagination envelopes, per-agent aggregates | **not implemented** |
 
 The LLM assist contract is documented in
-[LLM-Assisted Attendant](../03-knowledge-ai/attendant-llm-assist.md) and the
-queue in [Attendance queue](../06-channels/attendance-queue.md); the console
+[LLM-Assisted Attendant](../07-user-interface/apps/attendant.md) and the
+queue in [Attendance queue](/standard/en/10-channels/handoff-human.html); the console
 shell is [Attendant](../07-user-interface/apps/attendant.md). The columns of this
 crate are in [Schema: attendant](../12-ecosystem-reference/schema/attendant.md);
 `botattendance` uses the shared `user_sessions` and `message_history` tables from
@@ -410,8 +410,8 @@ column or caller in `botattendant`.
 ## See also
 
 - [Attendance API](./attendance-api.md) — the live queue and LLM assist
-- [LLM-Assisted Attendant](../03-knowledge-ai/attendant-llm-assist.md)
-- [Attendance queue](../06-channels/attendance-queue.md)
+- [LLM-Assisted Attendant](../07-user-interface/apps/attendant.md)
+- [Attendance queue](/standard/en/10-channels/handoff-human.html)
 - [Transfer to a human](../03-knowledge-ai/transfer-to-human.md)
 - [Schema: attendant](../12-ecosystem-reference/schema/attendant.md)
 - [API / attendant](./generated/api-attendant.md) — generated route list

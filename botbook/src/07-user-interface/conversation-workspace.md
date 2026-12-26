@@ -493,6 +493,6 @@ Tracking: [`#1689`](https://github.com/generalbots/generalbots/issues/1689).
 
 ## Related
 
-- [Suite manual](./suite-manual.md) — task-by-task use of the shell
-- [Configuration and deployment](../10-configuration-deployment/) — the services the workspace calls
+- [Standard guide](/standard/en/)
+- [Configuration and deployment](../10-configuration-deployment/configuration-sources.md) — the services the workspace calls
 - [Chat](./apps/chat.md) — the conversation surface itself

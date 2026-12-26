@@ -209,5 +209,5 @@ block previously shown here was not read by the server.
 
 ## See Also
 
-- [Multi-Agent Orchestration](../03-knowledge-ai/multi-agent-orchestration.md) - Complete multi-agent guide
-- [Bot Configuration](../10-configuration-deployment/parameters.md) - Bot setup
+- [Multi-Agent Orchestration](../05-multi-agent/README.md) - Complete multi-agent guide
+- [Bot Configuration](../02-architecture-packages/gbot.md) - Bot setup

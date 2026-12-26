@@ -26,7 +26,7 @@ TALK name
 - [SWITCH](./keyword-switch.md)
 - [Face API Keywords](./keyword-face-api.md)
 - [GOTO Keyword](./keyword-goto.md)
-- [Complete Keyword Reference](./keyword-reference-complete.md)
+- [Complete Keyword Reference](./generated/index.md)
 - [START MEET / JOIN MEET Keywords](./keyword-start-meet.md)
 - [SYNCHRONIZE](./keyword-synchronize.md)
 - [KB Statistics Keywords](./keywords-kb-statistics.md)
@@ -45,5 +45,4 @@ TALK name
 ## Related
 
 - [Multi-agent orchestration](../05-multi-agent/) — what the scripts are driving
-- [Production readiness](../10-configuration-deployment/production-readiness.md) — running scripts in production
 - [Custom keywords](../02-architecture-packages/custom-keywords.md) — adding new verbs to the language

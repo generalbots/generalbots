@@ -258,6 +258,6 @@ escalation-keywords,billing,security,complaint
 
 ## See Also
 
-- [Suite Manual](../suite-manual.md) - Complete user guide
+- [Standard guide](/standard/en/)
 - [Chat App](./chat.md) - Direct messaging
 - [Tickets](./tickets.md) - Support ticket management

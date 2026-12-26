@@ -63,10 +63,10 @@ python3 scripts/botbook_guards.py --check
 ```
 
 Browser verification over Chrome CDP is mandatory for user-facing changes; the
-test layers and the UAT evidence rules are in [Testing](./testing.md).
+test layers and the UAT evidence rules are in [Testing](/dev/en/10-testing-observability/test-strategy.html).
 
 ## See also
 
 - [Code standards](./standards.md)
-- [Testing](./testing.md)
-- [CI/CD integration](./ci-cd.md)
+- [Testing](/dev/en/10-testing-observability/test-strategy.html)
+- [CI/CD integration](/dev/en/10-testing-observability/ci-quality.html)

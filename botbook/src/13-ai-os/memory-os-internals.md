@@ -131,6 +131,5 @@ method and path pair, including combinations the router does not serve.
 ## Related
 
 - [Memory app](../07-user-interface/apps/memory.md) — the reader-facing list, edit, pin, import and export
-- [Memory Management](../03-knowledge-ai/memory-management.md) — `SET`/`GET USER MEMORY` and the per-bot scopes
 - [Schema: memory](../12-ecosystem-reference/schema/memory.md) — the generated column reference
 - [Memory API reference](../08-rest-api-tools/generated/api-memory.md) — generated route table

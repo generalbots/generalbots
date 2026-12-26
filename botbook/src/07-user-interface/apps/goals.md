@@ -188,4 +188,4 @@ revenue questions. Simple objective creation stays on `goals.objective.create`.
 - [Calendar App](./calendar.md) — schedule OKR review meetings
 - [Goal Runs](../../13-ai-os/goal-runs.md) — execution model and checkpoint ledger
 - [Clothing retailer launch pack](../../13-ai-os/clothing-retailer-launch-pack.md) — the vertical demo
-- [Suite Manual](../suite-manual.md) — Full Suite overview
+- [Standard guide](/standard/en/)

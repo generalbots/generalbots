@@ -902,5 +902,5 @@ the assistant passes them on.
 ## Related
 
 - [Installation](../01-getting-started/installation.md) — bringing up Vault with the stack
-- [Configuration and deployment](./) — the operator surface
+- [Configuration and deployment](./configuration-sources.md) — the operator surface
 - [Service layer](../02-architecture-packages/services.md) — how services read their secrets

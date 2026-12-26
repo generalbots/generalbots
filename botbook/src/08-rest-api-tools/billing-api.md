@@ -366,5 +366,5 @@ the rest format the Diesel error into the body.
 - [API / billing](./generated/api-billing.md) — generated route table (verb-expanded)
 - [API / erp](./generated/api-erp.md) — the ERP app's own routes
 - [API / products](./generated/api-products.md) — product catalogue and price lists
-- [Reports API](./reports-api.md) — `/api/reports/billing/*` revenue, aging and payments
+- [Reports API](./generated/api-reports.md) — `/api/reports/billing/*` revenue, aging and payments
 - [Billing app](../07-user-interface/apps/billing.md) — the screens that consume these fragments

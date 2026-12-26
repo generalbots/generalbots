@@ -384,4 +384,4 @@ primitive for it today.
 - [Drive App](./drive.md) - Store and organize files
 - [Mail App](./mail.md) - Email your documents
 - [Research App](./research.md) - Research topics for your writing
-- [How To: Add Documents to Knowledge Base](../how-to/add-kb-documents.md)
+- [How To: Add Documents to Knowledge Base](/standard/en/08-knowledge/sources-indexing.html)

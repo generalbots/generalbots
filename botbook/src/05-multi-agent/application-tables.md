@@ -1,4 +1,4 @@
-# Data Model 🟡 BETA
+# Application tables and fields 🟡 BETA
 
 Tables store your application data. When you describe what you need, the system creates table definitions automatically in `tables.bas`.
 
@@ -163,4 +163,4 @@ Query data using the FIND keyword:
 ## Next Steps
 
 - [Designer](../07-user-interface/apps/designer.md) — Dialog node editor
-- [Examples](./examples.md) — Real-world data models
+- [Examples](./application-examples.md) — Real-world data models

@@ -715,6 +715,6 @@ General Bots' integration with the Directory Service provides enterprise-grade a
 
 ## Related
 
-- [Suite manual](../07-user-interface/suite-manual.md) — the sign-in a user sees
+- [Standard guide](/standard/en/)
 - [Security](./) — controls and settings
 - [Permissions reference](./permissions-reference.md) — what the resolved role grants

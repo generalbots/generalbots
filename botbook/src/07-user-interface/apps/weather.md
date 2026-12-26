@@ -50,6 +50,6 @@ were fetched.
 
 ## See Also
 
-- [Channels](../../06-channels/channels.md) - Asking the bot for an answer instead
+- [Channels](../../06-channels/signature-matrix.md) - Asking the bot for an answer instead
 - [Calendar](./calendar.md) - Planning around the forecast
 - [Apps overview](./) - Stability classification for the whole suite

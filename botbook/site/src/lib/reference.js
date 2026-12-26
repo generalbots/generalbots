@@ -1,4 +1,5 @@
 import { legacyNav } from "./nav";
+import guideRedirects from "../../guide-redirects.json";
 
 export const referenceUrl = "/reference/index.html";
 
@@ -31,10 +32,16 @@ const subjects = [
 export const topics = subjects.map(([id, title, ...bookmarks]) => ({
   id, title, pages: [], aliases: bookmarks.map(number => `part-${number}`),
 }));
-export const archive = { id: "archive", title: "Historical links", pages: [], aliases: [] };
+// Each topic has one home. Every guide can still link to any reference.
+export const directories = [
+  ["standard", "Use the suite", ["apps", "interface", "office", "knowledge", "channels", "connectors", "general"]],
+  ["ops", "Run a server", ["setup", "configuration", "security", "runbooks", "hardware", "architecture", "schema"]],
+  ["dev", "Build and integrate", ["routes", "api", "keywords", "basic", "templates", "agents", "ecosystem"]],
+].map(([book, title, ids]) => ({
+  book, title, topics: ids.map(id => topics.find(topic => topic.id === id)),
+}));
 const bySlug = new Map();
-const groups = new Map([...topics, archive].map(topic => [topic.title, topic]));
-groups.set("Front matter", groups.get("General information"));
+const groups = new Map(topics.map(topic => [topic.title, topic]));
 
 function label(item) {
   if (item.pageSlug === "08-rest-api-tools/generated/index") return "REST route families";
@@ -44,18 +51,24 @@ function label(item) {
 
 for (const { title, pages } of legacyNav.parts) {
   const topic = groups.get(title);
-  if (!topic) throw new Error(`Missing reference topic for SUMMARY heading: ${title}`);
   for (const item of pages) {
-    const page = { ...item, title: label(item), archived: topic === archive };
+    // The offline landing page and CI inventory each have a web destination.
+    if (guideRedirects[item.href]) continue;
+    if (!topic) throw new Error(`Missing reference topic for SUMMARY heading: ${title}`);
+    const page = { ...item, title: label(item) };
     topic.pages.push(page);
     bySlug.set(item.pageSlug, { page, topic });
   }
 }
-export const referenceCount = bySlug.size - archive.pages.length;
+export const referenceCount = bySlug.size;
 
 const collator = new Intl.Collator("en", { numeric: true, sensitivity: "base" });
-for (const topic of [...topics, archive]) {
+for (const topic of topics) {
   topic.pages.sort((a, b) => collator.compare(a.title, b.title));
+}
+
+export function isReference(slug) {
+  return bySlug.has(slug);
 }
 
 export function reference(slug) {

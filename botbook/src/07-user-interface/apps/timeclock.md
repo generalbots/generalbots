@@ -157,4 +157,4 @@ Would you like to request overtime or generate a report?
 ## Related Pages
 
 - [Employees](../../04-basic-scripting/templates/employees.md) — Employee management
-- [Attendance Queue](../../06-channels/attendance-queue.md) — Human hand-off queues
+- [Attendance Queue](/standard/en/10-channels/handoff-human.html) — Human hand-off queues

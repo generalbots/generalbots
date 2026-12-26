@@ -806,6 +806,6 @@ cargo run --locked --quiet --manifest-path scripts/botcheck/Cargo.toml --no-defa
 
 ## Related
 
-- [Suite manual](../07-user-interface/suite-manual.md) — where permissions become visible
-- [Configuration and deployment](../10-configuration-deployment/) — the running stack
+- [Standard guide](/standard/en/)
+- [Configuration and deployment](../10-configuration-deployment/configuration-sources.md) — the running stack
 - [User authentication](./user-auth.md) — how the role is resolved

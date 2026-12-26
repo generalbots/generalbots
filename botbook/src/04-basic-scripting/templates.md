@@ -113,6 +113,6 @@ The `templates/` directory contains 20+ ready-to-use bot configurations:
 
 ## Related
 
-- [BASIC vs n8n/Zapier/Make](./basic-vs-automation-tools.md) - Why BASIC beats drag-and-drop tools
+- [BASIC vs n8n/Zapier/Make](./automation-triggers.md) - Why BASIC beats drag-and-drop tools
 - [Keywords Reference](./keywords.md) - Complete keyword documentation
 - [Consolidated Examples](./examples-consolidated.md) - More code examples

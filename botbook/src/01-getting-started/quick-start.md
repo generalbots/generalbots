@@ -348,5 +348,5 @@ The LLM understands context, calls tools, searches documents, and maintains conv
 ## Related
 
 - [First conversation](./first-conversation.md) — what to do once the server answers
-- [Configuration and deployment](../10-configuration-deployment/) — moving beyond the default stack
+- [Configuration and deployment](../10-configuration-deployment/configuration-sources.md) — moving beyond the default stack
 - [Building from source](../02-architecture-packages/building.md) — building the binary yourself

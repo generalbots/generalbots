@@ -49,6 +49,6 @@ present; single-provider deployments continue to work unchanged.
 
 ## Related
 
-- [Suite manual](../07-user-interface/suite-manual.md) — using the tabbed shell
+- [Standard guide](/standard/en/)
 - [Permissions reference](../09-security/permissions-reference.md) — the consent and permission model
 - [AI and LLM](../03-knowledge-ai/ai-llm.md) — model routing below the agent layer

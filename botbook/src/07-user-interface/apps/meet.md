@@ -324,7 +324,7 @@ Allow browser access to:
 
 ## See Also
 
-- [Suite Manual](../suite-manual.md) - Complete user guide
+- [Standard guide](/standard/en/)
 - [Calendar App](./calendar.md) - Schedule meetings
 - [Chat App](./chat.md) - Quick calls from chat
-- [Calls API](../../08-rest-api-tools/calls-api.md) - API reference
+- [Calls API](../../08-rest-api-tools/generated/api-meet.md) - API reference

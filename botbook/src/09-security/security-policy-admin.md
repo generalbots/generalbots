@@ -26,8 +26,6 @@ person using the suite — see
   - [Audit boundary and responsibility per edition](#audit-boundary-and-responsibility-per-edition)
 - [What the platform does not do](#what-the-platform-does-not-do)
 - [Policies the product cannot decide for you](#policies-the-product-cannot-decide-for-you)
-- [Mechanical gates in CI](#mechanical-gates-in-ci)
-- [Verification](#verification)
 - [See also](#see-also)
 
 ## What the platform enforces
@@ -289,43 +287,6 @@ Two obligations are concrete and already documented elsewhere:
   go to `security@generalbots.org`; acknowledgement is within 3 business days
   (`incident-response.md:130`).
 
-## Mechanical gates in CI
-
-Structural rules a reviewer would otherwise have to remember are enforced by
-scripts. Each fails the build with `file:line`, and each allowlist is
-**shrink-only**: an entry that no longer suppresses a violation is itself
-reported.
-
-| Gate | Command | Fails on |
-|---|---|---|
-| JWT hardening (#2125) | `python3 scripts/check_jwt_hardening.py --check` | `jsonwebtoken::dangerous` / `insecure_decode`; a file that decodes a JWT payload and reads `sub`/`user_id`/`email` without the shared verifier |
-| Single JWT secret (#2140) | `python3 scripts/check_jwt_secret.py --check` | a second resolver or local `*saas_jwt_secret` helper; a direct `SAAS_JWT_SECRET`/`JWT_SECRET`/config read outside the canonical module; a placeholder secret in production code |
-| Container runtime (#2126) | `python3 scripts/check_container_runtime.py --check` | spawning `lxc`/`lxd`/`lxc-execute`, or `incus` through a raw `Command::new` instead of `SafeCommand` |
-| Security directives (IMP-07/IMP-08) | `python3 scripts/check_security_directives.py` | a state-changing handler without the CSRF layer and without an entry in `scripts/security_directives_exemptions.toml`; a missing general/auth/API rate limiter or WebSocket message limiter |
-| Security headers (IMP-09) | `python3 scripts/check_security_headers.py --check` | an `axum::serve` without the header layer, a `configure_*_router` factory that stopped applying it, an API stack not layered outermost, a missing header |
-| SSRF fetch sites (#2131) | `python3 scripts/check_ssrf.py --check` | a `client.get(variable_url)` / `reqwest::get(variable_url)` whose enclosing function does not call `fetch_user_url`/`fetch_internal_service_url` and is not in `scripts/ssrf_allowlist.txt` |
-| Upload validation (#2132) | `python3 scripts/check_upload_validation.py --check` | an upload handler that does not call `validate_upload` |
-
-Each gate carries a `--self-test` that proves its rules fire. The ones wired
-into `.github/workflows/ci.yml` run in the `guard` job.
-The Rust `ops-tools prod_readiness` runner aggregates the readiness checks in
-one model: source evidence is **PRESENT**, missing or unexecuted evidence is
-**GAP**, failures are **FAIL**, and **PASS** is only claimed for work that ran.
-`prod_readiness_gates --json` prints the registry. The scoreboard is generated
-into [Production Readiness Gate](../10-configuration-deployment/production-readiness.md)
-— regenerate it instead of editing it. Execution receipts are allowlisted and
-redacted; see `ops/production-readiness-receipt.schema.json`.
-
-## Verification
-
-```bash
-python3 scripts/check_security_headers.py --check
-python3 scripts/check_ssrf.py --check
-python3 scripts/check_upload_validation.py --check
-python3 scripts/check_jwt_secret.py --check
-cargo run --locked --quiet --manifest-path scripts/botcheck/Cargo.toml --no-default-features --features tools,audit --bin ops-tools -- prod_readiness --only security-auth --only security-mfa --only security-webhooks
-```
-
 ## See also
 
 - [Security policy: what it means for you](./security-policy-users.md) — the user-facing half of this page
@@ -339,5 +300,4 @@ cargo run --locked --quiet --manifest-path scripts/botcheck/Cargo.toml --no-defa
 ## Related
 
 - [Security](./) — controls and settings
-- [Production readiness](../10-configuration-deployment/production-readiness.md) — the checklist that applies this policy
 - [User authentication](./user-auth.md) — the enforcement point

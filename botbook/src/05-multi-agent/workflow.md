@@ -121,4 +121,4 @@ Some actions require confirmation before executing.
 ## Next Steps
 
 - [Designer](../07-user-interface/apps/designer.md) — Dialog node editor
-- [Examples](./examples.md) — Real-world applications
+- [Examples](./application-examples.md) — Real-world applications

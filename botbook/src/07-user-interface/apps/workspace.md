@@ -176,4 +176,4 @@ Workspace operations are available via REST API:
 - [Paper App](./paper.md) — Word processing documents
 - [Tasks App](./tasks.md) — Task management
 - [Chat App](./chat.md) — AI assistance for content creation
-- [Suite Manual](../suite-manual.md) — Full Suite overview
+- [Suite Manual](/standard/en/index.html) — Full Suite overview

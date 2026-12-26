@@ -144,16 +144,6 @@ Consumers, all through the same module:
 | `botsettings/src/settings_api/saas_jwt_secret.rs` | settings scope |
 | `botserver/src/main_module/directory_setup.rs` | persists the secret the others verify with |
 
-Known exceptions live in `scripts/jwt_hardening_allowlist.txt` and are
-shrink-only: the cloud SSO handler (`cloud_sso_handler/handlers.rs`) verifies
-the HMAC itself in constant time before decoding, and six files still read a
-payload without a signature (`botcloud` payment cards and vouchers, `botlearn`,
-`botsecurity-auth` platform admin and the Zitadel request authenticator,
-`ai_accounts_chatgpt`). The unverified readers each name the follow-up that must
-remove them; the gate described in
-[Security Policy](./security-policy-admin.md#mechanical-gates-in-ci) fails on any
-new occurrence.
-
 ### Fallback rule
 
 When no verified JWT claim is present (anonymous/system callers), the resolver

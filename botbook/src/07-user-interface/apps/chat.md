@@ -720,6 +720,6 @@ transcript and composer are interactive before those modules finish.
 ## See Also
 
 - [HTMX Architecture](../htmx-architecture.md) — How Chat uses HTMX
-- [Suite Manual](../suite-manual.md) — Complete user guide
+- [Standard guide](/standard/en/)
 - [Tasks App](./tasks.md) — Create tasks from chat
 - [Mail App](./mail.md) — Email integration

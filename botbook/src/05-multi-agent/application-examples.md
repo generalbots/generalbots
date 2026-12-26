@@ -1,4 +1,4 @@
-# Examples 🟡 BETA
+# Application examples 🟡 BETA
 
 Real-world applications built through natural conversation.
 
@@ -245,4 +245,4 @@ Real-world applications built through natural conversation.
 
 - [Task Workflow](./workflow.md) — How tasks execute
 - [App Generation](./app-generation.md) — Technical details
-- [Data Model](./data-model.md) — Table structure
+- [Data Model](./application-tables.md) — Table structure

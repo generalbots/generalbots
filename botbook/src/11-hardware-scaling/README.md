@@ -85,6 +85,6 @@ See [Sharding Architecture](./sharding.md) for detailed setup instructions.
 
 ## Related
 
-- [Configuration and deployment](../10-configuration-deployment/) — the settings that follow a sizing decision
+- [Configuration and deployment](../10-configuration-deployment/configuration-sources.md) — the settings that follow a sizing decision
 - [Service-level objectives](./slo.md) — what the hardware has to sustain
 - [Scaling and load balancing](../02-architecture-packages/scaling.md) — the application-level counterpart

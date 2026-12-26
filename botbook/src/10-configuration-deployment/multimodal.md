@@ -294,7 +294,7 @@ any user instruction. The chain is:
 
 1. The channel stores the attachment in the bot's Drive (`inbox/…`) and the
    conversation carries the `[image] inbox/9f3c.jpg` marker (see
-   [Telegram Channel](../06-channels/telegram-channel.md)).
+   [Telegram Channel](/standard/en/10-channels/telegram-instagram.html)).
 2. The agent passes that path to the `classify_media` tool shipped in the
    `media-filing` template, which is the only supported way to file inbound
    media.
@@ -549,6 +549,6 @@ The max-tier checkpoints need CUDA or MPS.
 ## See Also
 
 - [LLM Configuration](./llm-config.md) - Language model settings
-- [Bot Parameters](./parameters.md) - All configuration options
+- [Bot Parameters](../02-architecture-packages/gbot.md) - All configuration options
 - [IMAGE Keyword](../04-basic-scripting/keywords.md) - Image generation reference
 - [SEE Keyword](../04-basic-scripting/keywords.md) - Vision capabilities

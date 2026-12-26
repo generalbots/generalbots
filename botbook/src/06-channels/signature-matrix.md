@@ -53,14 +53,6 @@ Two details make the WhatsApp gate hard to bypass accidentally:
 `Mismatch` as separate outcomes, so the log names the operator action
 (`set whatsapp_app_secret`) instead of reporting a generic signature failure.
 
-All four hardened paths are pinned by regression tests, which the readiness gates
-`security-webhooks` reports as source **PRESENT** (never `PASS` without execution)
-and `webhook-auth` checks in the offline rerun
-(`botwhatsapp/src/utils_tests.rs`, `botmsteams/src/auth/tests.rs`,
-`bottelegram/src/webhook_gate_tests.rs`, `botinstagram/src/auth_tests.rs` — all
-four crates run in the `workspace-tests` CI matrix; see
-[Production Readiness Gate](../10-configuration-deployment/production-readiness.md)).
-
 ## WhatsApp
 
 `handle_webhook` reads the body as `Bytes` and only parses JSON **after** the
@@ -197,8 +189,8 @@ are refused. That blocklist does not cover `172.16.0.0/12`, IPv4-mapped IPv6
 
 ## Related pages
 
-- [WhatsApp Channel](./whatsapp-channel.md) — envelope, dedup, the six connection
+- [WhatsApp Channel](/standard/en/10-channels/whatsapp.html) — envelope, dedup, the six connection
   fields and app secret setup.
-- [Telegram Channel](./telegram-channel.md) — bot registration.
-- [Teams Channel](./teams-channel.md) — Bot Framework registration.
+- [Telegram Channel](/standard/en/10-channels/telegram-instagram.html) — bot registration.
+- [Teams Channel](/standard/en/10-channels/microsoft-teams.html) — Bot Framework registration.
 - [Security Policy](../09-security/security-policy-admin.md) — the wider enforcement model.

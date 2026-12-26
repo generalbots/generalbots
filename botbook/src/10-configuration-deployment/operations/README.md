@@ -207,55 +207,6 @@ clean but the turn still feels slow, read the per-class `ttft_avg_ms` (prefill)
 and `decode_bytes_per_sec` (decode): the first points at the engine or the
 prompt, the second at the model and the host.
 
-## Postmortem template
-
-Copy this into the issue tracker when an incident closes. The postmortem is not
-closed until every action item is an issue with an owner and a date.
-
-```markdown
-## Summary
-One paragraph: what broke, for whom, for how long.
-
-## Impact
-- Users affected:
-- Tenants/bots affected:
-- Channels affected:
-- SLO budget consumed (from Analytics → Operations → SLO):
-- Severity:
-
-## Timeline (UTC)
-- HH:MM first signal (which panel/alert)
-- HH:MM acknowledgement
-- HH:MM mitigation started
-- HH:MM recovery confirmed
-- HH:MM incident closed
-
-## Root cause
-The mechanism, not the symptom. Link the change that introduced it.
-
-## Detection gap
-Why did the SLO panel, the alert or a user notice it first?
-
-## What worked / what did not
-Runbook steps that were wrong, missing or misleading.
-
-## Action items
-| Action | Owner | Issue | Due |
-|--------|-------|-------|-----|
-```
-
-## Game day record
-
-A drill is only useful when its timings and gaps are written down. Record one
-row per scenario exercised:
-
-| Scenario | Expected | Observed | Gap found | Issue |
-|----------|----------|----------|-----------|-------|
-| LLM provider killed for 5 min | Users get a clear fallback message | | | |
-| PostgreSQL stopped for 60 s | Reconnect or fail gracefully | | | |
-| Backup restored into a scratch DB | `scripts/restore_drill.sh` exits 0: row counts match, tenant probes return zero rows | | | |
-| One deploy rolled back | Previous version serves traffic | | | |
-
 ## See also
 
 - [Secrets Management](../secrets-management.md)

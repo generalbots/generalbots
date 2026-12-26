@@ -134,6 +134,6 @@ and `02_chat_transfer.js` for message history and replies.
 ## See also
 
 - [API / attendance](./generated/api-attendance.md) — generated route inventory
-- [Attendance Queue](../06-channels/attendance-queue.md) — the queue model and CRM automations
+- [Attendance Queue](/standard/en/10-channels/handoff-human.html) — the queue model and CRM automations
 - [Attendant Console API](./attendant-api.md) — agent management routes
-- [Conversations API](./conversations-api.md) — chat and message storage
+- [Conversations API](./generated/api-conversations.md) — chat and message storage

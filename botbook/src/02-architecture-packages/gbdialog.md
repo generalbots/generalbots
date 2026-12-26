@@ -79,7 +79,7 @@ TALK "Registration complete!"
 ```
 
 ### 3. Knowledge Base Usage
-See [Knowledge Base documentation](../03-knowledge-ai/knowledge-base.md) for details.
+See [Knowledge Base documentation](./gbkb.md) for details.
 ```basic
 ' Activate knowledge base collections
 USE KB "products"
@@ -116,7 +116,7 @@ TALK "Welcome! How can I assist you today?"
 - For basic Q&A without document search
 
 ### Tool Definitions
-Create separate `.bas` files for each tool. See [KB and Tools](../03-knowledge-ai/kb-and-tools.md) for more information:
+Create separate `.bas` files for each tool. See [KB and Tools](/standard/en/08-knowledge/knowledge-base.html) for more information:
 
 ```basic
 ' enrollment.bas - The LLM knows when to use this
@@ -292,7 +292,7 @@ The key is to **trust the system AI** and write less code for more intelligent b
 ## Important Distinction
 
 - **[LLM Command](../03-knowledge-ai/ai-llm.md)**: For background/batch processing, generates content ONCE, stored in BOT MEMORY for all users
-- **[Interactive Conversations](../03-knowledge-ai/conversation.md)**: Use HEAR/TALK/SET CONTEXT, system AI handles the natural conversation flow
+- **[Interactive Conversations](/standard/en/02-talk/conversations-history.html)**: Use HEAR/TALK/SET CONTEXT, system AI handles the natural conversation flow
 
 ## See Also
 
@@ -300,4 +300,4 @@ The key is to **trust the system AI** and write less code for more intelligent b
 - [Bot Architecture](../02-architecture-packages/) - Understanding all components
 - [Knowledge base](../02-architecture-packages/gbkb.md) - Working with KB collections
 - [BASIC registrations](../04-basic-scripting/generated/index.md) - Keyword signatures and aliases
-- [Conversation Flow](../03-knowledge-ai/conversation.md) - Advanced dialog patterns
+- [Conversation Flow](/standard/en/02-talk/conversations-history.html) - Advanced dialog patterns

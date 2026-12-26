@@ -336,4 +336,4 @@ There is no `byDepartment` breakdown, no `lastUpdated` and no
 - [API / people](./generated/api-people.md) — generated route inventory
 - [XRM API](./crm-api.md) — `crm_contacts`, the table the People directory reads
 - [Users API](./users-api.md) — user accounts, the identity behind `crm_contacts.owner_id`
-- [Calendar API](./calendar-api.md) — events and scheduling
+- [Calendar API](./generated/api-calendar.md) — events and scheduling

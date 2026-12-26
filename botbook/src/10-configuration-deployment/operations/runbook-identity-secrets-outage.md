@@ -229,36 +229,8 @@ operator actions are the exception, and both are recoverable:
   file, or accept a forced re-login. Tokens are HMAC-signed with one secret, so
   there is no key rollover that keeps both sets valid.
 
-## Prevention and drill
-
-- The keys live with the credentials, next to the store, not in git: the guard
-  runs in CI and refuses a key path inside the checkout.
-- Readiness reports the cause, so a supervisor that restarts on `503` also
-  logs `vault: sealed` in the same event — the loop is visible, not silent.
-- Drill: restart the Vault container on a test host and confirm that
-  `/health` answers `503` with `vault: sealed`, `scripts/vault-unseal.sh`
-  recovers it with three keys, and `/api/ready` returns to `ok` after
-  restarting botserver. Record the elapsed time in the game-day table on
-  [Operations](./README.md).
-- Drill that needs no host and no store (runs on every push):
-  - `python3 scripts/readiness_route_drill.py` proves the readiness paths the
-    edge serves (`/api/ready` mounted, `/ready` alias kept, neither anonymous,
-    `/api/ready` in the endpoint inventory so the route contract bites).
-  - `cargo test -p botserver --bin botserver readiness` runs
-    `the_drill_maps_every_vault_answer_to_a_status_and_reason`: one canned
-    `/v1/sys/health` answer per row (`initialized:false`, `sealed:true`,
-    `standby:true`, a healthy `200`, and a `503` whose body was lost) through
-    the same `classify` + `verdict` functions the process uses, asserting the
-    HTTP status and `reason` the edge would see.
-
-| Scenario | Expected | Observed | Gap found | Issue |
-|----------|----------|----------|-----------|-------|
-| Vault sealed after restart | `/health` 503 with `vault: sealed`; unseal script recovers with 3 shares | | | |
-| Directory stopped for 5 min | issued tokens still verify; new sign-in fails with a clear error | | | |
-
 ## See also
 
 - [Secrets Management](../secrets-management.md)
 - [Rotate Vault secrets](./runbook-rotate-secrets.md)
-- [Production Readiness Gate](../production-readiness.md)
 - [Operations: on-call, SLOs and runbooks](./README.md)

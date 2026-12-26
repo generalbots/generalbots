@@ -79,7 +79,7 @@ sidebar, then open **Memory** from the app menu.
 ## Related
 
 - [Memory OS internals](../../13-ai-os/memory-os-internals.md) — storage, dedupe, recall and the API
-- [Memory Management](../../03-knowledge-ai/memory-management.md) — `SET`/`GET USER MEMORY` and the per-bot scopes
+- [Memory Management](../../13-ai-os/memory-os-internals.md) — `SET`/`GET USER MEMORY` and the per-bot scopes
 - [Chat](./chat.md) — the conversation that reads this memory
 - [Settings](./settings.md) — the switch and the second memory list
 - [Apps overview](./) — stability classification for the whole suite

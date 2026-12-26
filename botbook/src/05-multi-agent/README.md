@@ -195,14 +195,14 @@ Read-only `GET` endpoints remain open.
 ## Application resources
 
 - [Designer](../07-user-interface/apps/designer.md) — Dialog node editor
-- [Data Model](./data-model.md) — Understanding tables
+- [Data Model](./application-tables.md) — Understanding tables
 - [Task Workflow](./workflow.md) — How tasks execute
-- [Examples](./examples.md) — Real-world applications
+- [Examples](./application-examples.md) — Real-world applications
 
 ## Workspace and API
 
 - [Agent Workspaces](./agent-workspaces.md)
-- [API Reference](./api-reference.md)
+- [AutoTask routes](../08-rest-api-tools/generated/api-autotask.md)
 
 ## Related
 

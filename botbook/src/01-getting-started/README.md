@@ -8,5 +8,5 @@
 | First message and bot response | [First conversation](./first-conversation.md) |
 | Conversation state | [Sessions and channels](./sessions.md) |
 | Platform components | [Overview](./overview.md) · [Architecture](../02-architecture-packages/architecture.md) |
-| Deployment checks | [Production readiness](../10-configuration-deployment/production-readiness.md) |
-| Signed-in controls | [Suite controls and shortcuts](../07-user-interface/suite-manual.md) |
+| Releases | [Deploy and roll back](../10-configuration-deployment/operations/runbook-deploy-rollback.md) |
+| Signed-in controls | [Standard guide](/standard/en/index.html) |

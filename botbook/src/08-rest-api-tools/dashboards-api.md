@@ -258,6 +258,6 @@ not documentation gaps:
 ## See also
 
 - [API / dashboards](./generated/api-dashboards.md) — generated route table
-- [Analytics API](./analytics-api.md) — the analytics route family
+- [Analytics API](./generated/api-analytics.md) — the analytics route family
 - [Monitoring API](./monitoring-api.md) — system health and metrics
-- [Reports API](./reports-api.md) — report generation
+- [Reports API](./generated/api-reports.md) — report generation

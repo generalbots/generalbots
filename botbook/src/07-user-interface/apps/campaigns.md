@@ -401,7 +401,7 @@ monthly invoice totals as the ledger basis for payroll:
 
 ## See Also
 
-- [Suite Manual](../suite-manual.md) - Complete user guide
+- [Standard guide](/standard/en/)
 - [Mail](./mail.md) - Email sending
 - [CRM](./crm.md) - Contact management
 - [Tax](./tax.md) - Service tax calculation

@@ -1022,5 +1022,5 @@ installation can validate the schema end to end. In production, point
 ## Related
 
 - [Quick start](../01-getting-started/quick-start.md) — the first commands a reader runs
-- [Configuration and deployment](../10-configuration-deployment/) — what the commands operate on
+- [Configuration and deployment](../10-configuration-deployment/configuration-sources.md) — what the commands operate on
 - [Cargo tools](../02-architecture-packages/cargo-tools.md) — the workspace tooling these commands wrap

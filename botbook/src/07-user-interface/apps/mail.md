@@ -474,7 +474,7 @@ apps=...,mail
 
 ## See Also
 
-- [Suite Manual](../suite-manual.md) - Complete user guide
+- [Standard guide](/standard/en/)
 - [Chat App](./chat.md) - Send quick emails via chat
 - [Email API](../../08-rest-api-tools/email-api.md) - API reference
 - [SEND MAIL Keyword](../../04-basic-scripting/keyword-send-mail.md) - BASIC integration

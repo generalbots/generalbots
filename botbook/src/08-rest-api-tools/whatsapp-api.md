@@ -6,7 +6,7 @@ the other three require `Authorization: Bearer <token>`
 (`botsecurity-auth/src/auth_api/public_routes.rs:143-144`).
 
 Setup, credentials and behaviour are on the
-[WhatsApp Channel](../06-channels/whatsapp-channel.md) page.
+[WhatsApp Channel](/standard/en/10-channels/whatsapp.html) page.
 
 > This page is hand-written. `scripts/gen_api_reference.py` reads
 > `.route("…", get(…))` literals, and these routes are declared with `const`
@@ -127,7 +127,7 @@ field on that connection, not a missing CSV row.
 
 ## See Also
 
-- [WhatsApp Channel](../06-channels/whatsapp-channel.md) — setup, media, limits
-- [Conversations API](./conversations-api.md) — chat and message handling
+- [WhatsApp Channel](/standard/en/10-channels/whatsapp.html) — setup, media, limits
+- [Conversations API](./generated/api-conversations.md) — chat and message handling
 - [Email API](./email-api.md) — email channel
 - [Notifications API](./notifications-api.md) — multi-channel notifications

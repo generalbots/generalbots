@@ -185,7 +185,7 @@ prompt, not the preview-with-diff flow the parity epic requires.
 
 - [Sources App](./sources.md) — prompts and templates the bot reads
 - [Chat App](./chat.md) — where the resulting dialog runs
-- [How To: Write Your First Dialog](../how-to/write-first-dialog.md) — the `.bas`
+- [How To: Write Your First Dialog](../../04-basic-scripting/README.md) — the `.bas`
   source form of the same artifact
 - [App Generation](../../05-multi-agent/app-generation.md) — how apps are
   generated instead of drawn

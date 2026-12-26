@@ -48,6 +48,9 @@ export async function renderDoc(entry) {
     html = await linkTableDefinitions(html);
   }
   if (entry.data.book === "legacy") {
+    // prepare-content treats paths outside the mdBook tree as product URLs.
+    // Keep documentation links on this host, including in local previews.
+    html = html.replace(/href="https:\/\/(?:docs\.)?generalbots\.org\/(?=(?:(?:lite|standard|ops|dev)\/en|reference|books)\/)/g, 'href="/');
     if (entry.data.pageSlug === "08-rest-api-tools/generated/index") {
       // The shared generator still describes the old linear navigation.
       html = html.replace(/Prose belongs\s+in the hand-written pages of this chapter; this directory is a table\./,

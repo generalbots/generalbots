@@ -5,12 +5,11 @@ const input = lookup.querySelector("input");
 const reset = lookup.querySelector("[type=reset]");
 const results = lookup.querySelector("#results");
 const list = results.querySelector("ol");
-const more = results.querySelector("button");
 const directory = document.querySelector("#directory");
 const normalize = text => text.toLowerCase().replace(/[-_./\s]+/g, " ").trim();
 const entries = [];
 
-for (const section of directory.querySelectorAll("[data-topic]:not([data-archive])")) {
+for (const section of directory.querySelectorAll("[data-topic]")) {
   const topic = section.dataset.topic;
   for (const item of section.querySelectorAll("li")) {
     const link = item.querySelector("a");
@@ -32,10 +31,9 @@ for (const section of directory.querySelectorAll("[data-topic]:not([data-archive
   }
 }
 
-let matches = [];
-let shown = 0;
-function showNext() {
-  for (const result of matches.slice(shown, shown + 30)) {
+function show(matches) {
+  const rows = document.createDocumentFragment();
+  for (const result of matches) {
     const row = document.createElement("li");
     const link = document.createElement("a");
     const name = document.createElement(result.technical ? "code" : "span");
@@ -45,10 +43,9 @@ function showNext() {
     description.textContent = result.description;
     link.append(name, description);
     row.append(link);
-    list.append(row);
-    shown++;
+    rows.append(row);
   }
-  more.hidden = shown >= matches.length;
+  list.replaceChildren(rows);
 }
 
 function search() {
@@ -68,21 +65,19 @@ function search() {
     return 6;
   }
   // Context alone may match a page, but should never return every row of a table.
-  matches = query ? entries.filter(({ key, context, label, href, technical }) => {
+  const matches = query ? entries.filter(({ key, context, label, href, technical }) => {
     if (path) return (technical ? label : href).toLowerCase().includes(literal);
     return (!technical || words.some(word => key.includes(word))) &&
       words.every(word => key.includes(word) || context.includes(word));
   }).map(entry => ({ ...entry, rank: score(entry) }))
     .sort((a, b) => a.rank - b.rank || a.priority - b.priority || a.label.length - b.label.length) : [];
-  shown = 0;
-  list.replaceChildren();
   directory.hidden = !!query;
   reset.hidden = !input.value;
   results.hidden = !matches.length;
   lookup.querySelector("#matches").textContent = !query ? "" : matches.length
     ? matches.length + (matches.length === 1 ? " result" : " results")
     : "No matches. Try a shorter name or clear the search to browse topics.";
-  showNext();
+  show(matches);
 }
 
 function update() {
@@ -94,14 +89,17 @@ function update() {
 }
 
 function restore() {
-  // Upgrade old links in place, so copied URLs use the current subject.
-  if (/^#part-\d+$/.test(location.hash)) {
-    const target = document.getElementById(location.hash.slice(1));
-    if (target) {
-      const url = new URL(location.href);
-      url.hash = target.closest("section")?.querySelector(".anchor").id ?? "";
-      history.replaceState(history.state, "", url);
-    }
+  const target = document.getElementById(location.hash.slice(1));
+  const topic = target?.closest("details");
+  if (topic) {
+    topic.open = true;
+    topic.querySelector("summary").scrollIntoView({ block: "start" });
+  }
+  // Old bookmarks remain valid. Share the descriptive topic URL from here.
+  if (target && /^#(?:part-\d+|archive)$/.test(location.hash)) {
+    const url = new URL(location.href);
+    url.hash = topic?.querySelector(".entries").id ?? "";
+    history.replaceState(history.state, "", url);
   }
   input.value = new URLSearchParams(location.search).get("q") ?? "";
   search();
@@ -125,12 +123,18 @@ for (const button of lookup.querySelectorAll(".examples button")) {
     input.select();
   });
 }
-more.addEventListener("click", () => {
-  const firstNew = shown;
-  showNext();
-  list.children[firstNew]?.querySelector("a").focus();
-});
+for (const topic of directory.querySelectorAll("details")) {
+  topic.addEventListener("toggle", () => {
+    const url = new URL(location.href);
+    const id = topic.querySelector(".entries").id;
+    if (topic.open) url.hash = id;
+    else if (url.hash === "#" + id) url.hash = "";
+    else return;
+    history.replaceState(history.state, "", url);
+  });
+}
+window.addEventListener("hashchange", restore);
 window.addEventListener("pageshow", restore);
 window.addEventListener("popstate", restore);
-restore();
 lookup.hidden = false;
+restore();

@@ -167,4 +167,4 @@ Learn operations are available via REST API:
 - [Goals App](./goals.md) — Align learning with development objectives
 - [Analytics App](./analytics.md) — Training analytics and reports
 - [Drive App](./drive.md) — Store course materials and certificates
-- [Suite Manual](../suite-manual.md) — Full Suite overview
+- [Suite Manual](/standard/en/index.html) — Full Suite overview
