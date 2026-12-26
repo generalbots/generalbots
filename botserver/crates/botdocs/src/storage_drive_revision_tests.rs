@@ -177,12 +177,15 @@ fn state(drive: Arc<MemoryDrive>) -> Arc<DocState> {
     let pool = diesel::r2d2::Pool::builder()
         .max_size(1)
         .build_unchecked(manager);
-    Arc::new(DocState::with_in_memory_kb_index(
+    let mut state = DocState::with_in_memory_kb_index(
         Arc::new(pool),
         drive,
         BUCKET.to_string(),
         Arc::new(MetricsCollector::default()),
-    ))
+    );
+    // The in-memory Drive has no live public links or PostgreSQL service.
+    state.skip_public_link_revocation = true;
+    Arc::new(state)
 }
 
 fn no_revoke(_state: &DocState, _key: &str) -> Result<(), String> {
@@ -194,10 +197,19 @@ async fn save(
     expected_version: Option<u64>,
     content: &str,
 ) -> Result<DriveSaveReport, DocsSaveError> {
+    save_as(state, DOC, expected_version, content).await
+}
+
+async fn save_as(
+    state: &DocState,
+    id: &str,
+    expected_version: Option<u64>,
+    content: &str,
+) -> Result<DriveSaveReport, DocsSaveError> {
     save_document_with_extras(
         state,
         USER,
-        DOC,
+        id,
         "Quarterly report",
         content,
         None,
@@ -291,11 +303,13 @@ async fn a_restart_reloads_the_last_revision_from_storage() {
 
 #[tokio::test]
 async fn a_new_document_saves_a_docx_package_by_default() {
+    // The process-wide source cache survives individual in-memory Drive instances.
+    let id = "fresh-package-revision-test";
     let drive = Arc::new(MemoryDrive::new());
     let state = state(Arc::clone(&drive));
-    let report = saved(save(&state, None, "<p>Fresh document</p>").await);
-    let docx_path = format!("{}/{}.docx", get_user_docs_path(USER), DOC);
-    let fingerprint_path = format!("{}/{}.docx.source.json", get_user_docs_path(USER), DOC);
+    let report = saved(save_as(&state, id, None, "<p>Fresh document</p>").await);
+    let docx_path = format!("{}/{}.docx", get_user_docs_path(USER), id);
+    let fingerprint_path = format!("{}/{}.docx.source.json", get_user_docs_path(USER), id);
 
     let package = drive
         .read(BUCKET, &docx_path)
@@ -319,7 +333,7 @@ async fn a_new_document_saves_a_docx_package_by_default() {
     }
 
     let mut response = crate::types_core::DocsSaveResponse {
-        id: DOC.to_string(),
+        id: id.to_string(),
         success: true,
         ..Default::default()
     };
@@ -331,7 +345,7 @@ async fn a_new_document_saves_a_docx_package_by_default() {
     assert!(target.in_place);
     assert!(response.untouched_source.is_none());
 
-    let edited = saved(save(&state, Some(report.version), "<p>Fresh document EDITED</p>").await);
+    let edited = saved(save_as(&state, id, Some(report.version), "<p>Fresh document EDITED</p>").await);
     match edited.docx.as_ref() {
         Some(DocxPackage::Preserved(_)) => {}
         other => panic!("the next edit must patch the default package, got {other:?}"),

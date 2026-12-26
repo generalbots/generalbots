@@ -44,6 +44,8 @@ pub(crate) struct DriveDocxSourceStore {
     /// GHSA-7g4m-qrx4-c49j — the package is rewritten in place, so its public
     /// links must be revoked before the new bytes land.
     pool: Arc<DbPool>,
+    #[cfg(test)]
+    skip_public_link_revocation: bool,
 }
 
 impl DriveDocxSourceStore {
@@ -52,6 +54,8 @@ impl DriveDocxSourceStore {
             drive: Arc::clone(&state.drive),
             bucket: state.bucket_name.clone(),
             pool: Arc::clone(&state.pool),
+            #[cfg(test)]
+            skip_public_link_revocation: state.skip_public_link_revocation,
         }
     }
 }
@@ -68,13 +72,19 @@ impl DocxSourceStore for DriveDocxSourceStore {
         let drive = Arc::clone(&self.drive);
         let bucket = self.bucket.clone();
         let pool = Arc::clone(&self.pool);
+        #[cfg(test)]
+        let skip_revoke = self.skip_public_link_revocation;
+        #[cfg(not(test))]
+        let skip_revoke = false;
         let key = key.to_string();
         let content_type = content_type.to_string();
         Box::pin(async move {
             // GHSA-7g4m-qrx4-c49j — the package overwrites the key an existing
             // public link resolves. Fail closed: no revocation, no write.
-            botdrive::drive_handlers::revoke_links_for_pool(&pool, &bucket, &key)
-                .map_err(|e| format!("revoke public links: {e}"))?;
+            if !skip_revoke {
+                botdrive::drive_handlers::revoke_links_for_pool(&pool, &bucket, &key)
+                    .map_err(|e| format!("revoke public links: {e}"))?;
+            }
             drive
                 .put_object(&bucket, &key, bytes, Some(&content_type))
                 .await
