@@ -135,6 +135,8 @@ function plRowElement(entry, owner) {
 
 function plRenderLibrary(owner) {
     owner = owner || PL.owner;
+    // Search and filter can redraw only a successful listing for this owner.
+    if (!plOwnerCanRender(owner) || !owner.libraryReady) return;
     const scope = owner && owner.root && typeof owner.root.querySelector === "function" ? owner.root : document;
     const list = scope.querySelector("#file-list");
     const counter = scope.querySelector("#library-count");
@@ -179,11 +181,13 @@ async function plLoadLibrary(owner) {
     owner = owner || PL.owner;
     if (!plOwnerCanRender(owner) || PL.loadingLibrary) return;
     PL.loadingLibrary = true;
+    owner.libraryReady = false;
     const request = PL.libraryRequest + 1;
     PL.libraryRequest = request;
-    const list = owner.root && typeof owner.root.querySelector === "function"
-        ? owner.root.querySelector("#file-list")
-        : document.getElementById("file-list");
+    const scope = owner.root && typeof owner.root.querySelector === "function" ? owner.root : document;
+    const list = scope.querySelector("#file-list");
+    const counter = scope.querySelector("#library-count");
+    if (counter) counter.textContent = "";
     if (list) {
         list.innerHTML = "";
         list.setAttribute("aria-busy", "true");
@@ -201,9 +205,11 @@ async function plLoadLibrary(owner) {
         const media = await plCollectMedia(owner);
         if (!plOwnerCanRender(owner) || request !== PL.libraryRequest) return;
         PL.media = media;
+        owner.libraryReady = true;
         plRenderLibrary(owner);
     } catch (error) {
         if (!plOwnerCanRender(owner) || request !== PL.libraryRequest || (error && error.name === "AbortError")) return;
+        owner.libraryReady = false;
         plRenderLibraryError(error, owner);
     } finally {
         if (request === PL.libraryRequest) PL.loadingLibrary = false;
