@@ -53,7 +53,9 @@ pub extern "C" fn gb_free(ptr: *mut u8, len: usize) {
     };
     // SAFETY: the host must pass the same pointer and length returned by
     // `gb_alloc`; duplicate frees are prevented by the host's ownership rule.
-    unsafe { dealloc(ptr, layout); }
+    unsafe {
+        dealloc(ptr, layout);
+    }
 }
 
 /// Processes one bounded encoded command and writes the normalized response.
@@ -111,7 +113,9 @@ pub extern "C" fn gb_process(
     }
     // SAFETY: output_ptr is valid for output_cap bytes per the host contract
     // and bytes.len() <= output_cap was just checked.
-    unsafe { std::ptr::copy_nonoverlapping(bytes.as_ptr(), output_ptr, bytes.len()); }
+    unsafe {
+        std::ptr::copy_nonoverlapping(bytes.as_ptr(), output_ptr, bytes.len());
+    }
     bytes.len() as i32
 }
 
@@ -132,7 +136,9 @@ pub extern "C" fn gb_display_list_digest(output_ptr: *mut u8, output_cap: usize)
     }
     // SAFETY: output_ptr is valid for output_cap bytes per the host contract
     // and payload.len() <= output_cap was just checked.
-    unsafe { std::ptr::copy_nonoverlapping(payload.as_ptr(), output_ptr, payload.len()); }
+    unsafe {
+        std::ptr::copy_nonoverlapping(payload.as_ptr(), output_ptr, payload.len());
+    }
     payload.len() as i32
 }
 
@@ -167,4 +173,41 @@ pub extern "C" fn gb_reset(
         *slot = Some(BridgeEngine::new(text, revision));
     }
     0
+}
+
+/// UTF-8 lines: revision, operation, then hexadecimal id:flag per row.
+/// Returns a slot or removal ID on success, a negative refusal otherwise.
+///
+/// # Safety
+/// The worker owns a live gb_alloc buffer of exactly len bytes.
+#[no_mangle]
+pub unsafe extern "C" fn gb_plan_body_edit(ptr: *const u8, len: usize) -> i32 {
+    use crate::body_edit::{plan_body_edit, Plan, Refusal};
+    if ptr.is_null() || len == 0 || len > MAX_BRIDGE_MESSAGE_BYTES {
+        return Refusal::Invalid as i32;
+    }
+    // SAFETY: the host retains the input allocation through this call.
+    let bytes = unsafe { slice::from_raw_parts(ptr, len) };
+    let Ok(text) = std::str::from_utf8(bytes) else {
+        return Refusal::Invalid as i32;
+    };
+    let mut lines = text.lines();
+    let (Some(revision), Some(operation)) = (lines.next(), lines.next()) else {
+        return Refusal::Invalid as i32;
+    };
+    let mut rows = Vec::new();
+    for line in lines {
+        let Some((id, flag)) = line.split_once(':') else {
+            return Refusal::Invalid as i32;
+        };
+        let (Ok(id), Ok(flag)) = (u32::from_str_radix(id, 16), flag.parse::<u8>()) else {
+            return Refusal::Invalid as i32;
+        };
+        rows.push((id, flag));
+    }
+    match plan_body_edit(&rows, revision, operation) {
+        Ok(Plan::InsertAt(slot)) => slot as i32,
+        Ok(Plan::Remove(id)) => id as i32,
+        Err(reason) => reason as i32,
+    }
 }

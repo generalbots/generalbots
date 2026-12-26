@@ -13,6 +13,7 @@
 //! uses checked raw-memory operations and is compiled only for
 //! `wasm32-unknown-unknown`.
 
+pub mod body_edit;
 pub mod bridge;
 pub mod compare;
 pub mod compare_office;

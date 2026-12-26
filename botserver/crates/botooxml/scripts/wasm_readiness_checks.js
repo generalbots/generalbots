@@ -138,7 +138,7 @@ function checkSources(ctx) {
       }
     }
     if (isWasmAbi) {
-      const exportRegex = /pub extern "C" fn (gb_[a-z_]+)/g;
+      const exportRegex = /pub (?:unsafe )?extern "C" fn (gb_[a-z_]+)/g;
       const exportsFound = [];
       let exportMatch;
       while ((exportMatch = exportRegex.exec(text)) !== null) {

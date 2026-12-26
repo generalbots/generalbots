@@ -114,7 +114,7 @@
     var exports = instance.exports;
     var required = [
       "gb_bridge_protocol_version", "gb_alloc", "gb_free", "gb_process",
-      "gb_display_list_digest", "gb_reset"
+      "gb_display_list_digest", "gb_reset", "gb_plan_body_edit"
     ];
     for (var i = 0; i < required.length; i += 1) {
       check(typeof exports[required[i]] === "function",

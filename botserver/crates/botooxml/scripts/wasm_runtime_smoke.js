@@ -126,6 +126,7 @@ async function main() {
     "gb_process",
     "gb_display_list_digest",
     "gb_reset",
+    "gb_plan_body_edit",
   ];
   for (const name of requiredFunctions) {
     check(
@@ -148,6 +149,20 @@ async function main() {
     }
     memoryView.set(source, ptr);
   };
+  for (const [rows, expected] of [
+    ["a:0,14:0,1e:0,28:0", 3],
+    ["a:0,14:0,1e:0,1e:0", -2],
+    ["a:0,14:0,1e:1,28:0", -3],
+  ]) {
+    const bytes = new TextEncoder().encode(
+      ["rev", "insert:rev:1e", ...rows.split(",")].join("\n"),
+    );
+    const ptr = exports.gb_alloc(bytes.length);
+    writeBytes(ptr, bytes);
+    check(exports.gb_plan_body_edit(ptr, bytes.length) === expected,
+      `body edit preview returns ${expected}`);
+    exports.gb_free(ptr, bytes.length);
+  }
   const readBytes = (ptr, len) => {
     const memoryView = memoryBytes();
     if (ptr <= 0 || len < 0 || ptr + len > memoryView.length) {
