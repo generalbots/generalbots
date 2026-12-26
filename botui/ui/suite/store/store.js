@@ -29,9 +29,13 @@
   }
 
   function t(key, fallback, params) {
-    if (typeof window.gbT !== "function") return fallback;
-    var text = window.gbT(key, fallback, params || {});
-    return text == null ? fallback : String(text);
+    var text = typeof window.gbT === "function" ? window.gbT(key, fallback, params || {}) : null;
+    // The direct route has no shared translator; only substitute the fallback here.
+    if (text != null && text !== fallback && text !== key) return String(text);
+    return String(fallback).replace(/\{\s*\$?\s*([^{}]+?)\s*\}/g, function (token, name) {
+      return params && Object.prototype.hasOwnProperty.call(params, name)
+        ? String(params[name] == null ? "" : params[name]) : token;
+    });
   }
 
   function installedNow(id) {
@@ -163,8 +167,7 @@
   }
 
   function storeMessage(key, fallback, error) {
-    if (typeof window.gbT === "function") return window.gbT(key, fallback, { error: error || "" });
-    return fallback;
+    return t(key, fallback, { error: error || "" });
   }
 
   function ack(response, expectedId) {
