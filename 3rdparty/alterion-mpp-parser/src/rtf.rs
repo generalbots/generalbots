@@ -138,6 +138,9 @@ pub fn decode(bytes: &[u8]) -> String {
                     _ => {}
                 }
             }
+            // Project pads the RTF stream with NUL bytes; they are storage
+            // terminators, never text.
+            b'\0' => at += 1,
             b'\r' | b'\n' => at += 1,
             other => {
                 at += 1;
@@ -185,5 +188,13 @@ mod tests {
     fn formatting_and_tables_are_dropped() {
         let doc = b"{\\rtf1\\ansi{\\fonttbl{\\f0 Arial;}}{\\colortbl;\\red0;}\\f0\\b Bold\\b0  plain\\'e9\\par end}";
         assert_eq!(decode(doc), "Bold plain\u{e9}\nend");
+    }
+
+    #[test]
+    fn nul_padding_is_not_part_of_the_text() {
+        let doc = b"{\\rtf1\\ansi\\pard Synthetic notes\\par\r\n}\r\n\0";
+        let text = decode(doc);
+        assert!(text.contains("Synthetic notes"));
+        assert!(!text.contains('\0'));
     }
 }
