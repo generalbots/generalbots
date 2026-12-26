@@ -163,6 +163,14 @@ fn settings_parity(
 /// every section, relationship, numbering part, review part and floating
 /// anchor intact.
 pub fn validate_package_fidelity(before: &[u8], after: &[u8]) -> Result<(), Vec<String>> {
+    validate_package_with(before, after, validate_document_preservation)
+}
+
+pub(crate) fn validate_package_with(
+    before: &[u8],
+    after: &[u8],
+    validate_body: impl Fn(&str, &str) -> Result<(), String>,
+) -> Result<(), Vec<String>> {
     let before_parts = read_parts(before).map_err(|error| vec![error])?;
     let after_parts = read_parts(after).map_err(|error| vec![error])?;
     let mut errors = Vec::new();
@@ -181,7 +189,7 @@ pub fn validate_package_fidelity(before: &[u8], after: &[u8]) -> Result<(), Vec<
     let after_doc = part_string(&after_parts, "word/document.xml");
     if let (Some(old_doc), Some(new_doc)) = (before_doc.as_deref(), after_doc.as_deref()) {
         if old_doc != new_doc {
-            if let Err(error) = validate_document_preservation(old_doc, new_doc) {
+            if let Err(error) = validate_body(old_doc, new_doc) {
                 errors.push(error);
             }
         }

@@ -398,6 +398,18 @@ function scheduleSave(id, content) {
         var pendingConflict = !!(guard && typeof guard.pending === "function" &&
           guard.pending(docId).length);
         if (active()) {
+          // A structural operation belongs to one source revision. Retire
+          // only the marker acknowledged by this in-place save.
+          if (!degraded && !pendingConflict && saved.fidelity === "in_place" &&
+              savedArticle && savedArticle.dataset.docId === String(docId) &&
+              typeof body === "string" && body.includes(" data-gb-edit=")) {
+            const marker = savedArticle.querySelector("[data-gb-edit]");
+            if (marker && body.includes('data-gb-edit="' + marker.dataset.gbEdit + '"')) {
+              delete marker.dataset.gbEdit;
+              savedArticle.querySelectorAll("[data-gb-body]").forEach(node => delete node.dataset.gbBody);
+              delete savedArticle.dataset.bodyPreview;
+            }
+          }
           // #4685 — a merged save whose overlapping blocks still need review
           // is not a clean success; clear the receipt instead of painting Saved.
           if (pendingConflict) {

@@ -273,7 +273,9 @@ pub fn convert_docx_to_html(bytes: &[u8]) -> Result<String, String> {
     // `math_omml::paragraph_inline_html`.
     let table_import = crate::docx_table::parse_docx_table_import(bytes);
     let mut table_cursor = crate::docx_table::TableRenderCursor::new(&table_import);
-    let paragraph_math = crate::ooxml::main_document_xml(bytes)
+    let source_xml = crate::ooxml::main_document_xml(bytes);
+    let anchors = source_xml.as_deref().map(crate::docx_patch::body::anchors).unwrap_or_default();
+    let paragraph_math = source_xml
         .map(|xml| crate::math_omml::document_paragraph_math(&xml))
         .unwrap_or_default();
     let mut paragraph_index = 0usize;
@@ -290,13 +292,19 @@ pub fn convert_docx_to_html(bytes: &[u8]) -> Result<String, String> {
                         extra_inner.push_str(&block.span_html());
                     }
                 }
-                paragraph_index += 1;
-                html.push_str(&paragraph_block_html(
+                let mut block = paragraph_block_html(
                     &para,
                     &images,
                     &extra_inner,
                     &styles,
-                ));
+                );
+                if let Some(Some(anchor)) = anchors.get(paragraph_index) {
+                    if block.starts_with("<p>") {
+                        block.insert_str(2, &format!(" data-gb-body=\"{anchor}\""));
+                    }
+                }
+                paragraph_index += 1;
+                html.push_str(&block);
             }
             DocumentChild::Table(table) => {
                 push_table_html(&mut html, &table, &images, &mut table_cursor, &styles)
@@ -349,8 +357,9 @@ mod tests {
         let html = convert_docx_to_html(&buffer.into_inner()).expect("convert");
         assert_eq!(html.matches(PAGE_BREAK_MARKER).count(), 1);
         assert!(!html.contains("<br>"), "a page break is not a line break");
-        assert!(html.contains("<p>first page</p>"));
-        assert!(html.contains("<p>second page</p>"));
+        let (first, second) = html.split_once(PAGE_BREAK_MARKER).expect("page boundary");
+        assert!(first.starts_with("<p") && first.ends_with(">first page</p>"));
+        assert!(second.starts_with("<p") && second.ends_with(">second page</p>"));
     }
 }
 

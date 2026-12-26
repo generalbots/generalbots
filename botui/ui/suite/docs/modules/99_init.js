@@ -142,7 +142,16 @@ function loadDriveFileIntoEditor(linkParams) {
         } else if (doc.content) {
           article.textContent = doc.content;
         }
-        if (article.dataset) article.dataset.docId = doc.id || file;
+        if (article.dataset) {
+          // Deep links reuse the same article. The prior file's revision
+          // must never become this file's conditional write precondition.
+          if (article.dataset.docId !== doc.id) {
+            delete article.dataset.serverVersion;
+            delete article.dataset.serverBase;
+          }
+          delete article.dataset.bodyPreview;
+          article.dataset.docId = doc.id || file;
+        }
         if (typeof docsAfterContentLoad === 'function') docsAfterContentLoad(article);
         // #3769 — a deep link opens the document without an htmx swap into
         // #docs-content, so offer its stored draft from this load path too.

@@ -22,6 +22,7 @@
 //! [`DocxPatchReport`] counts what was preserved and what was re-emitted, so
 //! the save response and the export headers can say it.
 
+pub(crate) mod body;
 mod finish;
 mod model;
 mod package;
@@ -61,7 +62,7 @@ pub fn patch_docx(
 ) -> Result<DocxPatchOutcome, DocxPatchError> {
     let xml = read_document_part(original)?;
     let (patched, report) = patch_document_xml(&xml, model_paragraphs);
-    finish_patch(original, xml, patched, report)
+    finish_patch(original, xml, patched, report, None)
 }
 
 /// Patch the text of `model_paragraphs` into `original`, using `content_html`
@@ -114,7 +115,8 @@ pub fn patch_docx_with_content(
         style_table.as_ref(),
     );
     let report = crate::docx_fidelity::attach_unsupported_display(report, &xml, DOCUMENT_PART);
-    finish_patch(original, xml, patched, report)
+    let edit = content_html.contains(" data-gb-edit=").then_some((model_paragraphs, content_html));
+    finish_patch(original, xml, patched, report, edit)
 }
 
 /// Patch the model paragraphs into a single `word/document.xml` string.
@@ -184,6 +186,14 @@ fn patch_document_xml_core(
     }
 
     let mut report = DocxPatchReport::default();
+    if let Some(html) = content_html.filter(|s| s.contains(" data-gb-edit=")) {
+        if table_splices.is_empty() && cleared_paragraphs == 0 {
+            return body::patch(xml, model_paragraphs, html, targets.len());
+        }
+        return (None, DocxPatchReport::refused(DocxPatchWarning::PreservationConflict {
+            detail: "Cannot combine paragraph and table operations".into(),
+        }));
+    }
     if targets.len() != model_paragraphs.len() {
         report
             .warnings
