@@ -23,6 +23,10 @@ Manage conversations waiting for human attention:
 - **Transfer** — Route a conversation to another agent or department
 - **Priority** — Queue items sorted by priority and wait time
 
+When the queue has items but none match the current search or channel filter,
+Handoff reports **No matching results** instead of suggesting that there are
+no open handoffs. Clearing the filter restores the visible items.
+
 **Queue Statuses:**
 
 | Status | Description |
