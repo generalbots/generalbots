@@ -496,6 +496,8 @@ qa_fixture_issue = 4163
 routes = ["/api/slides", "/api/slides/ai", "/api/slides/cursor"]
 
 [app.social]
+# Main read-state presentation checked offline; sample-tenant fixture and
+# authenticated Social MVP UAT remain pending (#4775).
 qa_owner = "business"
 qa_decision = "pending"
 qa_fixture = "pending"
