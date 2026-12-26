@@ -1,6 +1,6 @@
-GOAL: Process all github issues off-line first codeing, let github ci do the work and download release here to test and fix code, loop, until no more issues openened. And parallel off-line code, do not depend on response to continue coding. Commenting issues and webtesting before clsogin issues, respect those rules of agents.md here. Letting botbook updated if changed.
+GOAL: Process all GitHub issues offline first, let GitHub CI do the work, download releases here to test and fix code, and loop until no issues remain open. Work in parallel on offline code without waiting for responses. Before closing an issue, comment with evidence and browser-test it; follow the rules in this file. Keep `botbook/` updated when behavior changes.
 
-**Operating model:** run the [Parallel Issue Loop](#-parallel-issue-loop--mandatory-operating-model) below — never idle while compiling, fan out up to 8 agents (one issue each), close an issue only with browser/test evidence, and loop until zero open issues.
+**Operating model:** run the [Parallel Issue Loop](#-parallel-issue-loop--mandatory-operating-model) below — never idle while compiling, fan out disjoint issue lanes as allowed by the batch contract, close an issue only with browser/test evidence, and loop until zero open issues.
 
 ## Start Here — Contributor Navigation
 
@@ -20,14 +20,14 @@ GOAL: Process all github issues off-line first codeing, let github ci do the wor
 | **Backups** | NEVER create `.bak`/`.old`/backup dirs in the repo — use `~/.cache/vibe/tmp/` only; never commit them |
 | **Boteval cost** | ✅ Boteval runs on **CI only** (`ci.yml` → `evaluate` / `boteval-run`). ❌ NEVER run `boteval` / `boteval-run` locally or in dev — every task spends paid model calls. Results live in the CI run report only — do not re-run locally for verification, and do not store e2e run history in the repo. |
 | **Secrets** | ❌ NEVER include sensitive data (IPs, tokens, passwords, keys) in AGENTS.md or any documentation. Never hardcode credentials in source — use `generate_random_string()` or env vars. Secret files go in `~/.cache/vibe/tmp/` only |
-| **Bot restarts** | ❌ NEVER restart botserver for `config.csv` changes — DriveMonitor auto-reloads on ETag change (~10s) |
+| **Bot restarts** | `config.csv` is retired: DriveMonitor imports it once per bot (`config-csv-imported-at`) and then ignores it. Change settings in Settings or prompts in `.gbot/PROMPT-*.md` — never rely on editing `config.csv` |
 | **Branching** | ❌ NEVER change git branches without explicit user approval |
 | **Todos** | 📋 Update the todo list REGULARLY — after every completed step, when starting a new phase, and whenever priorities change. Long stretches without todo updates are forbidden |
 | **CDP control** | 🖥️ Browser automation MUST be fragmented: one short script = ONE action, print state, STOP. NEVER generate long all-in-one CDP scripts that batch many steps silently |
-| **Browser driver** | 🌐 **Chrome or Firefox**, driven by **Python over the CDP/DevTools endpoint** (9222). ❌ **Playwright, Puppeteer and Selenium are FORBIDDEN** — no dependency, no import, no script, no CI install. Keep at most **4 tabs** open at once (one per active issue); recycle a finished issue's tab immediately. Never close the browser itself |
+| **Browser driver** | 🌐 **Chrome or Firefox**, driven by **Python over the CDP/DevTools endpoint** (typically 9222; use the endpoint the launcher prints). ❌ **Playwright, Puppeteer and Selenium are FORBIDDEN** — no dependency, no import, no script, no CI install. Keep at most **4 tabs** open at once (one per active issue); recycle a finished issue's tab immediately. Never close the browser itself |
 | **Containers** | 🧱 Everything runs on **Incus** (`incus` CLI, `images:ubuntu/24.04`). ❌ NEVER document or script `lxc`/`lxd` as the container layer — LXC is not a supported runtime for us (`raw.lxc` in an `incus config set` is an Incus config key and stays). |
 | **License** | The project is **MIT** and the copyright holder is **General Bots**. ❌ NEVER describe our own code as AGPL/GPL. ✅ Third-party AGPL notices (Stalwart, Forgejo, Garage, Skytable) are correct and MUST stay |
-| **Diesel schema** | 🗄️ `table!`/`joinable!` live ONLY in the `botschema` crate (#1497). NEVER copy a table into a feature crate — re-export `pub use botschema::<table>;`. Change schema via a migration → `diesel migration run` → `diesel print-schema` → update `botschema` → commit. There is no guard script for this today: the rule is enforced in review. |
+| **Diesel schema** | 🗄️ `table!`/`joinable!` live ONLY in the `botschema` crate (#1497). NEVER copy a table into a feature crate — re-export `pub use botschema::<table>;`. Change schema via a migration → `diesel migration run` → `diesel print-schema` → update `botschema` → commit. The adequacy/quality guards and review enforce this; see [Diesel Schema Ownership](#diesel-schema-ownership-1497). |
 | **Plans** | 🗂️ Plans, roadmaps, task lists and status tables are stored as **GitHub issues** — an epic (`type:epic`) with one child issue per phase or workstream, progress tracked in their checklists and comments. ❌ NEVER write a plan as documentation: not in `botbook/`, not in a new `.md` file, not in a README. Documentation describes what the product does today; what we intend to do lives in issues. |
 | **i18n** | 🌍 NEVER hardcode a user-facing string in suite HTML/JS (no Portuguese, no English literals added by hand). HTML uses `data-i18n` (plus `data-i18n-placeholder`, `data-i18n-title`, `data-i18n-aria-label`) with a catalog key; JS uses `gbT("key", "English fallback")`. Every new or changed key MUST be added to **all** locale catalogs (`botlib/locales/{en,it,ru,pt-BR,es,fr,de,ja,ko,zh-CN}/*.ftl`, one `.ftl` per feature). ❌ NEVER invent `auto-*` keys (machine-generated, no catalog entry — see #2542) and never reuse a key whose meaning does not match. Writes to a status region also need `role="status" aria-live="polite"`. |
 
@@ -36,37 +36,47 @@ GOAL: Process all github issues off-line first codeing, let github ci do the wor
 - Test suite: http://localhost:3000 | cloud: http://localhost:4000 | login: http://localhost:5000
 - Test login here: http://localhost:5000/login
 - **Login/Signup exclusivity:** `login.generalbots.org` (port 5000) is the **only** domain serving login/signup. Port 4000 (cloud) does NOT serve them — `/login` or `/signup` on 4000 redirects to 5000.
+- Rootless `./restart.sh --user` serves the API on `PORT` (default 3080); the production srv1 systemd drop-ins run the gateway/realtime role binaries on 5858/5859. See [INFRA.md](INFRA.md).
 
 ### Local UAT stack (required before closing issues)
 
-Use the provisioned local stack environment; do not launch `target/debug/botserver`
-directly, because without `BOTSERVER_STACK_PATH` it falls back to an empty/default
-directory configuration and login/signup will fail with invalid directory credentials.
+Use the supported rootless lifecycle instead of launching `target/debug/botserver`
+directly: without `BOTSERVER_STACK_PATH` it falls back to an empty/default
+directory configuration and login/signup fails with invalid directory credentials.
 
 ```bash
-source /workspace/work/local-auth/webenv
-bash /workspace/work/local-auth/boot
+# First time / after dependency changes
+./DEV-DEPENDENCIES.sh --user
+./restart.sh --user
+
+# Local Alice and Bob browser sessions (stack must be running)
+./scripts/local-uat.sh --check
+./scripts/local-uat.sh --cdp      # keep both browsers open for UAT
+./scripts/local-uat.sh --status
+./scripts/local-uat.sh --stop
+./scripts/local-uat.sh --restart
 ```
 
-The helper uses `~/.cache/vibe/gb-uat-local/web-stack`, Zitadel on `8300`, and the suite/login
-hosts on `3000`/`5000`. If Zitadel was restarted independently, resume it first with
-`bash /workspace/work/local-auth/resume-directory`, then restart botserver from the
-same sourced environment. Check that only one process owns the API port before
-starting another instance.
-
-For authenticated local browser UAT, create the two disposable test accounts with
-`/workspace/work/local-auth/accounts.py rodriguez create` and
-`accounts.py eric create`, then run each command with `check`. Generated passwords
-are stored only under `~/.cache/vibe/gb-uat-local/*.local`; never copy them to the repository
-or an issue. If the helper reports `AUTH-7fs1e`, the local Zitadel bootstrap PAT is
-stale and the directory stack must be resumed or reprovisioned before testing.
+- The stack defaults to `${GB_LOCAL_PREFIX:-.local}/web-stack`; set
+  `BOTSERVER_STACK_PATH` for a non-default prefix. The local directory listens on
+  port `8300`; suite/login are `3000`/`5000` and the rootless API defaults to
+  `PORT=3080`.
+- `scripts/local-uat.sh` needs Chromium or Google Chrome, Python 3.9+ with
+  `websockets>=15`, and the Rust toolchain from `DEV-DEPENDENCIES.sh --user`. It
+  provisions isolated Alice and Bob profiles, verifies cookies/identity/Drive after
+  reload, and writes owner-only credentials under `~/.cache/vibe/tmp/gb-uat-*/`
+  (never commit them or paste them into issues).
+- Never forward CDP ports or publish them as previews. See [UAT.md](UAT.md) for
+  the full local-session and progressive-UAT contract.
+- Check that only one process owns the API port before starting another instance.
+  `./restart.sh --user --uat` verifies directory logins only.
 
 ### Fresh-stack recovery (required when provisioning is retried)
 
-Use the local-auth helper above as the single supported startup path. Do not
-launch `botserver --noconsole` directly and do not create `.provisioned` by
-hand: that bypasses component provisioning and can leave Vault, PostgreSQL or
-the directory service in a misleading half-ready state.
+Use `./restart.sh --user` / `./scripts/local-uat.sh` as the supported startup
+path. Do not launch `botserver --noconsole` directly and do not create
+`.provisioned` by hand: that bypasses component provisioning and can leave Vault,
+PostgreSQL or the directory service in a misleading half-ready state.
 
 When a rootless stack is intentionally provisioned in a non-default prefix,
 the installer cache must be the cache directory inside that same stack. Before
@@ -75,9 +85,9 @@ retrying, copy only verified artifacts into
 to that directory. Never put installer artifacts, credentials or generated
 backups in the repository.
 
-If a retry has already created a partial local database, stop PostgreSQL
-through the helper, move its data directory to `~/.cache/vibe/tmp/` with a timestamp (do not
-delete it), initialize a fresh database through the helper, and rerun
+If a retry has already created a partial local database, stop PostgreSQL through
+the stack scripts, move its data directory to `~/.cache/vibe/tmp/` with a timestamp (do not
+delete it), initialize a fresh database through the startup path, and rerun
 provisioning. Confirm Vault with its bundled CLI (`status -format=json`) and
 require both `initialized: true` and `sealed: false` before UAT.
 
@@ -94,9 +104,9 @@ catalog `name[]` comparisons. Do not mark a stack provisioned or close an issue
 while migrations are failing.
 
 ### Mandatory Browser Testing
-- 🚨 **ALL bot tests MUST be done via Chrome or Firefox, driven by Python over the CDP/DevTools port.** ❌ **Playwright/Puppeteer/Selenium FORBIDDEN** (no dependency, import, script or CI install). ❌ FORBIDDEN to use direct WebSocket scripts — only the browser reflects the real state of chat, suggestions, buttons, network errors.
+- 🚨 **ALL bot tests MUST be done via Chrome or Firefox, driven by Python over the CDP/DevTools port.** ❌ **Playwright/Puppeteer/Selenium FORBIDDEN** (no dependency, import, script or CI install). ❌ Do not drive the product's chat/suite through raw application WebSocket scripts — only the browser reflects the real state of chat, suggestions, buttons, network errors; CDP itself is the browser transport.
 - 🚨 EVERY web-facing task (login, dashboard, settings, etc.) MUST be browser-tested before marking complete. **At most 4 tabs open at once (4–6 windows max), one per active issue; recycle a finished issue's tab immediately; NEVER close the browser itself.**
-- 🔧 No browser on PATH? Use the provisioned Chrome for Testing headless shell: `~/.cache/vibe/chrome/chrome-headless-shell-linux64/chrome-headless-shell --no-sandbox --remote-debugging-port=9222 --user-data-dir=~/.cache/vibe/tmp/<name>-profile about:blank`. Probe with `http://127.0.0.1:9222/json/version`, drive with a raw WebSocket (Python stdlib or `websocket-client`); see `~/.cache/vibe/tmp/cdp_raw_test.py` for a working 100-line client.
+- 🔧 No browser on PATH? Use the provisioned Chrome for Testing headless shell or the Chromium launched by `scripts/local-uat.sh`; keep the CDP endpoint on loopback and never expose it. `scripts/uat_browser_step.py` is the one-short-action helper; see [UAT.md](UAT.md) for the current session and evidence flow.
 - Tool trouble? Go to the official website for proper install/instructions.
 
 ### Secrets & IPs
@@ -111,7 +121,7 @@ while migrations are failing.
 - ✅ `.bas` tool scripts ARE committed in git for git-owned bots (reform #1501/#1505) — the bot's ALM repository is the source of truth, not Drive; `.ast` caches and `work/` copies are build artifacts, never sources
 - ✅ `bottemplates/` ships source templates in the monorepo (reference material, not a bot's runtime source)
 - ✅ **Git-owned bots (reform #1501/#1505): the ALM repository is the source of truth** — `.gbdialog/` (tools) and `.gbot/` (channel prompts) live in the bot's repo, pulled every 15 s by `git_bot_monitor` and materialized into `work/{branch}.gborg/{branch}.gbai/{bot}.gbdialog|{bot}.gbot/`. Drive copies of those two prefixes are archived to `{bucket}/archive/{bot}-{stamp}/`, never read. `.gbkb`/`.gbdrive` stay in Drive.
-- 🚨 **A bot without `PROMPT-{CHANNEL}.md` in its work-dir `.gbot/` silently answers with the generic fallback prompt** (`load_system_prompt_for_channel` in `botserver/src/core/bot/ws/message.rs:16`) — no error is logged, tools simply stop being called (e.g. `classify_media` never fires). Shipped templates must therefore commit their `.gbot` prompts with the tool (`templates.rs` → `config_files`, `persist_config_to_git`, `bot_config::write_config_files`); `git_config` recovers orphaned Drive/archived `.gbot` on boot, and the archive pass refuses to delete a Drive `.gbot` that is not in the repo yet.
+- 🚨 **A bot without `PROMPT-{CHANNEL}.md` in its work-dir `.gbot/` silently answers with the generic fallback prompt** (`load_system_prompt_for_channel` in `botserver/src/core/bot/ws/prompt.rs:26`) — no error is logged, tools simply stop being called (e.g. `classify_media` never fires). Shipped templates must therefore commit their `.gbot` prompts with the tool (`templates.rs` → `config_files`, `persist_config_to_git`, `bot_config::write_config_files`); `git_config` recovers orphaned Drive/archived `.gbot` on boot, and the archive pass refuses to delete a Drive `.gbot` that is not in the repo yet.
 - The **runtime** materializes and loads bots through Drive (OtterIO `.gbai` buckets) — see `botserver/src/main_module/drive_monitors/`. For git-owned bots that Drive tree is a materialized copy of the bot's ALM repo (`git_bot_monitor`, every 15 s); a change made straight in Drive is out-of-band and gets archived. Never point code at local filesystem paths.
 
 ---
@@ -125,12 +135,12 @@ while migrations are failing.
 ```
 1. Pick the next OPEN issue(s)                          → gh issue list --state open
 2. Start the ten-binary runtime build in the background (never block) → nohup cargo build -p botgateway -p botrealtime-role -p botoffice -p botagents -p botinference -p botvibe-control -p botvibe-host -p botmail -p botscheduler -p botintegrationworker -p botui > ~/.cache/vibe/opencode/build.log 2>&1 &
-3. Fan out up to 8 agents, ONE ISSUE EACH                → subagent(background=true)
+3. Fan out disjoint issue lanes, ONE ISSUE EACH                → subagent(background=true)
 4. While they run: continue with non-overlapping work    → never poll, never sleep
 5. Agent result arrives → driver checks the evidence
 6. Evidence good → gh issue close --reason completed
    Evidence bad  → comment the FAIL table, leave OPEN
-7. Restart the gateway/realtime pair with the new binaries, re-run the UAT that the fix targets
+7. Restart the affected services with the new binaries, re-run the UAT that the fix targets
 8. Repeat from 1 until `gh issue list --state open` is empty
 ```
 
@@ -139,7 +149,7 @@ while migrations are failing.
 | Item | Rule |
 |------|------|
 | **Issue scope** | Work the next open issue in this repository. **Another colleague works in this same worktree** — never edit or commit files they own; stage explicit paths only |
-| **Agents per batch** | Up to **60** in parallel on offline office issues (no UAT while the user tests later); one issue per agent, never two agents on the same issue. `vibe3` is an active parallel bucket; lanes may take issues from either label |
+| **Agents per batch** | Up to **60** parallel lanes on offline office issues (no UAT while the user tests later); one issue per agent, never two agents on the same issue. `vibe3` is an active parallel bucket; lanes may take issues from either label. Interactive browser UAT is limited by the UAT browser slots below |
 | **Offline batch workflow** | Work the open `vibe2` office issues one by one, 50-60 per batch across `vibe2` and `vibe3`: each lane edits code and its offline regression only — no server, no browser, no cargo; the driver commits the batch with explicit paths, pushes to `dev2` per CI, and applies the `committed` label. The user runs the live tests afterwards |
 | **Lane I/O** | Lanes read files with the file tools/API (read/grep), not with heavy shell/pty sessions, so fifty parallel lanes do not overload the machine |
 | **UAT browser slots** | Every UAT lane keeps **one tab**, and at most **6 Chrome/Firefox windows** may run on this host at once. A lane that cannot get a window waits and retries; it never opens a second tab or kills another lane's browser |
@@ -159,7 +169,7 @@ while migrations are failing.
 
 ```
 Read AGENTS.md. You own issue #<N> "<title>". Run its UAT in the live app:
-- Firefox CDP http://127.0.0.1:9224 (Python, no Playwright); open your OWN new tab at http://localhost:3000/default
+- Chrome or Firefox CDP endpoint assigned by the launcher (typically 9222; Python, no Playwright); open your OWN new tab at http://localhost:3000/default
   (authenticated). Keep at most 4 tabs; NEVER close or navigate other tabs.
 - One message at a time: send, wait, read the reply, decide the next message.
 - Screenshots → ~/.cache/vibe/opencode/uat<N>_case<k>.png
@@ -175,7 +185,7 @@ Read AGENTS.md. You own issue #<N> "<title>". Root-cause it offline and fix it.
 - Only touch files in <owned area>; another agent owns the rest.
 - Do NOT commit or push; leave the changes in the working tree.
 - Do NOT run cargo while a build is running (check `ps aux | grep -E "[c]argo|[r]ustc"`).
-  Validate with `rustfmt --emit stdout <file> >/dev/null` and `node --check <file>`.
+  Validate Rust with `rustfmt --emit stdout <file> >/dev/null`; JS is covered by the botcheck/browser gates.
 - No unwrap/expect/panic, no #[allow], no new files at the repo root, no CDN links, files < 450 lines.
 - Report: root cause (file:line), changed paths with a short diff, what still needs a running server, validation output.
 ```
@@ -184,9 +194,9 @@ Read AGENTS.md. You own issue #<N> "<title>". Root-cause it offline and fix it.
 
 - [ ] Every returned agent result has evidence attached (screenshots, test output, file:line)
 - [ ] Issues with evidence closed; issues with gaps commented and still open
-- [ ] Build finished → restart `botserver` → re-run the targeted UAT → update the comment
+- [ ] Build finished → restart the affected services → re-run the targeted UAT → update the comment
 - [ ] `cargo test -p <touched crate>` green before commit
-- [ ] Commit split by area (sheet, docs, chat, …), then `git push alm main` and `git push origin main`
+- [ ] Commit split by area (sheet, docs, chat, …), stage explicit paths, and push to the agreed remote/branch (`dev2` is the deploy branch on `origin`)
 - [ ] `botbook/` updated when user-facing behaviour changed
 - [ ] `gh issue list --state open` re-read and the next batch started
 
@@ -206,9 +216,9 @@ Start from the repository root (the directory that contains `DEV-DEPENDENCIES.sh
 | `sudo ./DEV-DEPENDENCIES.sh` | Repository root; root on supported Linux family | System-wide developer setup: installs runtime packages via `DEPENDENCIES.sh`, compilers/linkers (`clang`, `lld`, `mold`), `-dev` headers, protobuf, Rust and cargo audit tools; creates `.cargo/config.toml` when absent; starts background `cargo install` for audit tools | `cargo build -p botserver --bin botserver` (or `./restart.sh`) |
 | `./PROD-DEPENDENCIES.sh --check` | Repository root; non-root Linux/macOS; runtime-only published binaries | Read-only prerequisite report; no installs or writes. Linux delegates to `DEPENDENCIES.sh --check`; macOS reports packaged desktop limits; Windows uses `PROD-DEPENDENCIES.ps1 -Check` | Exit status and printed missing-item list |
 | `./DEPENDENCIES.sh --check` / `sudo ./DEPENDENCIES.sh --install` | Repository root; Linux package matrix; `--install` requires root | Direct runtime implementation used by the entry points: `--check` is read-only; `--install` installs runtime packages and configures the `incus-admin` service group (`GB_SERVICE_USER`, default `$SUDO_USER`) | Re-run `--check`, then `./PROD-DEPENDENCIES.sh --check` |
-| `./restart.sh --user` | Repository root; after `DEV-DEPENDENCIES.sh --user`; non-root | Builds the role binaries (or `botserver` + `botui` when `GB_SERVER_ROLE=all`) into the local prefix, provisions `${BOTSERVER_STACK_PATH:-.local/web-stack}` only when `.provisioned` is absent, starts botserver/botui and writes logs under the prefix; does not erase data. Optional `--uat` runs the directory-login verification | Check the prefixed `botserver.log`/`botui.log` and the health endpoint printed by the start path (`PORT` defaults to `3080` in user mode) |
-| `./restart.sh` | Repository root; system-wide dev stack with `.env`, Vault, PostgreSQL and BotModels dependencies | Kills running `botserver`, `botui`, role binaries, `botmodels`/uvicorn and their child processes, rebuilds, sources `.env`, starts BotModels and the API/UI; no data reset | `curl http://localhost:8080/health`, `tail -f botserver.log botui.log` |
-| `./reset.sh` | Repository root; interactive destructive developer reset — **do not use for the rootless stack** | **Destructive:** deletes `botserver-stack/`, `botserver/botserver-stack/`, `work/`, `.env`, logs and `botserver`/`botui`/`botmodels` state; kills processes and ports 8080/3000; requires typing `PRUNE`; then rebuilds via `./restart.sh` | Post-reset health output; for rootless work prefer removing only the documented `~/.cache/vibe/gb-uat-local/web-stack` path with the helper |
+| `./restart.sh --user` | Repository root; after `DEV-DEPENDENCIES.sh --user`; non-root | Builds the role binaries into the local prefix, provisions `${BOTSERVER_STACK_PATH:-.local/web-stack}` only when `.provisioned` is absent, starts `botgateway` + `botrealtime` (or `botserver` + `botui` when `GB_SERVER_ROLE=all`) and writes logs under the prefix; does not erase data. Optional `--uat` runs the directory-login verification | Check the prefixed `botserver.log`/`botui.log` and the health endpoint printed by the start path (`PORT` defaults to `3080` in user mode) |
+| `./restart.sh` | Repository root; system-wide dev stack with `.env`, Vault, PostgreSQL and BotModels dependencies | Kills running `botserver`, `botui`, role binaries, `botmodels`/uvicorn and their child processes, rebuilds, sources `.env`, starts BotModels and the API/UI role set; no data reset | `curl http://localhost:8080/health`, `tail -f botserver.log botui.log` |
+| `./reset.sh` | Repository root; interactive destructive developer reset — **do not use for the rootless stack** | **Destructive:** deletes `botserver-stack/`, `botserver/botserver-stack/`, `work/`, `.env`, logs and `botserver`/`botui`/`botmodels` state; kills processes and ports 8080/3000; requires typing `PRUNE`; then rebuilds via `./restart.sh` | Post-reset health output; for rootless work remove only the stack directory under `${GB_LOCAL_PREFIX:-.local}/web-stack` when a clean stack is intended |
 
 Windows entry points have a Windows host scope: `DEV-DEPENDENCIES.cmd` checks Git/Cargo/Rust and adds the `x86_64-pc-windows-gnu` target, MinGW and PostgreSQL `libpq` under `C:\pgsql\pgsql` (sets `PQ_LIB_DIR` and edits `.cargo\config.toml`); `DEPENDENCIES.ps1` installs/verifies Windows build prerequisites; `PROD-DEPENDENCIES.ps1 -Check` is the read-only runtime prerequisite report and `PROD-DEPENDENCIES.ps1 -Install` prints remediation without downloading or installing; `restart.ps1` is the Windows restart entry point (`GB_SERVER_ROLE=all` selects `botserver` + `botui`). The Linux service stack, Incus agent and rootless `DEV-DEPENDENCIES.sh --user` path are Linux-only.
 
@@ -222,7 +232,7 @@ Run `./PROD-DEPENDENCIES.sh --check` when you only need to run published binarie
 
 | File or directory | Open it when you need… |
 |---|---|
-| `README.md` | Product overview, component dependency graph, module responsibility matrix and data-flow patterns |
+| `README.md` | Product overview, architecture summary, ports, repository layout and build instructions |
 | `AGENTS.md` | Mandatory working rules, offline/parallel issue loop, setup, UAT and security directives (this guide) |
 | `DESIGN-SYSTEM.md` | Mandatory UI standard: `--id-*` tokens, local fonts and accent-only theming for every UI surface |
 | `Cargo.toml` | Workspace members, default build members, shared profiles and exclusions (for example vendored office crates and `botdevice`) |
@@ -263,8 +273,9 @@ Run `./PROD-DEPENDENCIES.sh --check` when you only need to run published binarie
 **`GB_LOGIN_URL` Injection:** Both 3000 and 4000 inject `<script>window.GB_LOGIN_URL = "http://localhost:5000";</script>` into `<head>`, letting the frontend redirect to port 5000 without hardcoding. Controlled by `LOGIN_URL` env var (default `http://localhost:5000`).
 
 ### Key Paths
-- **Binary:** `target/debug/botserver` (run from `botserver/` directory)
-- **Env file:** `.env` at the repository root (git-ignored)
+- **Binaries:** build outputs under `target/debug/`; the server bundle manifest `scripts/server-binaries.txt` lists every delivered executable (`botserver`, `botui`, ten role binaries and `botserver-tools`). `restart.sh --user` starts `botgateway` + `botrealtime` by default.
+- **Env file:** `.env` at the repository root (git-ignored) contains only Vault connection values (`VAULT_ADDR`, `VAULT_TOKEN`/`VAULT_TOKEN_FILE`, `VAULT_CACERT`).
+- **Stack data:** `${BOTSERVER_STACK_PATH:-.local/web-stack}` for rootless; `/opt/gbo` in containers (`bin/`, `conf/`, `data/`, `logs/`; generated `conf/topology.json`).
 - **Suite UI:** `botui/ui/suite/` · **Cloud UI:** `botui/ui/cloud/` · **Login UI:** `botui/ui/login/`
 - **Cloud API:** botserver `/api/cloud/*` · **Cloud fragment:** botserver `/cloud/partials/sidebar.html`
 
@@ -312,18 +323,15 @@ Subdirectory apps (e.g. `/suite/social/social.html`) injected into `/suite/deskt
 ### Chat Flow
 
 ```
-User Message (WebSocket) → botserver/src/main_module/ws/handler.rs
-  1. WS Connection        → UserSession created, session_id generated, Redis connected
-  2. start.bas            → runs ONCE per session (OtterIO {bot}.gbai/{bot}.gbdialog/start.bas)
-                           ADD_SUGGESTION calls; Redis flag session:{id}:initialized prevents re-run
-  3. Message Processing   → stream_response(): IF message_type == 6 → TOOL_EXEC (bypass LLM)
-                           ELSE → KB injection (USE_KB) → LLM generate_response()
-  4. Tool Execution       → TOOL_EXEC (type 6): direct .ast run via Rhai ScriptService::run()
-                           No LLM, no KB — immediate response in chat
-  5. LLM Response         → Groq/OpenAI/etc: System + KB + History prompt, streaming via WS chunks
-  6. Frontend Display     → botui HTMX/WS: append to #chat-messages, suggestion buttons from
-                           Redis suggestions:{bot}:{session}, tool buttons (MessageType 6)
+User message (WebSocket) → botserver/src/core/bot/ws/handler.rs
+  1. Handshake / identity → WS handler resolves the signed-in user (cookie/token/guest)
+  2. start.bas            → runs once per session from the bot's `.gbot`/`.gbdialog`
+  3. Turn pipeline        → botserver/src/core/bot/pipeline/ (consent gate, KB/RAG, catalog, tools, sink)
+  4. TOOL_EXEC (type 6)   → executes the tool's compiled `.ast` directly; no LLM, no KB
+  5. Streaming delivery   → WebSocket chunks; UI renders chat/suggestions in the desktop shell
 ```
+
+Protocol message types live in `botlib/src/message_types.rs` (the server-side pipeline is documented under `botbook/src/`). Role binaries and the single-host/distributed split are defined by `botcontracts::roles` and `botbook/src/11-hardware-scaling/multi-machine.md`.
 
 ### Message Types
 
@@ -333,11 +341,14 @@ User Message (WebSocket) → botserver/src/main_module/ws/handler.rs
 | 1 | USER | User message | Yes |
 | 2 | BOT_RESPONSE | Bot response | No |
 | 3 | CONTINUE | Continue processing | No |
-| 4 | SUGGESTION | Suggestion button | Yes |
+| 4 | SUGGESTION | Suggestion type in the protocol | Yes |
 | 5 | CONTEXT_CHANGE | Context change | No |
 | 6 | **TOOL_EXEC** | **Direct tool execution** | **No — bypasses LLM** |
+| 7 | SYSTEM | Reserved; no sender in server/suite | No |
+| 8 | SWITCHER_TOGGLE | Switcher state change from the chat UI | No |
+| 9 | UI_ACTION | UI action plan (`plan`) executed by the UI orchestrator | No |
 
-**TOOL_EXEC (Type 6):** frontend sends `message_type: 6` → backend executes the tool `.ast` directly via Rhai. NO KB injection, NO LLM call. Result appears immediately in chat.
+**TOOL_EXEC (Type 6):** frontend sends `message_type: 6` → backend executes the tool `.ast` directly via Rhai. NO KB injection, NO LLM call. Result appears immediately in chat. `botlib/src/message_types.rs` is the authority; `botcore::shared::enums::MessageType` is a separate media-type enum and must not be confused with it.
 
 ---
 
@@ -357,7 +368,7 @@ TALK "Hello! I'm your assistant. How can I help?"
 ```
 
 ### tables.bas — Database Schema
-**SPECIAL FILE — DO NOT CALL WITH CALL.** Parsed automatically at compile time; defines tables for `sync_bot_tables()`; creates/updates DB schema.
+**SPECIAL FILE — DO NOT CALL WITH CALL.** Its `BEGIN TABLE … END TABLE` blocks are merged into the bot's `.gbdialog/tables.bas` by `git_bot_monitor` (`botserver/src/main_module/git_bot_monitor/source_ops/tables.rs`); the database layer materializes those table definitions.
 
 ```basic
 ' tables.bas
@@ -403,42 +414,42 @@ CALL "procedure_name"   ' If not in memory, looks for {name}.bas in bot's gbdial
 ### DETECT Keyword
 ```basic
 result = DETECT "folha_salarios"   ' Analyze table for anomalies (requires tables.bas)
-                                   ' Calls BotModels API at /api/anomaly/detect
+                                   ' Calls the BotModels detection endpoint (`POST /api/detect`)
 ```
 
 ---
 
 ## Drive & Vault Operations — MANDATORY
 
-**Sources of truth:** for git-owned bots (reform #1501/#1505) `.gbdialog/` scripts and `.gbot/` prompts live in the **bot's ALM repository** — edit them there, commit, push; `git_bot_monitor` materializes the repo into Drive within 15 s. Never "fix" those files by writing straight into Drive: the Drive copy is a materialized artifact and the next sync (or archive pass) clobbers or archives it. Drive (OtterIO `{bot}.gbai` buckets) remains the home of runtime state — `.gbkb` knowledge, `.gbdrive` user files and media — manipulated with `oc`, never by touching the local filesystem.
+**Sources of truth:** for git-owned bots (reform #1501/#1505) `.gbdialog/` scripts and `.gbot/` prompts live in the **bot's ALM repository** — edit them there, commit, push; `git_bot_monitor` materializes the repo into Drive within 15 s. Never "fix" those files by writing straight into Drive: the Drive copy is a materialized artifact and the next sync (or archive pass) clobbers or archives it. Drive (OtterIO) remains the home of runtime state — `.gbkb` knowledge, `.gbdrive` user files and media — manipulated with `oc`, never by touching the local filesystem. `config.csv` is retired: the monitor imports it once per bot and ignores it afterwards; write settings in Settings or prompts in `.gbot/PROMPT-*.md`.
 
-### Drive Bucket Hierarchy — Two Layouts
+### Drive Bucket Hierarchy
 
-**Layout  — Org workspace (SaaS):** bucket `{org}.gborg` contains one or more workspace prefixes `{workspace}.gbai/`, each holding **several bots** — every bot is a set of sibling `{bot}.gbot`, `{bot}.gbdialog`, `{bot}.gbkb`, `{bot}.gbdrive` directories (there is NO per-bot bucket):
+The tenant layout is an org bucket containing workspace prefixes, each holding several bots — there is NO per-bot bucket:
 ```
-{bucket} cristo.gborg/                 # org (tenant)
-└── cristo.gbai/                       # workspace = branch container
-    ├── cristo.gbot/                   # bot "cristo" config
-    ├── cristo.gbdialog/               # bot "cristo" scripts
-    ├── otro.gbot/                     # second bot in the SAME workspace
-    └── otro.gbdialog/                 # ...several .gbot inside one .gbai
+{org}.gborg/                         # org (tenant) bucket
+└── {workspace}.gbai/                # workspace = branch container
+    ├── {bot}.gbot/                  # prompts (PROMPT*.md) + retired config.csv
+    ├── {bot}.gbdialog/              # BASIC scripts/tools
+    ├── {bot}.gbkb/                  # knowledge-base documents
+    └── {bot}.gbdrive/               # user files and media
 ```
-
 - **Discovery:** `botserver/src/main_module/drive_monitors/` scans `.gborg` buckets → lists `.gbai/` prefixes (workspaces) → extracts bot names from object keys `{workspace}.gbai/{bot}.gbdialog/file.bas` → creates `bots` rows (one per bot).
-- **Workspace ↔ Drive mismatch:** the SaaS cloud UI (`cloud_workspaces` table) is populated only by signup (`create_cloud_workspace_inner`) or the "New Workspace" API. A `.gborg` uploaded directly via `oc` gets its org + bots auto-created by drive_monitor but has **no `cloud_workspaces` row** (e.g. `salesianos.gborg` exists in Drive but salesianos does not appear in the cloud orgs page). Renaming a workspace row does NOT rename Drive bots.
+- **Workspace ↔ Drive mismatch:** the SaaS cloud UI (`cloud_workspaces` table) is populated only by signup (`create_cloud_workspace_inner`) or the "New Workspace" API. A `.gborg` uploaded directly via `oc` gets its org + bots auto-created by drive_monitor but has **no `cloud_workspaces` row**. Renaming a workspace row does NOT rename Drive bots.
 
-### Vault credential retrieval (canonical — reuse everywhere)
+### Vault / OpenBao credential retrieval (canonical — reuse everywhere)
+The bundled secrets engine is OpenBao (`bao` CLI; environment variables and paths keep the `VAULT_*` / `secret/gbo/*` names).
 ```bash
-source <(grep -E '^VAULT_' ${WORKSPACE}/.env)   # ONLY VAULT_* variables
-export VAULT_ADDR=$VAULT_ADDR
-export VAULT_CACERT=${WORKSPACE}/botserver-stack/conf/system/certificates/ca/ca.crt
-export VAULT_TOKEN=$(cat ~/.cache/vibe/tmp/vault-token-gb 2>/dev/null || echo $VAULT_TOKEN)
-VAULT_BIN=${WORKSPACE}/botserver-stack/bin/vault/vault
-DRIVE_ACCESSKEY=$($VAULT_BIN kv get -field=accesskey secret/gbo/drive)
-DRIVE_SECRET=$($VAULT_BIN kv get -field=secret secret/gbo/drive)
-DRIVE_PORT=$($VAULT_BIN kv get -field=port secret/gbo/drive)
-~/.cache/vibe/tmp/oc alias set local http://127.0.0.1:${DRIVE_PORT} ${DRIVE_ACCESSKEY} ${DRIVE_SECRET} --api s3v4
+source <(grep -E '^VAULT_' "${BOTSERVER_STACK_PATH:-.local/web-stack}/.env")   # ONLY Vault connection vars
+[ -n "${VAULT_TOKEN_FILE:-}" ] && export VAULT_TOKEN="$(cat "$VAULT_TOKEN_FILE")"
+export VAULT_CACERT="${BOTSERVER_STACK_PATH:-.local/web-stack}/conf/system/certificates/ca/ca.crt"
+BAO_BIN="${BOTSERVER_STACK_PATH:-.local/web-stack}/bin/vault/bao"
+DRIVE_ACCESSKEY=$("$BAO_BIN" kv get -field=accesskey secret/gbo/drive)
+DRIVE_SECRET=$("$BAO_BIN" kv get -field=secret secret/gbo/drive)
+DRIVE_PORT=$("$BAO_BIN" kv get -field=port secret/gbo/drive)
+<oc> alias set local "http://127.0.0.1:${DRIVE_PORT:-9100}" "$DRIVE_ACCESSKEY" "$DRIVE_SECRET" --api s3v4
 ```
+Use only Vault connection variables in `.env` (`VAULT_ADDR`, `VAULT_TOKEN` or `VAULT_TOKEN_FILE`, `VAULT_CACERT`); other endpoints belong to the installer/service units. Never paste tokens or keys into docs, logs or issues.
 
 ### Workflow for ANY bot file operation
 1. Get credentials from Vault (above) → 2. Configure oc → 3. Pull the file to `~/.cache/vibe/tmp/` for INSPECTION.
@@ -447,48 +458,23 @@ DRIVE_PORT=$($VAULT_BIN kv get -field=port secret/gbo/drive)
 
 ### Common oc operations
 ```bash
-~/.cache/vibe/tmp/oc ls local/                                          # List all bots (each bucket = {bot}.gbai)
-~/.cache/vibe/tmp/oc ls local/{bot}.gbai/{bot}.gbdialog/                # Inspect dialog files (read-only for git-owned bots)
-~/.cache/vibe/tmp/oc cp local/{bot}.gbai/{bot}.gbdialog/start.bas ~/.cache/vibe/tmp/ # Read a bot's start.bas (inspection only)
-~/.cache/vibe/tmp/oc ls local/{bot}.gbai/{bot}.gbkb/docs/               # List KB documents
-~/.cache/vibe/tmp/oc cp ~/.cache/vibe/tmp/document.pdf local/{bot}.gbai/{bot}.gbkb/docs/        # Upload KB doc (Drive-owned content)
-~/.cache/vibe/tmp/oc ls local/{bot}.gbai/{bot}.gbdrive/                 # Inspect user files/media (Drive-owned)
-~/.cache/vibe/tmp/oc mb local/{bot}.gbai && ~/.cache/vibe/tmp/oc cp --recursive botserver-stack/data/system/work/{bot}.gbai/ local/{bot}.gbai/  # Upload bot
+<oc> ls local/                                                       # List org buckets
+<oc> ls local/{org}.gborg/{workspace}.gbai/                          # List workspace entries
+<oc> cp local/{org}.gborg/{workspace}.gbai/{bot}.gbdialog/start.bas ~/.cache/vibe/tmp/  # Inspect dialog (read-only for git-owned bots)
+<oc> ls local/{org}.gborg/{workspace}.gbai/{bot}.gbkb/docs/          # List KB documents
+<oc> cp ~/.cache/vibe/tmp/document.pdf local/{org}.gborg/{workspace}.gbai/{bot}.gbkb/docs/  # Upload KB doc (Drive-owned)
+<oc> ls local/{org}.gborg/{workspace}.gbai/{bot}.gbdrive/            # Inspect user files/media (Drive-owned)
 ```
+Use the `oc` client installed with the bundle (inside the drive container or `PATH=/opt/gbo/bin:$PATH`). Never copy `work/` or local materialized trees back into Drive.
 
-### LLM Configuration — Vault (single source of truth)
-**Location (ALL LLM settings):** Vault per-bot path `secret/gbo/{org_id}/{branch_id}/{bot_id}`
-**Global fallback:** `secret/gbo/llm` (read at boot for the base provider)
-
-| Field | Where it lives | Description |
-|-------|----------------|-------------|
-| `llm-url` | **Vault** | Full URL for chat completions |
-| `llm-server` | **Vault** | Base server URL |
-| `llm-key` | **Vault** | API key for the LLM provider |
-| `llm-model` | **Vault** | Model identifier |
-| `llm-provider` | **Vault** | Provider type |
-| `system-prompt` | **Vault** | Bot personality/instructions |
-| `history-limit` | **Vault** | Conversation history turns |
-
-**How it works:** 1) All LLM settings are read from Vault via `ConfigManager::get_config()` (per-bot path → nil path → global `secret/gbo/llm`). 2) Falls back to env vars `LLM_URL`/`LLM_MODEL`/`LLM_KEY` only when Vault has no value. 3) Provider auto-detected from URL pattern.
-
-**Update LLM settings (Vault):**
-```bash
-export VAULT_ADDR=<vault-addr> VAULT_SKIP_VERIFY=true VAULT_TOKEN=<root-token>
-# resolve org/branch from: SELECT org_id, branch_id FROM bots WHERE name = '<bot>';
-vault kv put secret/gbo/<org_id>/<branch_id>/<bot_id> \
-  llm-url=<chat-completions-url> llm-model=<model> llm-key=<api-key>
-# Restart botserver to apply (provider is built at boot).
-```
-
-**Set global fallback (used when a bot has no per-bot entry):**
-```bash
-vault kv put secret/gbo/llm url=<chat-completions-url> model=<model> openai_key=<api-key>
-```
+### LLM Configuration
+- **Per-bot Vault path:** `secret/gbo/{org}/{branch}/{bot}` (e.g. `llm-url`, `llm-model`, `llm-key`); **global fallback:** `secret/gbo/llm`.
+- **Operator surface:** Settings → Model owns the per-bot selection (`bot_configuration`); provider credentials are written by the Integrations UI/Vault. System prompts live in `.gbot/PROMPT.md` / `PROMPT-{CHANNEL}.md`, not in `config.csv` or Vault.
+- **How it works:** provider selection is resolved at boot from Vault/Settings; changes apply after the affected service restarts. See `botbook/src/10-configuration-deployment/llm-config.md` and `secrets-management.md`.
 
 ---
 
-## Chrome CDP Testing (9222)
+## Browser CDP Testing
 
 ### Start Chrome (reuse profile for persistent sessions)
 ```bash
@@ -501,8 +487,7 @@ google-chrome --no-sandbox --disable-gpu --remote-debugging-port=9222 \
 Check first: `ps aux | grep "chrome.*remote-debugging-port=9222" | grep -v grep`
 
 ### Workflow
-1. **One tab per active parallel issue** — keep open only as many tabs as the current batch needs (typically 3–4, one per issue being worked together). Reuse/recycle a finished issue's tab rather than stacking new ones. Open via CDP:
-   `python3 -c "import requests; requests.put('http://127.0.0.1:9222/json/new?URL')"` or manually in Chrome.
+1. **One tab per active parallel issue** — keep open only as many tabs as the current batch needs (typically 3–4, one per issue being worked together). Reuse/recycle a finished issue's tab rather than stacking new ones. Open via the CDP endpoint (`PUT /json/new?<url>`), the launcher helper, or manually in Chrome/Firefox.
 2. Navigate: `http://localhost:3000/{bot}` (bot chat) or `http://localhost:4000/cloud` (SaaS cloud).
 3. Interact: type messages, click suggestion buttons, execute tools.
 4. 🚨 **NEVER close the browser itself** — it must stay running for the session. Individual tabs belonging to finished issues may be closed/recycled; keep the active batch's tabs as trace evidence until their issue is closed.
@@ -523,7 +508,7 @@ Check first: `ps aux | grep "chrome.*remote-debugging-port=9222" | grep -v grep`
 ```
 
 Conventions:
-- Scripts live in `~/.cache/vibe/tmp/` named `{topic}_step{N}_{action}.py` (e.g. `beiner_drive_step4_sso.py`)
+- Scripts live in `~/.cache/vibe/tmp/` named `{topic}_step{N}_{action}.py`
 - Re-locate tabs/pages at the START of each script (never cache page handles across steps — a previous step may have closed or crashed the tab)
 - If a step fails, diagnose from its printed state before writing the next step; never retry a batch blindly
 - Between steps, keep the todo list current (see Non-Negotiable Rules → Todos)
@@ -543,81 +528,42 @@ Conventions:
 - `/chat/<bot>` → desktop shell → `/suite/chat/chat.html`
 - `/tasks` → `/suite/tasks/tasks.html` · `/social` → `/suite/social/social.html`
 
-**Bot context comes from the HOST, not a query param:** test a bot on its own platform subdomain — `https://{bot}.{platform}/drive` (e.g. `https://beiner.generalbots.org/drive`). On another bot's host (`https://pragmatismo.generalbots.org/drive?bot=beiner`) the shell derives `window.__INITIAL_BOT_NAME__` from the Host header (`pragmatismo`) and the `?bot=` param is ignored — Drive then probes the wrong buckets and never renders.
+**Bot context comes from the HOST, not a query param:** test a bot on its own platform subdomain — `https://{bot}.<platform>/drive`. On another bot's host (`https://{other}.<platform>/drive?bot={bot}`) the shell derives `window.__INITIAL_BOT_NAME__` from the Host header and the `?bot=` param is ignored — Drive then probes the wrong buckets and never renders.
 
 **Why:** Drive app has 5 top-level tabs (Bots, My Files, Shared, Public, Root). Direct URL skips the `01_state.js` → `99_init.js` chain — no tab bar, no API calls, broken shell.
 
 **Verification:** after login/SSO hop to `/drive`, the desktop shell must be visible (window manager, taskbar, app icons, title bar). Drive appears as a **window inside the desktop**, NOT a standalone full-page view.
 
-**Test in Firefox:** open `http://localhost:3000/`, log in (or SSO redirect), type `/drive` in the desktop launcher; or over CDP: `http://localhost:9222/json/new?http://localhost:3000/drive` (Python only, no Playwright).
+**Test in Chrome or Firefox:** open `http://localhost:3000/`, log in (or SSO redirect), type `/drive` in the desktop launcher; or open a tab over CDP (Python, no Playwright), keeping at most 4 tabs.
 
 ### Three Pillars of Bot Testing
-- **Drive (oc)** — all bot files come from OtterIO, manipulated via `oc` with Vault credentials
-- **Vault (.env)** — credentials ALWAYS from Vault; only `VAULT_*` variables may be in `.env`
-- **Firefox CDP (9222)** — visual debugging ALWAYS via remote Firefox, driven by Python over the DevTools protocol (never Playwright); at most 4 tabs, one per active issue; recycle finished issues' tabs. ❌ NEVER via direct WebSocket
-
----
-
-### AutoTask System
-AI-driven task execution: 1) Analyze user intent ("Send email to all customers") → 2) Plan execution steps → 3) Generate BASIC scripts from available keywords → 4) Execute immediately or schedule.
-
-**File locations:**
-```
-.gbdrive/
-├── reports/           # Generated reports
-├── documents/         # Created documents
-├── exports/           # Data exports
-└── apps/{appname}/    # HTMX apps (synced to SITES_ROOT)
-.gbdialog/
-├── schedulers/        # Scheduled jobs (cron-based)
-├── tools/             # Voice/chat triggered tools
-└── handlers/          # Event handlers
-```
+- **Drive (oc)** — bot runtime files come from OtterIO, manipulated via `oc` with Vault credentials; git-owned `.gbdialog`/`.gbot` sources stay in the bot's repository
+- **Vault/OpenBao (`VAULT_*`)** — credentials ALWAYS from the secrets engine; only Vault connection variables may be in `.env`
+- **Browser CDP** — visual debugging via Chrome or Firefox driven by Python over the DevTools protocol (never Playwright); at most 4 tabs, one per active issue; recycle finished issues' tabs. Never drive the product through raw application WebSocket scripts
 
 ---
 
 ## LLM Navigation Guide
 
-`/opt/gbo/data` also holds bots. **For LLMs analyzing this codebase:**
-0. Bots are in drive; each bucket is a bot. Respect LOAD_ONLY.
-1. Start with [Component Dependency Graph](../README.md#-component-dependency-graph) in README
-2. Review [Module Responsibility Matrix](../README.md#-module-responsibility-matrix)
-3. Study [Data Flow Patterns](../README.md#-data-flow-patterns)
-4. Reference [Common Architectural Patterns](../README.md#-common-architectural-patterns) before changes
-5. Check [Security Directives](#-security-directives---mandatory) — violations are blocking
-6. Follow [Mandatory Code Patterns](#-mandatory-code-patterns) — consistency is mandatory
+Bots live in Drive; for git-owned bots `.gbdialog/` and `.gbot/` sources live in the bot's ALM repository. Start with:
+
+1. [README.md](README.md) — product overview, ports, repository layout and build instructions.
+2. [botbook/AGENTS.md](botbook/AGENTS.md) and `botbook/src/` — architecture, product behavior and maintenance rules.
+3. [DESIGN-SYSTEM.md](DESIGN-SYSTEM.md) — mandatory UI contract.
+4. [INFRA.md](INFRA.md) — Incus/container operations and deployment.
+5. [UAT.md](UAT.md) — local Alice/Bob sessions, browser UAT and evidence rules.
+6. [Security Directives](#security-directives---mandatory) and [Mandatory Code Patterns](#mandatory-code-patterns).
 
 ---
 
 ## Reset Process Notes
 
-- **Purpose:** reset.sh cleans and restarts the dev environment; bootstrap takes 3-5 min (Vault, PostgreSQL, Valkey, OtterIO, Zitadel, LLM)
-- **Timeout risk:** script can timeout on "Step 3/4: Waiting for BotServer to bootstrap"
-  - Zitadel not ready within 60s → admin user creation fails; script waits indefinitely
-  - **Solution:** check `botserver.log` for "Bootstrap process completed!"
-- **Zitadel Not Ready:** "Bootstrap check failed" → directory service may need >60s; admin creation deferred; services still start
-- **Services Exit After Start:** check logs for "dispatch failure"; check Vault cert errors: `tls: failed to verify certificate: x509`
+- `./reset.sh` is the interactive system-wide reset; it asks for `PRUNE`, stops dev services and rebuilds via `./restart.sh`. Never use it for a rootless stack.
+- Rootless stack: `./DEV-DEPENDENCIES.sh --user` then `./restart.sh --user`; data lives in `${GB_LOCAL_PREFIX:-.local}/web-stack`. For a fresh stack, stop the stack and move only that stack directory to `~/.cache/vibe/tmp/` with a timestamp before re-provisioning.
+- If startup hangs, check `botserver.log` / `botui.log` under the prefix (or `~/.cache/vibe/opencode/build.log` for builds); Zitadel may need more than 60 seconds on first boot. Check `./scripts/local-uat.sh --status` for local browser sessions.
+- Verify services with `curl` against the rootless/role ports in use (`PORT` defaults to 3080 in user mode, 8080 in system-wide dev) and keep browser UAT evidence in `~/.cache/vibe/opencode/`.
 
-**Manual service management:**
-```bash
-ps aux | grep -E "(botserver|botui)" | grep -v grep
-curl http://localhost:8080/health
-tail -f botserver.log botui.log
-./restart.sh
-```
-
-**Reset verification:** ✅ PostgreSQL 5432 · ✅ Valkey 6379 · ✅ BotServer 8080 · ✅ BotUI 3000/4000/5000 · ✅ no errors in botserver.log
-
-### Dev Dependencies (Hot Testing)
-
-Use the supported entry points in [Contributor Setup & Repository Map](#contributor-setup--repository-map): `./DEV-DEPENDENCIES.sh --user` then `./restart.sh --user` for the rootless web stack, or `sudo ./DEV-DEPENDENCIES.sh` then `./restart.sh` for system-wide development. `./reset.sh` is destructive and asks for `PRUNE`; never launch `target/debug/botserver` directly or recreate `.provisioned` by hand (use the local-auth helper instead).
-
-```bash
-# start.bas must use double quotes (BASIC syntax); should show: TALK "Hello from default bot"
-cat /opt/gbo/data/default.gbai/default.gbdialog/start.bas
-# Verify tool registration (expected: Registered tool 'start' in database)
-grep -E "Registered tool|Compiled.*start" botserver.log
-```
+---
 
 ## Security Directives — MANDATORY
 
@@ -693,7 +639,7 @@ fn load_or_default(path: &str) -> Config {
 ```rust
 // ❌ Command::new("some_command").arg(user_input).output()
 // ✅
-use crate::security::command_guard::SafeCommand;
+use botlib::security::command_guard::SafeCommand;
 SafeCommand::new("allowed_command")?.arg("safe_arg")?.execute()
 ```
 
@@ -701,7 +647,7 @@ SafeCommand::new("allowed_command")?.arg("safe_arg")?.execute()
 ```rust
 // ❌ Json(json!({ "error": e.to_string() }))
 // ✅
-use crate::security::error_sanitizer::log_and_sanitize;
+use botsecurity_core::error_sanitizer::log_and_sanitize;
 let sanitized = log_and_sanitize(&e, "context", None);
 (StatusCode::INTERNAL_SERVER_ERROR, sanitized)
 ```
@@ -710,7 +656,7 @@ let sanitized = log_and_sanitize(&e, "context", None);
 ```rust
 // ❌ format!("SELECT * FROM {}", user_table)
 // ✅
-use crate::security::sql_guard::{sanitize_identifier, validate_table_name};
+use botsecurity_core::sql_guard::{sanitize_identifier, validate_table_name};
 let safe_table = sanitize_identifier(&user_table);
 validate_table_name(&safe_table)?;
 ```
@@ -728,7 +674,7 @@ validate_table_name(&safe_table)?;
 `Content-Security-Policy: default-src 'self'; script-src 'self'; object-src 'none';` · `Strict-Transport-Security: max-age=63072000; includeSubDomains; preload` · `X-Frame-Options: DENY` or `SAMEORIGIN` · `X-Content-Type-Options: nosniff` · `Referrer-Policy: strict-origin-when-cross-origin` · `Permissions-Policy: geolocation=(), microphone=(), camera=()`
 
 ### 8. Dependency Management (IMP-10)
-- Application crates (`botserver`, `botui`) MUST track `Cargo.lock`; library crates (`botlib`) MUST NOT
+- The workspace tracks one `Cargo.lock` at the repository root; library crates must not add a separate lock file
 - Critical deps (crypto, security) MUST use exact versions (e.g. `=1.0.1`); regular MAY use caret
 - Run `cargo audit` weekly; update deps only via PR with testing
 
@@ -762,18 +708,14 @@ under mutually incompatible Rust types.
 DB → commit the migration and the `botschema` change together. See
 `botschema/README.md` for the full walkthrough.
 
-**Enforcement:** no automated guard exists. `table!` outside `botschema` is
-caught in review; if you find one, move it and re-export.
+**Enforcement:** `table!` outside `botschema` is caught by the adequacy/quality guards and review; if you find one, move it and re-export.
 
 ## Absolute Prohibitions
 
-- NEVER search the `/target` folder — it is binary compiled
+- NEVER search compiled artifacts under `/target` instead of source
 - ❌ NEVER build in release mode for local development / server work — use debug builds. The **only** exception is the desktop packaging pipeline (`.github/workflows/release.yml`, version tags), which builds `--release` for the installers.
-- ❌ NEVER run `cargo check` synchronously — always `nohup cargo check > ~/.cache/vibe/tmp/<crate>_check.log 2>&1 &`
-- ❌ NEVER compile directly for production / copy binaries manually — ALWAYS push + CI/CD
-- ❌ NEVER SSH into bot container to deploy binaries — CI workflow handles build, transfer, restart via alm-ci SSH
-- ✅ ALWAYS push code to ALM → CI builds → CI deploys to bot container via SSH from alm-ci
-- ✅ CI deploy path: alm-ci builds at `/opt/gbo/data/botserver/target/debug/botserver` → tar+gzip via SSH → `/opt/gbo/bin/botserver` on bot container → restart
+- ❌ NEVER run `cargo check` synchronously — run long checks in the background with output under `~/.cache/vibe/tmp/` (or `~/.cache/vibe/opencode/`)
+- ❌ NEVER compile directly for production / copy binaries manually or SSH into the bot container to deploy — push to `dev2` and let GitHub Actions `.github/workflows/srv1-bot-deploy.yml` build, test and deploy the verified server bundle (`scripts/install-server-bundle.sh`). See [INFRA.md](INFRA.md) for the deployment/rollback contract.
 - ❌ NEVER change git branches without explicit user approval
 - ❌ NEVER use `panic!()`, `todo!()`, `unimplemented!()`
 - ❌ NEVER use `Command::new()` directly — use `SafeCommand`
@@ -793,12 +735,12 @@ Every Vibe project kind owns a **dedicated PostgreSQL database per environment**
 | Kind | Production DB | Dev/test DB | Injection |
 |------|---------------|-------------|-----------|
 | **bot** | `bot_{branch}_{bot}` (lazy, `botcore/bot_database.rs`) | `bot_{branch}_{bot}_dev` via the `{bot}-dev` twin bot (automatic — the twin is a normal bot row) | per-bot pool |
-| **apps** (node/python) | `app_{branch}_{slug}` | `app_{branch}_{slug}_dev` | `DATABASE_URL` in the VM `vibe-app.service` / proxy python unit (via persistent `/etc/gb-vibe/{unit}.env` EnvironmentFile). **ALM/CI-CD deploys:** the publish flow resolves the URL once (`publish.rs`) and carries it through `DeploymentRequest.database_url` → gateway → `app.service` (`gateway_runtime.rs` injects `Environment=DATABASE_URL=`); the gateway never invents one. |
+| **apps** (node/python) | `app_{branch}_{slug}` | `app_{branch}_{slug}_dev` | `DATABASE_URL` in the VM `vibe-app.service` / proxy unit (via persistent `/etc/gb-vibe/{unit}.env` EnvironmentFile). **Deploys:** the publish flow resolves the URL once (`publish.rs`) and carries it through `DeploymentRequest.database_url` → gateway → `app.service` (`gateway_runtime.rs` injects `Environment=DATABASE_URL=`); the gateway never invents one. |
 | **website** | — (static) | — (static) | none |
 
-- Naming: `botvibe/src/project_db.rs` (`ensure_project_database`, `drop_project_databases`); `_dev` suffix is **reserved** — manually created bots/apps may not end in `-dev` (`BotDatabaseManager::is_reserved_dev_bot_name`).
+- Naming: `botserver/crates/botvibe/src/project_db.rs` (`ensure_project_database`, `drop_project_databases`); `_dev` suffix is **reserved** — manually created bots/apps may not end in `-dev` (`BotDatabaseManager::is_reserved_dev_bot_name`).
 - Promotion copies **code only**; databases are never touched by promote/rollback.
-- The DB dialog (`botui/ui/suite/vibe/vibe-dialog-db.js`) has a **dev/prod selector** sending `X-Db-Env: dev|production`; `botdatabase` handlers resolve the `_dev` twin database (created on demand) when `dev` is selected.
+- The DB dialog (`botui/ui/suite/vibe/dialog-db/`) has a **dev/prod selector** sending `X-Db-Env: dev|production`; `botdatabase` handlers resolve the `_dev` twin database (created on demand) when `dev` is selected.
 - Project delete/eviction drops both databases (`WITH (FORCE)`).
 
 ---
@@ -811,7 +753,6 @@ Every Vibe project kind owns a **dedicated PostgreSQL database per environment**
 ### JS Frontend Module Pattern (`botui/ui/suite/<app>/`)
 ```
 <app>.html          # Loads modules via <script> tags
-<app>.js.orig       # Original monolithic file (backup)
 modules/
 ├── 01_state.js     # Config, state, constants
 ├── 02_render.js    # Rendering logic
@@ -826,324 +767,131 @@ modules/
 
 ## Error Fixing Workflow
 
-### Mode 1: OFFLINE Batch Fix (PREFERRED)
-1. Read ENTIRE error list first → 2. Group errors by file → 3. For EACH file: view → fix ALL errors → write once → 4. Move to next file → 5. Repeat until all addressed → 6. **ONLY THEN** verify with build/diagnostics. **NEVER run cargo during fixing.**
-
-### Mode 2: Interactive Loop
-```
-LOOP UNTIL (0 warnings AND 0 errors):
-  Run diagnostics → pick file → read entire file → fix ALL issues → write once → verify → CONTINUE
-```
-
-### Streaming Build Rule
-Do NOT wait for `cargo` to finish. As soon as the first errors appear, cancel the build, fix those errors immediately, re-run.
-
-### Parallel & Non-Blocking Execution Philosophy
-1. **NEVER WAIT** — long-running tools (cargo check/clippy/builds) run in background via `nohup`
-2. **ALWAYS PARALLEL** — launch multiple independent checks simultaneously
-3. **KEEP THINKING** — while processes run, analyze code, plan fixes, read files, write edits
-4. **POLL LATER** — check background results when convenient, not immediately
-5. **NEVER IDLE** — if a tool is running, start another task
-6. **NEVER STOP THE LOOP** — drive autonomously until 0 warnings/0 errors or a genuine blocker
-
-```bash
-nohup cargo check -p botcore > ~/.cache/vibe/tmp/botcore_check.log 2>&1 &
-nohup cargo check -p botserver > ~/.cache/vibe/tmp/botserver_check.log 2>&1 &
-nohup cargo check -p botlib > ~/.cache/vibe/tmp/botlib_check.log 2>&1 &
-# ... keep analyzing; later:
-tail -50 ~/.cache/vibe/tmp/botcore_check.log
-ps aux | grep 'cargo check' | grep -v grep
-```
-- ❌ Never run `cargo check` synchronously · ❌ never run only one check when several crates need verification
-- ❌ never idle-wait · ❌ never stop mid-loop to ask "should I continue?"
-- ❌ never fix errors one-by-one when a Python script can batch-fix (5+ same-pattern errors)
-- ✅ logs to `~/.cache/vibe/tmp/` only · ✅ check running procs before launching (`ps aux | grep cargo`)
-- ✅ kill stale procs before re-launching (`pkill -f "cargo check -p <crate>"`) · ✅ continue analysis while running
-
-### Python Batch-Fix Scripts (5+ errors sharing a pattern)
-Script: reads `~/.cache/vibe/tmp/<crate>_check.log` → parses file:line:col → applies regex fixes per file → writes all at once → reports. Save to `~/.cache/vibe/tmp/fix_*.py`, run `python3 ~/.cache/vibe/tmp/fix_*.py`.
-
-**LLM-enabled scripts:** for semantic fixes use `openai` package with `DEV_LLM_URL`/`DEV_LLM_KEY` from `.env` (DEV-only keys, never committed). Script sends error + code context, LLM returns fixed code.
-
-### Compilation — non-blocking, online coding
-
-Compilation is allowed while fixing issues. Never block on a build.
-
-- **Always stop all services before compiling** to free RAM; restart with
-  `./restart.sh` before browser testing.
-- **Default:** build the current runtime binaries in the background with output to
-  `~/.cache/vibe/opencode/`; keep working on other issues while it runs and read the log later.
-  The supported runtime batch builds the ten role binaries plus `botui` in one shared graph; `restart.sh` starts all ten role binaries together.
-  Run only one such build at a time, and verify no existing `cargo`/`rustc` process before starting it.
-- One build at a time; scoped `cargo check`/`cargo test` are permitted.
-  `scripts/verify-rust-syntax.sh [base-ref]` is a quick syntax gate.
-- CI on push to `main` (or `release.yml`) remains the authoritative type gate.
+- Work offline first: read the whole error list, group by file, fix all issues in a file before rebuilding.
+- Keep compilation non-blocking: long builds run in the background with logs under `~/.cache/vibe/opencode/`; run one full runtime build at a time and check `ps aux | grep -E "[c]argo|[r]ustc"` before starting.
+- Scoped `cargo check`/`cargo test` are allowed; `scripts/verify-rust-syntax.sh [base-ref]` is the quick syntax gate. Stop local services before a large compile to free RAM; restart via the supported script before browser tests.
+- Never use Python/Node batch-fix scripts for repo tooling; fix source directly in Rust/JS and keep changes consistent with existing patterns.
+- CI (`.github/workflows/ci.yml`, `release.yml`, `srv1-bot-deploy.yml`) remains the authoritative type/build gate.
 
 ---
 
 ## Automatic Bot Testing Workflow
 
-**When user says "test bot" — do this autonomously:**
-1. **Ask** "What bot would you like to test today?" (do NOT assume a bot name)
-2. **Get Drive credentials from Vault** (see [Drive & Vault Operations](#-drive--vault-operations--mandatory))
-3. **Run restart.sh** — `nohup ./restart.sh > ~/.cache/vibe/tmp/restart.log 2>&1 &`
-4. **Wait for bootstrap** — poll `curl -s http://localhost:8080/health` until 200 (up to 5 min)
-5. **Find the bot** — `~/.cache/vibe/tmp/oc ls local/` (each bucket = `{bot}.gbai`)
-6. **If bot not in drive, ask user** — do NOT copy from work dir. Ask: "Where can I get a copy of the .gbai to work on?"
-7. **Verify bot loaded** — check botserver logs for `[drive_monitor]` confirming bot sync
-8. **Start Firefox with remote debugging** if not running (see [Firefox CDP Testing](#-chrome-cdp-testing-9222))
-9. **🚨 NEVER CLOSE THE BROWSER ITSELF** — at most 4 tabs open at once (4–6 windows max), one per active issue; recycle a finished issue's tab immediately
-10. **Open tabs over CDP with Python** (Firefox on 9222; raw `http://127.0.0.1:9222/json` + WebSocket, no Playwright):
-    ```python
-    import json, urllib.request
-    tabs = json.load(urllib.request.urlopen("http://127.0.0.1:9222/json/list"))
-    # reuse a finished issue's tab when possible; otherwise
-    urllib.request.urlopen("http://127.0.0.1:9222/json/new?http://localhost:3000/")
-    # drive it over the tab's webSocketDebuggerUrl (Runtime.evaluate, Page.navigate)
-    # ... interact ... DO NOT close the browser
-    ```
-11. **Test 3 use cases in separate tabs:**
-    - Case 1 (Greeting): Send "Hello", check welcome TALK + suggestion buttons
-    - Case 2 (Main service): message about main service, check data collection flow
-    - Case 3 (Second service or pending items): second service or list pending items
-12. **Verify responses** — `page.evaluate()` to capture last `.message.bot .bot-message`
-13. **Screenshots** → `~/.cache/vibe/tmp/{bot}_case{N}_{before|after}.png`
-14. **Report** — visual evidence + summary per case: messages sent, responses, suggestions
+**When the user says "test bot":**
+1. Ask which bot/workspace to test; do not assume a bot name.
+2. Start/verify the stack through the supported lifecycle (`./restart.sh --user` + `./scripts/local-uat.sh --check|--cdp`, or the deployed environment). Never launch `target/debug/botserver` directly.
+3. Find the bot in Drive (`oc ls local/`), respecting the org/workspace layout; if it is missing, ask the user where to get it — never copy a local `work/` tree.
+4. Verify loading in logs (`[drive_monitor]`) and read `/api/product` on deployed/preview builds before asserting behavior.
+5. Use Chrome or Firefox over CDP (Python, no Playwright), at most 4 tabs/one per active issue; never close the browser; recycle finished tabs.
+6. Send **one** message per browser step, read the reply, then decide the next message. Never batch-send or pre-define all fields.
+7. Capture screenshots and copy console/network errors under `~/.cache/vibe/opencode/` (never repo root); never print tokens/passwords.
+8. Report per-case evidence: message sent, observed reply/dialog, suggestions/tools, screenshot path, PASS/FAIL. Close an issue only with that evidence.
 
-### Interactive Chat Testing — ONE STEP AT A TIME
-**CRITICAL: NEVER batch-send messages.** Send one message, read the bot's response, analyze it, then decide the next message based on what the bot asks for.
-
-```python
-# STEP 1 (single execution): send ONE message, print response
-await page.fill("#messageInput", "quero agendar um batizado")
-await page.keyboard.press("Enter")
-await asyncio.sleep(12)
-r = await page.evaluate("""() => {
-    const c = document.getElementById('messages');
-    if (!c) return 'NONE';
-    const bots = Array.from(c.children).filter(el => el.className.includes('bot'));
-    return bots.length ? bots[bots.length-1].textContent.trim().substring(0,600) : 'NONE';
-}""")
-print(r)
-```
-Then analyze the output, type the next field the bot asks for, repeat until the tool is called or flow completes.
-**NEVER:** ❌ pre-define all fields in a list/loop · ❌ send multiple fields without reading each response · ❌ assume what the bot will ask next — always read the actual response first.
-
-**Key commands:**
+Key commands:
 ```bash
-curl -s -o /dev/null -w '%{http_code}' http://localhost:8080/health   # health check
-# Vault credentials (always first) — see canonical block in Drive & Vault Operations
-# Check botserver logs for errors
+curl -s -o /dev/null -w '%{http_code}' "http://localhost:${PORT:-8080}/health"
 grep -E "ERROR|WARN|drive_monitor" botserver.log | tail -20
 ```
 
-### Vibe Testing — REUSE the Same Project (VM disk space)
-Each Vibe project raises its own Incus VM (`incus launch images:ubuntu/24.04`, see `botserver/crates/botvibe/src/vm_incus/`). Every new project spawns a fresh Ubuntu container that consumes host disk — repeated "New Project" runs during testing stack up VMs and can exhaust the disk (this machine hit **100% full**). **When testing Vibe, reuse an existing project instead of creating a new one.** Only create a new project when a clean, isolated VM is genuinely required, and clean up after: `incus delete --force <container>` (or reuse the VM). Before spawning more VMs check `df -h /` and `incus list`.
+### Vibe Testing — reuse the same project
+Each Vibe project raises its own Incus VM (`botserver/crates/botvibe/src/vm_incus/`). Reuse an existing project when testing; only create a new one when isolation is genuinely required, and clean up with `incus delete --force <container>`. Check `df -h /` and `incus list` before spawning VMs.
 
 ---
 
-## Cloud SaaS Product Architecture (CRM + Default Bot)
+## Cloud SaaS Product Architecture
 
-Products live in the `botproducts` crate, NOT in CRM. They share the `org_id`/`bot_id`/`branch_id` scope but are separate domains with no FK between them.
+Products live in `botproducts`, not CRM; they share the `org_id`/`bot_id`/`branch_id` scope as separate domains with no FK between them. `botproducts/src/get_bot_context.rs` resolves the scope (`branch_id = Uuid::nil()` for global SaaS admin mode, or the org branch after signup). Feature chain: `saas` (seeding + cloud API/subscriptions) enables `billing` (`botproducts`) and the CRM/domain crates (`botpeople`, `bottickets`, `botxrm`); the default-bot resolver is wired in `botserver/src/main_module/server/server_layers.rs` and per-crate `get_default_bot_fn` modules.
 
-**Products are scoped by `branch_id`.** `get_bot_context()` at `botproducts/src/lib.rs:33` resolves to `branch_id = Uuid::nil()` in global SaaS admin mode, or the org's real branch after signup.
-
-### Feature Gates & Dependency Chain
-| Feature | Enables | Effect |
-|---------|---------|--------|
-| `people` | CRM (contacts, tickets, leads) | `botcrm` crate |
-| `billing` | Product CRUD routes | `botproducts` crate |
-| `saas` | seeding + cloud API + subscriptions | includes `billing` + `botproducts` |
-
-Chain: `saas` → `billing` → `botproducts`
-
-### Product Seeding (idempotent)
-`botproducts::seed::seed_default_products(conn, branch_id)` triggered at:
-1. **Server init** (`init.rs:269`): once with `Uuid::nil()` (global catalog — visible to all orgs before signup)
-2. **Org signup** (`botcloud/api.rs:376`): with the new org's `branch_id` (dedicated product scope)
-
-Seeded products (all `stock_quantity: -1` / unlimited):
-
-| Category | SKUs | product_type |
-|----------|------|-------------|
-| Plans | `free`($0), `shared`($3.99), `private-cloud`(custom) | `plan` |
-| VMs | `vps-small`($9.99), `vps-medium`($19.99), `vps-large`($39.99) | `infrastructure` |
-| GPU | `gpu-basic`($39.99), `gpu-advanced`($99.99) | `infrastructure` |
-| Storage | `storage-50gb`($9.99), `storage-200gb`($29.99), `storage-1tb`($99.99) | `infrastructure` |
-| Comms | `number-local`($5.99), `number-tollfree`($9.99), `domain-com`($21.99/yr), `domain-org`($19.99/yr) | `communication` |
-| LLM Tokens | `llm-1m`($9.99), `llm-10m`($79.99) | `llm-tokens` |
-
-### `get_default_bot` Resolver
-Determines which bot's product scope to use. Default bot = SaaS backend (super admin logs in via port 3000, sees CRM/products/clients/billing; Store/Plans pages on port 4000 read the same scope).
-
-- **SaaS active** (`Some(|_c| (nil, "default"))`): queries use `branch_id = Uuid::nil()` — seeded products globally visible
-- **SaaS inactive** (`None`): **known bug** — handlers return `None` prematurely → empty grids
-
-All crates MUST use `Some(...)` when the corresponding feature is active:
-
-| Crate | Feature | get_default_bot | File/line |
-|-------|---------|-----------------|-----------|
-| `botproducts` | `billing` | `Some(\|_c\| (nil, "default"))` | `server.rs:379` |
-| `bottickets` | `tickets` | `Some(\|_c\| (nil, "default"))` | `server.rs:387` |
-| `botpeople` | `people` | `Some(\|_c\| (nil, "default"))` | `server.rs:397` |
-| `botattendant` | `attendant` | `Some(\|_c\| (nil, "default"))` | `server.rs:409` |
-| `botworkspaces` | `workspaces` | `Some(\|_c\| (nil, "default"))` | `server.rs:371` |
-
-**⚠️ IMPORTANT:** Do not confuse with `get_default_bot` in `botcloud` (signup) — there the closure returns the first active bot (`query_first_bot`) for per-org scoping. In suite/admin we use `(nil, "default")` for the global default bot scope.
-
-**Bug history:** ProductsState had `get_default_bot: None` for weeks after module refactoring (jun/2026); other crates correctly used `Some(|_c| (nil, "default"))`. Fix: same pattern in `products_routes` at `server.rs:379-380`. Implementation: `botproducts/src/lib.rs:33-45`.
-
-### Product Routes
-- **REST API** (`/api/products/*`): CRUD for items, services, categories, price-lists, stock, stats, low-stock
-- **HTMX fragments** (`/api/ui/products/*`): grids/tables for items, services, pricelists, stats, search
-
-### Cloud Pages That Display Products
-| Page | Path | Shows |
-|------|------|-------|
-| Store | `botui/ui/cloud/store.html` | Full catalog (hardcoded + API overlay) |
-| Plans | `botui/ui/cloud/plans.html` | Plan grid from API |
-| Offers | `botui/ui/cloud/offers.html` | Bundles |
-| Dashboard | `botui/ui/cloud/dashboard.html` | Current plan + usage |
-| Signup | `botui/ui/login/signup.html` (port 5000) | Plan selector |
-
-### Important LLM Rules
-- **NEVER create a separate admin products HTML page** — products show through existing Store/Plans/Dashboard pages
-- **Products are NOT CRM entities** — same scope, separate tables, no FK relationship
-- **Seeding is idempotent** — checks `products::table.filter(branch_id)` before inserting
-- **Default bot with nil UUID** is a global fallback; in production SaaS, `query_first_bot` finds the real active bot
-
-### Cloud Domain Architecture
-| Domain | Port | Serves | Notes |
-|--------|------|--------|-------|
-| `pragmatismo.com.br` | Caddy → 4000 | Landing + Cloud store/Plans | Static landing + cloud UI via botui |
-| `cloud.generalbots.org` | Caddy → 4000 | Cloud dashboard, store, plans | Same botui cloud server, different proxy route |
-| `chat.generalbots.org` | Caddy → 8080 | Bot API, WebSocket | Proxied directly to botserver |
-| `login.generalbots.org` | Caddy → 5000 | Login, signup | Botui login server |
-
-**Store page** (`/store` or `/cloud/store`): served by botui on port 4000 (`botui/ui/cloud/store.html`); loads products via `GET /api/catalog/products` (public). If the API is offline, `calc.js` uses local estimates (fallback).
-
-> **Important:** Products are seeded by `branch_id`. Global catalog (SAAS) uses `branch_id = nil`. On signup a new branch is created and products seeded for it — each organization sees its own product set.
-
----
+- Seeding (`botproducts/src/seed.rs`, `seed_default_products`) is idempotent and runs at init only when the `sampledata` feature and `GB_ALLOW_SAMPLEDATA` are enabled. See the source for the current SKU catalog; do not duplicate it in docs.
+- Product REST is under `/api/products/*`, with HTMX fragments under `/api/ui/products/*`; Store/Plans/Offers/Dashboard pages live under `botui/ui/cloud/` and signup at `botui/ui/login/signup.html` (port 5000).
+- **Never create a separate admin products HTML page**; products appear through the existing Store/Plans/Dashboard pages. Products are not CRM entities; seeding remains idempotent per `branch_id`.
 
 ---
 
 ## Adding New Features Workflow
 
 ### Step 1: Plan
-**Understand:** What problem does this solve? Which module owns it? What data structures? Security implications?
-**Design checklist:** fits existing patterns? migrations? new API endpoints? affects existing features? error cases?
+Understand the problem, owning crate, data structures and security implications. Check existing patterns and callers before adding a keyword or endpoint.
 
-### Step 2: Implement (pattern)
-1. **Types** in `botlib/src/models/` (one module per domain) if shared across crates (`#[derive(Debug, Clone, Serialize, Deserialize)]`)
-2. **Migration** `botserver/migrations/{version}-{feature_name}/up.sql`, following the existing numbering (`6.8.9-browser-audit`) (`id UUID PRIMARY KEY DEFAULT gen_random_uuid()`, `created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()`)
-3. **Diesel model** in `botserver/crates/botcore/src/shared/models/core.rs` (`#[derive(Queryable, Insertable)] #[diesel(table_name = ...)]`)
-4. **Business logic** `pub async fn create_feature(state: &AppState, ...) -> Result<NewFeature, Error>`
-5. **API endpoint** in `botserver/src/main_module/routes/` (handler with `Extension<Arc<AppState>>` + `Json` payload, registered next to its siblings)
+### Step 2: Implement
+1. **Types** in `botlib/src/models/` (when shared across crates) or the owning crate.
+2. **Migration** under `botserver/migrations/<version>-<feature>/up.sql`, following the existing numbering. Run `diesel migration run` → `diesel print-schema` and update `botschema` in the same change.
+3. **Diesel model** in the owning crate; consume tables from `botschema` and never declare a local `table!`.
+4. **Business logic** in the owning crate returning `Result`; propagate errors and log locally where appropriate.
+5. **API endpoint** in the owning route module or `botserver/src/main_module/routes/`, registered next to its siblings with route/contract coverage.
 
-**Security checklist:** input validation (`sanitize_identifier`) · auth required? · authorization checks? · rate limiting? · errors sanitized (`log_and_sanitize`)? · no `unwrap()`/`expect()`?
+**Security checklist:** validate input (`sanitize_identifier`), require auth and RBAC where needed, apply rate limits, return sanitized errors (`log_and_sanitize`), and use no `unwrap()`/`expect()` in production paths.
 
 ### Step 3: Add BASIC Keyword (if applicable)
-`botserver/src/basic/keywords/new_feature.rs` — register via `engine.register_custom_syntax([...], true, move |context, inputs| ...)`. Bridge async → sync context with an `mpsc` channel + `std::thread::spawn` + `tokio::runtime::Builder::new_current_thread().enable_all()` + `rt.block_on(...)`, then `match result { Ok(f) => Ok(Dynamic::from(f.name)), Err(e) => Err(...) }`. Register with `if let Err(e) = ... { log::error!(...) }` — no `.expect()`.
+Register the keyword in the owning `botserver/crates/botbasic_*` crate or `botserver/src/basic/keywords/`, following the existing engine registration pattern. Bridge async work carefully and log errors instead of panicking.
 
 ### Step 4: Test
-```bash
-diesel migration run
-./restart.sh
-curl -X POST http://localhost:8080/api/features -H "Content-Type: application/json" -d '{"name": "test"}'
-# create test.bas in /opt/gbo/data/testbot.gbai/testbot.gbdialog/ with: NEW_FEATURE "test"
-tail -f botserver.log | grep -i "new_feature"
-```
-Integration test in `bottest/tests/new_feature_test.rs` (`#[tokio::test]`).
+Run focused tests from `workspace-test-matrix.toml` (`cargo test -p <crate>`), add integration coverage under `bottest/` or the owning crate, and add an offline regression in `scripts/botcheck` when appropriate. Do not create ad-hoc files in the repository root.
 
 ### Step 5: Expose the feature to the LLM (UI + API automation)
-Every new/changed feature must be reachable by the LLM through **one of the two unified surfaces** — there is NO other way for chat/WhatsApp to act:
+Every new/changed feature must be reachable through **one of the two unified surfaces** — there is no other way for chat/WhatsApp to act:
 
 | Surface | Mechanism | Where it is registered |
 |---------|-----------|------------------------|
-| **UI/web** (desktop app) | `__ui_plan__` plans actions over apps; frontend calls REST endpoints directly | `ui_automation_instructions()` (ui_plan.rs) reads the app registry `all_apps()` (src/apps/registry.rs) — add/update the `AppDefinition` there with `id`, `title`, `description` and list the apps it can drive |
-| **Chat/WhatsApp** (WS) | LLM uses BASIC keywords (`SEND MAIL`, `CREATE FILE`, …), `CALL "tool"` scripts, MCP tools via `.mcp.json`; raw REST is NOT reachable from chat | prompt files `PROMPT.md` / `PROMPT-{CHANNEL}.md` (load_system_prompt_for_channel in src/core/bot/ws/message.rs), `.mcp.json` in the bot's `.gbdialog/`, keyword registration |
+| **UI/web** (desktop app) | `__ui_plan__` plans actions over apps; frontend calls REST endpoints directly | `ui_automation_instructions()` (ui_plan) reads the app registry `all_apps()` (`botserver/src/apps/registry/`) — add/update the `AppDefinition` there with `id`, `title`, `description` and the apps it can drive |
+| **Chat/WhatsApp** (WS) | LLM uses BASIC keywords (`SEND MAIL`, `CREATE FILE`, …), `CALL "tool"` scripts, MCP tools via `.mcp.json`; raw REST is not reachable from chat | prompt files `PROMPT.md` / `PROMPT-{CHANNEL}.md` (`load_system_prompt_for_channel` in `botserver/src/core/bot/ws/prompt.rs:26`), `.mcp.json` in the bot's `.gbdialog/`, keyword registration |
 
 Requirements when adding/changing an endpoint or feature:
-1. **Register in the command catalog** so the LLM knows the call surface without a giant system prompt — add the endpoint to the compact catalog (api command catalog) with method, path, params, and the JSON it returns; never hardcode full schemas in prompts.
+1. **Register in the command catalog** so the LLM knows the call surface without a giant system prompt — add the endpoint to the compact catalog with method, path, params and returned JSON; never hardcode full schemas in prompts.
 2. **UI features** must appear in `ui_automation_instructions()` (web channel only) so `__ui_plan__` can orchestrate them.
-3. **Seed demo data** via `botsampledata` so the feature works end-to-end on a fresh drive (e.g. CSVs for cashflow imports, `billing_tax_rates` rows, sample product with `tax_rate`).
-4. **Structured, summarized responses**: machine-readable JSON over prose — the LLM turns the JSON into user-facing text/visuals (e.g. diagnosis must return summary + detail, NOT generated markdown files).
-5. If the feature is reachable only through an HTTP endpoint AND needs to be answerable in chat, register it in the **api command catalog** (declarative entry executed backend-side, results fed back to the LLM) — do not add a new BASIC keyword unless the operation is a chat-native primitive.
-6. **RBAC-aware exposure:** mark admin-only capabilities (`admin_only: true` on the command, or a row in `rbac_api_permissions` for endpoint prefixes). The catalog filters admin-only entries for non-admin users via `resolve_user_role` — the injected manifest shortens per role, and the executor enforces the same rule server-side. Never rely on prompt text alone for authorization.
+3. **Seed demo data** via `botsampledata` so the feature works on a fresh drive.
+4. **Structured, summarized responses:** prefer machine-readable JSON over prose so the LLM can render user-facing answers.
+5. If a feature is reachable only through an HTTP endpoint and needs to be answerable in chat, register it in the **API command catalog** — do not add a new BASIC keyword unless it is a chat-native primitive.
+6. **RBAC-aware exposure:** mark admin-only capabilities (`admin_only: true` on the command, or a row in `rbac_api_permissions` for endpoint prefixes). The catalog filters admin-only entries via `resolve_user_role`, and the executor enforces the same rule server-side. Never rely on prompt text alone for authorization.
 
 ### Step 6: Document
-Add to the matching chapter under `botbook/src/` if user-facing; module README if developer-facing; inline comments; update API docs. Follow `botbook/STYLE.md` (checked by `python3 scripts/botbook_style.py --check`) for paths, titles, nav depth and `Related` links.
+Add to the matching chapter under `botbook/src/` if user-facing; update the module README and API docs for developer-facing changes. Follow [botbook/AGENTS.md](botbook/AGENTS.md) and run the current guard:
 
-### Step 7: Commit & Deploy
 ```bash
-git add .
-git commit -m "feat: Add NEW_FEATURE keyword
-
-- Adds new_features table with migrations
-- Implements create_feature business logic
-- Adds NEW_FEATURE BASIC keyword
-- Includes API endpoint at POST /api/features
-- Tests: Unit tests + integration test"
-git push alm main
-git push origin main
+cargo run --locked --quiet --manifest-path scripts/botcheck/Cargo.toml --no-default-features --features tools --bin botbook-tools -- botbook_guards --check
 ```
+
+### Step 7: Commit
+Stage explicit paths, commit with a focused English message, and push to the agreed remote/branch (`dev2` is the deploy branch on `origin`; `.github/workflows/srv1-bot-deploy.yml` builds/tests/deploys it). Never use `git add -A` in a shared worktree.
 
 ---
 
 ## Testing Strategy
 
-- **Unit tests:** per-crate `tests/` or inline `#[cfg(test)]`; naming `test_` prefix; run `cargo test -p <crate>`
-- **Server unit tests** run with `cargo test -p botserver --bin botserver --lib` to cover the launcher and shared HTTP runtime. Use `cargo test -p botserver --lib route_contract` for the route tests.
-- **Integration tests:** `bottest/` crate — full workflows across crates; run `cargo test -p bottest`
-- **Tenant isolation regression suite:** `bottest/tests/integration/tenant_isolation.rs` — MUST stay green; guards drive/CRM/product tenant scoping (#1387, #1388, #1389). Run `cargo test -p bottest --features integration tenant_isolation` before touching any tenant/bucket/org-scoped handler.
-- **Coverage goals:** critical paths 80%+ · ALL error paths tested · all security guards tested
+- **Unit tests:** per-crate `tests/` or inline `#[cfg(test)]`; run `cargo test -p <crate>`.
+- **Server unit tests:** `cargo test -p botserver --bin botserver --lib` for launcher/shared HTTP runtime; `cargo test -p botserver --lib route_contract` for route tests.
+- **Integration tests:** `bottest/` — workflows across crates; run `cargo test -p bottest`.
+- **Tenant isolation regression suite:** `bottest/tests/integration/tenant_isolation.rs` — MUST stay green; run `cargo test -p bottest --features integration tenant_isolation` before touching any tenant/bucket/org-scoped handler.
+- **Offline regression runner:** see `scripts/botcheck/README.md`; `cargo run --manifest-path scripts/botcheck/Cargo.toml --no-default-features --features runner --bin botcheck -- list --json`.
+- **Coverage goals:** critical paths 80%+ · ALL error paths tested · all security guards tested.
 
 ### WhatsApp Integration Testing
-1. Build with feature: `cargo check -p botserver --features whatsapp`
-2. Bot secrets in Vault: `secret/gbo/00000000-0000-0000-0000-000000000000/{bot_id}/whatsapp` (whatsapp-api-key, whatsapp-verify-token, whatsapp-phone-number-id, whatsapp-business-account-id)
-3. Use localtunnel (lt) as reverse proxy; check message storage:
-   `psql -h localhost -U postgres -d botserver -c "SELECT * FROM messages WHERE bot_id = '<bot_id>' ORDER BY created_at DESC LIMIT 5;"`
+1. Build with the feature: `cargo check -p botserver --features whatsapp`.
+2. Provider credentials live in Vault under the bot's path `secret/gbo/{org}/{branch}/{bot}` (`whatsapp-api-key`, `whatsapp-verify-token`, `whatsapp-phone-number-id`, `whatsapp-business-account-id`); use the Integrations app to write them.
+3. Expose a public HTTPS webhook URL for channel callbacks and verify stored messages through the product API/logs. Do not run the old localtunnel script or direct-SQL `messages` checks; schema authority is `botschema`.
 
 ---
 
 ## Debugging Rules
 
 ### CRITICAL ERROR HANDLING RULE
-**STOP EVERYTHING WHEN ERRORS APPEAR.** When ANY error appears in logs during startup or operation:
+**STOP EVERYTHING WHEN ERRORS APPEAR.** When any error appears in logs during startup or operation:
 1. **IMMEDIATELY STOP** — don't continue other tasks → 2. **IDENTIFY** the error + context → 3. **FIX** the root cause, not symptoms → 4. **VERIFY** resolution → 5. **ONLY THEN CONTINUE**. Never ignore or work around errors. **NEVER restart servers to "fix" errors — FIX THE ACTUAL PROBLEM.**
 
 ### Log Locations
 | Component | Log File | What's Logged |
 |-----------|----------|---------------|
-| **botserver** | `botserver.log` | API requests, errors, script execution, **client navigation events** |
-| **botui** | `botui.log` | UI rendering, WebSocket connections |
-| **drive_monitor** | botserver logs, `[drive_monitor]` prefix | File sync, compilation |
-| **client errors** | botserver logs, `CLIENT:` prefix | JavaScript errors, navigation events |
+| **local stack** | `${GB_LOCAL_PREFIX:-.local}/botserver.log` and `botui.log` (production: service logs per [INFRA.md](INFRA.md)) | API/worker output and script execution |
+| **drive_monitor** | server logs, `[drive_monitor]` prefix | File sync, config import, compilation |
+| **client errors** | server logs / browser console | JavaScript errors, navigation events |
 
 ### Bug Fixing Workflow
-1. **Reproduce & diagnose:** `grep -E " E | W " botserver.log | tail -20`; trace data flow backwards (UI → API → DB → cache), check logs at each layer.
-   - *Example "Suggestions not showing":* check frontend requests (`grep "GET /api/suggestions"`), cache keys (`valkey-cli --scan --pattern "suggestions:*"`), generation (`grep "ADD_SUGGESTION"`), key format (`grep "Adding suggestion to Redis key"`).
-2. **Find the code:** `grep -r "<keyword>" --include="*.rs"`; check `mod.rs` structure and related functions.
-3. **Fix minimal changes:** wrong variable? (e.g. `user_id` vs `bot_id`) missing validation? race condition? config issue?
-   ```rust
-   // ❌ BAD: rewrite whole function  ✅ GOOD: fix only the bug
-   - let key = format!("suggestions:{}:{}", user_session.user_id, session_id);
-   + let key = format!("suggestions:{}:{}", user_session.bot_id, session_id);
-   ```
-   Search for similar bugs: `grep -n "user_session.user_id" botserver/src/basic/keywords/add_suggestion.rs`
-4. **Test locally:** `cargo check -p botserver` → `./restart.sh` → trigger bug scenario in browser → check logs.
-5. **Commit & deploy:**
-   ```bash
-   cd botserver && git add <file> && git commit -m "Fix: ..." 
-   git push alm main && git push origin main
-   cd .. && git add botserver && git commit -m "Update botserver: <desc>" && git push alm main && git push origin main
-   ```
-   ALM push triggers CI/CD; wait ~10 min for build + deploy; service auto-restarts; test in production after deployment.
-6. **Document:** add to AGENTS-PROD.md if production-relevant (symptom, diagnosis, fix, prevention); update code comments.
-   ```rust
-   // Redis key format: suggestions:bot_id:session_id — must use bot_id (not user_id)
-   ```
+1. **Reproduce & diagnose:** read the error and trace the data flow backwards (UI → API → DB/cache → role owner); check logs at each layer and the owning crate.
+2. **Find the code:** search the owning crate and route registrations; check `mod.rs` structure and related tests.
+3. **Fix minimal changes:** correct the wrong variable/validation/race/config and search for identical patterns elsewhere.
+4. **Test locally:** run scoped `cargo check`/`cargo test`, then start/restart through the supported lifecycle (`./restart.sh --user` or system-wide `./restart.sh`) and verify the scenario in the browser with evidence.
+5. **Commit & deploy:** stage explicit paths, commit in area-sized changes, and push to `dev2`; GitHub CI builds/tests/deploys through `srv1-bot-deploy.yml` (see [INFRA.md](INFRA.md)). Never copy binaries or restart production by hand.
+6. **Document:** update `botbook/` for user-facing behavior, `INFRA.md` for operational changes, and code comments for invariants.
 
 ---
 
@@ -1169,10 +917,10 @@ Use HTMX to minimize JavaScript; server returns HTML fragments, not JSON; use `h
 ```
 
 ### Binary Size Optimization
-Release profile: `opt-level = "z"`, `lto = true`, `codegen-units = 1`, `strip = true`, `panic = "abort"`. Weekly: `cargo tree --duplicates`, `cargo machete` (remove unused deps), `cargo audit`. Use `default-features = false` and opt-in features.
+Release profile in `Cargo.toml`: `opt-level = "z"`, `lto = true`, `codegen-units = 1`, `strip = true`, `panic = "unwind"` (required by `chromiumoxide`). Weekly: `cargo tree --duplicates`, `cargo machete` (remove unused deps), `cargo audit`. Use `default-features = false` and opt-in features.
 
 ### Linting & Code Quality
-Clippy: MUST pass `cargo clippy --workspace` with **0 warnings**. No `#[allow(clippy::...)]` — FIX the code.
+Clippy lint baseline is enforced by `ci.yml` (`cargo clippy --workspace --exclude botapp --message-format=json` + `check-clippy-baseline` against `botserver/clippy-baseline.toml`). Fix warnings; never add `#[allow(clippy::...)]` or suppress diagnostics.
 
 ### Technical Debt Watch
 Error-handling debt (`unwrap`/`expect` in production), performance debt (excessive `clone()`/`to_string()`), file size debt (>450 lines).
@@ -1182,517 +930,143 @@ Error-handling debt (`unwrap`/`expect` in production), performance debt (excessi
 ## Continuation Prompt (new sessions)
 
 ```
-Continue on gb/ workspace. Follow AGENTS.md strictly:
-1. Launch background checks: nohup cargo check -p <crate> > ~/.cache/vibe/tmp/<crate>_check.log 2>&1 &
-2. While compiling: read files, analyze code, plan fixes
-3. Poll results when convenient: tail ~/.cache/vibe/tmp/<crate>_check.log
-4. Fix ALL warnings and errors - NO #[allow()] attributes
-5. Delete unused code, don't suppress warnings
-6. Remove unused parameters, don't prefix with _
-7. Replace ALL unwrap()/expect() with proper error handling
-8. Re-launch checks in background after fixes
-9. Loop until 0 warnings, 0 errors
-10. Refactor files >450 lines
+Continue in this workspace following AGENTS.md:
+1. Read the issue and the owning crate before editing; keep changes minimal.
+2. Run one full runtime build at a time in the background with logs under ~/.cache/vibe/opencode/;
+   use scoped cargo check/test or scripts/verify-rust-syntax.sh for quick checks.
+3. Fix warnings and errors in source; never add #[allow()] or dead-code suppressions.
+4. Validate with focused tests and browser UAT evidence where UI-visible.
+5. Stage explicit paths, commit by area, and push to the agreed remote/branch (dev2 deploys via GitHub CI).
 ```
 
-**Memory & Main Directives:** LOOP AND COMPACT UNTIL 0 WARNINGS — MAXIMUM PRECISION. 0 warnings · 0 errors · trust project diagnostics · respect all rules · no `#[allow()]` · real code fixes only.
-**Remember:** OFFLINE FIRST · BATCH BY FILE · WRITE ONCE · VERIFY LAST · NEVER BLOCK (nohup &) · ALWAYS PARALLEL · DELETE DEAD CODE · GIT WORKFLOW: ALWAYS push to ALL repositories (github, pragmatismo).
+**Remember:** offline first · batch by file · write once · verify last · never block on a build · delete dead code · never commit secrets · update `botbook/` when behavior changes.
 
 ---
 
-## Deploy in Prod Workflow
+## Deployment and Production Safety
 
-### CI/CD Pipeline (Primary Method)
-1. **Push to ALM** (triggers CI/CD):
-   ```bash
-   cd botserver
-   git push alm main
-   git push origin main
-   cd ..
-   git add botserver
-   git commit -m "Update botserver: <description>"
-   git push alm main
-   git push origin main
-   ```
-2. **Wait for CI programmatically** (ALM at port **4747**, NOT 3000; runner in container alm-ci):
-   ```bash
-   ALM_URL="http://<ALM_HOST>:4747"
-   REPO="GeneralBots/BotServer"
-   MAX_WAIT=600; ELAPSED=0
-   while [ $ELAPSED -lt $MAX_WAIT ]; do
-     STATUS=$(curl -sf "$ALM_URL/api/v1/repos/$REPO/actions/runs?per_page=1" | python3 -c "import sys,json; runs=json.load(sys.stdin); print(runs[0]['status'] if runs else 'unknown')")
-     if [ "$STATUS" = "completed" ] || [ "$STATUS" = "failure" ] || [ "$STATUS" = "cancelled" ]; then
-       echo "CI finished with status: $STATUS"; break
-     fi
-     echo "CI status: $STATUS (waiting ${ELAPSED}s...)"; sleep 15; ELAPSED=$((ELAPSED + 15))
-   done
-   # Alt 1: ssh <PROD_HOST> "sudo incus exec alm-ci -- tail -20 /opt/gbo/logs/forgejo-runner.log"
-   # Alt 2: ssh <PROD_HOST> "sudo incus exec system -- stat -c '%y' /opt/gbo/bin/botserver"  (after sleep 240)
-   ```
-3. **Restart in prod** after binary updates:
-   ```bash
-   ssh -o StrictHostKeyChecking=no -o ConnectTimeout=10 <PROD_HOST> "sudo incus exec system -- pkill -f botserver || true"
-   sleep 2
-   ssh -o StrictHostKeyChecking=no -o ConnectTimeout=10 <PROD_HOST> "sudo incus exec system -- bash -c 'cd /opt/gbo/bin && RUST_LOG=info nohup ./botserver --noconsole > /opt/gbo/logs/stdout.log 2>&1 &'"
-   ```
- 4. **Verify deployment:** wait ~2 min for bootstrap → `curl -s -o /dev/null -w '%{http_code}' http://localhost:8080/health` (via `sudo incus exec system`) → `tail -30 /opt/gbo/logs/stdout.log`.
-
-### Manual Deploy (CI offline — see `~/.prod` for credentials)
-
-When the alm-ci runner is offline, deploy manually (documented in `~/.prod` — read it from home, never commit it):
-
-```bash
-PASS=$(grep "^SRV1_PASS=" ~/.prod | cut -d= -f2-)
-# 1. Transfer binary via gzip pipe (fast, no scp of 228MB raw)
-gzip -c target/debug/botserver | sshpass -p "$PASS" ssh root@<SRV1_HOST> 'gunzip > /opt/gbo/bin/botserver.new'
-# 2. STOP the service BEFORE replacing the binary ("text file busy" otherwise)
-sshpass -p "$PASS" ssh root@<SRV1_HOST> "sudo incus exec bot -- systemctl stop botserver && \
-  sudo incus file push /opt/gbo/bin/botserver.new bot/opt/gbo/bin/botserver && \
-  sudo incus exec bot -- bash -c 'chmod +x /opt/gbo/bin/botserver && systemctl start botserver'"
-# 3. Verify: sudo incus exec bot -- curl -s http://localhost:5858/health
-```
-
-**Gotchas learned (2026-08 session):**
-- **Stop before push** — `incus file push` over a running binary fails with `text file busy`.
-- **Vault sealed blocks bootstrap** — botserver retries forever ("Database pool creation failed … connection refused"); the old binary keeps working because credentials are cached in memory. Unseal: pull keys from the vault container `init.json`, run 3× `vault operator unseal <key>` with `VAULT_SKIP_VERIFY=true` (progress must reach 3/3; do it in one SSH session to keep the nonce, and DON'T chain the unseal with a failing SQL statement — a transaction rollback discards the group insert).
-- **BotUI static files** — prod serves from `/opt/gbo/bin/ui/` (botui WorkingDirectory); push files there, NO botui restart needed (ServeDir reads per request).
-- **JWT secret stability** — `saas_jwt_secret` is persisted into `conf/system/directory_config.json` (`resolve_saas_jwt_secret`); once set, cloud tokens survive botserver restarts. If the file lacks it, the old code generated a random UUID per boot → all tokens invalid after every restart.
-- **Cloud login MUST verify passwords** — `handle_login` issues a token ONLY after Zitadel v2 sessions check (or the dev `admin-credentials.json` fallback with matching password). Never fall back to an unverified `crm_contacts` row. JWT `sub` = the Zitadel user id (resolve via `GET /v2/sessions/{sessionId}` → `session.factors.user.id` — NOT `userId`).
-- **Chat admin sessions** — `/api/auth` accepts the cloud JWT (HMAC verified with the SaaS secret); the chat page captures `?token=` from the login redirect into `localStorage` (`chat-init.js`) and sends it. RBAC: `resolve_user_role` checks `rbac_user_groups` → group name containing "admin"; the user must exist in `users` (FK) with id = `UUIDv5("zitadel:{zitadel_user_id}")`.
-- **Admin-only suggestions/tools** — gate in `start.bas` with `IF role = "admin" THEN … USE TOOL … / ADD SUGGESTION … END IF` (the `ROLE`/`role` scope variable comes from `resolve_user_role`); `tool_exec` only runs tools associated with the session.
-- **prod DB cleanup** — Drive-discovered orgs get `cloud_workspaces` rows auto-created by `drive_monitors` (migration 6.5.31 adds a unique index on `branch_id`); older prod had a NON-unique index → `ON CONFLICT (branch_id)` fails → `ensure_cloud_workspace` falls back to select-then-upsert.
-- **Always run the botserver via systemctl** inside the container (`sudo incus exec bot -- systemctl restart botserver`); health at `http://localhost:5858/health`.
-
-### Production Container Architecture
-| Container | Service | Port | Notes |
-|-----------|---------|------|-------|
-| bot / system | BotServer + Valkey | 5858/8080 | Main API + cache |
-| vault | Vault | 8200 | Secrets (isolated) |
-| tables | PostgreSQL | 5432 | Database |
-| cache | Valkey | 6379 | Cache |
-| drive | OtterIO | 9000/9100 | Object storage |
-| directory | Zitadel | 9000 | Identity provider |
-| meet | LiveKit | 7880 | Video conferencing |
-| vectordb | Qdrant | 6333 | Vector database |
-| llm | llama.cpp | 8081 | Local LLM |
-| email | Stalwart | 25/587 | Mail server |
-| alm | Forgejo | 4747 | Git server (NOT 3000!) |
-| alm-ci | Forgejo Runner | - | CI runner |
-| proxy | Caddy | 80/443 | Reverse proxy |
-| dns | CoreDNS | 53 | DNS resolution |
-
-**Important:** ALM (Forgejo) listens on port **4747**, not 3000. Runner token stored in `action_runner_token` table in `PROD-ALM` database.
-
-### CI Runner Troubleshooting
-| Symptom | Cause | Fix |
-|---------|-------|-----|
-| Runner not connecting | Wrong ALM port (3000 vs 4747) | Use port 4747 in runner registration |
-| `registration file not found` | `.runner` missing/wrong format | Re-register: `forgejo-runner register --instance http://<ALM_HOST>:4747 --token <TOKEN> --name gbo --labels ubuntu-latest:docker://node:20-bookworm --no-interactive` |
-| `unsupported protocol scheme` | `.runner` wrong JSON format | Delete `.runner` and re-register |
-| `connection refused` to ALM | iptables blocking or ALM down | `sudo incus exec alm -- ss -tlnp \| grep 4747` |
-| CI not picking up jobs | Runner not registered or labels mismatch | Check runner labels match workflow `runs-on` field |
-
-### CI/CD (Forgejo Runner) details
-- Config `/opt/gbo/bin/config.yaml` · init `/etc/systemd/system/alm-ci-runner.service` (runs as `gbuser`, NOT root)
-- Logs `/opt/gbo/logs/out.log`, `/opt/gbo/logs/err.log` · auto-start via systemd
-- Runner user `gbuser` (uid 1000) — all `/opt/gbo/` owned by `gbuser:gbuser`
-- sccache at `/usr/local/bin/sccache` (`RUSTC_WRAPPER=sccache` in workflow) · workspace `/opt/gbo/data/` (NOT `/opt/gbo/ci/`)
-- Cargo cache `/home/gbuser/.cargo/` · rustup `/home/gbuser/.rustup/` · SSH keys `/home/gbuser/.ssh/id_ed25519`
-- Deploy: CI builds binary → tar+gzip via SSH → `/opt/gbo/bin/botserver` on bot container
+- **CI/CD authority:** GitHub Actions `.github/workflows/ci.yml` runs quality/security/test gates; `.github/workflows/server.yml` builds and smoke-tests the 13-binary server bundle (`scripts/server-binaries.txt`); `.github/workflows/srv1-bot-deploy.yml` runs on `dev2` and deploys the tested bundle to the `srv1` bot container through SSH + `incus exec bot` + `scripts/install-server-bundle.sh` (with backup, rollback and health checks). `.github/workflows/release.yml` builds tagged desktop/server releases.
+- **ALM/Forgejo:** `.forgejo/workflows/` runs the supply-chain/security mirrors on the `gbo` host executor; `.forgejo/workflows/README.md` is the source of truth. Do not rely on old `alm-ci` container or manual deploy instructions.
+- **Server roles:** `bot` runs `botgateway` (API/HTTP on port 5858 via the `botserver.service` drop-in) and `botrealtime` (suite/cloud/login on 5859 via `botui.service`), with the gateway supervising the eight workers (`botoffice`, `botagents`, `botinference`, `botvibe-control`, `botvibe-host`, `botmail`, `botscheduler`, `botintegrationworker`). `GB_SERVER_ROLE=all` selects the compatibility `botserver` + `botui` pair. See `botbook/src/11-hardware-scaling/multi-machine.md` and [INFRA.md](INFRA.md).
+- **Infrastructure:** Incus containers follow `{tenant}-{component}`; component ids, pins and ports live in `botserver/3rdparty.toml` and `botserver/crates/botcorepkg/src/installer_regs/`; `conf/topology.json` is the generated contract for Caddy, DNS and service ports. The default install set is `vault` (OpenBao), `tables` (PostgreSQL 18), `cache` (Valkey), `vector_db` (Qdrant), `drive` (OtterIO), `directory` (Zitadel 4.20 on 8300), `llm`, `dns`, `email` (Stalwart 0.15; 25/465/993/8025), `proxy`, `meet`; desktop editions install the reduced set (`tables`, `cache`, `drive`, `directory`, `llm`, `vector_db`).
+- **Safety rules:** never modify iptables or production services/configs without explicit user approval; never commit credentials, private operator hostnames/IPs or unseal keys; keep secret files and backups in `~/.cache/vibe/tmp/`; use Incus only (never `lxc`/`lxd`); `config.csv` is retired; operate through the documented lifecycle and CI. Full operational runbook: [INFRA.md](INFRA.md).
 
 ---
 
-## Production Operations Guide
+## Desktop-Local Edition
 
-### CRITICAL SAFETY RULES
-1. **NEVER modify iptables rules without explicit confirmation** — always confirm exact rules, source IPs, ports, destinations before applying
-2. **NEVER touch the PROD project without asking first** — no changes to production services/configs/containers without user approval
-3. **ALWAYS backup files to `~/.cache/vibe/tmp/` before editing** — `cp /path/to/file ~/.cache/vibe/tmp/$(basename /path/to/file).bak-$(date +%Y%m%d%H%M%S)`
-
-### Infrastructure Overview
-Ubuntu LTS host · **Incus** containers (never LXC/LXD directly) · Base `/opt/gbo/` · Data `/opt/gbo/data` · Bin `/opt/gbo/bin` · Conf `/opt/gbo/conf` · Logs `/opt/gbo/logs`
-
-### Container Management
-```bash
-sudo incus list                                    # list all
-sudo incus start|stop|restart <container>
-sudo incus exec <container> -- bash                # exec into
-sudo incus log <container> [--show-log]            # view logs
-sudo incus file pull <container>/path /local/dest  # file ops
-sudo incus file push /local/src <container>/path
-sudo incus snapshot create <container> pre-change-$(date +%Y%m%d%H%M%S)   # snapshot before changes
-```
-
-### Service Management (inside container)
-```bash
-sudo incus exec <container> -- pgrep -a <process-name>          # check running
-sudo incus exec <container> -- systemctl restart <service>      # restart
-sudo incus exec <container> -- journalctl -u <service> -f       # follow logs
-sudo incus exec <container> -- ss -tlnp                         # listening ports
-```
-
-### Quick Health Check
-```bash
-sudo incus list --format csv
-for c in dns proxy tables system email alm alm-ci drive; do
-  echo -n "$c: "
-  sudo incus exec $c -- pgrep -a $(case $c in
-    dns) echo "coredns";; proxy) echo "caddy";; tables) echo "postgres";;
-    system) echo "botserver";; email) echo "stalwart";;
-    alm) echo "forgejo";; alm-ci) echo "runner";; drive) echo "otterio";;
-    esac) >/dev/null && echo OK || echo FAIL
-done
-```
-
-### Network & NAT
-External ports DNAT'd to container IPs via iptables; rules in `/etc/iptables.rules`.
-**Critical pattern** — always use external interface to avoid loopback issues:
-```
--A PREROUTING -i <external-iface> -p tcp --dport <port> -j DNAT --to-destination <container-ip>:<port>
-```
-
-**Typical port map:** 53 DNS · 80/443 HTTP(S) via Caddy · 5432 PostgreSQL (restricted) · 993 IMAPS · 465 SMTPS · 587 SMTP Submission · 25 SMTP (often blocked) · 4747 Forgejo (behind proxy) · 9000 OtterIO API (internal) · 8200 Vault (isolated)
-
-**Network diagnostics:**
-```bash
-sudo iptables -t nat -L -n | grep DNAT            # NAT rules
-sudo incus exec <container> -- ping -c 3 8.8.8.8  # connectivity
-sudo incus exec <container> -- dig <domain>       # DNS resolution
-nc -zv <container-ip> <port>                      # port connectivity
-```
-
-### Key Service Operations
-| Service | Config | Key facts |
-|---------|--------|-----------|
-| **DNS (CoreDNS)** | `/opt/gbo/conf/Corefile` | Zones `/opt/gbo/data/<domain>.zone`; test `dig @<dns-container-ip> <domain>` |
-| **Database (PostgreSQL)** | `/opt/gbo/data` | Backup `pg_dump -U postgres -F c -f ~/.cache/vibe/tmp/backup.dump <dbname>`; Restore `pg_restore -U postgres -d <dbname> ~/.cache/vibe/tmp/backup.dump` |
-| **Email (Stalwart)** | `/opt/gbo/conf/config.toml` | DKIM: TXT records `selector._domainkey.<domain>` |
-| **Proxy (Caddy)** | `/opt/gbo/conf/config` | Backup before edit; `caddy validate --config`; `caddy reload --config` |
-| **Storage (OtterIO/Drive)** | `/opt/gbo/data` | Console behind proxy; internal API `http://127.0.0.1:9100` (dev stack); buckets `{botname}.gbai`; creds in Vault `secret/gbo/drive` |
-| **Bot System** | `/opt/gbo/bin/botserver` | BotServer + Valkey (port 6379) |
-
-**Email recovery from crash:**
-```bash
-sudo incus exec email -- /opt/gbo/bin/stalwart -c /opt/gbo/conf/config.toml --help   # config validation
-sudo incus exec email -- cat /opt/gbo/logs/stderr.log                                # error logs
-# restore from snapshot if config corrupted:
-sudo incus snapshot list email && sudo incus copy email/<snapshot> email-temp
-sudo incus start email-temp
-sudo incus file pull email-temp/opt/gbo/conf/config.toml ~/.cache/vibe/tmp/config.toml
-sudo incus file push ~/.cache/vibe/tmp/config.toml email/opt/gbo/conf/config.toml
-```
-
-**Drive credentials from Vault (prod variant):**
-```bash
-export VAULT_ADDR=https://localhost:8200
-export VAULT_CACERT=${WORKSPACE}/botserver-stack/conf/system/certificates/ca/ca.crt
-export VAULT_TOKEN=$(cat ~/.cache/vibe/tmp/vault-token-gb 2>/dev/null || grep VAULT_TOKEN ${WORKSPACE}/.env | cut -d= -f2)
-VAULT_BIN=${WORKSPACE}/botserver-stack/bin/vault/vault
-DRIVE_ACCESSKEY=$($VAULT_BIN kv get -field=accesskey secret/gbo/drive)
-DRIVE_SECRET=$($VAULT_BIN kv get -field=secret secret/gbo/drive)
-DRIVE_PORT=$($VAULT_BIN kv get -field=port secret/gbo/drive)
-```
-
-**oc usage (install to `~/.cache/vibe/tmp/`, never repo root):**
-```bash
-curl -sL https://github.com/soulteary/oc/releases/download/RELEASE.2026-11-25T20-30-01Z/oc-RELEASE.2026-11-25T20-30-01Z-linux-amd64.tar.gz -o ~/.cache/vibe/tmp/oc.tar.gz && tar -xzf ~/.cache/vibe/tmp/oc.tar.gz -C ~/.cache/vibe/tmp oc && chmod +x ~/.cache/vibe/tmp/oc
-~/.cache/vibe/tmp/oc alias set local http://127.0.0.1:${DRIVE_PORT} ${DRIVE_ACCESSKEY} ${DRIVE_SECRET} --api s3v4
-~/.cache/vibe/tmp/oc ls local/                                     # list bot buckets
-~/.cache/vibe/tmp/oc ls local/{botname}.gbai/{botname}.gbkb/docs/  # list KB files
-~/.cache/vibe/tmp/oc cp /path/to/file.xlsx local/{botname}.gbai/{botname}.gbkb/docs/   # upload KB
-~/.cache/vibe/tmp/oc mb local/testbot.gbai && ~/.cache/vibe/tmp/oc cp start.bas local/testbot.gbai/testbot.gbdialog/start.bas  # new bot
-```
-
-**Vault secret paths:** `secret/gbo/drive` (accesskey, secret, host, port) · `secret/gbo/tables` · `secret/gbo/cache` · `secret/gbo/directory` · `secret/gbo/llm` · `secret/gbo/vectordb` · `secret/gbo/alm` · `secret/gbo/email` · `secret/gbo/meet` · `secret/gbo/encryption`
-
-### Backup & Recovery
-```bash
-sudo incus snapshot list <container>                        # list snapshots
-sudo incus copy <container>/<snapshot> <container>-restored # restore
-sudo incus start <container>-restored
-sudo incus file pull <container>/<snapshot>/path/to/file .  # pull from snapshot w/o starting
-```
-Backup scripts: host config `/opt/gbo/bin/backup-local-host.sh` · remote S3 `/opt/gbo/bin/backup-remote.sh`
-
-### Troubleshooting
-```bash
-# Container won't start
-sudo incus list && sudo incus info <container>
-sudo incus log <container> --show-log
-sudo incus start <container> -v
-# Service not running
-sudo incus exec <container> -- pgrep -a <process>
-sudo incus exec <container> -- ss -tlnp | grep <port>
-sudo incus exec <container> -- tail -50 /opt/gbo/logs/stderr.log
-# Email delivery issues
-sudo incus exec email -- pgrep -a stalwart
-nc -zv <email-ip> 993; nc -zv <email-ip> 465; nc -zv <email-ip> 587
-dig TXT <selector>._domainkey.<domain>
-sudo incus exec email -- tail -100 /opt/gbo/logs/email.log
-```
-
-### Maintenance
-```bash
-# Update container
-sudo incus stop <container>
-sudo incus snapshot create <container> pre-update-$(date +%Y%m%d)
-sudo incus exec <container> -- apt update && apt upgrade -y
-sudo incus start <container>
-# Disk space
-df -h /
-sudo btrfs filesystem df /var/lib/incus
-sudo incus exec <container> -- find /opt/gbo/logs -name "*.log.*" -mtime +7 -delete
-```
-
-### Container Tricks & Optimizations
-```bash
-# Resource limits
-sudo incus config set <container> limits.cpu 2
-sudo incus config set <container> limits.memory 4GiB
-sudo incus config device set <container> root size 20GiB
-# Profiles
-sudo incus profile list
-sudo incus profile add <container> <profile>
-sudo incus copy <source> <target> --ephemeral
-# Network optimization
-sudo incus config device add <container> eth0 nic nictype=bridged parent=<bridge>
-sudo incus config set <container> raw.lxc "lxc.net.0.ipv4.address=<ip>"
-# Quick clone for testing
-sudo incus snapshot create <container> test-base
-sudo incus copy <container>/test-base <container>-test && sudo incus start <container>-test
-# ... test safely ... then stop + delete
-```
-
----
-
-## Desktop-Local Edition (Chat + Drive)
-
-A stripped-down desktop build of General Bots containing **only Chat and Drive**, distributed as a native installer for a government program. Branch: `release/desktop-chat-drive`, now merged to `main`.
+A full desktop build of General Bots (Tauri 2 + local stack) distributed as native installers. It is not a stripped-down Chat+Drive fork; that reduced profile is the `gbgov`/`gblite` edition below.
 
 ### Design Principles
 
-- **Feature flags, not forks** — all changes use `#[cfg(feature = "desktop-local")]` or runtime config; the default full build is unchanged.
-- **Offline-first** — no downloads at first boot; all third-party binaries ship inside the installer.
-- **No authentication** — single-user desktop mode via `no_security=true` in `.product.desktop-local`.
-
-### Desktop-Local Contribution Rules
-
-- Commit each completed milestone separately with an English message prefixed `desktop-local:`.
-- Do not remove desktop-local features or apps from `main`; condition them with feature flags or runtime configuration.
-- Register the license of every third-party binary in `LICENSES-desktop.md` before packaging it.
+- **Feature flags, not forks** — desktop behavior uses `#[cfg(feature = "desktop-local")]`, `.product.desktop-local` or runtime config; the default server build stays unchanged.
+- **Offline-first** — no downloads at first boot; third-party binaries and the offline installer cache ship with the installer. Authentication is required (`no_security=false`); the first-run wizard creates the administrator.
+- **Contribution rules:** commit completed milestones separately with a focused English commit; keep desktop-local features behind flags/config; register every bundled third-party license in `LICENSES-desktop.md` before packaging.
 
 ### Feature Bundle
 
-`botserver/Cargo.toml` defines `desktop-local`:
-```toml
-desktop-local = [
-    "chat", "drive", "security", "directory", "llm", "vectordb",
-    "settings", "no-security", "kb-extraction",
-    "botcore/desktop-local",
-]
-```
+`botserver/Cargo.toml` defines `desktop-local` as `all-apps`, `embed-ui`, `mail`, `botcore/default`, `botcore/desktop-local` and `botdrive/desktop-local`; `.product.desktop-local` owns the always/preview/hidden split.
 
 Build: `cargo build -p botserver --no-default-features --features desktop-local`
 
-### Architecture
-
-```
-┌──────────────────────────────────────────────────┐
-│  botapp (Tauri 2)                                │
-│  ┌─────────────┐   ┌──────────────────────────┐  │
-│  │  Sidecar     │──▶│  botserver (desktop-local)│  │
-│  │  start/stop  │   │  API :8080               │  │
-│  └─────────────┘   │  Services: tables, cache, │  │
-│        ▲            │  drive, llm, vector_db    │  │
-│        │            └──────────────────────────┘  │
-│  ┌─────────────┐                                  │
-│  │  WebView     │◀── suite/desktop.html           │
-│  │  (hidden     │    /api/product → no_security   │
-│  │   until API  │    Auth gate bypassed            │
-│  │   responds)  │                                  │
-│  └─────────────┘                                  │
-└──────────────────────────────────────────────────┘
-```
+Product file: `botserver/.product.desktop-local` (full desktop suite; `apps` lists essentials, preview/hidden lists mirror the app registry, `suite_default_app=chat`, `sidebar=true`, `search_enabled=true`, `no_security=false`, `shell_mode=true`, `edition=os`).
 
 ### Sidecar Lifecycle (`botapp/src/desktop/sidecar.rs`)
 
 | Event | Action |
 |-------|--------|
-| **App startup** | `Sidecar::start(resource_dir)` spawns `botserver.exe` with `BOTSERVER_STACK_PATH` and `BOTSERVER_INSTALLERS_PATH` env vars. Copies `.product.desktop-local` from Tauri resources to stack path. |
-| **API poll** | Background async task polls `http://localhost:8080/api/product` every 500ms (120s timeout). Window stays hidden (`visible: false`) until API responds. |
-| **API ready** | `window.show()` — WebView loads `suite/desktop.html`. |
-| **App exit** | `RunEvent::ExitRequested` → `sidecar.stop()` kills the child process. `Drop` impl as safety net. |
+| **App startup** | `Sidecar::start(resource_dir)` spawns the bundled `botserver` with `BOTSERVER_STACK_PATH` and `BOTSERVER_INSTALLERS_PATH`, and copies `.product.desktop-local` into the stack. |
+| **API poll** | Polls `http://localhost:8080/api/product`; the window stays hidden until the API answers. |
+| **API ready** | `window.show()` — the WebView loads `suite/desktop.html`. |
+| **App exit** | `RunEvent::ExitRequested` → `sidecar.stop()`; `Drop` is the safety net. |
 
-**Binary resolution:** `BOTSERVER_BIN` env var → or same directory as botapp executable.
-**Stack path:** `BOTSERVER_STACK_PATH` env var → or `%LOCALAPPDATA%/generalbots/stack` (Windows) / `~/.local/share/generalbots/stack` (Linux).
+**Binary resolution:** `BOTSERVER_BIN` env var, otherwise the same directory as the botapp executable.
+**Stack path:** `BOTSERVER_STACK_PATH` env var, or `%LOCALAPPDATA%/generalbots/stack` (Windows) / `~/.local/share/generalbots/stack` (Linux).
 
+### Offline Installation
 
-### Offline Installation (`package_manager/facade/part6.rs`, `part2.rs`)
-
-When `desktop-local` is active:
-- `download_and_install()` **refuses network downloads** — components must exist in the `botserver-installers/` cache directory (resolved via `BOTSERVER_INSTALLERS_PATH` or `./botserver-installers/`).
-- `data_download_list()` (LLM models) follows the same offline-only policy.
-- SHA256 checksums from `3rdparty.toml` are verified after resolving a cached file; mismatch aborts with a clear error.
-
-**Preparing offline installers:**
-```bash
-# Checksums live in botserver/3rdparty.toml (sha256 per component).
-# Put the archives in the cache directory the provisioner reads:
-#   ./botserver-installers/  (relative to the working directory)
-# or set BOTSERVER_INSTALLERS_PATH to point elsewhere.
-```
+The offline gate lives in `botserver/crates/botcore/src/package_manager/facade/install.rs` and `install_system_packages.rs`. When `desktop-local` is active, network downloads are refused: components must exist in the `botserver-installers/` cache (resolved via `BOTSERVER_INSTALLERS_PATH` or `./botserver-installers/`), and SHA-256 checksums from `botserver/3rdparty.toml` are verified before use. `data_download_list()` (LLM models) follows the same policy. Prepare installers by placing verified archives in that cache directory; never commit them or place them in the repository root.
 
 ### Product Configuration
 
-**File:** `botserver/.product.desktop-local` (loaded first when `desktop-local` feature is active, before `.product`).
-
-| Key | Value | Effect |
-|-----|-------|--------|
-| `apps` | `chat,drive` | Only Chat and Drive in the launcher |
-| `suite_default_app` | `chat` | Chat opens automatically on load |
-| `sidebar` | `false` | No multi-bot sidebar |
-| `no_security` | `true` | UI skips auth gate entirely |
-| `search_enabled` | `false` | No omnibox |
-| `menu_launcher_enabled` | `true` | Launcher for switching Chat ↔ Drive |
-
-**`suite_default_app`** is a general-purpose feature: any `.product` file can set it. The Suite UI (`desktop.html`) reads it from `/api/product` and resolves it against `APPS_REGISTRY`.
-
-**`no_security`** is parsed in `ProductConfig` (`product/part1.rs`) and exposed in the `/api/product` JSON response (`product/part2.rs`). When `true`, `desktop.html` sets `window.__BOT_IS_PUBLIC__ = true` and removes the `gb-auth-gate` CSS class before the auth check runs.
+`botserver/.product.desktop-local` is loaded first when the `desktop-local` feature is active. `suite_default_app` is a general feature read from `/api/product` and resolved against `APPS_REGISTRY`; `no_security` is parsed in `botserver/crates/botcore/src/product/load.rs` and exposed in `botserver/crates/botcore/src/product/get_product_name.rs`. Keep this file aligned with the registry and product guard; do not duplicate its lists in docs.
 
 ### Tauri Configuration
 
 | File | Purpose |
 |------|---------|
-| `botapp/tauri.conf.json` | Base config: `frontendDist: ../botui/ui`, `url: suite/desktop.html`, icons, `bundle.macOS.minimumSystemVersion: 11.0`. No `externalBin` (would fail in dev without binary). |
-| `botapp/tauri.desktop-local.conf.json` | Production override: NSIS/MSI/deb/rpm/AppImage/dmg/app targets, `externalBin: ["binaries/botserver"]`, resources mapping for `.product.desktop-local` and `installers/`. Merged via `--config` flag at build time. |
-| `botapp/tauri.macos.conf.json` | macOS override: narrows `bundle.targets` to `["dmg", "app"]`, adds `icons/icon.icns` and macOS 11+ metadata. Passed after the desktop-local override so macOS arrays win. |
+| `botapp/tauri.conf.json` | Base config: `frontendDist: ../botui/ui`, `devUrl: http://localhost:3000`, `beforeDevCommand` runs the Rust static server in `scripts/botcheck/static-server` (serving `../botui/ui` on loopback, no Node server), icons, macOS minimum version. No `externalBin`. |
+| `botapp/tauri.desktop-local.conf.json` | Production override: NSIS/MSI/deb/rpm/AppImage/dmg/app targets, `externalBin: ["binaries/botserver"]`, resources for `.product.desktop-local` and installers. Merged with `--config`. |
+| `botapp/tauri.macos.conf.json` | macOS override: `dmg`/`app` targets, `icons/icon.icns`, macOS 11+ metadata. |
+| `botapp/tauri.gblite.conf.json` / `tauri.mobile.conf.json` | gblite and mobile overrides. |
 
-**NSIS:** Portuguese BR + English, language selector, per-machine install.
-**WiX/MSI:** pt-BR + en-US.
-**deb:** depends on `libssl3 | libssl3t64`, `libwebkit2gtk-4.1-0`, `libpq5`
-and `libgtk-3-0 | libgtk-3-0t64`.
-**rpm:** depends on `openssl-libs`, `webkit2gtk4.1`, `libpq`.
-Both are built by CI (`--bundles deb,rpm,appimage`); `cargo tauri build` locally
-produces the same set under `botapp/target/release/bundle/`.
+**Bundle metadata:** NSIS is Portuguese BR + English with language selector; WiX/MSI pt-BR + en-US. `deb` depends on `libssl3 | libssl3t64`, `libwebkit2gtk-4.1-0`, `libpq5` and `libgtk-3-0 | libgtk-3-0t64`; `rpm` on `openssl-libs`, `webkit2gtk4.1`, `libpq`.
 
-**Updater:** neither config registers `tauri-plugin-updater` and there is no
-`plugins.updater` block. Upgrades are replace-file (AppImage: swap the
-executable; deb/rpm: package manager; tarball: re-run `install.sh`); user data
-stays in `~/.local/share/generalbots`. The rationale and the steps to wire the
-updater later are in `botapp/README.md#installing-and-upgrading`.
+**Updater:** no `tauri-plugin-updater` is registered. Upgrades replace files (AppImage executable, deb/rpm package manager, tarball reinstall); user data stays in `~/.local/share/generalbots`. See `botapp/README.md` and `desktop/macos/README.md` for current details.
 
 ### Build Pipeline (CI — `.github/workflows/release.yml`, version tags)
 
-The workflow is the build; the Linux job runs on `ubuntu-22.04` and does:
+The workflow builds the release assets; the Linux job runs on `ubuntu-22.04` and:
 
-1. `cargo build -p botserver --release --no-default-features --features desktop-local`
-2. `cargo build -p botui --release`
-3. `cargo build -p botapp --release --features desktop-local,custom-protocol`
-4. Fetch the vendored drive binaries (`drive-bin-v2` release) and the BotModels
-   pythonbox into `dist/installers/`
-5. `desktop/linux/package.sh <tag> target/release dist dist/installers` → tarball
-6. `scripts/build-self-extractor.py` → one executable `generalbots` with the
-   payload appended as `[payload.tar.zst][magic+offset+length+sha256]`
-7. `cargo tauri build --bundles deb,rpm,appimage` (from `botapp/`, `externalBin`
-   prepared as `binaries/botserver-<triple>`) → `.deb`, `.rpm`, `.AppImage`
-8. First-run smoke test: unpack, `./start.sh --provision` on a clean `$HOME`,
-   assert every component reaches `ready`, then start the sidecar and check
-   `/api/product`, `/suite/desktop.html` and a drive upload
+1. Builds `botserver` with `--release --no-default-features --features desktop-local`, `botui --release`, and `botapp --release --features desktop-local,custom-protocol`.
+2. Fetches the vendored drive binaries from the pinned `drive-bin-v4` release and the internal BotModels pythonbox into `dist/installers/`, verifying available checksums.
+3. Packages the Linux tarball with `desktop/linux/package.sh`.
+4. Builds the single executable `generalbots` with `cargo run --locked --quiet --manifest-path scripts/botcheck/Cargo.toml --no-default-features --features tools --bin botbook-tools -- build-self-extractor ...` (payload format `[payload.tar.zst][magic+offset+length+sha256]`).
+5. Builds `deb`, `rpm` and `AppImage` with `cargo tauri build --bundles deb,rpm,appimage` (best effort; a missing package warns without hiding the tarball/single-file/raw binaries).
+6. Runs a first-run smoke test: unpack, `./start.sh --provision` on a clean `$HOME`, assert components reach `ready`, start the sidecar and check `/api/product`, `/suite/desktop.html` and a drive upload.
 
-The Windows job mirrors steps 1–6 and adds `cargo tauri build --bundles msi,nsis`.
-Both packaging steps are `continue-on-error`: a bundler regression must not hide
-the tarball, the single file or the raw binaries from the release, so the
-release job warns about a missing package instead of failing.
+The Windows job mirrors these steps and adds `cargo tauri build --bundles msi,nsis`. The separate macOS job (`.github/workflows/desktop-macos.yml`) runs on `macos-14`, stages the Mach-O sidecar with `desktop/macos/stage-sidecar.sh`, builds `--config tauri.desktop-local.conf.json --config tauri.macos.conf.json --bundles dmg,app`, and publishes an unsigned arm64 `.dmg`/`.app` to a `-macos` pre-release; signing/notarization are follow-up work.
 
-The separate macOS job (`.github/workflows/desktop-macos.yml`) runs on
-`macos-14`, stages the Mach-O sidecar with `desktop/macos/stage-sidecar.sh`,
-and runs `cargo tauri build --config tauri.desktop-local.conf.json --config
-tauri.macos.conf.json --bundles dmg,app`. It publishes an unsigned arm64
-`.dmg`/`.app` to a `-macos` pre-release; signing and notarization are future
-work (`desktop/macos/README.md`).
-
-Published Linux assets: `generalbots-linux-x86_64.tar.gz` (stable alias),
-`generalbots-<tag>-linux-x86_64.tar.gz`, `generalbots` (self-extracting single
-file), `generalbots-linux-x86_64` (app), `botserver-linux-x86_64`, and
-`SHA256SUMS-linux`. The `.deb`, `.rpm` and `.AppImage` are best effort and
-have never shipped in a release; the Windows side publishes `generalbots.exe`,
-`.msi` and
-`-setup.exe` (NSIS) plus the raw exes.
-
-**Single-file run is the supported "grab and go" path:** download `generalbots`,
-`chmod +x`, run. It unpacks itself under `~/.local/share/generalbots` and opens
-the setup wizard; no tarball, no `install.sh`. It is still a glibc binary: it
-needs `libwebkit2gtk-4.1-0`, `libpq5` and OpenSSL 3 (`libssl3t64` on
-Debian 13/Ubuntu 24.04+, `libssl3` on older releases) on the host.
+Release assets include the Linux tarball (stable alias plus tag-named), the self-extracting `generalbots`, raw server binaries, `SHA256SUMS`, platform installers when the bundler succeeds, and the Windows `generalbots.exe`/`.msi`/NSIS setup. **Single-file `generalbots` is the supported grab-and-go path:** `chmod +x` and run; it unpacks under `~/.local/share/generalbots` and opens the setup wizard. Host prerequisites for that binary are `libwebkit2gtk-4.1-0`, `libpq5` and OpenSSL 3 (`libssl3t64` on Debian 13/Ubuntu 24.04+, `libssl3` on older releases).
 
 ### Testing the Desktop-Local Edition (Dev Mode)
 
-**Prerequisites:** PostgreSQL `libpq.dll` must be in PATH (`C:\pgsql\pgsql\bin` on this machine).
+**Prerequisites:** host build dependencies; on Windows PostgreSQL `libpq.dll` must be in `PATH` (`C:\pgsql\pgsql\bin`).
 
 ```bash
-# Terminal 1: Start botserver (the Tauri window waits for /api/product)
-export PATH="$PATH:/c/pgsql/pgsql/bin"
+# Terminal 1: start botserver (the Tauri window waits for /api/product)
 cargo run -p botserver --no-default-features --features desktop-local
 
-# Terminal 2: Start botapp — `beforeDevCommand` serves ../botui/ui on :3000
+# Terminal 2: start botapp — beforeDevCommand serves ../botui/ui on 127.0.0.1:3000
 cargo tauri dev --features desktop-local
 
-# Or test without Tauri — open in browser:
+# Or test without Tauri in a browser:
 # http://localhost:3000/suite/desktop.html
 ```
 
-`cargo tauri dev` replaces the old manual `python -m http.server 3000` step:
-Tauri runs `npx serve@14.2.7 ../botui/ui -l 3000 -L --no-port-switching`, so a busy
-port 3000 fails loudly instead of silently serving from 3001. The hand-written
-ACL files (`botapp/permissions/default.toml`, `botapp/capabilities/default.json`)
-stay the source of truth; `cargo tauri dev|build` regenerates `gen/schemas` and
-validates them.
+`cargo tauri dev` uses the Rust static server in `scripts/botcheck/static-server` (not Node/npx); a busy port 3000 fails loudly. Hand-written ACL files (`botapp/permissions/default.toml`, `botapp/capabilities/default.json`) stay the source of truth; `cargo tauri dev|build` regenerates `gen/schemas` and validates them.
 
-**Verify `/api/product`:**
+Verify `/api/product`:
 ```bash
-curl -s http://localhost:8080/api/product | python -m json.tool
-# Expected: apps=[chat,drive], no_security=true, suite_default_app=chat
+curl -s http://localhost:8080/api/product
+# product JSON: full desktop suite, suite_default_app=chat, no_security=false, edition=os
 ```
 
 ### gbgov Edition (branch `gbgov`, Windows desktop)
 
-The government edition builds on desktop-local with the `gblite` feature (botserver and botapp) and `.product.gblite`. Its shell is `botui/ui/suite/assistant/assistant.html` (ordered `"use strict"` IIFE modules in `assistant/modules/NN_*.js` on the shared `A` namespace, `--id-*` tokens, pt-BR + en strings, 450 lines per file). Build, live-check and rig instructions for Windows are in `.claude/CLAUDE.md`.
+The government edition builds on desktop-local with the `gblite` feature (botserver and botapp) and `.product.gblite`: Chat + Drive only, agent-vm compiled, authentication required (`no_security=false`). Its shell is `botui/ui/suite/assistant/assistant.html` (ordered `"use strict"` IIFE modules in `assistant/modules/NN_*.js` on the shared `A` namespace, `--id-*` tokens, pt-BR + en strings, <450 lines per file). Build, live-check and rig instructions for Windows are in `.claude/gbgov-common.md` (private operator files such as `GBGOV/` are read-only/out of repo).
 
-**Identity: one user, two paths.** HTTP requests resolve the signed-in owner through the auth middleware (`botsecurity-auth/src/auth_api/middleware.rs`). The chat WebSocket resolves its own identity in `botserver/src/core/bot/ws/handler.rs`:
-1. a token (cookie `gb-access-token`, then the query field `access_token`, also accepted as `token`) resolved by `anonymous_auth::resolve_token_user`;
-2. with no token that resolves, the `user_id` query value, which is the id `/api/auth` gave the page;
-3. with neither, a new guest (`guest_<id>@anonymous.local` in `users`).
-
-Each handshake logs which of the three it used (`WS handshake: identity=...`). The shell must open the socket only after `/api/auth` has answered (`A._authReady` in `assistant/modules/99_init.js` gates `A.connectWs`). A socket opened earlier carries empty ids. Before the fix, that plus a token sent under a field name the server did not read made every such start run as one fixed guest (`7a724f50-...`, the id derived from an empty string).
-
-When a turn runs as a guest, every per-user lookup does too: subscription accounts, enabled models and the agent workspace (a second `ag-u<guest>` container gets created). Symptom: "Connect your Claude Code / Codex account" while Settings shows the agent as connected. Check the handshake log line, then `user_sessions.user_id` and `message_history.user_id` against `user_llm_accounts.user_id`.
+**Identity: one user, two paths.** HTTP requests resolve the signed-in owner through the auth middleware (`botsecurity-auth/src/auth_api/middleware.rs`). The chat WebSocket resolves its own identity in `botserver/src/core/bot/ws/handler.rs`: (1) token from cookie `gb-access-token`, then query `access_token`/`token`, resolved by `anonymous_auth::resolve_token_user`; (2) `user_id` query value from `/api/auth`; (3) a new guest. Each handshake logs which path was used (`WS handshake: identity=...`). The shell must open the socket only after `/api/auth` answers (`A._authReady` in `assistant/modules/99_init.js` gates `A.connectWs`); a socket opened earlier carries empty ids. A guest turn creates guest-scoped lookups (subscription accounts, enabled models, agent workspace) — check the handshake log and `user_sessions`/`message_history` against `user_llm_accounts` before debugging "not connected" symptoms.
 
 **Subscription agents (`sub:<provider>[/<model>]`).**
 - Accounts live in `user_llm_accounts` (status `linked`, per-user `metadata.enabled_models`).
-- The CLI's real sign-in lives in the user's Incus container (`/home/claude/.claude/.credentials.json` for Claude Code; `~/.cache/vibe/tmp/gb-<agent>-login.status` is cleared on container restart).
-- Disconnecting Claude Code deletes `/home/claude/.claude` entirely.
-- A turn re-checks the VM (`relink_from_vm`, 5 s budget) before it refuses.
-- Incus calls have deadlines (`botagent/src/vm/incus_run.rs`). A stuck call is killed with its process tree.
-- Other containers in the WSL distro belong to other people: never exec into them.
+- The CLI sign-in lives in the user's Incus container (`/home/claude/.claude/.credentials.json` for Claude Code; `~/.cache/vibe/tmp/gb-<agent>-login.status` is cleared on restart).
+- Disconnecting Claude Code deletes `/home/claude/.claude`; a turn re-checks the VM (`relink_from_vm`, 5 s budget) before refusing.
+- Incus calls have deadlines (`botagent/src/vm/incus_run.rs`); other containers in the WSL distro belong to other people — never exec into them.
 
-**Database on the desktop.** PostgreSQL on 127.0.0.1:5432, user `gbuser`, trust auth, database `botserver`. Message text is encrypted (`content_encrypted`); use `role`, `llm_model`, `llm_engine`, `llm_provider` and `created_at` to reconstruct a turn. Refused turns log `Subscription turn refused: … code=…`; every turn logs stage lines (`turn stage: …`) and a stalled turn logs `turn stalled before the model call: stage=…`.
+**Database on the desktop.** PostgreSQL on `127.0.0.1:5432`, user `gbuser`, trust auth, database `botserver`. Message text is encrypted (`content_encrypted`); use `role`, `llm_model`, `llm_engine`, `llm_provider` and `created_at` to reconstruct a turn. Refused turns log `Subscription turn refused: … code=…`; every turn logs stage lines (`turn stage: …`) and stalled turns log `turn stalled before the model call: stage=…`.
 
-**Engines.** Four engine types with one vocabulary everywhere (`assistant/modules/00_engine_names.js`): Local / Modelos locais / Neste computador; Gratuito / Modelo gratuito; Chave própria / Chaves próprias / Servidor ou chave própria; Assinatura / Assinaturas / Agente por assinatura.
-- Free model: `FREE_MODEL` in `botsettings/src/model_config/mod.rs`, chosen by measured time to first token. `pipeline/llm/free_model_fallback.rs` replaces it automatically when the gateway says it no longer exists (guarded against loops). The wizard's `FREE_MODEL_ID` must match it.
-- Engine refusals travel as `error_code` + `error_params` on the error frame (`pipeline/llm/refusal.rs`, shell `03g_engine_errors.js`): `agent_not_linked`, `agent_switch_off`, `agent_model_unavailable`, `agent_workspace_failed`, `account_model_off`, `free_model_unavailable`, `agent_limit_reached` (shows the CLI's own message verbatim, never retried), `agent_unsafe_version`.
-- A selected `sub:` model implies the Agent switch for that turn (`chat_controls::subscription_implies_agent`); the shell shows the switch on and locked.
-- The local engine is started inside the turn when it is down (`pipeline/llm/local_recovery.rs`, step `local_engine_start`); engine starts are serialised (`runtime_ctl` `ENSURE_LOCK`). Turn time limits count time without progress (`pipeline/turn_progress.rs`), not total time.
-- In the assistant shell, `turn_hooks/computer_action.rs` (the "Rode/Run …" text shortcut) is skipped: those messages go to the model.
+**Engines.** Four engine types share one vocabulary (`assistant/modules/00_engine_names.js`): local, free, own-key and subscription. `FREE_MODEL` lives in `botsettings/src/model_config/mod.rs`; `pipeline/llm/free_model_fallback.rs` replaces it when the gateway retires it (guarded against loops) and the wizard's `FREE_MODEL_ID` must match it. Engine refusals travel as `error_code` + `error_params` (`pipeline/llm/refusal.rs`, shell `03g_engine_errors.js`): `agent_not_linked`, `agent_switch_off`, `agent_model_unavailable`, `agent_workspace_failed`, `account_model_off`, `free_model_unavailable`, `agent_limit_reached`, `agent_unsafe_version`. A selected `sub:` model implies the Agent switch (`chat_controls::subscription_implies_agent`). The local engine is started inside the turn when down (`pipeline/llm/local_recovery.rs`, step `local_engine_start`); engine starts are serialised (`runtime_ctl` `ENSURE_LOCK`) and turn time limits count time without progress (`pipeline/turn_progress.rs`). In the assistant shell, `turn_hooks/computer_action.rs` is skipped.
 
-**Permissions in the Virtual Machine (rule: nothing runs without a decision, and everything is shown).**
-- One gate: `pipeline/vm_consent/` (`ask(identity, VmAction) -> VmDecision`, `report(...)`). VM exec functions require the ticket only the gate issues (`agent_vm_hook/ticketed.rs`). Grants live in `app_permissions` as `vm:<agent>:<thread>` with a conversation scope; "Permitir tudo" is VM-only and never covers protected paths (agent credentials).
-- Card in the waiting answer (`08_consent.js`, `08b_consent_vm.js`, bar `08c_consent_vm_bar.js`, send-confirm `08d_consent_vm_wait.js`), steps in `12d_block_vm.js`. Only the owner may resolve a card (`botconsent/src/enforce/resolve.rs`); a card lives as long as its turn; a new message while a card waits replaces the turn (`runs/bus/admit.rs`). Texts for the model go through `native_tools::tell_model` / `ModelOnly`, never the visible answer.
-- CLI bridges over a two-way session in the container (`botagent/src/duplex`, `vm::exec_in_vm_duplex`; sessions are tagged and reaped on close): Codex = `codex app-server` with `approvalPolicy:"untrusted"` (`botagent/src/codex/{bridge,turn_loop,app_server}.rs`, `src/llm/subscription/codex_bridge.rs`, pinned `@openai/codex@0.171.0` + bubblewrap, web search disabled); Claude Code = stream-json with `--permission-prompt-tool stdio`, restricted tools + settings so every tool asks (`botagent/src/claude/bridge/`, `src/llm/subscription/claude_bridge.rs`, pinned 2.1.330). Both run a self-check that the CLI really asks; otherwise turns refuse with `agent_unsafe_version`. Antigravity has no bridge yet.
-- WSL stops the distro ~15 s after the last client, wiping tmpfs paths like `/tmp` and `/run` in every container. Keep persistent state under `~/.cache/vibe/` instead of tmpfs.
+**Permissions in the Virtual Machine (nothing runs without a decision, and everything is shown).**
+- One gate: `pipeline/vm_consent/` (`ask(identity, VmAction) -> VmDecision`, `report(...)`). VM exec functions require the ticket only the gate issues (`agent_vm_hook/ticketed.rs`). Grants live in `app_permissions` as `vm:<agent>:<thread>` with conversation scope; "Permitir tudo" is VM-only and never covers protected paths.
+- Consent cards live in the waiting answer (`08_consent.js`, `08b_consent_vm.js`, `08c_consent_vm_bar.js`, `08d_consent_vm_wait.js`; steps in `12d_block_vm.js`). Only the owner resolves a card (`botconsent/src/enforce/resolve.rs`); a card lives as long as its turn and a new message replaces the waiting turn (`runs/bus/admit.rs`). Texts for the model go through `native_tools::tell_model` / `ModelOnly`, never the visible answer.
+- CLI bridges run over a two-way session in the container (`botagent/src/duplex`, `vm::exec_in_vm_duplex`; tagged sessions reaped on close): Codex = `codex app-server` with `approvalPolicy:"untrusted"` (`botagent/src/codex/{bridge,turn_loop,app_server}.rs`, `src/llm/subscription/codex_bridge.rs`, pinned `@openai/codex@0.171.0` + bubblewrap, web search disabled); Claude Code = stream-json with `--permission-prompt-tool stdio`, restricted tools + settings so every tool asks (`botagent/src/claude/bridge/`, `src/llm/subscription/claude_bridge.rs`, pinned 2.1.330). Both self-check that the CLI asks; otherwise turns refuse with `agent_unsafe_version`. Antigravity has no bridge yet.
+- WSL stops the distro ~15 s after the last client, wiping tmpfs paths such as `/tmp` and `/run`; keep persistent state under `~/.cache/vibe/`.
 - Rig: `GB_RIG_FAKE_VM=1` (rig server only) fakes VM execution behind the ticket check.
 
-**Accounts and passwords (desktop).** The wizard's administrator record (`admin-credentials.json` in the stack) is checked first and the directory admin is synced to it; the desktop edition writes no plain-text `~/.gb-setup-credentials`. `POST /api/auth/password` changes it (Settings › Conta). "Esqueci minha senha" works only inside the desktop app: a 127.0.0.1-only listener with a secret file in `<stack>\conf\directory\local-recovery.json` and the Tauri command `local_password_reset`. Never log any part of a token or a query string.
+**Accounts and passwords (desktop).** The wizard's administrator record (`admin-credentials.json` in the stack) is checked first and the directory admin is synced to it; the desktop edition writes no plain-text `~/.gb-setup-credentials`. `POST /api/auth/password` changes it (Settings › Conta). "Esqueci minha senha" works only inside the desktop app: a 127.0.0.1-only listener with a secret file in `<stack>\conf\directory\local-recovery.json` and Tauri command `local_password_reset`. Never log any part of a token or query string.
 
-**First-run wizard (`botui/ui/wizard/`, embedded in `generalbots.exe`).** Follows the app's identity and Settings › Modelo pattern; always provisions the free engine; logo is the shared lockup (`identity/brand-mark.svg` + "LITE" tag, `identity/lockup.css`; never name a file with "-log": `botui/.gitignore` ignores `*-log*`). Preview it only hidden and isolated: `GB_TEST_RIG=1`, an empty `BOTSERVER_STACK_PATH`, its own `WEBVIEW2_USER_DATA_FOLDER`; never press install.
+**First-run wizard (`botui/ui/wizard/`, embedded in `generalbots.exe`).** Follows the app identity and Settings › Modelo pattern; always provisions the free engine; logo is the shared lockup (`identity/brand-mark.svg` + "LITE" tag, `identity/lockup.css`; never name a file with "-log" because `botui/.gitignore` ignores `*-log*`). Preview only hidden and isolated: `GB_TEST_RIG=1`, empty `BOTSERVER_STACK_PATH`, its own `WEBVIEW2_USER_DATA_FOLDER`; never press install.
 
-**Releases are committed.** Every release that reaches the owner's install (a full swap or a hot swap of `botserver.exe`, `generalbots.exe`, `ui/` or `agent/incus.exe`) is built from committed code: commit the changes by area first (exact `git add -- <paths>`, never `git add -A`; messages describe the change only, no co-author lines; reset `botapp/gen/schemas` if a build rewrote it), push to `origin gbgov`, and only then stage and swap. Installed binaries must match a pushed commit, so the build, the rollback copies (`*.prev`, `undo.ps1`) and the board (`GBGOV/MVP.md` section 0, which names the installed commit) always point to a known version. A fix found while checking a release live is committed and pushed before it is swapped in, even when only one file changed.
+**Releases are committed.** Every release that reaches the owner's install (full or hot swap of `botserver.exe`, `generalbots.exe`, `ui/` or `agent/incus.exe`) is built from committed code: commit changes by area first (exact `git add -- <paths>`, never `git add -A`; messages describe the change only, no co-author lines; reset `botapp/gen/schemas` if a build rewrote it), push to `origin` (branch `gbgov`), and only then stage and swap. Installed binaries must match a pushed commit; build metadata, rollback copies (`*.prev`, `undo.ps1`) and the operator board (private `GBGOV/MVP.md`, out of repo) must point to that commit. A fix found live is committed and pushed before swapping, even for one file.
