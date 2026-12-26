@@ -35,7 +35,7 @@ entry points. This is the prioritized Office parity slice from #4798.
 | Spreadsheet helpers: Explain formula, Generate formula, Clean data | Sheets | Sidebar quick actions | Uses the selected range/cells and active cell context; the assistant returns text or a proposed action, and never silently mutates the sheet |
 | Slide helpers: Outline slide, Speaker notes, Translate slide | Slides | Sidebar quick actions | Uses the active slide's title and element text; speaker notes are excluded from the context |
 | Per-feature settings | All | Options → AI Settings, toolbar popup toggle | Master office toggle, Docs/Sheets/Slides toggles and translation target language |
-| Safe handshake | All | DOM marker (`data-gb-botplugin="present"`, `meta[name="gb-botplugin"]`) and `GB_BOTPLUGIN_READY` `postMessage` | Announces that the extension is present without exposing tokens, credentials or document content |
+| Safe handshake | All | DOM marker (`data-gb-botplugin="present"`, `meta[name="gb-botplugin"]`) and `GB_BOTPLUGIN_READY` `postMessage` | Announces presence on the configured office surfaces, independently of assistant UI, settings or account state. It exposes no credentials or document content and is not proof of editor compatibility |
 
 ### Privacy and permissions
 
@@ -66,9 +66,12 @@ entry points. This is the prioritized Office parity slice from #4798.
 - **Deferred — comments/mentions/templates/export/import conveniences:** suite-native features
   already cover these; porting them would need broad document metadata permissions and shared
   templates without a clear privacy benefit.
-- **Deferred — keyboard/clipboard shortcut interception beyond `Alt+Shift+G`:** native Ctrl/Cmd
-  copy/paste/cut must remain untouched; the page-detection and clipboard shortcut layer is tracked
-  separately in #4799/#4800.
+- **Native keyboard shortcuts:** the presence handshake registers no keyboard or clipboard
+  handlers. Ctrl/Cmd+C/V/X and the editor's select-all, undo/redo, save and find remain the
+  editor's own actions. The dedicated assistant shortcut is `Alt+Shift+G`.
+  The handshake is a presence hint, not permission to access clipboard or document data.
+  It responds only to a same-window, same-origin `{type: "GB_BOTPLUGIN_PING"}`.
+  The install-suggestion UI and additional editor actions are separate work (#4799/#4800).
 - **Deferred — direct canvas mutation for Google Docs/Sheets/Slides and deck-wide bulk rewrites:**
   these editors do not expose stable public DOM mutation hooks; the assistant keeps an honest
   copy-only fallback instead of pretending an edit happened.
