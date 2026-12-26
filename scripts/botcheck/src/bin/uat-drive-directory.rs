@@ -10,6 +10,10 @@ use std::io::{BufRead, BufReader, Read, Write};
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 
+#[cfg(unix)]
+#[path = "uat_directory/accounts.rs"]
+mod accounts;
+
 const REQUIRED: [&str; 6] = [
     "vault",
     "tables",
@@ -188,6 +192,8 @@ fn post(token: &str, path: &str, body: &Value) -> Result<Value, String> {
             "-q",
             "--config",
             "-",
+            "--noproxy",
+            "*",
             "-sS",
             "--max-time",
             "15",
@@ -232,6 +238,12 @@ fn post(token: &str, path: &str, body: &Value) -> Result<Value, String> {
     }
     serde_json::from_str(body_text).map_err(|e| format!("POST {path}: invalid JSON: {e}"))
 }
+#[cfg(not(unix))]
+fn verify_logins(_stack: &Path) -> Result<(), String> {
+    Err("Local Directory UAT requires a Unix host".into())
+}
+
+#[cfg(unix)]
 fn verify_logins(stack: &Path) -> Result<(), String> {
     let token = fs::read_to_string(stack.join("conf/directory/admin-pat.txt"))
         .map_err(|e| format!("read Directory admin PAT: {e}"))?
@@ -242,18 +254,13 @@ fn verify_logins(stack: &Path) -> Result<(), String> {
     }
     let mut users = BTreeSet::new();
     let mut sessions = BTreeSet::new();
-    for name in ["user1", "user2"] {
-        let password = random_password()?;
-        let user = post(
-            &token,
-            "users/human",
-            &json!({
-                "username": name,
-                "profile": {"givenName": "UAT", "familyName": name},
-                "email": {"email": format!("{name}@example.test"), "isVerified": true},
-                "password": {"password": password.clone(), "changeRequired": false}
-            }),
-        )?;
+    let cache = accounts::private_cache(stack)?;
+    let lock = File::open(&cache).map_err(|e| e.to_string())?;
+    lock.try_lock()
+        .map_err(|_| "Another UAT account setup is running")?;
+    for name in ["Alice", "Bob"] {
+        let user = accounts::load_or_create(&cache, name, &token)?;
+        let password = field_string(&user, "password")?;
         let user_id = user
             .get("userId")
             .and_then(Value::as_str)
@@ -281,6 +288,13 @@ fn verify_logins(stack: &Path) -> Result<(), String> {
     }
     println!("PASS: two authenticated Directory users");
     Ok(())
+}
+fn field_string<'a>(value: &'a Value, key: &str) -> Result<&'a str, String> {
+    value
+        .get(key)
+        .and_then(Value::as_str)
+        .filter(|s| !s.is_empty())
+        .ok_or_else(|| format!("Missing UAT account field {key}"))
 }
 fn main_result() -> Result<(), String> {
     let args: Vec<String> = env::args().skip(1).collect();

@@ -32,6 +32,38 @@ losing each other's work?**
 5. File one issue per failed scenario using its ID in the title
    (`UAT DOC-03: …`).
 
+### Local Alice and Bob sessions
+
+Use this on a private Linux development machine with the rootless stack
+running, Chromium or Google Chrome, Python 3 with `websockets>=15`, and the
+Rust toolchain from `./DEV-DEPENDENCIES.sh --user`. The launcher uses the
+suite on localhost port 3000 and the local directory on port 8300. Set
+`BOTSERVER_STACK_PATH` for a non-default stack.
+
+| Explicit command | Result |
+| --- | --- |
+| `./scripts/local-uat.sh --check` | Start two isolated headless Chromium profiles, sign in, verify both desktop identities after reload and exit. A failure returns a nonzero status. |
+| `./scripts/local-uat.sh --cdp` | Run the same checks and keep both browsers open. The last two endpoint lines identify Alice and Bob. Stop the launcher with Ctrl+C after testing. |
+
+The first run creates two uniquely named test users. Subsequent runs reuse
+their owner-only credentials in `~/.cache/vibe/tmp/gb-uat-*/`. Keep this
+directory private and out of artifacts. The browser uses the normal
+`/api/auth/login` endpoint and its session cookie. Each `/api/auth/me` result
+must match the authenticated email, ID and organization. After both first
+logins the launcher uses the local stack’s OpenBao and PostgreSQL clients to
+assign ordinary membership in a dedicated UAT tenant, organization and active
+branch. That branch gets a finite allowance of 10,000 API calls per day for
+desktop polling. The launcher signs in again and checks Drive before and after
+reload. It refuses an account already bound to another organization.
+
+Anyone who can
+connect to a debugging port can control that session. Never forward these
+loopback endpoints or publish them as service previews.
+
+The browser check covers an already provisioned stack. Run it explicitly
+after startup. `./restart.sh --user --uat` verifies directory logins only.
+Use a separate UAT case for the interactive login form or a fresh installation.
+
 ## Progressive UAT — CI first, visible browser, parallel lanes
 
 UAT is a continuous evidence loop, not a final gate. The fastest reliable model
