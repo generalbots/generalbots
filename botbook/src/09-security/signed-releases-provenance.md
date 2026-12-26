@@ -185,8 +185,11 @@ record. They are not verification results for a published release.
 ## Native platform signing and mobile outputs
 
 The cosign bundle is an artifact signature, not an OS package signature. The
-workflow does not add Authenticode signatures to Windows installers, Apple
-Developer ID signatures/notarization to macOS artifacts, or distribution
+Windows jobs in `release.yml` and `gblite-release.yml` add Authenticode
+signatures with SHA-256 digests and RFC 3161 timestamps to every published
+Windows installer and executable, and fail closed when the signing certificate
+is unavailable or any signature does not verify. The workflow does not add
+Apple Developer ID signatures/notarization to macOS artifacts, or distribution
 package signatures to `.deb`/`.rpm` packages. Treat those statuses separately
 from the checksum, tested-build record and Sigstore provenance. An unsigned
 native package with a verified artifact bundle keeps two distinct statuses:
@@ -194,6 +197,45 @@ native package with a verified artifact bundle keeps two distinct statuses:
 `out_of_scope` only when policy explicitly excludes it, with the reason. The
 self-extracting `generalbots` also checks its internal payload digest with
 `--verify`; that digest is not a signature.
+
+## Windows Authenticode signing
+
+Windows releases require the repository secrets `WINDOWS_CERT` (base64-encoded
+PFX/P12 code-signing certificate and private key) and `WINDOWS_CERT_PASSWORD`.
+No private key is committed to the repository. The build workflows reject a
+missing or invalid secret before starting the long build, so a tag cannot
+publish an unsigned installer.
+
+The pipeline uses three scripts:
+
+- `scripts/windows-import-signing-cert.ps1` validates the PFX, imports it into
+  the ephemeral runner's `CurrentUser\My` store, checks private-key, Code
+  Signing EKU, validity window and subject, completes in-run PFX cleanup, and
+  writes the Tauri `bundle.windows` signing config with the certificate
+  thumbprint, SHA-256 digest algorithm and HTTPS RFC 3161 timestamp URL.
+- `scripts/windows-sign-artifacts.ps1` signs the final installers and
+  executables with `signtool.exe` (`/fd SHA256 /sha1 <thumbprint> /tr <url>
+  /td SHA256`) after they are built, then checks each result.
+- `scripts/windows-verify-authenticode.ps1` runs `Get-AuthenticodeSignature`
+  on every published Windows artifact, requires `Status : Valid`, the expected
+  signer thumbprint and a timestamp countersignature, and writes
+  `WINDOWS-AUTHENTICODE-EVIDENCE.json` with the SHA-256 and signer/timestamp
+  fields for each artifact. The evidence file is published with the release
+  and covered by the checksum/manifest chain.
+
+**Ownership, rotation and recovery.** The release manager owns the certificate
+and both repository secrets; the security lead approves issuance, rotation and
+revocation. Keep the private key in the CA/HSM or signing service's secure
+store and export only the release PFX for the secret update. Rotate before the
+certificate's `NotAfter` date (or immediately on suspected compromise): issue
+the replacement from the CA (or SignPath/open-source signing route), update
+`WINDOWS_CERT` and `WINDOWS_CERT_PASSWORD` atomically, run a release
+verification to confirm the new thumbprint in the evidence file, then revoke
+the old certificate. If the certificate is lost, expired or unavailable, the
+release fails closed: do not bypass signing. Restore the key from its secure
+backup or issue a replacement, update both secrets, and re-run the release.
+Rotate the PFX password whenever the secret is restored or replaced and never
+paste certificate material into an issue, log or commit.
 
 `TESTED.json` covers only the first-run Linux installer and its stable alias,
 so other assets must not be marked as tested-build matched. Build-stage
@@ -236,10 +278,12 @@ the SLSA provenance file carries a signature issued to the release-provenance
 workflow by GitHub's OIDC provider. The build-stage files are bound by signed
 `SHA256SUMS` but have no separate cosign bundle. The regexp pins the exact
 workflow that is allowed to sign our assets; change the owner/repository only
-for a fork you control. The command does not verify native OS package
-signatures (see above), and a mobile `<version>-mobile` pre-release is checked
-separately with `sha256sum -c SHA256SUMS-mobile` plus an independent platform
-signing inspection.
+for a fork you control. The command does not verify macOS or Linux native OS
+package signatures (see above); verify Windows Authenticode with
+`Get-AuthenticodeSignature` (or inspect the published
+`WINDOWS-AUTHENTICODE-EVIDENCE.json`), and check a mobile `<version>-mobile`
+pre-release separately with `sha256sum -c SHA256SUMS-mobile` plus an
+independent platform signing inspection.
 
 To inspect the software identity, run:
 

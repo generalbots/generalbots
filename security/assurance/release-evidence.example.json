@@ -198,7 +198,7 @@
         },
         "native_platform_signing": {
           "state": "unavailable",
-          "reason": "No Windows Authenticode signature is applied or published for this installer.",
+          "reason": "Windows Authenticode evidence for this synthetic release has not been recorded.",
           "reference": null
         }
       }

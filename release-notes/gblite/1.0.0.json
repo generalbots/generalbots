@@ -838,20 +838,6 @@
           "items": [
             {
               "t": {
-                "pt": "O instalador ainda não tem assinatura digital, então o Windows pode exibir um aviso na instalação.",
-                "en": "The installer is not digitally signed yet, so Windows may show a warning during installation.",
-                "es": "El instalador aún no tiene firma digital, así que Windows puede mostrar un aviso durante la instalación.",
-                "fr": "Le programme d'installation n'a pas encore de signature numérique : Windows peut donc afficher un avertissement pendant l'installation.",
-                "de": "Das Installationsprogramm ist noch nicht digital signiert, daher kann Windows bei der Installation eine Warnung anzeigen.",
-                "ja": "インストーラーにはまだデジタル署名がないため、インストール時に Windows が警告を表示することがあります。",
-                "zh-cn": "安装程序尚未进行数字签名，因此 Windows 可能会在安装时显示警告。",
-                "it": "Il programma di installazione non ha ancora una firma digitale, quindi Windows può mostrare un avviso durante l'installazione.",
-                "ko": "설치 프로그램에 아직 디지털 서명이 없어 설치 중에 Windows 경고가 표시될 수 있습니다.",
-                "ru": "Установщик пока не имеет цифровой подписи, поэтому Windows может показать предупреждение при установке."
-              }
-            },
-            {
-              "t": {
                 "pt": "A primeira execução baixa cerca de 737 MB de componentes.",
                 "en": "The first run downloads about 737 MB of components.",
                 "es": "La primera ejecución descarga unos 737 MB de componentes.",
