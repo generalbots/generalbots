@@ -44,7 +44,7 @@ scipy==1.14.1
 librosa==0.10.2.post1
 
 # Video Processing
-imageio==2.36.0
+imageio==2.39.0
 imageio-ffmpeg==0.8.2
 opencv-python==4.10.0.84
 
