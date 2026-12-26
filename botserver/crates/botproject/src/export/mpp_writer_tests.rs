@@ -92,7 +92,13 @@ fn sample() -> (Project, Vec<ProjectTask>, Vec<Resource>, Vec<ResourceAssignment
         lag_days: 0,
         lag_working_ticks: Some(0),
     });
-    let gate = task(gate_id, "Release gate", date(2026, 10, 7), date(2026, 10, 7), true, 3);
+    let mut gate = task(gate_id, "Release gate", date(2026, 10, 7), date(2026, 10, 7), true, 3);
+    gate.dependencies.push(TaskDependency {
+        predecessor_id: build_id,
+        dependency_type: DependencyType::FinishToStart,
+        lag_days: 0,
+        lag_working_ticks: Some(0),
+    });
     design.assigned_to.push(resource_id);
     build.assigned_to.push(resource_id);
     let resource = Resource {

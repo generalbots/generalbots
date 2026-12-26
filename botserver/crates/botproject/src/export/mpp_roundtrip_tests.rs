@@ -208,7 +208,7 @@ fn round_trip_verification_accepts_complete_fixture_and_rejects_failures() {
 fn save_copy_seam_rejects_fake_outputs_and_preserves_original() {
     let original = cfb_fixture("Project");
     let mut edited = original.clone();
-    edited[100] = 7;
+    edited[1300] = 7;
     let artifact = deliver_mpp_copy(Uuid::from_u128(9), Some(&original), true, || Ok(edited.clone()))
         .expect("valid changed native copy accepted");
     assert!(artifact.independent_reader.native_cfb);
