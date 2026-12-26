@@ -406,6 +406,8 @@ qa_fixture_issue = 4163
 routes = ["/api/player", "/api/player/formats", "/api/player/playlists"]
 
 [app.plugins]
+# Passive list error presentation checked offline; signed-manifest fixture
+# and authenticated MVP UAT remain pending (#4766).
 qa_owner = "platform"
 qa_decision = "pending"
 qa_fixture = "pending"

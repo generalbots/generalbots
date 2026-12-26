@@ -48,6 +48,24 @@
         return !!(list && list.getAttribute('data-support') !== 'unsupported');
     }
 
+    function listFailureNotice(list) {
+        var rawStatus = list && list.getAttribute('data-plugin-list-error');
+        if (!rawStatus) return '';
+        var status = Number(rawStatus);
+        var title = t('gb-state-error-title', 'Could not load this content');
+        if (Number.isInteger(status) && status >= 400 && status <= 599) {
+            title += ' (HTTP ' + status + ')';
+        }
+        var detail = status === 401
+            ? t('error-http-401', 'Authentication required. Please log in.')
+            : status === 403
+                ? t('error-http-403', "You don't have permission to access this resource.")
+                : status === 429 || status === 503
+                    ? t('error-http-503', 'Service temporarily unavailable. Please try again later.')
+                    : t('gb-state-error-desc', 'The request failed. Check your connection and try again.');
+        return title + '. ' + detail;
+    }
+
     function signingMissing() {
         var list = el('plugin-list');
         // Fail closed until the server explicitly says signing is configured.
@@ -67,7 +85,7 @@
         var unsupported = !supported();
         button.disabled = missing || unsupported;
         button.setAttribute('aria-disabled', button.disabled ? 'true' : 'false');
-        if (unsupported) button.title = t('plugins-unsupported-upload',
+        if (unsupported) button.title = listFailureNotice(list) || t('plugins-unsupported-upload',
             'This service does not support plugin installation. No file was accepted.');
         else if (missing) button.title = t('plugins-signing-missing-title', 'Plugin signing is not configured');
         else button.removeAttribute('title');
@@ -90,7 +108,7 @@
 
     function applyPluginSearch() {
         var list = el('plugin-list');
-        if (!list) return;
+        if (!list || listFailureNotice(list)) return;
         var query = pluginQuery.trim().toLowerCase();
         var cards = list.querySelectorAll('.plugin-card');
         var visible = 0;
@@ -432,10 +450,12 @@
             }
             if (event.target.id !== 'plugin-list') return;
             var list = event.target;
+            // Keep the existing closed capability state, but an HTTP failure
+            // is not evidence that the build lacks plugin support.
             list.setAttribute('data-support', 'unsupported');
+            list.setAttribute('data-plugin-list-error', String(xhr && xhr.status || 0));
             list.innerHTML = '<div class="alert alert-warning" role="alert">' +
-                esc(t('plugins-unsupported-upload', 'This service does not support plugin installation. No file was accepted.')) +
-                '</div>';
+                esc(listFailureNotice(list)) + '</div>';
             syncSigningState();
         });
         if (window.GBPluginControls) window.GBPluginControls(el, t);
