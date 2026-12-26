@@ -109,6 +109,31 @@ pub struct ModelState {
     pub updated_at: String,
     #[serde(default)]
     pub updated_by: String,
+    /// Recent immutable heads used to rebase typed block edits.  Keeping the
+    /// snapshots in the sidecar makes an offline client safe after a restart.
+    #[serde(default)]
+    pub history: Vec<ModelRevision>,
+    /// Idempotency records for typed operations.  A retry returns the original
+    /// acknowledgement instead of creating another revision or broadcast.
+    #[serde(default)]
+    pub operations: Vec<AppliedOperation>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct ModelRevision {
+    pub version: i64,
+    pub model: serde_json::Value,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct AppliedOperation {
+    pub operation_id: String,
+    pub actor: String,
+    pub base_version: i64,
+    pub block_id: String,
+    pub base_text: String,
+    pub replacement: String,
+    pub resulting_version: i64,
 }
 
 impl Default for ModelState {
@@ -118,6 +143,8 @@ impl Default for ModelState {
             model: serde_json::Value::Null,
             updated_at: String::new(),
             updated_by: String::new(),
+            history: Vec::new(),
+            operations: Vec::new(),
         }
     }
 }
@@ -197,6 +224,17 @@ pub enum CollabError {
     NotPermitted(&'static str),
     /// `base_version` is behind the persisted version.
     StaleVersion { current_version: i64 },
+    /// A typed edit could not be safely rebased without losing another edit.
+    OperationConflict {
+        kind: &'static str,
+        current_version: i64,
+        block_id: String,
+        current_text: Option<String>,
+        base_text: String,
+        proposed_text: String,
+    },
+    /// An operation id was reused for a different payload.
+    OperationIdReuse { operation_id: String },
     /// The storage layer failed; the text is for the log, not the client.
     Store(String),
 }
@@ -215,6 +253,12 @@ impl std::fmt::Display for CollabError {
             }
             Self::StaleVersion { current_version } => {
                 write!(f, "stale base_version; current is {current_version}")
+            }
+            Self::OperationConflict { kind, block_id, .. } => {
+                write!(f, "typed operation conflict ({kind}) on block {block_id}")
+            }
+            Self::OperationIdReuse { operation_id } => {
+                write!(f, "operation id was reused with a different payload: {operation_id}")
             }
             Self::Store(message) => write!(f, "collab state store failed: {message}"),
         }

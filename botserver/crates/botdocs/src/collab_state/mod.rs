@@ -31,15 +31,15 @@ mod store;
 mod tests;
 
 pub use handlers::{
-    PutModelBody, PutPermissionsBody, ReviewReplayBody, ReviewTransitionBody, handle_get_collab,
+    PutModelBody, PutPermissionsBody, ReplaceBlockBody, ReviewReplayBody, ReviewTransitionBody, handle_get_collab,
     handle_get_model, handle_get_permissions, handle_get_review, handle_post_replay,
-    handle_post_review, handle_put_model, handle_put_permissions, review_statuses,
+    handle_post_review, handle_put_model, handle_put_permissions, handle_replace_block, review_statuses,
 };
 pub use model::{
     COLLAB_SCHEMA_VERSION, CollabError, CollabKey, CollabRecord, MAX_MODEL_BYTES, ModelState,
     is_valid_document_id, timestamp,
 };
-pub use operations::{put_model, put_permissions, transition_review};
+pub use operations::{put_model, put_permissions, replace_block, transition_review};
 pub use permissions::{
     Capability, PermissionsMatrix, PermissionsState, RolePermissions, role_key,
 };

@@ -165,6 +165,10 @@ pub fn configure_docs_routes() -> Router<Arc<DocState>> {
             get(collab_state::handle_get_model).put(collab_state::handle_put_model),
         )
         .route(
+            "/api/docs/:id/model/replace",
+            axum::routing::post(collab_state::handle_replace_block),
+        )
+        .route(
             "/api/docs/:id/review",
             get(collab_state::handle_get_review).post(collab_state::handle_post_review),
         )

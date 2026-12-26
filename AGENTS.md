@@ -142,6 +142,21 @@ while migrations are failing.
    Evidence bad  → comment the FAIL table, leave OPEN
 7. Restart the affected services with the new binaries, re-run the UAT that the fix targets
 8. Repeat from 1 until `gh issue list --state open` is empty
+
+### Fast UAT hand-off (mandatory)
+
+Do not make the driver sit idle for a local Cargo build. Start the documented
+split-binary build with `nohup` and continue the offline regression, fixture
+preparation, and issue evidence in parallel. The driver may run browser UAT
+only after the affected service is rebuilt; if CI/deploy is the source of the
+binary, poll `/api/product` until its `commit` prefix equals the pushed commit.
+`UAT.md` is the executable acceptance contract: use its synthetic fixture IDs,
+the existing `scripts/local-uat.sh --cdp` Alice/Bob profiles, one short Python
+CDP action per step, and write the required criterion table plus screenshots
+under `~/.cache/vibe/opencode/uat<issue>_<case>.*`. Never launch a new browser
+per assertion and never wait on `cargo` while other offline work is available.
+If the stack is not ready, keep the issue open and record the exact service
+health/status; do not claim browser PASS from an offline-only check.
 ```
 
 ### Fan-out contract
