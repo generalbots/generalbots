@@ -8,19 +8,24 @@ const list = results.querySelector("ol");
 const directory = document.querySelector("#directory");
 const normalize = text => text.toLowerCase().replace(/[-_./\s]+/g, " ").trim();
 const entries = [];
+const basic = new Set(Array.from(directory.querySelectorAll("[data-keywords]"))
+  .flatMap(item => item.dataset.keywords.split("|")));
 
 for (const section of directory.querySelectorAll("[data-topic]")) {
   const topic = section.dataset.topic;
   for (const item of section.querySelectorAll("li")) {
     const link = item.querySelector("a");
     const title = link.textContent;
+    const names = item.dataset.keywords?.split("|");
     entries.push({
       label: title, description: topic, href: link.pathname,
-      key: normalize(title), context: normalize(topic + " " + link.pathname), priority: 1,
+      key: normalize(title), context: normalize(topic + " " + link.pathname + " " + (names?.join(" ") ?? "")),
+      priority: names ? -1 : 1, names,
     });
     if (!item.dataset.terms) continue;
     const headings = item.dataset.headings?.split("|");
     for (const [i, label] of item.dataset.terms.split("|").entries()) {
+      if (link.pathname.startsWith("/04-basic-scripting/generated/") && basic.has(label)) continue;
       entries.push({
         label, description: title, href: link.pathname + "#" + (headings?.[i] ?? rowId(label)),
         key: normalize(label), context: normalize(topic + " " + title), technical: true,
@@ -56,6 +61,7 @@ function search() {
   const path = /^(?:[a-z]+\s+)?\//i.test(raw);
   // Rank literal identifiers above normalized variants such as USE TOOL vs USE_TOOL.
   function score(entry) {
+    if (entry.names?.includes(raw.toUpperCase())) return -1;
     if (entry.label === raw) return 0;
     if (entry.label.toLowerCase() === literal) return 1;
     if (entry.key === query) return 2;

@@ -58,6 +58,15 @@ Book names, headlines and landing copy live in `src/lib/books.js`.
   The same tool checks `gen_schema_reference`, `gen_basic_reference` and
   `gen_catalogs`.
 
+## BASIC keywords
+
+The BASIC shortcut opens `/reference/basic.html`. The alphabetical directory and each
+keyword page use `src/lib/basic-keywords.js` to read the category registrations,
+default bindings and rewrite aliases under `../src/04-basic-scripting/generated/`.
+Keep examples in the matching `keyword-*.md` file. The site reuses its URL and adds
+the registered forms. For a name with no usage page, Astro builds a page directly
+from the same inventories. Existing category and row bookmarks remain valid.
+
 ## URLs
 
 ```text

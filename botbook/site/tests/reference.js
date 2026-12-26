@@ -1,6 +1,7 @@
 // Check the published HTML, including links that must work without JavaScript.
 import assert from "node:assert/strict";
 import { existsSync, readFileSync } from "node:fs";
+import { keywordDirectory } from "../src/lib/basic-keywords.js";
 import { rowId } from "../src/lib/reference-terms.js";
 
 const { books } = JSON.parse(readFileSync("src/data/nav.json", "utf8"));
@@ -19,7 +20,9 @@ const redirects = {
 };
 const offline = new Set(["/introduction.html", "/12-ecosystem-reference/unit-coverage.html"]);
 for (const path of offline) assert.ok(redirects[path], "Missing web destination for " + path);
-const refs = pages(books.legacy).filter(page => !offline.has(page.href));
+const markdown = pages(books.legacy).filter(page => !offline.has(page.href));
+const basic = keywordDirectory(markdown);
+const refs = [...markdown, ...basic.extra];
 const guides = Object.values(books).filter(book => book.book !== "legacy");
 const destinations = [...guides.map(book => `/${book.book}/en/`), indexUrl];
 
@@ -111,6 +114,44 @@ checkReference(body, indexUrl);
 for (const term of ["GET /api/chat/models", "drive_files", "HEAR", "VAULT_TOKEN", "Plaid", "agent-browser"]) {
   assert.ok(body.match(/data-terms="[^"]+"/g)?.some(attr => attr.includes(term)), `Missing lookup term ${term}`);
 }
+
+const az = read(basic.index.href);
+const keywordLinks = links(az);
+const registry = readFileSync("../src/04-basic-scripting/generated/index.md", "utf8");
+const count = label => Number(registry.match(new RegExp(label + ": [*]{2}(\\d+)"))[1]);
+const records = [...basic.byName.keys()].map(name =>
+  basic.byName.get(name).entries.find(entry => entry.name === name));
+const registrations = records.flatMap(entry => entry.forms);
+assert.equal(registrations.filter(form => form.status === "registered").length, count("Composite keyword registrations"));
+assert.equal(registrations.filter(form => form.status === "directive").length, count("compiler directives"));
+assert.equal(records.filter(entry => entry.rewrite).length, count("rewrite aliases"));
+for (const form of registrations) assert.ok(existsSync("../../" + form.source), form.source);
+assert.ok(links(body.match(/<nav [^>]*aria-label="Quick lookup"[\s\S]*?<\/nav>/)[0]).has(basic.index.href));
+assert.ok(links(read("/dev/en/12-reference/basic.html")).has(basic.index.href));
+assert.equal(az.match(/data-keyword="/g)?.length, basic.bySlug.size);
+for (const page of [...basic.notes, ...basic.bySlug.values()]) {
+  assert.ok(keywordLinks.has(page.href), "Missing A–Z entry " + page.href);
+  assert.ok(links(read(page.href)).has(basic.index.href), "No A–Z return link " + page.href);
+}
+for (const [name, page] of basic.byName) {
+  const html = read(page.href);
+  assert.ok(html.includes('id="registration"'), name);
+  const { forms, binding, rewrite } = page.entries.find(entry => entry.name === name);
+  assert.ok(forms.length || binding || rewrite, "No source for " + name);
+  for (const { category, syntax, source } of forms) {
+    assert.ok(html.replace(/<code\b[^>]*>/g, "<code>").includes("<code>" + syntax + "</code>"), "Missing syntax on " + page.href + ": " + syntax);
+    assert.ok(html.includes(source), "Missing implementation for " + name);
+    const table = read("/04-basic-scripting/generated/" + category + ".html");
+    assert.ok(table.includes(`href="${page.href}"><code>${name}</code>`), "No keyword link for " + name);
+  }
+}
+for (const name of ["TALK", "HEAR", "TALK TO", "LLM", "USE TOOL", "ON ERROR RESUME NEXT"]) {
+  assert.equal(basic.byName.get(name).href, "/04-basic-scripting/keyword-" + name.toLowerCase().replaceAll(" ", "-") + ".html");
+}
+assert.equal(basic.byName.get("SEND SMS").href, "/04-basic-scripting/keyword-sms.html");
+assert.equal(basic.byName.get("ADD MEMBER"), basic.byName.get("ADD_MEMBER"));
+assert.equal(basic.byName.get("LLM").entries[0].forms.length, 2);
+console.log(`BASIC A–Z: ${basic.byName.size} spellings, ${basic.bySlug.size} keyword pages, ${basic.notes.length} additional usage pages`);
 
 const backlinks = new Map();
 for (const { href, pageSlug } of refs) {

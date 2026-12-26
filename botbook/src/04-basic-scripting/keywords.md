@@ -41,25 +41,13 @@ See [Script Execution Flow](./script-execution-flow.md) for complete details.
 
 ---
 
-## Keyword Lists Are Generated
-
-Every keyword and function is documented in the
-[generated BASIC reference](./generated/index.md), built from the
-`register_custom_syntax` / `register_fn` calls in
-`botserver/crates/botbasic_*/src/**` and `botserver/src/basic/keywords/**`.
-Do not add keyword tables to this page: a hand-written list drifts from the
-runtime, the generator cannot.
+## Find a keyword
 
 | Need | Page |
 |---|---|
-| Keyword, signature, status, source file, docs link | [Generated reference](./generated/index.md) |
-| Block constructs, first-token dispatch, directives, rewrites | [Grammar summary](./generated/grammar-summary.md) |
-| Long-form per-keyword guides | [Keyword pages](./keyword-talk.md) (`keyword-*.md`) |
-
-```bash
-python3 scripts/gen_basic_reference.py            # regenerate
-python3 scripts/gen_basic_reference.py --check    # fail on drift
-```
+| A keyword’s syntax, usage and source | [BASIC keywords A–Z](https://docs.generalbots.org/reference/basic.html) |
+| Registrations and function bindings | [BASIC catalog](./generated/index.md) |
+| Block constructs, directives and rewrites | [Grammar summary](./generated/grammar-summary.md) |
 
 ## Syntax Rules
 

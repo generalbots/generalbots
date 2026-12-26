@@ -1,4 +1,5 @@
 import { getCollection, render } from "astro:content";
+import { basic } from "./reference";
 import { lookupTerms } from "./reference-terms";
 
 // The generated table list links a whole domain to one page. Some domains
@@ -56,7 +57,19 @@ export async function renderDoc(entry) {
       html = html.replace(/Prose belongs\s+in the hand-written pages of this chapter; this directory is a table\./,
         '<a href="/08-rest-api-tools/index.html">REST conventions and response formats</a>.');
     }
+    if (basic.bySlug.has(entry.data.pageSlug)) {
+      // The registration now appears with the usage notes on the same page.
+      html = html.replace(/^<blockquote>\s*<p><strong>Reference lookup\.<\/strong>[^\n]*<\/p>\s*<\/blockquote>/,
+        '<p><a href="#registration">Registered forms and implementation</a></p>');
+    }
     html = lookupTerms(entry.data.pageSlug, html).html;
+    if (entry.data.pageSlug.startsWith("04-basic-scripting/generated/")) {
+      // Keep table fragments for old bookmarks and make the spelling itself a link.
+      html = html.replace(/(<tr(?: id="[^"]+")?>\s*<td>)<code>([A-Z0-9_ ]+)<\/code>/g, (row, start, name) => {
+        const keyword = basic.byName.get(name);
+        return keyword ? start + `<a href="${keyword.href}"><code>${name}</code></a>` : row;
+      });
+    }
   }
   return render({ ...entry, rendered: { ...entry.rendered, html } });
 }

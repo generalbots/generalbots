@@ -1,0 +1,78 @@
+---
+import { basic } from "../lib/reference";
+import { rowId } from "../lib/reference-terms";
+
+const { keyword } = Astro.props;
+const examples = {
+  "LLM": ['Send a prompt to the language model and use the returned text in the script.', 'answer = LLM "What is a leap year?"\nTALK answer'],
+  "TALK TO": ['Send a message to an explicit recipient on the current channel.', 'TALK TO recipient, "Your order is ready."'],
+  "HEAR AS": ['Wait for a reply and validate it against the requested type.', 'TALK "How many seats?"\nHEAR seats AS INTEGER'],
+  "SET CONTEXT AS": ['Give the current session a named piece of context.', 'SET CONTEXT "announcements" AS announcement_text'],
+};
+const example = examples[keyword.title];
+const slots = {
+  "$expr$": "An expression, such as a variable, a literal or a function call.",
+  "$string$": "A string literal in quotes.",
+  "$int$": "An integer literal.",
+  "$ident$": "An identifier, such as a variable name.",
+  "$block$": "A sequence of statements inside the enclosing construct.",
+};
+const forms = keyword.entries.flatMap(e => e.forms);
+const params = Object.entries(slots).filter(([token]) => forms.some(form => form.syntax.includes(token)));
+const sourceUrl = path => "https://github.com/generalbots/generalbots/blob/main/" + path.replace(/:(\d+)$/, "#L$1");
+const related = [...basic.bySlug.values()].filter(page =>
+  page !== keyword && (keyword.title.startsWith(page.title + " ") || page.title.startsWith(keyword.title + " ")));
+---
+<section id="registration" class="registration">
+  {example && <><p>{example[0]}</p><pre><code>{example[1]}</code></pre></>}
+  {keyword.entries.map(({ name, forms, binding, rewrite }) => (
+    <div>
+      {keyword.entries.length > 1 && <h2>{name}</h2>}
+      {forms.map(({ syntax, status, source, purpose, category }) => (
+        <div class="signature">
+          <span class="eyebrow">{status === "directive" ? "Compiler directive" : "Registered syntax"}</span>
+          <pre><code>{syntax}</code></pre>
+          {purpose !== "—" && status !== "directive" && !example && <p>{purpose.replaceAll("`", "")}</p>}
+          <a href={"/04-basic-scripting/generated/" + category + ".html#" + rowId(name)}>{category} table</a>
+          {" · "}<a href={sourceUrl(source)}>{source}</a>
+        </div>
+      ))}
+      {binding && (
+        <div class="signature">
+          <span class="eyebrow">Default build · {binding.kind}</span>
+          <p>{binding.arity} {binding.arity === "1" ? "argument" : "arguments"} · <code>{binding.feature}</code>
+            {" · "}{binding.source === "Rhai" ? "Rhai" : <a href={sourceUrl(binding.source)}>Implementation</a>}</p>
+          {!forms.length && !rewrite && <>
+            <p>Parser example from the <a href={"/04-basic-scripting/generated/index.html#" + rowId(name)}>binding tests</a></p>
+            <pre><code>{binding.fixture}</code></pre>
+          </>}
+        </div>
+      )}
+      {rewrite && (
+        <div class="signature">
+          <span class="eyebrow">Compiler rewrite</span>
+          <pre><code>{rewrite.call.replace("…", rewrite.args === "—" ? "" : rewrite.args)}</code></pre>
+          <a href="/04-basic-scripting/generated/grammar-summary.html#rewrite-aliases">Rewrite rules</a>
+        </div>
+      )}
+    </div>
+  ))}
+  {params.length > 0 && <>
+    <h2>Reading the syntax</h2>
+    <dl>{params.map(([token, meaning]) => <div><dt><code>{token}</code></dt><dd>{meaning}</dd></div>)}</dl>
+  </>}
+  {related.length > 0 && <><h2>Related keywords</h2>
+    <ul>{related.map(page => <li><a href={page.href}>{page.title}</a></li>)}</ul>
+  </>}
+</section>
+<style>
+  .registration { margin-block: 24px; overflow-wrap: anywhere; }
+  .signature { border-left: 3px solid var(--line); padding: 4px 0 4px 16px; margin-block: 22px; }
+  .signature a { font-size: 14px; }
+  .signature p { margin: 8px 0; }
+  .signature pre { white-space: pre-wrap; margin: 12px 0; }
+  dl div { display: flex; gap: 12px; align-items: baseline; margin-bottom: 8px; }
+  dt { flex: none; }
+  dd { margin: 0; }
+  #registration { scroll-margin-top: 108px; }
+</style>

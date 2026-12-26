@@ -3,7 +3,7 @@ import { getCollection } from "astro:content";
 import { lookupTerms } from "../../lib/reference-terms";
 import Shell from "../../layouts/Shell.astro";
 import { bookMeta } from "../../lib/books";
-import { directories, isReference, referenceCount, referenceUrl, shortcuts, topics } from "../../lib/reference";
+import { basic, directories, isReference, referenceCount, referenceUrl, shortcuts, topics } from "../../lib/reference";
 
 const entries = await getCollection("docs", ({ data }) => data.book === "legacy" && isReference(data.pageSlug));
 const terms = new Map(entries.map(({ data, rendered }) => {
@@ -75,7 +75,7 @@ const terms = new Map(entries.map(({ data, rendered }) => {
                     {pages.map(page => {
                       const info = terms.get(page.pageSlug);
                       return (
-                        <li data-terms={info?.labels} data-headings={info?.headings}>
+                        <li data-keywords={basic.bySlug.get(page.pageSlug)?.entries.map(e => e.name).join("|")} data-terms={info?.labels} data-headings={info?.headings}>
                           <a href={page.href}>{page.title}</a>
                         </li>
                       );

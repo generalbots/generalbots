@@ -1,3 +1,4 @@
+import { basicIndex, keywordDirectory } from "./basic-keywords";
 import { legacyNav } from "./nav";
 import guideRedirects from "../../guide-redirects.json";
 
@@ -43,7 +44,11 @@ export const directories = [
 const bySlug = new Map();
 const groups = new Map(topics.map(topic => [topic.title, topic]));
 
+export const basic = keywordDirectory(legacyNav.parts.flatMap(part => part.pages));
+
 function label(item) {
+  const keyword = basic.bySlug.get(item.pageSlug);
+  if (keyword) return keyword.title;
   if (item.pageSlug === "08-rest-api-tools/generated/index") return "REST route families";
   if (item.pageSlug === "08-rest-api-tools/generated/api-ws") return "WebSocket routes";
   return item.title.replace(/^api-/, "API / ");
@@ -51,7 +56,8 @@ function label(item) {
 
 for (const { title, pages } of legacyNav.parts) {
   const topic = groups.get(title);
-  for (const item of pages) {
+  const items = topic?.id === "keywords" ? [...pages, ...basic.extra] : pages;
+  for (const item of items) {
     // The offline landing page and CI inventory each have a web destination.
     if (guideRedirects[item.href]) continue;
     if (!topic) throw new Error(`Missing reference topic for SUMMARY heading: ${title}`);
@@ -64,7 +70,13 @@ export const referenceCount = bySlug.size;
 
 const collator = new Intl.Collator("en", { numeric: true, sensitivity: "base" });
 for (const topic of topics) {
-  topic.pages.sort((a, b) => collator.compare(a.title, b.title));
+  // Keep the A–Z directory first, followed by individual pages and then tables.
+  function rank(page) {
+    if (topic.id !== "keywords") return 0;
+    if (page.pageSlug === basicIndex) return 0;
+    return basic.bySlug.has(page.pageSlug) ? 1 : 2;
+  }
+  topic.pages.sort((a, b) => rank(a) - rank(b) || collator.compare(a.title, b.title));
 }
 
 export function isReference(slug) {
@@ -79,7 +91,7 @@ export function reference(slug) {
 
 export const shortcuts = [
   ["REST API", "Methods and paths by service", "08-rest-api-tools/generated/index", "M8 6l-6 6 6 6M16 6l6 6-6 6M14 3l-4 18"],
-  ["BASIC keywords", "Signatures, functions and aliases", "04-basic-scripting/generated/index", "M4 5l7 7-7 7M13 19h8"],
+  ["BASIC keywords A–Z", "Open a keyword’s own page", basicIndex, "M4 5l7 7-7 7M13 19h8"],
   ["Database tables", "Columns, keys and migrations", "12-ecosystem-reference/tables", "M4 6a8 3 0 1 0 16 0 8 3 0 1 0-16 0v12a8 3 0 0 0 16 0V6M4 12a8 3 0 0 0 16 0"],
   ["Connectors", "Providers and supported actions", "06-channels/connectors/index", "M9 15l6-6M10 7l3-3a5 5 0 0 1 7 7l-3 3M14 17l-3 3a5 5 0 0 1-7-7l3-3"],
   ["Environment variables", "Startup values and their sources", "10-configuration-deployment/environment-variables", "M3 7h4m5 0h9M3 17h9m5 0h4M7 7a2.5 2.5 0 1 0 5 0 2.5 2.5 0 1 0-5 0M12 17a2.5 2.5 0 1 0 5 0 2.5 2.5 0 1 0-5 0"],

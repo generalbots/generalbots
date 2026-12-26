@@ -2,6 +2,7 @@ import ledger from "../../../editions/absorbed.json";
 import { books } from "./books";
 import { flatPagesFor, legacyNav } from "./nav";
 import { reference } from "./reference";
+import { basicIndex } from "./basic-keywords";
 
 // The ledger records exclusive ownership. A reader can also need a page owned
 // by another edition, or a generated table (which has no narrative owner).
@@ -57,10 +58,10 @@ const highlights = {
   "dev/00-start-here/source-map": ["02-architecture-packages/crates", "02-architecture-packages/cargo-features"],
   "dev/12-reference/rest-api": [`${api}/index`, `${api}/api-chat`, network],
   "dev/12-reference/websocket": [`${api}/api-ws`, "07-user-interface/ws-protocol"],
-  "dev/12-reference/basic": [`${basic}/index`, `${basic}/grammar-summary`, `${basic}/dialog`],
+  "dev/12-reference/basic": [basicIndex, `${basic}/index`, `${basic}/grammar-summary`, `${basic}/dialog`],
   "dev/12-reference/schema-catalog-cli": [`${schema}/index`, "12-ecosystem-reference/cli-reference", connectors],
-  "dev/04-assistant-ai/basic-runtime": [`${basic}/index`, `${basic}/grammar-summary`],
-  "dev/08-apis/basic-api-codegen": [`${basic}/index`, `${basic}/grammar-summary`],
+  "dev/04-assistant-ai/basic-runtime": [basicIndex, `${basic}/index`, `${basic}/grammar-summary`],
+  "dev/08-apis/basic-api-codegen": [basicIndex, `${basic}/index`, `${basic}/grammar-summary`],
   "dev/08-apis/websocket-api": [`${api}/api-ws`],
   "dev/08-apis/api-catalog-endpoints": [`${api}/index`, connectors],
   "dev/05-data/models-and-database": [`${schema}/index`],
@@ -90,7 +91,7 @@ const highlights = {
   "standard/10-channels/microsoft-teams": [signatures],
   "standard/13-reference/what-is-new": [support, releases],
   "standard/appendices/release-notes": [support, releases],
-  "standard/09-automate/automations": ["13-ai-os/automations", `${basic}/index`],
+  "standard/09-automate/automations": ["13-ai-os/automations", basicIndex, `${basic}/index`],
   "standard/13-reference/keyboard-reference": [`${apps}/chat`, `${apps}/sheet`],
   "standard/13-reference/known-limits": ["14-office/current-limitations", "09-security/office-active-content"],
 };

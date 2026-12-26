@@ -1,0 +1,106 @@
+---
+import { basic } from "../lib/reference";
+const pages = [...basic.bySlug.values()].sort((a, b) => a.title.localeCompare(b.title, "en"));
+const letters = [...new Set(pages.map(page => page.title[0]))];
+---
+<div class="basic-directory">
+  <p>Open a keyword to see its syntax and implementation. The {pages.length} entries include
+    compiler directives and functions in the default binding list. Alternate spellings share a page.</p>
+  <form role="search" id="basic-search" hidden>
+    <input type="search" name="q" aria-label="Find a BASIC keyword" placeholder="Find a keyword, e.g. TALK" />
+    <button type="submit">Open</button>
+    <button type="reset" hidden>Clear</button>
+  </form>
+  <p role="status" id="basic-matches"></p>
+  <nav aria-label="BASIC keywords by letter" id="letters">
+    {letters.map(letter => <a href={"#letter-" + letter}>{letter}</a>)}
+    <a href="#usage">Usage notes</a>
+  </nav>
+  {letters.map(letter => (
+    <section>
+      <h2 id={"letter-" + letter}>{letter}<a href="#letters">↑ All letters</a></h2>
+      <ul>
+        {pages.filter(page => page.title[0] === letter).map(page => (
+          <li><a data-keyword={page.title} data-spellings={page.entries.map(e => e.name).join("|")} href={page.href}>{page.title}</a></li>
+        ))}
+      </ul>
+    </section>
+  ))}
+  <h2 id="usage">Usage notes</h2>
+  <p>These pages also cover keyword families and older spellings. Check each page for availability.</p>
+  <ul>{basic.notes.map(note => <li><a href={note.href}>{note.title}</a></li>)}</ul>
+  <h2>Language tables</h2>
+  <p><a href="/04-basic-scripting/generated/index.html">Registrations and functions</a>
+    · <a href="/04-basic-scripting/generated/grammar-summary.html">Grammar and aliases</a></p>
+</div>
+
+<script>
+  const form = document.querySelector<HTMLFormElement>("#basic-search");
+  if (form) {
+    const input = form.querySelector("input")!;
+    const clear = form.querySelector<HTMLButtonElement>("[type=reset]")!;
+    const status = document.querySelector("#basic-matches")!;
+    const letters = document.querySelector<HTMLElement>("#letters")!;
+    const links = [...document.querySelectorAll<HTMLAnchorElement>("[data-keyword]")];
+    const normalize = (text: string) => text.toUpperCase().replace(/[-_ ]+/g, " ").trim();
+    let first: HTMLAnchorElement | undefined;
+    function filter() {
+      const query = normalize(input.value);
+      const matches = links.filter(link => {
+        const match = normalize(link.dataset.spellings!).includes(query);
+        link.parentElement!.hidden = !match;
+        return match;
+      });
+      for (const section of document.querySelectorAll<HTMLElement>(".basic-directory section")) {
+        section.hidden = !section.querySelector("li:not([hidden])");
+      }
+      first = matches.find(link => normalize(link.dataset.keyword!) === query) ?? matches[0];
+      clear.hidden = !input.value;
+      letters.hidden = !!query;
+      document.querySelectorAll<HTMLAnchorElement>('.basic-directory h2 a[href="#letters"]').forEach(a => a.hidden = !!query);
+      status.textContent = !query ? "" : matches.length === 1 ? "1 matching page" :
+        matches.length ? matches.length + " matching pages" : "No matches. Try a shorter name.";
+    }
+    form.hidden = false;
+    input.addEventListener("input", filter);
+    form.addEventListener("submit", event => {
+      event.preventDefault();
+      if (input.value.trim()) first?.click();
+    });
+    form.addEventListener("reset", event => {
+      event.preventDefault();
+      input.value = "";
+      filter();
+      input.focus();
+    });
+    window.addEventListener("pageshow", filter);
+    filter();
+  }
+</script>
+
+<style>
+  [hidden] { display: none; }
+  #basic-matches:empty { display: none; }
+  form, nav, h2 { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+  form { margin: 24px 0 16px; }
+  input, button, nav a {
+    font: inherit;
+    color: var(--ink);
+    background: var(--paper);
+    border: 1px solid var(--line);
+    border-radius: 6px;
+    padding: 8px 12px;
+  }
+  input { flex: 1; min-width: 0; }
+  button, nav a { cursor: pointer; font-weight: 600; background: var(--accent-soft); }
+  nav a { text-decoration: none; min-width: 36px; text-align: center; font-size: 14px; }
+  nav, h2 { scroll-margin-top: 100px; }
+  h2 { justify-content: space-between; border-bottom: 1px solid var(--line); }
+  h2 a { font: 500 13px var(--font-mono); letter-spacing: normal; }
+  .basic-directory ul {
+    padding: 0; list-style: none; display: grid; gap: 0 16px;
+    grid-template-columns: repeat(auto-fit, minmax(min(194px, 100%), 1fr));
+  }
+  li a { display: block; font: 600 14px/1.4 var(--font-mono); padding: 7px 0; overflow-wrap: anywhere; }
+  li a:hover, nav a:hover { color: var(--accent-text); }
+</style>

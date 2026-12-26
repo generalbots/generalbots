@@ -17,7 +17,8 @@ The one-argument form sends a `BOT_RESPONSE` on the session's channel. The
 ## Example
 
 ```basic
-name = HEAR "What is your name?"
+TALK "What is your name?"
+HEAR name
 TALK "Hello, " + name
 ```
 

@@ -6,7 +6,9 @@ import ReferenceTopics from "../components/ReferenceTopics.astro";
 import RelatedLinks from "../components/RelatedLinks.astro";
 import { bookMeta } from "../lib/books";
 import { guidesFor } from "../lib/guide-links";
-import { isReference, reference, referenceUrl } from "../lib/reference";
+import BasicDirectory from "../components/BasicDirectory.astro";
+import KeywordSignatures from "../components/KeywordSignatures.astro";
+import { basic, isReference, reference, referenceUrl } from "../lib/reference";
 
 export async function getStaticPaths() {
   const entries = await getCollection("docs", ({ data }) => data.book === "legacy" && isReference(data.pageSlug));
@@ -33,24 +35,32 @@ export async function getStaticPaths() {
       });
     }
   }
+  for (const { pageSlug } of basic.extra) {
+    if (bySlug.has(pageSlug)) throw new Error("BASIC page collision: " + pageSlug);
+    paths.push({ params: { legacy: pageSlug }, props: { pageSlug } });
+  }
   return paths;
 }
 
 type Doc = CollectionEntry<"docs">;
-const { entry: base, indexEntry } = Astro.props as { entry: Doc; indexEntry?: Doc };
+const { entry: base, indexEntry, pageSlug } = Astro.props as { entry?: Doc; indexEntry?: Doc; pageSlug?: string };
 // Astro uses the same route params for /schema.html and /schema/index.html.
 // The requested path disambiguates the overview from the generated tables.
 const entry = indexEntry && Astro.url.pathname.endsWith("/index.html") ? indexEntry : base;
-const { Content } = await renderDoc(entry);
-const data = entry.data;
-const { page, topic } = reference(data.pageSlug);
-const guides = guidesFor(data.pageSlug)
-  .sort((a, b) => Number(b.href === data.movedTo) - Number(a.href === data.movedTo))
+const Content = entry && (await renderDoc(entry)).Content;
+const slug = entry?.data.pageSlug ?? pageSlug!;
+const owner = entry?.data.movedTo;
+const description = entry?.data.description;
+const { page, topic } = reference(slug);
+const keyword = basic.bySlug.get(slug);
+const directory = slug === basic.index.pageSlug;
+const guides = guidesFor(slug)
+  .sort((a, b) => Number(b.href === owner) - Number(a.href === owner))
   .map(guide => ({ href: guide.href, title: `${bookMeta(guide.book)?.short} · ${guide.title}` }));
 ---
 
 <Shell title={`${page.title} · Reference`} canonical={page.href}
-  description={data.description.startsWith("<") ? `${topic.title} · ${page.title}` : data.description}
+  description={description && !description.startsWith("<") ? description : `${topic.title} · ${page.title}`}
   active="legacy">
   <div class="docs-shell">
     <aside class="sidebar">
@@ -63,16 +73,27 @@ const guides = guidesFor(data.pageSlug)
           <span class="sep">/</span>
           <a href={referenceUrl}>Reference index</a>
           <span class="sep">/</span>
-          <a href={`${referenceUrl}#${topic.id}`}>{topic.title}</a>
+          {topic.id === "keywords" && !directory
+            ? <a href={basic.index.href}>{basic.index.title}</a>
+            : <a href={`${referenceUrl}#${topic.id}`}>{topic.title}</a>}
         </nav>
         <article class="prose">
           <span hidden data-pagefind-meta="book">Reference</span>
           <span hidden data-pagefind-meta="topic">{topic.title}</span>
           <h1 class="page-title" data-pagefind-meta="title" data-page-slug={page.pageSlug}>{page.title}</h1>
-          {guides.length > 0 && <RelatedLinks guides links={guides} owner={data.movedTo} />}
+          {!directory && guides.length > 0 && <RelatedLinks guides links={guides} owner={owner} />}
           <div class="prose-body" data-pagefind-body>
-            <Content />
+            {directory && <BasicDirectory />}
+            {Content && <Content />}
+            {keyword && (Content
+              ? <details class="syntax"><summary>Registered forms and source code</summary><KeywordSignatures keyword={keyword} /></details>
+              : <KeywordSignatures keyword={keyword} />)}
           </div>
+          {directory && <RelatedLinks guides links={guides} />}
+          {topic.id === "keywords" && !directory && <nav class="back" aria-label="BASIC navigation">
+            <a href={basic.index.href}>← BASIC keywords A–Z</a>
+            <a href="/dev/en/12-reference/basic.html">Dev guide →</a>
+          </nav>}
         </article>
       </div>
     </main>
@@ -80,6 +101,10 @@ const guides = guidesFor(data.pageSlug)
 </Shell>
 
 <style>
+  .crumbs { flex-wrap: wrap; }
+  .page-title, .syntax { overflow-wrap: anywhere; }
+  .syntax summary { cursor: pointer; font-weight: 600; }
+  .back { display: flex; flex-wrap: wrap; gap: 16px; justify-content: space-between; border-top: 1px solid var(--line); padding-top: 18px; margin-top: 24px; }
   .prose-body :global(:is(tr, h2, h3):target) {
     background: color-mix(in srgb, #f28c28 15%, var(--paper));
     box-shadow: inset 3px 0 #f28c28;

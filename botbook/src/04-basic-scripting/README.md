@@ -1,6 +1,6 @@
 # BASIC syntax and examples 🟡 BETA
 
-[Registrations and aliases](./generated/index.md) · [Grammar](./generated/grammar-summary.md) · [Dialog signatures](./generated/dialog.md)
+[BASIC keywords A–Z](https://docs.generalbots.org/reference/basic.html) · [Registrations and aliases](./generated/index.md) · [Grammar](./generated/grammar-summary.md) · [Dialog signatures](./generated/dialog.md)
 
 ## Keyword categories
 
@@ -26,7 +26,6 @@ TALK name
 - [SWITCH](./keyword-switch.md)
 - [Face API Keywords](./keyword-face-api.md)
 - [GOTO Keyword](./keyword-goto.md)
-- [Complete Keyword Reference](./generated/index.md)
 - [START MEET / JOIN MEET Keywords](./keyword-start-meet.md)
 - [SYNCHRONIZE](./keyword-synchronize.md)
 - [KB Statistics Keywords](./keywords-kb-statistics.md)
