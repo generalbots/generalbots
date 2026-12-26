@@ -84,6 +84,35 @@
     if (!raw || raw.indexOf("!") >= 0 || !sheetName || sheetName === activeSheetName()) return raw;
     return quoteSheet(sheetName) + "!" + raw;
   }
+  function sheetFromRange(text) {
+    const raw = String(text || "").trim();
+    if (!raw) return "";
+    const data = window.SheetChartingData;
+    if (!data || typeof data.parseAreas !== "function" || typeof data.parseSeriesRange !== "function") return "";
+    const areas = data.parseAreas(raw);
+    for (let i = 0; i < areas.length; i += 1) {
+      const parsed = data.parseSeriesRange(areas[i]);
+      if (parsed && parsed.sheet) return String(parsed.sheet);
+    }
+    return "";
+  }
+  function sourceSheetName(source) {
+    if (source && source.sheet) return String(source.sheet);
+    const candidates = [];
+    if (source) {
+      candidates.push(source.data_range, source.label_range);
+      const series = source.definition && Array.isArray(source.definition.series) ? source.definition.series : [];
+      series.forEach(function (item) {
+        if (!item) return;
+        candidates.push(item.values_ref, item.categories_ref, item.name_ref);
+      });
+    }
+    for (let i = 0; i < candidates.length; i += 1) {
+      const found = sheetFromRange(candidates[i]);
+      if (found) return found;
+    }
+    return activeSheetName();
+  }
   function colName(index) {
     let n = Number(index) + 1;
     let out = "";
@@ -93,14 +122,6 @@
       n = Math.floor((n - 1) / 26);
     }
     return out;
-  }
-  function columnRange(text, sheetName, columnIndex) {
-    const parsed = window.SheetChartingData && window.SheetChartingData.parseRange
-      ? window.SheetChartingData.parseRange(String(text || "").replace(/^[^!]+!/, ""))
-      : null;
-    if (!parsed) return "";
-    const col = colName(columnIndex);
-    return applySheet(col + (parsed.start.row + 1) + ":" + col + (parsed.end.row + 1), sheetName);
   }
   function transposeBound(bound) {
     const labels = bound.labels || [];
@@ -246,7 +267,7 @@
     });
     body.appendChild(chooser);
 
-    const sourceSheet = source.sheet || activeSheetName();
+    const sourceSheet = sourceSheetName(source);
     const sheetOptions = sheetNames();
     const dataPane = document.createElement("div");
     dataPane.className = "ss-charting-data-pane";
@@ -352,9 +373,31 @@
     body.appendChild(dataPane);
 
     const sourceOptions = source.options || {};
-    const initialSeriesConfig = Array.isArray(source.seriesConfig)
+    const rawConfigs = Array.isArray(source.seriesConfig)
       ? source.seriesConfig
       : (Array.isArray(sourceOptions.seriesConfig) ? sourceOptions.seriesConfig : null);
+    function configsFromDefinition(configs) {
+      const definitions = source.definition && Array.isArray(source.definition.series) ? source.definition.series : [];
+      if (!definitions.length) return null;
+      const datasets = Array.isArray(source.datasets) ? source.datasets : [];
+      function key(value) {
+        return String(value == null ? "" : value).replace(/\$/g, "").replace(/'/g, "").trim().toUpperCase();
+      }
+      return definitions.map(function (def, index) {
+        const cfg = configs && configs[index] ? configs[index] : {};
+        const dataset = datasets[index] || {};
+        const match = !cfg.values || !def.values_ref || key(cfg.values) === key(def.values_ref);
+        return {
+          label: String((match && cfg.label) || def.name || dataset.label || ""),
+          values: String(def.values_ref || cfg.values || ""),
+          color: String(cfg.color || dataset.color || ""),
+          type: String(cfg.type || "auto"),
+          axis: String(cfg.axis || "primary"),
+          format: String(cfg.format || ""),
+        };
+      });
+    }
+    const initialSeriesConfig = configsFromDefinition(rawConfigs) || rawConfigs;
     let seriesConfig = Array.isArray(initialSeriesConfig) ? initialSeriesConfig.map(function (item) {
       return {
         label: String(item.label || ""),
@@ -371,11 +414,24 @@
     let initialUnsupported = "";
 
     function seriesHeader(index) {
-      return columnRange(rangeInput.value, sheetSelect.value, (function () {
-        const parsed = window.SheetChartingData.parseRange(String(rangeInput.value || "").replace(/^[^!]+!/, ""));
-        if (!parsed) return 0;
-        return parsed.start.col + ((labelToggle.checked && parsed.end.col > parsed.start.col) ? 1 : 0) + index;
-      })());
+      const liveSeries = currentBound && currentBound.series && currentBound.series[index];
+      if (liveSeries && liveSeries.values_ref) return liveSeries.values_ref;
+      const parsed = window.SheetChartingData.parseRange(String(rangeInput.value || "").replace(/^[^!]+!/, ""));
+      if (!parsed) return "";
+      const labelColumn = labelToggle.checked && parsed.end.col > parsed.start.col;
+      const firstDataCol = parsed.start.col + (labelColumn ? 1 : 0);
+      const firstDataRow = parsed.start.row + (headerToggle.checked ? 1 : 0);
+      if (firstDataCol > parsed.end.col || firstDataRow > parsed.end.row) return "";
+      if (transposed) {
+        const row = firstDataRow + index;
+        if (row > parsed.end.row) return "";
+        const ref = colName(firstDataCol) + (row + 1) + ":" + colName(parsed.end.col) + (row + 1);
+        return applySheet(ref, sheetSelect.value);
+      }
+      const col = firstDataCol + index;
+      if (col > parsed.end.col) return "";
+      const ref = colName(col) + (firstDataRow + 1) + ":" + colName(col) + (parsed.end.row + 1);
+      return applySheet(ref, sheetSelect.value);
     }
 
     function computeBound() {
@@ -678,7 +734,7 @@
         title: titleInput.value,
         data_range: applySheet(rangeInput.value, sheetSelect.value),
         sheet: sheetSelect.value,
-        label_range: categoryInput.value,
+        label_range: applySheet(categoryInput.value, sheetSelect.value),
         labels: bound.labels,
         datasets: bound.series.map(function (series) {
           return {
@@ -693,7 +749,7 @@
         seriesConfig: seriesConfig ? seriesConfig.map(function (item) {
           return {
             label: item.label || "",
-            values: item.values || "",
+            values: applySheet(item.values || "", sheetSelect.value),
             color: item.color || "",
             type: item.type || "auto",
             axis: item.axis || "primary",
@@ -742,7 +798,7 @@
         seriesConfig = (currentBound.series || []).map(function (item, index) {
           return {
             label: item.label || "",
-            values: seriesHeader(index),
+            values: item.values_ref || seriesHeader(index),
             color: item.color || "",
             type: item.type || "auto",
             axis: item.axis || "primary",

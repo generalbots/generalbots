@@ -42,6 +42,16 @@ pub(crate) fn resolve_chart_data(
                 series.categories_ref = canonical.clone();
             }
         }
+    } else {
+        let shared_ref = out.series.iter().find_map(|series| series.categories_ref.clone());
+        for series in &mut out.series {
+            if series.categories.is_empty() && !out.labels.is_empty() {
+                series.categories = out.labels.clone();
+                if series.categories_ref.is_none() {
+                    series.categories_ref = shared_ref.clone();
+                }
+            }
+        }
     }
     if out.labels.is_empty() {
         if let Some(first) = out.series.first() {
@@ -49,6 +59,22 @@ pub(crate) fn resolve_chart_data(
         }
     }
     out
+}
+
+/// Resolves and canonicalizes an explicit category label range so a label-only
+/// edit keeps its source sheet binding.
+pub(crate) fn resolve_chart_labels(
+    range: &str,
+    default_ws: usize,
+    worksheets: &[Worksheet],
+) -> Option<(Vec<String>, String)> {
+    let trimmed = range.trim();
+    if trimmed.is_empty() {
+        return None;
+    }
+    let labels = resolve_range_labels(trimmed, default_ws, worksheets);
+    let canonical = canonical_range_ref(trimmed, default_ws, worksheets)?;
+    Some((labels, canonical))
 }
 
 struct RectResult {

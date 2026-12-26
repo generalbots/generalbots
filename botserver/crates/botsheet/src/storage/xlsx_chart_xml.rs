@@ -112,7 +112,7 @@ fn series_for(
         .collect()
 }
 
-fn series_xml(series: &[SeriesXml]) -> String {
+fn series_xml(series: &[SeriesXml], scatter: bool) -> String {
     let mut out = String::new();
     for (index, item) in series.iter().enumerate() {
         out.push_str("<c:ser>");
@@ -128,20 +128,30 @@ fn series_xml(series: &[SeriesXml]) -> String {
                 escape_xml(name.trim())
             ));
         }
-        if let Some(reference) = item
+        let categories = item
             .categories_ref
             .as_deref()
-            .filter(|value| !value.trim().is_empty())
-        {
+            .filter(|value| !value.trim().is_empty());
+        if scatter {
+            let x_ref = categories.unwrap_or(item.values_ref.trim());
             out.push_str(&format!(
-                r#"<c:cat><c:strRef><c:f>{}</c:f></c:strRef></c:cat>"#,
-                escape_xml(reference.trim())
+                r#"<c:xVal><c:numRef><c:f>{}</c:f></c:numRef></c:xVal><c:yVal><c:numRef><c:f>{}</c:f></c:numRef></c:yVal>"#,
+                escape_xml(x_ref.trim()),
+                escape_xml(item.values_ref.trim())
+            ));
+        } else {
+            if let Some(reference) = categories {
+                out.push_str(&format!(
+                    r#"<c:cat><c:strRef><c:f>{}</c:f></c:strRef></c:cat>"#,
+                    escape_xml(reference.trim())
+                ));
+            }
+            out.push_str(&format!(
+                r#"<c:val><c:numRef><c:f>{}</c:f></c:numRef></c:val>"#,
+                escape_xml(item.values_ref.trim())
             ));
         }
-        out.push_str(&format!(
-            r#"<c:val><c:numRef><c:f>{}</c:f></c:numRef></c:val></c:ser>"#,
-            escape_xml(item.values_ref.trim())
-        ));
+        out.push_str("</c:ser>");
     }
     out
 }
@@ -179,8 +189,8 @@ pub(super) fn chart_xml(
     renames: &[(String, String)],
 ) -> String {
     let series = series_for(chart, worksheets, sheet_index, renames);
-    let series_body = series_xml(&series);
     let tag = chart_type_tag(&chart.chart_type);
+    let series_body = series_xml(&series, tag == "scatterChart");
     let plot = match tag {
         "doughnutChart" => format!(
             r#"<c:doughnutChart><c:varyColors val="0"/>{series_body}{hole}</c:doughnutChart>"#,
@@ -286,15 +296,23 @@ pub(super) fn matches_model(
         return false;
     }
     let series = series_for(chart, worksheets, sheet_index, renames);
+    let definition_count = chart
+        .definition
+        .as_ref()
+        .map(|definition| definition.series.len())
+        .filter(|count| *count > 0);
+    let expected_count = definition_count.unwrap_or(series.len());
     let count = xml.matches("<c:ser").count().max(xml.matches("<ser").count());
-    if count != series.len() {
+    if count != expected_count {
         return false;
     }
+    let mut cursor = 0usize;
     for item in &series {
-        let values_ok = xml.contains(&item.values_ref)
-            || xml.contains(&escape_xml(&item.values_ref));
-        if !values_ok {
-            return false;
+        if !item.values_ref.trim().is_empty() {
+            let Some(found) = find_reference(xml, &item.values_ref, cursor) else {
+                return false;
+            };
+            cursor = found + 1;
         }
         if let Some(reference) = item.categories_ref.as_deref() {
             if !(xml.contains(reference) || xml.contains(&escape_xml(reference))) {
@@ -308,4 +326,24 @@ pub(super) fn matches_model(
         }
     }
     true
+}
+
+fn find_reference(xml: &str, reference: &str, from: usize) -> Option<usize> {
+    if from > xml.len() {
+        return None;
+    }
+    let tail = &xml[from..];
+    let raw = tail.find(reference).map(|position| from + position);
+    let escaped_reference = escape_xml(reference);
+    let escaped = if escaped_reference != reference {
+        tail.find(&escaped_reference).map(|position| from + position)
+    } else {
+        None
+    };
+    match (raw, escaped) {
+        (Some(first), Some(second)) => Some(first.min(second)),
+        (Some(first), None) => Some(first),
+        (None, Some(second)) => Some(second),
+        (None, None) => None,
+    }
 }

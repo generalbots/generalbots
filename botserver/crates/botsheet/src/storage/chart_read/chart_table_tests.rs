@@ -102,6 +102,33 @@ fn explicit_label_range_can_live_on_another_sheet() {
 }
 
 #[test]
+fn non_contiguous_areas_share_first_labels_and_categories_ref() {
+    let worksheets = vec![sheet(
+        "Plan1",
+        &[
+            (0, 0, "Month"),
+            (0, 1, "Sales"),
+            (0, 2, "Cost"),
+            (1, 0, "Jan"),
+            (1, 1, "-40"),
+            (1, 2, "5"),
+            (2, 0, "Feb"),
+            (2, 1, "80"),
+            (2, 2, "12"),
+        ],
+    )];
+    let data = resolve_chart_data("A1:B3,C1:C3", None, 0, &worksheets);
+    assert_eq!(data.labels, vec!["Jan", "Feb"]);
+    assert_eq!(data.series.len(), 2);
+    assert_eq!(data.series[0].categories, vec!["Jan", "Feb"]);
+    assert_eq!(data.series[1].categories, vec!["Jan", "Feb"]);
+    assert_eq!(
+        data.series[1].categories_ref.as_deref(),
+        Some("Plan1!$A$2:$A$3")
+    );
+}
+
+#[test]
 fn out_of_bounds_default_sheet_is_reported_not_panicked() {
     let worksheets = vec![sheet("Plan1", &[(0, 0, "1")])];
     let (values, status) = resolve_values_checked("A1", 4, &worksheets);

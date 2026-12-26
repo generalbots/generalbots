@@ -163,6 +163,47 @@
     }
     return { low: bound(src.min), high: bound(src.max) };
   }
+  function colName(index) {
+    let n = Number(index) + 1;
+    let out = "";
+    while (n > 0) {
+      const r = (n - 1) % 26;
+      out = String.fromCharCode(65 + r) + out;
+      n = Math.floor((n - 1) / 26);
+    }
+    return out;
+  }
+  function quotedSheetName(name) {
+    const text = String(name || "");
+    if (/^[A-Za-z_][A-Za-z0-9_]*$/.test(text)) return text;
+    return "'" + text.replace(/'/g, "''") + "'";
+  }
+  function rangeRef(sheet, r0, c0, r1, c1) {
+    const start = "$" + colName(c0) + "$" + (r0 + 1);
+    const end = "$" + colName(c1) + "$" + (r1 + 1);
+    const body = r0 === r1 && c0 === c1 ? start : start + ":" + end;
+    return (sheet ? quotedSheetName(sheet) + "!" : "") + body;
+  }
+  function refKey(value) {
+    return String(value == null ? "" : value).replace(/\$/g, "").replace(/'/g, "").trim().toUpperCase();
+  }
+  function sameSeriesRef(configured, live) {
+    if (!configured || !live) return true;
+    return refKey(configured) === refKey(live);
+  }
+  function transposeModel(labels, series) {
+    if (!series.length) return { labels: labels, series: series };
+    const nextSeries = labels.map(function (labelText, rowIndex) {
+      return {
+        label: labelText || String(rowIndex + 1),
+        data: series.map(function (item) { return item.data ? item.data[rowIndex] : null; }),
+      };
+    });
+    return {
+      labels: series.map(function (item, index) { return item.label || ("Series " + (index + 1)); }),
+      series: nextSeries,
+    };
+  }
   function bindRange(text, options) {
     if (typeof text !== "string") return { range: text || "", labels: [], series: [] };
     const areas = splitAreas(text);
@@ -248,6 +289,9 @@
       series.push({
         label: header,
         data: rows.map(function (row) { return row[c - firstDataCol]; }),
+        values_ref: rangeRef(range.sheet, firstDataRow, c, range.end.row, c),
+        name_ref: firstRowHasHeader ? rangeRef(range.sheet, range.start.row, c, range.start.row, c) : "",
+        categories_ref: labelColumnIsData ? "" : rangeRef(range.sheet, firstDataRow, range.start.col, range.end.row, range.start.col),
       });
     }
     return { range: text, labels: labels.slice(0, rowCount), series: series };
@@ -286,18 +330,22 @@
     const values = [];
     walkAreas(ref, function (r, c, sheet) {
       const raw = read(r, c, sheet);
-      const numeric = Number(raw);
-      if (raw !== "" && raw != null && Number.isFinite(numeric)) values.push(numeric);
+      const numeric = raw === "" || raw == null ? NaN : Number(raw);
+      values.push(Number.isFinite(numeric) ? numeric : null);
     });
     return values;
   }
-  function seriesRangeLabels(ref, read = cellValue) {
+  function seriesRangeLabels(ref, read = cellValue, fillBlanks) {
     const labels = [];
-    walkAreas(ref, function (r, c, sheet) { const raw = read(r, c, sheet); if (raw !== "" && raw != null) labels.push(String(raw)); });
+    walkAreas(ref, function (r, c, sheet) {
+      const raw = read(r, c, sheet);
+      if (raw !== "" && raw != null) labels.push(String(raw));
+      else if (fillBlanks) labels.push("");
+    });
     return labels;
   }
   function rangeLabels(text) {
-    return typeof text === "string" && text.trim() ? seriesRangeLabels(text) : [];
+    return typeof text === "string" && text.trim() ? seriesRangeLabels(text, cellValue, true) : [];
   }
   function modelFromDefinition(def, read) {
     const definitions = (def.definition && def.definition.series) || [];
@@ -312,11 +360,12 @@
       if (!data.length && (!read || !item.values_ref) && item.values?.length) data = numbers(item.values).filter(function (v) { return v != null; });
       if (!data.length && (!read || !item.values_ref) && existing) data = numbers(existing.data).filter(function (v) { return v != null; });
       if (!data.length && !read) return;
-      const categories = item.categories_ref ? seriesRangeLabels(item.categories_ref, read) : (item.categories || []);
+      const categories = item.categories_ref ? seriesRangeLabels(item.categories_ref, read, true) : (item.categories || []);
       if (!labels.length && categories.length) labels = categories.slice();
       const resolvedNames = item.name_ref ? seriesRangeLabels(item.name_ref, read) : [];
       const liveName = resolvedNames.length && String(resolvedNames[0]).trim() !== "" ? String(resolvedNames[0]).trim() : "";
-      const configuredName = configs[index] && configs[index].label ? String(configs[index].label).trim() : "";
+      const config = configs[index];
+      const configuredName = config && config.label && sameSeriesRef(config.values, item.values_ref) ? String(config.label).trim() : "";
       series.push({
         label: configuredName || liveName || item.name || (existing && existing.label) || "",
         color: (existing && existing.color) || "",
@@ -334,8 +383,8 @@
     const bound = bindRange(def.data_range, { ...def.options, readCell: read });
     const live = read ? bound.series : (bound.series || []).filter(function (item) { return (item.data || []).some(function (value) { return value != null; }); });
     if (!live.length && !read) return null;
-    let labels = def.label_range && String(def.label_range).trim() ? seriesRangeLabels(String(def.label_range), read) : [];
-    if (!labels.length) labels = bound.labels && bound.labels.length ? bound.labels : (def.labels || []).slice();
+    let labels = def.label_range && String(def.label_range).trim() ? seriesRangeLabels(String(def.label_range), read, true) : [];
+    if (!labels.some(function (label) { return String(label).trim() !== ""; })) labels = bound.labels && bound.labels.length ? bound.labels : (def.labels || []).slice();
     if (!def.datasets || !def.datasets.length) return { labels: labels, series: live };
     if (!read && live.length !== def.datasets.length) return null;
     return { labels: labels, series: live.map(function (item, index) {
@@ -368,6 +417,11 @@
     if (live) {
       labels = live.labels;
       series = live.series;
+      if (options.transposed) {
+        const transposed = transposeModel(labels, series);
+        labels = transposed.labels;
+        series = transposed.series;
+      }
     } else if (def.datasets && def.datasets.length) {
       labels = (def.labels || []).slice();
       series = def.datasets.map(function (dataset) {
