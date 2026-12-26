@@ -9,7 +9,12 @@
   var core = globalThis.GBOffice;
   var page = globalThis.GBOfficePage;
   var uiFactory = globalThis.GBOfficeUI;
-  if (!core || !page || !uiFactory || globalThis.__gbOfficeBooted) return;
+  if (!core || !onOfficeSurface()) return;
+  // Presence is independent of assistant UI, settings and account readiness.
+  // This also lets the suite suppress a misleading install suggestion when
+  // the extension is present but an optional office component fails to load.
+  installHandshake();
+  if (!page || !uiFactory || globalThis.__gbOfficeBooted) return;
   globalThis.__gbOfficeBooted = true;
   var app = page.app;
 
@@ -244,7 +249,30 @@
     ui.showChip(rect);
   }
 
+  // Match only the manifest's office surfaces (including its explicit
+  // loopback origins). Do not announce if this script is run elsewhere.
+  function onOfficeSurface() {
+    if (window.top !== window) return false;
+    var url;
+    try { url = new URL(location.href); } catch (error) { return false; }
+    var host = url.hostname;
+    var path = url.pathname;
+    if (url.protocol === "https:") {
+      if (host === "docs.google.com") {
+        return /^\/(document|spreadsheets|presentation)\//.test(path);
+      }
+      if (host === "sheets.google.com" || host === "slides.google.com") return true;
+      if (/(^|\.)(generalbots\.org|generalbots\.com|pragmatismo\.com\.br)$/.test(host)) {
+        return /^\/suite\/(docs|sheet|slides)\//.test(path);
+      }
+    }
+    return url.protocol === "http:" && (host === "localhost" || host === "127.0.0.1") &&
+      /^\/suite\/(docs|sheet|slides)\//.test(path);
+  }
+
   function installHandshake() {
+    if (globalThis.__gbOfficePresenceBooted || !document.documentElement) return;
+    globalThis.__gbOfficePresenceBooted = true;
     document.documentElement.setAttribute("data-gb-botplugin", "present");
     var marker = document.getElementById("gb-botplugin-marker");
     if (!marker) {
@@ -257,7 +285,10 @@
     try { window.postMessage(core.buildHandshake(), location.origin); } catch (error) { /* ignore */ }
     window.addEventListener("message", function (event) {
       if (event.origin !== location.origin || event.source !== window) return;
-      if (!event.data || event.data.type !== "GB_BOTPLUGIN_PING") return;
+      var data = event.data;
+      // Only presence queries, never executable actions or arbitrary payloads.
+      if (!data || typeof data !== "object" || Array.isArray(data) ||
+          Object.keys(data).length !== 1 || data.type !== "GB_BOTPLUGIN_PING") return;
       try { window.postMessage(core.buildHandshake(), location.origin); } catch (error) { /* ignore */ }
     });
   }
@@ -310,7 +341,6 @@
 
   function boot() {
     setupUi();
-    installHandshake();
     installRuntimeListener();
     installStorageListener();
     document.addEventListener("mouseup", function (event) {
