@@ -1,0 +1,23 @@
+name: Docs page-break save evidence
+
+on:
+  push:
+    branches: [fix/docs-page-break-save]
+
+permissions:
+  contents: read
+
+jobs:
+  docs:
+    name: Botdocs DOCX patch tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: ./.github/actions/rust-setup
+        with:
+          cache-scope: docs-pagebreak
+      - name: DOCX patch and fidelity tests
+        run: |
+          cargo test --locked -p botdocs --lib docx_patch
+          cargo test --locked -p botdocs --lib docx_fidelity

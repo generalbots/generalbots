@@ -339,3 +339,51 @@ fn real_resume_edit_changes_exactly_one_paragraph() -> Result<(), String> {
     assert_eq!(report.re_emitted, 1);
     Ok(())
 }
+
+#[test]
+fn page_break_paragraph_is_preserved_and_does_not_block_other_edits() -> Result<(), String> {
+    let xml = document(concat!(
+        r#"<w:p><w:r><w:t>Intro</w:t></w:r></w:p>"#,
+        r#"<w:p><w:r><w:rPr><w:lang w:val="pt-BR"/></w:rPr><w:t xml:space="preserve">Before page </w:t></w:r>"#,
+        r#"<w:r><w:rPr><w:lang w:val="pt-BR"/></w:rPr><w:br w:type="page"/></w:r></w:p>"#,
+        r#"<w:p><w:r><w:t>After</w:t></w:r></w:p>"#
+    ));
+    let page_break = r#"<w:r><w:rPr><w:lang w:val="pt-BR"/></w:rPr><w:br w:type="page"/></w:r>"#;
+
+    let same_html = r#"<p>Intro</p><p>Before page </p><div class="gb-doc-page-break"></div><p>After</p>"#;
+    let same_model = crate::storage_core::html_to_paragraphs(same_html);
+    let (same_xml, same_report) =
+        patch_document_xml_with_content(&xml, &same_model, Some(same_html));
+    let same_xml = same_xml.ok_or_else(|| {
+        format!(
+            "unchanged page-break paragraph refused: {}",
+            same_report.warning_codes()
+        )
+    })?;
+    assert_eq!(same_xml, xml, "an untouched page break must not rewrite anything");
+    assert_eq!(same_report.preserved, 3);
+    assert_eq!(same_report.warnings, Vec::new());
+
+    let edited_html = r#"<p>Intro</p><p>Before page edited </p><div class="gb-doc-page-break"></div><p>After</p>"#;
+    let edited_model = crate::storage_core::html_to_paragraphs(edited_html);
+    let (edited_xml, edited_report) =
+        patch_document_xml_with_content(&xml, &edited_model, Some(edited_html));
+    let edited_xml = edited_xml.ok_or_else(|| {
+        format!(
+            "edit beside page break refused: {}",
+            edited_report.warning_codes()
+        )
+    })?;
+    assert_eq!(edited_report.warnings, Vec::new());
+    assert_eq!(edited_report.re_emitted, 1);
+    assert_eq!(edited_xml.matches(page_break).count(), 1, "{edited_xml}");
+    assert!(
+        edited_xml.contains(
+            r#"<w:r><w:rPr><w:lang w:val="pt-BR"/></w:rPr><w:t xml:space="preserve">Before page edited </w:t></w:r>"#
+        ),
+        "the edited text keeps its run properties: {edited_xml}"
+    );
+    assert!(edited_xml.contains("<w:t>Intro</w:t>"), "{edited_xml}");
+    assert!(edited_xml.contains("<w:t>After</w:t>"), "{edited_xml}");
+    Ok(())
+}
