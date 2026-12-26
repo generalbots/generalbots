@@ -3,6 +3,7 @@
 use std::collections::{BTreeMap, HashSet};
 
 use chrono::NaiveDate;
+use uuid::Uuid;
 
 use alterion_mpp_parser::{Calendar, CalendarDay, CalendarException as MppException, Shift};
 
