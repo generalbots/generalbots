@@ -111,6 +111,10 @@
                 assessment = global.GBRetailMetrics.stockAssessment(ctx.stock, state.stockLoaded === true);
             }
             if (state.branchDenied) ctx.states.denied(saEl, reload.stock, "list");
+            else if (state.stockDenied) ctx.states.error(saEl, reload.stock, "list", {
+                errorTitleKey: "error-permission-denied",
+                errorTitleFallback: "You don't have permission to perform this action.",
+            });
             else if (state.stockError) ctx.states.error(saEl, reload.stock, "list");
             else if (!assessment || assessment.state === "unloaded") ctx.states.loading(saEl, "list");
             else if (assessment.state === "empty") ctx.states.empty(saEl, {
