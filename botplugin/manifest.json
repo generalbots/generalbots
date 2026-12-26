@@ -87,10 +87,12 @@
       ],
       "js": [
         "office/00_i18n.js",
+        "office/00_shortcuts_i18n.js",
         "office/00_core.js",
         "office/00_selection.js",
         "office/01_ui.js",
         "office/02_context.js",
+        "office/02_shortcuts.js",
         "office/03_boot.js"
       ],
       "css": ["identity-tokens.css", "fonts.css", "office/office.css"],

@@ -1,7 +1,7 @@
 /*
  * Selection/context extraction and DOM mutation helpers for the office
- * assistant (#4798). Reads the current selection only when called by a user
- * action; never reads the clipboard or logs document content.
+ * assistant (#4798/#4800). Reads the current selection only when called by a
+ * user action; never reads the clipboard or logs document content.
  */
 (function (global) {
   "use strict";
@@ -35,15 +35,111 @@
     return editable;
   }
 
-  function capture() {
+  function activeElementFrom(doc, depth) {
+    if (!doc || depth > 4) return null;
+    var active = doc.activeElement || null;
+    if (!active) return null;
+    if ((active.tagName === "IFRAME" || active.tagName === "FRAME") && depth < 4) {
+      try {
+        var inner = active.contentDocument;
+        if (inner) {
+          var nested = activeElementFrom(inner, depth + 1);
+          if (nested && nested !== inner.body) return nested;
+        }
+      } catch (error) {
+        // cross-origin frame: keep the frame element itself
+      }
+    }
+    return active;
+  }
+
+  function editorFrameDocument(doc) {
+    if (!doc || typeof doc.querySelectorAll !== "function") return null;
+    var frames = null;
+    try { frames = doc.querySelectorAll("iframe"); } catch (error) { frames = null; }
+    if (!frames) return null;
+    for (var i = 0; i < frames.length; i += 1) {
+      var frame = frames[i];
+      var marker = String(frame.className || "") + " " +
+        String(frame.id || "") + " " + String(frame.name || "");
+      if (!/docs-texteventtarget/i.test(marker)) continue;
+      try {
+        if (frame.contentDocument) return frame.contentDocument;
+      } catch (error) {
+        // cross-origin frame: ignore
+      }
+    }
+    return null;
+  }
+
+  function selectionWindows(active) {
+    var windows = [];
+    function add(win) {
+      if (!win || typeof win.getSelection !== "function") return;
+      for (var i = 0; i < windows.length; i += 1) {
+        if (windows[i] === win) return;
+      }
+      windows.push(win);
+    }
+    if (active && active.ownerDocument && active.ownerDocument.defaultView) {
+      add(active.ownerDocument.defaultView);
+    }
+    try { add(window); } catch (error) { /* ignore */ }
+    if (app === "docs") {
+      var frameDoc = editorFrameDocument(document);
+      if (frameDoc && frameDoc.defaultView) add(frameDoc.defaultView);
+    }
+    return windows;
+  }
+
+  function inputEventCtor(element) {
+    try {
+      var doc = element && element.ownerDocument;
+      var win = doc && doc.defaultView;
+      if (win && typeof win.InputEvent === "function") return win.InputEvent;
+    } catch (error) { /* fall through */ }
+    if (typeof globalThis.InputEvent === "function") return globalThis.InputEvent;
+    return null;
+  }
+
+  function dispatchInput(element, inputType, text) {
+    if (!element || typeof element.dispatchEvent !== "function") return;
+    var Ctor = inputEventCtor(element);
+    var event = null;
+    if (Ctor) {
+      try {
+        event = new Ctor("input", {
+          bubbles: true,
+          inputType: inputType,
+          data: text
+        });
+      } catch (error) {
+        event = null;
+      }
+    }
+    if (!event) {
+      var doc = (element && element.ownerDocument) || document;
+      if (doc && typeof doc.createEvent === "function") {
+        event = doc.createEvent("Event");
+        event.initEvent("input", true, false);
+      } else if (typeof globalThis.Event === "function") {
+        event = new globalThis.Event("input", { bubbles: true });
+      }
+    }
+    if (event) element.dispatchEvent(event);
+  }
+
+  function capture(options) {
+    var opts = options || {};
+    var allowCollapsed = opts.allowCollapsed === true;
     var context = { text: "", editable: false };
     var target = null;
-    var active = document.activeElement;
+    var active = activeElementFrom(document, 0);
     if (active && insideOwnUi(active)) active = null;
     if (active && (active.tagName === "TEXTAREA" || active.tagName === "INPUT")) {
       if (!active.disabled && !active.readOnly &&
           typeof active.selectionStart === "number" &&
-          active.selectionStart !== active.selectionEnd) {
+          (allowCollapsed || active.selectionStart !== active.selectionEnd)) {
         var start = active.selectionStart;
         var end = active.selectionEnd;
         context.text = String(active.value || "").slice(start, end);
@@ -51,26 +147,30 @@
         target = { kind: "field", element: active, start: start, end: end };
       }
     }
-    var selection = null;
-    try { selection = window.getSelection(); } catch (error) { selection = null; }
-    if (!context.text && selection && selection.rangeCount > 0 && !selection.isCollapsed) {
+    var windows = selectionWindows(active);
+    for (var w = 0; w < windows.length && !target; w += 1) {
+      var selection = null;
+      try { selection = windows[w].getSelection(); } catch (error) { selection = null; }
+      if (!selection || !selection.rangeCount) continue;
+      if (!allowCollapsed && selection.isCollapsed) continue;
       var range = selection.getRangeAt(0);
-      if (!insideOwnUi(range.commonAncestorContainer)) {
-        var selected = "";
-        try { selected = range.toString(); } catch (error) { selected = ""; }
-        if (selected) {
-          context.text = selected;
-          var editable = editableAncestor(range.commonAncestorContainer);
-          if (editable) {
-            context.editable = true;
-            target = {
-              kind: "range",
-              element: editable,
-              range: range.cloneRange(),
-              text: selected
-            };
-          }
-        }
+      if (insideOwnUi(range.commonAncestorContainer)) continue;
+      var selected = "";
+      try { selected = range.toString(); } catch (error) { selected = ""; }
+      if (!selected && !allowCollapsed) continue;
+      if (!context.text && selected) context.text = selected;
+      var editable = editableAncestor(range.commonAncestorContainer);
+      if (editable) {
+        context.editable = true;
+        target = {
+          kind: "range",
+          element: editable,
+          range: range.cloneRange(),
+          text: selected
+        };
+        if (selected) break;
+      } else if (selected) {
+        break;
       }
     }
 
@@ -109,23 +209,21 @@
       } else {
         element.value = element.value.slice(0, target.start) + text + element.value.slice(target.end);
       }
-      var event;
-      try {
-        event = new InputEvent("input", {
-          bubbles: true,
-          inputType: "insertReplacementText",
-          data: text
-        });
-      } catch (error) {
-        event = document.createEvent("Event");
-        event.initEvent("input", true, false);
-      }
-      element.dispatchEvent(event);
+      dispatchInput(element, "insertReplacementText", text);
       return element.value.indexOf(text) >= 0;
     }
     if (target.kind === "range") {
       if (!element || !element.isConnected) return false;
-      var selection = window.getSelection();
+      var ownerDoc = element.ownerDocument || document;
+      var ownerWin = ownerDoc.defaultView || window;
+      var selection = null;
+      try {
+        selection = ownerWin && typeof ownerWin.getSelection === "function"
+          ? ownerWin.getSelection()
+          : window.getSelection();
+      } catch (error) {
+        selection = null;
+      }
       if (!selection) return false;
       try {
         selection.removeAllRanges();
@@ -136,31 +234,21 @@
       }
       var inserted = false;
       try {
-        inserted = typeof document.execCommand === "function" &&
-          document.execCommand("insertText", false, text);
+        inserted = typeof ownerDoc.execCommand === "function" &&
+          ownerDoc.execCommand("insertText", false, text);
       } catch (error) {
         inserted = false;
       }
       if (!inserted) {
         try {
           target.range.deleteContents();
-          target.range.insertNode(document.createTextNode(text));
+          target.range.insertNode(ownerDoc.createTextNode(text));
           inserted = true;
         } catch (error) {
           inserted = false;
         }
       }
-      if (inserted) {
-        try {
-          element.dispatchEvent(new InputEvent("input", {
-            bubbles: true, inputType: "insertText", data: text
-          }));
-        } catch (error) {
-          var fallback = document.createEvent("Event");
-          fallback.initEvent("input", true, false);
-          element.dispatchEvent(fallback);
-        }
-      }
+      if (inserted) dispatchInput(element, "insertText", text);
       return inserted;
     }
     return false;

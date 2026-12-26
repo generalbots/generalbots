@@ -173,7 +173,14 @@
       type: "GB_BOTPLUGIN_READY",
       version: 1,
       apps: APPS.slice(),
-      sources: ["docs", "sheets", "slides"]
+      sources: ["docs", "sheets", "slides"],
+      capabilities: [
+        "selection-transform", "clipboard-copy", "clipboard-cut",
+        "clipboard-paste", "shortcuts"
+      ],
+      shortcuts: [
+        "copy", "cut", "paste", "selectAll", "undo", "redo", "save", "find"
+      ]
     };
   }
 

@@ -17,8 +17,8 @@ A professional-grade browser extension for **Firefox** and **Brave**, developed 
   (Kilo Free, Kiro Free, NVIDIA NIM, LLM7.io, FreeAI, Free.ai, Pollinations, OpenRouter free models,
   Groq, Cerebras, Google Gemini and Mistral free tiers, plus any custom OpenAI-compatible API)
 - Docs/Sheets/Slides assistant: user-initiated selection actions, spreadsheet helpers, slide
-  helpers and editable/read-only fallbacks on General Bots suite apps and compatible office pages
-  (see below)
+  helpers, editable/read-only fallbacks and a safe clipboard/keyboard shortcut layer on General Bots
+  suite apps and compatible office pages (see below)
 
 ## Docs, Sheets and Slides assistant
 
@@ -35,12 +35,16 @@ entry points. This is the prioritized Office parity slice from #4798.
 | Spreadsheet helpers: Explain formula, Generate formula, Clean data | Sheets | Sidebar quick actions | Uses the selected range/cells and active cell context; the assistant returns text or a proposed action, and never silently mutates the sheet |
 | Slide helpers: Outline slide, Speaker notes, Translate slide | Slides | Sidebar quick actions | Uses the active slide's title and element text; speaker notes are excluded from the context |
 | Per-feature settings | All | Options → AI Settings, toolbar popup toggle | Master office toggle, Docs/Sheets/Slides toggles and translation target language |
-| Safe handshake | All | DOM marker (`data-gb-botplugin="present"`, `meta[name="gb-botplugin"]`) and `GB_BOTPLUGIN_READY` `postMessage` | Announces that the extension is present without exposing tokens, credentials or document content |
+| Clipboard/keyboard shortcut layer | All | Native `Ctrl/Cmd+C`, `V`, `X`, `A`, `Z`/`Shift+Z`/`Y`, `S`, `F`; explicit BotPlugin copy/cut/paste actions | Native shortcuts pass through untouched by default (including IME composition, modals and active editors). Only an explicitly armed BotPlugin action intercepts the matching clipboard event; paste can use the user-gesture `paste` event data into the real editable target and otherwise leaves the native paste untouched |
+| Safe handshake | All | DOM marker (`data-gb-botplugin="present"`, `meta[name="gb-botplugin"]`), `GB_BOTPLUGIN_READY` `postMessage` with capabilities/shortcut names, and validated same-origin `GB_BOTPLUGIN_REQUEST` | Announces that the extension is present without exposing tokens, credentials or document content; page requests must be same-origin, user-initiated and limited to opening the assistant or clipboard actions with bounded text |
 
 ### Privacy and permissions
 
 - No clipboard read API or broad clipboard permission is requested. Copying a result writes to the
-  clipboard only after the user presses **Copy result**.
+  clipboard only after the user presses **Copy result** (with a `copy` event fallback when the async
+  clipboard is unavailable). Paste reads `event.clipboardData` only inside an explicitly armed
+  BotPlugin paste action triggered by the user's own paste gesture; when the target cannot be
+  edited, the event is not cancelled and the app's native paste completes normally.
 - No document text is read or sent until the user opens the assistant or invokes an action; no
   content, credentials or tokens are logged.
 - The background worker validates the app/action and routes requests to the existing General Bots
@@ -66,12 +70,11 @@ entry points. This is the prioritized Office parity slice from #4798.
 - **Deferred — comments/mentions/templates/export/import conveniences:** suite-native features
   already cover these; porting them would need broad document metadata permissions and shared
   templates without a clear privacy benefit.
-- **Deferred — keyboard/clipboard shortcut interception beyond `Alt+Shift+G`:** native Ctrl/Cmd
-  copy/paste/cut must remain untouched; the page-detection and clipboard shortcut layer is tracked
-  separately in #4799/#4800.
-- **Deferred — direct canvas mutation for Google Docs/Sheets/Slides and deck-wide bulk rewrites:**
-  these editors do not expose stable public DOM mutation hooks; the assistant keeps an honest
-  copy-only fallback instead of pretending an edit happened.
+- **Deferred — canvas-only Google Docs/Sheets/Slides mutation and isolated-world GB suite APIs:**
+  editable DOM fields, same-origin editor frames, contenteditable surfaces and slide text editors
+  are transformed through the real selection; canvas-backed grids/slides and page globals that are
+  not reachable from the content script keep the honest copy-only fallback instead of pretending an
+  edit happened. Browser UAT for the clipboard layer is tracked with #4800.
 
 ## Download
 

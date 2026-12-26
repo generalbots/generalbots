@@ -9,9 +9,11 @@
   var core = globalThis.GBOffice;
   var page = globalThis.GBOfficePage;
   var uiFactory = globalThis.GBOfficeUI;
+  var shortcutFactory = globalThis.GBOfficeShortcuts;
   if (!core || !page || !uiFactory || globalThis.__gbOfficeBooted) return;
   globalThis.__gbOfficeBooted = true;
   var app = page.app;
+  var shortcuts = null;
 
   var DEFAULTS = {
     officeAssistantEnabled: true,
@@ -175,7 +177,11 @@
       await navigator.clipboard.writeText(lastResult);
       ui.setStatus("office-status-copied", "success");
     } catch (error) {
-      ui.setStatus("office-status-copy-failed", "error");
+      if (shortcuts && shortcuts.legacyCopy(lastResult)) {
+        ui.setStatus("office-status-copied", "success");
+      } else {
+        ui.setStatus("office-status-copy-failed", "error");
+      }
     }
   }
 
@@ -215,6 +221,25 @@
       onCopy: function () { copyResult(); }
     });
     configure();
+  }
+
+  function setupShortcuts() {
+    if (!shortcutFactory || typeof shortcutFactory.create !== "function") return;
+    shortcuts = shortcutFactory.create({
+      onStatus: function (key, kind) {
+        if (ui) ui.setStatus(key, kind);
+      },
+      onOpen: function () {
+        if (!ui || !ui.getState().enabled) return false;
+        captureContext();
+        ui.openPanel();
+        if (hasContent()) ui.setStatus("office-status-idle", "info");
+        else ui.setStatus("office-status-no-selection", "error");
+        return true;
+      },
+      onShortcut: function () { /* explicit shortcut consumed */ }
+    });
+    shortcuts.attach(document, window);
   }
 
   function updateSelectionChip() {
@@ -257,8 +282,29 @@
     try { window.postMessage(core.buildHandshake(), location.origin); } catch (error) { /* ignore */ }
     window.addEventListener("message", function (event) {
       if (event.origin !== location.origin || event.source !== window) return;
-      if (!event.data || event.data.type !== "GB_BOTPLUGIN_PING") return;
-      try { window.postMessage(core.buildHandshake(), location.origin); } catch (error) { /* ignore */ }
+      var data = event.data;
+      if (!data || typeof data !== "object") return;
+      if (data.type === "GB_BOTPLUGIN_PING") {
+        try { window.postMessage(core.buildHandshake(), location.origin); } catch (error) { /* ignore */ }
+        return;
+      }
+      if (data.type !== "GB_BOTPLUGIN_REQUEST" || !shortcuts) return;
+      var response = shortcuts.handleBridgeRequest(data, {
+        origin: event.origin,
+        expectedOrigin: location.origin,
+        sourceMatches: event.source === window,
+        userActivated: shortcuts.hasUserActivation(),
+        now: Date.now()
+      });
+      if (!response) return;
+      var reply = {
+        type: "GB_BOTPLUGIN_RESPONSE",
+        requestId: typeof data.requestId === "string" ? data.requestId.slice(0, 64) : "",
+        success: Boolean(response.success)
+      };
+      if (response.error) reply.error = String(response.error).slice(0, 64);
+      if (response.armed) reply.armed = true;
+      try { window.postMessage(reply, location.origin); } catch (error) { /* ignore */ }
     });
   }
 
@@ -310,6 +356,7 @@
 
   function boot() {
     setupUi();
+    setupShortcuts();
     installHandshake();
     installRuntimeListener();
     installStorageListener();
