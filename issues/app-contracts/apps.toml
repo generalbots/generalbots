@@ -353,9 +353,7 @@ qa_decision = "decided"
 qa_fixture = "pending"
 qa_issue = 4163
 qa_fixture_issue = 4163
-no_api = true
-reason = "local notes pad: text lives in browser storage and is exported by the client"
-issue = 2119
+routes = ["/api/notes"]
 
 [app.o365]
 qa_owner = "office"
