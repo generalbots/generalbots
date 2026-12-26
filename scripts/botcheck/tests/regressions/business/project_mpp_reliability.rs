@@ -40,12 +40,10 @@ fn native_mpp_reader_is_declared_and_invoked() {
     let plan = read("botserver/crates/botproject/src/import/mpp_plan.rs");
     let matrix = read("botserver/crates/botproject/src/import/mpp_support.rs");
 
-    assert!(workspace.contains("alterion-mpp-parser = \"0.1.1\""));
+    assert!(workspace.contains(r#"alterion-mpp-parser = { path = "3rdparty/alterion-mpp-parser" }"#));
     assert!(crate_manifest.contains("alterion-mpp-parser = { workspace = true }"));
     assert!(lock.contains("name = \"alterion-mpp-parser\""));
-    assert!(lock.contains(
-        "checksum = \"040109c4fed35c6d8e7cb8cb4160933fa2927b8f21631266853cd2377a67adfe\""
-    ));
+    assert!(lock.contains("version = \"0.2.0\""));
     assert!(lock.contains("\"cfb 0.14.0\""));
 
     assert!(import_mod.contains("mod mpp_plan;"));

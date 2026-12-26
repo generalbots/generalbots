@@ -1,26 +1,30 @@
 # Third-party notices for `botproject`
 
-## Native Microsoft Project (`.mpp`) reader
+## Native Microsoft Project (`.mpp`) reader/writer
 
-| Crate | Version | License | Upstream | Locked checksum |
+| Crate | Version | License | Upstream | Source |
 |---|---|---|---|---|
-| `alterion-mpp-parser` | `0.1.1` | Apache-2.0 | <https://gitlab.com/Alterion-Software/alterion-mpp-parser> | `040109c4fed35c6d8e7cb8cb4160933fa2927b8f21631266853cd2377a67adfe` |
+| `alterion-mpp-parser` | `0.2.0` | Apache-2.0 | <https://github.com/Alterion-Software/Alterion-mpp-parser> | vendored at commit `bbcd93fab4ab9ac959884cd39735ecfdb1fa7914` |
 
-`alterion-mpp-parser` 0.1.1 is a local, read-only parser for the MPP14 OLE
-Compound File table layout. It is a crates.io registry dependency declared in
-the workspace `Cargo.toml` (`alterion-mpp-parser = "0.1.1"`) and consumed by
-`botproject` with `alterion-mpp-parser = { workspace = true }`. Its only
-runtime dependencies are the already-locked `cfb 0.14.0` and `chrono`.
+`alterion-mpp-parser` 0.2.0 is a local, read-only-by-default parser and MPP14
+writer for the Microsoft Project OLE Compound File table layout. It is
+vendored under `3rdparty/alterion-mpp-parser` because crates.io publishes only
+the read-only 0.1.1; the 0.2.0 upstream source adds the writer. It is declared
+in the workspace `Cargo.toml` and consumed by `botproject` with
+`alterion-mpp-parser = { workspace = true }`. Its runtime dependencies are the
+already-locked `cfb 0.14.0`, `chrono` and `uuid`.
 
-The Apache-2.0 license is on the workspace allowlist in `deny.toml`. No source
-patches are carried. The crate does not write `.mpp` files; native write stays
-unavailable until a separate desktop round-trip proof exists (#4266).
+The Apache-2.0 license is on the workspace allowlist in `deny.toml`. The
+vendored source is byte-for-byte upstream except `VENDORED.md`. Native `.mpp`
+writing remains **unadvertised** (`MPP_NATIVE_WRITE_VERIFIED=false`) until a
+recorded Microsoft Project desktop round trip exists (#4266); the writer is
+evaluated only through the candidate seam and independent container reader.
 
 The dependency's end-to-end proof fixtures live in
 `botserver/crates/botproject/tests/fixtures/mpp/` with their reference XML and
-manifest. The crate's own synthetic end-to-end tests were also used to verify
-the table stream layout while authoring these fixtures. The fixtures are
-reviewed, immutable checked-in OLE Compound Files validated by the manifest
-SHA-256 entries and `mpp_reader_integration` tests — never renamed XML. There
-is no Node.js/npm fixture generator; future fixture edits require a reviewed
-replacement in this directory and updated manifest hashes.
+manifest. `mpp14-nested.mpp` is decoder-authored synthetic coverage;
+`mpp14-desktop-delivery.mpp` and its reference XML come from
+`EvotecIT/OfficeIMO` Project2024 at commit
+`47945f31d530c301f9fbcf4994914d0e995589ff` (MIT; see the fixtures folder),
+authored by Microsoft Project 16.0.20326.20144. Future fixture edits require a
+reviewed replacement in this directory and updated manifest hashes.

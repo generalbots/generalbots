@@ -2,15 +2,25 @@
   "issue": 4267,
   "decoder": {
     "crate": "alterion-mpp-parser",
-    "version": "0.1.1",
+    "version": "0.2.0",
     "license": "Apache-2.0",
-    "checksum": "040109c4fed35c6d8e7cb8cb4160933fa2927b8f21631266853cd2377a67adfe"
+    "source_commit": "bbcd93fab4ab9ac959884cd39735ecfdb1fa7914",
+    "source": "vendored 3rdparty/alterion-mpp-parser at commit bbcd93fab4ab9ac959884cd39735ecfdb1fa7914"
   },
   "generation": "MPP14",
   "generation_policy": "Reviewed fixtures are immutable checked-in OLE Compound Files validated by botproject mpp_reader_integration tests and the sha256 entries in this manifest; there is no Node.js/npm fixture generator.",
   "root_storage": "/   114",
   "container_signature_hex": "d0cf11e0a1b11ae1",
   "authoring_matrix": [
+    {
+      "authoring_build": "Microsoft Project 16.0 (build 16.0.20326.20144)",
+      "application_string": "Microsoft.Project 16.0",
+      "format_string": "MSProject.MPP14",
+      "generation": "MPP14",
+      "fixture": "mpp14-desktop-delivery.mpp",
+      "status": "verified",
+      "proof": "botserver/crates/botproject/tests/mpp_reader_integration.rs::microsoft_project_desktop_fixture_matches_reference_xml_and_survives_restart"
+    },
     {
       "authoring_build": "Synthetic MPP14 fixture authored with the alterion-mpp-parser end-to-end tests (Microsoft.Project 16.0 stream metadata)",
       "application_string": "Microsoft.Project 16.0",
@@ -35,15 +45,35 @@
       "kind": "valid-mpp14",
       "sha256": "f584e624e3936cd28f025c7061c81c013b4f9d5c1624775eff6f8b6cdf20b9be",
       "reference_xml": "mpp14-nested.reference.xml",
-      "expected_task_uids": [1, 2, 3, 4],
+      "expected_task_uids": [
+        1,
+        2,
+        3,
+        4
+      ],
       "expected_predecessors": {
-        "2": [1],
-        "3": [2],
-        "4": [3]
+        "2": [
+          1
+        ],
+        "3": [
+          2
+        ],
+        "4": [
+          3
+        ]
       },
-      "expected_resource_uids": [10, 11],
-      "expected_assignment_uids": [1, 2, 3],
-      "expected_milestone_uids": [4]
+      "expected_resource_uids": [
+        10,
+        11
+      ],
+      "expected_assignment_uids": [
+        1,
+        2,
+        3
+      ],
+      "expected_milestone_uids": [
+        4
+      ]
     },
     "legacy-mpp12.mpp": {
       "kind": "unsupported-generation",
@@ -68,6 +98,40 @@
     "renamed-xml-mpp.mpp": {
       "kind": "renamed-xml",
       "sha256": "cdb8d7909931b7168710a2d444befb5bf11e182ddfb3a1efad6c4e102399234a"
+    },
+    "mpp14-desktop-delivery.mpp": {
+      "kind": "microsoft-project-authored-mpp14",
+      "sha256": "c18f06f32a44ce4285db7e7fdb977430f050c4e9c3c3eceadb58e231c087b610",
+      "reference_xml": "mpp14-desktop-delivery.reference.xml",
+      "reference_xml_sha256": "9379fe495d2bb58acbee37b9156cbd8237f1bf88d895c0cbf78ab7a51c93cd1b",
+      "expected_task_uids": [
+        1,
+        2,
+        3,
+        4
+      ],
+      "expected_predecessors": {
+        "3": [
+          2
+        ],
+        "4": [
+          3
+        ]
+      },
+      "expected_resource_uids": [
+        1
+      ],
+      "expected_milestone_uids": [
+        4
+      ],
+      "provenance": {
+        "upstream": "EvotecIT/OfficeIMO",
+        "commit": "47945f31d530c301f9fbcf4994914d0e995589ff",
+        "producer": "Microsoft Project 16.0.20326.20144",
+        "license": "MIT",
+        "license_file": "OFFICEIMO-LICENSE.txt",
+        "provenance_file": "mpp14-desktop-delivery.PROVENANCE.md"
+      }
     }
   }
 }

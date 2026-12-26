@@ -1,0 +1,24 @@
+[package]
+name = "alterion-mpp-parser"
+version = "0.2.0"
+edition = "2024"
+authors = ["Alterion Software"]
+license = "Apache-2.0"
+description = "Reader and writer for Microsoft Project .mpp files, written from the on-disk format"
+repository = "https://gitlab.com/Alterion-Software/alterion-mpp-parser"
+keywords = ["mpp", "microsoft-project", "gantt", "parser", "project"]
+categories = ["parser-implementations"]
+# The published crate is the library. Anything kept alongside it for looking at
+# real files by hand stays on the machine it is used from.
+exclude = ["examples", "PR_TEMPLATE.md"]
+autoexamples = false
+
+[dependencies]
+cfb = "0.14.0"
+chrono = { version = "0.4", features = ["serde"] }
+# The class identifiers a compound file carries are GUIDs; cfb takes them as this.
+uuid = "1"
+
+[dev-dependencies]
+# The integration tests build whole compound files rather than shipping one.
+cfb = "0.14.0"

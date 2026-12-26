@@ -37,6 +37,15 @@ pub(super) struct MppAuthoringBuild {
 
 pub(super) const MPP_AUTHORING_BUILD_MATRIX: &[MppAuthoringBuild] = &[
     MppAuthoringBuild {
+        authoring_build: "Microsoft Project 16.0 (build 16.0.20326.20144)",
+        application_string: "Microsoft.Project 16.0",
+        format_string: "MSProject.MPP14",
+        generation: "MPP14",
+        fixture: "tests/fixtures/mpp/mpp14-desktop-delivery.mpp",
+        status: "verified",
+        proof: "mpp_reader_integration::microsoft_project_desktop_fixture_matches_reference_xml_and_survives_restart",
+    },
+    MppAuthoringBuild {
         authoring_build: "Synthetic MPP14 fixture authored with the alterion-mpp-parser end-to-end tests (Microsoft.Project 16.0 stream metadata)",
         application_string: "Microsoft.Project 16.0",
         format_string: "MSProject.MPP14",
@@ -164,8 +173,12 @@ mod tests {
             .iter()
             .all(|entry| entry.generation == "MPP14"
                 && entry.fixture.contains("tests/fixtures/mpp/")
-                && !entry.proof.is_empty()
-                && entry.status == "synthetic-unverified-provenance"));
+                && !entry.proof.is_empty()));
+        assert!(MPP_AUTHORING_BUILD_MATRIX
+            .iter()
+            .any(|entry| entry.status == "verified"
+                && entry.authoring_build.starts_with("Microsoft Project 16.0")
+                && entry.fixture.ends_with("mpp14-desktop-delivery.mpp")));
         assert!(MPP_AUTHORING_BUILD_MATRIX
             .iter()
             .any(|entry| entry.status == "synthetic-unverified-provenance"

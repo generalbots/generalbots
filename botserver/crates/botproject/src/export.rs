@@ -11,6 +11,7 @@ use crate::types::*;
 
 pub mod mpp;
 pub mod mpp_host;
+pub mod mpp_writer;
 pub mod mpp_roundtrip;
 pub use mpp::*;
 pub use mpp_host::*;
