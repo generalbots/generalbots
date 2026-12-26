@@ -153,7 +153,7 @@ pub(crate) fn apply_package_refusal(
     };
     // A write-back refusal already named the opened Drive file and its reason;
     // keep that (the more specific one) and only add what is missing.
-    if response.fidelity.as_deref() != Some(SaveFidelity::ModelOnly.as_str()) {
+    if response.untouched_source.is_none() {
         response.fidelity = Some(SaveFidelity::ModelOnly.as_str().to_string());
         response.fidelity_reason = Some(code.clone());
         response.docx_patch = Some(patch.clone());
