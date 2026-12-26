@@ -719,12 +719,12 @@ fn attach_dependencies(tasks: &mut [Task], table: &Table, version: u32) {
 fn read_resources(table: &Table, map: &FieldMap) -> Vec<Resource> {
     /// A resource's name is kept under key 1 in current files and under key
     /// 739 in older/synthetic layouts (initials live under key 2).
-    const VAR_NAME: [u16; 2] = [739, NAME];
-
     use layout::resource::{
         ACCRUE_AT, ACTUAL_COST, COST, COST_PER_USE, GROUP, HYPERLINK, INITIALS, MATERIAL_LABEL,
         MAX_UNITS, NAME, OVERTIME_RATE, STANDARD_RATE,
     };
+
+    const VAR_NAME: [u16; 2] = [739, NAME];
 
     table.fixed[0]
         .rows
