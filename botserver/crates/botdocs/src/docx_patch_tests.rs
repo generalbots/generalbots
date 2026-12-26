@@ -387,3 +387,54 @@ fn page_break_paragraph_is_preserved_and_does_not_block_other_edits() -> Result<
     assert!(edited_xml.contains("<w:t>After</w:t>"), "{edited_xml}");
     Ok(())
 }
+
+#[test]
+fn plain_bold_run_escapes_once_and_keeps_hyperlink_bytes() -> Result<(), String> {
+    let link = r#"<w:hyperlink r:id="rId4"><w:r><w:t>Link</w:t></w:r></w:hyperlink>"#;
+    let xml = document(&format!(
+        concat!(
+            r#"<w:p><w:pPr><w:pStyle w:val="Heading1"/></w:pPr>"#,
+            r#"<w:r><w:rPr><w:b/></w:rPr><w:t>Tax</w:t></w:r>{}</w:p>"#
+        ),
+        link
+    ));
+    let original = package(&xml)?;
+    let outcome = patch_docx(&original, &model(&["Fee & VATLink"]))
+        .map_err(|error| error.code().to_string())?;
+    let patched = outcome
+        .bytes
+        .ok_or_else(|| outcome.report.warning_codes())?;
+    let after = read_document_part(&patched).map_err(|error| error.code().to_string())?;
+    assert!(after.contains(r#"<w:pPr><w:pStyle w:val="Heading1"/></w:pPr>"#));
+    assert!(after.contains(r#"<w:r><w:rPr><w:b/></w:rPr><w:t>Fee &amp; VAT</w:t></w:r>"#));
+    assert!(!after.contains("&amp;amp;"), "ampersand must be escaped once: {after}");
+    assert!(after.contains(link), "adjacent hyperlink must stay byte-identical: {after}");
+    let span = scan_paragraphs(&after).into_iter().next().ok_or("paragraph")?;
+    let source = crate::docx_fidelity::parse_source_paragraph(&after, span.start, span.end);
+    assert_eq!(source.display_text, "Fee & VATLink");
+    Ok(())
+}
+
+#[test]
+fn plain_replacement_refuses_structural_chars_and_boundary_crossings() -> Result<(), String> {
+    let cases = [
+        ("field", r#"<w:p><w:r><w:t>Pre</w:t></w:r><w:fldSimple w:instr=" PAGE "><w:r><w:t>1</w:t></w:r></w:fldSimple><w:r><w:t>Post</w:t></w:r></w:p>"#, "PXst"),
+        ("revision", r#"<w:p><w:r><w:t>base</w:t></w:r><w:ins w:id="1" w:author="A"><w:r><w:t>ins</w:t></w:r></w:ins><w:r><w:t>tail</w:t></w:r></w:p>"#, "changed"),
+        ("tab", r#"<w:p><w:r><w:t>Left</w:t><w:tab/><w:t>Right</w:t></w:r></w:p>"#, "XX"),
+        ("break", r#"<w:p><w:r><w:t>One</w:t><w:br/><w:t>Two</w:t></w:r></w:p>"#, "XX"),
+        ("hyperlink", r#"<w:p><w:r><w:t>AB</w:t></w:r><w:hyperlink r:id="rId4"><w:r><w:t>CD</w:t></w:r></w:hyperlink></w:p>"#, "AXYD"),
+        ("runs", r#"<w:p><w:r><w:rPr><w:b/></w:rPr><w:t>AB</w:t></w:r><w:r><w:rPr><w:i/></w:rPr><w:t>CD</w:t></w:r></w:p>"#, "AXYD"),
+        ("line", r#"<w:p><w:r><w:t>Tax</w:t></w:r></w:p>"#, "Fee\nVAT"),
+        ("tab new", r#"<w:p><w:r><w:t>Tax</w:t></w:r></w:p>"#, "Fee\tVAT"),
+    ];
+    for (label, body, replacement) in cases {
+        let xml = document(body);
+        let original = package(&xml)?;
+        let outcome = patch_docx(&original, &model(&[replacement]))
+            .map_err(|error| error.code().to_string())?;
+        assert!(outcome.bytes.is_none() && outcome.report.is_refused(), "{label} must refuse");
+        let (patched, _) = patch_document_xml(&xml, &model(&[replacement]));
+        assert!(patched.is_none(), "{label} must leave the source unchanged");
+    }
+    Ok(())
+}

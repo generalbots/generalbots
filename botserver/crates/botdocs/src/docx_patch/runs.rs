@@ -28,8 +28,9 @@ struct TextRun {
     writeable: bool,
 }
 
-/// Every `w:t` run of one paragraph, skipping the runs of its textbox children.
-fn text_runs(xml: &str, spans: &[ParagraphSpan], index: usize) -> Vec<TextRun> {
+/// Every `w:t` run of one paragraph, skipping the runs of its textbox children,
+/// plus the text offsets of structural boundaries (hyperlinks, tabs, breaks).
+fn text_runs(xml: &str, spans: &[ParagraphSpan], index: usize) -> (Vec<TextRun>, Vec<usize>) {
     let span = &spans[index];
     let children: Vec<(usize, usize)> = descendants(spans, index)
         .iter()
@@ -37,6 +38,8 @@ fn text_runs(xml: &str, spans: &[ParagraphSpan], index: usize) -> Vec<TextRun> {
         .map(|child| (child.start, child.end))
         .collect();
     let mut runs = Vec::new();
+    let mut boundaries = Vec::new();
+    let mut text_len = 0usize;
     let mut pos = span.start;
     let mut deleted_depth = 0usize;
     let mut revision_depth = 0usize;
@@ -89,6 +92,14 @@ fn text_runs(xml: &str, spans: &[ParagraphSpan], index: usize) -> Vec<TextRun> {
         if deleted_depth > 0 {
             continue;
         }
+        if name == "w:hyperlink" {
+            boundaries.push(text_len);
+            continue;
+        }
+        if matches!(name, "w:tab" | "w:br") {
+            boundaries.push(text_len);
+            continue;
+        }
         if name == "w:fldSimple" {
             if tag.closing {
                 simple_depth = simple_depth.saturating_sub(1);
@@ -135,18 +146,20 @@ fn text_runs(xml: &str, spans: &[ParagraphSpan], index: usize) -> Vec<TextRun> {
             || revision_depth > 0
             || simple_depth > 0
             || complex_depth > 0);
+        let text = decode_html_entities(&xml[tag.end..close]);
+        text_len += text.len();
         runs.push(TextRun {
             open_start: tag.start,
             open_end: tag.end,
             text_start: tag.end,
             text_end: close,
-            text: decode_html_entities(&xml[tag.end..close]),
+            text,
             has_preserve: xml[tag.start..tag.end].contains("xml:space"),
             writeable,
         });
         pos = close + "</w:t>".len();
     }
-    runs
+    (runs, boundaries)
 }
 
 /// The paragraph text the editor model holds: the concatenation of its own
@@ -155,7 +168,7 @@ fn text_runs(xml: &str, spans: &[ParagraphSpan], index: usize) -> Vec<TextRun> {
 /// reads as empty and is not part of the alignable list.
 pub(crate) fn paragraph_text(xml: &str, spans: &[ParagraphSpan], index: usize) -> String {
     let mut text = String::new();
-    for run in text_runs(xml, spans, index) {
+    for run in text_runs(xml, spans, index).0 {
         text.push_str(&run.text);
     }
     text
@@ -169,7 +182,10 @@ pub(crate) fn paragraph_splices(
     index: usize,
     new_text: &str,
 ) -> Option<Vec<Splice>> {
-    let runs = text_runs(xml, spans, index);
+    if new_text.contains(['\n', '\r', '\t']) {
+        return None;
+    }
+    let (runs, boundaries) = text_runs(xml, spans, index);
     if runs.is_empty() {
         return None;
     }
@@ -187,6 +203,22 @@ pub(crate) fn paragraph_splices(
     let changed_start = prefix;
     let changed_end = old_text.len() - suffix;
     let middle = &new_text[prefix..new_text.len() - suffix];
+
+    if changed_start < changed_end {
+        if boundaries
+            .iter()
+            .any(|&boundary| changed_start < boundary && boundary < changed_end)
+        {
+            return None;
+        }
+        let touched = offsets
+            .iter()
+            .filter(|(start, end)| *start < changed_end && *end > changed_start)
+            .count();
+        if touched > 1 {
+            return None;
+        }
+    }
 
     let mut plan: Vec<Option<String>> = vec![None; runs.len()];
     if changed_start >= changed_end {
