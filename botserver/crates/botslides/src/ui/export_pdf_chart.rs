@@ -7,7 +7,7 @@ use super::chart_series::{
     is_area_series, is_line_series, series_color, stroke_segment, PieArea, DEFAULT_TEXT, Rgb,
 };
 use super::draw::{draw_text_box, TextBox};
-use super::{begin_rotation, parse_pdf_color, pdf_number};
+use super::{begin_rotation, parse_pdf_color};
 
 const GRID_COLOR: Rgb = (0.85, 0.85, 0.85);
 const AXIS_COLOR: Rgb = (0.55, 0.55, 0.55);

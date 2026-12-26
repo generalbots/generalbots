@@ -4,6 +4,8 @@ use super::*;
 mod pdf_assets;
 #[path = "export_pdf_chart.rs"]
 mod chart;
+#[path = "export_pdf_chart_series.rs"]
+mod chart_series;
 #[path = "export_pdf_draw.rs"]
 mod draw;
 #[path = "export_pdf_table.rs"]
