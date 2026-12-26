@@ -14,6 +14,7 @@ use axum::http::StatusCode;
 use axum::Json;
 use botsecurity_core::office_release_gates::{
     decide, OfficeFormat, OfficeOperation, ReleaseDecision, ReleaseRefusal, ReleaseRoute,
+    MPP_NATIVE_WRITE_CODE,
 };
 use botsecurity_core::office_release_rollout::{
     enforce_rust_write, ResolvedRolloutPolicy, CONFIG_INVALID_CODE, ROLLBACK_CODE,
@@ -52,13 +53,35 @@ fn refusal_message(code: &str) -> &'static str {
             "Office release configuration is invalid; new Rust writes fail closed"
         }
         "office_release_feature_disabled" => "The Rust Office writer feature flag is not enabled",
-        "office_release_opt_in_required" => "The Rust Office test-tenant opt-in is not enabled",
+        "office_release_opt_in_required" | "office_release_opt_in_missing" => {
+            "The Rust Office test-tenant opt-in is not enabled"
+        }
         "office_release_shadow_disabled" => "The Rust Office shadow comparison is not enabled",
         "office_release_tenant_required" => "A tenant id is required for the opt-in writer",
         "office_release_tenant_not_opted_in" => {
             "This tenant is not opted in for the Rust Office writer"
         }
-        "office_release_unsupported" => "The Rust Office capability is unsupported",
+        "office_release_unsupported" | "office_release_disabled" => {
+            "The Rust Office capability is unsupported or disabled"
+        }
+        "office_release_legacy_unsupported" => {
+            "The legacy route does not implement this Office operation"
+        }
+        "office_release_unknown_format"
+        | "office_release_unknown_operation"
+        | "office_release_unknown_capability"
+        | "office_release_ambiguous_capability" => {
+            "The Office release capability was not recognized"
+        }
+        "office_release_policy_not_fail_closed" => {
+            "The Office release policy is not fail-closed; new Rust writes are refused"
+        }
+        "office_release_write_not_allowed" => {
+            "This Office operation is not a permitted Rust write"
+        }
+        MPP_NATIVE_WRITE_CODE => {
+            "Native Microsoft Project (.mpp) writing is disabled; export Project XML instead"
+        }
         _ => "The new Rust Office write was refused by the release policy",
     }
 }
@@ -309,5 +332,39 @@ mod tests {
             &rollout.context(Some("tenant-a")),
         )
         .write_allowed());
+    }
+
+    #[test]
+    fn mpp_native_write_refusal_is_typed_and_keeps_xml_legacy_route() -> Result<(), String> {
+        let rollout = ResolvedRolloutPolicy::default();
+        let refusal = enforce_with_rollout(
+            OfficeFormat::Project,
+            OfficeOperation::Export,
+            Some("mpp"),
+            None,
+            &rollout,
+        );
+        let (status, Json(body)) = match refusal {
+            Err(error) => error,
+            Ok(()) => return Err("native MPP writing must stay disabled".to_string()),
+        };
+        assert_eq!(status, StatusCode::FORBIDDEN);
+        assert_eq!(body["code"], json!(MPP_NATIVE_WRITE_CODE));
+        assert_eq!(body["fallback_allowed"], json!(false));
+        assert_eq!(body["legacy_route_available"], json!(false));
+        assert_eq!(body["legacy_route"], json!(null));
+        let Some(message) = body["error"].as_str() else {
+            return Err("refusal body missing error message".to_string());
+        };
+        assert!(message.contains("disabled") && message.contains("Project XML"));
+        assert!(decide(
+            OfficeFormat::Project,
+            OfficeOperation::Export,
+            ReleaseRoute::Legacy,
+            Some("xml"),
+            &rollout.context(None),
+        )
+        .write_allowed());
+        Ok(())
     }
 }

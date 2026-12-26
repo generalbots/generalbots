@@ -111,7 +111,15 @@
     doc_save_regenerate_failed: [
       "office-save-reason-regenerate-failed",
       "the document could not be rebuilt from the text"
-    ]
+    ],
+    // #4721 Q05 — release-gate refusals from the server response adapter.
+    release_rollback: ["office-save-reason-release-rollback", "the new Rust Office writer is stopped by the release rollback switch"],
+    release_config_invalid: ["office-save-reason-release-config-invalid", "the Office release configuration is invalid and new Rust writes fail closed"],
+    release_feature_disabled: ["office-save-reason-release-feature-disabled", "the Rust Office feature switch for this operation is not enabled"],
+    release_tenant_not_opted_in: ["office-save-reason-release-tenant-not-opted-in", "this workspace is not opted into the new Rust Office writer"],
+    release_shadow_read_only: ["office-save-reason-release-shadow-read-only", "shadow mode compares output read-only and cannot save changes"],
+    release_capability_unavailable: ["office-save-reason-release-capability-unavailable", "this new Rust Office write is not available for the selected format or operation"],
+    mpp_native_write_disabled: ["office-save-reason-mpp-native-write-disabled", "native Microsoft Project (.mpp) writing is disabled"]
   };
 
   // #3301 — the typed reasons a DOCX patch was refused, from
@@ -211,7 +219,15 @@
     sheet_copy_storage_unavailable: "storage_unavailable",
     sheet_copy_produce_failed: "derived_reference",
     sheet_copy_candidate_invalid: "copy_invalid",
-    sheet_copy_upload_failed: "write_failed"
+    sheet_copy_upload_failed: "write_failed",
+    // #4721 Q05 — typed release-gate refusals never fall back silently.
+    office_release_rollback_active: "release_rollback",
+    office_release_config_invalid: "release_config_invalid", office_release_policy_not_fail_closed: "release_config_invalid",
+    office_release_feature_disabled: "release_feature_disabled", office_release_disabled: "release_feature_disabled", office_release_shadow_disabled: "release_capability_unavailable",
+    office_release_opt_in_missing: "release_tenant_not_opted_in", office_release_opt_in_required: "release_tenant_not_opted_in", office_release_tenant_required: "release_tenant_not_opted_in", office_release_tenant_not_opted_in: "release_tenant_not_opted_in",
+    office_release_shadow_read_only: "release_shadow_read_only", office_release_write_not_allowed: "release_capability_unavailable", office_release_unsupported: "release_capability_unavailable",
+    office_release_legacy_unsupported: "release_capability_unavailable", office_release_unknown_format: "release_capability_unavailable", office_release_unknown_operation: "release_capability_unavailable",
+    office_release_unknown_capability: "release_capability_unavailable", office_release_ambiguous_capability: "release_capability_unavailable", mpp_native_write_disabled: "mpp_native_write_disabled"
   };
 
   var NEXT_STEP_KEYS = {
@@ -232,8 +248,21 @@
     destination_unsafe: ["office-save-next-step-destination-unsafe", "Use the canonical .gbsheet.xlsx sibling destination offered by the save status."],
     copy_unavailable: ["office-save-next-step-copy-unavailable", "Save the workbook again and use the copy action offered after a read-only refusal."],
     copy_invalid: ["office-save-next-step-copy-invalid", "Retry the copy; if it keeps failing, simplify the workbook or contact support."],
-    worksheet_protected: ["office-save-next-step-worksheet-protected", "Unlock the protected sheet or range in the owner account, then retry."]
+    worksheet_protected: ["office-save-next-step-worksheet-protected", "Unlock the protected sheet or range in the owner account, then retry."],
+    release_rollback: ["office-save-next-step-release-rollback", "Your edit was kept. Use the existing save route or ask an administrator to re-enable the new writer; it is not retried automatically."],
+    release_config_invalid: ["office-save-next-step-release-config-invalid", "Your edit was kept. Ask an administrator to correct the release configuration; the new writer was not used."],
+    release_feature_disabled: ["office-save-next-step-release-feature-disabled", "Your edit was kept. Use the existing save route or ask an administrator to enable the feature for test workspaces."],
+    release_tenant_not_opted_in: ["office-save-next-step-release-tenant-not-opted-in", "Your edit was kept. Use the existing save route or ask an administrator to opt this test workspace in."],
+    release_shadow_read_only: ["office-save-next-step-release-shadow-read-only", "Your edit was kept. Use the existing save route; shadow mode never writes."],
+    release_capability_unavailable: ["office-save-next-step-release-capability-unavailable", "Your edit was kept. Use the existing save route; the refused new writer is not retried automatically."],
+    mpp_native_write_disabled: ["office-save-next-step-mpp-native-write-disabled", "Export Microsoft Project XML instead; your edit was kept and no .mpp file was written."]
   };
+
+  function isReleaseRefusal(value) {
+    var code = value && typeof value === "object" ? (value.code || value.error || "") : (value || "");
+    code = String(code);
+    return code.indexOf("office_release_") === 0 || code === "mpp_native_write_disabled";
+  }
 
   function typedCodeOf(response) {
     if (response.code) return String(response.code);
@@ -330,6 +359,8 @@
     var topCode = typedCodeOf(response);
     var writeBackCode = writeBack && writeBack.code ? String(writeBack.code) : null;
     var ok = response.success !== false && response.ok !== false;
+    // #4721 Q05 — a release refusal is always a failure, even without success:false.
+    if (isReleaseRefusal(topCode)) ok = false;
     if (writeBack && (writeBack.state === "pending_retry" || writeBack.state === "failed")) {
       ok = false;
       fidelity = "not_written";
@@ -404,7 +435,7 @@
 
   window.GBOfficeOutcome = {
     normalize: normalize,
-    isDegraded: isDegraded,
+    isDegraded: isDegraded, isReleaseRefusal: isReleaseRefusal,
     numberOrNull: numberOrNull,
     classifyProduce: classifyProduce,
     FIDELITY_KEYS: FIDELITY_KEYS,

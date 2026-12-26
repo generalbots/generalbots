@@ -247,6 +247,8 @@ jobs:
           node botui/ui/suite/tests/issue_4685_docx_table_save_offline.js
           node botui/ui/suite/tests/issue_4685_large_save_policy_offline.js
           node botui/ui/suite/tests/issue_4685_refused_draft_reopen_offline.js
+      - name: Run Q05 release refusal response adapter offline test (#4721)
+        run: node botui/ui/suite/tests/issue_4721_q05_release_response_offline.js
       - name: Install wasm32-unknown-unknown target
         run: rustup target add wasm32-unknown-unknown
       - name: Check botooxml for wasm32-unknown-unknown
@@ -2428,6 +2430,7 @@ jobs:
           cargo test --locked -p botdocs --lib office_bridge::tests
           cargo test --locked -p botdocs --lib docx_patch::story_tests
           cargo test --locked -p botdocs --lib handlers_api::docx_story::release_gate_tests
+          cargo test --locked -p botdocs --lib handlers_api::release_write_gate::tests
           cargo test --locked -p botdocs --lib handlers_api::docx_story::router_tests
           cargo test --locked -p botdocs --lib handlers_api::docx_story::roundtrip_tests
           cargo test --locked -p botdocs --lib handlers_api::docx_story_map::multi_story_router_tests

@@ -296,3 +296,76 @@ fn shipped_rust_gate_and_product_endpoint_wiring_exist() {
         "CI must execute the Q05 Docs story-patch release-gate tests"
     );
 }
+
+#[test]
+fn release_refusal_response_adapter_and_locale_catalogs_are_wired() {
+    let outcome = read("botui/ui/suite/js/office-save-outcome.js");
+    let notice = read("botui/ui/suite/js/office-save-notice.js");
+    let adapter = format!("{outcome}\n{notice}");
+    assert!(
+        outcome.contains("function isReleaseRefusal("),
+        "response adapter identifies release-gate refusals without success:false"
+    );
+    for code in [
+        "office_release_rollback_active",
+        "office_release_config_invalid",
+        "office_release_policy_not_fail_closed",
+        "office_release_feature_disabled",
+        "office_release_disabled",
+        "office_release_opt_in_missing",
+        "office_release_opt_in_required",
+        "office_release_tenant_required",
+        "office_release_tenant_not_opted_in",
+        "office_release_shadow_disabled",
+        "office_release_shadow_read_only",
+        "office_release_write_not_allowed",
+        "office_release_unsupported",
+        "office_release_legacy_unsupported",
+        "office_release_unknown_format",
+        "office_release_unknown_operation",
+        "office_release_unknown_capability",
+        "office_release_ambiguous_capability",
+        "mpp_native_write_disabled",
+    ] {
+        assert!(adapter.contains(code), "response adapter missing refusal code {code}");
+    }
+    let keys = [
+        "office-save-reason-release-rollback",
+        "office-save-reason-release-config-invalid",
+        "office-save-reason-release-feature-disabled",
+        "office-save-reason-release-tenant-not-opted-in",
+        "office-save-reason-release-shadow-read-only",
+        "office-save-reason-release-capability-unavailable",
+        "office-save-reason-mpp-native-write-disabled",
+        "office-save-next-step-release-rollback",
+        "office-save-next-step-release-config-invalid",
+        "office-save-next-step-release-feature-disabled",
+        "office-save-next-step-release-tenant-not-opted-in",
+        "office-save-next-step-release-shadow-read-only",
+        "office-save-next-step-release-capability-unavailable",
+        "office-save-next-step-mpp-native-write-disabled",
+    ];
+    for locale in ["en", "pt-BR", "es", "fr", "de", "it", "ja", "ko", "ru", "zh-CN"] {
+        let catalog = read(&format!("botlib/locales/{locale}/office-save.ftl"));
+        for key in keys {
+            assert!(
+                catalog.contains(key),
+                "locale {locale} office-save.ftl missing {key}"
+            );
+        }
+    }
+    let workflow = read(".github/workflows/ci.yml");
+    assert!(
+        workflow.contains("node botui/ui/suite/tests/issue_4721_q05_release_response_offline.js"),
+        "CI must execute the Q05 release refusal response adapter regression"
+    );
+    assert!(
+        workflow.contains("cargo test --locked -p botdocs --lib handlers_api::release_write_gate::tests"),
+        "CI must execute the Q05 release write-gate response tests"
+    );
+    let inventory = read("scripts/botcheck/offline-inventory/00_scheduled.tsv");
+    assert!(
+        inventory.contains("issue_4721_q05_release_response_offline.js"),
+        "offline inventory must classify the Q05 response adapter regression"
+    );
+}

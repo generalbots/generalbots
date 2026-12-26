@@ -292,7 +292,7 @@
     if (!state.ok) {
       // #4140 — a Slides save without an object identity is not a save; the
       // receipt must say so, never repeat a legacy "saved successfully" text.
-      var typedSheet = (state.app === "sheet" || state.writeBackCode)
+      var typedSheet = (state.app === "sheet" || state.writeBackCode || outcome().isReleaseRefusal(state.code))
         && state.reason && outcome().REASON_KEYS[state.reason];
       var failureText = state.reason === "not_persisted"
         ? t(
