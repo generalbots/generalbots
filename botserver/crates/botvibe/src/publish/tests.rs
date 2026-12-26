@@ -154,3 +154,35 @@ async fn collect_workspace_files_rejects_symlink_named_like_excluded_dir_under_p
     let _ = std::fs::remove_dir_all(&outside);
     harness::restore_workspace_root(previous);
 }
+
+#[tokio::test]
+async fn website_run_probe_ignores_dirty_git_backed_worktree() {
+    let _guard = harness::WORKSPACE_ENV_LOCK.lock().await;
+    let tmp = std::env::temp_dir().join(format!("vibe-probe-git-{}", Uuid::new_v4()));
+    let previous = harness::set_workspace_root(&tmp);
+    let mut project = test_project("Dirty Imported Site");
+    project.project_type = "website".to_string();
+    project.payload = serde_json::json!({ "publish_root": "site" });
+    let slug = VmLifecycle::project_slug(&project.name);
+    let dir = harness::workspace_root().join(&slug);
+    std::fs::create_dir_all(dir.join(".git")).expect("mkdir .git");
+    std::fs::write(dir.join("index.html"), b"dirty").expect("write dirty file");
+
+    // A missing/uncommitted publish_root in the worktree must not block Run:
+    // git-backed deploys materialize committed HEAD in deploy_source.
+    for mode in ["git", "github", "import"] {
+        project.source_control = mode.to_string();
+        let files = probe_workspace_files(&project)
+            .unwrap_or_else(|e| panic!("{mode} probe must ignore dirty worktree: {e}"));
+        assert!(files.is_empty(), "{mode}: git-backed probe returns no seed marker");
+    }
+
+    // Native websites still use the workspace probe (and report missing root).
+    project.source_control = "native".to_string();
+    let err = probe_workspace_files(&project)
+        .expect_err("native probe still validates the workspace publish_root");
+    assert!(err.contains("publish_root 'site'"), "unexpected error: {err}");
+
+    let _ = std::fs::remove_dir_all(&tmp);
+    harness::restore_workspace_root(previous);
+}

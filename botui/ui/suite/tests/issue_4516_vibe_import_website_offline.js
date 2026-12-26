@@ -185,6 +185,24 @@ function checkBackendContract() {
   check(preview.indexOf("crate::publish::do_publish(args, registry.pool().clone()).await") !== -1,
     "Website Run reuses the website publish path");
 
+  const collect = read("botserver/crates/botvibe/src/publish/collect.rs");
+  const probeStart = collect.indexOf("pub(crate) fn probe_workspace_files(");
+  const probeGuard = collect.slice(probeStart, collect.indexOf("let publish_root =", probeStart));
+  check(probeStart !== -1 &&
+    probeGuard.indexOf("crate::deploy_source::is_git_backed(&project.source_control)") !== -1 &&
+    probeGuard.indexOf("return Ok(Vec::new());") !== -1,
+    "website Run probe skips the dirty worktree for git-backed projects");
+  const workspaceFiles = read("botserver/crates/botvibe/src/projects_api/workspace_files.rs");
+  const seedStart = workspaceFiles.indexOf(
+    "if files.is_empty() && crate::scaffold::vibe_owns_workspace"
+  );
+  const seedEnd = workspaceFiles.indexOf("let key = workspace_key(&project);", seedStart);
+  const seedGuard = seedStart !== -1 && seedEnd > seedStart
+    ? workspaceFiles.slice(seedStart, seedEnd)
+    : "";
+  check(seedGuard.indexOf("!crate::deploy_source::is_git_backed(&project.source_control)") !== -1,
+    "git-backed websites never receive starter seeding on Run");
+
   const gitMode = read("botserver/crates/botvibe/src/git_mode.rs");
   check(gitMode.indexOf('project.source_control != "github" && project.source_control != "import"') !== -1,
     "ensure_github_clone handles github and import");
