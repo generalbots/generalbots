@@ -2,14 +2,25 @@
 # Explicit local login only. Never sourced by server startup or a release build.
 set -euo pipefail
 umask 077
-if [[ $# != 1 || ( $1 != --check && $1 != --cdp ) ]]; then
-  echo "Usage: scripts/local-uat.sh --check | --cdp" >&2
+if [[ $# != 1 || ! $1 =~ ^--(check|cdp|status|stop|restart)$ ]]; then
+  echo "Usage: scripts/local-uat.sh --check | --cdp | --status | --stop | --restart" >&2
   exit 2
 fi
 cd "$(dirname "$0")/.."
 case "${BOTSERVER_ENV:-development}" in
   development|local|test) ;;
   *) echo "Local development and test stacks only" >&2; exit 2 ;;
+esac
+case "$1" in
+  --status|--stop) exec python3 -B scripts/uat_sessions.py "$1" ;;
+  --restart)
+    python3 -B scripts/uat_sessions.py --stop
+    exec ./scripts/local-uat.sh --cdp
+    ;;
+  --cdp)
+    exec 9<scripts/local-uat.sh
+    flock -n 9 || { echo "UAT is active. Use --status or --restart." >&2; exit 1; }
+    ;;
 esac
 prefix="${GB_LOCAL_PREFIX:-$PWD/.local}"
 export BOTSERVER_STACK_PATH="${BOTSERVER_STACK_PATH:-$prefix/web-stack}"
@@ -45,7 +56,7 @@ for name in alice bob; do
     --disable-sync --disable-background-networking --disable-extensions \
     --remote-debugging-address=127.0.0.1 --remote-debugging-port=0 \
     --user-data-dir="$profile" --window-size=1440,960 \
-    http://localhost:3000/health >"$run/$name.log" 2>&1 &
+    http://localhost:3000/health 9<&- >"$run/$name.log" 2>&1 &
   pids+=("$!")
   python3 scripts/uat_browser_step.py "$profile" login
 done

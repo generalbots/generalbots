@@ -44,6 +44,13 @@ suite on localhost port 3000 and the local directory on port 8300. Set
 | --- | --- |
 | `./scripts/local-uat.sh --check` | Start two isolated headless Chromium profiles, sign in, verify both desktop identities after reload and exit. A failure returns a nonzero status. |
 | `./scripts/local-uat.sh --cdp` | Run the same checks and keep both browsers open. The last two endpoint lines identify Alice and Bob. Stop the launcher with Ctrl+C after testing. |
+| `./scripts/local-uat.sh --status` | Show the active browser endpoints for this checkout without signing in. |
+| `./scripts/local-uat.sh --stop` | Close the local CDP sessions created by this launcher. The stack, accounts and saved files remain available. |
+| `./scripts/local-uat.sh --restart` | Stop those sessions and run `--cdp` again with fresh profiles and the same test accounts. |
+
+Save any browser-only drafts before stopping. The lifecycle commands use Linux
+process handles and require Python 3.9 or later. If the stack is stopped, start
+`./restart.sh --user` first and wait for the services to become ready.
 
 The first run creates two uniquely named test users. Subsequent runs reuse
 their owner-only credentials in `~/.cache/vibe/tmp/gb-uat-*/`. Keep this
@@ -53,7 +60,7 @@ must match the authenticated email, ID and organization. After both first
 logins the launcher uses the local stack’s OpenBao and PostgreSQL clients to
 assign ordinary membership in a dedicated UAT tenant, organization and active
 branch. That branch gets a finite allowance of 10,000 API calls per day for
-desktop polling. The launcher signs in again and checks Drive before and after
+desktop polling. The launcher renews the sessions after adding memberships and checks Drive before and after
 reload. It refuses an account already bound to another organization.
 
 Anyone who can
