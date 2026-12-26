@@ -236,6 +236,17 @@ pub(super) fn parse_source_paragraph_inner(
 
         if name == "w:br" && !tag.closing {
             run.has_other_children = true;
+            // A page break is hoisted out of `<p>` by the DOCX importer as a
+            // separate page-break marker, so it is not part of the editor
+            // paragraph text. Treating it as a newline made every untouched
+            // paragraph ending in a page break look dirty and refused the save
+            // as unpatchable.
+            if tag_attr(tag.body, "w:type")
+                .map(|kind| kind.eq_ignore_ascii_case("page"))
+                .unwrap_or(false)
+            {
+                continue;
+            }
             run.tokens.push(RunToken::Literal("\n".to_string()));
             display_len += 1;
             has_special_tokens = true;
