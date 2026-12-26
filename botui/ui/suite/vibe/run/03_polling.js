@@ -233,6 +233,23 @@
         return meta.outcome === "skipped" || meta.skipped === "true" || meta.skipped === true;
     }
 
+    // Telemetry may be a bounded or delayed window. It proves a lower bound,
+    // never a replacement for a larger count from the same run snapshot.
+    function mergeObservedRunCount(run, key, observed) {
+        if (!run || typeof observed !== "number" || !isFinite(observed) || observed <= 0) return;
+        var current = run[key];
+        run[key] = typeof current === "number" && isFinite(current) && current >= 0
+            ? Math.max(current, observed) : observed;
+    }
+
+    var runSubcounts = ["failed_tool_call_count", "skipped_tool_call_count", "retried_tool_call_count"];
+
+    function runCountsSignature(run) {
+        return ["tool_call_count"].concat(runSubcounts).map(function (key) {
+            return String(run && run[key]);
+        }).join("|");
+    }
+
     function applyEventsToState(list) {
         var activeRun = state.runId ? String(state.runId) : "";
         var normalized = normalizeEvents(list).filter(function (event) {
@@ -249,6 +266,9 @@
         state.events = normalized;
         var toolEvents = [];
         var completed = [];
+        var failed = 0;
+        var skippedCalls = 0;
+        var retried = 0;
         var seenResultCalls = {};
         normalized.forEach(function (event) {
             if (!event) return;
@@ -269,24 +289,26 @@
                 seenResultCalls[callId] = true;
             }
             var skipped = eventWasSkipped(event) || type === "tool_call_skipped";
-            if (type === "tool_call_completed" || type === "tool_call_failed") {
-                if (!skipped) {
-                    completed.push(event);
-                    toolEvents.push(event);
+            if (type === "tool_call_completed" || type === "tool_call_failed" || type === "tool_call_skipped") {
+                if (skipped) {
+                    skippedCalls += 1;
                 } else {
-                    toolEvents.push(event);
+                    completed.push(event);
+                    if (type === "tool_call_failed" || event.success === false) failed += 1;
+                    // The API counts retried calls, not individual retry attempts.
+                    if (event.metadata && Number(event.metadata.retries) > 0) retried += 1;
                 }
-            } else if (type === "tool_call_started" || type === "tool_call_skipped") {
+                toolEvents.push(event);
+            } else if (type === "tool_call_started") {
                 toolEvents.push(event);
             }
         });
         if (state.run) {
+            mergeObservedRunCount(state.run, "tool_call_count", completed.length);
+            mergeObservedRunCount(state.run, "failed_tool_call_count", failed);
+            mergeObservedRunCount(state.run, "skipped_tool_call_count", skippedCalls);
+            mergeObservedRunCount(state.run, "retried_tool_call_count", retried);
             if (completed.length > 0) {
-                var snapshotCount = typeof state.run.tool_call_count === "number" &&
-                    !isNaN(state.run.tool_call_count) && state.run.tool_call_count >= 0
-                    ? state.run.tool_call_count : null;
-                state.run.tool_call_count = snapshotCount === null
-                    ? completed.length : Math.max(snapshotCount, completed.length);
                 var last = completed[completed.length - 1];
                 if (last) {
                     state.run.last_tool_name = last.tool_name || state.run.last_tool_name;
@@ -336,14 +358,14 @@
             else if (Array.isArray(ev)) list = ev;
             if (!list) return;
             var beforeSignature = eventsDisplaySignature(state.events);
-            var beforeCount = state.run ? state.run.tool_call_count : undefined;
+            var beforeCounts = runCountsSignature(state.run);
             applyEventsToState(list);
             var afterSignature = eventsDisplaySignature(state.events);
             if (beforeSignature !== afterSignature || refreshCard) {
                 if (beforeSignature !== afterSignature) renderSources(requestedRunId, requestedRevision);
                 renderEventLog();
             }
-            if (state.run && String(beforeCount) !== String(state.run.tool_call_count)) {
+            if (state.run && beforeCounts !== runCountsSignature(state.run)) {
                 renderRunCard();
                 loadRuns();
             } else if (refreshCard) {
@@ -475,9 +497,17 @@
             if (responseProject && activeProject && responseProject !== activeProject) return;
             state.pollStale = false;
             state.pollStaleFor = "";
-            var previousCount = state.run ? state.run.tool_call_count : undefined;
+            var previousCounts = runCountsSignature(state.run);
+            // A same-run poll can lag behind already observed result events even
+            // when its overall executed count has caught up. Keep those proven
+            // subcounts without carrying evidence from another selected run.
+            if (state.run && String(state.run.run_id || "") === requestedRunId) {
+                runSubcounts.forEach(function (key) {
+                    mergeObservedRunCount(data, key, state.run[key]);
+                });
+            }
             var changed = !state.run || String(data.state) !== String(state.run.state) ||
-                String(data.tool_call_count) !== String(previousCount) ||
+                runCountsSignature(data) !== previousCounts ||
                 String(data.last_tool_name || "") !== String((state.run && state.run.last_tool_name) || "") ||
                 String(data.error || "") !== String((state.run && state.run.error) || "") ||
                 String(data.current_operation || "") !== String((state.run && state.run.current_operation) || "") ||
