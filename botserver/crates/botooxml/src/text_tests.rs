@@ -348,7 +348,7 @@ fn deterministic_widths_selection_and_cursor_stops_across_scripts() {
 #[test]
 fn bold_and_italic_zero_width_marks_stay_zero() {
     let face = FontFace::pinned("Helvetica");
-    for ch in ['\u{0301}', '\u{200D}', '\u{FE0F}', '\u{1F3FB}'] {
+    for ch in ['\u{0301}', '\u{200D}', '\u{FE0F}', '\u{1F3FB}', '\u{E0067}', '\u{E007F}'] {
         assert_eq!(face.advance_em(ch, true, true), 0.0);
     }
     assert!(face.advance_em('a', true, false) > face.advance_em('a', false, false));

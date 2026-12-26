@@ -324,6 +324,36 @@ fn unsupported_scripts_warn_and_keep_positive_replacement_advances() {
 }
 
 #[test]
+fn emoji_tag_sequences_stay_one_grapheme_and_never_split() {
+    let reg = registry();
+    let flag = "\u{1F3F4}\u{E0067}\u{E0062}\u{E0065}\u{E006E}\u{E0067}\u{E007F}";
+    assert_eq!(grapheme_clusters(flag).len(), 1);
+    assert_eq!(line_break_opportunities(flag), Vec::new());
+    let shaped = shape_text(flag, &style(), &reg);
+    assert!(shaped.is_ok());
+    if let Ok(shaped) = shaped {
+        assert_eq!(shaped.direction, TextDirection::Ltr);
+        assert_eq!(shaped.script, Script::Emoji);
+        assert_eq!(shaped.clusters.len(), 1);
+        assert_eq!(shaped.glyphs.len(), 1);
+        assert_close(shaped.advance_css_px, 10.0);
+        let offsets: Vec<usize> = shaped
+            .cursor_stops
+            .iter()
+            .map(|stop| stop.byte_offset)
+            .collect();
+        assert_eq!(offsets, vec![0, flag.len()]);
+        assert_eq!(shaped.selection_range(0, 4), Err(ShapingError::InvalidRange));
+        let whole = shaped.selection_range(0, flag.len());
+        assert!(whole.is_ok());
+        if let Ok(range) = whole {
+            assert_close(range.width_css_px, 10.0);
+            assert!(!range.is_rtl);
+        }
+    }
+}
+
+#[test]
 fn fallback_metrics_and_refusals_are_stable() {
     let reg = registry();
     let missing = shape_text("abc", &TextStyle::new("Definitely Missing", 10.0), &reg);

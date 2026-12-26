@@ -14,8 +14,8 @@ results that were not measured.
 - Shaping covers:
   - grapheme-safe clusters for combining marks (including CJK kana voicing and
     ideographic tone marks U+302A..U+302F, U+3099..U+309A), variation
-    selectors, skin tones, ZWJ emoji sequences, regional-indicator pairs and
-    CRLF;
+    selectors, skin tones, ZWJ emoji sequences, emoji tag sequences
+    (U+E0020..U+E007F), regional-indicator pairs and CRLF;
   - script/direction classification (Latin, Arabic, Hebrew, CJK, Emoji,
     Common) and mixed-direction run ordering; Arabic/Hebrew clusters emit an
     `UnsupportedShaping` warning even when embedded in a Latin-based run, and

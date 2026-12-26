@@ -142,7 +142,7 @@ impl FontFace {
     /// Pinned advance width in em. Values are deterministic across native and
     /// WASM builds; they are approximations, not font table dumps.
     pub fn advance_em(&self, ch: char, bold: bool, italic: bool) -> f64 {
-        if is_combining(ch) || is_variation_selector(ch) || is_skin_tone(ch) || ch == '\u{200D}' {
+        if is_combining(ch) || is_variation_selector(ch) || is_emoji_extend(ch) || ch == '\u{200D}' {
             return 0.0;
         }
         let mut width = if ch.is_ascii() {
@@ -264,8 +264,8 @@ fn is_variation_selector(ch: char) -> bool {
     matches!(ch as u32, 0xFE00..=0xFE0F | 0xE0100..=0xE01EF)
 }
 
-fn is_skin_tone(ch: char) -> bool {
-    matches!(ch as u32, 0x1F3FB..=0x1F3FF)
+fn is_emoji_extend(ch: char) -> bool {
+    matches!(ch as u32, 0x1F3FB..=0x1F3FF | 0xE0020..=0xE007F)
 }
 
 fn is_regional_indicator(ch: char) -> bool {
@@ -370,7 +370,7 @@ pub fn grapheme_clusters(text: &str) -> Vec<Grapheme> {
         }
         while index < chars.len() {
             let (byte, ch) = chars[index];
-            if is_combining(ch) || is_variation_selector(ch) || is_skin_tone(ch) {
+            if is_combining(ch) || is_variation_selector(ch) || is_emoji_extend(ch) {
                 end_byte = byte + ch.len_utf8();
                 index += 1;
             } else if ch == '\u{200D}' {
