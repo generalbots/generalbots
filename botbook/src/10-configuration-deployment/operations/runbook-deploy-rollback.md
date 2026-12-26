@@ -1,99 +1,87 @@
-# Runbook: deploy and rollback
+# Deploy and roll back a server
 
-Alert: `error_rate` burn (see [operations README](./)) or a release
-that must ship. Panel: **Analytics → Operations → Requests by endpoint class**.
-
-## Trigger
-
-- A new version must reach production (binary, UI assets or desktop payload).
-- Or the running version is failing and must be reverted.
-
-## Impact
-
-Deploys interrupt the process that restarts; in-flight WebSocket sessions
-reconnect. Rollbacks restore the previous binary but never touch the database,
-so a migration that already ran stays applied — check the migration section
-before rolling back a release that included one.
+Use this procedure when a release causes errors or fails readiness checks.
+The deployment steps below describe the repository's srv1 workflow. For
+service ownership and alert thresholds, see [Operations](./).
 
 ## Diagnosis
 
-```bash
-# What is running, and since when? The deploy markers are recorded at boot.
-# Analytics → Operations → Traffic lists them; the same rows are in SQL:
-psql -h localhost -U postgres -d botserver -c \
-  "SELECT version, commit_hash, build_date, deployed_at
-     FROM ops_deploy_markers ORDER BY deployed_at DESC LIMIT 5;"
+Compare the deployed commit with the last working release. In **Analytics →
+Operations**, use **Traffic** to find the deployment marker and **Requests by
+endpoint class** to see which requests started failing.
 
-# Which build is the binary?
-#   GET /api/product returns the version, commit and build date.
+The server records a version and commit pair once. A restart or a return to
+an earlier build can reuse the same marker. Confirm the running build with
+authenticated `GET /api/ready` before drawing conclusions from the timeline.
 
-# Are the request counters moving (i.e. is the server serving)?
-psql -h localhost -U postgres -d botserver -c \
-  "SELECT endpoint_class, SUM(request_count) AS requests,
-          SUM(CASE WHEN status_class = '5xx' THEN request_count ELSE 0 END) AS errors
-     FROM ops_request_metrics
-    WHERE bucket > NOW() - INTERVAL '15 minutes'
-    GROUP BY endpoint_class ORDER BY requests DESC;"
+```sql
+SELECT version, commit_hash, build_date, deployed_at
+FROM ops_deploy_markers
+ORDER BY deployed_at DESC LIMIT 5;
+
+SELECT endpoint_class, status_class, SUM(request_count) AS requests
+FROM ops_request_metrics
+WHERE bucket > NOW() - INTERVAL '10 minutes'
+GROUP BY endpoint_class, status_class;
 ```
 
-## Mitigation — deploy
+## Mitigation
 
-```bash
-# 1. Push to the ALM remote; CI builds and deploys. Never copy binaries by hand.
-git push alm main
-git push origin main
+### Deploy
 
-# 2. Watch the run until it finishes.
-#    ALM listens on port 4747 (not 3000).
-curl -s "http://<ALM_HOST>:4747/api/v1/repos/GeneralBots/BotServer/actions/runs?per_page=1"
+The [srv1 workflow](https://github.com/generalbots/generalbots/blob/main/.github/workflows/srv1-bot-deploy.yml)
+runs on eligible changes to `dev2`. The manual workflow also supports a
+build-only run with **Deploy after building** cleared. Confirm that the
+deployment job completed for the intended commit. A static UI update can
+leave the server process running.
 
-# 3. Confirm the new build: /api/product must report the new version, and the
-#    Traffic panel must show a new deploy marker at the deploy time.
+### Roll back
+
+1. Pause new work on affected replicas. For a dedicated pilot, follow the
+   [admission procedure](#dedicated-pilot-admission) below.
+2. Compare the current schema with the last working version. Rolling back
+   the application leaves migrations in place. For incompatible data, review
+   [database recovery](./runbook-restore-backup.md) before proceeding.
+3. Revert the offending change through the same deployment workflow. Keep
+   traffic paused until the service passes the checks below.
+
+### Dedicated pilot admission
+
+When `GB_PILOT_POLICY` is set, each replica reads its policy from that
+absolute path. The policy must match the running commit,
+`GB_DEPLOYED_IMAGE_DIGEST` and `GB_DEPLOYED_CONFIG_REVISION`. WebSocket upgrades are refused
+in this mode.
+
+To pause, stop the policy publisher and remove the policy file on each
+replica. Keep the environment variable set. Unsetting it at startup disables
+the admission check. Drain existing requests until `gb_pilot_handlers_in_flight`
+reaches zero on every replica. Reconcile acknowledged writes before rollback.
+
+To resume, validate the approved decision and generate a fresh policy from
+the current private state file. Run these commands from the repository root
+with `STATE_FILE` set to its path.
+
+```sh
+cargo run --locked --quiet --manifest-path scripts/botcheck/Cargo.toml --no-default-features --features tools --bin pilot-tools -- pilot_cohort --self-test
+cargo run --locked --quiet --manifest-path scripts/botcheck/Cargo.toml --no-default-features --features tools --bin pilot-tools -- pilot_cohort runtime-policy --state "$STATE_FILE"
 ```
 
-## Mitigation — rollback
-
-```bash
-# 1. Stop the service BEFORE replacing the binary ("text file busy" otherwise).
-sudo incus exec bot -- systemctl stop botserver
-
-# 2. Push the previous known-good binary and start it.
-sudo incus file push /opt/gbo/bin/botserver.previous bot/opt/gbo/bin/botserver
-sudo incus exec bot -- bash -c 'chmod +x /opt/gbo/bin/botserver && systemctl start botserver'
-
-# 3. UI-only rollback: push the previous ui/ directory. Static files are read
-#    per request, so no restart is needed.
-sudo incus file push -r /opt/gbo/bin/ui.previous bot/opt/gbo/bin/ui
-```
-
-A migration is **not** rolled back by the binary rollback. If the release
-included a migration, follow [restore PostgreSQL/OtterIO](./runbook-restore-backup.md)
-before assuming the old binary will boot.
+Install successful output by atomically replacing the policy file. Refresh
+before expiry. The maximum lifetime is 60 seconds. A missing or expired
+policy blocks new authenticated work with HTTP 503. A full handler pool
+returns HTTP 429.
 
 ## Verification
 
-```bash
-# Health, then the SLO panel.
-sudo incus exec bot -- curl -s -o /dev/null -w '%{http_code}\n' http://localhost:5858/health
-
-# Error rate must fall back inside the budget within one burn window.
-psql -h localhost -U postgres -d botserver -c \
-  "SELECT SUM(request_count) AS requests,
-          SUM(CASE WHEN status_class = '5xx' THEN request_count ELSE 0 END) AS errors
-     FROM ops_request_metrics WHERE bucket > NOW() - INTERVAL '10 minutes';"
-```
-
-Expected: `/health` returns `200`; the SLO panel shows the `error_rate`
-objective back to `within budget`; a new deploy marker appears in Traffic.
+- Check public liveness at `GET /api/health`. Use authenticated
+  `GET /api/ready` for dependency status and build information.
+- Repeat the affected operation and check its error rate under normal traffic.
+  An empty chart provides no evidence of recovery.
+- For a pilot, confirm that enrolled accounts can use the approved routes
+  before resuming the rest of the cohort.
 
 ## Rollback of the rollback
 
-Re-deploy the version that was rolled back only after the root cause is known
-and the failing condition is fixed. Two rollbacks in a row without a diagnosis
-is an escalation trigger.
-
-## Escalation
-
-Owner: `platform-oncall` (see `ops/slo.yaml`). Escalate to the incident
-commander if the service does not answer `/health` within 15 minutes of the
-rollback, or if the rollback requires restoring data.
+Keep the last working version in service while investigating. If the rollback
+also fails, escalate to `platform-oncall` with both commit IDs, the affected
+routes and the results of the readiness checks.
