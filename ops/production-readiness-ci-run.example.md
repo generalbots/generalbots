@@ -73,8 +73,8 @@ contents, connection strings, tenant rows or raw logs.
 
 Matching receipt for a different commit or run ID is ignored as a GAP with the
 mismatch reason. A matching receipt whose tenancy result fails becomes FAIL and
-propagates through the JSON summary, table, child rollups, BotBook generation
-and exit code. Committed BotBook Markdown stays deterministic and keeps the
+propagates through the JSON summary, table, child rollups, report generation
+and exit code. Generated Markdown stays deterministic and keeps the
 restore row at execution GAP.
 
 Status samples: `ops/production-readiness-report-pass.example.json`,

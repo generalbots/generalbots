@@ -205,7 +205,7 @@ fn render_queue(rows: &[QueueRow], minutes: i32) -> String {
             <tbody>{body}</tbody>
         </table>
     </div>
-    <p class=\"ops-hint\">Dead letters are runs that finished in <code>failed</code> inside the window. Mitigation: <a href=\"https://github.com/generalbots/generalbots/blob/main/botbook/src/10-configuration-deployment/operations/runbook-disk-and-queue.md\" target=\"_blank\" rel=\"noopener\">stuck queue runbook</a>.</p>
+    <p class=\"ops-hint\">Dead letters are runs that finished in <code>failed</code> inside the window. Mitigation: <a href=\"https://github.com/generalbots/generalbots/blob/main/ops/runbooks/runbook-disk-and-queue.md\" target=\"_blank\" rel=\"noopener\">stuck queue runbook</a>.</p>
 </div>",
         minutes = minutes,
         body = body,

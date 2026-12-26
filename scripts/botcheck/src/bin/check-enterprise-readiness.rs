@@ -3,7 +3,7 @@
 //! any gate fails or times out. Usage:
 //!     check-enterprise-readiness
 //!     check-enterprise-readiness --list
-//!     check-enterprise-readiness --only basic-surface
+//!     check-enterprise-readiness --only basic-bindings
 //!     check-enterprise-readiness --self-test
 //! Exit codes: 0 every gate passed, 1 a gate failed or timed out, 2 usage error.
 
@@ -39,8 +39,6 @@ struct GateResult {
 }
 
 const GATES: &[Gate] = &[
-    Gate { id: "basic-surface", title: "Every advertised BASIC form has a handler", timeout: 600,
-        command: &["cargo", "run", "--locked", "--quiet", "--manifest-path", "scripts/botcheck/Cargo.toml", "--no-default-features", "--features", "tools", "--bin", "check-basic-surface"] },
     Gate { id: "basic-bindings", title: "Every advertised BASIC spelling has a verified binding", timeout: 600,
         command: &["cargo", "run", "--locked", "--quiet", "--manifest-path", "scripts/botcheck/Cargo.toml", "--no-default-features", "--features", "tools", "--bin", "check-basic-bindings"] },
     Gate { id: "basic-reference", title: "The generated BASIC reference matches the source registrations", timeout: 600,
@@ -53,8 +51,6 @@ const GATES: &[Gate] = &[
         command: &["cargo", "run", "--locked", "--quiet", "--manifest-path", "scripts/botcheck/Cargo.toml", "--no-default-features", "--features", "tools", "--bin", "check-record-retention-audit"] },
     Gate { id: "mobile-budget", title: "Suite mobile debt stays within the checked-in ratchet", timeout: 600,
         command: &["cargo", "run", "--locked", "--quiet", "--manifest-path", "scripts/botcheck/Cargo.toml", "--no-default-features", "--features", "tools", "--bin", "check-mobile-budget", "--", "--check"] },
-    Gate { id: "botbook-guards", title: "BotBook chapters, links, versions and ports are traceable", timeout: 600,
-        command: &["cargo", "run", "--locked", "--quiet", "--manifest-path", "scripts/botcheck/Cargo.toml", "--no-default-features", "--features", "tools", "--bin", "botbook-tools", "--", "botbook_guards", "--check"] },
     Gate { id: "i18n", title: "Locale catalogs and the keys the UI asks for are consistent", timeout: 600,
         command: &["bash", "scripts/check-i18n.sh"] },
 ];

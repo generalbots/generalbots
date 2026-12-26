@@ -1,11 +1,9 @@
 //! Fail when `config.csv` becomes a configuration source again (#3240).
 //!
-//! Four rules keep it retired:
+//! Two rules keep it retired:
 //! 1. READ — tracked Rust files may name `config.csv` in code only in the importer
 //!    or for paths on NO_READ.
 //! 2. ENTRY POINT — `sync_bot_config`, the live re-reading entry point, stays deleted.
-//! 3. DOCS TO TABLE — every key the BotBook advertises has an owner row.
-//! 4. TABLE TO DOCS — every owner row is advertised.
 use regex::Regex;
 use std::collections::HashSet;
 use std::env;
@@ -18,7 +16,7 @@ use std::time::{SystemTime, UNIX_EPOCH};
 const DOC: &str = "Fail when `config.csv` becomes a configuration source again (#3240).
 
 The file is retired (epic #3233): the Drive monitor imports it once per bot and
-then ignores it. Four rules keep it retired, and each one fails CI instead of
+then ignores it. Two rules keep it retired, and each one fails CI instead of
 relying on a reviewer noticing:
 
 1. READ — a tracked Rust file may name `config.csv` in code only inside the
@@ -27,10 +25,6 @@ relying on a reviewer noticing:
    go lives in ``PENDING_READERS``; that list may only shrink.
 2. ENTRY POINT — `sync_bot_config`, the live re-reading entry point the shim
    replaced, may not come back.
-3. DOCS TO TABLE — every key the BotBook advertises has an owner row, so no
-   page tells an operator to set a key nothing imports.
-4. TABLE TO DOCS — every owner row is advertised, so no setting hides from the
-   operator.
 
 Usage, from the repository root::
 
@@ -42,10 +36,7 @@ The owner table is the authority; this script reads it as data
 
 const TABLE: &str = "botserver/crates/botdrive/src/drive_monitor/types/config_import/mapping_rows.rs";
 const IMPORTER_DIR: &str = "botserver/crates/botdrive/src/drive_monitor/types/config_import/";
-const DOC_BEGIN: &str = "<!-- config-keys:begin -->";
-const DOC_END: &str = "<!-- config-keys:end -->";
 const ROW: &str = r#"\b(?:set|cred|conn|file|record|stack)\(\s*"([^"]+)""#;
-const DOC_ROW: &str = r"^\|\s*`([^`]+)`\s*\|";
 const LITERAL: &str = r#"(?i)"[^"]*config\.csv[^"]*""#;
 const READ_HINTS: [&str; 11] = [
     "join(", "PathBuf", "read_to_string", "fs::", ".exists(", "ends_with(",
@@ -61,13 +52,6 @@ const NO_READ: [(&str, &str); 4] = [
     ("botserver/crates/botcompliance/src/code_scanner/tests.rs", "test fixture: a legacy file on disk is scanned for secrets like any other CSV"),
 ];
 const PENDING_READERS: [(&str, &str); 0] = [];
-const TABLE_FIXTURE: &str = r#"const fn set(key: &'static str, surface: Surface, note: &'static str) -> KeyMapping {}
-pub const KEY_ROWS: [KeyMapping; 2] = [
-    set("llm-model", Surface::Model, "the model picker owns it"),
-    set("history-limit", Surface::Knowledge, "the knowledge screen owns it"),
-];
-"#;
-
 fn repo_root() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).join("../..")
 }
@@ -117,21 +101,6 @@ fn table_keys(text: &str) -> Result<Vec<String>, String> {
         if let Some(key) = captures.get(1) { keys.push(key.as_str().to_string()); }
     }
     Ok(keys)
-}
-
-fn doc_block(text: &str) -> Result<Option<Vec<String>>, String> {
-    let Some(begin) = text.find(DOC_BEGIN) else { return Ok(None); };
-    let Some(end) = text.find(DOC_END) else { return Ok(None); };
-    if end < begin { return Ok(None); }
-    let slice = text.get(begin + DOC_BEGIN.len()..end).unwrap_or("");
-    let pattern = Regex::new(DOC_ROW).map_err(|error| error.to_string())?;
-    let mut keys = Vec::new();
-    for line in py_splitlines(slice) {
-        if let Some(captures) = pattern.captures(line.trim()) {
-            if let Some(key) = captures.get(1) { keys.push(key.as_str().trim().to_string()); }
-        }
-    }
-    Ok(Some(keys))
 }
 
 fn read_sites(root: &Path, rust_files: &[String]) -> Result<Vec<(String, usize)>, String> {
@@ -199,48 +168,12 @@ fn py_list_repr(items: &[String]) -> String {
     format!("[{}]", rendered.join(", "))
 }
 
-fn check_ownership(root: &Path, docs: &[String], table_text: Option<&str>) -> Result<Vec<String>, String> {
-    let mut findings = Vec::new();
-    let table_source = match table_text { Some(text) => text.to_string(), None => read(root, TABLE)? };
-    let owners = table_keys(&table_source)?;
-    if owners.is_empty() {
-        return Ok(vec![format!("{TABLE}: no key rows found; the table moved and this guard can no longer read it")]);
-    }
-    let mut blocks: Vec<(String, Vec<String>)> = Vec::new();
-    for relative in docs {
-        if let Some(keys) = doc_block(&read(root, relative)?)? {
-            blocks.push((relative.to_string(), keys));
-        }
-    }
-    if blocks.len() != 1 {
-        let paths: Vec<String> = blocks.iter().map(|(path, _)| path.to_string()).collect();
-        return Ok(vec![format!(
-            "exactly one BotBook page must carry the {DOC_BEGIN} table, found {}: {}",
-            blocks.len(), py_list_repr(&paths)
-        )]);
-    }
-    let Some((page, advertised)) = blocks.first() else { return Ok(findings); };
-    let known: HashSet<String> = owners.iter().cloned().collect();
-    for key in &owners {
-        if !advertised.contains(key) {
-            findings.push(format!("{page}: the owner table has '{key}' but the page never advertises it — an operator cannot find where to set it (#3240)"));
-        }
-    }
-    for key in advertised {
-        if !known.contains(key.as_str()) {
-            findings.push(format!("{page}: advertises '{key}' with no owner row in {TABLE} — add the owner or delete the key (#3240)"));
-        }
-    }
-    Ok(findings)
-}
-
 fn run_repo(root: &Path) -> Result<ExitCode, String> {
     let mut findings = Vec::new();
     let rust_files = tracked("*.rs")?;
     let (read_findings, stale) = check_reads(root, &rust_files)?;
     findings.extend(read_findings);
     findings.extend(check_entry_point(root, &rust_files)?);
-    findings.extend(check_ownership(root, &tracked("botbook/src/*.md")?, None)?);
     if !findings.is_empty() {
         for finding in &findings { println!("{finding}"); }
         println!("check_config_csv_retired: FAIL — {} violation(s)", findings.len());
@@ -250,6 +183,9 @@ fn run_repo(root: &Path) -> Result<ExitCode, String> {
         eprintln!("check_config_csv_retired: note — {row} is listed but no longer names the file; delete the row so the lists keep their meaning");
     }
     let owners = table_keys(&read(root, TABLE)?)?;
+    if owners.is_empty() {
+        return Err(format!("{TABLE}: no key rows found"));
+    }
     println!(
         "check_config_csv_retired: OK — {} Rust file(s) scanned, {} key(s) owned, {} reader(s) pending",
         rust_files.len(), owners.len(), PENDING_READERS.len()
@@ -308,19 +244,8 @@ fn self_test() -> Result<ExitCode, String> {
     write_fixture(root, "crates/foo/src/sync.rs", "pub fn sync_bot_config() {}\n")?;
     let sync_findings = check_entry_point(root, &["crates/foo/src/sync.rs".to_string()])?;
     expect_finding(&mut failures, "rule 2 (entry point)", &sync_findings, "sync_bot_config");
-    let page = "botbook/src/10-configuration-deployment/config-csv.md";
-    write_fixture(root, page, &format!("{DOC_BEGIN}\n| `llm-model` | Settings > Model | yes | x |\n{DOC_END}\n"))?;
-    let hidden_findings = check_ownership(root, &[page.to_string()], Some(TABLE_FIXTURE))?;
-    expect_finding(&mut failures, "rule 4 (hidden owner)", &hidden_findings, "history-limit");
-    write_fixture(root, page, &format!("{DOC_BEGIN}\n| `llm-model` | Settings > Model | yes | x |\n| `history-limit` | Settings > Knowledge | yes | x |\n| `gone-key` | Settings > Model | yes | x |\n{DOC_END}\n"))?;
-    let unowned_findings = check_ownership(root, &[page.to_string()], Some(TABLE_FIXTURE))?;
-    expect_finding(&mut failures, "rule 3 (unowned key)", &unowned_findings, "gone-key");
-    write_fixture(root, page, &format!("{DOC_BEGIN}\n| `llm-model` | Settings > Model | yes | x |\n| `history-limit` | Settings > Knowledge | yes | x |\n{DOC_END}\n"))?;
-    if !check_ownership(root, &[page.to_string()], Some(TABLE_FIXTURE))?.is_empty() {
-        failures.push("a consistent table and page must pass".to_string());
-    }
     if failures.is_empty() {
-        println!("check_config_csv_retired --self-test: OK — new reader, entry point, hidden owner and unowned key each reported");
+        println!("check_config_csv_retired --self-test: OK — new reader and retired entry point reported");
         Ok(ExitCode::SUCCESS)
     } else {
         for failure in &failures { eprintln!("check_config_csv_retired --self-test: FAIL — {failure}"); }

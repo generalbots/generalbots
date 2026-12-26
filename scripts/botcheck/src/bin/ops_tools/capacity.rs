@@ -249,7 +249,7 @@ fn check_page(page: &Path, values: &HashMap<String, i64>, profile_page: Option<&
     if !page.is_file() {
         return vec![format!("{}: missing", page.display())];
     }
-    let default_profile_page = root.join("botbook/src/11-hardware-scaling/slo.md");
+    let default_profile_page = root.join("ops/runbooks/slo.md");
     let profile_page = profile_page.unwrap_or(&default_profile_page);
     if !profile_page.is_file() {
         return vec![format!("{}: missing", profile_page.display())];
@@ -583,8 +583,8 @@ pub fn capacity_limits_main(raw_args: Vec<String>) -> i32 {
 pub fn capacity_envelope_main(raw_args: Vec<String>) -> i32 {
     let args = normalize_long_equals(raw_args);
     let root = repo_root();
-    let default_page = root.join("botbook/src/10-configuration-deployment/operations/README.md");
-    let default_profile_page = root.join("botbook/src/11-hardware-scaling/slo.md");
+    let default_page = root.join("ops/runbooks/README.md");
+    let default_profile_page = root.join("ops/runbooks/slo.md");
     let default_baseline = root.join("scripts/capacity_envelope_baseline.json");
     let mut profile_name: Option<String> = None;
     let mut page = default_page.clone();

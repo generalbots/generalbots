@@ -235,7 +235,7 @@ Current credential classes and their rotation action:
   with `SHA256SUMS-mobile` and are not covered by the product release
   signatures; missing evidence leaves the corresponding claim unverified. The
   per-asset evidence record, state vocabulary and verification commands are in
-  `botbook/src/09-security/signed-releases-provenance.md`; its synthetic
+  [signed-releases-provenance.md](https://github.com/generalbots/botbook/blob/main/src/09-security/signed-releases-provenance.md); its synthetic
   fixtures under `security/assurance/fixtures/` are checked offline by
   `ops-tools release_evidence` without a release download or cosign operation.
   Remaining gaps are tracked in residual risk below.
@@ -254,8 +254,6 @@ advisory still fails the gate.
 | Unmaintained build-time crates | proc-macro-error, ttf-parser, smartstring, zvariant, zbus_names, zvariant_derive | Build-time macros, Unicode tables, font metrics or the desktop D-Bus stack; no attacker-reachable runtime sink identified. | 2027-11-06 |
 | Unmaintained date/time crates (RUSTSEC-2026-0543, RUSTSEC-2026-0555) | chrono, chrono-tz | Used across the workspace for date arithmetic and IANA timezone data. Unmaintained advisory only — no vulnerability, so no exploit path; migration to jiff/time is a separate project. Tracked in #2553. | 2027-11-19 |
 | accelerate | Python model tooling | No patched release for the sharded-checkpoint path traversal; only operator-run local tooling, not exposed to end users. | 2027-11-06 |
-| css-what 7.0.0 selector parser/serializer advisories (GHSA-2xp8-p559-r942, GHSA-4x64-245j-54h4, GHSA-9j36-46c5-8qff) | `botbook/site` docs build (`svgo` → `css-select` → `css-what`) | Build-only dependency; selectors come from repo-controlled static SVG assets, never untrusted runtime input. Fixed in css-what 8.1.0, not yet reachable through `svgo` 4.1.0 (`css-select` `^6.0.0` → `css-what` `^7.0.0`). | 2027-12-22 |
-| domutils 3.2.2 parser traversal advisories (GHSA-42h4-gpjh-8xhf, GHSA-5pwf-qwq7-cwxj, GHSA-f3vc-4w2g-4762, GHSA-pvqx-4ghw-x6gp, GHSA-qx47-vpjg-465w, GHSA-67qx-9g9r-35qr) | `botbook/site` docs build (`svgo` → `css-select` → `domutils`) | Build-only dependency; markup comes from repo-controlled static assets, never untrusted runtime input. Fixed in domutils 4.1.0, not yet reachable through `svgo` 4.1.0 (`css-select` 6.0.0 → `domutils` `^3.2.2`). | 2027-12-22 |
 | Pillow ImageMath hardware-exception crash (CVE-2026-137940 / GHSA-rr9w-vmjp-9cg9) | `botmodels` vision/OCR | No fixed Pillow release exists (13.0.0 is latest and `last_affected`). `botmodels` uses `Image.open`/`convert` and OCR paths but never calls `ImageMath` divide/modulo on mode-I images. | 2027-12-22 |
 | Unmaintained Windows cache port | Redis-x64-3.0.504 (microsoftarchive) | Desktop-edition Windows payload only; unmaintained upstream, digest now pinned fail-closed in the release build. Replace with a maintained cache strategy or drop before shipping Windows broadly. | 2027-05-09 |
 | Unsigned release artifacts | Native OS packages/installers, build-stage metadata without per-file signatures and mobile `<version>-mobile` assets; product release files have post-publish Sigstore signatures | Product release assets listed in `MANIFEST.json`, `MANIFEST.json`, `SHA256SUMS`, the source SBOM and SLSA provenance are signed keyless by `release-provenance.yml`; its final verification step returns the release to draft on mismatch. Build-stage `sbom.cyclonedx.json` and `provenance.json` are covered only through signed `SHA256SUMS`; `TESTED.json` covers only the first-run Linux installer and its alias. Native OS package signing and notarization (Windows Authenticode, Apple notarization, Linux package signatures) and mobile artifacts (Android debug-signed, iOS unsigned, separate pre-release) remain unsigned; `generalbots` carries its own payload digest (`--verify`), not a signature. Candidate fix: platform signing/notarization and signing mobile assets in their build workflow. | 2027-05-09 |
@@ -392,6 +390,6 @@ the private GitHub advisory or the mailbox above.
 ### Bulletin feed
 
 Structured advisories are published as CSAF 2.0 under `security/csaf/`, with a
-`changes.csv` index, and mirrored as OSV under `security/osv/`. The editorial
+`changes.csv` index, and mirrored as OSV under `security/osv/`. Follow the [OSV and NVD sync procedure](https://github.com/generalbots/botbook/blob/main/src/09-security/advisory-feeds-osv-nvd.md). The editorial
 rules and template live in `security/ADVISORY-TEMPLATE.md` and
 `security/EDITORIAL-CHECKLIST.md`.

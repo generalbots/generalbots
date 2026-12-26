@@ -1,9 +1,9 @@
-//! Packaging, schema and operator-guide declaration checks for #4166.
+//! Packaging, schema and security policy checks for #4166.
 
 use super::constants::{
     CHANNELS, CHECKS, EXAMPLE_PATH, FIXTURE_OUTPUT_PATH, FIXTURES_DIR, MOBILE_WORKFLOW,
-    OPERATOR_GUIDE, PROVENANCE_WORKFLOW, RECORD_KEYS, RELEASE_WORKFLOW, SCHEMA, SCHEMA_PATH,
-    SECURITY_AUDITING, SECURITY_POLICY, STATES,
+    PROVENANCE_WORKFLOW, RECORD_KEYS, RELEASE_WORKFLOW, SCHEMA, SCHEMA_PATH,
+    SECURITY_POLICY, STATES,
 };
 use serde_json::Value;
 use std::fs;
@@ -221,46 +221,6 @@ fn validate_schema(root: &Path, errors: &mut Vec<String>) {
 }
 
 fn validate_docs(root: &Path, errors: &mut Vec<String>) {
-    let guide = match read_text(root, OPERATOR_GUIDE) {
-        Ok(text) => text,
-        Err(error) => {
-            errors.push(error);
-            return;
-        }
-    };
-    for token in [
-        "MANIFEST.json",
-        "TESTED.json",
-        "SHA256SUMS",
-        "sbom.cyclonedx.json",
-        "provenance.json",
-        "sbom-source.cdx.json",
-        "provenance.slsa.json",
-        "SHA256SUMS-mobile",
-        "Complete",
-        "Checksums only",
-        "Partial",
-        "Failed",
-        "Rollback",
-        "Mobile absent by policy",
-        "Expected mobile missing",
-        "release_evidence --fixtures-dir",
-        FIXTURE_OUTPUT_PATH,
-    ] {
-        require_contains(&guide, token, OPERATOR_GUIDE, errors);
-    }
-    for token in [
-        "release-evidence.example.json",
-        "release-evidence.checksums-only.json",
-        "release-evidence.partial-pending-sibling.json",
-        "release-evidence.unsigned-native.json",
-        "release-evidence.mobile-absent-by-policy.json",
-        "release-evidence.mobile-expected-missing.json",
-        "release-evidence.failed-signature.json",
-        "release-evidence.rollback-earlier.json",
-    ] {
-        require_contains(&guide, token, OPERATOR_GUIDE, errors);
-    }
     if !root.join(FIXTURE_OUTPUT_PATH).is_file() {
         errors.push(format!("{FIXTURE_OUTPUT_PATH}: sanitized fixture output is missing"));
     } else if let Ok(output) = read_text(root, FIXTURE_OUTPUT_PATH) {
@@ -277,15 +237,6 @@ fn validate_docs(root: &Path, errors: &mut Vec<String>) {
     require_contains(&policy, "signed-releases-provenance.md", SECURITY_POLICY, errors);
     require_contains(&policy, "per-asset evidence", SECURITY_POLICY, errors);
     require_contains(&policy, "2027-05-09", SECURITY_POLICY, errors);
-    let auditing = match read_text(root, SECURITY_AUDITING) {
-        Ok(text) => text,
-        Err(error) => {
-            errors.push(error);
-            return;
-        }
-    };
-    require_contains(&auditing, "signed-releases-provenance.md", SECURITY_AUDITING, errors);
-    require_contains(&auditing, "release_evidence", SECURITY_AUDITING, errors);
     if !root.join(EXAMPLE_PATH).is_file() {
         errors.push(format!("{EXAMPLE_PATH}: committed example is missing"));
     }
@@ -300,11 +251,6 @@ fn validate_docs(root: &Path, errors: &mut Vec<String>) {
                 let name = entry.file_name().to_string_lossy().to_string();
                 if name.ends_with(".json") {
                     count += 1;
-                    if !guide.contains(&name) {
-                        errors.push(format!(
-                            "{OPERATOR_GUIDE}: fixture `{name}` is not documented"
-                        ));
-                    }
                 }
             }
             if count < 6 {

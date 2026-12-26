@@ -139,7 +139,6 @@ Use `cargo run --locked --manifest-path scripts/botcheck/Cargo.toml --no-default
 | Feature | Binaries |
 | --- | --- |
 | tools | `check-app-manifest`, `check-project-csv-contract`, `offline-payload`, `check-botmodels-tests` |
-| site | `prepare-content`, `fix-routes`, `verify-site` |
 | audit | `a11y-perf-gate` |
 
 `check-botmodels-tests --self-test` validates the reviewed 13-file/103-definition
@@ -150,5 +149,5 @@ sanitized counts only; prepare the pinned test environment with
 `bash botmodels/scripts/prepare_test_env.sh`.
 
 The audit still invokes Lighthouse through npm and needs a real browser.
-BotBook still builds with Astro and Pagefind. The loopback-only desktop
+The site tools and their tests live in [BotBook](https://github.com/generalbots/botbook/tree/main/tools). The loopback-only desktop
 server has its own dependency-free manifest under `static-server/`.

@@ -618,7 +618,7 @@ mod capacity {
 
     pub const SCHEMA: &str = "generalbots.pilot.capacity-snapshot/1.0";
     pub const RUNBOOK: &str =
-        "botbook/src/10-configuration-deployment/operations/runbook-disk-and-queue.md";
+        "ops/runbooks/runbook-disk-and-queue.md";
     pub const CPU_PAUSE_THRESHOLD: f64 = 80.0;
     pub const RAM_PAUSE_THRESHOLD: f64 = 85.0;
     pub const DISK_PAUSE_THRESHOLD: f64 = 90.0;

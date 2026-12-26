@@ -27,7 +27,7 @@ the release artifacts.
 | **BotServer** | The backend service (`botserver/`) — HTTP/WebSocket API, BASIC engine, channels |
 | **BotUI** | The web front end (`botui/`) — suite, cloud and login surfaces |
 | **BotApp** | The desktop shell (`botapp/`, Tauri) |
-| **BotBook** | The documentation set (`botbook/`) |
+| **BotBook** | The [documentation repository](https://github.com/generalbots/botbook) |
 | **BotModels** | The model/anomaly service and its Python sidecar (`pythonbox`) |
 | **BotVibe** | The project/VM provisioning subsystem |
 | **BotDrive** | The Drive/object-storage subsystem |

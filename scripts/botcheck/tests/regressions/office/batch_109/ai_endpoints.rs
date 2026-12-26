@@ -1,5 +1,5 @@
 use super::support::{
-    count_matches, count_regex, find_index, forbid_text, read_with_probe, require_text, span,
+    count_matches, count_regex, forbid_text, read_with_probe, require_text, span,
 };
 
 const SLIDES: &str = "botserver/crates/botslides/src/handlers/ai.rs";
@@ -8,36 +8,6 @@ const SLIDES_DTO: &str = "botserver/crates/botslides/src/types/requests.rs";
 const SHEET: &str = "botserver/crates/botsheet/src/handlers/ai.rs";
 const SHEET_TESTS: &str = "botserver/crates/botsheet/src/handlers/ai_tests.rs";
 const SHEET_DTO: &str = "botserver/crates/botsheet-core/src/types/requests_feature.rs";
-const SLIDES_DOC: &str = "botbook/src/08-rest-api-tools/slides-api.md";
-const SHEET_DOC: &str = "botbook/src/08-rest-api-tools/sheets-api.md";
-
-fn doc_section<'a>(src: &'a str, heading: &str) -> &'a str {
-    // The botbook pages were rewritten after the JS guard: the AI sections are
-    // now level-2 headings ending at the next level-2 heading instead of
-    // "###" sections closed by a horizontal rule.
-    let marker = format!("## {heading}");
-    let start = find_index(src, &marker, "documentation section");
-    let after = start + marker.len();
-    let tail = match src.get(after..) {
-        Some(value) => value,
-        None => "",
-    };
-    let end_rel = match tail.find("\n## ") {
-        Some(offset) => offset,
-        None => tail.len(),
-    };
-    let end = after + end_rel;
-    let body = match src.get(start..end) {
-        Some(value) => value,
-        None => "",
-    };
-    assert!(
-        body.len() > 600,
-        "non-vacuity: section <{heading}> must be substantial, got {}",
-        body.len()
-    );
-    body
-}
 
 fn verbs_in(src: &str) -> usize {
     let block = span(
@@ -236,54 +206,6 @@ fn dto_fields_match_handlers() {
             &format!("pub {field}:"),
             "Sheet response field",
         );
-    }
-}
-
-#[test]
-fn botbook_ai_sections_describe_real_dto_and_statuses() {
-    let slides_text = read_with_probe(SLIDES_DOC);
-    let slides_doc = doc_section(&slides_text, "AI assistant");
-    require_text(slides_doc, "POST /api/slides/ai", "slides endpoint");
-    require_text(slides_doc, "SlidesAiRequest", "slides request DTO");
-    require_text(slides_doc, "{response, action?, data?}", "slides response shape");
-    require_text(slides_doc, "503", "slides 503 status");
-    require_text(slides_doc, "ai_unavailable", "slides error code");
-    require_text(slides_doc, "not_configured", "slides reason");
-    for token in [
-        "LLM_URL",
-        "LLM_KEY",
-        "LLM_MODEL",
-        "slide_index",
-        "presentation_id",
-        "slides.slide.add",
-    ] {
-        require_text(slides_doc, token, "Slides doc token");
-    }
-    for stale in ["slide_count", "generation_time_ms", "style", "thumbnail_url"] {
-        forbid_text(slides_doc, stale, "fabricated Slides field removed");
-    }
-
-    let sheet_text = read_with_probe(SHEET_DOC);
-    let sheet_doc = doc_section(&sheet_text, "AI");
-    require_text(sheet_doc, "POST /api/sheet/ai", "sheet endpoint");
-    require_text(sheet_doc, "SheetAiRequest", "sheet request DTO");
-    require_text(sheet_doc, "{response, action?, data?}", "sheet response shape");
-    require_text(sheet_doc, "503", "sheet 503 status");
-    require_text(sheet_doc, "ai_unavailable", "sheet error code");
-    require_text(sheet_doc, "not_configured", "sheet reason");
-    for token in [
-        "BOT_AI_PROMPT_URL",
-        "BOT_AI_PROMPT_MODEL",
-        "command",
-        "selection",
-        "active_cell",
-        "sheet_id",
-        "sheet.formula.set",
-    ] {
-        require_text(sheet_doc, token, "Sheet doc token");
-    }
-    for stale in ["sheet_tab", "generated_at", "operation", "formulas_generated"] {
-        forbid_text(sheet_doc, stale, "fabricated Sheet field removed");
     }
 }
 

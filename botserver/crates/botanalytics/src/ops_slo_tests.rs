@@ -8,11 +8,11 @@ owner: platform-oncall
 objective.api_p95.metric: latency_histogram
 objective.api_p95.threshold_ms: 500
 objective.api_p95.target: 0.95
-objective.api_p95.runbook: botbook/src/10-configuration-deployment/operations/runbook-disk-and-queue.md
+objective.api_p95.runbook: ops/runbooks/runbook-disk-and-queue.md
 objective.api_p95.panel: ops-endpoints
 objective.error_rate.metric: error_rate
 objective.error_rate.target: 0.99
-objective.error_rate.runbook: botbook/src/10-configuration-deployment/operations/runbook-deploy-rollback.md
+objective.error_rate.runbook: ops/runbooks/runbook-deploy-rollback.md
 alert.fast_burn: 14.4
 alert.medium_burn: 6
 alert.slow_burn: 1

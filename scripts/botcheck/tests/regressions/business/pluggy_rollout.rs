@@ -161,17 +161,6 @@ fn pluggy_fixture_scope_matrix_and_production_pending_documentation_are_sanitize
     contains(&sync, "\"billing_posting\"", "Pluggy sync reports Billing posting mode");
     contains(&sync, "\"none\"", "Pluggy sync never posts Billing payments");
 
-    let banking_doc = read("botbook/src/07-user-interface/apps/banking.md");
-    contains(
-        &banking_doc,
-        "Production permissions are pending provider confirmation",
-        "BotBook documents pending production permissions",
-    );
-    contains(
-        &banking_doc,
-        "A sandbox fixture does not establish bank coverage",
-        "BotBook documents sandbox coverage limitation",
-    );
     let english = read("botlib/locales/en/integrations.ftl");
     for key in [
         "integrations-banking-pluggy-production-pending =",

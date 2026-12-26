@@ -19,7 +19,7 @@ const DEPLOYMENTS: &str = "botserver/crates/botvibe/src/projects/deployments.rs"
 const OPS_TOOLS: &str = "botserver/crates/botvibe/src/ops_tools/mod.rs";
 const OPS_API: &str = "botserver/crates/botvibe/src/ops_api.rs";
 const OPS_METRICS: &str = "botserver/crates/botanalytics/src/ops_metrics.rs";
-const RUNBOOK: &str = "botbook/src/10-configuration-deployment/operations/runbook-deploy-rollback.md";
+const RUNBOOK: &str = "ops/runbooks/runbook-deploy-rollback.md";
 
 fn require(condition: bool, assertion: &str, detail: String) -> Result<(), String> {
     if condition { Ok(()) } else { Err(format!("{assertion}: {detail}")) }

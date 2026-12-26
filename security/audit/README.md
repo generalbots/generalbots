@@ -69,8 +69,7 @@ manifest (`botui/ui/suite/js/vendor/vendored-js.toml`) are unchanged.
   `review_reference` + `owner`.
 - `update_policy: dependabot` requires a matching `(package-ecosystem,
   directory)` entry in `.github/dependabot.yml`; every Dependabot cargo/npm/pip
-  entry must be claimed by at least one inventory input. The docs npm input is
-  explicitly owned at `/botbook/site`; the nested botui vendor lockfile has its
+  entry must be claimed by at least one inventory input. The nested botui vendor lockfile has its
   own npm entry; the checker tool lockfiles are owned at `/scripts/botcheck`.
 - `update_policy: excluded` requires a rationale, owner and review reference.
   No blanket ignores are introduced and the offline inventory check never
@@ -98,8 +97,7 @@ argument list is compared. Consequences:
   preserved.
 
 The reviewed input sets are: OSV Rust `Cargo.lock`; OSV npm
-`botui/ui/suite/js/vendor/package-lock.json`,
-`botbook/site/package-lock.json`; Python `botmodels/requirements.txt`,
+`botui/ui/suite/js/vendor/package-lock.json`; Python `botmodels/requirements.txt`,
 `botmodels/requirements-barcode.txt`, `botmodels/requirements-jupyter.txt`.
 
 ## Running the offline check

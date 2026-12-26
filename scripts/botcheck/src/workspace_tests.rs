@@ -20,7 +20,7 @@ use toml::Value as TomlValue;
 
 pub const DEFAULT_CONFIG: &str = "workspace-test-matrix.toml";
 pub const DEFAULT_WORKFLOW: &str = ".github/workflows/ci.yml";
-pub const COVERAGE_PAGE: &str = "botbook/src/12-ecosystem-reference/unit-coverage.md";
+pub const COVERAGE_PAGE: &str = "target/unit-coverage.md";
 
 const SKIP_DIRS: [&str; 5] = ["target", "node_modules", ".git", "work", "botserver-stack"];
 const EXPECTED_KEYS: [&str; 9] = [
@@ -1304,27 +1304,7 @@ pub fn build_matrix_report(root: &Path, config_path: Option<&Path>) -> Result<Ma
         }
     }
 
-    let mut linked_doc = String::new();
-    let summary_path = root.join("botbook/src/SUMMARY.md");
-    match fs::read_to_string(&summary_path) {
-        Ok(summary) => {
-            if summary.contains("12-ecosystem-reference/unit-coverage.md") {
-                if root.join(COVERAGE_PAGE).is_file() {
-                    linked_doc = COVERAGE_PAGE.to_string();
-                } else {
-                    errors.push(format!(
-                        "BotBook SUMMARY.md links {COVERAGE_PAGE}, but the page does not exist"
-                    ));
-                }
-            } else {
-                errors.push(
-                    "BotBook SUMMARY.md does not link 12-ecosystem-reference/unit-coverage.md"
-                        .to_string(),
-                );
-            }
-        }
-        Err(error) => errors.push(format!("cannot read {}: {error}", summary_path.display())),
-    }
+    let linked_doc = "https://github.com/generalbots/botbook/blob/main/src/12-ecosystem-reference/unit-coverage.md".to_string();
 
     Ok(MatrixReport {
         root: root.to_path_buf(),

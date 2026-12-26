@@ -28,7 +28,7 @@ const SECURITY_SCANS: [&str; 6] = [
     "syft",
     "actionlint",
 ];
-const DOC: &str = "botbook/src/10-configuration-deployment/production-readiness.md";
+const DOC: &str = "ops/production-readiness.md";
 const GITLEAKS_STEP: &[&[&str]] = &[&[
     "gitleaks",
     "detect",
@@ -193,7 +193,7 @@ static GATES: &[Gate] = &[
         owner: 2116,
         proves: "Analytics console, error budgets and runbooks are operable, not prose",
         evidence: &[(
-            "botbook/src/10-configuration-deployment/operations/runbook-*.md",
+            "ops/runbooks/runbook-*.md",
             "",
         )],
         requires: &[],

@@ -103,8 +103,6 @@ mapfile -t urls < <(
       "$ROOT/desktop/linux/README.txt" \
       "$ROOT/desktop/linux/start.sh" \
       "$ROOT/desktop/linux/install.sh" 2>/dev/null || true
-    find "$ROOT/botbook/src" -name '*.md' -type f -print0 2>/dev/null \
-      | xargs -0 -r grep -hoE 'https://github\.com/[^[:space:]"'"'"')]+/releases/latest/download/[A-Za-z0-9._-]+' 2>/dev/null || true
   } | sort -u
 )
 

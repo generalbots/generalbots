@@ -13,7 +13,6 @@ const FUZZ_TARGET: &str = "fuzz/fuzz_targets/office_import.rs";
 const FUZZ_CARGO: &str = "fuzz/Cargo.toml";
 const FUZZ_STABLE: &str = "bottest/tests/fuzz_regressions.rs";
 const SEED_DIR: &str = "fuzz/corpus/office_import";
-const BOOK: &str = "botbook/src/07-user-interface/apps/office-fidelity.md";
 
 fn contains(rel: &str, needle: &str, message: &str) {
     let src = read(rel);
@@ -273,17 +272,6 @@ fn importer_fuzz_entrypoint_seeded_corpus_and_pr_fallback_ship() {
 
 #[test]
 fn four_browser_smoke_matrix_gap_is_disclosed() {
-    let book = read(BOOK);
-    require_text(
-        &book,
-        "| Cross-browser smoke matrix (Chrome, Firefox, Edge, Safari) for open/edit/save/export | Not implemented",
-        "book must disclose the four-browser gap",
-    );
-    require_text(
-        &book,
-        "**That lab does not exist yet.**",
-        "book must not claim the QA lab exists",
-    );
     assert!(
         !exists("playwright.config.js") && !exists("playwright.config.ts"),
         "no repo-root browser-project config"

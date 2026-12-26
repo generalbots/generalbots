@@ -11,8 +11,7 @@
 //! [`KEY_ROWS`] is the single table. The importer imports the `Settings` rows,
 //! and reports every other row with its reason and owner — a key is never
 //! dropped in silence. [`mapping_problems`] validates the table, and
-//! `guard_tests.rs` checks that the BotBook table and this one describe the
-//! same keys.
+//! the BotBook workflow checks that the published table describes the same keys.
 
 pub use super::mapping_rows::KEY_ROWS;
 

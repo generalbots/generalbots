@@ -14,7 +14,7 @@ autobins = false
 default = ["runner", "site", "audit", "tools", "icons"]
 icons = ["tools", "dep:image"]
 runner = ["dep:rquickjs", "dep:serde", "dep:serde_json", "dep:regex"]
-site = ["dep:serde", "dep:html5ever", "dep:regex", "dep:serde_json"]
+site = ["dep:serde", "dep:regex", "dep:serde_json"]
 tools = ["dep:toml", "dep:regex", "dep:serde", "dep:serde_json"]
 audit = ["dep:serde", "dep:url", "dep:serde_json", "dep:regex"]
 
@@ -25,23 +25,12 @@ rquickjs = { version = "=0.15.0", optional = true }
 serde = { version = "1", features = ["derive"], optional = true }
 serde_json = { version = "1", optional = true }
 regex = { version = "1", optional = true }
-html5ever = { version = "0.40.1", optional = true }
 url = { version = "2", optional = true }
 
 [[bin]]
 name = "botcheck"
 path = "src/main.rs"
 required-features = ["runner"]
-
-[[bin]]
-name = "fix-routes"
-path = "src/bin/fix-routes.rs"
-required-features = ["site"]
-
-[[bin]]
-name = "verify-site"
-path = "src/bin/verify-site.rs"
-required-features = ["site"]
 
 [[bin]]
 name = "a11y-perf-gate"
@@ -62,11 +51,6 @@ required-features = ["tools"]
 name = "check-project-csv-contract"
 path = "src/bin/check-project-csv-contract.rs"
 required-features = ["tools"]
-
-[[bin]]
-name = "prepare-content"
-path = "src/bin/prepare-content.rs"
-required-features = ["site"]
 
 [[bin]]
 name = "offline-payload"

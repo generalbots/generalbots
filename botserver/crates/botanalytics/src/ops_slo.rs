@@ -17,7 +17,7 @@
 //! objective.api_p95.metric: latency_histogram
 //! objective.api_p95.threshold_ms: 500
 //! objective.api_p95.target: 0.95
-//! objective.api_p95.runbook: botbook/src/10-configuration-deployment/operations/runbook-disk-and-queue.md
+//! objective.api_p95.runbook: ops/runbooks/runbook-disk-and-queue.md
 //! objective.api_p95.panel: ops-endpoints
 //! alert.fast_burn: 14.4
 //! alert.medium_burn: 6
@@ -133,7 +133,7 @@ impl SloConfig {
                     target: 0.95,
                     threshold_ms: Some(500.0),
                     runbook:
-                        "botbook/src/10-configuration-deployment/operations/runbook-disk-and-queue.md"
+                        "ops/runbooks/runbook-disk-and-queue.md"
                             .to_string(),
                     panel: "ops-endpoints".to_string(),
                 },
@@ -142,7 +142,7 @@ impl SloConfig {
                     metric: MetricKind::ErrorRate,
                     target: 0.99,
                     threshold_ms: None,
-                    runbook: "botbook/src/10-configuration-deployment/operations/runbook-deploy-rollback.md"
+                    runbook: "ops/runbooks/runbook-deploy-rollback.md"
                         .to_string(),
                     panel: "ops-endpoints".to_string(),
                 },
@@ -152,7 +152,7 @@ impl SloConfig {
                     target: 0.95,
                     threshold_ms: Some(2_000.0),
                     runbook:
-                        "botbook/src/10-configuration-deployment/operations/runbook-llm-outage.md"
+                        "ops/runbooks/runbook-llm-outage.md"
                             .to_string(),
                     panel: "ops-cost".to_string(),
                 },
@@ -162,7 +162,7 @@ impl SloConfig {
                     target: 0.95,
                     threshold_ms: Some(15_000.0),
                     runbook:
-                        "botbook/src/10-configuration-deployment/operations/runbook-llm-outage.md"
+                        "ops/runbooks/runbook-llm-outage.md"
                             .to_string(),
                     panel: "ops-cost".to_string(),
                 },
@@ -172,7 +172,7 @@ impl SloConfig {
                     target: 0.99,
                     threshold_ms: None,
                     runbook:
-                        "botbook/src/10-configuration-deployment/operations/runbook-disable-tenant.md"
+                        "ops/runbooks/runbook-disable-tenant.md"
                             .to_string(),
                     panel: "ops-traffic".to_string(),
                 },

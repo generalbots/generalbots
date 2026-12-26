@@ -223,7 +223,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ steps.release.outputs.tag }}
-          DOCS_URL: https://github.com/generalbots/generalbots/blob/main/botbook/src/09-security/signed-releases-provenance.md
+          DOCS_URL: https://github.com/generalbots/botbook/blob/main/src/09-security/signed-releases-provenance.md
         run: |
           set -euo pipefail
           body="$(gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json body --jq .body)"

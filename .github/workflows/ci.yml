@@ -11,10 +11,7 @@ name: CI
 #   migrations    fresh PostgreSQL run of every embedded migration
 #   quality       structural adequacy baseline (AGENTS.md rules)
 #   boteval       guards, unit tests and the evaluation gate (CI-only)
-#   botbook       mdBook rebuild, generated references, SUMMARY.md link check and
-#                 auto-publish to docs.generalbots.org on main (push only)
-#   product       always/preview/hidden classification and feature coverage
-#   readiness     one gate over every readiness check + the BotBook scoreboard (#2121)
+#   readiness     one gate over every readiness check (#2121)
 #   windows       Windows agent/VM adapter compile check
 #
 # The `guard` job also runs the security-directive gates (IMP-07 rate limiting,
@@ -79,12 +76,11 @@ jobs:
     timeout-minutes: 2
     outputs:
       migrations: ${{ steps.filter.outputs.migrations }}
-      botbook: ${{ steps.filter.outputs.botbook }}
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
           fetch-depth: 0
-      - name: Detect migrations and BotBook changes
+      - name: Detect migration changes
         id: filter
         run: |
           set -euo pipefail
@@ -94,12 +90,10 @@ jobs:
             BASE="${{ github.event.before }}"
           else
             echo "migrations=true" >> "$GITHUB_OUTPUT"
-            echo "botbook=true" >> "$GITHUB_OUTPUT"
             exit 0
           fi
           if [ -z "$BASE" ] || ! git cat-file -e "${BASE}^{commit}" 2>/dev/null; then
             echo "migrations=true" >> "$GITHUB_OUTPUT"
-            echo "botbook=true" >> "$GITHUB_OUTPUT"
             exit 0
           fi
           CHANGED="$(git diff --name-only "$BASE" "${{ github.sha }}")"
@@ -107,11 +101,6 @@ jobs:
             echo "migrations=true" >> "$GITHUB_OUTPUT"
           else
             echo "migrations=false" >> "$GITHUB_OUTPUT"
-          fi
-          if printf '%s\n' "$CHANGED" | grep -qE '^(botbook/|scripts/botcheck/|\.github/workflows/ci\.yml$|scripts/(gen_(api_reference|api_ws|basic_reference|botbook_dev_toc|botbook_edition_toc|botbook_redirects|catalogs|connector_catalog|schema_reference|screen_atlas_i18n|skills_catalog)|build_botbook_(dev_i18n|editions_i18n)|botbook_(guards|reindex|redirect_import)|deploy_botbook(_stage)?|catalog_common|basic_parse|check_basic_surface|schema_parse)\.(py|sh)$|.*\.md$)'; then
-            echo "botbook=true" >> "$GITHUB_OUTPUT"
-          else
-            echo "botbook=false" >> "$GITHUB_OUTPUT"
           fi
 
   i18n:
@@ -673,8 +662,8 @@ jobs:
       # #2103 — Cargo.toml is the single source of truth for the product
       # version. Every other version-bearing file must agree with it, and the
       # simulated-tag selftest proves `sync` writes the tag it is given.
-      # #2118 — the same gate now covers the derived artifacts (botbook docs,
-      # any package.json/tauri/.product that carries a version) and the
+      # #2118 — the same gate now covers the derived artifacts
+      # (any package.json/tauri/.product that carries a version) and the
       # Conventional-Commits bump rules, so a drifting artifact fails CI
       # instead of reaching a release.
       - name: Version consistency (#2103, #2118)
@@ -712,16 +701,6 @@ jobs:
           set -euo pipefail
           cargo run --locked --quiet --manifest-path scripts/botcheck/Cargo.toml --no-default-features --features tools --bin check-doc-ips -- --self-test
           cargo run --locked --quiet --manifest-path scripts/botcheck/Cargo.toml --no-default-features --features tools --bin check-doc-ips
-
-      # #3274 — BotBook speaks as one product: General Bots / GeneralBots.org /
-      # info@generalbots.org. The old company name may not return as owner,
-      # author, support desk or example tenant; the shipped legacy bundle id is
-      # the single tolerated literal.
-      - name: "Guard: BotBook product identity (#3274)"
-        run: |
-          set -euo pipefail
-          cargo run --locked --quiet --manifest-path scripts/botcheck/Cargo.toml --no-default-features --features tools --bin check-botbook-identity -- --self-test
-          cargo run --locked --quiet --manifest-path scripts/botcheck/Cargo.toml --no-default-features --features tools --bin check-botbook-identity
 
       # #2459 — the four office metric hooks were once exported but never
       # called, so /metrics silently showed no samples. This gate fails when a
@@ -832,23 +811,12 @@ jobs:
           cargo run --locked --quiet --manifest-path scripts/botcheck/Cargo.toml --no-default-features --features tools,audit --bin ops-tools -- capacity_envelope --self-test
           cargo run --locked --quiet --manifest-path scripts/botcheck/Cargo.toml --no-default-features --features tools,audit --bin ops-tools -- soak_gate --self-test
 
-      # #1811/#2120, #2088, #2082 — the three repository-wide static gates.
-      # Before this step each one lived in a different job: the product profile
-      # in `check`, the locale catalogue in `i18n` (via check-i18n.sh) and the
-      # BotBook guards in `reindex`, which only runs when botbook paths change.
-      # Consolidating them here gives one cheap, always-on job that fails on a
-      # product-profile, catalogue or BotBook drift, and `.github/workflows/
-      # srv1-bot-deploy.yml` runs exactly the same three commands in its fast
-      # deploy lane. Pure Python: no cargo, network, server or database. The
-      # duplication with `check`/`i18n` is deliberate so a single job name is
-      # the contract for "these gates ran".
-      - name: "Guard: product profiles, i18n catalog and BotBook (#1811/#2088/#2082)"
+      - name: "Guard: product profiles, i18n catalog and suite HTML"
         working-directory: ${{ github.workspace }}
         run: |
           set -euo pipefail
           cargo run --locked --quiet --manifest-path scripts/botcheck/Cargo.toml --no-default-features --features tools --bin quality-tools -- product_profile_check
           cargo run --locked --quiet --manifest-path scripts/botcheck/Cargo.toml --no-default-features --features tools,audit --bin content-tools -- i18n_lint --check
-          cargo run --locked --quiet --manifest-path scripts/botcheck/Cargo.toml --no-default-features --features tools --bin botbook-tools -- botbook_guards --check
           cargo run --locked --quiet --manifest-path scripts/botcheck/Cargo.toml --no-default-features --features tools --bin suite-tools -- suite_html_guard
 
       - name: "Guard: suite data scope inventory (#3664)"
@@ -865,6 +833,22 @@ jobs:
           set -euo pipefail
           cargo run --locked --quiet --manifest-path scripts/botcheck/Cargo.toml --no-default-features --features tools --bin check-no-playwright -- --self-test
           cargo run --locked --quiet --manifest-path scripts/botcheck/Cargo.toml --no-default-features --features tools --bin check-no-playwright -- --check
+
+      - name: Router merges (#3096 follow-up)
+        # A router merged twice panics at boot with "Overlapping method route"
+        # (axum routing/path_router.rs) - it compiled, deployed and exited with
+        # status 101 before listening, which took production down on 2026-12-07.
+        run: |
+          set -euo pipefail
+          cargo run --locked --quiet --manifest-path scripts/botcheck/Cargo.toml --no-default-features --features tools --bin check-router-merges -- --self-test
+          cargo run --locked --quiet --manifest-path scripts/botcheck/Cargo.toml --no-default-features --features tools --bin check-router-merges
+
+      - name: Retired config.csv guard (#3240)
+        # Only the one-shot importer may read the retired file.
+        run: |
+          set -euo pipefail
+          cargo run --locked --quiet --manifest-path scripts/botcheck/Cargo.toml --no-default-features --features tools --bin check-config-csv-retired -- --self-test
+          cargo run --locked --quiet --manifest-path scripts/botcheck/Cargo.toml --no-default-features --features tools --bin check-config-csv-retired
 
   # #2543 — the three error-handling lints stay `warn` in Cargo.toml because
   # workspace lints cannot express a per-file baseline exclusion. This is the
@@ -896,138 +880,6 @@ jobs:
           cargo clippy --workspace --exclude botapp \
             --message-format=json > /tmp/clippy-baseline.json 2>/tmp/clippy-baseline.err
           cargo run --locked --quiet --manifest-path scripts/botcheck/Cargo.toml --no-default-features --features tools --bin check-clippy-baseline -- /tmp/clippy-baseline.json
-
-  reindex:
-    name: Verify the committed BotBook
-    needs: [changes]
-    if: ${{ github.server_url == 'https://github.com' && needs.changes.outputs.botbook == 'true' }}
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
-      - name: Install mdBook
-        # #2001 self-review: this was the only unverified download left in CI.
-        # Pin the digest so a compromised upstream asset (or a changed tag
-        # target) fails closed instead of installing as root.
-        run: |
-          set -euo pipefail
-          curl -fsSL --retry 3 \
-            -o /tmp/mdbook.tar.gz \
-            https://github.com/rust-lang/mdBook/releases/download/v0.5.4/mdbook-v0.5.4-x86_64-unknown-linux-gnu.tar.gz
-          echo "3f28de05dafca9d0f2eab99c662116b0e37b89b1d96a08f8f430b9eeae958cd7  /tmp/mdbook.tar.gz" \
-            | sha256sum -c -
-          tar -xzf /tmp/mdbook.tar.gz -C /tmp
-          install -m 0755 /tmp/mdbook /usr/local/bin/mdbook
-          mdbook --version
-      - name: BotBook guards (#2082)
-        # SUMMARY/link/version/port guards. Pre-existing debt is recorded in
-        # botbook/guards-allowlist.txt, which may only shrink.
-        run: |
-          set -euo pipefail
-          cargo run --locked --quiet --manifest-path scripts/botcheck/Cargo.toml --no-default-features --features tools --bin botbook-tools -- botbook_guards --check
-          cargo run --locked --quiet --manifest-path scripts/botcheck/Cargo.toml --no-default-features --features tools --bin botbook-tools -- botbook_guards --self-test
-      - name: Retired config.csv guard (#3240)
-        # config.csv is imported once per bot and then ignored (epic #3233). A
-        # new reader, the retired sync_bot_config entry point, a documented key
-        # with no owner or an owner row no page advertises fails here. Pure
-        # Python: the owner table is read as data, so no cargo is needed.
-        run: |
-          set -euo pipefail
-          cargo run --locked --quiet --manifest-path scripts/botcheck/Cargo.toml --no-default-features --features tools --bin check-config-csv-retired -- --self-test
-          cargo run --locked --quiet --manifest-path scripts/botcheck/Cargo.toml --no-default-features --features tools --bin check-config-csv-retired
-      - name: Router merges (#3096 follow-up)
-        # A router merged twice panics at boot with "Overlapping method route"
-        # (axum routing/path_router.rs) - it compiled, deployed and exited with
-        # status 101 before listening, which took production down on 2026-12-07.
-        run: |
-          set -euo pipefail
-          cargo run --locked --quiet --manifest-path scripts/botcheck/Cargo.toml --no-default-features --features tools --bin check-router-merges -- --self-test
-          cargo run --locked --quiet --manifest-path scripts/botcheck/Cargo.toml --no-default-features --features tools --bin check-router-merges
-      - name: BotBook redirect map (#3007)
-        # botbook/redirects.json is the source of truth for retired pages;
-        # redirects.caddy is generated from it. A stale map means a deleted page
-        # 404s or silently returns the home page.
-        run: |
-          set -euo pipefail
-          cargo run --locked --quiet --manifest-path scripts/botcheck/Cargo.toml --no-default-features --features tools --bin botbook-tools -- gen_botbook_redirects --check
-      - name: Generated catalogs (#2080)
-        # Connector and skills catalogs are derived from code; a stale page
-        # means someone edited the generated output instead of the source.
-        run: |
-          set -euo pipefail
-          cargo run --locked --quiet --manifest-path scripts/botcheck/Cargo.toml --no-default-features --features tools,audit --bin content-tools -- gen_catalogs --report
-          cargo run --locked --quiet --manifest-path scripts/botcheck/Cargo.toml --no-default-features --features tools --bin check-basic-surface
-          for gen in gen_api_reference gen_api_ws gen_basic_reference \
-                     gen_catalogs gen_connector_catalog gen_schema_reference \
-                     gen_skills_catalog; do
-            cargo run --locked --quiet --manifest-path scripts/botcheck/Cargo.toml --no-default-features --features tools,audit --bin content-tools -- "$gen" --check
-          done
-      - name: BotBook i18n TOC and screen atlas
-        # Four editions, ten public languages, one canonical TOC per edition,
-        # one canonical SVG per screen. Generated outputs must stay in sync.
-        run: |
-          set -euo pipefail
-          cargo run --locked --quiet --manifest-path scripts/botcheck/Cargo.toml --no-default-features --features tools --bin botbook-tools -- gen_botbook_edition_toc --check
-          cargo run --locked --quiet --manifest-path scripts/botcheck/Cargo.toml --no-default-features --features tools --bin botbook-tools -- gen_screen_atlas_i18n --check
-      - name: Rebuild and compare
-        run: |
-          set -euo pipefail
-          chmod +x scripts/botbook_reindex.sh
-          ./scripts/botbook_reindex.sh
-      - name: Save the verified site
-        # The publish job deploys exactly these bytes, not a second build.
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: botbook-site
-          path: botbook/book/
-          if-no-files-found: error
-          retention-days: 1
-
-  docs-publish:
-    name: Publish BotBook to docs.generalbots.org
-    needs: [changes, reindex]
-    # Push or manual dispatch on main only: PRs never publish, and the mirrored
-    # Forgejo CI has no docs credentials.
-    if: ${{ (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref == 'refs/heads/main' && github.server_url == 'https://github.com' && needs.changes.outputs.botbook == 'true' }}
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
-      - name: Download the verified site
-        uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7.0.0
-        with:
-          name: botbook-site
-          path: botbook/book
-      - name: Install deploy dependency
-        run: |
-          set -euo pipefail
-          sudo apt-get update
-          sudo apt-get install -y sshpass
-      - name: Publish and verify
-        env:
-          DOCS_DEPLOY_HOST: ${{ secrets.DOCS_DEPLOY_HOST }}
-          DOCS_DEPLOY_USER: ${{ secrets.DOCS_DEPLOY_USER }}
-          DOCS_DEPLOY_PASSWORD: ${{ secrets.DOCS_DEPLOY_PASSWORD }}
-        run: cargo run --locked --quiet --manifest-path scripts/botcheck/Cargo.toml --no-default-features --features tools --bin botbook-tools -- deploy_botbook
-
-      # #3274 — docs.generalbots.org serves the Astro build (botbook/site/dist),
-      # not the mdBook output, and nothing rebuilt it, so the site kept the old
-      # identity for days after the source was fixed. The steps below are
-      # best effort on purpose: a bundler regression must not stop the mdBook
-      # publish above, but a green run refreshes the pages that are actually
-      # served. Node is preinstalled on ubuntu-latest, so no action is added.
-      - name: Build the Astro site
-        continue-on-error: true
-        working-directory: botbook/site
-        run: |
-          set -euo pipefail
-          npm ci --no-audit --no-fund
-          npm run build
-      - name: Publish the Astro site
-        continue-on-error: true
-        env:
-          DOCS_DEPLOY_HOST: ${{ secrets.DOCS_DEPLOY_HOST }}
-          DOCS_DEPLOY_USER: ${{ secrets.DOCS_DEPLOY_USER }}
-          DOCS_DEPLOY_PASSWORD: ${{ secrets.DOCS_DEPLOY_PASSWORD }}
-        run: cargo run --locked --quiet --manifest-path scripts/botcheck/Cargo.toml --no-default-features --features tools --bin botbook-tools -- deploy_botbook_astro
 
   migrate:
     name: Fresh-database migration run
@@ -1521,9 +1373,8 @@ jobs:
           set -euo pipefail
           cargo run --locked --quiet --manifest-path scripts/botcheck/Cargo.toml --no-default-features --features tools --bin check-botmodels-tests -- --python /tmp/botmodels-test-venv/bin/python --profile cpu --group all --json
 
-  # #2121/#4160 — one gate over every readiness check. The table, the JSON, the
-  # CI summary and the BotBook scoreboard all come from the same `ops-tools
-  # prod_readiness` model: source evidence is PRESENT, missing/unexecuted
+  # #2121/#4160 — one gate over every readiness check. The table, JSON and
+  # CI summary come from the same `ops-tools prod_readiness` model. source evidence is PRESENT, missing/unexecuted
   # evidence is GAP, failures are FAIL, and PASS is only claimed where evidence
   # actually ran. The data-integrity job uploads an allowlisted receipt that is
   # consumed here for this commit/run; committed Markdown remains deterministic.
@@ -1541,11 +1392,11 @@ jobs:
         with:
           name: prod-readiness-data-integrity-receipt
           path: /tmp/prod-readiness
-      - name: Run every readiness check and verify the scoreboard
+      - name: Run every readiness check
         run: |
           set -euo pipefail
           receipt=/tmp/prod-readiness/prod-readiness-receipt.json
-          args=(--commit "${{ github.sha }}" --run-id "${{ github.run_id }}" --summary "$GITHUB_STEP_SUMMARY" --check-markdown)
+          args=(--commit "${{ github.sha }}" --run-id "${{ github.run_id }}" --summary "$GITHUB_STEP_SUMMARY")
           if [ -f "$receipt" ]; then
             args+=(--receipt "$receipt")
           fi
@@ -1565,7 +1416,7 @@ jobs:
           retention-days: 7
 
   # #3557 — consolidated enterprise-readiness verification. One runner executes
-  # the offline source gates from the security, audit, suite/BASIC and BotBook
+  # the offline source gates from the security, audit and suite/BASIC
   # workstreams, so a regression in any of them fails a single named check
   # instead of being hidden in a separate job. It never starts a server, browser
   # or VM; the gates that need live evidence report an explicit GAP and are not
@@ -2248,10 +2099,6 @@ jobs:
           set -euo pipefail
           cargo run --locked --quiet --manifest-path scripts/botcheck/Cargo.toml --no-default-features --features tools --bin check-workspace-tests -- \
             --check --report /tmp/workspace-test-matrix.json
-      - name: Generated BotBook coverage page is current
-        run: |
-          set -euo pipefail
-          cargo run --locked --quiet --manifest-path scripts/botcheck/Cargo.toml --no-default-features --features tools --bin quality-tools -- unit_coverage_report --check
       - name: Upload selector report
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -2701,7 +2548,7 @@ jobs:
         run: cargo run --locked --quiet --manifest-path scripts/botcheck/Cargo.toml --no-default-features --features tools --bin check-malware-clamav-gates
 
   # #2115 — performance budgets. The numbers live in `ops/slo.yaml`, the table
-  # in `botbook/src/11-hardware-scaling/slo.md`; this job proves the gate fails
+  # in `ops/runbooks/slo.md`; this job proves the gate fails
   # closed and that the committed baseline still satisfies every budget. It
   # builds only the offline Rust botcheck tools and calls no provider, so it is
   # cheap enough for every pull request.

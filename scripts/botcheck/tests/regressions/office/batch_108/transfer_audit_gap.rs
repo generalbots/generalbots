@@ -4,7 +4,6 @@ const TRANSFER: &str = "botserver/src/main_module/routes/collab_routes/transfer.
 const COLLAB_DIR: &str = "botserver/src/main_module/routes/collab_routes";
 const STORAGE_CORE: &str = "botserver/crates/botdocs/src/storage_core.rs";
 const STORAGE_DRIVE: &str = "botserver/crates/botdocs/src/storage_drive.rs";
-const BOOK_SECURITY: &str = "botbook/src/09-security/README.md";
 
 const LOGIN: &str = "botserver/crates/botcloud/src/api/login.rs";
 const LOGIN_HELPERS: &str = "botserver/crates/botcloud/src/api/login_helpers.rs";
@@ -61,16 +60,6 @@ fn transfer_is_metadata_only_no_document_bytes_move_between_namespaces() {
     );
     contains(TRANSFER, "record_activity(", "activity audit call ships");
     contains(TRANSFER, "\"transfer\"", "transfer activity verb ships");
-    contains(
-        BOOK_SECURITY,
-        "revoke and ownership transfer are owner-only",
-        "book discloses the owner-only transfer",
-    );
-    contains(
-        BOOK_SECURITY,
-        "Share, revoke, transfer, comment and version events are appended",
-        "book discloses that transfer is an audit event",
-    );
     contains(
         STORAGE_CORE,
         "pub fn get_user_docs_path(user_identifier: &str) -> String {",

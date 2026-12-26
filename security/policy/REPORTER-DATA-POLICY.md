@@ -9,7 +9,7 @@ workstream #2722), not in this document.
 This notice applies only to the **security reporting channel** — the private
 route a reporter uses to tell us about a suspected vulnerability. It does not
 cover the community forum (which is public discussion, see
-[forum-advisory-boundary.md](../../botbook/src/09-security/forum-advisory-boundary.md)),
+[forum-advisory-boundary.md](https://github.com/generalbots/botbook/blob/main/src/09-security/forum-advisory-boundary.md)),
 the published advisory feed, or ordinary product telemetry. The site-wide
 privacy baseline is [PRIVACY.md](../../PRIVACY.md).
 

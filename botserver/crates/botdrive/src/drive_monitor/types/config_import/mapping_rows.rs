@@ -2,8 +2,7 @@
 //!
 //! Split from `mapping.rs` so neither file grows past the 450-line limit:
 //! `mapping.rs` holds the types and the lookup, this file holds the data.
-//! `mapping::mapping_problems` validates it, and `guard_tests.rs` keeps the
-//! BotBook table and this one in step.
+//! `mapping::mapping_problems` validates it, and BotBook CI checks the published keys.
 //!
 //! One row per key, grouped by owner. Every row carries the one-sentence reason
 //! the import log prints, so a key can never be dropped without a trace.

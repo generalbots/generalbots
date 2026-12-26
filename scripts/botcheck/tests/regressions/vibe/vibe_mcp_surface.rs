@@ -25,7 +25,6 @@ fn mcp_endpoint_is_registered_authenticated_and_versioned() {
     let mcp = repo_file("botserver/crates/botvibe/src/api/mcp.rs");
     let tools = repo_file("botserver/crates/botvibe/src/api/tools.rs");
     let inventory = repo_file("botserver/src/core/bot/endpoint_inventory_ui_billing.rs");
-    let docs = repo_file("botbook/src/07-user-interface/apps/vibe.md");
 
     contains(
         &tools,
@@ -47,10 +46,6 @@ fn mcp_endpoint_is_registered_authenticated_and_versioned() {
     contains(&mcp, "StatusCode::UNAUTHORIZED", "unauthenticated status");
     contains(&mcp, "\"code\": -32001", "unauthenticated JSON-RPC error");
 
-    contains(&docs, "`POST /api/vibe/mcp`", "documented endpoint");
-    contains(&docs, "`2025-06-18`,", "documented supported versions");
-    contains(&docs, "`2025-03-26` and `2024-11-05`", "documented legacy versions");
-    contains(&docs, "`notifications/cancelled` are accepted without a JSON-RPC reply", "documented notifications");
 }
 
 #[test]

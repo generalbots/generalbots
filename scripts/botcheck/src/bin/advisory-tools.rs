@@ -7996,7 +7996,7 @@ const INCIDENT_STATUS: &str =
     "botserver/crates/botcompliance/src/incident_response/is_active.rs";
 const INCIDENT_SEVERITY: &str =
     "botserver/crates/botcompliance/src/incident_response/from_label.rs";
-const INCIDENT_BOTBOOK: &str = "botbook/src/09-security/incident-response.md";
+const INCIDENT_RUNBOOK: &str = "ops/runbooks/incident-response.md";
 
 const EXPECTED_CHAIN: [&str; 9] = [
     "New",
@@ -8021,7 +8021,7 @@ struct IncidentPhase {
 }
 
 fn incident_phases() -> Vec<IncidentPhase> {
-    let botbook = INCIDENT_BOTBOOK.to_string();
+    let incident_guide = INCIDENT_RUNBOOK.to_string();
     vec![
         IncidentPhase {
             id: "detect".to_string(),
@@ -8036,8 +8036,8 @@ fn incident_phases() -> Vec<IncidentPhase> {
             status: "Triaging".to_string(),
             title: "Score severity and start the response clock".to_string(),
             iso_control: "A.5.26".to_string(),
-            evidence: botbook.clone(),
-            runbook: botbook.clone(),
+            evidence: incident_guide.clone(),
+            runbook: incident_guide.clone(),
         },
         IncidentPhase {
             id: "contain".to_string(),
@@ -8045,7 +8045,7 @@ fn incident_phases() -> Vec<IncidentPhase> {
             title: "Bound the blast radius with the signal's runbook".to_string(),
             iso_control: "A.5.26".to_string(),
             evidence: "runbook mitigation section".to_string(),
-            runbook: "botbook/src/10-configuration-deployment/operations/runbook-identity-secrets-outage.md".to_string(),
+            runbook: "ops/runbooks/runbook-identity-secrets-outage.md".to_string(),
         },
         IncidentPhase {
             id: "recover".to_string(),
@@ -8053,7 +8053,7 @@ fn incident_phases() -> Vec<IncidentPhase> {
             title: "Restore the service and meet the recovery objective".to_string(),
             iso_control: "A.5.29/A.5.30".to_string(),
             evidence: "ops/recovery-objectives.yaml".to_string(),
-            runbook: "botbook/src/10-configuration-deployment/operations/runbook-restore-backup.md".to_string(),
+            runbook: "ops/runbooks/runbook-restore-backup.md".to_string(),
         },
         IncidentPhase {
             id: "verify".to_string(),
@@ -8061,7 +8061,7 @@ fn incident_phases() -> Vec<IncidentPhase> {
             title: "Prove health is green and failing[] is empty".to_string(),
             iso_control: "A.5.27".to_string(),
             evidence: "/api/ready".to_string(),
-            runbook: "botbook/src/10-configuration-deployment/operations/runbook-restore-backup.md".to_string(),
+            runbook: "ops/runbooks/runbook-restore-backup.md".to_string(),
         },
         IncidentPhase {
             id: "close".to_string(),
@@ -8069,7 +8069,7 @@ fn incident_phases() -> Vec<IncidentPhase> {
             title: "Record lessons learned before closing".to_string(),
             iso_control: "A.5.27".to_string(),
             evidence: "private incident log".to_string(),
-            runbook: botbook,
+            runbook: incident_guide,
         },
     ]
 }
@@ -8077,27 +8077,27 @@ fn incident_phases() -> Vec<IncidentPhase> {
 const CONTAIN_RUNBOOKS: [(&str, &str); 6] = [
     (
         "vault",
-        "botbook/src/10-configuration-deployment/operations/runbook-identity-secrets-outage.md",
+        "ops/runbooks/runbook-identity-secrets-outage.md",
     ),
     (
         "postgres",
-        "botbook/src/10-configuration-deployment/operations/runbook-restore-backup.md",
+        "ops/runbooks/runbook-restore-backup.md",
     ),
     (
         "drive",
-        "botbook/src/10-configuration-deployment/operations/runbook-disk-and-queue.md",
+        "ops/runbooks/runbook-disk-and-queue.md",
     ),
     (
         "cache",
-        "botbook/src/10-configuration-deployment/operations/runbook-disk-and-queue.md",
+        "ops/runbooks/runbook-disk-and-queue.md",
     ),
     (
         "llm",
-        "botbook/src/10-configuration-deployment/operations/runbook-llm-outage.md",
+        "ops/runbooks/runbook-llm-outage.md",
     ),
     (
         "api",
-        "botbook/src/10-configuration-deployment/operations/runbook-edge-failover.md",
+        "ops/runbooks/runbook-edge-failover.md",
     ),
 ];
 
@@ -8227,7 +8227,7 @@ fn incident_validate_contract(root: &Path) -> Vec<String> {
     let mod_text = incident_read(INCIDENT_MOD, root);
     let status_text = incident_read(INCIDENT_STATUS, root);
     let severity_text = incident_read(INCIDENT_SEVERITY, root);
-    let botbook_text = incident_read(INCIDENT_BOTBOOK, root);
+    let incident_text = incident_read(INCIDENT_RUNBOOK, root);
 
     let variants = incident_status_variants(&mod_text);
     if variants.is_empty() {
@@ -8289,7 +8289,7 @@ fn incident_validate_contract(root: &Path) -> Vec<String> {
                     phase.id,
                     py_repr(&phase.runbook)
                 ));
-            } else if phase.runbook.as_str() == INCIDENT_BOTBOOK {
+            } else if phase.runbook.as_str() == INCIDENT_RUNBOOK {
                 let text = fs::read_to_string(&runbook).unwrap_or_else(|_| String::new());
                 let found = recovery_headings(&text);
                 if !found.contains("roles, not people") {
@@ -8344,13 +8344,13 @@ fn incident_validate_contract(root: &Path) -> Vec<String> {
             ));
         }
     }
-    let botbook_headings = recovery_headings(&botbook_text);
-    if !botbook_headings.contains("roles, not people") {
-        problems.push(format!("{INCIDENT_BOTBOOK}: the role table is missing"));
+    let incident_headings = recovery_headings(&incident_text);
+    if !incident_headings.contains("roles, not people") {
+        problems.push(format!("{INCIDENT_RUNBOOK}: the role table is missing"));
     }
-    if !botbook_headings.contains("intake and triage") {
+    if !incident_headings.contains("intake and triage") {
         problems.push(format!(
-            "{INCIDENT_BOTBOOK}: the intake and triage procedure is missing"
+            "{INCIDENT_RUNBOOK}: the intake and triage procedure is missing"
         ));
     }
     problems
@@ -9120,7 +9120,7 @@ fn incident_clean_fixture_tree(root: &Path) -> Result<(), String> {
         INCIDENT_MOD,
         INCIDENT_STATUS,
         INCIDENT_SEVERITY,
-        INCIDENT_BOTBOOK,
+        INCIDENT_RUNBOOK,
     ] {
         let target = root.join(relative);
         if let Some(parent) = target.parent() {
@@ -9149,7 +9149,7 @@ fn incident_clean_fixture_tree(root: &Path) -> Result<(), String> {
     )
     .map_err(|error| error.to_string())?;
     for phase in incident_phases() {
-        if !phase.runbook.is_empty() && phase.runbook.as_str() != INCIDENT_BOTBOOK {
+        if !phase.runbook.is_empty() && phase.runbook.as_str() != INCIDENT_RUNBOOK {
             let path = root.join(&phase.runbook);
             if let Some(parent) = path.parent() {
                 fs::create_dir_all(parent).map_err(|error| error.to_string())?;
@@ -9166,11 +9166,11 @@ fn incident_clean_fixture_tree(root: &Path) -> Result<(), String> {
         fs::write(&path, "## Diagnosis\n\n## Mitigation\n\n## Verification\n")
             .map_err(|error| error.to_string())?;
     }
-    let botbook = root.join(INCIDENT_BOTBOOK);
-    if let Some(parent) = botbook.parent() {
+    let incident_guide = root.join(INCIDENT_RUNBOOK);
+    if let Some(parent) = incident_guide.parent() {
         fs::create_dir_all(parent).map_err(|error| error.to_string())?;
     }
-    fs::write(&botbook, "## Roles, not people\n\n## Intake and triage\n")
+    fs::write(&incident_guide, "## Roles, not people\n\n## Intake and triage\n")
         .map_err(|error| error.to_string())?;
     Ok(())
 }

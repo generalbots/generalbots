@@ -99,7 +99,7 @@ fn release_evidence_fixture_output_is_sanitized_and_reproducible() {
 }
 
 #[test]
-fn release_evidence_fixtures_and_docs_are_committed() {
+fn release_evidence_fixtures_are_committed() {
     let root = repo_root();
     for relative in [
         "security/assurance/release-evidence.schema.json",
@@ -118,13 +118,4 @@ fn release_evidence_fixtures_and_docs_are_committed() {
             "missing committed release evidence file: {relative}"
         );
     }
-    let guide = match fs::read_to_string(
-        root.join("botbook/src/09-security/signed-releases-provenance.md"),
-    ) {
-        Ok(text) => text,
-        Err(error) => panic!("read operator guide: {error}"),
-    };
-    assert!(guide.contains("release_evidence --fixtures-dir"));
-    assert!(guide.contains("security/assurance/release-evidence.fixture-output.txt"));
-    assert!(guide.contains("Link availability checks and cosign signature verification stay"));
 }

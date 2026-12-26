@@ -29,7 +29,7 @@
 //! `0600`/`0644` modes and written through rename, so a crash mid-write leaves
 //! the previous state intact. [`spool_dir`] places it under
 //! `<stack>/data/email/outbound-queue`; a cluster points every submission node
-//! at the same shared volume (see the mail runbook in `botbook/`), which is what
+//! at the same shared volume (see `ops/runbooks/runbook-mail-outage.md`), which is what
 //! keeps a queued message alive when the node that accepted it is replaced.
 
 use std::path::PathBuf;

@@ -342,45 +342,6 @@
       "integrity_manifest": "botui/ui/suite/js/vendor/vendored-js.toml"
     },
     {
-      "path": "botbook/site/package.json",
-      "ecosystem": "npm",
-      "kind": "manifest",
-      "purpose": "build",
-      "product": "botbook",
-      "owner": "@rodrigorodriguez",
-      "audit_policy": ["osv-npm"],
-      "update_policy": "dependabot",
-      "dependabot_directory": "/botbook/site",
-      "review_reference": "https://github.com/generalbots/generalbots/issues/4164",
-      "consumers": [
-        ".github/workflows/ci.yml (docs-publish npm ci)",
-        "botbook/site/package-lock.json",
-        ".github/workflows/security.yml",
-        ".forgejo/workflows/security.yml",
-        ".github/workflows/advisory-draft.yml",
-        ".forgejo/workflows/advisory-draft.yml"
-      ]
-    },
-    {
-      "path": "botbook/site/package-lock.json",
-      "ecosystem": "npm",
-      "kind": "lockfile",
-      "purpose": "build",
-      "product": "botbook",
-      "owner": "@rodrigorodriguez",
-      "audit_policy": ["osv-npm"],
-      "update_policy": "dependabot",
-      "dependabot_directory": "/botbook/site",
-      "review_reference": "https://github.com/generalbots/generalbots/issues/4164",
-      "consumers": [
-        ".github/workflows/ci.yml (docs-publish npm ci)",
-        ".github/workflows/security.yml",
-        ".forgejo/workflows/security.yml",
-        ".github/workflows/advisory-draft.yml",
-        ".forgejo/workflows/advisory-draft.yml"
-      ]
-    },
-    {
       "path": "bottemplates/apps/node-starter/package.json",
       "ecosystem": "npm",
       "kind": "manifest",

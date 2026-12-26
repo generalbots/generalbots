@@ -1,5 +1,4 @@
 use super::common::{assert_locale_keys, find_pos, read_repo};
-use regex::RegexBuilder;
 use std::time::{SystemTime, UNIX_EPOCH};
 
 #[path = "kyc_model.rs"]
@@ -239,17 +238,5 @@ fn issue_3531_kyc_sources_css_locales() -> Result<(), String> {
             "kyc-step-failed",
         ],
     )?;
-
-    let guide = read_repo("botbook/src/07-user-interface/apps/kyc.md")?;
-    let guided = RegexBuilder::new("Guided review")
-        .case_insensitive(true)
-        .build()
-        .map_err(|error| error.to_string())?;
-    let restricted = RegexBuilder::new("restricted evidence")
-        .case_insensitive(true)
-        .build()
-        .map_err(|error| error.to_string())?;
-    assert!(guided.is_match(&guide), "the guide names the review checklist");
-    assert!(restricted.is_match(&guide), "the guide names the restriction");
     Ok(())
 }

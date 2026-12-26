@@ -7,7 +7,6 @@ const CRUD: &str = "botserver/crates/botdocs/src/handlers_api/crud.rs";
 const DRIVE: &str = "botserver/crates/botdocs/src/storage_drive.rs";
 const GATE: &str = "botserver/crates/botdocs/src/storage_save_version.rs";
 const PAYLOAD: &str = "botserver/crates/botdocs/src/storage_save_back/payload.rs";
-const DOCS: &str = "botbook/src/08-rest-api-tools/docs-api.md";
 
 #[test]
 fn save_request_carries_optional_expected_version() {
@@ -114,11 +113,6 @@ fn client_and_server_agree_on_wire_names() {
     );
     let sender = suite("docs/modules/02a_save_conflict.js");
     require_contains(&sender, "expected_version", "the shipped editor sends expected_version");
-    let docs = read_repo(DOCS);
-    assert!(
-        docs.contains("expected_version") && docs.contains("409"),
-        "the Docs API page documents the precondition and the 409"
-    );
 }
 
 #[test]

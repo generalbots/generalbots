@@ -13,7 +13,6 @@ const EDITOR_EDITS: &str = "botserver/crates/boteditor/src/handlers/edits.rs";
 const DOCS_HISTORY: &str = "botserver/crates/botdocs/src/handlers_api/history.rs";
 const SHEET_UNDO: &str = "botserver/crates/botsheet/src/collaboration/undo.rs";
 const SLIDES_UNDO: &str = "botui/ui/suite/slides/modules/09_undo.js";
-const DESIGNER: &str = "botbook/src/07-user-interface/apps/designer.md";
 const MIGRATIONS: &str = "botserver/migrations";
 
 fn contains(rel_path: &str, needle: &str, msg: &str) {
@@ -119,12 +118,6 @@ fn only_derived_editor_undo_create_verb_exists_no_agent_batch_undo_verb() {
         "editor undo is a per-request HTML no-op :: <{}>",
         handler.chars().take(300).collect::<String>()
     );
-    contains(
-        DESIGNER,
-        "so it is not a persistent cross-request or agent-batch undo.",
-        "designer.md records the gap",
-    );
-
     let commands = catalog_names(COMMANDS_DIR, "cmd");
     let bindings = catalog_names(VERB_TABLE_DIR, "bind");
     assert!(
@@ -257,12 +250,6 @@ fn no_durable_agent_batch_undo_data_model_in_candidate_stores() {
         "window.SlidesUndo = {",
         "Slides undo is browser-local",
     );
-    contains(
-        DESIGNER,
-        "One command undoes the last agent batch",
-        "designer.md tracks criterion 4",
-    );
-
     let stores = [
         EDITOR_MOD,
         EDITOR_EDITS,

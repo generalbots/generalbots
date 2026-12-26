@@ -51,7 +51,6 @@ jobs:
           osv-scanner scan source --lockfile Cargo.lock --format json --output-file /tmp/osv-rust.json || true
           osv-scanner scan source \
             --lockfile botui/ui/suite/js/vendor/package-lock.json \
-            --lockfile botbook/site/package-lock.json \
             --format json --output-file /tmp/osv-npm.json || true
           python3 -m venv /tmp/audit-venv
           /tmp/audit-venv/bin/pip install --quiet --disable-pip-version-check "pip-audit==2.10.1"

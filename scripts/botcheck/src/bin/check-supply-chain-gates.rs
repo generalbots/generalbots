@@ -495,34 +495,29 @@ fn run_self_test(
         return Ok(1);
     }
 
-    let docs_flag = "            --lockfile botbook/site/package-lock.json \\\n";
-    if !fj_original.contains(docs_flag) {
+    let vendor_flag = "            --lockfile botui/ui/suite/js/vendor/package-lock.json \\\n";
+    if !fj_original.contains(vendor_flag) {
         println!("self-test: cannot locate the npm lockfile input fixture");
         return Ok(1);
     }
     let comment_only = fj_original.replace(
-        docs_flag,
-        "            # --lockfile botbook/site/package-lock.json\n",
+        vendor_flag,
+        "            # --lockfile botui/ui/suite/js/vendor/package-lock.json\n",
     );
     write_all(&gh_original, &comment_only, &gh_draft_original, &fj_draft_original)?;
     let missing_on_host = collect(&gh_copy, &fj_copy, &gh_draft_copy, &fj_draft_copy, inventory_path)?;
     if !missing_on_host.iter().any(|error| {
-        error.contains("forgejo security") && error.contains("botbook/site/package-lock.json")
+        error.contains("forgejo security") && error.contains("botui/ui/suite/js/vendor/package-lock.json")
     }) {
         println!("self-test: missing input on one host was not named (or a comment satisfied it)");
         for error in missing_on_host { println!("  {error}"); }
         return Ok(1);
     }
 
-    let reordered = gh_draft_original
-        .replace(
-            "            --lockfile botui/ui/suite/js/vendor/package-lock.json \\\n            --lockfile botbook/site/package-lock.json \\\n",
-            "            --lockfile botbook/site/package-lock.json --lockfile botui/ui/suite/js/vendor/package-lock.json \\\n",
-        )
-        .replace(
-            "            --requirement botmodels/requirements.txt \\\n            --requirement botmodels/requirements-barcode.txt \\\n            --requirement botmodels/requirements-jupyter.txt \\\n",
-            "            --requirement botmodels/requirements-jupyter.txt \\\n            --requirement botmodels/requirements.txt \\\n            --requirement botmodels/requirements-barcode.txt \\\n",
-        );
+    let reordered = gh_draft_original.replace(
+        "            --requirement botmodels/requirements.txt \\\n            --requirement botmodels/requirements-barcode.txt \\\n            --requirement botmodels/requirements-jupyter.txt \\\n",
+        "            --requirement botmodels/requirements-jupyter.txt \\\n            --requirement botmodels/requirements.txt \\\n            --requirement botmodels/requirements-barcode.txt \\\n",
+    );
     if reordered == gh_draft_original {
         println!("self-test: cannot locate advisory-draft input fixture for reorder test");
         return Ok(1);
@@ -535,15 +530,15 @@ fn run_self_test(
         return Ok(1);
     }
 
-    if !gh_draft_original.contains(docs_flag) {
+    if !gh_draft_original.contains(vendor_flag) {
         println!("self-test: cannot locate advisory-draft npm input fixture");
         return Ok(1);
     }
-    let missing_draft = gh_draft_original.replace(docs_flag, "");
+    let missing_draft = gh_draft_original.replace(vendor_flag, "");
     write_all(&gh_original, &fj_original, &missing_draft, &fj_draft_original)?;
     let draft_errors = collect(&gh_copy, &fj_copy, &gh_draft_copy, &fj_draft_copy, inventory_path)?;
     if !draft_errors.iter().any(|error| {
-        error.contains("github advisory-draft") && error.contains("botbook/site/package-lock.json")
+        error.contains("github advisory-draft") && error.contains("botui/ui/suite/js/vendor/package-lock.json")
     }) {
         println!("self-test: missing input in a draft workflow was not named");
         for error in draft_errors { println!("  {error}"); }

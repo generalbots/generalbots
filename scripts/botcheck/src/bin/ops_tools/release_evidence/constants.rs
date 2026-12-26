@@ -8,9 +8,7 @@ pub const FIXTURE_OUTPUT_PATH: &str = "security/assurance/release-evidence.fixtu
 pub const RELEASE_WORKFLOW: &str = ".github/workflows/release.yml";
 pub const PROVENANCE_WORKFLOW: &str = ".github/workflows/release-provenance.yml";
 pub const MOBILE_WORKFLOW: &str = ".github/workflows/mobile-artifacts.yml";
-pub const OPERATOR_GUIDE: &str = "botbook/src/09-security/signed-releases-provenance.md";
 pub const SECURITY_POLICY: &str = "SECURITY.md";
-pub const SECURITY_AUDITING: &str = "botbook/src/12-ecosystem-reference/security-auditing.md";
 
 pub const CHECKS: [&str; 6] = [
     "checksum",

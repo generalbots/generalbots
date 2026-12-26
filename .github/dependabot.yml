@@ -103,19 +103,3 @@ updates:
       - frontend
     commit-message:
       prefix: "chore(vendor)"
-
-  # Published documentation site build (botbook/site/package.json, npm ci in
-  # ci.yml docs-publish). Its lockfile is audited by OSV (#4164).
-  - package-ecosystem: npm
-    directory: "/botbook/site"
-    schedule:
-      interval: weekly
-      day: monday
-      time: "05:40"
-      timezone: America/Sao_Paulo
-    open-pull-requests-limit: 5
-    labels:
-      - dependencies
-      - docs
-    commit-message:
-      prefix: "chore(docs)"

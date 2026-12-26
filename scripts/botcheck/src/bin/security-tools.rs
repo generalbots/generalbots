@@ -5364,7 +5364,7 @@ fn osv_sync_cli(args: &[String]) -> i32 {
     let mut osv_dir = root.join("security/osv");
     let mut vex_dir = root.join("security/vex");
     let mut vex_source = vex_dir.join("statements.json");
-    let mut sync_doc = root.join("botbook/src/admin/security/advisory-feeds-osv-nvd.md");
+    let mut sync_doc = root.join("SECURITY.md");
     let mut base = public_base();
     let mut out: Option<PathBuf> = None;
     let mut self_test = false;

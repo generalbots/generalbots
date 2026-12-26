@@ -9,12 +9,10 @@ on:
   push:
     branches: ["gbgov", "gblite"]
     paths-ignore:
-      - "botbook/**"
       - "**/*.md"
   pull_request:
     branches: ["gbgov", "gblite"]
     paths-ignore:
-      - "botbook/**"
       - "**/*.md"
 
 permissions:

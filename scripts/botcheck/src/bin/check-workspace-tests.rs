@@ -242,12 +242,6 @@ members = ["crates/lib-full", "crates/filtered-crate", "crates/new-crate"]
     )?;
     write_file(
         root,
-        "botbook/src/SUMMARY.md",
-        "- [Unit Test Coverage by Crate](./12-ecosystem-reference/unit-coverage.md)\n",
-    )?;
-    write_file(root, "botbook/src/12-ecosystem-reference/unit-coverage.md", "fixture\n")?;
-    write_file(
-        root,
         "workspace-test-matrix.toml",
         r#"[meta]
 workflow = ".github/workflows/ci.yml"

@@ -6,7 +6,7 @@
 
 Self-hosted, open source, and built in Rust. General Bots gives you 80 sovereign applications — Chat, CRM, Mail, Drive, Calendar, Meetings, Documents and Advanced RAG — that run as one platform on your own infrastructure. Your cloud, your data, your rules.
 
-[Website](https://generalbots.org) · [Documentation](https://docs.generalbots.org) · [Features](https://generalbots.org/features/) · [Blog](https://generalbots.org/blog/) · [BotBook](./botbook)
+[Website](https://generalbots.org) · [Documentation](https://docs.generalbots.org) · [Features](https://generalbots.org/features/) · [Blog](https://generalbots.org/blog/) · [BotBook](https://github.com/generalbots/botbook)
 
 [![License](https://img.shields.io/badge/license-MIT-blue.svg)](./LICENSE)
 [![Built with Rust](https://img.shields.io/badge/built%20with-Rust-orange.svg?logo=rust&logoColor=white)](https://www.rust-lang.org/)
@@ -129,7 +129,7 @@ The full picture, top to bottom. **Clients and channels** reach **Caddy**, which
 
 A message flows as: WebSocket → session → `start.bas` (once per session) → knowledge-base injection → LLM or direct tool execution → streamed response. Message type `6` skips the model entirely and runs the compiled `.ast` through Rhai.
 
-The long-form version — every module, the two security crates, the RAG modes — is in **[BotBook → Architecture](botbook/src/02-architecture-packages/architecture.md)**.
+The long-form version — every module, the two security crates, the RAG modes — is in **[BotBook → Architecture](https://github.com/generalbots/botbook/blob/main/src/02-architecture-packages/architecture.md)**.
 
 ### Ports
 
@@ -228,7 +228,7 @@ TALK "How can I help?"   ' reply to the user
 CALL "other_script"      ' run another dialog
 ```
 
-See the **[BotBook](./botbook)** for the full keyword reference and worked examples.
+Browse the [BASIC keyword reference](https://github.com/generalbots/botbook/blob/main/src/04-basic-scripting/generated/index.md) for signatures and worked examples.
 
 ---
 
@@ -240,7 +240,6 @@ See the **[BotBook](./botbook)** for the full keyword reference and worked examp
 | `botui/` | Web front end — suite, cloud and login servers |
 | `botapp/` | Tauri desktop wrapper |
 | `botlib/` | Shared types and utilities |
-| `botbook/` | Documentation source (mdBook) |
 | `bottemplates/` | Ready-made bot templates |
 | `bottest/` | Cross-crate integration tests |
 | `botdevice/` | Device and IoT integrations |
@@ -255,7 +254,7 @@ This is a single repository — there are no git submodules. Push to `origin` fo
 
 Read **[AGENTS.md](./AGENTS.md)** before opening a pull request. It carries the coding rules, security directives and testing workflow the project holds to: no `unwrap()`/`expect()` in production paths, no `#[allow()]` suppressions, no CDN assets, and files kept under 450 lines.
 
-Before adding a `.md` file, search `botbook/` for existing documentation.
+Before adding a `.md` file, search [BotBook](https://github.com/generalbots/botbook) for existing documentation.
 
 
 ---

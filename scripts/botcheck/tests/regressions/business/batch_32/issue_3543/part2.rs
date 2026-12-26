@@ -193,16 +193,3 @@ pub fn issue_3543_locale_strings() -> Result<(), String> {
     }
     Ok(())
 }
-
-pub fn issue_3543_user_guide() -> Result<(), String> {
-    let page = read_repo("botbook/src/07-user-interface/apps/notes.md")?;
-    for (pattern, message) in [
-        (r"Arrange", "the guide names Arrange"),
-        (r"(?i)snaps to a 20 px grid", "the guide names the snap grid"),
-        (r"Undo", "the guide names Undo"),
-        (r"Ctrl/Cmd\+Z", "the guide names the keyboard shortcut"),
-    ] {
-        ensure(re_match(pattern, &page)?, message)?;
-    }
-    Ok(())
-}

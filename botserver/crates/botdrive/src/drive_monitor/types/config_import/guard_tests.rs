@@ -1,17 +1,9 @@
 //! Guards for the retired `config.csv` (#3240).
 //!
-//! Two invariants, both checked against the real trees so a future edit cannot
-//! quietly bring the file back:
-//!
-//! 1. `config.csv` is read in exactly one place — this importer. A new file that
-//!    mentions it fails here until it is added to [`ALLOWED_MENTIONS`] with a
-//!    reason, and no code may reintroduce the `sync_bot_config` entry point.
-//! 2. BotBook advertises no key without an owner: every key in the
-//!    `config-keys` table must exist in [`KEY_ROWS`].
+//! Only the importer and files in [`ALLOWED_MENTIONS`] may mention the file.
+//! The retired sync entry point must stay absent. BotBook CI checks the key table.
 
 use std::path::{Path, PathBuf};
-
-use super::mapping::key_mapping;
 
 /// Files that may name `config.csv` without reading it.
 const ALLOWED_MENTIONS: [(&str, &str); 3] = [
@@ -29,33 +21,14 @@ const ALLOWED_MENTIONS: [(&str, &str); 3] = [
     ),
 ];
 
-const DOCS_BEGIN: &str = "<!-- config-keys:begin -->";
-const DOCS_END: &str = "<!-- config-keys:end -->";
-
 fn manifest_dir() -> PathBuf {
     PathBuf::from(env!("CARGO_MANIFEST_DIR"))
-}
-
-fn repo_root() -> PathBuf {
-    manifest_dir()
-        .parent()
-        .and_then(Path::parent)
-        .and_then(Path::parent)
-        .map(Path::to_path_buf)
-        .unwrap_or_else(|| manifest_dir())
 }
 
 /// Every `.rs` file under `root`, as (relative path, contents).
 fn rust_sources(root: &Path) -> Vec<(String, String)> {
     let mut found = Vec::new();
     collect(root, "rs", root, &mut found);
-    found
-}
-
-/// Every `.md` file under `root`, as (path, contents).
-fn markdown_sources(root: &Path) -> Vec<(PathBuf, String)> {
-    let mut found = Vec::new();
-    collect_md(root, &mut found);
     found
 }
 
@@ -82,30 +55,6 @@ fn collect(dir: &Path, extension: &str, root: &Path, out: &mut Vec<(String, Stri
             .unwrap_or_default();
         match std::fs::read_to_string(&path) {
             Ok(text) => out.push((relative, text)),
-            Err(err) => log::warn!("guard: cannot read {}: {err}", path.display()),
-        }
-    }
-}
-
-fn collect_md(dir: &Path, out: &mut Vec<(PathBuf, String)>) {
-    let entries = match std::fs::read_dir(dir) {
-        Ok(entries) => entries,
-        Err(err) => {
-            log::warn!("guard: cannot read {}: {err}", dir.display());
-            return;
-        }
-    };
-    for entry in entries.flatten() {
-        let path = entry.path();
-        if path.is_dir() {
-            collect_md(&path, out);
-            continue;
-        }
-        if path.extension().and_then(|ext| ext.to_str()) != Some("md") {
-            continue;
-        }
-        match std::fs::read_to_string(&path) {
-            Ok(text) => out.push((path, text)),
             Err(err) => log::warn!("guard: cannot read {}: {err}", path.display()),
         }
     }
@@ -140,48 +89,4 @@ fn the_live_sync_entry_point_is_gone_not_commented_out() {
             "{file} still defines or calls sync_bot_config; the shim replaced it (#3240)"
         );
     }
-}
-
-#[test]
-fn botbook_advertises_no_key_without_an_owner() {
-    let docs = repo_root().join("botbook").join("src");
-    let mut blocks = 0;
-    let mut seen = 0;
-    for (path, text) in markdown_sources(&docs) {
-        if !text.contains(DOCS_BEGIN) {
-            continue;
-        }
-        blocks += 1;
-        for key in keys_in_block(&text) {
-            seen += 1;
-            assert!(
-                key_mapping(&key).is_some(),
-                "{} advertises '{key}', which the importer has no owner for",
-                path.display()
-            );
-        }
-    }
-    assert_eq!(blocks, 1, "exactly one BotBook page carries the key table");
-    assert!(
-        seen > 80,
-        "the table must list the documented keys, saw {seen}"
-    );
-}
-
-/// Keys of the `| `key` | owner | ...` rows between the markers.
-fn keys_in_block(text: &str) -> Vec<String> {
-    let start = text.find(DOCS_BEGIN).map(|index| index + DOCS_BEGIN.len());
-    let end = text.find(DOCS_END);
-    let (start, end) = match (start, end) {
-        (Some(start), Some(end)) if end > start => (start, end),
-        _ => return Vec::new(),
-    };
-    text[start..end]
-        .lines()
-        .filter_map(|line| {
-            let rest = line.trim().strip_prefix("| `")?;
-            let key = rest.split('`').next()?;
-            Some(key.trim().to_string())
-        })
-        .collect()
 }

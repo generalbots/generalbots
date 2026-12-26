@@ -52,7 +52,7 @@
     ];
 
     var base =
-        "https://github.com/generalbots/generalbots/blob/main/botbook/src/10-configuration-deployment/operations/";
+        "https://github.com/generalbots/generalbots/blob/main/ops/runbooks/";
 
     var panelHtml = panels
         .map(function (panel) {
@@ -107,7 +107,7 @@
         panelHtml +
         '<div class="ops-panel ops-runbooks">' +
         '<div class="chart-header"><h3>Runbooks</h3>' +
-        '<span class="ops-meta">one per alert · stored in botbook</span></div>' +
+        '<span class="ops-meta">one per alert · stored in ops/runbooks</span></div>' +
         "<ul>" +
         runbookHtml +
         "</ul></div>" +

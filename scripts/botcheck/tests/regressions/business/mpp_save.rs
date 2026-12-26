@@ -168,17 +168,4 @@ fn new_save_copy_strings_exist_in_every_locale_and_docs_cover_hosts() {
             );
         }
     }
-
-    let project_doc = read("botbook/src/07-user-interface/apps/project.md");
-    assert!(project_doc.contains("format=capabilities"));
-    assert!(project_doc.contains("format=mpp-preflight"));
-    assert!(project_doc.contains("mpp-legacy-xml"));
-    assert!(project_doc.contains("Windows"));
-    assert!(project_doc.contains("Linux"));
-    assert!(project_doc.contains("macOS"));
-    assert!(project_doc.contains("save a copy"));
-    assert!(project_doc.contains("round trip"));
-    let limitations = read("botbook/src/14-office/current-limitations.md");
-    assert!(limitations.contains("unsupported_format"));
-    assert!(limitations.contains("Windows, Linux and macOS"));
 }

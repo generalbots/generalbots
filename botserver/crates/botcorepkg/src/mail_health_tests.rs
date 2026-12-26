@@ -359,10 +359,8 @@ fn no_plaintext_imap_listener_is_published() {
     );
 
     let runbook = repo_root()
-        .join("botbook")
-        .join("src")
-        .join("10-configuration-deployment")
-        .join("operations")
+        .join("ops")
+        .join("runbooks")
         .join("runbook-mail-outage.md");
     let ports = runbook_listener_ports(&runbook);
     assert_eq!(

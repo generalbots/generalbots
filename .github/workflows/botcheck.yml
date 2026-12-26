@@ -24,7 +24,6 @@ jobs:
           tools=scripts/botcheck/target/debug
           "$tools/quality-tools" product_profile_check
           "$tools/content-tools" i18n_lint --check
-          "$tools/botbook-tools" botbook_guards --check
           "$tools/suite-tools" suite_html_guard
 
   vibe-mcp:

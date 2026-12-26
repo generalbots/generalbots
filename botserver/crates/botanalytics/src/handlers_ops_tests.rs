@@ -120,7 +120,7 @@ fn gate_only_objectives_are_listed_without_a_burn_rate() {
         metric: MetricKind::LatencyHistogram,
         target: 0.95,
         threshold_ms: Some(50.0),
-        runbook: "botbook/src/10-configuration-deployment/operations/runbook-disk-and-queue.md"
+        runbook: "ops/runbooks/runbook-disk-and-queue.md"
             .to_string(),
         panel: "ops-endpoints".to_string(),
     });

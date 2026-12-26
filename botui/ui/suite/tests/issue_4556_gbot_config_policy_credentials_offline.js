@@ -74,7 +74,5 @@ assert.match(registry, /SECURITY_POLICY_KEYS/);
 const plan = read("botserver/crates/botdrive/src/drive_monitor/types/config_import/plan.rs");
 assert.match(plan, /is_security_policy_key\(&entry\.key\)/);
 assert.match(plan, /trusted security settings or deployment policy/);
-assert.ok(read("botbook/src/10-configuration-deployment/config-csv.md").includes("security policy"));
-assert.ok(read("botbook/src/02-architecture-packages/gbot.md").includes("security policy"));
 
 console.log("issue 4556 .gbot config policy/credential separation: PASS");

@@ -30,12 +30,7 @@ run-name: "srv1 bot deploy ${{ github.ref_name }} ${{ github.sha }}"
 on:
   push:
     branches: [dev2]
-    # BotBook is published by the docs pipeline from `main`; a botbook-only
-    # commit must not rebuild/redeploy the product binaries. This also stops
-    # the docs tail from replacing the pending deploy run (GitHub keeps only
-    # the newest pending run per concurrency group).
     paths-ignore:
-      - "botbook/**"
       - "docs/**"
   workflow_dispatch:
     inputs:
@@ -100,7 +95,7 @@ jobs:
                   scripts/*server-bundle.sh|scripts/server-binaries.txt|.github/workflows/server.yml|.github/workflows/srv1-bot-deploy.yml) classify_all ;;
                   botui/*) botui=true ;;
                   botserver/*) botserver=true ;;
-                  botbook/*|docs/*|issues/*|botapp/*|desktop/*|scripts/*|tests/*|.github/*|*.md) ;;
+                  docs/*|issues/*|botapp/*|desktop/*|scripts/*|tests/*|.github/*|*.md) ;;
                   Cargo.toml|Cargo.lock|rust-toolchain*|.cargo/*|workspace-test-matrix.toml|botlib/*|botschema/*|botmodels/*|botplugin/*|botsecurity-*/*|botcore*/*)
                     botserver=true
                     botui=true
@@ -120,15 +115,9 @@ jobs:
           } >> "$GITHUB_OUTPUT"
           echo "changes: botserver=$botserver botui=$botui ui=$ui"
 
-  # #1811/#2120, #2088, #2082 — the same three repository-wide static gates as
-  # ci.yml's `guard` job. The fast lane used to run none of them, so the tree
-  # shipped red product profiles / catalogues / BotBook for several commits
-  # while only the full CI fan-out (which does not watch `dev2`) noticed.
-  # These Rust checks run independently of the platform build. Deployment needs
-  # this job, so a failing guard blocks the deploy instead of only colouring the
-  # run red after the binaries were already pushed.
+  # Run the product and localization gates before deployment.
   guards:
-    name: Static guards (product, i18n, BotBook)
+    name: Static guards (product, i18n)
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -143,13 +132,12 @@ jobs:
           restore-keys: |
             ${{ runner.os }}-botcheck-guards-
 
-      - name: "Guard: product profiles, i18n catalog and BotBook (#1811/#2088/#2082)"
+      - name: "Guard: product profiles, i18n catalog and suite HTML"
         working-directory: ${{ github.workspace }}
         run: |
           set -euo pipefail
           cargo run --locked --quiet --manifest-path scripts/botcheck/Cargo.toml --no-default-features --features tools --bin quality-tools -- product_profile_check
           cargo run --locked --quiet --manifest-path scripts/botcheck/Cargo.toml --no-default-features --features tools,audit --bin content-tools -- i18n_lint --check
-          cargo run --locked --quiet --manifest-path scripts/botcheck/Cargo.toml --no-default-features --features tools --bin botbook-tools -- botbook_guards --check
           cargo run --locked --quiet --manifest-path scripts/botcheck/Cargo.toml --no-default-features --features tools --bin suite-tools -- suite_html_guard
 
   platform:

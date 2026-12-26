@@ -2,7 +2,6 @@ use super::support::{between, count_matches, read, repo_root, require_text};
 use std::fs;
 use std::path::{Path, PathBuf};
 
-const BOOK: &str = "botbook/src/08-rest-api-tools/document-processing.md";
 const DOCS_LIB: &str = "botserver/crates/botdocs/src/lib.rs";
 const DOCS_IMPORT: &str = "botserver/crates/botdocs/src/handlers_api/import.rs";
 const ODT_BUILDER: &str = "botserver/crates/botdocs/src/utils_ooxml.rs";
@@ -192,10 +191,6 @@ fn assert_absent(scan: &Scan, what: &str) {
 
 #[test]
 fn no_wopi_office_for_the_web_route_only_generic_docs_router_ships() {
-    contains(BOOK, "| WOPI / Office for the web / Office Online | Not implemented |", "book discloses the WOPI gap");
-    // Legacy JS expected "No `wopi` reference exists in `botserver/src`";
-    // the BotBook now phrases the same disclosure without "exists".
-    contains(BOOK, "No `wopi` reference in `botserver/src`", "book pins the scanned source trees");
     contains(DOCS_LIB, "pub fn configure_docs_routes()", "docs router ships");
     contains(DOCS_LIB, "\"/api/docs/import\"", "generic import route ships");
     contains(DOCS_LIB, "\"/api/docs/export/docx\"", "generic export route ships");
@@ -213,9 +208,6 @@ fn no_wopi_office_for_the_web_route_only_generic_docs_router_ships() {
 
 #[test]
 fn no_google_workspace_import_connector_or_conversion_report() {
-    // Legacy JS expected a longer wording ("with a conversion report"); the
-    // BotBook now names the connector without that phrase.
-    contains(BOOK, "| Google Workspace import/export connector | Not implemented |", "book discloses the Google connector gap");
     contains(DOCS_LIB, "\"/api/docs/import\"", "generic import route ships");
     contains(DOCS_IMPORT, "pub async fn handle_import_document(", "generic import handler ships");
     contains(DOCS_IMPORT, "\"odt\" => odt_zip_to_html(effective)", "ODF import dispatch ships");
@@ -241,11 +233,6 @@ fn no_google_workspace_import_connector_or_conversion_report() {
 
 #[test]
 fn no_font_substitution_metric_fallback_or_embedded_fonts_on_export() {
-    // Legacy JS expected the longer "Font substitution, metric-compatible
-    // fallback, font embedding on export" row and a font_object() helper.
-    // Current equivalents: the shortened BotBook row and base-14 Helvetica
-    // loop in the PDF writer.
-    contains(BOOK, "| Font substitution, metric fallback, font embedding | Not implemented |", "book discloses the font gap");
     contains(PDF_WRITER, "base-14 Helvetica is not embedded (no glyph subsetter)", "built-in Helvetica policy is shipped");
     contains(PDF_WRITER,
         "for (offset, base_font) in [\"Helvetica\", \"Helvetica-Bold\", \"Helvetica-Oblique\", \"Courier\"]",
@@ -272,8 +259,6 @@ fn no_font_substitution_metric_fallback_or_embedded_fonts_on_export() {
 
 #[test]
 fn no_embedded_object_ole_roundtrip_and_no_pdf_form_fill() {
-    contains(BOOK, "| Embedded objects / OLE round-trip | Not implemented |", "book discloses the embedded-object gap");
-    contains(BOOK, "| PDF form fill and save | Not implemented |", "book discloses the PDF form-fill gap");
     contains(IMPORT_SECURITY, "Non-XML parts (images, embedded fonts,",
         "import pass explicitly skips non-XML parts");
     contains("botserver/crates/botsheet/src/storage/import/odf.rs", "fn is_embedded_object_path(",
@@ -305,11 +290,6 @@ fn no_embedded_object_ole_roundtrip_and_no_pdf_form_fill() {
 
 #[test]
 fn blocked_no_odf_1_3_conformance_claim_and_no_libreoffice_roundtrip_validator() {
-    // Legacy JS expected "There is no ODF 1.3 conformance claim and no
-    // LibreOffice round-trip validator in the repository."; the BotBook now
-    // discloses the ODF 1.2-only package status instead.
-    contains(BOOK, "| ODF exports: ODT, ODS, ODP | Implemented as hand-built ODF 1.2 packages |",
-        "book discloses ODF 1.2-only packages and no ODF 1.3 claim");
     contains(ODT_BUILDER, "office:version=\"1.2\">", "ODT builder still declares ODF 1.2");
     contains(ODT_BUILDER, "manifest:version=\"1.2\">", "ODT manifest still declares 1.2");
     contains(DOCS_LIB, "\"/api/docs/export/odt\"", "ODF export route ships");

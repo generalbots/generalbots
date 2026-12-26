@@ -55,7 +55,6 @@ ported_checks![
     (issue_3543_offline_view, issue_3543::issue_3543_list_view_and_hide_board, "issue_3543_offline: list view and hide board"),
     (issue_3543_offline_surfaces, issue_3543::issue_3543_modules_order_and_surfaces, "issue_3543_offline: module order and surfaces"),
     (issue_3543_offline_locales, issue_3543::issue_3543_locale_strings, "issue_3543_offline: locale strings"),
-    (issue_3543_offline_guide, issue_3543::issue_3543_user_guide, "issue_3543_offline: user guide"),
     (issue_3544_offline_glossary, issue_3544::issue_3544_glossary_in_place, "issue_3544_offline: glossary in place"),
     (issue_3544_offline_dirty, issue_3544::issue_3544_dirty_segment_rules, "issue_3544_offline: dirty segment rules"),
     (issue_3544_offline_retry, issue_3544::issue_3544_unresolved_retry_and_edit, "issue_3544_offline: unresolved retry and edit"),
@@ -89,4 +88,3 @@ ported_checks![
     (issue_3550_offline_debounced, issue_3550::issue_3550_debounced_save_page_bound, "issue_3550_offline: debounced save page bound"),
     (issue_3550_offline_sources, issue_3550::issue_3550_source_contracts, "issue_3550_offline: source contracts"),
 ];
-

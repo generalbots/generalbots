@@ -195,24 +195,12 @@ fn ownership_report_ui_is_accessible_localized_and_wired() {
 }
 
 #[test]
-fn provider_finance_role_cannot_read_customer_documents_and_botbook_documents_rollback() {
+fn provider_finance_role_cannot_read_customer_documents() {
     let model = read("botserver/crates/botcloud/src/provider_workspace/model.rs");
     contains(&model, "documents: role == ProviderRole::Admin,", "finance billing role denied documents");
     assert!(!model.contains("documents: matches!(role, ProviderRole::Admin | ProviderRole::Finance)"));
     let provider_tests = read("botserver/crates/botcloud/src/provider_workspace/tests.rs");
     contains(&provider_tests, "finance_billing_role_cannot_read_customer_documents_or_conversations", "finance regression test");
-    let page = read("botbook/src/10-configuration-deployment/cloud-multi-seller-scope.md");
-    for token in [
-        "multi_seller_enabled",
-        "feature-switch",
-        "review-queue",
-        "legal_issuer_org_id",
-        "Historic invoices retain the legal issuer",
-        "44 px",
-        "ten locale catalogs",
-    ] {
-        contains(&page, token, "BotBook page");
-    }
 }
 
 #[test]

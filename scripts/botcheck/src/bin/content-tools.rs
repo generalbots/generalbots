@@ -4531,9 +4531,6 @@ mod release {
         let mut found = vec![
             Artifact { path: "botapp/tauri.conf.json".to_string(), pattern: r#""version"\s*:\s*"(\d+\.\d+\.\d+)""#.to_string(), expected: 1 },
             Artifact { path: "README.md".to_string(), pattern: r"version-(\d+\.\d+\.\d+)-informational".to_string(), expected: 1 },
-            Artifact { path: "botbook/src/README.md".to_string(), pattern: r"(?m)^(?:This documentation describes General Bots version |The current version is )(\d+\.\d+\.\d+)".to_string(), expected: 2 },
-            Artifact { path: "botbook/src/introduction.md".to_string(), pattern: r"(?m)^- \*\*Version\*\*: (\d+\.\d+\.\d+)$".to_string(), expected: 1 },
-            Artifact { path: "botbook/src/features.md".to_string(), pattern: r"(?m)^\*\*Version:\*\* (\d+\.\d+\.\d+)$".to_string(), expected: 1 },
         ];
         let pkg_rx = re(r#""version"\s*:\s*"\d+\.\d+\.\d+""#)?;
         let pkg_capture = r#""version"\s*:\s*"(\d+\.\d+\.\d+)""#.to_string();

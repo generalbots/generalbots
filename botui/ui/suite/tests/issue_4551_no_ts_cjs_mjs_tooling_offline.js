@@ -30,10 +30,6 @@ assert.match(guard, /scripts\/legacy\.mjs/);
 assert.match(guard, /web\/types\.d\.ts/);
 
 for (const rel of [
-  "botbook/site/astro.config.js",
-  "botbook/site/src/content.config.js",
-  "botbook/site/src/lib/books.js",
-  "botbook/site/src/lib/nav.js",
   "botskills/engineering/systematic-debugging/condition-based-waiting-example.js",
   "botskills/research/last30days/scripts/lib/vendor/bird-search/bird-search.js",
   "botui/ui/suite/public/sounds/manifest.js",
@@ -43,10 +39,6 @@ for (const rel of [
   assert.ok(exists(rel), `${rel} exists`);
 }
 for (const rel of [
-  "botbook/site/astro.config.mjs",
-  "botbook/site/src/content.config.ts",
-  "botbook/site/src/lib/books.ts",
-  "botbook/site/src/lib/nav.ts",
   "botskills/engineering/systematic-debugging/condition-based-waiting-example.ts",
   "botskills/research/last30days/scripts/lib/vendor/bird-search/bird-search.mjs",
   "botui/ui/suite/public/sounds/manifest.ts",
@@ -56,9 +48,6 @@ for (const rel of [
   assert.ok(!exists(rel), `${rel} was removed`);
 }
 
-assert.match(read("botbook/site/astro.config.js"), /defineConfig/);
-assert.match(read("botbook/site/src/content.config.js"), /defineCollection/);
-assert.match(read("botbook/site/src/lib/books.js"), /@typedef \{"lite" \| "standard" \| "ops" \| "dev"\} BookId/);
 assert.match(read("botui/ui/suite/assistant/modules/18b_pdf_view.js"), /pdf\.min\.js/);
 assert.match(read("botui/ui/suite/assistant/modules/18b_pdf_view.js"), /pdf\.worker\.min\.js/);
 assert.match(read("botskills/engineering/systematic-debugging/condition-based-waiting.md"), /condition-based-waiting-example\.js/);
