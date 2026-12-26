@@ -186,3 +186,10 @@ mod tests {
                 && entry.fixture.ends_with("mpp14-nested.mpp")));
     }
 }
+
+#[cfg(test)]
+#[path = "project_baseline_tests.rs"]
+mod project_baseline_tests;
+#[cfg(test)]
+#[path = "project_baseline_refusal_tests.rs"]
+mod project_baseline_refusal_tests;
