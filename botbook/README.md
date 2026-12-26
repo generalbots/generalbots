@@ -2,7 +2,6 @@
 
 <p align="center"><img src="../logo.svg" alt="General Bots" width="200"></p>
 
-**Version:** 7.2.2
 **Purpose:** Comprehensive documentation for General Bots (mdBook format)
 
 ---

@@ -4213,12 +4213,6 @@ mod release {
             let updated = update_first_capture(&tauri, r#"("version"\s*:\s*")\d+\.\d+\.\d+(")"#, expected, "could not update botapp/tauri.conf.json version")?;
             if updated != tauri { drift.push("botapp/tauri.conf.json".to_string()); }
         }
-        let readme_path = root.join("README.md");
-        if readme_path.exists() {
-            let readme = read_utf8(&readme_path)?;
-            let updated = update_first_capture(&readme, r"(version-)\d+\.\d+\.\d+(-informational)", expected, "could not update the README version badge")?;
-            if updated != readme { drift.push("README.md".to_string()); }
-        }
         Ok(drift)
     }
 
@@ -4252,7 +4246,7 @@ mod release {
             for path in &drift {
                 eprintln!("version drift: {path} disagrees with Cargo.toml");
             }
-            eprintln!("run: python3 scripts/release_version.py sync {}", ver_string(expected));
+            eprintln!("run: content-tools release_version sync {}", ver_string(expected));
             return 1;
         }
         println!("versions agree: {}", ver_string(expected));
@@ -4283,12 +4277,6 @@ mod release {
             let updated = match update_first_capture(&tauri, r#"("version"\s*:\s*")\d+\.\d+\.\d+(")"#, new, "could not update botapp/tauri.conf.json version") { Ok(v) => v, Err(e) => { eprintln!("{e}"); return 1; } };
             if let Err(e) = write_text(&tauri_path, &updated) { eprintln!("{e}"); return 1; }
         }
-        let readme_path = root.join("README.md");
-        if readme_path.exists() {
-            let readme = match read_utf8(&readme_path) { Ok(v) => v, Err(e) => { eprintln!("{e}"); return 1; } };
-            let updated = match update_first_capture(&readme, r"(version-)\d+\.\d+\.\d+(-informational)", new, "could not update the README version badge") { Ok(v) => v, Err(e) => { eprintln!("{e}"); return 1; } };
-            if let Err(e) = write_text(&readme_path, &updated) { eprintln!("{e}"); return 1; }
-        }
         println!("{}", format_tag(new));
         0
     }
@@ -4308,13 +4296,12 @@ mod release {
             write_file(&tmp.join("Cargo.lock"), "[[package]]\nname = \"botapp\"\nversion = \"0.1.0\"\n\n[[package]]\nname = \"serde\"\nversion = \"1.0.0\"\n")?;
             write_file(&tmp.join("botapp/tauri.conf.json"), "{\n  \"version\": \"0.1.0\"\n}\n")?;
             write_file(&tmp.join("botapp/Cargo.toml"), "[package]\nname = \"botapp\"\nversion.workspace = true\n")?;
-            write_file(&tmp.join("README.md"), "[![Version](https://img.shields.io/badge/version-0.1.0-informational)](x)\n")?;
             let code = command_sync(&tmp, "v9.8.7");
             if code != 0 {
                 return Err("selftest: sync failed".to_string());
             }
             let expected = "9.8.7";
-            for path in ["Cargo.toml", "Cargo.lock", "botapp/tauri.conf.json", "README.md"] {
+            for path in ["Cargo.toml", "Cargo.lock", "botapp/tauri.conf.json"] {
                 let text = read_utf8(&tmp.join(path))?;
                 if !text.contains(expected) {
                     return Err(format!("selftest: {path} did not receive {expected}"));
@@ -4530,8 +4517,6 @@ mod release {
     fn artifacts(root: &Path) -> R<Vec<Artifact>> {
         let mut found = vec![
             Artifact { path: "botapp/tauri.conf.json".to_string(), pattern: r#""version"\s*:\s*"(\d+\.\d+\.\d+)""#.to_string(), expected: 1 },
-            Artifact { path: "README.md".to_string(), pattern: r"version-(\d+\.\d+\.\d+)-informational".to_string(), expected: 1 },
-            Artifact { path: "botbook/src/README.md".to_string(), pattern: r"(?m)^(?:This documentation describes General Bots version |The current version is )(\d+\.\d+\.\d+)".to_string(), expected: 2 },
             Artifact { path: "botbook/src/introduction.md".to_string(), pattern: r"(?m)^- \*\*Version\*\*: (\d+\.\d+\.\d+)$".to_string(), expected: 1 },
             Artifact { path: "botbook/src/features.md".to_string(), pattern: r"(?m)^\*\*Version:\*\* (\d+\.\d+\.\d+)$".to_string(), expected: 1 },
         ];
@@ -4642,7 +4627,7 @@ mod release {
             let versions = artifact_versions(root, &artifact)?;
             if versions.len() != artifact.expected {
                 return Err(format!(
-                    "{}: expected {} version claim(s), found {}; update the pattern in scripts/next_version.py",
+                    "{}: expected {} version claim(s), found {}; update the pattern in content-tools next_version",
                     artifact.path, artifact.expected, versions.len()
                 ));
             }
@@ -4738,7 +4723,7 @@ mod release {
         let problems = match check(root) { Ok(p) => p, Err(e) => { eprintln!("{e}"); return 1; } };
         if !problems.is_empty() {
             for p in &problems { eprintln!("version drift: {p}"); }
-            eprintln!("run: python3 scripts/next_version.py --write");
+            eprintln!("run: content-tools next_version --write");
             return 1;
         }
         let cargo = match read_utf8(&root.join("Cargo.toml")) { Ok(c) => c, Err(e) => { eprintln!("{e}"); return 1; } };
@@ -4749,7 +4734,7 @@ mod release {
     }
 
     fn next_self_test() -> i32 {
-        // Internal checks mirroring scripts/tests/test_next_version.py.
+        // Internal checks for the version bump rules.
         let subject = vec!["feat(chat): add".to_string()];
         let fix = vec!["fix(build): bind".to_string()];
         let major = vec!["feat(api)!: drop".to_string()];

@@ -37,7 +37,7 @@ name: Release
 #
 # #2118 — the version is computed, not typed. Dispatching with `bump` (patch,
 # minor or major, or `auto` for Conventional Commits) runs
-# `scripts/next_version.py --write`, which derives the next tag from the
+# `content-tools next_version --write`, which derives the next tag from the
 # commits since the last product tag and syncs it into every version-bearing
 # file, then commits `chore(release): vX.Y.Z`, tags it and builds that commit in
 # the same run (a GITHUB_TOKEN push cannot trigger a second workflow run). The

@@ -1,6 +1,5 @@
 # botbook Development Guide
 
-**Version:** 7.2.2
 **Purpose:** Documentation for General Bots (mdBook)
 
 ---

@@ -2,12 +2,10 @@
 
 <p align="center"><img src="../logo.svg" alt="General Bots" width="200"></p>
 
-**Version:** 7.2.2
 **Purpose:** Test infrastructure for General Bots ecosystem
 
 [![License](https://img.shields.io/badge/license-MIT-blue.svg)](../LICENSE)
 [![Built with Rust](https://img.shields.io/badge/built%20with-Rust-orange.svg?logo=rust&logoColor=white)](https://www.rust-lang.org/)
-[![Version](https://img.shields.io/badge/version-7.2.2-informational.svg)](https://github.com/generalbots/generalbots/releases)
 [![Kind](https://img.shields.io/badge/kind-test%20infrastructure-6f42c1.svg)](./tests)
 [![Contributors](https://img.shields.io/github/contributors/generalbots/generalbots?style=flat)](https://github.com/generalbots/generalbots/graphs/contributors)
 [![Issues](https://img.shields.io/github/issues/generalbots/generalbots)](https://github.com/generalbots/generalbots/issues)
@@ -378,7 +376,7 @@ This repository is a single Rust workspace. The main components are:
 - **USE SELF** - In impl blocks, use Self not type name
 - **Reuse bootstrap** - Don't duplicate botserver installation logic
 - **Parallel safe** - Each test gets unique ports and directories
-- **Version 7.2.2** - Match the root workspace version
+- **Versioning** - The root `Cargo.toml` is the single source of truth; do not hardcode versions in READMEs
 - **GIT WORKFLOW** - Commit to the single repository and push to `origin`
 
 ---

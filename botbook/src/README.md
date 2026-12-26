@@ -11,9 +11,10 @@ office applications.
 
 ## About This Documentation
 
-This documentation describes General Bots version **7.2.2**. The published
-site is [docs.generalbots.org](https://docs.generalbots.org); the source lives
-in `botbook/src/` with multilingual editions under `botbook/editions/`.
+This documentation describes the current General Bots release. The product
+version is defined by the root `Cargo.toml`. The published site is
+[docs.generalbots.org](https://docs.generalbots.org); the source lives in
+`botbook/src/` with multilingual editions under `botbook/editions/`.
 
 The published reference pages under `src/08-rest-api-tools/generated/` and
 `src/12-ecosystem-reference/schema/` are generated from the code. Use the
@@ -81,7 +82,7 @@ BASIC engine · Vault secrets · Tauri desktop shell.
 
 ## Project Information
 
-Version 7.2.2, MIT license. Source repository:
+MIT license. Source repository:
 <https://github.com/generalbots/generalbots>. Maintained by open-source
 contributors from GeneralBots.org and the community.
 
