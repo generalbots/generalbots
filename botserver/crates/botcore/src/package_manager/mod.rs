@@ -30,6 +30,35 @@ pub use container::{ContainerOperations, ContainerSettings, NatRule};
 pub use installer::PackageManager;
 pub mod cli;
 pub mod facade;
+
+/// Merge the OAuth material produced by Zitadel into the existing Directory
+/// secret.  The installer seeds the same Vault object with the PostgreSQL
+/// password used by the `zitadel` role.  Replacing the object during the first
+/// OAuth bootstrap drops that password and makes the next automatic restart
+/// fail with PostgreSQL error 28P01.
+fn merge_directory_secret(
+    mut existing: std::collections::HashMap<String, String>,
+    config: &setup::DirectoryConfig,
+) -> std::collections::HashMap<String, String> {
+    existing.insert("url".to_string(), config.base_url.clone());
+    existing.insert("issuer_url".to_string(), config.issuer_url.clone());
+    existing.insert("issuer".to_string(), config.issuer.clone());
+    existing.insert("client_id".to_string(), config.client_id.clone());
+    existing.insert("client_secret".to_string(), config.client_secret.clone());
+    existing.insert("redirect_uri".to_string(), config.redirect_uri.clone());
+    existing.insert("project_id".to_string(), config.project_id.clone());
+    existing.insert("api_url".to_string(), config.api_url.clone());
+    if let Some(key) = config.service_account_key.as_deref() {
+        existing.insert("service_account_key".to_string(), key.to_string());
+    }
+    if let Some(id) = config.stalwart_client_id.as_deref() {
+        existing.insert("stalwart_client_id".to_string(), id.to_string());
+    }
+    if let Some(secret) = config.stalwart_client_secret.as_deref() {
+        existing.insert("stalwart_client_secret".to_string(), secret.to_string());
+    }
+    existing
+}
 use serde::{Serialize, Deserialize};
 
 /// Generate a cryptographically strong random string for passwords, tokens, etc.
@@ -90,7 +119,6 @@ pub use alm_setup::setup_alm;
 #[cfg(feature = "directory")]
 pub async fn setup_directory() -> anyhow::Result<crate::package_manager::setup::DirectoryConfig> {
     use std::path::PathBuf;
-    use std::collections::HashMap;
     use crate::shared::utils::get_stack_path;
 
     let stack_path = get_stack_path();
@@ -168,33 +196,65 @@ pub async fn setup_directory() -> anyhow::Result<crate::package_manager::setup::
     // Store credentials in Vault
     if let Ok(secrets_manager) = botcoresecrets::SecretsManager::get() {
         if secrets_manager.is_enabled() {
-            let mut secrets = HashMap::new();
-            secrets.insert("url".to_string(), config.base_url.clone());
-            secrets.insert("issuer_url".to_string(), config.issuer_url.clone());
-            secrets.insert("issuer".to_string(), config.issuer.clone());
-            secrets.insert("client_id".to_string(), config.client_id.clone());
-            secrets.insert("client_secret".to_string(), config.client_secret.clone());
-            secrets.insert("redirect_uri".to_string(), config.redirect_uri.clone());
-            secrets.insert("project_id".to_string(), config.project_id.clone());
-            secrets.insert("api_url".to_string(), config.api_url.clone());
-            if let Some(key) = config.service_account_key.as_deref() {
-                secrets.insert("service_account_key".to_string(), key.to_string());
-            }
-            if let Some(id) = config.stalwart_client_id.as_deref() {
-                secrets.insert("stalwart_client_id".to_string(), id.to_string());
-            }
-            if let Some(secret) = config.stalwart_client_secret.as_deref() {
-                secrets.insert("stalwart_client_secret".to_string(), secret.to_string());
-            }
-
-            match secrets_manager.put_secret(botcoresecrets::SecretPaths::DIRECTORY, secrets).await {
-                Ok(_) => log::info!("Directory credentials stored in Vault"),
-                Err(e) => log::warn!("Failed to store directory credentials in Vault: {}", e),
+            match secrets_manager
+                .get_secret_strict(botcoresecrets::SecretPaths::DIRECTORY)
+                .await
+            {
+                Ok(existing) => {
+                    let secrets = merge_directory_secret(existing, &config);
+                    match secrets_manager
+                        .put_secret(botcoresecrets::SecretPaths::DIRECTORY, secrets)
+                        .await
+                    {
+                        Ok(_) => log::info!("Directory credentials stored in Vault"),
+                        Err(e) => log::warn!("Failed to store directory credentials in Vault: {}", e),
+                    }
+                }
+                Err(e) => {
+                    // Do not replace a secret we could not read.  A transient
+                    // Vault failure must never erase the database credential.
+                    log::warn!(
+                        "Could not read existing Directory secret; preserving it and skipping OAuth write: {}",
+                        e
+                    );
+                }
             }
         }
     }
 
     Ok(config)
+}
+
+#[cfg(test)]
+mod directory_secret_tests {
+    use super::merge_directory_secret;
+    use crate::package_manager::setup::DirectoryConfig;
+    use std::collections::HashMap;
+
+    #[test]
+    fn oauth_bootstrap_preserves_installer_database_password() {
+        let mut existing = HashMap::new();
+        existing.insert("password".to_string(), "persisted-role-password".to_string());
+        existing.insert("host".to_string(), "localhost".to_string());
+        let config = DirectoryConfig {
+            base_url: "http://localhost:8300".to_string(),
+            issuer_url: "http://localhost:8300".to_string(),
+            issuer: "http://localhost:8300".to_string(),
+            client_id: "client@example".to_string(),
+            client_secret: "oauth-secret".to_string(),
+            redirect_uri: "/auth/callback".to_string(),
+            project_id: "project".to_string(),
+            api_url: "http://localhost:8300".to_string(),
+            service_account_key: None,
+            stalwart_client_id: None,
+            stalwart_client_secret: None,
+        };
+
+        let merged = merge_directory_secret(existing, &config);
+        assert_eq!(merged.get("password"), Some(&"persisted-role-password".to_string()));
+        assert_eq!(merged.get("host"), Some(&"localhost".to_string()));
+        assert_eq!(merged.get("client_id"), Some(&"client@example".to_string()));
+    }
 }
 
 use rand::Rng;

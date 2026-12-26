@@ -1,15 +1,14 @@
 #!/bin/bash
 set -e
 
-# Keep provisioning and the compatibility pair available on both paths.
+# Keep provisioning and the split role pair available on both paths.
 api=botgateway
 api_args=(--noconsole --local-services)
 ui=botrealtime
 role_bins=(botgateway botrealtime botoffice botagents botinference botvibe-control botvibe-host botmail botscheduler botintegrationworker)
 if [[ "${GB_SERVER_ROLE:-}" == all ]]; then
-  api=botserver
-  api_args=(--noconsole --role all)
-  ui=botui
+  echo "GB_SERVER_ROLE=all is no longer supported; start the split role binaries instead." >&2
+  exit 2
 fi
 
 if [ "${1:-}" = "--user" ]; then
@@ -31,10 +30,7 @@ if [ "${1:-}" = "--user" ]; then
   if [ -n "${GB_BOTSERVER_FEATURES:-}" ]; then
     features=(--features "$GB_BOTSERVER_FEATURES")
   fi
-  build_packages=(-p botserver -p botgateway -p botrealtime-role -p botoffice -p botagents -p botinference -p botvibe-control -p botvibe-host -p botmail -p botscheduler -p botintegrationworker -p botui)
-  if [[ "${GB_SERVER_ROLE:-}" == all ]]; then
-    build_packages=(-p botserver -p botui)
-  fi
+  build_packages=(-p botgateway -p botrealtime-role -p botoffice -p botagents -p botinference -p botvibe-control -p botvibe-host -p botmail -p botscheduler -p botintegrationworker -p botui)
   CARGO_BUILD_JOBS="${GB_BUILD_JOBS:-10}" cargo build --locked "${build_packages[@]}" "${features[@]}"
   export PORT="${PORT:-3080}"
   export GB_ROOTLESS_WEB=1
@@ -66,14 +62,14 @@ if [ "${1:-}" = "--user" ]; then
     (
       cd "$BOTSERVER_STACK_PATH"
       GB_WIZARD_WITH_BOTMODELS="${GB_WIZARD_WITH_BOTMODELS:-0}" \
-        "$build_dir/botserver" --provision-stack
+        "$build_dir/botgateway" --provision-stack
     )
     touch "$BOTSERVER_STACK_PATH/.provisioned"
   fi
   if [[ "${2:-}" == "--uat" ]]; then
     cargo run --manifest-path scripts/botcheck/Cargo.toml --locked --bin uat-drive-directory -- --verify-logins
   fi
-  (cd "$BOTSERVER_STACK_PATH" && exec "$build_dir/$api" "${api_args[@]}") > "$prefix/botserver.log" 2>&1 &
+  (cd "$BOTSERVER_STACK_PATH" && exec "$build_dir/$api" "${api_args[@]}") > "$prefix/botgateway.log" 2>&1 &
   server_pid=$!
   "$build_dir/$ui" > "$prefix/botui.log" 2>&1 &
   ui_pid=$!
@@ -83,16 +79,14 @@ if [ "${1:-}" = "--user" ]; then
   echo "Starting $api ($server_pid) and $ui ($ui_pid). Logs are in $prefix."
   status=0
   wait -n "$server_pid" "$ui_pid" || status=$?
-  echo "A web service exited. See $prefix/botserver.log and $prefix/botui.log." >&2
+  echo "A web service exited. See $prefix/botgateway.log and $prefix/botui.log." >&2
   exit "$((status == 0 ? 1 : status))"
 fi
 
 echo "=== Fast Restart: $api + $ui + botmodels ==="
 
-killall -9 botserver botui "${role_bins[@]}" uvicorn 2>/dev/null || true
-pkill -x botserver || true
+killall -9 botui "${role_bins[@]}" uvicorn 2>/dev/null || true
 pkill -x botui || true
-pkill -f "target/debug/botserver" || true
 pkill -f "botmodels" || true
 pkill -f "uvicorn.*src.main" || true
 sleep 1
@@ -104,9 +98,6 @@ if [ -n "${GB_BOTSERVER_FEATURES:-}" ]; then
   FEATURES_ARG="--features ${GB_BOTSERVER_FEATURES}"
 fi
 build_packages=(-p botgateway -p botrealtime-role -p botoffice -p botagents -p botinference -p botvibe-control -p botvibe-host -p botmail -p botscheduler -p botintegrationworker -p botui)
-if [[ "${GB_SERVER_ROLE:-}" == all ]]; then
-  build_packages=(-p botserver -p botui)
-fi
 CARGO_BUILD_JOBS="${GB_BUILD_JOBS:-10}" cargo build "${build_packages[@]}" ${FEATURES_ARG}
 
 # Load operator-provided secrets before choosing the BotModels key, so a value
@@ -137,7 +128,7 @@ echo "  botmodels API key ready (length ${#BOTMODELS_API_KEY})"
 cd botmodels
 UVICORN=$(which uvicorn 2>/dev/null || echo "$HOME/.local/bin/uvicorn")
 # BotModels authenticates HTTP with API_KEY and voice sockets with ?api_key=.
-# One shared key goes to both BotModels and botserver; bind to loopback only so
+# One shared key goes to both BotModels and the gateway; bind to loopback only so
 # there is no guessable default and no external exposure (#2764).
 API_KEY="$BOTMODELS_API_KEY" nohup $UVICORN src.main:app --host 127.0.0.1 --port 8085 > ../botmodels.log 2>&1 &
 echo "  botmodels PID: $!"
@@ -161,7 +152,7 @@ fi
 OTTERIO_ENDPOINT="${OTTERIO_ENDPOINT:-http://127.0.0.1:9100}"
 OTTERIO_BUCKET="${OTTERIO_BUCKET:-default.gbai}"
 OTTERIO_SERVER="${OTTERIO_SERVER:-http://127.0.0.1:9100}"
-BOTMODELS_HOST="http://localhost:8085" RUST_LOG=info nohup "./target/debug/$api" "${api_args[@]}" > botserver.log 2>&1 &
+BOTMODELS_HOST="http://localhost:8085" RUST_LOG=info nohup "./target/debug/$api" "${api_args[@]}" > botgateway.log 2>&1 &
 server_pid=$!
 echo "  $api PID: $server_pid"
 
