@@ -334,3 +334,51 @@ fn compare_is_deterministic_and_never_updates_the_golden_baseline() {
     assert_eq!(approved, saved);
     assert_eq!(first.verdict, ComparisonVerdict::Passed);
 }
+
+#[test]
+fn approved_inert_reference_files_match_recorded_sha256_and_native_stays_unverified() {
+    let metadata = include_str!("../tests/fixtures/4715/approved_inert_references.txt");
+    let mut verified_files = 0usize;
+    for line in metadata.lines() {
+        let line = line.trim();
+        let after_path = match line.split_once("path=") {
+            Some((_, after_path)) => after_path,
+            None => continue,
+        };
+        let path = match after_path.split_whitespace().next() {
+            Some(path) if !path.is_empty() => path,
+            _ => continue,
+        };
+        let expected_hash = match line.split_once("sha256=") {
+            Some((_, hash)) => hash.trim(),
+            None => "",
+        };
+        assert_eq!(expected_hash.len(), 64, "{path}");
+        assert!(
+            expected_hash.bytes().all(|byte| byte.is_ascii_hexdigit()),
+            "{path}"
+        );
+        assert!(path.starts_with("botsampledocs/cases/renders/"), "{path}");
+        let full_path = format!("{}/../../../{path}", env!("CARGO_MANIFEST_DIR"));
+        let bytes_result = std::fs::read(&full_path);
+        assert!(
+            bytes_result.is_ok(),
+            "cannot read approved inert reference {path}: {:?}",
+            bytes_result.as_ref().err()
+        );
+        if let Ok(bytes) = bytes_result {
+            assert_eq!(
+                crate::sha256::hex(&crate::sha256::sha256(&bytes)),
+                expected_hash,
+                "{path}"
+            );
+            verified_files += 1;
+        }
+    }
+    assert_eq!(verified_files, 6);
+    assert!(metadata.contains("NOT Microsoft Office native renders"));
+    assert!(metadata.contains("NOT browser captures"));
+    assert!(metadata.contains("app=project status=none-approved-render-baseline"));
+    assert!(metadata.contains("native_browser=unverified-no-approved-capture"));
+    assert!(!metadata.contains("native_browser=verified"));
+}
