@@ -22,8 +22,13 @@ hidden. Add it from the desktop context menu (widgets) or the launcher tile's
 
 ## Deep links
 
-`app://clock` (optionally `?timezone=UTC`) opens Clock. The old
-old clock widget deep link resolves to Clock through the launcher alias map.
+`app://clock` opens Clock. When the Clock page receives a
+`?timezone=UTC` query, it selects UTC; other valid IANA names and aliases are
+also supported. UTC is always offered, even when the browser's timezone
+enumeration omits it. An invalid query falls back to the local zone (or UTC if
+the local zone is unavailable). Switching the displayed timezone is still
+client-local; this does not establish persisted preferences or server sync.
+The old clock widget deep link resolves to Clock through the launcher alias map.
 
 ## Related
 
