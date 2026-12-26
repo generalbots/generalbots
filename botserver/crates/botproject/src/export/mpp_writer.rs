@@ -13,20 +13,58 @@ use chrono::{NaiveDate, NaiveDateTime};
 use uuid::Uuid;
 
 use alterion_mpp_parser::{
-    Accrual, Baseline as MppBaseline, Booking, Calendar, CalendarDay, LinkKind, Plan,
-    Predecessor, Properties, Resource as MppResource, Shift, Task as MppTask, BASELINE_COUNT,
+    Accrual, Baseline as MppBaseline, Booking, Constraint, LinkKind, Plan, Predecessor,
+    Properties, Resource as MppResource, Task as MppTask, BASELINE_COUNT,
 };
 
 use crate::types::*;
 
+#[path = "mpp_writer_calendar.rs"]
+mod calendar;
+#[path = "mpp_writer_custom.rs"]
+mod custom;
+
+use calendar::{build_calendar_set, resource_calendar_uid};
+use custom::preserved_custom_fields;
+
 fn day_start(date: NaiveDate) -> NaiveDateTime {
     date.and_hms_opt(8, 0, 0)
-        .unwrap_or_else(|| date.and_hms_opt(0, 0, 0).expect("midnight is valid"))
+        .or_else(|| date.and_hms_opt(0, 0, 0))
+        .unwrap_or_default()
 }
 
 fn day_finish(date: NaiveDate) -> NaiveDateTime {
     date.and_hms_opt(17, 0, 0)
-        .unwrap_or_else(|| date.and_hms_opt(0, 0, 0).expect("midnight is valid"))
+        .or_else(|| date.and_hms_opt(0, 0, 0))
+        .unwrap_or_default()
+}
+
+fn task_constraint(kind: TaskConstraintType) -> Constraint {
+    match kind {
+        TaskConstraintType::AsSoonAsPossible => Constraint::AsSoonAsPossible,
+        TaskConstraintType::AsLateAsPossible => Constraint::AsLateAsPossible,
+        TaskConstraintType::StartNoEarlierThan => Constraint::StartNoEarlierThan,
+        TaskConstraintType::StartNoLaterThan => Constraint::StartNoLaterThan,
+        TaskConstraintType::FinishNoEarlierThan => Constraint::FinishNoEarlierThan,
+        TaskConstraintType::FinishNoLaterThan => Constraint::FinishNoLaterThan,
+        TaskConstraintType::MustStartOn => Constraint::MustStartOn,
+        TaskConstraintType::MustFinishOn => Constraint::MustFinishOn,
+    }
+}
+
+fn actual_work_minutes(task: &ProjectTask) -> Option<i64> {
+    if let Some(hours) = task.actual_hours {
+        return Some((hours as f64 * 60.0).round() as i64);
+    }
+    if task.actual_work.is_empty() {
+        return None;
+    }
+    let hours: f32 = task
+        .actual_work
+        .iter()
+        .map(|entry| entry.hours.max(0.0))
+        .sum();
+    Some((hours as f64 * 60.0).round() as i64)
 }
 
 fn allocate_uid(raw: Option<i64>, fallback: usize, used: &mut HashSet<u32>) -> u32 {
@@ -47,44 +85,6 @@ fn link_kind(kind: DependencyType) -> LinkKind {
         DependencyType::FinishToFinish => LinkKind::FinishToFinish,
         DependencyType::StartToFinish => LinkKind::StartToFinish,
     }
-}
-
-fn calendar_days(settings: &ProjectSettings) -> [CalendarDay; 7] {
-    let working = if settings.working_days.is_empty() {
-        vec![
-            crate::types::Weekday::Monday,
-            crate::types::Weekday::Tuesday,
-            crate::types::Weekday::Wednesday,
-            crate::types::Weekday::Thursday,
-            crate::types::Weekday::Friday,
-        ]
-    } else {
-        settings.working_days.clone()
-    };
-    let shifts = vec![
-        Shift {
-            start_minutes: 8 * 60,
-            end_minutes: 12 * 60,
-        },
-        Shift {
-            start_minutes: 13 * 60,
-            end_minutes: 17 * 60,
-        },
-    ];
-    let mut days = std::array::from_fn(|_| CalendarDay::NonWorking);
-    for weekday in working {
-        let index = match weekday {
-            crate::types::Weekday::Sunday => 0,
-            crate::types::Weekday::Monday => 1,
-            crate::types::Weekday::Tuesday => 2,
-            crate::types::Weekday::Wednesday => 3,
-            crate::types::Weekday::Thursday => 4,
-            crate::types::Weekday::Friday => 5,
-            crate::types::Weekday::Saturday => 6,
-        };
-        days[index] = CalendarDay::Working(shifts.clone());
-    }
-    days
 }
 
 fn baseline_snapshots(
@@ -134,6 +134,7 @@ pub fn candidate_copy(
         8.0
     };
     let day_minutes = (hours_per_day * 60.0).round() as i64;
+    let preserved_custom = preserved_custom_fields(project);
 
     let mut used_task_uids = HashSet::new();
     let mut task_uid_by_id: BTreeMap<Uuid, u32> = BTreeMap::new();
@@ -151,6 +152,7 @@ pub fn candidate_copy(
         );
         resource_uid_by_id.insert(resource.id, uid);
     }
+    let calendars = build_calendar_set(project, resources, &resource_uid_by_id)?;
 
     let task_baselines = baseline_snapshots(project);
     let assignment_work: BTreeMap<Uuid, (f32, f32)> = assignments
@@ -204,7 +206,6 @@ pub fn candidate_copy(
                 })
             })
             .collect::<Vec<_>>();
-        let actual_work_minutes = task.actual_hours.map(|hours| (hours as f64 * 60.0).round() as i64);
         let (assign_hours, assign_cost) = assignment_work
             .get(&task.id)
             .copied()
@@ -219,6 +220,17 @@ pub fn candidate_copy(
             .get(&task.id)
             .cloned()
             .unwrap_or_else(|| std::array::from_fn(|_| None));
+        let custom = task
+            .meta
+            .source
+            .source_uid
+            .and_then(|source_uid| preserved_custom.tasks.get(&source_uid))
+            .cloned()
+            .unwrap_or_default();
+        let is_manual = task.is_manual.unwrap_or(matches!(
+            task.meta.task_mode,
+            Some(TaskMode::Manual)
+        ));
         mpp_tasks.push(MppTask {
             uid,
             id: Some(uid),
@@ -231,10 +243,13 @@ pub fn candidate_copy(
             finish: Some(finish),
             duration_minutes: Some(duration_minutes),
             percent_complete: Some(task.percent_complete),
+            constraint: task.meta.constraint_type.map(task_constraint),
+            constraint_date: task.meta.constraint_date.map(day_start),
+            deadline: task.meta.deadline.map(day_finish),
             predecessors,
-            is_manual: task.is_manual.unwrap_or(false),
+            is_manual,
             work_minutes,
-            actual_work_minutes,
+            actual_work_minutes: actual_work_minutes(task),
             cost: task.cost.or(if assign_cost > 0.0 {
                 Some(f64::from(assign_cost))
             } else {
@@ -244,6 +259,7 @@ pub fn candidate_copy(
             actual_start: task.actual_start.map(day_start),
             actual_finish: task.actual_finish.map(day_finish),
             baselines,
+            custom,
             ..Default::default()
         });
     }
@@ -257,6 +273,13 @@ pub fn candidate_copy(
             } else {
                 1.0
             };
+            let custom = resource
+                .meta
+                .source
+                .source_uid
+                .and_then(|source_uid| preserved_custom.resources.get(&source_uid))
+                .cloned()
+                .unwrap_or_default();
             MppResource {
                 uid,
                 name: Some(resource.name.clone()),
@@ -264,8 +287,9 @@ pub fn candidate_copy(
                 max_units: Some(max_units),
                 overtime_rate: resource.overtime_rate,
                 cost_per_use: resource.cost_per_use,
-                calendar_uid: Some(1),
+                calendar_uid: Some(resource_calendar_uid(&calendars, resource)),
                 accrue_at: Some(Accrual::Prorated),
+                custom,
                 ..Default::default()
             }
         })
@@ -309,6 +333,7 @@ pub fn candidate_copy(
         .project_finish_datetime
         .or_else(|| project.end_date.map(day_finish))
         .or_else(|| mpp_tasks.iter().filter_map(|task| task.finish).max());
+    let (calendar_name, plan_calendars) = (calendars.project_name, calendars.calendars);
     let plan = Plan {
         properties: Properties {
             title: Some(project.name.clone()),
@@ -318,20 +343,12 @@ pub fn candidate_copy(
             finish: project_finish,
             minutes_per_day: Some(day_minutes),
             minutes_per_week: Some(day_minutes.saturating_mul(5)),
-            calendar_name: Some("Standard".to_string()),
+            calendar_name: Some(calendar_name),
         },
         tasks: mpp_tasks,
         resources: mpp_resources,
         bookings,
-        calendars: vec![Calendar {
-            uid: 1,
-            name: Some("Standard".to_string()),
-            base_uid: None,
-            resource_uid: None,
-            days: calendar_days(&project.settings),
-            exceptions: Vec::new(),
-            work_weeks: Vec::new(),
-        }],
+        calendars: plan_calendars,
         written_by: "Microsoft.Project 16.0".to_string(),
         warnings: Vec::new(),
     };

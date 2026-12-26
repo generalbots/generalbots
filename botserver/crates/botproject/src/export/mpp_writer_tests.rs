@@ -217,6 +217,155 @@ fn candidate_output_passes_save_copy_seam_but_native_write_stays_unadvertised() 
 }
 
 #[test]
+fn candidate_maps_calendars_constraints_actuals_and_preserved_custom_fields() {
+    use alterion_mpp_parser::{CalendarDay, Constraint, CustomField, CustomKind, CustomValue};
+
+    let (mut project, mut tasks, mut resources, assignments) = sample();
+    project.settings.working_windows = vec![WorkingWindow {
+        weekday: Weekday::Monday,
+        start_minute: 7 * 60 + 30,
+        end_minute: 11 * 60 + 30,
+    }];
+    project.settings.calendar_exceptions = vec![CalendarException {
+        date: date(2026, 10, 6),
+        working: false,
+        windows: Vec::new(),
+        name: Some("Shutdown".to_string()),
+    }];
+    project.settings.calendars = vec![CalendarDefinition {
+        uid: Some(2),
+        name: Some("Site".to_string()),
+        working_days: vec![Weekday::Monday, Weekday::Tuesday],
+        working_windows: vec![WorkingWindow {
+            weekday: Weekday::Monday,
+            start_minute: 9 * 60,
+            end_minute: 10 * 60,
+        }],
+        exceptions: Vec::new(),
+        source: SourceIdentity::default(),
+    }];
+    resources[0].meta.calendar_uid = Some(2);
+    let build = &mut tasks[1];
+    build.meta.constraint_type = Some(TaskConstraintType::StartNoEarlierThan);
+    build.meta.constraint_date = Some(date(2026, 10, 6));
+    build.meta.deadline = Some(date(2026, 10, 9));
+    build.is_manual = Some(true);
+    build.actual_hours = Some(3.0);
+    project.settings.preserved_source_xml = vec![
+        PreservedXmlElement {
+            element: "ExtendedAttribute".to_string(),
+            xml: "<ExtendedAttribute><FieldID>188743731</FieldID><Value>Fabricated &amp; fine</Value></ExtendedAttribute>".to_string(),
+            parent_kind: "task".to_string(),
+            parent_uid: Some(2),
+        },
+        PreservedXmlElement {
+            element: "ExtendedAttribute".to_string(),
+            xml: "<ExtendedAttribute><FieldID>188743767</FieldID><Value>42.5</Value></ExtendedAttribute>".to_string(),
+            parent_kind: "task".to_string(),
+            parent_uid: Some(2),
+        },
+        PreservedXmlElement {
+            element: "ExtendedAttribute".to_string(),
+            xml: "<ExtendedAttribute><FieldID>205520904</FieldID><Value>Heavy</Value></ExtendedAttribute>".to_string(),
+            parent_kind: "resource".to_string(),
+            parent_uid: Some(5),
+        },
+    ];
+
+    let bytes = candidate_copy(&project, &tasks, &resources, &assignments)
+        .expect("candidate with calendars, constraints and custom fields");
+    let reopened = alterion_mpp_parser::read_bytes(&bytes).expect("candidate reopens");
+    let build = reopened
+        .tasks
+        .iter()
+        .find(|task| task.uid == 2)
+        .expect("Build row");
+    assert_eq!(build.constraint, Some(Constraint::StartNoEarlierThan));
+    assert_eq!(
+        build.constraint_date,
+        Some(date(2026, 10, 6).and_hms_opt(8, 0, 0).expect("start time"))
+    );
+    assert_eq!(
+        build.deadline,
+        Some(date(2026, 10, 9).and_hms_opt(17, 0, 0).expect("finish time"))
+    );
+    assert!(build.is_manual);
+    assert_eq!(build.actual_work_minutes, Some(180));
+    assert!(build.custom.contains(&(
+        CustomField {
+            kind: CustomKind::Text,
+            number: 1
+        },
+        CustomValue::Text("Fabricated & fine".to_string())
+    )));
+    assert!(build.custom.contains(&(
+        CustomField {
+            kind: CustomKind::Number,
+            number: 1
+        },
+        CustomValue::Number(42.5)
+    )));
+
+    let project_calendar = reopened
+        .calendars
+        .iter()
+        .find(|calendar| calendar.uid == 1)
+        .expect("project calendar");
+    assert!(matches!(project_calendar.days[1], CalendarDay::Working(_)));
+    if let CalendarDay::Working(shifts) = &project_calendar.days[1] {
+        assert_eq!(shifts.len(), 1);
+        assert_eq!(shifts[0].start_minutes, 7 * 60 + 30);
+        assert_eq!(shifts[0].end_minutes, 11 * 60 + 30);
+    }
+    let exception = project_calendar
+        .exceptions
+        .iter()
+        .find(|exception| exception.from == date(2026, 10, 6))
+        .expect("shutdown exception");
+    assert_eq!(exception.to, date(2026, 10, 6));
+    assert_eq!(exception.name.as_deref(), Some("Shutdown"));
+    assert!(exception.shifts.is_empty());
+
+    let site_calendar = reopened
+        .calendars
+        .iter()
+        .find(|calendar| calendar.uid == 2)
+        .expect("site calendar");
+    assert_eq!(site_calendar.name.as_deref(), Some("Site"));
+    let resource_calendar_uid = reopened.resources[0]
+        .calendar_uid
+        .expect("resource calendar link");
+    let resource_calendar = reopened
+        .calendars
+        .iter()
+        .find(|calendar| calendar.uid == resource_calendar_uid)
+        .expect("resource calendar row");
+    assert_eq!(resource_calendar.base_uid, Some(2));
+    assert_eq!(resource_calendar.resource_uid, Some(5));
+    let resource_custom = &reopened.resources[0].custom;
+    assert!(resource_custom.contains(&(
+        CustomField {
+            kind: CustomKind::Text,
+            number: 1
+        },
+        CustomValue::Text("Heavy".to_string())
+    )));
+}
+
+#[test]
+fn candidate_refuses_invalid_working_windows_instead_of_dropping_them() {
+    let (mut project, tasks, resources, assignments) = sample();
+    project.settings.working_windows = vec![WorkingWindow {
+        weekday: Weekday::Monday,
+        start_minute: 10 * 60,
+        end_minute: 9 * 60,
+    }];
+    let error = candidate_copy(&project, &tasks, &resources, &assignments)
+        .expect_err("an unrepresentable working window must fail the candidate");
+    assert!(error.contains("not within one day"), "{error}");
+}
+
+#[test]
 fn write_candidate_artifact_for_projectlibre_uat() {
     let (project, tasks, resources, assignments) = sample();
     let bytes = candidate_copy(&project, &tasks, &resources, &assignments)

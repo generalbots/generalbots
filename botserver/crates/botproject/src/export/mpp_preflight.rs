@@ -52,41 +52,6 @@ pub fn mpp_save_preflight(
         project.baselines.len(),
         Vec::new(),
     );
-    let mut exception_dates: BTreeSet<chrono::NaiveDate> =
-        project.settings.holidays.iter().copied().collect();
-    for exception in &project.settings.calendar_exceptions {
-        exception_dates.insert(exception.date);
-    }
-    for calendar in &project.settings.calendars {
-        for exception in &calendar.exceptions {
-            exception_dates.insert(exception.date);
-        }
-    }
-    push_field(
-        &mut fields,
-        "calendar_exceptions",
-        "project",
-        exception_dates.len(),
-        Vec::new(),
-    );
-    if !project.settings.working_windows.is_empty() {
-        push_field(
-            &mut fields,
-            "working_windows",
-            "project",
-            project.settings.working_windows.len(),
-            Vec::new(),
-        );
-    }
-    if !project.settings.calendars.is_empty() {
-        push_field(
-            &mut fields,
-            "calendars",
-            "project",
-            project.settings.calendars.len(),
-            Vec::new(),
-        );
-    }
 
     let collect = |predicate: &dyn Fn(&ProjectTask) -> bool| -> Vec<Uuid> {
         tasks
@@ -95,16 +60,6 @@ pub fn mpp_save_preflight(
             .map(|task| task.id)
             .collect()
     };
-    let actual_ids = collect(&|task| {
-        task.actual_start.is_some() || task.actual_finish.is_some()
-    });
-    push_field(
-        &mut fields,
-        "actual_dates",
-        "task",
-        actual_ids.len(),
-        actual_ids,
-    );
     let remaining_ids = collect(&|task| {
         task.remaining_duration_days.is_some()
             || task.remaining_work_hours.is_some()
@@ -126,46 +81,56 @@ pub fn mpp_save_preflight(
         actual_work_ids.len(),
         actual_work_ids,
     );
-    let cost_ids = collect(&|task| task.fixed_cost.is_some());
-    push_field(&mut fields, "fixed_cost", "task", cost_ids.len(), cost_ids);
-    let manual_ids = collect(&|task| {
-        task.is_manual.is_some()
-            || task.meta.task_mode.is_some()
-            || task.meta.constraint_type.is_some()
-            || task.meta.constraint_date.is_some()
-            || task.meta.deadline.is_some()
-    });
+    let elapsed_ids = collect(&|task| task.meta.elapsed_duration);
     push_field(
         &mut fields,
-        "task_mode",
+        "elapsed_duration",
         "task",
-        manual_ids.len(),
-        manual_ids,
+        elapsed_ids.len(),
+        elapsed_ids,
     );
-    let constraint_ids = collect(&|task| {
-        matches!(
-            task.meta.constraint_type,
-            Some(value) if value != TaskConstraintType::AsSoonAsPossible
-        ) || task.meta.constraint_date.is_some()
-            || task.meta.deadline.is_some()
+    let task_calendar_ids = collect(&|task| {
+        task.meta
+            .calendar_uid
+            .map(|uid| uid > 0)
+            .unwrap_or(false)
     });
     push_field(
         &mut fields,
-        "task_constraints",
+        "task_calendars",
         "task",
-        constraint_ids.len(),
-        constraint_ids,
+        task_calendar_ids.len(),
+        task_calendar_ids,
     );
 
-    let resource_calendars = resources
+    let known_calendar_uids: BTreeSet<i32> = project
+        .settings
+        .source_calendar_uid
+        .into_iter()
+        .chain(
+            project
+                .settings
+                .calendars
+                .iter()
+                .filter_map(|calendar| calendar.uid),
+        )
+        .collect();
+    let orphan_resource_calendars = resources
         .iter()
-        .filter(|resource| resource.calendar_id.is_some())
+        .filter(|resource| {
+            resource.calendar_id.is_some()
+                || resource
+                    .meta
+                    .calendar_uid
+                    .map(|uid| uid > 0 && !known_calendar_uids.contains(&uid))
+                    .unwrap_or(false)
+        })
         .count();
     push_field(
         &mut fields,
         "resource_calendars",
         "resource",
-        resource_calendars,
+        orphan_resource_calendars,
         Vec::new(),
     );
 

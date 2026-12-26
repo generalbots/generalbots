@@ -102,6 +102,37 @@ pub fn read_bytes(bytes: &[u8]) -> Result<Plan, MppError> {
     read_from(std::io::Cursor::new(bytes.to_vec()))
 }
 
+fn custom_field_for_index(index: u16, task_table: bool) -> Option<CustomField> {
+    for kind in CustomKind::ALL {
+        for number in 1..=kind.count() {
+            let field = CustomField { kind, number };
+            let slot = if task_table {
+                crate::layout::custom::task(field)
+            } else {
+                crate::layout::custom::resource(field)
+            };
+            if slot == Some(index) {
+                return Some(field);
+            }
+        }
+    }
+    None
+}
+
+/// Resolve a Microsoft Project task custom-field id (`PjField`, for example
+/// `188743731` for Text1) to its model field. Used to carry preserved MSPDI
+/// `ExtendedAttribute` values into a native candidate.
+pub fn task_custom_field_from_field_id(field_id: u32) -> Option<CustomField> {
+    let index = u16::try_from(field_id.checked_sub(0x0B40_0000)?).ok()?;
+    custom_field_for_index(index, true)
+}
+
+/// Resolve a Microsoft Project resource custom-field id to its model field.
+pub fn resource_custom_field_from_field_id(field_id: u32) -> Option<CustomField> {
+    let index = u16::try_from(field_id.checked_sub(0x0C40_0000)?).ok()?;
+    custom_field_for_index(index, false)
+}
+
 /// Write a plan to a path as an MPP14 file.
 ///
 /// The file has the storages, streams, record widths, field offsets and field

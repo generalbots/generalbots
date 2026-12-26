@@ -76,8 +76,28 @@ fn sample_plan() -> MppPlanSnapshot {
         }],
         custom_fields,
     };
+    let predecessor = MppTaskSnapshot {
+        unique_id: 41,
+        name: "Prepared erection".to_string(),
+        duration_minutes: 480,
+        start_offset_minutes: 480,
+        finish_offset_minutes: 960,
+        outline_level: 1,
+        parent_unique_id: None,
+        shifts: vec![MppShiftSnapshot {
+            start_offset_minutes: 480,
+            finish_offset_minutes: 960,
+        }],
+        links: Vec::new(),
+        assignments: Vec::new(),
+        actual_start_offset_minutes: None,
+        actual_finish_offset_minutes: None,
+        actual_work_minutes: 0,
+        baselines: Vec::new(),
+        custom_fields: BTreeMap::new(),
+    };
     MppPlanSnapshot {
-        tasks: vec![task],
+        tasks: vec![task, predecessor],
         schedule: MppScheduleSnapshot {
             options: MppCalculationOptions {
                 calculation_mode: "automatic".to_string(),
@@ -202,6 +222,39 @@ fn round_trip_verification_accepts_complete_fixture_and_rejects_failures() {
     let mut xml = b"<?xml version=\"1.0\"?><Project/>".to_vec();
     xml.resize(512, b' ');
     assert!(verify_mpp_round_trip(&record, &xml).is_err());
+}
+
+#[test]
+fn round_trip_verification_rejects_inconsistent_or_duplicate_plans() {
+    let native = cfb_fixture("Project");
+    let record = verified_record(&native);
+    assert!(validate_mpp_plan_snapshot(&record.expected).is_empty());
+
+    let mut duplicate = record.clone();
+    if let Some(task) = duplicate.expected.tasks.first().cloned() {
+        duplicate.expected.tasks.push(task);
+    }
+    let failures = verify_mpp_round_trip(&duplicate, &native)
+        .expect_err("duplicate unique ids rejected");
+    assert!(failures
+        .iter()
+        .any(|failure| failure.contains("duplicate task unique id")));
+
+    let mut wrong_finish = record.clone();
+    wrong_finish.actual.schedule.project_finish_offset_minutes = 960;
+    let failures = verify_mpp_round_trip(&wrong_finish, &native)
+        .expect_err("recalculated finish mismatch rejected");
+    assert!(failures
+        .iter()
+        .any(|failure| failure.contains("does not match latest task finish")));
+
+    let mut missing_driver = record.clone();
+    missing_driver.expected.schedule.driving_path_unique_ids = vec![41, 999];
+    let failures = verify_mpp_round_trip(&missing_driver, &native)
+        .expect_err("driving path must reference real tasks");
+    assert!(failures
+        .iter()
+        .any(|failure| failure.contains("driving path references missing task")));
 }
 
 #[test]
