@@ -83,15 +83,34 @@ window.GBClockApp = window.GBClockApp || {};
   }
 
 
+  function validTimezone(zone) {
+    if (!zone || zone.length > 128 ||
+        !/^[A-Za-z_]+(?:\/[A-Za-z0-9._+-]+)*$/.test(zone)) return false;
+    try {
+      new Intl.DateTimeFormat("en", { timeZone: zone });
+      return true;
+    } catch (error) {
+      return false;
+    }
+  }
+
   function fillTimezones(select) {
     if (!select) return;
     var zones = FALLBACK_ZONES;
     try {
       if (Intl.supportedValuesOf) zones = Intl.supportedValuesOf("timeZone");
     } catch (e) {   }
+    // #4735 — the canonical enumeration can omit UTC and valid IANA aliases.
+    // Keep UTC selectable regardless of the reader's local zone.
+    zones = ["UTC"].concat(zones.filter(function (zone) { return zone !== "UTC"; }));
     var guess = "";
     try { guess = Intl.DateTimeFormat().resolvedOptions().timeZone || ""; } catch (e) { window.gbLogError ? gbLogError(e, "fillTimezones") : console.error("fillTimezones", e); }
-    if (guess && zones.indexOf(guess) === -1) zones = [guess].concat(zones);
+    var requested = "";
+    try { requested = new URLSearchParams(window.location.search).get("timezone") || ""; }
+    catch (error) { void error; }
+    var chosen = validTimezone(requested) ? requested : validTimezone(guess) ? guess : "UTC";
+    if (zones.indexOf(chosen) === -1) zones.push(chosen);
+    if (validTimezone(guess) && zones.indexOf(guess) === -1) zones.push(guess);
     select.innerHTML = "";
     zones.forEach(function (zone) {
       var opt = document.createElement("option");
@@ -100,7 +119,7 @@ window.GBClockApp = window.GBClockApp || {};
       opt.textContent = label + " (" + zone + ")";
       select.appendChild(opt);
     });
-    if (guess) select.value = guess;
+    select.value = chosen;
   }
 
   function zoneOffsetMinutes(zone, at) {
