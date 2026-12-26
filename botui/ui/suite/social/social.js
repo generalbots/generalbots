@@ -110,6 +110,17 @@ if (window.GBAppLifecycle) GBAppLifecycle.begin("social");
         window.togglePollCreator = togglePollCreator;
         window.addPollOption = addPollOption;
 
+        function checkedReadJson(response) {
+            if (!response.ok) throw new Error("HTTP " + response.status);
+            return response.json();
+        }
+
+        function renderReadError(content, fallback) {
+            var message = window.gbT ? window.gbT("gb-state-error-title", fallback) : fallback;
+            content.innerHTML = '<div class="empty-feed" role="status"><p data-i18n="gb-state-error-title">' +
+                escapeHtml(message || fallback) + '</p></div>';
+        }
+
         window.showFeed = function(shouldApply, trigger) {
             var content = contentFor(trigger);
             if (!content) return;
@@ -119,9 +130,10 @@ if (window.GBAppLifecycle) GBAppLifecycle.begin("social");
                     (!guarded || shouldApply());
             };
             if (!guarded) content.innerHTML = '<div style="text-align:center;padding:40px;color:var(--text-secondary)">Loading feed...</div>';
-            fetch('/api/social/feed').then(function(r){return r.json()}).then(function(d){
+            fetch('/api/social/feed').then(checkedReadJson).then(function(d){
                 if (!isCurrent()) return;
-                if (!d || !d.posts || !d.posts.length) {
+                if (!d || !Array.isArray(d.posts)) throw new Error("Invalid feed response");
+                if (!d.posts.length) {
                     content.innerHTML = '<div class="empty-feed"><p>No posts yet. Be the first to share something!</p></div>';
                     return;
                 }
@@ -130,16 +142,17 @@ if (window.GBAppLifecycle) GBAppLifecycle.begin("social");
                     return '<div class="social-post"><div class="post-header"><strong>' + escapeHtml(authorName) + '</strong></div><div class="post-body">' + escapeHtml(p.content || '') + '</div></div>';
                 }).join('');
             }).catch(function(){
-                if (isCurrent()) content.innerHTML = '<div class="empty-feed"><p>Could not load feed.</p></div>';
+                if (isCurrent()) renderReadError(content, "Could not load feed.");
             });
         };
 
         window.showCommunities = function(trigger) {
             var content = contentFor(trigger);
             content.innerHTML = '<div style="text-align:center;padding:40px;color:var(--text-secondary)">Loading communities...</div>';
-            fetch('/api/social/communities').then(function(r){return r.json()}).then(function(d){
+            fetch('/api/social/communities').then(checkedReadJson).then(function(d){
                 if (!content.isConnected || content.querySelector("[data-analytics-view]")) return;
-                if (!d || !d.length) {
+                if (!Array.isArray(d)) throw new Error("Invalid communities response");
+                if (!d.length) {
                     content.innerHTML = '<div class="empty-feed"><p>No communities yet.</p></div>';
                     return;
                 }
@@ -148,16 +161,17 @@ if (window.GBAppLifecycle) GBAppLifecycle.begin("social");
                 }).join('');
             }).catch(function(){
                 if (!content.isConnected || content.querySelector("[data-analytics-view]")) return;
-                content.innerHTML = '<div class="empty-feed"><p>Could not load communities.</p></div>';
+                renderReadError(content, "Could not load communities.");
             });
         };
 
         window.showAnnouncements = function(trigger) {
             var content = contentFor(trigger);
             content.innerHTML = '<div style="text-align:center;padding:40px;color:var(--text-secondary)">Loading announcements...</div>';
-            fetch('/api/social/announcements').then(function(r){return r.json()}).then(function(posts){
+            fetch('/api/social/announcements').then(checkedReadJson).then(function(posts){
                 if (!content.isConnected || content.querySelector("[data-analytics-view]")) return;
-                if (!posts || !posts.length) {
+                if (!Array.isArray(posts)) throw new Error("Invalid announcements response");
+                if (!posts.length) {
                     content.innerHTML = '<div class="empty-feed"><p>No announcements yet.</p></div>';
                     return;
                 }
@@ -167,7 +181,7 @@ if (window.GBAppLifecycle) GBAppLifecycle.begin("social");
                 }).join('');
             }).catch(function(){
                 if (!content.isConnected || content.querySelector("[data-analytics-view]")) return;
-                content.innerHTML = '<div class="empty-feed"><p>Could not load announcements.</p></div>';
+                renderReadError(content, "Could not load announcements.");
             });
         };
 

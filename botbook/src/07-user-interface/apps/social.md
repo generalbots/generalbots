@@ -8,6 +8,10 @@ Social is the internal community surface: a feed of posts, reactions and
 comments, a composer with visibility and scheduling, communities, a read-only
 announcement list, people suggestions and a small analytics view.
 
+The Feed, Communities and Announcements views distinguish a successful empty
+result from a failed or invalid response. If those lists cannot be loaded,
+Social displays a load error rather than suggesting that there are no records.
+
 ## What it does
 
 | Surface | Capability |
