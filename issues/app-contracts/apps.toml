@@ -232,6 +232,8 @@ qa_fixture_issue = 4162
 routes = ["/api/goals", "/api/goals/ai/suggest", "/api/goals/alignment"]
 
 [app.handoff]
+# Filtered queue presentation checked offline; sample-tenant fixture and
+# authenticated Handoff MVP UAT remain pending (#4745).
 qa_owner = "business"
 qa_decision = "decided"
 qa_fixture = "pending"
