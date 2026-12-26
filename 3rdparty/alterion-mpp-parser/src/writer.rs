@@ -1115,10 +1115,10 @@ mod tests {
             .unwrap()
             .and_hms_opt(8, 0, 0)
             .unwrap();
-        // Day 15283 at 08:00, the value the reader's own test decodes.
+        // Day 15284 at 08:00 (day 1 is 1984-01-01, day 0 is 1983-12-31).
         let bytes = timestamp(Some(at)).unwrap();
         assert_eq!(u16::from_le_bytes([bytes[0], bytes[1]]), 4800);
-        assert_eq!(u16::from_le_bytes([bytes[2], bytes[3]]), 15283);
+        assert_eq!(u16::from_le_bytes([bytes[2], bytes[3]]), 15284);
         assert_eq!(timestamp(None).unwrap(), [0xFF; 4]);
     }
 
