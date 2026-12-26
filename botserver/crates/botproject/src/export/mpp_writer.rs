@@ -9,7 +9,7 @@
 
 use std::collections::{BTreeMap, HashSet};
 
-use chrono::{NaiveDate, NaiveDateTime, Weekday};
+use chrono::{NaiveDate, NaiveDateTime};
 use uuid::Uuid;
 
 use alterion_mpp_parser::{
@@ -52,11 +52,11 @@ fn link_kind(kind: DependencyType) -> LinkKind {
 fn calendar_days(settings: &ProjectSettings) -> [CalendarDay; 7] {
     let working = if settings.working_days.is_empty() {
         vec![
-            Weekday::Mon,
-            Weekday::Tue,
-            Weekday::Wed,
-            Weekday::Thu,
-            Weekday::Fri,
+            crate::types::Weekday::Monday,
+            crate::types::Weekday::Tuesday,
+            crate::types::Weekday::Wednesday,
+            crate::types::Weekday::Thursday,
+            crate::types::Weekday::Friday,
         ]
     } else {
         settings.working_days.clone()
@@ -74,13 +74,13 @@ fn calendar_days(settings: &ProjectSettings) -> [CalendarDay; 7] {
     let mut days = std::array::from_fn(|_| CalendarDay::NonWorking);
     for weekday in working {
         let index = match weekday {
-            Weekday::Sun => 0,
-            Weekday::Mon => 1,
-            Weekday::Tue => 2,
-            Weekday::Wed => 3,
-            Weekday::Thu => 4,
-            Weekday::Fri => 5,
-            Weekday::Sat => 6,
+            crate::types::Weekday::Sunday => 0,
+            crate::types::Weekday::Monday => 1,
+            crate::types::Weekday::Tuesday => 2,
+            crate::types::Weekday::Wednesday => 3,
+            crate::types::Weekday::Thursday => 4,
+            crate::types::Weekday::Friday => 5,
+            crate::types::Weekday::Saturday => 6,
         };
         days[index] = CalendarDay::Working(shifts.clone());
     }
