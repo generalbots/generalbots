@@ -196,6 +196,7 @@
           '<textarea data-key="' + escapeHtml(key) + '" data-gb-field="text" placeholder="Write…"' + (editable ? "" : " readonly") + ">" + escapeHtml(n.text) + "</textarea>" +
           '<div class="note-card-footer">' +
           '<span class="note-time">' + gbFormatDateTime(new Date(n.ts)) + "</span>" +
+          (window.GBNotesColor ? window.GBNotesColor.markup(n, key, editable) : "") +
           pinBtn +
           remindBtn +
           shareBtn +
@@ -241,6 +242,7 @@
       });
     });
 
+    if (window.GBNotesColor) window.GBNotesColor.bind(board);
     if (window.GBNotesActions) window.GBNotesActions.bind(board);
     if (window.GBNotesArrange) window.GBNotesArrange.attach(board);
     if (window.GBNotesReminders) window.GBNotesReminders.refreshBanner();

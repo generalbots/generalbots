@@ -38,7 +38,6 @@
   function updateStatus() {
     if (window.GBNotesStatus) window.GBNotesStatus.update(failedPatches, patch);
   }
-
   function readLocal() {
     try {
       return gbStoreGet(KEY, []);
@@ -46,20 +45,21 @@
       return [];
     }
   }
-
   function writeLocal(list) {
     try {
       localStorage.setItem(KEY, JSON.stringify(list));
-    } catch (e) { window.gbLogError ? gbLogError(e, "write") : console.error("write", e); }
+      return true;
+    } catch (e) {
+      window.gbLogError ? gbLogError(e, "write") : console.error("write", e);
+      return false;
+    }
   }
-
   function authHeaders() {
     const headers = { "Content-Type": "application/json" };
     const security = window.GBSecurity;
     return security && typeof security.buildAuthHeaders === "function"
       ? security.buildAuthHeaders(headers) : headers;
   }
-
   function api(path, options) {
     const opts = Object.assign({ headers: authHeaders() }, options || {});
     return fetch(path, opts).then(function (res) {
@@ -67,29 +67,23 @@
       return res.json();
     });
   }
-
   function list() {
     return serverMode ? serverNotes : readLocal();
   }
-
   function canEdit(note) {
     if (!serverMode) return true;
     return note.role === "owner" || note.role === "editor" || note.mine === true;
   }
-
   function canDelete(note) {
     return !serverMode || (note.mine === true && !note.pending);
   }
-
   function entryKey(note) {
     return note && note.id ? String(note.id) : String(note.ts);
   }
-
   function announceAdd(kind) {
     const fn = window.GBNotesStatus && window.GBNotesStatus[kind === "failed" ? "addFailed" : kind];
     if (fn) fn();
   }
-
   // Notes created before the server list arrived stay marked `pending` in local
   // storage (modules/17_pending.js): a successful sync shows them immediately
   // and posts them once, so a quick Add is never dropped (#4134).
@@ -137,7 +131,6 @@
         if (window.GBNotesStatus && window.GBNotesStatus.settleCount) window.GBNotesStatus.settleCount();
       });
   }
-
   // Drawing lives in modules/11_render.js; this keeps the store call sites stable.
   function render() {
     if (window.GBNotesRender) window.GBNotesRender.draw();
@@ -438,6 +431,13 @@
   window.GBNotes = {
     add: add, patch: patch, remove: remove, render: render, sync: syncFromServer,
     move: move, restore: restore, textChanged: textChanged, flushText: flushText,
+    setColor: function (key, color) {
+      if (!window.GBNotesColor) return Promise.resolve(false);
+      return window.GBNotesColor.change(key, color, { list, keyOf: entryKey, canEdit,
+        isServer: () => serverMode, writeLocal, send: (id, value) => api("/api/notes/" + encodeURIComponent(id), {
+          method: "PATCH", body: JSON.stringify({ color: value })
+        }) });
+    },
     recordUndo: recordUndo, list: list, keyOf: entryKey, canEdit: canEdit,
     attach: attach, canDelete: canDelete,
   };

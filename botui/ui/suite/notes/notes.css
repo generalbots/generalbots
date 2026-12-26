@@ -38,7 +38,8 @@ body.notes-page { margin: 0; height: 100vh; height: 100dvh; }
 .gb-notes .notes-add:focus-visible { box-shadow: var(--id-focus); }
 .gb-notes .notes-add:disabled { opacity: .5; cursor: not-allowed; }
 .gb-notes .notes-count { font-size: var(--text-2xs); color: var(--id-muted); }
-.gb-notes .notes-add-status { font-size: var(--text-2xs); color: var(--id-muted); }
+.gb-notes .notes-add-status,
+.gb-notes .notes-color-status { font-size: var(--text-2xs); color: var(--id-muted); }
 .gb-notes .notes-arrange,
 .gb-notes .notes-undo {
     background: transparent;
@@ -123,6 +124,30 @@ body.notes-page { margin: 0; height: 100vh; height: 100dvh; }
     align-items: center;
     gap: var(--id-space-1);
     margin-top: var(--id-space-1);
+}
+.gb-notes .note-color-control {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--id-space-1);
+    min-width: 0;
+    font-size: var(--text-2xs);
+    color: var(--id-on-accent);
+}
+.gb-notes .note-color-select {
+    min-width: 0;
+    max-width: 100%;
+    min-height: 32px;
+    padding: 0 var(--id-space-1);
+    border: 1px solid var(--id-line);
+    border-radius: var(--id-radius-sm);
+    color: var(--id-ink);
+    background: var(--id-paper);
+    font-size: var(--id-text-xs);
+}
+.gb-notes .note-color-select:focus-visible { box-shadow: var(--id-focus); }
+.gb-notes .note-color-select:disabled { opacity: var(--id-disabled-opacity); cursor: not-allowed; }
+@media (pointer: coarse) {
+    .gb-notes .note-color-select { min-height: 44px; }
 }
 .gb-notes .note-time {
     font-size: var(--text-2xs);
