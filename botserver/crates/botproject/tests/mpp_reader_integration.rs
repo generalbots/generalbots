@@ -540,6 +540,14 @@ async fn microsoft_project_desktop_fixture_matches_reference_xml_and_survives_re
     let assignments = assignment_units_by_uid_pair(&result);
     assert_eq!(assignments.get(&(3, 1)).copied(), Some(100.0));
     assert_eq!(result.assignments[0].work_hours, 40.0);
+    let build_notes = result
+        .tasks
+        .iter()
+        .find(|task| task.meta.source.source_uid == Some(3))
+        .and_then(|task| task.notes.as_deref())
+        .expect("Microsoft Project RTF notes import as plain text");
+    assert!(build_notes.contains("Synthetic notes"));
+    assert!(!build_notes.contains('\0'), "NUL terminator is stripped for JSONB storage");
 
     // The independent Microsoft Project XML export must agree by source UID.
     let reference = ProjectImportService::new()

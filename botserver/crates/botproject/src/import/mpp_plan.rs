@@ -277,6 +277,13 @@ pub(super) fn plan_to_import_result(
         let wbs = next_wbs(&mut wbs_levels, outline_level);
         let task_id = Uuid::new_v4();
         task_uid_map.insert(source.uid, task_id);
+        // PostgreSQL JSONB rejects U+0000; RTF notes extracted from real
+        // Microsoft Project files can carry a trailing NUL terminator.
+        let notes = source
+            .notes
+            .as_deref()
+            .map(|text| text.replace('\0', ""))
+            .filter(|text| !text.trim().is_empty());
 
         tasks.push(ProjectTask {
             id: task_id,
@@ -297,7 +304,7 @@ pub(super) fn plan_to_import_result(
             estimated_hours: None,
             actual_hours: None,
             cost: None,
-            notes: source.notes.clone(),
+            notes,
             wbs,
             outline_level,
             is_milestone,

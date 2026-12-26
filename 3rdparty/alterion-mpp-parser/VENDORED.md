@@ -21,3 +21,8 @@
   `read_resources`, so the synthetic MPP14 fixture (`mpp14-nested.mpp`) still
   reads its two named resources instead of dropping them. Microsoft Project
   16.0 files use key `1`; older/synthetic layouts use key `739`.
+- Strip NUL bytes when decoding RTF task notes: Microsoft Project 16.0
+  pads the RTF stream with a trailing NUL terminator, and PostgreSQL JSONB
+  rejects U+0000 (`unsupported Unicode escape sequence`) when the imported
+  snapshot is stored. The import mapper also removes any remaining NUL from
+  task notes as defense in depth.
