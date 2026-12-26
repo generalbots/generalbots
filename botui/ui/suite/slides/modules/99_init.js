@@ -1385,6 +1385,7 @@ function bindSlidesCommands() {
     window.GBSlidesPresent({ returnFocus: button, invoker: button });
   }, true);
   document.addEventListener('keydown', function (event) {
+    if (window.GBBotPluginBridge) window.GBBotPluginBridge.consider(event, "slides");
     var target = event.target;
     if (target && target.closest && target.closest('input,textarea,select,[contenteditable="true"]')) {
       var modKey = event.ctrlKey || event.metaKey;

@@ -202,6 +202,7 @@ function attachEditorHandlers(host) {
   bindDocsClose(article);
   if (typeof docsAttachSelection === "function") docsAttachSelection(article);
   article.addEventListener("keydown", function (event) {
+    if (window.GBBotPluginBridge) window.GBBotPluginBridge.consider(event, "docs");
     if (!(event.ctrlKey || event.metaKey) || event.key.toLowerCase() !== "s") return;
     event.preventDefault();
     scheduleSave(article.dataset.docId, article.innerHTML);
