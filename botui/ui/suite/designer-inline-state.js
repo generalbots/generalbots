@@ -71,8 +71,15 @@
             return true;
         }
 
+        // The fragment can be opened without the desktop shell's logger.
+        function designerDebug(message) {
+            if (typeof gbLog !== 'undefined' && gbLog && typeof gbLog.debug === 'function') {
+                gbLog.debug(message);
+            }
+        }
+
         function initDesigner() {
-            gbLog.debug('initDesigner called');
+            designerDebug('initDesigner called');
             initDragAndDrop();
             initCanvasInteraction();
             initKeyboardShortcuts();
@@ -95,7 +102,7 @@
             window.__gbDesignerSwapBound = true;
             document.body.addEventListener('htmx:afterSwap', (e) => {
                 if (e.detail.target.id === 'main-content') {
-                    gbLog.debug('htmx:afterSwap detected for main-content');
+                    designerDebug('htmx:afterSwap detected for main-content');
                     window.initDesigner();
                 }
             });
@@ -122,7 +129,7 @@
                 }
             }
 
-            gbLog.debug('loadFromUrlParams called:', { bucket, path, hash: window.location.hash, search: window.location.search });
+            designerDebug('loadFromUrlParams called');
 
             if (bucket && path) {
                 const fileName = path.split('/').pop() || 'dialog.bas';
@@ -146,7 +153,7 @@
                     const data = await response.json();
                     if (GBDesignerState.driveSource !== source) return;
                     const content = data.content || '';
-                    gbLog.debug('Loaded .bas content:', content.substring(0, 200) + '...');
+                    designerDebug('Loaded .bas content');
 
                     parseBasicCodeToNodes(content);
                     updateStatusBar();
@@ -167,7 +174,7 @@
         }
 
         function parseBasicCodeToNodes(content) {
-            gbLog.debug('parseBasicCodeToNodes called');
+            designerDebug('parseBasicCodeToNodes called');
             GBDesignerState.nodes.clear();
             GBDesignerState.connections = [];
             GBDesignerState.nextNodeId = 1;
@@ -245,12 +252,12 @@
 
                         yPos += 100;
                         nodeCount++;
-                        gbLog.debug('Created node:', nodeType, fields);
+                        designerDebug('Created node: ' + nodeType);
                     }
                 }
             }
 
-            gbLog.debug(`Parsed ${nodeCount} nodes from BASIC code`);
+            designerDebug(`Parsed ${nodeCount} nodes from BASIC code`);
             updateStatusBar();
             // The opened file is the undo baseline, not a series of insertions.
             GBDesignerState.history = [];
@@ -259,15 +266,15 @@
         }
 
         function initializeCanvas() {
-            gbLog.debug('initializeCanvas called');
+            designerDebug('initializeCanvas called');
             const canvasLoaded = document.querySelector('.canvas-loaded');
             if (!canvasLoaded) {
-                gbLog.debug('No canvas-loaded element found');
+                designerDebug('No canvas-loaded element found');
                 return;
             }
 
             const content = canvasLoaded.dataset.content || '';
-            gbLog.debug('Canvas content from server:', content.substring(0, 100));
+            designerDebug('Canvas content from server');
 
             canvasLoaded.remove();
             parseBasicCodeToNodes(content);
