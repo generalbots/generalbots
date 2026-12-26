@@ -259,6 +259,7 @@ pub(super) fn resolve_label_update(
     }
     Some(
         resolve_chart_labels(trimmed, worksheet_index, worksheets)
+            .map(|(labels, reference)| (labels, Some(reference)))
             .unwrap_or_else(|| (Vec::new(), Some(trimmed.to_string()))),
     )
 }
