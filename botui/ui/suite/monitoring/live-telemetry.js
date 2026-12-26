@@ -142,17 +142,30 @@
         var bar = state.root ? state.root.querySelector('[data-telemetry-bar="' + sample.id + '"]') : null;
         if (bar) bar.setAttribute("data-sample-status", sample.status || "unknown");
     }
-    function renderServices(state, services) {
-        (services || []).forEach(function (sample) {
-            var target = SERVICE_MAP[sample.id];
-            if (!target) return;
+    function renderServices(state, services, feedOffline) {
+        var byId = Object.create(null);
+        (services || []).forEach(function (sample) { if (sample) byId[sample.id] = sample; });
+        Object.keys(SERVICE_MAP).forEach(function (id) {
+            var target = SERVICE_MAP[id];
+            var sample = byId[id];
+            var known = sample && sample.observed_at &&
+                ((sample.text === "running" && (sample.status === "live" || sample.status === "stale")) ||
+                 (sample.text === "stopped" && (sample.status === "offline" || sample.status === "stale")));
+            var stale = known && (feedOffline || sample.status === "stale");
+            var indicator = !known ? "unknown" : (stale ? "warning" : sample.text);
             var dot = state.root ? state.root.querySelector('[data-status="' + target + '"]') : null;
             if (dot) {
                 dot.classList.remove("running", "warning", "stopped", "unknown");
-                dot.classList.add(sample.text === "running" ? "running" : "stopped");
+                dot.classList.add(indicator);
             }
-            setText(state, '[data-telemetry-service-meta="' + target + '"]',
-                t("monitoring-telemetry-probe", "probe") + " " + formatTime(sample.observed_at));
+            var meta = known ? t("monitoring-telemetry-probe", "probe") + " " + formatTime(sample.observed_at)
+                : t("monitoring-telemetry-unknown", "No samples yet");
+            if (stale) {
+                var lastStatus = sample.text === "running" ? t("monitoring-telemetry-running", "Running")
+                    : t("monitoring-telemetry-stopped", "Stopped");
+                meta += " · " + t("monitoring-telemetry-stale-label", "Stale") + " (" + lastStatus + ")";
+            }
+            setText(state, '[data-telemetry-service-meta="' + target + '"]', meta);
         });
         ["qdrant", "vault"].forEach(function (id) {
             setText(state, '[data-telemetry-service-meta="' + id + '"]', t("monitoring-telemetry-not-probed", "not probed"));
@@ -201,6 +214,10 @@
             (stamp ? " — " + t("monitoring-telemetry-updated", "Updated") + " " + stamp : ""), stamp);
         var msg = state.root ? state.root.querySelector("[data-telemetry-activity]") : null;
         if (msg) { msg.removeAttribute("data-i18n"); msg.textContent = t("monitoring-telemetry-offline", "Telemetry unavailable"); }
+        var activityDot = state.root ? state.root.querySelector("[data-telemetry-activity-dot]") : null;
+        if (activityDot) activityDot.setAttribute("fill", "#64748b");
+        // A failed feed does not prove a service stopped. Preserve the last probe as stale.
+        renderServices(state, state.displayedSnapshot && state.displayedSnapshot.services, true);
         var core = state.root ? state.root.querySelector("[data-telemetry-core-status]") : null;
         if (core) core.textContent = t("monitoring-telemetry-unknown", "Unknown");
     }
