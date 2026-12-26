@@ -265,7 +265,7 @@
         "part": "ppt/slides/slide2.xml",
         "from": "name=\"Cropped photo\"",
         "to": "name=\"Deleted cropped photo\"",
-        "expected_category": "picture",
+        "expected_category": "picture_removed",
         "expected_objects": [
           "ppt/slides/slide2.xml"
         ],

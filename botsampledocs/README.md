@@ -35,7 +35,12 @@ evidence. The exact required structure, edit, allowed deltas, issue mapping and
 required checks are recorded in `manifest.json` under `cases`.
 
 The 200-file workday archive from #4244 is pinned only as the language/locale
-fallback corpus. It must never silently replace a complex case. The combined
+fallback corpus. It must never silently replace a complex case. The archive
+(`botsampledocs/fixtures/sample-workdays-10x10.zip`) and its local catalog
+(`bottemplates/sample-workday/catalog.json`, SHA-256
+`5bc56b14ab3afcc64b08bdeaf2741edda64b70e5d334573c8472f02ce55aa9a5`) are both
+pinned in `manifest.json`; the offline catalog audit verifies all 200 Office
+entries (100 DOCX, 100 XLSX, 0 PPTX) against their catalog hashes. The combined
 DOCX contains exactly one declared inert external hyperlink relationship
 (`word/_rels/document.xml.rels`, `rId11` -> `https://example.invalid/contract`,
 `TargetMode="External"`), recorded in
@@ -120,7 +125,7 @@ cargo run --manifest-path scripts/botcheck/Cargo.toml --bin office-fidelity -- \
 ```
 
 `scripts/botcheck/tests/regressions/office/office_fidelity_certification.rs` exercises the manifest
-pins, the three negative controls and fail-explicit inputs.
+pins, the expanded negative controls and fail-explicit inputs.
 `scripts/botcheck/tests/regressions/office/office_fidelity_corpus.rs` verifies the
 combined corpus, the result reports and the published matrix, certifies the
 edited artifacts through the manifest allowance, and checks that raw edits fail.
@@ -128,6 +133,14 @@ edited artifacts through the manifest allowance, and checks that raw edits fail.
 pinned controls/renders/fonts, fresh-checkout cache preparation and tamper
 rejection, and one green control plus one failing mutation per combined fixture
 with per-case `#4169` logging.
+`scripts/botcheck/tests/regressions/office/office_certification_matrix_audit.rs`
+audits matrix/manifest/negative-control agreement, recomputes summary counts,
+requires every not-run lifecycle stage to be declared in `unverified_stages`,
+and keeps recorded product-lifecycle failures visible.
+`scripts/botcheck/tests/regressions/office/office_corpus_catalog_audit.rs`
+hash-checks every pinned manifest artifact, verifies all 200 workday Office
+entries against the pinned local catalog, cross-checks `issue_4169_log.json`
+and checks provenance/native-pending honesty.
 
 Cache resolution is implemented by
 `scripts/botcheck/src/bin/office_fidelity/corpus.rs`:
@@ -157,12 +170,25 @@ The permanent negative controls are also exercised by
   Paired native PowerPoint renders and live #4247 comparison evidence remain
   blocked until desktop PowerPoint is available; the offline control records
   the relationship diff instead.
+- `NEG-XLSX-MISSING-CACHE-RELATION`: remove the workbook
+  `pivotCacheDefinition` relationship for `cacheId="0"` while the pivot table
+  and cache parts remain.
+- `NEG-XLSX-CHARTSHEET-MISCLASSIFIED`: re-type Chart2's workbook relationship
+  from `/chartsheet` to `/worksheet` for `xl/chartsheets/sheet1.xml`.
+- `NEG-DOCX-SWAPPED-FOOTER`: swap distinct odd/even footer targets across
+  three sections with an inherited footer.
+- `NEG-DOCX-EXTERNAL-HYPERLINK-TARGET`: change the declared inert hyperlink
+  target in `word/_rels/document.xml.rels` from
+  `https://example.invalid/contract` to `https://example.invalid/tampered`.
 
 ## Results, render evidence and pass/fail matrix
 
 `matrix.json` is the reproducible per-file / per-stage matrix for revision
-`2026-12-17.1`. Each case also has a JSON report and the exact no-edit/edited
-artifacts under `results/2026-12-17.1/`:
+`2026-12-17.1`. It lists all manifest negative controls, declares every not-run
+stage in `unverified_stages`, and records the known product-lifecycle failures
+observed on build `7ba52e89` plus the missing native desktop Office gap in
+`known_failures` without claiming certification. Each case also has a JSON
+report and the exact no-edit/edited artifacts under `results/2026-12-17.1/`:
 
 | Case | Report | Unmodified output | Edited output | Offline semantic | LibreOffice render | Native desktop reopen | Product route |
 | --- | --- | --- | --- | --- | --- | --- | --- |

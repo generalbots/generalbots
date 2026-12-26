@@ -51,6 +51,10 @@ mod docx_review_markup;
 mod docx_sections;
 #[path = "regressions/office/office_combined_corpus_controls.rs"]
 mod office_combined_corpus_controls;
+#[path = "regressions/office/office_certification_matrix_audit.rs"]
+mod office_certification_matrix_audit;
+#[path = "regressions/office/office_corpus_catalog_audit.rs"]
+mod office_corpus_catalog_audit;
 #[path = "regressions/office/office_a04_cached_value_control.rs"]
 mod office_a04_cached_value_control;
 #[path = "regressions/office/office_fidelity_certification.rs"]
