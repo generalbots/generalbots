@@ -394,6 +394,9 @@
     const t = e.target;
     if (t && (t.tagName === "INPUT" || t.tagName === "TEXTAREA" || t.tagName === "SELECT" || t.isContentEditable)) return;
     const mod = e.ctrlKey || e.metaKey;
+    if (mod && window.GBBotPlugin) {
+      window.GBBotPlugin.onClipboardShortcut(e, { app: "sheets", surface: g.root || g.body || null });
+    }
     if (mod && e.key.toLowerCase() === "c") {
       e.preventDefault();
       copySelection();

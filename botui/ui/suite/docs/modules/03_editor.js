@@ -125,7 +125,6 @@ function scheduleDocsMeasure() {
   }, typeof DOCS_MEASURE_DEBOUNCE_MS === "number" ? DOCS_MEASURE_DEBOUNCE_MS : 140);
 }
 window.scheduleDocsMeasure = scheduleDocsMeasure;
-
 // The input listener may be exercised in stripped harnesses that provide only
 // scheduleSave; the provider still keeps the innerHTML read out of the keystroke.
 function docsQueueArticleSave(article) {
@@ -138,7 +137,6 @@ function docsQueueArticleSave(article) {
     return article.innerHTML;
   });
 }
-
 // #3867 — formatting commands mutate markup, not text. The delta builder used
 // to see the selected text unchanged and emit it as a replacement of itself,
 // which made the peer drop the mark. Carry the mark and its range instead.
@@ -202,6 +200,7 @@ function attachEditorHandlers(host) {
   bindDocsClose(article);
   if (typeof docsAttachSelection === "function") docsAttachSelection(article);
   article.addEventListener("keydown", function (event) {
+    if (window.GBBotPlugin) window.GBBotPlugin.onClipboardShortcut(event, { app: "docs", surface: article });
     if (!(event.ctrlKey || event.metaKey) || event.key.toLowerCase() !== "s") return;
     event.preventDefault();
     scheduleSave(article.dataset.docId, article.innerHTML);
