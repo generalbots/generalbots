@@ -312,11 +312,18 @@ fn candidate_maps_calendars_constraints_actuals_and_preserved_custom_fields() {
         .find(|calendar| calendar.uid == 1)
         .expect("project calendar");
     assert!(matches!(project_calendar.days[1], CalendarDay::Working(_)));
-    if let CalendarDay::Working(shifts) = &project_calendar.days[1] {
-        assert_eq!(shifts.len(), 1);
-        assert_eq!(shifts[0].start_minutes, 7 * 60 + 30);
-        assert_eq!(shifts[0].end_minutes, 11 * 60 + 30);
-    }
+    let mut file = cfb::CompoundFile::open(std::io::Cursor::new(bytes)).expect("candidate is CFB");
+    let calendar_data = cfb_stream(&mut file, "/   114/TBkndCal/Var2Data");
+    let has_day = |start: u16, length: u16| {
+        calendar_data.windows(60).any(|window| {
+            u16::from_le_bytes([window[0], window[1]]) == 2
+                && u16::from_le_bytes([window[2], window[3]]) == 1
+                && u16::from_le_bytes([window[8], window[9]]) == start
+                && u16::from_le_bytes([window[20], window[21]]) == length
+        })
+    };
+    assert!(has_day(4500, 2400), "Monday 07:30-11:30 shift missing");
+    assert!(has_day(5400, 600), "Site Monday 09:00-10:00 shift missing");
     let exception = project_calendar
         .exceptions
         .iter()
