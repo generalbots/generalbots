@@ -215,3 +215,17 @@ fn candidate_output_passes_save_copy_seam_but_native_write_stays_unadvertised() 
     // owns the expected/actual plan comparison outside this candidate check.
     let _ = std::mem::size_of::<MppPlanSnapshot>();
 }
+
+#[test]
+fn write_candidate_artifact_for_projectlibre_uat() {
+    let (project, tasks, resources, assignments) = sample();
+    let bytes = candidate_copy(&project, &tasks, &resources, &assignments)
+        .expect("candidate bytes for ProjectLibre UAT");
+    let root = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+        .join("../../../target/mpp-candidate.mpp");
+    if let Some(parent) = root.parent() {
+        std::fs::create_dir_all(parent).expect("target dir");
+    }
+    std::fs::write(&root, &bytes).expect("write candidate mpp");
+    assert!(bytes.len() > 512);
+}
