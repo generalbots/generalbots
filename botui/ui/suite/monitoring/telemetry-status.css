@@ -14,6 +14,12 @@
     max-height: 100vh;
 }
 
+/* The live SVG owns its probe colors rather than relying on dashboard styles. */
+.live-visualization .status-dot.running { fill: var(--id-success); }
+.live-visualization .status-dot.warning { fill: var(--id-warn); }
+.live-visualization .status-dot.stopped { fill: var(--id-danger); }
+.live-visualization .status-dot.unknown { fill: var(--id-muted); }
+
 /* Values stay visible when stale, but the provenance line carries the warning
    colour so a frozen feed cannot read as healthy. */
 .live-visualization [data-telemetry-meta],
