@@ -19,8 +19,8 @@ use crate::blocks::{
 };
 use crate::container::Container;
 use crate::layout::{
-    self, prop, BOOKINGS, BOOKING_BASE, CALENDARS, DEPENDENCIES, EPOCH_YEAR, RESOURCES,
-    RESOURCE_BASE, TASKS, TASK_BASE,
+    self, prop, BOOKINGS, BOOKING_BASE, CALENDARS, DEPENDENCIES, EPOCH_DAY, EPOCH_MONTH,
+    EPOCH_YEAR, RESOURCES, RESOURCE_BASE, TASKS, TASK_BASE,
 };
 use crate::model::{
     Accrual, Baseline, Booking, Calendar, Constraint, CustomField, CustomKind, CustomValue,
@@ -40,15 +40,15 @@ const NO_DATE: u16 = 0xFFFF;
 /// Read one of Project's timestamps.
 ///
 /// A timestamp is two halves: the time of day in tenths of a minute, then the
-/// number of days since the start of 1984. So a task starting at eight in the
-/// morning stores 4800, and one finishing at five stores 10200.
+/// day number where 1 is 1984-01-01 (day 0 is 1983-12-31). So a task starting
+/// at eight in the morning stores 4800, and one finishing at five stores 10200.
 fn read_datetime(bytes: &[u8]) -> Option<chrono::NaiveDateTime> {
     let tenths = u16_at(bytes, 0)?;
     let days = u16_at(bytes, 2)?;
     if days == 0 || days == NO_DATE {
         return None;
     }
-    let date = chrono::NaiveDate::from_ymd_opt(EPOCH_YEAR, 1, 1)?
+    let date = chrono::NaiveDate::from_ymd_opt(EPOCH_YEAR, EPOCH_MONTH, EPOCH_DAY)?
         + chrono::Duration::days(days as i64);
     Some(date.and_hms_opt(0, 0, 0)? + chrono::Duration::minutes(tenths as i64 / 10))
 }
@@ -717,6 +717,10 @@ fn attach_dependencies(tasks: &mut [Task], table: &Table, version: u32) {
 // -------------------------------------------------------------- resources
 
 fn read_resources(table: &Table, map: &FieldMap) -> Vec<Resource> {
+    /// A resource's name is kept under key 1 in current files and under key
+    /// 739 in older/synthetic layouts (initials live under key 2).
+    const VAR_NAME: [u16; 2] = [739, NAME];
+
     use layout::resource::{
         ACCRUE_AT, ACTUAL_COST, COST, COST_PER_USE, GROUP, HYPERLINK, INITIALS, MATERIAL_LABEL,
         MAX_UNITS, NAME, OVERTIME_RATE, STANDARD_RATE,
@@ -729,7 +733,7 @@ fn read_resources(table: &Table, map: &FieldMap) -> Vec<Resource> {
         .filter(|row| row.flag == 0)
         .map(|row| Resource {
             uid: row.id,
-            name: table.vars.text(row.id, NAME),
+            name: VAR_NAME.iter().find_map(|key| table.vars.text(row.id, *key)),
             initials: table.vars.text(row.id, INITIALS),
             group: table.vars.text(row.id, GROUP),
             standard_rate: table.f64_field(map, row.id, STANDARD_RATE.0),
@@ -848,7 +852,7 @@ mod tests {
     fn a_timestamp_is_a_time_of_day_and_a_day_count() {
         // 4800 tenths of a minute is 480 minutes, so eight in the morning.
         let at = read_datetime(&stamp(4800, 1)).unwrap();
-        assert_eq!(at.date(), chrono::NaiveDate::from_ymd_opt(1984, 1, 2).unwrap());
+        assert_eq!(at.date(), chrono::NaiveDate::from_ymd_opt(1984, 1, 1).unwrap());
         assert_eq!(at.time(), chrono::NaiveTime::from_hms_opt(8, 0, 0).unwrap());
 
         // 10200 is 1020 minutes, so five in the afternoon.
@@ -862,7 +866,7 @@ mod tests {
         let at = read_datetime(&stamp(4800, 15283)).unwrap();
         assert_eq!(
             at.format("%Y-%m-%d %H:%M").to_string(),
-            "2025-11-04 08:00"
+            "2025-11-03 08:00"
         );
     }
 

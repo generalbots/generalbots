@@ -76,7 +76,7 @@ of Project, so the file carries its own field map. This reader reads that map
 rather than hard-coding offsets, which is what lets one implementation cope with
 files written by different versions.
 
-Dates are minutes since the start of 1984. Durations and link lag are in tenths
+Dates are days where 1 is 1984-01-01 (day 0 is 1983-12-31), paired with tenths of a minute into the day. Durations and link lag are in tenths
 of a minute. Password-protected files have their streams obfuscated with a
 single-byte XOR taken from the root properties; files needing a password to
 *read* are reported rather than guessed at.
