@@ -21,16 +21,20 @@ The published version is at **[docs.generalbots.org](https://docs.generalbots.or
 
 ---
 
-## General Bots Repositories
+## Repository Layout
 
-| Repository | Description | Status |
-|------------|-------------|--------|
-| [**botserver**](https://github.com/generalbots/generalbots) | Core API server - LLM orchestration, automation, integrations | ✅ Production |
-| [**botui**](https://github.com/GeneralBots/botui) | Pure web UI - HTMX-based interface (suite & minimal) | ✅ Production |
-| [**botapp**](https://github.com/GeneralBots/botapp) | Tauri desktop wrapper - native file access, system tray | ✅ Production |
-| [**botlib**](https://github.com/GeneralBots/botlib) | Shared Rust library - common types, HTTP client, utilities | ✅ Production |
-| [**bottemplates**](https://github.com/GeneralBots/bottemplates) | Templates - bots, apps, prompts, UI components | ✅ Production |
-| [**botbook**](https://github.com/GeneralBots/botbook) | Documentation - mdBook format, multi-language | ✅ Production |
+General Bots is one Rust workspace. BotBook lives beside the code it documents:
+
+| Directory | Description |
+|-----------|-------------|
+| `botserver/` | Core API server, domain crates, BASIC engine, provisioning and integrations |
+| `botui/` | Web UI — desktop suite, cloud console and login surfaces |
+| `botapp/` | Tauri desktop/mobile wrapper |
+| `botlib/` | Shared Rust library — common types, HTTP client, utilities |
+| `bottemplates/` | Bot, app, prompt and site templates |
+| `botbook/` | Documentation — mdBook source, editions and the Astro docs site |
+| `botmodels/` | Multimodal AI inference service (Python companion) |
+| `bottest/`, `botsampledocs/`, `scripts/` | Tests, fidelity corpus and Rust tooling |
 
 ---
 
@@ -38,52 +42,54 @@ The published version is at **[docs.generalbots.org](https://docs.generalbots.or
 
 ### Prerequisites
 
-- **Rust** (latest stable) - [Install from rustup.rs](https://rustup.rs/)
-- **Git** - [Download from git-scm.com](https://git-scm.com/downloads)
-- **mdBook** - `cargo install mdbook`
+- **Rust** (latest stable) — [Install from rustup.rs](https://rustup.rs/)
+- **Git** — [Download from git-scm.com](https://git-scm.com/downloads)
+- **mdBook** (optional, for the mdBook build) — `cargo install mdbook`
 
 ### Run the Server
 
 ```bash
-# Clone and run
+# Clone the single repository and use the supported rootless dev path
 git clone https://github.com/generalbots/generalbots
-cd botserver
-cargo run
+cd generalbots
+./restart.sh --user
 ```
 
-On first run, botserver automatically:
-- Installs required components (PostgreSQL, S3 storage, Cache, LLM)
-- Sets up database with migrations
-- Downloads AI models
-- Starts HTTP server at `http://127.0.0.1:8080`
+On first boot, BotServer provisions its local service stack (PostgreSQL,
+Vault, OtterIO, Valkey, Qdrant and the other configured services), applies
+migrations and starts BotUI on port `3000` and BotServer on port `3080` by
+default. To run just the server:
+
+```bash
+cd botserver
+cargo run -- --noconsole
+```
+
+The API listens on `http://127.0.0.1:8080` in the container/product profile.
 
 ### Run the Desktop App
 
 ```bash
-# Clone botui (pure web)
-git clone https://github.com/GeneralBots/botui
-cd botui
-cargo run  # Starts web server at :3000
-
-# In another terminal, clone and run botapp (Tauri desktop)
-git clone https://github.com/GeneralBots/botapp
+# From the repository root
 cd botapp
-cargo tauri dev
+cargo tauri dev --features desktop-local
 ```
+
+The desktop window loads the suite from the Rust dev static server in
+`scripts/botcheck/static-server` and expects BotServer on port `8080`.
 
 ### Build Documentation
 
 ```bash
-# Clone botbook
-git clone https://github.com/GeneralBots/botbook
 cd botbook
 
-# Build documentation
+# Build documentation (mdBook)
 mdbook build
-
-# Serve locally with hot reload
 mdbook serve --open
 ```
+
+The published Astro site lives in `botbook/site/`; see its README for the
+content-generation and build commands.
 
 ---
 
@@ -130,18 +136,27 @@ botbook/
 ├── src/
 │   ├── SUMMARY.md     # Table of contents
 │   ├── README.md      # Introduction
-│   ├── 01-introduction/   # Quick Start
-│   ├── 02-templates/      # Package System
-│   ├── 03-knowledge-base/ # Knowledge Base
-│   ├── 04-gbui/          # UI Interface
-│   ├── 06-gbdialog/       # BASIC Dialogs
-│   ├── 08-config/         # Configuration
-│   ├── 10-rest/           # REST API
-│   ├── 12-auth/           # Authentication
-│   └── assets/            # Images, diagrams
-├── i18n/              # Translations
-└── book/              # Generated output
+│   ├── 01-getting-started/       # Install and first run
+│   ├── 02-architecture-packages/ # Workspace, packages, templates
+│   ├── 03-knowledge-ai/          # Knowledge bases and AI
+│   ├── 04-basic-scripting/       # BASIC language reference
+│   ├── 05-multi-agent/           # Multi-bot orchestration
+│   ├── 06-channels/              # WhatsApp, Teams, email, web
+│   ├── 07-user-interface/        # Suite apps and guides
+│   ├── 08-rest-api-tools/        # REST/WebSocket reference and tools
+│   ├── 09-security/              # Security and compliance
+│   ├── 10-configuration-deployment/
+│   ├── 11-hardware-scaling/
+│   ├── 12-ecosystem-reference/   # Schema, catalogs, reference
+│   ├── 13-ai-os/
+│   ├── 14-office/                # Docs, Sheets, Slides
+│   └── assets/                   # Images and diagrams
+├── editions/          # Lite, Standard, Ops and Dev books (toc.json + content)
+├── site/              # Astro docs site (see site/README.md)
+└── redirects.json     # Legacy URL redirect map
 ```
+
+Generated output (`book/`, `site/dist/`) is not committed.
 
 ---
 
@@ -278,11 +293,11 @@ Use WhatsApp-style HTML format for bot interactions:
 
 | Topic | Source Location |
 |-------|-----------------|
-| BASIC Keywords | `botserver/src/basic/keywords/` |
-| Database Models | `botserver/src/shared/models.rs` |
-| API Routes | `botserver/src/core/urls.rs` |
-| Configuration | `botserver/src/core/config/` |
-| Templates | `botserver/templates/` |
+| BASIC Keywords | `botserver/crates/botbasic_*/src/keywords/` and local `botserver/src/basic/keywords/` |
+| Database Models | `botschema/src/` |
+| API Routes | `botserver/src/main_module/routes/` |
+| Configuration | `botserver/src/core/` and `botserver/crates/botcore/src/` |
+| Templates | `bottemplates/` |
 
 ---
 
@@ -290,8 +305,8 @@ Use WhatsApp-style HTML format for bot interactions:
 
 ```
 - All documentation MUST match actual source code
-- Extract real keywords from botserver/src/basic/keywords/
-- Use actual examples from botserver/templates/
+- Extract real keywords from `botserver/crates/botbasic_*/src/keywords/`
+- Use actual examples from `bottemplates/`
 - Use the product version from `[workspace.package]` in the root `Cargo.toml`
 - No placeholder content - only verified features
 ```
@@ -357,10 +372,11 @@ Report security issues to: **security@generalbots.org**
 
 - **Website:** [generalbots.org](https://generalbots.org)
 - **Documentation:** [docs.generalbots.org](https://docs.generalbots.org)
-- **BotBook:** [Complete Documentation](https://github.com/GeneralBots/botbook)
-- **Quick Start:** [Get Started in Minutes](https://github.com/generalbots/generalbots/blob/main/docs/QUICK_START.md)
-- **API Reference:** [REST API Documentation](https://github.com/generalbots/generalbots/blob/main/docs/src/chapter-10-api/README.md)
-- **Architecture:** [System Architecture Guide](https://github.com/generalbots/generalbots/blob/main/docs/src/chapter-07-gbapp/README.md)
+- **BotBook source:** `botbook/` in this repository
+- **Getting started:** [BotBook → Getting Started](./src/01-getting-started/README.md)
+- **API Reference:** [BotBook → REST API and tools](./src/08-rest-api-tools/README.md)
+- **Architecture:** [BotBook → Architecture](./src/02-architecture-packages/architecture.md)
+- **Contributing:** [AGENTS.md](../AGENTS.md)
 - **Stack Overflow:** Tag questions with `generalbots`
 - **Video Tutorial:** [7 AI General Bots LLM Templates](https://www.youtube.com/watch?v=KJgvUPXi3Fw)
 
@@ -368,7 +384,8 @@ Report security issues to: **security@generalbots.org**
 
 ## Contributing
 
-We welcome contributions! See our [Contributing Guidelines](https://github.com/generalbots/generalbots/blob/main/docs/src/chapter-13-community/README.md).
+We welcome contributions! Read [AGENTS.md](../AGENTS.md) and
+[Maintaining BotBook](./AGENTS.md) before opening a pull request.
 
 ### Contributors
 
@@ -387,7 +404,7 @@ We welcome contributions! See our [Contributing Guidelines](https://github.com/g
 - **NO ASCII art** - Use SVG diagrams only
 - **Official icons** - Use icons from botui/ui/suite/assets/icons/
 - **Version** - Match the root Cargo manifest
-- **GIT WORKFLOW** - ALWAYS push to ALL repositories (github, alm)
+- **GIT WORKFLOW** - Commit to the single repository and push to `origin`
 
 ---
 

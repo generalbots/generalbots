@@ -2,12 +2,12 @@
 
 <p align="center"><img src="../logo.svg" alt="General Bots" width="200"></p>
 
-**Version:** 7.0.0  
+**Version:** 7.2.2
 **Purpose:** Desktop application wrapper (Tauri 2)
 
 [![License](https://img.shields.io/badge/license-MIT-blue.svg)](./LICENSE)
 [![Built with Rust](https://img.shields.io/badge/built%20with-Rust-orange.svg?logo=rust&logoColor=white)](https://www.rust-lang.org/)
-[![Version](https://img.shields.io/badge/version-7.0.0-informational.svg)](https://github.com/generalbots/generalbots/releases)
+[![Version](https://img.shields.io/badge/version-7.2.2-informational.svg)](https://github.com/generalbots/generalbots/releases)
 [![Shell](https://img.shields.io/badge/shell-Tauri%202-24c8db.svg?logo=tauri&logoColor=white)](https://tauri.app/)
 [![Contributors](https://img.shields.io/github/contributors/generalbots/generalbots?style=flat)](https://github.com/generalbots/generalbots/graphs/contributors)
 [![Issues](https://img.shields.io/github/issues/generalbots/generalbots)](https://github.com/generalbots/generalbots/issues)
@@ -21,7 +21,7 @@
 
 ## Overview
 
-BotApp is the Tauri-based desktop wrapper for General Bots, providing native desktop and mobile capabilities on top of the pure web UI from [botui](https://github.com/GeneralBots/botui). It extends the web interface with native file system access, system tray functionality, and desktop-specific features while maintaining a clean separation from the pure web UI.
+BotApp is the Tauri-based desktop wrapper for General Bots, providing native desktop and mobile capabilities on top of the pure web UI from [botui](../botui). It extends the web interface with native file system access, system tray functionality, and desktop-specific features while maintaining a clean separation from the pure web UI.
 
 For comprehensive documentation, see **[docs.generalbots.org](https://docs.generalbots.org)** or the **[BotBook](../botbook)** for detailed guides, API references, and tutorials.
 
@@ -114,14 +114,12 @@ botapp/
 ├── src/
 │   ├── main.rs           # Rust backend, Tauri commands
 │   ├── lib.rs            # Library exports
-│   └── desktop/
-│       ├── mod.rs        # Desktop module organization
-│       ├── drive.rs      # File system commands
-│       └── tray.rs       # System tray functionality
-├── ui/
-│   └── app-guides/       # App-specific HTML
+│   ├── desktop/          # Desktop shell, sidecar, updates, i18n, windows
+│   └── mobile/           # Mobile commands and configuration
 ├── js/
 │   └── app-extensions.js # JavaScript extensions
+├── i18n/                 # Native tray/dialog catalogues
+├── ui/                   # App-specific HTML
 ├── icons/                # App icons (all sizes, including icon.icns)
 ├── tauri.conf.json       # Tauri configuration
 ├── tauri.desktop-local.conf.json # Desktop-local bundle override
@@ -135,8 +133,7 @@ botapp/
 
 ### Prerequisites
 
-- Rust 1.70+
-- Node.js 18+ (for Tauri CLI)
+- Rust stable (`rustup.rs`)
 - Tauri CLI: `cargo install tauri-cli`
 
 #### Platform-specific
@@ -264,7 +261,7 @@ AppImage once the new version starts.
 
 ```bash
 curl -s http://127.0.0.1:8080/api/health
-# {"status":"healthy","service":"botserver","version":"7.0.0",...}
+# {"status":"healthy","service":"botserver","version":"7.2.2",...}
 ```
 
 ### Startup release check and opt-in updates
@@ -414,12 +411,12 @@ All icons use `stroke="currentColor"` for CSS theming.
 ```json
 {
   "$schema": "https://schema.tauri.app/config/2",
-  "productName": "General Bots",
-  "version": "7.0.0",
+  "productName": "General Bots Lite",
+  "version": "7.2.2",
   "identifier": "org.generalbots.botapp",
   "build": {
     "devUrl": "http://localhost:3000",
-    "frontendDist": "../botui/ui/suite"
+    "frontendDist": "../botui/ui"
   },
   "app": {
     "security": {
@@ -575,7 +572,7 @@ The desktop shell hosts the same application suite the web interface serves. Ico
 | <img src="../.github/svg/calendar.svg" width="20"> | **Calendar**<br><sub>Business & Productivity</sub> | CalDAV integration with event creation, conflict detection and automated reminder workflows. Syncs with Google, Outlook and Apple Calendar. |
 | <img src="../.github/svg/email.svg" width="20"> | **Email**<br><sub>Business & Productivity</sub> | IMAP/SMTP integration with automatic templating, attachment handling and trigger-based workflows across inbox, starred, sent and scheduled folders. |
 | <img src="../.github/svg/meet.svg" width="20"> | **Meet / Video**<br><sub>Business & Productivity</sub> | Video conferencing with screen sharing, recording, transcription and auto-generated meeting notes. |
-| <img src="../.github/svg/documents.svg" width="20"> | **Documents, Sheets & Slides**<br><sub>Business & Productivity</sub> | Office-compatible document processing. Read and generate Word, Excel and PowerPoint files from templates. |
+| <img src="../.github/svg/documents.svg" width="20"> | **Documents, Sheets & Slides**<br><sub>Business & Productivity</sub> | Docs, Sheets and Slides editors with office-file import/export, formula evaluation and AI assistance. |
 | <img src="../.github/svg/channels.svg" width="20"> | **WhatsApp & Teams**<br><sub>Business & Productivity</sub> | WhatsApp Business API and the MS Teams bot framework, with template messages, proactive notifications and rich media. |
 | <img src="../.github/svg/crm.svg" width="20"> | **People / CRM**<br><sub>Business & Productivity</sub> | Contact management with CRM-style relationship tracking, tagging, deal pipelines and automated follow-up reminders. |
 | <img src="../.github/svg/knowledge-base.svg" width="20"> | **Knowledge Base**<br><sub>AI & Intelligence</sub> | Automatic document ingestion with chunking, embedding and semantic search. PDFs, Word files and web pages all become queryable. |
@@ -596,7 +593,7 @@ For complete documentation, guides, and API references:
 
 - **[docs.generalbots.org](https://docs.generalbots.org)** - Full online documentation
 - **[BotBook](../botbook)** - Local comprehensive guide with tutorials and examples
-- **[Testing & Safety Tooling](../botbook/src/07-gbapp/testing-safety.md)** - Complete testing documentation
+- **[Office fidelity contract](../botbook/src/07-user-interface/apps/office-fidelity.md)** - DOCX, PPTX and XLSX round-trip rules
 
 ---
 
@@ -610,15 +607,15 @@ For complete documentation, guides, and API references:
 - **Desktop-only features** - Shared logic in botserver
 - **Tauri APIs** - No direct fs access from JS
 - **Official icons** - Use icons from botui/ui/suite/assets/icons/
-- **Version 7.0.0** - Do not change without approval
+- **Version 7.2.2** - Match the root workspace version
 
 ---
 
 ## Related Projects
 
-- [botui](https://github.com/GeneralBots/botui) - Pure web UI
-- [botserver](https://github.com/generalbots/generalbots) - Backend server
-- [botlib](https://github.com/GeneralBots/botlib) - Shared Rust library
+- **botui** — Pure web UI (`../botui`)
+- **botserver** — Backend server (`../botserver`)
+- **botlib** — Shared Rust library (`../botlib`)
 
 ---
 

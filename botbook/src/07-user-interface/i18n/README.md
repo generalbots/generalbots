@@ -185,9 +185,13 @@ is stripped rather than selected, and raw variant text can leak through. Use
 Never quote numbers from this page: run the report.
 
 ```bash
-python3 scripts/i18n_report.py            # per-locale + per-app coverage
-python3 scripts/i18n_report.py --json
-python3 scripts/i18n_report.py --app chat
+# Human report for every locale and app (never fails)
+scripts/check-i18n.sh --report
+
+# Machine-readable coverage, or one app
+I18N="cargo run --locked --quiet --manifest-path scripts/botcheck/Cargo.toml --no-default-features --features tools,audit --bin content-tools --"
+$I18N i18n_report --json
+$I18N i18n_report --app chat
 ```
 
 A missing key is not a build error; it is a silent English fallback. That is
@@ -198,16 +202,16 @@ report, not the build, is how you find gaps.
 
 ## Tooling
 
-Five scripts in `scripts/`, sharing one catalog reader (`i18n_lint.py`) and one
-literal scanner (`i18n_scan.py`):
+One Rust tool, `content-tools`, owns the catalogue gate and the developer
+reports; its I18N commands replace the retired Python scripts:
 
-| Script | Purpose |
-|--------|---------|
-| `i18n_lint.py` | The gate. `--check` exits `1` on violations **beyond the baseline** (`.github/i18n-baseline.json`, which may only shrink). `--json` for machines, `--write-baseline` to record current debt. |
-| `i18n_extract.py` | Translator handoff: emits the keys a locale is missing or whose placeholders disagree with `en`, as JSON or CSV. Never rewrites existing translations. |
-| `i18n_report.py` | Coverage: keys, missing vs `en`, duplicates, plural blocks per locale; used keys and gaps per app. Reports, does not gate. |
-| `i18n_scan.py` | The scanner behind the `HARDCODED` gate: finds English text nodes in suite/cloud/login HTML (skipping `vendor/`, `wizard/`, code blocks and anything already carrying `data-i18n*`) and English strings a JS file writes into `textContent`, `placeholder`, `title`, `alert`/`toast` or an `innerHTML` template. Proper nouns, versions, URLs and e-mail addresses are allowlisted. Import it instead of re-implementing the rules. |
-| `i18n_pseudo.py` | Builds a pseudo-locale (`⟦elongated⟧` values) under `/tmp/gb-i18n-pseudo` for overflow testing. Placeholders and variant labels are preserved; it is deliberately never installed under `botlib/locales`, or it would appear in the language picker. |
+| Command | Purpose |
+|---------|---------|
+| `content-tools i18n_lint --check` | The gate. `--check` exits `1` on violations **beyond the baseline** (`.github/i18n-baseline.json`, which may only shrink). `--json` for machines, `--write-baseline` to record current debt. |
+| `content-tools i18n_extract --locale <code>` | Translator handoff: emits the keys a locale is missing or whose placeholders disagree with `en`, as JSON or CSV. Never rewrites existing translations. |
+| `content-tools i18n_report` | Coverage: keys, missing vs `en`, duplicates, plural blocks per locale; used keys and gaps per app. Reports, does not gate. |
+| `content-tools i18n_scan` | The scanner behind the `HARDCODED` gate: finds English text nodes in suite/cloud/login HTML (skipping `vendor/`, `wizard/`, code blocks and anything already carrying `data-i18n*`) and English strings a JS file writes into `textContent`, `placeholder`, `title`, `alert`/`toast` or an `innerHTML` template. Proper nouns, versions, URLs and e-mail addresses are allowlisted. |
+| `content-tools i18n_pseudo` | Builds a pseudo-locale (`⟦elongated⟧` values) under `/tmp/gb-i18n-pseudo` for overflow testing. Placeholders and variant labels are preserved; it is deliberately never installed under `botlib/locales`, or it would appear in the language picker. |
 
 Lint violation kinds: `DUPLICATE`, `CONFLICT` (same key, different values),
 `BAD_KEY`, `UNBALANCED` braces, `PLURAL_NO_OTHER`, `MISSING` (a key the UI asks
@@ -235,20 +239,18 @@ duplicate, conflicting, unbalanced or missing key.
 ### The CI job
 
 `.github/workflows/ci.yml` defines the `i18n` job ("i18n catalog gate"), which
-runs on GitHub-hosted runners and does exactly two things:
+runs on GitHub-hosted runners and calls the single entry point:
 
 ```yaml
-- run: python3 scripts/i18n_lint.py --check
-- run: python3 scripts/i18n_pseudo.py --check
+- run: bash scripts/check-i18n.sh
 ```
 
-`i18n_extract.py` and `i18n_report.py` are developer tools, not gates.
+`i18n_extract` and `i18n_report` are developer tools, not gates.
 
-Run them locally before pushing:
+Run the gate locally before pushing:
 
 ```bash
-python3 scripts/i18n_lint.py --check        # must exit 0
-python3 scripts/i18n_pseudo.py --check      # must print "pseudo-locale check: OK"
+scripts/check-i18n.sh                       # must exit 0
 ```
 
 ---
@@ -267,10 +269,10 @@ python3 scripts/i18n_pseudo.py --check      # must print "pseudo-locale check: O
    ```
 
 2. Add the same key to each locale you support (at minimum `pt-BR`; the linter
-   reports the rest through `i18n_report.py`):
+   reports the rest through `content-tools i18n_report`):
 
    ```bash
-   python3 scripts/i18n_extract.py --locale pt-BR --format csv --output /tmp/pt-BR.csv
+   $I18N i18n_extract --locale pt-BR --format csv --output /tmp/pt-BR.csv
    ```
 
 3. **No Rust change is required.** `get_translations_json`
@@ -293,7 +295,7 @@ python3 scripts/i18n_pseudo.py --check      # must print "pseudo-locale check: O
 5. Gate it:
 
    ```bash
-   python3 scripts/i18n_lint.py --check
+   scripts/check-i18n.sh
    ```
 
 ---
@@ -306,8 +308,8 @@ python3 scripts/i18n_pseudo.py --check      # must print "pseudo-locale check: O
 mkdir -p botlib/locales/xx
 cp botlib/locales/en/*.ftl botlib/locales/xx/
 # translate the values in place — keep keys, placeholders and [one]/[other] labels
-python3 scripts/i18n_report.py            # xx appears with its coverage
-python3 scripts/i18n_lint.py --check      # no duplicates, no placeholder mismatch
+$I18N i18n_report                        # xx appears with its coverage
+scripts/check-i18n.sh                    # no duplicates, no placeholder mismatch
 ```
 
 Then:

@@ -76,11 +76,10 @@ name=Acme Bot Platform
 **Type:** Comma-separated list  
 **Default:** All apps enabled
 
-Specifies which apps are visible in the suite without turning Preview mode on. Since 7.0 (#2097) the split is declared in the app registry (`launcher_visibility` in `botserver/src/apps/registry/`), and `apps=` mirrors it; the shipped configuration lists (Sheets is preview-only since
-7.0, Browser is always visible):
+Specifies which apps are visible in the suite without turning Preview mode on. The split is declared in the app registry (`launcher_visibility` in `botserver/src/apps/registry/`), and `apps=` mirrors it; the shipped `botserver/.product` list is:
 
 ```ini
-apps=chat,drive,browser,clock,jukebox,player,calculator,notes,photos,timer,weather,integrations
+apps=chat,drive,browser,jukebox,player,calculator,notes,notepad,photos,timer,weather,integrations,docs,sheet,slides,paper,xrm,billing,products,tasks,calendar,mail,translation,clock
 ```
 
 Applications not listed here are not removed — the registry marks them preview-only. To promote an app out of Preview mode, mark it `always_visible` in the registry and add its id to `apps`; the `product_apps_line_matches_the_registry_flag` guard test fails if the two disagree.
@@ -96,15 +95,14 @@ apps=chat,drive,browser,clock,jukebox,player,calculator,notes,photos,timer,weath
 **Type:** Comma-separated list  
 **Default:** Empty
 
-Applications that are installed and fully usable, but withheld from the launcher and the sidebar until the user turns on the **Preview** switch in the left sidebar (#1348). This list documents the 7.0 split: every registry app that is not in `apps=` is preview-only even when it is missing here, and `hidden_apps` wins over both lists.
+Applications that are installed and fully usable, but withheld from the launcher and the sidebar until the user turns on the **Preview** switch in the left sidebar (#1348). Every registry app that is not in `apps=` is preview-only even when it is missing here, and `hidden_apps` wins over both lists.
 
 ```ini
-preview_apps=analytics,attendant,automations,banking,billing,browser,calendar,
-             campaigns,canvas,crm,designer,docs,fraud,goals,
-             handoff,hr,kyc,learn,lists,mail,meet,memory,minutes,monitoring,o365,
-             paper,people,plan,plugins,pos,products,project,recycle,retail,slides,
-             social,store,tasks,tax,templates,tickets,timeclock,vibe,video,vision,
-             workspace
+preview_apps=analytics,approvals,attendant,automations,banking,campaigns,canvas,
+             designer,events,fraud,goals,handoff,hr,kyc,learn,lists,meet,memory,
+             minutes,monitoring,o365,people,plan,plugins,pos,project,recycle,retail,
+             social,store,tax,tickets,timeclock,vibe,video,vision,workspace,
+             database,desktop,editor,terminal,migration,vault,preview
 ```
 
 Rules that matter when editing these lists:
@@ -116,14 +114,10 @@ Rules that matter when editing these lists:
 
 ### Stability classification
 
-As of **September 2026**:
-
-| Stability | Apps | Notes |
-|---|---|---|
-| **Stable** | `chat`, `drive`, `vibe` | Supported surface |
-| **Preview — advanced** | `mail`, `sheet` | Functional; expected to reach stable next |
-| **Preview — in test** | `docs`, `slides` | Under active test; capability may change |
-| **Preview** | every other app in the catalog | Usable, not yet supported |
+Each app page carries its own current stability marker in the title (`🟢 GA`,
+`🟡 PREVIEW`, `🟡 PREVIEW — IN TEST`); see the [Suite Apps](./../07-user-interface/apps/README.md)
+index for the exact page list. Launcher visibility is controlled separately by
+the `apps`, `preview_apps` and `hidden_apps` lists above.
 
 ### theme
 

@@ -8,26 +8,19 @@
 
 ## What is stable, and what is preview
 
-The suite ships one **stable** surface and many **preview** applications. This distinction matters when you decide what to put in front of real users.
+Each app page carries its own stability marker in the title (`🟢 GA`,
+`🟡 PREVIEW (advanced)`, `🟡 PREVIEW — IN TEST` or `🟡 PREVIEW`). Launcher
+visibility is a separate setting: apps listed in `apps=` in
+`botserver/.product` are always visible; apps not listed there need the
+**Preview** switch in the left sidebar.
 
-Every app page carries its status in the title, so you never have to guess:
-
-| Marker | Meaning | Apps |
-|---|---|---|
-| **🟢 GA** | Supported. Safe to depend on. | **Chat**, **Explorer** (Drive), **Vibe** |
-| **🟡 PREVIEW (advanced)** | Functional and close to stable, but not yet supported. | **Mail**, **Sheets** |
-| **🟡 PREVIEW — IN TEST** | Under active test. Behaviour and interface may change. | **Docs**, **Slides** |
-| **🟡 PREVIEW** | Usable, but not yet supported. | Every other app in the catalog |
-
-Preview applications are **installed and working** — they are simply withheld from the launcher and the sidebar until you turn on the **Preview** switch. That switch lives in the left sidebar and is remembered per browser.
-
-In the shipped 7.0 configuration these apps appear **without** Preview mode: Chat,
-Explorer (Drive), Sheets, Player, Calculator, Sticky Notes, Photos, Timer, Weather,
-JukeBox, the Clock widget and Integrations. Every other app is preview-only. The
-split lives in the app registry (`launcher_visibility` in
-`botserver/src/apps/registry`), which the launchers read; the `.product` file
-mirrors it — see [Product configuration](../../12-ecosystem-reference/#preview_apps)
-for how to promote or hide an app.
+In the shipped `botserver/.product` configuration these apps are always visible:
+Chat, Explorer (Drive), Browser, JukeBox, Player, Calculator, Sticky Notes,
+Notepad, Photos, Timer, Weather, Integrations, Docs, Sheets, Slides, Paper,
+XRM, Billing, Products, Tasks, Calendar, Mail, Translation and Clock. Every
+other registry app is preview-gated, and Research is hidden. The registry lives
+in `botserver/src/apps/registry/` and the guard `check-app-manifest` keeps the
+registry, `.product` and UI launchers in sync.
 
 ### App manifest consistency
 

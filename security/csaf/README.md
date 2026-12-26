@@ -12,10 +12,14 @@ None of these files is hand-authored. They are rendered from the canonical
 advisory record `botlib/src/security/advisory/data/advisories.json`:
 
 ```bash
-python3 scripts/security/csaf_sync.py generate   # (re)write provider metadata, advisories, changes.csv
-python3 scripts/security/csaf_sync.py check      # parity + offline validation gate
-python3 scripts/security/csaf_sync.py --self-test
-python3 scripts/security/validate_csaf.py        # same gate, legacy entry point
+cargo run --locked --quiet --manifest-path scripts/botcheck/Cargo.toml \
+  --no-default-features --features tools --bin security-tools -- csaf-sync generate
+cargo run --locked --quiet --manifest-path scripts/botcheck/Cargo.toml \
+  --no-default-features --features tools --bin security-tools -- csaf-sync check
+cargo run --locked --quiet --manifest-path scripts/botcheck/Cargo.toml \
+  --no-default-features --features tools --bin security-tools -- csaf-sync --self-test
+cargo run --locked --quiet --manifest-path scripts/botcheck/Cargo.toml \
+  --no-default-features --features tools --bin security-tools -- validate-csaf
 ```
 
 `generate` is deterministic and atomic and removes advisories that no longer

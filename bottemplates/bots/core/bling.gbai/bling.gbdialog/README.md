@@ -114,5 +114,5 @@ All API calls use the Bling v3 REST API with pagination support:
 ## Related Documentation
 
 - [Bling API Documentation](https://developer.bling.com.br/)
-- [General Bots BASIC Reference](../../docs/src/chapter-06-gbdialog/README.md)
-- [Template Guide](../../README.md)
+- [General Bots BASIC Reference](../../../../../botbook/src/04-basic-scripting/README.md)
+- [Template Guide](../../../../README.md)

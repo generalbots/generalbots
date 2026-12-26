@@ -10,8 +10,8 @@
 
 [![License](https://img.shields.io/badge/license-MIT-blue.svg)](./LICENSE)
 [![Built with Rust](https://img.shields.io/badge/built%20with-Rust-orange.svg?logo=rust&logoColor=white)](https://www.rust-lang.org/)
-[![Version](https://img.shields.io/badge/version-7.0.0-informational.svg)](https://github.com/generalbots/generalbots/releases)
-[![Crates](https://img.shields.io/badge/crates-113-blueviolet.svg)](./crates)
+[![Version](https://img.shields.io/badge/version-7.2.2-informational.svg)](https://github.com/generalbots/generalbots/releases)
+[![Crates](https://img.shields.io/badge/crates-137-blueviolet.svg)](./crates)
 [![API](https://img.shields.io/badge/API-localhost%3A8080-informational.svg)](#getting-started)
 [![Contributors](https://img.shields.io/github/contributors/generalbots/generalbots?style=flat)](https://github.com/generalbots/generalbots/graphs/contributors)
 [![Issues](https://img.shields.io/github/issues/generalbots/generalbots)](https://github.com/generalbots/generalbots/issues)
@@ -23,7 +23,7 @@
   <img src="https://contrib.rocks/image?repo=generalbots/generalbots" alt="Contributors to General Bots" />
 </a>
 
-**Version:** 7.0.0 · **Rust:** edition 2021 (stable) · **API:** `http://localhost:8080`
+**Version:** 7.2.2 · **Rust:** edition 2021 (stable) · **API:** `http://localhost:8080`
 
 ---
 
@@ -80,7 +80,7 @@ Each application is backed by a crate in [`crates/`](./crates) and a UI under `b
 | <img src="icons/calendar.svg" width="32"> | **Calendar**<br><sub>Business & Productivity</sub> | CalDAV integration with event creation, conflict detection and automated reminder workflows. Syncs with Google, Outlook and Apple Calendar. |
 | <img src="icons/email.svg" width="32"> | **Email**<br><sub>Business & Productivity</sub> | IMAP/SMTP integration with automatic templating, attachment handling and trigger-based workflows across inbox, starred, sent and scheduled folders. |
 | <img src="icons/meet.svg" width="32"> | **Meet / Video**<br><sub>Business & Productivity</sub> | Video conferencing with screen sharing, recording, transcription and auto-generated meeting notes. |
-| <img src="icons/documents.svg" width="32"> | **Documents, Sheets & Slides**<br><sub>Business & Productivity</sub> | Office-compatible document processing. Read and generate Word, Excel and PowerPoint files from templates. |
+| <img src="icons/documents.svg" width="32"> | **Documents, Sheets & Slides**<br><sub>Business & Productivity</sub> | Docs, Sheets and Slides editors with office-file import/export, formula evaluation and AI assistance. |
 | <img src="icons/channels.svg" width="32"> | **WhatsApp & Teams**<br><sub>Business & Productivity</sub> | WhatsApp Business API and the MS Teams bot framework, with template messages, proactive notifications and rich media. |
 | <img src="icons/crm.svg" width="32"> | **People / CRM**<br><sub>Business & Productivity</sub> | Contact management with CRM-style relationship tracking, tagging, deal pipelines and automated follow-up reminders. |
 | <img src="icons/knowledge-base.svg" width="32"> | **Knowledge Base**<br><sub>AI & Intelligence</sub> | Automatic document ingestion with chunking, embedding and semantic search. PDFs, Word files and web pages all become queryable. |
@@ -128,8 +128,9 @@ src/
 └── <feature>/       thin shims re-exporting the matching crate
                      (e.g. src/drive/mod.rs -> pub use botdrive::*;)
 
-crates/             113 domain crates: botcrm, botcalendar, botdrive,
-                    botlearn, botcloud, botvibe, botsecurity-auth, ...
+crates/             137 workspace crates (domain and support): botcrm,
+                    botcalendar, botdrive, botlearn, botcloud, botvibe,
+                    botsecurity-auth, ...
 migrations/         Diesel migrations
 ```
 

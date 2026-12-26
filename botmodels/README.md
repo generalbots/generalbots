@@ -81,7 +81,7 @@ The interpreter still honors inherited `PYTHONHOME` and `PYTHONPATH` settings.
 `%LOCALAPPDATA%\GeneralBots\botmodels-api-key`. Pass the same value to
 botserver as `botmodels-api-key`.
 
-The wheelhouse is built by `scripts/wheelhouse.py` (see `plan`, `build`,
+The wheelhouse is built by `botmodels/scripts/wheelhouse.py` (see `plan`, `build`,
 `inspect` and `estimate`). It downloads torch/torchaudio/torchvision from
 PyTorch's CPU index so no `nvidia-*` CUDA wheels enter the archive, then the
 rest of the requirements from PyPI. The first run requires at least **6 GiB**
@@ -506,7 +506,7 @@ unit case.
 The reviewed manifest is `tests/offline-profile.json` and the test-only
 dependencies are in `requirements-test.txt` (pinned CPython 3.12 CPU profile,
 including `torch==2.16.0+cpu` from the same CPU index used by
-`scripts/wheelhouse.py`). Shipped `requirements.txt` stays free of pytest and
+`botmodels/scripts/wheelhouse.py`). Shipped `requirements.txt` stays free of pytest and
 model test dependencies. Inventory of the 13 files:
 
 | File | Style | Definitions | Offline profile | Imports/fixtures |

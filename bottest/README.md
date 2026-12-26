@@ -2,12 +2,12 @@
 
 <p align="center"><img src="../logo.svg" alt="General Bots" width="200"></p>
 
-**Version:** 7.0.0  
+**Version:** 7.2.2
 **Purpose:** Test infrastructure for General Bots ecosystem
 
-[![License](https://img.shields.io/badge/license-MIT-blue.svg)](./LICENSE)
+[![License](https://img.shields.io/badge/license-MIT-blue.svg)](../LICENSE)
 [![Built with Rust](https://img.shields.io/badge/built%20with-Rust-orange.svg?logo=rust&logoColor=white)](https://www.rust-lang.org/)
-[![Version](https://img.shields.io/badge/version-7.0.0-informational.svg)](https://github.com/generalbots/generalbots/releases)
+[![Version](https://img.shields.io/badge/version-7.2.2-informational.svg)](https://github.com/generalbots/generalbots/releases)
 [![Kind](https://img.shields.io/badge/kind-test%20infrastructure-6f42c1.svg)](./tests)
 [![Contributors](https://img.shields.io/github/contributors/generalbots/generalbots?style=flat)](https://github.com/generalbots/generalbots/graphs/contributors)
 [![Issues](https://img.shields.io/github/issues/generalbots/generalbots)](https://github.com/generalbots/generalbots/issues)
@@ -25,7 +25,7 @@ Bottest provides the comprehensive testing infrastructure for the General Bots e
 
 The test harness handles service orchestration, mock servers, fixtures, and browser automation, making it easy to write comprehensive tests that cover the entire system from database operations to full user flows.
 
-For comprehensive documentation, see **[docs.generalbots.org](https://docs.generalbots.org)** or the **[BotBook](../botbook/src/17-testing)** for detailed guides and testing best practices.
+For comprehensive documentation, see **[docs.generalbots.org](https://docs.generalbots.org)** or the **[BotBook](../botbook/src/12-ecosystem-reference/testing.md)** for detailed guides and testing best practices.
 
 ---
 
@@ -254,8 +254,8 @@ read **only by a debug build** through the `botlib::dev_env_*` macros, so
 
 Rules for a new test knob:
 
-1. Never add a raw `std::env::var("GB_…")`: the guard
-   (`python3 scripts/env_allowlist.py --check`) fails on a new name.
+1. Never add a raw `std::env::var("GB_…")`: the Rust guard
+   (`quality-tools env_allowlist --check`) fails on a new name.
 2. Call `botlib::dev_env_truthy!("GB_NEW_SWITCH")`,
    `botlib::dev_env_present!("…")` or `botlib::dev_env_value!("…")`. The read is
    compiled out of a release build, so the release binary cannot be configured
@@ -320,7 +320,7 @@ The integration suite exercises the applications below end to end. Icons match t
 | <img src="../.github/svg/calendar.svg" width="20"> | **Calendar**<br><sub>Business & Productivity</sub> | CalDAV integration with event creation, conflict detection and automated reminder workflows. Syncs with Google, Outlook and Apple Calendar. |
 | <img src="../.github/svg/email.svg" width="20"> | **Email**<br><sub>Business & Productivity</sub> | IMAP/SMTP integration with automatic templating, attachment handling and trigger-based workflows across inbox, starred, sent and scheduled folders. |
 | <img src="../.github/svg/meet.svg" width="20"> | **Meet / Video**<br><sub>Business & Productivity</sub> | Video conferencing with screen sharing, recording, transcription and auto-generated meeting notes. |
-| <img src="../.github/svg/documents.svg" width="20"> | **Documents, Sheets & Slides**<br><sub>Business & Productivity</sub> | Office-compatible document processing. Read and generate Word, Excel and PowerPoint files from templates. |
+| <img src="../.github/svg/documents.svg" width="20"> | **Documents, Sheets & Slides**<br><sub>Business & Productivity</sub> | Docs, Sheets and Slides editors with office-file import/export, formula evaluation and AI assistance. |
 | <img src="../.github/svg/channels.svg" width="20"> | **WhatsApp & Teams**<br><sub>Business & Productivity</sub> | WhatsApp Business API and the MS Teams bot framework, with template messages, proactive notifications and rich media. |
 | <img src="../.github/svg/crm.svg" width="20"> | **People / CRM**<br><sub>Business & Productivity</sub> | Contact management with CRM-style relationship tracking, tagging, deal pipelines and automated follow-up reminders. |
 | <img src="../.github/svg/knowledge-base.svg" width="20"> | **Knowledge Base**<br><sub>AI & Intelligence</sub> | Automatic document ingestion with chunking, embedding and semantic search. PDFs, Word files and web pages all become queryable. |
@@ -339,31 +339,32 @@ The integration suite exercises the applications below end to end. Icons match t
 
 ### Testing Documentation
 
-All testing documentation is located in `botbook/src/17-testing/`:
+Testing documentation lives in BotBook:
 
-- **README.md** - Testing overview and philosophy
-- **e2e-testing.md** - E2E test guide with examples
-- **architecture.md** - Testing architecture and design
-- **best-practices.md** - Best practices and patterns
-- **mock-servers.md** - Mock server configuration
-- **fixtures.md** - Fixture usage and creation
+- **[Testing reference](../botbook/src/12-ecosystem-reference/testing.md)** — overview and testing practice
+- **[E2E testing](../botbook/src/12-ecosystem-reference/e2e-testing.md)** — end-to-end flows
+- **[Testing & safety tooling](../botbook/src/02-architecture-packages/testing-safety.md)** — harness and safety rules
 
 ### Additional Resources
 
 - **[docs.generalbots.org](https://docs.generalbots.org)** - Full online documentation
 - **[BotBook](../botbook)** - Local comprehensive guide
-- **[Testing Best Practices](../botbook/src/17-testing/best-practices.md)** - Detailed testing guidelines
+- **[BotServer and API docs](../botbook/src/08-rest-api-tools/README.md)** - REST/WebSocket reference and tooling
 
 ---
 
 ## Related Projects
 
-| Project | Description |
-|---------|-------------|
-| [botserver](https://github.com/generalbots/generalbots) | Main API server (tested) |
-| [botui](https://github.com/GeneralBots/botui) | Web UI (E2E tested) |
-| [botlib](https://github.com/GeneralBots/botlib) | Shared library |
-| [botbook](https://github.com/GeneralBots/botbook) | Documentation |
+This repository is a single Rust workspace. The main components are:
+
+| Directory | Description |
+|-----------|-------------|
+| `botserver/` | Main API server (tested) |
+| `botui/` | Web UI — suite, cloud and login surfaces |
+| `botlib/` | Shared library |
+| `botapp/` | Tauri desktop wrapper |
+| `bottest/` | Cross-crate integration tests |
+| `botbook/` | Documentation |
 
 ---
 
@@ -377,11 +378,11 @@ All testing documentation is located in `botbook/src/17-testing/`:
 - **USE SELF** - In impl blocks, use Self not type name
 - **Reuse bootstrap** - Don't duplicate botserver installation logic
 - **Parallel safe** - Each test gets unique ports and directories
-- **Version 7.0.0** - Do not change without approval
-- **GIT WORKFLOW** - ALWAYS push to ALL repositories (github, pragmatismo)
+- **Version 7.2.2** - Match the root workspace version
+- **GIT WORKFLOW** - Commit to the single repository and push to `origin`
 
 ---
 
 ## License
 
-MIT - See [LICENSE](LICENSE) for details.
+MIT - See [LICENSE](../LICENSE) for details.

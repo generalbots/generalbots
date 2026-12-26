@@ -18,9 +18,11 @@ the authoritative locale; English is the second locale.
 | `ADVISORY-TEMPLATE.md`, `EDITORIAL-CHECKLIST.md` | Front-matter schema and two-person review gate |
 | `FORUM-BOUNDARY.md` | The forum is discussion; this tree is authoritative |
 
-`scripts/security/` holds the offline validators and generators. There is no
-backend dependency: the bulletin is published as static files, and the
-advisory API is a read-only contract that consumes the same records.
+`scripts/botcheck/src/bin/security-tools.rs` holds the offline validators and
+generators (`security-tools <subcommand>`), with dedicated guards such as
+`check-security-status-pages`. There is no backend dependency: the bulletin is
+published as static files, and the advisory API is a read-only contract that
+consumes the same records.
 
 No bug bounty exists. Reward budget is zero; public credit is the only
 incentive. No personal data, credentials or internal addresses are stored in

@@ -9,32 +9,39 @@ and writes the result to a GB XRM SQLite target.
 
 | Path | Purpose |
 |------|---------|
-| `scripts/xrm/import_entities.py` | Importer CLI and SQLite target writer |
-| `scripts/xrm/import_forms.py` | Legacy form runs/prompts importer (dry run by default) |
-| `scripts/xrm/categories.py` | Canonical taxonomy and legacy `kind`/`contact_type` mapping |
-| `scripts/xrm/integrity.py` | Pure portfolio rules (category, name, flags, tags) |
-| `scripts/xrm/pipeline_catalogue.py` | Default phase catalogue mirrored from the Rust seeds |
-| `scripts/xrm/pipeline_integrity.py` | Pure pipeline stage/deal rules and default phases |
-| `scripts/xrm/validate_integrity.py` | Integrity validator and repair CLI |
+| `scripts/botcheck/src/bin/xrm-tools.rs` | Importer and integrity CLI entry point |
+| `scripts/botcheck/src/bin/xrm_tools/import_entities.rs` | Entity importer and SQLite target writer |
+| `scripts/botcheck/src/bin/xrm_tools/import_forms.rs` | Legacy form runs/prompts importer (dry run by default) |
+| `scripts/botcheck/src/bin/xrm_tools/categories.rs` | Canonical taxonomy and legacy `kind`/`contact_type` mapping |
+| `scripts/botcheck/src/bin/xrm_tools/integrity.rs` | Pure portfolio rules (category, name, flags, tags) |
+| `scripts/botcheck/src/bin/xrm_tools/pipeline_catalogue.rs` | Default phase catalogue mirrored from the Rust seeds |
+| `scripts/botcheck/src/bin/xrm_tools/pipeline_integrity.rs` | Pure pipeline stage/deal rules and default phases |
+| `scripts/botcheck/src/bin/xrm_tools/validate_integrity.rs` | Integrity validator and repair CLI |
+| `scripts/botcheck/src/bin/xrm-tests.rs` | Offline importer and integrity tests |
 | `scripts/xrm/fixtures/sample_contacts.jsonl` | Synthetic fixture (example.com only) |
 | `scripts/xrm/fixtures/sample_forms.jsonl` | Synthetic form-run/prompt fixture (example.com only) |
-| `scripts/tests/test_xrm_import_entities.py` | Offline unit tests |
-| `scripts/tests/test_xrm_import_forms.py` | Offline form-state importer tests |
-| `scripts/tests/test_xrm_validate_integrity.py` | Offline integrity/repair tests |
 
 ## Usage
+
+Run from the repository root:
+
+```bash
+XRM="cargo run --locked --quiet --manifest-path scripts/botcheck/Cargo.toml --no-default-features --features tools --bin xrm-tools --"
+```
+
+The examples below reuse `XRM` from that block.
 
 Dry run (the default — writes nothing):
 
 ```bash
-python3 scripts/xrm/import_entities.py \
+$XRM import-entities \
   --source scripts/xrm/fixtures/sample_contacts.jsonl
 ```
 
 Apply to the target database:
 
 ```bash
-python3 scripts/xrm/import_entities.py \
+$XRM import-entities \
   --source scripts/xrm/fixtures/sample_contacts.jsonl \
   --target /tmp/xrm_target.db \
   --apply
@@ -43,7 +50,7 @@ python3 scripts/xrm/import_entities.py \
 Machine-readable report:
 
 ```bash
-python3 scripts/xrm/import_entities.py \
+$XRM import-entities \
   --source scripts/xrm/fixtures/sample_contacts.jsonl --json
 ```
 
@@ -57,7 +64,7 @@ Set the DSN in the environment (never hardcode credentials) and omit
 ```bash
 export XRM_SOURCE_DSN='postgresql://USER@HOST/LEGACY_DB'
 export XRM_SOURCE_TABLE='contacts'
-python3 scripts/xrm/import_entities.py --target /tmp/xrm_target.db
+$XRM import-entities --target /tmp/xrm_target.db
 ```
 
 `XRM_SOURCE_DSN` is passed to the local `psql` client through the
@@ -135,7 +142,7 @@ media, program, platform, lead, vendor, other
 ```
 
 Legacy values are normalised (lowercase, accents removed, separators folded
-to `_`) and matched through aliases in `scripts/xrm/categories.py`, for
+to `_`) and matched through aliases in `xrm_tools/categories.rs`, for
 example:
 
 | Legacy `kind` | Legacy `contact_type` | Canonical |
@@ -172,13 +179,13 @@ example:
 
 ## Form runs and prompts (autopilot state)
 
-`scripts/xrm/import_forms.py` imports the legacy autopilot state that the
+`xrm-tools import-forms` imports the legacy autopilot state that the
 runtime stores in `xrm_form_fill_runs` and `xrm_prompts`. It is dry-run by
 default and never sends or submits anything:
 
 ```bash
-python3 scripts/xrm/import_forms.py --source scripts/xrm/fixtures/sample_forms.jsonl
-python3 scripts/xrm/import_forms.py --source scripts/xrm/fixtures/sample_forms.jsonl \
+$XRM import-forms --source scripts/xrm/fixtures/sample_forms.jsonl
+$XRM import-forms --source scripts/xrm/fixtures/sample_forms.jsonl \
   --target /tmp/xrm_forms_target.db --apply
 ```
 
@@ -190,7 +197,7 @@ Prompts are versioned; the runtime loads the active version by slug.
 
 ## Integrity validation and repair (portfolios and pipelines)
 
-`scripts/xrm/validate_integrity.py` validates the migrated target and repairs a
+`xrm-tools validate-integrity` validates the migrated target and repairs a
 deterministic subset of defects. It is dry-run by default: an existing target is
 opened read-only and nothing is created or written. `--apply` persists the plan;
 running it again reports zero repairs, because every repair is derived from the
@@ -198,11 +205,11 @@ stored rows.
 
 ```bash
 # Dry run: report violations and the repair plan
-python3 scripts/xrm/validate_integrity.py --target /tmp/xrm_target.db
+$XRM validate-integrity --target /tmp/xrm_target.db
 
 # Apply, then verify idempotency
-python3 scripts/xrm/validate_integrity.py --target /tmp/xrm_target.db --apply
-python3 scripts/xrm/validate_integrity.py --target /tmp/xrm_target.db
+$XRM validate-integrity --target /tmp/xrm_target.db --apply
+$XRM validate-integrity --target /tmp/xrm_target.db
 ```
 
 The portfolio checks read `accounts`, `contacts` and `leads` (the tables the
@@ -239,9 +246,8 @@ Exit status: `0` when nothing is unrepairable, `1` when a manual issue remains,
 ## Tests
 
 ```bash
-python3 -m unittest scripts.tests.test_xrm_import_entities -v
-python3 -m unittest scripts.tests.test_xrm_import_forms -v
-python3 -m unittest scripts.tests.test_xrm_validate_integrity -v
+cargo run --locked --quiet --manifest-path scripts/botcheck/Cargo.toml \
+  --no-default-features --features tools --bin xrm-tests -- self-test
 ```
 
 The suite is offline and covers category mapping, org/person splitting,

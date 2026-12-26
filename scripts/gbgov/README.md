@@ -9,8 +9,8 @@ GitHub pre-release.
 |------|------------|----------|
 | `GeneralBotsLite-agent-rootfs-<v>-x86_64.tar.gz` | WSL2 root filesystem of the distro `GeneralBotsLite` | `build_wsl_rootfs.sh` |
 | `GeneralBotsLite-agent-workspace-office-<v>-x86_64.tar.xz` | Incus unified image, alias `gb-workspace-office` | `../build_vm_image.sh --profile office --export` |
-| `agent-runtime-manifest.json` | versions, sizes, SHA-256, image fingerprint | `agent_runtime_manifest.py merge` |
-| `SHA256SUMS` | the same checksums for `sha256sum -c` (covers the manifest too) | `agent_runtime_manifest.py merge` |
+| `agent-runtime-manifest.json` | versions, sizes, SHA-256, image fingerprint | `gb7-tools agent-runtime-manifest merge` |
+| `SHA256SUMS` | the same checksums for `sha256sum -c` (covers the manifest too) | `gb7-tools agent-runtime-manifest merge` |
 
 ## Releases
 
@@ -85,8 +85,8 @@ then check that `incus image info gb-workspace-office` reports the manifest's
 
 ## Manifest schema (`schema_version` 1)
 
-`agent_runtime_manifest.py` (`validate()`) is the executable form of this
-schema; `--self-test` exercises it.
+`gb7-tools agent-runtime-manifest` (`validate()`) is the executable form of
+this schema; `--self-test` exercises it.
 
 ```json
 {
@@ -170,7 +170,8 @@ same digests plus the manifest's own, for people verifying by hand.
 
 ```sh
 bash -n scripts/gbgov/build_wsl_rootfs.sh scripts/build_vm_image.sh
-python3 scripts/gbgov/agent_runtime_manifest.py --self-test
+cargo run --locked --quiet --manifest-path scripts/botcheck/Cargo.toml \
+  --no-default-features --features tools --bin gb7-tools -- agent-runtime-manifest --self-test
 bash scripts/build_vm_image.sh --profile office --verify
 bash scripts/gbgov/build_wsl_rootfs.sh --version 1.0.0 --out dist/rootfs.tar.gz --dry-run
 ```

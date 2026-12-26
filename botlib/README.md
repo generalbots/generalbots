@@ -2,12 +2,12 @@
 
 <p align="center"><img src="../logo.svg" alt="General Bots" width="200"></p>
 
-**Version:** 7.0.0  
+**Version:** 7.2.2
 **Purpose:** Shared library for General Bots workspace
 
 [![License](https://img.shields.io/badge/license-MIT-blue.svg)](./LICENSE.txt)
 [![Built with Rust](https://img.shields.io/badge/built%20with-Rust-orange.svg?logo=rust&logoColor=white)](https://www.rust-lang.org/)
-[![Version](https://img.shields.io/badge/version-7.0.0-informational.svg)](https://github.com/generalbots/generalbots/releases)
+[![Version](https://img.shields.io/badge/version-7.2.2-informational.svg)](https://github.com/generalbots/generalbots/releases)
 [![Kind](https://img.shields.io/badge/kind-shared%20library-6f42c1.svg)](./src)
 [![Contributors](https://img.shields.io/github/contributors/generalbots/generalbots?style=flat)](https://github.com/generalbots/generalbots/graphs/contributors)
 [![Issues](https://img.shields.io/github/issues/generalbots/generalbots)](https://github.com/generalbots/generalbots/issues)
@@ -169,7 +169,7 @@ BotLib is the shared foundation every application below is built on: common type
 | <img src="../.github/svg/calendar.svg" width="20"> | **Calendar**<br><sub>Business & Productivity</sub> | CalDAV integration with event creation, conflict detection and automated reminder workflows. Syncs with Google, Outlook and Apple Calendar. |
 | <img src="../.github/svg/email.svg" width="20"> | **Email**<br><sub>Business & Productivity</sub> | IMAP/SMTP integration with automatic templating, attachment handling and trigger-based workflows across inbox, starred, sent and scheduled folders. |
 | <img src="../.github/svg/meet.svg" width="20"> | **Meet / Video**<br><sub>Business & Productivity</sub> | Video conferencing with screen sharing, recording, transcription and auto-generated meeting notes. |
-| <img src="../.github/svg/documents.svg" width="20"> | **Documents, Sheets & Slides**<br><sub>Business & Productivity</sub> | Office-compatible document processing. Read and generate Word, Excel and PowerPoint files from templates. |
+| <img src="../.github/svg/documents.svg" width="20"> | **Documents, Sheets & Slides**<br><sub>Business & Productivity</sub> | Docs, Sheets and Slides editors with office-file import/export, formula evaluation and AI assistance. |
 | <img src="../.github/svg/channels.svg" width="20"> | **WhatsApp & Teams**<br><sub>Business & Productivity</sub> | WhatsApp Business API and the MS Teams bot framework, with template messages, proactive notifications and rich media. |
 | <img src="../.github/svg/crm.svg" width="20"> | **People / CRM**<br><sub>Business & Productivity</sub> | Contact management with CRM-style relationship tracking, tagging, deal pipelines and automated follow-up reminders. |
 | <img src="../.github/svg/knowledge-base.svg" width="20"> | **Knowledge Base**<br><sub>AI & Intelligence</sub> | Automatic document ingestion with chunking, embedding and semantic search. PDFs, Word files and web pages all become queryable. |
@@ -196,10 +196,12 @@ For complete documentation, guides, and API references:
 
 ## Related Projects
 
-- **[botserver](https://github.com/generalbots/generalbots)** - Main API server
-- **[botui](https://github.com/GeneralBots/botui)** - Web UI interface
-- **[botapp](https://github.com/GeneralBots/botapp)** - Desktop application
-- **[botbook](https://github.com/GeneralBots/botbook)** - Documentation
+| Directory | Description |
+|-----------|-------------|
+| `botserver/` | Main API server |
+| `botui/` | Web UI — suite, cloud and login surfaces |
+| `botapp/` | Tauri desktop wrapper |
+| `botbook/` | Documentation |
 
 ---
 
@@ -213,11 +215,11 @@ For complete documentation, guides, and API references:
 - **USE SELF** - In impl blocks, use Self not the type name
 - **DERIVE EQ** - Always derive Eq with PartialEq
 - **DISPLAY NOT TOSTRING** - Implement Display, not ToString
-- **Version 7.0.0** - Do not change without approval
-- **GIT WORKFLOW** - ALWAYS push to ALL repositories (github, pragmatismo)
+- **Version 7.2.2** - Match the root workspace version
+- **GIT WORKFLOW** - Commit to the single repository and push to `origin`
 
 ---
 
 ## License
 
-MIT - See [LICENSE](LICENSE) for details.
+MIT - See [LICENSE.txt](./LICENSE.txt) for details.

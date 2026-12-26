@@ -1,7 +1,7 @@
 # Office performance-budget gate (#2459, offline slice)
 
-Machine-readable performance budgets plus a zero-dependency Python gate. This
-is the **declarative + enforcement** half of #2459: it publishes per-app budgets
+Machine-readable performance budgets plus a Rust gate in `perf-tools`. This is
+the **declarative + enforcement** half of #2459: it publishes per-app budgets
 and fails a CI perf JSON report that breaks them. It does **not** collect
 telemetry, emit metrics, render dashboards, fire alerts or talk to a running
 server — those are separate slices of #2459 and remain out of scope here.
@@ -11,8 +11,7 @@ server — those are separate slices of #2459 and remain out of scope here.
 | File | Role |
 |------|------|
 | `perf_budgets.json` | Source of truth: per-app budgets and metric definitions. |
-| `check_perf_budgets.py` | Schema validator and CI report gate; dispatches `--self-test`. |
-| `perf_selftest.py` | Non-vacuity self-test (kept separate to keep each file small). |
+| `scripts/botcheck/src/bin/perf-tools.rs` | Schema validator, CI report gate, k6 snapshot converter and self-test. |
 | `README.md` | This document. |
 
 Budgets mirror the targets already declared in `ops/office-slo.yaml` (#2459):
@@ -77,22 +76,33 @@ or non-finite value is a breach, never a silent pass.
 
 ## Usage
 
-Run from anywhere; paths default to the files next to the script.
+Run from the repository root; paths default to `bottest/tools/perf/perf_budgets.json`.
 
 ```bash
 # 1. Validate the config schema (no report needed).
-python3 bottest/tools/perf/check_perf_budgets.py --validate-config
+cargo run --locked --quiet --manifest-path scripts/botcheck/Cargo.toml \
+  --no-default-features --features tools --bin perf-tools -- check-perf-budgets --validate-config
 
 # 2. Prove the gate is non-vacuous (no fixtures are written to the repo).
-python3 bottest/tools/perf/check_perf_budgets.py --self-test
+cargo run --locked --quiet --manifest-path scripts/botcheck/Cargo.toml \
+  --no-default-features --features tools --bin perf-tools -- check-perf-budgets --self-test
 
 # 3. Gate a CI perf report (text or JSON verdict).
-python3 bottest/tools/perf/check_perf_budgets.py --report /tmp/perf-report.json
-python3 bottest/tools/perf/check_perf_budgets.py --report /tmp/perf-report.json --json
+cargo run --locked --quiet --manifest-path scripts/botcheck/Cargo.toml \
+  --no-default-features --features tools --bin perf-tools -- \
+  check-perf-budgets --report /tmp/perf-report.json
+cargo run --locked --quiet --manifest-path scripts/botcheck/Cargo.toml \
+  --no-default-features --features tools --bin perf-tools -- \
+  check-perf-budgets --report /tmp/perf-report.json --json
 
 # Override the config if needed.
-python3 bottest/tools/perf/check_perf_budgets.py --config /tmp/budgets.json --report /tmp/perf-report.json
+cargo run --locked --quiet --manifest-path scripts/botcheck/Cargo.toml \
+  --no-default-features --features tools --bin perf-tools -- \
+  check-perf-budgets --config /tmp/budgets.json --report /tmp/perf-report.json
 ```
+
+A k6 summary can be converted to the snapshot shape with
+`perf-tools -- k6-to-snapshot --summary FILE --out FILE`.
 
 Exit codes: `0` all checks met · `1` a budget breach or failed self-test ·
 `2` the config or report is unusable. A CI step should treat any non-zero code

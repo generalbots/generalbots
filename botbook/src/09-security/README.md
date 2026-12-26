@@ -214,8 +214,8 @@ New handlers return `botsecurity_core::api_error::ApiError`, which implements
 The original driver/IO error is passed to the shared sanitizer and stays in the
 server log; `message`, `code` and `request_id` are the only fields clients
 should read. Handlers still returning `(StatusCode, String)` are legacy; their
-count is ratcheted down by `scripts/check_raw_error_strings.py`, a blocking CI
-guard. This envelope is the contract referenced by the API command catalog for
+count is ratcheted down by the Rust `check-raw-error-strings` CI guard
+(`cargo run --locked --quiet --manifest-path scripts/botcheck/Cargo.toml --no-default-features --features tools --bin check-raw-error-strings`). This envelope is the contract referenced by the API command catalog for
 LLM-driven calls.
 
 ## Office imports fail closed without a malware scanner (#2522, #2606)

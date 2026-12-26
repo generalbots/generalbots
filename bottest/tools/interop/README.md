@@ -1,12 +1,12 @@
 # interop — Office conversion-report generator + gate (#2463)
 
-Offline, stdlib-only generator and validator for a deterministic "what did GB's
-conversion lose?" report. Given a source Office file (DOCX/PPTX/XLSX) and the
-GB-converted output, it emits a JSON report of structural losses and a
-machine-readable metric-compatible font-fallback decision, then applies a gate
-that fails when a required feature is **silently** dropped. Companion to
-`tools/fidelity` (#2457) and `tools/officestress` (#2531); no server, browser,
-network or third-party package is used.
+Offline generator and validator for a deterministic "what did GB's conversion
+lose?" report. Given a source Office file (DOCX/PPTX/XLSX) and the GB-converted
+output, it emits a JSON report of structural losses and a machine-readable
+metric-compatible font-fallback decision, then applies a gate that fails when a
+required feature is **silently** dropped. Companion to `tools/fidelity` (#2457)
+and `tools/officestress` (#2531); no server, browser, network or third-party
+runtime is used.
 
 ## Scope
 
@@ -26,24 +26,27 @@ and the cross-format compare UI. Those remain tracked by #2463.
 
 ## Usage
 
-Run from the repository root (the tool imports its sibling `ix_*` modules by
-script directory, so no package install is needed):
+Run from the repository root with the Rust `office-interop` binary:
 
 ```bash
 # Offline deterministic self-test on synthetic OOXML fixtures.
-python3 bottest/tools/interop/interop.py --self-test
+cargo run --locked --quiet --manifest-path scripts/botcheck/Cargo.toml \
+  --no-default-features --features tools --bin office-interop -- --self-test
 
 # Generate a report for a real source + GB-converted pair.
-python3 bottest/tools/interop/interop.py \
+cargo run --locked --quiet --manifest-path scripts/botcheck/Cargo.toml \
+  --no-default-features --features tools --bin office-interop -- \
   --source /tmp/source.docx --converted /tmp/converted.docx \
   --json /tmp/opencode/conversion-report.json
 
 # Print the report JSON to stdout instead of writing it.
-python3 bottest/tools/interop/interop.py \
+cargo run --locked --quiet --manifest-path scripts/botcheck/Cargo.toml \
+  --no-default-features --features tools --bin office-interop -- \
   --source /tmp/source.xlsx --converted /tmp/converted.xlsx
 
 # Validate a stored report: re-derive losses/decisions/gate and fail closed.
-python3 bottest/tools/interop/interop.py \
+cargo run --locked --quiet --manifest-path scripts/botcheck/Cargo.toml \
+  --no-default-features --features tools --bin office-interop -- \
   --validate /tmp/opencode/conversion-report.json
 ```
 
@@ -52,7 +55,7 @@ I/O. Output and fixtures default to `/tmp/opencode/` — never the repo root.
 
 ## Report schema
 
-`schema` is `gb-interop-conversion-report/1`; JSON is `sort_keys`, two-space
+`schema` is `gb-interop-conversion-report/1`; JSON is sorted, two-space
 indented, ASCII-escaped and newline-terminated.
 
 | Field | Meaning |
@@ -71,7 +74,7 @@ Visually similar but width-different pairs (Verdana/Tahoma→DejaVu Sans,
 Georgia→Liberation Serif, Comic Sans MS→Comic Neue) are `approximate` — warned
 but **not** claimed metric-compatible. Symbol fonts (Wingdings, Symbol, …) and
 unknown fonts are `unresolved`. GB's shipped inventory is listed in
-`ix_fonts.AVAILABLE_FONTS`.
+`office-interop.rs`.
 
 ### Gate semantics
 
@@ -92,11 +95,6 @@ a PASS.
 
 | File | Role |
 |---|---|
-| `interop.py` | CLI, self-test, report writing and validation entry point |
-| `ix_extract.py` | namespace-agnostic OOXML structural feature extraction |
-| `ix_fonts.py` | font inventory + metric-compatible fallback decisions |
-| `ix_report.py` | report build, loss/gate computation, validator |
-| `ix_fixtures.py` | deterministic synthetic OOXML fixture builders |
+| `scripts/botcheck/src/bin/office-interop.rs` | CLI, self-test, report writing and validation entry point |
 
-All modules are kept under 450 lines and import only the Python standard
-library (verified by the self-test's `stdlib-only imports` check).
+The implementation uses only the botcheck tooling dependencies and local files.

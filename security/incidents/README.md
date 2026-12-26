@@ -49,9 +49,10 @@ for a version/date/severity history.
    retype a severity — derive it from the recomputed CVSS v4.0 score.
 2. Regenerate the status page table from this file. Do not hand-edit the HTML
    table and the JSON independently.
-3. Run `python3 scripts/check_security_status_pages.py`. It exits non-zero on a
-   mismatch with the advisory source, an embargoed row, a missing fixed
-   version, or any email/IP/token-shaped string.
+3. Run the Rust status-pages guard:
+   `cargo run --locked --quiet --manifest-path scripts/botcheck/Cargo.toml --no-default-features --features tools --bin check-security-status-pages`.
+   It exits non-zero on a mismatch with the advisory source, an embargoed row,
+   a missing fixed version, or any email/IP/token-shaped string.
 4. The advisory publication workflow mirrors the whole static tree, including
    this file and the status page, to both independent surfaces (#2726).
 

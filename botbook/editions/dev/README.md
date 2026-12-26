@@ -31,7 +31,12 @@ Publishing paths:
 
 ## TOC
 
-The canonical TOC is `botbook/editions/dev/toc.json`.
+The canonical TOC is `botbook/editions/dev/toc.json`. `BOTBOOK` in the
+commands below stands for:
+
+```bash
+BOTBOOK="cargo run --locked --quiet --manifest-path scripts/botcheck/Cargo.toml --no-default-features --features tools --bin botbook-tools --"
+```
 
 It uses stable IDs and one title per locale. A generator produces:
 
@@ -48,12 +53,13 @@ SUMMARY.ru.md
 SUMMARY.zh-cn.md
 ```
 
-Commands:
+Commands (Rust `botbook-tools` binary from the repository root):
 
 ```bash
-python3 scripts/gen_botbook_dev_toc.py
-python3 scripts/gen_botbook_dev_toc.py --check
-python3 scripts/gen_botbook_dev_toc.py --stats
+BOTBOOK="cargo run --locked --quiet --manifest-path scripts/botcheck/Cargo.toml --no-default-features --features tools --bin botbook-tools --"
+$BOTBOOK gen_botbook_dev_toc
+$BOTBOOK gen_botbook_dev_toc --check
+$BOTBOOK gen_botbook_dev_toc --stats
 ```
 
 Do not hand-edit ten `SUMMARY` files. Edit `toc.json`.
@@ -61,8 +67,8 @@ Do not hand-edit ten `SUMMARY` files. Edit `toc.json`.
 ## Build
 
 ```bash
-python3 scripts/build_botbook_dev_i18n.py
-python3 scripts/build_botbook_dev_i18n.py --locale pt
+$BOTBOOK build_botbook_dev_i18n
+$BOTBOOK build_botbook_dev_i18n --locale pt
 ```
 
 Output lands in `botbook/book/dev/<locale>/`. The root book links to the
@@ -90,9 +96,9 @@ botbook/src/common/screen-atlas/
 translations. The generator renders one SVG per locale:
 
 ```bash
-python3 scripts/gen_screen_atlas_i18n.py
-python3 scripts/gen_screen_atlas_i18n.py --check
-python3 scripts/gen_screen_atlas_i18n.py --stats
+$BOTBOOK gen_screen_atlas_i18n
+$BOTBOOK gen_screen_atlas_i18n --check
+$BOTBOOK gen_screen_atlas_i18n --stats
 ```
 
 Current sample: `lite-assistant-chat`, generated in all ten languages.

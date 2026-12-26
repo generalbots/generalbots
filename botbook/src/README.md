@@ -4,121 +4,96 @@
 
 # General Bots Documentation
 
-Welcome to the General Bots documentation. This guide explains how to install, configure, extend, and deploy conversational AI bots using General Bots' template-based package system and BASIC scripting language.
-
+Welcome to the General Bots documentation. This guide explains how to install,
+configure, extend and deploy General Bots: the Rust multi-agent AI platform
+with a desktop suite, cloud console, BASIC scripting, knowledge bases and
+office applications.
 
 ## About This Documentation
 
-This documentation describes General Bots version 7.2.2.
+This documentation describes General Bots version **7.2.2**. The published
+site is [docs.generalbots.org](https://docs.generalbots.org); the source lives
+in `botbook/src/` with multilingual editions under `botbook/editions/`.
 
-The following chapters now contain accurate, verified documentation: Chapter 02 covering the package system with its template-based `.gbai` structure, Chapter 06 documenting the Rust architecture including the single-crate structure and module overview, Chapter 09 explaining core features, and the Introduction providing architecture and capabilities overview.
+The published reference pages under `src/08-rest-api-tools/generated/` and
+`src/12-ecosystem-reference/schema/` are generated from the code. Use the
+source paths in [AGENTS.md](../AGENTS.md) and [Maintaining BotBook](../AGENTS.md)
+as the authority when updating a page.
 
-Several areas have partial documentation that continues to improve. Chapter 05 on BASIC keywords includes working examples though the full reference needs expansion. Chapter 08 on tool integration has concepts documented while implementation details are being added. Chapter 11 on authentication reflects the implemented functionality but needs additional detail.
+## What Is General Bots?
 
-Documentation work continues on several modules. The UI module in `src/ui/`, the UI tree module in `src/ui_tree/`, the Riot compiler module in `src/riot_compiler/`, and the prompt manager in `src/prompt_manager/` all need comprehensive documentation. API endpoints, UI server routes, Drive integration details for S3-compatible storage, and LiveKit video conferencing integration are also being documented.
+General Bots is an open-source, self-hosted AI automation platform written in
+Rust. Its main pieces are:
 
+- **BotServer** (`botserver/`) — API, WebSocket, BASIC/Rhai runtime, agents,
+  knowledge-base retrieval, integrations and the app registry.
+- **BotUI** (`botui/`) — one Axum binary serving the desktop suite (`:3000`),
+  cloud console (`:4000`) and login surface (`:5000`).
+- **BotApp** (`botapp/`) — Tauri desktop and mobile wrapper around BotUI.
+- **BotLib** (`botlib/`) — shared types, branding, i18n catalogues and utilities.
+- **BotBook** (`botbook/`) — this documentation, the four editions and the
+  Astro docs site.
+- **BotModels** (`botmodels/`) — optional Python companion service for
+  multimodal inference (image, video, speech, vision and music).
 
-## What is General Bots?
+Bots are folders in Drive (`*.gbai`) made of BASIC dialogs (`.gbdialog`),
+knowledge-base documents (`.gbkb`), bot configuration (`.gbot`), UI themes and
+other packages. Templates under `bottemplates/` provide working starting points.
 
-General Bots is an open-source conversational AI platform written in Rust. The platform enables users to create intelligent chatbots through several integrated capabilities.
+## Getting Started
 
-BASIC Scripting provides simple `.bas` scripts for defining conversation flows without requiring traditional programming expertise. Template Packages organize bots as `.gbai` directories containing dialogs, knowledge bases, and configuration in a portable structure. Vector Search enables semantic document retrieval using Qdrant for intelligent information access. LLM Integration connects to local models, cloud APIs, and custom providers for natural language understanding. Auto-Bootstrap handles automated installation of PostgreSQL, cache, drive storage, and other dependencies. Multi-Bot Hosting allows running multiple isolated bots on a single server instance.
+1. Follow [Getting Started](./01-getting-started/README.md) to install and run
+   the platform.
+2. Read [Architecture & Packages](./02-architecture-packages/README.md) to
+   understand the workspace and `.gbai` package layout.
+3. Learn the BASIC language in
+   [BASIC Scripting](./04-basic-scripting/README.md).
+4. Explore the suite apps in
+   [User Interface](./07-user-interface/README.md), including
+   [Docs, Sheets and Slides](./14-office/README.md).
+5. Use the [REST API & Tools](./08-rest-api-tools/README.md) reference for
+   automation and integrations.
 
+## Documentation Map
 
-## Quick Start
-
-Getting started with General Bots follows a straightforward path. Begin with installation by following Chapter 01 on Run and Talk. Then explore the templates directory, particularly `templates/announcements.gbai/`, to see working examples. Create your own bot by copying a template and modifying it to suit your needs. Learn the BASIC scripting language through Chapter 05's reference documentation. Configure your bot in its `.gbot/` directory: behaviour in `PROMPT.md`, tools in `.gbdialog/`, and model, limits and integrations in the Settings app (`config.csv` is imported once for older bots and then retired). Finally, deploy by restarting General Bots to activate your changes.
-
-
-## Table of Contents
-
-### Part I - Getting Started
-
-Chapter 01 on Run and Talk covers installation and your first conversation with a bot.
-
-### Part II - Package System
-
-Chapter 02 on About Packages provides an overview of the template-based package system. This includes the `.gbai` Architecture explaining package structure and lifecycle, `.gbdialog` Dialogs for BASIC scripts, `.gbkb` Knowledge Base for document collections, `.gbot` Configuration for bot parameters, `.gbtheme` UI Theming for web interface customization, and `.gbdrive` File Storage for S3-compatible drive integration.
-
-### Part III - Knowledge Base
-
-Chapter 03 on gbkb Reference covers semantic search and vector database functionality.
-
-### Part IV - User Interface
-
-Chapter 04 on .gbui Interface Reference documents HTML templates and UI components.
-
-### Part V - Themes and Styling
-
-Chapter 05 on gbtheme CSS Reference explains CSS-based theme customization.
-
-### Part VI - BASIC Dialogs
-
-Chapter 06 on gbdialog Reference provides the complete BASIC scripting reference including keywords like TALK, HEAR, LLM, SET CONTEXT, USE KB, and many more.
-
-### Part VII - Extending General Bots
-
-Chapter 07 on gbapp Architecture Reference documents the internal architecture. This includes the Architecture Overview explaining the bootstrap process, Building from Source for compilation and features, Module Structure describing single-crate organization, Service Layer with module descriptions, Creating Custom Keywords for extending BASIC, and Adding Dependencies for Cargo.toml management.
-
-### Part VIII - Bot Configuration
-
-Chapter 08 on gbot Reference covers configuration and parameters.
-
-### Part IX - Tools and Integration
-
-Chapter 09 on API and Tooling explains function calling and tool integration.
-
-### Part X - Feature Deep Dive
-
-Chapter 10 on Feature Reference provides the complete feature list including Core Features documenting platform capabilities.
-
-### Part XI - Community
-
-Chapter 11 on Contributing provides development and contribution guidelines.
-
-### Part XII - Authentication and Security
-
-Chapter 12 on Authentication documents security features.
-
-### Appendices
-
-Appendix I on Database Model provides schema reference. The Glossary defines terms used throughout the documentation.
-
-
-## Architecture Overview
-
-General Bots is a monolithic Rust application organized as a single crate with clearly defined modules serving different purposes.
-
-### Core Modules
-
-The core modules handle fundamental bot functionality. The auth module provides Argon2 password hashing and session token management. The bot module manages bot lifecycle and coordination. The session module maintains persistent conversation state across interactions. The basic module implements the BASIC interpreter powered by the Rhai scripting engine. The llm and llm_models modules handle LLM provider integration for multiple backends. The context module manages conversation memory and context window optimization.
-
-### Infrastructure Modules
-
-Infrastructure modules provide the foundation for bot operations. The bootstrap module handles auto-installation of all required components. The package_manager module manages PostgreSQL, cache, drive storage, and other services. The web_server module implements the Axum HTTP REST API. The drive module integrates S3-compatible storage and vector database access. The config module handles environment configuration loading and validation.
-
-### Feature Modules
-
-Feature modules add specific capabilities to the platform. The automation module provides cron scheduling and event-driven processing. The email module offers optional IMAP and SMTP integration. The meet module enables LiveKit video conferencing. The channels module supports multi-channel deployment across different platforms. The file module handles document processing for PDF and other formats. The drive_monitor module watches file system changes for automatic updates.
-
+| Chapter | Contents |
+|---------|----------|
+| [01 Getting Started](./01-getting-started/README.md) | Install, local domains, first bot, sessions |
+| [02 Architecture & Packages](./02-architecture-packages/README.md) | Workspace crates, `.gbai` packages, templates, deployment |
+| [03 Knowledge & AI](./03-knowledge-ai/README.md) | Knowledge bases, RAG, AI features |
+| [04 BASIC Scripting](./04-basic-scripting/README.md) | Keywords, dialogs, templates and scripting |
+| [05 Multi-Agent](./05-multi-agent/README.md) | Multiple bots, routing and orchestration |
+| [06 Channels](./06-channels/README.md) | Web, WhatsApp, Teams, email and other channels |
+| [07 User Interface](./07-user-interface/README.md) | Suite apps, desktop shell, i18n and how-to guides |
+| [08 REST API & Tools](./08-rest-api-tools/README.md) | API reference, tooling and integration |
+| [09 Security](./09-security/README.md) | Security model, compliance and active-content rules |
+| [10 Configuration & Deployment](./10-configuration-deployment/README.md) | Settings, services, operations and runbooks |
+| [11 Hardware & Scaling](./11-hardware-scaling/README.md) | Sizing, scaling and mobile |
+| [12 Ecosystem Reference](./12-ecosystem-reference/README.md) | Generated schema/catalog reference and glossary |
+| [13 AI OS](./13-ai-os/README.md) | OS-level capabilities and skills |
+| [14 Office](./14-office/README.md) | Docs, Sheets, Slides, fidelity and limitations |
 
 ## Technology Stack
 
-General Bots is built on a modern Rust technology stack. The application uses Rust 2021 edition for safety and performance. Web handling uses Axum combined with Tower middleware and Tokio async runtime. Database access uses the Diesel ORM with PostgreSQL as the backing store. Caching uses a Redis-compatible cache component for session and data caching. Storage uses the AWS SDK for S3-compatible drive operations. Vector database functionality uses Qdrant for semantic search when enabled. Scripting uses the Rhai engine to power the BASIC interpreter. Security uses Argon2 for password hashing and AES-GCM for encryption. Optional desktop deployment uses Tauri for native applications.
-
+Rust 2021 · Axum + Tower + Tokio · Diesel + PostgreSQL · Valkey-compatible
+cache · S3-compatible Drive storage (OtterIO) · Qdrant vector search · Rhai
+BASIC engine · Vault secrets · Tauri desktop shell.
 
 ## Project Information
 
-The current version is 7.2.2 released under the MIT license. The source repository is available at https://github.com/generalbots/generalbots. The project is maintained by open-source contributors from GeneralBots.org and the broader community.
-
+Version 7.2.2, MIT license. Source repository:
+<https://github.com/generalbots/generalbots>. Maintained by open-source
+contributors from GeneralBots.org and the community.
 
 ## Documentation Status
 
-This documentation is a living document that evolves alongside the codebase. Contributions are welcome from anyone who wants to improve it.
-
-If you find inaccuracies or gaps in the documentation, the best approach is to check the source code in `src/` for the ground truth implementation. Submit documentation improvements via pull requests on GitHub. Report issues through the GitHub issue tracker so they can be tracked and addressed.
-
+Documentation is a living document. When a sentence disagrees with the code,
+the source is the authority: check the relevant file under `botserver/`,
+`botui/`, `botapp/`, `botlib/`, `botschema/` or `bottemplates/`. Report gaps
+and submit improvements through the GitHub issue tracker and pull requests.
 
 ## Next Steps
 
-Start with the Introduction for a comprehensive overview of General Bots concepts and capabilities. Alternatively, jump directly to Chapter 01 on Run and Talk to install and run General Bots immediately.
+Start with [Getting Started](./01-getting-started/README.md) for installation,
+or read [Architecture & Packages](./02-architecture-packages/README.md) for the
+platform overview.
