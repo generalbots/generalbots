@@ -3115,6 +3115,7 @@ dependencies = [
  "botooxml",
  "botsecurity-auth",
  "botsecurity-core",
+ "cfb 0.14.0",
  "chrono",
  "csv",
  "diesel",

@@ -16,6 +16,7 @@ botsecurity-core = { workspace = true }
 botooxml = { workspace = true }
 chrono = { workspace = true, features = ["serde", "clock"] }
 csv = { workspace = true }
+cfb = "0.14.0"
 diesel = { workspace = true, features = ["postgres", "r2d2", "chrono", "serde_json", "uuid"] }
 log = { workspace = true }
 quick-xml = { workspace = true }

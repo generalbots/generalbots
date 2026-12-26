@@ -229,3 +229,67 @@ fn write_candidate_artifact_for_projectlibre_uat() {
     std::fs::write(&root, &bytes).expect("write candidate mpp");
     assert!(bytes.len() > 512);
 }
+
+fn cfb_stream(file: &mut cfb::CompoundFile<std::io::Cursor<Vec<u8>>>, path: &str) -> Vec<u8> {
+    use std::io::Read;
+    let mut stream = file.open_stream(path).expect("stream exists");
+    let mut bytes = Vec::new();
+    stream.read_to_end(&mut bytes).expect("stream reads");
+    bytes
+}
+
+fn stream_u32(bytes: &[u8], at: usize) -> u32 {
+    u32::from_le_bytes(bytes[at..at + 4].try_into().expect("four bytes"))
+}
+
+#[test]
+fn candidate_has_projectlibre_compat_streams_after_post_processing() {
+    let (project, tasks, resources, assignments) = sample();
+    let bytes = candidate_copy(&project, &tasks, &resources, &assignments).expect("candidate");
+    let mut file =
+        cfb::CompoundFile::open(std::io::Cursor::new(bytes)).expect("candidate is CFB");
+
+    for storage in ["/   214", "/   214/CVba"] {
+        assert!(file.is_storage(storage), "missing storage {storage}");
+    }
+    for path in [
+        "/   214/Props",
+        "/   214/CV_iew/VarMeta",
+        "/   214/CTable/FixedMeta",
+        "/   214/CDrawing/Var2Data",
+    ] {
+        assert!(file.is_stream(path), "missing stream {path}");
+    }
+    for table in ["TBkndTask", "TBkndRsc", "TBkndAssn"] {
+        let props = cfb_stream(&mut file, &format!("/   114/{table}/Props"));
+        let key = 0x0440_0001u32.to_le_bytes();
+        assert!(
+            props.windows(4).any(|window| window == key),
+            "{table}/Props lacks the custom-field slot"
+        );
+    }
+
+    let assignment_meta = cfb_stream(&mut file, "/   114/TBkndAssn/VarMeta");
+    assert_eq!(stream_u32(&assignment_meta, 8), 1, "one assignment var entry");
+    assert_eq!(stream_u32(&assignment_meta, 24), 1, "assignment UID");
+    assert_eq!(
+        stream_u32(&assignment_meta, 24 + 8),
+        0x0F40_0047,
+        "assignment notes key"
+    );
+
+    let calendar_data = cfb_stream(&mut file, "/   114/TBkndCal/Var2Data");
+    let mut working_day = [0u8; 60];
+    working_day[0..2].copy_from_slice(&2u16.to_le_bytes());
+    working_day[2..4].copy_from_slice(&2u16.to_le_bytes());
+    working_day[8..10].copy_from_slice(&4800u16.to_le_bytes());
+    working_day[10..12].copy_from_slice(&7800u16.to_le_bytes());
+    working_day[20..22].copy_from_slice(&2400u16.to_le_bytes());
+    working_day[24..26].copy_from_slice(&2400u16.to_le_bytes());
+    assert!(
+        calendar_data
+            .windows(60)
+            .any(|window| window == working_day),
+        "calendar does not use the MPXJ/ProjectLibre day block layout"
+    );
+}

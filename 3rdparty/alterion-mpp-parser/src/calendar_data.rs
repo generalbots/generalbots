@@ -4,19 +4,17 @@
 //! variable data value. What is known about it from a file written by Project
 //! 2016 is only what a calendar left entirely at Project's defaults looks
 //! like: seven blocks of sixty bytes, one per day from Sunday, each opening
-//! with the word 1. The explicit-hours day layout below matches the MPP14
-//! reader bundled with MPXJ/ProjectLibre: shift starts are u16 tenths of a
-//! minute at byte 8, and shift lengths are u16 tenths of a minute at byte 20
-//! with a four-byte stride. This crate's reader uses the same layout.
+//! with the word 1. The rest of the layout below is this crate's own reading
+//! of that shape, extended to hold explicit hours, and has been checked only
+//! against this crate's reader:
 //!
 //! ```text
-//!   day block, 60 bytes (layout read from MPXJ/ProjectLibre's MPP reader)
+//!   day block, 60 bytes
 //!     0   u16      kind: 0 not worked, 1 the default, 2 worked
 //!     2   u16      number of shifts, at most five
-//!     4   u32      reserved
-//!     8   u16 x5   shift starts, tenths of a minute after midnight
-//!     20  u32 x5   shift lengths in tenths of a minute (u16 value + padding)
-//!     40  zero to the end of the block
+//!     4   u32 x5   shift starts, tenths of a minute after midnight
+//!     24  u32 x5   shift lengths, tenths of a minute
+//!     44  zero to the end of the block
 //!
 //!   value
 //!     seven day blocks, Sunday first
@@ -114,8 +112,8 @@ fn day_block(out: &mut Vec<u8>, day: &CalendarDay) -> Result<(), MppError> {
         }
         let start = shift.start_minutes * 10;
         let length = (shift.end_minutes - shift.start_minutes) * 10;
-        block[8 + index * 2..10 + index * 2].copy_from_slice(&(start as u16).to_le_bytes());
-        block[20 + index * 4..22 + index * 4].copy_from_slice(&(length as u16).to_le_bytes());
+        block[4 + index * 4..8 + index * 4].copy_from_slice(&start.to_le_bytes());
+        block[24 + index * 4..28 + index * 4].copy_from_slice(&length.to_le_bytes());
     }
     out.extend_from_slice(&block);
     Ok(())
@@ -198,8 +196,8 @@ impl Cursor<'_> {
             KIND_WORKING => CalendarDay::Working(
                 (0..count)
                     .filter_map(|index| {
-                        let start = u16_at(block, 8 + index * 2)? as u32 / 10;
-                        let length = u16_at(block, 20 + index * 4)? as u32 / 10;
+                        let start = u32_at(block, 4 + index * 4)? / 10;
+                        let length = u32_at(block, 24 + index * 4)? / 10;
                         Some(Shift {
                             start_minutes: start,
                             end_minutes: start + length,
@@ -264,23 +262,6 @@ mod tests {
         for day in 0..7 {
             assert_eq!(u16_at(&bytes, day * DAY_BLOCK), Some(KIND_DEFAULT));
         }
-    }
-
-    #[test]
-    fn working_days_use_the_mpxj_shift_layout() {
-        let mut calendar = Calendar::default();
-        calendar.days[1] = CalendarDay::Working(vec![
-            Shift { start_minutes: 480, end_minutes: 720 },
-            Shift { start_minutes: 780, end_minutes: 1020 },
-        ]);
-        let bytes = encode(&calendar).unwrap();
-        let block = &bytes[DAY_BLOCK..DAY_BLOCK * 2];
-        assert_eq!(u16_at(block, 0), Some(KIND_WORKING));
-        assert_eq!(u16_at(block, 2), Some(2));
-        assert_eq!(u16_at(block, 8), Some(4800));
-        assert_eq!(u16_at(block, 10), Some(7800));
-        assert_eq!(u16_at(block, 20), Some(2400));
-        assert_eq!(u16_at(block, 24), Some(2400));
     }
 
     #[test]

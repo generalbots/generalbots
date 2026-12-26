@@ -6,10 +6,9 @@
 //! is the subset of fields this crate's model carries; everything else in a
 //! record is left zero, or "no date" for dates.
 //!
-//! `/   214` gets the minimal presentation storages MPXJ and ProjectLibre
-//! require to open an MPP14 file: empty view, filter and grouping streams and
-//! table/filter `Props`. Hyperlinks, the names given to spare fields and their
-//! lookup lists, and anything else the model does not hold are not written.
+//! Views, tables, filters and the other display settings Project keeps under
+//! `/   214` are not written. Neither are hyperlinks, the names given to spare
+//! fields and their lookup lists, nor anything else the model does not hold.
 
 use std::io::{Cursor, Write};
 
@@ -29,10 +28,6 @@ const PROJECT_CLSID: uuid::Uuid = uuid::Uuid::from_u128(0x74B7_8F3A_C8C8_11D1_BE
 const APPLICATION: &str = "Microsoft.Project 16.0";
 const FORMAT: &str = "MSProject.MPP14";
 const PROGRAM_ID: &str = "MSProject.Project.9";
-/// Root storage Project 2014+ uses for presentation tables, filters and views.
-const PRESENTATION_ROOT: &str = "/   214";
-/// Table `Props` key shared by custom-field values and field-name aliases.
-const TABLE_CUSTOM_FIELDS: u32 = 0x0440_0001;
 
 /// Build a whole file in memory.
 pub fn to_bytes(plan: &Plan) -> Result<Vec<u8>, MppError> {
@@ -65,12 +60,7 @@ pub fn to_bytes(plan: &Plan) -> Result<Vec<u8>, MppError> {
         let at = format!("{ROOT}/{name}");
         file.create_storage(&at)?;
         if table.has_props {
-            let props_bytes = if matches!(*name, TASKS | RESOURCES | BOOKINGS) {
-                props_stream(&[Prop::blob(TABLE_CUSTOM_FIELDS, vec![0u8; 12])])
-            } else {
-                props_stream(&[])
-            };
-            put(&mut file, &format!("{at}/Props"), &props_bytes)?;
+            put(&mut file, &format!("{at}/Props"), &props_stream(&[]))?;
         }
         put(&mut file, &format!("{at}/VarMeta"), &streams.var_meta)?;
         put(&mut file, &format!("{at}/Var2Data"), &streams.var2_data)?;
@@ -101,7 +91,6 @@ pub fn to_bytes(plan: &Plan) -> Result<Vec<u8>, MppError> {
 
     props.push(Prop::text(prop::TABLES, &names.join(",")));
     put(&mut file, &format!("{ROOT}/Props"), &props_stream(&props))?;
-    write_presentation(&mut file)?;
 
     file.flush()?;
     Ok(file.into_inner().into_inner())
@@ -113,26 +102,6 @@ fn put(
     bytes: &[u8],
 ) -> Result<(), MppError> {
     file.create_stream(path)?.write_all(bytes)?;
-    Ok(())
-}
-
-/// Minimal `/   214` presentation storage required by Microsoft Project and
-/// independent MPP14 readers (MPXJ/ProjectLibre). The tables carry valid empty
-/// stream headers; views, filters and saved view state stay empty.
-fn write_presentation(file: &mut cfb::CompoundFile<Cursor<Vec<u8>>>) -> Result<(), MppError> {
-    file.create_storage(PRESENTATION_ROOT)?;
-    put(file, &format!("{PRESENTATION_ROOT}/Props"), &props_stream(&[]))?;
-    for name in [
-        "CV_iew", "CReport", "CGrouping", "CFilter", "CTable", "CEdl", "CMap", "CDrawing",
-    ] {
-        let at = format!("{PRESENTATION_ROOT}/{name}");
-        file.create_storage(&at)?;
-        put(file, &format!("{at}/VarMeta"), &var_meta_header(0, 0))?;
-        put(file, &format!("{at}/Var2Data"), &[])?;
-        put(file, &format!("{at}/FixedMeta"), &fixed_meta_header(4, 0, 0))?;
-        put(file, &format!("{at}/FixedData"), &[])?;
-    }
-    file.create_storage(&format!("{PRESENTATION_ROOT}/CVba"))?;
     Ok(())
 }
 
@@ -934,8 +903,9 @@ fn booking_table(plan: &Plan) -> Result<Table, MppError> {
         set(&mut data2, GUID.1, &guid(BOOKING_KEYS, uid));
         table.rows.push(Row::live(data, data2));
 
-        let notes = booking.notes.as_deref().filter(|n| !n.is_empty()).unwrap_or("");
-        table.values.push((uid, NOTES, crate::rtf::encode(notes)));
+        if let Some(notes) = booking.notes.as_deref().filter(|n| !n.is_empty()) {
+            table.values.push((uid, NOTES, crate::rtf::encode(notes)));
+        }
     }
     Ok(table)
 }
@@ -1181,48 +1151,5 @@ mod tests {
         let text = String::from_utf8_lossy(&bytes);
         assert!(text.contains(FORMAT));
         assert_eq!(&bytes[12..28], &PROJECT_CLSID.to_bytes_le());
-    }
-
-    #[test]
-    fn generated_file_has_the_presentation_storage_mpxj_requires() {
-        let bytes = to_bytes(&Plan::default()).unwrap();
-        let file = cfb::CompoundFile::open(Cursor::new(bytes)).unwrap();
-        let entries: Vec<(String, bool)> = file
-            .walk()
-            .map(|entry| (entry.path().to_string_lossy().into_owned(), entry.is_stream()))
-            .collect();
-        let has = |path: &str, stream: bool| {
-            entries.iter().any(|(p, s)| p == path && *s == stream)
-        };
-        for path in ["/   214", "/   214/CVba"] {
-            assert!(has(path, false), "missing storage {path}");
-        }
-        for path in [
-            "/   214/Props",
-            "/   214/CV_iew/VarMeta",
-            "/   214/CReport/Var2Data",
-            "/   214/CGrouping/FixedMeta",
-            "/   214/CFilter/FixedData",
-            "/   214/CTable/VarMeta",
-            "/   214/CEdl/FixedMeta",
-            "/   214/CMap/FixedData",
-            "/   214/CDrawing/Var2Data",
-        ] {
-            assert!(has(path, true), "missing stream {path}");
-        }
-    }
-
-    #[test]
-    fn task_resource_and_assignment_props_carry_custom_field_slots() {
-        let bytes = to_bytes(&Plan::default()).unwrap();
-        for table in [TASKS, RESOURCES, BOOKINGS] {
-            let path = format!("{ROOT}/{table}/Props");
-            let mut file = cfb::CompoundFile::open(Cursor::new(bytes.clone())).unwrap();
-            let mut stream = file.open_stream(&path).unwrap();
-            let mut content = Vec::new();
-            std::io::Read::read_to_end(&mut stream, &mut content).unwrap();
-            let props = crate::blocks::Props::parse(&content);
-            assert_eq!(props.bytes(TABLE_CUSTOM_FIELDS).map(|b| b.len()), Some(12), "{table}");
-        }
     }
 }

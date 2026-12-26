@@ -335,7 +335,8 @@ pub fn candidate_copy(
         written_by: "Microsoft.Project 16.0".to_string(),
         warnings: Vec::new(),
     };
-    alterion_mpp_parser::to_bytes(&plan).map_err(|error| error.to_string())
+    let bytes = alterion_mpp_parser::to_bytes(&plan).map_err(|error| error.to_string())?;
+    super::mpp_compat::finalize_mpp14(bytes, plan.bookings.len())
 }
 
 #[cfg(test)]

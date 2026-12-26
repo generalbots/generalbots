@@ -22,7 +22,11 @@ key `739` fallback was restored. The upstream writer remains unverified against
 Microsoft Project desktop, and native `.mpp` writing remains **unadvertised**
 (`MPP_NATIVE_WRITE_VERIFIED=false`) until a recorded Microsoft Project desktop
 round trip exists (#4266); the writer is evaluated only through the candidate
-seam and independent container reader.
+seam and independent container reader. ProjectLibre 1.9.8/MPXJ compatibility
+post-processing (presentation storage, table property slots, assignment
+variable entries and calendar day layout) lives in General Bots at
+`botserver/crates/botproject/src/export/mpp_compat.rs`, not in the vendored
+crate, so upstream parser updates remain drop-in.
 
 The dependency's end-to-end proof fixtures live in
 `botserver/crates/botproject/tests/fixtures/mpp/` with their reference XML and

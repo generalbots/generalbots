@@ -107,10 +107,9 @@ pub fn read_bytes(bytes: &[u8]) -> Result<Plan, MppError> {
 /// The file has the storages, streams, record widths, field offsets and field
 /// maps of a file written by Project 2016, filled with what [`Plan`] carries:
 /// project properties, calendars, tasks, links, resources and assignments,
-/// with their work, costs, rates, baselines and spare fields. A minimal
-/// `/   214` presentation storage is written so MPXJ and ProjectLibre can open
-/// the file; hyperlinks, whose layout is only known well enough to read, and
-/// anything the model does not hold are left out. The whole file is built before anything is written,
+/// with their work, costs, rates, baselines and spare fields. Views and other
+/// display settings are not written, nor are hyperlinks, whose layout is only
+/// known well enough to read, nor anything the model does not hold. The whole file is built before anything is written,
 /// so a plan that cannot be stored leaves no partial file behind.
 pub fn write(plan: &Plan, path: impl AsRef<Path>) -> Result<(), MppError> {
     let bytes = to_bytes(plan)?;

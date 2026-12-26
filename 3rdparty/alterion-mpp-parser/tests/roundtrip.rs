@@ -566,9 +566,8 @@ fn stream(bytes: &[u8], path: &str) -> Vec<u8> {
 /// The pattern a file written by Project 2016 follows, as observed in one,
 /// stated here rather than copied from it.
 ///
-/// The root holds `\x01CompObj`, both summary property sets, `Props14`,
-/// the `/   114` storage and the minimal `/   214` presentation storage
-/// required by MPXJ and ProjectLibre. The `/   114` storage holds `Props` and one storage per
+/// The root holds `\x01CompObj`, both summary property sets, `Props14` and
+/// the `/   114` storage. That storage holds `Props` and one storage per
 /// table. The tables that carry records have all six of `FixedMeta`,
 /// `FixedData`, `Fixed2Meta`, `Fixed2Data`, `VarMeta` and `Var2Data`; tasks,
 /// resources and assignments have a `Props` of their own as well, and
@@ -591,21 +590,10 @@ fn the_container_follows_the_layout_project_writes() {
         "/\u{5}DocumentSummaryInformation",
         "/Props14",
         "/   114/Props",
-        "/   214/Props",
-        "/   214/CV_iew/VarMeta",
-        "/   214/CReport/Var2Data",
-        "/   214/CGrouping/FixedMeta",
-        "/   214/CFilter/FixedData",
-        "/   214/CTable/VarMeta",
-        "/   214/CEdl/FixedMeta",
-        "/   214/CMap/FixedData",
-        "/   214/CDrawing/Var2Data",
     ] {
         assert!(has(root_stream, true), "{root_stream:?}");
     }
     assert!(has("/   114", false));
-    assert!(has("/   214", false));
-    assert!(has("/   214/CVba", false));
 
     let six = ["FixedMeta", "FixedData", "Fixed2Meta", "Fixed2Data", "VarMeta", "Var2Data"];
     for (table, own_props) in [
