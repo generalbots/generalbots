@@ -1,0 +1,26 @@
+name: MPP writer and desktop fixture evidence
+
+on:
+  push:
+    branches: [ci-mpp-evidence]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  mpp:
+    name: MPP fixture and writer tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: ./.github/actions/rust-setup
+        with:
+          cache-scope: mpp-evidence
+      - name: Project MPP writer, roundtrip and desktop fixture tests
+        run: |
+          cargo test --locked -p botproject --lib export::mpp
+          cargo test --locked -p botproject --lib import::mpp_plan
+          cargo test --locked -p botproject --test mpp_reader_integration
+          cargo test --locked -p botproject --lib
