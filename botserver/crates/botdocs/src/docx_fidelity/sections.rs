@@ -298,7 +298,8 @@ pub(crate) fn validate_section_relationships(
                     ));
                     continue;
                 };
-                if !kind.to_ascii_lowercase().contains(label) {
+                let expected_kind_suffix = format!("/{label}");
+                if !kind.to_ascii_lowercase().ends_with(&expected_kind_suffix) {
                     errors.push(format!(
                         "section {} {} {} reference {} points at relationship type {kind} ({scope})",
                         section.index + 1,

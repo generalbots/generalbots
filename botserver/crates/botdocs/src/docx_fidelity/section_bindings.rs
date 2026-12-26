@@ -44,10 +44,43 @@ pub fn section_page_ranges(document_xml: &str) -> Vec<SectionPageRange> {
     let mut pages_in_section = 1usize;
     let mut next_page = 1usize;
     let mut section_index = 0usize;
+    let mut textbox_depth = 0usize;
+    let mut fallback_depth = 0usize;
+    let mut removed_depth = 0usize;
     let mut pos = 0usize;
     while let Some(tag) = next_tag(document_xml, pos) {
         pos = tag.end;
         if tag.closing {
+            match tag.local {
+                "txbxContent" => textbox_depth = textbox_depth.saturating_sub(1),
+                "Fallback" => fallback_depth = fallback_depth.saturating_sub(1),
+                "del" | "moveFrom" => removed_depth = removed_depth.saturating_sub(1),
+                _ => {}
+            }
+            continue;
+        }
+        match tag.local {
+            "txbxContent" => {
+                if !tag.self_closing {
+                    textbox_depth += 1;
+                }
+                continue;
+            }
+            "Fallback" => {
+                if !tag.self_closing {
+                    fallback_depth += 1;
+                }
+                continue;
+            }
+            "del" | "moveFrom" => {
+                if !tag.self_closing {
+                    removed_depth += 1;
+                }
+                continue;
+            }
+            _ => {}
+        }
+        if textbox_depth > 0 || fallback_depth > 0 || removed_depth > 0 {
             continue;
         }
         match tag.local {

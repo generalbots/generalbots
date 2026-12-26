@@ -271,7 +271,7 @@ pub fn snapshot_fields(xml: &str, part: &str) -> Result<Vec<FieldSnapshot>, Stri
         let name = qualified(tag.body);
         if name == "w:fldSimple" {
             if tag.closing {
-                continue;
+                return Err("simple field end without a matching start".to_string());
             }
             let tag_xml = xml[tag.start..tag.end].to_string();
             let close = if tag.self_closing {
@@ -384,13 +384,11 @@ pub fn snapshot_fields(xml: &str, part: &str) -> Result<Vec<FieldSnapshot>, Stri
                     return Err("field result text appears before the separator".to_string());
                 }
             }
-            let Some(relative) = xml[tag.end..].find("</w:t>") else {
-                continue;
-            };
-            let close = tag.end + relative;
-            let text = decode_html_entities(&xml[tag.end..close]);
+            let close = matching_close(xml, tag.end, "w:t")
+                .ok_or_else(|| "unclosed field result text".to_string())?;
+            let text = decode_html_entities(&xml[tag.end..close.start]);
             append_result_to_open_fields(&mut stack, &text);
-            pos = close + "</w:t>".len();
+            pos = close.end;
             continue;
         }
     }
@@ -419,3 +417,7 @@ pub fn field_structures_in_part(xml: &str, part: &str) -> Result<Vec<FieldStruct
 pub fn validate_field_structure(xml: &str, part: &str) -> Result<(), String> {
     snapshot_fields(xml, part).map(|_| ())
 }
+
+#[cfg(test)]
+#[path = "fields_tests.rs"]
+mod tests;
