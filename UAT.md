@@ -32,6 +32,74 @@ losing each other's work?**
 5. File one issue per failed scenario using its ID in the title
    (`UAT DOC-03: …`).
 
+## Progressive UAT — CI first, visible browser, parallel lanes
+
+UAT is a continuous evidence loop, not a final gate. The fastest reliable model
+is **CI builds and tests while visible browser lanes verify production and
+offline agents prepare the next issues in parallel**. Never sit idle waiting for
+CI or a deploy: start or continue non-overlapping work, then attach the browser
+evidence when the deployed commit is ready.
+
+### 1. CI and deploy are the first lane
+
+- Push the focused commit and let CI/`srv1-bot-deploy` run the build, guards and
+  tests. Do not duplicate local Rust builds on the workstation; run only the
+  cheap checks locally (`node --check`, focused offline JS tests,
+  `git diff --check`, and targeted Rust syntax/format checks when available).
+- Before any production browser assertion, read `/api/product` and require the
+  deployed `commit` prefix to match the pushed commit. A stale UI synced with a
+  direct static push is not evidence for backend changes.
+- Static-only `botui/ui/*` fixes may be synced to production after commit, but
+  backend/API changes wait for the normal deploy. Never bypass a red guard or
+  hand-sync a stale UI tree while CI is red.
+
+### 2. Recycle Chromium and the Python CDP driver on this machine
+
+- Keep **one visible headed Chromium** on `DISPLAY=:0` for production UAT
+  (`headed=true`, no headless/Xvfb fallback) and reuse its process and Python
+  CDP driver across scenarios. Open a second headed Chromium only for a
+  simultaneous two-user login test, then close the extra one.
+- Use a **tab pool** (maximum 4 tabs, one per active issue). Recycle a finished
+  issue's tab immediately; never launch a fresh browser per assertion or per
+  agent. One short Python script = one action; print compact JSON state and stop.
+- Recycle worker state per run: use a per-run download/profile directory, wait
+  for downloads by comparing the directory before/after (unique fixture titles
+  avoid filename collisions), and remove disposable profiles and orphan
+  Chromium/Python processes after the run.
+- Reuse the shared CDP helper rather than duplicating login/navigation code in
+  each script. Credentials come only from the machine's ignored secret files;
+  never print or persist passwords/tokens.
+
+### 3. Parallelism without collisions
+
+- While CI/deploy runs, fan out up to 8 **offline** code agents on disjoint files
+  and different issues (one issue per agent, explicit file ownership, no
+  browser, no commit/push). License/integration maps and UI/app areas stay
+  disjoint so the driver can commit per area later.
+- Run browser UAT as a separate lane from offline edits: interactive production
+  checks wait for the deployed commit, while offline regression tests, locale
+  parity checks and fixture prep continue in parallel.
+- When an agent returns, verify its focused offline output before committing.
+  Commit per issue/area with explicit paths; rebase/push once the worktree is
+  quiet so in-flight edits are never autostashed or mixed into another batch.
+- Keep lanes moving in waves: **build in CI → offline agents + fixture prep →
+  visible browser evidence → cleanup/fix → repeat**. A blocked step in one lane
+  must not stop the others.
+
+### 4. Progressive evidence and closure
+
+- Every browser run records: `/api/product` commit prefix, visible headed
+  Chromium, a compact `criterion | observed | PASS/FAIL` table, JSON evidence
+  under the run directory, screenshot paths, and real artifact validation
+  (ZIP/OOXML package inspection and LibreOffice substitution when native
+  Microsoft Office is unavailable).
+- Clean up every disposable document/sheet/deck/fixture produced by the run and
+  record the cleanup HTTP statuses. Treat leaked fixtures as a failed cleanup,
+  not as accepted noise.
+- Close an issue only when every acceptance criterion has observed PASS; otherwise
+  leave it open with the exact FAIL/GAP and continue the loop with the next
+  issue. Do not wait for a perfect batch to advance the other lanes.
+
 ## Conventions
 
 | Token | Meaning |
