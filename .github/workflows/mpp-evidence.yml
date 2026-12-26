@@ -25,4 +25,4 @@ jobs:
           cargo test --locked -p botproject --test mpp_reader_integration
           cargo test --locked -p botproject --lib
           cargo test --manifest-path 3rdparty/alterion-mpp-parser/Cargo.toml
-          cargo test --locked --manifest-path scripts/botcheck/Cargo.toml --no-default-features --features tools --test apps-ui mpp_fixtures
+          cargo test --locked --manifest-path scripts/botcheck/Cargo.toml --test apps-ui mpp_fixtures
