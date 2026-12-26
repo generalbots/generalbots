@@ -137,6 +137,9 @@ pub fn platform_public_routes() -> Vec<PublicRoute> {
     routes.capability("/api/settings/sample/runs/:run/status");
     routes.capability("/api/settings/sample/runs/:run/records");
     routes.credential(Method::POST, "/api/settings/sample/runs/:run/records/:key/transition");
+    routes.credential(Method::POST, "/api/settings/sample/runs/:run/participants/:id/credentials");
+    routes.credential(Method::POST, "/api/settings/sample/runs/:run/participants/:id/revoke");
+    routes.credential(Method::POST, "/api/settings/sample/runs/:run/reset");
     routes.capability("/api/settings/sample/runs/:run/drive");
     routes.capability("/api/settings/sample/runs/:run/drive/content");
     routes.credential(Method::POST, "/api/settings/sample/runs/:run/drive/update");

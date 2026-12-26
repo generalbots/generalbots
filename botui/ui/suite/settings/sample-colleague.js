@@ -1,5 +1,6 @@
 /* Sample workday colleague sign-in and workspace (#4244).
  * Uses only the isolated gbs_ run-bound token; the password is never stored.
+ * All visible copy goes through catalog keys so the page follows the locale.
  */
 "use strict";
 (function (window, document) {
@@ -9,11 +10,18 @@
   var state = { token: null, runId: null, run: null, records: [], drive: null, source: null, role: "" };
 
   function byId(id) { return document.getElementById(id); }
-  function t(key, fallback) {
+  function t(key, fallback, params) {
+    var text = null;
     if (typeof window.gbT === "function") {
-      try { return window.gbT(key, fallback); } catch (_) { return fallback; }
+      try { text = window.gbT(key, fallback, params); } catch (_) { text = null; }
     }
-    return fallback;
+    if (text == null || text === key) text = fallback == null ? key : String(fallback);
+    if (params) {
+      Object.keys(params).forEach(function (name) {
+        text = text.replace(new RegExp("\\{\\s*\\$?\\s*" + name + "\\s*\\}", "g"), String(params[name]));
+      });
+    }
+    return text;
   }
   function esc(value) {
     return String(value == null ? "" : value).replace(/[&<>"']/g, function (ch) {
@@ -62,23 +70,32 @@
     var host = byId("workspace-drive");
     if (!host) return;
     var drive = state.drive || {};
+    var driveTitle = esc(t("sample-app-drive", "Drive"));
     if (drive.enabled === false) {
-      var disabledHtml = '<h2>' + esc(t("sample-app-drive", "Drive")) + '</h2><p class="muted">' + esc(t("sample-colleague-collaboration-disabled", "Collaboration is not enabled in this run.")) + '</p>';
-      host.innerHTML = disabledHtml;
+      host.innerHTML = '<h2>' + driveTitle + '</h2><p class="muted">' +
+        esc(t("sample-colleague-collaboration-disabled", "Collaboration is not enabled in this run.")) + '</p>';
       return;
     }
     var files = Array.isArray(drive.files) ? drive.files : [];
-    var html = '<h2>Drive working copies</h2><div class="row">' + (drive.folders || []).map(function (folder) {
-      return '<span class="badge">' + esc(folder) + '</span>';
-    }).join("") + '</div>';
+    var html = '<h2>' + esc(t("sample-colleague-drive-title", "Drive working copies")) + '</h2><div class="row">' +
+      (drive.folders || []).map(function (folder) {
+        return '<span class="badge">' + esc(folder) + '</span>';
+      }).join("") + '</div>';
     files.forEach(function (file) {
       var isWorkbook = /\.xlsx$/i.test(file.filename || file.path || "");
-      html += '<div class="item"><div class="row"><strong>' + esc(file.path) + '</strong><span class="muted">v' + esc(file.version) + ' · ' + esc(file.size) + ' bytes</span>' +
-        '<button type="button" data-download="' + esc(file.path) + '">Download</button></div>';
+      var meta = t("sample-colleague-file-meta", "v{ $version } · { $size } bytes", {
+        version: file.version, size: file.size
+      });
+      html += '<div class="item"><div class="row"><strong>' + esc(file.path) + '</strong><span class="muted">' + esc(meta) + '</span>' +
+        '<button type="button" data-download="' + esc(file.path) + '">' +
+        esc(t("sample-workday-download", "Download")) + '</button></div>';
       if (isWorkbook) {
-        html += '<div class="row"><label>Checked cell<input data-cell-file="' + esc(file.path) + '" value="E8" size="5" /></label>' +
-          '<label>New value<input data-cell-value="' + esc(file.path) + '" type="number" min="0" step="1" value="13" /></label>' +
-          '<button type="button" data-cell-update="' + esc(file.path) + '">Save cell</button></div>';
+        html += '<div class="row"><label>' + esc(t("sample-colleague-checked-cell", "Checked cell")) +
+          '<input data-cell-file="' + esc(file.path) + '" value="E8" size="5" /></label>' +
+          '<label>' + esc(t("sample-colleague-new-value", "New value")) +
+          '<input data-cell-value="' + esc(file.path) + '" type="number" min="0" step="1" value="13" /></label>' +
+          '<button type="button" data-cell-update="' + esc(file.path) + '">' +
+          esc(t("sample-colleague-save-cell", "Save cell")) + '</button></div>';
       }
       html += '</div>';
     });
@@ -92,18 +109,23 @@
     var actions = [];
     if (record.app_id === "approvals" || record.record_type === "approvals.request") {
       if (status === "pending" && role === "review") {
-        actions.push('<button type="button" data-transition="approve" data-key="' + esc(record.key) + '">Approve</button>');
-        actions.push('<button type="button" data-transition="return" data-key="' + esc(record.key) + '">Return for correction</button>');
+        actions.push('<button type="button" data-transition="approve" data-key="' + esc(record.key) + '">' +
+          esc(t("sample-colleague-approve", "Approve")) + '</button>');
+        actions.push('<button type="button" data-transition="return" data-key="' + esc(record.key) + '">' +
+          esc(t("sample-colleague-return", "Return for correction")) + '</button>');
       }
       if (status === "returned" && role === "learner") {
-        actions.push('<button type="button" data-transition="resubmit" data-key="' + esc(record.key) + '">Resubmit</button>');
+        actions.push('<button type="button" data-transition="resubmit" data-key="' + esc(record.key) + '">' +
+          esc(t("sample-colleague-resubmit", "Resubmit")) + '</button>');
       }
     }
     if (record.app_id === "tasks" && status !== "done" && status !== "completed") {
-      actions.push('<button type="button" data-transition="complete" data-key="' + esc(record.key) + '">Complete</button>');
+      actions.push('<button type="button" data-transition="complete" data-key="' + esc(record.key) + '">' +
+        esc(t("sample-colleague-complete", "Complete")) + '</button>');
     }
     if (record.app_id === "mail" || record.app_id === "chat") {
-      actions.push('<button type="button" data-transition="reply" data-key="' + esc(record.key) + '">Reply</button>');
+      actions.push('<button type="button" data-transition="reply" data-key="' + esc(record.key) + '">' +
+        esc(t("sample-colleague-reply", "Reply")) + '</button>');
     }
     return actions.join("");
   }
@@ -116,18 +138,27 @@
       return ["mail", "tasks", "approvals", "sheet", "calendar", "analytics"].indexOf(record.app_id) !== -1;
     });
     var shown = priority.length ? priority : records.slice(0, 30);
-    var html = '<h2>Workday records (' + esc(records.length) + ')</h2>';
+    var html = '<h2>' + esc(t("sample-colleague-records-heading", "Workday records ({ $count })", {
+      count: records.length
+    })) + '</h2>';
     shown.forEach(function (record) {
       var payload = record.payload || {};
       var title = payload.title || payload.subject || record.key;
       var body = payload.body || payload.description || payload.summary || "";
       var status = payload.status || payload.folder || "";
       var history = Array.isArray(payload.history) ? payload.history : [];
-      html += '<div class="item" data-record-key="' + esc(record.key) + '"><div class="row"><span class="badge">' + esc(record.app_id) + '</span><strong>' + esc(title) + '</strong>' +
-        (status ? '<span class="badge">' + esc(status) + '</span>' : '') + '<span class="muted">' + esc(record.key) + '</span></div>' +
+      var totals = record.app_id === "sheet" && payload.totals
+        ? '<p class="muted">' + esc(t("sample-workday-checked", "Checked")) + ' ' +
+          esc(payload.totals.checked) + ' / ' + esc(payload.totals.planned) + ' · ' +
+          esc(t("sample-workday-pending", "Open")) + ' ' + esc(payload.totals.pending) + '</p>'
+        : "";
+      html += '<div class="item" data-record-key="' + esc(record.key) + '"><div class="row"><span class="badge">' +
+        esc(record.app_id) + '</span><strong>' + esc(title) + '</strong>' +
+        (status ? '<span class="badge">' + esc(status) + '</span>' : '') +
+        '<span class="muted">' + esc(record.key) + '</span></div>' +
         (body ? '<p>' + esc(String(body).slice(0, 700)) + '</p>' : '') +
         (history.length ? '<pre>' + esc(JSON.stringify(history, null, 2)) + '</pre>' : '') +
-        (record.app_id === "sheet" && payload.totals ? '<p class="muted">Checked ' + esc(payload.totals.checked) + ' / ' + esc(payload.totals.planned) + ' · pending ' + esc(payload.totals.pending) + '</p>' : '') +
+        totals +
         '<div class="row">' + recordActionButtons(record) + '</div></div>';
     });
     host.innerHTML = html;
@@ -138,11 +169,13 @@
     if (!run) return;
     byId("sign-in-card").classList.add("hidden");
     byId("workspace-card").classList.remove("hidden");
-    byId("workspace-title").textContent = (run.company || run.template || "Sample workday");
+    byId("workspace-title").textContent = (run.company || run.template || t("sample-workday-title", "Sample workday"));
     byId("workspace-role").textContent = state.role;
     byId("workspace-summary").textContent = [
-      run.case_id || "", run.locale_label || run.locale || "",
-      "revision " + (run.revision || 0), "status " + (run.status || "")
+      run.case_id || "",
+      run.locale_label || run.locale || "",
+      t("sample-colleague-revision", "Revision { $revision }", { revision: run.revision || 0 }),
+      t("sample-colleague-status", "Status { $status }", { status: run.status || "" })
     ].filter(Boolean).join(" · ");
     renderDrive();
     renderRecords();
@@ -153,7 +186,7 @@
     return request("GET", runBase() + "/status").then(function (result) {
       if (!result.ok) {
         if (result.status === 401 || result.status === 403) signOut();
-        else setError("Could not load the training workspace.");
+        else setError(t("sample-colleague-workspace-unavailable", "Could not load the training workspace."));
         return;
       }
       state.run = result.body.run || result.body;
@@ -171,7 +204,9 @@
         renderWorkspace();
         startEvents();
       });
-    }).catch(function () { setError("Could not reach the training workspace."); });
+    }).catch(function () {
+      setError(t("sample-colleague-workspace-unreachable", "Could not reach the training workspace."));
+    });
   }
 
   function startEvents() {
@@ -191,21 +226,21 @@
     var password = byId("sign-in-password").value || "";
     var requestedRun = (byId("run-id").value || "").trim();
     if (!email || !password) {
-      setError("Enter the training email and password.");
+      setError(t("sample-colleague-enter-credentials", "Enter the training email and password."));
       return;
     }
-    setStatus("sign-in-status", "Signing in…");
+    setStatus("sign-in-status", t("sample-colleague-signing-in", "Signing in…"));
     byId("sign-in-password").value = "";
     request("POST", API + "/sign-in", { email: email, password: password }).then(function (result) {
       if (!result.ok || !result.body.token) {
         setError(result.body && result.body.error === "credential_expired"
-          ? "This credential expired or was revoked. Ask the run owner for a fresh one."
-          : "Invalid training email or password.");
+          ? t("sample-colleague-credential-expired", "This credential expired or was revoked. Ask the run owner for a fresh one.")
+          : t("sample-colleague-invalid", "Invalid training email or password."));
         setStatus("sign-in-status", "");
         return;
       }
       if (requestedRun && result.body.run_id && requestedRun !== result.body.run_id) {
-        setError("This credential belongs to a different training run.");
+        setError(t("sample-colleague-wrong-run", "This credential belongs to a different training run."));
         setStatus("sign-in-status", "");
         return;
       }
@@ -216,7 +251,9 @@
       setError("");
       setStatus("sign-in-status", "");
       refresh();
-    }).catch(function () { setError("Could not reach the training sign-in service."); });
+    }).catch(function () {
+      setError(t("sample-colleague-signin-unreachable", "Could not reach the training sign-in service."));
+    });
   }
 
   function signOut() {
@@ -225,22 +262,27 @@
     try { window.sessionStorage.removeItem(TOKEN_KEY); window.sessionStorage.removeItem(TOKEN_RUN_KEY); } catch (_) {}
     byId("workspace-card").classList.add("hidden");
     byId("sign-in-card").classList.remove("hidden");
-    setStatus("sign-in-status", "Signed out.");
+    setStatus("sign-in-status", t("sample-colleague-signed-out", "Signed out."));
   }
 
   function transition(key, action) {
     var comment = "";
     if (action === "return" || action === "reply") {
-      try { comment = window.prompt(action === "return" ? "Reason for returning" : "Reply message", "") || ""; } catch (_) { comment = ""; }
+      var promptText = action === "return"
+        ? t("sample-colleague-return-prompt", "Reason for returning")
+        : t("sample-colleague-reply-prompt", "Reply message");
+      try { comment = window.prompt(promptText, "") || ""; } catch (_) { comment = ""; }
     }
     request("POST", runBase() + "/records/" + encodeURIComponent(key) + "/transition", { action: action, comment: comment })
       .then(function (result) {
         if (!result.ok) {
-          setError(result.body && result.body.message ? result.body.message : "That action could not be completed.");
+          setError(result.body && result.body.message ? result.body.message : t("sample-colleague-action-failed", "That action could not be completed."));
           return;
         }
         setError("");
-        setStatus("workspace-status", result.body.duplicate ? "Already recorded." : "Saved.");
+        setStatus("workspace-status", result.body.duplicate
+          ? t("sample-colleague-already-recorded", "Already recorded.")
+          : t("sample-colleague-saved", "Saved."));
         refresh();
       });
   }
@@ -249,11 +291,11 @@
     request("POST", runBase() + "/drive/update", { path: path, cell: cell, value: Number(value) })
       .then(function (result) {
         if (!result.ok) {
-          setError(result.body && result.body.message ? result.body.message : "The workbook update failed.");
+          setError(result.body && result.body.message ? result.body.message : t("sample-colleague-workbook-failed", "The workbook update failed."));
           return;
         }
         setError("");
-        setStatus("workspace-status", "Workbook saved.");
+        setStatus("workspace-status", t("sample-colleague-workbook-saved", "Workbook saved."));
         refresh();
       });
   }
@@ -276,6 +318,16 @@
     });
   }
 
+  function onLocaleChanged() {
+    try {
+      if (window.i18n && typeof window.i18n.translatePage === "function") {
+        window.i18n.translatePage(document);
+      }
+    } catch (_) {}
+    if (state.run) renderWorkspace();
+    if (state.token && state.runId) refresh();
+  }
+
   document.addEventListener("click", function (event) {
     var target = event.target;
     if (!target || !target.closest) return;
@@ -293,6 +345,11 @@
       updateCell(path, cellInput ? cellInput.value : "E8", valueInput ? valueInput.value : "13");
     }
   });
+
+  if (typeof window.addEventListener === "function") {
+    window.addEventListener("localeChanged", onLocaleChanged);
+    window.addEventListener("i18n:localeChanged", onLocaleChanged);
+  }
 
   function boot() {
     var params = new URLSearchParams(window.location.search || "");

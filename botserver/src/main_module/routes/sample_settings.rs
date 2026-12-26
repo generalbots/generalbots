@@ -126,11 +126,7 @@ fn build_preview(
             &format!("sample-group-{group}-name"),
             group_fallback_name(group),
         );
-        let description = translated(
-            locale,
-            &format!("sample-group-{group}-desc"),
-            &title,
-        );
+        let description = translated(locale, &format!("sample-group-{group}-desc"), &title);
         let mut items = fixture_items(locale, template_id, group);
         if group == "collaboration" {
             for filename in &file_names {
@@ -156,11 +152,7 @@ fn build_preview(
                 .collect(),
             None => Vec::new(),
         };
-        let counts = json!({
-            "items": items.len(),
-            "apps": app_entries.len(),
-            "files": file_metadata.len()
-        });
+        let counts = json!({"items": items.len(), "apps": app_entries.len(), "files": file_metadata.len()});
         examples.push(json!({
             "group": group,
             "key": format!("sample-fixture-{template_id}-{group}"),
@@ -191,6 +183,7 @@ fn build_preview(
         "examples": examples,
         "company": template.company,
         "case_id": template.case_id,
+        "next_meeting": format!("{}T11:00:00", catalog.reference_date), "next_meeting_time": "11:00",
         "reference_date": catalog.reference_date,
         "catalog_version": catalog.version,
         "staff": staff,
@@ -239,7 +232,7 @@ fn state_payload(
         "groups": state.groups,
         "enabled_groups": state.groups,
         "revision": state.revision,
-        "locale": state.locale,
+        "locale": state.locale, "display_locale": display_locale_code,
         "last_template": state.last_template,
         "group_availability": group_availability(display_locale)?,
         "templates": template_list(display_locale)?,

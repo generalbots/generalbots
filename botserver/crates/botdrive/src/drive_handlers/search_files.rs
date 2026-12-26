@@ -93,7 +93,7 @@ pub async fn search_files(
         // objects into their top-level folder, so a file inside a folder was
         // invisible to search.
         for key in keys {
-            if key.ends_with('/') {
+            if key.ends_with('/') || key.starts_with(".sample/") {
                 continue;
             }
             let Some(name) = key.rsplit('/').next().filter(|name| !name.is_empty()) else {

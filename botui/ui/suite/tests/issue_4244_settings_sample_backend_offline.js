@@ -209,6 +209,8 @@ const previewResponse = {
   ],
   company: "Colégio Farol",
   case_id: "EDU-126",
+  staff: [{ name: "Clara Vale", role: "operations" }, { name: "Raul Pina", role: "review" }],
+  next_meeting: "2026-09-16T11:00:00",
   reference_date: "2026-09-16",
   preview_only: true,
 };
@@ -223,13 +225,19 @@ for (const [group, apps] of Object.entries(catalog.app_groups)) {
   };
 }
 const templatesPayload = [
-  { id: "education", name: "Educação", task: previewResponse.task, company: "Colégio Farol", case_id: "EDU-126" },
+  {
+    id: "education", name: "Educação", task: previewResponse.task,
+    company: "Colégio Farol", case_id: "EDU-126",
+    staff: [{ name: "Clara Vale", role: "operations" }, { name: "Raul Pina", role: "review" }],
+    next_meeting: "2026-09-16T11:00:00", next_meeting_time: "11:00",
+  },
 ];
 let serverState = {
   template: null,
   groups: [],
   revision: 0,
   locale: null,
+  display_locale: "pt-BR",
   last_template: null,
   group_availability: availability,
   templates: templatesPayload,
@@ -348,7 +356,7 @@ vm.runInContext(script, sandbox, { filename: "settings-sample.js" });
   const previewCall = calls.find((call) => call.url.startsWith("/api/settings/sample/preview"));
   assert.ok(previewCall, "preview calls backend");
   assert.match(previewCall.url, /template=education/);
-  assert.match(previewCall.url, /groups=collaboration%2Cwork%2Cbilling%2Cutilities|groups=collaboration,work,billing,utilities/);
+  assert.match(previewCall.url, /groups=collaboration(%2C|,)work(%2C|,)xrm(%2C|,)billing(%2C|,)store(%2C|,)support(%2C|,)utilities(%2C|,)creative(%2C|,)development(%2C|,)operations/);
   assert.strictEqual(previewCall.headers["X-Locale"], "pt-BR");
   await new Promise((resolve) => setTimeout(resolve, 0));
   assert.ok(api.state.preview, "preview response stored");
@@ -361,7 +369,10 @@ vm.runInContext(script, sandbox, { filename: "settings-sample.js" });
   assert.ok(putCall, "apply sends PUT /api/settings/sample");
   assert.strictEqual(putCall.url, "/api/settings/sample");
   assert.strictEqual(putCall.body.template, "education");
-  assert.deepStrictEqual(Array.from(putCall.body.groups), ["collaboration", "work", "billing", "utilities"]);
+  assert.deepStrictEqual(Array.from(putCall.body.groups), [
+    "collaboration", "work", "xrm", "billing", "store",
+    "support", "utilities", "creative", "development", "operations",
+  ]);
   assert.strictEqual(putCall.body.expected_revision, 0);
   assert.strictEqual(putCall.headers["X-Locale"], "pt-BR");
   assert.strictEqual(api.state.confirmed.template, "education");

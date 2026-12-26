@@ -158,7 +158,7 @@ pub(crate) fn create_run(
     .bind::<BigInt, _>(bundle.pack_bytes)
     .bind::<Text, _>(bundle.pack_source.as_str())
     .bind::<Nullable<Text>, _>(Some(format!(
-        "Sample/{}",
+        ".sample/{}",
         run_short(run_id)
     )))
     .execute(&mut conn)

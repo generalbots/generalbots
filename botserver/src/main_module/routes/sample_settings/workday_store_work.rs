@@ -33,6 +33,134 @@ pub(crate) fn list_records(
     Ok(rows)
 }
 
+/// Role-scoped view of a sample run. The owner (learner) sees the whole
+/// workday; a test colleague sees only records they own, are assigned to,
+/// are copied on, or whose review/author role matches theirs. Learner drafts
+/// and private inbox items never leak to another role.
+pub(crate) fn list_records_for_actor(
+    pool: &Pool,
+    run_id: Uuid,
+    enabled_groups: &[String],
+    app_filter: Option<&str>,
+    role: &str,
+    participant_id: Option<Uuid>,
+    email: Option<&str>,
+) -> Result<Vec<RecordRow>, String> {
+    let mut rows = list_records(pool, run_id, enabled_groups, app_filter)?;
+    rows.retain(|row| record_visible_to_actor(row, role, participant_id, email));
+    Ok(rows)
+}
+
+fn payload_role_matches(payload: &Value, role: &str) -> bool {
+    const ROLE_FIELDS: &[&str] = &[
+        "owner_role",
+        "required_role",
+        "assignee_role",
+        "reviewer_role",
+        "from_role",
+        "to_role",
+        "author_role",
+        "reporter_role",
+        "owner",
+        "role",
+    ];
+    ROLE_FIELDS.iter().any(|field| {
+        payload
+            .get(*field)
+            .and_then(Value::as_str)
+            .is_some_and(|value| value.eq_ignore_ascii_case(role))
+    }) || payload
+        .get("actions")
+        .and_then(Value::as_array)
+        .is_some_and(|actions| {
+            actions.iter().any(|action| {
+                action
+                    .get("owner")
+                    .and_then(Value::as_str)
+                    .is_some_and(|value| value.eq_ignore_ascii_case(role))
+            })
+        })
+}
+
+fn payload_address_matches(payload: &Value, email: &str, role: &str) -> bool {
+    if email.is_empty() {
+        return false;
+    }
+    const ADDRESS_FIELDS: &[&str] = &["from", "to", "cc", "bcc", "address", "email"];
+    if ADDRESS_FIELDS.iter().any(|field| {
+        payload
+            .get(*field)
+            .and_then(Value::as_str)
+            .is_some_and(|value| value.eq_ignore_ascii_case(email))
+    }) {
+        return true;
+    }
+    if payload
+        .get("attendees")
+        .and_then(Value::as_array)
+        .is_some_and(|attendees| {
+            attendees.iter().any(|attendee| {
+                attendee
+                    .get("email")
+                    .and_then(Value::as_str)
+                    .is_some_and(|value| value.eq_ignore_ascii_case(email))
+            })
+        })
+    {
+        return true;
+    }
+    payload
+        .get("messages")
+        .and_then(Value::as_array)
+        .is_some_and(|messages| {
+            messages.iter().any(|message| {
+                message
+                    .get("role")
+                    .and_then(Value::as_str)
+                    .is_some_and(|value| value.eq_ignore_ascii_case(role))
+            })
+        })
+}
+
+pub(crate) fn record_visible_to_actor(
+    row: &RecordRow,
+    role: &str,
+    participant_id: Option<Uuid>,
+    email: Option<&str>,
+) -> bool {
+    if role == "learner" {
+        return true;
+    }
+    if let (Some(owner), Some(actor)) = (row.owner_participant_id, participant_id) {
+        if owner == actor {
+            return true;
+        }
+    }
+    let payload = &row.payload;
+    if payload
+        .get("draft")
+        .and_then(Value::as_bool)
+        .unwrap_or(false)
+        || payload
+            .get("folder")
+            .and_then(Value::as_str)
+            .is_some_and(|folder| folder.eq_ignore_ascii_case("Drafts"))
+    {
+        return false;
+    }
+    if row.app_id == "mail"
+        && payload
+            .get("folder")
+            .and_then(Value::as_str)
+            .is_some_and(|folder| folder.eq_ignore_ascii_case("INBOX"))
+        && row.owner_participant_id.is_none()
+    {
+        return false;
+    }
+    payload_role_matches(payload, role)
+        || email.is_some_and(|address| payload_address_matches(payload, address, role))
+}
+
 pub(crate) fn load_record_conn(
     conn: &mut PgConnection,
     run_id: Uuid,
@@ -86,6 +214,7 @@ pub(crate) fn transition_record(
     actor_role: &str,
     actor_user_id: Option<Uuid>,
     actor_participant_id: Option<Uuid>,
+    actor_email: Option<&str>,
     action: &str,
     comment: &str,
     idempotency_key: Option<&str>,
@@ -104,6 +233,9 @@ pub(crate) fn transition_record(
     let Some(mut record) = load_record_conn(&mut conn, run.id, identifier)? else {
         return Err(TransitionFailure::NotFound);
     };
+    if !record_visible_to_actor(&record, actor_role, actor_participant_id, actor_email) {
+        return Err(TransitionFailure::Forbidden);
+    }
     let required_role = record
         .payload
         .get("required_role")

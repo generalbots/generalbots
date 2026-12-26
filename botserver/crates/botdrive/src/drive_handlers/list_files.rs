@@ -72,7 +72,10 @@ pub async fn list_files(
                 &format!("Failed to list objects: {e}"),
             )
         })?;
-        let items = build_children_page_items(&full_prefix, &page.objects, &page.common_prefixes);
+        let objects: Vec<_> = page.objects.into_iter().filter(|o| !o.key.starts_with(".sample/")).collect();
+        let common_prefixes: Vec<_> = page.common_prefixes.into_iter()
+            .filter(|prefix| !prefix.starts_with(".sample/")).collect();
+        let items = build_children_page_items(&full_prefix, &objects, &common_prefixes);
         return Ok(Json(FileListResponse::Page(FileListPage {
             items,
             next_cursor: page.next_cursor,
@@ -99,7 +102,7 @@ pub async fn list_files(
     // appear as folders in the listing.
     let keys: Vec<String> = objects
         .iter()
-        .filter(|o| !o.key.starts_with(".versions/") && !o.key.starts_with(".trash/"))
+        .filter(|o| !o.key.starts_with(".versions/") && !o.key.starts_with(".trash/") && !o.key.starts_with(".sample/"))
         .map(|o| o.key.clone())
         .collect();
     let meta_map: HashMap<String, u64> = objects.into_iter().map(|o| (o.key, o.size)).collect();

@@ -122,7 +122,14 @@ pub(super) fn template_list(locale: &Locale) -> Result<Vec<Value>, &'static str>
                 "task": task,
                 "company": template.company,
                 "case_id": template.case_id,
-                "locales": locales
+                "locales": locales,
+                "staff": template.staff.iter().map(|member| json!({
+                    "name": member.name,
+                    "role": member.role,
+                    "alias": member.alias
+                })).collect::<Vec<_>>(),
+                "next_meeting": format!("{}T11:00:00", catalog.reference_date),
+                "next_meeting_time": "11:00"
             }))
         })
         .collect())

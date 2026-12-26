@@ -74,10 +74,14 @@ pub(crate) fn groups_of(run: &RunRow) -> Vec<String> {
 pub(crate) fn drive_location(run_id: Uuid, owner_user_id: Uuid, relative_path: &str) -> (String, String) {
     let owner = owner_user_id.to_string();
     let bucket = botdrive::user_scope::get_user_bucket(&owner);
+    // Keep the training mirror in the reserved `.sample/` namespace outside the
+    // ordinary `users/<owner>/` tree so normal Drive listings and search never
+    // expose sample files. The learner sees these copies through the sample
+    // Drive endpoints and the marked sample panel in the apps.
     let key = format!(
-        "users/{}/{}/{}",
+        ".sample/{}/{}/{}",
         owner,
-        format!("Sample/{}", workday_store::run_short(run_id)),
+        workday_store::run_short(run_id),
         relative_path.trim_matches('/')
     );
     (bucket, key)
@@ -110,6 +114,27 @@ pub(crate) async fn remove_run_mirror(state: &AppState, run_id: Uuid) {
     }
 }
 
+async fn remove_stale_mirror_key(
+    drive: &std::sync::Arc<dyn botlib::traits::DriveRepository>,
+    bucket: &str,
+    row: &DriveObjectRow,
+    next_key: &str,
+) {
+    if !row.drive_mirrored {
+        return;
+    }
+    let Some(previous) = row.drive_key.as_deref() else {
+        return;
+    };
+    if previous == next_key {
+        return;
+    }
+    let previous_bucket = row.drive_bucket.as_deref().unwrap_or(bucket);
+    if let Err(error) = drive.delete_object(previous_bucket, previous).await {
+        log::debug!("sample-workday: could not remove relocated mirror {}: {error}", row.path);
+    }
+}
+
 pub(crate) async fn mirror_single(
     state: &AppState,
     run: &RunRow,
@@ -135,6 +160,7 @@ pub(crate) async fn mirror_single(
         .put_object(&bucket, &key, content.content, Some(row.mime_type.as_str()))
         .await
         .map_err(|error| format!("mirror sample drive file: {error}"))?;
+    remove_stale_mirror_key(drive, &bucket, &row, &key).await;
     mark_drive_mirror(db_pool(state), run.id, row.id, &bucket, &key, true)?;
     Ok((bucket, key))
 }
@@ -195,6 +221,7 @@ pub(crate) async fn mirror_run_drive(
             .await
         {
             Ok(()) => {
+                remove_stale_mirror_key(drive, &bucket, row, &key).await;
                 if let Err(error) =
                     mark_drive_mirror(db_pool(state), run.id, row.id, &bucket, &key, true)
                 {

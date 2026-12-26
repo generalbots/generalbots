@@ -131,3 +131,49 @@ fn education_folders_include_localized_class_and_material_folders() {
     let retail = folder_labels("retail", "en");
     assert!(!retail.iter().any(|(key, _)| key == "classes"));
 }
+
+#[test]
+fn colleague_role_filter_hides_private_learner_records() {
+    use super::workday_store::{record_visible_to_actor, RecordRow};
+    use chrono::Utc;
+    use serde_json::json;
+    use uuid::Uuid;
+    let make = |app_id: &str, payload: serde_json::Value, owner: Option<Uuid>| RecordRow {
+        id: Uuid::nil(),
+        app_id: app_id.to_string(),
+        group_id: "collaboration".to_string(),
+        record_key: "k".to_string(),
+        record_type: "t".to_string(),
+        payload,
+        owner_participant_id: owner,
+        version: 1,
+        updated_at: Utc::now(),
+    };
+    let participant = Uuid::new_v4();
+    let other = Uuid::new_v4();
+    let email = "review@run-1.sample.invalid";
+    let draft = make("mail", json!({"folder": "Drafts", "draft": true, "cc": email}), None);
+    assert!(!record_visible_to_actor(&draft, "review", Some(participant), Some(email)));
+    let inbox = make("mail", json!({"folder": "INBOX", "to": "learner@run-1.sample.invalid", "cc": email}), None);
+    assert!(!record_visible_to_actor(&inbox, "review", Some(participant), Some(email)));
+    let sent = make("mail", json!({"folder": "Sent", "cc": email}), None);
+    assert!(record_visible_to_actor(&sent, "review", Some(participant), Some(email)));
+    let approval = make("approvals", json!({"required_role": "review"}), None);
+    assert!(record_visible_to_actor(&approval, "review", Some(participant), Some(email)));
+    let owned = make("tasks", json!({"title": "private"}), Some(participant));
+    assert!(record_visible_to_actor(&owned, "review", Some(participant), Some(email)));
+    assert!(record_visible_to_actor(&draft, "learner", None, None));
+    let learner_task = make("tasks", json!({"assignee_role": "learner"}), Some(other));
+    assert!(!record_visible_to_actor(&learner_task, "review", Some(participant), Some(email)));
+}
+
+#[test]
+fn sample_drive_mirror_stays_outside_the_ordinary_user_tree() {
+    use super::workday_ops::drive_location;
+    use uuid::Uuid;
+    let owner = Uuid::new_v4();
+    let (_, key) = drive_location(Uuid::new_v4(), owner, "Turmas/Planilha.xlsx");
+    assert!(key.starts_with(".sample/"));
+    assert!(!key.starts_with(&format!("users/{owner}/")));
+    assert!(key.ends_with("Turmas/Planilha.xlsx"));
+}

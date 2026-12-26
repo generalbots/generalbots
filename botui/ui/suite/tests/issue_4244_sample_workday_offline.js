@@ -197,6 +197,13 @@ assert.ok(store.includes("record.transition"));
 assert.ok(store.includes("idempotency_key"));
 assert.ok(store.includes("required_role"));
 assert.ok(store.includes("actor_role != required_role"), "review/approve actions check the permitted role");
+assert.ok(store.includes("record_visible_to_actor"), "record listing and transitions share a role filter");
+assert.ok(store.includes("list_records_for_actor"), "records returns role-filtered rows");
+assert.ok(handlers.includes("actor.email()"), "colleague records are filtered by role and address");
+assert.ok(read("botserver/src/main_module/routes/sample_settings/workday_routes.rs").includes('if run.status != "active"'), "stale owner links to suspended runs are denied");
+assert.ok(read("botserver/crates/botdrive/src/drive_handlers/search_files.rs").includes('key.starts_with(".sample/")'), "ordinary Drive search hides sample mirrors");
+assert.ok(read("botserver/src/main_module/routes/sample_settings/preview.rs").includes("next_meeting_time"), "template cards expose next meeting metadata");
+assert.ok(read("botserver/src/main_module/routes/sample_settings/preview.rs").includes('"staff"'), "template cards expose colleagues");
 
 // --- Seeded records / Drive / office round trip ---
 for (const fragment of [
@@ -220,7 +227,8 @@ assert.ok(store.includes("original_sha256"));
 assert.ok(store.includes("parse_eml"));
 assert.ok(store.includes("parse_ics"));
 assert.ok(ops.includes("botdrive::user_scope::get_user_bucket"));
-assert.ok(ops.includes('format!("Sample/{}"'));
+assert.ok(ops.includes('".sample/{}/{}/{}"'), "sample mirror stays in the reserved .sample namespace");
+assert.ok(ops.includes("remove_stale_mirror_key"), "relocated mirrors remove the legacy visible copy");
 assert.ok(ops.includes("mirror_run_drive"));
 assert.ok(ops.includes("remove_run_mirror"));
 assert.ok(ops.includes("delete_unedited_drive_objects"));
@@ -254,7 +262,7 @@ for (const locale of locales) {
     const match = line.match(/^([a-zA-Z0-9_-]+)\s*=\s*(.*)$/);
     if (match) entries[match[1]] = (match[2].match(/\$\s*[a-zA-Z0-9_]+\s*\}/g) || []).sort().join(",");
   }
-  assert.strictEqual(Object.keys(entries).length, 214, `${locale} has 214 sample keys`);
+  assert.strictEqual(Object.keys(entries).length, 274, `${locale} has 274 sample keys`);
   for (const key of [
     "sample-current-language", "sample-unavailable", "sample-preview-counts",
     "sample-credential-expiry", "sample-workday-active", "sample-workday-files",

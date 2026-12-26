@@ -162,3 +162,19 @@
   word-break: break-all;
 }
 #sample-section .sample-workday-drive .sample-meta { margin: 0.5rem 0; }
+#sample-section .sample-mode-row {
+  display: grid;
+  gap: 0.5rem;
+  margin-bottom: var(--id-space-3, 0.75rem);
+}
+#sample-section .sample-mode-option {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--id-space-3, 0.75rem);
+  min-height: 44px;
+  padding: 0.5rem 0.75rem;
+  border: 1px solid var(--id-line);
+  border-radius: var(--id-radius-sm);
+  cursor: pointer;
+}
+#sample-section .sample-preview-meta { margin: 0.35rem 0; }

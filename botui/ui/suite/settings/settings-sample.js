@@ -32,16 +32,16 @@
   ];
 
   var TEMPLATES = [
-    { id: "finance", nameKey: "sample-template-finance-name", fallback: "Finance", taskKey: "sample-template-finance-task", taskFallback: "Open a monthly statement folder, review a balance summary and locate the draft fee invoice for the same period.", groups: ["collaboration", "work", "billing", "xrm"] },
-    { id: "legal-services", nameKey: "sample-template-legal-services-name", fallback: "Legal & Professional Services", taskKey: "sample-template-legal-services-task", taskFallback: "Follow a matter from client intake to a review appointment and inspect a draft agreement and reimbursement request.", groups: ["collaboration", "work", "xrm", "billing", "support"] },
-    { id: "agribusiness", nameKey: "sample-template-agribusiness-name", fallback: "Agribusiness", taskKey: "sample-template-agribusiness-task", taskFallback: "Open a field log and weather summary, find a herd care date and review a feed supplier's stock list.", groups: ["collaboration", "work", "store", "utilities"] },
-    { id: "media-marketing", nameKey: "sample-template-media-marketing-name", fallback: "Media & Marketing", taskKey: "sample-template-media-marketing-task", taskFallback: "Find an advertiser brief, an editorial deadline, a plan change request and a draft renewal invoice.", groups: ["collaboration", "work", "creative", "xrm"] },
-    { id: "telecom", nameKey: "sample-template-telecom-name", fallback: "Telecom & Call Centers", taskKey: "sample-template-telecom-task", taskFallback: "Compare service plans, inspect an example bill and trace a device replacement ticket to its subscriber.", groups: ["collaboration", "work", "xrm", "support", "store", "billing"] },
-    { id: "engineering-manufacturing", nameKey: "sample-template-engineering-manufacturing-name", fallback: "Engineering & Manufacturing", taskKey: "sample-template-engineering-manufacturing-task", taskFallback: "Compare a project budget with a progress sheet, open an alert and inspect a scheduled maintenance visit.", groups: ["collaboration", "work", "store", "support", "operations"] },
-    { id: "logistics", nameKey: "sample-template-logistics-name", fallback: "Logistics", taskKey: "sample-template-logistics-task", taskFallback: "Follow a parcel from the pickup calendar to a route manifest, tracking update and delivery exception.", groups: ["collaboration", "work", "support", "xrm", "utilities"] },
-    { id: "healthcare", nameKey: "sample-template-healthcare-name", fallback: "Healthcare", taskKey: "sample-template-healthcare-task", taskFallback: "Open a fictional clinic schedule, a blank intake guide, a team handoff and a report request.", groups: ["collaboration", "work", "support", "utilities"] },
-    { id: "education", nameKey: "sample-template-education-name", fallback: "Education", taskKey: "sample-template-education-task", taskFallback: "Open class folders, inspect a lesson plan and attendance summary, find the review event and open a draft tuition invoice.", groups: ["collaboration", "work", "billing", "utilities"] },
-    { id: "retail", nameKey: "sample-template-retail-name", fallback: "Retail", taskKey: "sample-template-retail-task", taskFallback: "Browse a product with an accessory, compare stock and price, open a simulated sale and return, then follow the delivery ticket.", groups: ["collaboration", "work", "store", "xrm", "billing", "support"] }
+    { id: "finance", nameKey: "sample-template-finance-name", fallback: "Finance", taskKey: "sample-template-finance-task", taskFallback: "Open a monthly statement folder, review a balance summary and locate the draft fee invoice for the same period.", groups: ["collaboration", "work", "billing", "xrm"], company: "Bruma Capital", caseId: "FIN-204", colleagues: "Lia Prado, Theo Costa, Noa Lima, Ivo Alves, Eva Melo", nextMeeting: "2026-09-16T11:00:00" },
+    { id: "legal-services", nameKey: "sample-template-legal-services-name", fallback: "Legal & Professional Services", taskKey: "sample-template-legal-services-task", taskFallback: "Follow a matter from client intake to a review appointment and inspect a draft agreement and reimbursement request.", groups: ["collaboration", "work", "xrm", "billing", "support"], company: "Lume Legal", caseId: "JUR-318", colleagues: "Bia Neves, Davi Brito, Rui Vidal, Mara Lobo, Yuri Luz", nextMeeting: "2026-09-16T11:00:00" },
+    { id: "agribusiness", nameKey: "sample-template-agribusiness-name", fallback: "Agribusiness", taskKey: "sample-template-agribusiness-task", taskFallback: "Open a field log and weather summary, find a herd care date and review a feed supplier's stock list.", groups: ["collaboration", "work", "store", "utilities"], company: "Vale do Ipê", caseId: "AGR-416", colleagues: "Ana Rios, Caio Neri, Cora Leal, José Rocha, Nina Ramos", nextMeeting: "2026-09-16T11:00:00" },
+    { id: "media-marketing", nameKey: "sample-template-media-marketing-name", fallback: "Media & Marketing", taskKey: "sample-template-media-marketing-task", taskFallback: "Find an advertiser brief, an editorial deadline, a plan change request and a draft renewal invoice.", groups: ["collaboration", "work", "creative", "xrm"], company: "Estúdio Maré", caseId: "MID-523", colleagues: "Jo Lins, Luca Reis, Breno Sá, Inês Paiva, Tati Alves", nextMeeting: "2026-09-16T11:00:00" },
+    { id: "telecom", nameKey: "sample-template-telecom-name", fallback: "Telecom & Call Centers", taskKey: "sample-template-telecom-task", taskFallback: "Compare service plans, inspect an example bill and trace a device replacement ticket to its subscriber.", groups: ["collaboration", "work", "xrm", "support", "store", "billing"], company: "Nimbo Fibra", caseId: "TEL-640", colleagues: "Rosa Lima, Eric Dias, Iara Pires, Luís Paz, Sofia Klein", nextMeeting: "2026-09-16T11:00:00" },
+    { id: "engineering-manufacturing", nameKey: "sample-template-engineering-manufacturing-name", fallback: "Engineering & Manufacturing", taskKey: "sample-template-engineering-manufacturing-task", taskFallback: "Compare a project budget with a progress sheet, open an alert and inspect a scheduled maintenance visit.", groups: ["collaboration", "work", "store", "support", "operations"], company: "Cobalto Oficina", caseId: "ENG-752", colleagues: "Hugo Maia, Dora Pinto, Fábio Mora, Cléo Lima, Alex Melo", nextMeeting: "2026-09-16T11:00:00" },
+    { id: "logistics", nameKey: "sample-template-logistics-name", fallback: "Logistics", taskKey: "sample-template-logistics-task", taskFallback: "Follow a parcel from the pickup calendar to a route manifest, tracking update and delivery exception.", groups: ["collaboration", "work", "support", "xrm", "utilities"], company: "Rota do Cedro", caseId: "LOG-807", colleagues: "Elisa Vaz, Nilo Faria, Ari Teles, Mila Barros, Beto Lima", nextMeeting: "2026-09-16T11:00:00" },
+    { id: "healthcare", nameKey: "sample-template-healthcare-name", fallback: "Healthcare", taskKey: "sample-template-healthcare-task", taskFallback: "Open a fictional clinic schedule, a blank intake guide, a team handoff and a report request.", groups: ["collaboration", "work", "support", "utilities"], company: "Clínica Alvorada", caseId: "SAU-915", colleagues: "Lina Freire, Marc Rosa, Vera Silva, Dani Gil, Tom Silva", nextMeeting: "2026-09-16T11:00:00" },
+    { id: "education", nameKey: "sample-template-education-name", fallback: "Education", taskKey: "sample-template-education-task", taskFallback: "Open class folders, inspect a lesson plan and attendance summary, find the review event and open a draft tuition invoice.", groups: ["collaboration", "work", "billing", "utilities"], company: "Colégio Farol", caseId: "EDU-126", colleagues: "Clara Vale, Raul Pina, Yara Nunes, Enzo Valle, João Leite", nextMeeting: "2026-09-16T11:00:00" },
+    { id: "retail", nameKey: "sample-template-retail-name", fallback: "Retail", taskKey: "sample-template-retail-task", taskFallback: "Browse a product with an accessory, compare stock and price, open a simulated sale and return, then follow the delivery ticket.", groups: ["collaboration", "work", "store", "xrm", "billing", "support"], company: "Vento Urbano", caseId: "LOJ-237", colleagues: "Nara Lago, Léo Lopes, Sara Cruz, Rita Leão, Ícaro Reis", nextMeeting: "2026-09-16T11:00:00" }
   ];
 
   var APP_KEYS = {
@@ -150,7 +150,16 @@
     "sample-reset-cancelled": "Start over cancelled.",
     "sample-colleague-run": "Training run: {run}",
     "sample-workday-download": "Download",
-    "sample-workday-colleague-hint": "A colleague opens the sign-in page in a separate browser profile and uses their own email and password."
+    "sample-workday-colleague-hint": "A colleague opens the sign-in page in a separate browser profile and uses their own email and password.",
+    "sample-mode-label": "Workday setup",
+    "sample-mode-full": "Full workday",
+    "sample-mode-full-desc": "All available app groups are selected.",
+    "sample-mode-customize": "Customize",
+    "sample-mode-customize-desc": "Start from the suggested groups and adjust individual switches.",
+    "sample-start-workday": "Start workday",
+    "sample-card-company": "Company: { $company }",
+    "sample-card-colleagues": "Colleagues: { $colleagues }",
+    "sample-card-next-meeting": "Next meeting: { $time }"
   };
 
   var FIXTURES_EN = {
@@ -238,6 +247,7 @@
     credential: null,
     showResetConfirm: false,
     showColleagues: true,
+    mode: "full",
     knownRevision: -1
   };
 
@@ -307,6 +317,55 @@
       es: "Español", fr: "Français", de: "Deutsch", ja: "日本語", ko: "한국어", "zh-CN": "中文"
     };
     return labels[locale] || locale;
+  }
+
+  function meetingTimeLabel(value) {
+    if (!value) return "";
+    var text = String(value);
+    if (text.indexOf("T") !== -1) {
+      var parts = text.split("T");
+      var time = (parts[1] || "").slice(0, 5);
+      return time ? parts[0] + " " + time : text;
+    }
+    return text;
+  }
+
+  function colleaguesLabel(source, template) {
+    var names = [];
+    if (source && Array.isArray(source.staff)) {
+      names = source.staff.map(function (member) {
+        return typeof member === "string" ? member : (member && (member.name || member.display_name) || "");
+      }).filter(Boolean);
+    } else if (source && Array.isArray(source.colleagues)) {
+      names = source.colleagues.filter(function (name) { return typeof name === "string" && name.trim(); });
+    } else if (source && typeof source.colleagues === "string" && source.colleagues.trim()) {
+      names = source.colleagues.split(",").map(function (name) { return name.trim(); }).filter(Boolean);
+    } else if (template && template.colleagues) {
+      names = String(template.colleagues).split(",").map(function (name) { return name.trim(); }).filter(Boolean);
+    }
+    return names.join(", ");
+  }
+
+  function templateMetaText(template, preview) {
+    var company = (preview && preview.company) || (template && (template.company || template.name)) || "";
+    var colleagues = colleaguesLabel(preview, template);
+    var meeting = meetingTimeLabel(
+      (preview && (preview.next_meeting || preview.next_meeting_time)) ||
+      (template && (template.nextMeeting || template.next_meeting || template.next_meeting_time))
+    );
+    var parts = [];
+    if (company) parts.push(t("sample-card-company", { company: company }, "Company: " + company));
+    if (colleagues) parts.push(t("sample-card-colleagues", { colleagues: colleagues }, "Colleagues: " + colleagues));
+    if (meeting) parts.push(t("sample-card-next-meeting", { time: meeting }, "Next meeting: " + meeting));
+    return parts.join(" · ");
+  }
+
+  function modeFromGroups(groups) {
+    var available = availableGroupIds();
+    var selected = normalizeGroups(groups || []);
+    var allOn = available.length > 0 && selected.length === available.length &&
+      available.every(function (id) { return selected.indexOf(id) !== -1; });
+    return allOn ? "full" : "customize";
   }
 
   function escapeHtml(value) {
@@ -714,16 +773,27 @@
         else if (value && typeof value === "object") state.availability.apps[id] = value;
       });
     }
+    var displayLocale = body.display_locale || currentLocale();
     if (body.templates && Array.isArray(body.templates)) {
       body.templates.forEach(function (entry) {
         if (!entry || !entry.id) return;
         var local = templateById(entry.id);
-        if (local) {
-          if (entry.name) local.serverName = entry.name;
-          if (entry.task) local.serverTask = entry.task;
+        if (!local) return;
+        if (entry.name) { local.serverName = entry.name; local.serverLocale = displayLocale; }
+        if (entry.task) { local.serverTask = entry.task; local.serverLocale = displayLocale; }
+        if (entry.company) local.company = entry.company;
+        if (entry.case_id) local.caseId = entry.case_id;
+        if (Array.isArray(entry.staff)) {
+          local.colleagues = entry.staff.map(function (member) {
+            return typeof member === "string" ? member : (member && member.name || "");
+          }).filter(Boolean).join(", ");
+        }
+        if (entry.next_meeting_time || entry.next_meeting) {
+          local.nextMeeting = entry.next_meeting_time || entry.next_meeting;
         }
       });
     }
+    state.mode = modeFromGroups(state.confirmed.groups);
     if (Array.isArray(body.items)) state.active = body.items;
     else if (Array.isArray(body.examples)) state.active = body.examples;
     else if (Array.isArray(body.active)) state.active = body.active;
@@ -742,6 +812,7 @@
     state.loading = true;
     render();
     var retry = { kind: "load", method: "GET", path: API };
+    state.loadedLocale = currentLocale();
     return request("GET", API, undefined, loadAbort).then(function (result) {
       if (seq !== loadSeq) return state.confirmed;
       state.loading = false;
@@ -815,8 +886,16 @@
         };
       });
     }
-    if (source.template_name || source.name) base.templateName = source.template_name || source.name;
-    if (source.task || source.learning_task) base.task = source.task || source.learning_task;
+    var requestedLocale = normalizeLocale(locale);
+    var sourceLocale = source.locale ? normalizeLocale(source.locale) : requestedLocale;
+    if (sourceLocale === requestedLocale) {
+      if (source.template_name || source.name) base.templateName = source.template_name || source.name;
+      if (source.task || source.learning_task) base.task = source.task || source.learning_task;
+    }
+    if (source.company) base.company = source.company;
+    if (source.case_id) base.caseId = source.case_id;
+    if (source.staff) base.staff = source.staff;
+    if (source.next_meeting || source.next_meeting_time) base.next_meeting = source.next_meeting || source.next_meeting_time;
     if (source.locale) base.locale = source.locale;
     if (!base.templateName && template) base.templateName = gbT(template.nameKey, template.fallback);
     return base;
@@ -856,12 +935,18 @@
     });
   }
 
+  function suggestedGroups(templateId) {
+    var template = templateById(templateId);
+    return normalizeGroups(template ? template.groups : []);
+  }
+
   function selectTemplate(templateId) {
     var template = templateById(templateId);
     if (!template) return;
+    state.mode = "full";
     state.draft = {
       template: templateId,
-      groups: normalizeGroups(template.groups),
+      groups: availableGroupIds().length ? availableGroupIds() : normalizeGroups(template.groups),
       locale: currentLocale()
     };
     state.detail = null;
@@ -870,12 +955,28 @@
     refreshPreview();
   }
 
+  function setMode(mode) {
+    if (mode !== "full" && mode !== "customize") return Promise.resolve(false);
+    var templateId = selectedTemplateId();
+    state.mode = mode;
+    if (!templateId) { render(); return Promise.resolve(false); }
+    if (!state.draft || !state.draft.template) {
+      state.draft = { template: templateId, groups: [], locale: currentLocale() };
+    }
+    state.draft.groups = mode === "full" ? availableGroupIds() : suggestedGroups(state.draft.template);
+    state.detail = null;
+    clearError();
+    setStatus(t("sample-unsaved-preview"));
+    return refreshPreview();
+  }
+
   function cancelPreview() {
     previewSeq++;
     if (previewAbort) { try { previewAbort.abort(); } catch (_) {} previewAbort = null; }
     state.draft = null;
     state.preview = null;
     state.previewLoading = false;
+    state.mode = modeFromGroups(state.confirmed.groups);
     clearError();
     setStatus(t("sample-cancelled"));
     render();
@@ -969,6 +1070,7 @@
         revision: revision,
         locale: confirmedLocale
       };
+      state.mode = modeFromGroups(confirmedGroups);
       if (confirmedTemplate) state.lastTemplate = confirmedTemplate;
       if (Object.prototype.hasOwnProperty.call(response, "run")) state.run = response.run || null;
       else if (Object.prototype.hasOwnProperty.call(confirmedBody, "run")) state.run = confirmedBody.run || null;
@@ -1045,6 +1147,7 @@
         set = set.filter(function (id) { return id !== groupId; });
       }
       state.draft.groups = normalizeGroups(set);
+      state.mode = "customize";
       clearError();
       return refreshPreview();
     }
@@ -1062,6 +1165,7 @@
     next = normalizeGroups(next);
     var optimistic = { template: templateId, groups: next, locale: currentLocale() };
     state.draft = optimistic;
+    state.mode = "customize";
     state.preview = localPreview(templateId, next, currentLocale());
     render();
     return saveSelection(templateId, next, { fromDraft: true, optimisticToggle: true });
@@ -1070,6 +1174,7 @@
   function toggleAllSamples(checked) {
     var available = availableGroupIds();
     var desired = checked ? available : [];
+    state.mode = checked ? "full" : "customize";
     if (state.draft && state.draft.template) {
       state.draft.groups = desired;
       clearError();
@@ -1092,6 +1197,7 @@
     }
     var optimistic = { template: templateId, groups: desired, locale: currentLocale() };
     state.draft = optimistic;
+    state.mode = checked ? "full" : "customize";
     state.preview = localPreview(templateId, desired, currentLocale());
     render();
     return saveSelection(templateId, desired, { fromDraft: true, optimisticToggle: true });
@@ -1123,9 +1229,12 @@
     var query = state.search;
     var shown = 0;
     var selected = selectedTemplateId();
+    var activeLocale = currentLocale();
     var html = TEMPLATES.map(function (template) {
-      var name = template.serverName || gbT(template.nameKey, template.fallback);
-      var task = template.serverTask || gbT(template.taskKey, template.taskFallback);
+      var serverLocalized = template.serverLocale && template.serverLocale === activeLocale;
+      var name = (serverLocalized && template.serverName) || gbT(template.nameKey, template.fallback);
+      var task = (serverLocalized && template.serverTask) || gbT(template.taskKey, template.taskFallback);
+      var meta = templateMetaText(template, null);
       var hay = (name + " " + task + " " + template.id + " " + template.groups.join(" ")).toLowerCase();
       if (query && hay.indexOf(query) === -1) return "";
       shown++;
@@ -1148,6 +1257,7 @@
         ' data-template-id="' + escapeHtml(template.id) + '"' +
         ' id="sample-card-' + escapeHtml(template.id) + '">' +
         '<span class="sample-card-name">' + escapeHtml(name) + "</span>" +
+        '<span class="sample-card-meta">' + escapeHtml(meta) + "</span>" +
         '<span class="sample-card-task">' + escapeHtml(task) + "</span>" +
         '<span class="sample-card-groups">' + groupChips + "</span>" +
         '<span class="sample-card-preview">' + escapeHtml(previewItems.join(" · ")) + "</span>" +
@@ -1163,6 +1273,13 @@
   function renderGroups() {
     var active = state.draft ? normalizeGroups(state.draft.groups) : normalizeGroups(state.confirmed.groups);
     var available = availableGroupIds();
+    var mode = state.draft ? state.mode : modeFromGroups(state.confirmed.groups);
+    ["full", "customize"].forEach(function (value) {
+      var input = byId("sample-mode-" + value) || document.querySelector('[data-sample-mode="' + value + '"]');
+      if (!input) return;
+      input.checked = mode === value;
+      input.setAttribute("aria-checked", mode === value ? "true" : "false");
+    });
     var selectedAvailable = active.filter(function (id) { return GROUP_IDS.indexOf(id) !== -1 && groupAvailable(id); });
     GROUP_IDS.forEach(function (groupId) {
       var input = document.querySelector('[data-sample-group="' + groupId + '"]');
@@ -1201,13 +1318,29 @@
     if (!card) return;
     var hasDraft = !!(state.draft && state.draft.template);
     card.hidden = !hasDraft;
+    var applyBtn = byId("sample-apply-btn");
+    if (applyBtn) {
+      applyBtn.disabled = state.saving;
+      applyBtn.textContent = state.saving ? t("sample-applying") : t("sample-start-workday", null, "Start workday");
+      applyBtn.setAttribute("aria-busy", state.saving ? "true" : "false");
+    }
+    var cancelBtn = byId("sample-cancel-btn");
+    if (cancelBtn) cancelBtn.disabled = state.saving;
+    var retryBtn = byId("sample-retry-btn");
+    if (retryBtn) retryBtn.hidden = !state.retry;
+    var globalRetry = byId("sample-global-retry");
+    if (globalRetry) globalRetry.hidden = !state.retry;
     if (!hasDraft) return;
     var preview = state.preview || localPreview(state.draft.template, state.draft.groups, currentLocale());
     var template = templateById(state.draft.template);
-    var name = preview && preview.templateName ? preview.templateName : (template ? gbT(template.nameKey, template.fallback) : state.draft.template);
-    var task = preview && preview.task ? preview.task : (template ? gbT(template.taskKey, template.taskFallback) : "");
+    var currentLoc = currentLocale();
+    var previewFresh = preview && (!preview.locale || normalizeLocale(preview.locale) === currentLoc);
+    var name = previewFresh && preview.templateName ? preview.templateName : (template ? gbT(template.nameKey, template.fallback) : state.draft.template);
+    var task = previewFresh && preview.task ? preview.task : (template ? gbT(template.taskKey, template.taskFallback) : "");
     var nameNode = byId("sample-preview-name");
     if (nameNode) nameNode.textContent = name;
+    var metaNode = byId("sample-preview-meta");
+    if (metaNode) metaNode.textContent = templateMetaText(template, previewFresh ? preview : null);
     var taskNode = byId("sample-preview-task");
     if (taskNode) taskNode.textContent = task;
     var itemsHost = byId("sample-preview-items");
@@ -1235,24 +1368,15 @@
         ? t("sample-preview-loading")
         : t("sample-preview-counts", { count: exampleCount }, exampleCount + " example groups");
     }
-    var applyBtn = byId("sample-apply-btn");
-    if (applyBtn) {
-      applyBtn.disabled = state.saving;
-      applyBtn.textContent = state.saving ? t("sample-applying") : t("sample-apply");
-      applyBtn.setAttribute("aria-busy", state.saving ? "true" : "false");
-    }
-    var cancelBtn = byId("sample-cancel-btn");
-    if (cancelBtn) cancelBtn.disabled = state.saving;
-    var retryBtn = byId("sample-retry-btn");
-    if (retryBtn) retryBtn.hidden = !state.retry;
-    var globalRetry = byId("sample-global-retry");
-    if (globalRetry) globalRetry.hidden = !state.retry;
   }
 
   function openLink(appId, templateId, groupId) {
-    return "/suite/desktop.html?app=" + encodeURIComponent(appId) +
+    var link = "/suite/desktop.html?app=" + encodeURIComponent(appId) +
       "&sample=" + encodeURIComponent(templateId || "") +
       "&sample_group=" + encodeURIComponent(groupId || "");
+    if (state.run && state.run.id) link += "&sample_run=" + encodeURIComponent(state.run.id);
+    link += "&sample_locale=" + encodeURIComponent(currentLocale());
+    return link;
   }
 
   function renderExampleList(container, preview, options) {
@@ -1758,6 +1882,11 @@
       if (!input) return;
       input.addEventListener("change", function () { toggleGroup(groupId, !!input.checked); });
     });
+    ["full", "customize"].forEach(function (mode) {
+      var radio = byId("sample-mode-" + mode) || document.querySelector('[data-sample-mode="' + mode + '"]');
+      if (!radio) return;
+      radio.addEventListener("change", function () { if (radio.checked) setMode(mode); });
+    });
     var applyBtn = byId("sample-apply-btn");
     if (applyBtn) applyBtn.addEventListener("click", function () { applySelection(); });
     var cancelBtn = byId("sample-cancel-btn");
@@ -1833,28 +1962,46 @@
     if (detailClose) detailClose.addEventListener("click", function () { state.detail = null; renderDetail(); });
   }
 
+  function clearServerLocalizedCache() {
+    TEMPLATES.forEach(function (template) {
+      delete template.serverName;
+      delete template.serverTask;
+      delete template.serverLocale;
+    });
+  }
+
   function onLocaleChanged() {
     state.locale = currentLocale();
+    clearServerLocalizedCache();
+    state.preview = null;
     if (state.draft) {
+      state.draft.locale = state.locale;
       state.preview = localPreview(state.draft.template, state.draft.groups, state.locale);
     }
+    if (state.detail) state.detail.preview = activePreview();
     try {
       if (window.i18n && typeof window.i18n.translatePage === "function") {
         window.i18n.translatePage(byId("sample-section") || document);
       }
     } catch (_) {}
     render();
-    if (state.confirmed.template && state.confirmed.groups.length) refreshPreviewForLocaleOnly();
-  }
-
-  function refreshPreviewForLocaleOnly() {
-    if (!state.draft || state.draft.template === undefined) return;
-    refreshPreview();
+    try {
+      if (window.i18n && typeof window.i18n.translatePage === "function") {
+        window.i18n.translatePage(byId("sample-section") || document);
+      }
+    } catch (_) {}
+    if (state.draft && state.draft.template) refreshPreview();
+    else if (bound) reconcile().then(function () { render(); });
   }
 
   function activate() {
     bind();
     state.locale = currentLocale();
+    if (state.loadedLocale && state.loadedLocale !== state.locale) {
+      clearServerLocalizedCache();
+      state.preview = null;
+    }
+    state.loadedLocale = state.locale;
     render();
     if (!state.loadedOnce) {
       state.loadedOnce = true;
@@ -1977,6 +2124,7 @@
     retry: retry,
     toggleGroup: toggleGroup,
     toggleAll: toggleAllSamples,
+    setMode: setMode,
     setSearch: setSearch,
     useCurrentLanguage: useCurrentLanguage,
     notifyOpenApps: notifyOpenApps,

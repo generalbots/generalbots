@@ -14,7 +14,7 @@ use super::workday_routes::{
     resolve_actor, unauthorized,
 };
 use super::workday_store::{
-    list_records, transition_record, TransitionFailure,
+    list_records_for_actor, transition_record, TransitionFailure,
 };
 
 #[derive(Deserialize)]
@@ -42,7 +42,15 @@ pub async fn handle_records(
     };
     let groups: Vec<String> =
         serde_json::from_value(run.enabled_groups.clone()).unwrap_or_else(|_| Vec::new());
-    match list_records(&state.conn, run.id, &groups, query.app.as_deref()) {
+    match list_records_for_actor(
+        &state.conn,
+        run.id,
+        &groups,
+        query.app.as_deref(),
+        actor.role(),
+        actor.participant_id(),
+        actor.email(),
+    ) {
         Ok(rows) => {
             let records: Vec<serde_json::Value> = rows
                 .iter()
@@ -119,6 +127,7 @@ pub async fn handle_transition(
         actor.role(),
         actor.owner_user_id(),
         actor.participant_id(),
+        actor.email(),
         body.action.trim(),
         body.comment.trim(),
         key.as_deref(),

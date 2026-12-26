@@ -44,6 +44,13 @@ impl Actor {
             Actor::Colleague { session } => Some(session.participant_id),
         }
     }
+
+    pub(super) fn email(&self) -> Option<&str> {
+        match self {
+            Actor::Owner { .. } => None,
+            Actor::Colleague { session } => Some(session.email.as_str()),
+        }
+    }
 }
 
 pub(super) fn bearer(headers: &HeaderMap) -> Option<String> {
@@ -142,11 +149,13 @@ pub(super) fn authorize_run(state: &AppState, actor: &Actor, run_id: Uuid) -> Re
         .ok_or_else(|| not_found("sample run was not found"))?;
     match actor {
         Actor::Owner { user_id } => {
-            if run.owner_user_id == *user_id {
-                Ok(run)
-            } else {
-                Err(forbidden("this sample run belongs to another user"))
+            if run.owner_user_id != *user_id {
+                return Err(forbidden("this sample run belongs to another user"));
             }
+            if run.status != "active" {
+                return Err(forbidden("sample run is not active"));
+            }
+            Ok(run)
         }
         Actor::Colleague { session } => {
             if session.run_id == run.id && run.status == "active" {

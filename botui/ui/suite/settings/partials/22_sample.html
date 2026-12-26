@@ -45,11 +45,12 @@
             <span class="sample-badge" data-i18n="sample-badge">Sample</span>
             <span class="subtitle" id="sample-preview-name"></span>
         </div>
+        <div id="sample-preview-meta" class="sample-preview-meta note"></div>
         <p class="subtitle" id="sample-preview-task"></p>
         <div id="sample-preview-items" class="sample-preview-items"></div>
         <div id="sample-preview-counts" class="sample-preview-counts note"></div>
         <div class="sample-actions">
-            <button type="button" class="btn-primary btn-sm" id="sample-apply-btn" data-i18n="sample-apply">Apply</button>
+            <button type="button" class="btn-primary btn-sm" id="sample-apply-btn" data-i18n="sample-start-workday">Start workday</button>
             <button type="button" class="btn-secondary btn-sm" id="sample-cancel-btn" data-i18n="sample-cancel">Cancel</button>
             <button type="button" class="btn-secondary btn-sm" id="sample-retry-btn" data-i18n="sample-retry" hidden>Retry</button>
         </div>
@@ -59,6 +60,23 @@
         <div class="card-header">
             <h2 data-i18n="sample-groups-section">App groups</h2>
             <span class="subtitle" data-i18n="sample-groups-hint">Choose which parts of the scenario are visible. Groups are independent.</span>
+        </div>
+        <div class="sample-mode-row" role="radiogroup" aria-labelledby="sample-mode-label">
+            <span class="setting-title" id="sample-mode-label" data-i18n="sample-mode-label">Workday setup</span>
+            <label class="sample-mode-option" for="sample-mode-full">
+                <input type="radio" name="sample-mode" id="sample-mode-full" value="full" data-sample-mode="full" checked />
+                <span class="sample-group-copy">
+                    <span class="sample-group-name" data-i18n="sample-mode-full">Full workday</span>
+                    <span class="sample-group-desc" data-i18n="sample-mode-full-desc">All available app groups are selected.</span>
+                </span>
+            </label>
+            <label class="sample-mode-option" for="sample-mode-customize">
+                <input type="radio" name="sample-mode" id="sample-mode-customize" value="customize" data-sample-mode="customize" />
+                <span class="sample-group-copy">
+                    <span class="sample-group-name" data-i18n="sample-mode-customize">Customize</span>
+                    <span class="sample-group-desc" data-i18n="sample-mode-customize-desc">Start from the suggested groups and adjust individual switches.</span>
+                </span>
+            </label>
         </div>
         <div class="setting-row sample-all-row">
             <div class="setting-info">
