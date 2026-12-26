@@ -39,6 +39,10 @@ banner, the upload control is disabled, and the module refuses a file even if
 the picker is triggered. No manifest is accepted and no install is claimed in
 that state.
 
+If the plugin list cannot be loaded, the manager reports the HTTP error
+instead of inferring that plugin installation is unsupported. Upload remains
+disabled until a supported, signing-configured list is available.
+
 ## Verification happens before the list
 
 A manifest carries a signature, and the loader verifies it against the
