@@ -369,9 +369,21 @@
     if (p.field.addEventListener) p.field.addEventListener("keydown", p.onKey);
   }
 
+  function focusPreviewField(field, scope) {
+    if (!field || !field.focus) return;
+    try { field.focus(); } catch (error) { return; }
+    if (!scope || scope.kind !== "selection") return;
+    if (typeof field.setSelectionRange === "function") {
+      try { field.setSelectionRange(scope.start, scope.end); } catch (error) { /* keep native caret */ }
+    } else if (window.GBFieldEditor && window.GBFieldEditor.selectionAt) {
+      window.GBFieldEditor.selectionAt(field, scope.start, scope.end);
+    }
+  }
+
   /* Preview is a dimmed overlay, never a dialog; only accept records provenance. */
   function preview(field, scope, result, action) {
     cancelPreview(false);
+    focusPreviewField(field, scope);
     var overlay = make("div", "gb-field-wizard-ghost", result.text);
     setAttr(overlay, "role", "status");
     setAttr(overlay, "aria-live", "polite");
