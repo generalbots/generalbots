@@ -141,6 +141,27 @@ fn two_tenants_cannot_list_or_replay_each_others_dead_letters() {
 }
 
 #[test]
+fn first_scoped_queue_read_seeds_the_replay_walkthrough() {
+    let runtime = OfficeEventsRuntime::new();
+    let scope = tenant_scope("fresh-tenant");
+
+    let letters = runtime.dead_letters_scoped(&scope);
+    assert_eq!(letters.len(), 1, "the first read exposes one demo dead letter");
+    assert_eq!(letters[0].event_id, "evt-demo-001");
+    assert_eq!(letters[0].event_type, "sheets.exported");
+
+    let replay = runtime
+        .replay_scoped(&scope, &letters[0].idempotency_key)
+        .expect("the listed fixture can be replayed");
+    assert_eq!(replay.receipt.status_code, 200);
+    assert!(!replay.deduped, "the first replay delivers the dead letter");
+    assert!(
+        runtime.dead_letters_scoped(&scope).is_empty(),
+        "successful replay drains the fixture from the queue"
+    );
+}
+
+#[test]
 fn an_invalid_scope_has_no_pipeline_at_all() {
     let runtime = OfficeEventsRuntime::new();
     let invalid = EventTenantScope {

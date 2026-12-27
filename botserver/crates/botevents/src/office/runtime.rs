@@ -350,14 +350,21 @@ impl OfficeEventsRuntime {
     }
 
     fn tenant_or_create(&self, scope: &EventTenantScope) -> Arc<TenantRuntime> {
-        if let Some(tenant) = self.tenant(scope) {
-            return tenant;
-        }
-        let tenant = Arc::new(new_tenant_runtime(scope));
-        self.register_tenant(Arc::clone(&tenant));
+        let (tenant, created) = {
+            let mut tenants = self.tenants();
+            if let Some(tenant) = tenants.get(scope) {
+                (Arc::clone(tenant), false)
+            } else {
+                let tenant = Arc::new(new_tenant_runtime(scope));
+                tenants.insert(scope.clone(), Arc::clone(&tenant));
+                (tenant, true)
+            }
+        };
         // Each tenant sees the same seeded demo letter; the already-registered
         // scope makes this a normal publish, not a recursive tenant creation.
-        self.publish_scoped(scope, &demo_event(), Some(DEMO_WEBHOOK_URL));
+        if created {
+            self.publish_scoped(scope, &demo_event(), Some(DEMO_WEBHOOK_URL));
+        }
         tenant
     }
 
@@ -418,9 +425,13 @@ impl OfficeEventsRuntime {
     /// unresolvable scope sees nothing (fail closed).
     #[must_use]
     pub fn dead_letters_scoped(&self, scope: &EventTenantScope) -> Vec<DeadLetterView> {
-        let Some(tenant) = self.tenant(scope) else {
+        if !scope.is_valid() {
             return Vec::new();
-        };
+        }
+        // Initialize the deterministic per-tenant walkthrough on the first
+        // queue read, so a fresh admin session can inspect and replay it before
+        // publishing another event.
+        let tenant = self.tenant_or_create(scope);
         tenant
             .dispatcher
             .dlq()
