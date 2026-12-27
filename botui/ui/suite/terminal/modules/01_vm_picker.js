@@ -71,18 +71,25 @@ if (window.GBAppLifecycle) GBAppLifecycle.begin("terminal");
             .then(function (r) { return r.json().catch(function () { return { success: false }; }); });
     }
 
+    function queryParam(query, name) {
+        const match = String(query || '').match(new RegExp('[?&]' + name + '=([^&]*)'));
+        if (!match) return '';
+        try { return decodeURIComponent(match[1].replace(/\+/g, ' ')); }
+        catch (error) { return ''; }
+    }
+
     function currentContext() {
         if (window.GBTerminalContext && typeof window.GBTerminalContext.fromParams === 'function') {
             return window.GBTerminalContext.fromParams(window.__gbAppParams__ || {});
         }
         const params = window.__gbAppParams__ || {};
         const query = window.location && window.location.search ? window.location.search : '';
-        const pm = query.match(/[?&]project(?:Id|_id)?=([^&]+)/);
+        const queryProject = queryParam(query, 'project') || queryParam(query, 'projectId') || queryParam(query, 'project_id');
         const project = (params.project || params.projectId || params.project_id ||
-            (pm && decodeURIComponent(pm[1])) || '').toString().trim();
+            queryProject || '').toString().trim();
         if (!project) return null;
-        const em = query.match(/[?&](?:environment|env)=([^&]+)/);
-        const rawEnv = params.environment || params.env || (em && decodeURIComponent(em[1])) || 'development';
+        const queryEnv = queryParam(query, 'environment') || queryParam(query, 'env');
+        const rawEnv = params.environment || params.env || queryEnv || 'development';
         let env = String(rawEnv).trim().toLowerCase();
         if (env === 'dev') env = 'development';
         if (env === 'prod') env = 'production';
