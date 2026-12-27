@@ -56,13 +56,24 @@ pub async fn handle_connect(
 
     // RDP credentials go to Vault, never to the DB or UI.
     let vault_path = if protocol == "rdp" {
-        vault_vdi_credentials(
+        match vault_vdi_credentials(
             user_id,
             user.organization_id,
             session.id,
             req.password.as_deref(),
             req.domain.as_deref(),
-        )
+        ) {
+            Ok(path) => path,
+            Err(()) => {
+                return (
+                    StatusCode::SERVICE_UNAVAILABLE,
+                    Json(serde_json::json!({
+                        "success": false,
+                        "error": "RDP credentials could not be stored securely",
+                    })),
+                );
+            }
+        }
     } else {
         None
     };

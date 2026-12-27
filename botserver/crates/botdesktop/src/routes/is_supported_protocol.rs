@@ -15,11 +15,11 @@ pub(super) fn vault_vdi_credentials(
     connection_id: Uuid,
     password: Option<&str>,
     domain: Option<&str>,
-) -> Option<String> {
+) -> Result<Option<String>, ()> {
     let password = password.unwrap_or("");
     let domain = domain.unwrap_or("");
     if password.is_empty() && domain.is_empty() {
-        return None;
+        return Ok(None);
     }
 
     let org = org_id.map(|o| o.to_string()).unwrap_or_else(|| "default".to_string());
@@ -29,7 +29,7 @@ pub(super) fn vault_vdi_credentials(
         Ok(m) => m,
         Err(e) => {
             warn!("vdi: Vault unavailable, RDP credentials for {path} not vaulted: {e}");
-            return None;
+            return Err(());
         }
     };
     let mut secrets = std::collections::HashMap::new();
@@ -60,15 +60,15 @@ pub(super) fn vault_vdi_credentials(
     match rx.recv() {
         Ok(Ok(())) => {
             info!("vdi: RDP credentials for {connection_id} vaulted at {path} (user {user_id})");
-            Some(path)
+            Ok(Some(path))
         }
         Ok(Err(e)) => {
             warn!("vdi: failed to store RDP credentials at {path}: {e}");
-            None
+            Err(())
         }
         Err(_) => {
             warn!("vdi: credential storage channel closed for {path}");
-            None
+            Err(())
         }
     }
 }

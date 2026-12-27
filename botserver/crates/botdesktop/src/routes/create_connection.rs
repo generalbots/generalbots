@@ -62,13 +62,23 @@ pub async fn create_connection(
     // RDP credentials are vaulted server-side; the session keeps only the
     // vault path (never the password itself).
     if req.protocol == "rdp" {
-        let _ = vault_vdi_credentials(
+        if vault_vdi_credentials(
             user_id,
             user.organization_id,
             session.id,
             req.password.as_deref(),
             req.domain.as_deref(),
-        );
+        )
+        .is_err()
+        {
+            return (
+                StatusCode::SERVICE_UNAVAILABLE,
+                Json(serde_json::json!({
+                    "success": false,
+                    "error": "RDP credentials could not be stored securely",
+                })),
+            );
+        }
     }
 
     match state.session_manager.register_session(session).await {
