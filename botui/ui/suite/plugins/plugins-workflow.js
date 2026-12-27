@@ -166,6 +166,11 @@
             if (!fn || typeof fn !== 'object' || Array.isArray(fn) ||
                 !String(fn.name || '').trim() || !String(fn.method || '').trim() ||
                 !String(fn.path || '').trim() || !Array.isArray(fn.parameters)) return true;
+            var method = String(fn.method).trim().toUpperCase();
+            var endpoint = String(fn.path).trim();
+            if (["GET", "POST", "PUT", "PATCH", "DELETE"].indexOf(method) < 0 ||
+                endpoint.charAt(0) !== "/" || endpoint.indexOf("..") >= 0 ||
+                /[\s\u0000-\u001f\u007f]/.test(endpoint)) return true;
             return fn.parameters.some(function (parameter) {
                 return !parameter || typeof parameter !== 'object' || Array.isArray(parameter) ||
                     !String(parameter.name || '').trim() || !String(parameter.param_type || '').trim() ||

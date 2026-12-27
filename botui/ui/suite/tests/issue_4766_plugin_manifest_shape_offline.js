@@ -36,6 +36,12 @@ assert.match(context.validateManifest(JSON.stringify({ ...valid, functions: [{}]
   "a function missing its execution shape is refused");
 assert.match(context.validateManifest(JSON.stringify({ ...valid, functions: [{ ...valid.functions[0], parameters: {} }] })).error,
   /Functions must include/, "parameters must be a list");
+assert.match(context.validateManifest(JSON.stringify({ ...valid, functions: [{ ...valid.functions[0], method: "TRACE" }] })).error,
+  /Functions must include/, "unsupported methods are rejected before upload");
+assert.match(context.validateManifest(JSON.stringify({ ...valid, functions: [{ ...valid.functions[0], path: "/events/../admin" }] })).error,
+  /Functions must include/, "traversal paths are rejected before upload");
+assert.match(context.validateManifest(JSON.stringify({ ...valid, functions: [{ ...valid.functions[0], path: "events" }] })).error,
+  /Functions must include/, "non-absolute paths are rejected before upload");
 assert.match(context.validateManifest(JSON.stringify({ ...valid, permissions: [" "] })).error,
   /Permissions must be a list/, "blank permission names are refused");
 assert.match(context.validateManifest(JSON.stringify({ ...valid, permissions: [2] })).error,
