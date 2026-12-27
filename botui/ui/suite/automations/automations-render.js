@@ -155,9 +155,24 @@ function autoRunCardHtml(run) {
 function autoLaneHtml(schedule) {
     const delivery = schedule.delivery || {};
     const channels = [];
-    if (delivery.email !== false && delivery.email) channels.push(autoT("ann-channel-email", "email"));
-    if (delivery.sms) channels.push(autoT("ann-channel-sms", "SMS"));
-    if (Array.isArray(delivery.channels)) channels.push(...delivery.channels);
+    const channelKeys = new Set();
+    function addChannel(key, label) {
+        const normalized = String(key || "").trim().toLowerCase();
+        if (!normalized || channelKeys.has(normalized)) return;
+        channelKeys.add(normalized);
+        channels.push(label || String(key).trim());
+    }
+    if (delivery.email !== false && delivery.email) addChannel("email", autoT("ann-channel-email", "email"));
+    if (delivery.sms) addChannel("sms", autoT("ann-channel-sms", "SMS"));
+    if (Array.isArray(delivery.channels)) {
+        delivery.channels.forEach(function (channel) {
+            const value = String(channel || "").trim();
+            const normalized = value.toLowerCase();
+            const label = normalized === "email" ? autoT("ann-channel-email", "email")
+                : normalized === "sms" ? autoT("ann-channel-sms", "SMS") : value;
+            addChannel(value, label);
+        });
+    }
     const runs = (AutoState.runs[schedule.id] || []).slice(0, 8);
     let html = '<section class="auto-lane" aria-label="' + autoT("ann-schedule-label", "Schedule {title}", { title: autoEsc(schedule.title) }) + '">';
     html += '<div class="auto-lane-head">';
