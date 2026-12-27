@@ -57,5 +57,11 @@ assert.strictEqual(ctx.autoT("ann-schedule-label", "Schedule { title }", { title
 const when = ctx.autoFmtWhen("2026-12-23T12:00:00Z");
 assert.ok(typeof when === "string" && when.length > 0, "autoFmtWhen works without gbFormatDateTime");
 assert.strictEqual(ctx.autoFmtWhen("not-a-date"), "", "invalid date returns empty string");
+assert.strictEqual(ctx.autoFmtElapsed("2026-12-23T12:00:00Z", "2026-12-23T12:01:05Z"), "1m 5s",
+  "run duration formats valid timestamps");
+assert.strictEqual(ctx.autoFmtElapsed("not-a-date", "2026-12-23T12:01:05Z"), "",
+  "invalid run start does not render a NaN duration");
+assert.strictEqual(ctx.autoFmtElapsed("2026-12-23T12:00:00Z", "not-a-date"), "",
+  "invalid run finish does not render a NaN duration");
 
 console.log("issue 4725 Automations standalone boot/time fallback: PASS");
