@@ -17,7 +17,7 @@ announcement list, people suggestions and a small analytics view.
 | **Publish receipt** | a per-destination result after publishing; receipts remain visible for earlier destinations, and a failed destination keeps its draft editable and offers a retry that re-sends only that destination |
 | **Reactions** | like/react a post and share it |
 | **Comments** | read and add comments on a post (`GET`/`POST /api/social/posts/:id/comments`) |
-| **Communities** | list, create, join and leave; member counts |
+| **Communities** | list, create, join and leave; member counts; the list shows localized loading, empty, permission-denied and unavailable states |
 | **Announcements** | a read-only list of announcement posts (`GET /api/social/announcements`), with separate localized empty, loading and unavailable states |
 | **Analytics** | Recorded posts, reach and engagement for the current organization and bot. Unsupported follower counts and posting times appear as unavailable. Changing workspace clears the previous chart. |
 | **People** | Suggested people. Follow is unavailable on this server. Viewing a suggestion sends no recognition or membership request. |

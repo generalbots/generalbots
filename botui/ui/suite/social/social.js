@@ -177,19 +177,31 @@ if (window.GBAppLifecycle) GBAppLifecycle.begin("social");
             var isCurrent = function () {
                 return ownsContentLoad(content, request) && !content.querySelector("[data-analytics-view]");
             };
-            content.innerHTML = '<div style="text-align:center;padding:40px;color:var(--text-secondary)">Loading communities...</div>';
-            fetch('/api/social/communities').then(function(r){return r.json()}).then(function(d){
+            content.replaceChildren(socialStateMessage('social-communities-loading', 'Loading communities…'));
+            fetch('/api/social/communities', { credentials: 'same-origin' }).then(function(response){
+                if (!response.ok) {
+                    var error = new Error('communities_unavailable');
+                    error.status = response.status;
+                    throw error;
+                }
+                return response.json();
+            }).then(function(d){
                 if (!isCurrent()) return;
-                if (!d || !d.length) {
-                    content.innerHTML = '<div class="empty-feed"><p>No communities yet.</p></div>';
+                if (!Array.isArray(d)) throw new Error('invalid_communities_response');
+                if (!d.length) {
+                    content.replaceChildren(socialStateMessage('social-communities-empty', 'No communities yet.'));
                     return;
                 }
                 content.innerHTML = d.map(function(c) {
                     return '<div class="social-post"><div class="post-header"><strong>' + escapeHtml(c.name || 'Community') + '</strong></div><div class="post-body">' + escapeHtml(c.description || '') + '</div></div>';
                 }).join('');
-            }).catch(function(){
+            }).catch(function(error){
                 if (!isCurrent()) return;
-                content.innerHTML = '<div class="empty-feed"><p>Could not load communities.</p></div>';
+                var denied = error && (error.status === 401 || error.status === 403);
+                content.replaceChildren(socialStateMessage(
+                    denied ? 'social-communities-denied' : 'social-communities-failed',
+                    denied ? 'You do not have permission to view communities.' : 'Could not load communities. Try again.'
+                ));
             });
         };
 
