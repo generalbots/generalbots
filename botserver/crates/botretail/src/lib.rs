@@ -14,6 +14,15 @@ pub mod db;
 pub mod mutations;
 pub mod edits;
 
+mod schema;
+mod fixtures;
+mod validation;
+mod stock_merge;
+mod inventory;
+mod prices;
+mod promotions;
+mod suppliers;
+
 use axum::Router;
 
 pub use product::{Product, Variation, VariationKind, ProductStatus};
@@ -40,10 +49,24 @@ pub fn configure() -> Router {
             "/api/retail/promotions",
             get(mutations::list_promotions).post(mutations::create_promotion),
         )
+        .route("/api/retail/promotions/:id", put(mutations::update_promotion))
         .route(
             "/api/retail/suppliers",
             get(mutations::list_suppliers).post(mutations::create_supplier),
         )
+        .route(
+            "/api/retail/prices",
+            get(prices::list_prices).post(prices::create_price),
+        )
+        .route(
+            "/api/retail/movements",
+            get(inventory::list_movements).post(inventory::create_movement),
+        )
+        .route(
+            "/api/retail/reorders",
+            get(inventory::list_reorders).post(inventory::create_reorder),
+        )
+        .route("/api/retail/reorders/:id", put(inventory::update_reorder))
         // #2955 — these two GETs were only present in the unmounted stub
         // router (src/retail/mod.rs), so the Retail app got a 404 on open.
         .route("/api/retail/stock", get(mutations::list_stock))

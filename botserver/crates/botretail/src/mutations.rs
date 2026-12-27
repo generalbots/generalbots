@@ -1,5 +1,6 @@
-//! HTTP handlers for creating/updating retail branches, promotions and
-//! suppliers, plus the stock/top-products reads the Retail app makes on open.
+//! HTTP handlers for the retail stock and sales reads the app makes on open.
+
+use std::collections::HashMap;
 
 use axum::extract::Query;
 use axum::http::{HeaderMap, StatusCode};
@@ -11,29 +12,22 @@ use uuid::Uuid;
 
 use crate::db;
 
-pub(crate) fn resolve_branch(headers: &HeaderMap) -> Uuid {
-    if tenant::user_id_from_claims(headers).is_some() {
-        return tenant::branch_from_claims(headers).unwrap_or_else(Uuid::nil);
-    }
-    if tenant::org_from_request(headers).is_none() {
-        return Uuid::nil();
-    }
-    let Ok(pool) = crate::db::pool() else {
-        return Uuid::nil();
-    };
-    let Ok(mut conn) = pool.get() else {
-        return Uuid::nil();
-    };
-    tenant::branch_from_request(headers, &mut conn).unwrap_or_else(Uuid::nil)
+pub(crate) fn resolve_workspace(
+    headers: &HeaderMap,
+) -> Result<Uuid, (StatusCode, String)> {
+    let pool = db::pool()?;
+    let mut conn = pool
+        .get()
+        .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, format!("Pool error: {e}")))?;
+    let scope = tenant::branch_from_request(headers, &mut conn);
+    verified_workspace(scope)
 }
 
 // Branch/promotion/supplier mutations live in `edits.rs`; re-export the
 // handlers so the mounted router keeps its `mutations::*` paths.
-pub use crate::edits::{
-    create_branch, create_promotion, create_supplier, list_branches, list_promotions,
-    list_suppliers, update_branch,
-};
-
+pub use crate::edits::{create_branch, list_branches, update_branch};
+pub use crate::promotions::{create_promotion, list_promotions, update_promotion};
+pub use crate::suppliers::{create_supplier, list_suppliers};
 
 // ---------------------------------------------------------------------------
 // Stock & top products (#2955)
@@ -75,7 +69,7 @@ fn read_branch(
     }
 }
 
-async fn relation_exists(conn: &mut diesel::PgConnection, name: &str) -> bool {
+pub(crate) async fn relation_exists(conn: &mut diesel::PgConnection, name: &str) -> bool {
     #[derive(diesel::QueryableByName)]
     struct ExistsRow {
         #[diesel(sql_type = diesel::sql_types::Bool)]
@@ -90,7 +84,7 @@ async fn relation_exists(conn: &mut diesel::PgConnection, name: &str) -> bool {
 
 /// The picker sends retail_branches.id. Only stores returned by the caller's
 /// branch list are selectable. A verified global claim is a scope, not a wildcard.
-async fn authorize_store(
+pub(crate) async fn authorize_store(
     conn: &mut diesel::PgConnection,
     claim: Uuid,
     branch: Uuid,
@@ -119,20 +113,6 @@ async fn authorize_store(
     }
 }
 
-/// Availability and quantities exposed to the Retail stock table. Unlimited
-/// items carry the `unlimited` availability and null quantities instead of
-/// the raw negative sentinel, unavailable items carry no finite quantities,
-/// and a known zero stays zero (#4419).
-fn stock_quantities(view: &botpos::product_map::ProductView) -> (Value, Value) {
-    match view.availability {
-        "unlimited" | "unavailable" => (Value::Null, Value::Null),
-        _ => (
-            Value::from(view.stock),
-            Value::from(view.available.unwrap_or(view.stock)),
-        ),
-    }
-}
-
 /// Confirmed sale statuses counted by the ranking read. Returned, refunded,
 /// cancelled, voided and still-created orders never count as sales (#4419).
 fn is_confirmed_order_status(status: &str) -> bool {
@@ -142,104 +122,67 @@ fn is_confirmed_order_status(status: &str) -> bool {
     )
 }
 
-/// Lists stock levels for the caller's branch from the authoritative POS
-/// inventory merged with the Products catalog. Missing inventory is reported
-/// unavailable, never as an empty store; known zero quantities stay zero
-/// (#4419).
+fn retail_min_by_sku(items: &[Value]) -> HashMap<String, i64> {
+    let mut mins = HashMap::new();
+    for item in items {
+        let sku = item.get("sku").and_then(Value::as_str).unwrap_or_default();
+        let minimum = item.get("min").and_then(Value::as_i64);
+        if !sku.is_empty() {
+            if let Some(value) = minimum {
+                mins.insert(sku.to_string(), value);
+            }
+        }
+    }
+    mins
+}
+
+/// Lists stock levels for the caller's branch from the Retail stock table and
+/// any authoritative POS inventory. Missing inventory is reported unavailable,
+/// never as an empty store; known zero quantities stay zero (#4419).
 pub async fn list_stock(
     headers: HeaderMap,
     Query(query): Query<RetailReadQuery>,
 ) -> Result<axum::Json<Value>, (StatusCode, String)> {
+    db::ensure_schema_sync()?;
     let pool = db::pool()?;
-    let mut conn = pool.get().map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, format!("Pool error: {e}")))?;
+    let mut conn = pool
+        .get()
+        .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, format!("Pool error: {e}")))?;
     let scope = botcore::shared::tenant::branch_from_request(&headers, &mut conn);
     let (claim, branch) = read_branch(scope, &query)?;
     let branch_name = authorize_store(&mut conn, claim, branch).await?;
-    if !relation_exists(&mut conn, "pos_products").await {
+    let retail = crate::stock_merge::load_retail_stock(&mut conn, claim, branch, &branch_name)?;
+    let min_by_sku = retail_min_by_sku(&retail);
+    let mut pos_items = Vec::new();
+    if relation_exists(&mut conn, "pos_products").await {
+        let rows = botpos::product_map::load_pos_products(&mut conn, branch)
+            .map_err(db::map_diesel_err)?;
+        let has_products = botpos::product_map::relation_exists(&mut conn, "products")
+            .map_err(db::map_diesel_err)?;
+        let products = if has_products {
+            Some(
+                botpos::product_map::load_products_for_branch(&mut conn, branch)
+                    .map_err(db::map_diesel_err)?,
+            )
+        } else {
+            None
+        };
+        let (effective, unmatched_products) =
+            botpos::product_map::effective_products(rows, products);
+        pos_items = crate::stock_merge::pos_stock_items(
+            effective,
+            unmatched_products,
+            branch,
+            &branch_name,
+            &min_by_sku,
+        );
+    } else if retail.is_empty() {
         return Err((
             StatusCode::SERVICE_UNAVAILABLE,
             "Inventory source unavailable: POS product inventory has not been initialized".to_string(),
         ));
     }
-    let rows = botpos::product_map::load_pos_products(&mut conn, branch)
-        .map_err(db::map_diesel_err)?;
-    let has_products = botpos::product_map::relation_exists(&mut conn, "products")
-        .map_err(db::map_diesel_err)?;
-    let products = if has_products {
-        Some(
-            botpos::product_map::load_products_for_branch(&mut conn, branch)
-                .map_err(db::map_diesel_err)?,
-        )
-    } else {
-        None
-    };
-    let (effective, unmatched_products) = botpos::product_map::effective_products(rows, products);
-    let mut items: Vec<Value> = effective
-        .into_iter()
-        .map(|(r, view)| {
-            let (on_hand, available) = stock_quantities(&view);
-            serde_json::json!({
-                "id": r.id,
-                "sku": r.sku,
-                "product": view.name,
-                "product_id": view.product_id.unwrap_or(r.id),
-                "branch_id": branch,
-                "branch_name": branch_name.clone(),
-                "availability": view.availability,
-                "on_hand": on_hand,
-                "reserved": 0,
-                "available": available,
-                "min": Value::Null,
-                "price": view.price.to_string(),
-                "category": r.category,
-                "active": view.active,
-            })
-        })
-        .collect();
-    for product in unmatched_products {
-        if product.product_type != "physical"
-            && product.product_type != "product"
-            && product.product_type != "service"
-        {
-            continue;
-        }
-        let stock = i64::from(product.stock_quantity);
-        let availability: &'static str = if !product.is_active {
-            "unavailable"
-        } else if stock < 0 {
-            "unlimited"
-        } else if stock == 0 {
-            "out_of_stock"
-        } else {
-            "available"
-        };
-        let view = botpos::product_map::ProductView {
-            product_id: Some(product.id),
-            name: product.name,
-            price: product.price,
-            stock,
-            active: product.is_active,
-            availability,
-            available: if product.is_active { Some(stock) } else { None },
-        };
-        let (on_hand, available) = stock_quantities(&view);
-        items.push(serde_json::json!({
-            "id": product.id,
-            "sku": product.sku.unwrap_or_default(),
-            "product": view.name,
-            "product_id": product.id,
-            "branch_id": branch,
-            "branch_name": branch_name.clone(),
-            "availability": view.availability,
-            "on_hand": on_hand,
-            "reserved": 0,
-            "available": available,
-            "min": Value::Null,
-            "price": view.price.to_string(),
-            "category": product.category.unwrap_or_else(|| "general".to_string()),
-            "active": view.active,
-        }));
-    }
+    let items = crate::stock_merge::merge_stock_items(retail, pos_items);
     Ok(axum::Json(Value::Array(items)))
 }
 
@@ -262,10 +205,11 @@ pub async fn list_top_products(
     headers: HeaderMap,
     Query(query): Query<RetailReadQuery>,
 ) -> Result<axum::Json<Value>, (StatusCode, String)> {
-    use std::collections::HashMap;
     let since = period_start(query.period.as_deref());
     let pool = db::pool()?;
-    let mut conn = pool.get().map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, format!("Pool error: {e}")))?;
+    let mut conn = pool
+        .get()
+        .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, format!("Pool error: {e}")))?;
     let scope = botcore::shared::tenant::branch_from_request(&headers, &mut conn);
     let (claim, branch) = read_branch(scope, &query)?;
     authorize_store(&mut conn, claim, branch).await?;
@@ -397,7 +341,9 @@ pub async fn orders_summary(
 ) -> Result<axum::Json<Value>, (StatusCode, String)> {
     let since = period_start(query.period.as_deref());
     let pool = db::pool()?;
-    let mut conn = pool.get().map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, format!("Pool error: {e}")))?;
+    let mut conn = pool
+        .get()
+        .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, format!("Pool error: {e}")))?;
     let scope = botcore::shared::tenant::branch_from_request(&headers, &mut conn);
     let (claim, branch) = read_branch(scope, &query)?;
     authorize_store(&mut conn, claim, branch).await?;
@@ -429,63 +375,5 @@ pub async fn orders_summary(
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-    use botpos::product_map::ProductView;
-    use rust_decimal_macros::dec;
-
-    #[test]
-    fn unsigned_requests_never_inherit_global_stock_or_a_requested_store() {
-        for branch_id in [None, Some("all".to_string()), Some(Uuid::new_v4().to_string())] {
-            let query = RetailReadQuery { branch_id, period: None };
-            assert!(matches!(
-                read_branch(None, &query),
-                Err((StatusCode::UNAUTHORIZED, _))
-            ));
-        }
-    }
-
-    fn view(stock: i64, availability: &'static str, available: Option<i64>) -> ProductView {
-        ProductView {
-            product_id: None,
-            name: "Item".to_string(),
-            price: dec!(10.00),
-            stock,
-            active: availability != "unavailable",
-            availability,
-            available,
-        }
-    }
-
-    #[test]
-    fn confirmed_sale_statuses_exclude_returns_unconfirmed_and_cancellations() {
-        for status in ["completed", "Confirmed", " paid ", "APPROVED"] {
-            assert!(is_confirmed_order_status(status), "{status} is confirmed");
-        }
-        for status in [
-            "returned", "refunded", "cancelled", "canceled", "void", "voided", "created", "",
-        ] {
-            assert!(!is_confirmed_order_status(status), "{status} is not a sale");
-        }
-    }
-
-    #[test]
-    fn stock_quantities_keep_zero_and_never_expose_unlimited_sentinel() {
-        assert_eq!(
-            stock_quantities(&view(0, "out_of_stock", Some(0))),
-            (Value::from(0_i64), Value::from(0_i64))
-        );
-        assert_eq!(
-            stock_quantities(&view(12, "available", Some(12))),
-            (Value::from(12_i64), Value::from(12_i64))
-        );
-        assert_eq!(
-            stock_quantities(&view(-1, "unlimited", Some(-1))),
-            (Value::Null, Value::Null)
-        );
-        assert_eq!(
-            stock_quantities(&view(5, "unavailable", None)),
-            (Value::Null, Value::Null)
-        );
-    }
-}
+#[path = "mutations_tests.rs"]
+mod tests;

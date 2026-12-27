@@ -121,8 +121,9 @@
         if (!loaded) return null;
         return (Array.isArray(promos) ? promos : []).filter(function (promo) {
             if (!promo || promo.status !== "active") return false;
-            return !promo.branch_id || !branch || branch === "all" ||
-                String(promo.branch_id) === String(branch);
+            var scope = promo.store_id || promo.branch_id;
+            return !scope || !branch || branch === "all" ||
+                String(scope) === String(branch);
         }).length;
     }
 

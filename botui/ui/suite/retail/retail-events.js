@@ -9,6 +9,9 @@
             'show-create-branch': app.showCreateBranch,
             'show-create-promo': app.showCreatePromo,
             'show-create-supplier': app.showCreateSupplier,
+            'show-create-rule': app.showCreateRule,
+            'show-create-movement': app.showCreateMovement,
+            'show-create-reorder': app.showCreateReorder,
             'ask-chat': app.askChat,
             'back-to-alerts': app.backToAlerts
         };
