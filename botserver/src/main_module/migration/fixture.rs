@@ -86,7 +86,7 @@ pub(super) fn fixture_import_id(
 /// is fixed, so the archive and its SHA-256 are identical on every build.
 pub(super) fn sample_bundle_bytes() -> Result<Vec<u8>, String> {
     let fixed = zip::DateTime::from_date_and_time(2026, 1, 1, 0, 0, 0)
-        .ok_or_else(|| "invalid fixture timestamp".to_string())?;
+        .map_err(|err| format!("invalid fixture timestamp: {err}"))?;
     let entries: [(&str, &[u8]); 5] = [
         ("manifest.json", SAMPLE_MANIFEST.as_bytes()),
         ("conversations.jsonl", SAMPLE_CONVERSATIONS.as_bytes()),
