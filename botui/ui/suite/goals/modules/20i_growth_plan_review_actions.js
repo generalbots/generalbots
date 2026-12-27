@@ -51,6 +51,9 @@
       escapeHtml(t("goals-plan-autotask-consent", "Authorize executable automations (AutoTask)")) + "</label>" +
       '<label class="growth-plan-check"><input id="review-outreach-consent" type="checkbox" /> ' +
       escapeHtml(t("goals-plan-outreach-consent", "Authorize actual outreach sends")) + "</label>" +
+      '<label class="growth-plan-check"><input id="review-notification-send-consent" type="checkbox" /> ' +
+      escapeHtml(t("goals-plan-notification-send-consent",
+        "Authorize actual notification sends (separate from AutoTask and outreach)")) + "</label>" +
       '<div class="form-actions"><button type="button" class="btn-secondary" data-review-preview-notification>' +
       escapeHtml(t("goals-plan-preview-notification", "Preview notification only (no send)")) + "</button></div>" +
       '<div id="review-notification-preview" data-review-notification-preview>' +
@@ -69,6 +72,8 @@
       escapeHtml(t("goals-plan-retry-publish", "Retry publish (idempotent)")) + "</button>" +
       '<button type="button" class="btn-secondary" data-review-resume-publish>' +
       escapeHtml(t("goals-plan-resume-publish", "Resume missing work")) + "</button>" +
+      '<button type="button" class="btn-secondary" data-review-cancel-plan>' +
+      escapeHtml(t("goals-plan-cancel", "Cancel plan")) + "</button>" +
       "</div>";
     return html + "</section>";
   }
@@ -110,16 +115,48 @@
     return ids.filter(function (id, index) { return id && ids.indexOf(id) === index; });
   };
 
+  G.invalidReviewRecipients = function () {
+    return G.collectReviewRecipients().filter(function (id) { return !(G.isUuid && G.isUuid(id)); });
+  };
+
   G.collectReviewRevalidation = function () {
+    const draft = G.currentDraft || {};
+    const review = draft.review || {};
+    const units = Array.isArray(draft.org_units) ? draft.org_units : [];
+    const unitValid = function (id) {
+      if (!id || !units.length) return true;
+      return units.some(function (unit) {
+        return String(unit.id) === String(id) && unit.included !== false && !unit.restricted;
+      });
+    };
+    const membershipValid = (draft.work_items || []).every(function (item) {
+      return unitValid(item && item.unit_id);
+    });
+    const datesValid = (draft.initiatives || []).every(function (item) {
+      if (!item || item.included === false || item.excluded_reason) return true;
+      if (!item.start_date || !item.finish_date) return true;
+      return String(item.start_date) <= String(item.finish_date);
+    });
+    const assignment = draft.assignment_preview || {};
+    const people = Array.isArray(assignment.people) ? assignment.people : [];
+    const availabilityValid = !people.length || !Array.isArray(assignment.assignments) ||
+      assignment.assignments.every(function (row) {
+        const person = people.find(function (entry) {
+          return String(entry.user_id) === String(row && row.user_id);
+        });
+        return !!(person && person.eligible && person.active && person.in_scope);
+      });
     return {
-      role_valid: true,
-      unit_membership_valid: true,
-      project_dates_valid: true,
-      availability_valid: true,
+      role_valid: review.can_edit !== false,
+      unit_membership_valid: membershipValid,
+      project_dates_valid: datesValid,
+      availability_valid: availabilityValid,
       financial_source_revision: inputValue("review-financial-revision") || undefined,
       note: "revalidated in Goals review before publication",
     };
   };
+
+  function clearRetry() { G.lastPublishPayload = null; G.lastPublishDraftId = null; }
 
   G.refreshReview = async function () {
     if (!G.currentDraft || !G.currentDraft.draft_id) return;
@@ -134,6 +171,7 @@
     }
     const body = await response.json();
     if (body && body.review) G.currentDraft.review = body.review;
+    clearRetry();
     G.activeTab = "review";
     G.renderDraft(G.currentDraft);
     setReviewStatus(t("goals-plan-review-refreshed", "Review refreshed from the server."));
@@ -160,6 +198,7 @@
       return;
     }
     G.currentDraft = await response.json();
+    clearRetry();
     G.activeTab = "review";
     G.renderDraft(G.currentDraft);
     setReviewStatus(t("goals-plan-approved", "Approval bound to this revision and diff."));
@@ -192,6 +231,7 @@
       return;
     }
     G.currentDraft = await response.json();
+    clearRetry();
     G.activeTab = "review";
     G.renderDraft(G.currentDraft);
     setReviewStatus(t("goals-plan-branch-rejected", "Branch rejected and gaps recomputed."));
@@ -223,6 +263,7 @@
       return;
     }
     G.currentDraft = await response.json();
+    clearRetry();
     G.activeTab = "review";
     G.renderDraft(G.currentDraft);
     setReviewStatus(t("goals-plan-subset-recomputed",
@@ -270,52 +311,69 @@
   G.reviewPublish = async function (options) {
     const opts = options || {};
     if (G.reviewBusy || !G.currentDraft || !G.currentDraft.draft_id) return;
-    if (!opts.resume) {
-      const consent = checked("review-publish-consent");
-      if (!consent) {
+    const draftId = G.currentDraft.draft_id;
+    const currentRevision = G.currentDraft.revision;
+    const cached = G.lastPublishPayload && G.lastPublishDraftId === draftId &&
+      G.lastPublishPayload.expected_revision === currentRevision ? G.lastPublishPayload : null;
+    let payload;
+    if (opts.retry && cached) {
+      payload = Object.assign({}, cached, { resume: true });
+    } else if (opts.resume) {
+      payload = {
+        expected_revision: currentRevision,
+        consent: false,
+        approver_id: G.currentDraft.approval && G.currentDraft.approval.approver_id,
+        resume: true,
+      };
+    } else {
+      if (!checked("review-publish-consent")) {
         setReviewStatus(t("goals-plan-publish-consent-required",
           "Check the explicit publish authorization before publishing."));
         return;
       }
       const approval = G.currentDraft.approval;
       if (!approval || approval.valid === false ||
-        approval.bound_revision !== G.currentDraft.revision) {
+        approval.bound_revision !== currentRevision) {
         setReviewStatus(t("goals-plan-approval-required",
           "Approve the current revision before publishing."));
         return;
       }
-    }
-    G.reviewBusy = true;
-    const original = document.querySelector("[data-review-publish]");
-    if (original) { original.disabled = true; original.setAttribute("aria-busy", "true"); }
-    setReviewStatus(t("goals-plan-publishing", "Publishing… do not click again."));
-    let payload;
-    if (opts.retry && G.lastPublishPayload) {
-      payload = Object.assign({}, G.lastPublishPayload);
-    } else {
+      const invalidRecipients = G.invalidReviewRecipients();
+      if (invalidRecipients.length) {
+        setReviewStatus(t("goals-plan-error-recipient-invalid",
+          "Enter recipient user IDs as valid UUIDs: {ids}",
+          { ids: invalidRecipients.join(", ") }));
+        return;
+      }
       const subset = G.collectReviewSubsetKeys();
       payload = {
-        expected_revision: G.currentDraft.revision,
+        expected_revision: currentRevision,
         consent: true,
-        approver_id: G.currentDraft.approval && G.currentDraft.approval.approver_id,
+        approver_id: approval.approver_id,
         subset_keys: subset,
         include_subset_only: subset !== null,
         notification_recipients: G.collectReviewRecipients(),
         notification_preview: inputValue("review-notify-preview") || undefined,
+        notification_send_consent: checked("review-notification-send-consent"),
         autotask_consent: checked("review-autotask-consent"),
         outreach_consent: checked("review-outreach-consent"),
         revalidate: G.collectReviewRevalidation(),
       };
-      if (opts.resume) {
-        payload.resume = true;
-        payload.consent = false;
-        delete payload.revalidate;
-      }
-      G.lastPublishPayload = Object.assign({}, payload);
+      if (opts.retry) payload.resume = true;
     }
+    G.reviewBusy = true;
+    const buttons = Array.from(document.querySelectorAll(
+      "[data-review-publish],[data-review-retry-publish],[data-review-resume-publish],[data-review-cancel-plan]"));
+    buttons.forEach(function (button) {
+      button.disabled = true;
+      if (button.getAttribute("data-review-publish") != null) button.setAttribute("aria-busy", "true");
+    });
+    setReviewStatus(t("goals-plan-publishing", "Publishing… do not click again."));
+    G.lastPublishPayload = Object.assign({}, payload);
+    G.lastPublishDraftId = draftId;
     try {
       const response = await fetch(
-        "/api/goals/growth-plan/" + encodeURIComponent(G.currentDraft.draft_id) + "/publish",
+        "/api/goals/growth-plan/" + encodeURIComponent(draftId) + "/publish",
         {
           method: "POST",
           headers: headers({ "Content-Type": "application/json" }),
@@ -330,29 +388,40 @@
         return;
       }
       const result = await response.json();
-      if (result && result.publication) {
-        G.currentDraft.publication = result.publication;
-      }
-      setReviewStatus(t("goals-plan-published-status", "Publication result: {status}", {
-        status: (result.publication && result.publication.status) || "incomplete",
-      }) + " · " + t("goals-plan-duplicate-notifications", "Duplicate notifications") + ": " +
-        String(result.duplicate_notifications || 0) + " · " +
-        t("goals-plan-notifications-sent", "Notifications sent") + ": " +
-        String((result.publication && result.publication.notifications_sent) || 0));
+      const publication = result && result.publication ? result.publication : null;
+      if (publication) G.currentDraft.publication = publication;
+      if (!publication || publication.status !== "incomplete") clearRetry();
       await G.reloadDraft();
       G.activeTab = "review";
+      G.renderDraft(G.currentDraft);
+      const failed = (publication && Array.isArray(publication.items) ? publication.items : [])
+        .filter(function (item) { return item && ["created", "reused", "skipped"].indexOf(item.status) < 0; });
+      const statusText = (publication && publication.status) || "incomplete";
+      let message = t("goals-plan-published-status", "Publication result: {status}", {
+        status: statusText,
+      });
+      if (failed.length || statusText === "incomplete") {
+        message += " · " + t("goals-plan-publication-incomplete-detail",
+          "Publication incomplete: {failed} item(s) failed. Retry or resume only the missing work; existing records are kept.",
+          { failed: failed.length });
+      }
+      if (publication && publication.resumable_action) {
+        message += " · " + t("goals-plan-resumable-action", "Resumable action") + ": " +
+          String(publication.resumable_action);
+      }
+      message += " · " + t("goals-plan-duplicate-notifications", "Duplicate notifications") + ": " +
+        String((result && result.duplicate_notifications) || 0) + " · " +
+        t("goals-plan-notifications-sent", "Notifications sent") + ": " +
+        String((publication && publication.notifications_sent) || 0);
+      setReviewStatus(message);
       const status = byId("growth-plan-status");
-      if (status) status.textContent = t("goals-plan-published-status",
-        "Publication result: {status}", {
-          status: (result.publication && result.publication.status) || "incomplete",
-        });
+      if (status) status.textContent = message;
     } catch (error) {
       setReviewStatus(t("goals-plan-publish-unknown",
         "Publish response was lost. Do not assume success; retry uses the same idempotent request."));
     } finally {
       G.reviewBusy = false;
-      const button = document.querySelector("[data-review-publish]");
-      if (button) { button.disabled = false; button.setAttribute("aria-busy", "false"); }
+      buttons.forEach(function (button) { button.disabled = false; button.setAttribute("aria-busy", "false"); });
     }
   };
 
@@ -371,5 +440,6 @@
     bind("[data-review-publish]", function () { G.reviewPublish({}); });
     bind("[data-review-retry-publish]", function () { G.reviewPublish({ retry: true }); });
     bind("[data-review-resume-publish]", function () { G.reviewPublish({ resume: true }); });
+    bind("[data-review-cancel-plan]", function () { if (G.cancelDraft) G.cancelDraft(); });
   };
 })(window.__gbGoals = window.__gbGoals || {});

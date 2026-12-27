@@ -1027,3 +1027,11 @@ goals-plan-action-unchanged = Unchanged
 goals-plan-action-excluded = Excluded
 goals-plan-action-inspect = Inspect
 goals-plan-action-blocked = Blocked
+
+# #4297 — review revalidation, retry/resume and separated notification consent.
+goals-plan-notification-send-consent = 실제 알림 전송 승인 (AutoTask 및 아웃리치와 별도)
+goals-plan-publication-incomplete-detail = 게시가 불완전합니다: {failed}개 항목이 실패했습니다. 누락된 작업만 재시도하거나 재개하세요. 기존 레코드는 유지됩니다.
+goals-plan-error-recipient-invalid = 수신자 사용자 ID를 유효한 UUID로 입력하세요: {ids}
+goals-plan-revalidation-failed = 승인 재검증에 실패했습니다 ({reason}). 현재 리비전을 다시 승인하세요.
+goals-plan-error-not-publishable = 이 계획은 현재 상태로 게시할 수 없습니다.
+goals-plan-publication-cancelled-note = 게시가 취소되었습니다. 기존 활성 레코드는 유지되며 더 이상 전송되거나 생성되지 않습니다.

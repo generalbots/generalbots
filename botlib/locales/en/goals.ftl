@@ -1027,3 +1027,11 @@ goals-plan-action-unchanged = Unchanged
 goals-plan-action-excluded = Excluded
 goals-plan-action-inspect = Inspect
 goals-plan-action-blocked = Blocked
+
+# #4297 — review revalidation, retry/resume and separated notification consent.
+goals-plan-notification-send-consent = Authorize actual notification sends (separate from AutoTask and outreach)
+goals-plan-publication-incomplete-detail = Publication incomplete: {failed} item(s) failed. Retry or resume only the missing work; existing records are kept.
+goals-plan-error-recipient-invalid = Enter recipient user IDs as valid UUIDs: {ids}
+goals-plan-revalidation-failed = Approval revalidation failed ({reason}). Reapprove the current revision.
+goals-plan-error-not-publishable = This plan cannot be published in its current state.
+goals-plan-publication-cancelled-note = Publication cancelled. Existing live records are kept; nothing further will be sent or created.

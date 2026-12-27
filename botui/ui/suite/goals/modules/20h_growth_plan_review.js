@@ -271,21 +271,36 @@
       return '<p class="form-help" data-review-no-approval>' +
         escapeHtml(t("goals-plan-no-approval", "No approval is bound to this revision yet.")) + "</p>";
     }
-    return '<div class="growth-plan-row" data-review-approval data-approval-valid="' +
+    const currentRevision = review.revision != null ? review.revision : null;
+    const stale = approval.valid === false ||
+      (currentRevision != null && Number(approval.bound_revision) !== Number(currentRevision));
+    let html = '<div class="growth-plan-row" data-review-approval data-approval-valid="' +
       (approval.valid ? "true" : "false") + '">' +
       '<dl class="growth-plan-summary">' +
       G.summaryRow(t("goals-plan-bound-revision", "Bound revision"), String(approval.bound_revision)) +
+      (currentRevision != null ? G.summaryRow(t("goals-plan-revision", "Revision"), String(currentRevision)) : "") +
       G.summaryRow(t("goals-plan-approver", "Approver"),
         escapeHtml(String(approval.approver_id || "") + " (" + String(approval.approver_role || "") + ")")) +
       G.summaryRow(t("goals-plan-approved-at", "Approved at"), G.humanValue(approval.approved_at)) +
       G.summaryRow(t("goals-plan-plan-hash", "Plan hash"), escapeHtml(String(approval.plan_hash || ""))) +
       G.summaryRow(t("goals-plan-diff-hash", "Diff hash"), escapeHtml(String(approval.diff_hash || ""))) +
       G.summaryRow(t("goals-plan-approval-valid", "Approval valid"),
-        approval.valid ? t("goals-plan-yes", "Yes") : t("goals-plan-no", "No")) +
+        stale ? t("goals-plan-no", "No") : t("goals-plan-yes", "Yes")) +
       G.summaryRow(t("goals-plan-invalidated-reason", "Invalidated reason"),
         escapeHtml(String(approval.invalidated_reason || t("goals-plan-none", "None")))) +
       G.summaryRow(t("goals-plan-approval-note", "Note"), G.humanValue(approval.note)) +
-      "</dl></div>";
+      "</dl>";
+    if (stale) {
+      html += '<p class="growth-plan-warning" data-approval-stale-difference>' +
+        escapeHtml(t("goals-plan-revalidation-failed",
+          "Approval revalidation failed ({reason}). Reapprove the current revision.", {
+            reason: String(approval.invalidated_reason || "plan_diff_changed"),
+          })) +
+        (currentRevision != null ? " (" +
+          escapeHtml(String(approval.bound_revision)) + " ≠ " +
+          escapeHtml(String(currentRevision)) + ")" : "") + "</p>";
+    }
+    return html + "</div>";
   }
 
   function consentHtml(history) {
@@ -310,6 +325,9 @@
         escapeHtml(t("goals-plan-publication-not-started", "Not published yet.")) + "</p>";
     }
     const items = Array.isArray(pub.items) ? pub.items : [];
+    const failed = items.filter(function (item) {
+      return item && item.status !== "created" && item.status !== "reused" && item.status !== "skipped";
+    });
     let html = '<div data-review-publication="' + escapeHtml(String(pub.status || "")) + '">' +
       '<dl class="growth-plan-summary">' +
       G.summaryRow(t("goals-plan-publication-status", "Publication status"),
@@ -327,6 +345,27 @@
       html += '<p class="growth-plan-warning" data-partial-coverage-warning>' +
         escapeHtml(t("goals-plan-partial-warning",
           "Partial coverage: this publication is not the full plan; uncovered gaps remain.")) + "</p>";
+    }
+    if (failed.length || pub.status === "incomplete") {
+      html += '<p class="growth-plan-warning" data-publication-failed-count="' + failed.length + '">' +
+        escapeHtml(t("goals-plan-publication-incomplete-detail",
+          "Publication incomplete: {failed} item(s) failed. Retry or resume only the missing work; existing records are kept.",
+          { failed: failed.length })) + "</p>";
+      if (failed.length) {
+        html += '<ul class="growth-plan-detail-list" data-publication-failures>' +
+          failed.slice(0, 25).map(function (item) {
+            return '<li data-publication-failed-item="' + escapeHtml(String(item.item_key || "")) +
+              '" data-publication-failed-app="' + escapeHtml(String(item.app || "")) + '">' +
+              escapeHtml(String(item.title || item.item_key || "")) + " (" +
+              escapeHtml(String(item.app || "")) + ") — " +
+              escapeHtml(String(item.error || item.status || "failed")) + "</li>";
+          }).join("") + "</ul>";
+      }
+    }
+    if (pub.cancelled) {
+      html += '<p class="growth-plan-warning" data-publication-cancelled-note>' +
+        escapeHtml(t("goals-plan-publication-cancelled-note",
+          "Publication cancelled. Existing live records are kept; nothing further will be sent or created.")) + "</p>";
     }
     if (items.length) {
       html += '<div class="growth-plan-table-wrap"><table class="growth-plan-table" data-review-publication-items>' +

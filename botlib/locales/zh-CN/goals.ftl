@@ -1027,3 +1027,11 @@ goals-plan-action-unchanged = Unchanged
 goals-plan-action-excluded = Excluded
 goals-plan-action-inspect = Inspect
 goals-plan-action-blocked = Blocked
+
+# #4297 — review revalidation, retry/resume and separated notification consent.
+goals-plan-notification-send-consent = 授权实际发送通知（与 AutoTask 和外联分开）
+goals-plan-publication-incomplete-detail = 发布不完整：{failed} 个项目失败。请仅重试或恢复缺失的工作；现有记录会保留。
+goals-plan-error-recipient-invalid = 请以有效 UUID 输入收件人用户 ID：{ids}
+goals-plan-revalidation-failed = 审批重新验证失败 ({reason})。请重新审批当前修订。
+goals-plan-error-not-publishable = 此计划在当前状态下无法发布。
+goals-plan-publication-cancelled-note = 发布已取消。现有活动记录会保留；不会再发送或创建任何内容。

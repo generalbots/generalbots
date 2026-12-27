@@ -135,6 +135,11 @@
     G.currentReadOnly = null;
     G.currentDraft = draft;
     G.initiativePreview = draft.initiative_preview || null;
+    if (G.lastPublishPayload && (G.lastPublishDraftId !== draft.draft_id ||
+      G.lastPublishPayload.expected_revision !== draft.revision)) {
+      G.lastPublishPayload = null;
+      G.lastPublishDraftId = null;
+    }
     G.saveSelection({
       view: "growth-plan",
       plan_id: draft.draft_id || "",

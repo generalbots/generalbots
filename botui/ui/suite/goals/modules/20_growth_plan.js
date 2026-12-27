@@ -16,6 +16,7 @@
   G.reconcileEvents = [];
   G.reconcileRequest = null;
   G.lastPublishPayload = null;
+  G.lastPublishDraftId = null;
   G.initiativePreview = null;
   G.initiativePreviewBusy = false;
 
@@ -122,8 +123,47 @@
     }
   };
 
+  G.isUuid = function (value) {
+    return /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
+      .test(String(value || "").trim());
+  };
+
   G.errorMessage = function (refusal) {
     const code = refusal && refusal.code;
+    const reason = refusal && refusal.reason ? String(refusal.reason) : "";
+    if (reason === "approval_required") {
+      return t("goals-plan-approval-required",
+        "Approve the current revision before publishing.");
+    }
+    if (reason === "publish_consent_required") {
+      return t("goals-plan-publish-consent-required",
+        "Check the explicit publish authorization before publishing.");
+    }
+    if (reason === "plan_not_publishable") {
+      return t("goals-plan-error-not-publishable",
+        "This plan cannot be published in its current state.");
+    }
+    if (reason === "stale_revision") {
+      return t("goals-plan-error-conflict",
+        "The plan changed in another window. Reload the draft and try again.");
+    }
+    if (reason &&
+      (reason.indexOf("approval_") === 0 ||
+       reason.indexOf("plan_revision_changed") === 0 ||
+       reason.indexOf("plan_diff_changed") === 0 ||
+       reason.indexOf("financial_source_revision_changed") === 0 ||
+       reason === "role_or_permission_changed" ||
+       reason === "unit_membership_changed" ||
+       reason === "project_dates_changed" ||
+       reason === "availability_changed" ||
+       reason === "plan_edited_after_approval" ||
+       reason === "branch_rejected" ||
+       reason === "plan_cancelled" ||
+       reason === "approver_cannot_publish")) {
+      return t("goals-plan-revalidation-failed",
+        "Approval revalidation failed ({reason}). Reapprove the current revision.",
+        { reason: reason });
+    }
     if (code === "growth_plan_forbidden") {
       return t("goals-plan-error-forbidden",
         "You do not have permission to edit this plan. Use the manual fallback.");
@@ -244,6 +284,8 @@
     draft.initiatives = preview.initiatives.slice();
     if (Array.isArray(preview.work_items)) draft.work_items = preview.work_items.slice();
     if (preview.revision != null) draft.revision = preview.revision;
+    G.lastPublishPayload = null;
+    G.lastPublishDraftId = null;
     draft.initiative_preview = {
       draft_id: draft.draft_id || preview.draft_id || "",
       revision: preview.revision,

@@ -1027,3 +1027,11 @@ goals-plan-action-unchanged = Unchanged
 goals-plan-action-excluded = Excluded
 goals-plan-action-inspect = Inspect
 goals-plan-action-blocked = Blocked
+
+# #4297 — review revalidation, retry/resume and separated notification consent.
+goals-plan-notification-send-consent = 実際の通知送信を承認（AutoTask とアウトリーチとは別個）
+goals-plan-publication-incomplete-detail = 公開が不完全です: {failed} 件の項目が失敗しました。欠けている作業のみ再試行または再開してください。既存のレコードは保持されます。
+goals-plan-error-recipient-invalid = 受信者のユーザー ID を有効な UUID で入力してください: {ids}
+goals-plan-revalidation-failed = 承認の再検証に失敗しました ({reason})。現在のリビジョンを再承認してください。
+goals-plan-error-not-publishable = このプランは現在の状態では公開できません。
+goals-plan-publication-cancelled-note = 公開はキャンセルされました。既存の有効なレコードは保持され、これ以上送信または作成されることはありません。

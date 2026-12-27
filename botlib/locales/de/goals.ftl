@@ -1027,3 +1027,11 @@ goals-plan-action-unchanged = Unchanged
 goals-plan-action-excluded = Excluded
 goals-plan-action-inspect = Inspect
 goals-plan-action-blocked = Blocked
+
+# #4297 — review revalidation, retry/resume and separated notification consent.
+goals-plan-notification-send-consent = Tatsächliche Benachrichtigungsversände autorisieren (getrennt von AutoTask und Outreach)
+goals-plan-publication-incomplete-detail = Veröffentlichung unvollständig: {failed} Element(e) fehlgeschlagen. Wiederholen oder setzen Sie nur die fehlende Arbeit fort; vorhandene Datensätze bleiben erhalten.
+goals-plan-error-recipient-invalid = Geben Sie Empfänger-Benutzer-IDs als gültige UUIDs ein: {ids}
+goals-plan-revalidation-failed = Die Genehmigungs-Neuprüfung ist fehlgeschlagen ({reason}). Genehmigen Sie die aktuelle Revision erneut.
+goals-plan-error-not-publishable = Dieser Plan kann im aktuellen Zustand nicht veröffentlicht werden.
+goals-plan-publication-cancelled-note = Veröffentlichung abgebrochen. Vorhandene aktive Datensätze bleiben erhalten; es wird nichts weiter gesendet oder erstellt.

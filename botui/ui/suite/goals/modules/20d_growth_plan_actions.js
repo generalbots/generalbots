@@ -121,6 +121,8 @@
         return;
       }
       const updated = await response.json();
+      G.lastPublishPayload = null;
+      G.lastPublishDraftId = null;
       G.renderDraft(updated);
       G.status(t("goals-plan-saved", "Draft saved."));
     } catch (error) {
@@ -158,11 +160,43 @@
 
   G.cancelDraft = async function () {
     if (!G.currentDraft || !G.currentDraft.draft_id) return;
-    G.createGrowthPlanDraft({
-      intent: "cancel",
-      plan_id: G.currentDraft.draft_id,
-      expected_revision: G.currentDraft.revision,
-    });
+    const previous = G.currentDraft;
+    G.status(t("goals-plan-loading", "Loading the plan…"));
+    try {
+      const response = await fetch(
+        "/api/goals/growth-plan/" + encodeURIComponent(previous.draft_id) + "/cancel",
+        {
+          method: "POST",
+          headers: G.headers(),
+          credentials: "same-origin",
+          body: JSON.stringify({
+            expected_revision: previous.revision,
+            reason: "cancelled in Goals UI",
+          }),
+        }
+      );
+      if (!response.ok) {
+        const refusal = await G.readError(response);
+        if (refusal.code === "growth_plan_conflict") {
+          G.loadGrowthPlanDraft(previous.draft_id, G.readSelection().detail_unit || "");
+        }
+        G.status(G.errorMessage(refusal));
+        return;
+      }
+      const cancelled = await response.json();
+      G.lastPublishPayload = null;
+      G.lastPublishDraftId = null;
+      G.renderDraft(cancelled);
+      const started = cancelled.publication && cancelled.publication.status &&
+        cancelled.publication.status !== "not_started";
+      G.status(started
+        ? t("goals-plan-publication-cancelled-note",
+          "Publication cancelled. Existing live records are kept; nothing further will be sent or created.")
+        : t("goals-plan-cancelled",
+          "This plan draft was cancelled. Nothing was published."));
+    } catch (error) {
+      G.status(G.errorMessage(null));
+    }
   };
 
   G.applyDeepLink = function (params) {
