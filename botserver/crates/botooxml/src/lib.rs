@@ -31,6 +31,8 @@ pub mod report;
 pub mod scene;
 pub mod sha256;
 pub mod text;
+pub mod text_revision;
+mod text_revision_codec;
 pub mod transaction;
 pub mod units;
 pub mod verify;

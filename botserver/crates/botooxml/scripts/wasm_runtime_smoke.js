@@ -1,17 +1,13 @@
 #!/usr/bin/env node
 "use strict";
-
 // Real wasm32 runtime proof for the botooxml bounded C-ABI (R01 #4709 / R07
 // #4711). This runs only the built cdylib in Node's WebAssembly runtime; it
 // needs no external imports, npm packages or native libraries.
-
 const { readFileSync } = require("node:fs");
 const path = require("node:path");
-
 const SCRIPT_DIR = __dirname;
 const CRATE_DIR = path.resolve(SCRIPT_DIR, "..");
 const REPO_ROOT = path.resolve(CRATE_DIR, "../../..");
-
 const MAX_BRIDGE_MESSAGE_BYTES = 1 << 20;
 const MAX_DISPLAY_LIST_MESSAGE_BYTES = 1 << 20;
 const DISPLAY_LIST_MAGIC = "GBDLP001";
@@ -55,18 +51,14 @@ const INVALID_RANGE_REQUEST = [
 ].join("\n");
 const INVALID_RANGE_RESPONSE =
   "GBR1|id=08080808080808080808080808080808|seq=1|rev=0|outcome=rejected:invalid-text-range|save=not-saved|focus=9:0-5:false|text=4472616674";
-
 const checks = [];
-
 function check(condition, message) {
   if (!condition) throw new Error(message);
   checks.push(message);
 }
-
 function fail(message) {
   throw new Error(message);
 }
-
 function resolveWasmPath() {
   const explicit = process.argv[2];
   if (explicit) return path.resolve(explicit);
@@ -75,7 +67,6 @@ function resolveWasmPath() {
     : path.join(REPO_ROOT, "target");
   return path.join(targetDir, "wasm32-unknown-unknown", "release", "botooxml.wasm");
 }
-
 function fnv1a64(values) {
   let hash = 0xcbf29ce484222325n;
   const mask = 0xffffffffffffffffn;
@@ -89,7 +80,6 @@ function fnv1a64(values) {
   }
   return hash;
 }
-
 async function main() {
   const wasmPath = resolveWasmPath();
   let wasmBytes;
@@ -106,7 +96,6 @@ async function main() {
       wasmBytes[3] === 0x6d,
     `artifact has the WebAssembly binary header (${wasmPath})`,
   );
-
   const module = await WebAssembly.compile(wasmBytes);
   const imports = WebAssembly.Module.imports(module);
   if (imports.length > 0) {
@@ -116,18 +105,10 @@ async function main() {
     fail(`botooxml.wasm must have no external imports, found: ${names}`);
   }
   checks.push("module has no external imports");
-
   const instance = await WebAssembly.instantiate(module, {});
   const exports = instance.exports;
-  const requiredFunctions = [
-    "gb_bridge_protocol_version",
-    "gb_alloc",
-    "gb_free",
-    "gb_process",
-    "gb_display_list_digest",
-    "gb_reset",
-    "gb_plan_body_edit",
-  ];
+  const requiredFunctions = ["gb_bridge_protocol_version", "gb_alloc", "gb_free", "gb_process",
+    "gb_display_list_digest", "gb_reset", "gb_plan_body_edit", "gb_resolve_text_revision"];
   for (const name of requiredFunctions) {
     check(
       typeof exports[name] === "function",
@@ -139,7 +120,6 @@ async function main() {
     fail("botooxml.wasm must export its linear memory as `memory`");
   }
   checks.push("linear memory export is available");
-
   const memoryBytes = () => new Uint8Array(memory.buffer);
   const writeBytes = (ptr, bytes) => {
     const memoryView = memoryBytes();
@@ -172,12 +152,43 @@ async function main() {
   };
   const encode = (text) => new TextEncoder().encode(text);
   const decode = (bytes) => new TextDecoder("utf-8", { fatal: true }).decode(bytes);
-
+  const revisionCall = (lines) => {
+    const bytes = encode(lines.join("\n") + "\n");
+    const input = exports.gb_alloc(bytes.length);
+    const output = exports.gb_alloc(4096);
+    writeBytes(input, bytes);
+    const written = exports.gb_resolve_text_revision(input, bytes.length, output, 4096);
+    check(written > 0, "gb_resolve_text_revision writes a bounded GBRV1 result");
+    const text = decode(readBytes(output, written));
+    exports.gb_free(input, bytes.length);
+    exports.gb_free(output, 4096);
+    return text;
+  };
+  const revisionBase = ["run=1000,p,,50617920", "run=1000,d,3130,6e6f77", "run=1000,i,3131,6c61746572"];
+  const revisionView = revisionCall(["GBRV1", "selection=4:7", "action=view", "view=final", ...revisionBase]);
+  check(revisionView.includes("original=506179206e6f77") &&
+    revisionView.includes("final=506179206c61746572") &&
+    revisionView.includes("pending=3130") && revisionView.includes("pending=3131"),
+  "revision view matches native Original/Final and pending IDs");
+  for (const [kind, decision, id, keep, other] of [
+    ["insert", "accept", "3131", "6c61746572", "pending=3130"],
+    ["insert", "reject", "3131", null, "pending=3130"],
+    ["delete", "accept", "3130", null, "pending=3131"],
+    ["delete", "reject", "3130", "6e6f77", "pending=3131"],
+  ]) {
+    const out = revisionCall(["GBRV1", "selection=4:7", "action=decide", "kind=" + kind,
+      "decision=" + decision, "revision=" + id, ...revisionBase]);
+    check(out.includes("dropped=" + id) && out.includes(other) &&
+      (keep === null || out.includes(",p,," + keep)), "WASM " + kind + " " + decision + " parity");
+  }
+  const protectedOut = revisionCall(["GBRV1", "selection=0:3", "action=view", "view=final",
+    "run=1001,p,,50617920", "run=1000,d,3130,6e6f77", "run=1000,i,3131,6c61746572"]);
+  check(protectedOut.includes("code=selection-protected-field"),
+    "WASM rejects a selection crossing a protected field");
   check(
     exports.gb_bridge_protocol_version() === 1,
     "gb_bridge_protocol_version returns protocol version 1",
   );
-
   check(exports.gb_alloc(0) === 0, "gb_alloc refuses zero length");
   check(
     exports.gb_alloc(MAX_BRIDGE_MESSAGE_BYTES + 1) === 0,
@@ -195,7 +206,6 @@ async function main() {
   exports.gb_free(scratchPtr, MAX_BRIDGE_MESSAGE_BYTES + 1);
   exports.gb_free(scratchPtr, 16);
   checks.push("gb_free ignores null/invalid bounds and frees allocated buffers");
-
   const digestSink = exports.gb_alloc(DISPLAY_LIST_PAYLOAD_BYTES);
   check(digestSink !== 0, "gb_alloc provides a display-list output buffer");
   check(
@@ -268,7 +278,6 @@ async function main() {
     "display-list payload is byte-for-byte deterministic across calls",
   );
   exports.gb_free(digestSink, DISPLAY_LIST_PAYLOAD_BYTES);
-
   const requestBytes = encode(PARITY_REQUEST);
   const expectedResponseBytes = encode(PARITY_RESPONSE);
   const inputPtr = exports.gb_alloc(requestBytes.length);
@@ -278,7 +287,6 @@ async function main() {
     "gb_alloc provides bridge input and output buffers",
   );
   writeBytes(inputPtr, requestBytes);
-
   check(
     exports.gb_reset(0, requestBytes.length, 0, 0) === -1,
     "gb_reset refuses a null text pointer with non-zero length",
@@ -303,7 +311,6 @@ async function main() {
     exports.gb_reset(draftPtr, draftBytes.length, 0, 0) === 0,
     "gb_reset installs authoritative text and revision 0",
   );
-
   check(
     exports.gb_process(0, requestBytes.length, outputPtr, expectedResponseBytes.length, 9, 0, 5, 0) === -1,
     "gb_process refuses a null input pointer",
@@ -361,7 +368,6 @@ async function main() {
       responseText.includes("text=46696e616c"),
     "gb_process normalized response preserves outcome/save/revision/text invariants",
   );
-
   // Start from the same reset state again and prove bit-for-bit determinism.
   check(
     exports.gb_reset(draftPtr, draftBytes.length, 0, 0) === 0,
@@ -385,7 +391,6 @@ async function main() {
       ),
     "gb_process response is byte-for-byte deterministic after reset",
   );
-
   const invalidRequestBytes = encode(INVALID_RANGE_REQUEST);
   const invalidInputPtr = exports.gb_alloc(invalidRequestBytes.length);
   const invalidOutputPtr = exports.gb_alloc(256);
@@ -425,11 +430,9 @@ async function main() {
   exports.gb_free(draftPtr, draftBytes.length);
   exports.gb_free(inputPtr, requestBytes.length);
   exports.gb_free(outputPtr, expectedResponseBytes.length);
-
   console.log(`wasm-runtime-smoke: OK (${checks.length} checks)`);
   for (const message of checks) console.log(`  [PASS] ${message}`);
 }
-
 main().catch((error) => {
   console.error(`wasm-runtime-smoke: FAIL: ${error instanceof Error ? error.message : String(error)}`);
   process.exitCode = 1;

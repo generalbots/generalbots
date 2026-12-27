@@ -37,7 +37,8 @@ revalidation is complete.
   pub mod wasm;
   ```
   It exports only bounded C-ABI symbols (`gb_bridge_protocol_version`,
-  `gb_alloc`, `gb_free`, `gb_process`, `gb_display_list_digest`, `gb_reset`)
+  `gb_alloc`, `gb_free`, `gb_process`, `gb_display_list_digest`, `gb_reset`,
+  `gb_plan_body_edit`, `gb_resolve_text_revision`)
   and keeps raw-memory `unsafe` confined to that file and target.
 - `gb_display_list_digest` writes the bounded display-list parity payload for
   the hand-authored R01 fixture (magic, FNV-1a digest and normalized fixed-point
@@ -84,6 +85,10 @@ imports, and exercises the real exported ABI:
   including output-capacity refusal and deterministic repeat after reset.
 - an out-of-bounds edit range is refused with `rejected:invalid-text-range`
   and leaves text, revision and `save=not-saved` unchanged.
+- `gb_resolve_text_revision` resolves the #4830 tracked replacement fixture
+  through the same line codec as the native rule: Original `Pay now`, Final
+  `Pay later`, both pending IDs, all four accept/reject decisions with bold
+  marks, and a typed refusal when a selection crosses a protected field.
 
 The script honors `CARGO_TARGET_DIR` when no explicit artifact path is passed;
 CI passes the artifact path explicitly.

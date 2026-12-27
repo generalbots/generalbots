@@ -114,7 +114,8 @@
     var exports = instance.exports;
     var required = [
       "gb_bridge_protocol_version", "gb_alloc", "gb_free", "gb_process",
-      "gb_display_list_digest", "gb_reset", "gb_plan_body_edit"
+      "gb_display_list_digest", "gb_reset", "gb_plan_body_edit",
+      "gb_resolve_text_revision"
     ];
     for (var i = 0; i < required.length; i += 1) {
       check(typeof exports[required[i]] === "function",
@@ -124,6 +125,24 @@
       "browser module exports linear memory");
     check(exports.gb_bridge_protocol_version() === 1,
       "browser gb_bridge_protocol_version returns protocol version 1");
+
+    var directRevision = encoder.encode([
+      "GBRV1", "selection=4:7", "action=view", "view=final",
+      "run=1000,p,,50617920", "run=1000,d,3130,6e6f77",
+      "run=1000,i,3131,6c61746572"
+    ].join("\n") + "\n");
+    var rvIn = exports.gb_alloc(directRevision.length);
+    var rvOut = exports.gb_alloc(4096);
+    writeBytes(rvIn, directRevision);
+    var rvLen = exports.gb_resolve_text_revision(rvIn, directRevision.length, rvOut, 4096);
+    check(rvLen > 0, "browser gb_resolve_text_revision writes a result");
+    var rvText = decoder.decode(readBytes(rvOut, rvLen));
+    check(rvText.indexOf("original=506179206e6f77") >= 0 &&
+      rvText.indexOf("final=506179206c61746572") >= 0 &&
+      rvText.indexOf("pending=3130") >= 0 && rvText.indexOf("pending=3131") >= 0,
+    "browser revision resolver matches native Original/Final and pending IDs");
+    exports.gb_free(rvIn, directRevision.length);
+    exports.gb_free(rvOut, 4096);
 
     function writeBytes(ptr, bytes) {
       var source = bytes instanceof Uint8Array ? bytes : new Uint8Array(bytes);

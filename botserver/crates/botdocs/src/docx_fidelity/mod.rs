@@ -12,6 +12,7 @@ pub mod format;
 pub mod notes;
 pub mod package;
 pub mod review;
+pub mod revisions;
 pub mod rich;
 pub mod sections;
 pub mod source;
@@ -48,6 +49,11 @@ pub use sections::{
 };
 pub use source::{
     parse_source_paragraph, parse_source_paragraph_with_styles, Marker, SourceParagraph, SourceRun,
+};
+pub use revisions::{
+    decide_revision, document_view, list_pending_revisions, track_replacement,
+    DecideRevisionRequest, PendingRevision, ParagraphRevisionView, RevisionDocumentView,
+    RevisionError as TextRevisionError, RevisionSpan, TrackReplacementRequest,
 };
 pub use styles::StyleTable;
 pub use story_map::{

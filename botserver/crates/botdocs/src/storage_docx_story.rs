@@ -123,14 +123,14 @@ fn looks_missing(error: &str) -> bool {
         || lower.contains("404")
 }
 
-async fn read_meta(store: &dyn DocxSourceStore, path: &str) -> Value {
+pub(crate) async fn read_meta(store: &dyn DocxSourceStore, path: &str) -> Value {
     match store.read(path).await {
         Ok(bytes) => serde_json::from_slice(&bytes).unwrap_or(Value::Null),
         Err(_) => Value::Null,
     }
 }
 
-fn build_metadata(
+pub(crate) fn build_metadata(
     meta: &Value,
     doc_id: &str,
     title: &str,

@@ -29,6 +29,7 @@ const REQUIRED_WASM_EXPORTS = [
   "gb_display_list_digest",
   "gb_reset",
   "gb_plan_body_edit",
+  "gb_resolve_text_revision",
 ];
 const OPTIONAL_WASM_EXPORTS = [];
 

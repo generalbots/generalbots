@@ -50,6 +50,7 @@ mod storage_docx_tables;
 pub mod storage_docx_hf;
 pub mod docx_source_types;
 pub mod storage_docx_source;
+pub mod storage_docx_revisions;
 pub mod storage_docx_story;
 pub mod storage_docx_story_map;
 pub mod storage_docx_upgrade;
@@ -133,6 +134,19 @@ pub fn configure_docs_routes() -> Router<Arc<DocState>> {
             axum::routing::post(handle_delete_document),
         )
         // #4681/#4792 — read-only story handles over the stored DOCX package.
+        // #4830 — pending tracked text revisions over the stored DOCX package.
+        .route(
+            "/api/docs/:id/revisions",
+            get(handle_get_docx_revisions),
+        )
+        .route(
+            "/api/docs/:id/revisions/track",
+            axum::routing::post(handle_track_docx_revision),
+        )
+        .route(
+            "/api/docs/:id/revisions/decide",
+            axum::routing::post(handle_decide_docx_revision),
+        )
         .route("/api/docs/docx/stories", get(handle_get_docx_stories))
         // #4681/#4792 — story-scoped DOCX package edit by explicit story/paraId.
         .route(

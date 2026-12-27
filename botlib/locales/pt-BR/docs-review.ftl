@@ -111,3 +111,13 @@ docs-review-perm-signoff = Aprovar
 docs-review-perm-manage = Gerenciar permissões
 docs-review-yes = Sim
 docs-review-no = Não
+
+docs-review-docx-revisions = Alterações rastreadas DOCX
+docs-review-docx-original = Original
+docs-review-docx-final = Final
+docs-review-docx-worker-fallback = Pré-visualização do navegador indisponível — mostrando o cálculo do servidor
+docs-review-docx-worker-late = Resposta atrasada de pré-visualização ignorada
+docs-review-docx-unavailable = Pré-visualização indisponível — seu rascunho não foi alterado
+docs-review-docx-not-saved = Apenas pré-visualização — não salvo
+docs-review-docx-saved = Revisão salva
+docs-review-docx-none = Nenhuma revisão DOCX pendente

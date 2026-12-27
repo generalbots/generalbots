@@ -111,3 +111,13 @@ docs-review-perm-signoff = 承認
 docs-review-perm-manage = 権限を管理
 docs-review-yes = はい
 docs-review-no = いいえ
+
+docs-review-docx-revisions = DOCX の追跡変更
+docs-review-docx-original = 元の文書
+docs-review-docx-final = 最終
+docs-review-docx-worker-fallback = ブラウザプレビューを利用できないためサーバー計算を表示しています
+docs-review-docx-worker-late = 遅延したプレビュー応答を無視しました
+docs-review-docx-unavailable = プレビューを利用できません — 下書きは変更されていません
+docs-review-docx-not-saved = プレビューのみ — 保存されていません
+docs-review-docx-saved = 変更を保存しました
+docs-review-docx-none = 保留中の DOCX 変更はありません

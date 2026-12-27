@@ -32,6 +32,9 @@
     NS.state.viewMode = mode;
     NS.persist();
     applyModeClass(root());
+    if (window.DocsTextRevisions && typeof window.DocsTextRevisions.applyView === "function") {
+      window.DocsTextRevisions.applyView(mode);
+    }
     NS.statusKey("docs-review-status-mode", "Mode: { $mode }", { mode: modeLabel(mode) });
     return true;
   }
