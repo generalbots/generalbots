@@ -23,13 +23,13 @@ use super::types::{
 pub struct ApprovalStore {
     /// Tenant-scoped records. A bare id must never address another tenant's
     /// approval: every lookup carries the caller's server-derived tenant.
-    records: RwLock<HashMap<(String, Uuid), ApprovalRecord>>,
+    pub(super) records: RwLock<HashMap<(String, Uuid), ApprovalRecord>>,
     /// Private review state keyed by tenant, case and the server-derived actor.
     /// A note can never be read through another case or another actor's key.
     pub(super) reviews: RwLock<HashMap<(String, Uuid, String), ReviewerState>>,
     /// Exact document revision bound to each approval (issue #3476).
     pub(super) revisions: RevisionRegistry,
-    secret: Vec<u8>,
+    pub(super) secret: Vec<u8>,
 }
 
 fn key(tenant: &str, id: Uuid) -> (String, Uuid) {
@@ -71,7 +71,7 @@ impl ApprovalStore {
             .map_err(|_| "approval store lock poisoned".to_string())
     }
 
-    fn write(
+    pub(super) fn write(
         &self,
     ) -> Result<std::sync::RwLockWriteGuard<'_, HashMap<(String, Uuid), ApprovalRecord>>, String>
     {

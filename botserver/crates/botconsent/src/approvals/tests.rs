@@ -11,6 +11,7 @@ use super::types::{
     StepKind, StepMode,
 };
 
+mod fixture;
 mod review;
 mod revision;
 mod security;
