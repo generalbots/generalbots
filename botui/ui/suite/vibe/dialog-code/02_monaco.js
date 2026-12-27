@@ -33,8 +33,14 @@
         script.id = "vibe-monaco-script";
         script.src = "/suite/js/vendor/vs/loader.js";
         script.onload = function () {
-            require.config({ paths: { "vs": "/suite/js/vendor/vs" } });
-            require(["vs/editor/editor.main"], function () { cb(); });
+            try {
+                require.config({ paths: { "vs": "/suite/js/vendor/vs" } });
+                require(["vs/editor/editor.main"], function () { cb(); }, function () {
+                    M.useTextareaFallback();
+                });
+            } catch (error) {
+                M.useTextareaFallback();
+            }
         };
         script.onerror = function () { M.useTextareaFallback(); };
         document.head.appendChild(script);
