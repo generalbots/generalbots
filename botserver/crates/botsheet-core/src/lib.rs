@@ -16,6 +16,7 @@ pub mod paste_plan_codec;
 pub mod paste_plan_response;
 pub mod paste_text;
 pub mod recalc;
+pub mod scenario;
 pub mod sessions;
 pub mod sort_plan;
 pub mod sort_plan_codec;

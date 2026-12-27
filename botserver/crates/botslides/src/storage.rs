@@ -27,6 +27,16 @@ pub const PRESENTATION_NOT_FOUND: &str = "Presentation not found";
 pub const STORAGE_INACCESSIBLE: &str = "Presentation storage is inaccessible";
 
 pub trait DriveOps: Clone + Send + Sync + 'static {
+    /// Optional bounded streaming capability; no unbounded fallback.
+    fn get_object_bounded(
+        &self,
+        _bucket: &str,
+        _key: &str,
+        _max_bytes: usize,
+    ) -> impl std::future::Future<Output = Result<Vec<u8>, String>> + Send {
+        async { Err("bounded_read_unsupported".into()) }
+    }
+
     fn put_object(
         &self,
         bucket: &str,
@@ -203,19 +213,20 @@ pub async fn load_presentation_by_id<D: DriveOps>(
         presentation_id
     );
 
-    let bytes = drive.get_object("gbo", &path).await.map_err(|error| {
-        match storage_failure_kind(&error) {
-            StorageFailureKind::Missing => PRESENTATION_NOT_FOUND.to_string(),
-            StorageFailureKind::Inaccessible => {
-                log::warn!("presentation load inaccessible: {error}");
-                STORAGE_INACCESSIBLE.to_string()
+    let bytes =
+        drive.get_object("gbo", &path).await.map_err(|error| {
+            match storage_failure_kind(&error) {
+                StorageFailureKind::Missing => PRESENTATION_NOT_FOUND.to_string(),
+                StorageFailureKind::Inaccessible => {
+                    log::warn!("presentation load inaccessible: {error}");
+                    STORAGE_INACCESSIBLE.to_string()
+                }
+                StorageFailureKind::Temporary => {
+                    log::error!("presentation load failed: {error}");
+                    "Failed to load presentation".to_string()
+                }
             }
-            StorageFailureKind::Temporary => {
-                log::error!("presentation load failed: {error}");
-                "Failed to load presentation".to_string()
-            }
-        }
-    })?;
+        })?;
 
     let presentation: Presentation =
         serde_json::from_slice(&bytes).map_err(|e| format!("Failed to parse presentation: {e}"))?;

@@ -425,6 +425,7 @@ fn plain_replacement_refuses_structural_chars_and_boundary_crossings() -> Result
         ("hyperlink", r#"<w:p><w:r><w:t>AB</w:t></w:r><w:hyperlink r:id="rId4"><w:r><w:t>CD</w:t></w:r></w:hyperlink></w:p>"#, "AXYD"),
         ("runs", r#"<w:p><w:r><w:rPr><w:b/></w:rPr><w:t>AB</w:t></w:r><w:r><w:rPr><w:i/></w:rPr><w:t>CD</w:t></w:r></w:p>"#, "AXYD"),
         ("line", r#"<w:p><w:r><w:t>Tax</w:t></w:r></w:p>"#, "Fee\nVAT"),
+        ("carriage return", r#"<w:p><w:r><w:t>Tax</w:t></w:r></w:p>"#, "Fee\rVAT"),
         ("tab new", r#"<w:p><w:r><w:t>Tax</w:t></w:r></w:p>"#, "Fee\tVAT"),
     ];
     for (label, body, replacement) in cases {

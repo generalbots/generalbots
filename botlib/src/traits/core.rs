@@ -21,9 +21,8 @@ pub type BoxFutureOptionDriveMeta = std::pin::Pin<
 >;
 pub type BoxFutureDriveList =
     std::pin::Pin<Box<dyn std::future::Future<Output = Result<DriveListResult, String>> + Send>>;
-pub type BoxFutureDriveChildrenPage = std::pin::Pin<
-    Box<dyn std::future::Future<Output = Result<DriveChildrenPage, String>> + Send>,
->;
+pub type BoxFutureDriveChildrenPage =
+    std::pin::Pin<Box<dyn std::future::Future<Output = Result<DriveChildrenPage, String>> + Send>>;
 pub type BoxFutureOptionValue = std::pin::Pin<
     Box<dyn std::future::Future<Output = Result<Option<serde_json::Value>, String>> + Send>,
 >;
@@ -251,7 +250,59 @@ pub struct DriveChildrenPage {
     pub next_cursor: Option<String>,
 }
 
+/// Body and validators returned by one storage GET, never a separate HEAD.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct DriveStoredObject {
+    pub bytes: Vec<u8>,
+    pub etag: String,
+    pub version_id: Option<String>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum DriveConditionalError {
+    Conflict,
+    Unsupported,
+    MissingPrecondition,
+    Failed(String),
+}
+
 pub trait DriveRepository: Send + Sync + Debug {
+    /// Read at most `max_bytes` into memory. Implementations without streaming
+    /// bounds must refuse, never fetch an unbounded body and truncate it.
+    fn get_object_bounded(&self, _bucket: &str, _key: &str, _max_bytes: usize) -> BoxFutureVecU8 {
+        Box::pin(async { Err("bounded_read_unsupported".into()) })
+    }
+
+    /// Optional capability. Adapters without atomic storage preconditions must
+    /// refuse rather than emulate CAS with an unconditional PUT.
+    fn get_object_versioned(
+        &self,
+        _bucket: &str,
+        _key: &str,
+    ) -> std::pin::Pin<
+        Box<dyn std::future::Future<Output = Result<DriveStoredObject, String>> + Send>,
+    > {
+        Box::pin(async { Err("versioned_read_unsupported".into()) })
+    }
+
+    /// `None` is create-only (`If-None-Match: *`); `Some` must be the strong
+    /// ETag received with the bytes being edited (`If-Match`).
+    fn put_object_if_match(
+        &self,
+        _bucket: &str,
+        _key: &str,
+        _data: Vec<u8>,
+        _content_type: Option<&str>,
+        _expected_etag: Option<&str>,
+    ) -> std::pin::Pin<
+        Box<
+            dyn std::future::Future<Output = Result<DriveStoredObject, DriveConditionalError>>
+                + Send,
+        >,
+    > {
+        Box::pin(async { Err(DriveConditionalError::Unsupported) })
+    }
+
     fn put_object(
         &self,
         bucket: &str,

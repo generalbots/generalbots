@@ -244,7 +244,7 @@ pub async fn handle_get_presenter_notes<D: DriveOps>(
         .or_else(|| params.get("slide_key"))
         .map(String::as_str);
     let scope = crate::access::resolve_deck_scope_with_own(&state, &presentation_id, &user).await;
-    if !scope.can_read() {
+    if !scope.can_write() {
         return Err(crate::handlers::slides_acl_denied());
     }
     let user_id = scope.storage_owner;
@@ -306,7 +306,10 @@ mod tests {
         let mut list = slides();
         list.swap(0, 2);
         let index = resolve_notes_index(&list, Some("last"), None);
-        assert!(matches!(index, Ok(0)), "the reordered slide id must resolve to its new index");
+        assert!(
+            matches!(index, Ok(0)),
+            "the reordered slide id must resolve to its new index"
+        );
     }
 
     #[test]
@@ -314,7 +317,10 @@ mod tests {
         let mut list = slides();
         list.swap(0, 2);
         let result = resolve_notes_index(&list, Some("last"), Some(2));
-        assert!(result.is_err(), "a moved slide must not answer with another slide's notes");
+        assert!(
+            result.is_err(),
+            "a moved slide must not answer with another slide's notes"
+        );
         let (status, body) = result.expect_err("conflict");
         assert_eq!(status, axum::http::StatusCode::CONFLICT);
         assert_eq!(body.0["code"], "slide_moved");
@@ -326,7 +332,10 @@ mod tests {
     fn numeric_fallback_still_works_without_a_stable_id() {
         let list = slides();
         assert!(matches!(resolve_notes_index(&list, None, Some(1)), Ok(1)));
-        assert!(matches!(resolve_notes_index(&list, Some("s:1"), None), Ok(1)));
+        assert!(matches!(
+            resolve_notes_index(&list, Some("s:1"), None),
+            Ok(1)
+        ));
         assert!(resolve_notes_index(&list, None, Some(9)).is_err());
         assert!(resolve_notes_index(&list, Some("missing"), None).is_err());
     }

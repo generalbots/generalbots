@@ -4,15 +4,15 @@ use std::collections::HashMap;
 use std::io::{Cursor, Read};
 use zip::ZipArchive;
 
-use crate::ooxml::plan::EMU_PER_PX;
 use crate::ooxml::paragraph_texts;
+use crate::ooxml::plan::EMU_PER_PX;
 use crate::types::{
     ElementContent, ElementStyle, Presentation, Slide, SlideBackground, SlideElement,
     TextParagraph, TextRun,
 };
 
 use super::geometry::shape_type_from_preset;
-use super::paint::{attr_value, frame, shape_fill, FillColor, Frame, ThemeColors};
+use super::paint::{attr_value, frame, shape_fill, FillColor, Frame, ShapePaint, ThemeColors};
 
 /// The fill of a shape whose fill cannot be resolved (#3812). Only data the
 /// importer cannot express (a gradient, or a scheme colour with no theme part)
@@ -74,7 +74,6 @@ pub fn load_pptx(bytes: &[u8]) -> Result<Presentation, String> {
             &source_theme,
             master_chain.as_ref(),
         ));
-
     }
 
     let slide_size = read_slide_size(&mut archive);
@@ -112,15 +111,8 @@ fn read_slide_size(archive: &mut ZipArchive<Cursor<&[u8]>>) -> Option<crate::typ
         .read_to_string(&mut xml)
         .ok()?;
     let document = crate::ooxml::xml::Document::parse(&xml).ok()?;
-    let (root_id, _) = document.root_in_ns(
-        "presentation",
-        crate::ooxml::xml::PRESENTATION_NS,
-    )?;
-    let (_, size) = document.child_in_ns(
-        root_id,
-        "sldSz",
-        crate::ooxml::xml::PRESENTATION_NS,
-    )?;
+    let (root_id, _) = document.root_in_ns("presentation", crate::ooxml::xml::PRESENTATION_NS)?;
+    let (_, size) = document.child_in_ns(root_id, "sldSz", crate::ooxml::xml::PRESENTATION_NS)?;
     let cx = crate::ooxml::xml::attr_unprefixed(size, "cx")?
         .trim()
         .parse::<f64>()
@@ -223,7 +215,16 @@ fn group_affine(group_xml: &str) -> Affine {
         let open_end = rest.find('>')?;
         attr_value(&rest[..=open_end], name).and_then(|value| parse_emu_px(&value))
     };
-    let (Some(off_x), Some(off_y), Some(ext_w), Some(ext_h), Some(ch_off_x), Some(ch_off_y), Some(ch_ext_w), Some(ch_ext_h)) = (
+    let (
+        Some(off_x),
+        Some(off_y),
+        Some(ext_w),
+        Some(ext_h),
+        Some(ch_off_x),
+        Some(ch_off_y),
+        Some(ch_ext_w),
+        Some(ch_ext_h),
+    ) = (
         attr_px("<a:off", "x"),
         attr_px("<a:off", "y"),
         attr_px("<a:ext", "cx"),
@@ -232,7 +233,8 @@ fn group_affine(group_xml: &str) -> Affine {
         attr_px("<a:chOff", "y"),
         attr_px("<a:chExt", "cx"),
         attr_px("<a:chExt", "cy"),
-    ) else {
+    )
+    else {
         return Affine::identity();
     };
     if !(ch_ext_w > 0.0
@@ -450,6 +452,13 @@ fn apply_placeholder_inheritance(
     let Some(placeholder) = resolved.placeholder_for_shape_xml(shape_xml) else {
         return;
     };
+    if let Some(paint) = &placeholder.fill {
+        apply_shape_paint(
+            &mut element.style,
+            paint.clone(),
+            element.element_type == "shape",
+        );
+    }
     if !shape_xml.contains("<a:xfrm") {
         if let Some(frame) = placeholder.frame {
             element.x = frame.x;
@@ -473,7 +482,14 @@ fn apply_placeholder_inheritance(
         .unwrap_or(1);
     if let Some(style) = placeholder.style_for_level_on_background(level, &background) {
         super::master::apply_inherited_text_style(&style, &mut element.style, &background);
-    } else if element.style.color.as_deref().map(str::trim).unwrap_or("").is_empty() {
+    } else if element
+        .style
+        .color
+        .as_deref()
+        .map(str::trim)
+        .unwrap_or("")
+        .is_empty()
+    {
         let (color, _) = super::master::resolve_text_color(None, &background);
         element.style.color = Some(color);
     }
@@ -508,11 +524,9 @@ fn parse_slide_xml(
                 element
             }),
             SlideBlock::Picture(pic_xml) => parse_pic_element(pic_xml, rels, archive),
-            SlideBlock::GraphicFrame(frame_xml) => {
-                parse_table_element(frame_xml)
-                    .or_else(|| parse_chart_element(frame_xml, rels, archive, theme))
-                    .or_else(|| parse_unsupported_graphic(frame_xml))
-            }
+            SlideBlock::GraphicFrame(frame_xml) => parse_table_element(frame_xml)
+                .or_else(|| parse_chart_element(frame_xml, rels, archive, theme))
+                .or_else(|| parse_unsupported_graphic(frame_xml)),
         };
         if let Some(mut element) = element {
             apply_group_transform(&mut element, &transform);
@@ -780,6 +794,15 @@ fn parse_shape_element(sp_xml: &str, theme: &ThemeColors) -> Option<SlideElement
     })
 }
 
+fn apply_shape_paint(style: &mut ElementStyle, paint: ShapePaint, fallback: bool) {
+    style.fill = match paint.color {
+        FillColor::Solid(color) => Some(color),
+        FillColor::Unresolved if fallback => Some(FALLBACK_FILL.to_string()),
+        FillColor::None | FillColor::Unresolved => None,
+    };
+    style.opacity = paint.opacity;
+}
+
 /// Geometry of a `p:graphicFrame` (table/chart/SmartArt frame).
 fn graphic_frame_bounds(block: &str) -> Frame {
     let mut frame = Frame::default();
@@ -842,7 +865,14 @@ fn find_tag(xml: &str, tag: &str) -> Option<usize> {
         let next = xml[start + tag.len()..].chars().next();
         if matches!(
             next,
-            Some(' ') | Some('\t') | Some('\n') | Some('\r') | Some('>') | Some('/') | Some('=') | None
+            Some(' ')
+                | Some('\t')
+                | Some('\n')
+                | Some('\r')
+                | Some('>')
+                | Some('/')
+                | Some('=')
+                | None
         ) {
             return Some(start);
         }
@@ -879,7 +909,9 @@ fn drawing_paragraphs(xml: &str) -> Vec<String> {
                 break;
             };
             let end = body_start + close;
-            text.push_str(&crate::ooxml::scan::unescape_xml(&paragraph[body_start..end]));
+            text.push_str(&crate::ooxml::scan::unescape_xml(
+                &paragraph[body_start..end],
+            ));
             cursor = end + "</a:t>".len();
         }
         if !text.trim().is_empty() {
@@ -967,15 +999,11 @@ fn parse_table_element(block: &str) -> Option<SlideElement> {
     for (row_index, row) in rows.iter_mut().enumerate() {
         for (col_index, cell) in row.iter_mut().enumerate() {
             if cell.colspan > 1 {
-                let clamped = cell
-                    .colspan
-                    .min(cols.saturating_sub(col_index).max(1));
+                let clamped = cell.colspan.min(cols.saturating_sub(col_index).max(1));
                 cell.colspan = if clamped > 1 { clamped } else { 0 };
             }
             if cell.rowspan > 1 {
-                let clamped = cell
-                    .rowspan
-                    .min(row_count.saturating_sub(row_index).max(1));
+                let clamped = cell.rowspan.min(row_count.saturating_sub(row_index).max(1));
                 cell.rowspan = if clamped > 1 { clamped } else { 0 };
             }
         }
@@ -1163,8 +1191,7 @@ fn fragment_color(fragment: &str, theme: &ThemeColors) -> Option<String> {
             .and_then(|value| crate::ooxml::format::normalize_color(&value))
             .map(|hex| format!("#{hex}"))
     } else if let Some(start) = find_tag(fragment, "<a:schemeClr") {
-        attr_value(color_open_attr(fragment, start), "val")
-            .and_then(|name| theme.resolve(&name))
+        attr_value(color_open_attr(fragment, start), "val").and_then(|name| theme.resolve(&name))
     } else {
         None
     }
@@ -1290,8 +1317,8 @@ fn parse_chart_element(
     let chart_start = find_tag(block, "<c:chart")?;
     let rest = &block[chart_start..];
     let tag_end = rest.find('>')?;
-    let r_id = attr_value(&rest[..=tag_end], "r:id")
-        .or_else(|| attr_value(&rest[..=tag_end], "id"))?;
+    let r_id =
+        attr_value(&rest[..=tag_end], "r:id").or_else(|| attr_value(&rest[..=tag_end], "id"))?;
     let path = rels.get(&r_id)?;
     let mut chart_xml = String::new();
     {
@@ -1936,7 +1963,25 @@ fn parse_pic_element(
     archive: &mut ZipArchive<Cursor<&[u8]>>,
 ) -> Option<SlideElement> {
     let frame = frame(pic_xml);
-    let id = uuid::Uuid::new_v4().to_string();
+    let document = crate::ooxml::xml::Document::parse(pic_xml).ok()?;
+    let properties = document.elements.iter().find(|element| {
+        crate::ooxml::xml::element_matches(element, "cNvPr", crate::ooxml::xml::PRESENTATION_NS)
+    });
+    let name = properties.and_then(|element| crate::ooxml::xml::attr_unprefixed(element, "name"));
+    let id = name
+        .and_then(|name| name.strip_prefix("gb-picture:"))
+        .filter(|id| !id.is_empty() && id.len() <= 256)
+        .map(str::to_string)
+        .or_else(|| {
+            properties
+                .and_then(|element| crate::ooxml::xml::attr_unprefixed(element, "id"))
+                .and_then(|id| id.parse::<u32>().ok())
+                .map(|id| format!("pptx-picture-{id}"))
+        })
+        .unwrap_or_else(|| uuid::Uuid::new_v4().to_string());
+    let alt = properties
+        .and_then(|element| crate::ooxml::xml::attr_unprefixed(element, "descr"))
+        .map(str::to_string);
 
     // r:embed="rId1" → the relationship id carrying the media part.
     let r_id = attr_value(pic_xml, "r:embed").or_else(|| attr_value(pic_xml, "embed"))?;
@@ -1976,6 +2021,7 @@ fn parse_pic_element(
         content: ElementContent {
             src: Some(src),
             crop: picture_crop(pic_xml),
+            alt,
             ..Default::default()
         },
         style: ElementStyle::default(),

@@ -182,7 +182,7 @@
         actions.exit();
         return;
       }
-      if (editable) return;
+      if (editable || tag === "VIDEO" || tag === "AUDIO") return;
       var key = event.key;
       if (key === "ArrowRight" || key === "PageDown" || key === " " || key === "Enter" ||
           key === "MediaTrackNext" || key === "n") {
@@ -205,6 +205,7 @@
     bindAudience: function (P, advance) {
       var audience = P.audience;
       audience.addEventListener("pointerdown", function (event) {
+        if (event.target && event.target.closest && event.target.closest("video,audio")) return;
         P.pointer = { x: event.clientX, y: event.clientY, moved: false };
       });
       audience.addEventListener("pointermove", function (event) {

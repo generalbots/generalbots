@@ -23,6 +23,13 @@ use crate::storage::{load_presentation_from_drive, DriveOps};
 use crate::types::Presentation;
 use crate::SlidesState;
 
+pub(crate) fn audience_deck(mut deck: Presentation) -> Presentation {
+    for slide in &mut deck.slides {
+        slide.notes = None;
+    }
+    deck
+}
+
 /// One live link joined to the deck it names.
 #[derive(QueryableByName)]
 struct LinkRow {
@@ -163,11 +170,28 @@ pub async fn handle_shared_presentation<D: DriveOps>(
         Ok(deck) => {
             let ip = addr.ip().to_string();
             crate::access::record_shared_link_view(&state, &deck.id, Some(ip.as_str()));
-            Ok(Json(deck))
+            Ok(Json(audience_deck(deck))
         }
         Err(e) => {
             log::warn!("slides shared link: deck load failed: {e}");
             Err(not_found())
         }
+    }
+}
+
+#[cfg(test)]
+mod audience_tests {
+    #[test]
+    fn shared_audience_never_receives_private_speaker_notes() {
+        let mut deck = crate::storage::create_new_presentation("synthetic-owner");
+        assert!(!deck.slides.is_empty());
+        deck.slides[0].notes = Some("PRIVATE SYNTHETIC NOTES".into());
+        let slide_count = deck.slides.len();
+        let audience = super::audience_deck(deck);
+        assert_eq!(audience.slides.len(), slide_count);
+        assert!(audience.slides.iter().all(|slide| slide.notes.is_none()));
+        assert!(!serde_json::to_string(&audience)
+            .unwrap()
+            .contains("PRIVATE SYNTHETIC NOTES"));
     }
 }

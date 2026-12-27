@@ -281,13 +281,14 @@
     // Content read from the rendered deck can cover a slide that has no local
     // master entry yet (the deck was not opened through the masters panel), so
     // the review scans the union instead of dropping those findings.
-    var slideKeys = state.slides ? Object.keys(state.slides) : [];
+    var slideKeys = state.slides ? M.slideKeys(state).slice() : [];
     Object.keys(content).forEach(function (key) {
       if (slideKeys.indexOf(key) < 0) slideKeys.push(key);
     });
-    slideKeys.sort(function (a, b) { return Number(a) - Number(b); }).forEach(function (slideKey) {
+    slideKeys.sort(function (a, b) { return M.slideIndex(state, a) - M.slideIndex(state, b); }).forEach(function (slideKey) {
       var slide = state.slides[slideKey] || {};
       var values = content[slideKey] || slide.content || {};
+      var number = M.slideIndex(state, slideKey) + 1;
       var layout = M.layoutFor(state, slide);
       if (!layout && values.layoutId) {
         state.layouts.forEach(function (l) { if (l.id === values.layoutId) layout = l; });
@@ -308,7 +309,7 @@
               role: role,
               messageKey: "slides-masters-review-media",
               fallback: "Slide {n}: {role} media “{src}” is missing",
-              params: { n: Number(slideKey) + 1, role: Q.roleLabel(role), src: src },
+              params: { n: number, role: Q.roleLabel(role), src: src },
               details: { src: src }
             }));
           }
@@ -325,7 +326,7 @@
           messageKey: "slides-masters-review-content-overflow",
           fallback: "Slide {n}: {role} text needs {needed}px in a {available}px box — split the content or enlarge the box; the font size is unchanged",
           params: {
-            n: Number(slideKey) + 1, role: Q.roleLabel(role),
+            n: number, role: Q.roleLabel(role),
             needed: fit.neededHeight, available: fit.availableHeight
           },
           details: fit

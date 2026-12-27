@@ -22,6 +22,7 @@ mod diagram_save;
 mod save;
 mod save_target;
 mod scene_read;
+pub mod theme_accent;
 pub use save::{handle_rename_presentation, handle_save_presentation};
 pub use scene_read::{PresentationReadResponse, SceneGeometryIssue};
 
@@ -187,15 +188,22 @@ pub async fn handle_load_presentation<D: DriveOps>(
     })?;
 
     match load_presentation_from_drive(drive, &scope.storage_owner, &Some(deck_id)).await {
-        Ok(presentation) => Ok(Json(
-            scene_read::presentation_read_response(
-                drive,
-                &scope.storage_owner,
-                presentation,
-                include_scene_geometry,
-            )
-            .await,
-        )),
+        Ok(presentation) => {
+            let presentation = if scope.can_write() {
+                presentation
+            } else {
+                crate::handlers::shared_link::audience_deck(presentation)
+            };
+            Ok(Json(
+                scene_read::presentation_read_response(
+                    drive,
+                    &scope.storage_owner,
+                    presentation,
+                    include_scene_geometry,
+                )
+                .await,
+            ))
+        }
         Err(e) => Err(deck_read_failure(e)),
     }
 }
@@ -268,15 +276,22 @@ pub async fn handle_get_presentation_by_id<D: DriveOps>(
     })?;
 
     match load_presentation_by_id(drive, &scope.storage_owner, &presentation_id).await {
-        Ok(presentation) => Ok(Json(
-            scene_read::presentation_read_response(
-                drive,
-                &scope.storage_owner,
-                presentation,
-                include_scene_geometry,
-            )
-            .await,
-        )),
+        Ok(presentation) => {
+            let presentation = if scope.can_write() {
+                presentation
+            } else {
+                crate::handlers::shared_link::audience_deck(presentation)
+            };
+            Ok(Json(
+                scene_read::presentation_read_response(
+                    drive,
+                    &scope.storage_owner,
+                    presentation,
+                    include_scene_geometry,
+                )
+                .await,
+            ))
+        }
         Err(e) => Err(deck_read_failure(e)),
     }
 }

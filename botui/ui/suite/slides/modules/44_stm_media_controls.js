@@ -5,6 +5,9 @@
 
   STM.loadSlideMedia = function () {
     var deck = STM.deck();
+    var slide = STM.slide();
+    var sequence = (STM.mediaLoadSequence || 0) + 1;
+    STM.mediaLoadSequence = sequence;
     if (!deck || deck === "current" ||
         (typeof window.gbSlidesDeckIsLocal === "function" && window.gbSlidesDeckIsLocal())) {
       STM.slideMedia = [];
@@ -13,10 +16,16 @@
     return STM.getJson("/api/slides/media/list?presentation_id=" +
       encodeURIComponent(STM.deck()) + "&slide_index=" + encodeURIComponent(STM.slide()))
       .then(function (data) {
+        if (sequence !== STM.mediaLoadSequence || deck !== STM.deck() || slide !== STM.slide()) return STM.slideMedia;
         STM.slideMedia = (data && data.media) || [];
+        STM.mediaRevision = data.updated_at;
+        STM.mediaSlideId = data.slide_id;
         return STM.slideMedia;
       })
-      .catch(function () { STM.slideMedia = []; return STM.slideMedia; });
+      .catch(function () {
+        if (sequence === STM.mediaLoadSequence && deck === STM.deck() && slide === STM.slide()) STM.slideMedia = [];
+        return STM.slideMedia;
+      });
   };
 
   STM.findMedia = function (id) {
@@ -45,6 +54,7 @@
     node.className = "stm-media-node";
     node.setAttribute("data-stm-media-id", item.id);
     node.src = item.src;
+    if (STM.bindCaptions && item.media_type !== "image") STM.bindCaptions(node, item);
     return node;
   }
 
@@ -278,8 +288,6 @@
       STM.status("slides-stm-preview-no-media", "No media to preview on this slide.");
       return;
     }
-    var captions = (STM.load().captions[id] || "");
-    var url = STM.captionBlobUrl(captions);
     var dialog = STM.openDialog({
       titleKey: "slides-stm-preview-title",
       titleFallback: "Media preview",
@@ -291,19 +299,10 @@
         node.preload = "metadata";
         var src = item.src;
         if (item.start_time || item.end_time) {
-          src += (src.indexOf("?") === -1 ? "?" : "&") +
-            "#t=" + (item.start_time || 0) + (item.end_time ? "," + item.end_time : "");
+          src = src.split("#")[0] + "#t=" + (item.start_time || 0) + (item.end_time ? "," + item.end_time : "");
         }
         node.src = src;
-        if (url) {
-          var track = document.createElement("track");
-          track.kind = "captions";
-          track.srclang = "en";
-          track.label = STM.tr("slides-stm-captions-title", "Captions and transcript");
-          track.src = url;
-          track.default = true;
-          node.appendChild(track);
-        }
+        if (STM.bindCaptions) STM.bindCaptions(node, item);
         api.body.appendChild(node);
         var flags = STM.mediaMeta(id);
         var note = document.createElement("p");
@@ -317,11 +316,16 @@
             if (node.paused) node.play().catch(function () {   });
           });
         }
-        api.addButton("slides-stm-captions-toggle", "Show captions", function () {
-          var tracks = node.textTracks || [];
-          for (var i = 0; i < tracks.length; i++) tracks[i].mode = "showing";
-          api.setStatus("slides-stm-captions-on", "Captions on");
-        });
+        if (item.captions) {
+          var toggle = api.addButton("slides-stm-captions-title", "Captions and transcript", function () {
+            var on = node.hasAttribute("data-captions-hidden");
+            if (on) node.removeAttribute("data-captions-hidden");
+            else node.setAttribute("data-captions-hidden", "");
+            toggle.setAttribute("aria-pressed", String(on));
+            node.dispatchEvent(new Event("captionschange"));
+          });
+          toggle.setAttribute("aria-pressed", "true");
+        }
         api.addButton("slides-stm-close", "Close", function () { api.close(); });
       }
     });

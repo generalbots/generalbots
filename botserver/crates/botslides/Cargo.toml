@@ -7,6 +7,7 @@ authors = ["General Bots"]
 repository = "https://github.com/generalbots/generalbots"
 
 [dependencies]
+botslides-core = { path = "../botslides-core" }
 botlib = { workspace = true, features = ["database"] }
 botuifragments = { workspace = true }
 botbasic_core = { workspace = true }

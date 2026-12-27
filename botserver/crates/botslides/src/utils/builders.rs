@@ -16,6 +16,7 @@ pub fn create_title_slide(theme: &PresentationTheme) -> Slide {
                 height: 100.0,
                 rotation: 0.0,
                 content: ElementContent {
+                    alt: None,
                     text: Some("Presentation Title".to_string()),
                     html: Some("<h1>Presentation Title</h1>".to_string()),
                     src: None,
@@ -58,6 +59,7 @@ pub fn create_title_slide(theme: &PresentationTheme) -> Slide {
                 height: 60.0,
                 rotation: 0.0,
                 content: ElementContent {
+                    alt: None,
                     text: Some("Subtitle".to_string()),
                     html: Some("<p>Subtitle</p>".to_string()),
                     src: None,
@@ -122,6 +124,7 @@ pub fn create_content_slide(theme: &PresentationTheme) -> Slide {
                 height: 60.0,
                 rotation: 0.0,
                 content: ElementContent {
+                    alt: None,
                     text: Some("Slide Title".to_string()),
                     html: Some("<h2>Slide Title</h2>".to_string()),
                     src: None,
@@ -164,6 +167,7 @@ pub fn create_content_slide(theme: &PresentationTheme) -> Slide {
                 height: 400.0,
                 rotation: 0.0,
                 content: ElementContent {
+                    alt: None,
                     text: Some("Content goes here...".to_string()),
                     html: Some("<p>Content goes here...</p>".to_string()),
                     src: None,

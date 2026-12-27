@@ -51,6 +51,7 @@ fn shape(
         height,
         rotation: 0.0,
         content: ElementContent {
+            alt: None,
             text: None,
             html: None,
             src: None,
@@ -118,6 +119,7 @@ fn text_box(
         height: box_spec.height,
         rotation: 0.0,
         content: ElementContent {
+            alt: None,
             text: Some(placeholder.to_string()),
             html: Some(crate::utils::tagged_html(placeholder, tag)),
             src: None,

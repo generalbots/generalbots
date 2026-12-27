@@ -8,6 +8,11 @@ use super::static_parts::{self, ImagePart};
 use super::table;
 use crate::types::{ElementStyle, Presentation, Slide, SlideElement};
 
+#[path = "picture_insert.rs"]
+pub(crate) mod picture_insert;
+#[path = "picture_png.rs"]
+pub(crate) mod picture_png;
+
 const PX_TO_EMU: f64 = 12_700.0; // 914400 / 72
 
 pub(super) fn emu(px: f64) -> i64 {
@@ -145,10 +150,15 @@ fn slide_shape_xml(element: &SlideElement, id: usize, images: &mut Vec<ImagePart
         let src = element.content.src.as_deref().unwrap_or("");
         if let Some((ext, bytes)) = decode_data_uri(src) {
             let rel_id = images.len() + 2; // rId1 = slide layout
-            images.push(ImagePart { ext, bytes, file_name: String::new() });
+            images.push(ImagePart {
+                ext,
+                bytes,
+                file_name: String::new(),
+            });
             let crop = src_rect_xml(element.content.crop.as_ref());
+            let alt = xml_escape(element.content.alt.as_deref().unwrap_or(""));
             return format!(
-                "<p:pic><p:nvPicPr><p:cNvPr id=\"{id}\" name=\"{name}\"/><p:cNvPicPr/><p:nvPr/></p:nvPicPr>\
+                "<p:pic><p:nvPicPr><p:cNvPr id=\"{id}\" name=\"{name}\" descr=\"{alt}\"/><p:cNvPicPr/><p:nvPr/></p:nvPicPr>\
                  <p:blipFill><a:blip r:embed=\"rId{rel_id}\"/>{crop}<a:stretch><a:fillRect/></a:stretch></p:blipFill>\
                  <p:spPr>{xfrm}<a:prstGeom prst=\"rect\"><a:avLst/></a:prstGeom></p:spPr></p:pic>"
             );

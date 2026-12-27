@@ -84,6 +84,7 @@ pub fn chart_element(chart: &ChartSpec, theme: &PresentationTheme) -> SlideEleme
         height: 330.0,
         rotation: 0.0,
         content: ElementContent {
+            alt: None,
             text: Some(sanitize_text(&chart.title, 96)),
             html: None,
             src: None,

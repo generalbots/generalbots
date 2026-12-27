@@ -78,6 +78,7 @@ fn text_element(
         height: box_spec.height,
         rotation: 0.0,
         content: ElementContent {
+            alt: None,
             text: Some(text.to_string()),
             html: Some(crate::utils::tagged_html(text, "p")),
             src: None,

@@ -37,15 +37,15 @@ vault_1_18_2_cached = { name = "Vault 1.18.2 (bundled cache copy)", url = "https
 [components.drive]
 name = "OtterIO Object Storage"
 # OtterIO publishes a SHA-256 for every release binary; pin it directly.
-url = "https://github.com/soulteary/otterio/releases/download/RELEASE.2026-11-25T20-30-00Z/otterio-linux-amd64"
-url_win = "https://github.com/soulteary/otterio/releases/download/RELEASE.2026-11-25T20-30-00Z/otterio-windows-amd64.exe"
-url_arm64 = "https://github.com/soulteary/otterio/releases/download/RELEASE.2026-11-25T20-30-00Z/otterio-linux-arm64"
+url = "https://github.com/soulteary/otterio/releases/download/RELEASE.2026-12-15T19-14-38Z/otterio-linux-amd64"
+url_win = "https://github.com/soulteary/otterio/releases/download/RELEASE.2026-12-15T19-14-38Z/otterio-windows-amd64.exe"
+url_arm64 = "https://github.com/soulteary/otterio/releases/download/RELEASE.2026-12-15T19-14-38Z/otterio-linux-arm64"
 filename = "otterio"
 filename_win = "otterio.exe"
 filename_arm64 = "otterio"
-sha256 = "cd8cfcc59f31829665adba12abe70ec79308245a3f7b2bb46376917f617b3aa7"
-sha256_arm64 = "5a034416033b39345cbc93ef41d8be5e4185c3ac3a008bf498a66de2c7ab3366"
-sha256_win = "25049f76f49ac6e988eb8481c6a94f8632a8494e5554b68dc98c1aa2163e6a01"
+sha256 = "09be17bd75425250dc9634905e9d237a16b30cecb4cedbe50fa2b568e108f69c"
+sha256_arm64 = "6e3588c3ad76215f930841face2afdff960a3cfa08b9ca52f618c0ea6539f039"
+sha256_win = "b1e540a927feb033f6aa558fb0f884185f0aebfd80023eeb6efb065a4df027b3"
 
 
 [components.mc]

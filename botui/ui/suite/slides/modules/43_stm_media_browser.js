@@ -4,6 +4,7 @@
   var VIDEO_EXT = /\.(mp4|webm|mov|m4v|ogv)$/i;
   var AUDIO_EXT = /\.(mp3|wav|ogg|m4a|aac|flac)$/i;
   var IMAGE_EXT = /\.(png|jpe?g|gif|webp|svg|avif|bmp)$/i;
+  var uploadedPaths = Object.create(null);
 
   STM.mediaKind = function (src, explicit) {
     if (explicit === "image" || explicit === "video" || explicit === "audio") return explicit;
@@ -71,8 +72,9 @@
       var bucket = window.sessionStorage.getItem("drive-bucket") || "";
       if (bucket) query += "&bucket=" + encodeURIComponent(bucket);
     } catch (e) {   }
-    return STM.getJson("/api/files/list" + query).then(function (data) {
+    var personal = STM.getJson("/api/files/list" + query).then(function (data) {
       return fileItems(data).filter(function (item) {
+        if (item.is_dir) return false;
         var name = item.name || item.path || "";
         return VIDEO_EXT.test(name) || AUDIO_EXT.test(name) || IMAGE_EXT.test(name);
       }).map(function (item) {
@@ -80,10 +82,26 @@
           name: item.name || String(item.path || "").split("/").pop(),
           path: item.path || item.name || "",
           bucket: item.bucket || "",
+          scope: "user",
           kind: STM.mediaKind(item.path || item.name || ""),
           raw: item
         };
       });
+    });
+    var placement = window.SlidesPicturePlacement;
+    var location = placement && placement.myFilesLocation();
+    if (!location) return personal;
+    var projected = STM.getJson("/api/files/list?scope=bot&bucket=" + encodeURIComponent(location.bucket) +
+      "&path=" + encodeURIComponent(location.path)).then(function (data) {
+      return fileItems(data).filter(function (item) {
+        return !item.is_dir && /\.png$/i.test(item.path || "");
+      }).map(function (item) {
+        return { name: item.name, path: item.path, bucket: location.bucket, scope: location.scope, kind: "image" };
+      });
+    });
+    return Promise.allSettled([projected, personal]).then(function (results) {
+      if (results.every(function (result) { return result.status === "rejected"; })) throw results[0].reason;
+      return results.flatMap(function (result) { return result.value || []; });
     });
   };
 
@@ -118,11 +136,21 @@
     var path = "slides-media/" + Date.now() + "-" + String(file.name || "media").replace(/[^A-Za-z0-9._-]/g, "_");
     return readAsBase64(file).then(function (content) {
       return STM.postJson("/api/files/write", { bucket: "", path: path, content: content, scope: scope });
-    }).then(function () { return STM.resolveDrive(path); });
+    }).then(function () { return STM.resolveDrive(path); }).then(function (url) {
+      uploadedPaths[url] = { path: path, scope: scope };
+      return url;
+    });
   };
 
   STM.insertMedia = function (spec) {
     var kind = STM.mediaKind(spec.src, spec.kind);
+    if (kind === "image" && window.SlidesInsertPlace) {
+      var uploaded = uploadedPaths[spec.src] || {};
+      return window.SlidesInsertPlace.place({ kind: "image", w: 480, h: 270 }, {
+        src: spec.src, drivePath: spec.path || uploaded.path, scope: spec.scope || uploaded.scope,
+        bucket: spec.bucket, alt: spec.alt || ""
+      });
+    }
     var id = STM.mediaId(spec.src, spec.id);
     var media = {
       id: id,
@@ -153,6 +181,7 @@
 
   function thumbnailFor(item) {
     if (item.kind === "image") {
+      if (!item.src) return document.createElement("span");
       var img = document.createElement("img");
       img.className = "stm-thumb";
       img.alt = "";
@@ -263,6 +292,10 @@
             return;
           }
           items.forEach(function (item) {
+              if (item.kind === "image" && /\.png$/i.test(item.path)) {
+                addResultCard(list, item, choose);
+                return;
+              }
             STM.resolveDrive(item.path).then(function (url) {
               item.src = url;
               var card = addResultCard(list, item, choose);

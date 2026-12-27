@@ -304,6 +304,7 @@ body {{ font-family: {}, sans-serif; background: {}; }}
                                 src,
                                 element.content.crop.as_ref(),
                                 false,
+                                element.content.alt.as_deref(),
                             )
                         }
                         _ => String::new(),

@@ -529,6 +529,9 @@ function slidesApplyViewHtml(html) {
   if (!target) return false;
   target.innerHTML = html;
   gbSlidesBindContentView(target);
+  if (window.SlidesTableMedia && typeof window.SlidesTableMedia.refreshContent === "function") {
+    window.SlidesTableMedia.refreshContent();
+  }
   if (window.htmx && typeof window.htmx.process === "function") {
     try { window.htmx.process(target); } catch (error) { /* optional */ }
   }

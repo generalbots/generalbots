@@ -136,13 +136,27 @@
       input.type = key === "effect.style" ? "text" : "text";
       input.className = "sm-token-input";
       input.value = active.flat[key] === undefined ? "" : String(active.flat[key]);
+      var draftValue = M.pendingThemeValue && M.pendingThemeValue(active.id, key);
+      if (draftValue !== undefined) input.value = draftValue;
+      input.disabled = !M.themeSourceReady || !M.themeSourceReady() || key.indexOf("color.") !== 0;
       input.setAttribute("data-i18n-aria-label", M.tokenLabelKey(key));
       input.setAttribute("aria-label", t(M.tokenLabelKey(key), key));
-      input.addEventListener("change", function () {
-        var affected = M.setMasterToken(active.id, key, input.value);
-        M.status(api, "slides-masters-status-theme-token", "Token {key} updated on {n} slide(s)",
-          { key: key, n: affected.length });
-        api.rebuild();
+      input.addEventListener("change", async function () {
+        input.disabled = true;
+        try {
+          var proposal = await M.previewThemeToken(active.id, key, input.value);
+          var scope = proposal.preview;
+          if (!window.confirm(t("slides-masters-confirm-theme-scope",
+            "Apply this theme change to {n} slide(s), across {masters} master(s)?",
+            { n: scope.affected_slide_ids.length, masters: scope.shared_master_ids.length }))) return;
+          await M.persistThemeToken(proposal);
+          M.status(api, "slides-masters-theme-persisted", "Theme saved.");
+          api.rebuild();
+        } catch (error) {
+          M.status(api, "slides-masters-theme-pending", "Theme was not saved. Your draft is retained; reload the theme and retry.");
+        } finally {
+          input.disabled = !M.themeSourceReady();
+        }
       });
       label.appendChild(input);
       if (key.indexOf("color.") === 0) {
@@ -160,12 +174,13 @@
   M.buildInheritPanel = function (api, state) {
     var box = M.section("slides-masters-section-inherit", "Inheritance inspector");
     box.appendChild(M.el("p", "sm-hint", "slides-masters-inherit-hint", "Select a slide to inspect inherited values"));
-    var keys = Object.keys(state.slides);
+    var keys = M.slideKeys(state);
     var options = (keys.length ? keys : ["0"]).map(function (k) {
-      return { value: k, label: t("slides-masters-apply-row", "Slide {n}", { n: Number(k) + 1 }) };
+      return { value: k, label: t("slides-delivery-slide", "Slide {n}", { n: M.slideIndex(state, k) + 1 }) };
     });
-    var selectedKey = String(M.selectedInspectSlide != null ? M.selectedInspectSlide : currentIndex());
-    if (keys.length && keys.indexOf(selectedKey) < 0) selectedKey = String(currentIndex());
+    var currentKey = M.slideKeyAt(state, currentIndex());
+    var selectedKey = M.selectedInspectSlide != null ? M.selectedInspectSlide : currentKey;
+    if (keys.length && keys.indexOf(selectedKey) < 0) selectedKey = currentKey;
     if (!options.some(function (option) { return option.value === selectedKey; })) selectedKey = options[0].value;
     M.selectedInspectSlide = selectedKey;
     var picker = M.selectField("slides-masters-apply-scope", "Apply to", options, selectedKey);
@@ -200,15 +215,24 @@
       row.appendChild(M.button("slides-masters-inherit-set", "Set override", function () {
         M.setOverride(picker.controlNode.value, key, input.value);
         M.status(api, "slides-masters-status-override-set", "Override saved on slide {n}",
-          { n: Number(picker.controlNode.value) + 1 });
+          { n: M.slideIndex(state, picker.controlNode.value) + 1 });
         api.rebuild();
       }));
       if (res.explicit) {
-        row.appendChild(M.button("slides-masters-inherit-clear", "Clear override", function () {
-          M.clearOverride(picker.controlNode.value, key);
-          M.status(api, "slides-masters-status-override-cleared", "Override cleared on slide {n}",
-            { n: Number(picker.controlNode.value) + 1 });
-          api.rebuild();
+        row.appendChild(M.button("slides-masters-inherit-clear", "Clear override", async function () {
+          try {
+            var slideId = picker.controlNode.value;
+            var theme = M.themeFor(state, state.slides[slideId]);
+            var proposal = await M.previewThemeToken(theme.id, key, theme.flat[key], slideId);
+            if (!window.confirm(t("slides-masters-confirm-theme-scope",
+              "Apply this theme change to {n} slide(s), across {masters} master(s)?",
+              { n: proposal.preview.affected_slide_ids.length, masters: proposal.preview.shared_master_ids.length }))) return;
+            await M.persistThemeToken(proposal);
+            M.status(api, "slides-masters-theme-persisted", "Theme saved.");
+            api.rebuild();
+          } catch (_) {
+            M.status(api, "slides-masters-theme-pending", "Theme was not saved. Your draft is retained; reload the theme and retry.");
+          }
         }));
       }
       table.appendChild(row);
@@ -232,9 +256,9 @@
     box.appendChild(layoutPick);
 
     function targets() {
-      var all = Object.keys(state.slides);
+      var all = M.slideKeys(state);
       if (scope.controlNode.value === "all") return all;
-      var idx = String(currentIndex());
+      var idx = M.slideKeyAt(state, currentIndex());
       return all.indexOf(idx) >= 0 ? [idx] : (all.length ? [all[0]] : []);
     }
     function refreshDiff() {
@@ -250,7 +274,7 @@
         var line = M.el("div", "sm-diff-row", "slides-masters-apply-row",
           "Slide {n}: {count} change(s)");
         line.textContent = t("slides-masters-apply-row", "Slide {n}: {count} change(s)",
-          { n: Number(row.slideKey) + 1, count: row.changes.length });
+          { n: M.slideIndex(state, row.slideKey) + 1, count: row.changes.length });
         row.changes.forEach(function (c) {
           var detail = document.createElement("span");
           detail.className = "sm-diff-detail";

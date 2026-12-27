@@ -217,7 +217,7 @@ pub async fn get_versions(State(_state): State<Arc<AppState>>) -> Json<SystemVer
         rust: "1.75.0".to_string(),
         postgresql: "16.1".to_string(),
         valkey: "8.0.2".to_string(),
-        otterio: "RELEASE.2026-11-25T20-30-00Z".to_string(),
+        otterio: "RELEASE.2026-12-15T19-14-38Z".to_string(),
         qdrant: "1.7.0".to_string(),
         vault: "1.15.0".to_string(),
         zitadel: "2.45.0".to_string(),

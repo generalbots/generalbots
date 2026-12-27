@@ -13,12 +13,35 @@ use chrono::Utc;
 use std::collections::HashMap;
 use std::sync::Arc;
 
+#[cfg(test)]
+#[path = "media_caption_tests.rs"]
+mod media_caption_tests;
+
+#[path = "media_picture.rs"]
+mod media_picture;
+
 pub async fn handle_add_media<D: DriveOps>(
     State(state): State<Arc<SlidesState<D>>>,
     user: SlidesUser,
-    Json(req): Json<AddMediaRequest>,
+    Json(payload): Json<serde_json::Value>,
 ) -> Result<Json<serde_json::Value>, (StatusCode, Json<serde_json::Value>)> {
-    let scope = crate::access::resolve_deck_scope_with_own(&state, &req.presentation_id, &user).await;
+    let req: AddMediaRequest = serde_json::from_value(payload.clone()).map_err(|_| {
+        (
+            StatusCode::UNPROCESSABLE_ENTITY,
+            Json(serde_json::json!({"error":"invalid_media_request"})),
+        )
+    })?;
+    let kind = req
+        .media
+        .as_ref()
+        .map(|m| m.media_type.as_str())
+        .or(req.media_type.as_deref())
+        .unwrap_or("image");
+    if kind == "image" {
+        return media_picture::insert(state, user, req, payload).await;
+    }
+    let scope =
+        crate::access::resolve_deck_scope_with_own(&state, &req.presentation_id, &user).await;
     if !scope.can_write() {
         return Err(crate::handlers::slides_acl_denied());
     }
@@ -73,6 +96,7 @@ pub async fn handle_add_media<D: DriveOps>(
                     .clone()
                     .unwrap_or_else(|| "image".to_string()),
                 src,
+                captions: None,
                 poster: None,
                 autoplay: false,
                 loop_playback: false,
@@ -88,6 +112,31 @@ pub async fn handle_add_media<D: DriveOps>(
             }
         }
     };
+    if let Some(track) = &media.captions {
+        let start = media.start_time.unwrap_or(0.0);
+        if !matches!(media.media_type.as_str(), "video" | "audio")
+            || !start.is_finite()
+            || start < 0.0
+            || media.end_time.is_some_and(|e| !e.is_finite() || e <= start)
+        {
+            return Err((
+                StatusCode::UNPROCESSABLE_ENTITY,
+                Json(serde_json::json!({"error":"invalid_media_bounds"})),
+            ));
+        }
+        botslides_core::captions::build_caption_timeline(
+            &track.webvtt,
+            &track.language,
+            (start * 1000.0).round() as u64,
+            media.end_time.map(|e| (e * 1000.0).round() as u64),
+        )
+        .map_err(|error| {
+            (
+                StatusCode::UNPROCESSABLE_ENTITY,
+                Json(serde_json::json!({"error":error})),
+            )
+        })?;
+    }
     let media_list = presentation.slides[req.slide_index]
         .media
         .get_or_insert_with(Vec::new);
@@ -112,7 +161,8 @@ pub async fn handle_update_media<D: DriveOps>(
     user: SlidesUser,
     Json(req): Json<UpdateMediaRequest>,
 ) -> Result<Json<serde_json::Value>, (StatusCode, Json<serde_json::Value>)> {
-    let scope = crate::access::resolve_deck_scope_with_own(&state, &req.presentation_id, &user).await;
+    let scope =
+        crate::access::resolve_deck_scope_with_own(&state, &req.presentation_id, &user).await;
     if !scope.can_write() {
         return Err(crate::handlers::slides_acl_denied());
     }
@@ -125,6 +175,27 @@ pub async fn handle_update_media<D: DriveOps>(
         )
     })?;
 
+    let deck_path = format!(
+        "{}/{}.json",
+        crate::storage::get_user_presentations_path(&user_id),
+        req.presentation_id
+    );
+    let write_version = if req.captions.is_some() {
+        Some(
+            drive
+                .get_object_versioned("gbo", &deck_path)
+                .await
+                .map_err(|_| {
+                    (
+                        StatusCode::CONFLICT,
+                        Json(serde_json::json!({"error":"revision_unavailable"})),
+                    )
+                })?
+                .version,
+        )
+    } else {
+        None
+    };
     let mut presentation = load_presentation_by_id(drive, &user_id, &req.presentation_id)
         .await
         .map_err(|e| {
@@ -145,9 +216,62 @@ pub async fn handle_update_media<D: DriveOps>(
         ));
     }
 
+    let slide = &presentation.slides[req.slide_index];
+    if req.slide_id.as_ref().is_some_and(|id| id != &slide.id)
+        || (req.captions.is_some()
+            && (req.slide_id.is_none()
+                || req.expected_updated_at.as_deref()
+                    != Some(&presentation.updated_at.to_rfc3339())))
+    {
+        return Err((
+            StatusCode::CONFLICT,
+            Json(serde_json::json!({"error":"stale_revision"})),
+        ));
+    }
+    let existing = slide
+        .media
+        .as_ref()
+        .and_then(|items| items.iter().find(|m| m.id == req.media_id))
+        .ok_or_else(|| {
+            (
+                StatusCode::NOT_FOUND,
+                Json(serde_json::json!({"error":"media_not_found"})),
+            )
+        })?;
+    let start = req.start_time.or(existing.start_time).unwrap_or(0.0);
+    let end = req.end_time.or(existing.end_time);
+    if !start.is_finite() || start < 0.0 || end.is_some_and(|e| !e.is_finite() || e <= start) {
+        return Err((
+            StatusCode::UNPROCESSABLE_ENTITY,
+            Json(serde_json::json!({"error":"invalid_trim"})),
+        ));
+    }
+    if let Some(track) = req.captions.as_ref().or(existing.captions.as_ref()) {
+        if !matches!(existing.media_type.as_str(), "video" | "audio") {
+            return Err((
+                StatusCode::UNPROCESSABLE_ENTITY,
+                Json(serde_json::json!({"error":"invalid_media_type"})),
+            ));
+        }
+        botslides_core::captions::build_caption_timeline(
+            &track.webvtt,
+            &track.language,
+            (start * 1000.0).round() as u64,
+            end.map(|e| (e * 1000.0).round() as u64),
+        )
+        .map_err(|error| {
+            (
+                StatusCode::UNPROCESSABLE_ENTITY,
+                Json(serde_json::json!({"error":error})),
+            )
+        })?;
+    }
     if let Some(media_list) = &mut presentation.slides[req.slide_index].media {
         for media in media_list.iter_mut() {
             if media.id == req.media_id {
+                if let Some(track) = &req.captions {
+                    media.captions = Some(track.clone());
+                }
                 if let Some(autoplay) = req.autoplay {
                     media.autoplay = autoplay;
                 }
@@ -172,8 +296,28 @@ pub async fn handle_update_media<D: DriveOps>(
     }
 
     presentation.updated_at = Utc::now();
-    if let Err(e) = crate::storage::save_presentation_to_drive(drive, &user_id, &presentation).await
-    {
+    let saved = if let Some(version) = write_version {
+        let bytes = serde_json::to_vec_pretty(&presentation).map_err(|_| {
+            (
+                StatusCode::INTERNAL_SERVER_ERROR,
+                Json(serde_json::json!({"error":"encoding_failed"})),
+            )
+        })?;
+        drive
+            .put_object_if_match("gbo", &deck_path, bytes, "application/json", Some(&version))
+            .await
+            .map(|_| ())
+            .map_err(|_| "caption_write_conflict".to_string())
+    } else {
+        crate::storage::save_presentation_to_drive(drive, &user_id, &presentation).await
+    };
+    if let Err(e) = saved {
+        if req.captions.is_some() {
+            return Err((
+                StatusCode::CONFLICT,
+                Json(serde_json::json!({"error":"caption_write_conflict"})),
+            ));
+        }
         return Err((
             StatusCode::INTERNAL_SERVER_ERROR,
             Json(
@@ -182,7 +326,9 @@ pub async fn handle_update_media<D: DriveOps>(
         ));
     }
 
-    Ok(Json(serde_json::json!({ "success": true })))
+    Ok(Json(
+        serde_json::json!({ "success": true, "updated_at": presentation.updated_at.to_rfc3339() }),
+    ))
 }
 
 pub async fn handle_delete_media<D: DriveOps>(
@@ -190,7 +336,8 @@ pub async fn handle_delete_media<D: DriveOps>(
     user: SlidesUser,
     Json(req): Json<DeleteMediaRequest>,
 ) -> Result<Json<serde_json::Value>, (StatusCode, Json<serde_json::Value>)> {
-    let scope = crate::access::resolve_deck_scope_with_own(&state, &req.presentation_id, &user).await;
+    let scope =
+        crate::access::resolve_deck_scope_with_own(&state, &req.presentation_id, &user).await;
     if !scope.can_write() {
         return Err(crate::handlers::slides_acl_denied());
     }
@@ -295,5 +442,9 @@ pub async fn handle_list_media<D: DriveOps>(
         Some(media) => media,
         None => Vec::new(),
     };
-    Ok(Json(ListMediaResponse { media }))
+    Ok(Json(ListMediaResponse {
+        media,
+        updated_at: presentation.updated_at.to_rfc3339(),
+        slide_id: presentation.slides[slide_index].id.clone(),
+    }))
 }

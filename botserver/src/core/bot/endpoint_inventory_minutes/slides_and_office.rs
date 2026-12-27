@@ -81,6 +81,26 @@ pub(crate) const ROUTES: &[ApiEndpoint] = &[
     },
     ApiEndpoint {
         method: "POST",
+        path: "/api/slides/picture/preview",
+        summary: "Read a PNG from the caller's Drive for a placement preview",
+    },
+    ApiEndpoint {
+        method: "POST",
+        path: "/api/slides/core/preview",
+        summary: "Calculate a Slides preview without writing a deck",
+    },
+    ApiEndpoint {
+        method: "GET",
+        path: "/api/slides/theme/accent",
+        summary: "Read the theme ownership and inheritance of a Slides deck",
+    },
+    ApiEndpoint {
+        method: "POST",
+        path: "/api/slides/theme/accent",
+        summary: "Save a revision-checked theme accent edit to its owning PPTX part",
+    },
+    ApiEndpoint {
+        method: "POST",
         path: "/api/slides/media/update",
         summary: "registered in crates/botslides/src/routes.rs",
     },

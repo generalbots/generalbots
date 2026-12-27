@@ -253,6 +253,12 @@ function bindNewBotBtn() {}
             bucket: "",
             type: item.getAttribute("data-type") || "file",
         };
+        if (/\.png$/i.test(payload.path)) {
+            if (currentScope === "bot") {
+                payload.bucket = item.getAttribute("data-bucket") || getEffectiveBucket() || "";
+            }
+            payload.scope = currentScope;
+        }
         e.dataTransfer.setData("application/x-gb-drive-file", JSON.stringify(payload));
         e.dataTransfer.effectAllowed = "copy";
     });

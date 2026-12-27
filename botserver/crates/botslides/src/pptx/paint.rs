@@ -107,8 +107,8 @@ pub(super) fn shape_fill(xml: &str, theme: &ThemeColors) -> ShapePaint {
     if let Some(props) = shape_properties(xml) {
         let interior = strip_line_element(&props);
         if let Some(start) = find_tag(&interior, "<a:solidFill") {
-            let fragment = &interior[start..];
-            let (color, opacity) = paint_of(fragment, theme);
+            let (_, fill) = element_at(&interior[start..], "a:solidFill");
+            let (color, opacity) = paint_of(fill, theme);
             return ShapePaint {
                 color: color.unwrap_or(FillColor::Unresolved),
                 opacity,
@@ -142,11 +142,8 @@ fn fill_reference(xml: &str, theme: &ThemeColors) -> ShapePaint {
             opacity: None,
         };
     };
-    let fragment = &xml[start..];
-    let idx = fragment
-        .find('>')
-        .map(|end| &fragment[..=end])
-        .and_then(|tag| attr_value(tag, "idx"))
+    let (tag, fill) = element_at(&xml[start..], "a:fillRef");
+    let idx = attr_value(tag, "idx")
         .and_then(|value| value.trim().parse::<i64>().ok())
         .unwrap_or(1);
     if idx == 0 {
@@ -155,7 +152,7 @@ fn fill_reference(xml: &str, theme: &ThemeColors) -> ShapePaint {
             opacity: None,
         };
     }
-    let (color, opacity) = paint_of(fragment, theme);
+    let (color, opacity) = paint_of(fill, theme);
     ShapePaint {
         color: color.unwrap_or(FillColor::Unresolved),
         opacity,

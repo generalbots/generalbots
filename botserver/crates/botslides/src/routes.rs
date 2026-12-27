@@ -28,7 +28,18 @@ use std::sync::Arc;
 pub fn configure_slides_routes<D: DriveOps + Send + Sync + 'static>() -> Router<Arc<SlidesState<D>>>
 {
     Router::new()
+        .route("/api/slides/core/preview", post(crate::core_preview::preview)
+            .layer(axum::extract::DefaultBodyLimit::max(botslides_core::MAX_MESSAGE_BYTES)))
+        .route(
+            "/api/slides/picture/preview",
+            post(crate::handlers::slides::preview_drive_png::<D>)
+                .layer(axum::extract::DefaultBodyLimit::max(8192)),
+        )
         .merge(crate::ui_fragments::configure())
+        .route("/api/slides/theme/accent",
+            get(crate::handlers::presentations::theme_accent::read::<D>)
+                .post(crate::handlers::presentations::theme_accent::write::<D>)
+                .layer(axum::extract::DefaultBodyLimit::max(botslides_core::MAX_MESSAGE_BYTES)))
         // #3059 — the share-link reader is unauthenticated and must be
         // registered before `/api/slides/:id`, or axum treats "shared" as an id.
         .route(

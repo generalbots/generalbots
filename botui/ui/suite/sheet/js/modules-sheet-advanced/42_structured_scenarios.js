@@ -62,7 +62,17 @@
     const stored = trigger && trigger.__gbPending;
     const entries = stored && stored.length ? stored
       : entry.values.map(function (item) { return { ref: item.ref, value: item.value }; });
-    return Promise.resolve(S.writeValues(entries, "sheet-structured-scenarios", "Scenarios", { reconcile: true }))
+    const atomic = window.SheetAPI && typeof window.SheetAPI.applyScenario === "function"
+      ? window.SheetAPI.applyScenario({
+        id: entry.id,
+        name: entry.name,
+        sheetId: entry.sheetId || (window.__LOADED_SHEET && window.__LOADED_SHEET.id) || "current",
+        worksheetId: entry.worksheetId || String((window.__LOADED_SHEET && window.__LOADED_SHEET.worksheets || [])[S.worksheetIndex ? S.worksheetIndex() : 0]?.id || S.scopeInfo?.().worksheet || "current"),
+        baseRevision: entry.baseRevision == null ? null : entry.baseRevision,
+        values: entries,
+      })
+      : null;
+    return Promise.resolve(atomic || S.writeValues(entries, "sheet-structured-scenarios", "Scenarios", { reconcile: true }))
       .then(function (result) {
         if (!result || result.ok !== true) {
           if (trigger) {
@@ -318,6 +328,10 @@
         name: name,
         description: descriptionInput.value.trim(),
         values: values,
+        sheetId: sheetId(),
+        worksheetId: String((window.__LOADED_SHEET && window.__LOADED_SHEET.worksheets || [])[S.worksheetIndex ? S.worksheetIndex() : 0]?.id || S.scopeInfo?.().worksheet || "current"),
+        baseRevision: window.SheetVersion && window.SheetVersion.cursor
+          ? window.SheetVersion.cursor(sheetId()) : null,
       };
       Shared.persistEntry(dialog, entry, save, {
         onSaved: function (savedEntry, shared) {

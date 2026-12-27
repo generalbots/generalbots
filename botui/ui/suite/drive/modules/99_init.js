@@ -240,6 +240,14 @@ async function init() {
 }
 
 window.DriveModule = {
+    myFilesLocation: function () {
+        var path = buildPathMyFiles();
+        var bucket = getEffectiveBucket();
+        if (path && bucket && userInfo && !userInfo.is_anonymous) {
+            return { path: path, bucket: bucket, scope: "bot" };
+        }
+        return null;
+    },
     selectedFiles: selectedFiles,
     init: init,
     mountDriveApp: mountDriveIfNeeded,

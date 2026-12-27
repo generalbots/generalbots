@@ -31,6 +31,7 @@ exclude = [
   "botdevice",
 ]
 members = [
+  "botserver/crates/botslides-core",
   "botlib",
   "botserver",
   "bottest",
