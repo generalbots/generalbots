@@ -25,7 +25,6 @@ const CLOCK_SKEW_SECS: u64 = 60;
 const MAX_NAME_CHARS: usize = 255;
 const MAX_SUBJECT_CHARS: usize = 255;
 const MICROSOFT_ISSUER_PREFIX: &str = "https://login.microsoftonline.com/";
-
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum OidcTokenError {
     InvalidToken,

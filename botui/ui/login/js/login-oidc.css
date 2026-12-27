@@ -1,0 +1,24 @@
+/* OIDC provider buttons on the login shell. Design-system tokens only. */
+.auth-provider-btn{
+  display:flex;align-items:center;justify-content:center;gap:var(--id-space-2);
+  width:100%;min-height:44px;padding:10px 14px;font-family:inherit;font-size:.85rem;
+  font-weight:600;color:var(--id-ink);background:var(--id-surface-solid);
+  border:1.5px solid var(--id-line);border-radius:var(--id-radius-sm);cursor:pointer;
+  touch-action:manipulation;
+  transition:border-color var(--id-dur-fast),background var(--id-dur-fast),opacity var(--id-dur-fast);
+}
+.auth-provider-btn:hover{border-color:var(--id-accent);background:var(--id-accent-soft)}
+.auth-provider-btn:focus-visible{border-color:var(--id-accent);box-shadow:var(--id-focus);outline:none}
+.auth-provider-btn[disabled]{opacity:.5;cursor:not-allowed}
+.auth-provider-btn .auth-provider-icon{width:18px;height:18px;flex:0 0 auto}
+.auth-provider-btn .auth-provider-label{line-height:1.2}
+.auth-provider-btn.is-busy::before{
+  content:"";display:inline-block;width:13px;height:13px;border-radius:50%;
+  border:2px solid currentColor;border-top-color:transparent;
+  animation:gb-oidc-spin .7s linear infinite;
+}
+@keyframes gb-oidc-spin{to{transform:rotate(360deg)}}
+@media (prefers-reduced-motion:reduce){
+  .auth-provider-btn{transition:none}
+  .auth-provider-btn.is-busy::before{display:none}
+}

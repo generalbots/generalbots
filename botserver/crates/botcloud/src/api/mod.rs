@@ -199,6 +199,7 @@ mod login;
 mod login_helpers;
 mod login_identity;
 mod oidc_callback;
+mod oidc_login;
 mod orgs;
 mod private_cloud_deployment_api;
 mod quote_api;
@@ -253,6 +254,9 @@ pub fn configure_cloud_api_routes(config: SaasConfig) -> Router<Arc<SaasService>
         .route("/api/cloud/auth/login", post(handle_login))
         .route("/api/cloud/auth/signup", post(handle_signup))
         .route("/api/cloud/auth/providers", get(discover_auth_providers))
+        // #4593 — Google/Microsoft OIDC login start and verified callback.
+        .route("/api/cloud/auth/oauth/:provider/start", get(oidc_login::handle_oidc_start))
+        .route("/api/cloud/auth/oauth/:provider/callback", get(oidc_login::handle_oidc_callback))
         // Checkout / Plans
         .route("/api/cloud/checkout", post(handle_checkout))
         .route("/api/cloud/checkout/success", get(checkout_success))
