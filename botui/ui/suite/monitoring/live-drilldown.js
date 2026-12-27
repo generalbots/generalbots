@@ -64,6 +64,11 @@
         if (reading.value !== null && reading.value !== undefined) return String(reading.value);
         return reading.text ? textLabel(reading.text) : "—";
     }
+    function formatAverage(value) {
+        if (value === null || value === undefined || value === "") return "—";
+        var number = Number(value);
+        return Number.isFinite(number) ? number.toFixed(1) : "—";
+    }
     function tileIdOf(node) {
         var tile = node.getAttribute("data-telemetry-tile");
         if (tile) return tile;
@@ -141,7 +146,7 @@
         if (summary.value_count > 0) {
             rows.push([t("monitoring-tile-min", "Minimum"), String(summary.min)]);
             rows.push([t("monitoring-tile-max", "Maximum"), String(summary.max)]);
-            rows.push([t("monitoring-tile-avg", "Average"), Number(summary.average).toFixed(1)]);
+            rows.push([t("monitoring-tile-avg", "Average"), formatAverage(summary.average)]);
         }
         rows.push([t("monitoring-tile-window", "Window"), Math.round(summary.window_seconds || 0) + "s"]);
         rows.forEach(function (pair) {
