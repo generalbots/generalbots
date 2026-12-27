@@ -18,6 +18,24 @@ pub(super) struct LayoutCounts {
     pub(super) formatted: usize,
 }
 
+/// The legacy XLS path retains its previous range-relative addressing.
+/// XLSB layout records are absolute, so values and formulas need their own
+/// offsets even if their first used cells differ.
+#[derive(Clone, Copy)]
+pub(super) enum CellOrigin {
+    Range,
+    Worksheet,
+}
+
+impl CellOrigin {
+    fn offset(self, start: Option<(u32, u32)>) -> (usize, usize) {
+        match (self, start) {
+            (Self::Worksheet, Some((row, col))) => (row as usize, col as usize),
+            _ => (0, 0),
+        }
+    }
+}
+
 /// Values and formulas of one sheet, exactly as the reader sees them.
 ///
 /// The per-sheet cap is enforced while cells are retained, so a dense sheet is
@@ -28,6 +46,7 @@ pub(super) fn base_worksheet<R, RS>(
     limits: &BinaryLimits,
     values: &mut usize,
     formulas: &mut usize,
+    origin: CellOrigin,
 ) -> Result<Worksheet, BinaryImportError>
 where
     RS: std::io::Read + std::io::Seek,
@@ -38,7 +57,9 @@ where
         ..Worksheet::default()
     };
     if let Ok(range) = workbook.worksheet_range(name) {
+        let (top, left) = origin.offset(range.start());
         for (row, col, cell) in range.used_cells() {
+            let (row, col) = (row + top, col + left);
             if worksheet.data.len() >= limits.max_cells_per_sheet {
                 return Err(BinaryImportError::TooManyCells {
                     sheet: name.to_string(),
@@ -69,7 +90,9 @@ where
     }
     // Formulas (E9): calamine returns formula strings without the leading `=`.
     if let Ok(range) = workbook.worksheet_formula(name) {
+        let (top, left) = origin.offset(range.start());
         for (row, col, formula) in range.used_cells() {
+            let (row, col) = (row + top, col + left);
             if formula.is_empty() {
                 continue;
             }

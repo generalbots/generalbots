@@ -1,0 +1,22 @@
+.sheet-xlsb-preview {
+    position: fixed;
+    bottom: 1rem;
+    right: 1rem;
+    z-index: 10;
+    max-width: calc(100vw - 2rem);
+    padding: 0.75rem;
+    background: var(--sheet-bg);
+    color: var(--sheet-fg);
+    border: 1px solid var(--sheet-border);
+    border-radius: var(--id-radius-sm);
+    font-size: var(--id-text-sm);
+}
+.sheet-xlsb-preview select { margin-inline-start: 1rem; }
+.sheet-xlsb-preview canvas {
+    max-width: 100%;
+    margin-top: 0.5rem;
+    border: 1px solid var(--sheet-border);
+    color: inherit;
+    font: inherit;
+}
+.sheet-xlsb-preview canvas:not([hidden]) { display: block; }

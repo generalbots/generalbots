@@ -23,6 +23,7 @@ pub fn mime_for_extension(extension: &str) -> Option<&'static str> {
         "bz2" => "application/x-bzip2",
         "docx" => "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
         "xlsx" => "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+        "xlsb" => "application/vnd.ms-excel.sheet.binary.macroenabled.12",
         "pptx" => "application/vnd.openxmlformats-officedocument.presentationml.presentation",
         "odt" => "application/vnd.oasis.opendocument.text",
         "ods" => "application/vnd.oasis.opendocument.spreadsheet",
@@ -203,7 +204,6 @@ pub fn canonical_mime(mime: &str) -> &str {
         "application/x-tgz" => "application/gzip",
         "audio/x-mpegurl" => "audio/x-mpegurl",
         "application/vnd.apple.mpegurl" => "application/vnd.apple.mpegurl",
-        "application/x-vnd.oasis.opendocument.text" => "application/vnd.oasis.opendocument.text",
         _ => mime,
     }
 }
@@ -228,6 +228,7 @@ pub fn is_text_mime(mime: &str) -> bool {
 #[must_use]
 pub fn is_zip_container(mime: &str) -> bool {
     mime == "application/zip"
+        || mime == "application/vnd.ms-excel.sheet.binary.macroenabled.12"
         || mime == "application/epub+zip"
         || mime.starts_with("application/vnd.openxmlformats-officedocument.")
         || mime.starts_with("application/vnd.oasis.opendocument.")

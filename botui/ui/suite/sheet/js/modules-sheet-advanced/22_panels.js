@@ -196,6 +196,7 @@
     if (!file) return Promise.resolve(false);
     var form = new FormData();
     form.append("file", file, file.name || "workbook.xlsx");
+    var stopPreview = window.GBSheetPreviewLocalImport && window.GBSheetPreviewLocalImport(file);
     return fetch("/api/sheet/import", {
       method: "POST",
       headers: authHeaders(),
@@ -218,6 +219,7 @@
         return false;
       })
       .then(function (result) {
+        if (stopPreview) stopPreview();
         if (input && typeof input.value === "string") input.value = "";
         return result;
       });

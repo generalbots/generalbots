@@ -21,6 +21,7 @@
 <link rel="stylesheet" href="/suite/sheet/css/17_conflict.css" />
 <link rel="stylesheet" href="/suite/sheet/css/18_recalc_warning.css" /><link rel="stylesheet" href="/suite/sheet/css/18b_save_status.css" />
 <link rel="stylesheet" href="/suite/sheet/css/19_panel_inspector.css" />
+<link rel="stylesheet" href="/suite/sheet/css/21_xlsb_preview.css" />
 <link rel="stylesheet" href="/suite/sheet/css/20_ai_panel.css" /><link rel="stylesheet" href="/suite/sheet/css/21_pivot.css" /><link rel="stylesheet" href="/suite/sheet/css/21a_pivot_result.css" />
 <link rel="stylesheet" href="/suite/css/toolbar-overflow.css" />
 <link rel="stylesheet" href="/suite/css/collab.css" />
@@ -273,7 +274,7 @@
     <div class="gb-office-save" id="officeSaveStatus" role="status" aria-live="polite" aria-atomic="true" hidden></div>
 
     <div class="modal-host" id="sheet-modal-container"></div>
-    <input type="file" id="sheetImportInput" accept=".xlsx,.xls,.ods" style="display:none" onchange="GBSheetImportFile(this)" />
+    <input type="file" id="sheetImportInput" accept=".xlsx,.xls,.xlsb,.ods" style="display:none" onchange="GBSheetImportFile(this)" />
 </div>
 <div class="gb-state gb-state-loading"><span class="gb-state-msg" data-i18n="xrm-loading">Loading…</span></div>
 <div class="gb-state gb-state-error"><span class="gb-state-msg" data-i18n="app-service-unavailable">Service unavailable</span></div>
@@ -341,6 +342,7 @@
 <script src="/suite/sheet/js/modules-sheet-advanced/20a_find_replace_core.js"></script>
 <script src="/suite/sheet/js/modules-sheet-advanced/20c_find_replace_panel.js"></script>
 <script src="/suite/sheet/js/modules-sheet-advanced/21_presence.js"></script>
+<script src="/suite/sheet/js/modules-sheet-advanced/21_xlsb_preview.js"></script>
 <script src="/suite/sheet/js/modules-sheet-advanced/22_panels.js?v=2"></script><script src="/suite/sheet/js/modules-sheet-advanced/22a_pivot_fields.js"></script><script src="/suite/sheet/js/modules-sheet-advanced/22a2_pivot_estimate.js"></script><script src="/suite/sheet/js/modules-sheet-advanced/22b_pivot_engine.js"></script>
 <script src="/suite/sheet/js/modules-sheet-advanced/22c_pivot_shell.js"></script><script src="/suite/sheet/js/modules-sheet-advanced/22c2_pivot_preview.js"></script><script src="/suite/sheet/js/modules-sheet-advanced/22c_pivot_dialog.js"></script>
 <script src="/suite/sheet/js/modules-sheet-advanced/22d_pivot_saved.js"></script><script src="/suite/sheet/js/modules-sheet-advanced/22d2_pivot_commit.js"></script><script src="/suite/sheet/js/modules-sheet-advanced/22e_pivot_saved_ui.js"></script><script src="/suite/sheet/js/modules-sheet-advanced/22c3_pivot_a11y.js"></script>
