@@ -156,7 +156,36 @@
     api
       .stream(draft.id, controller ? controller.signal : undefined)
       .then(function (response) {
-        if (response.ok && response.body) return readStream(response, draftId, loadSequence);
+        var contentType = response.headers && typeof response.headers.get === "function"
+          ? String(response.headers.get("content-type") || "").toLowerCase()
+          : "";
+        if (response.ok && response.body && contentType.indexOf("text/event-stream") !== -1) {
+          return readStream(response, draftId, loadSequence);
+        }
+        // The server returns a normal JSON summary when every segment is
+        // already complete. Do not parse that body as SSE or leave the UI in
+        // its previous "translating" state.
+        if (response.ok && contentType.indexOf("application/json") !== -1) {
+          return response.json().then(function (data) {
+            if (!data || data.code !== "translation_nothing_pending") {
+              return api.translate(draft.id, {}).then(function (translated) {
+                if (!isCurrentDraft(draftId, loadSequence)) return;
+                A.state.draft = translated.draft;
+                render.draftMeta(translated.draft);
+                render.segments(translated.draft);
+                A.setStatus(A.t("translation-notice-translated"), "busy");
+              });
+            }
+            if (!isCurrentDraft(draftId, loadSequence)) return;
+            return api.getDraft(draftId).then(function (fresh) {
+              if (!isCurrentDraft(draftId, loadSequence)) return;
+              A.state.draft = fresh.draft;
+              render.draftMeta(fresh.draft);
+              render.segments(fresh.draft);
+              A.setStatus(A.t("translation-notice-translated"), "busy");
+            });
+          });
+        }
         // The stream refuses a job that already finished (409); the plain run
         // answers the same way, so one fallback keeps the caller's path short.
         return api.translate(draft.id, {}).then(function (data) {
