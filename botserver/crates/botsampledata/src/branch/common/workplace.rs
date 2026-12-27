@@ -140,7 +140,8 @@ pub(super) fn seed_notes(
     .execute(conn)
     .map_err(|error| format!("note: {error}"))?;
     record(conn, run, scope.branch_id, "notes", "app_notes", id)?;
-    Ok(1)
+    let rows = 1 + collab::seed_note_fixture(conn, scope, run)?;
+    Ok(rows)
 }
 
 pub(super) fn seed_goals(
@@ -195,5 +196,6 @@ pub(super) fn seed_goals(
     .execute(conn)
     .map_err(|error| format!("goal key result: {error}"))?;
     record(conn, run, branch, "goals", "okr_key_results", kr_id)?;
-    Ok(2)
+    let rows = 2 + collab::seed_goal_fixture(conn, scope, run)?;
+    Ok(rows)
 }

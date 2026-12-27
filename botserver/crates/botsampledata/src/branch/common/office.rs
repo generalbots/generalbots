@@ -1,21 +1,21 @@
 use super::*;
 
-struct DriveFileSpec<'a> {
-    module: &'a str,
-    key: &'a str,
-    path: &'a str,
-    ftype: &'a str,
-    name: &'a str,
-    mime: &'a str,
-    suffix: &'a str,
+pub(super) struct DriveFileSpec<'a> {
+    pub(super) module: &'a str,
+    pub(super) key: &'a str,
+    pub(super) path: &'a str,
+    pub(super) ftype: &'a str,
+    pub(super) name: &'a str,
+    pub(super) mime: &'a str,
+    pub(super) suffix: &'a str,
 }
 
-struct DriveShareSpec<'a> {
-    module: &'a str,
-    key: &'a str,
-    path: &'a str,
-    recipient: &'a str,
-    permissions: &'a str,
+pub(super) struct DriveShareSpec<'a> {
+    pub(super) module: &'a str,
+    pub(super) key: &'a str,
+    pub(super) path: &'a str,
+    pub(super) recipient: &'a str,
+    pub(super) permissions: &'a str,
 }
 
 struct DriveStarSpec<'a> {
@@ -100,10 +100,11 @@ pub(super) fn seed(
             path: "/docs/Sample Project Brief.md",
         },
     )?;
+    rows += collab::seed_office_fixtures(conn, scope, run)?;
     Ok(rows)
 }
 
-fn insert_drive_file(
+pub(super) fn insert_drive_file(
     conn: &mut PgConnection,
     scope: &PackScope,
     run: Uuid,
@@ -133,7 +134,7 @@ fn insert_drive_file(
     Ok(1)
 }
 
-fn insert_drive_share(
+pub(super) fn insert_drive_share(
     conn: &mut PgConnection,
     scope: &PackScope,
     run: Uuid,

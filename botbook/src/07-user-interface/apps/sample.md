@@ -98,6 +98,32 @@ operator enables them. The live two-browser day-by-day checklist and evidence
 requirements are in `UAT.md` (#2996); this section records only the offline
 fixture contract and does not claim live UAT.
 
+## Office collaboration fixtures (#3060)
+
+Part II of `UAT.md` (41 acceptance scenarios plus 9 out-of-scope items) and
+the 50 child cases of epic #3060 reuse the same branch-scoped common pack for
+two-user Office collaboration. The additional rows are deterministic UUIDv5
+from `gb-sample:{branch}:{module}:{key}`, inserted with
+`ON CONFLICT (id) DO NOTHING`, and recorded in the sample ledger:
+
+| Module | Extra collaboration fixtures |
+| --- | --- |
+| `office` | `GB-COLLAB-DOCS-001`, `GB-COLLAB-SHEET-001`, `GB-COLLAB-SLIDES-001`, `GB-COLLAB-DRIVE-001`, `GB-COLLAB-DRIVE-EDIT-001` drive rows and their shares to `collab-<branch_suffix>@example.com` (`planned_rows` = 16) |
+| `calendar` | one shared recurring event titled `GB-COLLAB-CALENDAR-001` with attendee, reminder and calendar share (`planned_rows` = 9) |
+| `tasks` | one extra task named `GB-COLLAB-TASKS-001` (`planned_rows` = 2) |
+| `notes` | one extra sticky note named `GB-COLLAB-NOTES-001` (`planned_rows` = 2) |
+| `goals` | one private objective named `GB-COLLAB-GOALS-001` (`planned_rows` = 3) |
+| `meet` | one room, published minutes and open action named `GB-COLLAB-MEET-001` / `GB-COLLAB-MINUTES-001` (`planned_rows` = 6) |
+
+The collaborator identity is synthetic and branch-derived, never a real
+Directory user. `GB-COLLAB-P2P-001` remains the operator-created `.draw` canvas
+from the UAT lab setup. Fixtures are seeded only through `botserver sampledata
+enable`; no outbound mail, request or call is performed. The offline readiness
+guard is `node scripts/tests/issue_3060_office_collab_readiness_offline.js`
+(manifest `scripts/tests/fixtures/issue_3060_office_collab_uat.json`) and the
+Rust source guards live in `branch::collab_fixture_tests`. This section records
+the fixture contract only; it does not claim live two-user UAT.
+
 ## Relationship to Settings → Sample (#4244)
 
 Settings → Sample still owns the ten industry/locale workday packs and the

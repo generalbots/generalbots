@@ -1686,15 +1686,19 @@ failures; a product request belongs in a separate feature issue.
 
 ---
 
-## Office collaboration offline readiness (#3060)
+## Part II collaboration scenario cross-walk (#3060)
 
-This section is the offline fixture and readiness preparation for Part II above:
-**41 acceptance scenarios** (`COL-DOC`, `COL-SHEET`, `COL-SLIDES`, `COL-CANVAS`,
+This cross-walk maps Part II above to the 50 child cases in the
+**Office collaboration offline readiness matrix (#3060)** above: **41
+acceptance scenarios** (`COL-DOC`, `COL-SHEET`, `COL-SLIDES`, `COL-CANVAS`,
 `COL-PLAN`, `COL-TASKS`, `COL-NOTES`, `COL-NOTIF`, `COL-DESK`, `COL-P2P`,
 `COL-A11Y`) plus the **9 out-of-scope audit items** in II.9 (50 documented
 checklist items). It **does not claim live UAT** and marks no scenario PASS;
 every `COL-*` row still requires two real browser profiles (Alice = User1,
 Bob = User2) and a per-criterion `criterion | observed | PASS/FAIL` table.
+The main 50-case matrix and its offline guard live at
+`botui/ui/suite/tests/issue_3060_office_collab_offline.js`; this cross-walk is
+guarded by `scripts/tests/issue_3060_office_collab_readiness_offline.js`.
 
 The branch-scoped sample pack provides deterministic, idempotent collaboration
 fixtures for both identities: `common/collab.rs` seeds `GB-COLLAB-DOCS-001`,

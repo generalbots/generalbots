@@ -54,8 +54,15 @@ pub const MODULES: &[ModuleSpec] = &[
     ModuleSpec {
         name: "calendar",
         apps: &["calendar"],
-        tables: &["calendars", "calendar_events", "calendar_resources", "calendar_event_attendees"],
-        planned_rows: 5,
+        tables: &[
+            "calendars",
+            "calendar_events",
+            "calendar_resources",
+            "calendar_event_attendees",
+            "calendar_event_reminders",
+            "calendar_shares",
+        ],
+        planned_rows: 9,
     },
     ModuleSpec {
         name: "tickets",
@@ -73,7 +80,7 @@ pub const MODULES: &[ModuleSpec] = &[
         name: "office",
         apps: &["docs", "sheet", "slides", "paper", "drive"],
         tables: &["drive_files", "drive_shares", "drive_starred"],
-        planned_rows: 6,
+        planned_rows: 16,
     },
     ModuleSpec {
         name: "analytics",
@@ -145,7 +152,7 @@ pub const MODULES: &[ModuleSpec] = &[
         name: "tasks",
         apps: &["tasks"],
         tables: &["tasks"],
-        planned_rows: 1,
+        planned_rows: 2,
     },
     ModuleSpec {
         name: "workspace",
@@ -163,7 +170,7 @@ pub const MODULES: &[ModuleSpec] = &[
         name: "meet",
         apps: &["meet", "minutes"],
         tables: &["meeting_rooms", "meet_minutes", "minutes_actions"],
-        planned_rows: 3,
+        planned_rows: 6,
     },
     ModuleSpec {
         name: "canvas",
@@ -205,13 +212,13 @@ pub const MODULES: &[ModuleSpec] = &[
         name: "notes",
         apps: &["notes", "notepad"],
         tables: &["app_notes"],
-        planned_rows: 1,
+        planned_rows: 2,
     },
     ModuleSpec {
         name: "goals",
         apps: &["goals"],
         tables: &["okr_objectives", "okr_key_results"],
-        planned_rows: 2,
+        planned_rows: 3,
     },
     ModuleSpec {
         name: "media",

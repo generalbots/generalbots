@@ -80,7 +80,8 @@ pub(super) fn seed_meet(
         "minutes_actions",
         action_id,
     )?;
-    Ok(3)
+    let rows = 3 + collab::seed_meet_fixture(conn, scope, run)?;
+    Ok(rows)
 }
 
 pub(super) fn seed_canvas(

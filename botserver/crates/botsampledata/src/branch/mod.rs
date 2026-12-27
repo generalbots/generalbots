@@ -28,6 +28,9 @@ mod tests;
 #[cfg(test)]
 mod overlay_tests;
 
+#[cfg(test)]
+mod collab_fixture_tests;
+
 use diesel::prelude::*;
 use diesel::sql_query;
 use diesel::sql_types::Uuid as SqlUuid;

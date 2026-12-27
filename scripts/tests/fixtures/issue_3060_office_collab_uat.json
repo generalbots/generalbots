@@ -1,0 +1,422 @@
+{
+  "issue": 3060,
+  "branch": "integrate-mpp",
+  "kind": "office-collaboration-offline-readiness-fixture",
+  "live_uat_claimed": false,
+  "matrix": {
+    "uat_path": "UAT.md",
+    "heading": "## Part II collaboration scenario cross-walk (#3060)",
+    "epic_heading": "## Office collaboration offline readiness matrix (#3060)",
+    "part_heading": "# Part II — Collaboration UAT (multi-user)",
+    "out_of_scope_heading": "## II.9 Out of scope — no implementation on dev2",
+    "botbook_path": "botbook/src/07-user-interface/apps/sample.md",
+    "botbook_heading": "## Office collaboration fixtures (#3060)",
+    "offline_command": "node scripts/tests/issue_3060_office_collab_readiness_offline.js",
+    "epic_offline_test": "botui/ui/suite/tests/issue_3060_office_collab_offline.js"
+  },
+  "counts": {
+    "epic_child_cases": 50,
+    "part2_acceptance_scenarios": 41,
+    "part2_out_of_scope_items": 9,
+    "part2_documented_items": 50
+  },
+  "epic_child_cases": {
+    "Calendar": [3040, 3041, 3043, 3044],
+    "Docs": [3010, 3011, 3012, 3013, 3014, 3015, 3016, 3017, 3018, 3019],
+    "Drive": [3030, 3031, 3032, 3033, 3034],
+    "Goals": [3037],
+    "Mail": [3020, 3021, 3022, 3023, 3024, 3025, 3026, 3027, 3028, 3029],
+    "Meet / Minutes": [3042, 3045, 3046, 3047, 3048, 3049],
+    "Notes": [3038],
+    "Recycle": [3039],
+    "Sheet": [3050, 3051, 3052, 3053, 3054],
+    "Slides": [3055, 3056, 3057, 3058, 3059],
+    "Tasks": [3035, 3036]
+  },
+  "fixture_provider": {
+    "source": "botserver/crates/botsampledata/src/branch/common/collab.rs",
+    "tests": "botserver/crates/botsampledata/src/branch/collab_fixture_tests.rs",
+    "module_wiring": "botserver/crates/botsampledata/src/branch/common/mod.rs",
+    "test_wiring": "botserver/crates/botsampledata/src/branch/mod.rs",
+    "marker": "gb-sample",
+    "namespace_oid": "6ba7b812-9dad-11d1-80b4-00c04fd430c8",
+    "branch_id": "70000000-0000-0000-0000-000000000003",
+    "other_branch_id": "70000000-0000-0000-0000-000000000099",
+    "synthetic_collaborator_template": "collab-<branch_suffix>@example.com",
+    "fixture_ids": [
+      "GB-COLLAB-DOCS-001",
+      "GB-COLLAB-SHEET-001",
+      "GB-COLLAB-SLIDES-001",
+      "GB-COLLAB-DRIVE-001",
+      "GB-COLLAB-DRIVE-EDIT-001",
+      "GB-COLLAB-CALENDAR-001",
+      "GB-COLLAB-TASKS-001",
+      "GB-COLLAB-NOTES-001",
+      "GB-COLLAB-GOALS-001",
+      "GB-COLLAB-MEET-001",
+      "GB-COLLAB-MINUTES-001",
+      "GB-COLLAB-P2P-001"
+    ],
+    "seed_modules": {
+      "office": {
+        "planned_rows": 16,
+        "collab_rows": 10,
+        "tables": ["drive_files", "drive_shares", "drive_starred"]
+      },
+      "calendar": {
+        "planned_rows": 9,
+        "collab_rows": 4,
+        "tables": [
+          "calendars",
+          "calendar_events",
+          "calendar_resources",
+          "calendar_event_attendees",
+          "calendar_event_reminders",
+          "calendar_shares"
+        ]
+      },
+      "tasks": {
+        "planned_rows": 2,
+        "collab_rows": 1,
+        "tables": ["tasks"]
+      },
+      "notes": {
+        "planned_rows": 2,
+        "collab_rows": 1,
+        "tables": ["app_notes"]
+      },
+      "goals": {
+        "planned_rows": 3,
+        "collab_rows": 1,
+        "tables": ["okr_objectives", "okr_key_results"]
+      },
+      "meet": {
+        "planned_rows": 6,
+        "collab_rows": 3,
+        "tables": ["meeting_rooms", "meet_minutes", "minutes_actions"]
+      }
+    },
+    "deterministic_vectors": {
+      "office:GB-COLLAB-DOCS-001": "0be33ceb-5b4d-5497-9734-0cdf183e7006",
+      "office:GB-COLLAB-SHEET-001": "fefcf818-0e07-564a-91ba-4a476d04d07b",
+      "office:GB-COLLAB-SLIDES-001": "f9c8521c-2eab-518f-b6aa-7ceb480e5061",
+      "office:GB-COLLAB-DRIVE-001": "4e88b2f1-bef0-51b5-a8d2-27ec4d7243ab",
+      "office:GB-COLLAB-DRIVE-EDIT-001": "d343520c-9465-5bcc-a2ce-e794ed58d7a7",
+      "office:collab-share-GB-COLLAB-DOCS-001": "4dd4a652-e3d8-520b-98bc-ecfe19ffc6c2",
+      "office:collab-share-GB-COLLAB-SHEET-001": "3ee135cb-b011-5770-a815-416b18b8ce1a",
+      "office:collab-share-GB-COLLAB-SLIDES-001": "cb6c903a-259a-5005-9c2f-5c13b9f155c6",
+      "office:collab-share-GB-COLLAB-DRIVE-001": "a81e426d-d691-5ec1-a34f-9c2722876ab5",
+      "office:collab-share-GB-COLLAB-DRIVE-EDIT-001": "9fe950d0-4c6e-5d69-9271-0484fcbe295a",
+      "calendar:collab-event": "f525740e-cb60-5ba1-bc85-a60d2e9cbfe2",
+      "calendar:collab-attendee": "71d18eac-df68-5b2d-bce8-b7c1cbc3fa29",
+      "calendar:collab-reminder": "5a0ef3b2-e0ca-56c5-a6b7-0e3c75a18f4f",
+      "calendar:collab-share": "9df67aa4-38c8-55e4-ad9a-d512e9e14136",
+      "tasks:collab-task": "0af23616-5a8d-5e51-9714-6afe2e09a6ac",
+      "notes:collab-note": "0086630b-176f-5ba0-a04d-4298f5f29291",
+      "goals:collab-objective": "69472c1e-2fd7-5a1a-a737-eb58bfe370fd",
+      "meet:collab-room": "aca30408-ecb9-5970-9ceb-f48af2105733",
+      "meet:collab-minutes": "68c15e55-67dd-5abd-b7e0-773747c79fe8",
+      "meet:collab-action": "8e95685f-0c3f-53c2-985e-93c20416ce35"
+    },
+    "other_branch_vectors": {
+      "office:GB-COLLAB-DOCS-001": "5c664822-d84c-5044-bf14-d7bb1e7310af"
+    },
+    "rust_test_names": [
+      "collaboration_fixture_ids_are_complete_unique_and_branch_scoped",
+      "office_calendar_task_note_goal_and_meet_writers_are_branch_scoped_and_idempotent",
+      "collaboration_fixtures_cover_the_planned_module_rows",
+      "collaborator_identity_is_synthetic_deterministic_and_branch_scoped"
+    ],
+    "validation_scope": "source-contract only in this offline lane (cargo disabled)"
+  },
+  "verticals": [
+    {
+      "id": "C1",
+      "app": "Docs",
+      "scenario_ids": [
+        "COL-DOC-01",
+        "COL-DOC-02",
+        "COL-DOC-03",
+        "COL-DOC-04",
+        "COL-DOC-05",
+        "COL-DOC-06",
+        "COL-DOC-07",
+        "COL-DOC-08",
+        "COL-DOC-09",
+        "COL-DOC-10",
+        "COL-DOC-11"
+      ],
+      "fixture_ids": ["GB-COLLAB-DOCS-001"],
+      "implementation": [
+        "botui/ui/suite/js/collab.js",
+        "botui/ui/suite/js/collab-socket.js",
+        "botui/ui/suite/js/collab-share.js",
+        "botui/ui/suite/js/collab-comments/99_panel.js",
+        "botui/ui/suite/js/collab-versions.js",
+        "botui/ui/suite/js/collab-activity.js",
+        "botui/ui/suite/js/collab-conflict.js",
+        "botui/ui/suite/js/collab-follow.js",
+        "botui/ui/suite/js/collab-a11y.js",
+        "botui/ui/suite/docs/modules/05_collab.js",
+        "botui/ui/suite/docs/modules/07_presence.js",
+        "botui/ui/suite/docs/modules/08_comments.js",
+        "botserver/crates/botdocs/src/collaboration/mod.rs",
+        "botserver/crates/botdocs/src/collab_state/review.rs"
+      ],
+      "offline_tests": [
+        "botui/ui/suite/docs/docs-collab-block-replace-offline.test.js",
+        "botui/ui/suite/docs/docs-virtual-save-offline.test.js",
+        "botui/ui/suite/tests/issue_3012_collab_cursor_presence_offline.js",
+        "botui/ui/suite/tests/issue_3716_collab_reconnect_resync_offline.js",
+        "botui/ui/suite/tests/issue_4828_docs_block_patch_save_offline.js",
+        "botui/ui/suite/tests/issue_4242_docs_selection_offline.js"
+      ],
+      "rust_guards": [
+        "botdocs collaboration/collab_state tests (cargo test -p botdocs)",
+        "botsampledata branch::collab_fixture_tests"
+      ],
+      "offline_gaps": [
+        "two-browser presence, comment notification and conflict evidence remains live UAT"
+      ],
+      "live_uat_status": "pending"
+    },
+    {
+      "id": "C2",
+      "app": "Sheet",
+      "scenario_ids": [
+        "COL-SHEET-01",
+        "COL-SHEET-02",
+        "COL-SHEET-03",
+        "COL-SHEET-04",
+        "COL-SHEET-05",
+        "COL-SHEET-06",
+        "COL-SHEET-07"
+      ],
+      "fixture_ids": ["GB-COLLAB-SHEET-001"],
+      "implementation": [
+        "botui/ui/suite/sheet/js/constants/06_boot.js",
+        "botui/ui/suite/sheet/js/constants/06a_offline_replay.js",
+        "botui/ui/suite/sheet/js/modules-sheet-advanced/21_presence.js",
+        "botui/ui/suite/sheet/js/modules-sheet-advanced/04_undo.js",
+        "botui/ui/suite/sheet/js/modules-sheet-advanced/04a_undo_keys.js",
+        "botui/ui/suite/sheet/js/modules-sheet-advanced/04b_undo_preview.js",
+        "botui/ui/suite/js/collab-undo.js",
+        "botui/ui/suite/js/collab-anchors.js",
+        "botserver/crates/botsheet/src/collaboration/merge.rs",
+        "botserver/crates/botsheet/src/collaboration/undo.rs",
+        "botserver/crates/botsheet/src/collaboration/anchors.rs",
+        "botserver/crates/botsheet/src/collaboration/offline.rs"
+      ],
+      "offline_tests": [
+        "botui/ui/suite/tests/issue_3705_sheet_collab_ui_offline.js",
+        "botui/ui/suite/tests/issue_3716_collab_reconnect_resync_offline.js",
+        "botui/ui/suite/tests/issue_4690_sheet_save_status_offline.js",
+        "botui/ui/suite/tests/issue_4690_sheet_refusal_ui_offline.js",
+        "botui/ui/suite/sheet/tests/issue_4774_sheet_mvp_offline.js",
+        "botui/ui/suite/sheet/tests/issue_4774_sheet_readiness_offline.js"
+      ],
+      "rust_guards": [
+        "botsheet collaboration tests (merge/undo/anchors/offline/presence/version/office isolation)"
+      ],
+      "offline_gaps": [
+        "two-browser active-cell rendering, offline replay toast and owner-only share refusal remain live UAT"
+      ],
+      "live_uat_status": "pending"
+    },
+    {
+      "id": "C3",
+      "app": "Slides",
+      "scenario_ids": [
+        "COL-SLIDES-01",
+        "COL-SLIDES-02",
+        "COL-SLIDES-03",
+        "COL-SLIDES-04",
+        "COL-SLIDES-05",
+        "COL-SLIDES-06"
+      ],
+      "fixture_ids": ["GB-COLLAB-SLIDES-001"],
+      "implementation": [
+        "botui/ui/suite/slides/modules/03_canvas.js",
+        "botui/ui/suite/slides/modules/04_events.js",
+        "botui/ui/suite/slides/modules/04f_collab_resync.js",
+        "botui/ui/suite/slides/modules/05_presence.js",
+        "botui/ui/suite/slides/modules/06_comments.js",
+        "botui/ui/suite/slides/modules/07_presenter.js",
+        "botui/ui/suite/slides/slides-collab.js",
+        "botui/ui/suite/slides/slides-shared.js",
+        "botserver/crates/botslides/src/handlers/collab.rs",
+        "botserver/crates/botslides/src/handlers/presenter.rs",
+        "botserver/crates/botslides/src/handlers/presenter_summary.rs",
+        "botserver/crates/botslides/src/handlers/shared_link.rs",
+        "botserver/crates/botslides/src/collaboration/mod.rs"
+      ],
+      "offline_tests": [
+        "botui/ui/suite/tests/issue_3055_slides_csrf_offline.js",
+        "botui/ui/suite/tests/issue_4202_presenter_nav_offline.js",
+        "botui/ui/suite/tests/issue_4202_presenter_focus_offline.js",
+        "botui/ui/suite/tests/issue_4202_presenter_audience_summary_offline.js",
+        "botui/ui/suite/tests/issue_3716_collab_reconnect_resync_offline.js",
+        "botui/ui/suite/tests/issue_4853_slides_verified_analytics_offline.js"
+      ],
+      "rust_guards": [
+        "botslides collaboration/presenter_summary/shared_link tests"
+      ],
+      "offline_gaps": [
+        "two-browser selection outline, laser broadcast and remote navigation remain live UAT"
+      ],
+      "live_uat_status": "pending"
+    },
+    {
+      "id": "C4",
+      "app": "Canvas / Plan / Tasks / Notes",
+      "scenario_ids": [
+        "COL-CANVAS-01",
+        "COL-PLAN-01",
+        "COL-TASKS-01",
+        "COL-NOTES-01"
+      ],
+      "fixture_ids": [
+        "GB-COLLAB-P2P-001",
+        "GB-COLLAB-TASKS-001",
+        "GB-COLLAB-NOTES-001"
+      ],
+      "implementation": [
+        "botui/ui/suite/canvas/modules/04_canvas_export_api.js",
+        "botui/ui/suite/canvas/modules/14_canvas_board_collab.js",
+        "botui/ui/suite/plan/modules/03_editor_actions.js",
+        "botui/ui/suite/tasks/tasks-collab.js",
+        "botui/ui/suite/notes/modules/12_actions.js"
+      ],
+      "offline_tests": [
+        "botui/ui/suite/tests/issue_4244_sample_uat_gaps_offline.js",
+        "botui/ui/suite/tests/issue_4301_tasks_standalone_offline.js",
+        "botui/ui/suite/tests/issue_4487_plan_civil_dates_offline.js",
+        "botui/ui/suite/tests/issue_3684_notepad_more_offline.js"
+      ],
+      "rust_guards": [
+        "botsampledata branch::collab_fixture_tests"
+      ],
+      "offline_gaps": [
+        "GB-COLLAB-P2P-001 is created as a saved .draw canvas by the operator; live two-client canvas share, task comments and note viewer grant remain live UAT"
+      ],
+      "live_uat_status": "pending"
+    },
+    {
+      "id": "C5",
+      "app": "Notifications",
+      "scenario_ids": [
+        "COL-NOTIF-01",
+        "COL-NOTIF-02"
+      ],
+      "fixture_ids": ["GB-COLLAB-DOCS-001"],
+      "implementation": [
+        "botserver/src/main_module/routes/collab_routes/notifications.rs",
+        "botserver/src/main_module/routes/collab_routes/share_notify.rs",
+        "botui/ui/suite/js/gb-notifications-sync.js",
+        "botui/ui/suite/js/gb-notification-center.js"
+      ],
+      "offline_tests": [
+        "botui/ui/suite/tests/issue_4634_taskbar_mail_chat_search_offline.js"
+      ],
+      "rust_guards": [
+        "collab_routes share notification/comment tests"
+      ],
+      "offline_gaps": [
+        "no dedicated two-browser notification-center offline suite; badge, deep link and mention dedupe need live UAT"
+      ],
+      "live_uat_status": "pending"
+    },
+    {
+      "id": "C6",
+      "app": "Desktop standalone",
+      "scenario_ids": [
+        "COL-DESK-01",
+        "COL-DESK-02",
+        "COL-DESK-03",
+        "COL-DESK-04"
+      ],
+      "fixture_ids": ["GB-COLLAB-DOCS-001"],
+      "implementation": [
+        "botapp/src/desktop/wizard/handoff.rs",
+        "botapp/src/desktop/wizard/mod.rs",
+        "botapp/src/desktop/wizard/session.rs",
+        "botserver/.product.desktop-local",
+        "botui/ui/suite/settings/partials/09_network.html",
+        "botui/ui/suite/settings/settings-network.js"
+      ],
+      "offline_tests": [
+        "botui/ui/suite/tests/issue_4508_vibe_standalone_helpers_offline.js"
+      ],
+      "rust_guards": [
+        "botapp wizard/handoff tests"
+      ],
+      "offline_gaps": [
+        "Tauri first-run wizard and a standalone app joining a browser session require live desktop + browser UAT"
+      ],
+      "live_uat_status": "pending"
+    },
+    {
+      "id": "C7",
+      "app": "Peer network (P2P)",
+      "scenario_ids": [
+        "COL-P2P-01",
+        "COL-P2P-02",
+        "COL-P2P-03",
+        "COL-P2P-04"
+      ],
+      "fixture_ids": ["GB-COLLAB-P2P-001"],
+      "implementation": [
+        "botserver/src/core/peer_network.rs",
+        "botserver/src/core/peer_network_types.rs",
+        "botserver/src/core/peer_network_tests.rs",
+        "botserver/src/main_module/routes/peer_network.rs",
+        "botserver/src/main_module/routes/peer_network/peer_network_tests.rs",
+        "botapp/src/desktop/wizard/handoff.rs",
+        "botui/ui/suite/settings/settings-network.js",
+        "botui/ui/suite/js/shared-link-guard.js"
+      ],
+      "offline_tests": [],
+      "rust_guards": [
+        "botserver core::peer_network_tests",
+        "botserver main_module::routes::peer_network::peer_network_tests"
+      ],
+      "offline_gaps": [
+        "P2P fail-closed/status/heartbeat/payload/home-site routes and the localhost shared-link guard require a running server and live browser UAT"
+      ],
+      "live_uat_status": "pending"
+    },
+    {
+      "id": "C8",
+      "app": "Collaboration accessibility and responsive layout",
+      "scenario_ids": [
+        "COL-A11Y-01",
+        "COL-A11Y-02",
+        "COL-A11Y-03"
+      ],
+      "fixture_ids": ["GB-COLLAB-DOCS-001", "GB-COLLAB-SHEET-001"],
+      "implementation": [
+        "botui/ui/suite/js/collab-a11y.js",
+        "botui/ui/suite/js/collab-share.js",
+        "botui/ui/suite/js/collab-comments/99_panel.js",
+        "botui/ui/suite/js/collab-versions.js",
+        "botui/ui/suite/identity/tokens.css"
+      ],
+      "offline_tests": [
+        "botui/ui/suite/tests/issue_3012_collab_cursor_presence_offline.js",
+        "botui/ui/suite/tests/issue_4450_mobile_gaps_offline.js",
+        "botui/ui/suite/tests/issue_4798_botplugin_office_offline.js"
+      ],
+      "rust_guards": [],
+      "offline_gaps": [
+        "screen-reader announcement cadence and 390/550 px visual layout need live browser UAT"
+      ],
+      "live_uat_status": "pending"
+    }
+  ],
+  "live_uat_requirements": [
+    "two real browser profiles (Alice = User1, Bob = User2)",
+    "per-criterion criterion | observed | PASS/FAIL table for every COL scenario",
+    "Screenshots and API/session evidence for both clients",
+    "no scenario is marked PASS by this offline fixture or readiness guard"
+  ]
+}

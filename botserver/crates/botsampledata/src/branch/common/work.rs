@@ -190,14 +190,16 @@ pub(super) fn seed_tasks(
     scope: &PackScope,
     run: Uuid,
 ) -> Result<usize, String> {
-    insert_task(
+    let mut rows = insert_task(
         conn,
         scope,
         run,
         "tasks",
         "sample-task",
         "Sample follow-up task",
-    )
+    )?;
+    rows += insert_task(conn, scope, run, "tasks", "collab-task", collab::TASKS_FIXTURE)?;
+    Ok(rows)
 }
 
 fn insert_task(

@@ -157,7 +157,9 @@ pub(super) fn calendar(
         "calendar_event_attendees",
         attendee_id,
     )?;
-    Ok(2)
+    let mut rows = 2usize;
+    rows += collab::seed_calendar_fixture(conn, scope, run)?;
+    Ok(rows)
 }
 
 pub(super) fn billing(

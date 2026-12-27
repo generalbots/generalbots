@@ -16,6 +16,7 @@ pub(super) mod analytics;
 pub(super) mod business;
 pub(super) mod business_extra;
 pub(super) mod extras;
+pub(super) mod collab;
 pub(super) mod office;
 pub(super) mod platform;
 pub(super) mod work;
