@@ -56,6 +56,7 @@ translated text.
 | Inline capture | Records a decision and assigns a follow-up (owner, due date) inside Meet's meeting details |
 | Live notes | The device saves drafts for the signed-in workspace, bot and meeting. Drafts expire after seven days by default. Older notes without a verified workspace stay out of the editor. |
 | Draft protection | Converting a selection asks before replacing unfinished work. Undo restores the previous values. |
+| Delta updates | Appended section titles and text are inserted as literal text, so markup in meeting content is displayed rather than interpreted as HTML. |
 | Templates | Customizable minute templates |
 | Export | PDF, DOCX, and plain text formats |
 
