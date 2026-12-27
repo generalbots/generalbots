@@ -498,6 +498,25 @@ impl BankingConsent {
         }
     }
 
+    /// Recheck a batch of selected accounts at commit time. Imports must not
+    /// commit rows fetched under an older, broader account selection.
+    pub fn authorize_accounts(
+        &self,
+        binding: &WorkspaceBinding,
+        account_refs: &[String],
+        now: i64,
+    ) -> Result<(), BankingError> {
+        self.authorize_use(binding, now)?;
+        if account_refs.is_empty()
+            || account_refs
+                .iter()
+                .any(|account| !self.allowed_accounts.iter().any(|allowed| allowed == account))
+        {
+            return Err(BankingError::AccountNotAuthorized);
+        }
+        Ok(())
+    }
+
     /// Statement reads require their own read-only statement scope. A legacy
     /// balance-only grant stays valid for balance reads but cannot be used to
     /// silently widen into statement history without explicit authorization.
@@ -516,6 +535,52 @@ impl BankingConsent {
         } else {
             Err(BankingError::StatementPermissionRequired)
         }
+    }
+}
+
+#[cfg(test)]
+mod selected_account_tests {
+    use super::*;
+
+    fn grant(accounts: &[&str]) -> ConsentGrant {
+        ConsentGrant {
+            institution_id: Some("institution-1".to_string()),
+            institution_name: Some("Test Bank".to_string()),
+            accounts: accounts.iter().map(|value| (*value).to_string()).collect(),
+            scopes: vec!["transactions_read".to_string()],
+            expires_at: None,
+            item_id: None,
+            connector_id: None,
+            consent_id: None,
+        }
+    }
+
+    #[test]
+    fn old_import_selection_fails_after_consent_is_narrowed() {
+        let binding = WorkspaceBinding {
+            org_id: "org-1".to_string(),
+            branch_id: "branch-1".to_string(),
+            bot_id: "bot-1".to_string(),
+            owner_user_id: "owner-1".to_string(),
+        };
+        let mut consent = BankingConsent::new_pending(
+            "connection-1",
+            binding.clone(),
+            "plaid",
+            "sandbox",
+            10,
+        );
+        consent.activate(11, grant(&["checking-a", "checking-b"])).unwrap();
+        consent
+            .reauthorize(12, grant(&["checking-b"]))
+            .unwrap();
+
+        let old_selection = vec!["checking-a".to_string(), "checking-b".to_string()];
+        assert_eq!(
+            consent.authorize_accounts(&binding, &old_selection, 13),
+            Err(BankingError::AccountNotAuthorized)
+        );
+        assert!(consent.authorize_accounts(&binding, &old_selection[1..], 13).is_ok());
     }
 }
 
