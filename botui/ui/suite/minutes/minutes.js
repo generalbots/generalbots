@@ -79,11 +79,22 @@ if (window.GBAppLifecycle) GBAppLifecycle.begin("minutes");
             });
             return;
         }
-        if (endpoint.indexOf("/action") !== -1) {
-            htmx.ajax("GET", "/suite/minutes/fragments/actions", {
+        if (endpoint.indexOf("/transcript") !== -1) {
+            htmx.ajax("GET", "/suite/minutes/fragments/transcripts", {
                 target: "#min-content",
                 swap: "innerHTML",
             });
+            return;
+        }
+        if (endpoint.indexOf("/action") !== -1) {
+            if (typeof window.minutesLoadActions === "function") {
+                window.minutesLoadActions();
+            } else {
+                htmx.ajax("GET", "/suite/minutes/fragments/actions", {
+                    target: "#min-content",
+                    swap: "innerHTML",
+                });
+            }
             return;
         }
         if (endpoint.indexOf("/meeting") !== -1) {
@@ -92,6 +103,11 @@ if (window.GBAppLifecycle) GBAppLifecycle.begin("minutes");
                 swap: "innerHTML",
             });
         }
+    }
+
+    function csrfToken() {
+        var match = String(document.cookie || "").match(/(?:^|;\s*)csrf_token=([^;]+)/);
+        return match ? decodeURIComponent(match[1]) : "";
     }
 
     function minText(key, fallback, params) {
@@ -127,9 +143,14 @@ if (window.GBAppLifecycle) GBAppLifecycle.begin("minutes");
             delete data.document_id;
         }
         var url = endpoint + (id ? encodeURIComponent(id) : "");
+        var headers = { "Content-Type": "application/json" };
+        if (!window.GBSession?.fetch) {
+            var csrf = window.GBSecurity?.getCsrfToken?.() || csrfToken();
+            if (csrf) headers["X-CSRF-Token"] = csrf;
+        }
         var init = {
             method: "POST", credentials: "same-origin", mode: "same-origin", redirect: "error",
-            cache: "no-store", headers: { "Content-Type": "application/json" },
+            cache: "no-store", headers: headers,
             body: JSON.stringify(data)
         };
         saving.add(form);
@@ -157,7 +178,7 @@ if (window.GBAppLifecycle) GBAppLifecycle.begin("minutes");
 
     window.submitMinuteForm = function(event, endpoint) {
         event.preventDefault();
-        if (/^\/api\/minutes\/forms\/(?:meeting|action|document(?:\/[\w-]+\/save)?)$/.test(endpoint)) {
+        if (/^\/api\/minutes\/forms\/(?:meeting|action|transcript|document(?:\/[\w-]+\/save)?)$/.test(endpoint)) {
             save(event.target, endpoint, null);
         }
         return false;

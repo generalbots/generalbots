@@ -288,3 +288,35 @@
   font-size: var(--text-2xs);
   color: var(--id-muted);
 }
+
+/* #4755 — per-document export controls injected next to Editar/Aprovar. */
+.min-export-controls {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--id-space-1);
+  margin-inline-start: var(--id-space-1);
+}
+
+.min-export-controls select {
+  min-block-size: 32px;
+  padding: 2px var(--id-space-1);
+  border: 1px solid var(--id-line);
+  border-radius: var(--id-radius-sm);
+  background: var(--id-surface-solid);
+  color: var(--id-ink);
+  font: inherit;
+  font-size: var(--id-text-xs);
+}
+
+.min-export-controls select:focus-visible {
+  outline: none;
+  box-shadow: var(--id-focus);
+}
+
+.min-actions .gb-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--id-space-2);
+  margin-bottom: var(--id-space-3);
+}

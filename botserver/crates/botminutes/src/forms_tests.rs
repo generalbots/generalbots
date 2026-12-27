@@ -5,7 +5,8 @@
 //! location. `serde` defaults decide what the handler stores, so they are
 //! pinned here — an empty string priority would sort actions wrongly.
 
-use super::{ActionForm, AttendanceForm, DocumentForm, MeetingForm, SignForm};
+use super::{required_text, ActionForm, AttendanceForm, DocumentForm, MeetingForm, SignForm};
+use axum::http::StatusCode;
 
 #[test]
 fn an_action_defaults_to_medium_priority() {
@@ -74,4 +75,11 @@ fn signature_and_attendance_forms_require_their_subject() {
     let form: AttendanceForm =
         serde_json::from_str(r#"{"attendee":"ana","status":"present"}"#).expect("status");
     assert_eq!(form.status.as_deref(), Some("present"));
+}
+
+#[test]
+fn required_fields_are_trimmed_and_blank_values_rejected() {
+    assert_eq!(required_text("Title", "  Weekly ").ok().as_deref(), Some("Weekly"));
+    let blank = required_text("Title", "   ").err();
+    assert_eq!(blank.map(|(status, _)| status), Some(StatusCode::BAD_REQUEST));
 }
