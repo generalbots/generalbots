@@ -197,8 +197,9 @@ reported per receipt without falling back to another channel.
 A publishing destination is exposed only when the capability matrix registers a
 provider adapter. The controls in Integrations and Campaigns render the rows
 returned by `/api/apps/integrations/publishing/capabilities`; there is no
-disabled placeholder for a provider without an adapter. **Kwai (Brazil) is
-explicitly unsupported as of 2026-12-27** and has no connector seed, provider
+disabled placeholder for a provider without an adapter. **Kwai (Brazil)** and
+**Snapchat organic publishing (Public Profiles, Spotlight and Stories)** are
+explicitly unsupported as of 2026-12-27 and have no connector seed, provider
 action, capability row or destination picker entry.
 
 #### Kwai (Brazil) — unsupported (verified 2026-12-27)
@@ -224,6 +225,41 @@ authorization or offline approval for channel/advertiser, MMP or third-party
 roles; domestic Kuaishou video publishing requires enterprise qualification
 review plus explicit permission approval; brand/creator publishing access is
 managed through Kwai for Business/KCX partnerships rather than self-service.
+
+#### Snapchat — ads-only, organic publishing unsupported (verified 2026-12-27)
+
+Official Snapchat developer documentation exposes the Marketing/Ads API and
+client-side Snap Kit, not a general organic publishing API for Public Profiles,
+Spotlight or Stories:
+
+| Official source (accessed 2026-12-27) | Documented organic vs ads capabilities |
+|---|---|
+| [Snapchat Marketing API](https://developers.snap.com/api/marketing-api/) · [Snapchat for Business](https://forbusiness.snapchat.com/) | Ads-only Marketing API for Campaign Management, Ad Squads, Ads, Creatives, Audiences, Media and Reporting against `https://adsapi.snapchat.com/v1`. Authentication is OAuth 2.0 with scope `snapchat-marketing-api`; access requires a Snapchat Ads account and an approved Marketing API app. Supported post type is an ad creative (`SNAP_AD`) attached to an ad account, campaign and ad squad; no organic Public Profile, Spotlight or Story post endpoint, scope or media limit is documented. |
+| [Snapchat Business Help Center](https://businesshelp.snapchat.com/) | Public Profiles, Stories and Spotlight content is created and published through the Snapchat app and Snapchat for Business/Ads Manager surfaces, with ad creative review and specification rules for advertising. No self-serve developer endpoint, OAuth scope, post type or review path for server-side organic publishing to Public Profiles, Spotlight or Stories is documented. |
+| [Snap Kit](https://developers.snap.com/snap-kit) | Client-side kits (Login Kit, Creative Kit, Camera Kit, Bitmoji Kit, Story Kit). Creative Kit lets a user share media from an app into Snapchat's send/camera flow; Story Kit embeds public Stories. Neither publishes server-side to a Public Profile, Spotlight or Story. |
+
+The existing client in `botserver/crates/botchannels/src/snapchat/` is
+ads/campaign-oriented only: `snapchat_provider.rs:3-16` targets the Marketing
+API host `https://adsapi.snapchat.com/v1`, and
+`campaign_create_request.rs:9-131` requires `ad_account_id`, `campaign_id`,
+`ad_squad_id` and `media_id`, creates a `SNAP_AD` creative with a 34-character
+headline cap and then creates an ad inside the ad squad. Its exported
+`SNAPCHAT_CAPABILITY` metadata records `ads_only: true` and explicit false
+flags for Public Profiles, Spotlight and Stories; `snapchat-marketing-api` is
+the only OAuth scope in `botchannels-core/src/oauth/display_name.rs:87`.
+
+Integrations and Campaign Studio expose no Snapchat organic destination:
+`built_in_publishing_matrix()` (`botserver/crates/botintegrations/src/publishing/capability.rs`)
+has no Snapchat row and the connector catalog has no Snapchat seed, so no
+destination picker control, capability row or receipt destination is rendered.
+Do not add a Snapchat organic seed, provider action, capability row or picker
+control, and do not reuse ads tokens for organic destinations. If a Snapchat
+feature is exposed through Integrations later, label it **Snapchat Ads**, keep
+it separate from organic destinations, and implement the organic provider only
+after official Public Profile/Spotlight/Story publishing API, scopes and review
+requirements are documented. The legacy Admin Accounts card and
+`ChannelType::Snapchat` channel registration are existing ads/campaign channel
+surfaces, not an Integrations organic destination.
 
 #### Publishing API
 
