@@ -30,13 +30,19 @@
     if (error.status === 409) return t("admin-workspace-conflict", "This entry already exists. Check the details.");
     return fallback || t("admin-workspace-error", "The directory request failed. Try again.");
   }
+  function csrfTokenFromCookie(cookie) {
+    const match = String(cookie || "").match(/(?:^|;\s*)csrf_token=([^;]+)/);
+    if (!match) return null;
+    try { return decodeURIComponent(match[1]); }
+    catch (error) { return null; }
+  }
   async function request(path, method = "GET", data) {
     const headers = { Accept: "application/json" };
     const opts = { method, credentials: "same-origin", headers };
     if (method !== "GET") {
       headers.Prefer = "return=minimal";
-      const csrf = document.cookie.match(/(?:^|;\s*)csrf_token=([^;]+)/);
-      if (csrf) headers["X-CSRF-Token"] = decodeURIComponent(csrf[1]);
+      const csrf = csrfTokenFromCookie(document.cookie);
+      if (csrf !== null) headers["X-CSRF-Token"] = csrf;
       if (data instanceof URLSearchParams) opts.body = data;
       else if (data) {
         headers["Content-Type"] = "application/json";
