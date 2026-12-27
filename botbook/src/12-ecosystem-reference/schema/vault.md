@@ -67,6 +67,9 @@ Indexes: `vault_item_events_org_idx(org_id, created_at DESC)`
 
 Indexes: `vault_items_scope_idx(org_id, branch_id, owner_user_id)`, `vault_items_status_idx(org_id, status)`
 
+The Vault API trims tag labels and removes exact duplicate labels before saving
+the `tags` array.
+
 ### vault_stepups
 
 - Domain: `vault` · Feature gate: `always available` · Migration: `6.9.37-vault-items`
