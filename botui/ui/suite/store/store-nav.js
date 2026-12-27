@@ -15,7 +15,10 @@
       return '<button class="store-cat" data-cat="' + key + '">' + cats[key] + "</button>";
     }).join("");
     Array.from(nav.querySelectorAll(".store-cat")).forEach(function (btn) {
-      if (btn.dataset.cat === activeCat) btn.classList.add("active");
+      var selected = btn.dataset.cat === activeCat;
+      btn.type = "button";
+      btn.setAttribute("aria-pressed", selected ? "true" : "false");
+      if (selected) btn.classList.add("active");
       else btn.classList.remove("active");
       btn.addEventListener("click", function () { onPick(btn.dataset.cat); });
       if (focusedCat && btn.dataset.cat === focusedCat && typeof btn.focus === "function") btn.focus();
