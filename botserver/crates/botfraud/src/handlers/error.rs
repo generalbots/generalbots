@@ -9,6 +9,8 @@ use axum::response::{IntoResponse, Response};
 use axum::Json;
 use serde_json::json;
 
+pub type ApiResult<T> = Result<T, ApiError>;
+
 #[derive(Debug, Clone)]
 pub struct ApiError {
     pub status: StatusCode,

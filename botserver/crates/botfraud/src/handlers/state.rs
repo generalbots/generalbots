@@ -3,7 +3,7 @@
 use crate::engine::FraudEngine;
 use axum::http::HeaderMap;
 use botsecurity_core::tenant;
-use botsecurity_core::verified_jwt::{bearer_token, verify_saas_jwt};
+use botsecurity_core::verified_jwt::{bearer_token, verify_saas_jwt, VerifiedJwt};
 use diesel::PgConnection;
 use uuid::Uuid;
 
