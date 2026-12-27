@@ -220,27 +220,70 @@ player-max-file-size-mb,100
 
 ---
 
+## Sample data
+
+A deterministic fixture auto-loads only on the dedicated sample tenant/branch
+(`botsampledata::sample::SAMPLE_BRANCH_ID`). It creates one branch-scoped
+playlist (`Sample media`) with four small real media files embedded in
+`botplayer`: a PDF document, a PNG image, an MP3 audio clip and an MP4 video.
+The same files are uploaded once to the sample user's personal Drive under
+`Player/` (and to the sample bot workspace media folder), so a fresh sample
+tenant shows usable media for document preview, audio/video playback and
+playlist playback. Playback events are seeded too (`play` and `complete`), and
+every row uses a deterministic UUID derived from the branch with
+`ON CONFLICT DO NOTHING`; the Drive upload checks object existence first, so
+reruns never duplicate rows or overwrite existing files. Real tenants are never
+auto-seeded. `POST /api/player/fixtures/seed` explicitly seeds the caller's
+branch fixture.
+
+---
+
 ## API Access
 
 ### Get File for Player
 
 ```
-GET /api/drive/{bot_id}/files/{file_path}?preview=true
+GET /api/player/{bot_id}/info/{file_path}
 ```
+
+Returns file name, MIME type, format, size and path.
 
 ### Stream Media
 
 ```
-GET /api/drive/{bot_id}/stream/{file_path}
+GET /api/player/{bot_id}/stream/{file_path}
 ```
 
-Supports HTTP Range requests for seeking.
+Supports HTTP Range requests for seeking (`206 Partial Content`,
+`Content-Range` and `416` for unsatisfiable ranges).
 
 ### Get Thumbnail
 
 ```
-GET /api/drive/{bot_id}/thumbnail/{file_path}
+GET /api/player/{bot_id}/thumbnail/{file_path}
 ```
+
+### Supported Formats
+
+```
+GET /api/player/formats
+```
+
+### Playlists and Playback Events
+
+- `GET|POST /api/player/playlists` — list/create playlists in the caller's branch
+- `GET|PATCH|DELETE /api/player/playlists/{id}` — read, rename/change visibility or delete
+- `POST /api/player/playlists/{id}/items` — add a media item
+- `DELETE /api/player/playlists/{id}/items/{item_id}` — remove an item
+- `PUT /api/player/playlists/{id}/reorder` — reorder items
+- `GET /api/player/playlists/{id}/analytics` — per-item plays, completions and watch time
+- `POST /api/player/playbacks` — record `play`, `pause`, `resume` or `complete`
+  events; playlist items are recorded against their branch-scoped playlist
+
+Playlist routes resolve the branch from the verified session (Bearer token or
+`gb-access-token` cookie) and never trust a client-supplied `user_id`. Private
+playlists belong to their user; `org`/`public` playlists are visible across the
+branch.
 
 ---
 

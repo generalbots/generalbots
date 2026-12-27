@@ -5,7 +5,7 @@
 //! helpers are pure string operations; the drive read and the playlist store
 //! are covered by the integration suite.
 
-use super::{get_format, get_mime_type};
+use super::{escape_xml, get_format, get_mime_type, parse_range, RangeRequest};
 
 #[test]
 fn video_extensions_map_to_video_types() {
@@ -71,4 +71,65 @@ fn format_falls_back_to_the_whole_name_when_there_is_no_dot() {
     // player shows it upper-cased rather than an empty label.
     assert_eq!(get_format("README"), "README");
     assert_eq!(get_format(""), "");
+}
+
+#[test]
+fn document_and_presentation_mime_types_are_served() {
+    assert_eq!(get_mime_type("notes.txt"), "text/plain; charset=utf-8");
+    assert_eq!(get_mime_type("notes.md"), "text/plain; charset=utf-8");
+    assert_eq!(get_mime_type("data.csv"), "text/csv");
+    assert_eq!(get_mime_type("data.json"), "application/json");
+    assert_eq!(get_mime_type("page.html"), "text/html; charset=utf-8");
+    assert_eq!(get_mime_type("page.htm"), "text/html; charset=utf-8");
+    assert_eq!(get_mime_type("report.docx"), "application/vnd.openxmlformats-officedocument.wordprocessingml.document");
+    assert_eq!(get_mime_type("deck.pptx"), "application/vnd.openxmlformats-officedocument.presentationml.presentation");
+    assert_eq!(get_mime_type("deck.odp"), "application/vnd.oasis.opendocument.presentation");
+    assert_eq!(get_mime_type("clip.m4v"), "video/mp4");
+    assert_eq!(get_mime_type("clip.mov"), "video/quicktime");
+    assert_eq!(get_mime_type("track.opus"), "audio/ogg");
+}
+
+#[test]
+fn range_requests_resolve_start_end_suffix_and_open_ended_ranges() {
+    assert_eq!(parse_range(None, 100), RangeRequest::None);
+    assert_eq!(
+        parse_range(Some("bytes=0-9"), 100),
+        RangeRequest::Partial { start: 0, end: 9 }
+    );
+    assert_eq!(
+        parse_range(Some("bytes=90-"), 100),
+        RangeRequest::Partial { start: 90, end: 99 }
+    );
+    assert_eq!(
+        parse_range(Some("bytes=-10"), 100),
+        RangeRequest::Partial { start: 90, end: 99 }
+    );
+    assert_eq!(
+        parse_range(Some("bytes=0-999"), 100),
+        RangeRequest::Partial { start: 0, end: 99 }
+    );
+    assert_eq!(
+        parse_range(Some("bytes=-999"), 100),
+        RangeRequest::Partial { start: 0, end: 99 }
+    );
+}
+
+#[test]
+fn invalid_or_multi_ranges_are_unsatisfiable_or_ignored() {
+    assert_eq!(parse_range(Some("bytes=100-"), 100), RangeRequest::Unsatisfiable);
+    assert_eq!(parse_range(Some("bytes=50-10"), 100), RangeRequest::Unsatisfiable);
+    assert_eq!(parse_range(Some("bytes=-0"), 100), RangeRequest::Unsatisfiable);
+    assert_eq!(parse_range(Some("bytes=abc-def"), 100), RangeRequest::Unsatisfiable);
+    assert_eq!(parse_range(Some("bytes=0-9"), 0), RangeRequest::Unsatisfiable);
+    assert_eq!(parse_range(Some("bytes=0-1,3-4"), 100), RangeRequest::None);
+    assert_eq!(parse_range(Some("items=0-9"), 100), RangeRequest::None);
+    assert_eq!(parse_range(Some("bytes="), 100), RangeRequest::None);
+}
+
+#[test]
+fn thumbnail_filenames_are_xml_escaped() {
+    assert_eq!(
+        escape_xml("a<b>&\"'.pdf"),
+        "a&lt;b&gt;&amp;&quot;&apos;.pdf"
+    );
 }

@@ -252,13 +252,17 @@ function plQueuePlayAt(index) {
     PL.queueIndex = index;
     const path = item.media_path || item.path || "";
     const name = item.title || item.name || plBaseName(path);
-    plPlayEntry({
+    const entry = {
         path: path,
         name: name,
         kind: item.kind || plKindFor(name) || "audio",
         size: item.size || 0,
-    }, owner);
-    if (item.media_path) plRecordPlayback(item);
+    };
+    if (item.id && item.media_path) {
+        entry.playlistItemId = item.id;
+        entry.playlistId = PL.playlist ? PL.playlist.id : null;
+    }
+    plPlayEntry(entry, owner);
 }
 
 function plPlayQueueIndex(index) {
@@ -286,20 +290,4 @@ function plQueueStep(delta, automatic) {
         return;
     }
     plQueuePlayAt(next);
-}
-
-function plRecordPlayback(item) {
-    if (!item || !item.media_path) return;
-    plJson("/api/player/playbacks", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-            item_id: item.id || null,
-            media_path: item.media_path,
-            event_type: "play",
-            position_seconds: 0,
-        }),
-    }).catch(() => {
-        /* analytics must never block playback */
-    });
 }
