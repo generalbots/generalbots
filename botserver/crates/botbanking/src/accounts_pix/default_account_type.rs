@@ -1,4 +1,5 @@
 use super::*;
+use crate::reconcile_evidence::validate_reporting_timezone;
 
 pub(super) fn default_account_type() -> String { "checking".to_string() }
 pub(super) fn default_currency() -> String { "BRL".to_string() }
@@ -53,6 +54,14 @@ pub async fn create_account(
     if req.bank.trim().is_empty() {
         return Err((StatusCode::BAD_REQUEST, "bank name is required".to_string()));
     }
+    let requested_timezone = req.timezone.trim();
+    validate_reporting_timezone(requested_timezone)
+        .map_err(|reason| (StatusCode::BAD_REQUEST, reason))?;
+    let timezone = if requested_timezone.is_empty() {
+        default_timezone()
+    } else {
+        requested_timezone.to_string()
+    };
     crate::storage::ensure_schema_sync()?;
     let balance_text = req.balance.trim();
     let balance = if balance_text.is_empty() {
@@ -89,14 +98,14 @@ pub async fn create_account(
     .bind::<diesel::sql_types::Numeric, _>(balance)
     .bind::<diesel::sql_types::Text, _>(&req.currency)
     .bind::<diesel::sql_types::Nullable<diesel::sql_types::Text>, _>(provider.as_deref())
-    .bind::<diesel::sql_types::Text, _>(&req.timezone)
+    .bind::<diesel::sql_types::Text, _>(&timezone)
     .execute(&mut conn)
     .map_err(db::map_diesel_err)?;
     ok(BankAccount {
         id, bank: req.bank, agency: req.agency, account_number: req.account_number,
         account_type: req.account_type, balance: decimal_to_string(balance),
         currency: req.currency, last_sync: None, status: "active".to_string(),
-        provider_id: provider, timezone: req.timezone,
+        provider_id: provider, timezone,
         last_attempt: None, last_verified_success: None,
         sync_outcome: "never_synced".to_string(), sync_error: None,
         last_imported_rows: 0,

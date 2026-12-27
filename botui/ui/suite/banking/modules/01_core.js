@@ -20,10 +20,31 @@ Object.assign(app, {
         pix: [], statements: [], settings: null,
         transactionQuery: '', transactionAccount: '', transactionRange: '',
         statementAccount: '', statementPeriod: '', statementFormat: 'txt',
-        selectedBank: null, selectedPlat: null, transferDirection: 'out'
+        selectedBank: null, selectedPlat: null, transferDirection: 'out',
+        cashflow: [], cashflowSummary: null, reconcileResult: null
+    },
+
+    syncDocumentLocale() {
+        let locale = '';
+        try {
+            if (window.i18n && typeof window.i18n.getCurrentLocale === 'function') {
+                locale = window.i18n.getCurrentLocale() || '';
+            }
+        } catch (e) { /* shared locale unavailable */ }
+        if (!locale) {
+            try { locale = localStorage.getItem('gb-locale') || ''; } catch (e) { /* storage unavailable */ }
+        }
+        if (!locale) locale = (window.navigator && window.navigator.language) || 'en';
+        const root = document.documentElement;
+        if (root) {
+            root.setAttribute('lang', locale);
+            root.setAttribute('dir', /^(ar|he|fa|ur)$/i.test(locale.split('-')[0]) ? 'rtl' : 'ltr');
+        }
     },
 
     init() {
+        this.syncDocumentLocale();
+        window.addEventListener('localeChanged', () => this.syncDocumentLocale());
         const tabs = document.querySelectorAll('.banking-tab');
         tabs.forEach((tab, index) => {
             const panel = document.getElementById(tab.getAttribute('aria-controls'));
@@ -88,6 +109,7 @@ Object.assign(app, {
         this.syncTransactionRangeInputs();
         this.renderAccountFilter();
         if (typeof this.bindStatementDialog === 'function') this.bindStatementDialog();
+        if (typeof this.bindCsvImport === 'function') this.bindCsvImport();
         if (accountFilter) this.loadAccounts().then(() => this.renderAccountFilter()).catch(() => {});
         this.refresh();
         const params = window.__gbAppParams__ || {};
@@ -196,7 +218,27 @@ Object.assign(app, {
     },
 
     syncT(key, fallback, params) {
-        return typeof window.gbT === 'function' ? window.gbT(key, fallback, params) : fallback;
+        if (typeof window.gbT === 'function') return window.gbT(key, fallback, params);
+        const text = fallback === undefined || fallback === null ? key : String(fallback);
+        if (!params || typeof params !== 'object') return text;
+        return Object.keys(params).reduce((out, name) => {
+            const escaped = String(name).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+            return out.replace(new RegExp('\\{\\s*\\$?\\s*' + escaped + '\\s*\\}', 'g'), () => String(params[name]));
+        }, text);
+    },
+
+    errorText(error, fallbackKey, fallback, params) {
+        const status = error && error.status;
+        if (status === 401 || status === 403) {
+            return this.syncT('banking-mvp-permission-denied', 'Your role cannot access this banking data.');
+        }
+        const reason = error && error.reason ? String(error.reason) : '';
+        if (reason === 'invalid_reporting_timezone') {
+            return this.syncT('banking-mvp-invalid-timezone', 'The account reporting timezone is invalid. Choose a valid IANA timezone.');
+        }
+        if (fallbackKey) return this.syncT(fallbackKey, fallback || 'Request failed.', params || {});
+        if (status) return this.syncT('banking-mvp-request-failed', 'Request failed (HTTP {status}).', { status: String(status) });
+        return reason || this.syncT('banking-mvp-request-failed', 'Request failed (HTTP {status}).', { status: '?' });
     },
 
     syncOutcomeKey(outcome) {
@@ -276,6 +318,7 @@ Object.assign(app, {
         this.loadReconcile();
         this.loadReports();
         this.loadStats();
+        if (typeof this.loadCashflowImports === 'function') this.loadCashflowImports();
         const active = document.querySelector('.banking-tab.active');
         if (active) this.onTabShown(active.dataset.view);
     }

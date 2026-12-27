@@ -15,6 +15,7 @@ pub async fn download_statement(
     headers: HeaderMap,
     Path(id): Path<Uuid>,
 ) -> Result<(HeaderMap, String), (StatusCode, String)> {
+    crate::storage::ensure_schema_sync()?;
     let branch = resolve_branch(&headers)?;
     let pool = db::pool()?;
     let mut conn = pool.get().map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, format!("Pool error: {e}")))?;
@@ -57,6 +58,7 @@ pub async fn download_statement(
     Ok((headers, body))
 }
 pub async fn list_statements(headers: HeaderMap) -> Result<Json<Vec<Statement>>, (StatusCode, String)> {
+    crate::storage::ensure_schema_sync()?;
     db::pool()?.get().map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, format!("Pool error: {e}"))).and_then(|mut conn| {
         #[derive(diesel::QueryableByName)]
         struct Row {
@@ -87,6 +89,7 @@ pub async fn create_statement(
     headers: HeaderMap,
     Json(req): Json<NewStatement>,
 ) -> Result<Json<Statement>, (StatusCode, String)> {
+    crate::storage::ensure_schema_sync()?;
     let period = req.period.trim().to_string();
     if period.is_empty() {
         return Err((StatusCode::BAD_REQUEST, "period is required".to_string()));

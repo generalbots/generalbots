@@ -10,6 +10,7 @@ pub(super) fn default_settings() -> BankingSettings {
     }
 }
 pub async fn get_settings(headers: HeaderMap) -> Result<Json<BankingSettings>, (StatusCode, String)> {
+    crate::storage::ensure_schema_sync()?;
     let branch = resolve_branch(&headers)?;
     let pool = db::pool()?;
     let mut conn = pool.get().map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, format!("Pool error: {e}")))?;

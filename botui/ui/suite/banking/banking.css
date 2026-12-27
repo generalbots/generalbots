@@ -304,3 +304,17 @@
   }
   .banking-modal-dialog .banking-modal-footer { position: static; }
 }
+
+/* #4726 — cash-flow CSV import and reconciliation report actions */
+.banking-import-toolbar{display:flex;gap:10px;flex-wrap:wrap;align-items:center;padding:16px 24px;border-bottom:1px solid var(--id-line)}
+.banking-import-toolbar .banking-form-status{flex:1 1 220px;min-width:0;margin:0}
+.banking-import-label{display:inline-flex;align-items:center;justify-content:center;min-height:36px;cursor:pointer}
+.banking-file-input{max-width:100%;min-width:0;font-size:var(--id-text-xs);color:var(--id-text)}
+.banking-file-input:focus-visible{outline:none;box-shadow:var(--id-focus)}
+.banking-cashflow-panel{display:flex;flex-direction:column;gap:12px;margin:0 24px 24px;padding:16px;border:1px solid var(--id-line);border-radius:var(--id-radius-control);background:var(--id-surface-solid);box-shadow:var(--id-shadow-card)}
+.banking-cashflow-head{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px}
+.banking-cashflow-head h3{margin:0;font-size:var(--id-text-sm);font-weight:600;color:var(--id-ink)}
+.banking-cashflow-summary{font-size:var(--id-text-xs);color:var(--id-muted)}
+.banking-cashflow-panel .banking-table-scroll{padding:0}
+.report-card-actions{display:flex;justify-content:flex-end;margin-top:12px}
+.report-card-actions a{text-decoration:none;display:inline-flex;align-items:center;justify-content:center;min-height:36px}

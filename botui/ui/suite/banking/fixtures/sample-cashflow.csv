@@ -1,0 +1,7 @@
+data,historico,valor,tipo
+2026-12-02,"Sample customer receipt",1500.00,receita
+2026-12-05,"Sample consulting income",850.00,receita
+2026-12-08,"Sample cloud subscription",-320.00,despesa
+2026-12-12,"Sample office rent",-900.00,despesa
+2026-12-15,"Sample telecom",-120.00,despesa
+2026-12-20,"Sample marketing",-250.00,despesa

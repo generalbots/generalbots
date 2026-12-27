@@ -1,6 +1,6 @@
 <link rel="stylesheet" href="/suite/css/palette-tokens.css" />
 <link rel="stylesheet" href="/suite/css/entity-chat.css" />
-<link rel="stylesheet" href="/suite/banking/banking.css?v=7">
+<link rel="stylesheet" href="/suite/banking/banking.css?v=8">
 <div class="gb-state gb-state-loading"><span class="gb-state-msg" data-i18n="xrm-loading">Loading…</span></div>
 <div class="gb-state gb-state-error"><span class="gb-state-msg" data-i18n="app-service-unavailable">Service unavailable</span></div>
 <div class="banking-container gb-app" data-gb-app="banking">
@@ -45,44 +45,63 @@
 
     <section class="banking-stats">
         <article class="banking-stat-card">
-            <span class="banking-stat-label">Total in</span>
+            <span class="banking-stat-label" data-i18n="banking-mvp-stat-total-in">Total in</span>
             <span class="banking-stat-value green" id="stat-total-in">R$ --</span>
         </article>
         <article class="banking-stat-card">
-            <span class="banking-stat-label">Total out</span>
+            <span class="banking-stat-label" data-i18n="banking-mvp-stat-total-out">Total out</span>
             <span class="banking-stat-value red" id="stat-total-out">R$ --</span>
         </article>
         <article class="banking-stat-card">
-            <span class="banking-stat-label">Net</span>
+            <span class="banking-stat-label" data-i18n="banking-mvp-stat-net">Net</span>
             <span class="banking-stat-value blue" id="stat-net">R$ --</span>
         </article>
         <article class="banking-stat-card">
-            <span class="banking-stat-label">Pending reconcile</span>
+            <span class="banking-stat-label" data-i18n="banking-mvp-stat-pending-reconcile">Pending reconcile</span>
             <span class="banking-stat-value orange" id="stat-pending">--</span>
         </article>
         <article class="banking-stat-card">
-            <span class="banking-stat-label">Match rate</span>
+            <span class="banking-stat-label" data-i18n="banking-mvp-stat-match-rate">Match rate</span>
             <span class="banking-stat-value purple" id="stat-match-rate">--%</span>
         </article>
     </section>
 
     <div id="transactions-view" class="banking-view active">
+        <div class="banking-import-toolbar">
+            <label class="btn-secondary banking-import-label" for="bankingCsvFile" data-i18n="banking-mvp-import-csv">Import cash-flow CSV</label>
+            <input type="file" id="bankingCsvFile" class="banking-file-input" accept=".csv,text/csv" aria-label="Import cash-flow CSV" data-i18n-aria-label="banking-mvp-import-csv">
+            <p id="banking-import-status" class="banking-form-status" role="status" aria-live="polite"></p>
+        </div>
         <div class="banking-summary" id="tx-summary"></div>
         <div class="banking-table-wrap">
             <table class="banking-table" data-gb-table data-i18n-aria-label="banking-tab-transactions">
                 <thead>
                     <tr>
-                        <th><input type="checkbox" id="txSelectAll"></th>
-                        <th>Date</th><th>Description</th><th data-unit="BRL">Amount</th><th>Platform</th><th>Status</th><th>Reconciled</th><th>Actions</th>
+                        <th><input type="checkbox" id="txSelectAll" aria-label="Select all transactions" data-i18n-aria-label="banking-mvp-select-all"></th>
+                        <th data-i18n="banking-mvp-col-date">Date</th><th data-i18n="banking-mvp-col-description">Description</th><th data-unit="BRL" data-i18n="banking-mvp-col-amount">Amount</th><th data-i18n="banking-mvp-col-platform">Platform</th><th data-i18n="banking-mvp-col-status">Status</th><th data-i18n="banking-mvp-col-reconciled">Reconciled</th><th data-i18n="banking-mvp-col-actions">Actions</th>
                     </tr>
                 </thead>
                 <tbody id="tx-body">
-                    <tr><td colspan="8" class="loading-row"><div class="spinner"></div> Loading transactions...</td></tr>
+                    <tr><td colspan="8" class="loading-row"><div class="spinner"></div> <span data-i18n="banking-mvp-loading-transactions">Loading transactions...</span></td></tr>
                 </tbody>
             </table>
         </div>
         <div id="tx-detail" class="banking-transaction-detail-host" hidden></div>
         <div class="banking-pagination" id="tx-pagination"></div>
+        <section class="banking-cashflow-panel" id="cashflow-import-panel" aria-labelledby="cashflow-import-heading">
+            <div class="banking-cashflow-head">
+                <h3 id="cashflow-import-heading" data-i18n="banking-mvp-cashflow-title">Imported cash flow</h3>
+                <span id="cashflow-summary" class="banking-cashflow-summary"></span>
+            </div>
+            <div class="banking-table-scroll" role="region" tabindex="0" aria-labelledby="cashflow-import-heading">
+                <table class="banking-table" data-gb-table aria-labelledby="cashflow-import-heading">
+                    <thead><tr><th data-i18n="banking-mvp-cashflow-col-date">Date</th><th data-i18n="banking-mvp-cashflow-col-description">Description</th><th data-unit="BRL" data-i18n="banking-mvp-cashflow-col-amount">Amount</th><th data-i18n="banking-mvp-cashflow-col-category">Category</th><th data-i18n="banking-mvp-cashflow-col-reconciled">Reconciled</th></tr></thead>
+                    <tbody id="cashflow-body">
+                        <tr><td colspan="5" class="loading-row"><span data-i18n="banking-mvp-cashflow-empty">No cash-flow rows imported yet.</span></td></tr>
+                    </tbody>
+                </table>
+            </div>
+        </section>
     </div>
 
     <div id="accounts-view" class="banking-view">
@@ -115,13 +134,14 @@
             <span style="flex:1"></span>
             <span style="font-size: var(--id-text-xs);color:var(--text-secondary,var(--id-muted))"><span data-i18n="banking-last-run">Last run</span>: <strong id="reconcile-last-run">--</strong></span>
         </div>
+        <p id="reconcile-status" class="banking-form-status" role="status" aria-live="polite" style="padding:0 24px"></p>
         <div class="reconcile-container">
             <div class="reconcile-panel">
-                <div class="reconcile-panel-header"><h3>Bank Statements</h3><span class="badge unmatched" id="bank-unmatched-count">0 unmatched</span></div>
+                <div class="reconcile-panel-header"><h3 data-i18n="banking-mvp-reconcile-bank-list">Bank Statements</h3><span class="badge unmatched" id="bank-unmatched-count"></span></div>
                 <div class="reconcile-list" id="bank-list"><div class="loading-row"><div class="spinner"></div></div></div>
             </div>
             <div class="reconcile-panel">
-                <div class="reconcile-panel-header"><h3>Platform Orders</h3><span class="badge pending" id="plat-unmatched-count">0 unmatched</span></div>
+                <div class="reconcile-panel-header"><h3 data-i18n="banking-mvp-reconcile-platform-list">Platform Orders</h3><span class="badge pending" id="plat-unmatched-count"></span></div>
                 <div class="reconcile-list" id="plat-list"><div class="loading-row"><div class="spinner"></div></div></div>
             </div>
         </div>
@@ -140,14 +160,14 @@
 
     <div id="pix-view" class="banking-view">
         <div class="pix-toolbar" style="padding:16px 24px;display:flex;gap:8px;flex-wrap:wrap;align-items:center">
-            <button class="btn-primary" onclick="BankingApp.showPixTransfer()">+ New PIX</button>
-            <button class="btn-secondary" onclick="BankingApp.showPixReceive()">Receive via QR</button>
-            <button class="btn-secondary" onclick="BankingApp.exportPixHistory()">Export history</button>
+            <button class="btn-primary" onclick="BankingApp.showPixTransfer()" data-i18n="banking-mvp-pix-new">+ New PIX</button>
+            <button class="btn-secondary" onclick="BankingApp.showPixReceive()" data-i18n="banking-mvp-pix-receive">Receive via QR</button>
+            <button class="btn-secondary" onclick="BankingApp.exportPixHistory()" data-i18n="banking-mvp-pix-export">Export history</button>
         </div>
         <div class="banking-table-wrap" style="padding:24px">
-            <h3 id="banking-pix-heading" style="margin:0 0 12px 0;font-size: var(--id-text-sm);font-weight:600">PIX transactions</h3>
+            <h3 id="banking-pix-heading" style="margin:0 0 12px 0;font-size: var(--id-text-sm);font-weight:600" data-i18n="banking-mvp-pix-title">PIX transactions</h3>
             <table class="banking-table" data-gb-table aria-labelledby="banking-pix-heading">
-                <thead><tr><th>Date</th><th>Direction</th><th>Counterparty</th><th>Key type</th><th data-unit="BRL">Amount</th><th>Status</th><th>End-to-end ID</th></tr></thead>
+                <thead><tr><th data-i18n="banking-mvp-pix-col-date">Date</th><th data-i18n="banking-mvp-pix-col-direction">Direction</th><th data-i18n="banking-mvp-pix-col-counterparty">Counterparty</th><th data-i18n="banking-mvp-pix-col-key-type">Key type</th><th data-unit="BRL" data-i18n="banking-mvp-pix-col-amount">Amount</th><th data-i18n="banking-mvp-pix-col-status">Status</th><th data-i18n="banking-mvp-pix-col-e2e">End-to-end ID</th></tr></thead>
                 <tbody id="pix-body"></tbody>
             </table>
         </div>
@@ -171,37 +191,37 @@
 
     <div id="reports-view" class="banking-view">
         <div class="reports-toolbar" style="padding:16px 24px;display:flex;gap:8px;flex-wrap:wrap">
-            <button class="btn-primary" onclick="BankingApp.generateReport('cashflow')">Cash flow</button>
-            <button class="btn-secondary" onclick="BankingApp.generateReport('pnl')">P&amp;L summary</button>
-            <button class="btn-secondary" onclick="BankingApp.generateReport('tax')">Tax obligations</button>
+            <button class="btn-primary" onclick="BankingApp.generateReport('cashflow')" data-i18n="banking-mvp-report-cashflow">Cash flow</button>
+            <button class="btn-secondary" onclick="BankingApp.generateReport('pnl')" data-i18n="banking-mvp-report-pnl">P&amp;L summary</button>
+            <button class="btn-secondary" onclick="BankingApp.generateReport('tax')" data-i18n="banking-mvp-report-tax">Tax obligations</button>
         </div>
         <div class="reports-grid" id="reports-grid">
-            <div class="loading-row"><div class="spinner"></div> Loading reports...</div>
+            <div class="loading-row"><div class="spinner"></div> <span data-i18n="banking-mvp-loading-reports">Loading reports...</span></div>
         </div>
     </div>
 
     <div id="settings-view" class="banking-view">
         <div class="banking-table-wrap" style="padding:24px;max-width:720px">
-            <h3 style="margin:0 0 12px 0;font-size: var(--id-text-sm);font-weight:600">Reconciliation rules</h3>
+            <h3 style="margin:0 0 12px 0;font-size: var(--id-text-sm);font-weight:600" data-i18n="banking-mvp-settings-title">Reconciliation rules</h3>
             <form id="bankingSettingsForm" onsubmit="BankingApp.saveSettings(event)">
-                <label class="banking-form-row">Auto-match tolerance (cents)
+                <label class="banking-form-row"><span data-i18n="banking-mvp-settings-tolerance">Auto-match tolerance (cents)</span>
                     <input type="number" id="setting-tolerance" min="0" max="100" value="1">
                 </label>
-                <label class="banking-form-row">Date window (days)
+                <label class="banking-form-row"><span data-i18n="banking-mvp-settings-window">Date window (days)</span>
                     <input type="number" id="setting-window" min="0" max="30" value="3">
                 </label>
-                <label class="banking-form-row">Auto-approve under (R$)
+                <label class="banking-form-row"><span data-i18n="banking-mvp-settings-auto-approve">Auto-approve under (R$)</span>
                     <input type="number" id="setting-auto-approve" min="0" value="500">
                 </label>
-                <label class="banking-form-row">Notify on unmatched
+                <label class="banking-form-row"><span data-i18n="banking-mvp-settings-notify">Notify on unmatched</span>
                     <input type="checkbox" id="setting-notify" checked>
                 </label>
-                <label class="banking-form-row">Webhook for sync events
+                <label class="banking-form-row"><span data-i18n="banking-mvp-settings-webhook">Webhook for sync events</span>
                     <input type="url" id="setting-webhook" data-i18n-placeholder="banking-webhook-placeholder">
                 </label>
                 <div style="display:flex;gap:8px;margin-top:16px">
-                    <button class="btn-primary" type="submit">Save settings</button>
-                    <button class="btn-secondary" type="button" onclick="BankingApp.resetSettings()">Reset</button>
+                    <button class="btn-primary" type="submit" data-i18n="banking-mvp-settings-save">Save settings</button>
+                    <button class="btn-secondary" type="button" onclick="BankingApp.resetSettings()" data-i18n="banking-mvp-settings-reset">Reset</button>
                 </div>
             </form>
         </div>
@@ -215,7 +235,7 @@
             <button type="button" aria-label="Close" data-i18n-aria-label="action-close" onclick="BankingApp.closeTransferModal()">&times;</button>
         </header>
         <div class="banking-modal-body">
-            <label>Recipient key type
+            <label><span data-i18n="banking-mvp-transfer-key-type">Recipient key type</span>
                 <select id="transferKeyType">
                     <option value="cpf">CPF</option>
                     <option value="cnpj">CNPJ</option>
@@ -227,7 +247,7 @@
             <label><span data-i18n="banking-transfer-recipient-key">Recipient key
                 </span><input type="text" id="transferKey" data-i18n-placeholder="banking-recipient-key-placeholder">
             </label>
-            <label>Amount (R$)
+            <label><span data-i18n="banking-mvp-transfer-amount">Amount (R$)</span>
                 <input type="number" id="transferAmount" step="0.01" min="0.01">
             </label>
             <label><span data-i18n="label-description">Description
@@ -312,9 +332,10 @@
 
 <script src="/suite/js/data-table.js?v=1"></script>
 <script src="/suite/js/entity-chat.js"></script>
-<script src="/suite/banking/modules/01_core.js?v=5"></script>
-<script src="/suite/banking/modules/02_transactions_accounts.js?v=4"></script>
-<script src="/suite/banking/modules/03_platforms_reconcile.js?v=4"></script>
-<script src="/suite/banking/modules/04_pix_statements.js?v=4"></script>
-<script src="/suite/banking/modules/05_reports_settings_boot.js?v=5"></script>
+<script src="/suite/banking/modules/01_core.js?v=6"></script>
+<script src="/suite/banking/modules/02_transactions_accounts.js?v=5"></script>
+<script src="/suite/banking/modules/03_platforms_reconcile.js?v=5"></script>
+<script src="/suite/banking/modules/04_pix_statements.js?v=5"></script>
+<script src="/suite/banking/modules/05_reports_settings_boot.js?v=6"></script>
 <script src="/suite/banking/modules/06_reconcile_compare.js?v=3"></script>
+<script src="/suite/banking/modules/07_cashflow_import.js?v=1"></script>
