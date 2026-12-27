@@ -192,6 +192,39 @@ before calling Discord. Receipts record the Discord message id and channel
 permalink. Permission, rate-limit, channel-type and file-size failures are
 reported per receipt without falling back to another channel.
 
+#### Unsupported publishing destinations
+
+A publishing destination is exposed only when the capability matrix registers a
+provider adapter. The controls in Integrations and Campaigns render the rows
+returned by `/api/apps/integrations/publishing/capabilities`; there is no
+disabled placeholder for a provider without an adapter. **Kwai (Brazil) is
+explicitly unsupported as of 2026-12-27** and has no connector seed, provider
+action, capability row or destination picker entry.
+
+#### Kwai (Brazil) — unsupported (verified 2026-12-27)
+
+Official Kwai documentation exposes advertising and domestic Kuaishou
+developer surfaces, not a self-serve Kwai Brazil organic publishing API:
+
+| Official source (accessed 2026-12-27) | Documented access, media and requirements |
+|---|---|
+| [Kwai for Business Marketing API](https://developers.kwai.com/documentation) | Ads-only platform API for reporting, ad creation, asset management and business management. Roles are direct advertiser, agency, channel advertiser, MMP and third-party service provider. Direct advertisers/agencies authorize in the Business Center; channel advertisers, MMPs and third-party providers require offline email application, and ad creation/asset management also require offline configuration. Ad creation is limited to performance conversion ads for App/Web promotion, feed and reward placements (TC/LC/CC bidding); asset management can upload/query video assets, while audience/avatar/playable/interactive assets are query-only. No organic post publishing endpoint, post media limits or OAuth scope is documented. |
+| [Kwai for Business Brazil](https://www.kwai.com/business) · [KCX](https://www.kwai.com/business/kcx) · [Content solutions](https://www.kwai.com/business/content-solutions) | Brazil advertising platform (60M+ unique users in Brazil). KCX is a managed brand-content program with media investment options (R$120K/R$150K), partner agencies and creator/UGC/asset video delivered as ads on Kwai only. Content solutions (KCM creator marketplace, Paid Task, Kwai Affiliate) are managed campaigns, including guaranteed creator-profile posts (KCM: 10–15 business days, up to 2 revisions/video) — not a developer publishing API. |
+| [Kwai for Business Terms of Service](https://www.kwai.com/business/legal/terms-of-service) · [Advertising Policies](https://www.kwai.com/business/legal/ad-policies) | The ad platform is for licensed companies (or individuals above the legal minimum age) with an IO/agreement and company, payment and tax details; ads and branded content are reviewed before display. Commercial ad access does not grant organic profile publishing access. |
+| [Kuaishou Open Platform — Android SDK](https://open.kuaishou.com/platformDocs/develop/mobile-app/android) (updated 2026-08-06) · [Server SDK](https://open.kuaishou.com/platformDocs/develop/serverSDK) (updated 2024-11-22) · [Publishing API](https://open.kuaishou.com/platform/openApi?menu=20) | This is the separate domestic Kuaishou platform (Kuaishou app / Kuaishou Lite), not Kwai Brazil. Server publishing uses OAuth 2.0 with scope `user_video_publish` and the `start_upload`/upload/`publish` flow (cover required, cover <10 MB, caption, MP4 video; uploads >10 MB chunked; documented limits include 1,000 publishes/day/user and 100,000/day/app). The mobile SDK launches the Kuaishou publish UI for JPG images and MP4 video. Single-video publishing and `user_video_publish` require an explicit permission application via the developer community; publishing extra fields such as hashtags is not available through the open SDK. |
+| [Open Platform developer onboarding](https://open.kuaishou.com/platformDocs/newGuide/entry.html) (updated 2026-03-06) · [Developer agreement](https://open.kuaishou.com/platform/protocol) | Registration requires email activation and enterprise, legal-representative and administrator qualification review before an app can be created. The agreement requires the developer to own the app and forbids applying for services on behalf of a third-party app. This domestic qualification/application path is external to this installation and does not establish Kwai Brazil access. |
+
+Because no official self-serve Kwai Brazil publishing API could be verified or
+obtained here, Kwai is not offered as a connector or publishing destination.
+Do not add a connector seed, provider action, capability row or picker control
+until official Brazil publishing access is granted and an adapter is
+implemented. Residual prerequisites remain external: Kwai for Business ad API
+access requires a Business Center developer app with direct-advertiser/agency
+authorization or offline approval for channel/advertiser, MMP or third-party
+roles; domestic Kuaishou video publishing requires enterprise qualification
+review plus explicit permission approval; brand/creator publishing access is
+managed through Kwai for Business/KCX partnerships rather than self-service.
+
 #### Publishing API
 
 | Endpoint | Method | Purpose |
