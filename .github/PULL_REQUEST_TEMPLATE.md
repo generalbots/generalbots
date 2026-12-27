@@ -29,4 +29,4 @@ Commands/output:
 - [ ] New/changed user-facing strings localized in all 10 locale catalogs
 - [ ] Tests and fixtures are deterministic, tenant/branch-scoped and offline-safe (no secrets/PII/paid calls)
 - [ ] Documentation updated in the separate [BotBook](https://github.com/generalbots/botbook) repository where behavior changed
-- [ ] Explicit paths only — no `git add -A`, no force-push, no direct push to `main`; PR opened from a fork
+- [ ] Explicit paths only — no `git add -A`, no force-push, no direct push to `main`; PR opened from a topic branch in `generalbots/generalbots` (direct repo access)
