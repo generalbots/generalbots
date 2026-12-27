@@ -1134,6 +1134,7 @@ dependencies = [
  "botcoresecrets",
  "botlib",
  "botlog",
+ "botproject",
  "botschema",
  "botsecurity-auth",
  "botsecurity-core",

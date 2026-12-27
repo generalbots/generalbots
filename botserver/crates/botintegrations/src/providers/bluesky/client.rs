@@ -105,6 +105,7 @@ pub struct CreatedRecord {
 }
 
 
+#[derive(Clone)]
 pub struct BlueskyClient {
     pub(super) transport: Arc<dyn AtpTransport>,
     pub(super) pds_origin: String,
