@@ -54,9 +54,8 @@ pub fn unescape_field(value: &str) -> Result<String, String> {
         }
         let high = chars.next().ok_or_else(|| "truncated escape".to_string())?;
         let low = chars.next().ok_or_else(|| "truncated escape".to_string())?;
-        let pair = [high, low];
-        let text = std::str::from_utf8(&pair).map_err(|_| "invalid escape".to_string())?;
-        let byte = u8::from_str_radix(text, 16).map_err(|_| "invalid escape".to_string())?;
+        let text: String = [high, low].iter().collect();
+        let byte = u8::from_str_radix(&text, 16).map_err(|_| "invalid escape".to_string())?;
         bytes.push(byte);
     }
     String::from_utf8(bytes).map_err(|_| "invalid escaped text".to_string())
