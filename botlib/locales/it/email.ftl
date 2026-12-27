@@ -759,6 +759,6 @@ mail-followup-prefill-task = Titolo e scadenza (se indicati) con il riferimento 
 mail-followup-prefill-calendar = Titolo e orario di inizio/fine con il riferimento della conversazione; nulla viene salvato fino a Salva.
 mail-followup-prefill-meet = Titolo e descrizione con il riferimento della conversazione; nulla viene creato fino a Crea e partecipa.
 mail-followup-prefill-drive = Copia Drive con il riferimento della conversazione e gli allegati selezionati; nulla viene salvato fino a Conferma copia.
-mail-download-attachment = Scarica { $name }
+mail-download-attachment = Scarica allegato
 mail-sent-success = Email inviata
 mail-sent-local-demo = Salvato in Inviate nella casella demo locale. Nessun messaggio esterno è stato inviato.

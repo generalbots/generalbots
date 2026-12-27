@@ -205,19 +205,19 @@
                 </div>
                 <div class="view-toggle">
                     <button class="view-btn active" data-view="gantt" onclick="switchView('gantt')">
-                        <span>&#x1F4CA;</span> Gantt
+                        <span>&#x1F4CA;</span> <span data-i18n="project-view-gantt">Gantt</span>
                     </button>
                     <button class="view-btn" data-view="timeline" onclick="switchView('timeline')">
-                        <span>&#x1F4C5;</span> Timeline
+                        <span>&#x1F4C5;</span> <span data-i18n="project-view-timeline">Timeline</span>
                     </button>
                     <button class="view-btn" data-view="list" onclick="switchView('list')">
-                        <span>&#x1F4CB;</span> List
+                        <span>&#x1F4CB;</span> <span data-i18n="project-view-list">List</span>
                     </button>
                     <button class="view-btn" data-view="board" onclick="switchView('board')">
-                        <span>&#x1F4CC;</span> Board
+                        <span>&#x1F4CC;</span> <span data-i18n="project-view-board">Board</span>
                     </button>
                     <button class="view-btn" data-view="resource" onclick="switchView('resource')">
-                        <span data-icon="users" aria-hidden="true"></span> Resources
+                        <span data-icon="users" aria-hidden="true"></span> <span data-i18n="project-view-resources">Resources</span>
                     </button>
                     <button class="view-btn" data-view="variance" onclick="switchView('variance')">
                         <span data-i18n="project-view-variance">Variance</span>
@@ -254,6 +254,7 @@
                     id="project-import-btn"
                     onclick="triggerImportPicker()"
                     title="Open an MS Project XML (.xml), CSV, or JSON file."
+                    data-i18n-title="project-action-open-help"
                  >
                     <span data-icon="folderOpen" aria-hidden="true"></span> <span data-i18n="project-action-open">Open</span>
                 </button>
@@ -271,6 +272,7 @@
                     id="project-export-btn"
                     onclick="exportProject('xml')"
                     title="Export as MS Project XML"
+                    data-i18n-title="project-export-xml-action"
                     disabled
                  >
                     <span data-icon="download" aria-hidden="true"></span> <span data-i18n="project-action-export">Export</span>
@@ -281,7 +283,7 @@
                     onclick="showNewTaskForm()"
                     disabled
                 >
-                    <span>+</span> Add Task
+                    <span>+</span> <span data-i18n="project-task-add">Add Task</span>
                 </button>
             </div>
         </header>
@@ -527,7 +529,7 @@
                     hx-target="#project-modal"
                     hx-swap="innerHTML"
                 >
-                    <span>+</span> Create Project
+                    <span>+</span> <span data-i18n="project-form-create">Create Project</span>
                 </button>
                 <button
                     class="btn-primary"
@@ -599,6 +601,7 @@
 <script src="/suite/project/project-gantt.js?v=6"></script>
 <script src="/suite/project/project-analysis.js?v=1"></script>
 <script src="/suite/project/project-state_a.js?v=6"></script>
+<script src="/suite/project/project-resources.js?v=1"></script>
 <script src="/suite/project/project-task-sheet.js?v=1"></script>
 <script src="/suite/project/project-task-sheet-edit.js?v=1"></script>
 <script src="/suite/project/project-tracking-ui.js?v=2"></script>

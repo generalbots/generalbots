@@ -759,6 +759,6 @@ mail-followup-prefill-task = タイトルと期限（指定時）に会話参照
 mail-followup-prefill-calendar = 予定タイトルと開始/終了時刻に会話参照付き。保存まで保存されません。
 mail-followup-prefill-meet = 会議タイトルと説明に会話参照付き。作成して参加するまで作成されません。
 mail-followup-prefill-drive = 会話参照と選択した添付ファイルを Drive にコピー。コピー確認まで保存されません。
-mail-download-attachment = { $name } をダウンロード
+mail-download-attachment = 添付ファイルをダウンロード
 mail-sent-success = メールを送信しました
 mail-sent-local-demo = ローカルのデモメールボックスの送信済みに保存しました。外部には送信されていません。

@@ -632,12 +632,20 @@ function renderListView(tasks) {
         return;
     }
 
-    let html = '<table class="task-list-table"><thead><tr><th>Name</th><th>Status</th><th>Assignee</th><th>Progress</th></tr></thead><tbody>';
+    let html = '<table class="task-list-table"><thead><tr><th>' +
+        projectT('project-resource-name', 'Name') + '</th><th>' +
+        projectT('project-task-status', 'Status') + '</th><th>' +
+        projectT('project-col-assignee', 'Assignee') + '</th><th>' +
+        projectT('project-col-progress', 'Progress') + '</th><th></th></tr></thead><tbody>';
     for (const task of tasks) {
+        const statusKey = (task.status || 'not_started').toLowerCase().replace(' ', '-').replace('_', '-');
+        const statusLabel = statusKey === 'completed' ? projectT('learn-completed', 'Completed')
+            : statusKey === 'in-progress' ? projectT('status-in-progress', 'In Progress')
+                : projectT('project-status-not-started', 'Not Started');
         html += `
             <tr onclick="showTaskDetail('${task.id}')">
                 <td>${task.name || ''}</td>
-                <td><span class="status-badge status-${(task.status || 'not-started').toLowerCase().replace(' ', '-')}">${task.status || 'Not Started'}</span></td>
+                <td><span class="status-badge status-${statusKey}">${statusLabel}</span></td>
                 <td>${assigneeNames(task)}</td>
                 <td>${task.percent_complete || task.percentComplete || 0}%</td>
                 <td><button class="row-comment-btn" onclick="event.stopPropagation(); openProjectTaskComments('${task.id}')" title="Comments" data-i18n-title="comments-title" aria-label="Comments" data-i18n-aria-label="comments-title">${(window.GBIcons ? window.GBIcons.html("message", 14) : "")}</button></td>
@@ -696,7 +704,9 @@ function renderTimelineView(tasks) {
     let html = '<div class="timeline-list">';
     for (const task of sorted) {
         const pct = task.percent_complete || task.percentComplete || 0;
-        const statusLabel = pct === 100 ? 'Completed' : pct > 0 ? 'In Progress' : 'Not Started';
+        const statusLabel = pct === 100 ? projectT('learn-completed', 'Completed')
+            : pct > 0 ? projectT('status-in-progress', 'In Progress')
+                : projectT('project-status-not-started', 'Not Started');
         html += `
             <div class="timeline-row" onclick="showTaskDetail('${task.id}')">
                 <span class="timeline-date">${task.start_date || task.startDate || ''}</span>
@@ -786,14 +796,15 @@ function showTaskDetail(taskId) {
     const otherTasks = currentTasks.filter((t) => t.id !== taskId);
     let depHtml = '';
     if (!deps.length) {
-        depHtml = '<p class="empty-message">No dependencies. Link a predecessor below.</p>';
+        depHtml = '<p class="empty-message">' + projectT('project-dependencies-empty', 'No dependencies. Link a predecessor below.') + '</p>';
     } else {
         depHtml = '<ul class="dep-list">';
         deps.forEach((d) => {
             const predName = taskNameCache[d.predecessor_id] || d.predecessor_id;
+            const lagText = d.lag_days ? projectT('project-dependency-lag', 'Lag {$days}', { days: d.lag_days + 'd' }) : '';
             depHtml += `<li class="dep-item"><span>${predName}</span>` +
                 `<span class="dep-type">${d.dependency_type || 'finish_to_start'}</span>` +
-                (d.lag_days ? `<span class="dep-lag">lag ${d.lag_days}d</span>` : '') +
+                (lagText ? `<span class="dep-lag">${lagText}</span>` : '') +
                 `<button class="row-comment-btn" onclick="removeDependency('${taskId}','${d.predecessor_id}')" title="Remove" data-i18n-title="action-remove" aria-label="Remove" data-i18n-aria-label="action-remove">${window.GBIcons ? window.GBIcons.html("close", 14) : ""}</button></li>`;
         });
         depHtml += '</ul>';
@@ -805,16 +816,16 @@ function showTaskDetail(taskId) {
         .replace(/&/g, '&amp;').replace(/"/g, '&quot;')
         .replace(/</g, '&lt;').replace(/>/g, '&gt;');
     panel.innerHTML = `
-        <h4 class="td-title">${task.name || 'Task'}
+        <h4 class="td-title">${task.name || projectT('project-task-fallback-name', 'Task')}
             <button type="button" class="btn-secondary td-inspect-btn" id="task-inspect-btn"
                 onclick="showTaskInspector('${taskId}')">${projectT('project-task-inspector', 'Task Inspector')}</button>
         </h4>
         <div class="td-grid">
-            <div><label>Start</label><span>${task.start_date || task.startDate || '-'}</span></div>
-            <div><label>End</label><span>${task.end_date || task.endDate || '-'}</span></div>
-            <div><label>Duration</label><span>${projectDurationText(task)}</span></div>
-            <div><label>Status</label><span>${task.status || '-'}</span></div>
-            <div><label>Assignee</label><span>${assigneeNames(task)}</span></div>
+            <div><label>${projectT('project-col-start', 'Start')}</label><span>${task.start_date || task.startDate || '-'}</span></div>
+            <div><label>${projectT('project-col-finish', 'End')}</label><span>${task.end_date || task.endDate || '-'}</span></div>
+            <div><label>${projectT('project-col-duration', 'Duration')}</label><span>${projectDurationText(task)}</span></div>
+            <div><label>${projectT('project-task-status', 'Status')}</label><span>${task.status || '-'}</span></div>
+            <div><label>${projectT('project-col-assignee', 'Assignee')}</label><span>${assigneeNames(task)}</span></div>
             <div><label>${projectT('project-task-deadline', 'Deadline')}</label><span>${(task.deadline || (task.meta && task.meta.deadline)) || '-'}</span></div>
         </div>
         ${typeof window.taskScheduleMarkup === 'function' ? window.taskScheduleMarkup(task) : ''}
@@ -828,7 +839,7 @@ function showTaskDetail(taskId) {
         </div>
         ${projectAnalysisSection(taskId)}
         <div class="form-group td-progress">
-            <label for="td-progress-input">Progress: <span id="td-progress-label">${pct}%</span></label>
+            <label for="td-progress-input">${projectT('project-col-progress', 'Progress')}: <span id="td-progress-label">${pct}%</span></label>
             <input type="range" id="td-progress-input" min="0" max="100" value="${pct}"
                 data-task-id="${taskId}" aria-describedby="td-progress-feedback"
                 oninput="document.getElementById('td-progress-label').textContent = this.value + '%'; document.getElementById('td-progress-val').textContent = this.value + '%'"
@@ -840,18 +851,18 @@ function showTaskDetail(taskId) {
             <button type="button" class="btn-secondary" id="td-record-actuals-btn" onclick="window.ProjectTrackingActuals && window.ProjectTrackingActuals.open('${taskId}')" data-i18n="project-record-actuals">${projectT('project-record-actuals', 'Record actuals')}</button>
         </div>
         <div class="td-section">
-            <h5>Dependencies</h5>
+            <h5>${projectT('project-dependencies', 'Dependencies')}</h5>
             ${depHtml}
             <div class="dep-add">
                 <select id="dep-predecessor" class="form-input">${predOptions}</select>
                 <select id="dep-type" class="form-input">
-                    <option value="finish_to_start">Finish → Start</option>
-                    <option value="start_to_start">Start → Start</option>
-                    <option value="finish_to_finish">Finish → Finish</option>
-                    <option value="start_to_finish">Start → Finish</option>
+                    <option value="finish_to_start">${projectT('project-dependency-fs', 'Finish → Start')}</option>
+                    <option value="start_to_start">${projectT('project-dependency-ss', 'Start → Start')}</option>
+                    <option value="finish_to_finish">${projectT('project-dependency-ff', 'Finish → Finish')}</option>
+                    <option value="start_to_finish">${projectT('project-dependency-sf', 'Start → Finish')}</option>
                 </select>
                 <input type="number" id="dep-lag" class="form-input" value="0" step="1" title="Lag days" data-i18n-title="project-dependency-lag-days" aria-label="Lag days" data-i18n-aria-label="project-dependency-lag-days" />
-                <button class="btn-primary" onclick="addDependency('${taskId}')" ${predOptions ? '' : 'disabled'}>Link</button>
+                <button class="btn-primary" onclick="addDependency('${taskId}')" ${predOptions ? '' : 'disabled'}>${projectT('project-dependency-link', 'Link')}</button>
             </div>
         </div>
     `;

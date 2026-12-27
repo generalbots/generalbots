@@ -759,6 +759,6 @@ mail-followup-prefill-task = Aufgabentitel und Fälligkeitsdatum (falls angegebe
 mail-followup-prefill-calendar = Termintitel und Start-/Endzeit mit Gesprächsreferenz; nichts wird gespeichert bis Speichern.
 mail-followup-prefill-meet = Besprechungstitel und Beschreibung mit Gesprächsreferenz; nichts wird erstellt bis Erstellen & Beitreten.
 mail-followup-prefill-drive = Drive-Kopie mit Gesprächsreferenz und ausgewählten Anhängen; nichts wird gespeichert bis Kopie bestätigen.
-mail-download-attachment = { $name } herunterladen
+mail-download-attachment = Anhang herunterladen
 mail-sent-success = E-Mail gesendet
 mail-sent-local-demo = Im lokalen Demo-Postfach unter Gesendet gespeichert. Es wurde keine externe Nachricht versandt.

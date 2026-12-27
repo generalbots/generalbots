@@ -148,9 +148,9 @@ Detailed task management with priorities and assignments.
 
 | Action | Description |
 |--------|-------------|
-| **Create Task** | Define task with title, description, and assignee |
+| **Create Task** | Define task with title, description, start/finish dates, mode, constraint, deadline and type (task or zero-duration milestone) |
 | **Set Priority** | Mark as critical, high, medium, or low |
-| **Assign Resources** | Allocate team members to tasks |
+| **Assign Resources** | Allocate the project resource pool to a task with units and work hours from the task details panel |
 | **Track Time** | Log time spent on tasks |
 | **Set Dependencies** | Link tasks that must be completed in sequence |
 
@@ -198,10 +198,17 @@ Resource allocation and capacity planning.
 | Feature | Description |
 |---------|-------------|
 | **Resource Pool** | View all available team members |
-| **Allocation** | Assign resources to projects and tasks |
-| **Capacity** | Track available hours per resource |
+| **Add / Remove Resources** | Create work, material or cost resources with max units and rates, and remove them with their assignments (`project-resources.js`) |
+| **Allocation** | Assign resources to tasks and remove individual assignments; repeating an assignment updates the existing row rather than creating a duplicate |
+| **Capacity** | Track available hours and assigned hours per resource |
 | **Utilization** | Monitor resource usage across projects |
 | **Conflicts** | Identify over-allocated resources |
+
+The Project app seeds a deterministic demo project for an
+organization/branch scope through `ProjectService::seed_demo_fixture`
+(`botserver/crates/botproject/src/fixture.rs`); repeated calls return the same
+project, tasks, milestone, dependencies, resources and assignments without
+bumping the project revision.
 
 ### Milestones
 

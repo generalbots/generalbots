@@ -1,6 +1,7 @@
 pub(crate) mod acceleration;
 pub mod export;
 pub mod export_download_filename;
+pub mod fixture;
 pub mod gantt_adapter;
 pub mod gantt_compare;
 pub mod import;
@@ -31,6 +32,7 @@ pub use tracking::*;
 pub use timeclock::*;
 pub use timeclock_types::*;
 pub use acceleration::*;
+pub use fixture::*;
 pub use service::{
     merge_published_items, register_live_service, sync_registered_services_from_db, ProjectService,
     ProjectStoreError, PublishedMergeOutcome,
@@ -70,6 +72,10 @@ pub fn configure(service: Arc<ProjectService>) -> Router<Arc<ProjectService>> {
         )
         .route("/tasks/:task_id/assign", post(assign_resource))
         .route("/tasks/:task_id/assignments", get(list_assignments))
+        .route(
+            "/tasks/:task_id/assignments/remove",
+            post(remove_assignment),
+        )
         .route(
             "/projects/:project_id/assignments",
             get(list_project_assignments),
@@ -132,7 +138,10 @@ pub fn configure(service: Arc<ProjectService>) -> Router<Arc<ProjectService>> {
         )
         .route("/projects/:project_id/resources", post(create_resource))
         .route("/projects/:project_id/resources", get(list_resources))
-        .route("/resources/:resource_id", delete(delete_resource))
+        .route(
+            "/resources/:resource_id",
+            put(update_resource).delete(delete_resource),
+        )
         // `/api`-prefixed aliases so the frontend (proxied through botui
         // which routes `/api/*` to this server) can reach the same handlers.
         .route("/api/projects", get(list_projects).post(create_project))
@@ -156,6 +165,10 @@ pub fn configure(service: Arc<ProjectService>) -> Router<Arc<ProjectService>> {
         )
         .route("/api/tasks/:task_id/assign", post(assign_resource))
         .route("/api/tasks/:task_id/assignments", get(list_assignments))
+        .route(
+            "/api/tasks/:task_id/assignments/remove",
+            post(remove_assignment),
+        )
         .route(
             "/api/projects/:project_id/assignments",
             get(list_project_assignments),
@@ -220,7 +233,10 @@ pub fn configure(service: Arc<ProjectService>) -> Router<Arc<ProjectService>> {
         // Project tasks are managed through /api/projects/:project_id/tasks.
         .route("/api/projects/:project_id/resources", post(create_resource))
         .route("/api/projects/:project_id/resources", get(list_resources))
-        .route("/api/resources/:resource_id", delete(delete_resource))
+        .route(
+            "/api/resources/:resource_id",
+            put(update_resource).delete(delete_resource),
+        )
         .route(
             "/api/projects/import",
             post(import_project)
