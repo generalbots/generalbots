@@ -73,6 +73,29 @@ function autoSetState(message, isError) {
     el.classList.toggle("error", !!isError);
 }
 
+function autoUpdateDeliveryPreview() {
+    const email = document.getElementById("auto-f-email");
+    const sms = document.getElementById("auto-f-sms");
+    const preview = document.getElementById("auto-delivery-preview");
+    if (!email || !sms || !preview) return;
+    const channels = [];
+    if (email.checked) channels.push(autoT("ann-channel-email", "email"));
+    if (sms.checked) channels.push(autoT("ann-channel-sms", "SMS"));
+    preview.textContent = autoT("automations-delivery-preview",
+        "Selected channels: {channels}. Runs require matching providers configured for the bot.", {
+            channels: channels.length ? channels.join(", ") : autoT("automations-delivery-none", "none")
+        });
+}
+
+function autoWireDeliveryPreview() {
+    ["auto-f-email", "auto-f-sms"].forEach(function (id) {
+        const field = document.getElementById(id);
+        if (!field || field.dataset.deliveryPreviewBound === "1") return;
+        field.dataset.deliveryPreviewBound = "1";
+        field.addEventListener("change", autoUpdateDeliveryPreview);
+    });
+}
+
 const AUTO_TIMEZONES = [
     "UTC", "America/Sao_Paulo", "America/New_York", "America/Chicago",
     "America/Los_Angeles", "Europe/London", "Europe/Lisbon", "Europe/Berlin",
@@ -456,6 +479,7 @@ function openScheduleModal(scheduleId) {
         document.getElementById("auto-f-tz").value = AUTO_TIMEZONES.includes(localTz) ? localTz : "UTC";
     }
     autoSyncCron();
+    autoUpdateDeliveryPreview();
     modal.classList.add("open");
     document.getElementById("auto-f-title").focus();
 }
@@ -573,6 +597,7 @@ function autoFillCalendarNames() {
 
 function autoWirePresetControls() {
     autoFillCalendarNames();
+    autoWireDeliveryPreview();
     const preset = document.getElementById("auto-f-preset");
     if (!preset || window.__autoPresetControlsWired) return;
     window.__autoPresetControlsWired = true;

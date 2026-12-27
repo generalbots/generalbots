@@ -41,7 +41,7 @@ Automations is a **preview** application: it does not appear in the launcher unt
 ## Limits
 
 - Schedules are configured per bot; there is no cross-bot schedule view.
-- Delivery channels depend on which channels the bot has configured.
+- The schedule editor previews the selected email/SMS channels. Delivery still depends on matching providers configured for the bot; selecting a channel does not test or configure a provider.
 
 ## See Also
 
