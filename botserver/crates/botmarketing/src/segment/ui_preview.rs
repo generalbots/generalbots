@@ -62,6 +62,16 @@ fn text_matches(actual: Option<&str>, condition: &ValidCondition) -> bool {
     }
 }
 
+fn tag_matches(tags: &[String], condition: &ValidCondition) -> bool {
+    let wanted = as_text(&condition.value).trim().to_lowercase();
+    let present = tags.iter().any(|tag| tag.trim().to_lowercase() == wanted);
+    match condition.op {
+        Op::Contains => present,
+        Op::NotContains => !present,
+        _ => false,
+    }
+}
+
 fn bool_matches(actual: Option<bool>, condition: &ValidCondition) -> bool {
     let target = match as_text(&condition.value).trim().to_lowercase().as_str() {
         "opted_in" | "true" | "1" => Some(true),
@@ -97,7 +107,18 @@ fn date_matches(actual: &DateTime<Utc>, condition: &ValidCondition) -> bool {
             days > 0.0 && *actual >= Utc::now() - Duration::seconds((days * 86_400.0) as i64)
         }),
         Op::Before | Op::After => {
-            let Ok(target) = DateTime::parse_from_rfc3339(as_text(&condition.value).trim()) else {
+            let raw = as_text(&condition.value);
+            let parsed = chrono::DateTime::parse_from_rfc3339(raw.trim())
+                .map(|value| value.with_timezone(&Utc))
+                .map_err(|_| ())
+                .or_else(|_| {
+                    chrono::NaiveDate::parse_from_str(raw.trim(), "%Y-%m-%d")
+                        .ok()
+                        .and_then(|date| date.and_hms_opt(0, 0, 0))
+                        .map(|naive| naive.and_utc())
+                        .ok_or(())
+                });
+            let Ok(target) = parsed else {
                 return false;
             };
             let stamp = actual.timestamp();
@@ -131,7 +152,7 @@ fn condition_matches(candidate: &SegmentCandidate, condition: &ValidCondition) -
         Field::Company => text_matches(candidate.company.as_deref(), condition),
         Field::City => text_matches(candidate.city.as_deref(), condition),
         Field::Country => text_matches(candidate.country.as_deref(), condition),
-        Field::Tags => text_matches(Some(&candidate.tags.join(",")), condition),
+        Field::Tags => tag_matches(&candidate.tags, condition),
         Field::Owner => text_matches(
             candidate.owner_id.map(|id| id.to_string()).as_deref(),
             condition,
@@ -155,7 +176,7 @@ fn node_matches(candidate: &SegmentCandidate, node: &ValidNode) -> bool {
     }
 }
 
-fn group_matches(candidate: &SegmentCandidate, group: &ValidGroup) -> bool {
+pub(crate) fn group_matches(candidate: &SegmentCandidate, group: &ValidGroup) -> bool {
     if group.all {
         group.children.iter().all(|node| node_matches(candidate, node))
     } else {
@@ -327,6 +348,38 @@ mod tests {
         let mut opted_in = sample();
         opted_in.consent.email = Some(true);
         assert!(group_matches(&opted_in, &group));
+    }
+
+    #[test]
+    fn date_only_before_and_after_conditions_resolve() {
+        let group = validate_wire(&WireSegment {
+            match_mode: "all".to_string(),
+            groups: vec![condition("last_activity", "before", json!("2030-01-01"))],
+        })
+        .unwrap();
+        assert!(group_matches(&sample(), &group));
+        let group = validate_wire(&WireSegment {
+            match_mode: "all".to_string(),
+            groups: vec![condition("last_activity", "after", json!("2020-01-01"))],
+        })
+        .unwrap();
+        assert!(group_matches(&sample(), &group));
+    }
+
+    #[test]
+    fn tag_contains_matches_a_whole_tag() {
+        let group = validate_wire(&WireSegment {
+            match_mode: "all".to_string(),
+            groups: vec![condition("tags", "contains", json!("vip"))],
+        })
+        .unwrap();
+        assert!(group_matches(&sample(), &group));
+        let partial = validate_wire(&WireSegment {
+            match_mode: "all".to_string(),
+            groups: vec![condition("tags", "contains", json!("vi"))],
+        })
+        .unwrap();
+        assert!(!group_matches(&sample(), &partial));
     }
 
     #[test]

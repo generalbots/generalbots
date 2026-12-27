@@ -5,7 +5,7 @@
 //! or a nested group (max depth 3). Everything here is pure and side-effect
 //! free; evaluation lives in `ui_preview`.
 
-use serde::Deserialize;
+use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
 use super::model::SegmentError;
@@ -13,28 +13,28 @@ use super::model::SegmentError;
 /// Maximum nesting accepted by both the editor and this validator.
 pub(crate) const MAX_WIRE_DEPTH: usize = 3;
 
-#[derive(Debug, Clone, Deserialize)]
+#[derive(Debug, Clone, Deserialize, Serialize)]
 #[serde(untagged)]
 pub enum WireNode {
     Group(WireGroup),
     Condition(WireCondition),
 }
 
-#[derive(Debug, Clone, Deserialize)]
+#[derive(Debug, Clone, Deserialize, Serialize)]
 pub struct WireGroup {
     #[serde(rename = "match")]
     pub match_mode: String,
     pub groups: Vec<WireNode>,
 }
 
-#[derive(Debug, Clone, Deserialize)]
+#[derive(Debug, Clone, Deserialize, Serialize)]
 pub struct WireCondition {
     pub field: String,
     pub op: String,
     pub value: Value,
 }
 
-#[derive(Debug, Clone, Deserialize)]
+#[derive(Debug, Clone, Deserialize, Serialize)]
 pub struct WireSegment {
     #[serde(rename = "match")]
     pub match_mode: String,
@@ -106,8 +106,13 @@ impl Field {
         }
     }
 
-    fn expects_number(self) -> bool {
-        matches!(self, Self::DealValue | Self::LastActivity)
+    fn needs_number(self, op: Op) -> bool {
+        matches!(self, Self::DealValue)
+            || matches!((self, op), (Self::LastActivity, Op::WithinDays))
+    }
+
+    fn needs_date(self, op: Op) -> bool {
+        matches!((self, op), (Self::LastActivity, Op::Before | Op::After))
     }
 }
 
@@ -204,11 +209,29 @@ fn validate_condition(raw: &WireCondition) -> Result<ValidCondition, SegmentErro
     }
     // The editor normalizes every value to a string, so numeric fields must
     // accept both a JSON number and a numeric string.
-    if field.expects_number() && numeric_value(&raw.value).is_none() {
-        return Err(SegmentError::InvalidValue {
-            field: raw.field.clone(),
-            expected: "number",
+    if field.needs_number(op) {
+        let valid = numeric_value(&raw.value).is_some_and(|days| {
+            !matches!((field, op), (Field::LastActivity, Op::WithinDays)) || days > 0.0
         });
+        if !valid {
+            return Err(SegmentError::InvalidValue {
+                field: raw.field.clone(),
+                expected: "number",
+            });
+        }
+    }
+    if field.needs_date(op) {
+        let valid = raw.value.as_str().is_some_and(|value| {
+            let value = value.trim();
+            chrono::DateTime::parse_from_rfc3339(value).is_ok()
+                || chrono::NaiveDate::parse_from_str(value, "%Y-%m-%d").is_ok()
+        });
+        if !valid {
+            return Err(SegmentError::InvalidValue {
+                field: raw.field.clone(),
+                expected: "date",
+            });
+        }
     }
     Ok(ValidCondition {
         field,

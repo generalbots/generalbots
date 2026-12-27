@@ -12,6 +12,7 @@ mod store;
 mod ui_preview;
 mod ui_wire;
 mod validate;
+mod wire_list;
 
 pub use evaluate::{
     candidate_matches, consent_flags, is_suppressed, ConsentFlags, SegmentCandidate,
@@ -35,6 +36,10 @@ pub use frequency::{
 };
 pub use ui_preview::{preview_wire_segment, WirePreview, WirePreviewMatch};
 pub use ui_wire::{WirePreviewRequest, WireSegment};
+pub use wire_list::{
+    detect_stored_drift, legacy_value, materialize_stored, member_count, normalize_stored_value,
+    parse_stored_value, preview_stored, stored_from_list, StoredSegment,
+};
 pub use validate::{
     compile_legacy_query, detect_drift, parse_segment, segment_fingerprint, SegmentField, SegmentOp,
     ValidCondition, ValidSegment,

@@ -7,6 +7,7 @@
 use chrono::{DateTime, Utc};
 use diesel::prelude::*;
 use serde::Deserialize;
+use serde_json::Value;
 use diesel::PgConnection;
 use std::collections::HashSet;
 use uuid::Uuid;
@@ -24,7 +25,7 @@ use super::validate::parse_segment;
 /// optional so every existing caller keeps its current response shape.
 #[derive(Debug, Deserialize)]
 pub struct PreviewListRequest {
-    pub segment: Option<Segment>,
+    pub segment: Option<Value>,
     pub frequency: Option<FrequencyPolicy>,
     pub scheduled_at: Option<DateTime<Utc>>,
 }

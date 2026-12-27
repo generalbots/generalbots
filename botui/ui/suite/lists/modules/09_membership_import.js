@@ -20,16 +20,43 @@
   function t(key, fallback, params) { return M.t(key, fallback, params); }
   function esc(value) { return M.esc(value); }
 
+  function parseCsvLine(line) {
+    var cells = [], value = "", quoted = false;
+    for (var i = 0; i < line.length; i += 1) {
+      var ch = line[i];
+      if (ch === '"') {
+        if (quoted && line[i + 1] === '"') { value += '"'; i += 1; } else quoted = !quoted;
+      } else if (ch === "," && !quoted) {
+        cells.push(value.trim()); value = "";
+      } else {
+        value += ch;
+      }
+    }
+    cells.push(value.trim());
+    return cells;
+  }
+
   function parseCsv(text) {
     var lines = String(text || "").split(/\r?\n/).filter(function (line) { return line.trim(); });
     var rows = [];
     lines.forEach(function (line, index) {
       var clean = line.replace(/^\uFEFF/, "");
-      var cols = clean.split(",").map(function (cell) { return cell.replace(/^"|"$/g, "").trim(); });
+      var cols = parseCsvLine(clean);
       if (index === 0 && /name/i.test(cols[0] || "") && /email/i.test(cols[1] || "")) return;
       rows.push({ name: cols[0] || "", email: (cols[1] || "").toLowerCase(), line: index + 1 });
     });
     return rows;
+  }
+
+  function notify(message, kind) {
+    if (message && window.GBToasts && typeof window.GBToasts.show === "function") {
+      window.GBToasts.show("Lists", message, kind || "success");
+    }
+  }
+
+  function refreshOuterLists() {
+    if (typeof window.GBListsRefresh === "function") return window.GBListsRefresh();
+    return Promise.resolve();
   }
 
   function usableEmail(email) {
@@ -161,7 +188,7 @@
 
   function recordImportUndo(listId, row, data) {
     var contactId = data && (data.contact_id || data.contactId);
-    if (!contactId) return false;
+    if (!contactId || data.added === false) return false;
     M.undoStackFor(listId).push({
       listId: listId, op: "add", contactId: contactId, email: row.email, name: row.name,
     });
@@ -172,11 +199,14 @@
     if (!importState || !importState.valid.length) return Promise.resolve();
     var state = importState;
     var failures = [];
-    var undos = 0;
+    var undos = 0, imported = 0, duplicates = 0, suppressed = 0;
     var chain = Promise.resolve();
     state.valid.forEach(function (row) {
       chain = chain.then(function () {
         return postRow(state.listId, row).then(function (data) {
+          if (data && data.added === false) { duplicates += 1; return; }
+          imported += 1;
+          if (data && data.suppressed === true) suppressed += 1;
           if (recordImportUndo(state.listId, row, data)) undos += 1;
         }).catch(function (error) {
           failures.push({ row: row, reason: error && error.message ? error.message : String(error) });
@@ -196,10 +226,18 @@
           html += '<p class="lm-count" role="status" aria-live="polite">' +
             esc(t("lists-import-result",
               "{imported} imported · {failed} failed · {unique} unique members", {
-                imported: state.valid.length - failures.length,
+                imported: imported,
                 failed: failures.length,
                 unique: unique,
               })) + "</p>";
+          if (duplicates) {
+            html += '<p class="lm-count">' + esc(t("lists-import-dupes",
+              "{count} duplicates", { count: duplicates })) + "</p>";
+          }
+          if (suppressed) {
+            html += '<p class="lm-count">' + esc(t("lists-import-suppressed",
+              "{count} suppressed", { count: suppressed })) + "</p>";
+          }
           if (failures.length) {
             html += '<ul class="lm-import-list">';
             failures.forEach(function (failure) {
@@ -226,6 +264,7 @@
             M.load(state.listId);
           });
           M.load(state.listId);
+          refreshOuterLists();
         });
     }).catch(function (error) {
       var host = document.getElementById("import-preview");
@@ -263,6 +302,7 @@
           esc(t("lists-import-undone", "Import undone. Existing memberships were not changed.")) +
           "</p>";
       }
+      refreshOuterLists();
       return M.load(state.listId);
     });
   }
@@ -278,9 +318,21 @@
   function processImport() {
     var fileInput = document.getElementById("import-csv-file");
     var listSelect = document.getElementById("import-target-list");
+    var preview = document.getElementById("import-preview");
     var file = fileInput && fileInput.files && fileInput.files[0];
     var listId = listSelect && listSelect.value;
-    if (!file || !listId) return;
+    if (!file) {
+      var noFile = t("lists-import-no-file", "Choose a CSV file to import.");
+      if (preview) preview.textContent = noFile;
+      notify(noFile, "error");
+      return;
+    }
+    if (!listId) {
+      var noList = t("lists-import-no-list", "Choose a target list.");
+      if (preview) preview.textContent = noList;
+      notify(noList, "error");
+      return;
+    }
     var reader = new FileReader();
     reader.onload = function (event) {
       M.request("/api/xrm/lists/" + encodeURIComponent(listId) + "/members")
@@ -297,11 +349,19 @@
             source: file.name, calculatedAt: Date.now(),
           });
         })
-        .catch(function () {
-          var host = document.getElementById("import-preview");
-          if (host) host.textContent = t("lists-import-read-failed",
-            "Could not read that file.");
+        .catch(function (error) {
+          var message = M.t("lists-members-load-failed",
+            "Could not load this audience: {reason}", {
+              reason: error && error.message ? error.message : String(error),
+            });
+          if (preview) preview.textContent = message;
+          notify(message, "error");
         });
+    };
+    reader.onerror = function () {
+      var message = t("lists-import-read-failed", "Could not read that file.");
+      if (preview) preview.textContent = message;
+      notify(message, "error");
     };
     reader.readAsText(file);
   }
