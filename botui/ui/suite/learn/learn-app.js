@@ -132,6 +132,12 @@ if (window.GBAppLifecycle) GBAppLifecycle.begin("learn");
     return window.GBIcons ? window.GBIcons.html(name, size || 16) : "";
   }
 
+  function escapeHtml(value) {
+    return String(value == null ? "" : value)
+      .replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;")
+      .replace(/\"/g, "&quot;").replace(/'/g, "&#39;");
+  }
+
   function renderCourses() {
     var grid = document.getElementById("la-courses-grid");
     if (!grid) return;
@@ -198,14 +204,17 @@ if (window.GBAppLifecycle) GBAppLifecycle.begin("learn");
       return;
     }
     grid.innerHTML = certifications.map(function (cert) {
+      if (!cert || typeof cert !== "object") return "";
       var earned = cert.earned === true;
+      var requirements = Array.isArray(cert.requirements) ? cert.requirements : [];
       return '<div class="learn-app-card">'
-        + '<div class="learn-app-card-header"><span class="learn-app-card-icon" aria-hidden="true">' + learnIcon(null, earned ? "trophy" : "clipboard", 18) + '</span><span class="learn-app-card-title">' + (cert.name || "") + '</span><span class="learn-app-badge ' + (earned ? "earned" : "available") + '">' + (earned ? t("learn-app-earned", "Earned") : t("learn-app-available", "Available")) + "</span></div>"
-        + '<div class="learn-app-card-desc">' + (cert.description || "") + "</div>"
-        + '<div class="learn-app-checklist">' + (cert.requirements || []).map(function (requirement) {
-          return '<div class="learn-app-check ' + (requirement.completed ? "done" : "pending") + '"><span aria-hidden="true">' + learnIcon(null, requirement.completed ? "checkSquare" : "square", 15) + "</span><span>" + (requirement.text || "") + "</span></div>";
+        + '<div class="learn-app-card-header"><span class="learn-app-card-icon" aria-hidden="true">' + learnIcon(null, earned ? "trophy" : "clipboard", 18) + '</span><span class="learn-app-card-title">' + escapeHtml(cert.name) + '</span><span class="learn-app-badge ' + (earned ? "earned" : "available") + '">' + (earned ? t("learn-app-earned", "Earned") : t("learn-app-available", "Available")) + "</span></div>"
+        + '<div class="learn-app-card-desc">' + escapeHtml(cert.description) + "</div>"
+        + '<div class="learn-app-checklist">' + requirements.map(function (requirement) {
+          if (!requirement || typeof requirement !== "object") return "";
+          return '<div class="learn-app-check ' + (requirement.completed ? "done" : "pending") + '"><span aria-hidden="true">' + learnIcon(null, requirement.completed ? "checkSquare" : "square", 15) + "</span><span>" + escapeHtml(requirement.text) + "</span></div>";
         }).join("") + "</div>"
-        + (earned ? '<div class="learn-app-cert-date">' + t("learn-app-earned-date", "Earned: {date}", { date: cert.earned_date || "" }) + "</div>" : "")
+        + (earned ? '<div class="learn-app-cert-date">' + escapeHtml(t("learn-app-earned-date", "Earned: {date}", { date: cert.earned_date || "" })) + "</div>" : "")
         + "</div>";
     }).join("");
   }
