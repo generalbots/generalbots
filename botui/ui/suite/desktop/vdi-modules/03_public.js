@@ -166,8 +166,9 @@ var startSessionWithId = VDI.startSessionWithId;
             // An unbracketed multi-colon address is treated as an IPv6 host
             // with the default VNC port. Brackets disambiguate an explicit port.
         }
+        var validPortText = portText == null || /^[0-9]+$/.test(portText);
         var port = portText == null ? 5900 : Number(portText);
-        var validPort = Number.isInteger(port) &&
+        var validPort = validPortText && Number.isInteger(port) &&
             (port === 3389 || (port >= 5900 && port <= 5999));
         if (!host || /\s/.test(host) || !validPort) {
             var message = typeof window.gbT === "function"
