@@ -2,6 +2,7 @@
 (function (app) {
 'use strict';
 const t = app.t;
+let queueLoadSequence = 0;
 
 function waitSeconds(value) {
     const seconds = Number(value);
@@ -10,11 +11,14 @@ function waitSeconds(value) {
 
 Object.assign(app, {
     async loadQueue() {
+        const sequence = ++queueLoadSequence;
         try {
             const data = await this.api('/api/handoff/queue');
+            if (sequence !== queueLoadSequence) return;
             this.state.queue = Array.isArray(data) ? data : [];
             this.renderQueue();
         } catch (e) {
+            if (sequence !== queueLoadSequence) return;
             if (e.status === 401) return;
             this.state.queue = [];
             this.renderStats();
