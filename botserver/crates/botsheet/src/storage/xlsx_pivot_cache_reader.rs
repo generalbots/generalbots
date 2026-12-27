@@ -4,9 +4,8 @@ use quick_xml::events::{BytesStart, Event};
 use quick_xml::Reader;
 use std::collections::BTreeMap;
 
-fn local_name(name: &[u8]) -> String {
-    String::from_utf8_lossy(name)
-        .rsplit(':')
+fn local_name(name: &str) -> String {
+    name.rsplit(':')
         .next()
         .unwrap_or_default()
         .to_string()
