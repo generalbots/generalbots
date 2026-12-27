@@ -147,6 +147,7 @@
     const active = ensureClient();
     if (!request || !active) {
       lastPreview = null;
+      if (typeof onDone === "function") onDone(null);
       return null;
     }
     revision += 1;

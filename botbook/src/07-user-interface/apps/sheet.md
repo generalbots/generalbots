@@ -61,6 +61,7 @@ The work to close the gap is tracked in [Sheet Parity Plan](./sheet-parity-plan.
 | Action | Status | Notes |
 |--------|--------|-------|
 | Edit a cell | Available | Double-click, `F2`, or type over the selection |
+| Paste Special (values, formulas, formats) | Available | `Ctrl+Alt+V`, `Ctrl+Shift+V` or the toolbar Paste Special button opens a dialog with **All**, **Values only**, **Formulas only** and **Formats only** (`modules-sheet-advanced/05c_paste_special.js`, `js/sheet-paste-special.js`). Copy writes TSV plus styled HTML with `data-formula`/`data-format` and keeps an internal payload, so external spreadsheet HTML and in-app copies both work. **Values only** pastes displayed results without formulas or source formatting and keeps destination formatting; **Formulas only** keeps formulas/values and destination formatting; **Formats only** replaces styles and number formats without touching values or formulas. `POST /api/sheet/paste` accepts `all`, `values`, `formulas`, `formats` and independent combinations such as `values+formats`; validation applies to every value/formula mode and is skipped for formats-only, and unsupported modes are refused before any cell is written |
 | A1-style references | Available | `A1`, `A1:C10` |
 | Number, currency, date and percentage formats | Available | Format codes are read from `.xlsx` and applied server-side to the display value (`R$ 1.234,50` renders correctly) |
 | Merge cells | Available | The merge button merges the selected range; unmerge supported; merged regions render with the anchor spanning |
@@ -195,6 +196,7 @@ Implemented today:
 | `Arrow` keys | Move the selection |
 | `Ctrl+Z` / `Ctrl+Y` | Undo / redo |
 | `Ctrl+C` / `Ctrl+V` / `Ctrl+X` | Copy / paste / cut |
+| `Ctrl+Alt+V` / `Ctrl+Shift+V` | Paste Special dialog (all, values, formulas or formats) |
 | `Ctrl+D` / `Ctrl+R` | Fill down / fill right |
 | `Delete` / `Backspace` | Clear the selected range |
 | `Ctrl+A` | Select all |
@@ -207,7 +209,6 @@ Documented but **not yet implemented** — tracked in [Sheet Parity Plan](./shee
 
 | Shortcut | Action |
 |----------|--------|
-| `Ctrl+Alt+V` | Paste Special |
 | `Alt+Enter` | Newline inside a cell |
 | `F4` | Cycle `$` anchors in a reference |
 | `Ctrl+Space` / `Shift+Space` | Select column / row |
@@ -310,7 +311,7 @@ The examples below show the intended conversational flow. Chat-driven sheet crea
 | `/api/sheet/merge` | POST | Merge cells |
 | `/api/sheet/unmerge` | POST | Unmerge cells |
 | `/api/sheet/freeze` | POST | Freeze panes |
-| `/api/sheet/sort` | POST | Sort range |
+| `/api/sheet/sort` | POST | Sort range, recalculate dependents and optionally follow moved records (`follow_references`) |
 | `/api/sheet/filter` | POST | Filter data |
 | `/api/sheet/chart` | POST | Create chart |
 | `/api/sheet/chart/update` | POST | Edit a chart in place (type, title, source range) |

@@ -249,6 +249,8 @@ jobs:
           node botui/ui/suite/tests/issue_4685_refused_draft_reopen_offline.js
       - name: Run Q05 release refusal response adapter offline test (#4721)
         run: node botui/ui/suite/tests/issue_4721_q05_release_response_offline.js
+      - name: Run Office collaboration offline readiness test (#3060)
+        run: node botui/ui/suite/tests/issue_3060_office_collab_offline.js
       - name: Install wasm32-unknown-unknown target
         run: rustup target add wasm32-unknown-unknown
       - name: Check botooxml for wasm32-unknown-unknown

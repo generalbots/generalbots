@@ -175,6 +175,8 @@ assert.ok(pairJs.includes("login-pair-error-invalid"));
 assert.ok(pairJs.includes("credentials: \"same-origin\""));
 assert.ok(pairJs.includes("AbortController"));
 assert.ok(pairJs.includes("history.replaceState"));
+assert.ok(pairJs.includes('addEventListener("localeChanged"'), "pairing status refreshes on locale change");
+assert.ok(pairJs.includes("refreshLocale") && pairJs.includes("setLocalizedStatus"), "dynamic pairing copy has locale refresh");
 assert.ok(!/localStorage\.setItem\(["'](?:management_token|gb-access-token)/.test(pairJs),
   "login pairing never writes a session token to localStorage");
 const stripCssComments = (text) => text.replace(/\/\*[\s\S]*?\*\//g, "");
@@ -251,6 +253,7 @@ pairSandbox.window = pairSandbox;
 vm.runInNewContext(pairJs, pairSandbox);
 assert.strictEqual(pairSandbox.GBPairDevice.normalizeCode(" pair-logn-4638 "), "PAIRLOGN4638");
 assert.strictEqual(pairSandbox.GBPairDevice.formatCode("pairlogn4638"), "PAIR-LOGN-4638");
+assert.strictEqual(typeof pairSandbox.GBPairDevice.refreshLocale, "function");
 const parsedQuery = pairSandbox.GBPairDevice.readQuery();
 assert.strictEqual(parsedQuery.code, "PAIRLOGN4638");
 assert.strictEqual(parsedQuery.purpose, "free-ai");

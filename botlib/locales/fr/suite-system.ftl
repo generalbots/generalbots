@@ -621,3 +621,5 @@ terminal-history-decision-column = Décision
 terminal-history-when-column = Quand
 terminal-history-exit-column = Sortie
 terminal-history-output = Sortie
+recycle-empty-failed = Échec du vidage.
+recycle-restore-failed = Échec de la restauration.

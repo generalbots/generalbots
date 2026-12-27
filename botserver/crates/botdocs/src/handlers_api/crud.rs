@@ -31,12 +31,27 @@ pub(crate) fn reject_current_doc_id(id: Option<&str>) -> Result<(), (StatusCode,
     Ok(())
 }
 
-/// #2530 — byte estimate of an already-deserialized save body. Re-serializing
+/// #2530 — byte estimate of an already-deserialized create body. Re-serializing
 /// just to measure it would allocate the buffer the gate exists to bound.
 fn save_payload_bytes(content: &str, title: &str, mode: Option<&str>) -> u64 {
     (content.len() as u64)
         .saturating_add(title.len() as u64)
         .saturating_add(mode.map_or(0, str::len) as u64)
+}
+
+/// #4828 — resolve the body this request writes. A compact `block_patch` is
+/// applied to the stored document under the same version gate; legacy
+/// whole-body and `append` callers keep their historical content path.
+async fn save_content(
+    state: &DocState,
+    namespace: &str,
+    doc_id: &str,
+    req: &DocsSaveRequest,
+) -> Result<String, (StatusCode, Json<serde_json::Value>)> {
+    if req.block_patch.is_some() {
+        return super::save_block_patch::patch_content(state, namespace, doc_id, req).await;
+    }
+    Ok(effective_content(state, namespace, doc_id, &req.content, req.mode.as_deref()).await)
 }
 
 /// The namespace a save must write to (#3010, #3014).
@@ -107,7 +122,7 @@ pub async fn handle_docs_save(
     reject_current_doc_id(req.id.as_deref())?;
     let user_id = user.id().to_string();
     // #2530 — admit before resolving/appending the old body.
-    let payload_bytes = save_payload_bytes(&req.content, &req.title, req.mode.as_deref());
+    let payload_bytes = super::save_block_patch::request_payload_bytes(&req);
     let permit = admit(WorkClass::OfficeJsonSave, payload_bytes, Some(&user_id)).await?;
     log::debug!("docs save admitted: {}", permit.class().as_str());
     let doc_id = req.id.clone().unwrap_or_else(|| Uuid::new_v4().to_string());
@@ -121,8 +136,7 @@ pub async fn handle_docs_save(
         ));
     };
     let title = effective_title(&state, &namespace, &doc_id, &req.title).await;
-    let content =
-        effective_content(&state, &namespace, &doc_id, &req.content, req.mode.as_deref()).await;
+    let content = save_content(&state, &namespace, &doc_id, &req).await?;
 
     // #1138: archive the previous version before overwriting it.
     super::history::capture_snapshot(&state, &doc_id, &title, &content).await;
@@ -330,7 +344,7 @@ pub async fn handle_save_document(
     reject_current_doc_id(req.id.as_deref())?;
     let user_id = user.id().to_string();
     // #2530 — autosave delegates here, so this gate covers both entry points.
-    let payload_bytes = save_payload_bytes(&req.content, &req.title, req.mode.as_deref());
+    let payload_bytes = super::save_block_patch::request_payload_bytes(&req);
     let permit = admit(WorkClass::OfficeJsonSave, payload_bytes, Some(&user_id)).await?;
     log::debug!("docs autosave admitted: {}", permit.class().as_str());
     let doc_id = req.id.clone().unwrap_or_else(|| Uuid::new_v4().to_string());
@@ -342,8 +356,7 @@ pub async fn handle_save_document(
         ));
     };
     let title = effective_title(&state, &namespace, &doc_id, &req.title).await;
-    let content =
-        effective_content(&state, &namespace, &doc_id, &req.content, req.mode.as_deref()).await;
+    let content = save_content(&state, &namespace, &doc_id, &req).await?;
 
     // Autosave is the path the in-editor translate/format flows use; without
     // this snapshot the previous version never reached the undo stack and

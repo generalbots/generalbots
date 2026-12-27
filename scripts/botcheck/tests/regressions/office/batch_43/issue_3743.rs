@@ -192,20 +192,34 @@ fn payload_owned_range(payload: &super::sheet_sort_types::Payload) -> super::she
 #[test]
 fn server_sort_handler_moves_only_requested_rectangle() {
     let rust = read("botserver/crates/botsheet/src/handlers/data_ops/sort_filter.rs");
-    let start = rust.find("pub async fn handle_sort_range");
-    let end = rust.find("pub async fn handle_filter_data");
-    let handler = match (start, end) {
-        (Some(start), Some(end)) if end > start => &rust[start..end],
-        _ => "",
-    };
-    assert!(!handler.is_empty(), "shipped server sort handler present");
-    require_match(handler, r"for row in req\.start_row\.\.=req\.end_row", "server row rectangle");
-    require_match(handler, r"for col in req\.start_col\.\.=req\.end_col", "server col rectangle");
+    require_text(
+        &rust,
+        "super::sort_apply::apply_sort_request",
+        "sort handler delegates to the atomic sort applier",
+    );
+    let handler = read("botserver/crates/botsheet/src/handlers/data_ops/sort_apply.rs");
+    assert!(!handler.is_empty(), "shipped server sort applier present");
+    require_match(
+        &handler,
+        r"for row in req\.start_row\.\.=req\.end_row",
+        "server row rectangle",
+    );
+    require_match(
+        &handler,
+        r"for col in req\.start_col\.\.=req\.end_col",
+        "server col rectangle",
+    );
     assert!(
-        !matches(handler, r"(?i)used_range|viewport|max_row|last_row"),
+        !matches(&handler, r"(?i)used_range|viewport|max_row|last_row"),
         "server never widens sort to viewport or used extent"
     );
-    require_text(handler, "translate_formula(formula, dr)", "server rebases formulas");
+    require_text(&handler, "plan_row_sort(&request)", "server uses the shared sort planner");
+    let refs = read("botserver/crates/botsheet-core/src/sort_plan_refs.rs");
+    require_text(
+        &refs,
+        "pub fn translate_moving_formula(formula: &str, dr: i64)",
+        "server rebases formulas",
+    );
 }
 pub struct Menu {
     pub label: String,

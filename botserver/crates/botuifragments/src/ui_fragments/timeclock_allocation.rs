@@ -116,7 +116,7 @@ fn allocations_table(view: &WorkdayView) -> String {
 
 fn running_block(view: &WorkdayView, hidden_common: &str) -> String {
     let Some(running) = view.running_task.as_ref() else {
-        return r#"<p class="tc-alloc-empty" data-i18n="timeclock-allocation-none">No task selected; time stays unallocated until you pick a task.</p>"#.to_string();
+        return String::new();
     };
     let mut html = format!(
         r#"<div class="tc-alloc-running" role="group" aria-label="Running task" data-i18n-aria-label="timeclock-allocation-running"><span class="tc-alloc-label" data-i18n="timeclock-allocation-running">Running task</span><strong class="tc-alloc-running-name">{task}</strong>"#,
@@ -125,9 +125,12 @@ fn running_block(view: &WorkdayView, hidden_common: &str) -> String {
     if !running.available {
         html.push_str(r#"<p class="tc-alloc-warning" role="status" data-i18n="timeclock-allocation-task-unavailable">This task is no longer available. Choose another task; you can still stop the current task.</p>"#);
     }
-    html.push_str(&format!(
-        r##"<form class="tc-alloc-form" hx-post="/api/timeclock/forms/task-stop" hx-target="#tc-workday-allocation" hx-swap="outerHTML" hx-disabled-elt="button">{hidden_common}<button type="submit" class="tc-btn tc-btn-danger" data-i18n="timeclock-allocation-stop">Stop task</button></form></div>"##
-    ));
+    if view.can_allocate {
+        html.push_str(&format!(
+            r##"<form class="tc-alloc-form" hx-post="/api/timeclock/forms/task-stop" hx-target="#tc-workday-allocation" hx-swap="outerHTML" hx-disabled-elt="button">{hidden_common}<button type="submit" class="tc-btn tc-btn-danger" data-i18n="timeclock-allocation-stop">Stop task</button></form>"##
+        ));
+    }
+    html.push_str("</div>");
     html
 }
 
@@ -228,6 +231,7 @@ fn render_fragment(input: FragmentInput<'_>) -> String {
 <header class="tc-alloc-head"><h3 id="tc-workday-allocation-title" data-i18n="timeclock-allocation-title">Task allocations</h3><span class="tc-alloc-status" data-status="{status}"><span data-i18n="{status_key}">{status_fallback}</span></span></header>
 {notice}
 <div class="tc-alloc-kpis">
+<article class="tc-alloc-kpi"><span class="tc-alloc-label" data-i18n="timeclock-allocation-worked">Worked today</span><strong data-worked-minutes="{worked_minutes}">{worked}</strong></article>
 <article class="tc-alloc-kpi"><span class="tc-alloc-label" data-i18n="timeclock-allocation-assigned">Assigned today</span><strong>{assigned}</strong></article>
 <article class="tc-alloc-kpi"><span class="tc-alloc-label" data-i18n="timeclock-allocation-unassigned">Unallocated</span><strong>{unassigned}</strong></article>
 </div>
@@ -240,6 +244,8 @@ fn render_fragment(input: FragmentInput<'_>) -> String {
         status_key = status_key,
         status_fallback = status_fallback,
         notice = notice,
+        worked = format_minutes(view.worked_minutes),
+        worked_minutes = view.worked_minutes,
         assigned = format_minutes(i64::from(view.assigned_minutes)),
         unassigned = format_minutes(i64::from(view.unassigned_minutes)),
         running = running,

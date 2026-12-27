@@ -136,12 +136,12 @@ Tasks panes:
 Starting a task requires an open working interval: before clock-in or during a
 break it returns `409` with a localized explanation, and after a break the
 worker must explicitly choose a task to resume. The Timeclock dashboard renders
-the workday allocation section (`/suite/timeclock/fragments/workday` with its
-start/stop/reconcile forms) and links each task row back to the Tasks
-inspector. The Tasks inspector renders the same workday summary with Start,
-Switch, Resume and Stop controls (`tasks-allocation.js`), keeping both open
-panes consistent through broadcast storage events, focus/poll refresh and the
-revision check.
+the workday allocation section (`/suite/timeclock/fragments/workday` with worked,
+assigned and unassigned totals and its start/stop/reconcile forms) and links
+each task row back to the Tasks inspector. The Tasks inspector renders the same
+workday summary with Start, Switch, Resume and Stop controls
+(`tasks-allocation.js`), keeping both open panes consistent through broadcast
+storage events, focus/poll refresh and the revision check.
 
 Every accepted punch and task action reconciles the workday into
 `timeclock_allocations`, the confirmed-workday boundary Project consumes.
@@ -163,8 +163,9 @@ corrections and leaves open shifts, breaks and unassigned time out; see
 The `bottimeclock::reconcile_fixture` module provides deterministic, branch-keyed
 scenarios for the reference day, zero-allocation day, open shift, overnight
 shift with a break across midnight and short adjacent segments across a
-timezone transition. Every fixture id is a UUID v5 of the branch and a stable
-logical key.
+timezone transition. The `epic_reference_day` fixture covers the 08:00–17:00
+day with a task switch, break/resume and an optional 30-minute unassigned tail.
+Every fixture id is a UUID v5 of the branch and a stable logical key.
 
 ### Reports
 

@@ -97,6 +97,7 @@ slides-insert-icon-chart = グラフ アイコン
 slides-insert-icon-folder = フォルダ
 slides-insert-icon-bolt = 稲妻
 slides-insert-chart-bar = 棒グラフ
+slides-insert-chart-column = 縦棒グラフ
 slides-insert-chart-line = 折れ線グラフ
 slides-insert-chart-pie = 円グラフ
 slides-insert-chart-doughnut = ドーナツ グラフ

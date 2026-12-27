@@ -15,6 +15,8 @@ const wasmPath = process.argv[2] || path.join(
 const bytes = fs.readFileSync(wasmPath);
 const planApi = require(path.resolve(__dirname,
   "../../../../../botui/ui/suite/sheet/js/sheet-paste-plan.js"));
+const codec = require(path.resolve(__dirname,
+  "../../../../../botui/ui/suite/sheet/js/sheet-paste-codec.js"));
 const fixture = JSON.parse(fs.readFileSync(path.join(__dirname, "../fixtures/issue_4836_paste_special.json"), "utf8"));
 const module = new WebAssembly.Module(bytes);
 assert.strictEqual(WebAssembly.Module.imports(module).length, 0, "paste wasm declares no imports");
@@ -39,21 +41,22 @@ function call(requestText) {
 }
 
 for (const sample of fixture.decoder) {
-  const encoded = planApi.encodeDecodeRequest(sample.text);
+  const encoded = codec.encodeDecodeRequest(sample.text);
   const output = call(encoded);
   assert.strictEqual(output, call(encoded), "decode is deterministic");
-  const outcome = planApi.decodeDecodeResponse(output);
+  const outcome = codec.decodeDecodeResponseText(output);
   assert.strictEqual(outcome.status, "ok", "decode accepted");
   assert.deepStrictEqual(outcome.rows, sample.rows, "decoder parity");
   assert.deepStrictEqual(planApi.decodeText(sample.text), sample.rows, "JS decoder parity");
+  assert.notStrictEqual(output, null);
 }
 
 for (const mode of ["values", "formats", "all"]) {
   const request = planApi.buildPlanRequest(Object.assign({}, fixture.plan, { mode }));
-  const encoded = planApi.encodePlanRequest(request);
+  const encoded = codec.encodePlanRequest(request);
   const output = call(encoded);
   assert.strictEqual(output, call(encoded), "plan is deterministic");
-  const outcome = planApi.decodePlanResponse(output);
+  const outcome = codec.decodePlanResponseText(output);
   assert.strictEqual(outcome.status, "ok", "plan accepted");
   assert.deepStrictEqual(outcome.plan, planApi.planRectangularPaste(request), "WASM/JS plan parity");
   const expected = fixture.expected[mode];
@@ -65,22 +68,20 @@ for (const mode of ["values", "formats", "all"]) {
   assert.deepStrictEqual(cell.style, expected.style);
 }
 
-const unknown = call(planApi.encodePlanRequest(
-  Object.assign(planApi.buildPlanRequest(fixture.plan), { mode: "all" })).replace("META\tall", "META\tbogus"));
-const refused = planApi.decodePlanResponse(unknown);
+const bogus = codec.encodePlanRequest(planApi.buildPlanRequest(Object.assign({}, fixture.plan, { mode: "all" })))
+  .replace("META\tall", "META\tbogus");
+const refused = codec.decodePlanResponseText(call(bogus));
 assert.strictEqual(refused.status, "refused");
 assert.strictEqual(refused.code, "unknown-mode");
 
-const overBudget = planApi.buildPlanRequest(Object.assign({}, fixture.plan, {
-  rows: 101, cols: 100, cells: []
-}));
-const overOutput = call(planApi.encodePlanRequest(Object.assign({}, overBudget, { mode: "values" })));
-const overRefused = planApi.decodePlanResponse(overOutput);
+const overBudget = codec.encodePlanRequest({ mode: "values", source_start_row: 0, source_start_col: 0,
+  dest_start_row: 0, dest_start_col: 0, rows: 101, cols: 100, cells: [] });
+const overRefused = codec.decodePlanResponseText(call(overBudget));
 assert.strictEqual(overRefused.status, "refused");
 assert.strictEqual(overRefused.code, "over-budget");
 
 const small = exports.gb_sheet_paste_alloc(8);
-const input = new TextEncoder().encode(planApi.encodeDecodeRequest("a"));
+const input = new TextEncoder().encode(codec.encodeDecodeRequest("a"));
 const inputPtr = exports.gb_sheet_paste_alloc(input.length);
 new Uint8Array(exports.memory.buffer).set(input, inputPtr);
 assert(exports.gb_sheet_paste_eval(inputPtr, input.length, small, 8) < 0, "short output reports capacity");

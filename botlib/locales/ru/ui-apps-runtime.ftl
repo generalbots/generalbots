@@ -2288,3 +2288,7 @@ project-import-restore-action = Восстановить предыдущую р
 project-import-restored = Предыдущая ревизия восстановлена как ревизия {revision}.
 project-import-preview-stale = Предпросмотр устарел. Перед применением снова просмотрите ревизию.
 project-import-approval-required = Снова просмотрите ревизию, чтобы получить актуальное одобрение перед применением.
+slides-ai-failed = Не удалось создать слайды. Повторите попытку.
+slides-ai-generating = Создание слайдов…
+slides-ai-prompt-required = Опишите презентацию, прежде чем продолжить.
+slides-input-destination = презентацию слайдов

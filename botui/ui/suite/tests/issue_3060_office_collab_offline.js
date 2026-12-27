@@ -110,6 +110,14 @@ test("branch-scoped collaboration fixtures are deterministic and cover the matri
       "fixture source must seed " + table
     );
   }
+  assert.ok(
+    source.includes('let room_code = format!("{MEET_FIXTURE}-{suffix}");'),
+    "meeting room fixture must branch-scope its unique room code"
+  );
+  const store = read("botserver/crates/botsampledata/src/branch/store.rs");
+  for (const table of ["calendar_event_attendees", "calendar_event_reminders", "calendar_shares"]) {
+    assert.ok(store.includes(table), "branch purge ranking must include child table " + table);
+  }
   for (const moduleName of ["office", "extras", "work", "workplace", "platform"]) {
     const sourceText = read(
       "botserver/crates/botsampledata/src/branch/common/" + moduleName + ".rs"

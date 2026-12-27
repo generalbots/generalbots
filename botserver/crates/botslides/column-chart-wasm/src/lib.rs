@@ -19,7 +19,7 @@ const MAX_OUTPUT_BYTES: usize = 512 * 1024;
 
 #[no_mangle]
 pub extern "C" fn gb_column_chart_protocol_version() -> u32 {
-    1
+    column_chart::COLUMN_CHART_VERSION
 }
 
 #[no_mangle]

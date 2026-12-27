@@ -2265,3 +2265,7 @@ project-import-restore-action = 이전 수정본 복원
 project-import-restored = 이전 수정본을 {revision}번 수정본으로 복원했습니다.
 project-import-preview-stale = 미리보기가 오래되었습니다. 적용하기 전에 수정본을 다시 미리 보세요.
 project-import-approval-required = 적용하기 전에 최신 승인을 받으려면 수정본을 다시 미리 보세요.
+slides-ai-failed = 슬라이드를 생성하지 못했습니다. 다시 시도하세요.
+slides-ai-generating = 슬라이드를 생성하는 중…
+slides-ai-prompt-required = 계속하기 전에 프레젠테이션을 설명하세요.
+slides-input-destination = 슬라이드 프레젠테이션

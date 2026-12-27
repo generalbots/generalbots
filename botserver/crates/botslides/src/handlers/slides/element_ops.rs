@@ -12,6 +12,33 @@ use axum::Json;
 use chrono::Utc;
 use std::sync::Arc;
 
+fn check_expected_revision(
+    payload: &serde_json::Value,
+    presentation: &crate::types::Presentation,
+) -> Result<(), (StatusCode, Json<serde_json::Value>)> {
+    let expected = match payload.get("expected_revision") {
+        Some(serde_json::Value::Number(value)) => value.as_u64(),
+        Some(serde_json::Value::String(value)) => value.trim().parse::<u64>().ok(),
+        _ => None,
+    };
+    let Some(expected) = expected else {
+        return Ok(());
+    };
+    let current = presentation_revision(presentation);
+    if expected == current {
+        return Ok(());
+    }
+    Err((
+        StatusCode::CONFLICT,
+        Json(serde_json::json!({
+            "error": "stale revision: the deck changed after this edit was created",
+            "code": "stale_revision",
+            "revision": expected,
+            "current_revision": current
+        })),
+    ))
+}
+
 pub async fn handle_add_element<D: DriveOps>(
     State(state): State<Arc<SlidesState<D>>>,
     user: SlidesUser,
@@ -21,6 +48,7 @@ pub async fn handle_add_element<D: DriveOps>(
     let slide_index = slide_index_of(&payload);
     let user_id = write_scope!(&state, &presentation_id, &user);
     let mut presentation = load_pres!(state, &user_id, &presentation_id);
+    check_expected_revision(&payload, &presentation)?;
 
     if slide_index >= presentation.slides.len() {
         return Err((
@@ -89,6 +117,7 @@ pub async fn handle_update_element<D: DriveOps>(
     let slide_index = slide_index_of(&payload);
     let user_id = write_scope!(&state, &presentation_id, &user);
     let mut presentation = load_pres!(state, &user_id, &presentation_id);
+    check_expected_revision(&payload, &presentation)?;
 
     if slide_index >= presentation.slides.len() {
         return Err((

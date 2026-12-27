@@ -97,6 +97,7 @@ slides-insert-icon-chart = 图表图标
 slides-insert-icon-folder = 文件夹
 slides-insert-icon-bolt = 闪电
 slides-insert-chart-bar = 条形图
+slides-insert-chart-column = 柱形图
 slides-insert-chart-line = 折线图
 slides-insert-chart-pie = 饼图
 slides-insert-chart-doughnut = 环形图

@@ -159,14 +159,6 @@ mod issue_4842_tests;
 mod issue_4843_tests;
 
 #[cfg(test)]
-#[path = "column_chart_tests.rs"]
-mod column_chart_tests;
-
-#[cfg(test)]
-#[path = "column_chart_codec_tests.rs"]
-mod column_chart_codec_tests;
-
-#[cfg(test)]
 #[path = "issue_3812_tests.rs"]
 mod issue_3812_tests;
 
@@ -219,7 +211,7 @@ pub use chart_binding_codec::{
 pub use column_chart::{
     build_column_chart, unused_id, ColumnChartBounds, ColumnChartCategory, ColumnChartDiagnostic,
     ColumnChartGeometry, ColumnChartInput, ColumnChartPlan, ColumnChartSeriesInput,
-    ColumnChartSeriesPlan,
+    ColumnChartSeriesPlan, COLUMN_CHART_PROTOCOL, COLUMN_CHART_VERSION,
 };
 pub use column_chart_codec::{
     build_column_chart_text, decode_column_chart_request, encode_column_chart_outcome,

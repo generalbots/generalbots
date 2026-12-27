@@ -238,13 +238,15 @@ pub(super) fn seed_meet_fixture(
     run: Uuid,
 ) -> Result<usize, String> {
     let branch = scope.branch_id;
+    let suffix = branch_suffix(branch);
     let room_id = row_id(branch, "meet", "collab-room");
+    let room_code = format!("{MEET_FIXTURE}-{suffix}");
     sql_query(
         "INSERT INTO meeting_rooms \
          (id, org_id, bot_id, branch_id, room_code, name, description, created_by, \
           max_participants, is_recording, is_transcribing, status, settings, created_at, \
           updated_at) \
-         VALUES ($1, $2, $3, $4, $5, $5, 'Shared collaboration room', $6, 8, false, true, \
+         VALUES ($1, $2, $3, $4, $5, $6, 'Shared collaboration room', $7, 8, false, true, \
                  'active', '{}'::jsonb, NOW(), NOW()) \
          ON CONFLICT (id) DO NOTHING",
     )
@@ -252,6 +254,7 @@ pub(super) fn seed_meet_fixture(
     .bind::<SqlUuid, _>(scope.org_id)
     .bind::<SqlUuid, _>(scope.bot_id)
     .bind::<SqlUuid, _>(branch)
+    .bind::<Text, _>(&room_code)
     .bind::<Text, _>(MEET_FIXTURE)
     .bind::<SqlUuid, _>(scope.user_id)
     .execute(conn)

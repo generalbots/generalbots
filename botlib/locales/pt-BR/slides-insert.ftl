@@ -97,6 +97,7 @@ slides-insert-icon-chart = Ícone de gráfico
 slides-insert-icon-folder = Pasta
 slides-insert-icon-bolt = Raio
 slides-insert-chart-bar = Gráfico de barras
+slides-insert-chart-column = Gráfico de colunas
 slides-insert-chart-line = Gráfico de linhas
 slides-insert-chart-pie = Gráfico de pizza
 slides-insert-chart-doughnut = Gráfico de rosca

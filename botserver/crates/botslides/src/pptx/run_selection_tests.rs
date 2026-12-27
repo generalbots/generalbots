@@ -287,6 +287,33 @@ fn cross_run_selection_refuses_split_surrogate_bad_anchor_field_link_and_break()
 }
 
 #[test]
+fn single_run_range_inside_link_preserves_hyperlink() {
+    let link_body = text_box(10, 20, 400, 100, &["Net sales"], true).replace(
+        "<a:p><a:r><a:t>Net sales</a:t></a:r></a:p>",
+        "<a:p><a:r><a:rPr b=\"1\"/><a:t>Net </a:t></a:r>\
+         <a:r><a:rPr><a:hlinkClick r:id=\"rId7\"/></a:rPr><a:t>sales</a:t></a:r></a:p>",
+    );
+    let link_deck = full_deck(&[&link_body], &[None]);
+    let mut link_model = model_slides(&load_pptx(&link_deck).expect("import link deck"));
+    link_model[0].shapes[0].paragraphs = vec!["Net Sles".to_string()];
+    link_model[0].shapes[0].run_selection =
+        Some(TextRunSelection::range(0, 1, 1, 4, 6, "S", None));
+    let patched = match preserve_pptx(&link_deck, &source_of(&link_deck), &link_model)
+        .expect("preserve single-run range")
+    {
+        PreservedPptx::Patched(bytes, report) => {
+            assert!(report.warnings.is_empty(), "{report:?}");
+            bytes
+        }
+        other => panic!("single-run range inside link must patch: {other:?}"),
+    };
+    let slide = part(&patched, "ppt/slides/slide1.xml");
+    assert!(slide.contains("<a:t>Net </a:t>"), "{slide}");
+    assert!(slide.contains("<a:t>Sles</a:t>"), "{slide}");
+    assert!(slide.contains("<a:hlinkClick r:id=\"rId7\"/>"), "{slide}");
+}
+
+#[test]
 fn same_shape_id_on_two_slides_and_identical_titles_edit_only_the_target() {
     let first = titled_text_box(4, "Title", "First slide Q1", 20);
     let second = format!(

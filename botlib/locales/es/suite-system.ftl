@@ -621,3 +621,5 @@ terminal-history-decision-column = Decisión
 terminal-history-when-column = Cuándo
 terminal-history-exit-column = Salida
 terminal-history-output = Salida
+recycle-empty-failed = No se pudo vaciar.
+recycle-restore-failed = No se pudo restaurar.

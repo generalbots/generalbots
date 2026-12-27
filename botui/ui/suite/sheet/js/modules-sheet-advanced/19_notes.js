@@ -317,6 +317,11 @@
     menu.appendChild(item(hasNote ? t("sheet-note-edit", "Edit note…") : t("sheet-note-add", "Add note…"), function () { addNote(row, col); }));
     if (hasNote) menu.appendChild(item(t("sheet-note-clear", "Clear note"), function () { clearNote(row, col); }));
     menu.appendChild(item(t("sheet-note-comment", "Comment…"), function () { openCellComments(row, col); }));
+    if (window.SheetPasteSpecial && typeof window.SheetPasteSpecial.open === "function") {
+      menu.appendChild(item(t("sheet-paste-special-title", "Paste Special"), function () {
+        window.SheetPasteSpecial.open();
+      }));
+    }
     document.body.appendChild(menu);
     let left = e.clientX;
     let top = e.clientY;

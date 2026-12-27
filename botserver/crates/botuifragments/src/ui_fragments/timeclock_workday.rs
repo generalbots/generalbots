@@ -4,6 +4,7 @@
 //! shared by the dashboard and the standalone `today` endpoint.
 
 use super::*;
+use axum::http::HeaderMap;
 use botclock::punch::PunchKind;
 use botclock::workday::WorkdayTimeline;
 

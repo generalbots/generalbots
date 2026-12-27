@@ -97,6 +97,7 @@ slides-insert-icon-chart = Icono de gráfico
 slides-insert-icon-folder = Carpeta
 slides-insert-icon-bolt = Rayo
 slides-insert-chart-bar = Gráfico de barras
+slides-insert-chart-column = Gráfico de columnas
 slides-insert-chart-line = Gráfico de líneas
 slides-insert-chart-pie = Gráfico circular
 slides-insert-chart-doughnut = Gráfico de anillo

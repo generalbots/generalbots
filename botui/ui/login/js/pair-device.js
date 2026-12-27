@@ -12,7 +12,7 @@
     "pairing-code-expired": ["login-pair-error-expired", "This pairing code expired. Generate a new one from your signed-in device."],
     "pairing-unavailable": ["login-pair-error-unavailable", "Pairing is unavailable right now."],
   };
-  var state = { busy: false };
+  var state = { busy: false, status: null };
 
   function t(key, fallback, params) {
     return typeof window.gbT === "function"
@@ -45,12 +45,45 @@
     return parts.join("-");
   }
 
-  function setStatus(kind, text) {
+  function localized(key, fallback, params) {
+    var values = params || {};
+    return fill(t(key, fallback, values), values);
+  }
+
+  function setStatus(kind, text, source) {
+    var node = byId("pair-device-status");
+    if (node) {
+      node.hidden = !text;
+      node.setAttribute("data-kind", kind || "info");
+      node.textContent = text || "";
+    }
+    state.status = text ? { kind: kind || "info", text: text, source: source || null } : null;
+  }
+
+  function setLocalizedStatus(kind, key, fallback, params) {
+    var values = params || {};
+    var text = localized(key, fallback, values);
+    setStatus(kind, text, { key: key, fallback: fallback, params: values });
+    return text;
+  }
+
+  function refreshLocale() {
+    var submit = byId("pair-device-submit");
+    if (submit) {
+      submit.textContent = state.busy
+        ? t("login-pair-signing-in", "Pairing this device…")
+        : t("login-pair-submit", "Pair this device");
+    }
+    if (!state.status || !state.status.source) return;
     var node = byId("pair-device-status");
     if (!node) return;
-    node.hidden = !text;
-    node.setAttribute("data-kind", kind || "info");
-    node.textContent = text || "";
+    if (node.textContent !== state.status.text) return;
+    var source = state.status.source;
+    var text = localized(source.key, source.fallback, source.params);
+    node.hidden = false;
+    node.setAttribute("data-kind", state.status.kind);
+    node.textContent = text;
+    state.status.text = text;
   }
 
   function openPanel(open) {
@@ -64,37 +97,60 @@
     }
   }
 
-  function errorMessage(error) {
-    if (!error) return t("login-pair-error-failed", "Could not pair this device. Try again.");
+  function errorDescriptor(error) {
+    if (!error) {
+      return {
+        key: "login-pair-error-failed",
+        fallback: "Could not pair this device. Try again.",
+        params: {},
+      };
+    }
     if (error.name === "AbortError") {
-      return t("login-error-timeout", "The sign-in request timed out. Try again.");
+      return {
+        key: "login-error-timeout",
+        fallback: "The sign-in request timed out. Try again.",
+        params: {},
+      };
     }
     if (error.code && Object.prototype.hasOwnProperty.call(ERROR_KEYS, error.code)) {
       var entry = ERROR_KEYS[error.code];
-      return t(entry[0], entry[1]);
+      return { key: entry[0], fallback: entry[1], params: {} };
     }
     if (error.network) {
-      return fill(t("login-error-network", "Network error: {error}", { error: error.message || "" }), {
-        error: error.message || "",
-      });
+      return {
+        key: "login-error-network",
+        fallback: "Network error: {error}",
+        params: { error: error.message || "" },
+      };
     }
     if (error.status >= 500) {
-      return t("login-pair-error-unavailable", "Pairing is unavailable right now.");
+      return {
+        key: "login-pair-error-unavailable",
+        fallback: "Pairing is unavailable right now.",
+        params: {},
+      };
     }
-    return t("login-pair-error-failed", "Could not pair this device. Try again.");
+    return {
+      key: "login-pair-error-failed",
+      fallback: "Could not pair this device. Try again.",
+      params: {},
+    };
   }
 
   function claimCode(rawCode) {
     var code = normalizeCode(rawCode);
     var submit = byId("pair-device-submit");
-    var submitLabel = t("login-pair-submit", "Pair this device");
     if (!code) {
-      setStatus("error", t("login-pair-error-empty", "Enter the pairing code shown on your signed-in device."));
+      setLocalizedStatus(
+        "error",
+        "login-pair-error-empty",
+        "Enter the pairing code shown on your signed-in device."
+      );
       return Promise.resolve(false);
     }
     if (state.busy) return Promise.resolve(false);
     state.busy = true;
-    setStatus("info", t("login-pair-signing-in", "Pairing this device…"));
+    setLocalizedStatus("info", "login-pair-signing-in", "Pairing this device…");
     if (submit) {
       submit.disabled = true;
       submit.classList.add("is-busy");
@@ -133,7 +189,7 @@
         localStorage.removeItem("gb-access-token");
         if (data && data.email) localStorage.setItem("management_email", data.email);
       } catch (e) { /* storage unavailable */ }
-      setStatus("ok", t("login-pair-success", "Device paired. Redirecting…"));
+      setLocalizedStatus("ok", "login-pair-success", "Device paired. Redirecting…");
       var target = (data && (data.workspace_url || data.redirect)) || "/dashboard";
       var destination;
       try {
@@ -148,7 +204,8 @@
     }).catch(function (error) {
       var normalized = error || {};
       if (normalized.name === "TypeError" && !normalized.status) normalized.network = true;
-      setStatus("error", errorMessage(normalized));
+      var descriptor = errorDescriptor(normalized);
+      setLocalizedStatus("error", descriptor.key, descriptor.fallback, descriptor.params);
       return false;
     }).then(function (result) {
       if (timer) clearTimeout(timer);
@@ -157,7 +214,7 @@
       if (button && !succeeded) {
         button.disabled = false;
         button.classList.remove("is-busy");
-        button.textContent = submitLabel;
+        button.textContent = t("login-pair-submit", "Pair this device");
       }
       return result;
     });
@@ -184,10 +241,12 @@
     if (form) form.hidden = true;
     openPanel(true);
     var params = { code: formatCode(code) };
-    setStatus("info", fill(
-      t("login-pair-free-ai-code",
-        "Free AI pairing code: {code} — open the General Bots browser extension → Free AI Router and enter it.",
-        params), params));
+    setLocalizedStatus(
+      "info",
+      "login-pair-free-ai-code",
+      "Free AI pairing code: {code} — open the General Bots browser extension → Free AI Router and enter it.",
+      params
+    );
   }
 
   function boot() {
@@ -222,7 +281,12 @@
     readQuery: readQuery,
     claimCode: claimCode,
     openPanel: openPanel,
+    refreshLocale: refreshLocale,
   };
+
+  if (typeof window !== "undefined" && typeof window.addEventListener === "function") {
+    window.addEventListener("localeChanged", refreshLocale);
+  }
 
   if (document.readyState === "loading") {
     document.addEventListener("DOMContentLoaded", boot);

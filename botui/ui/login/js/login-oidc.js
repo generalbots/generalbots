@@ -129,12 +129,53 @@
     return t(entry[0], entry[1]);
   }
 
+  var state = {
+    buttons: [],
+    busy: false,
+    errorCode: "",
+    errorText: ""
+  };
+
   function showError(container, live, text) {
     if (container) {
       container.textContent = text || "";
       container.style.display = text ? "block" : "none";
     }
     if (live) live.textContent = "";
+  }
+
+  function showOidcError(code) {
+    var text = errorMessage(code);
+    state.errorCode = code;
+    state.errorText = text;
+    showError(byId("login-error"), byId("login-live"), text);
+  }
+
+  function refreshError() {
+    if (!state.errorCode) return;
+    var container = byId("login-error");
+    if (!container) return;
+    if (container.textContent && container.textContent !== state.errorText) return;
+    state.errorText = errorMessage(state.errorCode);
+    showError(container, byId("login-live"), state.errorText);
+  }
+
+  function refreshProviderLabels() {
+    var loading = t("login-oauth-loading", "Redirecting…");
+    state.buttons.forEach(function (entry) {
+      entry.label.textContent = entry.button.classList.contains("is-busy")
+        ? loading
+        : t(entry.provider.labelKey, entry.provider.fallback);
+    });
+    if (state.busy) {
+      var live = byId("login-live");
+      if (live && live.textContent) live.textContent = loading;
+    }
+  }
+
+  function refreshLocale() {
+    refreshProviderLabels();
+    refreshError();
   }
 
   function consumeErrorFromQuery() {
@@ -171,6 +212,8 @@
   function renderProviderButtons(slot, divider, providers) {
     if (!slot) return;
     slot.textContent = "";
+    state.buttons = [];
+    state.busy = false;
     if (!providers.length) {
       slot.hidden = true;
       if (divider) divider.hidden = true;
@@ -178,13 +221,13 @@
     }
     slot.hidden = false;
     if (divider) divider.hidden = false;
-    var busy = false;
-    var buttons = [];
+    var buttons = state.buttons;
     providers.forEach(function (provider) {
       var created = makeButton(provider);
+      created.provider = provider;
       created.button.addEventListener("click", function () {
-        if (busy) return;
-        busy = true;
+        if (state.busy) return;
+        state.busy = true;
         buttons.forEach(function (entry) {
           entry.button.disabled = true;
         });
@@ -207,16 +250,13 @@
       slot.appendChild(created.button);
     });
     var reset = function () {
-      busy = false;
+      state.busy = false;
       buttons.forEach(function (entry) {
         entry.button.disabled = false;
         entry.button.classList.remove("is-busy");
         entry.button.removeAttribute("aria-busy");
-        entry.label.textContent = t(
-          PROVIDERS[entry.button.getAttribute("data-provider")].labelKey,
-          PROVIDERS[entry.button.getAttribute("data-provider")].label
-        );
       });
+      refreshProviderLabels();
     };
     if (typeof window !== "undefined" && typeof window.addEventListener === "function") {
       window.addEventListener("pageshow", reset);
@@ -256,13 +296,13 @@
   }
 
   function init() {
-    var errorNode = byId("login-error");
-    var live = byId("login-live");
     var code = consumeErrorFromQuery();
-    if (code) {
-      showError(errorNode, live, errorMessage(code));
-    }
+    if (code) showOidcError(code);
     loadProviders(byId("login-provider-slot"), byId("login-or-divider"));
+  }
+
+  if (typeof window !== "undefined" && typeof window.addEventListener === "function") {
+    window.addEventListener("localeChanged", refreshLocale);
   }
 
   if (typeof module !== "undefined" && module.exports) {
@@ -279,7 +319,8 @@
     window.__gbLoginOidc = {
       sanitizeProviders: sanitizeProviders,
       errorEntry: errorEntry,
-      errorMessage: errorMessage
+      errorMessage: errorMessage,
+      refreshLocale: refreshLocale
     };
   }
   if (typeof document !== "undefined" && typeof window !== "undefined") {

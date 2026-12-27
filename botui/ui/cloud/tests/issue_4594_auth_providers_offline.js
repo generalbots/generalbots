@@ -43,6 +43,8 @@ assert.ok(html.includes('id="provider-form"'), "page renders provider detail for
 assert.ok(html.includes('id="auth-client-secret"') && html.includes('type="password"'), "secret field is write-only password input");
 assert.ok(html.includes('id="auth-test-result"') && html.includes('aria-live="polite"'), "test result is a live status region");
 assert.ok(html.includes('id="auth-secret-status"') && html.includes('role="status"'), "secret state is announced");
+assert.ok(html.includes('id="auth-detail-status"') && html.includes('data-i18n="cloud-auth-providers-status-not-configured"'), "detail status badge is localized before load");
+assert.ok(html.includes('id="auth-detail-status"') && html.includes('aria-live="polite"'), "detail status badge is a live region");
 assert.ok(html.includes('data-action="copy"') && html.includes('id="auth-login-url"'), "login/callback URIs have copy controls");
 assert.ok(!/<script[^>]+src="https?:/.test(html), "no external scripts");
 assert.ok(!/<link[^>]+href="https?:/.test(html), "no external stylesheets");

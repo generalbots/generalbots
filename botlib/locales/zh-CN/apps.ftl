@@ -2244,3 +2244,4 @@ learn-app-status-unavailable = 不可用
 retail-replenish-unlimited = 库存无限，不建议采购。
 retail-replenish-supply-unavailable = 库存供应不可用，因此不建议采购。
 retail-replenish-stock-unavailable = 当前库存数据不可用，因此无法规划补货。
+notes-board = 笔记板

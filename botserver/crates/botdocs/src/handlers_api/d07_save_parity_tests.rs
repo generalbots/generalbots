@@ -235,6 +235,7 @@ fn save_request(content: &str, expected_version: Option<u64>) -> DocsSaveRequest
         id: Some(DOC.to_string()),
         title: "Report".to_string(),
         content: content.to_string(),
+        block_patch: None,
         mode: None,
         expected_version,
         drive_source: None,

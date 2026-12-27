@@ -33,6 +33,21 @@ fn a_numeric_precondition_is_read_as_the_base_revision() {
 }
 
 #[test]
+fn a_block_patch_request_does_not_require_content() {
+    let body = request(
+        r#"{"id":"d-1","expected_version":7,"block_patch":{"ops":[{"index":0,"delete":1,"blocks":["<p>new</p>"]}]}}"#,
+    );
+    assert_eq!(body.content, "");
+    let patch = match body.block_patch.as_ref() {
+        Some(patch) => patch,
+        None => panic!("block_patch must deserialize on the save request"),
+    };
+    assert_eq!(patch.ops.len(), 1);
+    assert_eq!(patch.ops[0].index, 0);
+    assert_eq!(patch.ops[0].delete, 1);
+}
+
+#[test]
 fn a_fractional_precondition_is_rejected() {
     // A revision is a whole sidecar version; accepting 7.5 would silently
     // compare against nothing, so serde must fail the body.

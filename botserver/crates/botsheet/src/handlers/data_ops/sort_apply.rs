@@ -24,6 +24,9 @@ use crate::handlers::cascade::{preflight_recalc_workbook, recalc_after_edit};
 
 type HttpError = (StatusCode, Json<serde_json::Value>);
 
+/// Mirrors the shared planner's row bound (`sort_plan::MAX_SORT_ROWS`).
+const MAX_SORT_ROWS: u32 = 1_048_576;
+
 fn sort_error(status: StatusCode, code: &str, message: String) -> HttpError {
     (
         status,
@@ -78,6 +81,29 @@ pub(super) async fn apply_sort_request(
     user_id: &str,
     req: &SortRequest,
 ) -> Result<(), HttpError> {
+    // Validate the rectangle before materializing rows/formulas so a hostile
+    // or reversed request cannot turn into an unbounded allocation.
+    if req.start_row > req.end_row || req.start_col > req.end_col {
+        return Err(sort_error(
+            StatusCode::BAD_REQUEST,
+            "invalid-range",
+            "Sort range has reversed bounds".to_string(),
+        ));
+    }
+    if req.sort_col < req.start_col || req.sort_col > req.end_col {
+        return Err(sort_error(
+            StatusCode::BAD_REQUEST,
+            "sort-column-outside-range",
+            "Sort column is outside the selected range".to_string(),
+        ));
+    }
+    if req.end_row - req.start_row >= MAX_SORT_ROWS {
+        return Err(sort_error(
+            StatusCode::BAD_REQUEST,
+            "invalid-range",
+            "Sort range is too large".to_string(),
+        ));
+    }
     let index = req.worksheet_index;
     let sheet_name = sheet
         .worksheets

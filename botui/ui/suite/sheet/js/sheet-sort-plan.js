@@ -164,6 +164,12 @@
   function planRowSort(rawRequest) {
     var request = normalizeRequest(rawRequest);
     if (!request.mode) return refuse("invalid-range", "Unknown sort reference mode");
+    var bounds = [request.start_row, request.start_col, request.end_row, request.end_col, request.sort_col];
+    for (var b = 0; b < bounds.length; b += 1) {
+      if (!Number.isInteger(bounds[b]) || bounds[b] < 0) {
+        return refuse("invalid-range", "Sort range bounds must be non-negative integers");
+      }
+    }
     if (request.start_row > request.end_row || request.start_col > request.end_col) {
       return refuse("invalid-range", "Sort range has reversed bounds");
     }
@@ -211,7 +217,7 @@
     var edits = [];
     for (var f = 0; f < request.formulas.length; f += 1) {
       var cell = request.formulas[f];
-      var insideSheet = cell.sheet.toLowerCase() === request.sheet_name.toLowerCase();
+      var insideSheet = refs.asciiLower(cell.sheet) === refs.asciiLower(request.sheet_name);
       var insideRectangle = insideSheet && cell.row >= request.start_row &&
         cell.row <= request.end_row && cell.col >= request.start_col &&
         cell.col <= request.end_col;
@@ -238,17 +244,17 @@
       }
     }
     edits.sort(function (a, b) {
-      var sheetA = a.sheet.toLowerCase();
-      var sheetB = b.sheet.toLowerCase();
-      if (sheetA !== sheetB) return sheetA < sheetB ? -1 : 1;
-      if (a.sheet !== b.sheet) return a.sheet < b.sheet ? -1 : 1;
+      var sheetA = refs.asciiLower(a.sheet);
+      var sheetB = refs.asciiLower(b.sheet);
+      if (sheetA !== sheetB) return refs.compareText(sheetA, sheetB);
+      if (a.sheet !== b.sheet) return refs.compareText(a.sheet, b.sheet);
       if (a.row !== b.row) return a.row - b.row;
       return a.col - b.col;
     });
     var deduped = [];
     edits.forEach(function (edit) {
       var previous = deduped[deduped.length - 1];
-      if (previous && previous.sheet.toLowerCase() === edit.sheet.toLowerCase() &&
+      if (previous && refs.asciiLower(previous.sheet) === refs.asciiLower(edit.sheet) &&
           previous.row === edit.row && previous.col === edit.col) return;
       deduped.push(edit);
     });
@@ -331,6 +337,7 @@
     decodeResponse: decodeResponse,
     planRowSort: planRowSort,
     planRowSortText: planRowSortText,
+    asciiLower: refs.asciiLower,
     translateMovingFormula: refs.translateMovingFormula,
     rewriteExternalFormula: refs.rewriteExternalFormula,
     compareText: refs.compareText

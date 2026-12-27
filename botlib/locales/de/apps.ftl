@@ -2244,3 +2244,4 @@ learn-app-status-unavailable = Nicht verfügbar
 retail-replenish-unlimited = Unbegrenzter Bestand: kein Einkauf vorgeschlagen.
 retail-replenish-supply-unavailable = Die Bestandsversorgung ist nicht verfügbar, daher wird kein Einkauf vorgeschlagen.
 retail-replenish-stock-unavailable = Die Bestandsdaten sind derzeit nicht verfügbar, daher kann keine Nachbestückung geplant werden.
+notes-board = Notizboard

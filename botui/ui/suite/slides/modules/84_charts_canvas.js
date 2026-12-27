@@ -92,19 +92,32 @@
     };
   };
 
+  V.geometry = function (definition) {
+    var source = definition && typeof definition === "object" ? definition : {};
+    if (source.geometry && typeof source.geometry === "object") {
+      var g = source.geometry;
+      return {
+        x: g.x, y: g.y, width: g.width, height: g.height,
+        rotation: g.rotation === undefined ? 0 : g.rotation
+      };
+    }
+    return { x: 80, y: 80, width: 520, height: 310, rotation: 0 };
+  };
+
   V.payload = function (definition, slideIndex) {
     var chart = C.normalize ? C.normalize(definition || {}) : (definition || {});
     var data = V.modelData(chart);
+    var geometry = V.geometry(chart);
     return {
       presentation_id: C.deckId(),
       slide_index: C.num(slideIndex, 0),
       element_id: C.uid("el"),
       element_type: "chart",
-      x: 80,
-      y: 80,
-      width: 520,
-      height: 310,
-      rotation: 0,
+      x: geometry.x,
+      y: geometry.y,
+      width: geometry.width,
+      height: geometry.height,
+      rotation: geometry.rotation,
       chart_type: data.chart_type,
       chart_title: chart.title || "",
       data: JSON.stringify({ labels: data.labels, datasets: data.datasets })
@@ -139,15 +152,36 @@
 
   V.persistChart = function (chart, slideIndex) {
     if (!chart) return null;
-    var payload = V.payload(chart, slideIndex);
-    var pending = null;
-    try { pending = V.persist(payload); } catch (error) { pending = null; }
-    if (!pending || typeof pending.then !== "function") return null;
-    return pending.then(function (saved) {
-      if (typeof C.remove === "function") C.remove(chart.id);
-      if (typeof refreshSlideView === "function") refreshSlideView(payload.slide_index);
-      return saved;
-    });
+    var persist = function () {
+      var payload = V.payload(chart, slideIndex);
+      var pending = null;
+      try { pending = V.persist(payload); } catch (error) { pending = null; }
+      if (!pending || typeof pending.then !== "function") return null;
+      return pending.then(function (saved) {
+        if (typeof C.remove === "function") C.remove(chart.id);
+        if (typeof refreshSlideView === "function") refreshSlideView(payload.slide_index);
+        return saved;
+      });
+    };
+    if (C.columnChart && typeof C.columnChart.validate === "function") {
+      return C.columnChart.validate(chart, V.geometry(chart)).then(function (outcome) {
+        if (!outcome || !outcome.ok) {
+          var error = new Error(outcome && outcome.message ? outcome.message : "chart refused");
+          error.code = outcome && outcome.code;
+          error.outcome = outcome;
+          if (window.GBToasts && typeof window.GBToasts.show === "function") {
+            window.GBToasts.show(
+              C.tr("slides-charts-a11y-default", "Chart"),
+              C.tr("slides-charts-status-invalid", "Could not save this chart."),
+              "error"
+            );
+          }
+          throw error;
+        }
+        return persist();
+      });
+    }
+    return persist();
   };
 
   V.insert = function (definition, slideIndex) {
