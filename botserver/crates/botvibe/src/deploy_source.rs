@@ -153,7 +153,7 @@ fn git_checkout(project: &Project) -> Result<std::path::PathBuf, String> {
 pub fn deploy_revision(project: &Project, rev: Option<&str>) -> Result<Option<String>, String> {
     let cwd = git_checkout(project)?;
     match rev {
-        Some(r) if !r.trim().is_empty() => Ok(Some(r.trim().to_string())),
+        Some(r) if !r.trim().is_empty() => resolve_git_commit(&cwd, r.trim()).map(Some),
         _ => {
             let head = git_run(&cwd, &["rev-parse", "HEAD"]).unwrap_or_else(|e| {
                 log::warn!("git rev-parse HEAD failed: {e}");
@@ -166,6 +166,17 @@ pub fn deploy_revision(project: &Project, rev: Option<&str>) -> Result<Option<St
             }
         }
     }
+}
+
+/// Resolve an explicit revision as a commit object before using it as a
+/// `git archive` argument. `--end-of-options` prevents a caller-supplied
+/// revision beginning with `-` from being interpreted as a Git option.
+fn resolve_git_commit(cwd: &std::path::Path, revision: &str) -> Result<String, String> {
+    let commitish = format!("{revision}^{{commit}}");
+    git_run(
+        cwd,
+        &["rev-parse", "--verify", "--end-of-options", &commitish],
+    )
 }
 
 fn deploy_budget_error(violation: &BudgetViolation, metas: &[PayloadFileMeta]) -> String {
@@ -430,6 +441,37 @@ mod tests {
     fn deploy_revision_requires_git_mode() {
         let p = test_project("Native Site", "native");
         assert!(deploy_revision(&p, None).is_err());
+    }
+
+    #[test]
+    fn explicit_revision_resolves_to_commit_and_cannot_be_a_git_option() {
+        let base =
+            std::env::temp_dir().join(format!("vibe-deploy-revision-{}", uuid::Uuid::new_v4()));
+        std::fs::create_dir_all(&base).expect("create temp repo");
+        run_git(&base, &["init", "-b", "main"]);
+        std::fs::write(base.join("index.html"), "committed-head").expect("write committed file");
+        run_git(&base, &["add", "-A"]);
+        run_git(
+            &base,
+            &[
+                "-c",
+                "user.name=Vibe Test",
+                "-c",
+                "user.email=vibe@test.local",
+                "commit",
+                "-m",
+                "initial",
+            ],
+        );
+
+        let expected = git_run(&base, &["rev-parse", "HEAD"]).expect("resolve HEAD");
+        assert_eq!(
+            resolve_git_commit(&base, "HEAD").expect("explicit HEAD"),
+            expected
+        );
+        assert!(resolve_git_commit(&base, "--remote=ssh://example.invalid/repo").is_err());
+
+        let _ = std::fs::remove_dir_all(&base);
     }
 
     #[test]
