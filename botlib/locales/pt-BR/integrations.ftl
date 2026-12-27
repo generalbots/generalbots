@@ -861,6 +861,12 @@ integrations-publishing-image-types = Tipos de imagem: {types}
 integrations-publishing-video-types = Tipos de vídeo: {types}
 integrations-publishing-attachments-limit = Até {count} anexo(s) por publicação
 
+# #4587 — conexão de instância Mastodon, verificação de conta e limites de publicação
+integrations-mastodon-connect-note = Conecte uma instância Mastodon HTTPS pública com um token de acesso que tenha read:accounts, read:statuses, write:media e write:statuses. O token fica no Vault e é vinculado ao host da instância.
+integrations-mastodon-publishing-note = Publicações de até 500 caracteres com visibilidade, texto de spoiler/CW e uma imagem PNG/JPEG/GIF/WebP ou vídeo MP4/WebM/QuickTime de até 16 MiB. O processamento assíncrono de mídia é consultado antes de criar a publicação.
+integrations-mastodon-account-label = Conta autenticada: {account}
+integrations-mastodon-account-error = Não foi possível verificar a conta Mastodon desta conexão.
+
 # #4583 — OAuth do Google Business Profile, seleção de local e limites de posts locais
 integrations-google-business-connect-note = Conecte com Google OAuth usando o escopo dedicado business.manage. Os tokens de acesso e atualização ficam no Vault; após conectar, escolha a conta do Business Profile e o local.
 integrations-google-business-publishing-note = Texto com até 1500 caracteres, uma foto JPEG/PNG pública em HTTPS com até 5 MB e um link de chamada para ação. Posts locais em vídeo são rejeitados explicitamente; erros de cota e de API são informados por recibo.
@@ -884,6 +890,10 @@ integrations-google-business-picker-selected = Local selecionado: {location}
 # #4578 — LinkedIn Organic member/page connection, author discovery and publishing limits
 integrations-linkedin-organic-connect-note = Conecte com um token de acesso OAuth 2.0 do LinkedIn e seletores opcionais de membro ou página de organização. Os tokens ficam no Vault; os ids de membro e organização são seletores de destino não secretos.
 integrations-linkedin-organic-publishing-note = Texto até 3000 caracteres, imagens PNG/JPEG/GIF até 10 MiB e vídeo MP4 até 5 GiB e 15 minutos. Autores de membro/página são descobertos via LinkedIn, uploads usam initializeUpload e cada publicação envia o cabeçalho LinkedIn-Version.
+
+# #4579 — conexão OAuth do Threads, resolução do id do usuário e limites de publicação
+integrations-threads-connect-note = Conecte o Threads por meio de um app Meta com o caso de uso Threads API e os escopos threads_basic e threads_content_publish. Os tokens de autorização ficam no Vault e nunca são gravados na configuração do bot.
+integrations-threads-publishing-note = Texto até 500 caracteres, imagens JPEG/PNG até 8 MB e vídeo MP4/MOV até 1 GB e 5 minutos. Os contêineres do Threads são consultados até o fim do processamento e depois publicados com o id da postagem e o permalink retornados.
 
 # #4746 — Integrations app MVP: API keys, webhooks, connectors, ETL fixture e sincronização
 integrations-access-tab = Chaves de API e webhooks

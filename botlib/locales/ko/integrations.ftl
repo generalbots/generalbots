@@ -861,6 +861,12 @@ integrations-publishing-image-types = 이미지 형식: {types}
 integrations-publishing-video-types = 동영상 형식: {types}
 integrations-publishing-attachments-limit = 게시물당 첨부 최대 {count}개
 
+# #4587 — Mastodon 인스턴스 연결, 계정 확인 및 게시 제한
+integrations-mastodon-connect-note = 공개 HTTPS Mastodon 인스턴스를 read:accounts, read:statuses, write:media, write:statuses 권한이 있는 액세스 토큰으로 연결하세요. 토큰은 Vault에 저장되며 해당 인스턴스 호스트에 바인딩됩니다.
+integrations-mastodon-publishing-note = 최대 500자의 상태(공개 범위, 스포일러/CW 텍스트 포함)와 최대 16MiB의 PNG/JPEG/GIF/WebP 이미지 또는 MP4/WebM/QuickTime 동영상 1개를 게시할 수 있습니다. 상태를 만들기 전에 비동기 미디어 처리를 폴링합니다.
+integrations-mastodon-account-label = 인증된 계정: {account}
+integrations-mastodon-account-error = 이 연결의 Mastodon 계정을 확인할 수 없습니다.
+
 # #4583 — Google Business Profile OAuth, 위치 선택 및 로컬 게시물 제한
 integrations-google-business-connect-note = 전용 business.manage 범위로 Google OAuth에 연결합니다. 액세스 및 새로 고침 토큰은 Vault에 저장됩니다. 연결 후 Business Profile 계정과 위치를 선택하세요.
 integrations-google-business-publishing-note = 텍스트 최대 1500자, 공개 HTTPS JPEG/PNG 사진 1장(최대 5MB), 콜 투 액션 링크를 지원합니다. 동영상 로컬 게시물은 명시적으로 거부되며 할당량 및 API 오류는 영수증별로 보고됩니다.
@@ -884,6 +890,10 @@ integrations-google-business-picker-selected = 선택한 위치: {location}
 # #4578 — LinkedIn Organic member/page connection, author discovery and publishing limits
 integrations-linkedin-organic-connect-note = LinkedIn OAuth 2.0 액세스 토큰과 선택적 멤버 또는 조직 페이지 선택기로 연결하세요. 토큰은 Vault에 보관되며 멤버 및 조직 ID는 비밀 정보가 아닌 대상 선택기입니다.
 integrations-linkedin-organic-publishing-note = 텍스트 최대 3000자, PNG/JPEG/GIF 이미지 최대 10 MiB, MP4 동영상 최대 5 GiB 및 15분. 멤버/페이지 작성자는 LinkedIn을 통해 검색되며 업로드는 initializeUpload를 사용하고 모든 게시물은 LinkedIn-Version 헤더를 보냅니다.
+
+# #4579 — Threads OAuth 연결, 사용자 ID 확인 및 게시 제한
+integrations-threads-connect-note = Threads API 사용 사례와 threads_basic, threads_content_publish 범위가 있는 Meta 앱을 통해 Threads에 연결합니다. 인증 토큰은 Vault에 저장되며 봇 구성에 기록되지 않습니다.
+integrations-threads-publishing-note = 텍스트 최대 500자, JPEG/PNG 이미지 최대 8MB, MP4/MOV 동영상 최대 1GB 및 5분. Threads 컨테이너는 처리가 끝날 때까지 폴링된 후 반환된 게시물 ID와 퍼머링크로 게시됩니다.
 
 # #4746 — Integrations app MVP: API 키, 웹훅, 커넥터, ETL 픽스처 및 동기화
 integrations-access-tab = API 키 및 웹훅

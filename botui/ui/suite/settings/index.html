@@ -72,6 +72,9 @@
         <div hx-get="/suite/settings/partials/22_sample.html" hx-trigger="load" hx-swap="outerHTML"></div>
         <!-- #4179 — Settings → File associations (Desktop Edition). -->
         <div hx-get="/suite/settings/partials/23_file_associations.html" hx-trigger="load" hx-swap="outerHTML"></div>
+        <!-- #4773 — Settings → App permissions and admin directory policy. -->
+        <div hx-get="/suite/settings/partials/24_app_permissions.html" hx-trigger="load" hx-swap="outerHTML"></div>
+        <div hx-get="/suite/settings/partials/25_directory_policy.html" hx-trigger="load" hx-swap="outerHTML"></div>
 
         <!-- #3470 — Apply / Revert / Cancel for previewed appearance changes.
              Always visible so pending work can never look saved by accident. -->
@@ -127,6 +130,9 @@
 <link rel="stylesheet" href="/suite/settings/settings-file-associations.css?v=1" />
 <script src="/suite/js/window-manager/01c_desktop_catalog.js?v=1"></script>
 <script src="/suite/settings/settings-file-associations.js?v=1"></script>
+<script src="/suite/settings/settings-user-preferences.js?v=1"></script>
+<script src="/suite/settings/settings-app-permissions.js?v=1"></script>
+<script src="/suite/settings/settings-directory-policy.js?v=1"></script>
 
 <!-- Sidebar overlay for mobile -->
 <div class="sidebar-overlay" id="sidebar-overlay" onclick="toggleSettingsSidebar()"></div>

@@ -861,6 +861,12 @@ integrations-publishing-image-types = Bildtypen: {types}
 integrations-publishing-video-types = Videotypen: {types}
 integrations-publishing-attachments-limit = Bis zu {count} Anhang/Anhänge pro Beitrag
 
+# #4587 — Mastodon-Instanzverbindung, Kontoprüfung und Veröffentlichungslimits
+integrations-mastodon-connect-note = Verbinde eine öffentliche Mastodon-Instanz per HTTPS mit einem Zugriffstoken für read:accounts, read:statuses, write:media und write:statuses. Das Token bleibt im Vault und ist an den Instanz-Host gebunden.
+integrations-mastodon-publishing-note = Status bis 500 Zeichen mit Sichtbarkeit, Spoiler/CW-Text und einem PNG/JPEG/GIF/WebP-Bild oder MP4/WebM/QuickTime-Video bis 16 MiB. Die asynchrone Medienverarbeitung wird vor dem Erstellen des Status abgefragt.
+integrations-mastodon-account-label = Authentifiziertes Konto: {account}
+integrations-mastodon-account-error = Das Mastodon-Konto dieser Verbindung konnte nicht überprüft werden.
+
 # #4583 — Google Business Profile OAuth, Standortauswahl und Grenzen für lokale Beiträge
 integrations-google-business-connect-note = Verbinde über Google OAuth mit dem dedizierten Scope business.manage. Zugriffs- und Aktualisierungstoken bleiben im Vault; wähle nach dem Verbinden das Business-Profile-Konto und den Standort.
 integrations-google-business-publishing-note = Text bis 1500 Zeichen, ein öffentliches HTTPS-JPEG/PNG-Foto bis 5 MB und ein Call-to-Action-Link. Video-Beiträge werden ausdrücklich abgelehnt; Kontingent- und API-Fehler werden pro Beleg gemeldet.
@@ -903,6 +909,10 @@ integrations-telegram-picker-error = Telegram-Chat-Ermittlung oder -Auswahl fehl
 integrations-telegram-picker-no-chats = Für diesen Bot-Token wurden keine geeigneten Kanäle oder Gruppen zurückgegeben. Chat-ID oder @kanal manuell eingeben.
 integrations-telegram-picker-select-chat = Einen Kanal oder eine Gruppe zum Speichern auswählen.
 integrations-telegram-picker-selected = Ausgewählter Chat: {chat}
+
+# #4579 — Threads-OAuth-Verbindung, Benutzer-ID-Auflösung und Veröffentlichungslimits
+integrations-threads-connect-note = Verbinde Threads über eine Meta-App mit dem Threads-API-Anwendungsfall und den Scopes threads_basic und threads_content_publish. Autorisierungstokens bleiben im Vault und werden nie in die Bot-Konfiguration geschrieben.
+integrations-threads-publishing-note = Text bis 500 Zeichen, JPEG/PNG-Bilder bis 8 MB und MP4/MOV-Video bis 1 GB und 5 Minuten. Threads-Container werden bis zum Abschluss der Verarbeitung abgefragt und dann mit der zurückgegebenen Beitrags-ID und dem Permalink veröffentlicht.
 
 # #4746 — Integrations app MVP: API-Schlüssel, Webhooks, Konnektoren, ETL-Fixture und Synchronisierung
 integrations-access-tab = API-Schlüssel & Webhooks

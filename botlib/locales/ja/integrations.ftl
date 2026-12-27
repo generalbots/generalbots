@@ -861,6 +861,12 @@ integrations-publishing-image-types = 画像形式: {types}
 integrations-publishing-video-types = 動画形式: {types}
 integrations-publishing-attachments-limit = 1 投稿あたり最大 {count} 添付
 
+# #4587 — Mastodon インスタンス接続、アカウント確認、公開制限
+integrations-mastodon-connect-note = 公開 HTTPS の Mastodon インスタンスに、read:accounts、read:statuses、write:media、write:statuses を持つアクセストークンで接続します。トークンは Vault に保存され、インスタンスのホストに紐付けられます。
+integrations-mastodon-publishing-note = 最大 500 文字のステータス（公開範囲、スポイラー/CW テキスト付き）と、16 MiB までの PNG/JPEG/GIF/WebP 画像または MP4/WebM/QuickTime 動画 1 件を投稿できます。ステータス作成前に非同期メディア処理をポーリングします。
+integrations-mastodon-account-label = 認証済みアカウント: {account}
+integrations-mastodon-account-error = この接続の Mastodon アカウントを確認できませんでした。
+
 # #4583 — Google Business Profile の OAuth、拠点選択、ローカル投稿の制限
 integrations-google-business-connect-note = 専用の business.manage スコープで Google OAuth に接続します。アクセストークンとリフレッシュトークンは Vault に保存されます。接続後、Business Profile のアカウントと拠点を選択してください。
 integrations-google-business-publishing-note = テキストは 1500 文字まで、HTTPS の公開 JPEG/PNG 写真を 1 枚（5 MB まで）、コールトゥアクションのリンクに対応します。動画のローカル投稿は明示的に拒否され、クォータや API のエラーはレシートごとに報告されます。
@@ -884,6 +890,10 @@ integrations-google-business-picker-selected = 選択した拠点: {location}
 # #4578 — LinkedIn Organic member/page connection, author discovery and publishing limits
 integrations-linkedin-organic-connect-note = LinkedIn の OAuth 2.0 アクセストークンと、任意のメンバーまたは組織ページのセレクターで接続します。トークンは Vault に保存され、メンバー ID と組織 ID は非シークレットのターゲットセレクターです。
 integrations-linkedin-organic-publishing-note = テキストは最大 3000 文字、PNG/JPEG/GIF 画像は最大 10 MiB、MP4 動画は最大 5 GiB かつ 15 分です。メンバー/ページの投稿者を LinkedIn から検出し、アップロードには initializeUpload、各投稿には LinkedIn-Version ヘッダーを使用します。
+
+# #4579 — Threads OAuth 接続、ユーザー ID 解決、公開制限
+integrations-threads-connect-note = Threads API のユースケースと threads_basic、threads_content_publish スコープを持つ Meta アプリで Threads に接続します。認可トークンは Vault に保存され、ボット設定には書き込まれません。
+integrations-threads-publishing-note = テキストは最大 500 文字、JPEG/PNG 画像は最大 8 MB、MP4/MOV 動画は最大 1 GB かつ 5 分です。Threads コンテナは処理完了までポーリングされ、返された投稿 ID とパーマリンクで公開されます。
 
 # #4746 — Integrations app MVP: API キー、Webhook、コネクター、ETL フィクスチャー、同期
 integrations-access-tab = API キーと Webhook

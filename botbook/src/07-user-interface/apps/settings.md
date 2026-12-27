@@ -18,8 +18,8 @@ are an administrator. The rules live in one table, `settings/nav-registry.js`.
 | Group | Sections |
 |---|---|
 | **Personal** | Profile, Security, Protection, Custom instructions, Appearance, Language, Notifications |
-| **Workspace** | Storage, Integrations, AI accounts, Agent Mode, Command sandbox, Usage & limits, Vibe, Privacy, Memory, and Billing in cloud deployments |
-| **Administration** (admins only) | Model, On-device AI, Ledger, Users, Groups, Bots, DNS, Audit Log, Organizations, Site Builder |
+| **Workspace** | Storage, Integrations, AI accounts, Agent Mode, Command sandbox, Usage & limits, Vibe, Privacy, App permissions, Memory, and Billing in cloud deployments |
+| **Administration** (admins only) | Model, On-device AI, Ledger, Users, Groups, Directory policy, Bots, DNS, Audit Log, Organizations, Site Builder |
 | **System** | Operating System and Updates (shell editions only), About, Licenses, Versions |
 
 Advanced sections stay hidden until **Preview** mode is switched on in the left
@@ -39,10 +39,19 @@ never opens, so the page cannot show two navigation systems.
 
 In **Appearance**, choose Light, Dark or System and select an accent independently.
 System follows changes to your operating system's color scheme. Default restores
-the Light scheme and the General Bots accent. Saved choices are shared by the
-desktop and Assistant in the same browser. Applying a wallpaper changes the desktop background immediately, stores the choice in
-`localStorage` under `gb-wallpaper`, and tells the desktop to repaint. The
-choice survives a reload and applies to every suite page of that browser.
+the Light scheme and the General Bots accent. Applying a wallpaper changes the
+desktop background immediately, stores the choice in `localStorage` under
+`gb-wallpaper`, and tells the desktop to repaint. Theme, wallpaper, date/time
+format and first day of week are saved to the signed-in account in
+`user_preferences` through `GET|PUT /api/user/preferences`; language persists to
+the same `user_preferences.locale` key through `POST /api/i18n/preference`.
+The same choices return on a reload or another browser, and the preferences
+endpoint validates every key (accent ids, wallpaper ids, supported locales and
+formats) before storing it. The deterministic Settings sample fixture
+(`botsettings::sample_fixture::seed_sample_fixture`) seeds theme, locale,
+wallpaper and regional values for the sample tenant when the sample-data seed
+runs. The **Sample templates** section's saved language follows the same
+`locale` key.
 
 ### Finding a setting and previewing appearance
 
@@ -142,7 +151,23 @@ itself (`GET /api/ai-accounts/:provider/models`), saved in one call
 For an agent that is *not* connected the same catalogue is shown read-only, with
 the reason: the chat menu only lists models of a connected agent, so the
 switches would save a choice that changes nothing. **Use in chat** and **Use for
-Vibe** appear only after the account is connected.
+Vibe** appear only after the account is connected. The Settings sample fixture
+includes one expired `claude-code` account state with no credentials, e-mail or
+Vault path, so the panel shows a real non-connected state instead of pretending
+an account is linked.
+
+## App permissions
+
+**Settings › App permissions** lists the stored consent grants the assistant
+holds for your account — app, action class, scope (always, this run, this
+workspace or this conversation), expiry and whether the grant is active — from
+`GET /api/user/app-permissions`. **Revoke** deletes one grant with
+`DELETE /api/user/app-permissions/:id`; the next action asks for consent again.
+The list is scoped to the signed-in user on the server, so a grant id from
+another account is never addressable. The list shows the effective expiry,
+including the end-of-month cap that applies to sensitive `payment` grants, and
+sensitive per-call prompts such as a payment or destructive action still happen
+in the chat bar.
 
 ## Administrators
 
@@ -154,6 +179,16 @@ is kept as a redirect stub so bookmarks keep working.
 **Model** and **On-device AI** are administrator sections: a non-admin who
 reaches them through the API is refused by the server, which is why the panel
 also says "Only the administrator can change the model."
+
+**Directory policy** (admins only) edits the identity directory's password
+complexity rules — minimum/maximum length and the four character-class
+switches — through `GET|PUT /api/directory/policy`; saving pushes them into the
+directory, and the maximum length is applied by General Bots when a password is
+set because the directory has no maximum-length field. The effective MFA policy
+is shown read-only from the directory login policy with the reason stated on the
+page: forcing MFA before accounts enrol a factor can lock them out, so it stays
+a directory-console decision. Non-admins are refused by the server as well as
+having the section hidden.
 
 ## Operating System (shell editions only)
 
@@ -177,15 +212,18 @@ all hold.
 ## Limits
 
 - Settings does not override policy: password rules, MFA enrolment and
-  integrations are governed by the directory/deployment, so some toggles are
-  informational rather than actionable.
-- There is no Settings › App permissions section; app grants are reviewed and
-  revoked from the chat bar (see [Approving what the assistant does](../consent-prompts.md)).
+  integrations are governed by the directory/deployment. The admin **Directory
+  policy** section can push the password complexity rules through the directory
+  API and reports the effective MFA policy, but MFA enforcement remains a
+  read-only directory-console decision.
+- App grants are listed and revoked in **Settings › App permissions**; sensitive
+  per-call prompts such as payments and destructive actions still appear in the
+  chat bar (see [Approving what the assistant does](../consent-prompts.md)).
 
 ## Related
 
 - [Settings architecture](../../13-ai-os/settings-architecture.md) — the nav registry, edition detection and OS routes
-- [Approving what the assistant does](../consent-prompts.md) — where permissions are actually revoked
+- [Approving what the assistant does](../consent-prompts.md) — how consent prompts work in the chat bar
 - [Memory](./memory.md) — the durable memory list
 - [Admin - Administration Panel](./admin.md) — the administration pages behind these sections
 - [Apps overview](./) — stability classification for the whole suite

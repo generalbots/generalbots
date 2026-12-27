@@ -1,0 +1,82 @@
+<!-- Settings → Directory policy (admin): edits the directory password policy
+     via GET/PUT /api/directory/policy and shows the effective MFA policy
+     read-only (forcing MFA without enrolled factors would lock accounts out). -->
+<section id="directory-policy-section" class="settings-section" data-admin-only="true" aria-labelledby="directory-policy-heading">
+    <div class="section-header">
+        <h1 id="directory-policy-heading" data-i18n="settings-directory-policy-title">Directory policy</h1>
+        <p class="subtitle" data-i18n="settings-directory-policy-subtitle">Password rules applied by the identity directory, and the MFA policy currently in force.</p>
+        <p class="subtitle"><a href="#" class="info-link" onclick="return openZitadelConsole();" data-i18n="settings-directory-policy-open-directory">Open directory console</a></p>
+    </div>
+
+    <div class="setting-card">
+        <div class="card-header">
+            <h2 data-i18n="settings-directory-policy-password-title">Password policy</h2>
+            <span id="directory-policy-source" class="badge" role="status" aria-live="polite"></span>
+        </div>
+        <p class="setting-desc" data-i18n="settings-directory-policy-password-desc">Saving pushes these rules into the identity directory and uses them the next time a password is set.</p>
+        <form id="directory-password-policy-form">
+            <div class="form-grid">
+                <div class="form-group">
+                    <label for="directory-policy-min-length" data-i18n="settings-directory-policy-min-length">Minimum length</label>
+                    <input id="directory-policy-min-length" name="min_length" type="number" min="8" max="128" required>
+                </div>
+                <div class="form-group">
+                    <label for="directory-policy-max-length" data-i18n="settings-directory-policy-max-length">Maximum length</label>
+                    <input id="directory-policy-max-length" name="max_length" type="number" min="8" max="128" required>
+                </div>
+            </div>
+            <div class="setting-row">
+                <div class="setting-info">
+                    <span class="setting-title" data-i18n="settings-directory-policy-require-lowercase">Require lowercase letters</span>
+                </div>
+                <label class="toggle">
+                    <input type="checkbox" id="directory-policy-lowercase" name="require_lowercase" role="switch">
+                    <span class="toggle-slider"></span>
+                </label>
+            </div>
+            <div class="setting-row">
+                <div class="setting-info">
+                    <span class="setting-title" data-i18n="settings-directory-policy-require-uppercase">Require uppercase letters</span>
+                </div>
+                <label class="toggle">
+                    <input type="checkbox" id="directory-policy-uppercase" name="require_uppercase" role="switch">
+                    <span class="toggle-slider"></span>
+                </label>
+            </div>
+            <div class="setting-row">
+                <div class="setting-info">
+                    <span class="setting-title" data-i18n="settings-directory-policy-require-digit">Require a number</span>
+                </div>
+                <label class="toggle">
+                    <input type="checkbox" id="directory-policy-digit" name="require_digit" role="switch">
+                    <span class="toggle-slider"></span>
+                </label>
+            </div>
+            <div class="setting-row">
+                <div class="setting-info">
+                    <span class="setting-title" data-i18n="settings-directory-policy-require-symbol">Require a symbol</span>
+                </div>
+                <label class="toggle">
+                    <input type="checkbox" id="directory-policy-symbol" name="require_symbol" role="switch">
+                    <span class="toggle-slider"></span>
+                </label>
+            </div>
+            <p class="setting-desc" data-i18n="settings-directory-policy-max-length-note">The directory has no maximum-length field; the maximum is enforced by General Bots when a password is set.</p>
+            <div class="form-actions">
+                <button type="submit" class="btn-primary" id="directory-policy-save" data-i18n="settings-directory-policy-save">Save password policy</button>
+            </div>
+            <p id="directory-policy-status" class="setting-desc" role="status" aria-live="polite" aria-atomic="true"></p>
+        </form>
+    </div>
+
+    <div class="setting-card">
+        <div class="card-header">
+            <h2 data-i18n="settings-directory-policy-mfa-title">Multi-factor authentication</h2>
+        </div>
+        <p class="setting-desc" data-i18n="settings-directory-policy-mfa-desc">The effective MFA policy read from the directory login policy.</p>
+        <div id="directory-policy-mfa" role="status" aria-live="polite" aria-atomic="true">
+            <p class="setting-desc" data-i18n="settings-directory-policy-loading">Loading directory policy…</p>
+        </div>
+        <p class="setting-desc" data-i18n="settings-directory-policy-mfa-note">MFA is read-only here on purpose: enforcing it before accounts enrol a factor can lock them out. Change it in the directory console.</p>
+    </div>
+</section>

@@ -23,14 +23,17 @@ pub mod rbac;
 #[cfg(feature = "rbac")]
 pub mod rbac_kb;
 pub mod rbac_ui;
+pub mod sample_fixture;
 pub mod security_admin;
 mod settings_scope;
 pub mod settings_api;
+pub mod settings_app_permissions;
 pub mod settings_billing;
 pub mod settings_credentials;
 pub mod settings_digest;
 pub mod settings_memory;
 pub mod settings_oauth;
+pub mod settings_preferences;
 pub mod settings_profile;
 pub mod settings_ui;
 pub mod settings_usage;

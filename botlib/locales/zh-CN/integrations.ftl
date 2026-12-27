@@ -861,6 +861,12 @@ integrations-publishing-image-types = 图片类型：{types}
 integrations-publishing-video-types = 视频类型：{types}
 integrations-publishing-attachments-limit = 每条发布最多 {count} 个附件
 
+# #4587 — Mastodon 实例连接、账户验证与发布限制
+integrations-mastodon-connect-note = 使用具有 read:accounts、read:statuses、write:media 和 write:statuses 权限的访问令牌连接公开的 HTTPS Mastodon 实例。令牌保存在 Vault 中，并绑定到该实例主机。
+integrations-mastodon-publishing-note = 发布最多 500 字符的状态，可设置可见性、内容警告文本，并可附带一张不超过 16 MiB 的 PNG/JPEG/GIF/WebP 图片或 MP4/WebM/QuickTime 视频。创建状态前会轮询异步媒体处理。
+integrations-mastodon-account-label = 已认证账户：{account}
+integrations-mastodon-account-error = 无法验证此连接的 Mastodon 账户。
+
 # #4583 — Google Business Profile OAuth、位置选择和本地帖子限制
 integrations-google-business-connect-note = 使用专用 business.manage 范围通过 Google OAuth 连接。访问令牌和刷新令牌保留在 Vault 中；连接后请选择 Business Profile 账户和位置。
 integrations-google-business-publishing-note = 文本最多 1500 个字符，一张公开 HTTPS JPEG/PNG 照片（最大 5 MB）以及行动号召链接。视频本地帖子会被明确拒绝；配额和 API 错误按回执报告。
@@ -884,6 +890,10 @@ integrations-google-business-picker-selected = 已选位置：{location}
 # #4578 — LinkedIn Organic member/page connection, author discovery and publishing limits
 integrations-linkedin-organic-connect-note = 使用 LinkedIn OAuth 2.0 访问令牌以及可选的成员或组织页面选择器进行连接。令牌保存在 Vault 中；成员和组织 ID 是非机密的目标选择器。
 integrations-linkedin-organic-publishing-note = 文本最多 3000 个字符，PNG/JPEG/GIF 图片最大 10 MiB，MP4 视频最大 5 GiB 且不超过 15 分钟。成员/页面作者通过 LinkedIn 发现，上传使用 initializeUpload，每条帖子都发送 LinkedIn-Version 标头。
+
+# #4579 — Threads OAuth 连接、用户 ID 解析与发布限制
+integrations-threads-connect-note = 使用带有 Threads API 用例以及 threads_basic 和 threads_content_publish 范围的 Meta 应用连接 Threads。授权令牌保存在 Vault 中，绝不会写入机器人配置。
+integrations-threads-publishing-note = 文本最多 500 个字符，JPEG/PNG 图片最大 8 MB，MP4/MOV 视频最大 1 GB 且不超过 5 分钟。Threads 容器会轮询直到处理完成，然后使用返回的帖子 ID 和永久链接发布。
 
 # #4746 — Integrations app MVP: API 密钥、Webhook、连接器、ETL 固定数据和同步
 integrations-access-tab = API 密钥与 Webhook

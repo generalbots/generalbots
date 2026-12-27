@@ -861,6 +861,12 @@ integrations-publishing-image-types = Types d'image : {types}
 integrations-publishing-video-types = Types de vidéo : {types}
 integrations-publishing-attachments-limit = Jusqu'à {count} pièce(s) jointe(s) par publication
 
+# #4587 — connexion d'instance Mastodon, vérification du compte et limites de publication
+integrations-mastodon-connect-note = Connectez une instance Mastodon HTTPS publique avec un jeton d'accès disposant de read:accounts, read:statuses, write:media et write:statuses. Le jeton reste dans le Vault et est lié à l'hôte de l'instance.
+integrations-mastodon-publishing-note = Statuts jusqu'à 500 caractères avec visibilité, texte de spoiler/CW et une image PNG/JPEG/GIF/WebP ou une vidéo MP4/WebM/QuickTime jusqu'à 16 Mio. Le traitement asynchrone des médias est interrogé avant la création du statut.
+integrations-mastodon-account-label = Compte authentifié : {account}
+integrations-mastodon-account-error = Impossible de vérifier le compte Mastodon pour cette connexion.
+
 # #4583 — Google Business Profile OAuth, sélection du lieu et limites des publications locales
 integrations-google-business-connect-note = Connectez-vous avec Google OAuth en utilisant la portée dédiée business.manage. Les jetons d'accès et d'actualisation restent dans le coffre ; après la connexion, choisissez le compte Business Profile et le lieu.
 integrations-google-business-publishing-note = Texte jusqu'à 1500 caractères, une photo JPEG/PNG publique en HTTPS jusqu'à 5 Mo et un lien d'appel à l'action. Les publications locales vidéo sont explicitement refusées ; les erreurs de quota et d'API sont signalées par reçu.
@@ -903,6 +909,10 @@ integrations-telegram-picker-error = La découverte ou la sélection du chat Tel
 integrations-telegram-picker-no-chats = Aucun canal ou groupe éligible n'a été renvoyé pour ce jeton de bot. Saisissez manuellement un ID de chat ou @canal.
 integrations-telegram-picker-select-chat = Sélectionnez un canal ou groupe à enregistrer.
 integrations-telegram-picker-selected = Chat sélectionné : {chat}
+
+# #4579 — connexion OAuth Threads, résolution de l'id utilisateur et limites de publication
+integrations-threads-connect-note = Connectez Threads via une application Meta avec le cas d'usage API Threads et les portées threads_basic et threads_content_publish. Les jetons d'autorisation restent dans le Vault et ne sont jamais écrits dans la configuration du bot.
+integrations-threads-publishing-note = Texte jusqu'à 500 caractères, images JPEG/PNG jusqu'à 8 Mo et vidéo MP4/MOV jusqu'à 1 Go et 5 minutes. Les conteneurs Threads sont interrogés jusqu'à la fin du traitement, puis publiés avec l'id de publication et le permalien renvoyés.
 
 # #4746 — Integrations app MVP : clés API, webhooks, connecteurs, fixture ETL et synchronisation
 integrations-access-tab = Clés API et webhooks
