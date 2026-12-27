@@ -26,6 +26,7 @@ Advanced sections stay hidden until **Preview** mode is switched on in the left
 sidebar. Administration sections are hidden for non-administrators and the
 server checks authorization again on every request behind them — the hiding is a
 convenience, not the gate.
+If the Versions panel cannot load, its Retry action performs a new request.
 
 ## Shared window frame
 

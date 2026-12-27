@@ -143,6 +143,7 @@
           container.setAttribute("aria-busy", "false");
         })
         .catch(function () {
+          versionsLoaded = false;
           container.setAttribute("aria-busy", "false");
           container.setAttribute("role", "alert");
           container.setAttribute("aria-live", "assertive");
