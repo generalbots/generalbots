@@ -36,9 +36,10 @@
                     return r.json();
                 })
                 .then(function (data) {
-                    var list = Array.isArray(data) ? data : [];
+                    var list = Array.isArray(data) ? data
+                        : (data && Array.isArray(data.calendars) ? data.calendars : []);
                     if (!list.length) calendarsPromise = null;
-                    return list;
+                    return list.filter(function (cal) { return cal && cal.id; });
                 })
                 .catch(function (err) {
                     calendarsPromise = null;
@@ -56,7 +57,8 @@
     function resolveCalendarId(preferred) {
         if (preferred) return Promise.resolve(preferred);
         var fromDom = document.querySelector(".calendar-item[data-calendar-id]");
-        if (fromDom) return Promise.resolve(fromDom.getAttribute("data-calendar-id"));
+        var domId = fromDom ? fromDom.getAttribute("data-calendar-id") : "";
+        if (domId && domId !== "default") return Promise.resolve(domId);
         return calendars().then(function (list) {
             var cal = primary(list);
             return cal ? cal.id : "";

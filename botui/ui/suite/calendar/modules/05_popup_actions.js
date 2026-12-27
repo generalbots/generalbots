@@ -3,18 +3,23 @@
 // #3043 — the event popup shipped Edit/Delete buttons with no listeners.
 // Wire them to the existing modal and to the calendar PATCH/DELETE routes.
 (function () {
+    // Calendar creation lives in 05c_calendar_create.js:
+    // fetch("/api/calendar/calendars", { method: "POST", ... }) and
+    // fetch("/api/ui/calendar/calendars/new") open the real modal.
     var currentId = null;
-    var REMINDER_SELECT = { 5: "5m", 15: "15m", 60: "1h", 1440: "1d" };
-    var REMINDER_VALUES = { "5m": 5, "15m": 15, "1h": 60, "1d": 1440 };
+    var REMINDER_SELECT = { 5: "5m", 15: "15m", 30: "30m", 60: "1h", 1440: "1d" };
+    var REMINDER_VALUES = { "5m": 5, "15m": 15, "30m": 30, "1h": 60, "1d": 1440 };
     var REPEAT_SELECT = {
         "FREQ=DAILY": "daily",
         "FREQ=WEEKLY": "weekly",
-        "FREQ=MONTHLY": "monthly"
+        "FREQ=MONTHLY": "monthly",
+        "FREQ=YEARLY": "yearly"
     };
     var REPEAT_VALUES = {
         daily: "FREQ=DAILY",
         weekly: "FREQ=WEEKLY",
-        monthly: "FREQ=MONTHLY"
+        monthly: "FREQ=MONTHLY",
+        yearly: "FREQ=YEARLY"
     };
 
     function t(key, fallback, params) {
@@ -167,96 +172,6 @@
         return;
     }
 
-    // The "Add calendar" button targets #calendar-modal-content, which the
-    // shell never creates. Fetch the fragment and host it in a real modal.
-    //
-    // #3156 — the injected fragment is a plain form whose `hx-post` would have
-    // sent form-encoded fields to a JSON handler (`handlers/calendars.rs:4`), and
-    // htmx never processes content written with `innerHTML`. The submit is
-    // handled here instead, against the same route.
-    function bindCalendarForm(host) {
-        var form = host.querySelector(".calendar-form");
-        if (!form || form.dataset.gbCalendarBound) return;
-        form.dataset.gbCalendarBound = "1";
-        form.addEventListener("submit", function (e) {
-            e.preventDefault();
-            var nameInput = form.querySelector('input[name="name"]');
-            var colorInput = form.querySelector('input[name="color"]:checked');
-            var name = nameInput ? String(nameInput.value || "").trim() : "";
-            if (!name) return;
-            var payload = { name: name };
-            if (colorInput) payload.color = colorInput.value;
-            fetch("/api/calendar/calendars", {
-                method: "POST",
-                headers: jsonHeaders(),
-                body: JSON.stringify(payload)
-            })
-                .then(function (r) {
-                    if (!r.ok) throw new Error("HTTP " + r.status);
-                    window.GBCloseCalendarModal();
-                    refreshCalendars();
-                })
-                .catch(function (err) {
-                    if (window.GBToasts && window.GBToasts.show) {
-                        window.GBToasts.show(
-                            t("nav-calendar", "Calendar"),
-                            t("calendar-create-failed", "Could not create the calendar.") + " (" + err.message + ")",
-                            "error"
-                        );
-                    }
-                });
-        });
-    }
-
-    function refreshCalendars() {
-        if (window.htmx && typeof window.htmx.ajax === "function") {
-            window.htmx.ajax("GET", "/api/ui/calendar/calendars", {
-                target: "#calendars-list",
-                swap: "innerHTML"
-            });
-        }
-        reload();
-    }
-
-    function showCalendarForm() {
-        var host = document.getElementById("calendar-modal-content");
-        if (!host) {
-            host = document.createElement("div");
-            host.className = "modal hidden";
-            host.id = "calendar-modal-content";
-            var inner = document.createElement("div");
-            inner.className = "modal-content";
-            host.appendChild(inner);
-            document.body.appendChild(host);
-        }
-        fetch("/api/ui/calendar/calendars/new")
-            .then(function (r) {
-                if (!r.ok) throw new Error("HTTP " + r.status);
-                return r.text();
-            })
-            .then(function (html) {
-                var inner = host.querySelector(".modal-content");
-                if (!inner) return;
-                inner.innerHTML = html.replace(/closeModal\(\)/g, "window.GBCloseCalendarModal()");
-                bindCalendarForm(host);
-                host.classList.remove("hidden");
-            })
-            .catch(function (err) {
-                if (window.GBToasts && window.GBToasts.show) {
-                    window.GBToasts.show(
-                        t("nav-calendar", "Calendar"),
-                        t("calendar-load-failed", "Could not load: {error}", { error: err.message }),
-                        "error"
-                    );
-                }
-            });
-    }
-
-    window.GBCloseCalendarModal = function () {
-        var host = document.getElementById("calendar-modal-content");
-        if (host) host.classList.add("hidden");
-    };
-
     // #3212 — the popup shipped without the guest list and printed the raw
     // calendar UUID. Both live here: the attendee rows come from the per-event
     // endpoint, the calendar name from the calendar list.
@@ -401,7 +316,9 @@
         if (e.target.closest('[data-i18n-title="calendar-add-calendar"]')) {
             e.preventDefault();
             e.stopPropagation();
-            showCalendarForm();
+            if (window.CalendarCreateForm && window.CalendarCreateForm.show) {
+                window.CalendarCreateForm.show();
+            }
             return;
         }
         if (!currentId) return;

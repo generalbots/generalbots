@@ -5,23 +5,19 @@
     function renderCurrentView() { return window.CalendarModule.renderCurrentView(); }
     function loadEvents() { return window.CalendarModule.loadEvents(); }
     function navigate(direction) { return window.CalendarModule.navigate(direction); }
-
     var drawImpl = (window.CalendarModule && window.CalendarModule.__drawEvents) || function () {};
-
     // #3156 — every user-facing string goes through the catalog; the shell
     // falls back to the English text when a locale lacks the key.
     function t(key, fallback, params) {
         if (typeof window.gbT === 'function') return window.gbT(key, fallback, params || {});
         return fallback;
     }
-
     function checkConflict(start, end) {
         if (window.CalendarModule && window.CalendarModule.__checkConflict) {
             return window.CalendarModule.__checkConflict(start, end);
         }
         return false;
     }
-
     // #3156 — the calendar <select> is filled with the workspace's real
     // calendars by modules/03_calendar_select.js; see that file for the
     // handler contract (`CalendarEventInput.calendar_id: Option<Uuid>`).
@@ -31,7 +27,6 @@
         }
         return Promise.resolve('');
     }
-
     function bindEvents() {
         document.querySelectorAll('.view-btn').forEach(function (btn) {
             btn.addEventListener('click', function () {
@@ -42,7 +37,6 @@
                 loadEvents();
             });
         });
-
         var todayBtn = document.getElementById('today-btn');
         if (todayBtn) {
             todayBtn.addEventListener('click', function () {
@@ -53,12 +47,10 @@
                 loadEvents();
             });
         }
-
         var prevPeriod = document.getElementById('prev-period');
         var nextPeriod = document.getElementById('next-period');
         var prevMonth = document.getElementById('prev-month');
         var nextMonth = document.getElementById('next-month');
-
         if (prevPeriod) prevPeriod.addEventListener('click', function () { navigate(-1); });
         if (nextPeriod) nextPeriod.addEventListener('click', function () { navigate(1); });
         function browseMonth(step) {
@@ -67,7 +59,6 @@
         }
         if (prevMonth) prevMonth.addEventListener('click', function () { browseMonth(-1); });
         if (nextMonth) nextMonth.addEventListener('click', function () { browseMonth(1); });
-
         if (CS.miniCalDays) {
             CS.miniCalDays.addEventListener('click', function (e) {
                 if (e.target.classList.contains('mini-day')) {
@@ -80,7 +71,6 @@
                 }
             });
         }
-
         function openEventModal() {
             if (window.CalendarModule && window.CalendarModule.refreshElements) {
                 window.CalendarModule.refreshElements();
@@ -90,6 +80,11 @@
             if (!modal) return;
             var staleFollowup = modal.querySelector('.gb-mail-followup-review');
             if (staleFollowup) staleFollowup.remove();
+            var newForm = document.getElementById('event-form');
+            if (newForm) {
+                newForm.reset();
+                newForm.removeAttribute('data-edit-event-id');
+            }
             modal.classList.remove('hidden');
             // #3156 — a new event starts in the primary calendar; an
             // already-chosen value is only preserved while editing.
@@ -99,7 +94,6 @@
             var first = modal.querySelector('input[name="title"]');
             if (first) first.focus();
         }
-
         var newEventBtn = document.getElementById('new-event-btn');
         if (newEventBtn) {
             newEventBtn.addEventListener('click', function (e) {
@@ -107,7 +101,6 @@
                 openEventModal();
             });
         }
-
         if (!window.__calDelegatedEventsBound) {
             window.__calDelegatedEventsBound = true;
             document.addEventListener('click', function (e) {
@@ -130,21 +123,18 @@
                 }
             }, true);
         }
-
         document.querySelectorAll('.close-modal').forEach(function (btn) {
             btn.addEventListener('click', function (e) {
                 var modal = e.target.closest('.modal') || document.getElementById('event-modal');
                 if (modal) modal.classList.add('hidden');
             });
         });
-
         var eventModal = document.getElementById('event-modal');
         if (eventModal) {
             eventModal.addEventListener('click', function (e) {
                 if (e.target === eventModal) eventModal.classList.add('hidden');
             });
         }
-
         var closePopup = document.querySelector('.close-popup');
         var eventPopup = document.getElementById('event-popup');
         if (closePopup && eventPopup) {
@@ -152,7 +142,6 @@
                 eventPopup.classList.add('hidden');
             });
         }
-
         var toggleSidebarBtn = document.getElementById('toggle-cal-sidebar');
         var calendarSidebar = document.getElementById('calendar-sidebar');
         if (toggleSidebarBtn && calendarSidebar) {
@@ -166,7 +155,6 @@
                 calendarSidebar.classList.toggle('collapsed');
             });
         }
-
         var monthGrid = document.getElementById('month-grid');
         if (monthGrid) {
             monthGrid.addEventListener('click', function (e) {
@@ -177,6 +165,11 @@
                         CS.selectedDate = new Date(dateParts[0], dateParts[1] - 1, dateParts[2]);
                         var modal = document.getElementById('event-modal');
                         if (modal) {
+                            var dayForm = document.getElementById('event-form');
+                            if (dayForm) {
+                                dayForm.reset();
+                                dayForm.removeAttribute('data-edit-event-id');
+                            }
                             modal.classList.remove('hidden');
                             // #3156 — creating from a day cell starts in the
                             // primary calendar, like the New Event button.
@@ -202,7 +195,6 @@
                 }
             });
         }
-
         var eventForm = document.getElementById('event-form');
         // #3212 — a second bind (htmx re-injecting the fragment) posted the
         // same event twice and the calendar listed it twice.
@@ -210,25 +202,38 @@
             eventForm.dataset.gbSubmitBound = "1";
             eventForm.addEventListener('submit', function (e) {
                 e.preventDefault();
-
-                var title = eventForm.querySelector('input[name="title"]').value;
+                var title = eventForm.querySelector('input[name="title"]').value.trim();
                 var startVal = eventForm.querySelector('input[name="start"]').value;
                 var endVal = eventForm.querySelector('input[name="end"]').value;
                 var allDay = eventForm.querySelector('input[name="all_day"]').checked;
                 var location = eventForm.querySelector('input[name="location"]').value;
+                function formError(message) {
+                    if (window.GBToasts && typeof window.GBToasts.show === 'function') {
+                        window.GBToasts.show(t('nav-calendar', 'Calendar'), message, 'error');
+                    } else if (window.console) {
+                        console.warn('[calendar]', message);
+                    }
+                }
+                var problem = window.CalendarInvites && window.CalendarInvites.validateDraft
+                    ? window.CalendarInvites.validateDraft(title, startVal, endVal, allDay)
+                    : null;
+                if (problem) {
+                    formError(t(problem[0], problem[1]));
+                    return;
+                }
                 var description = eventForm.querySelector('textarea[name="description"]').value;
                 var attendeesField = eventForm.querySelector('input[name="attendees"]');
                 var attendeesRaw = attendeesField ? attendeesField.value : '';
                 var reminderField = eventForm.querySelector('select[name="reminder"]');
                 var repeatField = eventForm.querySelector('select[name="repeat"]');
-                var reminderValues = { '5m': 5, '15m': 15, '1h': 60, '1d': 1440 };
+                var reminderValues = { '5m': 5, '15m': 15, '30m': 30, '1h': 60, '1d': 1440 };
                 var repeatValues = {
-                    daily: 'FREQ=DAILY', weekly: 'FREQ=WEEKLY', monthly: 'FREQ=MONTHLY'
+                    daily: 'FREQ=DAILY', weekly: 'FREQ=WEEKLY', monthly: 'FREQ=MONTHLY',
+                    yearly: 'FREQ=YEARLY'
                 };
                 var attendeeList = window.CalendarInvites
                     ? window.CalendarInvites.parseAttendees(attendeesRaw)
                     : [];
-
                 var calendarSelect = eventForm.querySelector('select[name="calendar_id"]') ||
                     eventForm.querySelector('input[name="calendar_id"]');
                 // #3156 — the field is a <select> of real calendar UUIDs; an
@@ -259,7 +264,6 @@
                     start_time: body.start_time,
                     end_time: body.end_time
                 };
-
                 function calConfirm(message, onYes, onNo) {
                     if (window.GBModal && typeof window.GBModal.confirm === 'function') {
                         window.GBModal.confirm(message, t('action-confirm', 'Confirm'), onYes, onNo || function () {});
@@ -275,7 +279,6 @@
                         if (typeof onNo === 'function') onNo();
                     }
                 }
-
                 function sendEventSave() {
                     // #3463 — ask before invitations leave the server; the
                     // backend sends only when the answer is "always".
@@ -323,7 +326,6 @@
                     }
                     window.CalendarDirect.confirmNotify('invitation', attendeeList.length).then(post);
                 }
-
                 function proceedAfterLocalCheck() {
                     fetch('/api/calendar/conflicts', {
                         method: 'POST',
@@ -346,18 +348,15 @@
                             sendEventSave();
                         });
                 }
-
                 if (checkConflict(startVal, endVal)) {
                     calConfirm(t('calendar-conflict-local-confirm', 'This slot overlaps with an existing event. Book it anyway?'), function () {
                         proceedAfterLocalCheck();
                     });
                     return;
                 }
-
                 proceedAfterLocalCheck();
             });
         }
-
         function applyMailFollowupPayload(payload) {
             if (!payload || !payload.fromMail) return;
             var token = String(payload.actionId || payload.fromMail) + ":" + String(payload.title || "");
@@ -410,7 +409,6 @@
                 });
             }
         } catch (_) {}
-
         document.addEventListener('keydown', function (e) {
             if (e.key === 'Escape') {
                 var modal = document.getElementById('event-modal');
@@ -430,7 +428,6 @@
             }
         });
     }
-
     var base = window.CalendarModule || {};
     window.CalendarModule = Object.assign({}, base, {
         __bindEvents: bindEvents,
@@ -439,7 +436,6 @@
         // regression drive the calendar <select> through this entry point.
         __populateCalendarSelect: populateCalendarSelect
     });
-
     var bootInit = window.CalendarModule.init;
     if (document.readyState === 'loading') {
         document.addEventListener('DOMContentLoaded', function () { if (bootInit) bootInit(); });

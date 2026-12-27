@@ -237,6 +237,7 @@
                             end: candidate.end,
                             calendarIds: candidate.calendarIds.slice(),
                             roomId: candidate.roomId,
+                            roomName: candidate.roomName,
                             bufferMinutes: candidate.bufferMinutes
                         });
                 }
@@ -258,29 +259,48 @@
         });
     }
 
-    function loadCalendars() {
-        if (state.loaded) return Promise.resolve(state.rooms);
-        return fetch("/api/calendar/calendars", { credentials: "same-origin", headers: authHeaders() })
+    function fetchJson(url) {
+        return fetch(url, { credentials: "same-origin", headers: authHeaders() })
             .then(function (response) {
                 if (!response.ok) throw new Error("HTTP " + response.status);
                 return response.json();
-            })
-            .then(function (data) {
-                var split = model.splitCalendars(data && data.calendars);
-                state.rooms = split.rooms;
-                state.draft = model.loadDraft() || state.draft;
-                state.loaded = true;
-                state.listError = false;
-                renderRooms();
-                return state.rooms;
-            })
-            .catch(function () {
+            });
+    }
+
+    function calendarRows(data) {
+        if (Array.isArray(data)) return data;
+        return data && Array.isArray(data.calendars) ? data.calendars : [];
+    }
+
+    function resourceRows(data) {
+        if (Array.isArray(data)) return data;
+        return data && Array.isArray(data.resources) ? data.resources : [];
+    }
+
+    function loadCalendars() {
+        if (state.loaded) return Promise.resolve(state.rooms);
+        return Promise.all([
+            fetchJson("/api/calendar/calendars").catch(function () { return null; }),
+            fetchJson("/api/calendar/resources").catch(function () { return null; })
+        ]).then(function (results) {
+            var calData = results[0];
+            var resData = results[1];
+            if (!calData && !resData) {
                 state.rooms = [];
                 state.loaded = true;
                 state.listError = true;
                 renderRooms();
                 return state.rooms;
-            });
+            }
+            var combined = calendarRows(calData).concat(resourceRows(resData));
+            var split = model.splitCalendars(combined);
+            state.rooms = split.rooms;
+            state.draft = model.loadDraft() || state.draft;
+            state.loaded = true;
+            state.listError = false;
+            renderRooms();
+            return state.rooms;
+        });
     }
 
     function install() {

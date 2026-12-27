@@ -51,9 +51,25 @@
     return Promise.resolve({ sent: attendees.length, failed: 0, attendees: attendees });
   }
 
+  // Returns [i18nKey, fallback] for an unusable draft, or null when valid.
+  function validateDraft(title, start, end, allDay) {
+    if (!String(title || "").trim()) return ["calendar-title-required", "Add a title"];
+    if (!start || !end) return ["calendar-time-range-invalid", "The end must be after the start"];
+    if (allDay) {
+      if (String(end).slice(0, 10) < String(start).slice(0, 10)) {
+        return ["calendar-time-range-invalid", "The end must be after the start"];
+      }
+      return null;
+    }
+    return new Date(end).getTime() > new Date(start).getTime()
+      ? null
+      : ["calendar-time-range-invalid", "The end must be after the start"];
+  }
+
   window.CalendarInvites = {
     parseAttendees: parseAttendees,
     sendInvites: sendInvites,
     whenOf: whenOf,
+    validateDraft: validateDraft,
   };
 })();

@@ -272,6 +272,7 @@ pub fn configure_calendar_routes() -> Router<Arc<DbPool>> {
                 .put(update_calendar)
                 .delete(delete_calendar),
         )
+        .route("/api/calendar/resources", get(list_resources_api))
         .route("/api/calendar/calendars/:id/share", post(share_calendar))
         .route("/api/calendar/calendars/:id/export", get(export_ical))
         .route("/api/calendar/calendars/:id/import", post(import_ical))

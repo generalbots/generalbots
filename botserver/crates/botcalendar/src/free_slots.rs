@@ -34,6 +34,11 @@ pub struct FreeSlotRequest {
     pub timezone_offset_minutes: i64,
     #[serde(default = "default_max_slots")]
     pub max_slots: usize,
+    /// Optional resource (room/equipment) id to check together with the
+    /// selected calendars. A resource id present in `calendar_ids` is also
+    /// recognized so older callers keep working.
+    #[serde(default)]
+    pub resource_id: Option<Uuid>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -62,6 +67,10 @@ pub struct FreeSlotResponse {
     pub searched_calendars: usize,
     pub free_slots: Vec<FreeSlotWindow>,
     pub busy: Vec<BusyBlock>,
+    /// `false` when the deployment has no resource tables, so the client can
+    /// label room booking unavailable instead of assuming a room is free.
+    #[serde(default)]
+    pub resource_supported: bool,
 }
 
 fn default_duration() -> i64 {
@@ -262,6 +271,7 @@ pub async fn find_free_slots_api(
     query.window_start += zone_offset;
     query.window_end += zone_offset;
     let requested = request.calendar_ids;
+    let requested_resource = request.resource_id.filter(|id| !id.is_nil());
     let exclude_event_id = request.exclude_event_id;
     let pool = state.clone();
     let scope = write_scope_from_headers(&state, &headers);
@@ -285,7 +295,19 @@ pub async fn find_free_slots_api(
                 .collect()
         };
         let calendar_ids: Vec<Uuid> = selected.iter().map(|calendar| calendar.id).collect();
-        if calendar_ids.is_empty() {
+
+        let (resource_supported, resources) =
+            match crate::resources::load_resources(&mut conn, scope.bot_id) {
+                Ok(rows) => (true, rows),
+                Err(_) => (false, Vec::new()),
+            };
+        let resource_ids = crate::resources::requested_resource_ids(
+            &resources,
+            &requested,
+            requested_resource,
+        );
+        let searched_calendars = calendar_ids.len() + resource_ids.len();
+        if searched_calendars == 0 {
             return Ok::<_, StatusCode>(FreeSlotResponse {
                 window_start,
                 window_end,
@@ -293,38 +315,35 @@ pub async fn find_free_slots_api(
                 searched_calendars: 0,
                 free_slots: Vec::new(),
                 busy: Vec::new(),
+                resource_supported,
             });
         }
 
-        let mut events_query = calendar_events::table
-            .filter(calendar_events::org_id.eq(scope.org_id))
-            .filter(calendar_events::bot_id.eq(scope.bot_id))
-            .filter(calendar_events::calendar_id.eq_any(&calendar_ids))
-            .filter(calendar_events::start_time.lt(window_end))
-            .filter(calendar_events::end_time.gt(window_start))
-            .filter(calendar_events::status.ne("cancelled"))
-            // Transparent events are shown but do not block a shared slot.
-            .filter(calendar_events::busy_status.ne("free"))
-            .into_boxed();
-        if let Some(event_id) = exclude_event_id {
-            events_query = events_query.filter(calendar_events::id.ne(event_id));
-        }
-        let records = events_query
-            .order(calendar_events::start_time.asc())
-            .load::<CalendarEventRecord>(&mut conn)
-            .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?;
+        let records = if calendar_ids.is_empty() {
+            Vec::new()
+        } else {
+            let mut events_query = calendar_events::table
+                .filter(calendar_events::org_id.eq(scope.org_id))
+                .filter(calendar_events::bot_id.eq(scope.bot_id))
+                .filter(calendar_events::calendar_id.eq_any(&calendar_ids))
+                .filter(calendar_events::start_time.lt(window_end))
+                .filter(calendar_events::end_time.gt(window_start))
+                .filter(calendar_events::status.ne("cancelled"))
+                // Transparent events are shown but do not block a shared slot.
+                .filter(calendar_events::busy_status.ne("free"))
+                .into_boxed();
+            if let Some(event_id) = exclude_event_id {
+                events_query = events_query.filter(calendar_events::id.ne(event_id));
+            }
+            events_query
+                .order(calendar_events::start_time.asc())
+                .load::<CalendarEventRecord>(&mut conn)
+                .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?
+        };
 
-        let intervals: Vec<(DateTime<Utc>, DateTime<Utc>)> = records
+        let mut intervals: Vec<(DateTime<Utc>, DateTime<Utc>)> = records
             .iter()
             .map(|record| busy_interval(record, zone_offset))
-            .collect();
-        let windows = compute_free_slots(&query, &intervals)
-            .into_iter()
-            .map(|mut slot| {
-                slot.start -= zone_offset;
-                slot.end -= zone_offset;
-                slot
-            })
             .collect();
         let busy = records
             .iter()
@@ -338,15 +357,37 @@ pub async fn find_free_slots_api(
                     .iter()
                     .any(|calendar| calendar.id == record.calendar_id && calendar.is_shared),
             })
+            .collect::<Vec<_>>();
+        let resource_blocks = crate::resources::resource_busy_blocks(
+            &mut conn,
+            &resource_ids,
+            window_start,
+            window_end,
+        )
+        .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?;
+        for block in &resource_blocks {
+            intervals.push((block.start + zone_offset, block.end + zone_offset));
+        }
+
+        let windows = compute_free_slots(&query, &intervals)
+            .into_iter()
+            .map(|mut slot| {
+                slot.start -= zone_offset;
+                slot.end -= zone_offset;
+                slot
+            })
             .collect();
+        let mut all_busy = busy;
+        all_busy.extend(resource_blocks);
 
         Ok(FreeSlotResponse {
             window_start,
             window_end,
             duration_minutes: query.duration_minutes,
-            searched_calendars: calendar_ids.len(),
+            searched_calendars,
             free_slots: windows,
-            busy,
+            busy: all_busy,
+            resource_supported,
         })
     })
     .await

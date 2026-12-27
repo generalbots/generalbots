@@ -1,5 +1,6 @@
+use super::default_calendar::default_calendar_id;
 use super::*;
-use botschema::{calendar_events, calendars};
+use botschema::calendar_events;
 
 pub async fn list_events(
     State(state): State<Arc<DbPool>>,
@@ -78,75 +79,17 @@ pub async fn get_event(
         .map(Json)
 }
 
-/// Resolves (or provisions) the calendar an event belongs to.
-///
-/// The web client posts `calendar_id: null` when its form uses the friendly
-/// "personal/work/family" values, which is not a UUID. Inserting `Uuid::nil()`
-/// then violated the calendars foreign key and event creation answered 500
-/// (UAT #2262 — "save broken"). Fall back to the workspace's primary calendar,
-/// creating a Default one when the workspace has never listed calendars.
-async fn default_calendar_id(
-    pool: &DbPool,
-    org_id: Uuid,
-    bot_id: Uuid,
-    branch_id: Uuid,
-) -> Result<Uuid, StatusCode> {
-    let pool = pool.clone();
-    tokio::task::spawn_blocking(move || {
-        let mut conn = pool.get().map_err(|_| StatusCode::SERVICE_UNAVAILABLE)?;
-        if let Some(id) = calendars::table
-            .filter(calendars::org_id.eq(org_id))
-            .filter(calendars::bot_id.eq(bot_id))
-            .select(calendars::id)
-            .order(calendars::is_primary.desc())
-            .first::<Uuid>(&mut conn)
-            .optional()
-            .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?
-        {
-            return Ok(id);
-        }
-        let now = Utc::now();
-        let id = Uuid::new_v4();
-        let record = CalendarRecord {
-            id,
-            org_id,
-            bot_id,
-            branch_id,
-            owner_id: Uuid::nil(),
-            name: "Default".to_string(),
-            description: Some("Your default calendar".to_string()),
-            color: Some("#3b82f6".to_string()),
-            timezone: Some("UTC".to_string()),
-            is_primary: true,
-            is_visible: true,
-            is_shared: false,
-            created_at: now,
-            updated_at: now,
-        };
-        diesel::insert_into(calendars::table)
-            .values(&record)
-            .execute(&mut conn)
-            .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?;
-        Ok(id)
-    })
-    .await
-    .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?
-}
-
 pub async fn create_event(
     State(state): State<Arc<DbPool>>,
     headers: axum::http::HeaderMap,
     Json(input): Json<CalendarEventInput>,
 ) -> Result<Json<serde_json::Value>, StatusCode> {
+    crate::event_rules::validate_event(&input.title, input.start_time, input.end_time)?;
     let pool = state.clone();
     let scope = write_scope_from_headers(&state, &headers);
     let (org_id, bot_id) = (scope.org_id, scope.bot_id);
     let owner_id = Uuid::nil();
     let now = Utc::now();
-
-    // #3117 — the organizer is the authenticated sender, resolved server-side.
-    // The form's `organizer: "user"` and the old `owner_id` UUID were not
-    // addresses, so no external client could reply to the invitation.
     let organizer = organizer_for_input(&input.organizer, &headers);
     let organizer_email = organizer.as_ref().map(|value| value.email.clone());
 
@@ -160,12 +103,13 @@ pub async fn create_event(
         _ => default_calendar_id(&state, org_id, bot_id, scope.branch_id).await?,
     };
 
-    let reminders = if let Some(minutes) = input.reminder_minutes {
-        serde_json::json!([{"minutes_before": minutes, "type": "notification"}])
-    } else {
-        serde_json::json!([])
-    };
-
+    let title = input.title.trim().to_string();
+    let reminders = crate::event_rules::reminder_value(input.reminder_minutes);
+    let reminder_minutes = input.reminder_minutes;
+    let attendees = crate::invite_dispatch::normalized_emails(&input.attendees);
+    let requested_resource = input.resource_id.filter(|id| !id.is_nil());
+    let caller_subject = botsecurity_core::tenant::user_id_from_request(&headers);
+    let caller_email = botsecurity_core::tenant::email_from_request(&headers);
     let mut metadata = serde_json::json!({});
     stamp_metadata(&mut metadata, 0, organizer_email.as_deref());
 
@@ -176,7 +120,7 @@ pub async fn create_event(
         branch_id: scope.branch_id,
         calendar_id,
         owner_id,
-        title: input.title.clone(),
+        title: title.clone(),
         description: input.description.clone(),
         location: input.location.clone(),
         start_time: input.start_time,
@@ -189,7 +133,7 @@ pub async fn create_event(
         visibility: "default".to_string(),
         busy_status: "busy".to_string(),
         reminders,
-        attendees: serde_json::to_value(&input.attendees).unwrap_or(serde_json::json!([])),
+        attendees: serde_json::to_value(&attendees).unwrap_or(serde_json::json!([])),
         conference_data: None,
         metadata,
         created_at: now,
@@ -197,21 +141,75 @@ pub async fn create_event(
     };
 
     let event_record = new_event.clone();
+    let event_id = new_event.id;
+    let start_time = input.start_time;
+    let end_time = input.end_time;
 
-    let result = tokio::task::spawn_blocking(move || {
+    let result = tokio::task::spawn_blocking(move || -> Result<(), StatusCode> {
         let mut conn = pool.get().map_err(|_| StatusCode::SERVICE_UNAVAILABLE)?;
+        let booked_by = match requested_resource {
+            Some(resource_id) => {
+                let exists = crate::resources::resource_exists(&mut conn, bot_id, resource_id)
+                    .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?;
+                if !exists {
+                    return Err(StatusCode::NOT_FOUND);
+                }
+                let user = crate::resources::resolve_user_id(
+                    &mut conn,
+                    caller_subject.as_deref(),
+                    caller_email.as_deref(),
+                )
+                .ok_or(StatusCode::FORBIDDEN)?;
+                let conflict = crate::resources::resource_has_conflict(
+                    &mut conn,
+                    resource_id,
+                    start_time,
+                    end_time,
+                    None,
+                )
+                .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?;
+                if conflict {
+                    return Err(StatusCode::CONFLICT);
+                }
+                Some((resource_id, user))
+            }
+            None => None,
+        };
+
         diesel::insert_into(calendar_events::table)
             .values(&new_event)
             .execute(&mut conn)
             .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?;
-        Ok::<_, StatusCode>(())
+        crate::reminders::replace_reminders(&mut conn, event_id, reminder_minutes, now)
+            .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?;
+
+        if let Some((resource_id, user)) = booked_by {
+            let booked = crate::resources::book_resource(
+                &mut conn,
+                resource_id,
+                event_id,
+                user,
+                &title,
+                start_time,
+                end_time,
+            )
+            .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?;
+            if !booked {
+                let _ = diesel::delete(
+                    calendar_events::table.filter(calendar_events::id.eq(event_id)),
+                )
+                .execute(&mut conn);
+                return Err(StatusCode::CONFLICT);
+            }
+        }
+        Ok(())
     })
     .await
     .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?;
 
     result?;
 
-    crate::invitations::sync_attendees(&state, event_record.id, &input.attendees, false);
+    crate::invitations::sync_attendees(&state, event_record.id, &attendees, false);
 
     let event = record_to_event(event_record);
     let draft = invite_draft(&event, organizer, ImipMethod::Request, 0, Utc::now());
@@ -223,7 +221,9 @@ pub async fn create_event(
         None
     };
     info!("Created calendar event: {} ({})", event.title, event.id);
-    Ok(Json(event_json_with_delivery(&event, delivery)))
+    Ok(Json(crate::event_rules::event_json_with_delivery(
+        &event, delivery,
+    )))
 }
 
 pub async fn update_event(
@@ -232,20 +232,15 @@ pub async fn update_event(
     Path(id): Path<Uuid>,
     Json(input): Json<CalendarEventInput>,
 ) -> Result<Json<serde_json::Value>, StatusCode> {
+    crate::event_rules::validate_event(&input.title, input.start_time, input.end_time)?;
     let pool = state.clone();
     let scope = write_scope_from_headers(&state, &headers);
     let (org_id, bot_id) = (scope.org_id, scope.bot_id);
-
-    // #3117 — the organizer is resolved server-side and the previous address is
-    // preserved when the caller has none, so an update never loses it.
     let organizer = organizer_for_input(&input.organizer, &headers);
     let organizer_for_update = organizer.clone();
-    // #3463 — read the delivery decision before the blocking closure consumes
-    // the payload; only the console's explicit "Send" reaches the guests.
     let notify = input.notify.clone();
 
     // #2894 — validate a client-supplied calendar reference before any write.
-    // A nil value keeps the event's current calendar (no cross-tenant move).
     let target_calendar_id = match input.calendar_id {
         Some(id) if id != Uuid::nil() => {
             ensure_calendar_in_scope(&state, &scope, id).await?;
@@ -254,14 +249,22 @@ pub async fn update_event(
         _ => None,
     };
 
-    // Snapshot the attendee list before the blocking closure takes ownership
-    // of its other fields — the RSVP rows are tracked after the event write.
-    let attendees_json = serde_json::to_value(&input.attendees).unwrap_or(serde_json::json!([]));
-    let updated_attendees = input.attendees.clone();
+    let title = input.title.trim().to_string();
+    let attendees = crate::invite_dispatch::normalized_emails(&input.attendees);
+    let attendees_json = serde_json::to_value(&attendees).unwrap_or(serde_json::json!([]));
+    let reminders_json = crate::event_rules::reminder_value(input.reminder_minutes);
+    let reminder_minutes = input.reminder_minutes;
+    let start_time = input.start_time;
+    let end_time = input.end_time;
+    let requested_resource = input.resource_id.filter(|id| !id.is_nil());
+    let caller_subject = botsecurity_core::tenant::user_id_from_request(&headers);
+    let caller_email = botsecurity_core::tenant::email_from_request(&headers);
+    let material_input = input.clone();
+    let updated_attendees = attendees.clone();
+    let booking_title = title.clone();
 
-    let result = tokio::task::spawn_blocking(move || {
+    let result = tokio::task::spawn_blocking(move || -> Result<_, StatusCode> {
         let mut conn = pool.get().map_err(|_| StatusCode::SERVICE_UNAVAILABLE)?;
-
         let mut event = calendar_events::table
             .filter(calendar_events::org_id.eq(org_id))
             .filter(calendar_events::bot_id.eq(bot_id))
@@ -271,10 +274,46 @@ pub async fn update_event(
             .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?
             .ok_or(StatusCode::NOT_FOUND)?;
 
-        // A material change must reach the guests as a new SEQUENCE, so their
-        // client replaces its copy instead of ignoring the update.
         let previous = event.clone();
-        let changed = material_change(&previous, &input);
+        let existing_resource = crate::resources::find_booking_resource(&mut conn, id)
+            .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?;
+        let target_resource = requested_resource.or(existing_resource);
+        let resource_changed = requested_resource.is_some() && requested_resource != existing_resource;
+        let time_changed = previous.start_time != start_time || previous.end_time != end_time;
+        let title_changed = previous.title != title;
+        let mut booked_by = None;
+        if let Some(resource_id) = target_resource {
+            if resource_changed || existing_resource.is_none() {
+                let exists = crate::resources::resource_exists(&mut conn, bot_id, resource_id)
+                    .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?;
+                if !exists {
+                    return Err(StatusCode::NOT_FOUND);
+                }
+            }
+            if resource_changed || existing_resource.is_none() || time_changed || title_changed {
+                let conflict = crate::resources::resource_has_conflict(
+                    &mut conn,
+                    resource_id,
+                    start_time,
+                    end_time,
+                    Some(id),
+                )
+                .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?;
+                if conflict {
+                    return Err(StatusCode::CONFLICT);
+                }
+                booked_by = crate::resources::resolve_user_id(
+                    &mut conn,
+                    caller_subject.as_deref(),
+                    caller_email.as_deref(),
+                );
+                if existing_resource.is_none() && booked_by.is_none() {
+                    return Err(StatusCode::FORBIDDEN);
+                }
+            }
+        }
+
+        let changed = material_change(&previous, &material_input);
         let sequence = if changed {
             sequence_from_metadata(&previous.metadata).saturating_add(1)
         } else {
@@ -285,21 +324,17 @@ pub async fn update_event(
             .map(|value| value.email.clone())
             .or_else(|| organizer_from_metadata(&previous.metadata));
 
-        event.title = input.title;
-        event.description = input.description;
-        event.location = input.location;
-        event.start_time = input.start_time;
-        event.end_time = input.end_time;
-        event.all_day = input.all_day;
-        event.recurrence_rule = input.recurrence;
+        event.title = title;
+        event.description = material_input.description.clone();
+        event.location = material_input.location.clone();
+        event.start_time = start_time;
+        event.end_time = end_time;
+        event.all_day = material_input.all_day;
+        event.recurrence_rule = material_input.recurrence.clone();
         event.attendees = attendees_json;
-        if let Some(minutes) = input.reminder_minutes {
-            event.reminders =
-                serde_json::json!([{"minutes_before": minutes, "type": "notification"}]);
-        }
+        event.reminders = reminders_json;
         event.updated_at = Utc::now();
         stamp_metadata(&mut event.metadata, sequence, organizer_email.as_deref());
-
         if let Some(calendar_id) = target_calendar_id {
             event.calendar_id = calendar_id;
         }
@@ -308,8 +343,53 @@ pub async fn update_event(
             .set(&event)
             .execute(&mut conn)
             .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?;
+        crate::reminders::replace_reminders(&mut conn, id, reminder_minutes, Utc::now())
+            .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?;
 
-        Ok::<_, StatusCode>((event, sequence, changed))
+        if let Some(resource_id) = target_resource {
+            if existing_resource.is_some() {
+                let updated = crate::resources::update_booking(
+                    &mut conn,
+                    id,
+                    resource_id,
+                    &booking_title,
+                    start_time,
+                    end_time,
+                )
+                .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?;
+                if updated == 0 {
+                    let user = booked_by.ok_or(StatusCode::FORBIDDEN)?;
+                    let booked = crate::resources::book_resource(
+                        &mut conn,
+                        resource_id,
+                        id,
+                        user,
+                        &booking_title,
+                        start_time,
+                        end_time,
+                    )
+                    .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?;
+                    if !booked {
+                        return Err(StatusCode::CONFLICT);
+                    }
+                }
+            } else if let Some(user) = booked_by {
+                let booked = crate::resources::book_resource(
+                    &mut conn,
+                    resource_id,
+                    id,
+                    user,
+                    &booking_title,
+                    start_time,
+                    end_time,
+                )
+                .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?;
+                if !booked {
+                    return Err(StatusCode::CONFLICT);
+                }
+            }
+        }
+        Ok((event, sequence, changed))
     })
     .await
     .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?;
@@ -325,101 +405,7 @@ pub async fn update_event(
         None
     };
     info!("Updated calendar event: {} ({})", event.title, event.id);
-    Ok(Json(event_json_with_delivery(&event, delivery)))
-}
-
-pub async fn delete_event(
-    headers: axum::http::HeaderMap,
-    State(state): State<Arc<DbPool>>,
-    Path(id): Path<Uuid>,
-    Query(query): Query<DeleteQuery>,
-) -> Response {
-    let pool = state.clone();
-    let (org_id, bot_id) = scope_from_headers(&state, &headers);
-
-    let result = tokio::task::spawn_blocking(move || {
-        let mut conn = pool.get().map_err(|_| StatusCode::SERVICE_UNAVAILABLE)?;
-        // Read the event first: a cancellation needs its UID, guests and
-        // sequence, which are gone once the row is deleted (#3117).
-        let found = calendar_events::table
-            .filter(calendar_events::org_id.eq(org_id))
-            .filter(calendar_events::bot_id.eq(bot_id))
-            .find(id)
-            .first::<CalendarEventRecord>(&mut conn)
-            .optional()
-            .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?;
-        let Some(record) = found else {
-            return Ok::<_, StatusCode>((StatusCode::NOT_FOUND, None));
-        };
-        let sequence = sequence_from_metadata(&record.metadata).saturating_add(1);
-
-        let deleted = diesel::delete(
-            calendar_events::table
-                .filter(calendar_events::org_id.eq(org_id))
-                .filter(calendar_events::bot_id.eq(bot_id))
-                .find(id),
-        )
-        .execute(&mut conn)
-        .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?;
-
-        if deleted > 0 {
-            info!("Deleted calendar event: {id}");
-            Ok((StatusCode::NO_CONTENT, Some((record, sequence))))
-        } else {
-            Ok((StatusCode::NOT_FOUND, None))
-        }
-    })
-    .await;
-
-    match result {
-        Ok(Ok((status, Some((record, sequence))))) => {
-            let event = record_to_event(record);
-            // #3463 — a cancellation is e-mailed only when the organizer chose
-            // "Send" in the console prompt; otherwise the delete is silent.
-            if notify_policy(query.notify.as_deref()) == NotifyPolicy::Always {
-                let draft = invite_draft(
-                    &event,
-                    organizer_for_event(&headers, &event),
-                    ImipMethod::Cancel,
-                    sequence,
-                    Utc::now(),
-                );
-                let delivery = deliver_invites(draft, bot_id, "cancellation").await;
-                return (
-                    StatusCode::OK,
-                    Json(serde_json::json!({ "deleted": true, "id": id, "delivery": delivery })),
-                )
-                    .into_response();
-            }
-            status.into_response()
-        }
-        Ok(Ok((status, None))) => status.into_response(),
-        Ok(Err(status)) => status.into_response(),
-        Err(_) => StatusCode::INTERNAL_SERVER_ERROR.into_response(),
-    }
-}
-
-/// Serializes an event and, when the organizer asked to send, the delivery
-/// report. Flattening keeps every existing event field at the top level, so a
-/// client that only reads the event is unaffected.
-fn event_json_with_delivery(
-    event: &CalendarEvent,
-    delivery: Option<NotifyResult>,
-) -> serde_json::Value {
-    let mut body = match serde_json::to_value(event) {
-        Ok(value) => value,
-        Err(error) => {
-            log::warn!("calendar: could not serialize event {}: {error}", event.id);
-            serde_json::json!({})
-        }
-    };
-    if let Some(report) = delivery {
-        if let Some(object) = body.as_object_mut() {
-            object.insert(
-                "delivery".to_string(),
-                serde_json::to_value(report).unwrap_or(serde_json::Value::Null),
-            );
-        }
-    }
-    body
+    Ok(Json(crate::event_rules::event_json_with_delivery(
+        &event, delivery,
+    )))
 }
