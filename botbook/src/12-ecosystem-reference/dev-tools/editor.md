@@ -14,7 +14,7 @@ Authority: `botui/ui/suite/editor.html`, `botui/ui/suite/js/editor.js`,
 
 | Capability | Behaviour |
 |---|---|
-| **Workspace file tree** | lists the files of the project's dev-VM workspace; the tree is populated only when the editor is opened with a project context |
+| **Workspace file tree** | lists the files of the project's dev-VM workspace; the tree is populated only when the editor is opened with a project context, and the most recent file selection wins while a file read is pending |
 | **Language mode** | Monaco picks the grammar from the extension (`.js`, `.html`, `.css`, `.rs`, `.json`, `.md`), everything else is plain text |
 | **CSV editing** | CSV files switch from Monaco to a table editor |
 | **Save** | writes back through `/api/editor/file/{path}`; **Save as** opens a server-rendered dialog |
