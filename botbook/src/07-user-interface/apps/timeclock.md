@@ -40,7 +40,9 @@ showing every action at once:
 
 The employee selector on the dashboard uses the same `/api/hr/employees` list
 as the overtime dialog and keeps the manual employee-id fallback when the list
-is empty or unavailable.
+is empty or unavailable. Choosing an employee from the initial empty state loads
+the dashboard fragment for that employee immediately, so the next valid punch
+and timeline appear without pressing Refresh first.
 
 ### Records
 
@@ -101,6 +103,33 @@ corrections and leaves open shifts, breaks and unassigned time out; see
 | Attendance | Absence and presence tracking |
 | Payroll | Payroll-ready summary reports |
 | Analytics | Trend analysis and dashboards |
+| Generate | `POST /api/timeclock/reports` with `period: "YYYY-MM"` aggregates the branch's records and approved overtime, then creates or refreshes one report row per period |
+
+The header **Generate report** action requests the current month from
+`POST /api/timeclock/reports`. Generation is idempotent for a period: rerunning
+it updates the existing branch report instead of adding a duplicate. The
+Reports tab is refreshed only when it is the active tab; the status region
+announces progress, completion with the period, or the failure reason.
+
+### Sample Fixture
+
+`bottimeclock::fixture` provides deterministic, idempotent sample data for the
+dedicated sample tenant/branch. Every row id is a UUID v5 of the branch and a
+stable logical key, so rerunning the seed never duplicates rows, and every
+query/row stays inside the supplied branch scope.
+
+| Item | Seeded rows |
+|------|-------------|
+| HR employees | Two neutral sample employees (`@example.com`), no real PII |
+| Today's punches | A completed run plus an open run (clocked-in), and an open break (on-break); last week has a complete clocked-out run |
+| Records | Today's open records and last week's complete records, matching the punch log |
+| Overtime | One pending request and one approved request, tied to the sample employees |
+| Schedule and rule | Weekday 09:00–18:00 schedules with a 60-minute break and one 44-hour overtime rule |
+| Report | One report for the current month so the Reports tab is usable immediately |
+
+The fixture creates no outbound messages, payments, model calls, secrets or VM
+starts. HR employee/schedule/rule rows are created only inside the sample
+branch/bot scope; real tenants are never used as a fallback.
 
 ---
 
@@ -172,6 +201,7 @@ Would you like to request overtime or generate a report?
 | `/api/timeclock/overtime/{id}/approve` | POST | Approve overtime |
 | `/api/timeclock/forms/overtime` | POST | Submit an overtime request |
 | `/api/timeclock/reports` | GET | Hours, attendance and payroll summaries |
+| `/api/timeclock/reports` | POST | Generate or refresh a monthly `YYYY-MM` report |
 
 ---
 

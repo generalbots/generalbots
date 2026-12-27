@@ -51,3 +51,32 @@ timeclock-overtime-unconfirmed-for = {employee} の {date} の配信を確認で
 # #4038 — a repeated submit reuses the pending overtime request
 timeclock-overtime-sending = 残業申請を送信しています。このダイアログを閉じても送信は保留されます。
 timeclock-overtime-unconfirmed = 配信を確認できませんでした。再送信する前に「残業」を確認してください。
+
+# #4782 — report generation and localized fragment surfaces
+timeclock-tabs-label = タイムクロックのセクション
+timeclock-report-generate = レポートを作成
+timeclock-report-sending = レポートを作成中…
+timeclock-report-generated = {period} のレポートを作成しました。
+timeclock-report-failed = レポートを作成できませんでした: {error}
+timeclock-records-empty = この期間の記録はありません。
+timeclock-overtime-empty = 残業申請はありません。
+timeclock-reports-empty = レポートはまだ作成されていません。
+timeclock-approve = 承認
+timeclock-col-status = ステータス
+timeclock-col-actions = 操作
+timeclock-col-period = 期間
+timeclock-col-total-hours = 合計時間
+timeclock-col-overtime-hours = 残業時間
+timeclock-col-employees = 従業員
+timeclock-col-generated-at = 作成日時
+timeclock-records-count = {count} 件の記録
+timeclock-status-open = 未完了
+timeclock-status-complete = 完了
+timeclock-status-pending = 承認待ち
+timeclock-status-approved = 承認済み
+timeclock-status-rejected = 却下
+timeclock-clock-in-recorded = 出勤を記録しました
+timeclock-clock-out-recorded = 退勤を記録しました
+timeclock-break-start-recorded = 休憩開始を記録しました
+timeclock-break-end-recorded = 休憩終了を記録しました
+timeclock-punch-failed = 打刻に失敗しました: {error}

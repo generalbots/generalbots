@@ -51,3 +51,32 @@ timeclock-overtime-unconfirmed-for = Die Zustellung für {employee} am {date} ko
 # #4038 — a repeated submit reuses the pending overtime request
 timeclock-overtime-sending = Die Überstundenanfrage wird gesendet. Beim Schließen dieses Dialogs bleibt sie ausstehend.
 timeclock-overtime-unconfirmed = Die Zustellung konnte nicht bestätigt werden. Prüfen Sie Überstunden, bevor Sie erneut senden.
+
+# #4782 — report generation and localized fragment surfaces
+timeclock-tabs-label = Bereiche der Zeiterfassung
+timeclock-report-generate = Bericht erstellen
+timeclock-report-sending = Bericht wird erstellt…
+timeclock-report-generated = Bericht für {period} erstellt.
+timeclock-report-failed = Bericht konnte nicht erstellt werden: {error}
+timeclock-records-empty = Keine Einträge in diesem Zeitraum.
+timeclock-overtime-empty = Keine Überstunden beantragt.
+timeclock-reports-empty = Noch keine Berichte erstellt.
+timeclock-approve = Genehmigen
+timeclock-col-status = Status
+timeclock-col-actions = Aktionen
+timeclock-col-period = Zeitraum
+timeclock-col-total-hours = Gesamtstunden
+timeclock-col-overtime-hours = Überstunden
+timeclock-col-employees = Mitarbeiter
+timeclock-col-generated-at = Erstellt am
+timeclock-records-count = {count} Einträge
+timeclock-status-open = Offen
+timeclock-status-complete = Abgeschlossen
+timeclock-status-pending = Ausstehend
+timeclock-status-approved = Genehmigt
+timeclock-status-rejected = Abgelehnt
+timeclock-clock-in-recorded = Einstempeln erfasst
+timeclock-clock-out-recorded = Ausstempeln erfasst
+timeclock-break-start-recorded = Pausenbeginn erfasst
+timeclock-break-end-recorded = Pausenende erfasst
+timeclock-punch-failed = Stempeln fehlgeschlagen: {error}

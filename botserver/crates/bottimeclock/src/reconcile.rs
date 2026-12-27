@@ -253,15 +253,18 @@ pub fn reconcile_record(
     let Some(clock_in) = clock_in else {
         return Ok(());
     };
-    let clock_out = events
-        .iter()
-        .rev()
-        .find(|event| event.kind == PunchKind::Out)
-        .map(|event| event.at);
-    let status = if clock_out.is_some() {
-        "complete"
+    // A day may contain more than one run. The record is complete only when
+    // the last punch of the day is an exit; a later clock-in reopens it.
+    let last_kind = events.last().map(|event| event.kind);
+    let status = match last_kind {
+        Some(PunchKind::Out) => "complete",
+        Some(_) => "open",
+        None => return Ok(()),
+    };
+    let clock_out = if status == "complete" {
+        events.last().map(|event| event.at)
     } else {
-        "open"
+        None
     };
     let hours = rust_decimal::Decimal::from(timeline.worked_min.max(0))
         / rust_decimal::Decimal::from(60);

@@ -51,3 +51,32 @@ timeclock-overtime-unconfirmed-for = La livraison pour {employee} le {date} n'a 
 # #4038 — a repeated submit reuses the pending overtime request
 timeclock-overtime-sending = Envoi de la demande d'heures supplémentaires. Fermer cette boîte de dialogue laisse l'envoi en attente.
 timeclock-overtime-unconfirmed = La livraison n'a pas pu être confirmée. Vérifiez Heures supplémentaires avant de renvoyer.
+
+# #4782 — report generation and localized fragment surfaces
+timeclock-tabs-label = Sections de la pointeuse
+timeclock-report-generate = Générer le rapport
+timeclock-report-sending = Génération du rapport…
+timeclock-report-generated = Rapport généré pour {period}.
+timeclock-report-failed = Impossible de générer le rapport : {error}
+timeclock-records-empty = Aucun enregistrement sur cette période.
+timeclock-overtime-empty = Aucune heure supplémentaire demandée.
+timeclock-reports-empty = Aucun rapport généré pour le moment.
+timeclock-approve = Approuver
+timeclock-col-status = Statut
+timeclock-col-actions = Actions
+timeclock-col-period = Période
+timeclock-col-total-hours = Heures totales
+timeclock-col-overtime-hours = Heures supplémentaires
+timeclock-col-employees = Employés
+timeclock-col-generated-at = Généré le
+timeclock-records-count = {count} enregistrement(s)
+timeclock-status-open = Ouvert
+timeclock-status-complete = Terminé
+timeclock-status-pending = En attente
+timeclock-status-approved = Approuvé
+timeclock-status-rejected = Rejeté
+timeclock-clock-in-recorded = Pointage d'arrivée enregistré
+timeclock-clock-out-recorded = Pointage de départ enregistré
+timeclock-break-start-recorded = Début de pause enregistré
+timeclock-break-end-recorded = Fin de pause enregistrée
+timeclock-punch-failed = Échec du pointage : {error}

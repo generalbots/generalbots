@@ -51,3 +51,32 @@ timeclock-overtime-unconfirmed-for = {employee}의 {date} 전송을 확인할 �
 # #4038 — a repeated submit reuses the pending overtime request
 timeclock-overtime-sending = 초과 근무 요청을 보내는 중입니다. 이 대화상자를 닫아도 전송은 계속 보류됩니다.
 timeclock-overtime-unconfirmed = 전송을 확인할 수 없습니다. 다시 보내기 전에 초과 근무를 확인하세요.
+
+# #4782 — report generation and localized fragment surfaces
+timeclock-tabs-label = 근태 기록 구역
+timeclock-report-generate = 보고서 생성
+timeclock-report-sending = 보고서 생성 중…
+timeclock-report-generated = {period} 보고서가 생성되었습니다.
+timeclock-report-failed = 보고서를 생성할 수 없습니다: {error}
+timeclock-records-empty = 이 기간의 기록이 없습니다.
+timeclock-overtime-empty = 요청된 초과 근무가 없습니다.
+timeclock-reports-empty = 아직 생성된 보고서가 없습니다.
+timeclock-approve = 승인
+timeclock-col-status = 상태
+timeclock-col-actions = 작업
+timeclock-col-period = 기간
+timeclock-col-total-hours = 총 시간
+timeclock-col-overtime-hours = 초과 근무 시간
+timeclock-col-employees = 직원
+timeclock-col-generated-at = 생성 시각
+timeclock-records-count = 기록 {count}건
+timeclock-status-open = 진행 중
+timeclock-status-complete = 완료
+timeclock-status-pending = 대기 중
+timeclock-status-approved = 승인됨
+timeclock-status-rejected = 반려됨
+timeclock-clock-in-recorded = 출근이 기록되었습니다
+timeclock-clock-out-recorded = 퇴근이 기록되었습니다
+timeclock-break-start-recorded = 휴식 시작이 기록되었습니다
+timeclock-break-end-recorded = 휴식 종료가 기록되었습니다
+timeclock-punch-failed = 기록 실패: {error}

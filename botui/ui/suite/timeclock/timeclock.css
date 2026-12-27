@@ -245,3 +245,4 @@
 #tc-ot-form .tc-btn[aria-disabled="true"]{opacity:var(--id-disabled-opacity);cursor:progress}
 #tc-ot-status{overflow-wrap:anywhere}
 #tc-ot-background{margin:0 20px 8px;overflow-wrap:anywhere}
+.tc-report-status{margin:0;padding:0 24px;min-height:1.2em}

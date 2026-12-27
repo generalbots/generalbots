@@ -51,3 +51,32 @@ timeclock-overtime-unconfirmed-for = Delivery for {employee} on {date} could not
 # #4038 — a repeated submit reuses the pending overtime request
 timeclock-overtime-sending = Sending the overtime request. Closing this dialog leaves it pending.
 timeclock-overtime-unconfirmed = Delivery could not be confirmed. Check Overtime before sending again.
+
+# #4782 — report generation and localized fragment surfaces
+timeclock-tabs-label = Time clock sections
+timeclock-report-generate = Generate report
+timeclock-report-sending = Generating report…
+timeclock-report-generated = Report generated for {period}.
+timeclock-report-failed = Could not generate the report: {error}
+timeclock-records-empty = No records in this period.
+timeclock-overtime-empty = No overtime requested.
+timeclock-reports-empty = No reports generated yet.
+timeclock-approve = Approve
+timeclock-col-status = Status
+timeclock-col-actions = Actions
+timeclock-col-period = Period
+timeclock-col-total-hours = Total hours
+timeclock-col-overtime-hours = Overtime hours
+timeclock-col-employees = Employees
+timeclock-col-generated-at = Generated at
+timeclock-records-count = {count} record(s)
+timeclock-status-open = Open
+timeclock-status-complete = Complete
+timeclock-status-pending = Pending
+timeclock-status-approved = Approved
+timeclock-status-rejected = Rejected
+timeclock-clock-in-recorded = Clock-in recorded
+timeclock-clock-out-recorded = Clock-out recorded
+timeclock-break-start-recorded = Break started
+timeclock-break-end-recorded = Break ended
+timeclock-punch-failed = Punch failed: {error}

@@ -51,3 +51,32 @@ timeclock-overtime-unconfirmed-for = Impossibile confermare la consegna per {emp
 # #4038 — a repeated submit reuses the pending overtime request
 timeclock-overtime-sending = Invio della richiesta di straordinario. Chiudendo questa finestra, l'invio resta in sospeso.
 timeclock-overtime-unconfirmed = Non è stato possibile confermare la consegna. Controlla Straordinari prima di inviare di nuovo.
+
+# #4782 — report generation and localized fragment surfaces
+timeclock-tabs-label = Sezioni del cartellino
+timeclock-report-generate = Genera report
+timeclock-report-sending = Generazione report…
+timeclock-report-generated = Report generato per {period}.
+timeclock-report-failed = Impossibile generare il report: {error}
+timeclock-records-empty = Nessun registro in questo periodo.
+timeclock-overtime-empty = Nessuno straordinario richiesto.
+timeclock-reports-empty = Nessun report generato.
+timeclock-approve = Approva
+timeclock-col-status = Stato
+timeclock-col-actions = Azioni
+timeclock-col-period = Periodo
+timeclock-col-total-hours = Ore totali
+timeclock-col-overtime-hours = Ore straordinarie
+timeclock-col-employees = Dipendenti
+timeclock-col-generated-at = Generato il
+timeclock-records-count = {count} record
+timeclock-status-open = Aperto
+timeclock-status-complete = Completato
+timeclock-status-pending = In attesa
+timeclock-status-approved = Approvato
+timeclock-status-rejected = Rifiutato
+timeclock-clock-in-recorded = Entrata registrata
+timeclock-clock-out-recorded = Uscita registrata
+timeclock-break-start-recorded = Inizio pausa registrato
+timeclock-break-end-recorded = Fine pausa registrata
+timeclock-punch-failed = Timbratura non riuscita: {error}

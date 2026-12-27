@@ -51,3 +51,32 @@ timeclock-overtime-unconfirmed-for = Не удалось подтвердить 
 # #4038 — a repeated submit reuses the pending overtime request
 timeclock-overtime-sending = Отправка запроса на сверхурочную работу. При закрытии этого окна отправка останется в ожидании.
 timeclock-overtime-unconfirmed = Не удалось подтвердить доставку. Проверьте «Сверхурочные» перед повторной отправкой.
+
+# #4782 — report generation and localized fragment surfaces
+timeclock-tabs-label = Разделы табеля
+timeclock-report-generate = Сформировать отчёт
+timeclock-report-sending = Формирование отчёта…
+timeclock-report-generated = Отчёт сформирован за {period}.
+timeclock-report-failed = Не удалось сформировать отчёт: {error}
+timeclock-records-empty = За этот период записей нет.
+timeclock-overtime-empty = Сверхурочные не запрошены.
+timeclock-reports-empty = Отчёты ещё не сформированы.
+timeclock-approve = Одобрить
+timeclock-col-status = Статус
+timeclock-col-actions = Действия
+timeclock-col-period = Период
+timeclock-col-total-hours = Всего часов
+timeclock-col-overtime-hours = Сверхурочные часы
+timeclock-col-employees = Сотрудники
+timeclock-col-generated-at = Сформировано
+timeclock-records-count = Записей: {count}
+timeclock-status-open = Открыто
+timeclock-status-complete = Завершено
+timeclock-status-pending = Ожидает
+timeclock-status-approved = Одобрено
+timeclock-status-rejected = Отклонено
+timeclock-clock-in-recorded = Приход отмечен
+timeclock-clock-out-recorded = Уход отмечен
+timeclock-break-start-recorded = Начало перерыва отмечено
+timeclock-break-end-recorded = Конец перерыва отмечен
+timeclock-punch-failed = Ошибка отметки: {error}

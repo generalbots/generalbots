@@ -51,3 +51,32 @@ timeclock-overtime-unconfirmed-for = Não foi possível confirmar a entrega de {
 # #4038 — a repeated submit reuses the pending overtime request
 timeclock-overtime-sending = Enviando a solicitação de horas extras. Fechar esta caixa de diálogo mantém o envio pendente.
 timeclock-overtime-unconfirmed = Não foi possível confirmar a entrega. Verifique Horas extras antes de enviar novamente.
+
+# #4782 — report generation and localized fragment surfaces
+timeclock-tabs-label = Seções do relógio de ponto
+timeclock-report-generate = Gerar relatório
+timeclock-report-sending = Gerando relatório…
+timeclock-report-generated = Relatório gerado para {period}.
+timeclock-report-failed = Não foi possível gerar o relatório: {error}
+timeclock-records-empty = Nenhum registro neste período.
+timeclock-overtime-empty = Nenhuma hora extra solicitada.
+timeclock-reports-empty = Nenhum relatório gerado ainda.
+timeclock-approve = Aprovar
+timeclock-col-status = Status
+timeclock-col-actions = Ações
+timeclock-col-period = Período
+timeclock-col-total-hours = Horas totais
+timeclock-col-overtime-hours = Horas extras
+timeclock-col-employees = Funcionários
+timeclock-col-generated-at = Gerado em
+timeclock-records-count = {count} registro(s)
+timeclock-status-open = Aberto
+timeclock-status-complete = Concluído
+timeclock-status-pending = Pendente
+timeclock-status-approved = Aprovado
+timeclock-status-rejected = Rejeitado
+timeclock-clock-in-recorded = Entrada registrada
+timeclock-clock-out-recorded = Saída registrada
+timeclock-break-start-recorded = Início de pausa registrado
+timeclock-break-end-recorded = Fim de pausa registrado
+timeclock-punch-failed = Falha na marcação: {error}

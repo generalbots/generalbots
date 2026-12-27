@@ -51,3 +51,32 @@ timeclock-overtime-unconfirmed-for = 无法确认 {employee} 在 {date} 的送�
 # #4038 — a repeated submit reuses the pending overtime request
 timeclock-overtime-sending = 正在发送加班申请。关闭此对话框后，发送仍会保持待处理状态。
 timeclock-overtime-unconfirmed = 无法确认送达。再次发送前请检查加班记录。
+
+# #4782 — report generation and localized fragment surfaces
+timeclock-tabs-label = 考勤分区
+timeclock-report-generate = 生成报表
+timeclock-report-sending = 正在生成报表…
+timeclock-report-generated = 已生成 {period} 的报表。
+timeclock-report-failed = 无法生成报表：{error}
+timeclock-records-empty = 该期间没有记录。
+timeclock-overtime-empty = 没有加班申请。
+timeclock-reports-empty = 尚未生成报表。
+timeclock-approve = 批准
+timeclock-col-status = 状态
+timeclock-col-actions = 操作
+timeclock-col-period = 期间
+timeclock-col-total-hours = 总工时
+timeclock-col-overtime-hours = 加班工时
+timeclock-col-employees = 员工
+timeclock-col-generated-at = 生成时间
+timeclock-records-count = {count} 条记录
+timeclock-status-open = 未完成
+timeclock-status-complete = 已完成
+timeclock-status-pending = 待审批
+timeclock-status-approved = 已批准
+timeclock-status-rejected = 已拒绝
+timeclock-clock-in-recorded = 已记录上班打卡
+timeclock-clock-out-recorded = 已记录下班打卡
+timeclock-break-start-recorded = 已记录开始休息
+timeclock-break-end-recorded = 已记录结束休息
+timeclock-punch-failed = 打卡失败：{error}
