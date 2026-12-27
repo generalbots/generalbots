@@ -115,6 +115,7 @@ pub enum PublishError {
     AssetTooLarge { limit: u64 },
     CaptionTooLong { limit: usize },
     MissingIdempotencyKey,
+    IdempotencyConflict,
     InvalidRequest(String),
     ProviderFailure(String),
 }
@@ -136,6 +137,9 @@ impl fmt::Display for PublishError {
                 write!(f, "publishing caption exceeds the destination limit of {limit} characters")
             }
             PublishError::MissingIdempotencyKey => write!(f, "publishing request needs an idempotency key"),
+            PublishError::IdempotencyConflict => {
+                write!(f, "publishing idempotency key was reused for a different request")
+            }
             PublishError::InvalidRequest(message) => write!(f, "invalid publishing request: {message}"),
             PublishError::ProviderFailure(message) => write!(f, "publishing provider failed: {message}"),
         }
@@ -195,13 +199,20 @@ pub fn validate_request<'a>(
 pub struct DeterministicPublishDouble {
     matrix: CapabilityMatrix,
     receipts: BTreeMap<String, PublishReceipt>,
+    requests: BTreeMap<String, PublishRequest>,
     calls: usize,
     fail_destinations: Vec<String>,
 }
 
 impl DeterministicPublishDouble {
     pub fn new(matrix: CapabilityMatrix) -> Self {
-        Self { matrix, receipts: BTreeMap::new(), calls: 0, fail_destinations: Vec::new() }
+        Self {
+            matrix,
+            receipts: BTreeMap::new(),
+            requests: BTreeMap::new(),
+            calls: 0,
+            fail_destinations: Vec::new(),
+        }
     }
 
     pub fn fail_destination(&mut self, destination: &str) {
@@ -220,9 +231,13 @@ impl DeterministicPublishDouble {
 
     /// Publishes one destination. Replaying the same idempotency key returns
     /// the stored receipt without another provider call. A failed target can
-    /// be retried while only that destination is sent.
+    /// be retried while only that destination is sent. Reusing a key for a
+    /// different request is rejected rather than returning another receipt.
     pub fn publish(&mut self, request: PublishRequest) -> Result<PublishReceipt, PublishError> {
         if let Some(existing) = self.receipts.get(&request.idempotency_key) {
+            if self.requests.get(&request.idempotency_key) != Some(&request) {
+                return Err(PublishError::IdempotencyConflict);
+            }
             match existing.status {
                 PublishStatus::Published => return Ok(existing.clone()),
                 PublishStatus::Failed => {
@@ -259,6 +274,8 @@ impl DeterministicPublishDouble {
                 idempotency_key: request.idempotency_key.clone(),
                 updated_at: now,
             };
+            self.requests
+                .insert(request.idempotency_key.clone(), request.clone());
             self.receipts.insert(request.idempotency_key, receipt.clone());
             return Ok(receipt);
         }
@@ -271,9 +288,11 @@ impl DeterministicPublishDouble {
             permalink: Some(format!("https://double.invalid/{}", request.idempotency_key)),
             error: None,
             attempts,
-            idempotency_key: request.idempotency_key,
+            idempotency_key: request.idempotency_key.clone(),
             updated_at: now,
         };
+        self.requests
+            .insert(request.idempotency_key.clone(), request.clone());
         self.receipts.insert(receipt.idempotency_key.clone(), receipt.clone());
         Ok(receipt)
     }
@@ -356,11 +375,44 @@ mod tests {
     #[test]
     fn duplicate_idempotency_key_prevents_duplicate_external_posts() {
         let mut double = DeterministicPublishDouble::new(matrix());
-        let first = double.publish(request("social-double", "same-key")).expect("first publish");
-        let second = double.publish(request("social-double", "same-key")).expect("replay publish");
+        let original = request("social-double", "same-key");
+        let first = double.publish(original.clone()).expect("first publish");
+        let second = double.publish(original).expect("exact replay");
         assert_eq!(first.status, PublishStatus::Published);
         assert_eq!(first.id, second.id);
         assert_eq!(double.calls(), 1, "replay must not call the provider twice");
+    }
+
+    #[test]
+    fn idempotency_key_rejects_a_changed_request() {
+        let original = request("social-double", "shared-key");
+        let mut changed_requests = Vec::new();
+        let mut changed_source = original.clone();
+        changed_source.source_id = Uuid::new_v4();
+        changed_requests.push(changed_source);
+        let mut changed_destination = original.clone();
+        changed_destination.destination = "video-double".to_string();
+        changed_requests.push(changed_destination);
+        let mut changed_media = original.clone();
+        changed_media.media_kind = MediaKind::Text;
+        changed_requests.push(changed_media);
+        let mut changed_target = original.clone();
+        changed_target.target_account = Some("another-account".to_string());
+        changed_requests.push(changed_target);
+        let mut changed_payload = original.clone();
+        changed_payload.caption = Some("different content".to_string());
+        changed_requests.push(changed_payload);
+
+        for changed in changed_requests {
+            let mut double = DeterministicPublishDouble::new(matrix());
+            double.publish(original.clone()).expect("first publish");
+            assert_eq!(
+                double.publish(changed),
+                Err(PublishError::IdempotencyConflict),
+                "a changed source, destination, media, account or payload cannot reuse a key"
+            );
+            assert_eq!(double.calls(), 1, "conflict must not call the provider");
+        }
     }
 
     #[test]
