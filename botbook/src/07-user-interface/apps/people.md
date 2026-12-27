@@ -40,6 +40,9 @@ Manage individual contact records with rich profile information.
 
 ### Groups
 
+Group cards use a stored team color only when it is a valid hexadecimal color;
+malformed color values fall back to the interface accent.
+
 Organize contacts into logical groups and lists.
 
 | Action | Description |
