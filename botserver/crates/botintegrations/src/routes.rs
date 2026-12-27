@@ -197,6 +197,10 @@ pub fn configure_connection_routes() -> Router<Arc<IntegrationState>> {
             axum::routing::delete(handlers_automations::remove)
                 .patch(handlers_automations::toggle),
         )
+        .route(
+            "/api/bots/:bot_id/publishing/outbox/process",
+            post(crate::publishing_worker::process_discord_outbox),
+        )
 }
 
 /// Read-only routes that never touch the secrets manager.
@@ -232,9 +236,5 @@ pub fn configure_context_routes<S: Clone + Send + Sync + 'static>() -> Router<S>
         .route(
             "/api/bots/:bot_id/publishing/outbox/:receipt_id/retry",
             post(crate::publishing::retry_publish),
-        )
-        .route(
-            "/api/bots/:bot_id/publishing/outbox/process",
-            post(crate::publishing_worker::process_discord_outbox),
         )
 }

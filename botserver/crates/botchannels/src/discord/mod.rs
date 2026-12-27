@@ -10,6 +10,7 @@ pub use transport::{
 
 /// Existing Discord channel provider, now backed by a transport seam so the
 /// Integrations publishing adapter (#4589) reuses the same message logic.
+#[derive(Clone)]
 pub struct DiscordProvider {
     transport: Arc<dyn DiscordTransport>,
     base_url: String,
