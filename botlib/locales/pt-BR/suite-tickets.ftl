@@ -58,3 +58,4 @@ tickets-sla-no-risk = Nenhum ticket em risco nas próximas 24h.
 tickets-state-empty-title = Ainda não há tickets
 tickets-state-empty-desc = Os tickets chegam do chat, do e-mail e do formulário web. Abra um você mesmo para testar o fluxo.
 tickets-state-empty-action = Abrir um ticket
+tickets-action-failed = Não foi possível atualizar o chamado. Tente novamente.

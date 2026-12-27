@@ -152,6 +152,9 @@ Resolve, Close and Reopen return JSON and use `hx-swap="none"`. After a
 successful transition the pane reloads `GET /api/ui/tickets/:id`, the list
 reloads `GET /api/ui/tickets?status=…` into `#tickets-list-body`, and the SLA
 queue refreshes; focus returns to the action button that was used.
+Legacy status, assignment and delete helpers also check the HTTP result before
+refreshing. A rejected request leaves the current view in place and shows a
+localized action error.
 
 ---
 

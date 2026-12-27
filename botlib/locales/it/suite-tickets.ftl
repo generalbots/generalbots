@@ -58,3 +58,4 @@ tickets-sla-no-risk = Nessun biglietto a rischio nelle prossime 24 ore.
 tickets-state-empty-title = Ancora nessun biglietto
 tickets-state-empty-desc = I biglietti arrivano dalla chat, dalla posta elettronica e dal modulo web. Aprine uno tu stesso per provare il flusso.
 tickets-state-empty-action = Aprire un biglietto
+tickets-action-failed = Impossibile aggiornare il ticket. Riprova.

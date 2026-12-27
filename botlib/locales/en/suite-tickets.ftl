@@ -58,3 +58,4 @@ tickets-sla-no-risk = No tickets at risk in the next 24h.
 tickets-state-empty-title = No tickets yet
 tickets-state-empty-desc = Tickets arrive from chat, e-mail and the web form. Open one yourself to try the flow.
 tickets-state-empty-action = Open a ticket
+tickets-action-failed = Could not update the ticket. Try again.

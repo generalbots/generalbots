@@ -58,3 +58,4 @@ tickets-sla-no-risk = 今後24時間でリスクのあるチケットはあり�
 tickets-state-empty-title = まだチケットがありません
 tickets-state-empty-desc = チケットはチャット、メール、Web フォームから届きます。自分で開いて流れを試せます。
 tickets-state-empty-action = チケットを開く
+tickets-action-failed = チケットを更新できませんでした。もう一度お試しください。

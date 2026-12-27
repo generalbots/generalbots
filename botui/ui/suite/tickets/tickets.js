@@ -87,6 +87,22 @@ if (window.GBAppLifecycle) GBAppLifecycle.begin("tickets");
         });
     }
 
+    function requireSuccessfulTicketAction(response) {
+        if (!response.ok) throw new Error("HTTP " + response.status);
+        return response;
+    }
+
+    function reportTicketActionFailure(error, action) {
+        if (window.gbLogError) window.gbLogError(error, action);
+        else console.error(action, error);
+        const message = window.gbT
+            ? window.gbT("tickets-action-failed", "Could not update the ticket. Try again.")
+            : "Could not update the ticket. Try again.";
+        if (window.GBModal && typeof window.GBModal.alert === "function") {
+            window.GBModal.alert(message);
+        }
+    }
+
     if (__dl.ticket_id) {
         const __target = __dl.ticket_id;
         let __tries = 0;
@@ -179,13 +195,12 @@ if (window.GBAppLifecycle) GBAppLifecycle.begin("tickets");
             method: "PUT",
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify({ status: newStatus })
-        }).then(function() {
+        }).then(requireSuccessfulTicketAction).then(function() {
             htmx.ajax("GET", "/api/ui/tickets/" + ticketId, "#ticket-detail");
             refreshTicketsList();
         })
           .catch(function (fetchError) {
-            window.gbLogError ? gbLogError(fetchError, "changeTicketStatus")
-                                : console.error("changeTicketStatus", fetchError);
+            reportTicketActionFailure(fetchError, "changeTicketStatus");
           });
     };
 
@@ -196,14 +211,12 @@ if (window.GBAppLifecycle) GBAppLifecycle.begin("tickets");
                 method: "PUT",
                 headers: { "Content-Type": "application/json" },
                 body: JSON.stringify({ assignee: assignee })
-            }).then(function(r) {
-                if (!r.ok) GBModal.alert("Could not assign ticket. Use an existing user email.");
+            }).then(requireSuccessfulTicketAction).then(function() {
                 htmx.ajax("GET", "/api/ui/tickets/" + ticketId, "#ticket-detail");
                 refreshTicketsList();
             })
               .catch(function (fetchError) {
-                window.gbLogError ? gbLogError(fetchError, "assignTicket")
-                                    : console.error("assignTicket", fetchError);
+                reportTicketActionFailure(fetchError, "assignTicket");
               });
         });
     };
@@ -241,48 +254,44 @@ if (window.GBAppLifecycle) GBAppLifecycle.begin("tickets");
 
     window.deleteTicket = function (ticketId) {
         GBModal.confirm("Are you sure you want to delete this ticket?", function () {
-            fetch("/api/tickets/" + ticketId, { method: "DELETE" }).then(function() {
+            fetch("/api/tickets/" + ticketId, { method: "DELETE" }).then(requireSuccessfulTicketAction).then(function() {
                 document.getElementById("ticket-detail").innerHTML =
                     '<div class="ticket-detail-empty"><p>Select a case to view details</p></div>';
                 refreshTicketsList();
             })
               .catch(function (fetchError) {
-                window.gbLogError ? gbLogError(fetchError, "deleteTicket")
-                                    : console.error("deleteTicket", fetchError);
+                reportTicketActionFailure(fetchError, "deleteTicket");
               });
         });
     };
 
     window.resolveTicket = function (ticketId) {
-        fetch("/api/tickets/" + ticketId + "/resolve", { method: "PUT" }).then(function() {
+        fetch("/api/tickets/" + ticketId + "/resolve", { method: "PUT" }).then(requireSuccessfulTicketAction).then(function() {
             htmx.ajax("GET", "/api/ui/tickets/" + ticketId, "#ticket-detail");
             refreshTicketsList();
         })
           .catch(function (fetchError) {
-            window.gbLogError ? gbLogError(fetchError, "resolveTicket")
-                                : console.error("resolveTicket", fetchError);
+            reportTicketActionFailure(fetchError, "resolveTicket");
           });
     };
 
     window.closeTicket = function (ticketId) {
-        fetch("/api/tickets/" + ticketId + "/close", { method: "PUT" }).then(function() {
+        fetch("/api/tickets/" + ticketId + "/close", { method: "PUT" }).then(requireSuccessfulTicketAction).then(function() {
             htmx.ajax("GET", "/api/ui/tickets/" + ticketId, "#ticket-detail");
             refreshTicketsList();
         })
           .catch(function (fetchError) {
-            window.gbLogError ? gbLogError(fetchError, "closeTicket")
-                                : console.error("closeTicket", fetchError);
+            reportTicketActionFailure(fetchError, "closeTicket");
           });
     };
 
     window.reopenTicket = function (ticketId) {
-        fetch("/api/tickets/" + ticketId + "/reopen", { method: "PUT" }).then(function() {
+        fetch("/api/tickets/" + ticketId + "/reopen", { method: "PUT" }).then(requireSuccessfulTicketAction).then(function() {
             htmx.ajax("GET", "/api/ui/tickets/" + ticketId, "#ticket-detail");
             refreshTicketsList();
         })
           .catch(function (fetchError) {
-            window.gbLogError ? gbLogError(fetchError, "reopenTicket")
-                                : console.error("reopenTicket", fetchError);
+            reportTicketActionFailure(fetchError, "reopenTicket");
           });
     };
 
