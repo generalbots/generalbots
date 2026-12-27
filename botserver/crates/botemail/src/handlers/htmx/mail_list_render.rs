@@ -130,9 +130,10 @@ fn matches_view(conversation: &Conversation, folder: &str) -> bool {
         }
         "scheduled" => conversation.has_folder("Scheduled"),
         // The unified view is the only view that intentionally shows every
-        // folder. An unknown folder must not fall back to "everything".
+        // folder. Any other name is a local custom folder: the list must show
+        // the messages filed there instead of treating the folder as empty.
         "unified" | "" => true,
-        _ => false,
+        _ => conversation.has_folder(folder),
     }
 }
 
@@ -443,6 +444,11 @@ mod tests {
         assert!(matches_view(&starred, "starred"));
         assert!(matches_view(&starred, "inbox"));
         assert!(!matches_view(&starred, "archive"));
+
+        let work = conversation("Work", false);
+        assert!(matches_view(&work, "Work"));
+        assert!(matches_view(&work, "work"));
+        assert!(!matches_view(&work, "inbox"));
     }
 
     #[test]

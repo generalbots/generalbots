@@ -125,11 +125,30 @@ fn thread_messages_carry_the_original_attachment_names() {
         is_flagged: false,
         received_at: chrono::Utc::now(),
     };
-    let mut names = HashMap::new();
-    names.insert(id, vec!["report.pdf".to_string(), "budget.xlsx".to_string()]);
-    let html = detail_html(&value, &[message], &Default::default(), "inbox", &[], &names);
+    let mut attachments = HashMap::new();
+    attachments.insert(
+        id,
+        vec![
+            crate::attachments::MailAttachment {
+                index: 0,
+                filename: "report.pdf".to_string(),
+                mime: "application/pdf".to_string(),
+                size: 1024,
+            },
+            crate::attachments::MailAttachment {
+                index: 1,
+                filename: "budget.xlsx".to_string(),
+                mime: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+                    .to_string(),
+                size: 2048,
+            },
+        ],
+    );
+    let html = detail_html(&value, &[message], &Default::default(), "inbox", &[], &attachments);
     assert!(html.contains(r#"data-forward-has-attachments="1""#));
     assert!(html.contains(r#"data-forward-attachments="report.pdf, budget.xlsx""#));
+    assert!(html.contains("data-attachment-name=\"report.pdf\""));
+    assert!(html.contains("data-attachment-index=\"1\""));
 }
 
 #[test]

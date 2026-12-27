@@ -44,15 +44,24 @@ pub fn record_sent(pool: &DbPool, copy: &OutgoingCopy, raw: &[u8]) {
     };
 
     #[cfg(feature = "mail")]
-    let mailbox_uid = match append_to_sent_mailbox(&mut conn, copy, raw) {
-        Ok(uid) => uid,
-        Err(error) => {
-            log::warn!(
-                "Could not append the sent copy {} to {}: {error}",
-                copy.message_id,
-                crate::imap_folders::SENT_MAILBOX
-            );
-            None
+    let mailbox_uid = if copy
+        .from_email
+        .eq_ignore_ascii_case(crate::models::DEMO_MAILBOX_EMAIL)
+    {
+        // The local sample mailbox has no IMAP server; the Sent view reads the
+        // local row inserted below (#4752).
+        None
+    } else {
+        match append_to_sent_mailbox(&mut conn, copy, raw) {
+            Ok(uid) => uid,
+            Err(error) => {
+                log::warn!(
+                    "Could not append the sent copy {} to {}: {error}",
+                    copy.message_id,
+                    crate::imap_folders::SENT_MAILBOX
+                );
+                None
+            }
         }
     };
     #[cfg(not(feature = "mail"))]
