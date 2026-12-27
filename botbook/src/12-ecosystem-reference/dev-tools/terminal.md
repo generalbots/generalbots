@@ -39,6 +39,8 @@ host itself. When the caller is allowed, the session runs:
 
 The shell defaults to `/bin/bash` and the starting directory is the newest
 conversation folder of that workspace unless a directory is given.
+When the picker has several choices, it prefers a VM whose status is exactly
+`running`; it does not infer that from a label such as “not running”.
 
 ## HTTP and WebSocket surface
 
