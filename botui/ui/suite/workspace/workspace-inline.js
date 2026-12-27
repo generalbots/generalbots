@@ -441,6 +441,7 @@
                 savePage({ title: savedValue }, targetPageId).then(function () {
                     if (targetPageId === currentPageId && title.dataset.pageId === targetPageId &&
                         title.value === editedValue) title.value = savedValue;
+                    refreshSidebar();
                 }).catch(function () {
                     if (targetPageId === currentPageId) status(wsT("workspace-save-failed", "Save failed"));
                 });

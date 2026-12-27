@@ -17,6 +17,8 @@ assert.match(source, /var editedValue = title\.value;[\s\S]*?var savedValue = no
   "the displayed title updates only after the normalized value is saved");
 assert.match(source, /title\.value === editedValue\) title\.value = savedValue/,
   "a newer title draft is not overwritten by an older save response");
+assert.match(source, /savePage\(\{ title: savedValue \}, targetPageId\)\.then\(function \(\) \{[\s\S]*?refreshSidebar\(\);/,
+  "a confirmed title save refreshes the page tree without waiting for reload");
 assert.match(fs.readFileSync(path.join(root, "botbook/src/07-user-interface/apps/workspace.md"), "utf8"),
   /Page titles are trimmed on blur/);
 console.log("issue 4790 Workspace title normalization: PASS");

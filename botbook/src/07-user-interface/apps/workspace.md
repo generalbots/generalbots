@@ -29,8 +29,8 @@ When no page is selected, Workspace shows shortcuts for enabled apps that the cu
 | **Archive Pages** | Move unused pages to archive |
 
 Page titles are trimmed on blur. A blank title is saved and then displayed as
-**Untitled** after the server confirms the update; failed saves keep the
-current title draft visible.
+**Untitled** after the server confirms the update; the page tree refreshes on
+successful rename, and failed saves keep the current title draft visible.
 
 ### Moving pages
 
