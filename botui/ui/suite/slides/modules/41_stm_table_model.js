@@ -14,13 +14,26 @@
   STM.tableModelFromDom = function (table) {
     if (!table) return null;
     var grid = [];
+    function ensureRow(r) {
+      if (!grid[r]) grid[r] = [];
+      return grid[r];
+    }
     for (var r = 0; r < table.rows.length; r++) {
       var source = table.rows[r];
-      if (!grid[r]) grid[r] = [];
+      ensureRow(r);
       for (var c = 0; c < source.cells.length; c++) {
         var sourceCell = source.cells[c];
-        var col = c;
-        while (grid[r][col]) col += 1;
+        var coordRow = parseInt(sourceCell.getAttribute("data-stm-r"), 10);
+        var coordCol = parseInt(sourceCell.getAttribute("data-stm-c"), 10);
+        var targetRow = isFinite(coordRow) && coordRow >= 0 ? coordRow : r;
+        var targetCol;
+        if (isFinite(coordCol) && coordCol >= 0) {
+          targetCol = coordCol;
+        } else {
+          targetCol = 0;
+          var rowCells = ensureRow(targetRow);
+          while (rowCells[targetCol] !== undefined) targetCol += 1;
+        }
         var span = Math.max(1, parseInt(sourceCell.getAttribute("colspan"), 10) || 1);
         var vspan = Math.max(1, parseInt(sourceCell.getAttribute("rowspan"), 10) || 1);
         var cell = {
@@ -30,17 +43,19 @@
         };
         var cellStyle = sourceCell.getAttribute("data-stm-cell-style");
         if (cellStyle) cell.style = cellStyle;
-        grid[r][col] = cell;
-        for (var dc = 1; dc < span; dc++) grid[r][col + dc] = null;
+        ensureRow(targetRow)[targetCol] = cell;
+        for (var dc = 1; dc < span; dc++) ensureRow(targetRow)[targetCol + dc] = null;
         for (var dr = 1; dr < vspan; dr++) {
-          if (!grid[r + dr]) grid[r + dr] = [];
-          for (var sc = 0; sc < span; sc++) grid[r + dr][col + sc] = null;
+          var covered = ensureRow(targetRow + dr);
+          for (var sc = 0; sc < span; sc++) covered[targetCol + sc] = null;
         }
       }
     }
     var cols = 0;
     grid.forEach(function (row) { cols = Math.max(cols, row.length); });
-    grid.forEach(function (row) { while (row.length < cols) row.push(emptyCell()); });
+    grid.forEach(function (row) {
+      while (row.length < cols) row.push(emptyCell());
+    });
     var firstRow = table.rows[0];
     var attr = table.getAttribute("data-stm-options") || "";
     var stored = {};
@@ -91,6 +106,11 @@
   };
 
   STM.tableInsertRow = function (model, index, after) {
+    if (typeof STM.tableInsertRowPlanned === "function") {
+      var planned = STM.tableInsertRowPlanned(model, index, after);
+      if (!planned || planned.refusal) return null;
+      return planned.model;
+    }
     var next = STM.tableExpandAll(model);
     var atIndex = Math.max(0, Math.min(next.grid.length, index + (after ? 1 : 0)));
     var row = [];

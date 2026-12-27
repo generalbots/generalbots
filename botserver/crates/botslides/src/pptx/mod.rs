@@ -44,6 +44,10 @@ mod surgery;
 mod surgery_cleanup;
 mod surgery_parts;
 mod table;
+mod table_merged;
+mod table_merged_codec;
+mod table_merged_grid;
+mod table_merged_verify;
 mod table_plan;
 
 #[cfg(test)]
@@ -119,6 +123,10 @@ mod issue_4188_tests;
 mod issue_4188_export_tests;
 
 #[cfg(test)]
+#[path = "issue_4846_tests.rs"]
+mod issue_4846_tests;
+
+#[cfg(test)]
 #[path = "issue_4842_fixture.rs"]
 mod issue_4842_fixture;
 
@@ -175,6 +183,14 @@ pub use chart_binding::{
 pub use chart_binding_codec::{
     decode_chart_binding_request, encode_chart_binding_outcome, encode_chart_binding_request,
     plan_chart_binding_updates_text,
+};
+pub use table_merged::{
+    boundary_crosses_span, build_table_occupancy, plan_merged_row_insert, GridOwner,
+    MergedRowInsertPlan, MergedRowInsertRefusal, TableSpanCell,
+};
+pub use table_merged_codec::{
+    decode_table_merged_request, encode_table_merged_plan, encode_table_merged_refusal,
+    encode_table_merged_request, plan_merged_row_insert_text,
 };
 pub use export::export_to_pptx;
 pub use import::{load_pptx, read_pptx_slide_size};

@@ -249,6 +249,9 @@ pub struct TableCellPlan {
     pub template_row: usize,
     pub template_column: usize,
     pub text: String,
+    /// A new cell cloned from an ordinary row: clear old text, IDs and merge
+    /// attributes while keeping the cloned styling (#4846).
+    pub fresh: bool,
 }
 
 /// One row of a rebuilt table grid. The source row supplies the `<a:tr>`

@@ -198,6 +198,9 @@ fn render_cell(xml: &str, frame: &TableFrame, cell: &TableCellPlan) -> Result<St
     let slice = xml
         .get(source.start..source.end)
         .ok_or_else(|| "a table cell is outside the slide XML".to_string())?;
+    if cell.fresh {
+        return super::table_fresh::render_fresh_cell(slice, &single_line(&cell.text));
+    }
     if source.text.trim() == cell.text.trim() {
         return Ok(slice.to_string());
     }

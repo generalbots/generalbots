@@ -337,6 +337,7 @@ pub fn preserve_pptx(
         // report a patch that did not happen.
         return Err("the patch plan wrote nothing into the source package".to_string());
     }
+    super::table_merged_verify::verify_rebuilt_tables(original, &bytes, &structures)?;
     if let Err(failure) = graphs.verify_with_chart_updates(&bytes, &chart_updates) {
         return Ok(refuse_graph(source, failure, true, report));
     }

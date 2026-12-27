@@ -33,6 +33,14 @@ pub struct TableCellText {
     /// Byte range of the `<a:tc …>…</a:tc>` element.
     pub start: usize,
     pub end: usize,
+    /// `gridSpan` on the cell (1 when absent).
+    pub grid_span: usize,
+    /// `rowSpan` on the cell (1 when absent).
+    pub row_span: usize,
+    /// `hMerge="1"` continuation marker.
+    pub h_merge: bool,
+    /// `vMerge="1"` continuation marker.
+    pub v_merge: bool,
 }
 
 /// One `<p:graphicFrame>` carrying an `a:tbl`.
@@ -161,7 +169,40 @@ fn cell_text(frame: &str, start: usize, end: usize, base: usize) -> TableCellTex
         has_run,
         start: base + start,
         end: base + end,
+        grid_span: span_attribute(slice, "gridSpan").unwrap_or(1),
+        row_span: span_attribute(slice, "rowSpan").unwrap_or(1),
+        h_merge: merge_attribute(slice, "hMerge"),
+        v_merge: merge_attribute(slice, "vMerge"),
     }
+}
+
+/// Value of `name` on `<a:tc>` or its `<a:tcPr>` child. Producers put merge
+/// attributes on either element; a present but unparseable span reads as 0 so
+/// the planner refuses it instead of silently treating it as unmerged.
+fn span_attribute(slice: &str, name: &str) -> Option<usize> {
+    let value = cell_attribute(slice, name)?;
+    Some(value.trim().parse::<usize>().unwrap_or(0))
+}
+
+fn merge_attribute(slice: &str, name: &str) -> bool {
+    cell_attribute(slice, name)
+        .map(|value| {
+            let normalised = value.trim().to_ascii_lowercase();
+            normalised == "1" || normalised == "true" || normalised == "on"
+        })
+        .unwrap_or(false)
+}
+
+fn cell_attribute(slice: &str, name: &str) -> Option<String> {
+    if let Some(end) = slice.find('>') {
+        if let Some(value) = attribute_text(slice.get(..=end)?, name) {
+            return Some(value);
+        }
+    }
+    let tcpr = find_open(slice, 0, "<a:tcPr")?;
+    let rest = slice.get(tcpr..)?;
+    let end = rest.find('>')?;
+    attribute_text(rest.get(..=end)?, name)
 }
 
 /// The `<a:gridCol>` elements and widths of a frame's table.

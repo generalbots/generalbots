@@ -19,6 +19,9 @@
       if (item === cell) item.setAttribute("data-stm-selected", "1");
       else item.removeAttribute("data-stm-selected");
     });
+    if (state.panel && typeof STM.syncTableBoundaryHint === "function") {
+      STM.syncTableBoundaryHint();
+    }
   }
 
   function syncFrom(table) {
@@ -31,6 +34,9 @@
       if (fresh) selectCell(fresh);
     }
     if (state.panel) STM.syncTablePanel();
+    if (state.panel && typeof STM.syncTableBoundaryHint === "function") {
+      STM.syncTableBoundaryHint();
+    }
   }
 
   STM.tableActivate = function (table) {
@@ -146,6 +152,31 @@
       STM.status("slides-stm-table-save-failed", "Could not save table changes — the previous table was kept.");
     });
   };
+
+  function insertRow(after) {
+    var table = STM.tableById(state.activeId);
+    if (!table || !state.model) {
+      STM.status("slides-stm-table-empty", "Select a table on the slide to edit it.");
+      return;
+    }
+    var pos = currentCellModel();
+    var before = Math.max(0, Math.min(state.model.grid.length, pos.row + (after ? 1 : 0)));
+    var check = typeof STM.tableRowInsertBoundary === "function"
+      ? STM.tableRowInsertBoundary(state.model, before)
+      : { allowed: null, code: "planner-unavailable", before: before };
+    if (check.allowed !== true) {
+      if (typeof STM.showTableBoundaryError === "function") {
+        STM.showTableBoundaryError(check);
+      } else {
+        STM.status("slides-stm-table-row-reason-unavailable",
+          "the shared planner is unavailable; reload the editor to validate the edit");
+      }
+      return;
+    }
+    applyMutation(function (model) {
+      return STM.tableInsertRow(model, currentCellModel().row, after);
+    }, "slides-stm-table-row-added", "Row inserted");
+  }
 
   function applyMutation(mutator, key, fallback) {
     var table = STM.tableById(state.activeId);
@@ -311,6 +342,12 @@
     var hint = labelledControl("p", "data-i18n", "slides-stm-table-hint", "Click a cell to edit it. Each change is one undoable step.");
     hint.className = "stm-panel-hint";
     panel.appendChild(hint);
+    panel.rowBoundaryHint = labelledControl("p", "data-i18n",
+      "slides-stm-table-row-boundary-valid", "Row insertion here keeps merged cells intact.");
+    panel.rowBoundaryHint.className = "stm-panel-hint stm-boundary-hint";
+    panel.rowBoundaryHint.setAttribute("role", "status");
+    panel.rowBoundaryHint.setAttribute("aria-live", "polite");
+    panel.appendChild(panel.rowBoundaryHint);
 
     var groups = document.createElement("div");
     groups.className = "stm-panel-grid";
@@ -345,12 +382,10 @@
 
     var rows = group("slides-stm-table-rows", "Rows");
     action(rows, "slides-stm-table-row-insert-above", "Insert row above", function () {
-      applyMutation(function (model) { return STM.tableInsertRow(model, currentCellModel().row, false); },
-        "slides-stm-table-row-added", "Row inserted");
+      insertRow(false);
     });
     action(rows, "slides-stm-table-row-insert-below", "Insert row below", function () {
-      applyMutation(function (model) { return STM.tableInsertRow(model, currentCellModel().row, true); },
-        "slides-stm-table-row-added", "Row inserted");
+      insertRow(true);
     });
     action(rows, "slides-stm-table-row-delete", "Delete row", function () {
       STM.confirmDialog("slides-stm-table-title", "Table editing", "slides-stm-table-delete-confirm", "Delete this row?", function () {

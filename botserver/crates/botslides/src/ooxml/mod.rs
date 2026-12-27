@@ -22,6 +22,7 @@ mod shape_identity;
 mod shape_structure;
 mod structure;
 pub mod table;
+mod table_fresh;
 mod timing_index;
 mod timing_model;
 pub(crate) mod timing;

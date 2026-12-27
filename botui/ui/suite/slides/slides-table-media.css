@@ -191,6 +191,7 @@
 }
 .stm-table-panel[hidden] { display: none; }
 .stm-panel-hint { margin: 0 0 10px; font-size: var(--id-text-xs); color: var(--id-muted); line-height: 1.4; }
+.stm-boundary-hint-blocked { color: var(--id-danger-text); }
 .stm-panel-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
 .stm-control-group {
   display: flex;
