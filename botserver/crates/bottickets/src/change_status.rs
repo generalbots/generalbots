@@ -14,48 +14,37 @@ pub async fn change_status(
 
     let branch_id = tenant_branch(&state, &headers, &mut conn);
     let now = Utc::now();
+    let status = normalize_status(&req.status)?;
 
     // 404 before any write: a ticket from another branch is not addressable.
-    if scoped_ticket(id, branch_id)
-        .first::<SupportTicket>(&mut conn)
-        .is_err()
-    {
-        return Err((StatusCode::NOT_FOUND, "Ticket not found".to_string()));
-    }
+    let existing: SupportTicket = scoped_ticket(id, branch_id)
+        .first(&mut conn)
+        .map_err(|_| (StatusCode::NOT_FOUND, "Ticket not found".to_string()))?;
 
+    let (resolved_at, closed_at) =
+        status_timestamps(&status, now, existing.resolved_at, existing.closed_at);
     diesel::update(scoped_ticket(id, branch_id))
         .set((
-            support_tickets::status.eq(&req.status),
+            support_tickets::status.eq(&status),
+            support_tickets::resolved_at.eq(resolved_at),
+            support_tickets::closed_at.eq(closed_at),
             support_tickets::updated_at.eq(now),
         ))
         .execute(&mut conn)
         .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, format!("Update error: {e}")))?;
 
-    if req.status == "resolved" {
-        diesel::update(scoped_ticket(id, branch_id))
-            .set(support_tickets::resolved_at.eq(Some(now)))
-            .execute(&mut conn)
-            .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, format!("Update error: {e}")))?;
-    }
-
-    if req.status == "closed" {
-        diesel::update(scoped_ticket(id, branch_id))
-            .set(support_tickets::closed_at.eq(Some(now)))
-            .execute(&mut conn)
-            .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, format!("Update error: {e}")))?;
-    }
-
     // #3076 — mirror the transition onto the linked XRM contact's timeline.
-    if let Ok(mut ticket) = scoped_ticket(id, branch_id).first::<SupportTicket>(&mut conn) {
-        ticket.status = req.status.clone();
-        crate::get_bot_context::record_contact_activity(
-            &mut conn,
-            &ticket,
-            branch_id,
-            "ticket",
-            format!("Ticket #{} status → {}", ticket.ticket_number, req.status),
-        );
-    }
+    let mut ticket = existing;
+    ticket.status = status.clone();
+    ticket.resolved_at = resolved_at;
+    ticket.closed_at = closed_at;
+    crate::get_bot_context::record_contact_activity(
+        &mut conn,
+        &ticket,
+        branch_id,
+        "ticket",
+        format!("Ticket #{} status → {}", ticket.ticket_number, status),
+    );
 
     get_ticket(State(state), headers, Path(id)).await
 }
@@ -156,6 +145,7 @@ pub async fn add_comment(
 
     let branch_id = tenant_branch(&state, &headers, &mut conn);
     let client_request_id = normalize_client_request_id(req.client_request_id.as_deref())?;
+    let attachments = normalize_attachments(req.attachments.as_ref())?;
 
     let id = Uuid::new_v4();
     let now = Utc::now();
@@ -168,7 +158,7 @@ pub async fn add_comment(
         author_email: req.author_email,
         content: req.content,
         is_internal: req.is_internal.unwrap_or(false),
-        attachments: serde_json::json!([]),
+        attachments,
         created_at: now,
         client_request_id,
     };
@@ -339,15 +329,30 @@ pub async fn list_overdue_tickets(
 
     Ok(Json(tickets))
 }
+pub(super) type ScopedCannedResponses = diesel::dsl::Filter<
+    diesel::dsl::Filter<
+        ticket_canned_responses::table,
+        diesel::dsl::Eq<ticket_canned_responses::branch_id, Option<Uuid>>,
+    >,
+    diesel::dsl::Eq<ticket_canned_responses::is_active, bool>,
+>;
+
+pub(super) fn scoped_canned_responses(branch_id: Uuid) -> ScopedCannedResponses {
+    ticket_canned_responses::table
+        .filter(ticket_canned_responses::branch_id.eq(Some(branch_id)))
+        .filter(ticket_canned_responses::is_active.eq(true))
+}
+
 pub async fn list_canned_responses(
     State(state): State<Arc<TicketsState>>,
+    headers: HeaderMap,
 ) -> Result<Json<Vec<TicketCannedResponse>>, (StatusCode, String)> {
     let mut conn = state.pool.get().map_err(|e| {
         (StatusCode::INTERNAL_SERVER_ERROR, format!("DB error: {e}"))
     })?;
 
-    let responses: Vec<TicketCannedResponse> = ticket_canned_responses::table
-        .filter(ticket_canned_responses::is_active.eq(true))
+    let branch_id = tenant_branch(&state, &headers, &mut conn);
+    let responses: Vec<TicketCannedResponse> = scoped_canned_responses(branch_id)
         .order(ticket_canned_responses::title.asc())
         .load(&mut conn)
         .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, format!("Query error: {e}")))?;
@@ -356,13 +361,23 @@ pub async fn list_canned_responses(
 }
 pub async fn create_canned_response(
     State(state): State<Arc<TicketsState>>,
+    headers: HeaderMap,
     Json(req): Json<CreateCannedResponseRequest>,
 ) -> Result<Json<TicketCannedResponse>, (StatusCode, String)> {
     let mut conn = state.pool.get().map_err(|e| {
         (StatusCode::INTERNAL_SERVER_ERROR, format!("DB error: {e}"))
     })?;
 
-    let branch_id = get_bot_context(&state);
+    let title = req.title.trim().to_string();
+    let content = req.content.trim().to_string();
+    if title.is_empty() || content.is_empty() {
+        return Err((
+            StatusCode::BAD_REQUEST,
+            "title and content are required".to_string(),
+        ));
+    }
+
+    let branch_id = tenant_branch(&state, &headers, &mut conn);
     let id = Uuid::new_v4();
     let now = Utc::now();
 
@@ -371,8 +386,8 @@ pub async fn create_canned_response(
         id,
         org_id,
         bot_id,
-        title: req.title,
-        content: req.content,
+        title,
+        content,
         category: req.category,
         shortcut: req.shortcut,
         created_by: None,

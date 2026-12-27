@@ -148,10 +148,49 @@ server form keeps a non-JavaScript fallback at
 `POST /api/ui/tickets/:id/comments`, which accepts the checkbox as a string and
 returns the same rendered case.
 
+Comments accept an `attachments` array in the JSON body
+(`tickets-controls.js`): up to five entries with `name`, a `data:` or `http(s)`
+`url`, `content_type` and `size` (2 MB each). Stored entries are rendered as
+links next to the comment. The reply editor also offers a canned-response picker
+(`GET /api/tickets/canned`) and a KB-article picker that inserts a link to
+`/api/ui/tickets/kb/:id`.
+
+### Triage, Canned Responses, Tags, Attachments and KB Links
+
+`tickets-controls.js` adds a triage form to the focused case pane. It edits
+status, priority, category, assignee, due date, tags and linked KB articles and
+saves them through `PUT /api/tickets/:id` and `PUT /api/tickets/:id/assign`.
+The create modal sends requester name/email, assignee, due date and
+comma-separated tags with the case. `tickets-controls.css` styles the controls
+with the identity tokens.
+
+- **Status, priority and category changes** validate against the shared status
+  and priority sets (`ticket_fields.rs`); reopening clears `resolved_at` and
+  `closed_at`.
+- **Tags** are trimmed and de-duplicated on create/update; a tag can be added to
+  the branch catalogue with `POST /api/tickets/tags`.
+- **Due dates** accept `YYYY-MM-DD` or RFC 3339 and override the policy-derived
+  SLA resolution target in the queue; an empty value clears the date.
+- **KB links** are stored on the ticket in `custom_fields.kb_links`; only
+  published KB articles from the caller's branch resolve and the article body
+  renders at `GET /api/ui/tickets/kb/:id`.
+- **Canned responses** are listed per branch from `ticket_canned_responses` and
+  inserted into the reply editor; the API still exposes create at
+  `POST /api/tickets/canned`.
+
 Resolve, Close and Reopen return JSON and use `hx-swap="none"`. After a
 successful transition the pane reloads `GET /api/ui/tickets/:id`, the list
 reloads `GET /api/ui/tickets?status=…` into `#tickets-list-body`, and the SLA
 queue refreshes; focus returns to the action button that was used.
+
+### Fixture
+
+`bottickets::fixture::seed_ticket_fixture(conn, org_id, bot_id, branch_id)`
+seeds a complete branch-scoped MVP data set: categories, SLA policies, canned
+responses, tags, published KB articles, three cases and two comments. Row ids
+are derived from the branch and fixture key, every row carries the branch scope,
+and inserts use `ON CONFLICT DO NOTHING`, so repeated runs are idempotent and two
+tenants never collide.
 
 ---
 
@@ -173,6 +212,11 @@ queue refreshes; focus returns to the action button that was used.
 | `/api/tickets/search` | GET | Search cases |
 | `/api/tickets/stats/*` | GET | Get support statistics |
 | `/api/tickets/sla` | GET | List active SLA policies |
+| `/api/tickets/canned` | GET/POST | List or create branch canned responses |
+| `/api/tickets/categories` | GET/POST | List or create branch categories |
+| `/api/tickets/tags` | GET/POST | List or create branch tag catalogue entries |
+| `/api/tickets/kb` | GET/POST | List or create branch KB articles |
+| `/api/ui/tickets/kb/:id` | GET | Render one published KB article fragment |
 | `/api/ui/tickets/sla/queue` | GET | Render the SLA triage queue |
 | `/api/ui/tickets/:id` | GET | Render one case in the focused pane |
 | `/api/ui/tickets/:id/comments` | POST | Save a reply or internal note and return the rendered case |

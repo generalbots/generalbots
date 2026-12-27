@@ -76,3 +76,37 @@ fn a_json_body_without_a_subject_is_rejected() {
 
     assert_eq!(error.0, StatusCode::BAD_REQUEST);
 }
+
+#[test]
+fn tags_accept_a_list_or_a_comma_separated_form_value() {
+    let json = decode_create_ticket(
+        &headers(Some("application/json")),
+        br#"{"subject":"VPN","tags":["billing","vip"]}"#,
+    )
+    .expect("json tags");
+    assert_eq!(
+        json.tags,
+        Some(vec!["billing".to_string(), "vip".to_string()])
+    );
+
+    let form = decode_create_ticket(
+        &headers(Some("application/x-www-form-urlencoded")),
+        b"subject=VPN&tags=billing%2C+vip%2C+billing",
+    )
+    .expect("form tags");
+    assert_eq!(
+        form.tags,
+        Some(vec!["billing".to_string(), "vip".to_string()])
+    );
+}
+
+#[test]
+fn an_assignee_reference_is_decoded_from_json_or_form_bodies() {
+    let request = decode_create_ticket(
+        &headers(Some("application/json")),
+        br#"{"subject":"VPN","assignee":"ana@example.com","due_date":"2026-12-31"}"#,
+    )
+    .expect("assignee");
+    assert_eq!(request.assignee.as_deref(), Some("ana@example.com"));
+    assert_eq!(request.due_date.as_deref(), Some("2026-12-31"));
+}

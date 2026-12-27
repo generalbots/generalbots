@@ -1,19 +1,7 @@
 "use strict";
 
-// #3515 — focused case pane: pinned deadline/priority/owner/state, an audience
-// indicator above the editor, distinct reply vs internal note, and a reviewed
-// handoff summary that never sends automatically.
-//
-// UAT #3515 found two defects:
-//   1. The case-pane note editor was submitting the rendered form as
-//      `application/x-www-form-urlencoded`; `/api/tickets/:id/comments` only
-//      accepts JSON and answered 415. The submit is now intercepted in the
-//      capture phase (before htmx binds the form) and sent as JSON, keeping
-//      `is_internal` a real boolean.
-//   2. Resolve/Reopen/Close are `hx-swap="none"` requests, so the pane and the
-//      list kept the old state until a reload. A successful status request now
-//      refreshes `#ticket-detail` and `#tickets-list-body` (plus the SLA queue)
-//      and restores focus to the control that triggered it.
+// #3515 — focused case pane: pinned context, reply/internal-note audience, handoff
+// summary and JSON comments; #4781 adds attachments through GBTicketsControls.
 (function (window) {
   if (window.GBTicketsPane) return;
 
@@ -63,6 +51,7 @@
   // htmx's json-enc would stringify it, which only the UI route tolerates.
   function commentRequest(ticketId, content, internal, author) {
     var requestId = arguments.length > 4 ? arguments[4] : "";
+    var attachments = arguments.length > 5 && Array.isArray(arguments[5]) ? arguments[5] : [];
     return {
       url: "/api/tickets/" + ticketId + "/comments",
       options: {
@@ -76,7 +65,8 @@
           content: content,
           is_internal: internal === true,
           author_name: author || "User",
-          client_request_id: requestId
+          client_request_id: requestId,
+          attachments: attachments
         })
       }
     };
@@ -174,7 +164,9 @@
     if (submit) submit.disabled = true;
     if (bannerStatus) bannerStatus.textContent = t("tickets-saving", "Saving…");
     var request = commentRequest(ticketId, content, internal,
-      (window.gbCurrentUser && window.gbCurrentUser.email) || "User", requestId);
+      (window.gbCurrentUser && window.gbCurrentUser.email) || "User", requestId,
+      window.GBTicketsControls && typeof window.GBTicketsControls.getAttachments === "function"
+        ? window.GBTicketsControls.getAttachments(ticketId) : []);
     function reportRejected(fetchError) {
       var banner = form.querySelector(".ticket-audience");
       if (banner && banner.dataset) banner.dataset.mode = internal ? "internal" : "reply";
@@ -210,6 +202,9 @@
       if (replyState) {
         replyState.clearDraftIf(ticketId, sent);
         replyState.clearAttempt(ticketId, requestId);
+      }
+      if (window.GBTicketsControls && typeof window.GBTicketsControls.clearAttachments === "function") {
+        window.GBTicketsControls.clearAttachments(ticketId);
       }
       if (form.isConnected && currentTicketId() === ticketId && textarea.value.trim() === content) {
         textarea.value = "";

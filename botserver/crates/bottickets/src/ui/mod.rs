@@ -33,6 +33,7 @@ mod stats_helpers;
 mod sla_queue;
 mod escalation_preview;
 mod reply;
+mod ticket_detail;
 
 pub use html_escape::*;
 use handle_tickets_cards::*;
@@ -42,6 +43,7 @@ use stats_helpers::*;
 use sla_queue::*;
 use escalation_preview::*;
 use reply::*;
+use ticket_detail::*;
 
 #[cfg(test)]
 #[path = "html_escape_tests.rs"]
