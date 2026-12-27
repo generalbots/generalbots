@@ -95,6 +95,14 @@ fn field_error_response(field: &str, message: String) -> Response {
         .into_response()
 }
 
+fn validate_task_title(title: &str) -> Result<(), &'static str> {
+    if title.trim().is_empty() {
+        Err("Task title is required")
+    } else {
+        Ok(())
+    }
+}
+
 fn deadline_error(error: String) -> Option<Response> {
     if matches!(
         error.as_str(),
@@ -122,6 +130,9 @@ pub async fn handle_create_task(
     headers: HeaderMap,
     Json(payload): Json<CreateTaskRequest>,
 ) -> impl IntoResponse {
+    if let Err(error) = validate_task_title(&payload.title) {
+        return field_error_response("title", error.to_string());
+    }
     let branch_id = resolve_branch(&state, &headers);
 
     let bot_id = match (state.get_config)("default_bot_id") {
@@ -182,6 +193,18 @@ pub async fn handle_create_task(
             Json(serde_json::json!({"task": task})).into_response()
         }
         Err(e) => engine_error_response(e),
+    }
+}
+
+#[cfg(test)]
+mod title_validation_tests {
+    use super::validate_task_title;
+
+    #[test]
+    fn create_task_requires_non_whitespace_title() {
+        assert_eq!(validate_task_title(""), Err("Task title is required"));
+        assert_eq!(validate_task_title(" \t\n "), Err("Task title is required"));
+        assert_eq!(validate_task_title(" Prepare release notes "), Ok(()));
     }
 }
 
