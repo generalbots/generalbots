@@ -18,6 +18,7 @@ fn independent_fields() {
         (f.value, f.formula, f.style)
     };
     assert_eq!(fields(PasteMode::Values), (true, false, false));
+    assert_eq!(fields(PasteMode::Formulas), (true, true, false));
     assert_eq!(fields(PasteMode::Formats), (false, false, true));
     assert_eq!(fields(PasteMode::All), (true, true, true));
 }
@@ -74,6 +75,14 @@ fn plan_fixture_modes_select_fields_independently() {
         FieldPlan::Replace("{\"font_weight\":\"bold\"}".to_string())
     );
 
+    let formulas = plan_rectangular_paste(&base(PasteMode::Formulas)).expect("formulas");
+    assert_eq!(formulas.cells[0].value, FieldPlan::Replace("10".to_string()));
+    assert_eq!(
+        formulas.cells[0].formula,
+        FieldPlan::Replace("=A2*2".to_string())
+    );
+    assert_eq!(formulas.cells[0].style, FieldPlan::Keep);
+
     let all = plan_rectangular_paste(&base(PasteMode::All)).expect("all");
     assert_eq!(all.cells[0].value, FieldPlan::Replace("10".to_string()));
     assert_eq!(
@@ -125,6 +134,7 @@ fn unknown_mode_over_budget_and_bounds_are_refused() {
     let refusal = PasteMode::parse("bogus").expect_err("unknown mode");
     assert_eq!(refusal.code(), "unknown-mode");
     assert_eq!(PasteMode::parse("").expect("default"), PasteMode::All);
+    assert_eq!(PasteMode::parse("formulas").expect("formulas"), PasteMode::Formulas);
 
     let over = PastePlanRequest {
         mode: PasteMode::Values,

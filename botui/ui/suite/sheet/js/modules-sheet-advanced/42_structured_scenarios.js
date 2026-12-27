@@ -136,9 +136,15 @@
     const dialog = S.createDialog("sheet-structured-scenarios", "Scenarios");
     activeDialog = dialog;
     dialog.body.appendChild(S.previewNote());
-    dialog.body.appendChild(S.localNote(
-      "sheet-structured-scenario-shared-note",
-      "Saved scenarios live in this workbook and are shared across sessions."));
+    if (Shared.isShared()) {
+      dialog.body.appendChild(S.localNote(
+        "sheet-structured-scenario-shared-note",
+        "Saved scenarios live in this workbook and are shared across sessions."));
+    } else {
+      dialog.body.appendChild(S.localNote(
+        "sheet-structured-local-note",
+        "Local only — kept in this browser, not saved to the workbook."));
+    }
     const scope = S.scopeLine(0);
     dialog.body.appendChild(scope);
     dialog.scopeNode = scope;

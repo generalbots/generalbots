@@ -70,7 +70,6 @@ slides-charts-status-not-saved = 图表未保存：{ $detail }
 slides-charts-status-preview = 预览已更新
 slides-charts-status-refreshed = 图表已在本地刷新
 slides-charts-status-saved = 图表已在本地保存
-slides-charts-status-not-saved = 图表未保存：{ $detail }
 slides-charts-model-missing = 请在幻灯片上选择导入的图表进行编辑。
 slides-charts-style = 样式
 slides-charts-title = 图表编辑器（本地）

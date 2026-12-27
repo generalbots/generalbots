@@ -6,6 +6,7 @@
 sheet-paste-special-title = Pegado especial
 sheet-paste-special-hint = Elige qué pegar del portapapeles.
 sheet-paste-special-ready = Listo para pegar en { $range }.
+sheet-paste-special-preview = Vista previa: { $count } celda(s) en { $range }.
 sheet-paste-all = Todo
 sheet-paste-all-hint = Valores, fórmulas y formatos
 sheet-paste-values = Solo valores

@@ -199,7 +199,8 @@ fn delta_to_emu(value: f64, unit: Unit) -> Result<i64, SlideGroupRefusal> {
         return Err(SlideGroupRefusal::NonFiniteDelta);
     }
     let length = Length::new(value, unit).map_err(map_unit_error)?;
-    length.to_emu().map_err(map_unit_error)
+    let emu = length.to_emu().map_err(map_unit_error)?;
+    checked_bounds(emu)
 }
 
 /// Projects one child rectangle from the group child coordinate space into

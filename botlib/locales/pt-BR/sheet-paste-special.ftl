@@ -6,6 +6,7 @@
 sheet-paste-special-title = Colar Especial
 sheet-paste-special-hint = Escolha o que colar da área de transferência.
 sheet-paste-special-ready = Pronto para colar em { $range }.
+sheet-paste-special-preview = Prévia: { $count } célula(s) em { $range }.
 sheet-paste-all = Tudo
 sheet-paste-all-hint = Valores, fórmulas e formatos
 sheet-paste-values = Somente valores

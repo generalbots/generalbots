@@ -6,6 +6,7 @@
 sheet-paste-special-title = Inhalte einfügen
 sheet-paste-special-hint = Wählen Sie, was aus der Zwischenablage eingefügt werden soll.
 sheet-paste-special-ready = Bereit zum Einfügen in { $range }.
+sheet-paste-special-preview = Vorschau: { $count } Zelle(n) in { $range }.
 sheet-paste-all = Alles
 sheet-paste-all-hint = Werte, Formeln und Formate
 sheet-paste-values = Nur Werte

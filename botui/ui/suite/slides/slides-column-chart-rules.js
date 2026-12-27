@@ -350,7 +350,7 @@
   }
   function decodeOutcome(text) {
     var lines = String(text || "").split(/\r?\n/);
-    if (lines[0] === "refused") {
+    if (String(lines[0] || "").indexOf("refused\t") === 0) {
       var fields = String(lines[0]).split("\t");
       return { ok: false, code: fields[1] || "malformed-encoding", message: unescapeField(fields[2] || "") };
     }

@@ -124,6 +124,7 @@ fn model_of(paragraphs: &[&str]) -> Vec<ModelSlide> {
         charts: 0,
         chart_rotations: Vec::new(),
         chart_data: Vec::new(),
+        chart_elements: Vec::new(),
         table_rotations: Vec::new(),
         other: Vec::new(),
         other_signatures: Vec::new(),

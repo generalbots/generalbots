@@ -70,7 +70,6 @@ slides-charts-status-not-saved = Chart not saved: { $detail }
 slides-charts-status-preview = Preview updated
 slides-charts-status-refreshed = Chart refreshed locally
 slides-charts-status-saved = Chart saved locally
-slides-charts-status-not-saved = Chart not saved: { $detail }
 slides-charts-model-missing = Select an imported chart on the slide to edit it.
 slides-charts-style = Styling
 slides-charts-title = Chart editor (local)

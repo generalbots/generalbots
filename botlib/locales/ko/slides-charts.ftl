@@ -70,7 +70,6 @@ slides-charts-status-not-saved = 차트가 저장되지 않았습니다: { $deta
 slides-charts-status-preview = 미리보기가 업데이트되었습니다
 slides-charts-status-refreshed = 차트를 로컬에서 새로고침했습니다
 slides-charts-status-saved = 차트를 로컬에 저장했습니다
-slides-charts-status-not-saved = 차트를 저장하지 못했습니다: { $detail }
 slides-charts-model-missing = 편집하려면 슬라이드에서 가져온 차트를 선택하세요.
 slides-charts-style = 스타일
 slides-charts-title = 차트 편집기 (로컬)

@@ -6,6 +6,7 @@
 sheet-paste-special-title = 选择性粘贴
 sheet-paste-special-hint = 选择要从剪贴板粘贴的内容。
 sheet-paste-special-ready = 已准备粘贴到 { $range }。
+sheet-paste-special-preview = 预览：{ $count } 个单元格到 { $range }。
 sheet-paste-all = 全部
 sheet-paste-all-hint = 值、公式和格式
 sheet-paste-values = 仅数值

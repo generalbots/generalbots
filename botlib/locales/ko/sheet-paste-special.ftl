@@ -6,6 +6,7 @@
 sheet-paste-special-title = 선택하여 붙여넣기
 sheet-paste-special-hint = 클립보드에서 붙여넣을 내용을 선택하세요.
 sheet-paste-special-ready = { $range }에 붙여넣을 준비가 되었습니다.
+sheet-paste-special-preview = 미리 보기: { $range }에 { $count }개 셀.
 sheet-paste-all = 모두
 sheet-paste-all-hint = 값, 수식 및 서식
 sheet-paste-values = 값만

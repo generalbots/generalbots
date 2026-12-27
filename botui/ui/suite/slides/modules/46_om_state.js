@@ -425,8 +425,8 @@
               point.y += dy;
             });
           }
+          changed = true;
         }
-        changed = true;
       });
       if (changed) this.updateConnectors(s);
       return changed;

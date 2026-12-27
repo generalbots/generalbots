@@ -6,6 +6,7 @@
 sheet-paste-special-title = Paste Special
 sheet-paste-special-hint = Choose what to paste from the clipboard.
 sheet-paste-special-ready = Ready to paste into { $range }.
+sheet-paste-special-preview = Preview: { $count } cell(s) into { $range }.
 sheet-paste-all = All
 sheet-paste-all-hint = Values, formulas and formats
 sheet-paste-values = Values only

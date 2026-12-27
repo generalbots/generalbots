@@ -70,7 +70,6 @@ slides-charts-status-not-saved = Диаграмма не сохранена: { $
 slides-charts-status-preview = Обновление
 slides-charts-status-refreshed = Карта обновлена на месте
 slides-charts-status-saved = Сохранённая на месте
-slides-charts-status-not-saved = Диаграмма не сохранена: { $detail }
 slides-charts-model-missing = Выберите импортированную диаграмму на слайде, чтобы изменить её.
 slides-charts-style = Стиль
 slides-charts-title = Редактор карт (местный)

@@ -20,18 +20,20 @@
   var host = typeof globalThis !== "undefined" ? globalThis : {};
   function createClient(options) {
     var config = options || {};
+    var initialWorker = config.worker || null;
     var client = {
-      worker: config.worker || null,
+      worker: initialWorker,
       workerUrl: config.workerUrl || "",
-      disabled: !!config.disabled || !config.worker,
+      disabled: !!config.disabled || !initialWorker,
       revision: config.revision || 0,
       sequence: 0,
       pending: Object.create(null)
     };
-    if (!client.worker && client.workerUrl && typeof host.Worker === "function" && !client.disabled) {
+    if (!client.worker && client.workerUrl && !config.disabled &&
+        typeof host.Worker === "function") {
       try { client.worker = new host.Worker(client.workerUrl); } catch (error) { client.worker = null; }
-      client.disabled = !client.worker;
     }
+    client.disabled = !!config.disabled || !client.worker;
     if (client.worker && typeof client.worker.addEventListener === "function") {
       client.onMessage = function (event) {
         return client.receive(event && event.data !== undefined ? event.data : event);

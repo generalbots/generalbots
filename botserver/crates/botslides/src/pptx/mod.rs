@@ -44,6 +44,7 @@ mod preserve;
 mod preserve_export;
 mod preserve_helpers;
 mod reference_fingerprint;
+mod shape_align;
 mod shape_plan;
 mod source;
 mod static_parts;
@@ -157,6 +158,10 @@ mod issue_4842_tests;
 #[cfg(test)]
 #[path = "issue_4843_tests.rs"]
 mod issue_4843_tests;
+
+#[cfg(test)]
+#[path = "issue_4843_column_tests.rs"]
+mod issue_4843_column_tests;
 
 #[cfg(test)]
 #[path = "issue_3812_tests.rs"]

@@ -11,6 +11,9 @@
 (function () {
   var dialog = null;
   var busy = false;
+  var previewClient = null;
+  var previewSeq = 0;
+  var previewRecord = null;
 
   function grid() {
     if (window.SheetCore && window.SheetCore.getGrid) return window.SheetCore.getGrid();
@@ -291,6 +294,38 @@
     return { count: items.length, queued: !!(result && result.queued) };
   }
 
+
+  function pasteHtmlForPayload(mode, sel, clip, plan) {
+    var domain = pure();
+    if (!clip.payload || !domain || typeof domain.serializeRange !== "function" || !plan) {
+      return clip.payload ? clip.payload.html : clip.html;
+    }
+    if (plan.skipped && plan.skipped.length) return clip.payload.html;
+    var range = clip.payload.range || {};
+    var rows = Number(range.end_row) - Number(range.start_row) + 1;
+    var cols = Number(range.end_col) - Number(range.start_col) + 1;
+    if (!Number.isFinite(rows) || !Number.isFinite(cols) || rows < 1 || cols < 1) {
+      return clip.payload.html;
+    }
+    var targetRange = {
+      startRow: sel.startRow,
+      startCol: sel.startCol,
+      endRow: sel.startRow + rows - 1,
+      endCol: sel.startCol + cols - 1
+    };
+    var cells = plan.cells.map(function (cell) {
+      return {
+        row: cell.row,
+        col: cell.col,
+        value: cell.hasValue ? cell.value : "",
+        formula: cell.hasValue && cell.isFormula ? cell.formula : null,
+        style: cell.hasFormat ? cell.style : null,
+        format: cell.hasFormat ? cell.format : null
+      };
+    });
+    return domain.serializeRange(cells, targetRange).html;
+  }
+
   async function applyMode(mode, sel, box) {
     var g = grid();
     if (!sel || !g) throw new Error(tr("sheet-paste-special-empty", "The clipboard is empty."));
@@ -304,7 +339,7 @@
       }
       var plan = planFor(mode, sel, clip);
       var html = clip.payload && (!clip.html || clip.html === clip.payload.html)
-        ? clip.payload.html : clip.html;
+        ? pasteHtmlForPayload(mode, sel, clip, plan) : clip.html;
       var body = {
         sheet_id: sheetId(),
         worksheet_index: worksheetIndex(),
@@ -329,6 +364,79 @@
     var textPlan = planFor(contentsMode, sel, clip);
     if (!textPlan) throw new Error(tr("sheet-paste-special-empty", "The clipboard is empty."));
     return applyPlainText(contentsMode, textPlan, sel);
+  }
+
+
+  function baseScope(sel, mode) {
+    return tr("sheet-paste-special-ready", "Ready to paste into {range}.", {
+      range: selectionRange(sel)
+    }) + " · " + mode;
+  }
+
+  // Preview through the shared Rust/WASM paste planner when the internal copy
+  // payload is available; the worker/client never writes and falls back to the
+  // JS mirror on its own.
+  function renderPlanPreview(mode, sel, scope) {
+    var payload = window.__gbClipboardPayload;
+    var planApi = window.GBSheetPastePlan;
+    if (!payload || !planApi || typeof planApi.buildPlanRequest !== "function" || !scope) {
+      if (scope) scope.textContent = baseScope(sel, mode);
+      return;
+    }
+    if (!previewClient) {
+      if (!window.GBSheetPasteClient || typeof window.GBSheetPasteClient.createWorker !== "function") {
+        scope.textContent = baseScope(sel, mode);
+        return;
+      }
+      previewClient = window.GBSheetPasteClient.createWorker();
+    }
+    var range = payload.range || {};
+    var startRow = Number(range.start_row);
+    var startCol = Number(range.start_col);
+    var endRow = Number(range.end_row);
+    var endCol = Number(range.end_col);
+    var rows = endRow - startRow + 1;
+    var cols = endCol - startCol + 1;
+    if (!Number.isFinite(rows) || !Number.isFinite(cols) || rows < 1 || cols < 1) {
+      scope.textContent = baseScope(sel, mode);
+      return;
+    }
+    var cells = [];
+    (payload.cells || []).forEach(function (cell) {
+      var rowOffset = Number(cell.row) - startRow;
+      var colOffset = Number(cell.col) - startCol;
+      if (rowOffset < 0 || colOffset < 0 || rowOffset >= rows || colOffset >= cols) return;
+      cells.push({
+        row_offset: rowOffset,
+        col_offset: colOffset,
+        value: cell.value == null ? "" : String(cell.value),
+        formula: cell.formula == null ? null : String(cell.formula),
+        style: cell.style ? JSON.stringify(cell.style) : null
+      });
+    });
+    var request = planApi.buildPlanRequest({
+      mode: mode,
+      source_start_row: startRow,
+      source_start_col: startCol,
+      dest_start_row: sel.startRow,
+      dest_start_col: sel.startCol,
+      rows: rows,
+      cols: cols,
+      cells: cells
+    });
+    var seq = ++previewSeq;
+    previewRecord = previewClient.plan(request, seq, function (record) {
+      if (seq !== previewSeq || !scope) return;
+      if (!record || !record.ok || !record.outcome || record.outcome.status !== "ok" ||
+          !record.outcome.plan) {
+        scope.textContent = baseScope(sel, mode);
+        return;
+      }
+      var count = record.outcome.plan.cells ? record.outcome.plan.cells.length : 0;
+      scope.textContent = tr("sheet-paste-special-preview", "Preview: {count} cell(s) into {range}.", {
+        count: String(count), range: selectionRange(sel)
+      }) + " · " + mode;
+    });
   }
 
   function createFallbackDialog() {
@@ -377,6 +485,7 @@
       notify(tr("sheet-paste-special-empty", "The clipboard is empty."), true);
       return null;
     }
+    previewSeq += 1;
     if (dialog && typeof dialog.close === "function") dialog.close();
     dialog = window.SheetStructured && typeof window.SheetStructured.createDialog === "function"
       ? window.SheetStructured.createDialog("sheet-paste-special-title", "Paste Special")
@@ -430,9 +539,8 @@
     function updateScope() {
       var checked = radios.filter(function (input) { return input.checked; })[0];
       var modeLabel = checked ? checked.value : "all";
-      scope.textContent = tr("sheet-paste-special-ready", "Ready to paste into {range}.", {
-        range: selectionRange(sel)
-      }) + " · " + modeLabel;
+      scope.textContent = baseScope(sel, modeLabel);
+      renderPlanPreview(modeLabel, sel, scope);
     }
     radios.forEach(function (input) { input.addEventListener("change", updateScope); });
     updateScope();
@@ -494,6 +602,11 @@
   }
 
   function close() {
+    previewSeq += 1;
+    if (previewRecord && previewClient && typeof previewClient.cancel === "function") {
+      previewClient.cancel(previewRecord);
+    }
+    previewRecord = null;
     if (dialog && typeof dialog.close === "function") dialog.close();
     dialog = null;
   }

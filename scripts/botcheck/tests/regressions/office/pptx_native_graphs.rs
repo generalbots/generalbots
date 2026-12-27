@@ -87,8 +87,25 @@ fn preserve_path_snapshots_and_verifies_native_graphs() {
     let planning = source("botserver/crates/botslides/src/pptx/planning.rs");
     has(
         &planning,
-        "(model.charts > source.charts, \"chart\")",
-        "a chart added by the editor is refused rather than regenerated over a source graph",
+        "(model.charts > source.charts && unmodelled_chart_added, \"chart\")",
+        "a chart the editor cannot model is refused while a structured added chart is planned",
+    );
+    let chart_insert = source("botserver/crates/botslides/src/pptx/chart_insert.rs");
+    has(
+        &chart_insert,
+        "chart_part_xml_with_workbook",
+        "an inserted column chart reuses the native chart writer with an embedded workbook",
+    );
+    has(
+        &chart_insert,
+        "verify_workbook_values",
+        "the inserted chart workbook is reparsed against the cached cells before publication",
+    );
+    let column_chart = source("botserver/crates/botslides/src/pptx/column_chart.rs");
+    has(
+        &column_chart,
+        "pub fn build_column_chart",
+        "the shared Rust column chart builder is compiled for native and WASM",
     );
     let graph_tests = source("botserver/crates/botslides/src/pptx/graph_tests.rs");
     has(

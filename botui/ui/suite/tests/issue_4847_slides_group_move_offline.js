@@ -75,6 +75,8 @@ check(text === rules.encodeOutput(outcome.output), "text protocol matches typed 
 check(rules.translateText(encoded) === text, "text protocol deterministic");
 check(rules.translateText("bad\n") === "refused\tmalformed-encoding\n", "malformed protocol refused");
 check(rules.translate(fixture({ group_present: false })).code === "unknown-group", "unknown group refused");
+check(rules.translate(fixture({ group_duplicate: true })).code === "duplicate-id",
+  "duplicate group id refused");
 check(rules.translate(fixture({
   children: [fixture().children[0], fixture().children[0]]
 })).code === "duplicate-id", "duplicate child id refused");
@@ -205,6 +207,31 @@ function readModule(name) {
 const workerSource = readAsset("slides-group-move-worker.js");
 check(workerSource.indexOf("gb_group_move_translate") >= 0 &&
   workerSource.indexOf("saved: false") >= 0, "worker calls shared wasm export and never saves");
+const workerMessages = [];
+const workerScope = {
+  GBSlidesGroupMoveRules: rules,
+  postMessage: function (message) { workerMessages.push(message); },
+  importScripts: function () {}
+};
+workerScope.self = workerScope;
+vm.createContext(workerScope);
+vm.runInContext(workerSource, workerScope, { filename: "slides-group-move-worker.js" });
+workerScope.onmessage({ data: {
+  type: "gb-group-move-translate", requestId: "w-1", revision: 7, input: encoded
+} });
+check(workerMessages.length === 1 &&
+  workerMessages[0].type === "gb-group-move-response" &&
+  workerMessages[0].output === text && workerMessages[0].saved === false,
+  "worker rules fallback translates and never claims a save");
+workerScope.onmessage({ data: { type: "gb-group-move-cancel", requestId: "w-2" } });
+workerScope.onmessage({ data: {
+  type: "gb-group-move-translate", requestId: "w-2", revision: 7, input: encoded
+} });
+check(workerMessages.length === 1, "worker drops a cancelled translate request");
+workerScope.onmessage({ data: { type: "gb-group-move-unknown", requestId: "w-3" } });
+check(workerMessages.length === 2 &&
+  workerMessages[1].type === "gb-group-move-error" && workerMessages[1].saved === false,
+  "worker reports malformed message without saving");
 const html = readAsset("slides.html");
 check(html.indexOf("slides-group-move-rules.js") >= 0 &&
   html.indexOf("slides-group-move-client.js") >= 0 &&
@@ -265,7 +292,8 @@ slide.objects.push(
   { id: "a", type: "rect", x: 40, y: 30, w: 60, h: 20, z: 1, groupId: "g", locked: false },
   { id: "b", type: "rect", x: 100, y: 50, w: 40, h: 20, z: 2, groupId: "g", locked: false },
   { id: "c", type: "connector", x: 0, y: 0, w: 0, h: 0, z: 3, groupId: "g",
-    from: { id: "a", anchor: "center" }, to: { id: "b", anchor: "center" } }
+    from: { id: "a", anchor: "center" }, to: { id: "b", anchor: "center" } },
+  { id: "control", type: "rect", x: 300, y: 20, w: 100, h: 40, z: 4, groupId: null, locked: false }
 );
 slide.groups.push({ id: "g", parentId: null, children: ["a", "b", "c"], z: 0 });
 OM.updateConnectors(slide);
@@ -282,6 +310,8 @@ const connector = slide.objects[2];
 check(connector._a && connector._a.x === 82 && connector._a.y === 36 &&
   connector._b && connector._b.x === 132 && connector._b.y === 56,
   "connector endpoints remain attached to moved children");
+check(slide.objects[3].x === 300 && slide.objects[3].y === 20,
+  "ungrouped control object stays put");
 check(OM.undoStack.length === beforeUndo + 1, "group move is one undo step");
 check(OM.undo() === true, "undo available");
 const restored = OM.slide();

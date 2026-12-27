@@ -11,9 +11,7 @@ use super::timing_index::{build_shape_index, first_cnvpr_id, owning_shape, parse
 use super::xml::{attr_any_local, attr_unprefixed, Document, Element};
 
 pub(crate) use super::timing_index::count_non_table_graphic_frames;
-use super::timing_model::{
-    BuildEntry, ConnectorLink, DependencySummary, EffectTarget, TriggerInfo,
-};
+use super::timing_model::{BuildEntry, ConnectorLink, DependencySummary, EffectTarget, TriggerInfo};
 pub(crate) use super::timing_model::TimingInfo;
 use super::timing_transition::scan_transition;
 
@@ -292,8 +290,7 @@ fn scan_connector(
         return;
     };
     info.connector_targets.insert(target_id);
-    let connector_id =
-        owning_shape(document, index).and_then(|(owner_index, _)| first_cnvpr_id(document, owner_index));
+    let connector_id = owning_shape(document, index).and_then(|(owner, _)| first_cnvpr_id(document, owner));
     info.connectors.push(ConnectorLink {
         connector_id,
         endpoint: element.local.clone(),

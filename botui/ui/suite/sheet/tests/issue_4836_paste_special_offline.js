@@ -201,9 +201,190 @@ assert(context.SheetPasteSpecial && typeof context.SheetPasteSpecial.open === "f
 assert(typeof context.SheetPasteSpecial.readClipboard === "function");
 assert(context.SheetPasteSpecial.readClipboard.toString().includes("payload"));
 
+// --- shared Rust mirror / codec / worker / client parity (#4836) ---
+const planApi = require(path.join(SHEET, "js/sheet-paste-plan.js"));
+const codec = require(path.join(SHEET, "js/sheet-paste-codec.js"));
+const pasteClient = require(path.join(SHEET, "js/sheet-paste-client.js"));
+const fixture = JSON.parse(read("botserver/crates/botsheet-core/paste-wasm/fixtures/issue_4836_paste_special.json"));
+for (const sample of fixture.decoder) {
+  assert.deepStrictEqual(planApi.decodeText(sample.text), sample.rows);
+  const decoded = codec.decodeDecodeResponseText(codec.encodeDecodeResponse({ status: "ok", rows: planApi.decodeText(sample.text) }));
+  assert.deepStrictEqual(decoded.rows, sample.rows);
+  const processed = codec.decodeDecodeResponseText(codec.processPasteText(codec.encodeDecodeRequest(sample.text)));
+  assert.deepStrictEqual(processed.rows, sample.rows);
+}
+for (const mode of ["values", "formulas", "formats", "all"]) {
+  const request = planApi.buildPlanRequest(Object.assign({}, fixture.plan, { mode }));
+  const plan = planApi.planRectangularPaste(request);
+  const cell = plan.cells[0];
+  assert.strictEqual(cell.address, "B2");
+  const expected = fixture.expected[mode] || {
+    address: "B2",
+    value: { action: "replace", value: "10" },
+    formula: { action: "replace", value: "=A2*2" },
+    style: { action: "keep", value: "" }
+  };
+  assert.deepStrictEqual(cell.value, expected.value);
+  assert.deepStrictEqual(cell.formula, expected.formula);
+  assert.deepStrictEqual(cell.style, expected.style);
+  const encoded = codec.encodePlanRequest(request);
+  const roundTrip = codec.decodePlanResponseText(codec.processPasteText(encoded));
+  assert.strictEqual(roundTrip.status, "ok");
+  assert.strictEqual(roundTrip.plan.mode, mode);
+  assert.deepStrictEqual(roundTrip.plan.cells[0], cell);
+  assert.strictEqual(codec.encodePlanResponse(roundTrip), codec.processPasteText(encoded));
+}
+assert.deepStrictEqual(planApi.fields("formulas"), { value: true, formula: true, style: false });
+assert.strictEqual(planApi.translateFormula("=SUM(A1:$B$2)", 1, 1), "=SUM(B2:$B$2)");
+assert.strictEqual(planApi.planPaste(planApi.buildPlanRequest(Object.assign({}, fixture.plan, { mode: "mystery" }))).code, "unknown-mode");
+assert.strictEqual(planApi.planPaste(planApi.buildPlanRequest(Object.assign({}, fixture.plan, { rows: 101, cols: 100, cells: [] }))).code, "over-budget");
+assert.strictEqual(codec.decodePlanResponseText(codec.processPasteText(codec.encodePlanRequest(Object.assign({}, fixture.plan, { mode: "mystery" })))).code, "unknown-mode");
+
+// client fallback keeps proposed input, saved:false; fake worker receives plan.
+const fallbackClient = pasteClient.createClient({ disabled: true });
+let doneCalls = 0;
+const fallbackRecord = fallbackClient.plan(Object.assign({}, fixture.plan, { mode: "values" }), 2, () => { doneCalls += 1; });
+assert.strictEqual(fallbackRecord.done, true);
+assert.strictEqual(fallbackRecord.saved, false);
+assert.strictEqual(fallbackRecord.source, "fallback");
+assert.strictEqual(fallbackRecord.ok, true);
+assert.strictEqual(fallbackRecord.outcome.plan.cells[0].formula.action, "clear");
+assert.strictEqual(doneCalls, 1);
+
+function fakeWorker() {
+  return {
+    messages: [],
+    listeners: {},
+    postMessage(message) { this.messages.push(message); },
+    addEventListener(type, fn) { this.listeners[type] = fn; }
+  };
+}
+const fake = fakeWorker();
+const workerClient = pasteClient.createClient({ worker: fake, revision: 5 });
+const liveRecord = workerClient.plan(Object.assign({}, fixture.plan, { mode: "formats" }), 5);
+assert.strictEqual(fake.messages.length, 1);
+assert.strictEqual(liveRecord.saved, false);
+assert.strictEqual(liveRecord.done, false);
+const workerReply = codec.processPasteText(fake.messages[0].requestText);
+const received = workerClient.receive({
+  type: "gb-sheet-paste-response", requestId: liveRecord.requestId, revision: 5,
+  protocolText: workerReply, mode: "wasm", saved: true
+});
+assert.strictEqual(received, liveRecord);
+assert.strictEqual(liveRecord.done, true);
+assert.strictEqual(liveRecord.saved, false, "worker reply can never claim a save");
+assert.strictEqual(liveRecord.source, "wasm");
+assert.strictEqual(liveRecord.outcome.plan.cells[0].style.action, "replace");
+const staleRecord = workerClient.plan(Object.assign({}, fixture.plan, { mode: "all" }), 6);
+assert.strictEqual(workerClient.receive({
+  type: "gb-sheet-paste-response", requestId: staleRecord.requestId, revision: 5,
+  protocolText: workerReply, mode: "wasm"
+}), null);
+assert.strictEqual(staleRecord.done, false, "stale reply is discarded");
+assert.strictEqual(staleRecord.stale, true);
+const errorRecord = workerClient.plan(Object.assign({}, fixture.plan, { mode: "all" }), 6);
+assert.strictEqual(workerClient.receive({
+  type: "gb-sheet-paste-error", requestId: errorRecord.requestId, revision: 6,
+  code: "worker-unavailable"
+}), errorRecord);
+assert.strictEqual(errorRecord.done, true);
+assert.strictEqual(errorRecord.source, "fallback");
+assert.strictEqual(errorRecord.saved, false);
+assert.strictEqual(errorRecord.ok, true);
+
+// createWorker actually constructs a Worker when Worker + workerUrl exist.
+const previousWorker = globalThis.Worker;
+const created = [];
+globalThis.Worker = function (url) {
+  this.url = url;
+  this.messages = [];
+  this.listeners = {};
+  this.postMessage = function (message) { this.messages.push(message); };
+  this.addEventListener = function (type, fn) { this.listeners[type] = fn; };
+  created.push(this);
+};
+try {
+  const auto = pasteClient.createWorker();
+  assert(auto.worker && !auto.disabled);
+  assert.strictEqual(auto.worker.url, "/suite/sheet/js/sheet-paste-worker.js");
+  assert.strictEqual(created.length, 1);
+} finally {
+  if (previousWorker === undefined) delete globalThis.Worker;
+  else globalThis.Worker = previousWorker;
+}
+
+// shipped worker: importScripts absent -> mirror fallback, saved:false, cancel.
+const workerContext = {
+  console, Promise, Date, Math, JSON, Array, Object, String, Number, isFinite, RegExp,
+  Uint8Array, TextEncoder, TextDecoder,
+  GBSheetPastePlan: planApi,
+  GBSheetPasteCodec: codec,
+  posted: [],
+  postMessage(message) { workerContext.posted.push(message); }
+};
+workerContext.self = workerContext;
+workerContext.globalThis = workerContext;
+vm.createContext(workerContext);
+const workerSource = read("botui/ui/suite/sheet/js/sheet-paste-worker.js");
+assert(workerSource.includes("saved: false"));
+vm.runInContext(workerSource, workerContext, { filename: "sheet-paste-worker.js" });
+workerContext.onmessage({ data: { type: "gb-sheet-paste-init", requestId: "init-4836" } });
+Promise.resolve().then(() => {
+  assert.strictEqual(workerContext.posted[0].type, "gb-sheet-paste-init-ok");
+  assert.strictEqual(workerContext.posted[0].mode, "plan");
+  assert.strictEqual(workerContext.posted[0].saved, false);
+  workerContext.onmessage({
+    data: {
+      type: "gb-sheet-paste-eval", requestId: "eval-4836", revision: 1,
+      requestText: codec.encodePlanRequest(Object.assign({}, fixture.plan, { mode: "formulas" }))
+    }
+  });
+  const reply = workerContext.posted.find((message) => message.requestId === "eval-4836");
+  assert.ok(reply);
+  assert.strictEqual(reply.type, "gb-sheet-paste-response");
+  assert.strictEqual(reply.saved, false);
+  assert.strictEqual(reply.mode, "plan");
+  const outcome = codec.decodePlanResponseText(reply.protocolText);
+  assert.strictEqual(outcome.status, "ok");
+  assert.strictEqual(outcome.plan.cells[0].style.action, "keep");
+  workerContext.onmessage({ data: { type: "gb-sheet-paste-cancel", requestId: "cancel-4836" } });
+  const before = workerContext.posted.length;
+  workerContext.onmessage({
+    data: {
+      type: "gb-sheet-paste-eval", requestId: "cancel-4836", revision: 2,
+      requestText: codec.encodeDecodeRequest("a\tb")
+    }
+  });
+  assert.strictEqual(workerContext.posted.length, before, "cancelled evaluation produces no reply");
+  workerContext.onmessage({ data: { type: "gb-sheet-paste-eval", requestId: "bad", revision: 1, requestText: "nope" } });
+  const failed = workerContext.posted.find((message) => message.requestId === "bad");
+  assert.ok(failed && failed.type === "gb-sheet-paste-error" && failed.saved === false);
+  return checkFinalSources();
+}).catch((error) => { console.error(error); process.exit(1); });
+
+function checkFinalSources() {
+  const sheetHtml = read("botui/ui/suite/sheet/sheet.html");
+  assert(sheetHtml.includes("/suite/js/tabular-text.js"));
+  assert(sheetHtml.includes("sheet-paste-plan.js"));
+  assert(sheetHtml.includes("sheet-paste-codec.js"));
+  assert(sheetHtml.includes("sheet-paste-client.js"));
+  assert(sheetHtml.indexOf("tabular-text.js") < sheetHtml.indexOf("sheet-paste-plan.js"));
+  assert(sheetHtml.indexOf("sheet-paste-client.js") < sheetHtml.indexOf("05c_paste_special.js"));
+  const preview = read("botui/ui/suite/sheet/js/modules-sheet-advanced/05c_paste_special.js");
+  assert(preview.includes("GBSheetPasteClient") && preview.includes("renderPlanPreview"));
+  assert(read("botserver/crates/botsheet-core/src/paste_plan.rs").includes("Formulas"));
+  assert(read("botserver/crates/botsheet-core/src/paste_plan_tests.rs").includes("PasteMode::Formulas"));
+  assert(read("botserver/crates/botsheet-core/paste-wasm/src/lib.rs").includes("gb_sheet_paste_eval"));
+  const smoke = read("botserver/crates/botsheet-core/paste-wasm/scripts/wasm_runtime_smoke.js");
+  assert(smoke.includes("gb_sheet_paste_protocol_version") && smoke.includes("unknown-mode"));
+  return checkLocales();
+}
+
+function checkLocales() {
 // --- all ten locale catalogs carry every key and placeholder variable ---
 const required = [
   "sheet-paste-special-title", "sheet-paste-special-hint", "sheet-paste-special-ready",
+  "sheet-paste-special-preview",
   "sheet-paste-all", "sheet-paste-all-hint", "sheet-paste-values", "sheet-paste-values-hint",
   "sheet-paste-formulas", "sheet-paste-formulas-hint", "sheet-paste-formats",
   "sheet-paste-formats-hint", "sheet-paste-special-cancel", "sheet-paste-special-apply",
@@ -229,3 +410,4 @@ assert(!/\|\s*`Ctrl\+Alt\+V`\s*\|\s*Paste Special\s*\|\s*\n\s*\|\s*`Alt\+Enter`/
 const apiDoc = read("botbook/src/08-rest-api-tools/sheets-api.md");
 assert(apiDoc.includes('"formulas"') && apiDoc.includes("values+formats"));
 console.log("#4836 offline checks passed");
+}

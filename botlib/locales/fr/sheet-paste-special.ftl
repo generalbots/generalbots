@@ -6,6 +6,7 @@
 sheet-paste-special-title = Collage spécial
 sheet-paste-special-hint = Choisissez ce qu’il faut coller depuis le presse-papiers.
 sheet-paste-special-ready = Prêt à coller dans { $range }.
+sheet-paste-special-preview = Aperçu : { $count } cellule(s) dans { $range }.
 sheet-paste-all = Tout
 sheet-paste-all-hint = Valeurs, formules et formats
 sheet-paste-values = Valeurs uniquement

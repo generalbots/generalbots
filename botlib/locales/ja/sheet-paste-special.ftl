@@ -6,6 +6,7 @@
 sheet-paste-special-title = 形式を選択して貼り付け
 sheet-paste-special-hint = クリップボードから貼り付ける内容を選択してください。
 sheet-paste-special-ready = { $range } に貼り付ける準備ができました。
+sheet-paste-special-preview = プレビュー: { $range } に { $count } セル。
 sheet-paste-all = すべて
 sheet-paste-all-hint = 値、数式、書式
 sheet-paste-values = 値のみ

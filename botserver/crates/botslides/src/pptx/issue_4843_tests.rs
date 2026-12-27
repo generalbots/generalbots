@@ -316,7 +316,8 @@ fn inserted_chart_outside_the_column_builder_is_refused_with_a_typed_code() {
         other => panic!("a non-column chart must refuse: {other:?}"),
     }
 
-    presentation.slides[0].elements.push(chart_element(
+    let mut mismatched = load_pptx(&original).expect("import second source deck");
+    mismatched.slides[0].elements.push(chart_element(
         None,
         "column",
         &["May", "June"],
@@ -324,7 +325,7 @@ fn inserted_chart_outside_the_column_builder_is_refused_with_a_typed_code() {
         &[3.0],
         "#445566",
     ));
-    let mismatched = model_slides(&presentation);
+    let mismatched = model_slides(&mismatched);
     match preserve_pptx(&original, &source_of(&original), &mismatched).expect("preserve") {
         PreservedPptx::Refused(report) => {
             assert_eq!(report.warning_codes(), "chart_insert_unsupported");

@@ -272,8 +272,14 @@ fn arbitrary_child_move_and_external_connector_stay_refused() {
 fn group_overflow_and_duplicate_ids_are_refused() {
     let original = fixture_deck(false);
     let mut overflow = move_group_model(&original, 12.0, -4.0);
-    overflow[0].shapes[0].rect.x = 1.0e30;
-    overflow[0].shapes[1].rect.x = 1.0e30;
+    for shape in &mut overflow[0].shapes {
+        if shape.paragraphs == vec!["Alpha".to_string()]
+            || shape.paragraphs == vec!["Beta".to_string()]
+        {
+            shape.rect.x = 1.0e30;
+            shape.rect.y = 1.0e30;
+        }
+    }
     match preserve_pptx(&original, &source_of(&original), &overflow).expect("preserve") {
         PreservedPptx::Refused(report) => {
             assert_eq!(report.warning_codes(), "geometry_out_of_range");
@@ -286,6 +292,35 @@ fn group_overflow_and_duplicate_ids_are_refused() {
     input = group_emu_input();
     input.children[1].id = input.children[0].id;
     assert_eq!(translate_slide_group(&input).expect_err("duplicate").code(), "duplicate-id");
+    input = group_emu_input();
+    input.group_duplicate = true;
+    assert_eq!(translate_slide_group(&input).expect_err("duplicate group").code(), "duplicate-id");
+    input = group_emu_input();
+    input.group_rotated = true;
+    assert_eq!(
+        translate_slide_group(&input).expect_err("rotated group").code(),
+        "rotated-transform-unsupported"
+    );
+    input = group_emu_input();
+    input.group_nested = true;
+    assert_eq!(
+        translate_slide_group(&input).expect_err("nested group").code(),
+        "nested-transform-unsupported"
+    );
+}
+
+#[test]
+fn duplicate_shape_ids_refuse_a_group_move_without_touching_the_package() {
+    let duplicate = slide_xml(false).replace("id=\"12\" name=\"Beta\"", "id=\"11\" name=\"Beta\"");
+    let original = rewrite_part(&fixture_deck(false), SLIDE1, |_| duplicate);
+    let model = move_group_model(&original, 12.0, -4.0);
+    match preserve_pptx(&original, &source_of(&original), &model).expect("preserve") {
+        PreservedPptx::Refused(report) => {
+            assert_eq!(report.warning_codes(), "shape_identity_ambiguous");
+            assert_eq!(report.slides_patched, 0);
+        }
+        other => panic!("duplicate ids must be refused: {other:?}"),
+    }
 }
 
 #[test]

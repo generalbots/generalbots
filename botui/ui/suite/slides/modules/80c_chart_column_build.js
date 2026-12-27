@@ -136,9 +136,16 @@
   CC.saveNew = function (working, holder, api, slideIndex) {
     var slide = C.num(slideIndex !== undefined ? slideIndex : working.slideIndex, 0);
     holder = holder || {};
+    if (holder.saving && typeof holder.saving.then === "function") return holder.saving;
+    if (holder.persistedElementId) {
+      if (api && typeof api.setStatus === "function") {
+        api.setStatus("slides-charts-status-saved", "Chart saved");
+      }
+      return Promise.resolve(holder.saved);
+    }
     holder.elementId = holder.elementId || CC.newElementId();
     var geometry = CC.geometryFor(working);
-    return CC.validate(working, geometry).then(function (outcome) {
+    var operation = CC.validate(working, geometry).then(function (outcome) {
       if (!outcome || !outcome.ok) {
         CC.statusFor(api, outcome);
         var error = new Error(outcome && outcome.message ? outcome.message : "chart refused");
@@ -190,6 +197,13 @@
         throw error;
       });
     });
+    holder.saving = operation;
+    operation.then(function () {
+      holder.saving = null;
+    }, function () {
+      holder.saving = null;
+    });
+    return operation;
   };
 
   CC.validateExisting = function (working, element) {

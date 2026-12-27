@@ -30,14 +30,16 @@
   function parseMode(raw) {
     var normalized = String(raw == null ? "" : raw).trim().toLowerCase();
     if (normalized === "" || normalized === "all") return "all";
-    if (normalized === "values") return "values";
-    if (normalized === "formats") return "formats";
-    throw refusal("unknown-mode", "Unknown paste mode; use all, values or formats");
+    if (normalized === "value" || normalized === "values" || normalized === "values_only" || normalized === "values-only") return "values";
+    if (normalized === "formula" || normalized === "formulas" || normalized === "formulas_only" || normalized === "formulas-only") return "formulas";
+    if (normalized === "format" || normalized === "formats" || normalized === "formats_only" || normalized === "formats-only" || normalized === "formatting") return "formats";
+    throw refusal("unknown-mode", "Unknown paste mode; use all, values, formulas or formats");
   }
 
   function fields(mode) {
     switch (parseMode(mode)) {
       case "values": return { value: true, formula: false, style: false };
+      case "formulas": return { value: true, formula: true, style: false };
       case "formats": return { value: false, formula: false, style: true };
       default: return { value: true, formula: true, style: true };
     }

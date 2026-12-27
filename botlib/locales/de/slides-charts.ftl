@@ -70,7 +70,6 @@ slides-charts-status-not-saved = Diagramm nicht gespeichert: { $detail }
 slides-charts-status-preview = Vorschau aktualisiert
 slides-charts-status-refreshed = Diagramm lokal aktualisiert
 slides-charts-status-saved = Diagramm lokal gespeichert
-slides-charts-status-not-saved = Diagramm nicht gespeichert: { $detail }
 slides-charts-model-missing = Wählen Sie ein importiertes Diagramm auf der Folie aus, um es zu bearbeiten.
 slides-charts-style = Formatierung
 slides-charts-title = Diagramm-Editor (lokal)

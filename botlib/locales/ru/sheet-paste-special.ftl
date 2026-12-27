@@ -6,6 +6,7 @@
 sheet-paste-special-title = Специальная вставка
 sheet-paste-special-hint = Выберите, что вставить из буфера обмена.
 sheet-paste-special-ready = Готово к вставке в { $range }.
+sheet-paste-special-preview = Предпросмотр: { $count } ячейк(и) в { $range }.
 sheet-paste-all = Все
 sheet-paste-all-hint = Значения, формулы и форматы
 sheet-paste-values = Только значения

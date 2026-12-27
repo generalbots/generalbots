@@ -6,6 +6,7 @@
 sheet-paste-special-title = Incolla speciale
 sheet-paste-special-hint = Scegli cosa incollare dagli appunti.
 sheet-paste-special-ready = Pronto a incollare in { $range }.
+sheet-paste-special-preview = Anteprima: { $count } cella/e in { $range }.
 sheet-paste-all = Tutto
 sheet-paste-all-hint = Valori, formule e formati
 sheet-paste-values = Solo valori

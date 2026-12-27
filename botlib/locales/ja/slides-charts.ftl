@@ -70,7 +70,6 @@ slides-charts-status-not-saved = グラフは保存されませんでした: { $
 slides-charts-status-preview = プレビューを更新しました
 slides-charts-status-refreshed = グラフをローカルで更新しました
 slides-charts-status-saved = グラフをローカルに保存しました
-slides-charts-status-not-saved = グラフは保存されませんでした: { $detail }
 slides-charts-model-missing = 編集するには、スライド上のインポートされたグラフを選択してください。
 slides-charts-style = スタイル
 slides-charts-title = グラフ エディター (ローカル)

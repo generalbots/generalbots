@@ -70,7 +70,6 @@ slides-charts-status-not-saved = Gráfico não salvo: { $detail }
 slides-charts-status-preview = Prévia atualizada
 slides-charts-status-refreshed = Gráfico atualizado localmente
 slides-charts-status-saved = Gráfico salvo localmente
-slides-charts-status-not-saved = Gráfico não salvo: { $detail }
 slides-charts-model-missing = Selecione um gráfico importado no slide para editá-lo.
 slides-charts-style = Formatação
 slides-charts-title = Editor de gráficos (local)
