@@ -36,7 +36,7 @@ jobs:
       - name: Pin RustSec advisory DB (checkout + record commit)
         run: |
           set -euo pipefail
-          adb_commit="074ea9a7ed619f511b5b7374c7a97e98d1e98be4"
+          adb_commit="a2b2d223778c83426a56eee2f20ae3eb3127c50e"
           git clone https://github.com/RustSec/advisory-db /tmp/advisory-db
           git -C /tmp/advisory-db checkout "$adb_commit"
           test "$(git -C /tmp/advisory-db rev-parse HEAD)" = "$adb_commit"
