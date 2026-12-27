@@ -56,3 +56,4 @@ editor-save-as-path-placeholder = src/script.bas
 editor-save-as-content-placeholder = ファイルの内容をここに貼り付けてください...
 editor-save-status-saved = 保存しました
 editor-save-status-failed = 保存に失敗しました
+editor-cursor-position = { $line } 行、{ $col } 列

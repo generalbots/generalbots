@@ -56,3 +56,4 @@ editor-save-as-path-placeholder = src/script.bas
 editor-save-as-content-placeholder = Вставьте содержимое файла здесь...
 editor-save-status-saved = Сохранено
 editor-save-status-failed = Не удалось сохранить
+editor-cursor-position = Стр. { $line }, Стлб. { $col }

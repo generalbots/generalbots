@@ -175,3 +175,19 @@ login-pair-error-invalid = Ce code d’appairage est invalide ou déjà utilisé
 login-pair-error-expired = Ce code d’appairage a expiré. Générez-en un nouveau depuis votre appareil connecté.
 login-pair-error-unavailable = L’appairage est indisponible pour le moment.
 login-pair-error-failed = Impossible d’appairer cet appareil. Réessayez.
+
+# #4593 — Google/Microsoft OIDC sign-in and account-linking states
+login-oauth-google = Continuer avec Google
+login-oauth-microsoft = Continuer avec Microsoft
+login-oauth-loading = Redirection…
+login-oauth-cancelled = La connexion a été annulée.
+login-oauth-denied = Le fournisseur a refusé la demande de connexion.
+login-oauth-email-unverified = L’adresse e-mail du fournisseur n’est pas vérifiée. Vérifiez-la auprès du fournisseur et réessayez.
+login-oauth-account-not-linked = Aucun compte General Bots actif ne correspond à cet e-mail vérifié. Créez un compte ou connectez-vous avec votre mot de passe.
+login-oauth-account-disabled = Ce compte est désactivé. Contactez votre administrateur.
+login-oauth-account-conflict = Cette identité du fournisseur est déjà associée à un autre compte.
+login-oauth-invalid-state = Votre session de connexion a expiré ou n’a pas pu être vérifiée. Recommencez.
+login-oauth-provider-unavailable = Ce fournisseur de connexion n’est pas disponible.
+login-oauth-tenant-not-allowed = Cette organisation n’est pas autorisée à utiliser ce fournisseur de connexion.
+login-oauth-invalid-token = La réponse du fournisseur n’a pas pu être vérifiée. Réessayez.
+login-oauth-error = Impossible de terminer la connexion. Réessayez.

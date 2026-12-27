@@ -175,3 +175,19 @@ login-pair-error-invalid = 이 페어링 코드는 유효하지 않거나 이미
 login-pair-error-expired = 이 페어링 코드가 만료되었습니다. 로그인된 기기에서 새 코드를 생성하세요.
 login-pair-error-unavailable = 지금은 페어링을 사용할 수 없습니다.
 login-pair-error-failed = 이 기기를 페어링하지 못했습니다. 다시 시도하세요.
+
+# #4593 — Google/Microsoft OIDC sign-in and account-linking states
+login-oauth-google = Google로 계속
+login-oauth-microsoft = Microsoft로 계속
+login-oauth-loading = 리디렉션 중…
+login-oauth-cancelled = 로그인이 취소되었습니다.
+login-oauth-denied = 공급자가 로그인 요청을 거부했습니다.
+login-oauth-email-unverified = 공급자 이메일 주소가 확인되지 않았습니다. 공급자에서 확인한 후 다시 시도하세요.
+login-oauth-account-not-linked = 이 확인된 이메일과 일치하는 활성 General Bots 계정이 없습니다. 계정을 만들거나 비밀번호로 로그인하세요.
+login-oauth-account-disabled = 이 계정은 비활성화되었습니다. 관리자에게 문의하세요.
+login-oauth-account-conflict = 이 공급자 ID는 이미 다른 계정에 연결되어 있습니다.
+login-oauth-invalid-state = 로그인 세션이 만료되었거나 확인할 수 없습니다. 다시 시작하세요.
+login-oauth-provider-unavailable = 이 로그인 공급자를 사용할 수 없습니다.
+login-oauth-tenant-not-allowed = 이 조직은 이 로그인 공급자를 사용할 수 없습니다.
+login-oauth-invalid-token = 공급자 응답을 확인할 수 없습니다. 다시 시도하세요.
+login-oauth-error = 로그인을 완료할 수 없습니다. 다시 시도하세요.

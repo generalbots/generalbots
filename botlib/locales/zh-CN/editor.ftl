@@ -56,3 +56,4 @@ editor-save-as-path-placeholder = src/script.bas
 editor-save-as-content-placeholder = 在此粘贴文件内容...
 editor-save-status-saved = 已保存
 editor-save-status-failed = 保存失败
+editor-cursor-position = 第 { $line } 行，第 { $col } 列

@@ -56,3 +56,4 @@ editor-save-as-path-placeholder = src/script.bas
 editor-save-as-content-placeholder = 파일 내용을 여기에 붙여넣으세요...
 editor-save-status-saved = 저장됨
 editor-save-status-failed = 저장 실패
+editor-cursor-position = { $line }행, { $col }열

@@ -175,3 +175,19 @@ login-pair-error-invalid = Questo codice di abbinamento non è valido o è già 
 login-pair-error-expired = Questo codice di abbinamento è scaduto. Generane uno nuovo dal tuo dispositivo connesso.
 login-pair-error-unavailable = L’abbinamento non è disponibile in questo momento.
 login-pair-error-failed = Impossibile abbinare questo dispositivo. Riprova.
+
+# #4593 — Google/Microsoft OIDC sign-in and account-linking states
+login-oauth-google = Continua con Google
+login-oauth-microsoft = Continua con Microsoft
+login-oauth-loading = Reindirizzamento…
+login-oauth-cancelled = Accesso annullato.
+login-oauth-denied = Il provider ha negato la richiesta di accesso.
+login-oauth-email-unverified = L’indirizzo email del provider non è verificato. Verificalo con il provider e riprova.
+login-oauth-account-not-linked = Nessun account General Bots attivo corrisponde a questa email verificata. Crea un account o accedi con la password.
+login-oauth-account-disabled = Questo account è disabilitato. Contatta l’amministratore.
+login-oauth-account-conflict = Questa identità del provider è già collegata a un altro account.
+login-oauth-invalid-state = La sessione di accesso è scaduta o non può essere verificata. Ricomincia.
+login-oauth-provider-unavailable = Questo provider di accesso non è disponibile.
+login-oauth-tenant-not-allowed = Questa organizzazione non è autorizzata a usare questo provider di accesso.
+login-oauth-invalid-token = La risposta del provider non può essere verificata. Riprova.
+login-oauth-error = Impossibile completare l’accesso. Riprova.

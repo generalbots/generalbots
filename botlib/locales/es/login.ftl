@@ -175,3 +175,19 @@ login-pair-error-invalid = Este código de emparejamiento no es válido o ya se 
 login-pair-error-expired = Este código de emparejamiento expiró. Genera uno nuevo desde tu dispositivo con sesión iniciada.
 login-pair-error-unavailable = El emparejamiento no está disponible ahora.
 login-pair-error-failed = No se pudo emparejar este dispositivo. Inténtalo de nuevo.
+
+# #4593 — Google/Microsoft OIDC sign-in and account-linking states
+login-oauth-google = Continuar con Google
+login-oauth-microsoft = Continuar con Microsoft
+login-oauth-loading = Redirigiendo…
+login-oauth-cancelled = Se canceló el inicio de sesión.
+login-oauth-denied = El proveedor denegó la solicitud de inicio de sesión.
+login-oauth-email-unverified = La dirección de correo del proveedor no está verificada. Verifícala con el proveedor e inténtalo de nuevo.
+login-oauth-account-not-linked = Ninguna cuenta activa de General Bots coincide con este correo verificado. Crea una cuenta o inicia sesión con tu contraseña.
+login-oauth-account-disabled = Esta cuenta está deshabilitada. Contacta con tu administrador.
+login-oauth-account-conflict = Esta identidad del proveedor ya está vinculada a otra cuenta.
+login-oauth-invalid-state = Tu sesión de inicio de sesión caducó o no se pudo verificar. Vuelve a empezar.
+login-oauth-provider-unavailable = Este proveedor de inicio de sesión no está disponible.
+login-oauth-tenant-not-allowed = Esta organización no tiene permiso para usar este proveedor de inicio de sesión.
+login-oauth-invalid-token = No se pudo verificar la respuesta del proveedor. Inténtalo de nuevo.
+login-oauth-error = No se pudo completar el inicio de sesión. Inténtalo de nuevo.

@@ -272,7 +272,7 @@
         listen(root, "click", function (event) {
             if (!isLive() || !eventOwned(event)) return;
             if (event.target && event.target.closest) {
-                rememberTrigger(event.target.closest("#products-new-btn, #products-new-service-btn, #products-new-pricelist-btn, .product-actions [hx-get], .search-result-item"));
+                rememberTrigger(event.target.closest("#products-new-btn, #products-new-service-btn, #products-new-pricelist-btn, #products-new-category-btn, .product-actions [hx-get], .service-actions [hx-get], .pricelist-actions [hx-get], .category-actions [hx-get], .search-result-item"));
             }
             var tab = event.target && event.target.closest ? event.target.closest(".products-tab") : null;
             if (tab && ownsNode(tab)) {
@@ -297,11 +297,19 @@
                 else grid.classList.remove("list-view");
                 return;
             }
-            var newBtn = event.target && event.target.closest ? event.target.closest("#products-new-btn") : null;
+            var newBtn = event.target && event.target.closest ? event.target.closest("#products-new-btn, #products-new-service-btn, #products-new-pricelist-btn, #products-new-category-btn") : null;
             if (!newBtn || !ownsNode(newBtn)) return;
+            var formUrls = {
+                "products-new-btn": "/suite/products/partials/product-form.html",
+                "products-new-service-btn": "/suite/products/partials/service-form.html",
+                "products-new-pricelist-btn": "/suite/products/partials/pricelist-form.html",
+                "products-new-category-btn": "/suite/products/partials/category-form.html"
+            };
+            var formUrl = formUrls[newBtn.id];
+            if (!formUrl) return;
             rememberTrigger(newBtn);
             if (!window.htmx || typeof window.htmx.ajax !== "function") return;
-            window.htmx.ajax("GET", "/suite/products/partials/product-form.html", {
+            window.htmx.ajax("GET", formUrl, {
                 target: byId(root, "products-modal-content") || "#products-modal-content",
                 swap: "innerHTML"
             }).then(function () {

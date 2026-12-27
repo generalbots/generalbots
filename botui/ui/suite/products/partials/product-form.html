@@ -53,6 +53,18 @@
         </div>
     </div>
 
+    <!-- Stock -->
+    <div class="form-row">
+        <div class="form-group">
+            <label class="form-label" for="product-stock-quantity" data-i18n="products-stock-quantity">Stock Quantity</label>
+            <input type="number" id="product-stock-quantity" name="stock_quantity" class="form-input" min="-1" step="1" value="0">
+        </div>
+        <div class="form-group">
+            <label class="form-label" for="product-low-stock-threshold" data-i18n="products-low-stock-threshold">Low Stock Threshold</label>
+            <input type="number" id="product-low-stock-threshold" name="low_stock_threshold" class="form-input" min="0" step="1" value="10">
+        </div>
+    </div>
+
     <!-- Category & Type -->
     <div class="form-row">
         <div class="form-group">
@@ -144,6 +156,16 @@
             var cost = optionalNumber(params.cost);
             if (cost === null || typeof cost === "number") params.cost = cost;
         }
+        ["stock_quantity", "low_stock_threshold"].forEach(function (field) {
+            if (typeof params[field] === "undefined") return;
+            var raw = String(params[field]).trim();
+            if (raw === "") {
+                delete params[field];
+                return;
+            }
+            var number = Number(raw);
+            if (isFinite(number) && Math.floor(number) === number) params[field] = number;
+        });
         params.status = String(params.status || "active");
         delete params.taxable;
     };

@@ -38,12 +38,26 @@ Manage your product inventory:
 - **Name** - Product name
 - **Description** - Product details
 - **SKU** - Stock keeping unit code
-- **Category** - Product classification
+- **Category** - Product classification (managed categories plus legacy values)
 - **Price** - Base price
+- **Cost** - Acquisition cost (optional)
 - **Unit** - Unit of measure
+- **Stock** - Finite quantity, or `-1` for unlimited stock
 - **Status** - Active or Inactive
 
+Creating a product validates name, non-negative price/cost/tax, unit, stock (`-1` or
+more) and low-stock threshold before inserting into the caller's branch. Update
+accepts partial edits and reports the offending field in a localized error.
+
 ### Product Categories
+
+Categories are branch-scoped catalog records with a name, description, sort order
+and active status. Open the **Categories** tab to list, create, edit or delete
+them; the catalog filter and product form refresh their options from the managed
+list. Deleting a category clears its reference from products and services in the
+same branch.
+
+Legacy products still use the built-in category labels:
 
 | Category | Description |
 |----------|-------------|
@@ -65,6 +79,10 @@ Track your service offerings:
 - **Unit** - Billing unit (hour, project, month)
 - **Status** - Active or Inactive
 
+Each service row opens an edit form that updates the same validated fields as
+creation (type, single matching rate, unit, recurring cycle/trial days or
+estimated hours, and taxable flag).
+
 ### Service Types
 
 | Type | Description |
@@ -81,9 +99,29 @@ Manage pricing across different contexts:
 - **Description** - Purpose or context
 - **Currency** - USD, EUR, BRL, GBP, etc.
 - **Items** - Number of products/services included
-- **Valid From** - Start date
-- **Valid To** - End date
-- **Default** - Is this the default price list?
+- **Discount** - Percentage discount applied by the list (0–100)
+- **Customer Group** - Optional segment label
+- **Valid From** / **Valid To** - Optional inclusive validity dates
+- **Default** - Designate one default list per branch/currency
+- **Status** - Active or Inactive
+
+The price-list table shows the real stored columns (name, description, currency,
+item count, discount, validity, default, status) and provides edit and delete
+actions. Setting a list as default clears the previous default for the same
+branch and currency; invalid date ranges or discounts outside 0–100 are rejected
+before any write.
+
+### Stock
+
+Stock is managed in two complementary ways:
+
+- **Product form** - Set the initial quantity (`-1` means unlimited) and low-stock
+  threshold when creating or editing a product.
+- **Adjust stock** - Each catalog card opens a stock modal showing current stock
+  and recent movements. Movements support adding stock, removing stock or setting
+  the absolute quantity; the stock change and inventory movement row commit in
+  one locked transaction, and negative finite stock or invalid movement types are
+  rejected with localized field errors.
 
 ---
 
@@ -107,6 +145,7 @@ Real-time catalog metrics:
 | **Catalog** | Product grid/list view |
 | **Services** | Service table |
 | **Price Lists** | Price list management |
+| **Categories** | Category management |
 
 ---
 
@@ -150,14 +189,40 @@ without writing anything and returns focus to the button that opened it.
 | `/api/products/items/:id` | GET | Get product details |
 | `/api/products/items/:id` | PUT | Update product |
 | `/api/products/items/:id` | DELETE | Delete product |
+| `/api/products/items/:id/stock` | PUT | Adjust stock and record a movement |
+| `/api/products/items/:id/movements` | GET | List product stock movements |
 | `/api/products/services` | GET | List services |
 | `/api/products/services` | POST | Create new service |
 | `/api/products/services/:id` | GET | Get service details |
+| `/api/products/services/:id` | PUT | Update service |
+| `/api/products/services/:id` | DELETE | Delete service |
+| `/api/products/categories` | GET | List categories |
+| `/api/products/categories` | POST | Create category |
+| `/api/products/categories/:id` | PUT | Update category |
+| `/api/products/categories/:id` | DELETE | Delete category |
 | `/api/products/price-lists` | GET | List price lists |
 | `/api/products/price-lists` | POST | Create new price list |
+| `/api/products/price-lists/:id` | PUT | Update price list |
+| `/api/products/price-lists/:id` | DELETE | Delete price list |
+| `/api/products/price-lists/:id/items` | GET | List price list items |
 | `/api/products/pricelists` | GET | Price-list HTML table (currency filter) |
-| `/api/products/search` | GET | Search products and services |
-| `/api/products/stats/*` | GET | Get catalog statistics |
+| `/api/products/stats` | GET | Get catalog statistics |
+| `/api/ui/products/items` | GET | Catalog cards HTML fragment |
+| `/api/ui/products/items/:id/detail` | GET | Product detail modal fragment |
+| `/api/ui/products/items/:id/edit` | GET | Product edit modal fragment |
+| `/api/ui/products/items/:id/stock-form` | GET | Stock adjustment modal fragment |
+| `/api/ui/products/services` | GET | Services table fragment |
+| `/api/ui/products/services/:id/edit` | GET | Service edit modal fragment |
+| `/api/ui/products/pricelists` | GET | Price lists table fragment |
+| `/api/ui/products/pricelists/:id/edit` | GET | Price list edit modal fragment |
+| `/api/ui/products/categories` | GET | Categories table fragment |
+| `/api/ui/products/categories/:id/edit` | GET | Category edit modal fragment |
+| `/api/ui/products/search` | GET | Product and service search fragment |
+| `/api/ui/products/stats/*` | GET | Summary counter fragments |
+
+Authenticated UI fragments and writes are scoped to the caller's verified tenant
+branch; product detail, edit and stock fragments also filter by that branch, so a
+record id from another branch resolves as not found.
 
 ---
 
@@ -179,8 +244,12 @@ Hover over a mention to see product details. Click to navigate to the record.
 
 | Filter | Options |
 |--------|---------|
-| **Category** | All, Software, Hardware, Subscription, Consulting, Training, Support |
+| **Category** | All Categories, plus the branch's managed categories |
 | **Status** | Active, All, Inactive |
+
+The search field queries both products and services by name, SKU, description or
+service category. Results are grouped by type and open the matching detail/edit
+modal.
 
 ### Service Filters
 
@@ -196,14 +265,41 @@ Hover over a mention to see product details. Click to navigate to the record.
 
 ---
 
-## Keyboard Shortcuts
+## Keyboard and Focus Behavior
 
-| Shortcut | Action |
-|----------|--------|
-| `N` | New product (when in Products) |
-| `Escape` | Close modal |
-| `/` | Focus search |
-| `G` | Toggle grid/list view |
+| Control | Action |
+|---------|--------|
+| `Escape` | Close the open modal, or clear the search field and results |
+| `Tab` / `Shift+Tab` | Cycle focus inside an open modal |
+| `Cancel` / close button / backdrop | Close the form without writing and return focus to the opener |
+
+---
+
+## Sample Fixture and Seeding
+
+A deterministic catalog fixture lives at
+`botserver/crates/botproducts/fixtures/seed_catalog_4769.json`. It covers two
+categories, four products (active/inactive, low stock, out of stock and
+unlimited), three services (hourly, fixed, recurring) and two price lists with
+four items.
+
+`botproducts::fixtures::scoped_sample_catalog(branch_id, org_id, bot_id)`
+remaps every row id and reference deterministically from the branch id, so the
+same branch always gets the same ids and different branches never collide.
+`seed_sample_catalog(conn, branch_id, org_id, bot_id)` inserts the scoped rows
+with `ON CONFLICT DO NOTHING`: a rerun skips existing rows and leaves operator
+edits untouched.
+
+---
+
+## Localization
+
+Catalog, form, category, price-list and stock labels/errors use the products
+locale fragments (`botlib/locales/<locale>/products.ftl` plus existing product
+keys in `ui-business.ftl` and `errors.ftl`) in all ten locale catalogs. Server
+fragments localize user-facing labels and validation errors from the request
+locale; API errors include a stable `code`, translated `message` and optional
+`field`.
 
 ---
 

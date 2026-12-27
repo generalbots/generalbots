@@ -175,3 +175,19 @@ login-pair-error-invalid = 此配对码无效或已被使用。
 login-pair-error-expired = 此配对码已过期。请在已登录设备上生成新的配对码。
 login-pair-error-unavailable = 配对当前不可用。
 login-pair-error-failed = 无法配对此设备。请重试。
+
+# #4593 — Google/Microsoft OIDC sign-in and account-linking states
+login-oauth-google = 使用 Google 继续
+login-oauth-microsoft = 使用 Microsoft 继续
+login-oauth-loading = 正在跳转…
+login-oauth-cancelled = 登录已取消。
+login-oauth-denied = 登录服务提供商拒绝了登录请求。
+login-oauth-email-unverified = 您的服务提供商邮箱地址尚未验证。请先在服务提供商处验证，然后重试。
+login-oauth-account-not-linked = 没有与这个已验证邮箱匹配的活跃 General Bots 账户。请创建账户或使用密码登录。
+login-oauth-account-disabled = 此账户已被禁用。请联系管理员。
+login-oauth-account-conflict = 此服务提供商身份已关联到另一个账户。
+login-oauth-invalid-state = 您的登录会话已过期或无法验证。请重新开始。
+login-oauth-provider-unavailable = 此登录服务提供商不可用。
+login-oauth-tenant-not-allowed = 此组织无权使用此登录服务提供商。
+login-oauth-invalid-token = 无法验证服务提供商的响应。请重试。
+login-oauth-error = 无法完成登录。请重试。

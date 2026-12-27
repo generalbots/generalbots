@@ -1,0 +1,205 @@
+{
+  "categories": [
+    {
+      "id": "00000000-0000-4000-8769-000000000101",
+      "name": "Software",
+      "description": "Software licences and subscriptions",
+      "sort_order": 1,
+      "is_active": true
+    },
+    {
+      "id": "00000000-0000-4000-8769-000000000102",
+      "name": "Services",
+      "description": "Professional services and support",
+      "sort_order": 2,
+      "is_active": true
+    }
+  ],
+  "products": [
+    {
+      "id": "00000000-0000-4000-8769-000000000201",
+      "sku": "SAMPLE-SW-001",
+      "name": "Sample Software License",
+      "description": "Annual sample software licence",
+      "category": "00000000-0000-4000-8769-000000000101",
+      "product_type": "digital",
+      "price": 99.0,
+      "cost": 20.0,
+      "currency": "USD",
+      "tax_rate": 0.0,
+      "unit": "license",
+      "stock_quantity": 25,
+      "low_stock_threshold": 5,
+      "is_active": true,
+      "is_public": true,
+      "images": [],
+      "attributes": { "barcode": "476900000001" }
+    },
+    {
+      "id": "00000000-0000-4000-8769-000000000202",
+      "sku": "SAMPLE-HW-002",
+      "name": "Sample Hardware Kit",
+      "description": "Low-stock sample hardware kit",
+      "category": "00000000-0000-4000-8769-000000000101",
+      "product_type": "physical",
+      "price": 249.5,
+      "cost": 120.0,
+      "currency": "USD",
+      "tax_rate": 0.0,
+      "unit": "unit",
+      "stock_quantity": 3,
+      "low_stock_threshold": 5,
+      "is_active": true,
+      "is_public": true,
+      "images": [],
+      "attributes": { "weight": 1.2 }
+    },
+    {
+      "id": "00000000-0000-4000-8769-000000000203",
+      "sku": "SAMPLE-OLD-003",
+      "name": "Sample Legacy Add-on",
+      "description": "Inactive sample add-on with unlimited stock",
+      "category": "00000000-0000-4000-8769-000000000102",
+      "product_type": "digital",
+      "price": 49.0,
+      "cost": 5.0,
+      "currency": "USD",
+      "tax_rate": 0.0,
+      "unit": "license",
+      "stock_quantity": -1,
+      "low_stock_threshold": 0,
+      "is_active": false,
+      "is_public": false,
+      "images": [],
+      "attributes": {}
+    },
+    {
+      "id": "00000000-0000-4000-8769-000000000204",
+      "sku": "SAMPLE-TRN-004",
+      "name": "Sample Training Seat",
+      "description": "Out-of-stock sample training seat",
+      "category": "00000000-0000-4000-8769-000000000102",
+      "product_type": "service",
+      "price": 19.99,
+      "cost": 8.0,
+      "currency": "USD",
+      "tax_rate": 0.0,
+      "unit": "seat",
+      "stock_quantity": 0,
+      "low_stock_threshold": 2,
+      "is_active": true,
+      "is_public": true,
+      "images": [],
+      "attributes": {}
+    }
+  ],
+  "services": [
+    {
+      "id": "00000000-0000-4000-8769-000000000301",
+      "name": "Sample Hourly Consulting",
+      "description": "Hourly sample consulting service",
+      "category": "consulting",
+      "service_type": "hourly",
+      "hourly_rate": 75.0,
+      "fixed_price": null,
+      "currency": "USD",
+      "duration_minutes": 60,
+      "is_active": true,
+      "tax_rate": 0.0,
+      "attributes": { "unit": "hour", "taxable": true }
+    },
+    {
+      "id": "00000000-0000-4000-8769-000000000302",
+      "name": "Sample Fixed Implementation",
+      "description": "Fixed-price sample implementation project",
+      "category": "implementation",
+      "service_type": "fixed",
+      "hourly_rate": null,
+      "fixed_price": 1500.0,
+      "currency": "USD",
+      "duration_minutes": null,
+      "is_active": true,
+      "tax_rate": 0.0,
+      "attributes": { "unit": "project", "taxable": true }
+    },
+    {
+      "id": "00000000-0000-4000-8769-000000000303",
+      "name": "Sample Recurring Support",
+      "description": "Inactive monthly sample support plan",
+      "category": "support",
+      "service_type": "recurring",
+      "hourly_rate": null,
+      "fixed_price": 199.0,
+      "currency": "USD",
+      "duration_minutes": null,
+      "is_active": false,
+      "tax_rate": 0.0,
+      "attributes": {
+        "unit": "month",
+        "billing_cycle": "monthly",
+        "trial_days": 14,
+        "taxable": true
+      }
+    }
+  ],
+  "price_lists": [
+    {
+      "id": "00000000-0000-4000-8769-000000000401",
+      "name": "Sample Standard USD",
+      "description": "Default sample price list",
+      "currency": "USD",
+      "is_default": true,
+      "valid_from": null,
+      "valid_until": null,
+      "customer_group": null,
+      "discount_percent": 0.0,
+      "is_active": true
+    },
+    {
+      "id": "00000000-0000-4000-8769-000000000402",
+      "name": "Sample Launch EUR",
+      "description": "Time-boxed sample partner price list",
+      "currency": "EUR",
+      "is_default": false,
+      "valid_from": "2026-01-01",
+      "valid_until": "2026-12-31",
+      "customer_group": "partners",
+      "discount_percent": 10.0,
+      "is_active": true
+    }
+  ],
+  "price_list_items": [
+    {
+      "id": "00000000-0000-4000-8769-000000000501",
+      "price_list_id": "00000000-0000-4000-8769-000000000401",
+      "product_id": "00000000-0000-4000-8769-000000000201",
+      "service_id": null,
+      "price": 99.0,
+      "min_quantity": 1
+    },
+    {
+      "id": "00000000-0000-4000-8769-000000000502",
+      "price_list_id": "00000000-0000-4000-8769-000000000401",
+      "product_id": "00000000-0000-4000-8769-000000000202",
+      "service_id": null,
+      "price": 249.5,
+      "min_quantity": 1
+    },
+    {
+      "id": "00000000-0000-4000-8769-000000000503",
+      "price_list_id": "00000000-0000-4000-8769-000000000402",
+      "product_id": "00000000-0000-4000-8769-000000000201",
+      "service_id": null,
+      "price": 89.1,
+      "min_quantity": 1
+    },
+    {
+      "id": "00000000-0000-4000-8769-000000000504",
+      "price_list_id": "00000000-0000-4000-8769-000000000401",
+      "product_id": null,
+      "service_id": "00000000-0000-4000-8769-000000000301",
+      "price": 75.0,
+      "min_quantity": 1
+    }
+  ]
+}

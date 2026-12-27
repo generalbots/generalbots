@@ -175,3 +175,19 @@ login-pair-error-invalid = This pairing code is invalid or already used.
 login-pair-error-expired = This pairing code expired. Generate a new one from your signed-in device.
 login-pair-error-unavailable = Pairing is unavailable right now.
 login-pair-error-failed = Could not pair this device. Try again.
+
+# #4593 — Google/Microsoft OIDC sign-in and account-linking states
+login-oauth-google = Continue with Google
+login-oauth-microsoft = Continue with Microsoft
+login-oauth-loading = Redirecting…
+login-oauth-cancelled = Sign-in was cancelled.
+login-oauth-denied = The provider denied the sign-in request.
+login-oauth-email-unverified = Your provider email address is not verified. Verify it with the provider and try again.
+login-oauth-account-not-linked = No active General Bots account matches this verified email. Create an account or sign in with your password.
+login-oauth-account-disabled = This account is disabled. Contact your administrator.
+login-oauth-account-conflict = This provider identity is already linked to another account.
+login-oauth-invalid-state = Your sign-in session expired or could not be verified. Start again.
+login-oauth-provider-unavailable = This sign-in provider is not available.
+login-oauth-tenant-not-allowed = This organisation is not allowed to use this sign-in provider.
+login-oauth-invalid-token = The provider response could not be verified. Try again.
+login-oauth-error = Could not complete sign-in. Try again.

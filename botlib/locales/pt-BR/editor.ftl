@@ -56,3 +56,4 @@ editor-save-as-path-placeholder = src/script.bas
 editor-save-as-content-placeholder = Cole o conteúdo do arquivo aqui...
 editor-save-status-saved = Salvo
 editor-save-status-failed = Falha ao salvar
+editor-cursor-position = Linha { $line }, Col { $col }

@@ -175,3 +175,19 @@ login-pair-error-invalid = Dieser Pairing-Code ist ungültig oder wurde bereits 
 login-pair-error-expired = Dieser Pairing-Code ist abgelaufen. Erzeuge auf deinem angemeldeten Gerät einen neuen.
 login-pair-error-unavailable = Die Kopplung ist derzeit nicht verfügbar.
 login-pair-error-failed = Dieses Gerät konnte nicht gekoppelt werden. Versuche es erneut.
+
+# #4593 — Google/Microsoft OIDC sign-in and account-linking states
+login-oauth-google = Weiter mit Google
+login-oauth-microsoft = Weiter mit Microsoft
+login-oauth-loading = Weiterleitung…
+login-oauth-cancelled = Die Anmeldung wurde abgebrochen.
+login-oauth-denied = Der Anbieter hat die Anmeldeanfrage abgelehnt.
+login-oauth-email-unverified = Die E-Mail-Adresse des Anbieters ist nicht bestätigt. Bestätige sie beim Anbieter und versuche es erneut.
+login-oauth-account-not-linked = Kein aktives General Bots-Konto entspricht dieser bestätigten E-Mail. Erstelle ein Konto oder melde dich mit deinem Passwort an.
+login-oauth-account-disabled = Dieses Konto ist deaktiviert. Wende dich an deinen Administrator.
+login-oauth-account-conflict = Diese Anbieter-Identität ist bereits mit einem anderen Konto verknüpft.
+login-oauth-invalid-state = Deine Anmeldesitzung ist abgelaufen oder konnte nicht bestätigt werden. Beginne erneut.
+login-oauth-provider-unavailable = Dieser Anmeldeanbieter ist nicht verfügbar.
+login-oauth-tenant-not-allowed = Diese Organisation darf diesen Anmeldeanbieter nicht verwenden.
+login-oauth-invalid-token = Die Antwort des Anbieters konnte nicht bestätigt werden. Versuche es erneut.
+login-oauth-error = Die Anmeldung konnte nicht abgeschlossen werden. Versuche es erneut.

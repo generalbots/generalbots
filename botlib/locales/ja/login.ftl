@@ -175,3 +175,19 @@ login-pair-error-invalid = このペアリングコードは無効か、すで�
 login-pair-error-expired = このペアリングコードは期限切れです。サインイン済みのデバイスで新しいコードを生成してください。
 login-pair-error-unavailable = 現在ペアリングを利用できません。
 login-pair-error-failed = このデバイスをペアリングできませんでした。もう一度お試しください。
+
+# #4593 — Google/Microsoft OIDC sign-in and account-linking states
+login-oauth-google = Google で続行
+login-oauth-microsoft = Microsoft で続行
+login-oauth-loading = リダイレクト中…
+login-oauth-cancelled = サインインがキャンセルされました。
+login-oauth-denied = プロバイダーがサインイン要求を拒否しました。
+login-oauth-email-unverified = プロバイダーのメールアドレスが確認されていません。プロバイダーで確認してから、もう一度お試しください。
+login-oauth-account-not-linked = この確認済みメールアドレスに一致する有効な General Bots アカウントはありません。アカウントを作成するか、パスワードでサインインしてください。
+login-oauth-account-disabled = このアカウントは無効になっています。管理者に連絡してください。
+login-oauth-account-conflict = このプロバイダーの ID はすでに別のアカウントにリンクされています。
+login-oauth-invalid-state = サインイン セッションの有効期限が切れたか、確認できませんでした。最初からやり直してください。
+login-oauth-provider-unavailable = このサインイン プロバイダーは利用できません。
+login-oauth-tenant-not-allowed = この組織はこのサインイン プロバイダーを使用できません。
+login-oauth-invalid-token = プロバイダーの応答を確認できませんでした。もう一度お試しください。
+login-oauth-error = サインインを完了できませんでした。もう一度お試しください。

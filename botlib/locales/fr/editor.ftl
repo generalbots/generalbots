@@ -56,3 +56,4 @@ editor-save-as-path-placeholder = src/script.bas
 editor-save-as-content-placeholder = Collez le contenu du fichier ici...
 editor-save-status-saved = Enregistré
 editor-save-status-failed = Échec de l’enregistrement
+editor-cursor-position = Ligne { $line }, Col. { $col }

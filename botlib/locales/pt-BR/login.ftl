@@ -175,3 +175,19 @@ login-pair-error-invalid = Este código de pareamento é inválido ou já foi us
 login-pair-error-expired = Este código de pareamento expirou. Gere um novo no dispositivo conectado.
 login-pair-error-unavailable = O pareamento não está disponível agora.
 login-pair-error-failed = Não foi possível parear este dispositivo. Tente novamente.
+
+# #4593 — Google/Microsoft OIDC sign-in and account-linking states
+login-oauth-google = Continuar com Google
+login-oauth-microsoft = Continuar com Microsoft
+login-oauth-loading = Redirecionando…
+login-oauth-cancelled = O login foi cancelado.
+login-oauth-denied = O provedor recusou a solicitação de login.
+login-oauth-email-unverified = O e-mail do provedor não está verificado. Verifique-o no provedor e tente novamente.
+login-oauth-account-not-linked = Nenhuma conta ativa do General Bots corresponde a este e-mail verificado. Crie uma conta ou entre com sua senha.
+login-oauth-account-disabled = Esta conta está desativada. Fale com o administrador.
+login-oauth-account-conflict = Esta identidade do provedor já está vinculada a outra conta.
+login-oauth-invalid-state = Sua sessão de login expirou ou não pôde ser verificada. Comece novamente.
+login-oauth-provider-unavailable = Este provedor de login não está disponível.
+login-oauth-tenant-not-allowed = Esta organização não tem permissão para usar este provedor de login.
+login-oauth-invalid-token = Não foi possível verificar a resposta do provedor. Tente novamente.
+login-oauth-error = Não foi possível concluir o login. Tente novamente.

@@ -63,10 +63,12 @@
         if (!form || !event || !event.detail || !event.detail.parameters) return;
         var params = event.detail.parameters;
         params.name = String(params.name === null || params.name === undefined ? "" : params.name).trim();
+        var isEdit = !!form.getAttribute("hx-put");
         if (params.description !== undefined) {
             var description = String(params.description || "").trim();
             if (description === "") delete params.description;
             else params.description = description;
+            if (isEdit && description === "") params.description = null;
         }
         if (params.currency !== undefined) {
             params.currency = String(params.currency || "USD").trim().toUpperCase();
@@ -76,6 +78,7 @@
             var value = String(params[field] || "").trim();
             if (value === "") delete params[field];
             else params[field] = value;
+            if (isEdit && value === "") params[field] = null;
         });
         if (params.discount_percent !== undefined) {
             var raw = String(params.discount_percent || "").trim();
@@ -86,6 +89,14 @@
                 params.discount_percent = Number.isFinite(number) ? number : raw;
             }
         }
+        if (params.customer_group !== undefined) {
+            var group = String(params.customer_group || "").trim();
+            params.customer_group = group === "" ? null : group;
+        }
+        ["is_default", "is_active"].forEach(function (name) {
+            var box = form.querySelector('input[type="checkbox"][name="' + name + '"]');
+            if (box) params[name] = !!box.checked;
+        });
         delete params.price_list_type;
         delete params.default_markup;
     }
@@ -187,6 +198,70 @@
     listen(root, "htmx:afterRequest", function (event) {
         if (!isLive() || !findForm(event)) return;
         handleResponse(event);
+    });
+
+    function csrfToken() {
+        try {
+            var match = String(document.cookie || "").match(/(?:^|;\s*)csrf_token=([^;]+)/);
+            return match ? decodeURIComponent(match[1]) : "";
+        } catch (error) {
+            return "";
+        }
+    }
+
+    function deleteError(xhr) {
+        if (xhr) {
+            try {
+                var data = JSON.parse(xhr.responseText || "{}");
+                if (data && (data.message || data.error || data.detail)) {
+                    return String(data.message || data.error || data.detail);
+                }
+            } catch (error) {}
+        }
+        return t("products-pricelist-delete-failed", "Could not delete price list");
+    }
+
+    function deletePriceList(id, trigger) {
+        if (!isLive() || !id) return;
+        if (!window.confirm(t("products-pricelist-delete-confirm", "Delete this price list?"))) return;
+        if (trigger) trigger.disabled = true;
+        var headers = {};
+        var csrf = csrfToken();
+        if (csrf) headers["X-CSRF-Token"] = csrf;
+        fetch("/api/products/price-lists/" + encodeURIComponent(id), {
+            method: "DELETE",
+            credentials: "same-origin",
+            headers: headers
+        }).then(function (response) {
+            if (!isLive()) return;
+            if (!response.ok) {
+                return response.text().then(function (text) {
+                    throw { responseText: text };
+                });
+            }
+            if (typeof window.showProductsToast === "function") {
+                window.showProductsToast(t("products-pricelist-deleted", "Price list deleted"), "success", trigger);
+            }
+            refreshTable();
+            if (typeof window.productsPriceListsChanged === "function") {
+                window.productsPriceListsChanged();
+            }
+        }).catch(function (error) {
+            if (!isLive()) return;
+            if (trigger) trigger.disabled = false;
+            var message = deleteError(error && error.responseText ? error : null);
+            if (typeof window.showProductsToast === "function") {
+                window.showProductsToast(message, "error", trigger);
+            }
+        });
+    }
+
+    listen(root, "click", function (event) {
+        if (!isLive()) return;
+        var trigger = event.target && event.target.closest ? event.target.closest("[data-delete-pricelist]") : null;
+        if (!trigger) return;
+        event.preventDefault();
+        deletePriceList(trigger.getAttribute("data-delete-pricelist"), trigger);
     });
 
     function dispose() {

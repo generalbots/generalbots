@@ -175,3 +175,19 @@ login-pair-error-invalid = Этот код сопряжения недейств
 login-pair-error-expired = Срок действия кода сопряжения истёк. Создайте новый на устройстве, где вы вошли.
 login-pair-error-unavailable = Сопряжение сейчас недоступно.
 login-pair-error-failed = Не удалось сопрячь это устройство. Попробуйте снова.
+
+# #4593 — Google/Microsoft OIDC sign-in and account-linking states
+login-oauth-google = Продолжить через Google
+login-oauth-microsoft = Продолжить через Microsoft
+login-oauth-loading = Перенаправление…
+login-oauth-cancelled = Вход отменён.
+login-oauth-denied = Провайдер отклонил запрос на вход.
+login-oauth-email-unverified = Адрес электронной почты у провайдера не подтверждён. Подтвердите его у провайдера и попробуйте снова.
+login-oauth-account-not-linked = Нет активной учётной записи General Bots с этим подтверждённым адресом. Создайте учётную запись или войдите с паролем.
+login-oauth-account-disabled = Эта учётная запись отключена. Обратитесь к администратору.
+login-oauth-account-conflict = Эта учётная запись провайдера уже привязана к другой учётной записи.
+login-oauth-invalid-state = Сеанс входа истёк или не может быть подтверждён. Начните заново.
+login-oauth-provider-unavailable = Этот способ входа недоступен.
+login-oauth-tenant-not-allowed = Этой организации запрещено использовать этот способ входа.
+login-oauth-invalid-token = Ответ провайдера не удалось проверить. Попробуйте снова.
+login-oauth-error = Не удалось завершить вход. Попробуйте снова.
