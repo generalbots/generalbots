@@ -248,6 +248,13 @@
         });
     }
 
+    function setWorkspaceHomeVisible(visible) {
+        var home = document.getElementById("empty-state");
+        var pageContent = document.getElementById("page-content");
+        if (home) home.classList.toggle("hidden", !visible);
+        if (pageContent) pageContent.classList.toggle("hidden", visible);
+    }
+
     function setEditorBusy(busy) {
         var content = document.getElementById("page-content");
         var title = document.getElementById("page-title");
@@ -292,6 +299,7 @@
             if (ticket !== pageRequestSeq) return;
             currentPageId = pageId;
             setActivePage(pageId);
+            setWorkspaceHomeVisible(false);
             var title = document.getElementById("page-title");
             if (title) {
                 title.value = page.title || wsT("workspace-untitled", "Untitled");
@@ -306,6 +314,7 @@
             if (ticket !== pageRequestSeq) return;
             currentPageId = previousPageId;
             setActivePage(previousPageId);
+            setWorkspaceHomeVisible(!previousPageId);
             setEditorBusy(false);
             status(error && error.code === "save-failed"
                 ? wsT("workspace-save-failed", "Save failed")
@@ -402,6 +411,7 @@
 
     function initWorkspace() {
         renderWorkspacePinnedApps();
+        setWorkspaceHomeVisible(!currentPageId);
         var title = document.getElementById("page-title");
         if (title) {
             title.addEventListener("blur", function () {
@@ -479,6 +489,7 @@
             if (e.target && e.target.id === "page-tree" && !currentPageId) {
                 var first = e.target.querySelector(".page-title[data-page-id]");
                 if (first) openWorkspacePage(first.dataset.pageId);
+                else setWorkspaceHomeVisible(true);
             }
         });
     }

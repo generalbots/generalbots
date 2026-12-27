@@ -380,6 +380,10 @@
         display: none;
     }
 
+    .workspace-app .page-content.hidden {
+        display: none;
+    }
+
     .workspace-app .empty-state-icon {
         font-size: 4rem;
         margin-bottom: var(--id-space-4);
