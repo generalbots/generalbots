@@ -25,7 +25,7 @@ Desktop provides remote desktop access to virtual machines and servers directly 
 
 Manage your saved VNC connections:
 
-- **Quick Connect** — Enter a host and port for a one-time connection
+- **Quick Connect** — Enter a host, optionally with a port; port 3389 selects RDP and ports 5900–5999 select VNC. Invalid ports are rejected before connecting.
 - **Saved Connections** — Store frequently used hosts with credentials
 - **Connection Groups** — Organize connections by environment (dev, staging, prod)
 - **Auto-Reconnect** — Automatically reconnect on network interruption

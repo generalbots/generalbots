@@ -155,6 +155,7 @@ erp-procurement = Procurement
 
 # semantic i18n key (#2542)
 vdi-placeholder-quick-connect = 호스트:포트 (예: 10.0.0.1:5900)
+vdi-quick-connect-target-invalid = RDP에는 포트 3389를, VNC에는 5900–5999를 사용하세요.
 vdi-placeholder-host = 10.0.0.1
 # semantic i18n key (#2542)
 billing-quote-name-placeholder = 예: 1분기 소프트웨어 라이선스 제안

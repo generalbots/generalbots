@@ -155,6 +155,7 @@ erp-procurement = Procurement
 
 # semantic i18n key (#2542)
 vdi-placeholder-quick-connect = Host:Port (z. B. 10.0.0.1:5900)
+vdi-quick-connect-target-invalid = Verwenden Sie Port 3389 für RDP oder 5900–5999 für VNC.
 vdi-placeholder-host = 10.0.0.1
 # semantic i18n key (#2542)
 billing-quote-name-placeholder = z. B. Softwarelizenz-Angebot Q1

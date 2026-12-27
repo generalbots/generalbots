@@ -141,6 +141,7 @@ player-toggle-playlist = Alternar painel de playlist
 
 # semantic i18n key (#2542)
 vdi-placeholder-quick-connect = host:porta (ex.: 10.0.0.1:5900)
+vdi-quick-connect-target-invalid = Use a porta 3389 para RDP ou 5900–5999 para VNC.
 vdi-placeholder-host = 10.0.0.1
 # semantic i18n key (#2542)
 billing-quote-name-placeholder = ex.: Proposta de licença de software do 1º trimestre

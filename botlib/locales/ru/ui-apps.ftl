@@ -159,6 +159,7 @@ player-toggle-playlist = Панель списка воспроизведени�
 
 # semantic i18n key (#2542)
 vdi-placeholder-quick-connect = : порт (например, 10.0,0.1:5900)
+vdi-quick-connect-target-invalid = Для RDP используйте порт 3389, для VNC — 5900–5999.
 vdi-placeholder-host = 10.0.01
 # semantic i18n key (#2542)
 billing-quote-name-placeholder = Например, предложение по лицензированию программного обеспечения Q1
