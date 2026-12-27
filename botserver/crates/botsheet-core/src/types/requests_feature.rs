@@ -233,6 +233,9 @@ pub struct WorksheetMetaResponse {
 pub struct ResizeRequest {
     pub sheet_id: String,
     pub worksheet_index: usize,
+    /// Reveal one hidden axis without resetting its stored size.
+    #[serde(default)]
+    pub unhide: bool,
     #[serde(default)]
     pub row: Option<u32>,
     #[serde(default)]

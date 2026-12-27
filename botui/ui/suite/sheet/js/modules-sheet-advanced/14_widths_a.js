@@ -80,15 +80,23 @@
           if (!isNaN(idx) && isFinite(points)) rowHeights[idx] = pointsToPx(points);
         }
       }
+      // Hidden axes take no viewport space. Their user sizes remain in the
+      // worksheet so revealing an axis restores its original geometry.
+      (ws.hidden_columns || []).forEach(function (index) { colWidths[index] = 0; });
+      (ws.hidden_rows || []).forEach(function (index) { rowHeights[index] = 0; });
+    }
+    if (g && g.bodyInner) {
+      g.bodyInner.style.width = totalColWidth() + "px";
+      g.bodyInner.style.height = totalBodyHeight(g) + "px";
     }
   }
 
   function colWidth(idx) {
-    return colWidths && colWidths[idx] ? colWidths[idx] : DEFAULT_COL;
+    return colWidths && colWidths[idx] != null ? colWidths[idx] : DEFAULT_COL;
   }
 
   function rowHeight(idx) {
-    return rowHeights && rowHeights[idx] ? rowHeights[idx] : defaultRow();
+    return rowHeights && rowHeights[idx] != null ? rowHeights[idx] : defaultRow();
   }
 
   function totalBodyHeight(g) {
@@ -181,6 +189,7 @@
       h.appendChild(corner);
       const cols = g.visibleColRange ? g.visibleColRange() : { start: 0, end: g.totalCols };
       for (let c = cols.start; c < cols.end; c++) {
+        if (colWidth(c) === 0) continue;
         const hd = document.createElement("div");
         hd.className = "ss-col-head";
         hd.dataset.col = c;
@@ -205,8 +214,10 @@
     };
 
     g.renderRow = function (row) {
+      if (rowHeight(row) === 0) return;
       const cols = g.visibleColRange ? g.visibleColRange() : { start: 0, end: g.totalCols };
       for (let c = cols.start; c < cols.end; c++) {
+        if (colWidth(c) === 0) continue;
         const ref = (g.colName ? g.colName(c) : String.fromCharCode(65 + c)) + (row + 1);
         const key = row + "," + c;
         const cellData = g.cells.get(key);
@@ -246,13 +257,59 @@
       }
     };
 
-    if (g.bodyInner) {
-      g.bodyInner.style.width = totalColWidth() + "px";
-      g.bodyInner.style.height = totalBodyHeight(g) + "px";
-    }
+  }
+
+  // Require the server to acknowledge the edit before changing the grid.
+  function unhideOptions(menu, makeButton, isColumn, index) {
+    const sheet = window.__LOADED_SHEET;
+    const tab = wsIndex();
+    const ws = sheet && sheet.worksheets && sheet.worksheets[tab];
+    if (!ws || !sheet.id) return;
+    const field = isColumn ? "hidden_columns" : "hidden_rows";
+    const hidden = ws[field];
+    const protection = ws.protection;
+    if (!Array.isArray(hidden) || !hidden.length) return;
+    if (protection && protection.protected &&
+        !(isColumn ? protection.allow_format_columns : protection.allow_format_rows)) return;
+    const g = grid();
+    [index - 1, index + 1].forEach(function (target) {
+      if (target < 0 || !hidden.includes(target)) return;
+      const label = isColumn ? i18nText("sheet-unhide-column", "Unhide column")
+        : i18nText("sheet-unhide-row", "Unhide row");
+      const name = isColumn && g && g.colName ? g.colName(target) : String(target + 1);
+      menu.appendChild(makeButton(label + " " + name, async function () {
+        if (window.__LOADED_SHEET !== sheet || wsIndex() !== tab || sheet.worksheets[tab] !== ws) return;
+        const body = { sheet_id: sheet.id, worksheet_index: tab, unhide: true };
+        body[isColumn ? "col" : "row"] = target;
+        try {
+          const send = window.GBSession && window.GBSession.fetch
+            ? window.GBSession.fetch.bind(window.GBSession) : window.fetch.bind(window);
+          const response = await send("/api/sheet/resize", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify(body)
+          });
+          if (!response.ok) throw new Error();
+          const result = await response.json();
+          if (result.success !== true || result.id !== sheet.id) throw new Error();
+          if (window.__LOADED_SHEET !== sheet || sheet.worksheets[tab] !== ws) return;
+          ws[field] = (ws[field] || []).filter(function (value) { return value !== target; });
+          if (wsIndex() !== tab || grid() !== g) return;
+          g.lastRenderedRange = null;
+          g.lastSuccessRange = null;
+          window.SheetWidths.apply();
+          g.requestRange();
+        } catch (_) {
+          if (window.__LOADED_SHEET === sheet && window.sheetNotify) {
+            window.sheetNotify(i18nText("sheet-unhide-failed", "Could not unhide this row or column."), true);
+          }
+        }
+      }));
+    });
   }
 
   var _I = window.__SheetWidths = window.__SheetWidths || {};
+  _I.unhideOptions = unhideOptions;
   _I.grid = grid; _I.wsIndex = wsIndex; _I.apply = apply; _I.patchRender = patchRender;
   _I.colWidth = colWidth; _I.rowHeight = rowHeight; _I.colX = colX; _I.rowTop = rowTop; _I.rowAt = rowAt;
   _I.computeVisibleColRange = computeVisibleColRange;

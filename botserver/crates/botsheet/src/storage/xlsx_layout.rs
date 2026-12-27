@@ -5,6 +5,7 @@
 //! worksheet into the `Worksheet` model. Write-back lives in `xlsx_layout_patch`.
 
 use crate::types::{Hyperlink, MergedCell, PrintSetup, PrintTitles, SheetImage, TableConfig};
+use super::xlsx_xml::{is_spreadsheet_tag, plain_attr, XmlScanner};
 use std::collections::HashMap;
 use uuid::Uuid;
 
@@ -429,6 +430,55 @@ fn parse_merge_range(range: &str) -> Option<MergedCell> {
         end_row: end.0,
         end_col: end.1,
     })
+}
+
+/// Some XLSX readers omit valid empty merged ranges. Recover those ranges
+/// from the bounded worksheet parts, resolved through workbook relationships.
+pub(crate) fn import_merge_ranges(bytes: &[u8]) -> HashMap<String, Vec<MergedCell>> {
+    let mut result = HashMap::new();
+    let Ok(Some(workbook)) = botcore::office_zip::read_part_text(bytes, "xl/workbook.xml") else {
+        return result;
+    };
+    let Ok(Some(rels)) = botcore::office_zip::read_part_text(bytes, "xl/_rels/workbook.xml.rels") else {
+        return result;
+    };
+    let Ok(meta) = super::xlsx_workbook_meta::WorkbookMeta::parse(&workbook, Some(&rels)) else {
+        return result;
+    };
+    for sheet in meta.sheets {
+        if sheet.ambiguous {
+            continue;
+        }
+        let Some(target) = sheet.target else {
+            continue;
+        };
+        let Ok(Some(xml)) = botcore::office_zip::read_part_text(bytes, &target) else {
+            continue;
+        };
+        let mut ranges = Vec::new();
+        let mut scanner = XmlScanner::new(&xml);
+        while let Ok(Some(tag)) = scanner.next_tag() {
+            if tag.closing || !is_spreadsheet_tag(&tag, "mergeCell") {
+                continue;
+            }
+            if let Some(range) = plain_attr(&tag, "ref").and_then(parse_merge_range) {
+                if range.start_row <= range.end_row
+                    && range.start_col <= range.end_col
+                    && range.end_row < 1_048_576
+                    && range.end_col < 16_384
+                {
+                    ranges.push(range);
+                }
+            }
+            if ranges.len() >= 20_000 {
+                break;
+            }
+        }
+        if !ranges.is_empty() {
+            result.insert(sheet.name, ranges);
+        }
+    }
+    result
 }
 
 /// Parses a single A1 reference (`B2`) into zero-based (row, col).

@@ -136,7 +136,7 @@
     { ext: "ods", mime: "application/vnd.oasis.opendocument.spreadsheet", uti: "org.oasis-open.opendocument.spreadsheet", family: "spreadsheets", target: "sheet", capability: "imported", available: true },
     { ext: "csv", mime: "text/csv", uti: "public.comma-separated-values-text", family: "spreadsheets", target: "sheet", capability: "editable", available: true },
     { ext: "tsv", mime: "text/tab-separated-values", uti: "public.tab-separated-values-text", family: "spreadsheets", target: "sheet", capability: "editable", available: true },
-    { ext: "xlsb", mime: "application/vnd.ms-excel.sheet.binary.macroEnabled.12", uti: "com.microsoft.excel.sheet.binary.macroenabled.12", family: "spreadsheets", target: "sheet", capability: "imported", available: false, reason: "Binary Excel workbooks (.xlsb) are not supported yet." },
+    { ext: "xlsb", mime: "application/vnd.ms-excel.sheet.binary.macroEnabled.12", uti: "com.microsoft.excel.sheet.binary.macroenabled.12", family: "spreadsheets", target: "sheet", capability: "imported", available: true },
     // Presentations — Slides
     { ext: "pptx", mime: "application/vnd.openxmlformats-officedocument.presentationml.presentation", uti: "org.openxmlformats.presentationml.presentation", family: "presentations", target: "slides", capability: "editable", available: true },
     { ext: "ppt", mime: "application/vnd.ms-powerpoint", uti: "com.microsoft.powerpoint.ppt", family: "presentations", target: "slides", capability: "imported", available: true },

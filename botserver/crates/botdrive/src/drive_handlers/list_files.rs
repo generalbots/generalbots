@@ -148,6 +148,7 @@ pub(super) fn guess_mime(file_name: &str) -> &'static str {
         "docx" => "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
         "doc" => "application/msword",
         "xlsx" => "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+        "xlsb" => "application/vnd.ms-excel.sheet.binary.macroenabled.12",
         "xls" => "application/vnd.ms-excel",
         "pptx" => "application/vnd.openxmlformats-officedocument.presentationml.presentation",
         "ppt" => "application/vnd.ms-powerpoint",

@@ -27,6 +27,8 @@ use std::collections::HashMap;
 use std::sync::Arc;
 use uuid::Uuid;
 
+mod drive_xlsb;
+
 /// #2530 — cheap estimate of a full-snapshot JSON save: each cell counts as
 /// 128 bytes (the same convention as `sheet_payload_bytes` in the admission
 /// bridge) plus the literal name. Measuring the request by re-serializing it
@@ -232,16 +234,7 @@ pub async fn handle_load_from_drive(
         )
     })?;
 
-    let mut ext = req.path.rsplit('.').next().unwrap_or("").to_lowercase();
-    // Detect actual format from magic bytes for misnamed files
-    if bytes.len() >= 4
-        && &bytes[..4] == b"PK\x03\x04"
-        && ext != "ods"
-        && ext != "xlsx"
-        && ext != "xls"
-    {
-        ext = "xlsx".to_string();
-    }
+    let ext = drive_xlsb::drive_format(file_name, &bytes);
 
     // #3701 — a workbook above the import budget is answered as a bounded first
     // viewport instead of failing the open or materialising every cell. The
@@ -344,6 +337,7 @@ pub async fn handle_load_from_drive(
         preflight_passed = true;
     }
 
+    let mut import_report = None;
     let mut worksheets = match ext.as_str() {
         "csv" | "tsv" => {
             let delimiter = if ext == "tsv" { b'\t' } else { b',' };
@@ -363,7 +357,12 @@ pub async fn handle_load_from_drive(
                     )
                 })?
         }
-        "xlsx" | "xls" | "ods" | "xlsb" | "xlsm" => parse_xlsx_to_worksheets(&bytes, &ext)
+        "xlsb" => {
+            let import = drive_xlsb::read(&bytes, file_name, &headers)?;
+            import_report = Some(import.report);
+            import.worksheets
+        }
+        "xlsx" | "xls" | "ods" | "xlsm" => parse_xlsx_to_worksheets(&bytes, &ext)
             .map_err(|e| {
                 (
                     StatusCode::BAD_REQUEST,
@@ -417,6 +416,11 @@ pub async fn handle_load_from_drive(
     #[cfg(feature = "xlsx")]
     crate::storage::xlsx_first_window::strip_preview_details(&mut response);
     botsheet_core::engine::formats::apply_formats_to_sheet_locale(&mut response, locale);
+    if let Some(report) = import_report {
+        response.source_bytes = None;
+        return crate::import_notice::with_notices_and_report(response, Vec::new(), Some(report))
+            .map(IntoResponse::into_response);
+    }
     Ok(Json(response).into_response())
 }
 

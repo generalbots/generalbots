@@ -220,6 +220,14 @@ fn parse_xlsx_to_worksheets_inner(
             }
 
             if !worksheets.is_empty() {
+                // The reader can silently drop an otherwise valid empty merge.
+                // The package relationship identifies the owning worksheet.
+                let raw_merges = super::super::xlsx_layout::import_merge_ranges(bytes);
+                for worksheet in &mut worksheets {
+                    if let Some(ranges) = raw_merges.get(&worksheet.name) {
+                        worksheet.merged_cells = Some(ranges.clone());
+                    }
+                }
                 // Generated packages store formulas without cached results, so
                 // the workbook must be calculated before charts resolve their
                 // ranges — otherwise every series comes back empty and the

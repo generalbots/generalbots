@@ -66,6 +66,7 @@ fn sheet(custom: bool) -> Vec<u8> {
 #[test]
 fn two_sheets_follow_relationships_instead_of_file_order() -> Result<(), Box<dyn std::error::Error>>
 {
+    assert_eq!(scan_sheet_body(&sheet(true), "Custom", &BinaryLimits::for_tests())?.merges.len(), 1);
     let mut book = record(0x83, &[]);
     book.extend(record(0x8f, &[]));
     book.extend(bundle(1, "rId2", "Default"));
@@ -133,6 +134,57 @@ fn two_sheets_follow_relationships_instead_of_file_order() -> Result<(), Box<dyn
     assert!(
         preview.as_ref().is_ok_and(|json| json.contains("[2, 40]")),
         "{preview:?}"
+    );
+    assert_sibling_round_trip(bytes, import.worksheets)?;
+    Ok(())
+}
+
+fn assert_sibling_round_trip(
+    bytes: Vec<u8>,
+    worksheets: Vec<crate::types::Worksheet>,
+) -> Result<(), Box<dyn std::error::Error>> {
+    let mut sheet = crate::storage::create_new_spreadsheet("owner");
+    sheet.source_path = Some("drive/layout.xlsb".to_owned());
+    sheet.source_bucket = Some("drive".to_owned());
+    sheet.source_bytes = Some(bytes.clone());
+    sheet.worksheets = worksheets;
+    let target = crate::storage::save_back_target(&sheet).ok_or("missing save target")?;
+    assert!(!target.in_place);
+    assert_eq!(target.path, "drive/layout.gbsheet.xlsx");
+    let sibling = crate::storage::produce_xlsx(&sheet)?;
+    assert_eq!(sheet.source_bytes.as_deref(), Some(bytes.as_slice()));
+    let mut reopened = crate::storage::parse_xlsx_to_worksheets(&sibling.bytes, "xlsx")?;
+    assert_eq!(reopened.len(), 2);
+    assert!(reopened[0].hidden_rows.is_none());
+    assert!(reopened[0].hidden_columns.is_none());
+    let custom = &mut reopened[1];
+    assert_eq!(custom.name, "Custom");
+    assert_eq!(
+        custom.row_heights.as_ref().and_then(|h| h.get(&2)),
+        Some(&30)
+    );
+    for index in [1, 2] {
+        assert_eq!(
+            custom.column_widths.as_ref().and_then(|w| w.get(&index)),
+            Some(&20)
+        );
+    }
+    let merged = custom
+        .merged_cells
+        .as_ref()
+        .and_then(|ranges| ranges.first());
+    assert_eq!(
+        merged.map(|m| (m.start_row, m.end_row, m.start_col, m.end_col)),
+        Some((1, 1, 4, 5))
+    );
+    assert_eq!(custom.hidden_columns.take(), Some(vec![3]));
+    assert_eq!(custom.hidden_rows.take(), Some(vec![3]));
+    assert_eq!(
+        custom
+            .data
+            .get("3,3")
+            .and_then(|cell| cell.value.as_deref()),
+        Some("42")
     );
     Ok(())
 }
