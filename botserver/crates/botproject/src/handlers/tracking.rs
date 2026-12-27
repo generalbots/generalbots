@@ -72,7 +72,7 @@ impl HandoverQuery {
     }
 }
 
-fn can_write_project(user: &AuthenticatedUser, project: &Project) -> bool {
+pub(super) fn can_write_project(user: &AuthenticatedUser, project: &Project) -> bool {
     user.is_admin()
         || project.owner_id == user.user_id
         || user.has_any_role(&[

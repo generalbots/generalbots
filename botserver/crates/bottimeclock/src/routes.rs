@@ -1,6 +1,7 @@
 use axum::routing::{get, post};
 use axum::Router;
 
+use crate::allocation_handlers;
 use crate::handlers;
 
 pub fn configure<S: Clone + Send + Sync + 'static>() -> Router<S> {
@@ -8,6 +9,11 @@ pub fn configure<S: Clone + Send + Sync + 'static>() -> Router<S> {
         .route("/api/timeclock/clock", post(handlers::clock_in_out))
         .route("/api/timeclock/events", get(handlers::list_events))
         .route("/api/timeclock/records", get(handlers::list_records))
+        .route(
+            "/api/timeclock/allocations",
+            get(allocation_handlers::list_allocations)
+                .post(allocation_handlers::upsert_allocation),
+        )
         .route("/api/timeclock/overtime", get(handlers::list_overtime))
         .route("/api/timeclock/overtime/:id/approve", post(handlers::approve_overtime))
         .route("/api/timeclock/forms/overtime", post(handlers::create_overtime))

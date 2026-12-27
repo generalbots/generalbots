@@ -167,6 +167,13 @@ mod durability_task_xml_rename_tests;
 mod add_dependency;
 mod durable;
 mod project_service;
+mod timeclock;
+#[cfg(test)]
+mod timeclock_tests;
+#[cfg(test)]
+mod timeclock_validation_tests;
 mod tracking;
+
+pub use timeclock::TimeclockApplyOutcome;
 mod acceleration;
 pub use tracking::TrackingServiceError;

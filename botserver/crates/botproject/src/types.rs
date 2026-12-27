@@ -372,6 +372,12 @@ pub struct TaskMeta {
     /// P04 — raw Duration text when the importer could not convert it, kept so
     /// export preserves the unsupported source value instead of discarding it.
     pub raw_source_duration: Option<String>,
+    /// #4533 — explicit Tasks → Project activity links (history is appended).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub timeclock_links: Vec<crate::timeclock_types::TimeclockSourceLink>,
+    /// #4533 — durable per-allocation applied revisions for this activity.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub timeclock_applied: Vec<crate::timeclock_types::TimeclockAppliedRecord>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, Default)]
@@ -469,6 +475,47 @@ pub struct ProjectTask {
 pub struct DailyActualWork {
     pub date: NaiveDate,
     pub hours: f32,
+    /// #4533 — when present this entry belongs to a Timeclock source
+    /// allocation and is replaced by a newer revision instead of being counted
+    /// again. Manual/imported entries leave these fields absent.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub source_allocation_id: Option<Uuid>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub source_task_id: Option<Uuid>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub source_revision: Option<u64>,
+}
+
+impl DailyActualWork {
+    pub fn manual(date: NaiveDate, hours: f32) -> Self {
+        Self {
+            date,
+            hours,
+            source_allocation_id: None,
+            source_task_id: None,
+            source_revision: None,
+        }
+    }
+
+    pub fn from_timeclock(
+        date: NaiveDate,
+        hours: f32,
+        allocation_id: Uuid,
+        source_task_id: Uuid,
+        source_revision: u64,
+    ) -> Self {
+        Self {
+            date,
+            hours,
+            source_allocation_id: Some(allocation_id),
+            source_task_id: Some(source_task_id),
+            source_revision: Some(source_revision),
+        }
+    }
+
+    pub fn is_timeclock_source(&self) -> bool {
+        self.source_allocation_id.is_some()
+    }
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]

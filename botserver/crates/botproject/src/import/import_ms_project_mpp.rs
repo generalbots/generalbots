@@ -365,6 +365,7 @@ impl ProjectImportService {
                         constraint_type: Some(constraint_type),
                         constraint_date,
                         deadline,
+                        ..TaskMeta::default()
                     },
                 };
 

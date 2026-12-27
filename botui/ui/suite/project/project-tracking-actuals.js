@@ -101,8 +101,25 @@
     return entries;
   }
 
+  function sourceEntries(taskId) {
+    var task = tasks().find(function (item) { return String(item.id) === String(taskId); });
+    return ((task && task.actual_work) || []).filter(function (entry) {
+      return !!(entry && entry.source_allocation_id);
+    }).map(function (entry) {
+      return {
+        date: entry.date,
+        hours: Number(entry.hours),
+        source_allocation_id: entry.source_allocation_id,
+        source_task_id: entry.source_task_id,
+        source_revision: entry.source_revision
+      };
+    });
+  }
+
   function actualWorkText(entries) {
-    return (entries || []).map(function (entry) {
+    return (entries || []).filter(function (entry) {
+      return !(entry && entry.source_allocation_id);
+    }).map(function (entry) {
       return valueOrEmpty(entry.date) + "=" + valueOrEmpty(entry.hours);
     }).join("\n");
   }
@@ -142,6 +159,7 @@
       '<label>' + esc(t("project-actuals-percent-complete", "Percent complete")) + '<input class="form-input" id="project-actuals-percent-complete" type="number" min="0" max="100" step="1" value="' + esc(valueOrEmpty(selected.percent_complete)) + '" /></label>' +
       '<label>' + esc(t("project-actuals-work", "Time-phased actual work (one per line: YYYY-MM-DD=hours)")) +
       '<textarea class="form-input" id="project-actuals-work" rows="3" placeholder="' + esc(t("project-actuals-work-placeholder", "2026-03-02=8")) + '">' + esc(actualWorkText(selected.actual_work)) + "</textarea></label>" +
+      '<div id="project-timeclock-review" class="project-timeclock-review"></div>' +
       '<p id="project-actuals-feedback" class="project-tracking-status" role="status" aria-live="polite" aria-atomic="true"></p>' +
       '<div class="form-actions"><button type="button" class="btn-secondary" data-close-modal>' + esc(t("action-cancel", "Cancel")) + "</button>" +
       '<button type="button" class="btn-primary" id="project-actuals-confirm">' + esc(t("project-actuals-confirm", "Save actuals")) + "</button></div></div></div>";
@@ -154,6 +172,9 @@
     }
     var confirm = document.getElementById("project-actuals-confirm");
     if (confirm) confirm.addEventListener("click", submit);
+    if (window.ProjectTrackingTimeclock && typeof window.ProjectTrackingTimeclock.mount === "function") {
+      window.ProjectTrackingTimeclock.mount(selected.id);
+    }
   }
 
   function feedback(message, tone) {
@@ -190,7 +211,7 @@
       remaining_work_hours: remainingWork,
       physical_percent_complete: physical == null ? null : Math.max(0, Math.round(physical)),
       percent_work_complete: percentWork == null ? null : Math.max(0, Math.round(percentWork)),
-      actual_work: actualWork
+      actual_work: actualWork.concat(sourceEntries(taskId))
     };
     if (statusDate) body.status_date = statusDate;
     if (percentComplete != null) body.percent_complete = Math.max(0, Math.round(percentComplete));
@@ -291,6 +312,20 @@
     open: open,
     revisionComparison: revisionComparison
   };
-  document.addEventListener("DOMContentLoaded", init);
-  if (document.readyState !== "loading") init();
+  document.addEventListener("DOMContentLoaded", function () {
+    init();
+    var timeclockButton = document.getElementById("project-timeclock-btn");
+    if (timeclockButton && !timeclockButton.getAttribute("data-bound")) {
+      timeclockButton.setAttribute("data-bound", "1");
+      timeclockButton.addEventListener("click", function () { open(null); });
+    }
+  });
+  if (document.readyState !== "loading") {
+    init();
+    var existingTimeclockButton = document.getElementById("project-timeclock-btn");
+    if (existingTimeclockButton && !existingTimeclockButton.getAttribute("data-bound")) {
+      existingTimeclockButton.setAttribute("data-bound", "1");
+      existingTimeclockButton.addEventListener("click", function () { open(null); });
+    }
+  }
 })(window, document);

@@ -95,8 +95,8 @@ fn actuals_capture_and_reschedule_preserve_history() {
             percent_work_complete: Some(Some(40)),
             percent_complete: Some(40),
             actual_work: Some(vec![
-                DailyActualWork { date: date(2026, 3, 2), hours: 8.0 },
-                DailyActualWork { date: date(2026, 3, 3), hours: 8.0 },
+                DailyActualWork::manual(date(2026, 3, 2), 8.0),
+                DailyActualWork::manual(date(2026, 3, 3), 8.0),
             ]),
             fixed_cost: None,
             base_revision: None,
@@ -264,10 +264,7 @@ fn reference_earned_value_case_matches_the_review_numbers() {
     current.physical_percent_complete = Some(40);
     current.actual_start = Some(date(2026, 1, 5));
     current.actual_work = (5..=9)
-        .map(|day| DailyActualWork {
-            date: date(2026, 1, day),
-            hours: 8.0,
-        })
+        .map(|day| DailyActualWork::manual(date(2026, 1, day), 8.0))
         .collect();
     let report = calculate_earned_value(
         &project,
@@ -373,10 +370,7 @@ fn missing_rates_are_distinct_from_a_valid_zero_rate() {
     let mut missing_task = task(3, "Missing rate");
     missing_task.percent_complete = 50;
     missing_task.physical_percent_complete = Some(50);
-    missing_task.actual_work = vec![DailyActualWork {
-        date: date(2026, 3, 2),
-        hours: 8.0,
-    }];
+    missing_task.actual_work = vec![DailyActualWork::manual(date(2026, 3, 2), 8.0)];
     capture_baseline(
         &mut project,
         std::slice::from_ref(&missing_task),
@@ -403,10 +397,7 @@ fn missing_rates_are_distinct_from_a_valid_zero_rate() {
     let mut zero_task = task(5, "Zero rate");
     zero_task.percent_complete = 50;
     zero_task.physical_percent_complete = Some(50);
-    zero_task.actual_work = vec![DailyActualWork {
-        date: date(2026, 3, 2),
-        hours: 8.0,
-    }];
+    zero_task.actual_work = vec![DailyActualWork::manual(date(2026, 3, 2), 8.0)];
     let zero = calculate_earned_value(
         &project,
         &[zero_task],
@@ -437,10 +428,7 @@ fn overtime_splits_standard_and_overtime_hours_and_accrues_fixed_cost_once() {
     current.percent_complete = 50;
     current.physical_percent_complete = Some(50);
     current.fixed_cost = Some(500.0);
-    current.actual_work = vec![DailyActualWork {
-        date: date(2026, 3, 2),
-        hours: 10.0,
-    }];
+    current.actual_work = vec![DailyActualWork::manual(date(2026, 3, 2), 10.0)];
     capture_baseline(
         &mut project,
         std::slice::from_ref(&current),
@@ -482,8 +470,8 @@ fn uneven_shift_actuals_are_kept_by_date_and_cumulative_actual_matches_total() {
     current.percent_complete = 50;
     current.physical_percent_complete = Some(50);
     current.actual_work = vec![
-        DailyActualWork { date: date(2026, 3, 2), hours: 4.0 },
-        DailyActualWork { date: date(2026, 3, 3), hours: 12.0 },
+        DailyActualWork::manual(date(2026, 3, 2), 4.0),
+        DailyActualWork::manual(date(2026, 3, 3), 12.0),
     ];
     capture_baseline(
         &mut project,
@@ -519,10 +507,7 @@ fn differing_currency_flags_missing_inputs_instead_of_mixing_amounts() {
     let mut current = task(3, "Currency");
     current.percent_complete = 50;
     current.physical_percent_complete = Some(50);
-    current.actual_work = vec![DailyActualWork {
-        date: date(2026, 3, 2),
-        hours: 8.0,
-    }];
+    current.actual_work = vec![DailyActualWork::manual(date(2026, 3, 2), 8.0)];
     capture_baseline(
         &mut project,
         std::slice::from_ref(&current),
@@ -578,10 +563,7 @@ fn snapshots_are_reproducible_and_published_measures_survive_baseline_changes() 
     current.percent_complete = 40;
     current.physical_percent_complete = Some(40);
     current.actual_work = (5..=9)
-        .map(|day| DailyActualWork {
-            date: date(2026, 1, day),
-            hours: 8.0,
-        })
+        .map(|day| DailyActualWork::manual(date(2026, 1, day), 8.0))
         .collect();
     let report = calculate_earned_value(
         &project,
@@ -633,10 +615,7 @@ fn snapshots_are_reproducible_and_published_measures_survive_baseline_changes() 
 
     project.revision = 8;
     project.status_date = Some(date(2026, 1, 16));
-    current.actual_work.push(DailyActualWork {
-        date: date(2026, 1, 12),
-        hours: 8.0,
-    });
+    current.actual_work.push(DailyActualWork::manual(date(2026, 1, 12), 8.0));
     capture_baseline(
         &mut project,
         std::slice::from_ref(&current),

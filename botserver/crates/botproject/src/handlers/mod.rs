@@ -93,6 +93,7 @@ mod get_timeline;
 mod export_project;
 mod import_revision;
 mod tracking;
+mod timeclock;
 mod acceleration;
 mod task_xml_rename;
 
@@ -112,11 +113,14 @@ mod task_xml_rename_tests;
 mod import_revision_unresolved_tests;
 #[cfg(test)]
 mod tracking_baseline_tests;
+#[cfg(test)]
+mod timeclock_tests;
 
 pub use forbidden::*;
 pub use get_timeline::*;
 pub use export_project::*;
 pub use import_revision::*;
 pub use tracking::*;
+pub use timeclock::*;
 pub use acceleration::*;
 pub use task_xml_rename::*;

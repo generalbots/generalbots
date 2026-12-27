@@ -104,10 +104,7 @@ pub(super) fn record_local_actuals(task: &mut ProjectTask) {
     task.actual_start = Some(date(2026, 9, 3));
     task.percent_complete = 25;
     task.status = TaskStatus::InProgress;
-    task.actual_work = vec![DailyActualWork {
-        date: date(2026, 9, 3),
-        hours: 6.0,
-    }];
+    task.actual_work = vec![DailyActualWork::manual(date(2026, 9, 3), 6.0)];
 }
 
 pub(super) fn signed_off_baseline(task: &ProjectTask) -> ProjectBaselineSlot {

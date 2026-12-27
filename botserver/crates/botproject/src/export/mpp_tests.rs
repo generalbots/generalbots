@@ -115,10 +115,8 @@ fn save_copy_preflight_discloses_unsupported_fields_with_task_links() {
     a.actual_start = Some(date(2026, 9, 4));
     a.actual_finish = Some(date(2026, 9, 4));
     a.remaining_work_hours = Some(2.0);
-    a.actual_work.push(DailyActualWork {
-        date: date(2026, 9, 4),
-        hours: 2.0,
-    });
+    a.actual_work
+        .push(DailyActualWork::manual(date(2026, 9, 4), 2.0));
     let mut b = task(second);
     b.fixed_cost = Some(100.0);
     let preflight = mpp_save_preflight(&project, &[a, b], &[], true);

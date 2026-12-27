@@ -60,5 +60,20 @@ pub fn ensure_schema_sync() -> Result<(), (StatusCode, String)> {
     )
     .execute(&mut conn)
     .map_err(db::map_diesel_err)?;
+    diesel::sql_query(
+        "CREATE TABLE IF NOT EXISTS timeclock_allocations (
+            id UUID PRIMARY KEY,
+            branch_id UUID NOT NULL DEFAULT '00000000-0000-0000-0000-000000000000',
+            source_task_id UUID NOT NULL,
+            employee_id UUID NOT NULL,
+            workday DATE NOT NULL,
+            minutes INTEGER NOT NULL DEFAULT 0,
+            revision BIGINT NOT NULL DEFAULT 1,
+            status VARCHAR(20) NOT NULL DEFAULT 'confirmed',
+            updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+        )",
+    )
+    .execute(&mut conn)
+    .map_err(db::map_diesel_err)?;
     Ok(())
 }

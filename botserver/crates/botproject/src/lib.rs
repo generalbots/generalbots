@@ -10,6 +10,9 @@ pub mod reporting;
 pub mod retained_source;
 pub mod revision;
 pub mod task_xml_rename;
+pub mod timeclock;
+mod timeclock_group;
+pub mod timeclock_types;
 pub mod tracking;
 mod types;
 mod service;
@@ -25,6 +28,8 @@ pub use resource_units::*;
 pub use milestone_report::*;
 pub use reporting::*;
 pub use tracking::*;
+pub use timeclock::*;
+pub use timeclock_types::*;
 pub use acceleration::*;
 pub use service::{ProjectService, ProjectStoreError};
 pub use import::{ConflictResolution, ImportFormat, ImportOptions, ProjectImportService};
@@ -84,6 +89,19 @@ pub fn configure(service: Arc<ProjectService>) -> Router<Arc<ProjectService>> {
         .route(
             "/projects/:project_id/reschedule-remaining",
             post(reschedule_remaining),
+        )
+        .route(
+            "/projects/:project_id/timeclock-actuals",
+            get(get_timeclock_actuals).post(apply_timeclock_actuals),
+        )
+        .route("/projects/:project_id/timeclock", get(get_timeclock_actuals))
+        .route(
+            "/projects/:project_id/timeclock-actuals/apply",
+            post(apply_timeclock_actuals),
+        )
+        .route(
+            "/projects/:project_id/timeclock-links",
+            post(confirm_timeclock_link),
         )
         .route("/projects/:project_id/variance", get(get_variance))
         .route("/projects/:project_id/earned-value", get(get_earned_value))
@@ -155,6 +173,19 @@ pub fn configure(service: Arc<ProjectService>) -> Router<Arc<ProjectService>> {
         .route(
             "/api/projects/:project_id/reschedule-remaining",
             post(reschedule_remaining),
+        )
+        .route(
+            "/api/projects/:project_id/timeclock-actuals",
+            get(get_timeclock_actuals).post(apply_timeclock_actuals),
+        )
+        .route("/api/projects/:project_id/timeclock", get(get_timeclock_actuals))
+        .route(
+            "/api/projects/:project_id/timeclock-actuals/apply",
+            post(apply_timeclock_actuals),
+        )
+        .route(
+            "/api/projects/:project_id/timeclock-links",
+            post(confirm_timeclock_link),
         )
         .route("/api/projects/:project_id/variance", get(get_variance))
         .route("/api/projects/:project_id/earned-value", get(get_earned_value))

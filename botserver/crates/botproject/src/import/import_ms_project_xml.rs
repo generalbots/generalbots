@@ -348,7 +348,7 @@ impl ProjectImportService {
                             .filter_map(|entry| {
                                 let date = entry.date.as_deref().and_then(parse_ms_date)?;
                                 let hours = entry.hours.unwrap_or(0.0);
-                                Some(DailyActualWork { date, hours })
+                                Some(DailyActualWork::manual(date, hours))
                             })
                             .collect()
                     })
@@ -456,6 +456,7 @@ impl ProjectImportService {
                         constraint_type: Some(constraint_type),
                         constraint_date,
                         deadline,
+                        ..TaskMeta::default()
                     },
                 };
 
@@ -729,11 +730,13 @@ impl ProjectImportService {
                 for revision in &slot.revision {
                     let mut baseline_tasks = Vec::new();
                     for baseline_task in &revision.task {
-                        let task_id = baseline_task
-                            .uid
-                            .as_deref()
-                            .and_then(|value| Uuid::parse_str(value).ok())
-                            .or_else(|| task_uid_map.get(&baseline_task.task_uid).copied());
+                        let task_id = task_uid_map.get(&baseline_task.task_uid).copied().or_else(|| {
+                            baseline_task
+                                .uid
+                                .as_deref()
+                                .and_then(|value| Uuid::parse_str(value).ok())
+                                .filter(|id| tasks.iter().any(|task| task.id == *id))
+                        });
                         let Some(task_id) = task_id else {
                             continue;
                         };
