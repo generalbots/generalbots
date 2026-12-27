@@ -162,8 +162,19 @@
         if (!parsed || typeof parsed !== 'object') return { error: t('plugins-invalid-manifest', 'The file is not valid JSON.') };
         if (!String(parsed.name || '').trim()) return { error: t('plugins-invalid-name', 'The manifest needs a plugin name.') };
         if (!String(parsed.version || '').trim()) return { error: t('plugins-invalid-version', 'The manifest needs a version.') };
-        if (parsed.functions != null && !Array.isArray(parsed.functions)) return { error: t('plugins-invalid-functions', 'Functions must be a list.') };
-        if (parsed.permissions != null && !Array.isArray(parsed.permissions)) return { error: t('plugins-invalid-permissions', 'Permissions must be a list.') };
+        if (parsed.functions != null && (!Array.isArray(parsed.functions) || parsed.functions.some(function (fn) {
+            if (!fn || typeof fn !== 'object' || Array.isArray(fn) ||
+                !String(fn.name || '').trim() || !String(fn.method || '').trim() ||
+                !String(fn.path || '').trim() || !Array.isArray(fn.parameters)) return true;
+            return fn.parameters.some(function (parameter) {
+                return !parameter || typeof parameter !== 'object' || Array.isArray(parameter) ||
+                    !String(parameter.name || '').trim() || !String(parameter.param_type || '').trim() ||
+                    typeof parameter.required !== 'boolean';
+            });
+        }))) return { error: t('plugins-invalid-functions', 'Functions must include valid names, methods, paths, and parameter lists.') };
+        if (parsed.permissions != null && (!Array.isArray(parsed.permissions) || parsed.permissions.some(function (permission) {
+            return typeof permission !== 'string' || !permission.trim();
+        }))) return { error: t('plugins-invalid-permissions', 'Permissions must be a list of non-empty names.') };
         parsed.functions = parsed.functions || [];
         parsed.permissions = parsed.permissions || [];
         return { manifest: parsed };
