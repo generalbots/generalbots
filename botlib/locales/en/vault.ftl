@@ -179,7 +179,6 @@ vault-event-share = Shared
 vault-event-revoke-share = Share revoked
 vault-event-delete = Deleted
 vault-event-list-denied = View denied
-vault-event-import = Imported
 vault-event-fixture = Sample fixture seeded
 vault-shares-title = People with access
 vault-shares-empty = Not shared with anyone yet.
@@ -203,3 +202,16 @@ vault-error-invalid = Check the values and try again.
 vault-fixture-seeded = Sample fixture is ready.
 vault-fixture-failed = Could not load the sample fixture.
 vault-error-secret-missing = This credential has no stored secret yet. Use Rotate or re-enter to store a value.
+
+# #4540 — integration references in Vault
+vault-col-references = Integration connections
+vault-reference-badge = Used by { $count }
+vault-references-hint = This credential is referenced by { $count } integration connection(s). Delete is refused while references exist; remove those connections first.
+vault-delete-confirm-in-use = This credential is referenced by { $count } integration connection(s). Delete is refused while references exist.
+vault-error-in-use = This credential is still referenced by an integration connection. Remove the connection first; its secret stays in Vault.
+vault-event-integration-accessed = Integration access
+vault-event-integration-linked = Integration linked
+vault-event-integration-detached = Integration detached
+vault-event-rollback = Rollback
+vault-event-delete-denied = Delete denied
+vault-event-import = Imported

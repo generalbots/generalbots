@@ -179,7 +179,6 @@ vault-event-share = Partagé
 vault-event-revoke-share = Partage révoqué
 vault-event-delete = Supprimé
 vault-event-list-denied = Consultation refusée
-vault-event-import = Importé
 vault-event-fixture = Jeu de données d'exemple chargé
 vault-shares-title = Personnes avec accès
 vault-shares-empty = Pas encore partagé.
@@ -203,3 +202,16 @@ vault-error-invalid = Vérifiez les valeurs et réessayez.
 vault-fixture-seeded = Le jeu de données d'exemple est prêt.
 vault-fixture-failed = Impossible de charger le jeu de données d'exemple.
 vault-error-secret-missing = Cet identifiant n'a pas encore de secret enregistré. Utilisez Renouveler ou Saisir à nouveau pour enregistrer une valeur.
+
+# #4540 — integration references in Vault
+vault-col-references = Connexions d'intégration
+vault-reference-badge = Utilisée par { $count }
+vault-references-hint = Cet identifiant est référencé par { $count } connexion(s) d'intégration. La suppression est refusée tant que des références existent ; supprimez d'abord ces connexions.
+vault-delete-confirm-in-use = Cet identifiant est référencé par { $count } connexion(s) d'intégration. La suppression est refusée tant que des références existent.
+vault-error-in-use = Cet identifiant est encore référencé par une connexion d'intégration. Supprimez d'abord la connexion ; le secret reste dans Vault.
+vault-event-integration-accessed = Accès intégration
+vault-event-integration-linked = Intégration liée
+vault-event-integration-detached = Intégration détachée
+vault-event-rollback = Restauration
+vault-event-delete-denied = Suppression refusée
+vault-event-import = Importé

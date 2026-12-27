@@ -53,6 +53,14 @@ pub fn configure_connection_routes() -> Router<Arc<IntegrationState>> {
             post(handlers_lifecycle::rotate),
         )
         .route(
+            "/api/bots/:bot_id/integration-connections/credentials/import",
+            post(crate::handlers_credential_migration::migrate_legacy),
+        )
+        .route(
+            "/api/bots/:bot_id/integration-connections/credentials/rollback",
+            post(crate::handlers_credential_migration::rollback),
+        )
+        .route(
             "/api/bots/:bot_id/integration-connections/:connection_id/discord/guilds",
             get(crate::discord_handlers::list_guilds),
         )

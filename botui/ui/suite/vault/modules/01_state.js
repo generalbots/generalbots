@@ -281,6 +281,8 @@
       not_found: ["vault-error-not-found", "The credential was not found or is no longer available."],
       user_not_found: ["vault-error-user-not-found", "No active user matches that user ID."],
       invalid_request: ["vault-error-invalid", "Check the values and try again."],
+      vault_item_in_use: ["vault-error-in-use",
+        "This credential is still referenced by an integration connection. Remove the connection first; its secret stays in Vault."],
       csrf_missing: ["vault-error-csrf", "Your session security token is missing. Reload the page and try again."]
     };
     if (code && known[code]) return Vault.t(known[code][0], known[code][1]);

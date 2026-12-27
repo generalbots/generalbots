@@ -179,7 +179,6 @@ vault-event-share = Compartido
 vault-event-revoke-share = Compartición revocada
 vault-event-delete = Eliminado
 vault-event-list-denied = Vista denegada
-vault-event-import = Importado
 vault-event-fixture = Datos de ejemplo cargados
 vault-shares-title = Personas con acceso
 vault-shares-empty = Aún no se comparte con nadie.
@@ -203,3 +202,16 @@ vault-error-invalid = Compruebe los valores e inténtelo de nuevo.
 vault-fixture-seeded = Los datos de ejemplo están listos.
 vault-fixture-failed = No se pudieron cargar los datos de ejemplo.
 vault-error-secret-missing = Esta credencial aún no tiene un secreto almacenado. Use Rotar o volver a ingresar para guardar un valor.
+
+# #4540 — integration references in Vault
+vault-col-references = Conexiones de integración
+vault-reference-badge = Usada por { $count }
+vault-references-hint = Esta credencial está referenciada por { $count } conexión(es) de integración. La eliminación se rechaza mientras existan referencias; elimine esas conexiones primero.
+vault-delete-confirm-in-use = Esta credencial está referenciada por { $count } conexión(es) de integración. La eliminación se rechaza mientras existan referencias.
+vault-error-in-use = Esta credencial sigue referenciada por una conexión de integración. Elimine primero la conexión; el secreto permanece en Vault.
+vault-event-integration-accessed = Acceso de integración
+vault-event-integration-linked = Integración vinculada
+vault-event-integration-detached = Integración desvinculada
+vault-event-rollback = Reversión
+vault-event-delete-denied = Eliminación rechazada
+vault-event-import = Importado
