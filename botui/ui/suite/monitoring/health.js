@@ -1,10 +1,11 @@
 
-function refreshAllChecks() {
+function refreshAllChecks(evt) {
     htmx.trigger('#health-checks', 'refresh');
     htmx.trigger('#dependencies', 'refresh');
     htmx.trigger('.health-overview', 'refresh');
 
-    const btn = event.currentTarget;
+    const btn = evt && evt.currentTarget;
+    if (!btn) return;
     const originalText = btn.innerHTML;
     btn.innerHTML = `
         <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" class="spin">

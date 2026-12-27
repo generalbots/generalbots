@@ -20,10 +20,11 @@
     htmx.trigger("#monitoring-content", "refresh");
   }
 
-  function refreshMonitoring() {
+  function refreshMonitoring(evt) {
     htmx.trigger("#monitoring-content", "refresh");
 
-    const btn = event.currentTarget;
+    const btn = evt && evt.currentTarget;
+    if (!btn) return;
     btn.classList.add("active");
     setTimeout(() => btn.classList.remove("active"), 500);
   }
