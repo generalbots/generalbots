@@ -82,7 +82,8 @@ function memDateInFilter(item, filter) {
     const now = new Date();
     if (filter === "today") return created.toDateString() === now.toDateString();
     const days = filter === "7d" ? 7 : 30;
-    return now.getTime() - created.getTime() <= days * 86400000;
+    const age = now.getTime() - created.getTime();
+    return age >= 0 && age <= days * 86400000;
 }
 
 function memStoredSelection() {
