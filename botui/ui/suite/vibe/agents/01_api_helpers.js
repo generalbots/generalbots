@@ -84,6 +84,14 @@ function vibeProjectsResult(data) {
     if (!Array.isArray(data.projects)) {
         return { state: "error", projects: null, error: "malformed project list", status: status };
     }
+    var malformedProject = data.projects.some(function (project) {
+        if (!project || typeof project !== "object" || Array.isArray(project)) return true;
+        var id = project.project_id != null ? project.project_id : project.id;
+        return id == null || String(id).trim() === "";
+    });
+    if (malformedProject) {
+        return { state: "error", projects: null, error: "", status: status };
+    }
     return {
         state: data.projects.length ? "ok" : "empty",
         projects: data.projects,
