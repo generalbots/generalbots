@@ -119,11 +119,14 @@ function renderInputBlock(detail, section) {
   const viewer = detail.viewer || {};
   const role = viewer.role || 'hr';
   const fieldDraftKey = draftKey(detail, section);
-  const canEdit = section === 'self' ? viewer.can_edit_self : viewer.can_edit_feedback;
+  const canEdit = section === 'self'
+    ? viewer.can_edit_self
+    : (viewer.can_edit_feedback || viewer.can_manage_review);
   const visibility = sectionVisibility(role, section);
   const shared = detail.shared || {};
   const sharedText = section === 'self' ? shared.self : shared.feedback;
-  const sharedAt = section === 'self' ? shared.self_shared_at : shared.feedback_shared_at;
+  const sharedAt = section === 'self' ? detail.self_shared_at : detail.feedback_shared_at;
+  const rating = section === 'self' ? detail.self_rating : detail.manager_rating;
   const heading = section === 'self'
     ? t('hr-review-employee-input', 'Employee input')
     : t('hr-review-manager-feedback', 'Manager feedback');
@@ -141,6 +144,12 @@ function renderInputBlock(detail, section) {
       '<label class="hr-review-field" for="' + textareaId + '">' + esc(heading) + '</label>' +
       '<textarea id="' + textareaId + '" class="hr-review-textarea" rows="5" data-review-section="' + section + '">' +
       esc(value) + '</textarea>' +
+      '<label class="hr-review-field"><span>' + esc(t('hr-review-rating', 'Rating')) + '</span>' +
+      '<select class="filter-select" data-review-rating="' + section + '">' +
+      '<option value="">' + esc(t('hr-review-rating-none', 'No rating')) + '</option>' +
+      [1, 2, 3, 4, 5].map((score) => '<option value="' + score + '"' +
+        (Number(rating) === score ? ' selected' : '') + '>' + score + ' / 5</option>').join('') +
+      '</select></label>' +
       '<label class="hr-review-check"><input type="checkbox" data-review-share="' + section + '"' +
         (sharedText ? ' checked' : '') + '> ' +
         esc(section === 'self'
@@ -153,7 +162,9 @@ function renderInputBlock(detail, section) {
   } else {
     body += sharedText
       ? '<div class="hr-review-shared-text">' + esc(sharedText) + '</div>' +
-        (sharedAt ? '<p class="hr-review-date">' + esc(formatDate(sharedAt)) + '</p>' : '')
+        (sharedAt ? '<p class="hr-review-date">' + esc(formatDate(sharedAt)) + '</p>' : '') +
+        (rating ? '<p class="hr-review-rating">' +
+          esc(t('hr-review-rating-value', 'Rating: {rating} / 5', { rating: rating })) + '</p>' : '')
       : emptyBlock('hr-review-not-shared', 'Not shared yet');
   }
   return body + '</section>';

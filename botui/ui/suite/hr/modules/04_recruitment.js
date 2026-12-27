@@ -348,7 +348,7 @@ ${withdrawButton}
 <div class="form-group">
 <div class="stat-label">${esc(t('hr-vacancy-applications-title', 'Applications'))}</div>
 <p>${esc(applicationCount)}</p>
-<p class="hr-queue-hint">${esc(t('hr-vacancy-applications-derived-note', 'Counts come from applications stored for this vacancy. Screening, interview and hired stages are not stored.'))}</p>
+<p class="hr-queue-hint">${esc(t('hr-vacancy-applications-stages-note', 'Stages come from stored applications; advance or reject each candidate here.'))}</p>
 <div id="hrJobApplications" class="hr-applications-list" role="status" aria-live="polite">${esc(t('label-loading', 'Loading...'))}</div>
 </div>
 <div class="form-actions">

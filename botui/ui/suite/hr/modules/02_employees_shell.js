@@ -109,6 +109,10 @@ moduleRoot.querySelector('#exportEmployeesBtn').addEventListener('click', export
 document.getElementById('runPayrollBtn').addEventListener('click', runPayroll);
 document.getElementById('startReviewBtn').addEventListener('click', startReview);
 document.getElementById('addCourseBtn').addEventListener('click', addCourse);
+const addGoalBtn = document.getElementById('addGoalBtn');
+if (addGoalBtn && typeof app.addGoal === 'function') addGoalBtn.addEventListener('click', app.addGoal);
+const attendanceDate = document.getElementById('hrAttendanceDate');
+if (attendanceDate) attendanceDate.addEventListener('change', () => loadAttendance());
 }
 
 function clearSnapshot() {
@@ -282,10 +286,10 @@ try {
 switch (tab) {
 case 'employees': await loadEmployees(); break;
 case 'recruitment': await loadRecruitment(); break;
-case 'attendance': await loadAttendance(); break;
+case 'attendance': await loadAttendance(); if (typeof app.loadTimeOff === 'function') await app.loadTimeOff(); break;
 case 'performance': await loadPerformance(); break;
 case 'payroll': await loadPayroll(); break;
-case 'benefits': await loadBenefits(); break;
+case 'benefits': await loadBenefits(); if (typeof app.loadOnboarding === 'function') await app.loadOnboarding(); break;
 case 'training': await loadTraining(); break;
 case 'reports': await loadReports(); break;
 case 'timeline': await loadTimeline(); break;

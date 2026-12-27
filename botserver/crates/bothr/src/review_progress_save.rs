@@ -41,6 +41,19 @@ pub async fn save_review(
         return Err(bad("This text is too long."));
     }
     let share = body.get("share").and_then(|value| value.as_bool()).unwrap_or(false);
+    let rating_supplied = body.get("rating").is_some();
+    let rating: Option<i32> = if !rating_supplied {
+        None
+    } else {
+        match body.get("rating") {
+            Some(serde_json::Value::Null) => None,
+            Some(value) => value
+                .as_i64()
+                .filter(|value| (1..=5).contains(value))
+                .map(|value| value as i32)
+                .ok_or_else(|| bad("Rating must be between 1 and 5."))?,
+        }
+    };
     let expected = body.get("version").and_then(|value| value.as_i64()).unwrap_or(0);
     let wanted = body
         .get("cycle_id")
@@ -66,6 +79,7 @@ pub async fn save_review(
         viewer.get("can_edit_self").and_then(|value| value.as_bool()).unwrap_or(false)
     } else {
         viewer.get("can_edit_feedback").and_then(|value| value.as_bool()).unwrap_or(false)
+            || viewer.get("can_manage_review").and_then(|value| value.as_bool()).unwrap_or(false)
     };
     if !allowed {
         return Err(forbidden(
@@ -98,8 +112,8 @@ pub async fn save_review(
             "INSERT INTO hr_review_participants
                 (id, branch_id, cycle_id, employee_id, stage, self_draft, self_shared,
                  self_shared_at, feedback_draft, feedback_shared, feedback_shared_at,
-                 version, updated_at)
-             VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, 1, $12)
+                 self_rating, manager_rating, version, updated_at)
+             VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, 1, $14)
              ON CONFLICT (branch_id, cycle_id, employee_id) DO NOTHING",
         )
         .bind::<diesel::sql_types::Uuid, _>(id)
@@ -117,6 +131,12 @@ pub async fn save_review(
         .bind::<diesel::sql_types::Nullable<diesel::sql_types::Timestamptz>, _>(
             if section == "feedback" && share { Some(now) } else { None },
         )
+        .bind::<diesel::sql_types::Nullable<diesel::sql_types::Integer>, _>(
+            if section == "self" && rating_supplied { rating } else { None },
+        )
+        .bind::<diesel::sql_types::Nullable<diesel::sql_types::Integer>, _>(
+            if section == "feedback" && rating_supplied { rating } else { None },
+        )
         .bind::<diesel::sql_types::Timestamptz, _>(now)
         .execute(&mut conn)
         .map_err(db::map_diesel_err)?;
@@ -133,6 +153,8 @@ pub async fn save_review(
         };
         let sql = format!(
             "UPDATE hr_review_participants SET {column}, stage = $4,
+                self_rating = CASE WHEN $9 THEN $10 ELSE self_rating END,
+                manager_rating = CASE WHEN $11 THEN $12 ELSE manager_rating END,
                 version = version + 1, updated_at = $3
              WHERE branch_id = $5 AND cycle_id = $6 AND employee_id = $7 AND version = $8"
         );
@@ -145,6 +167,10 @@ pub async fn save_review(
             .bind::<diesel::sql_types::Uuid, _>(cycle.id)
             .bind::<diesel::sql_types::Uuid, _>(employee_id)
             .bind::<diesel::sql_types::BigInt, _>(expected)
+            .bind::<diesel::sql_types::Bool, _>(section == "self" && rating_supplied)
+            .bind::<diesel::sql_types::Nullable<diesel::sql_types::Integer>, _>(rating)
+            .bind::<diesel::sql_types::Bool, _>(section == "feedback" && rating_supplied)
+            .bind::<diesel::sql_types::Nullable<diesel::sql_types::Integer>, _>(rating)
             .execute(&mut conn)
             .map_err(db::map_diesel_err)?;
         if updated == 0 {

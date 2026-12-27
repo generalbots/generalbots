@@ -218,6 +218,60 @@ async function withdrawVacancy(id) {
   }
 }
 
+function applicationStage(raw) {
+  const value = String(raw || '').trim().toLowerCase();
+  if (value === 'applied' || value === 'received' || !value) return 'received';
+  if (value === 'screening' || value === 'interview' || value === 'hired' || value === 'rejected') return value;
+  return value;
+}
+
+function applicationStageLabel(stage) {
+  const fallback = {
+    received: 'Applied',
+    screening: 'Screening',
+    interview: 'Interview',
+    hired: 'Hired',
+    rejected: 'Rejected'
+  };
+  const key = 'hr-application-stage-' + stage;
+  return t(key, fallback[stage] || stage);
+}
+
+function nextApplicationStage(stage) {
+  if (stage === 'received') return 'screening';
+  if (stage === 'screening') return 'interview';
+  if (stage === 'interview') return 'hired';
+  return '';
+}
+
+async function updateApplicationStage(button) {
+  if (!button || button.disabled) return;
+  const applicationId = button.getAttribute('data-hr-app-id');
+  const vacancyId = button.getAttribute('data-hr-app-vacancy');
+  const stage = button.getAttribute('data-hr-app-stage');
+  if (!applicationId || !vacancyId || !stage) return;
+  button.disabled = true;
+  try {
+    await fetchApi('/recruitment/' + encodeURIComponent(vacancyId) + '/applications/' +
+      encodeURIComponent(applicationId) + '/stage', {
+      method: 'POST',
+      headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({stage: stage})
+    });
+    showFeedback(t('hr-application-stage-updated', 'Application stage updated.'), 'success');
+    if (typeof app.loadRecruitment === 'function') await app.loadRecruitment();
+    const modal = document.getElementById('hrJobDetailModal');
+    await loadVacancyApplications(vacancyId, modal || document);
+  } catch (error) {
+    button.disabled = false;
+    const status = String(error && error.status);
+    const denied = status === '401' || status === '403';
+    showFeedback(denied
+      ? t('hr-queue-restricted', 'HR administrator access required')
+      : t('hr-application-stage-failed', 'Could not update the application stage.'), 'error');
+  }
+}
+
 async function loadVacancyApplications(id, root) {
   const host = (root && root.querySelector ? root.querySelector('#hrJobApplications') : null) ||
     document.getElementById('hrJobApplications');
@@ -234,9 +288,29 @@ async function loadVacancyApplications(id, root) {
     const rows = items.map(function (item) {
       const when = String(item.created_at || '').slice(0, 10);
       const contact = [item.email, item.phone].filter(Boolean).map(esc).join(' · ');
-      return '<li class="hr-application-row"><strong>' +
-        esc(item.full_name || '') + '</strong><span>' + contact + '</span>' +
-        (when ? '<span>' + esc(when) + '</span>' : '') + '</li>';
+      const stage = applicationStage(item.status);
+      const next = nextApplicationStage(stage);
+      const actions = [];
+      if (next) {
+        actions.push('<button type="button" class="btn-primary" data-hr-app-stage="' + escAttr(next) +
+          '" data-hr-app-id="' + escAttr(item.id) + '" data-hr-app-vacancy="' + escAttr(item.vacancy_id || id) + '">' +
+          esc(t('hr-application-advance-to', 'Advance to {stage}', {stage: applicationStageLabel(next)})) + '</button>');
+      }
+      if (stage !== 'rejected' && stage !== 'hired') {
+        actions.push('<button type="button" class="btn-secondary" data-hr-app-stage="rejected" data-hr-app-id="' +
+          escAttr(item.id) + '" data-hr-app-vacancy="' + escAttr(item.vacancy_id || id) + '">' +
+          esc(t('hr-application-reject', 'Reject')) + '</button>');
+      } else if (stage === 'rejected') {
+        actions.push('<button type="button" class="btn-secondary" data-hr-app-stage="screening" data-hr-app-id="' +
+          escAttr(item.id) + '" data-hr-app-vacancy="' + escAttr(item.vacancy_id || id) + '">' +
+          esc(t('hr-application-reopen', 'Reopen')) + '</button>');
+      }
+      const badgeClass = stage === 'hired' ? 'badge-success' : (stage === 'rejected' ? 'badge-danger' : 'badge-info');
+      return '<li class="hr-application-row" data-application-id="' + escAttr(item.id) + '">' +
+        '<div><strong>' + esc(item.full_name || '') + '</strong><span>' + contact + '</span>' +
+        (when ? '<span>' + esc(when) + '</span>' : '') + '</div>' +
+        '<span class="badge ' + badgeClass + '">' + esc(applicationStageLabel(stage)) + '</span>' +
+        '<div class="header-actions">' + actions.join('') + '</div></li>';
     }).join('');
     host.innerHTML = '<ul class="hr-applications-ul">' + rows + '</ul>';
   } catch (error) {
@@ -252,6 +326,11 @@ async function loadVacancyApplications(id, root) {
 document.addEventListener('click', function (event) {
   const target = event.target && event.target.closest ? event.target : null;
   if (!target) return;
+  const stage = target.closest('[data-hr-app-stage]');
+  if (stage) {
+    updateApplicationStage(stage);
+    return;
+  }
   const publish = target.closest('[data-hr-publish-id]');
   if (publish) {
     openPublicationModal(publish.getAttribute('data-hr-publish-id'));
@@ -266,6 +345,7 @@ document.addEventListener('click', function (event) {
 Object.assign(app, {
   openPublicationModal,
   withdrawVacancy,
-  loadVacancyApplications
+  loadVacancyApplications,
+  updateApplicationStage
 });
 })(window.__gbHr);

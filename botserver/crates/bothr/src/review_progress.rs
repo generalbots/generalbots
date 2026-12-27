@@ -70,7 +70,6 @@ pub(crate) fn cycle_from_query(query: &CycleQuery) -> Result<Option<Uuid>, (Stat
 }
 
 pub(crate) fn ensure_review_schema() -> Result<(), (StatusCode, String)> {
-    crate::storage::ensure_schema_sync()?;
     let pool = db::pool()?;
     let mut conn = pool.get().map_err(|error| {
         (
@@ -78,6 +77,13 @@ pub(crate) fn ensure_review_schema() -> Result<(), (StatusCode, String)> {
             format!("Pool error: {error}"),
         )
     })?;
+    ensure_review_schema_on(&mut conn)
+}
+
+pub(crate) fn ensure_review_schema_on(
+    conn: &mut diesel::PgConnection,
+) -> Result<(), (StatusCode, String)> {
+    crate::storage::ensure_schema_on(conn)?;
     for sql in [
         "CREATE TABLE IF NOT EXISTS hr_review_participants (
             id UUID PRIMARY KEY,
@@ -125,9 +131,14 @@ pub(crate) fn ensure_review_schema() -> Result<(), (StatusCode, String)> {
             ON hr_review_participants (branch_id, cycle_id)",
         "CREATE INDEX IF NOT EXISTS hr_review_followups_cycle
             ON hr_review_followups (branch_id, cycle_id, employee_id)",
+        // #4747 — review ratings live beside the shared text.
+        "ALTER TABLE hr_review_participants ADD COLUMN IF NOT EXISTS self_rating INTEGER
+            CHECK (self_rating BETWEEN 1 AND 5)",
+        "ALTER TABLE hr_review_participants ADD COLUMN IF NOT EXISTS manager_rating INTEGER
+            CHECK (manager_rating BETWEEN 1 AND 5)",
     ] {
         diesel::sql_query(sql)
-            .execute(&mut conn)
+            .execute(conn)
             .map_err(db::map_diesel_err)?;
     }
     Ok(())

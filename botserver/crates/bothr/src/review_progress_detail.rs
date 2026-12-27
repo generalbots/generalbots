@@ -53,6 +53,10 @@ pub(crate) struct DetailRow {
     revision_requested_at: Option<DateTime<Utc>>,
     #[diesel(sql_type = diesel::sql_types::BigInt)]
     version: i64,
+    #[diesel(sql_type = diesel::sql_types::Nullable<diesel::sql_types::Integer>)]
+    self_rating: Option<i32>,
+    #[diesel(sql_type = diesel::sql_types::Nullable<diesel::sql_types::Integer>)]
+    manager_rating: Option<i32>,
 }
 
 #[derive(diesel::QueryableByName)]
@@ -102,7 +106,8 @@ pub(crate) fn load_detail(
                 COALESCE(p.feedback_shared, '') AS feedback_shared,
                 p.feedback_shared_at, p.acknowledged_at,
                 COALESCE(p.agreement, 'none') AS agreement,
-                p.revision_requested_at, COALESCE(p.version, 0) AS version
+                p.revision_requested_at, COALESCE(p.version, 0) AS version,
+                p.self_rating, p.manager_rating
          FROM hr_employees e
          LEFT JOIN hr_review_participants p
                 ON p.branch_id = e.branch_id AND p.cycle_id = $2 AND p.employee_id = e.id
@@ -131,6 +136,7 @@ pub(crate) fn load_detail(
     } else {
         "hr"
     };
+    let is_hr_admin = !actor.is_empty() && !is_employee && !is_reviewer;
     let evidence: Vec<EvidenceRow> = diesel::sql_query(
         "SELECT id, kind, body, visibility, occurred_at FROM hr_review_evidence
          WHERE branch_id = $1 AND cycle_id = $2 AND employee_id = $3
@@ -187,6 +193,8 @@ pub(crate) fn load_detail(
         "revision_requested_at": row.revision_requested_at,
         "self_shared_at": row.self_shared_at,
         "feedback_shared_at": row.feedback_shared_at,
+        "self_rating": row.self_rating,
+        "manager_rating": row.manager_rating,
         "private": {
             "self_draft": if is_employee { row.self_draft } else { String::new() },
             "feedback_draft": if is_reviewer { row.feedback_draft } else { String::new() },
@@ -204,9 +212,10 @@ pub(crate) fn load_detail(
             "can_edit_self": is_employee,
             "can_edit_feedback": is_reviewer,
             "can_acknowledge": is_employee && stage == "completed",
-            "can_finalize": is_reviewer,
+            "can_finalize": is_reviewer || is_hr_admin,
+            "can_manage_review": is_hr_admin,
             "can_assign_reviewer": is_reviewer || role == "hr",
-            "can_add_followup": is_employee || is_reviewer,
+            "can_add_followup": is_employee || is_reviewer || is_hr_admin,
         },
     }))
 }

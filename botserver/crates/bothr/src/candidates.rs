@@ -286,6 +286,54 @@ pub async fn review_candidate(
         .bind::<Text, _>(actor)
         .get_result::<Review>(conn)
         .map_err(db::map_diesel_err)?;
+        if disposition == Disposition::Advance {
+            if let Some(vacancy_id) = vacancy {
+                // Advancing to a vacancy starts the stored application pipeline
+                // at screening; the People/XRM contact row stays untouched.
+                diesel::sql_query(
+                    "INSERT INTO hr_job_applications
+                        (id, vacancy_id, branch_id, full_name, email, status, created_at, updated_at)
+                     SELECT $1, $3, $4,
+                            btrim(concat_ws(' ', p.first_name, p.last_name)), p.email,
+                            'screening', NOW(), NOW()
+                     FROM (
+                         SELECT first_name, last_name, email FROM people
+                          WHERE id = $2 AND branch_id = $4 AND is_active
+                         UNION ALL
+                         SELECT first_name, last_name, email FROM xrm_contacts
+                          WHERE id = $2 AND branch_id = $4
+                     ) p
+                     WHERE btrim(coalesce(p.email, '')) <> ''
+                     ON CONFLICT DO NOTHING",
+                )
+                .bind::<SqlUuid, _>(Uuid::new_v4())
+                .bind::<SqlUuid, _>(contact_id)
+                .bind::<SqlUuid, _>(vacancy_id)
+                .bind::<SqlUuid, _>(branch)
+                .execute(conn)
+                .map_err(db::map_diesel_err)?;
+                diesel::sql_query(
+                    "UPDATE hr_job_applications a
+                        SET status = 'screening', updated_at = NOW()
+                      FROM (
+                         SELECT email FROM people
+                          WHERE id = $1 AND branch_id = $3 AND is_active
+                         UNION ALL
+                         SELECT email FROM xrm_contacts
+                          WHERE id = $1 AND branch_id = $3
+                      ) p
+                      WHERE a.vacancy_id = $2 AND a.branch_id = $3
+                        AND btrim(coalesce(p.email, '')) <> ''
+                        AND lower(a.email) = lower(p.email)
+                        AND lower(a.status) IN ('received', 'applied')",
+                )
+                .bind::<SqlUuid, _>(contact_id)
+                .bind::<SqlUuid, _>(vacancy_id)
+                .bind::<SqlUuid, _>(branch)
+                .execute(conn)
+                .map_err(db::map_diesel_err)?;
+            }
+        }
         Ok(Json(json!({ "item": result.item })))
     }).await
 }
