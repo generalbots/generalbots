@@ -61,7 +61,13 @@
         }
         var ctx = canvas.getContext('2d');
         ctx.clearRect(0, 0, 1, 1);
+        // Invalid CSS assignments are ignored by canvas and leave the prior
+        // fillStyle in place. Set a transparent sentinel so an invalid token
+        // resolves through `color()` to its documented fallback.
+        ctx.fillStyle = 'rgba(1, 2, 3, 0)';
+        var invalidSentinel = ctx.fillStyle;
         ctx.fillStyle = cssColor;
+        if (ctx.fillStyle === invalidSentinel) return '';
         ctx.fillRect(0, 0, 1, 1);
         var data = ctx.getImageData(0, 0, 1, 1).data;
         if (!data[3]) return '';
