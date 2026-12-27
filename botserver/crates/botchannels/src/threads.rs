@@ -3,6 +3,17 @@ use crate::{
     PostContent, PostResult,
 };
 
+fn validate_text_length(text: &str, max_length: usize) -> Result<(), ChannelError> {
+    let actual_length = text.chars().count();
+    if actual_length > max_length {
+        return Err(ChannelError::ContentTooLong {
+            max_length,
+            actual_length,
+        });
+    }
+    Ok(())
+}
+
 pub struct ThreadsProvider {
     client: reqwest::Client,
 }
@@ -187,13 +198,7 @@ impl ChannelProvider for ThreadsProvider {
 
         let user = self.get_user_profile(&access_token).await?;
         let text = content.text.as_deref().unwrap_or("");
-
-        if text.len() > self.max_text_length() {
-            return Err(ChannelError::ContentTooLong {
-                max_length: self.max_text_length(),
-                actual_length: text.len(),
-            });
-        }
+        validate_text_length(text, self.max_text_length())?;
 
         let (media_type, image_url, video_url) = if content.video_url.is_some() {
             ("VIDEO", None, content.video_url.as_deref())
@@ -296,4 +301,25 @@ impl ChannelProvider for ThreadsProvider {
 struct ThreadsUser {
     id: String,
     username: String,
+}
+
+#[cfg(test)]
+mod tests {
+    use super::validate_text_length;
+    use crate::ChannelError;
+
+    #[test]
+    fn text_limit_counts_unicode_characters_like_the_shared_contract() {
+        let within_limit = "é".repeat(500);
+        assert!(validate_text_length(&within_limit, 500).is_ok());
+
+        let over_limit = "é".repeat(501);
+        assert!(matches!(
+            validate_text_length(&over_limit, 500),
+            Err(ChannelError::ContentTooLong {
+                max_length: 500,
+                actual_length: 501,
+            })
+        ));
+    }
 }
