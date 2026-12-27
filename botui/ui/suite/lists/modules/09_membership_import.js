@@ -25,7 +25,26 @@
     var rows = [];
     lines.forEach(function (line, index) {
       var clean = line.replace(/^\uFEFF/, "");
-      var cols = clean.split(",").map(function (cell) { return cell.replace(/^"|"$/g, "").trim(); });
+      var cols = [];
+      var cell = "";
+      var quoted = false;
+      for (var i = 0; i < clean.length; i++) {
+        var char = clean.charAt(i);
+        if (char === '"') {
+          if (quoted && clean.charAt(i + 1) === '"') {
+            cell += '"';
+            i++;
+          } else {
+            quoted = !quoted;
+          }
+        } else if (char === "," && !quoted) {
+          cols.push(cell.trim());
+          cell = "";
+        } else {
+          cell += char;
+        }
+      }
+      cols.push(cell.trim());
       if (index === 0 && /name/i.test(cols[0] || "") && /email/i.test(cols[1] || "")) return;
       rows.push({ name: cols[0] || "", email: (cols[1] || "").toLowerCase(), line: index + 1 });
     });
@@ -307,6 +326,7 @@
   }
 
   window.processImport = processImport;
+  M.parseCsv = parseCsv;
   M.importPreview = previewImport;
   M.classifyImport = classifyRows;
 })(window, document);
