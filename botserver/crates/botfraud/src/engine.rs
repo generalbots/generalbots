@@ -11,6 +11,16 @@ pub struct FraudEngine {
     pub pool: DbPool,
 }
 
+fn unavailable_assessment() -> FraudAssessmentResult {
+    FraudAssessmentResult {
+        risk_score: 0,
+        risk_level: "unknown".into(),
+        action_taken: "review".into(),
+        triggered_rules: vec![],
+        ml_score: None,
+    }
+}
+
 /// The assessment outcome to persist as a fraud event.
 struct FraudEventLog<'a> {
     conn: &'a mut PgConnection,
@@ -30,15 +40,7 @@ impl FraudEngine {
     pub async fn assess(&self, branch: Uuid, request: &FraudAssessmentRequest) -> FraudAssessmentResult {
         let mut conn = match self.pool.get() {
             Ok(c) => c,
-            Err(_) => {
-                return FraudAssessmentResult {
-                    risk_score: 0,
-                    risk_level: "unknown".into(),
-                    action_taken: "allow".into(),
-                    triggered_rules: vec![],
-                    ml_score: None,
-                };
-            }
+            Err(_) => return unavailable_assessment(),
         };
 
         let mut triggered = Vec::new();
@@ -205,6 +207,19 @@ impl FraudEngine {
         }
 
         Ok(())
+    }
+}
+
+#[cfg(test)]
+mod assessment_failure_tests {
+    use super::unavailable_assessment;
+
+    #[test]
+    fn unavailable_assessment_never_reports_allow() {
+        let result = unavailable_assessment();
+        assert_eq!(result.risk_level, "unknown");
+        assert_eq!(result.action_taken, "review");
+        assert!(result.triggered_rules.is_empty());
     }
 }
 
