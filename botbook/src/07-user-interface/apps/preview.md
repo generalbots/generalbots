@@ -14,16 +14,28 @@ it, and closing it returns focus to the caller.
 
 | Capability | Detail |
 |---|---|
-| **Render the artifact** | Loads the path from `/api/agent/vm/file` and shows it in the body |
-| **Watch for changes** | Polls every three seconds, stops after three unchanged reads or when the watch limit is reached |
-| **Share** | Creates a share link through `/api/agent/drive/share` and copies it |
-| **Save to Drive** | Copies the file into a Drive bucket with `/api/files/buckets` |
+| **Render the artifact** | Loads the path from `/api/agent/vm/file` and shows PDF, image, text or other bytes in the body |
+| **Watch for changes** | Polls every three seconds while the window is open (up to 200 polls); status shows *Up to date · watching for changes* until a change replaces the view |
+| **Share** | Creates a share link through `/api/agent/drive/share` and copies it (Bearer token or HttpOnly session cookie) |
+| **Save to Drive** | Copies the file into a Drive bucket with `/api/files/buckets` and `/api/files/write` |
 | **Download** | Saves a copy locally through the shared download helper |
 | **Open** | Opens the same bytes in a new browser tab |
+| **Recent previews** | Remembers opened files per account/workspace and marks versions that changed while watching |
 
-The window carries the file name and a live status line (*Up to date*,
-*Updated · watching for changes*, *Stopped watching*), so a long-running
+The window carries the file name and a live status line (*Up to date · watching for
+changes*, *Updated · watching for changes*, *Stopped watching*), so a long-running
 generation can be followed without guessing.
+
+## Sample data
+
+The sample tenant ships one deterministic preview conversation with three
+generated artifacts in its sample agent workspace: `output/sample-report.pdf`,
+`output/sample-image.png` and `output/sample-notes.txt`. The conversation message
+links all three with `vmfile:` links so Chat can open them in Preview without
+starting a VM. The text artifact starts at version 1 and advances to version 2
+on the first preview read, giving the watch flow a deterministic update. The
+seed is sample-branch-scoped, UUIDv5-keyed and idempotent on rerun; it contains
+no PII, secrets, outbound calls or VM starts.
 
 ## Where it opens from
 
@@ -41,8 +53,9 @@ selected. Open a file from chat.**
 
 - Preview displays bytes; it does not edit them. Use [Docs](./docs.md),
   [Sheets](./sheet.md) or [Paper](./paper.md) for collaborative editing.
-- Watching stops after 200 polls or three stable reads; reopen the artifact to
-  start again.
+- Watches continue while the window is open for up to 200 polls (about ten
+  minutes); reopen the artifact to start a new watch. The seeded text fixture
+  changes once from version 1 to version 2 so the update path can be observed.
 - Sharing and saving require the conversation and file to still exist in the
   workspace.
 

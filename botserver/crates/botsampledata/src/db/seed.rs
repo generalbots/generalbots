@@ -47,6 +47,7 @@ pub fn seed(conn: &mut diesel::PgConnection) -> Result<(), String> {
         ("o365", seed_m365),
         ("drive", seed_drive),
         ("fiscal", seed_fiscal),
+        ("preview", seed_preview),
     ];
 
     for (name, seed_fn) in domains {

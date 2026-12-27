@@ -6,11 +6,13 @@ use axum::{
     response::IntoResponse,
     Json,
 };
+use base64::Engine;
 use botsecurity_core::content_disposition::{inline_disposition, sanitize_filename};
 use diesel::prelude::*;
 use std::collections::HashMap;
 use std::sync::Arc;
 
+use crate::preview_fixture::{self, FixtureLookup};
 use crate::vm;
 use crate::AgentService;
 
@@ -68,6 +70,39 @@ fn resolve_vm_name(
     Err(unauthorized("Missing credentials"))
 }
 
+/// Copies the HttpOnly session cookie into the Authorization header so
+/// cookie-only suite sessions authenticate on file reads without a JS token.
+fn attach_session_cookie(headers: &mut HeaderMap) {
+    if headers.contains_key(axum::http::header::AUTHORIZATION) {
+        return;
+    }
+    let cookie_token = headers
+        .get(axum::http::header::COOKIE)
+        .and_then(|value| value.to_str().ok())
+        .and_then(|cookies| {
+            cookies.split(';').find_map(|pair| {
+                let mut parts = pair.trim().splitn(2, '=');
+                let name = parts.next()?;
+                let value = parts.next()?;
+                if name == "gb-access-token" {
+                    Some(value.to_string())
+                } else {
+                    None
+                }
+            })
+        });
+    let token = cookie_token.filter(|value| !value.is_empty());
+    if let Some(token) = token {
+        if let Ok(value) = axum::http::HeaderValue::from_str(&format!("Bearer {token}")) {
+            headers.insert(axum::http::header::AUTHORIZATION, value);
+        }
+    }
+}
+
+fn fixture_caller(headers: &HeaderMap) -> Option<(uuid::Uuid, bool)> {
+    caller_uuid(headers).ok().map(|(_, user_id, admin)| (user_id, admin))
+}
+
 /// `GET /api/agent/vm/file?conversation_id=&path=` — fetch a file from the
 /// user's VM (base64-encoded) for preview/download in chat.
 pub async fn vm_file(
@@ -75,30 +110,13 @@ pub async fn vm_file(
     mut headers: HeaderMap,
     Query(params): Query<HashMap<String, String>>,
 ) -> Result<axum::response::Response, (StatusCode, String)> {
-    // Prefer Authorization header, then the session cookie, then the legacy
-    // `access_token` query parameter (kept only for compatibility; clients must
-    // not put bearer tokens in URLs because they leak into history/logs).
+    attach_session_cookie(&mut headers);
     if !headers.contains_key(axum::http::header::AUTHORIZATION) {
-        let cookie_token = headers
-            .get(axum::http::header::COOKIE)
-            .and_then(|value| value.to_str().ok())
-            .and_then(|cookies| {
-                cookies.split(';').find_map(|pair| {
-                    let mut parts = pair.trim().splitn(2, '=');
-                    let name = parts.next()?;
-                    let value = parts.next()?;
-                    if name == "gb-access-token" {
-                        Some(value.to_string())
-                    } else {
-                        None
-                    }
-                })
-            });
-        let token = cookie_token
-            .as_deref()
-            .or_else(|| params.get("access_token").map(String::as_str))
-            .filter(|t| !t.is_empty());
-        if let Some(token) = token {
+        if let Some(token) = params
+            .get("access_token")
+            .map(String::as_str)
+            .filter(|value| !value.is_empty())
+        {
             if let Ok(value) = axum::http::HeaderValue::from_str(&format!("Bearer {token}")) {
                 headers.insert(axum::http::header::AUTHORIZATION, value);
             }
@@ -108,7 +126,6 @@ pub async fn vm_file(
         .get("conversation_id")
         .cloned()
         .unwrap_or_else(String::new);
-    let vm_name = resolve_vm_name(&state, &headers, &conversation_id)?;
     let rel_path = params.get("path").cloned().unwrap_or_else(String::new);
     if conversation_id.is_empty() || rel_path.is_empty() {
         return Err((
@@ -121,26 +138,48 @@ pub async fn vm_file(
         return Err((StatusCode::BAD_REQUEST, "Invalid path".to_string()));
     }
     let clean_cid = vm::sanitize_id(&conversation_id)?;
-    let full_path = format!("/opt/vibe/conversations/{}/{}", clean_cid, rel_path);
-    // Execute base64 directly with the path as an argument: interpolating it
-    // into a shell command broke on quotes, and the shell guard rejects `$`.
-    let (ok, stdout, stderr) = vm::exec_in_vm(
-        &state,
-        &vm_name,
-        &["base64".into(), "-w0".into(), full_path],
-    )
-    .await?;
-    if !ok {
-        return Err((StatusCode::NOT_FOUND, format!("File not found: {}", stderr)));
-    }
-    let encoded = stdout.trim().to_string();
+    let raw_requested = params.contains_key("raw");
+    let fixture = preview_fixture::fixture_file_for(
+        state.pool(),
+        &conversation_id,
+        &rel_path,
+        fixture_caller(&headers),
+        raw_requested,
+    );
+    let encoded = match fixture {
+        FixtureLookup::Bytes(bytes) => base64::engine::general_purpose::STANDARD.encode(bytes),
+        FixtureLookup::Forbidden => {
+            return Err((
+                StatusCode::FORBIDDEN,
+                "File is not available to this account".to_string(),
+            ))
+        }
+        FixtureLookup::NotFound => {
+            return Err((StatusCode::NOT_FOUND, "File not found".to_string()))
+        }
+        FixtureLookup::NotFixture => {
+            let vm_name = resolve_vm_name(&state, &headers, &conversation_id)?;
+            let full_path = format!("/opt/vibe/conversations/{}/{}", clean_cid, rel_path);
+            // Execute base64 directly with the path as an argument: interpolating it
+            // into a shell command broke on quotes, and the shell guard rejects `$`.
+            let (ok, stdout, stderr) = vm::exec_in_vm(
+                &state,
+                &vm_name,
+                &["base64".into(), "-w0".into(), full_path],
+            )
+            .await?;
+            if !ok {
+                return Err((StatusCode::NOT_FOUND, format!("File not found: {}", stderr)));
+            }
+            stdout.trim().to_string()
+        }
+    };
     // `preview=1` renders Office packages (docx/xlsx/pptx) as a sanitized,
     // script-free HTML document (#1672) so the conversation previews them
     // inline instead of handing the file to an external viewer. Everything
     // goes through the same signed pipeline — same conversation scoping, same
     // path checks, same VM.
     if params.contains_key("preview") {
-        use base64::Engine;
         let bytes = base64::engine::general_purpose::STANDARD
             .decode(encoded.as_bytes())
             .map_err(|error| {
@@ -188,7 +227,6 @@ pub async fn vm_file(
     // `raw=1` serves the real bytes so a plain hyperlink downloads the file
     // itself (name, type and content), not a JSON envelope.
     if params.contains_key("raw") {
-        use base64::Engine;
         let bytes = base64::engine::general_purpose::STANDARD
             .decode(encoded.as_bytes())
             .map_err(|e| {
@@ -264,14 +302,14 @@ pub async fn vm_file(
 /// conversation `output/` folder for chat attachment rendering.
 pub async fn vm_files(
     State(state): State<Arc<AgentService>>,
-    headers: HeaderMap,
+    mut headers: HeaderMap,
     Query(params): Query<HashMap<String, String>>,
 ) -> Result<Json<serde_json::Value>, (StatusCode, String)> {
+    attach_session_cookie(&mut headers);
     let conversation_id = params
         .get("conversation_id")
         .cloned()
         .unwrap_or_else(String::new);
-    let vm_name = resolve_vm_name(&state, &headers, &conversation_id)?;
     if conversation_id.is_empty() {
         return Err((
             StatusCode::BAD_REQUEST,
@@ -279,6 +317,19 @@ pub async fn vm_files(
         ));
     }
     let clean_cid = vm::sanitize_id(&conversation_id)?;
+    if let Some(files) = preview_fixture::fixture_names_for(
+        state.pool(),
+        &conversation_id,
+        fixture_caller(&headers),
+    ) {
+        return Ok(Json(serde_json::json!({
+            "success": true,
+            "conversation_id": clean_cid,
+            "files": files,
+            "fixture": true,
+        })));
+    }
+    let vm_name = resolve_vm_name(&state, &headers, &conversation_id)?;
     let files = vm::list_conversation_output(&state, &vm_name, &clean_cid).await?;
     Ok(Json(serde_json::json!({
         "success": true,
