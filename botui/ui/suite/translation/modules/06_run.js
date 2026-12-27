@@ -201,7 +201,11 @@
   }
 
   function csvCell(value) {
-    return '"' + String(value == null ? "" : value).replace(/"/g, '""') + '"';
+    var text = String(value == null ? "" : value);
+    // Translation sources and targets are user-controlled. Keep spreadsheet
+    // apps from evaluating a cell as a formula when an exported CSV is opened.
+    if (/^[\s\uFEFF]*[=+\-@]/.test(text)) text = "'" + text;
+    return '"' + text.replace(/"/g, '""') + '"';
   }
 
   function visibleTargets() {
