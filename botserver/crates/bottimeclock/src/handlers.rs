@@ -103,6 +103,21 @@ pub struct NewClockEvent {
     pub notes: Option<String>,
 }
 
+/// Treat an identical punch as a retry only when its recorded timestamp is
+/// recent and not in the future. Imported rows or a clock correction can leave
+/// a future punch in the log; that must not suppress a new punch indefinitely.
+fn is_recent_duplicate(
+    last_kind: PunchKind,
+    last_at: chrono::DateTime<Utc>,
+    requested_kind: PunchKind,
+    now: chrono::DateTime<Utc>,
+) -> bool {
+    let elapsed = now.signed_duration_since(last_at);
+    last_kind == requested_kind
+        && elapsed >= chrono::Duration::zero()
+        && elapsed <= chrono::Duration::seconds(120)
+}
+
 pub async fn clock_in_out(headers: HeaderMap, Json(req): Json<NewClockEvent>) -> Result<Json<ClockEvent>, (StatusCode, String)> {
     ensure_schema_sync()?;
     let branch = resolve_branch(&headers)?;
@@ -118,9 +133,7 @@ pub async fn clock_in_out(headers: HeaderMap, Json(req): Json<NewClockEvent>) ->
     let day = reconcile::workday_date_for(branch, req.employee_id, now)?;
     let events = reconcile::events_for_day(branch, req.employee_id, day)?;
     if let Some(last) = events.last() {
-        let duplicate = last.kind == kind
-            && now.signed_duration_since(last.at) <= chrono::Duration::seconds(120);
-        if duplicate {
+        if is_recent_duplicate(last.kind, last.at, kind, now) {
             return Ok(Json(ClockEvent {
                 id: last.id,
                 employee_id: req.employee_id,
@@ -426,5 +439,30 @@ mod tests {
             approver_id_from_claim(Some("not-a-uuid".to_string())).map_err(|(status, _)| status),
             Err(StatusCode::FORBIDDEN)
         );
+    }
+
+    #[test]
+    fn future_punch_is_not_treated_as_a_recent_retry() {
+        let now = Utc::now();
+        let future = now + chrono::Duration::seconds(1);
+        assert!(!is_recent_duplicate(PunchKind::In, future, PunchKind::In, now));
+        assert!(is_recent_duplicate(
+            PunchKind::In,
+            now - chrono::Duration::seconds(120),
+            PunchKind::In,
+            now
+        ));
+        assert!(!is_recent_duplicate(
+            PunchKind::In,
+            now - chrono::Duration::seconds(121),
+            PunchKind::In,
+            now
+        ));
+        assert!(!is_recent_duplicate(
+            PunchKind::In,
+            now,
+            PunchKind::Out,
+            now
+        ));
     }
 }
