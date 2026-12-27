@@ -8,11 +8,11 @@ function renderFiles(files, options) {
     if (!files || files.length === 0) {
         content.innerHTML = '<div class="empty-state drive-empty-folder" role="status" aria-live="polite">'
             + '<svg width="64" height="64" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1" aria-hidden="true"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"></path></svg>'
-            + '<h3>This folder is empty</h3>'
-            + '<p>Upload files or create a new folder to get started.</p>'
+            + '<h3>' + escapeHtml(driveT("drive-empty-folder", "This folder is empty")) + '</h3>'
+            + '<p>' + escapeHtml(driveT("drive-empty-folder-desc", "Upload files or create a new folder to get started.")) + '</p>'
             + '<div class="empty-state-actions">'
-            + '<button type="button" class="btn-primary" aria-label="Upload files to this folder" onclick="(window.uploadFile || function(){ var b=document.getElementById(\'upload-btn\'); if(b) b.click(); })()">Upload files</button>'
-            + '<button type="button" class="btn-secondary-empty" aria-label="Create a new folder" onclick="(window.createFolder || (window.DriveModule && DriveModule.createFolder) || function(){})()">New folder</button>'
+            + '<button type="button" class="btn-primary" aria-label="' + escapeHtml(driveT("action-upload", "Upload")) + '" onclick="(window.uploadFile || function(){ var b=document.getElementById(\'upload-btn\'); if(b) b.click(); })()">' + escapeHtml(driveT("action-upload", "Upload")) + '</button>'
+            + '<button type="button" class="btn-secondary-empty" aria-label="' + escapeHtml(driveT("drive-new-folder", "New Folder")) + '" onclick="(window.createFolder || (window.DriveModule && DriveModule.createFolder) || function(){})()">' + escapeHtml(driveT("drive-new-folder", "New Folder")) + '</button>'
             + '</div>'
             + '</div>';
         return;
@@ -35,7 +35,7 @@ function renderFiles(files, options) {
     if (viewMode === "grid") {
         content.innerHTML = '<div class="file-grid">' + sorted.map(function(f) { return renderFileCard(f); }).join("") + '</div>';
     } else {
-        content.innerHTML = '<div class="file-list"><div class="file-list-header"><div class="file-col file-name-col" data-i18n="drive-state-name"></div><div class="file-col file-modified-col">Modified</div><div class="file-col file-size-col">Size</div><div class="file-col file-actions-col"></div></div>' + sorted.map(function(f) { return renderFileRow(f); }).join("") + '</div>';
+        content.innerHTML = '<div class="file-list"><div class="file-list-header"><div class="file-col file-name-col">' + escapeHtml(driveT("drive-state-name", "Name")) + '</div><div class="file-col file-modified-col">' + escapeHtml(driveT("drive-modified", "Modified")) + '</div><div class="file-col file-size-col">' + escapeHtml(driveT("drive-size", "Size")) + '</div><div class="file-col file-actions-col"></div></div>' + sorted.map(function(f) { return renderFileRow(f); }).join("") + '</div>';
     }
     renderDrivePageActions(content, pageOptions);
     bindFileEvents();
@@ -162,7 +162,7 @@ function renderFileRow(file) {
     var downloadIcon = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="7 10 12 15 17 10"></polyline><line x1="12" y1="15" x2="12" y2="3"></line></svg>';
     var moreIcon = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="1"></circle><circle cx="19" cy="12" r="1"></circle><circle cx="5" cy="12" r="1"></circle></svg>';
     var downloadBtn = !file.is_dir
-        ? '<button class="btn-icon-sm" title="Download" onclick="event.stopPropagation(); DriveModule.downloadFile(\'' + escapeJs(file.path) + '\', \'' + escapeJs(file.bucket || '') + '\')">' + downloadIcon + '</button>'
+        ? '<button class="btn-icon-sm" title="' + escapeHtml(driveT("drive-download", "Download")) + '" onclick="event.stopPropagation(); DriveModule.downloadFile(\'' + escapeJs(file.path) + '\', \'' + escapeJs(file.bucket || '') + '\')">' + downloadIcon + '</button>'
         : '';
     var starred = !!(window._starredPaths && window._starredPaths[file.path]) ||
         sessionStorage.getItem("drive-tab") === "starred";
@@ -170,7 +170,7 @@ function renderFileRow(file) {
         '" data-star-path="' + escapeHtml(file.path) + '"' +
         ' data-star-bucket="' + escapeHtml(file.bucket || "") + '"' +
         ' data-starred="' + (starred ? "1" : "0") + '"' +
-        ' title="' + (starred ? "Unstar" : "Star") + '"' +
+        ' title="' + escapeHtml(starred ? driveT("drive-unstar-action", "Unstar") : driveT("drive-star-action", "Star")) + '"' +
         ' onclick="event.stopPropagation(); DriveModule.toggleStarFromButton(this)">' +
         (starred ? "\u2605" : "\u2606") + '</button>';
     var kbTag = file.is_kb ? '<span class="kb-tag ' + (file.is_public ? "public" : "private") + '" title="' + (file.is_public ? "Public KB" : "Restricted KB") + '">' + (file.is_public ? "\uD83D\uDD13" : "\uD83D\uDD12") + ' KB</span>' : '';
@@ -178,7 +178,7 @@ function renderFileRow(file) {
     var formatChip = formatInfo
         ? '<span class="drive-format-chip" title="' + escapeHtml(formatInfo.title || "") + '">' + escapeHtml(driveFormatCategoryText(formatInfo)) + '</span>'
         : '';
-    return '<div class="drive-file-item has-more ' + (file.is_dir ? "folder" : "") + ' ' + selected + '" data-path="' + escapeHtml(file.path) + '" data-name="' + escapeHtml(file.name) + '" data-bucket="' + escapeHtml(file.bucket || "") + '" data-type="' + (file.is_dir ? "folder" : "file") + '" data-size="' + (file.size || 0) + '"' + driveClassificationAttributes(file) + driveFormatAttributes(file) + '><div class="file-col file-name-col"><input type="checkbox" class="file-checkbox" ' + checked + ' onclick="event.stopPropagation()" onchange="DriveModule.toggleSelection(\'' + escapeJs(file.path) + '\')">' + iconSvg + '<span class="file-item-name" title="' + escapeHtml(file.name) + '">' + escapeHtml(file.name) + '</span>' + formatChip + kbTag + '</div><div class="file-col file-modified-col">' + modifiedText + '</div><div class="file-col file-size-col">' + sizeText + '</div><div class="file-col file-actions-col">' + starBtn + downloadBtn + '<button type="button" class="btn-icon-sm drive-more-btn" title="More" onclick="event.stopPropagation(); DriveModule.showContextMenuFor(event, \'' + escapeJs(file.path) + '\')">' + moreIcon + '</button></div></div>';
+    return '<div class="drive-file-item has-more ' + (file.is_dir ? "folder" : "") + ' ' + selected + '" data-path="' + escapeHtml(file.path) + '" data-name="' + escapeHtml(file.name) + '" data-bucket="' + escapeHtml(file.bucket || "") + '" data-type="' + (file.is_dir ? "folder" : "file") + '" data-size="' + (file.size || 0) + '"' + driveClassificationAttributes(file) + driveFormatAttributes(file) + '><div class="file-col file-name-col"><input type="checkbox" class="file-checkbox" ' + checked + ' onclick="event.stopPropagation()" onchange="DriveModule.toggleSelection(\'' + escapeJs(file.path) + '\')">' + iconSvg + '<span class="file-item-name" title="' + escapeHtml(file.name) + '">' + escapeHtml(file.name) + '</span>' + formatChip + kbTag + '</div><div class="file-col file-modified-col">' + modifiedText + '</div><div class="file-col file-size-col">' + sizeText + '</div><div class="file-col file-actions-col">' + starBtn + downloadBtn + '<button type="button" class="btn-icon-sm drive-more-btn" title="' + escapeHtml(driveT("label-more", "More")) + '" onclick="event.stopPropagation(); DriveModule.showContextMenuFor(event, \'' + escapeJs(file.path) + '\')">' + moreIcon + '</button></div></div>';
 }
 
 function bindFileEvents() {
@@ -308,10 +308,10 @@ function renderSharedList(rows) {
     const el = document.getElementById("drive-content") || document.getElementById("file-grid");
     if (!el) return;
     if (!rows || rows.length === 0) {
-        el.innerHTML = '<div class="empty-state"><svg width="64" height="64" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"></path><circle cx="9" cy="7" r="4"></circle></svg><h3 data-i18n="drive-state-no-shared-folders-yet"></h3><p>Files shared with you by your team will appear here.</p></div>';
+        el.innerHTML = '<div class="empty-state"><svg width="64" height="64" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"></path><circle cx="9" cy="7" r="4"></circle></svg><h3>' + escapeHtml(driveT("drive-state-no-shared-folders-yet", "No shared folders yet")) + '</h3><p>' + escapeHtml(driveT("drive-shared-empty-desc", "Files shared with you appear here. Share one of yours to start a review.")) + '</p></div>';
         return;
     }
-    var html = '<table class="shares-table"><thead><tr><th>Name</th><th>Owner</th><th>Path</th><th>Permissions</th><th>Actions</th></tr></thead><tbody>';
+    var html = '<table class="shares-table"><thead><tr><th>' + escapeHtml(driveT("drive-state-name", "Name")) + '</th><th>' + escapeHtml(driveT("drive-shared-owner-heading", "Owner")) + '</th><th>' + escapeHtml(driveT("drive-shared-path-heading", "Path")) + '</th><th>' + escapeHtml(driveT("drive-shared-permissions-heading", "Permissions")) + '</th><th>' + escapeHtml(driveT("drive-shared-actions-heading", "Actions")) + '</th></tr></thead><tbody>';
     for (var i = 0; i < rows.length; i++) {
         var r = rows[i];
         var name = basename(r.path);
@@ -322,7 +322,7 @@ function renderSharedList(rows) {
             + '<td><span class="perm-badge perm-' + escapeHtml(r.permissions) + '">' + escapeHtml(r.permissions) + '</span></td>'
             + '<td><button type="button" class="btn-primary-sm"'
             + ' data-share-bucket="' + escapeHtml(r.bucket || "") + '"'
-            + ' data-share-path="' + escapeHtml(r.path || "") + '">Open</button></td>'
+            + ' data-share-path="' + escapeHtml(r.path || "") + '">' + escapeHtml(driveT("drive-open", "Open")) + '</button></td>'
             + '</tr>';
     }
     html += '</tbody></table>';

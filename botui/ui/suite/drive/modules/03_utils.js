@@ -1,5 +1,13 @@
 "use strict";
 
+function driveT(key, fallback, params) {
+    return typeof window.gbT === "function" ? window.gbT(key, fallback, params) : fallback;
+}
+
+function driveErrorText(key, fallback) {
+    return driveT(key, fallback);
+}
+
 function escapeHtml(str) {
     if (!str) return "";
     return String(str)
@@ -68,7 +76,7 @@ function getFileTypeClass(filename) {
 }
 
 function getFolderIcon() {
-    return '<svg width="20" height="20" viewBox="0 0 24 24" fill="#5f6368" stroke="none"><path d="M10 4H4c-1.1 0-1.99.9-1.99 2L2 18c0 1.1.9 2 2 2h16c1.1 0 2-.9 2-2V8c0-1.1-.9-2-2-2h-8l-2-2z"/></svg>';
+    return '<svg width="20" height="20" viewBox="0 0 24 24" fill="var(--id-muted)" stroke="none"><path d="M10 4H4c-1.1 0-1.99.9-1.99 2L2 18c0 1.1.9 2 2 2h16c1.1 0 2-.9 2-2V8c0-1.1-.9-2-2-2h-8l-2-2z"/></svg>';
 }
 
 function getFileIcon(filename) {
@@ -83,32 +91,30 @@ function getFileIcon(filename) {
 }
 
 function getGborgIcon() {
-    return '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#f59e0b" stroke-width="2"><circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/></svg>';
+    return '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="var(--id-accent)" stroke-width="2"><circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/></svg>';
 }
 
-var ERROR_FRIENDLY = {
-    "Failed to fetch": "Could not reach the server. Check your connection.",
-    "NetworkError": "Network problem. Please check your internet.",
-    "502 Bad Gateway": "The server is starting up. Try again in a moment.",
-    "503 Service Unavailable": "The server is temporarily busy. Try again shortly.",
-    "500 Internal Server Error": "Something went wrong on the server.",
-    "NoSuchBucket": "Your storage is being set up. Try again in a moment.",
-    "bucket does not exist": "Your storage is being set up. Try again in a moment.",
-    "Request failed": "The request could not be completed. Please try again.",
-    "401": "You need to sign in to access this.",
-    "403": "You don't have permission for this action.",
-    "timeout": "The request took too long. Please try again.",
-    "ECONNREFUSED": "The server isn't running yet. Please wait a moment.",
-    "DNS resolution failed": "Could not find the server. Check your connection.",
-};
-
 function humanizeError(msg) {
-    if (!msg) return "Something went wrong. Please try again.";
+    if (!msg) return driveErrorText("drive-error-generic", "Something went wrong. Please try again.");
     var s = String(msg);
-    for (var pattern in ERROR_FRIENDLY) {
-        if (s.indexOf(pattern) !== -1) return ERROR_FRIENDLY[pattern];
+    if (/Failed to fetch|NetworkError|ECONNREFUSED|DNS resolution|Network problem/i.test(s)) {
+        return driveErrorText("drive-error-network", "Could not reach the server. Check your connection.");
     }
-    if (/^HTTP \d{3}$/.test(s)) return "Server error (" + s + "). Please try again.";
+    if (/(^|\D)401(\D|$)|Unauthorized|sign in/i.test(s)) {
+        return driveErrorText("drive-error-unauthorized", "You need to sign in to access this.");
+    }
+    if (/(^|\D)403(\D|$)|Forbidden|Access denied|don't have permission|permission denied/i.test(s)) {
+        return driveErrorText("drive-error-forbidden", "You don't have permission for this action.");
+    }
+    if (/(^|\D)404(\D|$)|NoSuchKey|not found/i.test(s)) {
+        return driveErrorText("drive-error-not-found", "The file or folder was not found.");
+    }
+    if (/502|503|Service Unavailable|busy|starting up|timeout|timed out/i.test(s)) {
+        return driveErrorText("drive-error-unavailable", "The server is temporarily busy. Try again shortly.");
+    }
+    if (/500|Internal Server Error/i.test(s)) {
+        return driveErrorText("drive-error-server", "Something went wrong on the server.");
+    }
     return s;
 }
 

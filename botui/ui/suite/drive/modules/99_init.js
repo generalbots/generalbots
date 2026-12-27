@@ -275,6 +275,7 @@ window.DriveModule = {
     revokeShareLink: revokeShareLink,
     copyLink: copyLink,
     duplicateItem: duplicateItem,
+    compressToZip: compressToZip,
     copyPathToClipboard: copyPathToClipboard,
     pasteInto: pasteInto,
     askAIOnFile: askAIOnFile,

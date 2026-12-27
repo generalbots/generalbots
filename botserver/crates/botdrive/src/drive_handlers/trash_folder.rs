@@ -89,10 +89,13 @@ pub(super) async fn remove_folder_marker(
 ) -> Result<(), (StatusCode, Json<serde_json::Value>)> {
     let marker = folder_marker(key);
     revoke_links_for_key(state, bucket, &marker)?;
-    if let Err(e) = drive.delete_object(bucket, &marker).await {
-        log::warn!("Failed to delete trashed folder marker {bucket}/{marker}: {e}");
-    }
-    Ok(())
+    drive.delete_object(bucket, &marker).await.map_err(|e| {
+        botlog::safe_error!("drive trash folder marker delete failed for {bucket}/{marker}: {e}");
+        err(
+            StatusCode::INTERNAL_SERVER_ERROR,
+            "Could not move the folder to Trash",
+        )
+    })
 }
 
 #[cfg(test)]

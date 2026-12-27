@@ -57,6 +57,12 @@ fn only_a_storage_absence_answer_counts_as_a_new_object() {
     assert!(reports_absence(
         "S3 GET failed with status 404 Not Found: NoSuchBucket"
     ));
+    assert!(reports_absence(
+        "S3 GET failed: The specified key does not exist."
+    ));
+    assert!(reports_absence(
+        "S3 GET failed with status 404 Not Found for bucket/key/"
+    ));
     assert!(
         !reports_absence("S3 GET failed with status 503 Service Unavailable: busy"),
         "a 5xx is not proof of absence"

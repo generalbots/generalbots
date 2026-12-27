@@ -88,6 +88,7 @@ mod open_file;
 mod public_link_url;
 mod read_scope;
 mod search_files;
+mod search_folders;
 mod share_email;
 mod share_email_send;
 mod share_guard;

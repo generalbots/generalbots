@@ -55,54 +55,72 @@ function shareFile(path) {
     modal.style.cssText = "position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: color-mix(in srgb, var(--id-paper) 85%, transparent); display: flex; align-items: center; justify-content: center; z-index: var(--z-system); backdrop-filter: blur(8px);";
     const container = document.createElement("div");
     container.style.cssText = "background: var(--id-surface-solid); border:1px solid var(--id-line); border-radius: var(--id-radius-control); width: 90%; max-width: 560px; padding: 24px; box-shadow: 0 25px 50px -12px color-mix(in srgb, var(--id-overlay) 50%, transparent);";
+    var titleText = driveT("drive-share-modal-title", 'Share "{name}"', { name: fileName });
+    var expiresLabel = driveT("drive-share-expires", "Link expires");
+    var expiry1 = driveT("drive-share-expiry-1", "In 1 day");
+    var expiry7 = driveT("drive-share-expiry-7", "In 7 days");
+    var expiry30 = driveT("drive-share-expiry-30", "In 30 days");
+    var expiryNever = driveT("drive-share-expiry-never", "Never (not recommended)");
+    var createLabel = driveT("drive-create-link", "Create link");
+    var copyLabel = driveT("drive-copy", "Copy");
+    var revokeLabel = driveT("drive-revoke", "Revoke");
+    var personTitle = driveT("drive-share-with-person", "Share with a person");
+    var recipientPlaceholder = driveT("drive-share-recipient-placeholder", "Email or username");
+    var canView = driveT("drive-can-view", "Can view");
+    var canEdit = driveT("drive-can-edit", "Can edit");
+    var recipientHint = driveT("drive-type-at-least-two-characters-to-find-an-account", "Type at least two characters to find an account.");
+    var emailTitle = driveT("drive-share-send-email-heading", "Send the link by email");
+    var loadingLabel = driveT("label-loading", "Loading...");
+    var emailToPlaceholder = driveT("drive-share-email-to-placeholder", "name@example.com, other@example.com");
+    var optionalMessage = driveT("drive-share-optional-message", "Optional message");
+    var sendLabel = driveT("drive-share-send-link", "Send link");
+    var closeLabel = driveT("action-close", "Close");
+    var expiring = function (key, label) { return '<option value="' + key + '"' + (key === "7" ? " selected" : "") + '>' + escapeHtml(label) + '</option>'; };
     container.innerHTML =
         '<div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:16px;">' +
-        '<h3 style="margin:0; color:var(--id-muted); font-size:1.25rem;">Share "' + escapeHtml(fileName) + '"</h3>' +
+        '<h3 style="margin:0; color:var(--id-muted); font-size:1.25rem;">' + escapeHtml(titleText) + '</h3>' +
         '<button onclick="document.getElementById(\'share-modal\').remove()" style="background:none; border:none; color:var(--id-muted); font-size: var(--id-text-3xl); cursor:pointer;">\u00D7</button></div>' +
         '<div style="display:flex; gap:10px; align-items:center; margin-bottom:12px;">' +
-        '<label for="share-expiry" style="color:var(--id-muted); font-size: var(--id-text-xs);">Link expires</label>' +
+        '<label for="share-expiry" style="color:var(--id-muted); font-size: var(--id-text-xs);">' + escapeHtml(expiresLabel) + '</label>' +
         '<select id="share-expiry" style="background:var(--id-paper); border:1px solid var(--id-line); border-radius: var(--id-radius-sm); color:var(--id-muted); padding:8px 10px; font-size: var(--id-text-xs);">' +
-        '<option value="7" selected>In 7 days</option>' +
-        '<option value="1">In 1 day</option>' +
-        '<option value="30">In 30 days</option>' +
-        '<option value="never">Never (not recommended)</option>' +
+        expiring("7", expiry7) + expiring("1", expiry1) + expiring("30", expiry30) + expiring("never", expiryNever) +
         '</select>' +
-        '<button id="share-create-btn" onclick="DriveModule.createShareLinkNow(\'' + escapeJs(path) + '\')" style="margin-left:auto; background:var(--id-accent); border:none; border-radius: var(--id-radius-sm); color:var(--id-surface-solid); padding:8px 16px; cursor:pointer; font-weight:500; font-size: var(--id-text-xs);">Create link</button>' +
+        '<button id="share-create-btn" onclick="DriveModule.createShareLinkNow(\'' + escapeJs(path) + '\')" style="margin-left:auto; background:var(--id-accent); border:none; border-radius: var(--id-radius-sm); color:var(--id-surface-solid); padding:8px 16px; cursor:pointer; font-weight:500; font-size: var(--id-text-xs);">' + escapeHtml(createLabel) + '</button>' +
         '</div>' +
-        '<p id="share-status" style="color:var(--id-muted); font-size: var(--id-text-xs); margin:0 0 12px;"></p>' +
+        '<p id="share-status" role="status" aria-live="polite" style="color:var(--id-muted); font-size: var(--id-text-xs); margin:0 0 12px;"></p>' +
         '<div id="share-link-row" style="display:none; gap:8px; margin-bottom:16px;">' +
         '<input type="text" id="share-link-input" readonly value="" style="flex-grow:1; background:var(--id-paper); border:1px solid var(--id-line); border-radius: var(--id-radius-sm); color:var(--id-muted); padding:10px 14px; font-size: var(--id-text-xs);" />' +
-        '<button onclick="DriveModule.copyShareLink()" style="background:var(--id-accent); border:none; border-radius: var(--id-radius-sm); color:var(--id-surface-solid); padding:0 16px; cursor:pointer; font-weight:500; font-size: var(--id-text-xs);">Copy</button>' +
-        '<button onclick="DriveModule.revokeShareLinkFromModal(\'' + escapeJs(path) + '\')" style="background:var(--id-danger); border:none; border-radius: var(--id-radius-sm); color:var(--id-surface-solid); padding:0 16px; cursor:pointer; font-weight:500; font-size: var(--id-text-xs);">Revoke</button>' +
+        '<button onclick="DriveModule.copyShareLink()" style="background:var(--id-accent); border:none; border-radius: var(--id-radius-sm); color:var(--id-surface-solid); padding:0 16px; cursor:pointer; font-weight:500; font-size: var(--id-text-xs);">' + escapeHtml(copyLabel) + '</button>' +
+        '<button onclick="DriveModule.revokeShareLinkFromModal(\'' + escapeJs(path) + '\')" style="background:var(--id-danger); border:none; border-radius: var(--id-radius-sm); color:var(--id-surface-solid); padding:0 16px; cursor:pointer; font-weight:500; font-size: var(--id-text-xs);">' + escapeHtml(revokeLabel) + '</button>' +
         '</div>' +
         '<div id="share-person-section" style="border-top:1px solid var(--id-line); padding-top:14px;">' +
-        '<h4 style="margin:0 0 8px; color:var(--id-muted); font-size: var(--id-text-sm);">Share with a person</h4>' +
+        '<h4 style="margin:0 0 8px; color:var(--id-muted); font-size: var(--id-text-sm);">' + escapeHtml(personTitle) + '</h4>' +
         '<div style="display:flex; gap:8px;">' +
-        '<input id="share-recipient-input" type="search" placeholder="Email or username" autocomplete="off" style="flex-grow:1; background:var(--id-paper); border:1px solid var(--id-line); border-radius: var(--id-radius-sm); color:var(--id-muted); padding:9px 12px; font-size: var(--id-text-xs);" />' +
+        '<input id="share-recipient-input" type="search" placeholder="' + escapeHtml(recipientPlaceholder) + '" autocomplete="off" style="flex-grow:1; background:var(--id-paper); border:1px solid var(--id-line); border-radius: var(--id-radius-sm); color:var(--id-muted); padding:9px 12px; font-size: var(--id-text-xs);" />' +
         '<select id="share-role" style="background:var(--id-paper); border:1px solid var(--id-line); border-radius: var(--id-radius-sm); color:var(--id-muted); padding:9px 10px; font-size: var(--id-text-xs);">' +
-        '<option value="read">Can view</option>' +
-        '<option value="write">Can edit</option>' +
+        '<option value="read">' + escapeHtml(canView) + '</option>' +
+        '<option value="write">' + escapeHtml(canEdit) + '</option>' +
         '</select>' +
         '</div>' +
         '<div id="share-recipient-results" style="margin-top:8px;"></div>' +
-        '<p id="share-recipient-status" style="color:var(--id-muted); font-size: var(--id-text-xs); margin:8px 0 0;">Type at least two characters to find an account.</p>' +
+        '<p id="share-recipient-status" style="color:var(--id-muted); font-size: var(--id-text-xs); margin:8px 0 0;">' + escapeHtml(recipientHint) + '</p>' +
         '</div>' +
         '<div style="border-top:1px solid var(--id-line); padding-top:14px; margin-top:14px;">' +
-        '<h4 style="margin:0 0 8px; color:var(--id-muted); font-size: var(--id-text-sm);">Send the link by email</h4>' +
+        '<h4 style="margin:0 0 8px; color:var(--id-muted); font-size: var(--id-text-sm);">' + escapeHtml(emailTitle) + '</h4>' +
         '<div style="display:flex; gap:8px; margin-bottom:8px;">' +
         '<select id="share-email-sender" style="background:var(--id-paper); border:1px solid var(--id-line); border-radius: var(--id-radius-sm); color:var(--id-muted); padding:9px 10px; font-size: var(--id-text-xs); max-width:220px;">' +
-        '<option value="">Loading senders…</option>' +
+        '<option value="">' + escapeHtml(loadingLabel) + '</option>' +
         '</select>' +
-        '<input id="share-email-to" type="text" placeholder="name@example.com, other@example.com" autocomplete="off" style="flex-grow:1; background:var(--id-paper); border:1px solid var(--id-line); border-radius: var(--id-radius-sm); color:var(--id-muted); padding:9px 12px; font-size: var(--id-text-xs);" />' +
+        '<input id="share-email-to" type="text" placeholder="' + escapeHtml(emailToPlaceholder) + '" autocomplete="off" style="flex-grow:1; background:var(--id-paper); border:1px solid var(--id-line); border-radius: var(--id-radius-sm); color:var(--id-muted); padding:9px 12px; font-size: var(--id-text-xs);" />' +
         '</div>' +
-        '<textarea id="share-email-message" rows="2" placeholder="Optional message" style="width:100%; box-sizing:border-box; background:var(--id-paper); border:1px solid var(--id-line); border-radius: var(--id-radius-sm); color:var(--id-muted); padding:9px 12px; font-size: var(--id-text-xs); resize:vertical;"></textarea>' +
+        '<textarea id="share-email-message" rows="2" placeholder="' + escapeHtml(optionalMessage) + '" style="width:100%; box-sizing:border-box; background:var(--id-paper); border:1px solid var(--id-line); border-radius: var(--id-radius-sm); color:var(--id-muted); padding:9px 12px; font-size: var(--id-text-xs); resize:vertical;"></textarea>' +
         '<div style="display:flex; align-items:center; gap:10px; margin-top:8px;">' +
-        '<button id="share-email-send" onclick="DriveModule.sendShareEmail(\'' + escapeJs(path) + '\')" style="background:var(--id-accent); border:none; border-radius: var(--id-radius-sm); color:var(--id-surface-solid); padding:9px 16px; cursor:pointer; font-weight:500; font-size: var(--id-text-xs);">Send link</button>' +
-        '<span id="share-email-status" style="color:var(--id-muted); font-size: var(--id-text-xs);"></span>' +
+        '<button id="share-email-send" onclick="DriveModule.sendShareEmail(\'' + escapeJs(path) + '\')" style="background:var(--id-accent); border:none; border-radius: var(--id-radius-sm); color:var(--id-surface-solid); padding:9px 16px; cursor:pointer; font-weight:500; font-size: var(--id-text-xs);">' + escapeHtml(sendLabel) + '</button>' +
+        '<span id="share-email-status" role="status" aria-live="polite" style="color:var(--id-muted); font-size: var(--id-text-xs);"></span>' +
         '</div>' +
         '</div>' +
         '<div style="display:flex; justify-content:flex-end; margin-top:16px;">' +
-        '<button onclick="document.getElementById(\'share-modal\').remove()" style="background:var(--id-fill); border:none; border-radius: var(--id-radius-sm); color:var(--id-muted); padding:10px 20px; cursor:pointer; font-weight:500; font-size: var(--id-text-xs);">Close</button>' +
+        '<button onclick="document.getElementById(\'share-modal\').remove()" style="background:var(--id-fill); border:none; border-radius: var(--id-radius-sm); color:var(--id-muted); padding:10px 20px; cursor:pointer; font-weight:500; font-size: var(--id-text-xs);">' + escapeHtml(closeLabel) + '</button>' +
         '</div>';
     modal.appendChild(container);
     document.body.appendChild(modal);
@@ -157,9 +175,9 @@ function shareLinkReach(url) {
         var host = new URL(url, window.location.href).hostname.toLowerCase();
         if (host === "localhost" || host === "127.0.0.1" || host === "::1" ||
             host === "[::1]" || host.endsWith(".localhost")) {
-            return "Only this machine can open this link.";
+            return driveT("drive-share-reach-local", "Only this machine can open this link.");
         }
-        return "Anyone who can reach " + host + " can open this link.";
+        return driveT("drive-share-reach-host", "Anyone who can reach {host} can open this link.", { host: host });
     } catch (e) {
         return "";
     }
@@ -260,10 +278,10 @@ async function shareWithRecipient(path, recipientId, email) {
                 scope: currentScope,
             }),
         });
-        if (status) status.textContent = gbT("drive-str-shared-with", "Shared with ") + (email || "the selected account") + ". It now appears in their Shared tab.";
-        showNotification("Shared with " + (email || "the selected account"), "success");
+        if (status) status.textContent = driveT("drive-str-shared-with", "Shared with") + " " + (email || "the selected account") + ". It now appears in their Shared tab.";
+        showNotification(driveT("drive-str-shared-with", "Shared with") + " " + (email || "the selected account"), "success");
     } catch (err) {
-        if (status) status.textContent = gbT("drive-str-share-failed", "Share failed: ") + err.message;
+        if (status) status.textContent = driveT("drive-str-share-failed", "Share failed:") + " " + humanizeError(err.message);
     }
 }
 

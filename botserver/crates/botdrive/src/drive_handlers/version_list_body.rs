@@ -99,7 +99,11 @@ impl SnapshotFailure {
 /// must keep the current bytes instead of treating them as a new object.
 fn reports_absence(error: &str) -> bool {
     let error = error.to_ascii_lowercase();
-    error.contains("status 404") || error.contains("nosuchkey") || error.contains("nosuchbucket")
+    error.contains("status 404")
+        || error.contains("nosuchkey")
+        || error.contains("no such key")
+        || error.contains("nosuchbucket")
+        || error.contains("the specified key does not exist")
 }
 
 /// Copies the current object aside without applying retention. The outcome is

@@ -8,7 +8,7 @@ function copyToClipboard(path, bucket) {
     clipboardFileBuckets = {};
     clipboardFileBuckets[path] = bucket || driveBucketForPath(path);
     clipboardOperation = "copy";
-    showNotification("Copied to clipboard", "info");
+    showNotification(driveT("drive-copied-to-clipboard", "Copied to clipboard"), "info");
 }
 
 function cutToClipboard(path, bucket) {
@@ -16,7 +16,7 @@ function cutToClipboard(path, bucket) {
     clipboardFileBuckets = {};
     clipboardFileBuckets[path] = bucket || driveBucketForPath(path);
     clipboardOperation = "cut";
-    showNotification("Cut to clipboard", "info");
+    showNotification(driveT("drive-cut-to-clipboard", "Cut to clipboard"), "info");
 }
 
 function copySelected() {
@@ -26,7 +26,7 @@ function copySelected() {
         clipboardFileBuckets[path] = driveBucketForPath(path);
     });
     clipboardOperation = "copy";
-    showNotification(clipboardFiles.length + " item(s) copied", "info");
+    showNotification(driveT("drive-clipboard-copied", "Copied {count} item(s)", { count: clipboardFiles.length }), "info");
 }
 
 function cutSelected() {
@@ -36,7 +36,7 @@ function cutSelected() {
         clipboardFileBuckets[path] = driveBucketForPath(path);
     });
     clipboardOperation = "cut";
-    showNotification(clipboardFiles.length + " item(s) cut", "info");
+    showNotification(driveT("drive-clipboard-cut", "Cut {count} item(s)", { count: clipboardFiles.length }), "info");
 }
 
 async function pasteFiles() {
@@ -55,7 +55,7 @@ async function pasteFiles() {
                 body: JSON.stringify({
                     source_bucket: sourceBucket,
                     source_path: sourcePath,
-                    dest_bucket: currentBucket || sourceBucket,
+                    dest_bucket: currentBucket || getEffectiveBucket() || sourceBucket,
                     dest_path: destPath,
                     scope: currentScope,
                 }),
@@ -69,12 +69,16 @@ async function pasteFiles() {
     if (operation === "cut") { clipboardFiles = []; clipboardFileBuckets = {}; clipboardOperation = null; }
     if (failures.length) {
         showNotification(
-            (operation === "copy" ? "Copied" : "Moved") + " " + processed + " of " +
-                (processed + failures.length) + " item(s); failed: " + failures.join(", "),
+            (operation === "copy"
+                ? driveT("drive-clipboard-copied", "Copied {count} item(s)", { count: processed })
+                : driveT("drive-clipboard-moved", "Moved {count} item(s)", { count: processed }))
+                + "; " + driveT("drive-clipboard-paste-failed", "{count} item(s) failed and were kept for retry", { count: failures.length }),
             "warning"
         );
     } else {
-        showNotification((operation === "copy" ? "Copied" : "Moved") + " " + processed + " item(s)", "success");
+        showNotification(operation === "copy"
+            ? driveT("drive-clipboard-copied", "Copied {count} item(s)", { count: processed })
+            : driveT("drive-clipboard-moved", "Moved {count} item(s)", { count: processed }), "success");
     }
     loadFiles(currentPath, currentBucket);
 }
@@ -83,12 +87,12 @@ async function restoreTrash(id) {
     try {
         await apiRequest("/trash/restore", {
             method: "POST",
-            body: JSON.stringify({ id: id }),
+            body: JSON.stringify({ id: id, scope: currentScope }),
         });
-        showNotification("Item restored", "success");
+        showNotification(driveT("drive-item-restored", "Item restored"), "success");
         loadTrashFiles();
     } catch (err) {
-        showNotification("Restore failed: " + humanizeError(err.message), "error");
+        showNotification(driveT("drive-restore-failed", "Restore failed: {error}", { error: humanizeError(err.message) }), "error");
     }
 }
 
@@ -96,7 +100,7 @@ async function emptyTrash() {
     var ok = await new Promise(function (resolve) {
         if (window.GBModal && typeof window.GBModal.confirm === "function") {
             try {
-                window.GBModal.confirm(gbT("drive-permanently-delete-all-items-in-trash-this-canno", "Permanently delete all items in trash? This cannot be undone."), "Confirm", function () { resolve(true); }, function () { resolve(false); });
+                window.GBModal.confirm(driveT("drive-permanently-delete-all-items-in-trash-this-canno", "Permanently delete all items in trash? This cannot be undone."), driveT("drive-confirm-title", "Confirm"), function () { resolve(true); }, function () { resolve(false); });
                 return;
             } catch (e) {   }
         }
@@ -106,13 +110,13 @@ async function emptyTrash() {
     try {
         const result = await apiRequest("/trash/empty", { method: "POST", body: JSON.stringify({ scope: currentScope }) });
         if (result && result.failed) {
-            showNotification(gbT("recycle-empty-partial", "{count} item(s) could not be deleted and remain in the Recycle Bin.", { count: result.failed }), "warning");
+            showNotification(driveT("drive-empty-trash-failed", "Empty trash failed: {error}", { error: String(result.failed) }), "warning");
         } else {
-            showNotification("Trash emptied", "success");
+            showNotification(driveT("drive-trash-emptied", "Trash emptied"), "success");
         }
         loadTrashFiles();
     } catch (err) {
-        showNotification("Empty trash failed: " + humanizeError(err.message), "error");
+        showNotification(driveT("drive-empty-trash-failed", "Empty trash failed: {error}", { error: humanizeError(err.message) }), "error");
     }
 }
 
