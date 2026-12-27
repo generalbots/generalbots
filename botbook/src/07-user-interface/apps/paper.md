@@ -11,6 +11,7 @@
 ## Overview
 
 Paper is the AI-powered writing app in General Bots Suite. Create documents, reports, letters, and more with help from your AI assistant. Paper understands context, suggests improvements, and helps you write faster and better.
+The Quicknote view formats its date labels with the browser when the shared suite date helper is not loaded, so a standalone view still initializes.
 
 ---
 
