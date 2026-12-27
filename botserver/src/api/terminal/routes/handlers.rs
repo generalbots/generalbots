@@ -11,6 +11,7 @@ use crate::security::auth_api::types::AuthenticatedUser;
 use super::super::{TerminalEvent, TerminalExit, TerminalSession};
 use super::audit_store;
 use super::authz;
+#[cfg(feature = "vibe")]
 use super::create::reconcile_terminal_vm;
 use super::{KillTerminalRequest, TerminalRouterState};
 
