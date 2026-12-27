@@ -31,7 +31,7 @@ Campaigns is the marketing campaign manager in General Bots Suite. Create, sched
 | Channel | Capabilities |
 |---------|-------------|
 | Email | HTML templates, attachments, tracking |
-| WhatsApp | Rich messages, media, buttons |
+| WhatsApp Business | Messages to the selected campaign recipient list through a configured transport. WhatsApp Channels publishing is not supported. |
 | Social | Posts to LinkedIn, Twitter, Facebook |
 | SMS | Text message campaigns |
 | Push | Browser push notifications |

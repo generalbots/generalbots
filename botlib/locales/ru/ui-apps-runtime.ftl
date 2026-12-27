@@ -691,6 +691,9 @@ campaigns-publish-campaign-title = ▪ Издательская кампания
 campaigns-recipient-list = Список получателей
 
 # semantic i18n key (#2542)
+campaigns-whatsapp-business = WhatsApp Business
+campaigns-whatsapp-channels-unsupported = Сообщения WhatsApp Business используют выбранный список получателей и настроенный способ доставки. Публикация в каналах WhatsApp не поддерживается.
+
 campaigns-instagram-feed-post = :: Инстаграм (платная должность)
 
 # semantic i18n key (#2542)
