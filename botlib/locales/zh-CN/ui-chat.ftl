@@ -195,6 +195,7 @@ projector-code-info = code.rs
 
 # Projector viewer control (#2542)
 chat-projector-rotate = 旋转
+projector-input-destination = 内容查看器
 
 # -----------------------------------------------------------------------------
 # #2328 — loading / empty / error state copy
@@ -631,6 +632,25 @@ chat-controls-tools-section = 更多工具
 # Chat header / app chrome (#3987)
 chat-conversation-untitled = 无标题对话
 chat-conversation-active = 当前对话：{ $title }
+chat-conversation-clear = 清除上下文
+chat-conversation-cleared = 对话上下文已清除
+chat-conversation-copy-link = 复制链接
+chat-conversation-delete = 删除
+chat-conversation-delete-confirm = 删除此对话？
+chat-conversation-delete-failed = 删除对话失败
+chat-conversation-delete-title = 删除对话
+chat-conversation-delete-unavailable = 确认对话框不可用
+chat-conversation-deleted = 对话已删除
+chat-conversation-export-json = 导出记录 (.json)
+chat-conversation-export-md = 导出记录 (.md)
+chat-conversation-exported = 对话已导出
+chat-conversation-link-copied = 对话链接已复制
+chat-conversation-link-copy-failed = 复制链接失败
+chat-conversation-menu = 对话菜单
+chat-conversation-rename = 重命名
+chat-conversation-rename-failed = 重命名对话失败
+chat-conversation-renamed = 对话已重命名
+chat-conversation-title = 对话标题
 chat-parity-where-browser = 浏览器插件 · 免费 AI
 chat-parity-sub-browser = 已配对的浏览器插件
 chat-parity-browser-title = 浏览器插件 · 免费 AI

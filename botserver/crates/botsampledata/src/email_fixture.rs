@@ -197,6 +197,29 @@ mod tests {
     }
 
     #[test]
+    fn fixture_ids_are_isolated_per_sample_user() {
+        let alice_id = fixture_id(
+            uuid::Uuid::from_u128(0x7000_0000_0000_0000_0000_0000_0000_0011),
+            "message:welcome",
+        );
+        let bob_id = fixture_id(
+            uuid::Uuid::from_u128(0x7000_0000_0000_0000_0000_0000_0000_0012),
+            "message:welcome",
+        );
+        let owner_id = fixture_id(SAMPLE_USER_ID, "message:welcome");
+        assert_ne!(alice_id, bob_id);
+        assert_ne!(alice_id, owner_id);
+        assert_ne!(bob_id, owner_id);
+        assert_eq!(
+            alice_id,
+            fixture_id(
+                uuid::Uuid::from_u128(0x7000_0000_0000_0000_0000_0000_0000_0011),
+                "message:welcome",
+            )
+        );
+    }
+
+    #[test]
     fn fixture_covers_mailbox_views_and_attachments() {
         let folders: HashSet<&str> = MESSAGES.iter().map(|message| message.folder).collect();
         for folder in ["INBOX", "Sent", "Work", "Finance", "archive"] {

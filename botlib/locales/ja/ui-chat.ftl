@@ -195,6 +195,7 @@ projector-code-info = code.rs
 
 # Projector viewer control (#2542)
 chat-projector-rotate = 回転
+projector-input-destination = コンテンツビューア
 
 # -----------------------------------------------------------------------------
 # #2328 — loading / empty / error state copy
@@ -631,6 +632,25 @@ chat-controls-tools-section = その他のツール
 # Chat header / app chrome (#3987)
 chat-conversation-untitled = タイトルなしの会話
 chat-conversation-active = アクティブな会話: { $title }
+chat-conversation-clear = コンテキストをクリア
+chat-conversation-cleared = 会話のコンテキストをクリアしました
+chat-conversation-copy-link = リンクをコピー
+chat-conversation-delete = 削除
+chat-conversation-delete-confirm = この会話を削除しますか？
+chat-conversation-delete-failed = 会話を削除できませんでした
+chat-conversation-delete-title = 会話を削除
+chat-conversation-delete-unavailable = 確認ダイアログを利用できません
+chat-conversation-deleted = 会話を削除しました
+chat-conversation-export-json = トランスクリプトをエクスポート (.json)
+chat-conversation-export-md = トランスクリプトをエクスポート (.md)
+chat-conversation-exported = 会話をエクスポートしました
+chat-conversation-link-copied = 会話のリンクをコピーしました
+chat-conversation-link-copy-failed = リンクをコピーできませんでした
+chat-conversation-menu = 会話メニュー
+chat-conversation-rename = 名前を変更
+chat-conversation-rename-failed = 会話の名前を変更できませんでした
+chat-conversation-renamed = 会話の名前を変更しました
+chat-conversation-title = 会話のタイトル
 chat-parity-where-browser = ブラウザー拡張 · 無料 AI
 chat-parity-sub-browser = ペア設定済みのブラウザー拡張
 chat-parity-browser-title = ブラウザー拡張 · 無料 AI

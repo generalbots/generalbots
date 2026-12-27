@@ -310,6 +310,19 @@ treat as "use the server's value".
 
 ## Storage and Scope
 
+### Sample workspace
+
+The branch common pack (`botserver/crates/botsampledata/src/branch/seed.rs`
+`seed_calendar` and `branch/common/extras.rs` `calendar`) seeds one Sample
+Calendar, two private confirmed events, one bookable meeting room and one
+accepted attendee using deterministic branch-bound UUIDv5 ids and
+`ON CONFLICT (id) DO NOTHING`. Seeding writes no outbound invitations and no
+reminders. `botserver sampledata preview --branch <uuid>` lists the rows before
+an operator enables the pack; the same fixture is used as the offline base for
+the two-user Calendar UAT in `UAT.md`. Invitations created in the UI are sent
+through the normal email/iMIP path, and attendee RSVP state is stored in
+`calendar_event_attendees` (`botcalendar/src/invitations.rs`).
+
 Every calendar and event row is written inside a tenant scope. The `calendars`
 and `calendar_events` tables each declare three scope columns, and all three are
 `NOT NULL` without a default:

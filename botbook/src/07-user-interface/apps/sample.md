@@ -77,6 +77,27 @@ botserver sampledata enable --branch <uuid> --yes --overlay all
 botserver sampledata disable --branch <uuid> --overlay documents,media
 ```
 
+## Two-user UAT fixture coverage (#2996)
+
+The six apps in the day-by-day, two-identity UAT (Chat, Drive, Goals, Mail,
+Calendar and Meet) use the same branch-scoped rules:
+
+| App | Layer | Deterministic data and boundaries |
+| --- | --- | --- |
+| **Chat** | Client fixture | Chat is user conversation: no seeded messages or sessions. The sample bot prompt is seeded in the sample bot's `.gbot/PROMPT.md`; each identity's history and ownership stay server-scoped. |
+| **Drive** | Common pack (`office`) | Four file rows, one share and one starred path per branch, deterministic UUIDv5 from `gb-sample:{branch}:office:{key}`. File bytes remain in the user's OtterIO bucket. |
+| **Goals** | Common pack (`goals`) | One objective and one key result per branch; the sample tenant also carries the clothing-retailer launch pack with check-ins, comments and links. |
+| **Mail** | Blocked (outbound) + read-only sample mailbox | No sample row sends or queues mail. The sample tenant's local mailbox fixture seeds deterministic messages, folders, labels, draft, rule and signature per sample user; local composition reports that no external message was sent. |
+| **Calendar** | Common pack (`calendar`) | One sample calendar, two private events, one bookable room and one attendee per branch; seed never sends invitations. Live invitations/RSVP are persisted through `calendar_event_attendees` rows and the event API. |
+| **Meet** | Common pack (`meet`) | One room (`SAMPLE-ROOM`), published minutes and one open action per branch; seed does not start a call. Live rooms and signaling remain scoped to the branch. |
+
+All common-pack rows derive their ids from the selected branch (`row_id`) and
+insert with `ON CONFLICT (id) DO NOTHING`; overlays reuse the same writers and
+ledger. `botserver sampledata preview --branch <uuid>` shows the rows before an
+operator enables them. The live two-browser day-by-day checklist and evidence
+requirements are in `UAT.md` (#2996); this section records only the offline
+fixture contract and does not claim live UAT.
+
 ## Relationship to Settings → Sample (#4244)
 
 Settings → Sample still owns the ten industry/locale workday packs and the

@@ -195,6 +195,7 @@ projector-code-info = codice.rs
 
 # Projector viewer control (#2542)
 chat-projector-rotate = Ruota
+projector-input-destination = il visualizzatore di contenuti
 
 # Chat header / app chrome (#2542)
 chat-conversation-active = Conversazione attiva: { $title }

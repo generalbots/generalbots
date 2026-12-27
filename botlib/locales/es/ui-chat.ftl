@@ -195,6 +195,7 @@ projector-code-info = code.rs
 
 # Projector viewer control (#2542)
 chat-projector-rotate = Girar
+projector-input-destination = el visor de contenido
 
 # -----------------------------------------------------------------------------
 # #2328 — loading / empty / error state copy
@@ -631,6 +632,25 @@ chat-controls-tools-section = Más herramientas
 # Chat header / app chrome (#3987)
 chat-conversation-untitled = Conversación sin título
 chat-conversation-active = Conversación activa: { $title }
+chat-conversation-clear = Limpiar contexto
+chat-conversation-cleared = Contexto de la conversación limpiado
+chat-conversation-copy-link = Copiar enlace
+chat-conversation-delete = Eliminar
+chat-conversation-delete-confirm = ¿Eliminar esta conversación?
+chat-conversation-delete-failed = No se pudo eliminar la conversación
+chat-conversation-delete-title = Eliminar conversación
+chat-conversation-delete-unavailable = Diálogo de confirmación no disponible
+chat-conversation-deleted = Conversación eliminada
+chat-conversation-export-json = Exportar transcripción (.json)
+chat-conversation-export-md = Exportar transcripción (.md)
+chat-conversation-exported = Conversación exportada
+chat-conversation-link-copied = Enlace de la conversación copiado
+chat-conversation-link-copy-failed = No se pudo copiar el enlace
+chat-conversation-menu = Menú de la conversación
+chat-conversation-rename = Renombrar
+chat-conversation-rename-failed = No se pudo renombrar la conversación
+chat-conversation-renamed = Conversación renombrada
+chat-conversation-title = Título de la conversación
 chat-parity-where-browser = Complemento del navegador · IA gratuita
 chat-parity-sub-browser = Extensión del navegador vinculada
 chat-parity-browser-title = Complemento del navegador · IA gratuita

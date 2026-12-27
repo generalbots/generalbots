@@ -154,6 +154,78 @@ monitors and live external data) never write sample rows. Settings → Sample
 (#4244) keeps the ten industry/locale workday packs and their Drive files; see
 `botbook/src/07-user-interface/apps/sample.md` for the contract.
 
+## Two-user offline readiness matrix (#2996)
+
+This matrix is the offline preparation for the day-by-day, two-identity UAT
+across **Chat, Drive, Goals, Email/Mail, Calendar and Meet** on branch
+`integrate-mpp`. It records fixtures, deterministic IDs, offline tests,
+localization and documentation; it is **not** live UAT evidence. Every row
+still needs browser evidence from two distinct identities in two browsers
+(`./scripts/local-uat.sh --cdp`, browser A = Alice, browser B = Bob) before the
+epic or its child cases can close.
+
+The two-user workspace provisioner (`scripts/uat_workspace.py`) creates a
+fixture-keyed `uat-<hash>` tenant/organization/branch and assigns both Directory
+identities as ordinary members. Branch-scoped sample rows come from the common
+sample pack in `botsampledata` (`botserver sampledata enable --branch <uuid>
+--yes --overlay all`; `preview` is read-only) or from the sample tenant seeded
+on boot. There is no dedicated `POST /api/<app>/fixture` route for these six
+apps in the current tree: Drive, Goals, Calendar and Meet use their common-pack
+modules, Chat is a client fixture and Mail is blocked for outbound data but
+ships a deterministic read-only sample mailbox. Adding per-app fixture routes
+would need shared route registration in `botserver/src/main_module/routes/`
+(not changed by this offline lane).
+
+| App | Deterministic fixture / isolation contract | Offline tests | Localized strings | BotBook | Live two-user evidence still required |
+|---|---|---|---|---|---|
+| **Chat** | `PackLayer::ClientFixture` (`branch/layers.rs`): no seeded conversation rows; sample bot prompt is seeded at `sample.gborg/sample.gbai/sample.gbot/PROMPT.md` (`botsampledata/drive.rs`); history/ownership is enforced per identity (`chat_history/*`, `core/bot/ws/handler.rs`). | `botui/ui/suite/tests/issue_4344_chat_ws_legacy_account_offline.js`, `issue_4554_chat_workshop_browser_plugin_offline.js`, `issue_4620_mail_followup_handoff_offline.js`, `issue_4634_taskbar_mail_chat_search_offline.js`; `botserver/src/core/bot/ws/suggestions.rs` tests; `botui/ui/suite/chat/projector-inline-state.js` key coverage. | `ui-app-strings.ftl`, `ui-chat.ftl` (projector + conversation keys all ten locales), `errors.ftl` (chat/model/attachment/Drive errors all ten locales). | `botbook/src/07-user-interface/apps/chat.md` | Day 1: greeting + suggestions, normal turn, TOOL_EXEC type 6, multi-turn history; Alice and Bob see only their own sessions/history. |
+| **Drive** | Common-pack `office` module (`branch/common/office.rs`) owns `drive_files`, `drive_shares`, `drive_starred`: four files, one share and one star, all `row_id(branch, module, key)` UUIDv5, branch-bound, `ON CONFLICT (id) DO NOTHING`; OtterIO bytes stay in the user bucket. | `botui/ui/suite/drive/tests/issue_4663_archive_preview.test.js`, `issue_4663_compress_api.test.js`, `issue_4620_mail_followup_handoff_offline.js`; `botdrive` `drive_handlers/{read_scope_tests,share_guard,version_restore_tests,public_link_tests}.rs`; `botsampledata` branch tests. | `ui-app-strings.ftl`, `ui-drive.ftl`, `drive-intake.ftl`, `drive-archive.ftl`, `errors.ftl` (`chat-drive-*` all ten locales). | `botbook/src/07-user-interface/apps/drive.md` (maintained in its own lane), `sample.md` | Day 2: upload/download/preview, share Alice→Bob, private vs shared visibility, move/rename/delete; cross-user visibility rules. Known open issues #3031/#3033 stay open until live re-test. |
+| **Goals** | Common-pack `goals` module (`branch/common/workplace.rs:seed_goals`) seeds one objective and one key result with deterministic branch IDs and `gb-sample` tag; sample tenant also carries the clothing-retailer pack + check-ins/comments/task/project links (`db/goals_pack/fixture.rs`, #4744). | `botui/ui/suite/tests/issue_4294_goals_chat_goal_offline.js`, `issue_4299_goals_initiatives_ui_offline.js`, `botui/ui/suite/goals/tests/issue_4297_growth_plan_review_retry_offline.js`; `botsampledata` `db/goals_pack/fixture_tests.rs`; branch fixture tests. | `goals.ftl`, `errors.ftl` (`error-goals-automation-*` all ten locales). | `botbook/src/07-user-interface/apps/goals.md` (Sample workspace) | Day 3: create/edit/complete per user, progress/history, list/filter, no cross-user leakage; confirm #3037 private-visibility behaviour live. |
+| **Email / Mail** | `PackLayer::Blocked` for outbound rows; sample mailbox fixture attaches only to sample-org users (`botsampledata/email.rs`, `email_fixture.rs`, `email_objects.rs`): deterministic UUIDv5 messages/folders/labels/draft/rule/signature, no SMTP/IMAP send; local sends are recorded locally with explicit no-external-send state. | `botui/ui/suite/tests/issue_3680_mail_narrow_offline.js`, `issue_4620_mail_followup_handoff_offline.js`, `issue_4634_taskbar_mail_chat_search_offline.js`; `botsampledata/src/email_fixture.rs` tests (including per-user fixture IDs); `botemail` crate tests. | `email.ftl`, `ui-productivity.ftl` (mail keys), `errors.ftl` (`mail-ui-*`/model/attachment keys all ten locales). | `botbook/src/07-user-interface/apps/mail.md` (Sample mailbox fixture) | Day 4: compose/send/reply/forward/attachments/folders/search between Alice and Bob on a live stack (requires configured transport for real delivery or documented local delivery state). |
+| **Calendar** | Common-pack `calendar` module (`branch/seed.rs:seed_calendar` + `branch/common/extras.rs:calendar`) seeds calendar, two private events, room resource and attendee with branch-bound UUIDv5 IDs and `ON CONFLICT`; invitations/RSVP rows persist through `calendar_event_attendees` (`botcalendar/src/invitations.rs`). | `botui/ui/suite/tests/issue_4656_contact_calendar_events_scope_offline.js`, `issue_4620_mail_followup_handoff_offline.js`; `botcalendar` tests (`tests.rs`, `invitations.rs`, `imip*_tests.rs`, `scope.rs`, `free_slots_tests.rs`); branch fixture tests. | `ui-productivity.ftl` (calendar keys; `calendar-tasks.ftl` in es/pt-BR), `errors.ftl` calendar errors (all ten locales). | `botbook/src/07-user-interface/apps/calendar.md` | Day 5: create event, invite Bob, accept/decline, edit/delete, timezone/recurrence; no cross-user leakage. |
+| **Meet** | Common-pack `meet` module (`branch/common/platform.rs:seed_meet`) seeds room `SAMPLE-ROOM`, published minutes and open action with branch-bound UUIDv5 IDs and `ON CONFLICT`; meeting rooms are branch-scoped `meeting_rooms`. No live call is started by the fixture. | `botui/ui/suite/tests/issue_4620_mail_followup_handoff_offline.js`; `botmeet` tests (`secret_resolution_tests.rs`, signaling/room/store/webinar suites); branch fixture tests. | `meet.ftl`, `minutes.ftl`, `webinar.ftl`, `errors.ftl` (all ten locales). | `botbook/src/07-user-interface/apps/meet.md` | Day 6: Alice creates room, Bob joins from second browser, media controls, participant list, in-meeting chat, end session; live WebRTC/TURN requires two real browser sessions. |
+
+### Offline check commands (no browser, no server)
+
+```bash
+# Existing JS source/offline suites for the six apps
+node botui/ui/suite/tests/issue_4344_chat_ws_legacy_account_offline.js
+node botui/ui/suite/tests/issue_4554_chat_workshop_browser_plugin_offline.js
+node botui/ui/suite/tests/issue_4620_mail_followup_handoff_offline.js
+node botui/ui/suite/tests/issue_4634_taskbar_mail_chat_search_offline.js
+node botui/ui/suite/tests/issue_4656_contact_calendar_events_scope_offline.js
+node botui/ui/suite/tests/issue_3680_mail_narrow_offline.js
+node botui/ui/suite/tests/issue_4294_goals_chat_goal_offline.js
+node botui/ui/suite/tests/issue_4299_goals_initiatives_ui_offline.js
+node botui/ui/suite/goals/tests/issue_4297_growth_plan_review_retry_offline.js
+node botui/ui/suite/drive/tests/issue_4663_archive_preview.test.js
+node botui/ui/suite/drive/tests/issue_4663_compress_api.test.js
+
+# Rust fixture/branch guards (CI)
+cargo test -p botsampledata branch::tests
+cargo test -p botsampledata email_fixture
+cargo test -p botcalendar
+cargo test -p botmeet
+```
+
+### Day-by-day live UAT checklist (not yet run in this offline lane)
+
+| Day | App | Two-browser cases (Alice = user1, Bob = user2) | Evidence to attach |
+|---|---|---|---|
+| 1 | Chat | greeting/suggestions; multi-turn; TOOL_EXEC type 6; own-history isolation | screenshots + session/identity JSON per user |
+| 2 | Drive | folder nav; upload/download/preview; share Alice↔Bob; private vs shared; move/rename/delete | before/after listing per user + HTTP status |
+| 3 | Goals | create/edit/complete each user; progress; list/filter; no cross-user leakage | objective IDs per owner + per-user list JSON |
+| 4 | Mail | compose/send Alice↔Bob; inbox/reply/forward; attachments; folders/search | message IDs/subjects per mailbox + API status |
+| 5 | Calendar | create event; invite Bob; accept/decline; edit/delete; timezone/recurrence | event IDs, attendee RSVP rows, both calendars |
+| 6 | Meet | create/join room from both browsers; A/V controls; participants; in-meeting chat; end | both-browser room/participant evidence |
+| 7 | Regression | re-run every defect case from days 1–6; confirm fixes; leave open defects documented | per-criterion PASS/FAIL table + issue links |
+
+Known open gaps from earlier comments remain tracked separately and are not
+waived by this matrix: Drive write permission (#3031), Drive drop-box stub
+(#3033), Goals private visibility (#3037), and live Docs collaboration defects
+from the 2026-12-24 slice. Do not mark this matrix as a UAT PASS; close #2996
+only after the day-7 browser sweep has evidence for both identities.
+
 ## Conventions
 
 | Token | Meaning |
