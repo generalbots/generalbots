@@ -83,7 +83,7 @@ pub(super) fn apply_chart_cache_edits(
         return Ok(None);
     }
     let mut replacements: Vec<(usize, usize, String)> = Vec::with_capacity(edits.len());
-    let mut seen: Vec<(usize, usize)> = Vec::new();
+    let mut seen: std::collections::HashSet<(usize, usize)> = std::collections::HashSet::new();
     for edit in edits {
         let Some(scanned) = series.iter().find(|item| item.series_index == edit.series_index)
         else {

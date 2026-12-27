@@ -40,7 +40,8 @@ fn unescape_field(value: &str) -> Result<String, String> {
             .map_err(|_| missing())?;
         let low = u8::try_from(chars.next().ok_or_else(|| "truncated escape".to_string())?)
             .map_err(|_| missing())?;
-        let text = std::str::from_utf8(&[high, low]).map_err(|_| missing())?;
+        let pair = [high, low];
+        let text = std::str::from_utf8(&pair).map_err(|_| missing())?;
         let byte = u8::from_str_radix(text, 16).map_err(|_| missing())?;
         bytes.push(byte);
     }

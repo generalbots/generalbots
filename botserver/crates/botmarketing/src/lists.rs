@@ -421,6 +421,12 @@ pub async fn preview_list(
     })))
 }
 
+/// `GET /api/xrm/lists/segment/fields` — the field catalog the editor uses to
+/// build valid conditions (kept in sync with the evaluator by construction).
+pub async fn segment_fields() -> Json<Value> {
+    Json(json!({ "fields": FIELD_CATALOG }))
+}
+
 /// `POST /api/xrm/segments/preview` — validates a recursive UI segment and
 /// returns `{ matched, suppressed, matches }` (first ten) without writing any
 /// membership row. Falls back to no data when the database pool is exhausted.
