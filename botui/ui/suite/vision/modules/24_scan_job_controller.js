@@ -175,7 +175,9 @@
     function adoptByDocumentId() {
       var record = state.record;
       if (!record || !record.document_id || record.job_id) return Promise.resolve(false);
+      var generation = state.generation;
       return listJobs().then(function (entries) {
+        if (generation !== state.generation || state.record !== record) return false;
         if (!entries) return false;
         var match = entries.filter(function (entry) {
           return entry.documentId === record.document_id;
@@ -248,12 +250,14 @@
 
     function submit(prepared) {
       if (pendingSubmit) return pendingSubmit;
+      var generation = state.generation;
       // An unconfirmed intent (the POST was sent but the answer was lost) is
       // matched against the recent list first, so a retry of the same action
       // cannot create a second job. A stored *accepted* job is deliberately
       // not reused here: choosing a file is an explicit new scan.
       if (state.record && state.record.document_id && !state.record.job_id) {
         return adoptByDocumentId().then(function (adopted) {
+          if (generation !== state.generation) return null;
           if (adopted) return { adopted: true, job: state.job };
           return startSubmission(prepared);
         });
