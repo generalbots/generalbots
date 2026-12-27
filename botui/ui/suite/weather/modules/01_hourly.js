@@ -58,10 +58,15 @@
   }
 
   function readings(hourly, day, timeZone) {
-    const dateFormat = new Intl.DateTimeFormat("en-CA", {
-      timeZone, calendar: "gregory", numberingSystem: "latn",
-      year: "numeric", month: "2-digit", day: "2-digit",
-    });
+    let dateFormat;
+    try {
+      dateFormat = new Intl.DateTimeFormat("en-CA", {
+        timeZone, calendar: "gregory", numberingSystem: "latn",
+        year: "numeric", month: "2-digit", day: "2-digit",
+      });
+    } catch (error) {
+      return [];
+    }
     return hourly.time.flatMap((seconds, i) => {
       const start = seconds * 1000;
       const parts = Object.fromEntries(dateFormat.formatToParts(start).map(part => [part.type, part.value]));
