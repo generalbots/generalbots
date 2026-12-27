@@ -96,7 +96,13 @@
         call = function (target, options) { return window.fetch(target, options); };
       }
     }
-    return Promise.resolve(call(url, opts)).then(function (res) {
+    var request;
+    try {
+      request = call(url, opts);
+    } catch (error) {
+      request = Promise.reject(error);
+    }
+    return Promise.resolve(request).then(function (res) {
       var status = A.num(res && res.status, 0);
       if (status === 400 || status === 401 || status === 403 || status === 404) {
         return { ok: false, status: status, body: null };
