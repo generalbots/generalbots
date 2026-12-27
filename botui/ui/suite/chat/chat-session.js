@@ -7,7 +7,7 @@
   var chip = document.getElementById("fileChip");
   if (!fileBtn || !fileInput || !chip) return;
 
-  var MAX_FILE_SIZE = 25 * 1024 * 1024;
+  var MAX_FILE_SIZE = 50 * 1024 * 1024;
   fileInput.multiple = true;
 
   function showFileChip(files) {
@@ -21,7 +21,7 @@
     }
     var tooBig = list.find(function (file) { return file.size > MAX_FILE_SIZE; });
     if (tooBig) {
-      notify(gbT("chat-notify-file-too-large-max-25-mb", "File too large (max 25 MB): ") + tooBig.name, "warning");
+      notify(gbT("chat-notify-attachment-too-large-50-mb-per-file-limit", "Attachment too large (50 MB per file limit): ") + tooBig.name, "warning");
       fileInput.value = "";
       showFileChip([]);
       return;
