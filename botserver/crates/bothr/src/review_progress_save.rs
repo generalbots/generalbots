@@ -54,6 +54,7 @@ pub async fn save_review(
                     .map(|value| value as i32)
                     .ok_or_else(|| bad("Rating must be between 1 and 5."))?,
             ),
+            None => None,
         }
     };
     let expected = body.get("version").and_then(|value| value.as_i64()).unwrap_or(0);
