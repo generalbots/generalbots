@@ -39,6 +39,7 @@ Tax provides comprehensive Brazilian fiscal document management, handling NFe (e
 |------------|-------------|
 | Emission | Generate transport documents |
 | Recipient | Add recipient and carrier details |
+| Freight total | Zero or positive values are accepted; negative totals are rejected before storage |
 | Items | List transported goods |
 | Status | Track CT-e authorization |
 

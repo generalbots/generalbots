@@ -246,7 +246,7 @@ pub async fn create_cte(headers: HeaderMap, Json(req): Json<NewCTe>) -> Result<J
     require_cnpj("sender", &req.sender_cnpj)?;
     require_cnpj("recipient", &req.recipient_cnpj)?;
     let branch = resolve_branch(&headers)?;
-    let total = parse_decimal(&req.total)?;
+    let total = validate_cte_total(parse_decimal(&req.total)?)?;
     let pool = db::pool()?;
     let mut conn = pool.get().map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, format!("Pool error: {e}")))?;
     let id = Uuid::new_v4();
@@ -329,6 +329,16 @@ fn validate_service_value(value: Decimal) -> Result<Decimal, (StatusCode, String
         return Err((
             StatusCode::BAD_REQUEST,
             "service_value must be non-negative".to_string(),
+        ));
+    }
+    Ok(value)
+}
+
+fn validate_cte_total(value: Decimal) -> Result<Decimal, (StatusCode, String)> {
+    if value < Decimal::ZERO {
+        return Err((
+            StatusCode::BAD_REQUEST,
+            "CT-e total must be non-negative".to_string(),
         ));
     }
     Ok(value)
@@ -425,7 +435,7 @@ pub async fn list_calculations(
 
 #[cfg(test)]
 mod tests {
-    use super::{require_cnpj, validate_service_value};
+    use super::{require_cnpj, validate_cte_total, validate_service_value};
     use rust_decimal::Decimal;
 
     #[test]
@@ -446,5 +456,13 @@ mod tests {
         assert_eq!(error.0, axum::http::StatusCode::BAD_REQUEST);
         assert!(error.1.contains("non-negative"));
         assert_eq!(validate_service_value(Decimal::ZERO), Ok(Decimal::ZERO));
+    }
+
+    #[test]
+    fn cte_total_rejects_negative_values_but_accepts_zero() {
+        let error = validate_cte_total(Decimal::new(-1, 2)).expect_err("negative freight total");
+        assert_eq!(error.0, axum::http::StatusCode::BAD_REQUEST);
+        assert!(error.1.contains("non-negative"));
+        assert_eq!(validate_cte_total(Decimal::ZERO), Ok(Decimal::ZERO));
     }
 }
