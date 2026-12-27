@@ -153,7 +153,7 @@ panel shows the run's status, the current step, the progress log and a live
 terminal of agent activity; updates arrive over the tasks WebSocket. When a run
 reaches a decision point it stops in **Awaiting Decision** and presents the
 options — choosing one resumes it. A run that fails or is stopped stays in
-**Blocked / Issues** or **Paused** rather than disappearing.
+**Blocked / Issues** or **Paused** rather than disappearing. The AutoTask run list uses the shared localized date formatter when available, falls back to the browser locale when it is not, and omits malformed dates.
 
 ## What Tasks is not
 

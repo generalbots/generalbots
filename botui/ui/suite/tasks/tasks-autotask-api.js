@@ -23,6 +23,18 @@
     );
   }
 
+  function formatCreatedAt(value) {
+    if (!value) return "";
+    var date = new Date(value);
+    if (isNaN(date.getTime())) return "";
+    try {
+      if (typeof window.gbFormatDateTime === "function") return window.gbFormatDateTime(date);
+    } catch (error) {
+      // Use the browser locale when a shared formatter is absent or fails.
+    }
+    return date.toLocaleString();
+  }
+
   function loadItems() {
     var list = listEl();
     if (!list) return;
@@ -41,7 +53,7 @@
           .map(function (row) {
             var title = row.title || "automation";
             var status = row.status || "pending";
-            var when = row.created_at ? gbFormatDateTime(new Date(row.created_at)) : "";
+            var when = formatCreatedAt(row.created_at);
             return (
               '<div class="autotask-item" data-item-id="' + esc(row.id) + '">' +
               '<span class="autotask-item-status st-' + esc(status) + '">' + esc(status) + "</span>" +
