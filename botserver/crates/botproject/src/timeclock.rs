@@ -309,13 +309,14 @@ pub fn evaluate_timeclock(input: TimeclockEvaluateInput<'_>) -> TimeclockEvaluat
             Vec::new()
         },
     };
+    let issues_empty = outcome.issues.is_empty();
     TimeclockEvaluation {
         preview,
         updates,
         issues: outcome.issues,
         changed,
         applied_count: if changed { outcome.applied_count } else { 0 },
-        skipped_count: if outcome.issues.is_empty() {
+        skipped_count: if issues_empty {
             outcome.skipped_count
         } else {
             0

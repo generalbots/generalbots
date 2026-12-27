@@ -4,7 +4,7 @@ use super::durability_test_support::*;
 use super::test_store::{InjectedFailure, TestSnapshotStore};
 use super::*;
 use bottimeclock::allocation::{
-    minutes_to_hours, AllocationStatus, TimeclockAllocation,
+    AllocationStatus, TimeclockAllocation,
 };
 use crate::timeclock::evaluate_timeclock;
 use crate::timeclock::TimeclockEvaluateInput;
@@ -69,7 +69,7 @@ async fn link(service: &ProjectService, source: Uuid, activity: Uuid, token: u64
             Uuid::from_u128(101),
             source,
             activity,
-            Uuid::from_u128(token),
+            Uuid::from_u128(token.into()),
             "reviewer",
             Some(rev),
         )
@@ -81,8 +81,8 @@ async fn link(service: &ProjectService, source: Uuid, activity: Uuid, token: u64
 fn preview_groups_confirmed_minutes_and_hides_attendance_details() {
     let (mut project, mut tasks, _, _) = two_task_plan();
     project.status_date = Some(date(10));
-    tasks[0].name = "Design";
-    tasks[1].name = "Design";
+    tasks[0].name = "Design".to_string();
+    tasks[1].name = "Design".to_string();
     let activity_a = tasks[0].id;
     let activity_b = tasks[1].id;
     let source_a = Uuid::from_u128(1001);

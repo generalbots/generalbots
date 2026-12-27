@@ -168,7 +168,7 @@ pub async fn list_signatures(headers: HeaderMap) -> Result<Json<serde_json::Valu
 /// meeting in the caller's branch (#3049).
 pub async fn list_attendance(
     headers: HeaderMap,
-    meeting_id: Uuid,
+    Path(meeting_id): Path<Uuid>,
 ) -> Result<Json<serde_json::Value>, (StatusCode, String)> {
     ensure_schema_sync()?;
     let branch = resolve_branch(&headers);

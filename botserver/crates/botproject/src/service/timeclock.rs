@@ -140,9 +140,8 @@ impl ProjectService {
             .await
             .map_err(map_store_error)?;
         match outcome {
-            Some(Ok((project, link, idempotent))) => Ok((project, link, idempotent)),
-            Some(Err(issues)) => Err(TrackingServiceError::Issues(issues)),
-            None => Err(TrackingServiceError::NotFound),
+            Ok((project, link, idempotent)) => Ok((project, link, idempotent)),
+            Err(issues) => Err(TrackingServiceError::Issues(issues)),
         }
     }
 

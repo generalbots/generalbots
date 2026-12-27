@@ -39,7 +39,7 @@ fn apply_request(base_revision: Option<u64>) -> ApplyTimeclockActualsRequest {
 async fn validation_refusals_and_link_history_keep_project_unchanged() {
     let store = Arc::new(TestSnapshotStore::new());
     let service = ProjectService::with_test_store(store);
-    let (mut project, tasks, resources, assignments) = two_task_plan();
+    let (mut project, mut tasks, resources, assignments) = two_task_plan();
     project.status_date = Some(date(10));
     tasks[0].actual_start = None;
     let task_a = tasks[0].id;
