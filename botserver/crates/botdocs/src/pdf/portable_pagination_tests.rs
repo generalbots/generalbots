@@ -226,3 +226,37 @@ fn heading_keeps_with_next_paragraph_and_last_heading_stays_without_a_blank_page
     let preview = ready_preview(last_heading);
     assert_eq!(preview.page_count, pages.len());
 }
+
+#[test]
+fn preview_keeps_heading_with_next_paragraph_on_the_same_page_as_pdf() {
+    let html = "<p>fill</p><p>fill</p><p>fill</p><p>fill</p><h1>Heading</h1><p>after</p>";
+    let geometry = PageGeometry {
+        width: 200.0,
+        height: 100.0,
+        margin: 10.0,
+    };
+    let pages = layout_pages_with_geometry(
+        &parse_blocks(html),
+        &HeaderFooter::default(),
+        geometry,
+    );
+    assert_eq!(pages.len(), 2);
+    assert!(pages[1].text().contains("Heading"));
+    assert!(pages[1].text().contains("after"));
+
+    let preview = paginate_blocks(
+        &parse_blocks(html),
+        &HeaderFooter::default(),
+        geometry,
+    )
+    .expect("preview succeeds");
+    assert_eq!(preview.page_count, pages.len());
+    let heading_page = preview.pages.iter().find(|page| {
+        page.lines.iter().any(|line| line.text == "Heading")
+    }).map(|page| page.page_index);
+    let next_page = preview.pages.iter().find(|page| {
+        page.lines.iter().any(|line| line.text == "after")
+    }).map(|page| page.page_index);
+    assert_eq!(heading_page, Some(1));
+    assert_eq!(heading_page, next_page);
+}

@@ -29,7 +29,7 @@ pub(crate) struct PreparedLine {
 /// Blocks at most this many lines long are moved whole to the next page.
 const KEEP_TOGETHER_LINES: usize = 8;
 /// A heading keeps at least this much body text with it.
-const HEADING_RESERVE: f32 = BODY_LEADING * 2.0;
+pub(crate) const HEADING_RESERVE: f32 = BODY_LEADING * 2.0;
 
 pub(crate) struct Layouter {
     pages: Vec<Page>,
