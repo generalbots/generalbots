@@ -8,6 +8,7 @@
   const CONCURRENCY = 4;
   const PAGE_SIZE = 100;
   let allImages = [];
+  let imageListLoaded = false;
   let renderedCount = 0;
   let observer = null;
   let activeLoads = 0;
@@ -73,6 +74,7 @@
     if (disposed) return;
     disposed = true;
     listingGeneration += 1;
+    imageListLoaded = false;
     teardownObserver();
     loadQueue = [];
     inFlight.clear();
@@ -111,6 +113,7 @@
     disposed = false;
     const generation = ++listingGeneration;
     media.abortAll("gallery");
+    imageListLoaded = false;
     teardownObserver();
     allImages = [];
     renderedCount = 0;
@@ -143,12 +146,13 @@
         const images = items.filter(function (f) {
           return f && !f.is_dir && IMG_EXT.test(f.name || f.path || "");
         });
+        allImages = images;
+        imageListLoaded = true;
         if (!images.length) {
           grid.innerHTML = '<div class="photos-empty" role="status" aria-live="polite">' +
             escapeHtml(t("photos-empty", "No images found in your Drive yet. Upload some and refresh.")) + "</div>";
           return;
         }
-        allImages = images;
         if (count) {
           count.textContent = images.length === 1
             ? t("photos-count-one", "1 photo", { count: 1 })
@@ -464,6 +468,7 @@
     releaseTempUrl: releaseTempPreview,
     openLocalFile: openLocalFile,
     images: function () { return allImages.slice(); },
+    imagesLoaded: function () { return imageListLoaded; },
     rendered: function () { return renderedCount; },
   };
   window.gbPhotosOpenLocalFile = openLocalFile;

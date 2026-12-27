@@ -231,8 +231,10 @@
   }
 
   function availableIds() {
-    var images = window.GBPhotos && typeof window.GBPhotos.images === "function" ? window.GBPhotos.images() : [];
-    if (!images.length) return null;
+    var gallery = window.GBPhotos;
+    if (!gallery || typeof gallery.images !== "function" ||
+        typeof gallery.imagesLoaded !== "function" || !gallery.imagesLoaded()) return null;
+    var images = gallery.images();
     var set = new Set();
     images.forEach(function (file) { set.add(String(file.path || file.id || "")); });
     return set;
