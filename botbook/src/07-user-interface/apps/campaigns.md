@@ -8,7 +8,7 @@
 
 ## Overview
 
-Campaigns is the marketing campaign manager in General Bots Suite. Create, schedule, and track campaigns across Email, WhatsApp, and Social channels. Design templates, manage contact lists, and analyze performance with open rates, click rates, and conversion metrics.
+Campaigns is the marketing campaign manager in General Bots Suite. Create, schedule, and track campaigns across Email, WhatsApp Business, and social destinations currently available in the campaign wizard. Design templates, manage contact lists, and analyze performance with open rates, click rates, and conversion metrics.
 
 ---
 
