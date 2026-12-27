@@ -211,9 +211,33 @@ check(html.indexOf("slides-group-move-rules.js") >= 0 &&
   html.indexOf("slides-group-move-rules.js") < html.indexOf("slides-group-move-client.js") &&
   html.indexOf("slides-group-move-client.js") < html.indexOf("46_om_state.js"),
   "slides shell loads group move rules and client before object model");
+check(html.indexOf("48a_om_draw.js") >= 0 &&
+  html.indexOf("48a_om_draw.js") < html.indexOf("48_om_canvas.js"),
+  "slides shell loads object-model draw helpers before the canvas");
 const canvasSource = readModule("48_om_canvas.js");
 check(canvasSource.indexOf("Ops.cancelGroupMove()") >= 0 &&
   canvasSource.indexOf("Escape") >= 0, "Escape cancels group move preview");
+
+const originalWorker = global.Worker;
+let createdWorker = null;
+global.Worker = function (url) {
+  createdWorker = fakeWorker();
+  createdWorker.url = url;
+  return createdWorker;
+};
+try {
+  const autoClient = clientApi.createWorker({ revision: 2 });
+  check(!autoClient.disabled && createdWorker &&
+    createdWorker.url === "/suite/slides/slides-group-move-worker.js",
+    "createWorker constructs the default worker when one is available");
+  autoClient.preview(encoded, 2);
+  check(createdWorker.messages.length === 1 &&
+    createdWorker.messages[0].type === "gb-group-move-translate",
+    "createWorker transport posts the bounded translate request");
+} finally {
+  if (originalWorker === undefined) delete global.Worker;
+  else global.Worker = originalWorker;
+}
 
 const sandbox = {
   console: console, JSON: JSON, Object: Object, Array: Array, String: String,
