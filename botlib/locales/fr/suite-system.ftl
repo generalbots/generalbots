@@ -138,6 +138,7 @@ terminal-no-vm = Aucune VM
 terminal-ready = Prêt
 terminal-reconnecting = Connexion fermée. Reconnexion dans 3 s…
 terminal-resolving-vm = Résolution de la VM…
+terminal-vm-resolution-timeout = Les détails de la VM n’ont pas été chargés. Sélectionnez Reconnecter pour réessayer.
 terminal-service-unavailable = Service indisponible
 terminal-start-failed = Échec du démarrage du terminal
 terminal-switching-vm = Changement de VM — nouveau shell

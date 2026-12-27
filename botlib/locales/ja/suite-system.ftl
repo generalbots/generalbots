@@ -138,6 +138,7 @@ terminal-no-vm = VM なし
 terminal-ready = 準備完了
 terminal-reconnecting = 接続が閉じられました。3 秒後に再接続します…
 terminal-resolving-vm = VM を解決しています…
+terminal-vm-resolution-timeout = VM の詳細を読み込めませんでした。「再接続」を選択してもう一度お試しください。
 terminal-service-unavailable = サービスを利用できません
 terminal-start-failed = ターミナルの起動に失敗しました
 terminal-switching-vm = VM を切り替えています — 新しいシェル

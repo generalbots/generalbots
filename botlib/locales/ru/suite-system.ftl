@@ -138,6 +138,7 @@ terminal-no-vm = Нет VM
 terminal-ready = Готов
 terminal-reconnecting = Связь закрыта.
 terminal-resolving-vm = Решение проблемы VM...
+terminal-vm-resolution-timeout = Не удалось загрузить сведения о VM. Нажмите «Переподключить» и повторите попытку.
 terminal-service-unavailable = Недоступное обслуживание
 terminal-start-failed = Не удалось запустить терминал
 terminal-switching-vm = Переключение VM — новая скорлупа

@@ -123,13 +123,21 @@
             }
             if (!app._vm.isReady()) {
                 setTermStatus(t('terminal-resolving-vm', 'Resolving VM…'), 'loading');
+                let timeout = null;
                 const wait = setInterval(function () {
                     if (app._vm.isReady()) {
                         clearInterval(wait);
+                        clearTimeout(timeout);
                         doConnect();
                     }
                 }, 150);
-                setTimeout(function () { clearInterval(wait); }, 15000);  
+                timeout = setTimeout(function () {
+                    clearInterval(wait);
+                    if (!app._vm.isReady()) {
+                        setTermStatus(t('terminal-vm-resolution-timeout',
+                            'VM details did not load. Choose Reconnect to try again.'), 'error');
+                    }
+                }, 15000);
                 return;
             }
             doConnect();

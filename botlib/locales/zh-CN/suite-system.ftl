@@ -138,6 +138,7 @@ terminal-no-vm = 无 VM
 terminal-ready = 就绪
 terminal-reconnecting = 连接已关闭。3 秒后重新连接…
 terminal-resolving-vm = 正在解析 VM…
+terminal-vm-resolution-timeout = 未能加载 VM 详细信息。请选择“重新连接”后重试。
 terminal-service-unavailable = 服务不可用
 terminal-start-failed = 启动终端失败
 terminal-switching-vm = 正在切换 VM — 新 shell
