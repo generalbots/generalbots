@@ -28,6 +28,10 @@ When no page is selected, Workspace shows shortcuts for enabled apps that the cu
 | **Move Pages** | Drag a page onto another to nest it, or onto a row's edge to reorder it; **Undo** reverses the last move |
 | **Archive Pages** | Move unused pages to archive |
 
+Page titles are trimmed on blur. A blank title is saved and then displayed as
+**Untitled** after the server confirms the update; failed saves keep the
+current title draft visible.
+
 ### Moving pages
 
 Dragging a row in the page tree moves that page and its subtree. Dropping on

@@ -12,6 +12,10 @@
     var saveChain = Promise.resolve();
     var pageRequestSeq = 0;
 
+    function normalizedPageTitle(value) {
+        return String(value == null ? "" : value).trim() || wsT("workspace-untitled", "Untitled");
+    }
+
     function status(text) {
         var host = document.getElementById("page-save-status");
         if (!host) return;
@@ -432,7 +436,12 @@
             title.addEventListener("blur", function () {
                 var targetPageId = title.dataset.pageId || currentPageId;
                 if (!targetPageId) return;
-                savePage({ title: title.value.trim() || wsT("workspace-untitled", "Untitled") }, targetPageId).catch(function () {
+                var editedValue = title.value;
+                var savedValue = normalizedPageTitle(editedValue);
+                savePage({ title: savedValue }, targetPageId).then(function () {
+                    if (targetPageId === currentPageId && title.dataset.pageId === targetPageId &&
+                        title.value === editedValue) title.value = savedValue;
+                }).catch(function () {
                     if (targetPageId === currentPageId) status(wsT("workspace-save-failed", "Save failed"));
                 });
             });
