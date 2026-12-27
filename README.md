@@ -28,6 +28,77 @@ Self-hosted, open source, and built in Rust. General Bots gives you 80 sovereign
 
 ---
 
+## Winter of Code 6.0 — Student Contributor Guide
+
+<p align="center">
+  <a href="https://www.winter-of-code-6.tech/orgsPage/generalbots">
+    <img src=".github/woc/woc6-generalbots.png" alt="General Bots at Winter of Code 6.0 — Unlock innovation" width="420">
+  </a>
+</p>
+
+**General Bots is a Winter of Code 6.0 organisation.** We are looking for students who want real open-source engineering experience and a path to build their own sovereign AI company on their own cloud and stack. Read **[AGENTS.md](./AGENTS.md)** before opening a pull request.
+
+- **Start here (pinned):** **[WoC 6.0 — START HERE: choose your path (#4855)](https://github.com/generalbots/generalbots/issues/4855)**
+- **Official organisation page:** https://www.winter-of-code-6.tech/orgsPage/generalbots
+- **Mentor:** Rodrigo Rodriguez — founder & software architect, Pragmatismo / General Bots
+
+### Pick your path
+
+| # | Focus area | GitHub label |
+|---|------------|--------------|
+| 1 | **Chat/Drive** — Chat, Drive, files, uploads, search, sharing, RAG, agents, WebSocket, offline | `Chat/Drive` |
+| 2 | **Office Apps** — Docs, Sheets, Slides, Email/Mail: editing fidelity, import/export, collaboration | `Office Apps` |
+| 3 | **Business Apps** — XRM, Billing, POS, Retail, HR, Tax, Banking, Campaigns, Approvals, Tickets | `Business Apps` |
+| 4 | **Utility Apps** — Calendar, Tasks, Meet, Notes, People, Database, Research, Translation, Weather, Photos, Player, Browser, Terminal, Settings | `Utility Apps` |
+| 5 | **Vibe** — AI Dev Environment: projects, code generation, databases, deploy/publish, Incus VMs, metering | `Vibe` |
+| 6 | **Channels & Integrations** — Email, WhatsApp, Telegram, Teams, Slack, SMS, voice, OAuth2, webhooks, sync/retry, redaction | `Channels & Integrations` |
+| 7 | **Architecture** — Rust crates, multi-tenancy, RBAC, security, storage, mail, RAG, observability, migrations, backups | `Architecture` |
+| 8 | **Cloud/SaaS & Entrepreneurship** — provisioning, sovereign cloud, domains/white-label, billing/metering, onboarding, go-to-market | `Cloud/SaaS` |
+
+Each student picks **one primary area** (or a clearly scoped slice across two), proposes/claims a small issue, and closes a **sliced MVP** inside the platform as it exists today — the idea comes first, delivery is the consequence.
+
+### Team workflow — fork and pull request
+
+We work as a large parallel team, so **all student contributions go through forks and pull requests** — do not request write access or push directly to `main`:
+
+1. **Claim the work first.** Comment on [#4855](https://github.com/generalbots/generalbots/issues/4855) with your name, chosen path and the issue/slice you want. One student per issue; a mentor confirms the claim and adds `woc-6.0` plus the area label (`good first issue` where applicable).
+2. **Fork** `generalbots/generalbots` to your account and branch from `upstream/main`:
+   ```bash
+   git clone https://github.com/<your-user>/generalbots.git
+   cd generalbots
+   git remote add upstream https://github.com/generalbots/generalbots.git
+   git fetch upstream
+   git checkout -b woc6/<area>-<short-name> upstream/main
+   ```
+   Install dependencies with `./DEV-DEPENDENCIES.sh --user` and run the local stack with `./restart.sh --user`.
+3. **Open a draft PR early** to your fork's branch into `generalbots:main`; keep it **small and focused** (one issue/slice per PR), link the issue (`Refs #N` / `Fixes #N`) and fill the PR template.
+4. **Read [`AGENTS.md`](./AGENTS.md)** and follow it: no production `unwrap()`/`expect()`, no `#[allow()]` suppressions, no CDN assets, source files under 450 lines, localized strings in all 10 locale catalogs, tests for behavior changes, and documentation in the separate [BotBook](https://github.com/generalbots/botbook) repository (do not add scattered `.md` files here).
+5. **Verify before requesting review:** run focused tests/checks for your area, add screenshots for UI changes, run `git diff --check`, and confirm no secrets/PII are included. Never use `git add -A`; stage explicit paths only.
+6. **No direct pushes, no force-pushes, no closing issues without evidence.** A mentor reviews and merges; keep the issue open until verification passes.
+7. **Weekly update:** comment on your claimed issue every week:
+   ```md
+   ### WoC 6.0 weekly update — <name> — <date>
+   - Path / issue:
+   - Technical progress / PRs:
+   - Own cloud / company progress:
+   - Next step:
+   - Blockers / help needed:
+   ```
+
+### Suggested milestones
+
+1. **Discovery & scope** — audit your area, select/propose a starter issue, define your target market and draft the company/cloud architecture.
+2. **Technical contribution** — deliver a reviewed PR with tests and docs where applicable.
+3. **Own cloud deployment** — deploy General Bots on your own cloud/stack (even a home data center) using the open-source Cloud/SaaS management; configure tenant, branding, backups and onboarding.
+4. **AI company & first customers** — define positioning, pricing and packages; onboard a pilot customer/design partner; collect feedback.
+5. **Final delivery** — public technical demo, repeatable deployment/sales playbook, company landing page and usage/cost/feedback metrics.
+
+**Timeline:** see the [official WoC 6.0 organisation page](https://www.winter-of-code-6.tech/orgsPage/generalbots) for updates. Mentor availability: Community Bonding **25–31 Jan 2027**, Coding **1 Feb–15 Mar 2027**, Final evaluation **16–31 Mar 2027**.
+
+All student contributions are released under the repository's **MIT licence** with credit in release notes and contributor listings. Let's unlock innovation together.
+
+---
+
 ## What it looks like
 
 Two surfaces on one platform: the desktop suite where people work, and the cloud console where an organisation is run.
@@ -252,6 +323,8 @@ This is a single repository — there are no git submodules. Push to `origin` fo
 ## Contributing
 
 Read **[AGENTS.md](./AGENTS.md)** before opening a pull request. It carries the coding rules, security directives and testing workflow the project holds to: no `unwrap()`/`expect()` in production paths, no `#[allow()]` suppressions, no CDN assets, and files kept under 450 lines.
+
+**Winter of Code 6.0 students:** start at the pinned **[WoC 6.0 — START HERE (#4855)](https://github.com/generalbots/generalbots/issues/4855)**, pick an area/path, claim an issue and open a focused pull request from your fork. Use the pull request template and post the weekly update on your issue.
 
 Before adding a `.md` file, search [BotBook](https://github.com/generalbots/botbook) for existing documentation.
 
