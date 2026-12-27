@@ -164,6 +164,12 @@ pub fn account_sync_decision(
     if attempt.disconnected || !attempt.provider_configured {
         return evaluate_sync_attempt(&attempt);
     }
+    // Revocation is a known account state even when the connector is not
+    // registered in this build. Preserve the actionable reason instead of
+    // disguising it as an unavailable adapter.
+    if attempt.revoked {
+        return evaluate_sync_attempt(&attempt);
+    }
     if !adapter_registered {
         return SyncDecision::failed(SyncOutcome::Unsupported, REASON_CONNECTOR_UNAVAILABLE);
     }
@@ -181,6 +187,9 @@ pub fn platform_sync_decision(status: &str, adapter_registered: bool) -> SyncDec
         ..SyncAttempt::default()
     };
     if attempt.disconnected {
+        return evaluate_sync_attempt(&attempt);
+    }
+    if attempt.revoked {
         return evaluate_sync_attempt(&attempt);
     }
     if !adapter_registered {
@@ -291,6 +300,19 @@ mod tests {
         assert_eq!(decision.outcome, SyncOutcome::Disconnected);
         assert_eq!(decision.reason, Some(REASON_DISCONNECTED));
         assert!(!decision.advanced_verified_success);
+    }
+
+    #[test]
+    fn revoked_status_is_reported_without_a_registered_adapter() {
+        let account = account_sync_decision(Some("pluggy"), "revoked", false);
+        assert_eq!(account.outcome, SyncOutcome::Failed);
+        assert_eq!(account.reason, Some(REASON_REVOKED));
+        assert!(!account.advanced_verified_success);
+
+        let platform = platform_sync_decision("revoked", false);
+        assert_eq!(platform.outcome, SyncOutcome::Failed);
+        assert_eq!(platform.reason, Some(REASON_REVOKED));
+        assert!(!platform.advanced_verified_success);
     }
 
     #[test]
