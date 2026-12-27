@@ -15,7 +15,7 @@ list, correct it, pin what matters and export it.
 | **View memories** | Every stored row is listed with its kind, confidence and source |
 | **Add a memory** | Write one directly instead of waiting for the assistant to infer it |
 | **Edit** | Change the text in place; the row keeps its identity |
-| **Pin** | Pinned rows are injected first, so they survive a long list |
+| **Pin** | Pinned rows are injected first, so they survive a long list; while a pin change is saving, the row's other write controls are locked |
 | **Filter** | Chips per kind (`fact`, `preference`, `goal`, `event`, plus any other label present), text search, and date ranges (today, 7 days, or 30 days) |
 | **Import** | Upload a JSON file; **Dry run** is on by default and only previews the counts |
 | **Export** | Download every live row as JSON, with the superseded lineage excluded |
