@@ -40,7 +40,8 @@ showing every action at once:
 
 The employee selector on the dashboard uses the same `/api/hr/employees` list
 as the overtime dialog and keeps the manual employee-id fallback when the list
-is empty or unavailable.
+is empty or unavailable. Punch refreshes require a selected employee; the
+manual fallback must be a valid employee UUID before the dashboard reloads.
 
 ### Records
 

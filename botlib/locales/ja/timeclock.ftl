@@ -22,6 +22,7 @@ timeclock-loading-panel = ダッシュボードを読み込み中…
 
 # semantic i18n key (#2542)
 timeclock-employee-placeholder = 従業員UUID
+timeclock-employee-selection-invalid = 従業員を選択するか、有効な従業員 ID を入力してください。
 
 # -----------------------------------------------------------------------------
 # #2328 — loading / empty / error state copy

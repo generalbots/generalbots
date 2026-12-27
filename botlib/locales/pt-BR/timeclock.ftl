@@ -22,6 +22,7 @@ timeclock-loading-panel = Carregando painel…
 
 # semantic i18n key (#2542)
 timeclock-employee-placeholder = UUID do funcionário
+timeclock-employee-selection-invalid = Selecione um funcionário ou informe um ID de funcionário válido.
 
 # -----------------------------------------------------------------------------
 # #2328 — loading / empty / error state copy

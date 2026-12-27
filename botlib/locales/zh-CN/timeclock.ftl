@@ -22,6 +22,7 @@ timeclock-loading-panel = 正在加载面板…
 
 # semantic i18n key (#2542)
 timeclock-employee-placeholder = 员工 UUID
+timeclock-employee-selection-invalid = 请选择员工或输入有效的员工 ID。
 
 # -----------------------------------------------------------------------------
 # #2328 — loading / empty / error state copy

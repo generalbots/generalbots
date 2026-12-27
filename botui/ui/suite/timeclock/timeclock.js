@@ -201,8 +201,27 @@ if (window.GBAppLifecycle) GBAppLifecycle.begin("timeclock");
         return fillEmployeeSelect("tc-employee", "tc-employee-manual", "tc-status", true);
     }
     function dispatchPunchChanged() {
-        if (!document.body || typeof CustomEvent === "undefined") return;
+        var select = document.getElementById("tc-punch-employee");
+        var manual = document.getElementById("tc-punch-employee-manual");
+        var manualActive = !!(manual && !manual.disabled && !manual.hidden);
+        var active = manualActive ? manual : select;
+        var employeeId = active && !active.disabled ? String(active.value || "").trim() : "";
+        var validManualId = !manualActive ||
+            /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(employeeId);
+        if (!employeeId || !validManualId) {
+            setStatus(
+                t("timeclock-employee-selection-invalid", "Choose an employee or enter a valid employee ID."),
+                true,
+                "tc-punch-status"
+            );
+            if (active) active.setAttribute("aria-invalid", "true");
+            return false;
+        }
+        if (active) active.removeAttribute("aria-invalid");
+        setStatus("", false, "tc-punch-status");
+        if (!document.body || typeof CustomEvent === "undefined") return false;
         document.body.dispatchEvent(new CustomEvent("tc-punch-changed"));
+        return true;
     }
     function loadPunchEmployees() {
         return fillEmployeeSelect("tc-punch-employee", "tc-punch-employee-manual", "tc-punch-status", false)

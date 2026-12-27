@@ -22,6 +22,7 @@ timeclock-loading-panel = Übersicht wird geladen…
 
 # semantic i18n key (#2542)
 timeclock-employee-placeholder = Mitarbeiter-UUID
+timeclock-employee-selection-invalid = Wählen Sie einen Mitarbeiter aus oder geben Sie eine gültige Mitarbeiter-ID ein.
 
 # -----------------------------------------------------------------------------
 # #2328 — loading / empty / error state copy
