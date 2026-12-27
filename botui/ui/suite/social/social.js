@@ -203,8 +203,16 @@ if (window.GBAppLifecycle) GBAppLifecycle.begin("social");
         function loadMyCommunities() {
             var el = document.getElementById('my-communities');
             if (!el) return;
-            fetch('/api/social/my-communities').then(function(r){return r.json()}).then(function(list){
-                if (!list || !list.length) { el.innerHTML = '<p class="empty-state">No communities yet</p>'; return; }
+            fetch('/api/social/my-communities').then(function(r){
+                if (!r.ok) throw new Error('communities ' + r.status);
+                return r.json();
+            }).then(function(list){
+                if (!Array.isArray(list)) throw new Error('invalid communities response');
+                if (!list.length) {
+                    var empty = window.gbT ? window.gbT('social-no-community', 'No Community') : 'No Community';
+                    el.innerHTML = '<p class="empty-state" role="status" data-i18n="social-no-community">' + escapeHtml(empty) + '</p>';
+                    return;
+                }
                 el.innerHTML = list.map(function(c){
                     return '<div class="community-item" data-community-id="' + c.id + '">'
                         + '<span class="community-icon">' + (c.icon && window.GBIcons && window.GBIcons.names.indexOf(c.icon) >= 0 ? window.GBIcons.html(c.icon, 16) : (window.GBIcons ? window.GBIcons.html("globe", 16) : "")) + '</span>'
@@ -212,7 +220,10 @@ if (window.GBAppLifecycle) GBAppLifecycle.begin("social");
                         + '<span class="community-meta">' + c.member_count + ' members</span>'
                         + '</div>';
                 }).join('');
-            }).catch(function(){ el.innerHTML = '<p class="empty-state">Could not load</p>'; });
+            }).catch(function(){
+                var message = window.gbT ? window.gbT('gb-state-error-title', 'Could not load this content') : 'Could not load this content';
+                el.innerHTML = '<p class="empty-state" role="status" data-i18n="gb-state-error-title">' + escapeHtml(message) + '</p>';
+            });
         }
 
         function loadTrending() {
