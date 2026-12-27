@@ -81,6 +81,8 @@ Bold, Italic and Underline carry the same names, tooltips and `Ctrl+B` / `Ctrl+I
 / `Ctrl+U` shortcuts as the Docs, Slides and Sheet toolbars; Attach, Insert link,
 Insert image, Insert signature and Insert template stay Mail-specific. Each
 icon-only button has an accessible name, and its tooltip shows the shortcut.
+Applying a template first preserves an existing compose draft, including one
+whose body contains only inline media.
 Switching language relabels the composer toolbar, including one that was mounted
 after the page loaded, and a long translation wraps instead of clipping the icon.
 
