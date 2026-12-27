@@ -36,6 +36,10 @@ Browse and activate connectors for external services:
 | **Databases** | PostgreSQL, MySQL, MongoDB |
 | **Social** | Instagram, Facebook, Twitter |
 
+Google Business Profile publishing is not currently offered in the connector
+catalog; Google Drive and Gmail connectors do not provide that publishing
+capability.
+
 Every catalog entry ships a vendor help link ("Open official documentation")
 and a numbered credential setup guide that walks through where to create the
 key or OAuth app, which scope to grant, where to paste it, and when to rotate
