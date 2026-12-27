@@ -123,7 +123,10 @@
   app.renderAngle = function () {
     var box = root();
     var btn = box ? box.querySelector("#gb-calc-angle") : null;
-    if (btn) btn.textContent = app.state.angle.toUpperCase();
+    if (btn) {
+      btn.textContent = app.state.angle.toUpperCase();
+      btn.setAttribute("aria-pressed", app.state.angle === "rad" ? "true" : "false");
+    }
     app.renderModeHint();
   };
 
