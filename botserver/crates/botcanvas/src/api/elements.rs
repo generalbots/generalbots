@@ -1,19 +1,48 @@
 use super::super::*;
 use super::convert::db_to_canvas_element;
+use crate::auth::CanvasUser;
+use crate::tenant_scope::{authorize_scoped_canvas, CanvasAction};
+
+fn validate_element_geometry(
+    x: f64,
+    y: f64,
+    width: f64,
+    height: f64,
+    rotation: f64,
+) -> Result<(), (StatusCode, String)> {
+    if !x.is_finite()
+        || !y.is_finite()
+        || !width.is_finite()
+        || !height.is_finite()
+        || !rotation.is_finite()
+    {
+        return Err((
+            StatusCode::BAD_REQUEST,
+            "Element geometry must use finite numbers".to_string(),
+        ));
+    }
+    Ok(())
+}
 
 pub(crate) async fn list_elements(
     State(state): State<Arc<CanvasState>>,
     Path(canvas_id): Path<Uuid>,
+    caller: CanvasUser,
 ) -> Result<Json<Vec<CanvasElement>>, (StatusCode, String)> {
     let mut conn = state
         .pool
         .get()
         .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, format!("DB error: {e}")))?;
 
-    let _: DbCanvas = canvases::table
-        .filter(canvases::id.eq(canvas_id))
-        .first(&mut conn)
-        .map_err(|_| (StatusCode::NOT_FOUND, "Canvas not found".to_string()))?;
+    let (org_id, bot_id) = (state.get_bot_context)(&state.pool);
+    authorize_scoped_canvas(
+        &mut conn,
+        canvas_id,
+        CanvasAction::ViewCanvas,
+        caller.user_id,
+        org_id,
+        bot_id,
+    )?;
 
     let db_elements: Vec<DbCanvasElement> = canvas_elements::table
         .filter(canvas_elements::canvas_id.eq(canvas_id))
@@ -33,6 +62,7 @@ pub(crate) async fn list_elements(
 pub(crate) async fn create_element(
     State(state): State<Arc<CanvasState>>,
     Path(canvas_id): Path<Uuid>,
+    caller: CanvasUser,
     Json(req): Json<CreateElementRequest>,
 ) -> Result<Json<CanvasElement>, (StatusCode, String)> {
     let mut conn = state
@@ -40,13 +70,21 @@ pub(crate) async fn create_element(
         .get()
         .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, format!("DB error: {e}")))?;
 
-    let _: DbCanvas = canvases::table
-        .filter(canvases::id.eq(canvas_id))
-        .first(&mut conn)
-        .map_err(|_| (StatusCode::NOT_FOUND, "Canvas not found".to_string()))?;
+    let (org_id, bot_id) = (state.get_bot_context)(&state.pool);
+    authorize_scoped_canvas(
+        &mut conn,
+        canvas_id,
+        CanvasAction::AddElement,
+        caller.user_id,
+        org_id,
+        bot_id,
+    )?;
+
+    let rotation = req.rotation.unwrap_or(0.0);
+    validate_element_geometry(req.x, req.y, req.width, req.height, rotation)?;
 
     let now = Utc::now();
-    let user_id = Uuid::nil();
+    let user_id = caller.user_id;
     let id = Uuid::new_v4();
 
     let max_z: Option<i32> = canvas_elements::table
@@ -68,7 +106,7 @@ pub(crate) async fn create_element(
         y: req.y,
         width: req.width,
         height: req.height,
-        rotation: req.rotation.unwrap_or(0.0),
+        rotation,
         z_index,
         locked: false,
         properties: properties_json,
@@ -101,12 +139,23 @@ pub(crate) async fn create_element(
 pub(crate) async fn update_element(
     State(state): State<Arc<CanvasState>>,
     Path((canvas_id, element_id)): Path<(Uuid, Uuid)>,
+    caller: CanvasUser,
     Json(req): Json<UpdateElementRequest>,
 ) -> Result<Json<CanvasElement>, (StatusCode, String)> {
     let mut conn = state
         .pool
         .get()
         .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, format!("DB error: {e}")))?;
+
+    let (org_id, bot_id) = (state.get_bot_context)(&state.pool);
+    authorize_scoped_canvas(
+        &mut conn,
+        canvas_id,
+        CanvasAction::UpdateElement,
+        caller.user_id,
+        org_id,
+        bot_id,
+    )?;
 
     let mut db_element: DbCanvasElement = canvas_elements::table
         .filter(canvas_elements::id.eq(element_id))
@@ -138,17 +187,28 @@ pub(crate) async fn update_element(
     if let Some(props) = req.properties {
         db_element.properties = crate::properties_codec::encode(&props);
     }
+    validate_element_geometry(
+        db_element.x,
+        db_element.y,
+        db_element.width,
+        db_element.height,
+        db_element.rotation,
+    )?;
     db_element.updated_at = Utc::now();
 
-    diesel::update(canvas_elements::table.filter(canvas_elements::id.eq(element_id)))
-        .set(&db_element)
-        .execute(&mut conn)
-        .map_err(|e| {
-            (
-                StatusCode::INTERNAL_SERVER_ERROR,
-                format!("Update error: {e}"),
-            )
-        })?;
+    diesel::update(
+        canvas_elements::table
+            .filter(canvas_elements::id.eq(element_id))
+            .filter(canvas_elements::canvas_id.eq(canvas_id)),
+    )
+    .set(&db_element)
+    .execute(&mut conn)
+    .map_err(|e| {
+        (
+            StatusCode::INTERNAL_SERVER_ERROR,
+            format!("Update error: {e}"),
+        )
+    })?;
 
     if let Err(e) = diesel::update(canvases::table.filter(canvases::id.eq(canvas_id)))
         .set(canvases::updated_at.eq(Utc::now()))
@@ -164,11 +224,22 @@ pub(crate) async fn update_element(
 pub(crate) async fn delete_element(
     State(state): State<Arc<CanvasState>>,
     Path((canvas_id, element_id)): Path<(Uuid, Uuid)>,
+    caller: CanvasUser,
 ) -> Result<StatusCode, (StatusCode, String)> {
     let mut conn = state
         .pool
         .get()
         .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, format!("DB error: {e}")))?;
+
+    let (org_id, bot_id) = (state.get_bot_context)(&state.pool);
+    authorize_scoped_canvas(
+        &mut conn,
+        canvas_id,
+        CanvasAction::DeleteElement,
+        caller.user_id,
+        org_id,
+        bot_id,
+    )?;
 
     let deleted = diesel::delete(
         canvas_elements::table

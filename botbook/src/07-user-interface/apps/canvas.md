@@ -23,13 +23,19 @@ Drag an arrow from its tail to its tip. The exported SVG keeps the arrowhead at 
 | Tool | Description |
 |------|-------------|
 | Select | Move, resize, rotate elements |
-| Pen | Freehand drawing |
+| Pan | Drag the viewport |
+| Pencil | Freehand drawing |
+| Brush | Freehand drawing with the brush preset |
+| Eraser | Erase strokes on the canvas |
 | Rectangle | Draw rectangles and squares |
 | Ellipse | Draw circles and ovals |
 | Line | Draw straight lines |
 | Arrow | Draw arrows for flowcharts |
+| Connector | Draw curved connectors between points |
 | Text | Click the drawing, enter a label and press Enter. Escape dismisses the prompt without adding an object. Undo restores the previous drawing, even for the first label. |
-| Eraser | Remove elements |
+| Sticky Note | Add a sticky note |
+| Image | Place an image from a local file |
+| Frame | Draw a labelled frame region |
 
 ### Colors
 
@@ -46,12 +52,12 @@ Drag an arrow from its tail to its tip. The exported SVG keeps the arrowhead at 
 
 | Action | Description |
 |--------|-------------|
-| Add Layer | Create new layer |
-| Delete Layer | Remove layer |
-| Reorder | Change layer stacking |
-| Visibility | Toggle layer visibility |
-| Lock | Prevent edits to layer |
-| Rename | Label layers for clarity |
+| Add Layer | Create a new layer and make it active |
+| Visibility | Toggle layer visibility; hidden layers are not drawn or hit-tested |
+| Lock | Lock or unlock a layer; locked elements stay selectable but refuse edits |
+| Select element | Select the exact element row by id |
+
+Layer ids, names, order, visibility and lock state are stored in the `.draw` document, so reopening a board keeps the same layer list.
 
 ### Selection, snapping and grouping
 
@@ -77,13 +83,27 @@ selection, and the arrow keys nudge it by 1 px (Shift: 10 px).
 
 | Format | Description |
 |--------|-------------|
-| PNG | Raster image export |
+| PNG | Raster image export (rendered in the browser) |
 | SVG | Vector scalable export |
-| PDF | High-quality document |
+| PDF | High-quality document (rendered in the browser) |
 | JSON | Editable board data |
 
 Tool-drawn lines and arrows export as `<line>` from their bounding box, so
-SVG output never contains undefined coordinates.
+SVG output never contains undefined coordinates. The server-side
+`POST /api/canvas/:id/export` endpoint returns SVG or JSON; PNG and PDF are
+rendered by the browser exporter. SVG arrows and connectors reference a defined
+`arrowhead` marker and connectors export as curved paths.
+
+### Import SVG
+
+Use **Import SVG** in the header to load a local `.svg` file as editable shapes.
+Opening an `.svg` file from Drive imports it the same way. Supported shapes
+(`rect`, `circle`, `ellipse`, `line`, `text`, `polyline`, `polygon`, simple
+paths and Canvas curved connector paths) become editable canvas elements; a line
+keeps both its endpoints and its bounding box, arrows keep their arrow type, and
+polylines/polygons are imported as freehand strokes. SVGs that rely on gradients,
+filters, patterns or transforms cannot be represented by the canvas fill/stroke
+model and are kept as the canvas background instead.
 
 ### Round-trip and SVG import
 
@@ -136,11 +156,18 @@ small integer code, with the original label preserved for the down migration.
 
 | Feature | Description |
 |---------|-------------|
-| Real-time | Multiple users editing simultaneously |
+| Real-time | Multiple users editing simultaneously over `/ws/canvas/:canvas_id` (query token or HttpOnly session cookie) |
 | Cursor View | See other users' cursors |
-| Presence | Active collaborator list |
+| Presence | Active collaborator list from `GET /api/canvas/:canvas_id/collaborate` |
 | History | View edit history |
-| Permissions | View/edit access control |
+| Versions | **Save Version** stores an element snapshot through `POST /api/canvas/:canvas_id/versions` (optional `?name=` label) |
+| Comments | **Comments** opens the comment list; add comments and resolve them through the canvas comment API |
+| Permissions | Owner or editor permission is required for mutations; in-tenant users can read |
+
+The first version or comment on a Drive/project board creates the corresponding
+server board with its current elements and remembers the board id. A nil
+collaborator id or a permission other than `view`, `commenter`, `edit`, `editor`
+or `owner` is rejected.
 
 ---
 
@@ -149,23 +176,32 @@ small integer code, with the original label preserved for the down migration.
 | Shortcut | Action |
 |----------|--------|
 | `V` | Select tool |
-| `P` | Pen tool |
+| `H` | Pan tool |
+| `P` | Pencil tool |
+| `B` | Brush tool |
+| `E` | Eraser tool |
 | `R` | Rectangle tool |
-| `E` | Ellipse tool |
+| `O` | Ellipse tool |
 | `L` | Line tool |
 | `A` | Arrow tool |
 | `T` | Text tool |
-| `X` | Eraser tool |
+| `S` | Sticky note tool |
+| `I` | Image tool |
+| `C` | Connector tool |
+| `F` | Frame tool |
 | `Ctrl+Z` | Undo |
 | `Ctrl+Y` | Redo |
-| `Ctrl+A` | Select all |
+| `Ctrl+C` / `Ctrl+V` | Copy / paste the selected element |
+| `Ctrl+D` | Duplicate selected |
 | `Ctrl+G` | Group selected elements |
 | `Ctrl+Shift+G` | Ungroup elements |
+| `Ctrl+Shift+L` | Lock or unlock selected elements |
 | Arrow keys | Nudge the selection by 1 px |
 | `Shift`+Arrow keys | Nudge the selection by 10 px |
 | `Escape` | Cancel the current drag and restore its coordinates |
 | `Delete` | Delete selected |
 | `Ctrl+S` | Save board |
+| `Ctrl+N` | New board |
 
 ---
 
@@ -250,53 +286,67 @@ never has to be regenerated to be edited.
 
 ## API Endpoints
 
+Every endpoint requires a verified session (the host auth middleware inserts
+`CanvasUser`); requests without one answer `401`. Canvas rows are scoped to the
+caller's `(org_id, bot_id)` tenant context, and foreign ids answer `404`.
+Mutations require the canvas owner or an editor collaborator grant (`403`
+otherwise).
+
 | Endpoint | Method | Description |
 |----------|--------|-------------|
-| `/api/canvas` | GET | List all boards |
-| `/api/canvas` | POST | Create new board |
+| `/api/canvas` | GET | List boards in the caller's tenant |
+| `/api/canvas` | POST | Create board (optionally with initial elements) |
 | `/api/canvas/:id` | GET | Get board data |
-| `/api/canvas/:id` | PATCH | Update board |
+| `/api/canvas/:id` | PUT | Update board |
 | `/api/canvas/:id` | DELETE | Delete board |
+| `/api/canvas/:id/elements` | GET | List elements |
 | `/api/canvas/:id/elements` | POST | Add element |
-| `/api/canvas/:id/elements/:el_id` | PATCH | Update element |
+| `/api/canvas/:id/elements/:el_id` | PUT | Update element |
 | `/api/canvas/:id/elements/:el_id` | DELETE | Delete element |
-| `/api/canvas/:id/layers` | GET | Get layers |
-| `/api/canvas/:id/layers` | POST | Create layer |
-| `/api/canvas/:id/export` | GET | Export board |
-| `/api/canvas/:id/collaborators` | GET | Get collaborators |
-| `/api/canvas/search` | GET | Search boards |
+| `/api/canvas/:id/export` | POST | Export board as SVG or JSON |
+| `/api/canvas/collaborators` | GET | Workspace collaborators in the caller's scope |
+| `/api/canvas/:id/collaborators` | GET | List collaborators |
+| `/api/canvas/:id/collaborators` | POST | Add or update a collaborator (`user_id`, `permission`) |
+| `/api/canvas/:id/collaborators/:user_id` | DELETE | Remove collaborator |
+| `/api/canvas/:id/comments` | GET | List comments |
+| `/api/canvas/:id/comments` | POST | Add comment (`content`, optional `element_id`, `parent_comment_id`, position) |
+| `/api/canvas/:id/comments/:comment_id/resolve` | PUT | Resolve comment |
+| `/api/canvas/:id/versions` | GET | List versions |
+| `/api/canvas/:id/versions` | POST | Save version snapshot (optional `?name=` or JSON body `{name, elements}`) |
+| `/api/canvas/:id/collaborate` | GET | Active collaboration sessions |
+| `/ws/canvas/:id` | WS | Real-time collaboration channel |
 
 ### Create Board Request
 
 ```json
 {
-    "title": "User Registration Flow",
+    "name": "User Registration Flow",
+    "description": "Registration flow",
     "width": 1200,
     "height": 800,
+    "background_color": "#ffffff",
     "elements": [
         {
-            "type": "oval",
+            "element_type": "ellipse",
             "x": 500,
             "y": 50,
             "width": 200,
             "height": 60,
-            "fill": "#4CAF50",
-            "text": "Start"
+            "properties": {
+                "fill_color": "#4CAF50",
+                "stroke_color": "#1f2937",
+                "text": "Start"
+            }
         },
         {
-            "type": "arrow",
-            "x1": 600,
-            "y1": 110,
-            "x2": 600,
-            "y2": 160,
-            "stroke": "#333333"
-        }
-    ],
-    "layers": [
-        {
-            "name": "Main",
-            "visible": true,
-            "locked": false
+            "element_type": "arrow",
+            "x": 600,
+            "y": 110,
+            "width": 0,
+            "height": 50,
+            "properties": {
+                "stroke_color": "#333333"
+            }
         }
     ]
 }
@@ -306,33 +356,41 @@ never has to be regenerated to be edited.
 
 ```json
 {
-    "id": "board-abc123",
-    "title": "User Registration Flow",
+    "id": "8f5c5f9e-1c31-4f6f-9a7e-8f0d5f7c7a11",
+    "org_id": "4f0c3e6e-2c5b-4f0e-9d0a-1e2f3a4b5c6d",
+    "name": "User Registration Flow",
+    "description": "Registration flow",
     "width": 1200,
     "height": 800,
+    "background_color": "#ffffff",
+    "thumbnail_url": null,
+    "is_public": false,
+    "is_template": false,
+    "created_by": "0d7a5e5f-3c11-4c1e-9d6a-2f3a4b5c6d7e",
+    "created_at": "2025-05-15T09:00:00Z",
+    "updated_at": "2025-05-15T11:00:00Z",
     "elements": [
         {
-            "id": "el-001",
-            "type": "oval",
+            "id": "c4e2d3f4-5a6b-4c7d-8e9f-0a1b2c3d4e5f",
+            "canvas_id": "8f5c5f9e-1c31-4f6f-9a7e-8f0d5f7c7a11",
+            "element_type": "ellipse",
             "x": 500,
             "y": 50,
             "width": 200,
             "height": 60,
-            "fill": "#4CAF50",
-            "text": "Start",
-            "layer": "Main"
+            "rotation": 0,
+            "z_index": 1,
+            "locked": false,
+            "properties": {
+                "fill_color": "#4CAF50",
+                "stroke_color": "#1f2937",
+                "text": "Start"
+            },
+            "created_by": "0d7a5e5f-3c11-4c1e-9d6a-2f3a4b5c6d7e",
+            "created_at": "2025-05-15T09:00:00Z",
+            "updated_at": "2025-05-15T09:00:00Z"
         }
-    ],
-    "layers": [
-        {
-            "name": "Main",
-            "visible": true,
-            "locked": false
-        }
-    ],
-    "collaborators": [],
-    "created_at": "2025-05-15T09:00:00Z",
-    "updated_at": "2025-05-15T11:00:00Z"
+    ]
 }
 ```
 
@@ -340,16 +398,9 @@ never has to be regenerated to be edited.
 
 ## Configuration
 
-Canvas settings can be configured in `config.csv`:
-
-```csv
-key,value
-max-elements,1000
-auto-save-interval,30
-default-canvas-width,1200
-default-canvas-height,800
-collaboration-enabled,true
-```
+Canvas has no configuration file: `config.csv` is retired. New boards default to
+1920×1080 with a `#ffffff` background, and each `.draw` document stores its own
+layers, active layer and generated background.
 
 ---
 
@@ -357,16 +408,16 @@ collaboration-enabled,true
 
 ### Board Not Loading
 
-1. Check internet connection
-2. Verify board data isn't corrupted
-3. Check browser WebGL support
+1. Check the session — canvas APIs require a verified login and answer `401` without one
+2. Verify the board belongs to the caller's workspace; foreign board ids answer `404`
+3. Check the browser console for a failed Drive or API request
 4. Refresh the page
 
 ### Elements Not Syncing
 
-1. Verify WebSocket connection is active
-2. Check collaboration permissions
-3. Ensure board isn't locked by another user
+1. Verify the collaboration WebSocket is connected (query token or session cookie)
+2. Check collaborator permissions; only the owner or an editor grant can mutate
+3. Check that the target layer or element is not locked
 4. Refresh to re-sync
 
 ### Export Quality Issues

@@ -13,6 +13,13 @@ pub(crate) type CanvasApiError = (StatusCode, String);
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum CanvasAction {
+    ViewCanvas,
+    UpdateCanvas,
+    DeleteCanvas,
+    AddElement,
+    UpdateElement,
+    DeleteElement,
+    ExportCanvas,
     ListCollaborators,
     AddCollaborator,
     RemoveCollaborator,
@@ -27,7 +34,12 @@ impl CanvasAction {
     fn is_mutation(self) -> bool {
         matches!(
             self,
-            Self::AddCollaborator
+            Self::UpdateCanvas
+                | Self::DeleteCanvas
+                | Self::AddElement
+                | Self::UpdateElement
+                | Self::DeleteElement
+                | Self::AddCollaborator
                 | Self::RemoveCollaborator
                 | Self::CreateComment
                 | Self::ResolveComment
@@ -130,6 +142,28 @@ pub(crate) fn load_canvas_grants(
         .filter(canvas_collaborators::canvas_id.eq(canvas_id))
         .load(conn)
         .map_err(|error| (StatusCode::INTERNAL_SERVER_ERROR, format!("Query error: {error}")))
+}
+
+/// Loads the canvas inside the verified tenant and applies the shared
+/// ownership rule in one step. Reads are open to authenticated members of the
+/// tenant; every mutation needs an owner/editor grant.
+pub(crate) fn authorize_scoped_canvas(
+    conn: &mut diesel::PgConnection,
+    canvas_id: Uuid,
+    action: CanvasAction,
+    caller: Uuid,
+    org_id: Uuid,
+    bot_id: Uuid,
+) -> Result<DbCanvas, CanvasApiError> {
+    let canvas = load_scoped_canvas(conn, canvas_id, org_id, bot_id)?;
+    let grants = if action.is_mutation() {
+        load_canvas_grants(conn, canvas_id)?
+    } else {
+        Vec::new()
+    };
+    authorize_canvas_action(Some(&canvas), action, caller, &grants, org_id, bot_id)
+        .map_err(authorization_error)?;
+    Ok(canvas)
 }
 
 #[cfg(test)]
@@ -302,5 +336,37 @@ mod tests {
     fn status_mapping_distinguishes_foreign_from_unauthorized() {
         assert_eq!(authorization_error(CanvasAuthzError::NotFound).0, StatusCode::NOT_FOUND);
         assert_eq!(authorization_error(CanvasAuthzError::Forbidden).0, StatusCode::FORBIDDEN);
+    }
+
+    #[test]
+    fn board_and_element_mutations_follow_the_same_owner_or_editor_rule() {
+        let own = canvas(ORG_A, BOT_A, ALICE);
+        let foreign = canvas(ORG_B, BOT_B, BOB);
+        for action in [
+            CanvasAction::UpdateCanvas,
+            CanvasAction::DeleteCanvas,
+            CanvasAction::AddElement,
+            CanvasAction::UpdateElement,
+            CanvasAction::DeleteElement,
+        ] {
+            assert_eq!(decide(&own, action, ALICE, &[], ORG_A, BOT_A), Ok(()));
+            assert_eq!(
+                decide(&own, action, BOB, &[], ORG_A, BOT_A),
+                Err(CanvasAuthzError::Forbidden)
+            );
+            assert_eq!(
+                decide(&foreign, action, ALICE, &[], ORG_A, BOT_A),
+                Err(CanvasAuthzError::NotFound)
+            );
+            let editor = [grant(own.id, BOB, "editor")];
+            assert_eq!(decide(&own, action, BOB, &editor, ORG_A, BOT_A), Ok(()));
+        }
+        for action in [CanvasAction::ViewCanvas, CanvasAction::ExportCanvas] {
+            assert_eq!(decide(&own, action, BOB, &[], ORG_A, BOT_A), Ok(()));
+            assert_eq!(
+                decide(&foreign, action, ALICE, &[], ORG_A, BOT_A),
+                Err(CanvasAuthzError::NotFound)
+            );
+        }
     }
 }

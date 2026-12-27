@@ -1,4 +1,5 @@
 use super::*;
+use crate::auth::{CanvasUnauthorized, CanvasUser};
 
 pub(crate) fn html_escape(s: &str) -> String {
     s.replace('&', "&amp;")
@@ -102,14 +103,16 @@ pub(crate) fn render_canvas_row(canvas: &DbCanvas, element_count: i64) -> String
 
 pub async fn canvas_list(
     State(state): State<Arc<CanvasState>>,
+    caller: CanvasUser,
     Query(query): Query<UiListQuery>,
-) -> Html<String> {
+) -> Result<Html<String>, CanvasUnauthorized> {
+    log::debug!("canvas ui list requested by {}", caller.user_id);
     let Ok(mut conn) = state.pool.get() else {
-        return Html(render_empty_state(
+        return Ok(Html(render_empty_state(
             "⚠️",
             "Database Error",
             "Could not connect to database",
-        ));
+        )));
     };
 
     let (org_id, bot_id) = (state.get_bot_context)(&state.pool);
@@ -139,16 +142,20 @@ pub async fn canvas_list(
     {
         Ok(c) => c,
         Err(_) => {
-            return Html(render_empty_state("⚠️", "Error", "Failed to load canvases"));
+            return Ok(Html(render_empty_state(
+                "⚠️",
+                "Error",
+                "Failed to load canvases",
+            )));
         }
     };
 
     if db_canvases.is_empty() {
-        return Html(render_empty_state(
+        return Ok(Html(render_empty_state(
             "🎨",
             "No Canvases",
             "Create your first canvas to get started",
-        ));
+        )));
     }
 
     let mut rows = String::new();
@@ -162,7 +169,7 @@ pub async fn canvas_list(
         rows.push_str(&render_canvas_row(canvas, element_count));
     }
 
-    Html(format!(
+    Ok(Html(format!(
         r##"<table class="table canvas-table">
 <thead>
 <tr>
@@ -176,19 +183,21 @@ pub async fn canvas_list(
 </thead>
 <tbody>{rows}</tbody>
 </table>"##
-    ))
+    )))
 }
 
 pub async fn canvas_cards(
     State(state): State<Arc<CanvasState>>,
+    caller: CanvasUser,
     Query(query): Query<UiListQuery>,
-) -> Html<String> {
+) -> Result<Html<String>, CanvasUnauthorized> {
+    log::debug!("canvas ui cards requested by {}", caller.user_id);
     let Ok(mut conn) = state.pool.get() else {
-        return Html(render_empty_state(
+        return Ok(Html(render_empty_state(
             "⚠️",
             "Database Error",
             "Could not connect to database",
-        ));
+        )));
     };
 
     let (org_id, bot_id) = (state.get_bot_context)(&state.pool);
@@ -218,16 +227,20 @@ pub async fn canvas_cards(
     {
         Ok(c) => c,
         Err(_) => {
-            return Html(render_empty_state("⚠️", "Error", "Failed to load canvases"));
+            return Ok(Html(render_empty_state(
+                "⚠️",
+                "Error",
+                "Failed to load canvases",
+            )));
         }
     };
 
     if db_canvases.is_empty() {
-        return Html(render_empty_state(
+        return Ok(Html(render_empty_state(
             "🎨",
             "No Canvases",
             "Create your first canvas to get started",
-        ));
+        )));
     }
 
     let mut cards = String::new();
@@ -241,12 +254,16 @@ pub async fn canvas_cards(
         cards.push_str(&render_canvas_card(canvas, element_count));
     }
 
-    Html(format!(r##"<div class="canvas-grid">{cards}</div>"##))
+    Ok(Html(format!(r##"<div class="canvas-grid">{cards}</div>"##)))
 }
 
-pub async fn canvas_count(State(state): State<Arc<CanvasState>>) -> Html<String> {
+pub async fn canvas_count(
+    State(state): State<Arc<CanvasState>>,
+    caller: CanvasUser,
+) -> Result<Html<String>, CanvasUnauthorized> {
+    log::debug!("canvas ui count requested by {}", caller.user_id);
     let Ok(mut conn) = state.pool.get() else {
-        return Html("0".to_string());
+        return Ok(Html("0".to_string()));
     };
 
     let (org_id, bot_id) = (state.get_bot_context)(&state.pool);
@@ -258,12 +275,16 @@ pub async fn canvas_count(State(state): State<Arc<CanvasState>>) -> Html<String>
         .get_result(&mut conn)
         .unwrap_or(0);
 
-    Html(count.to_string())
+    Ok(Html(count.to_string()))
 }
 
-pub async fn canvas_templates_count(State(state): State<Arc<CanvasState>>) -> Html<String> {
+pub async fn canvas_templates_count(
+    State(state): State<Arc<CanvasState>>,
+    caller: CanvasUser,
+) -> Result<Html<String>, CanvasUnauthorized> {
+    log::debug!("canvas ui templates count requested by {}", caller.user_id);
     let Ok(mut conn) = state.pool.get() else {
-        return Html("0".to_string());
+        return Ok(Html("0".to_string()));
     };
 
     let (org_id, bot_id) = (state.get_bot_context)(&state.pool);
@@ -276,5 +297,5 @@ pub async fn canvas_templates_count(State(state): State<Arc<CanvasState>>) -> Ht
         .get_result(&mut conn)
         .unwrap_or(0);
 
-    Html(count.to_string())
+    Ok(Html(count.to_string()))
 }

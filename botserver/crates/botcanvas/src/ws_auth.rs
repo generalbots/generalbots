@@ -8,12 +8,33 @@
 //! collaborator grants (`crate::websocket::authorize_canvas_ws`), so it has to be
 //! the *same* id the Canvas REST handlers use. See [`canonical_user_id`].
 
-use axum::http::StatusCode;
+use axum::http::{header, HeaderMap, StatusCode};
 use axum::response::{IntoResponse, Response};
 use axum::Json;
 use botsecurity_core::canonical_identity;
 use botsecurity_core::verified_jwt::{verify_saas_jwt, JwtVerifyError};
 use serde::Deserialize;
+
+/// Reads the HttpOnly suite session cookie for the WebSocket upgrade.
+///
+/// Cookie-only sessions have no JS-readable token, so the socket authenticates
+/// from the same `gb-access-token` cookie the REST layer receives.
+pub fn token_from_cookie(headers: &HeaderMap) -> Option<String> {
+    let raw = headers.get(header::COOKIE)?.to_str().ok()?;
+    for part in raw.split(';') {
+        let Some((name, value)) = part.split_once('=') else {
+            continue;
+        };
+        if name.trim() != "gb-access-token" {
+            continue;
+        }
+        let token = value.trim().trim_matches('"');
+        if !token.is_empty() {
+            return Some(token.to_string());
+        }
+    }
+    None
+}
 
 #[derive(Debug, Deserialize, Default)]
 pub struct WsAuthQuery {
