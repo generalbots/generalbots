@@ -6,7 +6,7 @@
 
   function siblingPaths(list) {
     if (typeof list === "string") list = list.split(",");
-    var seen = {};
+    var seen = Object.create(null);
     var out = [];
     (Array.isArray(list) ? list : []).forEach(function (entry) {
       var path = typeof entry === "string" ? entry : (entry && (entry.path || entry.file));
