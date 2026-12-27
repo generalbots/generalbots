@@ -32,9 +32,14 @@ window.GBFraudTables = function (t) {
 
   function getStatusBadge(status) {
     const map = { approved: 'approved', aprovado: 'approved', review: 'review', revisao: 'review', blocked: 'blocked', bloqueado: 'blocked' };
-    const cls = map[status] || 'review';
-    const label = { approved: t('fraud-status-approved', 'Approved'), review: t('fraud-status-review', 'Review'), blocked: t('fraud-status-blocked', 'Blocked') };
-    return `<span class="status-badge ${cls}">${cell(label[status] || status)}</span>`;
+    const normalized = String(status == null ? '' : status).trim().toLowerCase();
+    const canonical = map[normalized] || 'review';
+    const label = {
+      approved: t('fraud-status-approved', 'Approved'),
+      review: t('fraud-status-review', 'Review'),
+      blocked: t('fraud-status-blocked', 'Blocked')
+    };
+    return `<span class="status-badge ${canonical}">${cell(label[canonical])}</span>`;
   }
 
   function transactions(data) {
