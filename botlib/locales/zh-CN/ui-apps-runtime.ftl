@@ -1206,6 +1206,7 @@ collab-undo-present = present
 collab-undo-deleted = deleted
 collab-undo-element-change = Element change
 sheet-open-failed-kept = 之前的工作簿仍然打开且未被更改。请重试打开请求的文件。
+sheet-pivot-table = 数据透视表
 sheet-pivot-stale-sheet = 此数据透视表属于另一个工作表。请关闭并重新打开该数据透视表。
 sheet-ai-stale-workbook = 此 AI 请求属于另一个工作簿。请关闭并重新打开助手。
 sheet-ai-change-range = 更改范围

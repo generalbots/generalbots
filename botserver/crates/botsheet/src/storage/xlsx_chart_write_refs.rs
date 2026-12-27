@@ -2,6 +2,7 @@
 //! files stay inside the project size ceiling.
 
 use crate::storage::chart_read::{resolve_chart_data, split_sheet_prefix};
+use crate::storage::xlsx_chart_xml::series_config_label;
 use crate::types::{ChartConfig, Worksheet};
 
 use super::{column_name, quoted_sheet_name, SeriesSpec};
@@ -25,12 +26,24 @@ pub(super) fn series_specs(config: &ChartConfig, worksheet: &Worksheet) -> Vec<S
                     .get(index)
                     .map(|dataset| dataset.label.clone())
                     .filter(|label| !label.trim().is_empty());
+                let configured = series_config_label(
+                    config,
+                    index,
+                    &values_ref,
+                    series.name_ref.as_deref(),
+                );
+                let literal =
+                    configured.is_some() && configured.as_deref() != series.name.as_deref();
                 Some(SeriesSpec {
-                    name: series.name.clone().or(fallback_name),
-                    name_ref: series
-                        .name_ref
-                        .clone()
-                        .filter(|value| !value.trim().is_empty()),
+                    name: configured.or_else(|| series.name.clone()).or(fallback_name),
+                    name_ref: if literal {
+                        None
+                    } else {
+                        series
+                            .name_ref
+                            .clone()
+                            .filter(|value| !value.trim().is_empty())
+                    },
                     categories_ref: series
                         .categories_ref
                         .clone()
@@ -77,9 +90,17 @@ pub(super) fn series_specs(config: &ChartConfig, worksheet: &Worksheet) -> Vec<S
                 .get(index)
                 .map(|dataset| dataset.label.clone())
                 .filter(|label| !label.trim().is_empty());
+            let configured = series_config_label(
+                config,
+                index,
+                &values_ref,
+                series.name_ref.as_deref(),
+            );
+            let literal =
+                configured.is_some() && configured.as_deref() != series.name.as_deref();
             Some(SeriesSpec {
-                name: series.name.or(fallback_name),
-                name_ref: series.name_ref,
+                name: configured.or(series.name).or(fallback_name),
+                name_ref: if literal { None } else { series.name_ref },
                 categories_ref: series.categories_ref,
                 values_ref,
             })

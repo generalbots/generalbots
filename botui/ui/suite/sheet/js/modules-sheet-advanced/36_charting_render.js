@@ -70,6 +70,19 @@
     });
   }
 
+  function legendPlacement(def) {
+    const options = (def && def.options) || {};
+    if (options.legend != null && String(options.legend).trim() !== "") return String(options.legend).toLowerCase();
+    if (options.show_legend === false) return "none";
+    const raw = def && def.definition && def.definition.legend_position;
+    if (raw) {
+      const map = { r: "right", l: "left", t: "top", b: "bottom", tr: "top", br: "bottom", tl: "top", bl: "bottom" };
+      return map[String(raw).toLowerCase()] || "auto";
+    }
+    return "auto";
+  }
+  const NO_SERIES_LEGEND = { histogram: true, pareto: true, heatmap: true, treemap: true, sunburst: true };
+
   function renderSvg(definition, width, height) {
     const rawDef = definition || {};
     const def = Object.assign({}, rawDef, {
@@ -95,6 +108,16 @@
         lastX: geo.pad.l + geo.plotW,
       };
       window.SheetChartingOverlays.apply(ctx, parts, map);
+    }
+    const legendMode = legendPlacement(def);
+    if (renderer && !NO_SERIES_LEGEND[type] && legendMode !== "none" && model.series.length) {
+      const entries = model.series.map(function (series, index) {
+        return {
+          label: series.label || t("sheet-charting-value", "Value"),
+          color: series.color || colors[index] || "var(--id-accent)",
+        };
+      });
+      S.legend(parts, geo, width, entries, legendMode);
     }
     return S.frame(width, height, titleOf(def, type), altOf(def, model, type), parts);
   }
@@ -353,13 +376,27 @@
   });
   document.body.addEventListener("htmx:afterSwap", schedule);
 
+  let observedBody = null;
+  let observeTimer = null;
+  let observeRetries = 0;
   function observe() {
     const body = gridBody();
-    if (!body || !window.MutationObserver) return;
-    const observer = new MutationObserver(function () {
-      if (!busy && needsApply()) setTimeout(applyAll, 0);
-    });
-    observer.observe(body, { childList: true });
+    if (!body) {
+      if (observeTimer || observeRetries >= 200) return;
+      observeRetries += 1;
+      observeTimer = setTimeout(function () { observeTimer = null; observe(); }, 50);
+      return;
+    }
+    observeRetries = 0;
+    if (observedBody === body) return;
+    observedBody = body;
+    if (window.MutationObserver) {
+      const observer = new MutationObserver(function () {
+        if (!busy && needsApply()) setTimeout(applyAll, 0);
+      });
+      observer.observe(body, { childList: true });
+    }
+    applyAll();
   }
 
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", observe);

@@ -26,7 +26,7 @@ fn clean_sku(raw: &str) -> Result<String, (StatusCode, String)> {
 }
 
 #[derive(Debug, Deserialize)]
-struct ScopeQuery {
+pub(crate) struct ScopeQuery {
     #[serde(default)]
     branch_id: Option<String>,
     #[serde(default)]

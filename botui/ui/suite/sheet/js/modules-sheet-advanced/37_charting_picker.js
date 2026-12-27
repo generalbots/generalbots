@@ -196,7 +196,12 @@
     options.forEach(function (entry) {
       const option = document.createElement("option");
       option.value = entry.value;
-      option.textContent = label(entry.key, entry.fallback);
+      if (entry.key) {
+        option.textContent = label(entry.key, entry.fallback);
+        option.setAttribute("data-i18n", entry.key);
+      } else {
+        option.textContent = entry.fallback != null ? String(entry.fallback) : String(entry.value);
+      }
       if (entry.value === selected) option.selected = true;
       element.appendChild(option);
     });
@@ -287,7 +292,7 @@
     const sourceRow = document.createElement("div");
     sourceRow.className = "ss-charting-source-row";
     const sheetSelect = select("ss-charting-sheet-select", sheetOptions.map(function (item) {
-      return { value: item.name, key: "sheet-charting-sheet-" + item.index, fallback: item.name };
+      return { value: item.name, fallback: item.name };
     }), sourceSheet);
     sourceRow.appendChild(field("sheet-charting-source-sheet", "Source sheet", sheetSelect));
     const categoryWrap = document.createElement("div");
@@ -386,7 +391,10 @@
       return definitions.map(function (def, index) {
         const cfg = configs && configs[index] ? configs[index] : {};
         const dataset = datasets[index] || {};
-        const match = !cfg.values || !def.values_ref || key(cfg.values) === key(def.values_ref);
+        const matcher = window.SheetChartingData && window.SheetChartingData.seriesRefMatches;
+        const match = typeof matcher === "function"
+          ? matcher(cfg.values, def.values_ref, def.name_ref)
+          : (!cfg.values || !def.values_ref || key(cfg.values) === key(def.values_ref));
         return {
           label: String((match && cfg.label) || def.name || dataset.label || ""),
           values: String(def.values_ref || cfg.values || ""),

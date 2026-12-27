@@ -1,7 +1,7 @@
 //! Minimal chart part XML for create/patch on the preserve path (#4214).
 
 use super::xlsx_formula::rename_formula_sheet_refs;
-use crate::storage::chart_read::resolve_chart_data;
+use crate::storage::chart_read::{resolve_chart_data, split_sheet_prefix};
 use crate::types::{ChartConfig, Worksheet};
 
 const C_NS: &str = "http://schemas.openxmlformats.org/drawingml/2006/chart";
@@ -35,6 +35,80 @@ struct SeriesXml {
     categories_ref: Option<String>,
     values_ref: String,
 }
+fn range_bounds(reference: &str) -> Option<((u32, u32), (u32, u32))> {
+    let ((r0, c0), (r1, c1)) =
+        botsheet_core::formulas::refs::parse_range_or_single(reference.trim())?;
+    Some((
+        (r0.min(r1), c0.min(c1)),
+        (r0.max(r1), c0.max(c1)),
+    ))
+}
+
+fn series_ref_matches(configured: &str, values_ref: &str, name_ref: Option<&str>) -> bool {
+    let configured = configured.trim();
+    let values_ref = values_ref.trim();
+    if configured.is_empty() || values_ref.is_empty() {
+        return true;
+    }
+    let Some((cfg_sheet, cfg_cells)) = split_sheet_prefix(configured) else {
+        return configured.eq_ignore_ascii_case(values_ref);
+    };
+    let Some((val_sheet, val_cells)) = split_sheet_prefix(values_ref) else {
+        return false;
+    };
+    if let (Some(a), Some(b)) = (cfg_sheet.as_deref(), val_sheet.as_deref()) {
+        if !a.eq_ignore_ascii_case(b) {
+            return false;
+        }
+    }
+    let clean = |value: &str| -> String {
+        value
+            .chars()
+            .filter(|ch| !ch.is_whitespace() && *ch != '$')
+            .collect::<String>()
+            .to_ascii_uppercase()
+    };
+    if clean(cfg_cells) == clean(val_cells) {
+        return true;
+    }
+    let Some(((cr0, cc0), (cr1, cc1))) = range_bounds(cfg_cells) else {
+        return false;
+    };
+    let Some(((vr0, vc0), (vr1, vc1))) = range_bounds(val_cells) else {
+        return false;
+    };
+    if cc0 != vc0 || cc1 != vc1 || cr1 != vr1 || cr0 + 1 != vr0 {
+        return false;
+    }
+    match name_ref.and_then(range_bounds) {
+        Some(((nr0, nc0), (nr1, nc1))) => nr0 == cr0 && nr1 == cr1 && nc0 == cc0 && nc1 == cc1,
+        None => true,
+    }
+}
+
+/// Persisted picker label for a matching series range (including legacy
+/// unqualified/header-inclusive ranges), used when exporting or patching charts.
+pub(crate) fn series_config_label(
+    chart: &ChartConfig,
+    index: usize,
+    values_ref: &str,
+    name_ref: Option<&str>,
+) -> Option<String> {
+    let items = chart.options.extra.get("seriesConfig")?.as_array()?;
+    let item = items.get(index)?;
+    if let Some(configured) = item.get("values").and_then(|value| value.as_str()) {
+        if !configured.trim().is_empty()
+            && !series_ref_matches(configured, values_ref, name_ref)
+        {
+            return None;
+        }
+    }
+    item.get("label")
+        .and_then(|value| value.as_str())
+        .map(str::trim)
+        .filter(|value| !value.is_empty())
+        .map(str::to_string)
+}
 
 fn series_for(
     chart: &ChartConfig,
@@ -58,12 +132,20 @@ fn series_for(
                     .get(index)
                     .map(|dataset| dataset.label.clone())
                     .filter(|label| !label.trim().is_empty());
+                let configured =
+                    series_config_label(chart, index, &values_ref, series.name_ref.as_deref());
+                let literal = configured.is_some()
+                    && configured.as_deref() != series.name.as_deref();
                 Some(SeriesXml {
-                    name: series.name.clone().or(fallback_name),
-                    name_ref: series
-                        .name_ref
-                        .as_deref()
-                        .map(|value| rename_formula_sheet_refs(value, renames)),
+                    name: configured.or_else(|| series.name.clone()).or(fallback_name),
+                    name_ref: if literal {
+                        None
+                    } else {
+                        series
+                            .name_ref
+                            .as_deref()
+                            .map(|value| rename_formula_sheet_refs(value, renames))
+                    },
                     categories_ref: series
                         .categories_ref
                         .as_deref()
@@ -98,11 +180,19 @@ fn series_for(
                 .get(index)
                 .map(|dataset| dataset.label.clone())
                 .filter(|label| !label.trim().is_empty());
+            let configured =
+                series_config_label(chart, index, &values_ref, series.name_ref.as_deref());
+            let literal =
+                configured.is_some() && configured.as_deref() != series.name.as_deref();
             Some(SeriesXml {
-                name: series.name.or(fallback_name),
-                name_ref: series
-                    .name_ref
-                    .map(|value| rename_formula_sheet_refs(&value, renames)),
+                name: configured.or(series.name).or(fallback_name),
+                name_ref: if literal {
+                    None
+                } else {
+                    series
+                        .name_ref
+                        .map(|value| rename_formula_sheet_refs(&value, renames))
+                },
                 categories_ref: series
                     .categories_ref
                     .map(|value| rename_formula_sheet_refs(&value, renames)),
@@ -111,7 +201,6 @@ fn series_for(
         })
         .collect()
 }
-
 fn series_xml(series: &[SeriesXml], scatter: bool) -> String {
     let mut out = String::new();
     for (index, item) in series.iter().enumerate() {
@@ -321,6 +410,16 @@ pub(super) fn matches_model(
         }
         if let Some(reference) = item.name_ref.as_deref() {
             if !(xml.contains(reference) || xml.contains(&escape_xml(reference))) {
+                return false;
+            }
+        } else if let Some(name) = item
+            .name
+            .as_deref()
+            .map(str::trim)
+            .filter(|value| !value.is_empty())
+        {
+            let escaped = escape_xml(name);
+            if !(xml.contains(name) || xml.contains(&escaped)) {
                 return false;
             }
         }

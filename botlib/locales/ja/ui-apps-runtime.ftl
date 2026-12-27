@@ -1206,6 +1206,7 @@ collab-undo-present = present
 collab-undo-deleted = deleted
 collab-undo-element-change = Element change
 sheet-open-failed-kept = 前のブックは開いたままで、変更されていません。要求したファイルを開くには再試行してください。
+sheet-pivot-table = ピボットテーブル
 sheet-pivot-stale-sheet = このピボットは別のワークシートに属しています。ピボットを閉じて開き直してください。
 sheet-ai-stale-workbook = この AI リクエストは別のブックのものです。アシスタントを閉じて開き直してください。
 sheet-ai-change-range = 範囲を変更

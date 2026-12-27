@@ -187,9 +187,36 @@
   function refKey(value) {
     return String(value == null ? "" : value).replace(/\$/g, "").replace(/'/g, "").trim().toUpperCase();
   }
-  function sameSeriesRef(configured, live) {
-    if (!configured || !live) return true;
-    return refKey(configured) === refKey(live);
+  function refArea(value) {
+    const split = splitSheetPrefix(String(value == null ? "" : value).trim());
+    if (!split) return { sheet: "", cells: refKey(value).replace(/\s+/g, "") };
+    const sheet = normalizeSheetName(split.sheet);
+    return { sheet: sheet ? String(sheet).toLowerCase() : "", cells: split.ref.replace(/\$/g, "").replace(/\s+/g, "").toUpperCase() };
+  }
+  // Match a persisted picker seriesConfig range against the canonical
+  // definition reference. Unqualified picker refs (B2:B4) must match the
+  // sheet-qualified definition (Sheet1!$B$2:$B$4), and older picker payloads
+  // posted header-inclusive refs (B1:B4) while the definition excludes the
+  // header row.
+  function sameSeriesRef(configured, valuesRef, nameRef) {
+    if (!configured || !valuesRef) return true;
+    const cfgAreas = splitAreas(String(configured)).map(refArea);
+    const liveAreas = splitAreas(String(valuesRef)).map(refArea);
+    if (cfgAreas.length === liveAreas.length && cfgAreas.every(function (area, index) {
+      const live = liveAreas[index];
+      return area.cells === live.cells &&
+        (!area.sheet || !live.sheet || area.sheet === live.sheet);
+    })) return true;
+    if (cfgAreas.length !== 1 || liveAreas.length !== 1) return false;
+    const cfg = parseSeriesRange(String(configured));
+    const live = parseSeriesRange(String(valuesRef));
+    if (!cfg || !live) return false;
+    if (cfg.sheet && live.sheet && String(normalizeSheetName(cfg.sheet)).toLowerCase() !==
+      String(normalizeSheetName(live.sheet)).toLowerCase()) return false;
+    if (cfg.start.col !== live.start.col || cfg.end.col !== live.end.col || cfg.end.row !== live.end.row) return false;
+    if (cfg.start.row + 1 !== live.start.row) return false;
+    const named = nameRef ? parseSeriesRange(String(nameRef)) : null;
+    return !named || (named.start.row === cfg.start.row && named.start.col === cfg.start.col);
   }
   function transposeModel(labels, series) {
     if (!series.length) return { labels: labels, series: series };
@@ -365,7 +392,7 @@
       const resolvedNames = item.name_ref ? seriesRangeLabels(item.name_ref, read) : [];
       const liveName = resolvedNames.length && String(resolvedNames[0]).trim() !== "" ? String(resolvedNames[0]).trim() : "";
       const config = configs[index];
-      const configuredName = config && config.label && sameSeriesRef(config.values, item.values_ref) ? String(config.label).trim() : "";
+      const configuredName = config && config.label && sameSeriesRef(config.values, item.values_ref, item.name_ref) ? String(config.label).trim() : "";
       series.push({
         label: configuredName || liveName || item.name || (existing && existing.label) || "",
         color: (existing && existing.color) || "",
@@ -554,6 +581,7 @@
     rangeLabels: rangeLabels,
     seriesRangeValues: seriesRangeValues,
     seriesRangeLabels: seriesRangeLabels,
+    seriesRefMatches: sameSeriesRef,
     clamp: clamp,
     model: model,
     stats: stats,

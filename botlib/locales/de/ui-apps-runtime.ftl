@@ -1206,6 +1206,7 @@ collab-undo-present = present
 collab-undo-deleted = deleted
 collab-undo-element-change = Element change
 sheet-open-failed-kept = Die vorherige Arbeitsmappe ist weiterhin geöffnet und unverändert. Versuchen Sie erneut, die angeforderte Datei zu öffnen.
+sheet-pivot-table = Pivot-Tabelle
 sheet-pivot-stale-sheet = Diese Pivot-Tabelle gehört zu einem anderen Arbeitsblatt. Schließen und öffnen Sie sie erneut.
 sheet-ai-stale-workbook = Diese KI-Anfrage gehört zu einer anderen Arbeitsmappe. Schließen und öffnen Sie den Assistenten erneut.
 sheet-ai-change-range = Bereich ändern

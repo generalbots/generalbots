@@ -122,9 +122,11 @@
     });
   }
 
-  function legend(parts, geo, width, entries) {
+  function legend(parts, geo, width, entries, placement) {
+    const mode = String(placement || "bottom").toLowerCase();
+    if (mode === "none") return;
     let x = geo.pad.l;
-    const y = heightMinus(geo);
+    const y = mode === "top" ? Math.max(20, geo.pad.t - 4) : heightMinus(geo);
     entries.slice(0, 4).forEach(function (entry) {
       if (x > width - 70) return;
       parts.push(rect(x, y - 7, 8, 8, { fill: entry.color }));

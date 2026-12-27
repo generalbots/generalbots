@@ -22,7 +22,7 @@ fn clean_sku(raw: &str) -> Result<String, (StatusCode, String)> {
 }
 
 #[derive(Debug, Deserialize)]
-struct PriceQuery {
+pub(crate) struct PriceQuery {
     #[serde(default)]
     branch_id: Option<String>,
     #[serde(default)]
