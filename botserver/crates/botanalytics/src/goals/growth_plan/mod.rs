@@ -25,6 +25,8 @@ mod reconcile_rules;
 mod review;
 mod store;
 mod types;
+#[cfg(test)]
+mod publish_tests;
 
 pub use types::*;
 

@@ -148,6 +148,7 @@ impl ProjectService {
 
 mod with_pool;
 mod snapshot_json;
+pub(crate) mod publish_merge;
 #[cfg(test)]
 mod test_store;
 #[cfg(test)]
@@ -176,4 +177,8 @@ mod tracking;
 
 pub use timeclock::TimeclockApplyOutcome;
 mod acceleration;
+pub use publish_merge::{
+    merge_published_items, register_live_service, sync_registered_services_from_db,
+    PublishedMergeOutcome,
+};
 pub use tracking::TrackingServiceError;

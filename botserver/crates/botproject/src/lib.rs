@@ -31,7 +31,10 @@ pub use tracking::*;
 pub use timeclock::*;
 pub use timeclock_types::*;
 pub use acceleration::*;
-pub use service::{ProjectService, ProjectStoreError};
+pub use service::{
+    merge_published_items, register_live_service, sync_registered_services_from_db, ProjectService,
+    ProjectStoreError, PublishedMergeOutcome,
+};
 pub use import::{ConflictResolution, ImportFormat, ImportOptions, ProjectImportService};
 
 use botsecurity_core::upload_policy;
@@ -44,6 +47,7 @@ use std::sync::Arc;
 use crate::handlers::*;
 
 pub fn configure(service: Arc<ProjectService>) -> Router<Arc<ProjectService>> {
+    register_live_service(&service);
     Router::new()
         .route("/projects", get(list_projects).post(create_project))
         .route(

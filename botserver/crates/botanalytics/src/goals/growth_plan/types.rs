@@ -995,6 +995,10 @@ pub struct PublishRequest {
     pub autotask_consent: Option<bool>,
     #[serde(default)]
     pub outreach_consent: Option<bool>,
+    /// Separate authorization for actual notification sends. AutoTask or
+    /// outreach consent never implies notification-send consent.
+    #[serde(default)]
+    pub notification_send_consent: Option<bool>,
     #[serde(default)]
     pub notification_recipients: Vec<Uuid>,
     #[serde(default)]
