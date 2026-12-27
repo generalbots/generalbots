@@ -20,35 +20,18 @@ use std::sync::{Arc, Mutex, MutexGuard, OnceLock};
 
 use chrono::{DateTime, Utc};
 use serde::Serialize;
-use serde_json::{json, Value};
+use serde_json::Value;
 
-use super::delivery::{DeadLetter, DeliveryOutcome, DeliveryReceipt, DeliveryTransport};
+use super::delivery::{DeadLetter, DeliveryReceipt};
 use super::dispatcher::{DispatchReport, NativeEnvelope, ReplayError, WebhookDispatcher};
 use super::event::{DenyAllContent, DomainEvent};
+use super::fixture;
 use super::retry::RetryPolicy;
 use super::subscription::{NativeSubscription, WebhookSubscription};
-use super::taxonomy::OfficeEventType;
 
-/// Number of failed deliveries before the demo transport succeeds. With the
-/// runtime's two-attempt retry policy the first publish dead-letters and the
-/// replay (a later delivery for the same key) succeeds.
-const DEMO_FAILURES_BEFORE_SUCCESS: u32 = 2;
-const DEMO_WEBHOOK_URL: &str = "https://events.example.test/hook";
+pub use super::fixture::DemoTransport;
 
 const NIL_SCOPE_ID: &str = "00000000-0000-0000-0000-000000000000";
-
-/// The deterministic dead letter used by the admin replay walkthrough.
-fn demo_event() -> DomainEvent {
-    DomainEvent::new(
-        "evt-demo-001",
-        OfficeEventType::SheetsExported,
-        "ws_123",
-        "sheet_456",
-        "usr_789",
-    )
-    .with_tag("finance")
-    .with_metadata("title", json!("Quarterly report"))
-}
 
 /// Owner of an event pipeline: both ids come from the caller's verified JWT
 /// (or a verified session binding) in `botserver`. Strings keep this crate
@@ -104,53 +87,6 @@ struct TenantRuntime {
     /// Serializes replay detection and delivery so two simultaneous acks for
     /// the same key cannot both pass the ledger check (#4321).
     replay_guard: Mutex<()>,
-}
-
-/// Deterministic transport for the admin/event surface. Failures are counted
-/// per idempotency key (the `X-GB-Delivery` header), so a publish exhausts its
-/// retry budget into the DLQ and a subsequent replay of the same key succeeds
-/// without any external service or mutable global toggle.
-pub struct DemoTransport {
-    failures_before_success: u32,
-    deliveries: Mutex<HashMap<String, u32>>,
-}
-
-impl DemoTransport {
-    #[must_use]
-    pub fn new(failures_before_success: u32) -> Self {
-        Self {
-            failures_before_success,
-            deliveries: Mutex::new(HashMap::new()),
-        }
-    }
-}
-
-impl DeliveryTransport for DemoTransport {
-    fn deliver(&self, _url: &str, headers: &[(String, String)], _body: &[u8]) -> DeliveryOutcome {
-        let key = headers
-            .iter()
-            .find(|(name, _)| name.eq_ignore_ascii_case(super::signing::DELIVERY_HEADER))
-            .map_or_else(|| "unknown".to_string(), |(_, value)| value.clone());
-        let mut deliveries = self
-            .deliveries
-            .lock()
-            .unwrap_or_else(|poisoned| poisoned.into_inner());
-        let count = deliveries.entry(key).or_insert(0);
-        *count += 1;
-        if *count <= self.failures_before_success {
-            DeliveryOutcome {
-                status_code: 503,
-                latency_ms: 1,
-                error: Some("demo endpoint returned 5xx".to_string()),
-            }
-        } else {
-            DeliveryOutcome {
-                status_code: 200,
-                latency_ms: 1,
-                error: None,
-            }
-        }
-    }
 }
 
 /// One scoped envelope in the append-only browser stream. The tenant scope is
@@ -327,8 +263,7 @@ impl OfficeEventsRuntime {
             sequence: AtomicU64::new(1),
         };
         // Unscoped compatibility surface (offline contract tests only).
-        runtime.register_tenant(Arc::new(new_tenant_runtime(&legacy_scope())));
-        runtime.publish(&demo_event(), Some(DEMO_WEBHOOK_URL));
+        runtime.ensure_tenant(&legacy_scope());
         runtime
     }
 
@@ -338,27 +273,32 @@ impl OfficeEventsRuntime {
             .unwrap_or_else(|poisoned| poisoned.into_inner())
     }
 
-    fn tenant(&self, scope: &EventTenantScope) -> Option<Arc<TenantRuntime>> {
+    /// Ensures a tenant runtime exists and has its deterministic fixture seeded
+    /// exactly once. Returns `None` for an invalid scope so no global fallback
+    /// can be created by mistake.
+    fn ensure_tenant(&self, scope: &EventTenantScope) -> Option<Arc<TenantRuntime>> {
         if !scope.is_valid() {
             return None;
         }
-        self.tenants().get(scope).cloned()
-    }
-
-    fn register_tenant(&self, tenant: Arc<TenantRuntime>) {
-        self.tenants().insert(tenant.scope.clone(), tenant);
-    }
-
-    fn tenant_or_create(&self, scope: &EventTenantScope) -> Arc<TenantRuntime> {
-        if let Some(tenant) = self.tenant(scope) {
-            return tenant;
+        let mut tenants = self.tenants();
+        if let Some(tenant) = tenants.get(scope) {
+            return Some(Arc::clone(tenant));
         }
         let tenant = Arc::new(new_tenant_runtime(scope));
-        self.register_tenant(Arc::clone(&tenant));
-        // Each tenant sees the same seeded demo letter; the already-registered
-        // scope makes this a normal publish, not a recursive tenant creation.
-        self.publish_scoped(scope, &demo_event(), Some(DEMO_WEBHOOK_URL));
-        tenant
+        self.dispatch_to_tenant(
+            scope,
+            &tenant,
+            &fixture::sample_event(),
+            Some(fixture::SAMPLE_WEBHOOK_URL),
+        );
+        tenants.insert(scope.clone(), Arc::clone(&tenant));
+        Some(tenant)
+    }
+
+    /// Seeds the tenant fixture if it has not been created yet. Called by the
+    /// admin stream handshake so the inspector opens on recent tenant history.
+    pub fn prepare_tenant(&self, scope: &EventTenantScope) -> bool {
+        self.ensure_tenant(scope).is_some()
     }
 
     #[must_use]
@@ -383,10 +323,19 @@ impl OfficeEventsRuntime {
         event: &DomainEvent,
         webhook_url: Option<&str>,
     ) -> DispatchReport {
-        if !scope.is_valid() {
+        let Some(tenant) = self.ensure_tenant(scope) else {
             return DispatchReport::default();
-        }
-        let tenant = self.tenant_or_create(scope);
+        };
+        self.dispatch_to_tenant(scope, &tenant, event, webhook_url)
+    }
+
+    fn dispatch_to_tenant(
+        &self,
+        scope: &EventTenantScope,
+        tenant: &TenantRuntime,
+        event: &DomainEvent,
+        webhook_url: Option<&str>,
+    ) -> DispatchReport {
         if let Some(url) = webhook_url {
             let id = format!("sub-{}", event.event_id);
             if !tenant.dispatcher.subscriptions().iter().any(|s| s.id == id) {
@@ -395,7 +344,8 @@ impl OfficeEventsRuntime {
                 let secret = format!("demo-signing-{}", Utc::now().timestamp_millis());
                 tenant.dispatcher.add_subscription(
                     WebhookSubscription::new(id, url, "runtime-key", secret)
-                        .with_event_types(vec![event.event_type]),
+                        .with_event_types(vec![event.event_type])
+                        .with_event_ids(vec![event.event_id.as_str()]),
                 );
             }
         }
@@ -418,7 +368,7 @@ impl OfficeEventsRuntime {
     /// unresolvable scope sees nothing (fail closed).
     #[must_use]
     pub fn dead_letters_scoped(&self, scope: &EventTenantScope) -> Vec<DeadLetterView> {
-        let Some(tenant) = self.tenant(scope) else {
+        let Some(tenant) = self.ensure_tenant(scope) else {
             return Vec::new();
         };
         tenant
@@ -443,7 +393,7 @@ impl OfficeEventsRuntime {
         scope: &EventTenantScope,
         idempotency_key: &str,
     ) -> Result<ReplayResult, ReplayError> {
-        let Some(tenant) = self.tenant(scope) else {
+        let Some(tenant) = self.ensure_tenant(scope) else {
             return Err(ReplayError::NotFound);
         };
         if !scope_owns(&tenant.scope, scope) {
@@ -467,7 +417,7 @@ impl OfficeEventsRuntime {
 /// Builds a dispatcher with its own retry policy and native subscription.
 /// Per-tenant state never crosses this boundary.
 fn new_tenant_runtime(scope: &EventTenantScope) -> TenantRuntime {
-    let transport = Arc::new(DemoTransport::new(DEMO_FAILURES_BEFORE_SUCCESS));
+    let transport = Arc::new(DemoTransport::new(fixture::SAMPLE_FAILURES_BEFORE_SUCCESS));
     let dispatcher = WebhookDispatcher::new(transport, Arc::new(DenyAllContent))
         .with_retry(RetryPolicy::new(2, 1, 1, 1));
     // The suite automation consumes this in-platform queue; no HTTP hook.

@@ -33,9 +33,9 @@ header.
 
 | Panel | Behaviour |
 |---|---|
-| **Dead-letter replay** | Lists failed deliveries with their idempotency key, attempts and status; replay delivers at most once |
+| **Dead-letter replay** | Lists the tenant's failed deliveries with their idempotency key, attempts and status; replay delivers at most once |
 | **Event stream inspector** | All authenticated event types, grouped by correlation reference, with pause, unread count, type filter and a timeline inspector |
-| **Native automation** | Emits `sheets.exported` and shows the reactions an in-platform subscription produced |
+| **Native automation** | Publishes a test `sheets.exported` event and shows the reactions the in-platform subscription produced on the live stream |
 | **Event catalog** | Every registered name with one example payload |
 
 The inspector keeps *occurrence time* (`payload.occurred_at`) separate from
@@ -50,6 +50,16 @@ Opening the inspector does not start with a blank timeline: the unfiltered
 socket begins with the most recent 300 native envelopes and then continues
 live. A filtered subscription starts at the tail, so the automation keeps its
 current event for the next publish.
+
+A fresh org/branch scope is seeded once with a deterministic fixture
+(`evt-demo-001`, `sheets.exported`, metadata only, a reserved `.test` webhook
+URL) so the dead-letter list and recent stream have one inspectable and
+replayable delivery before any publish. The fixture is per tenant, uses fixed
+ids and is never duplicated by repeated reads; replaying another tenant's key
+returns `not_found`. The native automation panel publishes through
+`POST /api/events/publish` and logs the reaction only when it arrives on the
+filtered `/ws/events` socket; while the queue is loading, denied or
+unavailable the publish action stays disabled and no reaction is simulated.
 
 The native path uses the process-local dispatcher, so an automation does not
 need an HTTP callback or a polling loop. Replaying a dead letter is keyed by
