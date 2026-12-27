@@ -603,6 +603,16 @@ if (window.GBAppLifecycle) GBAppLifecycle.begin("paper");
             }
         }
 
+        function safeLocalDraftHtml(html) {
+            const value = String(html || "");
+            if (window.GBSanitize && typeof window.GBSanitize.html === "function") {
+                return window.GBSanitize.html(value);
+            }
+            const holder = document.createElement("div");
+            holder.textContent = value;
+            return holder.innerHTML;
+        }
+
         function restoreLocalDraftById(id) {
             try {
                 const raw = localStorage.getItem("gb-paper-local:" + id);
@@ -614,7 +624,7 @@ if (window.GBAppLifecycle) GBAppLifecycle.begin("paper");
                 if (appRoot) appRoot.setAttribute("data-note-id", id);
                 try { localStorage.setItem("gb-paper-active-id", id); } catch (error) { /* storage disabled */ }
                 if (title && draft.title) title.innerText = draft.title;
-                editor.innerHTML = draft.content;
+                editor.innerHTML = safeLocalDraftHtml(draft.content);
                 editor.dispatchEvent(new Event("input", { bubbles: true }));
                 const status = scopedById("save-status");
                 if (status) {
