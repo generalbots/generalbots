@@ -43,13 +43,31 @@ Under the **Default** theme Drive wears the assistant identity: paper and ink su
 | **Share** | Right-click > Share |
 | **Copy share link** | Right-click > Copy share link — creates a revocable public link and copies it to the clipboard |
 | **Version history** | Right-click > Version history — lists the saved revisions with their time and size; **Restore** puts one back |
-| **Delete** | Right-click > Delete |
+| **Compress to ZIP** | Right-click > Compress to ZIP — builds a `.zip` of the selected file(s)/folder in the current folder |
+| **Delete** | Right-click > Delete — moves the item to Trash |
+
+### Trash and restore
+
+**Delete** (or `Delete` on a selection) moves files and folders to Trash and
+keeps a row for 30 days. The **Trash** view lists each item with its deletion
+date, remaining retention and original location; **Restore** writes the saved
+objects back to their original paths and removes the Trash row. It works for a
+single file, a folder with children, and an empty folder marker; restoring an
+empty folder does not require a file revision snapshot. **Empty Trash** removes
+all rows for the current user and reports failures, leaving failed items for a
+retry. A failed restore keeps the Trash row so the user can retry.
 
 The same **Version history** and **Copy share link** entries exist in the Drive
 view of the assistant and in the chat attachment picker, and all three talk to
 the same endpoints (`/api/files/versions/list`, `/api/files/versions/restore`,
 `/api/files/share-link`). A revision is written automatically every time a file
 is overwritten; the newest 20 are kept.
+
+### Archive bucket (`{branch}.gbarchive`)
+
+Archived files live in the branch sibling `{branch}.gbarchive` bucket with the same relative path (#4545): `{org}.gborg/{branch}.gbai/{bot}.gbdrive/...` mirrors to `{branch}.gbarchive/{branch}.gbai/{bot}.gbdrive/...` (standalone `{bot}.gbai/{bot}.gbdrive/...` to `{bot}.gbarchive/{bot}.gbdrive/...`). The resolver is `BotDriveLocation::archive_bucket`/`archive_key_for` (`botbasic_core/src/utils/key_for.rs`); mirror rules are in `botdrive/src/gbarchive/`.
+
+Endpoints: `GET /api/files/archive/location` (buckets and prefixes), `GET /api/files/archive/list` (separate paginated listing with metadata fields), `POST /api/files/archive/move` (`path`, optional `reason`, `record_link`, `retention_until`, `dry_run`; creates the bucket on demand, verifies SHA-256/size/ETag readback and writes hidden `.gbarchive/` metadata/audit JSON before removing the active object), `POST /api/files/archive/restore` (`409` on an existing active file unless `overwrite: true`) and `GET /api/files/archive/audit`. Moves and restores retarget `xrm_attachments` and `xrm_deals.custom_fields` archive links so records keep resolving. Access requires admin/platform admin, the user-scope owner or a `write` share (tenant membership still enforced). The Drive **Archive** tab lists this bucket separately from active folders; ZIP archive inspection/extraction is a separate feature (#4663).
 
 ### View Modes
 
@@ -92,8 +110,8 @@ suspicious extension/content mismatch.
 | PDF | Page count, encryption flag, title/author when present | Embedded PDF viewer |
 | Office (`docx`, `xlsx`, `xls`, `ods`, `pptx`) | Package entry count/sizes, sheet or slide count, encryption state | Existing server Office preview plus metadata panel |
 | Text, code, data and config (`txt`, `md`, `csv`, `tsv`, `json`, `xml`, `yaml`, `toml`, `ini`, `cfg`, `conf`, `html`, `css`, source code, `log`, `env`) | Encoding, line count, JSON/XML validity | Existing text, CSV table, JSON and Markdown renderers |
-| Archives (`zip`, `jar`, `war`, `epub`, `apk`, `tar`, `ar`, `deb`) | Entry count, compressed/uncompressed totals, ratio, encryption flag, bounded entry listing, timestamps | Archive listing table (no extraction) |
-| Archives (`7z`, `rar`, `gz`, `tgz`, `bz2`, `tbz2`, `xz`, `txz`, `zst`, `lz4`, `cab`, `cpio`, `rpm`, disk images) | Version/header facts, original filename, declared sizes, encryption where detectable, truncation/corruption status | Not available without extraction — metadata card; `tgz`/`gz` list as metadata only |
+| Archives (`zip`, `jar`, `war`, `apk`, `epub`, `tar`, `ar`, `deb`, `cpio`) | Entry count, compressed/uncompressed totals, ratio, encryption flag, bounded entry listing, timestamps | Archive listing, folder navigation, **Extract all**, **Extract here**, **Extract to…**, **Extract selected**, per-entry **Preview**, **Download** and **Extract** |
+| Archives (`7z`, `rar`, `gz`, `tgz`, `bz2`, `xz`, `zst`, `lz4`, `cab`, `iso`, `rpm`) | Version/header facts, original filename, declared sizes, encryption where detectable, truncation/corruption status | Typed unsupported or codec reason with **Download** — never an empty modal or silent failure |
 | Audio/video (browser-native containers) | Duration, codec, sample rate, channels, resolution where cheap | Native audio/video player |
 | Audio/video (`mkv`, `avi`, `wmv`, `flv`, `ts`, `aac`) | Codec/container facts | Metadata card with Download/Open |
 | Fonts (`ttf`, `otf`, `woff`, `woff2`) | Format version, table count | Metadata card |
@@ -112,10 +130,9 @@ suspicious extension/content mismatch.
   TAR header scanning stops at 16 MiB, and text metadata reads the first
   1 MiB. Metadata failure never blocks Download/Open; the card falls back to
   generic facts with a **Retry metadata** action.
-- Archives are listed from central-directory/TAR headers only; nothing is
-  extracted or decompressed. Executables are inspected from headers only and
-  are never run. HTML/SVG stay escaped text in the preview (scripts never
-  execute). GPS/EXIF location data and embedded secrets are not displayed.
+- Archives are listed from central-directory/TAR/CPIO/ar headers only; the metadata endpoint never decompresses. Executables are inspected from headers only and are never run. HTML/SVG stay escaped text in the preview (scripts never execute). GPS/EXIF location data and embedded secrets are not displayed.
+- Archive actions use the shared `/api/files/archive*` service: ZIP/JAR/TAR/AR/DEB/CPIO list and extract; 7z/RAR/CAB/ISO/RPM return `unsupported_format`; gzip/bzip2/xz/zstd/lz4 return `codec_unavailable`; multi-volume archives return `multi_volume_archive`; encrypted archives return `encrypted_archive`. Extraction rejects absolute, Windows/UNC, dot/`..`/empty segments, duplicate or case-colliding names, links, device/special/setuid entries and over-budget ratios before writing. Budgets: 2,000 entries, 32 MiB per entry, 128 MiB total extracted, 64 MiB source/archive, 512-byte names, 200:1 ratio and depth 1.
+- **Compress to ZIP** from file/folder context menus and the selection toolbar writes a `.zip` object with relative paths, `keep_both`/`replace`/`fail` collision handling, quota reservation, version snapshot on replace and an audit id. Endpoints: `GET /api/files/archive`, `GET /api/files/archive/entry`, `POST /api/files/archive/extract`, `POST /api/files/archive/extract-entry`, `POST /api/files/archive/compress`, `GET /api/files/archive/formats` (shared route wiring in `api_setup.rs`).
 - Explicit metadata status codes: `metadata-ok`, `metadata-partial`,
   `metadata-empty`, `metadata-encrypted`, `metadata-truncated`,
   `metadata-corrupt`, `metadata-not-catalogued`, `metadata-failed`.
@@ -125,15 +142,20 @@ suspicious extension/content mismatch.
   column layout down to 360 px.
 - Upload allowlists were extended for the safe registry formats (including
   `7z`, `tar`, `tgz`, `psd`, `heic`, `woff2`, `sqlite`, `iso`, `eml`), while
-  executables/installers/scripts remain blocked. A few formats such as `.7z`
-  and `.rar` show metadata only until the sibling archive-extraction issue
-  adds listing; encrypted 7z/RAR headers are reported only when detectable.
+  executables/installers/scripts remain blocked. Formats such as `.7z` and
+  `.rar` show metadata and a typed unsupported reason until a safe reader is
+  available; encrypted 7z/RAR headers are reported only when detectable.
 
 ### Navigation
 
 - **Breadcrumb**: Click any folder in the path to jump back
 - **Sidebar**: Quick access to My Drive, Starred, Recent, Trash
-- **Search**: Find files by name or content
+- **Search**: Find files and folders by name or file content. Folder markers and
+  implied parent folders are returned as folder rows, so a newly created folder
+  can be found and opened. Content scanning is bounded (120 files, 4 MiB per
+  file, 3 s per read and a 6 s wall-clock budget), so a name search still returns
+  promptly when a bucket has many large files. Internal `.trash/` and `.versions/`
+  paths are never returned.
 - **Large folders**: The first page of direct children renders first; **Load more** fetches the next page using the page cursor. Nested files are not enumerated to paint that first page.
 
 ### Starred and Recent
@@ -305,14 +327,26 @@ Located in the Drive sidebar under "Sync Status"
 
 | Endpoint | Method | Description |
 |----------|--------|-------------|
-| `/api/drive/list` | GET | List files |
-| `/api/drive/upload` | POST | Upload file |
-| `/api/drive/download/:path` | GET | Download file |
-| `/api/drive/delete/:path` | DELETE | Delete file |
-| `/api/drive/move` | POST | Move/rename file |
-| `/api/drive/copy` | POST | Copy file |
-| `/api/drive/mkdir` | POST | Create folder |
-| `/api/drive/share` | POST | Share file |
+| `/api/files/list` | GET | List files (legacy array or paged `{items, next_cursor}`) |
+| `/api/files/write` | POST | Upload a file (base64 or raw text) |
+| `/api/files/download-binary` | POST | Download a file |
+| `/api/files/export` | POST | Download a selection/folder as ZIP |
+| `/api/files/createFolder` | POST | Create a folder marker |
+| `/api/files/move` | POST | Move or rename a file/folder |
+| `/api/files/copy` | POST | Copy or duplicate a file/folder |
+| `/api/files/favorite` | GET | List starred files |
+| `/api/files/favorite/toggle` | POST | Star/unstar a file |
+| `/api/files/shared` | GET | List files shared with the caller |
+| `/api/files/share` | POST | Create a person share row |
+| `/api/files/share-link` | POST | Mint a revocable public link |
+| `/api/files/share-links` | GET | List public links for the caller |
+| `/api/files/revoke-link` | POST | Revoke a public link |
+| `/api/files/trash` | GET | List trashed items |
+| `/api/files/trash/move` | POST | Move a file/folder to Trash |
+| `/api/files/trash/restore` | POST | Restore a trashed item |
+| `/api/files/trash/empty` | POST | Permanently delete trashed items |
+| `/api/files/search` | GET | Search file/folder names and bounded content |
+| `/api/files/archive/compress` | POST | Create a ZIP in Drive from a selection |
 
 ### Query Parameters
 
@@ -370,23 +404,24 @@ Located in the Drive sidebar under "Sync Status"
 
 ---
 
+## Sample workspace fixture
+
+The sample tenant/branch seeds deterministic Drive data alongside the fiscal
+objects (`faturas/`, `financeiro/`): folders `Projects/`, `Projects/planning/`,
+`Reports/` and `Images/`; `Reports/quarterly-summary.pdf`,
+`Reports/quarterly-sales.csv` and `Images/sample-chart.png`; a starred CSV, a
+shared row for `user@sample.com`, a revocable public link for the PDF, and a
+trashed text report ready to restore. The fixture is derived from the tenant,
+branch, bot and user ids, scoped to the sample branch, and guarded by
+`object_exists`/`ON CONFLICT DO NOTHING`, so rerunning it never duplicates rows
+or objects and restoring the trashed file does not put it back.
+
+---
+
 ## Storage Backend
 
-Drive uses OtterIO for object storage:
-
-- **Scalable**: Grows with your needs
-- **Redundant**: Data replicated across nodes
-- **Fast**: Optimized for small and large files
-- **S3 Compatible**: Works with standard S3 tools
-
-Configure storage in `config.csv`:
-
-```csv
-key,value
-drive-server,http://localhost:9000
-drive-bucket,bot-files
-drive-quota-gb,10
-```
+Drive uses OtterIO object storage for scalable, redundant, fast, S3-compatible files.
+Storage is configured through the installer and OtterIO service settings; `config.csv` is retired (DriveMonitor imports a legacy file once and then ignores it).
 
 ---
 

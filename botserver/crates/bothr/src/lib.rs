@@ -5,6 +5,9 @@ pub mod candidates;
 mod dashboard;
 pub mod db;
 pub mod employees;
+pub mod employee_schedule;
+#[cfg(test)]
+mod employee_schedule_tests;
 pub mod fixture;
 mod fixture_rows;
 pub mod goals;

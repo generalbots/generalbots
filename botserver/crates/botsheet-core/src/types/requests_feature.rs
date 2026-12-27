@@ -252,7 +252,8 @@ pub struct PasteRequest {
     pub start_col: u32,
     /// Raw HTML table fragment from the clipboard (Excel/Sheets flavor).
     pub html: String,
-    /// Paste Special mode: "all" | "values" | "formats".
+    /// Paste Special mode: "all" | "values" | "formulas" | "formats",
+    /// or an independent combination such as "values+formats".
     #[serde(default)]
     pub mode: String,
 }

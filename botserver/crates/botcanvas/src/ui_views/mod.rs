@@ -1,4 +1,6 @@
 use super::*;
+use crate::auth::{CanvasUnauthorized, CanvasUser};
+use crate::tenant_scope::{authorize_scoped_canvas, CanvasAction};
 
 mod elements;
 mod forms;
@@ -9,22 +11,28 @@ pub use forms::{canvas_settings, new_canvas_form};
 pub async fn canvas_detail(
     State(state): State<Arc<CanvasState>>,
     Path(canvas_id): Path<Uuid>,
-) -> Html<String> {
+    caller: CanvasUser,
+) -> Result<Html<String>, CanvasUnauthorized> {
     let Ok(mut conn) = state.pool.get() else {
-        return Html(render_empty_state(
+        return Ok(Html(render_empty_state(
             "⚠️",
             "Database Error",
             "Could not connect to database",
-        ));
+        )));
     };
 
-    let canvas: DbCanvas = match canvases::table
-        .filter(canvases::id.eq(canvas_id))
-        .first(&mut conn)
-    {
-        Ok(c) => c,
+    let (org_id, bot_id) = (state.get_bot_context)(&state.pool);
+    let canvas = match authorize_scoped_canvas(
+        &mut conn,
+        canvas_id,
+        CanvasAction::ViewCanvas,
+        caller.user_id,
+        org_id,
+        bot_id,
+    ) {
+        Ok(canvas) => canvas,
         Err(_) => {
-            return Html(render_empty_state("❌", "Not Found", "Canvas not found"));
+            return Ok(Html(render_empty_state("❌", "Not Found", "Canvas not found")));
         }
     };
 
@@ -54,7 +62,7 @@ pub async fn canvas_detail(
     };
     let template_status = if canvas.is_template { "Yes" } else { "No" };
 
-    Html(format!(
+    Ok(Html(format!(
         r##"<div class="canvas-detail">
 <div class="canvas-header">
 <h2>{name}</h2>
@@ -101,35 +109,41 @@ Export JSON
 </div>"##,
         width = canvas.width,
         height = canvas.height
-    ))
+    )))
 }
 
 pub async fn canvas_editor(
     State(state): State<Arc<CanvasState>>,
     Path(canvas_id): Path<Uuid>,
-) -> Html<String> {
+    caller: CanvasUser,
+) -> Result<Html<String>, CanvasUnauthorized> {
     let Ok(mut conn) = state.pool.get() else {
-        return Html(render_empty_state(
+        return Ok(Html(render_empty_state(
             "⚠️",
             "Database Error",
             "Could not connect to database",
-        ));
+        )));
     };
 
-    let canvas: DbCanvas = match canvases::table
-        .filter(canvases::id.eq(canvas_id))
-        .first(&mut conn)
-    {
-        Ok(c) => c,
+    let (org_id, bot_id) = (state.get_bot_context)(&state.pool);
+    let canvas = match authorize_scoped_canvas(
+        &mut conn,
+        canvas_id,
+        CanvasAction::ViewCanvas,
+        caller.user_id,
+        org_id,
+        bot_id,
+    ) {
+        Ok(canvas) => canvas,
         Err(_) => {
-            return Html(render_empty_state("❌", "Not Found", "Canvas not found"));
+            return Ok(Html(render_empty_state("❌", "Not Found", "Canvas not found")));
         }
     };
 
     let name = html_escape(&canvas.name);
     let bg_color = canvas.background_color.as_deref().unwrap_or("#ffffff");
 
-    Html(format!(
+    Ok(Html(format!(
         r##"<div class="canvas-editor" data-canvas-id="{canvas_id}">
 <div class="editor-toolbar">
 <div class="toolbar-left">
@@ -186,5 +200,5 @@ hx-swap="innerHTML">
 </div>"##,
         width = canvas.width,
         height = canvas.height
-    ))
+    )))
 }

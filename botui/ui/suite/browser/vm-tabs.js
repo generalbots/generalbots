@@ -25,6 +25,15 @@
     var stateEl = null;
     var timer = null;
 
+    function t(key, fallback, params) {
+        var text = window.gbT ? window.gbT(key, fallback, params) : fallback;
+        text = text == null ? "" : String(text);
+        Object.keys(params || {}).forEach(function (name) {
+            text = text.split("{" + name + "}").join(String(params[name]));
+        });
+        return text;
+    }
+
     function sessionToken() {
         try {
             if (window.GBSecurity && typeof window.GBSecurity.getToken === "function") {
@@ -137,24 +146,25 @@
             el.className = "browser-vm-tab" + (tab.id === currentTabId ? " active" : "");
             el.setAttribute("data-tab-id", tab.id);
             if (tab.vm_controlled) el.setAttribute("data-vm-controlled", "true");
-            el.title = (tab.title || tab.url || "VM tab") + (tab.vm_controlled ? " — VM-controlled" : "");
+            el.title = (tab.title || tab.url || t("browser-vm-tab", "VM tab")) +
+                (tab.vm_controlled ? " — " + t("browser-vm-controlled", "VM-controlled") : "");
 
             if (tab.vm_controlled) {
                 var badge = document.createElement("span");
                 badge.className = "browser-vm-badge";
-                badge.textContent = "VM";
+                badge.textContent = t("browser-vm-badge", "VM");
                 el.appendChild(badge);
             }
 
             var title = document.createElement("span");
             title.className = "browser-vm-tab-title";
-            title.textContent = tab.title || tab.url || "New Tab";
+            title.textContent = tab.title || tab.url || t("browser-new-tab", "New Tab");
             el.appendChild(title);
 
             if (tab.conversation_id && conversationId && tab.conversation_id !== conversationId) {
                 var shared = document.createElement("span");
                 shared.className = "browser-vm-shared";
-                shared.textContent = "shared";
+                shared.textContent = t("browser-vm-shared", "shared");
                 el.appendChild(shared);
             }
 
@@ -163,7 +173,7 @@
             var close = document.createElement("span");
             close.className = "browser-vm-tab-close";
             close.innerHTML = (window.GBIcons ? window.GBIcons.html("close", 13) : "");
-            close.title = "Close VM tab";
+            close.title = t("browser-vm-close", "Close VM tab");
             close.addEventListener("click", function (ev) {
                 ev.stopPropagation();
                 closeTab(tab.id);
@@ -175,12 +185,14 @@
         var open = document.createElement("button");
         open.type = "button";
         open.className = "browser-vm-tab-open";
-        open.textContent = "+ VM tab";
-        open.title = "Open a tab inside the agent VM";
+        open.textContent = t("browser-vm-open", "+ VM tab");
+        open.title = t("browser-vm-open-title", "Open a tab inside the agent VM");
         open.addEventListener("click", openTab);
         list.appendChild(open);
 
-        if (hint) hint.textContent = vm === DEFAULT_VM ? "Shared across conversations" : "VM " + vm;
+        if (hint) hint.textContent = vm === DEFAULT_VM ?
+            t("browser-shared-across-conversations", "Shared across conversations") :
+            t("browser-vm-name", "VM {vm}", { vm: vm });
     }
 
     function ensurePage() {
@@ -197,7 +209,7 @@
 
         stateEl = document.createElement("div");
         stateEl.className = "browser-vm-state";
-        stateEl.textContent = "Connecting to VM tab…";
+        stateEl.textContent = t("browser-vm-connecting", "Connecting to VM tab…");
         vmPage.appendChild(stateEl);
 
         viewport.appendChild(vmPage);
@@ -208,9 +220,10 @@
     function showPage(tab) {
         ensurePage();
         vmPage.classList.add("active");
-        stateEl.textContent = "Connecting to VM tab…";
+        stateEl.textContent = t("browser-vm-connecting", "Connecting to VM tab…");
         if (urlInput) urlInput.value = tab.url || "";
-        if (statusText) statusText.textContent = "VM tab: " + (tab.title || tab.url || "New Tab");
+        if (statusText) statusText.textContent = t("browser-vm-status", "VM tab: {title}",
+            { title: tab.title || tab.url || t("browser-new-tab", "New Tab") });
     }
 
     function hidePage() {
@@ -235,14 +248,14 @@
             vm: vm,
             conversation_id: conversationId,
             vm_controlled: true,
-            title: "New Tab"
+            title: t("browser-new-tab", "New Tab")
         }).then(function (data) {
             var tab = data && data.tab;
             return loadTabs().then(function () {
                 if (tab) attachTab(tab);
             });
         }).catch(function () {
-            if (statusText) statusText.textContent = "Could not open a VM tab";
+            if (statusText) statusText.textContent = t("browser-vm-open-failed", "Could not open a VM tab");
         });
     }
 
@@ -273,7 +286,7 @@
         ws.onclose = function () {
             ws = null;
             if (currentTabId === id) {
-                if (stateEl) stateEl.textContent = "VM tab disconnected — reconnecting…";
+                if (stateEl) stateEl.textContent = t("browser-vm-disconnected", "VM tab disconnected — reconnecting…");
                 timer = setTimeout(function () { if (currentTabId === id) startStream(id); }, 2000);
             }
         };

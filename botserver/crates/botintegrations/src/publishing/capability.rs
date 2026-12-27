@@ -17,6 +17,10 @@ pub struct ProviderCapability {
     pub supports_link: bool,
     pub max_bytes: u64,
     pub max_caption_chars: usize,
+    /// Text-only publish ceiling when it differs from `max_caption_chars`
+    /// (0 = use `max_caption_chars`).
+    #[serde(default)]
+    pub max_text_chars: usize,
     pub async_publish: bool,
     pub auth_kind: String,
     #[serde(default)]
@@ -77,6 +81,16 @@ impl ProviderCapability {
         }
     }
 
+    /// Character ceiling for one media kind: text may have a higher ceiling
+    /// than photo/video captions (`max_text_chars`).
+    pub fn char_limit_for(&self, kind: MediaKind) -> usize {
+        if matches!(kind, MediaKind::Text | MediaKind::Link) && self.max_text_chars > 0 {
+            self.max_text_chars
+        } else {
+            self.max_caption_chars
+        }
+    }
+
     /// Adds media-specific limits without changing the shared contract shape.
     pub fn with_media_limits(
         mut self,
@@ -91,6 +105,11 @@ impl ProviderCapability {
         self.max_video_duration_secs = max_video_duration_secs;
         self.min_image_aspect_ratio_milli = min_image_aspect_ratio_milli;
         self.max_image_aspect_ratio_milli = max_image_aspect_ratio_milli;
+        self
+    }
+
+    pub fn with_text_limit(mut self, max_text_chars: usize) -> Self {
+        self.max_text_chars = max_text_chars;
         self
     }
 }
@@ -147,6 +166,7 @@ macro_rules! capability {
             supports_link: $flags.3,
             max_bytes: $max_bytes,
             max_caption_chars: $max_caption_chars,
+            max_text_chars: 0,
             async_publish: $async_publish,
             auth_kind: $auth_kind.to_string(),
             scopes: scope_list($scopes),
@@ -225,6 +245,41 @@ pub fn built_in_publishing_matrix() -> CapabilityMatrix {
         // MP4 up to 300,000,000 bytes / 180s, aspect ratio 0.05..=20.
         .with_media_limits(1_000_000, 300_000_000, 180, 50, 20_000),
     );
+    // #4587 — Mastodon instance destination. Default instance status ceiling is
+    // 500 characters and the default media attachment ceiling is 16 MiB; the
+    // media API processes images/video asynchronously before status creation.
+    let mut mastodon = capability!(
+        "mastodon",
+        "Mastodon",
+        (true, true, true, true),
+        16 * 1024 * 1024,
+        500,
+        true,
+        "token",
+        &[
+            "read:accounts",
+            "read:statuses",
+            "write:media",
+            "write:statuses",
+        ],
+        false,
+        true,
+        &["account"],
+    )
+    .with_media_limits(16 * 1024 * 1024, 16 * 1024 * 1024, 0, 0, 0);
+    mastodon.image_mime_types = vec![
+        "image/png".to_string(),
+        "image/jpeg".to_string(),
+        "image/gif".to_string(),
+        "image/webp".to_string(),
+    ];
+    mastodon.video_mime_types = vec![
+        "video/mp4".to_string(),
+        "video/webm".to_string(),
+        "video/quicktime".to_string(),
+    ];
+    mastodon.max_attachments = 1;
+    matrix.register(mastodon);
     // #4589 — Discord webhook or bot-token destination. Standard server
     // upload ceiling is 10 MiB per attachment; message text is capped at 2000
     // characters and images/videos are restricted to Discord-renderable types.
@@ -251,6 +306,95 @@ pub fn built_in_publishing_matrix() -> CapabilityMatrix {
     discord.video_mime_types = vec!["video/mp4".to_string(), "video/webm".to_string()];
     discord.max_attachments = 1;
     matrix.register(discord);
+    // #4582 — Telegram Bot API channel/group destination: sendMessage text up
+    // to 4,096 chars, sendPhoto/sendVideo captions up to 1,024 chars, PNG/JPEG
+    // photos up to 10 MiB and MP4 video up to 50 MiB (one attachment).
+    let mut telegram = capability!(
+        "telegram",
+        "Telegram",
+        (true, true, true, true),
+        50 * 1024 * 1024,
+        1_024,
+        false,
+        "token",
+        &[],
+        false,
+        true,
+        &["channel", "group"],
+    )
+    .with_media_limits(10 * 1024 * 1024, 50 * 1024 * 1024, 0, 0, 0)
+    .with_text_limit(4_096);
+    telegram.image_mime_types = vec!["image/jpeg".to_string(), "image/png".to_string()];
+    telegram.video_mime_types = vec!["video/mp4".to_string()];
+    telegram.max_attachments = 1;
+    matrix.register(telegram);
+    // #4578 — LinkedIn Organic member/page publishing. Separate from the
+    // ads-only `linkedin_ads` connector: text/link commentary up to 3,000
+    // characters, PNG/JPEG/GIF images up to 10 MiB and MP4 video up to 5 GiB
+    // and 15 minutes. Author discovery and publishing use LinkedIn-Version.
+    let mut linkedin_organic = capability!(
+        "linkedin_organic",
+        "LinkedIn Organic",
+        (true, true, true, true),
+        5 * 1024 * 1024 * 1024,
+        3_000,
+        true,
+        "oauth2",
+        &[
+            "openid",
+            "profile",
+            "email",
+            "w_member_social",
+            "r_organization_social",
+            "w_organization_social",
+            "r_organization_admin",
+        ],
+        true,
+        true,
+        &["member", "page"],
+    )
+    .with_media_limits(
+        10 * 1024 * 1024,
+        5 * 1024 * 1024 * 1024,
+        900,
+        0,
+        0,
+    );
+    linkedin_organic.image_mime_types = vec![
+        "image/png".to_string(),
+        "image/jpeg".to_string(),
+        "image/gif".to_string(),
+    ];
+    linkedin_organic.video_mime_types = vec!["video/mp4".to_string()];
+    linkedin_organic.max_attachments = 1;
+    matrix.register(linkedin_organic);
+    // #4579 — Threads organic limits: text 500 chars; JPEG/PNG images up
+    // to 8 MiB; MP4/MOV video up to 1 GiB and 300s; image aspect ratio
+    // 0.177..=4.5 (320x320 minimum to 1440x1800 maximum).
+    let mut threads = capability!(
+        "threads",
+        "Threads",
+        (true, true, true, true),
+        1024 * 1024 * 1024,
+        500,
+        true,
+        "oauth2",
+        &["threads_basic", "threads_content_publish"],
+        true,
+        true,
+        &["account"],
+    )
+    .with_media_limits(
+        8 * 1024 * 1024,
+        1024 * 1024 * 1024,
+        300,
+        177,
+        4_500,
+    );
+    threads.image_mime_types = vec!["image/jpeg".to_string(), "image/png".to_string()];
+    threads.video_mime_types = vec!["video/mp4".to_string(), "video/quicktime".to_string()];
+    threads.max_attachments = 1;
+    matrix.register(threads);
     matrix.register(capability!(
         "tiktok",
         "TikTok",
@@ -290,6 +434,31 @@ pub fn built_in_publishing_matrix() -> CapabilityMatrix {
         true,
         &["channel"],
     ));
+    // #4583 — Google Business Profile local posts: one dedicated OAuth
+    // scope (`business.manage`), account/location selection, text, CTA/link
+    // and one JPEG/PNG photo source URL. Local post video is rejected.
+    let mut google_business_profile = capability!(
+        "google_business_profile",
+        "Google Business Profile",
+        (true, true, false, true),
+        5 * 1024 * 1024,
+        1_500,
+        false,
+        "oauth2",
+        &["https://www.googleapis.com/auth/business.manage"],
+        true,
+        true,
+        &["account", "location"],
+    )
+    .with_media_limits(5 * 1024 * 1024, 0, 0, 0, 0);
+    google_business_profile.image_mime_types =
+        vec!["image/jpeg".to_string(), "image/png".to_string()];
+    google_business_profile.max_attachments = 1;
+    matrix.register(google_business_profile);
+    // #4588 — Reddit OAuth destination: text/self, link and native image
+    // posts through the documented submit/media endpoints; video is rejected
+    // explicitly because Reddit has no official public video-upload API.
+    matrix.register(crate::providers::reddit::reddit_capability());
     matrix.register(capability!(
         "deterministic",
         "Deterministic double",

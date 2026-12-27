@@ -234,6 +234,19 @@ pub fn configure_settings_api_routes() -> Router<Arc<AppState>> {
             "/api/user/notifications/preferences",
             get(notif_prefs_get).put(notif_prefs_put),
         )
+        .route(
+            "/api/user/preferences",
+            get(crate::settings_preferences::get_preferences)
+                .put(crate::settings_preferences::put_preferences),
+        )
+        .route(
+            "/api/user/app-permissions",
+            get(crate::settings_app_permissions::list),
+        )
+        .route(
+            "/api/user/app-permissions/:permission_id",
+            axum::routing::delete(crate::settings_app_permissions::revoke),
+        )
         .route("/api/oauth/:provider/connect", post(oauth_connect_handler))
         .route("/api/groups/create", post(groups_create))
         .route("/api/users/create", post(users_create))

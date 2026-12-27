@@ -69,6 +69,7 @@
 .events-icon svg { width: 100%; height: 100%; }
 .events-btn.primary { background: var(--id-accent); color: var(--id-on-accent); border-color: transparent; }
 .events-btn:hover { filter: brightness(1.1); }
+.events-btn:disabled { opacity: 0.55; cursor: not-allowed; filter: none; }
 .events-count { color: var(--id-muted); font-size: var(--id-text-xs); }
 .events-status { margin: 10px 0 0; min-height: 1.2em; color: var(--id-accent-text); }
 .events-log { margin: 12px 0 0; padding-left: 20px; line-height: 1.8; }

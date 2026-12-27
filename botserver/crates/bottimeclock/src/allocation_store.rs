@@ -62,6 +62,12 @@ pub fn list_allocations(
     branch: Uuid,
     workday: Option<NaiveDate>,
 ) -> Result<Vec<TimeclockAllocation>, (StatusCode, String)> {
+    if branch.is_nil() {
+        return Err((
+            StatusCode::FORBIDDEN,
+            "A validated workspace branch is required.".to_string(),
+        ));
+    }
     ensure_schema_sync()?;
     let pool = db::pool()?;
     let mut conn = pool
@@ -94,6 +100,12 @@ pub fn upsert_allocation(
     branch: Uuid,
     request: &AllocationUpsertRequest,
 ) -> Result<TimeclockAllocation, (StatusCode, String)> {
+    if branch.is_nil() {
+        return Err((
+            StatusCode::FORBIDDEN,
+            "A validated workspace branch is required.".to_string(),
+        ));
+    }
     ensure_schema_sync()?;
     let (revision, status) =
         validate_upsert(request).map_err(|message| (StatusCode::BAD_REQUEST, message))?;

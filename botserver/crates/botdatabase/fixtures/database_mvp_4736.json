@@ -1,0 +1,33 @@
+{
+  "issue": 4736,
+  "fixture": "database-mvp-v1",
+  "sample_table": "database_sample_items",
+  "columns": [
+    { "name": "id", "type": "UUID PRIMARY KEY" },
+    { "name": "name", "type": "TEXT NOT NULL" },
+    { "name": "quantity", "type": "INTEGER NOT NULL" },
+    { "name": "status", "type": "TEXT NOT NULL" },
+    { "name": "created_at", "type": "TIMESTAMPTZ NOT NULL DEFAULT NOW()" }
+  ],
+  "rows": [
+    { "key": "sample-widget", "name": "Sample widget", "quantity": 12, "status": "active" },
+    { "key": "sample-gadget", "name": "Sample gadget", "quantity": 3, "status": "low" },
+    { "key": "sample-service", "name": "Sample service", "quantity": 25, "status": "active" }
+  ],
+  "saved_queries": [
+    {
+      "key": "all-sample-items",
+      "name": "Sample items",
+      "description": "Every row in the deterministic sample table",
+      "query_text": "SELECT id, name, quantity, status FROM database_sample_items ORDER BY name",
+      "is_shared": true
+    },
+    {
+      "key": "low-stock-sample-items",
+      "name": "Low stock sample items",
+      "description": "Sample rows with fewer than ten units",
+      "query_text": "SELECT id, name, quantity FROM database_sample_items WHERE quantity < 10 ORDER BY quantity",
+      "is_shared": true
+    }
+  ]
+}

@@ -1,12 +1,29 @@
 use super::*;
+use crate::auth::{CanvasUnauthorized, CanvasUser};
+use crate::tenant_scope::{authorize_scoped_canvas, CanvasAction};
 
 pub async fn canvas_elements_svg(
     State(state): State<Arc<CanvasState>>,
     Path(canvas_id): Path<Uuid>,
-) -> Html<String> {
+    caller: CanvasUser,
+) -> Result<Html<String>, CanvasUnauthorized> {
     let Ok(mut conn) = state.pool.get() else {
-        return Html(String::new());
+        return Ok(Html(String::new()));
     };
+
+    let (org_id, bot_id) = (state.get_bot_context)(&state.pool);
+    if authorize_scoped_canvas(
+        &mut conn,
+        canvas_id,
+        CanvasAction::ViewCanvas,
+        caller.user_id,
+        org_id,
+        bot_id,
+    )
+    .is_err()
+    {
+        return Ok(Html(String::new()));
+    }
 
     let elements: Vec<DbCanvasElement> = canvas_elements::table
         .filter(canvas_elements::canvas_id.eq(canvas_id))
@@ -18,12 +35,21 @@ pub async fn canvas_elements_svg(
         });
 
     let mut svg_elements = String::new();
+    let needs_arrowhead = elements.iter().any(|element| {
+        let kind = ElementType::from_code(element.element_type);
+        kind == ElementType::Arrow || kind == ElementType::Connector
+    });
+    if needs_arrowhead {
+        svg_elements.push_str(
+            r##"<defs><marker id="arrowhead" markerWidth="10" markerHeight="7" refX="9" refY="3.5" orient="auto"><polygon points="0 0, 10 3.5, 0 7" fill="context-stroke"/></marker></defs>"##,
+        );
+    }
     for el in &elements {
         let svg = render_element_svg(el);
         svg_elements.push_str(&svg);
     }
 
-    Html(svg_elements)
+    Ok(Html(svg_elements))
 }
 
 pub(crate) fn render_element_svg(element: &DbCanvasElement) -> String {
@@ -108,6 +134,17 @@ pub(crate) fn render_element_svg(element: &DbCanvasElement) -> String {
                 text = html_escape(text)
             )
         }
+        "connector" => {
+            let x2 = x + width;
+            let y2 = y + height;
+            let mid_x = x + (x2 - x) / 2.0;
+            format!(
+                r##"<path data-element-id="{id}" d="M {x} {y} C {mid_x} {y} {mid_x} {y2} {x2} {y2}" fill="none" stroke="{stroke}" stroke-width="{stroke_width}" opacity="{opacity}" marker-end="url(#arrowhead)"{transform} class="canvas-element"/>"##
+            )
+        }
+        "frame" => format!(
+            r##"<rect data-element-id="{id}" x="{x}" y="{y}" width="{width}" height="{height}" fill="none" stroke="{stroke}" stroke-width="{stroke_width}" opacity="{opacity}"{transform} class="canvas-element"/>"##
+        ),
         _ => format!(
             r##"<rect data-element-id="{id}" x="{x}" y="{y}" width="{width}" height="{height}" fill="{fill}" stroke="{stroke}" stroke-width="{stroke_width}" opacity="{opacity}"{transform} class="canvas-element"/>"##
         ),

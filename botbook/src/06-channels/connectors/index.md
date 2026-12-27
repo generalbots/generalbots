@@ -29,14 +29,14 @@ secrets vault and never enter a prompt, a log or this page.
 | [Featured](./featured.md) | 14 | 3 | 11 | 0 | 0 |
 | [LLM Providers](./llm.md) | 24 | 0 | 23 | 0 | 1 |
 | [Productivity](./productivity.md) | 27 | 3 | 24 | 0 | 0 |
-| [Developer](./developer.md) | 24 | 2 | 22 | 0 | 0 |
+| [Developer](./developer.md) | 27 | 5 | 22 | 0 | 0 |
 | [Startups](./startups.md) | 23 | 5 | 18 | 0 | 0 |
 | [Small Business](./small_business.md) | 18 | 2 | 14 | 0 | 2 |
 | [Finance](./finance.md) | 7 | 1 | 5 | 0 | 1 |
 | [Banking](./banking.md) | 4 | 1 | 2 | 0 | 1 |
-| [Social & Messaging](./social_messaging.md) | 16 | 0 | 15 | 0 | 1 |
+| [Social & Messaging](./social_messaging.md) | 17 | 1 | 15 | 0 | 1 |
 | [Lifestyle](./lifestyle.md) | 8 | 0 | 8 | 0 | 0 |
-| **Total** | **165** | **17** | **142** | **0** | **6** |
+| **Total** | **169** | **21** | **142** | **0** | **6** |
 
 ## All providers
 
@@ -49,6 +49,7 @@ secrets vault and never enter a prompt, a log or this page.
 | [Algolia](./developer.md#algolia-algolia) | `algolia` | Developer | API key | 5 | partial | [docs](https://www.algolia.com/doc/rest-api/search/) |
 | [Amplitude](./developer.md#amplitude-amplitude) | `amplitude` | Developer | API key | 5 | partial | [docs](https://amplitude.com/docs/apis) |
 | [AWS](./developer.md#aws-aws) | `aws` | Developer | Access key | 13 | built | — |
+| [Brevo](./developer.md#brevo-brevo) | `brevo` | Developer | API key | 5 | built | [docs](https://developers.brevo.com/reference) |
 | [Cloudflare](./developer.md#cloudflare-cloudflare) | `cloudflare` | Developer | Token | 5 | partial | [docs](https://developers.cloudflare.com/api/) |
 | [Cursor](./developer.md#cursor-cursor) | `cursor` | Developer | API key | 5 | partial | [docs](https://docs.cursor.com/) |
 | [Databricks](./developer.md#databricks-databricks) | `databricks` | Developer | Token | 5 | partial | [docs](https://docs.databricks.com/api/workspace/introduction) |
@@ -58,15 +59,17 @@ secrets vault and never enter a prompt, a log or this page.
 | [Grafana](./developer.md#grafana-grafana) | `grafana` | Developer | Token | 5 | partial | [docs](https://grafana.com/docs/grafana/latest/developers/http_api/) |
 | [Hex](./developer.md#hex-hex) | `hex` | Developer | Token | 5 | partial | [docs](https://learn.hex.tech/docs/api/api-reference) |
 | [Hugging Face](./developer.md#hugging-face-hugging_face) | `hugging_face` | Developer | Token | 5 | partial | [docs](https://huggingface.co/docs/api-inference/index) |
+| [Mailjet](./developer.md#mailjet-mailjet) | `mailjet` | Developer | Basic | 5 | built | [docs](https://dev.mailjet.com/email/guides/) |
 | [Mintlify](./developer.md#mintlify-mintlify) | `mintlify` | Developer | API key | 6 | partial | [docs](https://mintlify.com/docs/api/) |
 | [Netlify](./developer.md#netlify-netlify) | `netlify` | Developer | OAuth 2.0 | 5 | partial | [docs](https://docs.netlify.com/api-and-cli-guides/api-guides/get-started-with-api/) |
 | [PostHog](./developer.md#posthog-posthog) | `posthog` | Developer | API key | 5 | partial | [docs](https://posthog.com/docs/api) |
 | [Postmark](./developer.md#postmark-postmark) | `postmark` | Developer | Token | 5 | partial | [docs](https://postmarkapp.com/developer/api/overview) |
 | [Pydantic Logfire](./developer.md#pydantic-logfire-pydantic_logfire) | `pydantic_logfire` | Developer | Token | 5 | partial | [docs](https://logfire.pydantic.dev/docs/how-to-guides/query-api/) |
 | [Resend](./developer.md#resend-resend) | `resend` | Developer | API key | 5 | partial | [docs](https://resend.com/docs/api-reference/introduction) |
-| [Sentry](./developer.md#sentry-sentry) | `sentry` | Developer | Token | 5 | partial | [docs](https://docs.sentry.io/api/) |
-| [Snowflake](./developer.md#snowflake-snowflake) | `snowflake` | Developer | Unknown | 5 | partial | [docs](https://docs.snowflake.com/en/developer-guide/sql-api/index) |
-| [Splunk](./developer.md#splunk-splunk) | `splunk` | Developer | Token | 5 | partial | [docs](https://dev.splunk.com/enterprise/docs/devtools/httpeventcollector/) |
+| [SendPulse](./developer.md#sendpulse-sendpulse) | `sendpulse` | Developer | OAuth 2.0 | 5 | built | [docs](https://sendpulse.com/integrations/api) |
+| [Sentry](./developer-2.md#sentry-sentry) | `sentry` | Developer | Token | 5 | partial | [docs](https://docs.sentry.io/api/) |
+| [Snowflake](./developer-2.md#snowflake-snowflake) | `snowflake` | Developer | Unknown | 5 | partial | [docs](https://docs.snowflake.com/en/developer-guide/sql-api/index) |
+| [Splunk](./developer-2.md#splunk-splunk) | `splunk` | Developer | Token | 5 | partial | [docs](https://dev.splunk.com/enterprise/docs/devtools/httpeventcollector/) |
 | [Supabase](./developer-2.md#supabase-supabase) | `supabase` | Developer | API key | 5 | partial | [docs](https://supabase.com/docs/reference/api/introduction) |
 | [Upstash Redis](./developer-2.md#upstash-redis-upstash_redis) | `upstash_redis` | Developer | Token | 5 | partial | [docs](https://upstash.com/docs/redis/features/restapi) |
 | [Vercel](./developer-2.md#vercel-vercel) | `vercel` | Developer | Token | 5 | partial | [docs](https://vercel.com/docs/rest-api) |
@@ -174,8 +177,9 @@ secrets vault and never enter a prompt, a log or this page.
 | [Facebook Pages](./social_messaging.md#facebook-pages-facebook_pages) | `facebook_pages` | Social & Messaging | OAuth 2.0 | 5 | partial | [docs](https://developers.facebook.com/docs/pages-api/) |
 | [Instagram](./social_messaging.md#instagram-instagram) | `instagram` | Social & Messaging | Unknown | 5 | partial | [docs](https://developers.facebook.com/docs/instagram-platform) |
 | [LinkedIn Ads](./social_messaging.md#linkedin-ads-linkedin_ads) | `linkedin_ads` | Social & Messaging | OAuth 2.0 | 6 | partial | [docs](https://learn.microsoft.com/linkedin/marketing/) |
+| [LinkedIn Organic](./social_messaging.md#linkedin-organic-linkedin_organic) | `linkedin_organic` | Social & Messaging | OAuth 2.0 | 2 | built | [docs](https://learn.microsoft.com/linkedin/consumer/integrations/self-serve/share-on-linkedin) |
 | [Luma](./social_messaging.md#luma-luma) | `luma` | Social & Messaging | API key | 5 | partial | [docs](https://docs.luma.com/reference/getting-started-with-your-api) |
-| [Mastodon](./social_messaging.md#mastodon-mastodon) | `mastodon` | Social & Messaging | OAuth 2.0 | 5 | partial | [docs](https://docs.joinmastodon.org/api/) |
+| [Mastodon](./social_messaging.md#mastodon-mastodon) | `mastodon` | Social & Messaging | Token | 5 | built | [docs](https://docs.joinmastodon.org/api/) |
 | [Moltbook](./social_messaging.md#moltbook-moltbook) | `moltbook` | Social & Messaging | Unknown | 6 | partial | [docs](https://www.moltbook.com/developers) |
 | [Pinterest](./social_messaging.md#pinterest-pinterest) | `pinterest` | Social & Messaging | OAuth 2.0 | 5 | partial | [docs](https://developers.pinterest.com/docs/api/v5/) |
 | [Reddit](./social_messaging.md#reddit-reddit) | `reddit` | Social & Messaging | OAuth 2.0 | 5 | partial | [docs](https://www.reddit.com/dev/api/) |

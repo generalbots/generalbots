@@ -153,8 +153,8 @@ loc = 18951
 
 [apps."jukebox"]
 routes = 6
-js_modules = 5
-loc = 1792
+js_modules = 9
+loc = 3534
 
 [apps."kyc"]
 routes = 10

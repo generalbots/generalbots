@@ -33,6 +33,26 @@
     DB.columnWidths = {};
     DB.widthKey = '';
     DB.importJob = null;
+    DB.savedQueries = [];
+    DB.savedQueryId = null;
+    DB.queryHistory = [];
+    DB.fixtureLoading = false;
+
+    DB.t = function (key, fallback, params) {
+        var text = typeof window.gbT === 'function' ? window.gbT(key, fallback, params) : fallback;
+        if (params && typeof params === 'object') {
+            Object.keys(params).forEach(function (name) {
+                text = String(text).split('{' + name + '}').join(String(params[name]));
+            });
+        }
+        return text;
+    };
+
+    DB.toast = function (message, type) {
+        var title = DB.t('db-database', 'Database');
+        if (window.GBToasts && window.GBToasts.show) window.GBToasts.show(title, message, type || 'error');
+        else if (window.GBModal && window.GBModal.alert) window.GBModal.alert(message, title);
+    };
 
     DB.sanitize = function (str) {
         var d = document.createElement('div');

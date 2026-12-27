@@ -1,0 +1,62 @@
+/* Designer validation/status panel (#4737) — uses identity tokens only. */
+.designer-container .designer-validation-panel {
+    position: absolute;
+    right: 16px;
+    bottom: 44px;
+    z-index: 30;
+    max-width: min(420px, calc(100% - 32px));
+    max-height: 240px;
+    overflow: auto;
+    padding: 12px 14px;
+    border: 1px solid var(--id-line);
+    border-radius: var(--id-radius-panel);
+    background: var(--id-surface-solid);
+    color: var(--id-ink);
+    box-shadow: var(--id-shadow-float);
+    font-size: var(--id-text-sm);
+}
+
+.designer-container .designer-validation-panel[hidden] {
+    display: none;
+}
+
+.designer-container .designer-validation-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    margin-bottom: 8px;
+    font-weight: 600;
+}
+
+.designer-container .designer-validation-panel.is-valid .designer-validation-header {
+    color: var(--id-success);
+}
+
+.designer-container .designer-validation-panel.is-invalid .designer-validation-header {
+    color: var(--id-danger);
+}
+
+.designer-container .designer-validation-list {
+    margin: 0;
+    padding-inline-start: 18px;
+}
+
+.designer-container .designer-validation-list li {
+    margin-bottom: 4px;
+    color: var(--id-ink);
+}
+
+.designer-container .designer-validation-list li.is-warning {
+    color: var(--id-warn);
+}
+
+.designer-container .designer-file-section-title,
+.designer-container .file-section-title {
+    margin: 8px 0 4px;
+    color: var(--id-muted);
+    font-size: var(--id-text-xs);
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+}

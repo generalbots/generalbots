@@ -200,9 +200,55 @@ if (window.GBAppLifecycle) GBAppLifecycle.begin("timeclock");
     function loadEmployees() {
         return fillEmployeeSelect("tc-employee", "tc-employee-manual", "tc-status", true);
     }
+    function currentPunchEmployee() {
+        var manual = document.getElementById("tc-punch-employee-manual");
+        if (manual && !manual.hidden && !manual.disabled) return (manual.value || "").trim();
+        var select = document.getElementById("tc-punch-employee");
+        if (select && !select.hidden && !select.disabled) return (select.value || "").trim();
+        return "";
+    }
+    function refreshPunchDashboard() {
+        var employee = currentPunchEmployee();
+        var content = document.getElementById("tc-content");
+        var tab = currentTabTrigger();
+        if (tab && tab.getAttribute("data-tab-trigger") !== "dashboard") return;
+        if (!employee || !content || content.querySelector(".tc-dashboard")) return;
+        if (window.htmx && typeof window.htmx.ajax === "function") {
+            window.htmx.ajax("GET", "/suite/timeclock/fragments/dashboard", {
+                target: "#tc-content",
+                swap: "innerHTML",
+                values: { employee_id: employee }
+            });
+        }
+    }
     function dispatchPunchChanged() {
+        // The first selection happens while #tc-content still shows the empty
+        // prompt, so no inner dashboard listener exists yet. Load it directly.
+        refreshPunchDashboard();
         if (!document.body || typeof CustomEvent === "undefined") return;
         document.body.dispatchEvent(new CustomEvent("tc-punch-changed"));
+    }
+    function currentTabTrigger() {
+        return document.querySelector(".tc-tabs [data-tab-trigger].active");
+    }
+    function reloadActiveTab() {
+        if (!window.htmx) return;
+        if (typeof window.htmx.ajax === "function") {
+            var tab = currentTabTrigger();
+            var url = tab ? tab.getAttribute("hx-get") : "";
+            if (url) {
+                var values = {};
+                var employee = currentPunchEmployee();
+                if (employee) values.employee_id = employee;
+                window.htmx.ajax("GET", url, { target: "#tc-content", swap: "innerHTML", values: values });
+                return;
+            }
+        }
+        window.htmx.trigger("#tc-content", "load");
+    }
+    function currentPeriod() {
+        var now = new Date();
+        return String(now.getFullYear()) + "-" + String(now.getMonth() + 1).padStart(2, "0");
     }
     function loadPunchEmployees() {
         return fillEmployeeSelect("tc-punch-employee", "tc-punch-employee-manual", "tc-punch-status", false)
@@ -325,7 +371,7 @@ if (window.GBAppLifecycle) GBAppLifecycle.begin("timeclock");
                         "Overtime request sent for {employee} on {date}.", sent), false);
                     clearStaleOvertimePendingStatus();
                 }
-                refreshActiveTab();
+                reloadActiveTab();
             })
             .catch(function(err) {
                 var current = overtimeFormOwns(form, sent);
@@ -360,4 +406,48 @@ if (window.GBAppLifecycle) GBAppLifecycle.begin("timeclock");
         otForm.addEventListener("input", function () { overtimeRevision++; });
         otForm.addEventListener("change", function () { overtimeRevision++; });
     }
+
+    var reportBtn = document.getElementById("tc-report-generate");
+    var reportPending = false;
+    function updateReportControls() {
+        if (!reportBtn) return;
+        reportBtn.disabled = reportPending;
+        reportBtn.setAttribute("aria-busy", String(reportPending));
+    }
+    function generateReport() {
+        if (reportPending) return false;
+        var period = currentPeriod();
+        reportPending = true;
+        updateReportControls();
+        setStatus(t("timeclock-report-sending", "Generating report…"), false, "tc-report-status");
+        fetch("/api/timeclock/reports", {
+            method: "POST",
+            credentials: "same-origin",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ period: period })
+        })
+            .then(function(response) {
+                return response.json().catch(function() { return {}; }).then(function(body) {
+                    if (response.ok) return body;
+                    var error = new Error((body && (body.error || body.detail)) || ("HTTP " + response.status));
+                    throw error;
+                });
+            })
+            .then(function() {
+                setStatus(t("timeclock-report-generated", "Report generated for {period}.",
+                    { period: period }), false, "tc-report-status");
+                var tab = currentTabTrigger();
+                if (tab && tab.getAttribute("data-tab-trigger") === "reports") reloadActiveTab();
+            })
+            .catch(function(err) {
+                setStatus(t("timeclock-report-failed", "Could not generate the report: {error}",
+                    { error: err && err.message ? err.message : "" }), true, "tc-report-status");
+            })
+            .finally(function() {
+                reportPending = false;
+                updateReportControls();
+            });
+        return false;
+    }
+    if (reportBtn) reportBtn.addEventListener("click", generateReport);
 })();

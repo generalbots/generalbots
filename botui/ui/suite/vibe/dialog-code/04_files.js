@@ -73,7 +73,7 @@
             M.setValue("");
             M.setStatus("error loading " + M.displayName(name) + ": " + err, true);
         });
-        M.showMonacoFor(name);
+        M.showEditorFor(name);
     }
 
     function highlightActive() {
@@ -152,7 +152,7 @@
                 nameEl.className = "vibe-status ok";
             }
             M.setStatus("new file " + M.displayName(name) + " (Save to create)");
-            M.showMonacoFor(name);
+            M.showEditorFor(name);
         };
         if (window.WindowManager && window.WindowManager.promptFloating) {
             window.WindowManager.promptFloating("New file", "File name:", "", create);

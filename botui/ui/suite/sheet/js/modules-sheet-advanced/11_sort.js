@@ -144,6 +144,7 @@
   }
 
   function buildRequest(range, sortCol, ascending) {
+    const ranges = sortRangeModule();
     return {
       sheet_id: currentSheetId(),
       worksheet_index: wsIndex(),
@@ -153,6 +154,7 @@
       end_col: range.end_col,
       sort_col: sortCol,
       ascending: ascending,
+      follow_references: !!(ranges && ranges.followReferences && ranges.followReferences()),
     };
   }
 
@@ -165,6 +167,9 @@
     }
     if (col < range.start_col || col > range.end_col) return Promise.resolve(null);
     const payload = buildRequest(range, col, ascending);
+    if (window.SheetSortPreview && typeof window.SheetSortPreview.preview === "function") {
+      window.SheetSortPreview.preview(range, col, ascending, payload.follow_references);
+    }
     return fetch("/api/sheet/sort", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
@@ -172,6 +177,13 @@
     })
       .then(function (r) { return r.json(); })
       .then(function (j) {
+        if (j && (j.code || j.success === false)) {
+          if (typeof window.sheetNotify === "function") {
+            window.sheetNotify(t("sheet-sort-preview-refused", "Sort refused: {reason}",
+              { reason: j.error || j.code || "" }), true);
+          }
+          return j;
+        }
         reloadFromServer();
         return j;
       })
@@ -236,6 +248,23 @@
     menu.appendChild(item(t("sheet-sort-descending", "Sort Z → A") + label, function () {
       sortRange(col, false);
     }));
+
+    let previewStatus = null;
+    const preview = window.SheetSortPreview;
+    if (preview && typeof preview.appendFollowControls === "function") {
+      previewStatus = preview.appendFollowControls(menu, item, t, function () {
+        openMenu(col, anchor);
+      });
+      if (typeof preview.preview === "function") {
+        preview.preview(scope && scope.range, col, true,
+          !!(sortRangeModule() && sortRangeModule().followReferences && sortRangeModule().followReferences()),
+          function (record) {
+            if (previewStatus && typeof preview.describePreview === "function") {
+              previewStatus.textContent = preview.describePreview(record, t);
+            }
+          });
+      }
+    }
 
     const partial = partialSelection(scope, col);
     if (partial) {

@@ -179,7 +179,6 @@ vault-event-share = Поделились
 vault-event-revoke-share = Доступ отозван
 vault-event-delete = Удалено
 vault-event-list-denied = Просмотр запрещен
-vault-event-import = Импортировано
 vault-event-fixture = Пример данных загружен
 vault-shares-title = Пользователи с доступом
 vault-shares-empty = Пока ни с кем не поделено.
@@ -203,3 +202,16 @@ vault-error-invalid = Проверьте значения и попробуйт�
 vault-fixture-seeded = Пример данных готов.
 vault-fixture-failed = Не удалось загрузить пример данных.
 vault-error-secret-missing = Для этих учетных данных еще не сохранен секрет. Используйте ротацию или повторный ввод, чтобы сохранить значение.
+
+# #4540 — integration references in Vault
+vault-col-references = Интеграции
+vault-reference-badge = Используется: { $count }
+vault-references-hint = На эти учетные данные ссылаются { $count } интеграционных подключений. Удаление запрещено, пока существуют ссылки; сначала удалите эти подключения.
+vault-delete-confirm-in-use = На эти учетные данные ссылаются { $count } интеграционных подключений. Удаление запрещено, пока существуют ссылки.
+vault-error-in-use = На эти учетные данные все еще ссылается интеграционное подключение. Сначала удалите подключение; секрет останется в Vault.
+vault-event-integration-accessed = Доступ интеграции
+vault-event-integration-linked = Интеграция привязана
+vault-event-integration-detached = Интеграция отвязана
+vault-event-rollback = Откат
+vault-event-delete-denied = Удаление отклонено
+vault-event-import = Импортировано

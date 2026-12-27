@@ -45,21 +45,51 @@ function docsShowRefusalOutcome(body, status) {
   if (!refusal.message && !refusal.error) refusal.message = "HTTP " + status;
   window.GBOfficeSaveNotice.show(refusal, { app: "docs", dedupe: true });
 }
+// #4828 — a virtualized editor already holds every top-level block in its
+// model and can send only the diff (#4833). Use that path when the active
+// article matches the body captured for this flush; a stale/merged body or a
+// page-setup wrapper falls back to the whole-body save below.
+function docsVirtualPatchPlan(docId, entry, localBody, expectedVersion) {
+  var active = typeof getActiveArticle === "function" ? getActiveArticle() : null;
+  if (!active || !active.__docsVirtualCtrl) return null;
+  if (!active.dataset || String(active.dataset.docId || "") !== String(docId)) return null;
+  var editor = window.DocsLarge && window.DocsLarge.Virtual && window.DocsLarge.Virtual.Editor;
+  if (!editor || typeof editor.blockSave !== "function") return null;
+  if (typeof localBody !== "string" || active.innerHTML !== localBody) return null;
+  var guard = docsConflictGuard();
+  if (guard && typeof guard.pending === "function" && guard.pending(docId).length) return null;
+  var opts = { id: docId, expectedVersion: expectedVersion };
+  if (entry && typeof entry.title === "string") opts.title = entry.title;
+  if (entry && entry.allowRegenerate === true) opts.allowRegenerate = true;
+  var summary = editor.blockSave(active, opts);
+  if (!summary || !summary.changed || !summary.payload) return null;
+  return { article: active, editor: editor, payload: summary.payload };
+}
+
 // Returns `{saved, body, prepared}`. A 409 is a real conditional-write refusal:
 // merge the refused body onto the current revision and retry, never replace it.
 function docsSendSave(docId, entry, localBody, url) {
   var guard = docsConflictGuard();
   var body = localBody;
   var lastExpectedVersion = entry ? entry.baseVersion : undefined;
-  function send(attempt, expectedVersion) {
+  function send(attempt, expectedVersion, allowPatch) {
     lastExpectedVersion = expectedVersion;
-    var payloadBody = {
-      id: docId,
-      content: body,
-      title: entry.title,
-      expected_version: expectedVersion
-    };
-    if (entry && entry.allowRegenerate === true) payloadBody.allow_regenerate = true;
+    var patchPlan = allowPatch
+      ? docsVirtualPatchPlan(docId, entry, body, expectedVersion)
+      : null;
+    var payloadBody;
+    if (patchPlan) {
+      payloadBody = patchPlan.payload;
+      if (entry && entry.allowRegenerate === true) payloadBody.allow_regenerate = true;
+    } else {
+      payloadBody = {
+        id: docId,
+        content: body,
+        title: entry.title,
+        expected_version: expectedVersion
+      };
+      if (entry && entry.allowRegenerate === true) payloadBody.allow_regenerate = true;
+    }
     var payload = JSON.stringify(payloadBody);
     return docsWriteRequest(url, {
       method: "POST",
@@ -84,7 +114,7 @@ function docsSendSave(docId, entry, localBody, url) {
           return guard.recover(docId, entry, localBody, refusal, docsLoadRemoteDoc)
             .then(function (recovered) {
               body = recovered.body;
-              return send(attempt + 1, recovered.expectedVersion);
+              return send(attempt + 1, recovered.expectedVersion, false);
             });
         });
       }
@@ -101,7 +131,17 @@ function docsSendSave(docId, entry, localBody, url) {
             throw failure;
           });
       }
-      return response.json();
+      return response.json().then(function (saved) {
+        if (patchPlan && saved && saved.id === docId && saved.success !== false &&
+            typeof patchPlan.editor.markBlockSaved === "function") {
+          var previous = saved.previous_version == null ? null : Number(saved.previous_version);
+          var expected = Number(expectedVersion);
+          if (previous === null || !isFinite(previous) || previous === expected) {
+            patchPlan.editor.markBlockSaved(patchPlan.article, saved, expectedVersion);
+          }
+        }
+        return saved;
+      });
     });
   }
   var prepare = guard
@@ -109,7 +149,8 @@ function docsSendSave(docId, entry, localBody, url) {
     : Promise.resolve({ body: localBody, expectedVersion: entry.baseVersion });
   return prepare.then(function (prepared) {
     body = prepared && prepared.body !== undefined ? prepared.body : localBody;
-    return send(0, prepared ? prepared.expectedVersion : entry.baseVersion)
+    var allowPatch = !(prepared && prepared.merged === true) && body === localBody;
+    return send(0, prepared ? prepared.expectedVersion : entry.baseVersion, allowPatch)
       .then(function (saved) {
         // #4685 — a 409 recovery retries on the revision the refusal returned.
         // Hand that final revision to the guard observer, not the pre-retry

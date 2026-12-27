@@ -14,6 +14,9 @@
 //! automations and checkout/payment surfaces) are deliberately refused.
 
 pub mod cli;
+mod common;
+mod layers;
+mod overlays;
 mod pos_pack;
 mod seed;
 mod store;
@@ -21,6 +24,12 @@ mod store;
 #[cfg(test)]
 #[path = "tests.rs"]
 mod tests;
+
+#[cfg(test)]
+mod overlay_tests;
+
+#[cfg(test)]
+mod collab_fixture_tests;
 
 use diesel::prelude::*;
 use diesel::sql_query;
@@ -41,6 +50,11 @@ pub const BANNER: &str =
 
 mod inventory;
 pub use inventory::{module_for, AppPack, ModuleSpec, PackStatus, APP_INVENTORY, MODULES};
+pub use layers::{classification_for, AppClassification, PackLayer, APP_LAYERS};
+pub use overlays::{
+    disable_overlay, enable_overlay, is_overlay_module, overlay_for, overlay_names, LocalizedLabel,
+    OverlaySpec, OVERLAYS,
+};
 pub use pos_pack::{disable_module, enable_module};
 pub use seed::EnableReport;
 pub use store::PurgeReport;
@@ -52,6 +66,9 @@ pub struct PackScope {
     pub org_id: Uuid,
     pub bot_id: Uuid,
     pub user_id: Uuid,
+    pub org_str: String,
+    pub bot_str: String,
+    pub user_str: String,
 }
 
 /// Resolve the branch to an org/bot/user scope. The sample branch is created
@@ -65,6 +82,9 @@ pub fn resolve_scope(conn: &mut PgConnection, branch_id: Uuid) -> Result<PackSco
             org_id: sample.org_id,
             bot_id: sample.bot_id,
             user_id: sample.user_id,
+            org_str: sample.org_id.to_string(),
+            bot_str: sample.bot_id.to_string(),
+            user_str: sample.user_id.to_string(),
         });
     }
     real_scope(conn, branch_id)
@@ -79,6 +99,9 @@ pub fn preview_scope(conn: &mut PgConnection, branch_id: Uuid) -> Result<PackSco
             org_id: SAMPLE_ORG_ID,
             bot_id: SAMPLE_BOT_ID,
             user_id: SAMPLE_USER_ID,
+            org_str: SAMPLE_ORG_ID.to_string(),
+            bot_str: SAMPLE_BOT_ID.to_string(),
+            user_str: SAMPLE_USER_ID.to_string(),
         });
     }
     real_scope(conn, branch_id)
@@ -109,6 +132,9 @@ fn real_scope(conn: &mut PgConnection, branch_id: Uuid) -> Result<PackScope, Str
         org_id,
         bot_id,
         user_id,
+        org_str: org_id.to_string(),
+        bot_str: bot_id.to_string(),
+        user_str: user_id.to_string(),
     })
 }
 

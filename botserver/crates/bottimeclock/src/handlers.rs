@@ -4,7 +4,7 @@ use chrono::Utc;
 use rust_decimal::prelude::ToPrimitive;
 use serde::{Deserialize, Serialize};
 use uuid::Uuid;
-use diesel::RunQueryDsl;
+use diesel::{OptionalExtension, RunQueryDsl};
 
 use botclock::punch::PunchKind;
 
@@ -12,7 +12,7 @@ use crate::db;
 use crate::reconcile;
 use crate::storage::ensure_schema_sync;
 
-use botcore::shared::tenant::branch_from_claims;
+use botcore::shared::tenant::{branch_from_claims, user_id_from_request};
 
 fn resolve_branch(headers: &HeaderMap) -> Uuid {
     branch_from_claims(headers).unwrap_or_else(Uuid::nil)
@@ -31,6 +31,9 @@ struct OvertimeBands {
 /// `None` when the value is negative or exceeds whole-minute precision, so the
 /// caller answers 400 instead of silently recording zero minutes.
 fn overtime_bands(hours: rust_decimal::Decimal) -> Option<OvertimeBands> {
+    if hours <= rust_decimal::Decimal::ZERO {
+        return None;
+    }
     let rules = botclock::rules::WorkdayRules::brazil_clt();
     let minutes = (hours * rust_decimal::Decimal::from(60))
         .round_dp(0)
@@ -143,6 +146,11 @@ pub async fn clock_in_out(headers: HeaderMap, Json(req): Json<NewClockEvent>) ->
     .map_err(db::map_diesel_err)?;
     // Keep the Records tab in step with the event log (#3534).
     reconcile::reconcile_record(branch, req.employee_id, day)?;
+    // Mirror the accepted punch into reconciled task allocations (#4532).
+    // Downstream failure stays pending and never blocks the attendance punch.
+    if let Err(error) = crate::workday_service::sync_after_punch(branch, req.employee_id, day) {
+        log::warn!("Timeclock allocation reconciliation after punch failed: {error}");
+    }
     Ok(Json(ClockEvent {
         id, employee_id: req.employee_id, kind: kind.as_str().to_string(), timestamp: now, notes: req.notes,
     }))
@@ -241,22 +249,56 @@ pub async fn approve_overtime(headers: HeaderMap, Path(id): Path<String>) -> Res
         .map_err(|e| (StatusCode::BAD_REQUEST, format!("Invalid id '{id}': {e}")))?;
     ensure_schema_sync()?;
     let branch = resolve_branch(&headers);
+    let approver = user_id_from_request(&headers)
+        .and_then(|value| Uuid::parse_str(value.trim()).ok());
     let pool = db::pool()?;
     let mut conn = pool.get().map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, format!("Pool error: {e}")))?;
-    let n = diesel::sql_query(
-        "UPDATE timeclock_overtime SET status = 'approved', approved_by = gen_random_uuid() WHERE id = $1 AND branch_id = $2",
-    )
-    .bind::<diesel::sql_types::Uuid, _>(parsed)
-    .bind::<diesel::sql_types::Uuid, _>(branch)
-    .execute(&mut conn)
-    .map_err(db::map_diesel_err)?;
-    if n == 0 {
-        return Err((StatusCode::NOT_FOUND, format!("Overtime {id} not found")));
+    #[derive(diesel::QueryableByName)]
+    struct Row {
+        #[diesel(sql_type = diesel::sql_types::Uuid)] id: Uuid,
+        #[diesel(sql_type = diesel::sql_types::Uuid)] employee_id: Uuid,
+        #[diesel(sql_type = diesel::sql_types::Date)] date: chrono::NaiveDate,
+        #[diesel(sql_type = diesel::sql_types::Numeric)] hours: rust_decimal::Decimal,
+        #[diesel(sql_type = diesel::sql_types::Text)] reason: String,
+        #[diesel(sql_type = diesel::sql_types::Text)] status: String,
+        #[diesel(sql_type = diesel::sql_types::Nullable<diesel::sql_types::Uuid>)] approved_by: Option<Uuid>,
+        #[diesel(sql_type = diesel::sql_types::Timestamptz)] created_at: chrono::DateTime<Utc>,
     }
+    let select_sql = "SELECT id, employee_id, date, hours, reason, status, approved_by, created_at
+         FROM timeclock_overtime WHERE id = $1 AND branch_id = $2";
+    let current: Option<Row> = diesel::sql_query(select_sql)
+        .bind::<diesel::sql_types::Uuid, _>(parsed)
+        .bind::<diesel::sql_types::Uuid, _>(branch)
+        .get_result::<Row>(&mut conn)
+        .optional()
+        .map_err(db::map_diesel_err)?;
+    let Some(current) = current else {
+        return Err((StatusCode::NOT_FOUND, format!("Overtime {id} not found")));
+    };
+    if current.status != "approved" {
+        diesel::sql_query(
+            "UPDATE timeclock_overtime SET status = 'approved', approved_by = COALESCE(approved_by, $3) WHERE id = $1 AND branch_id = $2",
+        )
+        .bind::<diesel::sql_types::Uuid, _>(parsed)
+        .bind::<diesel::sql_types::Uuid, _>(branch)
+        .bind::<diesel::sql_types::Nullable<diesel::sql_types::Uuid>, _>(approver)
+        .execute(&mut conn)
+        .map_err(db::map_diesel_err)?;
+    }
+    let row: Row = diesel::sql_query(select_sql)
+        .bind::<diesel::sql_types::Uuid, _>(parsed)
+        .bind::<diesel::sql_types::Uuid, _>(branch)
+        .get_result::<Row>(&mut conn)
+        .map_err(db::map_diesel_err)?;
     Ok(Json(OvertimeRequest {
-        id: parsed, employee_id: Uuid::nil(), date: Utc::now().date_naive(), hours: "0".to_string(),
-        reason: String::new(), status: "approved".to_string(), approved_by: Some(Uuid::new_v4()),
-        created_at: Utc::now(),
+        id: row.id,
+        employee_id: row.employee_id,
+        date: row.date,
+        hours: row.hours.to_string(),
+        reason: row.reason,
+        status: row.status,
+        approved_by: row.approved_by,
+        created_at: row.created_at,
     }))
 }
 
@@ -291,7 +333,7 @@ pub async fn create_overtime(
         (
             StatusCode::BAD_REQUEST,
             format!(
-                "Invalid hours '{}': must be a non-negative number of hours",
+                "Invalid hours '{}': must be a positive number of hours",
                 req.hours
             ),
         )

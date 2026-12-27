@@ -95,12 +95,18 @@ pub(crate) fn load_scoped_template(
 
 pub async fn list_templates(
     State(state): State<Arc<AppState>>,
+    headers: HeaderMap,
 ) -> Result<Json<Vec<MarketingTemplate>>, (StatusCode, String)> {
     let mut conn = state.conn.get().map_err(|e| {
         (StatusCode::INTERNAL_SERVER_ERROR, format!("DB error: {e}"))
     })?;
 
-    let (_, branch_id, _) = state.get_scope();
+    // #4732 — the Templates tab must read the signed-in branch, not the
+    // server default bot scope, or seeded/campaign templates open empty.
+    let branch_id = caller_branch(&state, &headers, &mut conn);
+    if let Err(error) = crate::campaign::fixture::ensure_sample_fixture_for_branch(&mut conn, branch_id) {
+        log::warn!("Campaign sample fixture was not seeded: {error}");
+    }
 
     let templates: Vec<MarketingTemplate> = marketing_templates::table
         .filter(marketing_templates::branch_id.eq(branch_id))

@@ -21,12 +21,7 @@ const RESERVED_BOT_LABELS: &[&str] = &[
 ];
 
 pub fn normalize_plan(raw: Option<&str>) -> String {
-    let normalized = raw.map(str::trim).map(str::to_ascii_lowercase);
-    match normalized.as_deref() {
-        Some("shared") => "shared".to_string(),
-        Some("private-cloud") => "private-cloud".to_string(),
-        _ => "free".to_string(),
-    }
+    super::hardening::normalize_signup_plan(raw)
 }
 
 /// #4649 — per-identity and per-domain attempt ceilings inside the rolling

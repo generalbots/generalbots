@@ -172,6 +172,11 @@ pub async fn trash_file(
     let Some(keys) = folder_objects(drive.as_ref(), &bucket, &key, children).await else {
         return Err(err(StatusCode::NOT_FOUND, "File not found"));
     };
+    // Remove the folder marker before moving any child. A failed marker
+    // delete used to be swallowed after the children were already in trash,
+    // which left the folder visible and produced a half-trashed tree whose
+    // restore then failed. Fail closed before touching the children.
+    remove_folder_marker(&state, drive.as_ref(), &bucket, &key).await?;
     let mut total = 0i64;
     for child in keys {
         if child.ends_with('/') {
@@ -199,7 +204,6 @@ pub async fn trash_file(
             }
         }
     }
-    remove_folder_marker(&state, drive.as_ref(), &bucket, &key).await?;
     diesel::sql_query(
         "INSERT INTO drive_trash (user_id, bucket, path, original_path, is_dir, size) \
          VALUES ($1, $2, $3, $4, true, $5)",
@@ -368,10 +372,11 @@ pub async fn restore_trash(
         if restores_as_empty_folder(listed, restored, row.size) {
             let marker = folder_marker(&row.original_path);
             revoke_links_for_key(&state, &row.bucket, &marker)?;
-            // The marker can exist from an earlier restore: keep it too.
-            require_previous_revision(
-                snapshot_before_write(drive, &row.bucket, &marker, &scope, &uid).await,
-            )?;
+            // A folder marker is a zero-byte placeholder, not file content.
+            // Restoring it never replaces bytes the user can lose, so do not
+            // require a version snapshot (which used to fail with 503 when the
+            // marker's absent/slash-terminated key could not be read). Writing
+            // it is idempotent when the folder already exists again.
             drive
                 .put_object(&row.bucket, &marker, Vec::new(), None)
                 .await

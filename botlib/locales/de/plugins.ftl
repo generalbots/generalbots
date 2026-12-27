@@ -1,0 +1,35 @@
+# #4766 — plugin fixture, honest load errors and localized audit labels
+
+plugins-remove-confirm = Diesen Plugin entfernen?
+plugins-load-forbidden-title = Administratorberechtigung ist erforderlich
+plugins-load-forbidden-desc = Sie haben keine Berechtigung, Plugins zu verwalten. Melden Sie sich mit einem Administratorkonto an.
+plugins-load-rate-limited-title = Zu viele Anfragen
+plugins-load-rate-limited-desc = Der Server begrenzt Anfragen. Warten Sie einen Moment und versuchen Sie es erneut.
+plugins-load-failed-title = Plugins konnten nicht geladen werden
+plugins-load-failed-desc = Plugins konnten gerade nicht geladen werden. Versuchen Sie es erneut.
+plugins-upload-error-file = Die hochgeladene Datei konnte nicht gelesen werden.
+plugins-upload-error-missing = Wählen Sie ein .json-Manifest zum Hochladen.
+plugins-upload-error-encoding = Das Manifest muss UTF-8-JSON sein.
+plugins-upload-error-invalid = Das Manifest ist ungültig.
+plugins-upload-error-name = Der Plugin-Name darf keine Pfadtrennzeichen enthalten.
+plugins-upload-error-sign = Das Manifest konnte nicht signiert werden.
+plugins-upload-error-path = Der Manifestpfad ist nicht sicher.
+plugins-upload-error-serialize = Das Manifest konnte nicht serialisiert werden.
+plugins-upload-error-save = Das Manifest konnte nicht gespeichert werden.
+plugins-param-required = erforderlich
+plugins-param-optional = optional
+plugins-audit-action-install = Installiert
+plugins-audit-action-enable = Aktiviert
+plugins-audit-action-disable = Deaktiviert
+plugins-audit-action-remove = Entfernt
+plugins-audit-action-denied = Abgelehnt
+plugins-audit-action-call = Aufruf
+plugins-audit-detail-signing = Signatur nicht konfiguriert
+plugins-audit-detail-unsafe-name = unsicherer Manifestname
+plugins-audit-detail-signing-failed = Signatur fehlgeschlagen
+plugins-audit-detail-resign-failed = Neusignatur fehlgeschlagen
+plugins-audit-detail-drive-write = Schreiben in Drive fehlgeschlagen
+plugins-audit-detail-serialize = Serialisierung fehlgeschlagen
+plugins-audit-detail-drive-delete = Löschen in Drive fehlgeschlagen
+plugins-seed-done = Beispiel-Plugins verfügbar
+plugins-seed-failed = Beispiel-Plugins konnten nicht geladen werden

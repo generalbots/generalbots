@@ -92,6 +92,82 @@ function plItemName(item) {
     return item.title || item.name || plBaseName(item.media_path || item.path || "");
 }
 
+function plFindPlaylistItem(entry) {
+    if (!entry || !PL.playlist || !Array.isArray(PL.playlist.items)) return null;
+    const path = entry.path || entry.media_path || "";
+    const name = entry.name || plBaseName(path);
+    return PL.playlist.items.find(function (item) {
+        const itemPath = item.media_path || item.path || "";
+        return itemPath === path || (itemPath && plBaseName(itemPath) === name);
+    }) || null;
+}
+
+function plRecordPlaybackEvent(entry, eventType, positionSeconds) {
+    const source = entry || PL.current;
+    if (!source) return;
+    const mediaPath = source.media_path || source.path || "";
+    if (!mediaPath) return;
+    const playlistItem = source.playlistItemId
+        ? { id: source.playlistItemId }
+        : plFindPlaylistItem(source);
+    const playlistId = source.playlistId || (playlistItem ? (PL.playlist && PL.playlist.id) : null);
+    const payload = {
+        playlist_id: playlistItem && playlistItem.id ? playlistId : null,
+        item_id: playlistItem && playlistItem.id ? playlistItem.id : null,
+        media_path: mediaPath,
+        event_type: eventType,
+        position_seconds: Math.max(0, Math.floor(Number(positionSeconds) || 0)),
+    };
+    plJson("/api/player/playbacks", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload),
+    }).catch(function () {
+        /* analytics must never block playback */
+    });
+}
+
+function plNotePlaybackTransition(entry, media, phase) {
+    if (!entry) return;
+    const path = entry.path || entry.media_path || "";
+    if (!PL.playbackContext || PL.playbackContext.path !== path) {
+        PL.playbackContext = { path: path, state: "idle" };
+    }
+    const ctx = PL.playbackContext;
+    const position = media && isFinite(media.currentTime) ? media.currentTime : 0;
+    if (phase === "play") {
+        if (ctx.state === "idle") {
+            ctx.state = "playing";
+            plRecordPlaybackEvent(entry, "play", position);
+        } else if (ctx.state === "paused") {
+            ctx.state = "playing";
+            plRecordPlaybackEvent(entry, "resume", position);
+        }
+    } else if (phase === "pause") {
+        if (ctx.state === "playing") {
+            ctx.state = "paused";
+            plRecordPlaybackEvent(entry, "pause", position);
+        }
+    } else if (phase === "complete") {
+        if (ctx.state !== "complete") {
+            ctx.state = "complete";
+            plRecordPlaybackEvent(entry, "complete", position);
+        }
+    }
+}
+
+function plNoteDocumentPlayback(entry) {
+    if (!entry) return;
+    const path = entry.path || entry.media_path || "";
+    if (!PL.playbackContext || PL.playbackContext.path !== path) {
+        PL.playbackContext = { path: path, state: "idle" };
+    }
+    if (PL.playbackContext.state === "idle") {
+        PL.playbackContext.state = "playing";
+        plRecordPlaybackEvent(entry, "play", 0);
+    }
+}
+
 function plIsPlayable(item) {
     if (!item) return false;
     const path = item.media_path || item.path || "";

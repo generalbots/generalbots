@@ -153,12 +153,16 @@ pub(crate) struct GoalPack {
 }
 
 mod data;
+mod fixture;
+mod fixture_store;
 mod plan;
 mod programs;
 mod rules;
 mod store;
 
 pub(crate) use data::*;
+pub(crate) use fixture::*;
+pub(crate) use fixture_store::*;
 pub(crate) use plan::*;
 pub(crate) use programs::*;
 pub(crate) use rules::*;
@@ -167,6 +171,10 @@ pub(crate) use store::*;
 #[cfg(test)]
 #[path = "tests.rs"]
 mod tests;
+
+#[cfg(test)]
+#[path = "fixture_tests.rs"]
+mod fixture_tests;
 
 #[cfg(test)]
 #[path = "data_tests.rs"]

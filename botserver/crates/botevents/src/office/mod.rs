@@ -17,6 +17,7 @@
 pub mod delivery;
 pub mod dispatcher;
 pub mod event;
+pub mod fixture;
 pub mod native;
 pub mod registry;
 pub mod retry;

@@ -526,6 +526,10 @@ SlideCanvas.persistElement = function (el, text, changed, previous) {
   if (all || changed.height) { payload.height = parseFloat(el.style.height) || (el.offsetHeight / zoom); hasChange = true; }
   if (all || changed.rotation) { payload.rotation = parseFloat(el.dataset.rotation || "0"); hasChange = true; }
   if (typeof text === "string") payload.text = text;
+  if (window.GBSlidesFormattedRangeUi &&
+      typeof window.GBSlidesFormattedRangeUi.attachPayload === "function") {
+    window.GBSlidesFormattedRangeUi.attachPayload(payload, el, text);
+  }
   if (!hasChange) return Promise.resolve();
   var self = this;
   var restore = function () {
@@ -560,6 +564,14 @@ SlideCanvas.persistElement = function (el, text, changed, previous) {
       return;
     }
     if (!response.ok) throw new Error("HTTP " + response.status);
+    if (typeof response.json === "function") {
+      return response.json().catch(function () { return null; }).then(function (body) {
+        if (body && window.GBSlidesFormattedRangeUi &&
+            typeof window.GBSlidesFormattedRangeUi.rememberRevision === "function") {
+          window.GBSlidesFormattedRangeUi.rememberRevision(body);
+        }
+      });
+    }
   }).catch(function (err) {
     console.error("[gb-slides] Failed to persist element update:", err);
     restore();

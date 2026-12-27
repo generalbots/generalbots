@@ -1,0 +1,7 @@
+{
+  "access_token": "fixture-reddit-access-token",
+  "refresh_token": "fixture-reddit-refresh-token",
+  "expires_in": 3600,
+  "scope": "identity read submit mysubreddits",
+  "token_type": "bearer"
+}

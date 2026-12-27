@@ -315,78 +315,88 @@ pub(crate) async fn deliver_request(
             .map_err(|e| EmailError(format!("Failed to build email: {e}")))?
     };
 
-    // #3298 — the composer and the spool drain build the transport the same
-    // way, so a queued message is retried against the settings it was accepted
-    // with.
-    let mailer = crate::smtp_transport::build(&smtp_server, smtp_port, credentials, oauth2)
-        .map_err(|error| {
-            log::warn!("Mail send: {error}");
-            super::smtp_settings::delivery_failed(locale, &smtp_server, smtp_port, &error)
-        })?;
-
-    // #3163 — a relay that is not reachable must not lose the message and must
-    // not fail the turn. A transient failure stores the exact bytes in the
-    // outbound spool and answers as accepted; a permanent refusal is reported by
-    // setting name, as before.
+    // #4752 — the seeded demo mailbox has no external SMTP relay. Accept the
+    // message into Sent locally without opening a network connection, and make
+    // the answer say so; every real mailbox keeps the delivery path below.
+    let local_demo = crate::models::is_local_demo_mailbox(&from_email, &smtp_server);
     let mut queued_for_delivery = false;
-    match deliver_with_retry(&mailer, &email).await {
-        Ok(()) => {}
-        Err(failure) if failure.is_permanent() || !crate::spool_drain::is_scheduled() => {
-            let reason = failure.reason().to_string();
-            log::warn!(
-                "Mail send refused for account {account_uuid} via {smtp_server}:{smtp_port}: {reason}"
-            );
-            return Err(super::smtp_settings::delivery_failed(
-                locale,
-                &smtp_server,
-                smtp_port,
-                &reason,
-            ));
-        }
-        Err(failure) => {
-            let reason = failure.reason().to_string();
-            let envelope = crate::delivery::OutboundEnvelope {
-                message_id: message_id.clone(),
-                from: from_email.clone(),
-                account_id: account_uuid.to_string(),
-                recipients: to
-                    .iter()
-                    .chain(cc.iter())
-                    .chain(bcc.iter())
-                    .map(|mailbox| mailbox.email.to_string())
-                    .collect(),
-            };
-            let raw = email.formatted();
-            let spool = crate::delivery::MailSpool::new(crate::delivery::spool_dir());
-            let spooled = tokio::task::spawn_blocking(move || {
-                spool.enqueue(&envelope, &raw, crate::delivery::now_epoch())
-            })
-            .await;
-            match spooled {
-                Ok(Ok(_)) => {
-                    queued_for_delivery = true;
-                    botlog::safe_info!(
-                        "Mail {message_id} queued in the outbound spool because the relay is \
-                         unavailable: {reason}"
-                    );
-                }
-                Ok(Err(error)) => {
-                    log::error!("Mail {message_id} could not be spooled: {error}");
-                    return Err(super::smtp_settings::delivery_failed(
-                        locale,
-                        &smtp_server,
-                        smtp_port,
-                        &reason,
-                    ));
-                }
-                Err(error) => {
-                    log::error!("Mail {message_id} spool task failed: {error}");
-                    return Err(super::smtp_settings::delivery_failed(
-                        locale,
-                        &smtp_server,
-                        smtp_port,
-                        &reason,
-                    ));
+    if local_demo {
+        botlog::safe_info!(
+            "Mail {message_id} accepted by the local demo mailbox (no external SMTP delivery)"
+        );
+    } else {
+        // #3298 — the composer and the spool drain build the transport the same
+        // way, so a queued message is retried against the settings it was accepted
+        // with.
+        let mailer = crate::smtp_transport::build(&smtp_server, smtp_port, credentials, oauth2)
+            .map_err(|error| {
+                log::warn!("Mail send: {error}");
+                super::smtp_settings::delivery_failed(locale, &smtp_server, smtp_port, &error)
+            })?;
+
+        // #3163 — a relay that is not reachable must not lose the message and must
+        // not fail the turn. A transient failure stores the exact bytes in the
+        // outbound spool and answers as accepted; a permanent refusal is reported by
+        // setting name, as before.
+        match deliver_with_retry(&mailer, &email).await {
+            Ok(()) => {}
+            Err(failure) if failure.is_permanent() || !crate::spool_drain::is_scheduled() => {
+                let reason = failure.reason().to_string();
+                log::warn!(
+                    "Mail send refused for account {account_uuid} via {smtp_server}:{smtp_port}: {reason}"
+                );
+                return Err(super::smtp_settings::delivery_failed(
+                    locale,
+                    &smtp_server,
+                    smtp_port,
+                    &reason,
+                ));
+            }
+            Err(failure) => {
+                let reason = failure.reason().to_string();
+                let envelope = crate::delivery::OutboundEnvelope {
+                    message_id: message_id.clone(),
+                    from: from_email.clone(),
+                    account_id: account_uuid.to_string(),
+                    recipients: to
+                        .iter()
+                        .chain(cc.iter())
+                        .chain(bcc.iter())
+                        .map(|mailbox| mailbox.email.to_string())
+                        .collect(),
+                };
+                let raw = email.formatted();
+                let spool = crate::delivery::MailSpool::new(crate::delivery::spool_dir());
+                let spooled = tokio::task::spawn_blocking(move || {
+                    spool.enqueue(&envelope, &raw, crate::delivery::now_epoch())
+                })
+                .await;
+                match spooled {
+                    Ok(Ok(_)) => {
+                        queued_for_delivery = true;
+                        botlog::safe_info!(
+                            "Mail {message_id} queued in the outbound spool because the relay is \
+                             unavailable: {reason}"
+                        );
+                    }
+                    Ok(Err(error)) => {
+                        log::error!("Mail {message_id} could not be spooled: {error}");
+                        return Err(super::smtp_settings::delivery_failed(
+                            locale,
+                            &smtp_server,
+                            smtp_port,
+                            &reason,
+                        ));
+                    }
+                    Err(error) => {
+                        log::error!("Mail {message_id} spool task failed: {error}");
+                        return Err(super::smtp_settings::delivery_failed(
+                            locale,
+                            &smtp_server,
+                            smtp_port,
+                            &reason,
+                        ));
+                    }
                 }
             }
         }
@@ -421,11 +431,14 @@ pub(crate) async fn deliver_request(
     );
 
     // #3163 — a spooled message is accepted, not failed: the composer keeps it
-    // and the user is told it will go out on its own.
-    let message = if queued_for_delivery {
+    // and the user is told it will go out on its own. #4752 — the local demo
+    // mailbox reports that only the Sent copy was written.
+    let message = if local_demo {
+        botlib::i18n::translate(locale, "mail-sent-local-demo", &[])
+    } else if queued_for_delivery {
         botlib::i18n::translate(locale, "mail-ui-queued", &[])
     } else {
-        "Email sent successfully".to_string()
+        botlib::i18n::translate(locale, "mail-sent-success", &[])
     };
 
     Ok(message)

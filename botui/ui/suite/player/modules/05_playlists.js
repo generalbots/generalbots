@@ -41,6 +41,16 @@ function plRenderPicker() {
         const actions = document.createElement("div");
         actions.className = "playlist-actions";
 
+        const play = document.createElement("button");
+        play.type = "button";
+        play.textContent = "▶";
+        play.setAttribute("aria-label", plTr("player-playlist-play", "Play"));
+        play.title = plTr("player-playlist-play", "Play");
+        play.addEventListener("click", (event) => {
+            event.stopPropagation();
+            plPlayPlaylist(playlist.id);
+        });
+
         const rename = document.createElement("button");
         rename.type = "button";
         rename.textContent = "✎";
@@ -61,6 +71,7 @@ function plRenderPicker() {
             plDeletePlaylist(playlist);
         });
 
+        actions.appendChild(play);
         actions.appendChild(rename);
         actions.appendChild(remove);
         row.appendChild(open);
@@ -135,6 +146,22 @@ async function plOpenPlaylist(playlistId, owner) {
             () => plOpenPlaylist(playlistId, owner),
         );
     }
+}
+
+async function plPlayPlaylist(playlistId) {
+    const owner = PL.owner;
+    if (!plOwnerCanRender(owner)) return;
+    await plOpenPlaylist(playlistId, owner);
+    if (!plOwnerCanRender(owner) || !PL.playlist || PL.playlist.id !== playlistId) return;
+    const items = Array.isArray(PL.playlist.items) ? PL.playlist.items : [];
+    const index = items.findIndex((item) => plIsPlayable(item));
+    if (index === -1) {
+        plAnnounce(plTr("player-playlist-empty-items", "Empty playlist"));
+        return;
+    }
+    PL.queue = items.slice();
+    PL.queueIndex = index;
+    plQueuePlayAt(index);
 }
 
 async function plCreatePlaylist() {

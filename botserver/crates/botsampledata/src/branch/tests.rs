@@ -108,3 +108,115 @@ fn module_tables_are_unique_and_safe_identifiers() {
         }
     }
 }
+
+#[test]
+fn two_user_uat_apps_have_explicit_layers_and_branch_scoped_ids() {
+    let expected = [
+        ("chat", PackLayer::ClientFixture, ""),
+        ("drive", PackLayer::Common, "office"),
+        ("goals", PackLayer::Common, "goals"),
+        ("mail", PackLayer::Blocked, ""),
+        ("calendar", PackLayer::Common, "calendar"),
+        ("meet", PackLayer::Common, "meet"),
+    ];
+    for (app, layer, module) in expected {
+        let entry = classification_for(app)
+            .unwrap_or_else(|| panic!("{app} must have an explicit sample-data layer"));
+        assert_eq!(entry.layer, layer, "{app} layer");
+        assert_eq!(entry.module, module, "{app} module");
+        if layer == PackLayer::Common {
+            assert!(module_for(app).is_some(), "{app} lacks a ModuleSpec");
+        } else {
+            assert!(module_for(app).is_none(), "{app} must not seed rows");
+        }
+    }
+
+    let branch = Uuid::from_u128(0x7000_0000_0000_0000_0000_0000_0000_0003);
+    let other_branch = Uuid::from_u128(0x7000_0000_0000_0000_0000_0000_0000_0099);
+    let fixtures = [
+        ("office", "docs-brief"),
+        ("calendar", "event-1"),
+        ("goals", "objective"),
+        ("meet", "room"),
+    ];
+    for (module, key) in fixtures {
+        let id = row_id(branch, module, key);
+        assert_eq!(id, row_id(branch, module, key), "{module}/{key} stable");
+        assert_ne!(
+            id,
+            row_id(other_branch, module, key),
+            "{module}/{key} must not leak across branches"
+        );
+        assert_ne!(
+            id,
+            row_id(branch, module, "other-key"),
+            "{module}/{key} must be distinct per key"
+        );
+    }
+}
+
+#[test]
+fn two_user_uat_fixture_writers_are_branch_scoped_and_idempotent() {
+    let writers = [
+        ("office", include_str!("common/office.rs")),
+        ("goals", include_str!("common/workplace.rs")),
+        ("calendar", include_str!("seed.rs")),
+        ("meet", include_str!("common/platform.rs")),
+    ];
+    for (app, source) in writers {
+        assert!(
+            source.contains("row_id("),
+            "{app} fixture must derive deterministic row ids"
+        );
+        assert!(
+            source.contains("ON CONFLICT (id) DO NOTHING"),
+            "{app} fixture must be idempotent"
+        );
+        assert!(
+            source.contains("scope.branch_id") || source.contains("(branch"),
+            "{app} fixture must bind the selected branch"
+        );
+    }
+
+    let calendar = include_str!("seed.rs");
+    assert!(calendar.contains("row_id(branch, \"calendar\", \"primary\")"));
+    assert!(calendar.contains("row_id(branch, \"calendar\", key)"));
+    assert!(calendar.contains("'private', 'busy'"));
+    assert!(calendar.contains(".bind::<SqlUuid, _>(scope.user_id)"));
+
+    let office = include_str!("common/office.rs");
+    assert!(office.contains("\"drive_files\""));
+    assert!(office.contains("\"drive_shares\""));
+    assert!(office.contains("\"drive_starred\""));
+    assert!(office.contains("recipient: \"sample-colleague@example.com\""));
+
+    let goals = include_str!("common/workplace.rs");
+    assert!(goals.contains("INSERT INTO okr_objectives"));
+    assert!(goals.contains("INSERT INTO okr_key_results"));
+    assert!(goals.contains("ARRAY['gb-sample']"));
+
+    let meet = include_str!("common/platform.rs");
+    assert!(meet.contains("INSERT INTO meeting_rooms"));
+    assert!(meet.contains("'SAMPLE-ROOM'"));
+    assert!(meet.contains("INSERT INTO meet_minutes"));
+    assert!(meet.contains("INSERT INTO minutes_actions"));
+
+    let email = include_str!("../email.rs");
+    assert!(email.contains("JOIN user_organizations uo ON uo.user_id = u.id AND uo.org_id = $1"));
+    assert!(email.contains(".bind::<SqlUuid, _>(SAMPLE_ORG_ID)"));
+    assert!(email.contains("SAMPLE_BRANCH_ID"));
+    let email_fixture = include_str!("../email_fixture.rs");
+    assert!(email_fixture.contains("FIXTURE_NAMESPACE"));
+    assert!(email_fixture.contains("Uuid::new_v5"));
+    assert!(email_fixture.contains("{user_id}:{key}"));
+    assert!(
+        !include_str!("layers.rs").contains("layer!(\"mail\", Common")
+            && !include_str!("layers.rs").contains("layer!(\"mail\", Overlay"),
+        "mail fixture is read-only in the sample tenant; outbound mail stays blocked"
+    );
+    assert!(
+        !include_str!("layers.rs").contains("layer!(\"chat\", Common")
+            && !include_str!("layers.rs").contains("layer!(\"chat\", Overlay"),
+        "chat remains a client fixture, not seeded conversation rows"
+    );
+}

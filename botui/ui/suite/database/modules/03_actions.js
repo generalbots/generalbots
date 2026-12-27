@@ -46,7 +46,7 @@
             DB.renderTableList();
             DB.renderStartup();
         } catch (e) {
-            if (list) list.innerHTML = '<div class="db-error" role="alert">Error loading schema: ' + DB.sanitize(e.message) + '</div>';
+            if (list) list.innerHTML = '<div class="db-error" role="alert">' + DB.sanitize(DB.t('db-error-load-schema', 'Error loading schema: {error}', { error: e.message })) + '</div>';
         } finally {
             if (list) list.setAttribute('aria-busy', 'false');
         }
@@ -115,7 +115,7 @@
         var container = document.getElementById('db-grid-container');
         if (container) {
             container.setAttribute('aria-busy', 'true');
-            container.innerHTML = '<div class="db-loading" role="status">' + (typeof window.gbT === "function" ? window.gbT("database-table-loading", "Loading table data...") : "Loading table data...") + '</div>';
+            container.innerHTML = '<div class="db-loading" role="status">' + DB.sanitize(DB.t('database-table-loading', 'Loading table data...')) + '</div>';
         }
         try {
             var data = await DB.fetchJson(url);
@@ -134,7 +134,7 @@
                 return DB.pkColumn && row[DB.pkColumn] != null ? String(row[DB.pkColumn]) : null;
             });
 
-            if (count && !DB.activeFilter) count.textContent = DB.totalCount + ' rows';
+            if (count && !DB.activeFilter) count.textContent = DB.t('db-rows-count', '{count} rows', { count: DB.totalCount });
             if (DB.currentView === 'fields') DB.renderFieldsView();
             else DB.renderGrid();
             if (pag) pag.style.display = 'flex';
@@ -142,7 +142,7 @@
             if (!filters || !filters.childElementCount) DB.renderFilters();
         } catch (e) {
             if (sequence !== DB.loadSequence) return;
-            if (container) container.innerHTML = '<div class="db-empty-state" role="alert"><p>Error: ' + DB.sanitize(e.message) + '</p></div>';
+            if (container) container.innerHTML = '<div class="db-empty-state" role="alert"><p>' + DB.sanitize(DB.t('db-error-load-table', 'Error: {error}', { error: e.message })) + '</p></div>';
         } finally {
             if (container && sequence === DB.loadSequence) container.setAttribute('aria-busy', 'false');
         }
@@ -153,10 +153,11 @@
         if (!el) return;
         if (!DB.columns.length) { el.style.display = 'none'; return; }
         el.style.display = 'flex';
-        el.innerHTML = '<span class="db-filter-label">Filter:</span>'
+        el.innerHTML = '<span class="db-filter-label">' + DB.sanitize(DB.t('db-filter-label', 'Filter:')) + '</span>'
             + DB.columns.map(function (col) {
                 var name = col.name;
-                return '<input type="text" class="db-filter-input" placeholder="' + DB.sanitize(name) + '" data-col="' + DB.sanitize(name) + '" oninput="DBApp.applyFilter(this)">';
+                var label = DB.t('db-filter-placeholder', 'Filter by {column}', { column: name });
+                return '<input type="text" class="db-filter-input" placeholder="' + DB.sanitize(label) + '" aria-label="' + DB.sanitize(label) + '" data-col="' + DB.sanitize(name) + '" oninput="DBApp.applyFilter(this)">';
             }).join('');
     };
 
@@ -187,17 +188,14 @@
             DB.selected.clear();
             DB.loadTableData(DB.currentTable);
         } catch (e) {
-            var msg = 'Error deleting rows: ' + e.message;
-            if (window.GBToasts && window.GBToasts.show) window.GBToasts.show('Database', msg, 'error');
-            else if (window.GBModal && window.GBModal.alert) window.GBModal.alert(msg, 'Database');
+            DB.toast(DB.t('db-error-delete-rows', 'Error deleting rows: {error}', { error: e.message }));
         }
     };
 
     DB.saveCellValue = async function (col, rowIdx, rawValue) {
         var pk = DB.rowPks[rowIdx];
         if (!pk) {
-            if (window.GBToasts && window.GBToasts.show) window.GBToasts.show('Database', 'No primary key available for this row', 'error');
-            else if (window.GBModal && window.GBModal.alert) window.GBModal.alert('No primary key available for this row', 'Database');
+            DB.toast(DB.t('db-no-primary-key', 'No primary key available for this row'));
             return;
         }
         var targetTable = DB.currentTable;
@@ -223,9 +221,7 @@
             });
             if (DB.currentTable === targetTable) DB.loadTableData(targetTable);
         } catch (e) {
-            var msg = 'Error saving: ' + e.message;
-            if (window.GBToasts && window.GBToasts.show) window.GBToasts.show('Database', msg, 'error');
-            else if (window.GBModal && window.GBModal.alert) window.GBModal.alert(msg, 'Database');
+            DB.toast(DB.t('db-error-save-cell', 'Error saving: {error}', { error: e.message }));
             if (DB.currentTable === targetTable) DB.loadTableData(targetTable);
         }
     };
@@ -233,10 +229,7 @@
     DB.beginCellEdit = function (rowIdx, colName) {
         if (DB.isPK(colName)) return;
         if (!DB.rowKeyReady()) {
-            var message = typeof window.gbT === 'function'
-                ? window.gbT('db-composite-key-unsupported', 'This table has a composite primary key. Rows are read-only because the editor cannot identify one row safely.')
-                : 'This table has a composite primary key. Rows are read-only because the editor cannot identify one row safely.';
-            if (window.GBToasts && window.GBToasts.show) window.GBToasts.show('Database', message, 'error');
+            DB.toast(DB.t('db-composite-key-unsupported', 'This table has a composite primary key. Rows are read-only because the editor cannot identify one row safely.'));
             return;
         }
         var container = document.getElementById('db-grid-container');

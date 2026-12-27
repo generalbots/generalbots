@@ -148,6 +148,43 @@ Drive usage against the tenant quota is reported by `GET /api/files/quota`. The
 quota ceiling itself is `MAX_DRIVE_STORAGE_BYTES` — it is not set per user or per
 bot.
 
+Per-organization plan storage is enforced separately by the Drive storage ledger
+(`botdrive/src/storage_ledger.rs`) using the catalog limits from
+`botbilling/src/storage.rs`: Free is 20 MB, Standard is 50 GB and Private Cloud
+is unlimited. Reservations count committed bytes plus in-flight uploads and
+refuse one byte over the cap.
+
+## Plan quotas
+
+Organization plan limits come from `botbilling/src/default_product_config.rs`
+and are resolved by `botbilling/src/quotas/plan_resolution.rs`. Unknown or
+missing plan ids fail closed to Free.
+
+| Metric | Free | Standard (`shared`) | Private Cloud |
+|---|---|---|---|
+| Bots / workspaces | 1 | 5 | Unlimited |
+| Users | 1 | 5 | Unlimited |
+| Messages per day | 10 | Unlimited | Unlimited |
+| API calls per day | 100 | Unlimited | Unlimited |
+| Storage | 20 MB | 50 GB | Unlimited |
+| Apps | Unlimited | 5 | Unlimited |
+| Knowledge-base documents | 10 | 100 | Unlimited |
+| Emails per day | 10 | 500 | Unlimited |
+| Builds per day | 5 | 50 | Unlimited |
+| Uploads per hour | 5 | 50 | Unlimited |
+| Platform LLM tokens per day | 50,000 | 200,000 | Unlimited |
+| Platform LLM tokens per month | 500,000 | 2,000,000 | Unlimited |
+| Platform LLM spend per day | $0.20 | $1.00 | Unlimited |
+| Platform LLM spend per month | $2.00 | $10.00 | Unlimited |
+
+Platform LLM allowances are defined in `botbilling/src/llm_budget/policy.rs`.
+BYOK and user-linked subscription calls are recorded but do not consume the
+platform allowance. The HTTP quota middleware (`botbilling/src/middleware/`)
+resolves the authenticated organization/branch contract, applies
+`billing_quota_settings` overrides and reserves usage in
+`billing_quota_usage`; WebSocket chat turns use the same plan resolution through
+`QuotaManager::admit_bot_metric`.
+
 ## Rate limiter API
 
 `botlib::limits` exposes the counters so a handler can charge a request and

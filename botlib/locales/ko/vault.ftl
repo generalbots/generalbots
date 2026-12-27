@@ -179,7 +179,6 @@ vault-event-share = 공유됨
 vault-event-revoke-share = 공유 취소됨
 vault-event-delete = 삭제됨
 vault-event-list-denied = 보기 거부됨
-vault-event-import = 가져옴
 vault-event-fixture = 샘플 데이터 준비됨
 vault-shares-title = 접근 권한이 있는 사람
 vault-shares-empty = 아직 아무와도 공유되지 않았습니다.
@@ -203,3 +202,16 @@ vault-error-invalid = 값을 확인하고 다시 시도하세요.
 vault-fixture-seeded = 샘플 데이터가 준비되었습니다.
 vault-fixture-failed = 샘플 데이터를 불러오지 못했습니다.
 vault-error-secret-missing = 이 자격 증명에는 아직 저장된 비밀이 없습니다. 값을 저장하려면 회전 또는 다시 입력을 사용하세요.
+
+# #4540 — integration references in Vault
+vault-col-references = 통합 연결
+vault-reference-badge = { $count }개에서 사용 중
+vault-references-hint = 이 자격 증명은 { $count }개 통합 연결에서 참조됩니다. 참조가 있는 동안 삭제가 거부됩니다. 먼저 해당 연결을 제거하세요.
+vault-delete-confirm-in-use = 이 자격 증명은 { $count }개 통합 연결에서 참조됩니다. 참조가 있는 동안 삭제가 거부됩니다.
+vault-error-in-use = 이 자격 증명은 아직 통합 연결에서 참조됩니다. 먼저 연결을 제거하세요. 비밀은 Vault에 유지됩니다.
+vault-event-integration-accessed = 통합 접근
+vault-event-integration-linked = 통합 연결됨
+vault-event-integration-detached = 통합 연결 해제됨
+vault-event-rollback = 롤백
+vault-event-delete-denied = 삭제 거부됨
+vault-event-import = 가져오기됨

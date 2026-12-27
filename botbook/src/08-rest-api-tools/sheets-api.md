@@ -42,7 +42,7 @@ installation (`botserver/src/sheet/user_middleware.rs:23-52`).
 
 | Family | Routes |
 |---|---|
-| Documents | `GET list`, `GET search`, `GET load`, `GET :id`, `GET new`, `POST new`, `POST save`, `POST delete`, `POST load-from-drive`, `POST share` |
+| Documents | `GET list`, `GET search`, `GET load`, `GET :id`, `GET new`, `POST new`, `POST save`, `POST delete`, `POST fixture`, `POST load-from-drive`, `POST share` |
 | Windows and oplog | `GET :id/window`, `GET :id/ops` |
 | Cells | `POST cell`, `POST cells`, `POST cells/set`, `POST range`, `POST format`, `POST formula`, `POST worksheet-meta`, `POST resize`, `POST paste` |
 | Worksheets | `POST worksheets/{add,switch,delete,rename}` |
@@ -90,12 +90,25 @@ owner_id, created_at, updated_at, worksheet_count, acl}`.
 |---|---|---|
 | `GET /api/sheet/list` | — | bare array of `SpreadsheetMetadata` |
 | `GET /api/sheet/search?q=<text>` | `q` optional | bare array, title substring |
-| `GET /api/sheet/load?id=<id>` | `id` required | `Spreadsheet`; `400` without id, `404` unknown |
+| `GET /api/sheet/load?id=<id>` | `id` required | `Spreadsheet`; `400` without id, `404` unknown (`code: "sheet_not_found"`) |
 | `GET /api/sheet/:id` | path | `Spreadsheet` read through the session |
 | `GET /api/sheet/new` | — | a new unsaved `Spreadsheet` |
 | `POST /api/sheet/new` | `CreateSheetRequest` | the created and persisted `Spreadsheet` |
 | `POST /api/sheet/delete` | `{"id": "…"}` | `SaveResponse`; `404` with `code: "sheet_not_found"` |
 | `POST /api/sheet/save` | `SaveRequest` | `SaveResponse` |
+| `POST /api/sheet/fixture` | — | `FixtureSeedOutcome` for the idempotent **Q3 Sales** sample workbook |
+
+`POST /api/sheet/fixture` seeds a deterministic Q3 Sales workbook into the
+authenticated caller's own Drive `sheets/` namespace. The workbook id derives
+from the caller id and fixture version, so rerunning the seed leaves the stored
+bookmark, formulas and edits untouched (`created: false`). Its two worksheets,
+SUM/AVERAGE formulas, chart, table/autofilter, filter and list validation are
+translated for the caller's `Accept-Language` locale (`en`, `it`, `ru`,
+`pt-BR`, `es`, `fr`, `de`, `ja`, `ko`, `zh-CN`) while stored formulas remain
+invariant; the workbook contains synthetic data and no outbound links or PII.
+The answer carries `{fixture, id, name, created, worksheets, charts,
+validations, tables}`; a missing identity is `401 sheet_unauthenticated` and a
+missing Drive or write failure is `503 sheet_fixture_failed`.
 
 `CreateSheetRequest` is `{title?, rows?, styles?, formats?, merge?, conditional?}`
 where `rows` is a JSON array of arrays (`handlers/create.rs:23-45`).

@@ -1,6 +1,9 @@
 
 
-/// Snapchat Marketing API provider
+/// Snapchat Marketing/Ads API provider.
+///
+/// This client creates ads and campaign assets only; it is not an organic
+/// Public Profile, Spotlight or Story publisher (#4586).
 pub struct SnapchatProvider {
     pub(crate) client: reqwest::Client,
 }

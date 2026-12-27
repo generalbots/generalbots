@@ -22,6 +22,9 @@ use crate::placement::PgPlacementStore;
 use crate::scheduler::{ClaimedJob, PgSchedulerStore};
 use crate::{pool_get, PgPool};
 
+mod sheet_report;
+pub use sheet_report::{run_scheduled_report_cli, scheduled_report_occurrence_key};
+
 pub type JobExecutor = dyn Fn(ExecutionRole, &JobRecord, &Value, &PgPool) -> Result<String, String>
     + Send
     + Sync;
@@ -304,10 +307,16 @@ pub fn execute_job(role: ExecutionRole, job: &JobRecord, payload: &Value) -> Res
             "vibe-host://op/{}/{}",
             job.tenant_id, job.job_id
         )),
-        ExecutionRole::Scheduler => Ok(format!(
-            "scheduler://tick/{}/{}",
-            job.tenant_id, job.job_id
-        )),
+        ExecutionRole::Scheduler => {
+            if sheet_report::matches(payload) {
+                sheet_report::execute(job, payload)
+            } else {
+                Ok(format!(
+                    "scheduler://tick/{}/{}",
+                    job.tenant_id, job.job_id
+                ))
+            }
+        }
         ExecutionRole::Gateway | ExecutionRole::Realtime | ExecutionRole::Vibe | ExecutionRole::All => {
             Ok(format!(
                 "scale://{}/job/{}/{}",

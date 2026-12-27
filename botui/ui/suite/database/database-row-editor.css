@@ -275,3 +275,59 @@
   .db-diff-explain { width: 44px; height: 44px; }
   .db-selection-bar, .db-pagination { flex-wrap: wrap; gap: 8px; padding: 8px 12px; }
 }
+
+/* #4736 — saved read-only queries, fixture action and recent-query history. */
+.db-sql-header-actions {
+  display: flex;
+  align-items: center;
+  gap: var(--id-space-2, 8px);
+}
+.db-sql-readonly-hint {
+  margin: 0;
+  color: var(--id-muted);
+  font-size: var(--id-text-xs, 12px);
+}
+.db-saved-queries {
+  display: flex;
+  flex-direction: column;
+  gap: var(--id-space-2, 8px);
+  padding: var(--id-space-3, 12px);
+  border: 1px solid var(--id-line);
+  border-radius: var(--id-radius-sm);
+  background: var(--id-surface-solid);
+}
+.db-saved-queries > label {
+  color: var(--id-muted);
+  font-size: var(--id-text-xs, 12px);
+  font-weight: 600;
+}
+.db-saved-query-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--id-space-2, 8px);
+}
+.db-saved-query-row .db-select,
+.db-saved-query-row .db-input {
+  flex: 1 1 180px;
+  min-width: 0;
+}
+.db-sql-history {
+  max-height: 120px;
+  overflow: auto;
+  color: var(--id-muted);
+  font-size: var(--id-text-xs, 12px);
+}
+.db-history-label {
+  margin-bottom: 4px;
+  font-weight: 600;
+}
+.db-history-list {
+  margin: 0;
+  padding-left: 18px;
+}
+.db-history-list li {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}

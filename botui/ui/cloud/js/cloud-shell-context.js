@@ -17,6 +17,7 @@
 
   api.sectionForPath = function (path) {
     var p = path || '/';
+    if (/^\/admin(\/authentication)?(\/|$)/.test(p)) return 'admin';
     if (/^\/(machines|store\/(machines|compute|gpu|storage|comms))(\/|$)/.test(p) ||
         /^\/(provider|providers|admin\/providers|saas-providers)(\/|$)/.test(p)) return 'provider';
     if (/^\/(offers|plans|invoices|payment-cards|vouchers|checkout|success|cancel)(\/|$)/.test(p)) return 'subscriptions';

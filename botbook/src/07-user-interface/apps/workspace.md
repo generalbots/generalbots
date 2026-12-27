@@ -14,17 +14,25 @@ Workspace is the Notion-style page editor and knowledge base module in General B
 
 ## Features
 
+### Workspaces
+
+Use the sidebar selector to switch between workspaces in the current branch.
+**New workspace** creates a workspace scoped to the signed-in branch and makes
+it current. The chosen workspace is kept in the `gb_workspace_id` cookie and is
+always validated against the caller's branch, so a foreign id falls back to the
+branch's first workspace.
+
 ### Pages
 
 Create and organize pages in a hierarchical structure.
 
 | Action | Description |
 |--------|-------------|
-| **Create Page** | Start new document with title |
-| **Nest Pages** | Create sub-pages for organization |
+| **Create Page** | Start a new document with title |
+| **Add Subpage** | Create a nested child page from the `+` action on any page row |
+| **Nest Pages** | Child pages render inside the tree; drag a page onto another to nest it, or onto a row's edge to reorder it; **Undo** reverses the last move |
 | **Favorite Pages** | Pin important pages for quick access |
-| **Move Pages** | Drag a page onto another to nest it, or onto a row's edge to reorder it; **Undo** reverses the last move |
-| **Archive Pages** | Move unused pages to archive |
+| **Trash and Restore** | Move pages to Trash and restore them from the Trash modal |
 
 ### Moving pages
 
@@ -46,7 +54,7 @@ Flexible content blocks for rich document creation.
 |------------|-------------|
 | **Text** | Paragraph text with formatting |
 | **Headings** | H1, H2, H3 headings for structure |
-| **Lists** | Bullet, numbered, and checkbox lists |
+| **Lists** | Bullet, numbered, checkbox and to-do lists |
 | **Toggles** | Expandable/collapsible content sections |
 | **Code** | Code blocks with syntax highlighting |
 | **Callouts** | Highlighted information boxes |
@@ -55,40 +63,47 @@ Flexible content blocks for rich document creation.
 | **Images** | Embedded images with captions |
 | **Files** | Attached documents and media |
 
+Editable text blocks save on blur and after debounce. Press `/` or open the
+command menu to append a block; press **Enter** to add a paragraph below the
+current block and **Backspace** in an empty block to remove it.
+
 ### Search
 
-Full-text search across all workspace content.
+Instant search across page titles and block text in the current workspace.
 
 | Feature | Description |
 |---------|-------------|
-| **Quick Search** | Instant search as you type |
-| **Advanced Filters** | Search by type, author, date |
-| **Highlight Results** | Visual highlighting in search results |
-| **Recent Pages** | Quick access to recently edited |
+| **Quick Search** | Search as you type; titles and block contents match |
+| **Snippets** | Matching content shows a surrounding text snippet |
+| **Recent Pages** | Quick access to recently opened pages |
+| **Favorites** | Starred pages stay at the top of the sidebar |
 
 ### Templates
 
-Pre-built page templates for common use cases.
-
-| Template | Description |
-|----------|-------------|
-| **Meeting Notes** | Structured meeting documentation |
-| **Project Brief** | Project planning and overview |
-| **Weekly Report** | Status update template |
-| **Brainstorm** | Idea capture and organization |
-| **Documentation** | Technical documentation format |
+Templates create a new page with pre-filled blocks. System templates ship with
+the app (**Meeting notes**, **Project brief**), and branch templates stored in
+`aiworkspace_templates` appear in the same modal. Creating from a template keeps
+a `template_id` reference on the page.
 
 ### Collaboration
 
-Real-time collaboration features for teams.
+Collaboration features for teams, backed by the workspace tables.
 
 | Feature | Description |
 |---------|-------------|
-| **Comments** | Add comments to any block |
-| **Mentions** | Tag colleagues with @mentions |
-| **Version History** | View and restore previous versions |
-| **Page Sharing** | Share pages with specific people |
-| **Public Pages** | Publish pages to the web |
+| **Members** | The members panel lists workspace members; owners/admins add members by user id with a viewer, commenter, editor or admin role and remove members |
+| **Comments** | Add comments to a page from the **Comments** button, resolve/reopen threads and delete comments |
+| **Version History** | Edits and restores record page versions; the **Versions** button lists snapshots and restores one into a new version |
+| **Page Sharing** | Page permissions use `is_public` / `public_edit` plus `aiworkspace_page_permissions` rows |
+| **Permissions** | Workspace roles gate edits, comments, member management and restore; denials return 403 with a localized message |
+
+### Sample data
+
+The sample tenant fixture seeds two workspaces (keeping the welcome **Home**
+page in Product Workspace), a nested page tree with blocks in Team Workspace,
+an owner/editor member set, a page version, a comment, a branch template and a
+page permission row. The fixture is deterministic, branch-scoped and
+conflict-guarded so rerunning it does not duplicate rows or overwrite edits.
 
 ---
 
@@ -96,11 +111,12 @@ Real-time collaboration features for teams.
 
 | Shortcut | Action |
 |---|---|
-| `/` | Open the block menu while editing a page |
-| `Esc` | Close the block menu |
+| `/` | Open the block command menu while editing a page |
+| `Esc` | Close the block menu or modal |
+| `Enter` | Add a paragraph below the current block |
+| `Backspace` | Remove an empty block when more than one exists |
 
-These two are the only global key handlers in `workspace-inline.js`. Page
-creation, editing and search are pointer actions.
+The tree, search box, comments and versions actions use pointer controls.
 
 ---
 
@@ -151,22 +167,27 @@ creation, editing and search are pointer actions.
 
 ## API Reference
 
-Workspace operations are available via REST API:
+Workspace operations are available via REST API (all branch-scoped and authenticated):
 
 | Endpoint | Method | Description |
 |----------|--------|-------------|
-| `/api/workspace/pages` | GET | List all pages |
-| `/api/workspace/pages` | POST | Create new page |
-| `/api/workspace/pages/:id` | GET | Get page content |
-| `/api/workspace/pages/:id` | PUT | Update page |
-| `/api/workspace/pages/:id` | DELETE | Delete page |
-| `/api/ui/pages/:id/move` | PUT | Move or reparent a page; returns the new placement plus an undo placement, or `409` on a stale tree |
-| `/api/workspace/pages/:id/blocks` | GET | Get page blocks |
-| `/api/workspace/pages/:id/blocks` | POST | Add block to page |
-| `/api/workspace/pages/:id/favorite` | POST | Toggle favorite |
-| `/api/workspace/pages/:id/comments` | GET | Get page comments |
-| `/api/workspace/search` | GET | Search workspace |
-| `/api/workspace/templates` | GET | List templates |
+| `/api/workspaces` | GET, POST | List or create workspaces |
+| `/api/workspaces/:workspace_id` | GET, PUT, DELETE | Read, update or delete a workspace |
+| `/api/workspaces/:workspace_id/pages` | GET, POST | List page tree or create a page |
+| `/api/workspaces/:workspace_id/members` | POST | Add a member |
+| `/api/workspaces/:workspace_id/members/:user_id` | DELETE | Remove a member |
+| `/api/workspaces/:workspace_id/search` | GET | Search page titles and content |
+| `/api/pages/:page_id` | GET, PUT, DELETE | Read, update or delete a page |
+| `/api/pages/:page_id/comments` | GET, POST | List or add page comments |
+| `/api/pages/:page_id/comments/:comment_id` | DELETE | Delete a comment |
+| `/api/pages/:page_id/comments/:comment_id/resolve` | PUT | Resolve or reopen a comment |
+| `/api/pages/:page_id/versions` | GET | List page versions |
+| `/api/pages/:page_id/versions/:version_id/restore` | POST | Restore a version |
+| `/api/ui/pages/:page_id/editor` | GET, PUT | Load or save title, blocks, favorite and trash state |
+| `/api/ui/pages/:page_id/move` | PUT | Move or reparent a page; returns the new placement plus an undo placement, or `409` on a stale tree |
+
+The suite shell also uses the `/api/ui/workspaces/current/*` fragments for the
+page tree, search, switcher, templates, trash, members and invite modal.
 
 ---
 

@@ -1,0 +1,18 @@
+{
+  "kind": "t5",
+  "data": {
+    "name": "t5_noimages",
+    "display_name": "noimages",
+    "title": "Text and links only",
+    "subreddit_type": "public",
+    "submission_type": "any",
+    "allow_images": false,
+    "allow_videos": false,
+    "over18": false,
+    "user_is_banned": false,
+    "user_is_muted": false,
+    "user_is_moderator": false,
+    "subscribers": 420,
+    "public_description": "No image posts"
+  }
+}

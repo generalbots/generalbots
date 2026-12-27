@@ -1,7 +1,7 @@
 use axum::{
     extract::{Extension, Path, Query},
     http::StatusCode,
-    routing::get,
+    routing::{delete, get, post},
     Json, Router,
 };
 use botsecurity::auth::AuthenticatedUser;
@@ -9,7 +9,10 @@ use botsecurity_core::error_sanitizer::log_and_sanitize_json;
 use serde::Deserialize;
 use serde_json::{json, Value};
 
-use super::{provider_by_id, search, provider_store, ProviderItem};
+use super::{
+    access_keys, connectors_routes, etl_routes, fixture, provider_by_id, provider_store, search,
+    webhooks, ProviderItem,
+};
 
 #[derive(Debug, Default, Deserialize)]
 struct CatalogQuery {
@@ -29,6 +32,58 @@ pub(super) fn register<S: Clone + Send + Sync + 'static>(router: Router<S>) -> R
             "/api/apps/integrations/providers/:id",
             axum::routing::put(update_provider).delete(delete_provider),
         )
+        // #4746 — app JSON surface for API keys, webhooks, connectors, ETL and
+        // the deterministic sample fixture. The `/api/user/` prefix keeps the
+        // existing authenticated self-service RBAC rule in force.
+        .route(
+            "/api/user/integrations/api-keys",
+            get(access_keys::list).post(access_keys::create),
+        )
+        .route(
+            "/api/user/integrations/api-keys/:key_id",
+            delete(access_keys::revoke),
+        )
+        .route(
+            "/api/user/integrations/api-keys/:key_id/rotate",
+            post(access_keys::rotate),
+        )
+        .route(
+            "/api/user/integrations/webhooks",
+            get(webhooks::list).post(webhooks::create),
+        )
+        .route(
+            "/api/user/integrations/webhooks/:webhook_id",
+            delete(webhooks::delete),
+        )
+        .route(
+            "/api/user/integrations/webhooks/:webhook_id/deliveries",
+            get(webhooks::deliveries),
+        )
+        .route(
+            "/api/user/integrations/connectors",
+            get(connectors_routes::list_connectors).post(connectors_routes::create_connector),
+        )
+        .route(
+            "/api/user/integrations/connectors/:connector_id/test",
+            post(connectors_routes::test_connector),
+        )
+        .route(
+            "/api/user/integrations/connectors/:connector_id/sync",
+            post(connectors_routes::sync_connector),
+        )
+        .route(
+            "/api/user/integrations/etl",
+            get(etl_routes::list_jobs).post(etl_routes::create_job),
+        )
+        .route(
+            "/api/user/integrations/etl/:job_id/run",
+            post(etl_routes::run_job),
+        )
+        .route(
+            "/api/user/integrations/etl/:job_id",
+            delete(etl_routes::delete_job),
+        )
+        .route("/api/user/integrations/fixture", post(fixture::seed))
 }
 
 async fn catalog(Query(filters): Query<CatalogQuery>) -> Json<Value> {

@@ -27,10 +27,10 @@ fn html_escape_covers_every_dangerous_character() {
 fn document_list_item_escapes_its_text_and_carries_the_template_path() {
     let html = format_document_list_item("id-1", "<b>Title</b>", "just now", false);
     assert!(html.contains("data-id=\"id-1\""));
-    // KNOWN DEFECT: `PAPER_BY_ID` contains `{id}` but the builder replaces
-    // `:id`, so `hx-get` keeps the literal placeholder and clicking an item
-    // requests the template path instead of the document. Pinned as-is.
-    assert!(html.contains("hx-get=\"/api/ui/paper/{id}\""));
+    // Rows are opened by the Paper module through data-id; no literal
+    // template path is emitted into hx-get anymore.
+    assert!(html.contains("data-paper-open=\"1\""));
+    assert!(!html.contains("/api/ui/paper/{id}"));
     assert!(html.contains("&lt;b&gt;Title&lt;/b&gt;"));
     assert!(!html.contains("<b>Title</b>"));
     assert!(!html.contains("new-item"));
@@ -105,10 +105,8 @@ fn markdown_unordered_and_todo_lists_open_and_close_once() {
 
 #[test]
 fn markdown_ordered_list_uses_the_text_after_the_marker() {
-    // KNOWN DEFECT: the list closer is hardcoded to `</ul>`, so an ordered list
-    // is closed with the wrong tag (browsers still render it, validators do not).
     let html = markdown_to_html("1. first\n2. second");
-    assert_eq!(html, "<ol><li>first</li><li>second</li></ul>");
+    assert_eq!(html, "<ol><li>first</li><li>second</li></ol>");
     // A digit without a `. ` separator stays a paragraph.
     let plain = markdown_to_html("2026 was a year");
     assert!(plain.contains("<p>2026 was a year</p>"));
@@ -137,15 +135,14 @@ fn unterminated_code_block_and_list_are_closed_at_eof() {
 }
 
 #[test]
-fn inline_markdown_emits_an_unbalanced_bold_tag() {
-    // KNOWN DEFECT: both `**` delimiters are rewritten to `<b>`, so the closing
-    // tag is missing. The text is still escaped; only the pairing is wrong.
-    let html = markdown_to_html("a **bold** with `code`");
-    assert!(html.contains("<b>bold<b>"));
+fn inline_markdown_pairs_bold_and_italic_delimiters() {
+    let html = markdown_to_html("a **bold** with `code` and *em*");
+    assert!(html.contains("<strong>bold</strong>"));
     assert!(html.contains("<code>code</code>"));
+    assert!(html.contains("<em>em</em>"));
 
     let underscore = markdown_to_html("__b__");
-    assert!(underscore.contains("<b>b<b>"));
+    assert!(underscore.contains("<strong>b</strong>"));
 }
 
 #[test]
@@ -159,10 +156,8 @@ fn inline_markdown_pairs_code_fences_and_leaves_text_untouched() {
 
 #[test]
 fn inline_markdown_escapes_before_formatting() {
-    // The security property holds even though the bold tags are unbalanced:
-    // the payload is escaped before any tag is emitted.
     let html = markdown_to_html("**<script>**");
-    assert!(html.contains("<b>&lt;script&gt;<b>"));
+    assert!(html.contains("<strong>&lt;script&gt;</strong>"));
     assert!(!html.contains("<script>"));
 }
 
@@ -198,4 +193,18 @@ fn relative_time_covers_every_bucket() {
     assert_eq!(format_relative_time(old), old.format("%b %d").to_string());
     // A future timestamp is not "in the past": the negative delta is < 60 s.
     assert_eq!(format_relative_time(now + Duration::minutes(5)), "just now");
+}
+
+#[test]
+fn html_documents_are_preserved_and_rendered_plainly_for_export() {
+    assert!(looks_like_html("<p>Hello <strong>world</strong></p>"));
+    assert!(!looks_like_html("## Markdown"));
+    let html = document_to_html("<p>kept</p>");
+    assert_eq!(html, "<p>kept</p>");
+    let text = strip_document_text("<p>Hello <strong>world</strong></p>");
+    assert!(text.contains("Hello world"));
+    assert!(!text.contains('<'));
+    let md = html_to_markdown("<h2>Title</h2><p><strong>bold</strong> item</p>");
+    assert!(md.contains("## Title"));
+    assert!(md.contains("**bold** item"));
 }

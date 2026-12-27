@@ -2,6 +2,7 @@
 
 pub mod model;
 mod rules;
+mod hardening;
 mod allocation;
 mod cleanup;
 mod cleanup_sql;
@@ -14,11 +15,15 @@ mod store_create;
 
 pub use model::*;
 pub use rules::*;
-pub use cleanup::{sweep_provisional_cleanup, SweepSummary};
+pub use hardening::*;
+pub use cleanup::{
+    sweep_provisional_cleanup, sweep_unverified_signup_cleanup, SweepSummary,
+};
 pub(crate) use allocation::*;
 pub(crate) use cleanup::{
-    cleanup_provisional_resources_in_tx, cleanup_provisional_resources_standalone,
-    expire_attempt_cleanup_aware,
+    cleanup_directory_identity_for_attempt, cleanup_provisional_resources_in_tx,
+    cleanup_provisional_resources_standalone, expire_attempt_cleanup_aware,
+    spawn_directory_cleanup_if_due,
 };
 pub(crate) use directory::*;
 pub(crate) use provision::*;

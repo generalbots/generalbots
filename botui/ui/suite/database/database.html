@@ -9,7 +9,7 @@
         <aside class="db-sidebar" id="db-sidebar">
             <div class="db-sidebar-header">
                 <h3 data-i18n="db-schema-browser">Schema Browser</h3>
-                <button class="db-btn-icon" onclick="DBApp.refreshSchema()" data-i18n-title="action-refresh">&#8635;</button>
+                <button class="db-btn-icon" onclick="DBApp.refreshSchema()" data-i18n-title="action-refresh" data-i18n-aria-label="action-refresh">&#8635;</button>
             </div>
             <div class="db-sidebar-search">
                 <input type="text" id="db-table-search" data-i18n-placeholder="db-placeholder-search-tables" data-i18n-aria-label="db-placeholder-search-tables" oninput="DBApp.filterTables(this.value)">
@@ -32,43 +32,43 @@
                 </div>
                 <div class="db-toolbar-right">
                     <div id="db-chat-mount"></div>
-                    <button class="db-btn" data-tool="sql" title="SQL Query" data-i18n-title="db-aria-sql-query" aria-label="SQL Query" data-i18n-aria-label="db-aria-sql-query">SQL</button>
+                    <button class="db-btn" data-tool="sql" title="SQL Query" data-i18n="db-toolbar-sql" data-i18n-title="db-aria-sql-query" aria-label="SQL Query" data-i18n-aria-label="db-aria-sql-query">SQL</button>
                     <button class="db-btn" data-tool="export" title="Export CSV" data-i18n="action-export" data-i18n-title="compliance-export-csv" aria-label="Export CSV" data-i18n-aria-label="compliance-export-csv">Export</button>
                     <button class="db-btn" data-tool="import" title="Import CSV" data-i18n="action-import" data-i18n-title="db-import-csv" aria-label="Import CSV" data-i18n-aria-label="db-import-csv">Import</button>
-                    <button class="db-btn db-btn-primary" data-tool="add" title="Add Row">+ Row</button>
-                    <select id="db-page-size" class="db-select">
-                        <option value="25">25 rows</option>
-                        <option value="50" selected>50 rows</option>
-                        <option value="100">100 rows</option>
-                        <option value="200">200 rows</option>
+                    <button class="db-btn db-btn-primary" data-tool="add" title="Add Row" data-i18n="db-add-row" data-i18n-title="db-add-row-title" aria-label="Add Row" data-i18n-aria-label="db-add-row-title">+ Row</button>
+                    <select id="db-page-size" class="db-select" data-i18n-aria-label="db-aria-page-size" aria-label="Page size">
+                        <option value="25"></option>
+                        <option value="50" selected></option>
+                        <option value="100"></option>
+                        <option value="200"></option>
                     </select>
                 </div>
             </div>
 
             <!-- View Tabs (Grid / Fields) -->
             <div class="db-view-tabs" id="db-view-tabs" style="display:none">
-                <div class="db-view-tab active" data-view="grid"><span class="db-view-icon">&#9638;</span> Grid</div>
-                <div class="db-view-tab" data-view="fields"><span class="db-view-icon">&#9675;</span> Fields</div>
+                <div class="db-view-tab active" data-view="grid" role="button" tabindex="0"><span class="db-view-icon">&#9638;</span> <span data-i18n="db-view-grid">Grid</span></div>
+                <div class="db-view-tab" data-view="fields" role="button" tabindex="0"><span class="db-view-icon">&#9675;</span> <span data-i18n="db-view-fields">Fields</span></div>
             </div>
 
             <!-- Column Filters -->
             <div class="db-filters" id="db-filters" style="display:none"></div>
 
             <!-- Data Grid -->
-            <div class="db-grid-container" id="db-grid-container" tabindex="0" role="region" aria-label="Data grid" aria-live="polite">
+            <div class="db-grid-container" id="db-grid-container" tabindex="0" role="region" aria-label="Data grid" data-i18n-aria-label="db-aria-grid" aria-live="polite">
                 <div class="db-empty-state">
                     <div class="db-empty-icon">
                         <svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
                             <ellipse cx="12" cy="5" rx="9" ry="3"/><path d="M21 12c0 1.66-4 3-9 3s-9-1.34-9-3"/><path d="M3 5v14c0 1.66 4 3 9 3s9-1.34 9-3V5"/>
                         </svg>
                     </div>
-                    <p>Select a table from the sidebar to view its data</p>
+                    <p data-i18n="db-select-table-hint">Select a table from the sidebar to view its data</p>
                 </div>
             </div>
 
             <!-- Selection Bar -->
             <div class="db-selection-bar" id="db-selection-bar" hidden>
-                <span class="db-sel-count" role="status" aria-live="polite" aria-atomic="true">0 selected</span>
+                <span class="db-sel-count" role="status" aria-live="polite" aria-atomic="true"></span>
                 <div class="db-selection-actions">
                     <button class="db-btn db-btn-danger-outline" data-sel="delete" data-i18n="action-delete">Delete</button>
                     <button class="db-btn" data-sel="clear" data-i18n="action-clear">Clear</button>
@@ -86,13 +86,32 @@
             <div class="db-sql-console" id="db-sql-console" style="display:none">
                 <div class="db-sql-header">
                     <h3 data-i18n="db-sql-console">SQL Console</h3>
-                    <button class="db-btn-icon" onclick="DBApp.hideQueryBuilder()" data-i18n-aria-label="db-aria-close-sql-console">&times;</button>
+                    <div class="db-sql-header-actions">
+                        <button class="db-btn" id="db-fixture-btn" data-db-fixture="1" data-i18n="db-load-fixture">Load sample data</button>
+                        <button class="db-btn-icon" onclick="DBApp.hideQueryBuilder()" data-i18n-aria-label="db-aria-close-sql-console" aria-label="Close SQL console">&times;</button>
+                    </div>
                 </div>
+                <p id="db-fixture-status" class="db-status" role="status" aria-live="polite" data-i18n="db-readonly-hint">Reads run in a read-only transaction. Row edits, imports and schema changes require an administrator.</p>
+                <div class="db-saved-queries" id="db-saved-queries">
+                    <label for="db-saved-query-select" data-i18n="db-saved-queries">Saved queries</label>
+                    <div class="db-saved-query-row">
+                        <select id="db-saved-query-select" class="db-select" data-i18n-aria-label="db-saved-queries" aria-label="Saved queries"></select>
+                        <button class="db-btn db-btn-primary" id="db-run-saved-query" data-i18n="db-run-saved-query">Run saved</button>
+                        <button class="db-btn db-btn-danger-outline" id="db-delete-saved-query" data-i18n="db-delete-saved-query">Delete saved</button>
+                    </div>
+                    <div class="db-saved-query-row">
+                        <input type="text" id="db-save-query-name" class="db-input" maxlength="255" data-i18n-placeholder="db-save-query-name-placeholder" placeholder="Saved query name" data-i18n-aria-label="db-save-query-name-placeholder" aria-label="Saved query name">
+                        <button class="db-btn" id="db-save-query" data-i18n="db-save-query">Save query</button>
+                    </div>
+                    <p id="db-saved-query-status" class="db-status" role="status" aria-live="polite"></p>
+                </div>
+                <p class="db-sql-readonly-hint" data-i18n="db-saved-readonly-hint">Saved queries are read-only SQL; edits and imports require an administrator.</p>
                 <textarea id="db-sql-input" class="db-sql-textarea" data-i18n-placeholder="db-placeholder-sql-query" rows="4" data-i18n-aria-label="db-aria-sql-query"></textarea>
                 <div class="db-sql-actions">
                     <button class="db-btn db-btn-primary" onclick="DBApp.executeQuery()" data-i18n="db-execute-query">Execute (Ctrl+Enter)</button>
                     <button class="db-btn" onclick="DBApp.explainQuery()" data-i18n="db-explain">EXPLAIN</button>
                 </div>
+                <div class="db-sql-history" id="db-sql-history" role="status" aria-live="polite"></div>
                 <div class="db-sql-result" id="db-sql-result" role="status" aria-live="polite" aria-atomic="false"></div>
             </div>
         </div>
@@ -105,7 +124,7 @@
     <div class="db-modal-content" style="max-width:700px">
         <div class="db-modal-header">
             <h2 data-i18n="db-create-new-table">Create New Table</h2>
-            <button class="db-btn-icon" onclick="DBApp.hideNewTableModal()">&times;</button>
+            <button class="db-btn-icon" onclick="DBApp.hideNewTableModal()" data-i18n-aria-label="action-close" aria-label="Close">&times;</button>
         </div>
         <div style="padding:16px">
             <div class="db-form-group">
@@ -151,7 +170,7 @@
     <div class="db-modal-content db-row-edit-modal" style="max-width:900px">
         <div class="db-modal-header">
             <h2 id="db-row-edit-title" data-i18n="db-edit-row">Edit Row</h2>
-            <button class="db-btn-icon" onclick="DBApp.hideCellEdit()">&times;</button>
+            <button class="db-btn-icon" onclick="DBApp.hideCellEdit()" data-i18n-aria-label="action-close" aria-label="Close">&times;</button>
         </div>
         <div class="db-row-edit-body-wrap">
             <div id="db-stale-banner" class="db-stale-banner" role="alert" aria-live="assertive" hidden></div>
@@ -170,7 +189,7 @@
     <div class="db-modal-content" style="max-width:500px">
         <div class="db-modal-header">
             <h2 data-i18n="db-import-csv">Import CSV</h2>
-            <button class="db-btn-icon" onclick="DBApp.hideImportModal()">&times;</button>
+            <button class="db-btn-icon" onclick="DBApp.hideImportModal()" data-i18n-aria-label="action-close" aria-label="Close">&times;</button>
         </div>
         <div style="padding:16px">
             <div class="db-form-group">
@@ -200,6 +219,9 @@
         '/suite/database/modules/05a_row_editor_values.js',
         '/suite/database/modules/05_row_editor.js',
         '/suite/database/modules/05b_row_editor_save.js',
+        '/suite/database/modules/06_saved_queries.js',
+        '/suite/database/modules/07_table_admin.js',
+        '/suite/database/modules/08_csv_import.js',
         '/suite/database/modules/99_init.js'
     ];
     var ts = Date.now();

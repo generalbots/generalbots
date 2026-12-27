@@ -241,7 +241,7 @@ fn a_selected_run_cannot_bypass_the_field_refusal() {
     );
     let original = full_deck(&[&body], &[None]);
     let mut edited = model(vec![shape(&["2"], (10.0, 20.0, 400.0, 100.0))]);
-    edited.shapes[0].run_selection = Some(TextRunSelection { paragraph: 0, run: 0 });
+    edited.shapes[0].run_selection = Some(TextRunSelection::single(0, 0));
     assert_refused(
         &original,
         &[edited],

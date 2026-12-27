@@ -7,6 +7,7 @@ pub use cloud_offers_api::*;
 pub mod inventory;
 pub mod scope;
 pub mod pos;
+pub mod partner_plan;
 pub mod pricing;
 pub mod routes;
 pub mod schema;
@@ -47,7 +48,7 @@ pub struct ProductsState {
 /// Field order matches the canonical `products` declaration in
 /// `botschema::billing` (issue #1497): `Queryable` binds positionally, so every
 /// column the database has must appear here in its physical order.
-#[derive(Debug, Clone, Serialize, Deserialize, Queryable, Insertable, AsChangeset)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Queryable, Insertable, AsChangeset)]
 #[diesel(table_name = products)]
 pub struct Product {
     pub id: Uuid,
@@ -79,7 +80,7 @@ pub struct Product {
 /// `botschema::billing` (issue #1497): `Queryable` binds positionally, and the
 /// previous revision named four columns (`sku`, `price`, `is_recurring`,
 /// `billing_cycle`) no migration ever created on this table.
-#[derive(Debug, Clone, Serialize, Deserialize, Queryable, Insertable, AsChangeset)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Queryable, Insertable, AsChangeset)]
 #[diesel(table_name = services)]
 pub struct Service {
     pub id: Uuid,
@@ -104,7 +105,7 @@ pub struct Service {
 /// Field order matches the canonical `product_categories` declaration; the
 /// database makes `org_id`/`bot_id` nullable, and adds
 /// `display_order`/`updated_at`.
-#[derive(Debug, Clone, Serialize, Deserialize, Queryable, Insertable)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Queryable, Insertable)]
 #[diesel(table_name = product_categories)]
 pub struct ProductCategory {
     pub id: Uuid,
@@ -122,7 +123,7 @@ pub struct ProductCategory {
     pub updated_at: DateTime<Utc>,
 }
 
-#[derive(Debug, Clone, Serialize, Deserialize, Queryable, Insertable, AsChangeset)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Queryable, Insertable, AsChangeset)]
 #[diesel(table_name = price_lists)]
 pub struct PriceList {
     pub id: Uuid,
@@ -143,7 +144,7 @@ pub struct PriceList {
     pub branch_id: Uuid,
 }
 
-#[derive(Debug, Clone, Serialize, Deserialize, Queryable, Insertable)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Queryable, Insertable)]
 #[diesel(table_name = price_list_items)]
 pub struct PriceListItem {
     pub id: Uuid,
@@ -294,6 +295,8 @@ pub struct CreatePriceListRequest {
     pub customer_group: Option<String>,
     pub valid_from: Option<String>,
     pub valid_until: Option<String>,
+    pub is_default: Option<bool>,
+    pub is_active: Option<bool>,
 }
 
 #[derive(Debug, Deserialize)]
@@ -337,24 +340,6 @@ pub struct ProductQuery {
 #[derive(Debug, Deserialize)]
 pub struct SearchQuery {
     pub q: Option<String>,
-}
-
-#[derive(Debug, Serialize)]
-pub struct ProductStats {
-    pub total_products: i64,
-    pub active_products: i64,
-    pub total_services: i64,
-    pub active_services: i64,
-    pub low_stock_count: i64,
-    pub total_stock_value: f64,
-    pub categories_count: i64,
-    pub price_lists_count: i64,
-}
-
-#[derive(Debug, Serialize)]
-pub struct ProductWithVariants {
-    pub product: Product,
-    pub variants: Vec<ProductVariant>,
 }
 
 /// Parse the `status` values used by the Products forms (`active`/`inactive`,
@@ -414,11 +399,19 @@ mod adjust_stock;
 mod service_handlers;
 mod service_rules;
 mod list_price_lists;
+mod price_list_write;
+mod category_handlers;
 mod handle_products_items;
+mod handle_products_search;
 mod handle_products_pricelists;
 mod handle_product_detail_view;
+mod product_actions;
+mod service_views;
+mod catalog_views;
 mod errors;
 mod write_scope;
+mod requests;
+pub mod fixtures;
 
 pub use get_bot_context::*;
 use bd::*;
@@ -427,12 +420,23 @@ pub use update_product::update_product;
 pub use adjust_stock::*;
 pub use service_handlers::*;
 pub use list_price_lists::*;
+pub use price_list_write::*;
+pub use category_handlers::*;
 use handle_products_items::*;
+use handle_products_search::*;
 use handle_products_pricelists::*;
 pub use handle_product_detail_view::*;
+use product_actions::*;
+use service_views::*;
+use catalog_views::*;
 pub use errors::*;
+pub use requests::*;
 use write_scope::*;
 
 #[cfg(test)]
 #[path = "write_scope_tests.rs"]
 mod write_scope_tests;
+
+#[cfg(test)]
+#[path = "fixtures_tests.rs"]
+mod fixtures_tests;

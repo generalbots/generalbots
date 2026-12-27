@@ -40,39 +40,57 @@ function showContextMenu(x, y, path, type, bucket) {
     var mppOpenLabel = window.gbT
         ? window.gbT("project-import-mpp-action", "Microsoft Project (.mpp)")
         : "Microsoft Project (.mpp)";
+    var archiveCompressLabel = window.gbT
+        ? window.gbT("drive-archive-compress", "Compress to ZIP")
+        : "Compress to ZIP";
+    var archiveIcon = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 8V21H3V8"></path><path d="M1 3h22v5H1z"></path><path d="M10 12h4"></path></svg>';
     var hideMenu = "document.getElementById('context-menu').style.display='none';";
     var hasClipboard = clipboardFiles.length > 0;
     var isStarred = (window._starredPaths && window._starredPaths[path]) ||
         sessionStorage.getItem("drive-tab") === "starred";
+    var openLabel = driveT("drive-open", "Open");
+    var previewLabel = driveT("drive-preview-action", "Preview");
+    var downloadLabel = driveT("drive-download", "Download");
+    var shareLinkLabel = driveT("drive-share-link-action", "Share link");
+    var commentsLabel = driveT("drive-comments-action", "Comments");
+    var askAiLabel = driveT("drive-ask-ai-action", "Ask AI");
+    var duplicateLabel = driveT("action-duplicate", "Duplicate");
+    var copyLabel = driveT("action-copy", "Copy");
+    var cutLabel = driveT("drive-cut", "Cut");
+    var copyPathLabel = driveT("drive-copy-path", "Copy path");
+    var renameLabel = driveT("drive-rename", "Rename");
+    var deleteLabel = driveT("drive-delete", "Delete");
     var html = '';
     html += isFolder
-        ? '<div class="context-menu-item" onclick="' + hideMenu + 'DriveModule.loadFiles(\'' + ep + '\', \'' + (eb || currentBucket) + '\')">' + icons.open + '<span>Open</span></div>'
-        + '<div class="context-menu-item" onclick="' + hideMenu + 'DriveModule.shareFolder(\'' + ep + '\', \'' + (eb || currentBucket) + '\')">' + icons.link + '<span>Share folder</span></div>'
-        : '<div class="context-menu-item" onclick="' + hideMenu + 'DriveModule.openFile(\'' + ep + '\', \'' + eb + '\')">' + icons.open + '<span>Open</span></div>'
+        ? '<div class="context-menu-item" onclick="' + hideMenu + 'DriveModule.loadFiles(\'' + ep + '\', \'' + (eb || currentBucket) + '\')">' + icons.open + '<span>' + escapeHtml(driveT("drive-open-folder", "Open folder")) + '</span></div>'
+        + '<div class="context-menu-item" onclick="' + hideMenu + 'DriveModule.shareFolder(\'' + ep + '\', \'' + (eb || currentBucket) + '\')">' + icons.link + '<span>' + escapeHtml(driveT("drive-share-folder", "Share folder")) + '</span></div>'
+        + '<div class="context-menu-item" onclick="' + hideMenu + 'window.DriveArchiveActions && DriveArchiveActions.compressFromMenu(\'' + ep + '\', \'' + (eb || currentBucket) + '\', true)">' + archiveIcon + '<span>' + escapeHtml(archiveCompressLabel) + '</span></div>'
+        : '<div class="context-menu-item" onclick="' + hideMenu + 'DriveModule.openFile(\'' + ep + '\', \'' + eb + '\')">' + icons.open + '<span>' + escapeHtml(openLabel) + '</span></div>'
         + (mppCapable ? '<div class="context-menu-item" onclick="' + hideMenu + 'DriveModule.openMicrosoftProjectFromDrive(\'' + ep + '\', \'' + eb + '\')">' + icons.open + '<span>' + escapeHtml(mppOpenLabel) + '</span></div>' : '')
-        + '<div class="context-menu-item" onclick="' + hideMenu + 'DriveModule.previewFile(\'' + ep + '\', \'' + eb + '\')"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="margin-right:8px;"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path><circle cx="12" cy="12" r="3"></circle></svg><span>Preview</span></div>'
-        + '<div class="context-menu-item" onclick="' + hideMenu + 'DriveModule.downloadFile(\'' + ep + '\', \'' + eb + '\')">' + icons.download + '<span>Download</span></div>'
-        + '<div class="context-menu-item" onclick="' + hideMenu + 'DriveModule.useInChat(\'' + ep + '\', \'' + eb + '\')">' + icons.chat + '<span>' + useInChatLabel + '</span></div>'
-        + '<div class="context-menu-item" onclick="' + hideMenu + 'DriveModule.shareFile(\'' + ep + '\', \'' + (eb || currentBucket) + '\')">' + icons.link + '<span>Share link</span></div>'
+        + '<div class="context-menu-item" onclick="' + hideMenu + 'DriveModule.previewFile(\'' + ep + '\', \'' + eb + '\')"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="margin-right:8px;"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path><circle cx="12" cy="12" r="3"></circle></svg><span>' + escapeHtml(previewLabel) + '</span></div>'
+        + '<div class="context-menu-item" onclick="' + hideMenu + 'window.DriveArchiveActions && DriveArchiveActions.compressFromMenu(\'' + ep + '\', \'' + eb + '\', false)">' + archiveIcon + '<span>' + escapeHtml(archiveCompressLabel) + '</span></div>'
+        + '<div class="context-menu-item" onclick="' + hideMenu + 'DriveModule.downloadFile(\'' + ep + '\', \'' + eb + '\')">' + icons.download + '<span>' + escapeHtml(downloadLabel) + '</span></div>'
+        + '<div class="context-menu-item" onclick="' + hideMenu + 'DriveModule.useInChat(\'' + ep + '\', \'' + eb + '\')">' + icons.chat + '<span>' + escapeHtml(useInChatLabel) + '</span></div>'
+        + '<div class="context-menu-item" onclick="' + hideMenu + 'DriveModule.shareFile(\'' + ep + '\', \'' + (eb || currentBucket) + '\')">' + icons.link + '<span>' + escapeHtml(shareLinkLabel) + '</span></div>'
         + '<div class="context-menu-item" onclick="' + hideMenu + 'DriveModule.copyLink(\'' + ep + '\', \'' + (eb || currentBucket) + '\')">' + icons.link + '<span>' + escapeHtml(copyLinkLabel) + '</span></div>'
-        + '<div class="context-menu-item" onclick="' + hideMenu + 'DriveModule.toggleStar(\'' + ep + '\', \'' + (eb || currentBucket) + '\', ' + (isStarred ? "false" : "true") + ')"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="margin-right:8px;"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"></polygon></svg><span>' + (isStarred ? "Remove from starred" : "Add to starred") + '</span></div>'
-        + '<div class="context-menu-item" onclick="' + hideMenu + 'DriveModule.openComments(\'' + ep + '\')"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="margin-right:8px;"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"></path></svg><span>Comments</span></div>'
-        + '<div class="context-menu-item" onclick="' + hideMenu + 'DriveModule.askAIOnFile(\'' + ep + '\')">' + icons.ai + '<span>Ask AI</span></div>'
-        + '<div class="context-menu-item" onclick="' + hideMenu + 'DriveModule.duplicateItem(\'' + ep + '\', \'' + (eb || currentBucket) + '\')">' + icons.duplicate + '<span>Duplicate</span></div>'
+        + '<div class="context-menu-item" onclick="' + hideMenu + 'DriveModule.toggleStar(\'' + ep + '\', \'' + (eb || currentBucket) + '\', ' + (isStarred ? "false" : "true") + ')"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="margin-right:8px;"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"></polygon></svg><span>' + escapeHtml(isStarred ? driveT("drive-remove-starred", "Remove from starred") : driveT("drive-add-starred", "Add to starred")) + '</span></div>'
+        + '<div class="context-menu-item" onclick="' + hideMenu + 'DriveModule.openComments(\'' + ep + '\')"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="margin-right:8px;"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"></path></svg><span>' + escapeHtml(commentsLabel) + '</span></div>'
+        + '<div class="context-menu-item" onclick="' + hideMenu + 'DriveModule.askAIOnFile(\'' + ep + '\')">' + icons.ai + '<span>' + escapeHtml(askAiLabel) + '</span></div>'
+        + '<div class="context-menu-item" onclick="' + hideMenu + 'DriveModule.duplicateItem(\'' + ep + '\', \'' + (eb || currentBucket) + '\')">' + icons.duplicate + '<span>' + escapeHtml(duplicateLabel) + '</span></div>'
         + '<div class="context-menu-item" onclick="' + hideMenu + 'DriveModule.showVersionHistory(\'' + ep + '\')"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"></circle><polyline points="12 6 12 12 16 14"></polyline></svg><span>' + escapeHtml(versionHistoryLabel) + '</span></div>';
     html += '<div class="context-menu-divider"></div>';
-    html += '<div class="context-menu-item" onclick="' + hideMenu + 'DriveModule.copyToClipboard(\'' + ep + '\', \'' + (eb || currentBucket) + '\')">' + icons.copy + '<span>Copy</span></div>'
-        + '<div class="context-menu-item" onclick="' + hideMenu + 'DriveModule.cutToClipboard(\'' + ep + '\', \'' + (eb || currentBucket) + '\')">' + icons.cut + '<span>Cut</span></div>'
-        + '<div class="context-menu-item" onclick="' + hideMenu + 'DriveModule.copyPathToClipboard(\'' + ep + '\')">' + icons.copyPath + '<span>Copy path</span></div>'
-        + '<div class="context-menu-item" onclick="' + hideMenu + 'DriveModule.renameItem(\'' + ep + '\', \'' + (eb || currentBucket) + '\')">' + icons.rename + '<span>Rename</span></div>'
-        + '<div class="context-menu-item" onclick="' + hideMenu + 'DriveModule.moveItem(\'' + ep + '\')"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="margin-right:8px;"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"></path><path d="M9 13h6m-3-3v6"></path></svg><span>' + (window.gbT ? window.gbT("drive-move-action", "Move to…") : "Move to…") + '</span></div>';
+    html += '<div class="context-menu-item" onclick="' + hideMenu + 'DriveModule.copyToClipboard(\'' + ep + '\', \'' + (eb || currentBucket) + '\')">' + icons.copy + '<span>' + escapeHtml(copyLabel) + '</span></div>'
+        + '<div class="context-menu-item" onclick="' + hideMenu + 'DriveModule.cutToClipboard(\'' + ep + '\', \'' + (eb || currentBucket) + '\')">' + icons.cut + '<span>' + escapeHtml(cutLabel) + '</span></div>'
+        + '<div class="context-menu-item" onclick="' + hideMenu + 'DriveModule.copyPathToClipboard(\'' + ep + '\')">' + icons.copyPath + '<span>' + escapeHtml(copyPathLabel) + '</span></div>'
+        + '<div class="context-menu-item" onclick="' + hideMenu + 'DriveModule.renameItem(\'' + ep + '\', \'' + (eb || currentBucket) + '\')">' + icons.rename + '<span>' + escapeHtml(renameLabel) + '</span></div>'
+        + '<div class="context-menu-item" onclick="' + hideMenu + 'DriveModule.moveItem(\'' + ep + '\')"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="margin-right:8px;"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"></path><path d="M9 13h6m-3-3v6"></path></svg><span>' + escapeHtml(driveT("drive-move-action", "Move to…")) + '</span></div>';
     if (hasClipboard) {
         html += isFolder
-            ? '<div class="context-menu-item" onclick="' + hideMenu + 'DriveModule.pasteInto(\'' + ep + '\')">' + icons.paste + '<span>Paste into folder</span></div>'
+            ? '<div class="context-menu-item" onclick="' + hideMenu + 'DriveModule.pasteInto(\'' + ep + '\')">' + icons.paste + '<span>' + escapeHtml(driveT("drive-paste-into-folder", "Paste into folder")) + '</span></div>'
             : '';
     }
     html += '<div class="context-menu-divider"></div>'
-        + '<div class="context-menu-item danger" onclick="' + hideMenu + 'DriveModule.deleteItem(\'' + ep + '\', \'' + (eb || currentBucket) + '\')">' + icons.delete + '<span>Delete</span></div>';
+        + '<div class="context-menu-item danger" onclick="' + hideMenu + 'DriveModule.deleteItem(\'' + ep + '\', \'' + (eb || currentBucket) + '\')">' + icons.delete + '<span>' + escapeHtml(deleteLabel) + '</span></div>';
     menu.innerHTML = html;
     document.querySelectorAll(".simple-context-menu").forEach(function (el) {
       el.remove();

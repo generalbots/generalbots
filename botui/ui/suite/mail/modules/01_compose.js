@@ -406,7 +406,15 @@ function onComposeSubmit(event) {
           "The mail account has no OAuth2 token: reconnect the account in Settings › Mail (auth_mode = oauth2).") };
       }
       return mailFetch("/api/email/send", { method: "POST", headers: mailAuthHeaders(suiteToken), body: JSON.stringify(payload) }).then(function (response) {
-        if (response.ok) return { ok: true, detail: "" };
+        if (response.ok) {
+          var parse = typeof response.json === "function"
+            ? response.json().catch(function () { return {}; })
+            : Promise.resolve({});
+          return parse.then(function (body) {
+            var message = body && typeof body.message === "string" ? body.message.trim() : "";
+            return { ok: true, detail: "", message: message };
+          });
+        }
         return response.text().then(function (text) {
           var detail = String(text || "").trim();
           if (detail.length > 400 || detail.indexOf("<") !== -1) detail = "";
@@ -420,7 +428,7 @@ function onComposeSubmit(event) {
     if (window.GBMailDrafts && typeof window.GBMailDrafts.forget === "function") window.GBMailDrafts.forget();
     else if (window.GBMailDrafts && typeof window.GBMailDrafts.clear === "function") window.GBMailDrafts.clear();
     resetComposeModel();
-    mailStatus(mailT("mail-sent", "Email sent"), "success");
+    mailStatus(result.message || mailT("mail-sent", "Email sent"), "success");
     if (window.GBMailQueue && typeof window.GBMailQueue.refresh === "function") window.GBMailQueue.refresh();
     closeCompose();
     if (typeof refreshMailList === "function") refreshMailList();

@@ -10,7 +10,7 @@
 
 ## Overview
 
-Paper is the AI-powered writing app in General Bots Suite. Create documents, reports, letters, and more with help from your AI assistant. Paper understands context, suggests improvements, and helps you write faster and better.
+Paper is the AI-powered writing app in General Bots Suite. Create documents, reports, letters, and more with help from your AI assistant. Paper understands context, suggests improvements, and helps you write faster and better. Documents are saved in the owner's Drive storage with metadata, searchable from the sidebar and backed by a 20-version history.
 
 ---
 
@@ -21,13 +21,14 @@ Paper is the AI-powered writing app in General Bots Suite. Create documents, rep
 **Method 1: Click New Document**
 
 1. Click **+ New Doc** in the left sidebar
-2. Start typing immediately
-3. Save with **Ctrl/Cmd+S**; the status bar reports *Saving…* then *Saved*
+2. The new document is created in the owner's `current/` store and opened immediately
+3. Start typing immediately
+4. Save with **Ctrl/Cmd+S** or let the debounced autosave write the document; the status bar reports *Saving…* then *Saved*
 
 **Method 2: From a template**
 
-The sidebar's **Quick Start** grid posts to the template endpoints
-(`botui/ui/suite/paper/partials/01_sidebar.html:65-110`):
+The sidebar's **Quick Start** grid calls the template endpoints
+(`botui/ui/suite/paper/partials/01_sidebar.html:65-100`):
 
 | Button | Endpoint | Content |
 |---|---|---|
@@ -37,7 +38,8 @@ The sidebar's **Quick Start** grid posts to the template endpoints
 | **Research** | `POST /api/ui/paper/template/research` | research notes |
 
 Two more templates are registered on the server but have no sidebar button:
-`report` and `letter` (`botpaper/src/lib.rs:54-59,83-88`).
+`report` and `letter` (`botpaper/src/lib.rs`). Every template saves a real
+document and opens it in the editor.
 
 ---
 
@@ -54,18 +56,33 @@ Use the toolbar, or type `/` in the editor to open the command menu:
 | Link, image, table, code block, quote | insert a block |
 | `/` menu | headings 1-3, lists, quote, code, divider, callout, table and image |
 
-The toolbar markup is `botui/ui/suite/paper/partials/02_toolbar.html`; the menu
-is `partials/04_slash_menu.html`.
+Formatting is saved as the editor's HTML for rich documents. Documents created
+from templates or the sample seed are stored as Markdown and rendered to HTML
+when opened; both formats can be exported and reopened. The toolbar markup is
+`botui/ui/suite/paper/partials/02_toolbar.html`; the menu is
+`partials/04_slash_menu.html`.
 
 ---
 
 ### AI Writing Assistant ✨
 
-Paper's AI panel offers write, summarize, expand, improve and translate on the
-current selection, plus a tone list (`paper-ai-*` keys in
-`botlib/locales/en/ui-productivity.ftl:150-169`). The panel posts to
-`/api/ui/paper/ai/{summarize,expand,improve,simplify}` and needs a configured
-LLM; without one the request fails and the text is unchanged.
+Paper's AI panel offers summarize, expand, improve, simplify, tone, translate
+and a **Custom Prompt** command on the current selection. The panel posts JSON
+to `/api/ui/paper/ai/{summarize,expand,improve,simplify,translate,tone,custom}`
+with the selected text, tone or prompt, and reads the JSON result.
+
+- The selected text is captured from the editor selection (or the hidden
+  selection field) before the request.
+- **Insert AI response** inserts the result at the caret; **Replace selection**
+  replaces the selected text with the result. The change fires the editor
+  input event, updates the word count and is saved by autosave or Ctrl/Cmd+S.
+- Tone buttons send the chosen tone; Translate sends the language from the
+  selector; **Run Command** requires both selected text and a non-empty custom
+  prompt and sends `prompt` plus the selected text.
+- Requests require a signed-in Paper user and a configured model. An empty
+  selection, missing custom prompt or unavailable model is reported honestly in
+  the response area with a localized message; no fake fallback text is inserted
+  into the document.
 
 **Generate Content:**
 
@@ -148,50 +165,68 @@ LLM; without one the request fails and the text is unchanged.
 
 ### Document Organization
 
-The sidebar lists the account's documents and has a search box that queries
-`GET /api/ui/paper/search` as you type
-(`botui/ui/suite/paper/partials/01_sidebar.html:33-40`). The editor has no
-folder tree and no drag-and-drop: documents are flat and identified by title.
+The sidebar lists the account's documents from Drive and has a search box that
+queries `GET /api/ui/paper/search` as you type
+(`botui/ui/suite/paper/partials/01_sidebar.html:33-40`). Search matches both
+document titles and body text (case-insensitive). Documents are flat (no folder
+tree or drag-and-drop); each row opens the document by its id and shows the real
+title, storage type and last-edited time from the metadata sidecar. Named copies
+use a folder badge and open by their document id as well.
+
+**Save a copy** in the toolbar prompts for a name and writes a named copy under
+`named/{title}/` with its own metadata; the copy opens in the editor and then
+appears in the sidebar like any other document.
 
 ---
 
 ### Export
 
-The **Export** button opens a modal with five formats
+The **Export** button opens a modal with five real download formats
 (`botui/ui/suite/paper/partials/07_export_modal.html`):
 
-| Button | Handler | Current behaviour |
+| Button | Handler | Behaviour |
 |---|---|---|
-| Markdown | `GET /api/ui/paper/export/md` | writes `users/{owner}/exports/{title}.md` |
-| HTML | `GET /api/ui/paper/export/html` | writes `users/{owner}/exports/{title}.html` |
-| Plain Text | `GET /api/ui/paper/export/txt` | strips the markup and writes `.txt` |
-| PDF | `GET /api/ui/paper/export/pdf` | placeholder: returns an alert string, writes nothing |
-| Word (.docx) | `GET /api/ui/paper/export/docx` | placeholder: returns an alert string, writes nothing |
+| Markdown | `GET /api/ui/paper/export/md?id=…` | downloads a `.md` file; HTML editor content is converted to Markdown |
+| HTML | `GET /api/ui/paper/export/html?id=…` | downloads a complete `.html` document |
+| Plain Text | `GET /api/ui/paper/export/txt?id=…` | strips markup from Markdown or HTML and downloads `.txt` |
+| PDF | `GET /api/ui/paper/export/pdf?id=…` | builds a real PDF and downloads it |
+| Word (.docx) | `GET /api/ui/paper/export/docx?id=…` | builds a valid WordprocessingML `.docx` and downloads it |
 
-The handlers read the document id from `?id=`; the modal buttons do not send
-it, and they use `hx-swap="none"`, so a click currently produces no file and no
-visible feedback. The three writing handlers are `botpaper/src/export.rs:45-162`;
-the two placeholders are `:13-43`. Exports land in the Drive `exports/` folder,
-not in the browser's download folder. The modal offers no header, footer,
-comment or page-number options.
+The modal sends the current document id. Every handler also persists a copy in
+the Drive `exports/` folder and returns the file as an attachment
+(`botpaper/src/export.rs`, `export_files.rs`). Missing id, missing document and
+build errors return JSON `error_key` + `error`; the modal shows a localized
+status message instead of silently doing nothing. The modal offers no header,
+footer, comment or page-number options.
 
 ---
 
 ### Version history
 
-The Paper editor has no version-history panel. Its saves write straight to the
-object store instead of going through the Files API, so the 20-revision history
-described in [File versions](../../08-rest-api-tools/files-api.md#file-versions)
-does not cover Paper documents. The Quick Note surface keeps a local history in
-the browser (`quicknote-history.js`).
+Every save and autosave snapshots the previous content when the title or body
+changed, under `users/{owner}/papers/history/{document-id}/`. The newest 20
+versions are retained; snapshots are JSON objects with title, content, save
+time and word count. The toolbar **History** button opens the version modal:
+
+1. The modal lists saved versions newest first with time, word count and a text
+   preview; an empty list explains that saving creates the first version.
+2. Selecting a version loads its full content in the preview pane.
+3. **Restore this version** saves the selected version as the current document
+   (snapshotting the current content first) and reloads the editor and sidebar.
+
+History routes are `GET /api/ui/paper/history/{id}`,
+`GET /api/ui/paper/version/{id}/{version}` and
+`POST /api/ui/paper/restore/{id}/{version}`. History is owner-scoped like the
+documents themselves. The Quick Note surface keeps its own local browser
+history (`quicknote-history.js`).
 
 ---
 
 ## Keyboard Shortcuts
 
 Only four formatting shortcuts are wired in the editor's key handler
-(`botui/ui/suite/paper/modules/01_paper_core.js:74-105`); everything else is a
-toolbar button or a `/` command.
+(`botui/ui/suite/paper/modules/01_paper_core.js`); everything else is a toolbar
+button or a `/` command.
 
 | Shortcut | Action |
 |----------|--------|
@@ -203,9 +238,9 @@ toolbar button or a `/` command.
 | `Tab` | Indent (browser default inside the editable area) |
 
 The toolbar advertises `Ctrl+Z` for undo and `Ctrl+Y` for redo
-(`partials/02_toolbar.html:12-24`); those are the browser's own editing
-commands. There is no shortcut for headings, lists, links or AI actions — use
-the toolbar or type `/`.
+(`partials/02_toolbar.html`); those are the browser's own editing commands.
+There is no shortcut for headings, lists, links or AI actions — use the toolbar
+or type `/`.
 
 ---
 
@@ -229,13 +264,15 @@ the toolbar or type `/`.
 
 💡 **Use `/` commands** for quick AI assistance
 
-💡 **Search the sidebar** to find a document by title — there is no folder tree
+💡 **Search the sidebar** by title or body to find a document
 
 ### AI Tips
 
 💡 **Be specific** when asking AI for help - better prompts = better results
 
-💡 **Use "Make it shorter"** for concise professional writing
+💡 **Select the text first** before Improve, Expand, Tone, Translate or a custom command
+
+💡 **Use Insert or Replace** to apply a result, then save to keep it
 
 💡 **Ask for multiple versions** and pick the best one
 
@@ -257,7 +294,7 @@ the toolbar or type `/`.
 2. Copy your text as backup (`Ctrl+A`, `Ctrl+C`)
 3. Refresh the page
 4. Log in again if prompted
-5. Paste your text back if needed
+5. Paste your text back if needed; a failed save keeps a local draft and marks the status as retryable
 
 ---
 
@@ -279,48 +316,50 @@ the toolbar or type `/`.
 ### AI features not responding
 
 **Possible causes:**
-1. AI service temporarily unavailable
-2. Network timeout
-3. Request too long
+1. No model is configured for the bot
+2. No text is selected (or the custom prompt is empty)
+3. Network timeout
+4. Request too long
 
 **Solution:**
-1. Wait a few seconds and try again
-2. Try a shorter text selection
-3. Refresh the page
-4. Check if other AI features work
+1. Select text before using an AI action; enter a custom prompt for Run Command
+2. Wait a few seconds and try again
+3. Try a shorter text selection
+4. Check the model configuration or ask an administrator to configure the LLM; the panel reports when AI is unavailable
 
 ---
 
 ### Can't share a document
 
 Paper has no share control and no per-document permission model. To give another
-person a document, export it (Markdown, HTML or plain text) and share the file,
-or share the Drive file that holds it
+person a document, export it (Markdown, HTML, plain text, PDF or Word) and share
+the file, or share the Drive file that holds it
 ([Files API](../../08-rest-api-tools/files-api.md#sharing-with-people)).
 
 ---
 
-### Export does nothing
+### Export does nothing or fails
 
-**Cause:** the export buttons in the modal do not send the document id and use
-`hx-swap="none"`, so the handler cannot find the document and its alert is never
-inserted into the page.
+**Cause:** the document has not been saved yet (no document id), the document
+was deleted, or the export request failed.
 
-**What to do:** read the exported copies the handlers can write
-(`users/{owner}/exports/`) with a direct call that includes `?id=<document-id>`,
-or copy the text out of the editor. PDF and Word export are placeholders.
+**What to do:** save the document first, check the modal status message (it is
+localized for missing id, missing document and export failure), then retry.
+PDF and Word files are generated locally without external calls; copies are
+also written to `users/{owner}/exports/`.
 
 ---
 
 ## User Storage
 
 Paper documents live in the bot's Drive bucket under the verified owner's
-prefix: `users/{owner}/papers/current/` for the working copy and
-`users/{owner}/papers/named/{title}/` for a named copy with `metadata.json`
-(`botpaper/src/storage.rs:1-80`). `{owner}` is the verified user id resolved by
-`PaperUser`, never an email, phone number or header supplied by the caller
-(#2137). The same signed-in account therefore sees the same documents on every
-device.
+prefix: `users/{owner}/papers/current/` for the working copy,
+`users/{owner}/papers/named/{title}/` for a named copy with `metadata.json`,
+and `users/{owner}/papers/history/{id}/` for version snapshots
+(`botpaper/src/storage.rs`, `history.rs`). `{owner}` is the verified user id
+resolved by `PaperUser`, never an email, phone number or header supplied by the
+caller (#2137). The same signed-in account therefore sees the same documents on
+every device.
 
 The bucket, the two bucket layouts and the per-user scope are documented once,
 in [.gbdrive File Storage](../../02-architecture-packages/gbdrive.md#per-user-files-two-separate-scopes).
@@ -332,39 +371,59 @@ There is no `.gbusers` directory in any layout.
 {bot bucket}/
   users/{owner}/papers/
     current/
-      {document-id}.md           # working copy (autosave)
+      {document-id}.md              # working copy (Markdown or editor HTML)
+      {document-id}.metadata.json   # id, title, timestamps, word count, type
     named/{title}/
-      document.md                # named copy
-      metadata.json              # id, title, timestamps, word count
+      document.md                   # named copy
+      metadata.json                 # id, title, timestamps, word count, type
+    history/{document-id}/
+      {timestamp}-{hash}.json       # up to 20 version snapshots
   users/{owner}/exports/
-    {title}.md | .html | .txt    # files written by Export
+    {title}.md | .html | .txt | .pdf | .docx
 ```
 
 | Type | Location |
 |---|---|
-| Current | `users/{owner}/papers/current/{id}.md` |
+| Current | `users/{owner}/papers/current/{id}.md` + `.metadata.json` |
 | Named | `users/{owner}/papers/named/{title}/document.md` + `metadata.json` |
-| Export | `users/{owner}/exports/{title}.{md,html,txt}` |
+| History | `users/{owner}/papers/history/{id}/{version}.json` |
+| Export | `users/{owner}/exports/{title}.{md,html,txt,pdf,docx}` |
 
 A title is lowercased, stripped of `/\:*?"<>|` and truncated to 50 characters
-before it becomes a folder name (`storage.rs:46-70`).
+before it becomes a named folder (`doc_meta.rs`). Document ids are validated to
+ASCII letters, digits, `-`, `_` and `.` so a caller cannot escape the owner
+prefix.
 
 ### Saving
 
-- **Ctrl/Cmd+S** posts to `POST /api/ui/paper/save` and reports *Saving…* then
-  *Saved* in the status bar (`01_paper_core.js:286-310`).
-- **Autosave** posts to `POST /api/ui/paper/autosave`, which always writes the
-  non-named `current/` copy (`botpaper/src/handlers.rs:247-265`); the editor
-  invokes it when it applies a document delta (`13_delta.js:68-105`). There is
-  no fixed-interval timer.
-- A failed save leaves the indicator as a retry control rather than silently
-  dropping the change (`13_delta.js:104-109`).
+- **Ctrl/Cmd+S** posts to `POST /api/ui/paper/save` with JSON `{id,title,content}`
+  and reports *Saving…* then *Saved* in the status bar (`01_paper_core.js`).
+- **Autosave** posts the same JSON to `POST /api/ui/paper/autosave` after a
+  short idle delay; the editor's document-delta hook also autosaves applied
+  changes (`13_delta.js`). Both snapshot the previous version when content or
+  title changes.
+- A failed save leaves the indicator as a retry control and keeps a local draft
+  rather than silently dropping the change.
 
 ### Getting documents back
 
 Documents are listed from Drive by the app (`/api/ui/paper/list`), so they
-survive a reload, a restart and a different device. The app's endpoints are
-listed in [Paper API](../../08-rest-api-tools/paper-api.md).
+survive a reload, a restart and a different device. The sidebar list opens the
+newest document automatically when the editor is empty, and clicking any row
+loads its id, title and saved content through the JSON response of
+`GET /api/ui/paper/{id}`. The app's endpoints are listed in
+[Paper API](../../08-rest-api-tools/paper-api.md).
+
+### Sample fixture
+
+`botpaper::seed::seed_paper_fixture` (wrapped for `PaperState` as
+`seed_paper_fixture_for_state`) creates deterministic sample documents in the
+given tenant/branch/owner scope: two `current/` documents with metadata, one
+`named/` document with metadata and two versions of the welcome document. Ids
+are hash-derived from `tenant:branch:key`, all user-facing titles and bodies
+are localized (ten locales with English fallback), existing objects are skipped
+so reruns are idempotent, and only the owner's `papers/` prefix is written. No
+network calls, PII, secrets or paid model calls are involved.
 
 ---
 

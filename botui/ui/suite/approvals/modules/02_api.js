@@ -19,6 +19,7 @@
     Object.keys(auth).forEach(function (key) { headers[key] = auth[key]; });
     return fetch(path, {
       method: method || "GET",
+      credentials: "same-origin",
       headers: headers,
       body: body === undefined ? undefined : JSON.stringify(body)
     }).then(function (response) {
@@ -62,6 +63,9 @@
   function acknowledgeReview(id, input) {
     return request("/api/approvals/" + id + "/review/acknowledge", "POST", input);
   }
+  function seedFixture() {
+    return request("/api/approvals/fixture", "POST", {});
+  }
 
   A.api = {
     createApproval: createApproval,
@@ -81,6 +85,7 @@
     getReview: getReview,
     saveReviewNote: saveReviewNote,
     clearReviewNote: clearReviewNote,
-    acknowledgeReview: acknowledgeReview
+    acknowledgeReview: acknowledgeReview,
+    seedFixture: seedFixture
   };
 })();

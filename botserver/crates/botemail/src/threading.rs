@@ -58,11 +58,12 @@ pub async fn get_thread(
                     }
                 }
                 let chips = for_messages(&labels, &summary.message_ids);
-                // #3827 — the forward quote lists the original files. The
-                // names are not stored, so the newest messages with
-                // attachments are read here (a bounded number; a mailbox
-                // hiccup omits the names, never the thread).
-                let mut attachment_names: HashMap<Uuid, Vec<String>> = HashMap::new();
+                // #3827/#4752 — the forward quote and the attachment buttons
+                // list the original files. The names are not stored, so the
+                // newest messages with attachments are read here (a bounded
+                // number; a mailbox hiccup omits the names, never the thread).
+                let mut attachment_names: HashMap<Uuid, Vec<crate::attachments::MailAttachment>> =
+                    HashMap::new();
                 for message in messages
                     .iter()
                     .rev()
@@ -75,16 +76,10 @@ pub async fn get_thread(
                         &message.folder,
                         message.uid,
                     ) {
-                        Ok(found) => {
-                            let names: Vec<String> = found
-                                .into_iter()
-                                .map(|attachment| attachment.filename.trim().to_string())
-                                .filter(|name| !name.is_empty())
-                                .collect();
-                            if !names.is_empty() {
-                                attachment_names.insert(message.id, names);
-                            }
+                        Ok(found) if !found.is_empty() => {
+                            attachment_names.insert(message.id, found);
                         }
+                        Ok(_) => {}
                         Err(e) => log::warn!(
                             "Could not list attachments for message {}: {e}",
                             message.id

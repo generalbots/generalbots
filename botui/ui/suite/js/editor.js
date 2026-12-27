@@ -6,38 +6,32 @@ const botCoderEditor = {
     editor: null,
 
     init: function() {
-        if (!window.require) {
-            console.error('Monaco loader not found.');
+        if (!window.GBEditorEngine) {
+            console.error('Editor engine not found.');
             return;
         }
 
-        require.config({ paths: { vs: '/suite/js/vendor/vs' } });
-        require(['vs/editor/editor.main'], () => {
-            this.editor = monaco.editor.create(document.getElementById('monacoEditorContainer'), {
-                value: '// Welcome to BotCoder Multi-Agent IDE\n// Select a file from the explorer to begin viewing or editing.',
-                language: 'javascript',
-                theme: 'vs-dark',
-                automaticLayout: true,
-                minimap: { enabled: true },
-                fontSize: 14,
-                fontFamily: 'Consolas, "Courier New", monospace'
-            });
+        this.editor = window.GBEditorEngine.editor.create(document.getElementById('gbEditorContainer'), {
+            value: '// Welcome to BotCoder Multi-Agent IDE\n// Select a file from the explorer to begin viewing or editing.',
+            language: 'javascript',
+            theme: 'default',
+            automaticLayout: true
+        });
 
-            this.setupKeyboardShortcuts();
-            this.refreshFiles();
+        this.setupKeyboardShortcuts();
+        this.refreshFiles();
 
-            this.editor.onDidChangeModelContent(() => {
-                const statusSpan = document.getElementById('botcoderFileStatus');
-                if (statusSpan && this.currentFile) {
-                    statusSpan.textContent = '• Unsaved';
-                    this.markTabDirty(this.currentFile, true);
-                }
-            });
+        this.editor.onDidChangeContent(() => {
+            const statusSpan = document.getElementById('botcoderFileStatus');
+            if (statusSpan && this.currentFile) {
+                statusSpan.textContent = '• Unsaved';
+                this.markTabDirty(this.currentFile, true);
+            }
         });
     },
 
     setupKeyboardShortcuts: function() {
-        this.editor.addCommand(monaco.KeyMod.CtrlCmd | monaco.KeyCode.KeyS, () => {
+        this.editor.addCommand('CtrlCmd+S', () => {
             this.saveCurrentFile();
         });
 
@@ -50,12 +44,9 @@ const botCoderEditor = {
     },
 
     getLanguageFromExt: function(fileName) {
-        if (fileName.endsWith('.js')) return 'javascript';
-        if (fileName.endsWith('.html')) return 'html';
-        if (fileName.endsWith('.css')) return 'css';
-        if (fileName.endsWith('.json')) return 'json';
-        if (fileName.endsWith('.bas')) return 'basic';  
-        if (fileName.endsWith('.rs')) return 'rust';
+        if (window.GBEditorEngine && typeof window.GBEditorEngine.languageForPath === 'function') {
+            return window.GBEditorEngine.languageForPath(fileName);
+        }
         return 'plaintext';
     },
 
@@ -75,7 +66,7 @@ const botCoderEditor = {
             const content = result.content || '';
             
             const language = this.getLanguageFromExt(filePath);
-            const model = monaco.editor.createModel(content, language, monaco.Uri.file(filePath));
+            const model = window.GBEditorEngine.editor.createModel(content, language, filePath);
             this.models[filePath] = { model, dirty: false };
             
             this.addTab(filePath);

@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="640" height="400" viewBox="0 0 640 400" role="img" aria-label="Synthetic sample selfie evidence">
+  <rect width="640" height="400" rx="24" fill="#eef2f8"/>
+  <rect x="24" y="24" width="592" height="352" rx="18" fill="#ffffff" stroke="#c9d2e0" stroke-width="2"/>
+  <text x="56" y="84" font-family="sans-serif" font-size="24" font-weight="700" fill="#182230">SAMPLE LIVENESS SELFIE</text>
+  <text x="56" y="122" font-family="sans-serif" font-size="16" fill="#526071">Synthetic avatar — not a real person</text>
+  <circle cx="320" cy="226" r="88" fill="#dbe4f0"/>
+  <circle cx="320" cy="196" r="38" fill="#8fa1ba"/>
+  <path d="M232 302c18-62 158-62 176 0" fill="#8fa1ba"/>
+  <text x="196" y="352" font-family="sans-serif" font-size="16" fill="#526071">Liveness sample score: 0.92</text>
+</svg>

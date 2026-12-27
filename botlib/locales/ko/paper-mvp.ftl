@@ -1,0 +1,33 @@
+# Paper MVP — documents, version history and AI panel strings.
+
+paper-load-failed = 문서를 불러오지 못했습니다.
+paper-document-not-found = 문서를 찾을 수 없습니다
+paper-empty-title = 아직 문서가 없습니다
+paper-empty-cta = 첫 문서 만들기
+paper-search-empty = 문서를 찾을 수 없습니다
+paper-history = 버전 기록
+paper-history-title = 버전 기록
+paper-history-empty = 저장된 버전이 없습니다. 문서를 저장하여 버전을 만드세요.
+paper-history-save-first = 버전 기록을 보려면 먼저 문서를 저장하세요.
+paper-history-load-failed = 버전 기록을 불러오지 못했습니다.
+paper-history-preview = 미리보기
+paper-history-preview-empty = 버전을 선택하여 미리보세요.
+paper-history-restore = 이 버전 복원
+paper-history-restoring = 복원 중…
+paper-history-restored = 버전을 복원했습니다.
+paper-history-restore-failed = 이 버전을 복원하지 못했습니다.
+paper-history-words = { $count } 단어
+paper-save-copy = 복사본 저장
+paper-save-copy-title = 다른 이름으로 복사본 저장
+paper-save-copy-confirm = 복사본 저장
+paper-save-copy-default = { $title } 복사본
+paper-save-copy-done = 복사본을 저장했습니다.
+paper-save-copy-failed = 복사본을 저장하지 못했습니다.
+paper-ai-thinking = 생각 중…
+paper-ai-empty-selection = 먼저 텍스트를 선택하세요.
+paper-ai-custom-required = 사용자 지정 AI 명령을 입력하세요.
+paper-ai-unavailable = 지금은 AI를 사용할 수 없습니다. 모델 설정을 확인하고 다시 시도하세요.
+paper-ai-error = AI 명령을 실행하지 못했습니다.
+paper-export-not-found = 문서를 찾을 수 없습니다.
+paper-history-loading = 버전 불러오는 중…
+paper-auth-required = 인증이 필요합니다

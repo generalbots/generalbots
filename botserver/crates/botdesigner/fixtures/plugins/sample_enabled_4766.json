@@ -1,0 +1,29 @@
+{
+  "id": "00000000-0000-4000-8000-000000004766",
+  "name": "sample-crm",
+  "version": "1.0.0",
+  "description": "Sample CRM connector with one read-only customer lookup function.",
+  "base_url": "https://api.example.com",
+  "permissions": [
+    "plugin:call"
+  ],
+  "auth_type": "None",
+  "auth_vault_path": null,
+  "functions": [
+    {
+      "name": "lookup_customer",
+      "description": "Look up one sample customer record.",
+      "params": [
+        {
+          "name": "id",
+          "param_type": "string",
+          "description": "Customer record identifier",
+          "required": true
+        }
+      ],
+      "return_type": "object"
+    }
+  ],
+  "enabled": true,
+  "signature": "5b95d080e627a58a8668416653751b63ed12fb1f82d536af84b24f259be47061"
+}

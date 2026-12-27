@@ -10,11 +10,13 @@
     <header class="tc-header">
         <h1 data-i18n="timeclock-title">Electronic Time Clock</h1>
         <div class="tc-header-actions">
-            <button class="tc-btn" id="tc-ot-open" data-i18n="timeclock-overtime-request">Request Overtime</button>
+            <button class="tc-btn" id="tc-ot-open" type="button" data-i18n="timeclock-overtime-request">Request Overtime</button>
+            <button class="tc-btn" id="tc-report-generate" type="button" data-i18n="timeclock-report-generate">Generate report</button>
             <button class="tc-btn" id="tc-chat-open" type="button" data-i18n="timeclock-ask-chat">Ask about this step</button>
             <button class="tc-btn" id="tc-refresh" type="button" data-i18n="timeclock-refresh">Refresh</button>
         </div>
     </header>
+    <p class="tc-status tc-report-status" id="tc-report-status" role="status" aria-live="polite" aria-atomic="true"></p>
 
     <div class="tc-live-clock">
         <div class="tc-clock-time" id="tc-clock">--:--:--</div>
@@ -33,7 +35,7 @@
         <p class="tc-status" id="tc-punch-status" role="status" aria-live="polite"></p>
     </section>
 
-    <nav class="tc-tabs" role="tablist" aria-label="Time clock sections">
+    <nav class="tc-tabs" role="tablist" aria-label="Time clock sections" data-i18n-aria-label="timeclock-tabs-label">
         <button type="button" class="tc-tab active" role="tab" id="tc-tab-dashboard" aria-selected="true" aria-controls="tc-content" tabindex="0" data-tab-trigger="dashboard" hx-get="/suite/timeclock/fragments/dashboard" hx-target="#tc-content" hx-swap="innerHTML" hx-include="#tc-punch-employee, #tc-punch-employee-manual" data-i18n="goals-dashboard">Dashboard</button>
         <button type="button" class="tc-tab" role="tab" id="tc-tab-records" aria-selected="false" aria-controls="tc-content" tabindex="-1" data-tab-trigger="records" hx-get="/suite/timeclock/fragments/records" hx-target="#tc-content" hx-swap="innerHTML" data-i18n="timeclock-tab-records">Records</button>
         <button type="button" class="tc-tab" role="tab" id="tc-tab-overtime" aria-selected="false" aria-controls="tc-content" tabindex="-1" data-tab-trigger="overtime" hx-get="/suite/timeclock/fragments/overtime" hx-target="#tc-content" hx-swap="innerHTML" data-i18n="timeclock-tab-overtime">Overtime</button>
@@ -81,4 +83,5 @@
 
 <script src="/suite/js/entity-chat.js"></script>
 <script src="/suite/timeclock/timeclock.js"></script>
+<script src="/suite/timeclock/timeclock-allocation-bus.js"></script>
 <script src="/suite/timeclock/timeclock-chat.js"></script>

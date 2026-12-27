@@ -122,3 +122,6 @@ office-save-next-step-release-tenant-not-opted-in = Ihre Bearbeitung wurde behal
 office-save-next-step-release-shadow-read-only = Ihre Bearbeitung wurde behalten. Verwenden Sie den bestehenden Speicherweg; der Schattenmodus schreibt nie.
 office-save-next-step-release-capability-unavailable = Ihre Bearbeitung wurde behalten. Verwenden Sie den bestehenden Speicherweg; der abgelehnte neue Schreibpfad wird nicht automatisch wiederholt.
 office-save-next-step-mpp-native-write-disabled = Exportieren Sie stattdessen Microsoft Project XML; Ihre Bearbeitung wurde behalten und es wurde keine .mpp-Datei geschrieben.
+office-save-reason-block-patch-invalid = die kompakte Blockbearbeitung passt nicht zur gespeicherten Dokumentrevision
+office-save-next-step-block-patch-invalid = Laden Sie die neueste Revision neu und versuchen Sie die Bearbeitung erneut; Ihre lokalen Änderungen bleiben im Editor.
+office-save-reason-timing-change = Animations- und Übergangs-Timing wurde geändert

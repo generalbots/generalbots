@@ -10,6 +10,9 @@
   const VirtualGrid = D.virtualGrid;
 
   VirtualGrid.init = function (host) {
+    if (!host || typeof host.appendChild !== "function") return false;
+    // #4774 — a grid whose host was replaced or that was never mounted must
+    // answer honestly instead of rendering into a detached/null bodyInner.
     // #4282 — re-opening a workbook reuses the per-window grid instance.
     // Its cell node pool belongs to the closed DOM; reuse would render into
     // detached nodes and leave the reopened sheet blank.
@@ -105,9 +108,11 @@
       if (typeof gbSheetConsumePendingCell === 'function' && gbSheetConsumePendingCell()) return;
       self.selectCell(0, 0);
     }, 100);
+    return true;
   };
 
   VirtualGrid.renderHeaders = function () {
+    if (!this.headerRow) return;
     const cols = this.visibleColRange();
     this.headerRow.innerHTML = "";
     const corner = document.createElement("div");
@@ -128,6 +133,9 @@
   };
 
   VirtualGrid.getOrCreateNode = function () {
+    // #4774 — render can race a workbook switch or a host reset; never call
+    // appendChild on a null bodyInner (production TypeError at this line).
+    if (!this.bodyInner || typeof this.bodyInner.appendChild !== "function") return null;
     let node;
     if (this.usedCount < this.pool.length) {
       node = this.pool[this.usedCount];
@@ -154,6 +162,7 @@
   };
 
   VirtualGrid.render = function () {
+    if (!this.bodyInner) return;
     this.usedCount = 0;
     const range = this.visibleRowRange();
 
@@ -314,6 +323,7 @@
         ? String(cellData.value) : "";
       const formula = cellData ? (cellData.formula || "") : "";
       const node = this.getOrCreateNode();
+      if (!node) continue;
 
       node.style.display = "block";
       node.dataset.ref = ref;

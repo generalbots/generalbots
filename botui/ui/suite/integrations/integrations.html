@@ -14,6 +14,7 @@
 <link rel="stylesheet" href="/suite/integrations/integrations-runner.css">
 <link rel="stylesheet" href="/suite/integrations/integrations-provenance.css">
 <link rel="stylesheet" href="/suite/integrations/integrations-publishing.css?v=2">
+<link rel="stylesheet" href="/suite/integrations/integrations-access.css?v=1">
 
 <div class="gb-app integrations-app" data-integrations-app data-gb-app="integrations">
     <div class="integrations-shell">
@@ -36,10 +37,13 @@
                 <button class="integrations-button integrations-button-subtle" type="button" data-action="refresh" data-i18n="action-refresh">
                     Refresh
                 </button>
+                <button class="integrations-button integrations-button-subtle" type="button" data-integrations-fixture
+                        data-i18n="integrations-fixture-load">Load sample data</button>
             </div>
         </header>
 
         <p class="integrations-oauth-notice" data-oauth-notice hidden role="status" aria-live="polite"></p>
+        <p class="integrations-result-status" data-integrations-fixture-status hidden role="status" aria-live="polite"></p>
 
         <nav class="integrations-navigation" data-tour="integrations.tabs" aria-label="Integration views" data-i18n-aria-label="integrations-integration-views-aria-label">
             <div class="integrations-tabs" role="tablist" aria-label="Integration views" data-i18n-aria-label="integrations-integration-views-aria-label">
@@ -58,6 +62,12 @@
                 <button class="integrations-tab" type="button" role="tab" data-tab="jobs"
                     id="integrations-tab-jobs" aria-controls="integrations-panel-jobs"
                     aria-selected="false" tabindex="-1" data-i18n="integrations-jobs-tab">Jobs</button>
+                <button class="integrations-tab" type="button" role="tab" data-tab="access"
+                    id="integrations-tab-access" aria-controls="integrations-panel-access"
+                    aria-selected="false" tabindex="-1" data-i18n="integrations-access-tab">API keys &amp; webhooks</button>
+                <button class="integrations-tab" type="button" role="tab" data-tab="etl"
+                    id="integrations-tab-etl" aria-controls="integrations-panel-etl"
+                    aria-selected="false" tabindex="-1" data-i18n="integrations-etl-tab">ETL &amp; connectors</button>
                 <button class="integrations-tab" type="button" role="tab" data-tab="sources"
                     id="integrations-tab-sources" aria-controls="integrations-panel-sources"
                     aria-selected="false" tabindex="-1" data-i18n="dashboards-data-sources">Data Sources</button>
@@ -419,6 +429,167 @@
                 </form>
             </section>
 
+            <section class="integrations-panel" role="tabpanel" data-panel="access" hidden
+                id="integrations-panel-access" aria-labelledby="integrations-tab-access" tabindex="0">
+                <div class="integrations-section-heading">
+                    <div>
+                        <p class="integrations-eyebrow" data-i18n="integrations-access-eyebrow">Developer access</p>
+                        <h2 data-i18n="integrations-access-title">API keys and webhooks</h2>
+                        <p data-i18n="integrations-access-desc">Create personal API keys, register webhook endpoints signed with Vault secrets, send test deliveries and inspect the delivery log.</p>
+                    </div>
+                </div>
+                <div class="integrations-access-grid">
+                    <section class="integrations-access-block" aria-labelledby="integrations-apikeys-title">
+                        <div class="integrations-detail-section-head">
+                            <h3 id="integrations-apikeys-title" data-i18n="integrations-apikeys-title">API keys</h3>
+                            <button class="integrations-button integrations-button-subtle" type="button"
+                                data-action="access-apikeys-refresh" data-i18n="integrations-apikeys-refresh">Refresh API keys</button>
+                        </div>
+                        <p class="integrations-readonly-note" data-i18n="integrations-apikeys-desc">Personal access tokens are hashed at rest and shown only once at creation.</p>
+                        <form class="integrations-connect-form" data-apikey-form novalidate>
+                            <label class="integrations-field"><span class="integrations-field-label"><span data-i18n="integrations-apikeys-name">Key name</span></span>
+                                <input type="text" name="name" required maxlength="120" autocomplete="off"
+                                    placeholder="e.g. CI deployment" data-i18n-placeholder="integrations-apikeys-name-placeholder"
+                                    aria-label="Key name" data-i18n-aria-label="integrations-apikeys-name"></label>
+                            <label class="integrations-field"><span class="integrations-field-label"><span data-i18n="integrations-apikeys-scopes">Scopes</span></span>
+                                <select name="scopes" data-apikey-scopes>
+                                    <option value="user" data-i18n="integrations-apikeys-scope-user">User (self-service)</option>
+                                </select></label>
+                            <label class="integrations-field"><span class="integrations-field-label"><span data-i18n="integrations-apikeys-expiry">Expires in days (optional)</span></span>
+                                <input type="number" name="expires_in_days" min="1" max="3650" autocomplete="off"
+                                    aria-label="Expires in days" data-i18n-aria-label="integrations-apikeys-expiry"></label>
+                            <p class="integrations-inline-error" data-apikey-error hidden role="alert"></p>
+                            <div class="integrations-connect-actions">
+                                <button class="integrations-button" type="submit" data-i18n="integrations-apikeys-create">Create API key</button>
+                            </div>
+                        </form>
+                        <div class="integrations-connect-success" data-apikey-secret hidden role="status" aria-live="polite"></div>
+                        <p class="integrations-result-status" data-apikey-status role="status" aria-live="polite"
+                            data-i18n="integrations-apikeys-loading">Loading API keys…</p>
+                        <div class="integrations-access-list" data-apikey-list aria-busy="true"></div>
+                    </section>
+                    <section class="integrations-access-block" aria-labelledby="integrations-webhooks-title">
+                        <div class="integrations-detail-section-head">
+                            <h3 id="integrations-webhooks-title" data-i18n="integrations-webhooks-title">Webhooks</h3>
+                            <button class="integrations-button integrations-button-subtle" type="button"
+                                data-action="access-webhooks-refresh" data-i18n="integrations-webhooks-refresh">Refresh webhooks</button>
+                        </div>
+                        <p class="integrations-readonly-note" data-i18n="integrations-webhooks-desc">Endpoints receive signed events. The signing secret is stored in Vault and shown once.</p>
+                        <form class="integrations-connect-form" data-webhook-form novalidate>
+                            <label class="integrations-field"><span class="integrations-field-label"><span data-i18n="integrations-webhooks-url">Endpoint URL</span></span>
+                                <input type="url" name="url" required maxlength="500" autocomplete="off"
+                                    placeholder="https://example.com/webhook" data-i18n-placeholder="integrations-webhooks-url-placeholder"
+                                    aria-label="Endpoint URL" data-i18n-aria-label="integrations-webhooks-url"></label>
+                            <label class="integrations-field"><span class="integrations-field-label"><span data-i18n="integrations-webhooks-events">Events (comma-separated, blank for all)</span></span>
+                                <input type="text" name="events" maxlength="500" autocomplete="off"
+                                    placeholder="test, action.invoked, sync.completed" data-i18n-placeholder="integrations-webhooks-events-placeholder"
+                                    aria-label="Webhook events" data-i18n-aria-label="integrations-webhooks-events"></label>
+                            <p class="integrations-inline-error" data-webhook-error hidden role="alert"></p>
+                            <div class="integrations-connect-actions">
+                                <button class="integrations-button" type="submit" data-i18n="integrations-webhooks-create">Add webhook</button>
+                            </div>
+                        </form>
+                        <div class="integrations-connect-success" data-webhook-secret hidden role="status" aria-live="polite"></div>
+                        <p class="integrations-result-status" data-webhook-status role="status" aria-live="polite"
+                            data-i18n="integrations-webhooks-loading">Loading webhooks…</p>
+                        <div class="integrations-access-list" data-webhook-list aria-busy="true"></div>
+                        <div class="integrations-webhook-deliveries">
+                            <h4 data-i18n="integrations-webhooks-deliveries-title">Webhook deliveries</h4>
+                            <p class="integrations-readonly-note" data-i18n="integrations-webhooks-deliveries-desc">Choose a webhook to inspect its recent deliveries.</p>
+                            <p class="integrations-result-status" data-deliveries-status role="status" aria-live="polite"></p>
+                            <div class="integrations-webhook-deliveries-view" data-deliveries-view></div>
+                        </div>
+                    </section>
+                </div>
+            </section>
+
+            <section class="integrations-panel" role="tabpanel" data-panel="etl" hidden
+                id="integrations-panel-etl" aria-labelledby="integrations-tab-etl" tabindex="0">
+                <div class="integrations-section-heading">
+                    <div>
+                        <p class="integrations-eyebrow" data-i18n="integrations-etl-eyebrow">Data movement</p>
+                        <h2 data-i18n="integrations-etl-tab">ETL &amp; connectors</h2>
+                        <p data-i18n="integrations-etl-desc">Create ETL connectors, test and sync them, and inspect ETL jobs and their last delivery outcome.</p>
+                    </div>
+                </div>
+                <div class="integrations-access-grid">
+                    <section class="integrations-access-block" aria-labelledby="integrations-connectors-title">
+                        <div class="integrations-detail-section-head">
+                            <h3 id="integrations-connectors-title" data-i18n="integrations-connectors-title">Connectors</h3>
+                            <button class="integrations-button integrations-button-subtle" type="button"
+                                data-action="etl-connectors-refresh" data-i18n="integrations-connectors-refresh">Refresh connectors</button>
+                        </div>
+                        <p class="integrations-readonly-note" data-i18n="integrations-connectors-desc">Source and destination connectors belong to this bot and branch.</p>
+                        <form class="integrations-connect-form" data-connector-form novalidate>
+                            <label class="integrations-field"><span class="integrations-field-label"><span data-i18n="integrations-connectors-name">Connector name</span></span>
+                                <input type="text" name="name" required maxlength="255" autocomplete="off"
+                                    placeholder="e.g. Orders REST source" data-i18n-placeholder="integrations-connectors-name-placeholder"
+                                    aria-label="Connector name" data-i18n-aria-label="integrations-connectors-name"></label>
+                            <label class="integrations-field"><span class="integrations-field-label"><span data-i18n="integrations-connectors-type">Connector type</span></span>
+                                <select name="connector_type" data-connector-type>
+                                    <option value="rest_api" data-i18n="integrations-connector-type-rest-api">REST API</option>
+                                    <option value="csv" data-i18n="integrations-connector-type-csv">CSV</option>
+                                    <option value="postgres" data-i18n="integrations-connector-type-postgres">PostgreSQL</option>
+                                    <option value="graphql" data-i18n="integrations-connector-type-graphql">GraphQL</option>
+                                    <option value="shopify" data-i18n="integrations-connector-type-shopify">Shopify</option>
+                                    <option value="woocommerce" data-i18n="integrations-connector-type-woocommerce">WooCommerce</option>
+                                    <option value="google_sheets" data-i18n="integrations-connector-type-google-sheets">Google Sheets</option>
+                                    <option value="sharepoint" data-i18n="integrations-connector-type-sharepoint">SharePoint</option>
+                                    <option value="salesforce" data-i18n="integrations-connector-type-salesforce">Salesforce</option>
+                                </select></label>
+                            <label class="integrations-field"><span class="integrations-field-label"><span data-i18n="integrations-connectors-description">Description</span></span>
+                                <input type="text" name="description" maxlength="1000" autocomplete="off"
+                                    placeholder="What this connector reads or writes" data-i18n-placeholder="integrations-connectors-description-placeholder"
+                                    aria-label="Connector description" data-i18n-aria-label="integrations-connectors-description"></label>
+                            <label class="integrations-field"><span class="integrations-field-label"><span data-i18n="integrations-connectors-schedule">Schedule</span></span>
+                                <input type="text" name="schedule" maxlength="100" autocomplete="off"
+                                    placeholder="manual or @hourly" data-i18n-placeholder="integrations-connectors-schedule-placeholder"
+                                    aria-label="Connector schedule" data-i18n-aria-label="integrations-connectors-schedule"></label>
+                            <p class="integrations-inline-error" data-connector-error hidden role="alert"></p>
+                            <div class="integrations-connect-actions">
+                                <button class="integrations-button" type="submit" data-i18n="integrations-connectors-create">Create connector</button>
+                            </div>
+                        </form>
+                        <p class="integrations-result-status" data-connector-status role="status" aria-live="polite"
+                            data-i18n="integrations-connectors-loading">Loading connectors…</p>
+                        <div class="integrations-access-list" data-connector-list aria-busy="true"></div>
+                    </section>
+                    <section class="integrations-access-block" aria-labelledby="integrations-etl-jobs-title">
+                        <div class="integrations-detail-section-head">
+                            <h3 id="integrations-etl-jobs-title" data-i18n="integrations-etl-jobs-title">ETL jobs</h3>
+                            <button class="integrations-button integrations-button-subtle" type="button"
+                                data-action="etl-jobs-refresh" data-i18n="integrations-etl-jobs-refresh">Refresh ETL jobs</button>
+                        </div>
+                        <p class="integrations-readonly-note" data-i18n="integrations-etl-jobs-desc">Each job moves data from a source connector to a destination connector.</p>
+                        <form class="integrations-connect-form" data-etl-form novalidate>
+                            <label class="integrations-field"><span class="integrations-field-label"><span data-i18n="integrations-etl-jobs-name">Job name</span></span>
+                                <input type="text" name="name" required maxlength="255" autocomplete="off"
+                                    placeholder="e.g. Orders to CSV" data-i18n-placeholder="integrations-etl-jobs-name-placeholder"
+                                    aria-label="ETL job name" data-i18n-aria-label="integrations-etl-jobs-name"></label>
+                            <label class="integrations-field"><span class="integrations-field-label"><span data-i18n="integrations-etl-jobs-source">Source connector</span></span>
+                                <select name="source" data-etl-source required></select></label>
+                            <label class="integrations-field"><span class="integrations-field-label"><span data-i18n="integrations-etl-jobs-destination">Destination connector</span></span>
+                                <select name="destination" data-etl-destination required></select></label>
+                            <label class="integrations-field"><span class="integrations-field-label"><span data-i18n="integrations-etl-jobs-schedule">Schedule</span></span>
+                                <input type="text" name="schedule" maxlength="50" autocomplete="off"
+                                    placeholder="manual, cron: 0 6 * * 1-5" data-i18n-placeholder="integrations-etl-jobs-schedule-placeholder"
+                                    aria-label="ETL schedule" data-i18n-aria-label="integrations-etl-jobs-schedule"></label>
+                            <label class="integrations-field"><span class="integrations-field-label"><span data-i18n="integrations-etl-jobs-transform">Transform (JSON object, optional)</span></span>
+                                <textarea name="transform" rows="3" placeholder='{ "mapping": [] }'
+                                    data-i18n-placeholder="integrations-etl-jobs-transform-placeholder"
+                                    aria-label="Transform JSON" data-i18n-aria-label="integrations-etl-jobs-transform"></textarea></label>
+                            <p class="integrations-inline-error" data-etl-error hidden role="alert"></p>
+                            <div class="integrations-connect-actions">
+                                <button class="integrations-button" type="submit" data-i18n="integrations-etl-jobs-create">Create ETL job</button>
+                            </div>
+                        </form>
+                        <p class="integrations-result-status" data-etl-status role="status" aria-live="polite"
+                            data-i18n="integrations-etl-jobs-loading">Loading ETL jobs…</p>
+                        <div class="integrations-access-list" data-etl-list aria-busy="true"></div>
+                    </section>
+                </div>
+            </section>
+
             <section class="integrations-panel" role="tabpanel" data-panel="sources" hidden
                 id="integrations-panel-sources" aria-labelledby="integrations-tab-sources" tabindex="0">
                 <div class="integrations-section-heading">
@@ -475,16 +646,14 @@
     <div class="integrations-visually-hidden" data-global-live aria-live="polite" aria-atomic="true"></div>
 </div>
 
-<div class="gb-state gb-state-loading"><span class="gb-state-msg" data-i18n="xrm-loading">Loading…</span></div>
-<div class="gb-state gb-state-error"><span class="gb-state-msg" data-i18n="app-service-unavailable">Service unavailable</span></div>
 <div id="integrations-chat-host" class="integrations-chat-host" aria-live="polite"></div>
 <script src="/suite/js/entity-chat.js"></script>
 <script src="/suite/integrations/modules/02_source_kind.js?v=1"></script>
-<script src="/suite/integrations/modules/01_state.js?v=4"></script>
+<script src="/suite/integrations/modules/01_state.js?v=5"></script>
 <script src="/suite/integrations/modules/01b_clipboard.js"></script>
 <script src="/suite/integrations/modules/02_render.js?v=5"></script>
-<script src="/suite/integrations/modules/02_render_connected.js?v=1"></script>
-<script src="/suite/integrations/modules/02a_render_test_cell.js?v=1"></script>
+<script src="/suite/integrations/modules/02_render_connected.js?v=2"></script>
+<script src="/suite/integrations/modules/02a_render_test_cell.js?v=2"></script>
 <script src="/suite/integrations/modules/03_details_fields.js?v=5"></script>
 <script src="/suite/integrations/modules/03b_connect_form.js?v=2"></script>
 <script src="/suite/integrations/modules/03c_setup_guide.js?v=2"></script>
@@ -496,8 +665,8 @@
 <script src="/suite/integrations/modules/03d_banking_pluggy_actions.js?v=1"></script>
 <script src="/suite/integrations/modules/03g_banking_plaid.js?v=1"></script>
 <script src="/suite/integrations/modules/03_details_panel.js?v=5"></script>
-<script src="/suite/integrations/modules/04_events_a.js?v=12"></script>
-<script src="/suite/integrations/modules/04_events_b.js?v=10"></script>
+<script src="/suite/integrations/modules/04_events_a.js?v=13"></script>
+<script src="/suite/integrations/modules/04_events_b.js?v=11"></script>
 <script src="/suite/integrations/modules/05_runner.js?v=2"></script>
 <script src="/suite/integrations/modules/05b_runner_execute.js?v=2"></script>
 <script src="/suite/integrations/modules/06_automations.js?v=2"></script>
@@ -535,5 +704,9 @@
 <script src="/suite/integrations/modules/11i_jobs_reconcile_view.js?v=1"></script>
 <script src="/suite/integrations/modules/12_publishing.js?v=2"></script>
 <script src="/suite/integrations/modules/12b_discord.js?v=1"></script>
+<script src="/suite/integrations/modules/12c_telegram.js?v=1"></script>
+<script src="/suite/integrations/modules/13_access.js?v=1"></script>
+<script src="/suite/integrations/modules/14_etl.js?v=1"></script>
+<script src="/suite/integrations/modules/15_fixture.js?v=1"></script>
 <script src="/suite/integrations/modules/99_init.js?v=3"></script>
 <script src="/suite/integrations/tour.js?v=1"></script>

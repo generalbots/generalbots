@@ -31,14 +31,20 @@ async function joinAsAttendant() {
     setJoinState(at("attendant-joining", "Joining…"));
     try {
         const stored = attendantStoredAgent();
-        const agent = await attendantApi("/api/attendance/join", {
+        const joinOptions = {
             method: "POST",
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify({
                 agent_id: attendantIdentity.userId,
                 name: stored ? stored.name : null,
             }),
-        });
+        };
+        const agent = await attendantApiFallback(
+            "/api/attendant/join",
+            joinOptions,
+            "/api/attendance/join",
+            joinOptions,
+        );
         if (!agent || !agent.agent_id) throw new Error(at("attendant-join-failed", "Could not join as an attendant."));
         attendantJoined = true;
         currentAttendantId = agent.agent_id;
@@ -48,6 +54,7 @@ async function joinAsAttendant() {
         renderJoinPanel();
         updateAttendantHeader();
         showToast(at("attendant-toast-joined", "You are online as an attendant."), "success");
+        if (typeof loadReferenceData === "function") await loadReferenceData();
         await loadAgents();
         await loadQueue();
         connectWebSocket();
@@ -61,8 +68,15 @@ async function joinAsAttendant() {
 
 async function loadAgents() {
     try {
-        const rows = await attendantApi("/api/attendance/agents");
-        attendants = Array.isArray(rows) ? rows : [];
+        const rows = await attendantApiFallback(
+            "/api/attendant/agents",
+            {},
+            "/api/attendance/agents",
+            {},
+        );
+        attendants = (Array.isArray(rows) ? rows : [])
+            .map(attendantNormalizeAgent)
+            .filter((agent) => !!agent.agent_id);
     } catch (error) {
         // #3427 — a failed roster fetch used to be swallowed, so a 401/403 or
         // an unavailable service looked like a workspace with no attendants.

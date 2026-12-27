@@ -759,3 +759,6 @@ mail-followup-prefill-task = Titre et échéance (si fournis) avec la référenc
 mail-followup-prefill-calendar = Titre et heure de début/fin avec la référence de la conversation ; rien n’est enregistré avant Enregistrer.
 mail-followup-prefill-meet = Titre et description avec la référence de la conversation ; rien n’est créé avant Créer et rejoindre.
 mail-followup-prefill-drive = Copie Drive avec la référence de la conversation et les pièces jointes ; rien n’est enregistré avant Confirmer la copie.
+mail-download-attachment = Télécharger la pièce jointe
+mail-sent-success = E-mail envoyé
+mail-sent-local-demo = Enregistré dans Envoyés du compte de démonstration local. Aucun message externe n’a été envoyé.

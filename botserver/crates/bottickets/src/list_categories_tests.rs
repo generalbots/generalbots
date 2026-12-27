@@ -69,3 +69,29 @@ fn sla_policy_select_binds_the_caller_branch() {
     assert!(foreign_sql.contains(&foreign.to_string()));
     assert!(!foreign_sql.contains(&own.to_string()));
 }
+
+#[test]
+fn categories_tags_and_canned_responses_bind_the_caller_branch() {
+    use crate::change_status::scoped_canned_responses;
+
+    let own = Uuid::new_v4();
+    let queries = [
+        diesel::debug_query::<diesel::pg::Pg, _>(
+            &scoped_categories(own).select(ticket_categories::all_columns),
+        )
+        .to_string(),
+        diesel::debug_query::<diesel::pg::Pg, _>(
+            &scoped_tags(own).select(ticket_tags::all_columns),
+        )
+        .to_string(),
+        diesel::debug_query::<diesel::pg::Pg, _>(
+            &scoped_canned_responses(own).select(ticket_canned_responses::all_columns),
+        )
+        .to_string(),
+    ];
+    for sql in queries {
+        let where_sql = where_clause(&sql);
+        assert!(where_sql.contains("branch_id"), "missing branch scope: {sql}");
+        assert!(sql.contains(&own.to_string()), "branch must be a bind: {sql}");
+    }
+}

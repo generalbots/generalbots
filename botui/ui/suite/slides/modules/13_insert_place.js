@@ -163,6 +163,7 @@ SlidesInsertPlace.payload = function (item, options, at, overrides) {
   if (item.kind === "chart") {
     payload.chart_type = item.chartType || "bar";
     payload.data = JSON.stringify({
+      labels: ["A", "B", "C"],
       datasets: [{ label: "", data: [1, 2, 3], color: theme.primary }],
     });
   }

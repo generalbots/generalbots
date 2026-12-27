@@ -1,0 +1,33 @@
+# Paper MVP — documents, version history and AI panel strings.
+
+paper-load-failed = Dokumente konnten nicht geladen werden.
+paper-document-not-found = Dokument nicht gefunden
+paper-empty-title = Noch keine Dokumente
+paper-empty-cta = Erstes Dokument erstellen
+paper-search-empty = Keine Dokumente gefunden
+paper-history = Versionsverlauf
+paper-history-title = Versionsverlauf
+paper-history-empty = Noch keine gespeicherten Versionen. Speichere das Dokument, um eine zu erstellen.
+paper-history-save-first = Speichere das Dokument, bevor du den Verlauf öffnest.
+paper-history-load-failed = Versionsverlauf konnte nicht geladen werden.
+paper-history-preview = Vorschau
+paper-history-preview-empty = Wähle eine Version für die Vorschau.
+paper-history-restore = Diese Version wiederherstellen
+paper-history-restoring = Wird wiederhergestellt…
+paper-history-restored = Version wiederhergestellt.
+paper-history-restore-failed = Diese Version konnte nicht wiederhergestellt werden.
+paper-history-words = { $count } Wörter
+paper-save-copy = Kopie speichern
+paper-save-copy-title = Kopie speichern als
+paper-save-copy-confirm = Kopie speichern
+paper-save-copy-default = { $title } Kopie
+paper-save-copy-done = Kopie gespeichert.
+paper-save-copy-failed = Die Kopie konnte nicht gespeichert werden.
+paper-ai-thinking = Denkt nach…
+paper-ai-empty-selection = Wähle zuerst einen Text aus.
+paper-ai-custom-required = Gib einen benutzerdefinierten KI-Befehl ein.
+paper-ai-unavailable = KI ist gerade nicht verfügbar. Prüfe die Modellkonfiguration und versuche es erneut.
+paper-ai-error = Der KI-Befehl konnte nicht ausgeführt werden.
+paper-export-not-found = Das Dokument wurde nicht gefunden.
+paper-history-loading = Version wird geladen…
+paper-auth-required = Anmeldung erforderlich

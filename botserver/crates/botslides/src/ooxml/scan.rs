@@ -21,6 +21,18 @@ pub use super::shape_identity::{
     duplicate_shape_id, shape_identity_issue, ShapeIdentityIssue,
 };
 
+#[derive(Debug, Clone, PartialEq, Eq, Default)]
+pub struct ParagraphRunMeta {
+    /// Exact `<a:rPr …>` element of the run, or empty when absent.
+    pub style: String,
+    /// True when the run is an `a:fld` field (cached text is protected).
+    pub field: bool,
+    /// True when the run carries an `a:hlinkClick` hyperlink.
+    pub link: bool,
+    /// True when an `a:br` precedes this run inside the paragraph.
+    pub line_break_before: bool,
+}
+
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Paragraph {
     /// Unescaped concatenation of every `<a:t>` run in the paragraph.
@@ -33,6 +45,8 @@ pub struct Paragraph {
     /// Byte lengths of each run's unescaped text, in `runs` order. Their sum
     /// is `text.len()`; used to map a minimal edit onto one run.
     pub run_lengths: Vec<usize>,
+    /// Per-run style/protection metadata, parallel to `runs` (#4845).
+    pub run_meta: Vec<ParagraphRunMeta>,
     /// Byte range of the whole `<a:p …>…</a:p>` element.
     pub start: usize,
     pub end: usize,
@@ -286,8 +300,10 @@ fn scan_paragraph(xml: &str, start: usize, end: usize) -> Paragraph {
     let body = &xml[start..end];
     let mut runs = Vec::new();
     let mut run_lengths = Vec::new();
+    let mut run_meta = Vec::new();
     let mut text = String::new();
     let mut cursor = 0;
+    let mut previous_end = 0usize;
 
     while let Some(run) = find_open(body, cursor, "<a:t") {
         let Some(open_end) = body[run..].find('>') else {
@@ -303,7 +319,27 @@ fn scan_paragraph(xml: &str, start: usize, end: usize) -> Paragraph {
         let unescaped = unescape_xml(&body[content_start..content_end]);
         run_lengths.push(unescaped.len());
         text.push_str(&unescaped);
+        let run_open = last_open_before(body, run, "<a:r");
+        let field_open = last_open_before(body, run, "<a:fld");
+        let (field, open) = match (run_open, field_open) {
+            (Some(text_open), Some(field_pos)) if field_pos > text_open => (true, field_pos),
+            (Some(text_open), _) => (false, text_open),
+            (None, Some(field_pos)) => (true, field_pos),
+            (None, None) => (false, run),
+        };
+        let segment = body.get(open..run).unwrap_or("");
+        let run_segment = body.get(open..content_end).unwrap_or("");
+        run_meta.push(ParagraphRunMeta {
+            style: leading_run_style(segment),
+            field,
+            link: run_segment.contains("<a:hlinkClick"),
+            line_break_before: body
+                .get(previous_end..open)
+                .map(|slice| slice.contains("<a:br"))
+                .unwrap_or(false),
+        });
         cursor = content_end + "</a:t>".len();
+        previous_end = cursor;
     }
 
     Paragraph {
@@ -311,8 +347,45 @@ fn scan_paragraph(xml: &str, start: usize, end: usize) -> Paragraph {
         runs,
         field: find_open(body, 0, "<a:fld").is_some(),
         run_lengths,
+        run_meta,
         start,
         end,
+    }
+}
+
+fn last_open_before(body: &str, limit: usize, tag: &str) -> Option<usize> {
+    let mut found = None;
+    let mut cursor = 0usize;
+    while let Some(open) = find_open(body, cursor, tag) {
+        if open >= limit {
+            break;
+        }
+        found = Some(open);
+        cursor = open + tag.len();
+    }
+    found
+}
+
+fn leading_run_style(segment: &str) -> String {
+    let Some(start) = find_open_tag(segment, 0, "<a:rPr") else {
+        return String::new();
+    };
+    let Some(rest) = segment.get(start..) else {
+        return String::new();
+    };
+    let Some(tag_end) = rest.find('>') else {
+        return String::new();
+    };
+    let open = rest.get(..=tag_end).unwrap_or("");
+    if open.ends_with('/') {
+        return open.to_string();
+    }
+    match rest.find("</a:rPr>") {
+        Some(close) => rest
+            .get(..close + "</a:rPr>".len())
+            .unwrap_or("")
+            .to_string(),
+        None => String::new(),
     }
 }
 

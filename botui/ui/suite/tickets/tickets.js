@@ -1,5 +1,13 @@
 if (window.GBAppLifecycle) GBAppLifecycle.begin("tickets");
 (function () {
+    function t(key, fallback, params) {
+        return window.gbT ? window.gbT(key, fallback, params) : fallback;
+    }
+    function esc(value) {
+        return String(value == null ? "" : value)
+            .replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;")
+            .replace(/"/g, "&quot;").replace(/'/g, "&#39;");
+    }
     const tabs = document.querySelectorAll(".tickets-header .tickets-tab");
     const filters = document.querySelectorAll(".tickets-list-header .list-filters select");
     function loadFilteredTickets() {
@@ -190,14 +198,15 @@ if (window.GBAppLifecycle) GBAppLifecycle.begin("tickets");
     };
 
     window.assignTicket = function (ticketId) {
-        GBModal.prompt("Assign to (email or name):", function (assignee) {
+        GBModal.prompt(t("tickets-assign-prompt", "Assign to (email or name):"), function (assignee) {
             if (!assignee) return;
             fetch("/api/tickets/" + ticketId + "/assign", {
                 method: "PUT",
+                credentials: "same-origin",
                 headers: { "Content-Type": "application/json" },
                 body: JSON.stringify({ assignee: assignee })
             }).then(function(r) {
-                if (!r.ok) GBModal.alert("Could not assign ticket. Use an existing user email.");
+                if (!r.ok) GBModal.alert(t("tickets-assign-failed", "Could not assign ticket. Use an existing user email."));
                 htmx.ajax("GET", "/api/ui/tickets/" + ticketId, "#ticket-detail");
                 refreshTicketsList();
             })
@@ -240,10 +249,11 @@ if (window.GBAppLifecycle) GBAppLifecycle.begin("tickets");
     };
 
     window.deleteTicket = function (ticketId) {
-        GBModal.confirm("Are you sure you want to delete this ticket?", function () {
-            fetch("/api/tickets/" + ticketId, { method: "DELETE" }).then(function() {
+        GBModal.confirm(t("tickets-delete-confirm", "Are you sure you want to delete this ticket?"), function () {
+            fetch("/api/tickets/" + ticketId, { method: "DELETE", credentials: "same-origin" }).then(function() {
                 document.getElementById("ticket-detail").innerHTML =
-                    '<div class="ticket-detail-empty"><p>Select a case to view details</p></div>';
+                    '<div class="ticket-detail-empty"><p>' +
+                    t("tickets-select-case", "Select a case to view details") + '</p></div>';
                 refreshTicketsList();
             })
               .catch(function (fetchError) {
@@ -321,15 +331,16 @@ if (window.GBAppLifecycle) GBAppLifecycle.begin("tickets");
 
     window.requestAiSuggestion = function (ticketId) {
         var el = document.getElementById("ai-suggestions");
-        if (el) el.innerHTML = '<div style="padding:12px;color:var(--id-gray-400)">Analyzing...</div>';
-        fetch("/api/tickets/" + ticketId + "/ai-suggest").then(function(r) { return r.json(); }).then(function(data) {
+        if (el) el.textContent = t("tickets-ai-analyzing", "Analyzing...");
+        fetch("/api/tickets/" + ticketId + "/ai-suggest", { credentials: "same-origin" }).then(function(r) { return r.json(); }).then(function(data) {
             if (el) {
                 var suggestion = data.reasoning
-                    || "Category: " + (data.suggested_category || "-")
-                    + ", Priority: " + (data.suggested_priority || "-")
-                    + " — No suggestion available.";
-                el.innerHTML = '<div style="padding:12px;background:color-mix(in srgb, var(--id-accent) 10%, transparent);border-radius: var(--id-radius-sm);border:1px solid color-mix(in srgb, var(--id-accent) 20%, transparent)">'
-                    + '<strong>AI Suggestion:</strong><br>' + suggestion
+                    || t("tickets-ai-category-priority", "Category: {category}, Priority: {priority}", {
+                        category: data.suggested_category || "-",
+                        priority: data.suggested_priority || "-"
+                    }) + " — " + t("tickets-ai-unavailable", "No suggestion available.");
+                el.innerHTML = '<div class="ai-suggestion-result">'
+                    + '<strong>' + esc(t("tickets-ai-suggestion", "AI Suggestion")) + ':</strong><br>' + esc(suggestion)
                     + '</div>';
             }
         })

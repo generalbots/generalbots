@@ -1,8 +1,6 @@
 use axum::{
-    body::Body,
     extract::{Path, State},
-    http::{header, HeaderMap, HeaderValue, StatusCode},
-    response::Response,
+    http::{HeaderMap, StatusCode},
     Json,
 };
 use chrono::{DateTime, Utc};
@@ -120,6 +118,9 @@ pub async fn list_campaigns(
     let (_, default_branch_id, _) = state.get_scope();
     let resolved = crate::scope::branch_from_jwt(&headers, &mut conn);
     let branch_id = resolved.unwrap_or(default_branch_id);
+    if let Err(error) = crate::campaign::fixture::ensure_sample_fixture_for_branch(&mut conn, branch_id) {
+        log::warn!("Campaign sample fixture was not seeded: {error}");
+    }
 
     let mut campaigns: Vec<XrmCampaign> = marketing_campaigns::table
         .filter(marketing_campaigns::branch_id.eq(branch_id))
@@ -136,12 +137,20 @@ pub async fn list_campaigns(
     let campaign_ids: Vec<Uuid> = campaigns.iter().map(|campaign| campaign.id).collect();
     let summaries = crate::campaign_recipients::campaign_recipient_summaries(&mut conn, &campaign_ids)
         .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, format!("Recipient summary error: {e}")))?;
+    let engagement = crate::campaign_activity::engagement_by_campaign(&mut conn, &campaign_ids)
+        .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, format!("Engagement query error: {e}")))?;
     for campaign in &mut campaigns {
         let summary = summaries.get(&campaign.id).cloned().unwrap_or_default();
-        let merged = crate::campaign_recipients::metrics_with_summary(
+        let mut merged = crate::campaign_recipients::metrics_with_summary(
             campaign.metrics.as_ref(),
             &summary,
         );
+        if let (Some((opened, clicked)), Some(map)) =
+            (engagement.get(&campaign.id), merged.as_object_mut())
+        {
+            map.insert("opened".to_string(), serde_json::json!(*opened));
+            map.insert("clicked".to_string(), serde_json::json!(*clicked));
+        }
         campaign.metrics = Some(merged);
     }
     Ok(Json(campaigns))
@@ -161,52 +170,22 @@ pub async fn get_campaign(
         .first(&mut conn)
         .map_err(|_| (StatusCode::NOT_FOUND, "Campaign not found".to_string()))?;
     authorize_campaign(&campaign, &mut conn, &headers)?;
+    let mut campaign = campaign;
+    let engagement = crate::campaign_activity::engagement_by_campaign(&mut conn, &[campaign.id])
+        .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, format!("Engagement query error: {e}")))?;
+    if let Some((opened, clicked)) = engagement.get(&campaign.id) {
+        if let Some(map) = campaign.metrics.as_mut().and_then(|value| value.as_object_mut()) {
+            map.insert("opened".to_string(), serde_json::json!(*opened));
+            map.insert("clicked".to_string(), serde_json::json!(*clicked));
+        }
+    }
 
     Ok(Json(campaign))
 }
 
-/// `GET /api/xrm/campaigns/:id/eml` — download the archived EML snapshot.
-///
-/// The campaign JSON responses omit `email_eml` to keep lists small, so this
-/// endpoint is the single read path for the crystallized RFC 5322/MIME message.
-pub async fn get_campaign_eml(
-    State(state): State<Arc<AppState>>,
-    headers: HeaderMap,
-    Path(id): Path<Uuid>,
-) -> Result<Response, (StatusCode, String)> {
-    let mut conn = state.conn.get().map_err(|e| {
-        (StatusCode::INTERNAL_SERVER_ERROR, format!("DB error: {e}"))
-    })?;
-
-    let campaign: XrmCampaign = marketing_campaigns::table
-        .filter(marketing_campaigns::id.eq(id))
-        .first(&mut conn)
-        .map_err(|_| (StatusCode::NOT_FOUND, "Campaign not found".to_string()))?;
-    authorize_campaign(&campaign, &mut conn, &headers)?;
-
-    let Some(eml) = campaign.email_eml.filter(|value| !value.is_empty()) else {
-        return Err((
-            StatusCode::NOT_FOUND,
-            "No EML snapshot is stored for this campaign".to_string(),
-        ));
-    };
-
-    let disposition = format!("attachment; filename=\"campaign-{id}.eml\"");
-    let disposition = HeaderValue::from_str(&disposition)
-        .map_err(|_| (StatusCode::INTERNAL_SERVER_ERROR, "Invalid filename".to_string()))?;
-
-    let mut response = Response::new(Body::from(eml));
-    response.headers_mut().insert(
-        header::CONTENT_TYPE,
-        HeaderValue::from_static("message/rfc822; charset=utf-8"),
-    );
-    response.headers_mut().insert(header::CONTENT_DISPOSITION, disposition);
-    response.headers_mut().insert(
-        header::CACHE_CONTROL,
-        HeaderValue::from_static("no-store"),
-    );
-    Ok(response)
-}
+/// `GET /api/xrm/campaigns/:id/eml` — compatibility re-export; the handler lives
+/// in the snapshot-specific `campaign_eml::api` module (#4659).
+pub use crate::campaign_eml::api::get_campaign_eml;
 
 /// Refuses a campaign that belongs to another tenant.
 ///
@@ -445,6 +424,15 @@ pub async fn delete_campaign(
     authorize_campaign(&existing, &mut conn, &headers)?;
 
     if targeted(&existing) && existing.status.as_deref() != Some("draft") { return Err(conflict()); }
+    // #4659 — archived emails follow legal hold and retention rules: a legal
+    // hold blocks campaign deletion; otherwise deleting the campaign purges its
+    // `.eml` snapshots and asset manifests (recipients cascade as well).
+    if crate::campaign_eml::archive_blocks_deletion(existing.metrics.as_ref()) {
+        return Err((
+            StatusCode::CONFLICT,
+            "campaign is under legal hold; archived emails cannot be deleted".to_string(),
+        ));
+    }
     let removed = diesel::delete(marketing_campaigns::table.filter(marketing_campaigns::id.eq(id))
         .filter(marketing_campaigns::updated_at.is_not_distinct_from(existing.updated_at)))
         .execute(&mut conn)
@@ -452,6 +440,8 @@ pub async fn delete_campaign(
     if removed == 0 {
         return Err((StatusCode::NOT_FOUND, "Campaign not found".to_string()));
     }
+    crate::campaign_eml::store::purge_campaign_archive(&mut conn, id)
+        .map_err(|error| (StatusCode::INTERNAL_SERVER_ERROR, error))?;
 
     Ok(Json(serde_json::json!({ "status": "deleted" })))
 }

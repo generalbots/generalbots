@@ -1,0 +1,272 @@
+"use strict";
+
+/*
+ * #4638 — Settings → Security: generate a QR/device pairing code from an
+ * already signed-in General Bots page. The other device redeems it on the
+ * login page. Polling only watches the caller's own code; no token is written
+ * to JavaScript storage.
+ */
+(function () {
+  var POLL_MS = 3000;
+  var state = {
+    active: false,
+    expiresAt: 0,
+    pollTimer: null,
+    tickTimer: null,
+    busy: false,
+  };
+
+  function t(key, fallback, params) {
+    if (typeof window.gbT === "function") {
+      return window.gbT(key, fallback, params);
+    }
+    return String(fallback || "");
+  }
+
+  function fill(text, params) {
+    return String(text).replace(/\{\s*\$?([^{}]+?)\s*\}/g, function (match, name) {
+      return Object.prototype.hasOwnProperty.call(params, name) ? String(params[name]) : match;
+    });
+  }
+
+  function token() {
+    try {
+      if (window.GBSecurity && typeof window.GBSecurity.getToken === "function") {
+        return window.GBSecurity.getToken() || "";
+      }
+      if (window.GBSession && typeof window.GBSession.token === "function") {
+        return window.GBSession.token() || "";
+      }
+    } catch (e) {
+      /* shared session unavailable */
+    }
+    return "";
+  }
+
+  function csrfToken() {
+    try {
+      var match = String(document.cookie || "").match(/(?:^|;\s*)csrf_token=([^;]+)/);
+      return match ? decodeURIComponent(match[1]) : "";
+    } catch (e) {
+      return "";
+    }
+  }
+
+  function escapeHtml(value) {
+    return String(value == null ? "" : value)
+      .replace(/&/g, "&amp;")
+      .replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;")
+      .replace(/"/g, "&quot;");
+  }
+
+  function safeSvg(value) {
+    var text = String(value || "");
+    return text.indexOf("<svg") === 0 && text.indexOf("<script") === -1 ? text : "";
+  }
+
+  function api(path, options) {
+    var headers = { "Content-Type": "application/json" };
+    var bearer = token();
+    if (bearer) headers.Authorization = "Bearer " + bearer;
+    var csrf = csrfToken();
+    if (csrf) headers["X-CSRF-Token"] = csrf;
+    return fetch(path, Object.assign({
+      method: "GET",
+      credentials: "same-origin",
+      headers: headers,
+    }, options || {}));
+  }
+
+  function json(path, options) {
+    return api(path, options).then(function (response) {
+      return response.json().catch(function () {
+        return {};
+      }).then(function (body) {
+        if (!response.ok) {
+          var error = new Error(body.message || body.error || ("HTTP " + response.status));
+          error.code = body.error || "";
+          error.status = response.status;
+          throw error;
+        }
+        return body;
+      });
+    });
+  }
+
+  function byId(id) {
+    return document.getElementById(id);
+  }
+
+  function say(kind, text) {
+    var node = byId("settings-pair-device-status");
+    if (!node) return;
+    node.setAttribute("data-kind", kind || "info");
+    node.setAttribute("role", kind === "error" ? "alert" : "status");
+    node.setAttribute("aria-live", kind === "error" ? "assertive" : "polite");
+    node.setAttribute("aria-atomic", "true");
+    node.textContent = text || "";
+    node.style.color = kind === "error" ? "var(--id-danger-text)" : kind === "ok" ? "var(--id-success-text)" : "";
+  }
+
+  function minutesLeft(expiresAt) {
+    var remaining = Math.max(0, expiresAt - Date.now());
+    return Math.max(1, Math.ceil(remaining / 60000));
+  }
+
+  function expiresText(expiresAt) {
+    var params = { minutes: minutesLeft(expiresAt) };
+    return fill(t("settings-pair-device-expires", "Code expires in {minutes} minutes.", params), params);
+  }
+
+  function render(pairing) {
+    var result = byId("settings-pair-device-result");
+    if (!result) return;
+    var code = String(pairing.code || "");
+    if (!code) {
+      result.hidden = true;
+      result.innerHTML = "";
+      return;
+    }
+    var link = pairing.verification_uri_complete || pairing.verification_uri || "";
+    var qr = safeSvg(pairing.qr_svg);
+    result.hidden = false;
+    result.innerHTML =
+      (qr
+        ? '<div class="ai-pairing-qr" role="img" aria-label="' +
+            escapeHtml(t("settings-pair-device-qr-alt", "QR code to pair a device")) + '">' + qr + "</div>"
+        : "") +
+      '<div class="settings-pair-device-code"><span class="form-label">' +
+        escapeHtml(t("settings-pair-device-code-label", "Pairing code")) +
+        '</span><strong data-pair-device-code>' + escapeHtml(code) + "</strong></div>" +
+      (link
+        ? '<a class="info-link" href="' + escapeHtml(link) + '" target="_blank" rel="noopener noreferrer">' +
+            escapeHtml(t("settings-pair-device-open", "Open pairing page")) + "</a>"
+        : "") +
+      '<button type="button" class="btn-secondary btn-sm" data-pair-device-refresh>' +
+        escapeHtml(t("settings-pair-device-regenerate", "Generate new code")) +
+      "</button>";
+  }
+
+  function stopTimers() {
+    if (state.pollTimer) {
+      clearInterval(state.pollTimer);
+      state.pollTimer = null;
+    }
+    if (state.tickTimer) {
+      clearInterval(state.tickTimer);
+      state.tickTimer = null;
+    }
+  }
+
+  function expire() {
+    state.active = false;
+    stopTimers();
+    render({});
+    say("info", t("settings-pair-device-expired", "This code expired. Generate a new one."));
+  }
+
+  function tick() {
+    if (!state.active) return;
+    if (Date.now() >= state.expiresAt) {
+      expire();
+      return;
+    }
+    say("info", expiresText(state.expiresAt));
+  }
+
+  function poll() {
+    if (!state.active) return;
+    json("/api/auth/pair/status").then(function (data) {
+      if (!state.active) return;
+      if (data && data.active && data.pairing && data.pairing.code) {
+        var parsed = Date.parse(data.pairing.expires_at || "");
+        state.expiresAt = isFinite(parsed) ? parsed : state.expiresAt;
+        render(data.pairing);
+        tick();
+        return;
+      }
+      var claimed = state.expiresAt && Date.now() < state.expiresAt;
+      state.active = false;
+      stopTimers();
+      render({});
+      say(
+        claimed ? "ok" : "info",
+        claimed
+          ? t("settings-pair-device-claimed", "Device paired. The other device is now signed in.")
+          : t("settings-pair-device-expired", "This code expired. Generate a new one.")
+      );
+    }).catch(function () {
+      /* transient network errors keep the current countdown and retry */
+    });
+  }
+
+  function start() {
+    if (state.busy) return;
+    state.busy = true;
+    var button = byId("settings-pair-device-start");
+    if (button) button.disabled = true;
+    stopTimers();
+    state.active = false;
+    json("/api/auth/pair/start", { method: "POST", body: "{}" }).then(function (data) {
+      var pairing = data && data.pairing ? data.pairing : data;
+      if (!pairing || !pairing.code) throw new Error("invalid pairing response");
+      render(pairing);
+      var parsed = Date.parse(pairing.expires_at || "");
+      var expiresIn = Number(pairing.expires_in || 0);
+      state.expiresAt = isFinite(parsed) ? parsed : Date.now() + Math.max(0, expiresIn) * 1000;
+      state.active = true;
+      say("info", expiresText(state.expiresAt));
+      state.pollTimer = setInterval(poll, POLL_MS);
+      state.tickTimer = setInterval(tick, 1000);
+      if (button) {
+        button.textContent = t("settings-pair-device-regenerate", "Generate new code");
+      }
+    }).catch(function (error) {
+      render({});
+      if (error && error.code === "pairing-unavailable") {
+        say("error", t("settings-pair-device-unavailable", "Pairing is unavailable right now."));
+      } else {
+        var params = { error: error && error.message ? error.message : "" };
+        say("error", fill(t("settings-pair-device-error", "Could not generate a pairing code: {error}"), params));
+      }
+    }).then(function () {
+      state.busy = false;
+      var current = byId("settings-pair-device-start");
+      if (current) current.disabled = false;
+    });
+  }
+
+  document.addEventListener("click", function (event) {
+    var target = event.target;
+    if (!target || !target.closest) return;
+    if (target.closest("#settings-pair-device-start")) {
+      event.preventDefault();
+      start();
+      return;
+    }
+    if (target.closest("[data-pair-device-refresh]")) {
+      event.preventDefault();
+      start();
+    }
+  });
+
+  var previousHook = window.GBSettingsOnSection;
+  window.GBSettingsOnSection = function (section) {
+    if (typeof previousHook === "function") {
+      try { previousHook(section); } catch (e) { /* previous hook failed */ }
+    }
+    if (section !== "security") {
+      state.active = false;
+      stopTimers();
+    }
+  };
+
+  window.GBSettingsPairing = {
+    start: start,
+    poll: poll,
+    expiresText: expiresText,
+    render: render,
+    stop: function () { state.active = false; stopTimers(); },
+  };
+})();

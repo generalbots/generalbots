@@ -73,6 +73,9 @@ fn the_reported_sites_use_the_shared_sanitizer() {
     assert!(stream.contains("log_and_sanitize_tuple"));
     assert!(include_str!("handle_agent.rs").contains("log_and_sanitize_tuple"));
     assert!(include_str!("handle_proxy.rs").contains("log_and_sanitize_tuple"));
+    assert!(include_str!("configure_routes.rs").contains("/api/browser/bookmarks"));
+    assert!(include_str!("configure_routes.rs").contains("/api/browser/history"));
+    assert!(include_str!("configure_routes.rs").contains("/api/browser/fixtures/seed"));
 }
 
 /// True when `needle` appears in `text` as a whole token, so `value.to_string()`
@@ -112,7 +115,7 @@ fn raw_error_lines(source: &str) -> Vec<String> {
 /// a client-facing body again. Server-side `log::` calls keep the raw text.
 #[test]
 fn no_api_source_formats_a_raw_error_into_a_response() {
-    const SOURCES: [(&str, &str); 11] = [
+    const SOURCES: [(&str, &str); 13] = [
         ("caller.rs", include_str!("caller.rs")),
         ("configure_routes.rs", include_str!("configure_routes.rs")),
         ("create_session.rs", include_str!("create_session.rs")),
@@ -124,6 +127,7 @@ fn no_api_source_formats_a_raw_error_into_a_response() {
         ("handle_click.rs", include_str!("handle_click.rs")),
         ("handle_execute.rs", include_str!("handle_execute.rs")),
         ("handle_fill.rs", include_str!("handle_fill.rs")),
+        ("handle_library.rs", include_str!("handle_library.rs")),
         ("handle_navigate.rs", include_str!("handle_navigate.rs")),
         ("handle_proxy.rs", include_str!("handle_proxy.rs")),
         ("handle_tabs.rs", include_str!("handle_tabs.rs")),

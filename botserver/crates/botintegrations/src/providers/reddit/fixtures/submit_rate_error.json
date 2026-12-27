@@ -1,0 +1,8 @@
+{
+  "json": {
+    "errors": [
+      ["RATELIMIT", "you are doing that too much. try again in 3 minutes."]
+    ],
+    "data": null
+  }
+}

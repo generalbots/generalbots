@@ -1477,6 +1477,8 @@ function slidesInit() {
     loadDeckById(requestedDeck);
   } else if (bootFileIsPath) {
     loadDrivePresentationIntoApp();
+  } else if (typeof window.gbSlidesBootDefaultDeck === "function") {
+    window.gbSlidesBootDefaultDeck();
   } else {
     loadNewBlankDeck();
   }

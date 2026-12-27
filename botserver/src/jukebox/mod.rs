@@ -10,6 +10,7 @@ use serde::Deserialize;
 use serde_json::{json, Value};
 
 mod fixture;
+mod payload;
 
 #[derive(Debug, Deserialize)]
 struct AudioQuery {
@@ -111,22 +112,23 @@ async fn json_response(request: reqwest::RequestBuilder) -> axum::response::Resp
 
 async fn generate(
     Query(flags): Query<JukeboxQuery>,
-    Json(mut payload): Json<Value>,
+    Json(payload): Json<Value>,
 ) -> axum::response::Response {
-    // JukeBox is an instrumental radio. Enforce this at the trusted API boundary so
-    // a modified client cannot accidentally request vocals or submit lyrics.
-    let object = match payload.as_object_mut() {
-        Some(object) => object,
-        None => {
+    // JukeBox now supports radio instrumental, brief-driven songs and vocal
+    // variations. Normalize the request at the trusted API boundary so the
+    // engine receives one consistent contract: instrumental requests always
+    // carry empty lyrics, songs keep provided lyrics and vocal variations keep
+    // their source reference.
+    let payload = match payload::normalize_payload(&payload) {
+        Ok(normalized) => normalized,
+        Err(error) => {
             return (
                 StatusCode::BAD_REQUEST,
-                Json(json!({ "error": "Invalid music generation request" })),
+                Json(json!({ "error": error })),
             )
                 .into_response();
         }
     };
-    object.insert("instrumental".to_string(), Value::Bool(true));
-    object.insert("lyrics".to_string(), Value::String(String::new()));
     if fixture::enabled(flags.fixture.as_deref()) {
         return (StatusCode::OK, Json(fixture::create_job(&payload))).into_response();
     }

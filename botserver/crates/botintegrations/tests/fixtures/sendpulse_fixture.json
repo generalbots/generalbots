@@ -1,0 +1,51 @@
+{
+  "token": {
+    "access_token": "synthetic-sendpulse-access-token",
+    "token_type": "Bearer",
+    "expires_in": 3600
+  },
+  "messages_list": {
+    "result": [
+      {
+        "id": "fixture-message-1",
+        "status": "delivered",
+        "subject": "Fixture order confirmation",
+        "recipient_email": "buyer@example.invalid"
+      },
+      {
+        "id": "fixture-message-2",
+        "status": "sent",
+        "subject": "Fixture receipt",
+        "recipient_email": "buyer2@example.invalid"
+      }
+    ],
+    "count": 2
+  },
+  "message_get": {
+    "id": "fixture-message-1",
+    "status": "delivered",
+    "subject": "Fixture order confirmation",
+    "events": [
+      {
+        "type": "delivered",
+        "timestamp": "2026-01-15T09:00:00Z"
+      }
+    ]
+  },
+  "domains_list": {
+    "result": [
+      {
+        "domain": "example.invalid",
+        "verified": true
+      }
+    ],
+    "count": 1
+  },
+  "message_send": {
+    "result": true,
+    "id": "fixture-sent-message"
+  },
+  "domain_delete": {
+    "result": true
+  }
+}

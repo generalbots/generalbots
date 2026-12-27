@@ -2,10 +2,10 @@ use super::{
     blocks_to_constrained_document, paginate_blocks, render_pdf_with_pagination_preview,
     PaginationPreviewError, PdfPaginationPreview,
 };
-use botooxml::pagination::{PaginationError, PreviewFailure, PreviewQuality};
+use botooxml::pagination::{PaginationError, PaginatedPreview, PreviewFailure, PreviewQuality};
 use crate::pdf::{
-    parse_blocks, render_pdf, Block, BlockKind, HeaderFooter, PageGeometry, PdfError, PdfOptions,
-    Table, TableCell, TableRow,
+    layout_pages, layout_pages_with_geometry, parse_blocks, render_pdf, Block, BlockKind,
+    HeaderFooter, PageGeometry, PdfError, PdfOptions, Table, TableCell, TableRow,
 };
 
 fn two_page_html() -> &'static str {
@@ -138,4 +138,125 @@ fn production_pdf_export_handler_calls_pagination_preview_service() {
     let handler = include_str!("../handlers_api/export.rs");
     assert!(handler.contains("render_pdf_with_pagination_preview"));
     assert!(handler.contains("pagination_warning"));
+}
+
+fn ready_preview(html: &str) -> PaginatedPreview {
+    let options = PdfOptions::default();
+    let rendered = render_pdf_with_pagination_preview(html, &options).expect("service PDF renders");
+    match rendered.pagination {
+        PdfPaginationPreview::Ready(preview) => preview,
+        PdfPaginationPreview::Fallback(error) => panic!("unexpected fallback: {error}"),
+    }
+}
+
+#[test]
+fn explicit_page_breaks_collapse_identically_in_pdf_and_preview() {
+    let fixtures = [
+        "<div class=\"gb-doc-page-break\"></div><p>Lead</p>",
+        "<p>One</p><div class=\"gb-doc-page-break\"></div><div class=\"gb-doc-page-break\"></div><p>Two</p><div class=\"gb-doc-page-break\"></div>",
+        "<div class=\"gb-doc-page-break\"></div>",
+        "<p>One</p><div class=\"gb-doc-page-break\"></div><p>Two</p>",
+    ];
+    for html in fixtures {
+        let blocks = parse_blocks(html);
+        let pages = layout_pages(&blocks);
+        let preview = paginate_blocks(
+            &blocks,
+            &HeaderFooter::default(),
+            PageGeometry::default(),
+        )
+        .expect("preview succeeds");
+        assert_eq!(preview.page_count, pages.len(), "page count for {html}");
+    }
+    let preview = ready_preview(fixtures[1]);
+    let first: Vec<&str> = preview.pages[0].lines.iter().map(|line| line.text.as_str()).collect();
+    let second: Vec<&str> = preview.pages[1].lines.iter().map(|line| line.text.as_str()).collect();
+    assert_eq!(first, vec!["One"]);
+    assert_eq!(second, vec!["Two"]);
+}
+
+#[test]
+fn heading_before_explicit_page_break_does_not_reserve_a_following_line() {
+    let html = "<p>one</p><h1>Head</h1><div class=\"gb-doc-page-break\"></div><p>after</p>";
+    let height_limited = PageGeometry {
+        width: 595.3,
+        height: 70.0,
+        margin: 0.0,
+    };
+    let pages = layout_pages_with_geometry(
+        &parse_blocks(html),
+        &HeaderFooter::default(),
+        height_limited,
+    );
+    assert_eq!(pages.len(), 2, "heading stays before the explicit break");
+    assert!(pages[0].text().contains("Head"), "page 1: {}", pages[0].text());
+    assert!(!pages[1].text().contains("Head"), "page 2: {}", pages[1].text());
+    assert!(pages[1].text().contains("after"), "page 2: {}", pages[1].text());
+    let preview = ready_preview(html);
+    assert_eq!(preview.page_count, pages.len());
+    assert!(preview.pages[0].lines.iter().any(|line| line.text == "Head"));
+}
+
+#[test]
+fn heading_keeps_with_next_paragraph_and_last_heading_stays_without_a_blank_page() {
+    let geometry = PageGeometry {
+        width: 595.3,
+        height: 70.0,
+        margin: 0.0,
+    };
+    let keep_with_next = "<p>one</p><h1>Head</h1><p>after</p>";
+    let pages = layout_pages_with_geometry(
+        &parse_blocks(keep_with_next),
+        &HeaderFooter::default(),
+        geometry,
+    );
+    assert_eq!(pages.len(), 2);
+    assert!(pages[0].text().contains("one"));
+    assert!(!pages[0].text().contains("Head"));
+    assert!(pages[1].text().contains("Head"));
+    assert!(pages[1].text().contains("after"));
+
+    let last_heading = "<p>one</p><h1>Head</h1>";
+    let pages = layout_pages_with_geometry(
+        &parse_blocks(last_heading),
+        &HeaderFooter::default(),
+        geometry,
+    );
+    assert_eq!(pages.len(), 1, "a final heading never reserves a blank page");
+    let preview = ready_preview(last_heading);
+    assert_eq!(preview.page_count, pages.len());
+}
+
+#[test]
+fn preview_keeps_heading_with_next_paragraph_on_the_same_page_as_pdf() {
+    let html = "<p>fill</p><p>fill</p><p>fill</p><p>fill</p><h1>Heading</h1><p>after</p>";
+    let geometry = PageGeometry {
+        width: 200.0,
+        height: 100.0,
+        margin: 10.0,
+    };
+    let pages = layout_pages_with_geometry(
+        &parse_blocks(html),
+        &HeaderFooter::default(),
+        geometry,
+    );
+    assert_eq!(pages.len(), 2);
+    assert!(pages[1].text().contains("Heading"));
+    assert!(pages[1].text().contains("after"));
+
+    let preview = paginate_blocks(
+        &parse_blocks(html),
+        &HeaderFooter::default(),
+        geometry,
+    )
+    .expect("preview succeeds");
+    assert_eq!(preview.page_count, pages.len());
+    let heading_page = preview.pages.iter().find(|page| {
+        page.lines.iter().any(|line| line.text == "Heading")
+    }).map(|page| page.page_index);
+    let next_page = preview.pages.iter().find(|page| {
+        page.lines.iter().any(|line| line.text == "after")
+    }).map(|page| page.page_index);
+    assert_eq!(heading_page, Some(1));
+    assert_eq!(heading_page, next_page);
 }

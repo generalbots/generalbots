@@ -10,6 +10,13 @@
 
 Video is an AI-powered camera monitoring system within General Bots Suite. Monitor live camera feeds, detect objects, people, and vehicles in real-time, receive intelligent alerts, and analyze video analytics. Cameras are added by RTSP URL; the detection calls are proxied to the media service, so the quality of detection depends on the model behind it rather than on the camera hardware.
 
+### Camera feeds, alerts and recordings
+
+- **Feeds** — Selecting a camera opens the Camera feed panel. The API reports the honest state (`live`, `stale` or `offline`) from the camera's last confirmed frame. Browsers cannot play RTSP directly, so an RTSP camera shows an explicit "browser playback unavailable" state instead of a fake live video; only a browser-playable HTTP(S) URL without embedded credentials is exposed as a video element.
+- **Alerts** — Detection events appear in Recent alerts with camera, event type, severity, description and open/acknowledged state. Acknowledge or reopen writes `acknowledged_at` through `PUT /api/video/alerts/:id`, and the change is shown again after reload.
+- **Recordings and clips** — The Recordings and clips panel lists camera snapshots from `monitoring_snapshots` and completed exports from `video_exports`. A clip download link is shown only when the rendered local file exists; otherwise the item is marked as stored in Drive.
+- **Analytics** — The summary includes detections today, uptime, storage used, cameras online, open alerts and total recordings.
+
 ---
 
 ## Features
@@ -135,15 +142,35 @@ Video is an AI-powered camera monitoring system within General Bots Suite. Monit
 | Endpoint | Method | Description |
 |----------|--------|-------------|
 | `/api/video/cameras` | GET | List all cameras |
-| `/api/video/cameras` | POST | Add new camera |
-| `/api/video/cameras/:id/stream` | GET | Get live stream URL |
-| `/api/video/detections` | GET | Query detection events |
+| `/api/video/cameras` | POST | Add a camera (RTSP/RTSPS URL validation) |
+| `/api/video/cameras/:id/stream` | GET | Read camera feed state and browser playback availability |
+| `/api/video/detections` | GET | Query detection events (alias of alerts list) |
 | `/api/video/alerts` | GET | List alerts |
-| `/api/video/alerts/:id` | PUT | Update alert status |
-| `/api/video/analytics/counts` | GET | Get people/vehicle counts |
-| `/api/video/analytics/heatmap` | GET | Generate heatmap data |
-| `/api/video/recordings` | GET | List recordings |
-| `/api/video/recordings/:id/download` | GET | Download recording |
+| `/api/video/alerts/:id` | PUT | Acknowledge or reopen an alert |
+| `/api/video/analytics` | GET | Get the monitoring analytics summary |
+| `/api/video/analytics/counts` | GET | Alias of the analytics summary |
+| `/api/video/recordings` | GET | List camera snapshots and exported clips |
+
+---
+
+## Sample data
+
+`botvideo::fixture` provides deterministic, idempotent sample data scoped to a
+sample tenant/branch/bot/user (all ids are UUIDv5 values derived from the
+branch and fixture key, matching the `gb-sample` namespace):
+
+- three cameras (two online, one offline), four detection events (two open,
+  two acknowledged), three snapshots, one sample project, two clips, one
+  completed export and its analytics row;
+- Drive snapshot images and small MP4 clip objects under `video/` written by
+  `seed_drive_objects` with idempotent object-exists checks;
+- no live stream, no real camera endpoint, no credentials, PII, outbound
+  effects or paid model calls.
+
+The fixture functions are `botvideo::fixture::seed_sample` (database rows,
+returning the seeded table/id list for the branch ledger) and
+`botvideo::fixture_drive::seed_drive_objects` (Drive objects). The server
+sample-data bootstrap calls them for the sample tenant and branch sample pack.
 
 ---
 

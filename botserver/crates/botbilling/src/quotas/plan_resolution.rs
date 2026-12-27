@@ -178,6 +178,8 @@ pub(super) fn load_quota_overrides(
 
 #[derive(diesel::QueryableByName)]
 struct ContractQuotaRow {
+    #[diesel(sql_type = SqlUuid)]
+    id: Uuid,
     #[diesel(sql_type = Nullable<Text>)]
     plan_key: Option<String>,
     #[diesel(sql_type = SqlUuid)]
@@ -227,7 +229,7 @@ fn active_contract(
     branch_id: Option<Uuid>,
 ) -> Result<Option<ContractQuotaRow>, BillingError> {
     diesel::sql_query(
-        "SELECT br.plan_key, br.branch_id, b.org_id \
+        "SELECT br.id, br.plan_key, br.branch_id, b.org_id \
          FROM billing_recurring br \
          JOIN branches b ON b.id = br.branch_id \
          WHERE br.status IN ('active', 'trialing') \
@@ -271,19 +273,40 @@ pub fn resolve_organization_scope_with_pool(
     }
 
     let contract = active_contract(&mut conn, resolved_org, resolved_branch)?;
-    let plan_raw = match &contract {
-        Some(row) => {
-            resolved_org = Some(row.org_id);
-            if resolved_branch.is_none() {
-                resolved_branch = Some(row.branch_id);
+    let partner_resolved: Option<crate::partner_quota::ResolvedQuotaPolicy> =
+        match &contract {
+            Some(row) => {
+                resolved_org = Some(row.org_id);
+                if resolved_branch.is_none() {
+                    resolved_branch = Some(row.branch_id);
+                }
+                let input = crate::partner_quota::ContractResolutionInput {
+                    contract_id: row.id,
+                    plan_key: row.plan_key.clone(),
+                    org_id: row.org_id,
+                    branch_id: Some(row.branch_id),
+                };
+                crate::partner_quota::resolve_partner_contract_with_conn(&mut conn, &input)
+                    .map_err(|error| quota_db_error("resolve partner plan", error))?
             }
-            crate::entitlements::resolve_plan_key_for_contract(row.plan_key.as_deref(), None, 0)
-                .map_err(|error| quota_db_error("resolve contract plan", error))?
+            None => None,
+        };
+    let (key, mut limits) = match &partner_resolved {
+        Some(resolved) => (resolved.plan_id.clone(), resolved.to_quota_limits()),
+        None => {
+            let plan_raw = match &contract {
+                Some(row) => crate::entitlements::resolve_plan_key_for_contract(
+                    row.plan_key.as_deref(),
+                    None,
+                    0,
+                )
+                .map_err(|error| quota_db_error("resolve contract plan", error))?,
+                None => "free".to_string(),
+            };
+            resolve_plan(Some(&plan_raw))
         }
-        None => "free".to_string(),
     };
     let org_id = resolved_org.ok_or(BillingError::SubscriptionNotFound)?;
-    let (key, mut limits) = resolve_plan(Some(&plan_raw));
     let overrides = load_quota_overrides(&mut conn, resolved_branch)?;
     apply_quota_overrides(&mut limits, &overrides);
 

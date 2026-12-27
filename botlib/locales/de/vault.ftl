@@ -179,7 +179,6 @@ vault-event-share = Geteilt
 vault-event-revoke-share = Freigabe widerrufen
 vault-event-delete = Gelöscht
 vault-event-list-denied = Ansicht verweigert
-vault-event-import = Importiert
 vault-event-fixture = Beispieldatensatz geladen
 vault-shares-title = Personen mit Zugriff
 vault-shares-empty = Noch mit niemandem geteilt.
@@ -203,3 +202,16 @@ vault-error-invalid = Prüfen Sie die Werte und versuchen Sie es erneut.
 vault-fixture-seeded = Beispieldatensatz ist bereit.
 vault-fixture-failed = Beispieldatensatz konnte nicht geladen werden.
 vault-error-secret-missing = Für diesen Eintrag ist noch kein Geheimnis gespeichert. Nutzen Sie Rotieren oder Neu eingeben, um einen Wert zu speichern.
+
+# #4540 — integration references in Vault
+vault-col-references = Integrationsverbindungen
+vault-reference-badge = Verwendet von { $count }
+vault-references-hint = Diese Anmeldedatei wird von { $count } Integrationsverbindung(en) referenziert. Das Löschen wird abgelehnt, solange Verweise bestehen; entfernen Sie zuerst diese Verbindungen.
+vault-delete-confirm-in-use = Diese Anmeldedatei wird von { $count } Integrationsverbindung(en) referenziert. Das Löschen wird abgelehnt, solange Verweise bestehen.
+vault-error-in-use = Diese Anmeldedatei wird noch von einer Integrationsverbindung referenziert. Entfernen Sie zuerst die Verbindung; das Geheimnis bleibt in Vault.
+vault-event-integration-accessed = Integrationszugriff
+vault-event-integration-linked = Integration verknüpft
+vault-event-integration-detached = Integration getrennt
+vault-event-rollback = Rollback
+vault-event-delete-denied = Löschen abgelehnt
+vault-event-import = Importiert

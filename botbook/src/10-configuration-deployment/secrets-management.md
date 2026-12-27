@@ -821,7 +821,7 @@ with **Hide values now**.
 |----------|-----------|---------|
 | `/api/vault/health` | GET | Vault probe state (`ok`, `sealed`, `unreachable`), read availability and message |
 | `/api/vault/items` | GET, POST | List/filter metadata or create an item |
-| `/api/vault/items/:id` | GET, PUT, DELETE | Read metadata, update metadata, delete item and best-effort delete its Vault secret |
+| `/api/vault/items/:id` | GET, PUT, DELETE | Read metadata, update metadata, delete item (refused with 409 `vault_item_in_use` while integration connections reference it) |
 | `/api/vault/items/:id/reveal` | POST | Reveal secret fields (step-up and `can_reveal` required) |
 | `/api/vault/items/:id/rotate` | POST | Write new secret fields and increment `credential_version` (step-up and owner/admin required) |
 | `/api/vault/items/:id/share` | POST | Share with an active user as `viewer` or `revealer` (owner/admin only) |
@@ -832,6 +832,20 @@ with **Hide values now**.
 | `/api/vault/step-up` | POST | Issue a short-lived step-up grant from the local password |
 | `/api/vault/import` | POST | Admin-only metadata import (never accepts secret values) |
 | `/api/vault/fixture` | POST | Admin-only idempotent sample fixture |
+
+Integration connections reference Vault items through
+`configuration.vault_ref` (`vault_item:<uuid>`) and
+`configuration.vault_item_id`; the connection row stores no plaintext secret.
+Item responses include `reference_count`, the number of integration
+connections referencing the item. Deleting a referenced item returns 409
+`vault_item_in_use` and writes a `delete_denied` audit event; the Vault UI
+shows the reference count in the list and drawer and warns before deletion.
+Integration-side events (`integration_linked`, `integration_detached`,
+`integration_accessed`, `import`, `rollback`) are
+appended to `vault_item_events`, while connection create/delete remains in
+`integration_connection_events`. Removing an integration connection detaches
+the reference and keeps the Vault item and secret intact for reuse and
+rotation.
 
 ### Step-up confirmation
 
@@ -962,6 +976,7 @@ init file remain available for service secret paths and recovery.
 | `gbo/alm` | url, admin_password, runner_token |
 | `gbo/vectordb` | url, api_key |
 | `gbo/observability` | url, org, bucket, token |
+| `gbo/credentials/<item_id>` | Vault app credential secret (owned by Vault; integrations reference the `vault_items` row, not the path) |
 | `gbo/cloud/auth-providers/{google,microsoft}` | `client_secret` — write-only Cloud login provider secret (never stored in the database) |
 
 Chat `SEND MAIL` resolves `smtp_host`, `smtp_port`, `smtp_user`,

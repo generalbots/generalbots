@@ -73,8 +73,8 @@ function slidesAiRefuseEmpty(field) {
   if (field && field.focus) field.focus();
   slidesAiSay(window.gbT ? window.gbT(
     "slides-ai-prompt-required",
-    "Descreva a apresentação antes de continuar."
-  ) : "Descreva a apresentação antes de continuar.");
+    "Describe the presentation before continuing."
+  ) : "Describe the presentation before continuing.");
 }
 
 // `required` stops the browser's submit event for an empty control, so the
@@ -117,7 +117,7 @@ document.addEventListener("htmx:configRequest", function (event) {
   if (target) target.__gbSlidesAiToken = token;
   detail.__gbSlidesAiToken = token;
   detail.__gbSlidesAiResult = target;
-  slidesAiSay(window.gbT ? window.gbT("slides-ai-generating", "Gerando slides…") : "Gerando slides…");
+  slidesAiSay(window.gbT ? window.gbT("slides-ai-generating", "Generating slides…") : "Generating slides…");
 });
 
 document.addEventListener("htmx:afterRequest", function (event) {
@@ -144,8 +144,8 @@ document.addEventListener("htmx:afterRequest", function (event) {
   if (!detail.successful || !detail.xhr) {
     target.textContent = window.gbT ? window.gbT(
       "slides-ai-failed",
-      "Não foi possível gerar os slides. Tente novamente."
-    ) : "Não foi possível gerar os slides. Tente novamente.";
+      "Could not generate the slides. Try again."
+    ) : "Could not generate the slides. Try again.";
     return;
   }
   var text = "";

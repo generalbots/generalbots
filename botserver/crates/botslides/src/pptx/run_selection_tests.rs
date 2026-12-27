@@ -40,7 +40,7 @@ fn explicit_run_selection_patches_only_the_selected_slide_and_run() {
         .find(|element| element.content.text.as_deref() == Some("Bold Q1"))
         .expect("second slide text element");
     target.content.text = Some("Bold Q2".to_string());
-    target.content.text_run = Some(TextRunSelection { paragraph: 0, run: 1 });
+    target.content.text_run = Some(TextRunSelection::single(0, 1));
     let model = model_slides(&edited);
 
     let patched = match preserve_pptx(&original, &source, &model).expect("preserve") {
@@ -94,7 +94,7 @@ fn ambiguous_boundary_edit_requires_the_model_selection_and_is_then_accepted() {
         .iter_mut()
         .find(|element| element.content.text.as_deref() == Some("Bold Xplain"))
         .expect("edited text element");
-    target.content.text_run = Some(TextRunSelection { paragraph: 0, run: 0 });
+    target.content.text_run = Some(TextRunSelection::single(0, 0));
     let selected = model_slides(&imported);
     let patched = match preserve_pptx(&original, &source, &selected).expect("preserve") {
         PreservedPptx::Patched(bytes, _) => bytes,
@@ -111,7 +111,7 @@ fn out_of_range_model_selection_is_refused_by_the_planner() {
     let source = source_of(&original);
     let mut model = model_slides(&load_pptx(&original).expect("import"));
     model[0].shapes[0].paragraphs = vec!["Bold Xplain".to_string()];
-    model[0].shapes[0].run_selection = Some(TextRunSelection { paragraph: 0, run: 5 });
+    model[0].shapes[0].run_selection = Some(TextRunSelection::single(0, 5));
     match preserve_pptx(&original, &source, &model).expect("preserve") {
         PreservedPptx::Refused(report) => {
             assert_eq!(report.warning_codes(), "run_formatting_unsupported");
@@ -127,6 +127,163 @@ fn titled_text_box(id: u32, name: &str, text: &str, y: i64) -> String {
         "<p:sp><p:nvSpPr>",
         &format!("<p:sp><p:nvSpPr><p:cNvPr id=\"{id}\" name=\"{name}\"/>"),
     )
+}
+
+fn three_run_body(prefix: &str, middle: &str, suffix: &str) -> String {
+    let source = format!("{prefix}{middle}{suffix}");
+    let paragraphs = [source.as_str()];
+    text_box(10, 20, 400, 100, &paragraphs, true).replace(
+        &format!("<a:p><a:r><a:t>{source}</a:t></a:r></a:p>"),
+        &format!(
+            "<a:p><a:r><a:rPr b=\"1\" lang=\"en-US\"/><a:t>{prefix}</a:t></a:r>\
+             <a:r><a:rPr b=\"1\"><a:solidFill><a:srgbClr val=\"0066CC\"/></a:solidFill></a:rPr><a:t>{middle}</a:t></a:r>\
+             <a:r><a:rPr i=\"1\"/><a:t>{suffix}</a:t></a:r></a:p>"
+        ),
+    )
+}
+
+#[test]
+fn cross_run_selection_preserves_styles_and_noop_save_is_byte_stable() {
+    let original = full_deck(&[&three_run_body("Net ", "sales", " 2026")], &[None]);
+    let source = source_of(&original);
+    let mut imported = load_pptx(&original).expect("import");
+    let target = imported.slides[0]
+        .elements
+        .iter_mut()
+        .find(|element| element.content.text.as_deref() == Some("Net sales 2026"))
+        .expect("three-run text element");
+    target.content.text = Some("New les 2026".to_string());
+    target.content.text_run = Some(TextRunSelection::range(0, 0, 1, 2, 6, "w ", Some(7)));
+    let model = model_slides(&imported);
+    let patched = match preserve_pptx(&original, &source, &model).expect("preserve") {
+        PreservedPptx::Patched(bytes, report) => {
+            assert!(report.warnings.is_empty(), "{report:?}");
+            assert_eq!(report.re_emitted, 1);
+            assert_eq!(report.slides_patched, 1);
+            bytes
+        }
+        other => panic!("cross-run range selection must patch: {other:?}"),
+    };
+    let slide = part(&patched, "ppt/slides/slide1.xml");
+    assert!(slide.contains("<a:t>New </a:t>"), "{slide}");
+    assert!(slide.contains("<a:t>les</a:t>"), "{slide}");
+    assert!(slide.contains("<a:t> 2026</a:t>"), "{slide}");
+    assert_eq!(slide.matches("<a:r>").count(), 3, "{slide}");
+    assert!(slide.contains("<a:rPr b=\"1\" lang=\"en-US\"/>"), "{slide}");
+    assert!(slide.contains("<a:srgbClr val=\"0066CC\"/>"), "{slide}");
+    assert!(slide.contains("<a:rPr i=\"1\"/>"), "{slide}");
+
+    let reopened = load_pptx(&patched).expect("reopen patched deck");
+    let unchanged_model = model_slides(&reopened);
+    match preserve_pptx(&patched, &source_of(&patched), &unchanged_model).expect("no-op") {
+        PreservedPptx::Unchanged(bytes, report) => {
+            assert!(report.warnings.is_empty(), "{report:?}");
+            assert_eq!(bytes, patched, "a second no-op save must keep the bytes stable");
+        }
+        other => panic!("second no-op save must stay unchanged: {other:?}"),
+    }
+}
+
+#[test]
+fn cross_run_selection_handles_accented_emoji_and_escaped_text() {
+    let original = full_deck(&[&three_run_body("Café 😀 ", "sales", " 2026")], &[None]);
+    let source = source_of(&original);
+    let mut imported = load_pptx(&original).expect("import");
+    let target = imported.slides[0]
+        .elements
+        .iter_mut()
+        .find(|element| {
+            element.content.text.as_deref() == Some("Café 😀 sales 2026")
+        })
+        .expect("accented emoji text element");
+    target.content.text = Some("Café &<β>les 2026".to_string());
+    target.content.text_run = Some(TextRunSelection::range(0, 0, 1, 5, 10, "&<β>", None));
+    let model = model_slides(&imported);
+    let patched = match preserve_pptx(&original, &source, &model).expect("preserve") {
+        PreservedPptx::Patched(bytes, report) => {
+            assert!(report.warnings.is_empty(), "{report:?}");
+            bytes
+        }
+        other => panic!("accented emoji range selection must patch: {other:?}"),
+    };
+    let slide = part(&patched, "ppt/slides/slide1.xml");
+    assert!(slide.contains("<a:t>Café &amp;&lt;β&gt;</a:t>"), "{slide}");
+    assert!(slide.contains("<a:t>les</a:t>"), "{slide}");
+    assert!(slide.contains("<a:t> 2026</a:t>"), "{slide}");
+    assert_eq!(slide.matches("<a:r>").count(), 3, "{slide}");
+}
+
+#[test]
+fn cross_run_selection_refuses_split_surrogate_bad_anchor_field_link_and_break() {
+    let original = full_deck(&[&three_run_body("A😀B", "CD", " 2026")], &[None]);
+    let source = source_of(&original);
+    let original_slide = part(&original, "ppt/slides/slide1.xml");
+    let mut imported = load_pptx(&original).expect("import");
+    let target = imported.slides[0]
+        .elements
+        .iter_mut()
+        .find(|element| element.content.text.as_deref() == Some("A😀BCD 2026"))
+        .expect("emoji text element");
+    target.content.text = Some("AXD 2026".to_string());
+    // UTF-16 offset 2 splits the emoji surrogate pair.
+    target.content.text_run = Some(TextRunSelection::range(0, 0, 1, 2, 5, "X", None));
+    match preserve_pptx(&original, &source, &model_slides(&imported)).expect("preserve") {
+        PreservedPptx::Refused(report) => {
+            assert_eq!(report.warning_codes(), "run_formatting_unsupported");
+            assert_eq!(report.slides_patched, 0);
+        }
+        other => panic!("split surrogate must refuse: {other:?}"),
+    }
+    let mut lost = imported.clone();
+    let lost_target = lost.slides[0]
+        .elements
+        .iter_mut()
+        .find(|element| element.content.text.as_deref() == Some("A😀BCD 2026"))
+        .expect("text element");
+    lost_target.content.text = Some("AXD 2026".to_string());
+    lost_target.content.text_run = Some(TextRunSelection::range(0, 0, 9, 1, 5, "X", None));
+    match preserve_pptx(&original, &source, &model_slides(&lost)).expect("preserve") {
+        PreservedPptx::Refused(report) => {
+            assert_eq!(report.warning_codes(), "run_formatting_unsupported");
+            assert_eq!(report.slides_patched, 0);
+        }
+        other => panic!("lost run anchor must refuse: {other:?}"),
+    }
+    assert_eq!(part(&original, "ppt/slides/slide1.xml"), original_slide);
+
+    let link_body = text_box(10, 20, 400, 100, &["Net sales"], true).replace(
+        "<a:p><a:r><a:t>Net sales</a:t></a:r></a:p>",
+        "<a:p><a:r><a:rPr b=\"1\"/><a:t>Net </a:t></a:r>\
+         <a:r><a:rPr><a:hlinkClick r:id=\"rId7\"/></a:rPr><a:t>sales</a:t></a:r></a:p>",
+    );
+    let link_deck = full_deck(&[&link_body], &[None]);
+    let mut link_model = model_slides(&load_pptx(&link_deck).expect("import link deck"));
+    link_model[0].shapes[0].paragraphs = vec!["New les".to_string()];
+    link_model[0].shapes[0].run_selection =
+        Some(TextRunSelection::range(0, 0, 1, 2, 6, "w ", None));
+    match preserve_pptx(&link_deck, &source_of(&link_deck), &link_model).expect("preserve") {
+        PreservedPptx::Refused(report) => {
+            assert_eq!(report.warning_codes(), "run_formatting_unsupported");
+        }
+        other => panic!("link crossing selection must refuse: {other:?}"),
+    }
+
+    let break_body = text_box(10, 20, 400, 100, &["Net sales"], true).replace(
+        "<a:p><a:r><a:t>Net sales</a:t></a:r></a:p>",
+        "<a:p><a:r><a:rPr b=\"1\"/><a:t>Net </a:t></a:r>\
+         <a:br/><a:r><a:rPr/><a:t>sales</a:t></a:r></a:p>",
+    );
+    let break_deck = full_deck(&[&break_body], &[None]);
+    let mut break_model = model_slides(&load_pptx(&break_deck).expect("import break deck"));
+    break_model[0].shapes[0].paragraphs = vec!["New les".to_string()];
+    break_model[0].shapes[0].run_selection =
+        Some(TextRunSelection::range(0, 0, 1, 2, 6, "w ", None));
+    match preserve_pptx(&break_deck, &source_of(&break_deck), &break_model).expect("preserve") {
+        PreservedPptx::Refused(report) => {
+            assert_eq!(report.warning_codes(), "run_formatting_unsupported");
+        }
+        other => panic!("line break crossing selection must refuse: {other:?}"),
+    }
 }
 
 #[test]

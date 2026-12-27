@@ -20,11 +20,10 @@ Manage multiple browser tabs for multitasking.
 
 | Action | Description |
 |--------|-------------|
-| **Open Tab** | Create new browser tab |
+| **Open Tab** | Create new browser tab (up to 10) |
 | **Close Tab** | Close current or specific tab |
 | **Switch Tabs** | Navigate between open tabs |
-| **Reopen Tab** | Restore recently closed tabs |
-| **Tab Groups** | Organize tabs into logical groups |
+| **Reopen Tab** | Restore the most recently closed tab (`Ctrl+Shift+T`) |
 
 ### VM-controlled tabs (#1843)
 
@@ -56,41 +55,55 @@ Standard browser navigation controls.
 | **Home** | Return to homepage |
 | **Stop** | Cancel page loading |
 
-### URL Bar
+### URL Bar and Suggestions
 
-Address bar with search and navigation capabilities.
+Address bar with search, navigation and suggestions.
 
 | Feature | Description |
 |---------|-------------|
-| **URL Entry** | Type URLs directly |
-| **Search** | Search using default search engine |
-| **Autocomplete** | Suggestions from history and bookmarks |
+| **URL Entry** | Type URLs directly (bare hosts open over HTTPS) |
+| **Search** | Search using the fallback search engine |
+| **Autocomplete** | Suggestions from saved bookmarks and visited pages |
 | **Security Indicator** | Shows HTTPS status |
 | **Page Title** | Displays current page title |
 
-### Bookmarks
+### Bookmarks and Session History
 
-Save and organize favorite websites.
+Manage saved pages and revisit earlier pages from the **Bookmarks and history**
+panel (`History` toolbar button or `Ctrl+H`).
 
 | Action | Description |
-|--------|-------------|
-| **Add Bookmark** | Save current page |
-| **Bookmark Bar** | Quick access toolbar |
-| **Bookmark Folders** | Organize bookmarks in folders |
-| **Import Bookmarks** | Import from other browsers |
-| **Export Bookmarks** | Export bookmarks for backup |
+|---------|-------------|
+| **Add Bookmark** | Save the current page with the Bookmark toolbar button |
+| **Open Bookmark** | Navigate the active tab to a saved page |
+| **Remove Bookmark** | Delete a saved bookmark |
+| **Session History** | List visited pages for the signed-in owner |
+| **Clear History** | Remove every history entry |
+| **Address Suggestions** | Complete URLs from bookmarks and history |
+| **Load Sample Data** | Seed the deterministic browser fixture (`?fixture=1` also triggers it) |
 
-### Screenshots
+Bookmarks and history are kept in the browser's local storage and synchronized
+with the tenant/branch-scoped browser API (`/api/browser/bookmarks` and
+`/api/browser/history`) when a signed-in session is available. The URL bar
+datalist merges both lists. Opening the panel on the dedicated sample branch
+auto-seeds the deterministic sample library; **Load sample data** (or
+`?fixture=1`) calls `POST /api/browser/fixtures/seed`, which is idempotent and
+preserves user-added entries.
 
-Capture web page screenshots for documentation.
+### Screenshots and Browser Tasks
+
+Capture page screenshots and run bounded browser tasks from the **Agent** panel.
 
 | Feature | Description |
 |---------|-------------|
-| **Full Page** | Capture entire scrollable page |
-| **Visible Area** | Capture current viewport only |
-| **Element** | Capture specific page element |
-| **Save to Drive** | Save screenshots to Drive |
-| **Share** | Share screenshots via chat or email |
+| **Screenshot** | Captures the current `http(s)` page through a temporary server session and downloads a PNG; falls back to the system screen picker when unavailable |
+| **Browsing Memory** | Remember page facts and ask cited questions per domain |
+| **Browser Task** | Start a task contract with goal, policy and step budget, record steps and complete it |
+
+Screenshots require an open page. Failed captures stop with an explicit message
+and never open a page automatically. Browser tasks use the authenticated
+`/api/vibe/browser-driver` contract and show the generated plan, step budget
+and completion controls.
 
 ---
 
@@ -99,13 +112,16 @@ Capture web page screenshots for documentation.
 | Shortcut | Action |
 |----------|--------|
 | `Ctrl+T` | New tab |
+| `Ctrl+Shift+T` | Reopen closed tab |
 | `Ctrl+W` | Close tab |
 | `Ctrl+L` | Focus URL bar |
 | `Ctrl+R` | Refresh page |
-| `Ctrl+Shift+R` | Hard refresh |
-| `F11` | Fullscreen toggle |
-| `Ctrl+D` | Bookmark page |
-| `Ctrl+Shift+I` | Developer tools |
+| `Ctrl+H` | Open bookmarks and history |
+| `Ctrl+F` | Find in page |
+| `Alt+Left` / `Alt+Right` | Back / Forward |
+| `Alt+Home` | Home |
+| `Alt+C` | Ask about the Browser |
+| `Ctrl+Tab` / `Ctrl+Shift+Tab` | Next / previous tab |
 
 ---
 
@@ -159,6 +175,8 @@ Browser operations are available via REST API:
 
 | Endpoint | Method | Description |
 |----------|--------|-------------|
+| `/api/browser/session` | POST | Open an isolated session (used by server screenshot capture) |
+| `/api/browser/session/:id` | DELETE | Close an isolated session |
 | `/api/browser/tabs` | GET | List open tabs |
 | `/api/browser/tabs` | POST | Open new tab |
 | `/api/browser/tabs/:id` | DELETE | Close tab |
@@ -166,13 +184,19 @@ Browser operations are available via REST API:
 | `/api/browser/vm/:vm/tabs` | POST | Open a tab in the shared VM tab set |
 | `/api/browser/vm/:vm/tabs/:id/attach` | POST | Explicitly attach a tab to this conversation |
 | `/api/browser/vm/:vm/tabs/:id` | DELETE | Close a shared VM tab |
-| `/api/browser/tabs/:id/navigate` | POST | Navigate to URL |
-| `/api/browser/tabs/:id/screenshot` | POST | Capture screenshot |
+| `/api/browser/session/:id/navigate` | POST | Navigate to URL (alias: `/api/browser/tabs/:id/navigate`) |
+| `/api/browser/session/:id/screenshot` | GET | Capture screenshot (alias: `/api/browser/tabs/:id/screenshot`) |
 | `/api/browser/tabs/:id/back` | POST | Go back |
 | `/api/browser/tabs/:id/forward` | POST | Go forward |
 | `/api/browser/tabs/:id/refresh` | POST | Refresh page |
-| `/api/browser/bookmarks` | GET | List bookmarks |
-| `/api/browser/bookmarks` | POST | Add bookmark |
+| `/api/browser/bookmarks` | GET | List bookmarks (owner/scope filtered) |
+| `/api/browser/bookmarks` | POST | Add bookmark idempotently |
+| `/api/browser/bookmarks/:id` | DELETE | Remove bookmark |
+| `/api/browser/history` | GET | List visited pages (owner/scope filtered) |
+| `/api/browser/history` | POST | Record a visit |
+| `/api/browser/history/:id` | DELETE | Remove one history entry |
+| `/api/browser/history` | DELETE | Clear history |
+| `/api/browser/fixtures/seed` | POST | Seed the deterministic sample library |
 
 ---
 

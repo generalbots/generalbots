@@ -53,15 +53,21 @@ pub async fn create_rule(
     }
 
     let pool = state.pool.clone();
+    let default_bot = state.get_default_bot.clone();
+    let response_name = name.clone();
     let insert_result = tokio::task::spawn_blocking(move || {
         let mut db_conn = pool
             .get()
             .map_err(|e| format!("DB connection error: {e}"))?;
-        let bot_id = Uuid::nil();
-        diesel::sql_query("INSERT INTO email_rules (id, user_id, bot_id, name, conditions_json, actions_json, is_active, priority, stop_processing, created_at, updated_at) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, NOW(), NOW())")
+        // Both ids are required by the workspace-scoped schema. Resolving them
+        // from the active workspace keeps rule creation working on a fresh
+        // tenant instead of failing the NOT NULL branch_id check.
+        let (branch_id, bot_id) = crate::models::workspace_ids(&mut db_conn, &default_bot)?;
+        diesel::sql_query("INSERT INTO email_rules (id, user_id, bot_id, branch_id, name, conditions_json, actions_json, is_active, priority, stop_processing, created_at, updated_at) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, NOW(), NOW())")
             .bind::<diesel::sql_types::Uuid, _>(Uuid::new_v4())
             .bind::<diesel::sql_types::Uuid, _>(user_id)
             .bind::<diesel::sql_types::Uuid, _>(bot_id)
+            .bind::<diesel::sql_types::Uuid, _>(branch_id)
             .bind::<diesel::sql_types::Varchar, _>(&name)
             .bind::<diesel::sql_types::Text, _>(&condition)
             .bind::<diesel::sql_types::Text, _>(&action)
@@ -75,13 +81,28 @@ pub async fn create_rule(
 
     match insert_result {
         Ok(Ok(_)) => {
-            (StatusCode::OK, axum::Json(serde_json::json!({ "success": true }))).into_response()
+            (
+                StatusCode::OK,
+                axum::Json(serde_json::json!({ "success": true, "name": response_name })),
+            )
+                .into_response()
         }
-        _ => (
-            StatusCode::INTERNAL_SERVER_ERROR,
-            axum::Json(serde_json::json!({ "success": false, "error": "Database error" })),
-        )
-            .into_response(),
+        Ok(Err(error)) => {
+            warn!("Failed to create mail rule: {error}");
+            (
+                StatusCode::INTERNAL_SERVER_ERROR,
+                axum::Json(serde_json::json!({ "success": false, "error": "Database error" })),
+            )
+                .into_response()
+        }
+        Err(error) => {
+            warn!("Failed to create mail rule task: {error}");
+            (
+                StatusCode::INTERNAL_SERVER_ERROR,
+                axum::Json(serde_json::json!({ "success": false, "error": "Database error" })),
+            )
+                .into_response()
+        }
     }
 }
 

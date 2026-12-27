@@ -353,6 +353,7 @@ pub(super) fn slide_xml(
 ) -> String {
     let bg = hex_color(slide.background.color.as_ref(), "FFFFFF");
     let mut shapes = String::new();
+    let mut timed: Vec<(u32, &crate::types::Animation)> = Vec::new();
     for (i, element) in slide.elements.iter().enumerate() {
         // The group root already owns nonvisual id 1; shapes start at 2 so
         // every drawing object on the slide has a unique p:cNvPr/@id.
@@ -360,10 +361,10 @@ pub(super) fn slide_xml(
         // #2457 — the old "Tables/charts have no native shape writer here"
         // degradation is gone: tables become native a:tbl graphicFrames and
         // charts become real chart parts with cached series, never text boxes.
-        if table::is_table_element(element) {
-            shapes.push_str(&table::table_shape_xml(element, id));
+        let shape_xml = if table::is_table_element(element) {
+            table::table_shape_xml(element, id)
         } else if chart::is_chart_element(element) {
-            shapes.push_str(&chart::chart_frame_xml(element, id, charts));
+            chart::chart_frame_xml(element, id, charts)
         } else {
             if matches!(element.element_type.as_str(), "table" | "chart") {
                 // No structured data to write: keep any title text visible and
@@ -374,8 +375,14 @@ pub(super) fn slide_xml(
                     element.id
                 );
             }
-            shapes.push_str(&slide_shape_xml(element, id, images));
+            slide_shape_xml(element, id, images)
+        };
+        if !shape_xml.is_empty() {
+            for animation in &element.animations {
+                timed.push((id as u32, animation));
+            }
         }
+        shapes.push_str(&shape_xml);
     }
     // #4850 — process diagrams follow ordinary elements as native shapes and
     // glued connectors, never flattened images or SmartArt parts.
@@ -385,13 +392,15 @@ pub(super) fn slide_xml(
     {
         shapes.push_str(&diagram_xml);
     }
+    let transition = super::timing_export::transition_xml(slide);
+    let timing = super::timing_export::timing_xml(&timed);
     format!(
         "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>\
          <p:sld xmlns:a=\"http://schemas.openxmlformats.org/drawingml/2006/main\" xmlns:r=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships\" xmlns:c=\"http://schemas.openxmlformats.org/drawingml/2006/chart\" xmlns:p=\"http://schemas.openxmlformats.org/presentationml/2006/main\">\
          <p:cSld><p:bg><p:bgPr><a:solidFill><a:srgbClr val=\"{bg}\"/></a:solidFill><a:effectLst/></p:bgPr></p:bg>\
          <p:spTree><p:nvGrpSpPr><p:cNvPr id=\"1\" name=\"\"/><p:cNvGrpSpPr/><p:nvPr/></p:nvGrpSpPr>\
          <p:grpSpPr><a:xfrm><a:off x=\"0\" y=\"0\"/><a:ext cx=\"0\" cy=\"0\"/><a:chOff x=\"0\" y=\"0\"/><a:chExt cx=\"0\" cy=\"0\"/></a:xfrm></p:grpSpPr>\
-         {shapes}</p:spTree></p:cSld><p:clrMapOvr><a:overrideClrMapping/></p:clrMapOvr></p:sld>"
+         {shapes}</p:spTree></p:cSld><p:clrMapOvr><a:overrideClrMapping/></p:clrMapOvr>{transition}{timing}</p:sld>"
     )
 }
 
@@ -423,6 +432,7 @@ pub fn export_to_pptx(presentation: &Presentation) -> Result<Vec<u8>, String> {
         .flat_map(|slide| slide.elements.iter())
         .filter(|element| chart::is_chart_element(*element))
         .count();
+    let any_notes = notes.iter().any(|flag| *flag);
 
     let mut buf = Cursor::new(Vec::new());
     {
@@ -444,21 +454,40 @@ pub fn export_to_pptx(presentation: &Presentation) -> Result<Vec<u8>, String> {
         write_part(
             &mut zip,
             "[Content_Types].xml",
-            &static_parts::content_types_xml(slide_count, &notes, chart_count),
-        )?;
-        write_part(&mut zip, "_rels/.rels", &static_parts::root_rels_xml())?;
-        write_part(
-            &mut zip,
-            "ppt/presentation.xml",
-            &static_parts::presentation_xml(
+            &super::notes_export::ensure_notes_content_types(
+                static_parts::content_types_xml(slide_count, &notes, chart_count),
                 slide_count,
-                crate::layouts::page_for_presentation(presentation),
+                &notes,
             ),
         )?;
+        write_part(&mut zip, "_rels/.rels", &static_parts::root_rels_xml())?;
+        let mut presentation_manifest = static_parts::presentation_xml(
+            slide_count,
+            crate::layouts::page_for_presentation(presentation),
+        );
+        if any_notes {
+            presentation_manifest =
+                super::notes_export::insert_notes_master_id(presentation_manifest);
+        }
+        write_part(&mut zip, "ppt/presentation.xml", &presentation_manifest)?;
+        let mut presentation_rels = static_parts::presentation_rels_xml(slide_count, &[]);
+        if any_notes {
+            presentation_rels = super::notes_export::attach_notes_master(presentation_rels);
+            write_part(
+                &mut zip,
+                "ppt/notesMasters/notesMaster1.xml",
+                &super::notes_export::notes_master_xml(),
+            )?;
+            write_part(
+                &mut zip,
+                "ppt/notesMasters/_rels/notesMaster1.xml.rels",
+                &super::notes_export::notes_master_rels_xml(),
+            )?;
+        }
         write_part(
             &mut zip,
             "ppt/_rels/presentation.xml.rels",
-            &static_parts::presentation_rels_xml(slide_count, &notes),
+            &presentation_rels,
         )?;
         write_part(&mut zip, "ppt/theme/theme1.xml", &static_parts::theme_xml())?;
         write_part(
@@ -498,10 +527,14 @@ pub fn export_to_pptx(presentation: &Presentation) -> Result<Vec<u8>, String> {
                 img.file_name = format!("image{n}_{}.{}", j + 1, img.ext);
             }
             write_part(&mut zip, &format!("ppt/slides/slide{n}.xml"), &slide_xml)?;
+            let mut slide_rels = static_parts::slide_rels_xml(&images, &charts);
+            if notes[i] {
+                slide_rels = super::notes_export::attach_notes_to_slide(slide_rels, n);
+            }
             write_part(
                 &mut zip,
                 &format!("ppt/slides/_rels/slide{n}.xml.rels"),
-                &static_parts::slide_rels_xml(&images, &charts),
+                &slide_rels,
             )?;
 
             for img in &images {
@@ -522,7 +555,12 @@ pub fn export_to_pptx(presentation: &Presentation) -> Result<Vec<u8>, String> {
                     write_part(
                         &mut zip,
                         &format!("ppt/notesSlides/notesSlide{n}.xml"),
-                        &static_parts::notes_slide_xml(note_text),
+                        &super::notes_export::notes_slide_xml(note_text),
+                    )?;
+                    write_part(
+                        &mut zip,
+                        &format!("ppt/notesSlides/_rels/notesSlide{n}.xml.rels"),
+                        &super::notes_export::notes_slide_rels_xml(n),
                     )?;
                 }
             }

@@ -1,0 +1,27 @@
+# General Bots — de — Kampagnen MVP (#4732)
+campaigns-mvp-channel-email = 📧 E-Mail
+campaigns-mvp-channel-whatsapp = 💬 WhatsApp
+campaigns-mvp-channel-instagram = 📸 Instagram
+campaigns-mvp-channel-facebook = 📘 Facebook
+campaigns-mvp-channel-multi = 🔄 Mehrkanal
+campaigns-mvp-name-placeholder = z. B. Willkommensserie
+campaigns-mvp-subject = Betreff
+campaigns-mvp-subject-placeholder = z. B. Sonderangebot für {{name}}
+campaigns-mvp-editor-placeholder = Schreiben Sie Ihre Nachricht hier…
+campaigns-mvp-toolbar-bold = Fett
+campaigns-mvp-toolbar-italic = Kursiv
+campaigns-mvp-toolbar-underline = Unterstrichen
+campaigns-mvp-toolbar-heading = Überschrift
+campaigns-mvp-toolbar-subheading = Unterüberschrift
+campaigns-mvp-toolbar-bullets = Aufzählung
+campaigns-mvp-toolbar-numbers = Nummerierte Liste
+campaigns-mvp-toolbar-link = Link
+campaigns-mvp-toolbar-clear = Formatierung entfernen
+campaigns-mvp-toolbar-ai-write = ✨ KI Schreiben
+campaigns-mvp-toolbar-ai-image = 🖼 KI Bild
+campaigns-mvp-toolbar-variables = Variablen:
+campaigns-mvp-preview-title = 📺 Kanalvorschau
+campaigns-mvp-preview-final-placeholder = Ihre Vorschau erscheint hier
+campaigns-mvp-device-desktop = 🖥 Desktop
+campaigns-mvp-to-ig = 🚀 Auf IG veröffentlichen
+campaigns-mvp-media-empty = Noch keine Bilder — klicken Sie auf 🖼 KI Bild.

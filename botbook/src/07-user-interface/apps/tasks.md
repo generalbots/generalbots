@@ -71,6 +71,19 @@ priority and subtasks, plus:
 | Scheduler info | the schedule that will run the task, when one is attached |
 | Monitor info | the monitor condition that wakes the task |
 | Comments | threaded collaboration comments, with the shared share dialog |
+| Task hours | today's reconciled worked, assigned and unassigned minutes, running task and Start/Switch/Resume/Stop controls (`tasks/tasks-allocation.js`) |
+
+The task-hours panel reads `GET /api/timeclock/workday` for the signed-in
+worker's verified employee and posts `POST /api/timeclock/workday/task`.
+Starting never clocks the worker in; outside an open working interval or on a
+break the Start control explains why it is unavailable and after a break the
+worker must explicitly choose a task. Stopping never clocks out, changes
+progress or completes the task. A missing or archived running task can still be
+stopped, a retried action reuses its `source_event_id`, a stale
+`expected_revision` reloads the current workday, and a late response never
+applies to a different selected task or employee. Another open Timeclock pane
+refreshes through the shared broadcast key (`tasks/tasks-allocation.js`,
+`timeclock/timeclock-allocation-bus.js`).
 
 A task with recorded steps shows a **Step timeline** in place of the empty
 detail pane. Completed steps fold into a summary and the first blocked step is

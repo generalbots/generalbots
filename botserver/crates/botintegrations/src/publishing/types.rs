@@ -164,7 +164,15 @@ impl PublishTarget {
                 "username",
             ]),
             page_id: read(&["page_id", "facebook_page_id", "channel_id_page"]),
-            channel_id: read(&["channel_id", "board_id", "location_id", "playlist_id"]),
+            channel_id: read(&[
+                "channel_id",
+                "chat_id",
+                "telegram_chat_id",
+                "board_id",
+                "location_id",
+                "playlist_id",
+                "subreddit",
+            ]),
         }
     }
 

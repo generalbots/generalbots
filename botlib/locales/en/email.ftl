@@ -759,3 +759,6 @@ mail-followup-prefill-task = Task title and due date (when provided) with the co
 mail-followup-prefill-calendar = Event title and start/end time with the conversation reference; nothing is saved until Save.
 mail-followup-prefill-meet = Meeting title and description with the conversation reference; nothing is created until Create & Join.
 mail-followup-prefill-drive = Drive copy of the conversation reference and selected attachments; nothing is saved until Confirm copy.
+mail-download-attachment = Download attachment
+mail-sent-success = Email sent
+mail-sent-local-demo = Saved to Sent in the local demo mailbox. No external message was sent.

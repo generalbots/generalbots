@@ -9,7 +9,7 @@ use std::io::{Cursor, Write};
 use zip::write::SimpleFileOptions;
 use zip::{CompressionMethod, ZipWriter};
 
-use crate::utils::{html_escape, strip_markdown};
+use crate::utils::{html_escape, strip_document_text};
 
 const PDF_WIDTH: f32 = 595.0;
 const PDF_HEIGHT: f32 = 842.0;
@@ -53,7 +53,7 @@ pub fn docx_bytes(title: &str, markdown: &str) -> Result<Vec<u8>, String> {
             xml_escape(title.trim())
         ));
     }
-    let plain = strip_markdown(markdown);
+    let plain = strip_document_text(markdown);
     for line in plain.lines() {
         let trimmed = line.trim();
         if trimmed.is_empty() {
@@ -154,7 +154,7 @@ pub fn pdf_bytes(title: &str, markdown: &str) -> Vec<u8> {
         lines.push(title.trim().to_string());
         lines.push(String::new());
     }
-    let plain = strip_markdown(markdown);
+    let plain = strip_document_text(markdown);
     for line in plain.lines() {
         let trimmed = line.trim_end();
         if trimmed.is_empty() {

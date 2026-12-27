@@ -87,9 +87,15 @@
     body.innerHTML = Vault.state.items.map(function (item) {
       var selected = item.id === Vault.state.selectedId ? " is-selected" : "";
       var owner = item.owner_username || String(item.owner_user_id || "").slice(0, 8);
+      var references = Number(item.reference_count || 0);
+      var referenceBadge = references > 0
+        ? ' <span class="vault-muted" data-vault-references="' + Vault.esc(references) + '">' +
+          Vault.esc(Vault.t("vault-reference-badge", "Used by { $count }", { count: references })) + "</span>"
+        : "";
       return '<tr data-id="' + Vault.esc(item.id) + '" class="' + selected.trim() + '" tabindex="0">' +
         '<td><span class="vault-name">' + Vault.esc(item.name) + "</span>" +
         (item.secret_present ? "" : ' <span class="vault-muted">' + Vault.esc(Vault.t("vault-secret-missing", "metadata-only")) + "</span>") +
+        referenceBadge +
         "</td>" +
         "<td>" + Vault.esc(Vault.categoryLabel(item.category)) + "</td>" +
         "<td>" + Vault.esc(Vault.environmentLabel(item.environment)) + "</td>" +
@@ -164,8 +170,15 @@
       metaRow(Vault.t("vault-col-expiry", "Expiry"), item.expires_at ? Vault.formatDate(item.expires_at) : "—") +
       metaRow(Vault.t("vault-col-rotation", "Last rotation"), item.last_rotated_at ? Vault.formatDate(item.last_rotated_at) : "—") +
       metaRow(Vault.t("vault-col-version", "Version"), "v" + (item.credential_version || 1)) +
+      metaRow(Vault.t("vault-col-references", "Integration connections"), String(item.reference_count || 0)) +
       (privileged ? metaRow(Vault.t("vault-url", "URL"), item.url) : "") +
       "</dl>";
+    if (Number(item.reference_count || 0) > 0) {
+      details += '<p class="vault-muted" data-vault-references-hint>' +
+        Vault.esc(Vault.t("vault-references-hint",
+          "This credential is referenced by { $count } integration connection(s). Delete is refused while references exist; remove those connections first.",
+          { count: item.reference_count })) + "</p>";
+    }
     if (!privileged) {
       details += '<p class="vault-muted">' +
         Vault.esc(Vault.t("vault-restricted-fields",

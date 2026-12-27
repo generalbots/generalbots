@@ -70,9 +70,12 @@
       if (!isFinite(first) || !isFinite(last)) return;
       for (let c = Math.min(first, last); c <= Math.max(first, last); c++) columns.add(c);
     });
+    if (!columns.size && window.SheetColumnFallback) {
+      const grid = _I && typeof _I.grid === "function" ? _I.grid() : window.SheetVirtualGrid;
+      window.SheetColumnFallback.columns(columns, grid, ws);
+    }
     return columns;
   }
-
   function api() {
     return window.SheetAPI || null;
   }

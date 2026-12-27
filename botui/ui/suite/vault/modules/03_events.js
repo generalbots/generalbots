@@ -137,7 +137,12 @@
     function valid() {
       return state === Vault.state && owner === Vault.sessionKey() && currentItem(item.id) === item;
     }
-    var message = Vault.t("vault-delete-confirm", "Delete this credential from Vault and the database?");
+    var references = Number(item.reference_count || 0);
+    var message = references > 0
+      ? Vault.t("vault-delete-confirm-in-use",
+        "This credential is referenced by { $count } integration connection(s). Delete is refused while references exist.",
+        { count: references })
+      : Vault.t("vault-delete-confirm", "Delete this credential from Vault and the database?");
     function remove() {
       if (!valid() || document.hidden || state.selectedId !== item.id) return;
       Vault.remove(item.id).then(function () {

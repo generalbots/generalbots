@@ -4,6 +4,14 @@
 //! one run is safe; an edit at a run boundary or crossing runs needs an explicit
 //! selected run or must be refused instead of flattening formatting.
 
+use botooxml::formatted_range::{
+    replace_formatted_range, FormattedRangeError, FormattedRangeRequest, FormattedRun,
+};
+
+use super::plan::RunTextEdit;
+use super::scan::Paragraph;
+use crate::types::TextRunSelection;
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) struct SingleRunEdit {
     pub run: usize,
@@ -21,6 +29,9 @@ pub(crate) enum RunEditError {
     DoesNotContain { run: usize },
     Ambiguous { runs: Vec<usize> },
     CrossesRuns,
+    IncompleteRange,
+    CombinedTextMismatch,
+    Range(FormattedRangeError),
 }
 
 impl std::fmt::Display for RunEditError {
@@ -52,8 +63,110 @@ impl std::fmt::Display for RunEditError {
                 formatter,
                 "edit spans multiple runs and cannot be represented without flattening run formatting"
             ),
+            Self::IncompleteRange => write!(
+                formatter,
+                "range selection requires end_run, start_utf16, end_utf16 and replacement"
+            ),
+            Self::CombinedTextMismatch => write!(
+                formatter,
+                "range replacement text does not match the edited paragraph"
+            ),
+            Self::Range(error) => formatter.write_str(error.code()),
         }
     }
+}
+
+/// Result of planning an explicit cross-run range replacement (#4845).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) struct RangeRunEdit {
+    pub edits: Vec<RunTextEdit>,
+    pub combined: String,
+}
+
+/// Plans an explicit UTF-16 range replacement by stable source run IDs via the
+/// shared native/WASM rule. Only the selected leading/trailing `a:t` nodes
+/// receive edits; the validated combined text must match the model paragraph.
+pub(crate) fn resolve_range_edit(
+    paragraph: &Paragraph,
+    model_text: &str,
+    selection: &TextRunSelection,
+) -> Result<RangeRunEdit, RunEditError> {
+    if paragraph.runs.is_empty() {
+        return Err(RunEditError::NoRuns);
+    }
+    if paragraph.run_lengths.len() != paragraph.runs.len()
+        || paragraph.run_meta.len() != paragraph.runs.len()
+        || paragraph.run_lengths.iter().sum::<usize>() != paragraph.text.len()
+    {
+        return Err(RunEditError::SourceMismatch);
+    }
+    let (end_run, start_utf16, end_utf16, replacement) =
+        selection.range_parts().ok_or(RunEditError::IncompleteRange)?;
+    let mut original = Vec::with_capacity(paragraph.run_lengths.len());
+    let mut runs = Vec::with_capacity(paragraph.run_lengths.len());
+    let mut offset = 0usize;
+    for (index, length) in paragraph.run_lengths.iter().enumerate() {
+        let end = offset
+            .checked_add(*length)
+            .ok_or(RunEditError::SourceMismatch)?;
+        let text = paragraph
+            .text
+            .get(offset..end)
+            .ok_or(RunEditError::SourceMismatch)?
+            .to_string();
+        let meta = paragraph
+            .run_meta
+            .get(index)
+            .ok_or(RunEditError::SourceMismatch)?;
+        original.push(text.clone());
+        runs.push(FormattedRun {
+            run_id: index,
+            style_id: meta.style.clone(),
+            text,
+            field: meta.field || paragraph.field,
+            link: meta.link,
+            line_break_before: meta.line_break_before,
+        });
+        offset = end;
+    }
+    let request = FormattedRangeRequest {
+        runs,
+        start_run: selection.run,
+        end_run,
+        start_utf16,
+        end_utf16,
+        replacement,
+        expected_revision: selection.expected_revision,
+        current_revision: selection.expected_revision,
+    };
+    let result = replace_formatted_range(&request).map_err(RunEditError::Range)?;
+    if result.combined_text.trim() != model_text.trim() {
+        return Err(RunEditError::CombinedTextMismatch);
+    }
+    let mut edits = Vec::new();
+    for fragment in &result.fragments {
+        let meta = paragraph
+            .run_meta
+            .get(fragment.run_id)
+            .ok_or(RunEditError::SourceMismatch)?;
+        if meta.style != fragment.style_id {
+            return Err(RunEditError::SourceMismatch);
+        }
+        let is_selected = fragment.run_id == selection.run || fragment.run_id == end_run;
+        let previous = original
+            .get(fragment.run_id)
+            .ok_or(RunEditError::SourceMismatch)?;
+        if is_selected && fragment.text != *previous {
+            edits.push(RunTextEdit {
+                run: fragment.run_id,
+                text: fragment.text.clone(),
+            });
+        }
+    }
+    Ok(RangeRunEdit {
+        edits,
+        combined: result.combined_text,
+    })
 }
 
 /// Resolves a replacement of `source` with `target` onto one run. When

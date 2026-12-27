@@ -307,6 +307,7 @@ fn unrelated_removal_is_allowed_but_target_removal_and_range_split_are_refused()
             }],
         },
         tables: Vec::new(),
+        groups: Vec::new(),
     };
     let error = match update_pptx_parts_and_structure(&original, &[], &[structure]) {
         Ok(_) => panic!("structural removal of an animation target must fail"),

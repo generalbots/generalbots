@@ -247,6 +247,15 @@ fn a_token_without_a_subject_is_rejected() {
 }
 
 #[test]
+fn only_the_loopback_demo_mailbox_skips_smtp_delivery() {
+    assert!(is_local_demo_mailbox(DEMO_MAILBOX_EMAIL, "localhost"));
+    assert!(is_local_demo_mailbox("Demo@GeneralBots.Local", " 127.0.0.1 "));
+    assert!(is_local_demo_mailbox(DEMO_MAILBOX_EMAIL, "::1"));
+    assert!(!is_local_demo_mailbox(DEMO_MAILBOX_EMAIL, "smtp.generalbots.local"));
+    assert!(!is_local_demo_mailbox("alice@sample.com", "localhost"));
+}
+
+#[test]
 fn malformed_jwt_shapes_are_rejected() {
     let two_parts = bearer("header.payload");
     let error = extract_user_with_secret(&two_parts, SECRET).expect_err("two segments");

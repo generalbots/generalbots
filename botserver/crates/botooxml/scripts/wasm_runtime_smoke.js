@@ -109,7 +109,7 @@ async function main() {
   const exports = instance.exports;
   const requiredFunctions = ["gb_bridge_protocol_version", "gb_alloc", "gb_free", "gb_process",
     "gb_display_list_digest", "gb_reset", "gb_plan_body_edit", "gb_resolve_text_revision",
-    "gb_xlsb_preview"];
+    "gb_xlsb_preview", "gb_replace_formatted_range"];
   for (const name of requiredFunctions) {
     check(
       typeof exports[name] === "function",
@@ -236,6 +236,13 @@ async function main() {
     "run=1001,p,,50617920", "run=1000,d,3130,6e6f77", "run=1000,i,3131,6c61746572"]);
   check(protectedOut.includes("code=selection-protected-field"),
     "WASM rejects a selection crossing a protected field");
+  const fr = encode(["GBFR1","selection=0:1:2:6","revision=7:7","replacement=7720",
+    "run=0,000,626f6c64,4e657420","run=1,000,626c7565,73616c6573","run=2,000,706c61696e,2032303236"].join("\n")+"\n");
+  const fi = exports.gb_alloc(fr.length), fo = exports.gb_alloc(4096); writeBytes(fi, fr);
+  const fw = exports.gb_replace_formatted_range(fi, fr.length, fo, 4096);
+  const fout = fw > 0 ? decode(readBytes(fo, fw)) : "";
+  check(fw > 0 && fout.includes("combined=4e6577206c65732032303236") && fout.includes("fragment=1,626c7565,6c6573"), "WASM formatted-range preserves bold/blue runs and combined text");
+  exports.gb_free(fi, fr.length); exports.gb_free(fo, 4096);
   check(
     exports.gb_bridge_protocol_version() === 1,
     "gb_bridge_protocol_version returns protocol version 1",

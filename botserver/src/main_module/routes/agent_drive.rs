@@ -39,11 +39,26 @@ fn err(locale: &botcore::i18n::Locale, code: StatusCode, key: &str) -> ApiError 
     (code, Json(botcore::i18n::error_body(locale, key)))
 }
 
-fn token_from(headers: &HeaderMap) -> Option<&str> {
-    headers
+fn token_from(headers: &HeaderMap) -> Option<String> {
+    if let Some(token) = headers
         .get(axum::http::header::AUTHORIZATION)
         .and_then(|v| v.to_str().ok())
         .and_then(|value| value.strip_prefix("Bearer "))
+        .filter(|value| !value.is_empty())
+    {
+        return Some(token.to_string());
+    }
+    let cookies = headers.get(axum::http::header::COOKIE)?.to_str().ok()?;
+    cookies.split(';').find_map(|pair| {
+        let mut parts = pair.trim().splitn(2, '=');
+        let name = parts.next()?;
+        let value = parts.next()?;
+        if name == "gb-access-token" && !value.is_empty() {
+            Some(value.to_string())
+        } else {
+            None
+        }
+    })
 }
 
 /// The bot a session belongs to, only when the caller owns that session.
@@ -141,7 +156,7 @@ pub async fn save_output(
             "error-auth-token-missing",
         )
     })?;
-    let (claims_user, _) = crate::main_module::routes::anonymous_auth::resolve_token_user(token)
+    let (claims_user, _) = crate::main_module::routes::anonymous_auth::resolve_token_user(&token)
         .ok_or_else(|| {
             err(
                 &locale,
@@ -151,15 +166,24 @@ pub async fn save_output(
         })?;
     let user_id = crate::security::user_role::derive_stable_user_uuid(&claims_user);
     session_bot(&locale, &state, req.conversation_id, user_id)?;
-    let available = agent_vm_hook::list_session_folder(user_id, req.conversation_id, "output")
-        .await
-        .ok_or_else(|| {
-            err(
-                &locale,
-                StatusCode::CONFLICT,
-                "error-agent-drive-workspace-stopped",
-            )
-        })?;
+    let conversation_id = req.conversation_id.to_string();
+    let fixture_available = botagent::preview_fixture::list_fixture_names_for_user(
+        &state.conn,
+        &conversation_id,
+        user_id,
+    );
+    let available = match fixture_available {
+        Some(names) => names.into_iter().map(|name| (name, 0_u64)).collect(),
+        None => agent_vm_hook::list_session_folder(user_id, req.conversation_id, "output")
+            .await
+            .ok_or_else(|| {
+                err(
+                    &locale,
+                    StatusCode::CONFLICT,
+                    "error-agent-drive-workspace-stopped",
+                )
+            })?,
+    };
     if available.is_empty() {
         return Err(err(
             &locale,
@@ -190,7 +214,17 @@ pub async fn save_output(
     let mut failed = Vec::new();
     for name in selected {
         let path = format!("output/{name}");
-        match agent_vm_hook::read_session_file(user_id, req.conversation_id, &path).await {
+        let fixture_bytes = botagent::preview_fixture::read_fixture_for_user(
+            &state.conn,
+            &conversation_id,
+            &path,
+            user_id,
+        );
+        let bytes_result = match fixture_bytes {
+            Some(bytes) => Ok(bytes),
+            None => agent_vm_hook::read_session_file(user_id, req.conversation_id, &path).await,
+        };
+        match bytes_result {
             Ok(bytes) => {
                 match person_drive::save_conversation_file(&state, user_id, &folder, &name, bytes)
                     .await
@@ -235,7 +269,7 @@ pub async fn share_output(
             "error-auth-token-missing",
         )
     })?;
-    let (claims_user, _) = crate::main_module::routes::anonymous_auth::resolve_token_user(token)
+    let (claims_user, _) = crate::main_module::routes::anonymous_auth::resolve_token_user(&token)
         .ok_or_else(|| {
             err(
                 &locale,
@@ -246,8 +280,17 @@ pub async fn share_output(
     let user_id = crate::security::user_role::derive_stable_user_uuid(&claims_user);
     session_bot(&locale, &state, req.conversation_id, user_id)?;
     let name = safe_name(&req.file);
-    let bytes =
-        agent_vm_hook::read_session_file(user_id, req.conversation_id, &format!("output/{name}"))
+    let conversation_id = req.conversation_id.to_string();
+    let path = format!("output/{name}");
+    let fixture_bytes = botagent::preview_fixture::read_fixture_for_user(
+        &state.conn,
+        &conversation_id,
+        &path,
+        user_id,
+    );
+    let bytes = match fixture_bytes {
+        Some(bytes) => bytes,
+        None => agent_vm_hook::read_session_file(user_id, req.conversation_id, &path)
             .await
             .map_err(|_| {
                 err(
@@ -255,7 +298,8 @@ pub async fn share_output(
                     StatusCode::NOT_FOUND,
                     "error-agent-drive-file-missing",
                 )
-            })?;
+            })?,
+    };
 
     let folder = drive_bridge::conversation_title(&state, req.conversation_id).await;
     let stored = person_drive::save_conversation_file(&state, user_id, &folder, &name, bytes)

@@ -20,7 +20,7 @@
         contextControl: null,
         contextEmbedKind: null,
         assistHandle: null,
-        bookmarkFailureUrl: "",
+        closedTabs: [],
         disposers: []
     };
     var tabs = null;
@@ -62,7 +62,6 @@
         if (api && api.syncFind) api.syncFind();
     }
 
-    var BOOKMARK_KEY = "gb-browser-bookmarks";
     var COLLECTION_KEY = "gb-browser-collections";
 
     function storageList(key) {
@@ -72,106 +71,6 @@
         } catch (error) {
             return null;
         }
-    }
-
-    function bookmarkRecovery(hidden) {
-        var box = q("browser-bookmark-recovery");
-        if (box) box.hidden = hidden !== false;
-    }
-
-    function copyAddress(url) {
-        var done = function () {
-            core.setBrowserStatus(t("browser-address-copied", "Address copied"), "success");
-        };
-        if (navigator.clipboard && navigator.clipboard.writeText) {
-            navigator.clipboard.writeText(url).then(done).catch(function () {
-                core.setBrowserStatus(t("browser-copy-address-failed", "Could not copy the address"), "error");
-            });
-            return;
-        }
-        core.setBrowserStatus(t("browser-copy-address-failed", "Could not copy the address"), "error");
-    }
-
-    function retryBookmark() {
-        var url = state.bookmarkFailureUrl;
-        if (!url) return;
-        api.bookmark(url);
-    }
-
-    function findFrame(page) {
-        var index = state.pages.indexOf(page);
-        var host = index === -1 ? null : pageEl(index);
-        return host ? host.querySelector("iframe.browser-canvas") : null;
-    }
-
-    function countFindMatches(text, query) {
-        var source = String(text || "").toLocaleLowerCase();
-        var needle = String(query || "").toLocaleLowerCase();
-        if (!needle) return 0;
-        var count = 0;
-        var at = 0;
-        while ((at = source.indexOf(needle, at)) !== -1) {
-            count += 1;
-            at += needle.length;
-        }
-        return count;
-    }
-
-    function syncFindBar() {
-        var input = q("browser-find-input");
-        var count = q("browser-find-count");
-        var page = activePage();
-        if (!input || !count) return;
-        input.value = page && page.find ? page.find.query : "";
-        var total = page && page.find ? page.find.count : 0;
-        count.textContent = total ? t("browser-find-count", "{count} matches", { count: total }) : "";
-    }
-
-    function findInPage(backwards) {
-        var page = activePage();
-        var input = q("browser-find-input");
-        var count = q("browser-find-count");
-        var frame = findFrame(page);
-        if (!page || !input || !frame) return;
-        var query = input.value.trim();
-        page.find = page.find || { query: "", count: 0 };
-        page.find.query = query;
-        page.find.count = 0;
-        if (!query) {
-            syncFindBar();
-            return;
-        }
-        try {
-            var doc = frame.contentDocument;
-            if (!doc || !doc.body || !frame.contentWindow || typeof frame.contentWindow.find !== "function") {
-                throw new Error("find_unavailable");
-            }
-            page.find.count = countFindMatches(doc.body.innerText || doc.body.textContent, query);
-            if (!page.find.count) {
-                count.textContent = t("browser-find-no-results", "No matches");
-                return;
-            }
-            frame.contentWindow.find(query, false, !!backwards, true, false, false, false);
-            count.textContent = t("browser-find-count", "{count} matches", { count: page.find.count });
-        } catch (error) {
-            page.find.count = 0;
-            count.textContent = t("browser-find-unavailable", "Find is unavailable for this page");
-        }
-    }
-
-    function openFind() {
-        var bar = q("browser-findbar");
-        var input = q("browser-find-input");
-        if (!bar || !input) return;
-        bar.hidden = false;
-        syncFindBar();
-        input.focus();
-        try { input.select(); } catch (error) { void error; }
-    }
-
-    function closeFind() {
-        var bar = q("browser-findbar");
-        if (bar) bar.hidden = true;
     }
 
     function renderCollectionTabs() {
@@ -323,6 +222,14 @@
         apiBase: API_BASE,
         timeoutMs: LOAD_TIMEOUT_MS,
         updateTabs: updateTabs,
+        onVisited: function (url, title) {
+            if (api && typeof api.recordVisit === "function") api.recordVisit(url, title);
+        },
+        onTabClosed: function (snapshot) {
+            if (!snapshot || (!snapshot.url && !(snapshot.history && snapshot.history.length))) return;
+            state.closedTabs.push(snapshot);
+            if (state.closedTabs.length > 10) state.closedTabs.shift();
+        },
         onPageCancelled: function (page) { if (api && api.clearFindForPage) api.clearFindForPage(page); }
     }) : null;
     if (!core || !nav) return;
@@ -351,71 +258,27 @@
         tabCount: function () { return state.pages.length; },
         activeTab: function () { return state.activePage; },
         pageAt: function (index) { return state.pages[index] || null; },
+        reopenTab: function () {
+            var snapshot = state.closedTabs.pop();
+            if (!snapshot) {
+                core.setBrowserStatus(t("browser-reopen-empty", "No closed tab to reopen."), "warn");
+                return;
+            }
+            if (state.pages.length >= MAX_TABS) {
+                state.closedTabs.push(snapshot);
+                core.setBrowserStatus(t("browser-tab-limit", "You can keep up to {count} tabs open.", { count: MAX_TABS }), "warn");
+                return;
+            }
+            if (tabs) tabs.addTab();
+            if (snapshot.url) api.go(snapshot.url);
+        },
         isLoading: function () { var page = activePage(); return !!(page && page.loading); },
-        screenshot: function () {
-            if (!navigator.mediaDevices || !navigator.mediaDevices.getDisplayMedia) {
-                core.setBrowserStatus(t("browser-screenshot-unsupported", "Screenshots are not supported here"), "warn");
-                return;
-            }
-            navigator.mediaDevices.getDisplayMedia({ video: true }).then(function (stream) {
-                var track = stream.getVideoTracks()[0];
-                var video = document.createElement("video");
-                video.srcObject = stream;
-                video.play();
-                video.onloadedmetadata = function () {
-                    var canvas = document.createElement("canvas");
-                    canvas.width = video.videoWidth;
-                    canvas.height = video.videoHeight;
-                    var context = canvas.getContext("2d");
-                    if (!context) {
-                        track.stop();
-                        core.setBrowserStatus(t("browser-screenshot-unsupported", "Screenshots are not supported here"), "warn");
-                        return;
-                    }
-                    context.drawImage(video, 0, 0);
-                    track.stop();
-                    var link = document.createElement("a");
-                    link.href = canvas.toDataURL("image/png");
-                    link.download = "gb-browser-screenshot-" + Date.now() + ".png";
-                    link.click();
-                    core.setBrowserStatus(t("browser-screenshot-saved", "Screenshot saved"), "success");
-                };
-            }).catch(function () {
-                core.setBrowserStatus(t("browser-screenshot-cancelled", "Screenshot cancelled"), "warn");
-            });
-        },
-        bookmark: function (requestedUrl) {
-            var url = requestedUrl || (urlInput ? (urlInput.value || "").trim() : "");
-            if (!url) {
-                core.setBrowserStatus(t("browser-nothing-to-bookmark", "Nothing to bookmark"), "warn");
-                return;
-            }
-            var list = storageList(BOOKMARK_KEY);
-            if (!list) {
-                state.bookmarkFailureUrl = url;
-                bookmarkRecovery(false);
-                core.setBrowserStatus(t("browser-bookmark-not-saved", "Bookmark was not saved. Retry or copy the address."), "error");
-                return;
-            }
-            if (list.indexOf(url) === -1) list.push(url);
-            try {
-                window.localStorage.setItem(BOOKMARK_KEY, JSON.stringify(list));
-            } catch (error) {
-                state.bookmarkFailureUrl = url;
-                bookmarkRecovery(false);
-                window.gbLogError && window.gbLogError(error, "browser.bookmark");
-                core.setBrowserStatus(t("browser-bookmark-not-saved", "Bookmark was not saved. Retry or copy the address."), "error");
-                return;
-            }
-            state.bookmarkFailureUrl = "";
-            bookmarkRecovery(true);
-            core.setBrowserStatus(t("browser-bookmarked", "Bookmarked") + " " + url, "success");
-        },
-        openFind: openFind,
-        closeFind: closeFind,
-        findNext: function () { findInPage(false); },
-        findPrevious: function () { findInPage(true); },
-        findInput: function () { findInPage(false); },
+        setBrowserStatus: function (text, status) { core.setBrowserStatus(text, status || "ready"); },
+        openFind: function () {},
+        closeFind: function () {},
+        findNext: function () {},
+        findPrevious: function () {},
+        findInput: function () {},
         openCollections: openCollections,
         closeCollections: closeCollections,
         saveCollection: saveCollection,
@@ -484,12 +347,6 @@
     core.syncLoading();
     core.setBrowserStatus(t("status-ready", "Ready"), "ready");
 
-    var bookmarkRetry = q("browser-bookmark-retry");
-    if (bookmarkRetry) bookmarkRetry.addEventListener("click", retryBookmark);
-    var bookmarkCopy = q("browser-bookmark-copy");
-    if (bookmarkCopy) bookmarkCopy.addEventListener("click", function () {
-        if (state.bookmarkFailureUrl) copyAddress(state.bookmarkFailureUrl);
-    });
     var collectionClose = q("browser-collections-close");
     if (collectionClose) collectionClose.addEventListener("click", closeCollections);
     var collectionSave = q("browser-collection-save");
@@ -512,7 +369,7 @@
             resolve: function () { return registry.active || api; }
         };
         ["go", "stop", "back", "forward", "reload", "home", "navigateSearch", "addTab", "closeTab", "switchTab",
-            "screenshot", "bookmark", "setActive", "focusAddress", "openAssist", "setControlContext",
+            "reopenTab", "screenshot", "bookmark", "setActive", "focusAddress", "openAssist", "setControlContext",
             "tabCount", "activeTab", "isLoading", "isOwned", "recheckAssist"].forEach(function (name) {
             window.GBBrowser[name] = function () {
                 var target = window.GBBrowser.resolve();

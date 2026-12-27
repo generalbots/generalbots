@@ -1078,28 +1078,35 @@ function showNewTaskForm() {
         <div class="modal" style="display:flex">
             <div class="modal-backdrop" onclick="closeNewTaskForm()"></div>
             <div class="modal-content" style="max-width:480px;padding:1.5rem">
-                <h3>New Task</h3>
+                <h3>${projectT('project-task-form-title', 'New Task')}</h3>
                 <div class="form-group">
-                    <label>Task Name</label>
-                    <input type="text" id="new-task-name" class="form-input" placeholder="Enter task name" />
+                    <label for="new-task-name">${projectT('project-col-task-name', 'Task Name')}</label>
+                    <input type="text" id="new-task-name" class="form-input" placeholder="${projectT('project-task-form-name-placeholder', 'Enter task name')}" />
                 </div>
                 <div class="form-group">
-                    <label>Start Date</label>
+                    <label for="new-task-type">${projectT('project-task-type', 'Task type')}</label>
+                    <select id="new-task-type" class="form-input">
+                        <option value="task">${projectT('project-task-type-task', 'Task')}</option>
+                        <option value="milestone">${projectT('project-task-type-milestone', 'Milestone')}</option>
+                    </select>
+                </div>
+                <div class="form-group">
+                    <label for="new-task-start">${projectT('project-col-start', 'Start Date')}</label>
                     <input type="date" id="new-task-start" class="form-input" />
                 </div>
                 <div class="form-group">
-                    <label>End Date</label>
+                    <label for="new-task-end">${projectT('project-col-finish', 'End Date')}</label>
                     <input type="date" id="new-task-end" class="form-input" />
                 </div>
                 <div class="form-group">
-                    <label>${projectT('project-col-mode', 'Task mode')}</label>
+                    <label for="new-task-mode">${projectT('project-col-mode', 'Task mode')}</label>
                     <select id="new-task-mode" class="form-input">
                         <option value="auto">${projectT('project-task-mode-auto', 'Auto scheduled')}</option>
                         <option value="manual">${projectT('project-task-mode-manual', 'Manual')}</option>
                     </select>
                 </div>
                 <div class="form-group">
-                    <label>${projectT('project-task-constraint', 'Constraint')}</label>
+                    <label for="new-task-constraint">${projectT('project-task-constraint', 'Constraint')}</label>
                     <select id="new-task-constraint" class="form-input">
                         <option value="as_soon_as_possible">${projectT('project-constraint-asap', 'As soon as possible')}</option>
                         <option value="as_late_as_possible">${projectT('project-constraint-alap', 'As late as possible')}</option>
@@ -1112,16 +1119,16 @@ function showNewTaskForm() {
                     </select>
                 </div>
                 <div class="form-group">
-                    <label>${projectT('project-task-constraint-date', 'Constraint date')}</label>
+                    <label for="new-task-constraint-date">${projectT('project-task-constraint-date', 'Constraint date')}</label>
                     <input type="date" id="new-task-constraint-date" class="form-input" />
                 </div>
                 <div class="form-group">
-                    <label>${projectT('project-task-deadline', 'Deadline')}</label>
+                    <label for="new-task-deadline">${projectT('project-task-deadline', 'Deadline')}</label>
                     <input type="date" id="new-task-deadline" class="form-input" />
                 </div>
                 <div class="form-actions" style="display:flex;gap:0.5rem;margin-top:1rem">
-                    <button class="btn-cancel" onclick="closeNewTaskForm()">Cancel</button>
-                    <button class="btn-primary" onclick="createTask()">Create Task</button>
+                    <button class="btn-cancel" onclick="closeNewTaskForm()">${projectT('action-cancel', 'Cancel')}</button>
+                    <button class="btn-primary" onclick="createTask()">${projectT('project-task-form-create', 'Create Task')}</button>
                 </div>
             </div>
         </div>
@@ -1192,7 +1199,9 @@ async function createTask() {
     const startEl = document.getElementById('new-task-start');
     const endEl = document.getElementById('new-task-end');
     const start = (startEl && startEl.value) || projectToday();
-    const end = endEl ? endEl.value : '';
+    const typeEl = document.getElementById('new-task-type');
+    const isMilestone = !!(typeEl && typeEl.value === 'milestone');
+    const end = isMilestone ? start : (endEl ? endEl.value : '');
     const modeEl = document.getElementById('new-task-mode');
     const constraintEl = document.getElementById('new-task-constraint');
     const constraintDateEl = document.getElementById('new-task-constraint-date');
@@ -1203,7 +1212,9 @@ async function createTask() {
     const settings = (currentProjectData && currentProjectData.settings) || {};
     const scheduleApi = window.GBProjectSchedule;
     let duration_days = 1;
-    if (scheduleApi && typeof scheduleApi.workingDurationDays === 'function' && end) {
+    if (isMilestone) {
+        duration_days = 0;
+    } else if (scheduleApi && typeof scheduleApi.workingDurationDays === 'function' && end) {
         duration_days = scheduleApi.workingDurationDays(start, end, {
             working_days: settings.working_days || settings.workingDays,
             holidays: settings.holidays,
@@ -1220,7 +1231,9 @@ async function createTask() {
         const payload = {
             name: name,
             start_date: start,
-            duration_days: duration_days
+            duration_days: duration_days,
+            task_type: isMilestone ? 'milestone' : 'task',
+            is_milestone: isMilestone
         };
         if (modeEl && modeEl.value) payload.task_mode = modeEl.value;
         if (constraintEl && constraintEl.value) payload.constraint_type = constraintEl.value;

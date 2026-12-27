@@ -153,8 +153,8 @@ pub async fn objectives_list(
         }
         _ => Html(
             r##"<div class="empty-state">
-<p>No objectives found</p>
-<button class="btn btn-primary" hx-get="/api/ui/goals/new-objective" hx-target="#modal-content">
+<p data-i18n="goals-no-objectives-found">No objectives found</p>
+<button class="btn btn-primary" data-i18n="goals-create-objective" hx-get="/api/ui/goals/new-objective" hx-target="#modal-content">
 Create Objective
 </button>
 </div>"##
@@ -293,19 +293,19 @@ pub async fn dashboard_stats(
             r##"<div class="dashboard-stats">
 <div class="stat-card">
 <span class="stat-value">{total}</span>
-<span class="stat-label">Total Objectives</span>
+<span class="stat-label" data-i18n="goals-dashboard-total">Total Objectives</span>
 </div>
 <div class="stat-card stat-success">
 <span class="stat-value">{active}</span>
-<span class="stat-label">Active</span>
+<span class="stat-label" data-i18n="goals-dashboard-active">Active</span>
 </div>
 <div class="stat-card stat-warning">
 <span class="stat-value">{at_risk}</span>
-<span class="stat-label">At Risk</span>
+<span class="stat-label" data-i18n="goals-at-risk">At Risk</span>
 </div>
 <div class="stat-card stat-info">
 <span class="stat-value">{completed}</span>
-<span class="stat-label">Completed</span>
+<span class="stat-label" data-i18n="goals-dashboard-completed">Completed</span>
 </div>
 </div>"##
         )),
@@ -350,22 +350,38 @@ pub async fn recent_checkins(
                 .iter()
                 .map(|(id, value, note, confidence, created)| {
                     let val = value.to_f64().unwrap_or(0.0);
-                    let note_text = note.clone().unwrap_or_else(|| "No note".to_string());
+                    let note_text = match note {
+                        Some(text) => html_escape(&text),
+                        None => {
+                            "<span data-i18n=\"goals-check-in-no-note\">No note</span>"
+                                .to_string()
+                        }
+                    };
                     let conf = confidence.clone().unwrap_or_else(|| "medium".to_string());
                     let conf_class = match conf.as_str() {
                         "high" => "confidence-high",
                         "low" => "confidence-low",
                         _ => "confidence-medium",
                     };
+                    let conf_label = match conf.as_str() {
+                        "high" => {
+                            "<span data-i18n=\"goals-confidence-high\">High</span>".to_string()
+                        }
+                        "low" => {
+                            "<span data-i18n=\"goals-confidence-low\">Low</span>".to_string()
+                        }
+                        _ => {
+                            "<span data-i18n=\"goals-confidence-medium\">Medium</span>"
+                                .to_string()
+                        }
+                    };
                     let time_str = created.format("%b %d, %H:%M").to_string();
-                    let note_text = html_escape(&note_text);
-                    let conf = html_escape(&conf);
 
                     format!(
                         r##"<div class="checkin-item" data-id="{id}">
 <div class="checkin-header">
 <span class="checkin-value">{val:.2}</span>
-<span class="checkin-confidence {conf_class}">{conf}</span>
+<span class="checkin-confidence {conf_class}">{conf_label}</span>
 </div>
 <p class="checkin-note">{note_text}</p>
 <span class="checkin-time">{time_str}</span>
@@ -376,7 +392,10 @@ pub async fn recent_checkins(
 
             Html(format!(r##"<div class="checkins-list">{items}</div>"##))
         }
-        _ => Html(r##"<div class="empty-state"><p>No recent check-ins</p></div>"##.to_string()),
+        _ => Html(
+            r##"<div class="empty-state"><p data-i18n="goals-check-in-none">No recent check-ins</p></div>"##
+                .to_string(),
+        ),
     }
 }
 

@@ -122,3 +122,6 @@ office-save-next-step-release-tenant-not-opted-in = Ваше изменение 
 office-save-next-step-release-shadow-read-only = Ваше изменение сохранено. Используйте существующий маршрут сохранения; теневой режим никогда не записывает.
 office-save-next-step-release-capability-unavailable = Ваше изменение сохранено. Используйте существующий маршрут сохранения; отклонённый новый модуль записи автоматически не повторяется.
 office-save-next-step-mpp-native-write-disabled = Экспортируйте Microsoft Project XML; ваше изменение сохранено, и файл .mpp не был записан.
+office-save-reason-block-patch-invalid = компактное блочное изменение не соответствует сохранённой ревизии документа
+office-save-next-step-block-patch-invalid = Перезагрузите последнюю ревизию и повторите изменение; локальные правки остаются в редакторе.
+office-save-reason-timing-change = изменена временная диаграмма анимаций и переходов

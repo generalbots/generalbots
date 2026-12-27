@@ -61,7 +61,7 @@ pub async fn list_price_list_items(
     Ok(Json(items))
 }
 
-fn parse_price_list_validity(
+pub(crate) fn parse_price_list_validity(
     valid_from: Option<&str>,
     valid_until: Option<&str>,
 ) -> Result<(Option<NaiveDate>, Option<NaiveDate>), ()> {
@@ -83,7 +83,7 @@ fn parse_price_list_validity(
     Ok((from, until))
 }
 
-fn parse_discount_percent(value: Option<f64>) -> Result<f64, ()> {
+pub(crate) fn parse_discount_percent(value: Option<f64>) -> Result<f64, ()> {
     let percent = value.unwrap_or(0.0);
     if percent.is_finite() && (0.0..=100.0).contains(&percent) {
         Ok(percent)
@@ -107,6 +107,15 @@ pub async fn create_price_list(
 
     let id = Uuid::new_v4();
     let now = Utc::now();
+    let name = req.name.trim().to_string();
+    if name.is_empty() {
+        return Err(api_error_field(
+            &locale,
+            StatusCode::BAD_REQUEST,
+            "error-price-list-name-required",
+            "name",
+        ));
+    }
     let currency = normalize_currency(req.currency.as_deref(), "USD")
         .map_err(|_| api_error(&locale, StatusCode::BAD_REQUEST, "error-invalid-value"))?;
     let (valid_from, valid_until) =
@@ -114,6 +123,16 @@ pub async fn create_price_list(
             .map_err(|_| api_error(&locale, StatusCode::BAD_REQUEST, "error-invalid-value"))?;
     let discount_percent = parse_discount_percent(req.discount_percent)
         .map_err(|_| api_error(&locale, StatusCode::BAD_REQUEST, "error-invalid-value"))?;
+    let is_default = req.is_default.unwrap_or(false);
+    let is_active = req.is_active.unwrap_or(true);
+    let description = req
+        .description
+        .map(|value| value.trim().to_string())
+        .filter(|value| !value.is_empty());
+    let customer_group = req
+        .customer_group
+        .map(|value| value.trim().to_string())
+        .filter(|value| !value.is_empty());
 
     let price_list = PriceList {
     id,
@@ -122,18 +141,29 @@ pub async fn create_price_list(
     org_id: org_for_branch(&state.pool, branch_id),
     bot_id: bot_for_branch(&state.pool, branch_id),
     branch_id,
-    name: req.name,
+    name,
     currency,
-    is_active: true,
+    is_active,
     valid_from,
     valid_until,
     created_at: now,
     updated_at: now,
-    description: req.description,
-    is_default: false,
-    customer_group: req.customer_group,
+    description,
+    is_default,
+    customer_group,
     discount_percent: bd(discount_percent),
 };
+
+    if is_default {
+        diesel::update(
+            price_lists::table
+                .filter(price_lists::branch_id.eq(branch_id))
+                .filter(price_lists::currency.eq(&price_list.currency)),
+        )
+        .set(price_lists::is_default.eq(false))
+        .execute(&mut conn)
+        .map_err(|e| api_error_db(&locale, StatusCode::INTERNAL_SERVER_ERROR, e))?;
+    }
 
     diesel::insert_into(price_lists::table)
         .values(&price_list)
@@ -295,7 +325,15 @@ pub fn configure_products_api_routes() -> Router<Arc<ProductsState>> {
         .route("/api/products/services/:id", get(get_service).put(update_service).delete(delete_service))
         .route("/api/products/services/:id/tax", post(service_tax::calculate_service_tax))
         .route("/api/products/categories", get(list_categories).post(create_category))
+        .route(
+            "/api/products/categories/:id",
+            put(update_category).delete(delete_category),
+        )
         .route("/api/products/price-lists", get(list_price_lists).post(create_price_list))
+        .route(
+            "/api/products/price-lists/:price_list_id",
+            put(update_price_list).delete(delete_price_list),
+        )
         .route("/api/products/price-lists/:price_list_id/items", get(list_price_list_items))
         .route("/api/products/cloud-offers", get(list_cloud_offers).post(save_cloud_offer_draft))
         .route("/api/products/cloud-offers/:offer_id", get(get_cloud_offer_draft))

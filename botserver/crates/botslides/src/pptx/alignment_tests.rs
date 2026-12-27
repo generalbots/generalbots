@@ -96,6 +96,7 @@ fn model_slide_with_id(source_id: Option<&str>, texts: &[&str]) -> ModelSlide {
         charts: 0,
         chart_rotations: Vec::new(),
         chart_data: Vec::new(),
+        chart_elements: Vec::new(),
         table_rotations: Vec::new(),
         other: Vec::new(),
         other_signatures: Vec::new(),

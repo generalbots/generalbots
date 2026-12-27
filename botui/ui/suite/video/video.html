@@ -1,7 +1,8 @@
 <link rel="stylesheet" href="/suite/css/palette-tokens.css" />
 <link rel="stylesheet" href="/suite/css/entity-chat.css?v=1" />
-<link rel="stylesheet" href="/suite/video/video.css?v=5">
+<link rel="stylesheet" href="/suite/video/video.css?v=6">
 <link rel="stylesheet" href="/suite/video/video-publishing.css?v=1">
+<link rel="stylesheet" href="/suite/video/video-extras.css?v=1">
 <div class="gb-app" data-gb-app="video">
 <div class="gb-state gb-state-loading"><span class="gb-state-msg" data-i18n="video-loading-cameras">Loading cameras…</span></div>
 <div class="gb-state gb-state-error"><span class="gb-state-msg" data-i18n="video-camera-service-unavailable">Camera service unavailable</span></div>
@@ -64,6 +65,14 @@
     </div>
   </div>
 
+  <section class="panel video-feed" id="videoFeed" hidden aria-labelledby="videoFeedTitle">
+    <div class="panel-header">
+      <h3 id="videoFeedTitle" data-i18n="video-feed-title">Camera feed</h3>
+      <span class="video-feed-status" id="videoFeedStatus" role="status" aria-live="polite"></span>
+    </div>
+    <div class="video-feed-body" id="videoFeedBody"></div>
+  </section>
+
   <section class="panel video-timeline" id="videoTimeline" hidden aria-labelledby="videoTimelineTitle">
     <div class="panel-header">
       <h3 id="videoTimelineTitle" data-i18n="video-event-timeline">Event timeline</h3>
@@ -74,6 +83,17 @@
     </div>
     <div class="video-timeline-track" id="videoTimelineTrack" role="group" aria-label="Event timeline"></div>
     <p class="video-timeline-status" id="videoTimelineStatus" role="status" aria-live="polite"></p>
+  </section>
+
+  <section class="panel video-recordings" id="videoRecordings" aria-labelledby="videoRecordingsTitle">
+    <div class="panel-header">
+      <h3 id="videoRecordingsTitle" data-i18n="video-recordings-title">Recordings and clips</h3>
+      <button type="button" class="btn btn-sm" id="btnRefreshRecordings" data-i18n="action-refresh">Refresh</button>
+    </div>
+    <div class="video-recordings-status" id="videoRecordingsStatus" role="status" aria-live="polite"></div>
+    <div class="video-recordings-list" id="videoRecordingsList">
+      <div class="loading" data-i18n="label-loading">Loading…</div>
+    </div>
   </section>
 
   <div id="videoAssistant"></div>
@@ -164,5 +184,6 @@
   <script src="/suite/video/modules/10_image_to_video.js?v=3"></script>
   <script src="/suite/video/modules/20_camera_review.js"></script>
   <script src="/suite/video/modules/30_publishing.js?v=1"></script>
+  <script src="/suite/video/modules/30_camera_extras.js?v=1"></script>
   <script src="/suite/video/video.js?v=5"></script>
 

@@ -6,7 +6,8 @@
 //! same id — and that a token with no subject never becomes a grantable
 //! principal.
 
-use super::{canonical_user_id, extract_user_from_token, reason_code};
+use super::{canonical_user_id, extract_user_from_token, reason_code, token_from_cookie};
+use axum::http::{HeaderMap, HeaderValue};
 use botsecurity_core::verified_jwt::JwtVerifyError;
 
 #[test]
@@ -62,4 +63,25 @@ fn a_tokenless_request_is_refused_before_any_identity_exists() {
         Err(JwtVerifyError::Malformed)
     );
     assert_eq!(reason_code(&JwtVerifyError::Malformed), "malformed_token");
+}
+
+#[test]
+fn a_cookie_session_token_is_read_only_from_the_session_cookie() {
+    let mut headers = HeaderMap::new();
+    assert_eq!(token_from_cookie(&headers), None);
+    headers.insert(
+        axum::http::header::COOKIE,
+        HeaderValue::from_static("theme=dark; gb-access-token=session-token; other=1"),
+    );
+    assert_eq!(
+        token_from_cookie(&headers),
+        Some("session-token".to_string())
+    );
+
+    let mut empty = HeaderMap::new();
+    empty.insert(
+        axum::http::header::COOKIE,
+        HeaderValue::from_static("gb-access-token=; other=1"),
+    );
+    assert_eq!(token_from_cookie(&empty), None);
 }

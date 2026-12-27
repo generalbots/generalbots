@@ -1,6 +1,6 @@
 <!-- Document Canvas -->
         <div class="editor-canvas">
-            <div class="paper-page">
+            <div class="paper-page" id="paper-page">
                 <!-- Title -->
                 <div
                     class="paper-title"
@@ -17,9 +17,6 @@
                     contenteditable="true"
                     data-placeholder="Start writing, or type / for commands..."
                     data-i18n-placeholder="paper-placeholder"
-                    hx-post="/api/ui/paper/autosave"
-                    hx-trigger="keyup changed delay:2000ms"
-                    hx-swap="none"
                 ></div>
             </div>
         </div>

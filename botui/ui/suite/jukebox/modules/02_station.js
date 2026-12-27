@@ -106,6 +106,59 @@
     deps.volumeInput.addEventListener("input", function () {
       deps.applyVolume(deps.volumeInput.value, true);
     });
+
+    function currentPlayback() {
+      return typeof deps.getPlayback === "function" ? deps.getPlayback() : deps.playback;
+    }
+
+    root.addEventListener("keydown", function (event) {
+      if ((deps.isDisposed && deps.isDisposed()) || event.defaultPrevented || event.code !== "Space" || !menu.hidden) return;
+      var tag = event.target && event.target.tagName ? event.target.tagName.toLowerCase() : "";
+      if (tag === "input" || tag === "textarea" || tag === "select" || tag === "button") return;
+      event.preventDefault();
+      var engine = currentPlayback();
+      if (engine) engine.togglePlayback();
+    });
+
+    root.addEventListener("click", function (event) {
+      if (deps.isDisposed && deps.isDisposed()) return;
+      var action = event.target.closest ? event.target.closest("[data-queue-action]") : null;
+      var engine = currentPlayback();
+      if (!action || !root.contains(action) || !engine) return;
+      event.preventDefault();
+      var trackId = action.getAttribute("data-track-id");
+      if (action.getAttribute("data-queue-action") === "play-next") engine.queueTrackNext(trackId);
+      else if (action.getAttribute("data-queue-action") === "remove") engine.removeTrack(trackId);
+    });
+
+    var audio = deps.audio;
+    var progress = deps.progress;
+    var clock = deps.clock;
+    audio.addEventListener("play", function () {
+      if (!(deps.isDisposed && deps.isDisposed())) { deps.setControls(); deps.renderQueue(); }
+    });
+    audio.addEventListener("pause", function () {
+      if (!(deps.isDisposed && deps.isDisposed())) { deps.setControls(); deps.renderQueue(); }
+    });
+    audio.addEventListener("timeupdate", function () {
+      if (deps.isDisposed && deps.isDisposed()) return;
+      var ratio = audio.duration ? audio.currentTime / audio.duration : 0;
+      progress.style.width = (ratio * 100) + "%";
+      clock.textContent = window.GBJukeboxHelpers.formatTime(audio.currentTime);
+    });
+    audio.addEventListener("ended", function () {
+      if (deps.isDisposed && deps.isDisposed()) return;
+      deps.state.current = null;
+      progress.style.width = "0";
+      clock.textContent = "00:00";
+      deps.renderQueue();
+      var engine = currentPlayback();
+      if (deps.state.stationActive && engine && !deps.state.singleTrack) engine.startStation();
+      else {
+        if (deps.state.singleTrack) { deps.state.stationActive = false; deps.state.singleTrack = false; }
+        deps.setControls();
+      }
+    });
   }
 
   window.GBJukeboxStation = { create: create };

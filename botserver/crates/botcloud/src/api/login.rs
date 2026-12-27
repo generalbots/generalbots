@@ -8,6 +8,9 @@ pub(crate) use login_cookie::{
     body_token_allowed, session_cookie_header, signup_resume_cookie,
 };
 
+/// OIDC login sessions use the same lifetime as password login sessions.
+pub(crate) const OIDC_LOGIN_TOKEN_TTL_SECS: u64 = LOGIN_TOKEN_TTL_SECS;
+
 #[path = "login_directory.rs"]
 mod login_directory;
 use login_directory::{

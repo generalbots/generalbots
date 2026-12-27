@@ -1,0 +1,33 @@
+# Paper MVP — documents, version history and AI panel strings.
+
+paper-load-failed = 无法加载文档。
+paper-document-not-found = 未找到文档
+paper-empty-title = 还没有文档
+paper-empty-cta = 创建第一个文档
+paper-search-empty = 未找到文档
+paper-history = 版本历史
+paper-history-title = 版本历史
+paper-history-empty = 还没有保存的版本。保存文档即可创建版本。
+paper-history-save-first = 查看版本历史前请先保存文档。
+paper-history-load-failed = 无法加载版本历史。
+paper-history-preview = 预览
+paper-history-preview-empty = 选择一个版本进行预览。
+paper-history-restore = 恢复此版本
+paper-history-restoring = 正在恢复…
+paper-history-restored = 版本已恢复。
+paper-history-restore-failed = 无法恢复此版本。
+paper-history-words = { $count } 个词
+paper-save-copy = 保存副本
+paper-save-copy-title = 另存副本为
+paper-save-copy-confirm = 保存副本
+paper-save-copy-default = { $title } 副本
+paper-save-copy-done = 副本已保存。
+paper-save-copy-failed = 无法保存副本。
+paper-ai-thinking = 思考中…
+paper-ai-empty-selection = 请先选择文本。
+paper-ai-custom-required = 请输入自定义 AI 命令。
+paper-ai-unavailable = AI 当前不可用。请检查模型配置后重试。
+paper-ai-error = 无法运行 AI 命令。
+paper-export-not-found = 未找到该文档。
+paper-history-loading = 正在加载版本…
+paper-auth-required = 需要身份验证

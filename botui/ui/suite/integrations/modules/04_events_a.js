@@ -183,13 +183,38 @@
         }
     };
 
+    namespace.syncConnection = async function (root, connectionId, button) {
+        var url = namespace.connectionActionUrl(connectionId, "/sync");
+        if (!url) return announce(root, t("integrations-sync-needs-context", "Sync needs a workspace context"));
+        if (button) { button.disabled = true; button.textContent = t("integrations-connector-syncing", "Syncing…"); button.setAttribute("aria-busy", "true"); }
+        var state = namespace.getState(root);
+        try {
+            var outcome = await namespace.fetchJson(url, { method: "POST", body: {} });
+            var detail = namespace.text(outcome.detail, t("integrations-sync-ready", "Connection is ready for its next sync."));
+            if (state && Array.isArray(state.connectors)) {
+                state.connectors = state.connectors.map(function (row) {
+                    if (row.id !== connectionId) return row;
+                    return Object.assign({}, row, { last_sync_at: new Date().toISOString(), last_sync_detail: detail });
+                });
+                namespace.renderConnected(root);
+            }
+            announce(root, t("integrations-sync-completed", "Sync completed: { $detail }", { detail: detail }));
+        } catch (error) {
+            announce(root, t("integrations-sync-failed", "Sync failed. Check the stored credentials and try again."));
+        } finally {
+            if (button && button.isConnected) { button.disabled = false; button.removeAttribute("aria-busy"); }
+            if (button && button.isConnected) { button.textContent = t("integrations-connector-sync", "Sync"); }
+            namespace.loadConnected(root);
+        }
+    };
+
     namespace.revokeConnection = async function (root, connectionId) {
         var url = namespace.connectionActionUrl(connectionId, "");
         if (!url) {
             announce(root, "Revoke needs a workspace context");
             return;
         }
-        var message = t("integrations-revoke-confirm", "Revoke this connection? Its stored credentials will be deleted.");
+        var message = t("integrations-revoke-confirm", "Revoke this connection? It detaches from its Vault credential; the Vault item is kept for reuse and rotation.");
         if (typeof namespace.revokeImpactText === "function") {
             var impact = namespace.revokeImpactText(root, connectionId);
             if (impact) {
@@ -251,6 +276,10 @@
             setTab(root, "files", false);
         } else if (tab === "jobs" || job) {
             setTab(root, "jobs", false);
+        } else if (tab === "access" || tab === "etl" || tab === "connected" || tab === "automations" || tab === "sources") {
+            setTab(root, tab, false);
+        } else if (url.get("provider")) {
+            setTab(root, "explore", false);
         }
     };
 
@@ -373,6 +402,12 @@
         }
         if (name === "jobs" && typeof namespace.jobsActivate === "function") {
             namespace.jobsActivate(root);
+        }
+        if (name === "access" && typeof namespace.activateAccessPanel === "function") {
+            namespace.activateAccessPanel(root);
+        }
+        if (name === "etl" && typeof namespace.activateEtlPanel === "function") {
+            namespace.activateEtlPanel(root);
         }
     }
 

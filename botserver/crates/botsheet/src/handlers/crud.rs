@@ -119,7 +119,10 @@ pub async fn handle_load_sheet(
     let sheet_id = query.id.as_deref().ok_or_else(|| {
         (
             StatusCode::BAD_REQUEST,
-            Json(serde_json::json!({ "error": "Sheet ID is required" })),
+            Json(serde_json::json!({
+                "error": "Sheet ID is required",
+                "code": "sheet_id_required",
+            })),
         )
     })?;
 
@@ -127,7 +130,10 @@ pub async fn handle_load_sheet(
     if sheet_id.is_empty() {
         return Err((
             StatusCode::NOT_FOUND,
-            Json(serde_json::json!({ "error": "Sheet not found" })),
+            Json(serde_json::json!({
+                "error": "Sheet not found",
+                "code": "sheet_not_found",
+            })),
         ));
     }
 

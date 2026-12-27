@@ -51,6 +51,18 @@ pub fn batch(
     prompt
 }
 
+/// Maps the missed source terms back to the exact glossary rules the retry
+/// must apply. Reporting only the source term would ask the model to repeat
+/// the untranslated word instead of the required target form.
+#[must_use]
+pub fn correction_rules(terms: &[GlossaryTerm], missing: &[String]) -> Vec<String> {
+    terms
+        .iter()
+        .filter(|term| missing.iter().any(|source| source == &term.source))
+        .map(|term| format!("{} -> {}", term.source, term.target))
+        .collect()
+}
+
 /// Follow-up for the terms a batch missed, with the segment repeated so the
 /// model answers the same slice it was shown.
 #[must_use]
@@ -304,5 +316,19 @@ mod tests {
         let prompt = correction(&sources(), 1, &["invoice".to_string()]);
         assert!(prompt.contains("invoice"));
         assert!(prompt.contains("1. The invoice is late."));
+    }
+
+    #[test]
+    fn correction_rules_carry_the_required_target_form() {
+        let terms = vec![GlossaryTerm {
+            source: "invoice".to_string(),
+            target: "Fatura".to_string(),
+            note: String::new(),
+            case_sensitive: false,
+        }];
+        let rules = correction_rules(&terms, &["invoice".to_string()]);
+        assert_eq!(rules, vec!["invoice -> Fatura".to_string()]);
+        let prompt = correction(&sources(), 1, &rules);
+        assert!(prompt.contains("invoice -> Fatura"));
     }
 }

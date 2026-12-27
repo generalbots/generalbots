@@ -1,0 +1,35 @@
+# #4766 — plugin fixture, honest load errors and localized audit labels
+
+plugins-remove-confirm = Remover este plugin?
+plugins-load-forbidden-title = É necessária permissão de administrador
+plugins-load-forbidden-desc = Você não tem permissão para gerenciar plugins. Entre com uma conta de administrador.
+plugins-load-rate-limited-title = Muitas requisições
+plugins-load-rate-limited-desc = O servidor está limitando requisições. Aguarde um momento e tente novamente.
+plugins-load-failed-title = Não foi possível carregar os plugins
+plugins-load-failed-desc = Os plugins não puderam ser carregados agora. Tente novamente.
+plugins-upload-error-file = Não foi possível ler o arquivo enviado.
+plugins-upload-error-missing = Escolha um manifesto .json para enviar.
+plugins-upload-error-encoding = O manifesto deve ser JSON UTF-8.
+plugins-upload-error-invalid = O manifesto é inválido.
+plugins-upload-error-name = O nome do plugin não pode conter separadores de caminho.
+plugins-upload-error-sign = Não foi possível assinar o manifesto.
+plugins-upload-error-path = O caminho do manifesto não é seguro.
+plugins-upload-error-serialize = Não foi possível serializar o manifesto.
+plugins-upload-error-save = Não foi possível salvar o manifesto.
+plugins-param-required = obrigatório
+plugins-param-optional = opcional
+plugins-audit-action-install = Instalado
+plugins-audit-action-enable = Ativado
+plugins-audit-action-disable = Desativado
+plugins-audit-action-remove = Removido
+plugins-audit-action-denied = Recusado
+plugins-audit-action-call = Chamada
+plugins-audit-detail-signing = assinatura não configurada
+plugins-audit-detail-unsafe-name = nome de manifesto inseguro
+plugins-audit-detail-signing-failed = falha na assinatura
+plugins-audit-detail-resign-failed = falha ao reassinar
+plugins-audit-detail-drive-write = falha ao gravar no Drive
+plugins-audit-detail-serialize = falha na serialização
+plugins-audit-detail-drive-delete = falha ao excluir do Drive
+plugins-seed-done = Plugins de exemplo disponíveis
+plugins-seed-failed = Não foi possível carregar os plugins de exemplo

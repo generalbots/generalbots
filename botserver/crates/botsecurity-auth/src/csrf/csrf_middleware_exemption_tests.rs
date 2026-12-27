@@ -149,3 +149,25 @@ fn a_verified_internal_service_skips_validation() {
     );
     assert_eq!(decision, CsrfDecision::Skip);
 }
+
+#[test]
+fn oidc_start_and_callback_get_navigations_stay_csrf_exempt_reads() {
+    let cfg = CsrfConfig::default();
+    for path in [
+        "/api/cloud/auth/oauth/google/start",
+        "/api/cloud/auth/oauth/google/callback",
+        "/api/cloud/auth/oauth/microsoft/start",
+        "/api/cloud/auth/oauth/microsoft/callback",
+    ] {
+        assert_eq!(
+            csrf_decision(&cfg, "GET", path, false, false, Some(true), false),
+            CsrfDecision::Skip,
+            "GET {path} must be a read navigation"
+        );
+        assert_eq!(
+            csrf_decision(&cfg, "POST", path, false, false, Some(true), false),
+            CsrfDecision::Validate,
+            "POST {path} must never be CSRF-exempt"
+        );
+    }
+}

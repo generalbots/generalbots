@@ -1,0 +1,35 @@
+# #4766 — plugin fixture, honest load errors and localized audit labels
+
+plugins-remove-confirm = Удалить этот плагин?
+plugins-load-forbidden-title = Требуется разрешение администратора
+plugins-load-forbidden-desc = У вас нет разрешения управлять плагинами. Войдите с учетной записью администратора.
+plugins-load-rate-limited-title = Слишком много запросов
+plugins-load-rate-limited-desc = Сервер ограничивает частоту запросов. Подождите немного и повторите попытку.
+plugins-load-failed-title = Не удалось загрузить плагины
+plugins-load-failed-desc = Плагины сейчас недоступны. Повторите попытку.
+plugins-upload-error-file = Не удалось прочитать загруженный файл.
+plugins-upload-error-missing = Выберите манифест .json для загрузки.
+plugins-upload-error-encoding = Манифест должен быть в формате JSON UTF-8.
+plugins-upload-error-invalid = Манифест недействителен.
+plugins-upload-error-name = Имя плагина не должно содержать разделители пути.
+plugins-upload-error-sign = Не удалось подписать манифест.
+plugins-upload-error-path = Путь манифеста небезопасен.
+plugins-upload-error-serialize = Не удалось сериализовать манифест.
+plugins-upload-error-save = Не удалось сохранить манифест.
+plugins-param-required = обязательный
+plugins-param-optional = необязательный
+plugins-audit-action-install = Установлен
+plugins-audit-action-enable = Включен
+plugins-audit-action-disable = Отключен
+plugins-audit-action-remove = Удален
+plugins-audit-action-denied = Отклонен
+plugins-audit-action-call = Вызов
+plugins-audit-detail-signing = подпись не настроена
+plugins-audit-detail-unsafe-name = небезопасное имя манифеста
+plugins-audit-detail-signing-failed = ошибка подписи
+plugins-audit-detail-resign-failed = ошибка повторной подписи
+plugins-audit-detail-drive-write = ошибка записи в Drive
+plugins-audit-detail-serialize = ошибка сериализации
+plugins-audit-detail-drive-delete = ошибка удаления из Drive
+plugins-seed-done = Доступны примеры плагинов
+plugins-seed-failed = Не удалось загрузить примеры плагинов

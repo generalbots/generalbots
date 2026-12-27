@@ -11,8 +11,21 @@ Monitoring is the system-health app of the suite
 opens `/suite/monitoring/monitoring.html`; every panel is an `hx-get` against
 `/api/monitoring/*`, so the app keeps no state of its own.
 
-The shell is small: a title, a view-toggle button and a "last updated" label that
-polls `/api/monitoring/timestamp` every 5 s. The body is one of two partials.
+The shell is small: a title, view tabs, a live-updates pause button and a
+"last updated" label that polls `/api/monitoring/timestamp` every 5 s. The view
+tabs load one of the app fragments into `#monitoring-panel-body`:
+
+| Tab | Fragment |
+|---|---|
+| Overview | `partials/01_live_view.html` (which then loads the grid partial) |
+| Health | `health.html` |
+| Resources | `resources.html` |
+| Logs | `logs.html` |
+| Alerts | `alerts.html` |
+| Metrics | `metrics.html` |
+| Services | `services.html` |
+
+The body of the Overview tab is one of two partials.
 
 ## Live and grid view
 
@@ -39,6 +52,8 @@ comes from the same observation moment
 | Endpoint | Refresh | Feeds |
 |---|---|---|
 | `/api/monitoring/live/snapshot` | 5 s | Sessions, messages, response time, CPU/memory/disk bars, service probes and the activity ticker |
+| `/api/monitoring/live/tile/{id}` | on tile open and 5 s refresh while open | Current sample, reading history, status changes, SLO/cost/deploy markers, source trace and actions |
+| `/api/monitoring/live/fixture` | on demand | Tenant/branch-scoped deterministic marker fixture |
 
 Each tile carries its own provenance in that payload: `source`, `scope`,
 `observed_at`, `age_seconds` and a `status` of `live`, `stale`, `unknown` or
@@ -54,14 +69,24 @@ The grid view uses the coarser panel endpoints: `/api/monitoring/sessions`,
 
 Clicking (or pressing Enter/Space on) a tile or service node opens the panel in
 `partials/01_live_view.html`. `live-drilldown.js` requests
-`GET /api/monitoring/live/tile/{id}` and renders four sections:
+`GET /api/monitoring/live/tile/{id}` and renders five sections:
 
 | Section | Source |
 |---|---|
 | Summary | Counts per status and the min/max/average of the readings in the window |
 | Readings | The last 180 timestamped readings (15-minute window); metric tiles merge the collector's data points, so their history does not depend on the browser being open |
 | Status changes | Transitions between `live`, `stale`, `unknown` and `offline` with the moment each happened |
+| Markers | SLO, cost and deploy markers for the tile: kind, value, target, detail, status (`ok`, `at-risk`, `breached`, `info`) and timestamp |
 | Source trace | The current sample's source, scope, value, age, freshness-window classification and any probe error, each with a timestamp |
+
+Markers come from a deterministic in-memory fixture scoped by the
+`x-tenant-id` and `x-branch-id` headers (falling back to `default`), in
+`botserver/crates/botmonitoring/src/fixture.rs`. The same scope always returns
+the same marker ids and values, seeding twice does not duplicate entries, and a
+different tenant or branch gets different markers. Every marker carries
+`source: "monitoring fixture"` instead of pretending to be a live measurement;
+the fixture covers the 12 rendered tiles and is also inspectable at
+`GET /api/monitoring/live/fixture`.
 
 The footer offers the actions the reading supports: retry a non-live tile, open
 the service logs panel, or open diagnostics when a tile is unknown/offline. A
@@ -130,7 +155,10 @@ endpoint. Historical series are bounded: each tile keeps the last 180 readings
 `/charts/memory` expose the collector's longer CPU and memory series through
 the resource cards. Per-tile history is not persisted, so it does not survive a
 botserver restart. Alert thresholds are fields of an alert rule, not
-configuration keys.
+configuration keys. SLO, cost and deploy markers are the scoped fixture
+described above, not live cost accounting or a deployment database; they keep
+their `monitoring fixture` source label so the view never presents them as
+measured data.
 
 ## See Also
 

@@ -1,0 +1,27 @@
+<!-- Version History Modal -->
+<div class="modal hidden" id="history-modal">
+    <div class="modal-content paper-history-modal" role="dialog" aria-modal="true" aria-labelledby="paper-history-heading">
+        <div class="modal-header">
+            <h3 id="paper-history-heading" data-i18n="paper-history-title">Version history</h3>
+            <button class="btn-icon close-modal" type="button" title="Close" aria-label="Close" data-i18n-title="action-close" data-i18n-aria-label="action-close">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                    <line x1="18" y1="6" x2="6" y2="18"></line>
+                    <line x1="6" y1="6" x2="18" y2="18"></line>
+                </svg>
+            </button>
+        </div>
+        <div class="modal-body paper-history-body">
+            <div class="paper-history-layout">
+                <div class="paper-history-list" id="paper-history-list" role="list" aria-label="Versions" data-i18n-aria-label="paper-history-title"></div>
+                <div class="paper-history-preview">
+                    <h4 data-i18n="paper-history-preview">Preview</h4>
+                    <pre id="paper-history-preview" data-i18n="paper-history-preview-empty">Select a version to preview it.</pre>
+                    <div class="paper-history-actions">
+                        <button class="btn-primary" type="button" id="paper-history-restore" data-i18n="paper-history-restore" disabled>Restore this version</button>
+                    </div>
+                </div>
+            </div>
+            <p id="paper-history-status" class="paper-history-status" role="status" aria-live="polite"></p>
+        </div>
+    </div>
+</div>

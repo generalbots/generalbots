@@ -12,6 +12,11 @@ pub struct SortRequest {
     pub end_col: u32,
     pub sort_col: u32,
     pub ascending: bool,
+    /// #4835 — false keeps external references address-based (the default);
+    /// true rewrites supported external single-cell dependencies to follow
+    /// moved records. Partial ranges are refused before anything commits.
+    #[serde(default)]
+    pub follow_references: bool,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]

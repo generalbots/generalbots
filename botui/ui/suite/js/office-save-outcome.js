@@ -23,6 +23,8 @@
 
   var REASON_KEYS = {
     structural_change: ["office-save-reason-structural-change", "the slide structure changed"],
+    // #4849 — authored animations/transitions require a rebuilt PPTX package.
+    timing_change: ["office-save-reason-timing-change", "animation and transition timing changed"],
     text_patch_failed: ["office-save-reason-text-patch-failed", "the original package could not be patched"],
     source_unreadable: ["office-save-reason-source-unreadable", "the original package could not be read"],
     no_source_package: ["office-save-reason-no-source-package", "no original package was retained"],
@@ -108,10 +110,9 @@
       "office-save-reason-not-representable",
       "Docs can only write back .docx and .html files"
     ],
-    doc_save_regenerate_failed: [
-      "office-save-reason-regenerate-failed",
-      "the document could not be rebuilt from the text"
-    ],
+    doc_save_regenerate_failed: ["office-save-reason-regenerate-failed", "the document could not be rebuilt from the text"],
+    // #4828 — a compact block patch that no longer addresses the stored body.
+    block_patch_invalid: ["office-save-reason-block-patch-invalid", "the compact block edit did not match the saved document revision"],
     // #4721 Q05 — release-gate refusals from the server response adapter.
     release_rollback: ["office-save-reason-release-rollback", "the new Rust Office writer is stopped by the release rollback switch"],
     release_config_invalid: ["office-save-reason-release-config-invalid", "the Office release configuration is invalid and new Rust writes fail closed"],
@@ -220,6 +221,7 @@
     sheet_copy_produce_failed: "derived_reference",
     sheet_copy_candidate_invalid: "copy_invalid",
     sheet_copy_upload_failed: "write_failed",
+    doc_save_block_patch_invalid: "block_patch_invalid",
     // #4721 Q05 — typed release-gate refusals never fall back silently.
     office_release_rollback_active: "release_rollback",
     office_release_config_invalid: "release_config_invalid", office_release_policy_not_fail_closed: "release_config_invalid",
@@ -249,6 +251,7 @@
     copy_unavailable: ["office-save-next-step-copy-unavailable", "Save the workbook again and use the copy action offered after a read-only refusal."],
     copy_invalid: ["office-save-next-step-copy-invalid", "Retry the copy; if it keeps failing, simplify the workbook or contact support."],
     worksheet_protected: ["office-save-next-step-worksheet-protected", "Unlock the protected sheet or range in the owner account, then retry."],
+    block_patch_invalid: ["office-save-next-step-block-patch-invalid", "Reload the latest revision and retry your edit; your local changes remain in the editor."],
     release_rollback: ["office-save-next-step-release-rollback", "Your edit was kept. Use the existing save route or ask an administrator to re-enable the new writer; it is not retried automatically."],
     release_config_invalid: ["office-save-next-step-release-config-invalid", "Your edit was kept. Ask an administrator to correct the release configuration; the new writer was not used."],
     release_feature_disabled: ["office-save-next-step-release-feature-disabled", "Your edit was kept. Use the existing save route or ask an administrator to enable the feature for test workspaces."],

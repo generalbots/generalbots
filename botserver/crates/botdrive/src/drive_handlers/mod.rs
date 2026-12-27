@@ -62,6 +62,18 @@ struct PublicLinkRow {
 }
 
 mod ai_chat_handler;
+mod archive_ar;
+mod archive_common;
+mod archive_compress_handler;
+mod archive_cpio;
+mod archive_extract_handler;
+mod archive_format;
+mod archive_list_handler;
+mod archive_safe;
+mod archive_service;
+mod archive_tar;
+mod archive_types;
+mod archive_zip;
 mod bucket_scope;
 mod cached_quota;
 mod delete_bot;
@@ -76,6 +88,7 @@ mod open_file;
 mod public_link_url;
 mod read_scope;
 mod search_files;
+mod search_folders;
 mod share_email;
 mod share_email_send;
 mod share_guard;
@@ -87,6 +100,9 @@ mod trash_preview;
 mod upload_binary;
 mod version_list_body;
 
+#[cfg(test)]
+#[path = "archive_tests.rs"]
+mod archive_tests;
 #[cfg(test)]
 #[path = "bucket_scope_tests.rs"]
 mod bucket_scope_tests;
@@ -107,6 +123,9 @@ mod quota_cache_tests;
 mod read_scope_tests;
 
 pub use ai_chat_handler::*;
+pub use archive_compress_handler::*;
+pub use archive_extract_handler::*;
+pub use archive_list_handler::*;
 pub use bucket_scope::*;
 use cached_quota::*;
 pub use delete_bot::*;

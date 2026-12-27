@@ -132,6 +132,18 @@ never labelled unread. Bcc is not stored for a tracked send. A per-message
 notification per message, honouring mute and quiet hours
 (`/api/email/tracking/notifications`).
 
+### Campaign email snapshots
+
+Email campaigns archive one self-contained RFC 5322/MIME `.eml` snapshot per
+recipient attempt, correlated with the campaign, run, recipient, provider
+message ID and delivery status. The archived HTML keeps archived external
+assets as `cid:` inline parts and records every external URL, with its fetch
+status and hash, in the asset manifest. Campaign Studio opens the historical
+preview and downloads the `.eml`; campaign deletion follows the configured
+retention and legal-hold rules. See
+[Campaigns](./campaigns.md#eml-archive) for the storage fields, routes and
+asset limits.
+
 ---
 
 ## Keyboard Shortcuts
@@ -403,6 +415,25 @@ MAIL_OAUTH_REDIRECT_BASE   # optional, defaults to the request host
 Every account shows a **Sync error** badge while the last background pass failed.
 Hover the badge for the reason. Without it an unreachable mailbox was
 indistinguishable from an empty one.
+
+### Sample mailbox fixture
+
+Demo seeding creates a local `demo@generalbots.local` mailbox for each user in
+the dedicated sample tenant. Its deterministic UUIDv5 rows cover eight messages
+across Inbox, Sent, Archive, Work and Finance (unread, flagged and attachment
+messages included), Work/Finance/Personal categories with assignments, a saved
+draft, an archive-newsletters rule and a default signature. Rerunning updates
+the same rows instead of duplicating them (`botserver/crates/botsampledata/src/email.rs`,
+`email_fixture.rs`, `email_objects.rs`).
+
+Messages composed from the demo mailbox are accepted into Sent locally without
+opening an SMTP connection; the confirmation states that no external message
+was sent. Local fixture attachments travel with the message and use the same
+authenticated download route as synced attachments
+(`botserver/crates/botemail/src/attachment_local.rs`). A custom folder in the
+rail lists the messages filed in it, and the plain search fragment
+`/api/ui/email/search` uses the same authenticated, mailbox-scoped search as the
+filtered search view.
 
 ---
 

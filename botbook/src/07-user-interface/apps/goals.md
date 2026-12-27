@@ -21,6 +21,15 @@ grading, archive/restore, periods, hierarchy, templates, AI suggestions,
 cross-app links and the run engine are implemented; the status column below
 names the remaining UI limits honestly.
 
+### Sample workspace
+
+The sample tenant ships the clothing-retailer launch pack with its unit tree,
+aligned objectives, measurable key results and template, plus a deterministic
+MVP fixture: check-in history for every key result, comments on an objective and
+a key result, task and project links, and one off-track overdue key result that
+the Weekly review surfaces. The fixture is scoped to the sample organization and
+branch; rerunning the seed keeps the same rows instead of duplicating them.
+
 ---
 
 ## Features

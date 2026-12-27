@@ -52,7 +52,7 @@ https://{your-host}/api/integrations/oauth/{provider}/callback
 
 | Family | Vendor console | Callback |
 |---|---|---|
-| Google (Gmail, Drive, Calendar, Photos, Forms) | console.cloud.google.com → OAuth consent screen + OAuth client (Web) | `/api/integrations/oauth/gmail/callback`, `/api/integrations/oauth/drive/callback`, … |
+| Google (Gmail, Drive, Calendar, Photos, Forms, Business Profile) | console.cloud.google.com → OAuth consent screen + OAuth client (Web) | `/api/integrations/oauth/gmail/callback`, `/api/integrations/oauth/drive/callback`, … |
 | Microsoft (Outlook, Outlook Calendar, OneDrive, SharePoint) | portal.azure.com → App registrations → Web redirect URI | `/api/integrations/oauth/onedrive/callback`, … |
 | HubSpot | app.hubspot.com → App Marketplace | `/api/integrations/oauth/hubspot/callback` |
 | Intercom | app.intercom.io → Developer Hub | `/api/integrations/oauth/intercom/callback` |
@@ -60,6 +60,7 @@ https://{your-host}/api/integrations/oauth/{provider}/callback
 | Zoom | marketplace.zoom.us → OAuth app | `/api/integrations/oauth/zoom/callback` |
 | Notion | notion.so/my-integrations → External OAuth | `/api/integrations/oauth/notion/callback` |
 | Meta (Instagram, Facebook Pages) | developers.facebook.com → Facebook Login | `/api/integrations/oauth/instagram/callback` |
+| Reddit (organic publishing) | reddit.com/prefs/apps → create web/script app | `/api/integrations/oauth/reddit/callback` |
 
 The bot id travels inside the HMAC-signed `state`, which is what lets one
 callback serve every bot. Stage and production are registered separately
@@ -106,6 +107,7 @@ refresh token instead of a one-hour access token.
 | google_calendar | `https://www.googleapis.com/auth/calendar.events` |
 | google_photos | `https://www.googleapis.com/auth/photoslibrary.readonly` |
 | google_forms | `https://www.googleapis.com/auth/forms.body` |
+| google_business_profile | `https://www.googleapis.com/auth/business.manage` |
 | youtube_analytics | `https://www.googleapis.com/auth/yt-analytics.readonly` |
 | outlook / outlook_calendar / onedrive / sharepoint | `offline_access https://graph.microsoft.com/.default` |
 | instagram | `instagram_basic,instagram_content_publish,pages_show_list,pages_read_engagement,business_management` |
@@ -113,6 +115,19 @@ refresh token instead of a one-hour access token.
 
 Least privilege: request only what enabled actions need; rotate client
 secrets on the vendor console and update Vault in the same window.
+
+### Google Business Profile
+
+Google Business Profile uses its own OAuth provider slug and requests only
+`https://www.googleapis.com/auth/business.manage`; it never reuses the Gmail,
+Drive, Calendar or Forms grant. Enable the Business Profile Account Management,
+Business Information and Local Posts APIs on the Google Cloud project and
+register
+`/api/integrations/oauth/google_business_profile/callback` as an authorized
+redirect URI. After connecting, choose the Business Profile account and
+location in the Integrations picker; the selection is stored as non-secret
+configuration while the access and refresh tokens stay in the Vault envelope
+and are refreshed by the standard token worker.
 
 ## 4. Token lifecycle
 

@@ -58,10 +58,11 @@ async function loadStarredFiles() {
         var html = '<div class="file-list">';
         for (const item of items) {
             var name = item.path.split('/').pop() || item.path;
-            html += '<div class="drive-file-item" data-path="' + escapeHtml(item.path) + '" data-bucket="' + escapeHtml(item.bucket) + '"><div class="file-col file-name-col">' + getFileIcon(name) + '<span class="file-item-name" title="' + escapeHtml(name) + '">' + escapeHtml(name) + '</span></div><div class="file-col file-modified-col">' + escapeHtml(item.bucket) + '</div><div class="file-col file-size-col"></div><div class="file-col file-actions-col"><button type="button" class="btn-icon-sm star-btn active" onclick="window.toggleStar(\'' + escapeJs(item.path) + '\', \'' + escapeJs(item.bucket) + '\', false)" title="Unstar">&#9733;</button></div></div>';
+            html += '<div class="drive-file-item has-more" data-path="' + escapeHtml(item.path) + '" data-name="' + escapeHtml(name) + '" data-bucket="' + escapeHtml(item.bucket) + '" data-type="file"><div class="file-col file-name-col">' + getFileIcon(name) + '<span class="file-item-name" title="' + escapeHtml(name) + '">' + escapeHtml(name) + '</span></div><div class="file-col file-modified-col">' + escapeHtml(item.bucket) + '</div><div class="file-col file-size-col"></div><div class="file-col file-actions-col"><button type="button" class="btn-icon-sm star-btn active" data-star-path="' + escapeHtml(item.path) + '" data-star-bucket="' + escapeHtml(item.bucket) + '" data-starred="1" onclick="event.stopPropagation(); window.toggleStar(\'' + escapeJs(item.path) + '\', \'' + escapeJs(item.bucket) + '\', false)" title="' + escapeHtml(driveT("drive-unstar-action", "Unstar")) + '">&#9733;</button></div></div>';
         }
         html += '</div>';
         content.innerHTML = html;
+        if (typeof bindFileEvents === "function") bindFileEvents();
     } catch (err) {
         driveError(content, loadStarredFiles);
     }
@@ -95,7 +96,9 @@ function refreshRowStars() {
             sessionStorage.getItem("drive-tab") === "starred";
         btn.classList.toggle("active", on);
         btn.textContent = on ? "\u2605" : "\u2606";
-        btn.title = on ? "Unstar" : "Star";
+        btn.title = on
+            ? driveT("drive-unstar-action", "Unstar")
+            : driveT("drive-star-action", "Star");
         btn.setAttribute("data-starred", on ? "1" : "0");
     });
 }
@@ -116,6 +119,7 @@ async function toggleStar(path, bucket, starred) {
                 bucket: bucket || getEffectiveBucket(),
                 path: path,
                 starred: starred !== false,
+                scope: currentScope,
             }),
         });
         var set = starredPathSet();
@@ -123,10 +127,12 @@ async function toggleStar(path, bucket, starred) {
         else set[path] = true;
         window._starredPaths = set;
         refreshRowStars();
-        showNotification(starred === false ? "Removed from starred" : "Added to starred", "success");
+        showNotification(starred === false
+            ? driveT("drive-star-removed", "Removed from starred")
+            : driveT("drive-star-added", "Added to starred"), "success");
         if (sessionStorage.getItem("drive-tab") === "starred") loadStarredFiles();
     } catch (err) {
-        showNotification("Star failed: " + err.message, "error");
+        showNotification(driveT("drive-star-failed", "Star failed: {error}", { error: humanizeError(err.message) }), "error");
     }
 }
 window.toggleStar = toggleStar;
@@ -152,10 +158,11 @@ async function loadSharedFiles() {
         var html = '<div class="file-list">';
         for (const item of items) {
             var name = item.path.split('/').pop() || item.path;
-            html += '<div class="drive-file-item" data-path="' + escapeHtml(item.path) + '" data-bucket="' + escapeHtml(item.bucket) + '"><div class="file-col file-name-col">' + getFileIcon(name) + '<span class="file-item-name" title="' + escapeHtml(name) + '">' + escapeHtml(name) + '</span></div><div class="file-col file-modified-col">' + escapeHtml(item.owner_id) + '</div><div class="file-col file-size-col">' + escapeHtml(item.permissions) + '</div><div class="file-col file-actions-col"></div></div>';
+            html += '<div class="drive-file-item has-more" data-path="' + escapeHtml(item.path) + '" data-name="' + escapeHtml(name) + '" data-bucket="' + escapeHtml(item.bucket) + '" data-type="file"><div class="file-col file-name-col">' + getFileIcon(name) + '<span class="file-item-name" title="' + escapeHtml(name) + '">' + escapeHtml(name) + '</span></div><div class="file-col file-modified-col">' + escapeHtml(item.owner_id) + '</div><div class="file-col file-size-col">' + escapeHtml(item.permissions) + '</div><div class="file-col file-actions-col"></div></div>';
         }
         html += '</div>';
         content.innerHTML = html;
+        if (typeof bindFileEvents === "function") bindFileEvents();
     } catch (err) {
         driveError(content, loadSharedFiles);
     }

@@ -47,10 +47,15 @@
         '/suite/drive/modules/98_actions_versions.js',
         '/suite/drive/modules/98_actions_extra.js',
         '/suite/drive/modules/98_actions_chat.js',
+        '/suite/drive/modules/08_drive_archive_api.js',
+        '/suite/drive/modules/08_drive_archive_ui.js',
+        '/suite/drive/modules/08_preview_archive_dialog.js',
+        '/suite/drive/modules/08_preview_archive_actions.js',
         '/suite/drive/modules/13_sync.js',
         '/suite/drive/modules/13_move.js',
         '/suite/js/free-model-disclosure.js',
         '/suite/drive/modules/15_free_disclosure.js',
+        '/suite/drive/modules/16_gbarchive.js',
     ];
     if (!window.GBSessionCompat) modules.unshift('/suite/js/gb-shared_a.js');
     window.DriveAI = window.DriveAI || null;
@@ -107,6 +112,10 @@
             '/suite/drive/modules/08_format_registry_metadata.js',
             '/suite/drive/modules/08_drive_metadata_api.js',
             '/suite/drive/modules/08_preview_parse.js',
+            '/suite/drive/modules/08_drive_archive_api.js',
+            '/suite/drive/modules/08_drive_archive_ui.js',
+            '/suite/drive/modules/08_preview_archive_dialog.js',
+            '/suite/drive/modules/08_preview_archive_actions.js',
             '/suite/drive/modules/08_preview_render.js',
             '/suite/drive/modules/08_preview_media.js',
             '/suite/drive/modules/08_preview_metadata.js',

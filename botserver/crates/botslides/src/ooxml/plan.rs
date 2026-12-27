@@ -98,6 +98,14 @@ pub struct TextFormat {
     pub rtl: Option<bool>,
 }
 
+/// One run's new unescaped text in an explicit cross-run replacement (#4845).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct RunTextEdit {
+    /// Run index inside the source paragraph's `<a:t>` order.
+    pub run: usize,
+    pub text: String,
+}
+
 /// One paragraph edit, addressed by its position in the source shape.
 #[derive(Debug, Clone, PartialEq)]
 pub enum ParagraphOp {
@@ -108,6 +116,14 @@ pub enum ParagraphOp {
         index: usize,
         run: Option<usize>,
         text: String,
+    },
+    /// Explicit cross-run (or explicit UTF-16 range) replacement (#4845).
+    /// Only the listed `a:t` nodes are patched; `combined` is the validated
+    /// concatenation of the resulting runs.
+    RewriteRuns {
+        index: usize,
+        edits: Vec<RunTextEdit>,
+        combined: String,
     },
     /// The paragraph no longer exists in the model: drop the whole `<a:p>`.
     Remove { index: usize },
@@ -278,6 +294,17 @@ pub struct TableGridPatch {
     pub grid: TableGridPlan,
 }
 
+/// One top-level `p:grpSp` translated by updating only its parent `a:off`
+/// (#4847). Child offsets, extents, `a:chOff`/`a:chExt`, connector targets and
+/// timing stay byte-identical.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct GroupOffsetPatch {
+    /// Persisted `p:cNvPr/@id` of the top-level group.
+    pub group_id: u32,
+    /// New parent `a:off` in EMU, already checked by the shared transform.
+    pub new_off_emu: (i64, i64),
+}
+
 /// Every structural edit of one slide part — shapes added/removed and table
 /// grids rebuilt (#3268). Text-level edits stay in [`SlidePatch`]; the two are
 /// applied in one pass over the part, so shape indices never shift between them.
@@ -286,10 +313,11 @@ pub struct SlideStructure {
     pub part: String,
     pub shapes: ShapeStructure,
     pub tables: Vec<TableGridPatch>,
+    pub groups: Vec<GroupOffsetPatch>,
 }
 
 impl SlideStructure {
     pub fn is_empty(&self) -> bool {
-        self.shapes.is_empty() && self.tables.is_empty()
+        self.shapes.is_empty() && self.tables.is_empty() && self.groups.is_empty()
     }
 }

@@ -2,11 +2,29 @@
   'use strict';
 
   var STORAGE_KEY = 'gb-cloud-theme';
+  var SHARED_KEY = 'gb-theme';
+
+  function normalizePreference(value) {
+    return value === 'light' || value === 'dark' || value === 'system' ? value : 'system';
+  }
+
+  function readCookie() {
+    try {
+      var match = String(document.cookie || '').match(/(?:^|;\s*)gb-theme-pref=([^;]+)/);
+      return match ? normalizePreference(decodeURIComponent(match[1])) : '';
+    } catch (_) {
+      return '';
+    }
+  }
 
   function getStoredTheme() {
     try {
-      var value = window.localStorage.getItem(STORAGE_KEY) || 'system';
-      return value === 'light' || value === 'dark' ? value : 'system';
+      if (window.GBCloudShell && typeof window.GBCloudShell.themePreference === 'function') {
+        return normalizePreference(window.GBCloudShell.themePreference());
+      }
+      var value = localStorage.getItem(SHARED_KEY) || localStorage.getItem(STORAGE_KEY);
+      if (value === 'light' || value === 'dark' || value === 'system') return value;
+      return readCookie() || 'system';
     } catch (_) {
       return 'system';
     }
@@ -46,8 +64,16 @@
   }
 
   function applyTheme(pref) {
-    var theme = pref === 'light' || pref === 'dark' ? pref : 'system';
-    try { window.localStorage.setItem(STORAGE_KEY, theme); } catch (_) { /* storage unavailable */ }
+    var theme = normalizePreference(pref);
+    if (window.GBCloudShell && typeof window.GBCloudShell.applyTheme === 'function') {
+      var applied = window.GBCloudShell.applyTheme(theme);
+      syncButtons(applied.preference);
+      return applied.preference;
+    }
+    try {
+      window.localStorage.setItem(SHARED_KEY, theme);
+      window.localStorage.removeItem(STORAGE_KEY);
+    } catch (_) { /* storage unavailable */ }
     var result = currentPreference();
     syncButtons(result);
     return result;

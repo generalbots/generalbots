@@ -179,7 +179,6 @@ vault-event-share = 已共享
 vault-event-revoke-share = 已撤销共享
 vault-event-delete = 已删除
 vault-event-list-denied = 查看被拒绝
-vault-event-import = 已导入
 vault-event-fixture = 已加载示例数据
 vault-shares-title = 有访问权限的人员
 vault-shares-empty = 尚未与任何人共享。
@@ -203,3 +202,16 @@ vault-error-invalid = 请检查输入值后重试。
 vault-fixture-seeded = 示例数据已就绪。
 vault-fixture-failed = 无法加载示例数据。
 vault-error-secret-missing = 该凭据尚未存储密钥。请使用轮换或重新输入来保存值。
+
+# #4540 — integration references in Vault
+vault-col-references = 集成连接
+vault-reference-badge = 被 { $count } 个使用
+vault-references-hint = 此凭据被 { $count } 个集成连接引用。存在引用时将拒绝删除；请先移除这些连接。
+vault-delete-confirm-in-use = 此凭据被 { $count } 个集成连接引用。存在引用时将拒绝删除。
+vault-error-in-use = 此凭据仍被集成连接引用。请先移除该连接；密钥仍保留在 Vault 中。
+vault-event-integration-accessed = 集成访问
+vault-event-integration-linked = 集成已关联
+vault-event-integration-detached = 集成已分离
+vault-event-rollback = 回滚
+vault-event-delete-denied = 删除被拒绝
+vault-event-import = 已导入

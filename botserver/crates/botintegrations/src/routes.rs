@@ -45,8 +45,20 @@ pub fn configure_connection_routes() -> Router<Arc<IntegrationState>> {
             post(handlers_lifecycle::test_connection),
         )
         .route(
+            "/api/bots/:bot_id/integration-connections/:connection_id/sync",
+            post(handlers_lifecycle::sync_connection),
+        )
+        .route(
             "/api/bots/:bot_id/integration-connections/:connection_id/rotate",
             post(handlers_lifecycle::rotate),
+        )
+        .route(
+            "/api/bots/:bot_id/integration-connections/credentials/import",
+            post(crate::handlers_credential_migration::migrate_legacy),
+        )
+        .route(
+            "/api/bots/:bot_id/integration-connections/credentials/rollback",
+            post(crate::handlers_credential_migration::rollback),
         )
         .route(
             "/api/bots/:bot_id/integration-connections/:connection_id/discord/guilds",
@@ -59,6 +71,38 @@ pub fn configure_connection_routes() -> Router<Arc<IntegrationState>> {
         .route(
             "/api/bots/:bot_id/integration-connections/:connection_id/discord/channel",
             post(crate::discord_handlers::select_channel),
+        )
+        .route(
+            "/api/bots/:bot_id/integration-connections/:connection_id/telegram/chats",
+            get(crate::telegram_handlers::list_chats),
+        )
+        .route(
+            "/api/bots/:bot_id/integration-connections/:connection_id/telegram/chat",
+            post(crate::telegram_handlers::select_chat),
+        )
+        .route(
+            "/api/bots/:bot_id/integration-connections/:connection_id/google-business/accounts",
+            get(crate::google_business_profile_handlers::list_accounts),
+        )
+        .route(
+            "/api/bots/:bot_id/integration-connections/:connection_id/google-business/accounts/:account_id/locations",
+            get(crate::google_business_profile_handlers::list_locations),
+        )
+        .route(
+            "/api/bots/:bot_id/integration-connections/:connection_id/google-business/location",
+            post(crate::google_business_profile_handlers::select_location),
+        )
+        .route(
+            "/api/bots/:bot_id/integration-connections/:connection_id/mastodon/account",
+            get(crate::mastodon_handlers::get_account),
+        )
+        .route(
+            "/api/bots/:bot_id/integration-connections/:connection_id/reddit/subreddits",
+            get(crate::reddit_handlers::list_subreddits),
+        )
+        .route(
+            "/api/bots/:bot_id/integration-connections/:connection_id/reddit/subreddit",
+            post(crate::reddit_handlers::select_subreddit),
         )
         .route(
             "/api/bots/:bot_id/integration-connections/:connection_id/use-for-vibe",

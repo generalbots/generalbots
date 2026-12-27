@@ -10,11 +10,11 @@
     document.addEventListener("keydown", function (e) {
         if ((e.ctrlKey || e.metaKey) && e.key === "s") {
             var dlg = document.querySelector("[id^=window-body-] .vibe-code-editor")
-                || document.getElementById("vibeMonacoHost")
+                || document.getElementById("vibeEditorHost")
                 || document.getElementById("vibeCodeFileList");
             var active = document.activeElement;
             var insideDialog = dlg && active && dlg.contains(active);
-            if (insideDialog || (M.monacoInstance && M.monacoInstance.hasTextFocus && M.monacoInstance.hasTextFocus()) || (M.textarea && M.textarea === active)) {
+            if (insideDialog || (M.editorInstance && M.editorInstance.hasTextFocus && M.editorInstance.hasTextFocus()) || (M.textarea && M.textarea === active)) {
                 e.preventDefault();
                 M.saveFile();
             }
@@ -25,8 +25,9 @@
         build: function (body) {
             body.appendChild(M.sidebar());
             body.appendChild(M.main());
-            M.loadMonaco(function () {
-                M.showMonacoFor(M.state.current || "untitled.txt");
+            M.loadEditorEngine(function (ok) {
+                if (ok && window.GBEditorEngine) M.showEditorFor(M.state.current || "untitled.txt");
+                else M.useTextareaFallback();
             });
             M.loadFiles();
         },
@@ -35,9 +36,9 @@
                 M.confirmDiscard(function () { });
             }
         M.state = { files: [], current: null, loadedPath: null, loading: false, savedContent: null, dirty: false, expandedFolders: {} };
-            if (M.monacoInstance) {
-                try { M.monacoInstance.dispose(); } catch (ignore) { window.gbLogError ? gbLogError(ignore, "teardown") : console.error("teardown", ignore); }
-                M.monacoInstance = null;
+            if (M.editorInstance) {
+                try { M.editorInstance.dispose(); } catch (ignore) { window.gbLogError ? gbLogError(ignore, "teardown") : console.error("teardown", ignore); }
+                M.editorInstance = null;
             }
             if (M.textarea) M.textarea.value = "";
         },

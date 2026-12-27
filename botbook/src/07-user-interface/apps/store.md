@@ -14,8 +14,8 @@ The App Store lists the applications available to this installation and lets you
 | **Browse** | Every application the backend offers, with name and description |
 | **Search** | Find an app by name from the search box |
 | **Preview** | Select an app to read its commands and requirements, and see whether it can actually open in this deployment |
-| **Install / manage** | Add an application to your desktop or remove it from your own layout |
-| **Popularity** | The backend keeps install counts so ranking survives navigation |
+| **Install / manage** | Install an app, remove it from your own layout, pin or unpin it from your launcher |
+| **Popularity** | The backend keeps tenant/branch-scoped install counts, seeded deterministically, so ranking survives navigation and reloads |
 
 The preview is a preflight, not a promise. An app that the running build does not
 compile, that needs a component this image does not install, or that has no launch
@@ -32,6 +32,13 @@ Two different gates control what you see, and it is worth knowing which is which
 | **App Store install** | You | Controls your own desktop layout, within what the installation makes available |
 
 Installing from the store cannot reveal an application the product configuration has withheld — Preview mode decides that.
+
+## Install, remove, pin and popularity
+
+- **Install** calls `POST /api/apps/install` and records the app for the signed-in user in the current tenant/branch scope.
+- **Remove** calls `POST /api/apps/uninstall`; it clears that user's install and pin, and only decreases popularity when the user's own install had increased it.
+- **Pin / Unpin** calls `POST /api/apps/pin` (or `GET /api/apps/pin` to read the current installed and pinned ids). Pins update the launcher layout and survive navigation and reload.
+- **Popularity** is read from `GET /api/apps/install/stats` (also served by `GET /api/apps/install`). Fresh scopes receive deterministic, idempotent seeded counts so the ranking is present immediately; repeated reads and retries never inflate it. Every counter and layout is partitioned by tenant and branch.
 
 ## Opening it
 

@@ -924,6 +924,27 @@ impl ProjectService {
         .await
     }
 
+    pub async fn update_resource_durable(
+        &self,
+        resource: Resource,
+        expected_revision: Option<u64>,
+    ) -> Result<Option<Resource>, ProjectStoreError> {
+        let project_id = resource.project_id;
+        let resource_id = resource.id;
+        self.commit_staged(project_id, expected_revision, move |maps| {
+            let Some(existing) = maps.2.get(&resource_id) else {
+                return Ok((None, false));
+            };
+            if existing.project_id != project_id {
+                return Ok((None, false));
+            }
+            maps.2.insert(resource_id, resource.clone());
+            Self::bump_project(maps, project_id);
+            Ok((Some(resource), true))
+        })
+        .await
+    }
+
     pub async fn delete_resource_durable(
         &self,
         resource_id: Uuid,
@@ -938,6 +959,11 @@ impl ProjectService {
                 return Ok((false, false));
             }
             maps.3.retain(|_, assignment| assignment.resource_id != resource_id);
+            for task in maps.1.values_mut() {
+                if task.project_id == project_id {
+                    task.assigned_to.retain(|id| *id != resource_id);
+                }
+            }
             let removed = maps.2.remove(&resource_id).is_some();
             Self::bump_project(maps, project_id);
             Ok((removed, removed))
@@ -970,8 +996,15 @@ impl ProjectService {
                 return Ok((None, false));
             }
             let cost = work_hours * resource.standard_rate.unwrap_or(0.0) as f32;
+            let existing_id = maps
+                .3
+                .values()
+                .find(|assignment| {
+                    assignment.task_id == task_id && assignment.resource_id == resource_id
+                })
+                .map(|assignment| assignment.id);
             let assignment = ResourceAssignment {
-                id: Uuid::new_v4(),
+                id: existing_id.unwrap_or_else(Uuid::new_v4),
                 task_id,
                 resource_id,
                 units,
@@ -992,6 +1025,39 @@ impl ProjectService {
             if let Some(task) = maps.1.get_mut(&task_id) {
                 if !task.assigned_to.contains(&resource_id) {
                     task.assigned_to.push(resource_id);
+                }
+            }
+            Self::bump_project(maps, project_id);
+            Ok((Some(assignment), true))
+        })
+        .await
+    }
+
+    pub async fn remove_assignment_durable(
+        &self,
+        task_id: Uuid,
+        assignment_id: Uuid,
+        expected_revision: Option<u64>,
+    ) -> Result<Option<ResourceAssignment>, ProjectStoreError> {
+        let Some(task_snapshot) = self.get_task(task_id).await else {
+            return Ok(None);
+        };
+        let project_id = task_snapshot.project_id;
+        self.commit_staged(project_id, expected_revision, move |maps| {
+            let Some(assignment) = maps.3.get(&assignment_id).cloned() else {
+                return Ok((None, false));
+            };
+            if assignment.task_id != task_id {
+                return Ok((None, false));
+            }
+            maps.3.remove(&assignment_id);
+            let still_assigned = maps.3.values().any(|other| {
+                other.task_id == task_id && other.resource_id == assignment.resource_id
+            });
+            if !still_assigned {
+                if let Some(task) = maps.1.get_mut(&task_id) {
+                    task.assigned_to
+                        .retain(|id| *id != assignment.resource_id);
                 }
             }
             Self::bump_project(maps, project_id);

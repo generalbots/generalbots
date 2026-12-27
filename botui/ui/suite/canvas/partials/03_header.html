@@ -91,6 +91,36 @@
                 </button>
                 <button
                     class="btn-secondary"
+                    onclick="saveCanvasVersion()"
+                    title="Save Version"
+                    data-i18n-title="canvas-save-version-title"
+                    aria-label="Save Version"
+                    data-i18n-aria-label="canvas-save-version"
+                >
+                    <span data-i18n="canvas-save-version">Save Version</span>
+                </button>
+                <button
+                    class="btn-secondary"
+                    onclick="importSvg()"
+                    title="Import SVG"
+                    data-i18n-title="canvas-import-svg-title"
+                    aria-label="Import SVG"
+                    data-i18n-aria-label="canvas-import-svg"
+                >
+                    <span data-i18n="canvas-import-svg">Import SVG</span>
+                </button>
+                <button
+                    class="btn-secondary"
+                    onclick="openCanvasComments()"
+                    title="Comments"
+                    data-i18n-title="canvas-comments-title"
+                    aria-label="Comments"
+                    data-i18n-aria-label="canvas-comments"
+                >
+                    <span data-i18n="canvas-comments">Comments</span>
+                </button>
+                <button
+                    class="btn-secondary"
                     onclick="exportCanvas()"
                 >
                     <span><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg></span><span data-i18n="canvas-export"> Export

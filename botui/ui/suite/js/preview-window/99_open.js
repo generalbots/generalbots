@@ -20,6 +20,9 @@
   var focusPreview = N.focusPreview;
   var previewOwnsFocus = N.previewOwnsFocus;
   var setZoom = N.setZoom;
+  var saveToDrive = N.saveToDrive;
+  var shareFile = N.shareFile;
+  var openInTab = N.openInTab;
   var assistRef = null;
   var closeObserver = null;
 
@@ -85,15 +88,17 @@
         var signature = signatureOf(data.bytes);
         if (signature === state.signature) {
           state.stable += 1;
-          if (state.stable === STABLE_CYCLES) {
-            status(t("preview-up-to-date", "Up to date"), "ok");
-            stop();
+          if (state.stable >= STABLE_CYCLES) {
+            status(t("preview-up-to-date-watching", "Up to date · watching for changes"), "ok");
           }
           return;
         }
         state.signature = signature;
         state.stable = 0;
         render(data.bytes, data.mime);
+        if (N.recents) {
+          N.recents.record(state, signature, byId("gbPreviewBody"));
+        }
         status(t("preview-updated-watching", "Updated · watching for changes"), "busy");
       })
       .catch(function (err) {
@@ -101,87 +106,6 @@
         status(t("preview-failed", "Preview failed: {error}", { error: err.message }), "error");
       });
   }
-  function bytesToBase64(bytes) {
-    var binary = "";
-    var chunk = 0x8000;
-    for (var i = 0; i < bytes.length; i += chunk) {
-      binary += String.fromCharCode.apply(null, bytes.subarray(i, i + chunk));
-    }
-    return btoa(binary);
-  }
-
-  function saveToDrive() {
-    if (!state.conversation || !state.path) return;
-    var source = {
-      conversation: state.conversation,
-      path: state.path,
-      name: currentName(),
-      generation: state.generation,
-    };
-    status(t("preview-saving", "Saving to Drive…"), "busy");
-    var owner = window.__GB_SESSION__;
-    fetchPreviewFile(source.conversation, source.path)
-      .then(function (bytes) {
-        return previewRequest("/api/files/buckets")
-          .then(function (r) { return r.ok ? r.json() : []; })
-          .catch(function () { return []; })
-          .then(function (list) {
-            var items = Array.isArray(list) ? list : (list && list.buckets) || [];
-            var names = items.map(function (b) { return b && (b.name || b.bucket || b); })
-              .filter(function (n) { return typeof n === "string" && n; });
-            var bucket = names.filter(function (n) { return /\.gbai$/.test(n); })[0] || names[0];
-            var body = { path: source.name, content: bytesToBase64(bytes), scope: "user" };
-            if (bucket) body.bucket = bucket;
-            if (owner !== window.__GB_SESSION__) throw new Error("Session changed");
-            return previewRequest("/api/files/write", {
-              method: "POST", headers: { "Content-Type": "application/json" },
-              body: JSON.stringify(body)
-            });
-          });
-      })
-      .then(function (res) {
-        if (!res.ok) throw new Error("HTTP " + res.status);
-        if (source.generation === state.generation && source.path === state.path) {
-          status(t("preview-saved", "Saved to Drive") + ": " + source.name, "ok");
-        } else if (window.GBToasts) {
-          window.GBToasts.show(t("preview-saved", "Saved to Drive"), source.name, "success");
-        }
-      })
-      .catch(function (err) {
-        status(t("preview-save-failed", "Save failed: {error}", { error: err.message }), "error");
-      });
-  }
-  function shareFile() {
-    if (!state.conversation || !state.path) return;
-    status(t("preview-creating-link", "Creating share link…"), "busy");
-    var headers = { "Content-Type": "application/json" };
-    var path = String(state.path || "");
-    var file = path.indexOf("output/") === 0 ? path : "output/" + path.replace(/^\/+/, "");
-    previewRequest("/api/agent/drive/share", {
-      method: "POST", headers: headers, credentials: "same-origin",
-      body: JSON.stringify({ conversation_id: state.conversation, file: file })
-    })
-      .then(function (res) {
-        if (!res.ok) throw new Error("HTTP " + res.status);
-        return res.json();
-      })
-      .then(function (data) {
-        var url = (data && data.url) || "";
-        if (!url) throw new Error(t("preview-no-link", "no link"));
-        var absolute = url.indexOf("http") === 0 ? url : window.location.origin + url;
-        var copy = window.gbCopyText ? window.gbCopyText(absolute) : Promise.reject(new Error("copy"));
-        return Promise.resolve(copy).then(function () {
-          status(t("preview-link-copied", "Share link copied"), "ok");
-        }).catch(function () {
-          status(t("preview-link-manual", "Link ready — copy it manually"), "ok");
-          if (window.GBToasts) window.GBToasts.show(t("preview-link-ready", "Link ready"), absolute, "warning");
-        });
-      })
-      .catch(function (err) {
-        status(t("preview-share-failed", "Share failed: {error}", { error: err.message }), "error");
-      });
-  }
-
   function renderNav() {
     var position = byId("gbPreviewPosition");
     var prev = byId("gbPreviewPrevious");
@@ -230,7 +154,7 @@
         });
       };
     }
-    if (open) { open.disabled = !url; open.onclick = openInApp; }
+    if (open) { open.disabled = !url; open.onclick = openInTab; }
     var openApp = byId("gbPreviewOpenApp");
     if (openApp) openApp.disabled = !url;
     renderNav();
@@ -303,7 +227,7 @@
           N.recents.restoreView(state, body);
           N.recents.record(state, state.signature, body);
         }
-        status(t("preview-updated-watching", "Updated · watching for changes"), "busy");
+        status(t("preview-up-to-date-watching", "Up to date · watching for changes"), "ok");
       })
       .catch(function (err) {
         if (generation !== state.generation) return;
@@ -425,6 +349,7 @@
     previous: function () { navigate(-1); },
     setZoom: setZoom,
     openInApp: openInApp,
+    openInTab: openInTab,
     close: closePreview
   };
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", bind);
@@ -433,9 +358,9 @@
   N.stop = stop;
   N.release = release;
   N.poll = poll;
-  N.bytesToBase64 = bytesToBase64;
   N.saveToDrive = saveToDrive;
   N.shareFile = shareFile;
+  N.openInTab = openInTab;
   N.setName = setName;
   N.renderNav = renderNav;
   N.openInApp = openInApp;

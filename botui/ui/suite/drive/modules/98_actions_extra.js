@@ -1,10 +1,6 @@
 "use strict";
 
 
-function driveT(key, fallback, params) {
-  return typeof window.gbT === "function" ? window.gbT(key, fallback, params) : fallback;
-}
-
 function duplicateItem(path, bucket) {
     const fileName = path.split("/").pop() || "file";
     const dot = fileName.lastIndexOf(".");
@@ -14,7 +10,7 @@ function duplicateItem(path, bucket) {
     const parent = currentPath;
     const newName = base + " (copy)" + ext;
     const newPath = parent ? parent + "/" + newName : newName;
-    apiRequest("/copy", {
+    return apiRequest("/copy", {
         method: "POST",
         body: JSON.stringify({
             source_bucket: bucket || driveBucketForPath(path),
@@ -24,10 +20,10 @@ function duplicateItem(path, bucket) {
             scope: currentScope,
         }),
     }).then(function() {
-        showNotification('Duplicated as "' + newName + '"', "success");
+        showNotification(driveT("drive-duplicated-as", 'Duplicated as "{name}"', { name: newName }), "success");
         loadFiles(currentPath, currentBucket);
     }).catch(function(err) {
-        showNotification("Duplicate failed: " + err.message, "error");
+        showNotification(driveT("drive-duplicate-failed", "Duplicate failed: {error}", { error: humanizeError(err.message) }), "error");
     });
 }
 
@@ -40,9 +36,9 @@ function copyLink(path) {
 async function copyPathToClipboard(path) {
     try {
         if (!(await gbCopyText(path))) throw new Error("clipboard unavailable");
-        showNotification("Path copied", "success");
+        showNotification(driveT("drive-path-copied", "Path copied"), "success");
     } catch (err) {
-        showNotification("Copy path failed: " + err.message, "error");
+        showNotification(driveT("drive-copy-path-failed", "Copy path failed: {error}", { error: humanizeError(err.message) }), "error");
     }
 }
 
@@ -51,17 +47,19 @@ async function pasteInto(folderPath) {
     const operation = clipboardOperation;
     var processed = 0;
     var failed = [];
+    var destBucket = driveBucketForPath(folderPath) || getEffectiveBucket() || currentBucket;
     for (const sourcePath of clipboardFiles) {
         const fileName = sourcePath.split("/").pop();
-        const destPath = folderPath + "/" + fileName;
+        const destPath = folderPath ? folderPath + "/" + fileName : fileName;
         try {
             const endpoint = operation === "copy" ? "/copy" : "/move";
+            var sourceBucket = clipboardFileBuckets[sourcePath] || driveBucketForPath(sourcePath) || getEffectiveBucket();
             await apiRequest(endpoint, {
                 method: "POST",
                 body: JSON.stringify({
-                    source_bucket: getEffectiveBucket(),
+                    source_bucket: sourceBucket,
                     source_path: sourcePath,
-                    dest_bucket: getEffectiveBucket(),
+                    dest_bucket: destBucket,
                     dest_path: destPath,
                     scope: currentScope,
                 }),
@@ -82,9 +80,11 @@ async function pasteInto(folderPath) {
             clipboardOperation = null;
         }
     }
-    var summary = (operation === "copy" ? "Copied" : "Moved") + " " + processed + " item(s) into " + folderPath;
+    var summary = operation === "copy"
+        ? driveT("drive-clipboard-copied", "Copied {count} item(s)", { count: processed })
+        : driveT("drive-clipboard-moved", "Moved {count} item(s)", { count: processed });
     if (failed.length) {
-        showNotification(summary + "; " + failed.length + " failed and kept for retry", "error");
+        showNotification(summary + "; " + driveT("drive-clipboard-paste-failed", "{count} item(s) failed and were kept for retry", { count: failed.length }), "error");
     } else {
         showNotification(summary, "success");
     }
@@ -129,7 +129,7 @@ function openMicrosoftProjectFromDrive(path, bucket) {
 function uploadClipboardFiles(fileList) {
     const files = Array.from(fileList).filter(function(f) { return f && f.size > 0; });
     if (files.length === 0) return;
-    showNotification("Uploading " + files.length + " pasted file(s)...", "info");
+    showNotification(driveT("drive-uploading-pasted", "Uploading {count} pasted file(s)...", { count: files.length }), "info");
     files.forEach(function(file) {
         const reader = new FileReader();
         reader.onload = function() {
@@ -142,14 +142,33 @@ function uploadClipboardFiles(fileList) {
                     scope: currentScope,
                 }),
             }).then(function() {
-                showNotification("Uploaded " + file.name, "success");
+                showNotification(driveT("drive-uploaded-name", "Uploaded {name}", { name: file.name }), "success");
                 loadFiles(currentPath, currentBucket);
             }).catch(function(err) {
-                showNotification("Upload failed for " + file.name + ": " + err.message, "error");
+                showNotification(driveT("drive-upload-failed-for", "Upload failed for {name}: {error}", { name: file.name, error: humanizeError(err.message) }), "error");
             });
         };
         reader.readAsDataURL(file);
     });
+}
+
+function compressSelectionToZip(path) {
+    if (!path) return null;
+    if (window.DriveArchiveActions && typeof window.DriveArchiveActions.compressFromMenu === "function") {
+        var isFolder = false;
+        try {
+            var selector = '[data-path="' + String(path).replace(/["\\]/g, "\\$&") + '"]';
+            var row = document.querySelector(selector);
+            isFolder = !!(row && row.dataset && row.dataset.type === "folder");
+        } catch (e) { /* selector fallback */ }
+        var bucket = driveBucketForPath(path) || getEffectiveBucket();
+        return window.DriveArchiveActions.compressFromMenu(path, bucket, isFolder);
+    }
+    return null;
+}
+
+function compressToZip(path) {
+    return compressSelectionToZip(path);
 }
 
 function shareFolder(path, bucket) {
@@ -166,7 +185,7 @@ function shareFolder(path, bucket) {
     header.style.cssText = "display:flex;justify-content:space-between;align-items:center;margin-bottom:16px;";
     var title = document.createElement("h3");
     title.style.cssText = "margin:0;color:var(--id-muted);font-size:1.25rem;";
-    title.textContent = "Share folder \u201c" + folderName + "\u201d";
+    title.textContent = driveT("drive-share-folder-title", 'Share folder "{name}"', { name: folderName });
     var close = document.createElement("button");
     close.type = "button";
     close.setAttribute("aria-label", driveT("action-close", "Close"));
@@ -187,7 +206,7 @@ function shareFolder(path, bucket) {
     email.type = "email";
     email.name = "email";
     email.required = true;
-    email.placeholder = "colleague@example.com";
+    email.placeholder = driveT("drive-share-recipient-placeholder", "Email or username");
     email.style.cssText = "width:100%;padding:8px 10px;border-radius: var(--id-radius-sm);border:1px solid var(--id-line);background:var(--id-paper);color:var(--id-muted);";
 
     var roleLabel = document.createElement("label");
@@ -235,7 +254,7 @@ function shareFolder(path, bucket) {
         var recipient = email.value.trim();
         if (!recipient) return;
         submit.disabled = true;
-        status.textContent = "Sharing\u2026";
+        status.textContent = driveT("drive-sharing", "Sharing…");
         apiRequest("/share", {
             method: "POST",
             body: JSON.stringify({
@@ -243,7 +262,7 @@ function shareFolder(path, bucket) {
                 path: path,
                 recipient_id: recipient,
                 permissions: role.value,
-                scope: "user"
+                scope: currentScope || "user"
             })
         }).then(function () {
             var roleText = role.value === "write"
@@ -251,13 +270,15 @@ function shareFolder(path, bucket) {
               : driveT("drive-can-view", "Can view");
             status.textContent = driveT(
               "drive-shared-with",
-              "Shared with " + recipient + " as " + roleText + ".",
+              "Shared with {recipient} as {role}.",
               { recipient: recipient, role: roleText }
             );
             email.value = "";
             if (typeof loadFiles === "function") loadFiles();
         }).catch(function (err) {
-            status.textContent = err && err.body && err.body.error ? err.body.error : "Could not share the folder.";
+            status.textContent = err && err.body && err.body.error
+                ? humanizeError(err.body.error)
+                : driveT("drive-share-failed-generic", "Could not share the folder.");
         }).then(function () {
             submit.disabled = false;
         });

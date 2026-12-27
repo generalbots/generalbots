@@ -171,8 +171,8 @@ pub fn list_for_message(
     uid: i64,
 ) -> Result<Vec<MailAttachment>, String> {
     if uid <= 0 {
-        // A copy stored without an IMAP UID has no parts to read.
-        return Ok(Vec::new());
+        // A locally seeded copy keeps its fixture parts in `flags`.
+        return crate::attachment_local::list_local(pool, account_id, folder, uid);
     }
     let raw = raw_message(pool, account_id, folder, uid)?;
     let parsed = mailparse::parse_mail(&raw).map_err(|e| format!("Failed to parse message: {e}"))?;
@@ -189,7 +189,7 @@ pub fn fetch_part(
     index: usize,
 ) -> Result<Option<(MailAttachment, Vec<u8>)>, String> {
     if uid <= 0 {
-        return Ok(None);
+        return crate::attachment_local::fetch_local(pool, account_id, folder, uid, index);
     }
     let raw = raw_message(pool, account_id, folder, uid)?;
     let parsed = mailparse::parse_mail(&raw).map_err(|e| format!("Failed to parse message: {e}"))?;

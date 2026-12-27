@@ -1,0 +1,35 @@
+# #4766 — plugin fixture, honest load errors and localized audit labels
+
+plugins-remove-confirm = Supprimer ce plugin ?
+plugins-load-forbidden-title = Une autorisation d'administrateur est requise
+plugins-load-forbidden-desc = Vous n'avez pas l'autorisation de gérer les plugins. Connectez-vous avec un compte administrateur.
+plugins-load-rate-limited-title = Trop de requêtes
+plugins-load-rate-limited-desc = Le serveur limite les requêtes. Patientez un instant et réessayez.
+plugins-load-failed-title = Impossible de charger les plugins
+plugins-load-failed-desc = Les plugins ne peuvent pas être chargés pour le moment. Réessayez.
+plugins-upload-error-file = Impossible de lire le fichier envoyé.
+plugins-upload-error-missing = Choisissez un manifeste .json à envoyer.
+plugins-upload-error-encoding = Le manifeste doit être un JSON UTF-8.
+plugins-upload-error-invalid = Le manifeste est invalide.
+plugins-upload-error-name = Le nom du plugin ne doit pas contenir de séparateur de chemin.
+plugins-upload-error-sign = Impossible de signer le manifeste.
+plugins-upload-error-path = Le chemin du manifeste n'est pas sûr.
+plugins-upload-error-serialize = Impossible de sérialiser le manifeste.
+plugins-upload-error-save = Impossible d'enregistrer le manifeste.
+plugins-param-required = obligatoire
+plugins-param-optional = facultatif
+plugins-audit-action-install = Installé
+plugins-audit-action-enable = Activé
+plugins-audit-action-disable = Désactivé
+plugins-audit-action-remove = Supprimé
+plugins-audit-action-denied = Refusé
+plugins-audit-action-call = Appel
+plugins-audit-detail-signing = signature non configurée
+plugins-audit-detail-unsafe-name = nom de manifeste non sûr
+plugins-audit-detail-signing-failed = échec de signature
+plugins-audit-detail-resign-failed = échec de re-signature
+plugins-audit-detail-drive-write = échec d'écriture dans Drive
+plugins-audit-detail-serialize = échec de sérialisation
+plugins-audit-detail-drive-delete = échec de suppression dans Drive
+plugins-seed-done = Plugins d'exemple disponibles
+plugins-seed-failed = Impossible de charger les plugins d'exemple

@@ -6,6 +6,18 @@ pub async fn batch_delete(
     Path(name): Path<String>,
     Json(payload): Json<BatchDeleteRequest>,
 ) -> Result<Json<ApiResult>, (StatusCode, Json<serde_json::Value>)> {
+    require_database_admin(&headers)?;
+    batch_delete_authorized(state, headers, Path(name), Json(payload)).await
+}
+
+/// Caller must already have enforced administrator authorization (chat
+/// catalog admin-only verbs). HTTP routes use [`batch_delete`].
+pub async fn batch_delete_authorized(
+    State(state): State<Arc<AppState>>,
+    headers: HeaderMap,
+    Path(name): Path<String>,
+    Json(payload): Json<BatchDeleteRequest>,
+) -> Result<Json<ApiResult>, (StatusCode, Json<serde_json::Value>)> {
     let bot_id = extract_bot_id(&headers)?;
     let safe_name = sanitize_identifier(&name);
     if safe_name != name {

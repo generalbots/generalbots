@@ -131,8 +131,13 @@
             if (entry.cancelled || seq !== entry.requestSeq) return null;
             entry.loadedSheet = null;
             entry.state = 'error';
-            entry.loadError = 'Could not open ' + (fileName || 'file') + ' from Drive (' +
-              (err && err.message ? err.message : 'network error') + ').';
+            entry.loadError = typeof _t === 'function'
+              ? _t('sheet-drive-open-failed', 'Could not open {file} from Drive ({error}).', {
+                  file: fileName || _t('common.spreadsheet', 'Spreadsheet'),
+                  error: err && err.message ? err.message : 'network error',
+                })
+              : 'Could not open ' + (fileName || 'file') + ' from Drive (' +
+                (err && err.message ? err.message : 'network error') + ').';
             return null;
           });
         entry.boot = request;

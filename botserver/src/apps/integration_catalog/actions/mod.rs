@@ -1,15 +1,19 @@
 mod aws;
+mod brevo;
 mod business;
 mod collaboration;
 mod developer;
+mod linkedin_organic;
 mod office;
 mod social;
 mod transactions;
 
 pub(crate) use aws::*;
+pub(crate) use brevo::*;
 pub(crate) use business::*;
 pub(crate) use collaboration::*;
 pub(crate) use developer::*;
+pub(crate) use linkedin_organic::*;
 pub(crate) use office::*;
 pub(crate) use social::*;
 pub(crate) use transactions::*;

@@ -1,6 +1,7 @@
 use super::*;
 use super::list_files::is_sample_key;
 use crate::layout_structure::LayoutLocation;
+use std::time::{Duration, Instant};
 
 /// #1638 — Drive search across the caller's buckets, matching file names and
 /// (bounded) text extracted from the file bodies.
@@ -70,44 +71,75 @@ pub async fn search_files(
     // listing order survives inside each group.
     let mut hits: Vec<(u8, FileListItem)> = Vec::new();
     let mut content_scanned = 0usize;
+    let mut seen_folders: std::collections::HashSet<(String, String)> =
+        std::collections::HashSet::new();
+    // Search is interactive: bound the body scan instead of hanging a UI
+    // request for tens of seconds behind 120 sequential S3 GETs.
+    let scan_deadline = Instant::now() + SEARCH_CONTENT_BUDGET;
 
     for bucket in &buckets {
-        let keys = match drive.list_objects(bucket, list_prefix).await {
-            Ok(keys) => keys,
+        // One metadata listing gives keys and sizes (no second LIST call).
+        let objects = match drive
+            .list_objects_with_metadata(bucket, list_prefix)
+            .await
+        {
+            Ok(objects) => objects,
             Err(e) => {
                 warn!("search: listing {bucket} failed: {e}");
                 continue;
             }
         };
 
-        let mut sizes: std::collections::HashMap<String, u64> = std::collections::HashMap::new();
-        if let Ok(objects) = drive
-            .list_objects_with_metadata(bucket, Some(&prefix))
-            .await
-        {
-            for object in objects {
-                sizes.insert(object.key, object.size);
-            }
-        }
-
         // Walk the keys themselves: build_file_list_items collapses nested
         // objects into their top-level folder, so a file inside a folder was
-        // invisible to search.
-        for key in keys {
-            if key.ends_with('/') || is_sample_key(&key) {
+        // invisible to search. Folder markers and parent folders are included
+        // as folder rows so a created folder is findable by name too.
+        for object in objects {
+            let key = object.key;
+            if is_sample_key(&key) {
+                continue;
+            }
+            if key.split('/').any(|part| part == ".versions" || part == ".trash") {
+                continue;
+            }
+            for (folder_name, folder_path) in
+                super::search_folders::matching_folders(list_prefix, &key, &query_lower)
+            {
+                if seen_folders.insert((bucket.clone(), folder_path.clone())) {
+                    hits.push((
+                        1,
+                        FileListItem {
+                            name: folder_name,
+                            path: folder_path,
+                            is_dir: true,
+                            size: 0,
+                            modified: None,
+                            is_kb: false,
+                            is_public: false,
+                            bucket: (buckets.len() > 1).then(|| bucket.clone()),
+                            match_kind: Some("name".to_string()),
+                            match_location: None,
+                        },
+                    ));
+                }
+            }
+            if key.ends_with('/') {
                 continue;
             }
             let Some(name) = key.rsplit('/').next().filter(|name| !name.is_empty()) else {
                 continue;
             };
             let name_match = name.to_lowercase().contains(&query_lower);
-            let content =
-                if !name_match && search_content && content_scanned < SEARCH_MAX_CONTENT_FILES {
-                    content_scanned += 1;
-                    object_contains_query(drive.as_ref(), bucket, &key, name, &query_lower).await
-                } else {
-                    ContentMatch::None
-                };
+            let content = if !name_match
+                && search_content
+                && content_scanned < SEARCH_MAX_CONTENT_FILES
+                && Instant::now() < scan_deadline
+            {
+                content_scanned += 1;
+                object_contains_query(drive.as_ref(), bucket, &key, name, &query_lower).await
+            } else {
+                ContentMatch::None
+            };
             if !name_match && content.is_none() {
                 continue;
             }
@@ -124,7 +156,7 @@ pub async fn search_files(
                     name: name.to_string(),
                     path: key.clone(),
                     is_dir: false,
-                    size: sizes.get(&key).copied().unwrap_or(0),
+                    size: object.size,
                     modified: None,
                     is_kb: key.contains(".gbkb"),
                     is_public: false,
@@ -147,6 +179,11 @@ pub async fn search_files(
 /// still findable by name.
 const SEARCH_MAX_CONTENT_FILES: usize = 120;
 const SEARCH_MAX_CONTENT_BYTES: usize = 4 * 1024 * 1024;
+/// Wall-clock budget for the interactive body scan. Name matches are always
+/// complete; body matches stop once the budget is spent instead of hanging.
+const SEARCH_CONTENT_BUDGET: Duration = Duration::from_secs(6);
+/// Per-object read timeout for body scanning.
+const SEARCH_READ_TIMEOUT: Duration = Duration::from_secs(3);
 
 fn is_text_like(ext: &str) -> bool {
     matches!(
@@ -270,10 +307,15 @@ async fn object_contains_query(
     if !is_text_like(&ext) && !office && !layout {
         return ContentMatch::None;
     }
-    let bytes = match drive.get_object(bucket, key).await {
-        Ok(bytes) => bytes,
-        Err(e) => {
+    let bytes = match tokio::time::timeout(SEARCH_READ_TIMEOUT, drive.get_object(bucket, key)).await
+    {
+        Ok(Ok(bytes)) => bytes,
+        Ok(Err(e)) => {
             warn!("search: reading {bucket}/{key} failed: {e}");
+            return ContentMatch::None;
+        }
+        Err(_) => {
+            warn!("search: reading {bucket}/{key} timed out");
             return ContentMatch::None;
         }
     };

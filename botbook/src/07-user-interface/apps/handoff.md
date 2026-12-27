@@ -132,6 +132,22 @@ snapshot and the handoff audit trail (claim, transfer, resolve and agent
 replies). Deleting a queue row is not a user action; a transcript is the
 record that survives.
 
+### Sample fixture and browser fixture
+
+The dedicated sample branch is seeded on schema sync with deterministic,
+idempotent rows: waiting (`queued`/`requested`) and active (`accepted`)
+handoffs linked to `user_sessions` and encrypted `message_history` messages,
+sample agent seats, configured channels, claim/transfer/resolve events, two
+resolved transcripts with message snapshots and their CSAT ratings. Every row
+uses a fixed branch + key UUID and `ON CONFLICT DO NOTHING`, so reruns never
+duplicate data and real tenants are untouched.
+
+An administrator can load the same fixture into the signed-in workspace with
+**Load sample data** in the header, `?fixture=1`, or `POST /api/handoff/fixture`.
+The response reports the inserted counts; a rerun returns zero inserted rows.
+A non-administrator receives an explicit forbidden state, and a workspace that
+has no bot or user yet receives an honest conflict message.
+
 ---
 
 ## Handoff via Chat
@@ -196,6 +212,7 @@ record that survives.
 | `/api/handoff/csat` | POST | Record a 1–5 rating |
 | `/api/handoff/sla` | GET | First-response, resolution and CSAT percentages (or `null` with no data) |
 | `/api/handoff/deflection` | GET | Handoff reasons grouped by count |
+| `/api/handoff/fixture` | POST | Admin-only idempotent sample fixture for the caller's branch |
 
 ---
 

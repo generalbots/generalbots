@@ -21,6 +21,7 @@ pub mod discord;
 pub mod pinterest;
 pub mod reddit;
 pub mod snapchat;
+pub mod telegram;
 pub mod threads;
 pub mod tiktok;
 pub mod twilio_sms;

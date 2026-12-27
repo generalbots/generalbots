@@ -86,6 +86,18 @@ pub async fn add_team_member(
         ));
     }
 
+    // Membership is unique per team/person; a repeated add returns the
+    // existing row instead of creating a duplicate.
+    if let Some(existing) = people_team_members::table
+        .filter(people_team_members::team_id.eq(team_id))
+        .filter(people_team_members::person_id.eq(req.person_id))
+        .first::<TeamMember>(&mut conn)
+        .optional()
+        .map_err(|e| api_error_db(&locale, StatusCode::INTERNAL_SERVER_ERROR, e))?
+    {
+        return Ok(Json(existing));
+    }
+
     let id = Uuid::new_v4();
     let now = Utc::now();
 
@@ -163,6 +175,12 @@ pub async fn delete_team(
             "error-team-not-found",
         ));
     }
+
+    diesel::delete(
+        people_team_members::table.filter(people_team_members::team_id.eq(id)),
+    )
+    .execute(&mut conn)
+    .map_err(|e| api_error_db(&locale, StatusCode::INTERNAL_SERVER_ERROR, e))?;
 
     Ok(StatusCode::NO_CONTENT)
 }
@@ -331,6 +349,15 @@ pub async fn add_person_skill(
         .map_err(|e| api_error_db(&locale, StatusCode::INTERNAL_SERVER_ERROR, e))?.is_none()
     {
         return Err(api_error(&locale, StatusCode::FORBIDDEN, "auth-error-unauthorized"));
+    }
+    if let Some(existing) = people_person_skills::table
+        .filter(people_person_skills::person_id.eq(person_id))
+        .filter(people_person_skills::skill_id.eq(req.skill_id))
+        .first::<PersonSkill>(&mut conn)
+        .optional()
+        .map_err(|e| api_error_db(&locale, StatusCode::INTERNAL_SERVER_ERROR, e))?
+    {
+        return Ok(Json(existing));
     }
     let id = Uuid::new_v4();
     let now = Utc::now();

@@ -11,7 +11,11 @@
             <button
                 class="btn-icon"
                 id="new-page-btn"
-                title="New Page"
+                type="button"
+                title="New page"
+                data-i18n-title="workspace-new-page"
+                aria-label="New page"
+                data-i18n-aria-label="workspace-new-page"
                 hx-post="/api/ui/workspaces/current/pages"
                 hx-vals='{"title": "Untitled"}'
                 hx-target="#page-tree"
@@ -32,15 +36,26 @@
             </button>
         </div>
 
+        <div
+            class="workspace-switcher-wrap"
+            id="workspace-switcher-wrap"
+            hx-get="/api/ui/workspaces/current/switcher"
+            hx-trigger="load, workspaceChanged from:body"
+            hx-swap="innerHTML"
+        >
+            <span class="loading-placeholder" data-i18n="label-loading">Loading...</span>
+        </div>
+
         <div class="sidebar-search">
             <input
                 type="search"
+                id="workspace-search-input"
                 data-i18n-placeholder="workspace-search-pages"
                 hx-get="/api/ui/workspaces/current/search"
                 hx-trigger="keyup changed delay:300ms"
                 hx-target="#search-results"
                 hx-swap="innerHTML"
-                name="q"
+                name="search"
             />
             <div id="search-results" class="search-results"></div>
         </div>
@@ -103,6 +118,17 @@
 
         <div class="sidebar-footer">
             <button
+                type="button"
+                class="sidebar-btn"
+                id="new-workspace-btn"
+                hx-get="/api/ui/workspaces/new"
+                hx-target="#workspace-modal"
+                hx-swap="innerHTML"
+            >
+                <span class="btn-icon" aria-hidden="true" data-icon="plus" data-icon-size="18"></span><span data-i18n="workspace-new-title">New workspace</span>
+            </button>
+            <button
+                type="button"
                 class="sidebar-btn"
                 hx-get="/api/ui/workspaces/current/templates"
                 hx-target="#workspace-modal"
@@ -112,6 +138,7 @@
                 Templates
             </span></button>
             <button
+                type="button"
                 class="sidebar-btn"
                 hx-get="/api/ui/workspaces/current/trash"
                 hx-target="#workspace-modal"
@@ -121,6 +148,7 @@
                 Trash
             </span></button>
             <button
+                type="button"
                 class="sidebar-btn"
                 hx-get="/api/ui/workspaces/current/settings"
                 hx-target="#workspace-modal"
@@ -172,7 +200,9 @@
                     <span class="meta-item" data-i18n="workspace-last-edited-just-now">Last edited: just now</span>
                     <span id="page-save-status" class="page-save-status" role="status" aria-live="polite"></span>
                     <button class="btn-icon-sm" id="workspace-undo-btn" type="button" title="Undo move" data-i18n-title="workspace-undo-move" aria-label="Undo move" data-i18n-aria-label="workspace-undo-move" hidden></button>
-                    <button class="btn-icon-sm" id="favorite-page-btn" type="button" title="Favorite" aria-label="Favorite">☆</button>
+                    <button class="btn-icon-sm" id="page-comments-btn" type="button" title="Comments" data-i18n-title="workspace-page-comments" aria-label="Comments" data-i18n-aria-label="workspace-page-comments">💬</button>
+                    <button class="btn-icon-sm" id="page-versions-btn" type="button" title="Versions" data-i18n-title="workspace-page-versions" aria-label="Versions" data-i18n-aria-label="workspace-page-versions">🕘</button>
+                    <button class="btn-icon-sm" id="favorite-page-btn" type="button" title="Favorite" data-i18n-title="workspace-favorite" aria-label="Favorite" data-i18n-aria-label="workspace-favorite">☆</button>
                 </div>
             </header>
 
@@ -211,13 +241,14 @@
             <h2 data-i18n="workspace-empty-title">Select a page or create a new one</h2>
             <p data-i18n="workspace-empty-hint">Your workspace pages will appear in the sidebar</p>
             <button
+                type="button"
                 class="btn-primary"
                 hx-post="/api/ui/workspaces/current/pages"
                 hx-vals='{"title": "Untitled"}'
                 hx-target="#page-tree"
                 hx-swap="beforeend"
             >
-                <span data-icon="plus" aria-hidden="true"></span> New Page
+                <span data-icon="plus" aria-hidden="true"></span><span data-i18n="workspace-new-page">New page</span>
             </button>
         </div>
     </main>
@@ -277,11 +308,14 @@
 <link rel="stylesheet" href="/suite/workspace/workspace-inline.css">
 <link rel="stylesheet" href="/suite/workspace/workspace-mobile.css">
 <link rel="stylesheet" href="/suite/workspace/workspace-move.css">
+<link rel="stylesheet" href="/suite/workspace/workspace-panels.css">
 
 <div class="gb-state gb-state-loading"><span class="gb-state-msg" data-i18n="xrm-loading">Loading…</span></div>
 <div class="gb-state gb-state-error"><span class="gb-state-msg" data-i18n="app-service-unavailable">Service unavailable</span></div>
 <script src="/suite/js/vendor/htmx-json-enc.js"></script>
 <script src="/suite/workspace/workspace-inline.js"></script>
+<script src="/suite/workspace/workspace-workspace.js"></script>
+<script src="/suite/workspace/workspace-collab.js"></script>
 <script src="/suite/workspace/workspace-mobile.js"></script>
 <script src="/suite/workspace/workspace-members.js"></script>
 <script src="/suite/workspace/workspace-move.js"></script>

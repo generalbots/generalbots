@@ -8,3 +8,6 @@ weather-hourly-wind = Ветер { $value }
 weather-hourly-summary = Сводка прогноза
 weather-hourly-copied = Сводка прогноза скопирована.
 weather-hourly-copy-manual = Скопируйте выбранную сводку прогноза вручную.
+weather-use-location = Использовать моё местоположение
+weather-fixture-location = Примерное местоположение
+weather-fixture-notice = Демонстрационные данные — онлайн-сервис погоды недоступен.

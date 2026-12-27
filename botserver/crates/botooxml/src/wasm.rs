@@ -212,6 +212,49 @@ pub unsafe extern "C" fn gb_plan_body_edit(ptr: *const u8, len: usize) -> i32 {
     }
 }
 
+/// Resolves one cross-run formatted text replacement from the bounded line
+/// codec. Writes a normalized `GBFR1` result (including typed error responses)
+/// and returns the written byte count, negative required capacity, or -1.
+#[no_mangle]
+pub extern "C" fn gb_replace_formatted_range(
+    input_ptr: *const u8,
+    input_len: usize,
+    output_ptr: *mut u8,
+    output_cap: usize,
+) -> i32 {
+    use crate::formatted_range::{
+        decode_formatted_range_request, encode_formatted_range_error,
+        encode_formatted_range_result, replace_formatted_range,
+    };
+    if input_ptr.is_null()
+        || output_ptr.is_null()
+        || input_len == 0
+        || input_len > MAX_BRIDGE_MESSAGE_BYTES
+        || output_cap == 0
+        || output_cap > MAX_OUTPUT_BYTES
+    {
+        return -1;
+    }
+    // SAFETY: input_ptr/input_len were validated against the bounded message
+    // limit; the host owns the input buffer for the duration of the call.
+    let input = unsafe { slice::from_raw_parts(input_ptr, input_len) };
+    let bytes = match decode_formatted_range_request(input)
+        .and_then(|request| replace_formatted_range(&request))
+    {
+        Ok(result) => encode_formatted_range_result(&result),
+        Err(error) => encode_formatted_range_error(error),
+    };
+    if bytes.len() > output_cap {
+        return -(bytes.len().min(i32::MAX as usize) as i32);
+    }
+    // SAFETY: output_ptr is valid for output_cap bytes per the host contract
+    // and bytes.len() <= output_cap was just checked.
+    unsafe {
+        std::ptr::copy_nonoverlapping(bytes.as_ptr(), output_ptr, bytes.len());
+    }
+    bytes.len() as i32
+}
+
 /// Resolves one tracked text revision or view from the bounded line codec.
 /// Writes a normalized `GBRV1` result (including typed error responses) and
 /// returns the written byte count, negative required capacity, or -1.

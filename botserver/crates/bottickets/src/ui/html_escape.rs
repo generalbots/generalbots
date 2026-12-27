@@ -9,19 +9,20 @@ pub(super) fn html_escape(s: &str) -> String {
 }
 pub(super) fn priority_badge(priority: &str) -> &'static str {
     match priority {
-        "urgent" => "<span class=\"badge badge-danger\">Urgent</span>",
-        "high" => "<span class=\"badge badge-warning\">High</span>",
-        "medium" => "<span class=\"badge badge-info\">Medium</span>",
-        "low" => "<span class=\"badge badge-secondary\">Low</span>",
+        "urgent" => "<span class=\"badge badge-danger\" data-i18n=\"tickets-priority-urgent\">Urgent</span>",
+        "high" => "<span class=\"badge badge-warning\" data-i18n=\"tickets-priority-high\">High</span>",
+        "medium" | "normal" => "<span class=\"badge badge-info\" data-i18n=\"tickets-priority-medium\">Medium</span>",
+        "low" => "<span class=\"badge badge-secondary\" data-i18n=\"tickets-priority-low\">Low</span>",
         _ => "<span class=\"badge\">Unknown</span>",
     }
 }
 pub(super) fn status_badge(status: &str) -> &'static str {
     match status {
-        "open" => "<span class=\"badge badge-primary\">Open</span>",
-        "pending" => "<span class=\"badge badge-warning\">Pending</span>",
-        "resolved" => "<span class=\"badge badge-success\">Resolved</span>",
-        "closed" => "<span class=\"badge badge-secondary\">Closed</span>",
+        "open" => "<span class=\"badge badge-primary\" data-i18n=\"tickets-status-open\">Open</span>",
+        "pending" => "<span class=\"badge badge-warning\" data-i18n=\"tickets-pending\">Pending</span>",
+        "in_progress" => "<span class=\"badge badge-info\" data-i18n=\"tickets-status-in-progress\">In progress</span>",
+        "resolved" => "<span class=\"badge badge-success\" data-i18n=\"tickets-resolved\">Resolved</span>",
+        "closed" => "<span class=\"badge badge-secondary\" data-i18n=\"tickets-status-closed\">Closed</span>",
         _ => "<span class=\"badge\">Unknown</span>",
     }
 }
@@ -42,10 +43,11 @@ pub(super) fn render_ticket_row(ticket: &SupportTicket) -> String {
         .or(ticket.requester_email.as_deref())
         .unwrap_or("Unknown");
 
-    let assignee = ticket
-        .assignee_id
-        .map(|_| "Assigned")
-        .unwrap_or("Unassigned");
+    let assignee = if ticket.assignee_id.is_some() {
+        "<span data-i18n=\"tickets-queue-assigned\">Assigned</span>"
+    } else {
+        "<span data-i18n=\"tickets-context-unassigned\">Unassigned</span>"
+    };
 
     let created = ticket.created_at.format("%Y-%m-%d %H:%M").to_string();
     let hash = "#";
@@ -69,8 +71,8 @@ pub(super) fn render_ticket_row(ticket: &SupportTicket) -> String {
         <td class=\"ticket-assignee\">{assignee}</td>\
         <td class=\"ticket-created\">{created}</td>\
         <td class=\"ticket-actions\">\
-        <button class=\"btn-icon\" hx-put=\"/api/tickets/{id}/resolve\" hx-swap=\"none\" title=\"Resolve\">✓</button>\
-        <button class=\"btn-icon\" hx-delete=\"/api/tickets/{id}\" hx-confirm=\"Delete this ticket?\" hx-swap=\"none\" title=\"Delete\">×</button>\
+        <button class=\"btn-icon\" hx-put=\"/api/tickets/{id}/resolve\" hx-swap=\"none\" title=\"Resolve\" data-i18n-title=\"tickets-detail-resolve\" data-i18n-aria-label=\"tickets-detail-resolve\">✓</button>\
+        <button class=\"btn-icon\" hx-delete=\"/api/tickets/{id}\" hx-confirm=\"Delete this ticket?\" data-i18n-confirm=\"tickets-delete-confirm\" hx-swap=\"none\" title=\"Delete\" data-i18n-title=\"tickets-delete\" data-i18n-aria-label=\"tickets-delete\">×</button>\
         </td>\
         </tr>",
         id = ticket.id,
@@ -86,7 +88,7 @@ pub(super) fn render_ticket_row(ticket: &SupportTicket) -> String {
             .due_date
             .map(|value| value.to_rfc3339())
             .unwrap_or_default(),
-        assignee = html_escape(assignee),
+        assignee = assignee,
         assignee_state = assignee_state,
         created = created,
     )
@@ -115,11 +117,11 @@ pub(super) fn render_ticket_card(ticket: &SupportTicket) -> String {
         </div>\
         <div class=\"ticket-card-body\">\
         <h4 class=\"ticket-subject\">{subject}</h4>\
-        <p class=\"ticket-requester\">From: {requester}</p>\
+        <p class=\"ticket-requester\"><span data-i18n=\"tickets-table-requester\">From</span>: {requester}</p>\
         </div>\
         <div class=\"ticket-card-footer\">\
-        <button class=\"btn-sm\" hx-get=\"/api/ui/tickets/{id}\" hx-target=\"{hash}ticket-detail\">View</button>\
-        <button class=\"btn-sm btn-success\" hx-put=\"/api/tickets/{id}/resolve\" hx-swap=\"none\">Resolve</button>\
+        <button class=\"btn-sm\" hx-get=\"/api/ui/tickets/{id}\" hx-target=\"{hash}ticket-detail\" data-i18n=\"tickets-view\">View</button>\
+        <button class=\"btn-sm btn-success\" hx-put=\"/api/tickets/{id}/resolve\" hx-swap=\"none\" data-i18n=\"tickets-detail-resolve\">Resolve</button>\
         </div>\
         </div>",
         id = ticket.id,
@@ -168,7 +170,11 @@ pub(super) async fn handle_tickets_list(
     Query(query): Query<StatusQuery>,
 ) -> impl IntoResponse {
     let Ok(mut conn) = state.pool.get() else {
-        return Html(render_empty_state("🎫", "No tickets", "Unable to load tickets"));
+        return Html(render_empty_state(
+            "🎫",
+            "<span data-i18n=\"tickets-empty-no-tickets\">No tickets</span>",
+            "<span data-i18n=\"tickets-load-failed\">Unable to load tickets</span>",
+        ));
     };
 
     let branch_id = tenant_branch(&state, &headers, &mut conn);
@@ -213,8 +219,8 @@ pub(super) async fn handle_tickets_list(
     if tickets.is_empty() {
         return Html(render_empty_state(
             "🎫",
-            "No tickets yet",
-            "Create your first ticket to get started",
+            "<span data-i18n=\"tickets-empty-no-tickets\">No tickets yet</span>",
+            "<span data-i18n=\"tickets-empty-create-first\">Create your first ticket to get started</span>",
         ));
     }
 
@@ -222,14 +228,14 @@ pub(super) async fn handle_tickets_list(
         "<table class=\"tickets-table\">\
         <thead>\
         <tr>\
-        <th>Number</th>\
-        <th>Subject</th>\
-        <th>Requester</th>\
-        <th>Status</th>\
-        <th>Priority</th>\
-        <th>Assignee</th>\
-        <th>Created</th>\
-        <th>Actions</th>\
+        <th data-i18n=\"tickets-table-number\">Number</th>\
+        <th data-i18n=\"tickets-table-subject\">Subject</th>\
+        <th data-i18n=\"tickets-table-requester\">Requester</th>\
+        <th data-i18n=\"tickets-table-status\">Status</th>\
+        <th data-i18n=\"tickets-table-priority\">Priority</th>\
+        <th data-i18n=\"tickets-table-assignee\">Assignee</th>\
+        <th data-i18n=\"tickets-table-created\">Created</th>\
+        <th data-i18n=\"tickets-table-actions\">Actions</th>\
         </tr>\
         </thead>\
         <tbody>",

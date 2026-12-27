@@ -12,6 +12,7 @@
 <link rel="stylesheet" href="/suite/tickets/tickets-list.css?v=2" />
 <link rel="stylesheet" href="/suite/tickets/tickets-conversation.css?v=2" />
 <link rel="stylesheet" href="/suite/tickets/tickets-triage.css?v=2" />
+<link rel="stylesheet" href="/suite/tickets/tickets-controls.css?v=1" />
 <link rel="stylesheet" href="/suite/tickets/tickets-responsive.css?v=6" />
 <link rel="stylesheet" href="/suite/tickets/tickets-escalation.css?v=1" />
 
@@ -41,6 +42,13 @@
                     data-i18n="tickets-pending"
                 >
                     Pending
+                </button>
+                <button
+                    class="tickets-tab"
+                    data-view="in_progress"
+                    data-i18n="tickets-status-in-progress"
+                >
+                    In progress
                 </button>
                 <button
                     class="tickets-tab"
@@ -108,19 +116,19 @@
 
     <!-- ITSM Navigation (CMDB / KB / Records) -->
     <nav class="tickets-itsm-tabs">
-        <button class="tickets-tab itsm-tab active" data-view="tickets" data-i18n="tickets-all" onclick="showItSmSection('tickets', this)">
+        <button class="tickets-tab itsm-tab active" data-view="tickets" data-i18n="tickets-itsm-cases" onclick="showItSmSection('tickets', this)">
             Cases
         </button>
-        <button class="tickets-tab itsm-tab" data-view="problems" onclick="showItSmSection('problems', this)">
+        <button class="tickets-tab itsm-tab" data-view="problems" data-i18n="tickets-itsm-problems" onclick="showItSmSection('problems', this)">
             Problems
         </button>
-        <button class="tickets-tab itsm-tab" data-view="changes" onclick="showItSmSection('changes', this)">
+        <button class="tickets-tab itsm-tab" data-view="changes" data-i18n="tickets-itsm-changes" onclick="showItSmSection('changes', this)">
             Changes
         </button>
-        <button class="tickets-tab itsm-tab" data-view="cis" onclick="showItSmSection('cis', this)">
+        <button class="tickets-tab itsm-tab" data-view="cis" data-i18n="tickets-itsm-cmdb" onclick="showItSmSection('cis', this)">
             CMDB
         </button>
-        <button class="tickets-tab itsm-tab" data-view="kb" onclick="showItSmSection('kb', this)">
+        <button class="tickets-tab itsm-tab" data-view="kb" data-i18n="tickets-itsm-kb" onclick="showItSmSection('kb', this)">
             KB Articles
         </button>
     </nav>
@@ -275,25 +283,25 @@
                             All Categories
                         </option>
                         <option
-                            value="technical"
+                            value="Technical"
                             data-i18n="tickets-category-technical"
                         >
                             Technical
                         </option>
                         <option
-                            value="billing"
+                            value="Billing"
                             data-i18n="tickets-category-billing"
                         >
                             Billing
                         </option>
                         <option
-                            value="general"
+                            value="General"
                             data-i18n="tickets-category-general"
                         >
                             General
                         </option>
                         <option
-                            value="feature"
+                            value="Feature Request"
                             data-i18n="tickets-category-feature"
                         >
                             Feature Request
@@ -357,11 +365,12 @@
 <div class="gb-state gb-state-error"><span class="gb-state-msg" data-i18n="app-service-unavailable">Service unavailable</span></div>
 <script src="/suite/js/entity-chat.js?v=1"></script>
 <script src="/suite/tickets/tickets-reply-state.js?v=1"></script>
-<script src="/suite/tickets/tickets-pane.js?v=3"></script>
+<script src="/suite/tickets/tickets-pane.js?v=4"></script>
+<script src="/suite/tickets/tickets-controls.js?v=1"></script>
 <script src="/suite/tickets/tickets-escalation-model.js?v=1"></script>
 <script src="/suite/tickets/tickets-escalation.js?v=1"></script>
 <script src="/suite/tickets/tickets-queue.js?v=2"></script>
-<script src="/suite/tickets/tickets.js?v=4"></script>
+<script src="/suite/tickets/tickets.js?v=5"></script>
 <link rel="stylesheet" href="/suite/links/links.css?v=2" />
 <link rel="stylesheet" href="/suite/goals/goal-picker.css?v=2" />
 <script src="/suite/links/links.js?v=1"></script>

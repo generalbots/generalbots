@@ -43,10 +43,12 @@
     } catch (error) {
       // The current forecast still works when storage is unavailable.
     }
-    const result = requestSeries("/api/weather?hourly=true&lat=" + lat + "&lon=" + lon)
+    const result = requestSeries("/api/weather?hourly=true&lat=" + lat + "&lon=" + lon + (data.fixture ? "&fixture=1" : ""))
       .catch(() => requestSeries(
-        "https://api.open-meteo.com/v1/forecast?latitude=" + lat + "&longitude=" + lon +
-        "&hourly=" + FIELDS.join(",") + "&timezone=GMT&timeformat=unixtime&past_days=1&forecast_days=8"
+        data.fixture
+          ? "/suite/weather/fixtures/sample-hourly.json"
+          : "https://api.open-meteo.com/v1/forecast?latitude=" + lat + "&longitude=" + lon +
+            "&hourly=" + FIELDS.join(",") + "&timezone=GMT&timeformat=unixtime&past_days=1&forecast_days=8"
       ))
       .then(hourly => ({ key, hourly, updated: Date.now() }))
       .catch(error => {
@@ -158,6 +160,7 @@
         ui.unitLabel(),
         ...metrics(hour),
         freshness,
+        ...(data.fixture ? [t("weather-fixture-notice", "Sample data — live weather service unavailable.")] : []),
       ].join(" · ");
       try {
         await navigator.clipboard.writeText(value);

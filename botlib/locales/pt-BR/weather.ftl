@@ -8,3 +8,6 @@ weather-hourly-wind = Vento { $value }
 weather-hourly-summary = Resumo da previsão
 weather-hourly-copied = Resumo da previsão copiado.
 weather-hourly-copy-manual = Copie manualmente o resumo da previsão selecionado.
+weather-use-location = Usar minha localização
+weather-fixture-location = Localização de exemplo
+weather-fixture-notice = Dados de amostra — serviço de clima ao vivo indisponível.

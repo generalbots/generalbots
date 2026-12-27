@@ -64,3 +64,68 @@ pub fn require_actor(headers: &HeaderMap) -> Result<Actor, (StatusCode, String)>
         user_id,
     })
 }
+
+/// Canonical administrator role names (matches the shared RBAC resolver).
+const ADMIN_ROLE_NAMES: &[&str] = &[
+    "admin",
+    "administrator",
+    "superadmin",
+    "super_admin",
+    "super-admin",
+    "super",
+];
+
+/// Roles from verified JWT claims or the opaque suite session cache.
+fn request_roles(headers: &HeaderMap) -> Vec<String> {
+    let Some(token) = botsecurity_core::scope::credential_token(headers) else {
+        return Vec::new();
+    };
+    if let Ok(claims) = botsecurity_core::verified_jwt::verify_saas_jwt(&token) {
+        if !claims.roles.is_empty() {
+            return claims.roles;
+        }
+    }
+    botsecurity_core::lookup_session_cache(&token)
+        .map(|entry| entry.roles)
+        .unwrap_or_default()
+}
+
+fn roles_are_admin(roles: &[String]) -> bool {
+    roles.iter().any(|role| {
+        let candidate = role.trim();
+        ADMIN_ROLE_NAMES
+            .iter()
+            .any(|admin| candidate.eq_ignore_ascii_case(admin))
+    })
+}
+
+/// Whether the request carries an authenticated administrator role.
+pub fn is_admin(headers: &HeaderMap) -> bool {
+    roles_are_admin(&request_roles(headers))
+}
+
+/// Admin gate for the explicit sample-fixture route.
+pub fn require_admin(headers: &HeaderMap) -> Result<(), (StatusCode, String)> {
+    if is_admin(headers) {
+        Ok(())
+    } else {
+        Err((
+            StatusCode::FORBIDDEN,
+            "administrator access is required to load the sample fixture".to_string(),
+        ))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::roles_are_admin;
+
+    #[test]
+    fn exact_admin_role_names_pass_and_near_misses_fail() {
+        assert!(roles_are_admin(&["Admin".to_string()]));
+        assert!(roles_are_admin(&["super_admin".to_string()]));
+        assert!(!roles_are_admin(&["notadmin".to_string()]));
+        assert!(!roles_are_admin(&["user".to_string(), "viewer".to_string()]));
+        assert!(!roles_are_admin(&[]));
+    }
+}

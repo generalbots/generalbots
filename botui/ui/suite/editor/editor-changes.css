@@ -93,7 +93,7 @@
 }
 .editor-file-textarea[hidden] { display: none; }
 .editor-file-textarea:focus-visible { outline: none; box-shadow: inset var(--id-focus); }
-.editor-file-monaco {
+.editor-file-surface {
   position: absolute;
   inset: 0;
   z-index: 1;
@@ -101,7 +101,7 @@
   min-height: 0;
   background: var(--id-paper);
 }
-.editor-file-monaco[hidden] { display: none; }
+.editor-file-surface[hidden] { display: none; }
 
 .editor-compare,
 .editor-conflict {

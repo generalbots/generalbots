@@ -248,6 +248,10 @@ pub struct CreateCanvasRequest {
     pub height: Option<i32>,
     pub background_color: Option<String>,
     pub is_template: Option<bool>,
+    /// Optional initial elements so a board can be created with its shapes,
+    /// text and connectors in one request.
+    #[serde(default)]
+    pub elements: Option<Vec<CreateElementRequest>>,
 }
 
 #[derive(Debug, Deserialize)]
@@ -261,7 +265,7 @@ pub struct UpdateCanvasRequest {
     pub is_template: Option<bool>,
 }
 
-#[derive(Debug, Deserialize)]
+#[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct CreateElementRequest {
     pub element_type: ElementType,
     pub x: f64,
@@ -321,6 +325,18 @@ pub struct CreateCommentRequest {
 pub struct AddCollaboratorRequest {
     pub user_id: Uuid,
     pub permission: Option<String>,
+}
+
+#[derive(Debug, Deserialize)]
+pub struct CreateVersionQuery {
+    pub name: Option<String>,
+}
+
+#[derive(Debug, Deserialize)]
+pub struct CreateVersionRequest {
+    pub name: Option<String>,
+    #[serde(default)]
+    pub elements: Option<Vec<CreateElementRequest>>,
 }
 
 #[derive(Debug, Deserialize)]

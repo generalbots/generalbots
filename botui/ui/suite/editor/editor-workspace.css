@@ -1,0 +1,211 @@
+/* Standalone Editor workspace: search results, source control and status. */
+#workspace-search-group {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.editor-search-input,
+.editor-git-commit input {
+  min-width: 9rem;
+  max-width: 16rem;
+  padding: 6px 8px;
+  border: 1px solid var(--id-line);
+  border-radius: var(--id-radius-sm);
+  background: var(--id-paper);
+  color: var(--id-ink);
+  font: inherit;
+  font-size: var(--text-2xs);
+}
+
+.editor-search-input::placeholder,
+.editor-git-commit input::placeholder {
+  color: var(--id-muted);
+}
+
+.editor-search-input:focus-visible,
+.editor-git-commit input:focus-visible {
+  outline: none;
+  box-shadow: var(--id-focus);
+}
+
+.editor-search-section,
+.editor-git-section {
+  flex: 0 0 auto;
+  max-height: 42%;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  border-top: 1px solid var(--id-line);
+  background: var(--id-surface-solid);
+}
+
+.editor-search-section[hidden],
+.editor-git-section[hidden] {
+  display: none;
+}
+
+.editor-search-results,
+.editor-git-list {
+  overflow: auto;
+  padding: 4px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  font-size: var(--text-2xs);
+}
+
+.editor-search-row,
+.editor-git-row {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 1px;
+  width: 100%;
+  padding: 4px 6px;
+  border: 0;
+  border-radius: var(--id-radius-sm);
+  background: transparent;
+  color: var(--id-ink);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.editor-search-row:hover,
+.editor-search-row:focus-visible,
+.editor-git-row:hover,
+.editor-git-row.active,
+.editor-git-row:focus-visible {
+  outline: none;
+  background: var(--id-hover-bg);
+  box-shadow: var(--id-focus);
+}
+
+.editor-search-row .editor-search-path,
+.editor-git-row .editor-git-path {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-weight: 600;
+}
+
+.editor-search-row .editor-search-preview {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--id-muted);
+  font-family: var(--id-font-mono);
+}
+
+.editor-search-empty,
+.editor-git-summary {
+  padding: 6px 8px;
+  color: var(--id-muted);
+  font-size: var(--text-2xs);
+}
+
+.editor-git-summary[data-state="error"] {
+  color: var(--id-danger-text);
+}
+
+.editor-git-row {
+  flex-direction: row;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+
+.editor-git-badge {
+  flex: 0 0 auto;
+  padding: 1px 5px;
+  border-radius: var(--id-radius-sm);
+  background: var(--id-accent-soft);
+  color: var(--id-accent-text);
+  font-size: var(--text-2xs);
+  font-weight: 700;
+}
+
+.editor-git-status {
+  flex: 0 0 auto;
+  color: var(--id-muted);
+  font-size: var(--text-2xs);
+}
+
+.editor-git-branch {
+  color: var(--id-accent-text);
+  font-weight: 600;
+  text-transform: none;
+  letter-spacing: 0;
+}
+
+.editor-git-diff {
+  max-height: 26vh;
+  margin: 0;
+  border-top: 1px solid var(--id-line);
+  border-bottom: 1px solid var(--id-line);
+  background: var(--id-paper);
+}
+
+.editor-git-diff[hidden] {
+  display: none;
+}
+
+.editor-git-commit {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  padding: 6px;
+}
+
+.editor-git-commit input {
+  flex: 1 1 8rem;
+  min-width: 0;
+  max-width: none;
+}
+
+.editor-workspace-state {
+  color: var(--id-muted);
+  font-size: var(--text-2xs);
+}
+
+.editor-workspace-state[data-state="error"] {
+  color: var(--id-danger-text);
+}
+
+.editor-sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+.editor-container .editor-tree {
+  min-height: 80px;
+}
+
+.editor-container button.editor-tree-file {
+  width: 100%;
+  border: 0;
+  background: transparent;
+  font: inherit;
+  text-align: left;
+}
+
+@media (max-width: 700px) {
+  .editor-search-input {
+    min-width: 0;
+    max-width: 9rem;
+  }
+  .editor-search-section,
+  .editor-git-section {
+    max-height: 30%;
+  }
+}

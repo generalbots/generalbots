@@ -313,8 +313,8 @@ guard rejects drift between the two.
 | research | chat-ai | mixed | 2 decided, 1 pending | pending (not authored) | none | #4163 |
 | retail | business | decided | 1 decided, 0 pending | pending (not authored) | none | #4163 |
 | settings | platform | pending | 0 decided, 1 pending | pending (not authored) | none | #4163 |
-| sheet | office | pending | 0 decided, 1 pending | pending (not authored) | none | #4163 |
-| slides | office | decided | 1 decided, 0 pending | pending (not authored) | none | #4163 |
+| sheet | office | pending | 0 decided, 1 pending | authored, awaiting execution | `botserver/crates/botsheet/src/fixture_tests.rs` | #4774 |
+| slides | office | decided | 1 decided, 0 pending | authored, awaiting execution | `botserver/crates/botslides/src/mvp_fixture_tests.rs` | #4776 |
 | social | business | pending | 0 decided, 1 pending | pending (not authored) | none | #4163 |
 | store | desktop | mixed | 2 decided, 1 pending | pending (not authored) | none | #4163 |
 | tasks | office | decided | 1 decided, 0 pending | pending (not authored) | none | #4163 |
@@ -349,13 +349,15 @@ but its execution results are not recorded here as runtime or browser passes.
 | --- | --- | --- | --- |
 | events | `botserver/crates/botevents/src/office/runtime_tenant_tests.rs` | Two branches of one organization and one branch of another each see their own stream IDs, cursor pages and dead-letter counts. The same actor publishes in both branches of the first organization. Delayed replay stays in the issuing branch and leaves the other queues intact. | Authored and source-checked, awaiting execution; browser evidence pending |
 | goals | `botserver/crates/botanalytics/src/goals/export_roundtrip_tests.rs` | The export predicate and assembler produce exact IDs and counts for the same user in two fixture scopes. A workspace-shared objective stays in its issuing branch and a foreign organization is excluded. | Authored and source-checked, awaiting execution; browser evidence pending |
+| sheet | `botserver/crates/botsheet/src/fixture_tests.rs` | The deterministic Q3 Sales workbook seeds once per user into Drive, reruns leave the stored JSON and listing unchanged, another user gets a distinct id and namespace, formulas/chart/table/filter/validation are present, localized copy keeps invariant formulas and recalculates cached values. | Authored and source-checked, awaiting execution; browser evidence pending |
+| slides | `botserver/crates/botslides/src/mvp_fixture_tests.rs` | The deterministic four-slide localized sample deck seeds once per branch and owner, reruns leave stored bytes unchanged, a foreign owner cannot read it, and its title/bullets/image/table plus speaker notes round-trip through native PPTX export and import. | Authored and source-checked, awaiting execution; browser evidence pending |
 
 The Events fixture calls the in-memory runtime with preselected scopes and its
 built-in demo transport. It checks replay and queue destinations. The Goals
 fixture passes synthetic rows to the production export predicate and assembler.
 Its shared objective represents workspace visibility. An explicitly shared
 catalog and actual multi-branch grant resolution still need fixture coverage.
-The 69 other apps remain `pending` for an isolated synthetic data-scope
+The 67 other apps remain `pending` for an isolated synthetic data-scope
 fixture; each still needs the required outcomes (owner, approved collaborator,
 different branch, different organization, revoked grant, list/detail/pagination
 and export where applicable, denied edit leaving every fixture unchanged, and

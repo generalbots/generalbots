@@ -8,6 +8,7 @@ use uuid::Uuid;
 
 use crate::models::UserMemory;
 use crate::store;
+use crate::vector::{cosine_similarity, decode_embedding, local_embedding};
 
 pub const RECALL_ROW_LIMIT: i64 = 12;
 const WORD_MIN_CHARS: usize = 2;
@@ -30,21 +31,46 @@ fn query_words(query_hint: &str) -> Vec<String> {
         .collect()
 }
 
-/// Orders rows: pinned first, then higher lexical score, then recency.
+/// Semantic similarity from the stored local embedding, or one computed from
+/// the content when the row has no stored vector yet.
+pub fn semantic_score(row: &UserMemory, query_vector: &[f32]) -> f32 {
+    let row_vector = row
+        .embedding_ref
+        .as_deref()
+        .and_then(decode_embedding)
+        .unwrap_or_else(|| local_embedding(&row.content));
+    cosine_similarity(query_vector, &row_vector)
+}
+
+/// Orders rows: pinned first, then higher lexical score, then local semantic
+/// similarity, then recency.
 pub fn rank_rows(rows: Vec<UserMemory>, query_hint: &str) -> Vec<UserMemory> {
     let words = query_words(query_hint);
-    let mut scored: Vec<(usize, UserMemory)> = rows
+    let query_vector = local_embedding(query_hint);
+    let mut scored: Vec<(usize, f32, UserMemory)> = rows
         .into_iter()
-        .map(|row| (lexical_score(&row.content.to_lowercase(), &words), row))
+        .map(|row| {
+            let lexical = lexical_score(&row.content.to_lowercase(), &words);
+            let semantic = semantic_score(&row, &query_vector);
+            (lexical, semantic, row)
+        })
         .collect();
-    scored.sort_by(|(score_a, row_a), (score_b, row_b)| {
+    scored.sort_by(|(lexical_a, semantic_a, row_a), (lexical_b, semantic_b, row_b)| {
+        let semantic_order = if *lexical_a == 0 && *lexical_b == 0 {
+            semantic_b
+                .partial_cmp(semantic_a)
+                .unwrap_or(std::cmp::Ordering::Equal)
+        } else {
+            std::cmp::Ordering::Equal
+        };
         row_b
             .pinned
             .cmp(&row_a.pinned)
-            .then(score_b.cmp(score_a))
+            .then(lexical_b.cmp(lexical_a))
+            .then(semantic_order)
             .then(row_b.updated_at.cmp(&row_a.updated_at))
     });
-    scored.into_iter().map(|(_, row)| row).collect()
+    scored.into_iter().map(|(_, _, row)| row).collect()
 }
 
 /// Renders the ranked block within a character budget (approximated as four

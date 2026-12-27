@@ -56,10 +56,32 @@ pub(super) fn text_run_selection(payload: &serde_json::Value) -> Option<TextRunS
             })
         })
     };
+    let optional = |keys: &[&str]| keys.iter().find_map(|key| index(key));
+    let revision = optional(&["expected_revision", "revision"])
+        .and_then(|value| u64::try_from(value).ok());
     Some(TextRunSelection {
         paragraph: index("paragraph_index")?,
         run: index("run_index")?,
+        end_run: optional(&["end_run", "end_run_index"]),
+        start_utf16: optional(&["start_utf16", "start"]),
+        end_utf16: optional(&["end_utf16", "end"]),
+        replacement: payload
+            .get("replacement")
+            .and_then(|value| value.as_str())
+            .map(str::to_string),
+        expected_revision: revision,
     })
+}
+
+/// Explicit run address from either a nested `element.content.text_run` or
+/// the flat canvas payload, mirroring `wire_element`'s accepted shapes.
+pub(super) fn payload_text_run(payload: &serde_json::Value) -> Option<TextRunSelection> {
+    if let Some(element) = payload.get("element") {
+        if let Ok(element) = serde_json::from_value::<SlideElement>(element.clone()) {
+            return element.content.text_run;
+        }
+    }
+    text_run_selection(payload)
 }
 
 pub(super) fn wire_element(payload: &serde_json::Value) -> Option<SlideElement> {
@@ -295,7 +317,7 @@ pub(super) fn wire_element(payload: &serde_json::Value) -> Option<SlideElement> 
 
 #[cfg(test)]
 mod tests {
-    use super::{text_run_selection, wire_element};
+    use super::{payload_text_run, text_run_selection, wire_element};
     use crate::types::{ElementContent, TextRunSelection};
     use serde_json::json;
 
@@ -304,12 +326,12 @@ mod tests {
         let nested = json!({ "text_run": { "paragraph": 1, "run": 2 } });
         assert_eq!(
             text_run_selection(&nested),
-            Some(TextRunSelection { paragraph: 1, run: 2 })
+            Some(TextRunSelection::single(1, 2))
         );
         let flat = json!({ "paragraph_index": "1", "run_index": 2 });
         assert_eq!(
             text_run_selection(&flat),
-            Some(TextRunSelection { paragraph: 1, run: 2 })
+            Some(TextRunSelection::single(1, 2))
         );
         let element = wire_element(&json!({
             "element_id": "e1", "element_type": "text", "text": "Bold Xplain",
@@ -319,7 +341,7 @@ mod tests {
         assert_eq!(element.content.text.as_deref(), Some("Bold Xplain"));
         assert_eq!(
             element.content.text_run,
-            Some(TextRunSelection { paragraph: 0, run: 1 })
+            Some(TextRunSelection::single(0, 1))
         );
         let content: ElementContent = serde_json::from_value(json!({
             "text": "Bold Xplain",
@@ -328,7 +350,46 @@ mod tests {
         .expect("nested model content");
         assert_eq!(
             content.text_run,
-            Some(TextRunSelection { paragraph: 0, run: 1 })
+            Some(TextRunSelection::single(0, 1))
+        );
+        let range = json!({
+            "text_run": {
+                "paragraph": 0, "run": 0, "end_run": 1,
+                "start_utf16": 2, "end_utf16": 6,
+                "replacement": "w ", "expected_revision": 7
+            }
+        });
+        assert_eq!(
+            text_run_selection(&range),
+            Some(TextRunSelection::range(0, 0, 1, 2, 6, "w ", Some(7)))
+        );
+        let flat_range = json!({
+            "paragraph_index": 0, "run_index": 0, "end_run": 1,
+            "start_utf16": 2, "end_utf16": 6,
+            "replacement": "w ", "expected_revision": "7"
+        });
+        assert_eq!(
+            text_run_selection(&flat_range),
+            Some(TextRunSelection::range(0, 0, 1, 2, 6, "w ", Some(7)))
+        );
+        let nested_element = json!({
+            "element": {
+                "id": "e1", "element_type": "text",
+                "x": 0, "y": 0, "width": 100, "height": 40,
+                "content": {
+                    "text": "New les",
+                    "text_run": {
+                        "paragraph": 0, "run": 0, "end_run": 1,
+                        "start_utf16": 2, "end_utf16": 6,
+                        "replacement": "w ", "expected_revision": 7
+                    }
+                },
+                "style": {}
+            }
+        });
+        assert_eq!(
+            payload_text_run(&nested_element),
+            Some(TextRunSelection::range(0, 0, 1, 2, 6, "w ", Some(7)))
         );
     }
 }

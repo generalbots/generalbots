@@ -1,0 +1,35 @@
+{
+  "account": {
+    "name": "accounts/111222333",
+    "accountName": "Fixture Local Business",
+    "type": "PERSONAL"
+  },
+  "location": {
+    "name": "locations/444555666",
+    "title": "Fixture Downtown Location",
+    "storefrontAddress": {
+      "addressLines": ["100 Fixture Avenue"],
+      "locality": "Springfield",
+      "administrativeArea": "IL",
+      "postalCode": "62701",
+      "regionCode": "US"
+    }
+  },
+  "local_post": {
+    "name": "accounts/111222333/locations/444555666/localPosts/777888999",
+    "state": "LIVE",
+    "searchUrl": "https://www.google.com/maps/search/?api=1&query=Fixture+Downtown+Location",
+    "summary": "Fixture local post",
+    "callToAction": {
+      "actionType": "LEARN_MORE",
+      "url": "https://example.invalid/fixture"
+    },
+    "media": [
+      {
+        "mediaFormat": "PHOTO",
+        "sourceUrl": "https://assets.invalid/fixture-photo.png"
+      }
+    ]
+  },
+  "idempotency_key": "google-business-profile-fixture-4583"
+}

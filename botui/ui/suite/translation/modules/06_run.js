@@ -47,6 +47,7 @@
     if (differences && typeof A.render.differences === "function") {
       differences.innerHTML = A.render.differences(found);
     }
+    if (A.render && typeof A.render.estimate === "function") A.render.estimate();
     if (A.render && typeof A.render.syncReview === "function") A.render.syncReview();
   }
 
@@ -117,7 +118,10 @@
           cap_reached: payload.cap_micro > 0 && payload.spent_micro >= payload.cap_micro
         });
       } else if (event === "error") {
-        A.setStatus(A.t("translation-error-generic"), "error");
+        var errorMessage = A.actions && typeof A.actions.messageForCode === "function"
+          ? A.actions.messageForCode(payload.code)
+          : A.t("translation-error-generic");
+        A.setStatus(errorMessage, "error");
       } else if (event === "done") {
         A.setStatus(A.t("translation-notice-translated"), "busy");
         if (isCurrentDraft(id, loadSequence)) A.actions.openDraft(id);
@@ -144,6 +148,14 @@
     return pump();
   }
 
+  function applyRunDraft(draft, draftId, loadSequence) {
+    if (!isCurrentDraft(draftId, loadSequence)) return;
+    A.state.draft = draft;
+    render.draftMeta(draft);
+    render.segments(draft);
+    A.setStatus(A.t("translation-notice-translated"), "busy");
+  }
+
   function translate() {
     var draft = A.state.draft;
     if (!draft) return;
@@ -156,15 +168,42 @@
     api
       .stream(draft.id, controller ? controller.signal : undefined)
       .then(function (response) {
-        if (response.ok && response.body) return readStream(response, draftId, loadSequence);
-        // The stream refuses a job that already finished (409); the plain run
-        // answers the same way, so one fallback keeps the caller's path short.
-        return api.translate(draft.id, {}).then(function (data) {
-          if (!isCurrentDraft(draftId, loadSequence)) return;
-          A.state.draft = data.draft;
-          render.draftMeta(data.draft);
-          render.segments(data.draft);
-          A.setStatus(A.t("translation-notice-translated"), "busy");
+        var contentType = response.headers && typeof response.headers.get === "function"
+          ? response.headers.get("content-type") || ""
+          : "";
+        if (response.ok && response.body && contentType.indexOf("text/event-stream") !== -1) {
+          return readStream(response, draftId, loadSequence);
+        }
+        // A draft with nothing pending answers 200 with a typed code instead
+        // of opening a stream; a refused run uses the same JSON error shape as
+        // every other workspace route, so it is read here rather than retried.
+        return response.text().then(function (text) {
+          var payload = {};
+          try {
+            payload = text ? JSON.parse(text) : {};
+          } catch (err) {
+            payload = {};
+          }
+          if (response.ok && payload.code === "translation_nothing_pending") {
+            if (isCurrentDraft(draftId, loadSequence)) {
+              A.setStatus(A.actions.messageForCode(payload.code), "busy");
+            }
+            return;
+          }
+          if (response.ok && payload.draft) {
+            applyRunDraft(payload.draft, draftId, loadSequence);
+            return;
+          }
+          if (!response.ok) {
+            var error = new Error(payload.error || payload.message || "");
+            error.code = payload.code || "";
+            error.status = response.status;
+            error.reason = payload.reason || "";
+            throw error;
+          }
+          return api.translate(draft.id, {}).then(function (data) {
+            applyRunDraft(data.draft, draftId, loadSequence);
+          });
         });
       })
       .catch(function (error) {

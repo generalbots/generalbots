@@ -77,6 +77,14 @@ pub(crate) fn provider_config(slug: &str) -> Option<OAuthProviderConfig> {
             "https://www.googleapis.com/auth/forms.body",
             false,
         ),
+        // #4583 — dedicated Business Profile OAuth client scope; never mix
+        // `business.manage` into Gmail/Drive/Calendar connections.
+        "google_business_profile" => (
+            "https://accounts.google.com/o/oauth2/v2/auth",
+            "https://oauth2.googleapis.com/token",
+            "https://www.googleapis.com/auth/business.manage",
+            false,
+        ),
         "outlook" | "outlook_calendar" | "onedrive" | "sharepoint" => (
             "https://login.microsoftonline.com/common/oauth2/v2.0/authorize",
             "https://login.microsoftonline.com/common/oauth2/v2.0/token",
@@ -211,6 +219,14 @@ pub(crate) fn provider_config(slug: &str) -> Option<OAuthProviderConfig> {
             "pages_show_list,pages_read_engagement,pages_manage_posts",
             false,
         ),
+        // #4579 — Threads organic publishing uses the Meta Threads OAuth
+        // endpoints and the documented publishing scopes.
+        "threads" => (
+            "https://threads.net/oauth/authorize",
+            "https://graph.threads.net/oauth/access_token",
+            "threads_basic,threads_content_publish",
+            false,
+        ),
         // Social publishing destinations (#4577): scopes mirror the
         // capability matrix so consent and Integrations metadata stay aligned.
         "youtube" => (
@@ -230,6 +246,23 @@ pub(crate) fn provider_config(slug: &str) -> Option<OAuthProviderConfig> {
             "https://api.pinterest.com/v5/oauth/token",
             "boards:read,pins:write",
             true,
+        ),
+        // #4588 — Reddit OAuth with permanent refresh token and the scopes
+        // required for identity, subreddit discovery, reads and submissions.
+        "reddit" => (
+            "https://www.reddit.com/api/v1/authorize",
+            "https://www.reddit.com/api/v1/access_token",
+            "identity read submit mysubreddits",
+            true,
+        ),
+        // #4795 — SendPulse OAuth 2.0 uses the client-credentials grant, not
+        // a browser consent screen; start stores the saved client pair in the
+        // Vault connection envelope and the adapter exchanges it per action.
+        "sendpulse" => (
+            "https://api.sendpulse.com/oauth/authorize",
+            "https://api.sendpulse.com/oauth/authorize",
+            "",
+            false,
         ),
         _ => return None,
     };

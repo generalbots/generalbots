@@ -759,3 +759,6 @@ mail-followup-prefill-task = 대화 참조와 함께 제목 및 마감일(제공
 mail-followup-prefill-calendar = 대화 참조와 함께 일정 제목 및 시작/종료 시간; 저장 전까지 저장되지 않습니다.
 mail-followup-prefill-meet = 대화 참조와 함께 회의 제목 및 설명; 만들기 및 참가 전까지 생성되지 않습니다.
 mail-followup-prefill-drive = 대화 참조와 선택한 첨부 파일을 Drive로 복사; 복사 확인 전까지 저장되지 않습니다.
+mail-download-attachment = 첨부 파일 다운로드
+mail-sent-success = 이메일을 보냈습니다
+mail-sent-local-demo = 로컬 데모 사서함의 보낸 편지함에 저장했습니다. 외부로 전송되지 않았습니다.

@@ -1,5 +1,7 @@
 use super::*;
+use axum::extract::Extension;
 use axum::response::IntoResponse;
+use botsecurity_auth::auth_api::AuthenticatedUser;
 
 /// Where a page sits in the workspace tree: its parent and its ordinal among
 /// that parent's children.
@@ -127,6 +129,7 @@ fn cycle(reason: &str, current: PagePlacement) -> axum::response::Response {
 /// placement instead of silently overwriting another user's change.
 pub(crate) async fn workspace_page_move(
     state: WorkspaceScope,
+    Extension(user): Extension<AuthenticatedUser>,
     Path(page_id): Path<Uuid>,
     Json(req): Json<MovePagePayload>,
 ) -> axum::response::Response {
@@ -148,6 +151,14 @@ pub(crate) async fn workspace_page_move(
             serde_json::json!({ "error": "database_unavailable" }),
         );
     };
+    if let Err(error) = require_page_permission(
+        &mut conn,
+        &page,
+        actor_id(&user),
+        PagePermissionType::Edit,
+    ) {
+        return error.into_response();
+    }
 
     let rows: Vec<DbWorkspacePage> = match aiworkspace_pages::table
         .filter(aiworkspace_pages::workspace_id.eq(page.workspace_id))

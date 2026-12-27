@@ -437,10 +437,7 @@ pub(crate) async fn handle_signup(
         "retry" => handle_signup_retry(State(service), headers, &body).await,
         "resend" => handle_signup_resend(State(service), headers).await,
         "start_over" => handle_signup_start_over(State(service), headers).await,
-        other => Err(bad_request(
-            "invalid_action",
-            &format!("Unknown signup action '{other}'."),
-        )),
+        other => Err(bad_request("invalid_action", &format!("Unknown signup action '{other}'."))),
     }
 }
 

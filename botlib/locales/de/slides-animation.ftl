@@ -88,7 +88,7 @@ slides-trans-preview = Übergang anzeigen
 slides-trans-status-applied = Übergang auf diese Folie angewendet
 slides-trans-status-all = Übergang auf alle Folien angewendet
 slides-trans-status-preview = Übergang wird angezeigt
-slides-export-animations-omitted = Animations-Timing und Folienübergänge bleiben in der Präsentation; dieser Export enthält sie nicht.
+slides-export-animations-omitted = Animations-Timing und Folienübergänge sind in PPTX enthalten; dieses Exportformat enthält sie nicht.
 
 # Missing keys restored from the UI fallbacks (#i18n gate)
 slides-anim-save-failed = Could not save to the deck

@@ -78,12 +78,13 @@ async function loadFiles(path, bucket, firstPage) {
         var msg = err.message || '';
         if (currentTab !== TAB_BRANCHDRIVE &&
             (msg.indexOf('NoSuchBucket') !== -1 || msg.indexOf('bucket does not exist') !== -1)) {
-            content.innerHTML = '<div class="empty-state" role="status" aria-live="polite"><svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="#94a3b8" stroke-width="1.5" aria-hidden="true"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"></path></svg><h3 style="color:var(--id-muted);" data-i18n="drive-state-welcome-to-your-drive"></h3><p style="color:var(--id-muted);">Drag files here or click Upload to get started.</p></div>';
+            content.innerHTML = '<div class="empty-state" role="status" aria-live="polite"><svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="var(--id-muted)" stroke-width="1.5" aria-hidden="true"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"></path></svg><h3 style="color:var(--id-muted);">' + escapeHtml(driveT("drive-state-welcome-to-your-drive", "Welcome to your Drive")) + '</h3><p style="color:var(--id-muted);">' + escapeHtml(driveT("drive-empty-folder-desc", "Upload files or create a new folder to get started.")) + '</p></div>';
         } else if (currentBackend === "local") {
-            content.innerHTML = '<div class="empty-state" role="alert" aria-live="assertive"><h3 data-i18n="drive-state-could-not-read-this-folder"></h3><p>' + escapeHtml(humanizeError(msg)) + '</p><button class="btn-primary" onclick="DriveModule.loadFiles(\'' + escapeJs(currentPath || "") + '\', \'' + escapeJs(localBucket(currentLocalRoot)) + '\')">Try again</button></div>';
+            var localRetry = driveT("action-retry", "Retry");
+            content.innerHTML = '<div class="empty-state" role="alert" aria-live="assertive"><h3>' + escapeHtml(driveT("drive-state-could-not-read-this-folder", "Could not read this folder")) + '</h3><p>' + escapeHtml(humanizeError(msg)) + '</p><button class="btn-primary" onclick="DriveModule.loadFiles(\'' + escapeJs(currentPath || "") + '\', \'' + escapeJs(localBucket(currentLocalRoot)) + '\')">' + escapeHtml(localRetry) + '</button></div>';
         } else {
-            var retryLabel = typeof gbT === "function" ? gbT("action-retry", "Retry") : "Retry";
-            var failureHtml = '<div class="empty-state" role="alert" aria-live="assertive"><h3 data-i18n="drive-state-could-not-load-files"></h3><p>' + escapeHtml(humanizeError(msg)) + '</p><button class="btn-primary" onclick="DriveModule.loadFiles()">' + escapeHtml(retryLabel) + '</button></div>';
+            var retryLabel = driveT("action-retry", "Retry");
+            var failureHtml = '<div class="empty-state" role="alert" aria-live="assertive"><h3>' + escapeHtml(driveT("drive-state-could-not-load-files", "Could not load files")) + '</h3><p>' + escapeHtml(humanizeError(msg)) + '</p><button class="btn-primary" onclick="DriveModule.loadFiles()">' + escapeHtml(retryLabel) + '</button></div>';
             content.innerHTML = failureHtml;
             content.removeAttribute("aria-busy");
             if (window.DriveOfflineSync) {
@@ -91,7 +92,7 @@ async function loadFiles(path, bucket, firstPage) {
                 if (!isDriveListingCurrent(target)) return;
                 if (cached && cached.files) {
                     renderFiles(cached.files);
-                    showNotification("Showing cached files (offline)", "info");
+                    showNotification(driveT("drive-cached-offline", "Showing cached files (offline)"), "info");
                 }
             }
         }
@@ -112,9 +113,9 @@ async function loadStorageInfo() {
         const quota = await apiRequest("/quota");
         const fillEl = document.getElementById("storage-fill");
         const detailEl = document.getElementById("storage-detail");
-        if (usedEl) usedEl.textContent = formatFileSize(quota.used_bytes) + " of " + formatFileSize(quota.total_bytes);
+        if (usedEl) usedEl.textContent = driveT("drive-storage-of", "{used} of {total}", { used: formatFileSize(quota.used_bytes), total: formatFileSize(quota.total_bytes) });
         if (fillEl) fillEl.style.width = (quota.percentage_used || 0) + "%";
-        if (detailEl) detailEl.textContent = formatFileSize(quota.available_bytes) + " available";
+        if (detailEl) detailEl.textContent = driveT("drive-storage-available", "{size} available", { size: formatFileSize(quota.available_bytes) });
     } catch (err) {
         console.error("Failed to load storage info:", err);
         if (usedEl) usedEl.textContent = gbT("drive-storage-usage-unavailable", "Storage usage unavailable");
@@ -191,21 +192,21 @@ async function createFolder() {
                     scope: currentScope,
                 }),
             });
-            showNotification('Folder "' + name + '" created', "success");
+            showNotification(driveT("drive-folder-created", 'Folder "{name}" created', { name: name }), "success");
             loadFiles(currentPath, currentBucket);
         } catch (err) {
-            showNotification("Failed to create folder: " + err.message, "error");
+            showNotification(driveT("drive-folder-error", "Failed to create folder") + ": " + humanizeError(err.message), "error");
         }
     };
     var wm = window.WindowManager;
     if (wm && wm.promptFloating) {
-        wm.promptFloating("New folder", "Enter folder name:", "", function (name) {
+        wm.promptFloating(driveT("drive-new-folder", "New Folder"), driveT("drive-new-folder-prompt", "Enter folder name:"), "", function (name) {
             doCreate(name);
         });
         return;
     }
     if (window.GBModal && typeof window.GBModal.prompt === "function") {
-        window.GBModal.prompt("Enter folder name:", "", "New folder", function (name) {
+        window.GBModal.prompt(driveT("drive-new-folder-prompt", "Enter folder name:"), "", driveT("drive-new-folder", "New Folder"), function (name) {
             doCreate(name);
         });
         return;
@@ -257,10 +258,10 @@ async function fetchRecentEntries() {
 async function loadRecentFiles() {
     const content = document.getElementById("drive-content") || document.getElementById("file-grid");
     if (!content) return;
-    content.innerHTML = '<div class="loading-state" role="status" aria-live="polite" aria-busy="true"><div class="spinner" aria-hidden="true"></div><p data-i18n="drive-state-loading"></p></div>';
+    content.innerHTML = '<div class="loading-state" role="status" aria-live="polite" aria-busy="true"><div class="spinner" aria-hidden="true"></div><p>' + escapeHtml(driveT("drive-state-loading", "Loading...")) + '</p></div>';
     var entries = await fetchRecentEntries();
     if (!entries.length) {
-        content.innerHTML = '<div class="empty-state" role="status" aria-live="polite"><h3 data-i18n="drive-state-no-recent-files"></h3><p>Files you open or upload show up here, from every Drive location.</p></div>';
+        content.innerHTML = '<div class="empty-state" role="status" aria-live="polite"><h3>' + escapeHtml(driveT("drive-state-no-recent-files", "No recent files")) + '</h3><p>' + escapeHtml(driveT("drive-recent-empty-desc", "Files you open or upload show up here, from every Drive location.")) + '</p></div>';
         return;
     }
     renderFiles(entries);
@@ -273,32 +274,41 @@ window.fetchRecentEntries = fetchRecentEntries;
 async function loadTrashFiles() {
     const content = document.getElementById("drive-content") || document.getElementById("file-grid");
     if (!content) return;
-    content.innerHTML = '<div class="loading-state" role="status" aria-live="polite" aria-busy="true"><div class="spinner" aria-hidden="true"></div><p data-i18n="drive-state-loading"></p></div>';
+    content.innerHTML = '<div class="loading-state" role="status" aria-live="polite" aria-busy="true"><div class="spinner" aria-hidden="true"></div><p>' + escapeHtml(driveT("drive-state-loading", "Loading...")) + '</p></div>';
     try {
         const params = new URLSearchParams();
         params.set("scope", currentScope);
         const items = await apiRequest("/trash?" + params.toString());
         if (!items || items.length === 0) {
-            content.innerHTML = '<div class="empty-state" role="status" aria-live="polite"><h3 data-i18n="drive-state-trash-is-empty"></h3></div>';
+            content.innerHTML = '<div class="empty-state" role="status" aria-live="polite"><h3>' + escapeHtml(driveT("drive-state-trash-is-empty", "Trash is empty")) + '</h3></div>';
             return;
         }
-        var html = '<div style="margin-bottom:12px"><button class="btn-danger" onclick="window.emptyTrash()">Empty Trash</button></div><div class="file-list">';
+        var trashLabels = {
+            empty: driveT("drive-empty-trash", "Empty Trash"),
+            daysLeft: driveT("drive-trash-days-left", "{count} day(s) left", { count: "{count}" }),
+            purge: driveT("drive-trash-purge-due", "purge due"),
+            folder: driveT("drive-trash-folder-tag", "(folder)"),
+            deleted: driveT("drive-trash-deleted", "Deleted {date}", { date: "{date}" }),
+            restore: driveT("action-restore", "Restore")
+        };
+        var html = '<div style="margin-bottom:12px"><button class="btn-danger" onclick="window.emptyTrash()">' + escapeHtml(trashLabels.empty) + '</button></div><div class="file-list">';
         for (const item of items) {
             var name = item.original_path ? item.original_path.split('/').pop() || item.path : item.path;
             var expires = item.expires_at ? new Date(item.expires_at) : null;
             var daysLeft = expires && isFinite(expires.getTime())
                 ? Math.ceil((expires.getTime() - Date.now()) / 86400000)
                 : null;
-            var retention = daysLeft === null
-                ? ""
-                : (daysLeft > 0 ? " · " + daysLeft + " day(s) left" : " · purge due");
-            var folderTag = item.is_dir ? " (folder)" : "";
-            html += '<div class="drive-file-item" data-trash-id="' + escapeHtml(item.id) + '"><div class="file-col file-name-col">' + getFileIcon(name) + '<span>' + escapeHtml(name) + folderTag + '</span></div><div class="file-col file-modified-col">Deleted ' + escapeHtml(item.deleted_at) + retention + '</div><div class="file-col file-size-col">' + formatFileSize(item.size) + '</div><div class="file-col file-actions-col"><button class="btn-primary" onclick="window.restoreTrash(\'' + escapeJs(item.id) + '\')">&#8617; Restore</button></div></div>';
+            var retention = daysLeft === null ? "" : (daysLeft > 0
+                ? " · " + trashLabels.daysLeft.split("{count}").join(String(daysLeft))
+                : " · " + trashLabels.purge);
+            var folderTag = item.is_dir ? " " + trashLabels.folder : "";
+            var deletedLabel = trashLabels.deleted.split("{date}").join(item.deleted_at || "");
+            html += '<div class="drive-file-item" data-trash-id="' + escapeHtml(item.id) + '"><div class="file-col file-name-col">' + getFileIcon(name) + '<span>' + escapeHtml(name + folderTag) + '</span></div><div class="file-col file-modified-col">' + escapeHtml(deletedLabel + retention) + '</div><div class="file-col file-size-col">' + formatFileSize(item.size) + '</div><div class="file-col file-actions-col"><button class="btn-primary" onclick="window.restoreTrash(\'' + escapeJs(item.id) + '\')">&#8617; ' + escapeHtml(trashLabels.restore) + '</button></div></div>';
         }
         html += '</div>';
         content.innerHTML = html;
     } catch (err) {
-        content.innerHTML = '<div class="empty-state" role="status" aria-live="polite"><h3 data-i18n="drive-state-trash-is-empty"></h3></div>';
+        content.innerHTML = '<div class="empty-state" role="alert" aria-live="assertive"><h3>' + escapeHtml(driveT("drive-state-trash-is-empty", "Trash is empty")) + '</h3><p>' + escapeHtml(humanizeError(err.message)) + '</p></div>';
     }
 }
 
@@ -307,7 +317,7 @@ async function searchFiles(query, allBuckets) {
     if (!content) return;
     const everywhere = allBuckets !== false;
     const request = beginDriveSearchRequest(query, everywhere);
-    content.innerHTML = '<div class="loading-state" role="status" aria-live="polite" aria-busy="true"><div class="spinner" aria-hidden="true"></div><p>Searching ' + (everywhere ? 'every folder and bucket' : 'this folder') + '...</p></div>';
+    content.innerHTML = '<div class="loading-state" role="status" aria-live="polite" aria-busy="true"><div class="spinner" aria-hidden="true"></div><p>' + escapeHtml(driveT(everywhere ? "drive-search-loading-all" : "drive-search-loading-folder", everywhere ? "Searching every folder and bucket..." : "Searching this folder...")) + '</p></div>';
     try {
         const params = new URLSearchParams();
         params.set("query", request.query);
@@ -323,13 +333,14 @@ async function searchFiles(query, allBuckets) {
         const files = await apiRequest("/search?" + params.toString());
         if (!isDriveSearchCurrent(request)) return;
         if (!files || files.length === 0) {
-            content.innerHTML = '<div class="empty-state" role="status" aria-live="polite"><svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="#94a3b8" stroke-width="1.5" aria-hidden="true"><circle cx="11" cy="11" r="8"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line></svg><h3>No matches for "' + escapeHtml(request.query) + '"</h3><p>Search covers file names and the text inside text, PDF, DOCX and XLSX files.</p><button class="btn-primary" onclick="DriveModule.loadFiles()">Back to files</button></div>';
+            var noMatches = driveT("drive-search-no-matches", 'No matches for "{query}"', { query: request.query });
+            content.innerHTML = '<div class="empty-state" role="status" aria-live="polite"><svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="var(--id-muted)" stroke-width="1.5" aria-hidden="true"><circle cx="11" cy="11" r="8"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line></svg><h3>' + escapeHtml(noMatches) + '</h3><p>' + escapeHtml(driveT("drive-search-hint", "Search covers file names and the text inside text, PDF, DOCX and XLSX files.")) + '</p><button class="btn-primary" onclick="DriveModule.loadFiles()">' + escapeHtml(driveT("drive-back-to-files", "Back to files")) + '</button></div>';
             return;
         }
         renderFiles(files);
-        showNotification("Found " + files.length + " result(s)", "success");
+        showNotification(driveT("drive-search-found", "Found {count} result(s)", { count: files.length }), "success");
     } catch (err) {
         if (!isDriveSearchCurrent(request)) return;
-        content.innerHTML = '<div class="empty-state" role="alert" aria-live="assertive"><h3 data-i18n="drive-state-search-unavailable"></h3><p>' + escapeHtml(humanizeError(err.message)) + '</p><button class="btn-primary" onclick="DriveModule.loadFiles()">Back to files</button></div>';
+        content.innerHTML = '<div class="empty-state" role="alert" aria-live="assertive"><h3>' + escapeHtml(driveT("drive-state-search-unavailable", "Search unavailable")) + '</h3><p>' + escapeHtml(humanizeError(err.message)) + '</p><button class="btn-primary" onclick="DriveModule.loadFiles()">' + escapeHtml(driveT("drive-back-to-files", "Back to files")) + '</button></div>';
     }
 }

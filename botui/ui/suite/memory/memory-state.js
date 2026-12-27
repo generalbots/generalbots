@@ -34,7 +34,11 @@ async function memApi(endpoint, options = {}) {
     const response = await request;
     if (!response.ok) {
         const body = await response.json().catch(() => ({}));
-        const error = new Error(body.error || "Request failed (" + response.status + ")");
+        const fallback = "Request failed (" + response.status + ")";
+        const localized = window.gbT
+            ? window.gbT("memory-request-failed", "Request failed ({status})", { status: response.status })
+            : fallback;
+        const error = new Error(body.error || localized);
         error.status = response.status;
         throw error;
     }
@@ -49,6 +53,12 @@ function memEsc(value) {
 
 function memT(key, fallback, params) {
     return window.gbT ? window.gbT(key, fallback, params) : fallback;
+}
+
+function memKindLabel(kind) {
+    const value = String(kind || "fact");
+    if (MEM_KINDS.indexOf(value) === -1) return value;
+    return memT("memory-kind-" + value, value);
 }
 
 function memContextKey() {
@@ -138,7 +148,7 @@ function renderKindChips() {
         '" data-mem-kind="">' + memEsc(memT("memory-filter-all-kinds", "All")) + " (" + MemState.items.length + ")</button>";
     for (const kind of kinds) {
         html += '<button type="button" class="mem-chip' + (MemState.kindFilter === kind ? " active" : "") +
-            '" data-mem-kind="' + memEsc(kind) + '">' + memEsc(kind) + " (" + (counts[kind] || 0) + ")</button>";
+            '" data-mem-kind="' + memEsc(kind) + '">' + memEsc(memKindLabel(kind)) + " (" + (counts[kind] || 0) + ")</button>";
     }
     row.innerHTML = html;
 }
@@ -150,7 +160,7 @@ function memRowHtml(item) {
     return '<button type="button" class="mem-row' + (selected ? " selected" : "") +
         '" role="option" aria-selected="' + (selected ? "true" : "false") +
         '" data-mem-row="' + memEsc(item.id) + '">' +
-        '<span class="mem-row-top"><span class="mem-kind-badge">' + memEsc(item.kind || "fact") + "</span>" +
+        '<span class="mem-row-top"><span class="mem-kind-badge">' + memEsc(memKindLabel(item.kind || "fact")) + "</span>" +
         (item.pinned ? '<span class="mem-row-pin" aria-hidden="true">★</span>' : "") + "</span>" +
         '<span class="mem-row-text">' + memEsc(snippet) + "</span>" +
         '<span class="mem-row-meta"><span>' + memEsc(item.source || "") + "</span><span>" + memEsc(date) + "</span></span>" +
@@ -414,6 +424,7 @@ window.GBMemory = {
     load: loadItems,
     filteredItems: filteredItems,
     dateInFilter: memDateInFilter,
+    kindLabel: memKindLabel,
     rowHtml: memRowHtml,
     resolveSelection: memResolveSelection,
     assistContext: memAssistContext,

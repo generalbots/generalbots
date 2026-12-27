@@ -105,7 +105,7 @@ pub struct ImportBody {
 /// Live runs report performed work in `created`/`superseded`/`skipped` and
 /// leave `would_create` at zero. Dry runs write nothing: `created` stays at
 /// zero while `would_create`, `superseded` and `skipped` carry projections.
-#[derive(Debug, Clone, Copy, Default, Serialize)]
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize)]
 pub struct ImportReport {
     pub created: usize,
     pub superseded: usize,

@@ -6,7 +6,7 @@ async function revokeShareLink(token, path) {
     var ok = await new Promise(function (resolve) {
         if (window.GBModal && typeof window.GBModal.confirm === "function") {
             try {
-                window.GBModal.confirm(gbT("drive-revoke-this-link-anyone-holding-it-will-lose-acc", "Revoke this link? Anyone holding it will lose access immediately."), "Confirm", function () { resolve(true); }, function () { resolve(false); });
+                window.GBModal.confirm(gbT("drive-revoke-this-link-anyone-holding-it-will-lose-acc", "Revoke this link? Anyone holding it will lose access immediately."), driveT("drive-confirm-title", "Confirm"), function () { resolve(true); }, function () { resolve(false); });
                 return;
             } catch (e) {   }
         }
@@ -32,9 +32,9 @@ async function revokeShareLink(token, path) {
         if (createBtn) createBtn.style.display = "inline-block";
         var status = document.getElementById("share-status");
         if (status) status.textContent = gbT("drive-link-revoked-create-a-new-one-if-you-still-need-suffix", "Link revoked. Create a new one if you still need to share.");
-        showNotification("Link revoked", "success");
+        showNotification(driveT("drive-link-revoked", "Link revoked"), "success");
     } catch (error) {
-        showNotification("Revoke failed: " + (error.message || "unknown error"), "error");
+        showNotification(driveT("drive-revoke-failed", "Revoke failed: {error}", { error: humanizeError(error.message || "unknown error") }), "error");
     }
 }
 
@@ -54,7 +54,9 @@ function copyShareLink() {
     const input = document.getElementById("share-link-input");
     if (!input) return;
     gbCopyText(input.value).then(function (copied) {
-        showNotification(copied ? "Share link copied to clipboard!" : "Copy failed", copied ? "success" : "error");
+        showNotification(copied
+            ? driveT("drive-link-copied", "Link copied to clipboard")
+            : driveT("drive-copy-failed", "Could not copy the link to the clipboard."), copied ? "success" : "error");
     });
 }
 

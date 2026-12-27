@@ -256,10 +256,10 @@ fn parse_xlsb(bytes: &[u8], limits: &BinaryLimits) -> Result<BinaryImport, Binar
         .keep(ImportFeature::Values, values)
         .keep(ImportFeature::Formulas, formulas)
         .keep(ImportFeature::MergedCells, merges)
-        .keep(ImportFeature::NumberFormats, formatted)
-        .keep(ImportFeature::RowHeights, heights)
         .keep(ImportFeature::ColumnWidths, widths)
+        .keep(ImportFeature::RowHeights, heights)
         .keep(ImportFeature::HiddenRowsColumns, hidden)
+        .keep(ImportFeature::NumberFormats, formatted)
         .keep(ImportFeature::SheetNames, worksheets.len())
         .keep(ImportFeature::SheetVisibility, invisible);
     for (feature, reason) in DROPPED_XLSB {
@@ -286,7 +286,10 @@ const DROPPED_BIFF8: [(ImportFeature, DropReason); 13] = [
     (ImportFeature::PivotTables, DropReason::NotModelled),
 ];
 
-/// Features the BIFF12 reader does not carry.
+/// Features a BIFF12 import does not carry. `calamine` exposes no cell-style
+/// or pane table for `.xlsb`, so those are absent *by format reader*, not
+/// merely unmodelled; widths, heights, hidden flags, merges and number formats
+/// are recovered from the record streams by [`xlsb_layout`].
 const DROPPED_XLSB: [(ImportFeature, DropReason); 12] = [
     (ImportFeature::CellStyles, DropReason::NotInFormat),
     (ImportFeature::FrozenPanes, DropReason::NotInFormat),

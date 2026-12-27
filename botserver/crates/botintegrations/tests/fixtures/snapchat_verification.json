@@ -1,0 +1,53 @@
+{
+  "issue": 4586,
+  "verified_at": "2026-12-27",
+  "decision": "ads_only_organic_unsupported",
+  "provider_id": "snapchat",
+  "display_name": "Snapchat Ads",
+  "organic": {
+    "public_profiles": false,
+    "spotlight": false,
+    "stories": false,
+    "destination_registered": false,
+    "endpoint_documented": false
+  },
+  "ads": {
+    "marketing_api": true,
+    "api_base": "https://adsapi.snapchat.com/v1",
+    "oauth_base": "https://accounts.snapchat.com",
+    "oauth_scope": "snapchat-marketing-api",
+    "creative_type": "SNAP_AD",
+    "headline_max_chars": 34
+  },
+  "catalog": {
+    "integration_catalog_seed": false,
+    "publishing_capability_row": false,
+    "campaign_destination_picker": false
+  },
+  "sources": [
+    {
+      "title": "Snapchat Marketing API",
+      "url": "https://developers.snap.com/api/marketing-api/",
+      "accessed": "2026-12-27",
+      "scope": "ads"
+    },
+    {
+      "title": "Snapchat for Business",
+      "url": "https://forbusiness.snapchat.com/",
+      "accessed": "2026-12-27",
+      "scope": "ads"
+    },
+    {
+      "title": "Snapchat Business Help Center",
+      "url": "https://businesshelp.snapchat.com/",
+      "accessed": "2026-12-27",
+      "scope": "organic_surface_without_public_publishing_api"
+    },
+    {
+      "title": "Snap Kit",
+      "url": "https://developers.snap.com/snap-kit",
+      "accessed": "2026-12-27",
+      "scope": "client_side_sharing_not_organic_publishing"
+    }
+  ]
+}

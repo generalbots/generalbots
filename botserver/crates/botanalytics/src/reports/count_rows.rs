@@ -19,11 +19,13 @@ pub(super) fn money(value: Option<&bigdecimal::BigDecimal>) -> String {
 // ── XRM reports ────────────────────────────────────────────────────────────
 pub async fn xrm_pipeline(
     State(state): State<Arc<ReportsState>>,
+    Extension(user): Extension<AuthenticatedUser>,
+    headers: HeaderMap,
 ) -> Html<String> {
     let Ok(mut conn) = state.pool.get() else {
         return Html(String::new());
     };
-    let branch = (state.default_bot)(&mut conn);
+    let branch = resolve_report_branch(&state, &headers, &user, &mut conn);
 
     let stages = ["new", "contacted", "qualified", "proposal", "negotiation", "won"];
     let colors = ["#4caf50", "#8bc34a", "#cddc39", "#ffc107", "#ff9800", "#2196f3"];
@@ -65,11 +67,13 @@ pub async fn xrm_pipeline(
 }
 pub async fn xrm_conversion(
     State(state): State<Arc<ReportsState>>,
+    Extension(user): Extension<AuthenticatedUser>,
+    headers: HeaderMap,
 ) -> Html<String> {
     let Ok(mut conn) = state.pool.get() else {
         return Html(String::new());
     };
-    let branch = (state.default_bot)(&mut conn);
+    let branch = resolve_report_branch(&state, &headers, &user, &mut conn);
 
     let total: i64 = diesel::sql_query(
         "SELECT COUNT(*)::bigint AS count FROM xrm_deals WHERE branch_id = $1",
@@ -111,11 +115,13 @@ pub async fn xrm_conversion(
 }
 pub async fn xrm_won_lost(
     State(state): State<Arc<ReportsState>>,
+    Extension(user): Extension<AuthenticatedUser>,
+    headers: HeaderMap,
 ) -> Html<String> {
     let Ok(mut conn) = state.pool.get() else {
         return Html(String::new());
     };
-    let branch = (state.default_bot)(&mut conn);
+    let branch = resolve_report_branch(&state, &headers, &user, &mut conn);
 
     let won: i64 = diesel::sql_query(
         "SELECT COUNT(*)::bigint AS count FROM xrm_deals WHERE branch_id = $1 AND won = true",
@@ -157,11 +163,13 @@ pub async fn xrm_won_lost(
 }
 pub async fn xrm_forecast(
     State(state): State<Arc<ReportsState>>,
+    Extension(user): Extension<AuthenticatedUser>,
+    headers: HeaderMap,
 ) -> Html<String> {
     let Ok(mut conn) = state.pool.get() else {
         return Html(String::new());
     };
-    let branch = (state.default_bot)(&mut conn);
+    let branch = resolve_report_branch(&state, &headers, &user, &mut conn);
 
     let this_month: Option<bigdecimal::BigDecimal> = diesel::sql_query(
         "SELECT COALESCE(SUM(value), 0) AS value FROM xrm_deals
@@ -197,11 +205,13 @@ pub async fn xrm_forecast(
 // ── Billing reports ─────────────────────────────────────────────────────────
 pub async fn billing_aging(
     State(state): State<Arc<ReportsState>>,
+    Extension(user): Extension<AuthenticatedUser>,
+    headers: HeaderMap,
 ) -> Html<String> {
     let Ok(mut conn) = state.pool.get() else {
         return Html(String::new());
     };
-    let branch = (state.default_bot)(&mut conn);
+    let branch = resolve_report_branch(&state, &headers, &user, &mut conn);
 
     #[derive(Debug, diesel::QueryableByName)]
     #[diesel(check_for_backend(diesel::pg::Pg))]
@@ -259,11 +269,13 @@ pub async fn billing_aging(
 }
 pub async fn billing_monthly(
     State(state): State<Arc<ReportsState>>,
+    Extension(user): Extension<AuthenticatedUser>,
+    headers: HeaderMap,
 ) -> Html<String> {
     let Ok(mut conn) = state.pool.get() else {
         return Html(String::new());
     };
-    let branch = (state.default_bot)(&mut conn);
+    let branch = resolve_report_branch(&state, &headers, &user, &mut conn);
 
     let rows: Vec<CountRow> = match diesel::sql_query(
         "SELECT UPPER(currency) || ' ' || to_char(paid_at, 'YYYY-MM') AS label, \

@@ -1,0 +1,129 @@
+//! Common app pack modules (#4662).
+//!
+//! Every module is industry-neutral, deterministic (UUID v5 from branch,
+//! module and key), idempotent (`ON CONFLICT (id) DO NOTHING`) and recorded in
+//! the branch ledger so `disable` removes only registered sample rows. Missing
+//! crate-owned tables are reported by `enable` before the module runs; a write
+//! failure rolls back the whole module through a savepoint.
+
+pub(super) use super::{branch_suffix, row_id, PackScope, MARKER};
+pub(super) use diesel::prelude::*;
+pub(super) use diesel::sql_query;
+pub(super) use diesel::sql_types::{Integer, Text, Uuid as SqlUuid};
+pub(super) use uuid::Uuid;
+
+pub(super) mod analytics;
+pub(super) mod business;
+pub(super) mod business_extra;
+pub(super) mod extras;
+pub(super) mod collab;
+pub(super) mod office;
+pub(super) mod platform;
+pub(super) mod work;
+pub(super) mod workplace;
+
+pub(super) fn seed(
+    conn: &mut PgConnection,
+    scope: &PackScope,
+    run: Uuid,
+    module: &str,
+) -> Result<usize, String> {
+    atomic(conn, |conn| match module {
+        "office" => office::seed(conn, scope, run),
+        "analytics" => analytics::seed_analytics(conn, scope, run),
+        "database" => analytics::seed_database(conn, scope, run),
+        "approvals" => work::seed_approvals(conn, scope, run),
+        "attendant" => work::seed_attendant(conn, scope, run),
+        "projects" => work::seed_projects(conn, scope, run),
+        "tasks" => work::seed_tasks(conn, scope, run),
+        "workspace" => workplace::seed_workspace(conn, scope, run),
+        "translation" => workplace::seed_translation(conn, scope, run),
+        "notes" => workplace::seed_notes(conn, scope, run),
+        "goals" => workplace::seed_goals(conn, scope, run),
+        "hr" => business::seed_hr(conn, scope, run),
+        "learn" => business::seed_learn(conn, scope, run),
+        "lists" => business::seed_lists(conn, scope, run),
+        "banking" => business::seed_banking(conn, scope, run),
+        "tax" => business::seed_tax(conn, scope, run),
+        "kyc" => business_extra::seed_kyc(conn, scope, run),
+        "fraud" => business_extra::seed_fraud(conn, scope, run),
+        "retail" => business_extra::seed_retail(conn, scope, run),
+        "integrations" => business_extra::seed_integrations(conn, scope, run),
+        "research" => business_extra::seed_research(conn, scope, run),
+        "meet" => platform::seed_meet(conn, scope, run),
+        "canvas" => platform::seed_canvas(conn, scope, run),
+        "memory" => platform::seed_memory(conn, scope, run),
+        "monitoring" => platform::seed_monitoring(conn, scope, run),
+        "vision" => platform::seed_vision(conn, scope, run),
+        "media" => platform::seed_media(conn, scope, run),
+        "video" => platform::seed_video(conn, scope, run),
+        other => Err(format!("unknown common sample module {other}")),
+    })
+}
+
+pub(super) fn seed_products_extra(
+    conn: &mut PgConnection,
+    scope: &PackScope,
+    run: Uuid,
+) -> Result<usize, String> {
+    atomic(conn, |conn| extras::products(conn, scope, run))
+}
+
+pub(super) fn seed_people_extra(
+    conn: &mut PgConnection,
+    scope: &PackScope,
+    run: Uuid,
+) -> Result<usize, String> {
+    atomic(conn, |conn| extras::people(conn, scope, run))
+}
+
+pub(super) fn seed_calendar_extra(
+    conn: &mut PgConnection,
+    scope: &PackScope,
+    run: Uuid,
+) -> Result<usize, String> {
+    atomic(conn, |conn| extras::calendar(conn, scope, run))
+}
+
+pub(super) fn seed_billing_extra(
+    conn: &mut PgConnection,
+    scope: &PackScope,
+    run: Uuid,
+) -> Result<usize, String> {
+    atomic(conn, |conn| extras::billing(conn, scope, run))
+}
+
+/// Runs one module or overlay delta inside a savepoint so a failure leaves no
+/// partial rows or ledger entries behind.
+pub(super) fn atomic<F>(conn: &mut PgConnection, task: F) -> Result<usize, String>
+where
+    F: FnOnce(&mut PgConnection) -> Result<usize, String>,
+{
+    sql_query("SAVEPOINT gb_sample_atomic")
+        .execute(conn)
+        .map_err(|error| format!("savepoint start: {error}"))?;
+    match task(conn) {
+        Ok(rows) => {
+            sql_query("RELEASE SAVEPOINT gb_sample_atomic")
+                .execute(conn)
+                .map_err(|error| format!("savepoint release: {error}"))?;
+            Ok(rows)
+        }
+        Err(error) => {
+            let _ = sql_query("ROLLBACK TO SAVEPOINT gb_sample_atomic").execute(conn);
+            let _ = sql_query("RELEASE SAVEPOINT gb_sample_atomic").execute(conn);
+            Err(error)
+        }
+    }
+}
+
+pub(super) fn record(
+    conn: &mut PgConnection,
+    run: Uuid,
+    branch: Uuid,
+    module: &str,
+    table: &str,
+    id: Uuid,
+) -> Result<(), String> {
+    super::store::record_object(conn, run, branch, module, table, id)
+}

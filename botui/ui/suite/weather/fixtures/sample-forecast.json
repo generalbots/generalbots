@@ -1,0 +1,58 @@
+{
+  "latitude": -23.5505,
+  "longitude": -46.6333,
+  "timezone": "America/Sao_Paulo",
+  "city": "São Paulo",
+  "forecast_location": {
+    "lat": -23.5505,
+    "lon": -46.6333
+  },
+  "fixture": true,
+  "source": "sample-fixture",
+  "current": {
+    "time": "2026-12-14T10:00",
+    "interval": 900,
+    "temperature_2m": 27.0,
+    "relative_humidity_2m": 68,
+    "weather_code": 2,
+    "wind_speed_10m": 11.0
+  },
+  "daily": {
+    "time": [
+      "2026-12-14",
+      "2026-12-15",
+      "2026-12-16",
+      "2026-12-17",
+      "2026-12-18",
+      "2026-12-19",
+      "2026-12-20"
+    ],
+    "weather_code": [
+      2,
+      3,
+      61,
+      0,
+      1,
+      80,
+      2
+    ],
+    "temperature_2m_max": [
+      29.0,
+      27.0,
+      24.0,
+      30.0,
+      31.0,
+      26.0,
+      28.0
+    ],
+    "temperature_2m_min": [
+      19.0,
+      18.0,
+      17.0,
+      20.0,
+      21.0,
+      18.0,
+      19.0
+    ]
+  }
+}

@@ -302,7 +302,8 @@ siAdd("media-video", "media", "slides-insert-media-video", "Video from URL", "vi
   siAdd("icon-" + s[0], "icons", s[1], s[2], "icon", s[3], { glyph: s[0], w: 72, h: 72, fontSize: 44 });
 });
 
-[["bar", "slides-insert-chart-bar", "Bar chart", "bar columns"],
+[["column", "slides-insert-chart-column", "Column chart", "column columns bar vertical clustered"],
+ ["bar", "slides-insert-chart-bar", "Bar chart", "bar horizontal"],
  ["line", "slides-insert-chart-line", "Line chart", "line trend"],
  ["pie", "slides-insert-chart-pie", "Pie chart", "pie circle"],
  ["doughnut", "slides-insert-chart-doughnut", "Doughnut chart", "donut ring"],

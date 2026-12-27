@@ -55,6 +55,11 @@ function bindTopTabs() {
                 case "attachments":
                     loadChatAttachmentsTab();
                     break;
+                case "archive":
+                    if (typeof window.loadArchiveBucketTab === "function") {
+                        window.loadArchiveBucketTab();
+                    }
+                    break;
                 case TAB_HOME:
                     loadHomeTab();
                     break;

@@ -3,6 +3,7 @@
 pub mod ui;
 pub mod scope;
 pub mod itsm;
+pub mod fixture;
 
 use axum::{
     extract::{Path, Query, State},
@@ -160,6 +161,8 @@ pub struct CreateTicketRequest {
     pub requester_email: Option<String>,
     pub requester_name: Option<String>,
     pub assignee_id: Option<Uuid>,
+    pub assignee: Option<String>,
+    #[serde(default, deserialize_with = "ticket_fields::deserialize_optional_tags")]
     pub tags: Option<Vec<String>>,
     pub record_type: Option<String>,
     pub due_date: Option<String>,
@@ -175,8 +178,11 @@ pub struct UpdateTicketRequest {
     pub priority: Option<String>,
     pub category: Option<String>,
     pub assignee_id: Option<Uuid>,
+    pub clear_assignee: Option<bool>,
+    #[serde(default, deserialize_with = "ticket_fields::deserialize_optional_tags")]
     pub tags: Option<Vec<String>>,
     pub due_date: Option<String>,
+    pub kb_article_ids: Option<Vec<Uuid>>,
 }
 
 #[derive(Debug, Deserialize)]
@@ -198,6 +204,7 @@ pub struct CreateCommentRequest {
     pub author_name: Option<String>,
     pub author_email: Option<String>,
     pub client_request_id: Option<String>,
+    pub attachments: Option<serde_json::Value>,
 }
 
 #[derive(Debug, Deserialize)]
@@ -215,6 +222,12 @@ pub struct CreateCategoryRequest {
     pub parent_id: Option<Uuid>,
     pub color: Option<String>,
     pub icon: Option<String>,
+}
+
+#[derive(Debug, Deserialize)]
+pub struct CreateTagRequest {
+    pub name: String,
+    pub color: Option<String>,
 }
 
 #[derive(Debug, Deserialize)]
@@ -288,12 +301,16 @@ mod list_categories;
 mod list_activities;
 mod ai_suggest_for_ticket;
 mod request_scope;
+mod ticket_fields;
+mod ticket_update;
 
 pub use get_bot_context::*;
 pub use change_status::*;
 pub use list_categories::*;
 pub use list_activities::*;
 pub use ai_suggest_for_ticket::*;
+pub use ticket_update::*;
+pub(crate) use ticket_fields::*;
 // The scoped helpers are crate-internal: re-exporting them publicly promised
 // an API the items are not visible enough to keep.
 pub(crate) use request_scope::*;

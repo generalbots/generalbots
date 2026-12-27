@@ -1,0 +1,328 @@
+//! Deterministic, branch-scoped Workspace MVP fixture (#4790).
+//!
+//! The seed is safe to rerun: identities are UUIDv5 values derived from the
+//! branch id, inserts are conflict-guarded, and existing user edits are kept.
+//! It writes only rows under the supplied sample scope (org/branch/bot/user).
+
+use super::*;
+
+const FIXTURE_NAMESPACE: Uuid = Uuid::from_u128(0x4790_0000_0000_4000_8000_0000_0000_0001);
+
+#[derive(Debug, Clone, Copy)]
+pub struct WorkspaceSeedScope {
+    pub org_id: Uuid,
+    pub branch_id: Uuid,
+    pub bot_id: Uuid,
+    pub user_id: Uuid,
+}
+
+#[derive(Debug, Clone)]
+pub struct SeedWorkspace {
+    pub id: Uuid,
+    pub name: &'static str,
+    pub description: &'static str,
+    pub icon: &'static str,
+}
+
+#[derive(Debug, Clone)]
+pub struct SeedPage {
+    pub id: Uuid,
+    pub workspace_id: Uuid,
+    pub parent_id: Option<Uuid>,
+    pub title: &'static str,
+    pub icon: &'static str,
+    pub position: i32,
+    pub content: serde_json::Value,
+    pub properties: serde_json::Value,
+    pub is_public: bool,
+    pub public_edit: bool,
+}
+
+#[derive(Debug, Clone)]
+pub struct SeedMember {
+    pub id: Uuid,
+    pub workspace_id: Uuid,
+    pub user_id: Uuid,
+    pub role: &'static str,
+}
+
+#[derive(Debug, Clone)]
+pub struct SeedVersion {
+    pub id: Uuid,
+    pub page_id: Uuid,
+    pub version_number: i32,
+    pub title: &'static str,
+    pub content: serde_json::Value,
+    pub summary: &'static str,
+}
+
+#[derive(Debug, Clone)]
+pub struct SeedComment {
+    pub id: Uuid,
+    pub workspace_id: Uuid,
+    pub page_id: Uuid,
+    pub author_id: Uuid,
+    pub content: &'static str,
+}
+
+#[derive(Debug, Clone)]
+pub struct SeedTemplate {
+    pub id: Uuid,
+    pub name: &'static str,
+    pub description: &'static str,
+    pub category: &'static str,
+    pub icon: &'static str,
+    pub content: serde_json::Value,
+}
+
+#[derive(Debug, Clone)]
+pub struct SeedPermission {
+    pub id: Uuid,
+    pub page_id: Uuid,
+    pub role: &'static str,
+    pub permission: &'static str,
+}
+
+pub fn seed_id(branch_id: Uuid, key: &str) -> Uuid {
+    Uuid::new_v5(&FIXTURE_NAMESPACE, format!("{branch_id}:{key}").as_bytes())
+}
+
+fn rich_blocks() -> serde_json::Value {
+    serde_json::json!([
+        {"type": "heading1", "content": "Release Plan"},
+        {"type": "callout", "content": "Align product, engineering and support on the release scope and dates."},
+        {"type": "heading2", "content": "Milestones"},
+        {"type": "bullet", "content": "Freeze scope and confirm owners."},
+        {"type": "bullet", "content": "Verify the launch checklist with support."},
+        {"type": "checklist", "content": {"type": "checklist", "items": [
+            {"id": "11111111-1111-4111-8111-111111111111", "text": "Draft release notes", "checked": true},
+            {"id": "11111111-1111-4111-8111-111111111112", "text": "Schedule enablement session", "checked": false}
+        ]}}
+    ])
+}
+
+fn child_blocks() -> serde_json::Value {
+    serde_json::json!([
+        {"type": "heading2", "content": "Launch Checklist"},
+        {"type": "text", "content": "Confirm each item before announcing the release."},
+        {"type": "checklist", "content": {"type": "checklist", "items": [
+            {"id": "22222222-2222-4222-8222-222222222221", "text": "Support macros updated", "checked": true},
+            {"id": "22222222-2222-4222-8222-222222222222", "text": "Monitoring dashboard reviewed", "checked": false}
+        ]}},
+        {"type": "quote", "content": "Keep the checklist short and actionable."}
+    ])
+}
+
+fn notes_blocks() -> serde_json::Value {
+    serde_json::json!([
+        {"type": "heading2", "content": "Launch Notes"},
+        {"type": "text", "content": "Capture decisions and follow-ups while the launch runs."},
+        {"type": "code", "content": {"type": "code", "code": "status: ready\nowner: product", "language": "text"}}
+    ])
+}
+
+fn roadmap_blocks() -> serde_json::Value {
+    serde_json::json!([
+        {"type": "heading1", "content": "Roadmap"},
+        {"type": "callout", "content": "Now, next and later for the shared product workspace."},
+        {"type": "heading2", "content": "Now"},
+        {"type": "bullet", "content": "Workspace pages, comments, templates and versions."},
+        {"type": "heading2", "content": "Next"},
+        {"type": "bullet", "content": "Team launch checklist and release notes."}
+    ])
+}
+
+fn welcome_blocks() -> serde_json::Value {
+    serde_json::json!([
+        {"type": "heading1", "content": "Welcome to General Bots"},
+        {"type": "callout", "content": "Your AI OS home: apps, documents, skills and company intelligence in one place. This page is editable — click a block to change it."},
+        {"type": "heading2", "content": "Start here"},
+        {"type": "bullet", "content": "Open Drive to browse files and standard folders."},
+        {"type": "bullet", "content": "Ask the assistant to run a task; installed skills are applied automatically when they match."},
+        {"type": "bullet", "content": "Use the app launcher for XRM, Docs, Campaigns, Tasks, Products and Mail."},
+        {"type": "heading2", "content": "Quick links"},
+        {"type": "bullet", "content": "XRM — customer records, deals and historical intelligence"},
+        {"type": "bullet", "content": "Docs — collaborative policies and handbooks, with versions and review"},
+        {"type": "bullet", "content": "Drive — files and standard folders"},
+        {"type": "bullet", "content": "Campaigns — audience lists, templates and approval"}
+    ])
+}
+
+fn welcome_properties() -> serde_json::Value {
+    serde_json::json!({"layout": "magazine", "welcome": true, "show_on_desktop": true})
+}
+
+fn template_blocks() -> serde_json::Value {
+    serde_json::json!([
+        {"type": "heading1", "content": "Meeting notes"},
+        {"type": "text", "content": "Date and attendees"},
+        {"type": "heading2", "content": "Agenda"},
+        {"type": "bullet", "content": ""},
+        {"type": "heading2", "content": "Decisions"},
+        {"type": "bullet", "content": ""},
+        {"type": "heading2", "content": "Action items"},
+        {"type": "checklist", "content": {"type": "checklist", "items": []}}
+    ])
+}
+
+pub fn fixture_plan(scope: &WorkspaceSeedScope) -> (
+    Vec<SeedWorkspace>,
+    Vec<SeedPage>,
+    Vec<SeedMember>,
+    Vec<SeedVersion>,
+    Vec<SeedComment>,
+    Vec<SeedTemplate>,
+    Vec<SeedPermission>,
+) {
+    let branch = scope.branch_id;
+    let product_id = seed_id(branch, "workspace:product");
+    let team_id = seed_id(branch, "workspace:team");
+    let home_id = seed_id(branch, "page:product:home");
+    let roadmap_id = seed_id(branch, "page:product:roadmap");
+    let plan_id = seed_id(branch, "page:team:release-plan");
+    let checklist_id = seed_id(branch, "page:team:launch-checklist");
+    let notes_id = seed_id(branch, "page:team:launch-notes");
+    let collaborator = seed_id(branch, "member:collaborator");
+
+    let workspaces = vec![
+        SeedWorkspace {
+            id: product_id,
+            name: "Product Workspace",
+            description: "Shared product documentation and welcome home",
+            icon: "🚀",
+        },
+        SeedWorkspace {
+            id: team_id,
+            name: "Team Workspace",
+            description: "Release planning, checklists and meeting notes",
+            icon: "🧭",
+        },
+    ];
+
+    let pages = vec![
+        SeedPage {
+            id: home_id,
+            workspace_id: product_id,
+            parent_id: None,
+            title: "Home",
+            icon: "🏠",
+            position: 0,
+            content: welcome_blocks(),
+            properties: welcome_properties(),
+            is_public: false,
+            public_edit: false,
+        },
+        SeedPage {
+            id: roadmap_id,
+            workspace_id: product_id,
+            parent_id: None,
+            title: "Roadmap",
+            icon: "🗺️",
+            position: 1,
+            content: roadmap_blocks(),
+            properties: serde_json::json!({}),
+            is_public: false,
+            public_edit: false,
+        },
+        SeedPage {
+            id: plan_id,
+            workspace_id: team_id,
+            parent_id: None,
+            title: "Release Plan",
+            icon: "📄",
+            position: 0,
+            content: rich_blocks(),
+            properties: serde_json::json!({}),
+            is_public: false,
+            public_edit: false,
+        },
+        SeedPage {
+            id: checklist_id,
+            workspace_id: team_id,
+            parent_id: Some(plan_id),
+            title: "Launch Checklist",
+            icon: "📄",
+            position: 0,
+            content: child_blocks(),
+            properties: serde_json::json!({}),
+            is_public: false,
+            public_edit: false,
+        },
+        SeedPage {
+            id: notes_id,
+            workspace_id: team_id,
+            parent_id: Some(checklist_id),
+            title: "Launch Notes",
+            icon: "📄",
+            position: 0,
+            content: notes_blocks(),
+            properties: serde_json::json!({}),
+            is_public: false,
+            public_edit: false,
+        },
+    ];
+
+    let members = vec![
+        SeedMember {
+            id: seed_id(branch, "member:product:owner"),
+            workspace_id: product_id,
+            user_id: scope.user_id,
+            role: "owner",
+        },
+        SeedMember {
+            id: seed_id(branch, "member:team:owner"),
+            workspace_id: team_id,
+            user_id: scope.user_id,
+            role: "owner",
+        },
+        SeedMember {
+            id: seed_id(branch, "member:team:collaborator"),
+            workspace_id: team_id,
+            user_id: collaborator,
+            role: "editor",
+        },
+    ];
+
+    let versions = vec![SeedVersion {
+        id: seed_id(branch, "version:team:release-plan:1"),
+        page_id: plan_id,
+        version_number: 1,
+        title: "Release Plan",
+        content: rich_blocks(),
+        summary: "Initial release plan",
+    }];
+
+    let comments = vec![SeedComment {
+        id: seed_id(branch, "comment:team:release-plan:1"),
+        workspace_id: team_id,
+        page_id: plan_id,
+        author_id: collaborator,
+        content: "Please review the launch checklist before we announce the release.",
+    }];
+
+    let templates = vec![SeedTemplate {
+        id: seed_id(branch, "template:meeting-notes"),
+        name: "Meeting Notes",
+        description: "Agenda, decisions and action items",
+        category: "meeting",
+        icon: "📝",
+        content: template_blocks(),
+    }];
+
+    let permissions = vec![SeedPermission {
+        id: seed_id(branch, "permission:team:release-plan:editor"),
+        page_id: plan_id,
+        role: "editor",
+        permission: "edit",
+    }];
+
+    (
+        workspaces,
+        pages,
+        members,
+        versions,
+        comments,
+        templates,
+        permissions,
+    )
+}

@@ -41,11 +41,23 @@ external assistant export bundle, returns a dry-run plan, then applies the plan.
 | Report | `GET /api/migration/import/:id/report` |
 | Audit | `GET /api/migration/import/:id/audit` |
 | History | `GET /api/migration/imports` |
+| Fixture | `POST /api/migration/fixture` |
 
 Uploads pass the shared upload policy (size, filename, magic bytes, archive
 structure and malware scan) before the bundle is parsed. Apply is idempotent, so
 a repeated apply creates no duplicates, and the verification report records what
 was actually written.
+
+In the **Run** tab, **Upload and review** uploads the ZIP as a resumable job.
+**Dry run export bundle** uploads it through the direct importer and shows the
+dry-run counts with **Apply import**, **View report** and **View audit** actions.
+Applying writes the verification report and the append-only audit trail; the
+report shows spot checks and the tenant-isolation result, and the audit list is
+oldest first. **Load sample bundle** and **Load sample ZIP job** call
+`POST /api/migration/fixture`, which creates one synthetic export bundle per
+org/branch/bot scope and mode under a deterministic import id. Re-running the
+fixture returns that import without duplicating its bundle, report or audit
+event, and the two modes keep the direct import and resumable job separate.
 
 ## Legacy documents
 
@@ -133,8 +145,9 @@ switch in the left sidebar, then open **Migration** from the app menu.
 ### Pause and resume a ZIP bundle job
 
 In the Run tab, choose a migration ZIP and select **Upload and review**.
-The app shows the dry-run counts and selects the new job. Review the counts
-before selecting **Start job**. An API client can use
+Alternatively, **Load sample ZIP job** creates the deterministic sample job for
+the current bot. The app shows the dry-run counts and selects the new job.
+Review the counts before selecting **Start job**. An API client can use
 `POST /api/migration/import` with `resumable` set to `true`, then start the
 returned `job_id` through `POST /api/migrations/{job_id}/start`.
 Use the same bot when opening or controlling the job.

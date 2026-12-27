@@ -85,8 +85,32 @@ if (window.GBAppLifecycle) GBAppLifecycle.begin("database");
 
         var pageSize = document.getElementById('db-page-size');
         if (pageSize) {
+            pageSize.querySelectorAll('option').forEach(function (option) {
+                var count = parseInt(option.value, 10);
+                if (!isNaN(count)) option.textContent = window.DB.t('db-rows-count', '{count} rows', { count: count });
+            });
             pageSize.addEventListener('change', function () {
                 window.DBApp.setPageSize(this.value);
+            });
+        }
+
+        var fixtureBtn = document.getElementById('db-fixture-btn');
+        if (fixtureBtn) fixtureBtn.addEventListener('click', function () { window.DBApp.loadDatabaseFixture(); });
+        var runSaved = document.getElementById('db-run-saved-query');
+        if (runSaved) runSaved.addEventListener('click', function () { window.DBApp.runSelectedSavedQuery(); });
+        var deleteSaved = document.getElementById('db-delete-saved-query');
+        if (deleteSaved) deleteSaved.addEventListener('click', function () { window.DBApp.deleteSelectedSavedQuery(); });
+        var saveQuery = document.getElementById('db-save-query');
+        if (saveQuery) saveQuery.addEventListener('click', function () { window.DBApp.saveCurrentQuery(); });
+        var savedSelect = document.getElementById('db-saved-query-select');
+        if (savedSelect) {
+            savedSelect.addEventListener('change', function () {
+                var selected = null;
+                window.DB.savedQueries.forEach(function (query) {
+                    if (String(query.id) === savedSelect.value) selected = query;
+                });
+                var sqlInput = document.getElementById('db-sql-input');
+                if (selected && sqlInput) sqlInput.value = selected.query_text;
             });
         }
 

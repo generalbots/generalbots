@@ -109,20 +109,31 @@ async function loadMessages(sessionId) {
     loading.setAttribute("role", "status");
     container.appendChild(loading);
     try {
-        const payload = await attendantApi(
+        const payload = await attendantApiFallback(
+            "/api/attendant/sessions/" + encodeURIComponent(sessionId),
+            {},
             "/api/attendance/sessions/" + encodeURIComponent(sessionId) + "/messages",
+            {},
         );
         if (!isCurrent()) return false;
         container.innerHTML = "";
-        const messages = payload && Array.isArray(payload.messages) ? payload.messages : [];
+        if (payload && payload.session) {
+            const normalized = attendantNormalizeSession(payload.session);
+            const existing = conversations.find((item) => item.session_id === sessionId);
+            if (existing && normalized) {
+                Object.assign(existing, normalized);
+                if (typeof renderSessionTags === "function") renderSessionTags(existing);
+            }
+        }
+        const rawMessages = payload && Array.isArray(payload.messages) ? payload.messages : [];
+        const messages = rawMessages.map(attendantNormalizeMessage);
         if (!messages.length) {
             addSystemMessage(at("attendant-no-messages", "No messages yet."));
             return true;
         }
         messages.forEach((message) => {
-            const type = message.sender === "customer" ? "customer" : message.sender === "system" ? "system" : "attendant";
-            if (type === "system") addSystemMessage(message.content, message.created_at);
-            else addMessage(type, message.content, message.created_at);
+            if (message.sender === "system") addSystemMessage(message.content, message.created_at);
+            else addMessage(message.sender, message.content, message.created_at, message.attachments, message.is_internal);
         });
         return true;
     } catch (error) {
@@ -132,14 +143,14 @@ async function loadMessages(sessionId) {
     }
 }
 
-function addMessage(type, content, time) {
+function addMessage(type, content, time, attachments, isInternal) {
     const container = document.getElementById("chatMessages");
     if (!container) return;
     const timeStr = time
         ? formatTime(time)
         : gbFormatTime(new Date(), { hour: "2-digit", minute: "2-digit" });
     const row = document.createElement("div");
-    row.className = "message " + type;
+    row.className = "message " + type + (isInternal ? " internal" : "");
     const avatar = document.createElement("div");
     avatar.className = "message-avatar" + (type === "attendant" ? " bot" : "");
     avatar.textContent = type === "customer" ? "C" : type === "system" ? "·" : "A";
@@ -148,12 +159,26 @@ function addMessage(type, content, time) {
     const bubble = document.createElement("div");
     bubble.className = "message-bubble";
     bubble.textContent = content;
+    body.appendChild(bubble);
+    if (Array.isArray(attachments) && attachments.length) {
+        const list = document.createElement("div");
+        list.className = "message-attachments";
+        attachments.forEach((attachment) => {
+            const link = document.createElement("a");
+            link.className = "message-attachment";
+            link.href = attachment && attachment.url ? attachment.url : "#";
+            link.target = "_blank";
+            link.rel = "noopener";
+            link.textContent = (attachment && (attachment.name || attachment.content_type)) || "";
+            list.appendChild(link);
+        });
+        body.appendChild(list);
+    }
     const meta = document.createElement("div");
     meta.className = "message-meta";
     const stamp = document.createElement("span");
     stamp.textContent = timeStr;
     meta.appendChild(stamp);
-    body.appendChild(bubble);
     body.appendChild(meta);
     row.appendChild(avatar);
     row.appendChild(body);
@@ -225,6 +250,8 @@ async function sendMessage() {
     // can take a while, and the agent may keep typing (or switch conversation).
     const sent = draftSnapshot(sessionId, input);
     const clientMessageId = replyIdFor(sent);
+    const cannedId =
+        pendingCannedResponse && pendingCannedResponse.content === message ? pendingCannedResponse.id : null;
     replyInFlight = true;
     const sendButton = document.getElementById("sendBtn");
     if (sendButton) {
@@ -232,16 +259,26 @@ async function sendMessage() {
         sendButton.setAttribute("aria-busy", "true");
     }
     try {
-        const result = await attendantApi("/api/attendance/respond", {
+        const replyOptions = {
             method: "POST",
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify({
                 session_id: sessionId,
                 message: message,
+                content: message,
+                content_type: "text",
+                sender_name: currentAttendantName,
+                canned_response_id: cannedId,
                 attendant_id: currentAttendantId,
                 client_message_id: clientMessageId,
             }),
-        });
+        };
+        const result = await attendantApiFallback(
+            "/api/attendant/sessions/" + encodeURIComponent(sessionId) + "/messages",
+            replyOptions,
+            "/api/attendance/respond",
+            replyOptions,
+        );
         if (!result || result.success !== true) {
             const detail = result && typeof result === "object" ? result.message || result.error || "" : "";
             throw new Error(detail || at("attendant-toast-error", "An error occurred"));
@@ -251,6 +288,10 @@ async function sendMessage() {
             input.style.height = "auto";
         }
         clearReplyAttempt(sent.id, clientMessageId);
+        if (cannedId) {
+            pendingCannedResponse = null;
+            if (typeof loadCannedResponses === "function") void loadCannedResponses();
+        }
         const delivery = typeof result.delivery === "string" ? result.delivery : "";
         if (delivery === "handed_off" || delivery === "handoff_pending" || delivery === "persisted") {
             showToast(at("attendant-toast-message-accepted", "Message accepted for delivery"), "success");
@@ -285,6 +326,7 @@ async function sendMessage() {
 function useQuickResponse(text) {
     const input = document.getElementById("chatInput");
     if (!input) return;
+    pendingCannedResponse = null;
     input.value = text;
     input.focus();
 }
@@ -293,6 +335,7 @@ function useSuggestion(element) {
     const text = element ? element.querySelector(".suggested-reply-text") : null;
     const input = document.getElementById("chatInput");
     if (!input || !text) return;
+    pendingCannedResponse = null;
     input.value = text.textContent.trim();
     input.focus();
 }

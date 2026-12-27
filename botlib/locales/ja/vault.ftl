@@ -179,7 +179,6 @@ vault-event-share = 共有
 vault-event-revoke-share = 共有取消
 vault-event-delete = 削除
 vault-event-list-denied = 閲覧拒否
-vault-event-import = インポート
 vault-event-fixture = サンプルデータを読み込み
 vault-shares-title = アクセス権のあるユーザー
 vault-shares-empty = まだ誰とも共有されていません。
@@ -203,3 +202,16 @@ vault-error-invalid = 値を確認して再試行してください。
 vault-fixture-seeded = サンプルデータの準備ができました。
 vault-fixture-failed = サンプルデータを読み込めませんでした。
 vault-error-secret-missing = この認証情報にはまだシークレットが保存されていません。値を保存するにはローテーションまたは再入力を使用してください。
+
+# #4540 — integration references in Vault
+vault-col-references = 統合接続
+vault-reference-badge = { $count } 件で使用中
+vault-references-hint = この認証情報は { $count } 件の統合接続から参照されています。参照が存在する間は削除が拒否されます。先にそれらの接続を削除してください。
+vault-delete-confirm-in-use = この認証情報は { $count } 件の統合接続から参照されています。参照が存在する間は削除が拒否されます。
+vault-error-in-use = この認証情報は統合接続からまだ参照されています。先に接続を削除してください。シークレットは Vault に残ります。
+vault-event-integration-accessed = 統合アクセス
+vault-event-integration-linked = 統合リンク済み
+vault-event-integration-detached = 統合リンク解除
+vault-event-rollback = ロールバック
+vault-event-delete-denied = 削除拒否
+vault-event-import = インポート済み

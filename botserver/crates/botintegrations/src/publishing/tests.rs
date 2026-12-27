@@ -41,6 +41,8 @@ fn connection_record(provider: &str, status: &str) -> ConnectionRecord {
             "ig_user_id": "17841400000000000",
             "region": "us-east-1"
         }),
+        vault_ref: None,
+        vault_item_id: None,
         provider_account_id: Some("acct-42".to_string()),
         credential_version: 2,
         expires_at: None,

@@ -122,3 +122,6 @@ office-save-next-step-release-tenant-not-opted-in = 你的编辑已保留。请�
 office-save-next-step-release-shadow-read-only = 你的编辑已保留。请使用现有保存路由；影子模式从不写入。
 office-save-next-step-release-capability-unavailable = 你的编辑已保留。请使用现有保存路由；被拒绝的新写入器不会自动重试。
 office-save-next-step-mpp-native-write-disabled = 请改为导出 Microsoft Project XML；你的编辑已保留，且未写入 .mpp 文件。
+office-save-reason-block-patch-invalid = 紧凑块编辑与已保存的文档修订不匹配
+office-save-next-step-block-patch-invalid = 请重新加载最新修订后重试编辑；你的本地更改仍保留在编辑器中。
+office-save-reason-timing-change = 动画和切换效果的计时已更改

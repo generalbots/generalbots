@@ -45,6 +45,9 @@ pub fn error(status: StatusCode, code: &str) -> ApiError {
         "not_found" => "Vault item not found",
         "user_not_found" => "Vault user not found",
         "invalid_request" => "The request is invalid",
+        "vault_item_in_use" => {
+            "This credential is still referenced by an integration connection. Remove the connection first; the secret stays in Vault"
+        }
         _ => "Vault request failed",
     };
     (
@@ -224,6 +227,7 @@ pub struct VaultItemResponse {
     pub tags: Vec<String>,
     pub metadata: Value,
     pub secret_present: bool,
+    pub reference_count: i64,
     pub owner_user_id: Uuid,
     pub owner_username: String,
     pub can_reveal: bool,
@@ -258,6 +262,7 @@ impl VaultItem {
                 json!({})
             },
             secret_present: self.secret_present,
+            reference_count: 0,
             owner_user_id: self.owner_user_id,
             owner_username: self.owner_username.clone(),
             can_reveal,

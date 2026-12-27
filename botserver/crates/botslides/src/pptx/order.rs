@@ -24,6 +24,9 @@ use crate::ooxml::xml::{
     attr_in_ns, attr_unprefixed, resolve_part_target, Document, OFFICE_REL_NS, PACKAGE_REL_NS,
     PRESENTATION_NS,
 };
+use crate::types::PresentationSection;
+
+const SECTION_LIST_NS: &str = "http://schemas.microsoft.com/office/powerpoint/2010/main";
 
 /// One slide of the presentation manifest.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -59,19 +62,35 @@ pub fn slide_key(presentation_id: Option<&str>, part: &str) -> String {
 /// is what the importer did before; a package with a manifest that cannot be
 /// resolved completely is rejected instead of writing the wrong slide.
 pub fn slide_order(bytes: &[u8]) -> Result<Vec<SlideRef>, String> {
+    Ok(slide_manifest(bytes)?.0)
+}
+
+/// Named sections (`p14:sectionLst`) resolved against the presentation order
+/// (#4851). Each section's start is its first slide's index in `slide_order`;
+/// `start_key` is that slide's stable identity, so Outline, Delivery and a
+/// reopened PPTX all agree on the same boundary. A section list that cannot be
+/// resolved completely is an error instead of a shorter or shifted list.
+pub fn slide_sections(bytes: &[u8]) -> Result<Vec<PresentationSection>, String> {
+    Ok(slide_manifest(bytes)?.1)
+}
+
+fn slide_manifest(
+    bytes: &[u8],
+) -> Result<(Vec<SlideRef>, Vec<PresentationSection>), String> {
     let mut archive = ZipArchive::new(Cursor::new(bytes)).map_err(|e| format!("open pptx: {e}"))?;
 
-    if let Some(order) = presentation_order(&mut archive)? {
-        return Ok(order);
+    if let Some(manifest) = presentation_order(&mut archive)? {
+        return Ok(manifest);
     }
-    Ok(by_file_name(&mut archive)
+    let order = by_file_name(&mut archive)
         .into_iter()
         .map(|part| SlideRef {
             part,
             presentation_id: None,
             relationship_id: None,
         })
-        .collect())
+        .collect();
+    Ok((order, Vec::new()))
 }
 
 /// Slide part names (`ppt/slides/slideN.xml`) in presentation order.
@@ -85,7 +104,7 @@ pub fn slide_part_names(bytes: &[u8]) -> Result<Vec<String>, String> {
 
 fn presentation_order<R: Read + Seek>(
     archive: &mut ZipArchive<R>,
-) -> Result<Option<Vec<SlideRef>>, String> {
+) -> Result<Option<(Vec<SlideRef>, Vec<PresentationSection>)>, String> {
     let Some(presentation) = read_part(archive, "ppt/presentation.xml")? else {
         return Ok(None);
     };
@@ -115,7 +134,7 @@ fn presentation_order<R: Read + Seek>(
     // A present slide list is authoritative even when empty: slide parts in the
     // ZIP that the list does not name are unreferenced content, never slides.
     if entry_ids.is_empty() {
-        return Ok(Some(Vec::new()));
+        return Ok(Some((Vec::new(), Vec::new())));
     }
 
     let Some(rels) = read_part(archive, "ppt/_rels/presentation.xml.rels")? else {
@@ -213,7 +232,137 @@ fn presentation_order<R: Read + Seek>(
             relationship_id: Some(rel.id.clone()),
         });
     }
-    Ok(Some(out))
+    let sections = parse_sections(&document, presentation_id, &out)?;
+    Ok(Some((out, sections)))
+}
+
+fn section_namespace_ok(namespace: Option<&str>) -> bool {
+    namespace.is_none() || namespace == Some(SECTION_LIST_NS)
+}
+
+fn parse_sections(
+    document: &Document,
+    presentation_id: usize,
+    order: &[SlideRef],
+) -> Result<Vec<PresentationSection>, String> {
+    let lists: Vec<usize> = document
+        .descendants(presentation_id)
+        .into_iter()
+        .filter(|(_, element)| {
+            element.local == "sectionLst" && section_namespace_ok(element.namespace.as_deref())
+        })
+        .map(|(index, _)| index)
+        .collect();
+    if lists.len() > 1 {
+        return Err("presentation.xml has more than one section list".to_string());
+    }
+    let Some(&list_id) = lists.first() else {
+        return Ok(Vec::new());
+    };
+    let mut slides_by_id: HashMap<u32, (usize, String)> = HashMap::new();
+    for (index, slide) in order.iter().enumerate() {
+        let Some(raw) = slide.presentation_id.as_deref() else {
+            continue;
+        };
+        let Ok(id) = raw.trim().parse::<u32>() else {
+            continue;
+        };
+        slides_by_id.entry(id).or_insert((index, slide.key()));
+    }
+    let mut sections = Vec::new();
+    let mut seen_ids = HashSet::new();
+    let mut seen_slides = HashSet::new();
+    let mut expected_start = 0usize;
+    for (section_index, section) in document.children(list_id) {
+        if section.local != "section"
+            || !section_namespace_ok(section.namespace.as_deref())
+        {
+            continue;
+        }
+        let name = attr_unprefixed(section, "name")
+            .or_else(|| crate::ooxml::xml::attr_any_local(section, "name"))
+            .unwrap_or("")
+            .trim()
+            .to_string();
+        if name.is_empty() {
+            return Err("a presentation section has no name".to_string());
+        }
+        let id = attr_unprefixed(section, "id")
+            .or_else(|| crate::ooxml::xml::attr_any_local(section, "id"))
+            .map(str::trim)
+            .filter(|value| !value.is_empty())
+            .map(str::to_string)
+            .unwrap_or_else(|| format!("section-{}", sections.len() + 1));
+        if !seen_ids.insert(id.clone()) {
+            return Err(format!("duplicate presentation section id {id}"));
+        }
+        let mut slide_list_id = None;
+        for (child_id, child) in document.children(section_index) {
+            if child.local != "sldIdLst"
+                || !section_namespace_ok(child.namespace.as_deref())
+            {
+                continue;
+            }
+            if slide_list_id.replace(child_id).is_some() {
+                return Err(format!("section '{name}' has more than one slide list"));
+            }
+        }
+        let Some(slide_list_id) = slide_list_id else {
+            return Err(format!("section '{name}' has no slide list"));
+        };
+        let mut positions = Vec::new();
+        for (_, slide_ref) in document.children(slide_list_id) {
+            if slide_ref.local != "sldId"
+                || !section_namespace_ok(slide_ref.namespace.as_deref())
+            {
+                continue;
+            }
+            let raw_id = attr_unprefixed(slide_ref, "id")
+                .or_else(|| crate::ooxml::xml::attr_any_local(slide_ref, "id"))
+                .ok_or_else(|| format!("section '{name}' has a slide reference without id"))?;
+            let slide_id = raw_id
+                .trim()
+                .parse::<u32>()
+                .map_err(|_| format!("section slide id {raw_id} is not numeric"))?;
+            let Some((position, _)) = slides_by_id.get(&slide_id) else {
+                return Err(format!(
+                    "section '{name}' references unknown slide id {slide_id}"
+                ));
+            };
+            if !seen_slides.insert(*position) {
+                return Err(format!("section '{name}' repeats slide id {slide_id}"));
+            }
+            positions.push(*position);
+        }
+        if positions.is_empty() {
+            continue;
+        }
+        positions.sort_unstable();
+        let first = positions[0];
+        let last = positions[positions.len() - 1];
+        if last.saturating_sub(first).saturating_add(1) != positions.len() {
+            return Err(format!("section '{name}' slides are not contiguous"));
+        }
+        if first != expected_start {
+            return Err(format!(
+                "section '{name}' does not continue the slide order"
+            ));
+        }
+        expected_start = last + 1;
+        sections.push(PresentationSection {
+            id,
+            name,
+            start: first,
+            start_key: Some(order[first].key()),
+        });
+    }
+    if sections.is_empty() {
+        return Ok(Vec::new());
+    }
+    if expected_start != order.len() {
+        return Err("presentation sections do not cover every slide".to_string());
+    }
+    Ok(sections)
 }
 
 struct RelationshipEntry {
@@ -331,6 +480,10 @@ fn by_file_name<R: Read + Seek>(archive: &mut ZipArchive<R>) -> Vec<String> {
     });
     names
 }
+
+#[cfg(test)]
+#[path = "issue_4851_tests.rs"]
+mod issue_4851_tests;
 
 #[cfg(test)]
 mod tests {

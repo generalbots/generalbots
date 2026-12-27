@@ -136,28 +136,31 @@
 
   function renderDraftMeta(draft) {
     var host = el("trDraftMeta");
-    if (!host) return;
-    if (!draft) {
-      host.innerHTML = "";
-      return;
+    if (host) {
+      if (!draft) {
+        host.innerHTML = "";
+      } else {
+        var parts = [
+          '<span class="gb-tr-draft-name">' + A.esc(draft.title) + "</span>",
+          badge(draft.status, A.DRAFT_STATUS),
+          "<span>" + A.esc(A.t("translation-meta-pair", {
+            source: draft.source_language,
+            target: draft.target_language
+          })) + "</span>",
+          "<span>" + A.esc(A.t("translation-meta-version", { version: draft.version })) + "</span>",
+          "<span>" + A.esc(A.t("translation-meta-cost", {
+            cost: A.money(draft.cost_micro),
+            unit: A.t("translation-unit-usd")
+          })) + "</span>",
+          "<span>" + A.esc(A.t("translation-segments-count", {
+            count: (draft.segments || []).length
+          })) + "</span>"
+        ];
+        host.innerHTML = parts.join("");
+      }
     }
-    var parts = [
-      '<span class="gb-tr-draft-name">' + A.esc(draft.title) + "</span>",
-      badge(draft.status, A.DRAFT_STATUS),
-      "<span>" + A.esc(A.t("translation-meta-pair", {
-        source: draft.source_language,
-        target: draft.target_language
-      })) + "</span>",
-      "<span>" + A.esc(A.t("translation-meta-version", { version: draft.version })) + "</span>",
-      "<span>" + A.esc(A.t("translation-meta-cost", {
-        cost: A.money(draft.cost_micro),
-        unit: A.t("translation-unit-usd")
-      })) + "</span>",
-      "<span>" + A.esc(A.t("translation-segments-count", {
-        count: (draft.segments || []).length
-      })) + "</span>"
-    ];
-    host.innerHTML = parts.join("");
+    renderDirection();
+    renderEstimate();
   }
 
   // One chip per glossary requirement the segment still misses. A chip carries
@@ -269,7 +272,7 @@
     var draft = A.state.draft;
     if (!node) return;
     node.textContent = draft
-      ? A.t("translation-direction", "{source} → {target}", {
+      ? A.t("translation-direction", {
           source: draft.source_language || "—",
           target: draft.target_language || "—"
         })
@@ -288,18 +291,17 @@
       return segment.status === "pending" || !segment.target;
     });
     if (!pending.length) {
-      node.textContent = A.t("translation-estimate-done", "No paid operation pending.");
+      node.textContent = A.t("translation-estimate-done");
       return;
     }
     var chars = pending.reduce(function (sum, segment) {
       return sum + String(segment.source || "").length;
     }, 0);
     var tokens = Math.max(1, Math.ceil(chars / 4));
-    node.textContent = A.t("translation-estimate-usage",
-      "Estimated usage: ~{tokens} tokens for {count} segment(s)", {
-        tokens: tokens,
-        count: pending.length
-      });
+    node.textContent = A.t("translation-estimate-usage", {
+      tokens: tokens,
+      count: pending.length
+    });
   }
 
   function syncReviewDraft(draft) {

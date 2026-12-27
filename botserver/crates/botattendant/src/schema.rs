@@ -17,3 +17,5 @@ pub use botschema::attendant_canned_responses;
 pub use botschema::attendant_tags;
 
 pub use botschema::attendant_wrap_up_codes;
+
+pub use botschema::attendant_session_wrap_up;

@@ -13,6 +13,7 @@ use botclock::punch::PunchKind;
 use botclock::workday::{WorkdayPunch, WorkdayTimeline};
 
 use crate::db;
+use crate::workday_reconcile::{reconcile_workday, SourcePunch, WorkdayReconciliation};
 
 /// One row of `timeclock_events` with the punch kind already parsed.
 #[derive(Debug, Clone)]
@@ -175,6 +176,36 @@ pub fn timeline_for_day(
     Ok(WorkdayTimeline::reconcile_at(&punches, Utc::now()))
 }
 
+/// Reconciles the stored day's punches into half-open intervals with stable
+/// source event ids (#4531), carrying the same workday rules as the timeline.
+pub fn workday_intervals_for_day(
+    branch: Uuid,
+    employee_id: Uuid,
+    date: NaiveDate,
+    now: DateTime<Utc>,
+) -> Result<WorkdayReconciliation, (StatusCode, String)> {
+    let events = events_for_day(branch, employee_id, date)?;
+    let punches: Vec<SourcePunch> = events
+        .iter()
+        .map(|event| {
+            SourcePunch::new(
+                branch,
+                employee_id,
+                event.id,
+                event.kind,
+                event.at,
+            )
+        })
+        .collect();
+    Ok(reconcile_workday(
+        branch,
+        employee_id,
+        date,
+        &punches,
+        now,
+    ))
+}
+
 /// The last punch of an employee, across days, used to reject an invalid
 /// sequence before it reaches the event log.
 pub fn last_punch_kind(
@@ -253,15 +284,18 @@ pub fn reconcile_record(
     let Some(clock_in) = clock_in else {
         return Ok(());
     };
-    let clock_out = events
-        .iter()
-        .rev()
-        .find(|event| event.kind == PunchKind::Out)
-        .map(|event| event.at);
-    let status = if clock_out.is_some() {
-        "complete"
+    // A day may contain more than one run. The record is complete only when
+    // the last punch of the day is an exit; a later clock-in reopens it.
+    let last_kind = events.last().map(|event| event.kind);
+    let status = match last_kind {
+        Some(PunchKind::Out) => "complete",
+        Some(_) => "open",
+        None => return Ok(()),
+    };
+    let clock_out = if status == "complete" {
+        events.last().map(|event| event.at)
     } else {
-        "open"
+        None
     };
     let hours = rust_decimal::Decimal::from(timeline.worked_min.max(0))
         / rust_decimal::Decimal::from(60);

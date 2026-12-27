@@ -113,37 +113,50 @@ pub fn stale_snapshot(cell: &CellState, key: CellKey) -> WriteOutcome {
     WriteOutcome::Stale(stale_of(cell, key, 0))
 }
 
-/// Rebuilds the per-cell register from a durable op log. Only `cell_update`
-/// entries carry cell state; the clock of a replayed op is its oplog seq, which
-/// is why a restart keeps rejecting cursors issued before it — unless the entry
-/// carries the ordering claim of an offline replay (`clock`), which is preserved
-/// so a replayed edit keeps the same rank after a restart.
+/// Rebuilds the per-cell register from a durable op log. `cell_update` entries
+/// carry one cell and `cells_batch` entries carry the cells of one atomic
+/// scenario/batch write under their shared seq; the clock of a replayed op is
+/// its oplog seq, which is why a restart keeps rejecting cursors issued before
+/// it — unless the entry carries the ordering claim of an offline replay
+/// (`clock`), which is preserved so a replayed edit keeps the same rank after a
+/// restart.
 pub fn replay(cell: &mut CellState, ops: &[SheetOp]) {
-    for op in ops.iter().filter(|op| op.kind == "cell_update") {
-        let Some(row) = op.payload.get("row").and_then(|v| v.as_u64()) else {
+    for op in ops {
+        if op.kind == "cell_update" {
+            replay_cell(cell, op, &op.payload);
             continue;
-        };
-        let Some(col) = op.payload.get("col").and_then(|v| v.as_u64()) else {
-            continue;
-        };
-        let worksheet = op
-            .payload
-            .get("worksheet_index")
-            .and_then(|v| v.as_u64())
-            .unwrap_or(0);
-        let value = op
-            .payload
-            .get("value")
-            .and_then(|v| v.as_str())
-            .map(str::to_string);
-        let clock = op
-            .payload
-            .get("clock")
-            .and_then(|v| v.as_u64())
-            .unwrap_or(op.seq);
-        let key = CellKey::new(worksheet as usize, row as u32, col as u32);
-        cell.apply(CellOp::new(&op.user_id, clock, key, value));
+        }
+        if op.kind == "cells_batch" {
+            if let Some(cells) = op.payload.get("cells").and_then(|v| v.as_array()) {
+                for entry in cells {
+                    replay_cell(cell, op, entry);
+                }
+            }
+        }
     }
+}
+
+fn replay_cell(cell: &mut CellState, op: &SheetOp, payload: &serde_json::Value) {
+    let Some(row) = payload.get("row").and_then(|v| v.as_u64()) else {
+        return;
+    };
+    let Some(col) = payload.get("col").and_then(|v| v.as_u64()) else {
+        return;
+    };
+    let worksheet = payload
+        .get("worksheet_index")
+        .and_then(|v| v.as_u64())
+        .unwrap_or(0);
+    let value = payload
+        .get("value")
+        .and_then(|v| v.as_str())
+        .map(str::to_string);
+    let clock = payload
+        .get("clock")
+        .and_then(|v| v.as_u64())
+        .unwrap_or(op.seq);
+    let key = CellKey::new(worksheet as usize, row as u32, col as u32);
+    cell.apply(CellOp::new(&op.user_id, clock, key, value));
 }
 
 #[cfg(test)]

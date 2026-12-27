@@ -1225,3 +1225,7 @@ tasks-deadline-stage-grace = Grace reminder
 tasks-deadline-stage-followup = Follow-up
 tasks-deadline-stage-escalation = Escalation
 tasks-deadline-stage-redistribute = Redistribution
+tasks-allocation-loading = Loading today's task hours…
+tasks-allocation-selected = Selected task
+tasks-allocation-task-today = { $minutes } today
+tasks-allocation-current = This task is currently receiving your working time.

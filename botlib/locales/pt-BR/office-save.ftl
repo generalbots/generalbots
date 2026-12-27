@@ -122,3 +122,6 @@ office-save-next-step-release-tenant-not-opted-in = Sua edição foi mantida. Us
 office-save-next-step-release-shadow-read-only = Sua edição foi mantida. Use a rota de salvamento existente; o modo sombra nunca grava.
 office-save-next-step-release-capability-unavailable = Sua edição foi mantida. Use a rota de salvamento existente; o novo gravador recusado não é repetido automaticamente.
 office-save-next-step-mpp-native-write-disabled = Exporte Microsoft Project XML em vez disso; sua edição foi mantida e nenhum arquivo .mpp foi gravado.
+office-save-reason-block-patch-invalid = a edição compacta por blocos não corresponde à revisão salva do documento
+office-save-next-step-block-patch-invalid = Recarregue a revisão mais recente e tente novamente; suas alterações locais permanecem no editor.
+office-save-reason-timing-change = a temporização das animações e transições foi alterada

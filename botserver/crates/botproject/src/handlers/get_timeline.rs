@@ -373,7 +373,15 @@ pub async fn create_resource(
     Json(req): Json<CreateResourceRequest>,
 ) -> Result<Json<Resource>, ApiError> {
     require_project(&service, &user, project_id).await?;
-
+    let name = req.name.trim().to_string();
+    if name.is_empty() {
+        return Err(bad_request("Resource name is required"));
+    }
+    if let Some(max_units) = req.max_units {
+        if !max_units.is_finite() || max_units <= 0.0 {
+            return Err(bad_request("Max units must be a positive number"));
+        }
+    }
     let resource_type = req.resource_type.unwrap_or(ResourceType::Work);
     // #4274 — the resource API uses internal percentage points (100 = one
     // full-time work resource); MS Project XML ratios are converted only at
@@ -386,7 +394,7 @@ pub async fn create_resource(
         id: Uuid::new_v4(),
         project_id,
         user_id: req.user_id,
-        name: req.name,
+        name,
         resource_type,
         email: req.email,
         max_units: req.max_units.unwrap_or(100.0),
@@ -402,6 +410,52 @@ pub async fn create_resource(
         .await
     {
         Ok(resource) => Ok(Json(resource)),
+        Err(error) => Err(store_error(error)),
+    }
+}
+
+pub async fn update_resource(
+    State(service): State<Arc<ProjectService>>,
+    Extension(user): Extension<AuthenticatedUser>,
+    Path(resource_id): Path<Uuid>,
+    Json(req): Json<UpdateResourceRequest>,
+) -> Result<Json<Resource>, ApiError> {
+    let mut resource = require_resource(&service, &user, resource_id).await?;
+    if let Some(name) = req.name {
+        let trimmed = name.trim();
+        if trimmed.is_empty() {
+            return Err(bad_request("Resource name is required"));
+        }
+        resource.name = trimmed.to_string();
+    }
+    if let Some(resource_type) = req.resource_type {
+        resource.resource_type = resource_type;
+        resource.meta.units_version = Some(crate::resource_units::units_version_for_type(resource_type));
+    }
+    if let Some(email) = req.email {
+        resource.email = email;
+    }
+    if let Some(max_units) = req.max_units {
+        if !max_units.is_finite() || max_units <= 0.0 {
+            return Err(bad_request("Max units must be a positive number"));
+        }
+        resource.max_units = max_units;
+    }
+    if let Some(standard_rate) = req.standard_rate {
+        resource.standard_rate = standard_rate;
+    }
+    if let Some(overtime_rate) = req.overtime_rate {
+        resource.overtime_rate = overtime_rate;
+    }
+    if let Some(cost_per_use) = req.cost_per_use {
+        resource.cost_per_use = cost_per_use;
+    }
+    match service
+        .update_resource_durable(resource, req.base_revision)
+        .await
+    {
+        Ok(Some(updated)) => Ok(Json(updated)),
+        Ok(None) => Err(not_found("Resource not found")),
         Err(error) => Err(store_error(error)),
     }
 }
@@ -436,6 +490,12 @@ pub async fn assign_resource(
     Json(req): Json<AssignResourceRequest>,
 ) -> Result<Json<ResourceAssignment>, ApiError> {
     require_task(&service, &user, task_id).await?;
+    if !req.units.is_finite() || req.units <= 0.0 {
+        return Err(bad_request("Units must be a positive number"));
+    }
+    if !req.work_hours.is_finite() || req.work_hours < 0.0 {
+        return Err(bad_request("Work hours must be a non-negative number"));
+    }
     match service
         .assign_resource_durable(
             task_id,
@@ -458,6 +518,26 @@ pub async fn list_assignments(
 ) -> Result<Json<Vec<ResourceAssignment>>, ApiError> {
     require_task(&service, &user, task_id).await?;
     Ok(Json(service.get_assignments_for_task(task_id).await))
+}
+
+pub async fn remove_assignment(
+    State(service): State<Arc<ProjectService>>,
+    Extension(user): Extension<AuthenticatedUser>,
+    Path(task_id): Path<Uuid>,
+    Json(req): Json<RemoveAssignmentRequest>,
+) -> Result<Json<serde_json::Value>, ApiError> {
+    require_task(&service, &user, task_id).await?;
+    match service
+        .remove_assignment_durable(task_id, req.assignment_id, req.base_revision)
+        .await
+    {
+        Ok(Some(removed)) => Ok(Json(serde_json::json!({
+            "success": true,
+            "assignment_id": removed.id,
+        }))),
+        Ok(None) => Err(not_found("Assignment not found")),
+        Err(error) => Err(store_error(error)),
+    }
 }
 
 /// #4272 — viewer-scoped bulk assignment read for the resource load view.

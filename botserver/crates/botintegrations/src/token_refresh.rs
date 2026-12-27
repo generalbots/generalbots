@@ -188,6 +188,33 @@ async fn refresh_one_locked(
         bot_id: row.bot_id,
     };
     let envelope = vault.load_strict(&row.vault_path).await?;
+    if row.provider_slug.eq_ignore_ascii_case("threads") {
+        let access_token = envelope
+            .get("token")
+            .or_else(|| envelope.get("access_token"))
+            .and_then(Value::as_str)
+            .filter(|value| !value.trim().is_empty())
+            .ok_or(IntegrationError::NotFound)?;
+        let (next_token, expires_in) =
+            crate::providers::threads::connection::refresh_long_lived_token(http, access_token)
+                .await?;
+        if !refresh_still_authorized(state, row) {
+            log::info!(
+                "token refresh discarded for threads connection {}: connection is not active",
+                row.id
+            );
+            return Ok(None);
+        }
+        let mut next = envelope.clone();
+        if let Some(object) = next.as_object_mut() {
+            object.insert("token".to_string(), Value::String(next_token));
+            object.remove("access_token");
+        } else {
+            next = json!({ "token": next_token });
+        }
+        vault.store(&scope, row.id, &next).await?;
+        return Ok(expires_in);
+    }
     let refresh_token = envelope
         .get("refresh_token")
         .and_then(Value::as_str)
@@ -219,18 +246,22 @@ async fn refresh_one_locked(
         .ok_or(IntegrationError::NotFound)?
         .to_string();
 
-    let mut outgoing = http
-        .post(token_url)
-        .form(&[
-            ("grant_type", "refresh_token"),
-            ("refresh_token", refresh_token.as_str()),
-            ("client_id", client_id.as_str()),
-            ("client_secret", client_secret.as_str()),
-        ]);
+    let mut form: Vec<(&str, String)> = vec![
+        ("grant_type", "refresh_token".to_string()),
+        ("refresh_token", refresh_token.clone()),
+    ];
+    if !row.provider_slug.eq_ignore_ascii_case("reddit") {
+        form.push(("client_id", client_id.clone()));
+        form.push(("client_secret", client_secret.clone()));
+    }
+    let mut outgoing = http.post(token_url).form(&form);
     if basic_client_auth(&row.provider_slug) {
         let basic =
             base64::engine::general_purpose::STANDARD.encode(format!("{client_id}:{client_secret}"));
         outgoing = outgoing.header("authorization", format!("Basic {basic}"));
+    }
+    if row.provider_slug.eq_ignore_ascii_case("reddit") {
+        outgoing = outgoing.header("user-agent", botchannels::reddit::DEFAULT_USER_AGENT);
     }
     let response = outgoing.send().await.map_err(|error| {
         log::warn!("token refresh request failed for {}: {error}", row.provider_slug);

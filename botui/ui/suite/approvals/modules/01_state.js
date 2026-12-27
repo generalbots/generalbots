@@ -138,7 +138,15 @@ window.GBApprovals = (function () {
     "approvals-review-private-note": "Private note",
     "approvals-review-decision-reason": "Decision reason",
     "approvals-review-outward-message": "Outward message",
-    "approvals-review-lock-expired": "The review lock expired before the server answered. Reload the case and review the current revision before deciding again."
+    "approvals-review-lock-expired": "The review lock expired before the server answered. Reload the case and review the current revision before deciding again.",
+    "approvals-fixture-load": "Load sample data",
+    "approvals-fixture-ready": "Sample approvals are ready.",
+    "approvals-fixture-forbidden": "Administrator access is required to load the sample fixture.",
+    "approvals-fixture-failed": "Could not load the sample fixture: {error}",
+    "approvals-field-delegate-to": "Delegate to (user ID)",
+    "approvals-action-delegate": "Delegate",
+    "approvals-delegate-done": "Delegated to {to} · {status}",
+    "approvals-error-route": "Add at least one reviewer, approver or signer before routing."
   };
 
   function t(key, fallback) {

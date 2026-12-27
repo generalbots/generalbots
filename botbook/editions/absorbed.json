@@ -811,7 +811,8 @@
     ],
     "standard/11-make-it-yours/admin-basics": [
       "07-user-interface/apps/admin.md",
-      "07-user-interface/apps/settings.md"
+      "07-user-interface/apps/settings.md",
+      "07-user-interface/apps/sample.md"
     ],
     "standard/11-make-it-yours/language-accessibility": [
       "09-security/office-a11y-conformance.md"

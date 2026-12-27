@@ -105,13 +105,7 @@ pub(super) async fn merge_office_ai_os(
 
     #[cfg(feature = "memory-os")]
     {
-        let memory_state = Arc::new(botmemory::MemoryService::new(
-            app_state.conn.clone(),
-            Arc::new(|_system: &str, _user: &str, _params: &str| {
-                Err("LLM not wired for memory extraction".to_string())
-            }),
-        ));
-        crate::core::bot::memory_hook::init_with(memory_state.clone());
+        let memory_state = crate::core::bot::memory_hook::init_from_state(app_state);
         *api_router = api_router
             .clone()
             .merge(botmemory::configure_routes().with_state(memory_state));

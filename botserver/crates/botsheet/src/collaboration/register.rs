@@ -95,6 +95,120 @@ pub async fn commit_cell_write(
     outcome
 }
 
+/// Commits one atomic multi-cell batch under a single sheet-wide `seq`
+/// (#4840). Every cell is checked against the same client cursor on a staged
+/// clone of the register; if any cell moved past it, the whole batch is refused
+/// and neither the register nor the op log changes. On success the author's
+/// undo stack receives one group entry and the op log records one
+/// `cells_batch` entry carrying every cell, so reconnect replay stays atomic.
+pub async fn commit_cell_batch(
+    state: &SheetState,
+    session: &Arc<SheetSession>,
+    sheet_id: &str,
+    actor: &str,
+    writes: &[(CellKey, Option<String>)],
+    base_seq: Option<u64>,
+) -> Result<u64, version::StaleWrite> {
+    let seq = session.reserve_seq();
+    if writes.is_empty() {
+        return Ok(seq);
+    }
+    let changes: Vec<(CellKey, Option<String>, Option<String>)> = {
+        let mut states = collab_states().write().await;
+        let collab = states
+            .entry(sheet_id.to_string())
+            .or_insert_with(SheetCollab::new);
+        ensure_loaded(collab, session);
+        let mut staged = collab.cells.clone();
+        let mut accepted = Vec::with_capacity(writes.len());
+        for (cell, value) in writes {
+            let before = collab.cells.value(cell).map(str::to_string);
+            match version::stage(&mut staged, actor, *cell, value.clone(), seq, base_seq) {
+                WriteOutcome::Applied(_) => accepted.push((*cell, before, value.clone())),
+                WriteOutcome::Stale(stale) => return Err(stale),
+            }
+        }
+        collab.cells = staged;
+        if !accepted.is_empty() {
+            collab.undo.observe_clock(seq);
+            collab.undo.record_group(actor, accepted.clone());
+        }
+        accepted
+    };
+    let cells = changes
+        .iter()
+        .map(|(cell, _, after)| {
+            serde_json::json!({
+                "row": cell.row,
+                "col": cell.col,
+                "worksheet_index": cell.worksheet,
+                "value": after,
+            })
+        })
+        .collect::<Vec<_>>();
+    session.log_op(
+        seq,
+        actor,
+        "cells_batch",
+        serde_json::json!({ "cells": cells }),
+    );
+    session.touch();
+    session.schedule_save(state);
+    Ok(seq)
+}
+
+/// Commits one sorted-row batch into the collaboration register as one atomic
+/// undoable change (#4835). Every changed cell gets its own sequence and op-log
+/// entry, while the author's undo stack receives a single group entry carrying
+/// the pre-sort and post-sort raw cell text.
+pub async fn commit_sort_changes(
+    session: &Arc<SheetSession>,
+    sheet_id: &str,
+    actor: &str,
+    changes: &[(CellKey, Option<String>, Option<String>)],
+) {
+    let mut accepted: Vec<(CellKey, u64, Option<String>, Option<String>)> = Vec::new();
+    {
+        let mut states = collab_states().write().await;
+        let collab = states
+            .entry(sheet_id.to_string())
+            .or_insert_with(SheetCollab::new);
+        ensure_loaded(collab, session);
+        for (cell, before, after) in changes {
+            let seq = session.reserve_seq();
+            let outcome = version::stage(&mut collab.cells, actor, *cell, after.clone(), seq, None);
+            if let WriteOutcome::Applied(stamp) = outcome {
+                accepted.push((*cell, stamp.seq, before.clone(), after.clone()));
+            }
+        }
+        if !accepted.is_empty() {
+            if let Some(last_seq) = accepted.iter().map(|(_, seq, _, _)| *seq).max() {
+                collab.undo.observe_clock(last_seq);
+            }
+            collab.undo.record_group(
+                actor,
+                accepted
+                    .iter()
+                    .map(|(cell, _, before, after)| (*cell, before.clone(), after.clone()))
+                    .collect(),
+            );
+        }
+    }
+    for (cell, seq, _, after) in accepted {
+        session.log_op(
+            seq,
+            actor,
+            "cell_update",
+            serde_json::json!({
+                "row": cell.row,
+                "col": cell.col,
+                "worksheet_index": cell.worksheet,
+                "value": after,
+            }),
+        );
+    }
+}
+
 /// Records an accepted write in the operation log and schedules persistence.
 fn log_committed(
     session: &Arc<SheetSession>,

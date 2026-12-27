@@ -18,6 +18,10 @@
 //!   * A demo email account + a handful of messages so the Mail app is usable.
 //!   * Default Agent Skills + a short sample-bot PROMPT.md + a magazine-style
 //!     editable workspace Home page for fresh bots (#4538/#4542).
+//!   * The shared branch-scoped common app pack and the ten UAT vertical
+//!     overlays (#4662): every registry app is classified as common, overlay,
+//!     client fixture or blocked; overlays compose over the common pack and
+//!     remove only their own ledger rows.
 //!
 //! Entry point: [`seed_all`].
 

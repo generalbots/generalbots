@@ -211,6 +211,14 @@ fn responses_are_write_only_and_never_expose_secret_material() {
     let text = response.to_string();
     assert_eq!(response["configured"], serde_json::json!(true));
     assert_eq!(response["usable"], serde_json::json!(true));
+    assert_eq!(
+        response["login_url"],
+        serde_json::json!("/api/cloud/auth/oauth/google/start")
+    );
+    assert_eq!(
+        response["callback_path"],
+        serde_json::json!("/api/cloud/auth/oauth/google/callback")
+    );
     assert!(response.get("client_secret").is_none());
     assert!(response.get("secret").is_none());
     assert!(!text.to_ascii_lowercase().contains("client_secret"));

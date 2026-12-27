@@ -1,6 +1,7 @@
 <link rel="stylesheet" href="/suite/css/palette-tokens.css" />
 <link rel="stylesheet" href="/suite/css/live-updates.css?v=1" />
 <link rel="stylesheet" href="/suite/monitoring/monitoring-base.css?v=1" />
+<link rel="stylesheet" href="/suite/monitoring/monitoring-nav.css?v=1" />
 <link rel="stylesheet" href="/suite/monitoring/monitoring-responsive.css?v=1" />
 
 <div class="gb-app monitoring-container" id="monitoring-app" data-gb-app="monitoring">
@@ -100,7 +101,33 @@
         </div>
     </header>
 
-    <!-- Live System Visualization -->
-    <div hx-get="/suite/monitoring/partials/01_live_view.html" hx-trigger="load" hx-swap="outerHTML"></div>
+    <nav class="monitoring-view-tabs" data-i18n-aria-label="monitoring-tab-nav-label" aria-label="Monitoring views">
+        <button type="button" class="monitoring-view-tab active" data-monitoring-tab="overview" aria-pressed="true"
+            hx-get="/suite/monitoring/partials/01_live_view.html" hx-target="#monitoring-panel-body" hx-swap="innerHTML"
+            data-i18n="monitoring-tab-overview">Overview</button>
+        <button type="button" class="monitoring-view-tab" data-monitoring-tab="health" aria-pressed="false"
+            hx-get="/suite/monitoring/health.html" hx-target="#monitoring-panel-body" hx-swap="innerHTML"
+            data-i18n="monitoring-nav-health">Health</button>
+        <button type="button" class="monitoring-view-tab" data-monitoring-tab="resources" aria-pressed="false"
+            hx-get="/suite/monitoring/resources.html" hx-target="#monitoring-panel-body" hx-swap="innerHTML"
+            data-i18n="monitoring-resources">Resources</button>
+        <button type="button" class="monitoring-view-tab" data-monitoring-tab="logs" aria-pressed="false"
+            hx-get="/suite/monitoring/logs.html" hx-target="#monitoring-panel-body" hx-swap="innerHTML"
+            data-i18n="monitoring-nav-logs">Logs</button>
+        <button type="button" class="monitoring-view-tab" data-monitoring-tab="alerts" aria-pressed="false"
+            hx-get="/suite/monitoring/alerts.html" hx-target="#monitoring-panel-body" hx-swap="innerHTML"
+            data-i18n="monitoring-nav-alerts">Alerts</button>
+        <button type="button" class="monitoring-view-tab" data-monitoring-tab="metrics" aria-pressed="false"
+            hx-get="/suite/monitoring/metrics.html" hx-target="#monitoring-panel-body" hx-swap="innerHTML"
+            data-i18n="monitoring-nav-metrics">Metrics</button>
+        <button type="button" class="monitoring-view-tab" data-monitoring-tab="services" aria-pressed="false"
+            hx-get="/suite/monitoring/services.html" hx-target="#monitoring-panel-body" hx-swap="innerHTML"
+            data-i18n="monitoring-services">Services</button>
+    </nav>
+
+    <div id="monitoring-panel-body">
+        <div hx-get="/suite/monitoring/partials/01_live_view.html" hx-trigger="load" hx-swap="outerHTML"></div>
+    </div>
 
 </div>
+<script src="/suite/monitoring/monitoring.js"></script>

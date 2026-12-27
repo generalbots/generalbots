@@ -78,6 +78,7 @@
             ? namespace.bankingConnectionActions(row) : "";
         var actions = bankingActions || ('<div class="integrations-row-actions">' +
             '<button class="integrations-button integrations-button-subtle" type="button" data-action="test-connection" data-connection-id="' + namespace.escapeHtml(row.id) + '" data-provider-slug="' + namespace.escapeHtml(row.provider_slug) + '">' + testLabel + '</button>' +
+            '<button class="integrations-button integrations-button-subtle" type="button" data-action="sync-connection" data-connection-id="' + namespace.escapeHtml(row.id) + '" data-provider-slug="' + namespace.escapeHtml(row.provider_slug) + '">' + tr("integrations-connector-sync", "Sync") + '</button>' +
             '<button class="integrations-button integrations-button-subtle" type="button" data-action="rotate-connection" data-connection-id="' + namespace.escapeHtml(row.id) + '" data-provider-slug="' + namespace.escapeHtml(row.provider_slug) + '">Rotate</button>' +
             '<button class="integrations-button integrations-button-subtle" type="button" data-action="revoke-connection" data-connection-id="' + namespace.escapeHtml(row.id) + '">Revoke</button>' +
             '</div>');

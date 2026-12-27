@@ -1,0 +1,39 @@
+/* #4756 — compact view navigation for Health, Resources, Logs and Alerts. */
+.monitoring-container .monitoring-view-tabs {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--id-space-2);
+    padding: var(--id-space-3) var(--id-space-3) 0;
+}
+
+.monitoring-container .monitoring-view-tab {
+    min-height: 44px;
+    padding: var(--id-space-1) var(--id-space-3);
+    border: 1px solid var(--id-line);
+    border-radius: var(--id-radius-control);
+    background: var(--id-surface-solid);
+    color: var(--id-text);
+    font-family: var(--id-font-sans);
+    font-size: var(--id-text-sm);
+    cursor: pointer;
+}
+
+.monitoring-container .monitoring-view-tab:hover {
+    background: var(--id-fill);
+    border-color: var(--id-accent);
+}
+
+.monitoring-container .monitoring-view-tab:focus-visible {
+    box-shadow: var(--id-focus);
+}
+
+.monitoring-container .monitoring-view-tab[aria-pressed="true"] {
+    background: var(--id-accent-soft);
+    border-color: var(--id-accent);
+    color: var(--id-accent-text);
+}
+
+.monitoring-container #monitoring-panel-body {
+    min-width: 0;
+    min-height: 0;
+}

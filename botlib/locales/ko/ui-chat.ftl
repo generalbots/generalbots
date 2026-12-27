@@ -195,6 +195,7 @@ projector-code-info = code.rs
 
 # Projector viewer control (#2542)
 chat-projector-rotate = 회전
+projector-input-destination = 콘텐츠 뷰어
 
 # -----------------------------------------------------------------------------
 # #2328 — loading / empty / error state copy

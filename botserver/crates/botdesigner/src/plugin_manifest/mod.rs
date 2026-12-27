@@ -5,6 +5,7 @@ mod page;
 mod paths;
 mod reload;
 mod render;
+pub mod seed;
 
 use serde::{Deserialize, Serialize};
 use uuid::Uuid;

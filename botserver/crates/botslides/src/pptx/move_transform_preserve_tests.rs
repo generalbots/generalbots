@@ -125,3 +125,75 @@ fn moving_a_rotated_flipped_animated_shape_preserves_every_other_byte() {
     assert_eq!((moved.x, moved.y, moved.width, moved.height), (60.0, 30.0, 400.0, 100.0));
     assert_eq!(moved.rotation, 90.0);
 }
+
+#[test]
+fn moving_a_scaled_group_patches_only_parent_offset_and_keeps_children() {
+    let alpha = text_box(20, 30, 30, 10, &["Alpha"], true).replace(
+        "<p:sp><p:nvSpPr>",
+        "<p:sp><p:nvSpPr><p:cNvPr id=\"11\" name=\"Alpha\"/>",
+    );
+    let beta = text_box(50, 40, 20, 10, &["Beta"], true).replace(
+        "<p:sp><p:nvSpPr>",
+        "<p:sp><p:nvSpPr><p:cNvPr id=\"12\" name=\"Beta\"/>",
+    );
+    let connector = "<p:cxnSp><p:nvCxnSpPr><p:cNvPr id=\"13\" name=\"Connector\"/>\
+        <p:cNvCxnSpPr><a:stCxn id=\"11\" idx=\"0\"/><a:endCxn id=\"12\" idx=\"0\"/></p:cNvCxnSpPr>\
+        <p:nvPr/></p:nvCxnSpPr><p:spPr><a:xfrm><a:off x=\"381000\" y=\"444500\"/>\
+        <a:ext cx=\"254000\" cy=\"127000\"/></a:xfrm></p:spPr></p:cxnSp>";
+    let group = format!(
+        "<p:grpSp><p:nvGrpSpPr><p:cNvPr id=\"10\" name=\"Group\"/><p:cNvGrpSpPr/><p:nvPr/></p:nvGrpSpPr>\
+         <p:grpSpPr><a:xfrm><a:off x=\"254000\" y=\"127000\"/><a:ext cx=\"2540000\" cy=\"1524000\"/>\
+         <a:chOff x=\"127000\" y=\"254000\"/><a:chExt cx=\"1270000\" cy=\"762000\"/></a:xfrm></p:grpSpPr>\
+         {alpha}{beta}{connector}</p:grpSp>"
+    );
+    let base = full_deck(&[&text_box(0, 0, 10, 10, &["Seed"], true)], &[None]);
+    let timing = "<p:timing><p:tnLst><p:par><p:cTn id=\"1\" dur=\"indefinite\"><p:childTnLst>\
+        <p:animEffect transition=\"in\" filter=\"fade\"><p:cBhvr><p:cTn id=\"2\" dur=\"500\"/>\
+        <p:tgtEl><p:spTgt spid=\"11\"/></p:tgtEl></p:cBhvr></p:animEffect>\
+        </p:childTnLst></p:cTn></p:par></p:tnLst>\
+        <p:bldLst><p:bldP spid=\"11\" grpId=\"0\" build=\"p\"/></p:bldLst></p:timing>";
+    let original = rewrite_part(&base, "ppt/slides/slide1.xml", |_| {
+        format!("<p:sld><p:cSld><p:spTree>{group}</p:spTree></p:cSld>{timing}</p:sld>")
+    });
+    let original_xml = part(&original, "ppt/slides/slide1.xml");
+    let mut model = model_slides(&load_pptx(&original).expect("import grouped deck"));
+    for shape in &mut model[0].shapes {
+        if shape.paragraphs == vec!["Alpha".to_string()] || shape.paragraphs == vec!["Beta".to_string()] {
+            shape.rect.x += 12.0;
+            shape.rect.y -= 4.0;
+        }
+    }
+    let patched = match preserve_pptx(&original, &source_of(&original), &model).expect("preserve") {
+        PreservedPptx::Patched(bytes, report) => {
+            assert!(report.warnings.is_empty(), "{report:?}");
+            bytes
+        }
+        other => panic!("a scaled group move must patch: {other:?}"),
+    };
+    let patched_xml = part(&patched, "ppt/slides/slide1.xml");
+    assert_eq!(
+        patched_xml,
+        original_xml.replace(
+            "<a:off x=\"254000\" y=\"127000\"/>",
+            "<a:off x=\"406400\" y=\"76200\"/>"
+        ),
+        "only parent a:off moves; child coordinates and timing stay byte-identical"
+    );
+    let reopened = load_pptx_preserving(&patched).expect("reopen preserving");
+    assert_eq!(reopened.slides[0].timing.referenced_shape_ids().into_iter().collect::<Vec<_>>(), vec![11]);
+    let editor = load_pptx(&patched).expect("reopen editor");
+    let alpha = editor.slides[0]
+        .elements
+        .iter()
+        .find(|element| element.content.text.as_deref() == Some("Alpha"))
+        .expect("alpha");
+    let beta = editor.slides[0]
+        .elements
+        .iter()
+        .find(|element| element.content.text.as_deref() == Some("Beta"))
+        .expect("beta");
+    assert!((alpha.x + alpha.width / 2.0 - 82.0).abs() < 1e-4);
+    assert!((alpha.y + alpha.height / 2.0 - 36.0).abs() < 1e-4);
+    assert!((beta.x + beta.width / 2.0 - 132.0).abs() < 1e-4);
+    assert!((beta.y + beta.height / 2.0 - 56.0).abs() < 1e-4);
+}

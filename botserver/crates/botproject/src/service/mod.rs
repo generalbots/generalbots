@@ -160,11 +160,14 @@ mod durability_concurrency_tests;
 #[cfg(test)]
 mod durability_large_plan_tests;
 #[cfg(test)]
+#[cfg(test)]
 mod durability_revision_tests;
 #[cfg(test)]
 mod durability_retained_source_tests;
 #[cfg(test)]
 mod durability_task_xml_rename_tests;
+#[cfg(test)]
+mod resource_management_tests;
 mod add_dependency;
 mod durable;
 mod project_service;

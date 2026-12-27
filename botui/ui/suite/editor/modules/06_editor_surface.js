@@ -1,7 +1,7 @@
 "use strict";
 /* #4463 / #4505 — one authoritative editor surface per open file buffer and per
- * mounted Editor window. Monaco stays a shared dependency; each window owns its
- * view, models, observers and listeners, all disposed when that window closes. */
+ * mounted Editor window. The local engine stays a shared dependency; each window
+ * owns its view, models, observers and listeners, all disposed on close. */
 (function (window, document) {
     if (window.GBEditorSurface) return;
     var RT = window.GBEditorRuntime || null;
@@ -55,7 +55,7 @@
     }
     function createSurface(scope) {
         var surface = {
-            scope: scope, monacoApi: null, editor: null, host: null, activeBuffer: null,
+            scope: scope, engineApi: null, editor: null, host: null, activeBuffer: null,
             syncing: false, unavailable: false, disposed: false, resizeObserver: null,
             boundRoots: [], cleanups: [], editorDisposables: []
         };
@@ -98,8 +98,8 @@
         if (surface.host && surface.host.parentNode === panes) return surface.host;
         if (!surface.host) {
             surface.host = document.createElement("div");
-            surface.host.className = "editor-file-monaco";
-            surface.host.setAttribute("data-editor-monaco", "1");
+            surface.host.className = "editor-file-surface";
+            surface.host.setAttribute("data-editor-surface", "1");
         }
         panes.appendChild(surface.host);
         surface.host.hidden = true;
@@ -130,40 +130,35 @@
             surface.editor.getModel() === buffer.model;
     }
     function bindCommands(surface, instance) {
-        var monacoApi = surface.monacoApi;
-        if (!monacoApi.KeyMod || !monacoApi.KeyCode) return;
-        var mod = monacoApi.KeyMod;
-        var key = monacoApi.KeyCode;
-        function register(combo, handler) {
-            if (combo == null) return;
+        function register(binding, handler) {
             try {
-                var disposable = instance.addCommand(combo, handler);
+                var disposable = instance.addCommand(binding, handler);
                 if (disposable && typeof disposable.dispose === "function") {
                     surface.editorDisposables.push(disposable);
                 }
             } catch (err) { report(err, "command"); }
         }
-        if (key.KeyS) register(mod.CtrlCmd | key.KeyS, function () {
+        register("CtrlCmd+S", function () {
             var current = changes();
             if (surface.activeBuffer && current && typeof current.saveBuffer === "function") {
                 current.saveBuffer(surface.activeBuffer, false);
             }
         });
-        if (key.ArrowDown) register(mod.Alt | key.ArrowDown, function () {
+        register("Alt+ArrowDown", function () {
             var current = changes();
             if (current && typeof current.stepChange === "function") current.stepChange(1);
         });
-        if (key.ArrowUp) register(mod.Alt | key.ArrowUp, function () {
+        register("Alt+ArrowUp", function () {
             var current = changes();
             if (current && typeof current.stepChange === "function") current.stepChange(-1);
         });
-        if (key.KeyC) register(mod.Alt | mod.Shift | key.KeyC, function () {
+        register("Alt+Shift+C", function () {
             var current = changes();
             if (current && typeof current.toggleCompare === "function") current.toggleCompare();
         });
     }
     function bindEditor(surface, instance) {
-        surface.editorDisposables.push(instance.onDidChangeModelContent(function () {
+        surface.editorDisposables.push(instance.onDidChangeContent(function () {
             if (surface.syncing) return;
             var buffer = surface.activeBuffer;
             if (!buffer || !buffer.model || instance.getModel() !== buffer.model) return;
@@ -171,14 +166,14 @@
                 buffer.owner.applyBufferValue(buffer, instance.getValue(), { source: "surface" });
             }
         }));
-        surface.editorDisposables.push(instance.onDidChangeCursorSelection(function (event) {
+        surface.editorDisposables.push(instance.onDidChangeSelection(function (event) {
             if (surface.syncing || !surface.activeBuffer || !instance.getModel() ||
                 instance.getModel() !== surface.activeBuffer.model) return;
             rememberCaret(surface, surface.activeBuffer, event && event.selection);
             var owner = surface.activeBuffer.owner;
             if (owner && typeof owner.updatePosition === "function") owner.updatePosition(surface.activeBuffer);
         }));
-        surface.editorDisposables.push(instance.onDidScrollChange(function () {
+        surface.editorDisposables.push(instance.onDidScroll(function () {
             if (surface.syncing || !surface.activeBuffer || !instance.getModel() ||
                 instance.getModel() !== surface.activeBuffer.model) return;
             if (instance.getScrollTop) surface.activeBuffer.scroll = instance.getScrollTop();
@@ -189,14 +184,12 @@
     }
     function createEditor(surface) {
         if (surface.editor) return surface.editor;
-        if (!surface.monacoApi || !surface.monacoApi.editor || !ensureHost(surface)) return null;
+        if (!surface.engineApi || !surface.engineApi.editor || !ensureHost(surface)) return null;
         var wasHidden = surface.host.hidden;
         surface.host.hidden = false;
         try {
-            surface.editor = surface.monacoApi.editor.create(surface.host, {
-                value: "", language: "plaintext", theme: "vs-dark", automaticLayout: true,
-                minimap: { enabled: false }, fontSize: 13, scrollBeyondLastLine: false,
-                fontFamily: "'JetBrains Mono','Fira Code','Cascadia Code','DejaVu Sans Mono','Ubuntu Mono',monospace"
+            surface.editor = surface.engineApi.editor.create(surface.host, {
+                value: "", language: "plaintext", theme: "default", automaticLayout: true
             });
             if (typeof surface.editor.layout === "function") surface.editor.layout();
         } catch (err) {
@@ -216,11 +209,10 @@
             var end = buffer.model.getPositionAt(caret.end);
             surface.syncing = true;
             try {
-                if (typeof surface.monacoApi.Selection === "function" && surface.editor.setSelection) {
-                    surface.editor.setSelection(new surface.monacoApi.Selection(start.lineNumber, start.column, end.lineNumber, end.column));
-                } else if (surface.editor.setPosition) {
-                    surface.editor.setPosition(start);
-                }
+                surface.editor.setSelection({
+                    startLineNumber: start.lineNumber, startColumn: start.column,
+                    endLineNumber: end.lineNumber, endColumn: end.column
+                });
             } catch (err) { report(err, "selection"); } finally { surface.syncing = false; }
         }
         var adapter = {
@@ -310,10 +302,10 @@
         return adapter;
     }
     function attachBuffer(surface, buffer) {
-        if (!buffer || !surface.editor || !surface.monacoApi || surface.unavailable || buffer.enhanced) return false;
+        if (!buffer || !surface.editor || !surface.engineApi || surface.unavailable || buffer.enhanced) return false;
         if (!buffer.model) {
             try {
-                buffer.model = surface.monacoApi.editor.createModel(
+                buffer.model = surface.engineApi.editor.createModel(
                     String(buffer.value == null ? "" : buffer.value), languageFor(buffer.path));
             } catch (err) {
                 report(err, "create model");
@@ -414,7 +406,7 @@
         var surface = findSurface(scope);
         if (!surface) return;
         surface.unavailable = true;
-        surface.monacoApi = null;
+        surface.engineApi = null;
         if (surface.editor) {
             try { surface.editor.setModel(null); } catch (err) { report(err, "detach model"); }
             try { surface.editor.dispose(); } catch (err) { report(err, "dispose editor"); }
@@ -478,17 +470,17 @@
         var active = instance && typeof instance.activePath === "function" ? buffers[instance.activePath()] : null;
         if (active) activateBuffer(surface, active);
     }
-    function enhance(monaco, scopeArg) {
+    function enhance(engine, scopeArg) {
         var scope = scopeOf(scopeArg);
         if (!scope || !projectModeFor(scope)) return false;
         var surface = ensureSurface(scope);
-        if (!monaco || !monaco.editor) { surface.unavailable = true; return false; }
+        if (!engine || !engine.editor) { surface.unavailable = true; return false; }
         if (surface.editor) return true;
         if (surface.unavailable) return false;
-        surface.monacoApi = monaco;
+        surface.engineApi = engine;
         if (!ensureHost(surface)) { surface.unavailable = true; return false; }
         if (!createEditor(surface)) {
-            surface.monacoApi = null;
+            surface.engineApi = null;
             surface.unavailable = true;
             hideHost(surface);
             return false;
@@ -503,7 +495,7 @@
         var surface = ensureSurface(scope);
         bindToolbar(surface);
         if (!projectModeFor(scope)) return;
-        if (!surface.editor && !surface.unavailable && window.monaco) enhance(window.monaco, scope);
+        if (!surface.editor && !surface.unavailable && window.GBEditorEngine) enhance(window.GBEditorEngine, scope);
         refreshBuffers(surface);
     }
     function disposeSurface(surface) {

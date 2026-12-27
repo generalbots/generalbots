@@ -21,6 +21,9 @@
 use axum::{http::StatusCode, Json};
 use serde_json::{Value, json};
 
+use crate::semantic::model::{BlockPatch, BlockPatchResult};
+use crate::semantic::patch::apply_block_patch;
+
 /// The sidecar version of a stored document. A missing sidecar is version 0:
 /// nothing has been written yet, so only `expected_version: 0` may create it.
 /// A sidecar written before versioning existed has no field but is still a
@@ -146,6 +149,45 @@ impl DocsSaveError {
     }
 }
 
+/// #4833 — apply a small block-aligned save to the stored body only when the
+/// caller's base revision still matches the sidecar. A stale patch is refused
+/// with the same `DocsVersionConflict` body as a whole-document save, so the
+/// existing 409 merge path keeps working; a valid patch advances the version
+/// by one and leaves every untouched block byte-identical.
+pub fn versioned_block_patch(
+    doc_id: &str,
+    meta: &Value,
+    body_exists: bool,
+    stored_content: &str,
+    expected_version: Option<u64>,
+    patch: &BlockPatch,
+) -> Result<BlockPatchResult, DocsSaveError> {
+    let previous_version = stored_revision(meta, body_exists);
+    if !version_allows(expected_version, previous_version) {
+        return Err(DocsSaveError::VersionConflict(Box::new(
+            DocsVersionConflict {
+                doc_id: doc_id.to_string(),
+                expected_version: expected_version.unwrap_or(previous_version),
+                current_version: previous_version,
+                current_title: stored_title(meta),
+                current_content: Some(stored_content.to_string()),
+                current_updated_at: stored_updated_at(meta),
+            },
+        )));
+    }
+    apply_block_patch(
+        stored_content,
+        previous_version,
+        previous_version,
+        patch,
+    )
+    .map_err(|error| DocsSaveError::Failed(format!("Failed to apply block patch: {error}")))
+}
+
 #[cfg(test)]
 #[path = "storage_save_version_tests.rs"]
 mod tests;
+
+#[cfg(test)]
+#[path = "storage_save_version_block_patch_tests.rs"]
+mod block_patch_tests;

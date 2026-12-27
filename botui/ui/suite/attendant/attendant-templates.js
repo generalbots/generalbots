@@ -28,6 +28,13 @@
                     </div>
                 </div>
                 <div class="chat-actions">
+                    <button type="button" class="action-btn" id="btnTags" data-i18n-title="attendant-tags-edit" data-i18n-aria-label="attendant-tags-edit">
+                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                            <path d="M20.59 13.41l-7.17 7.17a2 2 0 0 1-2.83 0L2 12V2h10l8.59 8.59a2 2 0 0 1 0 2.82z" />
+                            <line x1="7" y1="7" x2="7.01" y2="7" />
+                        </svg>
+                        <span data-i18n="attendant-customer-tags">Tags</span>
+                    </button>
                     <button type="button" class="action-btn" id="btnTransfer" data-i18n-title="attendant-transfer" data-i18n-aria-label="attendant-transfer">
                         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
                             <path d="M17 1l4 4-4 4" />
@@ -97,7 +104,8 @@
         if (node) node.addEventListener("click", handler);
     };
     bind("btnTransfer", function () { showTransferModal(); });
-    bind("btnResolve", function () { resolveConversation(); });
+    bind("btnTags", function () { openTagModal(); });
+    bind("btnResolve", function () { showWrapUpModal(); });
     bind("btnPolish", function () { polishMessage(); });
     bind("btnEmoji", function () { insertEmoji(); });
     bind("sendBtn", function () { sendMessage(); });

@@ -3,37 +3,154 @@
   var O = window.GBSlidesOutline;
   var STORE = "sections";
   var COLLAPSE = "sections-collapsed";
+  var DELIVERY_PREFIX = "slides-delivery:";
 
-  function sections() {
-    var list = O.load(STORE, []);
-    if (!Array.isArray(list) || !list.length) {
-      list = [{ id: "default", name: O.t("slides-outline-section-default", "Default section"), start: 0 }];
+  function slideCount() { return O.slides().length; }
+  function deckId() { return O.deckId(); }
+  function clampStart(value) {
+    var max = Math.max(0, slideCount() - 1);
+    var parsed = typeof value === "number" ? Math.floor(value) : parseInt(value, 10);
+    if (!isFinite(parsed) || parsed < 0) parsed = 0;
+    return Math.max(0, Math.min(max, parsed));
+  }
+  function keyAt(index) { return O.slideKeyAt(clampStart(index)); }
+  function resolvedStart(section) {
+    if (!section) return 0;
+    var startKey = section.startKey || section.start_key || "";
+    if (startKey) {
+      var mapped = O.slideIndexForKey(startKey);
+      if (mapped >= 0) return clampStart(mapped);
     }
+    return clampStart(section.start);
+  }
+  function defaultSection() {
+    return { id: "default", name: O.t("slides-outline-section-default", "Default section"), start: 0, startKey: keyAt(0) };
+  }
+  function cloneList(list) {
+    return (list || []).map(function (section) {
+      return { id: section.id, name: section.name, start: section.start, startKey: section.startKey };
+    });
+  }
+  function normalize(raw) {
+    var source = Array.isArray(raw) ? raw : [];
+    var seen = {};
+    var out = [];
+    source.forEach(function (item, position) {
+      if (!item || typeof item !== "object") return;
+      var name = String(item.name === null || item.name === undefined ? "" : item.name).trim();
+      if (!name) return;
+      var id = String(item.id || ("sec-" + position));
+      if (seen[id]) {
+        var suffix = 2;
+        while (seen[id + "-" + suffix]) suffix += 1;
+        id = id + "-" + suffix;
+      }
+      seen[id] = true;
+      out.push({
+        id: id, name: name, start: resolvedStart(item),
+        startKey: String(item.startKey || item.start_key || "")
+      });
+    });
+    out.sort(function (a, b) {
+      return (resolvedStart(a) - resolvedStart(b)) || String(a.id).localeCompare(String(b.id));
+    });
+    var used = {};
+    var list = [];
+    out.forEach(function (section) {
+      var start = clampStart(resolvedStart(section));
+      var max = Math.max(0, slideCount() - 1);
+      while (used[start] && start < max) start += 1;
+      used[start] = true;
+      list.push({ id: section.id, name: section.name, start: start, startKey: keyAt(start) });
+    });
+    if (!list.length) return [defaultSection()];
+    if (resolvedStart(list[0]) > 0) list.unshift(defaultSection());
     return list;
   }
-  function persist(list) { O.save(STORE, list); }
+  function readDeliveryLegacy() {
+    try {
+      var raw = window.localStorage.getItem(DELIVERY_PREFIX + deckId());
+      if (!raw) return [];
+      var data = JSON.parse(raw);
+      return data && Array.isArray(data.sections) ? data.sections : [];
+    } catch (error) { return []; }
+  }
+  function serverSections() {
+    var presentation = window.__SLIDES_PRESENTATION__ || window.__SLIDES_CURRENT_DECK__;
+    var raw = presentation && Array.isArray(presentation.sections) ? presentation.sections : null;
+    if (!raw || !raw.length) return [];
+    return raw.map(function (item, index) {
+      if (!item || typeof item !== "object") return null;
+      var startKey = String(item.start_key || item.startKey || "");
+      if (!startKey && Array.isArray(item.slide_ids) && item.slide_ids.length) {
+        startKey = String(item.slide_ids[0]);
+      }
+      if (!startKey && Array.isArray(item.slides) && item.slides.length) {
+        startKey = String(item.slides[0]);
+      }
+      var start = startKey ? O.slideIndexForKey(startKey) : -1;
+      if (start < 0) start = clampStart(item.start);
+      return {
+        id: String(item.id || ("sec-" + index)), name: item.name,
+        start: start, startKey: startKey || keyAt(start)
+      };
+    }).filter(Boolean);
+  }
+  function sections() {
+    var stored = O.load(STORE, null);
+    if (Array.isArray(stored) && stored.length) return normalize(stored);
+    var imported = serverSections();
+    if (imported.length) return normalize(imported);
+    var legacy = readDeliveryLegacy();
+    if (legacy.length) return normalize(legacy);
+    return normalize([defaultSection()]);
+  }
+  function persist(list) {
+    var normalized = normalize(list);
+    O.save(STORE, normalized);
+    try {
+      var key = DELIVERY_PREFIX + deckId();
+      var raw = window.localStorage.getItem(key);
+      var data = raw ? JSON.parse(raw) : {};
+      if (!data || typeof data !== "object") data = {};
+      data.sections = cloneList(normalized);
+      window.localStorage.setItem(key, JSON.stringify(data));
+    } catch (error) { /* storage unavailable */ }
+    try {
+      if (typeof window.dispatchEvent === "function") {
+        window.dispatchEvent(new CustomEvent("gb-slides-sections-changed", { detail: { deckId: deckId() } }));
+      }
+    } catch (error) { /* event unavailable */ }
+    return normalized;
+  }
   function collapsed() { return O.load(COLLAPSE, {}); }
   function persistCollapsed(map) { O.save(COLLAPSE, map); }
-  function slideCount() { return O.slides().length; }
 
   function owner(start, list) {
-    var owner = list[0];
-    list.forEach(function (section) { if (section.start <= start) owner = section; });
-    return owner;
+    var all = list || sections();
+    var found = all[0];
+    all.forEach(function (section) { if (resolvedStart(section) <= start) found = section; });
+    return found;
   }
   function bounds(section, list) {
-    var ordered = list.slice().sort(function (a, b) { return a.start - b.start; });
-    var index = ordered.map(function (s) { return s.id; }).indexOf(section.id);
-    var from = section.start;
-    var next = ordered[index + 1];
-    var to = next ? next.start - 1 : Math.max(from, slideCount() - 1);
+    var all = (list || sections()).slice().sort(function (a, b) { return resolvedStart(a) - resolvedStart(b); });
+    var ordered = all.map(function (item) { return item.id; }).indexOf(section.id);
+    if (ordered < 0) {
+      ordered = 0;
+      all.forEach(function (item, index) { if (resolvedStart(item) <= resolvedStart(section)) ordered = index; });
+    }
+    var current = all[ordered] || section;
+    var from = clampStart(resolvedStart(current));
+    var next = all[ordered + 1];
+    var to = next ? Math.max(from, clampStart(resolvedStart(next)) - 1) : Math.max(from, Math.max(0, slideCount() - 1));
     return { from: from, to: to };
   }
 
   function annotate(list) {
+    var all = list || sections();
     O.slides().forEach(function (slide) {
       if (!slide.thumb) return;
-      var section = owner(slide.index, list);
+      var section = owner(slide.index, all);
       slide.thumb.setAttribute("data-section-id", section.id);
       slide.thumb.setAttribute("data-section-name", section.name);
       slide.thumb.setAttribute("data-i18n-aria-label", "slides-outline-section-chip");
@@ -46,6 +163,76 @@
       slide.thumb.removeAttribute("data-section-name");
       slide.thumb.removeAttribute("data-section-id");
     });
+  }
+
+  function create(name, start, startKey) {
+    var clean = String(name === null || name === undefined ? "" : name).trim();
+    if (!clean) return null;
+    var list = sections();
+    var startIndex = startKey ? O.slideIndexForKey(startKey) : -1;
+    if (startIndex < 0) {
+      startIndex = clampStart(start === undefined || start === null
+        ? Math.max(0, slideCount() - 1) : start);
+    }
+    var id = "sec-" + Date.now().toString(36);
+    while (list.some(function (section) { return section.id === id; })) id += "x";
+    var section = { id: id, name: clean, start: startIndex, startKey: keyAt(startIndex) };
+    list.push(section);
+    persist(list);
+    return section;
+  }
+  function rename(id, name) {
+    var clean = String(name === null || name === undefined ? "" : name).trim();
+    if (!clean) return false;
+    var list = sections();
+    var found = false;
+    list.forEach(function (section) {
+      if (section.id !== id) return;
+      section.name = clean;
+      found = true;
+    });
+    if (!found) return false;
+    persist(list);
+    return true;
+  }
+  function remove(id) {
+    if (id === "default") return false;
+    var list = sections();
+    var before = list.length;
+    list = list.filter(function (section) { return section.id !== id; });
+    if (list.length === before) return false;
+    if (!list.length) list = [defaultSection()];
+    else if (resolvedStart(list[0]) > 0) {
+      list[0].start = 0;
+      list[0].startKey = keyAt(0);
+    }
+    persist(list);
+    return true;
+  }
+  function move(id, delta) {
+    var step = delta < 0 ? -1 : 1;
+    var list = sections();
+    var index = list.map(function (section) { return section.id; }).indexOf(id);
+    var target = index + step;
+    if (index < 0 || target < 0 || target >= list.length) return false;
+    var current = list[index];
+    var other = list[target];
+    var start = current.start;
+    var startKey = current.startKey;
+    current.start = other.start;
+    current.startKey = other.startKey;
+    other.start = start;
+    other.startKey = startKey;
+    persist(list);
+    return true;
+  }
+  function jumpSection(section) {
+    if (!section) return false;
+    var list = sections();
+    var match = list.filter(function (item) { return item.id === section.id; })[0] || section;
+    var range = bounds(match, list);
+    O.jump(range.from);
+    return true;
   }
 
   function askName(titleKey, title, value, onSave) {
@@ -75,18 +262,25 @@
     window.setTimeout(function () { input.focus(); input.select(); }, 0);
   }
 
-  function createSection(list, render) {
+  function mutateWithUndo(key, fallback, run, render) {
+    var before = cloneList(sections());
+    if (!run()) return false;
+    var after = cloneList(sections());
+    render();
+    O.pushUndo({
+      label: O.t(key, fallback),
+      undo: function () { persist(before); render(); },
+      redo: function () { persist(after); render(); }
+    });
+    return true;
+  }
+
+  function createSection(render) {
     var count = slideCount();
     askName("slides-outline-section-create", "New section", "", function (name) {
-      var start = Math.max(0, Math.min(count - 1, count ? count - 1 : 0));
-      var before = list.slice();
-      var section = { id: "sec-" + Date.now().toString(36), name: name, start: start };
-      list.push(section); persist(list); render();
-      O.pushUndo({
-        label: O.t("slides-outline-action-section-add", "add section"),
-        undo: function () { persist(before); render(); },
-        redo: function () { persist(before.concat([section])); render(); }
-      });
+      if (!mutateWithUndo("slides-outline-action-section-add", "add section", function () {
+        return !!create(name, count ? count - 1 : 0);
+      }, render)) return;
       O.status(O.t("slides-outline-section-created", "Section added locally"));
     });
   }
@@ -114,39 +308,29 @@
     var actions = O.el("div", "slides-section-actions");
     [
       { cls: "slides-section-up", key: "slides-outline-move-up", fallback: "Move up", run: function () {
-        var i = list.indexOf(section); if (i <= 0) return;
-        var before = list.slice();
-        list.splice(i, 1); list.splice(i - 1, 0, section); persist(list); render();
-        O.pushUndo({ label: O.t("slides-outline-action-section-move", "move section"),
-          undo: function () { persist(before); render(); },
-          redo: function () { list.splice(list.indexOf(section), 1); list.splice(i - 1, 0, section); persist(list); render(); } });
+        mutateWithUndo("slides-outline-action-section-move", "move section", function () {
+          return move(section.id, -1);
+        }, render);
       } },
       { cls: "slides-section-down", key: "slides-outline-move-down", fallback: "Move down", run: function () {
-        var i = list.indexOf(section); if (i < 0 || i >= list.length - 1) return;
-        var before = list.slice();
-        list.splice(i, 1); list.splice(i + 1, 0, section); persist(list); render();
-        O.pushUndo({ label: O.t("slides-outline-action-section-move", "move section"),
-          undo: function () { persist(before); render(); },
-          redo: function () { list.splice(list.indexOf(section), 1); list.splice(i + 1, 0, section); persist(list); render(); } });
+        mutateWithUndo("slides-outline-action-section-move", "move section", function () {
+          return move(section.id, 1);
+        }, render);
       } },
       { cls: "slides-section-rename", key: "slides-outline-section-rename", fallback: "Rename section", run: function () {
-        var before = section.name;
-        askName("slides-outline-section-rename", "Rename section", section.name, function (name) {
-          section.name = name; persist(list); render();
-          O.pushUndo({ label: O.t("slides-outline-action-section-rename", "rename section"),
-            undo: function () { section.name = before; persist(list); render(); },
-            redo: function () { section.name = name; persist(list); render(); } });
+        askName("slides-outline-section-rename", "Rename section", section.name, function (value) {
+          mutateWithUndo("slides-outline-action-section-rename", "rename section", function () {
+            return rename(section.id, value);
+          }, render);
         });
       } },
       { cls: "slides-section-delete", key: "slides-outline-section-delete", fallback: "Delete section", run: function () {
         if (section.id === "default") {
           O.status(O.t("slides-outline-section-default-locked", "The default section cannot be deleted")); return;
         }
-        var before = list.slice();
-        list.splice(list.indexOf(section), 1); persist(list); render();
-        O.pushUndo({ label: O.t("slides-outline-action-section-delete", "delete section"),
-          undo: function () { persist(before); render(); },
-          redo: function () { list.splice(list.indexOf(section), 1); persist(list); render(); } });
+        mutateWithUndo("slides-outline-action-section-delete", "delete section", function () {
+          return remove(section.id);
+        }, render);
       } }
     ].forEach(function (spec) {
       var button = O.el("button", "slides-tools-icon " + spec.cls, O.t(spec.key, spec.fallback), spec.key);
@@ -175,6 +359,7 @@
 
   function open() {
     var list = sections();
+    var select = null;
     var panel = O.openPanel("slides-sections-panel", function () {
       var root = O.el("section", "slides-tools-panel slides-sections-panel");
       var head = O.el("div", "slides-tools-panel-head");
@@ -186,31 +371,40 @@
       root.appendChild(head);
 
       var nav = O.el("div", "slides-tools-toolbar");
-      var select = document.createElement("select");
+      select = document.createElement("select");
       select.setAttribute("aria-label", O.t("slides-outline-section-nav", "Go to section"));
       select.setAttribute("data-i18n-aria-label", "slides-outline-section-nav");
-      list.slice().sort(function (a, b) { return a.start - b.start; }).forEach(function (section) {
-        var option = document.createElement("option");
-        option.value = String(section.start);
-        option.textContent = section.name;
-        select.appendChild(option);
+      select.addEventListener("change", function () {
+        var chosen = list.filter(function (section) { return section.id === select.value; })[0];
+        if (chosen) O.jump(bounds(chosen, list).from);
       });
-      select.addEventListener("change", function () { O.jump(parseInt(select.value, 10) || 0); });
-      var create = O.el("button", "slides-tools-btn", O.t("slides-outline-section-create", "New section"), "slides-outline-section-create");
-      create.type = "button";
+      var createButton = O.el("button", "slides-tools-btn", O.t("slides-outline-section-create", "New section"), "slides-outline-section-create");
+      createButton.type = "button";
       var undo = O.el("button", "slides-tools-btn slides-tools-undo", O.t("action-undo", "Undo"), "action-undo");
       undo.type = "button"; undo.addEventListener("click", O.undo);
-      create.addEventListener("click", function () { createSection(list, render); });
-      nav.appendChild(select); nav.appendChild(create); nav.appendChild(undo);
+      createButton.addEventListener("click", function () { createSection(render); });
+      nav.appendChild(select); nav.appendChild(createButton); nav.appendChild(undo);
       root.appendChild(nav);
       var host = O.el("div", "slides-sections-list");
       root.appendChild(host);
       return root;
     });
     var listHost = panel.querySelector(".slides-sections-list");
+    function fillNav() {
+      if (!select) return;
+      var previous = select.value;
+      select.textContent = "";
+      list.forEach(function (section) {
+        var option = document.createElement("option");
+        option.value = section.id;
+        option.textContent = section.name;
+        select.appendChild(option);
+      });
+      if (previous && list.some(function (section) { return section.id === previous; })) select.value = previous;
+    }
     function render() {
       list = sections();
-      list.sort(function (a, b) { return a.start - b.start; });
+      fillNav();
       listHost.textContent = "";
       list.forEach(function (section) { sectionRow(list, section, render, listHost); });
       annotate(list);
@@ -220,5 +414,18 @@
     return panel;
   }
 
-  window.GBSlidesSections = { open: open, annotate: function () { annotate(sections()); } };
+  window.GBSlidesSections = {
+    open: open,
+    annotate: function () { annotate(sections()); },
+    list: sections,
+    ordered: sections,
+    owner: function (index) { return owner(index, sections()); },
+    bounds: function (section) { return bounds(section, sections()); },
+    resolvedStart: resolvedStart,
+    create: create,
+    rename: rename,
+    remove: remove,
+    move: move,
+    jumpTo: jumpSection
+  };
 })();

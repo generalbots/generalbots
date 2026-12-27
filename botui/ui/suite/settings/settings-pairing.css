@@ -1,0 +1,63 @@
+/* #4638 — QR/device pairing blocks (Settings → AI accounts and Security). */
+.ai-pairing {
+  display: flex;
+  flex-direction: column;
+  gap: var(--id-space-2);
+  margin-top: var(--id-space-2);
+}
+
+.ai-pairing-qr {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: max-content;
+  padding: var(--id-space-2);
+  border: var(--id-stroke) solid var(--id-line);
+  border-radius: var(--id-radius-sm);
+  background: var(--id-surface-solid);
+}
+
+.ai-pairing-qr svg {
+  display: block;
+  width: 180px;
+  height: 180px;
+  max-width: 100%;
+}
+
+.settings-pair-device-result {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--id-space-3);
+  margin-top: var(--id-space-3);
+  padding-top: var(--id-space-3);
+  border-top: var(--id-stroke) solid var(--id-line);
+}
+
+.settings-pair-device-code {
+  display: flex;
+  flex-direction: column;
+  gap: var(--id-space-1);
+}
+
+.settings-pair-device-code strong {
+  font-family: var(--id-font-mono);
+  font-size: var(--id-text-xl);
+  letter-spacing: 0.08em;
+  color: var(--id-ink);
+}
+
+#settings-pair-device-status[data-kind="error"] {
+  color: var(--id-danger-text);
+}
+
+#settings-pair-device-status[data-kind="ok"] {
+  color: var(--id-success-text);
+}
+
+@media (max-width: 560px) {
+  .ai-pairing-qr svg {
+    width: 160px;
+    height: 160px;
+  }
+}

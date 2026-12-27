@@ -1033,11 +1033,38 @@ pub struct CreateResourceRequest {
 }
 
 #[derive(Debug, Deserialize)]
+pub struct UpdateResourceRequest {
+    #[serde(default)]
+    pub name: Option<String>,
+    #[serde(default)]
+    pub resource_type: Option<ResourceType>,
+    #[serde(default)]
+    pub email: Option<Option<String>>,
+    #[serde(default)]
+    pub max_units: Option<f32>,
+    #[serde(default)]
+    pub standard_rate: Option<Option<f64>>,
+    #[serde(default)]
+    pub overtime_rate: Option<Option<f64>>,
+    #[serde(default)]
+    pub cost_per_use: Option<Option<f64>>,
+    #[serde(default)]
+    pub base_revision: Option<u64>,
+}
+
+#[derive(Debug, Deserialize)]
 pub struct AssignResourceRequest {
     pub resource_id: Uuid,
     pub units: f32,
     pub work_hours: f32,
     /// #4273 — optional base revision; a stale assignment is rejected.
+    #[serde(default)]
+    pub base_revision: Option<u64>,
+}
+
+#[derive(Debug, Deserialize)]
+pub struct RemoveAssignmentRequest {
+    pub assignment_id: Uuid,
     #[serde(default)]
     pub base_revision: Option<u64>,
 }

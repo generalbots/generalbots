@@ -23,6 +23,10 @@ let connectionState = "offline";
 let queueInFlight = false;
 let claimNextInFlight = false;
 let conversationHistory = [];
+let attendantCanned = [];
+let attendantTags = [];
+let attendantWrapUpCodes = [];
+let pendingCannedResponse = null;
 
 let llmAssistConfig = {
     tips_enabled: false,
@@ -107,6 +111,88 @@ async function attendantApi(url, options) {
         throw error;
     }
     return body;
+}
+
+async function attendantApiFallback(primaryUrl, primaryOptions, fallbackUrl, fallbackOptions) {
+    try {
+        return await attendantApi(primaryUrl, primaryOptions);
+    } catch (error) {
+        if (fallbackUrl && (error.status === 404 || error.status === 405)) {
+            return attendantApi(fallbackUrl, fallbackOptions || primaryOptions);
+        }
+        throw error;
+    }
+}
+
+function attendantNormalizeAgent(row) {
+    const source = row && typeof row === "object" ? row : {};
+    const id = source.agent_id || source.id || "";
+    const status = source.status || "online";
+    return {
+        agent_id: id,
+        name: source.name || source.username || at("attendant-you", "You"),
+        status: status,
+        status_message: source.status_message || null,
+        last_activity_at: source.last_activity_at || new Date().toISOString(),
+        available: source.available !== undefined ? !!source.available : status === "online",
+        channel: source.channel || null,
+    };
+}
+
+function attendantNormalizeSession(raw) {
+    if (!raw || typeof raw !== "object") return null;
+    if (raw.session_id && raw.user_name !== undefined) {
+        return Object.assign({ tags: [] }, raw, {
+            tags: Array.isArray(raw.tags) ? raw.tags.filter(Boolean) : [],
+        });
+    }
+    const id = raw.id || raw.session_id || "";
+    if (!id) return null;
+    const status = raw.status === "ended" ? "resolved" : (raw.status || "waiting");
+    const started = raw.started_at || raw.created_at || raw.last_message_time || "";
+    let wait = Number(raw.wait_time_seconds);
+    if (!Number.isFinite(wait) || wait <= 0) {
+        wait = 0;
+        if (status === "waiting" && started) {
+            const startedAt = new Date(started).getTime();
+            if (!Number.isNaN(startedAt)) wait = Math.max(0, Math.floor((Date.now() - startedAt) / 1000));
+        }
+    }
+    return {
+        session_id: id,
+        user_id: raw.customer_id || raw.user_id || null,
+        bot_id: raw.bot_id || null,
+        channel: raw.channel || "web",
+        user_name: raw.customer_name || raw.user_name || at("attendant-anonymous", "Anonymous"),
+        user_email: raw.customer_email || raw.user_email || null,
+        user_phone: raw.customer_phone || raw.user_phone || null,
+        last_message: raw.initial_message || raw.last_message || raw.subject || "",
+        last_message_time: raw.last_message_time || raw.started_at || raw.created_at || "",
+        waiting_time_seconds: wait,
+        priority: Number(raw.priority) || 0,
+        status: status,
+        server_status: raw.status || "waiting",
+        assigned_to: raw.agent_id || raw.assigned_to || null,
+        assigned_to_name: raw.assigned_to_name || null,
+        tags: Array.isArray(raw.tags) ? raw.tags.filter(Boolean) : [],
+        session_number: raw.session_number || "",
+        subject: raw.subject || "",
+        transfer_count: Number(raw.transfer_count) || 0,
+    };
+}
+
+function attendantNormalizeMessage(raw) {
+    const source = raw && typeof raw === "object" ? raw : {};
+    const kind = source.sender_type || source.sender || "";
+    const sender =
+        kind === "customer" ? "customer" : kind === "system" ? "system" : kind === "attendant" || kind === "agent" ? "attendant" : "system";
+    return {
+        sender: sender,
+        content: source.content || "",
+        created_at: source.created_at || "",
+        is_internal: source.is_internal === true,
+        attachments: Array.isArray(source.attachments) ? source.attachments : [],
+    };
 }
 
 function attendantApiError(error) {

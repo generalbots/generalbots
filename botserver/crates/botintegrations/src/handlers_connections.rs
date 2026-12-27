@@ -6,6 +6,8 @@ use serde_json::Value;
 use uuid::Uuid;
 
 use crate::banking_handlers;
+use crate::credential_ref;
+use crate::credential_store::{self, VaultAuditEvent};
 use crate::error::IntegrationError;
 use crate::request::{parse_bot_id, parse_connection_id, split_request};
 use crate::scope::{resolve_scope, ConnectionScope};
@@ -71,19 +73,107 @@ pub async fn create(
     let connection_id = Uuid::new_v4();
     let vault_path = build_connection_path(&scope, connection_id);
 
-    // Credentials go to Vault first and fail closed: a Vault outage never
-    // leaves behind a database row pointing at unwritten credentials.
+    // #4540 credentials are owned by Vault. A connection either references an
+    // existing accessible vault_items row or creates a new one through the
+    // secrets manager; the connection configuration never carries plaintext.
+    let existing_item_ref =
+        credential_ref::vault_item_id_from_configuration(&parsed.configuration);
     let has_secrets = parsed
         .secrets
         .as_object()
         .map(|envelope| !envelope.is_empty())
         .unwrap_or(false);
-    if has_secrets {
-        state
-            .vault
-            .store(&scope, connection_id, &parsed.secrets)
-            .await?;
+    if existing_item_ref.is_some() && has_secrets {
+        return Err(IntegrationError::Validation(
+            "choose an existing Vault item or enter new credential values, not both".to_string(),
+        ));
     }
+
+    let base_configuration = parsed.configuration.clone();
+    let mut created_item: Option<Uuid> = None;
+    let vault_item_id = match existing_item_ref {
+        Some(item_id) => {
+            let mut conn = state.pool.get()?;
+            let item = credential_store::find_accessible_vault_item(
+                &mut conn,
+                scope.org_id,
+                user.user_id,
+                user.is_admin(),
+                item_id,
+            )?
+            .ok_or(IntegrationError::NotFound)?;
+            if !item.secret_present {
+                return Err(IntegrationError::Validation(
+                    "selected Vault item has no stored secret".to_string(),
+                ));
+            }
+            credential_store::audit_vault_event(
+                &mut conn,
+                VaultAuditEvent {
+                    org_id: scope.org_id,
+                    item_id: Some(item.id),
+                    actor_user_id: Some(user.user_id),
+                    actor_email: user.email.as_deref(),
+                    action: "integration_linked",
+                    allowed: true,
+                    reason: Some("connection_create"),
+                    metadata: serde_json::json!({
+                        "connection_id": connection_id.to_string(),
+                        "provider": parsed.provider_slug.clone(),
+                    }),
+                },
+            );
+            Some(item.id)
+        }
+        None if has_secrets => {
+            let item_id = Uuid::new_v4();
+            let item_path = state
+                .vault
+                .store_vault_item_secret(item_id, &parsed.secrets)
+                .await?;
+            created_item = Some(item_id);
+            let item_name = credential_ref::credential_item_name(&parsed.display_name, &parsed.provider_slug);
+            let mut conn = state.pool.get()?;
+            if let Err(error) = credential_store::insert_integration_vault_item(
+                &mut conn,
+                &scope,
+                item_id,
+                &item_name,
+                &parsed.provider_slug,
+                &item_path,
+                true,
+            ) {
+                drop(conn);
+                if let Err(cleanup) = state.vault.delete_vault_item_secret(item_id).await {
+                    log::error!("orphan Vault item cleanup failed for {item_id}: {cleanup:?}");
+                }
+                return Err(error);
+            }
+            credential_store::audit_vault_event(
+                &mut conn,
+                VaultAuditEvent {
+                    org_id: scope.org_id,
+                    item_id: Some(item_id),
+                    actor_user_id: Some(user.user_id),
+                    actor_email: user.email.as_deref(),
+                    action: "create",
+                    allowed: true,
+                    reason: None,
+                    metadata: serde_json::json!({
+                        "source": "integration",
+                        "provider": parsed.provider_slug.clone(),
+                        "connection_id": connection_id.to_string(),
+                    }),
+                },
+            );
+            Some(item_id)
+        }
+        None => None,
+    };
+    let configuration = match vault_item_id {
+        Some(item_id) => credential_ref::with_vault_reference(&base_configuration, item_id),
+        None => base_configuration,
+    };
 
     let granted_scopes = serde_json::to_value(&parsed.granted_scopes)
         .map_err(|error| IntegrationError::Storage(format!("scopes encode failed: {error}")))?;
@@ -95,7 +185,7 @@ pub async fn create(
         vault_path: &vault_path,
         granted_scopes: &granted_scopes,
         visibility: &parsed.visibility,
-        configuration: &parsed.configuration,
+        configuration: &configuration,
         expires_at: parsed.expires_at,
     };
     let insert_result = {
@@ -103,15 +193,29 @@ pub async fn create(
         repository::insert(&mut conn, &scope, &insert)
     };
     if let Err(error) = insert_result {
-        if has_secrets {
-            if let Err(cleanup) = state.vault.delete(&vault_path).await {
-                log::error!("orphan credential cleanup failed for {vault_path}: {cleanup:?}");
+        // Only the brand-new item created by this failed request is rolled
+        // back; an existing Vault credential is never touched.
+        if let Some(item_id) = created_item {
+            if let Ok(mut conn) = state.pool.get() {
+                if let Err(cleanup) = credential_store::delete_vault_item_record(
+                    &mut conn,
+                    scope.org_id,
+                    item_id,
+                ) {
+                    log::error!(
+                        "orphan Vault item metadata cleanup failed for {item_id}: {cleanup:?}"
+                    );
+                }
+            }
+            if let Err(cleanup) = state.vault.delete_vault_item_secret(item_id).await {
+                log::error!("orphan Vault item secret cleanup failed for {item_id}: {cleanup:?}");
             }
         }
         return Err(error);
     }
 
     let mut conn = state.pool.get()?;
+    let vault_ref = vault_item_id.map(credential_ref::vault_ref_for_item);
     record_outcome(
         &mut conn,
         &scope,
@@ -126,6 +230,8 @@ pub async fn create(
             "visibility": parsed.visibility,
             "scope_count": parsed.granted_scopes.len(),
             "status": "active",
+            "vault_ref": vault_ref,
+            "vault_owned": vault_item_id.is_some(),
         }),
     );
     let stored =
@@ -180,10 +286,13 @@ pub async fn remove(
     let connection_uuid = parse_connection_id(&connection_id)?;
     let scope = resolve_scope(&state.pool, &user, bot_uuid)?;
 
-    let (vault_path, provider_slug, configuration) = {
+    let (vault_path, provider_slug, configuration, display_name, vault_item_id) = {
         let mut conn = state.pool.get()?;
         let stored = repository::get(&mut conn, &scope, connection_uuid)?
             .ok_or(IntegrationError::NotFound)?;
+        let vault_item_id =
+            credential_ref::vault_item_id_from_configuration(&stored.configuration);
+        let vault_ref = vault_item_id.map(credential_ref::vault_ref_for_item);
         record_outcome(
             &mut conn,
             &scope,
@@ -192,12 +301,21 @@ pub async fn remove(
             "ok",
             "medium",
             &serde_json::json!({
-                "provider": stored.provider_slug,
-                "display_name": stored.display_name,
+                "provider": stored.provider_slug.clone(),
+                "display_name": stored.display_name.clone(),
                 "reason": "deleted by owner",
+                "vault_ref": vault_ref,
+                "vault_owned": vault_item_id.is_some(),
+                "vault_retained": true,
             }),
         );
-        (stored.vault_path, stored.provider_slug, stored.configuration)
+        (
+            stored.vault_path,
+            stored.provider_slug,
+            stored.configuration,
+            stored.display_name,
+            vault_item_id,
+        )
     };
     if provider_slug.eq_ignore_ascii_case("plaid") {
         let _ = crate::plaid_http::revoke_plaid_item(
@@ -207,6 +325,62 @@ pub async fn remove(
             connection_uuid,
         )
         .await;
+    }
+
+    // #4540 deleting a connection detaches the Vault reference; the Vault
+    // item and its secret stay intact. A legacy per-connection secret is
+    // mapped to a vault_items row first so it remains discoverable too.
+    let mut retained_item_id = vault_item_id;
+    if retained_item_id.is_none() {
+        match state.vault.load_strict(&vault_path).await {
+            Ok(secret) => {
+                let present = secret
+                    .as_object()
+                    .map(|entries| !entries.is_empty())
+                    .unwrap_or(false);
+                if present {
+                    if let Ok(mut conn) = state.pool.get() {
+                        match credential_store::ensure_legacy_vault_item(
+                            &mut conn,
+                            &scope,
+                            connection_uuid,
+                            &vault_path,
+                            &display_name,
+                            &provider_slug,
+                            true,
+                        ) {
+                            Ok(Some(item_id)) => {
+                                retained_item_id = Some(item_id);
+                                credential_store::audit_vault_event(
+                                    &mut conn,
+                                    VaultAuditEvent {
+                                        org_id: scope.org_id,
+                                        item_id: Some(item_id),
+                                        actor_user_id: Some(user.user_id),
+                                        actor_email: user.email.as_deref(),
+                                        action: "integration_linked",
+                                        allowed: true,
+                                        reason: Some("connection_delete"),
+                                        metadata: serde_json::json!({
+                                            "connection_id": connection_uuid.to_string(),
+                                            "provider": provider_slug.clone(),
+                                        }),
+                                    },
+                                );
+                            }
+                            Ok(None) => {}
+                            Err(error) => log::error!(
+                                "failed to preserve legacy credential for {connection_uuid}: {error:?}"
+                            ),
+                        }
+                    }
+                }
+            }
+            Err(error) => log::warn!(
+                "could not inspect legacy credential before deleting {connection_uuid}; \
+                 the secret is kept: {error:?}"
+            ),
+        }
     }
 
     let deleted = {
@@ -221,15 +395,33 @@ pub async fn remove(
     // Vibe agent slot still pointing at this provider slug.
     clear_vibe_slots_for_provider(&state.pool, &bot_uuid, &provider_slug);
 
-    if let Err(error) = state.vault.delete(&vault_path).await {
-        // The row is already gone; surface the leftover credential loudly in
-        // the server log so operators can purge the Vault entry manually.
-        log::error!("vault cleanup failed after deleting {connection_uuid}: {error:?}");
+    if let Some(item_id) = retained_item_id {
+        if let Ok(mut conn) = state.pool.get() {
+            credential_store::audit_vault_event(
+                &mut conn,
+                VaultAuditEvent {
+                    org_id: scope.org_id,
+                    item_id: Some(item_id),
+                    actor_user_id: Some(user.user_id),
+                    actor_email: user.email.as_deref(),
+                    action: "integration_detached",
+                    allowed: true,
+                    reason: Some("connection_deleted"),
+                    metadata: serde_json::json!({
+                        "connection_id": connection_uuid.to_string(),
+                        "provider": provider_slug.clone(),
+                    }),
+                },
+            );
+        }
     }
 
-    Ok(Json(
-        serde_json::json!({ "id": connection_uuid.to_string(), "deleted": true }),
-    ))
+    Ok(Json(serde_json::json!({
+        "id": connection_uuid.to_string(),
+        "deleted": true,
+        "vault_ref": retained_item_id.map(credential_ref::vault_ref_for_item),
+        "vault_retained": retained_item_id.is_some(),
+    })))
 }
 
 fn clear_vibe_slots_for_provider(

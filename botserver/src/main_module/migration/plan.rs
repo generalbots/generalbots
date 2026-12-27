@@ -103,7 +103,7 @@ pub struct Totals {
 }
 
 /// The dry-run plan.
-#[derive(Debug, Clone, Serialize)]
+#[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct DryRunPlan {
     pub phase: String,
     pub source: String,

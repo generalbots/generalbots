@@ -146,6 +146,16 @@ Access is derived only from the verified actor and active selling-organization g
 
 When the server marks synchronization incomplete (open review items, or pending, failed or review events) and the grant includes retry capability, the panel shows an **Audit reason** field and **Retry sync** button. A reason of at least four characters is required. `POST /api/xrm/provider-timeline/retry` records an audited safe projection retry (it does not rerun payments or provisioning), resolves review items whose event is processed, and reloads the panel; success announces **Retry queued for the authorized sync worker.** and failure announces **Retry could not be queued. Try again.** The account drawer exposes the same retry action. The endpoint contract, role scopes and response fields are in the [XRM API reference](../../08-rest-api-tools/crm-api.md#selling-organization-timeline-4238).
 
+## Historical proposals and contracts
+
+The **Historical** tab under **Research** imports past proposals and contracts from a Drive inventory. Paste the inventory JSON or use **Load JSON file**, optionally set the **Drive archive bucket** (default `gbarchive`), and choose **Preview import** or **Import now**. Both actions call `POST /api/xrm/historical/import`; preview refuses to write, and import applies the inventory in one transaction.
+
+An inventory entry is recognized when its normalized Drive path follows `Clients/<account>/Proposals/...` or `Clients/<account>/Contracts/...`; an optional year segment is inferred from the path, and `client`, `year` and `kind` metadata override the path when supplied. Non-matching paths are reported under **Unmatched paths**, repeated normalized paths under **Duplicate paths**, and `restricted`, `confidential`, `private`, `personal` or `secret` documents under **Confidential files** and flagged on the imported record. The report also lists scanned, planned, imported and already-imported counts, errors, and every imported record's account, deal and archive-attachment IDs.
+
+Apply finds or creates the branch account, then creates a deal whose `source` is `historical_import`. The deal keeps the document metadata in `custom_fields` (import key, original and archive paths, archive bucket, client, year, document kind, MIME type, size, author, date, version, confidentiality, summary, amount, currency, services, segment, status and lost reason), maps `won`/`signed`/`accepted`/`approved` to a won deal with a close timestamp, `lost`/`declined`/`rejected` to a lost deal, and everything else to an open proposal. It also writes a `historical_import` activity to the deal timeline using the document date when present, an `xrm_attachments` row pointing at the Drive archive object, and an `xrm_links` row (`deal` → `attachment`, relation `historical_source`).
+
+Deterministic IDs are derived from the branch and normalized path, and existing `historical_import_key` records are counted as already imported, so retrying the same inventory never duplicates accounts, deals, attachments, links or timeline entries. Every read and write is scoped to the caller's branch; an unauthorized branch is refused with `403` and a branch without tenant context with `409`.
+
 ## Enabling XRM (formerly CRM)
 
 Add `xrm` to `apps=` in `botserver/.product`:
@@ -179,6 +189,7 @@ apps=...,xrm
 | `/api/xrm/provider-timeline` | GET | Selling-organization customer timeline, event counts and review items |
 | `/api/xrm/provider-timeline/retry` | POST | Queue an audited safe projection retry |
 | `/api/xrm/accounts/:id/saas-activity` | GET | Account-scoped customer timeline for a provider-owned account |
+| `/api/xrm/historical/import` | POST | Preview or apply a deterministic historical proposal/contract inventory |
 
 ---
 

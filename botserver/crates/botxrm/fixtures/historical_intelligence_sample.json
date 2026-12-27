@@ -1,0 +1,59 @@
+{
+  "mode": "dry_run",
+  "archive_bucket": "gbarchive",
+  "files": [
+    {
+      "path": "Clients/Northwind/Proposals/2019/2019-03-enterprise-suite.pdf",
+      "mime": "application/pdf",
+      "size": 184320,
+      "author": "ana@northwind.example",
+      "date": "2019-03-14",
+      "version": "2.0",
+      "confidentiality": "internal",
+      "summary": "Enterprise suite proposal for Northwind's finance team.",
+      "client": "Northwind",
+      "year": 2019,
+      "kind": "proposal",
+      "amount": 48000.0,
+      "currency": "USD",
+      "services": "ERP rollout, training",
+      "segment": "enterprise",
+      "status": "lost",
+      "lost_reason": "price"
+    },
+    {
+      "path": "Clients/Northwind/Contracts/2021/2021-01-master-services.pdf",
+      "mime": "application/pdf",
+      "size": 96500,
+      "author": "ana@northwind.example",
+      "date": "2021-01-08",
+      "version": "1.0",
+      "confidentiality": "confidential",
+      "summary": "Signed master services contract.",
+      "client": "Northwind",
+      "year": 2021,
+      "kind": "contract",
+      "amount": 120000.0,
+      "currency": "USD",
+      "services": "Support and maintenance",
+      "segment": "enterprise",
+      "status": "signed"
+    },
+    {
+      "path": "Clients/Contoso/Proposals/2023/2023-05-expansion.pdf",
+      "mime": "application/pdf",
+      "size": 54200,
+      "date": "2023-05-22",
+      "version": "1.0",
+      "summary": "Regional expansion proposal.",
+      "client": "Contoso",
+      "year": 2023,
+      "kind": "proposal",
+      "amount": 35000.0,
+      "currency": "USD",
+      "services": "Licensing",
+      "segment": "mid-market",
+      "status": "open"
+    }
+  ]
+}

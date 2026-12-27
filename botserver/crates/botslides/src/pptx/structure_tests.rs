@@ -33,6 +33,7 @@ fn shape_structure(removed: Vec<ShapeRemoval>, inserted: Vec<ShapeInsert>) -> Sl
         part: SLIDE1.to_string(),
         shapes: ShapeStructure { inserted, removed },
         tables: Vec::new(),
+        groups: Vec::new(),
     }
 }
 

@@ -64,6 +64,89 @@ pub fn recent(limit: usize) -> Vec<AuditEntry> {
     log().recent(limit)
 }
 
+fn short_time(value: &str) -> String {
+    chrono::DateTime::parse_from_rfc3339(value)
+        .map(|parsed| {
+            parsed
+                .with_timezone(&chrono::Local)
+                .format("%H:%M:%S")
+                .to_string()
+        })
+        .unwrap_or_else(|_| value.to_string())
+}
+
+fn action_html(action: &str) -> String {
+    let key = match action {
+        "install" => Some("plugins-audit-action-install"),
+        "enable" => Some("plugins-audit-action-enable"),
+        "disable" => Some("plugins-audit-action-disable"),
+        "remove" => Some("plugins-audit-action-remove"),
+        "denied" => Some("plugins-audit-action-denied"),
+        "call" => Some("plugins-audit-action-call"),
+        _ => None,
+    };
+    match key {
+        Some(key) => format!(
+            r#"<span data-i18n="{key}">{}</span>"#,
+            super::html_escape(action)
+        ),
+        None => super::html_escape(action),
+    }
+}
+
+fn detail_html(detail: &str) -> String {
+    let key = match detail {
+        "signing not configured" => Some("plugins-audit-detail-signing"),
+        "unsafe manifest name" => Some("plugins-audit-detail-unsafe-name"),
+        "signing failed" => Some("plugins-audit-detail-signing-failed"),
+        "re-sign failed" => Some("plugins-audit-detail-resign-failed"),
+        "Drive write failed" => Some("plugins-audit-detail-drive-write"),
+        "serialize failed" => Some("plugins-audit-detail-serialize"),
+        "Drive delete failed" => Some("plugins-audit-detail-drive-delete"),
+        _ => None,
+    };
+    match key {
+        Some(key) => format!(
+            r#"<span data-i18n="{key}">{}</span>"#,
+            super::html_escape(detail)
+        ),
+        None => super::html_escape(detail),
+    }
+}
+
+fn render_row(entry: &AuditEntry) -> String {
+    format!(
+        r##"<li><time datetime="{at}">{short}</time> <strong>{action}</strong> <span>{plugin}</span> <span class="audit-detail">{detail}</span></li>"##,
+        at = super::html_escape(&entry.at),
+        short = super::html_escape(&short_time(&entry.at)),
+        action = action_html(&entry.action),
+        plugin = super::html_escape(&entry.plugin),
+        detail = detail_html(&entry.detail),
+    )
+}
+
+/// Renders the bounded recent-operations list for the Plugin Manager page.
+pub(super) fn render_recent(limit: usize) -> String {
+    let entries = recent(limit);
+    if entries.is_empty() {
+        return String::new();
+    }
+    let rows = entries
+        .iter()
+        .map(render_row)
+        .collect::<Vec<_>>()
+        .join("");
+    format!(
+        concat!(
+            r##"<details class="plugin-audit">"##,
+            r##"<summary data-i18n="plugins-audit-title">Recent operations</summary>"##,
+            r##"<ul class="audit-list">{rows}</ul>"##,
+            r##"</details>"##,
+        ),
+        rows = rows
+    )
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -77,6 +160,14 @@ mod tests {
         assert_eq!(entries[0].action, "disable");
         assert_eq!(entries[1].action, "install");
         assert_eq!(entries[0].plugin, "audit-sample");
+    }
+
+    #[test]
+    fn rendered_rows_carry_i18n_keys() {
+        record("install", "i18n-sample", "v1.0.0");
+        let html = render_recent(50);
+        assert!(html.contains(r#"data-i18n="plugins-audit-action-install""#));
+        assert!(html.contains(r#"data-i18n="plugins-audit-title""#));
     }
 
     #[test]

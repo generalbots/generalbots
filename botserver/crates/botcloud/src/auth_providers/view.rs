@@ -20,6 +20,11 @@ pub fn provider_response(meta: &AuthProviderMetadata, secret_configured: bool) -
         "microsoft_tenant": meta.microsoft_tenant,
         "allowed_email_domains": meta.allowed_email_domains,
         "redirect_uri": meta.redirect_uri,
+        "login_url": start_url(meta.provider),
+        "callback_path": format!(
+            "/api/cloud/auth/oauth/{}/callback",
+            meta.provider.as_str()
+        ),
         "version": meta.version,
         "secret_version": meta.secret_version,
         "updated_by": meta.updated_by,

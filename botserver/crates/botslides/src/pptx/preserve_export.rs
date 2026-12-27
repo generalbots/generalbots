@@ -24,10 +24,10 @@ pub struct ExportedPptx {
     /// author's theme was carried over).
     pub fidelity: &'static str,
     /// Machine-readable cause when `fidelity` is not `preserved`:
-    /// `structural_change`, `patch_refused`, `text_patch_failed`,
-    /// `source_unreadable` or `no_source_package`. The save/export responses
-    /// publish it so a client never has to guess why the package was rebuilt
-    /// (#3270).
+    /// `structural_change`, `timing_change`, `patch_refused`,
+    /// `text_patch_failed`, `source_unreadable` or `no_source_package`. The
+    /// save/export responses publish it so a client never has to guess why the
+    /// package was rebuilt (#3270, #4849).
     pub reason: Option<&'static str>,
     /// What the patch did (or refused to do) with the modelled paragraphs.
     pub patch: PptxPatchReport,
@@ -74,6 +74,20 @@ pub async fn export_presentation_pptx<D: DriveOps>(
     export_pptx_with_original(presentation, original.as_deref())
 }
 
+/// True when the editor model carries authored animation or transition data
+/// (#4849). The in-place patch path preserves source timing bytes but never
+/// rewrites them, so a deck with edited timing must be rebuilt to export it.
+fn has_authored_timing(presentation: &Presentation) -> bool {
+    presentation.slides.iter().any(|slide| {
+        slide.transition_config.is_some()
+            || slide.transition.is_some()
+            || slide
+                .elements
+                .iter()
+                .any(|element| !element.animations.is_empty())
+    })
+}
+
 /// Export using an already loaded source package, if available.
 pub fn export_pptx_with_original(
     presentation: &Presentation,
@@ -91,16 +105,23 @@ pub fn export_pptx_with_original(
                 match preserve_pptx(original, &source, &model) {
                     Ok(PreservedPptx::Unchanged(bytes, report))
                     | Ok(PreservedPptx::Patched(bytes, report)) => {
-                        return Ok(ExportedPptx {
-                            bytes,
-                            fidelity: "preserved",
-                            reason: None,
-                            patch: report,
-                            refused: false,
-                            in_place: true,
-                            retryable: false,
-                            source_failure: None,
-                        })
+                        if !has_authored_timing(presentation) {
+                            return Ok(ExportedPptx {
+                                bytes,
+                                fidelity: "preserved",
+                                reason: None,
+                                patch: report,
+                                refused: false,
+                                in_place: true,
+                                retryable: false,
+                                source_failure: None,
+                            });
+                        }
+                        log::info!(
+                            "slides export: {} carries authored animation/transition timing; rebuilding the package instead of preserving stale timing",
+                            presentation.id
+                        );
+                        reason = Some("timing_change");
                     }
                     Ok(PreservedPptx::Refused(report)) => {
                         log::warn!(

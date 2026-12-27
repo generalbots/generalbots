@@ -10,33 +10,6 @@ const PL_KIND_LABEL = {
     document: "player-kind-document",
 };
 
-function plElement(id) {
-    return document.getElementById(id);
-}
-
-function plResetStage() {
-    ["video-player", "audio-player", "document-viewer", "image-viewer", "presentation-viewer", "empty-state"].forEach((id) => {
-        const node = plElement(id);
-        if (node) node.classList.add("hidden");
-    });
-    const controls = plElement("playback-controls");
-    if (controls) controls.classList.add("hidden");
-}
-
-function plShowEmpty(title, hint) {
-    plResetStage();
-    const empty = plElement("empty-state");
-    const heading = plElement("empty-title");
-    const text = plElement("empty-hint");
-    if (heading && title) heading.textContent = title;
-    if (text && hint) text.textContent = hint;
-    if (empty) empty.classList.remove("hidden");
-}
-
-function plShowError(message) {
-    plShowEmpty(plTr("player-playback-error", "Could not play this file."), message || "");
-}
-
 function plRevokeBlob() {
     if (!PL.blobUrl) return;
     try {
@@ -93,24 +66,10 @@ function plStopPlayback() {
     PL.player = null;
     PL.seekable = null;
     PL.positionSavedAt = 0;
+    PL.playbackContext = null;
     plResetStage();
     plResetProgress();
     plSyncControls();
-}
-
-function plResetProgress() {
-    const fill = plElement("progress-fill");
-    const handle = plElement("progress-handle");
-    const track = plElement("progressTrack");
-    const current = plElement("current-time");
-    const total = plElement("total-time");
-    if (fill) fill.style.width = "0%";
-    if (handle) handle.style.left = "0%";
-    if (track) track.setAttribute("aria-valuenow", "0");
-    if (current) current.textContent = "0:00";
-    if (total) total.textContent = "0:00";
-    const duration = plElement("file-duration");
-    if (duration) duration.textContent = "--";
 }
 
 function plBindMedia(media) {
@@ -137,6 +96,7 @@ function plBindMedia(media) {
         if (PL.player !== media) return;
         const icon = plElement("play-icon");
         if (icon) icon.innerHTML = window.GBIcons ? window.GBIcons.html("pause", 18) : "❚❚";
+        plNotePlaybackTransition(PL.current, media, "play");
         plAnnounce(plTr("player-now-playing", "Now playing: {name}", { name: PL.current ? PL.current.name : "" }));
     };
     media.onpause = () => {
@@ -144,9 +104,11 @@ function plBindMedia(media) {
         const icon = plElement("play-icon");
         if (icon) icon.innerHTML = window.GBIcons ? window.GBIcons.html("play", 18) : "▶";
         plSaveCurrentPosition();
+        plNotePlaybackTransition(PL.current, media, "pause");
     };
     media.onended = () => {
         if (PL.player !== media) return;
+        plNotePlaybackTransition(PL.current, media, "complete");
         if (PL.current) plClearPosition(PL.current.path);
         plQueueStep(1, true);
     };
@@ -217,39 +179,6 @@ function plShowAudio(url) {
     }
 }
 
-function plShowImage(url, name) {
-    const viewer = plElement("image-viewer");
-    const image = plElement("image-element");
-    if (!viewer || !image) return;
-    image.onerror = () =>
-        plShowError(plTr("player-image-error", "This image could not be decoded. Download it to open it locally."));
-    image.src = url;
-    image.alt = name || "";
-    viewer.classList.remove("hidden");
-    plSyncControls();
-}
-
-function plShowDocument(url, name) {
-    const viewer = plElement("document-viewer");
-    const frame = plElement("document-frame");
-    if (!viewer || !frame) return;
-    const text = plElement("document-text");
-    if (text) {
-        text.textContent = "";
-        text.hidden = true;
-        text.classList.add("hidden");
-    }
-    frame.classList.remove("hidden");
-    frame.setAttribute("title", name || "Document preview");
-    const ext = plExtension(name || "");
-    if (ext === "html" || ext === "htm") frame.setAttribute("sandbox", "");
-    else frame.removeAttribute("sandbox");
-    frame.setAttribute("src", url);
-    frame.hidden = false;
-    viewer.classList.remove("hidden");
-    plSyncControls();
-}
-
 function plShowTextDocument(value, name) {
     const viewer = plElement("document-viewer");
     const frame = plElement("document-frame");
@@ -275,6 +204,7 @@ async function plPlayEntry(entry, owner) {
     plStopPlayback();
     if (!plOwnerCanRender(activeOwner)) return;
     PL.current = entry;
+    PL.playbackContext = { path: entry.path, state: "idle" };
     const queued = PL.queue.findIndex((item) => (item.path || item.media_path) === entry.path);
     if (queued === -1) {
         // Playing from the library: the filtered list becomes the queue, so
@@ -349,6 +279,7 @@ async function plPlayEntry(entry, owner) {
                 throw new Error(plTr("player-text-invalid-utf8", "This text file is not valid UTF-8. Download it to open it."));
             }
             plShowTextDocument(value, entry.name);
+            plNoteDocumentPlayback(entry);
             plAnnounce(plTr("player-document-ready", "Showing {name}.", { name: entry.name }));
             return;
         }
@@ -360,6 +291,7 @@ async function plPlayEntry(entry, owner) {
             plShowVideo(PL.blobUrl);
         } else if (entry.kind === "image") {
             plShowImage(PL.blobUrl, entry.name);
+            plNoteDocumentPlayback(entry);
         } else {
             if (PL_INLINE_DOCS.indexOf(ext) === -1) {
                 plShowEmpty(
@@ -378,6 +310,7 @@ async function plPlayEntry(entry, owner) {
                 } else {
                     plShowDocument(PL.blobUrl, entry.name);
                 }
+                plNoteDocumentPlayback(entry);
                 plAnnounce(plTr("player-document-ready", "Showing {name}.", { name: entry.name }));
             }
         }
@@ -391,46 +324,6 @@ async function plPlayEntry(entry, owner) {
         plShowError(error && error.message ? error.message : String(error));
         plAnnounce(error && error.message ? error.message : String(error), "error");
     }
-}
-
-/* A file removed from Drive must not trap the queue: drop it from the run and
-   continue with the next playable item, with a hard stop on a missing run. */
-function plSyncActions(enabled) {
-    ["btn-download", "btn-share", "btn-fullscreen", "btn-add-playlist", "btn-add-current"].forEach((id) => {
-        const button = plElement(id);
-        if (button) button.disabled = !enabled;
-    });
-}
-
-function plSyncControls() {
-    const hasMedia = !!PL.player;
-    ["btn-prev", "btn-next", "play-pause-btn", "btn-mute", "volume-slider", "speed-select"].forEach((id) => {
-        const control = plElement(id);
-        if (control) control.disabled = !hasMedia;
-    });
-    if (!hasMedia) {
-        const controls = plElement("playback-controls");
-        if (controls) controls.classList.add("hidden");
-    } else {
-        const speed = plElement("speed-select");
-        if (speed) speed.value = String(PL.playbackRate || 1);
-        plUpdateCaptionsButton();
-    }
-}
-
-function plMarkCurrent() {
-    document.querySelectorAll(".file-row").forEach((row) => {
-        if (PL.current && row.getAttribute("data-path") === PL.current.path) {
-            row.setAttribute("aria-current", "true");
-        } else {
-            row.removeAttribute("aria-current");
-        }
-    });
-    document.querySelectorAll(".playlist-item").forEach((row) => {
-        row.classList.toggle("playing", PL.current && row.getAttribute("data-path") === PL.current.path);
-    });
-    if (typeof plRenderNowPlaying === "function") plRenderNowPlaying();
-    if (typeof plRenderNext === "function") plRenderNext();
 }
 
 function plUpdateProgress(media) {

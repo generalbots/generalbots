@@ -253,12 +253,26 @@ async fn callback_inner(
             form.push(("code_verifier", verifier.to_string()));
         }
     }
+    // Reddit's token endpoint authenticates the client with Basic auth only
+    // and requires a descriptive User-Agent; extra form credentials or PKCE
+    // fields are not part of its documented code exchange.
+    if provider == "reddit" {
+        form.retain(|(key, _)| {
+            matches!(*key, "grant_type" | "code" | "redirect_uri")
+        });
+    }
     let mut outgoing = http.post(config.token_url).form(&form);
     if config.basic_client_auth {
         let secret = client_secret.as_deref().unwrap_or("");
         let basic =
             base64::engine::general_purpose::STANDARD.encode(format!("{client_id}:{secret}"));
         outgoing = outgoing.header(header::AUTHORIZATION, format!("Basic {basic}"));
+    }
+    if provider == "reddit" {
+        outgoing = outgoing.header(
+            header::USER_AGENT,
+            botchannels::reddit::DEFAULT_USER_AGENT,
+        );
     }
     let response = outgoing.send().await.map_err(|error| {
         log::warn!("oauth token exchange failed for {provider}: {error}");
@@ -293,26 +307,23 @@ async fn callback_inner(
     };
     let banking_environment = banking_callback::environment(&client);
     let granted_scopes = banking_callback::stored_scopes(&raw_scopes, banking_scopes.as_deref());
-    let mut expires_in = body.get("expires_in").and_then(Value::as_i64);
-    let access_token = if is_meta_provider(&provider) {
-        match exchange_long_lived_meta_token(
-            &http,
-            &config,
-            &client_id,
-            client_secret.as_deref().unwrap_or(""),
-            &short_lived,
-        )
-        .await
-        {
-            Some((long_lived, long_expires_in)) => {
-                expires_in = long_expires_in.or(expires_in);
-                long_lived
-            }
-            None => short_lived,
-        }
-    } else {
-        short_lived
-    };
+    let body_expires_in = body.get("expires_in").and_then(Value::as_i64);
+    let threads_callback::TokenUpgrade {
+        access_token,
+        expires_in,
+        threads_profile,
+        oauth_configuration,
+    } = threads_callback::upgrade_oauth_token(
+        &http,
+        &provider,
+        &config,
+        &client_id,
+        client_secret.as_deref().unwrap_or(""),
+        &short_lived,
+        body_expires_in,
+        &banking_environment,
+    )
+    .await;
     let refresh_token = body
         .get("refresh_token")
         .and_then(Value::as_str)
@@ -372,6 +383,11 @@ async fn callback_inner(
                 IntegrationError::NotFound,
             ));
         }
+        if let Some(profile) = threads_profile.as_ref() {
+            profile
+                .store_on_connection(&mut conn, &scope, connection_id)
+                .map_err(|error| error_response(StatusCode::INTERNAL_SERVER_ERROR, error))?;
+        }
     } else {
         repository::insert(
             &mut conn,
@@ -384,7 +400,7 @@ async fn callback_inner(
                 vault_path: &stored_path,
                 granted_scopes: &granted_scopes,
                 visibility: "private",
-                configuration: &banking_callback::connection_configuration(&provider, &banking_environment),
+                configuration: &oauth_configuration,
                 expires_at,
             },
         )

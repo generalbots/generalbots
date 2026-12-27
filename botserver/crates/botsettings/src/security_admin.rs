@@ -329,20 +329,35 @@ async fn revoke_api_key(
 
 async fn get_mfa_settings(
     State(_state): State<Arc<AppState>>,
-) -> Result<Json<MfaSettings>, SecurityError> {
-    let settings = MfaSettings {
-        require_mfa: false,
-        allowed_methods: vec!["totp".to_string(), "webauthn".to_string()],
-        grace_period_days: 7,
-    };
-    Ok(Json(settings))
+) -> Result<Json<MfaSettings>, (StatusCode, Json<serde_json::Value>)> {
+    // The static policy this handler used to return was never read from the
+    // directory. The real answer is `GET /api/directory/policy` (Settings →
+    // Directory policy), which reports the effective login policy read-only.
+    Err((
+        StatusCode::NOT_IMPLEMENTED,
+        Json(serde_json::json!({
+            "success": false,
+            "error": "MFA policy is reported by /api/directory/policy.",
+            "code": "directory_managed",
+        })),
+    ))
 }
 
 async fn update_mfa_settings(
     State(_state): State<Arc<AppState>>,
-    Json(settings): Json<MfaSettings>,
-) -> Result<Json<MfaSettings>, SecurityError> {
-    Ok(Json(settings))
+    Json(_settings): Json<MfaSettings>,
+) -> Result<Json<MfaSettings>, (StatusCode, Json<serde_json::Value>)> {
+    // MFA enforcement is a directory login-policy decision (see the real
+    // GET/PUT /api/directory/policy route). Echoing the request here used to
+    // claim a change had been saved when nothing was persisted.
+    Err((
+        StatusCode::NOT_IMPLEMENTED,
+        Json(serde_json::json!({
+            "success": false,
+            "error": "Directory MFA policy is managed in the directory console.",
+            "code": "directory_managed",
+        })),
+    ))
 }
 
 async fn list_active_sessions(
@@ -368,24 +383,35 @@ async fn revoke_all_user_sessions(
 
 async fn get_password_policy(
     State(_state): State<Arc<AppState>>,
-) -> Result<Json<PasswordPolicy>, SecurityError> {
-    let policy = PasswordPolicy {
-        min_length: 12,
-        require_uppercase: true,
-        require_lowercase: true,
-        require_numbers: true,
-        require_special_chars: true,
-        max_age_days: Some(90),
-        prevent_reuse_count: 5,
-    };
-    Ok(Json(policy))
+) -> Result<Json<PasswordPolicy>, (StatusCode, Json<serde_json::Value>)> {
+    // The static policy this handler used to return was not the directory's
+    // policy. The real answer is `GET /api/directory/policy` (Settings →
+    // Directory policy), which also reports the local max-length rule.
+    Err((
+        StatusCode::NOT_IMPLEMENTED,
+        Json(serde_json::json!({
+            "success": false,
+            "error": "Password policy is managed by /api/directory/policy.",
+            "code": "directory_managed",
+        })),
+    ))
 }
 
 async fn update_password_policy(
     State(_state): State<Arc<AppState>>,
-    Json(policy): Json<PasswordPolicy>,
-) -> Result<Json<PasswordPolicy>, SecurityError> {
-    Ok(Json(policy))
+    Json(_policy): Json<PasswordPolicy>,
+) -> Result<Json<PasswordPolicy>, (StatusCode, Json<serde_json::Value>)> {
+    // Password complexity is applied to the directory by
+    // `PUT /api/directory/policy` (used by Settings → Directory policy).
+    // Returning the unchanged request body here was a silent no-op.
+    Err((
+        StatusCode::NOT_IMPLEMENTED,
+        Json(serde_json::json!({
+            "success": false,
+            "error": "Password policy is managed by the directory policy endpoint.",
+            "code": "directory_managed",
+        })),
+    ))
 }
 
 async fn run_security_scan(

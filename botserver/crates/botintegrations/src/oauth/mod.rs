@@ -93,6 +93,8 @@ mod banking_callback;
 mod build_authorize_url;
 mod callback;
 mod provider_config;
+mod sendpulse_connect;
+mod threads_callback;
 
 pub use build_authorize_url::*;
 pub use callback::*;

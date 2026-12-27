@@ -29,6 +29,13 @@ publication.
 | **Selected approval** | Detail, the exact document revision beside the route, the signed decision trail and the actions valid for that state |
 | **Delegate** | Reassigns the current step with a required reason |
 | **SLA sweep** | Emits the reminder/escalation events for overdue steps on the server clock; a preview is read-only |
+| **Load sample data** | Seeds the deterministic approvals fixture into the caller's tenant/branch; a rerun inserts nothing |
+
+The **New approval** form routes only the steps that were filled in: a
+comma-separated reviewer list becomes the parallel review step, a sequential
+approver adds the approval step and a signer adds the signature step. At least
+one assignee is required before routing; the SLA field applies to the parallel
+review step and defaults to 3600 seconds when empty.
 
 The sweep runs on the server clock: the toolbar sends no timestamp, so only
 steps already past their deadline emit a reminder or escalation, each marked
@@ -93,9 +100,31 @@ decisions. Consequential actions stay blocked until the reviewer acknowledges
 the current revision. The panel also states whether the work is merely saved or
 the reviewer's decision was accepted and signed.
 
+## Sample fixture and browser fixture
+
+The dedicated sample tenant/branch is seeded automatically when the approvals
+queue is read, with deterministic, idempotent records covering every lifecycle
+stage: a draft, an approval in review, one awaiting signature, one signed and
+ready to publish, one already published with a records entry, and one
+invalidated after a content change. Every record id, decision id, artifact id
+and timestamp is derived from the branch and fixture key, so reruns insert
+nothing and never overwrite decisions already made. The sample branch uses the
+deterministic sample users for owner/reviewer/approver/signer roles; other
+branches derive stable actor ids from the branch. Trails are signed with the
+store's configured `GB_APPROVALS_SIGNING_KEY` (or the process key) and verify
+inside the same store.
+
+An administrator can load the same fixture into the signed-in workspace with
+**Load sample data** in the header, `?fixture=1`, or
+`POST /api/approvals/fixture`. The route is administrator-only and returns the
+inserted and skipped counts plus the record ids; a rerun reports zero inserted.
+A non-administrator receives an explicit forbidden state. Real tenants are not
+modified until they call the fixture route.
+
 ## Routes
 
-The app uses `POST/GET /api/approvals`, the exact revision at
+The app uses `POST/GET /api/approvals`, `POST /api/approvals/fixture` for the
+deterministic sample fixture, the exact revision at
 `GET /api/approvals/{id}/revision`, the private review point at
 `GET /api/approvals/{id}/review`, `PUT/DELETE /api/approvals/{id}/review/note`
 and `POST /api/approvals/{id}/review/acknowledge`, then the per-approval
@@ -115,6 +144,11 @@ left sidebar, then open **Approvals** from the app menu.
   `HUMAN APPROVAL` keyword or the marketing campaign approval path.
 - A signature covers the canonical content; it is not a certificate authority.
 - Published records are an audit copy, not a second editable document.
+- The approval store is in memory for the process lifetime; a restart drops
+  user-created records, while the sample tenant fixture is seeded again on the
+  next queue read.
+- The fixture seeds synthetic demo documents; it creates no outbound messages,
+  payments, model calls or external side effects.
 
 ## See Also
 

@@ -12,6 +12,8 @@ use tokio::sync::Mutex;
 
 pub mod agent;
 pub mod api;
+mod library;
+mod navigation;
 mod owner;
 mod url_policy;
 

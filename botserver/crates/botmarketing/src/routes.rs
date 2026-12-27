@@ -294,8 +294,11 @@ pub async fn track_email_click_legacy_path(
 pub fn configure_marketing_routes() -> Router<Arc<AppState>> {
     Router::new()
         .route("/api/xrm/campaigns", get(crate::campaigns::list_campaigns).post(crate::campaigns::create_campaign))
+        .route("/api/xrm/campaigns/fixture", post(crate::campaign::fixture::seed_fixture))
         .route("/api/xrm/campaigns/:id", get(crate::campaigns::get_campaign).put(crate::campaigns::update_campaign).delete(crate::campaigns::delete_campaign))
-        .route("/api/xrm/campaigns/:id/eml", get(crate::campaigns::get_campaign_eml))
+        .route("/api/xrm/campaigns/:id/eml", get(crate::campaign_eml::api::get_campaign_eml))
+        .route("/api/xrm/campaigns/:id/eml/snapshots", get(crate::campaign_eml::api::list_campaign_eml_snapshots))
+        .route("/api/xrm/campaigns/:id/eml/render", get(crate::campaign_eml::api::render_campaign_eml))
         // #3073 — approval gate + honest pre-send recipient counts.
         .route("/api/xrm/campaigns/:id/approval", post(crate::campaign_approval::set_campaign_approval))
         .route("/api/xrm/campaigns/:id/recipients", get(crate::campaign_approval::campaign_recipients).post(crate::campaign_recipients::add_recipients))

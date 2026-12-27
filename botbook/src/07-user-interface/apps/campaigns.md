@@ -31,10 +31,14 @@ Campaigns is the marketing campaign manager in General Bots Suite. Create, sched
 | Channel | Capabilities |
 |---------|-------------|
 | Email | HTML templates, attachments, tracking |
-| WhatsApp | Rich messages, media, buttons |
+| WhatsApp Business | Cloud API broadcast to list contacts (`whatsapp`); templates in Message Templates; not WhatsApp Channel posts |
 | Social | Posts to LinkedIn, Twitter, Facebook |
 | SMS | Text message campaigns |
 | Push | Browser push notifications |
+
+The WhatsApp option is the WhatsApp Business Cloud API broadcast/template path
+for recipient-list contacts; posting to WhatsApp Channels is unsupported
+(verified 2026-12-27, see [WhatsApp Channel](../../06-channels/whatsapp-channel.md)).
 
 ### Templates
 
@@ -100,8 +104,14 @@ approval record untouched.
 The campaign workspace keeps the editable message beside a recipient preview.
 Choosing an audience list calls `POST /api/xrm/lists/{id}/preview` and shows the
 **eligible** count next to the count **excluded by consent**, plus the first
-five eligible recipients. The count is recalculated whenever the list changes
-and is stored with the draft as `metrics.list_id` and `metrics.audience`.
+five eligible recipients. Static lists preview their frozen membership rows
+with the same consent and suppression rules as the send path; dynamic lists
+preview their stored segment. The count is recalculated whenever the list
+changes and is stored with the draft as `metrics.list_id` and `metrics.audience`.
+The New Campaign form injects its localized fields after the document slot is
+ready, so the dialog never opens as an empty overlay; standalone state banners
+are hidden unless the recovery controller sets a real loading, error or
+permission state.
 
 Validation is inline, not a browser alert:
 
@@ -146,6 +156,31 @@ external conversions are comparable.
 The panel is a planning and review surface: it never sends, publishes or calls
 a model. Copy lives in `botlib/locales/<locale>/campaigns-experiment.ftl` for
 all ten shipped catalogs.
+
+Publishing an experiment-enabled campaign honours the reviewed plan on the
+server. The plan version, reviewed version, roster hash, weights, saved list
+and variant B copy are validated before the fan-out: a stale plan, changed
+eligible set or different list is refused with a conflict instead of sending
+to the whole audience. Variant A receives the campaign content, variant B
+receives the saved variant B subject/body, and holdout contacts are recorded
+as `experiment_holdout` skips with an audit event and receive no message. The
+publish response reports the assigned `a`, `b` and `holdout` counts under
+`experiment`.
+
+### Sample data and fixture
+
+`POST /api/xrm/campaigns/fixture` (administrator only) seeds an idempotent,
+branch-scoped sample dataset for the three MVP flows: two static lists with
+fictional `@example.com` contacts (one consent-suppressed), email and WhatsApp
+templates, sent email and WhatsApp campaigns with recipient delivery states,
+events, opens and clicks, a draft campaign, a suppression row and a reviewed
+A/B holdout experiment with outcomes. Rows use deterministic UUIDv5 ids from
+the branch and `ON CONFLICT DO NOTHING`, so rerunning returns zero inserted
+rows, never duplicates or overwrites edits, and never performs an outbound
+send. The dedicated sample branch also auto-seeds through
+`campaign::fixture::ensure_sample_fixture` on its first Campaigns API access,
+so a fresh sample tenant has the lists, templates, campaigns and metrics
+ready without an extra manual step.
 
 ### Analytics
 
@@ -262,11 +297,12 @@ published record never inherits a send from the mere fact that it exists.
 | `/api/xrm/campaigns/:id` | PUT | Update campaign |
 | `/api/xrm/campaigns/:id` | DELETE | Delete campaign |
 | `/api/xrm/campaigns/:id/send` | POST | Send/Schedule campaign |
-| `/api/xrm/campaigns/:id/publish` | POST | Publish to the selected channels (optional `idempotency_key` replays a prior result) |
+| `/api/xrm/campaigns/:id/publish` | POST | Publish to the selected channels (optional `idempotency_key` replays a prior result; honours the reviewed A/B holdout plan) |
+| `/api/xrm/campaigns/fixture` | POST | Seed the deterministic branch-scoped Campaigns MVP sample fixture (administrator only) |
 | `/api/xrm/campaigns/:id/control/:action` | POST | Pause, resume or stop the campaign |
 | `/api/xrm/campaigns/:id/recipients` | GET | Get campaign recipients |
 | `/api/xrm/metrics/campaign/:id` | GET | Get campaign analytics |
-| `/api/xrm/templates` | GET | List message templates (Templates tab) |
+| `/api/xrm/templates` | GET | List message templates for the signed-in branch (Templates tab) |
 | `/api/xrm/templates` | POST | Create a message template |
 | `/api/xrm/templates/:id` | PUT | Update a message template |
 | `/api/xrm/templates/:id` | DELETE | Delete a message template |
@@ -382,11 +418,45 @@ than a not-implemented response.
 
 ## EML Archive
 
-Each campaign row can store the complete RFC 5322/MIME EML snapshot in
-`marketing_campaigns.email_eml` (open IETF format, not MSG). The snapshot
-embeds remote images as `cid:` parts so the archived message stays
-self-contained. Campaign Studio exposes a **Download EML** action on email
-rows, served by `GET /api/xrm/campaigns/:id/eml` as an `.eml` attachment.
+Every sent or attempted campaign email writes a self-contained RFC 5322/MIME
+`.eml` snapshot in the open IETF format (not MSG). The snapshot is stored per
+recipient in `marketing_recipients.response.eml_snapshots` and the latest
+snapshot is mirrored into `marketing_campaigns.email_eml` for compatibility.
+Each snapshot records its correlation metadata: organization/branch/bot,
+campaign ID, run ID, `marketing_recipients` recipient ID and contact ID,
+recipient address, template ID/revision, provider message ID, delivery status,
+captured timestamp, MIME `Message-ID`, size and SHA-256. Credentials and
+credential-like headers are stripped before the `.eml` is stored.
+
+The `.eml` contains the exact headers and body handed to the mail transport
+(`multipart/alternative` text/plain + text/html; `multipart/related` with
+base64 `Content-ID` inline parts when assets were archived). External image and
+stylesheet URLs are extracted from the HTML into an asset manifest with URL,
+kind, fetch status (`archived`, `not_archived`, `skipped_policy`,
+`skipped_size`, `fetch_failed`), content type, SHA-256, size and timestamp.
+Assets within policy and size limits (512 KiB each, 2 MiB total, 16 assets) are
+embedded as `cid:` parts so the archived message still renders after the
+original external URL changes or disappears; tracking-pixel/unsubscribe URLs
+are recorded as `not_archived` with reason `tracking_endpoint`.
+
+Retention and legal hold come from campaign metrics (`retention_days`,
+`legal_hold`, or nested `archive`/`eml_archive`/`retention`). Expired snapshots
+are purged when archive endpoints are read; a legal hold blocks campaign
+deletion with `409`, and deleting a campaign otherwise purges its snapshots and
+asset manifests. `purge_contact_archive` is the hook for contact deletion.
+
+Campaign Studio exposes **View EML** and **Download EML** actions on email rows:
+
+- `GET /api/xrm/campaigns/:id/eml` downloads an `.eml` attachment (`message/rfc822`),
+  optionally filtered by `recipient_id`, `contact_id`, `email`, `message_id` or
+  `run_id`.
+- `GET /api/xrm/campaigns/:id/eml/snapshots` lists correlated metadata and asset
+  manifests (without EML bodies) for the campaign and the same filters.
+- `GET /api/xrm/campaigns/:id/eml/render` returns the archived HTML with embedded
+  assets rewritten to `data:` URIs for the sandboxed **View EML** preview.
+
+The Campaigns MVP fixture seeds deterministic snapshots for its sent email rows
+so the viewer and download path work offline without a provider.
 
 ## Campaign via Chat
 

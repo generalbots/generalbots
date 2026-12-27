@@ -1058,8 +1058,9 @@ window.GBSlidesExport = function (event) {
     if (match) headers["X-CSRF-Token"] = decodeURIComponent(match[1]);
   }
 
-  // #3410 — animation timing lives in the deck, not in any of the export
-  // formats this server writes. Say so before handing over the file.
+  // #3410/#4849 — PPTX carries the deck's ordered effects and slide
+  // transition as native timing. Other formats still omit them, so disclose
+  // that before handing over the file.
   function deckHasAnimationData() {
     var A = window.SlidesAnimation;
     if (!A || !A.state || !A.state.slides) return false;
@@ -1070,10 +1071,11 @@ window.GBSlidesExport = function (event) {
     }
     return false;
   }
-  function discloseAnimationExport() {
+  function discloseAnimationExport(exportFormat) {
+    if (exportFormat === "pptx") return;
     if (!deckHasAnimationData() || !window.GBToasts) return;
     var message = gbSlidesExportT("slides-export-animations-omitted",
-      "Animation timing and slide transitions stay in the deck; this export does not include them.");
+      "Animation timing and slide transitions are included in PPTX; this export format does not include them.");
     window.GBToasts.show(gbSlidesExportT("action-export", "Export"), message, "warn");
   }
 
@@ -1115,6 +1117,7 @@ window.GBSlidesExport = function (event) {
     if (fidelity === "preserved" && !codes) return null;
     var reasonLabel = {
       structural_change: "the slide structure changed",
+      timing_change: "animation and transition timing changed",
       patch_refused: "the original package cannot hold this edit",
       text_patch_failed: "the original package could not be patched",
       source_unreadable: "the original package could not be read",
@@ -1245,7 +1248,7 @@ window.GBSlidesExport = function (event) {
   }
 
   async function runExport(deckId, targetForm, revision) {
-    discloseAnimationExport();
+    discloseAnimationExport(format);
     gbSlidesSetExportBusy(targetForm, true);
     gbSlidesSetExportProgress(targetForm,
       gbSlidesExportT("slides-export-preparing", "Preparing {format} export…", { format: format.toUpperCase() }),

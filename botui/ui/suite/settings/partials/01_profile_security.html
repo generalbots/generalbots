@@ -189,6 +189,24 @@
                 </div>
             </div>
 
+            <!-- Pair a device (#4638) — QR/device authorization generated from
+                 this already signed-in page and redeemed on the login page. -->
+            <div class="setting-card" id="security-pairing-card">
+                <div class="card-header">
+                    <h2 data-i18n="settings-pair-device-title">Pair a device</h2>
+                    <p data-i18n="settings-pair-device-desc">Generate a QR code or short code to sign in on another device without typing your password.</p>
+                </div>
+                <div class="setting-row">
+                    <div class="setting-info">
+                        <span class="setting-title" data-i18n="settings-pair-device-action-title">Sign in on another device</span>
+                        <span class="setting-desc" data-i18n="settings-pair-device-action-desc">Open the login page on that device and scan the QR code or enter the code below.</span>
+                    </div>
+                    <button type="button" class="btn-primary btn-sm" id="settings-pair-device-start" data-i18n="settings-pair-device-start">Generate code</button>
+                </div>
+                <div id="settings-pair-device-result" class="settings-pair-device-result" role="status" aria-live="polite" hidden></div>
+                <div id="settings-pair-device-status" class="setting-desc" role="status" aria-live="polite" aria-atomic="true"></div>
+            </div>
+
             <!-- Connected Devices -->
             <div class="setting-card" id="security-devices-card">
                 <div class="card-header">

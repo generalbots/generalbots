@@ -43,6 +43,15 @@
 
 Chat is the conversation surface of the suite: the assistant answers over a WebSocket connection, keeps conversation history and exposes tool and suggestion buttons as the turn proceeds.
 
+### Sample workspace
+
+The branch common pack classifies Chat as a client fixture: it seeds no
+conversation or message rows, because conversations belong to the signed-in
+identity. The dedicated sample bot still receives its `PROMPT.md` in the
+sample bot's `.gbot/` folder (`botsampledata/src/drive.rs`) so a freshly seeded
+sample tenant can start a conversation. History reads and writes remain
+owner-scoped; the two-browser Chat UAT checklist is in `UAT.md`.
+
 ---
 
 ## Features

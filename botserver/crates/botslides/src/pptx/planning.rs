@@ -11,17 +11,22 @@ use crate::ooxml::notes::plan_notes;
 use crate::ooxml::plan::{SlidePatch, SlideStructure};
 use crate::types::{PptxPatchReport, PptxPatchWarning};
 
-use super::model::ModelSlide;
+use super::column_chart::{
+    build_column_chart, ColumnChartGeometry, ColumnChartInput, ColumnChartSeriesInput,
+};
+use super::model::{ModelChart, ModelSlide};
 use super::shape_plan::plan_shapes;
 use super::source::SourceSlide;
 use super::table_plan::plan_tables;
 
 /// Everything one matched slide needs: in-place text patches and the structural
 /// edits (shapes added/removed, table grids rebuilt).
-#[derive(Debug, Default, PartialEq)]
+#[derive(Debug, Default)]
 pub struct SlideEdits {
     pub patches: Vec<SlidePatch>,
     pub structure: Option<SlideStructure>,
+    /// Native chart elements the editor added to an existing slide (#4843).
+    pub added_charts: Vec<ModelChart>,
 }
 
 /// Plans one slide. `None` means the edit was refused (the warning is already
@@ -105,6 +110,7 @@ pub fn plan_slide(
         return None;
     }
 
+    let added_charts = plan_added_charts(index, source, model, report)?;
     let shapes = plan_shapes(index, source, model, report)?;
     let tables = plan_tables(index, source, model, report)?;
 
@@ -156,6 +162,7 @@ pub fn plan_slide(
         part: source.part.clone(),
         shapes: shapes.structure,
         tables: tables.grids,
+        groups: shapes.groups,
     };
     if (!slide_patch.is_empty() || !structure.is_empty()) {
         if let Some(issue) = &source.timing.shape_identity_issue {
@@ -173,6 +180,7 @@ pub fn plan_slide(
     if !structure.is_empty() {
         edits.structure = Some(structure);
     }
+    edits.added_charts = added_charts;
     if let Some(notes_patch) = plan_notes_edit(index, source, model, report)? {
         edits.patches.push(notes_patch);
     }
@@ -188,15 +196,88 @@ pub(super) fn rotation_differs(source: f64, model: f64) -> bool {
 /// The first kind of unmodelled content the model holds more of than the
 /// package.
 fn added_kind(source: &SourceSlide, model: &ModelSlide) -> Option<String> {
+    // A chart element with structured data is planned by `plan_added_charts`
+    // (#4843); only a chart the model cannot represent stays unmodelled.
+    let unmodelled_chart_added = model.charts > model.chart_elements.len();
     let checks = [
         (model.pictures > source.pictures, "picture"),
-        (model.charts > source.charts, "chart"),
+        (model.charts > source.charts && unmodelled_chart_added, "chart"),
         (model.tables.len() > source.tables.len(), "table"),
     ];
     checks
         .iter()
         .find(|(added, _)| *added)
         .map(|(_, kind)| (*kind).to_string())
+}
+
+/// Charts the model added to an existing slide, in document order. Imported
+/// charts come first; elements appended by the editor follow them and become
+/// native chart parts + slide frames (#4843). A chart without structured data
+/// or valid geometry stays a typed refusal instead of writing a dangling part.
+fn plan_added_charts(
+    index: usize,
+    source: &SourceSlide,
+    model: &ModelSlide,
+    report: &mut PptxPatchReport,
+) -> Option<Vec<ModelChart>> {
+    let added = model.chart_elements.len().saturating_sub(source.charts);
+    if added == 0 {
+        return Some(Vec::new());
+    }
+    let mut planned = Vec::with_capacity(added);
+    for (offset, chart) in model
+        .chart_elements
+        .iter()
+        .skip(source.charts)
+        .enumerate()
+    {
+        let Some(data) = chart.data.as_ref() else {
+            report.warn(PptxPatchWarning::ElementAdded {
+                slide: index,
+                kind: "chart".to_string(),
+            });
+            return None;
+        };
+        if !chart.rect.is_finite()
+            || chart.rect.emu_values().is_none()
+            || !chart.rotation.is_finite()
+        {
+            report.warn(PptxPatchWarning::GeometryOutOfRange {
+                part: source.part.clone(),
+                shape: source.charts.saturating_add(offset),
+            });
+            return None;
+        }
+        let input = ColumnChartInput {
+            chart_type: data.chart_type.clone(),
+            title: chart.title.clone().unwrap_or_default(),
+            categories: data.labels.clone(),
+            series: data
+                .datasets
+                .iter()
+                .map(|dataset| ColumnChartSeriesInput {
+                    name: dataset.label.clone(),
+                    values: dataset.data.clone(),
+                })
+                .collect(),
+            geometry: ColumnChartGeometry {
+                x: chart.rect.x,
+                y: chart.rect.y,
+                width: chart.rect.width,
+                height: chart.rect.height,
+                rotation: chart.rotation,
+            },
+        };
+        if let Err(diagnostic) = build_column_chart(&input) {
+            report.warn(PptxPatchWarning::ChartInsertUnsupported {
+                slide: index,
+                detail: format!("{}: {}", diagnostic.code(), diagnostic.message()),
+            });
+            return None;
+        }
+        planned.push(chart.clone());
+    }
+    Some(planned)
 }
 
 /// The preserve path has no safe deletion operation for native media. Keep

@@ -65,7 +65,7 @@ impl IntoResponse for PaperUnauthorized {
     fn into_response(self) -> Response {
         (
             StatusCode::UNAUTHORIZED,
-            Html(crate::utils::format_error("Authentication required")),
+            Html("<div class=\"error-message\"><span class=\"error-icon\"></span><span data-i18n=\"paper-auth-required\">Authentication required</span></div>".to_string()),
         )
             .into_response()
     }

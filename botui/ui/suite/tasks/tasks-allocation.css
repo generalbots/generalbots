@@ -1,0 +1,93 @@
+/* #4532 — Timeclock task allocation controls inside the Tasks inspector. */
+.gb-task-allocation { margin: var(--id-space-3) 0; }
+.gb-alloc-panel {
+  display: flex;
+  flex-direction: column;
+  gap: var(--id-space-2);
+  padding: var(--id-space-3);
+  background: var(--id-surface-solid);
+  border: 1px solid var(--id-line);
+  border-radius: var(--id-radius-control);
+  box-shadow: var(--id-shadow-card);
+}
+.gb-alloc-head,
+.gb-alloc-running,
+.gb-alloc-task-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--id-space-2);
+}
+.gb-alloc-head { justify-content: space-between; }
+.gb-alloc-head h4 { margin: 0; font-size: var(--id-text-sm); font-weight: 600; color: var(--id-ink); }
+.gb-alloc-metrics { display: flex; flex-wrap: wrap; gap: var(--id-space-3); }
+.gb-alloc-metric { display: flex; flex-direction: column; gap: 2px; min-width: 96px; }
+.gb-alloc-label {
+  font-size: var(--text-2xs);
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: .5px;
+  color: var(--id-muted);
+}
+.gb-alloc-metric strong { font-size: var(--id-text-md); color: var(--id-ink); font-variant-numeric: tabular-nums; }
+.gb-alloc-state,
+.gb-alloc-empty,
+.gb-alloc-reason,
+.gb-alloc-warning,
+.gb-alloc-running-note,
+.gb-alloc-loading {
+  margin: 0;
+  font-size: var(--id-text-xs);
+  color: var(--id-muted);
+  overflow-wrap: anywhere;
+}
+.gb-alloc-state[data-alloc-status="break"],
+.gb-alloc-warning { color: var(--id-warn-text); }
+.gb-alloc-state[data-alloc-status="confirmed"] { color: var(--id-success-text); }
+.gb-alloc-running {
+  padding: var(--id-space-2);
+  background: var(--id-accent-soft);
+  border: 1px solid var(--id-accent);
+  border-radius: var(--id-radius-sm);
+}
+.gb-alloc-running-title,
+.gb-alloc-task-title { min-width: 0; color: var(--id-ink); overflow-wrap: anywhere; }
+.gb-alloc-task-minutes { font-size: var(--id-text-xs); color: var(--id-muted); font-variant-numeric: tabular-nums; }
+.gb-alloc-task { display: flex; flex-direction: column; gap: var(--id-space-2); }
+.gb-alloc-btn {
+  min-height: 44px;
+  padding: 8px 14px;
+  border: 1px solid var(--id-line);
+  border-radius: var(--id-radius-sm);
+  background: var(--id-surface-solid);
+  color: var(--id-text);
+  font: inherit;
+  font-size: var(--id-text-xs);
+  font-weight: 500;
+  cursor: pointer;
+}
+.gb-alloc-btn:hover { background: var(--id-fill); color: var(--id-ink); }
+.gb-alloc-btn:disabled { opacity: var(--id-disabled-opacity); cursor: not-allowed; }
+.gb-alloc-btn:focus-visible { outline: none; box-shadow: var(--id-focus); }
+.gb-alloc-primary { background: var(--id-accent); border-color: var(--id-accent); color: var(--id-on-accent); }
+.gb-alloc-primary:hover { background: var(--id-accent-hover); border-color: var(--id-accent-hover); color: var(--id-on-accent); }
+.gb-alloc-danger { background: var(--id-danger-soft); border-color: var(--id-danger-line); color: var(--id-danger-text); }
+.gb-alloc-danger:hover { border-color: var(--id-danger); background: var(--id-danger-soft); color: var(--id-danger-text); }
+.gb-alloc-pending {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--id-space-2);
+  padding: var(--id-space-2);
+  background: var(--id-warn-soft);
+  border: 1px solid var(--id-warn);
+  border-radius: var(--id-radius-sm);
+  font-size: var(--id-text-xs);
+  color: var(--id-warn-text);
+}
+.gb-alloc-notice { font-size: var(--id-text-xs); color: var(--id-warn-text); overflow-wrap: anywhere; }
+.gb-alloc-notice:empty { display: none; }
+@media (max-width: 480px) {
+  .gb-alloc-metrics, .gb-alloc-head, .gb-alloc-running, .gb-alloc-task-head { align-items: stretch; }
+  .gb-alloc-metric, .gb-alloc-btn { flex: 1 1 100%; }
+}

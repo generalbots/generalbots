@@ -155,6 +155,15 @@ pub fn internal<E: std::fmt::Display>(error: E, context: &str) -> ApiError {
     )
 }
 
+/// Maps a store error: a missing or foreign-owned row is a 404, never a
+/// database 500 that hides whether the draft exists.
+pub fn store_error(error: diesel::result::Error, context: &str) -> ApiError {
+    match error {
+        diesel::result::Error::NotFound => not_found(),
+        other => internal(other, context),
+    }
+}
+
 /// 502: the model failed. The provider's message never reaches the client.
 pub fn model_failed() -> ApiError {
     (

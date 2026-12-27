@@ -5,6 +5,7 @@
 <link rel="stylesheet" href="/suite/monitoring/telemetry-status.css" />
 <link rel="stylesheet" href="/suite/monitoring/telemetry-compare.css" />
 <link rel="stylesheet" href="/suite/monitoring/telemetry-drilldown.css" />
+<link rel="stylesheet" href="/suite/monitoring/telemetry-markers.css" />
 <div class="live-visualization" id="live-view" data-telemetry-state="unknown">
     <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 650" class="live-svg" aria-labelledby="live-view-title">
         <title id="live-view-title" data-i18n="monitoring-telemetry-view-title">Live system view</title>
@@ -299,6 +300,10 @@
                 <ol class="telemetry-drilldown-list" data-drilldown-transitions></ol>
             </section>
             <section>
+                <h4 data-i18n="monitoring-tile-markers">Markers</h4>
+                <ol class="telemetry-drilldown-list telemetry-drilldown-markers" data-drilldown-markers></ol>
+            </section>
+            <section>
                 <h4 data-i18n="monitoring-tile-trace">Source trace</h4>
                 <ol class="telemetry-drilldown-list" data-drilldown-trace></ol>
             </section>
@@ -309,5 +314,6 @@
 <script src="/suite/js/live-updates.js?v=1"></script>
 <script src="/suite/monitoring/telemetry-compare.js?v=1"></script>
 <script src="/suite/monitoring/live-telemetry.js?v=2"></script>
+<script src="/suite/monitoring/live-drilldown-markers.js?v=1"></script>
 <script src="/suite/monitoring/live-drilldown.js"></script>
 <div hx-get="/suite/monitoring/partials/02_grid_view.html" hx-trigger="load" hx-swap="outerHTML"></div>

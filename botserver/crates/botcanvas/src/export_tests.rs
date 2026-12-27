@@ -159,13 +159,34 @@ fn images_stickies_frames_and_connectors_all_render() {
     assert!(sticky.contains(r##"rx="2""##));
     assert!(sticky.contains(">note</text>"));
 
-    for kind in [ElementType::Frame, ElementType::Connector] {
-        let svg = with(kind.clone(), ElementProperties::default());
-        assert!(
-            svg.contains(r##"fill="none" stroke="none""##),
-            "{kind:?} must render an outlined box: {svg}"
-        );
-    }
+    let frame = with(ElementType::Frame, ElementProperties::default());
+    assert!(
+        frame.contains(r##"fill="none" stroke="none""##),
+        "frame must render an outlined box: {frame}"
+    );
+
+    let connector = with(ElementType::Connector, ElementProperties::default());
+    assert!(
+        connector.contains(r##"<path d="M 10 20 C 60 20 60 70 110 70""##),
+        "connector must render a curved path: {connector}"
+    );
+    assert!(
+        connector.contains("marker-end=\"url(#arrowhead)\""),
+        "connector arrowhead marker must be referenced"
+    );
+    assert!(
+        connector.contains("id=\"arrowhead\""),
+        "arrowhead marker must be defined in the SVG"
+    );
+    let connector_without_head = with(
+        ElementType::Connector,
+        ElementProperties {
+            end_arrow: Some("none".to_string()),
+            ..ElementProperties::default()
+        },
+    );
+    assert!(!connector_without_head.contains("marker-end"));
+    assert!(!connector_without_head.contains("id=\"arrowhead\""));
 }
 
 #[test]

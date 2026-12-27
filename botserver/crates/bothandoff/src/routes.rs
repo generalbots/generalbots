@@ -39,4 +39,7 @@ pub fn configure<S: Clone + Send + Sync + 'static>() -> Router<S> {
         )
         .route("/api/handoff/sla", get(handlers::get_sla))
         .route("/api/handoff/deflection", get(handlers::list_deflection))
+        // #4745 — explicit admin fixture for the caller's workspace (the
+        // dedicated sample branch is also seeded on schema sync).
+        .route("/api/handoff/fixture", post(handlers::seed_fixture))
 }

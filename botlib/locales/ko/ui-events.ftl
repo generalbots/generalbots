@@ -68,3 +68,22 @@ events-stream-retry = 다시 시도
 events-stream-retry-aria = 이벤트 스트림 다시 시도
 events-chat-denied = 이 이벤트에 대해 Chat은 관리자 세션이 필요합니다.
 events-chat-gone = 이 이벤트는 더 이상 타임라인에 없습니다. 다시 선택하여 질문하세요.
+
+# #4742 — MVP fixture, publish states and mark-review labels.
+events-mark-review = 검토용으로 표시
+events-clear-mark = 표시 지우기
+events-return-to-mark = 표시한 이벤트로 돌아가기
+events-reveal-mark = 표시한 이벤트 보기
+events-marked = 표시됨
+events-mark-hidden = 표시한 이벤트가 현재 필터에 의해 숨겨져 있습니다.
+events-mark-evicted = 표시한 이벤트가 보관된 타임라인에 더 이상 없습니다.
+events-catalog-example-payload = evt_01J8Z3KQ2M · doc_456 · 메타데이터만(본문 없음)
+events-automation-loading = 이벤트 대기열을 불러오는 중…
+events-automation-denied = 게시하려면 관리자 계정이 필요합니다.
+events-automation-unavailable = 이벤트 서비스가 돌아올 때까지 게시가 비활성화됩니다.
+events-automation-publishing = {type} 게시 중…
+events-automation-published = {type} 게시됨 — 이벤트 {id}. 네이티브 구독 반응을 기다리는 중…
+events-automation-publish-denied = 이벤트 게시 권한이 없습니다. 관리자에게 문의하세요.
+events-automation-publish-unavailable = 이벤트 서비스를 사용할 수 없습니다. 테스트 이벤트가 게시되지 않았습니다.
+events-automation-publish-uncertain = 게시 확인 응답이 손실되었습니다. 다시 게시하기 전에 새로 고치세요.
+events-automation-reacted = 네이티브 구독이 {type} ({id})에 반응했습니다.

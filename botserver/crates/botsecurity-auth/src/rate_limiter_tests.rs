@@ -125,6 +125,8 @@ fn auth_routes_are_classified_outside_the_general_bucket() {
     auth("/api/cloud/auth/login");
     auth("/api/cloud/auth/refresh");
     auth("/api/cloud/auth/providers");
+    auth("/api/cloud/auth/oauth/google/start");
+    auth("/api/cloud/auth/oauth/microsoft/callback");
     let signup = rate_limit_bucket(&Method::POST, "/api/cloud/auth/signup");
     assert!(signup == RateLimitBucket::Signup);
 }

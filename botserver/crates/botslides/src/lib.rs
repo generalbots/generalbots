@@ -6,6 +6,8 @@ pub mod diagram;
 pub mod diagram_codec;
 pub mod handlers;
 pub mod identity;
+pub mod mvp_fixture;
+mod mvp_fixture_locales;
 pub(crate) mod import_notice;
 pub mod layouts;
 pub mod ooxml;
@@ -57,6 +59,10 @@ mod legacy_insert_tests;
 #[cfg(test)]
 #[path = "route_contract_tests.rs"]
 mod route_contract_tests;
+
+#[cfg(test)]
+#[path = "mvp_fixture_tests.rs"]
+mod mvp_fixture_tests;
 
 #[cfg(test)]
 #[path = "save_report_tests.rs"]

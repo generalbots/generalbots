@@ -127,6 +127,9 @@ pub async fn list_lists(
 ) -> Result<Json<Vec<MarketingList>>, ApiError> {
     let mut conn = state.conn.get().map_err(|e| internal_error(&e, "list_lists_pool"))?;
     let branch_id = caller_branch(&state, &headers, &mut conn);
+    if let Err(error) = crate::campaign::fixture::ensure_sample_fixture_for_branch(&mut conn, branch_id) {
+        log::warn!("Campaign sample fixture was not seeded: {error}");
+    }
 
     let lists: Vec<MarketingList> = marketing_lists::table
         .filter(marketing_lists::branch_id.eq(branch_id))
@@ -386,6 +389,11 @@ pub async fn preview_list(
         Some(Json(request)) => (request.segment, request.frequency, request.scheduled_at),
         None => (None, None, None),
     };
+    if segment.is_none() && list.list_type != "dynamic" && list.is_dynamic != Some(true) {
+        let payload = crate::segment::static_list_preview(&mut conn, &list)
+            .map_err(|e| internal_error(&e, "preview_static_list"))?;
+        return Ok(Json(payload));
+    }
     let stored = match segment {
         Some(value) => match segment::parse_stored_value(&value) {
             Ok(stored) => stored,

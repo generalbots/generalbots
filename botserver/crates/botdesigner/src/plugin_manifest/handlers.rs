@@ -270,7 +270,11 @@ pub async fn handle_upload_manifest(
                 Err(error) => {
                     return fragment(
                         StatusCode::BAD_REQUEST,
-                        upload_error(&format!("Could not read the uploaded file: {error}")),
+                        upload_error(
+                            "plugins-upload-error-file",
+                            "Could not read the uploaded file.",
+                            Some(error.to_string().as_str()),
+                        ),
                     )
                 }
             }
@@ -281,7 +285,7 @@ pub async fn handle_upload_manifest(
     let Some(bytes) = uploaded else {
         return fragment(
             StatusCode::BAD_REQUEST,
-            upload_error("Choose a .json manifest to upload."),
+            upload_error("plugins-upload-error-missing", "Choose a .json manifest to upload.", None),
         );
     };
     let text = match String::from_utf8(bytes) {
@@ -289,7 +293,7 @@ pub async fn handle_upload_manifest(
         Err(_) => {
             return fragment(
                 StatusCode::BAD_REQUEST,
-                upload_error("The manifest must be UTF-8 JSON."),
+                upload_error("plugins-upload-error-encoding", "The manifest must be UTF-8 JSON.", None),
             )
         }
     };
@@ -298,7 +302,7 @@ pub async fn handle_upload_manifest(
         Err(error) => {
             return fragment(
                 StatusCode::BAD_REQUEST,
-                upload_error(&format!("Invalid manifest: {error}")),
+                upload_error("plugins-upload-error-invalid", "The manifest is invalid.", Some(error.as_str())),
             )
         }
     };
@@ -306,12 +310,7 @@ pub async fn handle_upload_manifest(
         Ok(key) => key,
         Err(error) => {
             audit::record("denied", &manifest.name, "signing not configured");
-            return fragment(
-                StatusCode::FORBIDDEN,
-                render::signing_missing_panel(&format!(
-                    "Plugin signing is not configured on the server: {error}"
-                )),
-            );
+            return fragment(StatusCode::FORBIDDEN, render::signing_missing_panel(&error));
         }
     };
 
@@ -321,14 +320,14 @@ pub async fn handle_upload_manifest(
         audit::record("denied", &manifest.name, "unsafe manifest name");
         return fragment(
             StatusCode::BAD_REQUEST,
-            upload_error("The plugin name must not contain path separators."),
+            upload_error("plugins-upload-error-name", "The plugin name must not contain path separators.", None),
         );
     }
     if let Err(error) = sign_manifest(&mut manifest, &key) {
         audit::record("denied", &manifest.name, "signing failed");
         return fragment(
             StatusCode::INTERNAL_SERVER_ERROR,
-            upload_error(&format!("Could not sign the manifest: {error}")),
+            upload_error("plugins-upload-error-sign", "Could not sign the manifest.", Some(error.as_str())),
         );
     }
 
@@ -337,7 +336,7 @@ pub async fn handle_upload_manifest(
         Err(error) => {
             return fragment(
                 StatusCode::BAD_REQUEST,
-                upload_error(&format!("Unsafe manifest path: {error}")),
+                upload_error("plugins-upload-error-path", "The manifest path is unsafe.", Some(error.as_str())),
             )
         }
     };
@@ -346,7 +345,11 @@ pub async fn handle_upload_manifest(
         Err(error) => {
             return fragment(
                 StatusCode::INTERNAL_SERVER_ERROR,
-                upload_error(&format!("Could not serialize manifest: {error}")),
+                upload_error(
+                    "plugins-upload-error-serialize",
+                    "Could not serialize the manifest.",
+                    Some(error.to_string().as_str()),
+                ),
             )
         }
     };
@@ -356,7 +359,7 @@ pub async fn handle_upload_manifest(
         audit::record("denied", &manifest.name, "Drive write failed");
         return fragment(
             StatusCode::BAD_GATEWAY,
-            upload_error(&format!("Could not save the manifest: {error}")),
+            upload_error("plugins-upload-error-save", "Could not save the manifest.", Some(error.as_str())),
         );
     }
 
@@ -403,10 +406,19 @@ pub async fn handle_upload_manifest(
     )
 }
 
-fn upload_error(message: &str) -> String {
+fn upload_error(key: &str, fallback: &str, detail: Option<&str>) -> String {
+    let detail_html = match detail.map(str::trim).filter(|value| !value.is_empty()) {
+        Some(detail) => format!(
+            r##"<code data-plugin-error-detail>{}</code>"##,
+            html_escape(detail)
+        ),
+        None => String::new(),
+    };
     format!(
-        r##"<div id="plugin-list" data-plugin-upload="denied" data-support="supported"><div class="alert alert-error" role="alert">{}</div></div>"##,
-        html_escape(message)
+        r##"<div id="plugin-list" data-plugin-upload="denied" data-support="supported" data-plugin-error="{key}"><div class="alert alert-error" role="alert"><span data-i18n="{key}">{fallback}</span>{detail}</div></div>"##,
+        key = key,
+        fallback = html_escape(fallback),
+        detail = detail_html,
     )
 }
 
@@ -420,6 +432,7 @@ pub fn configure_plugin_routes() -> Router<Arc<DesignerState>> {
         .route("/api/ui/plugins/:id", delete(handle_remove_plugin))
         .route("/api/ui/plugins/upload", post(handle_upload_manifest))
         .route("/api/ui/plugins/reload", post(handle_reload_plugins))
+        .route("/api/ui/plugins/sample", post(super::seed::handle_seed_sample_plugins))
         .route("/suite/plugins", get(handle_plugins_page))
 }
 

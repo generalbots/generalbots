@@ -134,6 +134,22 @@ function renderVerifications(list, options){
     }).join('');
 }
 
+function docTypeLabel(type){
+    var key='kyc-mvp-doc-'+String(type||'other').replace(/_/g,'-');
+    return gbT(key, String(type||'other'));
+}
+function statusLabel(status){
+    var value=String(status||'').toLowerCase();
+    var key=value==='verified'?'valid':value;
+    return gbT('kyc-mvp-status-'+key, value||'—');
+}
+function shortDate(value){
+    if(!value) return '—';
+    var date=new Date(value);
+    if(isNaN(date.getTime())) return String(value);
+    try{return date.toLocaleDateString();}catch(e){return String(value).slice(0,10);}
+}
+
 function renderSignatures(){
     var tbody=document.getElementById('kyc-signatures-tbody');
     if(!tbody)return;
@@ -146,12 +162,17 @@ function renderSignatures(){
     }
     tbody.innerHTML=signatures.map(function(s){
         var id = escapeHtml(String(s.id == null ? '' : s.id));
+        var status=String(s.status||'pending').toLowerCase();
+        var badgeClass=status==='signed'?'verified':status==='declined'?'failed':'pending';
+        var action=status==='pending'
+            ? '<button type="button" class="kyc-btn kyc-btn-primary" data-kyc-action="open-signature" data-kyc-id="'+id+'">'+escapeHtml(gbT('kyc-mvp-sign','Sign'))+'</button>'
+            : '<span class="kyc-badge '+badgeClass+'">'+escapeHtml(statusLabel(status))+'</span>';
         return '<tr>'
             +'<td>'+escapeHtml(s.document_name||'')+'</td>'
-            +'<td><span class="kyc-badge active">'+escapeHtml(s.document_type||'')+'</span></td>'
-            +'<td>'+escapeHtml(s.requested_at||'')+'</td>'
-            +'<td>'+escapeHtml(s.signer||'')+'</td>'
-            +'<td><button type="button" class="kyc-btn kyc-btn-primary" data-kyc-action="open-signature" data-kyc-id="'+id+'">Sign</button></td>'
+            +'<td><span class="kyc-badge active">'+escapeHtml(docTypeLabel(s.document_type))+'</span></td>'
+            +'<td>'+escapeHtml(shortDate(s.requested_at||s.created_at))+'</td>'
+            +'<td>'+escapeHtml(s.signer_name||s.signer||s.signer_email||'')+'</td>'
+            +'<td>'+action+'</td>'
             +'</tr>';
     }).join('');
 }
@@ -168,20 +189,25 @@ function renderCertificates(){
         return;
     }
     grid.innerHTML=certificates.map(function(c){
-        var isExpired=new Date(c.expiry_date)<new Date();
-        var isExpiring=new Date(c.expiry_date)<new Date(Date.now()+30*24*60*60*1000);
-        var badgeClass=isExpired?'failed':isExpiring?'expiring':'active';
+        var expires=c.valid_until||c.expiry_date||'';
+        var status=String(c.status||'valid').toLowerCase();
+        var expired=new Date(expires)<new Date();
+        var badgeClass=status==='revoked'||expired?'failed':'active';
+        var badgeLabel=status==='revoked'?statusLabel('revoked'):expired?statusLabel('expired'):statusLabel(status);
         var id = escapeHtml(String(c.id == null ? '' : c.id));
+        var issued=c.valid_from||c.issued_date||'';
         return '<div class="kyc-card">'
-            +'<div class="kyc-card-header"><span class="kyc-card-title">'+escapeHtml(c.name||'')+'</span><span class="kyc-badge '+badgeClass+'">'+(isExpired?'Expired':isExpiring?'Expiring':'Active')+'</span></div>'
+            +'<div class="kyc-card-header"><span class="kyc-card-title">'+escapeHtml(c.subject||c.name||'')+'</span><span class="kyc-badge '+badgeClass+'">'+escapeHtml(badgeLabel)+'</span></div>'
             +'<div class="kyc-card-body">'
-            +'<div class="kyc-card-row"><span class="label">Issuer</span><span>'+escapeHtml(c.issuer||'')+'</span></div>'
-            +'<div class="kyc-card-row"><span class="label">Serial</span><span>'+escapeHtml(c.serial||'')+'</span></div>'
-            +'<div class="kyc-card-row"><span class="label">Issued</span><span>'+escapeHtml(c.issued_date||'')+'</span></div>'
-            +'<div class="kyc-card-row"><span class="label">Expires</span><span>'+escapeHtml(c.expiry_date||'')+'</span></div>'
+            +'<div class="kyc-card-row"><span class="label">'+escapeHtml(gbT('kyc-mvp-issuer','Issuer'))+'</span><span>'+escapeHtml(c.issuer||'')+'</span></div>'
+            +'<div class="kyc-card-row"><span class="label">'+escapeHtml(gbT('kyc-mvp-serial','Serial'))+'</span><span>'+escapeHtml(c.serial||'')+'</span></div>'
+            +'<div class="kyc-card-row"><span class="label">'+escapeHtml(gbT('kyc-mvp-issued','Issued'))+'</span><span>'+escapeHtml(shortDate(issued))+'</span></div>'
+            +'<div class="kyc-card-row"><span class="label">'+escapeHtml(gbT('kyc-mvp-valid-until','Valid until'))+'</span><span>'+escapeHtml(shortDate(expires))+'</span></div>'
             +'</div>'
             +'<div class="kyc-card-actions">'
-            +'<button type="button" class="kyc-btn kyc-btn-primary" data-kyc-action="renew-modal" data-kyc-id="'+id+'">Renew</button>'
+            +'<button type="button" class="kyc-btn" data-kyc-action="verify-cert" data-kyc-id="'+id+'">'+escapeHtml(gbT('kyc-mvp-verify','Verify'))+'</button>'
+            +(status!=='revoked'?'<button type="button" class="kyc-btn kyc-btn-danger" data-kyc-action="revoke-cert" data-kyc-id="'+id+'">'+escapeHtml(gbT('kyc-mvp-revoke','Revoke'))+'</button>':'')
+            +'<button type="button" class="kyc-btn kyc-btn-primary" data-kyc-action="renew-modal" data-kyc-id="'+id+'">'+escapeHtml(gbT('kyc-action-renew','Renew'))+'</button>'
             +'</div></div>';
     }).join('');
 }
@@ -360,12 +386,19 @@ function showRenewModal(certId){
 async function renewCertificate(){
     var certId=document.getElementById('renew-cert-id').value;
     var validity=document.getElementById('renew-validity').value;
-    var data=await apiCall('/api/kyc/certificates/'+certId+'/renew',{
+    var result=await apiDetailed('/api/kyc/certificates/'+encodeURIComponent(certId)+'/renew',{
         method:'POST',
         headers:{'Content-Type':'application/json'},
-        body:JSON.stringify({validity_days:parseInt(validity)})
+        body:JSON.stringify({validity_days:parseInt(validity,10)})
     });
-    if(data){hideModal('renew-modal');showFeedback('Certificate renewed','success');loadCertificates()}
+    if(result.ok && result.data){
+        hideModal('renew-modal');
+        showFeedback(gbT('kyc-mvp-certificate-renewed','Certificate renewed.'),'success');
+        loadCertificates();
+    } else {
+        showFeedback(gbT('kyc-mvp-certificate-renew-failed','Could not renew the certificate.'),'error');
+        loadCertificates();
+    }
 }
 
 function showModal(id){ return kit.showModal(id, {className:'visible'}); }
@@ -382,6 +415,7 @@ function bindDelegated(){
         if (!btn) return;
         var action = btn.getAttribute('data-kyc-action');
         var id = btn.getAttribute('data-kyc-id');
+        if (window.GBKycMvp && typeof window.GBKycMvp.handleAction === 'function' && window.GBKycMvp.handleAction(action, id)) return;
         if (action === 'history') showDecisionHistory(id);
         else if (action === 'verify') verifyUser(id);
         else if (action === 'reject') rejectUser(id);

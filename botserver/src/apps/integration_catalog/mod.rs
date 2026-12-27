@@ -1,12 +1,22 @@
+mod access_keys;
+mod app_scope;
 mod actions;
 mod auth;
 mod auth_channels;
+mod auth_mailjet;
+mod auth_mastodon;
+mod auth_reddit;
 mod auth_steps;
+mod auth_threads;
+mod connectors_routes;
 mod credentials;
+mod etl_routes;
+mod fixture;
 mod providers;
 mod provider_store;
 mod routes;
 mod types;
+mod webhooks;
 
 pub use types::{CatalogResponse, LlmAction, LlmProviderSummary, ProviderItem};
 
@@ -324,3 +334,5 @@ mod connect_form_fixture;
 mod status_tests;
 #[cfg(test)]
 mod tests;
+#[cfg(test)]
+mod tests_brevo;

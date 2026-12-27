@@ -3,26 +3,17 @@
 (function () {
   var OM = window.GBSlidesOM;
   var Ops = window.GBSlidesOMOps;
+  var Draw = window.GBSlidesOMDraw;
   var smart = [];
   var drag = null;
-  var svgNS = "http://www.w3.org/2000/svg";
 
   function canvas() {
     return (window.SlideCanvas && window.SlideCanvas.canvas) ||
       (typeof document !== "undefined" && document.getElementById("slide-canvas")) || null;
   }
-  function paint(value, fallbackKey) {
-    var T = window.GBIdentityTokens;
-    if (!T || typeof T.resolve !== "function") return value || "";
-    return T.resolve(value) || (fallbackKey ? T.color(fallbackKey) : "");
-  }
 
-  function el(tag, cls) {
-    var node = document.createElement(tag);
-    if (cls) node.className = cls;
-    return node;
-  }
-  function svg(tag) { return document.createElementNS(svgNS, tag); }
+  function el(tag, cls) { return Draw.el(tag, cls); }
+  function svg(tag) { return Draw.svg(tag); }
 
   function ensureLayer() {
     var host = canvas();
@@ -123,120 +114,6 @@
     return badge;
   }
 
-  function drawNode(node, host) {
-    var r = { x: OM.num(node.x, 0), y: OM.num(node.y, 0), w: OM.num(node.w, 0), h: OM.num(node.h, 0) };
-    var box = el("div", "sl-om-node sl-om-" + (node.type || "shape"));
-    box.setAttribute("data-om-id", node.id);
-    box.tabIndex = 0;
-    box.setAttribute("role", "button");
-    box.setAttribute("aria-label", node.alt || node.text ||
-      OM.t("slides-om-node-default", "Object"));
-    if (node.decorative) box.setAttribute("aria-hidden", "true");
-    box.style.left = r.x + "px"; box.style.top = r.y + "px";
-    box.style.width = r.w + "px"; box.style.height = r.h + "px";
-    box.style.zIndex = String(node.z || 1);
-    if (node.fill) box.style.background = paint(node.fill, "accent");
-    if (node.stroke) box.style.borderColor = paint(node.stroke, "line");
-    if (node.opacity != null) box.style.opacity = String(node.opacity);
-    if (node.locked) box.classList.add("is-locked");
-    if (node.hidden) box.classList.add("is-hidden");
-    if (OM.isSelected(node.id)) box.classList.add("is-selected");
-    if (node.type === "text" && node.text) box.appendChild(el("span", "sl-om-text", node.text));
-    if (node.type === "image" && node.src) {
-      var img = el("img", "sl-om-image");
-      img.setAttribute("src", node.src);
-      img.setAttribute("alt", node.decorative ? "" : (node.alt || ""));
-      box.appendChild(img);
-    }
-    if (node.crop && node.crop.shape && node.crop.shape !== "none") {
-      box.classList.add("sl-om-mask-" + node.crop.shape);
-    }
-    if (node.type === "freeform" && Array.isArray(node.points) && node.points.length > 1) {
-      var path = svg("svg");
-      path.setAttribute("class", "sl-om-freeform");
-      path.setAttribute("viewBox", "0 0 " + Math.max(1, r.w) + " " + Math.max(1, r.h));
-      var line = svg("polyline");
-      line.setAttribute("points", node.points.map(function (p) {
-        return (p.x - r.x) + "," + (p.y - r.y);
-      }).join(" "));
-      line.setAttribute("fill", "none");
-      line.setAttribute("stroke", paint(node.stroke || "token:accent", "accent"));
-      line.setAttribute("stroke-width", String(node.strokeWidth || 2));
-      path.appendChild(line);
-      box.appendChild(path);
-    }
-    host.appendChild(box);
-    return box;
-  }
-
-  function drawGroup(group, s, host) {
-    var r = OM.rect(s, group.id);
-    if (!r || !OM.descendants(s, group.id).length) return null;
-    var box = el("div", "sl-om-node sl-om-group");
-    box.setAttribute("data-om-id", group.id);
-    box.setAttribute("role", "button");
-    box.tabIndex = 0;
-    box.setAttribute("aria-label", OM.t("slides-om-group-label", "Group"));
-    box.style.left = r.x + "px"; box.style.top = r.y + "px";
-    box.style.width = r.w + "px"; box.style.height = r.h + "px";
-    box.style.zIndex = String(group.z || 1);
-    if (group.locked) box.classList.add("is-locked");
-    if (group.hidden) box.classList.add("is-hidden");
-    if (OM.isSelected(group.id)) box.classList.add("is-selected");
-    host.appendChild(box);
-    return box;
-  }
-
-  function drawConnectors(s, svgRoot) {
-    while (svgRoot.firstChild) svgRoot.removeChild(svgRoot.firstChild);
-    OM.updateConnectors(s);
-    (s.objects || []).forEach(function (o) {
-      if (o.type !== "connector" || o.hidden || !o._a || !o._b) return;
-      var line = svg("line");
-      line.setAttribute("x1", String(o._a.x)); line.setAttribute("y1", String(o._a.y));
-      line.setAttribute("x2", String(o._b.x)); line.setAttribute("y2", String(o._b.y));
-      line.setAttribute("stroke", paint(o.stroke || "token:muted", "muted"));
-      line.setAttribute("stroke-width", String(o.strokeWidth || 2));
-      if (o.lineStyle === "dashed") line.setAttribute("stroke-dasharray", "8 5");
-      if (o.lineStyle === "dotted") line.setAttribute("stroke-dasharray", "2 4");
-      if (o.arrowEnd) line.setAttribute("marker-end", "url(#sl-om-arrow)");
-      svgRoot.appendChild(line);
-    });
-    if (!svgRoot.querySelector("defs")) {
-      var defs = svg("defs");
-      var marker = svg("marker");
-      marker.setAttribute("id", "sl-om-arrow");
-      marker.setAttribute("markerWidth", "8"); marker.setAttribute("markerHeight", "8");
-      marker.setAttribute("refX", "7"); marker.setAttribute("refY", "4");
-      marker.setAttribute("orient", "auto");
-      var triangle = svg("path");
-      triangle.setAttribute("d", "M0,0 L8,4 L0,8 z");
-      marker.appendChild(triangle); defs.appendChild(marker);
-      svgRoot.insertBefore(defs, svgRoot.firstChild);
-    }
-  }
-
-  function drawGuides(s, host) {
-    while (host.firstChild) host.removeChild(host.firstChild);
-    (s.guides || []).concat(smart).forEach(function (g) {
-      var line = el("div", "sl-om-guide sl-om-guide-" + g.axis);
-      if (g.axis === "x") line.style.left = g.at + "px";
-      else line.style.top = g.at + "px";
-      host.appendChild(line);
-    });
-  }
-
-  function drawGrid(layer, s) {
-    var grid = layer.querySelector(".sl-om-grid");
-    var settings = OM.settings();
-    layer.classList.toggle("show-grid", !!settings.grid);
-    layer.classList.toggle("show-rulers", !!settings.rulers);
-    layer.classList.toggle("snap-grid", !!settings.snap);
-    if (grid) {
-      grid.style.backgroundSize = (settings.gridSize || 10) + "px " + (settings.gridSize || 10) + "px";
-    }
-  }
-
   function render() {
     var layer = ensureLayer();
     if (!layer) return;
@@ -247,12 +124,12 @@
     if (!objects || !lines || !guides) return;
     while (objects.firstChild) objects.removeChild(objects.firstChild);
     OM.topLevel(OM.slideIndex()).forEach(function (node) {
-      if (node.type === undefined) drawGroup(node, s, objects);
-      else drawNode(node, objects);
+      if (node.type === undefined) Draw.drawGroup(node, s, objects);
+      else Draw.drawNode(node, objects);
     });
-    drawConnectors(s, lines);
-    drawGuides(s, guides);
-    drawGrid(layer, s);
+    Draw.drawConnectors(s, lines);
+    Draw.drawGuides(s, guides, smart);
+    Draw.drawGrid(layer, s);
     updateLocalBadge(layer);
   }
 
@@ -277,8 +154,13 @@
     var s = working.slides[OM.slideKey()];
     if (!s) return;
     var selected = OM.selection.slice();
+    var groupNode = selected.length === 1 && s.groups
+      ? s.groups.find(function (group) { return group.id === selected[0]; })
+      : null;
     var start = localPoint(event);
     var moved = false;
+    var cancelled = false;
+    var token = 0;
     smart = [];
     function onMove(moveEvent) {
       var point = localPoint(moveEvent);
@@ -287,21 +169,76 @@
       moved = true;
       var snapped = Ops.smartGuides(selected, dx, dy);
       dx = snapped.dx; dy = snapped.dy;
+      if (groupNode) {
+        drag.dx = dx; drag.dy = dy;
+        drag.token = token + 1;
+        var currentToken = drag.token;
+        var baseSlide = OM.state.slides[OM.slideKey()];
+        var revision = OM.revision || 0;
+        Ops.previewGroupMove(baseSlide, groupNode.id, dx, dy, revision, function (outcome) {
+          if (!drag || cancelled || drag.token !== currentToken) return;
+          if (!outcome || !outcome.ok) return;
+          var candidate = OM.clone(OM.state);
+          var nextSlide = candidate.slides[OM.slideKey()];
+          if (!nextSlide) return;
+          if (!OM.applyGroupProjection(nextSlide, groupNode.id, outcome.output)) return;
+          drag.candidate = candidate;
+          drag.guides = snapped.guides;
+          renderWorking(candidate, snapped.guides);
+        });
+        return;
+      }
       smart = snapped.guides;
       OM.move(s, selected, dx - (drag.dx || 0), dy - (drag.dy || 0));
       drag.dx = dx; drag.dy = dy;
       renderWorking(working, smart);
     }
-    function onUp() {
+    function cleanup() {
       window.removeEventListener("pointermove", onMove);
       window.removeEventListener("pointerup", onUp);
-      drag = null; smart = [];
+      window.removeEventListener("keydown", onKey);
+      drag = null;
+      smart = [];
+    }
+    function onKey(keyEvent) {
+      if (!groupNode || keyEvent.key !== "Escape") return;
+      keyEvent.preventDefault();
+      cancelled = true;
+      token += 1;
+      Ops.cancelGroupMove();
+      cleanup();
+      render();
+    }
+    function onUp() {
+      if (groupNode) {
+        var finalDx = drag ? drag.dx : 0;
+        var finalDy = drag ? drag.dy : 0;
+        cleanup();
+        if (cancelled) { render(); return; }
+        if (moved) {
+          Ops.cancelGroupMove();
+          var baseSlide = OM.state.slides[OM.slideKey()];
+          var outcome = Ops.groupMoveOutcome(groupNode.id, finalDx, finalDy, baseSlide, OM.revision || 0);
+          if (outcome && outcome.ok) {
+            var candidate = OM.clone(OM.state);
+            var nextSlide = candidate.slides[OM.slideKey()];
+            if (nextSlide && OM.applyGroupProjection(nextSlide, groupNode.id, outcome.output)) {
+              OM.replaceState(candidate, OM.t("slides-om-move", "move objects"));
+              return;
+            }
+          }
+        }
+        render();
+        return;
+      }
+      cleanup();
       if (moved) OM.replaceState(working, OM.t("slides-om-move", "move objects"));
       else render();
     }
-    drag = { dx: 0, dy: 0 };
+    drag = { dx: 0, dy: 0, token: 0 };
     window.addEventListener("pointermove", onMove);
     window.addEventListener("pointerup", onUp);
+    if (groupNode) window.addEventListener("keydown", onKey);
   }
 
   function renderWorking(working, guides) {

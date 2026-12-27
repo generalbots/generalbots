@@ -27,7 +27,7 @@ the first:
 
 | Where | What it holds | How it gets there |
 |---|---|---|
-| **Memory app** (this page) | Durable rows in `user_memories` | Added here, imported, or written through the API |
+| **Memory app** (this page) | Durable rows in `user_memories` | Added here, imported, or written through the API, extraction from chat turns, or the sample fixture |
 | **Settings › Memory** | Per-person key/value notes in `chat_preferences`, sealed with a key derived from your id | A chat message such as “remember that …” / “lembre que …”, or the form in Settings |
 
 Both are injected into the prompt. The Memory app's **Edit in Settings** button
@@ -51,9 +51,20 @@ The banner in the app states the rule the storage enforces: a `private` row is
 readable only by its owner; a `branch` row is also listed for members of the
 same workspace branch. Nothing is published across organizations.
 
-One caveat is worth stating plainly: the chat pipeline injects only **private**
-rows — it calls recall without a branch claim (`core/bot/memory_hook.rs`), so
-branch-shared rows appear in this list but not in the assistant's prompt.
+The chat pipeline resolves the signed-in user's workspace branch before recall,
+so branch-shared rows reach the assistant's prompt along with the user's own
+private rows. API writes copy the verified org/branch claims from the session
+(or its workspace binding); a forged branch claim is rejected.
+
+## Sample data
+
+Demo environments get a deterministic fixture scoped to the sample tenant and
+branch: one private fact, preference and pinned goal, plus one branch-shared
+event owned by a colleague in the same sample branch, one `chat_preferences`
+note for Settings › Memory, and an import/export JSON fixture with one pinned
+and one branch item. Row ids and timestamps are fixed and rerunning the seed is
+idempotent; a dry run over the fixture against the seeded sample reports the
+expected create and skip counts.
 
 Switching memory off in **Settings › Memory** stops the chat memory list from
 being saved or injected. It does not empty `user_memories`, and this app's rows
@@ -65,11 +76,12 @@ remain part of recall.
 - Import is bulk-oriented (up to 500 items per call) and goes through the same
   dedupe rules as the app: identical text is skipped, a stronger restatement
   replaces the old row.
-- Recall is lexical, not semantic: ranking uses pinned state, word overlap with
-  the current message and recency. There is no embedding search behind it.
-- Extraction from conversations is wired but inert in the current build: the
-  language-model function installed at boot returns an error, so nothing is
-  learned from a turn. Rows you add here still work.
+- Recall blends lexical overlap with a small local hashed word/trigram vector
+  when no exact word matches; it does not call an external embedding service.
+- Extraction from conversations runs through the deployment's configured
+  language model (central Settings → Model or the bot/global provider) on a
+  sampled share of turns and always for explicit “remember that” / “lembre que”
+  phrases. Model failures are logged and leave the chat reply untouched.
 
 ## Opening it
 

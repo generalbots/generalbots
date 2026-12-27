@@ -5,6 +5,7 @@
 <link rel="stylesheet" href="/suite/attendant/attendant-queue-messages.css?v=3" />
 <link rel="stylesheet" href="/suite/attendant/attendant-input-insights.css?v=2" />
 <link rel="stylesheet" href="/suite/attendant/attendant-forms-responsive.css?v=2" />
+<link rel="stylesheet" href="/suite/attendant/attendant-workflow.css?v=1" />
 
 <div class="attendant-layout gb-app" id="mainLayout" data-gb-app="attendant">
     <button
@@ -71,6 +72,9 @@
                 <span class="connection-dot" aria-hidden="true"></span>
                 <span id="attendantConnectionText" data-i18n="attendant-connection-offline">Offline</span>
             </div>
+
+            <button type="button" class="action-btn" id="attendantFixtureBtn" data-attendant-fixture
+                data-i18n="attendant-fixture-load">Load sample data</button>
         </div>
 
         <div class="attendant-join" id="attendantJoin" hidden>
@@ -252,6 +256,66 @@
     </div>
 </div>
 
+<div class="modal-overlay" id="tagModal" role="dialog" aria-modal="true" aria-labelledby="tagModalTitle">
+    <div class="modal">
+        <div class="modal-header">
+            <h3 id="tagModalTitle" data-i18n="attendant-tags-title">Conversation tags</h3>
+            <button type="button" class="modal-close" id="tagClose" data-i18n-aria-label="action-close" data-i18n-title="action-close" aria-label="Close">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                    <line x1="18" y1="6" x2="6" y2="18" />
+                    <line x1="6" y1="6" x2="18" y2="18" />
+                </svg>
+            </button>
+        </div>
+        <div class="modal-body">
+            <div class="attendant-list" id="tagOptions" role="group" aria-labelledby="tagModalTitle"></div>
+        </div>
+        <div class="modal-footer">
+            <button type="button" class="action-btn" id="tagCancel" data-i18n="attendant-transfer-cancel">Cancel</button>
+            <button type="button" class="action-btn primary" id="tagSave" data-i18n="attendant-tags-save">Save tags</button>
+        </div>
+    </div>
+</div>
+
+<div class="modal-overlay" id="wrapUpModal" role="dialog" aria-modal="true" aria-labelledby="wrapUpModalTitle">
+    <div class="modal attendant-wrap-up-form">
+        <div class="modal-header">
+            <h3 id="wrapUpModalTitle" data-i18n="attendant-wrap-up-title">Wrap up conversation</h3>
+            <button type="button" class="modal-close" id="wrapUpClose" data-i18n-aria-label="action-close" data-i18n-title="action-close" aria-label="Close">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                    <line x1="18" y1="6" x2="6" y2="18" />
+                    <line x1="6" y1="6" x2="18" y2="18" />
+                </svg>
+            </button>
+        </div>
+        <div class="modal-body">
+            <div class="form-group">
+                <label class="form-label" for="wrapUpCode" data-i18n="attendant-wrap-up-code">Wrap-up code</label>
+                <select class="form-input form-select" id="wrapUpCode"></select>
+            </div>
+            <div class="form-group">
+                <label class="form-label" for="wrapUpNotes" data-i18n="attendant-wrap-up-notes">Wrap-up notes</label>
+                <textarea class="form-input" id="wrapUpNotes" rows="3"
+                    data-i18n-placeholder="attendant-wrap-up-notes-placeholder"></textarea>
+            </div>
+            <div class="form-group">
+                <label class="form-checkbox" for="wrapUpFollowUp">
+                    <input type="checkbox" id="wrapUpFollowUp" />
+                    <span data-i18n="attendant-wrap-up-follow-up">Follow-up required</span>
+                </label>
+            </div>
+            <div class="form-group">
+                <label class="form-label" for="wrapUpFollowUpDate" data-i18n="attendant-wrap-up-follow-up-date">Follow-up date</label>
+                <input type="date" class="form-input" id="wrapUpFollowUpDate" />
+            </div>
+        </div>
+        <div class="modal-footer">
+            <button type="button" class="action-btn" id="wrapUpCancel" data-i18n="attendant-transfer-cancel">Cancel</button>
+            <button type="button" class="action-btn primary" id="wrapUpConfirm" data-i18n="attendant-wrap-up-confirm">End and wrap up</button>
+        </div>
+    </div>
+</div>
+
 <div class="toast-container" id="toastContainer" aria-live="polite" aria-atomic="false"></div>
 <div class="gb-state gb-state-loading" role="status" aria-live="polite"><span class="gb-state-msg" data-i18n="status-loading">Loading…</span></div>
 <div class="gb-state gb-state-error" role="alert" aria-live="assertive"><span class="gb-state-msg" data-i18n="app-service-unavailable">Service unavailable</span></div>
@@ -264,6 +328,7 @@
 <script src="/suite/attendant/attendant-events/01_init_queue.js?v=4"></script>
 <script src="/suite/attendant/attendant-events/02_chat_transfer.js?v=3"></script>
 <script src="/suite/attendant/attendant-transfer.js?v=3"></script>
+<script src="/suite/attendant/attendant-extras.js?v=1"></script>
 <script src="/suite/attendant/attendant-websocket.js?v=2"></script>
 <script src="/suite/attendant/attendant-emoji.js?v=2"></script>
 <script src="/suite/attendant/attendant-queue-drawer.js?v=2"></script>

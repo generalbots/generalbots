@@ -10,11 +10,14 @@ use uuid::Uuid;
 
 use crate::routes::AppState;
 
+pub use crate::handlers::cctv_alerts::{list_alerts, update_alert, Alert, AlertListResponse};
+
 #[derive(Debug, Serialize, Deserialize, Clone)]
 pub struct Camera {
     pub id: Uuid,
     pub name: String,
     pub stream_url: String,
+    pub location: Option<String>,
     pub status: String,
     pub last_seen: String,
 }
@@ -38,17 +41,19 @@ pub struct CameraCreateResponse {
 }
 
 #[derive(diesel::QueryableByName)]
-struct CameraRow {
+pub(super) struct CameraRow {
     #[diesel(sql_type = diesel::sql_types::Uuid)]
-    id: Uuid,
+    pub(super) id: Uuid,
     #[diesel(sql_type = diesel::sql_types::Text)]
-    name: String,
+    pub(super) name: String,
     #[diesel(sql_type = diesel::sql_types::Text)]
-    rtsp_url: String,
+    pub(super) rtsp_url: String,
+    #[diesel(sql_type = diesel::sql_types::Nullable<diesel::sql_types::Text>)]
+    pub(super) location: Option<String>,
     #[diesel(sql_type = diesel::sql_types::Text)]
-    status: String,
+    pub(super) status: String,
     #[diesel(sql_type = diesel::sql_types::Timestamptz)]
-    last_seen: DateTime<Utc>,
+    pub(super) last_seen: DateTime<Utc>,
 }
 
 impl From<CameraRow> for Camera {
@@ -57,6 +62,7 @@ impl From<CameraRow> for Camera {
             id: row.id,
             name: row.name,
             stream_url: row.rtsp_url,
+            location: row.location,
             status: row.status,
             last_seen: row.last_seen.to_rfc3339(),
         }
@@ -67,19 +73,36 @@ impl From<CameraRow> for Camera {
 /// organization it belongs to. Both fall back to the nil UUID for the
 /// desktop-local identity, which keeps a single-user install consistent while
 /// every hosted caller is still separated by the claims-provided ids.
-fn cctv_scope(user: &AuthenticatedUser) -> (Uuid, Uuid) {
+pub(super) fn cctv_scope(user: &AuthenticatedUser) -> (Uuid, Uuid) {
     (
         user.current_bot_id.unwrap_or_else(Uuid::nil),
         user.organization_id.unwrap_or_else(Uuid::nil),
     )
 }
 
-fn database_error(error: impl std::fmt::Display, context: &'static str) -> (StatusCode, String) {
+pub(super) fn database_error(
+    error: impl std::fmt::Display,
+    context: &'static str,
+) -> (StatusCode, String) {
     log::error!("{context}: {error}");
     (
         StatusCode::INTERNAL_SERVER_ERROR,
         "Could not read the camera registry".to_string(),
     )
+}
+
+fn is_rtsp_url(value: &str) -> bool {
+    let lower = value.to_ascii_lowercase();
+    let rest = if let Some(rest) = lower.strip_prefix("rtsps://") {
+        rest
+    } else if let Some(rest) = lower.strip_prefix("rtsp://") {
+        rest
+    } else {
+        return false;
+    };
+    let authority = rest.split('/').next().unwrap_or("");
+    let host = authority.rsplit('@').next().unwrap_or("");
+    !host.is_empty() && !host.starts_with(':') && !value.chars().any(char::is_whitespace)
 }
 
 pub async fn list_cameras(
@@ -93,7 +116,8 @@ pub async fn list_cameras(
         .map_err(|error| database_error(error, "botvideo::cctv::pool"))?;
 
     let rows: Vec<CameraRow> = diesel::sql_query(
-        "SELECT id, name, rtsp_url, status, COALESCE(last_seen_at, created_at) AS last_seen \
+        "SELECT id, name, rtsp_url, location, status, \
+                COALESCE(last_seen_at, last_frame_at, created_at) AS last_seen \
          FROM monitoring_cameras \
          WHERE bot_id = $1 AND organization_id = $2 \
          ORDER BY created_at ASC",
@@ -115,8 +139,19 @@ pub async fn add_camera(
 ) -> Result<Json<CameraCreateResponse>, (StatusCode, String)> {
     let name = req.name.trim();
     let stream_url = req.stream_url.trim();
+    let location = req
+        .location
+        .as_deref()
+        .map(str::trim)
+        .filter(|value| !value.is_empty());
     if name.is_empty() {
         return Err((StatusCode::BAD_REQUEST, "Camera name is required".to_string()));
+    }
+    if name.chars().count() > 200 {
+        return Err((
+            StatusCode::BAD_REQUEST,
+            "Camera name must be 200 characters or fewer".to_string(),
+        ));
     }
     if stream_url.is_empty() {
         return Err((
@@ -124,9 +159,22 @@ pub async fn add_camera(
             "Camera stream URL is required".to_string(),
         ));
     }
+    if !is_rtsp_url(stream_url) {
+        return Err((
+            StatusCode::BAD_REQUEST,
+            "Camera stream URL must use rtsp:// or rtsps://".to_string(),
+        ));
+    }
+    if location.is_some_and(|value| value.chars().count() > 200) {
+        return Err((
+            StatusCode::BAD_REQUEST,
+            "Camera location must be 200 characters or fewer".to_string(),
+        ));
+    }
 
     let (bot_id, organization_id) = cctv_scope(&user);
     let id = Uuid::new_v4();
+    let created_at = Utc::now();
     let mut conn = state
         .conn
         .get()
@@ -142,7 +190,7 @@ pub async fn add_camera(
     .bind::<diesel::sql_types::Uuid, _>(organization_id)
     .bind::<diesel::sql_types::Text, _>(name)
     .bind::<diesel::sql_types::Text, _>(stream_url)
-    .bind::<diesel::sql_types::Nullable<diesel::sql_types::Text>, _>(req.location)
+    .bind::<diesel::sql_types::Nullable<diesel::sql_types::Text>, _>(location)
     .execute(&mut conn)
     .map_err(|error| database_error(error, "botvideo::cctv::insert"))?;
 
@@ -151,78 +199,10 @@ pub async fn add_camera(
             id,
             name: name.to_string(),
             stream_url: stream_url.to_string(),
+            location: location.map(str::to_string),
             status: "offline".to_string(),
-            last_seen: String::new(),
+            last_seen: created_at.to_rfc3339(),
         },
-    }))
-}
-
-#[derive(Debug, Serialize, Clone)]
-pub struct Alert {
-    pub id: Uuid,
-    pub camera_name: String,
-    pub alert_type: String,
-    pub severity: String,
-    pub timestamp: String,
-    pub acknowledged: bool,
-}
-
-#[derive(Debug, Serialize)]
-pub struct AlertListResponse {
-    pub alerts: Vec<Alert>,
-}
-
-#[derive(diesel::QueryableByName)]
-struct AlertRow {
-    #[diesel(sql_type = diesel::sql_types::Uuid)]
-    id: Uuid,
-    #[diesel(sql_type = diesel::sql_types::Nullable<diesel::sql_types::Text>)]
-    camera_name: Option<String>,
-    #[diesel(sql_type = diesel::sql_types::Text)]
-    event_type: String,
-    #[diesel(sql_type = diesel::sql_types::Text)]
-    severity: String,
-    #[diesel(sql_type = diesel::sql_types::Timestamptz)]
-    detected_at: DateTime<Utc>,
-    #[diesel(sql_type = diesel::sql_types::Bool)]
-    acknowledged: bool,
-}
-
-pub async fn list_alerts(
-    State(state): State<Arc<AppState>>,
-    Extension(user): Extension<AuthenticatedUser>,
-) -> Result<Json<AlertListResponse>, (StatusCode, String)> {
-    let (bot_id, organization_id) = cctv_scope(&user);
-    let mut conn = state
-        .conn
-        .get()
-        .map_err(|error| database_error(error, "botvideo::cctv::pool"))?;
-
-    let rows: Vec<AlertRow> = diesel::sql_query(
-        "SELECT e.id, c.name AS camera_name, e.event_type, e.severity, e.detected_at, \
-         (e.acknowledged_at IS NOT NULL) AS acknowledged \
-         FROM monitoring_events e \
-         LEFT JOIN monitoring_cameras c ON c.id = e.camera_id \
-         WHERE e.bot_id = $1 AND e.organization_id = $2 \
-         ORDER BY e.detected_at DESC LIMIT 100",
-    )
-    .bind::<diesel::sql_types::Uuid, _>(bot_id)
-    .bind::<diesel::sql_types::Uuid, _>(organization_id)
-    .load(&mut conn)
-    .map_err(|error| database_error(error, "botvideo::cctv::alerts"))?;
-
-    Ok(Json(AlertListResponse {
-        alerts: rows
-            .into_iter()
-            .map(|row| Alert {
-                id: row.id,
-                camera_name: row.camera_name.unwrap_or_default(),
-                alert_type: row.event_type,
-                severity: row.severity,
-                timestamp: row.detected_at.to_rfc3339(),
-                acknowledged: row.acknowledged,
-            })
-            .collect(),
     }))
 }
 
@@ -233,6 +213,8 @@ pub struct AnalyticsSummary {
     pub detections_today: u32,
     pub storage_used: f64,
     pub uptime: f64,
+    pub unacknowledged_alerts: u32,
+    pub recordings_total: u32,
 }
 
 #[derive(diesel::QueryableByName)]
@@ -245,6 +227,10 @@ struct CountsRow {
     detection_count: i64,
     #[diesel(sql_type = diesel::sql_types::BigInt)]
     storage_bytes: i64,
+    #[diesel(sql_type = diesel::sql_types::BigInt)]
+    unacknowledged_count: i64,
+    #[diesel(sql_type = diesel::sql_types::BigInt)]
+    recordings_count: i64,
 }
 
 pub async fn get_analytics_summary(
@@ -262,6 +248,10 @@ pub async fn get_analytics_summary(
            (SELECT COUNT(*) FROM monitoring_cameras WHERE bot_id = $1 AND organization_id = $2) AS total_count, \
            (SELECT COUNT(*) FROM monitoring_cameras WHERE bot_id = $1 AND organization_id = $2 AND status = 'online') AS online_count, \
            (SELECT COUNT(*) FROM monitoring_events WHERE bot_id = $1 AND organization_id = $2 AND detected_at >= date_trunc('day', NOW())) AS detection_count, \
+           (SELECT COUNT(*) FROM monitoring_events WHERE bot_id = $1 AND organization_id = $2 AND acknowledged_at IS NULL) AS unacknowledged_count, \
+           (SELECT COUNT(*) FROM monitoring_snapshots s \
+              JOIN monitoring_cameras c ON c.id = s.camera_id \
+              WHERE c.bot_id = $1 AND c.organization_id = $2) AS recordings_count, \
            (SELECT CAST(COALESCE(SUM(s.file_size), 0) AS BIGINT) FROM monitoring_snapshots s \
               JOIN monitoring_cameras c ON c.id = s.camera_id \
               WHERE c.bot_id = $1 AND c.organization_id = $2) AS storage_bytes",
@@ -283,5 +273,22 @@ pub async fn get_analytics_summary(
         detections_today: u32::try_from(counts.detection_count).unwrap_or(0),
         storage_used: counts.storage_bytes as f64 / 1_000_000_000.0,
         uptime: (uptime * 10.0).round() / 10.0,
+        unacknowledged_alerts: u32::try_from(counts.unacknowledged_count).unwrap_or(0),
+        recordings_total: u32::try_from(counts.recordings_count).unwrap_or(0),
     }))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::is_rtsp_url;
+
+    #[test]
+    fn camera_urls_require_an_rtsp_scheme_and_host() {
+        assert!(is_rtsp_url("rtsp://camera.invalid/lobby"));
+        assert!(is_rtsp_url("rtsps://user:pass@camera.invalid:322/stream"));
+        assert!(!is_rtsp_url("http://camera.invalid/lobby"));
+        assert!(!is_rtsp_url("rtsp:///no-host"));
+        assert!(!is_rtsp_url("rtsp://"));
+        assert!(!is_rtsp_url("rtsp://camera.invalid/has space"));
+    }
 }

@@ -21,11 +21,22 @@
     return "";
   }
 
+  function csrfToken() {
+    try {
+      var match = String(document.cookie || "").match(/(?:^|;\s*)csrf_token=([^;]+)/);
+      return match ? decodeURIComponent(match[1]) : "";
+    } catch (e) {
+      return "";
+    }
+  }
+
   function api(path, options) {
     var headers = { "Content-Type": "application/json" };
     var value = token();
     if (value) headers.Authorization = "Bearer " + value;
-    return fetch(path, Object.assign({ headers: headers }, options || {}));
+    var csrf = csrfToken();
+    if (csrf) headers["X-CSRF-Token"] = csrf;
+    return fetch(path, Object.assign({ headers: headers, credentials: "same-origin" }, options || {}));
   }
 
   function json(path, options) {
@@ -119,9 +130,59 @@
     }
   }
 
+  function pairingOf(account) {
+    if (!account) return null;
+    if (account.pairing && typeof account.pairing === "object") return account.pairing;
+    if (account.pairing_code) {
+      return {
+        code: account.pairing_code,
+        purpose: account.pairing_purpose || "free-ai",
+        qr_svg: account.pairing_qr_svg || "",
+        verification_uri_complete: account.pairing_verification_uri_complete || "",
+        expires_in: account.pairing_expires_in || 0,
+      };
+    }
+    return null;
+  }
+
+  function safeSvg(value) {
+    var text = String(value || "");
+    return text.indexOf("<svg") === 0 && text.indexOf("<script") === -1 ? text : "";
+  }
+
+  function pairingHtml(pairing) {
+    if (!pairing || !pairing.code) return "";
+    var code = String(pairing.code);
+    var link = pairing.verification_uri_complete || pairing.verification_uri || "";
+    var expires = Number(pairing.expires_in || 0);
+    var minutes = expires > 0 ? Math.max(1, Math.ceil(expires / 60)) : 0;
+    var qr = safeSvg(pairing.qr_svg);
+    return (
+      '<div class="ai-pairing" data-ai-pairing="free">' +
+        (qr
+          ? '<div class="ai-pairing-qr" role="img" aria-label="' +
+              escapeHtml(t("settings-ai-pair-qr-alt", "Pairing QR code")) + '">' + qr + "</div>"
+          : "") +
+        "<strong>" +
+          escapeHtml(fill(t("settings-ai-pair-code", "Pairing code: {code} — open the General Bots browser extension → Free AI Router and enter it.", { code: code }), { code: code })) +
+        "</strong>" +
+        (link
+          ? '<div><a class="info-link" href="' + escapeHtml(link) + '" target="_blank" rel="noopener noreferrer">' +
+              escapeHtml(t("settings-ai-pair-open", "Open pairing page")) + "</a></div>"
+          : "") +
+        (minutes > 0
+          ? '<div class="setting-desc">' +
+              escapeHtml(fill(t("settings-ai-pair-expires", "Code expires in {minutes} minutes.", { minutes: minutes }), { minutes: minutes })) +
+            "</div>"
+          : "") +
+      "</div>"
+    );
+  }
+
   function card(account) {
     var provider = account.provider;
     var linked = account.status === "linked";
+    var pairing = provider === "free" && !linked ? pairingOf(account) : null;
     var vibeLabel = {
       reasoning: t("settings-ai-vibe-reasoning", "Reasoning"),
       agentic: t("settings-ai-vibe-agentic", "Agentic"),
@@ -142,10 +203,8 @@
         (linked && account.account_email
           ? '<div class="setting-desc">' + escapeHtml(account.account_email) + (account.plan ? " · " + escapeHtml(account.plan) : "") + "</div>"
           : "") +
-        (provider === "free" && !linked && account.pairing_code
-          ? '<div class="setting-desc" data-ai-pairing="free" style="margin-top:8px"><strong>' +
-              escapeHtml(fill(t("settings-ai-pair-code", "Pairing code: {code} — open the General Bots browser extension → Free AI Router and enter it.", { code: account.pairing_code }), { code: account.pairing_code })) +
-            "</strong></div>"
+        (provider === "free" && !linked
+          ? '<div data-ai-pairing-slot="free">' + pairingHtml(pairing) + "</div>"
           : "") +
         '<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:10px">' +
           '<button type="button" class="btn-primary btn-sm" data-ai-connect="' + escapeHtml(provider) + '"' + (linked ? " hidden" : "") + ">" + escapeHtml(t("action-connect", "Connect")) + "</button>" +
@@ -188,13 +247,20 @@
       modelPanels.mount(account.provider, account.status);
     });
     if (modelPanels) modelPanels.paintUseInChat();
-    var connecting = accounts.some(function (account) { return account.status === "connecting"; });
-    if (connecting && !pollTimer) {
+    var waiting = accounts.some(function (account) {
+      return account.status === "connecting" || (account.pairing && account.pairing.code);
+    });
+    if (waiting && !pollTimer) {
       pollTimer = setInterval(load, POLL_MS);
-    } else if (!connecting && pollTimer) {
+    } else if (!waiting && pollTimer) {
       clearInterval(pollTimer);
       pollTimer = null;
     }
+  }
+
+  function paintPairing(provider, pairing) {
+    var slot = document.querySelector('[data-ai-pairing-slot="' + provider + '"]');
+    if (slot) slot.innerHTML = pairingHtml(pairing);
   }
 
   function update(provider, nextStatus, message, data) {
@@ -206,8 +272,10 @@
     if (disconnect) disconnect.hidden = nextStatus !== "linked";
     var row = document.querySelector('[data-ai-code-row="' + provider + '"]');
     if (row) row.hidden = !(nextStatus === "connecting" || nextStatus === "waiting");
-    if (data && data.pairing_code) {
-      say("info", fill(t("settings-ai-pair-code", "Pairing code: {code} — open the General Bots browser extension → Free AI Router and enter it.", { code: data.pairing_code }), { code: data.pairing_code }));
+    var pairing = data ? (data.pairing || pairingOf(data)) : null;
+    if (provider === "free" && pairing && pairing.code) {
+      paintPairing(provider, pairing);
+      say("info", fill(t("settings-ai-pair-code", "Pairing code: {code} — open the General Bots browser extension → Free AI Router and enter it.", { code: pairing.code }), { code: pairing.code }));
     } else if (data && (data.device_code || data.auth_code)) {
       var code = data.device_code || data.auth_code;
       say("info", fill(t("settings-ai-code-message", "Code: {code} — open the URL and enter this code in your browser.", { code: code }), { code: code }));

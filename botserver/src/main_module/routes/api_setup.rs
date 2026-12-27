@@ -136,6 +136,7 @@ pub fn setup_api_routes() -> Router<Arc<AppState>> {
             )
             .layer(axum::middleware::from_fn(require_admin_middleware));
         api_router = api_router.merge(admin_drive_routes);
+        api_router = api_router.merge(botdrive::gbarchive::configure());
 
         // Regular authenticated drive routes
         api_router = api_router
@@ -164,6 +165,31 @@ pub fn setup_api_routes() -> Router<Arc<AppState>> {
             .route(
                 "/api/files/export",
                 axum_post(crate::drive::drive_handlers::export_archive),
+            )
+            // #4663 — archive inspection, extraction and ZIP compression.
+            .route(
+                "/api/files/archive",
+                axum_get(crate::drive::drive_handlers::archive_list),
+            )
+            .route(
+                "/api/files/archive/entry",
+                axum_get(crate::drive::drive_handlers::archive_entry),
+            )
+            .route(
+                "/api/files/archive/formats",
+                axum_get(crate::drive::drive_handlers::archive_formats),
+            )
+            .route(
+                "/api/files/archive/extract",
+                axum_post(crate::drive::drive_handlers::archive_extract),
+            )
+            .route(
+                "/api/files/archive/extract-entry",
+                axum_post(crate::drive::drive_handlers::archive_extract_entry),
+            )
+            .route(
+                "/api/files/archive/compress",
+                axum_post(crate::drive::drive_handlers::archive_compress),
             )
             .route("/api/files/metadata", axum_get(crate::drive::drive_handlers::file_metadata_get).post(crate::drive::drive_handlers::file_metadata))
             .route(

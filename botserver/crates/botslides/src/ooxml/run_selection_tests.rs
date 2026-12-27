@@ -178,7 +178,7 @@ fn explicit_selection_resolves_an_ambiguous_boundary_insert() {
     let plan = plan_shape(
         &shape,
         &["Bold Xplain".to_string()],
-        Some(TextRunSelection { paragraph: 0, run: 1 }),
+        Some(TextRunSelection::single(0, 1)),
     );
     assert_eq!(
         plan.ops,
@@ -197,7 +197,7 @@ fn planner_refuses_out_of_range_paragraph_or_run_selection() {
     let bad_paragraph = plan_shape(
         &shape,
         &["Bold Q2 tail".to_string()],
-        Some(TextRunSelection { paragraph: 3, run: 0 }),
+        Some(TextRunSelection::single(3, 0)),
     );
     assert!(bad_paragraph.ops.is_empty());
     assert_eq!(bad_paragraph.run_formatting_unsupported, Some(3));
@@ -205,7 +205,7 @@ fn planner_refuses_out_of_range_paragraph_or_run_selection() {
     let bad_run = plan_shape(
         &shape,
         &["Bold Q2 tail".to_string()],
-        Some(TextRunSelection { paragraph: 0, run: 2 }),
+        Some(TextRunSelection::single(0, 2)),
     );
     assert!(bad_run.ops.is_empty());
     assert_eq!(bad_run.run_formatting_unsupported, Some(0));
@@ -215,7 +215,7 @@ fn planner_refuses_out_of_range_paragraph_or_run_selection() {
     let bad_single = plan_shape(
         &single_shape,
         &["Edited".to_string()],
-        Some(TextRunSelection { paragraph: 0, run: 1 }),
+        Some(TextRunSelection::single(0, 1)),
     );
     assert!(bad_single.ops.is_empty());
     assert_eq!(bad_single.run_formatting_unsupported, Some(0));

@@ -350,6 +350,7 @@
    - [Analytics - Dashboards](./07-user-interface/apps/analytics.md)
    - [Admin - Administration Panel](./07-user-interface/apps/admin.md)
    - [Settings - User Preferences](./07-user-interface/apps/settings.md)
+  - [Sample Data - Common Pack & Verticals](./07-user-interface/apps/sample.md)
    - [Monitoring - System Health](./07-user-interface/apps/monitoring.md)
    - [Attendant - Human Agent Console](./07-user-interface/apps/attendant.md)
    - [Designer - Visual Builder](./07-user-interface/apps/designer.md)

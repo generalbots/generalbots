@@ -1225,15 +1225,11 @@ fn chart_group_spans(chart_xml: &str) -> Vec<(usize, usize, &'static str)> {
 
 fn chart_group_family(tag: &str, block: &str) -> &'static str {
     match tag {
-        "barChart" | "bar3DChart" => {
-            if find_tag_attr(block, "<c:barDir", "val")
-                .is_some_and(|value| value.trim() == "bar")
-            {
-                "horizontal"
-            } else {
-                "bar"
-            }
-        }
+        "barChart" | "bar3DChart" => match find_tag_attr(block, "<c:barDir", "val").as_deref() {
+            Some(value) if value.trim() == "bar" => "horizontal",
+            Some(value) if value.trim() == "col" => "column",
+            _ => "bar",
+        },
         "lineChart" | "line3DChart" => "line",
         "areaChart" | "area3DChart" => "area",
         "pieChart" | "pie3DChart" => "pie",
@@ -1311,12 +1307,12 @@ fn parse_chart_element(
         "line"
     } else if chart_xml.contains("<c:areaChart") || chart_xml.contains("<c:area3DChart") {
         "area"
-    } else if find_tag_attr(&chart_xml, "<c:barDir", "val")
-        .is_some_and(|value| value.trim() == "bar")
-    {
-        "horizontal"
     } else {
-        "bar"
+        match find_tag_attr(&chart_xml, "<c:barDir", "val").as_deref() {
+            Some(value) if value.trim() == "bar" => "horizontal",
+            Some(value) if value.trim() == "col" => "column",
+            _ => "bar",
+        }
     };
     let groups = chart_group_spans(&chart_xml);
     let secondary_ids = secondary_value_axis_ids(&chart_xml);
@@ -1336,6 +1332,7 @@ fn parse_chart_element(
     };
     let supported_families = [
         "bar",
+        "column",
         "horizontal",
         "line",
         "area",
@@ -1344,7 +1341,7 @@ fn parse_chart_element(
         "scatter",
         "bubble",
     ];
-    let combo_families = ["bar", "horizontal", "line", "area"];
+    let combo_families = ["bar", "column", "horizontal", "line", "area"];
     let boundary = if groups.is_empty() {
         None
     } else if families.len() > 1

@@ -63,14 +63,16 @@
             clearFieldErrors(form);
         }
 
+        var selectedVaultItemId = typeof helpers.selectedVaultItemId === "function"
+            ? helpers.selectedVaultItemId(form) : "";
         var validation = { valid: true, missing: [] };
         if (rotate) {
             if (typeof clearFieldErrors === "function") {
                 clearFieldErrors(form);
             }
-        } else if (typeof validateConnectForm === "function") {
+        } else if (!selectedVaultItemId && typeof validateConnectForm === "function") {
             validation = validateConnectForm(provider, form);
-        } else {
+        } else if (!selectedVaultItemId) {
             validation = { valid: typeof form.checkValidity !== "function" || form.checkValidity(), missing: [] };
         }
         if (!validation.valid) {
@@ -100,6 +102,7 @@
         var secrets = {};
         var configuration = {};
         collectFieldValues(provider, form, secrets, configuration);
+        if (selectedVaultItemId) secrets = {};
         try {
             if (typeof namespace.fetchContext === "function") {
                 await namespace.fetchContext(root);
@@ -124,18 +127,9 @@
                 if (!url) {
                     throw new Error("No active bot/workspace context. Open a workspace with an active bot before connecting integrations.");
                 }
-                var payload = await namespace.fetchJson(url, {
-                    method: "POST",
-                    body: {
-                        provider_slug: provider.id,
-                        display_name: displayName,
-                        auth_kind: authKindFor(provider),
-                        secrets: secrets,
-                        configuration: configuration,
-                        granted_scopes: [],
-                        visibility: form.elements.visibility ? form.elements.visibility.value : "private"
-                    }
-                });
+                var requestBody = { provider_slug: provider.id, display_name: displayName, auth_kind: authKindFor(provider), secrets: secrets, configuration: configuration, granted_scopes: [], visibility: form.elements.visibility ? form.elements.visibility.value : "private" };
+                if (selectedVaultItemId) { requestBody.vault_item_id = selectedVaultItemId; requestBody.secrets = {}; }
+                var payload = await namespace.fetchJson(url, { method: "POST", body: requestBody });
                 clearFormInputs(form, { secretsOnly: true });
                 progress.hidden = true;
                 successLine.textContent = "Connected. Connection " + namespace.text(payload.id, "(id pending)") + " is active.";
@@ -263,6 +257,7 @@
         var canStore = typeof canStoreCredentials === "function" ? canStoreCredentials(provider) : provider.llm_available === true;
         var connectSection = canStore ? renderConnectSection(provider, state.uid) : null;
         if (connectSection && state.rotateTarget && state.rotateTarget.providerSlug === provider.id) {
+            if (typeof helpers.stripVaultPicker === "function") connectSection = helpers.stripVaultPicker(connectSection);
             connectSection = connectSection.replace('<h4>Connect securely</h4>', '<h4>Rotate credentials</h4>');
             connectSection = connectSection.replace('<span>Vault-backed</span>', '<span>Updates stored secrets</span>');
             connectSection = connectSection.replace('data-action="connect-provider">Connect</button>', 'data-action="connect-provider">Rotate credentials</button>');

@@ -1,0 +1,30 @@
+{
+  "issue": 4766,
+  "app": "plugins",
+  "test_signing_key_hex": "746573742d7369676e696e672d6b6579",
+  "sample_allowed_hosts": [
+    "api.example.com"
+  ],
+  "sample_scope": {
+    "tenant": "sample",
+    "branch": "sample",
+    "bot": "sample"
+  },
+  "objects": [
+    {
+      "key": "plugins/sample-crm.json",
+      "fixture": "sample_enabled_4766.json",
+      "expected": "loaded-enabled"
+    },
+    {
+      "key": "plugins/sample-notes.json",
+      "fixture": "sample_disabled_4766.json",
+      "expected": "loaded-disabled"
+    },
+    {
+      "key": "plugins/invalid-signature.json",
+      "fixture": "invalid_signature_4766.json",
+      "expected": "rejected-invalid-signature"
+    }
+  ]
+}

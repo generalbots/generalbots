@@ -3,6 +3,7 @@
   'use strict';
   var KEY = 'gb-theme';
   var LEGACY = 'gb-login-theme';
+  var CLOUD_LEGACY = 'gb-cloud-theme';
   var SYNC_COOKIE = 'gb-theme-pref';
   var root = document.documentElement;
   var media = window.matchMedia ? window.matchMedia('(prefers-color-scheme: dark)') : null;
@@ -32,7 +33,8 @@
   }
   function readPreference() {
     try {
-      var value = valid(localStorage.getItem(KEY)) || valid(localStorage.getItem(LEGACY));
+      var value = valid(localStorage.getItem(KEY)) || valid(localStorage.getItem(LEGACY)) ||
+        valid(localStorage.getItem(CLOUD_LEGACY));
       if (value) return value;
     } catch (error) { /* storage unavailable */ }
     return readSyncCookie() || 'system';
@@ -57,6 +59,7 @@
       try {
         localStorage.setItem(KEY, preference);
         localStorage.removeItem(LEGACY);
+        localStorage.removeItem(CLOUD_LEGACY);
       } catch (error) { /* storage unavailable */ }
       writeSyncCookie(preference);
     }

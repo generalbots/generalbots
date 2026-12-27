@@ -1,24 +1,32 @@
 use super::*;
+use crate::auth::{CanvasUnauthorized, CanvasUser};
+use crate::tenant_scope::{authorize_scoped_canvas, CanvasAction};
 
 pub async fn canvas_settings(
     State(state): State<Arc<CanvasState>>,
     Path(canvas_id): Path<Uuid>,
-) -> Html<String> {
+    caller: CanvasUser,
+) -> Result<Html<String>, CanvasUnauthorized> {
     let Ok(mut conn) = state.pool.get() else {
-        return Html(render_empty_state(
+        return Ok(Html(render_empty_state(
             "⚠️",
             "Database Error",
             "Could not connect to database",
-        ));
+        )));
     };
 
-    let canvas: DbCanvas = match canvases::table
-        .filter(canvases::id.eq(canvas_id))
-        .first(&mut conn)
-    {
-        Ok(c) => c,
+    let (org_id, bot_id) = (state.get_bot_context)(&state.pool);
+    let canvas = match authorize_scoped_canvas(
+        &mut conn,
+        canvas_id,
+        CanvasAction::ViewCanvas,
+        caller.user_id,
+        org_id,
+        bot_id,
+    ) {
+        Ok(canvas) => canvas,
         Err(_) => {
-            return Html(render_empty_state("❌", "Not Found", "Canvas not found"));
+            return Ok(Html(render_empty_state("❌", "Not Found", "Canvas not found")));
         }
     };
 
@@ -32,7 +40,7 @@ pub async fn canvas_settings(
     let is_public_checked = if canvas.is_public { "checked" } else { "" };
     let is_template_checked = if canvas.is_template { "checked" } else { "" };
 
-    Html(format!(
+    Ok(Html(format!(
         r##"<div class="modal-header">
 <h3>Canvas Settings</h3>
 <button class="btn-close" onclick="closeModal()">&times;</button>
@@ -79,11 +87,15 @@ Save as template
 </form>"##,
         width = canvas.width,
         height = canvas.height
-    ))
+    )))
 }
 
-pub async fn new_canvas_form(State(_state): State<Arc<CanvasState>>) -> Html<String> {
-    Html(
+pub async fn new_canvas_form(
+    State(_state): State<Arc<CanvasState>>,
+    caller: CanvasUser,
+) -> Result<Html<String>, CanvasUnauthorized> {
+    log::debug!("canvas ui new form requested by {}", caller.user_id);
+    Ok(Html(
         r##"<div class="modal-header">
 <h3>New Canvas</h3>
 <button class="btn-close" onclick="closeModal()">&times;</button>
@@ -122,6 +134,6 @@ Create as template
 <button type="submit" class="btn btn-primary">Create Canvas</button>
 </div>
 </form>"##
-        .to_string(),
-    )
+            .to_string(),
+    ))
 }

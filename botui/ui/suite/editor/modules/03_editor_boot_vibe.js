@@ -1,7 +1,7 @@
 "use strict";
 /* #4505 — repeatable Vibe project explorer boot for each mounted Editor window.
- * State, listeners, timers, Monaco readiness and save fallback are scoped to the
- * window root and released on close; project load failures offer Retry. */
+ * State, listeners, timers, editor readiness and save fallback are scoped to
+ * the window root and released on close; project load failures offer Retry. */
 (function (window, document) {
     var RT = window.GBEditorRuntime || null;
     var bootRoot = RT ? (RT.scriptRoot() || RT.resolveRoot()) : null;
@@ -21,7 +21,7 @@
     var vibeFilePath = null;
     var treeRequestSeq = 0;
     var bootRequestSeq = 0;
-    var monacoFallbackTimer = null;
+    var editorFallbackTimer = null;
 
     function alive() {
         if (disposed) return false;
@@ -110,7 +110,7 @@
             } else {
                 var ta = q("#text-editor");
                 if (ta) ta.value = decoded;
-                var mi = root && root.__monacoEditorInstance;
+                var mi = root && root.__gbEditorInstance;
                 if (mi && typeof mi.setValue === "function") mi.setValue(decoded);
             }
         }).catch(function (err) {
@@ -121,12 +121,12 @@
     function vibeSetEditorValue(content) {
         var ta = q("#text-editor");
         if (ta) ta.value = content;
-        var mi = root && root.__monacoEditorInstance;
+        var mi = root && root.__gbEditorInstance;
         if (mi && typeof mi.setValue === "function") mi.setValue(content);
     }
 
     function vibeEditorContent() {
-        var mi = root && root.__monacoEditorInstance;
+        var mi = root && root.__gbEditorInstance;
         if (mi && typeof mi.getValue === "function") return mi.getValue();
         var ta = q("#text-editor");
         return ta ? ta.value : "";
@@ -427,11 +427,11 @@
             window.GBEditorSurface.handlesProjectEditor(root));
     }
 
-    function showLegacyMonacoFallback() {
-        if (monacoFallbackTimer) {
-            window.clearTimeout(monacoFallbackTimer);
-            if (RT) RT.untrackTimeout(root, monacoFallbackTimer);
-            monacoFallbackTimer = null;
+    function showLegacyEditorFallback() {
+        if (editorFallbackTimer) {
+            window.clearTimeout(editorFallbackTimer);
+            if (RT) RT.untrackTimeout(root, editorFallbackTimer);
+            editorFallbackTimer = null;
         }
         if (projectEditorUsesSurface()) {
             if (window.GBEditorSurface && window.GBEditorSurface.showFallback) {
@@ -440,22 +440,22 @@
             return;
         }
         var ta = q("#text-editor");
-        var mc = q("#monaco-editor");
+        var mc = q("#gb-code-editor");
         if (ta && mc) { ta.style.display = "block"; mc.style.display = "none"; }
     }
 
-    function bootMonaco() {
+    function bootEditor() {
         if (!alive()) return;
-        if (typeof window.initMonaco === "function") {
-            window.initMonaco(root);
+        if (typeof window.initEditor === "function") {
+            window.initEditor(root);
             return;
         }
-        showLegacyMonacoFallback();
+        showLegacyEditorFallback();
     }
 
-    monacoFallbackTimer = window.setTimeout(function () {
-        var finishedTimer = monacoFallbackTimer;
-        monacoFallbackTimer = null;
+    editorFallbackTimer = window.setTimeout(function () {
+        var finishedTimer = editorFallbackTimer;
+        editorFallbackTimer = null;
         if (RT) RT.untrackTimeout(root, finishedTimer);
         if (!alive()) return;
         if (projectEditorUsesSurface()) {
@@ -465,93 +465,60 @@
             return;
         }
         var ta = q("#text-editor");
-        var mc = q("#monaco-editor");
-        if (ta && mc && !(root && root.__monacoEditorInstance)) {
+        var mc = q("#gb-code-editor");
+        if (ta && mc && !(root && root.__gbEditorInstance)) {
             ta.style.display = "block";
             mc.style.display = "none";
         }
     }, 3000);
-    if (RT) RT.trackTimeout(root, monacoFallbackTimer);
+    if (RT) RT.trackTimeout(root, editorFallbackTimer);
 
-    function requestMonaco(callback) {
-        var loader = window.__gbEditorMonacoLoader;
-        if (!loader) {
-            loader = window.__gbEditorMonacoLoader = {
-                state: window.monaco ? "ready" : "idle",
-                waiters: []
-            };
-        }
-        function dispatch(ok) {
-            var list = loader.waiters.splice(0);
-            list.forEach(function (item) {
-                if (item.cancelled) return;
-                if (RT && !RT.isAlive(item.root)) return;
-                try { item.cb(ok); } catch (err) {
-                    if (window.gbLogError) window.gbLogError(err, "editor monaco ready");
-                }
-            });
-        }
-        function begin() {
-            if (loader.state === "loading" || loader.state === "ready") return;
-            loader.state = "loading";
-            var script = document.getElementById("monaco-script");
-            function onLoad() {
-                try {
-                    require.config({ paths: { vs: "/suite/js/vendor/vs" } });
-                    require(["vs/editor/editor.main"], function () {
-                        loader.state = "ready";
-                        dispatch(true);
-                    });
-                } catch (err) {
-                    loader.state = "failed";
-                    dispatch(false);
-                }
-            }
-            function onError() {
-                loader.state = "failed";
-                dispatch(false);
-            }
-            if (!script) {
-                script = document.createElement("script");
-                script.id = "monaco-script";
-                script.src = "/suite/js/vendor/vs/loader.js";
-                script.onload = onLoad;
-                script.onerror = onError;
-                document.head.appendChild(script);
-            } else if (window.require) {
-                onLoad();
+    function requestEditorEngine(callback) {
+        if (window.GBEditorEngine) { callback(true); return; }
+        var script = document.getElementById("gb-editor-engine-script");
+        function attach() {
+            if (typeof window.gbLoadEditorEngine === "function") {
+                window.gbLoadEditorEngine(function (ok) { callback(!!(ok && window.GBEditorEngine)); });
             } else {
-                script.addEventListener("load", onLoad);
-                script.addEventListener("error", onError);
+                callback(!!window.GBEditorEngine);
             }
         }
-        if (window.monaco) { callback(true); return; }
-        if (loader.state === "failed") { callback(false); return; }
-        var item = { root: root, cb: callback, cancelled: false };
-        loader.waiters.push(item);
-        if (RT) RT.onCleanup(root, function () { item.cancelled = true; });
-        begin();
+        if (!script) {
+            script = document.createElement("script");
+            script.id = "gb-editor-engine-script";
+            script.src = "/suite/editor/vendor/editor-engine-loader.js";
+            script.onload = attach;
+            script.onerror = function () { callback(false); };
+            document.head.appendChild(script);
+            return;
+        }
+        if (typeof window.gbLoadEditorEngine === "function") attach();
+        else if (window.GBEditorEngine) callback(true);
+        else {
+            script.addEventListener("load", attach);
+            script.addEventListener("error", function () { callback(false); });
+        }
     }
 
-    function onMonacoResult(ok) {
+    function onEditorResult(ok) {
         if (!alive()) return;
         if (ok) {
-            if (monacoFallbackTimer) {
-                window.clearTimeout(monacoFallbackTimer);
-                if (RT) RT.untrackTimeout(root, monacoFallbackTimer);
-                monacoFallbackTimer = null;
+            if (editorFallbackTimer) {
+                window.clearTimeout(editorFallbackTimer);
+                if (RT) RT.untrackTimeout(root, editorFallbackTimer);
+                editorFallbackTimer = null;
             }
             var bootTimer = window.setTimeout(function () {
                 if (RT) RT.untrackTimeout(root, bootTimer);
-                if (alive()) bootMonaco();
+                if (alive()) bootEditor();
             }, 0);
             if (RT) RT.trackTimeout(root, bootTimer);
             return;
         }
-        if (monacoFallbackTimer) {
-            window.clearTimeout(monacoFallbackTimer);
-            if (RT) RT.untrackTimeout(root, monacoFallbackTimer);
-            monacoFallbackTimer = null;
+        if (editorFallbackTimer) {
+            window.clearTimeout(editorFallbackTimer);
+            if (RT) RT.untrackTimeout(root, editorFallbackTimer);
+            editorFallbackTimer = null;
         }
         if (projectEditorUsesSurface()) {
             if (window.GBEditorSurface && window.GBEditorSurface.markUnavailable) {
@@ -560,18 +527,18 @@
             return;
         }
         var ta = q("#text-editor");
-        var mc = q("#monaco-editor");
+        var mc = q("#gb-code-editor");
         if (ta && mc) { ta.style.display = "block"; mc.style.display = "none"; }
     }
 
-    if (window.monaco) {
+    if (window.GBEditorEngine) {
         var deferTimer = window.setTimeout(function () {
             if (RT) RT.untrackTimeout(root, deferTimer);
-            onMonacoResult(true);
+            onEditorResult(true);
         }, 0);
         if (RT) RT.trackTimeout(root, deferTimer);
     } else {
-        requestMonaco(onMonacoResult);
+        requestEditorEngine(onEditorResult);
     }
 
     if (RT) {
@@ -579,9 +546,9 @@
             disposed = true;
             treeRequestSeq += 1;
             bootRequestSeq += 1;
-            if (monacoFallbackTimer) {
-                window.clearTimeout(monacoFallbackTimer);
-                monacoFallbackTimer = null;
+            if (editorFallbackTimer) {
+                window.clearTimeout(editorFallbackTimer);
+                editorFallbackTimer = null;
             }
         });
     }

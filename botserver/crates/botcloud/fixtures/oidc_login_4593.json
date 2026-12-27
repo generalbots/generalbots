@@ -1,0 +1,129 @@
+{
+  "issue": 4593,
+  "providers": [
+    {
+      "id": "google",
+      "name": "Google",
+      "enabled": true,
+      "start_url": "/api/cloud/auth/oauth/google/start"
+    },
+    {
+      "id": "microsoft",
+      "name": "Microsoft",
+      "enabled": false,
+      "start_url": "/api/cloud/auth/oauth/microsoft/start"
+    }
+  ],
+  "account_cases": [
+    {
+      "name": "verified_matching_email_links_existing_active_account",
+      "email_verified": true,
+      "provider_subject": "google-sub-1",
+      "facts": {
+        "linked_user_id": null,
+        "linked_user_active": false,
+        "email_owner": { "user_id": "11111111-1111-4111-8111-111111111111", "active": true },
+        "duplicate_email_rows": false,
+        "provider_slot": null
+      },
+      "expect": "link_existing:11111111-1111-4111-8111-111111111111"
+    },
+    {
+      "name": "unverified_spoofed_email_is_denied",
+      "email_verified": false,
+      "provider_subject": "google-sub-attacker",
+      "facts": {
+        "linked_user_id": null,
+        "linked_user_active": false,
+        "email_owner": { "user_id": "11111111-1111-4111-8111-111111111111", "active": true },
+        "duplicate_email_rows": false,
+        "provider_slot": null
+      },
+      "expect": "deny:email_unverified"
+    },
+    {
+      "name": "unbound_provider_subject_without_account_is_denied",
+      "email_verified": true,
+      "provider_subject": "google-sub-new",
+      "facts": {
+        "linked_user_id": null,
+        "linked_user_active": false,
+        "email_owner": null,
+        "duplicate_email_rows": false,
+        "provider_slot": null
+      },
+      "expect": "deny:account_not_linked"
+    },
+    {
+      "name": "inactive_account_is_denied",
+      "email_verified": true,
+      "provider_subject": "google-sub-inactive",
+      "facts": {
+        "linked_user_id": null,
+        "linked_user_active": false,
+        "email_owner": { "user_id": "11111111-1111-4111-8111-111111111111", "active": false },
+        "duplicate_email_rows": false,
+        "provider_slot": null
+      },
+      "expect": "deny:account_disabled"
+    },
+    {
+      "name": "duplicate_email_rows_are_denied",
+      "email_verified": true,
+      "provider_subject": "google-sub-dup",
+      "facts": {
+        "linked_user_id": null,
+        "linked_user_active": false,
+        "email_owner": { "user_id": "11111111-1111-4111-8111-111111111111", "active": true },
+        "duplicate_email_rows": true,
+        "provider_slot": null
+      },
+      "expect": "deny:account_conflict"
+    },
+    {
+      "name": "different_provider_subject_cannot_rebind_existing_slot",
+      "email_verified": true,
+      "provider_subject": "google-sub-new",
+      "facts": {
+        "linked_user_id": null,
+        "linked_user_active": false,
+        "email_owner": { "user_id": "11111111-1111-4111-8111-111111111111", "active": true },
+        "duplicate_email_rows": false,
+        "provider_slot": {
+          "user_id": "11111111-1111-4111-8111-111111111111",
+          "provider_subject": "google-sub-old"
+        }
+      },
+      "expect": "deny:account_conflict"
+    },
+    {
+      "name": "bound_subject_persists_across_logins",
+      "email_verified": true,
+      "provider_subject": "google-sub-1",
+      "facts": {
+        "linked_user_id": "11111111-1111-4111-8111-111111111111",
+        "linked_user_active": true,
+        "email_owner": { "user_id": "11111111-1111-4111-8111-111111111111", "active": true },
+        "duplicate_email_rows": false,
+        "provider_slot": {
+          "user_id": "11111111-1111-4111-8111-111111111111",
+          "provider_subject": "google-sub-1"
+        }
+      },
+      "expect": "login_existing:11111111-1111-4111-8111-111111111111"
+    },
+    {
+      "name": "disabled_bound_account_is_denied",
+      "email_verified": true,
+      "provider_subject": "google-sub-1",
+      "facts": {
+        "linked_user_id": "11111111-1111-4111-8111-111111111111",
+        "linked_user_active": false,
+        "email_owner": null,
+        "duplicate_email_rows": false,
+        "provider_slot": null
+      },
+      "expect": "deny:account_disabled"
+    }
+  ]
+}

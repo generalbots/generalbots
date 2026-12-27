@@ -1,4 +1,5 @@
 use super::*;
+use crate::ticket_update::resolve_user_id;
 
 /// #3076 — a linked contact lives in `custom_fields.contact_id`; mirror each
 /// ticket event onto that contact's XRM timeline so both users see it there.
@@ -95,20 +96,29 @@ pub async fn create_ticket(
     })?;
 
     let branch_id = tenant_branch(&state, &headers, &mut conn);
+    let subject = req.subject.trim().to_string();
+    if subject.is_empty() {
+        return Err((StatusCode::BAD_REQUEST, "subject is required".to_string()));
+    }
+    let priority = normalize_priority(req.priority.as_deref().unwrap_or("medium"))?;
     let id = Uuid::new_v4();
     let now = Utc::now();
     let ticket_number = generate_ticket_number(&mut conn, branch_id);
     let (org_id, bot_id) = org_and_bot(&mut conn, branch_id);
 
-    let due_date = req
-        .due_date
-        .and_then(|d| DateTime::parse_from_rfc3339(&d).ok())
-        .map(|d| d.with_timezone(&Utc));
-
-    let tags = match req.tags {
-        Some(tags) => tags,
-        None => Vec::new(),
+    let due_date = match req.due_date.as_deref() {
+        Some(raw) => parse_due_date(raw)?,
+        None => None,
     };
+
+    let mut assignee_id = req.assignee_id;
+    if assignee_id.is_none() {
+        if let Some(reference) = req.assignee.as_deref().map(str::trim).filter(|v| !v.is_empty()) {
+            assignee_id = Some(resolve_user_id(&mut conn, reference)?);
+        }
+    }
+
+    let tags = normalize_tags(&req.tags.unwrap_or_default());
 
     let mut custom_fields = serde_json::json!({});
     if let Some(contact_id) = req.contact_id {
@@ -120,16 +130,16 @@ pub async fn create_ticket(
         org_id,
         bot_id,
         ticket_number,
-        subject: req.subject,
+        subject,
         description: req.description,
         status: "open".to_string(),
-        priority: req.priority.unwrap_or_else(|| "medium".to_string()),
+        priority,
         category: req.category,
         source: req.source.unwrap_or_else(|| "web".to_string()),
         requester_id: None,
         requester_email: req.requester_email,
         requester_name: req.requester_name,
-        assignee_id: req.assignee_id,
+        assignee_id,
         team_id: None,
         due_date,
         first_response_at: None,
@@ -249,170 +259,6 @@ pub async fn get_ticket_with_comments(
 
     Ok(Json(TicketWithComments { ticket, comments }))
 }
-pub async fn update_ticket(
-    State(state): State<Arc<TicketsState>>,
-    headers: HeaderMap,
-    Path(id): Path<Uuid>,
-    Json(req): Json<UpdateTicketRequest>,
-) -> Result<Json<SupportTicket>, (StatusCode, String)> {
-    let mut conn = state.pool.get().map_err(|e| {
-        (StatusCode::INTERNAL_SERVER_ERROR, format!("DB error: {e}"))
-    })?;
-
-    let branch_id = tenant_branch(&state, &headers, &mut conn);
-    let now = Utc::now();
-
-    // 404 before any write: a ticket from another branch is not addressable.
-    let existing = scoped_ticket(id, branch_id)
-        .first::<SupportTicket>(&mut conn)
-        .map_err(|_| (StatusCode::NOT_FOUND, "Ticket not found".to_string()))?;
-
-    // #3076 — `status` was accepted by the request but never persisted.
-    if let Some(status) = req.status.clone() {
-        let resolved_at = if status == "resolved" || status == "closed" {
-            Some(now)
-        } else {
-            None
-        };
-        diesel::update(scoped_ticket(id, branch_id))
-            .set((
-                support_tickets::status.eq(status.clone()),
-                support_tickets::resolved_at.eq(resolved_at),
-            ))
-            .execute(&mut conn)
-            .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, format!("Update error: {e}")))?;
-        let mut updated = existing.clone();
-        updated.status = status.clone();
-        record_contact_activity(
-            &mut conn,
-            &updated,
-            branch_id,
-            "ticket",
-            format!("Ticket #{} status → {status}", updated.ticket_number),
-        );
-    }
-
-    diesel::update(scoped_ticket(id, branch_id))
-        .set(support_tickets::updated_at.eq(now))
-        .execute(&mut conn)
-        .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, format!("Update error: {e}")))?;
-
-    if let Some(subject) = req.subject {
-        diesel::update(scoped_ticket(id, branch_id))
-            .set(support_tickets::subject.eq(subject))
-            .execute(&mut conn)
-            .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, format!("Update error: {e}")))?;
-    }
-
-    if let Some(description) = req.description {
-        diesel::update(scoped_ticket(id, branch_id))
-            .set(support_tickets::description.eq(description))
-            .execute(&mut conn)
-            .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, format!("Update error: {e}")))?;
-    }
-
-    if let Some(priority) = req.priority {
-        diesel::update(scoped_ticket(id, branch_id))
-            .set(support_tickets::priority.eq(priority))
-            .execute(&mut conn)
-            .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, format!("Update error: {e}")))?;
-    }
-
-    if let Some(category) = req.category {
-        diesel::update(scoped_ticket(id, branch_id))
-            .set(support_tickets::category.eq(category))
-            .execute(&mut conn)
-            .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, format!("Update error: {e}")))?;
-    }
-
-    if let Some(assignee_id) = req.assignee_id {
-        diesel::update(scoped_ticket(id, branch_id))
-            .set(support_tickets::assignee_id.eq(Some(assignee_id)))
-            .execute(&mut conn)
-            .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, format!("Update error: {e}")))?;
-    }
-
-    if let Some(tags) = req.tags {
-        diesel::update(scoped_ticket(id, branch_id))
-            .set(support_tickets::tags.eq(tags))
-            .execute(&mut conn)
-            .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, format!("Update error: {e}")))?;
-    }
-
-    get_ticket(State(state), headers, Path(id)).await
-}
-pub async fn assign_ticket(
-    State(state): State<Arc<TicketsState>>,
-    headers: HeaderMap,
-    Path(id): Path<Uuid>,
-    Json(req): Json<AssignTicketRequest>,
-) -> Result<Json<SupportTicket>, (StatusCode, String)> {
-    let mut conn = state.pool.get().map_err(|e| {
-        (StatusCode::INTERNAL_SERVER_ERROR, format!("DB error: {e}"))
-    })?;
-
-    let branch_id = tenant_branch(&state, &headers, &mut conn);
-
-    // 404 before resolving the assignee: a foreign ticket id must not be
-    // confirmed to exist, and must never be mutated.
-    if scoped_ticket(id, branch_id)
-        .first::<SupportTicket>(&mut conn)
-        .is_err()
-    {
-        return Err((StatusCode::NOT_FOUND, "Ticket not found".to_string()));
-    }
-
-    let assignee_id = if let Some(assignee_id) = req.assignee_id {
-        assignee_id
-    } else if let Some(assignee) = req.assignee {
-        let value = assignee.trim();
-        if value.is_empty() {
-            return Err((StatusCode::BAD_REQUEST, "assignee cannot be empty".to_string()));
-        }
-        resolve_user_id(&mut conn, value)?
-    } else {
-        return Err((StatusCode::BAD_REQUEST, "assignee_id or assignee required".to_string()));
-    };
-
-    let now = Utc::now();
-
-    diesel::update(scoped_ticket(id, branch_id))
-        .set((
-            support_tickets::assignee_id.eq(Some(assignee_id)),
-            support_tickets::updated_at.eq(now),
-        ))
-        .execute(&mut conn)
-        .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, format!("Update error: {e}")))?;
-
-    get_ticket(State(state), headers, Path(id)).await
-}
-pub(super) fn resolve_user_id(conn: &mut diesel::PgConnection, value: &str) -> Result<Uuid, (StatusCode, String)> {
-    use diesel::prelude::*;
-
-    #[derive(diesel::QueryableByName)]
-    struct UserIdRow {
-        #[diesel(sql_type = diesel::sql_types::Uuid)]
-        id: Uuid,
-    }
-
-    let value_like = format!("%{value}%");
-    let row: Result<UserIdRow, diesel::result::Error> = diesel::sql_query(
-        "SELECT id FROM users WHERE LOWER(email) = LOWER($1) OR LOWER(username) = LOWER($1) OR LOWER(username) LIKE LOWER($2) LIMIT 1",
-    )
-    .bind::<diesel::sql_types::Text, _>(value)
-    .bind::<diesel::sql_types::Text, _>(&value_like)
-    .get_result(conn);
-
-    match row {
-        Ok(row) => Ok(row.id),
-        Err(diesel::result::Error::NotFound) => Err((
-            StatusCode::NOT_FOUND,
-            format!("No user found matching '{value}'. Use an existing user email or username."),
-        )),
-        Err(e) => Err((StatusCode::INTERNAL_SERVER_ERROR, format!("Query error: {e}"))),
-    }
-}
-
 #[cfg(test)]
 #[path = "get_bot_context_tests.rs"]
 mod get_bot_context_tests;

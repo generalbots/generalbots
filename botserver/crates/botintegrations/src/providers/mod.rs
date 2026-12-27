@@ -23,17 +23,26 @@ pub(crate) use crate::state::IntegrationState;
 
 pub mod aws;
 pub mod ashby;
+pub mod brevo;
 pub mod carriers;
 pub mod bluesky;
 pub mod discord;
 pub mod generic;
+pub mod threads;
 pub mod linear;
+pub mod mastodon;
 pub mod monday;
+pub mod mailjet;
 pub mod plain;
 pub mod github;
+pub mod google_business_profile;
 pub mod instagram;
+pub mod linkedin_organic;
+pub mod reddit;
 pub mod rest_client;
+pub mod sendpulse;
 pub mod stripe;
+pub mod telegram;
 pub mod plaid;
 pub mod pluggy;
 pub mod truelayer;
@@ -130,6 +139,8 @@ const VALUE_TOKEN_PREFIXES: &[&str] = &[
     "ghu_",
     "ghs_",
     "ghr_",
+    "xkeysib-",
+    "xsmtpsib-",
 ];
 
 /// Minimum number of body characters after a token prefix before the value
@@ -217,6 +228,14 @@ mod tests {
             crate::providers::stripe::STRIPE_IMPLEMENTED_ACTIONS
         );
         assert_eq!(stripe_names.len(), 10);
+    }
+
+    #[test]
+    fn registry_exposes_mailjet_catalog_actions() {
+        let names = implemented_action_names("mailjet");
+        assert_eq!(names, crate::providers::mailjet::MAILJET_IMPLEMENTED_ACTIONS);
+        assert_eq!(names.len(), 5);
+        assert!(names.iter().all(|key| key.starts_with("mailjet.")));
     }
 
     #[test]
@@ -326,6 +345,7 @@ mod tests {
             "ynab", "youtube_analytics", "zendesk", "zoom",
             "plain", "ashby", "bluesky", "instagram",
             "ups", "fedex", "monday", "linear",
+            "mailjet", "sendpulse", "brevo",
         ];
         let registered = registry();
         assert!(registered.len() >= slugs.len());

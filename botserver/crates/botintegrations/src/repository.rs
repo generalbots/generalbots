@@ -2,6 +2,8 @@ use chrono::{DateTime, Utc};
 use diesel::prelude::*;
 use uuid::Uuid;
 
+use crate::credential_ref::vault_item_id_from_configuration;
+use crate::credential_store;
 use crate::error::IntegrationError;
 use crate::models::ConnectionEvent;
 use crate::rows::{ConnectionRow, EventRow};
@@ -32,6 +34,44 @@ pub struct NewConnectionInsert<'a> {
     pub expires_at: Option<DateTime<Utc>>,
 }
 
+/// Resolves the Vault path a connection reads from. A connection carrying a
+/// `vault_ref` reads the Vault item's canonical path, so rotating the item is
+/// picked up on the next use without recreating the connection. Vault ACLs
+/// still gate branch-shared connections: a caller must own the item or hold a
+/// share (system-owned branch connections are exempt).
+fn resolve_vault_reference(
+    conn: &mut PgConnection,
+    scope: &ConnectionScope,
+    row: &mut ConnectionRow,
+) -> Result<(), IntegrationError> {
+    let Some(item_id) = vault_item_id_from_configuration(&row.configuration) else {
+        return Ok(());
+    };
+    let Some(item) =
+        credential_store::find_vault_item_by_id(conn, scope.org_id, item_id)?
+    else {
+        log::warn!(
+            "integration connection {} references missing Vault item {}",
+            row.id,
+            item_id
+        );
+        return Ok(());
+    };
+    let shared = credential_store::has_share(conn, item.id, scope.owner_user_id())?;
+    let system_branch = row.owner_user_id == Uuid::nil() && row.visibility == "branch";
+    if item.owner_user_id == scope.owner_user_id() || shared || system_branch {
+        row.vault_path = item.vault_path;
+        row.credential_version = item.credential_version;
+    } else {
+        log::warn!(
+            "integration connection {} Vault item {} is not shared with caller",
+            row.id,
+            item_id
+        );
+    }
+    Ok(())
+}
+
 pub fn list(
     conn: &mut PgConnection,
     scope: &ConnectionScope,
@@ -47,12 +87,16 @@ pub fn list(
          AND status <> 'revoked' \
          ORDER BY created_at DESC LIMIT 500"
     };
-    Ok(diesel::sql_query(statement)
+    let mut rows: Vec<ConnectionRow> = diesel::sql_query(statement)
         .bind::<diesel::sql_types::Uuid, _>(scope.org_id)
         .bind::<diesel::sql_types::Uuid, _>(scope.branch_id)
         .bind::<diesel::sql_types::Uuid, _>(scope.bot_id)
         .bind::<diesel::sql_types::Uuid, _>(scope.owner_user_id())
-        .load(conn)?)
+        .load(conn)?;
+    for row in &mut rows {
+        resolve_vault_reference(conn, scope, row)?;
+    }
+    Ok(rows)
 }
 
 pub fn get(
@@ -60,7 +104,7 @@ pub fn get(
     scope: &ConnectionScope,
     connection_id: Uuid,
 ) -> Result<Option<ConnectionRow>, IntegrationError> {
-    Ok(diesel::sql_query(
+    let mut row: Option<ConnectionRow> = diesel::sql_query(
         "SELECT * FROM integration_connections \
          WHERE id = $5 AND org_id = $1 AND branch_id = $2 AND bot_id = $3 AND owner_user_id = $4 \
          LIMIT 1",
@@ -71,7 +115,11 @@ pub fn get(
     .bind::<diesel::sql_types::Uuid, _>(scope.owner_user_id())
     .bind::<diesel::sql_types::Uuid, _>(connection_id)
     .get_result(conn)
-    .optional()?)
+    .optional()?;
+    if let Some(found) = row.as_mut() {
+        resolve_vault_reference(conn, scope, found)?;
+    }
+    Ok(row)
 }
 
 pub fn find_active_by_provider(
@@ -79,7 +127,7 @@ pub fn find_active_by_provider(
     scope: &ConnectionScope,
     provider_slug: &str,
 ) -> Result<Option<ConnectionRow>, IntegrationError> {
-    Ok(diesel::sql_query(
+    let mut row: Option<ConnectionRow> = diesel::sql_query(
         "SELECT * FROM integration_connections \
          WHERE provider_slug = $5 AND status = 'active' \
          AND org_id = $1 AND branch_id = $2 AND bot_id = $3 \
@@ -93,7 +141,11 @@ pub fn find_active_by_provider(
     .bind::<diesel::sql_types::Uuid, _>(scope.owner_user_id())
     .bind::<diesel::sql_types::Text, _>(provider_slug)
     .get_result(conn)
-    .optional()?)
+    .optional()?;
+    if let Some(found) = row.as_mut() {
+        resolve_vault_reference(conn, scope, found)?;
+    }
+    Ok(row)
 }
 
 /// Active connection of this provider owned by the caller (#3523).
@@ -308,6 +360,27 @@ pub fn increment_credential_version(
     .bind::<diesel::sql_types::Uuid, _>(connection_id)
     .get_result(conn)?;
     Ok(row.credential_version)
+}
+
+pub fn set_credential_version(
+    conn: &mut PgConnection,
+    scope: &ConnectionScope,
+    connection_id: Uuid,
+    version: i64,
+) -> Result<bool, IntegrationError> {
+    let affected = diesel::sql_query(
+        "UPDATE integration_connections \
+         SET credential_version = $5, last_refreshed_at = NOW(), updated_at = NOW() \
+         WHERE id = $6 AND org_id = $1 AND branch_id = $2 AND bot_id = $3 AND owner_user_id = $4",
+    )
+    .bind::<diesel::sql_types::Uuid, _>(scope.org_id)
+    .bind::<diesel::sql_types::Uuid, _>(scope.branch_id)
+    .bind::<diesel::sql_types::Uuid, _>(scope.bot_id)
+    .bind::<diesel::sql_types::Uuid, _>(scope.owner_user_id())
+    .bind::<diesel::sql_types::BigInt, _>(version)
+    .bind::<diesel::sql_types::Uuid, _>(connection_id)
+    .execute(conn)?;
+    Ok(affected > 0)
 }
 
 pub fn delete_row(

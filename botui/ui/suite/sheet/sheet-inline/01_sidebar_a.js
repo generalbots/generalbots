@@ -97,8 +97,13 @@ function newSheet(arg) {
             (!D.getSheetInstance || D.getSheetInstance(ctx.winId || inst.windowId) === inst);
     }
     fetch('/api/sheet/new').then(function(r){
-        return r.json().then(function(s) {
-            if (!r.ok) throw new Error((s && s.error) || ('HTTP ' + r.status));
+        return r.json().catch(function () { return {}; }).then(function(s) {
+            if (!r.ok) {
+                var err = new Error((s && s.error) || ('HTTP ' + r.status));
+                err.status = r.status;
+                err.code = (s && s.code) || '';
+                throw err;
+            }
             if (!s || typeof s !== 'object' || Array.isArray(s) ||
                     typeof s.id !== 'string' || !s.id.trim() ||
                     s.id === 'current' || s.id === 'loading' ||
@@ -167,6 +172,7 @@ function newSheet(arg) {
             VG.requestSeq = (VG.requestSeq || 0) + 1;
             VG.totalRows = Math.max(VG.totalRows || 0, 50);
             VG.render();
+            document.dispatchEvent(new CustomEvent("gb-sheet-tab", { detail: { index: 0, windowId: ctx.winId }, bubbles: true }));
             if (active && D.setActiveSheetInstance) D.setActiveSheetInstance(inst);
             if (active) {
                 if (window.SheetAdvanced && window.SheetAdvanced.sync) window.SheetAdvanced.sync();
@@ -191,6 +197,15 @@ function newSheet(arg) {
         if (!isCurrent()) return;
         window.gbLogError ? gbLogError(fetchError, "newSheet")
                             : console.error("newSheet", fetchError);
+        var host = _q(ctx, '#sheet-content');
+        if (host && typeof gbSheetShowLoadError === 'function') {
+            gbSheetShowLoadError(host, {
+                message: fetchError && fetchError.message ? fetchError.message : '',
+                status: (fetchError && fetchError.status) || 0,
+                code: (fetchError && fetchError.code) || '',
+                onRetry: function () { newSheet(arg); }
+            });
+        }
       });
 }
 function _sheetCatalogState(body) {
@@ -498,7 +513,7 @@ function loadSheet(id, cell) {
     try { sessionStorage.setItem("sheet_active_index", "0"); } catch (_) { window.gbLogError ? gbLogError(_, "loadSheet") : console.error("loadSheet", _); }
     document.dispatchEvent(new CustomEvent("gb-sheet-tab", { detail: { index: 0, windowId: ctx.winId }, bubbles: true }));
     var host = _q(ctx, '#sheet-content') || document.getElementById('sheet-content');
-    if (host) host.innerHTML = '<div style="padding:20px;color:var(--sheet-muted, var(--id-gray-400));text-align:center;">' + _t('sheet-loading', 'Loading...') + '</div>';
+    if (host) host.innerHTML = '<div role="status" aria-live="polite" style="padding:20px;color:var(--sheet-muted, var(--id-gray-400));text-align:center;">' + _t('sheet-loading', 'Loading...') + '</div>';
     // #3701 — paint the bounded first window while the whole-workbook read is
     // still in flight, so a large model does not keep the canvas blank until
     // every cell has crossed the wire. The pipeline ignores a superseded open.
@@ -514,8 +529,13 @@ function loadSheet(id, cell) {
         } catch (_) { /* the full read below remains the source of truth */ }
     }
     fetch('/api/sheet/load?id=' + encodeURIComponent(id)).then(function(r){
-        return r.json().then(function(j) {
-            if (!r.ok) throw new Error((j && j.error) || ('HTTP ' + r.status));
+        return r.json().catch(function () { return {}; }).then(function(j) {
+            if (!r.ok) {
+                var err = new Error((j && j.error) || ('HTTP ' + r.status));
+                err.status = r.status;
+                err.code = (j && j.code) || '';
+                throw err;
+            }
             return j;
         });
     }).then(function(sheet){
@@ -559,7 +579,12 @@ function loadSheet(id, cell) {
             window.__LOADED_SHEET = previousSheet;
             window.__SHEET_LOAD_ERROR = null;
         } else {
-            var loadError = { message: message, requestedId: id };
+            var loadError = {
+                message: message,
+                status: (err && err.status) || 0,
+                code: (err && err.code) || '',
+                requestedId: id
+            };
             if (ctx.inst) ctx.inst.loadError = loadError;
             window.__SHEET_LOAD_ERROR = loadError;
         }
@@ -567,6 +592,8 @@ function loadSheet(id, cell) {
         if (!host) return;
         gbSheetShowLoadError(host, {
             message: message || _t('sheet-sidebar-load-error', 'Error loading sheets.'),
+            status: (err && err.status) || 0,
+            code: (err && err.code) || '',
             preserveHost: !!previousSheet,
             onRetry: function () { loadSheet(id, cell); }
         });
@@ -1194,6 +1221,29 @@ function sheetNotify(message, isError) {
     document.body.appendChild(notif);
     setTimeout(function() { notif.remove(); }, isError ? 5000 : 2000);
 }
+function gbSheetLoadErrorMessage(info) {
+    info = info || {};
+    var key = 'sheet-load-failed';
+    var fallback = 'The spreadsheet could not be loaded.';
+    if (info.code === 'sheet_unauthenticated' || info.status === 401) {
+        key = 'sheet-permission-signin';
+        fallback = 'Sign in to open this workbook.';
+    } else if (info.status === 403 || info.code === 'sheet_permission_denied') {
+        key = 'sheet-permission-denied';
+        fallback = 'You do not have permission to open this workbook.';
+    } else if (info.status === 404 || info.code === 'sheet_not_found') {
+        key = 'sheet-not-found';
+        fallback = 'This workbook was not found.';
+    }
+    if (info.status || info.code) {
+        var mapped = typeof _t === 'function' ? _t(key, fallback) : fallback;
+        if (mapped && mapped !== key) return mapped;
+        return fallback;
+    }
+    if (info.message) return info.message;
+    var localized = typeof _t === 'function' ? _t(key, fallback) : fallback;
+    return localized && localized !== key ? localized : fallback;
+}
 function gbSheetShowLoadError(host, info) {
     info = info || {};
     if (!host) return;
@@ -1205,7 +1255,7 @@ function gbSheetShowLoadError(host, info) {
         (info.preserveHost ? 'position:sticky;top:0;z-index:10;background:var(--sheet-bg, var(--id-paper));' : '');
     var title = document.createElement('div');
     title.style.cssText = 'font-weight:600;margin-bottom:8px;';
-    title.textContent = info.message || 'The spreadsheet could not be loaded.';
+    title.textContent = gbSheetLoadErrorMessage(info);
     var hint = document.createElement('div');
     hint.style.cssText = 'font-size: var(--id-text-xs);color:var(--sheet-muted, #94a3b8);margin-bottom:16px;';
     // #3731 — when the previous workbook is still bound and unchanged, say so;

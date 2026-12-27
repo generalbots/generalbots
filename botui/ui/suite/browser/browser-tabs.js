@@ -74,6 +74,14 @@
             if (index < 0 || index >= state.pages.length) return;
             var page = state.pages[index];
             ctx.cancelPage(page);
+            if (ctx.onTabClosed && page) {
+                ctx.onTabClosed({
+                    url: page.url || "",
+                    title: page.title || "",
+                    history: (page.history || []).slice(),
+                    historyIndex: page.historyIndex
+                });
+            }
             if (page && page.pageEl) page.pageEl.remove();
             state.pages.splice(index, 1);
             if (index < state.activePage) state.activePage -= 1;

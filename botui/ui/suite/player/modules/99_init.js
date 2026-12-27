@@ -305,6 +305,14 @@ function plBindActions() {
     });
 }
 
+async function plWarmPlayerBackend() {
+    try {
+        await plJson("/api/player/formats", { method: "GET" });
+    } catch (error) {
+        void error;
+    }
+}
+
 async function plInit() {
     const app = document.getElementById("player-app");
     if (app) {
@@ -326,6 +334,8 @@ async function plInit() {
     plSyncControls();
     const type = document.getElementById("file-type");
     if (type) type.textContent = "--";
+    await plWarmPlayerBackend();
+    if (!plOwnerCanRender(owner)) return;
     await Promise.allSettled([plLoadLibrary(owner), plLoadRecent(owner), plLoadPlaylists(owner)]);
     if (!plOwnerCanRender(owner)) return;
     await plStartDeepLink(owner);

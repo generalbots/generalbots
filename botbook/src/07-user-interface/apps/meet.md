@@ -54,6 +54,16 @@ Signing out ends the call and stops camera previews and screen sharing. If a bro
 
 Recording links omit sign-in credentials. With cookie authentication, playback can start while the video loads. If your host uses a bearer token, Meet downloads the recording into browser memory before playback. Large recordings can take longer to start.
 
+### Sample workspace
+
+The branch common pack (`branch/common/platform.rs` `seed_meet`) seeds one
+active meeting room with code `SAMPLE-ROOM`, one published minutes record and
+one open follow-up action per branch. Row ids are deterministic branch-bound
+UUIDv5 values inserted with `ON CONFLICT (id) DO NOTHING`; the seed starts no
+call and sends no invitation. Live room creation, join links, participant state
+and in-meeting chat remain the branch-scoped meeting API and WebSocket surfaces;
+the two-browser UAT checklist is in `UAT.md`.
+
 ### Layouts
 
 | Layout | Best For |

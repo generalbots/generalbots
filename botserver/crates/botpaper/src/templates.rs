@@ -1,7 +1,8 @@
 use crate::state::PaperState;
 use axum::{
     extract::State,
-    response::{Html, IntoResponse},
+    http::{HeaderMap, StatusCode},
+    response::{IntoResponse, Response},
 };
 use chrono::Utc;
 use std::fmt::Write;
@@ -9,157 +10,124 @@ use std::sync::Arc;
 use uuid::Uuid;
 
 use super::auth::PaperUser;
-use super::handlers::handle_new_document;
+use super::handlers::{created_document_response, error_response, handle_new_document};
+use super::models::Document;
 use super::storage::save_document_to_drive;
-use super::utils::format_document_content;
+
+async fn finish_template(
+    state: Arc<PaperState>,
+    user: PaperUser,
+    headers: HeaderMap,
+    doc_id: String,
+    title: String,
+    content: String,
+) -> Response {
+    let owner = user.owner_id().to_string();
+    match save_document_to_drive(&state, &owner, &doc_id, &title, &content, false).await {
+        Ok(path) => {
+            let now = Utc::now();
+            let doc = Document {
+                id: doc_id,
+                title,
+                content,
+                owner_id: owner,
+                storage_path: path,
+                created_at: now,
+                updated_at: now,
+            };
+            created_document_response(&headers, &doc)
+        }
+        Err(error) => {
+            log::warn!("paper template write failed: {error}");
+            error_response(
+                &headers,
+                StatusCode::INTERNAL_SERVER_ERROR,
+                "paper-save-failed",
+                "Could not save the document.",
+            )
+        }
+    }
+}
 
 pub async fn handle_template_blank(
     State(state): State<Arc<PaperState>>,
     user: PaperUser,
-) -> impl IntoResponse {
-    handle_new_document(State(state), user).await
+    headers: HeaderMap,
+) -> Response {
+    handle_new_document(State(state), user, headers)
+        .await
+        .into_response()
 }
 
 pub async fn handle_template_meeting(
     State(state): State<Arc<PaperState>>,
     user: PaperUser,
-) -> impl IntoResponse {
-    let user_identifier = user.owner_id().to_string();
-
+    headers: HeaderMap,
+) -> Response {
     let doc_id = Uuid::new_v4().to_string();
     let title = "Meeting Notes".to_string();
     let now = Utc::now();
-
     let mut content = String::new();
     content.push_str("# Meeting Notes\n\n");
-    if let Err(e) = writeln!(content, "**Date:** {}\n", now.format("%Y-%m-%d")) { log::warn!("paper template write failed: {e}"); }
-    content.push_str("**Attendees:**\n- \n\n");
-    content.push_str("## Agenda\n\n1. \n\n");
-    content.push_str("## Discussion\n\n\n\n");
-    content.push_str("## Action Items\n\n- [ ] \n\n");
-    content.push_str("## Next Steps\n\n");
-
-    if let Err(e) = save_document_to_drive(&state, &user_identifier, &doc_id, &title, &content, false).await {
-        log::warn!("paper template write failed: {e}");
+    if let Err(error) = writeln!(content, "**Date:** {}\n", now.format("%Y-%m-%d")) {
+        log::warn!("paper template write failed: {error}");
     }
-
-    Html(format_document_content(&title, &content))
+    content.push_str("**Attendees:**\n- \n\n## Agenda\n\n1. \n\n## Discussion\n\n\n\n## Action Items\n\n- [ ] \n\n## Next Steps\n\n");
+    finish_template(state, user, headers, doc_id, title, content).await
 }
 
 pub async fn handle_template_todo(
     State(state): State<Arc<PaperState>>,
     user: PaperUser,
-) -> impl IntoResponse {
-    let user_identifier = user.owner_id().to_string();
-
+    headers: HeaderMap,
+) -> Response {
     let doc_id = Uuid::new_v4().to_string();
     let title = "To-Do List".to_string();
-
-    let mut content = String::new();
-    content.push_str("# To-Do List\n\n");
-    content.push_str("## High Priority\n\n- [ ] \n\n");
-    content.push_str("## Medium Priority\n\n- [ ] \n\n");
-    content.push_str("## Low Priority\n\n- [ ] \n\n");
-    content.push_str("## Completed\n\n- [x] Example completed task\n");
-
-    if let Err(e) = save_document_to_drive(&state, &user_identifier, &doc_id, &title, &content, false).await {
-        log::warn!("paper template write failed: {e}");
-    }
-
-    Html(format_document_content(&title, &content))
+    let content = "# To-Do List\n\n## High Priority\n\n- [ ] \n\n## Medium Priority\n\n- [ ] \n\n## Low Priority\n\n- [ ] \n\n## Completed\n\n- [x] Example completed task\n".to_string();
+    finish_template(state, user, headers, doc_id, title, content).await
 }
 
 pub async fn handle_template_research(
     State(state): State<Arc<PaperState>>,
     user: PaperUser,
-) -> impl IntoResponse {
-    let user_identifier = user.owner_id().to_string();
-
+    headers: HeaderMap,
+) -> Response {
     let doc_id = Uuid::new_v4().to_string();
     let title = "Research Notes".to_string();
-
-    let mut content = String::new();
-    content.push_str("# Research Notes\n\n");
-    content.push_str("## Topic\n\n\n\n");
-    content.push_str("## Research Questions\n\n1. \n\n");
-    content.push_str("## Sources\n\n- \n\n");
-    content.push_str("## Key Findings\n\n\n\n");
-    content.push_str("## Analysis\n\n\n\n");
-    content.push_str("## Conclusions\n\n\n\n");
-    content.push_str("## References\n\n");
-
-    if let Err(e) = save_document_to_drive(&state, &user_identifier, &doc_id, &title, &content, false).await {
-        log::warn!("paper template write failed: {e}");
-    }
-
-    Html(format_document_content(&title, &content))
+    let content = "# Research Notes\n\n## Topic\n\n\n\n## Research Questions\n\n1. \n\n## Sources\n\n- \n\n## Key Findings\n\n\n\n## Analysis\n\n\n\n## Conclusions\n\n\n\n## References\n".to_string();
+    finish_template(state, user, headers, doc_id, title, content).await
 }
 
 pub async fn handle_template_report(
     State(state): State<Arc<PaperState>>,
     user: PaperUser,
-) -> impl IntoResponse {
-    let user_identifier = user.owner_id().to_string();
-
+    headers: HeaderMap,
+) -> Response {
     let doc_id = Uuid::new_v4().to_string();
     let title = "Report".to_string();
     let now = Utc::now();
-
     let mut content = String::new();
     content.push_str("# Report\n\n");
-    if let Err(e) = writeln!(content, "**Date:** {}\n", now.format("%Y-%m-%d")) { log::warn!("paper template write failed: {e}"); }
-    content.push_str("**Author:**\n\n");
-    content.push_str("---\n\n");
-    content.push_str("## Executive Summary\n\n\n\n");
-    content.push_str("## Introduction\n\n\n\n");
-    content.push_str("## Background\n\n\n\n");
-    content.push_str(
-        "## Findings\n\n### Key Finding 1\n\n\n\n### Key Finding 2\n\n\n\n",
-    );
-    content.push_str("## Analysis\n\n\n\n");
-    content.push_str("## Recommendations\n\n1. \n2. \n3. \n\n");
-    content.push_str("## Conclusion\n\n\n\n");
-    content.push_str("## Appendix\n\n");
-
-    if let Err(e) = save_document_to_drive(&state, &user_identifier, &doc_id, &title, &content, false).await {
-        log::warn!("paper template write failed: {e}");
+    if let Err(error) = writeln!(content, "**Date:** {}\n", now.format("%Y-%m-%d")) {
+        log::warn!("paper template write failed: {error}");
     }
-
-    Html(format_document_content(&title, &content))
+    content.push_str("**Author:**\n\n---\n\n## Executive Summary\n\n\n\n## Introduction\n\n\n\n## Background\n\n\n\n## Findings\n\n### Key Finding 1\n\n\n\n### Key Finding 2\n\n\n\n## Analysis\n\n\n\n## Recommendations\n\n1. \n2. \n3. \n\n## Conclusion\n\n\n\n## Appendix\n\n");
+    finish_template(state, user, headers, doc_id, title, content).await
 }
 
 pub async fn handle_template_letter(
     State(state): State<Arc<PaperState>>,
     user: PaperUser,
-) -> impl IntoResponse {
-    let user_identifier = user.owner_id().to_string();
-
+    headers: HeaderMap,
+) -> Response {
     let doc_id = Uuid::new_v4().to_string();
     let title = "Letter".to_string();
     let now = Utc::now();
-
     let mut content = String::new();
-    content.push_str("[Your Name]\n");
-    content.push_str("[Your Address]\n");
-    content.push_str("[City, State ZIP]\n");
-    content.push_str("[Your Email]\n\n");
-    if let Err(e) = writeln!(content, "{}\n", now.format("%B %d, %Y")) { log::warn!("paper template write failed: {e}"); }
-    content.push_str("[Recipient Name]\n");
-    content.push_str("[Recipient Title]\n");
-    content.push_str("[Company/Organization]\n");
-    content.push_str("[Address]\n");
-    content.push_str("[City, State ZIP]\n\n");
-    content.push_str("Dear [Recipient Name],\n\n");
-    content.push_str("[Opening paragraph - State the purpose of your letter]\n\n");
-    content.push_str("[Body paragraph(s) - Provide details, explanations, or supporting information]\n\n");
-    content.push_str("[Closing paragraph - Summarize, request action, or express appreciation]\n\n");
-    content.push_str("Sincerely,\n\n\n");
-    content.push_str("[Your Signature]\n");
-    content.push_str("[Your Typed Name]\n");
-
-    if let Err(e) = save_document_to_drive(&state, &user_identifier, &doc_id, &title, &content, false).await {
-        log::warn!("paper template write failed: {e}");
+    content.push_str("[Your Name]\n[Your Address]\n[City, State ZIP]\n[Your Email]\n\n");
+    if let Err(error) = writeln!(content, "{}\n", now.format("%B %d, %Y")) {
+        log::warn!("paper template write failed: {error}");
     }
-
-    Html(format_document_content(&title, &content))
+    content.push_str("[Recipient Name]\n[Recipient Title]\n[Company/Organization]\n[Address]\n[City, State ZIP]\n\nDear [Recipient Name],\n\n[Opening paragraph - State the purpose of your letter]\n\n[Body paragraph(s) - Provide details, explanations, or supporting information]\n\n[Closing paragraph - Summarize, request action, or express appreciation]\n\nSincerely,\n\n\n[Your Signature]\n[Your Typed Name]\n");
+    finish_template(state, user, headers, doc_id, title, content).await
 }

@@ -182,6 +182,53 @@ fn an_authenticated_request_resolves_the_caller() {
     let anonymous = AuthenticatedUser::anonymous();
     let caller = require_caller(&headers_with(&token(live_claims())), &anonymous).expect("caller");
     assert_eq!(caller.user_id, USER);
+    assert_eq!(caller.org_id, Some(ORG));
+    assert_eq!(caller.branch_id, Some(BRANCH));
+}
+
+#[test]
+fn middleware_authenticated_caller_keeps_verified_branch_and_org_claims() {
+    let user = AuthenticatedUser::new(USER, "user".to_string()).with_organization(ORG);
+    let caller = require_caller(&headers_with(&token(live_claims())), &user).expect("caller");
+    assert_eq!(caller.user_id, USER);
+    assert_eq!(caller.org_id, Some(ORG));
+    assert_eq!(caller.branch_id, Some(BRANCH));
+}
+
+#[test]
+fn middleware_authenticated_caller_without_token_has_no_branch_claim() {
+    let user = AuthenticatedUser::new(USER, "user".to_string()).with_organization(ORG);
+    let caller = require_caller(&HeaderMap::new(), &user).expect("caller");
+    assert_eq!(caller.user_id, USER);
+    assert_eq!(caller.org_id, Some(ORG));
+    assert_eq!(caller.branch_id, None);
+}
+
+#[test]
+fn http_only_cookie_token_resolves_branch_org_and_owner() {
+    let mut headers = HeaderMap::new();
+    let cookie = format!("theme=dark; gb-access-token={}; lang=en", token(live_claims()));
+    let value = HeaderValue::from_str(&cookie).expect("cookie header");
+    headers.insert("cookie", value);
+    let anonymous = AuthenticatedUser::anonymous();
+    let caller = require_caller(&headers, &anonymous).expect("caller");
+    assert_eq!(caller.user_id, USER);
+    assert_eq!(caller.org_id, Some(ORG));
+    assert_eq!(caller.branch_id, Some(BRANCH));
+}
+
+#[test]
+fn forged_cookie_branch_claim_is_ignored_for_authenticated_middleware_user() {
+    // A forged token cannot widen the authenticated middleware identity to
+    // another branch: the claim is only read after signature verification.
+    let forged = sign_with(live_claims(), "attacker-controlled-secret");
+    let mut headers = HeaderMap::new();
+    let cookie = format!("gb-access-token={forged}");
+    let value = HeaderValue::from_str(&cookie).expect("cookie header");
+    headers.insert("cookie", value);
+    let user = AuthenticatedUser::new(USER, "user".to_string()).with_organization(ORG);
+    let caller = require_caller(&headers, &user).expect("caller");
+    assert_eq!(caller.branch_id, None);
 }
 
 #[test]

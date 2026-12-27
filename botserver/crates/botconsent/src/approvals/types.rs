@@ -16,6 +16,7 @@ use uuid::Uuid;
 pub struct CallerPrincipal {
     pub user_id: Uuid,
     pub tenant: String,
+    pub branch: String,
     pub actor: String,
 }
 
@@ -25,8 +26,15 @@ impl CallerPrincipal {
         Self {
             user_id,
             tenant,
+            branch: String::new(),
             actor: user_id.to_string(),
         }
+    }
+
+    #[must_use]
+    pub fn with_branch(mut self, branch: String) -> Self {
+        self.branch = branch;
+        self
     }
 }
 
