@@ -14,7 +14,7 @@
   }
 
   function lastFrameAt(cam) {
-    return cam && (cam.last_seen || cam.last_frame_at || cam.last_confirmed_at || cam.updated_at);
+    return cam && (cam.last_seen || cam.last_frame_at || cam.last_confirmed_at);
   }
 
   function hasFreshFrame(cam) {
