@@ -120,10 +120,16 @@ comparison evidence, the A02 comparison stays `UNVERIFIED`.
   `office_q04.status: declared-pending-measurement`; the declared ceilings are
   provisional targets to ratify from observed run artifacts, not measurements.
   No latency, RSS or byte number is committed to the repository.
-* **Cold/warm scope.** The harness invokes a fresh adapter process for every
-  sample, cold samples first on freshly materialised fixtures and warm samples
-  afterwards. The adapter does not carry in-process warm state between
-  samples.
+* **Cold/warm scope.** The harness materializes one fixture per workload and
+  reuses that path for all samples. Each sample gets a fresh adapter process,
+  but the harness does not clear the operating-system page cache between
+  processes. Only the first access can be considered a first-access
+  observation; later samples in the `cold` stage are not proven cold-cache
+  runs. `warm` means a later fresh process reading the already-used fixture,
+  not a warm in-process library session. Treat the report's cold/warm
+  distinction as **UNVERIFIED for cache state** until an authorized runner
+  provides a cache-control method or the protocol is revised. Do not ratify
+  cold/warm budgets from the labels alone.
 * **Large generated fixtures.** As noted above, strict open rejects the
   OOXML-like `officestress:` fixtures, so the bounded synthetic fallback is
   what gets measured for large classes. Large-class results therefore do not
