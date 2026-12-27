@@ -54,6 +54,12 @@
     return id === "current" || id === "new" ? "" : id;
   }
 
+  function hasGeneratedDeck(result) {
+    var deck = result && result.deck;
+    return !!deck && typeof deck.id === "string" && !!deck.id.trim() &&
+      Array.isArray(deck.slides) && deck.slides.length > 0;
+  }
+
   function openSlideIndex() {
     var canvas = document.getElementById("slide-canvas");
     var index = canvas ? parseInt(canvas.dataset.slideId, 10) : NaN;
@@ -94,8 +100,9 @@
         return response.json();
       })
       .then(function (result) {
-        var slides = result && result.deck && result.deck.slides ? result.deck.slides.length : 0;
-        var deckId = result && result.deck ? result.deck.id : "";
+        if (!hasGeneratedDeck(result)) throw new Error("Invalid deck generation response");
+        var slides = result.deck.slides.length;
+        var deckId = result.deck.id;
         var message = t("slides-deck-generated", "Generated {count} slides.").replace("{count}", String(slides));
         if (result && result.poster && result.poster.slides && result.poster.slides.length) {
           message += " " + t("slides-deck-generated-poster", "A poster was created too.");
