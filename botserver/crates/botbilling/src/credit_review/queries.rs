@@ -85,7 +85,7 @@ pub(crate) fn credit_trace_links(
     Ok((connection_id, links.import_run_id))
 }
 
-const CREDIT_SELECT: &str = "SELECT t.id, t.account_id, t.kind, t.amount, t.currency, t.status, \
+const CREDIT_SELECT: &str = "SELECT t.id, t.kind, t.side, t.amount, t.currency, t.status, \
     t.external_reference, t.counterparty, t.booked_at, t.connection_id, t.import_run_id, \
     a.bank AS account_bank, a.account_number AS account_number, \
     a.branch_id AS account_branch, a.status AS account_status \

@@ -95,6 +95,12 @@ pub(crate) async fn confirm(
                     ReviewError::CreditNotFound.to_string(),
                 ));
             }
+            if !super::model::incoming_credit_allowed(&credit_row) {
+                return Err(DecisionError::api(
+                    StatusCode::CONFLICT,
+                    ReviewError::CreditNotPosted.to_string(),
+                ));
+            }
             if let Some(previous) =
                 stored_response(tx, branch_id, idempotency_key, &fingerprint)?
             {
