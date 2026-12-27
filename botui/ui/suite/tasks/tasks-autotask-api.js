@@ -1,5 +1,7 @@
 "use strict";
 (function () {
+  var LIST_TIMEOUT_MS = 15000;
+
   function authHeaders() {
     var session = window.GBSessionCompat;
     return session ? session.headers(null, { management: true }) : {};
@@ -40,16 +42,24 @@
     if (!list) return;
     var botId = resolveBotId();
     var url = "/api/autotask/tasks" + (botId ? "?bot_id=" + encodeURIComponent(botId) : "");
-    fetch(url, { headers: authHeaders() })
-      .then(function (r) { return r.json(); })
+    var timeoutId;
+    var timeout = new Promise(function (resolve, reject) {
+      timeoutId = window.setTimeout(function () {
+        reject(new Error("AutoTask list request timed out"));
+      }, LIST_TIMEOUT_MS);
+    });
+    var request = fetch(url, { headers: authHeaders() })
+      .then(function (r) { return r.json(); });
+    Promise.race([request, timeout])
       .then(function (rows) {
-        if (!list.isConnected) return;
+        var target = listEl();
+        if (!target || !target.isConnected) return;
         if (!Array.isArray(rows) || !rows.length) {
-          list.innerHTML =
+          target.innerHTML =
             '<div class="autotask-items-empty">No AutoTask items yet — create one above.</div>';
           return;
         }
-        list.innerHTML = rows
+        target.innerHTML = rows
           .map(function (row) {
             var title = row.title || "automation";
             var status = row.status || "pending";
@@ -65,16 +75,20 @@
             );
           })
           .join("");
-        list.querySelectorAll("[data-item-edit]").forEach(function (btn) {
+        target.querySelectorAll("[data-item-edit]").forEach(function (btn) {
           btn.addEventListener("click", function () {
             editItemSource(btn.getAttribute("data-item-edit"));
           });
         });
       })
       .catch(function () {
-        if (list.isConnected) {
-          list.innerHTML = '<div class="autotask-items-empty">Could not load AutoTask items.</div>';
+        var target = listEl();
+        if (target && target.isConnected) {
+          target.innerHTML = '<div class="autotask-items-empty">Could not load AutoTask items.</div>';
         }
+      })
+      .then(function () {
+        window.clearTimeout(timeoutId);
       });
   }
 
