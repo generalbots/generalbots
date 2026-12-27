@@ -566,7 +566,7 @@ qa_fixture = "pending"
 qa_issue = 4163
 qa_fixture_issue = 4163
 no_api = true
-reason = "countdown widget driven entirely by the browser event loop, no persistence"
+reason = "browser countdown with local phase, routine and Chat preference storage per desktop identity and branch, including one-time 25/5/1 minute presets (#4783)"
 issue = 2119
 
 [app.vault]
