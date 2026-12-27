@@ -428,7 +428,12 @@ async function loadProjectData(projectId, options) {
         currentContractualMilestoneId = resolveContractualMilestoneId(stagedProject, tasks);
         currentTasksLoaded = true;
         currentProjectAnalysis = analysis;
-        resources.forEach((r) => { resourceById[r.id] = r.name || r.email || r.id; });
+        resources.forEach((r) => {
+            // Resource reads are optional. Ignore malformed entries instead of
+            // letting one null/missing-id row abort an otherwise valid project load.
+            if (!r || typeof r !== 'object' || r.id == null || r.id === '') return;
+            resourceById[r.id] = r.name || r.email || r.id;
+        });
 
         tasks.forEach((t) => { taskNameCache[t.id] = t.name || t.title || t.id; });
         currentTasks = tasks;

@@ -157,6 +157,8 @@ Detailed task management with priorities and assignments.
 ### Resources
 
 Resource allocation and capacity planning.
+Malformed optional resource rows are skipped while indexing a loaded project,
+so a partial resource response does not block the task and schedule views.
 
 | Feature | Description |
 |---------|-------------|
