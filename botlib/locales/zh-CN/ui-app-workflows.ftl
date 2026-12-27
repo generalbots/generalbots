@@ -377,6 +377,7 @@ banking-compare-rejected = Match rejected. No balance changed.
 banking-unmatched-count = {count} unmatched
 banking-reconcile-none = 没有需要核对的交易
 banking-reconcile-all-matched = 全部已核对！
+banking-reconcile-unavailable = 对账结果不可用。请重新加载以核实匹配项。
 banking-compare-reference = 来源参考
 banking-compare-reason = 复核原因
 banking-review-required = 需要复核

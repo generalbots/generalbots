@@ -377,6 +377,7 @@ banking-compare-rejected = Match rejected. No balance changed.
 banking-unmatched-count = {count} unmatched
 banking-reconcile-none = Aucune transaction à rapprocher
 banking-reconcile-all-matched = Tout est rapproché !
+banking-reconcile-unavailable = Les résultats du rapprochement sont indisponibles. Rechargez pour vérifier les correspondances.
 banking-compare-reference = Référence source
 banking-compare-reason = Motif de vérification
 banking-review-required = Vérification requise

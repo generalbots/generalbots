@@ -377,6 +377,7 @@ banking-compare-rejected = Match rejected. No balance changed.
 banking-unmatched-count = {count} unmatched
 banking-reconcile-none = 대사할 거래가 없습니다
 banking-reconcile-all-matched = 모두 대사되었습니다!
+banking-reconcile-unavailable = 대사 결과를 사용할 수 없습니다. 일치 항목을 확인하려면 새로고침하세요.
 banking-compare-reference = 원본 참조
 banking-compare-reason = 검토 사유
 banking-review-required = 검토 필요

@@ -377,6 +377,7 @@ banking-compare-rejected = Match rejected. No balance changed.
 banking-unmatched-count = {count} unmatched
 banking-reconcile-none = 照合する取引はありません
 banking-reconcile-all-matched = すべて照合済みです！
+banking-reconcile-unavailable = 照合結果を利用できません。再読み込みして一致を確認してください。
 banking-compare-reference = 照会元参照
 banking-compare-reason = 確認理由
 banking-review-required = 確認が必要

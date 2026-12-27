@@ -142,9 +142,16 @@ Object.assign(app, {
             });
             if (!sideItems.length) {
                 const eligible = counts && counts.eligible !== undefined ? Number(counts.eligible) : null;
+                const hasRowsForSide = hasSide
+                    ? items.some(i => i && i.side === (isBank ? 'bank' : 'platform'))
+                    : items.length > 0;
                 const emptyMessage = eligible === 0
                     ? (window.gbT ? window.gbT('banking-reconcile-none', 'No transactions to reconcile') : 'No transactions to reconcile')
-                    : (window.gbT ? window.gbT('banking-reconcile-all-matched', 'All matched!') : 'All matched!');
+                    : (items.length === 0
+                        ? (window.gbT ? window.gbT('banking-reconcile-unavailable', 'Reconciliation results are unavailable. Reload to verify matches.') : 'Reconciliation results are unavailable. Reload to verify matches.')
+                        : (!hasRowsForSide
+                            ? (window.gbT ? window.gbT('banking-reconcile-none', 'No transactions to reconcile') : 'No transactions to reconcile')
+                            : (window.gbT ? window.gbT('banking-reconcile-all-matched', 'All matched!') : 'All matched!')));
                 el.innerHTML = '<div class="empty-state"><p>' + this.esc(emptyMessage) + '</p></div>';
                 return;
             }

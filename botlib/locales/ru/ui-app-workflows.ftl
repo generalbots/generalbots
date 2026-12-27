@@ -377,6 +377,7 @@ banking-compare-rejected = Match rejected. No balance changed.
 banking-unmatched-count = {count} unmatched
 banking-reconcile-none = Нет транзакций для сверки
 banking-reconcile-all-matched = Все сверено!
+banking-reconcile-unavailable = Результаты сверки недоступны. Перезагрузите страницу, чтобы проверить совпадения.
 banking-compare-reference = Исходная ссылка
 banking-compare-reason = Причина проверки
 banking-review-required = Требуется проверка
