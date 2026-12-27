@@ -50,6 +50,10 @@ Mail is the email application in General Bots Suite. Read, compose, and organize
 | **Label** | Organize with labels |
 | **Delete** | Move to trash |
 
+Bulk folder moves require all selected messages to belong to one mailbox. The
+selection check compares row identifiers as data, so unusual message IDs cannot
+break the move dialog or change which mailbox is checked.
+
 ### Addressing, recipient chips and drafts
 
 Typing in **To** or **Cc** opens one suggestion list built from recent

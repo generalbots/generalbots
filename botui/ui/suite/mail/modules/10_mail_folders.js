@@ -97,8 +97,14 @@
     var api = window.GBMailTriage;
     var ids = api ? api.selectedIds() : [];
     var accounts = {};
+    var rows = Array.prototype.slice.call(
+      document.querySelectorAll("#mail-list [data-thread-id], #mail-list [data-message-id]")
+    );
     ids.forEach(function (id) {
-      var row = document.querySelector('#mail-list [data-thread-id="' + id + '"], #mail-list [data-message-id="' + id + '"]');
+      var row = rows.find(function (item) {
+        return item.getAttribute("data-thread-id") === String(id) ||
+          item.getAttribute("data-message-id") === String(id);
+      });
       if (row) accounts[row.getAttribute("data-account-id") || "?"] = true;
     });
     return { ids: ids, accounts: Object.keys(accounts) };
