@@ -88,7 +88,8 @@ fn importer_gates_and_dispatch_arms_are_present() {
         require_match(&sheet_parser, pattern, &format!("Sheets parser arm {label}"));
     }
     assert!(!matches(&sheet_load, r"validate_upload|UploadClass::SpreadsheetImport"));
-    require_match(&sheet_load, r#""xlsx"\s*\|\s*"xls"\s*\|\s*"ods"\s*\|\s*"xlsb"\s*\|\s*"xlsm""#, "Sheets Drive-load ext list");
+    require_match(&sheet_load, r#""xlsb"\s*=>\s*\{\s*let import = drive_xlsb::read"#, "Sheets Drive-load XLSB binary reader");
+    require_match(&sheet_load, r#""xlsx"\s*\|\s*"xls"\s*\|\s*"ods"\s*\|\s*"xlsm""#, "Sheets Drive-load OOXML ext list");
 
     require_match(&slides_import, r"validate_upload\(\s*UploadClass::PresentationImport", "Slides import policy");
     require_text(&slides_import, "\"md\" | \"markdown\" =>", "Slides markdown arm");
