@@ -2320,7 +2320,9 @@ dependencies = [
  "log",
  "serde",
  "serde_json",
+ "serde_urlencoded",
  "tokio",
+ "uuid",
 ]
 
 [[package]]
@@ -3274,6 +3276,7 @@ dependencies = [
  "botcore",
  "botemail",
  "botlib",
+ "botsecurity-crypto",
  "chrono",
  "diesel",
  "log",
