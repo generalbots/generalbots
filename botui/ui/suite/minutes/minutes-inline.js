@@ -23,7 +23,9 @@
 
     function csrfToken() {
         var match = String(doc.cookie || "").match(/(?:^|;\s*)csrf_token=([^;]+)/);
-        return match ? decodeURIComponent(match[1]) : "";
+        if (!match) return "";
+        try { return decodeURIComponent(match[1]); }
+        catch (_) { return ""; }
     }
 
     function owner() {
