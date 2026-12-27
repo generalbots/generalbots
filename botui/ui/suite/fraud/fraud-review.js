@@ -1,31 +1,21 @@
 "use strict";
 
 // #3522 — review queue and restricted decision pane for flagged transactions.
-//
-// The pane explains which documented rule triggered the review, its version
-// and time, and keeps the decision reason and consequences visible before an
-// authorized reviewer confirms. Decisions are journaled with a revision so a
-// second reviewer gets a conflict instead of overwriting the first decision.
+// #4743 — decisions persist through POST /api/fraud/events/:id/review with an
+// optimistic revision check; the browser cache only mirrors confirmed replies.
 (function (window) {
   if (window.GBFraudReview) return;
 
-  var JOURNAL_KEY = "gb-fraud-review-v1";
-  var CONSEQUENCES = {
-    approve: "Releases the transaction; it leaves the review queue.",
-    block: "Blocks the transaction and keeps it in the queue for audit.",
-    dismiss: "Closes the review as a false positive and records the reason."
-  };
   var states = window.GBFraudStates || null;
-
-  function t(key, fallback, params) {
-    return window.gbT ? window.gbT(key, fallback, params) : fallback;
-  }
-
-  function esc(value) {
-    return String(value == null ? "" : value)
-      .replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;")
-      .replace(/"/g, "&quot;").replace(/'/g, "&#39;");
-  }
+  var U = window.GBFraudReviewUtils || {};
+  var CONSEQUENCES = U.CONSEQUENCES || {};
+  var t = U.t || function (key, fallback) { return fallback; };
+  var esc = U.esc || function (value) { return String(value == null ? "" : value); };
+  var isReadOnly = U.isReadOnly || function () { return false; };
+  var decisionLabel = U.decisionLabel || function (decision) { return String(decision || ""); };
+  var riskLabel = U.riskLabel || function (event) { return String(event.risk_score == null ? "" : event.risk_score); };
+  var ageLabel = U.ageLabel || function (dateStr) { return dateStr ? String(dateStr) : ""; };
+  var JOURNAL_KEY = "gb-fraud-review-cache-v2";
 
   function readJournal() {
     try {
@@ -39,38 +29,18 @@
 
   function writeJournal(journal) {
     try { localStorage.setItem(JOURNAL_KEY, JSON.stringify(journal)); }
-    catch (error) { /* blocked storage keeps the pane honest: no fake save */ }
+    catch (error) { /* storage is only a conflict cache; server remains authoritative */ }
   }
 
-  function isReadOnly() {
-    if (window.__GB_READ_ONLY__ === true) return true;
-    var user = window.gbCurrentUser || {};
-    var role = String(user.role || user.user_role || "").toLowerCase();
-    return role === "viewer" || role === "read_only" || role === "readonly" || role === "guest";
-  }
-
-  function eventVersion(event) {
-    var rules = Array.isArray(event.triggered_rules) ? event.triggered_rules : [];
-    return [event.created_at || "", event.risk_score == null ? "" : event.risk_score,
-      event.action_taken || "", String(rules.length)].join("|");
-  }
-
-  function riskLabel(event) {
-    if (event.risk_score == null || event.risk_score === "") {
-      return t("fraud-evidence-unavailable", "Unavailable");
-    }
-    return String(event.risk_score);
-  }
-
-  function ageLabel(dateStr) {
-    if (!dateStr) return t("fraud-evidence-unavailable", "Unavailable");
-    var date = new Date(dateStr);
-    if (isNaN(date.getTime())) return String(dateStr);
-    var minutes = Math.max(0, Math.floor((Date.now() - date.getTime()) / 60000));
-    if (minutes < 60) return t("fraud-age-minutes", "{count} min", { count: String(minutes) });
-    var hours = Math.floor(minutes / 60);
-    if (hours < 24) return t("fraud-age-hours", "{count} h", { count: String(hours) });
-    return t("fraud-age-days", "{count} d", { count: String(Math.floor(hours / 24)) });
+  function isQueued(event) {
+    if (!event || typeof event !== "object") return false;
+    var decision = String(event.review_decision || "");
+    if (decision === "approve" || decision === "dismiss") return false;
+    if (decision === "block") return true;
+    var action = String(event.action_taken || "").toLowerCase();
+    var legacyFlagged = event.risk_score != null || event.action_taken === "review";
+    if (legacyFlagged) return action === "flag" || action === "review" || action === "block";
+    return action === "flag" || action === "block";
   }
 
   function triggerText(event) {
@@ -85,17 +55,21 @@
     }).filter(Boolean).join(", ");
   }
 
-  function mount(host) {
+  function mount(host, options) {
     var queueEl = document.getElementById("fraudQueue");
     var detailEl = document.getElementById("fraudDetail");
     var countEl = document.getElementById("fraudQueueCount");
     if (!host || !queueEl || !detailEl) return null;
+    var ctx = options || {};
+    var apiBase = ctx.apiBase || "/api/fraud";
+    var request = typeof ctx.apiFetch === "function" ? ctx.apiFetch
+      : function (path, init) { return window.fetch(path, init); };
 
     var events = [];
     var selectedId = null;
-    var baseRevision = 0;
     var loadError = "";
     var retryAction = null;
+    var saving = false;
 
     function loading() {
       var host = document.getElementById("fraudQueue");
@@ -107,17 +81,8 @@
         esc(t("gb-state-loading", "Loading…")) + "</div>";
     }
 
-    function currentEntry(id) {
-      var journal = readJournal();
-      return journal[id] || null;
-    }
-
     function stateLabel(event) {
-      var entry = currentEntry(String(event.id));
-      if (!entry) return t("fraud-review-state-pending", "Pending review");
-      return entry.decision === "approve" ? t("fraud-review-state-approved", "Approved")
-        : entry.decision === "block" ? t("fraud-review-state-blocked", "Blocked")
-          : t("fraud-review-state-dismissed", "Dismissed");
+      return decisionLabel(event.review_decision);
     }
 
     var HISTORY_KEY = "gbFraudEventId";
@@ -211,14 +176,13 @@
           "</button>";
       }).join("");
     }
-
     function renderHistory(entry) {
-      if (!entry || !Array.isArray(entry.history) || !entry.history.length) return "";
+      if (!entry || !entry.decision) return "";
       return '<div class="fraud-history"><h4>' + esc(t("fraud-history-heading", "Decision history")) + "</h4><ol>" +
-        entry.history.map(function (item) {
-          return "<li><strong>" + esc(item.decision) + "</strong> · " + esc(item.at) +
-            (item.reason ? " · " + esc(item.reason) : "") + "</li>";
-        }).join("") + "</ol></div>";
+        "<li><strong>" + esc(decisionLabel(entry.decision)) + "</strong>" +
+          (entry.at ? " · " + esc(entry.at) : "") +
+          (entry.reason ? " · " + esc(entry.reason) : "") + "</li>" +
+        "</ol></div>";
     }
 
     function renderDetail() {
@@ -248,8 +212,11 @@
         detailEl.innerHTML = '<div class="empty-state">' + esc(t("fraud-event-missing", "This review is no longer available.")) + "</div>";
         return;
       }
-      var entry = currentEntry(String(event.id));
-      baseRevision = entry ? Number(entry.revision || 0) : 0;
+      var entry = event.review_decision ? {
+        decision: event.review_decision,
+        reason: event.review_reason || "",
+        at: event.reviewed_at || ""
+      } : null;
       var rules = triggerText(event);
       var score = riskLabel(event);
       var readonly = isReadOnly();
@@ -306,46 +273,91 @@
       node.textContent = t("fraud-consequence-" + decision, CONSEQUENCES[decision] || "");
     }
 
-    function confirmDecision(event, decision) {
-      if (isReadOnly()) return;
+    function setSavingState(on) {
+      detailEl.querySelectorAll("[data-decision]").forEach(function (button) {
+        button.disabled = on;
+        if (on) button.setAttribute("aria-busy", "true");
+        else button.removeAttribute("aria-busy");
+      });
       var reasonNode = document.getElementById("fraudDecisionReason");
+      if (reasonNode) reasonNode.disabled = on;
+    }
+    async function confirmDecision(event, decision) {
+      if (isReadOnly() || saving) return;
+      var reasonNode = document.getElementById("fraudDecisionReason");
+      var conflict = document.getElementById("fraudConflict");
       var reason = reasonNode ? reasonNode.value.trim() : "";
       if (!reason) {
-        var conflict = document.getElementById("fraudConflict");
         if (conflict) conflict.textContent = t("fraud-reason-required", "Record a reason before confirming a disposition.");
         if (reasonNode) reasonNode.focus();
         return;
       }
+      var baseRevision = Number(event.review_revision || 0);
       var journal = readJournal();
       var key = String(event.id);
       var existing = journal[key] || null;
       if (existing && Number(existing.revision || 0) > baseRevision) {
-        var conflictNode = document.getElementById("fraudConflict");
-        if (conflictNode) conflictNode.textContent = t("fraud-conflict",
+        if (conflict) conflict.textContent = t("fraud-conflict",
           "Another reviewer changed this decision. Reload before acting again.");
         return;
       }
-      var revision = (existing ? Number(existing.revision || 0) : 0) + 1;
-      var at = new Date().toISOString();
-      journal[key] = {
-        decision: decision,
-        reason: reason,
-        at: at,
-        revision: revision,
-        baseVersion: eventVersion(event),
-        history: ((existing && existing.history) || []).concat([{ decision: decision, reason: reason, at: at }])
-      };
-      writeJournal(journal);
-      baseRevision = revision;
-      renderQueue();
-      renderDetail();
+      saving = true;
+      setSavingState(true);
+      if (conflict) conflict.textContent = t("fraud-review-saving", "Saving decision…");
+      try {
+        var resp = await request(apiBase + "/events/" + encodeURIComponent(event.id) + "/review", {
+          method: "POST",
+          headers: { "Content-Type": "application/json", "Accept": "application/json" },
+          body: JSON.stringify({ decision: decision, reason: reason, base_revision: baseRevision })
+        });
+        if (!resp.ok) {
+          var code = "";
+          try {
+            var body = await resp.json();
+            if (body && typeof body.error === "string") code = body.error;
+          } catch (_) {}
+          if (resp.status === 409 || code === "review_conflict") {
+            throw new Error(t("fraud-conflict", "Another reviewer changed this decision. Reload before acting again."));
+          }
+          if (resp.status === 401) throw new Error(t("fraud-error-unauthorized", "Sign in again to continue."));
+          if (resp.status === 403 || code === "permission_denied") {
+            throw new Error(t("fraud-error-permission", "You do not have permission to change fraud data."));
+          }
+          throw new Error(t("fraud-error-review-save", "Could not save the review decision."));
+        }
+        var updated = null;
+        try { updated = await resp.json(); } catch (_) {}
+        var revision = updated && Number.isInteger(updated.review_revision)
+          ? updated.review_revision : baseRevision + 1;
+        var at = new Date().toISOString();
+        journal[key] = {
+          decision: decision, reason: reason, at: at, revision: revision,
+          history: ((existing && existing.history) || []).concat([{ decision: decision, reason: reason, at: at }])
+        };
+        writeJournal(journal);
+        saving = false;
+        setSavingState(false);
+        if (typeof ctx.onChanged === "function") {
+          await ctx.onChanged();
+        } else {
+          event.review_decision = decision;
+          event.review_reason = reason;
+          event.review_revision = revision;
+          renderQueue();
+          renderDetail();
+        }
+      } catch (error) {
+        saving = false;
+        setSavingState(false);
+        var node = document.getElementById("fraudConflict");
+        if (node) node.textContent = error && error.message ? error.message
+          : t("fraud-error-review-save", "Could not save the review decision.");
+      }
     }
 
     queueEl.addEventListener("click", function (event) {
       var retry = event.target.closest && event.target.closest("[data-retry-events]");
       if (retry) {
-        // The shared renderer already wires Try again to the retry callback; the
-        // data attribute stays for compatibility with older callers.
         if (retry.closest("[data-gb-states-block]")) return;
         if (typeof retryAction === "function") {
           retry.disabled = true;
@@ -365,10 +377,7 @@
       options = options || {};
       loadError = options.error ? String(options.error) : "";
       if (typeof options.retry === "function") retryAction = options.retry;
-      events = Array.isArray(nextEvents) ? nextEvents.filter(function (event) {
-        return event && (event.risk_score != null || event.action_taken === "review" ||
-          (Array.isArray(event.triggered_rules) && event.triggered_rules.length));
-      }) : [];
+      events = Array.isArray(nextEvents) ? nextEvents.filter(isQueued) : [];
       if (!selectedId) {
         var restored = readHistoryId(window.history && window.history.state);
         if (restored && events.some(function (event) { return String(event.id) === restored; })) {
@@ -416,6 +425,7 @@
   var pendingOptions = {};
   var api = {
     mount: mount,
+    isQueued: isQueued,
     loading: function () {
       if (window.__fraudReviewMounted && typeof window.__fraudReviewMounted.loading === "function") {
         window.__fraudReviewMounted.loading();

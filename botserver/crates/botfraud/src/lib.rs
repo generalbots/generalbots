@@ -5,6 +5,9 @@ pub mod scoring;
 pub mod actions;
 pub mod handlers;
 pub mod telemetry;
+pub mod validation;
+pub mod schema;
+pub mod fixtures;
 
 pub use types::*;
 pub use engine::FraudEngine;

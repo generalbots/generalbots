@@ -1,32 +1,32 @@
 use crate::types::{FraudAssessmentRequest, FraudRule};
 use diesel::prelude::*;
 
-pub fn load_active_rules(conn: &mut PgConnection, branch: uuid::Uuid) -> Vec<FraudRule> {
-    diesel::sql_query(
+pub fn load_active_rules(
+    conn: &mut PgConnection,
+    branch: uuid::Uuid,
+) -> Result<Vec<FraudRule>, diesel::result::Error> {
+    let rows = diesel::sql_query(
         "SELECT id, branch_id, name, description, rule_type, condition_json, \
          action, severity, is_active, created_at \
          FROM fraud_rules WHERE is_active = true AND branch_id = $1 ORDER BY severity DESC",
     )
     .bind::<diesel::sql_types::Uuid, _>(branch)
-    .load::<RuleDbRow>(conn)
-    .unwrap_or_else(|e| {
-        log::warn!("Failed to load active fraud rules: {e}");
-        Vec::new()
-    })
-    .into_iter()
-    .map(|r| FraudRule {
-        id: r.id,
-        branch_id: r.branch_id,
-        name: r.name,
-        description: r.description,
-        rule_type: r.rule_type,
-        condition_json: r.condition_json,
-        action: r.action,
-        severity: r.severity,
-        is_active: r.is_active,
-        created_at: r.created_at,
-    })
-    .collect()
+    .load::<RuleDbRow>(conn)?;
+    Ok(rows
+        .into_iter()
+        .map(|r| FraudRule {
+            id: r.id,
+            branch_id: r.branch_id,
+            name: r.name,
+            description: r.description,
+            rule_type: r.rule_type,
+            condition_json: r.condition_json,
+            action: r.action,
+            severity: r.severity,
+            is_active: r.is_active,
+            created_at: r.created_at,
+        })
+        .collect())
 }
 
 pub fn evaluate_rule(rule: &FraudRule, request: &FraudAssessmentRequest) -> bool {

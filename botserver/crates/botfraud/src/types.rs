@@ -29,6 +29,16 @@ pub struct FraudEvent {
     pub ml_score: Option<rust_decimal::Decimal>,
     pub action_taken: String,
     pub details: serde_json::Value,
+    #[serde(default)]
+    pub review_decision: Option<String>,
+    #[serde(default)]
+    pub review_reason: Option<String>,
+    #[serde(default)]
+    pub reviewed_at: Option<DateTime<Utc>>,
+    #[serde(default)]
+    pub review_revision: i32,
+    #[serde(default)]
+    pub false_positive: bool,
     pub created_at: DateTime<Utc>,
 }
 
@@ -65,19 +75,43 @@ pub struct FraudAssessmentResult {
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct CreateRuleRequest {
     pub name: String,
+    #[serde(default)]
     pub description: Option<String>,
+    #[serde(default = "default_rule_type")]
     pub rule_type: String,
+    #[serde(alias = "condition_json")]
     pub condition: serde_json::Value,
     pub action: String,
+    #[serde(alias = "priority", default = "default_severity")]
     pub severity: String,
+}
+
+fn default_rule_type() -> String {
+    "custom".to_string()
+}
+
+fn default_severity() -> String {
+    "medium".to_string()
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct BlocklistRequest {
+    #[serde(alias = "type")]
     pub block_type: String,
+    #[serde(alias = "value")]
     pub block_value: String,
+    #[serde(default)]
     pub reason: Option<String>,
+    #[serde(default)]
     pub expires_in_hours: Option<i64>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct ReviewDecisionRequest {
+    pub decision: String,
+    pub reason: String,
+    #[serde(default)]
+    pub base_revision: Option<i32>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, Default)]
@@ -88,6 +122,10 @@ pub struct FraudStats {
     pub reviewed_count: i64,
     pub high_risk_count: i64,
     pub rules_active: i64,
+    #[serde(default)]
+    pub false_positive_count: i64,
+    #[serde(default)]
+    pub pending_review_count: i64,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]

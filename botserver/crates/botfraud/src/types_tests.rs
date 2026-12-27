@@ -5,8 +5,8 @@ use serde_json::json;
 use uuid::Uuid;
 
 use super::{
-    FraudAssessmentRequest, FraudAssessmentResult, FraudRule, FraudStats, VelocityCheck,
-    VelocityResult,
+    BlocklistRequest, CreateRuleRequest, FraudAssessmentRequest, FraudAssessmentResult,
+    FraudEvent, FraudRule, FraudStats, ReviewDecisionRequest, VelocityCheck, VelocityResult,
 };
 
 #[test]
@@ -112,4 +112,95 @@ fn a_velocity_check_carries_its_window() {
         serde_json::from_value(serde_json::to_value(&check).expect("serializes")).expect("parses");
     assert_eq!(back.window_minutes, 60);
     assert_eq!(back.identifier_type, "ip");
+}
+
+#[test]
+fn rule_request_accepts_the_builder_payload_and_legacy_aliases() {
+    let request: CreateRuleRequest = serde_json::from_value(json!({
+        "name": "High amount",
+        "condition": { "field": "amount", "op": ">", "value": 5000 },
+        "action": "review",
+        "priority": "high",
+        "enabled": true,
+        "rule_type": "threshold"
+    }))
+    .expect("builder payload parses");
+    assert_eq!(request.severity, "high");
+    assert_eq!(request.rule_type, "threshold");
+    assert_eq!(request.condition["op"], ">");
+
+    let legacy: CreateRuleRequest = serde_json::from_value(json!({
+        "name": "Legacy",
+        "condition": "amount > 10",
+        "action": "flag"
+    }))
+    .expect("legacy defaults parse");
+    assert_eq!(legacy.severity, "medium");
+    assert_eq!(legacy.rule_type, "custom");
+}
+
+#[test]
+fn blocklist_request_accepts_canonical_and_legacy_wire_names() {
+    let canonical: BlocklistRequest = serde_json::from_value(json!({
+        "block_type": "email",
+        "block_value": "blocked@fraud.invalid",
+        "reason": "sample"
+    }))
+    .expect("canonical parses");
+    assert_eq!(canonical.block_type, "email");
+    assert_eq!(canonical.block_value, "blocked@fraud.invalid");
+
+    let legacy: BlocklistRequest = serde_json::from_value(json!({
+        "type": "ip",
+        "value": "198.51.100.23"
+    }))
+    .expect("legacy parses");
+    assert_eq!(legacy.block_type, "ip");
+    assert_eq!(legacy.block_value, "198.51.100.23");
+    assert!(legacy.expires_in_hours.is_none());
+}
+
+#[test]
+fn review_request_and_event_review_fields_serialize() {
+    let review: ReviewDecisionRequest = serde_json::from_value(json!({
+        "decision": "dismiss",
+        "reason": "Verified with the customer",
+        "base_revision": 0
+    }))
+    .expect("review parses");
+    assert_eq!(review.decision, "dismiss");
+    assert_eq!(review.base_revision, Some(0));
+
+    let event: FraudEvent = serde_json::from_value(json!({
+        "id": Uuid::nil(),
+        "branch_id": Uuid::nil(),
+        "event_type": "transaction",
+        "entity_type": "transaction",
+        "entity_id": Uuid::nil(),
+        "risk_score": 90,
+        "risk_level": "critical",
+        "triggered_rules": ["High-value transaction"],
+        "ml_score": null,
+        "action_taken": "block",
+        "details": {},
+        "created_at": "2026-12-26T10:00:00Z"
+    }))
+    .expect("event defaults parse");
+    assert_eq!(event.review_decision, None);
+    assert_eq!(event.review_revision, 0);
+    assert!(!event.false_positive);
+
+    let stats = serde_json::from_value::<FraudStats>(json!({
+        "total_events": 3,
+        "blocked_count": 1,
+        "flagged_count": 1,
+        "reviewed_count": 1,
+        "high_risk_count": 1,
+        "rules_active": 3,
+        "false_positive_count": 1,
+        "pending_review_count": 2
+    }))
+    .expect("stats parse");
+    assert_eq!(stats.false_positive_count, 1);
+    assert_eq!(stats.pending_review_count, 2);
 }

@@ -59,6 +59,16 @@ pub struct EventRow {
     pub action_taken: String,
     #[diesel(sql_type = diesel::sql_types::Jsonb)]
     pub details: serde_json::Value,
+    #[diesel(sql_type = diesel::sql_types::Nullable<diesel::sql_types::Text>)]
+    pub review_decision: Option<String>,
+    #[diesel(sql_type = diesel::sql_types::Nullable<diesel::sql_types::Text>)]
+    pub review_reason: Option<String>,
+    #[diesel(sql_type = diesel::sql_types::Nullable<diesel::sql_types::Timestamptz>)]
+    pub reviewed_at: Option<chrono::DateTime<chrono::Utc>>,
+    #[diesel(sql_type = diesel::sql_types::Integer)]
+    pub review_revision: i32,
+    #[diesel(sql_type = diesel::sql_types::Bool)]
+    pub false_positive: bool,
     #[diesel(sql_type = diesel::sql_types::Timestamptz)]
     pub created_at: chrono::DateTime<chrono::Utc>,
 }

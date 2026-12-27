@@ -57,6 +57,7 @@
         <div class="table-header">
           <h3 data-i18n="fraud-transactions-heading">Transactions</h3>
           <div class="table-actions">
+            <button class="btn btn-primary btn-sm" id="btnAnalyzeTransaction" data-i18n="fraud-analyze-transaction">Analyze transaction</button>
             <select id="filterStatus" style="padding:var(--id-space-1) var(--id-space-3);background:var(--gb-field);border:1px solid var(--id-line);border-radius:var(--id-radius-sm);color:var(--id-ink);font-size:var(--id-text-xs)">
               <option value="" data-i18n="fraud-filter-all-statuses">All statuses</option>
               <option value="approved" data-i18n="fraud-status-approved">Approved</option>
@@ -122,9 +123,26 @@
           <label data-i18n="fraud-rule-name-label">Rule Name</label>
           <input type="text" id="ruleName" placeholder="e.g., High suspicious amount" data-i18n-placeholder="fraud-rule-name-placeholder">
         </div>
+        <div class="form-row">
+          <div class="form-group">
+            <label for="ruleField" data-i18n="fraud-rule-field-label">Field</label>
+            <input type="text" id="ruleField" placeholder="e.g., amount" data-i18n-placeholder="fraud-rule-field-placeholder">
+          </div>
+          <div class="form-group">
+            <label for="ruleOp" data-i18n="fraud-rule-op-label">Operator</label>
+            <select id="ruleOp">
+              <option value=">" data-i18n="fraud-rule-op-gt">greater than</option>
+              <option value="<" data-i18n="fraud-rule-op-lt">less than</option>
+              <option value="==" data-i18n="fraud-rule-op-eq">equals</option>
+              <option value="!=" data-i18n="fraud-rule-op-neq">not equal</option>
+              <option value="in" data-i18n="fraud-rule-op-in">in list</option>
+              <option value="contains" data-i18n="fraud-rule-op-contains">contains</option>
+            </select>
+          </div>
+        </div>
         <div class="form-group">
-          <label data-i18n="fraud-condition-label">Condition</label>
-          <input type="text" id="ruleCondition" placeholder="e.g., amount > 10000 AND country != 'BR'" data-i18n-placeholder="fraud-condition-placeholder">
+          <label for="ruleValue" data-i18n="fraud-rule-value-label">Value</label>
+          <input type="text" id="ruleValue" placeholder="e.g., 10000" data-i18n-placeholder="fraud-rule-value-placeholder">
         </div>
         <div class="form-row">
           <div class="form-group">
@@ -183,6 +201,50 @@
     </div>
   </div>
 
+  <div class="modal-overlay" id="transactionModal" role="dialog" aria-modal="true" aria-labelledby="transactionModalTitle">
+    <div class="modal">
+      <div class="modal-header">
+        <h3 id="transactionModalTitle" data-i18n="fraud-analyze-title">Analyze a transaction</h3>
+        <button class="modal-close" data-close="transactionModal" data-i18n-aria-label="action-close" aria-label="Close">&times;</button>
+      </div>
+      <div class="modal-body">
+        <div class="form-row">
+          <div class="form-group">
+            <label for="transactionAmount" data-i18n="fraud-amount-label">Amount</label>
+            <input type="number" id="transactionAmount" min="0.01" step="0.01" inputmode="decimal">
+          </div>
+          <div class="form-group">
+            <label for="transactionCurrency" data-i18n="fraud-currency-label">Currency</label>
+            <select id="transactionCurrency">
+              <option value="BRL">BRL</option>
+              <option value="USD">USD</option>
+              <option value="EUR">EUR</option>
+            </select>
+          </div>
+        </div>
+        <div class="form-group">
+          <label for="transactionEmail" data-i18n="fraud-email-label">Email (optional)</label>
+          <input type="email" id="transactionEmail" placeholder="e.g., user@email.com" data-i18n-placeholder="fraud-blocklist-value-placeholder">
+        </div>
+        <div class="form-row">
+          <div class="form-group">
+            <label for="transactionIp" data-i18n="fraud-ip-label">IP address (optional)</label>
+            <input type="text" id="transactionIp" placeholder="e.g., 198.51.100.10" data-i18n-placeholder="fraud-ip-placeholder">
+          </div>
+          <div class="form-group">
+            <label for="transactionCountry" data-i18n="fraud-country-label">Country code (optional)</label>
+            <input type="text" id="transactionCountry" maxlength="2" placeholder="BR" data-i18n-placeholder="fraud-country-placeholder">
+          </div>
+        </div>
+        <p id="transactionResult" class="fraud-consequence" role="status" aria-live="polite"></p>
+      </div>
+      <div class="modal-footer">
+        <button class="btn btn-secondary" data-close="transactionModal" data-i18n="action-cancel">Cancel</button>
+        <button class="btn btn-primary" id="btnSubmitTransaction" data-i18n="fraud-analyze-submit">Analyze</button>
+      </div>
+    </div>
+  </div>
+
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
   <script src="/suite/js/gb-shared_a.js"></script>
@@ -190,8 +252,10 @@
   <script src="/suite/js/gb-states.js?v=1"></script>
   <script src="/suite/fraud/fraud-states.js?v=1"></script>
   <script src="/suite/js/entity-chat.js?v=1"></script>
-  <script src="/suite/fraud/fraud-review.js?v=2"></script>
-  <script src="/suite/fraud/fraud-actions.js?v=1"></script>
-  <script src="/suite/fraud/fraud-tables.js?v=1"></script>
-  <script src="/suite/fraud/fraud.js?v=5"></script>
+  <script src="/suite/fraud/fraud-review-utils.js?v=1"></script>
+  <script src="/suite/fraud/fraud-review.js?v=3"></script>
+  <script src="/suite/fraud/fraud-actions.js?v=2"></script>
+  <script src="/suite/fraud/fraud-tables.js?v=2"></script>
+  <script src="/suite/fraud/fraud-reports.js?v=1"></script>
+  <script src="/suite/fraud/fraud.js?v=6"></script>
 </div>

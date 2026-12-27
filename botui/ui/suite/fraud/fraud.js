@@ -16,7 +16,6 @@ function appScope(el) {
   return (el && el.closest &&
     (el.closest('[data-app-id], [data-gb-window-app], [id^="window-body-"], .gb-app'))) || document;
 }
-
 const fraudRoot = appScope(document.currentScript);
 
 fraudRoot.querySelectorAll('.tab').forEach(tab => {
@@ -63,8 +62,16 @@ fraudRoot.querySelectorAll('.modal-overlay').forEach(overlay => {
   });
 });
 
-function t(key, fallback) {
-  return window.gbT ? window.gbT(key, fallback) : fallback;
+function t(key, fallback, params) {
+  return window.gbT ? window.gbT(key, fallback, params) : fallback;
+}
+
+function apiFetch(path, options) {
+  const init = Object.assign({ credentials: 'same-origin' }, options || {});
+  if (window.GBSessionCompat && typeof window.GBSessionCompat.fetch === 'function') {
+    return window.GBSessionCompat.fetch(path, init);
+  }
+  return fetch(path, init);
 }
 
 const states = window.GBFraudStates || null;
@@ -103,6 +110,13 @@ function showToast(message, type = 'success') {
   toast.textContent = message;
   toast.className = `toast ${type} show`;
   setTimeout(() => toast.classList.remove('show'), 3000);
+}
+
+function statusGroup(value) {
+  const raw = String(value || '').toLowerCase();
+  if (raw === 'approved' || raw === 'aprovado' || raw === 'allow') return 'approved';
+  if (raw === 'blocked' || raw === 'bloqueado' || raw === 'block') return 'blocked';
+  return 'review';
 }
 
 function renderTransactions(data) {
@@ -144,13 +158,15 @@ function renderRules(data) {
     toggle.addEventListener('change', async (e) => {
       const ruleId = e.target.dataset.ruleId;
       try {
-        // The registered endpoint is PUT /api/fraud/rules/{id}; it flips the
-        // stored flag, so the list is reloaded to show the persisted state.
-        const resp = await fetch(`${API_BASE}/rules/${ruleId}`, { method: 'PUT' });
+        // PUT /api/fraud/rules/{id} flips the stored flag; reload to show it.
+        const resp = await apiFetch(`${API_BASE}/rules/${ruleId}`, { method: 'PUT' });
         if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
         loadRules();
       } catch (err) {
-        showToast(t('fraud-error-update-rule', 'Error updating rule'), 'error');
+        const denied = /40[13]/.test(String(err && err.message || ''));
+        showToast(denied
+          ? t('fraud-error-permission', 'You do not have permission to change fraud data.')
+          : t('fraud-error-update-rule', 'Error updating rule'), 'error');
         loadRules();
       }
     });
@@ -175,14 +191,17 @@ function renderBlocklist(data) {
       pendingBlocklistRemovals.add(blockId);
       renderBlocklist(state.blocklist);
       try {
-        const response = await fetch(API_BASE + '/blocklist/' + blockId, { method: 'DELETE' });
+        const response = await apiFetch(API_BASE + '/blocklist/' + blockId, { method: 'DELETE' });
         if (!response.ok) throw new Error('HTTP ' + response.status);
         pendingBlocklistRemovals.delete(blockId);
         state.blocklist = state.blocklist.filter(item => String(item.id) !== blockId);
         showToast(t('fraud-item-removed', 'Item removed from list'));
         await loadBlocklist({ focusIndex: originalIndex, notifyRefreshFailure: true });
       } catch (err) {
-        showToast(t('fraud-error-remove-item', 'Error removing item'), 'error');
+        const denied = /40[13]/.test(String(err && err.message || ''));
+        showToast(denied
+          ? t('fraud-error-permission', 'You do not have permission to change fraud data.')
+          : t('fraud-error-remove-item', 'Error removing item'), 'error');
         pendingBlocklistRemovals.delete(blockId);
         renderBlocklist(state.blocklist);
         tables.focusBlocklistAction(fraudRoot, blockId, originalIndex);
@@ -193,66 +212,30 @@ function renderBlocklist(data) {
 
 function renderReports(data) {
   const container = fraudRoot.querySelector('#reportsContainer');
-  if (!container) return;
-  const generateButton = fraudRoot.querySelector('#btnGerarRelatorio');
-  if (generateButton) {
-    generateButton.disabled = !reportsAvailable || !!errors.reports;
-    generateButton.setAttribute('aria-disabled', String(generateButton.disabled));
-    generateButton.title = reportsAvailable
-      ? ''
-      : t('fraud-reports-unavailable', 'Report generation is unavailable in this build');
-  }
+  if (!window.GBFraudReports) return;
   if (!data.length && tableFailure(container, 'reports', loadReports, 'table')) return;
-  if (!reportsAvailable) {
-    if (states) {
-      states.empty(container, {
-        titleKey: 'fraud-reports-unavailable',
-        titleFallback: 'Report generation is unavailable in this build'
-      });
-    } else {
-      container.innerHTML = '<div class="empty-state" role="status"><span>' +
-        escapeHtml(t('fraud-reports-unavailable', 'Report generation is unavailable in this build')) +
-        '</span></div>';
-    }
-    return;
-  }
-  if (!data.length) {
-    emptyTable(container, 'fraud-empty-reports', 'No reports generated');
-    return;
-  }
-  const staleBanner = errors.reports
-    ? '<div class="empty-state" role="status"><span>' +
-      escapeHtml(t('fraud-error-refresh-reports', 'Reports could not be refreshed; showing the last loaded report list')) +
-      '</span></div>'
-    : '';
-  container.innerHTML = staleBanner + tables.tableHtml(
-    [t('fraud-col-period', 'Period'), t('fraud-col-transactions', 'Transactions'), t('fraud-col-blocked', 'Blocked'),
-      t('fraud-col-review', 'Review'), t('fraud-col-false-positive', 'False Positive'), t('fraud-col-actions', 'Actions')],
-    data.map(report => '<tr>'
-      + '<td>' + escapeHtml(String(report.period ?? report.periodo)) + '</td>'
-      + '<td>' + escapeHtml(String(report.total_transactions ?? report.total)) + '</td>'
-      + '<td>' + escapeHtml(String(report.blocked ?? report.bloqueadas ?? '—')) + '</td>'
-      + '<td>' + escapeHtml(String(report.review ?? report.revisao ?? '—')) + '</td>'
-      + '<td>' + escapeHtml(String(report.false_positive_rate ?? report.falso_positivo ?? '—')) + '</td>'
-      + '<td><button class="btn btn-secondary btn-sm" data-download-report="' + escapeHtml(String(report.id)) + '">' +
-        escapeHtml(t('action-download', 'Download')) + '</button></td>'
-      + '</tr>')
-  );
-
-  container.querySelectorAll('[data-download-report]').forEach(btn => {
-    btn.addEventListener('click', () => {
-      if (reportActions && typeof reportActions.downloadReport === 'function') {
-        reportActions.downloadReport(btn.dataset.downloadReport, btn);
-      }
-    });
+  window.GBFraudReports.render(data, {
+    root: fraudRoot, states: states, tables: tables, t: t, errors: errors,
+    reportsAvailable: reportsAvailable, loadReports: loadReports, tableFailure: tableFailure,
+    emptyTable: emptyTable, reportActions: reportActions,
+    emptyFallback: t('fraud-empty-reports', 'No reports generated')
   });
 }
 
+function queuedEvents() {
+  if (window.GBFraudReview && typeof window.GBFraudReview.isQueued === 'function') {
+    return state.events.filter(window.GBFraudReview.isQueued);
+  }
+  return state.events.filter(event => event && event.review_decision !== 'approve' && event.review_decision !== 'dismiss');
+}
+
 function updateStats() {
-  const blocked = state.transactions.filter(t => t.status === 'blocked' || t.status === 'bloqueado').length;
-  const review = state.transactions.filter(t => t.status === 'review' || t.status === 'revisao').length;
+  const blocked = state.transactions.filter(tx => statusGroup(tx.status) === 'blocked').length;
+  const review = state.events.length
+    ? queuedEvents().length
+    : state.transactions.filter(tx => statusGroup(tx.status) === 'review').length;
   const total = state.transactions.length;
-  const falsePositives = state.transactions.filter(t => t.false_positive || t.falso_positivo).length;
+  const falsePositives = state.transactions.filter(tx => tx.false_positive || tx.falso_positivo).length;
   const fpRate = total > 0 ? ((falsePositives / total) * 100).toFixed(1) : '0';
 
   document.getElementById('statBlocked').textContent = blocked;
@@ -262,7 +245,7 @@ function updateStats() {
 }
 
 async function requestData(endpoint) {
-  const resp = await fetch(`${API_BASE}/${endpoint}`);
+  const resp = await apiFetch(`${API_BASE}/${endpoint}`);
   if (!resp.ok) {
     const error = new Error(`HTTP ${resp.status}`);
     error.status = resp.status;
@@ -296,10 +279,16 @@ async function loadEvents() {
     eventsError = "";
   } catch (err) {
     console.error('Erro ao carregar events:', err);
-    eventsError = t('fraud-queue-error', 'Signals are unavailable. Flagged transactions could not be loaded.');
+    const denied = err.status === 401 || err.status === 403;
+    eventsError = denied
+      ? t('fraud-access-denied', 'You do not have permission to view this fraud data.')
+      : t('fraud-queue-error', 'Signals are unavailable. Flagged transactions could not be loaded.');
     showToast(eventsError, 'error');
   }
-  if (window.GBFraudReview && window.GBFraudReview.reload) window.GBFraudReview.reload(state.events, { error: eventsError, retry: loadEvents });
+  if (window.GBFraudReview && window.GBFraudReview.reload) {
+    window.GBFraudReview.reload(state.events, { error: eventsError, retry: loadEvents });
+  }
+  updateStats();
 }
 
 async function loadAll() {
@@ -392,7 +381,9 @@ async function loadBlocklist({ focusIndex, notifyRefreshFailure = false } = {}) 
 
 document.getElementById('filterStatus').addEventListener('change', (e) => {
   const filter = e.target.value;
-  const filtered = filter ? state.transactions.filter(t => t.status === filter) : state.transactions;
+  const filtered = filter
+    ? state.transactions.filter(tx => statusGroup(tx.status) === filter)
+    : state.transactions;
   renderTransactions(filtered);
 });
 
@@ -400,6 +391,7 @@ document.getElementById('filterStatus').addEventListener('change', (e) => {
 if (window.GBFraudActions && typeof window.GBFraudActions.init === 'function') {
   window.GBFraudActions.init({
     apiBase: API_BASE,
+    apiFetch: apiFetch,
     root: fraudRoot,
     loadReports,
     readReportCatalog,
@@ -435,7 +427,14 @@ loadAll();
 
 var fraudAssistantHost = document.getElementById('fraudAssistant');
 if (window.GBFraudReview && typeof window.GBFraudReview.mount === 'function') {
-  window.GBFraudReview.mount(fraudAssistantHost);
+  window.GBFraudReview.mount(fraudAssistantHost, {
+    apiBase: API_BASE,
+    apiFetch: apiFetch,
+    onChanged: async function () {
+      await loadEvents();
+      await loadTransactions();
+    }
+  });
 }
 if (window.GBEntityChat && fraudAssistantHost) {
   window.__fraudAssistant = window.GBEntityChat.attach(fraudAssistantHost, {
