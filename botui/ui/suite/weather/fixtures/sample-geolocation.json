@@ -1,0 +1,8 @@
+{
+  "city": "São Paulo",
+  "latitude": -23.5505,
+  "longitude": -46.6333,
+  "accuracy_m": 1200,
+  "timezone": "America/Sao_Paulo",
+  "source": "sample-fixture"
+}

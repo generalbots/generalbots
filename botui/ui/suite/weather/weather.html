@@ -9,6 +9,7 @@
     <div class="weather-search">
         <input type="text" id="weatherCity" aria-label="Search for a city" data-i18n-aria-label="weather-placeholder-search-city" data-i18n-placeholder="weather-placeholder-search-city" autocomplete="off" />
         <button id="weatherGo" type="button" data-i18n="action-search">Search</button>
+        <button id="weatherLocate" type="button" data-i18n="weather-use-location">Use my location</button>
         <select id="weatherSavedPlaces" data-i18n-aria-label="weather-saved-places" aria-label="Saved places"></select>
         <button id="weatherSavePlace" type="button" data-i18n="weather-save-place">Save place</button>
         <select id="weatherUnit" data-i18n-aria-label="weather-units-label">
@@ -27,8 +28,9 @@
     <div class="weather-chat-host" id="weatherChat"></div>
 </div>
 
-<script src="/suite/weather/modules/01_hourly.js?v=1"></script>
-<script src="/suite/weather/weather-render.js?v=4"></script>
-<script src="/suite/weather/weather.js?v=8"></script>
+<script src="/suite/weather/modules/01_hourly.js?v=2"></script>
+<script src="/suite/weather/modules/02_location.js?v=1"></script>
+<script src="/suite/weather/weather-render.js?v=5"></script>
+<script src="/suite/weather/weather.js?v=9"></script>
 <script src="/suite/js/entity-chat.js"></script>
 <script src="/suite/weather/weather-chat.js?v=1"></script>

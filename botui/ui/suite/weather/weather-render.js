@@ -147,6 +147,13 @@
       "<span>" + escapeHtml(unitLabel()) + "</span>",
       "<span>" + escapeHtml(text("weather-updated-ago", "Updated {age} ago", { age: age(d.updated) })) + "</span>",
     ];
+    if (d.fixture) {
+      parts.push(
+        '<span class="wm-fixture">' +
+        escapeHtml(text("weather-fixture-notice", "Sample data — live weather service unavailable.")) +
+        "</span>"
+      );
+    }
     host.innerHTML = parts.join('<span class="wm-sep" aria-hidden="true">\u00b7</span>');
   }
 

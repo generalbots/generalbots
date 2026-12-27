@@ -7,10 +7,8 @@
   const CITY_KEY = "gb-weather-city";
   const PLACES_KEY = "gb-weather-places";
   const UNITS_KEY = "gb-weather-units";
-  const FALLBACK = [
-    { city: "São Paulo", temp: 24, desc: "Partly cloudy", emoji: "⛅", humidity: 65, wind: 12 },
-    { city: "Lisbon", temp: 22, desc: "Sunny", emoji: "☀️", humidity: 55, wind: 14 },
-  ];
+  const LOCATION = window.GBWeatherLocation || {};
+  const FIXTURE_FORECAST_URL = "/suite/weather/fixtures/sample-forecast.json";
   const FORECAST_DAYS = 7;
 
   function safeNum(v) {
@@ -67,6 +65,7 @@
       updated: safeNum(data.updated),
       hourlySource: data.hourlySource || null,
       daily: daily,
+      fixture: data.fixture === true || data.source === "sample-fixture",
     };
   }
 
@@ -98,6 +97,11 @@
 
   function t(key, fallback, params) {
     return GBWeatherRender.text(key, fallback, params);
+  }
+
+  function fixtureRequested() {
+    if (typeof LOCATION.fixtureRequested === "function") return LOCATION.fixtureRequested();
+    return /[?&]fixture=1(?:[&#]|$)/.test(window.location && window.location.search ? window.location.search : "");
   }
 
   function hasForecast(data) {
@@ -241,6 +245,7 @@
           min: (wx.daily.temperature_2m_min || [])[i],
         };
       }),
+      fixture: wx.fixture === true || wx.source === "sample-fixture",
     });
   }
 
@@ -255,25 +260,37 @@
       .then(function (wx) { return mapForecast(wx, cityLabel, { lat: lat, lon: lon }); });
   }
 
-  function fetchForecastProxy(params) {
-    var query = Object.keys(params).map(function (key) {
-      return encodeURIComponent(key) + "=" + encodeURIComponent(params[key]);
-    }).join("&");
-    return fetch("/api/weather?" + query)
-      .then(function (r) {
-        if (!r.ok) throw new Error("weather proxy " + r.status);
-        return r.json();
-      })
-      .then(function (wx) {
-        const byCoords = params.lat !== undefined && params.lon !== undefined;
-        const label = byCoords
+  function proxyLabel(wx, params) {
+    const byCoords = params.lat !== undefined && params.lon !== undefined;
+    const label = byCoords
           ? (safeStr(params.city) || t("weather-current-location", "Current location"))
           : (wx.city || params.city || t("weather-current-location", "Current location"));
-        const coordinates = byCoords
-          ? { lat: Number(params.lat), lon: Number(params.lon) }
-          : null;
-        return mapForecast(wx, label, coordinates);
-      });
+    const coordinates = byCoords
+      ? { lat: Number(params.lat), lon: Number(params.lon) }
+      : null;
+    return mapForecast(wx, label, coordinates);
+  }
+
+  function fetchForecastProxy(params) {
+    var queryParams = params;
+    if (fixtureRequested() && queryParams.fixture === undefined) {
+      queryParams = Object.assign({}, queryParams, { fixture: 1 });
+    }
+    var query = Object.keys(queryParams).map(function (key) {
+      return encodeURIComponent(key) + "=" + encodeURIComponent(queryParams[key]);
+    }).join("&");
+    var load = function (url) {
+      return fetch(url, { credentials: "same-origin" })
+        .then(function (r) {
+          if (!r.ok) throw new Error("weather proxy " + r.status);
+          return r.json();
+        })
+        .then(function (wx) { return proxyLabel(wx, params); });
+    };
+    return load("/api/weather?" + query).catch(function (error) {
+      if (!fixtureRequested()) throw error;
+      return load(FIXTURE_FORECAST_URL);
+    });
   }
 
   let discoverGeneration = 0;
@@ -421,12 +438,15 @@
     }
   }
 
-  function searchByCoords(lat, lon) {
+  function searchByCoords(lat, lon, cityLabel) {
     if (!document.getElementById("weatherCurrent")) return;
     const generation = ++discoverGeneration;
+    const label = cityLabel || t("weather-current-location", "Current location");
+    const request = { lat: lat, lon: lon };
+    if (cityLabel) request.city = cityLabel;
     GBWeatherRender.setStatus(t("weather-locating", "Locating…"), null, false);
-    fetchForecastProxy({ lat: lat, lon: lon })
-      .catch(function () { return fetchForecast(lat, lon, t("weather-current-location", "Current location")); })
+    fetchForecastProxy(request)
+      .catch(function () { return fetchForecast(lat, lon, label); })
       .then(function (data) {
         if (generation !== discoverGeneration) return;
         GBWeatherRender.clearStatus();
@@ -436,8 +456,76 @@
       .catch(function (error) {
         if (generation !== discoverGeneration) return;
         debugLog("coordinate forecast failed", error);
-        renderStale(function () { searchByCoords(lat, lon); });
+        renderStale(function () { searchByCoords(lat, lon, cityLabel); });
       });
+  }
+
+  function useFixtureLocation() {
+    if (!document.getElementById("weatherCurrent")) return;
+    if (typeof LOCATION.loadGeolocation !== "function") {
+      GBWeatherRender.setStatus(t("weather-location-unavailable", "Location unavailable — {reason}.", {
+        reason: t("weather-location-hint", "type a city name"),
+      }), useMyLocation, true);
+      return;
+    }
+    const generation = ++discoverGeneration;
+    GBWeatherRender.setStatus(t("weather-locating", "Locating…"), null, false);
+    LOCATION.loadGeolocation().then(function (coords) {
+      if (generation !== discoverGeneration) return;
+      searchByCoords(
+        coords.latitude,
+        coords.longitude,
+        t("weather-fixture-location", "Sample location")
+      );
+    }).catch(function (error) {
+      if (generation !== discoverGeneration) return;
+      debugLog("fixture location failed", error);
+      GBWeatherRender.setStatus(t("weather-location-unavailable", "Location unavailable — {reason}.", {
+        reason: t("weather-location-hint", "type a city name"),
+      }), useMyLocation, true);
+    });
+  }
+
+  function useMyLocation() {
+    if (!document.getElementById("weatherCurrent")) return;
+    if (!navigator.geolocation) {
+      if (fixtureRequested()) {
+        useFixtureLocation();
+        return;
+      }
+      GBWeatherRender.setStatus(t("weather-location-unavailable", "Location unavailable — {reason}.", {
+        reason: t("weather-location-denied", "the browser denied or could not find your location"),
+      }), useMyLocation, true);
+      return;
+    }
+    const generation = ++discoverGeneration;
+    GBWeatherRender.setStatus(t("weather-locating", "Locating…"), null, false);
+    let timer = null;
+    const fail = function (reason) {
+      if (timer !== null) clearTimeout(timer);
+      if (generation !== discoverGeneration) return;
+      if (fixtureRequested()) {
+        useFixtureLocation();
+        return;
+      }
+      GBWeatherRender.setStatus(t("weather-location-unavailable", "Location unavailable — {reason}.", {
+        reason: reason || t("weather-location-hint", "type a city name"),
+      }), useMyLocation, true);
+    };
+    timer = setTimeout(function () {
+      fail(t("weather-location-timeout", "location lookup timed out"));
+    }, 4000);
+    navigator.geolocation.getCurrentPosition(
+      function (pos) {
+        if (timer !== null) clearTimeout(timer);
+        if (generation !== discoverGeneration) return;
+        searchByCoords(pos.coords.latitude, pos.coords.longitude);
+      },
+      function () {
+        fail(t("weather-location-denied", "the browser denied or could not find your location"));
+      },
+      { timeout: 4000, maximumAge: 600000 }
+    );
   }
 
   function render(data) {
@@ -474,6 +562,7 @@
     input.dataset.gbWeatherBound = "1";
 
     const btn = document.getElementById("weatherGo");
+    const locateBtn = document.getElementById("weatherLocate");
     const savedPlaces = document.getElementById("weatherSavedPlaces");
     const savePlace = document.getElementById("weatherSavePlace");
     const doSearch = function () {
@@ -481,6 +570,7 @@
       if (c) search(c);
     };
     if (btn) btn.addEventListener("click", doSearch);
+    if (locateBtn) locateBtn.addEventListener("click", useMyLocation);
     renderPlaces();
     if (savedPlaces) savedPlaces.addEventListener("change", function () {
       if (savedPlaces.value) search(savedPlaces.value, { syncInput: true });
@@ -507,6 +597,13 @@
     const saved = readCity();
     if (!cached.city && saved) cached.city = saved;
     if (cached.city) input.value = cached.city;
+    if (fixtureRequested() && !(cached.fixture && hasForecast(cached))) {
+      const sampleCity = safeStr(saved) || safeStr(cached.city) ||
+        safeStr(LOCATION.SAMPLE_CITY) || "São Paulo";
+      input.value = sampleCity;
+      search(sampleCity);
+      return;
+    }
     if (hasForecast(cached)) {
       render(cached);
       return;
@@ -540,5 +637,7 @@
     units: GBWeatherRender.units,
     unitLabel: GBWeatherRender.unitLabel,
     last: function () { return lastData; },
+    fixtureRequested: fixtureRequested,
+    locate: useMyLocation,
   };
 })();
