@@ -3,6 +3,11 @@
 /* #4057 — category strip with focus restoration across rerenders. */
 (function (window) {
   if (window.GBStoreNav) return;
+  function escapeHtml(value) {
+    return String(value == null ? "" : value)
+      .replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;")
+      .replace(/"/g, "&quot;").replace(/'/g, "&#39;");
+  }
   function render(nav, catalog, activeCat, onPick) {
     if (!nav) return;
     var focusedCat = document.activeElement && document.activeElement.dataset
@@ -12,7 +17,8 @@
       if (!cats[a.category]) cats[a.category] = a.category;
     });
     nav.innerHTML = Object.keys(cats).map(function (key) {
-      return '<button class="store-cat" data-cat="' + key + '">' + cats[key] + "</button>";
+      return '<button type="button" class="store-cat" data-cat="' + escapeHtml(key) + '">' +
+        escapeHtml(cats[key]) + "</button>";
     }).join("");
     Array.from(nav.querySelectorAll(".store-cat")).forEach(function (btn) {
       var selected = btn.dataset.cat === activeCat;
