@@ -14,6 +14,8 @@ name: Office Q04 measurements
 # run, reports and A02 comparisons stay UNVERIFIED.
 
 on:
+  push:
+    branches: ["measure/office-q04"]
   workflow_dispatch:
     inputs:
       baseline_ref:
