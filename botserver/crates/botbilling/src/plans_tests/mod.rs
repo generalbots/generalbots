@@ -118,6 +118,7 @@ fn usage(bots: u64, users: u64, storage_bytes: u64, apps: u64) -> OrganizationUs
         storage_bytes,
         apps,
         kb_documents: 0,
+        workspaces: 0,
         messages_today: 0,
         api_calls_today: 0,
     }

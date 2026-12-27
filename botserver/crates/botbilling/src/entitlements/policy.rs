@@ -19,6 +19,15 @@ pub enum EntitlementResource {
 }
 
 impl EntitlementResource {
+    /// Every governed resource family, in stable audit order.
+    pub const ALL: [Self; 5] = [
+        Self::Bots,
+        Self::Users,
+        Self::Workspaces,
+        Self::Apps,
+        Self::KbDocuments,
+    ];
+
     pub fn key(self) -> &'static str {
         match self {
             Self::Bots => "bots",
@@ -55,7 +64,16 @@ impl EntitlementResource {
 pub enum PlanIdentityError {
     MissingPlanKey,
     UnknownPlanKey(String),
-    AmbiguousContract(String),
+}
+
+impl PlanIdentityError {
+    /// Stable audit/review reason persisted in `entitlement_plan_review`.
+    pub fn reason_key(&self) -> &'static str {
+        match self {
+            Self::MissingPlanKey => "missing_plan_key",
+            Self::UnknownPlanKey(_) => "unknown_plan_key",
+        }
+    }
 }
 
 impl fmt::Display for PlanIdentityError {
@@ -69,10 +87,6 @@ impl fmt::Display for PlanIdentityError {
                 formatter,
                 "billing contract has unknown plan_key '{key}'; expected free, shared or private-cloud"
             ),
-            Self::AmbiguousContract(description) => write!(
-                formatter,
-                "billing contract description '{description}' contains more than one plan identity"
-            ),
         }
     }
 }
@@ -81,42 +95,30 @@ impl std::error::Error for PlanIdentityError {}
 
 /// Pure plan identity resolution for a persisted recurring contract.
 ///
-/// An explicit `plan_key` always wins, even when the free-text description or
-/// the amount was perturbed. A description is only used when `plan_key` is
-/// absent and it names exactly one plan; ambiguous or unknown contracts are
-/// rejected instead of silently becoming Standard.
+/// Plan identity comes only from the explicit `plan_key` column. Free-text
+/// descriptions and amounts are accepted in the signature for existing
+/// callers but are deliberately ignored so they cannot spoof or perturb the
+/// effective plan. Missing or unknown keys are rejected (fail closed).
 pub fn resolve_plan_key_for_contract(
     plan_key: Option<&str>,
-    description: Option<&str>,
+    _description: Option<&str>,
     _amount_minor: i64,
 ) -> Result<String, PlanIdentityError> {
-    if let Some(raw) = plan_key.map(str::trim).filter(|value| !value.is_empty()) {
-        return canonical_plan_id(raw)
-            .map(str::to_string)
-            .ok_or_else(|| PlanIdentityError::UnknownPlanKey(raw.to_string()));
-    }
+    let raw = plan_key
+        .map(str::trim)
+        .filter(|value| !value.is_empty())
+        .ok_or(PlanIdentityError::MissingPlanKey)?;
+    canonical_plan_id(raw)
+        .map(str::to_string)
+        .ok_or_else(|| PlanIdentityError::UnknownPlanKey(raw.to_string()))
+}
 
-    let lowered = description.unwrap_or("").trim().to_ascii_lowercase();
-    if lowered.is_empty() {
-        return Err(PlanIdentityError::MissingPlanKey);
-    }
-    let mentions_private = lowered.contains("private");
-    let mentions_shared = lowered.contains("standard") || lowered.contains("shared");
-    let mentions_free = lowered.contains("free");
-    let matches = mentions_private as u8 + mentions_shared as u8 + mentions_free as u8;
-    if matches > 1 {
-        return Err(PlanIdentityError::AmbiguousContract(
-            description.unwrap_or("").to_string(),
-        ));
-    }
-    if mentions_private {
-        Ok(PRIVATE_CLOUD_PLAN_KEY.to_string())
-    } else if mentions_shared {
-        Ok(STANDARD_PLAN_KEY.to_string())
-    } else if mentions_free {
-        Ok(FREE_PLAN_KEY.to_string())
-    } else {
-        Err(PlanIdentityError::MissingPlanKey)
+/// Returns the excess units when committed usage is strictly above a finite
+/// plan limit. Exactly at the cap is not an overage; unlimited never is.
+pub fn overage_excess(limit: LimitValue, used: u64) -> Option<u64> {
+    match limit {
+        LimitValue::Limited(max) if used > max => Some(used - max),
+        LimitValue::Limited(_) | LimitValue::Unlimited => None,
     }
 }
 

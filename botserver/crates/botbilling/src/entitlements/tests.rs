@@ -1,5 +1,6 @@
 use super::*;
 use crate::default_product_config;
+use crate::LimitValue;
 
 #[test]
 fn explicit_plan_key_cannot_be_spoofed_by_description_or_amount() {
@@ -15,10 +16,14 @@ fn explicit_plan_key_cannot_be_spoofed_by_description_or_amount() {
         resolve_plan_key_for_contract(Some("private_cloud"), None, 1),
         Ok("private-cloud".to_string())
     );
+    assert_eq!(
+        resolve_plan_key_for_contract(Some("shared"), Some("GBO Free Service"), 0),
+        Ok("shared".to_string())
+    );
 }
 
 #[test]
-fn unknown_and_ambiguous_contracts_are_rejected() {
+fn unknown_and_missing_plan_keys_are_rejected() {
     assert_eq!(
         resolve_plan_key_for_contract(Some("enterprise"), None, 999),
         Err(PlanIdentityError::UnknownPlanKey("enterprise".to_string()))
@@ -29,16 +34,44 @@ fn unknown_and_ambiguous_contracts_are_rejected() {
     );
     assert_eq!(
         resolve_plan_key_for_contract(Some("  "), Some("Free Plan"), 0),
-        Ok("free".to_string())
+        Err(PlanIdentityError::MissingPlanKey)
     );
-    assert!(matches!(
+    assert_eq!(
+        resolve_plan_key_for_contract(None, Some("Free Plan"), 0),
+        Err(PlanIdentityError::MissingPlanKey)
+    );
+    assert_eq!(
         resolve_plan_key_for_contract(None, Some("Shared Private bundle"), 0),
-        Err(PlanIdentityError::AmbiguousContract(_))
-    ));
-    assert!(matches!(
+        Err(PlanIdentityError::MissingPlanKey)
+    );
+    assert_eq!(
         resolve_plan_key_for_contract(None, Some("Mystery contract"), 399),
         Err(PlanIdentityError::MissingPlanKey)
-    ));
+    );
+    assert_eq!(PlanIdentityError::MissingPlanKey.reason_key(), "missing_plan_key");
+    assert_eq!(
+        PlanIdentityError::UnknownPlanKey("enterprise".to_string()).reason_key(),
+        "unknown_plan_key"
+    );
+}
+
+#[test]
+fn overage_excess_only_flags_strictly_above_finite_limits() {
+    assert_eq!(overage_excess(LimitValue::Limited(1), 0), None);
+    assert_eq!(overage_excess(LimitValue::Limited(1), 1), None);
+    assert_eq!(overage_excess(LimitValue::Limited(1), 3), Some(2));
+    assert_eq!(overage_excess(LimitValue::Unlimited, u64::MAX), None);
+}
+
+#[test]
+fn every_resource_key_is_unique_and_mapped() {
+    let mut keys: Vec<&str> = EntitlementResource::ALL
+        .iter()
+        .map(|resource| resource.key())
+        .collect();
+    keys.sort_unstable();
+    keys.dedup();
+    assert_eq!(keys.len(), EntitlementResource::ALL.len());
 }
 
 #[test]
@@ -73,6 +106,10 @@ fn catalog_limits_match_default_product_config_for_every_resource() {
     assert_eq!(
         limit_for_resource("shared", EntitlementResource::Users),
         Ok(shared.users)
+    );
+    assert_eq!(
+        limit_for_resource("shared", EntitlementResource::Workspaces),
+        Ok(shared.bots)
     );
     assert_eq!(
         limit_for_resource("shared", EntitlementResource::Apps),

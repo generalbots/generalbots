@@ -1,9 +1,8 @@
 use super::*;
 use crate::api_models::{bd, BillingRecurring};
 use crate::plans::{
-    canonical_plan_id, display_label_for_plan, infer_plan_id_from_recurring, plan_standard_upgrade,
-    ActivationBasis, StandardUpgradeDecision, StandardUpgradeRequest, SubscriptionSnapshot,
-    UpgradeRejection,
+    canonical_plan_id, display_label_for_plan, plan_standard_upgrade, ActivationBasis,
+    StandardUpgradeDecision, StandardUpgradeRequest, SubscriptionSnapshot, UpgradeRejection,
 };
 use crate::BillingPeriod;
 use diesel::OptionalExtension;
@@ -32,9 +31,15 @@ fn parse_utc(value: Option<&str>) -> Option<DateTime<Utc>> {
 
 fn snapshot_from_recurring(subscription: &BillingRecurring) -> SubscriptionSnapshot {
     let amount_minor = bd_to_f64(&subscription.amount).max(0.0).round() as u64;
-    let plan_id = match subscription.plan_key.as_deref() {
-        Some(raw) if !raw.trim().is_empty() => raw.trim().to_ascii_lowercase(),
-        _ => infer_plan_id_from_recurring(subscription.description.as_deref(), amount_minor),
+    let plan_id = match crate::entitlements::resolve_plan_key_for_contract(
+        subscription.plan_key.as_deref(),
+        None,
+        0,
+    ) {
+        Ok(plan_id) => plan_id,
+        // Missing/unknown plan keys fail closed and are rejected as unknown
+        // by the upgrade flow instead of falling back to description text.
+        Err(_) => String::new(),
     };
     let description = subscription.description.as_deref().unwrap_or("").to_ascii_lowercase();
     let trial_end = if subscription.status == "trialing" {

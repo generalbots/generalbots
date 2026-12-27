@@ -1,6 +1,5 @@
 use super::*;
 use crate::api_models::{bd, BillingRecurring};
-use crate::plans::{canonical_plan_id, infer_plan_id_from_recurring};
 use crate::BillingPeriod;
 use crate::PlanPrice;
 use crate::schema::billing_recurring;

@@ -51,6 +51,7 @@ pub struct OrganizationUsage {
     pub storage_bytes: u64,
     pub apps: u64,
     pub kb_documents: u64,
+    pub workspaces: u64,
     pub messages_today: u64,
     pub api_calls_today: u64,
 }
@@ -64,6 +65,7 @@ impl Default for OrganizationUsage {
             storage_bytes: 0,
             apps: 0,
             kb_documents: 0,
+            workspaces: 0,
             messages_today: 0,
             api_calls_today: 0,
         }
@@ -84,6 +86,7 @@ pub enum DowngradeBlocker {
     TooMuchStorage { current_mb: u64, limit_mb: u64 },
     TooManyApps { current: u64, limit: u64 },
     TooManyKbDocuments { current: u64, limit: u64 },
+    TooManyWorkspaces { current: u64, limit: u64 },
 }
 
 impl std::fmt::Display for DowngradeBlocker {
@@ -116,6 +119,12 @@ impl std::fmt::Display for DowngradeBlocker {
             }
             Self::TooManyKbDocuments { current, limit } => {
                 write!(f, "Too many KB documents: {current} (limit: {limit}). Please delete some documents.")
+            }
+            Self::TooManyWorkspaces { current, limit } => {
+                write!(
+                    f,
+                    "Too many workspaces: {current} (limit: {limit}). Please delete some workspaces."
+                )
             }
         }
     }

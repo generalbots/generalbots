@@ -76,9 +76,7 @@ pub(super) fn load_bot_scope(conn: &mut PgConnection, bot_id: Uuid) -> Result<(U
 #[derive(QueryableByName)]
 struct PlanRow {
     #[diesel(sql_type = Nullable<Text>)]
-    description: Option<String>,
-    #[diesel(sql_type = BigInt)]
-    amount_minor: i64,
+    plan_key: Option<String>,
 }
 
 pub(super) fn resolve_org_plan(
@@ -87,7 +85,7 @@ pub(super) fn resolve_org_plan(
     branch_id: Uuid,
 ) -> Result<String, LlmBudgetError> {
     let row = diesel::sql_query(
-        "SELECT br.description AS description, COALESCE(br.amount, 0)::bigint AS amount_minor \
+        "SELECT br.plan_key AS plan_key \
          FROM billing_recurring br \
          LEFT JOIN branches b ON b.id = br.branch_id \
          WHERE br.status IN ('active', 'trialing') \
@@ -100,14 +98,16 @@ pub(super) fn resolve_org_plan(
     .bind::<SqlUuid, _>(branch_id)
     .get_result::<PlanRow>(conn)
     .optional()?;
-    Ok(match row {
-        Some(row) => crate::plans::infer_plan_id_from_recurring(
-            row.description.as_deref(),
-            to_u64(row.amount_minor),
-        ),
+    match row {
+        Some(row) => crate::entitlements::resolve_plan_key_for_contract(
+            row.plan_key.as_deref(),
+            None,
+            0,
+        )
+        .map_err(|error| LlmBudgetError::Unavailable(error.to_string())),
         // Missing contract fails closed to Free.
-        None => "free".to_string(),
-    })
+        None => Ok("free".to_string()),
+    }
 }
 
 #[derive(Debug, Clone, QueryableByName)]

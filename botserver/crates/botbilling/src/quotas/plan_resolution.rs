@@ -7,7 +7,6 @@
 
 use super::*;
 
-use crate::plans::infer_plan_id_from_recurring;
 use crate::{default_product_config, LimitValue, PlanLimits, ProductConfig};
 use diesel::prelude::*;
 use diesel::sql_types::{BigInt, Nullable, Text, Uuid as SqlUuid};
@@ -90,12 +89,6 @@ fn default_free_limits() -> QuotaLimits {
 pub fn resolve_plan(plan_id: Option<&str>) -> (String, QuotaLimits) {
     let key = normalize_plan_id(plan_id);
     (key.clone(), limits_for_plan(&key))
-}
-
-/// Recover the plan id from the persisted `billing_recurring` row.
-pub fn plan_from_persisted_contract(description: Option<&str>, amount_minor: i64) -> String {
-    let amount = amount_minor.max(0) as u64;
-    infer_plan_id_from_recurring(description, amount)
 }
 
 /// Apply `billing_quota_settings` overrides on top of catalog plan limits.
@@ -186,9 +179,7 @@ pub(super) fn load_quota_overrides(
 #[derive(diesel::QueryableByName)]
 struct ContractQuotaRow {
     #[diesel(sql_type = Nullable<Text>)]
-    description: Option<String>,
-    #[diesel(sql_type = BigInt)]
-    amount_minor: i64,
+    plan_key: Option<String>,
     #[diesel(sql_type = SqlUuid)]
     branch_id: Uuid,
     #[diesel(sql_type = SqlUuid)]
@@ -236,7 +227,15 @@ fn active_contract(
     branch_id: Option<Uuid>,
 ) -> Result<Option<ContractQuotaRow>, BillingError> {
     diesel::sql_query(
-        "SELECT br.description, COALESCE(br.amount, 0)::bigint AS amount_minor,                 br.branch_id, b.org_id          FROM billing_recurring br          JOIN branches b ON b.id = br.branch_id          WHERE br.status IN ('active', 'trialing')            AND (($1::uuid IS NOT NULL AND br.branch_id = $1)                 OR ($2::uuid IS NOT NULL AND b.org_id = $2))          ORDER BY CASE WHEN $1::uuid IS NOT NULL AND br.branch_id = $1 THEN 0 ELSE 1 END,                   br.updated_at DESC, br.created_at DESC          LIMIT 1",
+        "SELECT br.plan_key, br.branch_id, b.org_id \
+         FROM billing_recurring br \
+         JOIN branches b ON b.id = br.branch_id \
+         WHERE br.status IN ('active', 'trialing') \
+           AND (($1::uuid IS NOT NULL AND br.branch_id = $1) \
+                OR ($2::uuid IS NOT NULL AND b.org_id = $2)) \
+         ORDER BY CASE WHEN $1::uuid IS NOT NULL AND br.branch_id = $1 THEN 0 ELSE 1 END, \
+                  br.updated_at DESC, br.created_at DESC \
+         LIMIT 1",
     )
     .bind::<Nullable<SqlUuid>, _>(branch_id)
     .bind::<Nullable<SqlUuid>, _>(org_id)
@@ -278,7 +277,8 @@ pub fn resolve_organization_scope_with_pool(
             if resolved_branch.is_none() {
                 resolved_branch = Some(row.branch_id);
             }
-            plan_from_persisted_contract(row.description.as_deref(), row.amount_minor)
+            crate::entitlements::resolve_plan_key_for_contract(row.plan_key.as_deref(), None, 0)
+                .map_err(|error| quota_db_error("resolve contract plan", error))?
         }
         None => "free".to_string(),
     };
@@ -415,85 +415,6 @@ impl QuotaManager {
     }
 }
 
+
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn free_plan_uses_catalog_limits() {
-        let limits = limits_for_plan("free");
-        assert_eq!(limits.messages_per_day, LimitValue::Limited(10));
-        assert_eq!(limits.api_calls_per_day, LimitValue::Limited(100));
-        assert_eq!(limits.bots, LimitValue::Limited(1));
-        assert_eq!(
-            limits.storage_bytes,
-            LimitValue::Limited(20 * 1024 * 1024)
-        );
-    }
-
-    #[test]
-    fn standard_plan_maps_shared() {
-        let (key, limits) = resolve_plan(Some("Standard"));
-        assert_eq!(key, "shared");
-        assert_eq!(limits.messages_per_day, LimitValue::Unlimited);
-        assert_eq!(
-            limits.storage_bytes,
-            LimitValue::Limited(50 * 1024 * 1024 * 1024)
-        );
-    }
-
-    #[test]
-    fn unknown_plan_fails_closed_to_free() {
-        let (key, limits) = resolve_plan(Some("does-not-exist"));
-        assert_eq!(key, "free");
-        assert_eq!(limits.messages_per_day, LimitValue::Limited(10));
-    }
-
-    #[test]
-    fn persisted_contract_plan_is_inferred_from_description_and_amount() {
-        assert_eq!(plan_from_persisted_contract(Some("GBO Free Service"), 0), "free");
-        assert_eq!(
-            plan_from_persisted_contract(Some("GBO Standard Service"), 39900),
-            "shared"
-        );
-        assert_eq!(
-            plan_from_persisted_contract(Some("GBO Private Cloud Service"), 0),
-            "private-cloud"
-        );
-        assert_eq!(plan_from_persisted_contract(None, 0), "free");
-        assert_eq!(plan_from_persisted_contract(None, 399), "shared");
-    }
-
-    #[tokio::test]
-    async fn persistent_admission_without_database_fails_closed() {
-        let manager = QuotaManager::new();
-        let result = manager
-            .admit_bot_metric(Uuid::new_v4(), UsageMetric::Messages, 1)
-            .await;
-        assert!(result.is_err(), "missing durable counter must fail closed");
-    }
-
-    #[test]
-    fn quota_setting_overrides_replace_catalog_limits_and_support_unlimited() {
-        let mut limits = limits_for_plan("free");
-        let overrides = HashMap::from([
-            ("messages".to_string(), 25_i64),
-            ("api_calls_per_day".to_string(), 250_i64),
-            ("bots".to_string(), 3_i64),
-            ("users".to_string(), 4_i64),
-            ("kb_documents".to_string(), 30_i64),
-            ("storage_mb".to_string(), 64_i64),
-            ("uploads_per_hour".to_string(), -1_i64),
-        ]);
-        apply_quota_overrides(&mut limits, &overrides);
-        assert_eq!(limits.messages_per_day, LimitValue::Limited(25));
-        assert_eq!(limits.api_calls_per_day, LimitValue::Limited(250));
-        assert_eq!(limits.bots, LimitValue::Limited(3));
-        assert_eq!(limits.users, LimitValue::Limited(4));
-        assert_eq!(limits.kb_documents, LimitValue::Limited(30));
-        assert_eq!(limits.storage_bytes, LimitValue::Limited(64 * 1024 * 1024));
-        assert_eq!(limits.uploads_per_hour, LimitValue::Unlimited);
-        // Untouched metrics keep the catalog value.
-        assert_eq!(limits.emails_per_day, LimitValue::Limited(10));
-    }
-}
+mod tests;

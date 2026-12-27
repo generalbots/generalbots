@@ -28,26 +28,6 @@ pub fn display_label_for_plan(plan_id: &str) -> Option<&'static str> {
     }
 }
 
-/// Recovers the technical plan id from the persisted `billing_recurring`
-/// description (the table has no plan column) and its amount fallback.
-pub fn infer_plan_id_from_recurring(description: Option<&str>, amount_minor: u64) -> String {
-    let lowered = description.unwrap_or("").to_ascii_lowercase();
-    if lowered.contains("private") {
-        return "private-cloud".to_string();
-    }
-    if lowered.contains("standard") || lowered.contains("shared") {
-        return "shared".to_string();
-    }
-    if lowered.contains("free") {
-        return "free".to_string();
-    }
-    if amount_minor > 0 {
-        "shared".to_string()
-    } else {
-        "free".to_string()
-    }
-}
-
 /// Persisted subscription state relevant to an in-place upgrade decision.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct SubscriptionSnapshot {

@@ -81,8 +81,6 @@ pub fn promote_expired_trials_in_db(conn: &mut diesel::PgConnection) -> Result<u
         customer_name: String,
         #[diesel(sql_type = Text)]
         customer_email: String,
-        #[diesel(sql_type = Text)]
-        description: String,
         #[diesel(sql_type = Nullable<Text>)]
         plan_key: Option<String>,
     }
@@ -91,7 +89,7 @@ pub fn promote_expired_trials_in_db(conn: &mut diesel::PgConnection) -> Result<u
 
     use diesel::RunQueryDsl;
     let expired: Vec<TrialRow> = sql_query(
-        "SELECT id, branch_id, org_id, bot_id, customer_name, customer_email, description, plan_key \
+        "SELECT id, branch_id, org_id, bot_id, customer_name, customer_email, plan_key \
          FROM billing_recurring WHERE status = 'trialing' AND next_invoice_date <= $1",
     )
     .bind::<Date, _>(today)
@@ -102,25 +100,24 @@ pub fn promote_expired_trials_in_db(conn: &mut diesel::PgConnection) -> Result<u
     let mut promoted = 0usize;
 
     for row in &expired {
-        // Explicit `plan_key` wins; legacy rows fall back to a validated
-        // description instead of blindly splitting free text.
-        let plan_name = crate::entitlements::resolve_plan_key_for_contract(
+        // Plan identity comes only from the explicit `plan_key`. Legacy
+        // rows without a reviewed key are skipped (fail closed) instead of
+        // being inferred from free-text description or amount.
+        let plan_name = match crate::entitlements::resolve_plan_key_for_contract(
             row.plan_key.as_deref(),
-            Some(row.description.as_str()),
+            None,
             0,
-        )
-        .unwrap_or_else(|_| {
-            let raw_plan_name = row
-                .description
-                .split(" - ")
-                .next()
-                .unwrap_or("")
-                .trim()
-                .to_lowercase();
-            crate::plans::canonical_plan_id(&raw_plan_name)
-                .unwrap_or(raw_plan_name.as_str())
-                .to_string()
-        });
+        ) {
+            Ok(plan_name) => plan_name,
+            Err(error) => {
+                tracing::warn!(
+                    "Trial promotion skipped for subscription {}: {}",
+                    row.id,
+                    error
+                );
+                continue;
+            }
+        };
         let amount_cents = match plans.get(&plan_name) {
             Some(PlanConfig { price: PlanPrice::Fixed { amount, .. }, .. }) => *amount,
             _ => {

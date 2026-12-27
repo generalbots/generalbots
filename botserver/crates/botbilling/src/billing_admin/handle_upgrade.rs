@@ -6,9 +6,19 @@ pub async fn handle_upgrade(State(state): State<Arc<BillingApiState>>, axum::ext
     };
     let branch = branch_id(&state);
     let requested_plan = form.offer.unwrap_or_else(|| "shared".to_string());
-    let plan = crate::plans::canonical_plan_id(&requested_plan)
-        .unwrap_or("shared")
-        .to_string();
+    let plan = match crate::entitlements::resolve_plan_key_for_contract(
+        Some(&requested_plan),
+        None,
+        0,
+    ) {
+        Ok(plan) => plan,
+        Err(error) => {
+            return (
+                StatusCode::BAD_REQUEST,
+                Html(html_escape(&error.to_string())),
+            )
+        }
+    };
     let (org_id, bot_id) = crate::scope_for_branch(&mut conn, branch);
 
     if let Err(e) = diesel::sql_query(

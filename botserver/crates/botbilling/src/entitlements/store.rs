@@ -26,10 +26,6 @@ pub struct ResolvedOrgPlan {
 struct ContractRow {
     #[diesel(sql_type = Nullable<Text>)]
     plan_key: Option<String>,
-    #[diesel(sql_type = Nullable<Text>)]
-    description: Option<String>,
-    #[diesel(sql_type = BigInt)]
-    amount_minor: i64,
 }
 
 #[derive(QueryableByName)]
@@ -39,15 +35,15 @@ struct CountRow {
 }
 
 /// Resolve the organization's active/trialing contract through its explicit
-/// plan key. Missing contracts fall back to Free; unknown or ambiguous
-/// contracts return an error (fail closed).
+/// plan key. Missing contracts fall back to Free; missing, unknown or
+/// ambiguous plan keys return an error (fail closed).
 pub fn resolve_org_plan(
     conn: &mut PgConnection,
     org_id: Uuid,
     branch_id: Option<Uuid>,
 ) -> Result<ResolvedOrgPlan, EntitlementError> {
     let contract = diesel::sql_query(
-        "SELECT br.plan_key, br.description, COALESCE(br.amount, 0)::bigint AS amount_minor \
+        "SELECT br.plan_key \
          FROM billing_recurring br \
          JOIN branches b ON b.id = br.branch_id \
          WHERE br.status IN ('active', 'trialing') \
@@ -63,11 +59,7 @@ pub fn resolve_org_plan(
     .optional()?;
 
     let plan_id = match contract {
-        Some(row) => resolve_plan_key_for_contract(
-            row.plan_key.as_deref(),
-            row.description.as_deref(),
-            row.amount_minor,
-        )?,
+        Some(row) => resolve_plan_key_for_contract(row.plan_key.as_deref(), None, 0)?,
         None => FREE_PLAN_KEY.to_string(),
     };
     Ok(ResolvedOrgPlan {
@@ -91,10 +83,13 @@ pub fn count_org_resource(
         EntitlementResource::Users => {
             "SELECT ((SELECT COUNT(*) FROM user_organizations WHERE org_id = $1) \
                    + (SELECT COUNT(*) FROM organization_invitations \
-                      WHERE org_id = $1 AND status = 'pending'))::bigint AS count"
+                      WHERE org_id = $1 AND status = 'pending' \
+                        AND (expires_at IS NULL OR expires_at > NOW())))::bigint AS count"
         }
         EntitlementResource::Workspaces => {
-            "SELECT COUNT(*)::bigint AS count FROM cloud_workspaces WHERE org_id = $1"
+            "SELECT COUNT(*)::bigint AS count FROM cloud_workspaces cw \
+             JOIN branches b ON b.id = cw.branch_id \
+             WHERE b.org_id = $1"
         }
         EntitlementResource::Apps => {
             "SELECT COUNT(*)::bigint AS count FROM generated_apps ga \

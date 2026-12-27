@@ -8,38 +8,25 @@ pub const FREE_PLAN_ID: &str = "free";
 pub const STANDARD_PLAN_ID: &str = "shared";
 pub const PRIVATE_PLAN_ID: &str = "private-cloud";
 
-/// Resolve a contract through its explicit `plan_key`. Descriptions are only
-/// accepted as a validated legacy fallback; unknown/ambiguous contracts are
-/// rejected instead of defaulting to Standard.
+/// Resolve a contract through its explicit `plan_key`. Description and amount
+/// parameters remain in the compatibility signature but are ignored; plan
+/// identity cannot be spoofed or perturbed by free text or amounts.
 pub fn plan_id_from_contract(
     plan_key: Option<&str>,
-    description: Option<&str>,
-    amount_minor: i64,
+    _description: Option<&str>,
+    _amount_minor: i64,
 ) -> Result<String, botbilling::entitlements::PlanIdentityError> {
-    botbilling::entitlements::resolve_plan_key_for_contract(plan_key, description, amount_minor)
+    botbilling::entitlements::resolve_plan_key_for_contract(plan_key, None, 0)
 }
 
-/// Maps the persisted recurring-subscription description back onto a plan ID.
-pub fn plan_id_from_subscription(description: Option<&str>, amount_is_zero: bool) -> String {
-    let Some(description) = description else {
-        return if amount_is_zero {
-            FREE_PLAN_ID.to_string()
-        } else {
-            STANDARD_PLAN_ID.to_string()
-        };
-    };
-    let lower = description.to_lowercase();
-    if lower.contains("private") {
-        PRIVATE_PLAN_ID.to_string()
-    } else if lower.contains("shared") || lower.contains("standard") {
-        STANDARD_PLAN_ID.to_string()
-    } else if lower.contains("free") {
-        FREE_PLAN_ID.to_string()
-    } else if amount_is_zero {
-        FREE_PLAN_ID.to_string()
-    } else {
-        STANDARD_PLAN_ID.to_string()
-    }
+/// Resolve a persisted recurring-subscription plan from its explicit key.
+///
+/// Free-text descriptions and amounts are ignored so they cannot spoof plan
+/// identity; missing/unknown keys are rejected (fail closed).
+pub fn plan_id_from_subscription(
+    plan_key: Option<&str>,
+) -> Result<String, botbilling::entitlements::PlanIdentityError> {
+    botbilling::entitlements::resolve_plan_key_for_contract(plan_key, None, 0)
 }
 
 fn plan_config(plan_id: &str) -> Option<PlanConfig> {
@@ -139,27 +126,29 @@ mod tests {
             Ok("shared".to_string())
         );
         assert!(plan_id_from_contract(Some("enterprise"), None, 399).is_err());
-        assert!(plan_id_from_contract(None, Some("Shared and Private"), 0).is_err());
+        assert!(
+            plan_id_from_contract(None, Some("Shared and Private"), 0).is_err()
+        );
+        assert!(plan_id_from_contract(None, Some("Free Plan"), 0).is_err());
         assert!(plan_id_from_contract(None, None, 399).is_err());
     }
 
     #[test]
-    fn subscription_descriptions_resolve_to_canonical_plans() {
-        assert_eq!(plan_id_from_subscription(Some("Free Plan"), true), "free");
+    fn subscription_plan_identity_requires_explicit_key() {
+        assert_eq!(plan_id_from_subscription(Some("free")), Ok("free".to_string()));
         assert_eq!(
-            plan_id_from_subscription(Some("shared - 14 Day Trial"), false),
-            "shared"
+            plan_id_from_subscription(Some("shared")),
+            Ok("shared".to_string())
         );
+        assert_eq!(plan_id_from_subscription(Some("Standard")), Ok("shared".to_string()));
         assert_eq!(
-            plan_id_from_subscription(Some("Standard - 14 Day Trial"), false),
-            "shared"
+            plan_id_from_subscription(Some("private-cloud")),
+            Ok("private-cloud".to_string())
         );
-        assert_eq!(
-            plan_id_from_subscription(Some("private-cloud - custom"), false),
-            "private-cloud"
-        );
-        assert_eq!(plan_id_from_subscription(None, true), "free");
-        assert_eq!(plan_id_from_subscription(None, false), "shared");
+        assert!(plan_id_from_subscription(None).is_err());
+        assert!(plan_id_from_subscription(Some("  ")).is_err());
+        assert!(plan_id_from_subscription(Some("mystery-plan")).is_err());
+        assert!(plan_id_from_subscription(Some("shared - 14 Day Trial")).is_err());
     }
 
     #[test]

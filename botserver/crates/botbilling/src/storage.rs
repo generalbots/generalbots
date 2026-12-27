@@ -6,7 +6,6 @@
 //! the Drive ledger (`botdrive::storage_ledger`) performs the atomic SQL
 //! reservation against it.
 
-use crate::plans::infer_plan_id_from_recurring;
 use crate::quotas::resolve_plan;
 use crate::LimitValue;
 
@@ -55,15 +54,14 @@ pub fn storage_limit_for_plan(plan_id: Option<&str>) -> (String, LimitValue) {
     (key, limits.storage_bytes)
 }
 
-/// Resolve the storage limit directly from a legacy `billing_recurring` row
-/// (`description` + `amount`), the same persisted fields bot creation uses.
-/// Missing subscriptions fail closed to Free.
-pub fn storage_limit_from_subscription(
-    description: Option<&str>,
-    amount_minor: u64,
-) -> (String, LimitValue) {
-    let inferred = infer_plan_id_from_recurring(description, amount_minor);
-    storage_limit_for_plan(Some(&inferred))
+/// Resolve the storage limit directly from a persisted contract's explicit
+/// `plan_key`. Descriptions and amounts are ignored so they cannot spoof the
+/// storage tier; missing or unknown keys fail closed.
+pub fn storage_limit_from_contract(
+    plan_key: Option<&str>,
+) -> Result<(String, LimitValue), crate::entitlements::PlanIdentityError> {
+    let plan_id = crate::entitlements::resolve_plan_key_for_contract(plan_key, None, 0)?;
+    Ok(storage_limit_for_plan(Some(&plan_id)))
 }
 
 /// Pure reservation check. `used_bytes` is committed live storage and
@@ -179,10 +177,8 @@ mod tests {
         assert_eq!(free_limit, LimitValue::Limited(20 * 1024 * 1024));
         assert_eq!(FREE_STORAGE_BYTES, 20 * 1024 * 1024);
 
-        let (standard_key, standard_limit) = storage_limit_from_subscription(
-            Some("Standard"),
-            0,
-        );
+        let (standard_key, standard_limit) =
+            storage_limit_from_contract(Some("Standard")).expect("standard contract");
         assert_eq!(standard_key, "shared");
         assert_eq!(
             standard_limit,
@@ -190,18 +186,14 @@ mod tests {
         );
         assert_eq!(STANDARD_STORAGE_BYTES, 50 * 1024 * 1024 * 1024);
 
-        let (paid_key, paid_limit) =
-            storage_limit_from_subscription(None, 399);
-        assert_eq!(paid_key, "shared");
-        assert_eq!(paid_limit, LimitValue::Limited(STANDARD_STORAGE_BYTES));
+        assert!(storage_limit_from_contract(None).is_err());
+        assert!(storage_limit_from_contract(Some("nonsense")).is_err());
     }
 
     #[test]
     fn private_cloud_and_unknown_plan_fail_closed_on_missing_plan() {
-        let (private_key, private_limit) = storage_limit_from_subscription(
-            Some("Private Cloud"),
-            0,
-        );
+        let (private_key, private_limit) =
+            storage_limit_from_contract(Some("Private Cloud")).expect("private contract");
         assert_eq!(private_key, "private-cloud");
         assert_eq!(private_limit, LimitValue::Unlimited);
 

@@ -8,10 +8,12 @@
 //! and receive an actionable upgrade error.
 
 mod policy;
+mod reconcile;
 mod store;
 
 #[cfg(test)]
 mod tests;
 
 pub use policy::*;
+pub use reconcile::*;
 pub use store::*;

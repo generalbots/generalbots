@@ -331,11 +331,9 @@ pub(crate) fn active_plan_accounts(conn: &mut PgConnection) -> Result<(u32, u32)
     let row: PlanCountsRow = diesel::sql_query(
         "SELECT \
            COUNT(DISTINCT org_id) FILTER ( \
-             WHERE status = 'active' AND LOWER(COALESCE(description, '')) LIKE '%free%') AS free_accounts, \
+             WHERE status = 'active' AND plan_key = 'free') AS free_accounts, \
            COUNT(DISTINCT org_id) FILTER ( \
-             WHERE status IN ('active', 'trialing') \
-               AND (LOWER(COALESCE(description, '')) LIKE '%shared%' \
-                    OR LOWER(COALESCE(description, '')) LIKE '%standard%')) AS shared_accounts \
+             WHERE status IN ('active', 'trialing') AND plan_key = 'shared') AS shared_accounts \
          FROM billing_recurring WHERE org_id IS NOT NULL",
     )
     .get_result(conn)

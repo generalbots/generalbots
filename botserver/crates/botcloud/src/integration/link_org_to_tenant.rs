@@ -1,4 +1,19 @@
 use super::*;
+use diesel::Connection;
+
+#[derive(QueryableByName)]
+struct BranchOrgWorkspaceRow {
+    #[diesel(sql_type = DieselUuid)]
+    org_id: Uuid,
+}
+
+fn branch_org_for_workspace(conn: &mut PgConnection, branch_id: Uuid) -> Result<Uuid, String> {
+    diesel::sql_query("SELECT org_id FROM branches WHERE id = $1 LIMIT 1")
+        .bind::<DieselUuid, _>(branch_id)
+        .get_result::<BranchOrgWorkspaceRow>(conn)
+        .map(|row| row.org_id)
+        .map_err(|e| format!("Branch lookup for workspace: {e}"))
+}
 
 fn seed_new_bot_skills(conn: &mut PgConnection, bot_id: Uuid) {
     if let Err(error) = crate::bot_create::default_skills::seed_default_skills(conn, bot_id) {
@@ -41,35 +56,16 @@ pub fn create_branch(pool: &DbPool, org_id: Uuid, tenant_id: Uuid, name: &str) -
     Ok(id)
 }
 /// Creates a bot record in the database and returns (bot_id, org_slug).
+///
+/// Runs inside a transaction and uses the centralized bot entitlement check so
+/// this direct insertion path cannot bypass the organization plan limit.
 pub fn create_bot(pool: &DbPool, org_id: Uuid, branch_id: Uuid, _tenant_id: Uuid, name: &str) -> Result<(Uuid, String), String> {
     let mut conn = pool.get().map_err(|e| format!("DB pool: {e}"))?;
-    let bot_id = Uuid::new_v4();
-    let slug = slugify(name);
-    let org_slug = slug.clone();
-    let now = Utc::now();
-
-    diesel::sql_query(
-        r#"INSERT INTO bots
-           (id, name, slug, org_id, branch_id, tenant_id, is_default_for_branch,
-            is_active, created_at, updated_at, llm_provider, llm_config,
-            context_provider, context_config, is_public, database_name)
-           VALUES ($1, $2, $3, $4, $5, $6, true,
-                   true, $7, $7, 'kilo', '{}'::jsonb,
-                    'openai', '{}'::jsonb, true, $8)"#,
-    )
-    .bind::<DieselUuid, _>(bot_id)
-    .bind::<Text, _>(name)
-    .bind::<Text, _>(&slug)
-    .bind::<DieselUuid, _>(org_id)
-    .bind::<DieselUuid, _>(branch_id)
-    .bind::<DieselUuid, _>(Uuid::nil())
-    .bind::<Timestamptz, _>(now)
-    .bind::<Nullable<Text>, _>(Some(format!("cloud_{}", slug)))
-    .execute(&mut conn)
-    .map_err(|e| format!("Insert bot: {e}"))?;
-    seed_new_bot_skills(&mut conn, bot_id);
-
-    Ok((bot_id, org_slug))
+    conn.transaction(|tx| {
+        create_bot_inner(tx, org_id, branch_id, name)
+            .map_err(botbilling::entitlements::EntitlementError::Database)
+    })
+    .map_err(|error| error.to_string())
 }
 
 // ── _inner variants for use inside transactions ──
@@ -344,6 +340,14 @@ pub fn create_trial_subscription_inner(
     Ok(sub_id)
 }
 pub fn create_cloud_workspace_inner(conn: &mut PgConnection, branch_id: Uuid, name: &str) -> Result<Uuid, String> {
+    let org_id = branch_org_for_workspace(conn, branch_id)?;
+    botbilling::entitlements::assert_org_entitlement_tx(
+        conn,
+        org_id,
+        Some(branch_id),
+        botbilling::entitlements::EntitlementResource::Workspaces,
+    )
+    .map_err(|error| error.to_string())?;
     let id = Uuid::new_v4();
     let now = Utc::now();
 
@@ -352,7 +356,7 @@ pub fn create_cloud_workspace_inner(conn: &mut PgConnection, branch_id: Uuid, na
            VALUES ($1, $2, $3, $4, $5, 'default', $6, $6)"#,
     )
     .bind::<DieselUuid, _>(id)
-    .bind::<DieselUuid, _>(branch_id)
+    .bind::<DieselUuid, _>(org_id)
     .bind::<DieselUuid, _>(branch_id)
     .bind::<Text, _>(name)
     .bind::<Nullable<Text>, _>(Some(format!("Default workspace for {}", name)))
