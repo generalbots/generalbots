@@ -235,7 +235,7 @@ session, scoped to the workspace, user, bot and ticket.
 1. **Case Created** - Customer submits support request
 2. **AI Analysis** - System analyzes case description
 3. **Auto-Categorize** - Priority and category assigned
-4. **Suggest Solutions** - AI finds similar resolved cases
+4. **Suggest Solutions** - AI finds similar resolved cases; suggestion text is rendered as text so response content cannot inject markup into the ticket app
 5. **Generate Response** - Draft reply created for review
 6. **Agent Review** - Support agent approves or modifies
 7. **Resolution** - Customer receives response

@@ -59,3 +59,4 @@ tickets-state-empty-title = 还没有工单
 tickets-state-empty-desc = 工单来自聊天、邮件和网页表单。您也可以自己开一张来体验流程。
 tickets-state-empty-action = 创建工单
 tickets-action-failed = 无法更新工单，请重试。
+tickets-ai-suggestion = AI 建议：

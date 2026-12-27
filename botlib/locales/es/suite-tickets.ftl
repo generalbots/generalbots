@@ -59,3 +59,4 @@ tickets-state-empty-title = Todavía no hay tickets
 tickets-state-empty-desc = Los tickets llegan del chat, del correo y del formulario web. Abre uno para probar el flujo.
 tickets-state-empty-action = Abrir un ticket
 tickets-action-failed = No se pudo actualizar el ticket. Inténtalo de nuevo.
+tickets-ai-suggestion = Sugerencia de IA:

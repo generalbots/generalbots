@@ -337,9 +337,17 @@ if (window.GBAppLifecycle) GBAppLifecycle.begin("tickets");
                     || "Category: " + (data.suggested_category || "-")
                     + ", Priority: " + (data.suggested_priority || "-")
                     + " — No suggestion available.";
-                el.innerHTML = '<div style="padding:12px;background:color-mix(in srgb, var(--id-accent) 10%, transparent);border-radius: var(--id-radius-sm);border:1px solid color-mix(in srgb, var(--id-accent) 20%, transparent)">'
-                    + '<strong>AI Suggestion:</strong><br>' + suggestion
-                    + '</div>';
+                var card = document.createElement("div");
+                card.style.cssText = "padding:12px;background:color-mix(in srgb, var(--id-accent) 10%, transparent);border-radius:var(--id-radius-sm);border:1px solid color-mix(in srgb, var(--id-accent) 20%, transparent)";
+                var heading = document.createElement("strong");
+                heading.textContent = window.gbT
+                    ? window.gbT("tickets-ai-suggestion", "AI Suggestion:")
+                    : "AI Suggestion:";
+                var detail = document.createElement("p");
+                detail.textContent = String(suggestion);
+                card.appendChild(heading);
+                card.appendChild(detail);
+                el.replaceChildren(card);
             }
         })
           .catch(function (fetchError) {

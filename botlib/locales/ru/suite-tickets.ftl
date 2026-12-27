@@ -59,3 +59,4 @@ tickets-state-empty-title = Билетов пока нет.
 tickets-state-empty-desc = Билеты поступают из чата, электронной почты и веб-формы.
 tickets-state-empty-action = Откройте билет
 tickets-action-failed = Не удалось обновить заявку. Повторите попытку.
+tickets-ai-suggestion = Предложение ИИ:

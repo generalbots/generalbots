@@ -59,3 +59,4 @@ tickets-state-empty-title = 아직 티켓이 없습니다
 tickets-state-empty-desc = 티켓은 채팅, 이메일, 웹 양식에서 도착합니다. 직접 열어 흐름을 확인해 보세요.
 tickets-state-empty-action = 티켓 열기
 tickets-action-failed = 티켓을 업데이트하지 못했습니다. 다시 시도하세요.
+tickets-ai-suggestion = AI 제안:
