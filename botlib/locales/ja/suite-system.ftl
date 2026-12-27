@@ -81,6 +81,7 @@ recycle-deleted-at = 削除日時
 recycle-empty-confirm = ゴミ箱内のすべての項目を完全に削除しますか?
 recycle-empty-state = ゴミ箱は空です。🎉
 recycle-empty-trash = 🗑 ゴミ箱を空にする
+recycle-preview-failed = 復元先を確認できませんでした。更新してもう一度お試しください。
 recycle-load-failed = ゴミ箱を読み込めませんでした。
 recycle-retry-load = 再試行
 recycle-refresh = ↻ 更新

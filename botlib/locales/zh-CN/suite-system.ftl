@@ -81,6 +81,7 @@ recycle-deleted-at = 删除时间
 recycle-empty-confirm = 永久删除回收站中的所有项目?
 recycle-empty-state = 回收站为空。🎉
 recycle-empty-trash = 🗑 清空回收站
+recycle-preview-failed = 无法检查还原位置。请刷新后重试。
 recycle-load-failed = 无法加载回收站。
 recycle-retry-load = 重试
 recycle-refresh = ↻ 刷新

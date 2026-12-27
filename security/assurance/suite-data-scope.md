@@ -202,7 +202,7 @@ or gaps, and source review alone provides no runtime verdict.
 | products | `public-storefront-catalog` · read · Public storefront item catalog | shared catalog | `botserver/crates/botproducts/src/create_product.rs` | The no-Bearer list selects active public nil-branch rows. Verify that unresolved credentials and the cookie-only desktop path preserve the intended public predicate. |
 | products | `services-inventory-prices` · read · Services, inventory, prices, counts and suggestions | unclassified | `botserver/crates/botproducts/src/list_price_lists.rs`, `botserver/crates/botproducts/src/handle_product_detail_view.rs`, `botserver/crates/botproducts/src/routes.rs` | Trace each operation and fragment, including auxiliary stock and POS paths. |
 | project | `projects-tasks-imports` · read_write · Projects, tasks, fragments and imports | unclassified | `botui/ui/suite/project/project.html` | Trace project and task access and import destination. |
-| recycle | `drive-trash-restore` · read_write · Drive trash, restore and deletion | unclassified | `botui/ui/suite/recycle/recycle.html` | Trace owner for listing and mutation destinations. |
+| recycle | `drive-trash-restore` · read_write · Drive trash, restore and deletion | user | `botserver/crates/botdrive/src/drive_handlers/{list_trash,trash_preview,trash_empty}.rs` | Listing and mutations use the effective owner. Only platform admins may override it. Restore uses the saved trash destination. |
 | research | `collections-saved-answers` · read_write · Collection list, detail, creation, source counts and saved-answer shares | bot | `botserver/crates/botresearch/src/bot_scope_clause.rs`, `botserver/crates/botresearch/src/share.rs` | The resolver selects the default bot for the verified branch. Collection reads and source counts use the bot predicate. Saved-answer creation and reopening require resolved bot scope. |
 | research | `recent-searches-trending` · read · Recent searches and trending counts | branch | `botserver/crates/botresearch/src/handle_search.rs` | Search history records a branch and both history fragments query by branch. Review their nil fallback and parity with the search resolver. |
 | research | `search-export-paper` · read_write · Search results, citation export and linked Paper actions | unclassified | `botserver/crates/botresearch/src/handle_search.rs`, `botserver/crates/botresearch/src/lib.rs`, `botui/ui/suite/research/research.html` | Verify scope consistently covers every search result and trace export and delegated Paper access. |
@@ -309,7 +309,7 @@ guard rejects drift between the two.
 | preview | office | pending | 0 decided, 1 pending | pending (not authored) | none | #4163 |
 | products | business | mixed | 2 decided, 1 pending | pending (not authored) | none | #4163 |
 | project | office | pending | 0 decided, 1 pending | pending (not authored) | none | #4163 |
-| recycle | desktop | pending | 0 decided, 1 pending | pending (not authored) | none | #4163 |
+| recycle | desktop | decided | 1 decided, 0 pending | pending (not authored) | none | #4163 |
 | research | chat-ai | mixed | 2 decided, 1 pending | pending (not authored) | none | #4163 |
 | retail | business | decided | 1 decided, 0 pending | pending (not authored) | none | #4163 |
 | settings | platform | pending | 0 decided, 1 pending | pending (not authored) | none | #4163 |

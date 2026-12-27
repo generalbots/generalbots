@@ -81,6 +81,7 @@ recycle-deleted-at = Eliminado
 recycle-empty-confirm = ¿Eliminar permanentemente todos los elementos de la papelera?
 recycle-empty-state = La papelera está vacía. 🎉
 recycle-empty-trash = 🗑 Vaciar papelera
+recycle-preview-failed = No se pudo comprobar el destino de restauración. Actualiza la lista e inténtalo de nuevo.
 recycle-load-failed = No se pudo cargar la papelera.
 recycle-retry-load = Reintentar
 recycle-refresh = ↻ Actualizar

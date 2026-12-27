@@ -447,11 +447,11 @@ routes = ["/api/ui/project/gantt", "/api/ui/project/new", "/api/ui/project/task/
 
 [app.recycle]
 qa_owner = "desktop"
-qa_decision = "pending"
+qa_decision = "decided"
 qa_fixture = "pending"
 qa_issue = 4163
 qa_fixture_issue = 4163
-routes = ["/api/files/trash/restore", "/api/files/trash/empty"]
+routes = ["/api/files/trash", "/api/files/trash/preview", "/api/files/trash/restore", "/api/files/trash/empty"]
 
 [app.research]
 qa_owner = "chat-ai"

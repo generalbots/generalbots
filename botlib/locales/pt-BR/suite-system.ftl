@@ -81,6 +81,7 @@ recycle-deleted-at = Excluído
 recycle-empty-confirm = Excluir permanentemente todos os itens da lixeira?
 recycle-empty-state = A lixeira está vazia. 🎉
 recycle-empty-trash = 🗑 Esvaziar lixeira
+recycle-preview-failed = Não foi possível verificar o destino da restauração. Atualize a lista e tente novamente.
 recycle-load-failed = Não foi possível carregar a lixeira.
 recycle-retry-load = Tentar novamente
 recycle-refresh = ↻ Atualizar

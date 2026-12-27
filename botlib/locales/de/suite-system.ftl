@@ -81,6 +81,7 @@ recycle-deleted-at = Gelöscht
 recycle-empty-confirm = Alle Elemente im Papierkorb endgültig löschen?
 recycle-empty-state = Der Papierkorb ist leer. 🎉
 recycle-empty-trash = 🗑 Papierkorb leeren
+recycle-preview-failed = Das Wiederherstellungsziel konnte nicht geprüft werden. Aktualisieren Sie die Ansicht und versuchen Sie es erneut.
 recycle-load-failed = Papierkorb konnte nicht geladen werden.
 recycle-retry-load = Erneut versuchen
 recycle-refresh = ↻ Aktualisieren

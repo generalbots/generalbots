@@ -14,8 +14,15 @@ Recycle Bin holds deleted files so a mistake can be undone. Deleting in [Explore
 | **List deleted items** | Everything removed from Drive, in one place |
 | **Preview the destination** | Each row names the folder it returns to; a warning marks items whose current location is occupied |
 | **Restore** | Put a file back where it came from, after confirming the destination |
-| **Permanent delete** | Destroy a single item |
 | **Empty the bin** | Permanently remove everything after a confirmation and a five-second cancel window |
+
+## Restore a file
+
+Check **Returns to** below the file name. **Replaces existing** means the destination is occupied. Select **Restore** to check the destination again. If the current version should stay in place, cancel the confirmation. When Drive cannot verify the destination, refresh and retry. A failed listing shows an error and disables **Empty Trash**.
+
+### Try it in a fresh sample workspace
+
+The primary sample account starts with two deleted text files. Open the confirmation for `2026-02.txt` and cancel to keep the current version. Restore `2026-01.txt`, refresh the bin, then open the restored file in Drive. If the only remaining item is the sample `2026-02.txt`, try cancelling **Empty Trash** during the countdown. Emptying the bin later removes the deleted version. The current file in Drive stays in place. Restarting the sample workspace preserves these choices.
 
 ## Before you empty it
 

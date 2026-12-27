@@ -28,9 +28,8 @@ journey_evidence = "offline recovery fixture"
 test = "recycle.js"
 smoke = "available"
 smoke_evidence = "webtest-apps/recycle.js"
-journey = "untested"
-journey_evidence = "structure fixture"
-journey_reason = "No deterministic restore journey fixture is claimed yet."
+journey = "available"
+journey_evidence = "botui/tests/issue_4771_recycle.test.js"
 
 [app.snapshot]
 test = "snapshot.js"

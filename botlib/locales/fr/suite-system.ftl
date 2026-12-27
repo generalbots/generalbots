@@ -81,6 +81,7 @@ recycle-deleted-at = Supprimé
 recycle-empty-confirm = Supprimer définitivement tous les éléments de la corbeille ?
 recycle-empty-state = La corbeille est vide. 🎉
 recycle-empty-trash = 🗑 Vider la corbeille
+recycle-preview-failed = Impossible de vérifier la destination de restauration. Actualisez la liste et réessayez.
 recycle-load-failed = Impossible de charger la corbeille.
 recycle-retry-load = Réessayer
 recycle-refresh = ↻ Actualiser

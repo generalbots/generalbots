@@ -81,6 +81,7 @@ recycle-deleted-at = Исключен
 recycle-empty-confirm = Постоянно удалять все элементы в печи для рециркуляции?
 recycle-empty-state = В мусоре ничего нет.
 recycle-empty-trash = ▪ Пустой мусор
+recycle-preview-failed = Не удалось проверить место восстановления. Обновите список и повторите попытку.
 recycle-load-failed = Не смог загрузить мусор.
 recycle-retry-load = Повторить
 recycle-refresh = ▪ Обновить
