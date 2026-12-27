@@ -63,7 +63,7 @@ fn split_ci<'a>(text: &'a str, needle: &str) -> Option<(&'a str, &'a str)> {
 }
 
 fn parse_hear(trimmed: &str) -> Option<(&str, &str)> {
-    let rest = trimmed[2..].trim();
+    let rest = trimmed[4..].trim();
     if let Some((variable, kind)) = split_ci(rest, " AS ") {
         Some((variable.trim(), kind.trim()))
     } else {

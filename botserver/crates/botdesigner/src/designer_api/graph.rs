@@ -138,9 +138,9 @@ pub fn prepare_graph(
     fallback_name: Option<&str>,
 ) -> Result<PreparedGraph, String> {
     let raw_name = requested_name
-        .or(fallback_name)
         .map(str::trim)
         .filter(|value| !value.is_empty())
+        .or_else(|| fallback_name.map(str::trim).filter(|value| !value.is_empty()))
         .unwrap_or("Untitled");
     let name: String = raw_name.chars().take(160).collect();
     let (graph, generated) = match nodes {

@@ -51,7 +51,8 @@
     color: var(--id-warn);
 }
 
-.designer-container .designer-file-section-title {
+.designer-container .designer-file-section-title,
+.designer-container .file-section-title {
     margin: 8px 0 4px;
     color: var(--id-muted);
     font-size: var(--id-text-xs);

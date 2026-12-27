@@ -126,15 +126,17 @@ pub fn restore_history(
             graph.document(&record.new_content, None)
         }
     };
+    let default_target = crate::designer_api::types::is_safe_slug(&record.file_path)
+        .then(|| record.file_path.clone());
     let target = match dialog_id.map(str::trim).filter(|value| !value.is_empty()) {
         Some(requested) if crate::designer_api::types::is_safe_slug(requested) => {
+            if default_target.as_deref() != Some(requested) {
+                return Err(StoreFailure::code_only("invalid_id"));
+            }
             Some(requested.to_string())
         }
         Some(_) => return Err(StoreFailure::code_only("invalid_id")),
-        None if crate::designer_api::types::is_safe_slug(&record.file_path) => {
-            Some(record.file_path.clone())
-        }
-        None => None,
+        None => default_target,
     };
     let Some(target_id) = target else {
         return Ok(LoadedGraph {

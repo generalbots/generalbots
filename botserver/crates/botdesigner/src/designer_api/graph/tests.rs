@@ -100,6 +100,16 @@ fn legacy_basic_parses_to_graph_nodes_and_sequential_connections() -> Result<(),
     if graph.nodes.iter().all(|node| node.node_type != "IF") {
         return Err("parsed graph must include IF node".to_string());
     }
+    let hear = graph
+        .nodes
+        .iter()
+        .find(|node| node.node_type == "HEAR")
+        .ok_or_else(|| "parsed graph must include HEAR node".to_string())?;
+    if hear.fields.get("variable").and_then(|value| value.as_str()) != Some("answer")
+        || hear.fields.get("type").and_then(|value| value.as_str()) != Some("STRING")
+    {
+        return Err(format!("HEAR fields were not parsed cleanly: {:?}", hear.fields));
+    }
     Ok(())
 }
 

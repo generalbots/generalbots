@@ -124,3 +124,58 @@ pub fn deploy_document(
         validation: saved.validation,
     })
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::designer_api::drive_location::location_for_parts;
+
+    fn key_or_code(result: StoreResult<String>) -> Result<String, String> {
+        match result {
+            Ok(key) => Ok(key),
+            Err(failure) => Err(failure.code.to_string()),
+        }
+    }
+
+    #[test]
+    fn plain_names_are_sanitized_into_the_bot_dialog_folder() -> Result<(), String> {
+        let location = location_for_parts("sample", Some("sample"), Some("sample"));
+        let key = key_or_code(deploy_target_key(&location, None, "Welcome Dialog.bas"))?;
+        if key != "sample.gbai/sample.gbdialog/Welcome-Dialog.bas" {
+            return Err(format!("unexpected default deploy key: {key}"));
+        }
+        let from_path = key_or_code(deploy_target_key(&location, Some("Backup Dialog.bas"), "x"))?;
+        if from_path != "sample.gbai/sample.gbdialog/Backup-Dialog.bas" {
+            return Err(format!("unexpected plain deploy key: {from_path}"));
+        }
+        Ok(())
+    }
+
+    #[test]
+    fn explicit_keys_must_be_confined_bas_dialog_targets() -> Result<(), String> {
+        let location = location_for_parts("sample", Some("sample"), Some("sample"));
+        let dialog =
+            key_or_code(deploy_target_key(&location, Some("sample.gbai/sample.gbdialog/start.bas"), "x"))?;
+        if dialog != "sample.gbai/sample.gbdialog/start.bas" {
+            return Err(format!("unexpected dialog key: {dialog}"));
+        }
+        let app = key_or_code(deploy_target_key(&location, Some("sample.gbai/sample.gbapp/app.bas"), "x"))?;
+        if app != "sample.gbai/sample.gbapp/app.bas" {
+            return Err(format!("unexpected app key: {app}"));
+        }
+        for bad in [
+            "other.gbai/sample.gbdialog/start.bas",
+            "sample.gbai/sample.gbdialog/start.txt",
+            "sample.gbai/sample.gbdialog/../escape.bas",
+            "sample.gbai/other.gbdialog/start.bas",
+            "../../etc/passwd",
+        ] {
+            match key_or_code(deploy_target_key(&location, Some(bad), "x")) {
+                Ok(key) => return Err(format!("unsafe key accepted: {bad} -> {key}")),
+                Err(code) if code == "forbidden" => {}
+                Err(code) => return Err(format!("expected forbidden for {bad}, got {code}")),
+            }
+        }
+        Ok(())
+    }
+}
