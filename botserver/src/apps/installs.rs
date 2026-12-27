@@ -75,6 +75,10 @@ pub fn register<S: Clone + Send + Sync + 'static>(r: Router<S>) -> Router<S> {
             get(install_stats_handler).post(install_handler),
         )
         .route("/api/apps/install/stats", get(install_stats_handler))
+        // #4777 — remove and pin are scoped to the caller's tenant/branch so
+        // the store can persist launcher state and adjust popularity.
+        .route("/api/apps/uninstall", post(uninstall_handler))
+        .route("/api/apps/pin", get(pin_state_handler).post(pin_handler))
         .route("/api/commands/stats", get(command_stats_handler))
         .route("/api/agent/plan", post(agent_plan_handler));
     integration_catalog::register(router)

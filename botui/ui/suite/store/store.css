@@ -162,6 +162,26 @@
 }
 .gb-store .store-open-btn:hover { background: var(--id-accent-soft); }
 .gb-store .store-open-btn:disabled { opacity: var(--id-disabled-opacity); cursor: not-allowed; }
+.gb-store .store-remove-btn,
+.gb-store .store-pin-btn {
+    background: transparent;
+    border: 1px solid var(--id-line);
+    border-radius: var(--id-radius-sm);
+    padding: 8px 12px;
+    font-size: var(--text-2xs);
+    color: var(--id-text);
+    cursor: pointer;
+    transition: background var(--id-dur-fast) var(--id-ease), border-color var(--id-dur-fast) var(--id-ease);
+}
+.gb-store .store-remove-btn:hover,
+.gb-store .store-pin-btn:hover { background: var(--id-fill); }
+.gb-store .store-remove-btn:focus-visible,
+.gb-store .store-pin-btn:focus-visible { outline: none; box-shadow: var(--id-focus); }
+.gb-store .store-pin-btn[aria-pressed="true"] {
+    background: var(--id-accent-soft);
+    border-color: var(--id-accent);
+    color: var(--id-accent-text);
+}
 .gb-store .store-installs {
     font-size: var(--text-2xs);
     color: var(--id-muted);
