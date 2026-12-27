@@ -13,6 +13,7 @@ use botclock::punch::PunchKind;
 use botclock::workday::{WorkdayPunch, WorkdayTimeline};
 
 use crate::db;
+use crate::workday_reconcile::{reconcile_workday, SourcePunch, WorkdayReconciliation};
 
 /// One row of `timeclock_events` with the punch kind already parsed.
 #[derive(Debug, Clone)]
@@ -173,6 +174,36 @@ pub fn timeline_for_day(
         .map(|event| WorkdayPunch::new(event.kind, event.at))
         .collect();
     Ok(WorkdayTimeline::reconcile_at(&punches, Utc::now()))
+}
+
+/// Reconciles the stored day's punches into half-open intervals with stable
+/// source event ids (#4531), carrying the same workday rules as the timeline.
+pub fn workday_intervals_for_day(
+    branch: Uuid,
+    employee_id: Uuid,
+    date: NaiveDate,
+    now: DateTime<Utc>,
+) -> Result<WorkdayReconciliation, (StatusCode, String)> {
+    let events = events_for_day(branch, employee_id, date)?;
+    let punches: Vec<SourcePunch> = events
+        .iter()
+        .map(|event| {
+            SourcePunch::new(
+                branch,
+                employee_id,
+                event.id,
+                event.kind,
+                event.at,
+            )
+        })
+        .collect();
+    Ok(reconcile_workday(
+        branch,
+        employee_id,
+        date,
+        &punches,
+        now,
+    ))
 }
 
 /// The last punch of an employee, across days, used to reject an invalid

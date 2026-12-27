@@ -4,9 +4,10 @@
 //! branch/bot/actor scope and every row is derived from that scope. It creates
 //! two HR employees (no real PII), today's punches covering clocked-in,
 //! on-break and clocked-out runs, last week's complete records, one pending
-//! and one approved overtime request, a monthly report, weekday schedules and
-//! one overtime rule. Re-running never duplicates rows because every id is a
-//! UUID v5 of the branch and a stable logical key.
+//! and one approved overtime request, a monthly report, weekday schedules,
+//! one overtime rule and the sample actor's verified employee link. Re-running
+//! never duplicates rows because every id is a UUID v5 of the branch and a
+//! stable logical key.
 
 mod plan;
 mod seed;

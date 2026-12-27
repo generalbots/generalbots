@@ -5,7 +5,8 @@ use diesel::sql_types::{
 use diesel::{PgConnection, RunQueryDsl};
 use uuid::Uuid;
 
-use super::{FixturePlan, FixtureScope};
+use super::{timeclock_row_id, FixturePlan, FixtureScope};
+use crate::employee_identity::ensure_identity_schema;
 use crate::storage::ensure_schema_sync_conn;
 
 /// One row owned by the fixture (for the branch sample-data ledger).
@@ -244,6 +245,32 @@ fn seed_rule(conn: &mut PgConnection, plan: &FixturePlan) -> Result<usize, Strin
     )
 }
 
+/// Seeds the sample tenant's verified self link so the sample actor can create
+/// task allocations for the first sample employee without weakening identity.
+fn seed_identity_link(conn: &mut PgConnection, plan: &FixturePlan) -> Result<usize, String> {
+    if plan.scope.actor_id.is_nil() {
+        return Ok(0);
+    }
+    let Some(employee) = plan.employees.first() else {
+        return Ok(0);
+    };
+    ensure_identity_schema(conn).map_err(|error| error.to_string())?;
+    let link_id = timeclock_row_id(plan.scope.branch_id, "employee-link-1");
+    count_inserted(
+        diesel::sql_query(
+            "INSERT INTO timeclock_employee_links
+             (id, branch_id, employee_id, user_id, relation, active)
+             VALUES ($1, $2, $3, $4, 'self', true)
+             ON CONFLICT DO NOTHING",
+        )
+        .bind::<SqlUuid, _>(link_id)
+        .bind::<SqlUuid, _>(plan.scope.branch_id)
+        .bind::<SqlUuid, _>(employee.id)
+        .bind::<SqlUuid, _>(plan.scope.actor_id)
+        .execute(conn),
+    )
+}
+
 /// Seeds the Time Clock fixture for `scope` at the current time.
 pub fn seed_timeclock_fixture(
     conn: &mut PgConnection,
@@ -269,11 +296,18 @@ pub fn seed_timeclock_fixture_at(
     inserted_rows += seed_report(conn, &plan)?;
     inserted_rows += seed_schedules(conn, &plan)?;
     inserted_rows += seed_rule(conn, &plan)?;
-    let rows = plan
+    inserted_rows += seed_identity_link(conn, &plan)?;
+    let mut rows: Vec<FixtureRow> = plan
         .rows()
         .into_iter()
         .map(|(table, id)| FixtureRow { table, id })
         .collect();
+    if !plan.scope.actor_id.is_nil() && !plan.employees.is_empty() {
+        rows.push(FixtureRow {
+            table: "timeclock_employee_links",
+            id: timeclock_row_id(plan.scope.branch_id, "employee-link-1"),
+        });
+    }
     Ok(FixtureSummary {
         rows,
         inserted_rows,

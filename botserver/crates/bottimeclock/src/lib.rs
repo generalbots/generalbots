@@ -1,19 +1,44 @@
 pub mod allocation;
 pub mod allocation_handlers;
+mod allocation_reconcile_types;
+pub mod allocation_reconcile;
 pub mod allocation_store;
 pub mod db;
+pub mod employee_identity;
 pub mod fixture;
 pub mod handlers;
 pub mod intent;
 pub mod reconcile;
+pub mod reconcile_fixture;
 pub mod reports;
 pub mod routes;
 pub mod storage;
+pub mod workday_reconcile;
 
 pub use allocation::{
     AllocationStatus, AllocationUpsertRequest, TimeclockAllocation,
 };
+pub use allocation_reconcile::{
+    reconcile_task_allocations, reconcile_with_downstream, AllocationOutcome,
+    AllocationReconcileInput, AllocationReconciliation, AllocationSegment, PendingReason,
+    PendingReconciliation, ReconciledAllocation, TaskAttributionEvent,
+};
+pub use employee_identity::{
+    authorize_allocation, resolve_employee_access, AllocationUnavailable, EmployeeAccess,
+    EmployeeIdentityLink, EmployeeRelation, VerifiedAllocationScope, VerifiedEmployeeIdentity,
+};
 pub use fixture::{seed_timeclock_fixture, FixtureScope, FixtureSummary};
 pub use intent::{ClockDirection, TimeClockRequest, TimeClockRequestKind};
-pub use reconcile::{events_for_day, timeline_for_day, workday_date_for, StoredEvent};
+pub use reconcile::{
+    events_for_day, timeline_for_day, workday_date_for, workday_intervals_for_day, StoredEvent,
+};
 pub use routes::configure;
+pub use workday_reconcile::{
+    reconcile_workday, workday_date_for_punches, AcceptedInterval, AcceptedIntervalKind,
+    SourcePunch, WorkdayReconciliation,
+};
+
+#[cfg(test)]
+mod reconcile_edge_tests;
+#[cfg(test)]
+mod reconcile_tests;

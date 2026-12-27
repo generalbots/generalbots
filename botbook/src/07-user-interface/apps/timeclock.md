@@ -76,24 +76,65 @@ send is in progress. A definite refusal keeps every value for correction; a lost
 or unconfirmed reply is never reported as success and the same values are not
 posted again until they change. A confirmed request clears the form for a new one.
 
-### Project hours allocations
+### Workday intervals and reconciliation
 
-Confirmed daily work is exposed to Project through
+Timeclock reconciles accepted punches into one workday per employee, keeping an
+overnight run on the day it clocked in:
+
+| Rule | Behaviour |
+|------|-----------|
+| Half-open intervals | Working and break intervals are `[start, end)` in UTC, so adjacent segments share a boundary without overlapping |
+| Source identity | Every interval carries the stable source event ids of its start and end punches |
+| Open shifts | An interval without an exit stays open and is bounded by the reconciliation time; its time is provisional only |
+| Breaks | Break intervals are excluded from worked time and never contribute allocated minutes |
+| Exact aggregation | Durations are summed in exact seconds and converted to whole minutes once (`seconds / 60`), avoiding per-segment rounding drift |
+| Overnight and timezone | A shift that crosses midnight or a timezone transition stays one workday and is not split at UTC midnight |
+
+### Task allocations and employee identity
+
 `/api/timeclock/allocations` (`GET` lists the caller branch's allocations,
-optionally filtered by `workday`; `POST` creates or revises one allocation).
-Each allocation carries `source_task_id`, `employee_id`, `workday`, whole
-`minutes`, `revision` and a `status` of `confirmed`, `open_shift`, `break` or
-`unassigned`. Validation requires non-nil source and employee ids, whole minutes
-between 0 and 1440, and a revision of at least 1; the default revision is 1 and
-the default status is `confirmed`. Re-sending the same revision with the same
-values returns the stored allocation, while a stale revision or a reused revision
-with different values returns `409 Conflict`.
+optionally filtered by `workday`; `POST` creates or revises one allocation) is
+the confirmed-workday boundary consumed by Project. Each allocation carries
+`source_task_id`, `employee_id`, `workday`, whole `minutes`, `revision` and a
+`status` of `confirmed`, `open_shift`, `break` or `unassigned`. Validation
+requires non-nil source and employee ids, whole minutes between 0 and 1440, and a
+revision of at least 1; the default revision is 1 and the default status is
+`confirmed`. Re-sending the same revision with the same values returns the
+stored allocation, while a stale revision or a reused revision with different
+values returns `409 Conflict`.
+
+Task reconciliation follows these rules:
+
+| Rule | Behaviour |
+|------|-----------|
+| Verified identity | Allocation writes require an explicit, active user ↔ employee link inside the validated branch; a matching UUID, name or email alone is insufficient. Allocation reads stay inside the validated branch scope |
+| Attendance stays available | When the link is missing, ambiguous or delegated, punching remains usable and the allocation response explains why task credit is unavailable |
+| Delegation | A delegated punch relationship can record punches but never grants task credit to the delegate |
+| Branch scope | Missing branch claims fail closed for allocations; cross-branch employees and tasks are rejected without changing punches or disclosing another worker's data |
+| Task switches | A switch closes the previous allocation and starts the next task at the same instant; at most one allocation is open |
+| Breaks and clock-out | A break start or clock-out ends the active allocation at the accepted punch; after a break, time stays unallocated until the worker explicitly resumes or picks a task |
+| Bounds | Every allocation is intersected with actual worked intervals, so breaks, unallocated time and unworked gaps never count |
+| Idempotent replay | A retried punch or switch with the same source event id reproduces the original outcome; concurrent switches at the same instant serialize deterministically |
+| Downstream failure | Accepted punches and attendance totals are retained independently; failed downstream updates remain pending and recover from their source event id |
+| Revisions | Confirmed work derives the next allocation revision from the stored task/employee/workday rows; a source change recomputes affected time without editing attendance |
+
+Scheduled shifts and breaks come from the employee's effective `hr_schedules`
+row through the branch-scoped HR lookup (`bothr::employee_schedule`), including
+overnight shifts and explicit break windows. Schedule breaks are advisory; the
+allocation boundary always follows accepted punches.
 
 Only `confirmed` allocations cross into Project, and only when a reviewer has
-explicitly linked the Tasks record to a Project activity. Project previews and
+explicitly linked the Tasks record to a Project activity. Open shifts stay
+provisional, and breaks and unallocated time are excluded. Project previews and
 applies those linked workdays once, preserves manual actual entries, versions
 corrections and leaves open shifts, breaks and unassigned time out; see
 [Project](./project.md) for the link and apply contract.
+
+The `bottimeclock::reconcile_fixture` module provides deterministic, branch-keyed
+scenarios for the reference day, zero-allocation day, open shift, overnight
+shift with a break across midnight and short adjacent segments across a
+timezone transition. Every fixture id is a UUID v5 of the branch and a stable
+logical key.
 
 ### Reports
 
@@ -125,6 +166,7 @@ query/row stays inside the supplied branch scope.
 | Records | Today's open records and last week's complete records, matching the punch log |
 | Overtime | One pending request and one approved request, tied to the sample employees |
 | Schedule and rule | Weekday 09:00–18:00 schedules with a 60-minute break and one 44-hour overtime rule |
+| Identity link | When the scope has an actor, one active self link from that actor to the first sample employee (`timeclock_employee_links`) |
 | Report | One report for the current month so the Reports tab is usable immediately |
 
 The fixture creates no outbound messages, payments, model calls, secrets or VM
