@@ -305,6 +305,7 @@ async function run() {
   assert.ok(!exists("botserver/src/vault/.secret"), "no stray secret file");
 
   console.log("issue_4784_vault_offline: PASS");
+  process.exit(0);
 }
 
 run().catch(function (error) {
