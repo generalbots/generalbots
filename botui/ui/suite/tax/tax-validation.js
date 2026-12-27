@@ -112,14 +112,22 @@
     var summary = document.getElementById("taxErrorSummary");
     if (!summary || !errors.length) return;
     summary.hidden = false;
-    summary.innerHTML = "<strong>" + t("tax-validation-summary-title", "Fix these fields before submitting") +
-      "</strong><ul>" + errors.map(function (error) {
-        return '<li><button type="button" data-error-field="' + error.fieldId + '">' +
-          error.label + ": " + error.message + "</button></li>";
-      }).join("") + "</ul>";
-    summary.querySelectorAll("[data-error-field]").forEach(function (button) {
-      button.addEventListener("click", function () { focusField(button.dataset.errorField); });
+    summary.replaceChildren();
+    var heading = document.createElement("strong");
+    heading.textContent = t("tax-validation-summary-title", "Fix these fields before submitting");
+    summary.appendChild(heading);
+    var list = document.createElement("ul");
+    errors.forEach(function (error) {
+      var item = document.createElement("li");
+      var button = document.createElement("button");
+      button.type = "button";
+      button.setAttribute("data-error-field", error.fieldId);
+      button.textContent = error.label + ": " + error.message;
+      button.addEventListener("click", function () { focusField(error.fieldId); });
+      item.appendChild(button);
+      list.appendChild(item);
     });
+    summary.appendChild(list);
     errors.forEach(function (error) {
       var field = document.getElementById(error.fieldId);
       if (!field) return;
