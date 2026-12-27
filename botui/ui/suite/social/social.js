@@ -203,8 +203,16 @@ if (window.GBAppLifecycle) GBAppLifecycle.begin("social");
         function loadMyCommunities() {
             var el = document.getElementById('my-communities');
             if (!el) return;
-            fetch('/api/social/my-communities').then(function(r){return r.json()}).then(function(list){
-                if (!list || !list.length) { el.innerHTML = '<p class="empty-state">No communities yet</p>'; return; }
+            fetch('/api/social/my-communities').then(function(r){
+                if (!r.ok) throw new Error('communities ' + r.status);
+                return r.json();
+            }).then(function(list){
+                if (!Array.isArray(list)) throw new Error('invalid communities response');
+                if (!list.length) {
+                    var empty = window.gbT ? window.gbT('social-no-community', 'No Community') : 'No Community';
+                    el.innerHTML = '<p class="empty-state" role="status" data-i18n="social-no-community">' + escapeHtml(empty) + '</p>';
+                    return;
+                }
                 el.innerHTML = list.map(function(c){
                     return '<div class="community-item" data-community-id="' + c.id + '">'
                         + '<span class="community-icon">' + (c.icon && window.GBIcons && window.GBIcons.names.indexOf(c.icon) >= 0 ? window.GBIcons.html(c.icon, 16) : (window.GBIcons ? window.GBIcons.html("globe", 16) : "")) + '</span>'
@@ -212,7 +220,10 @@ if (window.GBAppLifecycle) GBAppLifecycle.begin("social");
                         + '<span class="community-meta">' + c.member_count + ' members</span>'
                         + '</div>';
                 }).join('');
-            }).catch(function(){ el.innerHTML = '<p class="empty-state">Could not load</p>'; });
+            }).catch(function(){
+                var message = window.gbT ? window.gbT('gb-state-error-title', 'Could not load this content') : 'Could not load this content';
+                el.innerHTML = '<p class="empty-state" role="status" data-i18n="gb-state-error-title">' + escapeHtml(message) + '</p>';
+            });
         }
 
         function loadTrending() {
@@ -339,11 +350,20 @@ if (window.GBAppLifecycle) GBAppLifecycle.begin("social");
         window.schedulePost = schedulePost;
         window.populateSidebars = populateSidebars;
 
+        function requireSocialSuccess(response, action) {
+            if (!response || !response.ok) {
+                throw new Error(action + " failed (HTTP " + (response ? response.status : "unknown") + ")");
+            }
+            return response;
+        }
+
         window.likePost = function(postId) {
             fetch('/api/social/posts/' + postId + '/react', {
                 method: 'POST',
                 headers: {'Content-Type': 'application/json'},
                 body: JSON.stringify({reaction_type: 'like'})
+            }).then(function(response){
+                return requireSocialSuccess(response, "Like");
             }).then(function(){
                 htmx.trigger('#social-content', 'refresh');
             })
@@ -360,6 +380,8 @@ if (window.GBAppLifecycle) GBAppLifecycle.begin("social");
                 method: 'POST',
                 headers: {'Content-Type':'application/json'},
                 body: JSON.stringify({content: input.value.trim()})
+            }).then(function(response){
+                return requireSocialSuccess(response, "Comment");
             }).then(function(){
                 input.value = '';
                 htmx.trigger('#social-content', 'refresh');
@@ -375,6 +397,8 @@ if (window.GBAppLifecycle) GBAppLifecycle.begin("social");
                 method: 'POST',
                 headers: {'Content-Type': 'application/json'},
                 body: JSON.stringify({reaction_type: 'share'})
+            }).then(function(response){
+                return requireSocialSuccess(response, "Share");
             }).then(function(){
                 if (window.GBAlerts) window.GBAlerts.info('Social', 'Post shared!');
             })

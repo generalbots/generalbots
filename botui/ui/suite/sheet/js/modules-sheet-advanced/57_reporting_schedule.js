@@ -197,12 +197,7 @@
       return true;
     }).catch(function (error) {
       var reason = error && error.message ? error.message : "request failed";
-      ctx.setStatus(t("sheet-rpt-export-failed", "PDF export failed ({ error }). Printing this page instead.", { error: reason }), true);
-      try {
-        if (typeof window.print === "function") window.print();
-      } catch (printError) {
-        C.flash(String(printError && printError.message ? printError.message : printError));
-      }
+      ctx.setStatus(t("sheet-rpt-export-failed", "PDF export failed ({ error }). Check the server and retry.", { error: reason }), true);
       return false;
     });
   }

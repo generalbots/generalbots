@@ -287,6 +287,12 @@ async function fetchChecks() {
   });
   check(failed.status === "unavailable" && failed.reason === "unavailable",
     "network failure yields unavailable, not zero");
+  const thrown = await A.fetchVerified({
+    deckId: "deck-4853",
+    fetch: function () { throw new Error("sync offline"); }
+  });
+  check(thrown.status === "unavailable" && thrown.reason === "unavailable",
+    "synchronous fetch errors yield unavailable instead of leaving analytics loading");
   const malformed = await A.fetchVerified({
     deckId: "deck-4853",
     fetch: function () { return response(200, { error: "not an array" }); }

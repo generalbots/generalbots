@@ -22,6 +22,8 @@ assert.ok(!/XMLHttpRequest|new\s+WebSocket/.test(source), "no legacy transports"
 const state = { schedules: [], pageSetup: { orientation: "portrait", paper: "A4", scaleMode: "fit", fitToWidth: 1, percent: 100, repeatedRows: "", gridlines: false } };
 const calls = [];
 const downloads = [];
+let rejectPrintReport = false;
+let browserPrints = 0;
 const sandbox = {
   console, Date, Math, JSON, String, Object, Array, RegExp, Number, Promise, Boolean, isNaN,
   setTimeout(fn) { fn(); return 1; },
@@ -31,6 +33,7 @@ const sandbox = {
     body: { appendChild() {}, removeChild() {} },
   },
   window: {
+    print() { browserPrints += 1; },
     SheetReportingCore: {
       t: (key, fallback, params) => {
         if (!params) return fallback;
@@ -55,7 +58,11 @@ const sandbox = {
 sandbox.window.GBSecurity = {
   fetchCookie(endpoint, init) {
     calls.push({ endpoint, init });
-    return Promise.resolve({ ok: true, status: 200, blob: () => Promise.resolve({ size: 12 }) });
+    return Promise.resolve({
+      ok: !rejectPrintReport,
+      status: rejectPrintReport ? 503 : 200,
+      blob: () => Promise.resolve({ size: 12 }),
+    });
   },
 };
 vm.createContext(sandbox);
@@ -124,7 +131,15 @@ Promise.resolve(S.runPolicy(duplicate.policy, ctx)).then((ran) => {
   assert.deepStrictEqual(downloads, ["orders.pdf"]);
   assert.strictEqual(statuses[0][1], false);
   assert.strictEqual(statuses[1][1], false);
-  console.log("issue 4841 sheet scheduled reports offline: PASS");
+  rejectPrintReport = true;
+  return S.runPolicy(duplicate.policy, ctx).then((failed) => {
+    assert.strictEqual(failed, false);
+    assert.strictEqual(browserPrints, 0, "a failed scoped PDF export must not print the full workbook page");
+    assert.strictEqual(downloads.length, 1, "a failed PDF export must not create a fallback download");
+    assert.strictEqual(statuses[3][1], true);
+    assert.ok(statuses[3][0].includes("Check the server and retry."));
+    console.log("issue 4841 sheet scheduled reports offline: PASS");
+  });
 }).catch((error) => {
   console.error(error);
   process.exit(1);

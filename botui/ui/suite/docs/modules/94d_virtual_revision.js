@@ -338,6 +338,22 @@
     return list;
   }
 
+  function utf8ByteLength(value) {
+    var text = String(value == null ? "" : value);
+    var bytes = 0;
+    for (var i = 0; i < text.length; i += 1) {
+      var code = text.charCodeAt(i);
+      if (code <= 0x7f) bytes += 1;
+      else if (code <= 0x7ff) bytes += 2;
+      else if (code >= 0xd800 && code <= 0xdbff && i + 1 < text.length &&
+          text.charCodeAt(i + 1) >= 0xdc00 && text.charCodeAt(i + 1) <= 0xdfff) {
+        bytes += 4;
+        i += 1;
+      } else bytes += 3;
+    }
+    return bytes;
+  }
+
   /* Returns the compact payload for one save flush. `null` means the caller
    * must fall back to the existing whole-body save (no expected version, or an
    * irreversible model change the block diff cannot verify). */
@@ -353,7 +369,7 @@
     var ops = diffBlockSnapshots(base.blocks, current);
     var fullBytes = 0;
     ((model && model.blocks) || []).forEach(function (block) {
-      fullBytes += String(block.html == null ? "" : block.html).length;
+      fullBytes += utf8ByteLength(block.html);
     });
     var summary = {
       changed: ops.length > 0, ops: ops, payload: null, bytes: 0, fullBytes: fullBytes,
@@ -375,7 +391,7 @@
     if (typeof opts.title === "string") payload.title = opts.title;
     if (opts.allowRegenerate === true) payload.allow_regenerate = true;
     summary.payload = payload;
-    summary.bytes = JSON.stringify(payload).length;
+    summary.bytes = utf8ByteLength(JSON.stringify(payload));
     summary.savedBytes = Math.max(0, fullBytes - summary.bytes);
     summary.ratio = fullBytes > 0 ? summary.bytes / fullBytes : 0;
     return summary;

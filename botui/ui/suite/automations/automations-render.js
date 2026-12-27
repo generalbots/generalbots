@@ -7,7 +7,9 @@ function autoStatusClass(status) {
 function autoFmtElapsed(startedAt, finishedAt) {
     if (!startedAt) return "";
     const end = finishedAt ? new Date(finishedAt) : new Date();
-    const secs = Math.max(0, Math.round((end - new Date(startedAt)) / 1000));
+    const start = new Date(startedAt);
+    if (isNaN(start.getTime()) || isNaN(end.getTime())) return "";
+    const secs = Math.max(0, Math.round((end - start) / 1000));
     if (secs < 60) return secs + "s";
     const m = Math.floor(secs / 60);
     const s = secs % 60;
