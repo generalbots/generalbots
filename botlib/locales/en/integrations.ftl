@@ -1050,3 +1050,31 @@ integrations-telegram-picker-error = Telegram chat discovery or selection failed
 integrations-telegram-picker-no-chats = No eligible channels or groups were returned for this bot token. Enter a chat ID or @channel manually.
 integrations-telegram-picker-select-chat = Select a channel or group to save.
 integrations-telegram-picker-selected = Selected chat: {chat}
+
+# #4588 — Reddit OAuth subreddit publishing and media capability checks
+integrations-reddit-connect-note = Connect Reddit with OAuth or a Vault-stored token. A descriptive User-Agent is sent with every request, and tokens never enter bot configuration.
+integrations-reddit-publishing-note = Text/self, link and PNG/JPEG/GIF image posts up to 20 MB with a 300-character title. Video is rejected because Reddit publishes no official public video-upload API; subreddit rules, rate limits and unsupported media fail per receipt.
+integrations-reddit-picker-title = Reddit subreddit
+integrations-reddit-picker-desc = Discover subscribed subreddits with the stored OAuth token, then save the target subreddit for publishing.
+integrations-reddit-picker-connect-first = Connect Reddit with the identity, read, submit and mysubreddits scopes to discover subscribed subreddits.
+integrations-reddit-picker-subreddit = Subreddit
+integrations-reddit-picker-load = Load subreddits
+integrations-reddit-picker-loading = Loading Reddit subreddits…
+integrations-reddit-picker-save = Save subreddit
+integrations-reddit-picker-saving = Saving Reddit subreddit…
+integrations-reddit-picker-saved = Reddit subreddit saved.
+integrations-reddit-picker-error = Reddit subreddit discovery or selection failed.
+integrations-reddit-picker-no-subreddits = No subscribed subreddits were returned for this account.
+integrations-reddit-picker-select = Select a subreddit to save.
+integrations-reddit-picker-selected = Selected subreddit: {subreddit}
+
+# Connector type option labels (#4746)
+integrations-connector-type-rest-api = REST API
+integrations-connector-type-csv = CSV
+integrations-connector-type-postgres = PostgreSQL
+integrations-connector-type-graphql = GraphQL
+integrations-connector-type-shopify = Shopify
+integrations-connector-type-woocommerce = WooCommerce
+integrations-connector-type-google-sheets = Google Sheets
+integrations-connector-type-sharepoint = SharePoint
+integrations-connector-type-salesforce = Salesforce

@@ -191,3 +191,5 @@ login-oauth-provider-unavailable = Dieser Anmeldeanbieter ist nicht verfügbar.
 login-oauth-tenant-not-allowed = Diese Organisation darf diesen Anmeldeanbieter nicht verwenden.
 login-oauth-invalid-token = Die Antwort des Anbieters konnte nicht bestätigt werden. Versuche es erneut.
 login-oauth-error = Die Anmeldung konnte nicht abgeschlossen werden. Versuche es erneut.
+signup-review-help-standard-trial = Standard-Testphasen sind nicht selbstbedienbar: Sie erfordern eine verifizierte Identität sowie einen Testgutschein oder einen bezahlten Checkout.
+signup-review-error-standard-trial = Standard-Testphasen erfordern einen Testgutschein oder einen bezahlten Checkout. Wählen Sie Kostenlos oder fahren Sie mit dem Checkout fort.

@@ -1050,3 +1050,31 @@ integrations-telegram-picker-error = Scoperta o selezione della chat Telegram no
 integrations-telegram-picker-no-chats = Nessun canale o gruppo idoneo restituito per questo token bot. Inserisci manualmente un ID chat o @canale.
 integrations-telegram-picker-select-chat = Seleziona un canale o gruppo da salvare.
 integrations-telegram-picker-selected = Chat selezionata: {chat}
+
+# #4588 — Reddit OAuth subreddit publishing and media capability checks
+integrations-reddit-connect-note = Connetti Reddit con OAuth o un token archiviato nel Vault. Un User-Agent descrittivo accompagna ogni richiesta e i token non entrano nella configurazione del bot.
+integrations-reddit-publishing-note = Post testo/self, link e immagini PNG/JPEG/GIF fino a 20 MB con titolo di 300 caratteri. Il video è rifiutato perché Reddit non pubblica un'API ufficiale per il caricamento video; regole del subreddit, limiti di frequenza e media non supportati falliscono per ricevuta.
+integrations-reddit-picker-title = Subreddit Reddit
+integrations-reddit-picker-desc = Scopri i subreddit sottoscritti con il token OAuth archiviato, poi salva il subreddit di destinazione per la pubblicazione.
+integrations-reddit-picker-connect-first = Connetti Reddit con gli scope identity, read, submit e mysubreddits per scoprire i subreddit sottoscritti.
+integrations-reddit-picker-subreddit = Subreddit
+integrations-reddit-picker-load = Carica subreddit
+integrations-reddit-picker-loading = Caricamento subreddit Reddit…
+integrations-reddit-picker-save = Salva subreddit
+integrations-reddit-picker-saving = Salvataggio subreddit Reddit…
+integrations-reddit-picker-saved = Subreddit Reddit salvato.
+integrations-reddit-picker-error = Scoperta o selezione del subreddit Reddit non riuscita.
+integrations-reddit-picker-no-subreddits = Nessun subreddit sottoscritto restituito per questo account.
+integrations-reddit-picker-select = Seleziona un subreddit da salvare.
+integrations-reddit-picker-selected = Subreddit selezionato: {subreddit}
+
+# Connector type option labels (#4746)
+integrations-connector-type-rest-api = API REST
+integrations-connector-type-csv = CSV
+integrations-connector-type-postgres = PostgreSQL
+integrations-connector-type-graphql = GraphQL
+integrations-connector-type-shopify = Shopify
+integrations-connector-type-woocommerce = WooCommerce
+integrations-connector-type-google-sheets = Google Sheets
+integrations-connector-type-sharepoint = SharePoint
+integrations-connector-type-salesforce = Salesforce

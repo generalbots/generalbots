@@ -1050,3 +1050,31 @@ integrations-telegram-picker-error = Telegram 채팅 검색 또는 선택에 실
 integrations-telegram-picker-no-chats = 이 봇 토큰에 대해 사용 가능한 채널이나 그룹이 반환되지 않았습니다. 채팅 ID 또는 @채널을 직접 입력하세요.
 integrations-telegram-picker-select-chat = 저장할 채널 또는 그룹을 선택하세요.
 integrations-telegram-picker-selected = 선택한 채팅: {chat}
+
+# #4588 — Reddit OAuth subreddit publishing and media capability checks
+integrations-reddit-connect-note = OAuth 또는 Vault에 저장된 토큰으로 Reddit에 연결합니다. 모든 요청에 설명적인 User-Agent를 보내며 토큰은 봇 구성에 기록되지 않습니다.
+integrations-reddit-publishing-note = 텍스트/self, 링크, PNG/JPEG/GIF 이미지(최대 20MB, 제목 300자)를 게시합니다. Reddit은 공식 공개 동영상 업로드 API를 제공하지 않으므로 동영상은 거부됩니다. Subreddit 규칙, 속도 제한, 지원되지 않는 미디어는 영수증별 오류로 실패합니다.
+integrations-reddit-picker-title = Reddit Subreddit
+integrations-reddit-picker-desc = 저장된 OAuth 토큰으로 구독 중인 Subreddit을 찾고 게시할 대상 Subreddit을 저장합니다.
+integrations-reddit-picker-connect-first = 구독 중인 Subreddit을 찾으려면 identity, read, submit, mysubreddits 스코프로 Reddit에 연결하세요.
+integrations-reddit-picker-subreddit = Subreddit
+integrations-reddit-picker-load = Subreddit 불러오기
+integrations-reddit-picker-loading = Reddit Subreddit 불러오는 중…
+integrations-reddit-picker-save = Subreddit 저장
+integrations-reddit-picker-saving = Reddit Subreddit 저장 중…
+integrations-reddit-picker-saved = Reddit Subreddit이 저장되었습니다.
+integrations-reddit-picker-error = Reddit Subreddit 검색 또는 선택에 실패했습니다.
+integrations-reddit-picker-no-subreddits = 이 계정에 대해 구독 중인 Subreddit이 반환되지 않았습니다.
+integrations-reddit-picker-select = 저장할 Subreddit을 선택하세요.
+integrations-reddit-picker-selected = 선택한 Subreddit: {subreddit}
+
+# Connector type option labels (#4746)
+integrations-connector-type-rest-api = REST API
+integrations-connector-type-csv = CSV
+integrations-connector-type-postgres = PostgreSQL
+integrations-connector-type-graphql = GraphQL
+integrations-connector-type-shopify = Shopify
+integrations-connector-type-woocommerce = WooCommerce
+integrations-connector-type-google-sheets = Google 스프레드시트
+integrations-connector-type-sharepoint = SharePoint
+integrations-connector-type-salesforce = Salesforce

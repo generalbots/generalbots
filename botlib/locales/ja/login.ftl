@@ -191,3 +191,5 @@ login-oauth-provider-unavailable = このサインイン プロバイダーは�
 login-oauth-tenant-not-allowed = この組織はこのサインイン プロバイダーを使用できません。
 login-oauth-invalid-token = プロバイダーの応答を確認できませんでした。もう一度お試しください。
 login-oauth-error = サインインを完了できませんでした。もう一度お試しください。
+signup-review-help-standard-trial = Standard のトライアルはセルフサービスではありません。本人確認済みの ID とトライアル券または有料チェックアウトが必要です。
+signup-review-error-standard-trial = Standard のトライアルにはトライアル券または有料チェックアウトが必要です。無料を選ぶか、チェックアウトへ進んでください。

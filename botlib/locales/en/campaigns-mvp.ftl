@@ -1,0 +1,27 @@
+# General Bots — en — Campaigns MVP form labels (#4732)
+campaigns-mvp-channel-email = 📧 Email
+campaigns-mvp-channel-whatsapp = 💬 WhatsApp
+campaigns-mvp-channel-instagram = 📸 Instagram
+campaigns-mvp-channel-facebook = 📘 Facebook
+campaigns-mvp-channel-multi = 🔄 Multi-Channel
+campaigns-mvp-name-placeholder = e.g., Welcome Series
+campaigns-mvp-subject = Subject
+campaigns-mvp-subject-placeholder = e.g., Special offer inside — {{name}}
+campaigns-mvp-editor-placeholder = Write your message here…
+campaigns-mvp-toolbar-bold = Bold
+campaigns-mvp-toolbar-italic = Italic
+campaigns-mvp-toolbar-underline = Underline
+campaigns-mvp-toolbar-heading = Heading
+campaigns-mvp-toolbar-subheading = Subheading
+campaigns-mvp-toolbar-bullets = Bullets
+campaigns-mvp-toolbar-numbers = Numbered list
+campaigns-mvp-toolbar-link = Link
+campaigns-mvp-toolbar-clear = Clear formatting
+campaigns-mvp-toolbar-ai-write = ✨ AI Write
+campaigns-mvp-toolbar-ai-image = 🖼 AI Image
+campaigns-mvp-toolbar-variables = Variables:
+campaigns-mvp-preview-title = 📺 Channel preview
+campaigns-mvp-preview-final-placeholder = Your preview appears here
+campaigns-mvp-device-desktop = 🖥 Desktop
+campaigns-mvp-to-ig = 🚀 Publish to IG
+campaigns-mvp-media-empty = No images yet — click 🖼 AI Image.

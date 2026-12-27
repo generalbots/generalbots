@@ -191,3 +191,5 @@ login-oauth-provider-unavailable = Questo provider di accesso non è disponibile
 login-oauth-tenant-not-allowed = Questa organizzazione non è autorizzata a usare questo provider di accesso.
 login-oauth-invalid-token = La risposta del provider non può essere verificata. Riprova.
 login-oauth-error = Impossibile completare l’accesso. Riprova.
+signup-review-help-standard-trial = Le prove Standard non sono self-service: richiedono un'identità verificata e un voucher di prova o un checkout a pagamento.
+signup-review-error-standard-trial = Le prove Standard richiedono un voucher di prova o un checkout a pagamento. Scegli Libero o continua con il checkout.

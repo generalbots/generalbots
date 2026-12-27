@@ -1050,3 +1050,31 @@ integrations-telegram-picker-error = Telegram チャットの検出または選�
 integrations-telegram-picker-no-chats = このボットトークンで利用可能なチャンネルまたはグループが返されませんでした。チャット ID または @チャンネルを手動で入力してください。
 integrations-telegram-picker-select-chat = 保存するチャンネルまたはグループを選択してください。
 integrations-telegram-picker-selected = 選択したチャット: {chat}
+
+# #4588 — Reddit OAuth subreddit publishing and media capability checks
+integrations-reddit-connect-note = OAuth または Vault に保存したトークンで Reddit に接続します。すべてのリクエストに説明的な User-Agent を送信し、トークンはボット設定に書き込まれません。
+integrations-reddit-publishing-note = テキスト/self、リンク、PNG/JPEG/GIF 画像（最大 20 MB、タイトル 300 文字）を投稿できます。Reddit は公式の動画アップロード API を公開していないため動画は拒否されます。Subreddit ルール、レート制限、未対応メディアはレシートごとにエラーになります。
+integrations-reddit-picker-title = Reddit Subreddit
+integrations-reddit-picker-desc = 保存した OAuth トークンで購読中の Subreddit を取得し、投稿先の Subreddit を保存します。
+integrations-reddit-picker-connect-first = 購読中の Subreddit を取得するには、identity、read、submit、mysubreddits スコープで Reddit に接続してください。
+integrations-reddit-picker-subreddit = Subreddit
+integrations-reddit-picker-load = Subreddit を読み込む
+integrations-reddit-picker-loading = Reddit の Subreddit を読み込み中…
+integrations-reddit-picker-save = Subreddit を保存
+integrations-reddit-picker-saving = Reddit の Subreddit を保存中…
+integrations-reddit-picker-saved = Reddit の Subreddit を保存しました。
+integrations-reddit-picker-error = Reddit の Subreddit 取得または選択に失敗しました。
+integrations-reddit-picker-no-subreddits = このアカウントの購読 Subreddit は返されませんでした。
+integrations-reddit-picker-select = 保存する Subreddit を選択してください。
+integrations-reddit-picker-selected = 選択した Subreddit: {subreddit}
+
+# Connector type option labels (#4746)
+integrations-connector-type-rest-api = REST API
+integrations-connector-type-csv = CSV
+integrations-connector-type-postgres = PostgreSQL
+integrations-connector-type-graphql = GraphQL
+integrations-connector-type-shopify = Shopify
+integrations-connector-type-woocommerce = WooCommerce
+integrations-connector-type-google-sheets = Google スプレッドシート
+integrations-connector-type-sharepoint = SharePoint
+integrations-connector-type-salesforce = Salesforce

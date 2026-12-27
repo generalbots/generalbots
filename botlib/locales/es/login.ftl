@@ -191,3 +191,5 @@ login-oauth-provider-unavailable = Este proveedor de inicio de sesión no está 
 login-oauth-tenant-not-allowed = Esta organización no tiene permiso para usar este proveedor de inicio de sesión.
 login-oauth-invalid-token = No se pudo verificar la respuesta del proveedor. Inténtalo de nuevo.
 login-oauth-error = No se pudo completar el inicio de sesión. Inténtalo de nuevo.
+signup-review-help-standard-trial = Las pruebas Standard no son de autoservicio: requieren identidad verificada y un cupón de prueba o checkout de pago.
+signup-review-error-standard-trial = Las pruebas Standard requieren un cupón de prueba o checkout de pago. Elige Gratis o continúa por el checkout.

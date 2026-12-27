@@ -1050,3 +1050,31 @@ integrations-telegram-picker-error = Falha ao descobrir ou selecionar o chat do 
 integrations-telegram-picker-no-chats = Nenhum canal ou grupo elegível foi retornado para este token de bot. Informe um ID de chat ou @canal manualmente.
 integrations-telegram-picker-select-chat = Selecione um canal ou grupo para salvar.
 integrations-telegram-picker-selected = Chat selecionado: {chat}
+
+# #4588 — Reddit OAuth subreddit publishing and media capability checks
+integrations-reddit-connect-note = Conecte o Reddit com OAuth ou um token guardado no Vault. Um User-Agent descritivo acompanha cada requisição e os tokens nunca entram na configuração do bot.
+integrations-reddit-publishing-note = Posts de texto/self, link e imagens PNG/JPEG/GIF de até 20 MB com título de 300 caracteres. Vídeo é rejeitado porque o Reddit não publica uma API oficial de upload de vídeo; regras do subreddit, limites de taxa e mídia não suportada geram erro por recibo.
+integrations-reddit-picker-title = Subreddit do Reddit
+integrations-reddit-picker-desc = Descubra os subreddits assinados com o token OAuth guardado e salve o subreddit de destino para publicação.
+integrations-reddit-picker-connect-first = Conecte o Reddit com os escopos identity, read, submit e mysubreddits para descobrir os subreddits assinados.
+integrations-reddit-picker-subreddit = Subreddit
+integrations-reddit-picker-load = Carregar subreddits
+integrations-reddit-picker-loading = Carregando subreddits do Reddit…
+integrations-reddit-picker-save = Salvar subreddit
+integrations-reddit-picker-saving = Salvando subreddit do Reddit…
+integrations-reddit-picker-saved = Subreddit do Reddit salvo.
+integrations-reddit-picker-error = Falha ao descobrir ou selecionar o subreddit do Reddit.
+integrations-reddit-picker-no-subreddits = Nenhum subreddit assinado foi retornado para esta conta.
+integrations-reddit-picker-select = Selecione um subreddit para salvar.
+integrations-reddit-picker-selected = Subreddit selecionado: {subreddit}
+
+# Connector type option labels (#4746)
+integrations-connector-type-rest-api = API REST
+integrations-connector-type-csv = CSV
+integrations-connector-type-postgres = PostgreSQL
+integrations-connector-type-graphql = GraphQL
+integrations-connector-type-shopify = Shopify
+integrations-connector-type-woocommerce = WooCommerce
+integrations-connector-type-google-sheets = Google Sheets
+integrations-connector-type-sharepoint = SharePoint
+integrations-connector-type-salesforce = Salesforce

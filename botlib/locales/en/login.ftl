@@ -191,3 +191,5 @@ login-oauth-provider-unavailable = This sign-in provider is not available.
 login-oauth-tenant-not-allowed = This organisation is not allowed to use this sign-in provider.
 login-oauth-invalid-token = The provider response could not be verified. Try again.
 login-oauth-error = Could not complete sign-in. Try again.
+signup-review-help-standard-trial = Standard trials are not self-service: they need a verified identity plus a trial voucher or paid checkout.
+signup-review-error-standard-trial = Standard trials require a trial voucher or paid checkout. Choose Free, or continue through checkout.

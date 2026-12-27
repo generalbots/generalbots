@@ -1050,3 +1050,31 @@ integrations-telegram-picker-error = Telegram 聊天发现或选择失败。
 integrations-telegram-picker-no-chats = 此机器人令牌未返回可用的频道或群组。请手动输入聊天 ID 或 @频道。
 integrations-telegram-picker-select-chat = 请选择要保存的频道或群组。
 integrations-telegram-picker-selected = 已选聊天：{chat}
+
+# #4588 — Reddit OAuth subreddit publishing and media capability checks
+integrations-reddit-connect-note = 使用 OAuth 或保存在 Vault 中的令牌连接 Reddit。每次请求都会发送描述性的 User-Agent，令牌绝不会写入机器人配置。
+integrations-reddit-publishing-note = 支持文本/self、链接以及最大 20 MB、标题最多 300 个字符的 PNG/JPEG/GIF 图片。由于 Reddit 未发布官方公开视频上传 API，视频会被明确拒绝；Subreddit 规则、速率限制和不支持的媒体会按回执报错。
+integrations-reddit-picker-title = Reddit Subreddit
+integrations-reddit-picker-desc = 使用已保存的 OAuth 令牌发现已订阅的 Subreddit，然后保存要发布的目标 Subreddit。
+integrations-reddit-picker-connect-first = 使用 identity、read、submit 和 mysubreddits 权限连接 Reddit 以发现已订阅的 Subreddit。
+integrations-reddit-picker-subreddit = Subreddit
+integrations-reddit-picker-load = 加载 Subreddit
+integrations-reddit-picker-loading = 正在加载 Reddit Subreddit…
+integrations-reddit-picker-save = 保存 Subreddit
+integrations-reddit-picker-saving = 正在保存 Reddit Subreddit…
+integrations-reddit-picker-saved = Reddit Subreddit 已保存。
+integrations-reddit-picker-error = Reddit Subreddit 发现或选择失败。
+integrations-reddit-picker-no-subreddits = 此账户未返回已订阅的 Subreddit。
+integrations-reddit-picker-select = 请选择要保存的 Subreddit。
+integrations-reddit-picker-selected = 已选 Subreddit：{subreddit}
+
+# Connector type option labels (#4746)
+integrations-connector-type-rest-api = REST API
+integrations-connector-type-csv = CSV
+integrations-connector-type-postgres = PostgreSQL
+integrations-connector-type-graphql = GraphQL
+integrations-connector-type-shopify = Shopify
+integrations-connector-type-woocommerce = WooCommerce
+integrations-connector-type-google-sheets = Google 表格
+integrations-connector-type-sharepoint = SharePoint
+integrations-connector-type-salesforce = Salesforce

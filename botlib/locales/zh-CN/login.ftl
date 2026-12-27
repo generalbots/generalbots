@@ -191,3 +191,5 @@ login-oauth-provider-unavailable = 此登录服务提供商不可用。
 login-oauth-tenant-not-allowed = 此组织无权使用此登录服务提供商。
 login-oauth-invalid-token = 无法验证服务提供商的响应。请重试。
 login-oauth-error = 无法完成登录。请重试。
+signup-review-help-standard-trial = Standard 试用不支持自助开通：需要已验证的身份以及试用凭证或付费结账。
+signup-review-error-standard-trial = Standard 试用需要试用凭证或付费结账。请选择免费方案，或继续前往结账。

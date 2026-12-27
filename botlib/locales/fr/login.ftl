@@ -191,3 +191,5 @@ login-oauth-provider-unavailable = Ce fournisseur de connexion n’est pas dispo
 login-oauth-tenant-not-allowed = Cette organisation n’est pas autorisée à utiliser ce fournisseur de connexion.
 login-oauth-invalid-token = La réponse du fournisseur n’a pas pu être vérifiée. Réessayez.
 login-oauth-error = Impossible de terminer la connexion. Réessayez.
+signup-review-help-standard-trial = Les essais Standard ne sont pas en libre-service : ils exigent une identité vérifiée et un bon d’essai ou un paiement en caisse.
+signup-review-error-standard-trial = Les essais Standard exigent un bon d’essai ou un paiement en caisse. Choisissez Gratuit ou poursuivez via le paiement.

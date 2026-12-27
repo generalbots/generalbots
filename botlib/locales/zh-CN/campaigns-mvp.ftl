@@ -1,0 +1,27 @@
+# General Bots — zh-CN — 营销活动 MVP (#4732)
+campaigns-mvp-channel-email = 📧 电子邮件
+campaigns-mvp-channel-whatsapp = 💬 WhatsApp
+campaigns-mvp-channel-instagram = 📸 Instagram
+campaigns-mvp-channel-facebook = 📘 Facebook
+campaigns-mvp-channel-multi = 🔄 多渠道
+campaigns-mvp-name-placeholder = 例如：欢迎系列
+campaigns-mvp-subject = 主题
+campaigns-mvp-subject-placeholder = 例如：专属于 {{name}} 的特别优惠
+campaigns-mvp-editor-placeholder = 在此撰写您的消息…
+campaigns-mvp-toolbar-bold = 粗体
+campaigns-mvp-toolbar-italic = 斜体
+campaigns-mvp-toolbar-underline = 下划线
+campaigns-mvp-toolbar-heading = 标题
+campaigns-mvp-toolbar-subheading = 副标题
+campaigns-mvp-toolbar-bullets = 项目符号
+campaigns-mvp-toolbar-numbers = 编号列表
+campaigns-mvp-toolbar-link = 链接
+campaigns-mvp-toolbar-clear = 清除格式
+campaigns-mvp-toolbar-ai-write = ✨ AI 撰写
+campaigns-mvp-toolbar-ai-image = 🖼 AI 图像
+campaigns-mvp-toolbar-variables = 变量：
+campaigns-mvp-preview-title = 📺 渠道预览
+campaigns-mvp-preview-final-placeholder = 预览将显示在这里
+campaigns-mvp-device-desktop = 🖥 桌面端
+campaigns-mvp-to-ig = 🚀 发布到 IG
+campaigns-mvp-media-empty = 还没有图像 — 点击 🖼 AI 图像。

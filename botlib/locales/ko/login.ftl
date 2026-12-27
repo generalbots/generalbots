@@ -191,3 +191,5 @@ login-oauth-provider-unavailable = 이 로그인 공급자를 사용할 수 없�
 login-oauth-tenant-not-allowed = 이 조직은 이 로그인 공급자를 사용할 수 없습니다.
 login-oauth-invalid-token = 공급자 응답을 확인할 수 없습니다. 다시 시도하세요.
 login-oauth-error = 로그인을 완료할 수 없습니다. 다시 시도하세요.
+signup-review-help-standard-trial = Standard 체험은 셀프서비스가 아닙니다. 인증된 신원과 체험 바우처 또는 유료 결제가 필요합니다.
+signup-review-error-standard-trial = Standard 체험에는 체험 바우처 또는 유료 결제가 필요합니다. 무료를 선택하거나 결제로 진행하세요.

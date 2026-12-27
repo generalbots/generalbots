@@ -1050,3 +1050,31 @@ integrations-etl-jobs-status = Statut : { $status }
 integrations-etl-jobs-source-label = Depuis { $source }
 integrations-etl-jobs-destination-label = Vers { $destination }
 integrations-etl-need-workspace = Ouvrez cette application dans un espace de travail bot pour gérer les connecteurs et les tâches ETL.
+
+# #4588 — Reddit OAuth subreddit publishing and media capability checks
+integrations-reddit-connect-note = Connectez Reddit avec OAuth ou un jeton stocké dans le Vault. Un User-Agent descriptif accompagne chaque requête et les jetons n'entrent jamais dans la configuration du bot.
+integrations-reddit-publishing-note = Publications texte/self, lien et images PNG/JPEG/GIF jusqu'à 20 Mo avec un titre de 300 caractères. La vidéo est refusée car Reddit ne publie aucune API officielle d'envoi vidéo ; règles du subreddit, limites de débit et médias non pris en charge échouent par reçu.
+integrations-reddit-picker-title = Subreddit Reddit
+integrations-reddit-picker-desc = Découvrez les subreddits abonnés avec le jeton OAuth stocké, puis enregistrez le subreddit cible pour la publication.
+integrations-reddit-picker-connect-first = Connectez Reddit avec les scopes identity, read, submit et mysubreddits pour découvrir les subreddits abonnés.
+integrations-reddit-picker-subreddit = Subreddit
+integrations-reddit-picker-load = Charger les subreddits
+integrations-reddit-picker-loading = Chargement des subreddits Reddit…
+integrations-reddit-picker-save = Enregistrer le subreddit
+integrations-reddit-picker-saving = Enregistrement du subreddit Reddit…
+integrations-reddit-picker-saved = Subreddit Reddit enregistré.
+integrations-reddit-picker-error = La découverte ou la sélection du subreddit Reddit a échoué.
+integrations-reddit-picker-no-subreddits = Aucun subreddit abonné n'a été renvoyé pour ce compte.
+integrations-reddit-picker-select = Sélectionnez un subreddit à enregistrer.
+integrations-reddit-picker-selected = Subreddit sélectionné : {subreddit}
+
+# Connector type option labels (#4746)
+integrations-connector-type-rest-api = API REST
+integrations-connector-type-csv = CSV
+integrations-connector-type-postgres = PostgreSQL
+integrations-connector-type-graphql = GraphQL
+integrations-connector-type-shopify = Shopify
+integrations-connector-type-woocommerce = WooCommerce
+integrations-connector-type-google-sheets = Google Sheets
+integrations-connector-type-sharepoint = SharePoint
+integrations-connector-type-salesforce = Salesforce

@@ -1050,3 +1050,31 @@ integrations-telegram-picker-error = Не удалось найти или вы�
 integrations-telegram-picker-no-chats = Для этого токена бота не возвращено подходящих каналов или групп. Введите ID чата или @канал вручную.
 integrations-telegram-picker-select-chat = Выберите канал или группу для сохранения.
 integrations-telegram-picker-selected = Выбранный чат: {chat}
+
+# #4588 — Reddit OAuth subreddit publishing and media capability checks
+integrations-reddit-connect-note = Подключите Reddit через OAuth или токен из Vault. Каждый запрос отправляет описательный User-Agent, а токены никогда не попадают в конфигурацию бота.
+integrations-reddit-publishing-note = Текстовые/self, ссылочные и PNG/JPEG/GIF изображения до 20 МБ с заголовком до 300 символов. Видео отклоняется, поскольку Reddit не публикует официальный API загрузки видео; правила сабреддита, лимиты и неподдерживаемые медиа возвращают отдельную ошибку.
+integrations-reddit-picker-title = Сабреддит Reddit
+integrations-reddit-picker-desc = Найдите подписанные сабреддиты с сохранённым OAuth-токеном, затем сохраните целевой сабреддит для публикации.
+integrations-reddit-picker-connect-first = Подключите Reddit со scopes identity, read, submit и mysubreddits, чтобы увидеть подписанные сабреддиты.
+integrations-reddit-picker-subreddit = Сабреддит
+integrations-reddit-picker-load = Загрузить сабреддиты
+integrations-reddit-picker-loading = Загрузка сабреддитов Reddit…
+integrations-reddit-picker-save = Сохранить сабреддит
+integrations-reddit-picker-saving = Сохранение сабреддита Reddit…
+integrations-reddit-picker-saved = Сабреддит Reddit сохранён.
+integrations-reddit-picker-error = Не удалось получить или выбрать сабреддит Reddit.
+integrations-reddit-picker-no-subreddits = Для этого аккаунта не возвращено подписанных сабреддитов.
+integrations-reddit-picker-select = Выберите сабреддит для сохранения.
+integrations-reddit-picker-selected = Выбранный сабреддит: {subreddit}
+
+# Connector type option labels (#4746)
+integrations-connector-type-rest-api = REST API
+integrations-connector-type-csv = CSV
+integrations-connector-type-postgres = PostgreSQL
+integrations-connector-type-graphql = GraphQL
+integrations-connector-type-shopify = Shopify
+integrations-connector-type-woocommerce = WooCommerce
+integrations-connector-type-google-sheets = Google Таблицы
+integrations-connector-type-sharepoint = SharePoint
+integrations-connector-type-salesforce = Salesforce
