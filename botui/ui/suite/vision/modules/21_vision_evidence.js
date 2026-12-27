@@ -297,7 +297,10 @@
   }
 
   function renderHistory(items, options) {
-    var list = Array.isArray(items) ? items : [];
+    var list = Array.isArray(items) ? items.filter(function (item) {
+      return !!item && typeof item === "object" && !Array.isArray(item) &&
+        item.id != null && String(item.id).trim() !== "";
+    }) : [];
     if (!list.length) {
       return '<div class="empty-state">' +
         esc(t("vision-review-empty", "No analysis runs recorded yet.")) + "</div>";

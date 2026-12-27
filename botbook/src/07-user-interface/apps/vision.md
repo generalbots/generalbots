@@ -70,7 +70,8 @@ Consequences a reader will notice:
 - The history panel is the review view: selecting a run reopens its status,
   evidence and stored image (`vision.js:298-342`, `21_vision_evidence.js:216-254`).
   A legacy row without evidence renders as "no verifiable evidence recorded",
-  never as its old constant label or confidence.
+  never as its old constant label or confidence. Malformed rows without a
+  usable identifier are skipped so they cannot break the review list.
 - The gap is recorded in
   [Document Processing API](../../08-rest-api-tools/document-processing.md#defects-worth-knowing),
   so the unsupported tabs are a known limitation, not an undocumented deviation.
