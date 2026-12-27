@@ -68,6 +68,7 @@ mod drive_write;
 mod engine;
 mod engine_store;
 mod engine_routes;
+mod fixture;
 mod handlers;
 mod identity;
 mod mailbox_adapters;

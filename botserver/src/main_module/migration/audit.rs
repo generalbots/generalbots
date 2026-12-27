@@ -89,10 +89,11 @@ pub async fn read_audit_record(
 ) -> Result<Vec<Value>, String> {
     let drive = drive_of(state)?;
     let prefix = scope.key(&format!("audit/{import_id}/"));
-    let keys = drive
+    let mut keys = drive
         .list_objects(scope.bucket(), Some(&prefix))
         .await
         .map_err(|error| format!("audit list: {error}"))?;
+    keys.sort();
     let mut out = Vec::new();
     for key in keys {
         let bytes = match drive.get_object(scope.bucket(), &key).await {

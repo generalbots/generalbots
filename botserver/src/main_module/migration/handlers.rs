@@ -102,6 +102,7 @@ pub fn router() -> Router<Arc<AppState>> {
         //   GET      /api/migrations/:job_id/decommission/manifest
         .merge(super::xrm::routes::router())
         .route("/api/migration/inventory", get(inventory))
+        .route("/api/migration/fixture", post(super::fixture::seed))
         .route("/api/migration/import", post(super::bundle_upload::upload))
         .route("/api/migration/imports", get(history))
         .route("/api/migration/import/:import_id/apply", post(apply))
