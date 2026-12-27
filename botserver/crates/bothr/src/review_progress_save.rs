@@ -47,11 +47,13 @@ pub async fn save_review(
     } else {
         match body.get("rating") {
             Some(serde_json::Value::Null) => None,
-            Some(value) => value
-                .as_i64()
-                .filter(|value| (1..=5).contains(value))
-                .map(|value| value as i32)
-                .ok_or_else(|| bad("Rating must be between 1 and 5."))?,
+            Some(value) => Some(
+                value
+                    .as_i64()
+                    .filter(|value| (1..=5).contains(value))
+                    .map(|value| value as i32)
+                    .ok_or_else(|| bad("Rating must be between 1 and 5."))?,
+            ),
         }
     };
     let expected = body.get("version").and_then(|value| value.as_i64()).unwrap_or(0);
