@@ -10,9 +10,16 @@
  */
 (function () {
     function t(key, fallback, params) {
-        if (typeof window.gbT !== "function") return fallback;
-        var value = window.gbT(key, fallback, params || {});
-        return value == null ? fallback : String(value);
+        var value = typeof window.gbT === "function"
+            ? window.gbT(key, fallback, params || {})
+            : fallback;
+        value = value == null ? fallback : String(value);
+        Object.keys(params || {}).forEach(function (name) {
+            var escaped = name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+            var replacement = params[name] == null ? "" : String(params[name]);
+            value = value.replace(new RegExp("\\{\\s*\\$?\\s*" + escaped + "\\s*\\}", "g"), replacement);
+        });
+        return value;
     }
 
     function esc(value) {
