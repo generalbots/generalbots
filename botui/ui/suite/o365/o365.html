@@ -1,10 +1,11 @@
 <link rel="stylesheet" href="/suite/css/palette-tokens.css" />
-<link rel="stylesheet" href="/suite/o365/o365.css?v=2">
-<div class="gb-state gb-state-loading"><span class="gb-state-msg" data-i18n="xrm-loading">Loading…</span></div>
-<div class="gb-state gb-state-error"><span class="gb-state-msg" data-i18n="app-service-unavailable">Service unavailable</span></div>
+<link rel="stylesheet" href="/suite/o365/o365.css?v=3">
 <script src="/suite/js/gb-app-kit.js?v=2"></script>
-<script src="/suite/o365/o365-status.js"></script>
-<script src="/suite/o365/o365.js"></script>
+<script src="/suite/o365/o365-net.js?v=1"></script>
+<script src="/suite/o365/o365-status.js?v=2"></script>
+<script src="/suite/o365/o365-drive.js?v=1"></script>
+<script src="/suite/o365/o365-calendar.js?v=1"></script>
+<script src="/suite/o365/o365.js?v=3"></script>
 
 <div class="gb-app o365-container" data-gb-app="o365">
     <header class="o365-header">
@@ -12,11 +13,12 @@
         <div class="o365-header-actions">
             <button type="button" class="o365-btn" data-o365-action="setup-help" data-i18n="o365-help-setup">Help me set up this service</button>
             <button type="button" class="o365-btn" data-o365-action="load-all">
-                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 12a9 9 0 11-6.22-8.56"/><path d="M21 3v6h-6"/></svg>
-                Refresh
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M21 12a9 9 0 11-6.22-8.56"/><path d="M21 3v6h-6"/></svg>
+                <span data-i18n="action-refresh">Refresh</span>
             </button>
         </div>
     </header>
+    <div id="o365-feedback" class="o365-feedback" role="status" aria-live="polite"></div>
 
     <div class="o365-stats">
         <div class="o365-stat-card"><span class="o365-stat-label" data-i18n="o365-stat-sp-sites">SP Sites</span><span class="o365-stat-value blue" id="stat-sites">0</span></div>
@@ -25,8 +27,8 @@
         <div class="o365-stat-card"><span class="o365-stat-label" data-i18n="o365-stat-chats">Chats</span><span class="o365-stat-value orange" id="stat-teams">0</span></div>
     </div>
 
-    <nav class="o365-tabs" role="tablist" aria-label="O365 sections">
-        <button type="button" id="o365-tab-sharepoint" class="o365-tab active" role="tab" aria-selected="true" aria-controls="panel-sharepoint" tabindex="0" data-tab="sharepoint">SP</button>
+    <nav class="o365-tabs" role="tablist" aria-label="O365 sections" data-i18n-aria-label="o365-sections-label">
+        <button type="button" id="o365-tab-sharepoint" class="o365-tab active" role="tab" aria-selected="true" aria-controls="panel-sharepoint" tabindex="0" data-tab="sharepoint" data-i18n="o365-tab-sp">SP</button>
         <button type="button" id="o365-tab-calendar" class="o365-tab" role="tab" aria-selected="false" aria-controls="panel-calendar" tabindex="-1" data-tab="calendar" data-i18n="calendar-title">Calendar</button>
         <button type="button" id="o365-tab-onedrive" class="o365-tab" role="tab" aria-selected="false" aria-controls="panel-onedrive" tabindex="-1" data-tab="onedrive" data-i18n="drive-title">Drive</button>
         <button type="button" id="o365-tab-settings" class="o365-tab" role="tab" aria-selected="false" aria-controls="panel-settings" tabindex="-1" data-tab="settings" data-i18n="workspace-settings">Settings</button>
@@ -41,10 +43,25 @@
         </div>
 
         <div class="o365-panel" id="panel-calendar" role="tabpanel" aria-labelledby="o365-tab-calendar" hidden>
-            <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:16px">
-                <h3 style="font-size: var(--id-text-base);font-weight:600;margin:0" data-i18n="o365-upcoming-meetings">Upcoming Meetings</h3>
-                <p class="o365-muted" data-i18n="o365-calendar-create-unavailable" role="status" aria-live="polite">Creating calendar events is currently unavailable.</p>
+            <div class="o365-panel-toolbar">
+                <h3 class="o365-panel-title" data-i18n="o365-upcoming-meetings">Upcoming Meetings</h3>
+                <button type="button" class="o365-btn o365-btn-primary" data-o365-action="open-event-form" aria-expanded="false" aria-controls="calendar-create-form" data-i18n="o365-create-meeting">Create Meeting</button>
             </div>
+            <form id="calendar-create-form" class="o365-form" hidden>
+                <h4 data-i18n="o365-form-title">New calendar event</h4>
+                <div class="o365-form-grid">
+                    <label class="o365-field"><span data-i18n="o365-form-subject">Subject</span><input id="calendar-event-subject" name="subject" type="text" maxlength="200" required data-i18n-placeholder="o365-form-subject-placeholder" placeholder="Event subject"></label>
+                    <label class="o365-field"><span data-i18n="o365-form-start">Start</span><input id="calendar-event-start" name="start" type="datetime-local" required></label>
+                    <label class="o365-field"><span data-i18n="o365-form-end">End</span><input id="calendar-event-end" name="end" type="datetime-local" required></label>
+                    <label class="o365-field"><span data-i18n="o365-form-location">Location</span><input id="calendar-event-location" name="location" type="text" maxlength="200" data-i18n-placeholder="o365-form-location-placeholder" placeholder="Optional location"></label>
+                    <label class="o365-field o365-field-wide"><span data-i18n="o365-form-attendees">Attendees</span><input id="calendar-event-attendees" name="attendees" type="text" data-i18n-placeholder="o365-form-attendees-placeholder" placeholder="name@example.com, name2@example.com"></label>
+                </div>
+                <div id="calendar-form-status" class="o365-form-status" role="status" aria-live="polite"></div>
+                <div class="o365-form-actions">
+                    <button type="button" class="o365-btn" data-o365-action="cancel-event-form" data-i18n="o365-form-cancel">Cancel</button>
+                    <button type="submit" class="o365-btn o365-btn-primary" data-i18n="o365-form-save">Save event</button>
+                </div>
+            </form>
             <div class="o365-grid" id="calendar-grid">
                 <div class="o365-empty"><div class="o365-empty-icon" aria-hidden="true" data-icon="calendar" data-icon-size="34"></div><h3 data-i18n="label-loading">Loading...</h3><p data-i18n="o365-fetching-calendar-events">Fetching calendar events</p></div>
             </div>
@@ -84,17 +101,31 @@
                 <h3 data-i18n="o365-sync-frequency">Sync Frequency</h3>
                 <div class="o365-settings-row">
                     <div><div class="o365-settings-label" data-i18n="o365-drive-sync">Drive Sync</div><div class="o365-settings-desc" data-i18n="o365-sync-drive-files">Sync Drive files</div></div>
-                    <select id="sync-onedrive" style="padding:6px 10px;background:var(--id-surface-solid);border:1px solid var(--id-line);border-radius: var(--id-radius-sm);color:var(--id-ink);font-size: var(--id-text-xs)" data-o365-sync="onedrive" disabled>
+                    <select id="sync-onedrive" class="o365-select" data-o365-sync="onedrive" disabled>
                         <option value="5" data-i18n="o365-every-5-min">Every 5 min</option>
                         <option value="15" data-i18n="o365-every-15-min">Every 15 min</option>
                         <option value="30" selected data-i18n="o365-every-30-min">Every 30 min</option>
                         <option value="60" data-i18n="o365-every-hour">Every hour</option>
                     </select>
                 </div>
+                <div id="sync-onedrive-hint" class="o365-settings-desc" role="status" aria-live="polite"></div>
             </div>
             <div class="o365-settings-card">
                 <h3 data-i18n="o365-services-title">Services</h3>
                 <div id="settings-services"><div class="o365-empty" data-i18n="o365-status-unknown">Status unavailable</div></div>
+            </div>
+            <div class="o365-settings-card">
+                <h3 data-i18n="o365-sample-data-title">Sample data</h3>
+                <div class="o365-settings-row">
+                    <div>
+                        <div class="o365-settings-label" data-i18n="o365-sample-data-title">Sample data</div>
+                        <div class="o365-settings-desc" data-i18n="o365-sample-data-desc">Load deterministic, token-free sample SP, calendar and Drive rows into this workspace.</div>
+                        <div id="sample-data-status" class="o365-settings-desc" role="status" aria-live="polite"></div>
+                    </div>
+                    <div class="o365-settings-actions">
+                        <button type="button" class="o365-btn" data-o365-action="seed-fixtures" data-i18n="o365-load-sample-data">Load sample data</button>
+                    </div>
+                </div>
             </div>
         </div>
     </div>

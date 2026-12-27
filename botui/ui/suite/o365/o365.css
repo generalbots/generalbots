@@ -149,3 +149,128 @@
 .o365-service-row {
   align-items: flex-start;
 }
+
+/* o365 MVP — calendar create form, empty-state actions and service hints. */
+.o365-panel-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: var(--id-space-2);
+  margin-bottom: var(--id-space-3);
+}
+
+.o365-panel-title {
+  font-size: var(--id-text-base);
+  font-weight: 600;
+  margin: 0;
+}
+
+.o365-form {
+  background: var(--id-surface-solid);
+  border: 1px solid var(--id-line);
+  border-radius: var(--id-radius-control);
+  padding: var(--id-space-4);
+  margin-bottom: var(--id-space-4);
+  box-shadow: var(--id-shadow-card);
+}
+
+.o365-form[hidden] { display: none; }
+
+.o365-form h4 {
+  font-size: var(--id-text-sm);
+  font-weight: 600;
+  margin: 0 0 var(--id-space-3) 0;
+}
+
+.o365-form-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--id-space-3);
+}
+
+.o365-field {
+  display: flex;
+  flex-direction: column;
+  gap: var(--id-space-1);
+  font-size: var(--id-text-xs);
+  color: var(--id-ink);
+  min-width: 0;
+}
+
+.o365-field-wide { grid-column: 1 / -1; }
+
+.o365-field input,
+.o365-field select {
+  padding: 8px 10px;
+  background: var(--id-surface-solid);
+  border: 1px solid var(--id-line);
+  border-radius: var(--id-radius-sm);
+  color: var(--id-ink);
+  font: inherit;
+  min-width: 0;
+}
+
+.o365-field input:focus-visible,
+.o365-field select:focus-visible {
+  outline: none;
+  box-shadow: var(--id-focus);
+}
+
+.o365-form-status {
+  min-height: 1.25em;
+  margin-top: var(--id-space-2);
+  font-size: var(--id-text-xs);
+  color: var(--id-muted);
+}
+
+.o365-form-status.is-error,
+.o365-settings-desc.is-error {
+  color: var(--id-danger-text);
+}
+
+.o365-form-actions {
+  display: flex;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: var(--id-space-2);
+  margin-top: var(--id-space-3);
+}
+
+.o365-empty-actions {
+  display: flex;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: var(--id-space-2);
+  margin-top: var(--id-space-3);
+}
+
+.o365-service-hint {
+  color: var(--id-muted);
+}
+
+.o365-settings-row .o365-service-hint {
+  margin-top: var(--id-space-1);
+}
+
+@media (max-width: 640px) {
+  .o365-form-grid { grid-template-columns: minmax(0, 1fr); }
+}
+
+.o365-feedback {
+  margin: var(--id-space-3) var(--id-space-5) 0;
+  padding: var(--id-space-2) var(--id-space-3);
+  border: 1px solid var(--id-line);
+  border-radius: var(--id-radius-sm);
+  background: var(--id-fill);
+  color: var(--id-ink);
+  font-size: var(--id-text-xs);
+}
+
+.o365-feedback:empty { display: none; }
+.o365-feedback.is-error { border-color: var(--id-danger-line); color: var(--id-danger-text); background: var(--id-danger-soft); }
+.o365-feedback.is-success { border-color: var(--id-success); color: var(--id-success-text); background: var(--id-success-soft); }
+
+@media (max-width: 768px) {
+  .o365-feedback { margin-inline: var(--id-space-3); }
+}

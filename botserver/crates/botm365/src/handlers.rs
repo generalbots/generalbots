@@ -1,5 +1,7 @@
-use axum::extract::{Json, Path};
-use axum::http::{HeaderMap, StatusCode};
+use axum::extract::{Json, Path, Query};
+use axum::http::{header, HeaderMap, HeaderValue, StatusCode};
+use axum::body::Body;
+use axum::response::Response;
 use chrono::Utc;
 use serde::{Deserialize, Serialize};
 use uuid::Uuid;
@@ -9,10 +11,11 @@ use diesel::OptionalExtension;
 use botsecurity_core::error_sanitizer::log_and_sanitize_tuple;
 
 use crate::db;
+use crate::scope;
 use crate::storage;
 
 /// #2753 — log the cause server-side, hand the caller only the generic body.
-fn internal_error(e: impl std::fmt::Display, context: &str) -> (StatusCode, String) {
+pub(crate) fn internal_error(e: impl std::fmt::Display, context: &str) -> (StatusCode, String) {
     log_and_sanitize_tuple(&e, context, StatusCode::INTERNAL_SERVER_ERROR)
 }
 
@@ -20,18 +23,12 @@ fn bad_gateway(e: impl std::fmt::Display, context: &str) -> (StatusCode, String)
     log_and_sanitize_tuple(&e, context, StatusCode::BAD_GATEWAY)
 }
 
-/// Resolves the caller's tenant branch from the server-minted JWT claims
-/// (issue #734). Falls back to the global nil branch for anonymous/system
-/// callers; every query is still bounded by the resolved branch.
-fn resolve_branch(headers: &HeaderMap) -> Uuid {
-    botcore::shared::tenant::branch_from_claims(headers).unwrap_or_else(Uuid::nil)
-}
-
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct SharePointItem {
     pub id: Uuid,
     pub site_name: String,
     pub list_name: String,
+    pub title: String,
     pub item_count: i64,
     pub last_modified: chrono::DateTime<Utc>,
 }
@@ -55,6 +52,7 @@ pub struct OneDriveFile {
     pub size_bytes: i64,
     pub last_modified: chrono::DateTime<Utc>,
     pub author: String,
+    pub is_folder: bool,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -68,85 +66,90 @@ pub struct M365Settings {
     pub account: Option<String>,
 }
 
+#[derive(Debug, Default, Deserialize)]
+pub struct OneDriveQuery {
+    #[serde(default)]
+    pub folder: Option<String>,
+}
+
 pub async fn list_sharepoint(headers: HeaderMap) -> Result<Json<Vec<SharePointItem>>, (StatusCode, String)> {
     storage::ensure_schema_sync()?;
-    let branch = resolve_branch(&headers);
     let pool = db::pool()?;
     let mut conn = pool.get().map_err(|e| internal_error(e, "botm365::handlers::pool"))?;
+    let branch = scope::branch(&headers, &mut conn);
+    crate::fixtures::ensure_sample_fixture(&headers, &mut conn, branch)?;
     #[derive(diesel::QueryableByName)]
     struct Row {
         #[diesel(sql_type = diesel::sql_types::Uuid)] id: Uuid,
         #[diesel(sql_type = diesel::sql_types::Text)] site_name: String,
         #[diesel(sql_type = diesel::sql_types::Text)] list_name: String,
+        #[diesel(sql_type = diesel::sql_types::Nullable<diesel::sql_types::Text>)] title: Option<String>,
         #[diesel(sql_type = diesel::sql_types::BigInt)] item_count: i64,
         #[diesel(sql_type = diesel::sql_types::Timestamptz)] last_modified: chrono::DateTime<Utc>,
     }
     let rows: Vec<Row> = diesel::sql_query(
         "SELECT id, COALESCE(site_id, '') AS site_name, COALESCE(list_id, '') AS list_name, \
-         (CASE WHEN fields IS NULL THEN 0 ELSE 1 END)::bigint AS item_count, \
+         title, \
+         (CASE WHEN (fields->>'doc_count') ~ '^[0-9]+$' THEN (fields->>'doc_count')::bigint \
+               WHEN fields IS NULL THEN 0 ELSE 1 END)::bigint AS item_count, \
          COALESCE(modified_at, synced_at) AS last_modified
-         FROM m365_sharepoint_items WHERE branch_id = $1 ORDER BY synced_at DESC LIMIT 500",
+         FROM m365_sharepoint_items WHERE branch_id = $1 ORDER BY synced_at DESC, site_id ASC, list_id ASC LIMIT 500",
     )
     .bind::<diesel::sql_types::Uuid, _>(branch)
     .load(&mut conn)
     .map_err(db::map_diesel_err)?;
     Ok(Json(rows.into_iter().map(|r| SharePointItem {
-        id: r.id, site_name: r.site_name, list_name: r.list_name,
-        item_count: r.item_count, last_modified: r.last_modified,
+        id: r.id,
+        site_name: r.site_name,
+        list_name: r.list_name,
+        title: r.title.unwrap_or_default(),
+        item_count: r.item_count,
+        last_modified: r.last_modified,
     }).collect()))
 }
 
-pub async fn list_calendar(headers: HeaderMap) -> Result<Json<Vec<CalendarEvent>>, (StatusCode, String)> {
-    storage::ensure_schema_sync()?;
-    let branch = resolve_branch(&headers);
-    let pool = db::pool()?;
-    let mut conn = pool.get().map_err(|e| internal_error(e, "botm365::handlers::pool"))?;
-    #[derive(diesel::QueryableByName)]
-    struct Row {
-        #[diesel(sql_type = diesel::sql_types::Uuid)] id: Uuid,
-        #[diesel(sql_type = diesel::sql_types::Text)] subject: String,
-        #[diesel(sql_type = diesel::sql_types::Timestamptz)] start_time: chrono::DateTime<Utc>,
-        #[diesel(sql_type = diesel::sql_types::Timestamptz)] end_time: chrono::DateTime<Utc>,
-        #[diesel(sql_type = diesel::sql_types::Nullable<diesel::sql_types::Text>)] location: Option<String>,
-        #[diesel(sql_type = diesel::sql_types::Jsonb)] attendees: serde_json::Value,
-        #[diesel(sql_type = diesel::sql_types::Text)] status: String,
-    }
-    let rows: Vec<Row> = diesel::sql_query(
-        "SELECT id, subject, start_time, end_time, location, attendees, status
-         FROM m365_calendar_events WHERE branch_id = $1 ORDER BY start_time DESC LIMIT 500",
-    )
-    .bind::<diesel::sql_types::Uuid, _>(branch)
-    .load(&mut conn)
-    .map_err(db::map_diesel_err)?;
-    Ok(Json(rows.into_iter().map(|r| CalendarEvent {
-        id: r.id, subject: r.subject, start: r.start_time, end: r.end_time,
-        location: r.location,
-        attendees: r.attendees.as_array().map(|a| a.iter().filter_map(|v| v.as_str().map(String::from)).collect()).unwrap_or_else(Vec::new),
-        status: r.status,
-    }).collect()))
-}
-
-/// List the caller's mirrored OneDrive files.
-///
-/// This used to read the never-populated `m365_onedrive_files` table and
-/// always answer `[]`. It now reads the mirror the real sync engine maintains
-/// (`botdrive::external`), so a connected account actually lists its files.
-pub async fn list_onedrive(headers: HeaderMap) -> Result<Json<Vec<OneDriveFile>>, (StatusCode, String)> {
-    let branch = resolve_branch(&headers);
+pub async fn list_onedrive(
+    headers: HeaderMap,
+    Query(query): Query<OneDriveQuery>,
+) -> Result<Json<Vec<OneDriveFile>>, (StatusCode, String)> {
     let pool = db::pool()?;
     let mut conn = pool
         .get()
         .map_err(|e| internal_error(e, "botm365::handlers::pool"))?;
+    let branch = scope::branch(&headers, &mut conn);
+    crate::fixtures::ensure_sample_fixture(&headers, &mut conn, branch)?;
+    let provider = botdrive::external::Provider::OneDrive;
+    let prefix = match query.folder.as_deref() {
+        None | Some("") | Some("root") => None,
+        Some(raw) => {
+            let folder_id = Uuid::parse_str(raw)
+                .map_err(|_| (StatusCode::BAD_REQUEST, "Invalid folder id".to_string()))?;
+            let folder = botdrive::external::files::get_file_by_id(
+                &mut conn,
+                branch,
+                provider,
+                folder_id,
+            )
+            .map_err(|e| internal_error(e, "botm365::handlers::provider"))?
+            .ok_or((StatusCode::NOT_FOUND, "Folder not found".to_string()))?;
+            if !folder.is_folder {
+                return Err((StatusCode::BAD_REQUEST, "Not a folder".to_string()));
+            }
+            Some(folder.path)
+        }
+    };
     let rows = botdrive::external::files::list_files(
         &mut conn,
         branch,
-        Some(botdrive::external::Provider::OneDrive),
-        None,
+        Some(provider),
+        prefix.as_deref(),
         500,
     )
     .map_err(|e| internal_error(e, "botm365::handlers::provider"))?;
+    let self_path = prefix.as_deref();
     Ok(Json(
         rows.into_iter()
+            .filter(|row| self_path.map(|path| row.path != path).unwrap_or(true))
             .map(|r| OneDriveFile {
                 id: r.id,
                 name: r.name,
@@ -156,6 +159,7 @@ pub async fn list_onedrive(headers: HeaderMap) -> Result<Json<Vec<OneDriveFile>>
                 // the published shape, so it stays empty rather than invented.
                 last_modified: r.modified_at.unwrap_or_else(Utc::now),
                 author: String::new(),
+                is_folder: r.is_folder,
             })
             .collect(),
     ))
@@ -163,9 +167,10 @@ pub async fn list_onedrive(headers: HeaderMap) -> Result<Json<Vec<OneDriveFile>>
 
 pub async fn get_settings(headers: HeaderMap) -> Result<Json<Option<M365Settings>>, (StatusCode, String)> {
     storage::ensure_schema_sync()?;
-    let branch = resolve_branch(&headers);
     let pool = db::pool()?;
     let mut conn = pool.get().map_err(|e| internal_error(e, "botm365::handlers::pool"))?;
+    let branch = scope::branch(&headers, &mut conn);
+    crate::fixtures::ensure_sample_fixture(&headers, &mut conn, branch)?;
     // #3535 — the live connection rows are the source of truth. The legacy
     // `oauth_microsoft_settings` row is only consulted when no real connection
     // exists, so an account connected through the shared OAuth callback is no
@@ -223,9 +228,9 @@ pub struct M365Team {
 
 pub async fn list_teams(headers: HeaderMap) -> Result<Json<Vec<M365Team>>, (StatusCode, String)> {
     storage::ensure_schema_sync()?;
-    let branch = resolve_branch(&headers);
     let pool = db::pool()?;
     let mut conn = pool.get().map_err(|e| internal_error(e, "botm365::handlers::pool"))?;
+    let branch = scope::branch(&headers, &mut conn);
     #[derive(diesel::QueryableByName)]
     struct Row {
         #[diesel(sql_type = diesel::sql_types::Uuid)] id: Uuid,
@@ -247,31 +252,27 @@ pub async fn list_teams(headers: HeaderMap) -> Result<Json<Vec<M365Team>>, (Stat
     }).collect()))
 }
 
-use axum::body::Body;
-use axum::http::{header, HeaderValue};
-use axum::response::Response;
-
 /// Download the real bytes of a mirrored OneDrive file.
 ///
 /// Previously this returned a hand-written text description of a row that no
 /// code ever wrote. It now streams the file from Microsoft Graph, using the
 /// same tenant-scoped mirror as the listing.
 pub async fn download_file(headers: HeaderMap, Path(id): Path<String>) -> Result<Response<Body>, (StatusCode, String)> {
-    let branch = resolve_branch(&headers);
     let parsed = Uuid::parse_str(&id).map_err(|_| (StatusCode::BAD_REQUEST, "Invalid file id".to_string()))?;
     let provider = botdrive::external::Provider::OneDrive;
     let pool = db::pool()?;
-    let (row, connection) = {
+    let (row, connection, branch) = {
         let mut conn = pool
             .get()
             .map_err(|e| internal_error(e, "botm365::handlers::pool"))?;
+        let branch = scope::branch(&headers, &mut conn);
         let row = botdrive::external::files::get_file_by_id(&mut conn, branch, provider, parsed)
             .map_err(|e| internal_error(e, "botm365::handlers::provider"))?
             .ok_or((StatusCode::NOT_FOUND, format!("File {id} not found")))?;
         let connection = botdrive::external::db::get_connection(&mut conn, branch, provider)
             .map_err(|e| internal_error(e, "botm365::handlers::provider"))?
             .ok_or((StatusCode::CONFLICT, "OneDrive is not connected".to_string()))?;
-        (row, connection)
+        (row, connection, branch)
     };
 
     let http = botdrive::external::engine::http_client()
@@ -300,17 +301,26 @@ pub async fn download_file(headers: HeaderMap, Path(id): Path<String>) -> Result
 
 /// Start a real OneDrive consent flow.
 ///
-/// This used to insert a settings row and answer `{"connected": true}` without
-/// ever contacting Microsoft, so the UI showed a connected account that could
-/// not sync anything. It now returns the provider authorization URL (or a
+/// Previously this inserted a settings row and answered `{"connected": true}`
+/// without ever contacting Microsoft, so the UI showed a connected account that
+/// could not sync anything. It now returns the provider authorization URL (or a
 /// clear 501 when the deployment has no OAuth client registered).
 pub async fn connect_account(headers: HeaderMap) -> Result<Json<serde_json::Value>, (StatusCode, String)> {
-    let branch = resolve_branch(&headers);
     let provider = botdrive::external::Provider::OneDrive;
     let client = botdrive::external::config::client_for(provider).ok_or((
         StatusCode::NOT_IMPLEMENTED,
         "no Microsoft OAuth client is configured for this deployment".to_string(),
     ))?;
+    let branch = match botsecurity_core::tenant::branch_from_claims(&headers) {
+        Some(branch) => branch,
+        None => {
+            let pool = db::pool()?;
+            let mut conn = pool
+                .get()
+                .map_err(|e| internal_error(e, "botm365::handlers::pool"))?;
+            scope::branch(&headers, &mut conn)
+        }
+    };
     let base = botdrive::external::config::base_from_headers(
         &headers,
         None,
@@ -342,9 +352,9 @@ pub async fn connect_account(headers: HeaderMap) -> Result<Json<serde_json::Valu
 
 pub async fn disconnect_account(headers: HeaderMap) -> Result<Json<serde_json::Value>, (StatusCode, String)> {
     storage::ensure_schema_sync()?;
-    let branch = resolve_branch(&headers);
     let pool = db::pool()?;
     let mut conn = pool.get().map_err(|e| internal_error(e, "botm365::handlers::pool"))?;
+    let branch = scope::branch(&headers, &mut conn);
     // #3535 — forget the real connections too. Updating only the legacy
     // settings row left the sync engine running with a token the user believed
     // they had disconnected, and `/services` kept reporting it as connected.
@@ -364,12 +374,16 @@ pub async fn disconnect_account(headers: HeaderMap) -> Result<Json<serde_json::V
 
 /// Run a real OneDrive sync pass.
 ///
-/// This used to only stamp `last_sync = NOW()` on a settings row and report
-/// success — nothing was ever fetched. It now drives the Graph delta feed
-/// through the shared external-drive engine and returns what actually changed.
+/// Previously this only stamped `last_sync = NOW()` on a settings row and
+/// reported success — nothing was ever fetched. It now drives the Graph delta
+/// feed through the shared external-drive engine and returns what actually
+/// changed.
 pub async fn sync_now(headers: HeaderMap) -> Result<Json<serde_json::Value>, (StatusCode, String)> {
-    let branch = resolve_branch(&headers);
     let pool = db::pool()?;
+    let branch = {
+        let mut conn = pool.get().map_err(|e| internal_error(e, "botm365::handlers::pool"))?;
+        scope::branch(&headers, &mut conn)
+    };
     let report = botdrive::external::engine::sync_connection(
         pool,
         branch,
@@ -391,7 +405,6 @@ pub async fn sync_now(headers: HeaderMap) -> Result<Json<serde_json::Value>, (St
 }
 
 pub async fn update_sync_settings(headers: HeaderMap, Json(req): Json<serde_json::Value>) -> Result<Json<serde_json::Value>, (StatusCode, String)> {
-    let branch = resolve_branch(&headers);
     let sync_type = req.get("type").and_then(|v| v.as_str()).unwrap_or("").to_string();
     let frequency = req.get("frequency").and_then(|v| v.as_i64()).unwrap_or(15).clamp(5, 1440) as i32;
     // #3535 — Calendar and Teams have no sync pipeline in this deployment, so
@@ -407,6 +420,7 @@ pub async fn update_sync_settings(headers: HeaderMap, Json(req): Json<serde_json
     }
     let pool = db::pool()?;
     let mut conn = pool.get().map_err(|e| internal_error(e, "botm365::handlers::pool"))?;
+    let branch = scope::branch(&headers, &mut conn);
     let updated = diesel::sql_query(
         "UPDATE external_drive_connections SET sync_minutes = $1, updated_at = NOW()
          WHERE branch_id = $2 AND provider = 'onedrive'",

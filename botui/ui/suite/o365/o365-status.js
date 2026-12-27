@@ -10,9 +10,23 @@
  */
 (function () {
     function t(key, fallback, params) {
-        if (typeof window.gbT !== "function") return fallback;
-        var value = window.gbT(key, fallback, params || {});
-        return value == null ? fallback : String(value);
+        var value = null;
+        if (typeof window.gbT === "function") {
+            value = window.gbT(key, fallback, params || {});
+        }
+        if (value == null || value === key) value = fallback == null ? key : fallback;
+        var out = String(value);
+        if (params && typeof params === "object") {
+            Object.keys(params).forEach(function (name) {
+                var escaped = String(name).replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+                var replacement = params[name] == null ? "" : String(params[name]);
+                out = out.replace(
+                    new RegExp("\\{\\s*\\$?\\s*" + escaped + "\\s*\\}", "g"),
+                    function () { return replacement; }
+                );
+            });
+        }
+        return out;
     }
 
     function esc(value) {
@@ -151,6 +165,13 @@
         }
     }
 
+    function syncModeText(mode) {
+        if (mode === "change_feed") return t("o365-sync-mode-change-feed", "Change feed");
+        if (mode === "on_demand") return t("o365-sync-mode-on-demand", "On demand");
+        if (mode === "none") return t("o365-sync-mode-none", "No scheduled sync");
+        return mode ? String(mode) : "";
+    }
+
     function renderServices(state, containerId) {
         var host = document.getElementById(containerId);
         if (!host) return;
@@ -169,11 +190,17 @@
             var detail = [];
             if (service.account) detail.push(esc(service.account));
             if (typeof service.items === "number") detail.push(esc(itemsText(service)));
+            if (service.sync_mode) detail.push(esc(syncModeText(service.sync_mode)));
             detail.push(esc(t("o365-last-sync", "Last Sync")) + ": " + esc(formatWhen(lastSyncOf(service))));
+            var hint = HINTS[hintKey(service.state || "unknown", service)];
+            var hintHtml = hint
+                ? '<div class="o365-settings-desc o365-service-hint">' + esc(t(hint[0], hint[1])) + '</div>'
+                : "";
             return '<div class="o365-settings-row o365-service-row"><div>'
                 + '<div class="o365-settings-label">' + esc(service.label || id)
                 + ' <span class="o365-badge ' + badge + '">' + esc(copy(service.state)) + '</span></div>'
                 + '<div class="o365-settings-desc">' + detail.join(" · ") + '</div>'
+                + hintHtml
                 + '</div></div>';
         }).join("");
     }
