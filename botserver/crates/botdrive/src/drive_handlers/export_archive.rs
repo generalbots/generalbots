@@ -66,19 +66,11 @@ fn safe_zip_entry_path(path: &str) -> bool {
     {
         return false;
     }
-    let mut parts = path.split('/');
-    if parts
-        .next()
-        .is_some_and(|first| {
-            first.len() >= 2
-                && first.as_bytes()[0].is_ascii_alphabetic()
-                && first.as_bytes()[1] == b':'
-        })
-    {
-        return false;
-    }
     path.split('/')
-        .all(|part| !part.is_empty() && part != "." && part != "..")
+        // Reject colons in every segment, not only a drive prefix at the
+        // beginning. A nested drive-looking component or NTFS alternate data
+        // stream can otherwise be interpreted differently by extractors.
+        .all(|part| !part.is_empty() && part != "." && part != ".." && !part.contains(':'))
 }
 
 /// Charges `requested` bytes against `consumed`, returning the new total.
@@ -385,6 +377,8 @@ mod tests {
             "site\\..\\secret.txt",
             "C:/secret.txt",
             "C:secret.txt",
+            "folder/C:/secret.txt",
+            "folder/file.txt:stream",
             "/rooted.txt",
             "site/line\nfeed.txt",
         ] {
