@@ -48,6 +48,11 @@ The default view shows your sales pipeline as a Kanban board with drag-and-drop 
 
 **Drag a card between columns, or use its *Move to stage* button (mouse, keyboard or touch),** to open the forecast preview. The side panel shows the deal value, the win probability before and after, the expected close, the change to the weighted forecast and any fields the target stage requires, while keeping the account and an eligible contact visible. The move only happens after **Move deal** is confirmed; a rejected move restores the card, the column counts and the selection.
 
+Pipeline columns come from the saved stages for the current pipeline. If a
+pipeline has no stages, XRM shows that empty state and lets an authorized user
+add a stage. If stages cannot be loaded or the response is invalid, XRM shows
+an unavailable message and does not offer fallback columns or stage moves.
+
 ### Leads Management
 
 Track and qualify incoming prospects:

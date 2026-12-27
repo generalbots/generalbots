@@ -1,16 +1,6 @@
 "use strict";
 window.__XRM_PIPELINE_BUILD = "20261201-production";
 (function() {
-    var FALLBACK_STAGES = ['new', 'qualified', 'proposal', 'negotiation', 'won', 'lost'];
-    var STAGE_KEYS = {
-        new: 'xrm-stage-lead',
-        qualified: 'xrm-stage-qualified',
-        proposal: 'xrm-stage-proposal',
-        negotiation: 'xrm-stage-negotiation',
-        won: 'xrm-stage-won',
-        lost: 'xrm-stage-lost'
-    };
-
     function t(key, fallback) {
         return window.gbT ? window.gbT(key, fallback) : fallback;
     }
@@ -130,19 +120,6 @@ window.__XRM_PIPELINE_BUILD = "20261201-production";
             '</div>';
     }
 
-    function fallbackColumn(stage, index) {
-        var key = STAGE_KEYS[stage];
-        return '<div class="' + columnClasses(stage) + '" data-stage="' + stage + '"' +
-            ' data-stage-order="' + esc(index) + '" data-probability="' + esc(stageProbability(stage)) + '">' +
-            '<div class="pipeline-header">' +
-            '<span class="pipeline-title">' + esc(t(key, stage)) + '</span>' +
-            countBadge(stage) +
-            '</div>' +
-            cardsContainer(stage) +
-            (stage === 'new' ? addLeadButton() : '') +
-            '</div>';
-    }
-
     function renderColumns(html) {
         var container = document.querySelector('.pipeline-container');
         if (!container) return;
@@ -153,30 +130,55 @@ window.__XRM_PIPELINE_BUILD = "20261201-production";
         window.dispatchEvent(new CustomEvent('xrm:stages-rendered'));
     }
 
-    window.renderPipelineStages = function(stages) {
-        var sorted = [];
-        if (Array.isArray(stages) && stages.length) {
-            sorted = stages.slice().sort(function(a, b) {
-                return ((a && a.stage_order) || 0) - ((b && b.stage_order) || 0);
-            });
-        }
-        var columns = sorted.map(function(s, i) { return stageColumn(s, i); }).join('');
-        window.__XRM_PIPELINE_STAGES__ = (sorted.length ? sorted : FALLBACK_STAGES).map(stageName);
-        renderColumns(stageToolbar() + (columns || FALLBACK_STAGES.map(fallbackColumn).join('')));
-    };
-
-    function renderFallbackColumns() {
-        window.__XRM_PIPELINE_STAGES__ = FALLBACK_STAGES.slice();
-        renderColumns(stageToolbar() + FALLBACK_STAGES.map(fallbackColumn).join(''));
+    function stageListIsValid(stages) {
+        return Array.isArray(stages) && stages.every(function(stage) {
+            return stage && typeof stage === 'object' && !Array.isArray(stage) &&
+                typeof stage.name === 'string' && stage.name.trim() !== '';
+        });
     }
+
+    function renderStageUnavailable() {
+        window.__XRM_PIPELINE_STAGES__ = [];
+        renderColumns('<div class="pipeline-stage-state" role="status" aria-live="polite">' +
+            esc(t('xrm-stage-load-failed', 'Pipeline stages could not be loaded. Check your access or connection and try again.')) +
+            '</div>');
+    }
+
+    function renderNoStages() {
+        window.__XRM_PIPELINE_STAGES__ = [];
+        renderColumns(stageToolbar() + '<div class="pipeline-stage-state" role="status" aria-live="polite">' +
+            esc(t('xrm-stages-empty', 'This pipeline has no stages yet.')) + '</div>');
+    }
+
+    window.renderPipelineStages = function(stages) {
+        if (!stageListIsValid(stages)) {
+            renderStageUnavailable();
+            return false;
+        }
+        if (!stages.length) {
+            renderNoStages();
+            return true;
+        }
+        var sorted = [];
+        sorted = stages.slice().sort(function(a, b) {
+            return ((a && a.stage_order) || 0) - ((b && b.stage_order) || 0);
+        });
+        var columns = sorted.map(function(s, i) { return stageColumn(s, i); }).join('');
+        if (!columns) {
+            renderStageUnavailable();
+            return false;
+        }
+        window.__XRM_PIPELINE_STAGES__ = sorted.map(stageName);
+        renderColumns(stageToolbar() + columns);
+        return true;
+    };
 
     window.loadXrmStages = function() {
         return fetch('/api/xrm/pipeline/stages', { headers: window.authHeaders() })
             .then(function(r) { return r.ok ? r.json() : Promise.reject(r.status); })
             .then(function(stages) { window.renderPipelineStages(stages); })
             .catch(function() {
-                var container = document.querySelector('.pipeline-container');
-                if (!container || !container.querySelector('.pipeline-column')) renderFallbackColumns();
+                renderStageUnavailable();
             });
     };
 
