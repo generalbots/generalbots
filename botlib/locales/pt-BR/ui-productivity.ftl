@@ -1225,3 +1225,7 @@ tasks-deadline-stage-grace = Lembrete de tolerância
 tasks-deadline-stage-followup = Acompanhamento
 tasks-deadline-stage-escalation = Escalonamento
 tasks-deadline-stage-redistribute = Redistribuição
+tasks-allocation-loading = Carregando horas de tarefas de hoje…
+tasks-allocation-selected = Tarefa selecionada
+tasks-allocation-task-today = { $minutes } hoje
+tasks-allocation-current = Esta tarefa está recebendo seu tempo de trabalho.

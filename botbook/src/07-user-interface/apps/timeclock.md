@@ -123,6 +123,36 @@ row through the branch-scoped HR lookup (`bothr::employee_schedule`), including
 overnight shifts and explicit break windows. Schedule breaks are advisory; the
 allocation boundary always follows accepted punches.
 
+The runtime endpoints drive the same rules from the existing Timeclock and
+Tasks panes:
+
+| Endpoint | Behaviour |
+|----------|-----------|
+| `GET /api/timeclock/workday` | Returns the reconciled workday view for the signed-in worker (or a scoped `employee_id`): worked, assigned and unassigned minutes, the running task, task rows with status and pending-sync state. No notes, location or attendance details leave Timeclock |
+| `GET /api/timeclock/workday/tasks` | Lists branch-scoped assignable tasks for the verified worker; same-named tasks are distinguished by id and project reference, and standalone tasks are included |
+| `POST /api/timeclock/workday/task` | Starts, switches or stops the worker's task allocation. A missing or null `task_id` stops without clocking out. The response confirms the previous and new task plus the refreshed workday; a stale `expected_revision` returns `409` and a replayed `source_event_id` is idempotent |
+| `POST /api/timeclock/workday/reconcile` | Retries a pending downstream allocation sync for the verified worker |
+
+Starting a task requires an open working interval: before clock-in or during a
+break it returns `409` with a localized explanation, and after a break the
+worker must explicitly choose a task to resume. The Timeclock dashboard renders
+the workday allocation section (`/suite/timeclock/fragments/workday` with its
+start/stop/reconcile forms) and links each task row back to the Tasks
+inspector. The Tasks inspector renders the same workday summary with Start,
+Switch, Resume and Stop controls (`tasks-allocation.js`), keeping both open
+panes consistent through broadcast storage events, focus/poll refresh and the
+revision check.
+
+Every accepted punch and task action reconciles the workday into
+`timeclock_allocations`, the confirmed-workday boundary Project consumes.
+Allocation rows keep a deterministic id per employee/workday/task and only
+increment their revision when minutes or status change, so a replay is a no-op
+and a correction replaces only its own contribution. Task `actual_hours` is
+derived from confirmed slices while preserving distinct manual or imported
+work; open shifts stay provisional and do not count. A failed downstream sync
+marks the view `pending` and is retried from the stored source events without
+blocking clock-out.
+
 Only `confirmed` allocations cross into Project, and only when a reviewer has
 explicitly linked the Tasks record to a Project activity. Open shifts stay
 provisional, and breaks and unallocated time are excluded. Project previews and
@@ -239,6 +269,10 @@ Would you like to request overtime or generate a report?
 | `/api/timeclock/records` | GET | List time records |
 | `/api/timeclock/allocations` | GET | List the branch's confirmed and unconfirmed daily hours allocations |
 | `/api/timeclock/allocations` | POST | Create or revise a daily hours allocation |
+| `/api/timeclock/workday` | GET | Reconciled assigned/unassigned minutes, running task and task rows for a workday |
+| `/api/timeclock/workday/tasks` | GET | Branch-scoped assignable tasks for the verified worker |
+| `/api/timeclock/workday/task` | POST | Start, switch or stop the current task allocation |
+| `/api/timeclock/workday/reconcile` | POST | Retry a pending downstream allocation sync |
 | `/api/timeclock/overtime` | GET | List overtime requests |
 | `/api/timeclock/overtime/{id}/approve` | POST | Approve overtime |
 | `/api/timeclock/forms/overtime` | POST | Submit an overtime request |

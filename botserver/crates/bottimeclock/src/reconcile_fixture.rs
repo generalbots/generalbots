@@ -145,6 +145,73 @@ pub fn reference_day(scope: &ReconcileScope) -> Option<ReconcileDayFixture> {
     })
 }
 
+/// #4530 reference day: 08:00-17:00 with 08:00-11:00 A, 11:00-12:00 B,
+/// 12:00-13:00 break and 13:00-17:00 A. With `unassigned_tail`, A stops at
+/// 16:30 so 30 worked minutes stay unallocated. Worked = 480m, break = 60m.
+pub fn epic_reference_day(
+    scope: &ReconcileScope,
+    unassigned_tail: bool,
+) -> Option<ReconcileDayFixture> {
+    let workday = date(2026, 12, 14)?;
+    let punches = vec![
+        punch(scope, "epic-in", PunchKind::In, at(workday, 8, 0, 0)?),
+        punch(
+            scope,
+            "epic-break-start",
+            PunchKind::BreakStart,
+            at(workday, 12, 0, 0)?,
+        ),
+        punch(
+            scope,
+            "epic-break-end",
+            PunchKind::BreakEnd,
+            at(workday, 13, 0, 0)?,
+        ),
+        punch(scope, "epic-out", PunchKind::Out, at(workday, 17, 0, 0)?),
+    ];
+    let mut attributions = vec![
+        TaskAttributionEvent::assign(
+            scope.branch_id,
+            scope.employee_id,
+            workday,
+            scope.task_event_id("epic-assign-a-morning"),
+            scope.task_a,
+            at(workday, 8, 0, 0)?,
+        ),
+        TaskAttributionEvent::assign(
+            scope.branch_id,
+            scope.employee_id,
+            workday,
+            scope.task_event_id("epic-switch-b"),
+            scope.task_b,
+            at(workday, 11, 0, 0)?,
+        ),
+        TaskAttributionEvent::assign(
+            scope.branch_id,
+            scope.employee_id,
+            workday,
+            scope.task_event_id("epic-resume-a"),
+            scope.task_a,
+            at(workday, 13, 0, 0)?,
+        ),
+    ];
+    if unassigned_tail {
+        attributions.push(TaskAttributionEvent::clear(
+            scope.branch_id,
+            scope.employee_id,
+            workday,
+            scope.task_event_id("epic-stop-a"),
+            at(workday, 16, 30, 0)?,
+        ));
+    }
+    Some(ReconcileDayFixture {
+        workday,
+        now: at(workday, 17, 30, 0)?,
+        punches,
+        attributions,
+    })
+}
+
 /// Same reference punches with no task choice: zero allocations.
 pub fn zero_allocation_day(scope: &ReconcileScope) -> Option<ReconcileDayFixture> {
     let mut fixture = reference_day(scope)?;

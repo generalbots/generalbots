@@ -53,6 +53,25 @@ const TIME_CLOCK_DDL: &[&str] = &[
         status VARCHAR(20) NOT NULL DEFAULT 'confirmed',
         updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
     )",
+    "CREATE TABLE IF NOT EXISTS timeclock_task_attributions (
+        id UUID PRIMARY KEY,
+        branch_id UUID NOT NULL DEFAULT '00000000-0000-0000-0000-000000000000',
+        employee_id UUID NOT NULL,
+        workday DATE NOT NULL,
+        task_id UUID,
+        ts TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+        created_by UUID,
+        created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+    )",
+    "CREATE INDEX IF NOT EXISTS timeclock_task_attributions_day
+        ON timeclock_task_attributions (branch_id, employee_id, workday, ts)",
+    "CREATE TABLE IF NOT EXISTS timeclock_task_source_totals (
+        branch_id UUID NOT NULL,
+        task_id UUID NOT NULL,
+        source_hours DOUBLE PRECISION NOT NULL DEFAULT 0,
+        updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+        PRIMARY KEY (branch_id, task_id)
+    )",
 ];
 
 /// Creates the app-local tables on an existing connection (used by the

@@ -351,7 +351,7 @@ pub fn load_employee_links(
         .collect())
 }
 
-fn employee_exists(
+pub(crate) fn employee_exists(
     conn: &mut diesel::PgConnection,
     branch_id: Uuid,
     employee_id: Uuid,
@@ -368,7 +368,7 @@ fn employee_exists(
     Ok(row.found)
 }
 
-fn task_in_branch(
+pub(crate) fn task_in_branch(
     conn: &mut diesel::PgConnection,
     branch_id: Uuid,
     task_id: Uuid,

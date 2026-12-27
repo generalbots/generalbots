@@ -30,6 +30,7 @@ pub mod minutes_app_forms;
 pub mod minutes_meeting;
 pub mod shells;
 pub mod timeclock;
+pub mod timeclock_allocation;
 pub mod timeclock_workday;
 
 pub use shells::{

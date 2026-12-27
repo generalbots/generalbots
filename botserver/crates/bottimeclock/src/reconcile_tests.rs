@@ -15,7 +15,7 @@ use crate::employee_identity::{
     EmployeeRelation, TaskScope,
 };
 use crate::reconcile_fixture::{
-    open_shift_day, overnight_day, reconcile_fixture_id, reference_day,
+    epic_reference_day, open_shift_day, overnight_day, reconcile_fixture_id, reference_day,
     short_segments_across_transition, zero_allocation_day, ReconcileDayFixture, ReconcileScope,
 };
 use crate::workday_reconcile::{reconcile_workday, workday_date_for_punches};
@@ -124,6 +124,35 @@ fn reference_day_reconciles_switches_breaks_and_unallocated_time() {
     let allocated: i64 = result.allocations.iter().map(|item| item.exact_seconds).sum();
     assert_eq!(allocated + result.unallocated_seconds, result.work.total_work_seconds);
     assert_no_overlap(&result);
+}
+
+#[test]
+fn epic_reference_day_reconciles_four_tasks_and_break() {
+    let scope = scope();
+    let fixture = day_fixture(epic_reference_day(&scope, false));
+    let result = reconcile(&scope, &fixture);
+    assert_eq!(result.worked_minutes, 480);
+    assert_eq!(result.break_minutes, 60);
+    assert_eq!(result.unallocated_minutes, 0);
+    assert_eq!(allocation_for(&result, scope.task_a).map(|a| a.minutes), Some(420));
+    assert_eq!(allocation_for(&result, scope.task_b).map(|a| a.minutes), Some(60));
+    let replay = reconcile(&scope, &fixture);
+    assert_eq!(replay.allocations, result.allocations, "replay is stable");
+    assert_eq!(replay.unallocated_minutes, 0);
+}
+
+#[test]
+fn epic_reference_day_unassigned_tail_leaves_thirty_minutes() {
+    let scope = scope();
+    let fixture = day_fixture(epic_reference_day(&scope, true));
+    let result = reconcile(&scope, &fixture);
+    assert_eq!(result.worked_minutes, 480);
+    assert_eq!(result.break_minutes, 60);
+    assert_eq!(result.unallocated_minutes, 30);
+    let assigned: u32 = result.allocations.iter().map(|a| a.minutes).sum();
+    assert_eq!(assigned, 450);
+    assert_eq!(allocation_for(&result, scope.task_a).map(|a| a.minutes), Some(390));
+    assert_eq!(allocation_for(&result, scope.task_b).map(|a| a.minutes), Some(60));
 }
 
 #[test]

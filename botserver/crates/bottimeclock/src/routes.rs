@@ -2,6 +2,7 @@ use axum::routing::{get, post};
 use axum::Router;
 
 use crate::allocation_handlers;
+use crate::workday_handlers;
 use crate::{handlers, reports};
 
 pub fn configure<S: Clone + Send + Sync + 'static>() -> Router<S> {
@@ -13,6 +14,22 @@ pub fn configure<S: Clone + Send + Sync + 'static>() -> Router<S> {
             "/api/timeclock/allocations",
             get(allocation_handlers::list_allocations)
                 .post(allocation_handlers::upsert_allocation),
+        )
+        .route(
+            "/api/timeclock/workday",
+            get(workday_handlers::get_workday),
+        )
+        .route(
+            "/api/timeclock/workday/task",
+            post(workday_handlers::set_task_allocation),
+        )
+        .route(
+            "/api/timeclock/workday/tasks",
+            get(workday_handlers::list_workday_tasks),
+        )
+        .route(
+            "/api/timeclock/workday/reconcile",
+            post(workday_handlers::reconcile_workday),
         )
         .route("/api/timeclock/overtime", get(handlers::list_overtime))
         .route(

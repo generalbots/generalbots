@@ -156,15 +156,21 @@ fn no_employee() -> String {
 }
 
 /// Full dashboard body: totals, the next valid punch and the day timeline.
-pub(super) fn dashboard_markup(q: &PunchQuery, branch: Uuid) -> Result<String, (StatusCode, String)> {
+pub(super) fn dashboard_markup(
+    q: &PunchQuery,
+    branch: Uuid,
+    headers: &HeaderMap,
+) -> Result<String, (StatusCode, String)> {
     let Some(employee_id) = parse_employee(q) else {
         return Ok(no_employee());
     };
     let timeline = timeline_for(branch, employee_id)?;
+    let allocation_html = super::timeclock_allocation::workday_markup(headers, branch, q);
     Ok(format!(
         r##"<section class="tc-dashboard" hx-get="/suite/timeclock/fragments/dashboard" hx-trigger="every 30s, tc-punch-changed from:body" hx-swap="outerHTML" hx-include="#tc-punch-employee, #tc-punch-employee-manual">
 {kpis}
 {actions}
+{allocation_html}
 <section class="tc-today-events" hx-get="/suite/timeclock/fragments/today" hx-trigger="load, every 30s" hx-swap="innerHTML" hx-include="#tc-punch-employee, #tc-punch-employee-manual">
 <h3 data-i18n="timeclock-timeline-title">Workday timeline</h3>
 {timeline_html}
@@ -172,6 +178,7 @@ pub(super) fn dashboard_markup(q: &PunchQuery, branch: Uuid) -> Result<String, (
 </section>"##,
         kpis = render_kpis(&timeline),
         actions = render_actions(employee_id, &timeline),
+        allocation_html = allocation_html,
         timeline_html = render_timeline(&timeline),
     ))
 }

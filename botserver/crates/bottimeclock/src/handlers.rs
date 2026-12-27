@@ -146,6 +146,11 @@ pub async fn clock_in_out(headers: HeaderMap, Json(req): Json<NewClockEvent>) ->
     .map_err(db::map_diesel_err)?;
     // Keep the Records tab in step with the event log (#3534).
     reconcile::reconcile_record(branch, req.employee_id, day)?;
+    // Mirror the accepted punch into reconciled task allocations (#4532).
+    // Downstream failure stays pending and never blocks the attendance punch.
+    if let Err(error) = crate::workday_service::sync_after_punch(branch, req.employee_id, day) {
+        log::warn!("Timeclock allocation reconciliation after punch failed: {error}");
+    }
     Ok(Json(ClockEvent {
         id, employee_id: req.employee_id, kind: kind.as_str().to_string(), timestamp: now, notes: req.notes,
     }))
