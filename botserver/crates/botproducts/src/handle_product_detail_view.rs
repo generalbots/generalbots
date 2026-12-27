@@ -6,6 +6,19 @@ pub(super) async fn handle_product_detail_view(
     Path(id): Path<Uuid>,
 ) -> impl IntoResponse {
     let locale = locale_from_headers(&headers);
+    let branch_id =
+        crate::scope::branch_from_jwt_pool(&headers, &state.pool).unwrap_or_else(|| {
+            let has_token = headers
+                .get("authorization")
+                .and_then(|v| v.to_str().ok())
+                .map(|v| v.starts_with("Bearer ") && v.len() > 7)
+                .unwrap_or(false);
+            if has_token {
+                Uuid::nil()
+            } else {
+                get_bot_context(&state.pool, &state.get_default_bot)
+            }
+        });
     let mut conn = match state.pool.get() {
         Ok(c) => c,
         Err(e) => {
@@ -15,7 +28,11 @@ pub(super) async fn handle_product_detail_view(
         }
     };
 
-    let product: Product = match products::table.filter(products::id.eq(id)).first(&mut conn) {
+    let product: Product = match products::table
+        .filter(products::id.eq(id))
+        .filter(products::branch_id.eq(branch_id))
+        .first(&mut conn)
+    {
         Ok(p) => p,
         Err(_) => {
             let message = botlib::i18n::get(&locale, "error-product-not-found");
@@ -34,63 +51,106 @@ pub(super) async fn handle_product_detail_view(
     } else {
         product.stock_quantity.to_string()
     };
-    let status_badge = if product.is_active {
-        "<span class=\"status-active\">Active</span>"
+    let stock_display = if product.stock_quantity == -1 {
+        botlib::i18n::get(&locale, "products-stock-unlimited")
     } else {
-        "<span class=\"status-inactive\">Inactive</span>"
+        stock_str
     };
-    let cat_str = product.category.as_deref().unwrap_or("Uncategorized");
-    let desc_str = product.description.as_deref().unwrap_or("No description");
+    let active_label = botlib::i18n::get(&locale, "products-status-active");
+    let inactive_label = botlib::i18n::get(&locale, "products-status-inactive");
+    let status_badge = if product.is_active {
+        format!("<span class=\"status-active\">{}</span>", html_escape(&active_label))
+    } else {
+        format!("<span class=\"status-inactive\">{}</span>", html_escape(&inactive_label))
+    };
+    let uncategorized = botlib::i18n::get(&locale, "products-uncategorized");
+    let cat_str = product.category.as_deref().unwrap_or(&uncategorized);
+    let no_description = botlib::i18n::get(&locale, "products-no-description");
+    let desc_str = product.description.as_deref().unwrap_or(&no_description);
     let sku_str = product.sku.as_deref().unwrap_or("");
     let tax_rate = bd_to_f64(&product.tax_rate);
     let created = product.created_at.format("%Y-%m-%d %H:%M UTC");
     let updated = product.updated_at.format("%Y-%m-%d %H:%M UTC");
+    let label = |key: &str, fallback: &str| -> String {
+        let translated = botlib::i18n::get(&locale, key);
+        if translated.starts_with('[') {
+            fallback.to_string()
+        } else {
+            translated
+        }
+    };
+    let sku_label = label("products-sku", "SKU");
+    let category_label = label("products-category", "Category");
+    let price_label = label("products-price", "Price");
+    let cost_label = label("products-cost", "Cost");
+    let tax_label = label("products-tax-rate", "Tax Rate (%)");
+    let stock_label = label("products-stock", "Stock");
+    let unit_label = label("products-unit", "Unit");
+    let status_label = label("products-status", "Status");
+    let barcode_label = label("products-barcode", "Barcode");
+    let weight_label = label("products-weight", "Weight");
+    let description_label = label("products-description", "Description");
+    let created_label = label("products-created", "Created");
+    let updated_label = label("products-updated", "Updated");
 
     Html(format!(
         "<div class=\"product-detail\">\
         <div class=\"product-form-header\">\
         <h2 class=\"product-form-title\">{name}</h2>\
-        <button type=\"button\" class=\"form-close\" onclick=\"closeProductsModal()\">\
+        <button type=\"button\" class=\"form-close\" onclick=\"closeProductsModal()\" data-i18n-aria-label=\"action-close\" data-i18n-title=\"action-close\">\
         <svg width=\"20\" height=\"20\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\">\
         <line x1=\"18\" y1=\"6\" x2=\"6\" y2=\"18\"></line>\
         <line x1=\"6\" y1=\"6\" x2=\"18\" y2=\"18\"></line>\
         </svg></button></div>\
         <div class=\"detail-grid\">\
-        <div class=\"detail-field\"><label>SKU</label><span>{sku}</span></div>\
-        <div class=\"detail-field\"><label>Category</label><span>{cat}</span></div>\
-        <div class=\"detail-field\"><label>Price</label><span class=\"product-price\">{price}</span></div>\
-        <div class=\"detail-field\"><label>Cost</label><span>{cost}</span></div>\
-        <div class=\"detail-field\"><label>Tax Rate</label><span>{tax_rate}%</span></div>\
-        <div class=\"detail-field\"><label>Stock</label><span>{stock}</span></div>\
-        <div class=\"detail-field\"><label>Unit</label><span>{unit}</span></div>\
-        <div class=\"detail-field\"><label>Status</label><span>{status}</span></div>\
-        <div class=\"detail-field\"><label>Barcode</label><span>{barcode}</span></div>\
-        <div class=\"detail-field\"><label>Weight</label><span>{weight}</span></div>\
+        <div class=\"detail-field\"><label>{sku_label}</label><span>{sku}</span></div>\
+        <div class=\"detail-field\"><label>{category_label}</label><span>{cat}</span></div>\
+        <div class=\"detail-field\"><label>{price_label}</label><span class=\"product-price\">{price}</span></div>\
+        <div class=\"detail-field\"><label>{cost_label}</label><span>{cost}</span></div>\
+        <div class=\"detail-field\"><label>{tax_label}</label><span>{tax_rate}%</span></div>\
+        <div class=\"detail-field\"><label>{stock_label}</label><span>{stock}</span></div>\
+        <div class=\"detail-field\"><label>{unit_label}</label><span>{unit}</span></div>\
+        <div class=\"detail-field\"><label>{status_label}</label><span>{status}</span></div>\
+        <div class=\"detail-field\"><label>{barcode_label}</label><span>{barcode}</span></div>\
+        <div class=\"detail-field\"><label>{weight_label}</label><span>{weight}</span></div>\
         </div>\
-        <div class=\"detail-section\"><label>Description</label><p>{desc}</p></div>\
-        <div class=\"detail-section detail-meta\"><small>Created: {created} &mdash; Updated: {updated}</small></div>\
+        <div class=\"detail-section\"><label>{description_label}</label><p>{desc}</p></div>\
+        <div class=\"detail-section detail-meta\"><small>{created_label}: {created} &mdash; {updated_label}: {updated}</small></div>\
         </div>",
         name = html_escape(&product.name),
+        sku_label = html_escape(&sku_label),
         sku = html_escape(sku_str),
+        category_label = html_escape(&category_label),
         cat = html_escape(cat_str),
+        price_label = html_escape(&price_label),
         price = price_str,
+        cost_label = html_escape(&cost_label),
         cost = cost_str,
+        tax_label = html_escape(&tax_label),
         tax_rate = tax_rate,
-        stock = stock_str,
+        stock_label = html_escape(&stock_label),
+        stock = html_escape(&stock_display),
+        unit_label = html_escape(&unit_label),
         unit = html_escape(&product.unit),
+        status_label = html_escape(&status_label),
         status = status_badge,
+        barcode_label = html_escape(&barcode_label),
         barcode = product
             .attributes
             .get("barcode")
             .and_then(|v| v.as_str())
             .unwrap_or("-"),
+        weight_label = html_escape(&weight_label),
         weight = product
             .attributes
             .get("weight")
             .map(|w| format!("{} kg", w))
             .unwrap_or_else(|| "-".to_string()),
+        description_label = html_escape(&description_label),
         desc = html_escape(desc_str),
+        created_label = html_escape(&created_label),
         created = created,
+        updated_label = html_escape(&updated_label),
         updated = updated,
     ))
 }
@@ -100,6 +160,19 @@ pub(super) async fn handle_product_edit_form(
     Path(id): Path<Uuid>,
 ) -> impl IntoResponse {
     let locale = locale_from_headers(&headers);
+    let branch_id =
+        crate::scope::branch_from_jwt_pool(&headers, &state.pool).unwrap_or_else(|| {
+            let has_token = headers
+                .get("authorization")
+                .and_then(|v| v.to_str().ok())
+                .map(|v| v.starts_with("Bearer ") && v.len() > 7)
+                .unwrap_or(false);
+            if has_token {
+                Uuid::nil()
+            } else {
+                get_bot_context(&state.pool, &state.get_default_bot)
+            }
+        });
     let mut conn = match state.pool.get() {
         Ok(c) => c,
         Err(e) => {
@@ -109,7 +182,11 @@ pub(super) async fn handle_product_edit_form(
         }
     };
 
-    let product: Product = match products::table.filter(products::id.eq(id)).first(&mut conn) {
+    let product: Product = match products::table
+        .filter(products::id.eq(id))
+        .filter(products::branch_id.eq(branch_id))
+        .first(&mut conn)
+    {
         Ok(p) => p,
         Err(_) => {
             let message = botlib::i18n::get(&locale, "error-product-not-found");
@@ -292,8 +369,28 @@ pub fn configure_products_routes() -> Router<Arc<ProductsState>> {
         )
         .route("/api/ui/products/services", get(handle_products_services))
         .route(
+            "/api/ui/products/services/:id/edit",
+            get(handle_service_edit_form),
+        )
+        .route(
             "/api/ui/products/pricelists",
             get(handle_products_pricelists),
+        )
+        .route(
+            "/api/ui/products/pricelists/:id/edit",
+            get(handle_pricelist_edit_form),
+        )
+        .route(
+            "/api/ui/products/categories",
+            get(handle_products_categories),
+        )
+        .route(
+            "/api/ui/products/categories/:id/edit",
+            get(handle_category_edit_form),
+        )
+        .route(
+            "/api/ui/products/items/:id/stock-form",
+            get(handle_product_stock_form),
         )
         .route(
             "/api/ui/products/stats/total-products",

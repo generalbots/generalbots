@@ -6,6 +6,7 @@ pub(super) async fn handle_products_pricelists(
     Query(query): Query<ProductQuery>,
 ) -> impl IntoResponse {
     let pool = state.pool.clone();
+    let locale = locale_from_headers(&headers);
     let branch_id =
         crate::scope::branch_from_jwt_pool(&headers, &state.pool).unwrap_or_else(|| {
             let has_token = headers
@@ -27,8 +28,9 @@ pub(super) async fn handle_products_pricelists(
             .into_boxed();
 
         if let Some(ref status) = query.status {
-            let is_active = status == "active";
-            db_query = db_query.filter(price_lists::is_active.eq(is_active));
+            if let Some(is_active) = parse_active_status(status) {
+                db_query = db_query.filter(price_lists::is_active.eq(is_active));
+            }
         }
 
         // Filter by currency before ordering/pagination so the page and its
@@ -45,13 +47,15 @@ pub(super) async fn handle_products_pricelists(
         let limit = query.limit.unwrap_or(50);
         db_query = db_query.limit(limit);
 
-        db_query
+        let rows = db_query
             .select((
                 price_lists::id,
                 price_lists::name,
                 price_lists::description,
                 price_lists::currency,
                 price_lists::is_default,
+                price_lists::valid_from,
+                price_lists::valid_until,
                 price_lists::discount_percent,
                 price_lists::customer_group,
                 price_lists::is_active,
@@ -62,75 +66,141 @@ pub(super) async fn handle_products_pricelists(
                 Option<String>,
                 String,
                 bool,
+                Option<NaiveDate>,
+                Option<NaiveDate>,
                 BigDecimal,
                 Option<String>,
                 bool,
             )>(&mut conn)
-            .ok()
+            .ok()?;
+
+        let ids: Vec<Uuid> = rows.iter().map(|row| row.0).collect();
+        let mut item_counts: std::collections::HashMap<Uuid, i64> =
+            std::collections::HashMap::new();
+        if !ids.is_empty() {
+            let item_ids = price_list_items::table
+                .filter(price_list_items::price_list_id.eq_any(&ids))
+                .select(price_list_items::price_list_id)
+                .load::<Uuid>(&mut conn)
+                .unwrap_or_else(|err| {
+                    log::warn!("failed to load price list item counts: {err}");
+                    Vec::new()
+                });
+            for list_id in item_ids {
+                *item_counts.entry(list_id).or_insert(0) += 1;
+            }
+        }
+        Some((rows, item_counts))
     })
     .await
     .ok()
     .flatten();
 
     match result {
-        Some(items) if !items.is_empty() => {
+        Some((items, item_counts)) if !items.is_empty() => {
+            let empty = "-".to_string();
+            let default_label = botlib::i18n::get(&locale, "products-col-default");
+            let edit_label = botlib::i18n::get(&locale, "action-edit");
+            let delete_label = botlib::i18n::get(&locale, "action-delete");
+            let active_label = botlib::i18n::get(&locale, "products-status-active");
+            let inactive_label = botlib::i18n::get(&locale, "products-status-inactive");
             let mut html = String::new();
-            for (id, name, _desc, currency, is_default, discount, customer_group, is_active) in
-                items
+            for (
+                id,
+                name,
+                desc,
+                currency,
+                is_default,
+                valid_from,
+                valid_until,
+                discount,
+                customer_group,
+                is_active,
+            ) in items
             {
-                let currency = currency;
-                let is_active = is_active;
                 let discount_pct = bd_to_f64(&discount);
                 let discount_str = if discount_pct > 0.0 {
                     format!("{:.1}%", discount_pct)
                 } else {
-                    "-".to_string()
+                    empty.clone()
                 };
-                let group_str = customer_group.unwrap_or_else(|| "All".to_string());
+                let desc_parts = [
+                    desc.unwrap_or_default(),
+                    customer_group.unwrap_or_default(),
+                ]
+                .into_iter()
+                .filter(|value| !value.trim().is_empty())
+                .collect::<Vec<_>>()
+                .join(" · ");
+                let desc_str = if desc_parts.is_empty() {
+                    empty.clone()
+                } else {
+                    desc_parts
+                };
+                let valid_from_str = valid_from
+                    .map(|date| date.format("%Y-%m-%d").to_string())
+                    .unwrap_or_else(|| empty.clone());
+                let valid_until_str = valid_until
+                    .map(|date| date.format("%Y-%m-%d").to_string())
+                    .unwrap_or_else(|| empty.clone());
+                let items_count = item_counts.get(&id).copied().unwrap_or(0);
                 let default_badge = if is_default {
-                    "<span class=\"badge badge-primary\">Default</span>"
+                    format!(
+                        "<span class=\"badge badge-primary\">{}</span>",
+                        html_escape(&default_label)
+                    )
                 } else {
-                    ""
+                    empty.clone()
                 };
-                let status_class = if is_active {
-                    "status-active"
+                let (status_class, status_text) = if is_active {
+                    ("status-active", active_label.as_str())
                 } else {
-                    "status-inactive"
+                    ("status-inactive", inactive_label.as_str())
                 };
-                let status_text = if is_active { "Active" } else { "Inactive" };
 
                 html.push_str(&format!(
                     "<tr class=\"pricelist-row\" data-id=\"{id}\">\
-                    <td class=\"pricelist-name\">{} {}</td>\
+                    <td class=\"pricelist-name\">{}</td>\
+                    <td class=\"pricelist-description\">{}</td>\
                     <td class=\"pricelist-currency\">{}</td>\
+                    <td class=\"pricelist-items\">{}</td>\
                     <td class=\"pricelist-discount\">{}</td>\
-                    <td class=\"pricelist-group\">{}</td>\
+                    <td class=\"pricelist-valid-from\">{}</td>\
+                    <td class=\"pricelist-valid-to\">{}</td>\
+                    <td class=\"pricelist-default\">{}</td>\
                     <td class=\"pricelist-status\"><span class=\"{}\">{}</span></td>\
                     <td class=\"pricelist-actions\">\
-                    <button class=\"btn-sm\" hx-get=\"/api/products/pricelists/{id}\" hx-target=\"#pricelist-detail\">View</button>\
+                    <button class=\"btn-sm\" type=\"button\" hx-get=\"/api/ui/products/pricelists/{id}/edit\" hx-target=\"#products-modal-content\" hx-on::after-request=\"if(event.detail.successful) openProductsModal(this)\">{}</button>\
+                    <button class=\"btn-sm btn-danger\" type=\"button\" data-delete-pricelist=\"{id}\">{}</button>\
                     </td>\
                     </tr>",
                     html_escape(&name),
+                    html_escape(&desc_str),
+                    html_escape(&currency),
+                    items_count,
+                    html_escape(&discount_str),
+                    html_escape(&valid_from_str),
+                    html_escape(&valid_until_str),
                     default_badge,
-                    currency,
-                    discount_str,
-                    html_escape(&group_str),
                     status_class,
-                    status_text
+                    html_escape(status_text),
+                    html_escape(&edit_label),
+                    html_escape(&delete_label),
                 ));
             }
             Html(html)
         }
-        _ => Html(
+        _ => Html(format!(
             "<tr class=\"empty-row\">\
-            <td colspan=\"6\" class=\"empty-state\">\
+            <td colspan=\"10\" class=\"empty-state\">\
             <div class=\"empty-icon\">\u{1f4b0}</div>\
-            <p>No price lists yet</p>\
-            <p class=\"empty-hint\">Create price lists for different customer segments</p>\
+            <p>{}</p>\
+            <p class=\"empty-hint\">{}</p>\
             </td>\
-            </tr>"
-                .to_string(),
-        ),
+            </tr>",
+            html_escape(&botlib::i18n::get(&locale, "products-state-empty-pricelists-title")),
+            html_escape(&botlib::i18n::get(&locale, "products-state-empty-pricelists-desc"))
+        )),
     }
 }
 pub(super) async fn handle_total_products(
@@ -269,107 +339,4 @@ pub(super) async fn handle_active_products(
     .flatten();
 
     Html(format!("{}", result.unwrap_or(0)))
-}
-pub(super) async fn handle_products_search(
-    State(state): State<Arc<ProductsState>>,
-    headers: HeaderMap,
-    Query(query): Query<SearchQuery>,
-) -> impl IntoResponse {
-    let q = query.q.clone().unwrap_or_else(String::new);
-    if q.is_empty() {
-        return Html(String::new());
-    }
-
-    let pool = state.pool.clone();
-    let branch_id =
-        crate::scope::branch_from_jwt_pool(&headers, &state.pool).unwrap_or_else(|| {
-            let has_token = headers
-                .get("authorization")
-                .and_then(|v| v.to_str().ok())
-                .map(|v| v.starts_with("Bearer ") && v.len() > 7)
-                .unwrap_or(false);
-            if has_token {
-                Uuid::nil()
-            } else {
-                get_bot_context(&state.pool, &state.get_default_bot)
-            }
-        });
-    let search_term = format!("%{}%", q);
-
-    let result = tokio::task::spawn_blocking(move || {
-        let mut conn = pool.get().ok()?;
-
-        let cat_map: std::collections::HashMap<String, String> = product_categories::table
-            .filter(product_categories::branch_id.eq(branch_id))
-            .select((product_categories::id, product_categories::name))
-            .load::<(Uuid, String)>(&mut conn)
-            .unwrap_or_else(|err| {
-                log::warn!("failed to load product categories: {err}");
-                Vec::new()
-            })
-            .into_iter()
-            .map(|(id, name)| (id.to_string(), name))
-            .collect();
-
-        let items = products::table
-            .filter(products::branch_id.eq(branch_id))
-            .filter(
-                products::name.ilike(&search_term)
-                    .or(products::sku.ilike(&search_term))
-                    .or(products::description.ilike(&search_term))
-            )
-            .order(products::name.asc())
-            .limit(20)
-            .select((
-                products::id,
-                products::sku,
-                products::name,
-                products::category,
-                products::price,
-                products::currency,
-            ))
-            .load::<(Uuid, Option<String>, String, Option<String>, BigDecimal, String)>(&mut conn)
-            .ok()?;
-
-        if items.is_empty() {
-            return Some(String::new());
-        }
-
-        let mut html = String::new();
-        for (id, sku, name, category, price, currency) in items {
-            let sku_str = sku.as_deref().filter(|s| !s.is_empty()).unwrap_or("-").to_string();
-            let cat_id = category.unwrap_or_else(String::new);
-            let cat_str = cat_map.get(&cat_id).cloned().unwrap_or_else(|| {
-                if cat_id.is_empty() { "Uncategorized".to_string() } else { cat_id }
-            });
-            let price_str = format_currency(bd_to_f64(&price), &currency);
-
-            html.push_str(&format!(
-                "<button type=\"button\" class=\"search-result-item\" hx-get=\"/api/ui/products/items/{id}/detail\" hx-target=\"next .products-modal-content\" hx-on::after-request=\"if(event.detail.successful) openProductsModal(this)\">\
-                <span class=\"result-name\">{}</span>\
-                <span class=\"result-sku\">{}</span>\
-                <span class=\"result-category\">{}</span>\
-                <span class=\"result-price\">{}</span>\
-                </button>",
-                html_escape(&name),
-                html_escape(&sku_str),
-                html_escape(&cat_str),
-                price_str
-            ));
-        }
-        Some(format!("<div class=\"search-results\">{html}</div>"))
-    })
-    .await
-    .ok()
-    .flatten();
-
-    match result {
-        Some(html) if !html.is_empty() => Html(html),
-        _ => Html(format!(
-            "<div class=\"search-results-empty\">\
-            <p>No results for \"{}\"</p>\
-            </div>",
-            html_escape(&q)
-        )),
-    }
 }

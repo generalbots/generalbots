@@ -139,6 +139,47 @@ Offers start as drafts, and publishing (or changing status to published)
 validates provider, domain and settlement readiness. Successful offer changes
 synchronize `saas_providers.offers_published` from the actual published offers.
 
+## Partner plan quota policies (#4655)
+
+Partner offers that declare a structured `quota_policy` in
+`provider_offers.requirements` are validated by
+`botserver/crates/botbilling/src/partner_quota/` before publication. The policy
+covers storage bytes, bots, users, apps, KB documents, daily messages/API
+calls/emails/builds, hourly uploads, daily/monthly LLM tokens and spend,
+throughput/minute, concurrency, and the reset period/timezone. `QuotaPolicy`
+is also derived from the platform catalog plans, so platform and partner plans
+share one shape.
+
+Platform safety ceilings are separate from partner limits
+(`partner_quota/ceilings.rs`). The default finite ceilings cover cell/storage,
+model-token/spend and concurrency capacity; a policy above them is rejected
+unless an operator-approved tier override (`enterprise`) is attached. Partner
+publish requests cannot embed an operator override. Publication in
+`botserver/crates/botcloud/src/provider_workspace/products.rs` seals the
+canonical policy and SHA-256 into the immutable offer revision row, records
+the policy hash in the `offer_revision_publish` audit entry, and returns the
+structured policy in the offer list response.
+
+Activating a provider offer revision pins its exact snapshot to the customer
+contract through `provider_commercial_links`
+(`link_kind = 'contract_quota_snapshot'`, `metadata` = sealed snapshot) in
+`botserver/crates/botcloud/src/partner_plan/activation.rs`. The pin verifies
+the contract's customer organization/branch and the offer revision's provider
+organization/branch and policy hash; repeating the same pin is idempotent and
+a different snapshot for the same contract is refused. Later partner revisions
+do not change already pinned customers.
+
+Runtime quota resolution (`botbilling/src/quotas/plan_resolution.rs`) consults
+the unified resolver in precedence order: active contract pinned snapshot,
+contract offer-revision reference, then the platform catalog plan. Partner
+policies are clamped to the effective ceiling tier; unknown, ambiguous or
+cross-provider/cross-branch policies fail closed. Platform Free/Standard/Private
+Cloud contracts without a pinned partner snapshot continue through the existing
+catalog path. `botserver/crates/botproducts/src/partner_plan/` binds the same
+immutable snapshot to Products-owned commerce offer revisions. Deterministic,
+tenant/branch-scoped fixtures live in `botbilling/src/partner_quota/fixture.rs`
+and seed revisions and contract pins idempotently.
+
 ## Rollback
 
 Disabling the per-installation switch never deletes ownership mappings,

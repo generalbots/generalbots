@@ -6,6 +6,8 @@ pub(super) async fn handle_products_items(
     Query(query): Query<ProductQuery>,
 ) -> impl IntoResponse {
     let pool = state.pool.clone();
+    let locale = locale_from_headers(&headers);
+    let render_locale = locale.clone();
     let branch_id =
         crate::scope::branch_from_jwt_pool(&headers, &state.pool).unwrap_or_else(|| {
             let has_token = headers
@@ -82,13 +84,31 @@ pub(super) async fn handle_products_items(
             let desc_str = desc.unwrap_or_else(String::new);
             let cat_id = category.unwrap_or_else(String::new);
             let cat_str = cat_map.get(&cat_id).cloned().unwrap_or_else(|| {
-                if cat_id.is_empty() { "Uncategorized".to_string() } else { cat_id }
+                if cat_id.is_empty() {
+                    botlib::i18n::get(&render_locale, "products-uncategorized")
+                } else {
+                    cat_id
+                }
             });
             let price_str = format_currency(bd_to_f64(&price), &currency);
             let price_raw = price.to_string();
             let stock_str = if stock == -1 { "Unlimited".to_string() } else { stock.to_string() };
+            let stock_text = if stock == -1 {
+                botlib::i18n::get(&render_locale, "products-stock-unlimited")
+            } else {
+                stock_str.clone()
+            };
             let status_class = if is_active { "status-active" } else { "status-inactive" };
-            let status_text = if is_active { "Active" } else { "Inactive" };
+            let status_text = if is_active {
+                botlib::i18n::get(&render_locale, "products-status-active")
+            } else {
+                botlib::i18n::get(&render_locale, "products-status-inactive")
+            };
+            let compare_label = botlib::i18n::get(&render_locale, "products-compare-action");
+            let view_label = botlib::i18n::get(&render_locale, "action-view");
+            let edit_label = botlib::i18n::get(&render_locale, "action-edit");
+            let stock_label = botlib::i18n::get(&render_locale, "products-stock-adjust");
+            let stock_prefix = botlib::i18n::get(&render_locale, "products-stock");
 
             html.push_str(&format!(
                 "<div class=\"product-card\" data-id=\"{id}\" data-name=\"{name_attr}\" data-sku=\"{sku_attr}\" data-price=\"{price_raw}\" data-currency=\"{currency_attr}\" data-unit=\"{unit_attr}\" data-category=\"{cat_attr}\">\
@@ -101,14 +121,15 @@ pub(super) async fn handle_products_items(
                 <div class=\"product-meta\">\
                 <span class=\"product-category\">{}</span>\
                 <span class=\"product-price\">{}</span>\
-                <span class=\"product-stock\">Stock: {}</span>\
+                <span class=\"product-stock\">{}: {}</span>\
                 <span class=\"{}\">{}</span>\
                 </div>\
                 </div>\
                 <div class=\"product-actions\">\
-                <button class=\"btn-sm btn-compare\" type=\"button\" data-compare-product=\"{id}\" data-i18n=\"products-compare-action\">Compare prices</button>\
-                <button class=\"btn-sm\" hx-get=\"/api/ui/products/items/{id}/detail\" hx-target=\"#products-modal-content\" hx-on::after-request=\"openProductsModal()\">View</button>\
-                <button class=\"btn-sm btn-secondary\" hx-get=\"/api/ui/products/items/{id}/edit\" hx-target=\"#products-modal-content\" hx-on::after-request=\"openProductsModal()\">Edit</button>\
+                <button class=\"btn-sm btn-compare\" type=\"button\" data-compare-product=\"{id}\" data-i18n=\"products-compare-action\">{compare_label}</button>\
+                <button class=\"btn-sm\" type=\"button\" data-stock-product=\"{id}\" data-i18n=\"products-stock-adjust\" hx-get=\"/api/ui/products/items/{id}/stock-form\" hx-target=\"#products-modal-content\" hx-on::after-request=\"if(event.detail.successful) openProductsModal(this)\">{stock_label}</button>\
+                <button class=\"btn-sm\" hx-get=\"/api/ui/products/items/{id}/detail\" hx-target=\"#products-modal-content\" hx-on::after-request=\"openProductsModal()\">{view_label}</button>\
+                <button class=\"btn-sm btn-secondary\" hx-get=\"/api/ui/products/items/{id}/edit\" hx-target=\"#products-modal-content\" hx-on::after-request=\"openProductsModal()\">{edit_label}</button>\
                 </div>\
                 </div>",
                 html_escape(&name),
@@ -116,9 +137,10 @@ pub(super) async fn handle_products_items(
                 html_escape(&desc_str),
                 html_escape(&cat_str),
                 price_str,
-                stock_str,
+                html_escape(&stock_prefix),
+                html_escape(&stock_text),
                 status_class,
-                status_text,
+                html_escape(&status_text),
                 name_attr = html_escape(&name),
                 sku_attr = html_escape(&sku_str),
                 currency_attr = html_escape(&currency),
@@ -134,14 +156,15 @@ pub(super) async fn handle_products_items(
 
     match result {
         Some(html) if !html.is_empty() => Html(html),
-        _ => Html(
+        _ => Html(format!(
             "<div class=\"products-empty\">\
             <div class=\"empty-icon\">\u{1f4e6}</div>\
-            <p>No products yet</p>\
-            <p class=\"empty-hint\">Add your first product to get started</p>\
-            </div>"
-                .to_string(),
-        ),
+            <p>{}</p>\
+            <p class=\"empty-hint\">{}</p>\
+            </div>",
+            html_escape(&botlib::i18n::get(&locale, "products-state-empty-title")),
+            html_escape(&botlib::i18n::get(&locale, "products-state-empty-desc"))
+        )),
     }
 }
 pub(super) async fn handle_products_services(
@@ -151,6 +174,7 @@ pub(super) async fn handle_products_services(
 ) -> impl IntoResponse {
     let pool = state.pool.clone();
     let locale = locale_from_headers(&headers);
+    let render_locale = locale.clone();
     let branch_id =
         crate::scope::branch_from_jwt_pool(&headers, &state.pool).unwrap_or_else(|| {
             let has_token = headers
@@ -177,8 +201,9 @@ pub(super) async fn handle_products_services(
         }
 
         if let Some(ref status) = query.status {
-            let is_active = status == "active";
-            db_query = db_query.filter(services::is_active.eq(is_active));
+            if let Some(is_active) = parse_active_status(status) {
+                db_query = db_query.filter(services::is_active.eq(is_active));
+            }
         }
 
         if let Some(ref raw_type) = query.service_type {
@@ -216,9 +241,9 @@ pub(super) async fn handle_products_services(
         for (id, name, desc, svc_type, hourly, fixed, currency, is_active, attributes) in items {
             let desc_str = desc.unwrap_or_default();
             let type_str = match svc_type.as_str() {
-                "hourly" => botlib::i18n::get(&locale, "products-type-hourly"),
-                "fixed" => botlib::i18n::get(&locale, "products-type-fixed"),
-                "recurring" => botlib::i18n::get(&locale, "products-type-recurring"),
+                "hourly" => botlib::i18n::get(&render_locale, "products-type-hourly"),
+                "fixed" => botlib::i18n::get(&render_locale, "products-type-fixed"),
+                "recurring" => botlib::i18n::get(&render_locale, "products-type-recurring"),
                 _ => svc_type.clone(),
             };
             let cur = currency.as_str();
@@ -233,7 +258,7 @@ pub(super) async fn handle_products_services(
                     if svc_type == "hourly" {
                         format!(
                             "{formatted}{}",
-                            botlib::i18n::get(&locale, "products-rate-hourly-suffix")
+                            botlib::i18n::get(&render_locale, "products-rate-hourly-suffix")
                         )
                     } else {
                         formatted
@@ -255,22 +280,22 @@ pub(super) async fn handle_products_services(
                     .to_string()
                 });
             let unit_str = match raw_unit.as_str() {
-                "hour" => botlib::i18n::get(&locale, "products-unit-hour"),
-                "day" => botlib::i18n::get(&locale, "products-unit-day"),
-                "project" => botlib::i18n::get(&locale, "products-unit-project"),
-                "month" => botlib::i18n::get(&locale, "products-unit-month"),
-                "year" => botlib::i18n::get(&locale, "products-unit-year"),
-                "license" => botlib::i18n::get(&locale, "products-unit-license"),
-                "seat" => botlib::i18n::get(&locale, "products-unit-seat"),
-                "unit" => botlib::i18n::get(&locale, "products-unit-unit"),
+                "hour" => botlib::i18n::get(&render_locale, "products-unit-hour"),
+                "day" => botlib::i18n::get(&render_locale, "products-unit-day"),
+                "project" => botlib::i18n::get(&render_locale, "products-unit-project"),
+                "month" => botlib::i18n::get(&render_locale, "products-unit-month"),
+                "year" => botlib::i18n::get(&render_locale, "products-unit-year"),
+                "license" => botlib::i18n::get(&render_locale, "products-unit-license"),
+                "seat" => botlib::i18n::get(&render_locale, "products-unit-seat"),
+                "unit" => botlib::i18n::get(&render_locale, "products-unit-unit"),
                 _ => raw_unit,
             };
             let active = is_active;
             let status_class = if active { "status-active" } else { "status-inactive" };
             let status_text = if active {
-                botlib::i18n::get(&locale, "products-status-active")
+                botlib::i18n::get(&render_locale, "products-status-active")
             } else {
-                botlib::i18n::get(&locale, "products-status-inactive")
+                botlib::i18n::get(&render_locale, "products-status-inactive")
             };
 
             html.push_str(&format!(
@@ -282,7 +307,7 @@ pub(super) async fn handle_products_services(
                 <td class=\"service-unit\">{}</td>\
                 <td class=\"service-status\"><span class=\"{}\">{}</span></td>\
                 <td class=\"service-actions\">\
-                <button class=\"btn-sm\" hx-get=\"/api/articles\" disabled>View</button>\
+                <button class=\"btn-sm\" type=\"button\" data-i18n=\"products-edit-service\" hx-get=\"/api/ui/products/services/{id}/edit\" hx-target=\"#products-modal-content\" hx-on::after-request=\"if(event.detail.successful) openProductsModal(this)\">{}</button>\
                 </td>\
                 </tr>",
                 html_escape(&name),
@@ -292,6 +317,7 @@ pub(super) async fn handle_products_services(
                 html_escape(&unit_str),
                 status_class,
                 html_escape(&status_text),
+                html_escape(&botlib::i18n::get(&render_locale, "products-edit-service")),
                 type_attr = html_escape(&svc_type)
             ));
         }
@@ -303,15 +329,16 @@ pub(super) async fn handle_products_services(
 
     match result {
         Some(html) if !html.is_empty() => Html(html),
-        _ => Html(
+        _ => Html(format!(
             "<tr class=\"empty-row\">\
             <td colspan=\"7\" class=\"empty-state\">\
             <div class=\"empty-icon\">\u{1f527}</div>\
-            <p>No services yet</p>\
-            <p class=\"empty-hint\">Add services to your catalog</p>\
+            <p>{}</p>\
+            <p class=\"empty-hint\">{}</p>\
             </td>\
-            </tr>"
-                .to_string(),
-        ),
+            </tr>",
+            html_escape(&botlib::i18n::get(&locale, "products-state-empty-services-title")),
+            html_escape(&botlib::i18n::get(&locale, "products-state-empty-services-desc"))
+        )),
     }
 }

@@ -40,6 +40,10 @@ struct ProductRow {
 struct OfferRow {
     #[diesel(sql_type = diesel::sql_types::Uuid)]
     id: Uuid,
+    #[diesel(sql_type = diesel::sql_types::Uuid)]
+    provider_org_id: Uuid,
+    #[diesel(sql_type = diesel::sql_types::Uuid)]
+    provider_branch_id: Uuid,
     #[diesel(sql_type = diesel::sql_types::Nullable<diesel::sql_types::Uuid>)]
     product_id: Option<Uuid>,
     #[diesel(sql_type = diesel::sql_types::Text)]
@@ -82,6 +86,15 @@ fn require_operating_branch(
 }
 
 fn offer_json(row: &OfferRow) -> serde_json::Value {
+    let quota_policy = crate::partner_plan::offer_quota_payload(
+        row.provider_org_id,
+        row.provider_branch_id,
+        row.id,
+        &row.plan,
+        row.revision.max(0) as u64,
+        Some(row.created_at),
+        &row.requirements,
+    );
     serde_json::json!({
         "id": row.id,
         "product_id": row.product_id,
@@ -94,6 +107,7 @@ fn offer_json(row: &OfferRow) -> serde_json::Value {
         "revision": row.revision,
         "is_active": row.is_active,
         "requirements": row.requirements,
+        "quota_policy": quota_policy,
         "created_at": row.created_at,
     })
 }
@@ -156,8 +170,8 @@ pub(crate) async fn list_provider_offer_revisions(
         ProviderScope::ProductsRead,
     )?;
     let rows = diesel::sql_query(
-        "SELECT id, product_id, plan, name, description, amount, currency, billing_period, \
-                revision, is_active, requirements, created_at \
+        "SELECT id, provider_org_id, provider_branch_id, product_id, plan, name, description, \
+                amount, currency, billing_period, revision, is_active, requirements, created_at \
            FROM provider_offers WHERE provider_org_id = $1 \
           ORDER BY created_at DESC, revision DESC",
     )
@@ -247,6 +261,11 @@ pub(crate) async fn publish_provider_offer_revision(
             ));
         }
     }
+    let prepared_requirements = crate::partner_plan::prepare_provider_offer_requirements(
+        provider_org_id,
+        branch_id,
+        &body.requirements,
+    )?;
     let next_revision = diesel::sql_query(
         "SELECT COALESCE(MAX(revision), 0) + 1 AS next_revision \
            FROM provider_offers WHERE provider_org_id = $1 AND plan = $2",
@@ -275,7 +294,7 @@ pub(crate) async fn publish_provider_offer_revision(
     .bind::<diesel::sql_types::Text, _>(&currency)
     .bind::<diesel::sql_types::Text, _>(&billing_period)
     .bind::<diesel::sql_types::Int4, _>(next_revision)
-    .bind::<diesel::sql_types::Jsonb, _>(&body.requirements)
+    .bind::<diesel::sql_types::Jsonb, _>(&prepared_requirements.requirements)
     .bind::<diesel::sql_types::Nullable<diesel::sql_types::Uuid>, _>(authorized.actor.user_id)
     .bind::<diesel::sql_types::Text, _>(&authorized.actor.email)
     .execute(&mut conn)
@@ -307,6 +326,7 @@ pub(crate) async fn publish_provider_offer_revision(
                 "amount": body.amount,
                 "currency": currency,
                 "billing_period": billing_period,
+                "quota": crate::partner_plan::offer_publish_audit_details(&prepared_requirements),
             }),
         },
     )?;
@@ -320,5 +340,13 @@ pub(crate) async fn publish_provider_offer_revision(
         "billing_period": billing_period,
         "revision": next_revision,
         "immutable": true,
+        "quota_policy": prepared_requirements
+            .quota
+            .as_ref()
+            .map(|quota| &quota.policy),
+        "quota_policy_sha256": prepared_requirements
+            .quota
+            .as_ref()
+            .map(|quota| quota.policy_sha256.clone()),
     })))
 }

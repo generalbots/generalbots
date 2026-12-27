@@ -18,24 +18,103 @@ pub async fn create_product(
 
     let id = Uuid::new_v4();
     let now = Utc::now();
+    if let Some(status) = req.status.as_deref() {
+        if parse_active_status(status).is_none() {
+            return Err(api_error_field(
+                &locale,
+                StatusCode::BAD_REQUEST,
+                "error-product-invalid-status",
+                "status",
+            ));
+        }
+    }
     let is_active = status_is_active(req.is_active, req.status.as_deref(), true);
+    let name = req.name.trim().to_string();
+    if name.is_empty() {
+        return Err(api_error_field(
+            &locale,
+            StatusCode::BAD_REQUEST,
+            "error-product-name-required",
+            "name",
+        ));
+    }
+    if !req.price.is_finite() || req.price < 0.0 {
+        return Err(api_error_field(
+            &locale,
+            StatusCode::BAD_REQUEST,
+            "error-product-invalid-price",
+            "price",
+        ));
+    }
+    if let Some(cost) = req.cost {
+        if !cost.is_finite() || cost < 0.0 {
+            return Err(api_error_field(
+                &locale,
+                StatusCode::BAD_REQUEST,
+                "error-product-invalid-cost",
+                "cost",
+            ));
+        }
+    }
+    let tax_rate = req.tax_rate.unwrap_or(0.0);
+    if !tax_rate.is_finite() || tax_rate < 0.0 {
+        return Err(api_error_field(
+            &locale,
+            StatusCode::BAD_REQUEST,
+            "error-product-invalid-tax-rate",
+            "tax_rate",
+        ));
+    }
+    let unit = req
+        .unit
+        .as_deref()
+        .map(str::trim)
+        .filter(|value| !value.is_empty())
+        .unwrap_or("unit")
+        .to_string();
+    let stock_quantity = req.stock_quantity.unwrap_or(0);
+    if stock_quantity < -1 {
+        return Err(api_error_field(
+            &locale,
+            StatusCode::BAD_REQUEST,
+            "error-product-invalid-stock",
+            "stock_quantity",
+        ));
+    }
+    let low_stock_threshold = req.low_stock_threshold.unwrap_or(10);
+    if low_stock_threshold < 0 {
+        return Err(api_error_field(
+            &locale,
+            StatusCode::BAD_REQUEST,
+            "error-product-invalid-threshold",
+            "low_stock_threshold",
+        ));
+    }
+    let currency = normalize_currency(req.currency.as_deref(), "USD").map_err(|_| {
+        api_error_field(
+            &locale,
+            StatusCode::BAD_REQUEST,
+            "error-invalid-value",
+            "currency",
+        )
+    })?;
 
     let product = Product {
         id,
         org_id: None,
         bot_id: None,
         sku: req.sku,
-        name: req.name,
+        name,
         description: req.description,
         category: req.category,
         product_type: req.product_type.unwrap_or_else(|| "physical".to_string()),
         price: bd(req.price),
         cost: req.cost.map(bd),
-        currency: req.currency.unwrap_or_else(|| "USD".to_string()),
-        tax_rate: bd(req.tax_rate.unwrap_or(0.0)),
-        unit: req.unit.unwrap_or_else(|| "unit".to_string()),
-        stock_quantity: req.stock_quantity.unwrap_or(0),
-        low_stock_threshold: req.low_stock_threshold.unwrap_or(10),
+        currency,
+        tax_rate: bd(tax_rate),
+        unit,
+        stock_quantity,
+        low_stock_threshold,
         is_active,
         images: serde_json::json!(req.images.unwrap_or_else(Vec::new)),
         attributes: serde_json::json!({}),
