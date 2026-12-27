@@ -154,11 +154,26 @@ if (window.GBAppLifecycle) GBAppLifecycle.begin("social");
 
         window.showAnnouncements = function(trigger) {
             var content = contentFor(trigger);
-            content.innerHTML = '<div style="text-align:center;padding:40px;color:var(--text-secondary)">Loading announcements...</div>';
-            fetch('/api/social/announcements').then(function(r){return r.json()}).then(function(posts){
+            if (!content) return;
+            function stateMessage(key, fallback) {
+                var message = document.createElement('p');
+                message.setAttribute('role', 'status');
+                message.setAttribute('aria-live', 'polite');
+                message.textContent = typeof window.gbT === 'function' ? window.gbT(key, fallback) : fallback;
+                var state = document.createElement('div');
+                state.className = 'empty-feed';
+                state.appendChild(message);
+                return state;
+            }
+            content.replaceChildren(stateMessage('social-announcements-loading', 'Loading announcements…'));
+            fetch('/api/social/announcements').then(function(response){
+                if (!response.ok) throw new Error('announcements_unavailable');
+                return response.json();
+            }).then(function(posts){
                 if (!content.isConnected || content.querySelector("[data-analytics-view]")) return;
-                if (!posts || !posts.length) {
-                    content.innerHTML = '<div class="empty-feed"><p>No announcements yet.</p></div>';
+                if (!Array.isArray(posts)) throw new Error('invalid_announcements_response');
+                if (!posts.length) {
+                    content.replaceChildren(stateMessage('social-announcements-empty', 'No announcements yet.'));
                     return;
                 }
                 content.innerHTML = posts.map(function(p) {
@@ -167,7 +182,7 @@ if (window.GBAppLifecycle) GBAppLifecycle.begin("social");
                 }).join('');
             }).catch(function(){
                 if (!content.isConnected || content.querySelector("[data-analytics-view]")) return;
-                content.innerHTML = '<div class="empty-feed"><p>Could not load announcements.</p></div>';
+                content.replaceChildren(stateMessage('social-announcements-failed', 'Could not load announcements. Try again.'));
             });
         };
 
