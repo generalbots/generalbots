@@ -252,7 +252,10 @@
       "&current=temperature_2m,relative_humidity_2m,weather_code,wind_speed_10m" +
       "&daily=weather_code,temperature_2m_max,temperature_2m_min&timezone=auto&forecast_days=" + FORECAST_DAYS;
     return fetch(wxUrl)
-      .then(function (r) { return r.json(); })
+      .then(function (r) {
+        if (!r.ok) throw new Error("weather provider " + r.status);
+        return r.json();
+      })
       .then(function (wx) { return mapForecast(wx, cityLabel, { lat: lat, lon: lon }); });
   }
 
