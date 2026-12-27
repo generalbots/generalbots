@@ -102,9 +102,13 @@
   // The level → unit contract, mirrored from `validate_level_units`. Returns the
   // machine reason the API would answer with, plus the field that owns it.
   function validateLevelUnits(level, departmentId, teamId) {
+    const normalizedLevel = normalizeLevel(level);
+    if (!normalizedLevel && String(level == null ? "" : level).trim()) {
+      return { ok: false, reason: "unknown_level", field: "level" };
+    }
     const department = String(departmentId == null ? "" : departmentId).trim();
     const team = String(teamId == null ? "" : teamId).trim();
-    switch (normalizeLevel(level) || "individual") {
+    switch (normalizedLevel || "individual") {
       case "company":
         if (department || team) {
           return {
