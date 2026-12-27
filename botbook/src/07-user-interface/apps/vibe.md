@@ -24,6 +24,9 @@ quick project switcher next to Run mirrors the project navigator. **Run project*
 opens the development runtime; **Deploy** stays a separate command and first
 asks for an explicit confirmation inline — it never opens a blocking browser
 dialog.
+Run requires a non-empty preview URL before it marks a custom app as running;
+missing or blank URLs leave the app in a failed state instead of opening an
+empty Browser window.
 
 The Run Dock carries a **Review changes** split view built from
 `GET /api/git/status` and `GET /api/git/diff/:file`. **Previous change** and

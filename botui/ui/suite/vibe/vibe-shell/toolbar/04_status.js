@@ -17,12 +17,14 @@
         })
             .then(function (r) { return r.json(); })
             .then(function (data) {
-                if (data && data.success && data.url) {
+                var previewUrl = data && typeof data.url === "string"
+                    ? data.url.trim() : "";
+                if (data && data.success && previewUrl) {
                     if (typeof noteDevVmStarted === "function") noteDevVmStarted(projectId, data);
-                    return { url: data.url, vm: true, container: data.container, vm_id: data.vm_id };
+                    return { url: previewUrl, vm: true, container: data.container, vm_id: data.vm_id };
                 }
                 var error = new Error((data && data.error) || vibeShellT("vibe-run-failed-generic", "The development run failed"));
-                error.phase = (data && data.phase) || "provision";
+                error.phase = (data && data.phase) || (data && data.success ? "preview" : "provision");
                 throw error;
             });
     }
