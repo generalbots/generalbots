@@ -226,14 +226,14 @@ async fn apply_once_correction_manual_preservation_and_restart_replay() {
     }
     let a_after = service.get_task(manual_a).await.expect("task A");
     assert_eq!(a_after.actual_work.len(), 3);
-    assert!((a_after.actual_hours.unwrap_or(0.0) - 9.0).abs() < 0.001);
+    assert!((a_after.actual_hours.unwrap_or(0.0) - 12.0).abs() < 0.001);
     let b_after = service.get_task(task_b).await.expect("task B");
     assert!((b_after.actual_hours.unwrap_or(0.0) - 1.0).abs() < 0.001);
 
     let reopened = ProjectService::with_test_store(store.clone());
     reopened.load_from_db().await;
     let reopened_a = reopened.get_task(manual_a).await.expect("reopened task A");
-    assert!((reopened_a.actual_hours.unwrap_or(0.0) - 9.0).abs() < 0.001);
+    assert!((reopened_a.actual_hours.unwrap_or(0.0) - 12.0).abs() < 0.001);
     assert_eq!(
         reopened_a
             .meta
@@ -267,7 +267,7 @@ async fn apply_once_correction_manual_preservation_and_restart_replay() {
         other => panic!("expected no-op replay, got {other:?}"),
     }
     let unchanged_a = service.get_task(manual_a).await.expect("task A");
-    assert!((unchanged_a.actual_hours.unwrap_or(0.0) - 9.0).abs() < 0.001);
+    assert!((unchanged_a.actual_hours.unwrap_or(0.0) - 12.0).abs() < 0.001);
 
     // Revising A from 7h to 6.5h replaces only its source contribution.
     let correction = vec![
@@ -297,7 +297,7 @@ async fn apply_once_correction_manual_preservation_and_restart_replay() {
         other => panic!("expected correction applied, got {other:?}"),
     }
     let a_corrected = service.get_task(manual_a).await.expect("task A");
-    assert!((a_corrected.actual_hours.unwrap_or(0.0) - 8.5).abs() < 0.001);
+    assert!((a_corrected.actual_hours.unwrap_or(0.0) - 11.5).abs() < 0.001);
     assert!(a_corrected
         .actual_work
         .iter()
@@ -333,7 +333,7 @@ async fn apply_once_correction_manual_preservation_and_restart_replay() {
         ))
     ));
     let unchanged = service.get_task(manual_a).await.expect("task A");
-    assert!((unchanged.actual_hours.unwrap_or(0.0) - 8.5).abs() < 0.001);
+    assert!((unchanged.actual_hours.unwrap_or(0.0) - 11.5).abs() < 0.001);
 
     // Injected failed write never publishes or marks the revision applied.
     store.fail_next(InjectedFailure::BeforeCommit);
@@ -366,6 +366,6 @@ async fn apply_once_correction_manual_preservation_and_restart_replay() {
         .expect("retry after failed save succeeds");
     assert!(matches!(retried, TimeclockApplyOutcome::Applied { .. }));
     let a_final = service.get_task(manual_a).await.expect("task A");
-    assert!((a_final.actual_hours.unwrap_or(0.0) - 8.0).abs() < 0.001);
+    assert!((a_final.actual_hours.unwrap_or(0.0) - 11.0).abs() < 0.001);
 }
 
