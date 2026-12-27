@@ -33,7 +33,8 @@ fn unescape_field(value: &str) -> Result<String, String> {
         let missing = || "invalid escape".to_string();
         let high = u8::try_from(chars.next().ok_or_else(missing)?).map_err(|_| missing())?;
         let low = u8::try_from(chars.next().ok_or_else(missing)?).map_err(|_| missing())?;
-        let text = std::str::from_utf8(&[high, low]).map_err(|_| missing())?;
+        let pair = [high, low];
+        let text = std::str::from_utf8(&pair).map_err(|_| missing())?;
         bytes.push(u8::from_str_radix(text, 16).map_err(|_| missing())?);
     }
     String::from_utf8(bytes).map_err(|_| "invalid escaped text".to_string())
