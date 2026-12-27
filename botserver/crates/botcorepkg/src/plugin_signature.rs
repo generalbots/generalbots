@@ -71,12 +71,7 @@ pub fn is_path_within(root: &Path, candidate: &str) -> bool {
         match component {
             Component::Normal(_) => depth += 1,
             Component::CurDir => {}
-            Component::ParentDir => {
-                if depth == 0 {
-                    return false;
-                }
-                depth -= 1;
-            }
+            Component::ParentDir => return false,
             _ => return false,
         }
     }

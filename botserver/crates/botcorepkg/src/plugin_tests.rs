@@ -65,6 +65,7 @@ fn path_containment_rejects_traversal_and_absolute_paths() {
     assert!(is_path_within(root, "./plugins/foo.json"));
     assert!(!is_path_within(root, "../secret.json"));
     assert!(!is_path_within(root, "plugins/../../secret.json"));
+    assert!(!is_path_within(root, "plugins/nested/../manifest.json"));
     assert!(!is_path_within(root, "/etc/passwd"));
     assert!(!is_path_within(root, "C:\\secret"));
     assert!(!is_path_within(root, ""));
