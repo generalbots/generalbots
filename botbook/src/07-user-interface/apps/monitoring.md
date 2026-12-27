@@ -113,6 +113,8 @@ and `history`, plus `history/export`. An operator can acknowledge one alert
 `GET /api/monitoring/alerts/rules`, changed by id with `PATCH` and removed with
 `DELETE`; the rules themselves live in the metrics collector's memory, and the
 router registers no create route on the collection.
+The alert text search composes with severity and status filters; clearing the
+search keeps the selected filters in effect.
 
 ## API
 
