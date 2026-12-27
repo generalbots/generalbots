@@ -170,6 +170,7 @@ if (window.GBAppLifecycle) GBAppLifecycle.begin("timeclock");
             var data = await resp.json();
             var list = Array.isArray(data) ? data : (data.items || data.employees || []);
             var current = select.value;
+            var validEmployees = 0;
             while (select.options.length > 1) select.remove(1);
             list.forEach(function (emp) {
                 if (!emp || !emp.id) return;
@@ -177,8 +178,9 @@ if (window.GBAppLifecycle) GBAppLifecycle.begin("timeclock");
                 option.value = emp.id;
                 option.textContent = emp.name || emp.full_name || emp.email || emp.id;
                 select.appendChild(option);
+                validEmployees += 1;
             });
-            if (!list.length) {
+            if (!validEmployees) {
                 useManualSelect(select, manual, message, statusId, focusManual);
                 return false;
             }
