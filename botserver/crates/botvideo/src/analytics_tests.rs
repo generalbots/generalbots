@@ -65,6 +65,19 @@ fn retention_skips_entries_missing_a_field() {
 }
 
 #[test]
+fn retention_skips_out_of_range_percentages_and_negative_viewers() {
+    let retention = parse_retention(&Some(json!([
+        {"percent": -1.0, "viewers": 5},
+        {"percent": 101.0, "viewers": 5},
+        {"percent": 50.0, "viewers": -1},
+        {"percent": 50.0, "viewers": 3}
+    ])));
+    assert_eq!(retention.len(), 1);
+    approx(retention[0].percent, 50.0);
+    assert_eq!(retention[0].viewers, 3);
+}
+
+#[test]
 fn geography_is_empty_without_views() {
     assert!(parse_geography(&None).is_empty());
     assert!(parse_geography(&Some(json!({}))).is_empty());
