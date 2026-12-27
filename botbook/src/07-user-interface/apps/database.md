@@ -95,4 +95,4 @@ tenants are only touched when an administrator explicitly loads the fixture.
 
 - [Database reference](../../12-ecosystem-reference/dev-tools/database.md) — schema, HTTP surface and SQL policy details
 - [Vibe Database](./vibe-db.md) — schema view for a Vibe project's own database
-- [Editor](./editor.md) — editing the bot's source files
+- [Editor](../../12-ecosystem-reference/dev-tools/editor.md) — editing the bot's source files
