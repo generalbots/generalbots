@@ -131,6 +131,7 @@
         if (!node.dataset.formula) {
           if (node.dataset.auditValue != null) {
             node.textContent = node.dataset.auditValue;
+            window.SheetDefaults?.syncCellLines?.(node);
             node.classList.remove("sheet-audit-formula-view");
             delete node.dataset.auditValue;
           }
@@ -138,6 +139,7 @@
         }
         if (node.dataset.auditValue == null) node.dataset.auditValue = node.textContent;
         if (node.textContent !== node.dataset.formula) node.textContent = node.dataset.formula;
+        window.SheetDefaults?.syncCellLines?.(node);
         node.classList.add("sheet-audit-formula-view");
       });
     });
@@ -150,6 +152,7 @@
       var cells = body.querySelectorAll("[data-audit-value]");
       Array.prototype.forEach.call(cells, function (node) {
         node.textContent = node.dataset.auditValue;
+        window.SheetDefaults?.syncCellLines?.(node);
         node.classList.remove("sheet-audit-formula-view");
         delete node.dataset.auditValue;
       });

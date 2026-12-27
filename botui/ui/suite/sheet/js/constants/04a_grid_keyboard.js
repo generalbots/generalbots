@@ -135,9 +135,12 @@
     var shift = e.shiftKey;
     var key = e.key;
 
+    if (e.isComposing || e.keyCode === 229) return;
+    if (editing && D.handleCellInput && D.handleCellInput(e, cell)) return;
     if (key === "Escape" && editing) {
       e.preventDefault();
       cell.textContent = cell.dataset.origVal || "";
+      D.syncCellLines?.(cell);
       g.editingCell = null;
       cell.contentEditable = "false";
       cell.style.outline = "none";

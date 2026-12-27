@@ -321,3 +321,26 @@
     }
 }
 
+
+/* Fit a two-line value in the default 24px row. Expand while editing. */
+.vg-cell,
+.vg-frozen-top > div,
+.vg-frozen-left > div {
+    white-space: pre;
+}
+
+.vg-cell.multiline,
+.vg-frozen-top > .multiline,
+.vg-frozen-left > .multiline {
+    line-height: 11px;
+    padding-block: 0 !important;
+}
+
+.vg-cell[contenteditable="true"] {
+    white-space: pre-wrap;
+    line-height: normal;
+    height: auto !important;
+    min-height: 24px;
+    z-index: 4 !important;
+    cursor: text !important;
+}

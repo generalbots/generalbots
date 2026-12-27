@@ -93,7 +93,7 @@ pub(super) fn fill_shared_strings(
                 b"t" => in_text = false,
                 b"si" => {
                     if needed.contains(&index) {
-                        found.insert(index, text.clone());
+                        found.insert(index, botsheet_core::engine::cell_input::normalize_newlines(&text));
                     }
                     index = index.saturating_add(1);
                     in_si = false;

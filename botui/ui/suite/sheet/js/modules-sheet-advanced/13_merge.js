@@ -220,6 +220,7 @@
             var mergedCell = g.cells.get(r + "," + c);
             node.textContent = mergedCell && mergedCell.value !== null && mergedCell.value !== undefined
               ? String(mergedCell.value) : "";
+            window.SheetDefaults?.syncCellLines?.(node);
           } else {
             node.style.display = "none";
           }

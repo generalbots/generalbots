@@ -103,6 +103,7 @@
           "background:var(--sheet-bg, var(--id-ink));color:var(--sheet-fg, var(--id-gray-100));border-right:1px solid var(--sheet-border, var(--id-ink));border-bottom:1px solid var(--sheet-border, var(--id-ink));" +
           "padding:2px 4px;font-size: var(--id-text-xs);overflow:hidden;box-sizing:border-box;";
         cell.textContent = data ? (data.value != null ? data.value : data.formula || "") : "";
+        window.SheetDefaults?.syncCellLines?.(cell);
         if (data && data.style) {
           const s = data.style;
           if (s.font_weight) cell.style.fontWeight = s.font_weight;
@@ -149,6 +150,7 @@
           "background:var(--sheet-bg, var(--id-ink));color:var(--sheet-fg, var(--id-gray-100));border-right:1px solid var(--sheet-border, var(--id-ink));border-bottom:1px solid var(--sheet-border, var(--id-ink));" +
           "padding:2px 4px;font-size: var(--id-text-xs);overflow:hidden;box-sizing:border-box;";
         cell.textContent = data ? (data.value != null ? data.value : data.formula || "") : "";
+        window.SheetDefaults?.syncCellLines?.(cell);
         if (data && data.style) {
           const s = data.style;
           if (s.font_weight) cell.style.fontWeight = s.font_weight;

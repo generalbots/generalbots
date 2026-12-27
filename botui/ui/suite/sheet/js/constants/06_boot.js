@@ -250,6 +250,7 @@
       if (node) {
         node.dataset.formula = next.formula || "";
         node.textContent = valueText;
+        D.syncCellLines?.(node, valueText);
       }
       grid.lastRenderedRange = null;
     }
@@ -262,6 +263,7 @@
       if (node) {
         node.dataset.formula = previousSnapshot && previousSnapshot.formula ? previousSnapshot.formula : "";
         node.textContent = displayText(previousSnapshot);
+        D.syncCellLines?.(node);
       }
     }
 
@@ -449,20 +451,39 @@
     );
     var formulaInput = byId("formulaInput");
     if (formulaInput) {
+      var original, dirty = false;
+      formulaInput.addEventListener("focus", function () {
+        original = formulaInput.value;
+        dirty = false;
+      });
+      formulaInput.addEventListener("input", function () { dirty = true; });
       var commitFormula = function () {
         var g = gridFn();
         var val = formulaInput.value;
+        dirty = false;
+        original = val;
         if (!g || g.selectedRow == null || g.selectedCol == null) return Promise.resolve(null);
         var ref = colName(g.selectedCol) + (g.selectedRow + 1);
         return commitCellEdit(ref, val, { inst: inst, grid: g, formulaInput: formulaInput });
       };
       formulaInput.addEventListener("keydown", function (e) {
-        if (e.key === "Enter") {
+        if (e.isComposing || e.keyCode === 229) return;
+        if (D.handleCellInput && D.handleCellInput(e, formulaInput)) return;
+        if (e.key === "Escape") {
           e.preventDefault();
-          commitFormula();
+          formulaInput.value = original;
+          dirty = false;
+          formulaInput.blur();
+        } else if (e.key === "Enter") {
+          e.preventDefault();
+          formulaInput.blur();
         }
       });
-      formulaInput.addEventListener("change", commitFormula);
+      // One commit path for Enter, Tab and pointer navigation. A scripted
+      // textarea replacement does not necessarily trigger a change event.
+      formulaInput.addEventListener("blur", function () {
+        if (dirty && formulaInput.value !== original) commitFormula();
+      });
     }
   }
   window.initToolbar = initToolbar;

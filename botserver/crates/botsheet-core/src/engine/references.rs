@@ -21,7 +21,7 @@ pub struct Reference {
 impl Reference {
     /// Builds a reference from a raw token such as `A1`, `$A$1` or `Sheet2!B3`.
     pub fn parse(raw: &str) -> Option<Reference> {
-        let (sheet, cell_part) = match raw.split_once('!') {
+        let (sheet, cell_part) = match raw.rsplit_once('!') {
             Some((s, c)) => (Some(s.to_string()), c),
             None => (None, raw),
         };

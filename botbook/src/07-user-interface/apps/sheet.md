@@ -195,8 +195,8 @@ Documented but **not yet implemented** — tracked in [Sheet Parity Plan](./shee
 | Shortcut | Action |
 |----------|--------|
 | `Ctrl+Alt+V` | Paste Special |
-| `Alt+Enter` | Newline inside a cell |
-| `F4` | Cycle `$` anchors in a reference |
+| `Alt+Enter` | Insert one line break in the cell editor or formula bar. Enter commits and Escape cancels. |
+| `F4` | In either editor, cycle the formula endpoint at the caret through `B2 → $B$2 → B$2 → $B2 → B2`. Quoted text stays unchanged. Requires the WebAssembly worker. |
 | `Ctrl+Space` / `Shift+Space` | Select column / row |
 | `Ctrl+click` / `Ctrl+drag` | Multi-range selection (available — see Cells table) |
 

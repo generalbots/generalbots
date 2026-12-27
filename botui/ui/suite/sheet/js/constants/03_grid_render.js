@@ -9,6 +9,14 @@
   var rH = D.rH;
   const VirtualGrid = D.virtualGrid;
 
+  // Width-aware renderers and direct writes bypass renderRow. Always clear
+  // this flag for a pooled node that is reused for a single-line value.
+  D.syncCellLines = function (node, text) {
+    if (!node || !node.classList) return;
+    const value = text === undefined ? node.textContent : text;
+    node.classList.toggle("multiline", typeof value === "string" && value.includes("\n"));
+  };
+
   VirtualGrid.init = function (host) {
     // #4282 — re-opening a workbook reuses the per-window grid instance.
     // Its cell node pool belongs to the closed DOM; reuse would render into
@@ -321,6 +329,7 @@
       node.dataset.col = c;
       node.dataset.formula = formula;
       node.textContent = value;
+      D.syncCellLines(node, value);
       node.style.left = this.colXOf(c) + "px";
       node.style.top = rTop(row) + "px";
       node.style.width = this.colWidthOf(c) + "px";

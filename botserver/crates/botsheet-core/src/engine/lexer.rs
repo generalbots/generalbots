@@ -7,7 +7,7 @@
 
 use std::fmt;
 
-use super::value::canonical_error_literal;
+use super::error_literal::canonical_error_literal;
 
 /// A single lexical token with the span it occupied in the source.
 #[derive(Clone, Debug, PartialEq)]
@@ -126,6 +126,36 @@ pub fn lex(input: &str) -> LexResult<Vec<Token>> {
             }
             tokens.push(Token {
                 kind: TokenKind::Str(s),
+                start,
+                end: i,
+            });
+            continue;
+        }
+        // Quoted worksheet names use doubled apostrophes as escapes.
+        if c == b'\'' {
+            let start = i;
+            i += 1;
+            while i < n {
+                if bytes[i] != b'\'' {
+                    i += 1;
+                } else if bytes.get(i + 1) == Some(&b'\'') {
+                    i += 2;
+                } else {
+                    break;
+                }
+            }
+            if !input[i..].starts_with("'!") {
+                return Err(LexError {
+                    offset: start,
+                    message: "invalid sheet qualifier".into(),
+                });
+            }
+            i += 2;
+            while i < n && (bytes[i].is_ascii_alphanumeric() || bytes[i] == b'$') {
+                i += 1;
+            }
+            tokens.push(Token {
+                kind: TokenKind::SheetRef(input[start..i].into()),
                 start,
                 end: i,
             });

@@ -214,6 +214,7 @@
         node.dataset.col = c;
         node.dataset.formula = formula;
         node.textContent = value;
+        window.SheetDefaults?.syncCellLines?.(node, value);
         node.style.left = (g.colX(c)) + "px";
         node.style.top = rowTop(row) + "px";
         node.style.width = colWidth(c) + "px";

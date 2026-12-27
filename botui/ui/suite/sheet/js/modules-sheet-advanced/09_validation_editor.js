@@ -85,6 +85,7 @@
         if (before) g.cells.set(key, before);
         else g.cells.delete(key);
         if (node.isConnected) node.textContent = oldText;
+        window.SheetDefaults?.syncCellLines?.(node);
         if (window.SheetCore && window.SheetCore.refreshGrid) window.SheetCore.refreshGrid();
         const message = res.error || tr("status-error", "Error");
         if (window.sheetNotify) window.sheetNotify(message, true);

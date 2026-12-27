@@ -6,6 +6,7 @@
 //! the concrete formula-cell builder with a refreshed cache.
 
 use crate::types::CellData;
+use botsheet_core::engine::cell_input::normalize_newlines;
 use botsheet_core::engine::value::CellValue;
 use botsheet_core::types::{PassthroughWarning, PassthroughWarningCode};
 
@@ -54,14 +55,14 @@ pub(super) fn desired_cell(cell: &CellData) -> Desired {
         return match typed {
             CellValue::Number(n) => Desired::Number(*n),
             CellValue::Bool(b) => Desired::Bool(*b),
-            CellValue::Text(s) => Desired::Text(s.clone()),
+            CellValue::Text(s) => Desired::Text(normalize_newlines(s)),
             CellValue::Error(e) => Desired::Error(e.clone()),
             CellValue::Empty => Desired::Empty,
         };
     }
     if let Some(value) = &cell.value {
         if super::xlsx_cell_guard::looks_like_text_identifier(value) {
-            return Desired::Text(value.clone());
+            return Desired::Text(normalize_newlines(value));
         }
         if let Ok(n) = value.parse::<f64>() {
             return Desired::Number(n);
@@ -69,7 +70,7 @@ pub(super) fn desired_cell(cell: &CellData) -> Desired {
         if value.eq_ignore_ascii_case("true") || value.eq_ignore_ascii_case("false") {
             return Desired::Bool(value.eq_ignore_ascii_case("true"));
         }
-        return Desired::Text(value.clone());
+        return Desired::Text(normalize_newlines(value));
     }
     Desired::Empty
 }
