@@ -253,6 +253,8 @@ struct ThingWrapper {
 #[derive(Debug, Deserialize)]
 struct ThingData {
     id: Option<String>,
+    name: Option<String>,
+    display_name: Option<String>,
     body: Option<String>,
     author: Option<String>,
     score: Option<i64>,

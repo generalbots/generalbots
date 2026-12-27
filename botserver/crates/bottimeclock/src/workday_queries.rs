@@ -367,9 +367,9 @@ pub fn sync_after_punch(
     let now = Utc::now();
     let punches = load_punches(branch_id, employee_id, workday).map_err(|error| error.message)?;
     let attributions = attribution_store::load_attributions(branch_id, employee_id, workday)
-        .map_err(|error| error.message)?;
+        .map_err(|error| error.1)?;
     let revision = allocation_sync::workday_revision(branch_id, employee_id, workday)
-        .map_err(|error| error.message)?;
+        .map_err(|error| error.1)?;
     let reconciliation = reconcile_task_allocations(&AllocationReconcileInput {
         branch_id,
         employee_id,

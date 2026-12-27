@@ -218,7 +218,7 @@ impl ProviderAdapter for RedditAdapter {
                 }
                 "posts.create" => {
                     let request =
-                        request_from_action_params(params).map_err(publish_error_to_action)?;
+                        request_from_action_params(params)?;
                     let outcome = publish_reddit_detailed(&client, &credentials, &request)
                         .await
                         .map_err(publish_error_to_action)?;

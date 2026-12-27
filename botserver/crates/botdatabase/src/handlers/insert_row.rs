@@ -7,7 +7,7 @@ pub async fn insert_row(
     Json(payload): Json<serde_json::Value>,
 ) -> Result<Json<ApiResult>, (StatusCode, Json<serde_json::Value>)> {
     require_database_admin(&headers)?;
-    insert_row_authorized(state, headers, name, payload).await
+    insert_row_authorized(State(state), headers, Path(name), Json(payload)).await
 }
 
 /// Caller must already have enforced administrator authorization (chat
@@ -80,7 +80,7 @@ pub async fn delete_row(
     Path((name, id)): Path<(String, String)>,
 ) -> Result<Json<ApiResult>, (StatusCode, Json<serde_json::Value>)> {
     require_database_admin(&headers)?;
-    delete_row_authorized(state, headers, Path((name, id))).await
+    delete_row_authorized(State(state), headers, Path((name, id))).await
 }
 
 /// Caller must already have enforced administrator authorization (chat
@@ -137,7 +137,7 @@ pub async fn create_table(
     Json(payload): Json<CreateTableRequest>,
 ) -> Result<Json<ApiResult>, (StatusCode, Json<serde_json::Value>)> {
     require_database_admin(&headers)?;
-    create_table_authorized(state, headers, Json(payload)).await
+    create_table_authorized(State(state), headers, Json(payload)).await
 }
 
 /// Caller must already have enforced administrator authorization (chat
@@ -207,7 +207,7 @@ pub async fn alter_table(
     Json(payload): Json<AlterTableRequest>,
 ) -> Result<Json<ApiResult>, (StatusCode, Json<serde_json::Value>)> {
     require_database_admin(&headers)?;
-    alter_table_authorized(state, headers, Path(name), Json(payload)).await
+    alter_table_authorized(State(state), headers, Path(name), Json(payload)).await
 }
 
 /// Caller must already have enforced administrator authorization (chat
@@ -292,7 +292,7 @@ pub async fn drop_table(
     Path(name): Path<String>,
 ) -> Result<Json<ApiResult>, (StatusCode, Json<serde_json::Value>)> {
     require_database_admin(&headers)?;
-    drop_table_authorized(state, headers, Path(name)).await
+    drop_table_authorized(State(state), headers, Path(name)).await
 }
 
 /// Caller must already have enforced administrator authorization (chat

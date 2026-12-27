@@ -114,7 +114,7 @@ const SAVED_QUERY_RETURNING: &str =
     "RETURNING id, bot_id, user_id, name, query_text, description, is_shared, \
      created_at::text AS created_at, updated_at::text AS updated_at, branch_id";
 
-fn main_conn() -> Result<
+pub(super) fn main_conn() -> Result<
     diesel::r2d2::PooledConnection<
         diesel::r2d2::ConnectionManager<diesel::PgConnection>,
     >,

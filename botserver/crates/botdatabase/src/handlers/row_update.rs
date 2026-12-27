@@ -324,7 +324,7 @@ pub async fn update_row(
     Json(payload): Json<UpdateRowRequest>,
 ) -> Result<Json<ApiResult>, (StatusCode, Json<serde_json::Value>)> {
     require_database_admin(&headers)?;
-    update_row_authorized(state, headers, Path(name), Json(payload)).await
+    update_row_authorized(State(state), headers, Path(name), Json(payload)).await
 }
 
 /// Caller must already have enforced administrator authorization (chat
@@ -370,7 +370,7 @@ pub async fn update_row_by_pk(
     Json(payload): Json<UpdateCellRequest>,
 ) -> Result<Json<ApiResult>, (StatusCode, Json<serde_json::Value>)> {
     require_database_admin(&headers)?;
-    update_row_by_pk_authorized(state, headers, Path((name, id)), Json(payload)).await
+    update_row_by_pk_authorized(State(state), headers, Path((name, id)), Json(payload)).await
 }
 
 /// Caller must already have enforced administrator authorization. HTTP routes

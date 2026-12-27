@@ -362,7 +362,7 @@ fn with_sample_library<R>(
 }
 
 pub fn list_bookmarks_for(owner: &SessionOwner) -> Vec<BrowserBookmark> {
-    with_sample_library(owner, BrowserLibrary::list_bookmarks)
+    with_sample_library(owner, |library| library.list_bookmarks())
 }
 
 pub fn add_bookmark_for(
@@ -379,7 +379,7 @@ pub fn remove_bookmark_for(owner: &SessionOwner, id: Uuid) -> bool {
 }
 
 pub fn list_history_for(owner: &SessionOwner) -> Vec<BrowserHistoryEntry> {
-    with_sample_library(owner, BrowserLibrary::list_history)
+    with_sample_library(owner, |library| library.list_history())
 }
 
 pub fn record_visit_for(

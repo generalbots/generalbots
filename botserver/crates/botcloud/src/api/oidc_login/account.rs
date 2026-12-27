@@ -301,14 +301,15 @@ fn load_active_account(
                 username.clone()
             }
         });
+    let username = if username.is_empty() {
+        email.split('@').next().unwrap_or("user").to_string()
+    } else {
+        username
+    };
     Ok(ResolvedAccount {
         user_id: row.id,
         email,
-        username: if username.is_empty() {
-            email.split('@').next().unwrap_or("user").to_string()
-        } else {
-            username
-        },
+        username,
         display_name,
     })
 }

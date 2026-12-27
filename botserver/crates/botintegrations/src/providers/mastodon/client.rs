@@ -177,9 +177,9 @@ impl MastodonClient {
             .map(str::to_string);
         Ok(MastodonAccount {
             id,
-            username,
             acct: bounded_account_text(&acct, &username),
             display_name: bounded_account_text(&display_name, &username),
+            username,
             url,
             instance: self.base_url.clone(),
         })
