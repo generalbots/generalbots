@@ -2,8 +2,8 @@ use std::sync::{Arc, OnceLock};
 
 use botcore::kb::permissions::UserContext;
 use botcore::kb::structured::{
-    DEFAULT_VECTOR_DIMENSION, InMemoryKbIndex, SearchHit, SourceRef, StructuredChunk, UpsertPoint,
-    VectorSlot, stable_id,
+    DEFAULT_VECTOR_DIMENSION, InMemoryKbIndex, SearchHit, SourceRef, StructuredChunk,
+    UpsertPoint, VectorSlot, stable_id,
 };
 use botcore::shared::analytics::MetricsCollector;
 use botlib::traits::DriveRepository;
@@ -77,21 +77,22 @@ impl KbCitationMeta {
     }
 }
 
-/// Per-index citation identity, keyed by stable point id. It is keyed by the
-/// shared index's `Arc` address so two `DocState`s (e.g. two tenants in tests)
-/// can never read each other's metadata, without changing `DocState`'s public
-/// fields — an external integration test constructs it with a literal.
-static KB_CITATIONS: OnceLock<std::sync::RwLock<std::collections::HashMap<usize, CitationMap>>> =
-    OnceLock::new();
-
+/// Per-index citation identity keyed by stable point id and index address.
+static KB_CITATIONS: OnceLock<std::sync::RwLock<std::collections::HashMap<usize, CitationMap>>> = OnceLock::new();
 type CitationMap = std::collections::HashMap<String, KbCitationMeta>;
-
-fn citation_map() -> &'static std::sync::RwLock<std::collections::HashMap<usize, CitationMap>> {
+pub(crate) fn citation_map() -> &'static std::sync::RwLock<std::collections::HashMap<usize, CitationMap>> {
     KB_CITATIONS.get_or_init(|| std::sync::RwLock::new(std::collections::HashMap::new()))
 }
-
-fn index_key(index: &Arc<tokio::sync::RwLock<InMemoryKbIndex>>) -> usize {
+pub(crate) fn index_key(index: &Arc<tokio::sync::RwLock<InMemoryKbIndex>>) -> usize {
     Arc::as_ptr(index) as usize
+}
+pub(crate) fn fnv1a(text: &str) -> u64 {
+    let mut hash: u64 = 0xcbf2_9ce4_8422_2325;
+    for byte in text.as_bytes() {
+        hash ^= u64::from(*byte);
+        hash = hash.wrapping_mul(0x0000_0100_0000_01b3);
+    }
+    hash
 }
 
 /// Dependency-free lexical embedding used to fill the reserved vector slot of
@@ -117,15 +118,6 @@ pub fn lexical_embedding(text: &str, dimension: usize) -> Vec<f32> {
     vector
 }
 
-fn fnv1a(text: &str) -> u64 {
-    let mut hash: u64 = 0xcbf2_9ce4_8422_2325;
-    for byte in text.as_bytes() {
-        hash ^= u64::from(*byte);
-        hash = hash.wrapping_mul(0x0000_0100_0000_01b3);
-    }
-    hash
-}
-
 /// #2499 — real consumer of the Docs projection: fills each reserved vector
 /// slot with a local embedding and inserts the points into the shared
 /// in-memory index. Insertion is best effort; a busy lock is deferred to the
@@ -145,6 +137,7 @@ pub fn in_memory_kb_indexer(kb_index: Arc<tokio::sync::RwLock<InMemoryKbIndex>>)
                 };
                 all.entry(key).or_default().insert(point.id.clone(), meta);
             }
+            crate::kb_tokens::remember_point(key, point);
         }
         let mut filled = Vec::with_capacity(points.len());
         for mut point in points {
@@ -334,13 +327,19 @@ impl DocState {
     }
 
     /// Convenience for in-process consumers: embed `query` with the same
-    /// lexical embedding used when the points were indexed.
+    /// lexical embedding used when the points were indexed. Hits whose hashed
+    /// token set does not intersect the query terms are dropped, so a hash
+    /// collision can never return an unrelated document for an absent term.
     pub fn search_text(&self, query: &str, user: &UserContext, limit: usize) -> Vec<SearchHit> {
-        self.search_index(
+        let key = index_key(&self.kb_index);
+        let mut hits = self.search_index(
             &lexical_embedding(query, DEFAULT_VECTOR_DIMENSION),
             user,
-            limit,
-        )
+            limit.saturating_mul(4).max(limit),
+        );
+        crate::kb_tokens::retain_matching(key, &mut hits, query);
+        hits.truncate(limit);
+        hits
     }
 
     /// #2499 — document identity for an already permission-filtered hit, keyed
@@ -435,6 +434,7 @@ impl DocState {
         if let Some(map) = all.get_mut(&index_key(&self.kb_index)) {
             map.retain(|_, meta| meta.file != source_prefix);
         }
+        crate::kb_tokens::forget_source(index_key(&self.kb_index), &source_prefix);
     }
     /// #2499 — replay persisted documents from Drive into the process-local
     /// index on boot. Best effort; returns the number re-indexed.

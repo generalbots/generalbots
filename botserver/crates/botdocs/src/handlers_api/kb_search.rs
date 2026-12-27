@@ -113,17 +113,30 @@ pub struct KbSearchHitDto {
     pub source_ref: SourceRef,
     pub section: Option<String>,
     pub score: f32,
+    /// Human-readable citation label (`file · source · [section] · vN`).
+    pub citation: String,
 }
 
 #[derive(Debug, Serialize)]
 pub struct KbSearchResponse {
     pub hits: Vec<KbSearchHitDto>,
+    pub found: bool,
+    pub not_found: bool,
+    pub message: String,
 }
 
 /// Pure mapping shared by the handler and the serialization tests. Identity
 /// fields come from `KbCitationMeta` (captured from `Citation` at projection
 /// time); the rest come from the already permission-filtered `SearchHit`.
 fn hit_to_dto(hit: SearchHit, meta: KbCitationMeta) -> KbSearchHitDto {
+    let citation = botcore::kb::structured::Citation::new(
+        &meta.document_id,
+        &meta.file,
+        &meta.version,
+        hit.source.clone(),
+        hit.section.clone().into_iter().collect(),
+    )
+    .label();
     KbSearchHitDto {
         id: hit.id,
         document_id: meta.document_id,
@@ -132,6 +145,7 @@ fn hit_to_dto(hit: SearchHit, meta: KbCitationMeta) -> KbSearchHitDto {
         source_ref: hit.source,
         section: hit.section,
         score: hit.score,
+        citation,
     }
 }
 
@@ -144,6 +158,12 @@ pub async fn handle_kb_search(
     let validated = validate(params.q.as_deref(), params.limit)?;
     let principal = principal_for(&state, &user)?;
     let hits = state.search_text(&validated.text, &principal, validated.limit);
+    let found = !hits.is_empty();
+    let message = if found {
+        format!("Found {} cited passage(s).", hits.len())
+    } else {
+        "Not found in the knowledge base.".to_string()
+    };
     Ok(Json(KbSearchResponse {
         hits: hits
             .into_iter()
@@ -152,6 +172,9 @@ pub async fn handle_kb_search(
                 hit_to_dto(hit, meta)
             })
             .collect(),
+        found,
+        not_found: !found,
+        message,
     }))
 }
 
@@ -255,20 +278,26 @@ mod tests {
                 }
                 assert_eq!(
                     object.len(),
-                    7,
-                    "serialized hit has exactly the seven citation fields"
+                    8,
+                    "serialized hit carries the seven citation fields plus the citation label"
                 );
             }
         }
     }
 
     #[test]
-    fn empty_response_serializes_to_empty_hits_array() {
-        let response = KbSearchResponse { hits: Vec::new() };
+    fn empty_response_reports_not_found() {
+        let response = KbSearchResponse {
+            hits: Vec::new(),
+            found: false,
+            not_found: true,
+            message: "Not found in the knowledge base.".to_string(),
+        };
         let encoded = serde_json::to_string(&response);
         assert!(encoded.is_ok());
         if let Ok(encoded) = encoded {
-            assert_eq!(encoded, r#"{"hits":[]}"#);
+            assert!(encoded.contains(r#""hits":[]"#));
+            assert!(encoded.contains(r#""not_found":true"#));
         }
     }
 }

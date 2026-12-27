@@ -103,6 +103,39 @@ pub fn inventory() -> Value {
             "POST /api/migration/import/{id}/apply  idempotent apply: one outcome per item",
             "GET  /api/migration/import/{id}/report verification report as downloadable JSON",
         ],
+        "document_ingestion": document_ingestion(),
+        "documents": document_ingestion(),
+    })
+}
+
+/// `#4543` — legacy document ingestion contract (dry-run/apply docs, KB,
+/// research, app tables, vault and restricted archive).
+fn document_ingestion() -> Value {
+    json!({
+        "format": "gb-document-ingestion",
+        "version": 1,
+        "formats": ["docx", "xlsx", "xls", "xlsb", "ods", "md", "markdown"],
+        "destinations": ["docs", "kb", "research", "app", "vault", "archive"],
+        "flags": ["pii", "secrets", "duplicates", "blocked_from_shared", "faq_entries"],
+        "redaction": {
+            "rules": [
+                "private_key", "secret_marker", "api_key", "aws_key", "github_token",
+                "credential_assignment", "email", "cpf", "payment_card", "phone"
+            ],
+            "audit_never_stores_original_values": true,
+            "blocked_destinations": ["vault", "archive"]
+        },
+        "faq": "FAQ/Q&A sheets and Q/A blocks become structured citations (sheet+row or section+line)",
+        "idempotency": "manifest index stores source_path -> sha256/version; unchanged skips, changed versions",
+        "endpoints": [
+            "GET  /api/migration/documents/inventory?prefix=...   classify Drive prefix, counts by destination, PII/secret/duplicate flags",
+            "POST /api/migration/documents/dry-run             inline files or Drive prefix -> dry-run report, nothing shared written",
+            "POST /api/migration/documents/{import_id}/apply    idempotent version-aware apply",
+            "POST /api/migration/documents/{import_id}/resume   resume pending items after interruption",
+            "GET  /api/migration/documents/{import_id}/report   verification JSON with citations and redaction audit",
+        ],
+        "kb_search": "GET /api/docs/kb/search?q=... returns cited hits or not_found",
+        "research": "GET /api/research?q=... returns cited answer or not_found",
     })
 }
 
@@ -179,5 +212,27 @@ mod tests {
             .collect();
         assert!(codes.contains(&CODE_UNSUPPORTED));
         assert!(codes.contains(&CODE_UNREADABLE));
+    }
+
+    #[test]
+    fn the_inventory_describes_legacy_document_ingestion() {
+        let inventory = inventory();
+        let docs = &inventory["document_ingestion"];
+        assert_eq!(docs["format"], "gb-document-ingestion");
+        let destinations = docs["destinations"]
+            .as_array()
+            .cloned()
+            .unwrap_or_default();
+        for expected in ["docs", "kb", "research", "app", "vault", "archive"] {
+            assert!(
+                destinations.iter().any(|value| value == expected),
+                "missing destination {expected}"
+            );
+        }
+        let formats = docs["formats"].as_array().cloned().unwrap_or_default();
+        for expected in ["docx", "xlsx", "ods", "md"] {
+            assert!(formats.iter().any(|value| value == expected));
+        }
+        assert!(inventory["documents"].is_object());
     }
 }

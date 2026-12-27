@@ -681,3 +681,34 @@ migration-rollback-impact-refresh-required = La valutazione d’impatto è obsol
 
 # CI i18n remediation
 migration-dryrun-obsolete = The dry run finished for an older map or snapshot.
+
+# #4543 — Legacy document ingestion panel.
+migration-tab-documents = Documents
+migration-documents-prefix = Drive prefix
+migration-documents-prefix-placeholder = legacy-docs/
+migration-documents-files = Legacy files
+migration-documents-scan = Scan Drive
+migration-documents-dryrun = Document dry run
+migration-documents-apply = Apply
+migration-documents-resume = Resume
+migration-documents-report = Report
+migration-documents-redaction = Redaction audit
+migration-documents-idle = No dry run yet
+migration-documents-items = Classified documents
+migration-documents-note = Document dry run classifies legacy .docx/.xlsx/.ods/.md files into Docs, KB, Research, app tables, Vault or restricted archive. Secrets and personal data are redacted and blocked from shared retrieval before apply.
+migration-documents-working = Reading legacy documents…
+migration-documents-inventory-done = Drive prefix classified; nothing was written.
+migration-documents-dryrun-done = Document dry run finished; nothing was written to shared indexes.
+migration-documents-applied = Apply finished: {applied} new, {updated} updated, {skipped} unchanged.
+migration-documents-report-loaded = Verification report loaded.
+migration-documents-error = Could not process legacy documents.
+migration-documents-import-id = Import {id}
+migration-documents-destination = Destination
+migration-documents-counts = Files
+migration-documents-blocked = Blocked
+migration-documents-pii = PII flagged
+migration-documents-secrets = Secrets flagged
+migration-documents-duplicates = Duplicates
+migration-documents-qa = FAQ entries
+migration-documents-audit-empty = No secret or personal data finding.
+migration-documents-no-items = No legacy document found in this source.

@@ -23,6 +23,7 @@ mod html_entities;
 mod hostile_corpus_tests;
 pub mod import_pdf;
 mod import_security;
+pub mod ingest;
 pub mod legacy;
 pub mod math_docx;
 pub mod math_omml;
@@ -72,6 +73,8 @@ mod utils_markdown;
 pub mod utils_ooxml;
 pub mod utils_pdf;
 
+mod kb_ingest;
+mod kb_tokens;
 mod office_bridge;
 mod re_cache;
 

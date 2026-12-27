@@ -171,3 +171,44 @@
         );
         assert_eq!(state.search_text("QUASARCLAUSE", &owner, 5).len(), 1);
     }
+
+    #[test]
+    fn absent_term_returns_no_hash_collision_hits() {
+        let state = state_with_bucket(TENANT);
+        let owner = UserContext::authenticated(uuid(OWNER), None, Some(uuid(TENANT)));
+        state.project_to_kb(OWNER, "doc-absent", "Employment", HTML);
+        assert!(state
+            .search_text("zzzz_absent_policy_4543", &owner, 5)
+            .is_empty());
+    }
+
+    #[test]
+    fn cited_chunks_surface_source_cell_and_version_and_evict_old_version() {
+        use botcore::kb::structured::SourceRef;
+        let state = state_with_bucket(TENANT);
+        let owner = UserContext::authenticated(uuid(OWNER), None, Some(uuid(TENANT)));
+        let chunks = vec![(
+            SourceRef::cell("sheet:FAQ row:2"),
+            vec!["FAQ".to_string()],
+            "Vacation policy gives thirty days.".to_string(),
+        )];
+        state.project_cited_chunks("ingest-faq", "Methodology.xlsx", "1", &chunks);
+        let hits = state.search_text("vacation policy thirty", &owner, 5);
+        assert_eq!(hits.len(), 1);
+        let meta = state.citation_meta(&hits[0].id);
+        assert_eq!(meta.document_id, "ingest-faq");
+        assert_eq!(meta.file, "Methodology.xlsx");
+        assert_eq!(meta.version, "1");
+        assert_eq!(hits[0].source.locator, "sheet:FAQ row:2");
+
+        let revised = vec![(
+            SourceRef::cell("sheet:FAQ row:2"),
+            vec!["FAQ".to_string()],
+            "Vacation policy gives forty days.".to_string(),
+        )];
+        state.project_cited_chunks("ingest-faq", "Methodology.xlsx", "2", &revised);
+        assert!(state.search_text("thirty", &owner, 5).is_empty());
+        let hits = state.search_text("forty", &owner, 5);
+        assert_eq!(hits.len(), 1);
+        assert_eq!(state.citation_meta(&hits[0].id).version, "2");
+    }

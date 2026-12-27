@@ -246,6 +246,16 @@ pub async fn handle_import_document(
         }
     };
 
+    // #4543 — redact secrets/PII before a Docs document or its KB projection
+    // can retain them; the audit stays in the server log, never the value.
+    let (content, redaction) = crate::ingest::redact_text(&content, &format!("{filename}:body"));
+    if redaction.redacted {
+        log::info!(
+            "botdocs::import: redacted {} finding(s) from {filename}",
+            redaction.findings.len()
+        );
+    }
+
     // #3576 — fail closed: refuse an over-budget conversion before saving anything.
     if let Err(error) = guard.check_time() {
         log::warn!(

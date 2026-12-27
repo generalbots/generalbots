@@ -30,6 +30,9 @@ pub const ROUTE_RESEARCH_SOURCES: &str = "/api/ui/research/sources";
 pub const ROUTE_RESEARCH_COLLECTIONS_SAVE: &str = "/api/ui/research/collections/save";
 pub const ROUTE_RESEARCH_SHARE: &str = "/api/ui/research/share";
 pub const ROUTE_RESEARCH_SHARE_BY_ID: &str = "/api/ui/research/share/:id";
+pub const ROUTE_RESEARCH_API: &str = "/api/research";
+pub const ROUTE_RESEARCH_PROJECT: &str = "/api/research/:id";
+pub const ROUTE_RESEARCH_FINDINGS: &str = "/api/research/:id/findings";
 
 pub trait ResearchState: Send + Sync + std::fmt::Debug + 'static {
     fn db_pool(&self) -> &DbPool;
@@ -122,12 +125,16 @@ pub struct CollectionNameRow {
     pub name: String,
 }
 
+mod api;
+mod api_project;
 mod configure_research_routes;
 mod bot_scope_clause;
 mod handle_search;
 mod handle_prompts;
 mod handle_export_citations;
 mod share;
+pub use api::*;
+pub use api_project::*;
 pub use share::*;
 
 pub use configure_research_routes::*;

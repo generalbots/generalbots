@@ -30,6 +30,7 @@ pdf-extract = { workspace = true }
 quick-xml = { workspace = true }
 rand = { workspace = true }
 regex = { workspace = true }
+sha2 = { workspace = true }
 r2d2 = { workspace = true }
 reqwest = { workspace = true, features = ["rustls-tls", "json"] }
 serde = { workspace = true, features = ["derive"] }

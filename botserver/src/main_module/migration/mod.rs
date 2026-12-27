@@ -62,6 +62,8 @@ mod bundle_upload;
 mod bundle_worker;
 mod bundle_worker_store;
 mod contract;
+#[cfg(feature = "docs")]
+mod documents;
 mod drive_write;
 mod engine;
 mod engine_store;
@@ -185,6 +187,46 @@ pub fn command_catalog() -> Vec<Value> {
             "params": [],
             "returns": "the append-only audit records of this tenant, newest first",
             "description": "List the import runs already recorded for this workspace.",
+        }),
+        serde_json::json!({
+            "name": "migration_document_inventory",
+            "method": "GET",
+            "path": "/api/migration/documents/inventory",
+            "params": ["bot_id", "prefix"],
+            "returns": "destination counts, PII/secret/duplicate flags and per-file classification for a Drive prefix",
+            "description": "Inventory legacy docx/xlsx/ods/md documents and route them to Docs/KB/Research/app/Vault/archive.",
+        }),
+        serde_json::json!({
+            "name": "migration_document_dry_run",
+            "method": "POST",
+            "path": "/api/migration/documents/dry-run",
+            "params": ["bot_id", "source_prefix", "files[{path,content_base64,text}]"],
+            "returns": "import id and dry-run report with destination counts, redaction audit and structured FAQ entries",
+            "description": "Classify legacy documents without writing to shared indexes.",
+        }),
+        serde_json::json!({
+            "name": "migration_document_apply",
+            "method": "POST",
+            "path": "/api/migration/documents/{import_id}/apply",
+            "params": ["import_id", "bot_id"],
+            "returns": "verification report with applied/updated/skipped counts and citations",
+            "description": "Apply a legacy document dry run idempotently; unchanged hashes are skipped, changes version.",
+        }),
+        serde_json::json!({
+            "name": "migration_document_resume",
+            "method": "POST",
+            "path": "/api/migration/documents/{import_id}/resume",
+            "params": ["import_id", "bot_id"],
+            "returns": "verification report continuing remaining items",
+            "description": "Resume an interrupted legacy document apply without duplicating applied items.",
+        }),
+        serde_json::json!({
+            "name": "migration_document_report",
+            "method": "GET",
+            "path": "/api/migration/documents/{import_id}/report",
+            "params": ["import_id", "bot_id"],
+            "returns": "the verification report with redaction audit and citations",
+            "description": "Download the verification report of a legacy document apply.",
         }),
     ]
 }

@@ -38,6 +38,17 @@ pub(super) async fn upload(
         Ok(bytes) => bytes,
         Err(error) => return error.into_response(),
     };
+    #[cfg(feature = "docs")]
+    if let Some(filename) = request.filename.as_deref() {
+        if super::documents::is_legacy_document_path(filename) {
+            return match super::documents::import_single_document(&state, &scope, filename, &bytes)
+                .await
+            {
+                Ok(value) => (StatusCode::OK, Json(value)).into_response(),
+                Err(error) => error.into_response(),
+            };
+        }
+    }
     // The shared persisted-upload gate: size, filename, magic bytes, archive
     // structure, hostile parts and the malware scan, before anything is read.
     if let Err(error) = botsecurity_core::upload_policy::validate_upload(
