@@ -61,6 +61,84 @@ accessible names live in all ten locale catalogs under `cloud-ownership-*`
 and `cloud-refresh-check`. Controls keep 44 px targets, visible focus, polite
 live status announcements and responsive 360 px layout using `--id-*` tokens.
 
+## SaaS provider administration (#4224)
+
+Platform superadmins register and manage sellers from the Cloud
+`/saas-providers` page and `/api/cloud/admin/saas-providers`. Every admin route
+requires a verified platform superadmin; a missing, forged or non-admin token
+receives `403` with `Platform superadmin access is required.` The Cloud sidebar
+link appears only after its admin probe succeeds, and the page hides its admin
+area when denied. Labels and accessible names use the `cloud-saas-providers-*`
+keys present in all ten locale catalogs.
+
+The page lists providers and exposes the admin API:
+
+- `GET|POST /api/cloud/admin/saas-providers`, `GET .../search` and
+  `GET .../eligible-organizations` — list/create providers and search the
+  organization/branch picker. New providers start as draft or active, and a new
+  provider is draft by default (`Save draft` is safe by default). Eligible
+  organizations exclude active seller organizations and upstream compute/LLM
+  providers, and list their active branches; the same picker is used for a
+  transfer target.
+- `GET|PUT /api/cloud/admin/saas-providers/:provider_id` — read or update name,
+  slug, status, settlement status, offers flag or installation default with
+  `expected_revision`. A stale revision returns `409` with the current revision,
+  current record and a field-by-field current/proposed diff, which the page
+  displays. Ordinary updates reject an operating organization or branch change;
+  that requires the separate transfer route.
+- `POST .../:provider_id/transfer` — audited operating-organization and
+  commercial-branch transfer with `expected_revision` and a reason. The target
+  organization and branch must belong together in the same installation, an
+  active provider cannot move onto an organization that already has an active
+  provider, and upstream providers cannot act as a seller. The audit entry
+  records the previous and new organization/branch.
+- `GET .../:provider_id/impact?action=pause|retire` — read-only preview of
+  pausing or retiring (the only accepted actions). It reports whether new sales
+  stop, existing access is preserved, contracts are reassigned (never), active
+  customer accounts, active service bindings, existing invoices preserved, and
+  currency totals. Pausing or retiring through `PUT` requires
+  `confirm_impact: true` after the preview; without it the API returns `409
+  impact_confirmation_required` with the preview. Pausing requires a reason;
+  retiring requires both a reason and a resolved customer disposition.
+- `POST .../:provider_id/domains` — add, verify or revoke a custom domain host.
+  The host must be a bare lowercase hostname (no scheme, port, path, wildcard or
+  IP suffix); verifying and revoking together is refused, and only one provider
+  may hold an active verified host (`409` domain conflict). The page lists each
+  domain as Verified, Pending verification or Revoked.
+- `POST .../:provider_id/grants` and
+  `DELETE .../:provider_id/grants/:grant_id` — grant or revoke delegated
+  operator/admin access, with an audit entry.
+
+Provider statuses are **Draft**, **Active**, **Paused** and **Retired**;
+allowed transitions are draft to active/retired, active to paused/retired, and
+paused to active/retired. Slugs are normalized to lowercase letters, digits and
+hyphens (1–120 characters); reserved platform slugs and upstream compute/LLM
+providers are refused. A duplicate slug in the installation or a second active
+provider for the same operating organization returns `409`. Only an active
+provider can be the installation default, guarded by the installation revision.
+
+Provider sale readiness is projected from the real published offer rows,
+verified active domains and settlement status, not from the denormalized
+`offers_published` flag. A provider is `Offer ready` only when it is active and
+at least one published offer is sale-ready. A published offer requires an
+active provider, a published offer, a verified non-revoked delivery host (or an
+available platform URL when it has no custom host), and configured settlement
+when its price is greater than zero. Missing requirements are exposed per
+provider and per offer (`offer_not_published`, `domain_unverified`,
+`settlement_unconfigured`, `provider_not_active`, `provider_paused`,
+`provider_retired`) and rendered with **Offer ready** / **Offer not ready**
+badges, offer prices, delivery hosts and the preview storefront link
+`/cloud/store?seller=<slug>`. The page also shows the empty-provider state and
+the superadmin-denied state.
+
+Sellers manage offers through `/api/cloud/provider/offers` (`GET|POST`,
+`PUT /api/cloud/provider/offers/:offer_id` and
+`POST /api/cloud/provider/offers/:offer_id/publish`) under the shared
+commercial resolver; seller writes require the multi-seller gate to be enabled.
+Offers start as drafts, and publishing (or changing status to published)
+validates provider, domain and settlement readiness. Successful offer changes
+synchronize `saas_providers.offers_published` from the actual published offers.
+
 ## Rollback
 
 Disabling the per-installation switch never deletes ownership mappings,

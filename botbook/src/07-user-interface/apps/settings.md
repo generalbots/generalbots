@@ -64,15 +64,33 @@ claiming the change was saved.
 ## Sample workday
 
 **Settings › Sample** starts a private training company for the signed-in
-person. Opening, searching and previewing the ten templates writes nothing; the
-default is off. Choose **Full workday** (all groups) or custom groups, then
-**Apply**. Applying verifies the selected company/locale pack from the fixed
-`raw.githubusercontent.com/generalbots/botsampledocs/main/` catalog (checking
-byte length and SHA-256 before extracting), persists an isolated run, copies the
-brief, tracker, request mail and meeting calendar into the learner's Drive under
-a per-run folder, and seeds typed records for every enabled app group. Repeat
-activation reuses the verified cached pack; turning samples off never needs the
-network.
+person. Opening, searching and previewing the ten industry templates writes
+nothing; the default is off. Choose **Full workday** (all available groups) or
+**Customize** to adjust individual switches, preview the selection, then choose
+**Start workday**. Applying verifies the selected company/locale pack from the
+fixed `raw.githubusercontent.com/generalbots/botsampledocs/main/` catalog
+(checking byte length and SHA-256 before extracting), persists an isolated run,
+copies the brief, tracker, request mail and meeting calendar into the learner's
+Drive working copy under a per-run folder, and seeds typed records for every
+enabled app group. Repeat activation reuses the verified cached pack; turning
+samples off never needs the network.
+
+The Drive working copy is mirrored in the reserved `.sample/<owner>/<run>/...`
+namespace. Normal Drive listings and search hide any path that contains an exact
+`.sample` segment, so internal sample mirrors are not exposed as ordinary files;
+a real user folder named `Sample` and names such as `sample-workday.docx` or
+`.sample-report` remain visible. Samples coexist with real workspace data: each
+run is private to its owner, samples never enter real totals, exports or reports,
+and multiple active runs in the same branch share the branch POS sample pack
+rather than clearing it when one run turns off.
+
+Enabling the **Store** group also seeds the branch-scoped POS sample pack:
+`gb-sample-*` products (category `sample`) appear in the branch POS catalog
+marked **Sample data**, and sample orders appear in the branch order history.
+The products are display-only and cannot be sold; POS refuses them in the grid,
+by scan and at checkout. Turning the Store group off, or turning all samples
+off, clears only registered POS sample rows and keeps edited rows and other
+sample groups untouched.
 
 A run has the learner as owner plus five fictional colleagues. Use **Test
 colleagues** in the workday card to issue or rotate a one-time credential. The
@@ -91,8 +109,7 @@ the workbook formulas/totals, the linked lists and analytics, and records one
 audit event per transition; an idempotency key makes a retried action a no-op.
 **Start over** asks for confirmation and recreates only that run; **Turn off**
 suspends the run, revokes colleague sessions and removes its Drive mirror while
-keeping the run for a deliberate **Resume workday**. Real search, totals,
-exports and ordinary Drive files remain separate.
+keeping the run for a deliberate **Resume workday**.
 
 ## Memory
 

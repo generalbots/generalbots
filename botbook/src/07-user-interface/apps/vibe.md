@@ -44,6 +44,16 @@ unexecuted, it ends as `failed` with the limit and skipped tool names in the
 error/terminal API, event stream and durable record; produced files remain in
 the workspace and no completion event is emitted.
 
+**Ask about this change** hands the selected changed line to Chat while
+preserving the reviewed project, project ID, branch and file identity in both
+the draft preview and the sent message; sending does not change the active
+Vibe project selection. With code sharing off the draft carries metadata
+only; opting in adds only the currently selected changed row inside the
+bounded context. A project or branch change reloads the review and invalidates
+the old draft: a stale or incomplete context is refused with an explicit
+error and a **Retry** action, and attachment read failures surface a localized
+retryable toast. A closing Chat window is not offered as a handoff target.
+
 ---
 
 ## Features
@@ -94,20 +104,42 @@ Press `Cmd+K` (or `Ctrl+K`) to open the command palette:
 | Database schema | Opens database panel |
 | Clear canvas | Removes all task nodes |
 | Deploy | Triggers deployment |
+| MCP Servers (`vibe.mcp`) | Opens the single Vibe MCP Servers panel |
 
-Press `Escape` to close.
+Press `Escape` to close. The `vibe.mcp` row is offered through the shared
+palette catalog while Vibe is an offered app and the MCP panel exists; another
+app's filter hides it, and searching for **MCP** or `vibe.mcp` ranks it first.
 
 ### MCP Servers Panel and Vibe MCP Endpoint
 
 The Vibe toolbar and palette include **MCP**, which mounts the existing MCP
-Servers panel once inside a Vibe shell window. The panel reads the selected
-project's linked bot from the project record (`payload.bot_id`); a project with
+Servers panel once inside a Vibe shell window. The panel resolves the selected
+project's linked bot from the project record (`bot_id` or `payload.bot_id`) or
+from the selected/latest run when the project record has none; a project with
 no linked bot shows an unavailable state rather than asking the default bot's
 configuration. Enable/disable requests carry that `bot_id`, verify the JSON
 response body, revert the switch and offer Retry on failure, then read the
 persisted configuration back. Enabling or disabling rewrites only the enabled
 column with proper CSV quoting and pads short rows without changing the other
 columns.
+
+**Add server**, **Edit** and **Remove** are likewise scoped to the selected
+project's resolved bot: every mutation carries the explicit `bot_id` query
+parameter — `POST /api/sources/mcp?bot_id=...`, `PUT` and `DELETE`
+`/api/sources/mcp/:name?bot_id=...` — never a default bot or project slug. The
+form edits name, description, connection type (`stdio`, `http` or
+`websocket`), command or URL, arguments, authentication (`none`, API key or
+bearer token with header/environment variable), enabled state and
+requires-approval flag. It validates the required name (at most 128 characters
+without path separators), rejects a duplicate name on the selected bot,
+validates the command/URL, argument quoting and authentication variable, and
+verifies the persisted list after success: a save must read back the server
+with the expected enabled state (and the old name gone on rename), and a
+removal must read back absent. A failed save keeps the form open, shows the
+error and refreshes the persisted state (a failed removal shows the error and
+reads back as well); a project or bot change while the editor is open refuses
+the mutation without touching the newly selected project, and an unmapped
+project sends no mutation.
 
 Configured servers are not treated as connected merely because a row exists.
 `GET /api/sources/mcp?bot_id=...` reports `enabled` separately from verified
@@ -181,6 +213,56 @@ API token/runner token) during botserver bootstrap. Consumers resolve
 `FORGEJO_URL → ALM_URL → http://localhost:4747` (no hardcoded remote URL).
 Real-time progress streams via the task progress WebSocket, shown in the chat panel.
 
+### Publish budgets
+
+Two explicit budgets are enforced before payload bytes reach the proxy or
+deployment API, and the same hard ceilings apply to staging checks:
+
+| Publish kind | Total | Files | Per file |
+|---|---|---|---|
+| Static website | 256 MiB | 4,000 | 25 MiB |
+| Source/app | 20 MiB | 2,000 | 20 MiB |
+
+Static-site deploys archive the committed tree to a private temporary file,
+check the metadata against the site budget before reading contents, and only
+publish files under the project's **Publish directory** (`publish_root`).
+Rejections report the actual file count and bytes plus the largest top-level
+directories and files (up to five each). New Project (Website), Project Info,
+the inline Deploy confirmation and the Deploy dialog render the applicable
+budget from the same shared guidance module, including: trim the largest
+files or directories, narrow **Publish directory** to the static root, or
+offload large media to object storage/CDN and remove it from the published
+directory; git-backed repositories can also mark large assets `export-ignore`
+in `.gitattributes`.
+
+### External checkouts, large repositories and retry
+
+GitHub URL and Import projects clone the external repository into the
+workspace. Clone and import-push deadlines default to 1,800 seconds and can be
+overridden per project at creation with `clone_timeout_secs` and
+`import_push_timeout_secs` (60–86,400 seconds). Shallow checkout is opt-in:
+`shallow_clone: true` requests depth 1 (the **Shallow clone** checkbox in New
+Project), and `clone_depth` accepts 1–1,000 with `--single-branch`.
+
+A failed checkout keeps the project row and workspace instead of deleting
+them. The project is marked `checkout_failed` with the status moving
+`pending` → `active` on success (payload `checkout_state` `pending` →
+`ready`) or to `checkout_failed` on failure; its payload carries
+`checkout_state: "checkout_failed"` and a retryable `checkout_failure` with
+the message and failure time. The create/retry response is HTTP 200 with
+`success: false`, code `checkout_failed` and the retained project. The New
+Project dialog reports that the project was kept, and the project list shows
+a **Checkout failed** chip with the failure message on hover, a **Retry
+checkout** button and Project Info's checkout error.
+
+`POST /api/vibe/projects/:project_id/checkout/retry` (Developer role or
+higher, `github`/`import` projects only) retries with the persisted policy. A
+partial temporary clone with the matching origin is resumed with fetch and
+checkout; an interrupted import whose checkout already landed resumes the
+internal Git publish; otherwise the leftover is cleared and the repository is
+cloned again. Timeout and exit errors include elapsed time, timeout and the
+partial/checkout bytes and file count, and cloning is symlink-safe.
+
 ### Project Templates
 Starter content for a new project is owned by the codebase itself
 (`botvibe/src/templates.rs`): a calculator project is seeded with a working
@@ -194,8 +276,11 @@ A **GitHub URL** project and an **Import** are the caller's repository: the
 workspace is that checkout and Vibe writes no starter into it. For the same
 reason, opening a project never creates `project.draw`; an existing drawing is
 preserved and a missing one is created only through the explicit **Generate
-Design** or **Generate (LLM)** action. A retried import first clears the
-non-Git leftover of the interrupted attempt, then clones the remote again.
+Design** or **Generate (LLM)** action. A retried import resumes an interrupted
+partial checkout or internal publish when possible; otherwise it clears the
+non-Git leftover of the interrupted attempt and clones the remote again. A
+failed checkout retains the project row and workspace with a **Retry
+checkout** action.
 
 Because the templates are compiled in, no sample project tree ships at the
 repository root; the former `sample-node-app/` fixture was removed (#1326). To
@@ -219,8 +304,12 @@ Projects live in the `vibe_projects` table (migration `6.5.49-vibe-projects`), r
 | `GET` | `/api/vibe/projects/:project_id` | Get one project |
 | `PUT` | `/api/vibe/projects/:project_id` | Update name/type/repo/framework/env/status/payload |
 | `DELETE` | `/api/vibe/projects/:project_id` | Delete a project |
+| `POST` | `/api/vibe/projects/:project_id/checkout/retry` | Retry a failed github/import checkout with the persisted policy |
 
 Payload is a free-form JSONB pragma used by agents (deploy hints, hooks, manifest).
+Project creation also accepts `clone_url`, `shallow_clone`, `clone_depth`,
+`clone_timeout_secs`, `import_push_timeout_secs`, `publish_root` and
+`site_config` as described below.
 
 Website projects may store a structured, allowlisted `site_config` object in the
 project payload (accepted directly on create/update as `site_config`, merged

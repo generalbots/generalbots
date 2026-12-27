@@ -4,9 +4,11 @@
 
 > **Preview application.** Usable today, not yet part of the supported surface.
 
-Migration is the admin console for moving data into an installation. It has two
-surfaces that are easy to confuse: the inventory/mapping/dry-run console, whose
-engine is not installed in the current build, and the bundle importer that is.
+Migration is the admin console for moving data into an installation. It has
+three surfaces that are easy to confuse: the inventory/mapping/dry-run console,
+whose job engine is not installed in the current build; the bundle importer that
+is; and the **Documents** tab, which runs the legacy document-ingestion pipeline
+on its own `/api/migration/documents/*` routes.
 
 ## The console
 
@@ -15,12 +17,16 @@ engine is not installed in the current build, and the bundle importer that is.
 | **Inventory** | A source snapshot, filterable by item status and surface, with a folder tree and item list |
 | **Mapping** | Unmatched source users, an identity map, CSV import, and the save/export actions |
 | **Dry run** | An estimate, blocking conflicts and warnings, with a downloadable report |
+| **Documents** | Legacy document inventory, dry run, redaction audit and apply controls (see [Legacy documents](#legacy-documents)) |
 
-Every live call goes to `/api/migrations/**`. That family is **not mounted** in
-the current tree (the migration engine is still an open item), so the console
-currently reports *engine unavailable* instead of inventing counts. The
+Every live call from the inventory, mapping and dry-run console goes to
+`/api/migrations/**`, which maps to migration job handlers. The job engine is
+still an open item (`00_preview.js` and `07_exec_preview.js` say it has not
+landed; `02_api.js` maps a 404/405/410 answer to *engine unavailable*), so the
+console reports *engine unavailable* rather than inventing counts. The
 `00_preview.js` fixture is selected only when `GB_MIGRATION_PREVIEW` is set by a
-review rig; the shipped shell never sets it.
+review rig; the shipped shell never sets it. The Documents tab does not use a
+migration job and does not depend on that engine.
 
 ## The importer that is live
 
@@ -41,6 +47,66 @@ structure and malware scan) before the bundle is parsed. Apply is idempotent, so
 a repeated apply creates no duplicates, and the verification report records what
 was actually written.
 
+## Legacy documents
+
+The **Documents** tab in the migration shell ingests legacy `.docx`, `.xlsx`,
+`.xls`, `.xlsb`, `.ods`, `.md` and `.markdown` files from the bot's Drive tree
+or from browser-selected files. A `POST /api/migration/import` whose filename
+has one of those extensions also routes to the same single-document dry run and
+answers with `document_ingestion: true`. Every route resolves the caller's
+tenant and bot scope first and stores its state under that bot's
+`migration-import/documents/` Drive tree.
+
+| Step | Route | Effect |
+|---|---|---|
+| Inventory | `GET /api/migration/documents/inventory?prefix=` | Classify a Drive prefix up to 200 supported files; answers the dry-run-style report with `snapshot_id` and `source: "drive-inventory"`; writes no shared index |
+| Dry run | `POST /api/migration/documents/dry-run` | Accepts inline `files[{path, content_base64? \| text?}]` or `source_prefix`/`prefix`; stores `reports/<import_id>-dry-run.json` and answers `{import_id, phase: "dry-run", dry_run, job_id}` |
+| Apply | `POST /api/migration/documents/:import_id/apply` | Applies the stored plan idempotently and answers `{import_id, phase: "verification", verification, report_key, audit_key}` |
+| Resume | `POST /api/migration/documents/:import_id/resume` | Runs the same idempotent apply over the stored plan after an interruption; already applied unchanged files are skipped |
+| Report | `GET /api/migration/documents/:import_id/report` | Returns the stored verification JSON (citations, redaction audit, dry run, verification) with private cache headers; `404` before an apply |
+
+The shared `/api/migration/import/:id/apply` and `/api/migration/import/:id/report`
+routes detect a stored document dry run and delegate to this implementation; the
+shared report falls back to the dry-run report when no verification report has
+been written yet.
+
+**Limits and identity.** One document may be at most 16 MiB and an inline batch
+at most 32 MiB (the dry-run route body limit is 46 MiB). The document id is
+deterministic per source path (`UUIDv5` with the `ingest-` prefix), and the
+persisted manifest `documents/index.json` maps `source_path` to SHA-256, version,
+destination, document id, import id and apply time. An unchanged hash is skipped,
+a changed hash increments the version, and an identical hash seen earlier in
+the same batch is marked duplicate and skipped. Artifacts and reports are written
+under `migration-import/documents/artifacts/{document_id}/v{version}/` and
+`reports/`.
+
+**Classification and destinations.** Priority is secret filename or detected
+secret → `vault`; contract filename → `archive`; restricted filename or detected
+PII → `archive`; FAQ file/heading/content → `kb`; policy/handbook → `docs` (also
+projected to KB); procedure/playbook → `app` (`skill`); spreadsheet data → `app`
+(`people`, `products`, `campaigns` or `xrm`); research/market analysis →
+`research`; everything else → `kb`. Unsupported formats become restricted
+`archive` stubs. A `docs` artifact stores `document.html`, `document.md` and
+`metadata.json`; `kb` stores `kb.json`; `research` stores `research.json`; `app`
+stores normalized rows in `app-<app>.json`; `archive` marks the payload
+`restricted` and drops `html`, `text` and `markdown` when blocked from shared
+retrieval.
+
+**Redaction audit, secrets and citations.** Secrets (private keys, secret
+markers, API/AWS/GitHub tokens, credential assignments) and PII (email, CPF,
+payment card, phone) are replaced before classification, storage or KB
+projection. The audit records category, rule, count and location but never the
+matched value. Any secret or PII finding sets `blocked_from_shared`; only
+unblocked `docs` and KB documents are written to `kb_documents` and the Docs
+cited-chunk index. A `vault` artifact is only `vault-audit.json` with source
+path, SHA-256, version and redaction audit — never the secret content. FAQ/Q&A
+extraction supports spreadsheet Question/Answer headers, `Q:`/`A:` row pairs and
+Markdown/plain-text `Q:`/`A:` blocks with sheet+row or section+line or line
+citations; those entries carry the citation labels returned by cited KB search.
+The Documents tab mirrors these counts (destinations, files, blocked, PII,
+secrets, duplicates, FAQ entries), renders the redaction audit and classified
+list, and enables Apply/Resume/Report only after a dry run.
+
 ## Opening it
 
 Migration is a **preview** application and admin-only. Turn on the **Preview**
@@ -48,13 +114,17 @@ switch in the left sidebar, then open **Migration** from the app menu.
 
 ## Limits
 
-- The console's engine is not in this build; only the bundle importer is live.
+- The console's job engine is not in this build; the bundle importer and legacy
+  document ingestion are live.
 - Admin and SuperAdmin roles are never assigned automatically by an import.
 - The UI does not write to the source workspace.
+- Legacy document format coverage is `.docx`, `.xlsx`, `.xls`, `.xlsb`, `.ods`
+  and Markdown; other formats are archived as restricted stubs, not indexed.
 
 ## See Also
 
-- [API / migration](../../08-rest-api-tools/generated/api-migration.md) - The live importer routes
+- [API / migration](../../08-rest-api-tools/generated/api-migration.md) - The live importer routes (legacy document routes are above)
+- [Docs API](../../08-rest-api-tools/docs-api.md) - Citation search and DOCX revision endpoints
 - [Incus migration](../../12-ecosystem-reference/incus-migration.md) - Moving BotServer itself
 - [Knowledge Base Migration](../../12-ecosystem-reference/kb-migration.md) - Moving a knowledge base
 - [Apps overview](./) - Stability classification for the whole suite

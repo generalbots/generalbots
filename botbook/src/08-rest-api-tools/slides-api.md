@@ -31,7 +31,7 @@ The crate is `botserver/crates/botslides`. The router is built by
 ## Route inventory
 
 The generated page owns the route list:
-[API / slides](./generated/api-slides.md). It reports 73 routes in this family
+[API / slides](./generated/api-slides.md). It reports 47 routes in this family
 and marks every one `Inventory: no` — none of them is registered in the API
 command catalog, so chat cannot call them by name.
 
@@ -97,8 +97,8 @@ deck is owner-only (`handlers/presentations.rs:368-372`). A refused write is
 | `GET /:id` | path id | `Presentation` |
 | `GET /new` | — | a fresh unsaved `Presentation` |
 | `POST /new` | `{title?, slides?}` | saved `Presentation` |
-| `POST /save` | `{id?, name?, slides?, theme?}` | `SaveResponse` |
-| `POST /rename` | `{presentation_id, title}` | `SaveResponse` |
+| `POST /save` | `{id?, name?, slides?, theme?, revision?, new_blank?, diagram_updates?}` | `PresentationSaveResponse` |
+| `POST /rename` | `{presentation_id, title}` | `PresentationSaveResponse` |
 | `POST /delete` | `{id}` | `SaveResponse` |
 
 `PresentationMetadata` is `{id, name, owner_id, slide_count, created_at,
@@ -123,14 +123,36 @@ slides (`storage.rs:308-373`). `GET /new` returns the unsaved default deck: one
 title slide, the default theme, name `Untitled Presentation`.
 
 `POST /save` is a merge, not a replace: it loads the stored deck first, then
-applies whichever of `name`, `slides` and `theme` were sent, so a payload with
-only `{id, action}` does not wipe the deck. The id `current` is rejected with
-`400`; a missing id creates a new deck under a fresh UUID. Response is
-`{id, success, message}` (`SaveResponse`). When the deck was opened from a Drive
-`.pptx`, the handler also writes the exported package to the sibling
-`{stem}.gbslides.pptx`; the uploaded object is never overwritten, and a source
-bucket that is not the bot's own Drive bucket is skipped with a warning
-(`handlers/presentations.rs:276-338`).
+applies whichever of `name`, `slides`, `theme` and `diagram_updates` (alias
+`diagrams`) were sent, so a payload with only `{id, action}` does not wipe the
+deck. `slides`, when present, replaces the slide list, and `diagram_updates` is
+an array of `{slide_index, diagrams}` applied after it. `revision` is an
+optional model revision: when it does not match the stored deck the save is
+`409` with `{error, code: "stale_revision", revision, current_revision,
+retryable: false}`. `new_blank` is accepted in the request body, but the current save handler does
+not branch on it. The id `current` is rejected with `400`; a missing id creates
+a new deck under a fresh UUID. Response is `PresentationSaveResponse`:
+`{id, success, message?, target?, fidelity?, reason?, patch?, code?,
+retryable?, conflict?, source_version?, model_revision?,
+source_baseline_revision?}`. `target` names the durable object;
+`fidelity` is `preserved`, `regenerated`, `regenerated+theme`, `model_only`
+(deck JSON only) or `not_written` (the source write-back failed); `patch`
+carries `{slides_patched, preserved, re_emitted, warnings}` and each warning has
+a stable `code`.
+
+A full `slides` save validates every slide's diagrams even without
+`diagram_updates`, and all diagram validation happens before any write: an
+invalid diagram, duplicate slide update or out-of-range slide index returns
+`422` with `{error, code, retryable: false, slide_index?}` and neither the name
+nor the slides change. When the deck was opened from a Drive `.pptx`, the
+packaged export is written back to the opened object in place when the
+preserved patch succeeds; a rebuilt package goes to a `{stem}.gbslides.pptx`
+sibling instead of replacing the source, and a destination the caller may not
+write is refused with `source_not_writable` (`handlers/presentations/save.rs`,
+`save_target.rs`). A refused patch leaves the original package untouched and
+the deck JSON still saves; the response has `fidelity: "not_written"`, no
+`target`, and `code`/`reason` naming the failure with the warning codes in
+`patch`.
 
 `POST /rename` is the save path with only the name changed. `POST /delete` is
 owner-only, cascades nothing else, and answers `404` for an unknown id rather
@@ -245,6 +267,27 @@ deck and slide index. `theme` takes `{presentation_id, theme?, theme_name?,
 action?, master_id?}` so the picker can send only a preset name and the master
 form can set a master without resetting the deck theme.
 
+**Diagrams.** `Slide.diagrams` stores process diagrams owned by the deck
+(`version: 1`); there is no separate diagram route, so they are persisted only
+through `POST /save`. `ProcessDiagram` accepts `version`, `id`, `preset`,
+`flowMode` (alias `flow_mode`), `grouped`, `slideIndex` (alias `slide_index`),
+`origin`, `nodes` and `connectors`; nodes use `id`, `text`, optional `title`,
+`x`, `y`, `w`, `h`, `color`, `icon`, `level` and `parentId` (alias
+`parent_id`), and connectors use `id`, `from`, `to`, optional `fromPort` and
+`toPort` (aliases `from_port`, `to_port`). Update validation is all-or-nothing:
+a duplicate slide update is `duplicate-slide-update`, an index past the deck is
+`invalid-slide-index`, and a diagram error is returned as `422` with `code` one
+of `empty-diagram-id`, `duplicate-diagram-id`,
+`unsupported-diagram-version`, `too-many-nodes`, `too-many-edges`,
+`invalid-node-id`, `duplicate-node-id`, `invalid-node-text`, `invalid-bounds`,
+`invalid-edge-id`, `duplicate-edge-id`, `duplicate-object-id`,
+`dangling-edge`, `self-loop` or `invalid-port`, always with `retryable: false`
+and the offending `slide_index` (`handlers/presentations/diagram_save.rs`,
+`diagram.rs`). The same validation runs on every diagram in a full `slides`
+save. The regenerated PPTX writer validates every diagram and fails rather than
+dropping an invalid graph; valid diagrams become ordinary editable node shapes
+and glued `p:cxnSp` connectors (not SmartArt).
+
 ## Media
 
 Media is metadata only: there is no binary upload endpoint. `POST /media` takes
@@ -330,8 +373,9 @@ hostile-file gate. It imports a `.pptx` package, Markdown or a deck JSON and
 returns the created `Presentation` plus its id; the source bucket and path are
 stored for save-back.
 
-`POST /api/slides/export` takes `{id, format, slide_index?, width?}` (`id` also
-accepted as `presentation_id`). Formats:
+`POST /api/slides/export` takes `{id, format, slide_index?, width?, revision?}`
+(`id` also accepted as `presentation_id`). A supplied `revision` that does not
+match the stored model revision is `409` with `code: "stale_revision"`. Formats:
 
 | Format | Content type | Notes |
 |---|---|---|
@@ -340,12 +384,40 @@ accepted as `presentation_id`). Formats:
 | `svg` | `image/svg+xml` | first slide, 960×540 |
 | `md`, `markdown` | `text/markdown` | text outline |
 | `odp` | OpenDocument presentation | generated package |
-| `pptx` | OOXML presentation | preserved package patched when only text changed; `x-gb-pptx-fidelity` says which |
+| `pptx` | OOXML presentation | preserved package patched for supported edits, otherwise rebuilt; `x-gb-pptx-fidelity` says which |
 | `pdf` | `application/pdf` | generated |
 | `png` | `image/png` | one slide; `slide_index` defaults to 0, `width` defaults to 1920 and is clamped to 64–8192 |
 
 Any other format is `400 {"error":"Unsupported format"}`. An empty deck cannot
 export `svg` or `png` (`400`), and a PNG index outside the deck is `400`.
+
+PPTX export prefers the preserved original package: supported text, table,
+shape, slide-order and linked-chart cache/workbook edits patch it in place
+(`x-gb-pptx-fidelity: preserved`), while other structural edits rebuild from
+the model (`regenerated` or `regenerated+theme`). Headers report
+`x-gb-pptx-fidelity`, `x-gb-pptx-fidelity-reason`, `x-gb-pptx-preserved`,
+`x-gb-pptx-re-emitted`, `x-gb-pptx-warnings` and
+`x-gb-pptx-warning-codes`. A refused patch answers `409` with
+`{"error": ..., "code": "slides_export_refused", "reason": "patch_refused",
+"warnings": "<comma-separated codes>", "retryable": false}` (or `503`/`403`
+for a temporary/inaccessible source) instead of a regenerated download, and
+leaves the source package untouched (`handlers/export.rs`).
+
+Linked chart numeric edits use the same atomic path on save-back and export:
+the chart cache `<c:v>` values and the linked embedded `.xlsx` worksheet cells
+are staged together, both parts are reparsed and verified before the single
+package rewrite, and only the planned cells change while every other chart or
+workbook part keeps its bytes. Cache-only and external-linked charts update
+only the cache and never fetch an external workbook; a workbook already holding
+the requested value is a verified no-op that leaves the workbook bytes
+untouched. Refusals are typed patch warnings: `chart_binding_unsupported` (for
+example a named range, non-A1 formula or two-dimensional range),
+`chart_workbook_missing`, `chart_binding_conflict` (two charts assign different
+values to one shared cell) and `chart_cell_mismatch` (the cell holds neither the
+cached nor the requested value, or a patched part does not verify). A refused
+chart edit leaves the source package untouched; an unrelated title edit keeps
+the chart and workbook parts byte-identical (`pptx/chart_binding*`,
+`pptx/chart_workbook.rs`, `pptx/chart_xml.rs`).
 
 ## Not present
 
@@ -356,7 +428,7 @@ The page this replaces invented a second, unrelated API. These do not exist:
 | `page`/`limit`/`sort`/`order` on list | no query parameters |
 | search `match_score`/`snippet`/`total` | name filter over the metadata list |
 | `GET /api/slides/:id` returns one slide | it returns the whole `Presentation` |
-| `POST /save` returns `saved_at` | `SaveResponse` |
+| `POST /save` returns `saved_at` | `PresentationSaveResponse` |
 | `POST /delete` returns `{deleted, id}` | `SaveResponse` |
 | `POST /theme` returns `slides_affected` | `SaveResponse` |
 | binary media upload, `position=background/inline/float`, `total_size_bytes` | metadata-only media, no upload, no totals |

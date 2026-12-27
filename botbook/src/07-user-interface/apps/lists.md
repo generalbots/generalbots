@@ -8,7 +8,11 @@
 
 ## Overview
 
-Lists is a contact management and segmentation system within General Bots Suite. Create, manage, and segment contact lists for marketing campaigns, communications, and analytics. Lists supports both static manual lists and dynamic rules-based segments for automated contact management.
+Lists is a contact management and segmentation system within General Bots Suite.
+It stores static lists with manually edited membership and dynamic lists whose
+structured segment rules are persisted and materialized on refresh. The
+workspace has All Lists / Static / Dynamic tabs, a name search, an import
+dialog, a segment builder and a selected-list detail panel.
 
 ---
 
@@ -18,155 +22,133 @@ Lists is a contact management and segmentation system within General Bots Suite.
 
 | Action | Description |
 |--------|-------------|
-| **Create** | Build new contact lists |
-| **Edit** | Modify list properties and members |
-| **Delete** | Remove unused lists |
-| **Clone** | Duplicate lists for similar segments |
-| **Merge** | Combine multiple lists into one |
+| **Create** | `New List` opens a dialog with *List name*, *List type* (Static/Dynamic) and, for dynamic lists, *Query (for dynamic lists)* plus the structured segment builder |
+| **Edit** | Opens the same dialog pre-filled from the list, including its stored `criteria` segment |
+| **Delete** | Confirmation reads "Delete this list? This action cannot be undone." Deletes the list and its membership rows |
+| **Open** | Selecting a card shows the detail panel with type, member count, rule, description, updated date, and Edit / Members / Export / Delete actions |
+
+List names are trimmed and limited to 100 characters; list type must be `static`
+or `dynamic`. A static list cannot carry a segment rule (`400 Static lists
+cannot have a segment rule.`). A dynamic list persists its structured segment
+in `criteria`; when only legacy `query_text` is supplied it is compiled into the
+legacy segment model. Changing a list to static clears `query_text` and
+`criteria`. There is no clone or merge action.
 
 ### Static Lists
 
 | Feature | Description |
 |---------|-------------|
-| **Manual Add** | Add contacts one by one |
-| **Bulk Add** | Select multiple contacts |
-| **Remove** | Remove specific contacts |
-| **Sort** | Order by name, date, or custom field |
-| **Filter** | Find contacts within list |
+| **Manual Add** | The Members dialog searches the branch contact pool after at least two characters and lets you add by e-mail |
+| **Bulk Add** | The contact picker marks contacts already in the list and adds selected contacts sequentially |
+| **Remove** | Removes a single membership or selected memberships; the contact row and its other lists stay untouched |
+| **Search / Filter** | Filter by name or e-mail and by All / Subscribed / Unsubscribed, with a shown/unique member count |
+| **Undo** | Per-list, per-session undo stack reverses the last membership operation (add or remove) |
+| **Counts** | Member and contact counts are recomputed from membership rows on every write |
 
 ### Dynamic Lists
 
-| Feature | Description |
-|---------|-------------|
-| **Rules-Based** | Define inclusion criteria |
-| **Auto-Update** | Contacts added/removed automatically |
-| **Complex Logic** | AND/OR conditions |
-| **Real-Time** | Instant segment updates |
-| **Preview** | See matching contacts before saving |
-| **Structured segment builder** | Dynamic lists are authored as nested AND/OR conditions over contact fields, tags, owner, lifecycle, deal data, consent per channel and list membership. The preview reports matched and suppressed recipients; when the preview endpoint is absent the result is labelled as an offline sample estimate, not live data |
+The **Segment builder** dialog ("Define who belongs to an audience, preview the
+result, then save it as a list.") authors nested **All conditions (AND)** /
+**Any condition (OR)** groups. Groups can be nested up to three levels; an
+empty group or condition without a value is rejected, and `within_days`
+requires a positive whole number of days.
 
-### Import CSV
+| Field group | Fields and operators |
+|-------------|----------------------|
+| Contact fields | First name, Last name, Email, Company, City, Country — `is`, `is not`, `contains`, `does not contain` |
+| Tags | Tags — `contains`, `does not contain`; a value matches a whole tag, not a substring |
+| Owner | Owner — `is`, `is not` |
+| Lifecycle status | Active, Inactive, Lead, Prospect, Customer, Archived — `is`, `is not`, `is one of`, `is not one of` |
+| Deal | Deal value (number) — `is`, `is not`, greater/less comparisons; Deal stage (Opportunity, Won, Lost) — `is`, `is not`, `is one of`, `is not one of` |
+| Activity | Last activity — `is before`, `is after` (RFC 3339 or `YYYY-MM-DD`); `is within the last N days` (positive number) |
+| Consent per channel | Email, SMS, Push, WhatsApp consent — `is`, `is not` against Opted in, Opted out, Unknown |
+| List membership | List membership — `is one of`, `is not one of` |
 
-The import is previewed before anything is written
-(`botui/ui/suite/lists/modules/07_membership.js`). The file is parsed in the
-browser and classified into rows ready to import, duplicates (repeated inside
-the file or already in the list), suppressed rows (the contact already opted
-out) and invalid rows (no usable e-mail). The preview names the file, the time
-it was calculated and one selectable count per class; each count opens its
-rows with a safe reason. Only ready rows are posted; a failure is kept in a
-retryable list, and the result can undo exactly the memberships the import
-added without touching an unrelated subscription.
+The preview calls `POST /api/xrm/segments/preview` and reports matched and
+suppressed counts plus the first ten non-suppressed matches. Sample rows are
+shown only in an explicit demo/sample session and are labelled
+`SAMPLE DATA — OFFLINE ESTIMATE (not from server)`; otherwise a failed preview
+is labelled "Preview unavailable — access denied" or "Preview unavailable — no
+server response", never as live data. Saving the builder posts a dynamic list
+with its recursive segment; the server accepts both that wire shape and the
+legacy flat shape and normalizes it, and the dialog reports a failed save
+inline.
 
-| Feature | Description |
-|---------|-------------|
-| **Upload** | File picker |
-| **Source** | File name and calculation time |
-| **Validation** | Invalid rows are listed separately, never imported |
-| **Duplicate Handling** | Duplicates are counted and skipped |
-| **Suppression** | Already opted-out contacts stay suppressed, never imported |
-| **Retry** | Failed rows can be retried without re-uploading the file |
-| **Undo** | Removes only the memberships added by this import |
-| **Result** | Imported, failed and unique member counts |
+Refreshing a dynamic list (`POST /api/xrm/lists/:id/refresh`) replaces its
+membership with the current eligible, non-suppressed contacts, updates the
+member counts, records `criteria.meta` (query hash, member count, last refresh
+time) and reports matched, suppressed, member counts and drift. Refresh and
+preview of a stored rule refuse static lists with `400`; preview is
+side-effect-free and never writes membership rows. There is no background
+auto-update beyond calling refresh.
 
 ### Membership editing
 
 `GET/POST /api/xrm/lists/:id/members` and
 `DELETE /api/xrm/lists/:id/members/:contact_id`
-(`botserver/crates/botmarketing/src/list_members.rs`) edit membership only: the
-contact row and its other lists are never modified by removing somebody from a
-list. The member panel offers a search field, status filter chips (all,
-subscribed, unsubscribed), a contact picker that marks contacts already in the
-list, bulk removal and an undo button that applies the inverse membership
-operation. Filters, selection and undo history are kept per list for the
-session. Frequent commands carry an icon and a text label with keyboard
-equivalents (`/` search, `U` undo, `A` ask, `R` remove selected,
-`Ctrl`/`Cmd`+`Enter` add selected), and closing the panel restores focus to the
-control that opened it. The panel's "Ask why" button hands the list reference,
-member count, selection count and rule summary to Chat as an editable draft —
-it never sends automatically.
+(`botserver/crates/botmarketing/src/list_members.rs`) edit membership only:
+removing somebody from a list deletes the list-membership row and never
+modifies the contact or its other lists. Adding accepts a contact id or an
+e-mail address; a new e-mail creates the branch contact, normalize-lowercases
+it, and invalid or non-deliverable addresses (empty, missing domain, whitespace,
+comma/semicolon, angle brackets or control characters) are rejected with `400`.
+Writes are transactional and idempotent, returning `added`/`duplicate`,
+`removed`, `suppressed` and `unique_count`; when the contact is unsubscribed or
+the branch has an e-mail suppression row, the contact is marked unsubscribed and
+the response reports `suppressed: true`. The contact search endpoint requires at
+least two characters and returns at most 20 branch contacts.
+
+The member panel filters (All / Subscribed / Unsubscribed, search query),
+selection and undo history are kept per list for the session. Its controls carry
+icons, text labels and `aria-keyshortcuts`; closing the panel restores focus to
+the control that opened it. **Ask why** rechecks access, then opens the Chat
+handoff with only the list name, member count, selection count and rule summary
+(member details never leave the app).
+
+### Import CSV
+
+The import dialog ("Import contacts to list") selects a target list and a CSV
+file, and is previewed before anything is written
+(`botui/ui/suite/lists/modules/09_membership_import.js`). The browser parses
+quoted CSV fields and classifies rows into **included** (ready to import),
+**duplicates** (repeated in the file or already in the list), **suppressed**
+(the existing list contact already opted out; labelled "already opted out; kept
+suppressed") and **invalid** (no usable e-mail). The preview names the file, the
+time it was calculated and has one selectable count per class; each count opens
+its rows with a safe reason. **Import N rows** posts only ready rows
+sequentially; the result reports imported, failed and unique member counts, plus
+duplicates and suppressed counts returned by the API when present. Failed rows
+stay in a retryable list without re-uploading the file, and **Undo import**
+removes exactly the memberships that this import added without touching
+unrelated memberships.
 
 ### Export CSV
 
-| Feature | Description |
-|---------|-------------|
-| **Full Export** | Download entire list |
-| **Filtered Export** | Export based on criteria |
-| **Custom Fields** | Select specific columns |
-| **Schedule** | Automated export schedules |
-| **Format** | CSV, Excel, or JSON |
-
-### Segments
-
-| Feature | Description |
-|---------|-------------|
-| **Create Segment** | Define audience segments |
-| **Combine** | Union/intersection of lists |
-| **Exclude** | Remove contacts from segments |
-| **Track** | Monitor segment changes |
-| **Analytics** | Segment performance metrics |
+The card and detail **Export** action requests `GET /api/xrm/lists/:id/members`
+and downloads the list's actual members as CSV with columns
+`Name,Email,Subscribed`, quoted and prefixed with `'` when a cell begins with
+`=`, `+`, `-`, `@`, tab or carriage return; the filename is the sanitized list
+name plus `.csv`. A failure shows "Could not export this list." The toolbar
+Export downloads a client-side `lists-export.csv` of the loaded lists with
+columns `Name,Type,Members`. There is no filtered export, column picker,
+schedule, Excel or JSON export.
 
 ---
 
 ## Keyboard Shortcuts
 
+Shortcuts below apply to the open Members dialog unless noted (typing in an
+input, textarea, select or content-editable element suppresses them).
+
 | Shortcut | Action |
 |----------|--------|
-| `G` then `L` | Go to Lists |
-| `N` | Create new list |
-| `I` | Import CSV |
-| `E` | Export list |
-| `/` | Focus search |
-| `Ctrl+A` | Select all contacts |
-| `Del` | Remove selected |
-| `Esc` | Close modal |
-
----
-
-## Lists via Chat
-
-### Creating a List
-
-<div class="wa-chat">
-  <div class="wa-message user">
-    <div class="wa-bubble">
-      <p>Create a list</p>
-      <div class="wa-time">09:00</div>
-    </div>
-  </div>
-  <div class="wa-message bot">
-    <div class="wa-bubble">
-      <p>📋 New List Created</p>
-      <p>✅ List ready</p>
-      <p>📝 Name: Untitled List</p>
-      <p>📌 Type: Static</p>
-      <p>👥 Contacts: 0</p>
-      <p>🔧 Edit to add contacts and configure</p>
-      <div class="wa-time">09:00</div>
-    </div>
-  </div>
-</div>
-
-### Importing Contacts
-
-<div class="wa-chat">
-  <div class="wa-message user">
-    <div class="wa-bubble">
-      <p>Import contacts from CSV</p>
-      <div class="wa-time">09:05</div>
-    </div>
-  </div>
-  <div class="wa-message bot">
-    <div class="wa-bubble">
-      <p>📥 CSV Import Ready</p>
-      <p>📤 Upload your CSV file</p>
-      <p>📋 Supported columns:</p>
-      <p>- email, name, phone, company</p>
-      <p>- Custom fields supported</p>
-      <p>🔧 I'll help map columns after upload</p>
-      <div class="wa-time">09:05</div>
-    </div>
-  </div>
-</div>
+| `/` | Focus member search |
+| `U` | Undo the last membership change |
+| `A` | Ask why in Chat |
+| `R` | Remove selected members |
+| `Ctrl`/`Cmd`+`Enter` | Add selected contacts |
+| `Enter` / `Space` on a focused list card | Open the list detail panel |
+| `Esc` | Close the members, list, delete, import or segment-builder dialog |
 
 ---
 
@@ -174,17 +156,19 @@ it never sends automatically.
 
 | Endpoint | Method | Description |
 |----------|--------|-------------|
-| `/api/lists` | GET | List all lists |
-| `/api/lists` | POST | Create new list |
-| `/api/lists/:id` | GET | Get list details |
-| `/api/lists/:id` | PUT | Update list |
-| `/api/lists/:id` | DELETE | Delete list |
-| `/api/lists/:id/contacts` | GET | Get list contacts |
-| `/api/lists/:id/contacts` | POST | Add contacts to list |
-| `/api/lists/:id/contacts/:contactId` | DELETE | Remove contact |
-| `/api/lists/import` | POST | Import CSV |
-| `/api/lists/:id/export` | GET | Export list |
-| `/api/lists/segments` | GET | List all segments |
+| `/api/xrm/lists` | GET | List branch lists |
+| `/api/xrm/lists` | POST | Create static or dynamic list; validate name, type and segment |
+| `/api/xrm/lists/:id` | GET | Get list details |
+| `/api/xrm/lists/:id` | PUT | Update list name/type/query/segment; static lists reject a segment |
+| `/api/xrm/lists/:id` | DELETE | Delete list and its membership rows (`404` if not in branch) |
+| `/api/xrm/lists/:id/preview` | POST | Side-effect-free preview of the stored or supplied segment, counts and drift |
+| `/api/xrm/lists/:id/refresh` | POST | Materialize eligible membership and update snapshot metadata (dynamic only) |
+| `/api/xrm/lists/segment/fields` | GET | Segment field catalog |
+| `/api/xrm/segments/preview` | POST | Validate and preview a recursive wire segment (`matched`, `suppressed`, `matches`) |
+| `/api/xrm/lists/contacts/search` | GET | Search branch contacts for the picker (`q` length >= 2, limit 20) |
+| `/api/xrm/lists/:id/members` | GET | List members with `subscribed` and `unique_count` |
+| `/api/xrm/lists/:id/members` | POST | Add membership by `contact_id` or `email`; returns `added`, `duplicate`, `suppressed`, `unique_count` |
+| `/api/xrm/lists/:id/members/:contact_id` | DELETE | Remove membership only; returns `removed`, `contact_id`, `unique_count` |
 
 ---
 

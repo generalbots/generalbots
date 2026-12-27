@@ -136,6 +136,16 @@ The **Email** tab in CRM shows all emails linked to the selected contact. Click 
 
 Click **Compose Email** to open the email modal which posts to `POST /api/xrm/email/send`. The email is automatically linked to the contact via `email_crm_links`.
 
+## Selling-organization customer timeline
+
+The XRM workspace mounts a **Customer timeline** panel above the main tab panels for staff with an active selling-organization grant. A **Selling organization** selector lists the granted seller workspaces, a **Customer** selector filters to **All customers** or one linked customer, and **Refresh** reloads the panel using `GET /api/xrm/provider-timeline`. The panel shows event counts (total events, signups, quotes, invoices paid, renewals, refunds), the commercial event list and a **Needs review** block.
+
+Each event renders its lifecycle label (signup, quote requested/accepted/declined, order created/cancelled, payment settled/failed, renewal charged, refund, provisioning started/failed, subscription ended, or a generic commercial event), a status badge when not processed (Pending, Failed, Needs review), the customer name, time, amount and currency, the owner or **Unassigned**, and server-supplied deep links: **Open quote**, **Open invoice** and **View service**. A provider-owned account opened in the record drawer also mounts the same timeline for its stored provider/customer organization pair; the server also exposes an account-scoped `GET /api/xrm/accounts/:id/saas-activity` endpoint that resolves that pair from the account.
+
+Access is derived only from the verified actor and active selling-organization grants; revoked grants and unknown roles carry no access, and the timeline reads seller-owned commercial events, links and review items without reading buyer CRM content. The panel reports refusal honestly: no grant shows **No selling-organization workspace is assigned to your role.**; `401` shows **Sign in to view the selling-organization timeline.**; `403` shows **Your role does not include access to this selling-organization workspace.**; a failed load shows **Could not load the customer timeline. Try again.**; an empty timeline shows **No commercial events recorded yet.** The account drawer uses **You do not have access to this selling-organization timeline.** for a denied account timeline. Responses from an older provider or customer selection are ignored so a slow request cannot overwrite the current selection.
+
+When the server marks synchronization incomplete (open review items, or pending, failed or review events) and the grant includes retry capability, the panel shows an **Audit reason** field and **Retry sync** button. A reason of at least four characters is required. `POST /api/xrm/provider-timeline/retry` records an audited safe projection retry (it does not rerun payments or provisioning), resolves review items whose event is processed, and reloads the panel; success announces **Retry queued for the authorized sync worker.** and failure announces **Retry could not be queued. Try again.** The account drawer exposes the same retry action. The endpoint contract, role scopes and response fields are in the [XRM API reference](../../08-rest-api-tools/crm-api.md#selling-organization-timeline-4238).
+
 ## Enabling XRM (formerly CRM)
 
 Add `xrm` to `apps=` in `botserver/.product`:
@@ -166,6 +176,9 @@ apps=...,xrm
 | `/api/xrm/search` | GET | Search across all XRM entities |
 | `/api/xrm/campaigns` | GET, POST | List and create campaigns |
 | `/api/xrm/lists` | GET, POST | List and create marketing lists |
+| `/api/xrm/provider-timeline` | GET | Selling-organization customer timeline, event counts and review items |
+| `/api/xrm/provider-timeline/retry` | POST | Queue an audited safe projection retry |
+| `/api/xrm/accounts/:id/saas-activity` | GET | Account-scoped customer timeline for a provider-owned account |
 
 ---
 

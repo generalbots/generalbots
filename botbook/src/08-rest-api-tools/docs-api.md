@@ -26,6 +26,7 @@ as ProseMirror JSON. `Document.content` is markup; every renderer converts it.
 | Export / import | `GET export/{pdf,docx,odt,md,html,txt}`, `POST import`, `GET /api/files/office-preview` |
 | Comments | `POST comment`, `POST comment/{reply,resolve,delete}`, `GET comments` |
 | Track changes | `POST track-changes/enable`, `POST track-changes/{accept-reject,accept-reject-all}`, `GET track-changes` |
+| DOCX revisions | `GET :id/revisions`, `POST :id/revisions/track`, `POST :id/revisions/decide` |
 | Structure | `POST toc/generate`, `POST toc/update`, `POST outline`, `POST compare`, `GET :id/ast` |
 | Notes and styles | `POST footnote`, `POST footnote/update`, `POST footnote/delete`, `GET footnotes`, the same four for `endnote`, `POST style`, `POST style/update`, `POST style/delete`, `POST style/apply`, `GET styles` |
 | Templates | `GET template/{blank,meeting,report,letter}` |
@@ -113,13 +114,16 @@ expired token answers the same `404` — no existence hint
 ### Citation-only KB search
 
 `GET /api/docs/kb/search?q=<text>&limit=<n>` searches the in-process index built
-from saved documents. Hits are permission-filtered by tenant and document ACL
-and contain citation identity only — never document bytes. `q` is required
-(whitespace-only is rejected), `limit` defaults to 10 and is capped at 50; the
-answers are fixed: `query is required`, `limit must be between 1 and 50` (both
-`400`) and `authentication required` (`401`). The body is `{"hits": [...]}`
-with `id, document_id, file, version, source_ref, section, score`
-(`handlers_api/kb_search.rs:103-163`).
+from saved and ingested documents. Hits are permission-filtered by tenant and
+document ACL and contain citation identity only — never document bytes. `q` is
+required (whitespace-only is rejected), `limit` defaults to 10 and is capped at
+50; the answers are fixed: `query is required`, `limit must be between 1 and 50`
+(both `400`) and `authentication required` (`401`). The body is
+`{hits, found, not_found, message}`: each hit carries `id, document_id, file,
+version, source_ref, section, score, citation` (the citation label is
+`file · source · [section] · vN`), `found` is true when hits exist, `not_found`
+is its inverse, and `message` is `Found N cited passage(s).` or
+`Not found in the knowledge base.` (`handlers_api/kb_search.rs:103-180`).
 
 ## AI
 
@@ -168,9 +172,11 @@ owner-only.
 
 `POST /api/docs/import` is `multipart/form-data` with one `file` field. The
 extension, the declared content type and the magic bytes must agree; macro
-parts are stripped before conversion. It returns the created `Document` plus a
-`notices` array when executable parts were removed
-(`handlers_api/import.rs:94-290`, `import_security.rs:258-280`).
+parts are stripped before conversion. Secrets and PII are redacted from the
+converted content before the document is saved or projected to the KB; only the
+number of findings is logged, never the matched value. It returns the created
+`Document` plus a `notices` array when executable parts were removed
+(`handlers_api/import.rs:94-300`, `import_security.rs:258-280`).
 
 `GET /api/files/office-preview` renders an office file for the app's preview
 pane; it is registered by the Docs router
@@ -203,6 +209,62 @@ takes `{doc_id, accept}`, requires an admin role, and answers `403` for a
 non-admin or an unresolved caller. `GET /api/docs/track-changes?doc_id=<id>`
 returns `{changes, enabled}` with `TrackChange` rows
 (`types_core.rs:5-16`, `handlers_api/track_changes.rs:99-280`).
+
+## DOCX tracked text revisions
+
+These routes (#4830) operate on pending WordprocessingML text revisions in the
+stored DOCX package (`word/document.xml`) of a document saved in Docs. They are
+separate from the JSON `track-changes` family above. The pure resolution rule is
+`botooxml::text_revision::resolve_text_revision`; the native server wraps it
+with XML scan/rewrite in `botdocs::docx_fidelity::revisions`, and the WASM build
+exports the same rule through `gb_resolve_text_revision` with the bounded
+`GBRV1` line codec.
+
+| Route | Body / query | Contract |
+|---|---|---|
+| `GET /api/docs/:id/revisions?view=markup\|original\|final` | `view` defaults to `markup` | Returns `{id, view, version, revisions}` where `revisions` is `{part, original_text, final_text, pending[], paragraphs[]}`. `pending[]` items carry `part, paragraph, revision_id, kind` (`insert`/`delete`), `author, date, text, bold, italic, underline, markup_start, markup_end`; paragraphs carry `index, original_text, final_text, markup_text, runs[], revisions[]`, and runs carry `text, bold, italic, underline, protected, mark {kind, id} \| null`. A bad view answers `400 docx_revision_invalid_view`. This is a read: any caller who can resolve the document (owner or ACL view grant) may read it. |
+| `POST /api/docs/:id/revisions/track` | `{paragraph, start, end, replacement, expected_version?}` | Requires `Capability::Edit` under the persisted review matrix. `start`/`end` are UTF-8 byte offsets in the paragraph's displayed text. Tracks one replacement inside a single plain run: splits prefix/tail, emits `w:del` (`w:delText`) for removed text and `w:ins` (`w:t`) for the replacement with new numeric `w:id`s, preserving run properties, whitespace and XML escaping. The author is the authenticated user's display name and the date is server UTC; the replacement is limited to 8192 bytes. Answers `{id, changed, version, previous_version, revisions}`. |
+| `POST /api/docs/:id/revisions/decide` | `{revision_id, kind, decision, selection_start?, selection_end?, expected_version?}` | Requires `Capability::Review`. `kind` is `insert` or `delete`; `decision` is `accept` or `reject`. An accepted insertion becomes ordinary text, a rejected insertion is removed, an accepted deletion is removed, and a rejected deletion becomes ordinary `w:t` text. Neighbouring revisions stay pending. Answers the same `DocxRevisionResponse` shape. |
+
+**Scanning and refusals.** Scanning rejects tracked moves (`w:moveFrom`,
+`w:moveTo`) as `unsupported-move`, nested/overlapping revisions as
+`overlapping-revision`, duplicate or missing `w:id`s, fields as
+`protected-field`, and unsupported markup. Tracking also refuses selections that
+cross more than one run, protected fields, or `rPrChange`. A decision with no
+matching revision id/kind answers `404 revision-not-found`; a decision that
+changes nothing answers `changed: false` and writes no object. The shared
+resolver has a 1 MiB text limit per paragraph request.
+
+**Persistence, ownership and failures.** A write reuses the owner namespace,
+document save lock, optimistic version check, Drive-binding refusal and
+package/fingerprint persistence used by story saves. A stale `expected_version`
+answers `409 doc_save_version_conflict` with the current revision and body; a
+document still bound to a Drive source answers `409 docx_revision_drive_bound`;
+a document whose HTML carries header/footer editor zones answers
+`409 docx_revision_editor_zones`; invalid ids answer
+`400 docx_revision_invalid_document_id`; a missing document or package answers
+`404`; unreadable packages and conversion failures answer `422`; storage failure
+answers `502 docx_revision_storage_failed`; an unreadable permission store
+answers `500 docx_revision_permissions_failed`. Ownership is resolved as the
+caller's own document (`owner`) or the ACL owner plus the caller's role (default
+`viewer` when no role row exists), then the persisted permission matrix decides
+`edit`/`review`; a denial answers `403 docs_acl_denied` with
+`reason: "insufficient-role"` and no document id. A changed write rewrites the
+DOCX package, re-renders HTML, updates metadata and increments the document
+version. Refused or no-op calls leave the stored body, metadata and package
+byte-identical. There is no separate audit object for revisions; failures are
+logged server-side while the existing document version/history remains the
+record of successful writes.
+
+**Browser preview path.** The Docs review panel loads `GET …/revisions?view=markup`
+and previews through a classic Web Worker (`docs-revisions-worker.js`) running
+`botooxml.wasm` with the `GBRV1` codec; offsets are converted from DOM
+characters to UTF-8 bytes (`docs-revisions-codec.js`). If the worker is absent,
+disabled, fails, times out or returns an unsupported result, the controller
+falls back to the authorized server `GET /api/docs/:id/revisions?view=…`
+calculation. Preview responses never report `saved`; only the explicit
+`POST …/revisions/decide` write changes server state. A late preview response
+whose selection, serial or revision token moved on is ignored.
 
 ## Table of contents, outline, notes and styles
 
@@ -264,12 +326,15 @@ are not part of `/api/docs`, and are the surface the UI uses.
 
 | Status | Cause |
 |---|---|
-| `400` | Missing `id`/`doc_id`, reserved id `"current"`, malformed body, invalid KB query |
+| `400` | Missing `id`/`doc_id`, reserved id `"current"`, malformed body, invalid KB query, invalid DOCX revision id/view/kind/decision, replacement over 8192 bytes |
 | `401` | No verified principal (`{"error": "authentication required"}`) |
-| `403` | Object ACL denied (`code: "docs_acl_denied"`), foreign Drive bucket, non-admin accept-all |
-| `404` | Document, style or share token not found |
+| `403` | Object ACL denied (`code: "docs_acl_denied"`), foreign Drive bucket, non-admin accept-all, DOCX revision caller lacks `edit`/`review` capability |
+| `404` | Document, style, share token, DOCX package or tracked revision not found |
+| `409` | Stale `expected_version` (`doc_save_version_conflict`), drive-bound DOCX revision write, or header/footer editor zones on a revision write |
 | `413`/`429`/`507` | Admission gate refuses an oversized or over-budget save/export/import (`handlers_api/admission.rs`) |
-| `500` | Storage failure; detail logged and sanitized |
+| `422` | DOCX revision refused: protected field, unsupported move/markup, overlapping/duplicate revision, invalid selection, unreadable package or conversion failure |
+| `500` | Storage failure or unreadable review permissions; detail logged and sanitized |
+| `502` | DOCX revision package storage failed (`docx_revision_storage_failed`) |
 
 ## See Also
 

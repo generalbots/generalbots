@@ -154,6 +154,43 @@ Detailed task management with priorities and assignments.
 | **Track Time** | Log time spent on tasks |
 | **Set Dependencies** | Link tasks that must be completed in sequence |
 
+### Timeclock actuals
+
+**Review Timeclock hours** in the project toolbar (and the review panel inside the
+actuals dialog; `botui/ui/suite/project/project-tracking-timeclock.js`) previews
+confirmed Timeclock workdays through `GET /api/projects/:id/timeclock-actuals`
+(alias `GET /api/projects/:id/timeclock`). Only confirmed allocations whose Tasks
+record has an explicit reviewer-confirmed link to a work activity are eligible.
+Open shifts, breaks and unassigned time stay out, and attendance or employee data
+never enters the Project payload. Reviewers see each workday/activity row with
+current hours, confirmed contribution, proposed total and review state
+(`ready`, `no_change`, `conflict`), plus unmapped work staying in Tasks and
+unresolved conflicts; read-only project viewers see only non-conflict rows.
+
+Linking is explicit through `POST /api/projects/:id/timeclock-links` with
+`source_task_id`, `activity_id` and optional `base_revision`. The server never
+guesses a mapping, refuses summary rows, milestones and non-work rows, treats
+reusing the same active link as an idempotent no-op, and moving a link to another
+activity deactivates the previous record so its history and applied
+contributions remain intact. A Tasks record with multiple active links, a missing
+or ineligible target row, or an unreconciled prior contribution is reported as a
+conflict.
+
+Applying confirmed hours (`POST /api/projects/:id/timeclock-actuals/apply`;
+alias `POST /api/projects/:id/timeclock-actuals`) stores each allocation's hours
+on the linked activity's actual-work row with its allocation id and source
+revision. Every confirmed allocation is applied once: a replay is a no-op even
+with an older revision, a corrected allocation revision replaces only its own
+contribution while preserving manual entries on the same date, and changing the
+link after an apply requires review before reallocating the historical
+contribution. Validation or reconciliation issues (for example a missing project
+status date, a workday after the status date, or a missing task actual start)
+return `422` with code `timeclock_review_required` and leave the project
+unchanged. A stale `base_revision` for a real change returns `409` with code
+`revision_conflict`. Unavailable allocation storage returns `503` with code
+`transient_storage` and nothing is applied. The apply request can also store the
+project status date.
+
 ### Resources
 
 Resource allocation and capacity planning.
@@ -269,6 +306,11 @@ Project operations are available via REST API:
 | `/api/projects/:id/gantt` | GET | Get Gantt chart data |
 | `/api/projects/:id/resources` | GET | Get resource allocation |
 | `/api/projects/:id/milestones` | GET | List project milestones |
+| `/api/projects/:id/timeclock-actuals` | GET | Preview Timeclock workdays linked to project activities |
+| `/api/projects/:id/timeclock-actuals` | POST | Apply confirmed linked Timeclock hours once (alias of `/apply`) |
+| `/api/projects/:id/timeclock-actuals/apply` | POST | Apply confirmed linked Timeclock hours once |
+| `/api/projects/:id/timeclock` | GET | Alias of the Timeclock actuals preview |
+| `/api/projects/:id/timeclock-links` | POST | Confirm or move an explicit Tasks record → activity link |
 
 ---
 
@@ -278,4 +320,5 @@ Project operations are available via REST API:
 - [Goals App](./goals.md) — Align projects with strategic objectives
 - [Calendar App](./calendar.md) — Schedule project meetings and deadlines
 - [Drive App](./drive.md) — Store project documents and files
+- [Time Clock](./timeclock.md) — Daily hours allocations linked to project activities
 - [Suite Manual](../suite-manual.md) — Full Suite overview

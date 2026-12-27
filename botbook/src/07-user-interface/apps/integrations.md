@@ -110,6 +110,101 @@ Manage your active integrations:
 - **Disable** — Temporarily disable without deleting
 - **Remove** — Disconnect and remove integration
 
+### Publishing Destinations
+
+Integrations exposes the shared publishing contract used by publishing surfaces
+such as Campaigns. The **Publishing capabilities and connections** panel loads
+`GET /api/apps/integrations/publishing/capabilities` and the workspace's
+sanitized connections from `GET /api/bots/:bot_id/publishing/connections`.
+Provider details add a **Publishing contract** section with the same media
+limits, auth kind, target selectors, scopes and connection health. Sanitized
+connection records omit Vault paths, credentials and unrelated configuration;
+health is one of `healthy`, `expiring_soon`, `unverified`, `error`, `expired`,
+`needs_reauth` or `revoked`, and only healthy or expiring-soon connections are
+publishable. **Connect**, **Reconnect** and **Disconnect** act on the underlying
+integration connection.
+
+#### Shared publishing contract and outbox
+
+One typed contract covers every destination. A publish request names its
+`source_id`, `source_kind`, `destination`, `media_kind` (`text`, `image`,
+`video` or `link`), optional asset URL/bytes, caption, link, schedule, target
+account/page/channel, non-secret metadata and a client-generated
+`idempotency_key`. Validation rejects empty or overlong keys, non-http(s)
+asset/link URLs, control characters, missing assets/captions and metadata keys
+that look like credentials (`token`, `secret`, `password`, `credential`,
+`apikey`, `api_key`, `authorization`, `cookie`, `session`).
+
+- `GET /api/bots/:bot_id/publishing/outbox` lists per-destination receipts,
+  optionally filtered by `source_id` and `source_kind`; `POST` enqueues.
+- Idempotency is scoped to `source_id + destination + idempotency_key` and
+  bound to a SHA-256 content fingerprint. Replaying the same key with the same
+  content returns the stored receipt (`deduped: true`); reusing it for different
+  content returns 409 `idempotency_conflict`.
+- Receipt statuses are `queued`, `in_progress`, `published`, `failed` and
+  `skipped`; each receipt records destination, media kind, target, connection
+  id, attempts, remote id, permalink and error.
+- `POST /api/bots/:bot_id/publishing/outbox/:receipt_id/retry` requeues only a
+  failed receipt; any other status returns 409 `receipt_not_failed` and
+  published destinations are never resent. Campaign publishing displays these
+  per-destination receipts and offers Retry only for failed rows.
+- `POST /api/bots/:bot_id/publishing/outbox/process` currently processes due
+  queued Discord receipts only: it loads the active Discord connection's Vault
+  envelope, runs the shared worker and records each terminal receipt.
+- Validation and unsupported-media errors return 422; a missing active
+  connection returns 422 `connection_required`; an expired connection returns
+  409 `connection_expired`; a provider failure returns 502; unavailable
+  publishing storage returns 503 `storage_unavailable`.
+
+| Destination | Media | Limits | Auth and targets |
+|-------------|-------|--------|------------------|
+| **Bluesky** | text, image, video, link | Text 300 characters and 3,000 bytes; images PNG/JPEG/GIF/WebP up to 1,000,000 bytes; video MP4 up to 300,000,000 bytes and 180 seconds; aspect ratio 0.05–20 | Protocol auth (`protocol`): handle/identifier and app password stored in Vault; connection required; target `account`; async upload and polling; no token refresh |
+| **Discord** | text, image, video, link | Message 2,000 characters; images PNG/JPEG/GIF/WebP and video MP4/WebM up to 10 MiB each; one attachment per post | Token auth (`token`): webhook URL or bot token stored in Vault; connection required; targets `channel`, `guild`; synchronous publish; no token refresh |
+
+#### Bluesky publishing
+
+Connecting Bluesky in Integrations asks for a handle or DID and a dedicated app
+password. Both values stay in the Vault envelope and are stripped from the
+non-secret connection configuration. Publishing validates media locally before
+upload: text length/bytes, image size, type and aspect ratio, and MP4 video
+size, duration and aspect ratio. Links and hashtags become AT Protocol
+rich-text facets, images use `com.atproto.repo.uploadBlob`, and video jobs use
+`app.bsky.video.uploadVideo` plus `app.bsky.video.getJobStatus` polling until
+processing completes. Provider errors are redacted so handles and app passwords
+never appear in receipts.
+
+#### Discord publishing
+
+Connecting Discord in Integrations accepts either a channel webhook URL or a
+bot token (not both; one is required). The webhook URL or bot token stays in
+the Vault envelope, while numeric `guild_id` and `channel_id` values are
+non-secret connection configuration. Bot-token connections show a **Discord
+channel** picker in the provider details: **Load guilds** discovers guilds,
+then writable text or announcement channels for the selected guild, and **Save
+channel** verifies the channel is writable and belongs to the selected guild
+before persisting it. Webhook connections stay pinned to the webhook's fixed
+channel and the picker says so; rotating the webhook URL changes the channel.
+
+Discord publishes text, images, videos and links through the stored webhook or
+bot token, validating character limits, attachment size, PNG/JPEG/GIF/WebP and
+MP4/WebM types, declared-versus-detected MIME and the one-attachment limit
+before calling Discord. Receipts record the Discord message id and channel
+permalink. Permission, rate-limit, channel-type and file-size failures are
+reported per receipt without falling back to another channel.
+
+#### Publishing API
+
+| Endpoint | Method | Purpose |
+|----------|--------|---------|
+| `/api/apps/integrations/publishing/capabilities` | GET | Capability matrix, media kinds, receipt statuses and contract metadata |
+| `/api/bots/:bot_id/publishing/connections` | GET | Sanitized publishing connection health and targets |
+| `/api/bots/:bot_id/publishing/outbox` | GET, POST | List receipts or enqueue one destination |
+| `/api/bots/:bot_id/publishing/outbox/:receipt_id/retry` | POST | Retry a failed receipt only |
+| `/api/bots/:bot_id/publishing/outbox/process` | POST | Process due queued Discord receipts |
+| `/api/bots/:bot_id/integration-connections/:connection_id/discord/guilds` | GET | Discover Discord guilds for a bot-token connection |
+| `/api/bots/:bot_id/integration-connections/:connection_id/discord/guilds/:guild_id/channels` | GET | List writable channels in a guild |
+| `/api/bots/:bot_id/integration-connections/:connection_id/discord/channel` | POST | Validate and save the selected Discord channel |
+
 ### ETL Jobs
 
 Create and schedule data transformation jobs:
@@ -244,6 +339,7 @@ is its replacement.
 - [Database](../../12-ecosystem-reference/dev-tools/database.md) — Direct database connections
 - [Analytics](./analytics.md) — Visualize data from integrations
 - [Admin](./admin.md) — Integration permissions and administration
+- [Secrets Management](../../10-configuration-deployment/secrets-management.md) — Vault storage for connection credentials
 
 > The standalone Sources app page was merged into this app's **Data Sources**
 > tab. MCP server configuration (`mcp.csv`), @mention behavior and BYOK keys

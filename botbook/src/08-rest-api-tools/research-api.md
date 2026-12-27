@@ -2,10 +2,11 @@
 
 The research surface serves the **Research** app: a search box that answers from
 the bot's knowledge base, a list of collections, a prompt shelf and a web-search
-fallback chain. It is not a document store with typed JSON resources — most
-handlers answer **HTML fragments** for HTMX, and the few JSON answers are small
-(value counts, provider results). This page documents what the handlers actually
-do; the earlier version of this page described a REST design (collections with
+fallback chain. Most `/api/ui/research` handlers answer **HTML fragments** for
+HTMX, and the few JSON answers there are small (value counts, provider results).
+A separate JSON surface at `/api/research` returns cited KB answers and the
+project/findings endpoints. This page documents what the handlers actually do;
+the earlier version of this page described a REST design (collections with
 pagination, items, saved history, report objects) that is not implemented.
 
 ## Table of Contents
@@ -13,6 +14,7 @@ pagination, items, saved history, report objects) that is not implemented.
 - [Where it runs](#where-it-runs)
 - [Authentication and tenant scope](#authentication-and-tenant-scope)
 - [Route inventory](#route-inventory)
+- [Cited answer and projects](#cited-answer-and-projects)
 - [Collections](#collections)
   - [List — `GET /api/ui/research/collections`](#list--get-apiuiresearchcollections)
   - [Create — `POST /api/ui/research/collections/new`](#create--post-apiuiresearchcollectionsnew)
@@ -53,6 +55,11 @@ page that fetches `/api/ui/research/collections` and links to
 | Any authenticated role | allowed; there is no role or permission requirement on the prefix | same rows (empty role list) |
 | Authenticated, but token carries no `branch_id` | handlers run with a scope that matches no row (`AND 1 = 0`), so lists come back empty and file-backed answers degrade to their empty state — no 403 | `botresearch/src/bot_scope_clause.rs:33-77`, `:354-362` |
 
+The JSON `/api/research/**` family is also in the authenticated route table
+(GET, POST, PUT and DELETE with an empty role list:
+`botsecurity-auth/src/rbac_middleware/routes_user/app_routes.rs`), so any
+authenticated caller reaches the prefix; the handlers enforce the branch scope.
+
 Scope is resolved from the verified JWT branch claim, then narrowed to that
 branch's default bot (`bots.is_default_for_branch = TRUE`, oldest first). There
 is deliberately no process-global default bot: that lookup leaked one tenant's
@@ -76,9 +83,9 @@ calls (`scripts/gen_api_reference.py:99`), so the table below is the inventory.
 | GET | `/recent` | HTML: last 8 distinct recent queries |
 | GET | `/trending` | HTML: query-count tag list |
 | GET | `/prompts` | HTML prompt cards derived from collection names |
-| GET | `/export/citations?q=` | HTML `<script>` that copies BibTeX to the clipboard |
+| GET | `/export/citations?q=` | HTML `<script>` that copies BibTeX to the clipboard; `&format=json` returns `{bibtex, count}` |
 | GET | `/source-counts` | JSON counts `{all, web, docs, kb}` |
-| GET | `/sources` | JSON `{sources:[…]}` |
+| GET | `/sources` | HTML source rows filtered by `category` (`all`/`kb`/`web`/`docs` or collection name) |
 | POST | `/collections/save` | JSON `{ok, saved}` |
 | POST | `/share` | JSON `{ok, share_url}` |
 | POST | `/web/search` | JSON provider results |
@@ -86,9 +93,38 @@ calls (`scripts/gen_api_reference.py:99`), so the table below is the inventory.
 | POST | `/web/deep` | JSON synthesized answer over multiple searches |
 | GET | `/web/history` | HTML history grouped by query |
 | GET | `/web/instant` | JSON DuckDuckGo instant answer |
+| GET | `/api/research?q=` (separate prefix) | JSON `gb-research-citation` answer, hits and not-found state |
+| GET | `/api/research/:id` (separate prefix) | JSON project with findings |
+| POST | `/api/research/:id/findings` (separate prefix) | JSON `{ok, id}` after adding a finding |
 
-Router sources: `botresearch/src/configure_research_routes.rs:4-26` and
-`web_search/configure_web_search_routes.rs:3-12`.
+Router sources: `botresearch/src/configure_research_routes.rs:4-30`,
+`web_search/configure_web_search_routes.rs:3-12` and the route constants in
+`botresearch/src/lib.rs`.
+
+## Cited answer and projects
+
+`/api/research` is the JSON citation surface added for imported KB documents;
+its route constants are assembled in `configure_research_routes.rs`. It uses the
+same branch-scoped bot resolution as the HTML handlers and never calls an LLM.
+
+| Route | Contract |
+|---|---|
+| `GET /api/research?q=<text>&limit=<n>` (alias `query=`) | Searches up to 500 `kb_documents` rows in the caller's bot scope, scoring query tokens (stopwords and tokens shorter than 2 are dropped) against file path, collection name and metadata JSON. `limit` defaults to `5` and is clamped to `1..20`. |
+| `GET /api/research/:id` | Returns the branch-scoped `research_projects` row and its findings (newest first, up to 100). Invalid UUID `400`; unresolved scope or unknown/out-of-scope project `404`. Body: `{id, name, title, description, status, tags, created_at, findings[], findings_count, sources_count, insights_count, progress}`; `sources_count` and `progress` are literal `0` and `insights_count` mirrors the findings count. |
+| `POST /api/research/:id/findings` | Body `{title, content?, finding_type?}` (`finding_type` defaults to `note`). Requires an integer UUID and non-empty title, resolves a branch-scoped project (`403 error-permission-denied` without scope, `404` when the project is not in scope), and inserts a `draft` finding with empty `supporting_sources`/`related_findings` and nil `created_by`. Answers `{ok: true, id}`. |
+
+The search response carries `format: "gb-research-citation"`, `query`, `found`,
+`not_found`, `answer`, `citations`, `hits` and `service: "available"`.
+With a match, `answer` joins each hit as `answer [citation]` (falling back to the
+file path), `citations[]` carry `id, file, collection, title, citation, locator,
+version, sha256, destination`, and `hits[]` carry `score`, `citation` and
+`answer`. With no match it answers `found: false`, `not_found: true`,
+`answer: "Not found in the knowledge base."` and empty arrays. An empty query
+answers `found: false`, `not_found: false`, `answer: null`, empty arrays and the
+scanned `documents` count. The citation metadata comes from the KB rows written
+by legacy document ingestion (see
+[Migration](../07-user-interface/apps/migration.md#legacy-documents)) and the
+same documents feed `GET /api/docs/kb/search` (see [Docs API](docs-api.md)).
 
 ## Collections
 
@@ -191,14 +227,17 @@ knowledge base”, “Find recent documents”, “Search across sources”).
 ## Source counts and sources
 
 `GET /source-counts` answers `{all, web, docs, kb}` where `all` and `kb` are the
-same `COUNT(*)` of `kb_documents`, `docs = all - web`, and **`web` is the literal
-`0`** (`bot_scope_clause.rs:86-114`). Web sources are not counted.
+same `COUNT(*)` of `kb_documents`, `web` counts rows whose metadata carries
+`url`, `source_url` or `href`, and `docs = all - web`
+(`bot_scope_clause.rs:86-114`).
 
-`GET /sources` answers `{sources:[…]}` — the distinct `collection_name` values
-of `kb_documents`, optionally filtered by `LIKE %value%`
-(`handle_export_citations.rs:90-140`). The filter is read from the **`q`**
-parameter (`:95`), while the app sends `category`
-(`research-inline.js:184`); the category click therefore lists every source.
+`GET /sources` answers `{sources:[…]}` as HTML source rows; the handler reads
+`category` first and falls back to `q`
+(`handle_export_citations.rs:90-180`). Categories `all`, `kb` and `knowledge`
+list the whole scoped KB; `web` lists rows carrying a URL in metadata; `docs` and
+`documents` list the complementary non-web rows; any other category filters
+`collection_name ILIKE %value%`. The app sends `category`, so its category clicks
+now filter as labelled.
 
 ## Save and share
 
@@ -334,8 +373,6 @@ The following were documented before and do not exist in the code:
 | Defect | Evidence |
 |---|---|
 | “New collection” button posts no body → 400 | `research-templates.js:6` vs `NewCollectionRequest` (`lib.rs:69-72`) |
-| `?category=` filter on `/sources` is ignored (handler reads `q`) | `handle_export_citations.rs:95`, `research-inline.js:184` |
-| `/source-counts` always reports `web: 0` | `bot_scope_clause.rs:103-113` |
 
 Saved answers are no longer write-only: reopening the owning collection reads
 both its knowledge-base documents and its saved items, and storage errors are

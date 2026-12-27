@@ -38,7 +38,10 @@ General Bots uses a layered approach to configuration and secrets management. Th
   - [3. Enable Audit Logging](#3-enable-audit-logging)
   - [4. Rotate Secrets Regularly](#4-rotate-secrets-regularly)
   - [5. Backup Vault Data](#5-backup-vault-data)
-- [No UI Needed](#no-ui-needed)
+- [Vault App](#vault-app)
+  - [Step-up confirmation](#step-up-confirmation)
+  - [Sharing and audit](#sharing-and-audit)
+  - [Sample fixture](#sample-fixture)
   - [When Admins Need Access](#when-admins-need-access)
 - [Relationship Summary](#relationship-summary)
 - [Vault Paths Reference](#vault-paths-reference)
@@ -280,7 +283,10 @@ vault kv put gbo/vdi \
 
 ### Automatic Management
 
-**Secrets are managed automatically** - you don't need a UI for day-to-day operations:
+**Runtime service secrets are managed automatically** - service startup and
+runtime lookups fetch credentials from Vault without manual steps. The Vault
+app described below is the management surface for organization credential
+metadata and secrets, not a replacement for this automatic loading:
 
 | Action | How It Works |
 |--------|--------------|
@@ -785,22 +791,106 @@ vault operator raft snapshot save backup.snap
 tar -czf vault-backup.tar.gz botserver-stack/data/vault/
 ```
 
-## No UI Needed
+## Vault App
 
-**You don't need to expose a UI for secrets management** because:
+General Bots Suite ships a **Vault** app for organization credential records.
+It does not replace automatic runtime secret loading: service credentials and
+`config.csv` `vault:` references still load automatically as described above.
+The app manages items whose metadata is stored in PostgreSQL and whose secret
+fields live only at Vault KV path `gbo/credentials/<item_id>`. List and detail
+responses return metadata only; secret values are never stored in metadata,
+connection records or audit rows. Service configuration continues to use the
+`gbo/*` paths in [Vault Paths Reference](#vault-paths-reference).
 
-1. **Automatic at runtime**: Secrets are fetched automatically
-2. **config.csv for changes**: Update bot config, not secrets
-3. **Vault UI for emergencies**: Available at `https://localhost:8200/ui`
-4. **CLI for automation**: Scripts can manage secrets
+The app lists, searches and filters credential metadata by category, status,
+environment and text, and supports creating items (metadata-only or with a
+secret), editing metadata, revealing, rotating, sharing, deleting, importing
+metadata and viewing audit history. Its header shows live Vault health:
+
+| Vault state | Behavior in the app |
+|-------------|---------------------|
+| Reachable | Metadata and secret actions are available |
+| Sealed or unreachable | Metadata remains readable, but reveal and rotate are disabled/fail; no environment fallback |
+
+Mutations carry the session CSRF token. Metadata operations work without Vault
+available; secret actions fail closed with 503 `vault_unavailable`. Revealed
+values are masked until **Reveal**, then hide automatically after 30 seconds or
+with **Hide values now**.
+
+| Endpoint | Method(s) | Purpose |
+|----------|-----------|---------|
+| `/api/vault/health` | GET | Vault probe state (`ok`, `sealed`, `unreachable`), read availability and message |
+| `/api/vault/items` | GET, POST | List/filter metadata or create an item |
+| `/api/vault/items/:id` | GET, PUT, DELETE | Read metadata, update metadata, delete item and best-effort delete its Vault secret |
+| `/api/vault/items/:id/reveal` | POST | Reveal secret fields (step-up and `can_reveal` required) |
+| `/api/vault/items/:id/rotate` | POST | Write new secret fields and increment `credential_version` (step-up and owner/admin required) |
+| `/api/vault/items/:id/share` | POST | Share with an active user as `viewer` or `revealer` (owner/admin only) |
+| `/api/vault/items/:id/shares` | GET | List current shares (owner/admin only) |
+| `/api/vault/items/:id/share/:user_id` | DELETE | Revoke a share (owner/admin only) |
+| `/api/vault/items/:id/events` | GET | Item audit history (requires `can_view`, otherwise 404) |
+| `/api/vault/events` | GET | Organization audit feed scoped to the caller |
+| `/api/vault/step-up` | POST | Issue a short-lived step-up grant from the local password |
+| `/api/vault/import` | POST | Admin-only metadata import (never accepts secret values) |
+| `/api/vault/fixture` | POST | Admin-only idempotent sample fixture |
+
+### Step-up confirmation
+
+Reveal and rotate require a short-lived five-minute step-up grant. `POST
+/api/vault/step-up` verifies the caller's local password and returns an opaque
+token whose SHA-256 hash is stored server-side; the browser sends the token in
+the `X-Vault-Step-Up` header. A grant can be reused within its lifetime and
+every reveal or rotate is audited separately. A missing or expired grant
+returns 401 `step_up_required`, a wrong password returns 401 `step_up_failed`,
+and a non-administrator without a usable local Argon2 password hash (including
+directory/OAuth accounts with no hash or the `OAUTH_USER_NO_PASSWORD` sentinel)
+receives 400 `step_up_unavailable`; administrators without a stored local hash
+may still step up. The UI asks for the password in a confirmation dialog for
+reveal and inline in the rotate form, and re-prompts after a wrong password.
+
+### Sharing and audit
+
+Owners and administrators can manage a credential; shared `viewer` accounts
+can see its metadata only (URL, notes, tags and arbitrary metadata fields are
+withheld), while shared `revealer` accounts can also reveal it after step-up.
+Only owners and administrators can list, save or revoke shares; shares target
+an active user other than the owner or caller and use only the `viewer` or
+`revealer` role. The share dialog lists current people with access and each
+**Revoke** control asks for confirmation.
+
+Item audit history is readable only when the caller can view the item;
+otherwise the endpoint returns 404. The organization audit feed shows
+non-administrators their own actions plus events for items they own or receive
+through a share, while administrators receive the org-wide feed (`org_wide:
+true`). Responses never return client IP addresses. Audit rows record allowed
+and denied attempts (`create`, `update`, `delete`, `list_denied`, `reveal`,
+`reveal_denied`, `rotate`, `rotate_denied`, `share`, `revoke_share`, `import`,
+`fixture`) with operational metadata such as version, name, role or counts,
+never raw secret fields. Item metadata is also scrubbed recursively before
+storage, dropping secret-like keys such as `password`, `api_key`, `secret`,
+`client_secret`, `access_key` and `token`.
+
+### Sample fixture
+
+`POST /api/vault/fixture` is administrator-only and idempotent: it seeds five
+synthetic sample credentials (metadata only in PostgreSQL), sample shares for
+users in the same organization when another user exists, and fixture audit
+rows, using deterministic IDs so reruns do not duplicate data. If Vault is healthy and the
+reveal target has no stored secret yet, it writes a generated synthetic value
+only to that item's Vault KV path and marks `secret_present`; no secret value
+enters the database. The app runs the fixture only when opened with
+`?fixture=1` as an administrator and otherwise reports that the action is not
+allowed.
 
 ### When Admins Need Access
+
+The Vault app covers organization credential records; the Vault UI, CLI and
+init file remain available for service secret paths and recovery.
 
 | Situation | Solution |
 |-----------|----------|
 | Add new LLM provider | `vault kv put gbo/llm new_key=xxx` |
-| Rotate compromised key | Update in Vault, services auto-reload |
-| Check what's stored | `vault kv get gbo/llm` or Vault UI |
+| Rotate compromised service key | Update in Vault, services auto-reload; use Vault app **Rotate** for `gbo/credentials` items |
+| Check what's stored | `vault kv get gbo/llm`, Vault UI, or Vault app metadata list |
 | Debug connection issues | Check Vault logs and service logs |
 | Disaster recovery | Use init.json to unseal and recover |
 
@@ -903,4 +993,5 @@ the assistant passes them on.
 
 - [Installation](../01-getting-started/installation.md) — bringing up Vault with the stack
 - [Configuration and deployment](./) — the operator surface
+- [Integrations](../07-user-interface/apps/integrations.md) — publishing connections whose credentials live in Vault
 - [Service layer](../02-architecture-packages/services.md) — how services read their secrets

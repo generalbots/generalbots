@@ -41,6 +41,7 @@ feature routers merged by
   - [Aggregate report query parameters](#aggregate-report-query-parameters)
   - [Honest-number semantics](#honest-number-semantics)
   - [Data-quality notes](#data-quality-notes)
+- [Selling-organization timeline (#4238)](#selling-organization-timeline-4238)
 - [See also](#see-also)
 
 ## Identity and tenant scope
@@ -466,6 +467,132 @@ but some recipients are unattributed and ROI stays `null`:
   }
 }
 ```
+
+## Selling-organization timeline (#4238)
+
+The customer timeline lives in `botserver/crates/botxrm/src/provider_timeline/`
+and is mounted from `configure_xrm_api_routes()` in
+`botserver/crates/botxrm/src/routes.rs` (merged by `configure_all_routes()`).
+It summarizes seller-owned commercial activity for a signed-in staff member
+with an active selling-organization grant. Access comes from provider workspace
+grants; the general timeline endpoint is not branch-scoped through the normal
+XRM workspace path, while the account-scoped route also resolves the caller's
+XRM workspace before applying the same grant checks. The queries read
+`provider_commercial_events`, `provider_commercial_links`,
+`provider_review_items` and `provider_workspace_grants`/settings without
+reading buyer CRM content.
+
+| Method | Path | Query / body | Answer |
+|---|---|---|---|
+| GET | `/api/xrm/provider-timeline` | `provider` (UUID), `customer` (UUID), `limit` | Timeline envelope for the selected or first granted provider |
+| GET | `/api/xrm/accounts/:id/saas-activity` | — | Same envelope restricted to the account's stored provider/customer pair; `404` when the account is not provider-owned |
+| POST | `/api/xrm/provider-timeline/retry` | `{provider_org_id, customer_org_id?, reason}` | `{status: "retried", provider_org_id, customer_org_id, summary: {processed, review, failed}}` |
+
+### Identity, grants and scopes
+
+The actor is resolved from the verified JWT or suite session email; an
+unverified client-supplied email header is never trusted. With no verified
+actor the API answers `401` `{ "error": "unauthenticated", "message": "Authentication is required." }`.
+Grants are the caller's rows in `provider_workspace_grants` with
+`revoked_at IS NULL`, matched by lower-cased email or by user id; duplicate
+provider rows keep the first one. Scopes come from the grant role combined
+with its `extra_scopes` array:
+
+| Role | Base scopes |
+|---|---|
+| `admin`, `provider_admin`, `support` | `workspace_read`, `billing_read`, `customers_search`, `customers_detail`, `audit_read`, `support_retry`, `sync_retry` |
+| `sales`, `finance` | `workspace_read`, `billing_read`, `customers_search`, `customers_detail`, `audit_read` |
+| `catalog_editor`, `catalog` | `workspace_read`, `customers_search`, `customers_detail`, `audit_read` |
+| any other role | none from the role; only valid `extra_scopes` entries apply (a grant with no scopes is omitted) |
+
+A `provider` id that is not in the caller's grants answers `403` `forbidden`.
+The selected provider must allow `customers_detail` or the API answers `403`
+`scope_denied`; the customers list is returned only when `customers_search` is
+allowed. A caller with no grants receives `200` with `access: "none"`,
+`providers: []`, `selected_provider: null`, zero counts and empty lists.
+Handler-produced errors are JSON `{ "error": code, "message": text }`; database
+failures log details and answer a sanitized `500`. Malformed query or body
+UUIDs are rejected by Axum request extraction.
+
+The account-scoped route first resolves the caller's XRM workspace, then
+requires an `xrm_accounts` row in that branch whose `custom_fields` carry
+`commercial_owner = "provider"` plus valid `provider_org_id` and
+`customer_org_id` UUIDs; otherwise it answers `404` (`Provider account not
+found.`). It then applies the same provider grant and scope checks and fixes
+the query to that provider, customer and a limit of 200.
+
+### Query, deduplication and limits
+
+`limit` defaults to 200 and is clamped to 1–500. Events are read newest first
+(`occurred_at DESC, id DESC`) under that SQL limit and then deduplicated by
+`source_event_id` (or event id when the source id is blank), keeping the newest
+occurrence. Event counts, currency totals and sync health are computed over the
+deduplicated events returned. The customer list returns at most 200 linked
+accounts, and open review items (status `open`, optionally narrowed to the
+selected customer) return at most 100. `provider`, `customer` and retry ids are
+deserialized as UUIDs.
+
+### Response envelope
+
+| Field | Meaning |
+|---|---|
+| `providers` | Granted providers: `provider_org_id`, `provider_name`, `role`, `scopes`, `operating_branch_id`, `default_currency`, `timezone` |
+| `selected_provider` | The provider whose timeline is returned |
+| `selected_customer_org_id`, `default_currency` | Customer filter (or `null`) and provider currency (or `USD`) |
+| `customers` | Linked accounts: `customer_org_id`, `xrm_account_id`, `name`, `owner`, `created_at` |
+| `timeline` | Event rows, newest first |
+| `counts` | Exact event-type counts and compact aliases over the returned events |
+| `amounts_by_currency` | Per-currency `new_business`, `renewal`, `refunded`, `net` |
+| `review_items` | Open review rows: `id`, `kind`, `summary`, `customer_org_id`, `created_at` |
+| `sync_health` | Counts of events in `pending`, `failed`, `review` and `processed` status |
+| `incomplete_sync` | `true` when open review items exist or any returned event is pending, failed or under review |
+| `can_retry`, `permissions` | Retry capability and `quote_links`, `invoice_links`, `service_links`, `retry` flags |
+| `access` | `"granted"` for a provider response, `"none"` when the caller has no grant |
+
+Each timeline event carries `id`, `kind`, `source`, `source_event_id`,
+`customer_org_id`, `customer_name`, `customer_email`, `occurred_at`, `status`,
+`last_error`, `processed_at`, `purchase_intent_key`, `offer_revision`,
+`amount`, `currency`, `order_id`, `owner` (`{id, email, label}` or `null`) and
+`links` (`{quote, invoice, service}`, each URL or `null`). Known event kinds are
+`signup`, `quote_requested`, `quote_accepted`, `quote_declined`,
+`order_created`, `payment_settled`, `payment_failed`, `renewal_charged`,
+`refunded`, `order_cancelled`, `provisioning_started`,
+`provisioning_failed` and `subscription_ended`; other kinds count under
+`other`. `counts` exposes `total`, `signup`/`signups`, `quote`/`quotes`
+(sum of the three quote kinds), the individual quote counts,
+`invoice`/`invoices` (`payment_settled`), `invoice_events`
+(`payment_settled` + `payment_failed`), `payment_settled`, `payment_failed`,
+`renewal`/`renewals`/`renewal_charged`, `refund`/`refunds`/`refunded`,
+`order_created`, `order_cancelled`, `provisioning_started`,
+`provisioning_failed`, `subscription_ended` and `other`.
+
+`amounts_by_currency` groups amounts by the event currency (falling back to
+`default_currency`) and rounds to two decimals: `new_business` sums
+`payment_settled`, `renewal` sums `renewal_charged` separately, `refunded`
+sums the absolute value of `refunded` events, and `net` is
+`new_business - refunded` (renewal is never mixed into net).
+
+Deep links are built on the server as same-origin Suite paths carrying the
+provider slug and organization id: quote and invoice links require
+`billing_read`; service links require `workspace_read` and a configured
+`operating_branch_id`. Links the grant cannot open are returned as `null`
+rather than redacted client-side.
+
+### Safe retry workflow
+
+`POST /api/xrm/provider-timeline/retry` requires a grant for
+`provider_org_id` (`403 forbidden` otherwise) and either `support_retry` or
+`sync_retry` (otherwise `403 scope_denied`). A trimmed `reason` shorter than 4
+characters answers `400 invalid_input`. When `customer_org_id` is supplied it
+must have an account link in `provider_commercial_links` for that provider
+(`404` otherwise). The handler writes a `provider_audit_log` row with action
+`sync_retry`, entity `provider_customer`, the actor, reason and details
+`{safe_retry: true, payment_rerun: false, source: "xrm_provider_timeline"}`,
+then calls `botcloud::integration::retry_provider_events` for the provider (and
+optional customer). It marks open `provider_review_items` as resolved when the
+item has no event or its event is now `processed`, and returns the retry
+summary. The retry only queues safe projection work; it never reruns payments
+or touches provisioning. Database failures answer a sanitized `500`.
 
 ## See also
 

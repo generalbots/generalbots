@@ -129,6 +129,37 @@ such as “quanto faturamos?” use the revenue query and write nothing. The
 selected draft, revision, period, branch and unit survive reloads and app
 switches through the Goals deep link (`tab=growth-plan&plan_id=…`).
 
+The **Review** view is backed by `POST /api/goals/growth-plan/:draft_id/review`
+(a recomputed preview that writes nothing), with separate `/approve`,
+`/publish`, `/reject` and `/cancel` actions. Approval binds the current revision,
+plan hash, diff hash and financial source revision to the approver. Editing,
+changing scope or source revision, branch rejection, cancellation, or changed
+role, membership, dates or availability invalidates that approval; publish
+revalidates all of them before writing. Subset selection and branch rejection
+are applied and financial gaps recomputed before approval validation; if the
+scope change alters the plan graph, publish returns
+`plan_changed_during_publish` and requires a recomputed revision with fresh
+approval. Starting a publication requires explicit publish consent; resuming an
+incomplete record does not require it again. Notification-send
+authorization (`notification_send_consent`) is a separate checkbox from
+`autotask_consent` and `outreach_consent`, and the notification preview never
+sends (`notifications_sent` stays `0`).
+
+Publication is idempotent per draft revision and sorted subset. Repeating a
+request for a `complete` or `partial` publication returns the stored record
+without creating new live records; retrying or resuming an `incomplete`
+publication skips created, reused and skipped items and runs only the missing
+work. A publication reports `complete`, `partial` (all items done but
+contribution gaps or over-allocation remain) or `incomplete` (failed or pending
+items, shown in the review with their app and error, with a resumable action).
+The review offers **Retry publish (idempotent)**, **Resume missing work** and
+**Cancel plan**, validates recipient UUIDs and keeps failed items visible.
+Project records are merged idempotently into the Project app's durable
+`project_snapshots.payload` under an advisory lock: stable project and task ids
+already present are kept untouched, only missing ids are appended, and the
+snapshot revision increments only when something was added. Cancellation keeps
+existing live records and prevents further publication.
+
 ## Goals via chat
 
 The command catalog exposes the module to the same agent used by Chat and
@@ -169,6 +200,8 @@ revenue questions. Simple objective creation stays on `goals.objective.create`.
 | `/api/goals/ai/suggest` | POST | Model-backed objective suggestion |
 | `/api/goals/growth-plan/draft` | POST | Typed growth-plan draft, detail or cancel request |
 | `/api/goals/growth-plan/:draft_id` | GET / PUT | Read or edit the editable growth-plan preview |
+| `/api/goals/growth-plan/:draft_id/review` | POST | Recompute the review preview without writing |
+| `/api/goals/growth-plan/:draft_id/approve` · `/publish` · `/reject` · `/cancel` | POST | Bind approval, publish idempotently, reject a branch or cancel the plan |
 | `/api/goals/growth-plan/revenue/query` | GET | Read-only revenue query (writes nothing) |
 | `/api/goals/runs` | GET / POST | List and start a run |
 | `/api/goals/runs/:id` | GET | Run status |

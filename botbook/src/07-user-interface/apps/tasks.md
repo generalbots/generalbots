@@ -102,6 +102,25 @@ start an automation retry (`tasks/tasks-dependencies.js`).
 A goal-linked task also opens the goal picker, and a task can carry links to
 other resources through the shared links surface.
 
+## Redistribution
+
+**Redistribute** opens the overdue-work modal for the selected task and calls
+`POST /api/tasks/:id/redistribution-preview` and
+`POST /api/tasks/:id/redistribution-execute`. The policy selects propose for
+approval or delegated automatic handoff, a trigger (overdue beyond grace or
+owner unanswered), grace period, required skills, permitted teams and projects,
+backup pool, maximum moves and cooldown. Opening the modal and pressing
+**Preview** disable **Move task** until a fresh preview returns; each preview
+clears the previous preview, request id and timestamp. **Move task** stays
+disabled without a selected eligible backup, when the evaluation returns
+`blocked` or `exception`, while busy, and after a successful move. Execute sends
+the preview timestamp, task `expected_updated_at`, selected backup and a stable
+request id; success updates the task revision, reports **Task moved once.** and
+keeps **Move task** disabled until a new preview. A failure renders the
+server-supplied preview and failure status (or keeps the action disabled when
+there is no preview); **Defer** and **Reject** record their decision through the
+same execute route (`tasks/tasks-redistribution.js`).
+
 ## Deadline reminders
 
 The task inspector also shows a **Deadline follow-up** panel with the original
@@ -117,7 +136,20 @@ A reported dependency blocker is shown with the blocking task, routes one
 request to its owner (or the configured lead when no owner is reachable), and
 pauses follow-up until the dependency clears. Expired reminder links, replies
 from a former owner and replies after closure are refused without mutating the
-task.
+task. Responses carry a stable request id, the task's `expected_updated_at` and
+the latest owner `reminder_id`; if the deadline panel fails to load, it clears
+the task summary, disables the response actions and reports the refusal,
+including a sign-in message on 401. Closed tasks close an open form and disable
+every response action, and a task without an owner disables those actions too.
+
+Task APIs resolve the signed-in user from the verified request identity (email
+claim or directory subject folded to the canonical UUIDv5 `users.id`) and the
+legacy `session_id` header or cookie, falling back to the opaque suite session
+from `Authorization: Bearer` or the HttpOnly `gb-access-token` cookie;
+unrelated cookies no longer shadow that session (`task_api/utils.rs`,
+`task_api/viewer.rs`). The deadline, reminder and redistribution panels call the
+API with same-origin credentials and add `X-CSRF-Token` from the `csrf_token`
+cookie when the shared auth helper did not supply one.
 
 The task inspector also shows the reminder policy and its next action. The rule
 defines an advance notice, a post-deadline grace period, maximum attempts with
@@ -126,7 +158,10 @@ and a pause or expiry instant. Preview computes the send times without writing;
 approving, pausing or resuming the rule saves the policy and reconciles its
 pending jobs in the same transaction (`deadline_handlers.rs`,
 `deadline_store.rs`). Tasks without an assignee or deadline are called out and
-send nothing.
+send nothing. Reminder-panel actions send the task's `expected_updated_at` and
+the latest owner `reminder_id` for acknowledge/ETA replies; a failed load shows
+an alert, distinguishes 401/403 as sign-in required and clears on success
+(`tasks/tasks-reminders.js`).
 
 Delivery runs in the background scheduler, not in the browser tab. Each job is
 keyed by task occurrence, due revision, recipient, policy and stage, claimed

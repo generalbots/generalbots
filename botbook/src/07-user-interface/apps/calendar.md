@@ -10,115 +10,185 @@
 
 ## Overview
 
-Calendar is your scheduling hub in General Bots Suite. Create events, manage appointments, schedule meetings, and let the AI help you find the perfect time. Calendar syncs with your other apps so you never miss an important date.
+Calendar creates, edits and deletes events in workspace calendars, shows day,
+week and month views, lets you drag and resize events, searches shared free
+slots, checks meeting rooms against participants, records guest RSVPs and syncs
+with CalDAV clients. Workspace calendars are real records; a fresh workspace
+auto-provisions a primary **Default** calendar.
 
 ---
 
 ## Features
 
-### Views
+### Views and layout
 
 | View | Description |
 |------|-------------|
-| **Day** | Hourly breakdown of single day |
-| **Week** | 7-day overview |
-| **Month** | Full month grid |
-| **Agenda** | List of upcoming events |
+| **Day** | 24-hour column for the selected day |
+| **Week** | Seven-day grid with hourly rows and current-time indicator |
+| **Month** | Full month grid with all-day and timed chips |
+| **Upcoming** | Sidebar list from the upcoming-events endpoint |
+
+The sidebar also contains the mini calendar and **My Calendars** list. The
+sidebar collapses on desktop and becomes a drawer on narrow windows; `Escape`
+closes the open drawer.
+
+### Calendars and event form
+
+**Add calendar** loads the calendar-creation form from
+`/api/ui/calendar/calendars/new` into a modal, posts JSON
+(`name` and chosen colour) to `POST /api/calendar/calendars`, refreshes the
+sidebar and reloads events. Failures show "Could not create the calendar."
+
+The event form offers:
+
+| Field | Behaviour |
+|-------|-----------|
+| **Title** | Required; blank titles are refused with "Add a title" and server `400` |
+| **Start / End** | Required; end must be after start (all-day compares civil dates in the browser, and the server requires `end_time > start_time`) |
+| **All day** | Stores the civil day at UTC midnight |
+| **Location / Description** | Free text |
+| **Attendees** | Comma/semicolon/newline-separated e-mails; the form keeps up to 20 valid unique addresses and the server normalises/deduplicates them |
+| **Calendar** | Real workspace calendar UUIDs; empty means the workspace default (and the server provisions a Default calendar if none exists) |
+| **Reminder** | No reminder, 5 minutes, 15 minutes, 30 minutes, 1 hour or 1 day before |
+| **Repeat** | Does not repeat, Daily, Weekly, Monthly or Yearly (`FREQ=DAILY`, `FREQ=WEEKLY`, `FREQ=MONTHLY`, `FREQ=YEARLY`) |
+
+Reminder minutes are stored in the event JSON as
+`[{"minutes_before": N, "type": "notification"}]` only for positive values, and
+a row is written to `calendar_event_reminders` (replaced on every create or
+update; clearing the reminder deletes the rows). The server validates only a
+non-empty title and a positive time span; it does not reject past dates.
+
+**Create flow:** **New Event** and clicking a day cell reset the form and clear
+any edit id before opening the modal, so a previous edit never turns a creation
+into an update. The form validates locally, checks conflicts locally and via
+`POST /api/calendar/conflicts`, confirms overlapping bookings, asks about
+invitations, then posts `POST /api/calendar/events`.
+
+**Edit/Delete flow:** the event popup's **Edit** pre-fills title, start, end,
+all-day, location, description, attendees, calendar, reminder and repeat, then
+the submit handler intercepts the form and sends `PUT /api/calendar/events/:id`
+with the full payload (calendar, recurrence, all-day and reminder preserved).
+**Delete** confirms deletion, asks whether to send cancellation mail, and calls
+`DELETE /api/calendar/events/:id` (`?notify=always` when sending).
 
 ### Direct manipulation
 
 | Interaction | Result |
 |---|---|
-| Click an empty day/week slot | Quick-create at that time (title, start, end); `Enter` saves, `Esc` closes |
-| Drag vertically over a slot | Same quick-create, prefilled with the dragged range; the selection snaps to 15 minutes |
+| Click an empty day/week slot | Opens quick-create at the snapped time with a 60-minute default range; `Enter` saves, `Esc` closes |
+| Drag vertically over a slot | Same quick-create, prefilled with the dragged range; selection snaps to 15 minutes |
 | Drag an event body | Moves the event (across days in week view); releasing saves the new time |
-| Drag an event's top or bottom edge | Resizes the event |
-| Toast **Undo** or `Ctrl`/`Cmd`+`Z` | Restores the previous time after a move/resize |
-| `Arrow` on a focused event | Moves it by the 15-minute snap |
-| `Alt`+`Arrow` | Resizes the event |
-| `Shift`+`Arrow` | Moves it by one day |
-| Drag a range or an event | The banner previews the clash with existing events, and overlapping chips get a dashed outline |
+| Drag an event's top or bottom edge | Resizes the event, with a 15-minute minimum |
+| Toast **Undo** or `Ctrl`/`Cmd`+`Z` | Restores the previous time after a move/resize (one undo entry; ignored while typing) |
+| `Arrow` on a focused event | Moves it by 15 minutes; `Shift`+`Arrow` also shifts one day |
+| `Arrow` on a focused all-day event | Moves it by whole days; all-day events cannot be dragged or resized |
+| Drag a range or an event | Banner previews the clash with existing events; overlapping chips get a dashed outline |
 
 A moved event is updated optimistically and rolled back if the server refuses
 the save. Changes are announced in a polite live region for assistive
-technology, and event chips are focusable buttons; on touch devices their hit
-area grows to 44 px.
+technology; event chips are focusable buttons, and on touch devices their hit
+area grows to 44 px. The quick-create form has no guest field and posts
+`notify: "never"`.
+
+### Conflicts
+
+The drag/move preview scans loaded events locally on every move and posts a
+debounced `POST /api/calendar/conflicts` (250 ms) with the primary calendar,
+the visible event calendars, start, end and optional `exclude_event_id`.
+`calendar_id` is optional on the server; when neither `calendar_id` nor
+`calendar_ids` yields an id, the check scans up to 50 calendars in the caller's
+workspace ordered by creation time. Explicit ids are de-duplicated, nil ids are
+dropped and the list is capped at 50. Cancelled events and events marked free
+(transparent) are excluded. The response is `{ has_conflicts, conflicts }`.
+
+The event form checks locally first and then with the server, listing up to
+three conflicting titles and offering to save anyway.
 
 ### Finding a shared free slot
 
-**Find a time** in the sidebar searches the period on screen (day, week or month)
-for windows where every selected calendar is free:
+**Find a time** opens the free-slot dialog for the period on screen (whole month
+for month view, displayed week for week view, selected day for day view):
 
 | Control | Meaning |
 |---|---|
-| Calendar list | Which calendars must be free; shared calendars are tagged |
-| Duration | Minimum length of the offered window, in minutes |
-| Earliest / Latest | Daily working window, in the caller's clock |
-| Rooms | Resource calendars the booking may use; a room must fit the people and the turnaround |
-| Room turnaround (minutes) | Buffer the room needs before or after the booking |
+| Calendar list | Checkboxes from the caller's calendars (visible calendars checked by default); shared calendars are tagged **Shared** |
+| Duration (minutes) | Offered window length, default 30, accepted 1–1440 |
+| Earliest / Latest | Daily window in the caller's clock, default 09:00 / 18:00; Latest must be after Earliest |
+| Rooms | Resource list loaded from `/api/calendar/resources` when the deployment exposes resources |
+| Room turnaround (minutes) | Buffer around the booking, 0–1440, default 0 |
 
-The result lists the free windows; choosing one opens the quick-create popover
-at that start time with the requested duration. Changing the calendars,
-duration or working hours clears the results so you can search again. Calendar
-checks the draft time against the selected calendars and the destination
-calendar before saving. If that time has become busy, change the time in the
-same draft and save again. The search posts to
-`/api/calendar/free-slots`, which reads the caller's calendars and excludes
-cancelled events and those marked free (transparent).
+Submitting requires at least one selected calendar and posts to
+`POST /api/calendar/free-slots`. The server slices days in the caller's local
+offset (clamped to ±14 hours), caps the search window at 31 days, clamps
+duration to 1–1440 minutes and buffer to 0–1440 minutes, clamps the daily
+window (day start 0–1439, day end at least one minute later up to 1440) and
+returns at most `max_slots` windows (UI requests 20; server cap 50). An empty
+`calendar_ids` means every calendar in scope; unknown or foreign ids are
+ignored. Cancelled events and events with `busy_status = free` do not block
+slots; buffers expand busy intervals before merging. The response contains
+`free_slots`, `busy` blocks (with shared flags), `searched_calendars`,
+`duration_minutes` and `resource_supported`.
+
+Changing calendars, duration, earliest/latest or buffer clears results and asks
+you to search again. Choosing a free window opens quick-create at that start
+time with the requested duration, but if the deployment has rooms the dialog
+first requires choosing a room and checking the room with the participants.
+Before quick-create saves, `CalendarFreeSlots.checkDraft` rechecks the draft
+against the selected calendars and destination calendar via free-slots; a busy
+result or a `409` keeps the draft and status in the popover.
 
 ### Checking a room with the participants
 
-When the deployment exposes resource calendars, the dialog also lists **Rooms**.
-A room is a calendar with a stable identifier, a capacity and a turnaround.
-Selecting one checks the room in the same `/api/calendar/free-slots` request as
-the participant calendars, so one answer covers both. Rooms that are too small,
-shorter than the requested duration or unable to meet the turnaround are
-excluded before the search.
+When `/api/calendar/resources` returns `supported: true`, the dialog lists
+resources with their name, capacity, minimum duration and turnaround. A room is
+disabled when it cannot fit the participant count plus the organizer, is
+shorter than the requested duration, or needs more turnaround than the buffer.
+If resources are absent the dialog shows "Room booking is not available in this
+deployment. Times still check participants."; if both calendar and resource
+lists fail to load it shows room list unavailable.
 
 A free window is a candidate, not a reservation: the dialog reports the room as
-free without claiming it. The quick-create save keeps the room identifier and
-rechecks the room before writing the event. If the room has been taken, the
-draft — title, agenda, participants, duration and buffer — stays in the dialog
-and the closest free rooms or windows are listed as alternatives. A failed or
-partial lookup is shown as unavailable data, never as free, and a repeated
-confirmation for the same room, time and participants creates one reservation.
-A deployment without resource calendars labels the room area as unsupported and
-continues to check participants only.
+free without booking it. Clicking a window checks the candidate in one
+`POST /api/calendar/free-slots` request that carries `resource_id` and the room
+plus participant calendar ids, with the buffer extending the queried window. A
+conflict keeps the draft (title, agenda, participants, duration, buffer,
+timezone) in session storage, lists up to five closest alternatives (same-time
+room alternatives first, then nearest free times), and reports unavailable or
+unsupported data rather than free. The quick-create form disables save while
+busy and sends `resource_id` plus the room name as location.
+
+On save, the server requires the resource to exist in the bot scope (`404`),
+resolves the caller to a `users` row (`403` if unresolvable for a new booking),
+rejects an overlapping active booking with `409`, inserts a confirmed booking,
+and deletes the new event if the booking insert loses a race. Deleting the
+event marks its booking cancelled; updating an event updates or creates the
+booking after the same conflict check.
 
 ### Before invitations are sent
 
-Creating, updating or deleting an event with guests asks first:
+Creating, updating or deleting an event with guests asks first unless the
+browser has a remembered choice:
 
 | Action | Question |
 |---|---|
 | Create | "Send invitations to N guests?" |
-| Update | "Send update to N guests?" — only when something material changed |
+| Update | "Send update to N guests?" (asked when guests exist; the server sends only if the change is material) |
 | Delete | "Send cancellation to N guests?" |
 
-The choices are **Send**, **Don't send** and **Cancel**; the account can
-remember the answer. No guests means no prompt. The server sends only when the
-request says `notify: "always"`, so an API client that omits the field performs
-the change with zero e-mail. When a message is sent, the response carries a
-`delivery` report with the sent and failed counts.
+The choices are **Send**, **Don't send** and **Cancel**; the checkbox "Remember
+my choice for this account" stores the choice in browser `localStorage`. No
+guests means no prompt. The UI translates **Send** into `notify: "always"` and
+**Don't send** into `notify: "never"`; the server treats `always`/`send`/`true`
+as sending and any other or absent value as silent. A material change is a
+change to title, description, location, start/end, all-day flag, recurrence or
+the normalized attendee list. When mail is attempted, the response adds a
+`delivery` report with `sent`, `failed`, `guests`, `reason` and `missing` (plus
+`event_id`, `method`, `sequence` fields on the notify endpoint result).
 
-### Calendars
-
-| Calendar | Icon | Use For |
-|----------|------|---------|
-| Personal | 🟢 | Private appointments |
-| Work | 🔵 | Professional meetings |
-| Team | 🟣 | Shared team events |
-| Holidays | 🔴 | Public holidays |
-
-### Event Types
-
-| Type | Icon | Description |
-|------|------|-------------|
-| Meeting | 👥 | Group meetings |
-| Call | 📞 | Phone/video calls |
-| Reminder | 🔔 | Personal reminders |
-| All-Day | 📅 | Full day events |
-| Recurring | 🔄 | Repeating events |
+Guest RSVPs are stored in `calendar_event_attendees`; the popup lists guests
+with Pending / Accepted / Declined / Maybe status and lets a signed-in guest
+answer via `POST /api/calendar/events/:id/rsvp`.
 
 ---
 
@@ -132,121 +202,10 @@ the change with zero e-mail. When a message is sent, the response carries a
 | `W` | Week view |
 | `M` | Month view |
 | `←` / `→` | Previous / Next period |
-| `Enter` | Open event details |
-| `Esc` | Close the modal, popup or quick-create |
-| `Ctrl`/`Cmd`+`Z` | Undo the last drag/resize |
-| `Arrow` on a focused event | Move by the 15-minute snap |
-| `Alt`+`Arrow` | Resize the event |
+| `Esc` | Close the modal, popup, quick-create or free-slot dialog |
+| `Ctrl`/`Cmd`+`Z` | Undo the last drag/resize/keyboard time change |
+| `Arrow` on a focused event | Move by the 15-minute snap (whole days for all-day events) |
 | `Shift`+`Arrow` | Move by one day |
-
----
-
-## Scheduling via Chat
-
-### Creating an Event
-
-<div class="wa-chat">
-  <div class="wa-message user">
-    <div class="wa-bubble">
-      <p>Schedule a meeting with Sarah tomorrow at 2pm</p>
-      <div class="wa-time">10:30</div>
-    </div>
-  </div>
-  <div class="wa-message bot">
-    <div class="wa-bubble">
-      <p>✅ Meeting scheduled!</p>
-      <p>👥 Meeting with Sarah</p>
-      <p>📅 Tomorrow at 2:00 PM</p>
-      <p>⏱️ Duration: 1 hour</p>
-      <p>Invitation sent to Sarah.</p>
-      <div class="wa-time">10:30</div>
-    </div>
-  </div>
-</div>
-
-### Checking Your Schedule
-
-<div class="wa-chat">
-  <div class="wa-message user">
-    <div class="wa-bubble">
-      <p>What's on my calendar today?</p>
-      <div class="wa-time">08:00</div>
-    </div>
-  </div>
-  <div class="wa-message bot">
-    <div class="wa-bubble">
-      <p>📅 Today's Schedule (May 15):</p>
-      <p>09:00 AM - Team Standup (30 min)</p>
-      <p>11:00 AM - Client Call (1 hour)</p>
-      <p>02:00 PM - Project Review (1 hour)</p>
-      <p>04:30 PM - 1:1 with Manager (30 min)</p>
-      <p>You have 4 events today.</p>
-      <div class="wa-time">08:00</div>
-    </div>
-  </div>
-</div>
-
-### Finding Available Time
-
-<div class="wa-chat">
-  <div class="wa-message user">
-    <div class="wa-bubble">
-      <p>When am I free this week for a 2-hour meeting?</p>
-      <div class="wa-time">09:15</div>
-    </div>
-  </div>
-  <div class="wa-message bot">
-    <div class="wa-bubble">
-      <p>🗓️ Available 2-hour slots this week:</p>
-      <p>• Tuesday 3:00 PM - 5:00 PM</p>
-      <p>• Wednesday 10:00 AM - 12:00 PM</p>
-      <p>• Thursday 2:00 PM - 4:00 PM</p>
-      <p>• Friday 9:00 AM - 11:00 AM</p>
-      <p>Would you like to book one of these?</p>
-      <div class="wa-time">09:15</div>
-    </div>
-  </div>
-</div>
-
-### Rescheduling Events
-
-<div class="wa-chat">
-  <div class="wa-message user">
-    <div class="wa-bubble">
-      <p>Move my 2pm meeting to 4pm</p>
-      <div class="wa-time">13:30</div>
-    </div>
-  </div>
-  <div class="wa-message bot">
-    <div class="wa-bubble">
-      <p>✅ Meeting rescheduled!</p>
-      <p>👥 Project Review</p>
-      <p>📅 Today at 4:00 PM (was 2:00 PM)</p>
-      <p>Updated invitations sent to attendees.</p>
-      <div class="wa-time">13:30</div>
-    </div>
-  </div>
-</div>
-
-### Setting Reminders
-
-<div class="wa-chat">
-  <div class="wa-message user">
-    <div class="wa-bubble">
-      <p>Remind me about the dentist appointment on Friday at 9am</p>
-      <div class="wa-time">11:00</div>
-    </div>
-  </div>
-  <div class="wa-message bot">
-    <div class="wa-bubble">
-      <p>✅ Reminder set!</p>
-      <p>🔔 Dentist appointment</p>
-      <p>📅 Friday at 9:00 AM</p>
-      <p>⏰ I'll remind you 1 hour before.</p>
-      <div class="wa-time">11:00</div>
-    </div>
-  </div>
-</div>
 
 ---
 
@@ -254,42 +213,49 @@ the change with zero e-mail. When a message is sent, the response carries a
 
 | Endpoint | Method | Description |
 |----------|--------|-------------|
-| `/api/calendar/events` | GET | List events |
-| `/api/calendar/events` | POST | Create event |
-| `/api/calendar/events/:id` | GET | Get event details |
-| `/api/calendar/events/:id` | PUT | Update event |
-| `/api/calendar/events/:id` | DELETE | Delete event (`?notify=always` sends the cancellation) |
-| `/api/calendar/conflicts` | POST | Window overlap check (`calendar_id`, optional `calendar_ids`, start/end) |
-| `/api/calendar/free-slots` | POST | Shared free-slot search across the selected calendars |
-
-### Query Parameters
-
-| Parameter | Values | Default |
-|-----------|--------|---------|
-| `start` | ISO date | Today |
-| `end` | ISO date | +30 days |
-| `calendar` | Calendar name | All |
-| `view` | `day`, `week`, `month` | `month` |
+| `/api/calendar/events` | GET | List events; optional `calendar_id`, `start`, `end`, `limit`, `offset`; ordered by start time |
+| `/api/calendar/events` | POST | Create event (`title` and positive span required; default calendar when `calendar_id` omitted) |
+| `/api/calendar/events/upcoming` | GET | Upcoming events feed |
+| `/api/calendar/events/:id` | GET | Get event |
+| `/api/calendar/events/:id` | PUT | Update event including all-day, recurrence, reminder, attendees and calendar |
+| `/api/calendar/events/:id` | DELETE | Delete event (`?notify=always` sends cancellation and returns `{deleted, id, delivery}`) |
+| `/api/calendar/events/:id/rsvp` | POST | Record guest RSVP (`email`, `status`, optional `comment`) |
+| `/api/calendar/events/:id/notify` | POST | Re-send the current invitation and return the delivery report |
+| `/api/calendar/events/:id/attendees` | GET | Guest RSVP list |
+| `/api/calendar/calendars` | GET | List calendars (auto-provisions Default on empty workspace) |
+| `/api/calendar/calendars` | POST | Create calendar |
+| `/api/calendar/calendars/:id` | GET | Get calendar |
+| `/api/calendar/calendars/:id` | PUT | Update calendar |
+| `/api/calendar/calendars/:id` | DELETE | Delete calendar |
+| `/api/calendar/calendars/:id/share` | POST | Share calendar |
+| `/api/calendar/calendars/:id/export` | GET | Export calendar as iCalendar |
+| `/api/calendar/calendars/:id/import` | POST | Import iCalendar events |
+| `/api/calendar/resources` | GET | List active bot resources (`{supported, resources}`) |
+| `/api/calendar/conflicts` | POST | Window overlap check (`calendar_id` optional, optional `calendar_ids`, start/end, `exclude_event_id`) |
+| `/api/calendar/free-slots` | POST | Shared free-slot search across selected calendars and optional resource |
 
 ### Create Event Request
 
 ```json
 {
     "title": "Team Meeting",
-    "start_time": "2025-05-16T14:00:00Z",
-    "end_time": "2025-05-16T15:00:00Z",
+    "description": "Quarterly planning",
+    "start_time": "2026-05-16T14:00:00Z",
+    "end_time": "2026-05-16T15:00:00Z",
     "calendar_id": null,
     "attendees": ["sarah@company.com"],
     "location": "Conference Room A",
+    "all_day": false,
     "reminder_minutes": 15,
     "recurrence": null,
-    "notify": "always"
+    "notify": "always",
+    "resource_id": null
 }
 ```
 
 `notify` is the organizer's answer to the console prompt: `"always"` sends the
-iMIP message after the write, anything else (including a missing field) performs
-the write with no mail. The response repeats the event fields and adds
+iMIP message after the write; anything else (including a missing field)
+performs the write with no mail. The response repeats the event fields and adds
 `delivery` (`sent`, `failed`, `guests`, `reason`, `missing`) when a message was
 attempted.
 
@@ -298,19 +264,22 @@ attempted.
 ```json
 {
     "id": "evt-123",
+    "calendar_id": "cal-456",
     "title": "Team Meeting",
-    "start": "2025-05-16T14:00:00Z",
-    "end": "2025-05-16T15:00:00Z",
-    "calendar": "work",
-    "attendees": [
-        {
-            "email": "sarah@company.com",
-            "status": "accepted"
-        }
-    ],
+    "description": "Quarterly planning",
     "location": "Conference Room A",
-    "reminder": 15,
-    "created": "2025-05-15T10:30:00Z"
+    "start_time": "2026-05-16T14:00:00Z",
+    "end_time": "2026-05-16T15:00:00Z",
+    "all_day": false,
+    "recurrence": null,
+    "reminder_minutes": 15,
+    "attendees": ["sarah@company.com"],
+    "organizer": "organizer@company.com",
+    "sequence": 0,
+    "status": "confirmed",
+    "color": null,
+    "created_at": "2026-05-15T10:30:00Z",
+    "updated_at": "2026-05-15T10:30:00Z"
 }
 ```
 
@@ -360,12 +329,16 @@ All four writers — the desktop save form, the REST API, `BOOK` / `BOOK MEETING
 and CalDAV — write through that same scope, against a single table definition
 held in `botschema`. When a write fails, the caller receives an error rather
 than a success message: a booking is only confirmed after the row is stored.
+Resource list and resource-existence checks are scoped by the caller's
+`bot_id`.
 
 ---
 
-## Integration with Tasks
+## Event links
 
-Tasks with due dates automatically appear on your calendar. When you complete a task, it's marked as done on the calendar too.
+`app://calendar?event_id=<id>` (and the `gb:deep-link` event with an
+`event_id`) opens the event popup, fetching the event when it is outside the
+range already loaded. A failed link lookup shows "Could not open that link."
 
 ---
 
@@ -382,15 +355,19 @@ Tasks with due dates automatically appear on your calendar. When you complete a 
 
 ### Can't Create Events
 
-1. Verify you have write access to the calendar
-2. Check that start time is before end time
-3. Ensure date is not in the past
+1. Enter a non-empty title and an end time after the start time
+2. Verify the chosen calendar belongs to your workspace
+3. For a room booking, verify the resource exists, the caller maps to a user,
+   and the room has no overlapping booking (`409`)
+4. Check that the start time is before the end time
 
 ### Missing Invitations
 
-1. Check spam/junk folder in email
-2. Verify attendee email addresses
-3. Check notification settings
+1. Confirm **Send** rather than **Don't send** was chosen (and check a
+   remembered browser preference)
+2. Check spam/junk folder in email
+3. Verify attendee email addresses are valid
+4. Read the `delivery` report for sent and failed counts
 
 ---
 

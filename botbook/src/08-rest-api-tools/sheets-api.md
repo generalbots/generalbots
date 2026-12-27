@@ -26,6 +26,7 @@ installation (`botserver/src/sheet/user_middleware.rs:23-52`).
 - [Document payloads](#document-payloads)
 - [Windows and the oplog](#windows-and-the-oplog)
 - [Cells](#cells)
+  - [Cell validation](#cell-validation)
 - [Structure and data operations](#structure-and-data-operations)
 - [Comments and notes](#comments-and-notes)
 - [Protection](#protection)
@@ -183,10 +184,100 @@ viewport does not rescan every cell (`handlers/range_bounds.rs:50-106`).
 
 `PasteRequest` is `{sheet_id, worksheet_index, start_row, start_col, html,
 mode}` where `mode` is `"all"`, `"values"` or `"formats"`; `html` is the
-clipboard's HTML table. Tables are created and deleted with `TableRequest`
-`{sheet_id, worksheet_index, start_row, start_col, end_row, end_col, name?}`;
-`GET`-style listing is `POST /api/sheet/tables` with the same body and answers
-the workbook's tables.
+clipboard's HTML table. Value modes validate the whole block before writing any
+cell, so one invalid cell refuses the entire paste; `"formats"` changes no
+values and skips value validation (`handlers/paste.rs`). Tables are created and
+deleted with `TableRequest` `{sheet_id, worksheet_index, start_row, start_col,
+end_row, end_col, name?}`; `GET`-style listing is `POST /api/sheet/tables` with
+the same body and answers the workbook's tables.
+
+### Cell validation
+
+`POST /api/sheet/data-validation` stores a `ValidationRule` for every cell in
+the requested range and answers `SaveResponse` (`{"success": true, "message":
+"Data validation applied"}`). `validation_type` (request alias `kind`) accepts
+`any`/`none`, `list`, `number`/`decimal`, `integer`/`whole`, `date` and
+`text_length`/`textlength`; `operator` accepts `any`, `between`, `notBetween`
+and the comparison symbols/names; `value1`/`value2`, `allowed_values` (request
+alias `values` as comma-separated text) and `error_message` complete the rule.
+`allow_blank` defaults to `false` and `advisory` defaults to `false`
+(`types/core.rs:352`, `validation.rs`).
+
+`POST /api/sheet/validate-cell` is a read-only preflight for one
+`ValidateCellRequest` `{sheet_id, worksheet_index, row, col, value}` and
+answers `ValidationResult` `{valid, error_message?, status?, reason?,
+unresolved?, advisory?}` where `status` is `accepted`, `rejected` or
+`unresolved`. A formula is evaluated against the current workbook before
+checking. An advisory violation answers `valid: false` with `advisory: true`.
+
+Write enforcement is shared by `POST /api/sheet/cell`, `/cells` and
+`/cells/set`, `/paste` (value modes), `/find-replace`, WebSocket cell edits and
+`offline_replay` (`handlers/write_validation.rs`). Validation runs under the
+worksheet write guard after access, protection and enterprise-policy checks,
+against the worksheet's current rules; formula results are evaluated against
+the proposed workbook state first. A refused block, paste, find-and-replace or
+offline replay rejects the entire batch before any cell, sequence, history,
+register or peer mutation. The browser preflight shares the evaluator and blocks
+obviously invalid batches before optimistic changes, but it never replaces the
+server check: a rule changed after a preflight still refuses the write at the
+server (`handlers/validation_enforcement_tests.rs`,
+`collaboration/validation_write_tests.rs`,
+`botui/ui/suite/sheet/tests/issue_4834_sheet_validation_offline.js`).
+
+A blocking violation answers HTTP `422` with this structured body (the same
+shape is sent on the WebSocket as a `cell_refusal` frame):
+
+```json
+{
+  "success": false,
+  "error": "Invalid value",
+  "message": "Invalid value",
+  "code": "sheet_validation_failed",
+  "reason": "not_in_list",
+  "worksheet": "Rules",
+  "worksheet_index": 1,
+  "row": 1,
+  "col": 1,
+  "address": "B2",
+  "advisory": false,
+  "unresolved": false,
+  "violations": [
+    {
+      "reason": "not_in_list",
+      "message": "Invalid value",
+      "worksheet": "Rules",
+      "worksheet_index": 1,
+      "row": 1,
+      "col": 1,
+      "address": "B2",
+      "advisory": false,
+      "unresolved": false,
+      "code": "sheet_validation_failed"
+    }
+  ],
+  "sheet_id": "sheet-1"
+}
+```
+
+`code` is `sheet_validation_failed` for a rejected value and
+`sheet_validation_unresolved` when the rule cannot be evaluated; unresolved
+rules never pass automatically. Top-level fields describe the first violation;
+`violations` lists all blocking violations up to 64. Rejected reasons are
+`not_in_list`, `blank_not_allowed`, `not_a_number`, `not_an_integer`,
+`not_a_date` and `out_of_range`; unresolved reasons are
+`unsupported_rule_kind`, `list_unresolved` (dynamic or missing literal list),
+`invalid_operator`, `missing_bound` and `invalid_bound`. Advisory rejections do
+not block writes: `validate-cell` reports them with `valid: false` and
+`advisory: true`.
+
+On the WebSocket a refused edit returns a targeted `cell_refusal` frame to the
+writer whose `value` is the last committed cell value and whose `content` is a
+JSON string carrying the refusal fields above (including `sheet_id`); no
+sequence is reserved and no peer frame is broadcast. An `offline_replay` refusal
+is a `msg_type: "refused"` reply with `code`, `message`, `worksheet`,
+`worksheet_index`, `row`, `col`, `address`, `reason` and `current_value`, and
+leaves the register, undo history, sequence log and cells untouched
+(`collaboration/socket_edit.rs`, `collaboration/offline_dispatch.rs`).
 
 ## Structure and data operations
 
@@ -213,9 +304,9 @@ A chart position is `{row, col, width, height}`; the toolbar may send `anchor`
 rule_type, condition, style, value?, bg_color?}` — the fields are
 `rule_type`/`condition`/`style`, not an array of `rules[]`. A data-validation
 rule is `{validation_type, range?, values?, operator?, value1?, value2?,
-allowed_values?, error_message?}`; `kind` and `values` are toolbar aliases
-(`types/requests/conditional.rs:8-70`). Validation answers
-`{valid, error_message?}`.
+allowed_values?, allow_blank?, advisory?, error_message?}`; `kind` and `values`
+are toolbar aliases (`types/requests/conditional.rs:8-70`). See
+[Cell validation](#cell-validation) for the refusal and preflight contract.
 
 ## Comments and notes
 
@@ -312,10 +403,30 @@ share the same configuration (`BOT_AI_PROMPT_URL`, optional
 ## Other data verbs
 
 `POST /api/sheet/find-replace` takes `{sheet_id, worksheet_index?, find,
-replace, match_case}`. `POST /api/sheet/pivot` takes `{sheet_id, source_range?,
-rows[], cols[], values[], filter?}` and answers `{result}` — `rows`, `cols` and
-`values` accept strings, arrays or objects and `values` entries may carry
-`agg` (`SUM` by default) (`types/requests_feature.rs:26-143`).
+replace, match_case}` and answers an HTML result. Replacements are validated as
+one batch, so a refused replacement leaves the worksheet untouched
+(`handlers/find_replace.rs`).
+
+`POST /api/sheet/pivot` accepts `sheet_id`, `worksheet_index`/`worksheet_name`
+(required to select the source once a workbook has more than one worksheet; a
+stale name answers `409 pivot_source_changed`), `source_range`, `rows`, `cols`,
+`values` (strings, arrays or objects; `agg` defaults to `SUM`) and `filter`, plus
+`mode` `preview`, `insert`, `update`, `refresh` or `delete` with optional
+`pivot_id`, `name`, `destination`, `definition`, `row_fields`, `col_fields`,
+`filters`, `preserve_formatting` and `source_version`
+(`types/requests_feature.rs:125`). Preview is read-only and answers
+`{preview: true, persisted: false, result, ...}`; insert/update/refresh persist
+the worksheet result and native pivot definition and answer `{pivot_id,
+pivot_name, worksheet_index, worksheet_name, location, destination,
+save_outcome, persisted: true, result, ...}`, while `delete` removes the saved
+pivot and answers `save_outcome: "deleted"` (`handlers/pivot/mod.rs`).
+Exported XLSX pivot parts carry typed cache items in deterministic order: text
+`001` stays text and distinct from text `1` and numeric `1`, missing cells stay
+distinct from empty text, booleans and errors keep their types, duplicate
+values share one first-seen per-field item, and repeated exports are
+byte-identical; unresolved indexes, duplicate shared items, blanks in the
+shared dictionary and non-finite numbers are rejected before XML
+(`botsheet-core/src/types/pivot_cache.rs`, `storage/xlsx_pivots_emit.rs`).
 `POST /api/sheet/cash-flow` builds and persists a forecast workbook from a
 `CashFlowRequest` and answers the created `Spreadsheet`
 (`handlers/cash_flow.rs:287-312`).
@@ -328,7 +439,10 @@ and `mentions/:user_id` routes answer collaboration state; the live channel is
 `msg_type, doc_id, user_id, user_name, user_color` plus optional position,
 length, content and formatting fields. The generated
 [WebSocket protocol](../07-user-interface/ws-protocol.md) owns the frame
-catalogue.
+catalogue. A refused cell write is addressed to the writer as `cell_refusal`
+with the structured validation refusal in `content` and the last committed
+value in `value`; `offline_replay` refusals answer `msg_type: "refused"` (see
+[Cell validation](#cell-validation)).
 
 ## Errors
 
@@ -338,7 +452,8 @@ catalogue.
 | `401` | No verified principal |
 | `403` | ACL denies the write (`code: "sheet_acl_denied"`), non-owner share, foreign Drive bucket |
 | `404` | Workbook not found (`code: "sheet_not_found"` in the delete path) |
-| `409` | Share before save (`code: "sheet_not_saved"`) |
+| `409` | Share before save (`code: "sheet_not_saved"`), stale pivot source (`pivot_source_changed`) |
+| `422` | Cell validation refused (`sheet_validation_failed` or `sheet_validation_unresolved` with worksheet/address/violations) |
 | `413`/`429`/`507` | Admission gate refuses an oversized or over-budget save/export/import |
 | `503` | Drive unavailable for `load-from-drive`, or AI not configured |
 

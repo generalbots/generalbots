@@ -74,6 +74,25 @@ send is in progress. A definite refusal keeps every value for correction; a lost
 or unconfirmed reply is never reported as success and the same values are not
 posted again until they change. A confirmed request clears the form for a new one.
 
+### Project hours allocations
+
+Confirmed daily work is exposed to Project through
+`/api/timeclock/allocations` (`GET` lists the caller branch's allocations,
+optionally filtered by `workday`; `POST` creates or revises one allocation).
+Each allocation carries `source_task_id`, `employee_id`, `workday`, whole
+`minutes`, `revision` and a `status` of `confirmed`, `open_shift`, `break` or
+`unassigned`. Validation requires non-nil source and employee ids, whole minutes
+between 0 and 1440, and a revision of at least 1; the default revision is 1 and
+the default status is `confirmed`. Re-sending the same revision with the same
+values returns the stored allocation, while a stale revision or a reused revision
+with different values returns `409 Conflict`.
+
+Only `confirmed` allocations cross into Project, and only when a reviewer has
+explicitly linked the Tasks record to a Project activity. Project previews and
+applies those linked workdays once, preserves manual actual entries, versions
+corrections and leaves open shifts, breaks and unassigned time out; see
+[Project](./project.md) for the link and apply contract.
+
 ### Reports
 
 | Capability | Description |
@@ -147,6 +166,8 @@ Would you like to request overtime or generate a report?
 | `/api/timeclock/clock` | POST | Clock in, clock out or toggle a break |
 | `/api/timeclock/events` | GET | List one employee's punches for a day |
 | `/api/timeclock/records` | GET | List time records |
+| `/api/timeclock/allocations` | GET | List the branch's confirmed and unconfirmed daily hours allocations |
+| `/api/timeclock/allocations` | POST | Create or revise a daily hours allocation |
 | `/api/timeclock/overtime` | GET | List overtime requests |
 | `/api/timeclock/overtime/{id}/approve` | POST | Approve overtime |
 | `/api/timeclock/forms/overtime` | POST | Submit an overtime request |
@@ -158,3 +179,4 @@ Would you like to request overtime or generate a report?
 
 - [Employees](../../04-basic-scripting/templates/employees.md) — Employee management
 - [Attendance Queue](../../06-channels/attendance-queue.md) — Human hand-off queues
+- [Project](./project.md) — Review and apply linked Timeclock daily hours
