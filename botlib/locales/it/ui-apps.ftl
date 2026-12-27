@@ -427,3 +427,5 @@ player-help-denied = Questo contenuto non è più nella tua libreria.
 player-queue-now-viewing = Visualizzazione: {name}
 player-text-too-large = Questo file di testo è troppo grande per l’anteprima. Scaricalo per aprirlo.
 player-text-invalid-utf8 = Questo file di testo non è UTF-8 valido. Scaricalo per aprirlo.
+
+player-document-preview = Anteprima documento

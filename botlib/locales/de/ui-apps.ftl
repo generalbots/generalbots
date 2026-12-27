@@ -423,3 +423,5 @@ player-help-denied = Dieses Medium ist nicht mehr in Ihrer Bibliothek.
 player-queue-now-viewing = Anzeige: {name}
 player-text-too-large = Diese Textdatei ist zu groß für die Vorschau. Laden Sie sie zum Öffnen herunter.
 player-text-invalid-utf8 = Diese Textdatei ist kein gültiges UTF-8. Laden Sie sie zum Öffnen herunter.
+
+player-document-preview = Dokumentvorschau

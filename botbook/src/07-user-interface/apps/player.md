@@ -53,6 +53,9 @@ When a bot shares a file, click the preview to open in Player:
 
 Navigate to Drive tab and click any supported file to open in Player.
 
+Document previews expose the file name as the embedded frame title; when a
+name is unavailable, Player uses the localized “Document preview” label.
+
 ### Direct URL
 
 Access files directly:

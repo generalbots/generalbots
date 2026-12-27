@@ -427,3 +427,5 @@ player-help-denied = Этого файла больше нет в вашей б�
 player-queue-now-viewing = Просмотр: {name}
 player-text-too-large = Текстовый файл слишком велик для предварительного просмотра. Скачайте его, чтобы открыть.
 player-text-invalid-utf8 = Текстовый файл не является корректным UTF-8. Скачайте его, чтобы открыть.
+
+player-document-preview = Предпросмотр документа

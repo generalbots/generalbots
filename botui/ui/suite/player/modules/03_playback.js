@@ -240,7 +240,7 @@ function plShowDocument(url, name) {
         text.classList.add("hidden");
     }
     frame.classList.remove("hidden");
-    frame.setAttribute("title", name || "Document preview");
+    frame.setAttribute("title", name || plTr("player-document-preview", "Document preview"));
     const ext = plExtension(name || "");
     if (ext === "html" || ext === "htm") frame.setAttribute("sandbox", "");
     else frame.removeAttribute("sandbox");
