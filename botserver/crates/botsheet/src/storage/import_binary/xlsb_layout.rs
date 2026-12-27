@@ -3,15 +3,18 @@
 //! `calamine` reads `.xlsb` cell values and formulas but exposes no layout at
 //! all. This scanner walks the BIFF12 record streams the reader ignores —
 //! `xl/workbook.bin` (sheet list), `xl/styles.bin` (number formats) and each
-//! `xl/worksheets/*.bin` (merged ranges, per-cell style reference) — and maps
-//! them onto the worksheet model (#3194).
+//! `xl/worksheets/*.bin` (merged ranges, column widths, row heights, hidden
+//! rows/columns and per-cell style reference) — and maps them onto the
+//! worksheet model (#3194, #4839).
 //!
 //! Everything is defensive: a record with an unexpected length, an unknown
 //! sheet part or a missing relationship is skipped, never guessed. When the
 //! mapping cannot be established the caller keeps values/formulas and reports
 //! the layout features as dropped.
 
-use super::biff8_style::builtin_format_code;
+use super::biff8_style::{
+    builtin_format_code, DEFAULT_COLUMN_WIDTH, DEFAULT_ROW_HEIGHT_TWIPS,
+};
 use super::xlsb_records::{read_u16, read_u32, records, wide_string};
 use super::{BinaryImportError, BinaryLimits};
 use botsheet_core::types::MergedCell;
@@ -26,6 +29,7 @@ const BRT_END_BUNDLE_SHS: u16 = 0x0090;
 const BRT_MERGE_CELL: u16 = 0x00B0;
 const BRT_BEGIN_MERGE_CELLS: u16 = 0x00B1;
 const BRT_END_MERGE_CELLS: u16 = 0x00B2;
+const BRT_COL_INFO: u16 = 0x003C;
 const BRT_FMT: u16 = 0x002C;
 const BRT_XF: u16 = 0x002F;
 const BRT_BEGIN_FMTS: u16 = 0x0267;
@@ -38,6 +42,11 @@ const MAX_PART_BYTES: u64 = 32 * 1024 * 1024;
 /// A logical Excel limit; anything outside it is corrupt data, not a merge.
 const MAX_EXCEL_ROWS: u32 = 1_048_576;
 const MAX_EXCEL_COLS: u32 = 16_384;
+/// `BrtRowHdr` grbit bits (MS-XLSB 2.4.756): fCollapsed, fDyZero (hidden),
+/// fUnsynced (custom height) and fGhostDirty follow the three outline bits.
+const ROW_HIDDEN_FLAG: u8 = 0x10;
+/// `BrtColInfo` grbit bit 0 is fHidden.
+const COL_HIDDEN_FLAG: u8 = 0x01;
 
 /// Layout recovered from one worksheet part.
 #[derive(Debug, Clone, Default)]
@@ -45,6 +54,12 @@ pub(super) struct SheetPart {
     pub(super) merges: Vec<MergedCell>,
     /// Number-format id per `(row, col)`, 0-based.
     pub(super) cell_formats: HashMap<(u32, u32), u16>,
+    /// Column width in character units per column index, 0-based.
+    pub(super) column_widths: HashMap<u32, u32>,
+    /// Row height in points per row index, 0-based.
+    pub(super) row_heights: HashMap<u32, u32>,
+    pub(super) hidden_rows: Vec<u32>,
+    pub(super) hidden_columns: Vec<u32>,
 }
 
 /// Layout recovered from the whole `.xlsb` package, keyed by sheet name.
@@ -253,9 +268,11 @@ fn scan_sheet_body(
                 }
                 part.merges.push(merge);
             }
+            BRT_COL_INFO => apply_col_info(&mut part, payload),
             BRT_ROW_HDR => {
                 if let Some(value) = read_u32(payload, 0) {
                     row = value;
+                    apply_row_header(&mut part, value, payload);
                 }
             }
             BRT_BLANK..=BRT_LAST_CELL => {
@@ -277,6 +294,56 @@ fn scan_sheet_body(
         }
     }
     Ok(part)
+}
+
+/// One `BrtRowHdr`: `rw`(4), `ixfe`(4), `miyRw`(2), reserved(1), grbit(2).
+/// The height is stored in twips and the model wants points (twips / 20),
+/// matching the BIFF8 scanner and skipping the default row height.
+fn apply_row_header(part: &mut SheetPart, row: u32, payload: &[u8]) {
+    if row >= MAX_EXCEL_ROWS {
+        return;
+    }
+    if let Some(raw_height) = read_u16(payload, 8) {
+        let height = raw_height & 0x7FFF;
+        if height != DEFAULT_ROW_HEIGHT_TWIPS {
+            part.row_heights.insert(row, u32::from(height) / 20);
+        }
+    }
+    let flags = payload.get(11).copied().unwrap_or(0);
+    if flags & ROW_HIDDEN_FLAG != 0 {
+        part.hidden_rows.push(row);
+    }
+}
+
+/// One `BrtColInfo`: `colFirst`(4), `colLast`(4), `coldx`(4), `ixfe`(4),
+/// grbit(2). Widths are stored in 1/256 character units; a column range is
+/// expanded per column, bounded by the Excel column limit so a bogus range
+/// cannot allocate unbounded memory.
+fn apply_col_info(part: &mut SheetPart, payload: &[u8]) {
+    let (Some(first), Some(last), Some(raw_width), Some(flags)) = (
+        read_u32(payload, 0),
+        read_u32(payload, 4),
+        read_u32(payload, 8),
+        payload.get(16).copied(),
+    ) else {
+        return;
+    };
+    if first > last || last >= MAX_EXCEL_COLS {
+        return;
+    }
+    let hidden = flags & COL_HIDDEN_FLAG != 0;
+    let custom_width = raw_width != u32::from(DEFAULT_COLUMN_WIDTH);
+    if !hidden && !custom_width {
+        return;
+    }
+    for col in first..=last {
+        if custom_width {
+            part.column_widths.insert(col, raw_width / 256);
+        }
+        if hidden {
+            part.hidden_columns.push(col);
+        }
+    }
 }
 
 fn merge_cell(payload: &[u8]) -> Option<MergedCell> {
@@ -303,71 +370,4 @@ fn merge_cell(payload: &[u8]) -> Option<MergedCell> {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-    use crate::storage::import_binary::xlsb_records::record;
-
-    fn merge_payload(start_row: u32, end_row: u32, start_col: u32, end_col: u32) -> Vec<u8> {
-        let mut payload = Vec::new();
-        for value in [start_row, end_row, start_col, end_col] {
-            payload.extend_from_slice(&value.to_le_bytes());
-        }
-        payload
-    }
-
-    #[test]
-    fn a_merge_outside_its_block_is_ignored() {
-        let mut body = record(BRT_MERGE_CELL, &merge_payload(0, 1, 0, 1));
-        body.extend(record(BRT_BEGIN_MERGE_CELLS, &[1, 0, 0, 0]));
-        body.extend(record(BRT_MERGE_CELL, &merge_payload(2, 3, 0, 1)));
-        body.extend(record(BRT_END_MERGE_CELLS, &[]));
-        let limits = BinaryLimits::for_tests();
-        let part = scan_sheet_body(&body, "Data", &limits).unwrap_or_default();
-        assert_eq!(part.merges.len(), 1, "only the in-block merge counts");
-        assert_eq!(part.merges[0].start_row, 2);
-    }
-
-    #[test]
-    fn an_out_of_range_merge_is_refused() {
-        assert!(merge_cell(&merge_payload(0, 2_000_000, 0, 1)).is_none());
-        assert!(
-            merge_cell(&merge_payload(1, 0, 0, 1)).is_none(),
-            "reversed rows"
-        );
-        assert!(merge_cell(&merge_payload(0, 1, 0, 1)).is_some());
-        assert!(merge_cell(&[0u8; 12]).is_none(), "short body");
-    }
-
-    #[test]
-    fn the_merge_cap_is_a_typed_refusal() {
-        let mut body = record(BRT_BEGIN_MERGE_CELLS, &[1, 0, 0, 0]);
-        for row in 0..3u32 {
-            body.extend(record(BRT_MERGE_CELL, &merge_payload(row, row, 0, 1)));
-        }
-        let mut limits = BinaryLimits::for_tests();
-        limits.max_merges_per_sheet = 2;
-        let result = scan_sheet_body(&body, "Data", &limits);
-        let refused = matches!(
-            &result,
-            Err(BinaryImportError::TooManyMerges { sheet, limit, .. })
-                if sheet == "Data" && *limit == 2
-        );
-        assert!(refused, "expected a typed merge refusal, got {result:?}");
-    }
-
-    #[test]
-    fn number_formats_resolve_through_the_cell_xf_table() {
-        let mut layout = XlsbLayout::default();
-        layout.formats.insert(164, "$#,##0.00".to_string());
-        layout.cell_xf_formats = vec![0, 164];
-        let mut part = SheetPart::default();
-        part.cell_formats.insert((2, 3), 1);
-        layout.sheets.insert("Data".to_string(), part);
-        assert_eq!(
-            layout.format_code("Data", 2, 3).as_deref(),
-            Some("$#,##0.00")
-        );
-        assert_eq!(layout.format_code("Data", 0, 0), None, "no style reference");
-        assert_eq!(layout.format_code("Missing", 2, 3), None, "no such sheet");
-    }
-}
+mod tests;

@@ -189,6 +189,7 @@ fn parse_xlsb(bytes: &[u8], limits: &BinaryLimits) -> Result<BinaryImport, Binar
     let mut worksheets = Vec::new();
     let mut report = ImportReport::new("xlsb");
     let (mut values, mut formulas, mut merges, mut formatted) = (0usize, 0usize, 0usize, 0usize);
+    let (mut widths, mut heights, mut hidden) = (0usize, 0usize, 0usize);
     let mut invisible = 0usize;
     for (index, name) in parsed.sheet_names().into_iter().enumerate() {
         let mut worksheet = base_worksheet(&mut parsed, &name, limits, &mut values, &mut formulas)?;
@@ -198,6 +199,21 @@ fn parse_xlsb(bytes: &[u8], limits: &BinaryLimits) -> Result<BinaryImport, Binar
             merges += part.merges.len();
             if !part.merges.is_empty() {
                 worksheet.merged_cells = Some(part.merges.clone());
+            }
+            widths += part.column_widths.len();
+            if !part.column_widths.is_empty() {
+                worksheet.column_widths = Some(part.column_widths.clone());
+            }
+            heights += part.row_heights.len();
+            if !part.row_heights.is_empty() {
+                worksheet.row_heights = Some(part.row_heights.clone());
+            }
+            hidden += part.hidden_rows.len() + part.hidden_columns.len();
+            if !part.hidden_rows.is_empty() {
+                worksheet.hidden_rows = Some(sort_dedup(&part.hidden_rows));
+            }
+            if !part.hidden_columns.is_empty() {
+                worksheet.hidden_columns = Some(sort_dedup(&part.hidden_columns));
             }
             for &(row, col) in part.cell_formats.keys() {
                 if let Some(code) = layout.format_code(&name, row, col) {
@@ -223,6 +239,9 @@ fn parse_xlsb(bytes: &[u8], limits: &BinaryLimits) -> Result<BinaryImport, Binar
         .keep(ImportFeature::Values, values)
         .keep(ImportFeature::Formulas, formulas)
         .keep(ImportFeature::MergedCells, merges)
+        .keep(ImportFeature::ColumnWidths, widths)
+        .keep(ImportFeature::RowHeights, heights)
+        .keep(ImportFeature::HiddenRowsColumns, hidden)
         .keep(ImportFeature::NumberFormats, formatted)
         .keep(ImportFeature::SheetNames, worksheets.len())
         .keep(ImportFeature::SheetVisibility, invisible);
@@ -250,15 +269,13 @@ const DROPPED_BIFF8: [(ImportFeature, DropReason); 13] = [
     (ImportFeature::PivotTables, DropReason::NotModelled),
 ];
 
-/// Features a BIFF12 import does not carry. `calamine` exposes no style, width,
-/// height or pane table for `.xlsb`, so those are absent *by format reader*,
-/// not merely unmodelled.
-const DROPPED_XLSB: [(ImportFeature, DropReason); 15] = [
+/// Features a BIFF12 import does not carry. `calamine` exposes no cell-style
+/// or pane table for `.xlsb`, so those are absent *by format reader*, not
+/// merely unmodelled; widths, heights, hidden flags, merges and number formats
+/// are recovered from the record streams by [`xlsb_layout`].
+const DROPPED_XLSB: [(ImportFeature, DropReason); 12] = [
     (ImportFeature::CellStyles, DropReason::NotInFormat),
-    (ImportFeature::ColumnWidths, DropReason::NotInFormat),
-    (ImportFeature::RowHeights, DropReason::NotInFormat),
     (ImportFeature::FrozenPanes, DropReason::NotInFormat),
-    (ImportFeature::HiddenRowsColumns, DropReason::NotInFormat),
     (ImportFeature::Charts, DropReason::NotModelled),
     (ImportFeature::Images, DropReason::NotModelled),
     (ImportFeature::Comments, DropReason::NotModelled),
