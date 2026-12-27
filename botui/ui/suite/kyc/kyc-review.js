@@ -53,9 +53,7 @@
         if (M.isTerminal(caseRow)) return true;
         var items = M.checksFor(caseRow, canViewEvidence());
         var map = checked[String(caseRow.id)] || {};
-        return items.length > 0 && items.every(function (item) {
-            return map[item.key] === true;
-        });
+        return M.canApproveChecklist(items, map);
     }
 
     function renderEvidence(caseRow) {

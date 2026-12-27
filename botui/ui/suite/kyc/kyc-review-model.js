@@ -153,6 +153,14 @@
         };
     }
 
+    function canApproveChecklist(items, checked) {
+        if (!Array.isArray(items) || items.length === 0) return false;
+        var confirmations = checked || {};
+        return items.every(function (item) {
+            return item && item.state !== 'missing' && confirmations[item.key] === true;
+        });
+    }
+
     function livenessCheck(caseRow) {
         var status = String(caseRow && caseRow.status || '').toLowerCase();
         if (status === 'liveness_required') {
@@ -225,6 +233,7 @@
         stateLabel: stateLabel,
         stateMark: stateMark,
         checksFor: checksFor,
+        canApproveChecklist: canApproveChecklist,
         evidenceFor: evidenceFor,
         riskSummary: riskSummary
     };

@@ -45,6 +45,7 @@ The Verifications panel groups the review queue by state and by queue age. Selec
 - **Decision readiness** — the explicit point at which a decision may be recorded.
 
 Each row shows its state (verified, pending, needs attention, missing, failed or expired) and a short guidance line. A reviewer must confirm every required row before **Approve** is enabled; **Reject** still requires a reason. A closed case is shown read-only.
+Marking the missing-document checklist row cannot substitute for evidence; **Approve** stays unavailable until a document is on file.
 
 ### Loading and empty states
 
