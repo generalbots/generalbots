@@ -13,7 +13,7 @@
     }
 
     function isTerminal(caseRow) {
-        return TERMINAL.indexOf(String(caseRow && caseRow.status)) !== -1;
+        return TERMINAL.indexOf(String(caseRow && caseRow.status || '').toLowerCase()) !== -1;
     }
 
     function statusKey(status) {
