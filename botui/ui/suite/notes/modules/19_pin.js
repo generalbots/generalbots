@@ -3,7 +3,7 @@
 /*
  * Sticky Notes pinning (#3684).
  * A pin is a personal view preference, like the reminder and group mapping:
- * it is keyed by the note's stable key and stored locally, so pinning a shared
+ * it is keyed by the note's stable key and stored privately, so pinning a shared
  * note never rewrites the owner's text. Pinned cards sort first in both the
  * board and the compact list.
  */
@@ -13,7 +13,7 @@
 
   function read() {
     try {
-      var list = JSON.parse(localStorage.getItem(KEY) || "[]");
+      var list = JSON.parse((window.GBNotesPreferences || localStorage).getItem(KEY) || "[]");
       return Array.isArray(list) ? list.map(String) : [];
     } catch (error) {
       return [];
@@ -21,7 +21,7 @@
   }
 
   function write(list) {
-    try { localStorage.setItem(KEY, JSON.stringify(list)); } catch (error) { /* private mode */ }
+    try { (window.GBNotesPreferences || localStorage).setItem(KEY, JSON.stringify(list)); } catch (error) { /* private mode */ }
   }
 
   function has(key) {

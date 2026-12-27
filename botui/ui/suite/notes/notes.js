@@ -1,5 +1,4 @@
 "use strict";
-
 (function () {
   // The desktop injects an app fragment again whenever the window is reopened.
   // The store survives, but the new toolbar is a fresh DOM: it still needs the
@@ -9,15 +8,14 @@
     if (typeof window.GBNotes.sync === "function") window.GBNotes.sync();
     return;
   }
-
   const KEY = "gb-sticky-notes";
   const COLORS = ["#fef3c7", "#fde68a", "#d9f99d", "#a7f3d0", "#bfdbfe", "#fbcfe8"];
   const COLOR_NAMES = {
     yellow: "#fef3c7", amber: "#fde68a", green: "#d9f99d", cyan: "#a7f3d0",
     blue: "#bfdbfe", pink: "#fbcfe8", purple: "#fbcfe8",
   };
-
   let serverMode = false;
+  let denied = false;
   let serverNotes = [];
   const patchTimers = {};
   const failedPatches = {};
@@ -26,19 +24,15 @@
   let addInFlight = false;
   let syncInFlight = false;
   let visibilityBound = false;
-
   function recordUndo(entry) {
     if (window.GBNotesRecover) window.GBNotesRecover.record(entry);
   }
-
   function boardElement() {
     return document.getElementById("notesBoard") || document.getElementById("notes-list") || document.querySelector(".notes-list.notes-board, .notes-list#gb-notes .notes-board, #gb-notes .notes-list");
   }
-
   function updateStatus() {
     if (window.GBNotesStatus) window.GBNotesStatus.update(failedPatches, patch);
   }
-
   function readLocal() {
     try {
       return gbStoreGet(KEY, []);
@@ -46,20 +40,17 @@
       return [];
     }
   }
-
   function writeLocal(list) {
     try {
       localStorage.setItem(KEY, JSON.stringify(list));
     } catch (e) { window.gbLogError ? gbLogError(e, "write") : console.error("write", e); }
   }
-
   function authHeaders() {
     const headers = { "Content-Type": "application/json" };
     const security = window.GBSecurity;
     return security && typeof security.buildAuthHeaders === "function"
       ? security.buildAuthHeaders(headers) : headers;
   }
-
   function api(path, options) {
     const opts = Object.assign({ headers: authHeaders() }, options || {});
     return fetch(path, opts).then(function (res) {
@@ -67,44 +58,41 @@
       return res.json();
     });
   }
-
   function list() {
-    return serverMode ? serverNotes : readLocal();
+    return denied ? [] : (serverMode ? serverNotes : readLocal());
   }
-
   function canEdit(note) {
     if (!serverMode) return true;
     return note.role === "owner" || note.role === "editor" || note.mine === true;
   }
-
   function canDelete(note) {
     return !serverMode || (note.mine === true && !note.pending);
   }
-
   function entryKey(note) {
     return note && note.id ? String(note.id) : String(note.ts);
   }
-
   function announceAdd(kind) {
     const fn = window.GBNotesStatus && window.GBNotesStatus[kind === "failed" ? "addFailed" : kind];
     if (fn) fn();
   }
-
   // Notes created before the server list arrived stay marked `pending` in local
   // storage (modules/17_pending.js): a successful sync shows them immediately
   // and posts them once, so a quick Add is never dropped (#4134).
   function syncFromServer() {
     syncInFlight = true;
     return api("/api/notes")
-      .then(function (data) {
+      .then(async function (data) {
         const incoming = Array.isArray(data.notes) ? data.notes : [];
+        if (window.GBNotesPreferences) await window.GBNotesPreferences.load(api, incoming);
         serverNotes = incoming.map(function (note) {
           const key = entryKey(note);
           if (failedPatches[key] === undefined) return note;
           return Object.assign({}, note, { text: failedPatches[key] });
         });
         if (window.GBNotesPending) window.GBNotesPending.merge(serverNotes);
+        denied = false;
         serverMode = true;
+        if (window.GBNotesView?.restore) window.GBNotesView.restore();
         render();
         updateStatus();
         syncInFlight = false;
@@ -130,6 +118,7 @@
         }
       })
       .catch(function (err) {
+        denied = !!window.GBNotesPreferences?.disconnect(err);
         serverMode = false;
         syncInFlight = false;
         window.gbLog && window.gbLog.warn ? window.gbLog.warn("notes: server sync failed: " + err) : null;
@@ -137,26 +126,22 @@
         if (window.GBNotesStatus && window.GBNotesStatus.settleCount) window.GBNotesStatus.settleCount();
       });
   }
-
   // Drawing lives in modules/11_render.js; this keeps the store call sites stable.
   function render() {
     if (window.GBNotesRender) window.GBNotesRender.draw();
   }
-
   function focusWhenRendered(key) {
     if (window.GBNotesRender) window.GBNotesRender.focusOn(key);
   }
-
   function colorValue(color) {
     if (typeof color !== "string" || !color) return null;
     return COLOR_NAMES[color.toLowerCase()] || color;
   }
-
   // The body is literal content at the persistence boundary (#3964): color is
   // a separate field, so a sentence that mentions blue/red/amber keeps every
   // word. Only the command parser interprets an explicit style instruction.
   function add(text, color) {
-    if (addInFlight) return null;
+    if (addInFlight || denied) return null;
     const clean = typeof text === "string" ? text : "";
     const chosen = colorValue(color);
     const pick = chosen || COLORS[Math.floor(Math.random() * COLORS.length)];
@@ -187,6 +172,7 @@
         announceAdd("added");
       }).catch(function (err) {
         addInFlight = false;
+        window.GBNotesPreferences?.notice(err);
         announceAdd("failed");
         window.gbLogError ? gbLogError(err, "add") : console.error("add", err);
       });
@@ -213,20 +199,19 @@
     }
     return ts;
   }
-
   function indexOfKey(items, key) {
     for (let i = 0; i < items.length; i += 1) {
       if (entryKey(items[i]) === String(key)) return i;
     }
     return -1;
   }
-
   function textChanged(key, value) {
     const items = list();
     const at = indexOfKey(items, key);
     if (at === -1 || typeof value !== "string") return false;
+    if (!canEdit(items[at])) return false;
     if (textBases[key] === undefined) textBases[key] = String(items[at].text || "");
-    if (textBases[key] === value) return true;
+    items[at].text = value;
     if (!serverMode) {
       const local = readLocal();
       const index = indexOfKey(local, key);
@@ -248,7 +233,7 @@
         body: JSON.stringify({ text: value }),
       }).then(function () {
         const current = serverNotes[indexOfKey(serverNotes, key)];
-        if (current) current.text = value;
+        if (!current || current.text !== value) return;
         if (failedPatches[key] === value) delete failedPatches[key];
         updateStatus();
         flushText(key);
@@ -260,7 +245,6 @@
     }, 600);
     return true;
   }
-
   function flushText(key) {
     clearTimeout(textTimers[key]);
     delete textTimers[key];
@@ -275,15 +259,15 @@
     recordUndo({ kind: "text", key: String(key), before: before, after: after });
     return true;
   }
-
   function patch(key, text) {
     if (typeof text !== "string") return false;
+    clearTimeout(patchTimers[key]);
     clearTimeout(textTimers[key]);
     delete textTimers[key];
     delete textBases[key];
     if (serverMode) {
       const at = indexOfKey(serverNotes, key);
-      if (at === -1) return false;
+      if (at === -1 || !canEdit(serverNotes[at])) return false;
       serverNotes[at].text = text;
       api("/api/notes/" + encodeURIComponent(key), {
         method: "PATCH",
@@ -307,21 +291,39 @@
     render();
     return true;
   }
-
+  async function recolor(key) {
+    const items = list();
+    const note = items[indexOfKey(items, key)];
+    if (!note || note.pending || !canEdit(note)) return false;
+    const color = COLORS[(COLORS.indexOf(note.color) + 1) % COLORS.length];
+    try {
+      if (serverMode) await api("/api/notes/" + encodeURIComponent(key), { method: "PATCH", body: JSON.stringify({ color }) });
+      else { note.color = color; writeLocal(items); }
+      note.color = color;
+      render();
+      return true;
+    } catch (err) {
+      window.GBNotesPreferences?.notice(err);
+      return false;
+    }
+  }
   function move(key, x, y) {
     if (typeof x !== "number" || typeof y !== "number" || !isFinite(x) || !isFinite(y)) return false;
     const nx = Math.max(0, Math.round(x));
     const ny = Math.max(0, Math.round(y));
     if (serverMode) {
       const at = indexOfKey(serverNotes, key);
-      if (at === -1) return false;
+      if (at === -1 || !canEdit(serverNotes[at])) return false;
+      const note = serverNotes[at];
+      const previous = { x: note.x, y: note.y };
       serverNotes[at].x = nx;
       serverNotes[at].y = ny;
       api("/api/notes/" + encodeURIComponent(key), {
         method: "PATCH",
         body: JSON.stringify({ x: nx, y: ny }),
       }).catch(function (err) {
-        window.gbLog && window.gbLog.warn ? window.gbLog.warn("notes: move failed: " + err) : null;
+        if (note.x === nx && note.y === ny) { Object.assign(note, previous); render(); }
+        window.GBNotesPreferences?.notice(err);
       });
       render();
       return true;
@@ -335,7 +337,6 @@
     render();
     return true;
   }
-
   function restore(note) {
     if (!note) return false;
     const copy = Object.assign({}, note);
@@ -370,7 +371,10 @@
     render();
     return true;
   }
-
+  function clearAddStatus() {
+    const status = document.getElementById("notesAddStatus");
+    if (status) status.textContent = "";
+  }
   function remove(key, options) {
     const record = !!(options && options.record);
     const items = list();
@@ -381,36 +385,36 @@
       api("/api/notes/" + encodeURIComponent(key), { method: "DELETE" })
         .then(function () {
           // A new card may have moved the original index during the request.
+          window.GBNotesPreferences?.forget(String(key));
           serverNotes = serverNotes.filter(note => entryKey(note) !== String(key));
           clearTimeout(patchTimers[key]);
           delete failedPatches[key];
           updateStatus();
+          clearAddStatus();
           if (record) recordUndo({ kind: "delete", key: String(key), note: snapshot });
           render();
         })
         .catch(function (err) {
-          window.gbLogError ? gbLogError(err, "remove") : console.error("remove", err);
+          window.GBNotesPreferences?.notice(err);
         });
       return true;
     }
     items.splice(at, 1);
     writeLocal(items);
+    clearAddStatus();
     if (record) recordUndo({ kind: "delete", key: String(key), note: snapshot });
     render();
     return true;
   }
-
   function escapeHtml(s) {
     return String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
   }
-
   function bindAdd() {
     const addBtn = document.getElementById("notesAdd");
     if (!addBtn || addBtn.__gbNotesAddBound) return;
     addBtn.__gbNotesAddBound = true;
     addBtn.addEventListener("click", add);
   }
-
   // Idempotent: a re-injected window keeps the store but gets new elements.
   function attach() {
     bindAdd();
@@ -422,28 +426,24 @@
       if (!document.hidden) syncFromServer();
     });
   }
-
   function boot() {
     attach();
     syncFromServer();
   }
-
   window.GBNotesCore = {
     board: boardElement,
     escape: escapeHtml,
     colors: COLORS,
     isServer: function () { return serverMode; },
+    denied: function () { return denied; },
   };
-
   window.GBNotes = {
     add: add, patch: patch, remove: remove, render: render, sync: syncFromServer,
     move: move, restore: restore, textChanged: textChanged, flushText: flushText,
     recordUndo: recordUndo, list: list, keyOf: entryKey, canEdit: canEdit,
-    attach: attach, canDelete: canDelete,
+    attach: attach, canDelete: canDelete, recolor: recolor,
   };
-
   if (document.readyState === "loading") {
     document.addEventListener("DOMContentLoaded", boot, { once: true });
   } else boot();
-
 })();

@@ -15,7 +15,7 @@ test = "notes.js"
 smoke = "available"
 smoke_evidence = "webtest-apps/notes.js"
 journey = "available"
-journey_evidence = "offline notes fixture"
+journey_evidence = "botui/tests/issue_4758_notes.test.js"
 
 [app.notepad]
 test = "notepad.js"

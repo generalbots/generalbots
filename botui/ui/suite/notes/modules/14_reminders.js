@@ -2,7 +2,7 @@
 
 /*
  * Sticky Notes personal reminders (#4031).
- * A reminder is personal browser state attached to a note's stable key, kept
+ * A reminder is personal board state attached to a note's stable key, kept
  * apart from the shared note so a small follow-up never becomes a task or a
  * Chat request. The due instant and the time zone it was set in are stored.
  * Reconciliation runs on load, visibility change and focus; an overdue note is
@@ -49,7 +49,7 @@
 
   function read() {
     try {
-      var parsed = JSON.parse(localStorage.getItem(KEY) || "{}");
+      var parsed = JSON.parse((window.GBNotesPreferences || localStorage).getItem(KEY) || "{}");
       return parsed && typeof parsed === "object" ? parsed : {};
     } catch (err) {
       return {};
@@ -58,7 +58,7 @@
 
   function write(map) {
     try {
-      localStorage.setItem(KEY, JSON.stringify(map));
+      (window.GBNotesPreferences || localStorage).setItem(KEY, JSON.stringify(map));
       return true;
     } catch (err) {
       warn("reminder not saved", err);

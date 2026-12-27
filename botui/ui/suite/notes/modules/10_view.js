@@ -24,11 +24,11 @@
   }
 
   function stored(key) {
-    try { return localStorage.getItem(key) === "1"; } catch (err) { return false; }
+    try { return (window.GBNotesPreferences || localStorage).getItem(key) === "1"; } catch (err) { return false; }
   }
 
   function store(key, value) {
-    try { localStorage.setItem(key, value ? "1" : "0"); } catch (err) {
+    try { (window.GBNotesPreferences || localStorage).setItem(key, value ? "1" : "0"); } catch (err) {
       window.gbLog && window.gbLog.warn ? window.gbLog.warn("notes: view preference not saved: " + err) : null;
     }
   }
@@ -89,10 +89,14 @@
     if (listButton) listButton.addEventListener("click", function () { setList(!isList()); });
     var hideButton = document.getElementById("notesHideBoard");
     if (hideButton) hideButton.addEventListener("click", function () { setHidden(!isHidden()); });
+    restore();
+  }
+
+  function restore() {
     var width = root() && root().clientWidth;
     var list = width > 0 && width <= 550;
     try {
-      var preference = localStorage.getItem(LIST_KEY);
+      var preference = (window.GBNotesPreferences || localStorage).getItem(LIST_KEY);
       if (preference !== null) list = preference === "1";
     } catch (err) {
       // Keep the width-based default if storage is unavailable.
@@ -108,6 +112,7 @@
     setList: setList,
     setHidden: setHidden,
     refresh: refresh,
+    restore: restore,
   };
 
   if (document.readyState === "loading") {

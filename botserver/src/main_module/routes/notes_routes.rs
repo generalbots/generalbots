@@ -27,6 +27,9 @@ use uuid::Uuid;
 use crate::security::auth::AuthenticatedUser;
 use botcore::shared::state::AppState;
 
+#[path = "notes_preferences.rs"]
+mod preferences;
+
 type NoteError = (StatusCode, Json<Value>);
 
 #[derive(QueryableByName)]
@@ -201,7 +204,7 @@ pub async fn list_notes(
                 "x": row.pos_x,
                 "y": row.pos_y,
                 "ts": row.ts,
-                "mine": row.mine || role == "owner",
+                "mine": row.mine,
                 "role": role,
             })
         })
@@ -230,6 +233,7 @@ pub async fn create_note(
     let color = if body.color.trim().is_empty() {
         "#fef3c7".to_string()
     } else {
+        validate_color(&body.color)?;
         body.color
     };
     let mut conn = state.conn.get().map_err(db_error)?;
@@ -293,6 +297,9 @@ pub async fn update_note(
             return Err(forbidden());
         }
     }
+    if let Some(color) = &body.color {
+        validate_color(color)?;
+    }
     diesel::sql_query(
         "UPDATE app_notes SET \
            body = COALESCE($2, body), color = COALESCE($3, color), \
@@ -341,8 +348,25 @@ pub async fn delete_note(
     Ok(Json(json!({ "ok": true })))
 }
 
+fn validate_color(color: &str) -> Result<(), NoteError> {
+    if color.len() == 7
+        && color.starts_with('#')
+        && color[1..].bytes().all(|b| b.is_ascii_hexdigit())
+    {
+        return Ok(());
+    }
+    Err((
+        StatusCode::BAD_REQUEST,
+        Json(json!({"code": "notes_invalid_color"})),
+    ))
+}
+
 pub fn configure_notes_routes() -> Router<Arc<AppState>> {
     Router::new()
         .route("/api/notes", get(list_notes).post(create_note))
+        .route(
+            "/api/notes/preferences",
+            get(preferences::read).post(preferences::write),
+        )
         .route("/api/notes/:id", patch(update_note).delete(delete_note))
 }
