@@ -32,6 +32,12 @@ if (window.GBAppLifecycle) GBAppLifecycle.begin("paper");
     let sidebar = null;
     let documentRevision = 0;
 
+    function paperOwnerToken() {
+        return JSON.stringify([window.GBSession?.credentialVersion?.(),
+            window.__GB_SESSION__?.user_id, window.__GB_SESSION__?.bot_id,
+            window.GBSessionIsolation?.currentScope?.()]);
+    }
+
     let slashTrigger = null;
 
     function nodeText(node) {
@@ -678,6 +684,7 @@ if (window.GBAppLifecycle) GBAppLifecycle.begin("paper");
         function saveDocument() {
             const status = scopedById("save-status");
             if (!status) return;
+            const saveOwner = paperOwnerToken();
             const saveRevision = documentRevision;
             const saveId = documentId();
             const saveTitle = (title && title.innerText ? title.innerText : "").trim() || "Untitled";
@@ -701,6 +708,7 @@ if (window.GBAppLifecycle) GBAppLifecycle.begin("paper");
                 }),
             }).then(function (resp) {
                 if (!resp.ok) throw new Error("HTTP " + resp.status);
+                if (saveOwner !== paperOwnerToken()) return;
                 if (saveRevision !== documentRevision) {
                     persistLocalDraft();
                     status.textContent = paperText("paper-save-offline", "Saved locally — retry when online");
@@ -718,6 +726,7 @@ if (window.GBAppLifecycle) GBAppLifecycle.begin("paper");
                 status.title = "";
                 status.onclick = null;
             }).catch(function (error) {
+                if (saveOwner !== paperOwnerToken()) return;
                 console.warn("[paper] save failed:", error);
                 // #3506 — a failed write keeps the note and the selection and is
                 // labelled as a local copy; the retry reads the same editor DOM.
