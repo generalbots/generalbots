@@ -101,6 +101,8 @@ exports and ordinary Drive files remain separate.
 the assistant keeps per person — the ones a chat message such as “remember
 that …” writes — lets you edit or delete them, and carries the **memory on/off**
 switch that stops them being saved or injected into a conversation.
+If the memory service cannot be reached, the list says it could not load and
+does not present the unavailable data as an empty list.
 
 The [Memory app](./memory.md) is the other surface: a longer, explorable list of
 durable memories with pinning, kinds and import/export. The Memory app's **Edit

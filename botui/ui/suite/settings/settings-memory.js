@@ -96,6 +96,7 @@
         if (el) el.textContent = status;
     }
     var entries = [];
+    var loadFailed = false;
     var query = "";
     var scopeFilter = "all";
     var editing = null;
@@ -112,6 +113,7 @@
         revision++;
         displayedOwner = owner();
         entries = [];
+        loadFailed = false;
         editing = null;
         busy = false;
         memoryEnabled = false;
@@ -217,7 +219,9 @@
         var items = filteredEntries();
         if (!items.length) {
             list.innerHTML = '<p class="setting-desc" style="padding:8px 0;">' +
-                esc(t("memory-empty", "Nothing remembered yet. The assistant adds facts as you chat; search or filter above.")) +
+                esc(loadFailed
+                    ? t("memory-load-failed", "Could not load memories. This is not an empty list; try again.")
+                    : t("memory-empty", "Nothing remembered yet. The assistant adds facts as you chat; search or filter above.")) +
                 '</p>';
             return;
         }
@@ -266,6 +270,7 @@
         var remote = await serverList();
         if (active !== owner() || request !== revision) return;
         if (remote) {
+            loadFailed = false;
             entries = remote.entries.map(function (r) {
                 return {
                     key: r.key,
@@ -277,6 +282,7 @@
             memoryEnabled = remote.enabled;
             setSyncStatus(t("memory-synced", "Synced"));
         } else {
+            loadFailed = true;
             if (isAuthenticated()) setSyncStatus(t("status-offline", "Offline"));
             else setSyncStatus(t("memory-sync-signed-out", "Not signed in"));
         }
