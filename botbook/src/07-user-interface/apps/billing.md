@@ -49,7 +49,7 @@ Track all your billing documents:
 - **Date** - Invoice creation date
 - **Due Date** - Payment deadline
 - **Amount** - Total invoice value
-- **Status** - Draft, Sent, Paid, Overdue, Cancelled
+- **Status** - Draft, Sent, Partial, Paid, Overdue, Cancelled
 
 ### Invoice Statuses
 
@@ -57,6 +57,7 @@ Track all your billing documents:
 |--------|-------------|
 | **Draft** | Invoice being prepared, not yet sent |
 | **Sent** | Invoice delivered to customer |
+| **Partial** | Some payment received; a balance remains due |
 | **Paid** | Payment received in full |
 | **Overdue** | Past due date, unpaid |
 | **Cancelled** | Invoice voided |
