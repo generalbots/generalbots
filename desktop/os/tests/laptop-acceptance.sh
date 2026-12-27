@@ -106,7 +106,7 @@ shell_uat_tokens=(
 check_smoke_shape() {
     missing=""
     require_token "$workflow" 'mkosi --output-dir /out vm' workflow/qemu-vm
-    require_token "$workflow" 'timeout 480' workflow/timeout
+    require_token "$workflow" 'timeout 900' workflow/timeout
     require_token "$workflow" 'Started General Bots kiosk shell' workflow/marker
     require_token "$workflow" 'vm-smoke.log' workflow/log-artifact
     require_token "$workflow" 'REQUIRED boot smoke' workflow/required-gate
