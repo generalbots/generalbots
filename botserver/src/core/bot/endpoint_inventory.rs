@@ -279,6 +279,7 @@ pub(crate) const ALL_ROUTES: &[ApiEndpoint] = &[
     ApiEndpoint { method: "PUT", path: "/api/cloud/domains/:id", summary: "registered in crates/botcloud/src/api.rs" },
     ApiEndpoint { method: "GET", path: "/api/cloud/invoices", summary: "registered in crates/botcloud/src/api.rs" },
     ApiEndpoint { method: "GET", path: "/api/cloud/llm-providers", summary: "registered in crates/botcloud/src/api.rs" },
+    ApiEndpoint { method: "GET", path: "/api/cloud/llm/usage", summary: "registered in crates/botcloud/src/api/llm_usage.rs" },
     ApiEndpoint { method: "GET", path: "/api/cloud/offers", summary: "registered in crates/botcloud/src/api.rs" },
     ApiEndpoint { method: "GET", path: "/api/cloud/organizations", summary: "registered in crates/botcloud/src/api.rs" },
     ApiEndpoint { method: "GET", path: "/api/cloud/organizations/:org_id", summary: "registered in crates/botcloud/src/api.rs" },
@@ -430,21 +431,4 @@ pub fn all_routes() -> impl Iterator<Item = &'static ApiEndpoint> {
 mod endpoint_inventory_tests;
 
 #[cfg(test)]
-mod inventory_summary_tests {
-    use super::*;
-
-    /// #2034 — a placeholder summary gives api.find nothing to match, so the
-    /// database write endpoints were undiscoverable. Every database route must
-    /// describe what it does.
-    #[test]
-    fn database_endpoints_have_real_summaries() {
-        for endpoint in all_routes().filter(|e| e.path.starts_with("/api/database/")) {
-            assert!(
-                !endpoint.summary.contains("registered in"),
-                "{} {} still has a placeholder summary",
-                endpoint.method,
-                endpoint.path
-            );
-        }
-    }
-}
+mod inventory_summary_tests;

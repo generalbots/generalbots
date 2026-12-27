@@ -27,7 +27,7 @@
         if (layer) { return layer; }
         layer = sdEl("div", "sl-diag-layer");
         layer.setAttribute("role", "group");
-        layer.setAttribute("aria-label", t("slides-diagrams-layer-aria", "Diagram layer (local only)"));
+        layer.setAttribute("aria-label", t("slides-diagrams-layer-aria", "Diagram layer"));
         layer.appendChild(GB.localBadge());
         host.appendChild(layer);
         return layer;
@@ -153,6 +153,51 @@
         window.addEventListener("pointerup", onUp);
     }
 
+    function paintScene(diagram, scene) {
+        if (!diagram || !scene || !Array.isArray(scene.nodes)) { return; }
+        var layer = sd$(".sl-diag-layer", canvas());
+        if (!layer) { return; }
+        var boxes = {};
+        sd$$(".sl-diag-node", layer).forEach(function (candidate) {
+            boxes[candidate.dataset.nodeId] = candidate;
+        });
+        scene.nodes.forEach(function (node) {
+            var box = boxes[node.id];
+            if (!box) { return; }
+            box.style.left = node.x + "px";
+            box.style.top = node.y + "px";
+            box.style.width = node.w + "px";
+            box.style.minHeight = node.h + "px";
+        });
+        var svg = sd$(".sl-diag-connectors", layer);
+        if (!svg || !Array.isArray(scene.edges)) { return; }
+        scene.edges.forEach(function (edge) {
+            var path = sd$('path[data-connector-id="' + edge.id + '"]', svg);
+            if (path) {
+                path.setAttribute("d", flow.pathD({ path: edge.path }));
+            }
+            var tip = sd$('circle[data-tip-id="' + edge.id + '"]', svg);
+            if (tip && edge.path && edge.path.length) {
+                var last = edge.path[edge.path.length - 1];
+                tip.setAttribute("cx", last[0]);
+                tip.setAttribute("cy", last[1]);
+            }
+        });
+    }
+
+    function previewLayout(diagram) {
+        if (!flow || typeof flow.previewLayout !== "function") { return; }
+        var revision = GB.revision || 0;
+        var diagramId = diagram && diagram.id;
+        flow.previewLayout(diagram, revision, function (result) {
+            if (!result || result.revision !== (GB.revision || 0)) { return; }
+            var current = GB.active();
+            if (!current || current.id !== diagramId) { return; }
+            if (!result.outcome || !result.outcome.ok) { return; }
+            paintScene(current, result.outcome.scene);
+        });
+    }
+
     function refresh() {
         var host = canvas();
         if (!host) { return; }
@@ -165,6 +210,7 @@
         if (flow && flow.recompute) { flow.recompute(diagram); }
         if (flow && flow.buildSvg) { layer.appendChild(flow.buildSvg(diagram)); }
         diagram.nodes.forEach(function (node) { renderNode(diagram, node, layer); });
+        previewLayout(diagram);
     }
 
     window.GBSlidesDiagramsCanvas = {

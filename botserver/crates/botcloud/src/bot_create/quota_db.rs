@@ -1,6 +1,6 @@
 //! Contract and quota database operations for bot creation.
 
-use super::quota::{allowance_for, plan_id_from_subscription, standard_comparison_for};
+use super::quota::{allowance_for, plan_id_from_contract, standard_comparison_for};
 use super::service_db::{db_error, CountRow};
 use super::types::*;
 use diesel::deserialize::QueryableByName;
@@ -13,7 +13,7 @@ pub(super) struct ContractRow {
     #[diesel(sql_type = SqlUuid)]
     pub id: Uuid,
     #[diesel(sql_type = Nullable<Text>)]
-    pub description: Option<String>,
+    pub plan_key: Option<String>,
 }
 
 #[derive(Debug)]
@@ -30,7 +30,8 @@ pub(super) fn find_contract(
     branch_id: Uuid,
 ) -> Result<Option<ContractRow>, BotCreateError> {
     diesel::sql_query(
-        "SELECT br.id, br.description FROM billing_recurring br \
+        "SELECT br.id, br.plan_key \
+         FROM billing_recurring br \
          JOIN branches b ON b.id = br.branch_id \
          WHERE br.status IN ('active', 'trialing') \
            AND (br.branch_id = $1 OR b.org_id = $2) \
@@ -71,7 +72,11 @@ pub(super) fn quota_snapshot(
     exclude_job: Option<Uuid>,
 ) -> Result<QuotaSnapshot, BotCreateError> {
     let plan_id = match contract {
-        Some(row) => plan_id_from_subscription(row.description.as_deref(), false),
+        Some(row) => plan_id_from_contract(row.plan_key.as_deref(), None, 0).map_err(|error| {
+            BotCreateError::InvalidContract {
+                message: error.to_string(),
+            }
+        })?,
         None => "free".to_string(),
     };
     let used = diesel::sql_query(

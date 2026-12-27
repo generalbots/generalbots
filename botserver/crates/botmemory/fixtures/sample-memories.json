@@ -1,0 +1,41 @@
+{
+  "count": 4,
+  "items": [
+    {
+      "id": "71000000-0000-0000-0000-000000000101",
+      "kind": "fact",
+      "content": "Sample fact: the demo workspace plans releases in two-week cycles.",
+      "scope": "private",
+      "pinned": false,
+      "confidence": 0.9,
+      "source": "sample-data"
+    },
+    {
+      "id": "71000000-0000-0000-0000-000000000102",
+      "kind": "preference",
+      "content": "Sample preference: prefers weekly summaries on Monday morning.",
+      "scope": "private",
+      "pinned": false,
+      "confidence": 0.9,
+      "source": "sample-import"
+    },
+    {
+      "id": "71000000-0000-0000-0000-000000000103",
+      "kind": "goal",
+      "content": "Sample goal: review the sample onboarding checklist with the team.",
+      "scope": "branch",
+      "pinned": true,
+      "confidence": 0.85,
+      "source": "sample-import"
+    },
+    {
+      "id": "71000000-0000-0000-0000-000000000104",
+      "kind": "event",
+      "content": "Sample event: the sample demo review is scheduled for next Friday.",
+      "scope": "private",
+      "pinned": false,
+      "confidence": 0.75,
+      "source": "sample-import"
+    }
+  ]
+}

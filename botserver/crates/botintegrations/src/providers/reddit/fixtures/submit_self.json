@@ -1,0 +1,11 @@
+{
+  "json": {
+    "errors": [],
+    "data": {
+      "id": "abc123",
+      "name": "t3_abc123",
+      "url": "https://www.reddit.com/r/rust/comments/abc123/fixture_title/",
+      "permalink": "/r/rust/comments/abc123/fixture_title/"
+    }
+  }
+}

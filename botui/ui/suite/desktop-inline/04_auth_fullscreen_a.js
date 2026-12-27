@@ -63,11 +63,17 @@
                     );
                 }
 
+                var autoQuery = new URLSearchParams(window.location.search);
                 var autoApp =
-                    new URLSearchParams(window.location.search).get("app") ||
-                    (new URLSearchParams(window.location.search).get("vibe")
+                    autoQuery.get("app") ||
+                    (autoQuery.get("vibe")
                         ? "vibe"
                         : "");
+                var autoParams = {};
+                ["sample", "sample_group", "sample_run", "sample_locale"].forEach(function (key) {
+                    var value = autoQuery.get(key);
+                    if (value !== null && value !== "") autoParams[key] = value;
+                });
                 if (autoApp === "vibe") {
                     try {
                         if (localStorage.getItem("gb.vibe.closed") === "1") {
@@ -81,7 +87,7 @@
                     var launch = function () {
                         if (launched) return;
                         launched = true;
-                        window.openDeepLink(autoApp, {});
+                        window.openDeepLink(autoApp, autoParams);
                     };
                     if (window.__gbAppsCatalogLoaded) {
                         launch();
@@ -139,7 +145,7 @@
                 const routeParams = {};
                 try {
                     const routeQuery = new URLSearchParams(window.location.search);
-                    ["category", "provider", "transaction_id", "account_id", "statement_id", "platform_id", "period", "file_key", "view", "tab", "job"].forEach(function (key) {
+                    ["category", "provider", "transaction_id", "account_id", "statement_id", "platform_id", "period", "file_key", "view", "tab", "job", "sample", "sample_group", "sample_run", "sample_locale"].forEach(function (key) {
                         var value = routeQuery.get(key);
                         if (value !== null && value !== "") routeParams[key] = value;
                     });

@@ -90,7 +90,11 @@ pub(crate) fn html_to_docx_full(title: &str, html: &str) -> Result<Vec<u8>, Stri
     docx.build()
         .pack(&mut buf)
         .map_err(|e| format!("Failed to build DOCX: {e}"))?;
-    crate::math_docx::inject_math_into_docx(&buf.into_inner(), &math)
+    let bytes = crate::math_docx::inject_math_into_docx(&buf.into_inner(), &math)?;
+    // #4210/#4206 — docx-rs emits empty comments parts plus the commentsExtended
+    // relationship/content type even when no comments exist. A generated package
+    // has no comment anchors, so remove those orphan parts cleanly.
+    crate::docx_comment_cleanup::strip_orphan_comment_parts(&bytes)
 }
 
 fn add_html_block(mut docx: Docx, block: &HtmlBlock, math_index: &mut usize) -> Docx {

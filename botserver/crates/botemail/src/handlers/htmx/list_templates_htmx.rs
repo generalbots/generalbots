@@ -348,12 +348,14 @@ pub async fn create_template(
     let body = payload.get("body").and_then(|v| v.as_str()).unwrap_or("").to_string();
 
     let pool = state.pool.clone();
+    let default_bot = state.get_default_bot.clone();
     let insert_result = tokio::task::spawn_blocking(move || {
         let mut db_conn = pool.get().map_err(|e| format!("DB connection error: {}", e))?;
-        let bot_id = Uuid::nil();
-        diesel::sql_query("INSERT INTO email_templates (id, bot_id, user_id, name, subject_template, body_html_template, variables_json, is_shared, usage_count, created_at, updated_at) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, NOW(), NOW())")
+        let (branch_id, bot_id) = crate::models::workspace_ids(&mut db_conn, &default_bot)?;
+        diesel::sql_query("INSERT INTO email_templates (id, bot_id, branch_id, user_id, name, subject_template, body_html_template, variables_json, is_shared, usage_count, created_at, updated_at) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, NOW(), NOW())")
             .bind::<diesel::sql_types::Uuid, _>(Uuid::new_v4())
             .bind::<diesel::sql_types::Uuid, _>(bot_id)
+            .bind::<diesel::sql_types::Uuid, _>(branch_id)
             .bind::<diesel::sql_types::Uuid, _>(user_id)
             .bind::<diesel::sql_types::Varchar, _>(&name)
             .bind::<diesel::sql_types::Text, _>(&subject)

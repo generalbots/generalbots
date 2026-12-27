@@ -39,6 +39,35 @@ pub fn classify(score: i32, blocked: bool) -> (String, String) {
     }
 }
 
+/// Applies explicit rule actions after score classification.
+///
+/// A `block` rule is authoritative; a `review` rule raises an allow/flag to
+/// review; a `flag` rule raises a plain allow to flag. It never downgrades a
+/// higher score decision (a critical score stays block).
+pub fn apply_rule_actions(
+    mut risk_level: String,
+    mut action_taken: String,
+    actions: &[String],
+) -> (String, String) {
+    if actions.iter().any(|action| action == "block") && action_taken != "block" {
+        return ("critical".into(), "block".into());
+    }
+    if actions.iter().any(|action| action == "review")
+        && (action_taken == "allow" || action_taken == "flag")
+    {
+        if risk_level == "low" || risk_level == "medium" {
+            risk_level = "high".into();
+        }
+        action_taken = "review".into();
+    } else if actions.iter().any(|action| action == "flag") && action_taken == "allow" {
+        if risk_level == "low" {
+            risk_level = "medium".into();
+        }
+        action_taken = "flag".into();
+    }
+    (risk_level, action_taken)
+}
+
 #[cfg(test)]
 mod scoring_tests {
     use super::*;
@@ -71,6 +100,26 @@ mod scoring_tests {
         // Even a low score is critical when something else forced the block.
         assert_eq!(classify(0, true), ("critical".into(), "block".into()));
         assert_eq!(classify(5, true), ("critical".into(), "block".into()));
+    }
+
+    #[test]
+    fn explicit_rule_actions_escalate_without_downgrading() {
+        assert_eq!(
+            apply_rule_actions("low".into(), "allow".into(), &["flag".into()]),
+            ("medium".into(), "flag".into())
+        );
+        assert_eq!(
+            apply_rule_actions("medium".into(), "flag".into(), &["review".into()]),
+            ("high".into(), "review".into())
+        );
+        assert_eq!(
+            apply_rule_actions("low".into(), "allow".into(), &["block".into()]),
+            ("critical".into(), "block".into())
+        );
+        assert_eq!(
+            apply_rule_actions("critical".into(), "block".into(), &["flag".into()]),
+            ("critical".into(), "block".into())
+        );
     }
 }
 

@@ -140,12 +140,11 @@ checksum = "683d7910e743518b0e34f1186f92494becacb047c7b6bf616c96772180fef923"
 
 [[package]]
 name = "alterion-mpp-parser"
-version = "0.1.1"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "040109c4fed35c6d8e7cb8cb4160933fa2927b8f21631266853cd2377a67adfe"
+version = "0.2.0"
 dependencies = [
  "cfb 0.14.0",
  "chrono",
+ "uuid",
 ]
 
 [[package]]
@@ -1135,6 +1134,7 @@ dependencies = [
  "botcoresecrets",
  "botlib",
  "botlog",
+ "botproject",
  "botschema",
  "botsecurity-auth",
  "botsecurity-core",
@@ -1160,6 +1160,7 @@ dependencies = [
  "anyhow",
  "axum 0.7.9",
  "base64 0.23.1",
+ "botbilling",
  "botcore",
  "botlog",
  "botsecurity",
@@ -1189,6 +1190,7 @@ dependencies = [
  "libc",
  "log",
  "opener",
+ "raw-window-handle",
  "reqwest 0.12.28",
  "serde",
  "serde_json",
@@ -1539,6 +1541,7 @@ dependencies = [
  "bigdecimal",
  "botlib",
  "botschema",
+ "botsecurity-auth",
  "botsecurity-core",
  "chrono",
  "diesel",
@@ -1893,6 +1896,7 @@ dependencies = [
  "axum 0.7.9",
  "base64 0.23.1",
  "botbasic_types",
+ "botbilling",
  "botcontracts",
  "botcorepkg",
  "botcoresecrets",
@@ -1974,6 +1978,7 @@ dependencies = [
  "async-trait",
  "axum 0.7.9",
  "base64 0.23.1",
+ "botbilling",
  "botcontracts",
  "botcore",
  "botcoresecrets",
@@ -2214,6 +2219,7 @@ dependencies = [
  "botcore",
  "botdrive",
  "botlib",
+ "botooxml",
  "botscale-pg",
  "botsecurity-auth",
  "botsecurity-core",
@@ -2237,6 +2243,7 @@ dependencies = [
  "serde_json",
  "sha2 0.10.9",
  "tokio",
+ "tower 0.4.13",
  "uuid",
  "zip",
 ]
@@ -2313,7 +2320,9 @@ dependencies = [
  "log",
  "serde",
  "serde_json",
+ "serde_urlencoded",
  "tokio",
+ "uuid",
 ]
 
 [[package]]
@@ -2535,6 +2544,7 @@ dependencies = [
  "axum 0.7.9",
  "base64 0.23.1",
  "botbanking",
+ "botchannels",
  "botcore",
  "botcoresecrets",
  "botdrive",
@@ -2879,6 +2889,7 @@ dependencies = [
  "serde_json",
  "tokio",
  "uuid",
+ "zip",
 ]
 
 [[package]]
@@ -2972,6 +2983,13 @@ dependencies = [
  "botroleengines",
  "botscale",
  "botscale-pg",
+]
+
+[[package]]
+name = "botooxml"
+version = "7.2.2"
+dependencies = [
+ "flate2",
 ]
 
 [[package]]
@@ -3102,8 +3120,11 @@ dependencies = [
  "alterion-mpp-parser",
  "axum 0.7.9",
  "botlib",
+ "botooxml",
  "botsecurity-auth",
  "botsecurity-core",
+ "bottimeclock",
+ "cfb 0.14.0",
  "chrono",
  "csv",
  "diesel",
@@ -3251,9 +3272,11 @@ dependencies = [
  "botautotask",
  "botbasic_compiler",
  "botbasic_core",
+ "botbilling",
  "botcore",
  "botemail",
  "botlib",
+ "botsecurity-crypto",
  "chrono",
  "diesel",
  "log",
@@ -3681,6 +3704,7 @@ dependencies = [
  "argon2",
  "axum 0.7.9",
  "bigdecimal",
+ "botbilling",
  "botcore",
  "botcoredirectory",
  "botcoreoauth",
@@ -3723,6 +3747,7 @@ dependencies = [
  "botcoresecrets",
  "botdrive",
  "botlib",
+ "botooxml",
  "botsecurity-core",
  "botsheet-core",
  "botuifragments",
@@ -3780,6 +3805,7 @@ dependencies = [
  "botcore",
  "botdrive",
  "botlib",
+ "botooxml",
  "botsecurity-auth",
  "botsecurity-core",
  "botuifragments",
@@ -4072,6 +4098,7 @@ dependencies = [
  "base64 0.23.1",
  "botautotask",
  "botbasic_ai",
+ "botbilling",
  "botcontracts",
  "botcore",
  "botcoresecrets",
@@ -4153,6 +4180,7 @@ dependencies = [
  "base64 0.23.1",
  "botcore",
  "botcoresecrets",
+ "botlib",
  "botsecurity-core",
  "chrono",
  "diesel",
@@ -4235,6 +4263,7 @@ dependencies = [
  "axum 0.7.9",
  "bigdecimal",
  "botbilling",
+ "botcloud",
  "botlib",
  "botschema",
  "botsecurity-auth",

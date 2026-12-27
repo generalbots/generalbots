@@ -4,8 +4,12 @@
 //! out of the async handlers so a title-only edit never rebuilds series or
 //! loses the imported part/anchor bindings (#4214).
 
-use crate::storage::chart_read::{ResolvedChartData, ResolvedChartSeries};
-use crate::types::{ChartAnchor, ChartDataset, ChartDefinition, ChartPosition, ChartSeries};
+use crate::storage::chart_read::{
+    resolve_chart_data, resolve_chart_labels, ResolvedChartData, ResolvedChartSeries,
+};
+use crate::types::{
+    ChartAnchor, ChartDataset, ChartDefinition, ChartPosition, ChartSeries, Worksheet,
+};
 
 const PALETTE: [&str; 8] = [
     "#3b82f6", "#ef4444", "#22c55e", "#eab308", "#a855f7", "#06b6d4", "#f97316", "#ec4899",
@@ -48,6 +52,94 @@ pub(super) fn datasets_from_resolved(
             }
         })
         .collect()
+}
+
+/// Resolves a picker `series_config` array into named series in the chosen
+/// order, honouring per-series value ranges and the chart-level category range.
+pub(super) fn resolved_from_series_config(
+    raw: &serde_json::Value,
+    fallback: &ResolvedChartData,
+    label_range: Option<&str>,
+    worksheet_index: usize,
+    worksheets: &[Worksheet],
+) -> Option<ResolvedChartData> {
+    let items = raw.as_array()?;
+    if items.is_empty() {
+        return None;
+    }
+    let explicit_labels = label_range
+        .map(str::trim)
+        .filter(|value| !value.is_empty())
+        .and_then(|range| resolve_chart_labels(range, worksheet_index, worksheets));
+    let fallback_categories = fallback
+        .series
+        .iter()
+        .find(|series| !series.categories.is_empty())
+        .map(|series| (series.categories.clone(), series.categories_ref.clone()));
+    let mut series = Vec::new();
+    for item in items {
+        let Some(values) = item
+            .get("values")
+            .and_then(serde_json::Value::as_str)
+            .map(str::trim)
+            .filter(|value| !value.is_empty())
+        else {
+            continue;
+        };
+        let resolved = resolve_chart_data(values, None, worksheet_index, worksheets);
+        let Some(first) = resolved.series.into_iter().next() else {
+            continue;
+        };
+        let label = item
+            .get("label")
+            .and_then(serde_json::Value::as_str)
+            .map(str::trim)
+            .filter(|value| !value.is_empty());
+        let name = label.map(str::to_string).or_else(|| first.name.clone());
+        let matched = fallback
+            .series
+            .iter()
+            .find(|series| series.values_ref == first.values_ref);
+        let fallback_name_ref = matched.and_then(|series| series.name_ref.clone());
+        let name_ref = if label.is_some() && label != first.name.as_deref() {
+            if matched.is_some_and(|series| series.name.as_deref() == label) {
+                fallback_name_ref
+            } else {
+                None
+            }
+        } else {
+            first.name_ref.clone().or(fallback_name_ref)
+        };
+        let (categories, categories_ref) = match &explicit_labels {
+            Some((labels, reference)) => (labels.clone(), Some(reference.clone())),
+            None if !first.categories.is_empty() => {
+                (first.categories.clone(), first.categories_ref.clone())
+            }
+            None => fallback_categories.clone().unwrap_or_default(),
+        };
+        series.push(ResolvedChartSeries {
+            name,
+            name_ref,
+            categories_ref,
+            values_ref: first.values_ref,
+            categories,
+            values: first.values,
+            dangling: first.dangling,
+        });
+    }
+    if series.is_empty() {
+        return None;
+    }
+    let labels = explicit_labels
+        .map(|(labels, _)| labels)
+        .or_else(|| {
+            series
+                .iter()
+                .find(|item| !item.categories.is_empty())
+                .map(|item| item.categories.clone())
+        })
+        .unwrap_or_else(|| fallback.labels.clone());
+    Some(ResolvedChartData { labels, series })
 }
 
 pub(super) fn raw_type_for(chart_type: &str) -> &'static str {
@@ -154,139 +246,41 @@ pub(super) fn apply_definition_position(
     });
 }
 
-#[cfg(test)]
-mod tests {
-    use super::*;
+/// Resolves a label-range-only edit to labels plus the canonical source ref.
+pub(super) fn resolve_label_update(
+    range: Option<&str>,
+    worksheet_index: usize,
+    worksheets: &[Worksheet],
+) -> Option<(Vec<String>, Option<String>)> {
+    let range = range?;
+    let trimmed = range.trim();
+    if trimmed.is_empty() {
+        return Some((Vec::new(), None));
+    }
+    Some(
+        resolve_chart_labels(trimmed, worksheet_index, worksheets)
+            .map(|(labels, reference)| (labels, Some(reference)))
+            .unwrap_or_else(|| (Vec::new(), Some(trimmed.to_string()))),
+    )
+}
 
-    fn resolving_series() -> ResolvedChartData {
-        ResolvedChartData {
-            labels: vec!["Jan".to_string(), "Feb".to_string()],
-            series: vec![
-                ResolvedChartSeries {
-                    name: Some("Sales".to_string()),
-                    values: vec![-40.0, 80.0],
-                    categories: vec!["Jan".to_string(), "Feb".to_string()],
-                    name_ref: Some("Plan1!$B$1".to_string()),
-                    categories_ref: Some("Plan1!$A$2:$A$3".to_string()),
-                    values_ref: Some("Plan1!$B$2:$B$3".to_string()),
-                    dangling: false,
-                },
-                ResolvedChartSeries {
-                    name: Some("Cost".to_string()),
-                    values: vec![5.0, 12.0],
-                    categories: vec!["Jan".to_string(), "Feb".to_string()],
-                    name_ref: Some("Plan1!$C$1".to_string()),
-                    categories_ref: Some("Plan1!$A$2:$A$3".to_string()),
-                    values_ref: Some("Plan1!$C$2:$C$3".to_string()),
-                    dangling: false,
-                },
-            ],
+/// Applies a category-range-only edit without rebuilding the named series or
+/// changing their value/source-sheet references.
+pub(super) fn apply_label_update(
+    chart: &mut crate::types::ChartConfig,
+    labels: &[String],
+    categories_ref: Option<&str>,
+) {
+    chart.labels = labels.to_vec();
+    chart.label_range = categories_ref.unwrap_or_default().to_string();
+    if let Some(definition) = chart.definition.as_mut() {
+        for series in &mut definition.series {
+            series.categories = labels.to_vec();
+            series.categories_ref = categories_ref.map(str::to_string);
         }
-    }
-
-    fn definition() -> ChartDefinition {
-        ChartDefinition {
-            part: "xl/charts/chart1.xml".to_string(),
-            drawing_part: Some("xl/drawings/drawing1.xml".to_string()),
-            anchor: Some(ChartAnchor {
-                from_row: 5,
-                from_col: 1,
-                to_row: Some(13),
-                to_col: Some(7),
-            }),
-            position: Some(ChartPosition {
-                row: 5,
-                col: 1,
-                width: 400,
-                height: 300,
-            }),
-            raw_type: "barChart".to_string(),
-            chart_type: "bar".to_string(),
-            title: "Old".to_string(),
-            legend_position: Some("r".to_string()),
-            series: Vec::new(),
-            passthrough: Default::default(),
-        }
-    }
-
-    #[test]
-    fn title_only_edit_keeps_series_and_bindings() {
-        let mut def = definition();
-        def.series = resolving_series().series.iter().map(series_from_resolved).collect();
-        let before_series = def.series.clone();
-        let before_part = def.part.clone();
-        let before_anchor = def.anchor;
-        apply_definition_edit(&mut def, None, Some("New title"), None);
-        assert_eq!(def.title, "New title");
-        assert_eq!(def.series, before_series);
-        assert_eq!(def.part, before_part);
-        assert_eq!(def.anchor, before_anchor);
-    }
-
-    #[test]
-    fn resolved_edit_updates_named_series_refs_and_preserves_colours() {
-        let data = resolving_series();
-        let previous = vec![
-            ChartDataset {
-                label: "Old Sales".to_string(),
-                data: vec![1.0],
-                color: "#111111".to_string(),
-                background_color: None,
-            },
-            ChartDataset {
-                label: "Old Cost".to_string(),
-                data: vec![2.0],
-                color: "#222222".to_string(),
-                background_color: None,
-            },
-        ];
-        let datasets = datasets_from_resolved(&data, &previous);
-        assert_eq!(datasets.len(), 2);
-        assert_eq!(datasets[0].label, "Sales");
-        assert_eq!(datasets[0].color, "#111111");
-        assert_eq!(datasets[1].label, "Cost");
-        assert_eq!(datasets[1].color, "#222222");
-
-        let mut def = definition();
-        apply_definition_edit(&mut def, None, None, Some(&data));
-        assert_eq!(def.series.len(), 2);
-        assert_eq!(def.series[0].name.as_deref(), Some("Sales"));
-        assert_eq!(
-            def.series[1].values_ref.as_deref(),
-            Some("Plan1!$C$2:$C$3")
-        );
-        assert_eq!(def.part, "xl/charts/chart1.xml");
-        assert_eq!(def.anchor.map(|anchor| anchor.from_row), Some(5));
-    }
-
-    #[test]
-    fn moving_chart_updates_position_and_anchor_but_not_part() {
-        let mut def = definition();
-        apply_definition_position(
-            &mut def,
-            &ChartPosition {
-                row: 6,
-                col: 0,
-                width: 320,
-                height: 200,
-            },
-        );
-        let anchor = def.anchor.expect("anchor");
-        assert_eq!(anchor.from_row, 6);
-        assert_eq!(anchor.from_col, 0);
-        assert_eq!(def.position.map(|position| position.col), Some(0));
-        assert_eq!(def.part, "xl/charts/chart1.xml");
-    }
-
-    #[test]
-    fn type_edit_keeps_native_ooxml_raw_type_and_bindings() {
-        let mut def = definition();
-        apply_definition_edit(&mut def, Some("scatter"), None, None);
-        assert_eq!(def.chart_type, "scatter");
-        assert_eq!(def.raw_type, "scatterChart");
-        assert_eq!(def.part, "xl/charts/chart1.xml");
-        assert_eq!(def.drawing_part.as_deref(), Some("xl/drawings/drawing1.xml"));
-        assert_eq!(raw_type_for("area"), "areaChart");
-        assert_eq!(raw_type_for("doughnut"), "doughnutChart");
     }
 }
+
+#[cfg(test)]
+#[path = "charts_model_tests.rs"]
+mod tests;

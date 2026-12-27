@@ -170,6 +170,11 @@ async function loadDriveInitialView(mount, savedTab, navigationId) {
         case "attachments":
             await loadChatAttachmentsTab();
             break;
+        case "archive":
+            if (typeof window.loadArchiveBucketTab === "function") {
+                await window.loadArchiveBucketTab();
+            }
+            break;
         case TAB_BOTS:
             await loadBotsTab();
             break;
@@ -270,6 +275,7 @@ window.DriveModule = {
     revokeShareLink: revokeShareLink,
     copyLink: copyLink,
     duplicateItem: duplicateItem,
+    compressToZip: compressToZip,
     copyPathToClipboard: copyPathToClipboard,
     pasteInto: pasteInto,
     askAIOnFile: askAIOnFile,

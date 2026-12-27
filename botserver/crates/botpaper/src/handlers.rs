@@ -1,101 +1,142 @@
 use crate::state::PaperState;
 use crate::PAPER_BY_ID;
 use crate::PAPER_LIST;
-use crate::PAPER_NEW;
 use axum::{
     extract::{Path, Query, State},
-    http::StatusCode,
-    response::{Html, IntoResponse},
+    http::{HeaderMap, StatusCode},
+    response::{Html, IntoResponse, Response},
     Json,
 };
+use chrono::Utc;
+use serde_json::json;
 use std::sync::Arc;
 use uuid::Uuid;
 
 use super::auth::PaperUser;
-use super::models::SaveRequest;
+use super::models::{
+    Document, DocumentResponse, SaveRequest,
+};
 use super::storage::{
     delete_document_from_drive, list_documents_from_drive, load_document_from_drive,
-    save_document_to_drive,
+    save_document_to_drive, search_documents_from_drive,
 };
 use super::utils::{
-    format_document_content_with_id, format_document_list_item,
-    format_error, format_relative_time,
-    html_escape,
+    format_document_content_with_id, format_document_list_item, format_error,
+    format_relative_time, html_escape,
 };
+
+pub(crate) fn wants_json(headers: &HeaderMap) -> bool {
+    headers
+        .get(axum::http::header::ACCEPT)
+        .and_then(|value| value.to_str().ok())
+        .map(|value| value.contains("application/json"))
+        .unwrap_or(false)
+}
+
+pub(crate) fn error_response(headers: &HeaderMap, status: StatusCode, key: &str, message: &str) -> Response {
+    if wants_json(headers) {
+        (status, Json(json!({ "error_key": key, "error": message }))).into_response()
+    } else {
+        (status, Html(format_error(message))).into_response()
+    }
+}
+
+fn storage_type(doc: &Document) -> &'static str {
+    if doc.storage_path.contains("/named/") {
+        "named"
+    } else {
+        "current"
+    }
+}
+
+pub(crate) fn document_response(doc: &Document) -> DocumentResponse {
+    DocumentResponse::from_document(doc, storage_type(doc))
+}
+
+pub(crate) fn created_document_response(headers: &HeaderMap, doc: &Document) -> Response {
+    if wants_json(headers) {
+        return (StatusCode::OK, Json(document_response(doc))).into_response();
+    }
+    let id_json = serde_json::to_string(&doc.id).unwrap_or_else(|_| "\"\"".to_string());
+    let id_escaped = html_escape(&doc.id);
+    let mut html = String::new();
+    html.push_str("<div class=\"paper-new-created\" data-id=\"");
+    html.push_str(&id_escaped);
+    html.push_str("\">");
+    html.push_str(&format_document_list_item(&doc.id, &doc.title, "just now", true));
+    html.push_str("<script>(function(){var id=");
+    html.push_str(&id_json);
+    html.push_str(";if(window.__gbPaper&&window.__gbPaper.openDocument){window.__gbPaper.openDocument(id);}else if(window.htmx){htmx.ajax('GET','");
+    html.push_str(&PAPER_BY_ID.replace("{id}", &id_escaped));
+    html.push_str("',{target:'#editor-content',swap:'innerHTML'});}if(window.htmx){htmx.ajax('GET','");
+    html.push_str(PAPER_LIST);
+    html.push_str("',{target:'#paper-list',swap:'innerHTML'});}})();</script></div>");
+    Html(html).into_response()
+}
+
+fn created_document(id: &str, title: &str, content: &str) -> Document {
+    let now = Utc::now();
+    Document {
+        id: id.to_string(),
+        title: title.to_string(),
+        content: content.to_string(),
+        owner_id: String::new(),
+        storage_path: String::new(),
+        created_at: now,
+        updated_at: now,
+    }
+}
 
 pub async fn handle_new_document(
     State(state): State<Arc<PaperState>>,
     user: PaperUser,
-) -> impl IntoResponse {
-    let user_identifier = user.owner_id().to_string();
-
+    headers: HeaderMap,
+) -> Response {
+    let owner = user.owner_id().to_string();
     let doc_id = Uuid::new_v4().to_string();
     let title = "Untitled".to_string();
     let content = String::new();
 
-    if let Err(e) =
-        save_document_to_drive(&state, &user_identifier, &doc_id, &title, &content, false).await
+    if let Err(error) =
+        save_document_to_drive(&state, &owner, &doc_id, &title, &content, false).await
     {
-        log::error!("Failed to save new document: {}", e);
+        log::error!("Failed to save new document: {error}");
+        return error_response(
+            &headers,
+            StatusCode::INTERNAL_SERVER_ERROR,
+            "paper-save-failed",
+            "Could not save the document.",
+        );
     }
+    log::info!("New document created: {doc_id} for owner {}", user.owner_id());
+    created_document_response(&headers, &created_document(&doc_id, &title, &content))
+}
 
-    let mut html = String::new();
-    html.push_str("<div class=\"paper-new-created\" data-id=\"");
-    html.push_str(&html_escape(&doc_id));
-    html.push_str("\">");
-    html.push_str(&format_document_list_item(
-        &doc_id, &title, "just now", true,
-    ));
-    html.push_str("<script>");
-    html.push_str("htmx.trigger('#paper-list', 'refresh');");
-    html.push_str(&format!(
-        "htmx.ajax('GET', '{}', {{target: '#editor-content', swap: 'innerHTML'}});",
-        PAPER_BY_ID.replace(":id", &html_escape(&doc_id))
-    ));
-    html.push_str("</script>");
-    html.push_str("</div>");
-
-    log::info!(
-        "New document created: {} for owner {}",
-        doc_id,
-        user.owner_id()
-    );
-    Html(html)
+fn render_list_empty() -> String {
+    "<div class=\"paper-empty\"><p data-i18n=\"paper-empty-title\">No documents yet</p><button class=\"btn-new\" type=\"button\" data-paper-new=\"1\" data-i18n=\"paper-empty-cta\">Create your first document</button></div>".to_string()
 }
 
 pub async fn handle_list_documents(
     State(state): State<Arc<PaperState>>,
     user: PaperUser,
 ) -> impl IntoResponse {
-    let user_identifier = user.owner_id().to_string();
-
-    let documents = match list_documents_from_drive(&state, &user_identifier).await {
+    let owner = user.owner_id().to_string();
+    let documents = match list_documents_from_drive(&state, &owner).await {
         Ok(docs) => docs,
-        Err(e) => {
-            log::error!("Failed to list documents: {}", e);
-            Vec::new()
+        Err(error) => {
+            log::error!("Failed to list documents: {error}");
+            return Html("<div class=\"paper-list\"><div class=\"gb-state gb-state-error\" role=\"alert\"><span data-i18n=\"paper-load-failed\">Could not load documents.</span></div></div>".to_string());
         }
     };
 
     let mut html = String::new();
     html.push_str("<div class=\"paper-list\">");
-
     if documents.is_empty() {
-        html.push_str("<div class=\"paper-empty\">");
-        html.push_str("<p>No documents yet</p>");
-        html.push_str(&format!(
-            "<button class=\"btn-new\" hx-post=\"{}\" hx-target=\"#paper-list\" hx-swap=\"afterbegin\">Create your first document</button>",
-            PAPER_NEW
-        ));
-        html.push_str("</div>");
+        html.push_str(&render_list_empty());
     } else {
         for doc in documents {
             let time_str = format_relative_time(doc.updated_at);
-            let badge = if doc.storage_type == "named" {
-                " 📁"
-            } else {
-                ""
-            };
+            let badge = if doc.storage_type == "named" { " 📁" } else { "" };
             html.push_str(&format_document_list_item(
                 &doc.id,
                 &format!("{}{}", doc.title, badge),
@@ -104,7 +145,6 @@ pub async fn handle_list_documents(
             ));
         }
     }
-
     html.push_str("</div>");
     Html(html)
 }
@@ -114,39 +154,30 @@ pub async fn handle_search_documents(
     user: PaperUser,
     Query(params): Query<super::models::SearchQuery>,
 ) -> impl IntoResponse {
-    let user_identifier = user.owner_id().to_string();
-
-    let query = params.q.unwrap_or_else(String::new).to_lowercase();
-
-    let documents = list_documents_from_drive(&state, &user_identifier)
-        .await
-        .unwrap_or_else(|_| Vec::new());
-
-    let filtered: Vec<_> = if query.is_empty() {
-        documents
-    } else {
-        documents
-            .into_iter()
-            .filter(|d| d.title.to_lowercase().contains(&query))
-            .collect()
+    let owner = user.owner_id().to_string();
+    let query = params.q.unwrap_or_default();
+    let documents = match search_documents_from_drive(&state, &owner, &query).await {
+        Ok(docs) => docs,
+        Err(error) => {
+            log::error!("Failed to search documents: {error}");
+            return Html("<div class=\"paper-search-results\"><div class=\"gb-state gb-state-error\" role=\"alert\"><span data-i18n=\"paper-load-failed\">Could not load documents.</span></div></div>".to_string());
+        }
     };
-
     let mut html = String::new();
     html.push_str("<div class=\"paper-search-results\">");
-
-    if filtered.is_empty() {
-        html.push_str("<div class=\"paper-empty\">");
-        html.push_str("<p>No documents found</p>");
-        html.push_str("</div>");
+    if documents.is_empty() {
+        html.push_str("<div class=\"paper-empty\"><p data-i18n=\"paper-search-empty\">No documents found</p></div>");
     } else {
-        for doc in filtered {
+        for doc in documents {
             let time_str = format_relative_time(doc.updated_at);
             html.push_str(&format_document_list_item(
-                &doc.id, &doc.title, &time_str, false,
+                &doc.id,
+                &doc.title,
+                &time_str,
+                false,
             ));
         }
     }
-
     html.push_str("</div>");
     Html(html)
 }
@@ -154,29 +185,33 @@ pub async fn handle_search_documents(
 pub async fn handle_get_document(
     State(state): State<Arc<PaperState>>,
     user: PaperUser,
+    headers: HeaderMap,
     Path(id): Path<String>,
-) -> Result<Html<String>, (StatusCode, Html<String>)> {
-    let user_identifier = user.owner_id().to_string();
-
-    match load_document_from_drive(&state, &user_identifier, &id).await {
-        Ok(Some(doc)) => Ok(Html(format_document_content_with_id(
-            &doc.id,
-            &doc.title,
-            &doc.content,
-        ))),
-        // A document that is not under the caller's prefix is a 404 — it used
-        // to render an empty editor, which looked like a successful open of
-        // somebody else's (or a deleted) document (#2137).
-        Ok(None) => Err((
+) -> Response {
+    let owner = user.owner_id().to_string();
+    match load_document_from_drive(&state, &owner, &id).await {
+        Ok(Some(doc)) => {
+            if wants_json(&headers) {
+                (StatusCode::OK, Json(document_response(&doc))).into_response()
+            } else {
+                Html(format_document_content_with_id(&doc.id, &doc.title, &doc.content))
+                    .into_response()
+            }
+        }
+        Ok(None) => error_response(
+            &headers,
             StatusCode::NOT_FOUND,
-            Html(format_error("Document not found")),
-        )),
-        Err(e) => {
-            log::error!("Failed to load document {}: {}", id, e);
-            Err((
+            "paper-document-not-found",
+            "Document not found",
+        ),
+        Err(error) => {
+            log::error!("Failed to load document {id}: {error}");
+            error_response(
+                &headers,
                 StatusCode::INTERNAL_SERVER_ERROR,
-                Html(format_error("Failed to load document")),
-            ))
+                "paper-load-failed",
+                "Failed to load document",
+            )
         }
     }
 }
@@ -184,32 +219,38 @@ pub async fn handle_get_document(
 pub async fn handle_save_document(
     State(state): State<Arc<PaperState>>,
     user: PaperUser,
+    headers: HeaderMap,
     Json(payload): Json<SaveRequest>,
-) -> impl IntoResponse {
-    let user_identifier = user.owner_id().to_string();
-
+) -> Response {
+    let owner = user.owner_id().to_string();
     let doc_id = payload.id.unwrap_or_else(|| Uuid::new_v4().to_string());
     let title = payload.title.unwrap_or_else(|| "Untitled".to_string());
-    let content = payload.content.unwrap_or_else(String::new);
+    let content = payload.content.unwrap_or_default();
     let is_named = payload.save_as_named.unwrap_or(false);
 
-    match save_document_to_drive(
-        &state, &user_identifier, &doc_id, &title, &content, is_named,
-    )
-    .await
-    {
+    match save_document_to_drive(&state, &owner, &doc_id, &title, &content, is_named).await {
         Ok(path) => {
-            log::info!("Document saved: {} at {}", doc_id, path);
-            let mut html = String::new();
-            html.push_str("<div class=\"save-success\">");
-            html.push_str("<span class=\"save-icon\">*</span>");
-            html.push_str("<span>Saved</span>");
-            html.push_str("</div>");
-            Html(html)
+            log::info!("Document saved: {doc_id} at {path}");
+            if wants_json(&headers) {
+                let mut doc = created_document(&doc_id, &title, &content);
+                doc.storage_path = path;
+                (StatusCode::OK, Json(document_response(&doc))).into_response()
+            } else {
+                let mut html = String::new();
+                html.push_str("<div class=\"save-success\" data-id=\"");
+                html.push_str(&html_escape(&doc_id));
+                html.push_str("\"><span class=\"save-icon\">*</span><span data-i18n=\"paper-saved\">Saved</span></div>");
+                Html(html).into_response()
+            }
         }
-        Err(e) => {
-            log::error!("Failed to save document: {}", e);
-            Html(format_error("Failed to save document"))
+        Err(error) => {
+            log::error!("Failed to save document: {error}");
+            error_response(
+                &headers,
+                StatusCode::INTERNAL_SERVER_ERROR,
+                "paper-save-failed",
+                "Could not save the document.",
+            )
         }
     }
 }
@@ -217,34 +258,26 @@ pub async fn handle_save_document(
 pub async fn handle_paper_import(
     State(state): State<Arc<PaperState>>,
     user: PaperUser,
+    headers: HeaderMap,
     Json(payload): Json<SaveRequest>,
-) -> impl IntoResponse {
-    let user_identifier = user.owner_id().to_string();
-
+) -> Response {
+    let owner = user.owner_id().to_string();
     let doc_id = Uuid::new_v4().to_string();
     let title = payload.title.unwrap_or_else(|| "Imported from Research".to_string());
-    let content = payload.content.unwrap_or_else(String::new);
-
-    match save_document_to_drive(
-        &state, &user_identifier, &doc_id, &title, &content, false,
-    )
-    .await
-    {
+    let content = payload.content.unwrap_or_default();
+    match save_document_to_drive(&state, &owner, &doc_id, &title, &content, false).await {
         Ok(path) => {
-            log::info!("Document imported to Paper: {} at {}", doc_id, path);
-            let mut html = String::new();
-            html.push_str("<div class=\"paper-import-success\" data-id=\"");
-            html.push_str(&html_escape(&doc_id));
-            html.push_str("\">");
-            html.push_str("<script>");
-            html.push_str("htmx.trigger('#paper-list', 'refresh');");
-            html.push_str("</script>");
-            html.push_str("</div>");
-            Html(html)
+            log::info!("Document imported to Paper: {doc_id} at {path}");
+            created_document_response(&headers, &created_document(&doc_id, &title, &content))
         }
-        Err(e) => {
-            log::error!("Failed to import document: {}", e);
-            Html(format_error("Failed to import document"))
+        Err(error) => {
+            log::error!("Failed to import document: {error}");
+            error_response(
+                &headers,
+                StatusCode::INTERNAL_SERVER_ERROR,
+                "paper-save-failed",
+                "Failed to import document",
+            )
         }
     }
 }
@@ -252,48 +285,71 @@ pub async fn handle_paper_import(
 pub async fn handle_autosave(
     State(state): State<Arc<PaperState>>,
     user: PaperUser,
+    headers: HeaderMap,
     Json(payload): Json<SaveRequest>,
-) -> impl IntoResponse {
-    let user_identifier = user.owner_id().to_string();
-
+) -> Response {
+    let owner = user.owner_id().to_string();
     let doc_id = payload.id.unwrap_or_else(|| Uuid::new_v4().to_string());
     let title = payload.title.unwrap_or_else(|| "Untitled".to_string());
-    let content = payload.content.unwrap_or_else(String::new);
+    let content = payload.content.unwrap_or_default();
 
-    if let Err(e) =
-        save_document_to_drive(&state, &user_identifier, &doc_id, &title, &content, false).await
-    {
-        log::warn!("Autosave failed for {}: {}", doc_id, e);
+    match save_document_to_drive(&state, &owner, &doc_id, &title, &content, false).await {
+        Ok(path) => {
+            if wants_json(&headers) {
+                let mut doc = created_document(&doc_id, &title, &content);
+                doc.storage_path = path;
+                (StatusCode::OK, Json(document_response(&doc))).into_response()
+            } else {
+                Html("<span class=\"autosave-indicator\" data-i18n=\"paper-saved\">Auto-saved</span>".to_string())
+                    .into_response()
+            }
+        }
+        Err(error) => {
+            log::warn!("Autosave failed for {doc_id}: {error}");
+            error_response(
+                &headers,
+                StatusCode::INTERNAL_SERVER_ERROR,
+                "paper-save-failed",
+                "Could not save the document.",
+            )
+        }
     }
-
-    Html("<span class=\"autosave-indicator\">Auto-saved</span>".to_string())
 }
 
 pub async fn handle_delete_document(
     State(state): State<Arc<PaperState>>,
     user: PaperUser,
+    headers: HeaderMap,
     Path(id): Path<String>,
-) -> Result<Html<String>, (StatusCode, Html<String>)> {
-    let user_identifier = user.owner_id().to_string();
-
-    match delete_document_from_drive(&state, &user_identifier, &id).await {
+) -> Response {
+    let owner = user.owner_id().to_string();
+    match delete_document_from_drive(&state, &owner, &id).await {
         Ok(()) => {
-            log::info!("Document deleted: {}", id);
-            Ok(Html(format!(
-                "<div class=\"delete-success\" hx-trigger=\"load\" hx-get=\"{}\" hx-target=\"#paper-list\" hx-swap=\"innerHTML\"></div>",
-                PAPER_LIST
-            )))
+            log::info!("Document deleted: {id}");
+            if wants_json(&headers) {
+                (StatusCode::OK, Json(json!({ "ok": true }))).into_response()
+            } else {
+                Html(format!(
+                    "<div class=\"delete-success\" hx-trigger=\"load\" hx-get=\"{}\" hx-target=\"#paper-list\" hx-swap=\"innerHTML\"></div>",
+                    PAPER_LIST
+                ))
+                .into_response()
+            }
         }
-        Err(e) if e == "Document not found" => Err((
+        Err(error) if error == "Document not found" => error_response(
+            &headers,
             StatusCode::NOT_FOUND,
-            Html(format_error("Document not found")),
-        )),
-        Err(e) => {
-            log::error!("Failed to delete document {}: {}", id, e);
-            Err((
+            "paper-document-not-found",
+            "Document not found",
+        ),
+        Err(error) => {
+            log::error!("Failed to delete document {id}: {error}");
+            error_response(
+                &headers,
                 StatusCode::INTERNAL_SERVER_ERROR,
-                Html(format_error("Failed to delete document")),
-            ))
+                "paper-save-failed",
+                "Failed to delete document",
+            )
         }
     }
 }

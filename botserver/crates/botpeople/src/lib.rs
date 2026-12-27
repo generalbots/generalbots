@@ -33,6 +33,11 @@ mod access;
 mod audit;
 mod directory;
 mod export;
+mod activity;
+mod org_chart;
+mod manage_org;
+mod fixture;
+mod fixture_rows;
 
 pub use get_default_bot_fn::*;
 pub use org_chart_entry::*;
@@ -42,6 +47,10 @@ pub use list_time_off::*;
 pub use errors::*;
 pub use directory::*;
 pub use export::*;
+pub use activity::*;
+pub use org_chart::*;
+pub use manage_org::*;
+pub use fixture::{import_sample_csv, seed_people_fixture, SAMPLE_IMPORT_CSV};
 // The scoped helpers are crate-internal: re-exporting them publicly promised
 // an API the items are not visible enough to keep.
 pub(crate) use request_scope::*;

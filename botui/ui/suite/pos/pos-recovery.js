@@ -1,18 +1,6 @@
-/* #3528 — fast scanning, cart correction and checkout recovery.
- *
- * Scanning: Enter prefers an exact SKU match (a keyboard-wedge barcode
- * scanner types the code then presses Enter) and falls back to the first
- * visible product; focus returns to the search field for the next scan.
- *
- * Correction: quantities can be typed and every cart change can be undone
- * until the cart is committed or cleared.
- *
- * Recovery: the cart survives a reload inside this window; a confirmation
- * without a response reuses its client_reference, so the server cannot record
- * the same sale twice.
- *
- * Sample data comes from Settings (botsampledata) and is loaded through the
- * ordinary /api/pos/products catalog; POS has no local sample mode (#4633). */
+/* #3528 — scanning, cart correction and checkout recovery.
+ * Sample data comes from Settings (botsampledata) through /api/pos/products;
+ * POS has no local sample mode (#4633). */
 (function () {
     'use strict';
     var app = window.PosApp;
@@ -188,6 +176,10 @@
             this.announce(t('pos-scan-no-match', 'No product matches {query}.', { query: raw }), 'alert');
             return;
         }
+        if (exact.sample === true) {
+            this.announce(t('pos-conflict-sample', 'Sample data items cannot be sold. Clear sample data in Settings before confirming a sale.'), 'alert');
+            return;
+        }
         if (typeof this.hasStock === 'function' ? !this.hasStock(exact) : (exact.stock || 0) <= 0) {
             var unavailable = exact.active === false || exact.availability === 'unavailable';
             this.announce((unavailable ? t('pos-unavailable', 'Unavailable') : t('pos-out-of-stock', 'Out of stock')) + ' — ' + exact.name, 'alert');
@@ -207,6 +199,10 @@
             return;
         }
         var product = this.state.products.find(function (item) { return item.id === id; });
+        if (product && product.sample === true) {
+            this.announce(t('pos-conflict-sample', 'Sample data items cannot be sold. Clear sample data in Settings before confirming a sale.'), 'alert');
+            return;
+        }
         if (!product || (typeof this.hasStock === 'function' ? !this.hasStock(product) : (product.stock || 0) <= 0)) return baseAdd.call(this, id);
         mutate(this, function () { return baseAdd.call(this, id); });
     };

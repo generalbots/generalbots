@@ -2,7 +2,7 @@
 <link rel="stylesheet" href="/suite/css/browser.css?v=3">
 <link rel="stylesheet" href="/suite/css/browser-vm.css?v=1">
 <link rel="stylesheet" href="/suite/browser/browser-embed.css?v=2">
-<link rel="stylesheet" href="/suite/browser/browser-chrome.css?v=3">
+<link rel="stylesheet" href="/suite/browser/browser-chrome.css?v=4">
 <link rel="stylesheet" href="/suite/css/entity-chat.css" />
 <link rel="stylesheet" href="/suite/css/entity-chat-app.css" />
 
@@ -36,14 +36,16 @@
             <span class="browser-protocol-icon" id="protocol-icon" aria-hidden="true">&#128274;</span>
             <input type="text" id="browser-url" class="browser-url-input"
                    data-i18n-placeholder="browser-url-placeholder" autocomplete="off" spellcheck="false"
+                   list="browser-url-suggestions"
                    aria-label="Address bar" data-i18n-aria-label="browser-address-bar"
-                   aria-keyshortcuts="Control+L" data-gb-field="address bar" title="Address bar">
+                   data-i18n-title="browser-address-bar" aria-keyshortcuts="Control+L" data-gb-field="address bar" title="Address bar">
             <button class="browser-go-btn" id="btn-go" data-i18n="browser-go">Go</button>
         </div>
         <div class="browser-toolbar-right" role="group"
              aria-label="Browser actions" data-i18n-aria-label="browser-actions-group">
             <button class="browser-nav-btn" id="btn-find" type="button" aria-label="Find in page"
-                    data-i18n-aria-label="browser-find-label" aria-keyshortcuts="Control+F">
+                    data-i18n-aria-label="browser-find-label" data-i18n-title="browser-find-label"
+                    title="Find in page" aria-keyshortcuts="Control+F">
                 <span aria-hidden="true">&#128269;</span>
                 <span class="browser-tool-text" data-i18n="browser-find-label">Find in page</span>
             </button>
@@ -58,20 +60,34 @@
                 <span class="browser-tool-text" data-i18n="browser-action-screenshot">Screenshot</span>
             </button>
             <button class="browser-nav-btn" id="btn-bookmark" title="Bookmark"
-                    aria-label="Bookmark" data-i18n-aria-label="browser-action-bookmark">
+                    data-i18n-title="browser-action-bookmark" aria-label="Bookmark"
+                    data-i18n-aria-label="browser-action-bookmark">
                 <svg class="browser-tool-icon" width="16" height="16" viewBox="0 0 24 24" fill="none"
                      stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" aria-hidden="true">
                     <path d="m12 3 2.8 5.7 6.2.9-4.5 4.4 1.1 6.2-5.6-2.9-5.6 2.9 1.1-6.2L3 9.6l6.2-.9Z"/>
                 </svg>
                 <span class="browser-tool-text" data-i18n="browser-action-bookmark">Bookmark</span>
             </button>
+            <button class="browser-nav-btn" id="btn-library" type="button"
+                    title="Bookmarks and history" data-i18n-title="browser-library"
+                    aria-label="Bookmarks and history" data-i18n-aria-label="browser-library"
+                    aria-keyshortcuts="Control+H">
+                <svg class="browser-tool-icon" width="16" height="16" viewBox="0 0 24 24" fill="none"
+                     stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <circle cx="12" cy="12" r="9"/>
+                    <path d="M12 7v5l3.5 2"/>
+                </svg>
+                <span class="browser-tool-text" data-i18n="browser-history">History</span>
+            </button>
             <button class="browser-nav-btn" id="btn-collections" title="Collections"
-                    aria-label="Collections" data-i18n-aria-label="browser-collections">
+                    data-i18n-title="browser-collections" aria-label="Collections"
+                    data-i18n-aria-label="browser-collections">
                 <span class="browser-tool-icon" aria-hidden="true">▤</span>
                 <span class="browser-tool-text" data-i18n="browser-collections">Collections</span>
             </button>
             <button class="browser-nav-btn" id="btn-agentic"
                     title="Agentic panel (memory, cited answers, browser driver)"
+                    data-i18n-title="browser-action-agentic"
                     aria-label="Agentic panel" data-i18n-aria-label="browser-action-agentic">
                 <svg class="browser-tool-icon" width="16" height="16" viewBox="0 0 24 24" fill="none"
                      stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" aria-hidden="true">
@@ -81,6 +97,7 @@
                 <span class="browser-tool-text" data-i18n="browser-action-agentic">Agent</span>
             </button>
             <button class="browser-nav-btn" id="btn-assist" title="Ask about the Browser"
+                    data-i18n-title="browser-assist-open"
                     aria-label="Ask about the Browser" data-i18n-aria-label="browser-assist-open"
                     aria-keyshortcuts="Alt+C">
                 <svg class="browser-tool-icon" width="16" height="16" viewBox="0 0 24 24" fill="none"
@@ -102,7 +119,8 @@
         <button type="button" id="browser-find-close" data-i18n="action-close">Close</button>
     </div>
 
-    <div class="browser-collections-panel" id="browser-collections-panel" hidden aria-label="Browser collections">
+    <div class="browser-collections-panel" id="browser-collections-panel" hidden
+         aria-label="Browser collections" data-i18n-aria-label="browser-collections">
         <div class="browser-collections-head">
             <strong data-i18n="browser-collections">Collections</strong>
             <button type="button" id="browser-collections-close" data-i18n="action-close">Close</button>
@@ -118,6 +136,33 @@
         <div id="browser-collections-list" class="browser-collections-list" aria-live="polite"></div>
 
     </div>
+
+    <div class="browser-library-panel" id="browser-library-panel" hidden
+         role="region" aria-label="Bookmarks and history" data-i18n-aria-label="browser-library">
+        <div class="browser-collections-head">
+            <strong data-i18n="browser-library">Bookmarks and history</strong>
+            <div class="browser-library-head-actions">
+                <button type="button" id="browser-fixture-load"
+                        data-i18n="browser-fixture-load">Load sample data</button>
+                <button type="button" id="browser-library-close" data-i18n="action-close">Close</button>
+            </div>
+        </div>
+        <div class="browser-library-section">
+            <h3 data-i18n="browser-bookmarks">Bookmarks</h3>
+            <div id="browser-bookmarks-list" class="browser-library-list" role="list" aria-live="polite"></div>
+        </div>
+        <div class="browser-library-section">
+            <div class="browser-library-section-head">
+                <h3 data-i18n="browser-history">History</h3>
+                <button type="button" id="browser-history-clear"
+                        data-i18n="browser-history-clear">Clear history</button>
+            </div>
+            <div id="browser-history-list" class="browser-library-list" role="list" aria-live="polite"></div>
+        </div>
+    </div>
+
+    <datalist id="browser-url-suggestions"
+              aria-label="Address suggestions" data-i18n-aria-label="browser-url-suggestions"></datalist>
 
     <div class="browser-vm-tabs" id="browser-vm-tabs" style="display:none">
         <span class="browser-vm-tabs-label" data-i18n="browser-vm-tabs-label">VM tabs</span>
@@ -166,24 +211,26 @@
                         <path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/>
                     </svg>
                 </div>
-                <h2 class="browser-start-title">GB Browser</h2>
+                <h2 class="browser-start-title" data-i18n="browser-start-title">GB Browser</h2>
                 <div class="browser-search-box">
-                    <input type="text" id="browser-search" data-i18n-placeholder="browser-start-search-placeholder" class="browser-search-input" aria-label="Search">
+                    <input type="text" id="browser-search" data-i18n-placeholder="browser-start-search-placeholder"
+                           class="browser-search-input" aria-label="Search" data-i18n-aria-label="browser-search-action">
                     <button class="browser-search-btn" onclick="GBBrowser.navigateSearch()"
                             data-i18n="browser-search-action">Search</button>
                 </div>
-                <div class="browser-quick-links">
+                <div class="browser-quick-links" role="group"
+                     aria-label="Quick links" data-i18n-aria-label="browser-quick-links">
                     <button type="button" class="browser-quick-link" onclick="GBBrowser.go('https://generalbots.com')">
                         <span class="browser-quick-icon" aria-hidden="true">GB</span>
-                        <span>General Bots</span>
+                        <span data-i18n="browser-quick-general-bots">General Bots</span>
                     </button>
                     <button type="button" class="browser-quick-link" onclick="GBBrowser.go('https://github.com')">
                         <span class="browser-quick-icon" aria-hidden="true">GH</span>
-                        <span>GitHub</span>
+                        <span data-i18n="browser-quick-github">GitHub</span>
                     </button>
                     <button type="button" class="browser-quick-link" onclick="GBBrowser.go('https://docs.rs')">
                         <span class="browser-quick-icon" aria-hidden="true">DR</span>
-                        <span>docs.rs</span>
+                        <span data-i18n="browser-quick-docs">docs.rs</span>
                     </button>
                 </div>
             </div>
@@ -211,12 +258,14 @@
 <script src="/suite/js/entity-chat.js?v=1"></script>
 <script src="/suite/js/entity-chat-app.js?v=1"></script>
 <script src="/suite/js/gb-open.js?v=1"></script>
-<script src="/suite/browser/browser-tabs.js?v=1"></script>
-<script src="/suite/browser/browser-core.js?v=1"></script>
-<script src="/suite/browser/browser-nav.js?v=2"></script>
-<script src="/suite/browser/browser-inline.js?v=3"></script>
+<script src="/suite/browser/browser-tabs.js?v=2"></script>
+<script src="/suite/browser/browser-core.js?v=2"></script>
+<script src="/suite/browser/browser-nav.js?v=3"></script>
+<script src="/suite/browser/browser-inline.js?v=4"></script>
+<script src="/suite/browser/browser-library.js?v=1"></script>
+<script src="/suite/browser/browser-capture.js?v=1"></script>
 <script src="/suite/browser/browser-find.js?v=1"></script>
-<script src="/suite/browser/browser-controls.js?v=1"></script>
+<script src="/suite/browser/browser-controls.js?v=2"></script>
 <script src="/suite/browser/browser-assist.js?v=1"></script>
-<script src="/suite/browser/vm-tabs.js?v=1"></script>
-<script src="/suite/browser/browser-agentic.js?v=1"></script>
+<script src="/suite/browser/vm-tabs.js?v=2"></script>
+<script src="/suite/browser/browser-agentic.js?v=2"></script>

@@ -17,7 +17,7 @@ use uuid::Uuid;
 
 use botcore::shared::state::AppState;
 
-use super::{internal, not_found, owner_key, refused, unauthorized, ApiError};
+use super::{internal, not_found, owner_key, refused, store_error, unauthorized, ApiError};
 use crate::main_module::translation::detect;
 use crate::main_module::translation::glossary;
 use crate::main_module::translation::job;
@@ -335,9 +335,9 @@ pub async fn approve_draft(
         .map_err(|error| internal(error, "translation approve: pool"))?;
     let note: String = body.note.chars().take(MAX_TITLE_CHARS).collect();
     let version = store_versions::approve(&mut conn, &owner, &job_id, &note, None)
-        .map_err(|error| internal(error, "translation approve"))?;
+        .map_err(|error| store_error(error, "translation approve"))?;
     let draft = store::load_draft(&mut conn, &owner, &job_id)
-        .map_err(|error| internal(error, "translation approve: read back"))?;
+        .map_err(|error| store_error(error, "translation approve: read back"))?;
     match draft {
         Some(mut draft) => {
             store::annotate_draft(&mut conn, &owner, &mut draft, &[]);
@@ -360,9 +360,9 @@ pub async fn restore_version(
         .get()
         .map_err(|error| internal(error, "translation restore: pool"))?;
     let restored = store_versions::restore(&mut conn, &owner, &job_id, version)
-        .map_err(|error| internal(error, "translation restore"))?;
+        .map_err(|error| store_error(error, "translation restore"))?;
     let draft = store::load_draft(&mut conn, &owner, &job_id)
-        .map_err(|error| internal(error, "translation restore: read back"))?;
+        .map_err(|error| store_error(error, "translation restore: read back"))?;
     match draft {
         Some(mut draft) => {
             store::annotate_draft(&mut conn, &owner, &mut draft, &[]);

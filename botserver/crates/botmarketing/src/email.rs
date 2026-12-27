@@ -205,6 +205,9 @@ async fn send_campaign_email_scoped(
     payload: EmailCampaignPayload,
     caller_branch: Option<Uuid>,
 ) -> Result<EmailSendResult, String> {
+    if has_header_break(&payload.to) || has_header_break(&payload.subject) {
+        return Err("campaign email header injection rejected".to_string());
+    }
     let open_token = Uuid::new_v4();
     let tracking_id = Uuid::new_v4();
 
@@ -213,7 +216,7 @@ async fn send_campaign_email_scoped(
     // Resolve the default-bot scope before checking out a pooled connection:
     // `get_scope` needs a connection of its own and the pool must never be
     // held across that nested acquisition.
-    let scope_branch_id = state.get_scope().1;
+    let (scope_org_id, scope_branch_id, _) = state.get_scope();
 
     // #2139 — links carry a signed destination instead of a caller-supplied
     // path, so the anonymous click endpoint can never redirect anywhere this
@@ -228,12 +231,132 @@ async fn send_campaign_email_scoped(
 
     let body_html = payload
         .body_html
+        .as_ref()
         .map(|html| {
-            wrap_tracking_links(&html, &record, &base_url, link_expires_at, signing_key)
+            wrap_tracking_links(html, &record, &base_url, link_expires_at, signing_key)
         })
         .map(|html| inject_tracking_pixel(&html, open_token, &base_url));
 
-    let mut conn = state.conn.get().map_err(|e| format!("DB connection failed: {}", e))?;
+    // #2536 — every marketing email carries a signed one-click unsubscribe
+    // header. A safe first-party base URL is used when `server-url` is absent;
+    // if no signing key is configured the send is refused rather than emitting
+    // an email whose unsubscribe link cannot be honoured.
+    let header_base = unsubscribe_base_url(&base_url);
+    type CampaignMeta = (Uuid, Option<Uuid>, Option<Uuid>, Option<Value>);
+    let (branch_id, campaign_meta) = {
+        let mut lookup_conn = state
+            .conn
+            .get()
+            .map_err(|e| format!("DB connection failed: {}", e))?;
+        let campaign_row: Option<CampaignMeta> = match payload.campaign_id {
+            Some(campaign_id) => marketing_campaigns::table
+                .filter(marketing_campaigns::id.eq(campaign_id))
+                .select((
+                    marketing_campaigns::branch_id,
+                    marketing_campaigns::org_id,
+                    marketing_campaigns::bot_id,
+                    marketing_campaigns::metrics,
+                ))
+                .first::<CampaignMeta>(&mut lookup_conn)
+                .optional()
+                .ok()
+                .flatten(),
+            None => None,
+        };
+        let branch_id = caller_branch.unwrap_or_else(|| {
+            campaign_row
+                .as_ref()
+                .map(|(branch, _, _, _)| *branch)
+                .unwrap_or(scope_branch_id)
+        });
+        (branch_id, campaign_row)
+    };
+    let claims = UnsubscribeClaims {
+        branch_id,
+        channel: MarketingChannel::Email,
+        address: payload.to.clone(),
+    };
+    let headers = match build_unsubscribe_url(&header_base, &claims) {
+        Some(url) => unsubscribe_headers(&url),
+        None => {
+            log::error!("marketing email refused: one-click unsubscribe link unavailable");
+            return Err("one-click unsubscribe link unavailable".to_string());
+        }
+    };
+
+    let body = body_html
+        .unwrap_or_else(|| payload.body_text.clone().unwrap_or_default());
+    let attempted_at = Utc::now();
+    let prepared = match payload.campaign_id {
+        Some(campaign_id) => {
+            let (template_id, template_revision, org_id, campaign_bot_id, retention) = {
+                let metrics = campaign_meta
+                    .as_ref()
+                    .and_then(|(_, _, _, metrics)| metrics.as_ref());
+                let template_id = metrics
+                    .and_then(|value| value.get("template_id"))
+                    .and_then(Value::as_str)
+                    .and_then(|raw| Uuid::parse_str(raw).ok());
+                let template_revision = metrics
+                    .and_then(|value| value.get("content_revision"))
+                    .and_then(Value::as_u64)
+                    .or_else(|| {
+                        metrics
+                            .and_then(|value| value.get("content_versions"))
+                            .and_then(Value::as_array)
+                            .map(|versions| versions.len() as u64)
+                    })
+                    .or_else(|| template_id.map(|_| 1));
+                let org_id = campaign_meta
+                    .as_ref()
+                    .and_then(|(_, org_id, _, _)| *org_id)
+                    .or_else(|| (!scope_org_id.is_nil()).then_some(scope_org_id));
+                let campaign_bot_id = campaign_meta
+                    .as_ref()
+                    .and_then(|(_, _, bot_id, _)| *bot_id)
+                    .unwrap_or(bot_id);
+                let retention = crate::campaign_eml::archive_retention_from_metrics(
+                    metrics,
+                    attempted_at,
+                );
+                (
+                    template_id,
+                    template_revision,
+                    org_id,
+                    campaign_bot_id,
+                    retention,
+                )
+            };
+            let input = crate::campaign_eml::SnapshotInput {
+                org_id,
+                branch_id: Some(branch_id),
+                bot_id: Some(campaign_bot_id),
+                campaign_id: Some(campaign_id),
+                run_id: tracking_id.to_string(),
+                recipient_id: payload.recipient_id,
+                contact_id: None,
+                recipient_email: payload.to.clone(),
+                template_id,
+                template_revision,
+                provider_message_id: None,
+                delivery_status: "attempting".to_string(),
+                timestamp: attempted_at,
+                subject: payload.subject.clone(),
+                body_html: body.clone(),
+                body_text: payload.body_text.clone(),
+                custom_headers: headers.clone(),
+                retention,
+            };
+            Some(crate::campaign_eml::outbound::prepare_campaign_email(input).await)
+        }
+        None => None,
+    };
+    let body_to_send = prepared.as_ref().map(|item| item.html()).unwrap_or(body.as_str());
+
+    let mut conn = state
+        .conn
+        .get()
+        .map_err(|e| format!("DB connection failed: {}", e))?;
 
     // `email_tracking` has no `branch_id`/`email`/`event_type` columns in the
     // database (#1517); the recipient is keyed by id and `open_token` is a UUID.
@@ -251,41 +374,10 @@ async fn send_campaign_email_scoped(
         .execute(&mut conn)
         .map_err(|e| format!("Failed to create tracking record: {}", e))?;
 
-    let body = body_html.unwrap_or_else(|| payload.body_text.unwrap_or_else(String::new));
-
-    // #2536 — every marketing email carries a signed one-click unsubscribe
-    // header. A safe first-party base URL is used when `server-url` is absent;
-    // if no signing key is configured the send is refused rather than emitting
-    // an email whose unsubscribe link cannot be honoured.
-    let header_base = unsubscribe_base_url(&base_url);
-    // The token must carry the gate branch so an unsubscribe feeds back into
-    // the same suppression key. Direct sends supply the verified caller scope;
-    // campaign sends derive it from their campaign row.
-    let branch_id = caller_branch.unwrap_or(match payload.campaign_id {
-        Some(campaign_id) => marketing_campaigns::table
-            .filter(marketing_campaigns::id.eq(campaign_id))
-            .select(marketing_campaigns::branch_id)
-            .first::<Uuid>(&mut conn)
-            .unwrap_or(scope_branch_id),
-        None => scope_branch_id,
-    });
-    let claims = UnsubscribeClaims {
-        branch_id,
-        channel: MarketingChannel::Email,
-        address: payload.to.clone(),
-    };
-    let headers = match build_unsubscribe_url(&header_base, &claims) {
-        Some(url) => unsubscribe_headers(&url),
-        None => {
-            log::error!("marketing email refused: one-click unsubscribe link unavailable");
-            return Err("one-click unsubscribe link unavailable".to_string());
-        }
-    };
-
     match (state.send_email)(
         &payload.to,
         &payload.subject,
-        &body,
+        body_to_send,
         bot_id,
         Some(headers.as_str()),
     ) {
@@ -306,6 +398,7 @@ async fn send_campaign_email_scoped(
                     log::error!("recipient {recipient_id} failed status not persisted: {db_error}");
                 }
             }
+            persist_attempt_snapshot(&mut conn, prepared.as_ref(), &payload, None, "failed");
             Ok(EmailSendResult {
                 success: false,
                 message_id: None,
@@ -336,6 +429,13 @@ async fn send_campaign_email_scoped(
                     log::error!("recipient {recipient_id} sent status not persisted: {error}");
                 }
             }
+            persist_attempt_snapshot(
+                &mut conn,
+                prepared.as_ref(),
+                &payload,
+                Some(msg_id.clone()),
+                "sent",
+            );
 
             Ok(EmailSendResult {
                 success: true,
@@ -360,6 +460,7 @@ async fn send_campaign_email_scoped(
                     log::error!("recipient {recipient_id} failed status not persisted: {error}");
                 }
             }
+            persist_attempt_snapshot(&mut conn, prepared.as_ref(), &payload, None, "failed");
 
             Ok(EmailSendResult {
                 success: false,
@@ -368,6 +469,42 @@ async fn send_campaign_email_scoped(
                 error: Some(e),
             })
         }
+    }
+}
+
+fn has_header_break(value: &str) -> bool {
+    value.chars().any(|ch| ch == '\r' || ch == '\n' || ch == '\0')
+}
+
+/// Persists the archived `.eml` for each campaign attempt without failing the
+/// send result when the archive write itself has a database error.
+fn persist_attempt_snapshot(
+    conn: &mut diesel::PgConnection,
+    prepared: Option<&crate::campaign_eml::PreparedOutbound>,
+    payload: &EmailCampaignPayload,
+    provider_message_id: Option<String>,
+    delivery_status: &str,
+) {
+    let Some(prepared) = prepared else {
+        return;
+    };
+    if let Err(error) = crate::campaign_eml::store::record_attempt_snapshot(
+        conn,
+        prepared,
+        payload.recipient_id,
+        payload.campaign_id,
+        &payload.to,
+        provider_message_id,
+        delivery_status,
+        Utc::now(),
+    ) {
+        log::error!(
+            "campaign {} EML snapshot not persisted: {error}",
+            payload
+                .campaign_id
+                .map(|id| id.to_string())
+                .unwrap_or_else(|| "direct".to_string())
+        );
     }
 }
 
@@ -395,7 +532,10 @@ pub async fn get_campaign_email_metrics(
         .map_err(|e| format!("Query error: {}", e))?;
 
     let sent = recipients.iter().filter(|(s, _)| s.as_deref() == Some("sent")).count() as i64;
-    let failed = recipients.iter().filter(|(s, _)| s.as_deref() == Some("failed")).count() as i64;
+    let failed = recipients
+        .iter()
+        .filter(|(s, _)| crate::campaign_recipients::is_failed_status(s.as_deref()))
+        .count() as i64;
     let delivered = sent;
 
     Ok(CampaignMetrics {

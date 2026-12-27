@@ -144,3 +144,104 @@ fn a_text_box_flag_marks_an_empty_shape_as_text() {
     assert!(shape.text_shape);
     assert!(shape.paragraphs.is_empty());
 }
+
+#[test]
+fn a_field_paragraph_is_marked_as_a_field() {
+    let xml = shape(
+        "<a:p><a:fld id=\"{GUID}\" type=\"slidenum\"><a:rPr/><a:t>1</a:t></a:fld></a:p>",
+    );
+    let paragraph = first_paragraph(&xml);
+    assert!(paragraph.field, "a:fld is not editable plain text");
+    assert_eq!(paragraph.text, "1");
+}
+
+#[test]
+fn duplicate_shape_ids_are_detected_within_a_slide() {
+    let xml = "<p:sld><p:spTree>\
+        <p:sp><p:nvSpPr><p:cNvPr id=\"4\" name=\"A\"/></p:nvSpPr></p:sp>\
+        <p:sp><p:nvSpPr><p:cNvPr id=\"4\" name=\"B\"/></p:nvSpPr></p:sp>\
+        </p:spTree></p:sld>";
+    assert_eq!(super::scan::duplicate_shape_id(xml), Some(4));
+    let unique = xml.replace("id=\"4\" name=\"B\"", "id=\"5\" name=\"B\"");
+    assert_eq!(super::scan::duplicate_shape_id(&unique), None);
+}
+
+#[test]
+fn duplicate_persisted_ids_cover_all_drawing_object_kinds() {
+    use super::scan::{shape_identity_issue, ShapeIdentityIssue};
+    let shape = "<p:sp><p:nvSpPr><p:cNvPr id=\"7\" name=\"Shape\"/></p:nvSpPr></p:sp>";
+    let duplicates = [
+        "<p:pic><p:nvPicPr><p:cNvPr id=\"7\" name=\"Picture\"/></p:nvPicPr></p:pic>",
+        "<p:grpSp><p:nvGrpSpPr><p:cNvPr id=\"7\" name=\"Group\"/></p:nvGrpSpPr></p:grpSp>",
+        "<p:graphicFrame><p:nvGraphicFramePr><p:cNvPr id=\"7\" name=\"Chart\"/></p:nvGraphicFramePr><c:chart/></p:graphicFrame>",
+        "<p:cxnSp><p:nvCxnSpPr><p:cNvPr id=\"7\" name=\"Connector\"/></p:nvCxnSpPr></p:cxnSp>",
+    ];
+    for other in duplicates {
+        let xml = format!("<p:sld><p:spTree>{shape}{other}</p:spTree></p:sld>");
+        assert_eq!(
+            shape_identity_issue(&xml),
+            Some(ShapeIdentityIssue::Duplicate(7)),
+            "{other}"
+        );
+    }
+    let unique = format!(
+        "<p:sld><p:spTree>{}{}</p:spTree></p:sld>",
+        shape,
+        duplicates[0].replace("id=\"7\"", "id=\"8\"")
+    );
+    assert_eq!(shape_identity_issue(&unique), None);
+}
+
+#[test]
+fn malformed_and_missing_persisted_ids_are_reported() {
+    use super::scan::{duplicate_shape_id, shape_identity_issue, ShapeIdentityIssue};
+    for bad in ["", "abc", "-1", "4.5", "4294967296", "+4"] {
+        let xml = format!(
+            "<p:sld><p:spTree><p:sp><p:nvSpPr><p:cNvPr id=\"{bad}\" name=\"Bad\"/></p:nvSpPr></p:sp></p:spTree></p:sld>"
+        );
+        let issue = shape_identity_issue(&xml).expect("malformed id must fail closed");
+        assert!(matches!(&issue, ShapeIdentityIssue::Malformed(_)), "{bad}: {issue:?}");
+        assert!(issue.describe().contains("malformed p:cNvPr/@id"), "{bad}");
+        assert_eq!(duplicate_shape_id(&xml), None);
+    }
+    let missing = "<p:sld><p:spTree><p:pic><p:nvPicPr><p:cNvPr name=\"No id\"/></p:nvPicPr></p:pic></p:spTree></p:sld>";
+    assert!(matches!(
+        shape_identity_issue(missing),
+        Some(ShapeIdentityIssue::Malformed(_))
+    ));
+}
+
+#[test]
+fn malformed_group_nesting_is_reported() {
+    assert!(!super::scan::group_nesting_unresolved(
+        "<p:grpSp><p:sp/></p:grpSp>"
+    ));
+    assert!(super::scan::group_nesting_unresolved(
+        "<p:grpSp><p:sp/>"
+    ));
+    assert!(super::scan::group_nesting_unresolved(
+        "</p:grpSp><p:sp/>"
+    ));
+}
+
+#[test]
+fn paragraph_runs_record_unescaped_lengths() {
+    let xml = shape(
+        "<a:p><a:r><a:t>Q&amp;1</a:t></a:r><a:r><a:t> bold</a:t></a:r></a:p>",
+    );
+    let paragraph = first_paragraph(&xml);
+    assert_eq!(paragraph.text, "Q&1 bold");
+    assert_eq!(paragraph.run_lengths, vec![3, 5]);
+    assert_eq!(paragraph.run_lengths.iter().sum::<usize>(), paragraph.text.len());
+}
+
+#[test]
+fn single_run_diff_rejects_edits_spanning_runs() {
+    use super::paragraphs::single_run_edit;
+    let runs = vec![4, 6];
+    let inside_second = single_run_edit("Bold plain", "Bold plan!", &runs)
+        .expect("edit inside second run");
+    assert_eq!(inside_second.run, 1);
+    let across_runs = single_run_edit("Bold plain", "Changed text", &runs);
+    assert!(across_runs.is_none(), "cross-run edit must be refused");
+}

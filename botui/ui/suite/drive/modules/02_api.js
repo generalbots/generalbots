@@ -95,7 +95,7 @@ async function downloadFile(path, bucket) {
         const blob = await res.blob();
         if (window.GBShared && typeof window.GBShared.saveBlob === "function") {
             const saved = await window.GBShared.saveBlob(blob, fileName);
-            if (!saved) showNotification("Downloaded " + fileName, "success");
+            if (!saved) showNotification(driveT("drive-downloaded-name", "Downloaded {name}", { name: fileName }), "success");
         } else {
             const url = URL.createObjectURL(blob);
             const a = document.createElement("a");
@@ -105,10 +105,10 @@ async function downloadFile(path, bucket) {
             a.click();
             document.body.removeChild(a);
             URL.revokeObjectURL(url);
-            showNotification("Downloaded " + fileName, "success");
+            showNotification(driveT("drive-downloaded-name", "Downloaded {name}", { name: fileName }), "success");
         }
     } catch (err) {
-        showNotification("Download failed: " + err.message, "error");
+        showNotification(driveT("drive-download-error", "Download failed") + ": " + humanizeError(err.message), "error");
     }
 }
 
@@ -116,7 +116,7 @@ var PREVIEWABLE_EXT = [
     "png", "jpg", "jpeg", "gif", "webp", "bmp", "avif", "svg",
     "mp4", "webm", "mov", "m4v", "mkv", "avi", "ogv",
     "mp3", "wav", "ogg", "oga", "m4a", "flac",
-    "pdf",
+    "pdf", "zip",
     "txt", "md", "csv", "json", "xml", "log", "yml", "yaml", "toml",
     "js", "ts", "py", "rs", "go", "java", "c", "cpp", "h", "html", "css",
     "bas", "sql", "sh", "bat", "ini", "cfg", "conf",
@@ -132,7 +132,9 @@ function getFileExt(path) {
 }
 
 function isPreviewable(path) {
-    return PREVIEWABLE_EXT.indexOf(getFileExt(path)) !== -1;
+    // #4661 — every Drive file opens a safe preview/metadata card. The
+    // registry decides whether content can be rendered or only described.
+    return !!path;
 }
 
 function officePreviewRefusalMessage(body) {
@@ -185,12 +187,17 @@ async function previewFile(path, bucket) {
                 throw refusal;
             }
             const html = await office.text();
+            const officeMetadata = await fetchDriveFileMetadata(path, previewBucket).catch(function () { return null; });
             if (mountGeneration === driveMountGeneration) {
                 var officeClassification = window.GBArtifactClassification &&
                     typeof window.GBArtifactClassification.classificationFromHtml === "function"
                     ? window.GBArtifactClassification.classificationFromHtml(html) : null;
                 if (officeClassification) stampDriveClassification(path, officeClassification);
-                showOfficePreviewModal(fileName, html);
+                showOfficePreviewModal(fileName, html, {
+                    path: path,
+                    bucket: previewBucket,
+                    metadata: officeMetadata
+                });
             }
             return;
         }
@@ -204,7 +211,7 @@ async function previewFile(path, bucket) {
         var classification = policy && typeof policy.readResponse === "function"
             ? policy.readResponse(response) : null;
         const blob = await response.blob();
-        if (mountGeneration === driveMountGeneration) showPreviewModal(fileName, ext, blob, path, classification);
+        if (mountGeneration === driveMountGeneration) showPreviewModal(fileName, ext, blob, path, classification, previewBucket);
     } catch (err) {
         var refusalText = officePreviewRefusalMessage(err && err.body);
         if (refusalText) {
@@ -432,6 +439,6 @@ async function openFile(path, bucket) {
         window.history.pushState({}, "", "/#" + app + "?bucket=" + encodeURIComponent(resolvedBucket || "") + "&path=" + encodeURIComponent(path));
     } catch (err) {
         console.error("Failed to open file:", err);
-        showNotification("Failed to open file: " + err.message, "error");
+        showNotification(driveT("drive-open-failed", "Failed to open file") + ": " + humanizeError(err.message), "error");
     }
 }

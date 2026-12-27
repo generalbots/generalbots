@@ -23,13 +23,21 @@ pub(crate) fn effective_role(
          WHERE resource_type = $1 AND resource_id = $2 \
            AND lower(btrim(grantee_type)) = 'user' \
            AND (lower(btrim(grantee_id)) = lower(btrim($3)) \
-                OR lower(btrim(grantee_id)) = lower(btrim($4))) \
+                OR lower(btrim(grantee_id)) = lower(btrim($4)) \
+                OR lower(btrim(grantee_id)) IN ( \
+                    SELECT lower(btrim(u.email)) FROM users u \
+                    WHERE u.id::text = $5 AND COALESCE(u.is_active, true) = true \
+                    UNION \
+                    SELECT lower(btrim(uea.email)) FROM user_email_accounts uea \
+                    WHERE uea.user_id::text = $5 AND COALESCE(uea.is_active, true) = true \
+                )) \
          ORDER BY CASE lower(btrim(role)) WHEN 'owner' THEN 0 ELSE 1 END LIMIT 1",
     )
     .bind::<Text, _>(resource_type)
     .bind::<Text, _>(resource_id)
     .bind::<Text, _>(&uid)
     .bind::<Text, _>(&uname)
+    .bind::<Text, _>(user.user_id.to_string())
     .load::<RoleRow>(conn)
     {
         Ok(r) => r,

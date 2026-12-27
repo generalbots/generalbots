@@ -163,6 +163,11 @@ for path in "${DEFERRED_MENU_PATHS[@]:-}"; do
   [ -n "$path" ] && [ -e "$path" ] && remaining_cleanup=$((remaining_cleanup + 1))
 done
 
+# Recorded file-association ownership is removed with the app; the host
+# cleanup switch above already restored a still-valid prior handler.
+rm -f "$CONFIG_HOME/general-bots/file-associations.json" 2>/dev/null || true
+rmdir "$CONFIG_HOME/general-bots" 2>/dev/null || true
+
 # Clean up only empty owned directories; never remove a non-empty shared dir.
 rmdir "$STATE_HOME/general-bots" 2>/dev/null || true
 

@@ -348,6 +348,7 @@
             });
             app.showFeedback(t('hr-review-saved', 'Review saved.'), 'success');
             await loadReviews();
+            if (disposition === 'advance' && typeof app.loadRecruitment === 'function') await app.loadRecruitment();
             render();
         } catch (error) {
             const denied = String(error && error.status) === '401' || String(error && error.status) === '403';
@@ -440,10 +441,8 @@
         });
         loadCandidates();
     }
-
     app.loadCandidates = loadCandidates;
     app.renderCandidates = render;
-
     if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', bind);
     else bind();
 })(window.__gbHr = window.__gbHr || {});

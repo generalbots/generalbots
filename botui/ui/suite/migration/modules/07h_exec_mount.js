@@ -37,6 +37,7 @@
     if (M.execControls) M.execControls.render();
     if (M.execErrors) M.execErrors.render();
     if (M.execReport) M.execReport.render();
+    if (M.bundleImport) M.bundleImport.render();
   }
 
   /* --- markup ---------------------------------------------------------- */
@@ -143,6 +144,7 @@
       event.preventDefault();
       handleBundleUpload(form);
     });
+    if (M.bundleImport) M.bundleImport.wire(root);
     root.addEventListener("click", function (event) {
       var target = event.target;
       var action = target.closest("[data-exec-action]");

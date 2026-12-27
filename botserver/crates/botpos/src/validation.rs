@@ -14,7 +14,7 @@ use crate::product_map::{
 
 const SAMPLE_SKU_PREFIX: &str = "gb-sample-";
 
-fn is_sample_sku(sku: Option<&str>) -> bool {
+pub(crate) fn is_sample_sku(sku: Option<&str>) -> bool {
     sku.is_some_and(|value| {
         value
             .trim()
@@ -39,6 +39,48 @@ pub(crate) struct LoadedLine {
     pub(crate) quantity: i64,
     pub(crate) unit_price: Decimal,
     authority: Authority,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum AuthorityKey {
+    Managed(Uuid),
+    Standalone(Uuid),
+}
+
+impl LoadedLine {
+    fn authority_key(&self) -> AuthorityKey {
+        match &self.authority {
+            Authority::Managed { product, .. } => AuthorityKey::Managed(product.id),
+            Authority::Standalone { pos } => AuthorityKey::Standalone(pos.id),
+        }
+    }
+}
+
+/// Several register rows may point at the same sellable Products item. Merge
+/// them before validation so stock is checked and decremented once for the
+/// combined quantity instead of once per alias row.
+pub(crate) fn merge_loaded_lines(
+    lines: Vec<LoadedLine>,
+) -> Result<Vec<LoadedLine>, CheckoutError> {
+    let mut merged: Vec<LoadedLine> = Vec::with_capacity(lines.len());
+    for mut line in lines {
+        let key = line.authority_key();
+        let existing = merged.iter_mut().find(|candidate| {
+            candidate.authority_key() == key && candidate.unit_price == line.unit_price
+        });
+        match existing {
+            Some(candidate) => {
+                candidate.quantity = candidate.quantity.checked_add(line.quantity).ok_or_else(|| {
+                    CheckoutError::bad_request(
+                        "pos-invalid-quantity",
+                        "Item quantity is too large.",
+                    )
+                })?;
+            }
+            None => merged.push(line),
+        }
+    }
+    Ok(merged)
 }
 
 pub(crate) fn resolve_line(
@@ -355,3 +397,7 @@ pub(crate) fn parse_optional_total(raw: Option<f64>) -> Result<Option<Decimal>, 
             .map_err(|_| CheckoutError::bad_request("pos-invalid-total", "The submitted total is invalid.")),
     }
 }
+
+#[cfg(test)]
+#[path = "validation_tests.rs"]
+mod validation_tests;

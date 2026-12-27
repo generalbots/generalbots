@@ -31,6 +31,7 @@ pub mod platform_sync;
 pub mod records;
 pub mod accounts_pix;
 pub mod routes;
+pub mod sample;
 pub(crate) mod branch_scope;
 pub mod intent;
 

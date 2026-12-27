@@ -199,6 +199,8 @@
             // A quick create has no guests, so nothing may be e-mailed.
             notify: "never"
         };
+        if (availability && availability.roomId) body.resource_id = availability.roomId;
+        if (availability && availability.roomName) body.location = availability.roomName;
         var checking = !!availability;
         setQuickBusy(form, true);
         try {
@@ -225,7 +227,13 @@
                 headers: { "Content-Type": "application/json" },
                 body: JSON.stringify(body)
             });
-            if (!response.ok) throw new Error("HTTP " + response.status);
+            if (!response.ok) {
+                if (response.status === 409) {
+                    quickStatus(t("calendar-free-slot-no-longer-free", "This time is no longer free. Change the time and save again. Your draft is still here."));
+                    return;
+                }
+                throw new Error("HTTP " + response.status);
+            }
             var saved = await response.json();
             if (version === quickVersion) {
                 closeQuickCreate();

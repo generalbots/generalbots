@@ -303,3 +303,139 @@ fn compare_section_summaries_rejects_orphan_breaks_resets_and_variant_drift() {
         "swapped variant and titlePg drift must be rejected: {joined}"
     );
 }
+
+#[test]
+fn section_page_ranges_ignore_textbox_fallback_and_deleted_breaks() {
+    let doc = document(concat!(
+        r#"<w:p><w:r><w:t>front</w:t></w:r></w:p>"#,
+        r#"<w:p><w:r><w:drawing><wps:txbx><w:txbxContent>"#,
+        r#"<w:p><w:r><w:br w:type="page"/><w:lastRenderedPageBreak/>"#,
+        r#"<w:t>box</w:t></w:r></w:p>"#,
+        r#"</w:txbxContent></wps:txbx></w:drawing></w:r></w:p>"#,
+        r#"<mc:AlternateContent><mc:Choice Requires="wps">"#,
+        r#"<w:p><w:r><w:t>choice</w:t></w:r></w:p></mc:Choice>"#,
+        r#"<mc:Fallback><w:p><w:r><w:br w:type="page"/>"#,
+        r#"<w:lastRenderedPageBreak/></w:r></w:p></mc:Fallback></mc:AlternateContent>"#,
+        r#"<w:p><w:del><w:r><w:br w:type="page"/></w:r></w:del></w:p>"#,
+        r#"<w:p><w:r><w:br w:type="page"/><w:t>front two</w:t></w:r></w:p>"#,
+        r#"<w:p><w:pPr><w:sectPr><w:pgNumType w:fmt="lowerRoman" w:start="1"/>"#,
+        r#"</w:sectPr></w:pPr></w:p>"#,
+        r#"<w:p><w:r><w:lastRenderedPageBreak/><w:t>body</w:t></w:r></w:p>"#,
+        r#"<w:sectPr><w:pgSz w:w="12240" w:h="15840"/></w:sectPr>"#,
+    ));
+    let ranges = section_page_ranges(&doc);
+    assert_eq!(ranges.len(), 2);
+    assert_eq!((ranges[0].first_page, ranges[0].last_page), (1, 2));
+    assert_eq!(
+        (ranges[1].first_page, ranges[1].last_page),
+        (3, 4),
+        "real breaks are still counted after ignored nested/fallback/deleted breaks"
+    );
+}
+
+#[test]
+fn section_relationships_require_exact_header_footer_relationship_suffix() -> Result<(), String> {
+    let doc = document(concat!(
+        r#"<w:p><w:pPr><w:sectPr>"#,
+        r#"<w:headerReference w:type="first" r:id="rIdH"/>"#,
+        r#"</w:sectPr></w:pPr></w:p>"#,
+        r#"<w:sectPr><w:pgSz w:w="12240" w:h="15840"/></w:sectPr>"#,
+    ));
+    let rels = r#"<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">
+        <Relationship Id="rIdH" Type="http://example.invalid/header-not-real" Target="header1.xml"/>
+    </Relationships>"#;
+    let mut parts = BTreeMap::new();
+    parts.insert(
+        "word/header1.xml".to_string(),
+        b"<w:hdr xmlns:w=\"w\"><w:p/></w:hdr>".to_vec(),
+    );
+    let errors = match validate_section_relationships(&doc, Some(rels), &parts) {
+        Ok(()) => return Err("relationship type containing 'header' must not pass".to_string()),
+        Err(errors) => errors,
+    };
+    let joined = errors.join("\n");
+    assert!(
+        joined.contains("section 1 first header reference rIdH")
+            && joined.contains("points at relationship type"),
+        "inexact relationship type must be rejected: {joined}"
+    );
+    Ok(())
+}
+
+#[test]
+fn body_edit_preserves_first_default_even_associations_and_absent_inherited_refs(
+) -> Result<(), String> {
+    let doc = document(concat!(
+        r#"<w:p><w:pPr><w:sectPr>"#,
+        r#"<w:headerReference w:type="default" r:id="rIdH1"/>"#,
+        r#"<w:headerReference w:type="first" r:id="rIdH2"/>"#,
+        r#"<w:headerReference w:type="even" r:id="rIdH3"/>"#,
+        r#"<w:footerReference w:type="default" r:id="rIdF1"/>"#,
+        r#"<w:titlePg/></w:sectPr></w:pPr></w:p>"#,
+        r#"<w:p><w:r><w:t>Body one</w:t></w:r></w:p>"#,
+        r#"<w:p><w:pPr><w:sectPr>"#,
+        r#"<w:headerReference w:type="default" r:id="rIdH4"/>"#,
+        r#"</w:sectPr></w:pPr></w:p>"#,
+        r#"<w:p><w:r><w:t>Body two</w:t></w:r></w:p>"#,
+        r#"<w:p><w:pPr><w:sectPr>"#,
+        r#"<w:footerReference w:type="even" r:id="rIdF3"/>"#,
+        r#"</w:sectPr></w:pPr></w:p>"#,
+        r#"<w:p><w:r><w:t>Appendix</w:t></w:r></w:p>"#,
+        r#"<w:sectPr><w:pgSz w:w="12240" w:h="15840"/></w:sectPr>"#,
+    ));
+    let rels = r#"<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">
+        <Relationship Id="rIdH1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/header" Target="header1.xml"/>
+        <Relationship Id="rIdH2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/header" Target="header2.xml"/>
+        <Relationship Id="rIdH3" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/header" Target="header3.xml"/>
+        <Relationship Id="rIdH4" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/header" Target="header4.xml"/>
+        <Relationship Id="rIdF1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/footer" Target="footer1.xml"/>
+        <Relationship Id="rIdF3" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/footer" Target="footer3.xml"/>
+    </Relationships>"#;
+    let before_sections = section_summaries_from_document(&doc);
+    let before_bindings = effective_header_footer_bindings(&doc, Some(rels));
+    let edited = doc.replace("Body one", "Body one edited");
+    assert_ne!(doc, edited);
+    let after_sections = section_summaries_from_document(&edited);
+    assert_eq!(before_sections, after_sections);
+    assert!(
+        after_sections[1].footers.is_empty() && after_sections[2].headers.is_empty(),
+        "absent inherited references stay omitted after a body edit"
+    );
+    assert_eq!(
+        effective_header_footer_bindings(&edited, Some(rels)),
+        before_bindings
+    );
+    assert!(compare_section_summaries(&before_sections, &after_sections).is_empty());
+    assert!(
+        compare_header_footer_bindings(&doc, Some(rels), &edited, Some(rels)).is_empty(),
+        "body edit must preserve every inherited first/default/even binding"
+    );
+
+    let find = |bindings: &[HeaderFooterBinding], section: usize, kind: &str, variant: &str| {
+        bindings
+            .iter()
+            .find(|binding| {
+                binding.section == section && binding.kind == kind && binding.variant == variant
+            })
+            .map(|binding| binding.target.clone())
+    };
+    assert_eq!(find(&before_bindings, 2, "footer", "default").as_deref(), Some("word/footer1.xml"));
+    assert_eq!(find(&before_bindings, 2, "footer", "even").as_deref(), Some("word/footer3.xml"));
+    assert_eq!(find(&before_bindings, 2, "header", "first").as_deref(), Some("word/header2.xml"));
+    assert_eq!(find(&before_bindings, 2, "header", "even").as_deref(), Some("word/header3.xml"));
+
+    let swapped = doc.replace(
+        r#"<w:headerReference w:type="default" r:id="rIdH1"/>"#,
+        r#"<w:headerReference w:type="default" r:id="rIdH4"/>"#,
+    );
+    assert_ne!(doc, swapped);
+    let errors = compare_header_footer_bindings(&doc, Some(rels), &swapped, Some(rels));
+    let joined = errors.join("\n");
+    assert!(
+        joined.contains("section 1 header default binding changed")
+            && joined.contains("header1.xml")
+            && joined.contains("header4.xml"),
+        "same-count header target substitution must fail: {joined}"
+    );
+    Ok(())
+}

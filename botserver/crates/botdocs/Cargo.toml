@@ -30,6 +30,7 @@ pdf-extract = { workspace = true }
 quick-xml = { workspace = true }
 rand = { workspace = true }
 regex = { workspace = true }
+sha2 = { workspace = true }
 r2d2 = { workspace = true }
 reqwest = { workspace = true, features = ["rustls-tls", "json"] }
 serde = { workspace = true, features = ["derive"] }
@@ -39,10 +40,12 @@ uuid = { workspace = true, features = ["serde", "v4", "v5"] }
 zip = { workspace = true }
 
 botcore = { workspace = true }
+botooxml = { workspace = true }
 
 [dev-dependencies]
 hmac = { workspace = true }
 sha2 = { workspace = true }
+tower = { workspace = true, features = ["util"] }
 
 [lints]
 workspace = true

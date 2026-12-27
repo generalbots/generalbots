@@ -45,13 +45,28 @@ async fn cloud_jwt_middleware(
         return next.run(request).await;
     }
 
-    // Public GET endpoints for anonymous product/plan browsing
+    // #4227 — anonymous signup selection: writes only an opaque,
+    // browser-flow-bound selection row and HttpOnly cookies; no account,
+    // customer, invoice or auth state is created here.
+    if request.method() == "POST"
+        && (path == "/api/cloud/storefront/context"
+            || path == "/api/cloud/storefront/context/clear")
+    {
+        return next.run(request).await;
+    }
+
+    // Public GET endpoints for anonymous product/plan/seller browsing
     if request.method() == "GET"
-        && (path.starts_with("/api/cloud/store")
+        && ((path == "/api/cloud/store" || path.starts_with("/api/cloud/store/"))
             || path.starts_with("/api/cloud/plans")
             || path.starts_with("/api/cloud/offers")
             || path.starts_with("/api/cloud/llm-providers")
             || path.starts_with("/api/cloud/ai/offers")
+            || path == "/api/cloud/storefront/providers"
+            || path == "/api/cloud/storefront/offers"
+            || path == "/api/cloud/storefront/resolve"
+            || path == "/api/cloud/storefront/context"
+            || path == "/api/cloud/storefront/handoff"
             || path.starts_with("/api/products/")
             || path.starts_with("/api/catalog/"))
         {
@@ -179,10 +194,12 @@ mod jwt_api;
 #[cfg(test)]
 mod jwt_api_tests;
 mod llm_api;
+mod llm_usage;
 mod login;
 mod login_helpers;
 mod login_identity;
 mod oidc_callback;
+mod oidc_login;
 mod orgs;
 mod private_cloud_deployment_api;
 mod quote_api;
@@ -190,9 +207,13 @@ mod quote_checkout;
 mod quote_request_api;
 mod resources;
 mod saas_provider_admin_actions;
+#[cfg(test)]
+mod saas_provider_admin_tests;
 mod saas_provider_db;
+mod saas_provider_offer_db;
 mod saas_provider_offer_policy;
 mod saas_provider_offers;
+mod saas_provider_projection;
 mod saas_provider_updates;
 mod saas_reconciliation_api;
 mod saas_providers;
@@ -214,6 +235,7 @@ pub(crate) use checkout::*;
 pub(crate) use checkout_success::*;
 pub(crate) use helpers::*;
 pub(crate) use llm_api::*;
+pub(crate) use llm_usage::*;
 pub(crate) use login::*;
 pub(crate) use login_helpers::*;
 pub(crate) use login_identity::*;
@@ -232,6 +254,9 @@ pub fn configure_cloud_api_routes(config: SaasConfig) -> Router<Arc<SaasService>
         .route("/api/cloud/auth/login", post(handle_login))
         .route("/api/cloud/auth/signup", post(handle_signup))
         .route("/api/cloud/auth/providers", get(discover_auth_providers))
+        // #4593 — Google/Microsoft OIDC login start and verified callback.
+        .route("/api/cloud/auth/oauth/:provider/start", get(oidc_login::handle_oidc_start))
+        .route("/api/cloud/auth/oauth/:provider/callback", get(oidc_login::handle_oidc_callback))
         // Checkout / Plans
         .route("/api/cloud/checkout", post(handle_checkout))
         .route("/api/cloud/checkout/success", get(checkout_success))
@@ -240,6 +265,8 @@ pub fn configure_cloud_api_routes(config: SaasConfig) -> Router<Arc<SaasService>
         .route("/api/cloud/quotes/:quote_id/confirm", post(confirm_quote))
         .route("/api/cloud/plans", get(list_plans))
         .route("/api/cloud/plans/:plan_id", get(get_plan_detail))
+        // Durable platform LLM usage/allowance (#4647)
+        .route("/api/cloud/llm/usage", get(get_llm_usage))
         // Organizations
         .route("/api/cloud/organizations", get(list_organizations).post(create_organization))
         .route("/api/cloud/organizations/:org_id", get(get_organization).put(update_organization).delete(delete_organization))
@@ -303,6 +330,9 @@ pub fn configure_cloud_api_routes(config: SaasConfig) -> Router<Arc<SaasService>
         .route("/api/cloud/bots/creations", get(list_bot_creations))
         .route("/api/cloud/bots/creations/:creation_id", get(get_bot_creation))
         .route("/api/cloud/services", get(list_services))
+        // #4235 — authenticated subscription snapshot alias used by the
+        // Cloud/Settings in-place Standard comparison flow.
+        .route("/api/cloud/subscriptions", get(list_services))
         .route("/api/cloud/services/:id/cancel", post(cancel_service))
         // Invoices
         .route("/api/cloud/invoices", get(list_invoices))
@@ -410,6 +440,33 @@ pub fn configure_cloud_api_routes(config: SaasConfig) -> Router<Arc<SaasService>
         .route("/api/cloud/provider/offers/:offer_id/publish", post(publish_provider_offer))
         // Delegated provider workspace/customer operations (#4239)
         .merge(crate::provider_workspace::configure_provider_workspace_routes())
+        // Storefront context (#4227) — public seller directory, published
+        // offers, trusted-origin resolution and browser-bound signup selection.
+        .route(
+            "/api/cloud/storefront/providers",
+            get(crate::domains::storefront_context::list_storefront_providers),
+        )
+        .route(
+            "/api/cloud/storefront/offers",
+            get(crate::domains::storefront_context::storefront_offers),
+        )
+        .route(
+            "/api/cloud/storefront/resolve",
+            get(crate::domains::storefront_context::resolve_storefront_entry),
+        )
+        .route(
+            "/api/cloud/storefront/context",
+            get(crate::domains::storefront_context::get_storefront_context)
+                .post(crate::domains::storefront_context::issue_storefront_context),
+        )
+        .route(
+            "/api/cloud/storefront/context/clear",
+            post(crate::domains::storefront_context::clear_storefront_context),
+        )
+        .route(
+            "/api/cloud/storefront/handoff",
+            get(crate::domains::storefront_context::storefront_auth_handoff),
+        )
         // Domains (CRUD — admin only, all require JWT)
         .route("/api/cloud/domains", get(crate::domains::list_domains).post(crate::domains::create_domain))
         .route("/api/cloud/domains/:id", put(crate::domains::update_domain).delete(crate::domains::delete_domain))

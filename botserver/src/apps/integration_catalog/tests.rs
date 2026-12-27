@@ -33,8 +33,13 @@ fn provider_ids_and_names_are_unique() {
     // which never counted here. #4393 moved Wise to the read-only Banking
     // feed profile, so `wise.transfers.create` is no longer advertised (-1),
     // while the read-only `wise.statements.list` action is now implemented
-    // (+1): 325 - 1 + 1 = 325.
-    assert_eq!(catalog.totals.implemented_actions, 325);
+    // (+1): 325 - 1 + 1 = 325. #4583 adds Google Business Profile's five
+    // local post/discovery actions: 325 + 5 = 330. #4578 adds LinkedIn
+    // Organic's authors.list and posts.create actions: 330 + 2 = 332.
+    // #4794 adds Mailjet's five cataloged message/domain actions: 332 + 5 = 337.
+    // #4795 adds SendPulse's five cataloged message/domain actions: 337 + 5 = 342.
+    // #4793 adds Brevo's five cataloged message/domain actions: 342 + 5 = 347.
+    assert_eq!(catalog.totals.implemented_actions, 347);
     #[cfg(not(feature = "integrations"))]
     assert_eq!(catalog.totals.implemented_actions, 0);
     let mut ids = HashSet::new();

@@ -31,52 +31,102 @@ pub fn configure_admin_billing_routes() -> Router<Arc<BillingApiState>> {
         .route("/api/ui/billing/dashboard/bot-usage", get(handle_dashboard_bot_usage))
         .route("/api/ui/billing/dashboard/recent-invoices", get(handle_dashboard_recent_invoices))
 }
-pub async fn handle_usage(State(state): State<Arc<BillingApiState>>) -> impl IntoResponse {
-    let Ok(mut conn) = state.pool.get() else {
-        return Html(String::new());
-    };
+pub async fn handle_usage(
+    State(state): State<Arc<BillingApiState>>,
+    headers: axum::http::HeaderMap,
+    auth_user: Option<axum::Extension<botsecurity_auth::AuthenticatedUser>>,
+) -> impl IntoResponse {
     let branch = branch_id(&state);
-
-    let messages: i64 = diesel::sql_query(
-        "SELECT COUNT(*)::bigint AS count FROM message_history WHERE created_at > NOW() - INTERVAL '30 days'",
+    let manager = crate::quotas::QuotaManager::new_persistent((*state.pool).clone());
+    let user_org = auth_user
+        .as_ref()
+        .and_then(|axum::Extension(user)| user.organization_id);
+    let current_bot = auth_user
+        .as_ref()
+        .and_then(|axum::Extension(user)| user.current_bot_id);
+    let resolved = crate::quotas::resolve_request_org_branch(
+        &state.pool,
+        user_org,
+        current_bot,
+        &headers,
     )
-    .get_result::<CountRow>(&mut conn)
-    .map(|r| r.count)
-    .unwrap_or(0);
+    .ok();
+    let scoped = match resolved {
+        Some((org_id, branch_id)) => manager
+            .resolve_organization_scope(Some(org_id), branch_id)
+            .await
+            .ok(),
+        None => manager
+            .resolve_organization_scope(None, Some(branch))
+            .await
+            .ok(),
+    };
+    let scope = scoped.unwrap_or_else(|| crate::quotas::ResolvedQuotaScope {
+        org_id: Uuid::nil(),
+        branch_id: Some(branch),
+        plan_id: "free".to_string(),
+        limits: crate::quotas::resolve_plan(None).1,
+    });
+    let usage = manager
+        .get_quotas(scope.org_id)
+        .await
+        .map(|quotas| quotas.usage)
+        .unwrap_or_default();
 
-    let storage: i64 = diesel::sql_query(
-        "SELECT COALESCE(SUM(file_size), 0)::bigint AS count FROM kb_documents",
-    )
-    .get_result::<CountRow>(&mut conn)
-    .map(|r| r.count)
-    .unwrap_or(0);
+    let (bots, storage_bytes_db): (i64, i64) = state
+        .pool
+        .get()
+        .ok()
+        .map(|mut conn| {
+            let bots = diesel::sql_query(
+                "SELECT COUNT(*)::bigint AS count FROM bots \
+                 WHERE org_id = $1 AND COALESCE(is_active, true) = true",
+            )
+            .bind::<diesel::sql_types::Uuid, _>(scope.org_id)
+            .get_result::<CountRow>(&mut conn)
+            .ok()
+            .map(|r| r.count)
+            .unwrap_or(0);
+            let storage = diesel::sql_query(
+                "SELECT COALESCE(SUM(df.file_size), 0)::bigint AS count FROM drive_files df \
+                 JOIN branches b ON b.id = df.branch_id \
+                 WHERE b.org_id = $1 AND df.file_size IS NOT NULL",
+            )
+            .bind::<diesel::sql_types::Uuid, _>(scope.org_id)
+            .get_result::<CountRow>(&mut conn)
+            .ok()
+            .map(|r| r.count)
+            .unwrap_or(0);
+            (bots, storage)
+        })
+        .unwrap_or((0, 0));
+    let storage_bytes = usage.storage_bytes.max(storage_bytes_db.max(0) as u64);
 
-    let api_calls: i64 = diesel::sql_query(
-        "SELECT COUNT(*)::bigint AS count FROM message_history WHERE created_at > NOW() - INTERVAL '24 hours'",
-    )
-    .get_result::<CountRow>(&mut conn)
-    .map(|r| r.count)
-    .unwrap_or(0);
-
-    let storage_gb = storage as f64 / 1_073_741_824.0;
+    let label = |value: crate::LimitValue| -> String {
+        match value {
+            crate::LimitValue::Limited(limit) => limit.to_string(),
+            crate::LimitValue::Unlimited => "Unlimited".to_string(),
+        }
+    };
+    let storage_gb = storage_bytes as f64 / 1_073_741_824.0;
+    let storage_limit_label = match scope.limits.storage_bytes {
+        crate::LimitValue::Limited(bytes) => format!("{:.2} GB", bytes as f64 / 1_073_741_824.0),
+        crate::LimitValue::Unlimited => "Unlimited".to_string(),
+    };
 
     Html(format!(
         r#"<div class="usage-items">
-    <div class="usage-item"><span class="usage-label">Messages (30d)</span><span class="usage-value">{messages}</span></div>
-    <div class="usage-item"><span class="usage-label">Storage</span><span class="usage-value">{storage_gb:.1} GB</span></div>
-    <div class="usage-item"><span class="usage-label">API Calls (24h)</span><span class="usage-value">{api_calls}</span></div>
-    <div class="usage-item"><span class="usage-label">Bots</span><span class="usage-value">{bots}</span></div>
+    <div class="usage-item"><span class="usage-label">Messages (today)</span><span class="usage-value">{messages} / {message_limit}</span></div>
+    <div class="usage-item"><span class="usage-label">Storage</span><span class="usage-value">{storage_gb:.2} GB / {storage_limit_label}</span></div>
+    <div class="usage-item"><span class="usage-label">API Calls (today)</span><span class="usage-value">{api_calls} / {api_limit}</span></div>
+    <div class="usage-item"><span class="usage-label">Bots</span><span class="usage-value">{bots} / {bot_limit}</span></div>
 </div>"#,
-        bots = {
-            let b: i64 = diesel::sql_query(
-                "SELECT COUNT(*)::bigint AS count FROM bots WHERE branch_id = $1",
-            )
-            .bind::<diesel::sql_types::Uuid, _>(branch)
-            .get_result::<CountRow>(&mut conn)
-            .map(|r| r.count)
-            .unwrap_or(0);
-            b
-        },
+        messages = usage.messages_today,
+        message_limit = label(scope.limits.messages_per_day),
+        api_calls = usage.api_calls_today,
+        api_limit = label(scope.limits.api_calls_per_day),
+        bots = bots,
+        bot_limit = label(scope.limits.bots),
     ))
 }
 pub async fn handle_payment_methods(State(state): State<Arc<BillingApiState>>) -> impl IntoResponse {

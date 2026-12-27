@@ -49,6 +49,20 @@ pub struct Report {
     pub period: String,
     pub url: String,
     pub created_at: chrono::DateTime<Utc>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub status: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub matched: Option<i64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub unmatched: Option<i64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub total_amount: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub confirmed_amount: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub suggested_amount: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub unmatched_amount: Option<String>,
 }
 
 #[derive(Debug, Deserialize)]
@@ -173,9 +187,51 @@ pub async fn get_report(headers: HeaderMap) -> Result<Json<Vec<Report>>, (Status
     .bind::<diesel::sql_types::Uuid, _>(branch)
     .load(&mut conn)
     .map_err(db::map_diesel_err)?;
-    Ok(Json(rows.into_iter().map(|r| Report {
+    let mut reports: Vec<Report> = rows.into_iter().map(|r| Report {
         id: r.id, name: r.name, kind: r.kind, period: r.period, url: r.url, created_at: r.created_at,
-    }).collect()))
+        status: None, matched: None, unmatched: None, total_amount: None,
+        confirmed_amount: None, suggested_amount: None, unmatched_amount: None,
+    }).collect();
+    #[derive(diesel::QueryableByName)]
+    struct RunRow {
+        #[diesel(sql_type = diesel::sql_types::Uuid)] id: Uuid,
+        #[diesel(sql_type = diesel::sql_types::Text)] period: String,
+        #[diesel(sql_type = diesel::sql_types::BigInt)] matched: i64,
+        #[diesel(sql_type = diesel::sql_types::BigInt)] unmatched: i64,
+        #[diesel(sql_type = diesel::sql_types::Numeric)] total_amount: Decimal,
+        #[diesel(sql_type = diesel::sql_types::Numeric)] confirmed_amount: Decimal,
+        #[diesel(sql_type = diesel::sql_types::Numeric)] suggested_amount: Decimal,
+        #[diesel(sql_type = diesel::sql_types::Numeric)] unmatched_amount: Decimal,
+        #[diesel(sql_type = diesel::sql_types::Text)] status: String,
+        #[diesel(sql_type = diesel::sql_types::Timestamptz)] created_at: chrono::DateTime<Utc>,
+    }
+    let runs: Vec<RunRow> = diesel::sql_query(
+        "SELECT id, period, matched, unmatched, total_amount, confirmed_amount,
+                suggested_amount, unmatched_amount, status, created_at
+         FROM banking_reconcile_results
+         WHERE branch_id = $1 AND verified = TRUE AND status = 'completed'
+         ORDER BY created_at DESC LIMIT 100",
+    )
+    .bind::<diesel::sql_types::Uuid, _>(branch)
+    .load(&mut conn)
+    .map_err(db::map_diesel_err)?;
+    reports.extend(runs.into_iter().map(|r| Report {
+        id: r.id,
+        name: format!("Reconciliation report {}", r.period),
+        kind: "reconciliation".to_string(),
+        period: r.period,
+        url: format!("/api/banking/reports/{}", r.id),
+        created_at: r.created_at,
+        status: Some(r.status),
+        matched: Some(r.matched),
+        unmatched: Some(r.unmatched),
+        total_amount: Some(r.total_amount.to_string()),
+        confirmed_amount: Some(r.confirmed_amount.to_string()),
+        suggested_amount: Some(r.suggested_amount.to_string()),
+        unmatched_amount: Some(r.unmatched_amount.to_string()),
+    }));
+    reports.sort_by(|left, right| right.created_at.cmp(&left.created_at));
+    Ok(Json(reports))
 }
 
 pub async fn list_manual_matches(

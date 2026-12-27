@@ -1,0 +1,11 @@
+{
+  "json": {
+    "errors": [],
+    "data": {
+      "id": "link123",
+      "name": "t3_link123",
+      "url": "https://example.com/article",
+      "permalink": "/r/rust/comments/link123/fixture_link/"
+    }
+  }
+}

@@ -1,0 +1,24 @@
+<!-- Settings → App permissions: the signed-in person's stored agent grants.
+     Lists /api/user/app-permissions and revokes one row with DELETE
+     /api/user/app-permissions/:id. A revoked grant makes the next action ask
+     for consent again. -->
+<section id="app-permissions-section" class="settings-section" aria-labelledby="app-permissions-heading">
+    <div class="section-header">
+        <h1 id="app-permissions-heading" data-i18n="settings-app-permissions-title">App permissions</h1>
+        <p class="subtitle" data-i18n="settings-app-permissions-subtitle">Apps the assistant may act in without asking again. Revoke a permission to require approval the next time.</p>
+    </div>
+
+    <div class="setting-card">
+        <div class="card-header">
+            <h2 data-i18n="settings-app-permissions-list-title">Granted permissions</h2>
+            <button type="button" class="btn-secondary btn-sm" id="app-permissions-refresh" data-i18n="action-refresh">Refresh</button>
+        </div>
+        <p class="setting-desc" data-i18n="settings-app-permissions-hint">Revoking removes the stored grant; the next action asks for consent again.</p>
+        <p id="app-permissions-status" class="note" role="status" aria-live="polite" aria-atomic="true"></p>
+        <div id="app-permissions-list" class="connections-list" role="status" aria-live="polite" aria-busy="true">
+            <div class="empty-state">
+                <p data-i18n="settings-app-permissions-loading">Loading app permissions…</p>
+            </div>
+        </div>
+    </div>
+</section>

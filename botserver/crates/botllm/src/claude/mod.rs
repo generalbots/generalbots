@@ -67,6 +67,9 @@ pub struct ClaudeResponse {
     pub model: String,
     #[serde(default)]
     pub stop_reason: Option<String>,
+    /// Anthropic reports `usage` on the response (#4647).
+    #[serde(default)]
+    pub usage: Option<Value>,
 }
 
 // SSE event structures - Anthropic format

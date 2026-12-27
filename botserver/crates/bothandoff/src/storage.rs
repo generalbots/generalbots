@@ -49,6 +49,11 @@ pub fn ensure_schema_sync() -> Result<(), (StatusCode, String)> {
     .execute(&mut conn)
     .map_err(db::map_diesel_err)?;
 
+    // #4745 — deterministic sample-branch fixture (no-op for real tenants).
+    if let Err(error) = crate::sample::ensure_sample_fixture(&mut conn) {
+        log::warn!("bothandoff: sample fixture skipped: {error}");
+    }
+
     SCHEMA_READY.store(true, std::sync::atomic::Ordering::Relaxed);
     Ok(())
 }

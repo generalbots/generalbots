@@ -74,41 +74,46 @@
     if (typeof t === "number") return { kind: "number", value: t };
     if (typeof t === "string") return { kind: "text", value: t };
     if (typeof t === "boolean") return { kind: "boolean", value: t };
-    if (typeof t === "object") {
-      if (Object.prototype.hasOwnProperty.call(t, "Number")) return { kind: "number", value: Number(t.Number) };
-      if (Object.prototype.hasOwnProperty.call(t, "Text")) return { kind: "text", value: String(t.Text) };
-      if (Object.prototype.hasOwnProperty.call(t, "Bool")) return { kind: "boolean", value: !!t.Bool };
-      if (Object.prototype.hasOwnProperty.call(t, "Error")) return { kind: "text", value: String(t.Error) };
-      if (t.kind === "number" || typeof t.number === "number" || typeof t.value === "number") {
-        return { kind: "number", value: Number(t.value !== undefined ? t.value : t.number) };
-      }
-    }
+    if (typeof t !== "object") return null;
+    var tag = t.t !== undefined ? String(t.t).toLowerCase() : "";
+    if (tag === "empty" || t.kind === "blank") return { kind: "blank", value: "" };
+    if (tag === "bool") tag = "boolean";
+    if (tag === "number" || tag === "text" || tag === "boolean" || tag === "error") return { kind: tag, value: t.v };
+    if (Object.prototype.hasOwnProperty.call(t, "Number")) return { kind: "number", value: Number(t.Number) };
+    if (Object.prototype.hasOwnProperty.call(t, "Text")) return { kind: "text", value: String(t.Text) };
+    if (Object.prototype.hasOwnProperty.call(t, "Bool")) return { kind: "boolean", value: !!t.Bool };
+    if (Object.prototype.hasOwnProperty.call(t, "Error")) return { kind: "error", value: String(t.Error) };
+    if (t.kind === "number" || typeof t.number === "number" || typeof t.value === "number")
+      return { kind: "number", value: Number(t.value !== undefined ? t.value : t.number) };
     return null;
   }
-
   function numeric(c) {
-    var t = typedInfo(c);
-    if (t) return t.kind === "number" && isFinite(t.value) ? t.value : null;
-    var raw = cellRaw(c);
+    var t = typedInfo(c), raw;
+    if (t) return t.kind === "number" && isFinite(Number(t.value)) ? Number(t.value) : null;
+    raw = cellRaw(c);
     if (typeof raw === "number") return isFinite(raw) ? raw : null;
-    if (typeof raw === "string" && raw.trim() !== "") {
-      var n = Number(raw.trim());
-      if (isFinite(n)) return n;
-    }
-    return null;
+    if (typeof raw !== "string" || raw.trim() === "" || /^0\d+$/.test(raw.trim())) return null;
+    var n = Number(raw.trim());
+    return isFinite(n) ? n : null;
   }
-
   function populated(c) {
-    var raw = cellRaw(c);
-    return !(raw === "" || raw === null || raw === undefined);
+    var t = typedInfo(c), raw;
+    if (t) {
+      if (t.kind === "blank" || t.kind === "error") return false;
+      if (t.kind === "text") return String(t.value).trim() !== "";
+      return t.kind === "number" ? isFinite(Number(t.value)) : true;
+    }
+    raw = cellRaw(c);
+    if (raw === "" || raw === null || raw === undefined) return false;
+    if (typeof raw === "number" || typeof raw === "boolean") return true;
+    var text = String(raw).trim();
+    return !!text && !/^#(DIV\/0!|N\/A$|NAME\?|NULL!|NUM!|REF!|VALUE!|SPILL!|CALC!|FIELD!|BLOCK!|CONNECT!|UNKNOWN!|BUSY!|GETTING_DATA|ERROR!)$/i.test(text);
   }
-
   function valueString(c) {
     var raw = cellRaw(c);
     if (raw === null || raw === undefined) return "";
     return String(raw).trim();
   }
-
   function looksDate(text) {
     var s = String(text || "").trim();
     if (!s) return false;
@@ -429,6 +434,7 @@
     rangeA1: rangeA1,
     cell: cell,
     cellRaw: cellRaw,
+    typedInfo: typedInfo,
     numeric: numeric,
     populated: populated,
     valueString: valueString,

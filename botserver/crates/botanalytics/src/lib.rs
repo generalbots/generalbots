@@ -1,4 +1,5 @@
 pub mod analytics_types;
+pub mod executive;
 pub mod handlers;
 pub mod handlers_activity;
 pub mod handlers_charts;

@@ -196,3 +196,77 @@ fn xlsx_unpatchable_packages_are_never_rebuilt_silently() {
         "a failed patch must be reported, never replaced by a rebuilt workbook"
     );
 }
+
+/// Q03 rule: one edited cell, cold reopen with the production importer, a
+/// second edit on the reopened workbook and undo back to the original value.
+#[test]
+fn xlsx_edit_cold_reopen_second_edit_and_undo_preserve_unrelated_parts() {
+    let original = rich_workbook();
+    let mut sheet = workbook_model(&original);
+    sheet
+        .worksheets[0]
+        .data
+        .insert("1,1".to_string(), cell(CellValue::Number(42.0)));
+    let first = produce_xlsx(&sheet).expect("first edit");
+    assert_eq!(first.plan, XlsxPlan::Preserve);
+    assert_eq!(
+        changed_parts(&original, &first.bytes),
+        vec!["xl/worksheets/sheet1.xml".to_string()]
+    );
+
+    let mut reopened =
+        botsheet::storage::import::import_spreadsheet_bytes(&first.bytes, "report.xlsx", "owner")
+            .expect("cold reopen must parse the saved workbook");
+    let first_cell = reopened.worksheets[0]
+        .data
+        .get("1,1")
+        .and_then(|cell| cell.typed.as_ref());
+    assert!(
+        matches!(first_cell, Some(CellValue::Number(value)) if (*value - 42.0).abs() < 1e-9),
+        "fresh parser must see 42, got {first_cell:?}"
+    );
+
+    reopened
+        .worksheets[0]
+        .data
+        .insert("1,1".to_string(), cell(CellValue::Number(43.0)));
+    let second = produce_xlsx(&reopened).expect("second edit");
+    assert_eq!(second.plan, XlsxPlan::Preserve);
+    assert_eq!(
+        changed_parts(&first.bytes, &second.bytes),
+        vec!["xl/worksheets/sheet1.xml".to_string()]
+    );
+    let reopened_second =
+        botsheet::storage::import::import_spreadsheet_bytes(&second.bytes, "report.xlsx", "owner")
+            .expect("second cold reopen");
+    let second_cell = reopened_second.worksheets[0]
+        .data
+        .get("1,1")
+        .and_then(|cell| cell.typed.as_ref());
+    assert!(
+        matches!(second_cell, Some(CellValue::Number(value)) if (*value - 43.0).abs() < 1e-9),
+        "fresh parser must see 43, got {second_cell:?}"
+    );
+
+    let mut undo = reopened_second;
+    undo.worksheets[0]
+        .data
+        .insert("1,1".to_string(), cell(CellValue::Number(1.0)));
+    let restored = produce_xlsx(&undo).expect("undo edit");
+    assert_eq!(restored.plan, XlsxPlan::Preserve);
+    assert_eq!(
+        changed_parts(&second.bytes, &restored.bytes),
+        vec!["xl/worksheets/sheet1.xml".to_string()]
+    );
+    let reopened_undo =
+        botsheet::storage::import::import_spreadsheet_bytes(&restored.bytes, "report.xlsx", "owner")
+            .expect("undo cold reopen");
+    let undo_cell = reopened_undo.worksheets[0]
+        .data
+        .get("1,1")
+        .and_then(|cell| cell.typed.as_ref());
+    assert!(
+        matches!(undo_cell, Some(CellValue::Number(value)) if (*value - 1.0).abs() < 1e-9),
+        "fresh parser must see the original value after undo, got {undo_cell:?}"
+    );
+}

@@ -1,0 +1,22 @@
+{
+  "id": "00000000-0000-4000-8000-000000004767",
+  "name": "sample-notes",
+  "version": "0.9.0",
+  "description": "Sample notes connector kept disabled for activation testing.",
+  "base_url": "https://api.example.com",
+  "permissions": [
+    "plugin:call"
+  ],
+  "auth_type": "None",
+  "auth_vault_path": null,
+  "functions": [
+    {
+      "name": "list_notes",
+      "description": "List sample notes.",
+      "params": [],
+      "return_type": "array"
+    }
+  ],
+  "enabled": false,
+  "signature": "f18043005ed68bfaba91858a10712b964d6e2e204674fa4b5af2b2818c38cda3"
+}

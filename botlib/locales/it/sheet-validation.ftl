@@ -17,3 +17,4 @@ sheet-dv-value2 = Secondo valore (per tra)
 sheet-dv-error = Messaggio di errore
 sheet-cf-between-limits-required = Inserisci il minimo e il massimo.
 sheet-cf-between-order = Il valore finale deve essere maggiore o uguale al valore iniziale.
+sheet-validation-refused = Validazione della cella rifiutata — {address}: {message}

@@ -197,15 +197,25 @@
     try {
       var response = await fetch("/api/xrm/lists", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        credentials: "same-origin",
+        headers: { "Content-Type": "application/json", "Accept": "application/json" },
         body: JSON.stringify({ name: name, list_type: "dynamic", segment: model, query_text: ns.toJson(model) })
       });
-      if (!response.ok) throw new Error("HTTP " + response.status);
+      if (!response.ok) {
+        var detail = "HTTP " + response.status;
+        try {
+          var raw = await response.text();
+          var body = raw ? JSON.parse(raw) : null;
+          if (body && typeof body === "object") detail = String(body.message || body.error || body.code || detail);
+        } catch (readError) { void readError; }
+        throw new Error(detail);
+      }
       ns.setStatus(ns.t("segments-save-success", "List saved."));
       close();
       if (ns.state.refresh) ns.state.refresh();
     } catch (e) {
-      ns.setStatus(ns.t("segments-save-error", "Could not save the list. Check the details and try again."));
+      var reason = e && e.message ? " (" + e.message + ")" : "";
+      ns.setStatus(ns.t("segments-save-error", "Could not save the list. Check the details and try again.") + reason);
     } finally {
       if (button) button.disabled = false;
     }

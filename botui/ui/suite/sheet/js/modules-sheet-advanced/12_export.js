@@ -238,11 +238,25 @@
     };
   }
 
+  function tokenZ(name, fallback) {
+    try {
+      const value = window.getComputedStyle
+        ? parseInt(window.getComputedStyle(document.documentElement).getPropertyValue(name), 10) : NaN;
+      return isFinite(value) ? value : fallback;
+    } catch (_) { return fallback; }
+  }
   function layerFor(anchor) {
-    const win = anchor && typeof anchor.closest === "function"
-      ? anchor.closest(".window-element, .window-element-glass") : null;
-    const base = win && win.style ? parseInt(win.style.zIndex, 10) : NaN;
-    return isFinite(base) ? base + 1 : 1100;
+    // The desktop shell wraps windows in a z-index:400 stacking context, so
+    // base+1 relative to the window is still painted behind the shell.
+    let top = tokenZ("--z-dropdown", 1000);
+    let node = anchor;
+    while (node) {
+      const base = node.style ? parseInt(node.style.zIndex, 10) : NaN;
+      if (isFinite(base)) top = Math.max(top, base + 1);
+      if (node === document.body) break;
+      node = node.parentElement || null;
+    }
+    return top;
   }
 
   function placeMenu(anchor) {
@@ -320,8 +334,9 @@
     menu.id = MENU_ID;
     menu.className = "ss-export-menu";
     menu.setAttribute("role", "menu");
+    menu.setAttribute("aria-orientation", "vertical");
     menu.setAttribute("aria-label", t("command-export-format", "Export format"));
-    menu.style.cssText = "position:fixed;box-sizing:border-box;min-width:180px;max-width:calc(100vw - 16px);max-height:min(70vh, calc(100dvh - 16px));overflow-y:auto;overscroll-behavior:contain;background:var(--id-surface-solid);border:1px solid var(--id-line);border-radius:var(--id-radius-sm);box-shadow:var(--id-shadow-float);";
+    menu.style.cssText = "position:fixed;box-sizing:border-box;min-width:180px;max-width:calc(100vw - 16px);max-height:min(70vh, calc(100dvh - 16px));overflow-y:auto;overscroll-behavior:contain;pointer-events:auto;background:var(--id-surface-solid);border:1px solid var(--id-line);border-radius:var(--id-radius-sm);box-shadow:var(--id-shadow-float);";
     menu.style.position = "fixed";
     menu.style.zIndex = String(layerFor(anchor));
     FORMATS.forEach(function (entry) {
@@ -391,6 +406,11 @@
       e.stopPropagation();
       openMenu(btn);
     });
+    btn.addEventListener("keydown", function (e) {
+      if (e.key !== "ArrowDown" && e.key !== "ArrowUp") return;
+      e.preventDefault();
+      openMenu(btn);
+    });
     right.insertBefore(btn, right.firstChild);
 
     document.addEventListener("pointerdown", function (e) {
@@ -400,7 +420,11 @@
       closeMenu(false);
     }, true);
     document.addEventListener("keydown", function (e) {
-      if (e.key === "Escape" && menu) closeMenu(true);
+      if (e.key === "Escape" && menu) {
+        e.preventDefault();
+        e.stopPropagation();
+        closeMenu(true);
+      }
     }, true);
   }
 

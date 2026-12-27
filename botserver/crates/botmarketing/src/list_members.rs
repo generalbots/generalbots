@@ -27,6 +27,7 @@ use serde_json::{json, Value};
 use std::sync::Arc;
 use uuid::Uuid;
 
+use crate::list_suppression::email_suppressed;
 use crate::schema::{marketing_contacts, marketing_list_contacts, marketing_lists};
 use crate::state::AppState;
 
@@ -198,17 +199,29 @@ fn resolve_contact(
     conn: &mut PgConnection,
     branch_id: Uuid,
     req: &AddMemberRequest,
-) -> Result<Uuid, TxError> {
+) -> Result<(Uuid, bool), TxError> {
     if let Some(contact_id) = req.contact_id {
         let found = marketing_contacts::table
             .filter(marketing_contacts::id.eq(contact_id))
             .filter(marketing_contacts::branch_id.eq(branch_id))
-            .select(marketing_contacts::id)
-            .first::<Uuid>(conn)
+            .select((
+                marketing_contacts::id,
+                marketing_contacts::email,
+                marketing_contacts::subscribed,
+            ))
+            .first::<(Uuid, String, Option<bool>)>(conn)
             .optional()?;
-        return found.ok_or_else(|| {
-            TxError::Api((StatusCode::NOT_FOUND, "Contact not found".to_string()))
-        });
+        let Some((id, email, subscribed)) = found else {
+            return Err(TxError::Api((StatusCode::NOT_FOUND, "Contact not found".to_string())));
+        };
+        let suppressed = subscribed == Some(false)
+            || email_suppressed(conn, branch_id, &email)?;
+        if suppressed && subscribed != Some(false) {
+            diesel::update(marketing_contacts::table.filter(marketing_contacts::id.eq(id)))
+                .set(marketing_contacts::subscribed.eq(Some(false)))
+                .execute(conn)?;
+        }
+        return Ok((id, suppressed));
     }
 
     let email = req
@@ -226,18 +239,30 @@ fn resolve_contact(
         .ok_or_else(|| TxError::Api((StatusCode::BAD_REQUEST, "Enter a valid e-mail address".to_string())))?;
 
     if let Some(id) = find_contact_id_by_email(conn, branch_id, &email)? {
-        return Ok(id);
+        let subscribed: Option<bool> = marketing_contacts::table
+            .filter(marketing_contacts::id.eq(id))
+            .select(marketing_contacts::subscribed)
+            .first(conn)?;
+        let suppressed = subscribed == Some(false)
+            || email_suppressed(conn, branch_id, &email)?;
+        if suppressed && subscribed != Some(false) {
+            diesel::update(marketing_contacts::table.filter(marketing_contacts::id.eq(id)))
+                .set(marketing_contacts::subscribed.eq(Some(false)))
+                .execute(conn)?;
+        }
+        return Ok((id, suppressed));
     }
 
     let id = Uuid::new_v4();
     let now = Utc::now();
+    let suppressed = email_suppressed(conn, branch_id, &email)?;
     diesel::insert_into(marketing_contacts::table)
         .values((
             marketing_contacts::id.eq(id),
             marketing_contacts::branch_id.eq(branch_id),
             marketing_contacts::email.eq(email.as_str()),
             marketing_contacts::name.eq(req.name.as_deref()),
-            marketing_contacts::subscribed.eq(Some(true)),
+            marketing_contacts::subscribed.eq(Some(!suppressed)),
             marketing_contacts::created_at.eq(now),
             marketing_contacts::updated_at.eq(now),
         ))
@@ -245,8 +270,9 @@ fn resolve_contact(
         .execute(conn)?;
     // Re-read by normalized e-mail: a concurrent add may have inserted the
     // canonical row first, and the membership must point at that row.
-    find_contact_id_by_email(conn, branch_id, &email)?
-        .ok_or_else(|| TxError::Api((StatusCode::INTERNAL_SERVER_ERROR, "Contact could not be resolved".to_string())))
+    let resolved = find_contact_id_by_email(conn, branch_id, &email)?
+        .ok_or_else(|| TxError::Api((StatusCode::INTERNAL_SERVER_ERROR, "Contact could not be resolved".to_string())))?;
+    Ok((resolved, suppressed))
 }
 
 pub async fn add_member(
@@ -257,12 +283,14 @@ pub async fn add_member(
 ) -> Result<Json<Value>, ApiError> {
     let mut conn = state.conn.get().map_err(|e| internal_error(&e, "add_member_pool"))?;
     let branch_id = caller_branch(&state, &headers, &mut conn);
+    let mut suppressed = false;
     let (contact_id, inserted, unique_count) = conn
         .transaction::<(Uuid, usize, i64), TxError, _>(|conn| {
             if !list_in_branch(conn, id, branch_id).map_err(TxError::Api)? {
                 return Err(TxError::Api(not_found()));
             }
-            let contact_id = resolve_contact(conn, branch_id, &req)?;
+            let (contact_id, is_suppressed) = resolve_contact(conn, branch_id, &req)?;
+            suppressed = is_suppressed;
             let inserted = diesel::insert_into(marketing_list_contacts::table)
                 .values((
                     marketing_list_contacts::list_id.eq(id),
@@ -283,6 +311,7 @@ pub async fn add_member(
         "contact_id": contact_id,
         "added": inserted > 0,
         "duplicate": inserted == 0,
+        "suppressed": suppressed,
         "unique_count": unique_count,
     })))
 }
@@ -376,6 +405,15 @@ mod tests {
         assert!(prod.contains("conn.transaction::<(usize, i64), TxError, _>"));
         assert!(prod.contains("refresh_counts(conn, id, branch_id)?"));
         assert!(!prod.contains("marketing_contacts::list_id"));
+    }
+
+    #[test]
+    fn membership_add_honors_branch_suppressions() {
+        let source = include_str!("list_members.rs");
+        let prod = source.split("#[cfg(test)]").next().unwrap_or(source);
+        assert!(prod.contains("email_suppressed(conn, branch_id"));
+        assert!(prod.contains("marketing_contacts::subscribed.eq(Some(!suppressed))"));
+        assert!(prod.contains("\"suppressed\": suppressed"));
     }
 
     #[test]

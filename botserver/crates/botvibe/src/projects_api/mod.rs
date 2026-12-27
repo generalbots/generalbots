@@ -46,7 +46,8 @@ pub(crate) use limits::{get_policy, get_project_limits, put_policy, put_project_
 pub use projects::DeleteProjectQuery;
 pub(crate) use projects::{
     deleted, err_response, forbidden, history_resp, ok_project, ok_projects, project_run_port,
-    vm_cleanup_pending, ApiResult, CreatePrRequest, ExportFile, ExportResponse, HistoryRunRow,
+    project_run_port_for_name, vm_cleanup_pending, ApiResult, CreatePrRequest, ExportFile,
+    ExportResponse, HistoryRunRow,
     HistoryTotalsRow, OneRow, ProjectHistoryResponse, ProjectRunRow, ProjectTokenTotals,
     VmPreviewQuery, DEV_VM_PORT_MAX, DEV_VM_PORT_MIN,
 };

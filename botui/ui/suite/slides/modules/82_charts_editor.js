@@ -5,6 +5,9 @@
   var U = C.ui;
   var S = C.style;
 
+  // Model-backed chart editing (#4188/#4843) lives in 82b_charts_model.js:
+  // openModel reads SlideElement.chart_data and saves through element/update.
+
   E.TYPE_ENTRIES = [
     ["column", "slides-charts-type-column", "Column (clustered)"],
     ["bar", "slides-charts-type-bar", "Bar"],
@@ -170,7 +173,8 @@
     actions.appendChild(U.button("slides-charts-add-series", "Add series", function () {
       working.series.push({
         id: C.uid("s"), name: C.tr("slides-charts-series", "Series") + " " + (working.series.length + 1),
-        values: working.categories.map(function () { return 0; }), color: "", axis: "primary"
+        values: working.categories.map(function () { return 0; }), color: "",
+        type: working.type === "combo" ? "line" : "", axis: "primary"
       });
       redraw(true);
     }));
@@ -262,8 +266,11 @@
         return api.setStatus(key, fallback, params);
       }
     };
-    staging.appendChild(U.localNote());
-    staging.appendChild(U.deferredNote());
+    var isModelChart = !!(existing && existing.__modelElementId);
+    if (!isModelChart) {
+      staging.appendChild(U.localNote());
+      staging.appendChild(U.deferredNote());
+    }
     staging.appendChild(dataGrid(working, holder.redraw));
     staging.appendChild(stylingPanel(working, holder.redraw));
     if (typeof E.extraPanels === "function") E.extraPanels(target, working, existing, holder);
@@ -281,6 +288,25 @@
     });
     if (!existing) working.id = "";
     var holder = {};
+    holder.elementId = C.columnChart && typeof C.columnChart.newElementId === "function"
+      ? C.columnChart.newElementId() : "";
+    function columnPreview(api) {
+      if (!C.columnChart || typeof C.columnChart.preview !== "function") return;
+      if (String(working.type || "column").toLowerCase() !== "column") return;
+      var geometry = typeof C.columnChart.geometryFor === "function"
+        ? C.columnChart.geometryFor(working) : { x: 80, y: 80, width: 520, height: 310, rotation: 0 };
+      C.columnChart.preview(working, geometry, holder, function (outcome) {
+        if (!outcome || !outcome.ok) {
+          if (typeof C.columnChart.statusFor === "function") C.columnChart.statusFor(api, outcome);
+        } else {
+          api.setStatus("slides-charts-status-preview", "Preview updated");
+        }
+      }, holder.elementId);
+      if (holder.columnOutcome && !holder.columnOutcome.ok &&
+          typeof C.columnChart.statusFor === "function") {
+        C.columnChart.statusFor(api, holder.columnOutcome);
+      }
+    }
     var dialog = U.openDialog({
       titleKey: "slides-charts-title",
       titleFallback: "Chart editor (local)",
@@ -294,13 +320,27 @@
           if (structure === true) {
             api.body.textContent = "";
             E.compose(api, working, existing, holder);
+            columnPreview(api);
             return;
           }
           if (typeof holder.refreshPreview === "function") holder.refreshPreview();
           if (typeof holder.refreshA11y === "function") holder.refreshA11y();
           api.setStatus("slides-charts-status-preview", "Preview updated");
+          columnPreview(api);
         };
         api.addButton("slides-charts-save", "Save chart", function () {
+          // #4843 — a new chart is validated by the shared column-chart
+          // builder worker and persisted through element/add before it is
+          // reported saved. Unsupported families/limits keep the dialog open
+          // with the working input intact.
+          if (!existing && String(working.type || "column").toLowerCase() === "column" &&
+              C.columnChart && typeof C.columnChart.saveNew === "function") {
+            api.setStatus("slides-charts-status-preview", "Preview updated");
+            C.columnChart.saveNew(working, holder, api, C.num(working.slideIndex, 0))
+              .then(function () { holder.saved = working; })
+              .catch(function () {});
+            return;
+          }
           var saved = existing ? C.update(existing.id, working) : C.create(working);
           if (!saved) { api.setStatus("slides-charts-status-invalid", "Could not save this chart."); return; }
           api.setStatus(existing ? "slides-charts-status-saved" : "slides-charts-status-created",
@@ -327,5 +367,84 @@
     });
     holder.dialog = dialog;
     return dialog;
+  };
+
+  E.fromModel = function (data, slideIndex) {
+    var raw = data && typeof data === "object" ? data : {};
+    var labels = Array.isArray(raw.labels) ? raw.labels.map(function (v) { return String(v); }) : [];
+    var datasets = Array.isArray(raw.datasets) ? raw.datasets : [];
+    var rawType = String(raw.chart_type || "column").toLowerCase();
+    if (rawType === "horizontal") rawType = "bar";
+    var type = C.TYPES.indexOf(rawType) >= 0 ? rawType : "column";
+    return C.normalize({
+      slideIndex: C.num(slideIndex, 0),
+      type: type,
+      categories: labels,
+      series: datasets.map(function (item, index) {
+        var source = item && typeof item === "object" ? item : {};
+        var seriesType = String(source.series_type || source.type || "").toLowerCase();
+        if (seriesType === "horizontal") seriesType = "bar";
+        if ((C.SERIES_TYPES || ["column", "bar", "line", "area"]).indexOf(seriesType) < 0) {
+          seriesType = type === "combo"
+            ? (source.axis === "secondary" ? "line" : "column") : "";
+        }
+        return {
+          id: "s" + (index + 1),
+          name: source.label === undefined || source.label === null ? "" : String(source.label),
+          values: Array.isArray(source.data) ? source.data : [],
+          color: source.color ? String(source.color) : "",
+          type: seriesType,
+          axis: source.axis === "secondary" ? "secondary" : "primary"
+        };
+      }),
+      legend: true,
+      gridlines: true,
+      numberFormat: "0"
+    });
+  };
+
+  function modelSeriesColor(working, index) {
+    var series = (working.series || [])[index] || {};
+    if (series.color) return series.color;
+    if (S && typeof S.seriesColor === "function") {
+      var resolved = S.seriesColor({
+        series: working.series || [],
+        a11y: { colorBlindSafe: false }
+      }, index, E.theme());
+      if (resolved) return resolved;
+    }
+    var palette = (S && S.DEFAULT_PALETTE) ||
+      ["#FFA65B", "#9CBDFE", "#64D7A6", "#64D3C6", "#C0B0FE", "#FFA095"];
+    return palette[index % palette.length];
+  }
+
+  E.toModel = function (working) {
+    var combo = working.type === "combo";
+    return {
+      chart_type: working.type || "column",
+      labels: (working.categories || []).map(function (value) { return String(value); }),
+      datasets: (working.series || []).map(function (series, index) {
+        var dataset = {
+          label: series.name || "",
+          data: (series.values || []).map(function (value) { return C.num(value, 0); }),
+          color: modelSeriesColor(working, index)
+        };
+        if (series.axis === "secondary") dataset.axis = "secondary";
+        else if (combo) dataset.axis = "primary";
+        if (combo) {
+          var seriesType = String(series.type || "").toLowerCase();
+          if (seriesType === "horizontal") seriesType = "bar";
+          dataset.series_type = (C.SERIES_TYPES || ["column", "bar", "line", "area"]).indexOf(seriesType) >= 0
+            ? seriesType : (series.axis === "secondary" ? "line" : "column");
+        }
+        return dataset;
+      })
+    };
+  };
+
+  // Persists chart_data through element/update with expected_revision after columnChart.validate.
+  E.openModel = function (elementId, slideIndex) {
+    return E.modelEditor && typeof E.modelEditor.openModel === "function"
+      ? E.modelEditor.openModel(elementId, slideIndex) : null;
   };
 })(typeof window !== "undefined" ? window : globalThis);

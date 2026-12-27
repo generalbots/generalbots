@@ -1,4 +1,4 @@
-use axum::routing::{get, post};
+use axum::routing::{get, post, put};
 use axum::Router;
 use crate::candidates;
 use crate::{employees, handlers};
@@ -18,6 +18,10 @@ pub fn configure<S: Clone + Send + Sync + 'static>() -> Router<S> {
             "/api/hr/recruitment/:id/applications",
             get(recruitment_publish::list_vacancy_applications),
         )
+        .route(
+            "/api/hr/recruitment/:id/applications/:application_id/stage",
+            post(crate::recruitment_stage::update_application_stage),
+        )
         .route("/careers/sitemap.xml", get(recruitment_public::sitemap_all))
         .route("/careers/:organization", get(recruitment_public::list_public_vacancies))
         .route(
@@ -34,6 +38,18 @@ pub fn configure<S: Clone + Send + Sync + 'static>() -> Router<S> {
         )
         .route("/api/hr/attendance", get(handlers::list_attendance))
         .route("/api/hr/performance", get(handlers::list_performance))
+        .route("/api/hr/goals", get(crate::goals::list_goals).post(crate::goals::create_goal))
+        .route("/api/hr/goals/:id", put(crate::goals::update_goal))
+        .route(
+            "/api/hr/time-off",
+            get(crate::workforce::list_time_off).post(crate::workforce::create_time_off),
+        )
+        .route("/api/hr/time-off/:id", put(crate::workforce::update_time_off))
+        .route(
+            "/api/hr/onboarding",
+            get(crate::workforce::list_onboarding).post(crate::workforce::create_onboarding),
+        )
+        .route("/api/hr/onboarding/:id", put(crate::workforce::update_onboarding))
         .route("/api/hr/reviews", get(crate::review_progress::list_review_roster))
         .route(
             "/api/hr/reviews/:employee_id",
@@ -48,6 +64,6 @@ pub fn configure<S: Clone + Send + Sync + 'static>() -> Router<S> {
         .route("/api/hr/payroll/run", post(handlers::run_payroll))
         .route("/api/hr/benefits", get(handlers::list_benefits))
         .route("/api/hr/training", get(handlers::list_training).post(handlers::add_course))
-        .route("/api/hr/review-cycles", post(handlers::start_review_cycle))
+        .route("/api/hr/review-cycles", get(handlers::list_review_cycles).post(handlers::start_review_cycle))
         .route("/api/hr/reports", get(handlers::list_reports))
 }

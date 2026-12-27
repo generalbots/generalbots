@@ -89,3 +89,15 @@ fn hashing_the_same_password_twice_uses_a_fresh_salt() {
 
     assert_ne!(first, second);
 }
+
+#[test]
+fn sample_scope_creation_routes_through_central_entitlements() {
+    let source = include_str!("sample.rs");
+    for needle in [
+        "EntitlementResource::Bots",
+        "EntitlementResource::Workspaces",
+        "EntitlementResource::Users",
+    ] {
+        assert!(source.contains(needle), "sample.rs missing {needle}");
+    }
+}

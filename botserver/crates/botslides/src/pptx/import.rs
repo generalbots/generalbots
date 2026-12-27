@@ -8,6 +8,7 @@ use crate::ooxml::plan::EMU_PER_PX;
 use crate::ooxml::paragraph_texts;
 use crate::types::{
     ElementContent, ElementStyle, Presentation, Slide, SlideBackground, SlideElement,
+    TextParagraph, TextRun,
 };
 
 use super::geometry::shape_type_from_preset;
@@ -541,6 +542,7 @@ fn parse_slide_xml(
         transition: None,
         transition_config: None,
         media: None,
+        diagrams: Vec::new(),
         }
 }
 
@@ -685,38 +687,10 @@ fn parse_shape_element(sp_xml: &str, theme: &ThemeColors) -> Option<SlideElement
     let is_tx_box = sp_xml.contains("txBox=\"1\"");
     let id = uuid::Uuid::new_v4().to_string();
 
-    if !text.trim().is_empty() || is_tx_box {
-        return Some(SlideElement {
-            id,
-            element_type: "text".to_string(),
-            x: frame.x,
-            y: frame.y,
-            // #4187 — keep the authored frame bounds; the old minimum inflated
-            // 93 of 131 real text frames and made them overflow.
-            width: frame.width,
-            height: frame.height,
-            // #3812 — a rotated text box keeps its authored angle too.
-            rotation: frame.rotation,
-            content: ElementContent {
-                text: Some(text),
-                ..Default::default()
-            },
-            style: text_style(sp_xml, theme),
-            animations: Vec::new(),
-            z_index: 0,
-            locked: false,
-        });
-    }
-
-    // Fall back to a shape so non-text content is still represented. Its text
-    // formatting is still mirrored from the package: the preserve path compares
-    // every `p:sp` with a model shape, so an empty placeholder must carry the
-    // alignment its source paragraph has or an untouched save would patch it.
+    // #4187 — paint and preset belong to the shape even when it carries text:
+    // a blue `roundRect` callout is a text-bearing shape, not a plain unstyled
+    // text box. Read them once for both branches.
     let mut style = text_style(sp_xml, theme);
-    // #3812 — paint with the colour the deck authored: an explicit `a:srgbClr`,
-    // a theme `a:schemeClr` resolved through the theme part, or a `p:style`
-    // `a:fillRef`. Gray is only for a fill the package states but this model
-    // cannot express, never an override for one it can.
     let paint = shape_fill(sp_xml, theme);
     style.fill = match paint.color {
         FillColor::Solid(color) => Some(color),
@@ -728,13 +702,62 @@ fn parse_shape_element(sp_xml: &str, theme: &ThemeColors) -> Option<SlideElement
         style.stroke = Some(color);
         style.stroke_width = Some(width);
     }
-    // #3812 — a `roundRect` accent is not a rectangle: keep the authored preset
-    // so the canvas and a rebuild draw the shape the author chose.
-    let shape_type = sp_xml
+    let preset = sp_xml
         .find("<a:prstGeom")
         .and_then(|start| attr_value(&sp_xml[start..], "prst"))
-        .map(|preset| shape_type_from_preset(&preset).to_string())
-        .unwrap_or_else(|| "rectangle".to_string());
+        .unwrap_or_else(|| "rect".to_string());
+    let shape_type = shape_type_from_preset(&preset).to_string();
+    if shape_type == "rounded" {
+        style.border_radius = Some(round_rect_radius(sp_xml, frame.width, frame.height));
+    }
+    if let Some(scale) = autofit_font_scale(sp_xml) {
+        style.font_scale = Some(scale);
+    }
+
+    if !text.trim().is_empty() || is_tx_box {
+        let paragraphs = extract_rich_paragraphs(sp_xml, theme, style.font_scale);
+        if let Some(line_height) = paragraphs.iter().find_map(|p| p.line_height) {
+            style.line_height = Some(line_height);
+        }
+        if paragraphs.iter().any(|p| p.rtl == Some(true)) {
+            style.rtl = Some(true);
+        }
+        if let Some(bullet) = paragraphs.iter().find_map(|p| p.bullet.clone()) {
+            style.bullet = Some(bullet);
+        }
+        let mut content = ElementContent {
+            text: Some(text),
+            ..Default::default()
+        };
+        content.paragraphs = paragraphs;
+        // Keep the non-default authored preset so the canvas paints the same
+        // rounded shape as PowerPoint instead of a sharp rectangle.
+        if preset != "rect" && preset != "rectangle" {
+            content.shape_type = Some(shape_type);
+        }
+        return Some(SlideElement {
+            id,
+            element_type: "text".to_string(),
+            x: frame.x,
+            y: frame.y,
+            // #4187 — keep the authored frame bounds; the old minimum inflated
+            // 93 of 131 real text frames and made them overflow.
+            width: frame.width,
+            height: frame.height,
+            // #3812 — a rotated text box keeps its authored angle too.
+            rotation: frame.rotation,
+            content,
+            style,
+            animations: Vec::new(),
+            z_index: 0,
+            locked: false,
+        });
+    }
+
+    // Fall back to a shape so non-text content is still represented. Its text
+    // formatting is still mirrored from the package: the preserve path compares
+    // every `p:sp` with a model shape, so an empty placeholder must carry the
+    // alignment its source paragraph has or an untouched save would patch it.
     Some(SlideElement {
         id,
         element_type: "shape".to_string(),
@@ -1110,7 +1133,11 @@ fn color_open_attr<'a>(xml: &'a str, start: usize) -> &'a str {
     tag.find('>').map_or(tag, |end| &tag[..=end])
 }
 
-fn chart_series_color(series: &str, theme: &ThemeColors) -> String {
+const DEFAULT_SERIES_COLORS: [&str; 6] = [
+    "#4F81BD", "#C0504D", "#9BBB59", "#8064A2", "#4BACC6", "#F79646",
+];
+
+fn chart_series_color(series: &str, theme: &ThemeColors, index: usize) -> String {
     let scope = find_tag(series, "<c:spPr")
         .map(|start| {
             let rest = &series[start..];
@@ -1118,7 +1145,16 @@ fn chart_series_color(series: &str, theme: &ThemeColors) -> String {
             &rest[..end]
         })
         .unwrap_or(series);
-    fragment_color(scope, theme).unwrap_or_else(|| crate::identity::DEFAULT_ACCENT.to_string())
+    // A series with no explicit fill inherits the source chart theme's accent
+    // slot. Using one identity accent for every series made multi-series charts
+    // monochrome and disagreed with PowerPoint/LibreOffice rendering (#4188).
+    fragment_color(scope, theme).unwrap_or_else(|| {
+        theme
+            .resolve(&format!("accent{}", index % 6 + 1))
+            .unwrap_or_else(|| {
+                DEFAULT_SERIES_COLORS[index % DEFAULT_SERIES_COLORS.len()].to_string()
+            })
+    })
 }
 
 fn fragment_color(fragment: &str, theme: &ThemeColors) -> Option<String> {
@@ -1132,6 +1168,117 @@ fn fragment_color(fragment: &str, theme: &ThemeColors) -> Option<String> {
     } else {
         None
     }
+}
+
+fn block_spans(xml: &str, open: &str, close: &str) -> Vec<(usize, usize)> {
+    let mut out = Vec::new();
+    let mut cursor = 0usize;
+    while let Some(start) = crate::ooxml::scan::find_open(xml, cursor, open) {
+        let Some(offset) = xml[start..].find(close) else {
+            break;
+        };
+        let end = start + offset + close.len();
+        out.push((start, end));
+        cursor = end;
+    }
+    out
+}
+
+/// Spans of every chart-type group inside a chart part, in document order.
+/// Combination charts carry several groups (`c:barChart` + `c:lineChart`), so
+/// each series needs its own family instead of collapsing to the first group.
+fn chart_group_spans(chart_xml: &str) -> Vec<(usize, usize, &'static str)> {
+    const TAGS: &[&str] = &[
+        "barChart",
+        "bar3DChart",
+        "lineChart",
+        "line3DChart",
+        "areaChart",
+        "area3DChart",
+        "pieChart",
+        "pie3DChart",
+        "doughnutChart",
+        "scatterChart",
+        "bubbleChart",
+        "radarChart",
+        "surfaceChart",
+        "surface3DChart",
+        "stockChart",
+    ];
+    let mut out = Vec::new();
+    for &tag in TAGS {
+        let open = format!("<c:{tag}");
+        let close = format!("</c:{tag}>");
+        let mut cursor = 0usize;
+        while let Some(start) = crate::ooxml::scan::find_open(chart_xml, cursor, &open) {
+            let Some(offset) = chart_xml[start..].find(&close) else {
+                break;
+            };
+            let end = start + offset + close.len();
+            out.push((start, end, tag));
+            cursor = end;
+        }
+    }
+    out.sort_by_key(|(start, _, _)| *start);
+    out
+}
+
+fn chart_group_family(tag: &str, block: &str) -> &'static str {
+    match tag {
+        "barChart" | "bar3DChart" => match find_tag_attr(block, "<c:barDir", "val").as_deref() {
+            Some(value) if value.trim() == "bar" => "horizontal",
+            Some(value) if value.trim() == "col" => "column",
+            _ => "bar",
+        },
+        "lineChart" | "line3DChart" => "line",
+        "areaChart" | "area3DChart" => "area",
+        "pieChart" | "pie3DChart" => "pie",
+        "doughnutChart" => "doughnut",
+        "scatterChart" => "scatter",
+        "bubbleChart" => "bubble",
+        "radarChart" => "radar",
+        "surfaceChart" | "surface3DChart" => "surface",
+        "stockChart" => "stock",
+        _ => "unsupported",
+    }
+}
+
+fn secondary_value_axis_ids(chart_xml: &str) -> Vec<String> {
+    let mut ids = Vec::new();
+    for block in block_ranges(chart_xml, "<c:valAx", "</c:valAx>") {
+        let position = find_tag_attr(block, "<c:axPos", "val").unwrap_or_default();
+        if position.trim() != "r" {
+            continue;
+        }
+        if let Some(id) = find_tag_attr(block, "<c:axId", "val") {
+            let id = id.trim().to_string();
+            if !id.is_empty() && !ids.contains(&id) {
+                ids.push(id);
+            }
+        }
+    }
+    ids
+}
+
+fn group_uses_secondary_axis(group: &str, secondary_ids: &[String]) -> bool {
+    if secondary_ids.is_empty() {
+        return false;
+    }
+    let mut cursor = 0usize;
+    while let Some(start) = crate::ooxml::scan::find_open(group, cursor, "<c:axId") {
+        let rest = &group[start..];
+        let Some(open_end) = rest.find('>') else {
+            break;
+        };
+        let tag = &rest[..=open_end];
+        if let Some(value) = attr_value(tag, "val") {
+            if secondary_ids.iter().any(|id| id == value.trim()) {
+                return true;
+            }
+        }
+        cursor = start + open_end + 1;
+    }
+    false
 }
 
 fn parse_chart_element(
@@ -1152,7 +1299,7 @@ fn parse_chart_element(
         file.read_to_string(&mut chart_xml).ok()?;
     }
     let frame = graphic_frame_bounds(block);
-    let chart_type = if chart_xml.contains("<c:doughnutChart") {
+    let fallback_type = if chart_xml.contains("<c:doughnutChart") {
         "doughnut"
     } else if chart_xml.contains("<c:pieChart") || chart_xml.contains("<c:pie3DChart") {
         "pie"
@@ -1160,16 +1307,79 @@ fn parse_chart_element(
         "line"
     } else if chart_xml.contains("<c:areaChart") || chart_xml.contains("<c:area3DChart") {
         "area"
-    } else if find_tag_attr(&chart_xml, "<c:barDir", "val")
-        .is_some_and(|value| value.trim() == "bar")
-    {
-        "horizontal"
     } else {
-        "bar"
+        match find_tag_attr(&chart_xml, "<c:barDir", "val").as_deref() {
+            Some(value) if value.trim() == "bar" => "horizontal",
+            Some(value) if value.trim() == "col" => "column",
+            _ => "bar",
+        }
     };
+    let groups = chart_group_spans(&chart_xml);
+    let secondary_ids = secondary_value_axis_ids(&chart_xml);
+    let mut families: Vec<String> = Vec::new();
+    for (start, end, tag) in &groups {
+        let family = chart_group_family(*tag, &chart_xml[*start..*end]).to_string();
+        if !families.contains(&family) {
+            families.push(family);
+        }
+    }
+    let chart_type = if families.is_empty() {
+        fallback_type.to_string()
+    } else if families.len() == 1 {
+        families[0].clone()
+    } else {
+        "combo".to_string()
+    };
+    let supported_families = [
+        "bar",
+        "column",
+        "horizontal",
+        "line",
+        "area",
+        "pie",
+        "doughnut",
+        "scatter",
+        "bubble",
+    ];
+    let combo_families = ["bar", "column", "horizontal", "line", "area"];
+    let boundary = if groups.is_empty() {
+        None
+    } else if families.len() > 1
+        && families
+            .iter()
+            .all(|family| combo_families.contains(&family.as_str()))
+    {
+        None
+    } else if families.len() > 1 {
+        Some(format!(
+            "Unsupported chart combination: {} (cached values shown, preserved read-only)",
+            families.join(" + ")
+        ))
+    } else if !families.is_empty()
+        && !supported_families.contains(&families[0].as_str())
+    {
+        Some(format!(
+            "Unsupported chart family: {} (cached values shown, preserved read-only)",
+            families[0]
+        ))
+    } else {
+        None
+    };
+    let locked = boundary.is_some();
     let mut labels = Vec::new();
     let mut datasets = Vec::new();
-    for series in block_ranges(&chart_xml, "<c:ser", "</c:ser>") {
+    for (series_start, series_end) in block_spans(&chart_xml, "<c:ser", "</c:ser>") {
+        let series = &chart_xml[series_start..series_end];
+        let mut series_family = chart_type.clone();
+        let mut secondary = false;
+        for (group_start, group_end, tag) in &groups {
+            if series_start >= *group_start && series_end <= *group_end {
+                let group = &chart_xml[*group_start..*group_end];
+                series_family = chart_group_family(*tag, group).to_string();
+                secondary = group_uses_secondary_axis(group, &secondary_ids);
+                break;
+            }
+        }
         let label = find_tag(series, "<c:tx")
             .and_then(|start| {
                 let tx = &series[start..];
@@ -1199,11 +1409,18 @@ fn parse_chart_element(
         if labels.is_empty() {
             labels = category_labels(series);
         }
-        let color = chart_series_color(series, theme);
+        let series_index = datasets.len();
+        let color = chart_series_color(series, theme, series_index);
         datasets.push(crate::types::ChartDataset {
             label,
             data,
             color,
+            series_type: Some(series_family),
+            axis: Some(if secondary {
+                "secondary".to_string()
+            } else {
+                "primary".to_string()
+            }),
         });
     }
     if datasets.is_empty() {
@@ -1224,16 +1441,17 @@ fn parse_chart_element(
         content: ElementContent {
             text: if title.is_empty() { None } else { Some(title) },
             chart_data: Some(crate::types::ChartData {
-                chart_type: chart_type.to_string(),
+                chart_type,
                 labels,
                 datasets,
+                boundary,
             }),
             ..Default::default()
         },
         style: ElementStyle::default(),
         animations: Vec::new(),
         z_index: 0,
-        locked: false,
+        locked,
     })
 }
 
@@ -1335,6 +1553,247 @@ fn shape_stroke(xml: &str, theme: &ThemeColors) -> Option<(String, f64)> {
     fragment_color(&body_rest[..body_end], theme).map(|color| (color, 1.0))
 }
 
+/// Radius of a `roundRect` in editor pixels from its `a:avLst` adjustment
+/// (PowerPoint's default is 16667 = one sixth of the shorter side).
+fn round_rect_radius(sp_xml: &str, width: f64, height: f64) -> f64 {
+    let mut adjustment = 16_667.0_f64;
+    if let Some(start) = find_tag(sp_xml, "<a:avLst") {
+        let rest = &sp_xml[start..];
+        let end = rest.find("</a:avLst>").unwrap_or(rest.len());
+        let list = &rest[..end];
+        if let Some(gd) = find_tag(list, "<a:gd") {
+            let tag = color_open_attr(list, gd);
+            if attr_value(tag, "name").as_deref() == Some("adj") {
+                if let Some(value) = attr_value(tag, "fmla")
+                    .and_then(|formula| formula.split_whitespace().last().map(str::to_string))
+                    .and_then(|value| value.parse::<f64>().ok())
+                {
+                    if value.is_finite() {
+                        adjustment = value.clamp(0.0, 50_000.0);
+                    }
+                }
+            }
+        }
+    }
+    let short = width.abs().min(height.abs());
+    if short.is_finite() && short > 0.0 {
+        (short * adjustment / 100_000.0).max(0.0)
+    } else {
+        0.0
+    }
+}
+
+/// Auto-fit font scale from `<a:normAutofit fontScale="90000"/>` (1/1000 %).
+fn autofit_font_scale(sp_xml: &str) -> Option<f64> {
+    let start = find_tag(sp_xml, "<a:normAutofit")?;
+    let tag = color_open_attr(sp_xml, start);
+    let raw = attr_value(tag, "fontScale")?.trim().parse::<f64>().ok()?;
+    if raw.is_finite() && raw > 0.0 {
+        Some((raw / 100_000.0).clamp(0.1, 2.0))
+    } else {
+        None
+    }
+}
+
+fn rich_run_color(run_props: &str, theme: &ThemeColors) -> Option<String> {
+    let start = find_tag(run_props, "<a:solidFill")?;
+    let rest = &run_props[start..];
+    let end = rest
+        .find("</a:solidFill>")
+        .map(|offset| offset + "</a:solidFill>".len())
+        .unwrap_or(rest.len());
+    fragment_color(&rest[..end], theme)
+        .and_then(|color| crate::ooxml::format::normalize_color(&color))
+}
+
+fn rich_run_highlight(run_props: &str, theme: &ThemeColors) -> Option<String> {
+    let start = find_tag(run_props, "<a:highlight")?;
+    let rest = &run_props[start..];
+    let end = rest
+        .find("</a:highlight>")
+        .map(|offset| offset + "</a:highlight>".len())
+        .unwrap_or(rest.len());
+    fragment_color(&rest[..end], theme)
+        .and_then(|color| crate::ooxml::format::normalize_color(&color))
+}
+
+fn rich_run_text(inner: &str) -> String {
+    let mut out = String::new();
+    let mut cursor = 0usize;
+    while let Some(start) = crate::ooxml::scan::find_open(inner, cursor, "<a:t") {
+        let Some(open_end) = inner[start..].find('>') else {
+            break;
+        };
+        let body_start = start + open_end + 1;
+        let Some(close) = inner[body_start..].find("</a:t>") else {
+            break;
+        };
+        let end = body_start + close;
+        out.push_str(&crate::ooxml::scan::unescape_xml(&inner[body_start..end]));
+        cursor = end + "</a:t>".len();
+    }
+    out
+}
+
+fn parse_rich_run(run: &str, theme: &ThemeColors, font_scale: Option<f64>) -> TextRun {
+    let text = rich_run_text(run);
+    let props = find_tag(run, "<a:rPr")
+        .map(|start| {
+            let rest = &run[start..];
+            let end = rest.find("</a:rPr>").unwrap_or(rest.len());
+            tag_with_body(rest, end)
+        })
+        .unwrap_or("");
+    let open = props.find('>').map_or(props, |end| &props[..=end]);
+    let raw_size = attr_value(open, "sz")
+        .and_then(|value| value.trim().parse::<f64>().ok())
+        .filter(|value| value.is_finite() && *value > 0.0)
+        .map(|value| value / 75.0);
+    let font_family = find_tag(props, "<a:latin")
+        .map(|start| color_open_attr(props, start))
+        .and_then(|tag| attr_value(tag, "typeface"));
+    let bold = attr_value(open, "b").and_then(|value| ooxml_flag(&value));
+    let italic = attr_value(open, "i").and_then(|value| ooxml_flag(&value));
+    let underline = attr_value(open, "u").map(|value| !value.trim().eq_ignore_ascii_case("none"));
+    TextRun {
+        text,
+        bold,
+        italic,
+        underline,
+        font_size: raw_size,
+        font_family,
+        color: rich_run_color(props, theme),
+        highlight: rich_run_highlight(props, theme),
+        font_scale,
+    }
+}
+
+fn tag_with_body(rest: &str, end: usize) -> &str {
+    // `end` may point at the opening tag of the close; include the whole tag
+    // body so children such as a:solidFill/a:latin are visible to the readers.
+    let capped = end.min(rest.len());
+    &rest[..capped]
+}
+
+fn ooxml_flag(value: &str) -> Option<bool> {
+    match value.trim() {
+        "1" | "true" | "on" => Some(true),
+        "0" | "false" | "off" => Some(false),
+        _ => None,
+    }
+}
+
+fn extract_rich_paragraphs(
+    sp_xml: &str,
+    theme: &ThemeColors,
+    font_scale: Option<f64>,
+) -> Vec<TextParagraph> {
+    let Some(body_start) = find_tag(sp_xml, "<p:txBody") else {
+        return Vec::new();
+    };
+    let rest = &sp_xml[body_start..];
+    let body_end = rest.find("</p:txBody>").unwrap_or(rest.len());
+    let body = &rest[..body_end];
+    let mut paragraphs = Vec::new();
+    for paragraph in block_ranges(body, "<a:p", "</a:p>") {
+        let mut out = TextParagraph::default();
+        if let Some(ppr_start) = find_tag(paragraph, "<a:pPr") {
+            let ppr_rest = &paragraph[ppr_start..];
+            let ppr_end = ppr_rest.find("</a:pPr>").unwrap_or(ppr_rest.len());
+            let ppr = tag_with_body(ppr_rest, ppr_end);
+            let open = ppr.find('>').map_or(ppr, |end| &ppr[..=end]);
+            out.align = attr_value(open, "algn").and_then(|value| match value.trim() {
+                "l" => Some("left".to_string()),
+                "ctr" => Some("center".to_string()),
+                "r" => Some("right".to_string()),
+                "just" | "dist" => Some("justify".to_string()),
+                _ => None,
+            });
+            out.level = attr_value(open, "lvl")
+                .and_then(|value| value.trim().parse::<u8>().ok());
+            out.rtl = attr_value(open, "rtl").and_then(|value| ooxml_flag(&value));
+            out.margin_left = attr_value(open, "marL")
+                .and_then(|value| value.trim().parse::<f64>().ok())
+                .filter(|value| value.is_finite())
+                .map(|value| value / EMU_PER_PX);
+            out.indent = attr_value(open, "indent")
+                .and_then(|value| value.trim().parse::<f64>().ok())
+                .filter(|value| value.is_finite())
+                .map(|value| value / EMU_PER_PX);
+            if let Some(ln_start) = find_tag(ppr, "<a:lnSpc") {
+                let ln_rest = &ppr[ln_start..];
+                let ln_end = ln_rest.find("</a:lnSpc>").unwrap_or(ln_rest.len());
+                let ln = &ln_rest[..ln_end];
+                if let Some(pct_start) = find_tag(ln, "<a:spcPct") {
+                    let tag = color_open_attr(ln, pct_start);
+                    if let Some(value) = attr_value(tag, "val")
+                        .and_then(|value| value.trim().parse::<f64>().ok())
+                        .filter(|value| value.is_finite() && *value > 0.0)
+                    {
+                        out.line_height = Some((value / 100_000.0).clamp(0.1, 10.0));
+                    }
+                }
+            }
+            if let Some(bu_start) = find_tag(ppr, "<a:buChar") {
+                out.bullet = attr_value(color_open_attr(ppr, bu_start), "char")
+                    .filter(|value| !value.is_empty())
+                    .or_else(|| Some("•".to_string()));
+            } else if find_tag(ppr, "<a:buAutoNum").is_some() {
+                out.bullet = Some("auto".to_string());
+                out.numbered = Some(true);
+            } else if find_tag(ppr, "<a:buNone").is_some() {
+                out.bullet = None;
+            }
+        }
+
+        let mut cursor = 0usize;
+        loop {
+            let run_at = crate::ooxml::scan::find_open(paragraph, cursor, "<a:r");
+            let br_at = crate::ooxml::scan::find_open(paragraph, cursor, "<a:br");
+            let fld_at = crate::ooxml::scan::find_open(paragraph, cursor, "<a:fld");
+            let next = [run_at.map(|v| (v, 0u8)), br_at.map(|v| (v, 1u8)), fld_at.map(|v| (v, 2u8))]
+                .into_iter()
+                .flatten()
+                .min_by_key(|(v, _)| *v);
+            let Some((start, kind)) = next else {
+                break;
+            };
+            match kind {
+                0 => {
+                    let Some(close) = paragraph[start..].find("</a:r>") else {
+                        break;
+                    };
+                    let end = start + close + "</a:r>".len();
+                    let run = parse_rich_run(&paragraph[start..end], theme, font_scale);
+                    if !run.text.is_empty() {
+                        out.runs.push(run);
+                    }
+                    cursor = end;
+                }
+                1 => {
+                    // `<a:br>` is a soft line break inside the paragraph.
+                    out.runs.push(TextRun { text: "\n".to_string(), ..Default::default() });
+                    cursor = start + "<a:br".len();
+                }
+                _ => {
+                    let Some(close) = paragraph[start..].find("</a:fld>") else {
+                        break;
+                    };
+                    let end = start + close + "</a:fld>".len();
+                    let run = parse_rich_run(&paragraph[start..end], theme, font_scale);
+                    if !run.text.is_empty() {
+                        out.runs.push(run);
+                    }
+                    cursor = end;
+                }
+            }
+        }
+        // Preserve authored paragraph structure even when it is empty.
+        paragraphs.push(out);
+    }
+    paragraphs
+}
+
 /// The formatting the source shape already carries, so an untouched deck hands
 /// the package back byte-identical (#3268). Sizes are stored in editor pixels
 /// (`a:rPr/@sz` hundredths of a point = px * 75).
@@ -1353,6 +1812,8 @@ fn text_style(sp_xml: &str, theme: &ThemeColors) -> ElementStyle {
         color,
         font_family: format.font,
         text_align: format.align,
+        bullet: format.bullet,
+        rtl: format.rtl,
         ..Default::default()
     }
 }

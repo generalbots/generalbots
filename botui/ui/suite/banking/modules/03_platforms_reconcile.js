@@ -9,7 +9,8 @@ Object.assign(app, {
             this.renderPlatforms();
         } catch (e) {
             const el = document.getElementById('platforms-grid');
-            if (el) el.innerHTML = '<div class="loading-row">' + this.esc(this.syncT('banking-platform-load-failed', 'Failed to load platforms')) + '</div>';
+            const message = this.errorText(e, 'banking-mvp-platform-load-failed', 'Failed to load platforms');
+            if (el) el.innerHTML = '<div class="loading-row">' + this.esc(message) + '</div>';
         }
     },
 
@@ -97,8 +98,9 @@ Object.assign(app, {
             this.renderReconcile();
         } catch (e) {
             const b = document.getElementById('bank-list'); const p = document.getElementById('plat-list');
-            if (b) b.innerHTML = '<div class="loading-row">Failed to load</div>';
-            if (p) p.innerHTML = '<div class="loading-row">Failed to load</div>';
+            const message = this.errorText(e, 'banking-mvp-reconcile-load-failed', 'Failed to load reconciliation');
+            if (b) b.innerHTML = '<div class="loading-row">' + this.esc(message) + '</div>';
+            if (p) p.innerHTML = '<div class="loading-row">' + this.esc(message) + '</div>';
         }
     },
 
@@ -183,13 +185,47 @@ Object.assign(app, {
     },
 
     async autoMatch() {
-        try { await this.api('/api/banking/reconcile', { method: 'POST' }); this.loadReconcile(); this.loadStats(); }
-        catch (e) { this.toast('Auto-match failed: ' + e.message); }
+        const status = document.getElementById('reconcile-status');
+        this.setSyncStatus(status, this.syncT('banking-mvp-reconcile-running', 'Running reconciliation…'), '');
+        try {
+            const result = await this.api('/api/banking/reconcile', { method: 'POST' });
+            this.state.reconcileResult = result || null;
+            const matched = Number(result && result.matched || 0);
+            const unmatched = Number(result && result.unmatched || 0);
+            const period = result && result.period ? String(result.period) : '';
+            const lastRun = document.getElementById('reconcile-last-run');
+            if (lastRun) {
+                lastRun.textContent = [
+                    period,
+                    this.syncT('banking-mvp-reconcile-matched', '{matched} matched', { matched: String(matched) }),
+                    this.syncT('banking-mvp-reconcile-unmatched', '{unmatched} unmatched', { unmatched: String(unmatched) })
+                ].filter(Boolean).join(' · ');
+            }
+            const message = this.syncT(
+                'banking-mvp-reconcile-succeeded',
+                'Reconciliation finished: {matched} matched, {unmatched} unmatched.',
+                { matched: String(matched), unmatched: String(unmatched) }
+            );
+            this.setSyncStatus(status, message, 'success');
+            this.toast(message);
+            this.loadReconcile();
+            this.loadStats();
+            if (typeof this.loadReports === 'function') this.loadReports();
+        } catch (e) {
+            const message = this.errorText(e, 'banking-mvp-reconcile-failed', 'Auto-match failed: {reason}', {
+                reason: e && (e.reason || e.message) ? String(e.reason || e.message) : ''
+            });
+            this.setSyncStatus(status, message, 'error');
+            this.toast(message);
+        }
     },
 
     async manualMatch() {
         const { selectedBank, selectedPlat } = this.state;
-        if (!selectedBank || !selectedPlat) { this.toast('Select one item from each side'); return; }
+        if (!selectedBank || !selectedPlat) {
+            this.toast(this.syncT('banking-mvp-select-both', 'Select one item from each side'));
+            return;
+        }
         try {
             const res = await fetch('/api/banking/reconcile/match', {
                 method: 'POST',
@@ -198,13 +234,19 @@ Object.assign(app, {
             });
             if (!res.ok) {
                 const body = await res.json().catch(() => ({}));
-                throw new Error(body.error || ('HTTP ' + res.status));
+                const err = new Error(body.error || ('HTTP ' + res.status));
+                err.status = res.status;
+                err.reason = body.reason || body.error || '';
+                throw err;
             }
             this.state.selectedBank = null; this.state.selectedPlat = null;
             this.loadReconcile();
         } catch (e) {
             // Keep both sides selected so the user can retry the rejected match.
-            this.toast('Match failed: ' + e.message);
+            const message = this.errorText(e, 'banking-mvp-match-failed', 'Match failed: {reason}', {
+                reason: e && e.message ? e.message : ''
+            });
+            this.toast(message);
             this.renderReconcile();
         }
     }

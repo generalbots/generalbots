@@ -247,15 +247,27 @@ pub async fn list_recruitment(
     let today = Utc::now().date_naive();
     let rows = store::list_by_branch(&mut conn, branch)?;
     let items: Vec<Value> = rows.iter().map(|row| store::item_json(row, today)).collect();
-    let applied = store::count_branch_applications(&mut conn, branch)?;
-    Ok(Json(json!({
-        "items": items,
-        "pipeline": {
-            "applied": applied,
+    let counts = crate::recruitment_stage::pipeline_counts(&mut conn, branch)?;
+    let pipeline = if counts.total == 0 {
+        // No stored applications yet: only the observed zero can be claimed.
+        json!({
+            "applied": 0,
             "screening": Value::Null,
             "interview": Value::Null,
             "hired": Value::Null,
-        },
+        })
+    } else {
+        json!({
+            "applied": counts.applied,
+            "screening": counts.screening,
+            "interview": counts.interview,
+            "hired": counts.hired,
+            "rejected": counts.rejected,
+        })
+    };
+    Ok(Json(json!({
+        "items": items,
+        "pipeline": pipeline,
     })))
 }
 

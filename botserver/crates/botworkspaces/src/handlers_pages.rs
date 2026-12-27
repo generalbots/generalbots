@@ -4,6 +4,7 @@ use botsecurity_auth::auth_api::{AuthenticatedUser, Role};
 
 pub(crate) async fn create_page(
     state: WorkspaceScope,
+    Extension(user): Extension<AuthenticatedUser>,
     Path(workspace_id): Path<Uuid>,
     Json(req): Json<CreatePageRequest>,
 ) -> Result<Json<Page>, WorkspacesError> {
@@ -11,12 +12,19 @@ pub(crate) async fn create_page(
         .pool
         .get()
         .map_err(|e| WorkspacesError::DbError(e.to_string()))?;
+    let user_id = actor_id(&user);
 
-    let _: DbWorkspace = aiworkspaces::table
+    let workspace: DbWorkspace = aiworkspaces::table
         .filter(aiworkspaces::id.eq(workspace_id))
         .filter(aiworkspaces::branch_id.eq(state.branch_id))
         .first(&mut conn)
         .map_err(|_| WorkspacesError::WorkspaceNotFound)?;
+    require_workspace_permission(
+        &mut conn,
+        &workspace,
+        user_id,
+        PagePermissionType::Edit,
+    )?;
 
     if let Some(parent_id) = req.parent_id {
         aiworkspace_pages::table
@@ -28,8 +36,37 @@ pub(crate) async fn create_page(
     }
 
     let now = Utc::now();
-    let user_id = Uuid::nil();
+    let title = req.title.trim().to_string();
+    let title = if title.is_empty() {
+        "Untitled".to_string()
+    } else {
+        title
+    };
     let id = Uuid::new_v4();
+
+    let mut template_id = None;
+    let content = if let Some(requested_template) = req.template_id {
+        if let Some(template) =
+            load_branch_template(&mut conn, state.branch_id, requested_template)?
+        {
+            touch_template_usage(&mut conn, state.branch_id, template.id)?;
+            template_id = Some(template.id);
+            template.content
+        } else {
+            let template_page: DbWorkspacePage = aiworkspace_pages::table
+                .filter(aiworkspace_pages::id.eq(requested_template))
+                .filter(aiworkspace_pages::workspace_id.eq(workspace_id))
+                .filter(aiworkspace_pages::is_template.eq(true))
+                .first(&mut conn)
+                .map_err(|_| WorkspacesError::InvalidOperation("Template not found".to_string()))?;
+            template_id = Some(template_page.id);
+            template_page.content
+        }
+    } else if let Some(starter) = req.template {
+        starter.blocks()
+    } else {
+        serde_json::json!([])
+    };
 
     let max_position: Option<i32> = aiworkspace_pages::table
         .filter(aiworkspace_pages::workspace_id.eq(workspace_id))
@@ -43,14 +80,14 @@ pub(crate) async fn create_page(
         id,
         workspace_id,
         parent_id: req.parent_id,
-        title: req.title,
+        title,
         icon_type: None,
         icon_value: None,
         cover_image: None,
-        content: req.template.map(EditorStarter::blocks).unwrap_or_else(|| serde_json::json!([])),
+        content,
         properties: serde_json::json!({}),
         is_template: false,
-        template_id: None,
+        template_id,
         is_public: false,
         public_edit: false,
         position: max_position.unwrap_or(0) + 1,
@@ -64,6 +101,7 @@ pub(crate) async fn create_page(
         .values(&db_page)
         .execute(&mut conn)
         .map_err(|e| WorkspacesError::DbError(e.to_string()))?;
+    let _ = record_page_version(&mut conn, &db_page, user_id, Some("Created page"));
 
     let page = db_to_page(db_page, vec![]);
     Ok(Json(page))
@@ -97,6 +135,7 @@ pub(crate) async fn get_page(
 
 pub(crate) async fn update_page(
     state: WorkspaceScope,
+    Extension(user): Extension<AuthenticatedUser>,
     Path(page_id): Path<Uuid>,
     Json(req): Json<UpdatePageRequest>,
 ) -> Result<Json<Page>, WorkspacesError> {
@@ -104,11 +143,13 @@ pub(crate) async fn update_page(
         .pool
         .get()
         .map_err(|e| WorkspacesError::DbError(e.to_string()))?;
+    let user_id = actor_id(&user);
 
     let mut db_page: DbWorkspacePage = aiworkspace_pages::table
         .filter(aiworkspace_pages::id.eq(page_id))
         .first(&mut conn)
         .map_err(|_| WorkspacesError::PageNotFound)?;
+    require_page_permission(&mut conn, &db_page, user_id, PagePermissionType::Edit)?;
 
     if let Some(title) = req.title {
         db_page.title = title;
@@ -121,12 +162,13 @@ pub(crate) async fn update_page(
         db_page.content = serde_json::to_value(&blocks).unwrap_or_else(|_| serde_json::json!([]));
     }
     db_page.updated_at = Utc::now();
-    db_page.last_edited_by = Some(Uuid::nil());
+    db_page.last_edited_by = Some(user_id);
 
     diesel::update(aiworkspace_pages::table.filter(aiworkspace_pages::id.eq(page_id)))
         .set(&db_page)
         .execute(&mut conn)
         .map_err(|e| WorkspacesError::DbError(e.to_string()))?;
+    let _ = record_page_version(&mut conn, &db_page, user_id, Some("Updated page"));
 
     let children: Vec<Uuid> = aiworkspace_pages::table
         .filter(aiworkspace_pages::parent_id.eq(page_id))
@@ -255,13 +297,26 @@ pub(crate) async fn delete_page(
 
 pub(crate) async fn add_member(
     state: WorkspaceScope,
+    Extension(user): Extension<AuthenticatedUser>,
     Path(workspace_id): Path<Uuid>,
     Json(req): Json<AddMemberRequest>,
 ) -> Result<StatusCode, WorkspacesError> {
+    if req.role == WorkspaceRole::Owner {
+        return Err(WorkspacesError::InvalidOperation(
+            "Cannot assign owner role".to_string(),
+        ));
+    }
+    let actor = actor_id(&user);
     let mut conn = state
         .pool
         .get()
         .map_err(|e| WorkspacesError::DbError(e.to_string()))?;
+    let workspace: DbWorkspace = aiworkspaces::table
+        .filter(aiworkspaces::id.eq(workspace_id))
+        .filter(aiworkspaces::branch_id.eq(state.branch_id))
+        .first(&mut conn)
+        .map_err(|_| WorkspacesError::WorkspaceNotFound)?;
+    require_workspace_permission(&mut conn, &workspace, actor, PagePermissionType::Share)?;
 
     let existing: Option<DbWorkspaceMember> = aiworkspace_members::table
         .filter(aiworkspace_members::workspace_id.eq(workspace_id))
@@ -280,7 +335,7 @@ pub(crate) async fn add_member(
         workspace_id,
         user_id: req.user_id,
         role: req.role.as_str().to_string(),
-        invited_by: Some(Uuid::nil()),
+        invited_by: Some(actor),
         joined_at: now,
     };
 
@@ -294,12 +349,20 @@ pub(crate) async fn add_member(
 
 pub(crate) async fn remove_member(
     state: WorkspaceScope,
+    Extension(user): Extension<AuthenticatedUser>,
     Path((workspace_id, user_id)): Path<(Uuid, Uuid)>,
 ) -> Result<StatusCode, WorkspacesError> {
+    let actor = actor_id(&user);
     let mut conn = state
         .pool
         .get()
         .map_err(|e| WorkspacesError::DbError(e.to_string()))?;
+    let workspace: DbWorkspace = aiworkspaces::table
+        .filter(aiworkspaces::id.eq(workspace_id))
+        .filter(aiworkspaces::branch_id.eq(state.branch_id))
+        .first(&mut conn)
+        .map_err(|_| WorkspacesError::WorkspaceNotFound)?;
+    require_workspace_permission(&mut conn, &workspace, actor, PagePermissionType::Share)?;
 
     let owner_count: i64 = aiworkspace_members::table
         .filter(aiworkspace_members::workspace_id.eq(workspace_id))
@@ -344,22 +407,25 @@ pub(crate) async fn search_pages(
         .get()
         .map_err(|e| WorkspacesError::DbError(e.to_string()))?;
 
-    let query = params.q.unwrap_or_else(String::new);
+    let query = params.q.unwrap_or_default().trim().to_string();
     if query.is_empty() {
         return Ok(Json(vec![]));
     }
 
-    let pattern = format!("%{query}%");
     let db_pages: Vec<DbWorkspacePage> = aiworkspace_pages::table
         .filter(aiworkspace_pages::workspace_id.eq(workspace_id))
-        .filter(aiworkspace_pages::title.ilike(&pattern))
+        .filter(aiworkspace_pages::is_template.eq(false))
         .order(aiworkspace_pages::updated_at.desc())
-        .limit(20)
         .load(&mut conn)
         .map_err(|e| WorkspacesError::DbError(e.to_string()))?;
 
     let results: Vec<PageSearchResult> = db_pages
         .into_iter()
+        .filter(|p| {
+            p.properties.get("trashed") != Some(&serde_json::Value::Bool(true))
+                && matches_query(&p.title, &p.content, &query)
+        })
+        .take(20)
         .map(|p| {
             let icon = match (&p.icon_type, &p.icon_value) {
                 (Some(t), Some(v)) => Some(WorkspaceIcon {
@@ -368,11 +434,12 @@ pub(crate) async fn search_pages(
                 }),
                 _ => None,
             };
+            let snippet = snippet_for(&p.title, &p.content, &query);
             PageSearchResult {
                 page_id: p.id,
                 title: p.title,
                 icon,
-                snippet: String::new(),
+                snippet,
                 updated_at: p.updated_at,
             }
         })

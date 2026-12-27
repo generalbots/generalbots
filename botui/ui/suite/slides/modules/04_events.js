@@ -73,8 +73,8 @@ function slidesAiRefuseEmpty(field) {
   if (field && field.focus) field.focus();
   slidesAiSay(window.gbT ? window.gbT(
     "slides-ai-prompt-required",
-    "Descreva a apresentação antes de continuar."
-  ) : "Descreva a apresentação antes de continuar.");
+    "Describe the presentation before continuing."
+  ) : "Describe the presentation before continuing.");
 }
 
 // `required` stops the browser's submit event for an empty control, so the
@@ -117,7 +117,7 @@ document.addEventListener("htmx:configRequest", function (event) {
   if (target) target.__gbSlidesAiToken = token;
   detail.__gbSlidesAiToken = token;
   detail.__gbSlidesAiResult = target;
-  slidesAiSay(window.gbT ? window.gbT("slides-ai-generating", "Gerando slides…") : "Gerando slides…");
+  slidesAiSay(window.gbT ? window.gbT("slides-ai-generating", "Generating slides…") : "Generating slides…");
 });
 
 document.addEventListener("htmx:afterRequest", function (event) {
@@ -144,8 +144,8 @@ document.addEventListener("htmx:afterRequest", function (event) {
   if (!detail.successful || !detail.xhr) {
     target.textContent = window.gbT ? window.gbT(
       "slides-ai-failed",
-      "Não foi possível gerar os slides. Tente novamente."
-    ) : "Não foi possível gerar os slides. Tente novamente.";
+      "Could not generate the slides. Try again."
+    ) : "Could not generate the slides. Try again.";
     return;
   }
   var text = "";
@@ -216,11 +216,14 @@ window.GBSlidesStartPresent = function (options) {
   // current scene. Audience Present stays free of notes/timers/chrome; the
   // presenter view keeps its dock. Never fall back to a fullscreen editor.
   if (delivery && delivery.presenter && typeof delivery.presenter.start === "function") {
-    if (delivery.presenter.start({
+    var startOptions = {
       from: from,
       presenter: options.presenter === true,
       fullscreen: options.fullscreen !== false
-    }) === true) {
+    };
+    if (options.returnFocus) startOptions.returnFocus = options.returnFocus;
+    if (options.invoker) startOptions.invoker = options.invoker;
+    if (delivery.presenter.start(startOptions) === true) {
       if (window.SlidesPresenter && window.SlidesPresenter.takePresenter) {
         window.SlidesPresenter.takePresenter();
       }
@@ -487,6 +490,37 @@ function gbSlidesBindContentView(viewHost) {
     }
   }
   if (window.SlideCanvas && typeof window.SlideCanvas.attach === "function") window.SlideCanvas.attach(viewHost);
+  // #4194 — expose the deck identity on the canvas and announce readiness so a
+  // reopen check never mistakes the previous or blank canvas for the opened
+  // deck, and callers awaiting gbSlidesOpenDeck can verify the canvas matches.
+  var deckId = view && view.dataset && view.dataset.presentationId ? view.dataset.presentationId : "";
+  var canvasHost = viewHost.querySelector ? viewHost.querySelector("#slide-canvas") : null;
+  if (!canvasHost && typeof document.getElementById === "function") canvasHost = document.getElementById("slide-canvas");
+  if (canvasHost && deckId) {
+    if (canvasHost.dataset) canvasHost.dataset.deckId = deckId;
+    if (typeof canvasHost.setAttribute === "function") canvasHost.setAttribute("data-deck-id", deckId);
+    var openGen = null;
+    if (viewHost.dataset && viewHost.dataset.gbSlidesOpenGeneration !== undefined) {
+      var parsed = parseInt(viewHost.dataset.gbSlidesOpenGeneration, 10);
+      if (!isNaN(parsed)) openGen = parsed;
+    }
+    try {
+      if (typeof window.CustomEvent === "function" && document.dispatchEvent) {
+        document.dispatchEvent(new CustomEvent("gb:slides-canvas-ready", {
+          detail: { id: deckId, generation: openGen, canvas: canvasHost }
+        }));
+      }
+    } catch (_) { /* event is optional in offline harnesses */ }
+    if (typeof resolveDeckOpenWaiters === "function") {
+      resolveDeckOpenWaiters(openGen, deckId, { ok: true, canvas: true });
+    }
+  }
+  // #3055 — a view swap or followed slide switch replaces the canvas DOM.
+  // Repaint remembered peer cursor/selection overlays onto the new elements
+  // right away instead of waiting for the peer to move again.
+  if (window.SlidesPresence && typeof window.SlidesPresence.repaint === "function") {
+    window.SlidesPresence.repaint();
+  }
   if (typeof checkSlidesDraftOnLoad === "function") checkSlidesDraftOnLoad();
 }
 
@@ -699,7 +733,10 @@ function injectCanvasStyles() {
     ".sl-canvas{position:relative;background:var(--id-gray-100);border-radius:6px;box-shadow:0 8px 32px color-mix(in srgb, var(--id-ink) 40%, transparent);transform-origin:top left;flex:0 0 auto;}"+
     ".sl-element{position:absolute;cursor:move;user-select:none;box-sizing:border-box;outline:none;}"+
     ".sl-preview-element{cursor:default !important;pointer-events:none !important;}"+
-    ".sl-element[data-type='title'] h1,.sl-element[data-type='text'] p{margin:0;padding:4px 8px;}"+
+    ".sl-text{width:100%;min-width:0;}"+
+    ".sl-element .sl-paragraph{margin:0;padding:0;}"+
+    ".sl-element[contenteditable='true'],.sl-element .sl-text[contenteditable='true']{user-select:text;-webkit-user-select:text;cursor:text;}"+
+    ".sl-element[data-type='title'] h1{margin:0;padding:0;}"+
     ".sl-thumb{background:var(--id-ink);border:1px solid var(--id-ink);border-radius:4px;padding:8px;cursor:pointer;transition:border-color 0.15s;}"+
     ".sl-thumb:hover{border-color:var(--id-accent);}"+
     ".sl-thumb.active{border-color:var(--id-accent);background:var(--id-accent-text);}"+
@@ -781,25 +818,48 @@ function initCollab() {
     docId: getSlidesPresentationId(),
     collaboratorsEl: document.getElementById("collaborators"),
     onConnect: function () {
-      if (!window.GBUndoEngine || typeof window.GBUndoEngine.flush !== "function") return;
-      window.GBUndoEngine.setOnline(true);
-      window.GBUndoEngine.flush().then(function (result) {
-        if (!result || !result.synced || !(window.GBToasts && window.GBToasts.show)) return;
-        window.GBToasts.show(
-          typeof gbT === "function" ? gbT("slides-title", "Slides") : "Slides",
-          typeof gbT === "function"
-            ? gbT("collab-offline-synced", "Back online — { $count } offline edit(s) merged", { count: result.synced })
-            : "Back online — offline edits merged",
-          "success"
-        );
-      }).catch(function () {});
+      var flushDone = Promise.resolve();
+      var hasFlush = window.GBUndoEngine && typeof window.GBUndoEngine.flush === "function";
+      if (hasFlush) {
+        window.GBUndoEngine.setOnline(true);
+        flushDone = window.GBUndoEngine.flush().then(function (result) {
+          if (!result || !result.synced || !(window.GBToasts && window.GBToasts.show)) return;
+          window.GBToasts.show(
+            typeof gbT === "function" ? gbT("slides-title", "Slides") : "Slides",
+            typeof gbT === "function"
+              ? gbT("collab-offline-synced", "Back online — { $count } offline edit(s) merged", { count: result.synced })
+              : "Back online — offline edits merged",
+            "success"
+          );
+        }).catch(function () {});
+      }
+      var resync = window.SlidesCollabResync;
+      if (resync && typeof resync.catchUp === "function") {
+        flushDone.then(function () { return resync.catchUp(); }).catch(function () {});
+      }
     },
     onDisconnect: function () {
       if (window.SlidesPresence) window.SlidesPresence.clearAll();
     },
+    onResync: function (info) {
+      window.__gbSlidesResync = info || { reason: "lagged", skipped: 0 };
+      if (window.GBCollabA11y) {
+        var text = typeof gbT === "function" ? gbT("collab-resync", "Syncing missed changes…") : "Syncing missed changes…";
+        window.GBCollabA11y.announce(text);
+      }
+      if (window.SlidesCollabResync && typeof window.SlidesCollabResync.catchUp === "function") {
+        window.SlidesCollabResync.catchUp();
+      }
+    },
     onMessage: function (msg) {
       if (!msg) return;
       var t = msg.msg_type;
+      if (t === "element_updated" || t === "element_added" || t === "element_deleted") {
+        if (window.SlidesCollabResync && typeof window.SlidesCollabResync.catchUp === "function") {
+          window.SlidesCollabResync.catchUp();
+        }
+        return;
+      }
       if (t === "cursor") { if (window.SlidesPresence) window.SlidesPresence.cursor(msg); }
       else if (t === "laser") { if (window.SlidesPresenter) window.SlidesPresenter.laser(msg); }
       else if (t === "question") { if (window.SlidesPresenter) window.SlidesPresenter.question(msg); }

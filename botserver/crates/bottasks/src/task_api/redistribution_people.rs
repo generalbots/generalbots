@@ -3,7 +3,7 @@
 
 use chrono::NaiveDate;
 use diesel::prelude::*;
-use diesel::sql_types::{Bool, Date, Text, Uuid as SqlUuid};
+use diesel::sql_types::{Bool, Date, Nullable, Text, Uuid as SqlUuid};
 use uuid::Uuid;
 
 use super::redistribution::RedistributionCandidateInput;
@@ -37,6 +37,33 @@ struct ExistsRow {
 struct UserIdRow {
     #[diesel(sql_type = SqlUuid)]
     id: Uuid,
+}
+
+#[derive(QueryableByName)]
+struct EmailRow {
+    #[diesel(sql_type = Nullable<Text>)]
+    email: Option<String>,
+}
+
+pub(crate) fn is_guest_email(email: &str) -> bool {
+    let normalized = email.trim().to_ascii_lowercase();
+    normalized.starts_with("guest_") && normalized.ends_with("@anonymous.local")
+}
+
+pub(crate) fn is_directory_excluded_user(user_id: Uuid, email: Option<&str>) -> bool {
+    user_id.is_nil() || email.is_some_and(is_guest_email)
+}
+
+pub(crate) fn user_email(
+    conn: &mut PgConnection,
+    user_id: Uuid,
+) -> Result<Option<String>, String> {
+    diesel::sql_query("SELECT email FROM users WHERE id = $1")
+        .bind::<SqlUuid, _>(user_id)
+        .get_result::<EmailRow>(conn)
+        .optional()
+        .map(|row| row.and_then(|row| row.email))
+        .map_err(|error| format!("Candidate email query error: {error}"))
 }
 
 pub(crate) fn parse_weekly_hours(custom_fields: Option<&str>) -> Option<f64> {
@@ -191,7 +218,7 @@ pub(crate) fn default_candidate(user_id: Uuid) -> RedistributionCandidateInput {
         skills_known: false,
         team_id: None,
         project_ids: Vec::new(),
-        weekly_hours: Some(40.0),
+        weekly_hours: None,
         committed_hours: None,
         available_hours: None,
         hours_before_deadline: None,
@@ -202,11 +229,65 @@ pub(crate) fn default_candidate(user_id: Uuid) -> RedistributionCandidateInput {
     }
 }
 
-pub(crate) fn all_active_users(conn: &mut PgConnection) -> Result<Vec<Uuid>, String> {
+pub(crate) fn all_active_users(
+    conn: &mut PgConnection,
+    branch_id: Uuid,
+) -> Result<Vec<Uuid>, String> {
     diesel::sql_query(
-        "SELECT id FROM users WHERE is_active = true ORDER BY id ASC LIMIT 500",
+        "SELECT DISTINCT u.id \
+           FROM people p \
+           JOIN users u \
+             ON u.id = p.user_id \
+             OR (p.user_id IS NULL AND p.email IS NOT NULL \
+                 AND lower(p.email) = lower(u.email)) \
+          WHERE p.branch_id = $1 \
+            AND p.is_active = true \
+            AND u.is_active = true \
+            AND u.id <> '00000000-0000-0000-0000-000000000000' \
+            AND u.email NOT ILIKE 'guest\\_%@anonymous.local' \
+          ORDER BY u.id ASC LIMIT 500",
     )
+    .bind::<SqlUuid, _>(branch_id)
     .load::<UserIdRow>(conn)
     .map(|rows| rows.into_iter().map(|row| row.id).collect())
     .map_err(|error| format!("Active users query error: {error}"))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn unknown_weekly_hours_stay_null_without_a_fabricated_40h_default() {
+        assert_eq!(parse_weekly_hours(None), None);
+        assert_eq!(parse_weekly_hours(Some("{}")), None);
+        assert_eq!(parse_weekly_hours(Some("{\"weekly_hours\":0}")), None);
+        assert_eq!(
+            parse_weekly_hours(Some("{\"weekly_hours\":32}")),
+            Some(32.0)
+        );
+        let candidate = default_candidate(Uuid::new_v4());
+        assert_eq!(candidate.weekly_hours, None);
+        assert_eq!(candidate.available_hours, None);
+        assert!(candidate.active_work_unknown);
+    }
+
+    #[test]
+    fn guest_and_zero_uuid_accounts_are_excluded_from_candidates() {
+        assert!(is_guest_email("guest_abc@anonymous.local"));
+        assert!(is_guest_email("GUEST_x@ANONYMOUS.LOCAL"));
+        assert!(!is_guest_email("guest@anonymous.local"));
+        assert!(!is_guest_email("ops@example.test"));
+        let user = Uuid::new_v4();
+        assert!(is_directory_excluded_user(
+            Uuid::nil(),
+            Some("ops@example.test")
+        ));
+        assert!(is_directory_excluded_user(
+            user,
+            Some("guest_123@anonymous.local")
+        ));
+        assert!(!is_directory_excluded_user(user, Some("ops@example.test")));
+        assert!(!is_directory_excluded_user(user, None));
+    }
 }

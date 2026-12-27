@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="640" height="400" viewBox="0 0 640 400" role="img" aria-label="Synthetic sample identity card">
+  <rect width="640" height="400" rx="24" fill="#f4f6f9"/>
+  <rect x="24" y="24" width="592" height="352" rx="18" fill="#ffffff" stroke="#c9d2e0" stroke-width="2"/>
+  <text x="56" y="86" font-family="sans-serif" font-size="24" font-weight="700" fill="#182230">SAMPLE IDENTITY CARD</text>
+  <text x="56" y="126" font-family="sans-serif" font-size="16" fill="#526071">Synthetic fixture — not a real document</text>
+  <rect x="56" y="164" width="132" height="164" rx="12" fill="#e4ebf5"/>
+  <circle cx="122" cy="218" r="34" fill="#9aa9bf"/>
+  <path d="M70 310c12-34 92-34 104 0" fill="#9aa9bf"/>
+  <text x="228" y="198" font-family="sans-serif" font-size="15" fill="#526071">Legal name</text>
+  <text x="228" y="224" font-family="sans-serif" font-size="20" font-weight="600" fill="#182230">Sample Customer One</text>
+  <text x="228" y="270" font-family="sans-serif" font-size="15" fill="#526071">Document number</text>
+  <text x="228" y="296" font-family="sans-serif" font-size="20" font-weight="600" fill="#182230">SAMPLE-ID-0001</text>
+  <text x="228" y="342" font-family="sans-serif" font-size="15" fill="#526071">Expires: synthetic future date</text>
+</svg>

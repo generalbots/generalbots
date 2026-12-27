@@ -40,12 +40,10 @@ fn native_mpp_reader_is_declared_and_invoked() {
     let plan = read("botserver/crates/botproject/src/import/mpp_plan.rs");
     let matrix = read("botserver/crates/botproject/src/import/mpp_support.rs");
 
-    assert!(workspace.contains("alterion-mpp-parser = \"0.1.1\""));
+    assert!(workspace.contains(r#"alterion-mpp-parser = { path = "3rdparty/alterion-mpp-parser" }"#));
     assert!(crate_manifest.contains("alterion-mpp-parser = { workspace = true }"));
     assert!(lock.contains("name = \"alterion-mpp-parser\""));
-    assert!(lock.contains(
-        "checksum = \"040109c4fed35c6d8e7cb8cb4160933fa2927b8f21631266853cd2377a67adfe\""
-    ));
+    assert!(lock.contains("version = \"0.2.0\""));
     assert!(lock.contains("\"cfb 0.14.0\""));
 
     assert!(import_mod.contains("mod mpp_plan;"));
@@ -102,7 +100,11 @@ fn native_mpp_entry_is_discoverable_and_ships_in_rust_checks() {
 
 #[test]
 fn mpp_save_copy_is_explicit_and_never_maps_to_xml() {
-    let handler = read("botserver/crates/botproject/src/handlers/export_project.rs");
+    let handler = format!(
+        "{}\n{}",
+        read("botserver/crates/botproject/src/handlers/export_project.rs"),
+        read("botserver/crates/botproject/src/handlers/export_project_mpp.rs")
+    );
     let mpp = read("botserver/crates/botproject/src/export/mpp.rs");
     let frontend = read("botui/ui/suite/project/project-import.js");
     let html = read("botui/ui/suite/project/project.html");

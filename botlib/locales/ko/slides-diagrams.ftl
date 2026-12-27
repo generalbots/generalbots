@@ -1,10 +1,10 @@
 # Slides diagram authoring (#2488). Keys and placeholders are identical in every locale.
 slides-diagrams-open = 다이어그램
-slides-diagrams-open-aria = 다이어그램 편집기(로컬 전용)
+slides-diagrams-open-aria = 다이어그램 편집기
 slides-diagrams-title = 다이어그램 편집기
 slides-diagrams-close = 닫기
-slides-diagrams-local-only = 로컬 전용 — 서버에 저장되지 않음
-slides-diagrams-layer-aria = 다이어그램 레이어(로컬 전용)
+slides-diagrams-local-only = 이 프레젠테이션과 함께 저장됨
+slides-diagrams-layer-aria = 다이어그램 레이어
 slides-diagrams-status-ready = 템플릿을 선택하거나 조직도를 만들어 시작하세요.
 slides-diagrams-status-created = { $name } 생성됨
 slides-diagrams-status-node-added = 노드 추가됨
@@ -36,7 +36,7 @@ slides-diagrams-icon-search-label = 아이콘 검색
 slides-diagrams-icon-search-placeholder = 아이콘 검색
 slides-diagrams-icon-empty = 검색과 일치하는 아이콘이 없습니다.
 slides-diagrams-org-title = 데이터로 조직도 만들기
-slides-diagrams-org-hint = 행 붙여넣기: 이름, 직책, 상사(CSV 또는 탭 구분). 로컬 전용 — 서버 요청 없음.
+slides-diagrams-org-hint = 행을 붙여넣으세요: 이름, 직함, 보고 대상(CSV 또는 탭 구분). 조직도는 프레젠테이션과 함께 저장됩니다.
 slides-diagrams-org-placeholder = Ana, 이사,  Bruno, 부장, Ana
 slides-diagrams-org-generate = 조직도 생성
 slides-diagrams-flow-toggle = 흐름 연결선
@@ -69,3 +69,13 @@ slides-diagrams-icon-flag = 깃발
 slides-diagrams-icon-gear = 기어
 slides-diagrams-icon-search = 검색
 slides-diagrams-icon-target = 목표
+# #4850 — diagram persistence, deck round-trip and validation errors.
+slides-diagrams-saved-to-deck = 이 프레젠테이션과 함께 저장됨
+slides-diagrams-saving = 다이어그램 저장 중…
+slides-diagrams-save-failed = 다이어그램이 저장되지 않았습니다 — 변경 사항은 여기 남아 있습니다. { $reason }
+slides-diagrams-save-failed-reason = 다시 시도
+slides-diagrams-save-offline = 오프라인 상태인 것 같습니다. 다이어그램은 여기에 보관됩니다 — 다시 연결한 후 시도하세요.
+slides-diagrams-error-duplicate = 다이어그램이 저장되지 않았습니다: 노드 또는 커넥터 ID가 중복됩니다.
+slides-diagrams-error-dangling = 다이어그램이 저장되지 않았습니다: 커넥터가 없는 노드를 가리킵니다.
+slides-diagrams-error-invalid = 다이어그램이 저장되지 않았습니다: 노드 경계, 포트 또는 다이어그램 버전이 잘못되었습니다.
+slides-diagrams-export-note = 편집 가능한 도형과 연결된 커넥터로 내보냅니다(SmartArt 아님).

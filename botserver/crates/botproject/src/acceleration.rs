@@ -63,6 +63,8 @@ pub fn simulate_acceleration(
             "months must be between 1 and 24".to_string(),
         ));
     }
+    crate::resource_units::validate_resource_units(project, resources, assignments)
+        .map_err(|error| AccelerationError::InvalidInput(error.to_string()))?;
     let resource_map: HashMap<Uuid, &Resource> =
         resources.iter().map(|resource| (resource.id, resource)).collect();
     let task_map: HashMap<Uuid, &ProjectTask> =

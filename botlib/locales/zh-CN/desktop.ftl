@@ -115,6 +115,9 @@ collab-audience-participant = 参与者
 collab-no-one-else = 没有其他人在此
 collab-unavailable = 协作不可用
 collab-retry = 重试
+collab-follow-title = 协作者与跟随
+collab-collaborator-joined = { $name } 已加入
+collab-resync = 正在同步遗漏的更改…
 
 update-available-title = 有可用更新 — v{ $version }
 update-now = 立即更新
@@ -382,6 +385,8 @@ collab-presence-typing = 正在输入: { $names }
 share-email-placeholder = name@example.com
 
 docs-export-denied = 您没有权限导出此文档。
+docs-export-local-docx = 该文档尚无已保存的副本，因此已保存编辑器内容的 DOCX 副本。
+docs-export-local-failed = 无法从编辑器内容生成导出文件。
 docs-save-denied = 您没有权限编辑此文档。
 docs-save-denied-not-saved = 您没有权限编辑此文档 — 您的更改未保存。请保存副本以保留更改。
 docs-save-failed = 保存失败 — 您的更改未保存

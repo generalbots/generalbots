@@ -86,6 +86,48 @@ pub(super) fn magic_matches(extension: &str, expected: &str, detected: &str, dat
     if extension == "m4a" && detected == "video/mp4" {
         return true;
     }
+    // #4661 — text-based formats and family aliases from the Drive registry.
+    if is_text_mime(expected) && detected == "text/plain" {
+        return true;
+    }
+    if matches!(
+        expected,
+        "message/rfc822"
+            | "audio/x-mpegurl"
+            | "application/vnd.apple.mpegurl"
+            | "model/obj"
+            | "model/gltf+json"
+            | "model/step"
+    ) && detected == "text/plain"
+    {
+        return true;
+    }
+    if expected == "model/stl" && detected == "text/plain" {
+        return true;
+    }
+    if expected == "video/x-ms-wmv" && detected == "video/asf" {
+        return true;
+    }
+    if expected == "application/vnd.ms-outlook" && detected == "application/x-ole-storage" {
+        return true;
+    }
+    if matches!(
+        expected,
+        "image/x-canon-cr2"
+            | "image/x-nikon-nef"
+            | "image/x-sony-arw"
+            | "image/x-adobe-dng"
+            | "image/x-raw"
+    ) && detected == "image/tiff"
+    {
+        return true;
+    }
+    if expected == "video/x-matroska" && detected == "video/webm" {
+        return true;
+    }
+    if expected == "model/gltf-binary" && detected == "model/gltf-binary" {
+        return true;
+    }
     false
 }
 

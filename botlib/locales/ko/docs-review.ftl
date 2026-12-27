@@ -111,3 +111,13 @@ docs-review-perm-signoff = 승인
 docs-review-perm-manage = 권한 관리
 docs-review-yes = 예
 docs-review-no = 아니요
+
+docs-review-docx-revisions = DOCX 추적 변경
+docs-review-docx-original = 원본
+docs-review-docx-final = 최종
+docs-review-docx-worker-fallback = 브라우저 미리 보기를 사용할 수 없어 서버 계산을 표시합니다
+docs-review-docx-worker-late = 늦게 도착한 미리 보기 응답을 무시했습니다
+docs-review-docx-unavailable = 미리 보기를 사용할 수 없습니다 — 초안이 변경되지 않았습니다
+docs-review-docx-not-saved = 미리 보기만 — 저장되지 않음
+docs-review-docx-saved = 변경이 저장되었습니다
+docs-review-docx-none = 대기 중인 DOCX 변경이 없습니다

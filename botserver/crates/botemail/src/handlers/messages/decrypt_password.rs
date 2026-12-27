@@ -72,6 +72,7 @@ pub async fn save_draft(
     let draft_id = requested_id.unwrap_or_else(Uuid::new_v4);
 
     let pool = state.pool.clone();
+    let default_bot = state.get_default_bot.clone();
     tokio::task::spawn_blocking(move || {
         let mut db_conn = pool.get().map_err(|e| format!("DB connection error: {e}"))?;
 
@@ -100,10 +101,11 @@ pub async fn save_draft(
             return Ok::<_, String>(());
         }
 
+        let (branch_id, _) = crate::models::workspace_ids(&mut db_conn, &default_bot)?;
         diesel::sql_query(
             "INSERT INTO email_drafts \
-             (id, user_id, account_id, to_address, cc_address, bcc_address, subject, body, attachments) \
-             VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)",
+             (id, user_id, account_id, to_address, cc_address, bcc_address, subject, body, attachments, branch_id) \
+             VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)",
         )
         .bind::<diesel::sql_types::Uuid, _>(draft_id)
         .bind::<diesel::sql_types::Uuid, _>(user_id)
@@ -114,6 +116,7 @@ pub async fn save_draft(
         .bind::<diesel::sql_types::Nullable<diesel::sql_types::Text>, _>(Some(subject.as_str()))
         .bind::<diesel::sql_types::Text, _>(&body)
         .bind::<diesel::sql_types::Jsonb, _>(&attachments)
+        .bind::<diesel::sql_types::Uuid, _>(branch_id)
         .execute(&mut db_conn)
         .map_err(|e| format!("Failed to save draft: {e}"))?;
 

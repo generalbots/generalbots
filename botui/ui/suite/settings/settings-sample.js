@@ -1,6 +1,6 @@
 /* Settings → Sample (#4244).
  *
- * Ten industry templates, six independent app groups, preview before Apply
+ * Ten industry templates, ten independent app groups, preview before Apply
  * and a server-owned selection per workspace. Selecting, searching and
  * previewing writes nothing; the only write is PUT /api/settings/sample with
  * the last confirmed revision. Confirmed changes are broadcast to open apps
@@ -16,28 +16,32 @@
     "finance", "legal-services", "agribusiness", "media-marketing", "telecom",
     "engineering-manufacturing", "logistics", "healthcare", "education", "retail"
   ];
-  var GROUP_IDS = ["collaboration", "billing", "xrm", "store", "utilities", "support"];
+  var GROUP_IDS = ["collaboration", "work", "xrm", "billing", "store", "support", "utilities", "creative", "development", "operations"];
 
   var GROUPS = [
-    { id: "collaboration", nameKey: "sample-group-collaboration-name", fallback: "Collaboration", apps: ["drive", "calendar"] },
-    { id: "billing", nameKey: "sample-group-billing-name", fallback: "Billing", apps: ["billing"] },
-    { id: "xrm", nameKey: "sample-group-xrm-name", fallback: "XRM & People", apps: ["xrm", "people"] },
-    { id: "store", nameKey: "sample-group-store-name", fallback: "Store", apps: ["store", "products", "pos"] },
-    { id: "utilities", nameKey: "sample-group-utilities-name", fallback: "Timer & Notepad", apps: ["timer", "notepad"] },
-    { id: "support", nameKey: "sample-group-support-name", fallback: "Support", apps: ["tickets"] }
+    { id: "collaboration", nameKey: "sample-group-collaboration-name", fallback: "Collaboration", apps: ["drive", "docs", "sheet", "slides", "mail", "calendar", "chat", "meet", "minutes", "paper", "workspace", "translation", "o365"] },
+    { id: "work", nameKey: "sample-group-work-name", fallback: "Work", apps: ["approvals", "tasks", "plan", "goals", "timeclock", "learn", "lists", "hr", "project"] },
+    { id: "billing", nameKey: "sample-group-billing-name", fallback: "Billing", apps: ["billing", "banking", "tax", "kyc", "fraud"] },
+    { id: "xrm", nameKey: "sample-group-xrm-name", fallback: "XRM & People", apps: ["people", "xrm", "campaigns", "social"] },
+    { id: "store", nameKey: "sample-group-store-name", fallback: "Store", apps: ["store", "products", "pos", "retail"] },
+    { id: "support", nameKey: "sample-group-support-name", fallback: "Support", apps: ["tickets", "attendant", "handoff"] },
+    { id: "utilities", nameKey: "sample-group-utilities-name", fallback: "Timer & Notepad", apps: ["timer", "notepad", "notes", "clock", "calculator", "weather", "preview", "photos", "recycle", "player", "browser"] },
+    { id: "creative", nameKey: "sample-group-creative-name", fallback: "Creative", apps: ["video", "jukebox", "canvas", "vision", "designer"] },
+    { id: "development", nameKey: "sample-group-development-name", fallback: "Development", apps: ["vibe", "research", "memory", "editor", "database", "integrations", "plugins", "terminal", "automations"] },
+    { id: "operations", nameKey: "sample-group-operations-name", fallback: "Operations", apps: ["events", "analytics", "monitoring", "about", "settings", "desktop", "vault", "migration"] }
   ];
 
   var TEMPLATES = [
-    { id: "finance", nameKey: "sample-template-finance-name", fallback: "Finance", taskKey: "sample-template-finance-task", taskFallback: "Open a monthly statement folder, review a balance summary and locate the draft fee invoice for the same period.", groups: ["collaboration", "billing", "xrm"] },
-    { id: "legal-services", nameKey: "sample-template-legal-services-name", fallback: "Legal & Professional Services", taskKey: "sample-template-legal-services-task", taskFallback: "Follow a matter from client intake to a review appointment and inspect a draft agreement and reimbursement request.", groups: ["collaboration", "xrm", "billing", "support"] },
-    { id: "agribusiness", nameKey: "sample-template-agribusiness-name", fallback: "Agribusiness", taskKey: "sample-template-agribusiness-task", taskFallback: "Open a field log and weather summary, find a herd care date and review a feed supplier's stock list.", groups: ["collaboration", "store", "utilities"] },
-    { id: "media-marketing", nameKey: "sample-template-media-marketing-name", fallback: "Media & Marketing", taskKey: "sample-template-media-marketing-task", taskFallback: "Find an advertiser brief, an editorial deadline, a plan change request and a draft renewal invoice.", groups: ["collaboration", "xrm", "billing", "support"] },
-    { id: "telecom", nameKey: "sample-template-telecom-name", fallback: "Telecom & Call Centers", taskKey: "sample-template-telecom-task", taskFallback: "Compare service plans, inspect an example bill and trace a device replacement ticket to its subscriber.", groups: ["xrm", "support", "store", "billing"] },
-    { id: "engineering-manufacturing", nameKey: "sample-template-engineering-manufacturing-name", fallback: "Engineering & Manufacturing", taskKey: "sample-template-engineering-manufacturing-task", taskFallback: "Compare a project budget with a progress sheet, open an alert and inspect a scheduled maintenance visit.", groups: ["collaboration", "support", "store", "utilities"] },
-    { id: "logistics", nameKey: "sample-template-logistics-name", fallback: "Logistics", taskKey: "sample-template-logistics-task", taskFallback: "Follow a parcel from the pickup calendar to a route manifest, tracking update and delivery exception.", groups: ["collaboration", "xrm", "support", "utilities"] },
-    { id: "healthcare", nameKey: "sample-template-healthcare-name", fallback: "Healthcare", taskKey: "sample-template-healthcare-task", taskFallback: "Open a fictional clinic schedule, a blank intake guide, a team handoff and a report request.", groups: ["collaboration", "support", "utilities"] },
-    { id: "education", nameKey: "sample-template-education-name", fallback: "Education", taskKey: "sample-template-education-task", taskFallback: "Open class folders, inspect a lesson plan and attendance summary, find the review event and open a draft tuition invoice.", groups: ["collaboration", "billing", "utilities"] },
-    { id: "retail", nameKey: "sample-template-retail-name", fallback: "Retail", taskKey: "sample-template-retail-task", taskFallback: "Browse a product with an accessory, compare stock and price, open a simulated sale and return, then follow the delivery ticket.", groups: ["store", "xrm", "billing", "support", "collaboration"] }
+    { id: "finance", nameKey: "sample-template-finance-name", fallback: "Finance", taskKey: "sample-template-finance-task", taskFallback: "Open a monthly statement folder, review a balance summary and locate the draft fee invoice for the same period.", groups: ["collaboration", "work", "billing", "xrm"], company: "Bruma Capital", caseId: "FIN-204", colleagues: "Lia Prado, Theo Costa, Noa Lima, Ivo Alves, Eva Melo", nextMeeting: "2026-09-16T11:00:00" },
+    { id: "legal-services", nameKey: "sample-template-legal-services-name", fallback: "Legal & Professional Services", taskKey: "sample-template-legal-services-task", taskFallback: "Follow a matter from client intake to a review appointment and inspect a draft agreement and reimbursement request.", groups: ["collaboration", "work", "xrm", "billing", "support"], company: "Lume Legal", caseId: "JUR-318", colleagues: "Bia Neves, Davi Brito, Rui Vidal, Mara Lobo, Yuri Luz", nextMeeting: "2026-09-16T11:00:00" },
+    { id: "agribusiness", nameKey: "sample-template-agribusiness-name", fallback: "Agribusiness", taskKey: "sample-template-agribusiness-task", taskFallback: "Open a field log and weather summary, find a herd care date and review a feed supplier's stock list.", groups: ["collaboration", "work", "store", "utilities"], company: "Vale do Ipê", caseId: "AGR-416", colleagues: "Ana Rios, Caio Neri, Cora Leal, José Rocha, Nina Ramos", nextMeeting: "2026-09-16T11:00:00" },
+    { id: "media-marketing", nameKey: "sample-template-media-marketing-name", fallback: "Media & Marketing", taskKey: "sample-template-media-marketing-task", taskFallback: "Find an advertiser brief, an editorial deadline, a plan change request and a draft renewal invoice.", groups: ["collaboration", "work", "creative", "xrm"], company: "Estúdio Maré", caseId: "MID-523", colleagues: "Jo Lins, Luca Reis, Breno Sá, Inês Paiva, Tati Alves", nextMeeting: "2026-09-16T11:00:00" },
+    { id: "telecom", nameKey: "sample-template-telecom-name", fallback: "Telecom & Call Centers", taskKey: "sample-template-telecom-task", taskFallback: "Compare service plans, inspect an example bill and trace a device replacement ticket to its subscriber.", groups: ["collaboration", "work", "xrm", "support", "store", "billing"], company: "Nimbo Fibra", caseId: "TEL-640", colleagues: "Rosa Lima, Eric Dias, Iara Pires, Luís Paz, Sofia Klein", nextMeeting: "2026-09-16T11:00:00" },
+    { id: "engineering-manufacturing", nameKey: "sample-template-engineering-manufacturing-name", fallback: "Engineering & Manufacturing", taskKey: "sample-template-engineering-manufacturing-task", taskFallback: "Compare a project budget with a progress sheet, open an alert and inspect a scheduled maintenance visit.", groups: ["collaboration", "work", "store", "support", "operations"], company: "Cobalto Oficina", caseId: "ENG-752", colleagues: "Hugo Maia, Dora Pinto, Fábio Mora, Cléo Lima, Alex Melo", nextMeeting: "2026-09-16T11:00:00" },
+    { id: "logistics", nameKey: "sample-template-logistics-name", fallback: "Logistics", taskKey: "sample-template-logistics-task", taskFallback: "Follow a parcel from the pickup calendar to a route manifest, tracking update and delivery exception.", groups: ["collaboration", "work", "support", "xrm", "utilities"], company: "Rota do Cedro", caseId: "LOG-807", colleagues: "Elisa Vaz, Nilo Faria, Ari Teles, Mila Barros, Beto Lima", nextMeeting: "2026-09-16T11:00:00" },
+    { id: "healthcare", nameKey: "sample-template-healthcare-name", fallback: "Healthcare", taskKey: "sample-template-healthcare-task", taskFallback: "Open a fictional clinic schedule, a blank intake guide, a team handoff and a report request.", groups: ["collaboration", "work", "support", "utilities"], company: "Clínica Alvorada", caseId: "SAU-915", colleagues: "Lina Freire, Marc Rosa, Vera Silva, Dani Gil, Tom Silva", nextMeeting: "2026-09-16T11:00:00" },
+    { id: "education", nameKey: "sample-template-education-name", fallback: "Education", taskKey: "sample-template-education-task", taskFallback: "Open class folders, inspect a lesson plan and attendance summary, find the review event and open a draft tuition invoice.", groups: ["collaboration", "work", "billing", "utilities"], company: "Colégio Farol", caseId: "EDU-126", colleagues: "Clara Vale, Raul Pina, Yara Nunes, Enzo Valle, João Leite", nextMeeting: "2026-09-16T11:00:00" },
+    { id: "retail", nameKey: "sample-template-retail-name", fallback: "Retail", taskKey: "sample-template-retail-task", taskFallback: "Browse a product with an accessory, compare stock and price, open a simulated sale and return, then follow the delivery ticket.", groups: ["collaboration", "work", "store", "xrm", "billing", "support"], company: "Vento Urbano", caseId: "LOJ-237", colleagues: "Nara Lago, Léo Lopes, Sara Cruz, Rita Leão, Ícaro Reis", nextMeeting: "2026-09-16T11:00:00" }
   ];
 
   var APP_KEYS = {
@@ -109,7 +113,56 @@
     "sample-selected": "Selected",
     "sample-no-groups": "Choose at least one available app group to apply.",
     "sample-unsaved-preview": "Preview only — nothing is saved until you press Apply.",
-    "sample-loaded": "Sample selection loaded."
+    "sample-loaded": "Sample selection loaded.",
+    "sample-workday-title": "Sample workday",
+    "sample-resume": "Resume workday",
+    "sample-test-colleagues": "Test colleagues",
+    "sample-start-over": "Start over",
+    "sample-turn-off": "Turn off",
+    "sample-colleague-sign-in": "Colleague sign-in",
+    "sample-start-over-confirm": "Start over resets only this training company. Your real workspace stays unchanged.",
+    "sample-start-over-confirm-action": "Confirm start over",
+    "sample-credential-once": "Shown once. Copy it now; it will not be shown again after dismissal.",
+    "sample-credential-email": "Email",
+    "sample-credential-password": "Password",
+    "sample-credential-expiry": "Credential expires: {time}",
+    "sample-copy": "Copy",
+    "sample-dismiss": "Dismiss",
+    "sample-show-credential": "Show credential",
+    "sample-reset-credential": "Reset credential",
+    "sample-revoke": "Revoke",
+    "sample-owner": "Learner",
+    "sample-workday-active": "Workday active in {locale}.",
+    "sample-workday-suspended": "Workday paused. Resume it to restore your saved progress.",
+    "sample-workday-started": "Sample workday prepared. Open your apps or invite a test colleague.",
+    "sample-workday-reset": "A fresh sample workday was created for this company.",
+    "sample-workday-off": "Samples are off. Your real workspace is unchanged.",
+    "sample-workday-failed": "The sample workday action failed. Your previous state was kept.",
+    "sample-workday-loading": "Loading sample workday…",
+    "sample-workday-files": "Drive files: {count}",
+    "sample-workday-records-count": "Workday records: {count}",
+    "sample-workday-apps": "Apps covered: {count}",
+    "sample-workday-mirror": "Drive mirror: {status}",
+    "sample-workday-resumed": "Sample workday resumed. Issue fresh credentials for your colleagues if needed.",
+    "sample-credential-copied": "Copied.",
+    "sample-credential-issued": "A fresh credential was issued. It will not be shown again after dismissal.",
+    "sample-credential-revoked": "Colleague access revoked.",
+    "sample-reset-cancelled": "Start over cancelled.",
+    "sample-colleague-run": "Training run: {run}",
+    "sample-workday-download": "Download",
+    "sample-colleague-file-meta": "v{ $version } · { $size } bytes",
+    "sample-workday-colleague-hint": "A colleague opens the sign-in page in a separate browser profile and uses their own email and password.",
+    "sample-mode-label": "Workday setup",
+    "sample-mode-full": "Full workday",
+    "sample-mode-full-desc": "All available app groups are selected.",
+    "sample-mode-customize": "Customize",
+    "sample-mode-customize-desc": "Start from the suggested groups and adjust individual switches.",
+    "sample-start-workday": "Start workday",
+    "sample-card-company": "Company: { $company }",
+    "sample-card-colleagues": "Colleagues: { $colleagues }",
+    "sample-card-next-meeting": "Next meeting: { $time }",
+    "sample-participant-active": "Active",
+    "sample-participant-revoked": "Revoked"
   };
 
   var FIXTURES_EN = {
@@ -193,6 +246,11 @@
     retryAfter: 0,
     search: "",
     detail: null,
+    run: null,
+    credential: null,
+    showResetConfirm: false,
+    showColleagues: true,
+    mode: "full",
     knownRevision: -1
   };
 
@@ -204,6 +262,9 @@
   var channel = null;
   var storageHandler = null;
   var subscribers = [];
+  var runStream = null;
+  var runStreamId = null;
+  var runRefreshSeq = 0;
 
   function fillParams(text, params) {
     var out = String(text == null ? "" : text);
@@ -259,6 +320,55 @@
       es: "Español", fr: "Français", de: "Deutsch", ja: "日本語", ko: "한국어", "zh-CN": "中文"
     };
     return labels[locale] || locale;
+  }
+
+  function meetingTimeLabel(value) {
+    if (!value) return "";
+    var text = String(value);
+    if (text.indexOf("T") !== -1) {
+      var parts = text.split("T");
+      var time = (parts[1] || "").slice(0, 5);
+      return time ? parts[0] + " " + time : text;
+    }
+    return text;
+  }
+
+  function colleaguesLabel(source, template) {
+    var names = [];
+    if (source && Array.isArray(source.staff)) {
+      names = source.staff.map(function (member) {
+        return typeof member === "string" ? member : (member && (member.name || member.display_name) || "");
+      }).filter(Boolean);
+    } else if (source && Array.isArray(source.colleagues)) {
+      names = source.colleagues.filter(function (name) { return typeof name === "string" && name.trim(); });
+    } else if (source && typeof source.colleagues === "string" && source.colleagues.trim()) {
+      names = source.colleagues.split(",").map(function (name) { return name.trim(); }).filter(Boolean);
+    } else if (template && template.colleagues) {
+      names = String(template.colleagues).split(",").map(function (name) { return name.trim(); }).filter(Boolean);
+    }
+    return names.join(", ");
+  }
+
+  function templateMetaText(template, preview) {
+    var company = (preview && preview.company) || (template && (template.company || template.name)) || "";
+    var colleagues = colleaguesLabel(preview, template);
+    var meeting = meetingTimeLabel(
+      (preview && (preview.next_meeting || preview.next_meeting_time)) ||
+      (template && (template.nextMeeting || template.next_meeting || template.next_meeting_time))
+    );
+    var parts = [];
+    if (company) parts.push(t("sample-card-company", { company: company }, "Company: " + company));
+    if (colleagues) parts.push(t("sample-card-colleagues", { colleagues: colleagues }, "Colleagues: " + colleagues));
+    if (meeting) parts.push(t("sample-card-next-meeting", { time: meeting }, "Next meeting: " + meeting));
+    return parts.join(" · ");
+  }
+
+  function modeFromGroups(groups) {
+    var available = availableGroupIds();
+    var selected = normalizeGroups(groups || []);
+    var allOn = available.length > 0 && selected.length === available.length &&
+      available.every(function (id) { return selected.indexOf(id) !== -1; });
+    return allOn ? "full" : "customize";
   }
 
   function escapeHtml(value) {
@@ -325,7 +435,8 @@
   }
 
   function appName(id) {
-    var pair = APP_KEYS[id] || ["", id];
+    var pair = APP_KEYS[id];
+    if (!pair) return String(id || "");
     return t(pair[0], null, pair[1]);
   }
 
@@ -472,6 +583,10 @@
     state.active = [];
     state.detail = null;
     state.draft = null;
+    state.run = null;
+    state.credential = null;
+    state.showResetConfirm = false;
+    stopRunStream();
     state.knownRevision = -1;
     state.confirmed = { template: null, groups: [], revision: 0, locale: null };
     subscribers.forEach(function (entry) { entry.lastRevision = -1; });
@@ -508,7 +623,7 @@
     return headers;
   }
 
-  function request(method, url, body, controller) {
+  function request(method, url, body, controller, extraHeaders) {
     var locale = currentLocale();
     var options = {
       method: method,
@@ -516,6 +631,11 @@
       cache: "no-store",
       headers: Object.assign(authHeaders(), { "X-Locale": locale })
     };
+    if (extraHeaders && typeof extraHeaders === "object") {
+      Object.keys(extraHeaders).forEach(function (name) {
+        if (extraHeaders[name] != null) options.headers[name] = String(extraHeaders[name]);
+      });
+    }
     if (body !== undefined) {
       options.headers["Content-Type"] = "application/json";
       options.body = JSON.stringify(body);
@@ -656,21 +776,36 @@
         else if (value && typeof value === "object") state.availability.apps[id] = value;
       });
     }
+    var displayLocale = body.display_locale || currentLocale();
     if (body.templates && Array.isArray(body.templates)) {
       body.templates.forEach(function (entry) {
         if (!entry || !entry.id) return;
         var local = templateById(entry.id);
-        if (local) {
-          if (entry.name) local.serverName = entry.name;
-          if (entry.task) local.serverTask = entry.task;
+        if (!local) return;
+        if (entry.name) { local.serverName = entry.name; local.serverLocale = displayLocale; }
+        if (entry.task) { local.serverTask = entry.task; local.serverLocale = displayLocale; }
+        if (entry.company) local.company = entry.company;
+        if (entry.case_id) local.caseId = entry.case_id;
+        if (Array.isArray(entry.staff)) {
+          local.colleagues = entry.staff.map(function (member) {
+            return typeof member === "string" ? member : (member && member.name || "");
+          }).filter(Boolean).join(", ");
+        }
+        if (entry.next_meeting_time || entry.next_meeting) {
+          local.nextMeeting = entry.next_meeting_time || entry.next_meeting;
         }
       });
     }
+    state.mode = modeFromGroups(state.confirmed.groups);
     if (Array.isArray(body.items)) state.active = body.items;
     else if (Array.isArray(body.examples)) state.active = body.examples;
     else if (Array.isArray(body.active)) state.active = body.active;
     else state.active = [];
+    if (Object.prototype.hasOwnProperty.call(body, "run")) state.run = body.run || null;
+    else if (Object.prototype.hasOwnProperty.call(rootState, "run")) state.run = rootState.run || null;
+    if (state.run && state.run.status !== "active") state.showResetConfirm = false;
     state.knownRevision = Math.max(state.knownRevision, state.confirmed.revision);
+    if (state.run && state.run.revision != null) state.knownRevision = Math.max(state.knownRevision, Number(state.run.revision) || 0);
   }
 
   function load() {
@@ -680,6 +815,7 @@
     state.loading = true;
     render();
     var retry = { kind: "load", method: "GET", path: API };
+    state.loadedLocale = currentLocale();
     return request("GET", API, undefined, loadAbort).then(function (result) {
       if (seq !== loadSeq) return state.confirmed;
       state.loading = false;
@@ -702,6 +838,7 @@
       }
       setStatus(t("sample-loaded"));
       render();
+      startRunStream();
       return state.confirmed;
     }).catch(function () {
       if (seq !== loadSeq) return state.confirmed;
@@ -752,8 +889,16 @@
         };
       });
     }
-    if (source.template_name || source.name) base.templateName = source.template_name || source.name;
-    if (source.task || source.learning_task) base.task = source.task || source.learning_task;
+    var requestedLocale = normalizeLocale(locale);
+    var sourceLocale = source.locale ? normalizeLocale(source.locale) : requestedLocale;
+    if (sourceLocale === requestedLocale) {
+      if (source.template_name || source.name) base.templateName = source.template_name || source.name;
+      if (source.task || source.learning_task) base.task = source.task || source.learning_task;
+    }
+    if (source.company) base.company = source.company;
+    if (source.case_id) base.caseId = source.case_id;
+    if (source.staff) base.staff = source.staff;
+    if (source.next_meeting || source.next_meeting_time) base.next_meeting = source.next_meeting || source.next_meeting_time;
     if (source.locale) base.locale = source.locale;
     if (!base.templateName && template) base.templateName = gbT(template.nameKey, template.fallback);
     return base;
@@ -793,12 +938,18 @@
     });
   }
 
+  function suggestedGroups(templateId) {
+    var template = templateById(templateId);
+    return normalizeGroups(template ? template.groups : []);
+  }
+
   function selectTemplate(templateId) {
     var template = templateById(templateId);
     if (!template) return;
+    state.mode = "full";
     state.draft = {
       template: templateId,
-      groups: normalizeGroups(template.groups),
+      groups: availableGroupIds().length ? availableGroupIds() : normalizeGroups(template.groups),
       locale: currentLocale()
     };
     state.detail = null;
@@ -807,12 +958,28 @@
     refreshPreview();
   }
 
+  function setMode(mode) {
+    if (mode !== "full" && mode !== "customize") return Promise.resolve(false);
+    var templateId = selectedTemplateId();
+    state.mode = mode;
+    if (!templateId) { render(); return Promise.resolve(false); }
+    if (!state.draft || !state.draft.template) {
+      state.draft = { template: templateId, groups: [], locale: currentLocale() };
+    }
+    state.draft.groups = mode === "full" ? availableGroupIds() : suggestedGroups(state.draft.template);
+    state.detail = null;
+    clearError();
+    setStatus(t("sample-unsaved-preview"));
+    return refreshPreview();
+  }
+
   function cancelPreview() {
     previewSeq++;
     if (previewAbort) { try { previewAbort.abort(); } catch (_) {} previewAbort = null; }
     state.draft = null;
     state.preview = null;
     state.previewLoading = false;
+    state.mode = modeFromGroups(state.confirmed.groups);
     clearError();
     setStatus(t("sample-cancelled"));
     render();
@@ -820,9 +987,9 @@
 
   function saveSelection(templateId, groups, options) {
     options = options || {};
-    if (!templateId) return Promise.resolve(false);
-    var desiredGroups = normalizeGroups(groups);
-    var desiredTemplate = templateId;
+    if (!templateId && !options.allowOff) return Promise.resolve(false);
+    var desiredGroups = templateId ? normalizeGroups(groups) : [];
+    var desiredTemplate = templateId || null;
     var locale = currentLocale();
     if (!options.force && !options.languageOnly &&
         state.confirmed.template === desiredTemplate &&
@@ -906,7 +1073,11 @@
         revision: revision,
         locale: confirmedLocale
       };
+      state.mode = modeFromGroups(confirmedGroups);
       if (confirmedTemplate) state.lastTemplate = confirmedTemplate;
+      if (Object.prototype.hasOwnProperty.call(response, "run")) state.run = response.run || null;
+      else if (Object.prototype.hasOwnProperty.call(confirmedBody, "run")) state.run = confirmedBody.run || null;
+      state.showResetConfirm = false;
       if (Array.isArray(response.items)) state.active = response.items;
       else if (Array.isArray(response.examples)) state.active = response.examples;
       else if (Array.isArray(confirmedBody.items)) state.active = confirmedBody.items;
@@ -921,8 +1092,9 @@
       state.error = null;
       state.retry = null;
       showError("", null);
-      setStatus(t("sample-applied"));
+      setStatus(options.off ? t("sample-workday-off") : t("sample-workday-started"));
       render();
+      startRunStream();
       notifyOpenApps(revision, affectedApps, true);
       return true;
     }).catch(function () {
@@ -978,6 +1150,7 @@
         set = set.filter(function (id) { return id !== groupId; });
       }
       state.draft.groups = normalizeGroups(set);
+      state.mode = "customize";
       clearError();
       return refreshPreview();
     }
@@ -995,6 +1168,7 @@
     next = normalizeGroups(next);
     var optimistic = { template: templateId, groups: next, locale: currentLocale() };
     state.draft = optimistic;
+    state.mode = "customize";
     state.preview = localPreview(templateId, next, currentLocale());
     render();
     return saveSelection(templateId, next, { fromDraft: true, optimisticToggle: true });
@@ -1003,6 +1177,7 @@
   function toggleAllSamples(checked) {
     var available = availableGroupIds();
     var desired = checked ? available : [];
+    state.mode = checked ? "full" : "customize";
     if (state.draft && state.draft.template) {
       state.draft.groups = desired;
       clearError();
@@ -1025,6 +1200,7 @@
     }
     var optimistic = { template: templateId, groups: desired, locale: currentLocale() };
     state.draft = optimistic;
+    state.mode = checked ? "full" : "customize";
     state.preview = localPreview(templateId, desired, currentLocale());
     render();
     return saveSelection(templateId, desired, { fromDraft: true, optimisticToggle: true });
@@ -1056,9 +1232,12 @@
     var query = state.search;
     var shown = 0;
     var selected = selectedTemplateId();
+    var activeLocale = currentLocale();
     var html = TEMPLATES.map(function (template) {
-      var name = template.serverName || gbT(template.nameKey, template.fallback);
-      var task = template.serverTask || gbT(template.taskKey, template.taskFallback);
+      var serverLocalized = template.serverLocale && template.serverLocale === activeLocale;
+      var name = (serverLocalized && template.serverName) || gbT(template.nameKey, template.fallback);
+      var task = (serverLocalized && template.serverTask) || gbT(template.taskKey, template.taskFallback);
+      var meta = templateMetaText(template, null);
       var hay = (name + " " + task + " " + template.id + " " + template.groups.join(" ")).toLowerCase();
       if (query && hay.indexOf(query) === -1) return "";
       shown++;
@@ -1081,6 +1260,7 @@
         ' data-template-id="' + escapeHtml(template.id) + '"' +
         ' id="sample-card-' + escapeHtml(template.id) + '">' +
         '<span class="sample-card-name">' + escapeHtml(name) + "</span>" +
+        '<span class="sample-card-meta">' + escapeHtml(meta) + "</span>" +
         '<span class="sample-card-task">' + escapeHtml(task) + "</span>" +
         '<span class="sample-card-groups">' + groupChips + "</span>" +
         '<span class="sample-card-preview">' + escapeHtml(previewItems.join(" · ")) + "</span>" +
@@ -1096,6 +1276,13 @@
   function renderGroups() {
     var active = state.draft ? normalizeGroups(state.draft.groups) : normalizeGroups(state.confirmed.groups);
     var available = availableGroupIds();
+    var mode = state.draft ? state.mode : modeFromGroups(state.confirmed.groups);
+    ["full", "customize"].forEach(function (value) {
+      var input = byId("sample-mode-" + value) || document.querySelector('[data-sample-mode="' + value + '"]');
+      if (!input) return;
+      input.checked = mode === value;
+      input.setAttribute("aria-checked", mode === value ? "true" : "false");
+    });
     var selectedAvailable = active.filter(function (id) { return GROUP_IDS.indexOf(id) !== -1 && groupAvailable(id); });
     GROUP_IDS.forEach(function (groupId) {
       var input = document.querySelector('[data-sample-group="' + groupId + '"]');
@@ -1134,13 +1321,29 @@
     if (!card) return;
     var hasDraft = !!(state.draft && state.draft.template);
     card.hidden = !hasDraft;
+    var applyBtn = byId("sample-apply-btn");
+    if (applyBtn) {
+      applyBtn.disabled = state.saving;
+      applyBtn.textContent = state.saving ? t("sample-applying") : t("sample-start-workday", null, "Start workday");
+      applyBtn.setAttribute("aria-busy", state.saving ? "true" : "false");
+    }
+    var cancelBtn = byId("sample-cancel-btn");
+    if (cancelBtn) cancelBtn.disabled = state.saving;
+    var retryBtn = byId("sample-retry-btn");
+    if (retryBtn) retryBtn.hidden = !state.retry;
+    var globalRetry = byId("sample-global-retry");
+    if (globalRetry) globalRetry.hidden = !state.retry;
     if (!hasDraft) return;
     var preview = state.preview || localPreview(state.draft.template, state.draft.groups, currentLocale());
     var template = templateById(state.draft.template);
-    var name = preview && preview.templateName ? preview.templateName : (template ? gbT(template.nameKey, template.fallback) : state.draft.template);
-    var task = preview && preview.task ? preview.task : (template ? gbT(template.taskKey, template.taskFallback) : "");
+    var currentLoc = currentLocale();
+    var previewFresh = preview && (!preview.locale || normalizeLocale(preview.locale) === currentLoc);
+    var name = previewFresh && preview.templateName ? preview.templateName : (template ? gbT(template.nameKey, template.fallback) : state.draft.template);
+    var task = previewFresh && preview.task ? preview.task : (template ? gbT(template.taskKey, template.taskFallback) : "");
     var nameNode = byId("sample-preview-name");
     if (nameNode) nameNode.textContent = name;
+    var metaNode = byId("sample-preview-meta");
+    if (metaNode) metaNode.textContent = templateMetaText(template, previewFresh ? preview : null);
     var taskNode = byId("sample-preview-task");
     if (taskNode) taskNode.textContent = task;
     var itemsHost = byId("sample-preview-items");
@@ -1168,24 +1371,15 @@
         ? t("sample-preview-loading")
         : t("sample-preview-counts", { count: exampleCount }, exampleCount + " example groups");
     }
-    var applyBtn = byId("sample-apply-btn");
-    if (applyBtn) {
-      applyBtn.disabled = state.saving;
-      applyBtn.textContent = state.saving ? t("sample-applying") : t("sample-apply");
-      applyBtn.setAttribute("aria-busy", state.saving ? "true" : "false");
-    }
-    var cancelBtn = byId("sample-cancel-btn");
-    if (cancelBtn) cancelBtn.disabled = state.saving;
-    var retryBtn = byId("sample-retry-btn");
-    if (retryBtn) retryBtn.hidden = !state.retry;
-    var globalRetry = byId("sample-global-retry");
-    if (globalRetry) globalRetry.hidden = !state.retry;
   }
 
   function openLink(appId, templateId, groupId) {
-    return "/suite/desktop.html?app=" + encodeURIComponent(appId) +
+    var link = "/suite/desktop.html?app=" + encodeURIComponent(appId) +
       "&sample=" + encodeURIComponent(templateId || "") +
       "&sample_group=" + encodeURIComponent(groupId || "");
+    if (state.run && state.run.id) link += "&sample_run=" + encodeURIComponent(state.run.id);
+    link += "&sample_locale=" + encodeURIComponent(currentLocale());
+    return link;
   }
 
   function renderExampleList(container, preview, options) {
@@ -1321,6 +1515,330 @@
       '<div class="sample-open-links">' + links + "</div>";
   }
 
+  function workdayStatus(message) {
+    var node = byId("sample-workday-status");
+    if (node) node.textContent = message || "";
+    setStatus(message || "");
+  }
+
+  function randomKey() {
+    try {
+      if (window.crypto && typeof window.crypto.randomUUID === "function") return window.crypto.randomUUID();
+    } catch (_) {}
+    return "k" + Date.now().toString(36) + "-" + Math.random().toString(36).slice(2) + "-" + Math.random().toString(36).slice(2);
+  }
+
+  function shortSha(value) {
+    var text = String(value || "");
+    return text.length > 12 ? text.slice(0, 12) + "…" : text;
+  }
+
+  function renderCredential() {
+    var box = byId("sample-credential-box");
+    if (!box) return;
+    var credential = state.credential;
+    box.hidden = !credential;
+    var emailNode = byId("sample-credential-email");
+    var passwordNode = byId("sample-credential-password");
+    var expiryNode = byId("sample-credential-expiry");
+    if (emailNode) emailNode.textContent = credential ? (credential.email || "") : "";
+    if (passwordNode) passwordNode.textContent = credential ? (credential.password || "") : "";
+    if (expiryNode) expiryNode.textContent = credential && credential.expires_at
+      ? t("sample-credential-expiry", { time: credential.expires_at }) : "";
+  }
+
+  function clearCredential() {
+    state.credential = null;
+    renderCredential();
+  }
+
+  function renderWorkday() {
+    var card = byId("sample-workday-card");
+    if (!card) return;
+    var run = state.run;
+    if (!run || !run.id) {
+      card.hidden = true;
+      stopRunStream();
+      return;
+    }
+    card.hidden = false;
+    var active = run.status === "active";
+    var companyNode = byId("sample-workday-company");
+    if (companyNode) companyNode.textContent = run.company || run.template || "";
+    var caseNode = byId("sample-workday-case");
+    if (caseNode) caseNode.textContent = run.case_id || "";
+    var localeNode = byId("sample-workday-locale");
+    if (localeNode) localeNode.textContent = run.locale_label || run.locale || "";
+    var summaryNode = byId("sample-workday-summary");
+    if (summaryNode) {
+      var pack = run.pack || {};
+      var drive = run.drive || {};
+      var rec = run.records || {};
+      var apps = Array.isArray(run.app_outcomes) ? run.app_outcomes.filter(function (entry) { return entry && entry.state === "inserted"; }).length : 0;
+      summaryNode.textContent = [
+        t("sample-badge") + ": " + (run.company || run.template || ""),
+        t("sample-workday-files", { count: (drive.files || []).length }),
+        t("sample-workday-records-count", { count: rec.total || 0 }),
+        t("sample-workday-apps", { count: apps }),
+        t("sample-workday-mirror", { status: drive.mirror_status || "pending" }),
+        pack.sha256 ? ("sha256 " + shortSha(pack.sha256)) : ""
+      ].filter(Boolean).join(" · ");
+    }
+    var resumeBtn = byId("sample-resume-btn");
+    if (resumeBtn) resumeBtn.hidden = active;
+    var colleaguesBtn = byId("sample-test-colleagues-btn");
+    if (colleaguesBtn) colleaguesBtn.hidden = !active;
+    var startOverBtn = byId("sample-start-over-btn");
+    if (startOverBtn) startOverBtn.hidden = !active;
+    var turnOffBtn = byId("sample-turn-off-btn");
+    if (turnOffBtn) turnOffBtn.hidden = !state.confirmed.template;
+    var colleagueLink = byId("sample-colleague-link");
+    if (colleagueLink) {
+      colleagueLink.hidden = !active;
+      colleagueLink.href = "/suite/settings/sample-colleague.html?run=" + encodeURIComponent(run.id || "");
+    }
+    var confirmBox = byId("sample-reset-confirm");
+    if (confirmBox) confirmBox.hidden = !(state.showResetConfirm && active);
+    var participantsHost = byId("sample-workday-participants");
+    if (participantsHost) {
+      var rows = [];
+      var owner = run.owner || {};
+      rows.push('<div class="sample-participant-row" data-participant-role="learner">' +
+        '<strong>' + escapeHtml(owner.display_name || t("sample-owner")) + '</strong>' +
+        ' <span class="sample-chip">' + escapeHtml(t("sample-owner")) + '</span>' +
+        '<span class="note">' + escapeHtml(owner.address || "") + '</span></div>');
+      (run.participants || []).forEach(function (participant) {
+        var actions = active
+          ? '<button type="button" class="btn-secondary btn-sm" data-issue-credential="' + escapeHtml(participant.id) + '" data-participant-email="' + escapeHtml(participant.email) + '">' + escapeHtml(t("sample-reset-credential")) + '</button>' +
+            '<button type="button" class="btn-secondary btn-sm" data-revoke-participant="' + escapeHtml(participant.id) + '">' + escapeHtml(t("sample-revoke")) + '</button>'
+          : "";
+        rows.push('<div class="sample-participant-row" data-participant-role="' + escapeHtml(participant.role) + '">' +
+          '<strong>' + escapeHtml(participant.display_name || participant.role) + '</strong>' +
+          ' <span class="sample-chip">' + escapeHtml(participant.job_title || participant.role) + '</span>' +
+          '<span class="note">' + escapeHtml(participant.email || "") + '</span>' +
+          '<span class="sample-chip">' + escapeHtml(participant.active ? t("sample-participant-active") : t("sample-participant-revoked")) + '</span>' +
+          actions + '</div>');
+      });
+      participantsHost.innerHTML = '<div class="sample-example-head"><strong>' + escapeHtml(t("sample-test-colleagues")) +
+        '</strong><span class="note">' + escapeHtml(t("sample-workday-colleague-hint")) + '</span></div>' + rows.join("");
+    }
+    var driveHost = byId("sample-workday-drive");
+    if (driveHost) {
+      var folders = (run.drive && Array.isArray(run.drive.folders)) ? run.drive.folders : [];
+      var files = (run.drive && Array.isArray(run.drive.files)) ? run.drive.files : [];
+      var folderHtml = folders.map(function (folder) { return '<span class="sample-chip">' + escapeHtml(folder) + '</span>'; }).join("");
+      var fileHtml = files.map(function (file) {
+        var fileMeta = t("sample-colleague-file-meta", { version: file.version, size: file.size });
+        return '<div class="sample-drive-row"><span>' + escapeHtml(file.path || file.filename) + '</span>' +
+          '<span class="note">' + escapeHtml(fileMeta) + '</span>' +
+          '<button type="button" class="btn-secondary btn-sm" data-download-drive="' + escapeHtml(file.path) + '">' + escapeHtml(t("sample-workday-download")) + '</button></div>';
+      }).join("");
+      driveHost.innerHTML = '<div class="sample-example-head"><strong>' + escapeHtml(t("sample-app-drive", null, "Drive")) + '</strong><span class="sample-badge">' + escapeHtml(t("sample-badge")) + '</span></div>' +
+        '<div class="sample-meta">' + folderHtml + '</div>' + fileHtml;
+    }
+    var recordsHost = byId("sample-workday-records");
+    if (recordsHost) {
+      var byApp = (run.records && run.records.by_app) || {};
+      var keys = Object.keys(byApp).sort();
+      var chips = keys.map(function (app) { return '<span class="sample-chip">' + escapeHtml(app) + ' · ' + escapeHtml(byApp[app]) + '</span>'; }).join("");
+      recordsHost.innerHTML = '<div class="sample-example-head"><strong>' + escapeHtml(t("sample-workday-records-count", { count: (run.records && run.records.total) || 0 })) + '</strong></div><div class="sample-meta">' + chips + '</div>';
+    }
+    if (active && !state.credential) workdayStatus(t("sample-workday-active", { locale: run.locale_label || run.locale || "" }));
+    if (!active) workdayStatus(t("sample-workday-suspended"));
+    renderCredential();
+  }
+
+  function refreshRun() {
+    var seq = ++runRefreshSeq;
+    return request("GET", API).then(function (result) {
+      if (seq !== runRefreshSeq) return state.run;
+      if (!result.ok || !result.body) return state.run;
+      applyServerState(result.body);
+      render();
+      return state.run;
+    }).catch(function () { return state.run; });
+  }
+
+  function handleSampleEvent(event) {
+    var data = event;
+    try {
+      if (typeof event === "string") data = JSON.parse(event);
+      else if (event && event.data) data = JSON.parse(event.data);
+    } catch (_) { data = event || {}; }
+    if (!data || typeof data !== "object") return;
+    var revision = Number(data.revision);
+    if (isFinite(revision) && revision > state.knownRevision) {
+      var apps = Array.isArray(data.app_ids) ? data.app_ids : (Array.isArray(data.affectedApps) ? data.affectedApps : []);
+      state.knownRevision = revision;
+      notifyOpenApps(revision, apps, true);
+    }
+    refreshRun();
+  }
+
+  function stopRunStream() {
+    if (runStream) {
+      try { runStream.close(); } catch (_) {}
+    }
+    runStream = null;
+    runStreamId = null;
+  }
+
+  function startRunStream() {
+    var run = state.run;
+    if (!run || !run.id || run.status !== "active") {
+      stopRunStream();
+      return;
+    }
+    if (typeof window.EventSource !== "function") return;
+    if (runStream && runStreamId === run.id) return;
+    stopRunStream();
+    var token = "";
+    try {
+      if (window.GBSecurity && typeof window.GBSecurity.getToken === "function") token = window.GBSecurity.getToken() || "";
+      else if (window.GBSession && typeof window.GBSession.token === "function") token = window.GBSession.token() || "";
+    } catch (_) {}
+    var url = API + "/runs/" + encodeURIComponent(run.id) + "/events";
+    if (token) url += "?access_token=" + encodeURIComponent(token);
+    try {
+      runStream = new window.EventSource(url, { withCredentials: true });
+      runStreamId = run.id;
+      runStream.addEventListener("sample", handleSampleEvent);
+      runStream.onmessage = handleSampleEvent;
+    } catch (_) {
+      runStream = null;
+      runStreamId = null;
+    }
+  }
+
+  function issueCredential(participantId, email) {
+    if (!state.run || !state.run.id) return Promise.resolve(false);
+    var url = API + "/runs/" + encodeURIComponent(state.run.id) + "/participants/" + encodeURIComponent(participantId) + "/credentials";
+    workdayStatus(t("sample-workday-loading"));
+    return request("POST", url, undefined, null, { "Idempotency-Key": randomKey() }).then(function (result) {
+      if (!result.ok || !result.body) {
+        showError(t("sample-workday-failed"), null);
+        render();
+        return false;
+      }
+      state.credential = {
+        email: result.body.email || email || "",
+        password: result.body.password || "",
+        expires_at: result.body.expires_at || ""
+      };
+      clearError();
+      workdayStatus(t("sample-credential-issued"));
+      renderCredential();
+      return true;
+    }).catch(function () {
+      showError(t("sample-workday-failed"), null);
+      render();
+      return false;
+    });
+  }
+
+  function revokeParticipant(participantId) {
+    if (!state.run || !state.run.id) return Promise.resolve(false);
+    var url = API + "/runs/" + encodeURIComponent(state.run.id) + "/participants/" + encodeURIComponent(participantId) + "/revoke";
+    return request("POST", url).then(function (result) {
+      if (!result.ok) {
+        showError(t("sample-workday-failed"), null);
+        render();
+        return false;
+      }
+      clearCredential();
+      workdayStatus(t("sample-credential-revoked"));
+      return refreshRun().then(function () { return true; });
+    }).catch(function () { return false; });
+  }
+
+  function confirmResetWorkday() {
+    var run = state.run;
+    if (!run || !run.id) return Promise.resolve(false);
+    var url = API + "/runs/" + encodeURIComponent(run.id) + "/reset";
+    var body = { confirm: true, expected_revision: Number(run.revision || 0) };
+    return request("POST", url, body).then(function (result) {
+      if (!result.ok || !result.body) {
+        showError(t("sample-workday-failed"), null);
+        render();
+        return false;
+      }
+      clearCredential();
+      state.showResetConfirm = false;
+      applyServerState(result.body);
+      if (result.body.run) state.run = result.body.run;
+      if (result.body.state && result.body.state.revision != null) {
+        state.confirmed.revision = Number(result.body.state.revision) || state.confirmed.revision;
+      }
+      clearError();
+      workdayStatus(t("sample-workday-reset"));
+      render();
+      startRunStream();
+      notifyOpenApps(state.confirmed.revision, [], true);
+      return true;
+    }).catch(function () {
+      showError(t("sample-workday-failed"), null);
+      render();
+      return false;
+    });
+  }
+
+  function turnOffSamples() {
+    return saveSelection(null, [], { allowOff: true, force: true }).then(function (ok) {
+      if (ok) {
+        clearCredential();
+        state.showResetConfirm = false;
+        workdayStatus(t("sample-workday-off"));
+        render();
+      }
+      return ok;
+    });
+  }
+
+  function resumeWorkday() {
+    if (!state.run || !state.run.template) return Promise.resolve(false);
+    var groups = Array.isArray(state.run.enabled_groups) ? state.run.enabled_groups : [];
+    return saveSelection(state.run.template, groups, { force: true }).then(function (ok) {
+      if (ok) workdayStatus(t("sample-workday-resumed"));
+      return ok;
+    });
+  }
+
+  function downloadDriveFile(path) {
+    if (!state.run || !state.run.id) return Promise.resolve(false);
+    var url = API + "/runs/" + encodeURIComponent(state.run.id) + "/drive/content?path=" + encodeURIComponent(path);
+    var headers = authHeaders();
+    headers["X-Locale"] = currentLocale();
+    return Promise.resolve(window.fetch(url, { method: "GET", credentials: "same-origin", cache: "no-store", headers: headers })).then(function (response) {
+      return response.json().then(function (data) {
+        if (!response.ok || !data || !data.content_base64) return false;
+        var binary = window.atob(data.content_base64);
+        var bytes = new Uint8Array(binary.length);
+        for (var i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
+        var blob = new Blob([bytes], { type: data.mime_type || "application/octet-stream" });
+        var href = URL.createObjectURL(blob);
+        var anchor = document.createElement("a");
+        anchor.href = href;
+        anchor.download = data.filename || "sample-file";
+        document.body.appendChild(anchor);
+        anchor.click();
+        document.body.removeChild(anchor);
+        setTimeout(function () { URL.revokeObjectURL(href); }, 1500);
+        return true;
+      });
+    }).catch(function () { return false; });
+  }
+
+  function copyText(value) {
+    try {
+      if (window.navigator && window.navigator.clipboard && typeof window.navigator.clipboard.writeText === "function") {
+        window.navigator.clipboard.writeText(String(value || ""));
+        workdayStatus(t("sample-credential-copied"));
+        return;
+      }
+    } catch (_) {}
+    workdayStatus(t("sample-credential-copied"));
+  }
+
   function render() {
     if (!document || !byId("sample-section")) return;
     renderStatusLine();
@@ -1328,6 +1846,7 @@
     renderGroups();
     renderPreview();
     renderActive();
+    renderWorkday();
     renderDetail();
     var section = byId("sample-section");
     if (section) section.setAttribute("aria-busy", (state.loading || state.saving) ? "true" : "false");
@@ -1367,6 +1886,11 @@
       if (!input) return;
       input.addEventListener("change", function () { toggleGroup(groupId, !!input.checked); });
     });
+    ["full", "customize"].forEach(function (mode) {
+      var radio = byId("sample-mode-" + mode) || document.querySelector('[data-sample-mode="' + mode + '"]');
+      if (!radio) return;
+      radio.addEventListener("change", function () { if (radio.checked) setMode(mode); });
+    });
     var applyBtn = byId("sample-apply-btn");
     if (applyBtn) applyBtn.addEventListener("click", function () { applySelection(); });
     var cancelBtn = byId("sample-cancel-btn");
@@ -1389,6 +1913,48 @@
     });
     var langBtn = byId("sample-use-current-language");
     if (langBtn) langBtn.addEventListener("click", function () { useCurrentLanguage(); });
+    var workdayCard = byId("sample-workday-card");
+    if (workdayCard) {
+      workdayCard.addEventListener("click", function (event) {
+        var credentialBtn = event.target && event.target.closest ? event.target.closest("[data-issue-credential]") : null;
+        if (credentialBtn) {
+          issueCredential(credentialBtn.getAttribute("data-issue-credential"), credentialBtn.getAttribute("data-participant-email"));
+          return;
+        }
+        var revokeBtn = event.target && event.target.closest ? event.target.closest("[data-revoke-participant]") : null;
+        if (revokeBtn) {
+          revokeParticipant(revokeBtn.getAttribute("data-revoke-participant"));
+          return;
+        }
+        var downloadBtn = event.target && event.target.closest ? event.target.closest("[data-download-drive]") : null;
+        if (downloadBtn) {
+          downloadDriveFile(downloadBtn.getAttribute("data-download-drive"));
+        }
+      });
+    }
+    var resumeBtn = byId("sample-resume-btn");
+    if (resumeBtn) resumeBtn.addEventListener("click", function () { resumeWorkday(); });
+    var startOverBtn = byId("sample-start-over-btn");
+    if (startOverBtn) startOverBtn.addEventListener("click", function () { state.showResetConfirm = true; renderWorkday(); });
+    var resetCancel = byId("sample-reset-cancel-btn");
+    if (resetCancel) resetCancel.addEventListener("click", function () { state.showResetConfirm = false; workdayStatus(t("sample-reset-cancelled")); renderWorkday(); });
+    var resetConfirm = byId("sample-reset-confirm-btn");
+    if (resetConfirm) resetConfirm.addEventListener("click", function () { confirmResetWorkday(); });
+    var turnOffBtn = byId("sample-turn-off-btn");
+    if (turnOffBtn) turnOffBtn.addEventListener("click", function () { turnOffSamples(); });
+    var colleaguesBtn = byId("sample-test-colleagues-btn");
+    if (colleaguesBtn) colleaguesBtn.addEventListener("click", function () {
+      state.showColleagues = !state.showColleagues;
+      var host = byId("sample-workday-participants");
+      if (host) host.hidden = !state.showColleagues;
+      if (state.showColleagues && host && host.scrollIntoView) host.scrollIntoView({ block: "nearest" });
+    });
+    var dismissCredential = byId("sample-credential-dismiss");
+    if (dismissCredential) dismissCredential.addEventListener("click", clearCredential);
+    var copyEmail = byId("sample-copy-email");
+    if (copyEmail) copyEmail.addEventListener("click", function () { if (state.credential) copyText(state.credential.email); });
+    var copyPassword = byId("sample-copy-password");
+    if (copyPassword) copyPassword.addEventListener("click", function () { if (state.credential) copyText(state.credential.password); });
     var activeHost = byId("sample-active-items");
     if (activeHost) activeHost.addEventListener("click", function (event) {
       var detailBtn = event.target && event.target.closest ? event.target.closest("[data-sample-detail]") : null;
@@ -1400,28 +1966,46 @@
     if (detailClose) detailClose.addEventListener("click", function () { state.detail = null; renderDetail(); });
   }
 
+  function clearServerLocalizedCache() {
+    TEMPLATES.forEach(function (template) {
+      delete template.serverName;
+      delete template.serverTask;
+      delete template.serverLocale;
+    });
+  }
+
   function onLocaleChanged() {
     state.locale = currentLocale();
+    clearServerLocalizedCache();
+    state.preview = null;
     if (state.draft) {
+      state.draft.locale = state.locale;
       state.preview = localPreview(state.draft.template, state.draft.groups, state.locale);
     }
+    if (state.detail) state.detail.preview = activePreview();
     try {
       if (window.i18n && typeof window.i18n.translatePage === "function") {
         window.i18n.translatePage(byId("sample-section") || document);
       }
     } catch (_) {}
     render();
-    if (state.confirmed.template && state.confirmed.groups.length) refreshPreviewForLocaleOnly();
-  }
-
-  function refreshPreviewForLocaleOnly() {
-    if (!state.draft || state.draft.template === undefined) return;
-    refreshPreview();
+    try {
+      if (window.i18n && typeof window.i18n.translatePage === "function") {
+        window.i18n.translatePage(byId("sample-section") || document);
+      }
+    } catch (_) {}
+    if (state.draft && state.draft.template) refreshPreview();
+    else if (bound) reconcile().then(function () { render(); });
   }
 
   function activate() {
     bind();
     state.locale = currentLocale();
+    if (state.loadedLocale && state.loadedLocale !== state.locale) {
+      clearServerLocalizedCache();
+      state.preview = null;
+    }
+    state.loadedLocale = state.locale;
     render();
     if (!state.loadedOnce) {
       state.loadedOnce = true;
@@ -1544,12 +2128,20 @@
     retry: retry,
     toggleGroup: toggleGroup,
     toggleAll: toggleAllSamples,
+    setMode: setMode,
     setSearch: setSearch,
     useCurrentLanguage: useCurrentLanguage,
     notifyOpenApps: notifyOpenApps,
     subscribe: subscribe,
     reconcile: reconcile,
     clearCaches: clearSampleCaches,
+    refreshRun: refreshRun,
+    reset: confirmResetWorkday,
+    turnOff: turnOffSamples,
+    resume: resumeWorkday,
+    issueCredential: issueCredential,
+    revokeParticipant: revokeParticipant,
+    downloadDriveFile: downloadDriveFile,
     render: render
   };
   window.GBSettingsSample = api;

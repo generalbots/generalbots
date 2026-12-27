@@ -8,7 +8,7 @@ use std::collections::{HashMap, HashSet};
 
 use botcorepkg::plugin::PluginCallStats;
 
-use super::audit::{self, AuditEntry};
+use super::audit;
 use super::{html_escape, ExposedFunction, PluginManifest, PluginStateEntry};
 
 pub(super) struct ListContext<'a> {
@@ -53,10 +53,11 @@ pub(super) fn render_list(
         html.push_str(r##"<div class="empty-state">"##);
         html.push_str(r##"<h3 data-i18n="plugins-state-empty-title">No plugins installed</h3>"##);
         html.push_str(r##"<p data-i18n="plugins-state-empty-desc">A plugin adds tools and channels to this bot. Upload a manifest to install one.</p>"##);
+        html.push_str(r##"<button class="btn btn-primary" type="button" data-plugin-upload-trigger><span data-i18n="plugins-state-empty-action">Upload a manifest</span></button>"##);
         html.push_str(r##"</div>"##);
     }
 
-    html.push_str(&render_audit(6));
+    html.push_str(&audit::render_recent(6));
     html.push_str(&render_runtime_registry(ctx));
     html.push_str("</div>");
     html
@@ -178,7 +179,7 @@ fn render_card(manifest: &PluginManifest, ctx: &ListContext<'_>) -> String {
             r##"<button class="btn btn-sm btn-danger" type="button""##,
             r##" hx-delete="/api/ui/plugins/{id}""##,
             r##" hx-target="#plugin-list" hx-swap="outerHTML""##,
-            r##" hx-confirm="Remove this plugin?"><span data-i18n="plugins-action-remove">Remove</span></button>"##,
+            r##" data-plugin-confirm="plugins-remove-confirm"><span data-i18n="plugins-action-remove">Remove</span></button>"##,
             r##"</div>"##,
             r##"</div>"##,
         ),
@@ -304,14 +305,14 @@ fn render_functions(functions: &[ExposedFunction]) -> String {
     );
 
     for function in functions {
-        let params_str = function
+        let params_html = function
             .params
             .iter()
             .map(|param| {
                 let requirement = if param.required {
-                    "required"
+                    r#"<span data-i18n="plugins-param-required">required</span>"#
                 } else {
-                    "optional"
+                    r#"<span data-i18n="plugins-param-optional">optional</span>"#
                 };
                 format!(
                     "{}:{} ({})",
@@ -332,10 +333,10 @@ fn render_functions(functions: &[ExposedFunction]) -> String {
             r##"<span class="func-desc">{desc}</span>"##,
             desc = html_escape(&function.description),
         ));
-        if !params_str.is_empty() {
+        if !params_html.is_empty() {
             html.push_str(&format!(
                 r##"<span class="func-params">({params})</span>"##,
-                params = html_escape(&params_str),
+                params = params_html,
             ));
         }
         html.push_str("</div>");
@@ -361,41 +362,18 @@ fn signing_banner() -> String {
 /// server has no signing key: show the reason and the setup steps, not only a
 /// one-line error (#3383).
 pub(super) fn signing_missing_panel(message: &str) -> String {
+    let detail = if message.trim().is_empty() {
+        String::new()
+    } else {
+        format!(
+            r#"<code data-plugin-error-detail>{}</code>"#,
+            html_escape(message)
+        )
+    };
     format!(
-        r##"<div id="plugin-list" data-plugin-upload="denied" data-support="supported" data-signing="missing"><div class="alert alert-error" role="alert">{message}</div>{banner}</div>"##,
-        message = html_escape(message),
+        r##"<div id="plugin-list" data-plugin-upload="denied" data-support="supported" data-signing="missing"><div class="alert alert-error" role="alert"><span data-i18n="plugins-signing-required">Plugin signing is not configured on the server</span>{detail}</div>{banner}</div>"##,
+        detail = detail,
         banner = signing_banner(),
-    )
-}
-
-fn render_audit(limit: usize) -> String {
-    let entries = audit::recent(limit);
-    if entries.is_empty() {
-        return String::new();
-    }
-    let mut rows = String::new();
-    for entry in &entries {
-        rows.push_str(&audit_row(entry));
-    }
-    format!(
-        concat!(
-            r##"<details class="plugin-audit">"##,
-            r##"<summary data-i18n="plugins-audit-title">Recent operations</summary>"##,
-            r##"<ul class="audit-list">{rows}</ul>"##,
-            r##"</details>"##,
-        ),
-        rows = rows
-    )
-}
-
-fn audit_row(entry: &AuditEntry) -> String {
-    format!(
-        r##"<li><time datetime="{at}">{short}</time> <strong>{action}</strong> <span>{plugin}</span> <span class="audit-detail">{detail}</span></li>"##,
-        at = html_escape(&entry.at),
-        short = html_escape(&short_time(&entry.at)),
-        action = html_escape(&entry.action),
-        plugin = html_escape(&entry.plugin),
-        detail = html_escape(&entry.detail),
     )
 }
 

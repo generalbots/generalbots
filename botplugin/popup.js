@@ -11,6 +11,8 @@ document.addEventListener("DOMContentLoaded", async function () {
     llmRouterServerUrl: "",
     storeOriginals: false,
     authenticated: false,
+    officeAssistantEnabled: true,
+    officeTargetLanguage: "English",
     stats: {
       messagesProcessed: 0,
       correctionsMade: 0,
@@ -37,6 +39,8 @@ document.addEventListener("DOMContentLoaded", async function () {
           items.enableProcessing;
         document.getElementById("hide-contacts").checked = items.hideContacts;
         document.getElementById("auto-mode").checked = items.autoMode;
+        document.getElementById("office-assistant-enabled").checked =
+          items.officeAssistantEnabled;
 
         resolve(items);
       });
@@ -101,6 +105,7 @@ document.addEventListener("DOMContentLoaded", async function () {
       "enable-processing",
       "hide-contacts",
       "auto-mode",
+      "office-assistant-enabled",
     ];
     toggles.forEach((id) => {
       document.getElementById(id).addEventListener("change", function () {
@@ -116,6 +121,7 @@ document.addEventListener("DOMContentLoaded", async function () {
       enableProcessing: document.getElementById("enable-processing").checked,
       hideContacts: document.getElementById("hide-contacts").checked,
       autoMode: document.getElementById("auto-mode").checked,
+      officeAssistantEnabled: document.getElementById("office-assistant-enabled").checked,
     };
 
     return new Promise((resolve) => {

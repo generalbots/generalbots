@@ -1,9 +1,10 @@
 //! #3268 — a slide without a notes page gets one *into* the original package.
 
+use super::notes_create::{apply_notes_creations, notes_master, NewNotes};
 use super::preserve::{preserve_pptx, PreservedPptx};
 use super::test_support::{
-    full_deck, full_deck_with_notes_master, has_part, model, model_with, part, shape, source_of,
-    text_box,
+    add_part, full_deck, full_deck_with_notes_master, has_part, model, model_with, part,
+    remove_part, rewrite_part, shape, source_of, text_box,
 };
 
 const BODY: &str = "Body";
@@ -40,6 +41,12 @@ fn speaker_notes_on_a_slide_without_a_page_create_the_part() {
         "the text sits in the notes body placeholder: {notes}"
     );
     let notes_rels = part(&patched, "ppt/notesSlides/_rels/notesSlide1.xml.rels");
+    assert!(
+        notes_rels.contains(
+            "Type=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships/notesMaster\""
+        ),
+        "{notes_rels}"
+    );
     assert!(notes_rels.contains("notesMasters/notesMaster1.xml"), "{notes_rels}");
     assert!(notes_rels.contains("slides/slide1.xml"), "{notes_rels}");
     let slide_rels = part(&patched, "ppt/slides/_rels/slide1.xml.rels");
@@ -199,4 +206,199 @@ fn a_deck_without_a_notes_master_refuses_a_new_slide_with_notes() {
         }
         other => panic!("a notes page needs a master to attach to: {other:?}"),
     }
+}
+
+#[test]
+fn created_notes_relationships_resolve_with_backlinks_and_valid_placeholder() {
+    let original = deck_with_master();
+    let model = [model_with(vec![shape(&[BODY], rect())], &["One", "Two"])];
+    let patched = match preserve_pptx(&original, &source_of(&original), &model).expect("preserve")
+    {
+        PreservedPptx::Patched(bytes, _) => bytes,
+        other => panic!("adding speaker notes must patch: {other:?}"),
+    };
+    let slide_rels = part(&patched, "ppt/slides/_rels/slide1.xml.rels");
+    assert_eq!(
+        crate::ooxml::notes::notes_part_checked(&slide_rels, SLIDE1).expect("slide rels"),
+        Some(NOTES1.to_string())
+    );
+    let notes_rels = part(&patched, "ppt/notesSlides/_rels/notesSlide1.xml.rels");
+    assert!(crate::ooxml::notes::notes_backlink(&notes_rels, NOTES1, SLIDE1));
+    let notes = crate::ooxml::notes::parse_notes(NOTES1, &part(&patched, NOTES1));
+    assert!(notes.invalid.is_none(), "{:?}", notes.invalid);
+    assert_eq!(notes.paragraphs, vec!["One".to_string(), "Two".to_string()]);
+    assert_eq!(
+        notes.body.first().and_then(|(_, shape)| shape.placeholder.as_deref()),
+        Some("body")
+    );
+    assert_eq!(
+        notes_master(&patched).expect("notes master lookup"),
+        Some("ppt/notesMasters/notesMaster1.xml".to_string())
+    );
+}
+
+#[test]
+fn an_orphan_notes_master_is_linked_into_presentation_and_content_types() {
+    let original = deck_with_master();
+    let original = rewrite_part(&original, "ppt/_rels/presentation.xml.rels", |rels| {
+        rels.replace(
+            "<Relationship Id=\"rId3\" Type=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships/notesMaster\" Target=\"notesMasters/notesMaster1.xml\"/>",
+            "",
+        )
+    });
+    let original = rewrite_part(&original, "[Content_Types].xml", |types| {
+        types.replace(
+            "<Override PartName=\"/ppt/notesMasters/notesMaster1.xml\" ContentType=\"application/vnd.openxmlformats-officedocument.presentationml.notesMaster+xml\"/>",
+            "",
+        )
+    });
+    assert_eq!(
+        notes_master(&original).expect("orphan master lookup"),
+        Some("ppt/notesMasters/notesMaster1.xml".to_string())
+    );
+    let model = [model_with(vec![shape(&[BODY], rect())], &["Orphan master note"])];
+    let patched = match preserve_pptx(&original, &source_of(&original), &model).expect("preserve")
+    {
+        PreservedPptx::Patched(bytes, _) => bytes,
+        other => panic!("notes creation must complete the master link: {other:?}"),
+    };
+    let presentation = part(&patched, "ppt/presentation.xml");
+    assert!(presentation.contains("notesMasterIdLst"), "{presentation}");
+    assert!(presentation.contains("notesMasterId"), "{presentation}");
+    let presentation_rels = part(&patched, "ppt/_rels/presentation.xml.rels");
+    assert!(presentation_rels.contains("notesMasters/notesMaster1.xml"), "{presentation_rels}");
+    assert!(
+        presentation_rels.contains(
+            "http://schemas.openxmlformats.org/officeDocument/2006/relationships/notesMaster"
+        ),
+        "{presentation_rels}"
+    );
+    let types = part(&patched, "[Content_Types].xml");
+    assert!(types.contains("/ppt/notesMasters/notesMaster1.xml"), "{types}");
+    assert!(types.contains("presentationml.notesMaster+xml"), "{types}");
+    let notes_rels = part(&patched, "ppt/notesSlides/_rels/notesSlide1.xml.rels");
+    assert!(notes_rels.contains("notesMasters/notesMaster1.xml"), "{notes_rels}");
+    assert!(
+        notes_rels.contains(
+            "http://schemas.openxmlformats.org/officeDocument/2006/relationships/notesMaster"
+        ),
+        "{notes_rels}"
+    );
+    assert!(crate::ooxml::notes::notes_backlink(&notes_rels, NOTES1, SLIDE1));
+}
+
+#[test]
+fn a_missing_or_malformed_notes_master_part_is_refused() {
+    let original = deck_with_master();
+    let missing = remove_part(&original, "ppt/notesMasters/notesMaster1.xml");
+    let malformed = rewrite_part(&original, "ppt/notesMasters/notesMaster1.xml", |_| {
+        "<not-a-notes-master".to_string()
+    });
+    let model = [model_with(vec![shape(&[BODY], rect())], &["Note"])];
+    for (label, deck) in [("missing", &missing), ("malformed", &malformed)] {
+        match preserve_pptx(deck, &source_of(deck), &model).expect("preserve") {
+            PreservedPptx::Refused(report) => {
+                assert_eq!(report.warning_codes(), "notes_master_missing", "{label}");
+            }
+            other => panic!("{label} notes master must be refused: {other:?}"),
+        }
+    }
+}
+
+#[test]
+fn notes_creation_never_overwrites_or_shares_an_existing_notes_target() {
+    let original = full_deck_with_notes_master(
+        &[
+            &text_box(10, 20, 400, 100, &["First"], true),
+            &text_box(10, 20, 400, 100, &["Second"], true),
+        ],
+        &[Some("Existing"), None],
+    );
+    let existing_target = apply_notes_creations(
+        &original,
+        &[NewNotes {
+            slide_part: SLIDE1.to_string(),
+            lines: vec!["Overwrite".to_string()],
+        }],
+    )
+    .expect_err("slide with notes target must be refused");
+    assert!(existing_target.contains("already has notes target"), "{existing_target}");
+
+    let empty = deck_with_master();
+    let duplicate = apply_notes_creations(
+        &empty,
+        &[
+            NewNotes {
+                slide_part: SLIDE1.to_string(),
+                lines: vec!["One".to_string()],
+            },
+            NewNotes {
+                slide_part: SLIDE1.to_string(),
+                lines: vec!["Two".to_string()],
+            },
+        ],
+    )
+    .expect_err("duplicate slide creation must be refused");
+    assert!(duplicate.contains("duplicate notes creation"), "{duplicate}");
+}
+
+#[test]
+fn notes_creation_skips_a_part_already_referenced_by_another_slide() {
+    let original = full_deck_with_notes_master(
+        &[
+            &text_box(10, 20, 400, 100, &["First"], true),
+            &text_box(10, 20, 400, 100, &["Second"], true),
+        ],
+        &[None, None],
+    );
+    let referenced = add_part(
+        &original,
+        "ppt/slides/_rels/slide2.xml.rels",
+        "<Relationships xmlns=\"http://schemas.openxmlformats.org/package/2006/relationships\">\
+         <Relationship Id=\"rId1\" Type=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships/notesSlide\" Target=\"../notesSlides/notesSlide1.xml\"/></Relationships>",
+    );
+    let patched = apply_notes_creations(
+        &referenced,
+        &[NewNotes {
+            slide_part: SLIDE1.to_string(),
+            lines: vec!["Fresh".to_string()],
+        }],
+    )
+    .expect("creation must pick an unreferenced notes number");
+    assert!(has_part(&patched, "ppt/notesSlides/notesSlide2.xml"));
+    assert!(!has_part(&patched, "ppt/notesSlides/notesSlide1.xml"));
+    assert_eq!(
+        part(&patched, "ppt/slides/_rels/slide2.xml.rels"),
+        part(&referenced, "ppt/slides/_rels/slide2.xml.rels"),
+        "the other slide's notes reference is untouched"
+    );
+    assert!(
+        part(&patched, "ppt/slides/_rels/slide1.xml.rels")
+            .contains("notesSlides/notesSlide2.xml"),
+        "the new slide relationship points at the new page"
+    );
+}
+
+#[test]
+fn created_notes_bytes_escape_text_and_round_trip_through_the_validator() {
+    let original = deck_with_master();
+    let lines = vec!["<Q1 & \"quoted\">".to_string(), "Second & more".to_string()];
+    let patched = apply_notes_creations(
+        &original,
+        &[NewNotes {
+            slide_part: SLIDE1.to_string(),
+            lines: lines.clone(),
+        }],
+    )
+    .expect("valid creation bytes");
+    let xml = part(&patched, NOTES1);
+    assert!(xml.contains("&lt;Q1 &amp; &quot;quoted&quot;&gt;"), "{xml}");
+    let parsed = crate::ooxml::notes::parse_notes(NOTES1, &xml);
+    assert!(parsed.invalid.is_none(), "{:?}", parsed.invalid);
+    assert_eq!(parsed.paragraphs, lines);
+    let imported = crate::pptx::load_pptx(&patched).expect("created package imports");
+    assert_eq!(
+        imported.slides.first().and_then(|slide| slide.notes.clone()),
+        Some("<Q1 & \"quoted\">\nSecond & more".to_string())
+    );
 }

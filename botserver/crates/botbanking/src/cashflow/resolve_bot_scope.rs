@@ -6,13 +6,23 @@ pub fn resolve_bot_scope(
     caller_branch: Option<Uuid>,
 ) -> Option<BotScopeRow> {
     let mut conn = pool.get().ok()?;
+    let scoped_branch = caller_branch.filter(|branch| !branch.is_nil());
     let scope = if *bot_id == Uuid::nil() {
-        diesel::sql_query(
-            "SELECT id, branch_id, name FROM bots \
-             WHERE is_default_for_branch = true ORDER BY created_at ASC LIMIT 1",
-        )
-        .get_result(&mut conn)
-        .ok()
+        match scoped_branch {
+            Some(branch) => diesel::sql_query(
+                "SELECT id, branch_id, name FROM bots \
+                 WHERE branch_id = $1 ORDER BY is_default_for_branch DESC, created_at ASC LIMIT 1",
+            )
+            .bind::<diesel::sql_types::Uuid, _>(branch)
+            .get_result(&mut conn)
+            .ok(),
+            None => diesel::sql_query(
+                "SELECT id, branch_id, name FROM bots \
+                 WHERE is_default_for_branch = true ORDER BY created_at ASC LIMIT 1",
+            )
+            .get_result(&mut conn)
+            .ok(),
+        }
     } else {
         diesel::sql_query("SELECT id, branch_id, name FROM bots WHERE id = $1")
             .bind::<diesel::sql_types::Uuid, _>(bot_id)
@@ -22,7 +32,7 @@ pub fn resolve_bot_scope(
     // Authorize the resolved scope against the caller's tenant (issue #734):
     // a client-supplied bot_id may only reference a bot that belongs to the
     // caller's branch. Anonymous/internal callers pass None (server-resolved).
-    match caller_branch {
+    match scoped_branch {
         Some(branch) => scope.filter(|s: &BotScopeRow| s.branch_id == branch),
         None => scope,
     }
@@ -106,7 +116,9 @@ pub async fn import_cashflow(
         .and_then(|s| Uuid::parse_str(s).ok())
         .unwrap_or(Uuid::nil());
     let drive = state.drive.as_ref();
-    let caller_branch = botcore::shared::tenant::branch_from_claims(&headers);
+    let branch = crate::branch_scope::resolve_branch(&headers)
+        .map_err(|(status, message)| err(status, &message))?;
+    let caller_branch = if branch.is_nil() { None } else { Some(branch) };
     match cashflow_import_inner(
         &state.conn,
         drive,
@@ -254,7 +266,9 @@ pub async fn cashflow_diagnosis(
         .as_deref()
         .and_then(|s| Uuid::parse_str(s).ok())
         .unwrap_or(Uuid::nil());
-    let caller_branch = botcore::shared::tenant::branch_from_claims(&headers);
+    let branch = crate::branch_scope::resolve_branch(&headers)
+        .map_err(|(status, message)| err(status, &message))?;
+    let caller_branch = if branch.is_nil() { None } else { Some(branch) };
     match cashflow_diagnosis_inner(&state.conn, &bot_id, caller_branch, query.period.as_deref()).await {
         Ok(resp) => Ok(Json(resp)),
         Err(msg) => Err(err(StatusCode::BAD_REQUEST, &msg)),

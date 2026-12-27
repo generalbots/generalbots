@@ -294,6 +294,10 @@ fn refresh_updates_series_name_from_name_ref_and_keeps_it_when_missing() {
     let mut missing = worksheet("Dashboard", vec![]);
     let mut cfg = defined_chart();
     cfg.labels = vec!["Jan".to_string(), "Feb".to_string()];
+    // The fixture represents an already-refreshed chart, so the missing name
+    // reference is the only thing refresh evaluates and nothing needs updating.
+    cfg.datasets[0].data = vec![-40.0, 80.0];
+    cfg.datasets[1].data = vec![5.0, 12.0];
     if let Some(definition) = cfg.definition.as_mut() {
         definition.series[0].name_ref = Some("'Gone'!$B$1".to_string());
     }

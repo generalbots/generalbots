@@ -127,6 +127,7 @@ impl SaveBackStore for MemoryStore {
 /// Policy double: records revocations on the same log and can deny the write.
 pub(super) struct RecordingPolicy {
     read_only: bool,
+    revoke_fails: bool,
     pub(super) events: Arc<Mutex<Vec<String>>>,
 }
 
@@ -134,6 +135,7 @@ impl RecordingPolicy {
     pub(super) fn new(store: &MemoryStore) -> Self {
         Self {
             read_only: false,
+            revoke_fails: false,
             events: Arc::clone(&store.events),
         }
     }
@@ -141,6 +143,15 @@ impl RecordingPolicy {
     pub(super) fn read_only(store: &MemoryStore) -> Self {
         Self {
             read_only: true,
+            revoke_fails: false,
+            events: Arc::clone(&store.events),
+        }
+    }
+
+    pub(super) fn fail_revoke(store: &MemoryStore) -> Self {
+        Self {
+            read_only: false,
+            revoke_fails: true,
             events: Arc::clone(&store.events),
         }
     }
@@ -161,6 +172,9 @@ impl SaveBackPolicy for RecordingPolicy {
         if let Ok(mut events) = self.events.lock() {
             events.push(format!("revoke:{bucket}/{key}"));
         }
+        if self.revoke_fails {
+            return Err("revoke failed".to_string());
+        }
         Ok(())
     }
 }
@@ -174,10 +188,10 @@ pub(super) fn sample_docx(text: &str) -> Vec<u8> {
     use docx_rs::{Docx, Paragraph, Run};
     let docx = Docx::new().add_paragraph(Paragraph::new().add_run(Run::new().add_text(text)));
     let mut buffer = std::io::Cursor::new(Vec::new());
-    match docx.build().pack(&mut buffer) {
-        Ok(()) => buffer.into_inner(),
-        Err(error) => panic!("pack the sample DOCX: {error}"),
+    if docx.build().pack(&mut buffer).is_err() {
+        return Vec::new();
     }
+    buffer.into_inner()
 }
 
 /// A minimal ODF text package: a ZIP whose first, stored entry is the ODF text

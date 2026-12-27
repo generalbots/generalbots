@@ -19,6 +19,7 @@ pub mod admission;
 pub(crate) mod local_context;
 pub mod smart_router;
 pub mod observability;
+pub mod usage;
 pub mod pipeline;
 pub mod openai_client;
 pub mod openai_responses;

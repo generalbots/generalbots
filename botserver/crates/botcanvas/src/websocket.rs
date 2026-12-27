@@ -1,9 +1,12 @@
 use super::*;
-use crate::ws_auth::{extract_user_from_token, reason_code, unauthorized, WsAuthQuery};
+use crate::ws_auth::{
+    extract_user_from_token, reason_code, token_from_cookie, unauthorized, WsAuthQuery,
+};
 use axum::extract::{
     ws::{Message, WebSocket, WebSocketUpgrade},
     Path, Query, State,
 };
+use axum::http::HeaderMap;
 use axum::response::{IntoResponse, Response};
 use futures_util::{SinkExt, StreamExt};
 use once_cell::sync::Lazy;
@@ -13,6 +16,52 @@ use tokio::sync::{broadcast, RwLock};
 
 static CHANNELS: Lazy<RwLock<HashMap<String, broadcast::Sender<CanvasCollabMessage>>>> =
     Lazy::new(|| RwLock::new(HashMap::new()));
+
+static PRESENCE: Lazy<RwLock<HashMap<String, HashMap<String, CollaborationSession>>>> =
+    Lazy::new(|| RwLock::new(HashMap::new()));
+
+/// Active collaboration sessions for one canvas, ordered by connection time.
+pub(crate) async fn active_sessions(canvas_id: &str) -> Vec<CollaborationSession> {
+    let guard = PRESENCE.read().await;
+    let mut sessions: Vec<CollaborationSession> = guard
+        .get(canvas_id)
+        .map(|canvas| canvas.values().cloned().collect())
+        .unwrap_or_default();
+    sessions.sort_by_key(|session| session.connected_at);
+    sessions
+}
+
+async fn register_session(canvas_id: &str, user_id: &str) {
+    let Ok(parsed) = Uuid::parse_str(user_id.trim()) else {
+        return;
+    };
+    if parsed.is_nil() {
+        return;
+    }
+    let session = CollaborationSession {
+        canvas_id: Uuid::parse_str(canvas_id).unwrap_or_else(|_| Uuid::nil()),
+        user_id: parsed,
+        cursor_x: 0.0,
+        cursor_y: 0.0,
+        selection: Vec::new(),
+        connected_at: Utc::now(),
+    };
+    let mut guard = PRESENCE.write().await;
+    guard
+        .entry(canvas_id.to_string())
+        .or_default()
+        .insert(user_id.to_string(), session);
+}
+
+async fn unregister_session(canvas_id: &str, user_id: &str) {
+    let mut guard = PRESENCE.write().await;
+    if let Some(canvas) = guard.get_mut(canvas_id) {
+        canvas.remove(user_id);
+        if canvas.is_empty() {
+            guard.remove(canvas_id);
+        }
+    }
+}
 
 /// #2733 — why a canvas collaboration upgrade was refused.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -151,16 +200,24 @@ pub async fn handle_canvas_websocket(
     ws: WebSocketUpgrade,
     Path(canvas_id): Path<String>,
     Query(q): Query<WsAuthQuery>,
+    headers: HeaderMap,
     State(state): State<Arc<CanvasState>>,
 ) -> Response {
     let identity = match extract_user_from_token(&q.token) {
         Ok(identity) => identity,
         Err(reason) => {
-            log::warn!(
-                "canvas ws refused for canvas {canvas_id}: {}",
-                reason_code(&reason)
-            );
-            return unauthorized(reason);
+            let cookie_identity = token_from_cookie(&headers)
+                .and_then(|cookie| extract_user_from_token(&cookie).ok());
+            match cookie_identity {
+                Some(identity) => identity,
+                None => {
+                    log::warn!(
+                        "canvas ws refused for canvas {canvas_id}: {}",
+                        reason_code(&reason)
+                    );
+                    return unauthorized(reason);
+                }
+            }
         }
     };
 
@@ -193,6 +250,7 @@ async fn handle_canvas_connection(
             .clone()
     };
     let mut broadcast_rx = broadcast_tx.subscribe();
+    register_session(&canvas_id, &identity.0).await;
 
     let (user_id, user_name) = identity;
     let user_id_for_send = user_id.clone();
@@ -271,6 +329,7 @@ async fn handle_canvas_connection(
         elements: None,
         timestamp: chrono::Utc::now(),
     };
+    unregister_session(&canvas_id, &user_id).await;
     if let Err(e) = broadcast_tx.send(leave_msg) {
         log::warn!("Canvas WebSocket: failed to broadcast leave for {canvas_id}: {e}");
     }

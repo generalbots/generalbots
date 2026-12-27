@@ -69,6 +69,12 @@ pub struct DataValidationRequest {
     pub value2: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub allowed_values: Option<Vec<String>>,
+    /// Blank values are accepted only when allowed; defaults to false.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub allow_blank: Option<bool>,
+    /// Advisory rules report a violation but do not block writes.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub advisory: Option<bool>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub error_message: Option<String>,
 }

@@ -68,9 +68,10 @@ pub async fn services(
     headers: HeaderMap,
 ) -> Result<axum::Json<ServicesPayload>, (StatusCode, String)> {
     storage::ensure_schema_sync()?;
-    let branch = branch_from_headers(&headers);
     let pool = db::pool()?;
     let mut conn = pool.get().map_err(|e| internal_error(e))?;
+    let branch = crate::scope::branch(&headers, &mut conn);
+    crate::fixtures::ensure_sample_fixture(&headers, &mut conn, branch)?;
     let connections =
         external_db::list_connection_status(&mut conn, branch).map_err(|e| internal_error(e))?;
 
@@ -213,12 +214,6 @@ fn stored_rows(
     Ok((row.items, row.last_item_at))
 }
 
-/// Same tenant rule as the other botm365 handlers (#734): server-minted claims
-/// first, the global branch for anonymous/system callers.
-fn branch_from_headers(headers: &HeaderMap) -> Uuid {
-    botcore::shared::tenant::branch_from_claims(headers).unwrap_or_else(Uuid::nil)
-}
-
 fn internal_error(error: impl std::fmt::Display) -> (StatusCode, String) {
     botsecurity_core::error_sanitizer::log_and_sanitize_tuple(
         &error,
@@ -292,6 +287,31 @@ mod tests {
             connection_state(true, Some(&failing), "none"),
             "not_synced",
             "an unsynced service is not blamed for another provider's failure"
+        );
+    }
+
+    #[test]
+    fn fixture_connections_show_honest_unsynced_and_error_states() {
+        // The o365 fixture stores an errored OneDrive row and a disconnected
+        // SharePoint row with no tokens. Calendar has no pipeline, so the same
+        // OneDrive row reports not_synced there instead of a second error.
+        let errored = row("onedrive", "connected", Some("Sample fixture: offline"));
+        assert_eq!(
+            connection_state(true, Some(&errored), "change_feed"),
+            "error"
+        );
+        assert_eq!(
+            connection_state(true, Some(&errored), "none"),
+            "not_synced"
+        );
+        let disconnected = row("sharepoint", "disconnected", None);
+        assert_eq!(
+            connection_state(true, Some(&disconnected), "on_demand"),
+            "not_connected"
+        );
+        assert_eq!(
+            connection_state(false, Some(&disconnected), "on_demand"),
+            "not_configured"
         );
     }
 

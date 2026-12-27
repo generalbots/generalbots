@@ -88,6 +88,8 @@ pub(crate) fn create_text_element(
             shape_type: None,
             chart_data: None,
             table_data: None,
+            text_run: None,
+            paragraphs: Vec::new(),
         },
         style: ElementStyle {
             fill: None,
@@ -108,6 +110,9 @@ pub(crate) fn create_text_element(
             color: Some(theme.colors.text.clone()),
             line_height: None,
             border_radius: None,
+            rtl: None,
+            bullet: None,
+            font_scale: None,
         },
         animations: vec![],
         z_index: 0,

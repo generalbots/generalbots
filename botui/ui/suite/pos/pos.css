@@ -242,3 +242,24 @@
     background: var(--id-surface-solid);
     box-shadow: var(--id-shadow-card);
 }
+
+/* #4768 — customer loading state, sample notice and branch order history. */
+.pos-customer-status-row{display:flex;align-items:center;justify-content:space-between;gap:8px;min-width:0}
+.pos-customer-status-row .pos-guidance{margin:0;flex:1;min-width:0}
+.pos-customer-status-row .pos-clear-btn{width:auto;flex:none;min-height:44px;padding:6px 10px}
+.pos-catalog-notice{margin:0 0 12px;padding:8px 10px;border:1px solid var(--id-line);border-radius:var(--id-radius-sm);background:var(--id-fill);color:var(--id-muted);font-size:var(--text-2xs);line-height:1.4;overflow-wrap:anywhere}
+.pos-history{border-top:1px solid var(--id-line);padding:12px 20px 20px;background:var(--id-paper);flex:none}
+.pos-history-header{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
+.pos-history-header h2{font-size:var(--id-text-sm);font-weight:600;margin:0}
+.pos-history-header .pos-clear-btn{width:auto;flex:none;min-height:44px;padding:6px 12px}
+.pos-history-list{display:flex;flex-direction:column;gap:8px;margin-top:10px}
+.pos-order-card{border:1px solid var(--id-line);border-radius:var(--id-radius-sm);background:var(--id-surface-solid);padding:10px 12px;display:flex;flex-direction:column;gap:4px;min-width:0}
+.pos-order-head{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
+.pos-order-id{font-family:var(--id-font-mono);font-size:var(--text-2xs);color:var(--id-ink);overflow-wrap:anywhere}
+.pos-order-badge{font-size:var(--text-2xs);padding:2px 8px;border-radius:var(--id-radius-pill);background:var(--id-fill);color:var(--id-muted);white-space:nowrap}
+.pos-order-badge.completed{background:var(--id-success-soft);color:var(--id-success-text)}
+.pos-order-badge.pending{background:var(--id-warn-soft);color:var(--id-warn-text)}
+.pos-order-badge.failed{background:var(--id-danger-soft);color:var(--id-danger-text)}
+.pos-order-meta{font-size:var(--text-2xs);color:var(--id-muted);overflow-wrap:anywhere;line-height:1.4}
+.pos-order-actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:4px}
+.pos-order-actions .pos-clear-btn{width:auto;flex:none;min-height:44px;padding:6px 12px}

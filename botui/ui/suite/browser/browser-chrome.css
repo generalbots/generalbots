@@ -120,7 +120,8 @@ button.browser-quick-link {
     }
 }
 .browser-findbar,
-.browser-collections-panel {
+.browser-collections-panel,
+.browser-library-panel {
     display: flex;
     align-items: center;
     gap: var(--id-space-2);
@@ -130,7 +131,8 @@ button.browser-quick-link {
     color: var(--id-text);
 }
 .browser-findbar[hidden],
-.browser-collections-panel[hidden] { display: none; }
+.browser-collections-panel[hidden],
+.browser-library-panel[hidden] { display: none; }
 .browser-findbar input,
 .browser-collection-create input {
     min-width: 0;
@@ -144,6 +146,7 @@ button.browser-quick-link {
 .browser-findbar input { flex: 1 1 16rem; }
 .browser-findbar button,
 .browser-collections-panel button,
+.browser-library-panel button,
 .browser-bookmark-recovery button {
     min-height: 36px;
     min-width: 44px;
@@ -156,7 +159,67 @@ button.browser-quick-link {
 }
 .browser-findbar button:hover,
 .browser-collections-panel button:hover,
+.browser-library-panel button:hover,
 .browser-bookmark-recovery button:hover { border-color: var(--id-accent); }
+.browser-library-panel {
+    display: block;
+    max-height: 42vh;
+    overflow-y: auto;
+}
+.browser-library-head-actions { display: inline-flex; gap: var(--id-space-1); }
+.browser-library-section { margin-top: var(--id-space-2); }
+.browser-library-section h3 {
+    margin: 0;
+    font-size: var(--id-text-sm);
+    font-weight: 600;
+    color: var(--id-ink);
+}
+.browser-library-section-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--id-space-2);
+}
+.browser-library-list { display: grid; gap: var(--id-space-1); margin-top: var(--id-space-1); }
+.browser-library-item {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--id-space-2);
+    padding: var(--id-space-1) 0;
+    border-top: 1px solid var(--id-line-soft);
+}
+.browser-library-open {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 2px;
+    text-align: left;
+    border-color: transparent;
+    background: transparent;
+}
+.browser-library-title {
+    max-width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    color: var(--id-ink);
+}
+.browser-library-url {
+    max-width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    color: var(--id-muted);
+    font-size: var(--id-text-xs);
+}
+.browser-library-empty {
+    margin: var(--id-space-1) 0;
+    color: var(--id-muted);
+    font-size: var(--id-text-xs);
+}
 /* #4412 — :root raises specificity above the suite's
    :is(.window-body, .window-body-glass) input:focus reset so the Find input
    keeps the design-system focus ring inside floating app windows. */
@@ -216,7 +279,9 @@ button.browser-quick-link {
 .gb-window-narrow .browser-go-btn { padding: 5px 10px; min-height: 36px; }
 .gb-window-narrow .browser-tabs-scroll { width: 22px; }
 .gb-window-narrow .browser-findbar,
-.gb-window-narrow .browser-collections-panel { flex-wrap: wrap; }
+.gb-window-narrow .browser-collections-panel,
+.gb-window-narrow .browser-library-panel { flex-wrap: wrap; }
 .gb-window-narrow .browser-findbar label,
 .gb-window-narrow .browser-findbar input { flex-basis: 100%; }
 .gb-window-narrow .browser-collection-entry { align-items: flex-start; flex-direction: column; }
+.gb-window-narrow .browser-library-item { flex-wrap: wrap; }

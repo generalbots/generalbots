@@ -324,10 +324,12 @@ pub(super) async fn render_ci_list(state: &Arc<TicketsState>, headers: &HeaderMa
     });
 
     if rows.is_empty() {
-        return "<div class=\"empty-state\"><p>No CIs configured yet</p></div>".to_string();
+        return "<div class=\"empty-state\"><p data-i18n=\"tickets-itsm-no-cis\">No CIs configured yet</p></div>".to_string();
     }
 
-    let mut html = String::from("<table class=\"tickets-table\"><thead><tr><th>Name</th><th>Type</th><th>Status</th></tr></thead><tbody>");
+    let mut html = String::from(
+        "<table class=\"tickets-table\"><thead><tr><th data-i18n=\"tickets-itsm-ci-name\">Name</th><th data-i18n=\"tickets-itsm-ci-type\">Type</th><th data-i18n=\"tickets-table-status\">Status</th></tr></thead><tbody>",
+    );
     for r in &rows {
         html.push_str(&format!(
             "<tr data-ci-id=\"{id}\"><td>{name}</td><td>{ci_type}</td><td>{status}</td></tr>",

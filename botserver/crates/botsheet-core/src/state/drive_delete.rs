@@ -14,7 +14,7 @@ use std::time::Duration;
 
 use super::drive_catalog::{belongs_to, canonical_keys, META_READ_TIMEOUT};
 use super::*;
-use crate::types::forget_workbook_settings;
+use crate::types::{forget_workbook_scenarios, forget_workbook_settings};
 
 /// Objects deleted concurrently in one batch.
 const DELETE_BATCH: usize = 8;
@@ -109,19 +109,26 @@ pub async fn delete_sheet_from_drive(
     let prefix = format!("{}/", get_user_sheets_path(user_id));
 
     // Enumerate every object of the workbook (`.json`, `.meta.json`, `.xlsx`,
-    // save-back siblings). A listing failure falls back to the canonical keys
-    // instead of pretending the workbook does not exist.
-    let mut targets: HashSet<String> = canonical_keys(&prefix, id).into_iter().collect();
+    // save-back siblings). Only a listing failure falls back to the canonical
+    // keys; a successful listing is authoritative, so keys it did not return
+    // must not cost a delete request.
     let listing = workbook_keys(drive, &prefix, id, DELETE_LIST_TIMEOUT).await;
     let listing_ok = listing.is_ok();
     let mut existed = false;
-    if let Ok(keys) = listing {
-        existed = !keys.is_empty();
-        targets.extend(keys);
+    let mut targets: HashSet<String> = HashSet::new();
+    match listing {
+        Ok(keys) => {
+            existed = !keys.is_empty();
+            targets.extend(keys);
+        }
+        Err(_) => {
+            targets.extend(canonical_keys(&prefix, id));
+        }
     }
     if !existed {
         if listing_ok {
             forget_workbook_settings(id);
+            forget_workbook_scenarios(id);
             return Err(SHEET_NOT_FOUND.to_string());
         }
         // The listing failed, so it says nothing about presence: probe the
@@ -136,6 +143,7 @@ pub async fn delete_sheet_from_drive(
             Ok(Ok(_)) => {}
             Ok(Err(e)) if e.contains("404") => {
                 forget_workbook_settings(id);
+                forget_workbook_scenarios(id);
                 return Err(SHEET_NOT_FOUND.to_string());
             }
             Ok(Err(e)) => {
@@ -148,6 +156,7 @@ pub async fn delete_sheet_from_drive(
         }
     }
     forget_workbook_settings(id);
+    forget_workbook_scenarios(id);
 
     // Bounded passes of concurrent deletes, each followed by a verification
     // listing. Success is reported only when the prefix no longer holds the

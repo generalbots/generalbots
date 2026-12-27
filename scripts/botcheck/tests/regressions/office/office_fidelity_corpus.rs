@@ -88,17 +88,22 @@ fn published_matrix_and_reports_cover_every_case_and_stage() {
             .unwrap_or(false),
         "native/product not-run stages must stay visible"
     );
-    assert_eq!(
-        matrix["negative_controls"]
-            .as_array()
-            .map(|a| a.len()),
-        Some(3)
-    );
-    for control in matrix["negative_controls"]
+    let manifest_controls = manifest["negative_controls"]
         .as_array()
-        .expect("negative controls")
-    {
-        assert_eq!(control["expected"], "rejected");
+        .expect("manifest negative controls");
+    let matrix_controls = matrix["negative_controls"]
+        .as_array()
+        .expect("matrix negative controls");
+    assert_eq!(matrix_controls.len(), manifest_controls.len());
+    for control in manifest_controls {
+        let id = control["id"].as_str().expect("negative control id");
+        let row = matrix_controls
+            .iter()
+            .find(|r| r["id"] == id)
+            .unwrap_or_else(|| panic!("matrix missing negative control {id}"));
+        assert_eq!(row["format"], control["format"], "{id}: negative control format");
+        assert_eq!(row["expected"], "rejected", "{id}: expected rejected");
+        assert_eq!(row["mutation_kind"], control["mutation"]["kind"], "{id}: mutation kind");
     }
 
     let manifest_cases = manifest["cases"].as_array().expect("manifest cases");

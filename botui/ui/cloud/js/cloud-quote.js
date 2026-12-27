@@ -110,13 +110,23 @@
     });
   }
 
+  function canonicalPlanId(value) {
+    var raw = String(value == null ? "" : value).trim().toLowerCase()
+      .replace(/_/g, "-").replace(/\s+/g, "-");
+    if (!raw) return "";
+    if (raw === "standard" || raw === "shared") return "shared";
+    if (raw === "private-cloud" || raw === "privatecloud") return "private-cloud";
+    return raw;
+  }
+
   function offerMatchesPlan(offer, planId) {
     if (!offer || !planId) return false;
-    var target = String(planId).trim().toLowerCase();
+    var target = canonicalPlanId(planId);
+    if (!target) return false;
     return (
-      String(offer.sku || "").toLowerCase() === target ||
-      String(offer.entitlement_plan || "").toLowerCase() === target ||
-      String(offer.offer_code || "").toLowerCase() === target
+      canonicalPlanId(offer.sku) === target ||
+      canonicalPlanId(offer.entitlement_plan) === target ||
+      canonicalPlanId(offer.offer_code) === target
     );
   }
 
@@ -438,6 +448,7 @@
     formatDate: formatDate,
     periodLabel: periodLabel,
     publishedOffers: publishedOffers,
+    canonicalPlanId: canonicalPlanId,
     offerMatchesPlan: offerMatchesPlan,
     selectPublishedOffer: selectPublishedOffer,
     findPublishedOffer: findPublishedOffer,

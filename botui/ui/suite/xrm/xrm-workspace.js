@@ -32,7 +32,8 @@
         quotes: 'M5 3h10l4 4v14H5zM9 11h6m-6 5h6',
         ideas: 'M9 17q0-2-2-4a7 7 0 1 1 10 0q-2 2-2 4zm1 4h4',
         programs: 'M3 6h18v15H3zM7 3v6m10-6v6M3 12h18',
-        intel: 'M2 12q10-16 20 0-10 16-20 0M12 15a3 3 0 1 0 0-6 3 3 0 1 0 0 6'
+        intel: 'M2 12q10-16 20 0-10 16-20 0M12 15a3 3 0 1 0 0-6 3 3 0 1 0 0 6',
+        historical: 'M12 3a9 9 0 1 0 0 18a9 9 0 0 0 0-18zm0 4v5l3 2'
     };
     tabs.forEach(tab => {
         const view = tab.dataset.view;
@@ -63,6 +64,7 @@
         if (view === 'programs') window.loadXrmProgrammes?.();
         if (view === 'tasks') window.loadXrmTasks?.();
         if (view === 'intel') window.loadXrmIntel?.();
+        if (view === 'historical') window.loadXrmHistorical?.();
         if (['deals','opportunities','contacts','accounts'].includes(view)) window.reloadXrmGrid?.(view, root);
     }
     const openView = (view, category) => {

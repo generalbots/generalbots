@@ -23,6 +23,13 @@ pub struct ChartRequest {
     /// is supplied.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub anchor: Option<String>,
+    /// Advanced picker options (palette, bounds, labels, analysis).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub options: Option<ChartOptions>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub series_config: Option<serde_json::Value>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub analysis: Option<serde_json::Value>,
 }
 
 /// #2026 — persist a chart's move/resize. The chart is an object on the grid:
@@ -64,4 +71,11 @@ pub struct UpdateChartRequest {
     pub data_range: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub label_range: Option<String>,
+    /// Advanced picker options, series presentation and analysis overlays.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub options: Option<ChartOptions>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub series_config: Option<serde_json::Value>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub analysis: Option<serde_json::Value>,
 }

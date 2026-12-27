@@ -796,3 +796,86 @@ fn js_helper_hardens_paths_and_rejects_seller_response_mismatch() {
     assert!(source.contains("described.action === \"choose_provider\""));
     assert!(source.contains("described.action === \"correct_provider\""));
 }
+
+#[test]
+fn storefront_routes_are_mounted_public_and_loaded_by_signup_ui() {
+    let api_mod = include_str!("api/mod.rs");
+    for needle in [
+        "/api/cloud/storefront/providers",
+        "/api/cloud/storefront/offers",
+        "/api/cloud/storefront/resolve",
+        "/api/cloud/storefront/context",
+        "/api/cloud/storefront/context/clear",
+        "/api/cloud/storefront/handoff",
+        "list_storefront_providers",
+        "storefront_offers",
+        "resolve_storefront_entry",
+        "get_storefront_context",
+        "issue_storefront_context",
+        "clear_storefront_context",
+        "storefront_auth_handoff",
+    ] {
+        assert!(api_mod.contains(needle), "api/mod.rs missing {needle}");
+    }
+
+    let crate_root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"));
+    let public_routes = std::fs::read_to_string(
+        crate_root.join("../botsecurity-auth/src/auth_api/public_routes.rs"),
+    )
+    .expect("public_routes.rs");
+    for route in [
+        "/api/cloud/storefront/providers",
+        "/api/cloud/storefront/offers",
+        "/api/cloud/storefront/resolve",
+        "/api/cloud/storefront/context",
+        "/api/cloud/storefront/handoff",
+        "/api/cloud/storefront/context/clear",
+    ] {
+        assert!(
+            public_routes.contains(route),
+            "public_routes.rs missing {route}"
+        );
+    }
+
+    let rbac = std::fs::read_to_string(
+        crate_root.join("../botsecurity-auth/src/rbac_middleware/routes_public.rs"),
+    )
+    .expect("rbac routes_public.rs");
+    for route in [
+        "/api/cloud/storefront/providers",
+        "/api/cloud/storefront/offers",
+        "/api/cloud/storefront/resolve",
+        "/api/cloud/storefront/context",
+        "/api/cloud/storefront/context/clear",
+        "/api/cloud/storefront/handoff",
+    ] {
+        assert!(rbac.contains(route), "rbac routes_public.rs missing {route}");
+    }
+
+    let csrf = std::fs::read_to_string(
+        crate_root.join("../../src/main_module/server/run_axum_server_csrf_config.rs"),
+    )
+    .expect("csrf config");
+    assert!(csrf.contains("/api/cloud/storefront/context"));
+    assert!(csrf.contains("/api/cloud/storefront/context/clear"));
+
+    let signup_html = std::fs::read_to_string(
+        crate_root.join("../../../botui/ui/login/signup.html"),
+    )
+    .expect("signup.html");
+    assert!(signup_html.contains("/cloud/js/storefront-context.js"));
+    assert!(signup_html.contains("/js/signup-storefront.js"));
+    assert!(signup_html.contains("id=\"signup-storefront\""));
+    assert!(signup_html.contains("id=\"signup-seller\""));
+
+    for page in ["dashboard.html", "plans.html", "offers.html", "store.html", "checkout.html"] {
+        let html = std::fs::read_to_string(
+            crate_root.join("../../../botui/ui/cloud").join(page),
+        )
+        .expect("cloud page");
+        assert!(
+            html.contains("/cloud/js/storefront-context.js"),
+            "{page} must load storefront-context.js"
+        );
+    }
+}

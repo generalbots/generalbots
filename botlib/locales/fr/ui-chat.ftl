@@ -195,6 +195,7 @@ projector-code-info = code.rs
 
 # Projector viewer control (#2542)
 chat-projector-rotate = Tourner
+projector-input-destination = la visionneuse de contenu
 
 # -----------------------------------------------------------------------------
 # #2328 — loading / empty / error state copy
@@ -631,6 +632,25 @@ chat-controls-tools-section = Plus d’outils
 # Chat header / app chrome (#3987)
 chat-conversation-untitled = Conversation sans titre
 chat-conversation-active = Conversation active : { $title }
+chat-conversation-clear = Effacer le contexte
+chat-conversation-cleared = Contexte de la conversation effacé
+chat-conversation-copy-link = Copier le lien
+chat-conversation-delete = Supprimer
+chat-conversation-delete-confirm = Supprimer cette conversation ?
+chat-conversation-delete-failed = Impossible de supprimer la conversation
+chat-conversation-delete-title = Supprimer la conversation
+chat-conversation-delete-unavailable = Boîte de confirmation indisponible
+chat-conversation-deleted = Conversation supprimée
+chat-conversation-export-json = Exporter la transcription (.json)
+chat-conversation-export-md = Exporter la transcription (.md)
+chat-conversation-exported = Conversation exportée
+chat-conversation-link-copied = Lien de la conversation copié
+chat-conversation-link-copy-failed = Impossible de copier le lien
+chat-conversation-menu = Menu de la conversation
+chat-conversation-rename = Renommer
+chat-conversation-rename-failed = Impossible de renommer la conversation
+chat-conversation-renamed = Conversation renommée
+chat-conversation-title = Titre de la conversation
 chat-parity-where-browser = Extension du navigateur · IA gratuite
 chat-parity-sub-browser = Extension du navigateur associée
 chat-parity-browser-title = Extension du navigateur · IA gratuite
@@ -645,3 +665,44 @@ chat-parity-browser-error = Impossible de vérifier l’extension du navigateur 
 chat-parity-browser-auto = Automatique (l’extension choisit)
 chat-parity-need-browser = L’extension General Bots associée avec un fournisseur activé
 chat-parity-go-browser = Va au fournisseur activé dans l’extension du navigateur
+
+# #4302 — deterministic Tasks deadline chat turns.
+tasks-chat-no-date = No deadline
+tasks-chat-read-only = Read-only: 0 sends, 0 writes, 0 AutoTask executions.
+tasks-chat-status-title = Overdue tasks ({count}) — {scope}
+tasks-chat-status-empty = No matching tasks.
+tasks-chat-open-task = Open task
+tasks-chat-has-more = More tasks exist; narrow the scope to see the rest.
+tasks-chat-ambiguous-project = More than one project matches ({names}). Which project should I use? No change was made.
+tasks-chat-scope-required = Select a task, project or owner before listing deadlines. I will not default to the whole branch. No change was made.
+tasks-chat-scope-mine = my tasks
+tasks-chat-scope-project = project tasks
+tasks-chat-ambiguous-task = Several tasks match that title ({count}). Select or name the task by ID; nothing was changed.
+tasks-chat-select-task = Select a task first (or include its task ID). No follow-up policy or transfer was created.
+tasks-chat-preview-title = Follow-up preview — no message sent yet
+tasks-chat-preview-owner = Affected owner: {owner}
+tasks-chat-unassigned = unassigned
+tasks-chat-preview-mode = Mode: {mode} (no transfer)
+tasks-chat-preview-timezone = Time zone: {timezone}
+tasks-chat-preview-grace = Grace period: {minutes} minutes
+tasks-chat-preview-escalation = Escalation path: {path}
+tasks-chat-preview-no-escalation = owner, then lead review
+tasks-chat-preview-stop = Stop date: {stop}
+tasks-chat-preview-no-expiry = until paused or cancelled
+tasks-chat-preview-stats = Preview writes: {writes}; sends: {sends}
+tasks-chat-preview-actions = Reply "aprovar" to approve this preview, "cancelar" to discard it, or "pausar" to pause later. Approval schedules at most one follow-up for this preview.
+tasks-chat-redistribute-title = Redistribution preview — nothing transferred
+tasks-chat-redistribute-questions = Unresolved conditions: which task/scope, the backup candidate, and whether a transfer is allowed. Default rule: follow up the current owner first; no automatic transfer without explicit approval.
+tasks-chat-redistribute-rule = Proposed rule: trigger {trigger}; grace {grace} business day(s); transfer mode {mode}.
+tasks-chat-redistribute-result = Proposed owner: {owner}; eligible backups: {count}; requires approval: {approval}; capacity before → after: {before} → {after}; writes: {writes}; transfers: {transfers}
+tasks-chat-none = none
+tasks-chat-yes = yes
+tasks-chat-no = no
+tasks-chat-paused = Follow-up paused. Pending sends are suppressed and the pause is visible in Tasks. No transfer was executed.
+tasks-chat-no-preview = No follow-up preview is waiting for approval. No change was made.
+tasks-chat-already-approved = This preview is already approved with the same request ID; no duplicate follow-up was scheduled.
+tasks-chat-approved = Follow-up policy approved (status: {status}, mode: {mode}). Only this one follow-up rule is bound to request {request}. Confirmed by the service; no transfer was executed.
+tasks-chat-cancelled-preview = Preview cancelled. No policy was approved, no message was sent and no transfer was made.
+tasks-chat-not-handled = I can list overdue/due-soon tasks read-only, preview a follow-up, or preview redistribution. No change was made.
+tasks-chat-failed = The task service did not confirm the operation ({detail}). No success is claimed and nothing was changed.
+tasks-chat-working = Checking Tasks…

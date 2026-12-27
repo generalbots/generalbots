@@ -1,4 +1,5 @@
 pub mod api;
+pub mod channel_publishing;
 pub mod media;
 pub mod models;
 pub mod schema;

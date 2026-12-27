@@ -5,7 +5,6 @@
 //! `.docx` sibling that makes a faithful export possible.
 
 use crate::state::DocState;
-use crate::storage_core::get_cached_document_bytes;
 use crate::storage_docx_source::{DocxBytes, DocxFidelity, DocxPackage, DocxRegenerate, DocxSourceError};
 
 /// #2042 — refresh the package kept beside the document.
@@ -31,6 +30,26 @@ pub async fn save_document_as_docx(
         regenerate,
     )
     .await?;
+    if saved.fidelity == DocxFidelity::Degraded {
+        // #3264/#4210 — an explicit rebuild of an existing stored package is a
+        // distinct lower-fidelity copy; the opened package, its fingerprint and
+        // the cache stay byte-for-byte untouched.
+        let copy = crate::storage_docx_copy::persist_regenerated_copy(
+            state,
+            user_identifier,
+            doc_id,
+            &saved.bytes,
+        )
+        .await
+        .map_err(DocxSourceError::Store)?;
+        log::info!(
+            "docs: saved regenerated copy {copy} for {doc_id} ({} paragraph(s) preserved, {} re-emitted, patch refused: {})",
+            saved.patch.preserved,
+            saved.patch.re_emitted,
+            saved.patch.warning_codes()
+        );
+        return Ok(saved);
+    }
     // Persist through the same path as the import so the package and its
     // fingerprint stay in step: a later save then knows the HTML this package
     // represents and only patches when the text actually changed.
@@ -63,9 +82,10 @@ pub async fn save_document_as_docx(
 
 /// #3264 — what the save did with the DOCX package beside the document.
 ///
-/// A document that never had a package returns `None`. A package that could not
-/// be patched returns [`DocxPackage::NotWritten`] (the package is untouched),
-/// never a silently rebuilt one.
+/// Every Docs save produces the durable `.docx` sibling by default, including
+/// a brand-new document with no prior package or source history. An existing
+/// package that could not be patched returns [`DocxPackage::NotWritten`] (the
+/// package is untouched), never a silently rebuilt one.
 pub(crate) async fn refresh_package(
     state: &DocState,
     user_identifier: &str,
@@ -75,21 +95,6 @@ pub(crate) async fn refresh_package(
     content: &str,
     regenerate: DocxRegenerate,
 ) -> Option<DocxPackage> {
-    let has_source_package = get_cached_document_bytes(doc_id).await.is_some()
-        || matches!(
-            state
-                .drive
-                .object_exists(&state.bucket_name, docx_path)
-                .await,
-            Ok(true)
-        )
-        || !matches!(
-            crate::storage_docx_source::has_source_history(state, user_identifier, doc_id).await,
-            Ok(false)
-        );
-    if !has_source_package {
-        return None;
-    }
     match save_document_as_docx(state, user_identifier, doc_id, title, content, regenerate).await {
         Ok(saved) if saved.fidelity == DocxFidelity::Preserved => {
             Some(DocxPackage::Preserved(saved.patch))
@@ -99,9 +104,19 @@ pub(crate) async fn refresh_package(
                 .patch
                 .is_refused()
                 .then(|| saved.patch.warning_codes());
+            let (key, source_key) = if saved.fidelity == DocxFidelity::Degraded {
+                (
+                    crate::storage_docx_copy::regenerated_copy_key(docx_path),
+                    Some(docx_path.to_string()),
+                )
+            } else {
+                (docx_path.to_string(), None)
+            };
             Some(DocxPackage::Regenerated {
                 report: saved.patch,
                 reason,
+                key,
+                source_key,
             })
         }
         Err(error) => {

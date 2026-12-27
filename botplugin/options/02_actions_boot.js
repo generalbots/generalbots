@@ -38,6 +38,17 @@ document
             showPanel:
                 document.getElementById("show-panel").checked,
             shortcut: document.getElementById("shortcut").value,
+            officeAssistantEnabled:
+                document.getElementById("office-assistant-enabled").checked,
+            officeDocsEnabled:
+                document.getElementById("office-docs-enabled").checked,
+            officeSheetsEnabled:
+                document.getElementById("office-sheets-enabled").checked,
+            officeSlidesEnabled:
+                document.getElementById("office-slides-enabled").checked,
+            officeTargetLanguage: document.getElementById(
+                "office-target-language",
+            ).value,
         };
 
         const llmEnabled = document.getElementById("llm-router-enabled");

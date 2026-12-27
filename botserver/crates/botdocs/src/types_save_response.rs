@@ -38,9 +38,10 @@ pub struct DocsSaveResponse {
     pub previous_version: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub new_version: Option<String>,
-    /// `in_place` (the opened file patched), `html` (Docs copy only),
-    /// `regenerated` (the caller opted into a rebuild) or `model_only` (the
-    /// opened file / stored package was left untouched, #3264).
+    /// `preserved` (the DOCX package was kept/patched in place), `regenerated`
+    /// (rebuilt from the editor model), `in_place` (the opened file patched),
+    /// or `model_only` (the opened file / stored package was left untouched,
+    /// #3264).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub fidelity: Option<String>,
     /// #3264 — typed machine code behind `regenerated`/`model_only`, e.g.

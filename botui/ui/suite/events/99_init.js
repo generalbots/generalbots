@@ -4,7 +4,6 @@
   var NS = window.GBEvents;
   if (!NS || !NS.contract) return;
   var contract = NS.contract;
-  var EXAMPLE_PAYLOAD = "evt_01J8Z3KQ2M · doc_456 · metadata only (no body)";
 
   function tr(key, fallback, params) {
     return contract.tr(key, fallback, params);
@@ -14,13 +13,15 @@
     var list = document.getElementById("events-catalog");
     if (!list) return;
     list.textContent = "";
+    var examplePayload = tr("events-catalog-example-payload",
+      "evt_01J8Z3KQ2M · doc_456 · metadata only (no body)");
     contract.EVENT_NAMES.forEach(function (name) {
       var item = document.createElement("li");
       var label = document.createElement("code");
       label.textContent = name;
       var example = document.createElement("span");
       example.textContent = tr("events-catalog-example",
-        "Example: {example}", { example: EXAMPLE_PAYLOAD });
+        "Example: {example}", { example: examplePayload });
       item.appendChild(label);
       item.appendChild(example);
       list.appendChild(item);
@@ -122,6 +123,9 @@
   function setReplayState(state, message) {
     markSource(state);
     NS.admin.setState(state, message, init);
+    if (NS.automation && typeof NS.automation.setMode === "function") {
+      NS.automation.setMode(state === "ready" ? "loading" : state);
+    }
   }
 
   function useLive(letters) {
@@ -134,11 +138,17 @@
         NS.delivery.lastKey = NS.delivery.cache[0].idempotency_key;
       }
     }
+    if (NS.queue && typeof NS.queue.close === "function") NS.queue.close();
     NS.queue = new NS.api.ApiQueue();
+    NS.queue.onStatus = function (status) {
+      if (NS.automation && typeof NS.automation.setQueueStatus === "function") {
+        NS.automation.setQueueStatus(status);
+      }
+    };
+    setReplayState("ready", "");
     if (NS.automation && typeof NS.automation.resubscribe === "function") {
       NS.automation.resubscribe();
     }
-    setReplayState("ready", "");
     renderCounts();
     if (NS.stream) NS.stream.render();
   }
@@ -165,6 +175,9 @@
         : new contract.DeliveryEngine();
     }
     if (!NS.queue) NS.queue = new contract.NativeQueue();
+    if (NS.automation && typeof NS.automation.setMode === "function") {
+      NS.automation.setMode("loading");
+    }
     bindApp();
     if (!NS.api || typeof NS.api.list !== "function") {
       setReplayState("unavailable", tr("events-state-unavailable",

@@ -82,6 +82,11 @@ fn mapping_rows_stack_readably_on_narrow_surfaces() -> Result<(), String> {
     let html = suite("migration/migration.html")?;
     checks.matches(
         &html,
+        r#"(?s)^\s*<meta\s+name="viewport"\s+content="width=device-width, initial-scale=1\.0"\s*/?>[\s\S]*?<link\s+rel="stylesheet"\s+href="/suite/css/identity-tokens\.css"[\s\S]*?<link\s+rel="stylesheet"\s+href="/suite/migration/migration\.css""#,
+        "standalone mobile route carries a viewport meta, tokens and reflows instead of 980 px desktop",
+    );
+    checks.matches(
+        &html,
         r#"data-unmatched-queue tabindex="0" role="region"\s+aria-label="Unmatched queue" data-i18n-aria-label="migration-unmatched-title""#,
         "unmatched queue is a named keyboard scroller",
     );
@@ -235,7 +240,68 @@ fn mapping_virtualizer_measures_offsets_and_restores_stable_rows() -> Result<(),
         "gb-mig-map-target-value",
         "mapping rows render a readable full target",
     );
+    checks.contains(
+        &mapping,
+        "function identityLabel(row)",
+        "row controls derive a readable identity label",
+    );
+    checks.contains(
+        &mapping,
+        "return name + \" (\" + address + \")\";",
+        "identity label includes the address when it differs from the name",
+    );
+    checks.same(
+        mapping.matches("name: identityLabel(row)").count(),
+        3,
+        "checkbox and both target selects include the source address",
+    );
     checks.finish("4454_virtualizer")
+}
+
+#[test]
+fn mapping_preview_fixture_covers_long_duplicate_and_unmatched_rows() -> Result<(), String> {
+    let mut checks = Checks::new();
+    let preview = suite("migration/modules/00_preview.js")?;
+    for needle in [
+        "long.identity.with.shared.prefix.that.overflows.narrow.mapping.rows.",
+        "id: \"u-201\"",
+        "id: \"u-202\"",
+        "name: \"Person Same Name\"",
+        "id: \"u-203\"",
+        "id: \"u-204\"",
+        "match: \"duplicate\"",
+        "shared.destination@target.example",
+        "id: \"u-205\"",
+        "action: \"unmatched\"",
+    ] {
+        checks.contains(&preview, needle, format!("preview fixture includes {needle}"));
+    }
+    checks.contains(
+        &preview,
+        "address: longA",
+        "first long identity uses the shared-prefix address",
+    );
+    checks.contains(
+        &preview,
+        "address: longB",
+        "second long identity differs only at the end of the address",
+    );
+    checks.contains(
+        &preview,
+        "{ address: longTargetA, name: \"Person Same Name\" }",
+        "long destination targets stay selectable",
+    );
+    checks.contains(
+        &preview,
+        "{ address: longTargetB, name: \"Person Same Name\" }",
+        "second long destination target stays selectable",
+    );
+    checks.contains(
+        &preview,
+        "{ address: duplicateTarget, name: \"Duplicate Target\" }",
+        "duplicate destination target stays selectable",
+    );
+    checks.finish("4454_preview_fixture")
 }
 
 #[test]

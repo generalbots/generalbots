@@ -1,0 +1,27 @@
+# General Bots — ru — Кампании MVP (#4732)
+campaigns-mvp-channel-email = 📧 Email
+campaigns-mvp-channel-whatsapp = 💬 WhatsApp
+campaigns-mvp-channel-instagram = 📸 Instagram
+campaigns-mvp-channel-facebook = 📘 Facebook
+campaigns-mvp-channel-multi = 🔄 Мультиканальный
+campaigns-mvp-name-placeholder = напр., Приветственная серия
+campaigns-mvp-subject = Тема
+campaigns-mvp-subject-placeholder = напр., Специальное предложение для {{name}}
+campaigns-mvp-editor-placeholder = Напишите сообщение здесь…
+campaigns-mvp-toolbar-bold = Жирный
+campaigns-mvp-toolbar-italic = Курсив
+campaigns-mvp-toolbar-underline = Подчеркнутый
+campaigns-mvp-toolbar-heading = Заголовок
+campaigns-mvp-toolbar-subheading = Подзаголовок
+campaigns-mvp-toolbar-bullets = Маркированный список
+campaigns-mvp-toolbar-numbers = Нумерованный список
+campaigns-mvp-toolbar-link = Ссылка
+campaigns-mvp-toolbar-clear = Очистить форматирование
+campaigns-mvp-toolbar-ai-write = ✨ ИИ Написать
+campaigns-mvp-toolbar-ai-image = 🖼 ИИ Изображение
+campaigns-mvp-toolbar-variables = Переменные:
+campaigns-mvp-preview-title = 📺 Предпросмотр канала
+campaigns-mvp-preview-final-placeholder = Здесь появится предпросмотр
+campaigns-mvp-device-desktop = 🖥 Компьютер
+campaigns-mvp-to-ig = 🚀 Опубликовать в IG
+campaigns-mvp-media-empty = Изображений пока нет — нажмите 🖼 ИИ Изображение.

@@ -111,3 +111,13 @@ docs-review-perm-signoff = 签核
 docs-review-perm-manage = 管理权限
 docs-review-yes = 是
 docs-review-no = 否
+
+docs-review-docx-revisions = DOCX 修订
+docs-review-docx-original = 原始
+docs-review-docx-final = 最终
+docs-review-docx-worker-fallback = 浏览器预览不可用 — 显示服务器计算结果
+docs-review-docx-worker-late = 已忽略延迟的预览响应
+docs-review-docx-unavailable = 预览不可用 — 草稿未更改
+docs-review-docx-not-saved = 仅预览 — 未保存
+docs-review-docx-saved = 修订已保存
+docs-review-docx-none = 没有待处理的 DOCX 修订

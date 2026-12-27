@@ -8,9 +8,7 @@
     function t(key, fallback, params) {
         var text = window.gbT ? window.gbT(key, fallback, params) : fallback;
         text = text == null ? "" : String(text);
-        Object.keys(params || {}).forEach(function (name) {
-            text = text.split("{" + name + "}").join(String(params[name]));
-        });
+        Object.keys(params || {}).forEach(function (name) { text = text.split("{" + name + "}").join(String(params[name])); });
         return text;
     }
     function logError(err, where) {
@@ -36,13 +34,10 @@
     function contextFromParams(params) {
         params = params || {};
         var query = parseQuery();
-        var rawProject = params.project != null ? params.project : params.projectId != null ? params.projectId :
-            params.project_id != null ? params.project_id : query.project != null ? query.project :
-            query.projectId != null ? query.projectId : query.project_id;
+        var rawProject = params.project != null ? params.project : params.projectId != null ? params.projectId : params.project_id != null ? params.project_id : query.project != null ? query.project : query.projectId != null ? query.projectId : query.project_id;
         var project = rawProject == null ? "" : String(rawProject).trim();
         if (!project) return null;
-        var rawEnv = params.environment != null ? params.environment : params.env != null ? params.env :
-            query.environment != null ? query.environment : query.env;
+        var rawEnv = params.environment != null ? params.environment : params.env != null ? params.env : query.environment != null ? query.environment : query.env;
         return { project: project, env: normalizeEnv(rawEnv) };
     }
     function contextKey(context) { return context && context.project ? String(context.project) + "\u0000" + normalizeEnv(context.env) : ""; }
@@ -53,9 +48,7 @@
         var bound = app.terminalContext || null;
         return bound && live && !sameContext(live, bound) ? live : bound;
     }
-    function resultFor(context, state, container, vm) {
-        return { context: context, state: state, container: container || null, vm: vm || null, ok: state === "running" && !!container };
-    }
+    function resultFor(context, state, container, vm) { return { context: context, state: state, container: container || null, vm: vm || null, ok: state === "running" && !!container }; }
     function matchesContext(vm, context) {
         if (!vm || canonicalEnv(vm.env) !== context.env) return false;
         // A scoped terminal must never fall back to an unscoped/global VM.
@@ -64,37 +57,49 @@
     function isRunningVm(vm) { return String((vm && vm.status) || "").toLowerCase() === "running" && !!(vm.container_name && String(vm.container_name).trim()); }
     function contextFailureMessage(result) {
         var context = (result && result.context) || {};
-        var params = { env: context.env || "development",
-            status: (result && result.vm && result.vm.status) || "unknown" };
+        var params = { env: context.env || "development", status: (result && result.vm && result.vm.status) || "unknown" };
         switch (result && result.state) {
             case "failed": return t("terminal-context-vm-failed", "The {env} VM for this project failed to start. Use Run to retry it, then reopen the terminal.", params);
             case "stopped": return t("terminal-context-vm-stopped", "The {env} VM for this project is stopped. Use Run to start it, then reopen the terminal.", params);
-            case "not_running": return t("terminal-context-vm-not-running", "The {env} VM for this project is not running ({status}). Use Run to start it, then reopen the terminal.", params);
             case "missing": return t("terminal-context-no-vm", "No {env} VM exists for this project. Use Run to start it, then reopen the terminal.", params);
+            case "unavailable": return t("terminal-context-vm-unavailable", "The {env} VM provider is unavailable. Use Run to recover it, then reopen the terminal.", params);
+            case "busy": return t("terminal-context-vm-busy", "A VM operation for this project is already in progress. Try again when it finishes.", params);
+            case "not_running": return t("terminal-context-vm-not-running", "The {env} VM for this project is not running ({status}). Use Run to start it, then reopen the terminal.", params);
             case "forbidden": return t("terminal-context-forbidden", "You do not have access to this project's {env} VM.", params);
             default: return t("terminal-context-lookup-failed", "Could not verify this project's {env} VM. Use Run to start it, or try again.", params);
         }
     }
     function capabilityMessage() {
         var cfg = window.productConfig;
-        return cfg && cfg.terminal_available === false ? t("terminal-unavailable-agent-vm", "Terminal requires the agent VM, which is not available in this build.") : "";
+        if (window.GBTerminalAuth && typeof window.GBTerminalAuth.runtimeMessage === "function") return window.GBTerminalAuth.runtimeMessage();
+        if (cfg && cfg.terminal_available === false) return t("terminal-unavailable-agent-vm", "Terminal requires the agent VM, which is not available in this build.");
+        if (cfg && (cfg.agent_backend_unavailable || (cfg.agent_runtime_state && cfg.agent_runtime_state !== "ready" && cfg.agent_runtime_state !== "unsupported"))) {
+            return t("terminal-runtime-unavailable", "Agent runtime unavailable: {reason}", { reason: cfg.agent_backend_unavailable || t("terminal-runtime-unavailable-generic", "Install Incus (DEPENDENCIES.sh) and reopen the terminal.") });
+        }
+        return "";
     }
     function errorMessage(data, status, context) {
         var code = (data && (data.error || data.code)) || "";
         var detail = data && (data.message || data.error);
-        if (context && (code === "vm_not_found" || code === "vm_stopped" || code === "no_workspace_vm")) {
-            return contextFailureMessage({ context: context, state: code === "vm_stopped" ? "stopped" : "missing" });
-        }
+        var contextStates = { vm_not_found: "missing", no_workspace_vm: "missing", vm_stopped: "stopped", vm_failed: "failed", vm_unavailable: "unavailable", vm_busy: "busy" };
+        if (context && contextStates[code]) return contextFailureMessage({ context: context, state: contextStates[code], vm: { status: code.replace(/^vm_/, "") } });
         var map = {
+            agent_runtime_unavailable: ["terminal-runtime-unavailable", "Agent runtime unavailable: {reason}"],
             agent_vm_unavailable: ["terminal-unavailable-agent-vm", "Terminal requires the agent VM, which is not available in this build."],
             no_workspace_vm: ["terminal-hint-no-workspace-vm", "No workspace VM is available for your account."],
             vm_not_found: ["terminal-hint-start-vm", "Send a message in chat to start your workspace VM, then reopen the terminal."],
             vm_stopped: ["terminal-hint-start-vm", "Send a message in chat to start your workspace VM, then reopen the terminal."],
+            vm_busy: ["terminal-vm-busy", "A VM operation is already in progress. Try again when it finishes."],
             incus_unavailable: ["terminal-unavailable-incus", "Terminal needs Incus, but it is not available on this machine."],
             terminal_forbidden: ["terminal-unavailable-forbidden", "The terminal cannot access the workspace VM. Check the Incus permissions."],
+            csrf_validation_failed: ["terminal-error-csrf", "Session security token expired. Reload the page and try again."],
             not_found: ["terminal-unavailable-build", "Terminal is not available in this build."]
         };
-        if (map[code]) return t(map[code][0], map[code][1]);
+        if (map[code]) {
+            var params = code === "agent_runtime_unavailable" ? { reason: detail || t("terminal-runtime-unavailable-generic", "Install Incus (DEPENDENCIES.sh) and reopen the terminal.") } : undefined;
+            return t(map[code][0], map[code][1], params);
+        }
+        if (status === 401) return t("terminal-error-auth-required", "Sign in again to use the terminal.");
         if (status === 404) return t("terminal-unavailable-build", "Terminal is not available in this build.");
         return detail || t("terminal-error-http", "Request failed ({status})", { status: status });
     }
@@ -102,40 +107,49 @@
         message = message || {};
         var code = String(message.code || message.reason || message.error || "");
         var exitCode = typeof message.exit_code === "number" ? String(message.exit_code) : "?";
-        if (code === "attach_failed") {
-            return t("terminal-shell-attach-failed", "Could not attach to the VM shell (exit code {code}). Use Run to start the VM, then choose Reconnect.", { code: exitCode });
-        }
-        if (code === "process_exited" || code === "signal") {
-            return t("terminal-shell-exited", "The terminal shell exited (code {code}). Choose Reconnect to start a new shell.", { code: exitCode });
-        }
-        if (code === "terminated") {
-            return t("terminal-disconnected-hint", "Disconnected. Input is disabled; choose Reconnect to start a new shell.");
-        }
-        if (code === "vm_unavailable" || code === "vm_stopping") {
-            return t("terminal-vm-unavailable", "The workspace VM is unavailable. Use Run to start it, then choose Reconnect.");
-        }
-        if (code === "vm_not_found" || code === "vm_stopped" || code === "no_workspace_vm") {
-            return t("terminal-hint-start-vm", "Send a message in chat to start your workspace VM, then reopen the terminal.");
-        }
-        if (code === "terminal_forbidden") {
-            return t("terminal-unavailable-forbidden", "The terminal cannot access the workspace VM. Check the Incus permissions.");
-        }
-        if (message.message || message.error) {
-            return t("terminal-error-line", "Error: {message}", { message: message.message || message.error });
-        }
+        if (code === "attach_failed") return t("terminal-shell-attach-failed", "Could not attach to the VM shell (exit code {code}). Use Run to start the VM, then choose Reconnect.", { code: exitCode });
+        if (code === "process_exited" || code === "signal") return t("terminal-shell-exited", "The terminal shell exited (code {code}). Choose Reconnect to start a new shell.", { code: exitCode });
+        if (code === "terminated") return t("terminal-disconnected-hint", "Disconnected. Input is disabled; choose Reconnect to start a new shell.");
+        if (code === "vm_busy") return t("terminal-vm-busy", "A VM operation is already in progress. Try again when it finishes.");
+        if (code === "vm_unavailable" || code === "vm_stopping") return t("terminal-vm-unavailable", "The workspace VM is unavailable. Use Run to start it, then choose Reconnect.");
+        if (code === "vm_not_found" || code === "vm_stopped" || code === "no_workspace_vm") return t("terminal-hint-start-vm", "Send a message in chat to start your workspace VM, then reopen the terminal.");
+        if (code === "terminal_forbidden") return t("terminal-unavailable-forbidden", "The terminal cannot access the workspace VM. Check the Incus permissions.");
+        if (message.message || message.error) return t("terminal-error-line", "Error: {message}", { message: message.message || message.error });
         return t("terminal-connection-error", "Connection error.");
     }
     function authHeaders(json) {
+        if (window.GBTerminalAuth && typeof window.GBTerminalAuth.headers === "function") return window.GBTerminalAuth.headers(!!json);
         var headers = json ? { "Content-Type": "application/json" } : {};
-        var security = window.GBSecurity;
-        return security && typeof security.buildAuthHeaders === "function" ? security.buildAuthHeaders(headers) : headers;
+        if (window.GBSecurity && typeof window.GBSecurity.buildAuthHeaders === "function") headers = window.GBSecurity.buildAuthHeaders(headers);
+        var csrf = "";
+        try {
+            if (window.GBSecurity && typeof window.GBSecurity.getCsrfToken === "function") csrf = window.GBSecurity.getCsrfToken() || "";
+            if (!csrf && typeof document !== "undefined") {
+                var match = String(document.cookie || "").match(/(?:^|;\s*)csrf_token=([^;]+)/);
+                if (match) csrf = decodeURIComponent(match[1]);
+            }
+        } catch (e) { csrf = ""; }
+        if (csrf && !headers["X-CSRF-Token"]) headers["X-CSRF-Token"] = csrf;
+        return headers;
+    }
+    function postTerminalCreate(body) {
+        if (window.GBTerminalAuth && typeof window.GBTerminalAuth.postJson === "function") return window.GBTerminalAuth.postJson("/api/terminal/create", body);
+        var send = typeof window.fetch === "function" ? window.fetch.bind(window) : fetch;
+        var request = function () { return send("/api/terminal/create", { method: "POST", headers: authHeaders(true), credentials: "same-origin", body: JSON.stringify(body) }); };
+        return request().then(function (response) {
+            if (!response || response.status !== 403) return response;
+            var clone = typeof response.clone === "function" ? response.clone() : response;
+            return clone.json().catch(function () { return {}; }).then(function (data) {
+                if (!data || data.error !== "csrf_validation_failed") return response;
+                return send("/api/auth", { method: "GET", credentials: "same-origin", cache: "no-store" }).catch(function () { return null; }).then(request);
+            });
+        });
     }
     function isLive(generation, tab, app) { return generation === tab.generation && !tab.disposed && !app.disposed; }
     function releaseSessionId(id) {
         if (!id || typeof fetch !== "function") return;
         try {
-            fetch("/api/terminal/kill", { method: "POST", headers: authHeaders(true), credentials: "same-origin",
-                keepalive: true, body: JSON.stringify({ id: id }) }).catch(function (e) { logError(e, "terminal.release"); });
+            fetch("/api/terminal/kill", { method: "POST", headers: authHeaders(true), credentials: "same-origin", keepalive: true, body: JSON.stringify({ id: id }) }).catch(function (e) { logError(e, "terminal.release"); });
         } catch (e) { logError(e, "terminal.release"); }
     }
     function releaseTabSession(tab) {
@@ -169,9 +183,7 @@
         if (!isCurrent()) return resultFor(context, "stale", null, null);
         var response;
         try {
-            var fetcher = typeof options.fetch === "function"
-                ? options.fetch
-                : (typeof window.fetch === "function" ? window.fetch.bind(window) : null);
+            var fetcher = typeof options.fetch === "function" ? options.fetch : (typeof window.fetch === "function" ? window.fetch.bind(window) : null);
             if (!fetcher) throw new Error("fetch unavailable");
             response = await fetcher("/api/vibe/projects/" + encodeURIComponent(context.project) + "/vms", {
                 headers: authHeaders(false), credentials: "same-origin"
@@ -187,8 +199,7 @@
         try { if (response && typeof response.json === "function") data = await response.json(); }
         catch (e) { data = null; }
         if (!isCurrent()) return resultFor(context, "stale", null, null);
-        if (!ok) return status === 401 || status === 403
-            ? resultFor(context, "forbidden", null, null) : resultFor(context, "lookup_error", null, null);
+        if (!ok) return status === 401 || status === 403 ? resultFor(context, "forbidden", null, null) : resultFor(context, "lookup_error", null, null);
         if (!data || typeof data !== "object" || data.success === false) return resultFor(context, "lookup_error", null, null);
         var vms = data.vms || (data.data && data.data.vms) || [];
         if (!Array.isArray(vms)) return resultFor(context, "lookup_error", null, null);
@@ -200,6 +211,12 @@
         if (failed) return resultFor(context, "failed", null, failed);
         var stopped = matching.find(function (vm) { return String(vm.status || "").toLowerCase() === "stopped"; });
         if (stopped) return resultFor(context, "stopped", null, stopped);
+        var missing = matching.find(function (vm) { return String(vm.status || "").toLowerCase() === "missing"; });
+        if (missing) return resultFor(context, "missing", null, missing);
+        var unavailable = matching.find(function (vm) { return String(vm.status || "").toLowerCase() === "unavailable"; });
+        if (unavailable) return resultFor(context, "unavailable", null, unavailable);
+        var busy = matching.find(function (vm) { return String(vm.status || "").toLowerCase() === "busy"; });
+        if (busy) return resultFor(context, "busy", null, busy);
         return resultFor(context, "not_running", null, matching[0]);
     }
     async function resolveUserVm() {
@@ -235,24 +252,17 @@
         tab.state = "connecting";
         tab.term.options.disableStdin = true;
         tab.term.write("\x1b[36m" + t("terminal-connecting-to", "Connecting to VM {vm}…", { vm: container }) + "\x1b[0m\r\n");
-        var response = await fetch("/api/terminal/create", {
-            method: "POST", headers: authHeaders(true), body: JSON.stringify({ container: container })
-        });
+        var response = await postTerminalCreate({ container: container });
         var text = await response.text();
         var data = {};
         try { data = text ? JSON.parse(text) : {}; } catch (e) { data = { error: text }; }
-        if (!isLive(generation, tab, app)) {
-            if (data && data.id) releaseSessionId(data.id);
-            return;
-        }
+        if (!isLive(generation, tab, app)) { if (data && data.id) releaseSessionId(data.id); return; }
         if (context && !sameContext(currentContext(app), context)) {
             if (data && data.id) releaseSessionId(data.id);
             return connect(app, tab);
         }
         if (!response.ok || !data || !data.id) {
-            failTab(tab, app, "error", t("terminal-session-failed", "Terminal session failed — {error}", {
-                error: errorMessage(data, response.status, context)
-            }));
+            failTab(tab, app, "error", t("terminal-session-failed", "Terminal session failed — {error}", { error: errorMessage(data, response.status, context) }));
             return;
         }
         tab.sessionId = data.id;
@@ -426,22 +436,13 @@
         app.terminalContext = next;
         app.container = null;
         app.tabs.forEach(function (tab) {
-            if (tab && !tab.disposed) {
-                tab.attempts = 0;
-                tab.intentional = false;
-                connect(app, tab);
-            }
+            if (tab && !tab.disposed) { tab.attempts = 0; tab.intentional = false; connect(app, tab); }
         });
     }
-    if (window.document && typeof window.document.addEventListener === "function") {
-        window.document.addEventListener("gb:deep-link", handleDeepLink);
-    }
+    if (window.document && typeof window.document.addEventListener === "function") window.document.addEventListener("gb:deep-link", handleDeepLink);
     window.GBTerminalContext = {
         fromParams: contextFromParams, current: currentContext, key: contextKey, same: sameContext,
         resolve: resolveContext, message: contextFailureMessage, normalizeEnv: normalizeEnv
     };
-    window.GBTerminalSession = {
-        connect: connect, release: releaseTabSession, resolveContext: resolveContext,
-        contextFromParams: contextFromParams
-    };
+    window.GBTerminalSession = { connect: connect, release: releaseTabSession, resolveContext: resolveContext, contextFromParams: contextFromParams };
 })(window);

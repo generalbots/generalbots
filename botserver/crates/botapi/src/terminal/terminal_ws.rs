@@ -45,9 +45,18 @@ pub(super) async fn handle_terminal_ws(
         }
         Err(e) => {
             log::error!("Failed to create terminal session: {}", e);
+            let lower = e.to_ascii_lowercase();
+            let code = if lower.contains("incus") || lower.contains("not found") || lower.contains("no such file") {
+                "agent_runtime_unavailable"
+            } else {
+                "terminal_unavailable"
+            };
             let error_msg = serde_json::json!({
                 "type": "error",
-                "message": e
+                "state": "unavailable",
+                "code": code,
+                "error": code,
+                "message": "Terminal could not start on this host. Check the agent runtime (Incus) and try again."
             });
             if let Err(e) = sender.send(Message::Text(error_msg.to_string())).await {
                 warn!("Failed to send terminal error frame: {e}");

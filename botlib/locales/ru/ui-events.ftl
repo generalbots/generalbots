@@ -68,3 +68,22 @@ events-stream-retry = Повторить
 events-stream-retry-aria = Повторить подключение к потоку событий
 events-chat-denied = Для этого события Chat требуется сеанс администратора.
 events-chat-gone = Это событие больше не в хронологии. Выберите его снова, чтобы задать вопрос.
+
+# #4742 — MVP fixture, publish states and mark-review labels.
+events-mark-review = Пометить для проверки
+events-clear-mark = Снять пометку
+events-return-to-mark = Вернуться к пометке
+events-reveal-mark = Показать отмеченное событие
+events-marked = Отмечено
+events-mark-hidden = Отмеченное событие скрыто текущим фильтром.
+events-mark-evicted = Отмеченного события больше нет в сохранённой ленте.
+events-catalog-example-payload = evt_01J8Z3KQ2M · doc_456 · только метаданные (без тела)
+events-automation-loading = Загрузка очереди событий…
+events-automation-denied = Для публикации требуется учётная запись администратора.
+events-automation-unavailable = Публикация недоступна до восстановления службы событий.
+events-automation-publishing = Публикация {type}…
+events-automation-published = {type} опубликовано — событие {id}. Ожидание реакции встроенной подписки…
+events-automation-publish-denied = Нет прав на публикацию событий. Обратитесь к администратору.
+events-automation-publish-unavailable = Служба событий недоступна. Тестовое событие не опубликовано.
+events-automation-publish-uncertain = Подтверждение публикации потеряно. Обновите данные перед повторной публикацией.
+events-automation-reacted = Встроенная подписка среагировала на {type} ({id}).

@@ -3,6 +3,17 @@ use super::*;
 #[derive(Debug, Deserialize)]
 pub struct UiListQuery {
     pub search: Option<String>,
+    pub q: Option<String>,
+}
+
+impl UiListQuery {
+    pub fn effective_search(&self) -> Option<String> {
+        self.search
+            .clone()
+            .or_else(|| self.q.clone())
+            .map(|value| value.trim().to_string())
+            .filter(|value| !value.is_empty())
+    }
 }
 
 #[derive(Debug, Deserialize)]
@@ -108,7 +119,11 @@ pub(crate) fn render_workspace_row(
     )
 }
 
-pub(crate) fn render_page_item(page: &DbWorkspacePage, child_count: i64) -> String {
+pub(crate) fn render_page_item(
+    page: &DbWorkspacePage,
+    child_count: i64,
+    children_html: &str,
+) -> String {
     let title = html_escape(&page.title);
     let icon_escaped = page
         .icon_value
@@ -125,7 +140,7 @@ pub(crate) fn render_page_item(page: &DbWorkspacePage, child_count: i64) -> Stri
     let updated = page.updated_at.format("%Y-%m-%d %H:%M").to_string();
     let has_children = if child_count > 0 {
         format!(
-            r##"<button class="btn-expand" hx-get="/api/ui/workspaces/{workspace_id}/pages?parent_id={id}" hx-target="next .page-children" hx-swap="innerHTML">
+            r##"<button type="button" class="btn-expand" aria-label="Expand" data-i18n-aria-label="workspace-expand-page" hx-get="/api/ui/workspaces/{workspace_id}/pages?parent_id={id}" hx-target="next .page-children" hx-swap="innerHTML">
 <span class="expand-icon">▶</span>
 </button>"##
         )
@@ -141,11 +156,11 @@ pub(crate) fn render_page_item(page: &DbWorkspacePage, child_count: i64) -> Stri
 <a class="page-title" href="#" data-page-id="{id}">{title}</a>
 <span class="page-updated">{updated}</span>
 <div class="page-actions">
-
-<button class="btn btn-xs btn-danger" type="button" data-trash-page="{id}">Trash</button>
+<button class="btn btn-xs btn-secondary" type="button" hx-get="/api/ui/workspaces/current/pages/new?parent_id={id}" hx-target="#workspace-modal" hx-swap="innerHTML" title="Add subpage" data-i18n-title="workspace-add-subpage" aria-label="Add subpage" data-i18n-aria-label="workspace-add-subpage">+</button>
+<button class="btn btn-xs btn-danger" type="button" data-trash-page="{id}" data-i18n="workspace-page-trash">Trash</button>
 </div>
 </div>
-<div class="page-children"></div>
+<div class="page-children">{children_html}</div>
 </div>"##
     )
 }
@@ -168,7 +183,7 @@ pub async fn workspace_list(
         .filter(aiworkspaces::branch_id.eq(branch_id))
         .into_boxed();
 
-    if let Some(search) = &query.search {
+    if let Some(search) = query.effective_search() {
         let pattern = format!("%{search}%");
         q = q.filter(
             aiworkspaces::name
@@ -253,7 +268,7 @@ pub async fn workspace_cards(
         .filter(aiworkspaces::branch_id.eq(branch_id))
         .into_boxed();
 
-    if let Some(search) = &query.search {
+    if let Some(search) = query.effective_search() {
         let pattern = format!("%{search}%");
         q = q.filter(
             aiworkspaces::name

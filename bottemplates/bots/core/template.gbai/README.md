@@ -294,10 +294,10 @@ END IF
 
 ## Related Resources
 
-- [General Bots Documentation](../../docs/src/README.md)
-- [BASIC Dialog Reference](../../docs/src/chapter-06-gbdialog/README.md)
-- [Template Samples](../../docs/src/chapter-02/template-samples.md)
-- [Existing Templates](../README.md)
+- [General Bots Documentation](../../../../botbook/src/README.md)
+- [BASIC Dialog Reference](../../../../botbook/src/04-basic-scripting/README.md)
+- [Template Samples](../../../../botbook/src/02-architecture-packages/template-samples.md)
+- [Existing Templates](../../../README.md)
 
 ## Support
 

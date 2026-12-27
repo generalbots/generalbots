@@ -1,15 +1,14 @@
 use crate::auth::{resolve_user_id, resolve_user_name, SheetUser};
 use crate::collaboration::{broadcast_sheet_change, commit_cell_write, CellKey, WriteOutcome};
-use crate::formulas::{evaluate_formula, evaluate_formula_in};
 use crate::handlers::cascade::{
     preflight_recalc_with_graph, preflight_recalc_workbook, recalc_after_edit, CascadeOutcome,
 };
 use crate::handlers::cell_conflict::stale_write;
+use crate::handlers::write_validation;
 use crate::state::SheetState;
 use crate::storage::import::create_new_spreadsheet;
 use crate::types::{
-    CellData, CellStyle, CellUpdateRequest, CellUpdateResponse, FormatRequest, FormulaRequest, FormulaResult,
-    SaveResponse, Worksheet,
+    CellData, CellUpdateRequest, CellUpdateResponse,
 };
 use axum::{
     extract::{Extension, State},
@@ -20,7 +19,6 @@ use botcore::shared::analytics::record_office_recalc_optional;
 use botsheet_core::dependency_graph::DepGraph;
 use botsheet_core::limits::max_recalc_cells;
 use chrono::Utc;
-use std::collections::HashMap;
 use std::sync::Arc;
 
 /// Bounds enforced across the grid (#786): the desktop grid is
@@ -194,8 +192,37 @@ pub async fn handle_update_cell(
         return Err(error);
     }
 
-    // #2435: refuse the cascade before mutating, avoiding stale written values.
     let index = req.worksheet_index;
+    // #4834 — resolve the proposed typed value (including a formula result
+    // against the workbook state) and enforce every cell-validation rule
+    // before the cascade check, sequence reservation, history entry or write.
+    let (input, formula_text, force_text) = normalize_cell_input(&req);
+    let (value, formula, typed) = if let Some(formula_text) = formula_text {
+        let result = botsheet_core::engine::evaluate_typed_in(
+            &formula_text,
+            &sheet.worksheets,
+            req.worksheet_index,
+        );
+        (Some(result.display()), Some(formula_text), Some(result))
+    } else if force_text {
+        let typed = botsheet_core::engine::CellValue::Text(input.clone());
+        (Some(input.clone()), None, Some(typed))
+    } else {
+        let typed = botsheet_core::engine::CellValue::parse(&input);
+        (Some(input.clone()), None, Some(typed))
+    };
+    if let Some(proposed) = typed.as_ref() {
+        write_validation::check_cell(
+            &sheet,
+            req.worksheet_index,
+            req.row,
+            req.col,
+            proposed,
+        )
+        .map_err(|refusal| write_validation::refusal_http(&refusal, &req.sheet_id))?;
+    }
+
+    // #2435: refuse the cascade before mutating, avoiding stale written values.
     let recalc_started = std::time::Instant::now();
     // Multi-worksheet workbooks cascade across worksheets (#3203). The
     // topology is cached on the session and refreshed only for the edited
@@ -226,7 +253,6 @@ pub async fn handle_update_cell(
         )?;
     }
 
-    let (input, formula_text, force_text) = normalize_cell_input(&req);
     // #3208 — decide the write against the authoritative version before the
     // cell is touched. A stale cursor returns the version the client missed and
     // leaves the sheet (and the register) as they were.
@@ -247,20 +273,6 @@ pub async fn handle_update_cell(
     };
 
     let key = format!("{},{}", req.row, req.col);
-    let (value, formula, typed) = if let Some(formula_text) = formula_text {
-        let result = botsheet_core::engine::evaluate_typed_in(
-            &formula_text,
-            &sheet.worksheets,
-            req.worksheet_index,
-        );
-        (Some(result.display()), Some(formula_text), Some(result))
-    } else if force_text {
-        let typed = botsheet_core::engine::CellValue::Text(input.clone());
-        (Some(input.clone()), None, Some(typed))
-    } else {
-        let typed = botsheet_core::engine::CellValue::parse(&input);
-        (Some(input.clone()), None, Some(typed))
-    };
 
     let worksheet = &mut sheet.worksheets[req.worksheet_index];
     let cell = worksheet.data.entry(key).or_insert_with(|| CellData {
@@ -299,8 +311,38 @@ pub async fn handle_update_cell(
         )
     };
     let recalc_ms = recalc_started.elapsed().as_secs_f64() * 1000.0;
-    record_office_recalc_optional(Some(state.metrics_collector.as_ref()), recalc_ms, "sheet").await;
     sheet.updated_at = Utc::now();
+
+    let message = Some("Cell updated".to_string());
+    let response = match recalc_outcome {
+        CascadeOutcome::Sheet(outcome) => {
+            CellUpdateResponse::new(req.sheet_id.clone(), message, &outcome).with_seq(stamp.seq)
+        }
+        CascadeOutcome::Workbook(outcome) => {
+            let edited_sheet = sheet
+                .worksheets
+                .get(index)
+                .map(|worksheet| worksheet.name.clone())
+                .unwrap_or_default();
+            CellUpdateResponse::new_workbook(
+                req.sheet_id.clone(),
+                message,
+                &sheet.worksheets,
+                &edited_sheet,
+                &outcome,
+            )
+            .with_seq(stamp.seq)
+        }
+    };
+    // #3705 — do not hold the workbook write lock while awaiting telemetry
+    // or the collaboration broadcast: another editor's request and the peers'
+    // fan-out no longer queue behind this request's bookkeeping. Telemetry is
+    // detached like the paste path already does.
+    drop(sheet);
+    let metrics = Arc::clone(&state.metrics_collector);
+    tokio::spawn(async move {
+        record_office_recalc_optional(Some(metrics.as_ref()), recalc_ms, "sheet").await;
+    });
 
     broadcast_sheet_change(
         &req.sheet_id,
@@ -314,229 +356,10 @@ pub async fn handle_update_cell(
     )
     .await;
 
-    let message = Some("Cell updated".to_string());
-    let response = match recalc_outcome {
-        CascadeOutcome::Sheet(outcome) => {
-            CellUpdateResponse::new(req.sheet_id, message, &outcome).with_seq(stamp.seq)
-        }
-        CascadeOutcome::Workbook(outcome) => {
-            let edited_sheet = sheet
-                .worksheets
-                .get(index)
-                .map(|worksheet| worksheet.name.clone())
-                .unwrap_or_default();
-            CellUpdateResponse::new_workbook(
-                req.sheet_id,
-                message,
-                &sheet.worksheets,
-                &edited_sheet,
-                &outcome,
-            )
-            .with_seq(stamp.seq)
-        }
-    };
     Ok(Json(response))
 }
 
-// Toolbar requests are sparse patches. Updating a selection must preserve
-// each cell's own formatting, including styles imported from a workbook.
-fn apply_style_patch(current: &mut CellStyle, patch: &CellStyle) {
-    if let Some(value) = &patch.font_family {
-        current.font_family = Some(value.clone());
-    }
-    if let Some(value) = &patch.font_size {
-        current.font_size = Some(*value);
-    }
-    if let Some(value) = &patch.font_weight {
-        current.font_weight = Some(value.clone());
-    }
-    if let Some(value) = &patch.font_style {
-        current.font_style = Some(value.clone());
-    }
-    if let Some(value) = &patch.text_decoration {
-        current.text_decoration = Some(value.clone());
-    }
-    if let Some(value) = &patch.color {
-        current.color = Some(value.clone());
-    }
-    if let Some(value) = &patch.background {
-        current.background = Some(value.clone());
-    }
-    if let Some(value) = &patch.text_align {
-        current.text_align = Some(value.clone());
-    }
-    if let Some(value) = &patch.vertical_align {
-        current.vertical_align = Some(value.clone());
-    }
-    if let Some(value) = &patch.border {
-        current.border = Some(value.clone());
-    }
-}
-
-pub async fn handle_format_cells(
-    State(state): State<Arc<SheetState>>,
-    user: Option<Extension<SheetUser>>,
-    Json(req): Json<FormatRequest>,
-) -> Result<Json<SaveResponse>, (StatusCode, Json<serde_json::Value>)> {
-    let user_id = resolve_user_id(user.as_deref())?;
-
-    let session = state
-        .sessions
-        .get_or_load(&state, &user_id, &req.sheet_id)
-        .await
-        .map_err(|e| {
-            (
-                StatusCode::NOT_FOUND,
-                Json(serde_json::json!({ "error": e })),
-            )
-        })?;
-
-    let mut sheet = session.sheet.write().await;
-    if let Err(e) = botsheet_core::state::ensure_write_allowed(&user_id, &sheet) {
-        return Err((
-            StatusCode::FORBIDDEN,
-            Json(serde_json::json!({ "error": e })),
-        ));
-    }
-
-    if req.worksheet_index >= sheet.worksheets.len() {
-        return Err((
-            StatusCode::BAD_REQUEST,
-            Json(serde_json::json!({ "error": "Invalid worksheet index" })),
-        ));
-    }
-
-    let (start_row, start_col, end_row, end_col) = botsheet_core::types::bounds_from_request(
-        req.range.as_deref(),
-        req.start_row,
-        req.start_col,
-        req.end_row,
-        req.end_col,
-    );
-    // #3197 — formatting a protected range needs the `format` allowance; the
-    // check runs before the first cell is mutated.
-    if let Some(error) =
-        crate::handlers::policy::deny_block(&sheet.id, start_row, start_col, end_row, end_col, true)
-    {
-        return Err(error);
-    }
-    let worksheet = &mut sheet.worksheets[req.worksheet_index];
-    // The custom-number-format form sends only `format`, with an empty style;
-    // overwriting the style with that default would wipe existing fills.
-    let has_style = serde_json::to_value(&req.style)
-        .ok()
-        .and_then(|value| value.as_object().map(|object| !object.is_empty()))
-        .unwrap_or(true);
-
-    for row in start_row..=end_row {
-        for col in start_col..=end_col {
-            let key = format!("{},{}", row, col);
-            let cell = worksheet.data.entry(key).or_insert_with(|| CellData {
-                value: None,
-                typed: None,
-                formula: None,
-                style: None,
-                format: None,
-                note: None,
-                locked: None,
-                has_comment: None,
-                array_formula_id: None,
-            });
-            if has_style {
-                apply_style_patch(cell.style.get_or_insert_with(CellStyle::default), &req.style);
-            }
-            if let Some(format) = &req.format {
-                cell.format = Some(format.clone());
-            }
-        }
-    }
-
-    sheet.updated_at = Utc::now();
-
-    state.sessions.record(
-        &session,
-        &state,
-        &user_id,
-        "format",
-        serde_json::json!({
-            "sheet_id": req.sheet_id,
-            "worksheet_index": req.worksheet_index,
-            "start_row": start_row,
-            "start_col": start_col,
-            "end_row": end_row,
-            "end_col": end_col,
-        }),
-    );
-
-    Ok(Json(SaveResponse {
-        id: req.sheet_id,
-        success: true,
-        message: Some("Format applied".to_string()),
-    }))
-}
-
-pub async fn handle_evaluate_formula(
-    State(state): State<Arc<SheetState>>,
-    user: Option<Extension<SheetUser>>,
-    Json(req): Json<FormulaRequest>,
-) -> Result<Json<FormulaResult>, (StatusCode, Json<serde_json::Value>)> {
-    let user_id = resolve_user_id(user.as_deref())?;
-
-    let sheet = match state
-        .sessions
-        .get_or_load(&state, &user_id, &req.sheet_id)
-        .await
-    {
-        Ok(s) => {
-            let sheet = s.sheet.read().await;
-            sheet.clone()
-        }
-        Err(_) => {
-            return Ok(Json(evaluate_formula(
-                &req.formula,
-                &Worksheet {
-                    name: "temp".to_string(),
-                    data: HashMap::new(),
-                    column_widths: None,
-                    row_heights: None,
-                    frozen_rows: None,
-                    frozen_cols: None,
-                    merged_cells: None,
-                    filters: None,
-                    hidden_rows: None,
-                    validations: None,
-                    conditional_formats: None,
-                    charts: None,
-                    comments: None,
-                    protection: None,
-                    array_formulas: None,
-                    tables: None,
-                    hidden_columns: None,
-                    sheet_state: None,
-                    hyperlinks: None,
-                    print_setup: None,
-                    autofilter: None,
-                    row_page_breaks: None,
-                    column_page_breaks: None,
-                    images: None,
-                    print_areas: None,
-                    rich_text: None,
-                    pivots: None,
-                },
-            )));
-        }
-    };
-
-    if req.worksheet_index >= sheet.worksheets.len() {
-        return Err((
-            StatusCode::BAD_REQUEST,
-            Json(serde_json::json!({ "error": "Invalid worksheet index" })),
-        ));
-    }
-
-    let result = evaluate_formula_in(&req.formula, &sheet.worksheets, req.worksheet_index);
-    Ok(Json(result))
-}
+pub use super::cell_ops_format::{handle_evaluate_formula, handle_format_cells};
 
 #[cfg(test)]
 #[path = "cell_ops_tests.rs"]

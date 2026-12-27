@@ -107,6 +107,8 @@ pub async fn create_voucher(
     }
 
     let plan = canonical_voucher_plan(&body.plan.unwrap_or_else(|| "shared".to_string()));
+    let plan = botbilling::entitlements::resolve_plan_key_for_contract(Some(&plan), None, 0)
+        .map_err(|error| (StatusCode::BAD_REQUEST, error.to_string()))?;
     let max_uses = body.max_uses.unwrap_or(1);
     let code = generate_voucher_code(trial_days);
     let id = Uuid::new_v4();
@@ -308,8 +310,12 @@ pub async fn redeem_voucher(
             "Trial INSERT is missing branch scope".to_string(),
         ));
     }
+    let canonical_plan = canonical_voucher_plan(&voucher.plan);
+    let canonical_plan =
+        botbilling::entitlements::resolve_plan_key_for_contract(Some(&canonical_plan), None, 0)
+            .map_err(|error| (StatusCode::BAD_REQUEST, error.to_string()))?;
     let insert_sql = format!(
-        "INSERT INTO billing_recurring ({}) VALUES ($1, $2, $3, $4, $5, $6, 'trialing', $7, $8, $9, $10, $11, $12, $13, NULL, 0, $14, $14)",
+        "INSERT INTO billing_recurring ({}) VALUES ($1, $2, $3, $4, $5, $6, 'trialing', $7, $8, $9, $10, $11, $12, $13, NULL, 0, $14, $14, $15)",
         TRIAL_SUBSCRIPTION_COLUMNS.join(", ")
     );
 
@@ -331,13 +337,14 @@ pub async fn redeem_voucher(
                 .bind::<diesel::sql_types::Text, _>("USD")
                 .bind::<diesel::sql_types::Nullable<diesel::sql_types::Text>, _>(Some(format!(
                     "{} - {} Day Trial (Voucher {})",
-                    canonical_voucher_plan(&voucher.plan),
+                    canonical_plan,
                     voucher.trial_days,
                     voucher.code
                 )))
                 .bind::<diesel::sql_types::Date, _>(trial_end_date)
                 .bind::<diesel::sql_types::Date, _>(now.date_naive())
                 .bind::<diesel::sql_types::Timestamptz, _>(now)
+                .bind::<diesel::sql_types::Text, _>(&canonical_plan)
                 .execute(tx)?;
 
             // 5. Register redemption record — same verified scope.
@@ -388,7 +395,7 @@ pub async fn redeem_voucher(
         "voucher": voucher.code,
         "subscription": {
             "id": sub_id,
-            "plan": canonical_voucher_plan(&voucher.plan),
+            "plan": canonical_plan,
             "status": "trialing",
             "trial_days": voucher.trial_days,
             "trial_end": trial_end_date.to_string(),

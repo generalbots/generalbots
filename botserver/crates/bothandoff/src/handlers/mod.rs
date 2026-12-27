@@ -19,6 +19,7 @@ use crate::storage::ensure_schema_sync;
 mod agents;
 mod analytics;
 mod conversation;
+mod fixture;
 mod queue;
 mod transcripts;
 mod transfer;
@@ -28,6 +29,7 @@ pub use analytics::{
     get_analytics, get_sla, list_channels, list_csat, list_deflection, rate_session,
 };
 pub use conversation::{list_messages, post_message};
+pub use fixture::seed_fixture;
 pub use queue::{claim_item, resolve_item};
 pub(crate) use queue::list_queue;
 pub use transcripts::{get_transcript, list_transcripts};

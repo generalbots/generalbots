@@ -1,8 +1,10 @@
 use super::*;
 use crate::types::{
-    embed_policy_in_workbook_json, embed_settings_in_workbook_json, enterprise_policy,
-    policy_from_workbook_bytes, set_enterprise_policy, set_workbook_settings,
-    settings_from_workbook_bytes, workbook_settings,
+    embed_policy_in_workbook_json, embed_scenarios_in_workbook_json,
+    embed_settings_in_workbook_json, enterprise_policy, policy_from_workbook_bytes,
+    scenarios_from_workbook_bytes, set_enterprise_policy, set_workbook_scenarios,
+    set_workbook_settings, settings_from_workbook_bytes, workbook_scenarios,
+    workbook_settings,
 };
 
 pub async fn save_sheet_to_drive(
@@ -46,6 +48,8 @@ pub async fn persist_sheet_to_drive(
     // key), so a policy change and a save can never disagree about what is
     // stored and no new table is needed.
     let content = embed_policy_in_workbook_json(&content, &enterprise_policy(&sheet.id))?;
+    let content =
+        embed_scenarios_in_workbook_json(&content, &workbook_scenarios(&sheet.id))?;
 
     drive
         .put_object("gbo", &path, content.into_bytes(), "application/json")
@@ -109,7 +113,38 @@ pub async fn load_sheet_from_drive(
         serde_json::from_slice(&bytes).map_err(|e| format!("Failed to parse sheet: {e}"))?;
     set_workbook_settings(&sheet.id, settings_from_workbook_bytes(&bytes));
     set_enterprise_policy(&sheet.id, policy_from_workbook_bytes(&bytes));
+    set_workbook_scenarios(&sheet.id, scenarios_from_workbook_bytes(&bytes));
 
+    Ok(sheet)
+}
+
+/// Parses a workbook and applies the shared-load ACL/read gate without
+/// recalculating or mutating persisted formula caches. The status endpoint
+/// uses this to report honest cache coverage.
+fn parse_persisted_sheet(
+    bytes: &[u8],
+    user_id: &str,
+    shared: Option<&SharedSheetAccess>,
+) -> Result<crate::types::Spreadsheet, String> {
+    let mut sheet: crate::types::Spreadsheet =
+        serde_json::from_slice(bytes).map_err(|e| format!("Failed to parse sheet: {e}"))?;
+    set_workbook_settings(&sheet.id, settings_from_workbook_bytes(bytes));
+    set_enterprise_policy(&sheet.id, policy_from_workbook_bytes(bytes));
+    set_workbook_scenarios(&sheet.id, scenarios_from_workbook_bytes(bytes));
+
+    if let Some(access) = shared {
+        // The collab grant is the source of truth for a shared workbook. Its
+        // owner namespace is the folder we just read; project the caller's
+        // role onto the workbook so every existing read/write gate sees it.
+        sheet.owner_id = access.owner_id.clone();
+        for (key, role) in &access.acl {
+            sheet.acl.insert(key.clone(), role.clone());
+        }
+    }
+
+    if !can_read_sheet(user_id, &sheet) {
+        return Err("Access denied: sheet is not shared with this user".to_string());
+    }
     Ok(sheet)
 }
 
@@ -122,20 +157,7 @@ fn decode_loaded_sheet(
     user_id: &str,
     shared: Option<&SharedSheetAccess>,
 ) -> Result<crate::types::Spreadsheet, String> {
-    let mut sheet: crate::types::Spreadsheet =
-        serde_json::from_slice(bytes).map_err(|e| format!("Failed to parse sheet: {e}"))?;
-    set_workbook_settings(&sheet.id, settings_from_workbook_bytes(bytes));
-    set_enterprise_policy(&sheet.id, policy_from_workbook_bytes(bytes));
-
-    if let Some(access) = shared {
-        // The collab grant is the source of truth for a shared workbook. Its
-        // owner namespace is the folder we just read; project the caller's
-        // role onto the workbook so every existing read/write gate sees it.
-        sheet.owner_id = access.owner_id.clone();
-        for (key, role) in &access.acl {
-            sheet.acl.insert(key.clone(), role.clone());
-        }
-    }
+    let mut sheet = parse_persisted_sheet(bytes, user_id, shared)?;
 
     // Workbooks saved before import-time recalculation (and packages generated
     // with formulas but no cached results) still hold empty formula cells.
@@ -151,18 +173,14 @@ fn decode_loaded_sheet(
         log::info!("sheet {sheet_id} refreshed {refreshed} chart series on load");
     }
 
-    if !can_read_sheet(user_id, &sheet) {
-        return Err("Access denied: sheet is not shared with this user".to_string());
-    }
-
     Ok(sheet)
 }
 
-pub async fn load_sheet_by_id(
+async fn fetch_sheet_bytes_by_id(
     state: &SheetState,
     user_id: &str,
     sheet_id: &str,
-) -> Result<crate::types::Spreadsheet, String> {
+) -> Result<(Vec<u8>, Option<SharedSheetAccess>), String> {
     // A missing id would otherwise become a degenerate S3 GET of `sheets/.json`
     // whose raw storage error leaked to the client — validate it first.
     if sheet_id.trim().is_empty() {
@@ -174,8 +192,8 @@ pub async fn load_sheet_by_id(
         .ok_or_else(|| "Drive not available".to_string())?;
 
     let own_path = format!("{}/{}.json", get_user_sheets_path(user_id), sheet_id);
-    let own_bytes = match drive.get_object("gbo", &own_path).await {
-        Ok(bytes) => bytes,
+    match drive.get_object("gbo", &own_path).await {
+        Ok(bytes) => Ok((bytes, None)),
         Err(error) => {
             if !drive_error_is_not_found(&error) {
                 log::error!("sheet load of {own_path} failed: {error}");
@@ -207,11 +225,30 @@ pub async fn load_sheet_by_id(
                     "Failed to load sheet".to_string()
                 }
             })?;
-            return decode_loaded_sheet(&bytes, sheet_id, user_id, Some(&access));
+            Ok((bytes, Some(access)))
         }
-    };
+    }
+}
 
-    decode_loaded_sheet(&own_bytes, sheet_id, user_id, None)
+pub async fn load_sheet_by_id(
+    state: &SheetState,
+    user_id: &str,
+    sheet_id: &str,
+) -> Result<crate::types::Spreadsheet, String> {
+    let (bytes, shared) = fetch_sheet_bytes_by_id(state, user_id, sheet_id).await?;
+    decode_loaded_sheet(&bytes, sheet_id, user_id, shared.as_ref())
+}
+
+/// Loads the persisted workbook for read-only status reporting **without**
+/// recalculating or refreshing its formula caches, so an uncached formula is
+/// still reported honestly as `missing_cache` (#4690).
+pub async fn load_persisted_sheet_by_id(
+    state: &SheetState,
+    user_id: &str,
+    sheet_id: &str,
+) -> Result<crate::types::Spreadsheet, String> {
+    let (bytes, shared) = fetch_sheet_bytes_by_id(state, user_id, sheet_id).await?;
+    parse_persisted_sheet(&bytes, user_id, shared.as_ref())
 }
 
 /// Resolves the app's `current` placeholder to the caller's newest workbook.

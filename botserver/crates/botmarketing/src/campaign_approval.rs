@@ -264,6 +264,8 @@ pub async fn campaign_recipients(
         .get()
         .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, format!("DB error: {e}")))?;
     let campaign = load_campaign(&mut conn, &headers, id)?;
+    let summary = crate::campaign_recipients::campaign_recipient_summary(&mut conn, id)
+        .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, format!("Recipient summary error: {e}")))?;
     let metrics = metrics_object(campaign.metrics.clone());
     let approval = metrics.get("approval").cloned().unwrap_or(json!({"state":"none"}));
     if targeted(&campaign) {
@@ -273,7 +275,7 @@ pub async fn campaign_recipients(
         return Ok(Json(json!({
             "campaign_id": id, "recipients": audience.contacts.len(), "excluded": audience.excluded,
             "items": items, "approval": approval, "fingerprint": audience.fingerprint,
-            "updated_at": campaign.updated_at
+            "summary": summary, "updated_at": campaign.updated_at
         })));
     }
     // The wizard stores a bare WireSegment under `metrics.segment` (the same
@@ -282,47 +284,59 @@ pub async fn campaign_recipients(
         .get("segment")
         .and_then(|value| serde_json::from_value(value.clone()).ok());
 
-    let (recipients, excluded, items) = match wire {
-        Some(segment) => {
-            let preview = preview_wire_segment(&mut conn, campaign.branch_id, &segment)
-                .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, format!("Preview error: {e}")))?;
-            (
-                preview.matched,
-                preview.suppressed,
-                serde_json::to_value(preview.matches).unwrap_or_else(|_| json!([])),
-            )
-        }
-        None => {
-            // No structured segment saved: every contact in the branch is a
-            // candidate, minus the consent-suppressed addresses.
-            let suppressed = suppressed_xrm_emails(&mut conn, campaign.branch_id)
-                .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, format!("Suppression query: {e}")))?;
-            let rows: Vec<(Uuid, Option<String>, Option<String>)> = crate::schema::xrm_contacts::table
-                .filter(crate::schema::xrm_contacts::branch_id.eq(campaign.branch_id))
-                .select((
-                    crate::schema::xrm_contacts::id,
-                    crate::schema::xrm_contacts::email,
-                    crate::schema::xrm_contacts::first_name,
-                ))
-                .load(&mut conn)
-                .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, format!("Query error: {e}")))?;
-            let mut recipients = 0i64;
-            let mut items = Vec::new();
-            for (contact_id, email, first_name) in rows {
-                let address = email.unwrap_or_else(Default::default);
-                if suppressed.contains(&address.trim().to_lowercase()) {
-                    continue;
-                }
-                recipients += 1;
-                if items.len() < 10 {
-                    items.push(json!({
-                        "id": contact_id,
-                        "email": address,
-                        "name": first_name.unwrap_or_else(Default::default),
-                    }));
-                }
+    let (recipients, excluded, items) = if summary.total > 0 {
+        // #4640 — appended/mid-run recipients are rows in marketing_recipients;
+        // they are the source of truth once the campaign owns a queue, so the
+        // monitor refreshes after Add recipients instead of showing a stale
+        // branch/segment preview count.
+        (
+            summary.total.saturating_sub(summary.suppressed),
+            summary.suppressed,
+            json!([]),
+        )
+    } else {
+        match wire {
+            Some(segment) => {
+                let preview = preview_wire_segment(&mut conn, campaign.branch_id, &segment)
+                    .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, format!("Preview error: {e}")))?;
+                (
+                    preview.matched,
+                    preview.suppressed,
+                    serde_json::to_value(preview.matches).unwrap_or_else(|_| json!([])),
+                )
             }
-            (recipients, suppressed.len() as i64, json!(items))
+            None => {
+                // No structured segment saved: every contact in the branch is a
+                // candidate, minus the consent-suppressed addresses.
+                let suppressed = suppressed_xrm_emails(&mut conn, campaign.branch_id)
+                    .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, format!("Suppression query: {e}")))?;
+                let rows: Vec<(Uuid, Option<String>, Option<String>)> = crate::schema::xrm_contacts::table
+                    .filter(crate::schema::xrm_contacts::branch_id.eq(campaign.branch_id))
+                    .select((
+                        crate::schema::xrm_contacts::id,
+                        crate::schema::xrm_contacts::email,
+                        crate::schema::xrm_contacts::first_name,
+                    ))
+                    .load(&mut conn)
+                    .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, format!("Query error: {e}")))?;
+                let mut recipients = 0i64;
+                let mut items = Vec::new();
+                for (contact_id, email, first_name) in rows {
+                    let address = email.unwrap_or_else(Default::default);
+                    if suppressed.contains(&address.trim().to_lowercase()) {
+                        continue;
+                    }
+                    recipients += 1;
+                    if items.len() < 10 {
+                        items.push(json!({
+                            "id": contact_id,
+                            "email": address,
+                            "name": first_name.unwrap_or_else(Default::default),
+                        }));
+                    }
+                }
+                (recipients, suppressed.len() as i64, json!(items))
+            }
         }
     };
 
@@ -332,6 +346,7 @@ pub async fn campaign_recipients(
         "excluded": excluded,
         "items": items,
         "approval": approval,
+        "summary": summary,
         "branch_id": campaign.branch_id,
     })))
 }

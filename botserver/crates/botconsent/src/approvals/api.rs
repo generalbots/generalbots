@@ -32,20 +32,25 @@ pub(super) fn approvals(service: &Arc<ConsentService>) -> &ApprovalStore {
 struct TenantRow {
     #[diesel(sql_type = diesel::sql_types::Text)]
     tenant: String,
+    #[diesel(sql_type = diesel::sql_types::Text)]
+    branch: String,
 }
 
-/// Resolves a user's tenant strictly from persisted membership. No header,
-/// query parameter or request body can influence this value.
-fn tenant_of_user(
+/// Resolves a user's tenant and default branch strictly from persisted
+/// membership. No header, query parameter or request body can influence them.
+fn scope_of_user(
     pool: &crate::DbPool,
     user_id: Uuid,
     default_only: bool,
-) -> ApiResult<Option<String>> {
+) -> ApiResult<Option<(String, String)>> {
     let mut conn = pool
         .get()
         .map_err(|e| internal_error(e, "botconsent::approvals::pool"))?;
     diesel::sql_query(
-        "SELECT COALESCE(o.tenant_id::text, o.org_id::text) AS tenant \
+        "SELECT COALESCE(o.tenant_id::text, o.org_id::text) AS tenant, \
+                COALESCE((SELECT b.id::text FROM branches b \
+                          WHERE b.org_id = o.org_id AND COALESCE(b.is_active, true) = true \
+                          ORDER BY b.created_at ASC, b.id ASC LIMIT 1), '') AS branch \
          FROM users u \
          JOIN user_organizations uo ON uo.user_id = u.id \
          JOIN organizations o ON o.org_id = uo.org_id \
@@ -57,7 +62,7 @@ fn tenant_of_user(
     .bind::<diesel::sql_types::Bool, _>(default_only)
     .get_result::<TenantRow>(&mut conn)
     .optional()
-    .map(|row| row.map(|r| r.tenant))
+    .map(|row| row.map(|r| (r.tenant, r.branch)))
     .map_err(|e| internal_error(e, "botconsent::approvals::tenant_lookup"))
 }
 
@@ -70,9 +75,13 @@ pub(super) fn principal(
 ) -> ApiResult<CallerPrincipal> {
     let user_id = crate::api::require_consent_user(headers, &service.pool)
         .map_err(|(status, message)| api_error(status, "unauthorized", message))?;
-    let tenant =
-        tenant_of_user(&service.pool, user_id, true)?.unwrap_or_else(|| user_id.to_string());
-    Ok(CallerPrincipal::new(user_id, tenant))
+    let scope = match scope_of_user(&service.pool, user_id, true)? {
+        Some(scope) => Some(scope),
+        None => scope_of_user(&service.pool, user_id, false)?,
+    };
+    let (tenant, branch) =
+        scope.unwrap_or_else(|| (user_id.to_string(), String::new()));
+    Ok(CallerPrincipal::new(user_id, tenant).with_branch(branch))
 }
 
 /// A delegation target must be an active user whose membership includes the
@@ -181,6 +190,7 @@ pub fn router() -> Router<Arc<ConsentService>> {
     Router::new()
         .route("/api/approvals", post(create).get(list))
         .route("/api/approvals/sla-sweep", post(sla_sweep))
+        .route("/api/approvals/fixture", post(super::fixture_api::seed_fixture))
         .route("/api/approvals/:id", get(get_approval))
         .route("/api/approvals/:id/revision", get(super::revision_api::get_revision))
         .route(
@@ -236,6 +246,7 @@ pub async fn list(
     headers: HeaderMap,
 ) -> ApiResult<Json<serde_json::Value>> {
     let caller = principal(&service, &headers)?;
+    super::fixture_api::ensure_sample_fixture(approvals(&service), &caller);
     let rows = approvals(&service)
         .list(&caller.tenant)
         .map_err(|e| domain_error(&e))?;

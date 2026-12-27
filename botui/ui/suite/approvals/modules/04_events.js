@@ -139,34 +139,30 @@
     });
   }
 
+  function routeStep(id, title, mode, kind, approvers, sla, escalateTo) {
+    return {
+      id: id, title: title, mode: mode, kind: kind, approvers: approvers,
+      groups: [], sla_secs: sla, escalate_to: escalateTo, quorum: 0
+    };
+  }
+
   function buildRoute() {
     var reviewers = value("apprReviewers").split(",").map(function (s) { return s.trim(); })
       .filter(function (s) { return s.length > 0; });
+    var approver = value("apprCfo");
+    var signer = value("apprSigner");
     var sla = parseInt(value("apprSla"), 10);
     if (!isFinite(sla) || sla < 1) sla = 3600;
-    return [
-      {
-        id: "reviewers", title: t("approvals-step-reviewers", "Parallel reviewers"),
-        mode: "parallel", kind: "review", approvers: reviewers, groups: [],
-        sla_secs: sla, escalate_to: "chief-of-staff", quorum: 0
-      },
-      {
-        id: "approver", title: t("approvals-step-approver", "Authorized approver"),
-        mode: "sequential", kind: "approval", approvers: [value("apprCfo")],
-        groups: [], sla_secs: 0, escalate_to: null, quorum: 0
-      },
-      {
-        id: "esign", title: t("approvals-step-signature", "Electronic signature"),
-        mode: "sequential", kind: "signature", approvers: [value("apprSigner")],
-        groups: [], sla_secs: 0, escalate_to: null, quorum: 0
-      }
-    ];
+    var steps = [];
+    if (reviewers.length) steps.push(routeStep("reviewers", t("approvals-step-reviewers", "Parallel reviewers"), "parallel", "review", reviewers, sla, approver || "chief-of-staff"));
+    if (approver) steps.push(routeStep("approver", t("approvals-step-approver", "Authorized approver"), "sequential", "approval", [approver], 0, null));
+    if (signer) steps.push(routeStep("esign", t("approvals-step-signature", "Electronic signature"), "sequential", "signature", [signer], 0, null));
+    return steps;
   }
 
   function create(event) {
     event.preventDefault();
     var input = {
-      tenant: "default",
       doc_id: value("apprDocId"),
       doc_class: value("apprDocClass") || "contract",
       title: value("apprDocTitle"),
@@ -179,10 +175,16 @@
       }), true);
       return Promise.resolve(null);
     }
+    var steps = buildRoute();
+    if (!steps.length) {
+      A.setStatus(t("approvals-error-route",
+        "Add at least one reviewer, approver or signer before routing."), true);
+      return Promise.resolve(null);
+    }
     return api.createApproval(input).then(function (payload) {
       var id = payload.approval.id;
       return api.routeApproval(id, {
-        steps: buildRoute(),
+        steps: steps,
         message: value("apprDocTitle"),
         due_at: null
       }).then(function (routed) {
@@ -393,7 +395,10 @@
         var delegations = updated && updated.delegations;
         var last = delegations && delegations.length ? delegations[delegations.length - 1] : null;
         var message = last
-          ? t("approvals-field-owner") + ": " + last.to + " · " + A.statusLabel(updated.status)
+          ? A.format("approvals-delegate-done", {
+            to: last.to,
+            status: A.statusLabel(updated.status)
+          })
           : A.statusLabel(updated ? updated.status : record.status);
         result(message, false);
         return payload;

@@ -6,6 +6,18 @@ pub async fn insert_row(
     Path(name): Path<String>,
     Json(payload): Json<serde_json::Value>,
 ) -> Result<Json<ApiResult>, (StatusCode, Json<serde_json::Value>)> {
+    require_database_admin(&headers)?;
+    insert_row_authorized(State(state), headers, Path(name), Json(payload)).await
+}
+
+/// Caller must already have enforced administrator authorization (chat
+/// catalog admin-only verbs). HTTP routes use [`insert_row`].
+pub async fn insert_row_authorized(
+    State(state): State<Arc<AppState>>,
+    headers: HeaderMap,
+    Path(name): Path<String>,
+    Json(payload): Json<serde_json::Value>,
+) -> Result<Json<ApiResult>, (StatusCode, Json<serde_json::Value>)> {
     let bot_id = extract_bot_id(&headers)?;
     let safe_name = sanitize_identifier(&name);
     if safe_name != name {
@@ -67,6 +79,17 @@ pub async fn delete_row(
     headers: HeaderMap,
     Path((name, id)): Path<(String, String)>,
 ) -> Result<Json<ApiResult>, (StatusCode, Json<serde_json::Value>)> {
+    require_database_admin(&headers)?;
+    delete_row_authorized(State(state), headers, Path((name, id))).await
+}
+
+/// Caller must already have enforced administrator authorization (chat
+/// catalog admin-only verbs). HTTP routes use [`delete_row`].
+pub async fn delete_row_authorized(
+    State(state): State<Arc<AppState>>,
+    headers: HeaderMap,
+    Path((name, id)): Path<(String, String)>,
+) -> Result<Json<ApiResult>, (StatusCode, Json<serde_json::Value>)> {
     let bot_id = extract_bot_id(&headers)?;
     let safe_name = sanitize_identifier(&name);
     if safe_name != name {
@@ -109,6 +132,17 @@ pub async fn delete_row(
     }))
 }
 pub async fn create_table(
+    State(state): State<Arc<AppState>>,
+    headers: HeaderMap,
+    Json(payload): Json<CreateTableRequest>,
+) -> Result<Json<ApiResult>, (StatusCode, Json<serde_json::Value>)> {
+    require_database_admin(&headers)?;
+    create_table_authorized(State(state), headers, Json(payload)).await
+}
+
+/// Caller must already have enforced administrator authorization (chat
+/// catalog admin-only verbs). HTTP routes use [`create_table`].
+pub async fn create_table_authorized(
     State(state): State<Arc<AppState>>,
     headers: HeaderMap,
     Json(payload): Json<CreateTableRequest>,
@@ -167,6 +201,18 @@ pub async fn create_table(
     }))
 }
 pub async fn alter_table(
+    State(state): State<Arc<AppState>>,
+    headers: HeaderMap,
+    Path(name): Path<String>,
+    Json(payload): Json<AlterTableRequest>,
+) -> Result<Json<ApiResult>, (StatusCode, Json<serde_json::Value>)> {
+    require_database_admin(&headers)?;
+    alter_table_authorized(State(state), headers, Path(name), Json(payload)).await
+}
+
+/// Caller must already have enforced administrator authorization (chat
+/// catalog admin-only verbs). HTTP routes use [`alter_table`].
+pub async fn alter_table_authorized(
     State(state): State<Arc<AppState>>,
     headers: HeaderMap,
     Path(name): Path<String>,
@@ -241,6 +287,17 @@ pub async fn alter_table(
     }))
 }
 pub async fn drop_table(
+    State(state): State<Arc<AppState>>,
+    headers: HeaderMap,
+    Path(name): Path<String>,
+) -> Result<Json<ApiResult>, (StatusCode, Json<serde_json::Value>)> {
+    require_database_admin(&headers)?;
+    drop_table_authorized(State(state), headers, Path(name)).await
+}
+
+/// Caller must already have enforced administrator authorization (chat
+/// catalog admin-only verbs). HTTP routes use [`drop_table`].
+pub async fn drop_table_authorized(
     State(state): State<Arc<AppState>>,
     headers: HeaderMap,
     Path(name): Path<String>,

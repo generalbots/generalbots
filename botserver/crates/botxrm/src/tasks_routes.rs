@@ -12,6 +12,15 @@ use uuid::Uuid;
 use super::tasks_service::TasksIntegrationService;
 use super::tasks_types::*;
 
+/// Authenticated actor for contact-task audit columns. Accepts both verified
+/// JWTs and opaque suite sessions (Bearer or `gb-access-token` cookie) and
+/// folds directory subjects to the canonical `users.id`.
+fn request_actor_id(headers: &HeaderMap) -> Uuid {
+    botsecurity_core::tenant::user_id_from_request(headers)
+        .and_then(|subject| botsecurity_core::canonical_identity::canonical_user_id(&subject))
+        .unwrap_or_else(Uuid::nil)
+}
+
 pub fn tasks_integration_routes() -> Router<Arc<crate::CrateState>> {
     Router::new()
         // #3069 — the suite proxies only /api/* to botserver. Without this
@@ -49,7 +58,7 @@ async fn assign_contact_handler(
 ) -> impl IntoResponse {
     let service = TasksIntegrationService::new(state.db_pool.clone());
     let branch_id = crate::scope::branch_from_jwt_pool(&headers, &state.db_pool).unwrap_or_else(|| state.get_bot_context());
-    match service.assign_contact_to_task(branch_id, task_id, &request, Uuid::nil()).await {
+    match service.assign_contact_to_task(branch_id, task_id, &request, request_actor_id(&headers)).await {
         Ok(tc) => Json(tc).into_response(),
         Err(e) => e.into_response(),
     }
@@ -63,7 +72,7 @@ async fn bulk_assign_contacts_handler(
 ) -> impl IntoResponse {
     let service = TasksIntegrationService::new(state.db_pool.clone());
     let branch_id = crate::scope::branch_from_jwt_pool(&headers, &state.db_pool).unwrap_or_else(|| state.get_bot_context());
-    match service.bulk_assign_contacts(branch_id, task_id, &request, Uuid::nil()).await {
+    match service.bulk_assign_contacts(branch_id, task_id, &request, request_actor_id(&headers)).await {
         Ok(results) => Json(results).into_response(),
         Err(e) => e.into_response(),
     }
@@ -157,7 +166,7 @@ async fn create_task_for_contact_handler(
 ) -> impl IntoResponse {
     let service = TasksIntegrationService::new(state.db_pool.clone());
     let branch_id = crate::scope::branch_from_jwt_pool(&headers, &state.db_pool).unwrap_or_else(|| state.get_bot_context());
-    match service.create_task_for_contact(branch_id, contact_id, &request, Uuid::nil()).await {
+    match service.create_task_for_contact(branch_id, contact_id, &request, request_actor_id(&headers)).await {
         Ok(result) => Json(result).into_response(),
         Err(e) => e.into_response(),
     }

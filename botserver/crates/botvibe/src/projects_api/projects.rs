@@ -145,7 +145,15 @@ pub(crate) struct CreatePrRequest {
 /// Deterministic per-project host port (31000-31999) so re-runs and the
 /// Browser button reuse the same proxy device instead of piling up devices.
 pub(crate) fn project_run_port(project: &Project) -> u16 {
-    let offset = (project_hash(&project.name) % 1000) as u16;
+    project_run_port_for_name(&project.name)
+}
+
+/// Same deterministic port derived from the registry's raw project name.
+/// Callers that only hold a project name (for example the self-verification
+/// readiness probe) must use this helper: slugging the name first changed the
+/// hash and made the probe hit another project's host port (#4467).
+pub(crate) fn project_run_port_for_name(name: &str) -> u16 {
+    let offset = (project_hash(name) % 1000) as u16;
     let base = crate::settings::RUN_PORT_BASE;
     // #2651 — the base is a constant now (#3246); the range check stays so a
     // future policy change still cannot wrap into a privileged host port.

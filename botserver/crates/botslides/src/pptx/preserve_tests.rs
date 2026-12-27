@@ -5,7 +5,10 @@
 //! source package is left untouched — never a silent regeneration.
 
 use super::preserve::{preserve_pptx, PreservedPptx};
-use super::test_support::{full_deck, model, model_with, part, shape, source_of, table, text_box};
+use super::test_support::{
+    add_part, full_deck, full_deck_with_notes_master, model, model_with, part, raw_entry,
+    remove_part, rewrite_part, shape, source_of, table, text_box,
+};
 use crate::types::PptxPatchReport;
 
 fn untouched_report(original: &[u8], model: &[super::model::ModelSlide]) -> PptxPatchReport {
@@ -93,6 +96,36 @@ fn an_edited_multi_run_paragraph_is_refused_to_protect_run_formatting() {
     // safely leave the original package in place when the model cannot retain
     // run-level formatting.
     assert_eq!(original, original_before, "the source package remains untouched");
+}
+
+#[test]
+fn editing_one_run_of_a_multi_run_paragraph_preserves_the_others() {
+    let body = text_box(10, 20, 400, 100, &["Bold Q1"], true).replace(
+        "<a:p><a:r><a:t>Bold Q1</a:t></a:r></a:p>",
+        "<a:p><a:r><a:rPr b=\"1\" lang=\"en-US\"/><a:t>Bold </a:t></a:r>\
+         <a:r><a:rPr i=\"1\"/><a:t>Q1</a:t></a:r></a:p>",
+    );
+    let original = full_deck(&[&body], &[None]);
+    let source = source_of(&original);
+    let mut imported = super::load_pptx(&original).expect("import");
+    imported.slides[0].elements[0].content.text = Some("Bold Q2".to_string());
+    let imported = super::model_slides(&imported);
+    let patched = match preserve_pptx(&original, &source, &imported)
+        .expect("preserve")
+    {
+        PreservedPptx::Patched(bytes, report) => {
+            assert_eq!(report.preserved, 0);
+            assert_eq!(report.re_emitted, 1);
+            bytes
+        }
+        other => panic!("a single-run span edit must patch: {other:?}"),
+    };
+    let xml = part(&patched, "ppt/slides/slide1.xml");
+    assert!(xml.contains("<a:t>Bold </a:t>"), "{xml}");
+    assert!(xml.contains("<a:t>Q2</a:t>"), "{xml}");
+    assert!(xml.contains("<a:rPr b=\"1\" lang=\"en-US\"/>"), "{xml}");
+    assert!(xml.contains("<a:rPr i=\"1\"/>"), "{xml}");
+    assert_eq!(xml.matches("<a:r>").count(), 2, "{xml}");
 }
 
 #[test]
@@ -319,3 +352,6 @@ fn the_report_counts_what_the_patch_did() {
     assert_eq!(report.slides_patched, 1);
     assert!(report.summary().contains("1 paragraph(s) preserved"));
 }
+
+#[path = "preserve_refusal_tests.rs"]
+mod refusal_tests;

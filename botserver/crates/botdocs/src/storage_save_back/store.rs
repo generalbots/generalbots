@@ -127,10 +127,10 @@ impl SourceBinding {
 /// How faithfully the write landed.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum SaveFidelity {
+    /// The DOCX package beside the document was kept or patched in place.
+    Preserved,
     /// The opened object itself was patched.
     InPlace,
-    /// Only the Docs copy changed.
-    Html,
     /// #3264 — the caller explicitly opted into rebuilding the opened package
     /// from the flattened model; formatting the model cannot express is gone.
     Regenerated,
@@ -143,8 +143,8 @@ pub enum SaveFidelity {
 impl SaveFidelity {
     pub fn as_str(self) -> &'static str {
         match self {
+            Self::Preserved => "preserved",
             Self::InPlace => "in_place",
-            Self::Html => "html",
             Self::Regenerated => "regenerated",
             Self::ModelOnly => "model_only",
         }

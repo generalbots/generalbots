@@ -14,8 +14,26 @@
   var staleDocs = {};
   var banner = null;
 
+  function interpolate(text, params) {
+    if (text === null || text === undefined) return "";
+    var out = String(text);
+    if (!params || typeof params !== "object") return out;
+    Object.keys(params).forEach(function (name) {
+      var escaped = String(name).replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+      var value = params[name] === null || params[name] === undefined ? "" : String(params[name]);
+      out = out.replace(new RegExp("\\{\\s*\\$?\\s*" + escaped + "\\s*\\}", "g"), function () { return value; });
+    });
+    return out;
+  }
   function T(key, fallback, params) {
-    return window.gbT ? (window.gbT(key, fallback, params) || fallback) : fallback;
+    var text = fallback;
+    if (window.SheetI18n && typeof window.SheetI18n.t === "function") {
+      text = window.SheetI18n.t(key, fallback, params);
+    } else if (typeof window.gbT === "function") {
+      text = window.gbT(key, fallback, params);
+    }
+    if (text === null || text === undefined || text === "" || text === key) text = fallback;
+    return interpolate(text, params);
   }
   function docKey(docId) { return docId || "current"; }
 
@@ -165,11 +183,29 @@
       .then(function (data) {
         if (!data) return { ok: false };
         var grid = typeof gridFn === "function" ? gridFn() : gridFn;
-        if (data.truncated) return reload(docId, data.version);
+        if (data.truncated || data.resync_required || data.state === "resync_required") {
+          return reload(docId, data.version);
+        }
         var ops = data.ops || [];
         var touched = 0;
         for (var i = 0; i < ops.length; i += 1) {
           var op = ops[i];
+          if (op.kind === "cells_batch") {
+            var cells = op.payload && Array.isArray(op.payload.cells) ? op.payload.cells : [];
+            if (!cells.length) return reload(docId, data.version);
+            for (var c = 0; c < cells.length; c += 1) {
+              var batchCell = cells[c] || {};
+              if (applyRemote(docId, grid, {
+                row: batchCell.row,
+                col: batchCell.col,
+                worksheet_index: batchCell.worksheet_index,
+                value: batchCell.value,
+                seq: op.seq,
+                user_id: op.user_id
+              })) touched += 1;
+            }
+            continue;
+          }
           if (op.kind !== "cell_update") return reload(docId, data.version);
           var payload = op.payload || {};
           if (applyRemote(docId, grid, {

@@ -166,7 +166,8 @@ fn ms_project_reference_plan_keeps_mid_shift_gate_instants_and_successor_finish(
         &first.tasks,
         &first.resources,
         &first.assignments,
-    );
+    )
+    .expect("MS Project XML export");
     assert!(xml.contains("<Start>2026-09-04T09:00:00</Start>"));
     assert!(xml.contains("<Finish>2026-09-04T14:00:00</Finish>"));
     assert!(xml.contains("<Start>2026-09-04T14:00:00</Start>"));

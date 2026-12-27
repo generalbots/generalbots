@@ -18,3 +18,6 @@ player-playlist-renamed = Playlist renomeada
 player-playlist-item-added = Adicionado à playlist
 player-playlist-item-removed = Removido da playlist
 player-playlist-error = Falha ao carregar as playlists
+
+# #4765 - Player document preview
+player-document-preview = Pré-visualização do documento

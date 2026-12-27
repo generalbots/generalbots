@@ -1,4 +1,4 @@
-//! Plan the table edits of one slide (#3268).
+//! Plan the table edits of one slide (#3268, #4846).
 //!
 //! Two shapes of edit, two mechanisms:
 //!
@@ -8,9 +8,9 @@
 //!   cloned slots, so an added row borrows its neighbour's `<a:tr>` and cells
 //!   and a surviving cell keeps its fill, border and font exactly.
 //!
-//! Refused: a table with merged/spanned cells (a rebuilt grid would break the
-//! span), a ragged model grid, and a cell whose new text has no `<a:t>` in the
-//! slot it would be written into.
+//! A merged/spanned table can add exactly one row at a boundary that does not
+//! cross a vertical span: the checked occupancy map is built first, an ordinary
+//! row supplies the new cells' styling, and all existing cells are preserved.
 
 use crate::ooxml::plan::{CellEdit, TableCellPlan, TableColumnPlan, TableGridPatch, TableGridPlan, TablePatch, TableRowPlan};
 use crate::ooxml::table::TableFrame;
@@ -19,10 +19,11 @@ use crate::types::{PptxPatchReport, PptxPatchWarning};
 use super::alignment::align_entries;
 use super::model::{ModelSlide, ModelTable};
 use super::source::SourceSlide;
+use super::table_merged_grid::plan_merged_grid;
 
 /// A row and a column key separator: a cell never holds it, so two different
 /// grids never produce the same key.
-const SEPARATOR: &str = "\u{1f}";
+pub(super) const SEPARATOR: &str = "\u{1f}";
 
 /// The cell patches and the rebuilt grids of one slide's tables.
 #[derive(Debug, Default, PartialEq)]
@@ -48,11 +49,12 @@ pub fn plan_tables(
     {
         if grid_changed(frame, table) {
             if frame.merged {
-                report.warn(PptxPatchWarning::TableGridMerged {
-                    slide: index,
+                let grid = plan_merged_grid(frame, table, index, table_index, report)?;
+                planned.grids.push(TableGridPatch {
                     table: table_index,
+                    grid,
                 });
-                return None;
+                continue;
             }
             let grid = plan_grid(frame, table, index, table_index, report)?;
             planned.grids.push(TableGridPatch {
@@ -75,7 +77,17 @@ pub fn plan_tables(
 /// Whether the model holds a different row or column count than the package.
 fn grid_changed(frame: &TableFrame, table: &ModelTable) -> bool {
     frame.rows.len() != table.rows.len()
-        || frame.column_count() != table.rows.iter().map(Vec::len).max().unwrap_or(0)
+        || declared_columns(frame) != table.rows.iter().map(Vec::len).max().unwrap_or(0)
+}
+
+/// Declared grid columns, falling back to the widest row when no `a:tblGrid`
+/// could be scanned.
+pub(super) fn declared_columns(frame: &TableFrame) -> usize {
+    if frame.grid.is_empty() {
+        frame.column_count()
+    } else {
+        frame.grid.len()
+    }
 }
 
 /// The in-place cell text patch of a table whose grid did not change.
@@ -124,7 +136,7 @@ fn plan_grid(
     report: &mut PptxPatchReport,
 ) -> Option<TableGridPlan> {
     let model_columns = table.rows.iter().map(Vec::len).max().unwrap_or(0);
-    let source_columns = frame.column_count();
+    let source_columns = declared_columns(frame);
     // A ragged grid or an empty table has no slot to clone from: refuse instead
     // of writing a table whose cells would land in the wrong place.
     if model_columns == 0
@@ -191,6 +203,7 @@ fn plan_grid(
                 template_row,
                 template_column,
                 text: text.clone(),
+                fresh: false,
             });
         }
         rows.push(TableRowPlan { template_row, cells });
@@ -237,7 +250,7 @@ fn row_keys(frame: &TableFrame) -> Vec<String> {
 }
 
 /// One key per model row.
-fn model_row_keys(table: &ModelTable) -> Vec<String> {
+pub(super) fn model_row_keys(table: &ModelTable) -> Vec<String> {
     table
         .rows
         .iter()

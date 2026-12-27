@@ -18,9 +18,12 @@ use std::cmp::Reverse;
 use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
 
+mod diagram_save;
 mod save;
 mod save_target;
+mod scene_read;
 pub use save::{handle_rename_presentation, handle_save_presentation};
+pub use scene_read::{PresentationReadResponse, SceneGeometryIssue};
 
 /// A deck read that failed for a reason other than "not found" is transient.
 ///
@@ -102,7 +105,7 @@ pub(crate) async fn list_visible_presentations<D: DriveOps>(
     let mut seen: HashSet<String> = presentations.iter().map(|item| item.id.clone()).collect();
 
     let mut shared_by_owner: HashMap<String, Vec<String>> = HashMap::new();
-    for (owner, deck_id) in crate::access::shared_deck_namespaces(state, user) {
+    for (owner, deck_id) in crate::access::shared_deck_namespaces(state, user).await {
         if seen.contains(&deck_id) {
             continue;
         }
@@ -158,9 +161,10 @@ pub async fn handle_load_presentation<D: DriveOps>(
     State(state): State<Arc<SlidesState<D>>>,
     user: SlidesUser,
     Query(query): Query<LoadQuery>,
-) -> Result<Json<Presentation>, (StatusCode, Json<serde_json::Value>)> {
+) -> Result<Json<PresentationReadResponse>, (StatusCode, Json<serde_json::Value>)> {
     // A collaborator opens the owner's copy; a caller with no grant is
     // refused instead of silently getting an empty deck (#3059).
+    let include_scene_geometry = scene_read::includes_scene_geometry(&query);
     let deck_id = match query.id.as_deref() {
         Some(id) if !id.trim().is_empty() => id.to_string(),
         _ => {
@@ -183,7 +187,15 @@ pub async fn handle_load_presentation<D: DriveOps>(
     })?;
 
     match load_presentation_from_drive(drive, &scope.storage_owner, &Some(deck_id)).await {
-        Ok(presentation) => Ok(Json(presentation)),
+        Ok(presentation) => Ok(Json(
+            scene_read::presentation_read_response(
+                drive,
+                &scope.storage_owner,
+                presentation,
+                include_scene_geometry,
+            )
+            .await,
+        )),
         Err(e) => Err(deck_read_failure(e)),
     }
 }
@@ -239,8 +251,10 @@ pub async fn handle_delete_presentation<D: DriveOps>(
 pub async fn handle_get_presentation_by_id<D: DriveOps>(
     State(state): State<Arc<SlidesState<D>>>,
     user: SlidesUser,
+    Query(query): Query<LoadQuery>,
     Path(presentation_id): Path<String>,
-) -> Result<Json<Presentation>, (StatusCode, Json<serde_json::Value>)> {
+) -> Result<Json<PresentationReadResponse>, (StatusCode, Json<serde_json::Value>)> {
+    let include_scene_geometry = scene_read::includes_scene_geometry(&query);
     let scope = crate::access::resolve_deck_scope_with_own(&state, &presentation_id, &user).await;
     if !scope.can_read() {
         return Err(crate::handlers::slides_acl_denied());
@@ -254,11 +268,27 @@ pub async fn handle_get_presentation_by_id<D: DriveOps>(
     })?;
 
     match load_presentation_by_id(drive, &scope.storage_owner, &presentation_id).await {
-        Ok(presentation) => Ok(Json(presentation)),
+        Ok(presentation) => Ok(Json(
+            scene_read::presentation_read_response(
+                drive,
+                &scope.storage_owner,
+                presentation,
+                include_scene_geometry,
+            )
+            .await,
+        )),
         Err(e) => Err(deck_read_failure(e)),
     }
 }
 
 #[cfg(test)]
+#[path = "presentations/scene_read_tests.rs"]
+mod scene_read_tests;
+
+#[cfg(test)]
 #[path = "presentations/save_read_tests.rs"]
 mod save_read_tests;
+
+#[cfg(test)]
+#[path = "presentations/diagram_save_tests.rs"]
+mod diagram_save_tests;

@@ -5,7 +5,13 @@
   const {
     APP, STATUSES, PRIORITIES, isServerPlanId, authHeaders,
     $, $$, uid, today, addDays, clamp, Store, View, renderKanban, renderGantt, renderList,
+    markAllSaved, markSyncFailed, taskPayload, postPlanTask, serverTaskFromResponse,
+    reconcileTaskIdentity, syncTaskToBackend, syncTaskDelete,
   } = app;
+
+  function t(key, fallback, params) {
+    return window.gbT ? window.gbT(key, fallback, params) : fallback;
+  }
 
   function openTaskEditor(task) {
     const modal = $("#plan-modal-container");
@@ -89,22 +95,49 @@
         progress: clamp(parseInt($("#f-progress").value, 10) || 0, 0, 100),
         tags: $("#f-tags").value.split(",").map(function (s) { return s.trim(); }).filter(Boolean)
       };
+      const previous = {
+        title: task.title,
+        status: task.status,
+        priority: task.priority,
+        assignee: task.assignee || "",
+        start: task.start,
+        end: task.end,
+        progress: task.progress,
+        tags: Array.isArray(task.tags) ? task.tags.slice() : []
+      };
       Store.updateTask(task.id, patch);
       if (window.GBCollab && window.GBCollab.isConnected && window.GBCollab.isConnected()) {
         window.GBCollab.send("plan_update", { content: JSON.stringify(Object.assign({ type: "task", id: task.id }, patch)) });
       }
-      syncTaskToBackend(Object.assign({ id: task.id }, patch), "update");
+      const pending = syncTaskToBackend(Object.assign({ id: task.id }, patch), "update");
       close();
+      Promise.resolve(pending).then(function (reconciled) {
+        if (reconciled) return;
+        Store.updateTask(task.id, previous);
+        if (typeof app.planAlert === "function") {
+          app.planAlert(t("plan-save-failed", "Could not save the task. The previous values were restored."));
+        }
+      });
     };
   }
 
   function promptNewTask(status) {
     const id = uid();
     const start = today();
-    const t = { id: id, title: "Nova tarefa", status: status || "todo", priority: "medium", start: start, end: addDays(start, 7), progress: 0, assignee: "", tags: [] };
-    Store.addTask(t);
-    syncTaskToBackend(t, "create");
-    openTaskEditor(t);
+    const task = {
+      id: id,
+      title: t("plan-new-task-default", "New task"),
+      status: status || "todo",
+      priority: "medium",
+      start: start,
+      end: addDays(start, 7),
+      progress: 0,
+      assignee: "",
+      tags: []
+    };
+    Store.addTask(task);
+    syncTaskToBackend(task, "create");
+    openTaskEditor(task);
   }
 
   function render() {
@@ -149,182 +182,19 @@
     if (window.GBAuthGuard) GBAuthGuard.injectLoginButton($("#gb-auth-button"));
   }
 
-  const PLAN_SYNC_TIMEOUT_MS = 15000;
 
-  function markAllSaved() {
-    const statusEl = $("#saveStatus");
-    if (!statusEl) return;
-    statusEl.setAttribute("data-i18n", "plan-status-all-saved");
-    statusEl.textContent = window.gbT ? window.gbT("plan-status-all-saved", "All saved") : "All saved";
-    statusEl.removeAttribute("data-state");
-  }
-
-  function markSyncFailed(status) {
-    const statusEl = $("#saveStatus");
-    if (!statusEl) return;
-    const message = window.gbT
-      ? window.gbT("plan-status-sync-failed", "Not saved — changes are kept here. Check your connection and try again.")
-      : "Not saved — changes are kept here. Check your connection and try again.";
-    statusEl.removeAttribute("data-i18n");
-    statusEl.textContent = status ? message + " (" + status + ")" : message;
-    statusEl.setAttribute("data-state", "error");
-    if (!status) {
-      Store.serverState = "unavailable";
-      if (typeof app.renderServerState === "function") app.renderServerState();
-    }
-  }
-
-  function taskPayload(planId, task) {
-    return {
-      plan_id: planId,
-      task_id: task.id,
-      title: task.title,
-      status: task.status,
-      priority: task.priority,
-      assignee: task.assignee || null,
-      start: task.start || null,
-      end: task.end || null,
-      progress: clamp(parseInt(task.progress, 10) || 0, 0, 100),
-      tags: task.tags || []
-    };
-  }
-
-  function postPlanTask(url, payload, headers) {
-    const init = { method: "POST", headers: headers || authHeaders(), body: JSON.stringify(payload) };
-    let timer = null;
-    let controller = null;
-    const stop = function () {
-      if (timer !== null && typeof clearTimeout === "function") clearTimeout(timer);
-      timer = null;
-    };
-    if (typeof AbortController !== "undefined" && typeof setTimeout === "function") {
-      controller = new AbortController();
-      init.signal = controller.signal;
-      timer = setTimeout(function () { controller.abort(); }, PLAN_SYNC_TIMEOUT_MS);
-    }
-    return fetch(url, init).then(function (response) {
-      stop();
-      if (!response) return Promise.reject(Object.assign(new Error("rejected"), { status: 0 }));
-      if (!response.ok) return Promise.reject(Object.assign(new Error("rejected"), { status: response.status }));
-      if (typeof response.json !== "function") {
-        return Promise.reject(Object.assign(new Error("malformed-response"), { status: response.status }));
-      }
-      let parsed;
-      try {
-        parsed = response.json();
-      } catch (error) {
-        return Promise.reject(Object.assign(new Error("malformed-response"), { status: response.status, cause: error }));
-      }
-      return Promise.resolve(parsed).then(function (data) {
-        return { response: response, data: data };
-      }, function (error) {
-        return Promise.reject(Object.assign(new Error("malformed-response"), { status: response.status, cause: error }));
-      });
-    }).catch(function (error) {
-      stop();
-      if (error && typeof error.status === "number") return Promise.reject(error);
-      return Promise.reject(Object.assign(new Error("network"), { status: 0, cause: error }));
-    });
-  }
-
-  function serverTaskFromResponse(data, mode, task) {
-    if (!data || typeof data !== "object" || data.ok !== true) return null;
-    const serverTask = data.task;
-    if (!serverTask || typeof serverTask !== "object" || Array.isArray(serverTask)) return null;
-    if (typeof serverTask.id !== "string" || !serverTask.id.trim()) return null;
-    if (mode !== "create" && task && serverTask.id !== task.id) return null;
-    return serverTask;
-  }
-
-  function rewriteDependency(entry, oldId, newId) {
-    if (typeof entry === "string") return entry === oldId ? newId : entry;
-    if (!entry || typeof entry !== "object") return entry;
-    const copy = Object.assign({}, entry);
-    let changed = false;
-    ["id", "task_id", "predecessor_id", "depends_on"].forEach(function (key) {
-      if (copy[key] === oldId) {
-        copy[key] = newId;
-        changed = true;
-      }
-    });
-    return changed ? copy : entry;
-  }
-
-  function reconcileTaskIdentity(oldId, serverTask) {
-    if (!serverTask || typeof serverTask !== "object") return null;
-    const serverId = typeof serverTask.id === "string" ? serverTask.id : "";
-    if (!serverId.trim() || !Store.data || !Array.isArray(Store.data.tasks)) return null;
-    const tasks = Store.data.tasks;
-    let index = oldId ? tasks.findIndex(function (task) { return task.id === oldId; }) : -1;
-    if (index < 0) index = tasks.findIndex(function (task) { return task.id === serverId; });
-    const previous = index >= 0 ? tasks[index] : {};
-    const next = Object.assign({}, previous, serverTask);
-    next.id = serverId;
-    if (Array.isArray(serverTask.depends)) next.depends = serverTask.depends.slice();
-    else if (Array.isArray(serverTask.depends_on) && serverTask.depends_on.length) next.depends = serverTask.depends_on.slice();
-    else if (!Array.isArray(next.depends)) next.depends = [];
-    if (index >= 0) tasks[index] = next;
-    else tasks.push(next);
-    const renamed = Boolean(oldId && oldId !== serverId);
-    if (renamed) {
-      tasks.forEach(function (task) {
-        if (Array.isArray(task.depends)) {
-          task.depends = task.depends.map(function (entry) { return rewriteDependency(entry, oldId, serverId); });
-        }
-      });
-    }
-    Store.notify();
-    if (renamed && typeof app.renameTaskIdentity === "function") app.renameTaskIdentity(oldId, serverId);
-    if (renamed && window.GBCollab && window.GBCollab.isConnected && window.GBCollab.isConnected()) {
-      window.GBCollab.send("plan_update", { content: JSON.stringify(Object.assign({ type: "task" }, next)) });
-    }
-    return next;
-  }
-
-  function syncTaskToBackend(task, mode, options) {
-    const opts = options || {};
-    if (!isServerPlanId(Store.data.id)) {
-      const creation = typeof app.ensureServerPlan === "function"
-        ? app.ensureServerPlan()
-        : Promise.resolve(null);
-      return creation.then(function (id) {
-        if (!id) {
-          markSyncFailed(0);
-          if (typeof opts.onError === "function") opts.onError(0);
-          return null;
-        }
-        return syncTaskToBackend(task, mode, options);
-      }).catch(function (error) {
-        console.error("plan task sync failed", error);
-        markSyncFailed(0);
-        if (typeof opts.onError === "function") opts.onError(0, error);
-        return null;
-      });
-    }
-    const url = mode === "create" ? "/api/plan/task" : "/api/plan/task/update";
-    return postPlanTask(url, taskPayload(Store.data.id, task), authHeaders()).then(function (result) {
-      const serverTask = serverTaskFromResponse(result.data, mode, task);
-      if (!serverTask) {
-        throw Object.assign(new Error("application-refused"), { status: result.response.status });
-      }
-      const reconciled = reconcileTaskIdentity(task.id, serverTask);
-      if (!reconciled) {
-        throw Object.assign(new Error("malformed-response"), { status: result.response.status });
-      }
-      markAllSaved();
-      if (typeof opts.onSuccess === "function") opts.onSuccess(reconciled);
-      return reconciled;
-    }).catch(function (error) {
-      const status = error && typeof error.status === "number" ? error.status : 0;
-      console.error("plan task sync failed", error);
-      markSyncFailed(status);
-      if (typeof opts.onError === "function") opts.onError(status, error);
-      return null;
-    });
+  async function showAlert(message) {
+    if (typeof app.planAlert === "function") return app.planAlert(message);
+    if (window.GBModal && typeof window.GBModal.alert === "function") return window.GBModal.alert(message);
+    if (typeof window.alert === "function") window.alert(message);
+    return undefined;
   }
 
   async function onAiAssist() {
-    const instruction = await (window.GBModal||{prompt:prompt}).prompt("Descreva o que a IA deve planejar (ex: adicionar etapas de QA):");
+    const promptText = t("plan-ai-prompt", "Describe what the AI should plan (for example, add QA steps):");
+    const instruction = await (window.GBModal && typeof window.GBModal.prompt === "function"
+      ? window.GBModal.prompt(promptText)
+      : Promise.resolve(window.prompt ? window.prompt(promptText) : ""));
     if (!instruction) return;
     const aiBtn = $("#aiAssistBtn");
     if (aiBtn) { aiBtn.disabled = true; aiBtn.innerHTML = (window.GBIcons ? window.GBIcons.html("robot", 15) + " " : "") + "..."; }
@@ -333,6 +203,7 @@
       const res = await fetch("/api/plan/ai/assist", {
         method: "POST",
         headers: authHeaders(),
+        credentials: "same-origin",
         body: JSON.stringify({ instruction: instruction, context: context })
       });
       const data = await res.json();
@@ -341,9 +212,9 @@
         const end = addDays(start, 7);
         data.suggestions.forEach(function (s) {
           const id = uid();
-          const t = {
+          const task = {
             id: id,
-            title: s.title || "Nova tarefa",
+            title: s.title || t("plan-new-task-default", "New task"),
             status: ["todo", "inprogress", "review", "done"].indexOf(s.status) >= 0 ? s.status : "todo",
             priority: ["low", "medium", "high", "urgent"].indexOf(s.priority) >= 0 ? s.priority : "medium",
             assignee: s.assignee || "",
@@ -352,18 +223,21 @@
             progress: 0,
             tags: []
           };
-          Store.addTask(t);
-          syncTaskToBackend(t, "create");
+          Store.addTask(task);
+          syncTaskToBackend(task, "create");
         });
-        (window.GBModal||{alert:alert}).alert(data.suggestions.length + " tarefa(s) sugerida(s) adicionada(s).");
+        await showAlert(t("plan-ai-added", "{count} suggested task(s) added.", { count: data.suggestions.length }));
       } else {
-        (window.GBModal||{alert:alert}).alert("IA: " + (data.error || "sem sugestões"));
+        await showAlert(t("plan-ai-no-suggestions", "AI: no suggestions") + (data.error ? " (" + data.error + ")" : ""));
       }
     } catch (e) {
       console.error(e);
-      (window.GBModal||{alert:alert}).alert("Falha ao chamar a IA.");
+      await showAlert(t("plan-ai-failed", "Could not call the AI."));
     } finally {
-      if (aiBtn) { aiBtn.disabled = false; aiBtn.innerHTML = (window.GBIcons ? window.GBIcons.html("robot", 15) + " " : "") + "IA Assist"; }
+      if (aiBtn) {
+        aiBtn.disabled = false;
+        aiBtn.innerHTML = (window.GBIcons ? window.GBIcons.html("robot", 15) + " " : "") + t("plan-ai-assist", "AI Assist");
+      }
     }
   }
 
@@ -430,6 +304,7 @@
     initCollab,
     initAuth,
     syncTaskToBackend,
+    syncTaskDelete,
     taskPayload,
     postPlanTask,
     serverTaskFromResponse,

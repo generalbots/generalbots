@@ -23,8 +23,10 @@
     var previewText = HELPERS.previewText;
     var storedGenre = typeof HELPERS.loadGenre === "function" ? HELPERS.loadGenre(STORAGE_KEY) : "ambient";
     var savedGenre = GENRES[storedGenre] ? storedGenre : "ambient";
+    var fixtureMode = typeof HELPERS.wantsFixture === "function" && HELPERS.wantsFixture(window.location.search);
     var assistant = window.GBJukeboxAssistantBridge || null;
     var playback = null;
+    var studio = null;
     var disposed = false;
     var pollTimer = null;
     var engineController = null;
@@ -36,6 +38,7 @@
         stationActive: false,
         engineReady: false,
         engineState: "checking",
+        fixture: fixtureMode,
         queue: [],
         current: null,
         pending: null,
@@ -45,7 +48,8 @@
         token: 0,
         retryGenre: null,
         retrying: false,
-        advancePromise: null
+        advancePromise: null,
+        singleTrack: false
     };
 
     var audio = document.getElementById("jukeboxAudio");
@@ -75,6 +79,8 @@
         if (typeof HELPERS.saveGenre === "function") HELPERS.saveGenre(STORAGE_KEY, state.genre);
     }
 
+    function apiUrl(url) { return typeof HELPERS.withFixture === "function" ? HELPERS.withFixture(url, state.fixture) : url; }
+
     function setBuffer(message) {
         if (!bufferStatus) return;
         bufferStatus.textContent = message || "";
@@ -101,8 +107,8 @@
 
     function setControls() {
         var playing = !audio.paused && !audio.ended;
-        playButton.disabled = !state.engineReady && !state.current;
-        if (nextButton) nextButton.disabled = !state.queue.length || !!state.advancePromise;
+        playButton.disabled = !!state.retrying || (!state.engineReady && !state.current);
+        if (nextButton) nextButton.disabled = !state.queue.length || !!state.advancePromise || !!state.retrying;
         stopButton.disabled = !state.stationActive && !state.current;
         retryButton.hidden = !state.retryGenre;
         if (retryButton) retryButton.disabled = !!state.retrying;
@@ -118,6 +124,7 @@
         playButton.setAttribute("aria-label",
             t("jukebox-play-toggle-label", "Play or pause the instrumental station"));
         paintNowPlaying();
+        if (studio && typeof studio.refreshControls === "function") studio.refreshControls();
     }
 
     function renderQueue() {
@@ -230,18 +237,17 @@
         badge.dataset.state = "checking";
         label.textContent = t("jukebox-status-check", "CHECK");
         try {
-            var result = await apiFetch("/api/jukebox/health", controller ? { signal: controller.signal } : undefined);
+            var result = await apiFetch(apiUrl("/api/jukebox/health"), controller ? { signal: controller.signal } : undefined);
             if (disposed || engineController !== controller) return;
             state.engineReady = Boolean(result && (result.ready || result.healthy));
+            state.fixture = Boolean(result && (result.fixture === true || result.engine === "fixture"));
             state.engineState = state.engineReady ? "ready" : "unavailable";
             badge.dataset.state = state.engineReady ? "online" : "offline";
-            label.textContent = state.engineReady
-                ? t("jukebox-status-online", "ACE READY")
-                : t("jukebox-status-offline", "OFFLINE");
+            var statusKey = state.fixture ? ["jukebox-status-fixture", "LOCAL FIXTURE"] : ["jukebox-status-online", "ACE READY"];
+            label.textContent = state.engineReady ? t(statusKey[0], statusKey[1]) : t("jukebox-status-offline", "OFFLINE");
             if (!state.engineReady) {
                 state.retryGenre = state.genre;
-                setStatus(t("jukebox-engine-unavailable-title", "ENGINE UNAVAILABLE"),
-                    t("jukebox-engine-unavailable-detail", "Music generation is not configured. Press Retry when the engine is ready."));
+                if (!state.current) setStatus(t("jukebox-engine-unavailable-title", "ENGINE UNAVAILABLE"), t("jukebox-engine-unavailable-detail", "Music generation is not configured. Press Retry when the engine is ready."));
                 showMessage(t("jukebox-engine-unavailable-message", "The music engine is unavailable. Your station is preserved; retry when it is ready."));
             } else if (!state.current && !state.stationActive) {
                 setStatus(t("jukebox-select-genre", "SELECT A GENRE"), t("jukebox-press-play-hint", "PRESS PLAY TO START THE STATION"));
@@ -250,13 +256,11 @@
             setControls();
         } catch (error) {
             if (disposed || engineController !== controller || (error && error.name === "AbortError")) return;
-            state.engineState = "unavailable";
-            state.engineReady = false;
+            state.engineState = "unavailable"; state.engineReady = false;
             state.retryGenre = state.genre;
             badge.dataset.state = "offline";
             label.textContent = t("jukebox-status-offline", "OFFLINE");
-            setStatus(t("jukebox-engine-unavailable-title", "ENGINE UNAVAILABLE"),
-                t("jukebox-engine-unavailable-detail", "Music generation is not configured. Press Retry when the engine is ready."));
+            if (!state.current) setStatus(t("jukebox-engine-unavailable-title", "ENGINE UNAVAILABLE"), t("jukebox-engine-unavailable-detail", "Music generation is not configured. Press Retry when the engine is ready."));
             showMessage(t("jukebox-engine-unavailable-message", "The music engine is unavailable. Your station is preserved; retry when it is ready."));
             setControls();
         } finally {
@@ -283,49 +287,11 @@
         return { allowed: true };
     }
 
-    root.addEventListener("keydown", function (event) {
-        if (disposed || event.defaultPrevented || event.code !== "Space" || !genreMenu.hidden) return;
-        var tag = event.target && event.target.tagName ? event.target.tagName.toLowerCase() : "";
-        if (tag === "input" || tag === "textarea" || tag === "select" || tag === "button") return;
-        event.preventDefault();
-        if (playback) playback.togglePlayback();
-    });
-
-    root.addEventListener("click", function (event) {
-        if (disposed) return;
-        var action = event.target.closest ? event.target.closest("[data-queue-action]") : null;
-        if (!action || !root.contains(action) || !playback) return;
-        event.preventDefault();
-        var trackId = action.getAttribute("data-track-id");
-        if (action.getAttribute("data-queue-action") === "play-next") {
-            playback.queueTrackNext(trackId);
-        } else if (action.getAttribute("data-queue-action") === "remove") {
-            playback.removeTrack(trackId);
-        }
-    });
-
-    audio.addEventListener("play", function () { if (!disposed) { setControls(); renderQueue(); } });
-    audio.addEventListener("pause", function () { if (!disposed) { setControls(); renderQueue(); } });
-    audio.addEventListener("timeupdate", function () {
-        if (disposed) return;
-        var ratio = audio.duration ? audio.currentTime / audio.duration : 0;
-        progress.style.width = (ratio * 100) + "%";
-        document.getElementById("jukeboxClock").textContent = HELPERS.formatTime(audio.currentTime);
-    });
-    audio.addEventListener("ended", function () {
-        if (disposed) return;
-        state.current = null;
-        progress.style.width = "0";
-        document.getElementById("jukeboxClock").textContent = "00:00";
-        renderQueue();
-        if (state.stationActive && playback) playback.startStation();
-        else setControls();
-    });
-
     function clearSession() {
         if (disposed || !playback) return;
         if (engineController) engineController.abort();
         engineController = null;
+        if (studio) studio.clearSession();
         playback.clearSession();
         playback.stopStation();
         showMessage("");
@@ -348,6 +314,7 @@
             engineController = null;
         }
         if (playback && typeof playback.dispose === "function") playback.dispose();
+        if (studio && typeof studio.dispose === "function") studio.dispose();
     }
 
     function bindLifecycle() {
@@ -368,6 +335,7 @@
             return;
         }
         if (playback) playback.pollPending();
+        if (studio) studio.pollJob();
     }
 
     clearInterval(window.__jukeboxPollTimer);
@@ -390,6 +358,7 @@
         audioBlob: audioBlob,
         createRequestScope: HELPERS.createRequestScope,
         buildPayload: buildPayload,
+        apiUrl: apiUrl,
         trackFromResult: trackFromResult,
         trackDetail: trackDetail,
         setStatus: setStatus,
@@ -403,12 +372,33 @@
         checkEngine: checkEngine
     }) : null;
 
+    studio = window.GBJukeboxStudio ? window.GBJukeboxStudio.create({
+        root: root,
+        state: state,
+        t: t,
+        apiFetch: apiFetch,
+        apiUrl: apiUrl,
+        audioBlob: audioBlob,
+        trackFromResult: trackFromResult,
+        helpers: HELPERS,
+        showMessage: showMessage,
+        setStatus: setStatus,
+        setControls: setControls,
+        renderQueue: renderQueue,
+        getPlayback: function () { return playback; }
+    }) : null;
+
     bindLifecycle();
 
     if (window.GBJukeboxStation) {
         window.GBJukeboxStation.create({
             root: root,
             state: state,
+            audio: audio,
+            progress: progress,
+            clock: document.getElementById("jukeboxClock"),
+            isDisposed: function () { return disposed; },
+            getPlayback: function () { return playback; },
             genreMenu: genreMenu,
             genreTrigger: genreTrigger,
             playButton: playButton,

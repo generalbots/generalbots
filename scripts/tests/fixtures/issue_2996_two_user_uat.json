@@ -1,0 +1,354 @@
+{
+  "issue": 2996,
+  "branch": "integrate-mpp",
+  "kind": "two-user-offline-readiness-fixture",
+  "live_uat_claimed": false,
+  "matrix": {
+    "path": "UAT.md",
+    "heading": "## Two-user offline readiness matrix (#2996)",
+    "checklist_heading": "### Day-by-day live UAT checklist (not yet run in this offline lane)",
+    "botbook_path": "botbook/src/07-user-interface/apps/sample.md",
+    "botbook_heading": "## Two-user UAT fixture coverage (#2996)"
+  },
+  "workspace_provisioner": {
+    "path": "scripts/uat_workspace.py",
+    "slug_prefix": "uat-",
+    "namespace": "DNS",
+    "name_template": "uat:{subjects}",
+    "fixture_subjects": ["1001", "1002"],
+    "vectors": {
+      "tenant_id": "3fe9315c-e0ee-5128-b025-6eedb8459e8d",
+      "organization_id": "27016804-4ecb-5d89-9cfb-58a5b76786b7",
+      "branch_id": "119f7c08-8724-598a-87a3-d86340608cae"
+    },
+    "quota": {
+      "key": "api_calls_per_day",
+      "limit": 10000
+    }
+  },
+  "locales": ["en", "it", "ru", "pt-BR", "es", "fr", "de", "ja", "ko", "zh-CN"],
+  "deterministic_vectors": {
+    "marker": "gb-sample",
+    "namespace_oid": "6ba7b812-9dad-11d1-80b4-00c04fd430c8",
+    "branch_id": "70000000-0000-0000-0000-000000000003",
+    "other_branch_id": "70000000-0000-0000-0000-000000000099",
+    "row_ids": {
+      "office:docs-brief": "849407c0-5bcb-5e6e-9aac-b56e4eac9209",
+      "office:drive-share": "aa72dea0-2a90-5040-8c99-5e5289f8077a",
+      "office:drive-star": "136c3619-bea7-579b-8e5b-2a258a120951",
+      "goals:objective": "69336df9-6faf-5a2b-9bdf-e9427ee61e98",
+      "goals:key-result": "1c9a8e18-7015-5dde-90bb-24a93c349c7f",
+      "calendar:primary": "76c244a3-b9ee-5c64-a71a-b1323ef9091d",
+      "calendar:event-1": "b43f0dfe-caf8-5920-b4ae-0dc6fd582756",
+      "calendar:resource-1": "e65b4744-c77a-5a99-a6e6-8f342bf6e361",
+      "calendar:attendee-1": "0fb8413a-4cda-5c1d-be10-b5e0ae3616d2",
+      "meet:room": "b86b57b6-f105-512e-86bd-1343dddeda00",
+      "meet:minutes": "25798309-e381-5a67-9065-c87d2dae1d3f",
+      "meet:action": "8656a71e-7627-55de-a58f-f6b8cbe22b4e"
+    },
+    "other_branch_row_id": {
+      "office:docs-brief": "8ae601bc-a12e-5bdd-84e8-a771cabbafd9"
+    },
+    "mail_namespace": "70002026-4752-0000-0000-000000000000",
+    "mail_users": {
+      "alice": "70000000-0000-0000-0000-000000000011",
+      "bob": "70000000-0000-0000-0000-000000000012"
+    },
+    "mail_ids": {
+      "alice:message:welcome": "80e2098b-be33-5282-bce4-dbd32a6dbc05",
+      "alice:message:invoice": "b9f2b4db-da0a-52ae-8825-8533e3edb4df",
+      "alice:folder:Work": "daac48f3-b7b4-59d8-af04-18c9083f53dd",
+      "alice:label:Work": "7d67d84e-ac65-5980-9539-9b38506c405e",
+      "bob:message:welcome": "7d4f7b50-cb4f-52ab-b72f-83f9bac5b0b8",
+      "bob:message:invoice": "3d82b5d3-dd54-569c-8b03-e5ab9d1c7752",
+      "bob:folder:Work": "6fe6f69b-4a9a-5c3a-97b8-fbb349c735d0",
+      "bob:label:Work": "aa370e32-7361-57a6-8666-0fe1e42bf8e7"
+    }
+  },
+  "apps": [
+    {
+      "app": "chat",
+      "label": "Chat",
+      "checklist_label": "Chat",
+      "day": 1,
+      "layer": "ClientFixture",
+      "module": "",
+      "fixture_sources": [
+        "botserver/crates/botsampledata/src/branch/layers.rs",
+        "botserver/crates/botsampledata/src/drive.rs",
+        "botserver/src/core/bot/ws/handler.rs",
+        "botserver/src/core/bot/ws/suggestions.rs",
+        "botui/ui/suite/chat/projector-inline-state.js"
+      ],
+      "fixture_tokens": [
+        "sample.gbot/PROMPT.md",
+        "SAMPLE_PROMPT_MD",
+        "PROMPT.md"
+      ],
+      "offline_tests": [
+        "botui/ui/suite/tests/issue_4344_chat_ws_legacy_account_offline.js",
+        "botui/ui/suite/tests/issue_4554_chat_workshop_browser_plugin_offline.js",
+        "botui/ui/suite/tests/issue_4620_mail_followup_handoff_offline.js",
+        "botui/ui/suite/tests/issue_4634_taskbar_mail_chat_search_offline.js"
+      ],
+      "rust_guards": [
+        "botsampledata branch::tests",
+        "botserver ws suggestions tests"
+      ],
+      "locale_files": ["ui-app-strings.ftl", "ui-chat.ftl", "errors.ftl"],
+      "locale_extras": [],
+      "botbook": [
+        "botbook/src/07-user-interface/apps/chat.md",
+        "botbook/src/07-user-interface/apps/sample.md"
+      ],
+      "live_cases": [
+        "greeting + suggestions",
+        "normal turn",
+        "TOOL_EXEC type 6",
+        "multi-turn history"
+      ],
+      "known_open_issues": []
+    },
+    {
+      "app": "drive",
+      "label": "Drive",
+      "checklist_label": "Drive",
+      "day": 2,
+      "layer": "Common",
+      "module": "office",
+      "fixture_sources": [
+        "botserver/crates/botsampledata/src/branch/layers.rs",
+        "botserver/crates/botsampledata/src/branch/inventory.rs",
+        "botserver/crates/botsampledata/src/branch/common/office.rs",
+        "botserver/crates/botdrive/src/drive_handlers/read_scope_tests.rs",
+        "botserver/crates/botdrive/src/drive_handlers/share_guard.rs",
+        "botserver/crates/botdrive/src/drive_handlers/version_restore_tests.rs",
+        "botserver/crates/botdrive/src/drive_handlers/public_link_tests.rs"
+      ],
+      "fixture_tokens": [
+        "docs-brief",
+        "sheet-tracker",
+        "slides-recap",
+        "paper-note",
+        "drive-share",
+        "drive-star",
+        "sample-colleague@example.com",
+        "ON CONFLICT (id) DO NOTHING"
+      ],
+      "offline_tests": [
+        "botui/ui/suite/drive/tests/issue_4663_archive_preview.test.js",
+        "botui/ui/suite/drive/tests/issue_4663_compress_api.test.js",
+        "botui/ui/suite/tests/issue_4620_mail_followup_handoff_offline.js"
+      ],
+      "rust_guards": [
+        "botsampledata branch::tests",
+        "botdrive read_scope_tests",
+        "botdrive share_guard",
+        "botdrive version_restore_tests",
+        "botdrive public_link_tests"
+      ],
+      "locale_files": ["ui-app-strings.ftl", "ui-drive.ftl", "drive-intake.ftl", "drive-archive.ftl", "errors.ftl"],
+      "locale_extras": [],
+      "botbook": [
+        "botbook/src/07-user-interface/apps/drive.md",
+        "botbook/src/07-user-interface/apps/sample.md"
+      ],
+      "live_cases": [
+        "upload/download/preview",
+        "share Alice↔Bob",
+        "private vs shared visibility",
+        "move/rename/delete"
+      ],
+      "known_open_issues": [3031, 3033]
+    },
+    {
+      "app": "goals",
+      "label": "Goals",
+      "checklist_label": "Goals",
+      "day": 3,
+      "layer": "Common",
+      "module": "goals",
+      "fixture_sources": [
+        "botserver/crates/botsampledata/src/branch/layers.rs",
+        "botserver/crates/botsampledata/src/branch/inventory.rs",
+        "botserver/crates/botsampledata/src/branch/common/workplace.rs",
+        "botserver/crates/botsampledata/src/db/goals_pack/fixture.rs",
+        "botserver/crates/botsampledata/src/db/goals_pack/fixture_tests.rs"
+      ],
+      "fixture_tokens": [
+        "seed_goals",
+        "INSERT INTO okr_objectives",
+        "INSERT INTO okr_key_results",
+        "ARRAY['gb-sample']",
+        "ON CONFLICT (id) DO NOTHING"
+      ],
+      "offline_tests": [
+        "botui/ui/suite/tests/issue_4294_goals_chat_goal_offline.js",
+        "botui/ui/suite/tests/issue_4299_goals_initiatives_ui_offline.js",
+        "botui/ui/suite/goals/tests/issue_4297_growth_plan_review_retry_offline.js"
+      ],
+      "rust_guards": [
+        "botsampledata branch::tests",
+        "botsampledata goals_pack fixture_tests"
+      ],
+      "locale_files": ["goals.ftl", "errors.ftl"],
+      "locale_extras": [],
+      "botbook": [
+        "botbook/src/07-user-interface/apps/goals.md",
+        "botbook/src/07-user-interface/apps/sample.md"
+      ],
+      "live_cases": [
+        "create/edit/complete per user",
+        "progress/history",
+        "list/filter",
+        "no cross-user leakage"
+      ],
+      "known_open_issues": [3037]
+    },
+    {
+      "app": "mail",
+      "label": "Email / Mail",
+      "checklist_label": "Mail",
+      "day": 4,
+      "layer": "Blocked",
+      "module": "",
+      "fixture_sources": [
+        "botserver/crates/botsampledata/src/branch/layers.rs",
+        "botserver/crates/botsampledata/src/email.rs",
+        "botserver/crates/botsampledata/src/email_fixture.rs",
+        "botserver/crates/botsampledata/src/email_objects.rs"
+      ],
+      "fixture_tokens": [
+        "SAMPLE_ORG_ID",
+        "user_organizations",
+        "FIXTURE_NAMESPACE",
+        "Uuid::new_v5",
+        "{user_id}:{key}",
+        "fixture_attachments_live_in_flags_for_local_downloads"
+      ],
+      "offline_tests": [
+        "botui/ui/suite/tests/issue_3680_mail_narrow_offline.js",
+        "botui/ui/suite/tests/issue_4620_mail_followup_handoff_offline.js",
+        "botui/ui/suite/tests/issue_4634_taskbar_mail_chat_search_offline.js"
+      ],
+      "rust_guards": [
+        "botsampledata email_fixture tests",
+        "botemail crate tests"
+      ],
+      "locale_files": ["email.ftl", "ui-productivity.ftl", "errors.ftl"],
+      "locale_extras": [],
+      "botbook": [
+        "botbook/src/07-user-interface/apps/mail.md",
+        "botbook/src/07-user-interface/apps/sample.md"
+      ],
+      "live_cases": [
+        "compose/send Alice↔Bob",
+        "inbox/reply/forward",
+        "attachments",
+        "folders/search"
+      ],
+      "known_open_issues": []
+    },
+    {
+      "app": "calendar",
+      "label": "Calendar",
+      "checklist_label": "Calendar",
+      "day": 5,
+      "layer": "Common",
+      "module": "calendar",
+      "fixture_sources": [
+        "botserver/crates/botsampledata/src/branch/layers.rs",
+        "botserver/crates/botsampledata/src/branch/inventory.rs",
+        "botserver/crates/botsampledata/src/branch/seed.rs",
+        "botserver/crates/botsampledata/src/branch/common/extras.rs",
+        "botserver/crates/botcalendar/src/invitations.rs",
+        "botserver/crates/botcalendar/src/tests.rs",
+        "botserver/crates/botcalendar/src/scope.rs",
+        "botserver/crates/botcalendar/src/free_slots_tests.rs",
+        "botserver/crates/botcalendar/src/imip_tests.rs"
+      ],
+      "fixture_tokens": [
+        "seed_calendar",
+        "event-1",
+        "event-2",
+        "'private', 'busy'",
+        "calendar_resources",
+        "calendar_event_attendees",
+        "ON CONFLICT (id) DO NOTHING"
+      ],
+      "offline_tests": [
+        "botui/ui/suite/tests/issue_4656_contact_calendar_events_scope_offline.js",
+        "botui/ui/suite/tests/issue_4620_mail_followup_handoff_offline.js"
+      ],
+      "rust_guards": [
+        "botsampledata branch::tests",
+        "botcalendar crate tests"
+      ],
+      "locale_files": ["ui-productivity.ftl", "errors.ftl"],
+      "locale_extras": [
+        {"file": "calendar-tasks.ftl", "locales": ["es", "pt-BR"]}
+      ],
+      "botbook": [
+        "botbook/src/07-user-interface/apps/calendar.md",
+        "botbook/src/07-user-interface/apps/sample.md"
+      ],
+      "live_cases": [
+        "create event",
+        "invite Bob",
+        "accept/decline",
+        "edit/delete",
+        "timezone/recurrence"
+      ],
+      "known_open_issues": []
+    },
+    {
+      "app": "meet",
+      "label": "Meet",
+      "checklist_label": "Meet",
+      "day": 6,
+      "layer": "Common",
+      "module": "meet",
+      "fixture_sources": [
+        "botserver/crates/botsampledata/src/branch/layers.rs",
+        "botserver/crates/botsampledata/src/branch/inventory.rs",
+        "botserver/crates/botsampledata/src/branch/common/platform.rs",
+        "botserver/crates/botmeet/src/secret_resolution_tests.rs"
+      ],
+      "fixture_tokens": [
+        "seed_meet",
+        "SAMPLE-ROOM",
+        "meeting_rooms",
+        "meet_minutes",
+        "minutes_actions",
+        "ON CONFLICT (id) DO NOTHING"
+      ],
+      "offline_tests": [
+        "botui/ui/suite/tests/issue_4620_mail_followup_handoff_offline.js"
+      ],
+      "rust_guards": [
+        "botsampledata branch::tests",
+        "botmeet crate tests"
+      ],
+      "locale_files": ["meet.ftl", "minutes.ftl", "webinar.ftl", "errors.ftl"],
+      "locale_extras": [],
+      "botbook": [
+        "botbook/src/07-user-interface/apps/meet.md",
+        "botbook/src/07-user-interface/apps/sample.md"
+      ],
+      "live_cases": [
+        "create/join room from both browsers",
+        "media controls",
+        "participant list",
+        "in-meeting chat",
+        "end session"
+      ],
+      "known_open_issues": []
+    }
+  ],
+  "live_uat_requirements": [
+    "day 7 regression sweep with per-criterion PASS/FAIL evidence",
+    "two distinct identities in two real browser sessions",
+    "screenshots and API/session evidence for Alice and Bob",
+    "known open issues #3031, #3033 and #3037 remain tracked until live re-test"
+  ]
+}

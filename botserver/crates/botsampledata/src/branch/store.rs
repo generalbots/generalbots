@@ -11,6 +11,8 @@ struct LedgerRow {
     #[diesel(sql_type = SqlUuid)]
     id: Uuid,
     #[diesel(sql_type = Text)]
+    module: String,
+    #[diesel(sql_type = Text)]
     table_name: String,
     #[diesel(sql_type = SqlUuid)]
     row_id: Uuid,
@@ -221,6 +223,14 @@ fn table_rank(table: &str) -> u8 {
     match table {
         "product_prices" | "product_stock" | "product_variations" => 0,
         "billing_invoice_items" | "calendar_events" => 1,
+        "dashboard_widgets"
+        | "billing_quote_items"
+        | "calendar_event_attendees"
+        | "calendar_event_reminders"
+        | "calendar_shares" => 0,
+        "handoff_events" | "canvas_elements" | "workspace_pages" | "translation_jobs" => 1,
+        "approval_requests" | "research_findings" | "okr_key_results" => 1,
+        "player_playlist_items" | "player_playback_events" | "okr_objectives" => 1,
         _ => 2,
     }
 }
@@ -230,6 +240,28 @@ fn table_rank(table: &str) -> u8 {
 pub(super) fn purge(
     conn: &mut PgConnection,
     branch_id: Uuid,
+    force: bool,
+    actor: &str,
+) -> Result<PurgeReport, String> {
+    purge_scoped(conn, branch_id, None, force, actor)
+}
+
+/// Delete only registered rows of one module (for example `pos`), leaving
+/// other modules and every unregistered business row untouched.
+pub(super) fn purge_module(
+    conn: &mut PgConnection,
+    branch_id: Uuid,
+    module: &str,
+    force: bool,
+    actor: &str,
+) -> Result<PurgeReport, String> {
+    purge_scoped(conn, branch_id, Some(module), force, actor)
+}
+
+fn purge_scoped(
+    conn: &mut PgConnection,
+    branch_id: Uuid,
+    module_filter: Option<&str>,
     force: bool,
     actor: &str,
 ) -> Result<PurgeReport, String> {
@@ -248,7 +280,7 @@ pub(super) fn purge(
     };
 
     let mut ledger: Vec<LedgerRow> = sql_query(
-        "SELECT id, table_name, row_id, row_hash FROM sample_data_objects \
+        "SELECT id, module, table_name, row_id, row_hash FROM sample_data_objects \
          WHERE marker = $1 AND branch_id = $2",
     )
     .bind::<Text, _>(MARKER)
@@ -260,6 +292,9 @@ pub(super) fn purge(
     let mut removed = 0usize;
     let mut skipped = Vec::new();
     for entry in &ledger {
+        if module_filter.is_some_and(|module| entry.module.as_str() != module) {
+            continue;
+        }
         let current = row_hash(conn, &entry.table_name, entry.row_id)?;
         match current {
             None => {
@@ -282,7 +317,10 @@ pub(super) fn purge(
         }
     }
 
-    let status = if skipped.is_empty() {
+    let remaining = count_ledger(conn, branch_id)?;
+    let status = if module_filter.is_some() && remaining > 0 {
+        "enabled"
+    } else if skipped.is_empty() {
         "disabled"
     } else {
         "disabled_with_conflicts"
@@ -303,6 +341,23 @@ pub(super) fn purge(
         skipped,
         run_id: run_id_value,
     })
+}
+
+fn count_ledger(conn: &mut PgConnection, branch_id: Uuid) -> Result<i64, String> {
+    #[derive(diesel::QueryableByName)]
+    struct CountRow {
+        #[diesel(sql_type = BigInt)]
+        n: i64,
+    }
+    let row: CountRow = sql_query(
+        "SELECT count(*)::bigint AS n FROM sample_data_objects \
+         WHERE marker = $1 AND branch_id = $2",
+    )
+    .bind::<Text, _>(MARKER)
+    .bind::<SqlUuid, _>(branch_id)
+    .get_result(conn)
+    .map_err(|e| format!("count sample objects: {e}"))?;
+    Ok(row.n)
 }
 
 fn remove_ledger(conn: &mut PgConnection, ledger_id: Uuid) -> Result<(), String> {

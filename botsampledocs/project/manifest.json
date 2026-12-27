@@ -1,0 +1,122 @@
+{
+  "schema_version": 1,
+  "corpus": "botsampledocs-project",
+  "revision": "2026-12-23.1",
+  "issue": 4667,
+  "task": "A04",
+  "status": "offline-verification-only",
+  "require_corpus_completeness": false,
+  "immutability": "Every Project XML fixture is pinned by path, byte length and SHA-256; controls are read-only.",
+  "cases": [
+    {
+      "id": "PROJECT-XML-01",
+      "format": "project-xml",
+      "role": "combined-complex-case",
+      "issues": [
+        4667
+      ],
+      "required_checks": [
+        {
+          "issue": 4667,
+          "check": "identical standalone Project XML control pair passes, one exact allowed task-name edit is checked, and assignment UID redirects/dangling references fail with identical element counts"
+        }
+      ],
+      "source": {
+        "repository": "generalbots/generalbots",
+        "path": "botsampledocs/project/PROJECT-XML-01.xml",
+        "local_path": "botsampledocs/project/PROJECT-XML-01.xml",
+        "sha256": "b24eb1898a6349b746ee9cb0bd72c93f7f2516db8f538c8f542492f28c35e6e1",
+        "bytes": 1356,
+        "license": "MIT repository LICENSE; synthetic standalone MS Project XML",
+        "personal_metadata_stripped": true,
+        "no_external_relationships": true,
+        "no_network_dependencies": true
+      },
+      "expected_structure": {
+        "required_root": "Project",
+        "semantic_counts": {
+          "Task": 2,
+          "Resource": 2,
+          "Assignment": 2,
+          "PredecessorLink": 1
+        }
+      },
+      "controls": {
+        "no_edit": {
+          "path": "botsampledocs/project/PROJECT-XML-01.no-edit.xml",
+          "sha256": "b24eb1898a6349b746ee9cb0bd72c93f7f2516db8f538c8f542492f28c35e6e1"
+        },
+        "edited": {
+          "path": "botsampledocs/project/PROJECT-XML-01.edited.xml",
+          "sha256": "f88c1f98d6076bfef2a33b7e8158d65e9a657f07d2549a3a3ddf58905f10f8fa"
+        }
+      },
+      "edit": {
+        "allowed_deltas": [
+          {
+            "kind": "text_token_replacement",
+            "part": "project.xml",
+            "from": "Design",
+            "to": "Design v2",
+            "count": 1
+          }
+        ]
+      },
+      "combined_controls": {
+        "failing_mutations": [
+          {
+            "id": "NEG-PROJECT-ASSIGNMENT-TASK-REDIRECT",
+            "kind": "xml_text_replace",
+            "part": "project.xml",
+            "from": "<TaskUID>2</TaskUID>",
+            "to": "<TaskUID>1</TaskUID>",
+            "expected_diagnostic": {
+              "category": "assignment",
+              "must_include": [
+                "assignment[2].TaskUID",
+                "\"2\" -> \"1\""
+              ]
+            }
+          },
+          {
+            "id": "NEG-PROJECT-RESOURCE-UID-DANGLING",
+            "kind": "xml_text_replace",
+            "part": "project.xml",
+            "from": "<ResourceUID>11</ResourceUID>",
+            "to": "<ResourceUID>99</ResourceUID>",
+            "expected_diagnostic": {
+              "category": "assignment",
+              "must_include": [
+                "integrity.assignment[2].ResourceUID",
+                "99"
+              ]
+            }
+          },
+          {
+            "id": "NEG-PROJECT-ASSIGNMENT-UID-REDIRECT",
+            "kind": "xml_text_replace",
+            "part": "project.xml",
+            "from": "<UID>1</UID><TaskUID>1</TaskUID>",
+            "to": "<UID>9</UID><TaskUID>1</TaskUID>",
+            "expected_diagnostic": {
+              "category": "assignment",
+              "must_include": [
+                "assignment[1]",
+                "assignment[9]"
+              ]
+            }
+          }
+        ]
+      },
+      "provenance": {
+        "kind": "deterministic-synthetic-mspdi-xml",
+        "authored_in": "botsampledocs/project",
+        "personal_metadata_stripped": true,
+        "no_network_dependencies": true,
+        "native_desktop_roundtrip": "not-run",
+        "note": "Synthetic standalone XML control pair for the A04 oracle; no native Microsoft Project round-trip is claimed."
+      }
+    }
+  ],
+  "negative_controls": []
+}

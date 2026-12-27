@@ -293,23 +293,71 @@ pub async fn handle_set_cells(
             false,
         )?;
 
+        // #4834 — resolve every proposed typed value against the proposed
+        // workbook state and enforce validation rules before touching a cell,
+        // style, merge rule or recalculation graph.
+        let inputs: Vec<(u32, u32, String, bool)> = grid
+            .iter()
+            .enumerate()
+            .flat_map(|(row_offset, row)| {
+                row.iter().enumerate().map(move |(col_offset, text)| {
+                    (
+                        start_row.saturating_add(row_offset as u32),
+                        start_col.saturating_add(col_offset as u32),
+                        text.clone(),
+                        false,
+                    )
+                })
+            })
+            .collect();
+        let proposed =
+            crate::handlers::write_validation::propose_batch_values(
+                &sheet.worksheets,
+                req.worksheet_index,
+                &inputs,
+            );
+        let candidates: Vec<(u32, u32, botsheet_core::engine::CellValue)> = inputs
+            .iter()
+            .zip(proposed.iter().cloned())
+            .map(|((row, col, _, _), value)| (*row, *col, value))
+            .collect();
+        crate::handlers::write_validation::check_cells(
+            &sheet,
+            req.worksheet_index,
+            &candidates,
+        )
+        .map_err(|refusal| {
+            crate::handlers::write_validation::refusal_http(&refusal, &req.sheet_id)
+        })?;
+
         let mut written = 0usize;
         let mut written_keys: Vec<(u32, u32)> = Vec::with_capacity(grid.len());
-        for (row_offset, row) in grid.iter().enumerate() {
-            for (col_offset, text) in row.iter().enumerate() {
-                let row_index = start_row.saturating_add(row_offset as u32);
-                let col_index = start_col.saturating_add(col_offset as u32);
-                let mut cell = cell_from_text(text, &sheet.worksheets, req.worksheet_index);
-                let key = format!("{row_index},{col_index}");
-                let existing = sheet.worksheets[req.worksheet_index]
-                    .data
-                    .get(&key)
-                    .cloned();
-                keep_presentation(&mut cell, existing.as_ref());
-                sheet.worksheets[req.worksheet_index].data.insert(key, cell);
-                written_keys.push((row_index, col_index));
-                written += 1;
-            }
+        for (index, (row_index, col_index, text, _)) in inputs.iter().enumerate() {
+            let typed = proposed
+                .get(index)
+                .cloned()
+                .unwrap_or(botsheet_core::engine::CellValue::Empty);
+            let is_formula = text.starts_with('=');
+            let mut cell = CellData {
+                value: Some(if is_formula { typed.display() } else { text.clone() }),
+                typed: Some(typed),
+                formula: if is_formula { Some(text.clone()) } else { None },
+                style: None,
+                format: None,
+                note: None,
+                locked: None,
+                has_comment: None,
+                array_formula_id: None,
+            };
+            let key = format!("{row_index},{col_index}");
+            let existing = sheet.worksheets[req.worksheet_index]
+                .data
+                .get(&key)
+                .cloned();
+            keep_presentation(&mut cell, existing.as_ref());
+            sheet.worksheets[req.worksheet_index].data.insert(key, cell);
+            written_keys.push((*row_index, *col_index));
+            written += 1;
         }
 
         // Presentation for the whole block in the same call (#2260/#2263):

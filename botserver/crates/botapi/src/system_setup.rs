@@ -30,6 +30,38 @@ pub(crate) const BOT_SETUP_INSERT_SQL: &str =
      description = EXCLUDED.description, llm_provider = EXCLUDED.llm_provider, \
      updated_at = NOW()";
 
+fn execute_bot_setup_insert(
+    conn: &mut diesel::PgConnection,
+    bot_id: uuid::Uuid,
+    bot_name: &str,
+    slug: &str,
+    org_id: uuid::Uuid,
+    llm_provider: &str,
+    bot_purpose: &str,
+) -> Result<usize, diesel::result::Error> {
+    sql_query(BOT_SETUP_INSERT_SQL)
+        .bind::<diesel::sql_types::Uuid, _>(bot_id)
+        .bind::<diesel::sql_types::Text, _>(bot_name)
+        .bind::<diesel::sql_types::Text, _>(slug)
+        .bind::<diesel::sql_types::Uuid, _>(org_id)
+        .bind::<diesel::sql_types::Text, _>(llm_provider)
+        .bind::<diesel::sql_types::Text, _>(bot_purpose)
+        .execute(conn)
+}
+
+fn setup_bot_exists(conn: &mut diesel::PgConnection, slug: &str, org_id: uuid::Uuid) -> bool {
+    #[derive(diesel::QueryableByName)]
+    struct BotRow {
+        #[diesel(sql_type = diesel::sql_types::Uuid)]
+        id: uuid::Uuid,
+    }
+    sql_query("SELECT id FROM bots WHERE slug = $1 AND org_id = $2 LIMIT 1")
+        .bind::<diesel::sql_types::Text, _>(slug)
+        .bind::<diesel::sql_types::Uuid, _>(org_id)
+        .get_result::<BotRow>(conn)
+        .is_ok()
+}
+
 /// Derives a Drive-safe slug from a bot display name.
 ///
 /// Bind parameters already make the SQL inert (#2747); normalization is
@@ -184,15 +216,36 @@ pub async fn configure_setup(
         let bot_id = uuid::Uuid::new_v4();
         let slug = safe_bot_slug(&bot_name);
 
-        let insert = sql_query(BOT_SETUP_INSERT_SQL)
-            .bind::<diesel::sql_types::Uuid, _>(bot_id)
-            .bind::<diesel::sql_types::Text, _>(&bot_name)
-            .bind::<diesel::sql_types::Text, _>(&slug)
-            .bind::<diesel::sql_types::Uuid, _>(org_id)
-            .bind::<diesel::sql_types::Text, _>(&llm_provider)
-            .bind::<diesel::sql_types::Text, _>(&bot_purpose);
+        // The bootstrap wizard may update the initial bot it already created;
+        // only a new bot row consumes the organization's Bots entitlement.
+        let insert: Result<usize, botbilling::entitlements::EntitlementError> =
+            if setup_bot_exists(&mut conn, &slug, org_id) {
+                execute_bot_setup_insert(
+                    &mut conn,
+                    bot_id,
+                    &bot_name,
+                    &slug,
+                    org_id,
+                    &llm_provider,
+                    &bot_purpose,
+                )
+                .map_err(botbilling::entitlements::EntitlementError::from)
+            } else {
+                botbilling::entitlements::with_org_entitlement(
+                    &mut conn,
+                    org_id,
+                    None,
+                    botbilling::entitlements::EntitlementResource::Bots,
+                    |tx| {
+                        execute_bot_setup_insert(
+                            tx, bot_id, &bot_name, &slug, org_id, &llm_provider, &bot_purpose,
+                        )
+                        .map_err(botbilling::entitlements::EntitlementError::from)
+                    },
+                )
+            };
 
-        match insert.execute(&mut conn) {
+        match insert {
             Ok(_) => {
                 log::info!(
                     "Setup Wizard: Bot '{}' created/updated successfully",
@@ -216,10 +269,10 @@ pub async fn configure_setup(
                     error: None,
                 })
             }
-            Err(e) => Json(ConfigureSetupResponse {
+            Err(error) => Json(ConfigureSetupResponse {
                 success: false,
                 setup_complete: false,
-                error: Some(format!("Failed to create initial bot: {e}")),
+                error: Some(format!("Failed to create initial bot: {error}")),
             }),
         }
     } else {

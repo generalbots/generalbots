@@ -1,10 +1,10 @@
 # Slides diagram authoring (#2488). Keys and placeholders are identical in every locale.
 slides-diagrams-open = Diagramas
-slides-diagrams-open-aria = Editor de diagramas (solo local)
+slides-diagrams-open-aria = Editor de diagramas
 slides-diagrams-title = Editor de diagramas
 slides-diagrams-close = Cerrar
-slides-diagrams-local-only = Solo local — no se guarda en el servidor
-slides-diagrams-layer-aria = Capa de diagrama (solo local)
+slides-diagrams-local-only = Guardado con esta presentación
+slides-diagrams-layer-aria = Capa de diagrama
 slides-diagrams-status-ready = Elige una plantilla o crea un organigrama para empezar.
 slides-diagrams-status-created = Creado { $name }
 slides-diagrams-status-node-added = Nodo añadido
@@ -36,7 +36,7 @@ slides-diagrams-icon-search-label = Buscar iconos
 slides-diagrams-icon-search-placeholder = Buscar iconos
 slides-diagrams-icon-empty = Ningún icono coincide con la búsqueda.
 slides-diagrams-org-title = Organigrama a partir de datos
-slides-diagrams-org-hint = Pega filas: nombre, cargo, jefe (CSV o separado por tabulación). Solo local — sin consulta al servidor.
+slides-diagrams-org-hint = Pega filas: nombre, cargo, reporta a (CSV o separado por tabulaciones). El organigrama se guarda con la presentación.
 slides-diagrams-org-placeholder = Ana, Directora,  Bruno, Gerente, Ana
 slides-diagrams-org-generate = Crear organigrama
 slides-diagrams-flow-toggle = Conectores de flujo
@@ -69,3 +69,13 @@ slides-diagrams-icon-flag = Bandera
 slides-diagrams-icon-gear = Engranaje
 slides-diagrams-icon-search = Buscar
 slides-diagrams-icon-target = Objetivo
+# #4850 — diagram persistence, deck round-trip and validation errors.
+slides-diagrams-saved-to-deck = Guardado con esta presentación
+slides-diagrams-saving = Guardando diagrama…
+slides-diagrams-save-failed = Diagrama no guardado — tus cambios siguen aquí. { $reason }
+slides-diagrams-save-failed-reason = inténtalo de nuevo
+slides-diagrams-save-offline = Pareces estar sin conexión. El diagrama se conserva aquí — reconéctate e inténtalo de nuevo.
+slides-diagrams-error-duplicate = Diagrama no guardado: ID de nodo o conector duplicado.
+slides-diagrams-error-dangling = Diagrama no guardado: un conector apunta a un nodo ausente.
+slides-diagrams-error-invalid = Diagrama no guardado: límites de nodo, puerto o versión del diagrama no válidos.
+slides-diagrams-export-note = Se exporta como formas editables y conectores adjuntos (no SmartArt).

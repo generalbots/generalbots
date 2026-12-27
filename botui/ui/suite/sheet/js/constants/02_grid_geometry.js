@@ -227,6 +227,10 @@
     this.pendingRange = null;
     this.lastRenderedRange = null;
     this.hideRangeFailure();
+    if (window.SheetViewportGeometry &&
+        typeof window.SheetViewportGeometry.clear === "function") {
+      window.SheetViewportGeometry.clear(this);
+    }
   };
 
   // A remote edit, structural change or explicit clear invalidates the affected

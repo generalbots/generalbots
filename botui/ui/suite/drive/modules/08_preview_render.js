@@ -295,3 +295,26 @@ function renderDriveMarkdownPreview(body, text, context) {
   var rawButton = drivePreviewAttachRawToggle(body, text, rendered, { show: "View raw", back: "View rendered" });
   body.insertBefore(drivePreviewNoticeBar(sourceNotes, [drivePreviewDownloadButton(context), rawButton]), rendered);
 }
+
+/* #4661 — dispatch text/CSV/JSON/Markdown to the registry-selected renderer. */
+function renderDrivePreviewText(body, text, context) {
+  if (!text || !text.length) {
+    renderDrivePreviewError(body, "Empty file", "This file has no text content to preview.");
+    return;
+  }
+  if (context.ext === "csv" || context.ext === "tsv") {
+    renderDriveCsvPreview(body, text, context);
+    return;
+  }
+  if (context.ext === "json") {
+    renderDriveJsonPreview(body, text, context);
+    return;
+  }
+  if (context.ext === "md" || context.ext === "markdown") {
+    renderDriveMarkdownPreview(body, text, context);
+    return;
+  }
+  renderDriveTextPreview(body, text, context);
+}
+
+/* ── Metadata card (used by preview and unsupported/fallback states) ── */

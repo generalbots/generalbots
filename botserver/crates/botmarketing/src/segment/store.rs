@@ -327,7 +327,7 @@ pub fn preview_segment(
 /// candidate. Segment evaluation runs over XRM contacts, while list membership
 /// and campaign sends use `marketing_contacts`; keeping one identity prevents
 /// audience resolution from silently dropping or cross-matching a member.
-fn resolve_marketing_contact(
+pub(crate) fn resolve_marketing_contact(
     conn: &mut PgConnection,
     branch_id: Uuid,
     candidate: &SegmentCandidate,

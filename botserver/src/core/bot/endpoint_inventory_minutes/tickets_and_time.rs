@@ -155,6 +155,21 @@ pub(crate) const ROUTES: &[ApiEndpoint] = &[
         summary: "registered in crates/botuifragments/src/ui_fragments/timeclock.rs",
     },
     ApiEndpoint {
+        method: "POST",
+        path: "/api/timeclock/forms/reconcile",
+        summary: "registered in crates/botuifragments/src/ui_fragments/timeclock.rs",
+    },
+    ApiEndpoint {
+        method: "POST",
+        path: "/api/timeclock/forms/task-allocation",
+        summary: "registered in crates/botuifragments/src/ui_fragments/timeclock.rs",
+    },
+    ApiEndpoint {
+        method: "POST",
+        path: "/api/timeclock/forms/task-stop",
+        summary: "registered in crates/botuifragments/src/ui_fragments/timeclock.rs",
+    },
+    ApiEndpoint {
         method: "GET",
         path: "/api/timeclock/overtime",
         summary: "registered in crates/bottimeclock/src/routes.rs",
@@ -172,6 +187,26 @@ pub(crate) const ROUTES: &[ApiEndpoint] = &[
     ApiEndpoint {
         method: "GET",
         path: "/api/timeclock/reports",
+        summary: "registered in crates/bottimeclock/src/routes.rs",
+    },
+    ApiEndpoint {
+        method: "GET",
+        path: "/api/timeclock/workday",
+        summary: "registered in crates/bottimeclock/src/routes.rs",
+    },
+    ApiEndpoint {
+        method: "POST",
+        path: "/api/timeclock/workday/reconcile",
+        summary: "registered in crates/bottimeclock/src/routes.rs",
+    },
+    ApiEndpoint {
+        method: "POST",
+        path: "/api/timeclock/workday/task",
+        summary: "registered in crates/bottimeclock/src/routes.rs",
+    },
+    ApiEndpoint {
+        method: "GET",
+        path: "/api/timeclock/workday/tasks",
         summary: "registered in crates/bottimeclock/src/routes.rs",
     },
 ];

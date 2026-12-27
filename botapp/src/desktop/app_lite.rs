@@ -210,6 +210,12 @@ pub fn run() {
                 }
             }
             crate::desktop::splash::show(&app.handle());
+            crate::desktop::app_user_model::initialize_process();
+            if crate::desktop::requests::is_quit_request(&std::env::args().collect::<Vec<_>>()) {
+                info!("--desktop-request-quit with no running host: exiting");
+                crate::desktop::tray::quit(&app.handle());
+                return Ok(());
+            }
 
             if let Some(seconds) = crate::desktop::splash::splash_preview_seconds() {
                 info!("splash preview mode: {seconds}s");

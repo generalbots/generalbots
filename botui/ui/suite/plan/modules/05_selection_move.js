@@ -201,6 +201,8 @@
     bar.querySelector("[data-plan-apply]").textContent = t("action-apply", "Apply move");
     bar.querySelector("[data-plan-cancel]").textContent = t("action-cancel", "Cancel");
     bar.querySelector("[data-plan-apply]").disabled = false;
+    var moveStatus = bar.querySelector(".plan-move-status");
+    if (moveStatus) moveStatus.textContent = "";
     paint();
     bar.scrollIntoView({ block: "nearest" });
   }

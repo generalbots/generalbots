@@ -73,6 +73,7 @@ fn state() -> Arc<SlidesState<NoopDrive>> {
         get_default_bot: Arc::new(|_conn: &mut diesel::PgConnection| {
             (uuid::Uuid::nil(), "route-contract-bot".to_string())
         }),
+        revoke_links: None,
     })
 }
 

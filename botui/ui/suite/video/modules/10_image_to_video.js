@@ -41,6 +41,15 @@
 
   const historySay = (message) => { if (historyStatus) historyStatus.textContent = message || ""; };
 
+  const publishReady = (exportId, meta) => {
+    if (!exportId || typeof window.dispatchEvent !== "function") return;
+    try {
+      window.dispatchEvent(new CustomEvent("gb:video-publish-ready", {
+        detail: Object.assign({ exportId: String(exportId) }, meta || {})
+      }));
+    } catch (err) { /* publishing panel is optional */ }
+  };
+
   function clearResult() {
     if (result) result.hidden = true;
     if (download) {
@@ -90,7 +99,14 @@
         link.href = preview.src;
         link.download = (item.template_id || "clip") + ".mp4";
         link.textContent = t("video-image-to-video-download", "Download clip");
-        actions.append(preview, link);
+        const publishBtn = document.createElement("button");
+        publishBtn.type = "button";
+        publishBtn.className = "btn btn-sm";
+        publishBtn.textContent = t("video-publishing-review-clip", "Publish this clip");
+        publishBtn.addEventListener("click", () => publishReady(item.export_id, {
+          prompt: item.prompt || "", template_id: item.template_id || "", name: heading.textContent
+        }));
+        actions.append(preview, link, publishBtn);
         card.appendChild(actions);
       } else if (String(item.status).toLowerCase() === "failed") {
         const failed = document.createElement("p");
@@ -224,6 +240,9 @@
         download.dataset.exportId = exportId;
         if (result) result.hidden = false;
       }
+      publishReady(exportId, {
+        prompt: run.prompt || "", template_id: run.template_id || "", name: run.name || ""
+      });
       return true;
     }
     if (state === "failed" || state === "error") {

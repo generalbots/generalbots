@@ -14,8 +14,34 @@ var slidesOpenState = window.__gbSlidesOpenState || (window.__gbSlidesOpenState 
   ownerScope: null,
   ownerWindow: null
 });
+slidesOpenState.openWaiters = slidesOpenState.openWaiters || [];
+
+function waitForDeckOpen(generation, id) {
+  return new Promise(function (resolve) {
+    slidesOpenState.openWaiters.push({ generation: generation, id: id, resolve: resolve });
+  });
+}
+
+function resolveDeckOpenWaiters(generation, id, result) {
+  var pending = [];
+  var matched = [];
+  slidesOpenState.openWaiters.forEach(function (waiter) {
+    var sameGeneration = generation === null || generation === undefined ||
+      waiter.generation === generation;
+    var sameId = !id || !waiter.id || waiter.id === id;
+    if (sameGeneration && sameId) matched.push(waiter);
+    else pending.push(waiter);
+  });
+  slidesOpenState.openWaiters = pending;
+  matched.forEach(function (waiter) {
+    try {
+      waiter.resolve(Object.assign({ generation: waiter.generation, id: waiter.id }, result || {}));
+    } catch (_) { /* waiter already settled */ }
+  });
+}
 
 function beginDeckOpen() {
+  resolveDeckOpenWaiters(null, null, { ok: false, superseded: true });
   slidesOpenState.generation += 1;
   slidesOpenState.pendingId = '';
   var scope = slidesScope();

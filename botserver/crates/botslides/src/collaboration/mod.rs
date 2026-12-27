@@ -1,11 +1,18 @@
 pub mod ws;
 pub mod ws_auth;
+mod ws_frames;
+mod ws_guard;
 
 pub use ws::handle_slides_websocket;
 
+use crate::access::can_join_deck_collab;
+use crate::auth::SlidesUser;
+use crate::storage::DriveOps;
 use crate::types::SlideMessage;
-use axum::extract::Path;
-use axum::response::IntoResponse;
+use crate::SlidesState;
+use axum::extract::{Path, State};
+use axum::http::StatusCode;
+use axum::response::{IntoResponse, Response};
 use axum::Json;
 use chrono::Utc;
 use serde::{Deserialize, Serialize};
@@ -20,6 +27,11 @@ static SLIDE_CHANNELS: std::sync::OnceLock<SlideChannels> = std::sync::OnceLock:
 pub type PresenceMap = Arc<tokio::sync::RwLock<HashMap<String, Vec<UserPresence>>>>;
 
 static PRESENCE: std::sync::OnceLock<PresenceMap> = std::sync::OnceLock::new();
+
+/// Which socket generation owns each user's presence row in a deck room.
+pub type PresenceOwners = Arc<tokio::sync::RwLock<HashMap<String, HashMap<String, u64>>>>;
+
+static PRESENCE_OWNERS: std::sync::OnceLock<PresenceOwners> = std::sync::OnceLock::new();
 
 pub type TypingMap = Arc<tokio::sync::RwLock<HashMap<String, Vec<TypingIndicator>>>>;
 
@@ -116,6 +128,10 @@ pub fn get_presence() -> &'static PresenceMap {
     PRESENCE.get_or_init(|| Arc::new(tokio::sync::RwLock::new(HashMap::new())))
 }
 
+pub fn get_presence_owners() -> &'static PresenceOwners {
+    PRESENCE_OWNERS.get_or_init(|| Arc::new(tokio::sync::RwLock::new(HashMap::new())))
+}
+
 pub fn get_typing() -> &'static TypingMap {
     TYPING.get_or_init(|| Arc::new(tokio::sync::RwLock::new(HashMap::new())))
 }
@@ -136,7 +152,25 @@ pub fn get_presenter_control() -> &'static PresenterControlMap {
     PRESENTER_CONTROL.get_or_init(|| Arc::new(tokio::sync::RwLock::new(HashMap::new())))
 }
 
-pub async fn handle_get_collaborators(Path(presentation_id): Path<String>) -> impl IntoResponse {
+fn forbidden_presence() -> Response {
+    (
+        StatusCode::FORBIDDEN,
+        Json(serde_json::json!({
+            "error": "deck_access_denied",
+            "code": "slides_collab_forbidden",
+        })),
+    )
+        .into_response()
+}
+
+pub async fn handle_get_collaborators<D: DriveOps + Send + Sync + 'static>(
+    State(state): State<Arc<SlidesState<D>>>,
+    user: SlidesUser,
+    Path(presentation_id): Path<String>,
+) -> Response {
+    if !can_join_deck_collab(state.as_ref(), &presentation_id, &user).await {
+        return forbidden_presence();
+    }
     let presence = get_presence().read().await;
     // No presence recorded for a deck is the normal, empty case.
     let users: Vec<&UserPresence> = match presence.get(&presentation_id) {
@@ -148,49 +182,88 @@ pub async fn handle_get_collaborators(Path(presentation_id): Path<String>) -> im
         "count": users.len(),
         "users": users
     }))
+    .into_response()
 }
 
-pub async fn handle_get_presence(Path(presentation_id): Path<String>) -> impl IntoResponse {
+pub async fn handle_get_presence<D: DriveOps + Send + Sync + 'static>(
+    State(state): State<Arc<SlidesState<D>>>,
+    user: SlidesUser,
+    Path(presentation_id): Path<String>,
+) -> Response {
+    if !can_join_deck_collab(state.as_ref(), &presentation_id, &user).await {
+        return forbidden_presence();
+    }
     let presence = get_presence().read().await;
     let users = match presence.get(&presentation_id) {
         Some(users) => users.clone(),
         None => Vec::new(),
     };
-    Json(serde_json::json!({ "users": users }))
+    Json(serde_json::json!({ "users": users })).into_response()
 }
 
-pub async fn handle_get_typing(Path(presentation_id): Path<String>) -> impl IntoResponse {
-    let typing = get_typing().read().await;
-    let indicators = match typing.get(&presentation_id) {
-        Some(indicators) => indicators.clone(),
-        None => Vec::new(),
+pub async fn handle_get_typing<D: DriveOps + Send + Sync + 'static>(
+    State(state): State<Arc<SlidesState<D>>>,
+    user: SlidesUser,
+    Path(presentation_id): Path<String>,
+) -> Response {
+    if !can_join_deck_collab(state.as_ref(), &presentation_id, &user).await {
+        return forbidden_presence();
+    }
+    let now = Utc::now();
+    let active: Vec<TypingIndicator> = {
+        let mut typing = get_typing().write().await;
+        let active = match typing.get_mut(&presentation_id) {
+            Some(indicators) => {
+                indicators.retain(|t| (now - t.started_at).num_seconds() < 5);
+                indicators.clone()
+            }
+            None => Vec::new(),
+        };
+        if active.is_empty() {
+            typing.remove(&presentation_id);
+        }
+        active
     };
 
-    let now = Utc::now();
-    let active: Vec<&TypingIndicator> = indicators
-        .iter()
-        .filter(|t| (now - t.started_at).num_seconds() < 5)
-        .collect();
-
-    Json(serde_json::json!({ "typing": active }))
+    Json(serde_json::json!({ "typing": active })).into_response()
 }
 
-pub async fn handle_get_selections(Path(presentation_id): Path<String>) -> impl IntoResponse {
+pub async fn handle_get_selections<D: DriveOps + Send + Sync + 'static>(
+    State(state): State<Arc<SlidesState<D>>>,
+    user: SlidesUser,
+    Path(presentation_id): Path<String>,
+) -> Response {
+    if !can_join_deck_collab(state.as_ref(), &presentation_id, &user).await {
+        return forbidden_presence();
+    }
     let selections = get_selections().read().await;
     let sels = match selections.get(&presentation_id) {
         Some(sels) => sels.clone(),
         None => Vec::new(),
     };
-    Json(serde_json::json!({ "selections": sels }))
+    Json(serde_json::json!({ "selections": sels })).into_response()
 }
 
-pub async fn handle_get_mentions(Path(user_id): Path<String>) -> impl IntoResponse {
+pub async fn handle_get_mentions(
+    user: SlidesUser,
+    Path(user_id): Path<String>,
+) -> Response {
+    if user.owner_id() != user_id {
+        return (
+            StatusCode::FORBIDDEN,
+            Json(serde_json::json!({
+                "error": "mentions_forbidden",
+                "code": "slides_mentions_forbidden",
+            })),
+        )
+            .into_response();
+    }
     let mentions = get_mentions().read().await;
     let user_mentions = match mentions.get(&user_id) {
         Some(mentions) => mentions.clone(),
         None => Vec::new(),
     };
-    Json(serde_json::json!({ "mentions": user_mentions }))
+    Json(serde_json::json!({ "mentions": user_mentions })).into_response()
 }
 
 pub async fn handle_get_questions(Path(presentation_id): Path<String>) -> impl IntoResponse {
@@ -230,6 +303,7 @@ pub async fn broadcast_slide_change(
             slide_index,
             element_id: element_id.map(|s| s.to_string()),
             data,
+            content: None,
             timestamp: Utc::now(),
         };
         if let Err(e) = tx.send(msg) {

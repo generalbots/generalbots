@@ -791,20 +791,6 @@
           "items": [
             {
               "t": {
-                "pt": "O instalador ainda não tem assinatura digital. O Windows SmartScreen pode avisar ao abrir: clique em \"Mais informações\" e depois em \"Executar assim mesmo\".",
-                "en": "The installer is not digitally signed yet. Windows SmartScreen may warn when you open it: click \"More info\", then \"Run anyway\".",
-                "es": "El instalador aún no tiene firma digital. Windows SmartScreen puede mostrar un aviso al abrirlo: haz clic en «Más información» y luego en «Ejecutar de todas formas».",
-                "fr": "Le programme d'installation n'a pas encore de signature numérique. Windows SmartScreen peut afficher un avertissement à l'ouverture : cliquez sur « Informations complémentaires », puis sur « Exécuter quand même ».",
-                "de": "Das Installationsprogramm ist noch nicht digital signiert. Windows SmartScreen kann beim Öffnen warnen: Klicken Sie auf „Weitere Informationen“ und dann auf „Trotzdem ausführen“.",
-                "ja": "インストーラーにはまだデジタル署名がありません。開くときに Windows SmartScreen が警告を表示することがあります。「詳細情報」をクリックし、「実行」をクリックしてください。",
-                "zh-cn": "安装程序尚未进行数字签名。打开时 Windows SmartScreen 可能会发出警告：请点击“更多信息”，然后点击“仍要运行”。",
-                "it": "Il programma di installazione non ha ancora una firma digitale. Windows SmartScreen potrebbe mostrare un avviso all'apertura: fai clic su «Ulteriori informazioni» e poi su «Esegui comunque».",
-                "ko": "설치 프로그램에는 아직 디지털 서명이 없습니다. 실행할 때 Windows SmartScreen 경고가 표시될 수 있습니다. '추가 정보'를 클릭한 다음 '실행'을 클릭하세요.",
-                "ru": "Установщик пока не имеет цифровой подписи. При запуске Windows SmartScreen может показать предупреждение: нажмите «Подробнее», затем «Выполнить в любом случае»."
-              }
-            },
-            {
-              "t": {
                 "pt": "O Modo Agente é experimental e precisa do WSL (Subsistema Windows para Linux).",
                 "en": "Agent Mode is experimental and needs WSL (Windows Subsystem for Linux).",
                 "es": "Agent Mode es experimental y necesita WSL (Subsistema de Windows para Linux).",

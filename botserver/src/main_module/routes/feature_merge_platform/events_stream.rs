@@ -165,6 +165,11 @@ fn authorize(
     let Some(scope) = caller_scope(&tenant_headers, state) else {
         return Err(error_json(StatusCode::FORBIDDEN, "tenant_scope_required"));
     };
+    // #4742 — seed the tenant's deterministic fixture before the backlog
+    // window is measured so the admin inspector opens on recent history.
+    if !runtime().prepare_tenant(&scope) {
+        return Err(error_json(StatusCode::FORBIDDEN, "tenant_scope_required"));
+    }
     Ok((types, scope))
 }
 

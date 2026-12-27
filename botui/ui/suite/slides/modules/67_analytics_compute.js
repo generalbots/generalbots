@@ -12,7 +12,46 @@
     return out;
   }
 
-  A.compute = function (state) {
+  A.isVerifiedShareLinkView = function (item) {
+    if (!item || item.action !== A.VERIFIED_VIEW_ACTION) return false;
+    if (item.actor_id !== A.VERIFIED_VIEW_ACTOR) return false;
+    var payload = item.payload;
+    return !!payload && typeof payload === "object" &&
+      payload.via === A.VERIFIED_VIEW_VIA;
+  };
+
+  A.summarizeVerified = function (verified) {
+    var source = verified || A.verified || {};
+    var status = source.status || "idle";
+    var items = Array.isArray(source.items) ? source.items : [];
+    var views = 0;
+    var first = 0;
+    var last = 0;
+    items.forEach(function (item) {
+      if (!A.isVerifiedShareLinkView(item)) return;
+      views += 1;
+      var ts = Date.parse(item.created_at);
+      if (isNaN(ts)) return;
+      if (!first || ts < first) first = ts;
+      if (!last || ts > last) last = ts;
+    });
+    var ready = status === "ready";
+    return {
+      status: status,
+      ready: ready,
+      available: ready,
+      verified: ready,
+      source: "server",
+      views: ready ? views : null,
+      firstView: ready && first ? A.dateLabel(first) : "",
+      lastView: ready && last ? A.dateLabel(last) : "",
+      fetchedAt: A.num(source.fetchedAt, 0),
+      partial: !!source.partial,
+      reason: source.reason || ""
+    };
+  };
+
+  A.compute = function (state, verified) {
     var data = state || A.fresh();
     var events = Array.isArray(data.events) ? data.events : [];
     var viewers = Array.isArray(data.viewers) ? data.viewers : [];
@@ -69,7 +108,12 @@
       }, A.DEVICE_BUCKETS),
       geoBuckets: countBy(viewers, function (viewer) {
         return A.bucketGeo(viewer.geoRaw);
-      }, A.GEO_BUCKETS)
+      }, A.GEO_BUCKETS),
+      demo: true,
+      source: "local-demo",
+      // Server-verified share-link views are summarised on their own track;
+      // demo events never inflate them and they never overwrite demo metrics.
+      verified: A.summarizeVerified(verified)
     };
   };
 

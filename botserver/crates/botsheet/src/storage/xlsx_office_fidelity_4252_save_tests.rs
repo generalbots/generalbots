@@ -1,7 +1,7 @@
 //! Runtime save, cold-reopen and revert regression for #4252.
 
 use super::xlsx_office_fidelity_4252_support::*;
-use crate::storage::xlsx_zip_preserve::read_entries;
+use crate::storage::xlsx_zip_preserve::{read_entries, write_package};
 
 #[test]
 fn save_reconciles_stale_caches_preserves_parts_and_survives_reopen_and_revert() {
@@ -231,5 +231,83 @@ fn save_reconciles_stale_caches_preserves_parts_and_survives_reopen_and_revert()
         number(&second_reopen, "Pivot Mensal", "B5"),
         193311.0,
         "second save B5",
+    );
+}
+#[test]
+fn stale_cached_cells_and_chart_points_are_recalculated_on_import_and_export() {
+    let original = fixture_bytes();
+    let mut parts = read_entries(&original).expect("package");
+    replace_part(
+        &mut parts,
+        "xl/worksheets/sheet2.xml",
+        r#"<c r="L2" s="20"><f>K2-J2</f><v></v></c>"#,
+        r#"<c r="L2" s="20"><f>K2-J2</f><v>999</v></c>"#,
+    );
+    replace_part(
+        &mut parts,
+        "xl/worksheets/sheet3.xml",
+        r##"<c r="B5" s="24"><f>SUMIFS(Dados!$K$2:$K$457,Dados!$D$2:$D$457,$A5,Dados!$H$2:$H$457,"Receita")</f><v></v></c>"##,
+        r##"<c r="B5" s="24"><f>SUMIFS(Dados!$K$2:$K$457,Dados!$D$2:$D$457,$A5,Dados!$H$2:$H$457,"Receita")</f><v>777</v></c>"##,
+    );
+    replace_part(
+        &mut parts,
+        "xl/charts/chart1.xml",
+        r#"<numRef><f>'Pivot Mensal'!$B$5:$B$28</f></numRef>"#,
+        r#"<numRef><f>'Pivot Mensal'!$B$5:$B$28</f><numCache><formatCode>General</formatCode><ptCount val="24"/><pt idx="0"><v>777</v></pt><pt idx="1"><v>888</v></pt></numCache></numRef>"#,
+    );
+    let stale = write_package(&original, &parts).expect("write stale package");
+
+    let sheet = import(&stale);
+    assert_no_errors(&sheet);
+    close(number(&sheet, "Dados", "L2"), -3076.0, "import recalculates stale L2");
+    close(
+        number(&sheet, "Pivot Mensal", "B5"),
+        193311.0,
+        "import recalculates stale B5",
+    );
+    let charts = sheet.worksheets[sheet_index(&sheet, "Dashboard")]
+        .charts
+        .as_deref()
+        .expect("dashboard charts");
+    close(
+        charts[0].datasets[0].data[0],
+        193311.0,
+        "import resolves chart data from recalculated cells",
+    );
+
+    let saved = save(&sheet);
+    assert_ne!(saved, stale, "export must not retain the injected stale package");
+    let saved_parts = read_entries(&saved).expect("saved package");
+    assert_eq!(total_formulas(&saved_parts), 1436);
+    let sheet2 = part_text(&saved_parts, "xl/worksheets/sheet2.xml");
+    let sheet3 = part_text(&saved_parts, "xl/worksheets/sheet3.xml");
+    let l2 = cell_xml(&sheet2, "L2");
+    assert!(l2.contains("<v>-3076</v>"), "stale L2 cache replaced: {l2}");
+    assert!(!l2.contains("999"), "stale L2 value must not survive: {l2}");
+    let b5 = cell_xml(&sheet3, "B5");
+    assert!(b5.contains("<v>193311</v>"), "stale B5 cache replaced: {b5}");
+    assert!(!b5.contains("<v>777</v>"), "stale B5 value must not survive: {b5}");
+    let chart1 = part_text(&saved_parts, "xl/charts/chart1.xml");
+    assert!(chart1.contains("<v>193311</v>"), "chart cache refreshed: {chart1}");
+    assert!(!chart1.contains("<v>777</v>"), "stale chart point must not survive: {chart1}");
+    assert!(!chart1.contains("<v>888</v>"), "stale chart point must not survive: {chart1}");
+    assert_eq!(
+        part_text(&saved_parts, "xl/workbook.xml"),
+        part_text(&read_entries(&original).expect("original package"), "xl/workbook.xml"),
+        "fullCalcOnLoad calculation settings stay intact"
+    );
+
+    let reopened = import(&saved);
+    assert_no_errors(&reopened);
+    close(number(&reopened, "Dados", "L2"), -3076.0, "reopen L2");
+    close(number(&reopened, "Pivot Mensal", "B5"), 193311.0, "reopen B5");
+    let reopened_charts = reopened.worksheets[sheet_index(&reopened, "Dashboard")]
+        .charts
+        .as_deref()
+        .expect("reopened charts");
+    close(
+        reopened_charts[0].datasets[0].data[0],
+        193311.0,
+        "reopen chart point",
     );
 }

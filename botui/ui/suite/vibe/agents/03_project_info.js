@@ -35,6 +35,21 @@ function projectInfoDateTime(value) {
     }
 }
 
+function projectInfoPublishGuidance(p) {
+    var kind = String((p && p.project_type) || "website").toLowerCase();
+    var guidance = window.VibePublishGuidance;
+    if (guidance && typeof guidance.summary === "function") return guidance.summary(kind === "website" ? "website" : kind);
+    return "Static website publish limits: 256 MiB total, 4,000 files, " +
+        "25 MiB per file (the generalbots.org websites fit these limits). " +
+        "If a site exceeds a limit, trim the largest files/directories, " +
+        "set Publish directory to the static root (for example site), or " +
+        "offload large media to object storage/CDN, reference its URL in the " +
+        "site, and remove it from the published directory (git-backed repos " +
+        "can also mark large assets export-ignore in .gitattributes). Only " +
+        "files under Publish directory are published; rejection errors list " +
+        "actual bytes/files and the largest directories and files.";
+}
+
 function fmtTokens(n) {
     return projectInfoNumber(n);
 }
@@ -99,6 +114,7 @@ function projectInfoHtml(p) {
         '<label for="vibe-publish-root">' + projectInfoT("vibe-publish-root-label", "Publish directory") + '</label>' +
         '<input type="text" id="vibe-publish-root" placeholder="' + esc(projectInfoT("vibe-publish-root-placeholder", "e.g. site")) + '" value="' + esc(publishRoot) + '">' +
         '<div style="color:var(--text-muted,#999)">' + projectInfoT("vibe-publish-root-hint", "Folder that contains index.html (or app.py). Leave empty to publish from the repository root.") + '</div>' +
+        '<div class="vibe-publish-guidance" id="vibePublishGuidance" role="note">' + esc(projectInfoPublishGuidance(p)) + '</div>' +
         '<button type="button" class="vibe-btn" data-pi-save-publish-root="' + esc(id) + '">' + projectInfoT("vibe-publish-root-save", "Save publish directory") + '</button>' +
         '<span id="vibe-publish-root-status" role="status" aria-live="polite"></span></div>' +
         '<div id="vibe-pi-history" style="margin-top:10px">' +

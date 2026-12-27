@@ -4,6 +4,7 @@ mod charts;
 mod charts_model;
 mod charts_persist;
 mod conditional_format;
+mod sort_apply;
 mod sort_filter;
 
 pub use charts::{

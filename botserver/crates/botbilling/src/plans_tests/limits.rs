@@ -177,6 +177,37 @@ fn downgrade_is_blocked_by_every_exceeded_limit() {
 }
 
 #[test]
+fn downgrade_is_blocked_by_kb_documents_and_workspaces() {
+    let usage = OrganizationUsage {
+        organization_id: Uuid::nil(),
+        bots: 1,
+        users: 1,
+        storage_bytes: 0,
+        apps: 0,
+        kb_documents: 11,
+        workspaces: 6,
+        messages_today: 0,
+        api_calls_today: 0,
+    };
+    let validation = manager().validate_downgrade("shared", &usage);
+    assert!(!validation.allowed);
+    assert!(validation.blockers.iter().any(|b| matches!(
+        b,
+        DowngradeBlocker::TooManyKbDocuments {
+            current: 11,
+            limit: 10
+        }
+    )));
+    assert!(validation.blockers.iter().any(|b| matches!(
+        b,
+        DowngradeBlocker::TooManyWorkspaces {
+            current: 6,
+            limit: 5
+        }
+    )));
+}
+
+#[test]
 fn downgrade_to_an_unlimited_plan_is_never_blocked() {
     let validation = manager().validate_downgrade(
         "private-cloud",

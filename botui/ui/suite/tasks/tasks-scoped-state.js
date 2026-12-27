@@ -167,7 +167,9 @@ function setupIntentInputHandlers() {
     input.addEventListener("keypress", function (e) {
       if (e.key === "Enter" && input.value.trim()) {
         e.preventDefault();
-        htmx.trigger(btn, "click");
+        if (window.htmx && typeof window.htmx.trigger === "function") {
+          window.htmx.trigger(btn, "click");
+        }
       }
     }, 100);
   }
@@ -204,7 +206,9 @@ if (tasksWindow && tasksBindOnce(tasksWindow, "intent-afterRequest")) {
 
           resultDiv.innerHTML = "";
 
-          htmx.trigger(document.body, "taskCreated");
+          if (window.htmx && typeof window.htmx.trigger === "function") {
+            window.htmx.trigger(document.body, "taskCreated");
+          }
 
           startTaskPolling(response.task_id);
 
@@ -215,7 +219,9 @@ if (tasksWindow && tasksBindOnce(tasksWindow, "intent-afterRequest")) {
           TasksIntentSecurity.renderResult(resultDiv, response);
 
           document.getElementById("quick-intent-input").value = "";
-          htmx.trigger(document.body, "taskCreated");
+          if (window.htmx && typeof window.htmx.trigger === "function") {
+            window.htmx.trigger(document.body, "taskCreated");
+          }
         } else {
           TasksIntentSecurity.renderResult(resultDiv, response);
         }

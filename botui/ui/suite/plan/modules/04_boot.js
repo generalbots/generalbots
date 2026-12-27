@@ -39,9 +39,15 @@
     window.PlanView = View;
     // An unreadable local plan is recovered, never replaced: do not create a
     // server plan behind a failed read.
+    if (window.i18n && typeof window.i18n.translatePage === "function") {
+      try { window.i18n.translatePage(app.root || document); } catch (_) { /* i18n optional */ }
+    }
     if (Store.loadState === "ready") {
-      const creation = typeof ensureServerPlan === "function"
-        ? Promise.resolve(ensureServerPlan())
+      const startServer = typeof app.bootstrapServerPlan === "function"
+        ? app.bootstrapServerPlan
+        : ensureServerPlan;
+      const creation = typeof startServer === "function"
+        ? Promise.resolve(startServer())
         : Promise.resolve(null);
       creation.then(function (id) {
         if (app._disposed) return;
@@ -49,7 +55,8 @@
         if (typeof app.renderServerState === "function") app.renderServerState();
       }).catch(function () {
         if (app._disposed) return;
-        Store.serverState = "unavailable";
+        if (typeof app.markServerError === "function") app.markServerError(0);
+        else Store.serverState = "unavailable";
         if (typeof app.renderServerState === "function") app.renderServerState();
       });
     }

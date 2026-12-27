@@ -156,7 +156,13 @@ fn fin204_noop_and_edits_preserve_package_and_other_paragraphs() -> Result<(), S
         let edited_html = html.replacen(title, replacement, 1);
         assert_ne!(edited_html, html, "title edit {label} must apply");
         let edited_model = crate::storage_core::html_to_paragraphs(&edited_html);
-        assert_eq!(edited_model, model, "plain model stays aligned for {label}");
+        assert_eq!(edited_model.len(), model.len(), "plain model stays aligned for {label}");
+        assert_eq!(edited_model[0], expected_text, "plain model text for {label}");
+        assert_eq!(
+            &edited_model[1..],
+            &model[1..],
+            "plain model keeps other paragraphs aligned for {label}"
+        );
         let outcome = patch_docx_with_content(&original, &edited_model, &edited_html)
             .map_err(|error| format!("{label}: {}", error.code()))?;
         let patched = outcome.bytes.ok_or_else(|| {
@@ -350,5 +356,52 @@ fn mixed_run_resume_noop_keeps_bytes_and_partial_underline_keeps_neighbor_runs()
         "the unselected part of the split run must keep its leading space: {changed}"
     );
     assert_eq!(changed.matches("<w:u ").count(), 1, "only HUMAN-MACHINE underlined: {changed}");
+    Ok(())
+}
+
+#[test]
+fn anchored_body_edit_round_trip() -> Result<(), String> {
+    let original = fixture_bytes("FIN-204_Fee_review.docx")?;
+    let mut parts = zip_parts(&original)?;
+    let first = r#"<w:p w14:paraId="00000014"><w:r><w:rPr><w:b/></w:rPr><w:t>Total</w:t></w:r></w:p>"#;
+    let second = r#"<w:p w14:paraId="0000001E"><w:r><w:rPr><w:i/></w:rPr><w:t>Total</w:t></w:r></w:p>"#;
+    let xml = format!(r#"<w:document {NAMESPACES} xmlns:w14="http://schemas.microsoft.com/office/word/2010/wordml"><w:body><w:p w14:paraId="0000000A"><w:r><w:t>Intro</w:t></w:r></w:p>{first}{second}<w:p w14:paraId="00000028"><w:r><w:t>End</w:t></w:r></w:p><w:sectPr/></w:body></w:document>"#);
+    parts.insert(DOCUMENT_PART.into(), xml.as_bytes().to_vec());
+    let entries = parts.iter().map(|(k,v)| (k.as_str(),v.as_slice())).collect::<Vec<_>>();
+    let source = build_package(&entries)?;
+    let html = crate::ooxml::load_docx_preserving(&source)?.html;
+    let rev = sha256_hex(xml.as_bytes());
+    let mut blocks = html.split_inclusive("</p>").collect::<Vec<_>>();
+    assert_eq!(blocks.len(), 4);
+    let insert = format!(r#"<p data-gb-edit="insert:{rev}:0000001e">A &amp; B</p>"#);
+    blocks.insert(3, &insert);
+    let inserted = blocks.concat();
+    blocks.remove(3);
+    blocks.remove(1);
+    let deleted = blocks.concat().replacen("<p ", &format!(r#"<p data-gb-edit="delete:{rev}:00000014" "#), 1);
+    for (draft, expected) in [
+        (&inserted, xml.replace(second, &format!(r#"{second}<w:p><w:r><w:t xml:space="preserve">A &amp; B</w:t></w:r></w:p>"#))),
+        (&deleted, xml.replace(first, "")),
+    ] {
+        let model = crate::storage_core::html_to_paragraphs(draft);
+        let result = patch_docx_with_content(&source, &model, draft).map_err(|e| e.code().to_string())?;
+        let saved = result.bytes.ok_or_else(||format!("{:?}",result.report.warnings))?;
+        assert_only_document_changed(&source, &saved)?;
+        assert_eq!(crate::ooxml::main_document_xml(&saved)?, expected);
+        let reopened = crate::ooxml::load_docx_preserving(&saved)?;
+        assert_eq!(crate::storage_core::html_to_paragraphs(&reopened.html), model);
+        assert!(patch_document_xml(&xml, &model).0.is_none());
+        assert!(patch_document_xml_with_content(&xml, &model, Some(&draft.replace(&rev,"stale"))).0.is_none());
+    }
+    for bad in [
+        xml.replace("00000014", "0000001E"),
+        xml.replace(second, &format!("<w:tbl><w:tr><w:tc>{second}</w:tc></w:tr></w:tbl>")),
+        xml.replace("<w:rPr><w:i/>", "<w:rPr><w:sectPr/><w:i/>"),
+        xml.replace("<w:r><w:rPr><w:i/>", "<w:pPr><w:sectPr/></w:pPr><w:r><w:rPr><w:i/>"),
+    ] {
+        let draft=inserted.replace(&rev,&sha256_hex(bad.as_bytes()));
+        let model=crate::storage_core::html_to_paragraphs(&draft);
+        assert!(patch_document_xml_with_content(&bad,&model,Some(&draft)).0.is_none());
+    }
     Ok(())
 }

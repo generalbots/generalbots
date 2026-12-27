@@ -11,14 +11,16 @@ mod identity;
 mod preview;
 mod preview_entities;
 mod preview_helpers;
+mod schedule_impact;
 mod types;
 
 pub use apply::apply_import;
-pub use identity::{plan_fingerprint, revision_apply_key};
+pub use identity::{plan_fingerprint, preview_approval_token, revision_apply_key};
 pub use preview::preview_import;
 pub use types::{
-    ImportPreview, LineageStatus, PendingDecision, RevisionApplyOutput, RevisionApplyResult,
-    RevisionChangeSummary, RevisionDecision, RevisionError, RevisionIssue, RevisionRow,
+    AffectedTask, ImportPreview, LineageStatus, PendingDecision, RevisionApplyOutput,
+    RevisionApplyResult, RevisionChangeSummary, RevisionDecision, RevisionError, RevisionIssue,
+    RevisionRow,
 };
 
 #[cfg(test)]
@@ -28,3 +30,9 @@ mod revision_4275_fixture_tests;
 mod revision_4275_roundtrip_tests;
 #[cfg(test)]
 mod revision_4275_apply_tests;
+#[cfg(test)]
+mod project_revision_guard_tests;
+#[cfg(test)]
+mod revision_source_binding_tests;
+#[cfg(test)]
+mod project_p06_p05_fix_tests;

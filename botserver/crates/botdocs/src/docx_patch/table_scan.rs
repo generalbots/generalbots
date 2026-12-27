@@ -31,6 +31,7 @@ pub(super) struct HtmlTable {
     pub(super) attrs: Vec<(String, String)>,
     pub(super) col_attrs: Vec<Vec<(String, String)>>,
     pub(super) cell_attrs: Vec<Vec<Vec<(String, String)>>>,
+    pub(super) cell_inner: Vec<Vec<String>>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -66,6 +67,7 @@ struct RowBuilder {
     cells: Vec<CellShape>,
     cell_styles: Vec<String>,
     cell_attrs: Vec<Vec<(String, String)>>,
+    cell_inner: Vec<String>,
     empty: Vec<bool>,
 }
 
@@ -123,6 +125,7 @@ fn parse_html_table_body(html: &str, builder: HtmlTableBuilder) -> HtmlTable {
         attrs: builder.attrs,
         col_attrs: Vec::new(),
         cell_attrs: Vec::new(),
+        cell_inner: Vec::new(),
     };
     let mut nested_tables = 0usize;
     let mut section = String::new();
@@ -183,6 +186,7 @@ fn parse_html_table_body(html: &str, builder: HtmlTableBuilder) -> HtmlTable {
                         cells: Vec::new(),
                         cell_styles: Vec::new(),
                         cell_attrs: Vec::new(),
+                        cell_inner: Vec::new(),
                         empty: Vec::new(),
                     });
                 } else if tag.closing {
@@ -207,7 +211,7 @@ fn parse_html_table_body(html: &str, builder: HtmlTableBuilder) -> HtmlTable {
                     table.legacy_structure_edit |= structure;
                     if tag.self_closing {
                         if let Some(current) = row.as_mut() {
-                            push_cell(current, &attrs, &name, true);
+                            push_cell(current, &attrs, &name, true, String::new());
                         }
                     } else {
                         cell = Some(PendingCell {
@@ -220,7 +224,13 @@ fn parse_html_table_body(html: &str, builder: HtmlTableBuilder) -> HtmlTable {
                     if let Some(pending) = cell.take() {
                         let inner = &html[pending.start..tag.start];
                         if let Some(current) = row.as_mut() {
-                            push_cell(current, &pending.attrs, &pending.tag, has_no_visible_text(inner));
+                            push_cell(
+                                current,
+                                &pending.attrs,
+                                &pending.tag,
+                                has_no_visible_text(inner),
+                                inner.to_string(),
+                            );
                         }
                     }
                 }
@@ -238,6 +248,7 @@ fn push_row(table: &mut HtmlTable, row: RowBuilder) {
     table.row_styles.push(row.style);
     table.cell_styles.push(row.cell_styles);
     table.cell_attrs.push(row.cell_attrs);
+    table.cell_inner.push(row.cell_inner);
     table.empty_rows.push(row.empty);
     table.structure.push(RowShape {
         section: row.section,
@@ -245,7 +256,13 @@ fn push_row(table: &mut HtmlTable, row: RowBuilder) {
     });
 }
 
-fn push_cell(row: &mut RowBuilder, attrs: &[(String, String)], tag: &str, empty: bool) {
+fn push_cell(
+    row: &mut RowBuilder,
+    attrs: &[(String, String)],
+    tag: &str,
+    empty: bool,
+    inner: String,
+) {
     row.cells.push(CellShape {
         tag: tag.to_string(),
         span: cell_structure_signature(attrs),
@@ -254,6 +271,7 @@ fn push_cell(row: &mut RowBuilder, attrs: &[(String, String)], tag: &str, empty:
     row.cell_styles
         .push(normalized_attrs(attrs, CELL_STRUCTURE_ATTRS));
     row.cell_attrs.push(attrs.to_vec());
+    row.cell_inner.push(inner);
     row.empty.push(empty);
 }
 

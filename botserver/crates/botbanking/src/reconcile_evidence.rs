@@ -39,15 +39,37 @@ pub fn compatible_direction(left: Decimal, right: Decimal) -> bool {
         && left.is_sign_positive() == right.is_sign_positive()
 }
 
-fn local_midnight(date: NaiveDate, timezone: &str) -> Result<DateTime<Utc>, String> {
+/// Error reason used when an account stores an unknown IANA timezone.
+pub const INVALID_REPORTING_TIMEZONE: &str = "invalid_reporting_timezone";
+
+fn parse_reporting_timezone(timezone: &str) -> Option<chrono_tz::Tz> {
     let trimmed = timezone.trim();
-    let tz = if trimmed.is_empty() {
-        chrono_tz::UTC
-    } else {
-        trimmed
-            .parse::<chrono_tz::Tz>()
-            .map_err(|_| "invalid_reporting_timezone".to_string())?
-    };
+    if trimmed.is_empty() {
+        return Some(chrono_tz::UTC);
+    }
+    trimmed.parse::<chrono_tz::Tz>().ok()
+}
+
+/// Reporting timezone used by reconciliation windows. Legacy or malformed
+/// account rows fall back to UTC instead of blocking every reconciliation
+/// run for the branch.
+pub fn effective_reporting_timezone(timezone: &str) -> chrono_tz::Tz {
+    match parse_reporting_timezone(timezone) {
+        Some(tz) => tz,
+        None => chrono_tz::UTC,
+    }
+}
+
+/// Validates a timezone supplied when creating/updating an account.
+pub fn validate_reporting_timezone(timezone: &str) -> Result<(), String> {
+    if parse_reporting_timezone(timezone).is_some() {
+        return Ok(());
+    }
+    Err(INVALID_REPORTING_TIMEZONE.to_string())
+}
+
+fn local_midnight(date: NaiveDate, timezone: &str) -> Result<DateTime<Utc>, String> {
+    let tz = effective_reporting_timezone(timezone);
     let naive = date
         .and_hms_opt(0, 0, 0)
         .ok_or_else(|| "invalid_booking_boundary".to_string())?;
@@ -352,6 +374,27 @@ mod tests {
         assert_eq!(
             validate_match_pair(&bank, &pending, dec!(0.01), Duration::days(14)),
             Err("ineligible_status")
+        );
+    }
+
+    #[test]
+    fn invalid_legacy_timezone_falls_back_to_utc_instead_of_failing() {
+        let start = NaiveDate::from_ymd_opt(2026, 2, 1).unwrap_or_default();
+        let end = NaiveDate::from_ymd_opt(2026, 3, 1).unwrap_or_default();
+        let utc = reporting_window(start, end, "UTC").unwrap_or_else(|_| (Utc::now(), Utc::now()));
+        let fallback = reporting_window(start, end, "Not/AZone")
+            .unwrap_or_else(|_| (Utc::now(), Utc::now()));
+        assert_eq!(fallback, utc);
+    }
+
+    #[test]
+    fn account_timezone_validation_rejects_unknown_names() {
+        assert!(validate_reporting_timezone("America/Sao_Paulo").is_ok());
+        assert!(validate_reporting_timezone("UTC").is_ok());
+        assert!(validate_reporting_timezone("  ").is_ok());
+        assert_eq!(
+            validate_reporting_timezone("Mars/Olympus"),
+            Err(INVALID_REPORTING_TIMEZONE.to_string())
         );
     }
 

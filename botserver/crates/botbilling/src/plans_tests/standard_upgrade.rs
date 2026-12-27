@@ -25,6 +25,10 @@ fn shared_plan(amount: u64, currency: &str, period: BillingPeriod, trial_days: O
             emails_per_day: crate::LimitValue::Limited(500),
             builds_per_day: crate::LimitValue::Limited(50),
             uploads_per_hour: crate::LimitValue::Limited(50),
+            llm_tokens_per_day: crate::LimitValue::Unlimited,
+            llm_tokens_per_month: crate::LimitValue::Unlimited,
+            llm_spend_micros_per_day: crate::LimitValue::Unlimited,
+            llm_spend_micros_per_month: crate::LimitValue::Unlimited,
         },
         features: vec!["basic_chat".to_string()],
         stripe_price_id: None,
@@ -340,6 +344,28 @@ fn revisions_always_advance_and_paid_upgrades_clear_the_old_trial() {
     assert_eq!(after_paid.previous_trial_end, free.trial_end);
     // Replaying the same mutation against the already-upgraded snapshot is a no-op.
     assert_eq!(apply_upgrade_mutation(&after_paid, &paid), None);
+}
+
+
+#[test]
+fn upgrade_requires_a_non_nil_server_quote_id() {
+    let now = Utc::now();
+    let plan = shared_plan(399, "usd", BillingPeriod::Monthly, Some(14));
+    let free = snapshot("free", now);
+
+    let mut missing = request(now);
+    missing.quote_id = None;
+    assert_eq!(
+        plan_standard_upgrade(&plan, &free, &missing),
+        StandardUpgradeDecision::Rejected(UpgradeRejection::QuoteMismatch)
+    );
+
+    let mut nil = request(now);
+    nil.quote_id = Some(Uuid::nil());
+    assert_eq!(
+        plan_standard_upgrade(&plan, &free, &nil),
+        StandardUpgradeDecision::Rejected(UpgradeRejection::QuoteMismatch)
+    );
 }
 
 #[test]

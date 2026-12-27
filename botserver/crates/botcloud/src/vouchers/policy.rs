@@ -101,6 +101,7 @@ pub(crate) const TRIAL_SUBSCRIPTION_COLUMNS: &[&str] = &[
     "id", "org_id", "branch_id", "bot_id", "customer_name", "customer_email", "status",
     "frequency", "interval_count", "amount", "currency", "description", "next_invoice_date",
     "start_date", "last_invoice_id", "invoices_generated", "created_at", "updated_at",
+    "plan_key",
 ];
 
 /// #2868 — true only when `columns` binds `branch_id` and `org_id` exactly once.

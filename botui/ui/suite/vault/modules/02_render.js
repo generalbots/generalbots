@@ -83,13 +83,19 @@
     var loading = document.getElementById("vault-loading");
     if (!body) return;
     if (loading) loading.hidden = !Vault.state.loading;
-    if (empty) empty.hidden = Vault.state.loading || Vault.state.items.length > 0;
+    if (empty) empty.hidden = Vault.state.loading || !!Vault.state.loadError || Vault.state.items.length > 0;
     body.innerHTML = Vault.state.items.map(function (item) {
       var selected = item.id === Vault.state.selectedId ? " is-selected" : "";
       var owner = item.owner_username || String(item.owner_user_id || "").slice(0, 8);
+      var references = Number(item.reference_count || 0);
+      var referenceBadge = references > 0
+        ? ' <span class="vault-muted" data-vault-references="' + Vault.esc(references) + '">' +
+          Vault.esc(Vault.t("vault-reference-badge", "Used by { $count }", { count: references })) + "</span>"
+        : "";
       return '<tr data-id="' + Vault.esc(item.id) + '" class="' + selected.trim() + '" tabindex="0">' +
         '<td><span class="vault-name">' + Vault.esc(item.name) + "</span>" +
         (item.secret_present ? "" : ' <span class="vault-muted">' + Vault.esc(Vault.t("vault-secret-missing", "metadata-only")) + "</span>") +
+        referenceBadge +
         "</td>" +
         "<td>" + Vault.esc(Vault.categoryLabel(item.category)) + "</td>" +
         "<td>" + Vault.esc(Vault.environmentLabel(item.environment)) + "</td>" +
@@ -164,8 +170,15 @@
       metaRow(Vault.t("vault-col-expiry", "Expiry"), item.expires_at ? Vault.formatDate(item.expires_at) : "—") +
       metaRow(Vault.t("vault-col-rotation", "Last rotation"), item.last_rotated_at ? Vault.formatDate(item.last_rotated_at) : "—") +
       metaRow(Vault.t("vault-col-version", "Version"), "v" + (item.credential_version || 1)) +
+      metaRow(Vault.t("vault-col-references", "Integration connections"), String(item.reference_count || 0)) +
       (privileged ? metaRow(Vault.t("vault-url", "URL"), item.url) : "") +
       "</dl>";
+    if (Number(item.reference_count || 0) > 0) {
+      details += '<p class="vault-muted" data-vault-references-hint>' +
+        Vault.esc(Vault.t("vault-references-hint",
+          "This credential is referenced by { $count } integration connection(s). Delete is refused while references exist; remove those connections first.",
+          { count: item.reference_count })) + "</p>";
+    }
     if (!privileged) {
       details += '<p class="vault-muted">' +
         Vault.esc(Vault.t("vault-restricted-fields",
@@ -198,10 +211,12 @@
     }
 
     html += '<div class="vault-drawer-actions">';
-    if (item.can_reveal) {
+    if (item.can_reveal && item.secret_present) {
       html += '<button type="button" class="vault-btn vault-btn-primary" data-vault-action="reveal" data-id="' +
         Vault.esc(item.id) + '">' + Vault.esc(Vault.t("vault-reveal", "Reveal")) + "</button>";
     }
+    html += '<button type="button" class="vault-btn" data-vault-action="audit" data-id="' +
+      Vault.esc(item.id) + '">' + Vault.esc(Vault.t("vault-audit", "Audit trail")) + "</button>";
     if (item.can_manage) {
       html += '<button type="button" class="vault-btn" data-vault-action="edit" data-id="' + Vault.esc(item.id) + '">' +
         Vault.esc(Vault.t("vault-edit", "Edit")) + "</button>" +
@@ -309,6 +324,9 @@
   Vault.buildShareForm = function (item) {
     return "<h2>" + Vault.esc(Vault.t("vault-share-title", "Share credential")) + "</h2>" +
       "<p>" + Vault.esc(item.name) + "</p>" +
+      '<h3 class="vault-share-heading">' + Vault.esc(Vault.t("vault-shares-title", "People with access")) + "</h3>" +
+      '<div class="vault-share-list" data-vault-shares><p class="vault-muted">' +
+      Vault.esc(Vault.t("vault-shares-loading", "Loading shares…")) + "</p></div>" +
       field(Vault.t("vault-share-user", "User ID"), "share_user_id", "") +
       '<label class="vault-field"><span class="vault-label">' +
       Vault.esc(Vault.t("vault-share-role", "Role")) + "</span><select name=\"share_role\">" +
@@ -332,6 +350,7 @@
       field(Vault.t("vault-field-secret-password", "Password"), "secret_password", "", "password") +
       field(Vault.t("vault-field-secret-notes", "Secret notes"), "secret_notes", "") +
       field(Vault.t("vault-field-api-key", "API key"), "secret_api_key", "", "password") +
+      field(Vault.t("vault-stepup-password", "Confirm your password to continue"), "stepup_password", "", "password") +
       "</div>" +
       '<p class="vault-dialog-error" data-vault-dialog-error></p>' +
       '<div class="vault-dialog-actions"><button type="button" class="vault-btn" data-vault-dialog-cancel>' +

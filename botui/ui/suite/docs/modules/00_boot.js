@@ -272,10 +272,107 @@
     setTitle(window.docsT ? docsT("docs-untitled", "Untitled Document") : "Untitled Document");
   }
 
+  var DOCS_LIST_CACHE_KEY = "gb-docs-sidebar-cache-v1";
+  var DOCS_FAST_LIST_TIMEOUT_MS = 8000;
+  var DOCS_FULL_LIST_TIMEOUT_MS = 90000;
+
+  function docsCacheOwner() {
+    try {
+      var raw = localStorage.getItem("gb-user-data") || localStorage.getItem("gb-user");
+      var user = raw ? JSON.parse(raw) : null;
+      return String((user && (user.id || user.email || user.username)) || "");
+    } catch (error) {
+      return "";
+    }
+  }
+
+  function docsCachedList() {
+    try {
+      var raw = sessionStorage.getItem(DOCS_LIST_CACHE_KEY);
+      if (!raw) return [];
+      var cached = JSON.parse(raw);
+      if (!cached || cached.owner !== docsCacheOwner() || !Array.isArray(cached.items)) return [];
+      return cached.items;
+    } catch (error) {
+      return [];
+    }
+  }
+
+  function docsStoreCachedList(items) {
+    try {
+      sessionStorage.setItem(DOCS_LIST_CACHE_KEY, JSON.stringify({
+        owner: docsCacheOwner(),
+        items: Array.isArray(items) ? items : [],
+        saved_at: Date.now()
+      }));
+    } catch (error) {
+      /* private mode or storage disabled: the sidebar still works online */
+    }
+  }
+
+  function docsFetchList(url, timeoutMs) {
+    var controller = typeof AbortController === "function" ? new AbortController() : null;
+    var timer = controller ? setTimeout(function () { controller.abort(); }, timeoutMs) : null;
+    return json(url, controller ? { signal: controller.signal } : {})
+      .then(function (items) {
+        if (timer) clearTimeout(timer);
+        return Array.isArray(items) ? items : [];
+      }, function (error) {
+        if (timer) clearTimeout(timer);
+        throw error;
+      });
+  }
+
+  /* Own documents come from the fast search projection; the full list merges
+   * shared documents and can take much longer on large accounts. */
+  function docsFastListRequest() {
+    return docsFetchList("/api/docs/search", DOCS_FAST_LIST_TIMEOUT_MS);
+  }
+
+  function docsListRequest() {
+    return docsFetchList("/api/docs/list", DOCS_FULL_LIST_TIMEOUT_MS);
+  }
+
+  function docsAppendSidebarNote(host, kind, wanted) {
+    if (!host) return;
+    var loading = kind === "loading";
+    var note = document.createElement("div");
+    note.className = "docs-file-state docs-file-state-" + (loading ? "loading" : "unavailable");
+    note.setAttribute("data-docs-file-state", loading ? "loading" : "stale");
+    note.setAttribute("role", "status");
+    note.setAttribute("aria-live", "polite");
+    note.style.cssText = "display:flex;flex-direction:column;align-items:flex-start;gap:8px;padding:10px 14px;font-size:var(--id-text-xs);color:var(--id-muted);line-height:1.4;";
+    var message = document.createElement("span");
+    message.className = "docs-file-state-message";
+    message.textContent = loading
+      ? docsT("docs-loading", "Loading documents…")
+      : docsT("docs-load-failed", "We couldn't load your documents.");
+    note.appendChild(message);
+    if (!loading && typeof docsStateAction === "function") {
+      note.appendChild(docsStateAction(docsT("docs-retry", "Try again"), {
+        onClick: function () { loadDocs(wanted); }
+      }));
+    }
+    host.appendChild(note);
+  }
+
   function docsRefreshSidebar() {
     markActiveDocPersisted();
-    return json("/api/docs/list")
-      .then(renderSidebar)
+    var run = docsLoadRun;
+    return docsFastListRequest()
+      .then(function (items) {
+        if (run === docsLoadRun) {
+          docsStoreCachedList(items);
+          renderSidebar(items);
+        }
+        return docsListRequest()
+          .then(function (full) {
+            if (run !== docsLoadRun) return;
+            docsStoreCachedList(full);
+            renderSidebar(full);
+          })
+          .catch(function () { /* keep the own list when the shared merge is slow */ });
+      })
       .catch(function (error) {
         // #3866 — the category is enough; the path and the status never reach
         // the console or the copy.
@@ -336,32 +433,74 @@
   function loadDocs(wanted) {
     var run = ++docsLoadRun;
     var host = sidebarHost();
-    if (host) docsRenderFileState(host, "loading");
-    return json("/api/docs/list")
+    var cached = docsCachedList();
+    if (host && cached.length) {
+      renderLocalSidebar(host, cached);
+      docsAppendSidebarNote(host, "loading", wanted);
+    } else {
+      if (host) docsRenderFileState(host, "loading");
+    }
+    // Open a deep-linked document immediately; the recent list must not block it.
+    var docPromise = null;
+    if (wanted) {
+      docPromise = json("/api/docs/load?id=" + encodeURIComponent(wanted))
+        .then(function (doc) { return run === docsLoadRun ? renderView(doc) : null; })
+        .catch(function (error) {
+          if (run === docsLoadRun) docsLoadFailure(error, wanted);
+          return null;
+        });
+    }
+    function mergeFullList() {
+      return docsListRequest()
+        .then(function (full) {
+          if (run !== docsLoadRun) return null;
+          docsStoreCachedList(full);
+          return renderSidebar(full);
+        })
+        .catch(function () { /* keep the fast own list on a shared-merge timeout */ });
+    }
+    return docsFastListRequest()
       .then(function (items) {
         // A late list response must never replace a newer selection.
         if (run !== docsLoadRun) return null;
+        docsStoreCachedList(items);
         return renderSidebar(items).then(function () {
           if (run !== docsLoadRun) return null;
           if (wanted) {
-            return json("/api/docs/load?id=" + encodeURIComponent(wanted))
-              .then(function (doc) { return run === docsLoadRun ? renderView(doc) : null; })
-              .catch(function (error) {
-                if (run === docsLoadRun) docsLoadFailure(error, wanted);
-                return null;
-              });
+            mergeFullList();
+            return docPromise;
           }
           if (items.length) {
             startBlank();
+            mergeFullList();
             return null;
           }
-          // Only a successful empty list may create the document.
-          return json("/api/docs/new")
-            .then(function (doc) { return run === docsLoadRun ? renderView(doc) : null; });
+          return docsListRequest().then(function (full) {
+            if (run !== docsLoadRun) return null;
+            items = full;
+            docsStoreCachedList(items);
+            return renderSidebar(items).then(function () {
+              if (run !== docsLoadRun) return null;
+              if (items.length) {
+                startBlank();
+                return null;
+              }
+              // Only a successful empty list may create the document.
+              return json("/api/docs/new")
+                .then(function (doc) { return run === docsLoadRun ? renderView(doc) : null; });
+            });
+          });
         });
       })
       .catch(function (error) {
-        if (run === docsLoadRun) docsLoadFailure(error, wanted);
+        if (run !== docsLoadRun) return null;
+        if (cached.length) {
+          renderLocalSidebar(host, cached);
+          docsAppendSidebarNote(host, "unavailable", wanted);
+        } else {
+          docsLoadFailure(error, wanted);
+        }
+        if (wanted) return docPromise;
         return null;
       });
   }

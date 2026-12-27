@@ -2,7 +2,7 @@ use super::support::{read, regex, require_text, suite};
 use std::cmp::Ordering;
 
 const JS_MODULE: &str = "sheet/js/modules-sheet-advanced/11_sort.js";
-const RUST_COMPARATOR: &str = "botserver/crates/botsheet/src/handlers/data_ops/sort_filter.rs";
+const RUST_COMPARATOR: &str = "botserver/crates/botsheet-core/src/sort_plan.rs";
 
 #[derive(Clone, Debug)]
 enum Typed {
@@ -176,8 +176,8 @@ fn source_rust_and_js_share_documented_total_order() {
         regex(r"enum SortClass\s*\{\s*Number,\s*NumericText,\s*Text,\s*Empty,").is_match(&rust),
         "Rust keeps Number < NumericText < Text < Empty"
     );
-    require_text(&rust, "else { key.reverse() }", "Rust reverses only key comparison");
-    require_text(&rust, "key.then_with(|| a.0.cmp(&b.0))", "Rust breaks ties on original position");
+    require_text(&rust, "ordering.reverse()", "Rust reverses only key comparison");
+    require_text(&rust, "ordering.then_with(|| a.row.cmp(&b.row))", "Rust breaks ties on original position");
     require_text(&js, "if (key !== 0) return ascending ? key : -key;", "JS reverses only key comparison");
     require_text(&js, "return a.index - b.index;", "JS breaks ties on original row index");
     require_text(&js, "if (typed !== null) return { rank: 0, number: typed, text: text };", "typed numbers rank first");

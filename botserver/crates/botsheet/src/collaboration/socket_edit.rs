@@ -72,11 +72,53 @@ pub(super) async fn apply_socket_edit(
         );
         return None;
     }
-    let worksheet = {
-        let sheet = session.sheet.read().await;
-        let max = sheet.worksheets.len().saturating_sub(1);
-        edit.worksheet_index.unwrap_or(0).min(max)
+    // #4834 — check protection/policy and enforce cell validation under the
+    // worksheet write guard before reserving a sequence, recording history or
+    // notifying any peer. The typed proposed value is the same one the
+    // workbook patch will write (formula results evaluated against the
+    // current workbook).
+    let sheet = session.sheet.write().await;
+    let max = sheet.worksheets.len().saturating_sub(1);
+    let worksheet = edit.worksheet_index.unwrap_or(0).min(max);
+    let last_value = sheet
+        .worksheets
+        .get(worksheet)
+        .and_then(|ws| ws.data.get(&format!("{},{}", edit.row, edit.col)))
+        .and_then(|cell| cell.value.clone());
+    if let Err(error) =
+        crate::handlers::write_validation::check_protection_and_policy(
+            &sheet,
+            edit.user_id,
+            worksheet,
+            edit.row,
+            edit.col,
+        )
+    {
+        let body = error.1 .0;
+        return Some(refusal_frame(&edit, worksheet, last_value, body));
+    }
+    let proposed = if edit.content.starts_with('=') {
+        botsheet_core::engine::evaluate_typed_in(
+            edit.content,
+            &sheet.worksheets,
+            worksheet,
+        )
+    } else {
+        botsheet_core::engine::CellValue::parse(edit.content)
     };
+    if let Err(refusal) = crate::handlers::write_validation::check_cell(
+        &sheet,
+        worksheet,
+        edit.row,
+        edit.col,
+        &proposed,
+    ) {
+        let body = crate::handlers::write_validation::refusal_json(
+            &refusal,
+            Some(edit.sheet_id),
+        );
+        return Some(refusal_frame(&edit, worksheet, last_value, body));
+    }
 
     let outcome = commit_cell_write(
         state,
@@ -89,6 +131,7 @@ pub(super) async fn apply_socket_edit(
         CommitSource::UserEdit,
     )
     .await;
+    drop(sheet);
 
     let stamp = match outcome {
         WriteOutcome::Applied(stamp) => stamp,
@@ -242,6 +285,49 @@ fn new_cell() -> CellData {
         locked: None,
         has_comment: None,
         array_formula_id: None,
+    }
+}
+
+/// Structured refusal addressed to the writer; no mutation, sequence or peer
+/// update happened.
+fn refusal_frame(
+    edit: &SocketEdit<'_>,
+    worksheet: usize,
+    last_value: Option<String>,
+    body: serde_json::Value,
+) -> CollabMessage {
+    let mut content = body;
+    if let Some(object) = content.as_object_mut() {
+        object
+            .entry("worksheet_index".to_string())
+            .or_insert_with(|| serde_json::json!(worksheet));
+        object
+            .entry("row".to_string())
+            .or_insert_with(|| serde_json::json!(edit.row));
+        object
+            .entry("col".to_string())
+            .or_insert_with(|| serde_json::json!(edit.col));
+        object
+            .entry("address".to_string())
+            .or_insert_with(|| {
+                serde_json::json!(botsheet_core::formulas::cell_to_a1(edit.row, edit.col)
+                    .unwrap_or_else(|| format!("{},{}", edit.row, edit.col)))
+            });
+    }
+    CollabMessage {
+        msg_type: "cell_refusal".to_string(),
+        sheet_id: edit.sheet_id.to_string(),
+        user_id: edit.user_id.to_string(),
+        user_name: edit.user_name.to_string(),
+        user_color: edit.user_color.to_string(),
+        row: Some(edit.row),
+        col: Some(edit.col),
+        value: last_value,
+        content: Some(content.to_string()),
+        worksheet_index: Some(worksheet),
+        seq: None,
+        target_user_id: Some(edit.user_id.to_string()),
+        timestamp: Utc::now(),
     }
 }
 

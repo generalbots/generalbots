@@ -152,6 +152,17 @@ pub static CASES: &[Case] = &[
         "shared-ui",
         "vibe/"
     ),
+    suite!(
+        "collab.realtime",
+        "issue_3012_collab_cursor_presence_offline.js",
+        3012,
+        "shared-ui",
+        "js/",
+        "docs/modules/",
+        "sheet/",
+        "slides/modules/",
+        "css/"
+    ),
 ];
 
 macro_rules! manifest {
@@ -237,6 +248,10 @@ pub static MANIFEST: &[ManifestEntry] = &[
         &["botui/ui/suite/tests/issue_4343_vibe_review_placeholders_offline.js", "botui/ui/suite/vibe/vibe-run-review.js"],
         "id vibe.review-placeholders or feature prefix vibe", "localized review placeholders and Chat context pass in QuickJS",
         "Rust QuickJS shared-ui worker (retires standalone Node review test)", "suite-vibe"),
+    manifest!("collab.realtime", "suite-offline-port",
+        &["botui/ui/suite/tests/issue_3012_collab_cursor_presence_offline.js", "botui/ui/suite/js/collab.js", "botui/ui/suite/js/collab-socket.js", "botui/ui/suite/js/collab-follow.js", "botui/ui/suite/docs/modules/05_collab.js", "botui/ui/suite/docs/modules/07_presence.js", "botui/ui/suite/sheet/js/modules-sheet-advanced/21_presence.js", "botui/ui/suite/slides/modules/05_presence.js"],
+        "id collab.realtime or feature prefix collab", "multi-collab cursor, presence, typing and resync contracts pass in QuickJS",
+        "Rust QuickJS shared-ui worker (retires standalone Node collab realtime test)", "suite-office"),
 ];
 
 const MANIFEST_STATUSES: &[&str] = &["scheduled", "skipped", "unavailable"];

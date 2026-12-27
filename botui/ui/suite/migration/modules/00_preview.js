@@ -85,6 +85,68 @@
     });
   }
 
+  var longPrefix = "long.identity.with.shared.prefix.that.overflows.narrow.mapping.rows.";
+  var longA = longPrefix + "source-aaaa@example.com";
+  var longB = longPrefix + "source-bbbb@example.com";
+  var longTargetA = longPrefix + "target-aaaa@target.example";
+  var longTargetB = longPrefix + "target-bbbb@target.example";
+  var duplicateTarget = "shared.destination@target.example";
+  users.push({
+    id: "u-201",
+    name: "Person Same Name",
+    address: longA,
+    aliases: [],
+    type: "user",
+    match: "exact",
+    targetAddress: longTargetA,
+    suggestions: [longTargetA],
+    action: "map"
+  });
+  users.push({
+    id: "u-202",
+    name: "Person Same Name",
+    address: longB,
+    aliases: [],
+    type: "user",
+    match: "exact",
+    targetAddress: longTargetB,
+    suggestions: [longTargetB],
+    action: "map"
+  });
+  users.push({
+    id: "u-203",
+    name: "Duplicate One",
+    address: "duplicate.one@example.com",
+    aliases: [],
+    type: "user",
+    match: "duplicate",
+    targetAddress: duplicateTarget,
+    suggestions: [duplicateTarget],
+    action: "map"
+  });
+  users.push({
+    id: "u-204",
+    name: "Duplicate Two",
+    address: "duplicate.two@example.com",
+    aliases: [],
+    type: "user",
+    match: "duplicate",
+    targetAddress: duplicateTarget,
+    suggestions: [duplicateTarget],
+    action: "map"
+  });
+  users.push({
+    id: "u-205",
+    name: "Unmatched Long Name",
+    address: "unmatched." + longPrefix + "omega@example.com",
+    aliases: [],
+    type: "user",
+    match: "none",
+    targetAddress: "",
+    suggestions: [],
+    action: "unmatched"
+  });
+
   var mailItems = [];
   for (var m = 1; m <= 340; m += 1) {
     mailItems.push({
@@ -151,7 +213,11 @@
     version: mapVersion,
     targets: users.slice(0, 40).map(function (user) {
       return { address: user.address.replace("@example.com", "@target.example"), name: user.name };
-    }),
+    }).concat([
+      { address: longTargetA, name: "Person Same Name" },
+      { address: longTargetB, name: "Person Same Name" },
+      { address: duplicateTarget, name: "Duplicate Target" }
+    ]),
     rows: users
   };
 

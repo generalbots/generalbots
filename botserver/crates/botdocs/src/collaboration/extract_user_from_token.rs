@@ -11,7 +11,7 @@
 //! the edit gate are attributed to, so it has to be the *same* id the Docs REST
 //! handlers use. See [`canonical_user_id`].
 
-use axum::http::StatusCode;
+use axum::http::{HeaderMap, StatusCode};
 use axum::response::{IntoResponse, Response};
 use axum::Json;
 use botsecurity_core::canonical_identity;
@@ -44,18 +44,70 @@ pub(super) fn canonical_user_id(sub: &str) -> Result<String, JwtVerifyError> {
         .ok_or(JwtVerifyError::MissingSubject)
 }
 
+/// Reads the suite credential cookie for cookie-only WebSocket upgrades.
+/// The value is still verified as a signed JWT by [`extract_user_from_token`].
+pub(super) fn access_token_cookie(headers: &HeaderMap) -> Option<String> {
+    headers
+        .get(axum::http::header::COOKIE)?
+        .to_str()
+        .ok()?
+        .split(';')
+        .find_map(|cookie| {
+            let (name, value) = cookie.trim().split_once('=')?;
+            if name == "gb-access-token" {
+                let value = value.trim();
+                if value.is_empty() { None } else { Some(value.to_string()) }
+            } else {
+                None
+            }
+        })
+}
+
+/// The WebSocket credential source order: explicit `?token=` first, then the
+/// HttpOnly `gb-access-token` cookie the browser upgrade carries (#3705).
+pub(super) fn ws_token(query_token: &str, headers: &HeaderMap) -> String {
+    let query = query_token.trim();
+    if !query.is_empty() {
+        return query.to_string();
+    }
+    access_token_cookie(headers).unwrap_or_default()
+}
+
 /// Resolves `(user_id, display_name)` from a **verified** document token.
 ///
 /// The display name prefers the verified `email` claim and falls back to the
 /// subject, so a collaborator never gets to choose their own label. The id is
 /// the canonical one from [`canonical_user_id`], never the raw claim.
 pub(super) fn extract_user_from_token(token: &str) -> Result<(String, String), JwtVerifyError> {
-    let verified = verify_saas_jwt(token)?;
-    let name = verified
-        .email
-        .clone()
-        .unwrap_or_else(|| verified.sub.clone());
-    Ok((canonical_user_id(&verified.sub)?, name))
+    match verify_saas_jwt(token) {
+        Ok(verified) => {
+            let name = verified
+                .email
+                .clone()
+                .unwrap_or_else(|| verified.sub.clone());
+            Ok((canonical_user_id(&verified.sub)?, name))
+        }
+        Err(error) => {
+            // Suite/cloud cookie sessions use an opaque `gb_*` server-issued
+            // token rather than a signed JWT. Accept it only when it is present
+            // in the verified login-session cache (which rehydrates after
+            // restarts); unknown or forged values keep the JWT refusal.
+            if let Some(entry) = botsecurity_core::lookup_session_cache(token) {
+                let subject = if entry.user_id.trim().is_empty() {
+                    entry.email.clone()
+                } else {
+                    entry.user_id.clone()
+                };
+                let name = if entry.email.trim().is_empty() {
+                    subject.clone()
+                } else {
+                    entry.email.clone()
+                };
+                return Ok((canonical_user_id(&subject)?, name));
+            }
+            Err(error)
+        }
+    }
 }
 
 /// Stable machine-readable code for a refusal, safe to log and to return.

@@ -90,6 +90,53 @@
     return ctrl || null;
   }
 
+  /* #4833 — incremental save surface for the virtualized editor. The caller
+   * passes the loaded sidecar version as expectedVersion; the result's payload
+   * carries only the changed top-level blocks plus expected_version. After a
+   * successful write, markBlockSaved moves the baseline to the acknowledged
+   * revision so the next flush starts from what the server now stores. */
+  function responseVersion(saved, expectedVersion) {
+    if (saved) {
+      var raw = saved.new_version;
+      if (raw == null) raw = saved.version;
+      if (raw == null) raw = saved.current_version;
+      var value = Number(raw);
+      if (isFinite(value)) return value;
+    }
+    if (expectedVersion != null) {
+      var fallback = Number(expectedVersion);
+      if (isFinite(fallback)) return fallback + 1;
+    }
+    return null;
+  }
+
+  C.blockSave = function (article, options) {
+    var ctrl = sync(article);
+    if (!ctrl || !M.savePatch) return null;
+    var opts = {};
+    var source = options || {};
+    Object.keys(source).forEach(function (key) { opts[key] = source[key]; });
+    return M.savePatch(ctrl.model, opts);
+  };
+  C.markBlockSaved = function (article, saved, expectedVersion) {
+    var ctrl = sync(article);
+    if (!ctrl || !M.markSaved) return false;
+    var version = responseVersion(saved, expectedVersion);
+    M.markSaved(ctrl.model, version == null ? undefined : version);
+    if (version != null) ctrl.model.savedVersion = version;
+    return true;
+  };
+  C.blockSaveState = function (article) {
+    var ctrl = sync(article);
+    if (!ctrl || !ctrl.model) return null;
+    return {
+      hasBase: !!ctrl.model.__saveBase,
+      savedVersion: ctrl.model.savedVersion == null ? null : ctrl.model.savedVersion,
+      revision: ctrl.model.revision,
+      baseRevision: ctrl.model.__saveBase ? ctrl.model.__saveBase.revision : null
+    };
+  };
+
   C.stats = function (article) {
     var ctrl = sync(article);
     return ctrl ? M.stats(ctrl.model) : null;
@@ -220,6 +267,9 @@
   V.reveal = C.reveal;
   V.undo = C.undo;
   V.redo = C.redo;
+  V.blockSave = C.blockSave;
+  V.markBlockSaved = C.markBlockSaved;
+  V.blockSaveState = C.blockSaveState;
 
   function installFormatHook() {
     if (window.__docsVirtualFormatWrapped || typeof window.gbFormat !== "function") return false;

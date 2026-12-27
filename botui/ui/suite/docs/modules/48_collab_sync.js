@@ -55,6 +55,17 @@
       model: model
     });
   };
+  // #4831 — block-addressed edits are rebased by the server.  The operation
+  // id is stable across retries, so a reconnect cannot duplicate a revision.
+  NS.replaceBlock = function (docId, operation) {
+    return request("POST", base(docId) + "model/replace", {
+      base_version: Number(operation.base_version) || 0,
+      operation_id: String(operation.operation_id || ""),
+      block_id: String(operation.block_id || ""),
+      base_text: String(operation.base_text == null ? "" : operation.base_text),
+      replacement: String(operation.replacement == null ? "" : operation.replacement)
+    });
+  };
   NS.getReview = function (docId) { return request("GET", base(docId) + "review"); };
   NS.postReview = function (docId, from, to, baseVersion, comment) {
     return request("POST", base(docId) + "review", {

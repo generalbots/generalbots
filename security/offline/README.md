@@ -1,14 +1,14 @@
 # Offline advisory bundle / Pacote offline de avisos (v1)
 
 This directory is copied **into** the offline advisory tarball. The tarball is
-built by `scripts/security/build_offline_bundle.py` from a snapshot of the
-online advisory feeds (CSAF + OSV) at one immutable source commit. It exists so
-an operator in a network with no outbound internet can still read, verify and
+built by `security-tools build-offline-bundle` from a snapshot of the online
+advisory feeds (CSAF + OSV) at one immutable source commit. It exists so an
+operator in a network with no outbound internet can still read, verify and
 mirror authoritative General Bots security advisories.
 
 Este diretório é copiado **para dentro** do tarball. O pacote é gerado por
-`scripts/security/build_offline_bundle.py` a partir de um snapshot dos feeds
-online (CSAF + OSV) em um commit imutável.
+`security-tools build-offline-bundle` a partir de um snapshot dos feeds online
+(CSAF + OSV) em um commit imutável.
 
 ## Layout inside the archive / Conteúdo do arquivo
 
@@ -51,10 +51,9 @@ To mirror: copy every published file to each surface, verify the copy with the
 - The HTML index uses inline CSS only: no `<link>` stylesheets, no external
   scripts, no remote fonts, no CDN URLs. The build rejects any HTML feed file
   that loads a remote asset.
-- Building, verifying and parity-checking use only the Python standard library
-  and local files. `python3 scripts/security/build_offline_bundle.py --offline
-  verify ...` blocks all socket creation and therefore proves the verification
-  path needs no network.
+- Building, verifying and parity-checking use only the Rust `security-tools`
+  and local files. `security-tools build-offline-bundle --offline verify ...`
+  runs the offline verification path and needs no network access.
 - The `MANIFEST.json` records the publication date, the advisory IDs and the
   full source commit, so an operator can tie the copy in the isolated network
   to the exact revision published online.

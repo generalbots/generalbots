@@ -6,6 +6,18 @@ pub async fn add_column(
     Path(name): Path<String>,
     Json(payload): Json<AddColumnRequest>,
 ) -> Result<Json<ApiResult>, (StatusCode, Json<serde_json::Value>)> {
+    require_database_admin(&headers)?;
+    add_column_authorized(State(state), headers, Path(name), Json(payload)).await
+}
+
+/// Caller must already have enforced administrator authorization (chat
+/// catalog admin-only verbs). HTTP routes use [`add_column`].
+pub async fn add_column_authorized(
+    State(state): State<Arc<AppState>>,
+    headers: HeaderMap,
+    Path(name): Path<String>,
+    Json(payload): Json<AddColumnRequest>,
+) -> Result<Json<ApiResult>, (StatusCode, Json<serde_json::Value>)> {
     let bot_id = extract_bot_id(&headers)?;
     let safe_name = sanitize_identifier(&name);
     if safe_name != name {

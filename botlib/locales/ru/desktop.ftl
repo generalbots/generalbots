@@ -121,6 +121,9 @@ collab-audience-participant = Участник
 collab-no-one-else = Здесь больше никого нет.
 collab-unavailable = Отсутствие сотрудничества
 collab-retry = Повторить
+collab-follow-title = Сотрудники и отслеживание
+collab-collaborator-joined = { $name } присоединился
+collab-resync = Синхронизация пропущенных изменений…
 
 update-available-title = Обновление: v{ $version }
 update-now = Обновить
@@ -386,6 +389,8 @@ collab-presence-typing = печатают: { $names }
 share-email-placeholder = name@example.com
 
 docs-export-denied = У вас нет разрешения на экспорт этого документа.
+docs-export-local-docx = У этого документа ещё нет сохранённой копии, поэтому сохранена копия DOCX содержимого редактора.
+docs-export-local-failed = Не удалось создать экспорт из содержимого редактора.
 docs-save-denied = У вас нет разрешения на редактирование этого документа.
 docs-save-denied-not-saved = У вас нет разрешения на редактирование этого документа — изменения не сохранены. Сохраните копию, чтобы их сохранить.
 docs-save-failed = Не удалось сохранить — изменения не сохранены

@@ -86,6 +86,21 @@ fn parse_field_id(id: &str) -> Option<u32> {
         .and_then(|value| value.trim().parse::<u32>().ok())
 }
 
+/// Display captions for saved pivot data fields are written as
+/// `Header (AGG)` (see `definition::build_saved_pivot`). Clients that reopen a
+/// saved pivot may send that caption back as the field name; accept the base
+/// header when the caption suffix carries a known aggregation token.
+fn decorated_field(name: &str) -> Option<(&str, &str)> {
+    let trimmed = name.trim();
+    let open = trimmed.rfind(" (")?;
+    let inner = trimmed[open + 2..].strip_suffix(')')?;
+    let base = trimmed[..open].trim();
+    if base.is_empty() || Aggregation::parse(inner).is_none() {
+        return None;
+    }
+    Some((base, inner))
+}
+
 fn resolve_column(
     field_id: Option<&str>,
     field: Option<&str>,
@@ -105,17 +120,23 @@ fn resolve_column(
     if wanted.is_empty() {
         return Err(bad_request("Unknown field: "));
     }
-    let matches: Vec<u32> = headers
+    let mut matches: Vec<u32> = headers
         .iter()
         .filter(|(_, name)| name.trim() == wanted)
         .map(|(column, _)| *column)
         .collect();
+    if matches.is_empty() {
+        if let Some((base, _)) = decorated_field(wanted) {
+            matches = headers
+                .iter()
+                .filter(|(_, name)| name.trim() == base)
+                .map(|(column, _)| *column)
+                .collect();
+        }
+    }
     match matches.as_slice() {
         [column] => Ok(*column),
-        [] => Err((
-            StatusCode::BAD_REQUEST,
-            Json(json!({ "error": format!("Unknown field: {wanted}") })),
-        )),
+        [] => Err(bad_request(format!("Unknown field: {wanted}"))),
         _ => Err((
             StatusCode::BAD_REQUEST,
             Json(json!({
@@ -330,8 +351,14 @@ pub(super) fn resolve_plan(
         let column = resolve_column(field_id, field_name, &headers)?;
         let aggregation_text = raw
             .and_then(|value| string_from(value, &["agg", "aggregation", "function"]))
-            .or_else(|| parsed.map(|spec| spec.agg.as_str()))
-            .unwrap_or("SUM")
+            .map(str::to_string)
+            .or_else(|| {
+                field_name
+                    .and_then(decorated_field)
+                    .map(|(_, token)| token.to_string())
+            })
+            .or_else(|| parsed.map(|spec| spec.agg.clone()))
+            .unwrap_or_else(|| "SUM".to_string())
             .trim()
             .to_ascii_uppercase();
         let aggregation = map_aggregation(&aggregation_text).ok_or_else(|| {

@@ -144,9 +144,10 @@
         const aiAssist = query("#ai-assist-btn");
         if (aiAssist) {
             aiAssist.addEventListener("click", function () {
-                const selectedText = window.getSelection().toString();
+                const selection = window.getSelection();
+                const selectedText = selection ? selection.toString() : "";
                 const input = query("#selected-text-input");
-                if (input) input.value = selectedText;
+                if (input) input.value = selectedText || (input.value || "");
                 if (aiPanel) aiPanel.classList.toggle("hidden");
             });
         }
@@ -192,55 +193,6 @@
                 item.addEventListener("click", function () {
                     executeSlashCommand(this.dataset.cmd);
                 });
-            });
-        }
-
-        queryAll(".tone-btn").forEach((btn) => {
-            btn.addEventListener("click", function () {
-                queryAll(".tone-btn").forEach((b) => b.classList.remove("active"));
-                this.classList.add("active");
-
-                const tone = this.dataset.tone;
-                const input = query("#selected-text-input");
-                const selectedText = input ? input.value : "";
-
-                htmx.ajax("POST", "/api/ui/paper/ai/tone", {
-                    target: "#ai-response-content",
-                    values: {
-                        tone: tone,
-                        text: selectedText,
-                    },
-                }).then(() => {
-                    const response = query("#ai-response");
-                    if (response) response.classList.remove("hidden");
-                });
-            });
-        });
-
-        const copyAi = query("#copy-ai-response");
-        if (copyAi) {
-            copyAi.addEventListener("click", function () {
-                const content = query("#ai-response-content");
-                if (content) navigator.clipboard.writeText(content.innerText);
-            });
-        }
-
-        const insertAi = query("#insert-ai-response");
-        if (insertAi) {
-            insertAi.addEventListener("click", function () {
-                const content = query("#ai-response-content");
-                if (!content) return;
-                editor.focus();
-                gbFormat("insertHTML", content.innerHTML);
-            });
-        }
-
-        const replaceAi = query("#replace-ai-response");
-        if (replaceAi) {
-            replaceAi.addEventListener("click", function () {
-                const content = query("#ai-response-content");
-                if (!content) return;
-                gbFormat("insertHTML", content.innerHTML);
             });
         }
 

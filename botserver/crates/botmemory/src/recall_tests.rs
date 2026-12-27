@@ -56,6 +56,18 @@ fn pinning_beats_a_better_lexical_match() {
 }
 
 #[test]
+fn local_semantic_similarity_breaks_zero_lexical_ties() {
+    let related = memory("Invoice workflow runs every month", "fact", false, 120);
+    let unrelated_newer = memory("Owns a red bicycle", "fact", false, 1);
+    let ranked = rank_rows(
+        vec![unrelated_newer.clone(), related.clone()],
+        "invoicing",
+    );
+    assert_eq!(ranked[0].id, related.id);
+    assert_eq!(ranked[1].id, unrelated_newer.id);
+}
+
+#[test]
 fn recency_breaks_ties_between_unpinned_rows() {
     let older = memory("same text", "fact", false, 90);
     let newer = memory("same text", "fact", false, 5);

@@ -115,6 +115,9 @@ collab-audience-participant = 参加者
 collab-no-one-else = 他の人はここにいません
 collab-unavailable = コラボレーションを利用できません
 collab-retry = 再試行
+collab-follow-title = 共同編集者とフォロー
+collab-collaborator-joined = { $name } が参加しました
+collab-resync = 見逃した変更を同期しています…
 
 update-available-title = 更新が利用可能 — v{ $version }
 update-now = 今すぐ更新
@@ -382,6 +385,8 @@ collab-presence-typing = 入力中: { $names }
 share-email-placeholder = name@example.com
 
 docs-export-denied = このドキュメントをエクスポートする権限がありません。
+docs-export-local-docx = このドキュメントには保存済みコピーがないため、エディター内容の DOCX コピーを保存しました。
+docs-export-local-failed = エディター内容からエクスポートを作成できませんでした。
 docs-save-denied = このドキュメントを編集する権限がありません。
 docs-save-denied-not-saved = このドキュメントを編集する権限がありません — 変更は保存されていません。変更を残すにはコピーを保存してください。
 docs-save-failed = 保存に失敗しました — 変更は保存されていません

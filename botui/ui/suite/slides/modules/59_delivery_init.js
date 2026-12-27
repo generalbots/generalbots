@@ -10,8 +10,219 @@
     notesSize: null, current: null, good: null, pending: null, pendingToken: 0,
     notesToken: 0, notesController: null, previousFocus: null, timerTicker: null,
     timerStart: 0, deck: "", revision: "", summary: null, staticFallback: false, pointer: null,
-    loadingKey: ""
+    loadingKey: "", audienceWindow: null, audienceMode: "single-screen", audienceStatus: null,
+    focusToken: 0
   };
+  function byId(id) {
+    return document.getElementById ? document.getElementById(id) : null;
+  }
+  function usableFocusTarget(node) {
+    if (!node || node === document.body || node === document.documentElement) return false;
+    if (typeof node.focus !== "function") return false;
+    if (typeof node.isConnected === "boolean" && !node.isConnected) return false;
+    if (node.disabled === true) return false;
+    return true;
+  }
+  function addFocusCandidate(list, node) {
+    if (node && list.indexOf(node) < 0) list.push(node);
+  }
+  function resolveReturnFocus(options) {
+    var list = [];
+    if (options) {
+      addFocusCandidate(list, options.returnFocus);
+      addFocusCandidate(list, options.invoker);
+    }
+    var active = document.activeElement;
+    if (active && !(P.root && typeof P.root.contains === "function" &&
+        P.root.contains(active))) {
+      addFocusCandidate(list, active);
+    }
+    addFocusCandidate(list, byId("presenterBtn"));
+    addFocusCandidate(list, byId("slidesPresentBtn"));
+    addFocusCandidate(list, byId("slDeliveryToolsBtn"));
+    for (var i = 0; i < list.length; i += 1) {
+      if (usableFocusTarget(list[i])) return list[i];
+    }
+    return null;
+  }
+  function restoreFocusNow(preferred) {
+    var list = [];
+    addFocusCandidate(list, preferred);
+    addFocusCandidate(list, byId("presenterBtn"));
+    addFocusCandidate(list, byId("slidesPresentBtn"));
+    addFocusCandidate(list, byId("slDeliveryToolsBtn"));
+    for (var i = 0; i < list.length; i += 1) {
+      var candidate = list[i];
+      if (!usableFocusTarget(candidate)) continue;
+      if (document.activeElement === candidate) return candidate;
+      try { candidate.focus(); } catch (error) { continue; }
+      if (document.activeElement === candidate) return candidate;
+    }
+    return null;
+  }
+  function activeNeedsFocusRestore() {
+    var active = document.activeElement;
+    if (!active || active === document.body || active === document.documentElement) return true;
+    if (P.root && typeof P.root.contains === "function" && P.root.contains(active)) return true;
+    return false;
+  }
+  function focusStillValid(token) {
+    return token === P.focusToken && !P.active;
+  }
+  function scheduleFocusRestore(preferred, token) {
+    function retry() {
+      if (!focusStillValid(token)) return;
+      if (!activeNeedsFocusRestore()) return;
+      restoreFocusNow(preferred);
+    }
+    restoreFocusNow(preferred);
+    if (typeof window.setTimeout === "function") {
+      [0, 60, 200].forEach(function (delay) {
+        window.setTimeout(retry, delay);
+      });
+    }
+    if (typeof window.requestAnimationFrame === "function") {
+      try { window.requestAnimationFrame(retry); } catch (error) { /* optional */ }
+    }
+  }
+  function restoreAfterFullscreen(preferred, token) {
+    var done = false;
+    var fallbackTimer = null;
+    function cleanup() {
+      if (document.removeEventListener) {
+        document.removeEventListener("fullscreenchange", onFullscreenChange, true);
+      }
+    }
+    function finish() {
+      if (done) return;
+      done = true;
+      cleanup();
+      if (fallbackTimer !== null && typeof window.clearTimeout === "function") {
+        try { window.clearTimeout(fallbackTimer); } catch (error) { /* optional */ }
+      }
+      if (!focusStillValid(token)) return;
+      scheduleFocusRestore(preferred, token);
+    }
+    function onFullscreenChange() {
+      if (!document.fullscreenElement) finish();
+    }
+    if (document.addEventListener) {
+      document.addEventListener("fullscreenchange", onFullscreenChange, true);
+    }
+    var request = null;
+    try {
+      request = document.exitFullscreen();
+    } catch (error) {
+      request = null;
+    }
+    if (request && typeof request.then === "function") {
+      request.then(finish, finish);
+    }
+    if (!done && typeof window.setTimeout === "function") {
+      fallbackTimer = window.setTimeout(finish, 400);
+    } else if (!request && !done) {
+      finish();
+    }
+  }
+  function audienceWindowOpen() {
+    try {
+      if (typeof window.open !== "function") return null;
+      return window.open("", "gb-slides-audience",
+        "popup=yes,width=960,height=540,menubar=no,toolbar=no,location=no,status=no");
+    } catch (error) { return null; }
+  }
+  function audienceWindowBuild(win) {
+    if (!win || !win.document) return null;
+    try {
+      var doc = win.document;
+      if (doc.title !== undefined) doc.title = D.tr("slides-presenter-audience-title", "Slide audience");
+      var head = doc.head || doc.documentElement;
+      var body = doc.body || doc.documentElement;
+      while (head && head.firstChild) head.removeChild(head.firstChild);
+      while (body && body.firstChild) body.removeChild(body.firstChild);
+      if (document.querySelectorAll) {
+        Array.prototype.slice.call(document.querySelectorAll("style")).forEach(function (node) {
+          var style = doc.createElement("style");
+          style.textContent = node.textContent || "";
+          if (head) head.appendChild(style);
+        });
+        Array.prototype.slice.call(document.querySelectorAll('link[rel="stylesheet"]')).forEach(function (node) {
+          var link = doc.createElement("link");
+          link.rel = "stylesheet";
+          link.href = node.href || node.getAttribute("href") || "";
+          if (head) head.appendChild(link);
+        });
+      }
+      var extra = doc.createElement("style");
+      extra.textContent = "html,body{margin:0;width:100%;height:100%;overflow:hidden;" +
+        "background:var(--id-ink);}#sd-audience-window{position:fixed;inset:0;display:flex;" +
+        "align-items:center;justify-content:center;background:var(--id-ink);}" +
+        "#sd-audience-window .sd-scene-viewport{width:100%;height:100%;max-width:100vw;max-height:100vh;}";
+      if (head) head.appendChild(extra);
+      var root = doc.createElement("div");
+      root.id = "sd-audience-window";
+      root.className = "sd-audience-output sd-presenter-audience-window";
+      root.setAttribute("data-role", "audience");
+      root.setAttribute("data-audience-window", "true");
+      root.style.position = "fixed";
+      root.style.inset = "0";
+      root.style.width = "100%";
+      root.style.height = "100%";
+      root.style.overflow = "hidden";
+      if (body) body.appendChild(root);
+      // Keep focus in the presenter window: focusing the audience popup stole
+      // keyboard/Escape control and left focus on BODY after it closed.
+      return { win: win, root: root };
+    } catch (error) {
+      try { win.close(); } catch (closeError) { /* already closed */ }
+      return null;
+    }
+  }
+  D.presenterAudience = {
+    open: function (P) {
+      if (!P) return "single-screen";
+      if (P.audienceWindow && P.audienceWindow.win && P.audienceWindow.win.closed !== true &&
+          P.audienceWindow.root) {
+        P.audienceMode = "window";
+        return P.audienceMode;
+      }
+      var built = audienceWindowBuild(audienceWindowOpen());
+      P.audienceWindow = built;
+      P.audienceMode = built ? "window" : "single-screen";
+      return P.audienceMode;
+    },
+    render: function (P, info) {
+      if (!P || !info) return false;
+      var rendered = false;
+      if (P.audienceWindow && P.audienceWindow.win && P.audienceWindow.win.closed === true) {
+        P.audienceWindow = null;
+        P.audienceMode = "single-screen";
+      }
+      if (P.audience) rendered = D.renderScene(P.audience, info, { info: info }) || rendered;
+      if (P.audienceWindow && P.audienceWindow.root &&
+          (!P.audienceWindow.win || P.audienceWindow.win.closed !== true)) {
+        if (D.renderScene(P.audienceWindow.root, info, { info: info })) rendered = true;
+      }
+      return rendered;
+    },
+    refresh: function (P) {
+      if (!P) return false;
+      var wasWindow = P.audienceMode === "window";
+      if (P.audienceWindow && P.audienceWindow.win && P.audienceWindow.win.closed === true) {
+        P.audienceWindow = null;
+        P.audienceMode = "single-screen";
+      }
+      return wasWindow && P.audienceMode !== "window";
+    },
+    close: function (P) {
+      if (!P || !P.audienceWindow) return;
+      try { if (P.audienceWindow.win && !P.audienceWindow.win.closed) P.audienceWindow.win.close(); }
+      catch (error) { /* already closed */ }
+      P.audienceWindow = null;
+      P.audienceMode = "single-screen";
+    }
+  };
+
   function tr(key, fallback, params) {
     var text = D.tr(key, fallback, params);
     if (!params) return String(text === undefined || text === null ? fallback : text);
@@ -19,8 +230,34 @@
       return Object.prototype.hasOwnProperty.call(params, name) ? String(params[name]) : token;
     });
   }
+  function paintAudienceMode() {
+    if (P.root && P.root.setAttribute) {
+      P.root.setAttribute("data-audience-mode", P.audienceMode || "single-screen");
+      P.root.setAttribute("data-audience-window", P.audienceMode === "window" ? "true" : "false");
+    }
+    if (P.audienceStatus) {
+      P.audienceStatus.textContent = P.audienceMode === "window"
+        ? tr("slides-presenter-audience-window-active",
+          "Audience window open — slide output only, no notes or controls")
+        : tr("slides-presenter-audience-single-screen",
+          "Single-screen fallback — audience output stays behind presenter controls");
+      P.audienceStatus.setAttribute("data-audience-mode", P.audienceMode || "single-screen");
+    }
+  }
+  function paintAudience(info) {
+    if (D.presenterAudience && typeof D.presenterAudience.render === "function") {
+      return D.presenterAudience.render(P, info);
+    }
+    return D.renderScene(P.audience, info, { info: info });
+  }
   function paintTimer() {
     if (!P.active) return;
+    if (D.presenterAudience && typeof D.presenterAudience.refresh === "function" &&
+        D.presenterAudience.refresh(P)) {
+      paintAudienceMode();
+      D.presenterSupport.paintSummary(P);
+      if (P.current) paintAudience(P.current);
+    }
     if (P.timerNode) P.timerNode.textContent = D.formatTime(Date.now() - P.timerStart);
     if (P.countdownNode) {
       var remaining = D.console && typeof D.console.countdown === "function" ? D.console.countdown() : 0;
@@ -77,7 +314,7 @@
   function commitPresenter(info) {
     if (!info || info.deck !== D.deck() || String(info.revision) !== D.revision()) return false;
     P.loadingKey = info.key;
-    var painted = D.renderScene(P.audience, info, { info: info });
+    var painted = paintAudience(info);
     if (!painted) {
       var deck = D.deck();
       var revision = D.revision();
@@ -85,7 +322,7 @@
         if (!ok || !P.active || P.loadingKey !== info.key) return;
         if (D.deck() !== deck || D.revision() !== revision) return;
         if (P.pending && P.pending.key !== info.key) return;
-        if (!D.renderScene(P.audience, info, { info: info })) return;
+        if (!paintAudience(info)) return;
         P.loadingKey = "";
         paintPresenterInfo(info, D.presenterSupport.nextInfo(info));
       });
@@ -137,6 +374,12 @@
   }
   function sync() {
     if (!P.active) return false;
+    if (D.presenterAudience && typeof D.presenterAudience.refresh === "function" &&
+        D.presenterAudience.refresh(P)) {
+      paintAudienceMode();
+      D.presenterSupport.paintSummary(P);
+      if (P.current) paintAudience(P.current);
+    }
     var info = D.resolveSlide(D.currentSlide());
     if (!info) return false;
     if (P.pending) {
@@ -224,6 +467,11 @@
     P.summaryNode.setAttribute("role", "status");
     P.summaryNode.setAttribute("aria-live", "polite");
     dock.appendChild(P.summaryNode);
+    P.audienceStatus = D.el("p", "sd-hint sd-presenter-audience-status");
+    P.audienceStatus.id = "sd-presenter-audience-status";
+    P.audienceStatus.setAttribute("role", "status");
+    P.audienceStatus.setAttribute("aria-live", "polite");
+    dock.appendChild(P.audienceStatus);
     var previews = D.el("div", "sd-previews");
     [["sd-presenter-current-label", "slides-delivery-console-current", "Current slide", "sd-presenter-preview-current"],
      ["sd-presenter-next-label", "slides-delivery-console-next", "Next slide", "sd-presenter-preview-next"]]
@@ -285,7 +533,8 @@
       P.root.setAttribute("data-presenter-mode", presenterMode ? "presenter" : "audience");
     }
     if (!P.active) {
-      P.previousFocus = document.activeElement;
+      P.previousFocus = resolveReturnFocus(options);
+      P.focusToken += 1;
       P.active = true;
       P.deck = D.deck();
       P.revision = D.revision();
@@ -296,7 +545,11 @@
       P.pendingToken += 1;
       P.summary = D.presenterSupport.summary();
       P.staticFallback = P.summary.staticFallback;
+      if (presenterMode && D.presenterAudience) P.audienceMode = D.presenterAudience.open(P);
+      else if (D.presenterAudience) { D.presenterAudience.close(P); P.audienceMode = "single-screen"; }
+      paintAudienceMode();
       D.presenterSupport.paintSummary(P);
+      if (typeof D.presenterSupport.refreshSummary === "function") D.presenterSupport.refreshSummary(P);
       P.timerStart = Date.now();
       paintTimer();
       if (P.timerTicker === null && typeof window.setInterval === "function") {
@@ -306,6 +559,15 @@
       if (document.addEventListener) document.addEventListener("keydown", onKeyDown, true);
       var initial = D.resolveSlide(D.currentSlide());
       if (initial) commitPresenter(initial);
+    } else {
+      if (presenterMode && D.presenterAudience && P.audienceMode !== "window") {
+        P.audienceMode = D.presenterAudience.open(P);
+        if (P.current) paintAudience(P.current);
+      } else if (!presenterMode && D.presenterAudience) {
+        D.presenterAudience.close(P);
+        P.audienceMode = "single-screen";
+      }
+      paintAudienceMode();
     }
     var target;
     if (options.from === "beginning") target = D.resolveSlide(0);
@@ -322,9 +584,15 @@
   function exit() {
     if (!P.active) return false;
     P.active = false;
+    var restore = P.previousFocus;
+    P.previousFocus = null;
+    var token = (P.focusToken += 1);
     P.pendingToken += 1;
     P.pending = null;
     P.loadingKey = "";
+    if (D.presenterAudience) D.presenterAudience.close(P);
+    P.audienceMode = "single-screen";
+    paintAudienceMode();
     D.presenterSupport.cancelNotes(P);
     if (P.timerTicker !== null && typeof window.clearInterval === "function") {
       window.clearInterval(P.timerTicker);
@@ -332,11 +600,13 @@
     }
     if (P.root) P.root.style.display = "none";
     if (document.removeEventListener) document.removeEventListener("keydown", onKeyDown, true);
-    if (document.fullscreenElement && document.exitFullscreen) {
-      try { document.exitFullscreen().catch(function () { /* optional */ }); } catch (error) { /* optional */ }
+    if (document.fullscreenElement && typeof document.exitFullscreen === "function") {
+      // Fullscreen exit is asynchronous and Chromium resets focus to BODY when
+      // the fullscreen element is hidden, so restore focus after it settles.
+      restoreAfterFullscreen(restore, token);
+    } else {
+      scheduleFocusRestore(restore, token);
     }
-    if (P.previousFocus && typeof P.previousFocus.focus === "function") P.previousFocus.focus();
-    P.previousFocus = null;
     return true;
   }
   D.presenter = {
@@ -350,10 +620,22 @@
     goTo: goTo,
     summary: function (model) { return D.presenterSupport.summary(model); },
     current: function () { return P.current; },
+    refreshNotes: function () {
+      if (P.active && P.current) D.presenterSupport.loadNotes(P, P.current);
+    },
+    audienceMode: function () { return P.audienceMode; },
     staticFallback: function () { return P.staticFallback; },
     root: function () { return P.root; }
   };
-  function tools() {
+  function tools(invoker) {
+    var menuInvoker = invoker || null;
+    function startFromMenu(options) {
+      var returnFocus = menuInvoker || byId("slDeliveryToolsBtn");
+      var startOptions = {};
+      Object.keys(options || {}).forEach(function (key) { startOptions[key] = options[key]; });
+      if (returnFocus && !startOptions.returnFocus) startOptions.returnFocus = returnFocus;
+      return D.presenter.start(startOptions);
+    }
     var dialog = D.openDialog({
       titleKey: "slides-delivery-tools-title",
       titleFallback: "Delivery tools",
@@ -361,13 +643,13 @@
         api.body.appendChild(D.localNote());
         var entries = [
           ["slides-present-from-beginning", "Present from beginning", function () {
-            D.presenter.start({ from: "beginning" });
+            startFromMenu({ from: "beginning" });
           }],
           ["slides-present-from-current", "Present from current slide", function () {
-            D.presenter.start({ from: "current" });
+            startFromMenu({ from: "current" });
           }],
           ["slides-present-view", "Presenter View", function () {
-            D.presenter.start({ from: "current", presenter: true });
+            startFromMenu({ from: "current", presenter: true });
           }],
           ["slides-present-exit", "Exit presentation", function () {
             D.presenter.exit();
@@ -450,14 +732,14 @@
       consoleButton.addEventListener("click", function () { D.console.open(); });
     }
     if (toolsButton) {
-      toolsButton.addEventListener("click", function () { tools(); });
+      toolsButton.addEventListener("click", function () { tools(toolsButton); });
     }
     if (presenterButton) {
       presenterButton.addEventListener("click", function (event) {
         if (event && event.preventDefault) event.preventDefault();
         if (event && event.stopImmediatePropagation) event.stopImmediatePropagation();
         else if (event && event.stopPropagation) event.stopPropagation();
-        D.presenter.start({ from: "current", presenter: true });
+        D.presenter.start({ from: "current", presenter: true, returnFocus: presenterButton });
       }, true);
     }
     bindObservers();

@@ -1,9 +1,13 @@
 use super::*;
-use botschema::calendar_events;
+use botschema::{calendar_events, calendars};
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct ConflictCheckRequest {
-    pub calendar_id: Uuid,
+    /// Optional: a null/absent value checks every calendar in the caller's
+    /// workspace, matching how the create form works before a calendar is
+    /// chosen.
+    #[serde(default)]
+    pub calendar_id: Option<Uuid>,
     /// #3510 — extra calendars to treat as busy (shared calendars loaded by the
     /// app). Empty keeps the single-calendar behaviour every existing caller
     /// relies on; ids outside the caller's scope match nothing.
@@ -35,11 +39,20 @@ pub async fn check_conflicts_api(
         let mut conn = pool.get().map_err(|_| StatusCode::SERVICE_UNAVAILABLE)?;
         // The event's own calendar always participates; the caller may add the
         // shared calendars it displays so a move is previewed across all of them.
-        let mut calendar_ids = req.calendar_ids;
-        if !calendar_ids.contains(&req.calendar_id) {
-            calendar_ids.insert(0, req.calendar_id);
+        let mut calendar_ids = merge_calendar_ids(req.calendar_id, req.calendar_ids);
+        if calendar_ids.is_empty() {
+            calendar_ids = calendars::table
+                .filter(calendars::org_id.eq(org_id))
+                .filter(calendars::bot_id.eq(bot_id))
+                .order(calendars::created_at.asc())
+                .limit(50)
+                .select(calendars::id)
+                .load::<Uuid>(&mut conn)
+                .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?;
         }
-        calendar_ids.truncate(50);
+        if calendar_ids.is_empty() {
+            return Ok(Vec::new());
+        }
         let records = detect_conflicts(
             &mut conn,
             org_id,
@@ -71,6 +84,20 @@ pub(crate) fn html_escape(s: &str) -> String {
         .replace('\'', "&apos;")
 }
 
+/// Normalizes the calendar ids a conflict check operates on: the primary
+/// calendar first, then any extra calendars, de-duplicated, without nil ids
+/// and capped at 50 so a single request cannot scan every calendar in the
+/// workspace.
+pub(crate) fn merge_calendar_ids(primary: Option<Uuid>, extra: Vec<Uuid>) -> Vec<Uuid> {
+    let mut ids: Vec<Uuid> = Vec::new();
+    for id in primary.into_iter().chain(extra) {
+        if !id.is_nil() && !ids.contains(&id) && ids.len() < 50 {
+            ids.push(id);
+        }
+    }
+    ids
+}
+
 pub(crate) fn detect_conflicts(
     conn: &mut diesel::PgConnection,
     org_id: Uuid,
@@ -87,10 +114,34 @@ pub(crate) fn detect_conflicts(
         .filter(calendar_events::calendar_id.eq_any(calendar_ids))
         .filter(calendar_events::start_time.lt(end))
         .filter(calendar_events::end_time.gt(start))
+        // Cancelled and transparent events are visible on the grid but do
+        // not occupy the slot the caller is about to book.
+        .filter(calendar_events::status.ne("cancelled"))
+        .filter(calendar_events::busy_status.ne("free"))
         .into_boxed();
     if let Some(eid) = exclude_event_id {
         q = q.filter(calendar_events::id.ne(eid));
     }
     q.order(calendar_events::start_time.asc())
         .load::<CalendarEventRecord>(conn)
+}
+
+#[cfg(test)]
+mod conflict_id_tests {
+    use super::*;
+
+    #[test]
+    fn conflict_ids_put_the_primary_first_and_skip_duplicates_and_nil() {
+        let primary = Uuid::new_v4();
+        let extra = Uuid::new_v4();
+        let ids = merge_calendar_ids(Some(primary), vec![extra, primary, Uuid::nil()]);
+        assert_eq!(ids, vec![primary, extra]);
+        assert!(merge_calendar_ids(None, vec![Uuid::nil()]).is_empty());
+    }
+
+    #[test]
+    fn conflict_ids_are_capped() {
+        let extra: Vec<Uuid> = (0..60).map(|_| Uuid::new_v4()).collect();
+        assert_eq!(merge_calendar_ids(None, extra).len(), 50);
+    }
 }

@@ -227,7 +227,7 @@
       '<button type="button" class="gb-appr-btn" data-action="changes"' + actionBlock("request_changes") + '>' + esc(t("approvals-action-request-changes")) + '</button>' +
       '<button type="button" class="gb-appr-btn" data-action="sign"' + staleBlock("sign") + '>' + esc(t("approvals-action-sign")) + '</button>' +
       '<button type="button" class="gb-appr-btn" data-action="publish"' + (disabled || stale || !allow("publish") || record.status !== "signed" ? " disabled" : "") + '>' + esc(t("approvals-action-publish")) + '</button>' +
-      '<button type="button" class="gb-appr-btn" data-action="verify"' + block() + '>' + esc(t("approvals-action-verify")) + '</button>' +
+      '<button type="button" class="gb-appr-btn" data-action="verify"' + (pending ? " disabled" : "") + '>' + esc(t("approvals-action-verify")) + '</button>' +
       '<button type="button" class="gb-appr-btn" data-action="breach"' + block() + '>' + esc(t("approvals-action-simulate-breach")) + '</button>' +
       '<button type="button" class="gb-appr-btn" data-action="edit"' + block() + '>' + esc(t("approvals-action-edit-content")) + '</button>' +
       '</div>' +

@@ -111,3 +111,13 @@ docs-review-perm-signoff = Подпишитесь
 docs-review-perm-manage = Управление разрешениями
 docs-review-yes = Выполнено
 docs-review-no = Нет
+
+docs-review-docx-revisions = Отслеживаемые изменения DOCX
+docs-review-docx-original = Исходный
+docs-review-docx-final = Итоговый
+docs-review-docx-worker-fallback = Предпросмотр в браузере недоступен — показан расчет сервера
+docs-review-docx-worker-late = Поздний ответ предпросмотра проигнорирован
+docs-review-docx-unavailable = Предпросмотр недоступен — черновик не изменен
+docs-review-docx-not-saved = Только предпросмотр — не сохранено
+docs-review-docx-saved = Изменение сохранено
+docs-review-docx-none = Нет ожидающих изменений DOCX

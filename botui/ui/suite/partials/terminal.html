@@ -60,6 +60,13 @@
             <span class="term-live-count" id="termLiveCount" hidden></span>
         </button>
         <span class="term-toolbar-spacer"></span>
+        <button class="term-toolbar-btn" id="termHistoryBtn" type="button"
+                title="History" data-i18n-title="terminal-history-open"
+                aria-label="History" data-i18n-aria-label="terminal-history-open"
+                data-term-action="terminal-history">
+            <span data-icon="clock" aria-hidden="true"></span>
+            <span data-i18n="terminal-history-open">History</span>
+        </button>
         <button class="term-toolbar-btn" id="termClear" type="button"
                 title="Clear screen" data-i18n-title="terminal-clear"
                 aria-keyshortcuts="Control+Shift+K"
@@ -94,16 +101,30 @@
     </div>
 </div>
 
+<script src="/suite/js/standalone-security-bootstrap.js?v=2"></script>
 <script src="/suite/js/vendor/xterm/xterm.js"></script>
 <script src="/suite/js/vendor/xterm/addon-fit.js"></script>
 <script src="/suite/terminal/modules/00_terminal_theme.js?v=3"></script>
+<script src="/suite/terminal/modules/00a_terminal_auth.js?v=1"></script>
 <script src="/suite/js/entity-chat.js?v=1"></script>
 <script src="/suite/js/entity-chat-app.js?v=1"></script>
-<script src="/suite/js/terminal-session.js?v=3"></script>
+<script src="/suite/js/terminal-session.js?v=4"></script>
 <script src="/suite/js/terminal-find.js?v=1"></script>
 <script src="/suite/js/terminal-tabs-view.js?v=1"></script>
 <script src="/suite/js/terminal-toolbar.js?v=2"></script>
 <script src="/suite/js/terminal.js?v=11"></script>
+<script src="/suite/terminal/modules/03_history.js?v=1"></script>
+<script>
+(function () {
+    "use strict";
+    var historyBtn = document.getElementById("termHistoryBtn");
+    if (historyBtn && window.GBTerminalHistory) {
+        historyBtn.addEventListener("click", function () {
+            window.GBTerminalHistory.open(historyBtn);
+        });
+    }
+})();
+</script>
 <script>
 (function () {
     "use strict";

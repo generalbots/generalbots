@@ -7,9 +7,10 @@
 //! patch path does not model (pictures, charts, tables, anything else).
 
 use crate::ooxml::format::{normalize_align, normalize_color};
+use crate::ooxml::FillEdit;
 use crate::ooxml::GeometryPx;
 use crate::ooxml::TextFormat;
-use crate::types::{ChartData, Presentation, Slide, SlideElement};
+use crate::types::{ChartData, Presentation, Slide, SlideElement, TextRunSelection};
 
 /// Paragraphs of one slide as the editor model sees them: each text element
 /// contributes one entry per `\n`-separated line, in document order. Blank
@@ -29,12 +30,32 @@ pub fn slide_paragraphs(slide: &Slide) -> Vec<String> {
 #[derive(Debug, Clone)]
 pub struct ModelShape {
     pub paragraphs: Vec<String>,
+    /// Explicit paragraph/run target for a multi-run edit (#4694 S02).
+    pub run_selection: Option<TextRunSelection>,
     pub rect: GeometryPx,
     /// Text formatting the canvas holds for this shape (#3268). Import fills
     /// it from the package, so an untouched deck compares equal on both sides.
     pub format: TextFormat,
+    /// Canvas fill colour as lower-case `rrggbb`, or `None` for no fill.
+    pub fill: Option<String>,
+    /// Canvas fill alpha (`0.0..=1.0`), when the source fill authored one.
+    pub fill_opacity: Option<f64>,
+    /// Fill change established against the source import; `None` means the
+    /// fill matches the package and must stay byte-identical (#4194).
+    pub fill_change: Option<FillEdit>,
     /// Authored rotation in degrees (#4194).
     pub rotation: f64,
+}
+
+/// One native chart of the editor model.
+#[derive(Debug, Clone)]
+pub struct ModelChart {
+    pub rect: GeometryPx,
+    pub rotation: f64,
+    /// Chart values/labels; `None` when a chart element carries no structured
+    /// data, which cannot be written as a native chart part.
+    pub data: Option<ChartData>,
+    pub title: Option<String>,
 }
 
 /// One native table of the editor model.
@@ -56,17 +77,26 @@ pub struct ModelSlide {
     pub picture_frames: Vec<GeometryPx>,
     /// Picture rotations in degrees, in document order (#4194).
     pub picture_rotations: Vec<f64>,
+    /// Fingerprints of picture content the patch path cannot rewrite (source,
+    /// crop, label and style), parallel to `picture_frames`.
+    pub picture_signatures: Vec<String>,
     pub charts: usize,
     /// Chart frame rotations in degrees, in document order (#4194).
     pub chart_rotations: Vec<f64>,
     /// Native chart values/labels in document order, for cache patching (#4188).
     pub chart_data: Vec<ChartData>,
+    /// Native chart elements in document order, including charts inserted in
+    /// the editor that the source package does not hold yet (#4843).
+    pub chart_elements: Vec<ModelChart>,
     /// Table frame rotations in degrees, in table order (#4194).
     pub table_rotations: Vec<f64>,
     /// Element types the patch path does not model (a media clip, an embed).
     /// Their presence on a slide with a source package is refused, never
     /// dropped.
     pub other: Vec<String>,
+    /// Fingerprints of those unmodelled elements (geometry, text, rotation and
+    /// style), parallel to `other`.
+    pub other_signatures: Vec<String>,
     /// Speaker notes, one entry per line (#3268).
     pub notes: Vec<String>,
     /// XML for a fresh `ppt/slides/slideN.xml` when this slide is added to an
@@ -106,10 +136,13 @@ pub fn model_slides(presentation: &Presentation) -> Vec<ModelSlide> {
             let mut pictures = 0usize;
             let mut picture_frames = Vec::new();
             let mut picture_rotations = Vec::new();
+            let mut picture_signatures = Vec::new();
             let mut charts = 0usize;
             let mut chart_rotations = Vec::new();
             let mut chart_data = Vec::new();
+            let mut chart_elements = Vec::new();
             let mut other = Vec::new();
+            let mut other_signatures = Vec::new();
             for element in &slide.elements {
                 match element.element_type.as_str() {
                     "text" | "shape" => shapes.push(model_shape(element)),
@@ -122,6 +155,7 @@ pub fn model_slides(presentation: &Presentation) -> Vec<ModelSlide> {
                             height: element.height,
                         });
                         picture_rotations.push(element.rotation);
+                        picture_signatures.push(picture_signature(element));
                     }
                     "chart" => {
                         charts = charts.saturating_add(1);
@@ -129,6 +163,17 @@ pub fn model_slides(presentation: &Presentation) -> Vec<ModelSlide> {
                         if let Some(data) = &element.content.chart_data {
                             chart_data.push(data.clone());
                         }
+                        chart_elements.push(ModelChart {
+                            rect: GeometryPx {
+                                x: element.x,
+                                y: element.y,
+                                width: element.width,
+                                height: element.height,
+                            },
+                            rotation: element.rotation,
+                            data: element.content.chart_data.clone(),
+                            title: element.content.text.clone(),
+                        });
                     }
                     "table" => {
                         if let Some(table) = &element.content.table_data {
@@ -146,7 +191,21 @@ pub fn model_slides(presentation: &Presentation) -> Vec<ModelSlide> {
                             table_rotations.push(element.rotation);
                         }
                     }
-                    kind => other.push(kind.to_string()),
+                    kind => {
+                        other.push(kind.to_string());
+                        other_signatures.push(unsupported_signature(element));
+                    }
+                }
+            }
+            for diagram in &slide.diagrams {
+                if !diagram.id.trim().is_empty() {
+                    other.push("process-diagram".to_string());
+                    other_signatures.push(format!(
+                        "{}:{}:{}",
+                        diagram.id,
+                        diagram.nodes.len(),
+                        diagram.connectors.len()
+                    ));
                 }
             }
             let mut images = Vec::new();
@@ -159,11 +218,14 @@ pub fn model_slides(presentation: &Presentation) -> Vec<ModelSlide> {
                 pictures,
                 picture_frames,
                 picture_rotations,
+                picture_signatures,
                 charts,
                 chart_rotations,
                 chart_data,
+                chart_elements,
                 table_rotations,
                 other,
+                other_signatures,
                 notes: slide
                     .notes
                     .as_deref()
@@ -181,20 +243,90 @@ pub fn model_slides(presentation: &Presentation) -> Vec<ModelSlide> {
         .collect()
 }
 
+/// FNV-1a hash bytes; stable across runs and cheap enough for media data URIs.
+fn hash_bytes(mut hash: u64, bytes: &[u8]) -> u64 {
+    for byte in bytes {
+        hash ^= u64::from(*byte);
+        hash = hash.wrapping_mul(0x100000001b3);
+    }
+    hash
+}
+
+fn hash_text(seed: u64, text: &str) -> u64 {
+    let hash = hash_bytes(seed, &(text.len() as u64).to_le_bytes());
+    hash_bytes(hash, text.as_bytes())
+}
+
+fn hash_optional_text(seed: u64, text: Option<&str>) -> u64 {
+    match text {
+        Some(text) => hash_text(hash_bytes(seed, &[1]), text),
+        None => hash_bytes(seed, &[0]),
+    }
+}
+
+fn hash_f64(seed: u64, value: f64) -> u64 {
+    hash_bytes(seed, &value.to_bits().to_le_bytes())
+}
+
+/// Fingerprint of an image's unmodelled attributes (crop, source, label and
+/// style). Frame and rotation changes stay on their own typed checks.
+fn picture_signature(element: &SlideElement) -> String {
+    let mut hash = 0xcbf29ce484222325u64;
+    hash = hash_optional_text(hash, element.content.text.as_deref());
+    hash = hash_optional_text(hash, element.content.html.as_deref());
+    hash = hash_optional_text(hash, element.content.src.as_deref());
+    hash = hash_optional_text(hash, element.content.shape_type.as_deref());
+    hash = hash_text(hash, &format!("{:?}", element.style));
+    hash = match element.content.crop {
+        Some(crop) => {
+            let hash = hash_bytes(hash, &[1]);
+            let hash = hash_f64(hash, crop.left);
+            let hash = hash_f64(hash, crop.top);
+            let hash = hash_f64(hash, crop.right);
+            hash_f64(hash, crop.bottom)
+        }
+        None => hash_bytes(hash, &[0]),
+    };
+    hash = hash_bytes(hash, &[if element.locked { 1 } else { 0 }]);
+    format!("{hash:016x}")
+}
+
+/// Fingerprint of an unsupported graphic target (SmartArt, OLE object or
+/// unknown graphic). Any edit to it must refuse because the patch path only
+/// writes `p:sp` text/geometry.
+fn unsupported_signature(element: &SlideElement) -> String {
+    let mut hash = 0xcbf29ce484222325u64;
+    hash = hash_optional_text(hash, element.content.text.as_deref());
+    hash = hash_optional_text(hash, element.content.html.as_deref());
+    hash = hash_optional_text(hash, element.content.shape_type.as_deref());
+    hash = hash_text(hash, &format!("{:?}", element.style));
+    hash = hash_f64(hash, element.x);
+    hash = hash_f64(hash, element.y);
+    hash = hash_f64(hash, element.width);
+    hash = hash_f64(hash, element.height);
+    hash = hash_f64(hash, element.rotation);
+    hash = hash_bytes(hash, &[if element.locked { 1 } else { 0 }]);
+    format!("{hash:016x}")
+}
+
 fn model_shape(element: &SlideElement) -> ModelShape {
     let paragraphs = element
         .content
         .text
         .as_deref()
         .map(|text| {
+            if text.trim().is_empty() {
+                return Vec::new();
+            }
             text.split('\n')
                 .map(|line| line.trim().to_string())
-                .filter(|line| !line.is_empty())
                 .collect()
         })
         .unwrap_or_default();
+    let style = &element.style;
     ModelShape {
         paragraphs,
+        run_selection: element.content.text_run.clone(),
         rect: GeometryPx {
             x: element.x,
             y: element.y,
@@ -202,6 +334,12 @@ fn model_shape(element: &SlideElement) -> ModelShape {
             height: element.height,
         },
         format: text_format(element),
+        fill: style.fill.as_deref().and_then(normalize_color),
+        fill_opacity: style
+            .opacity
+            .filter(|value| value.is_finite())
+            .map(|value| value.clamp(0.0, 1.0)),
+        fill_change: None,
         rotation: element.rotation,
     }
 }
@@ -229,5 +367,24 @@ fn text_format(element: &SlideElement) -> TextFormat {
             .clone()
             .filter(|family| !family.trim().is_empty()),
         align: style.text_align.as_deref().and_then(normalize_align),
+        bullet: style
+            .bullet
+            .clone()
+            .filter(|value| !value.is_empty())
+            .or_else(|| {
+                element
+                    .content
+                    .paragraphs
+                    .iter()
+                    .find_map(|paragraph| paragraph.bullet.clone().filter(|value| !value.is_empty()))
+            }),
+        rtl: style.rtl.or_else(|| {
+            element
+                .content
+                .paragraphs
+                .iter()
+                .any(|paragraph| paragraph.rtl == Some(true))
+                .then_some(true)
+        }),
     }
 }

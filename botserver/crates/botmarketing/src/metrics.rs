@@ -109,7 +109,10 @@ pub async fn get_campaign_metrics(
             is_delivered || has_delivery_status
         })
         .count() as i64;
-    let failed = recipients.iter().filter(|(s, _)| s.as_deref() == Some("failed")).count() as i64;
+    let failed = recipients
+        .iter()
+        .filter(|(s, _)| crate::campaign_recipients::is_failed_status(s.as_deref()))
+        .count() as i64;
     let replied = recipients
         .iter()
         .filter(|(_, r)| {

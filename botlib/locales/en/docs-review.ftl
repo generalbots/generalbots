@@ -111,3 +111,13 @@ docs-review-perm-signoff = Sign off
 docs-review-perm-manage = Manage permissions
 docs-review-yes = Yes
 docs-review-no = No
+
+docs-review-docx-revisions = DOCX tracked changes
+docs-review-docx-original = Original
+docs-review-docx-final = Final
+docs-review-docx-worker-fallback = Browser preview unavailable — showing the server calculation
+docs-review-docx-worker-late = Ignored a late preview response
+docs-review-docx-unavailable = Preview unavailable — your draft is unchanged
+docs-review-docx-not-saved = Preview only — not saved
+docs-review-docx-saved = Revision saved
+docs-review-docx-none = No DOCX revisions pending

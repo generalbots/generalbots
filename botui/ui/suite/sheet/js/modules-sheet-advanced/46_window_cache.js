@@ -138,8 +138,45 @@
       pending: meta.pending,
       continuation: meta.continuation,
       status: meta.status,
+      viewport_geometry: base.viewport_geometry || null,
       fromCache: !!base.fromCache
     };
+  }
+
+  function gridForCtx(ctx) {
+    if (ctx && ctx.grid) return ctx.grid;
+    var inst = ctxOf(ctx);
+    if (inst && inst.grid) return inst.grid;
+    return window.SheetVirtualGrid || (D.virtualGrid || null);
+  }
+
+  function geometryQueryFor(grid) {
+    if (!grid || !window.SheetViewportGeometry ||
+        typeof window.SheetViewportGeometry.queryString !== "function") return "";
+    return window.SheetViewportGeometry.queryString(grid, {
+      viewportWidth: grid.viewportWidth,
+      viewportHeight: grid.viewportHeight,
+      zoom: grid.zoom,
+      scrollX: grid.scrollLeft,
+      scrollY: grid.scrollTop
+    });
+  }
+
+  function consumeGeometry(grid, body, sheetId, ws) {
+    if (!grid || !window.SheetViewportGeometry) return null;
+    if (!body || !body.viewport_geometry) {
+      if (typeof window.SheetViewportGeometry.clear === "function") {
+        window.SheetViewportGeometry.clear(grid);
+      }
+      return null;
+    }
+    var scope = typeof grid.currentCacheScope === "function"
+      ? grid.currentCacheScope() : null;
+    return window.SheetViewportGeometry.apply(grid, body.viewport_geometry, {
+      scope: scope,
+      sheetId: sheetId,
+      worksheetIndex: ws
+    });
   }
 
   function getWindow(range, ctx) {
@@ -157,13 +194,16 @@
         return Promise.resolve(null);
       }
       var ws = wsIndexFor(ctx);
+      var grid = gridForCtx(ctx);
       var key = String(sheetId) + "|" + ws + "|" + normalized;
       var prior = cache.get(key);
       var headers = {};
       if (prior && prior.etag) headers["If-None-Match"] = prior.etag;
+      var geometryParams = geometryQueryFor(grid);
       var url = "/api/sheet/" + encodeURIComponent(String(sheetId)) +
         "/window?range=" + encodeURIComponent(normalized) +
-        "&sheet=" + encodeURIComponent(String(ws));
+        "&sheet=" + encodeURIComponent(String(ws)) +
+        (geometryParams ? "&" + geometryParams : "");
 
       return fetch(url, { method: "GET", headers: headers })
         .then(function (response) {
@@ -195,6 +235,7 @@
               ? body.cells : null;
             if (!cells) return null;
             var meta = windowMetadata(body);
+            var geometry = consumeGeometry(grid, body, sheetId, ws);
             var entry = {
               cells: cells,
               bytes: windowBytes(cells, key),
@@ -223,6 +264,7 @@
               range: entry.range,
               worksheet: ws,
               etag: entry.etag,
+              viewport_geometry: geometry,
               fromCache: false
             }, meta);
           });
@@ -271,7 +313,8 @@
             truncated: res.truncated,
             pending: res.pending,
             continuation: res.continuation,
-            status: res.status
+            status: res.status,
+            viewport_geometry: res.viewport_geometry || null
           };
         }
         return original.call(api, startRow, startCol, endRow, endCol, ctx);

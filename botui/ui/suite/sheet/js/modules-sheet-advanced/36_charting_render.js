@@ -70,8 +70,24 @@
     });
   }
 
+  function legendPlacement(def) {
+    const options = (def && def.options) || {};
+    if (options.legend != null && String(options.legend).trim() !== "") return String(options.legend).toLowerCase();
+    if (options.show_legend === false) return "none";
+    const raw = def && def.definition && def.definition.legend_position;
+    if (raw) {
+      const map = { r: "right", l: "left", t: "top", b: "bottom", tr: "top", br: "bottom", tl: "top", bl: "bottom" };
+      return map[String(raw).toLowerCase()] || "auto";
+    }
+    return "auto";
+  }
+  const NO_SERIES_LEGEND = { histogram: true, pareto: true, heatmap: true, treemap: true, sunburst: true };
+
   function renderSvg(definition, width, height) {
-    const def = definition || {};
+    const rawDef = definition || {};
+    const def = Object.assign({}, rawDef, {
+      analysis: rawDef.analysis || (rawDef.options && rawDef.options.analysis) || {},
+    });
     const type = def.chart_type || "";
     const model = window.SheetChartRefresh?.model(def) || window.SheetChartingData.model(def);
     const colors = window.SheetChartingPalette.colors(model.series, def.options && def.options.palette);
@@ -92,6 +108,16 @@
         lastX: geo.pad.l + geo.plotW,
       };
       window.SheetChartingOverlays.apply(ctx, parts, map);
+    }
+    const legendMode = legendPlacement(def);
+    if (renderer && !NO_SERIES_LEGEND[type] && legendMode !== "none" && model.series.length) {
+      const entries = model.series.map(function (series, index) {
+        return {
+          label: series.label || t("sheet-charting-value", "Value"),
+          color: series.color || colors[index] || "var(--id-accent)",
+        };
+      });
+      S.legend(parts, geo, width, entries, legendMode);
     }
     return S.frame(width, height, titleOf(def, type), altOf(def, model, type), parts);
   }
@@ -174,13 +200,20 @@
     wrapper.innerHTML = renderSvg(def, width, height);
     layer.appendChild(wrapper);
 
-    const badge = document.createElement("span");
-    badge.className = "ss-charting-badge";
-    badge.textContent = t("sheet-charting-local-only", "Local only");
-    badge.setAttribute("data-i18n", "sheet-charting-local-only");
-    badge.setAttribute("data-i18n-title", "sheet-charting-local-note");
-    badge.setAttribute("role", "note");
-    layer.appendChild(badge);
+    const localOnly = Boolean(local || def.localOnly);
+    layer.tabIndex = 0;
+    layer.setAttribute("role", "group");
+    layer.setAttribute("aria-label", def.title || t("sheet-charting-default-title", "Chart"));
+    layer.setAttribute("data-ss-charting-backing", localOnly ? "local" : "workbook");
+    if (localOnly) {
+      const badge = document.createElement("span");
+      badge.className = "ss-charting-badge";
+      badge.textContent = t("sheet-charting-local-only", "Local only");
+      badge.setAttribute("data-i18n", "sheet-charting-local-only");
+      badge.setAttribute("data-i18n-title", "sheet-charting-local-note");
+      badge.setAttribute("role", "note");
+      layer.appendChild(badge);
+    }
 
     let table = dataTable(def, model);
     layer.appendChild(table);
@@ -216,12 +249,21 @@
 
     layer.setAttribute("data-ss-charting", def.chart_type);
     layer.setAttribute("data-ss-charting-id", id);
-    layer.setAttribute("title", t("sheet-charting-edit-hint", "Double-click to edit this local chart"));
-    layer.addEventListener("dblclick", function (event) {
+    layer.setAttribute("title", localOnly
+      ? t("sheet-charting-edit-hint", "Double-click to edit this local chart")
+      : t("sheet-charting-edit-hint-basic", "Double-click to edit"));
+    const openEditor = function (event) {
       event.preventDefault();
-      event.stopImmediatePropagation();
+      if (event.stopImmediatePropagation) event.stopImmediatePropagation();
+      event.stopPropagation();
       if (window.SheetChartingPicker) window.SheetChartingPicker.open(def, layer);
-    }, true);
+    };
+    layer.addEventListener("dblclick", openEditor, true);
+    layer.addEventListener("keydown", function (event) {
+      if (event.target !== layer) return;
+      if (event.key !== "Enter" && event.key !== " " && event.key !== "F2") return;
+      openEditor(event);
+    });
     return layer;
   }
 
@@ -334,13 +376,27 @@
   });
   document.body.addEventListener("htmx:afterSwap", schedule);
 
+  let observedBody = null;
+  let observeTimer = null;
+  let observeRetries = 0;
   function observe() {
     const body = gridBody();
-    if (!body || !window.MutationObserver) return;
-    const observer = new MutationObserver(function () {
-      if (!busy && needsApply()) setTimeout(applyAll, 0);
-    });
-    observer.observe(body, { childList: true });
+    if (!body) {
+      if (observeTimer || observeRetries >= 200) return;
+      observeRetries += 1;
+      observeTimer = setTimeout(function () { observeTimer = null; observe(); }, 50);
+      return;
+    }
+    observeRetries = 0;
+    if (observedBody === body) return;
+    observedBody = body;
+    if (window.MutationObserver) {
+      const observer = new MutationObserver(function () {
+        if (!busy && needsApply()) setTimeout(applyAll, 0);
+      });
+      observer.observe(body, { childList: true });
+    }
+    applyAll();
   }
 
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", observe);

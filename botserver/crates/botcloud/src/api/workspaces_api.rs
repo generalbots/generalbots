@@ -139,19 +139,40 @@ pub(crate) async fn create_workspace(
     let ws_id = Uuid::new_v4();
 
     use crate::schema_ext::cloud_workspaces::dsl as cw;
-    diesel::insert_into(cw::cloud_workspaces)
-        .values((
-            cw::id.eq(ws_id),
-            cw::org_id.eq(org_id_param),
-            cw::branch_id.eq(branch_id),
-            cw::name.eq(body.name.trim()),
-            cw::description.eq(body.description),
-            cw::icon.eq(body.icon),
-            cw::created_at.eq(now),
-            cw::updated_at.eq(now),
-        ))
-        .execute(&mut conn)
-        .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, format!("Insert: {e}")))?;
+    botbilling::entitlements::with_org_entitlement(
+        &mut conn,
+        org_id_param,
+        Some(branch_id),
+        botbilling::entitlements::EntitlementResource::Workspaces,
+        |tx| {
+            diesel::insert_into(cw::cloud_workspaces)
+                .values((
+                    cw::id.eq(ws_id),
+                    cw::org_id.eq(org_id_param),
+                    cw::branch_id.eq(branch_id),
+                    cw::name.eq(body.name.trim()),
+                    cw::description.eq(body.description.clone()),
+                    cw::icon.eq(body.icon.clone()),
+                    cw::created_at.eq(now),
+                    cw::updated_at.eq(now),
+                ))
+                .execute(tx)?;
+            Ok(())
+        },
+    )
+    .map_err(|error| {
+        let status = match &error {
+            botbilling::entitlements::EntitlementError::LimitExceeded(_) => {
+                StatusCode::PAYMENT_REQUIRED
+            }
+            botbilling::entitlements::EntitlementError::PlanIdentity(_)
+            | botbilling::entitlements::EntitlementError::Conflict(_) => StatusCode::CONFLICT,
+            botbilling::entitlements::EntitlementError::Database(_) => {
+                StatusCode::INTERNAL_SERVER_ERROR
+            }
+        };
+        (status, error.to_string())
+    })?;
 
     Ok(Json(serde_json::json!({
         "id": ws_id,

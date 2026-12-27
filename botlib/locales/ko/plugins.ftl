@@ -1,0 +1,35 @@
+# #4766 — plugin fixture, honest load errors and localized audit labels
+
+plugins-remove-confirm = 이 플러그인을 제거하시겠습니까?
+plugins-load-forbidden-title = 관리자 권한이 필요합니다
+plugins-load-forbidden-desc = 플러그인을 관리할 권한이 없습니다. 관리자 계정으로 로그인하세요.
+plugins-load-rate-limited-title = 요청이 너무 많습니다
+plugins-load-rate-limited-desc = 서버가 요청을 제한하고 있습니다. 잠시 후 다시 시도하세요.
+plugins-load-failed-title = 플러그인을 불러올 수 없습니다
+plugins-load-failed-desc = 지금은 플러그인을 불러올 수 없습니다. 다시 시도하세요.
+plugins-upload-error-file = 업로드한 파일을 읽을 수 없습니다.
+plugins-upload-error-missing = 업로드할 .json 매니페스트를 선택하세요.
+plugins-upload-error-encoding = 매니페스트는 UTF-8 JSON이어야 합니다.
+plugins-upload-error-invalid = 매니페스트가 유효하지 않습니다.
+plugins-upload-error-name = 플러그인 이름에 경로 구분자를 포함할 수 없습니다.
+plugins-upload-error-sign = 매니페스트에 서명할 수 없습니다.
+plugins-upload-error-path = 매니페스트 경로가 안전하지 않습니다.
+plugins-upload-error-serialize = 매니페스트를 직렬화할 수 없습니다.
+plugins-upload-error-save = 매니페스트를 저장할 수 없습니다.
+plugins-param-required = 필수
+plugins-param-optional = 선택
+plugins-audit-action-install = 설치됨
+plugins-audit-action-enable = 활성화됨
+plugins-audit-action-disable = 비활성화됨
+plugins-audit-action-remove = 제거됨
+plugins-audit-action-denied = 거부됨
+plugins-audit-action-call = 호출
+plugins-audit-detail-signing = 서명이 구성되지 않음
+plugins-audit-detail-unsafe-name = 안전하지 않은 매니페스트 이름
+plugins-audit-detail-signing-failed = 서명 실패
+plugins-audit-detail-resign-failed = 재서명 실패
+plugins-audit-detail-drive-write = Drive 쓰기 실패
+plugins-audit-detail-serialize = 직렬화 실패
+plugins-audit-detail-drive-delete = Drive 삭제 실패
+plugins-seed-done = 샘플 플러그인을 사용할 수 있습니다
+plugins-seed-failed = 샘플 플러그인을 불러올 수 없습니다

@@ -10,7 +10,8 @@ Object.assign(app, {
             this.renderTransactions();
         } catch (e) {
             const body = document.getElementById('tx-body');
-            if (body) body.innerHTML = '<tr><td colspan="8" class="loading-row">Failed to load transactions</td></tr>';
+            const message = this.errorText(e, 'banking-mvp-transactions-load-failed', 'Failed to load transactions');
+            if (body) body.innerHTML = '<tr><td colspan="8" class="loading-row">' + this.esc(message) + '</td></tr>';
         }
     },
 
@@ -126,11 +127,11 @@ Object.assign(app, {
         const el = document.getElementById('tx-summary');
         if (!el) return;
         el.innerHTML = `
-            <div class="summary-card"><span class="label">Total Transactions</span><span class="value">${list.length}</span></div>
-            <div class="summary-card"><span class="label">Total Amount</span><span class="value">${this.fmtBRL(total)}</span></div>
-            <div class="summary-card"><span class="label">Matched</span><span class="value positive">${matched}</span></div>
-            <div class="summary-card"><span class="label">Unmatched</span><span class="value negative">${unmatched}</span></div>
-            <div class="summary-card"><span class="label">Platform Total</span><span class="value accent">${this.fmtBRL(platformTotal)}</span></div>
+            <div class="summary-card"><span class="label">${this.esc(this.syncT('banking-mvp-summary-total', 'Total Transactions'))}</span><span class="value">${list.length}</span></div>
+            <div class="summary-card"><span class="label">${this.esc(this.syncT('banking-mvp-summary-amount', 'Total Amount'))}</span><span class="value">${this.fmtBRL(total)}</span></div>
+            <div class="summary-card"><span class="label">${this.esc(this.syncT('banking-compare-matched', 'Matched'))}</span><span class="value positive">${matched}</span></div>
+            <div class="summary-card"><span class="label">${this.esc(this.syncT('banking-compare-unmatched', 'Unmatched'))}</span><span class="value negative">${unmatched}</span></div>
+            <div class="summary-card"><span class="label">${this.esc(this.syncT('banking-mvp-summary-platform-total', 'Platform Total'))}</span><span class="value accent">${this.fmtBRL(platformTotal)}</span></div>
         `;
     },
 
@@ -145,9 +146,9 @@ Object.assign(app, {
                 <td>${this.esc(t.description || '-')}</td>
                 <td style="font-weight:600;color:${Number(t.amount)<0?'var(--id-danger-icon)':'var(--id-success)'}">${this.fmtBRL(t.amount)}</td>
                 <td>${this.esc(t.platform || '-')}</td>
-                <td><span class="badge ${t.matched?'matched':'unmatched'}">${t.matched?'Matched':'Unmatched'}</span></td>
+                <td><span class="badge ${t.matched?'matched':'unmatched'}">${this.esc(t.matched?this.syncT('banking-compare-matched','Matched'):this.syncT('banking-compare-unmatched','Unmatched'))}</span></td>
                 <td><span class="badge ${(t.status||'').toLowerCase()==='reconciled'?'matched':'pending'}">${this.esc(t.status||'pending')}</span></td>
-                <td><button class="btn-secondary" style="padding:4px 10px;font-size: var(--id-text-xs)" onclick="BankingApp.viewTransaction('${t.id}')">View</button></td>
+                <td><button class="btn-secondary" style="padding:4px 10px;font-size: var(--id-text-xs)" onclick="BankingApp.viewTransaction('${t.id}')">${this.esc(this.syncT('banking-mvp-view', 'View'))}</button></td>
             </tr>
         `).join('');
     },
@@ -155,7 +156,10 @@ Object.assign(app, {
     renderTransactions() {
         const txs = this.filteredTransactions();
         const filtered = Boolean(this.transactionQuery() || this.transactionAccount() || this.transactionRange());
-        this.renderTransactionRows(txs, filtered ? 'No matches' : 'No transactions found');
+        const message = filtered
+            ? this.syncT('banking-mvp-empty-filtered', 'No matches')
+            : this.syncT('banking-mvp-empty-transactions', 'No transactions found');
+        this.renderTransactionRows(txs, this.esc(message));
     },
 
     filterTransactions(query) {
@@ -191,7 +195,8 @@ Object.assign(app, {
         }).catch(e => {
             this.state.accountsError = e;
             const b = document.getElementById('accounts-body');
-            if (b) b.innerHTML = '<tr><td colspan="10" class="loading-row">' + window.gbT("banking-accounts-load-failed", "Failed to load accounts. Retry.") + '</td></tr>';
+            const message = this.errorText(e, 'banking-accounts-load-failed', 'Failed to load accounts. Retry.');
+            if (b) b.innerHTML = '<tr><td colspan="10" class="loading-row">' + this.esc(message) + '</td></tr>';
             throw e;
         }).finally(() => { this.state.accountsLoading = null; });
         return this.state.accountsLoading;
@@ -294,13 +299,15 @@ Object.assign(app, {
             balance: document.getElementById('accountBalance').value || '0',
             currency: document.getElementById('accountCurrency').value || 'BRL'
         };
-        if (!payload.bank) { this.toast('Bank name is required'); return; }
+        if (!payload.bank) { this.toast(this.syncT('banking-mvp-bank-required', 'Bank name is required')); return; }
         try {
             await this.api('/api/banking/accounts', { method: 'POST', body: JSON.stringify(payload) });
             this.closeModal('bankingAccountModal');
-            this.toast('Account added');
+            this.toast(this.syncT('banking-mvp-account-added', 'Account added'));
             this.loadAccounts();
-        } catch (err) { this.toast('Failed: ' + err.message); }
+        } catch (err) {
+            this.toast(this.errorText(err, 'banking-mvp-add-failed', 'Failed: {reason}', { reason: err && err.message ? err.message : '' }));
+        }
     }
 });
 })(window.BankingApp);

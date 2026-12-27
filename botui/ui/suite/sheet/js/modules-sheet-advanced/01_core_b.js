@@ -63,7 +63,7 @@
       const fullRow = r1 === 0 && r2 === g.totalRows - 1;
       const fullCol = c1 === 0 && c2 === g.totalCols - 1;
       const sparse = fullRow || fullCol;
-      g.selectCell(nr, nc, sparse);
+      g.selectCell(nr, nc, sparse, true);
     },
     clearSelection: function () {
       clearSelection();

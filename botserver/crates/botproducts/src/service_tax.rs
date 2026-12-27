@@ -60,7 +60,8 @@ pub async fn calculate_service_tax(
         .pool
         .get()
         .map_err(|e| api_error_db(&locale, StatusCode::INTERNAL_SERVER_ERROR, e))?;
-    let branch_id = crate::get_bot_context(&state.pool, &state.get_default_bot);
+    let branch_id = crate::write_scope::verified_branch(&headers, &state.pool)
+        .ok_or_else(|| api_error(&locale, StatusCode::UNAUTHORIZED, "error-auth-token-missing"))?;
     let result = calculate_service_tax_inner(
         &mut conn,
         branch_id,

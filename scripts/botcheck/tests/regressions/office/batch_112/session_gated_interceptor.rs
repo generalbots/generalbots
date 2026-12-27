@@ -187,7 +187,7 @@ fn follow_up_public_endpoints_stay_reachable_without_a_session() {
     );
     require_text(
         &src,
-        "init.headers = self.buildAuthHeaders(init.headers);",
+        "self.buildAuthHeaders(init.headers);",
         "authenticated header injection must be unchanged",
     );
 

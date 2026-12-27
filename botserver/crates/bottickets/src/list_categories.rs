@@ -1,15 +1,40 @@
 use super::*;
+use diesel::OptionalExtension;
+
+pub(super) type ScopedCategories = diesel::dsl::Filter<
+    diesel::dsl::Filter<
+        ticket_categories::table,
+        diesel::dsl::Eq<ticket_categories::branch_id, Option<Uuid>>,
+    >,
+    diesel::dsl::Eq<ticket_categories::is_active, bool>,
+>;
+
+pub(super) fn scoped_categories(branch_id: Uuid) -> ScopedCategories {
+    ticket_categories::table
+        .filter(ticket_categories::branch_id.eq(Some(branch_id)))
+        .filter(ticket_categories::is_active.eq(true))
+}
+
+pub(super) type ScopedTags = diesel::dsl::Filter<
+    ticket_tags::table,
+    diesel::dsl::Eq<ticket_tags::branch_id, Option<Uuid>>,
+>;
+
+pub(super) fn scoped_tags(branch_id: Uuid) -> ScopedTags {
+    ticket_tags::table.filter(ticket_tags::branch_id.eq(Some(branch_id)))
+}
 
 pub async fn list_categories(
     State(state): State<Arc<TicketsState>>,
+    headers: HeaderMap,
 ) -> Result<Json<Vec<TicketCategory>>, (StatusCode, String)> {
     let mut conn = state
         .pool
         .get()
         .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, format!("DB error: {e}")))?;
 
-    let categories: Vec<TicketCategory> = ticket_categories::table
-        .filter(ticket_categories::is_active.eq(true))
+    let branch_id = tenant_branch(&state, &headers, &mut conn);
+    let categories: Vec<TicketCategory> = scoped_categories(branch_id)
         .order(ticket_categories::sort_order.asc())
         .load(&mut conn)
         .map_err(|e| {
@@ -23,18 +48,25 @@ pub async fn list_categories(
 }
 pub async fn create_category(
     State(state): State<Arc<TicketsState>>,
+    headers: HeaderMap,
     Json(req): Json<CreateCategoryRequest>,
 ) -> Result<Json<TicketCategory>, (StatusCode, String)> {
+    let name = req.name.trim().to_string();
+    if name.is_empty() {
+        return Err((StatusCode::BAD_REQUEST, "name is required".to_string()));
+    }
+
     let mut conn = state
         .pool
         .get()
         .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, format!("DB error: {e}")))?;
 
-    let branch_id = get_bot_context(&state);
+    let branch_id = tenant_branch(&state, &headers, &mut conn);
     let id = Uuid::new_v4();
     let now = Utc::now();
 
     let max_order: Option<i32> = ticket_categories::table
+        .filter(ticket_categories::branch_id.eq(Some(branch_id)))
         .select(diesel::dsl::max(ticket_categories::sort_order))
         .first(&mut conn)
         .unwrap_or(None);
@@ -44,7 +76,7 @@ pub async fn create_category(
         id,
         org_id,
         bot_id,
-        name: req.name,
+        name,
         description: req.description,
         parent_id: req.parent_id,
         color: req.color,
@@ -112,13 +144,15 @@ pub async fn list_sla_policies(
 }
 pub async fn list_tags(
     State(state): State<Arc<TicketsState>>,
+    headers: HeaderMap,
 ) -> Result<Json<Vec<TicketTag>>, (StatusCode, String)> {
     let mut conn = state
         .pool
         .get()
         .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, format!("DB error: {e}")))?;
 
-    let tags: Vec<TicketTag> = ticket_tags::table
+    let branch_id = tenant_branch(&state, &headers, &mut conn);
+    let tags: Vec<TicketTag> = scoped_tags(branch_id)
         .order(ticket_tags::name.asc())
         .load(&mut conn)
         .map_err(|e| {
@@ -130,6 +164,55 @@ pub async fn list_tags(
 
     Ok(Json(tags))
 }
+
+pub async fn create_tag(
+    State(state): State<Arc<TicketsState>>,
+    headers: HeaderMap,
+    Json(req): Json<CreateTagRequest>,
+) -> Result<Json<TicketTag>, (StatusCode, String)> {
+    let name = req.name.trim().to_string();
+    if name.is_empty() || name.chars().count() > 100 {
+        return Err((
+            StatusCode::BAD_REQUEST,
+            "name is required (max 100 characters)".to_string(),
+        ));
+    }
+
+    let mut conn = state
+        .pool
+        .get()
+        .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, format!("DB error: {e}")))?;
+
+    let branch_id = tenant_branch(&state, &headers, &mut conn);
+    let (org_id, bot_id) = org_and_bot(&mut conn, branch_id);
+    if ticket_tags::table
+        .filter(ticket_tags::branch_id.eq(Some(branch_id)))
+        .filter(ticket_tags::name.eq(&name))
+        .first::<TicketTag>(&mut conn)
+        .optional()
+        .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, format!("Query error: {e}")))?
+        .is_some()
+    {
+        return Err((StatusCode::CONFLICT, "tag already exists".to_string()));
+    }
+
+    let tag = TicketTag {
+        id: Uuid::new_v4(),
+        org_id,
+        bot_id,
+        name,
+        color: req.color,
+        created_at: Utc::now(),
+        branch_id: Some(branch_id),
+    };
+    diesel::insert_into(ticket_tags::table)
+        .values(&tag)
+        .execute(&mut conn)
+        .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, format!("Insert error: {e}")))?;
+
+    Ok(Json(tag))
+}
+
 pub fn configure_tickets_routes() -> Router<Arc<TicketsState>> {
     Router::new()
         .route("/api/tickets", get(list_tickets).post(create_ticket))
@@ -166,7 +249,7 @@ pub fn configure_tickets_routes() -> Router<Arc<TicketsState>> {
             get(list_categories).post(create_category),
         )
         .route("/api/tickets/sla", get(list_sla_policies))
-        .route("/api/tickets/tags", get(list_tags))
+        .route("/api/tickets/tags", get(list_tags).post(create_tag))
 }
 
 #[cfg(test)]

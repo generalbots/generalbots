@@ -24,7 +24,7 @@ pub(crate) async fn list_organizations(
         #[diesel(sql_type = diesel::sql_types::Nullable<diesel::sql_types::Text>)]
         domain: Option<String>,
         #[diesel(sql_type = diesel::sql_types::Nullable<diesel::sql_types::Text>)]
-        plan_name: Option<String>,
+        plan_key: Option<String>,
         #[diesel(sql_type = diesel::sql_types::BigInt)]
         branches_count: i64,
         #[diesel(sql_type = diesel::sql_types::BigInt)]
@@ -33,10 +33,10 @@ pub(crate) async fn list_organizations(
 
     let base_query = r#"
         SELECT o.org_id AS id, o.name, o.domain,
-            (SELECT br.description FROM billing_recurring br
-             JOIN branches b2 ON b2.id = br.org_id
-             WHERE b2.org_id = o.org_id
-             ORDER BY br.created_at DESC LIMIT 1) AS plan_name,
+            (SELECT br.plan_key FROM billing_recurring br
+             JOIN branches b2 ON b2.id = br.branch_id
+             WHERE b2.org_id = o.org_id AND br.status IN ('active', 'trialing')
+             ORDER BY br.updated_at DESC, br.created_at DESC LIMIT 1) AS plan_key,
             COUNT(DISTINCT b.id) AS branches_count,
             COUNT(DISTINCT bt.id) AS bots_count
         FROM organizations o
@@ -67,10 +67,11 @@ pub(crate) async fn list_organizations(
         let plan = if admin {
             "private-cloud".to_string()
         } else {
-            r.plan_name.as_deref()
-                .and_then(|d| d.split_once(" - ").map(|(p, _)| p).or(Some(d)))
-                .map(|p| p.to_lowercase().replace(' ', "-"))
-                .filter(|p| p == "free" || p == "shared" || p == "private-cloud")
+            r.plan_key
+                .as_deref()
+                .and_then(|key| {
+                    botbilling::entitlements::resolve_plan_key_for_contract(Some(key), None, 0).ok()
+                })
                 .unwrap_or_else(|| "free".to_string())
         };
         serde_json::json!({
@@ -96,11 +97,17 @@ pub(crate) async fn create_organization(
         return Err((StatusCode::BAD_REQUEST, "Organization name is required".to_string()));
     }
 
+    let requested_plan = body.plan.unwrap_or_else(|| "free".to_string());
+    let plan = botbilling::entitlements::resolve_plan_key_for_contract(
+        Some(&requested_plan),
+        None,
+        0,
+    )
+    .map_err(|error| (StatusCode::BAD_REQUEST, error.to_string()))?;
+    let period = body.period.unwrap_or_else(|| "monthly".to_string());
+
     let org_id = integration::create_organization(service.pool(), &body.name, body.domain.as_deref())
         .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, e))?;
-
-    let plan = body.plan.unwrap_or_else(|| "free".to_string());
-    let period = body.period.unwrap_or_else(|| "monthly".to_string());
 
     // If paid plan, create checkout session
     let config = botbilling::default_product_config();
@@ -164,10 +171,14 @@ pub(crate) async fn get_organization(
         (StatusCode::NOT_FOUND, "Organization not found".to_string())
     })?;
 
+    let plan_id = botbilling::entitlements::resolve_org_plan(&mut conn, org_id, None)
+        .map(|resolved| resolved.plan_id)
+        .map_err(|error| (StatusCode::CONFLICT, error.to_string()))?;
+
     Ok(Json(serde_json::json!({
         "id": org.id,
         "name": org.name,
-        "plan": "free",
+        "plan": plan_id,
         "status": "active",
     })))
 }

@@ -1,8 +1,11 @@
 use super::*;
+use crate::auth::CanvasUser;
+use crate::tenant_scope::{authorize_scoped_canvas, CanvasAction};
 
 pub(crate) async fn export_canvas(
     State(state): State<Arc<CanvasState>>,
     Path(canvas_id): Path<Uuid>,
+    caller: CanvasUser,
     Json(req): Json<ExportRequest>,
 ) -> Result<Json<ExportResponse>, (StatusCode, String)> {
     let mut conn = state
@@ -10,10 +13,15 @@ pub(crate) async fn export_canvas(
         .get()
         .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, format!("DB error: {e}")))?;
 
-    let db_canvas: DbCanvas = canvases::table
-        .filter(canvases::id.eq(canvas_id))
-        .first(&mut conn)
-        .map_err(|_| (StatusCode::NOT_FOUND, "Canvas not found".to_string()))?;
+    let (org_id, bot_id) = (state.get_bot_context)(&state.pool);
+    let db_canvas = authorize_scoped_canvas(
+        &mut conn,
+        canvas_id,
+        CanvasAction::ExportCanvas,
+        caller.user_id,
+        org_id,
+        bot_id,
+    )?;
 
     let db_elements: Vec<DbCanvasElement> = canvas_elements::table
         .filter(canvas_elements::canvas_id.eq(canvas_id))
@@ -49,11 +57,10 @@ pub(crate) async fn export_canvas(
                 data: Some(svg),
             }))
         }
-        _ => Ok(Json(ExportResponse {
-            format: req.format,
-            url: Some(format!("/api/canvas/{canvas_id}/export/file")),
-            data: None,
-        })),
+        ExportFormat::Png | ExportFormat::Pdf => Err((
+            StatusCode::NOT_IMPLEMENTED,
+            "The server exports SVG and JSON; PNG and PDF are rendered by the client".to_string(),
+        )),
     }
 }
 
@@ -68,6 +75,16 @@ pub(crate) fn generate_svg(canvas: &Canvas, include_background: bool) -> String 
             r##"<rect width="100%" height="100%" fill="{}"/>"##,
             svg_escape(&canvas.background_color)
         ));
+    }
+
+    if canvas.elements.iter().any(|element| {
+        element.element_type == ElementType::Arrow
+            || (element.element_type == ElementType::Connector
+                && element.properties.end_arrow.as_deref() != Some("none"))
+    }) {
+        svg.push_str(
+            r##"<defs><marker id="arrowhead" markerWidth="10" markerHeight="7" refX="9" refY="3.5" orient="auto"><polygon points="0 0, 10 3.5, 0 7" fill="context-stroke"/></marker></defs>"##,
+        );
     }
 
     for element in &canvas.elements {
@@ -173,21 +190,44 @@ pub(crate) fn generate_svg(canvas: &Canvas, include_background: bool) -> String 
                 let text = svg_escape(element.properties.text.as_deref().unwrap_or(""));
                 if !text.is_empty() {
                     let font_size = element.properties.font_size.unwrap_or(14.0);
+                    let text_fill = svg_escape(
+                        element
+                            .properties
+                            .stroke_color
+                            .as_deref()
+                            .unwrap_or("#1f2937"),
+                    );
                     svg.push_str(&format!(
-                        r##"<text x="{}" y="{}" font-size="{}" fill="#1f2937">{}</text>"##,
+                        r##"<text x="{}" y="{}" font-size="{}" fill="{}">{}</text>"##,
                         element.x + 8.0,
                         element.y + 8.0 + font_size,
                         font_size,
+                        text_fill,
                         text
                     ));
                 }
             }
-            ElementType::Frame | ElementType::Connector => {
-                // A frame is an outlined region; a connector joins two points.
+            ElementType::Frame => {
                 svg.push_str(&format!(
                     r##"<rect x="{}" y="{}" width="{}" height="{}" fill="none" stroke="{}" stroke-width="{}" opacity="{}"{}/>"##,
                     element.x, element.y, element.width, element.height,
                     stroke, stroke_width, opacity, transform
+                ));
+            }
+            ElementType::Connector => {
+                let x1 = element.x;
+                let y1 = element.y;
+                let x2 = element.x + element.width;
+                let y2 = element.y + element.height;
+                let mid_x = x1 + (x2 - x1) / 2.0;
+                let marker = if element.properties.end_arrow.as_deref() == Some("none") {
+                    ""
+                } else {
+                    r##" marker-end="url(#arrowhead)""##
+                };
+                svg.push_str(&format!(
+                    r##"<path d="M {x1} {y1} C {mid_x} {y1} {mid_x} {y2} {x2} {y2}" fill="none" stroke="{}" stroke-width="{}" opacity="{}"{}{}/>"##,
+                    stroke, stroke_width, opacity, marker, transform
                 ));
             }
         }

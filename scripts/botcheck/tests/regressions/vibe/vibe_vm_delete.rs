@@ -337,3 +337,50 @@ fn partial_bulk_success_and_single_delete_return_accurate_pending_outcomes() {
     );
 }
 
+#[test]
+fn confirmed_cleanup_projects_deleted_placement_for_single_bulk_and_retry() {
+    let deletion = read("botserver/crates/botvibe/src/vm_lifecycle/deletion.rs");
+    let cleanup_jobs = read("botserver/crates/botvibe/src/vm_lifecycle/cleanup_jobs.rs");
+    let placement_sync = read("botserver/crates/botvibe/src/placement_sync.rs");
+
+    let finish = section(&cleanup_jobs, "pub(super) fn finish_cleanup", "pub(super) fn target_observation");
+    let find_at = finish.find("let deleted = self.find_vm(vm_id)?").unwrap_or(0);
+    let row_delete_at = finish
+        .find("DELETE FROM vm_instances WHERE id = $1")
+        .unwrap_or(0);
+    let job_delete_at = finish
+        .find("DELETE FROM vm_cleanup_jobs WHERE vm_id = $1")
+        .unwrap_or(0);
+    let commit_at = finish
+        .find("result.map_err(|e| format!(\"finish vm cleanup: {e}\"))?;")
+        .unwrap_or(0);
+    let sync_at = finish
+        .find("crate::placement_sync::sync_vm_placement(&self.pool, &inst, \"deleted\")")
+        .unwrap_or(0);
+    assert!(
+        find_at > 0
+            && row_delete_at > find_at
+            && job_delete_at > row_delete_at
+            && commit_at > job_delete_at
+            && sync_at > commit_at,
+        "confirmed cleanup must capture identity, retire row/job atomically, then project deleted placement"
+    );
+    contains(
+        &placement_sync,
+        "\"deleted\" => (\"deleted\", \"stopped\")",
+        "deleted placement uses terminal desired/observed states",
+    );
+
+    let single = section(&deletion, "pub fn delete(&self, vm_id: Uuid)", "pub fn delete_all_for_project_report");
+    absent(
+        &single,
+        "sync_vm_placement",
+        "single-VM delete relies on the shared finish_cleanup projection instead of syncing twice",
+    );
+    contains(
+        &deletion,
+        "self.finish_cleanup(vm_id)?",
+        "single-VM cleanup finalizes through the shared confirmed path",
+    );
+}
+

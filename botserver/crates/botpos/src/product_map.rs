@@ -96,6 +96,21 @@ pub fn load_pos_products(
     .load::<PosRow>(conn)
 }
 
+pub(crate) fn find_pos_product_by_sku(
+    conn: &mut PgConnection,
+    branch: Uuid,
+    sku: &str,
+) -> QueryResult<Option<PosRow>> {
+    diesel::sql_query(format!(
+        "SELECT {POS_COLUMNS} FROM pos_products \
+         WHERE branch_id = $1 AND sku = $2 LIMIT 1"
+    ))
+    .bind::<SqlUuid, _>(branch)
+    .bind::<Text, _>(sku)
+    .get_result::<PosRow>(conn)
+    .optional()
+}
+
 pub(crate) fn lock_pos_product(
     conn: &mut PgConnection,
     branch: Uuid,

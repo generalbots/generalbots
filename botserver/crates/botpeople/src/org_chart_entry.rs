@@ -200,10 +200,48 @@ pub struct TeamWithMembers {
 }
 #[derive(Debug, Serialize)]
 pub struct OrgChartNode {
+    pub entry_id: Option<Uuid>,
     pub person: Person,
     pub position_title: Option<String>,
     pub position_level: i32,
+    pub position_order: i32,
+    pub reports_to_id: Option<Uuid>,
     pub reports: Vec<OrgChartNode>,
+}
+#[derive(Debug, Deserialize)]
+pub struct AssignOrgChartRequest {
+    pub person_id: Uuid,
+    pub reports_to_id: Option<Uuid>,
+    pub position_title: Option<String>,
+    pub position_level: Option<i32>,
+    pub position_order: Option<i32>,
+}
+#[derive(Debug, Deserialize)]
+pub struct UpdateTeamRequest {
+    pub name: Option<String>,
+    pub description: Option<String>,
+    pub leader_id: Option<Uuid>,
+    pub parent_team_id: Option<Uuid>,
+    pub color: Option<String>,
+    pub icon: Option<String>,
+    pub is_active: Option<bool>,
+}
+#[derive(Debug, Deserialize)]
+pub struct UpdateDepartmentRequest {
+    pub name: Option<String>,
+    pub description: Option<String>,
+    pub code: Option<String>,
+    pub parent_id: Option<Uuid>,
+    pub head_id: Option<Uuid>,
+    pub cost_center: Option<String>,
+    pub is_active: Option<bool>,
+}
+#[derive(Debug, Deserialize)]
+pub struct UpdateSkillRequest {
+    pub name: Option<String>,
+    pub category: Option<String>,
+    pub description: Option<String>,
+    pub is_active: Option<bool>,
 }
 pub(super) fn org_and_bot(conn: &mut diesel::PgConnection, branch_id: Uuid) -> (Uuid, Uuid) {
     botschema::bots::table

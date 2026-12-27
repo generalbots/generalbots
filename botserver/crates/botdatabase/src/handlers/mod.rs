@@ -227,6 +227,9 @@ mod add_column;
 mod row_update;
 mod batch_delete;
 mod query_admin;
+mod query_history;
+mod saved_queries;
+mod fixture;
 mod sql_policy;
 mod sql_reader_role;
 
@@ -235,6 +238,8 @@ use error_response::*;
 use get_bot_conn_for_env::*;
 use pool_budget::*;
 use query_admin::*;
+use query_history::record_query_history;
+use saved_queries::{main_conn, resolve_scope};
 pub use get_schema::*;
 pub use pool_budget::pool_budget_snapshot;
 pub use postgres_pool_stash::*;
@@ -242,3 +247,11 @@ pub use insert_row::*;
 pub use add_column::*;
 pub use row_update::*;
 pub use batch_delete::*;
+pub use saved_queries::{
+    create_saved_query, delete_saved_query, list_saved_queries,
+    update_saved_query, SavedQuery, SavedQueryList,
+};
+pub use query_history::{
+    list_query_history, QueryHistoryEntry, QueryHistoryList,
+};
+pub use fixture::seed_fixture;

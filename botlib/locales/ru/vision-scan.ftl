@@ -59,3 +59,16 @@ vision-scan-invalid-id = Неверный ID задания
 
 # CI i18n remediation
 vision-tab-barcodes = Read codes
+
+# #4788 — Vision MVP: explicit unsupported modes and honest permission/error states
+vision-mode-notice-unsupported = Распознавание в этом режиме пока недоступно на этом сервере. Загрузите изображение, чтобы сохранить проверяемые факты и явный результат о неподдержке.
+vision-analysis-sign-in = Войдите, чтобы анализировать изображения.
+vision-analysis-forbidden = У вас нет прав на анализ изображений.
+vision-analysis-invalid-image = Сервер не смог прочитать этот файл как поддерживаемое изображение.
+vision-analysis-rate-limited = Слишком много запросов. Подождите немного и повторите попытку.
+vision-history-sign-in = Войдите, чтобы просмотреть историю анализа.
+vision-history-forbidden = У вас нет прав на просмотр этой истории анализа.
+vision-review-sign-in = Войдите, чтобы повторно открыть этот анализ.
+vision-review-forbidden = У вас нет прав на повторное открытие этого анализа.
+vision-review-not-found = Этот запуск анализа больше недоступен.
+vision-review-load-failed = Не удалось повторно открыть этот анализ. Проверьте подключение и повторите попытку.

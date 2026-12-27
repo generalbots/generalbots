@@ -32,6 +32,7 @@ fn request(start: DateTime<Utc>, end: DateTime<Utc>) -> FreeSlotRequest {
         day_end_minute: MINUTES_PER_DAY,
         timezone_offset_minutes: 0,
         max_slots: 20,
+        resource_id: None,
     }
 }
 

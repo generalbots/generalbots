@@ -123,9 +123,49 @@ function sendMessage(messageContent, extra) {
         ? window.GBChatAskAbout.review() : null;
     } catch (e) { askDraft = null; }
   }
-  var askContext = askDraft && askDraft.context ? gbChatAskContextLine(askDraft) : "";
-  if (askContext && content.indexOf(askDraft.context) === -1) {
-    content = content ? askContext + "\n" + content : askContext;
+  if (askDraft && typeof askDraft.recheck === "function") {
+    var verdict = null;
+    try { verdict = askDraft.recheck(); } catch (e) { verdict = false; }
+    if (verdict === false || (verdict && verdict.allowed === false)) {
+      var staleMessage = (verdict && verdict.message) || (typeof gbT === "function"
+        ? gbT("entity-chat-context-unavailable", "This selection is no longer available. Choose it again to ask about it.")
+        : "This selection is no longer available. Choose it again to ask about it.");
+      if (typeof notify === "function") notify(staleMessage, "error");
+      if (typeof setChatStatus === "function") setChatStatus(staleMessage);
+      if (typeof input.focus === "function") input.focus({ preventScroll: true });
+      return;
+    }
+  }
+  if (askDraft && typeof gbChatAskContextHasIdentity === "function" &&
+      !gbChatAskContextHasIdentity(askDraft)) {
+    var incompleteMessage = typeof gbT === "function"
+      ? gbT("chat-ask-context-incomplete",
+        "The selected project, branch or file context is missing. Retry before sending.")
+      : "The selected project, branch or file context is missing. Retry before sending.";
+    if (typeof notify === "function") {
+      notify(incompleteMessage, "error", {
+        retry: function () {
+          var current = window.GBChatAskAbout && typeof window.GBChatAskAbout.review === "function"
+            ? window.GBChatAskAbout.review() : null;
+          if (!current || !gbChatAskContextHasIdentity(current)) return Promise.resolve(false);
+          sendMessage(messageContent, extra);
+          return Promise.resolve(true);
+        }
+      });
+    }
+    if (typeof setChatStatus === "function") setChatStatus(incompleteMessage);
+    if (typeof input.focus === "function") input.focus({ preventScroll: true });
+    return;
+  }
+  if (askDraft && askDraft.context) {
+    if (typeof gbChatAskPreparedContent === "function") {
+      content = gbChatAskPreparedContent(content, askDraft).content;
+    } else {
+      var askContext = gbChatAskContextLine(askDraft);
+      if (askContext && content.indexOf(askDraft.context) === -1) {
+        content = content ? askContext + "\n" + content : askContext;
+      }
+    }
   }
 
   var fileInput = document.getElementById("messageFile");
@@ -158,20 +198,6 @@ function sendMessage(messageContent, extra) {
     return;
   }
 
-  if (askDraft && typeof askDraft.recheck === "function") {
-    var verdict = null;
-    try { verdict = askDraft.recheck(); } catch (e) { verdict = false; }
-    if (verdict === false || (verdict && verdict.allowed === false)) {
-      var staleMessage = (verdict && verdict.message) || (typeof gbT === "function"
-        ? gbT("entity-chat-context-unavailable", "This selection is no longer available. Choose it again to ask about it.")
-        : "This selection is no longer available. Choose it again to ask about it.");
-      if (typeof notify === "function") notify(staleMessage, "error");
-      if (typeof setChatStatus === "function") setChatStatus(staleMessage);
-      if (typeof input.focus === "function") input.focus({ preventScroll: true });
-      return;
-    }
-  }
-
   if (files.length && !preparedAttachments) {
     var readChip = document.getElementById("fileChip");
     var attachmentOwner = function () {
@@ -200,7 +226,9 @@ function sendMessage(messageContent, extra) {
         readChip.textContent = ((typeof gbT === "function") ? gbT("chat-str-could-not-read", "⚠ Could not read ") : "⚠ Could not read ") + (error && error.message ? error.message : "");
       }
       if (typeof notify === "function") {
-        notify((typeof gbT === "function") ? gbT("chat-attachment-read-failed", "Could not read an attachment. Attach it again.") : "Could not read an attachment. Attach it again.", "error");
+        notify((typeof gbT === "function") ? gbT("chat-attachment-read-failed", "Could not read an attachment. Attach it again.") : "Could not read an attachment. Attach it again.", "error", {
+          retry: function () { return sendMessage(messageContent, extra); }
+        });
       }
       if (typeof input.focus === "function") input.focus({ preventScroll: true });
       return undefined;

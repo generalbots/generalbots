@@ -285,8 +285,9 @@ fn two_page_financial_table_keeps_two_level_header_banding_total_nested_and_rtl(
     assert!(body_row_two.cells[4].open.contains(r#"dir="rtl""#));
     assert!(body_row_two.cells[4].open.contains("direction:rtl;"));
     let total = &layout.rows[5];
+    assert_eq!(total.cells.len(), 1, "total row is one cell spanning five columns");
+    assert!(total.cells[0].open.contains(r#"colspan="5""#));
     assert!(total.cells[0].open.contains("background-color:#FFF2CC"));
-    assert!(total.cells[3].open.contains("background-color:#FFF2CC"));
     assert!(total.cells[0].open.contains("font-weight:bold"));
     let column_banding = layout
         .rows

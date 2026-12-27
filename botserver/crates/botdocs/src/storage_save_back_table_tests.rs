@@ -50,7 +50,7 @@ async fn named_drive_table_refusal_reports_change_and_undo_round_trips() -> Resu
     let empty_row = html
         .split("<tr")
         .skip(1)
-        .map(|row| format!("<tr>{row}"))
+        .map(|row| format!("<tr{row}"))
         .find(|row| row.contains("<p><br></p>"))
         .and_then(|row| row.find("</tr>").map(|end| row[..end + "</tr>".len()].to_string()))
         .ok_or_else(|| format!("the fixture has an empty row: {html}"))?;

@@ -20,6 +20,7 @@ pub(super) fn finish_patch(
     xml: String,
     patched: Option<String>,
     report: DocxPatchReport,
+    edit: Option<(&[String], &str)>,
 ) -> Result<DocxPatchOutcome, DocxPatchError> {
     let report =
         crate::docx_fidelity::attach_unsupported_display(report, &xml, DOCUMENT_PART);
@@ -38,7 +39,24 @@ pub(super) fn finish_patch(
     // #4256/#4257/#4258 — a body edit must never detach review/field/note
     // anchors, section properties, list references or floating anchors. If the
     // structural snapshot moved, refuse the whole package untouched.
-    if let Err(detail) = crate::docx_fidelity::validate_document_preservation(&xml, &patched) {
+    // Replay the explicit operation against the original part. Exact equality
+    // covers every byte outside the single approved span, including anchors.
+    let validate = |before: &str, after: &str| -> Result<(), String> {
+        if let Some((model, html)) = edit {
+            let expected = super::body::stage(before, model, html)
+                .map_err(|reason| format!("DOCX body edit refused ({reason:?})"))?;
+            if expected != after {
+                return Err("DOCX body edit differs from verified splice".into());
+            }
+            for part in [before, after] {
+                crate::docx_fidelity::validate_review_pairing(part)?;
+                crate::docx_fidelity::fields::validate_field_structure(part, DOCUMENT_PART)?;
+            }
+            return Ok(());
+        }
+        crate::docx_fidelity::validate_document_preservation(before, after)
+    };
+    if let Err(detail) = validate(&xml, &patched) {
         log::warn!("docs: refusing DOCX patch that would violate preservation: {detail}");
         return Ok(DocxPatchOutcome {
             report: refused_with_display(&xml, detail),
@@ -58,7 +76,7 @@ pub(super) fn finish_patch(
     // #4258 — verify the written OPC package itself: only word/document.xml may
     // differ, every section/relationship/settings/numbering part is intact and
     // every header/footer reference resolves to the right kind of part.
-    if let Err(errors) = crate::docx_fidelity::validate_package_fidelity(original, &bytes) {
+    if let Err(errors) = crate::docx_fidelity::package::validate_package_with(original, &bytes, validate) {
         let detail = errors.join("; ");
         log::warn!("docs: refusing DOCX patch that would violate package preservation: {detail}");
         return Ok(DocxPatchOutcome {

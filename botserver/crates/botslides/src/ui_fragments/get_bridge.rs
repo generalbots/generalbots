@@ -185,7 +185,7 @@ pub(super) async fn load_or_blank<D: DriveOps>(
             return Ok(presentation);
         }
     }
-    let scope = crate::access::resolve_deck_scope(state, requested, user);
+    let scope = crate::access::resolve_deck_scope(state, requested, user).await;
     if !scope.can_read() {
         return Err("Deck not found".to_string());
     }

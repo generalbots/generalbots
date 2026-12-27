@@ -15,6 +15,7 @@ pub(crate) fn push_table_html(
     table: &Table,
     images: &HashMap<String, String>,
     cursor: &mut TableRenderCursor<'_>,
+    styles: &crate::docx_fidelity::StyleTable,
 ) {
     let raw = cursor.take();
     let layout: Option<crate::docx_table::TableLayout> = raw.map(|raw| build_layout(raw, cursor.styles));
@@ -86,16 +87,16 @@ pub(crate) fn push_table_html(
                 match content {
                     TableCellContent::Paragraph(para) => {
                         html.push_str(&crate::storage_docx::paragraph_block_html(
-                            para, images, "",
+                            para, images, "", styles,
                         ));
                         wrote = true;
                     }
                     TableCellContent::Table(nested) => {
-                        push_table_html(html, nested, images, cursor);
+                        push_table_html(html, nested, images, cursor, styles);
                         wrote = true;
                     }
                     TableCellContent::StructuredDataTag(tag) => {
-                        push_data_tag_html(html, tag, images, cursor);
+                        push_data_tag_html(html, tag, images, cursor, styles);
                         wrote = true;
                     }
                     _ => {}
@@ -153,19 +154,20 @@ pub(crate) fn push_data_tag_html(
     tag: &docx_rs::StructuredDataTag,
     images: &HashMap<String, String>,
     cursor: &mut TableRenderCursor<'_>,
+    styles: &crate::docx_fidelity::StyleTable,
 ) {
     for child in &tag.children {
         match child {
             docx_rs::StructuredDataTagChild::Paragraph(para) => {
                 html.push_str(&crate::storage_docx::paragraph_block_html(
-                    para, images, "",
+                    para, images, "", styles,
                 ));
             }
             docx_rs::StructuredDataTagChild::Table(table) => {
-                push_table_html(html, table, images, cursor);
+                push_table_html(html, table, images, cursor, styles);
             }
             docx_rs::StructuredDataTagChild::StructuredDataTag(nested) => {
-                push_data_tag_html(html, nested, images, cursor);
+                push_data_tag_html(html, nested, images, cursor, styles);
             }
             _ => {}
         }

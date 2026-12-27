@@ -15,6 +15,10 @@ pub fn configure_xrm_api_routes() -> Router<Arc<CrateState>> {
         .route("/api/xrm/contacts/suggestions", get(ui::xrm_ui::handle_xrm_recipient_suggestions))
         .route("/api/xrm/accounts", get(handlers::accounts::list_accounts).post(handlers::accounts::create_account))
         .route("/api/xrm/accounts/:id", get(handlers::accounts::get_account).put(handlers::accounts::update_account).delete(handlers::accounts::delete_account))
+        // #4238 — selling-organization customer timeline and safe projection retry.
+        .route("/api/xrm/provider-timeline", get(crate::provider_timeline::get_provider_timeline))
+        .route("/api/xrm/provider-timeline/retry", post(crate::provider_timeline::retry_provider_timeline))
+        .route("/api/xrm/accounts/:id/saas-activity", get(crate::provider_timeline::get_account_saas_activity))
         .route("/api/xrm/leads", get(handlers::deals::list_leads).post(handlers::deals::create_lead_form))
         .route("/api/xrm/leads/bulk", post(handlers::bulk_csv::bulk_leads))
         .route("/api/xrm/leads/export", get(handlers::csv_io::export_leads_csv))

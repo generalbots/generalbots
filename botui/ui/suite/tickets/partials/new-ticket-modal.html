@@ -49,6 +49,16 @@
             </div>
             <div class="form-row">
                 <div class="form-group">
+                    <label class="form-label" for="ticket-requester-name" data-i18n="tickets-requester-name">Requester name</label>
+                    <input id="ticket-requester-name" type="text" name="requester_name" class="form-input" data-i18n-placeholder="tickets-requester-name-placeholder" placeholder="Name of the person reporting the issue" autocomplete="off"/>
+                </div>
+                <div class="form-group">
+                    <label class="form-label" for="ticket-requester-email" data-i18n="tickets-requester-email">Requester email</label>
+                    <input id="ticket-requester-email" type="email" name="requester_email" class="form-input" data-i18n-placeholder="tickets-requester-email-placeholder" placeholder="name@example.com" autocomplete="off"/>
+                </div>
+            </div>
+            <div class="form-row">
+                <div class="form-group">
                     <label class="form-label" for="ticket-priority" data-i18n="tickets-priority">Priority</label>
                     <select id="ticket-priority" name="priority" class="form-select" required>
                         <option value="low" data-i18n="tickets-priority-low">Low</option>
@@ -60,12 +70,26 @@
                 <div class="form-group">
                     <label class="form-label" for="ticket-category" data-i18n="tickets-category">Category</label>
                     <select id="ticket-category" name="category" class="form-select" required>
-                        <option value="technical" data-i18n="tickets-category-technical">Technical</option>
-                        <option value="billing" data-i18n="tickets-category-billing">Billing</option>
-                        <option value="general" data-i18n="tickets-category-general">General</option>
-                        <option value="feature" data-i18n="tickets-category-feature">Feature Request</option>
+                        <option value="Technical" data-i18n="tickets-category-technical">Technical</option>
+                        <option value="Billing" data-i18n="tickets-category-billing">Billing</option>
+                        <option value="General" data-i18n="tickets-category-general">General</option>
+                        <option value="Feature Request" data-i18n="tickets-category-feature">Feature Request</option>
                     </select>
                 </div>
+            </div>
+            <div class="form-row">
+                <div class="form-group">
+                    <label class="form-label" for="ticket-assignee" data-i18n="tickets-assignee">Assignee</label>
+                    <input id="ticket-assignee" type="text" name="assignee" class="form-input" data-i18n-placeholder="tickets-assignee-placeholder" placeholder="Email or username" autocomplete="off"/>
+                </div>
+                <div class="form-group">
+                    <label class="form-label" for="ticket-due-date" data-i18n="tickets-due-date">Due date</label>
+                    <input id="ticket-due-date" type="date" name="due_date" class="form-input"/>
+                </div>
+            </div>
+            <div class="form-group">
+                <label class="form-label" for="ticket-tags" data-i18n="tickets-tags">Tags</label>
+                <input id="ticket-tags" type="text" name="tags" class="form-input" data-i18n-placeholder="tickets-tags-placeholder" placeholder="Comma-separated tags" autocomplete="off"/>
             </div>
             <div class="form-group">
                 <label class="form-label" for="ticket-description" data-i18n="tickets-description">Description</label>

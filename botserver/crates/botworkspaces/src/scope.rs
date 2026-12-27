@@ -18,6 +18,25 @@ use uuid::Uuid;
 pub struct WorkspaceScope {
     pub(crate) pool: Arc<DbPool>,
     pub(crate) branch_id: Uuid,
+    /// Workspace chosen in the shell switcher. Validated against the request
+    /// branch before it is stored; an invalid or foreign id falls back to the
+    /// branch's first workspace instead of widening access.
+    pub(crate) selected_workspace_id: Option<Uuid>,
+}
+
+/// Reads one cookie value without adding another dependency.
+pub(crate) fn cookie_value(headers: &axum::http::HeaderMap, name: &str) -> Option<String> {
+    let raw = headers
+        .get(axum::http::header::COOKIE)
+        .and_then(|value| value.to_str().ok())?;
+    raw.split(';').find_map(|part| {
+        let mut pair = part.trim().splitn(2, '=');
+        let key = pair.next()?.trim();
+        if key != name {
+            return None;
+        }
+        pair.next().map(|value| value.trim().to_string())
+    })
 }
 
 #[axum::async_trait]
@@ -92,9 +111,21 @@ impl FromRequestParts<Arc<WorkspacesState>> for WorkspaceScope {
                 .map_err(|_| StatusCode::NOT_FOUND)?;
         }
 
+        let selected_workspace_id = cookie_value(&parts.headers, "gb_workspace_id")
+            .and_then(|raw| Uuid::parse_str(&raw).ok())
+            .filter(|id| {
+                aiworkspaces::table
+                    .filter(aiworkspaces::id.eq(*id))
+                    .filter(aiworkspaces::branch_id.eq(branch_id))
+                    .select(aiworkspaces::id)
+                    .first::<Uuid>(&mut conn)
+                    .is_ok()
+            });
+
         Ok(Self {
             pool: Arc::clone(&state.pool),
             branch_id,
+            selected_workspace_id,
         })
     }
 }

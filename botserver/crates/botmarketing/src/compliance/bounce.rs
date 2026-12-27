@@ -215,16 +215,32 @@ impl AttemptState {
     }
 }
 
-/// Persists the attempt counter without needing a new column.
+/// Persists the attempt counter without needing a new column. Existing
+/// `response` keys (such as the #4659 `eml_snapshots` archive) are preserved.
 pub fn persist_attempt(
     conn: &mut PgConnection,
     recipient_id: Uuid,
     state: &AttemptState,
 ) -> Result<(), String> {
+    let existing: Option<Option<Value>> = marketing_recipients::table
+        .filter(marketing_recipients::id.eq(recipient_id))
+        .select(marketing_recipients::response)
+        .first(conn)
+        .optional()
+        .map_err(|error| format!("Attempt lookup error: {error}"))?;
+    let mut merged = existing
+        .flatten()
+        .and_then(|value| value.as_object().cloned())
+        .unwrap_or_default();
+    if let Some(attempt) = state.to_json().as_object() {
+        for (key, value) in attempt {
+            merged.insert(key.clone(), value.clone());
+        }
+    }
     diesel::update(
         marketing_recipients::table.filter(marketing_recipients::id.eq(recipient_id)),
     )
-    .set(marketing_recipients::response.eq(Some(state.to_json())))
+    .set(marketing_recipients::response.eq(Some(Value::Object(merged))))
     .execute(conn)
     .map(|_| ())
     .map_err(|error| format!("Attempt update error: {error}"))

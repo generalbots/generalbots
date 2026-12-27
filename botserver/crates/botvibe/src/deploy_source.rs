@@ -148,7 +148,8 @@ fn git_checkout(project: &Project) -> Result<std::path::PathBuf, String> {
 
 /// Resolve the revision to deploy: an explicit `rev` when given, otherwise
 /// the checkout HEAD. An empty/unborn HEAD (fresh repo, nothing committed)
-/// is reported as `None` so the caller can fall back to the workspace.
+/// is reported as `None`; git-backed deploys reject it rather than shipping
+/// uncommitted workspace files.
 pub fn deploy_revision(project: &Project, rev: Option<&str>) -> Result<Option<String>, String> {
     let cwd = git_checkout(project)?;
     match rev {
@@ -208,12 +209,15 @@ fn archive_entry_rel<R: std::io::Read>(
     }
     // git archive output is trusted (no `..`, no absolute paths), but the
     // guard stays — the payload shape is shared with user-facing staging.
+    // Reject hostile traversal/absolute/backslash paths instead of silently
+    // dropping them so a malformed archive cannot partially deploy.
     let rel = match strip_publish_root(&path, publish_root) {
         Ok(Some(rel)) => rel,
         Ok(None) => return Ok(None),
         Err(e) => {
-            log::warn!("Vibe deploy-source {project_name}: skipping {path}: {e}");
-            return Ok(None);
+            return Err(format!(
+                "Vibe deploy-source {project_name}: invalid archive path '{path}': {e}"
+            ));
         }
     };
     if !entry_type.is_file() {
@@ -327,10 +331,12 @@ pub fn materialize_files(project: &Project, rev: Option<&str>) -> Result<Vec<Pay
     if !is_git_backed(&project.source_control) {
         return fallback_files(project, "native mode");
     }
-    let revision = match deploy_revision(project, rev)? {
-        Some(r) => r,
-        None => return fallback_files(project, "no commits yet"),
-    };
+    let revision = deploy_revision(project, rev)?.ok_or_else(|| {
+        format!(
+            "project '{}' has no commits to deploy — commit before deploying",
+            project.name
+        )
+    })?;
     let cwd = git_checkout(project)?;
     // The archive argv is shared by the surface/tests; the helper adds the
     // `--output=<private temp file>` flag so large binary archives do not go
@@ -347,7 +353,11 @@ pub fn materialize_files(project: &Project, rev: Option<&str>) -> Result<Vec<Pay
                 botlib::text::truncate_at_char_boundary(&revision, 12)
             ));
         }
-        return fallback_files(project, "empty tree");
+        return Err(format!(
+            "project '{}' has an empty committed tree at revision {} — nothing to deploy",
+            project.name,
+            botlib::text::truncate_at_char_boundary(&revision, 12)
+        ));
     }
     log::info!(
         "Vibe deploy-source {}: {} file(s) materialized from revision {}",
@@ -358,8 +368,9 @@ pub fn materialize_files(project: &Project, rev: Option<&str>) -> Result<Vec<Pay
     Ok(files)
 }
 
-/// Legacy source: the agent workspace walk. Used by native-mode projects and
-/// as the fallback when a git-mode project has nothing committed yet.
+/// Legacy source: the agent workspace walk. Used only by native-mode projects
+/// (legacy rows with no git checkout). Git-backed projects never fall back —
+/// uncommitted workspace edits must not be shipped (#1505/#4516).
 fn fallback_files(project: &Project, reason: &str) -> Result<Vec<PayloadFile>, String> {
     log::info!(
         "Vibe deploy-source {}: using workspace files ({reason})",
@@ -392,10 +403,235 @@ mod tests {
         }
     }
 
+    fn run_git(dir: &std::path::Path, args: &[&str]) {
+        let out = std::process::Command::new("git")
+            .args(args)
+            .current_dir(dir)
+            .output()
+            .expect("spawn git");
+        assert!(
+            out.status.success(),
+            "git {args:?} failed: {}",
+            String::from_utf8_lossy(&out.stderr)
+        );
+    }
+
+    #[test]
+    fn git_backed_classification_includes_import_and_github() {
+        for mode in ["git", "github", "import"] {
+            assert!(is_git_backed(mode), "{mode} must be git-backed");
+        }
+        for mode in ["native", "", "other"] {
+            assert!(!is_git_backed(mode), "{mode} must not be git-backed");
+        }
+    }
+
     #[test]
     fn deploy_revision_requires_git_mode() {
         let p = test_project("Native Site", "native");
         assert!(deploy_revision(&p, None).is_err());
+    }
+
+    #[test]
+    fn publish_root_validation_rejects_traversal_and_absolute_paths() {
+        assert_eq!(
+            validate_publish_root("  site  ").expect("trimmed root"),
+            "site"
+        );
+        assert_eq!(
+            validate_publish_root("apps/site").expect("nested root"),
+            "apps/site"
+        );
+        assert_eq!(validate_publish_root("   ").expect("empty root"), "");
+        for hostile in [
+            "/site",
+            "../site",
+            "site/../etc",
+            "site//assets",
+            "site/",
+            ".",
+            "..",
+            "site\\sub",
+            "site\0sub",
+        ] {
+            assert!(
+                validate_publish_root(hostile).is_err(),
+                "{hostile:?} must be rejected"
+            );
+        }
+        let mut project = test_project("Rooted Site", "import");
+        project.payload = serde_json::json!({ "publish_root": "site" });
+        assert_eq!(
+            project_publish_root(&project).expect("project publish root"),
+            Some("site".to_string())
+        );
+    }
+
+    #[test]
+    fn strip_publish_root_filters_outside_and_rejects_traversal() {
+        assert_eq!(
+            strip_publish_root("site/index.html", Some("site")).expect("strip root file"),
+            Some("index.html".to_string())
+        );
+        assert_eq!(
+            strip_publish_root("site/apps/app.js", Some("site")).expect("strip nested file"),
+            Some("apps/app.js".to_string())
+        );
+        assert_eq!(
+            strip_publish_root("README.md", Some("site")).expect("outside root"),
+            None
+        );
+        assert_eq!(
+            strip_publish_root("site2/index.html", Some("site")).expect("sibling prefix"),
+            None
+        );
+        assert_eq!(
+            strip_publish_root("site", Some("site")).expect("root entry"),
+            None
+        );
+        for hostile in [
+            "../index.html",
+            "site/../index.html",
+            "/index.html",
+            "site\\index.html",
+            "site//index.html",
+        ] {
+            assert!(
+                strip_publish_root(hostile, Some("site")).is_err(),
+                "{hostile:?} must be rejected"
+            );
+        }
+    }
+
+    #[test]
+    fn materialize_git_archive_strips_publish_root_to_repository_root() {
+        let base =
+            std::env::temp_dir().join(format!("vibe-deploy-root-{}", uuid::Uuid::new_v4()));
+        std::fs::create_dir_all(&base).expect("create temp repo");
+        run_git(&base, &["init", "-b", "main"]);
+        std::fs::create_dir_all(base.join("site/apps")).expect("create site tree");
+        std::fs::create_dir_all(base.join("docs")).expect("create docs tree");
+        std::fs::write(base.join("README.md"), b"root readme").expect("write readme");
+        std::fs::write(base.join("site/index.html"), b"<!doctype html>").expect("write index");
+        std::fs::write(base.join("site/apps/app.js"), b"console.log('ok')").expect("write app");
+        std::fs::write(base.join("docs/guide.md"), b"guide").expect("write docs");
+        run_git(&base, &["add", "-A"]);
+        run_git(
+            &base,
+            &[
+                "-c",
+                "user.name=Vibe Test",
+                "-c",
+                "user.email=vibe@test.local",
+                "commit",
+                "-m",
+                "import features-website layout",
+            ],
+        );
+        let project = test_project("Features Website", "import");
+        let files = materialize_git_archive(&base, "HEAD", &project, Some("site"))
+            .expect("materialize publish root");
+        let mut paths: Vec<String> = files.iter().map(|file| file.path.clone()).collect();
+        paths.sort();
+        assert_eq!(
+            paths,
+            vec!["apps/app.js".to_string(), "index.html".to_string()]
+        );
+        let index = files
+            .iter()
+            .find(|file| file.path == "index.html")
+            .expect("stripped index.html present");
+        assert_eq!(index.content.as_slice(), &b"<!doctype html>"[..]);
+        let _ = std::fs::remove_dir_all(&base);
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn materialize_git_archive_rejects_symlink_inside_publish_root() {
+        let base =
+            std::env::temp_dir().join(format!("vibe-deploy-link-{}", uuid::Uuid::new_v4()));
+        std::fs::create_dir_all(&base).expect("create temp repo");
+        run_git(&base, &["init", "-b", "main"]);
+        std::fs::create_dir_all(base.join("site")).expect("create site dir");
+        std::fs::write(base.join("site/index.html"), b"ok").expect("write index");
+        run_git(&base, &["add", "-A"]);
+        run_git(
+            &base,
+            &[
+                "-c",
+                "user.name=Vibe Test",
+                "-c",
+                "user.email=vibe@test.local",
+                "commit",
+                "-m",
+                "base site",
+            ],
+        );
+        std::os::unix::fs::symlink("/etc/passwd", base.join("site/leak")).expect("create link");
+        run_git(&base, &["add", "-A"]);
+        run_git(
+            &base,
+            &[
+                "-c",
+                "user.name=Vibe Test",
+                "-c",
+                "user.email=vibe@test.local",
+                "commit",
+                "-m",
+                "add symlink",
+            ],
+        );
+        let project = test_project("Linked Website", "import");
+        let err = materialize_git_archive(&base, "HEAD", &project, Some("site"))
+            .expect_err("symlink under publish root must be rejected");
+        assert!(
+            err.contains("contains a symlink entry: site/leak"),
+            "unexpected error: {err}"
+        );
+        let _ = std::fs::remove_dir_all(&base);
+    }
+
+    #[test]
+    fn import_and_github_materialize_committed_head_not_worktree() {
+        let base = std::env::temp_dir().join(format!(
+            "vibe-deploy-source-{}",
+            uuid::Uuid::new_v4()
+        ));
+        std::fs::create_dir_all(&base).expect("create temp repo");
+        run_git(&base, &["init", "-b", "main"]);
+        std::fs::write(base.join("index.html"), "committed-head").expect("write committed file");
+        run_git(&base, &["add", "-A"]);
+        run_git(
+            &base,
+            &[
+                "-c",
+                "user.name=Vibe Test",
+                "-c",
+                "user.email=vibe@test.local",
+                "commit",
+                "-m",
+                "initial",
+            ],
+        );
+        // Uncommitted workspace edits must never be materialized.
+        std::fs::write(base.join("index.html"), "uncommitted-edit").expect("dirty edit");
+        std::fs::write(base.join("dirty-only.txt"), "secret").expect("dirty file");
+
+        for mode in ["import", "github"] {
+            let project = test_project("Imported Website", mode);
+            let files = materialize_git_archive(&base, "HEAD", &project, None)
+                .expect("materialize committed archive");
+            let index = files
+                .iter()
+                .find(|file| file.path == "index.html")
+                .expect("committed index.html present");
+            assert_eq!(index.content.as_slice(), &b"committed-head"[..]);
+            assert!(
+                !files.iter().any(|file| file.path == "dirty-only.txt"),
+                "{mode}: uncommitted file leaked into deploy payload"
+            );
+        }
+        let _ = std::fs::remove_dir_all(&base);
     }
 
     #[test]

@@ -15,6 +15,11 @@ pub(crate) fn build_shape_index(
     document: &Document,
     xml: &str,
 ) -> BTreeMap<u32, ShapeIndexEntry> {
+    // Share the slide-wide persisted-id guard with planning and patching: a
+    // duplicate or malformed `p:cNvPr/@id` must not silently index one object.
+    if super::scan::shape_identity_issue(xml).is_some() {
+        return BTreeMap::new();
+    }
     let mut entries = BTreeMap::new();
     let mut order = 0usize;
     for (index, element) in document.elements.iter().enumerate() {

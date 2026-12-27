@@ -308,12 +308,31 @@ async fn exec_endpoint_gated(
         }
         Ok(out)
     } else {
-        let message = parsed
-            .get("message")
-            .or_else(|| parsed.get("error"))
-            .and_then(|v| v.as_str())
-            .unwrap_or("request failed");
-        Err(format!("{method_upper} {path} -> HTTP {status}: {message}"))
+        Err(loopback_error_message(
+            &method_upper,
+            &path,
+            status.as_u16(),
+            &parsed,
+        ))
+    }
+}
+
+/// Stable agent-facing wording for a non-2xx loopback response. A typed
+/// machine code in the JSON body (e.g. `docx_story_target_ambiguous`) travels
+/// with the message so chat callers keep refusal-code parity with HTTP clients.
+fn loopback_error_message(method: &str, path: &str, status: u16, parsed: &Value) -> String {
+    let message = parsed
+        .get("message")
+        .or_else(|| parsed.get("error"))
+        .and_then(Value::as_str)
+        .unwrap_or("request failed");
+    match parsed
+        .get("code")
+        .and_then(Value::as_str)
+        .filter(|code| !code.trim().is_empty())
+    {
+        Some(code) => format!("{method} {path} -> HTTP {status}: {message} [{code}]"),
+        None => format!("{method} {path} -> HTTP {status}: {message}"),
     }
 }
 
@@ -326,4 +345,49 @@ fn base_url(state: &Arc<AppState>) -> String {
         return format!("http://{}:{}", cfg.server.host, cfg.server.port);
     }
     "http://127.0.0.1:8080".to_string()
+}
+
+#[cfg(test)]
+mod loopback_error_message_tests {
+    use super::*;
+    use serde_json::json;
+
+    #[test]
+    fn typed_refusal_code_travels_with_the_http_error() {
+        let typed = json!({
+            "error": "The requested story paragraph id is ambiguous",
+            "code": "docx_story_target_ambiguous",
+        });
+        let message = loopback_error_message("POST", "/api/docs/docx/story-patch", 409, &typed);
+        assert_eq!(
+            message,
+            "POST /api/docs/docx/story-patch -> HTTP 409: The requested story paragraph id is ambiguous [docx_story_target_ambiguous]"
+        );
+
+        let plain = json!({ "error": "Document not found" });
+        let message = loopback_error_message("POST", "/api/docs/delete", 404, &plain);
+        assert_eq!(message, "POST /api/docs/delete -> HTTP 404: Document not found");
+        assert!(!message.contains("[]"));
+
+        let conflict = json!({
+            "error": "The Drive file changed since you opened it",
+            "code": "doc_save_conflict",
+            "expected_version": "\"v1\"",
+            "current_version": "\"v2\"",
+        });
+        let message = loopback_error_message("POST", "/api/docs/save", 409, &conflict);
+        assert!(
+            message.ends_with("[doc_save_conflict]"),
+            "docs save source conflict keeps its typed code: {message}"
+        );
+        let too_large = json!({
+            "error": "Document too large",
+            "code": "office_payload_too_large",
+        });
+        let message = loopback_error_message("POST", "/api/docs/autosave", 413, &too_large);
+        assert!(
+            message.ends_with("[office_payload_too_large]"),
+            "docs autosave size refusal keeps its typed code: {message}"
+        );
+    }
 }

@@ -342,3 +342,27 @@ fn an_ssrf_relationship_target_is_refused_without_leaking_internals() {
         );
     }
 }
+
+#[test]
+fn a_spreadsheet_embedded_workbook_is_allowed_for_sheet_imports() {
+    let inner = zip_with(&[
+        ("[Content_Types].xml", b"<Types/>".to_vec()),
+        ("xl/workbook.xml", b"<workbook/>".to_vec()),
+    ]);
+    let bytes = zip_with(&[
+        ("[Content_Types].xml", b"<Types/>".to_vec()),
+        ("xl/workbook.xml", b"<workbook/>".to_vec()),
+        (
+            "xl/embeddings/Microsoft_Excel_Worksheet1.xlsx",
+            inner,
+        ),
+    ]);
+    let headers = axum::http::HeaderMap::new();
+    let default_policy = unscanned_policy();
+    assert!(audit_hostile_upload(&bytes, "chart.xlsx", &headers, "test", &default_policy).is_err());
+    let sheet_policy = upload_policy::HostileFilePolicy {
+        allow_sheet_embedded_workbooks: true,
+        ..unscanned_policy()
+    };
+    assert!(audit_hostile_upload(&bytes, "chart.xlsx", &headers, "test", &sheet_policy).is_ok());
+}

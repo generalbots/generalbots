@@ -1,0 +1,33 @@
+# Paper MVP — documents, version history and AI panel strings.
+
+paper-load-failed = Impossible de charger les documents.
+paper-document-not-found = Document introuvable
+paper-empty-title = Aucun document pour l’instant
+paper-empty-cta = Créez votre premier document
+paper-search-empty = Aucun document trouvé
+paper-history = Historique des versions
+paper-history-title = Historique des versions
+paper-history-empty = Aucune version enregistrée. Enregistrez le document pour en créer une.
+paper-history-save-first = Enregistrez le document avant de voir son historique.
+paper-history-load-failed = Impossible de charger l’historique des versions.
+paper-history-preview = Aperçu
+paper-history-preview-empty = Sélectionnez une version pour l’aperçu.
+paper-history-restore = Restaurer cette version
+paper-history-restoring = Restauration…
+paper-history-restored = Version restaurée.
+paper-history-restore-failed = Impossible de restaurer cette version.
+paper-history-words = { $count } mots
+paper-save-copy = Enregistrer une copie
+paper-save-copy-title = Enregistrer la copie sous
+paper-save-copy-confirm = Enregistrer la copie
+paper-save-copy-default = { $title } copie
+paper-save-copy-done = Copie enregistrée.
+paper-save-copy-failed = Impossible d’enregistrer la copie.
+paper-ai-thinking = Réflexion…
+paper-ai-empty-selection = Sélectionnez d’abord un texte.
+paper-ai-custom-required = Saisissez une commande IA personnalisée.
+paper-ai-unavailable = L’IA n’est pas disponible pour le moment. Vérifiez la configuration du modèle et réessayez.
+paper-ai-error = Impossible d’exécuter la commande IA.
+paper-export-not-found = Le document est introuvable.
+paper-history-loading = Chargement de la version…
+paper-auth-required = Authentification requise

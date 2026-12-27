@@ -171,6 +171,83 @@ pub struct PatchResult {
     pub inverse: Vec<Operation>,
 }
 
+/// #4833 — one splice over top-level HTML blocks of a stored document body.
+/// `index` addresses the base body the caller's `expected_version` refers to;
+/// untouched blocks keep their exact HTML bytes on the server.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct BlockPatchOp {
+    pub index: usize,
+    /// Number of base blocks removed at `index` (0 for a pure insertion).
+    #[serde(default)]
+    pub delete: usize,
+    /// Replacement or inserted top-level HTML blocks.
+    #[serde(default)]
+    pub blocks: Vec<String>,
+}
+
+/// #4833 — small block-aligned edit sent instead of the whole document body.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct BlockPatch {
+    #[serde(default)]
+    pub ops: Vec<BlockPatchOp>,
+    /// Client model revision the diff was computed from (diagnostic echo).
+    #[serde(default)]
+    pub client_revision: Option<u64>,
+}
+
+/// Result of applying a [`BlockPatch`] to the stored body at one revision.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct BlockPatchResult {
+    pub previous_version: u64,
+    pub new_version: u64,
+    pub content: String,
+    pub blocks: usize,
+}
+
+/// Typed refusal reasons for a block-level save patch.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub enum BlockPatchError {
+    /// Caller edited a stale version (`If-Match` / `expected_version` mismatch).
+    Conflict { expected: u64, actual: u64 },
+    /// No operations were supplied.
+    EmptyPatch,
+    /// An operation neither deletes nor inserts anything.
+    InvalidOp { index: usize, delete: usize },
+    /// An operation addresses blocks outside the base body.
+    OutOfRange {
+        index: usize,
+        delete: usize,
+        blocks: usize,
+    },
+    /// Two operations touch the same base block range or insertion point.
+    OverlappingOps { index: usize, previous_end: usize },
+}
+
+impl std::fmt::Display for BlockPatchError {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            Self::Conflict { expected, actual } => {
+                write!(f, "block patch version conflict: expected {expected}, found {actual}")
+            }
+            Self::EmptyPatch => write!(f, "block patch has no operations"),
+            Self::InvalidOp { index, delete } => {
+                write!(f, "block patch op at {index} (delete {delete}) changes nothing")
+            }
+            Self::OutOfRange {
+                index,
+                delete,
+                blocks,
+            } => write!(f, "block patch at {index} deletes {delete} of {blocks} blocks"),
+            Self::OverlappingOps {
+                index,
+                previous_end,
+            } => write!(f, "block patch op at {index} overlaps previous end {previous_end}"),
+        }
+    }
+}
+
+impl std::error::Error for BlockPatchError {}
+
 /// An ordered, human-readable change set between two document versions.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub enum Change {

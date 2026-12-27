@@ -103,9 +103,9 @@ pub fn writer_candidates_json() -> Value {
             "name": "Licensed local MPP writer",
             "licensed": true,
             "platforms": ["windows", "linux", "macos"],
-            "status": "not_installed",
+            "status": "evaluated_unverified_desktop_round_trip",
             "advertised": false,
-            "note": "No licensed local writer is bundled or proven by a desktop round trip in this build; a read-only parser cannot establish write support."
+            "note": "Vendored Apache-2.0 alterion-mpp-parser 0.2.0 generates native MPP14 candidate bytes and passes the independent CFB reader and cold reopen in tests, but no Microsoft Project desktop round trip is recorded yet; native save remains unavailable."
         }
     ])
 }
@@ -142,9 +142,9 @@ pub fn evaluate_mpp_writer(host: &MppHostFacts) -> MppWriterEvaluation {
         return MppWriterEvaluation {
             platform: platform.to_string(),
             candidate: "licensed_local_writer",
-            status: "unverified_writer",
+            status: "unverified_desktop_round_trip",
             advertised_write: false,
-            reason: "A licensed local writer is a candidate only after it produces a native MPP file that an independent reader accepts and a recorded Microsoft Project desktop round trip confirms. No writer is advertised in this build; use Export Project XML (.xml).".to_string(),
+            reason: "The licensed local MPP14 writer is evaluated and produces native bytes accepted by the independent reader, but a recorded Microsoft Project desktop round trip is still required. No writer is advertised in this build; use Export Project XML (.xml).".to_string(),
         };
     }
 

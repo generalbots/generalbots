@@ -77,15 +77,18 @@ fn an_offset_is_cut_before_the_civil_time_is_read() {
 
 #[test]
 fn work_is_read_as_hours() {
-    assert_eq!(parse_ms_work(&Some("PT16H".to_string())), Some(16.0));
-    assert_eq!(parse_ms_work(&Some("PT1.5H".to_string())), Some(1.5));
+    assert_eq!(parse_ms_work(&Some("PT16H".to_string()), 8.0), Some(16.0));
+    assert_eq!(parse_ms_work(&Some("PT1.5H".to_string()), 8.0), Some(1.5));
+    assert_eq!(parse_ms_work(&Some("P1D".to_string()), 6.0), Some(6.0));
+    assert_eq!(parse_ms_work(&Some("P1D".to_string()), 8.0), Some(8.0));
+    assert_eq!(parse_ms_work(&Some("P2D".to_string()), 6.0), Some(12.0));
 }
 
 #[test]
 fn work_outside_the_time_form_yields_none() {
-    assert_eq!(parse_ms_work(&None), None);
-    assert_eq!(parse_ms_work(&Some("5".to_string())), None);
-    assert_eq!(parse_ms_work(&Some("PTXH".to_string())), None);
+    assert_eq!(parse_ms_work(&None, 8.0), None);
+    assert_eq!(parse_ms_work(&Some("5".to_string()), 8.0), None);
+    assert_eq!(parse_ms_work(&Some("PTXH".to_string()), 8.0), None);
 }
 
 #[test]

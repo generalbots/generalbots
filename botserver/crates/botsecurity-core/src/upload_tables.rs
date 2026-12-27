@@ -52,6 +52,58 @@ pub fn mime_for_extension(extension: &str) -> Option<&'static str> {
         "m4a" => "audio/mp4",
         "flac" => "audio/flac",
         "tsv" => "text/tab-separated-values",
+        "tar" => "application/x-tar",
+        "tgz" => "application/gzip",
+        "tbz2" => "application/x-bzip2",
+        "txz" => "application/x-xz",
+        "zst" => "application/zstd",
+        "lz4" => "application/x-lz4",
+        "cab" => "application/vnd.ms-cab-compressed",
+        "iso" => "application/x-iso9660-image",
+        "cpio" => "application/x-cpio",
+        "ar" => "application/x-archive",
+        "war" => "application/java-archive",
+        "epub" => "application/epub+zip",
+        "pages" => "application/vnd.apple.pages",
+        "numbers" => "application/vnd.apple.numbers",
+        "key" => "application/vnd.apple.keynote",
+        "avif" => "image/avif",
+        "heic" | "heif" => "image/heic",
+        "ico" => "image/x-icon",
+        "psd" => "image/vnd.adobe.photoshop",
+        "cr2" => "image/x-canon-cr2",
+        "nef" => "image/x-nikon-nef",
+        "arw" => "image/x-sony-arw",
+        "dng" => "image/x-adobe-dng",
+        "raw" => "image/x-raw",
+        "jp2" => "image/jp2",
+        "aac" => "audio/aac",
+        "opus" => "audio/ogg",
+        "wmv" => "video/x-ms-wmv",
+        "flv" => "video/x-flv",
+        "m3u" => "audio/x-mpegurl",
+        "m3u8" => "application/vnd.apple.mpegurl",
+        "sqlite" | "db" => "application/vnd.sqlite3",
+        "cs" => "text/plain",
+        "go" => "text/plain",
+        "java" => "text/x-java-source",
+        "rb" => "text/plain",
+        "c" | "h" => "text/x-c",
+        "cpp" | "hpp" | "cc" | "cxx" => "text/x-c++",
+        "eml" => "message/rfc822",
+        "msg" => "application/vnd.ms-outlook",
+        "vcf" => "text/vcard",
+        "stl" => "model/stl",
+        "obj" => "model/obj",
+        "glb" => "model/gltf-binary",
+        "gltf" => "model/gltf+json",
+        "fbx" => "application/octet-stream",
+        "step" | "stp" => "model/step",
+        "dwg" => "image/vnd.dwg",
+        "ttf" => "font/ttf",
+        "otf" => "font/otf",
+        "woff" => "font/woff",
+        "woff2" => "font/woff2",
         _ => return None,
     })
 }
@@ -75,6 +127,26 @@ pub fn extension_for_mime(mime: &str) -> Option<&'static str> {
         "application/x-7z-compressed" => "7z",
         "application/x-xz" => "xz",
         "application/x-bzip2" => "bz2",
+        "application/x-tar" => "tar",
+        "application/zstd" => "zst",
+        "application/x-lz4" => "lz4",
+        "application/x-iso9660-image" => "iso",
+        "application/x-cpio" => "cpio",
+        "application/x-archive" => "ar",
+        "application/epub+zip" => "epub",
+        "image/avif" => "avif",
+        "image/heic" => "heic",
+        "image/x-icon" => "ico",
+        "image/vnd.adobe.photoshop" => "psd",
+        "audio/aac" => "aac",
+        "video/x-flv" => "flv",
+        "application/vnd.sqlite3" => "sqlite",
+        "message/rfc822" => "eml",
+        "text/vcard" => "vcf",
+        "font/ttf" => "ttf",
+        "font/otf" => "otf",
+        "font/woff" => "woff",
+        "font/woff2" => "woff2",
         "application/x-ole-storage" => "doc",
         "text/plain" => "txt",
         "text/csv" => "csv",
@@ -124,6 +196,14 @@ pub fn canonical_mime(mime: &str) -> &str {
         "text/x-markdown" => "text/markdown",
         "text/x-csv" => "text/csv",
         "application/x-json" => "application/json",
+        "application/x-7z-compressed" => "application/x-7z-compressed",
+        "application/7z" => "application/x-7z-compressed",
+        "application/x-compressed-tar" => "application/gzip",
+        "application/x-gtar" => "application/gzip",
+        "application/x-tgz" => "application/gzip",
+        "audio/x-mpegurl" => "audio/x-mpegurl",
+        "application/vnd.apple.mpegurl" => "application/vnd.apple.mpegurl",
+        "application/x-vnd.oasis.opendocument.text" => "application/vnd.oasis.opendocument.text",
         _ => mime,
     }
 }
@@ -135,7 +215,12 @@ pub fn is_text_mime(mime: &str) -> bool {
     mime.starts_with("text/")
         || matches!(
             mime,
-            "application/json" | "application/xml" | "application/rtf"
+            "application/json"
+                | "application/xml"
+                | "application/rtf"
+                | "message/rfc822"
+                | "audio/x-mpegurl"
+                | "application/vnd.apple.mpegurl"
         )
 }
 
@@ -143,6 +228,8 @@ pub fn is_text_mime(mime: &str) -> bool {
 #[must_use]
 pub fn is_zip_container(mime: &str) -> bool {
     mime == "application/zip"
+        || mime == "application/epub+zip"
         || mime.starts_with("application/vnd.openxmlformats-officedocument.")
         || mime.starts_with("application/vnd.oasis.opendocument.")
+        || mime.starts_with("application/vnd.apple.")
 }

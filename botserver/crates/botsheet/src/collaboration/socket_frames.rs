@@ -14,17 +14,39 @@ use crate::state::SheetState;
 use crate::types::CollabMessage;
 use botsheet_core::formulas::cell_to_a1;
 use chrono::Utc;
+use std::collections::HashMap;
 use std::sync::Arc;
 use tokio::sync::broadcast;
 
+/// True when `generation` still owns `user_id`'s row in `sheet_id`.
+pub(super) fn owns_sheet_generation(
+    owners: &HashMap<String, HashMap<String, u64>>,
+    sheet_id: &str,
+    user_id: &str,
+    generation: u64,
+) -> bool {
+    owners
+        .get(sheet_id)
+        .and_then(|room| room.get(user_id))
+        .is_some_and(|current| *current == generation)
+}
+
 /// Handles one parsed collaboration frame and broadcasts what peers must see.
+/// Frames from a socket superseded by a newer reconnect are ignored before
+/// any presence, typing, selection or edit state is touched.
 pub(super) async fn handle_message(
     state: &Arc<SheetState>,
     collab_msg: CollabMessage,
     broadcast_tx: &broadcast::Sender<CollabMessage>,
+    owners: &HashMap<String, HashMap<String, u64>>,
+    generation: u64,
 ) {
     let sheet_id = collab_msg.sheet_id.clone();
     let user_id = collab_msg.user_id.clone();
+    if !owns_sheet_generation(owners, &sheet_id, &user_id, generation) {
+        log::debug!("sheet collab: ignored stale socket frame for {user_id} on {sheet_id}");
+        return;
+    }
     let user_name = collab_msg.user_name.clone();
     let user_color = collab_msg.user_color.clone();
     let audience = sheet_audience(&sheet_id);

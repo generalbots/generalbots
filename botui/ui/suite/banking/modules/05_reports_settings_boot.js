@@ -45,26 +45,66 @@ Object.assign(app, {
             this.renderReports(reports);
         } catch (e) {
             const el = document.getElementById('reports-grid');
-            if (el) el.innerHTML = '<div class="loading-row">Failed to load reports</div>';
+            const message = this.errorText(e, 'banking-mvp-report-load-failed', 'Failed to load reports');
+            if (el) el.innerHTML = '<div class="loading-row">' + this.esc(message) + '</div>';
         }
+    },
+
+    reportKindLabel(kind) {
+        if (kind === 'reconciliation') {
+            return this.syncT('banking-mvp-report-kind-reconciliation', 'Reconciliation report');
+        }
+        return kind || '—';
     },
 
     renderReports(reports) {
         const el = document.getElementById('reports-grid');
         if (!el) return;
-        if (!reports.length) { el.innerHTML = '<div class="empty-state"><p>No reports available</p></div>'; return; }
-        el.innerHTML = reports.map(r => `
+        if (!reports.length) {
+            el.innerHTML = '<div class="empty-state"><p>' + this.esc(this.syncT('banking-mvp-reports-empty', 'No reports available')) + '</p></div>';
+            return;
+        }
+        const kindLabel = this.syncT('banking-mvp-report-kind', 'Kind');
+        const generatedLabel = this.syncT('banking-mvp-report-generated', 'Generated');
+        const matchedLabel = this.syncT('banking-mvp-report-matched', 'Matched');
+        const unmatchedLabel = this.syncT('banking-mvp-report-unmatched', 'Unmatched');
+        const confirmedLabel = this.syncT('banking-mvp-report-confirmed', 'Confirmed amount');
+        const suggestedLabel = this.syncT('banking-mvp-report-suggested', 'Suggested amount');
+        const unmatchedAmountLabel = this.syncT('banking-mvp-report-unmatched-amount', 'Unmatched amount');
+        const downloadLabel = this.syncT('banking-mvp-report-download', 'Download');
+        el.innerHTML = reports.map(r => {
+            const stats = [
+                `<div class="report-stat"><span class="label">${this.esc(kindLabel)}</span><span class="val">${this.esc(this.reportKindLabel(r.kind))}</span></div>`,
+                `<div class="report-stat"><span class="label">${this.esc(generatedLabel)}</span><span class="val">${this.esc(this.fmtDate(r.created_at))}</span></div>`
+            ];
+            if (r.matched !== undefined && r.matched !== null) {
+                stats.push(`<div class="report-stat"><span class="label">${this.esc(matchedLabel)}</span><span class="val positive">${this.esc(r.matched)}</span></div>`);
+            }
+            if (r.unmatched !== undefined && r.unmatched !== null) {
+                stats.push(`<div class="report-stat"><span class="label">${this.esc(unmatchedLabel)}</span><span class="val negative">${this.esc(r.unmatched)}</span></div>`);
+            }
+            if (r.confirmed_amount !== undefined && r.confirmed_amount !== null) {
+                stats.push(`<div class="report-stat"><span class="label">${this.esc(confirmedLabel)}</span><span class="val">${this.fmtBRL(r.confirmed_amount)}</span></div>`);
+            }
+            if (r.suggested_amount !== undefined && r.suggested_amount !== null) {
+                stats.push(`<div class="report-stat"><span class="label">${this.esc(suggestedLabel)}</span><span class="val">${this.fmtBRL(r.suggested_amount)}</span></div>`);
+            }
+            if (r.unmatched_amount !== undefined && r.unmatched_amount !== null) {
+                stats.push(`<div class="report-stat"><span class="label">${this.esc(unmatchedAmountLabel)}</span><span class="val">${this.fmtBRL(r.unmatched_amount)}</span></div>`);
+            }
+            const download = r.url
+                ? `<div class="report-card-actions"><a class="btn-secondary" href="${this.esc(r.url)}" download>${this.esc(downloadLabel)}</a></div>`
+                : '';
+            return `
             <div class="report-card">
                 <div class="report-card-header">
                     <span class="report-card-title">${this.esc(r.name || r.title || r.period)}</span>
                     <span class="report-card-period">${this.esc(r.period || '')}</span>
                 </div>
-                <div class="report-card-stats">
-                    <div class="report-stat"><span class="label">Kind</span><span class="val">${this.esc(r.kind || '-')}</span></div>
-                    <div class="report-stat"><span class="label">Generated</span><span class="val">${this.esc(this.fmtDate(r.created_at))}</span></div>
-                </div>
-            </div>
-        `).join('');
+                <div class="report-card-stats">${stats.join('')}</div>
+                ${download}
+            </div>`;
+        }).join('');
     },
 
     async generateReport(kind) {
@@ -75,9 +115,11 @@ Object.assign(app, {
         }
         try {
             await this.api('/api/banking/reports/generate', { method: 'POST', body: JSON.stringify({ kind }) });
-            this.toast('Report generated: ' + kind);
+            this.toast(this.syncT('banking-mvp-report-generated', 'Report generated: {kind}', { kind: kind }));
             this.loadReports();
-        } catch (e) { this.toast('Failed: ' + e.message); }
+        } catch (e) {
+            this.toast(this.errorText(e, 'banking-mvp-request-failed', 'Request failed (HTTP {status}).', { status: e && e.status ? String(e.status) : '?' }));
+        }
     },
 
     async loadSettings() {
@@ -91,7 +133,7 @@ Object.assign(app, {
             set('setting-webhook', s.webhook);
             const notify = document.getElementById('setting-notify');
             if (notify) notify.checked = !!s.notify_on_unmatched;
-        } catch (e) { this.toast('Failed to load settings: ' + e.message); }
+        } catch (e) { this.toast(this.errorText(e, 'banking-mvp-settings-load-failed', 'Failed to load settings: {reason}', { reason: e && e.message ? e.message : '' })); }
     },
 
     async saveSettings(e) {
@@ -105,16 +147,16 @@ Object.assign(app, {
         };
         try {
             this.state.settings = await this.api('/api/banking/settings', { method: 'PUT', body: JSON.stringify(payload) });
-            this.toast('Settings saved');
-        } catch (err) { this.toast('Save failed: ' + err.message); }
+            this.toast(this.syncT('banking-mvp-settings-saved', 'Settings saved'));
+        } catch (err) { this.toast(this.errorText(err, 'banking-mvp-settings-save-failed', 'Save failed: {reason}', { reason: err && err.message ? err.message : '' })); }
     },
 
     async resetSettings() {
         try {
             this.state.settings = await this.api('/api/banking/settings/reset', { method: 'POST' });
             this.loadSettings();
-            this.toast('Settings reset to defaults');
-        } catch (e) { this.toast('Reset failed: ' + e.message); }
+            this.toast(this.syncT('banking-mvp-settings-reset-done', 'Settings reset to defaults'));
+        } catch (e) { this.toast(this.errorText(e, 'banking-mvp-settings-reset-failed', 'Reset failed: {reason}', { reason: e && e.message ? e.message : '' })); }
     },
 
     viewTransaction(id) {

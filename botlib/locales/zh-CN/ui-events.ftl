@@ -68,3 +68,22 @@ events-stream-retry = 重试
 events-stream-retry-aria = 重试事件流
 events-chat-denied = 此事件的 Chat 需要管理员会话。
 events-chat-gone = 此事件已不在时间线中。请重新选择后再提问。
+
+# #4742 — MVP fixture, publish states and mark-review labels.
+events-mark-review = 标记以供复核
+events-clear-mark = 清除标记
+events-return-to-mark = 返回标记
+events-reveal-mark = 显示已标记事件
+events-marked = 已标记
+events-mark-hidden = 已标记事件被当前筛选器隐藏。
+events-mark-evicted = 已标记事件已不在保留的时间线中。
+events-catalog-example-payload = evt_01J8Z3KQ2M · doc_456 · 仅元数据（不含正文）
+events-automation-loading = 正在加载事件队列…
+events-automation-denied = 发布需要管理员账户。
+events-automation-unavailable = 事件服务恢复前，发布功能保持禁用。
+events-automation-publishing = 正在发布 {type}…
+events-automation-published = 已发布 {type} — 事件 {id}。等待原生订阅反应…
+events-automation-publish-denied = 无权发布事件。请联系管理员。
+events-automation-publish-unavailable = 事件服务不可用。测试事件未发布。
+events-automation-publish-uncertain = 发布确认丢失。请刷新后再发布。
+events-automation-reacted = 原生订阅已对 {type} ({id}) 作出反应。

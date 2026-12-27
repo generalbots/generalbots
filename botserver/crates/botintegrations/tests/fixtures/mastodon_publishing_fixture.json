@@ -1,0 +1,67 @@
+{
+  "issue": 4587,
+  "provider_id": "mastodon",
+  "base_url": "https://mastodon.example",
+  "account": {
+    "id": "42",
+    "username": "alice",
+    "acct": "alice@mastodon.example",
+    "display_name": "Alice",
+    "url": "https://mastodon.example/@alice"
+  },
+  "capability": {
+    "display_name": "Mastodon",
+    "supports_text": true,
+    "supports_image": true,
+    "supports_video": true,
+    "supports_link": true,
+    "max_bytes": 16777216,
+    "max_caption_chars": 500,
+    "max_image_bytes": 16777216,
+    "max_video_bytes": 16777216,
+    "max_attachments": 1,
+    "async_publish": true,
+    "auth_kind": "token",
+    "requires_connection": true,
+    "account_selection": ["account"],
+    "scopes": ["read:accounts", "read:statuses", "write:media", "write:statuses"],
+    "image_mime_types": ["image/png", "image/jpeg", "image/gif", "image/webp"],
+    "video_mime_types": ["video/mp4", "video/webm", "video/quicktime"]
+  },
+  "requests": {
+    "visibility": "unlisted",
+    "spoiler_text": "fixture cw",
+    "caption": "Fixture Mastodon status",
+    "idempotency_key": "mastodon-fixture-1"
+  },
+  "responses": [
+    {
+      "status": 202,
+      "body": { "id": "media-fixture-1" }
+    },
+    {
+      "status": 206,
+      "body": { "id": "media-fixture-1", "url": null }
+    },
+    {
+      "status": 200,
+      "body": {
+        "id": "media-fixture-1",
+        "url": "https://mastodon.example/media/fixture-1.png"
+      }
+    },
+    {
+      "status": 200,
+      "body": {
+        "id": "status-fixture-1",
+        "url": "https://mastodon.example/@alice/status-fixture-1",
+        "account": { "acct": "alice" }
+      }
+    }
+  ],
+  "expected": {
+    "remote_id": "status-fixture-1",
+    "permalink": "https://mastodon.example/@alice/status-fixture-1",
+    "media_id": "media-fixture-1"
+  }
+}

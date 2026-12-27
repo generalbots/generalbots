@@ -128,8 +128,8 @@ translation-error-difference = Essa diferença de glossário não se aplica mais
 # #3533-#3547 utility app interaction improvements
 # ---------------------------------------------------------------------------
 translation-next-unreviewed = Próximo não revisado
-translation-direction = {source} → {target}
+translation-direction = { $source } → { $target }
 translation-estimate-done = Nenhuma operação paga pendente.
-translation-estimate-usage = Uso estimado: ~{tokens} tokens para {count} segmento(s)
+translation-estimate-usage = Uso estimado: ~{ $tokens } tokens para { $count } segmento(s)
 translation-review-complete = Revisão concluída. Não há mais segmentos não revisados.
 translation-review-wrap = Fim da revisão. De volta ao primeiro segmento não revisado.

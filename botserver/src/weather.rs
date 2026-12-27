@@ -5,15 +5,26 @@
 //! app showed "Weather is offline" even though the server could reach it. The
 //! botserver already has the outbound connection and a timeout policy, so the
 //! app talks to this endpoint instead and gets the same Open-Meteo payload.
+//!
+//! When the live Open-Meteo request is unavailable, the proxy serves a
+//! deterministic sample fixture marked `fixture: true` / `source:
+//! "sample-fixture"` so the sample tenant and offline QA remain usable; the UI
+//! labels those figures as sample data instead of presenting them as live.
 
+mod fixture;
+#[cfg(test)]
+mod tests;
+
+use std::sync::Arc;
 use std::time::Duration;
 
 use axum::{
-    extract::Query,
+    extract::{Query, State},
     http::StatusCode,
-    response::IntoResponse,
+    response::{IntoResponse, Response},
     Json,
 };
+use botcore::shared::state::AppState;
 use serde::Deserialize;
 use serde_json::{json, Value};
 
@@ -23,9 +34,12 @@ pub struct WeatherQuery {
     pub lat: Option<f64>,
     pub lon: Option<f64>,
     pub hourly: Option<bool>,
+    pub fixture: Option<String>,
 }
 
-fn unavailable(message: &str) -> (StatusCode, Json<Value>) {
+type WeatherFailure = (StatusCode, Json<Value>);
+
+fn unavailable(message: &str) -> WeatherFailure {
     log::warn!("weather proxy: {message}");
     (
         StatusCode::SERVICE_UNAVAILABLE,
@@ -33,7 +47,7 @@ fn unavailable(message: &str) -> (StatusCode, Json<Value>) {
     )
 }
 
-async fn geocode(client: &reqwest::Client, city: &str) -> Result<(f64, f64, String), (StatusCode, Json<Value>)> {
+async fn geocode(client: &reqwest::Client, city: &str) -> Result<(f64, f64, String), WeatherFailure> {
     let url = format!(
         "https://geocoding-api.open-meteo.com/v1/search?name={}&count=1&language=en&format=json",
         urlencoding::encode(city)
@@ -76,7 +90,7 @@ async fn forecast(
     latitude: f64,
     longitude: f64,
     hourly: bool,
-) -> Result<Value, (StatusCode, Json<Value>)> {
+) -> Result<Value, WeatherFailure> {
     let fields = if hourly {
         // Fetch UTC instants with padding for the first and last local dates.
         "&hourly=temperature_2m,precipitation_probability,wind_speed_10m&timezone=GMT&timeformat=unixtime&past_days=1&forecast_days=8"
@@ -100,8 +114,45 @@ async fn forecast(
         .map_err(|error| unavailable(&format!("forecast payload invalid: {error}")))
 }
 
+fn fixture_response(
+    city: Option<&str>,
+    latitude: f64,
+    longitude: f64,
+    hourly: bool,
+    reason: Option<&str>,
+) -> Response {
+    let payload = if hourly {
+        fixture::hourly_payload(Some(latitude), Some(longitude))
+    } else {
+        fixture::forecast_payload(city, Some(latitude), Some(longitude))
+    };
+    match payload {
+        Ok(mut value) => {
+            if let (Some(reason), Some(object)) = (reason, value.as_object_mut()) {
+                object.insert(
+                    "fixture_reason".to_string(),
+                    Value::String(reason.to_string()),
+                );
+            }
+            (StatusCode::OK, Json(value)).into_response()
+        }
+        Err(message) => unavailable(&message).into_response(),
+    }
+}
+
 /// `GET /api/weather?city=São%20Paulo` or `?lat=..&lon=..`.
-pub async fn weather(Query(query): Query<WeatherQuery>) -> impl IntoResponse {
+///
+/// Add `fixture=1` (or set `GB_WEATHER_FIXTURE=1`) for the deterministic sample
+/// payload. The route is anonymous, and sample-tenant preferences are seeded
+/// idempotently when the sample branch exists; real tenants are never touched.
+pub async fn weather(
+    State(state): State<Arc<AppState>>,
+    Query(query): Query<WeatherQuery>,
+) -> impl IntoResponse {
+    fixture::ensure_sample_preferences(&state);
+    let force_fixture = fixture::flag(query.fixture.as_deref()) || fixture::forced();
+    let hourly = query.hourly.unwrap_or(false);
+
     let client = match reqwest::Client::builder()
         .timeout(Duration::from_secs(20))
         .build()
@@ -123,7 +174,7 @@ pub async fn weather(Query(query): Query<WeatherQuery>) -> impl IntoResponse {
                 .unwrap_or_else(|| "My location".to_string());
             (latitude, longitude, label)
         }
-        _ if query.hourly == Some(true) => {
+        _ if hourly => {
             return (
                 StatusCode::BAD_REQUEST,
                 Json(json!({ "error": "coordinates_required" })),
@@ -139,14 +190,31 @@ pub async fn weather(Query(query): Query<WeatherQuery>) -> impl IntoResponse {
                 )
                     .into_response();
             }
-            match geocode(&client, &city).await {
-                Ok(result) => result,
-                Err(error) => return error.into_response(),
+            if force_fixture {
+                (fixture::SAMPLE_LAT, fixture::SAMPLE_LON, city)
+            } else {
+                match geocode(&client, &city).await {
+                    Ok(result) => result,
+                    Err(error) if error.0 == StatusCode::SERVICE_UNAVAILABLE => {
+                        log::warn!("weather proxy: live geocoding unavailable; serving sample fixture");
+                        return fixture_response(
+                            Some(&city),
+                            fixture::SAMPLE_LAT,
+                            fixture::SAMPLE_LON,
+                            hourly,
+                            Some("live_unavailable"),
+                        );
+                    }
+                    Err(error) => return error.into_response(),
+                }
             }
         }
     };
 
-    let hourly = query.hourly.unwrap_or(false);
+    if force_fixture {
+        return fixture_response(Some(&label), latitude, longitude, hourly, None);
+    }
+
     match forecast(&client, latitude, longitude, hourly).await {
         Ok(mut payload) => {
             if let Some(object) = payload.as_object_mut() {
@@ -156,6 +224,16 @@ pub async fn weather(Query(query): Query<WeatherQuery>) -> impl IntoResponse {
                 }
             }
             (StatusCode::OK, Json(payload)).into_response()
+        }
+        Err(error) if error.0 == StatusCode::SERVICE_UNAVAILABLE => {
+            log::warn!("weather proxy: live forecast unavailable; serving sample fixture");
+            fixture_response(
+                Some(&label),
+                latitude,
+                longitude,
+                hourly,
+                Some("live_unavailable"),
+            )
         }
         Err(error) => error.into_response(),
     }

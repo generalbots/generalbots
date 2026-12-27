@@ -119,6 +119,11 @@ impl DecisionTx for FakeCase {
             reviewed_by_name,
             decided_at: None,
             decision_reason,
+            legal_name: None,
+            liveness_score: None,
+            flagged: false,
+            flag_reason: None,
+            documents_detail: Vec::new(),
         }))
     }
 

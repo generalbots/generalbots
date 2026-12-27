@@ -1,14 +1,39 @@
+//! Bluesky AT Protocol adapter (#950, extended by #4581).
+//!
+//! One implementation backs both the integration action plane and the shared
+//! #4577 publishing contract: handle + app-password session creation, rich
+//! text facets/links, image blob upload and the documented video upload +
+//! processing-status polling flow. Credentials always come from the Vault
+//! envelope and never appear in logs, errors or outcome payloads.
+
 use std::future::Future;
-use std::collections::HashMap;
-use std::sync::{Mutex, OnceLock};
 use std::pin::Pin;
+use std::sync::Arc;
 
 use serde_json::{json, Value};
 
-use crate::providers::rest_client::{self, RestRequest, MAX_RESPONSE_BYTES};
+use crate::providers::rest_client;
 use crate::providers::{ActionOutcome, LlmSafeAction, LlmSafeParam, ProviderAdapter};
+use crate::publishing::PublishError;
 
-const ORIGIN: &str = "https://bsky.social";
+pub mod action;
+pub mod client;
+pub mod connection;
+pub mod limits;
+pub mod publish;
+pub mod video;
+
+#[cfg(test)]
+mod tests;
+
+pub use client::{
+    AtpRequest, AtpResponse, AtpTransport, BlueskyClient, BlueskySession, CreatedRecord,
+    RestAtpTransport, DEFAULT_PDS_ORIGIN, DEFAULT_VIDEO_ORIGIN,
+};
+pub use video::VideoJob;
+pub use connection::BlueskyCredentials;
+pub use action::request_from_action_params;
+pub use publish::{permalink_for, publish_bluesky_request, BlueskyPublishAdapter};
 
 fn param(name: &str, required: bool) -> LlmSafeParam {
     LlmSafeParam {
@@ -24,64 +49,29 @@ pub const BLUESKY_IMPLEMENTED_ACTIONS: &[&str] = &[
     "bluesky.posts.create",
 ];
 
-/// Bluesky AT Protocol adapter. Authenticates with an app password
-/// (identifier + password) through createSession and caches the resulting
-/// JWT in-process per handle.
+/// Bluesky AT Protocol adapter.
 pub struct BlueskyAdapter;
 
-fn session_cache() -> &'static Mutex<HashMap<String, (String, String)>> {
-    static CACHE: OnceLock<Mutex<HashMap<String, (String, String)>>> = OnceLock::new();
-    CACHE.get_or_init(|| Mutex::new(HashMap::new()))
+impl BlueskyAdapter {
+    fn default_client() -> BlueskyClient {
+        BlueskyClient::new(Arc::new(RestAtpTransport))
+    }
 }
 
-async fn access_jwt(
-    http: &reqwest::Client,
-    credentials: &Value,
-) -> Result<String, String> {
-    let identifier = credentials
-        .get("identifier")
-        .and_then(Value::as_str)
-        .map(str::trim)
-        .filter(|value| !value.is_empty())
-        .ok_or_else(|| rest_client::invalid("credential key identifier is missing".to_string()))?;
-    let password = credentials
-        .get("app_password")
-        .and_then(Value::as_str)
-        .filter(|value| !value.trim().is_empty())
-        .ok_or_else(|| rest_client::invalid("credential key app_password is missing".to_string()))?;
-
-    if let Ok(cache) = session_cache().lock() {
-        if let Some((jwt, _handle)) = cache.get(identifier) {
-            return Ok(jwt.clone());
+fn publish_error_to_action(error: PublishError) -> String {
+    match error {
+        PublishError::InvalidRequest(detail) => rest_client::invalid(detail),
+        PublishError::AssetTooLarge { limit } => {
+            rest_client::invalid(format!("asset exceeds the {limit} byte limit"))
         }
+        PublishError::MissingAsset => {
+            rest_client::invalid("asset_bytes or asset_url is required".to_string())
+        }
+        PublishError::CaptionTooLong { limit } => {
+            rest_client::invalid(format!("text must be at most {limit} characters"))
+        }
+        other => other.to_string(),
     }
-
-    let payload = json!({ "identifier": identifier, "password": password.trim() });
-    let response = http
-        .post(format!("{ORIGIN}/xrpc/com.atproto.server.createSession"))
-        .json(&payload)
-        .send()
-        .await
-        .map_err(|error| {
-            log::warn!("bluesky createSession failed: {error}");
-            rest_client::ERR_NETWORK.to_string()
-        })?;
-    if !response.status().is_success() {
-        log::warn!("bluesky createSession returned {}", response.status());
-        return Err("provider_request_failed: bluesky session rejected".to_string());
-    }
-    let body: Value = response.json().await.map_err(|_| {
-        "invalid_response: bluesky session malformed".to_string()
-    })?;
-    let jwt = body
-        .get("accessJwt")
-        .and_then(Value::as_str)
-        .ok_or_else(|| "invalid_response: missing accessJwt".to_string())?
-        .to_string();
-    if let Ok(mut cache) = session_cache().lock() {
-        cache.insert(identifier.to_string(), (jwt.clone(), identifier.to_string()));
-    }
-    Ok(jwt)
 }
 
 impl ProviderAdapter for BlueskyAdapter {
@@ -111,8 +101,14 @@ impl ProviderAdapter for BlueskyAdapter {
             },
             LlmSafeAction {
                 name: "bluesky.posts.create".to_string(),
-                summary: "Published a skeet.".to_string(),
-                params: vec![param("text", true)],
+                summary: "Published a text, link, image or video post to Bluesky.".to_string(),
+                params: vec![
+                    param("text", false),
+                    param("link", false),
+                    param("image_url", false),
+                    param("video_url", false),
+                    param("alt", false),
+                ],
                 risk: "high".to_string(),
                 requires_approval: true,
             },
@@ -126,60 +122,62 @@ impl ProviderAdapter for BlueskyAdapter {
         params: &'a Value,
     ) -> Pin<Box<dyn Future<Output = Result<ActionOutcome, String>> + Send + 'a>> {
         Box::pin(async move {
-            let http = reqwest::Client::builder()
-                .timeout(std::time::Duration::from_secs(15))
-                .build()
-                .map_err(|_| rest_client::ERR_NETWORK.to_string())?;
-            let jwt = access_jwt(&http, credentials).await?;
-
-            let (method, url, body): (reqwest::Method, String, Option<Value>) = match action_key {
-                "bluesky.posts.list" => (
-                    reqwest::Method::GET,
-                    format!("{ORIGIN}/xrpc/app.bsky.feed.getTimeline?limit={}",
-                        params.get("limit").and_then(Value::as_u64).unwrap_or(25)),
-                    None,
-                ),
-                "bluesky.posts.search" => (
-                    reqwest::Method::GET,
-                    format!("{ORIGIN}/xrpc/app.bsky.feed.searchPosts?q={}",
-                        urlencoding::encode(params.get("query").and_then(Value::as_str).unwrap_or(""))),
-                    None,
-                ),
-                "bluesky.posts.create" => (
-                    reqwest::Method::POST,
-                    format!("{ORIGIN}/xrpc/com.atproto.server.createRecord"),
-                    Some(json!({
-                        "collection": "app.bsky.feed.post",
-                        "repo": credentials.get("identifier"),
-                        "record": {
-                            "$type": "app.bsky.feed.post",
-                            "text": params.get("text"),
-                            "createdAt": chrono::Utc::now().to_rfc3339()
-                        }
-                    })),
-                ),
-                _ => return Err(crate::providers::ERR_ACTION_NOT_AVAILABLE.to_string()),
-            };
-
-            let response = rest_client::send(RestRequest {
-                method,
-                url,
-                headers: vec![
-                    ("authorization", format!("Bearer {jwt}")),
-                    ("content-type", "application/json".to_string()),
-                    ("user-agent", "generalbots-botintegrations".to_string()),
-                ],
-                body: body.map(|value| value.to_string().into_bytes()),
-                response_cap: MAX_RESPONSE_BYTES,
-            })
-            .await?;
-            response.require_success("Bluesky")?;
-            let parsed = response.json("Bluesky")?;
-            Ok(ActionOutcome {
-                summary: format!("{} completed (status {})", action_key, response.status),
-                data: parsed,
-                truncated: false,
-            })
+            let credentials = BlueskyCredentials::from_envelope(credentials).map_err(|_| {
+                rest_client::invalid(
+                    "credential keys identifier and app_password are required".to_string(),
+                )
+            })?;
+            let client = Self::default_client();
+            match action_key {
+                "bluesky.posts.list" | "posts.list" => {
+                    let limit = rest_client::bounded_limit(params, "limit", 25, 100)?;
+                    let session = client.create_session(&credentials).await?;
+                    let url = format!(
+                        "{DEFAULT_PDS_ORIGIN}/xrpc/app.bsky.feed.getTimeline?limit={limit}"
+                    );
+                    let (body, status) = client
+                        .get_authenticated(&session.access_jwt, url, "Bluesky timeline")
+                        .await?;
+                    Ok(ActionOutcome {
+                        summary: format!("bluesky.posts.list completed (status {status})"),
+                        data: body,
+                        truncated: false,
+                    })
+                }
+                "bluesky.posts.search" | "posts.search" => {
+                    let query = rest_client::required_text(params, "query", 500)?;
+                    let session = client.create_session(&credentials).await?;
+                    let url = format!(
+                        "{DEFAULT_PDS_ORIGIN}/xrpc/app.bsky.feed.searchPosts?q={}",
+                        urlencoding::encode(&query)
+                    );
+                    let (body, status) = client
+                        .get_authenticated(&session.access_jwt, url, "Bluesky search")
+                        .await?;
+                    Ok(ActionOutcome {
+                        summary: format!("bluesky.posts.search completed (status {status})"),
+                        data: body,
+                        truncated: false,
+                    })
+                }
+                "bluesky.posts.create" | "posts.create" => {
+                    let request =
+                        request_from_action_params(params).map_err(publish_error_to_action)?;
+                    let outcome = publish_bluesky_request(&client, &credentials, &request)
+                        .await
+                        .map_err(publish_error_to_action)?;
+                    let data = json!({
+                        "uri": outcome.remote_id,
+                        "permalink": outcome.permalink,
+                    });
+                    Ok(ActionOutcome {
+                        summary: format!("bluesky.posts.create completed: {}", outcome.remote_id),
+                        data,
+                        truncated: false,
+                    })
+                }
+                _ => Err(crate::providers::ERR_ACTION_NOT_AVAILABLE.to_string()),
+            }
         })
     }
 }

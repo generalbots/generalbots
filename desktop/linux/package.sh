@@ -76,7 +76,7 @@ done < "$ROOT/desktop/linux/file-formats.tsv"
 ICON_STAGE="$DEST/icons"
 cargo run --locked --quiet --manifest-path "$ROOT/scripts/botcheck/Cargo.toml" --no-default-features --features icons --bin generate-icons -- --root "$ROOT" --out "$ICON_STAGE" \
   || { echo "desktop icon generation or validation failed" >&2; exit 1; }
-mkdir -p "$ICON_STAGE/hicolor/scalable/apps" "$ICON_STAGE/windows"
+mkdir -p "$ICON_STAGE/hicolor/scalable/apps" "$ICON_STAGE/windows" "$ICON_STAGE/macos"
 for size in 16 24 32 48 64 128 256; do
   [ -s "$ICON_STAGE/png/$size/general-bots.png" ] || { echo "missing generated icon size: $size" >&2; exit 1; }
   mkdir -p "$ICON_STAGE/hicolor/${size}x${size}/apps"
@@ -93,16 +93,19 @@ while IFS=$'\t' read -r app_id app_title app_route app_category; do
   [ -n "$app_id" ] || continue
   [ -s "$ICON_STAGE/apps/general-bots-${app_id}.svg" ] || { echo "missing generated icon for app: $app_id" >&2; exit 1; }
   [ -s "$ICON_STAGE/apps/general-bots-${app_id}.ico" ] || { echo "missing generated Windows icon for app: $app_id" >&2; exit 1; }
+  [ -s "$ICON_STAGE/apps/general-bots-${app_id}.icns" ] || { echo "missing generated macOS icon for app: $app_id" >&2; exit 1; }
   cp "$ICON_STAGE/apps/general-bots-${app_id}.svg" "$ICON_STAGE/hicolor/scalable/apps/general-bots-${app_id}.svg"
   cp "$ICON_STAGE/apps/general-bots-${app_id}.ico" "$ICON_STAGE/windows/general-bots-${app_id}.ico"
+  cp "$ICON_STAGE/apps/general-bots-${app_id}.icns" "$ICON_STAGE/macos/general-bots-${app_id}.icns"
 done < "$ROOT/desktop/linux/apps.tsv"
-rm -f "$ICON_STAGE"/apps/general-bots-*.svg "$ICON_STAGE"/apps/general-bots-*.ico
+rm -f "$ICON_STAGE"/apps/general-bots-*.svg "$ICON_STAGE"/apps/general-bots-*.ico "$ICON_STAGE"/apps/general-bots-*.icns
 rmdir "$ICON_STAGE/apps"
 cp "$ROOT/desktop/linux/apps.tsv"         "$DEST/desktop-apps.tsv"
 cp "$ROOT/desktop/linux/file-formats.tsv" "$DEST/desktop-file-formats.tsv"
 install -m 0644 "$ROOT/desktop/windows/install-desktop.ps1" "$DEST/install-desktop.ps1" 2>/dev/null || true
 install -m 0644 "$ROOT/desktop/windows/uninstall-desktop.ps1" "$DEST/uninstall-desktop.ps1" 2>/dev/null || true
 install -m 0644 "$ROOT/desktop/macos/install-desktop.sh" "$DEST/install-desktop-macos.sh" 2>/dev/null || true
+install -m 0644 "$ROOT/desktop/macos/uninstall-desktop.sh" "$DEST/uninstall-desktop-macos.sh" 2>/dev/null || true
 
 # Vendored components travel with the installer: the first run copies them into
 # the user's cache and only downloads what is still missing.

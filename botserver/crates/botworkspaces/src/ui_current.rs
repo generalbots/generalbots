@@ -1,10 +1,22 @@
 use super::*;
+use axum::extract::Extension;
+use botsecurity_auth::auth_api::AuthenticatedUser;
 
 pub(crate) fn resolve_current_workspace_id(state: &WorkspaceScope) -> Option<Uuid> {
     let Ok(mut conn) = state.pool.get() else {
         return None;
     };
     let branch_id = state.branch_id;
+    if let Some(selected) = state.selected_workspace_id {
+        if let Ok(id) = aiworkspaces::table
+            .filter(aiworkspaces::id.eq(selected))
+            .filter(aiworkspaces::branch_id.eq(branch_id))
+            .select(aiworkspaces::id)
+            .first(&mut conn)
+        {
+            return Some(id);
+        }
+    }
     if let Ok(id) = aiworkspaces::table
         .filter(aiworkspaces::branch_id.eq(branch_id))
         .select(aiworkspaces::id)
@@ -70,11 +82,15 @@ pub(crate) async fn workspace_current_pages(
     ui_workspace_pages(state, Path(id), Query(query)).await
 }
 
-pub(crate) async fn workspace_current_members(state: WorkspaceScope) -> Html<String> {
+pub(crate) async fn workspace_current_members(
+    state: WorkspaceScope,
+    Extension(user): Extension<AuthenticatedUser>,
+) -> axum::response::Response {
+    use axum::response::IntoResponse;
     let Some(id) = resolve_current_workspace_id(&state) else {
-        return Html("<p>Workspace unavailable</p>".to_string());
+        return (StatusCode::SERVICE_UNAVAILABLE, "Workspace unavailable").into_response();
     };
-    ui_workspace_members(state, Path(id)).await
+    ui_workspace_members(state, Extension(user), Path(id)).await
 }
 
 pub(crate) async fn workspace_current_settings(state: WorkspaceScope) -> Html<String> {
@@ -106,13 +122,14 @@ pub(crate) async fn workspace_current_page_new(
 
 pub(crate) async fn workspace_current_page_create(
     state: WorkspaceScope,
+    Extension(user): Extension<AuthenticatedUser>,
     Json(req): Json<CreatePageRequest>,
 ) -> axum::response::Response {
     use axum::response::IntoResponse;
     let Some(id) = resolve_current_workspace_id(&state) else {
         return StatusCode::SERVICE_UNAVAILABLE.into_response();
     };
-    match create_page(state, Path(id), Json(req)).await {
+    match create_page(state, Extension(user), Path(id), Json(req)).await {
         Ok(page) => {
             let page = page.0;
             let mut response = axum::response::Html(format!(
@@ -130,30 +147,31 @@ pub(crate) async fn workspace_current_page_create(
             }
             response
         }
-        Err(_) => (StatusCode::BAD_REQUEST, "Failed to create page").into_response(),
+        Err(error) => error.into_response(),
     }
 }
 
 pub(crate) async fn workspace_commands() -> Html<String> {
     let commands = [
-        ("/text", "Text block", "📝"),
-        ("/heading1", "Heading 1", "🔠"),
-        ("/heading2", "Heading 2", "🔡"),
-        ("/todo", "To-do list", "☑️"),
-        ("/bullet", "Bulleted list", "•"),
-        ("/numbered", "Numbered list", "1."),
-        ("/quote", "Quote", "💬"),
-        ("/code", "Code block", "💻"),
-        ("/divider", "Divider", "—"),
-        ("/callout", "Callout", "💡"),
+        ("/text", "Text block", "📝", "workspace-command-text"),
+        ("/heading1", "Heading 1", "🔠", "workspace-command-heading1"),
+        ("/heading2", "Heading 2", "🔡", "workspace-command-heading2"),
+        ("/todo", "To-do list", "☑️", "workspace-command-todo"),
+        ("/bullet", "Bulleted list", "•", "workspace-command-bullet"),
+        ("/numbered", "Numbered list", "1.", "workspace-command-numbered"),
+        ("/quote", "Quote", "💬", "workspace-command-quote"),
+        ("/code", "Code block", "💻", "workspace-command-code"),
+        ("/divider", "Divider", "—", "workspace-command-divider"),
+        ("/callout", "Callout", "💡", "workspace-command-callout"),
     ];
     let mut html = String::from("<div class=\"command-list\">");
-    for (cmd, label, icon) in &commands {
+    for (cmd, label, icon, key) in &commands {
         html.push_str(&format!(
-            "<div class=\"command-item\" data-command=\"{cmd}\"><span class=\"command-icon\">{icon}</span><span class=\"command-label\">{label}</span><kbd>{cmd}</kbd></div>",
+            "<button type=\"button\" class=\"command-item\" data-command=\"{cmd}\"><span class=\"command-icon\">{icon}</span><span class=\"command-label\" data-i18n=\"{key}\">{label}</span><kbd>{cmd}</kbd></button>",
             cmd = html_escape(cmd),
             icon = html_escape(icon),
             label = html_escape(label),
+            key = html_escape(key),
         ));
     }
     html.push_str("</div>");
@@ -165,14 +183,19 @@ pub(crate) async fn workspace_current_invite(state: WorkspaceScope) -> Html<Stri
         return Html("<p>Workspace unavailable</p>".to_string());
     };
     Html(format!(
-        r##"<div class="invite-modal">
-        <div class="invite-modal-header"><h3>Invite Members</h3><button class="modal-close" onclick="closeWorkspaceModal()">×</button></div>
-        <form hx-post="/api/ui/workspaces/{id}/members/add" hx-target="#members-list" hx-swap="innerHTML">
-            <label>Email address</label>
-            <input type="email" name="email" placeholder="teammate@example.com" required />
-            <label>Role</label>
-            <select name="role"><option value="member">Member</option><option value="admin">Admin</option></select>
-            <button type="submit" class="btn-primary btn-sm">Send Invite</button>
+        r##"<div class="workspace-modal-card invite-modal" data-workspace-id="{id}">
+        <div class="invite-modal-header"><h3 data-i18n="workspace-invite-members">Invite members</h3><button type="button" class="modal-close" onclick="closeWorkspaceModal()">&times;</button></div>
+        <form hx-ext="json-enc" hx-post="/api/ui/workspaces/current/members" hx-swap="none" hx-on::after-request="if (event.detail.successful) {{ closeWorkspaceModal(); window.workspaceMembers && window.workspaceMembers.reload(); }}">
+            <label for="workspace-invite-user" data-i18n="workspace-member-user-id">User ID</label>
+            <input id="workspace-invite-user" type="text" name="user_id" placeholder="User UUID" data-i18n-placeholder="workspace-member-user-id-placeholder" required />
+            <label for="workspace-invite-role" data-i18n="workspace-member-role">Role</label>
+            <select id="workspace-invite-role" name="role" required>
+                <option value="viewer" data-i18n="workspace-role-viewer">Viewer</option>
+                <option value="commenter" data-i18n="workspace-role-commenter">Commenter</option>
+                <option value="editor" data-i18n="workspace-role-editor">Editor</option>
+                <option value="admin" data-i18n="workspace-role-admin">Admin</option>
+            </select>
+            <button type="submit" class="btn-primary btn-sm" data-i18n="workspace-add-member-submit">Add member</button>
         </form>
         </div>"##
     ))
@@ -252,16 +275,26 @@ pub struct PageEditorUpdate {
 /// PUT /api/ui/pages/:id/editor — persists title, blocks and the favorite flag.
 pub(crate) async fn workspace_page_update(
     state: WorkspaceScope,
+    Extension(user): Extension<AuthenticatedUser>,
     Path(page_id): Path<Uuid>,
     Json(req): Json<PageEditorUpdate>,
 ) -> axum::response::Response {
     use axum::response::IntoResponse;
-    let Some(page) = current_workspace_page(&state, page_id) else {
+    let Some(mut page) = current_workspace_page(&state, page_id) else {
         return (StatusCode::NOT_FOUND, "Page not found").into_response();
     };
     let Ok(mut conn) = state.pool.get() else {
         return (StatusCode::SERVICE_UNAVAILABLE, "Database unavailable").into_response();
     };
+    let user_id = actor_id(&user);
+    if let Err(error) = require_page_permission(
+        &mut conn,
+        &page,
+        user_id,
+        PagePermissionType::Edit,
+    ) {
+        return error.into_response();
+    }
 
     if req.blocks.as_ref().is_some_and(|blocks| !blocks.is_array()) {
         return (StatusCode::BAD_REQUEST, "Expected a block array").into_response();
@@ -273,27 +306,51 @@ pub(crate) async fn workspace_page_update(
     if let Some(trashed) = req.trashed {
         properties["trashed"] = serde_json::Value::Bool(trashed);
     }
+    let content_changed = req.title.is_some() || req.blocks.is_some();
+    if let Some(title) = req.title {
+        let title = title.trim().to_string();
+        if !title.is_empty() {
+            page.title = title;
+        }
+    }
+    if let Some(blocks) = req.blocks {
+        page.content = blocks;
+    }
+    let now = Utc::now();
     // Only write submitted fields, so updating a star cannot roll back a
     // simultaneous block save or the most recent visit.
+    let title_update = content_changed.then(|| aiworkspace_pages::title.eq(page.title.clone()));
+    let content_update = content_changed.then(|| aiworkspace_pages::content.eq(page.content.clone()));
     match diesel::update(
         aiworkspace_pages::table
             .filter(aiworkspace_pages::id.eq(page_id))
             .filter(aiworkspace_pages::workspace_id.eq(page.workspace_id)),
     )
     .set((
-        req.title.map(|title| aiworkspace_pages::title.eq(title)),
-        req.blocks
-            .map(|blocks| aiworkspace_pages::content.eq(blocks)),
+        title_update,
+        content_update,
         aiworkspace_pages::properties.eq(diesel::dsl::sql::<diesel::sql_types::Jsonb>(
             "properties || ",
         )
         .bind::<diesel::sql_types::Jsonb, _>(properties)),
-        aiworkspace_pages::updated_at.eq(Utc::now()),
+        aiworkspace_pages::updated_at.eq(now),
+        aiworkspace_pages::last_edited_by.eq(Some(user_id)),
     ))
     .execute(&mut conn)
     {
         Ok(0) => (StatusCode::NOT_FOUND, "Page not found").into_response(),
-        Ok(_) => Json(serde_json::json!({ "ok": true })).into_response(),
+        Ok(_) => {
+            if content_changed {
+                page.updated_at = now;
+                let _ = record_page_version(
+                    &mut conn,
+                    &page,
+                    user_id,
+                    Some("Edited in workspace"),
+                );
+            }
+            Json(serde_json::json!({ "ok": true })).into_response()
+        }
         Err(e) => {
             log::warn!("failed to save workspace page {page_id}: {e}");
             (StatusCode::INTERNAL_SERVER_ERROR, "Save failed").into_response()
@@ -510,12 +567,55 @@ pub(crate) fn render_blocks(page: Option<&DbWorkspacePage>) -> String {
     html
 }
 
-pub(crate) async fn workspace_templates() -> Html<String> {
-    Html(r##"<div class="workspace-modal-card">
-        <div class="invite-modal-header"><h3>Templates</h3><button class="modal-close" data-workspace-close>×</button></div>
-        <button class="btn" hx-post="/api/ui/workspaces/current/pages" hx-swap="none" hx-vals='{"template":"meeting","title":"Meeting notes"}'>Meeting notes</button>
-        <button class="btn" hx-post="/api/ui/workspaces/current/pages" hx-swap="none" hx-vals='{"template":"project","title":"Project brief"}'>Project brief</button>
-    </div>"##.to_string())
+pub(crate) async fn workspace_templates(state: WorkspaceScope) -> Html<String> {
+    let mut items = String::new();
+    for (key, fallback, template, title) in [
+        (
+            "workspace-template-meeting",
+            "Meeting notes",
+            "meeting",
+            "Meeting notes",
+        ),
+        (
+            "workspace-template-project",
+            "Project brief",
+            "project",
+            "Project brief",
+        ),
+    ] {
+        let vals = serde_json::json!({"template": template, "title": title}).to_string();
+        items.push_str(&format!(
+            r##"<button type="button" class="btn btn-secondary workspace-template-btn" hx-ext="json-enc" hx-post="/api/ui/workspaces/current/pages" hx-swap="none" hx-vals='{vals}' hx-on::after-request="if (event.detail.successful) closeWorkspaceModal()"><span data-i18n="{key}">{fallback}</span></button>"##,
+            vals = html_escape(&vals),
+            key = html_escape(key),
+            fallback = html_escape(fallback),
+        ));
+    }
+    if let Ok(mut conn) = state.pool.get() {
+        match list_branch_templates(&mut conn, state.branch_id) {
+            Ok(list) => {
+                for template in list {
+                    let vals = serde_json::json!({
+                        "template_id": template.id,
+                        "title": template.name,
+                    })
+                    .to_string();
+                    items.push_str(&format!(
+                        r##"<button type="button" class="btn btn-secondary workspace-template-btn" hx-ext="json-enc" hx-post="/api/ui/workspaces/current/pages" hx-swap="none" hx-vals='{vals}' hx-on::after-request="if (event.detail.successful) closeWorkspaceModal()"><span>{name}</span></button>"##,
+                        vals = html_escape(&vals),
+                        name = html_escape(&template.name),
+                    ));
+                }
+            }
+            Err(error) => log::warn!("failed to list workspace templates: {error}"),
+        }
+    }
+    Html(format!(
+        r##"<div class="workspace-modal-card">
+        <div class="invite-modal-header"><h3 data-i18n="workspace-templates">Templates</h3><button type="button" class="modal-close" onclick="closeWorkspaceModal()">&times;</button></div>
+        <div class="workspace-template-list">{items}</div>
+    </div>"##
+    ))
 }
 
 pub(crate) async fn workspace_trash(state: WorkspaceScope) -> Result<Html<String>, StatusCode> {
@@ -535,13 +635,16 @@ pub(crate) async fn workspace_trash(state: WorkspaceScope) -> Result<Html<String
         .load::<(Uuid, String)>(&mut conn)
         .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?;
     let mut html = String::from(
-        r#"<div class="workspace-modal-card"><div class="invite-modal-header"><h3>Trash</h3><button class="modal-close" data-workspace-close>×</button></div>"#,
+        r#"<div class="workspace-modal-card"><div class="invite-modal-header"><h3 data-i18n="workspace-trash">Trash</h3><button type="button" class="modal-close" onclick="closeWorkspaceModal()">&times;</button></div>"#,
     );
     if pages.is_empty() {
-        html.push_str("<p>Trash is empty.</p>");
+        html.push_str(r#"<p data-i18n="workspace-trash-empty">Trash is empty.</p>"#);
     }
     for (id, title) in pages {
-        html.push_str(&format!(r#"<div class="page-row"><span>{}</span><button class="btn" data-restore-page="{id}">Restore</button></div>"#, html_escape(&title)));
+        html.push_str(&format!(
+            r#"<div class="page-row"><span>{}</span><button type="button" class="btn btn-secondary btn-sm" data-restore-page="{id}" data-i18n="workspace-restore">Restore</button></div>"#,
+            html_escape(&title)
+        ));
     }
     html.push_str("</div>");
     Ok(Html(html))
@@ -581,6 +684,18 @@ pub fn configure_workspaces_ui_routes() -> Router<Arc<WorkspacesState>> {
         .route("/api/ui/pages/:page_id", get(page_detail))
         .route("/api/ui/workspaces/current", get(workspace_current_detail))
         .route(
+            "/api/ui/workspaces/current/switcher",
+            get(workspace_switcher),
+        )
+        .route(
+            "/api/ui/workspaces/current/switch",
+            post(workspace_current_switch),
+        )
+        .route(
+            "/api/ui/workspaces/current/create",
+            post(workspace_ui_create),
+        )
+        .route(
             "/api/ui/workspaces/current/pages",
             get(workspace_current_pages).post(workspace_current_page_create),
         )
@@ -590,7 +705,7 @@ pub fn configure_workspaces_ui_routes() -> Router<Arc<WorkspacesState>> {
         )
         .route(
             "/api/ui/workspaces/current/members",
-            get(workspace_current_members),
+            get(workspace_current_members).post(workspace_current_member_add),
         )
         .route(
             "/api/ui/workspaces/current/settings",
@@ -620,17 +735,31 @@ pub fn configure_workspaces_ui_routes() -> Router<Arc<WorkspacesState>> {
 
 pub(crate) async fn workspace_ui_create_page(
     state: WorkspaceScope,
+    Extension(user): Extension<AuthenticatedUser>,
     Path(workspace_id): Path<Uuid>,
     Json(req): Json<CreatePageRequest>,
-) -> axum::response::Html<String> {
-    match create_page(state, Path(workspace_id), Json(req)).await {
-        Ok(page) => axum::response::Html(format!(
-            "<div class='page-item' data-page-id='{}'>{}</div>",
-            page.0.id,
-            html_escape(&page.0.title)
-        )),
-        Err(_) => {
-            axum::response::Html("<div class='error'>Failed to create page</div>".to_string())
+) -> axum::response::Response {
+    use axum::response::IntoResponse;
+    match create_page(state, Extension(user), Path(workspace_id), Json(req)).await {
+        Ok(page) => {
+            let page = page.0;
+            let mut response = axum::response::Html(format!(
+                "<div class='page-item' data-page-id='{}'>{}</div>",
+                page.id,
+                html_escape(&page.title)
+            ))
+            .into_response();
+            if let Ok(value) = axum::http::HeaderValue::from_str(&format!(
+                r#"{{"pageCreated":{{"id":"{}"}}}}"#,
+                page.id
+            )) {
+                response.headers_mut().insert("HX-Trigger", value);
+            }
+            response
+        }
+        Err(error) => {
+            log::warn!("failed to create workspace page: {error}");
+            error.into_response()
         }
     }
 }

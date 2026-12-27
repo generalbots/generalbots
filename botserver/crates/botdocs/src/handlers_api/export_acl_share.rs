@@ -26,8 +26,20 @@ pub(crate) fn owner_display_name(state: &DocState, owner_id: &str) -> Option<Str
     let row = diesel::sql_query("SELECT username, email FROM users WHERE id::text = $1 LIMIT 1")
         .bind::<Text, _>(owner_id)
         .load::<OwnerRow>(&mut conn)
-        .ok()?
-        .pop()?;
+        .ok()
+        .and_then(|rows| rows.into_iter().next())
+        .or_else(|| {
+            diesel::sql_query(
+                "SELECT COALESCE(NULLIF(btrim(display_name), ''), NULLIF(btrim(username), ''), btrim(email)) AS username, \
+                        email \
+                 FROM user_email_accounts WHERE user_id::text = $1 \
+                 ORDER BY is_primary DESC, updated_at DESC LIMIT 1",
+            )
+            .bind::<Text, _>(owner_id)
+            .load::<OwnerRow>(&mut conn)
+            .ok()
+            .and_then(|rows| rows.into_iter().next())
+        })?;
     preferred_owner_label(&row.username, &row.email)
 }
 

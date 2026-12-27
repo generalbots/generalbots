@@ -1,0 +1,68 @@
+{
+  "issue": 4594,
+  "list_response": {
+    "providers": [
+      {
+        "id": "22222222-2222-4222-8222-222222222222",
+        "provider": "google",
+        "name": "Google",
+        "enabled": true,
+        "configured": true,
+        "usable": true,
+        "client_id": "google-client-id.apps.googleusercontent.com",
+        "microsoft_tenant": null,
+        "allowed_email_domains": ["example.com"],
+        "redirect_uri": "https://login.example.com/api/cloud/auth/oauth/google/callback",
+        "login_url": "/api/cloud/auth/oauth/google/start",
+        "callback_path": "/api/cloud/auth/oauth/google/callback",
+        "version": 3,
+        "secret_version": 2,
+        "updated_by": "root@example.com",
+        "updated_at": "2026-12-27T12:00:00Z"
+      },
+      {
+        "id": "33333333-3333-4333-8333-333333333333",
+        "provider": "microsoft",
+        "name": "Microsoft",
+        "enabled": true,
+        "configured": false,
+        "usable": false,
+        "client_id": "11111111-2222-3333-4444-555555555555",
+        "microsoft_tenant": "common",
+        "allowed_email_domains": [],
+        "redirect_uri": "https://login.example.com/api/cloud/auth/oauth/microsoft/callback",
+        "login_url": "/api/cloud/auth/oauth/microsoft/start",
+        "callback_path": "/api/cloud/auth/oauth/microsoft/callback",
+        "version": 1,
+        "secret_version": 0,
+        "updated_by": "root@example.com",
+        "updated_at": "2026-12-27T12:05:00Z"
+      }
+    ]
+  },
+  "test_outcomes": [
+    {
+      "provider": "google",
+      "ok": true,
+      "status": "ok",
+      "http_status": 200,
+      "message": "The provider discovery document is reachable and valid.",
+      "checked_at": "2026-12-27T12:10:00Z"
+    },
+    {
+      "provider": "microsoft",
+      "ok": false,
+      "status": "missing_secret",
+      "http_status": null,
+      "message": "Store an OAuth client secret in Vault before testing.",
+      "checked_at": "2026-12-27T12:11:00Z"
+    }
+  ],
+  "errors": {
+    "stale_version": { "error": "stale_version", "current_version": 4 },
+    "forbidden": { "error": "forbidden", "message": "Platform superadmin access is required." },
+    "invalid_tenant": { "error": "invalid_tenant" },
+    "invalid_redirect_uri": { "error": "invalid_redirect_uri" },
+    "not_found": { "error": "not_found" }
+  }
+}

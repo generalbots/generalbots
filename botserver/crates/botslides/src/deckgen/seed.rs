@@ -125,6 +125,7 @@ mod tests {
             transition: None,
             transition_config: None,
             media: None,
+            diagrams: Vec::new(),
         }
     }
 

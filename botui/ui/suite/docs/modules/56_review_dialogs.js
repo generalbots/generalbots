@@ -207,6 +207,9 @@
     });
     panel.appendChild(bulk);
     refresh();
+    if (window.DocsTextRevisions && typeof window.DocsTextRevisions.renderPanel === "function") {
+      window.DocsTextRevisions.renderPanel(panel);
+    }
   }
   NS.renderChanges = renderChanges;
 

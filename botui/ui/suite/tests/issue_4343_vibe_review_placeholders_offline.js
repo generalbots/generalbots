@@ -1,6 +1,21 @@
 "use strict";
 /* #4343 — localized Vibe review strings must receive Fluent parameters. */
+var fs = require("fs");
+var path = require("path");
 var h = require("./shared_ui_harness");
+var ROOT = path.resolve(__dirname, "../../../..");
+
+function parseFtl(locale, name) {
+  var text = fs.readFileSync(path.join(ROOT, "botlib/locales", locale, name + ".ftl"), "utf8");
+  var entries = {};
+  text.split(/\r?\n/).forEach(function (line) {
+    if (!line || line.charAt(0) === "#" || line.charAt(0) === " ") return;
+    var at = line.indexOf(" = ");
+    if (at === -1) return;
+    entries[line.slice(0, at).trim()] = line.slice(at + 3).trim();
+  });
+  return entries;
+}
 var test = h.test;
 var assert = h.assert;
 var makeDocument = h.makeDocument;
@@ -32,19 +47,7 @@ function localizedRun(locale) {
     clearTimeout: function (id) { timers.delete(id); }
   };
   win.gbT = function (key, fallback, params) {
-    var strings = locale === "en" ? {
-      "vibe-review-lines": "{ $count } line(s) in the diff",
-      "vibe-review-change-count": "Change { $current } of { $total }",
-      "vibe-review-state": "State: { $state }",
-      "vibe-review-ask-context": "Project: { $project } ({ $projectId }) · Branch: { $branch } · File: { $file }",
-      "vibe-review-snippet-context": "selected change: { $code }"
-    } : {
-      "vibe-review-lines": "{ $count } linha(s) no diff",
-      "vibe-review-change-count": "Alteração { $current } de { $total }",
-      "vibe-review-state": "Estado: { $state }",
-      "vibe-review-ask-context": "Projeto: { $project } ({ $projectId }) · Branch: { $branch } · Arquivo: { $file }",
-      "vibe-review-snippet-context": "alteração selecionada: { $code }"
-    };
+    var strings = parseFtl(locale, "vibe-run-review");
     var text = strings[key] || fallback || key;
     // Match i18n.tOr: localized Fluent messages interpolate in the translator.
     if (!Object.prototype.hasOwnProperty.call(strings, key)) return text;
@@ -117,6 +120,31 @@ test("English fallback and snippet opt-in keep localized variables resolved", as
   run.doc._ids.vibeReviewAsk.click();
   assert(run.mounted[1].context.indexOf("selected change: old") !== -1 &&
     run.mounted[1].context.indexOf("{ $") === -1, "opt-in adds only resolved selected change text");
+});
+
+test("all locale catalogs carry the review variables without raw placeholders", function () {
+  var locales = ["en", "it", "ru", "pt-BR", "es", "fr", "de", "ja", "ko", "zh-CN"];
+  var expected = {
+    "vibe-review-lines": ["count"],
+    "vibe-review-change-count": ["current", "total"],
+    "vibe-review-state": ["state"],
+    "vibe-review-ask-context": ["project", "projectId", "branch", "file"],
+    "vibe-review-snippet-context": ["code"],
+    "vibe-review-deploy-confirm": ["project"]
+  };
+  locales.forEach(function (locale) {
+    var strings = parseFtl(locale, "vibe-run-review");
+    Object.keys(expected).forEach(function (key) {
+      assert(strings[key], locale + " missing " + key);
+      expected[key].forEach(function (name) {
+        assert(new RegExp("\\{\\s*\\$\\s*" + name + "\\s*\\}").test(strings[key]),
+          locale + " " + key + " lacks " + name + " variable: " + strings[key]);
+      });
+    });
+  });
+  var ask = parseFtl("pt-BR", "vibe-run-review")["vibe-review-ask-context"];
+  assert(ask.indexOf("Projeto:") === 0 && ask.indexOf("{ $project }") !== -1,
+    "actual Portuguese catalog is exercised");
 });
 
 h.finish();

@@ -1,0 +1,11 @@
+{
+  "json": {
+    "errors": [],
+    "data": {
+      "id": "img123",
+      "name": "t3_img123",
+      "url": "https://i.redd.it/fixture.png",
+      "permalink": "/r/rust/comments/img123/fixture_image/"
+    }
+  }
+}

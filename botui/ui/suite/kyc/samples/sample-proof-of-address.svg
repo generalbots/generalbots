@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="640" height="400" viewBox="0 0 640 400" role="img" aria-label="Synthetic sample proof of address">
+  <rect width="640" height="400" rx="24" fill="#f4f6f9"/>
+  <rect x="24" y="24" width="592" height="352" rx="18" fill="#ffffff" stroke="#c9d2e0" stroke-width="2"/>
+  <text x="56" y="86" font-family="sans-serif" font-size="24" font-weight="700" fill="#182230">SAMPLE PROOF OF ADDRESS</text>
+  <text x="56" y="126" font-family="sans-serif" font-size="16" fill="#526071">Synthetic fixture — expired sample</text>
+  <rect x="56" y="164" width="528" height="18" fill="#e4ebf5"/>
+  <rect x="56" y="204" width="420" height="14" fill="#eef2f8"/>
+  <rect x="56" y="238" width="480" height="14" fill="#eef2f8"/>
+  <rect x="56" y="272" width="360" height="14" fill="#eef2f8"/>
+  <rect x="56" y="318" width="210" height="30" rx="8" fill="#fde8e8"/>
+  <text x="76" y="339" font-family="sans-serif" font-size="15" font-weight="700" fill="#9b1c1c">EXPIRED SAMPLE</text>
+  <text x="300" y="338" font-family="sans-serif" font-size="15" fill="#526071">SAMPLE-POA-0002</text>
+</svg>

@@ -22,6 +22,7 @@ pub mod front_page;
 pub mod history;
 pub mod kb;
 pub mod llm;
+pub mod llm_budget;
 pub mod mentions;
 pub mod native_args;
 #[cfg(all(feature = "agent-vm", feature = "drive"))]

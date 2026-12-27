@@ -29,17 +29,43 @@
     var cs = window.ChatState || {};
     return String(cs.currentSessionId || ("bot:" + (cs.currentBotId || "default")));
   }
-  function composer() {
-    return document.getElementById("messageInput");
+  function isClosingNode(node) {
+    var current = node;
+    while (current) {
+      if (current.classList && typeof current.classList.contains === "function" &&
+          current.classList.contains("closing")) return true;
+      if (current.dataset && current.dataset.gbChatClosing === "1") return true;
+      current = current.parentNode || null;
+    }
+    return false;
   }
   function chatRoot() {
-    return document.getElementById("window-body-chat") ||
+    if (typeof document.querySelectorAll === "function") {
+      var roots = document.querySelectorAll("#window-body-chat");
+      var live = null;
+      for (var i = 0; i < roots.length; i += 1) {
+        if (!isClosingNode(roots[i])) live = roots[i];
+      }
+      if (live) return live;
+    }
+    var root = document.getElementById("window-body-chat") ||
       document.getElementById("chat-app") || null;
+    return root && !isClosingNode(root) ? root : null;
+  }
+  function composer() {
+    var root = chatRoot();
+    if (root && typeof root.querySelector === "function") {
+      var inRoot = root.querySelector("#messageInput");
+      if (inRoot && inRoot.id === "messageInput") return inRoot;
+    }
+    var input = document.getElementById("messageInput");
+    return input && !isClosingNode(input) ? input : null;
   }
   function handoffReady() {
     var root = chatRoot();
     var input = composer();
     return !!(STATE.bound && input && input.isConnected !== false &&
+      !isClosingNode(input) &&
       root && root.dataset && root.dataset.gbChatAskReady === "1" &&
       root.dataset.gbChatSessionReady === "1");
   }
@@ -408,6 +434,17 @@
         STATE.ctx = null;
         var store = storage("sessionStorage");
         if (store) store.removeItem(RETURN_KEY);
+        render();
+      });
+      document.addEventListener("gb-window-close", function (event) {
+        if (window.GBChatAskAbout !== API) return;
+        if (!event || !event.detail || event.detail.id !== "chat") return;
+        if (STATE.ctx && STATE.ctx.notes && window.GBChatAskNotes) window.GBChatAskNotes.remove(STATE.ctx.notes);
+        STATE.ctx = null;
+        var store = storage("sessionStorage");
+        if (store) {
+          try { store.removeItem(RETURN_KEY); } catch (error) { /* ignore */ }
+        }
         render();
       });
       window.setInterval(function () {

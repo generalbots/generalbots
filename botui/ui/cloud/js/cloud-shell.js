@@ -9,7 +9,9 @@
   if (window.GBCloudShell && window.GBCloudShell.early) return;
   var api = window.GBCloudShell = window.GBCloudShell || {};
   api.early = true;
-  api.THEME_KEY = 'gb-cloud-theme';
+  api.THEME_KEY = 'gb-theme';
+  api.LEGACY_THEME_KEY = 'gb-cloud-theme';
+  api.THEME_COOKIE = 'gb-theme-pref';
   api.WORKSPACE_KEY = 'gb-cloud-workspace';
   api.PROVIDER_KEY = 'gb-cloud-provider';
   api.RAIL_KEY = 'gb-cloud-rail-collapsed';
@@ -30,6 +32,7 @@
     daily: { key: 'cloud-section-daily', fallback: 'Daily work' },
     subscriptions: { key: 'cloud-section-subscriptions', fallback: 'Subscriptions' },
     account: { key: 'cloud-section-account', fallback: 'Account' },
+    admin: { key: 'cloud-section-admin', fallback: 'Administration' },
     provider: { key: 'cloud-section-provider', fallback: 'Provider operations' }
   };
   api.SHARED_STYLES = [
@@ -61,9 +64,44 @@
     return fallback;
   };
 
+  function validThemePreference(value) {
+    return value === 'light' || value === 'dark' || value === 'system' ? value : '';
+  }
+
+  function themeCookieDomain() {
+    var host = '';
+    try { host = window.location.hostname || ''; } catch (_) { host = ''; }
+    if (!host || host === 'localhost' || /^[0-9.]+$/.test(host)) return '';
+    if (host === 'generalbots.org' || /(^|\.)generalbots\.org$/.test(host)) return '; Domain=.generalbots.org';
+    return '';
+  }
+
+  function readThemeCookie() {
+    try {
+      var match = String(document.cookie || '').match(/(?:^|;\s*)gb-theme-pref=([^;]+)/);
+      return match ? validThemePreference(decodeURIComponent(match[1])) : '';
+    } catch (_) {
+      return '';
+    }
+  }
+
+  function writeThemeCookie(preference) {
+    try {
+      var secure = window.location.protocol === 'https:' ? '; Secure' : '';
+      document.cookie = api.THEME_COOKIE + '=' + encodeURIComponent(preference) +
+        '; Path=/; Max-Age=31536000; SameSite=Lax' + themeCookieDomain() + secure;
+    } catch (_) { /* cookie unavailable */ }
+  }
+
+  api.themePreference = function () {
+    return validThemePreference(api.storageGet(api.THEME_KEY)) ||
+      validThemePreference(api.storageGet(api.LEGACY_THEME_KEY)) ||
+      readThemeCookie() ||
+      'system';
+  };
+
   api.resolveTheme = function () {
-    var pref = api.storageGet(api.THEME_KEY) || 'system';
-    if (pref !== 'light' && pref !== 'dark') pref = 'system';
+    var pref = api.themePreference();
     var resolved = pref;
     if (pref === 'system') {
       try {
@@ -82,9 +120,10 @@
   };
 
   api.applyTheme = function (preference) {
-    var pref = preference || 'system';
-    if (pref !== 'light' && pref !== 'dark') pref = 'system';
+    var pref = validThemePreference(preference) || 'system';
     api.storageSet(api.THEME_KEY, pref);
+    try { window.localStorage.removeItem(api.LEGACY_THEME_KEY); } catch (_) { /* storage unavailable */ }
+    writeThemeCookie(pref);
     var result = api.resolveTheme();
     try {
       window.dispatchEvent(new CustomEvent('gb:cloud-theme-changed', { detail: result }));
@@ -96,7 +135,7 @@
     try {
       var query = window.matchMedia('(prefers-color-scheme: dark)');
       var handler = function () {
-        if ((api.storageGet(api.THEME_KEY) || 'system') === 'system') {
+        if ((api.themePreference()) === 'system') {
           api.resolveTheme();
           try {
             window.dispatchEvent(new CustomEvent('gb:cloud-theme-changed', { detail: api.resolveTheme() }));
@@ -105,6 +144,11 @@
       };
       if (query && query.addEventListener) query.addEventListener('change', handler);
       else if (query && query.addListener) query.addListener(handler);
+      window.addEventListener('storage', function (event) {
+        if (event.key === api.THEME_KEY || event.key === api.LEGACY_THEME_KEY || event.key === null) {
+          api.resolveTheme();
+        }
+      });
     } catch (_) { /* matchMedia unavailable */ }
   }
 

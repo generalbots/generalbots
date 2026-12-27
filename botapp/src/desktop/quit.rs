@@ -9,7 +9,7 @@ use std::sync::{Arc, Condvar, Mutex};
 use std::time::{Duration, Instant};
 
 use log::{info, warn};
-use tauri::{AppHandle, Emitter, Manager, State};
+use tauri::{AppHandle, Emitter, Manager, Runtime, State};
 
 const QUIT_WAIT: Duration = Duration::from_secs(6);
 
@@ -141,7 +141,7 @@ pub fn desktop_quit_response(
 /// stuck renderer can never be killed silently.
 /// Start a coordinated quit from any host surface (tray, launcher button,
 /// menu accelerator). Returns false only when a previous request is active.
-pub fn request_quit(app: &AppHandle) -> bool {
+pub fn request_quit<R: Runtime>(app: &AppHandle<R>) -> bool {
     match app.try_state::<Arc<QuitCoordinator>>() {
         Some(coordinator) => begin_quit(app, coordinator.inner()).started,
         None => {
@@ -151,7 +151,7 @@ pub fn request_quit(app: &AppHandle) -> bool {
     }
 }
 
-fn begin_quit(app: &AppHandle, coordinator: &Arc<QuitCoordinator>) -> QuitStart {
+fn begin_quit<R: Runtime>(app: &AppHandle<R>, coordinator: &Arc<QuitCoordinator>) -> QuitStart {
     let labels: Vec<String> = app
         .webview_windows()
         .keys()
@@ -212,7 +212,7 @@ pub fn desktop_request_quit(
     begin_quit(&app, coordinator.inner())
 }
 
-fn finish_quit(app: &AppHandle) {
+fn finish_quit<R: Runtime>(app: &AppHandle<R>) {
     crate::desktop::tray::quit(app);
 }
 

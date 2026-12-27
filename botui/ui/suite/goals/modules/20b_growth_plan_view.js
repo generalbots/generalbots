@@ -200,9 +200,15 @@
     const root = G.rootBody();
     if (!root) return;
     G.currentDraft = draft;
+    const started = draft.publication && draft.publication.status &&
+      draft.publication.status !== "not_started";
+    const message = started
+      ? t("goals-plan-publication-cancelled-note",
+        "Publication cancelled. Existing live records are kept; nothing further will be sent or created.")
+      : t("goals-plan-cancelled",
+        "This plan draft was cancelled. Nothing was published.");
     root.innerHTML = '<div class="growth-plan-draft">' +
-      '<h3>' + escapeHtml(t("goals-plan-cancelled",
-        "This plan draft was cancelled. Nothing was published.")) + "</h3>" +
+      '<h3>' + escapeHtml(message) + "</h3>" +
       '<div class="form-actions"><button type="button" class="btn-primary" data-growth-plan-new>' +
         escapeHtml(t("goals-plan-create", "Create editable plan")) + "</button></div>" +
       G.manualFallbackHtml() + "</div>";

@@ -342,12 +342,14 @@ pub async fn handle_import_sheet(
 
     // #2522 — inspect and audit before the parser runs. The helper skips
     // CSV/TSV and legacy XLS, which are not packages.
+    let mut hostile_policy = upload_policy::HostileFilePolicy::default();
+    hostile_policy.allow_sheet_embedded_workbooks = true;
     audit_hostile_upload(
         effective,
         &upload.filename,
         &headers,
         "botsheet::import",
-        &upload_policy::HostileFilePolicy::default(),
+        &hostile_policy,
     )?;
 
     // #3194/#3192 — an import with extra fidelity information (binary drops,

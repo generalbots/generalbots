@@ -51,7 +51,7 @@ pub fn enable(
     })
 }
 
-fn seed_module(
+pub(super) fn seed_module(
     conn: &mut PgConnection,
     scope: &PackScope,
     run: Uuid,
@@ -59,12 +59,28 @@ fn seed_module(
 ) -> Result<usize, String> {
     match module {
         "pos" => seed_pos(conn, scope, run),
-        "products" => seed_products(conn, scope, run),
-        "people" => seed_people(conn, scope, run),
-        "calendar" => seed_calendar(conn, scope, run),
+        "products" => {
+            let base = seed_products(conn, scope, run)?;
+            let extra = super::common::seed_products_extra(conn, scope, run)?;
+            Ok(base + extra)
+        }
+        "people" => {
+            let base = seed_people(conn, scope, run)?;
+            let extra = super::common::seed_people_extra(conn, scope, run)?;
+            Ok(base + extra)
+        }
+        "calendar" => {
+            let base = seed_calendar(conn, scope, run)?;
+            let extra = super::common::seed_calendar_extra(conn, scope, run)?;
+            Ok(base + extra)
+        }
         "tickets" => seed_tickets(conn, scope, run),
-        "billing" => seed_billing(conn, scope, run),
-        other => Err(format!("unknown sample module {other}")),
+        "billing" => {
+            let base = seed_billing(conn, scope, run)?;
+            let extra = super::common::seed_billing_extra(conn, scope, run)?;
+            Ok(base + extra)
+        }
+        other => super::common::seed(conn, scope, run, other),
     }
 }
 
@@ -419,17 +435,18 @@ fn seed_billing(conn: &mut PgConnection, scope: &PackScope, run: Uuid) -> Result
     let invoice_id = row_id(branch, "billing", "invoice-1");
     sql_query(
         "INSERT INTO billing_invoices \
-         (id, org_id, branch_id, invoice_number, customer_id, customer_name, customer_email, \
+         (id, org_id, bot_id, branch_id, invoice_number, customer_id, customer_name, customer_email, \
           status, issue_date, due_date, subtotal, tax_rate, tax_amount, discount_percent, \
           discount_amount, total, amount_paid, amount_due, currency, notes, created_at, updated_at) \
-         VALUES ($1, $2, $3, $4, NULL, 'Sample Customer', 'customer@example.com', \
-                 'draft', CURRENT_DATE::text, (CURRENT_DATE + 30)::text, \
+         VALUES ($1, $2, $3, $4, $5, NULL, 'Sample Customer', 'customer@example.com', \
+                 'draft', CURRENT_DATE, CURRENT_DATE + 30, \
                  12.25, 0, 0, 0, 0, 12.25, 0, 12.25, 'BRL', 'Sample invoice: no payment is recorded', \
                  NOW(), NOW()) \
          ON CONFLICT (id) DO NOTHING",
     )
     .bind::<SqlUuid, _>(invoice_id)
     .bind::<SqlUuid, _>(scope.org_id)
+    .bind::<SqlUuid, _>(scope.bot_id)
     .bind::<SqlUuid, _>(branch)
     .bind::<Text, _>(format!("SAMPLE-INV-{suffix}"))
     .execute(conn)

@@ -41,6 +41,42 @@ fn start_trial_promotion_guard(app_state: Arc<AppState>) {
     std::hint::black_box(app_state);
 }
 
+/// Runs at boot and every 15 minutes, recomputing plan identity and
+/// over-limit usage so grandfathering and plan-review state stay current
+/// (#4651). Uses the existing background maintenance path; no admin route is
+/// required to keep the audit state fresh.
+fn start_entitlement_reconciliation_guard(app_state: Arc<AppState>) {
+    #[cfg(feature = "billing")]
+    {
+        let pool = app_state.conn.clone();
+        tokio::spawn(async move {
+            info!("Entitlement reconciliation maintenance job started (every 15 minutes)");
+            loop {
+                let scan_pool = pool.clone();
+                match tokio::task::spawn_blocking(move || {
+                    botbilling::entitlements::reconcile_entitlements_with_pool(&scan_pool)
+                })
+                .await
+                {
+                    Ok(Ok(report)) => info!(
+                        "Entitlement reconciliation: orgs={} overages={} plan_reviews={} cleared_overages={} cleared_plan_reviews={}",
+                        report.orgs_scanned,
+                        report.overages.len(),
+                        report.plan_reviews.len(),
+                        report.cleared_overages,
+                        report.cleared_plan_reviews
+                    ),
+                    Ok(Err(error)) => error!("Entitlement reconciliation failed: {}", error),
+                    Err(error) => error!("Entitlement reconciliation task failed: {}", error),
+                }
+                tokio::time::sleep(tokio::time::Duration::from_secs(900)).await;
+            }
+        });
+    }
+    #[cfg(not(feature = "billing"))]
+    std::hint::black_box(app_state);
+}
+
 /// Runs every 5 minutes and cleans provisional rows owned by abandoned
 /// unverified signup attempts (#4649). Deferred allocation prevents new rows;
 /// this sweep drains legacy in-flight attempts.
@@ -189,6 +225,7 @@ pub async fn start_background_services(
     crate::main_module::event_dispatcher::start_event_dispatcher(app_state.clone());
 
     start_trial_promotion_guard(app_state.clone());
+    start_entitlement_reconciliation_guard(app_state.clone());
     start_signup_cleanup_sweep(app_state.clone());
 
     // #1813 — the weekly notification digest. Without this the `email_digest`

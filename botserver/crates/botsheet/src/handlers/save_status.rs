@@ -10,7 +10,7 @@ use crate::auth::{resolve_user_id, SheetUser};
 use axum::extract::{Extension, Query, State};
 use axum::http::StatusCode;
 use axum::Json;
-use botsheet_core::state::{resolve_sheet_id, SaveBackState, SheetState};
+use botsheet_core::state::{load_persisted_sheet_by_id, resolve_sheet_id, SaveBackState, SheetState};
 use botsheet_core::types::LoadQuery;
 use std::sync::Arc;
 
@@ -41,14 +41,41 @@ pub async fn handle_save_status(
         ));
     }
 
-    let write_back = match state.on_save.as_ref() {
-        Some(hook) => hook.status(&user_id, &sheet_id).await,
-        None => SaveBackState::NoTarget,
+    // Load the persisted workbook first: a shared workbook lives under its
+    // owner's namespace, so the write-back marker must be looked up for that
+    // owner rather than the caller. A denied read never probes the marker.
+    let (calculation, status_owner) =
+        match load_persisted_sheet_by_id(&state, &user_id, &sheet_id).await {
+            Ok(sheet) => (
+                super::save_update::calculation_json(&sheet.worksheets),
+                Some(sheet.owner_id),
+            ),
+            Err(error) => {
+                log::debug!(
+                    "sheet save-status: calculation source unavailable for {sheet_id}: {error}"
+                );
+                let denied = error.to_ascii_lowercase().contains("access denied");
+                (
+                    super::save_update::calculation_not_checked(&error),
+                    if denied { None } else { Some(user_id) },
+                )
+            }
+        };
+    let write_back = match (state.on_save.as_ref(), status_owner) {
+        (Some(hook), Some(owner)) => hook.status(&owner, &sheet_id).await,
+        _ => SaveBackState::NoTarget,
     };
+    let source_update = super::save_update::source_update_json(&write_back);
     Ok(Json(serde_json::json!({
         "id": sheet_id,
         "pending": write_back.is_pending(),
         "code": write_back.response_code(),
         "write_back": write_back,
+        "source_update": source_update,
+        "calculation": calculation,
     })))
 }
+
+#[cfg(test)]
+#[path = "save_status_tests.rs"]
+mod tests;

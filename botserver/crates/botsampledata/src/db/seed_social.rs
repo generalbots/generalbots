@@ -1,5 +1,30 @@
 use super::*;
 
+fn is_kb_document_type(file_type: &str) -> bool {
+    matches!(file_type.trim().to_ascii_lowercase().as_str(), "kb" | "gbkb")
+}
+
+fn with_seeded_drive_file_entitlement(
+    conn: &mut diesel::PgConnection,
+    scopes: &Scopes,
+    file_type: &str,
+    body: impl FnOnce(&mut diesel::PgConnection) -> Result<(), String>,
+) -> Result<(), String> {
+    if !is_kb_document_type(file_type) {
+        return body(conn);
+    }
+    botbilling::entitlements::with_org_entitlement(
+        conn,
+        scopes.org_id,
+        Some(scopes.branch_id),
+        botbilling::entitlements::EntitlementResource::KbDocuments,
+        |tx| {
+            body(tx).map_err(botbilling::entitlements::EntitlementError::Database)
+        },
+    )
+    .map_err(|error| error.to_string())
+}
+
 pub(super) fn seed_social(conn: &mut diesel::PgConnection, s: &Scopes) -> Result<(), String> {
     let org = s.org_id;
     let user = s.user_id;
@@ -195,20 +220,23 @@ pub(super) fn seed_drive(conn: &mut diesel::PgConnection, s: &Scopes) -> Result<
     ] {
         let n = count(conn, "SELECT count(*) AS n FROM drive_files WHERE branch_id::text = $1 AND user_id::text = $2 AND file_path = $3", &[&s.branch_str, &s.user_str, path])?;
         if n == 0 {
-            sql_query(
-                "INSERT INTO drive_files (id, file_path, file_type, last_modified, file_size, indexed, user_id, scope, branch_id, path, name, mime_type, created_at, updated_at)
-                 VALUES ($1, $2, $3, NOW(), 245760, true, $4, 'user', $5, $6, $7, $8, NOW(), NOW())",
-            )
-                .bind::<SqlUuid, _>(Uuid::new_v4())
-                .bind::<Text, _>(path)
-                .bind::<Text, _>(ftype)
-                .bind::<SqlUuid, _>(user)
-                .bind::<SqlUuid, _>(branch)
-                .bind::<Text, _>(path.rsplit('/').next().map(|p| format!("/{}", p)).unwrap_or_else(String::new))
-                .bind::<Text, _>(name)
-                .bind::<Text, _>(mime)
-                .execute(conn)
-                .map_err(|e| e.to_string())?;
+            with_seeded_drive_file_entitlement(conn, s, ftype, |tx| {
+                sql_query(
+                    "INSERT INTO drive_files (id, file_path, file_type, last_modified, file_size, indexed, user_id, scope, branch_id, path, name, mime_type, created_at, updated_at)
+                     VALUES ($1, $2, $3, NOW(), 245760, true, $4, 'user', $5, $6, $7, $8, NOW(), NOW())",
+                )
+                    .bind::<SqlUuid, _>(Uuid::new_v4())
+                    .bind::<Text, _>(path)
+                    .bind::<Text, _>(ftype)
+                    .bind::<SqlUuid, _>(user)
+                    .bind::<SqlUuid, _>(branch)
+                    .bind::<Text, _>(path.rsplit('/').next().map(|p| format!("/{}", p)).unwrap_or_else(String::new))
+                    .bind::<Text, _>(name)
+                    .bind::<Text, _>(mime)
+                    .execute(tx)
+                    .map_err(|e| e.to_string())?;
+                Ok(())
+            })?;
         }
     }
     Ok(())
@@ -341,21 +369,39 @@ pub(super) fn seed_fiscal(conn: &mut diesel::PgConnection, s: &Scopes) -> Result
             &[&s.branch_str, path.as_str()],
         )?;
         if n == 0 {
-            sql_query(
-                "INSERT INTO drive_files (id, file_path, file_type, last_modified, file_size, indexed, user_id, scope, branch_id, path, name, mime_type, created_at, updated_at)
-                 VALUES ($1, $2, $3, NOW(), 245760, true, $4, 'user', $5, $6, $7, $8, NOW(), NOW())",
-            )
-            .bind::<SqlUuid, _>(Uuid::new_v4())
-            .bind::<Text, _>(path.clone())
-            .bind::<Text, _>(ftype)
-            .bind::<SqlUuid, _>(s.user_id)
-            .bind::<SqlUuid, _>(branch)
-            .bind::<Text, _>(path.rsplit('/').next().map(|p| format!("/{}", p)).unwrap_or_else(String::new))
-            .bind::<Text, _>(name)
-            .bind::<Text, _>(mime)
-            .execute(conn)
-            .map_err(|e| e.to_string())?;
+            with_seeded_drive_file_entitlement(conn, s, ftype, |tx| {
+                sql_query(
+                    "INSERT INTO drive_files (id, file_path, file_type, last_modified, file_size, indexed, user_id, scope, branch_id, path, name, mime_type, created_at, updated_at)
+                     VALUES ($1, $2, $3, NOW(), 245760, true, $4, 'user', $5, $6, $7, $8, NOW(), NOW())",
+                )
+                .bind::<SqlUuid, _>(Uuid::new_v4())
+                .bind::<Text, _>(path.clone())
+                .bind::<Text, _>(ftype)
+                .bind::<SqlUuid, _>(s.user_id)
+                .bind::<SqlUuid, _>(branch)
+                .bind::<Text, _>(path.rsplit('/').next().map(|p| format!("/{}", p)).unwrap_or_else(String::new))
+                .bind::<Text, _>(name)
+                .bind::<Text, _>(mime)
+                .execute(tx)
+                .map_err(|e| e.to_string())?;
+                Ok(())
+            })?;
         }
     }
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::is_kb_document_type;
+
+    #[test]
+    fn kb_document_types_are_classified_case_insensitively() {
+        for value in ["kb", "KB", " gbkb ", "GbKb"] {
+            assert!(is_kb_document_type(value), "{value:?}");
+        }
+        for value in ["pdf", "csv", "gbdrive", "knowledge", ""] {
+            assert!(!is_kb_document_type(value), "{value:?}");
+        }
+    }
 }

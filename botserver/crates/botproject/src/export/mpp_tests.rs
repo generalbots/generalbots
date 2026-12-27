@@ -114,6 +114,9 @@ fn save_copy_preflight_discloses_unsupported_fields_with_task_links() {
     let mut a = task(first);
     a.actual_start = Some(date(2026, 9, 4));
     a.actual_finish = Some(date(2026, 9, 4));
+    a.remaining_work_hours = Some(2.0);
+    a.actual_work
+        .push(DailyActualWork::manual(date(2026, 9, 4), 2.0));
     let mut b = task(second);
     b.fixed_cost = Some(100.0);
     let preflight = mpp_save_preflight(&project, &[a, b], &[], true);
@@ -122,21 +125,31 @@ fn save_copy_preflight_discloses_unsupported_fields_with_task_links() {
     assert!(!preflight.fidelity_established);
     assert!(!preflight.destructive_overwrite_allowed);
     assert!(preflight.source_bytes_preserved);
+    assert!(preflight.source_present);
     assert_eq!(preflight.affected_total, 3);
-    let actual = preflight
+    let actual_fields: Vec<&str> = preflight
         .unsupported_fields
         .iter()
-        .find(|field| field.field == "actual_dates")
-        .expect("actual dates disclosed");
-    assert_eq!(actual.affected_count, 1);
-    assert_eq!(actual.task_ids, vec![first]);
-    assert_eq!(actual.task_links, vec![format!("#task-{first}")]);
-    let cost = preflight
+        .map(|field| field.field.as_str())
+        .collect();
+    assert!(
+        !actual_fields.contains(&"actual_dates") && !actual_fields.contains(&"fixed_cost"),
+        "fields the candidate writer maps are not reported as dropped: {actual_fields:?}"
+    );
+    let remaining = preflight
         .unsupported_fields
         .iter()
-        .find(|field| field.field == "fixed_cost")
-        .expect("fixed cost disclosed");
-    assert_eq!(cost.task_ids, vec![second]);
+        .find(|field| field.field == "remaining_work")
+        .expect("remaining work disclosed");
+    assert_eq!(remaining.affected_count, 1);
+    assert_eq!(remaining.task_ids, vec![first]);
+    assert_eq!(remaining.task_links, vec![format!("#task-{first}")]);
+    let actual_work = preflight
+        .unsupported_fields
+        .iter()
+        .find(|field| field.field == "actual_work")
+        .expect("time-phased actual work disclosed");
+    assert_eq!(actual_work.task_ids, vec![first]);
     assert!(preflight
         .actions
         .iter()
@@ -145,7 +158,7 @@ fn save_copy_preflight_discloses_unsupported_fields_with_task_links() {
 }
 
 #[test]
-fn preflight_counts_calendar_exceptions_and_calendars() {
+fn preflight_maps_calendar_rules_and_flags_only_orphan_calendars() {
     let mut project = project();
     project.settings.holidays = vec![date(2026, 9, 7)];
     project.settings.calendar_exceptions = vec![CalendarException {
@@ -162,17 +175,58 @@ fn preflight_counts_calendar_exceptions_and_calendars() {
         exceptions: Vec::new(),
         source: crate::types::SourceIdentity::default(),
     }];
-    let preflight = mpp_save_preflight(&project, &[], &[], false);
-    let exceptions = preflight
+    let first = Uuid::from_u128(12);
+    let mut task = task(first);
+    task.meta.calendar_uid = Some(2);
+    let resource = |id: u128, calendar_uid: i32| Resource {
+        id: Uuid::from_u128(id),
+        project_id: project.id,
+        user_id: None,
+        name: format!("Resource {id}"),
+        resource_type: ResourceType::Work,
+        email: None,
+        max_units: 100.0,
+        standard_rate: None,
+        overtime_rate: None,
+        cost_per_use: None,
+        calendar_id: None,
+        created_at: Utc::now(),
+        meta: ResourceMeta {
+            calendar_uid: Some(calendar_uid),
+            ..ResourceMeta::default()
+        },
+    };
+    let preflight =
+        mpp_save_preflight(&project, &[task], &[resource(1, 2), resource(2, 99)], false);
+    assert!(!preflight.source_present);
+    assert!(
+        !preflight.source_bytes_preserved,
+        "a project with no retained source cannot claim preserved source bytes"
+    );
+    let reported: Vec<&str> = preflight
         .unsupported_fields
         .iter()
-        .find(|field| field.field == "calendar_exceptions")
-        .expect("calendar exceptions disclosed");
-    assert_eq!(exceptions.affected_count, 1, "duplicate holiday dates count once");
-    assert!(preflight
+        .map(|field| field.field.as_str())
+        .collect();
+    assert!(
+        !reported.contains(&"calendar_exceptions")
+            && !reported.contains(&"calendars")
+            && !reported.contains(&"working_windows"),
+        "calendar rules mapped by the writer are not reported as dropped: {reported:?}"
+    );
+    let task_calendars = preflight
         .unsupported_fields
         .iter()
-        .any(|field| field.field == "calendars" && field.affected_count == 1));
+        .find(|field| field.field == "task_calendars")
+        .expect("task calendar references disclosed");
+    assert_eq!(task_calendars.task_ids, vec![first]);
+    assert_eq!(task_calendars.task_links, vec![format!("#task-{first}")]);
+    let resource_calendars = preflight
+        .unsupported_fields
+        .iter()
+        .find(|field| field.field == "resource_calendars")
+        .expect("orphan resource calendar disclosed");
+    assert_eq!(resource_calendars.affected_count, 1);
 }
 
 #[test]
@@ -218,4 +272,26 @@ fn validation_rejects_xml_renamed_and_original_bytes_after_edits() {
     let mut changed = native_header();
     changed[100] = 1;
     assert!(validate_mpp_copy_output(project.id, Some(&original), &changed, true).is_ok());
+}
+
+#[test]
+fn agent_export_action_wording_never_claims_edited_mpp_was_saved() {
+    assert!(
+        !MPP_NATIVE_WRITE_VERIFIED,
+        "this test asserts the current build has native MPP write disabled"
+    );
+    let wording = export_action_wording();
+    assert!(wording.contains("editable internal project plan"));
+    assert!(wording.contains("Native Microsoft Project (.mpp) write is disabled"));
+    assert!(wording.contains("no edited .mpp file was saved"));
+    assert!(wording.contains("Project XML (.xml) copy"));
+    assert!(wording.contains("byte-preserving XML copy"));
+    assert!(wording.contains("regenerated Project XML copy"));
+    assert!(!wording.contains("write is verified"));
+    assert!(!wording.contains("saved an edited .mpp"));
+
+    let verified = export_action_wording_for(true);
+    assert!(verified.contains("write is verified"));
+    assert!(!verified.contains("disabled"));
+    assert!(!verified.contains("no edited .mpp file was saved"));
 }

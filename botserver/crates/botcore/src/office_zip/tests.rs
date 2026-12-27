@@ -21,6 +21,9 @@ const EDITED: &str = "xl/worksheets/sheet1.xml";
 const STORED_MEDIA: &str = "xl/media/relatórios/日本語.png";
 const MEDIA_DIR: &str = "xl/media/relatórios/";
 const COMMENT: &str = "general-bots container comment #3266";
+const ZIP64_COMMENT: &str = "general-bots zip64 comment #3266";
+const ZIP64_TIME: u16 = 0x4D2B;
+const ZIP64_DATE: u16 = 0x1AB1;
 
 fn unusual_mtime() -> DateTime {
     DateTime::from_date_and_time(1993, 5, 17, 9, 41, 23).expect("a valid zip timestamp")
@@ -71,6 +74,104 @@ fn crafted_package() -> Vec<u8> {
         zip.finish().expect("finish");
     }
     buffer.into_inner()
+}
+
+macro_rules! put {
+    ($out:expr, $($value:expr),+ $(,)?) => {
+        $( $out.extend_from_slice(&($value).to_le_bytes()); )+
+    };
+}
+
+fn crc32(data: &[u8]) -> u32 {
+    let mut crc = 0xFFFF_FFFFu32;
+    for &byte in data {
+        crc ^= u32::from(byte);
+        for _ in 0..8 {
+            let mask = (crc & 1).wrapping_neg();
+            crc = (crc >> 1) ^ (0xEDB8_8320 & mask);
+        }
+    }
+    !crc
+}
+
+/// A minimal ZIP64 writer for a stored-only fixture, so the test does not rely
+/// on the same writer implementation that the rewrite path uses.
+struct RawZip64 {
+    locals: Vec<u8>,
+    central: Vec<u8>,
+    count: u64,
+}
+
+impl RawZip64 {
+    fn new() -> Self {
+        Self { locals: Vec::new(), central: Vec::new(), count: 0 }
+    }
+
+    fn add_stored(&mut self, name: &str, data: &[u8], mode: u32) {
+        let offset = self.locals.len() as u64;
+        let crc = crc32(data);
+        let name_len = name.len() as u16;
+        let size = data.len() as u64;
+
+        let local = &mut self.locals;
+        put!(
+            local,
+            0x0403_4b50u32, 45u16, 0x0800u16, 0u16, ZIP64_TIME, ZIP64_DATE, crc,
+            0xFFFF_FFFFu32, 0xFFFF_FFFFu32, name_len, 20u16
+        );
+        local.extend_from_slice(name.as_bytes());
+        put!(local, 0x0001u16, 16u16, size, size);
+        local.extend_from_slice(data);
+
+        let central = &mut self.central;
+        put!(
+            central,
+            0x0201_4b50u32, 0x032Du16, 45u16, 0x0800u16, 0u16, ZIP64_TIME, ZIP64_DATE,
+            crc, 0xFFFF_FFFFu32, 0xFFFF_FFFFu32, name_len, 28u16, 0u16, 0u16, 0u16,
+            mode << 16, 0xFFFF_FFFFu32
+        );
+        central.extend_from_slice(name.as_bytes());
+        put!(central, 0x0001u16, 24u16, size, size, offset);
+        self.count += 1;
+    }
+
+    fn finish(mut self, comment: &str) -> Vec<u8> {
+        let cd_offset = self.locals.len() as u64;
+        let cd_size = self.central.len() as u64;
+        self.locals.extend_from_slice(&self.central);
+        let zip64_offset = self.locals.len() as u64;
+        let out = &mut self.locals;
+        put!(
+            out,
+            0x0606_4b50u32, 44u64, 0x032Du16, 45u16, 0u32, 0u32, self.count, self.count,
+            cd_size, cd_offset, 0x0706_4b50u32, 0u32, zip64_offset, 1u32,
+            0x0605_4b50u32, 0u16, 0u16, 0xFFFFu16, 0xFFFFu16, 0xFFFF_FFFFu32,
+            0xFFFF_FFFFu32, comment.len() as u16
+        );
+        out.extend_from_slice(comment.as_bytes());
+        self.locals
+    }
+}
+
+fn zip64_package() -> Vec<u8> {
+    let mut zip = RawZip64::new();
+    zip.add_stored("[Content_Types].xml", b"<Types/>", 0o100644);
+    zip.add_stored(
+        STORED_MEDIA,
+        b"\x89PNG\r\n\x1a\n\x00\x02zip64-payload",
+        0o100644,
+    );
+    zip.add_stored("xl/theme/theme1.xml", b"<a:theme/>", 0o100644);
+    zip.add_stored(EDITED, b"<worksheet><v>1</v></worksheet>", 0o100644);
+    zip.finish(ZIP64_COMMENT)
+}
+
+fn compressed_payload(bytes: &[u8], name: &str) -> Vec<u8> {
+    let mut archive = ZipArchive::new(Cursor::new(bytes.to_vec())).expect("zip");
+    let entry = archive.by_name(name).expect("entry");
+    let start = entry.data_start().expect("data offset") as usize;
+    let end = start + entry.compressed_size() as usize;
+    bytes[start..end].to_vec()
 }
 
 /// The raw local-file-header plus compressed payload of one entry — comparing
@@ -186,6 +287,85 @@ fn a_save_with_no_edit_returns_the_same_bytes() {
         merged, original,
         "an empty edit list must not touch the container"
     );
+}
+
+#[test]
+fn no_op_replacements_and_write_package_keep_the_original_bytes() {
+    let original = crafted_package();
+    let same = rewrite_package(&original, &[EDITED], |_, content| Ok(Some(content.to_vec())))
+        .expect("rewrite");
+    assert_eq!(same, original, "an identical replacement must not repack");
+
+    let entries = read_entries(&original).expect("read package");
+    let written = write_package(&original, &entries).expect("write package");
+    assert_eq!(written, original, "an unchanged list must return the original");
+
+    let content = read_part_bytes(&original, EDITED).expect("read").expect("part");
+    let mut edits = PackageEdits::new();
+    edits.put(EDITED, content);
+    edits.remove("xl/does-not-exist.xml");
+    edits.put("xl/does-not-exist.xml", b"ignored".to_vec());
+    let merged = rewrite_package_editing(&original, &edits).expect("edits");
+    assert_eq!(merged, original, "no-op edits must not rebuild the archive");
+}
+
+#[test]
+fn zip64_archive_keeps_untouched_members_metadata_order_and_comment() {
+    let original = zip64_package();
+    assert!(
+        original.windows(4).any(|window| window == b"PK\x06\x06".as_slice()),
+        "the fixture must carry a ZIP64 end record"
+    );
+    let names = part_names(&original).expect("names");
+    let expected = ["[Content_Types].xml", STORED_MEDIA, "xl/theme/theme1.xml", EDITED];
+    assert_eq!(names, expected.map(|name| name.to_string()).to_vec());
+    let merged = rewrite_package(&original, &[EDITED], |_, _| {
+        Ok(Some(b"<worksheet><v>99</v></worksheet>".to_vec()))
+    })
+    .expect("rewrite zip64 package");
+
+    assert_eq!(part_names(&merged).expect("names"), names, "order must not change");
+    for name in names.iter().filter(|name| name.as_str() != EDITED) {
+        assert_eq!(compressed_payload(&original, name), compressed_payload(&merged, name));
+        assert_eq!(metadata(&original, name), metadata(&merged, name));
+    }
+    assert_eq!(text_of(&merged, "xl/theme/theme1.xml"), "<a:theme/>");
+    assert_eq!(
+        read_part_bytes(&merged, STORED_MEDIA).expect("read media").as_deref(),
+        Some(&b"\x89PNG\r\n\x1a\n\x00\x02zip64-payload"[..]),
+        "the untouched stored media must reopen byte-identically"
+    );
+    assert_eq!(metadata(&original, EDITED), metadata(&merged, EDITED));
+    assert_eq!(text_of(&merged, EDITED), "<worksheet><v>99</v></worksheet>");
+    assert_eq!(comment(&merged), ZIP64_COMMENT.as_bytes());
+}
+
+#[test]
+fn write_package_appends_new_entries_in_caller_order() {
+    let original = crafted_package();
+    let mut entries = read_entries(&original).expect("read package");
+    entries.push(("xl/worksheets/sheet2.xml".to_string(), b"<worksheet/>".to_vec()));
+    entries.push(("customXml/item1.xml".to_string(), b"<root/>".to_vec()));
+    let merged = write_package(&original, &entries).expect("write package");
+
+    let names = part_names(&merged).expect("names");
+    let tail: Vec<&str> = names[names.len() - 2..].iter().map(String::as_str).collect();
+    assert_eq!(tail, vec!["xl/worksheets/sheet2.xml", "customXml/item1.xml"]);
+    for name in part_names(&original).expect("names") {
+        assert_eq!(raw_entry(&original, &name), raw_entry(&merged, &name));
+    }
+}
+
+#[test]
+fn malformed_archives_are_refused_without_panicking() {
+    let garbage = b"PK\x03\x04not a complete archive";
+    assert!(read_entries(garbage).is_err());
+    assert!(read_part_bytes(garbage, EDITED).is_err());
+    let mut edits = PackageEdits::new();
+    edits.put(EDITED, b"<worksheet/>".to_vec());
+    assert!(rewrite_package_editing(garbage, &edits).is_err());
+    assert!(write_package(garbage, &[]).is_err());
+    assert!(rewrite_package(garbage, &[EDITED], |_, _| Ok(Some(b"x".to_vec()))).is_err());
 }
 
 #[test]

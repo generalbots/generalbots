@@ -271,11 +271,62 @@
     return rows.join("\n");
   }
 
+  // #4836 — write TSV plus styled HTML and keep a structured payload for
+  // Paste Special so formulas, formats and values survive in-app copy/paste.
+  function buildClipboardPayload() {
+    const g = grid();
+    const sel = window.SheetAdvanced ? window.SheetAdvanced.getSelection() : null;
+    const P = window.GBSheetPasteSpecial;
+    if (!g || !sel || !P || typeof P.serializeRange !== "function") return null;
+    const cells = [];
+    for (let r = sel.startRow; r <= sel.endRow; r++) {
+      for (let c = sel.startCol; c <= sel.endCol; c++) {
+        const d = g.cells.get(r + "," + c) || {};
+        cells.push({
+          row: r,
+          col: c,
+          value: d.value != null ? String(d.value) : "",
+          formula: d.formula || null,
+          style: d.style ? Object.assign({}, d.style) : null,
+          format: d.format != null ? String(d.format) : null
+        });
+      }
+    }
+    return P.serializeRange(cells, {
+      startRow: sel.startRow, startCol: sel.startCol,
+      endRow: sel.endRow, endCol: sel.endCol
+    });
+  }
+
+  async function writeClipboardFlavors(text, html) {
+    const nav = typeof navigator !== "undefined" ? navigator : null;
+    if (html && nav && nav.clipboard && typeof nav.clipboard.write === "function" &&
+        typeof ClipboardItem !== "undefined") {
+      try {
+        await nav.clipboard.write([new ClipboardItem({
+          "text/plain": new Blob([text], { type: "text/plain" }),
+          "text/html": new Blob([html], { type: "text/html" })
+        })]);
+        return;
+      } catch (_) { /* clipboard.write can be denied; fall back to text */ }
+    }
+    if (typeof gbCopyText === "function") {
+      await gbCopyText(text);
+      return;
+    }
+    if (nav && nav.clipboard && typeof nav.clipboard.writeText === "function") {
+      await nav.clipboard.writeText(text);
+    }
+  }
+
   async function copySelection() {
     const text = buildClipboardText();
     if (!text) return;
+    const payload = buildClipboardPayload();
+    if (payload) window.__gbClipboardPayload = payload;
+    else delete window.__gbClipboardPayload;
     window.__gbClipboard = text;
-    await gbCopyText(text);
+    await writeClipboardFlavors(text, payload ? payload.html : "");
   }
 
   function cutSelection() {
@@ -304,47 +355,10 @@
   }
 
   async function pasteToSelection() {
-    const g = grid();
-    const sel = window.SheetAdvanced ? window.SheetAdvanced.getSelection() : null;
-    if (!sel || !g) return;
-    let text = "";
-    try {
-      text = await navigator.clipboard.readText();
-    } catch (_) {
-      text = window.__gbClipboard || "";
+    if (window.SheetClipboardPaste && typeof window.SheetClipboardPaste.run === "function") {
+      return window.SheetClipboardPaste.run();
     }
-    if (!text) return;
-    const lines = text.split(/\r?\n/);
-    while (lines.length && lines[lines.length - 1] === "") lines.pop();
-    const touched = [];
-    for (let i = 0; i < lines.length; i++) {
-      const cols = lines[i].split("\t");
-      for (let j = 0; j < cols.length; j++) {
-        const r = sel.startRow + i;
-        const c = sel.startCol + j;
-        if (r >= g.totalRows || c >= g.totalCols) continue;
-        touched.push(r + "," + c);
-      }
-    }
-    if (!touched.length) return;
-    beginBulk("Paste", touched);
-    const updates = [];
-    for (let i = 0; i < lines.length; i++) {
-      const cols = lines[i].split("\t");
-      for (let j = 0; j < cols.length; j++) {
-        const r = sel.startRow + i;
-        const c = sel.startCol + j;
-        if (r >= g.totalRows || c >= g.totalCols) continue;
-        const val = cols[j];
-        const ref = colName(c) + (r + 1);
-        g.cells.set(r + "," + c, val.startsWith("=") ? { value: "", formula: val } : { value: val });
-        updates.push(api().updateCell(ref, val));
-      }
-    }
-    return Promise.all(updates).then(function () {
-      if (window.SheetCore && window.SheetCore.refreshGrid) window.SheetCore.refreshGrid();
-      endBulk();
-    });
+    return null;
   }
 
   function clearSelectionCells() {
@@ -394,12 +408,20 @@
     const t = e.target;
     if (t && (t.tagName === "INPUT" || t.tagName === "TEXTAREA" || t.tagName === "SELECT" || t.isContentEditable)) return;
     const mod = e.ctrlKey || e.metaKey;
+    if (mod && window.GBBotPlugin) {
+      window.GBBotPlugin.onClipboardShortcut(e, { app: "sheets", surface: g.root || g.body || null });
+    }
     if (mod && e.key.toLowerCase() === "c") {
       e.preventDefault();
       copySelection();
     } else if (mod && e.key.toLowerCase() === "x") {
       e.preventDefault();
       cutSelection();
+    } else if (mod && e.key.toLowerCase() === "v" && (e.altKey || e.shiftKey)) {
+      e.preventDefault();
+      if (window.SheetPasteSpecial && typeof window.SheetPasteSpecial.open === "function") {
+        window.SheetPasteSpecial.open();
+      }
     } else if (mod && e.key.toLowerCase() === "v") {
       e.preventDefault();
       pasteToSelection();

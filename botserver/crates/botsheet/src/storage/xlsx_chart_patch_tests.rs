@@ -71,6 +71,41 @@ fn chart_spreadsheet() -> Spreadsheet {
 }
 
 #[test]
+fn preserve_path_regenerates_scatter_with_xy_refs() {
+    let base = chart_spreadsheet();
+    let package = convert_to_xlsx(&base).expect("initial xlsx");
+    let mut imported = import_spreadsheet_bytes(&package, "chart.xlsx", "owner")
+        .expect("import chart package");
+    imported.source_bytes = Some(package.clone());
+    let chart = imported.worksheets[0]
+        .charts
+        .as_mut()
+        .and_then(|charts| charts.first_mut())
+        .expect("imported chart");
+    let part = chart
+        .definition
+        .as_ref()
+        .expect("definition")
+        .part
+        .clone();
+    chart.chart_type = "scatter".to_string();
+    if let Some(definition) = chart.definition.as_mut() {
+        definition.chart_type = "scatter".to_string();
+        definition.raw_type = "scatterChart".to_string();
+    }
+    let produced = produce_xlsx(&imported).expect("preserve export");
+    assert_eq!(produced.plan, XlsxPlan::Preserve);
+    let entries = botcore::office_zip::read_entries(&produced.bytes).expect("entries");
+    let xml = entries
+        .iter()
+        .find(|(name, _)| name == &part)
+        .map(|(_, data)| String::from_utf8_lossy(data).into_owned())
+        .expect("chart part regenerated");
+    assert!(xml.contains("<c:scatterChart"), "{xml}");
+    assert!(xml.contains("<c:xVal>") && xml.contains("<c:yVal>"), "{xml}");
+}
+
+#[test]
 fn preserve_path_patches_title_without_dropping_chart_bindings() {
     let base = chart_spreadsheet();
     let package = convert_to_xlsx(&base).expect("initial xlsx");

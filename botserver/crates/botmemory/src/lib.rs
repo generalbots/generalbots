@@ -14,8 +14,10 @@ pub mod import;
 pub mod models;
 pub mod recall;
 pub mod schema;
+pub mod seed;
 pub mod state;
 pub mod store;
+pub mod vector;
 
 use std::sync::Arc;
 
@@ -23,6 +25,7 @@ use std::sync::Arc;
 pub use botlib::db_pool::DbPool;
 
 pub use state::{LlmFn, MemoryService};
+pub use seed::{seed_sample, SeedReport};
 
 /// Builds the memory router over a shared service instance. The integrator
 /// merges this router into the server and wires `llm_generate` from the

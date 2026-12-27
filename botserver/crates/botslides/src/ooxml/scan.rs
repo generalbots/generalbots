@@ -14,12 +14,39 @@
 
 use super::format::{scan_format, ShapeFormat};
 
+pub use super::picture_scan::{
+    scan_chart_rotations, scan_picture_frames, scan_picture_rotations,
+};
+pub use super::shape_identity::{
+    duplicate_shape_id, shape_identity_issue, ShapeIdentityIssue,
+};
+
+#[derive(Debug, Clone, PartialEq, Eq, Default)]
+pub struct ParagraphRunMeta {
+    /// Exact `<a:rPr …>` element of the run, or empty when absent.
+    pub style: String,
+    /// True when the run is an `a:fld` field (cached text is protected).
+    pub field: bool,
+    /// True when the run carries an `a:hlinkClick` hyperlink.
+    pub link: bool,
+    /// True when an `a:br` precedes this run inside the paragraph.
+    pub line_break_before: bool,
+}
+
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Paragraph {
     /// Unescaped concatenation of every `<a:t>` run in the paragraph.
     pub text: String,
     /// Byte ranges of the run *contents* (not the tags) inside the scanned XML.
     pub runs: Vec<(usize, usize)>,
+    /// True when the paragraph contains an `a:fld` field. Its `a:t` text is a
+    /// cached field value, not editable plain text.
+    pub field: bool,
+    /// Byte lengths of each run's unescaped text, in `runs` order. Their sum
+    /// is `text.len()`; used to map a minimal edit onto one run.
+    pub run_lengths: Vec<usize>,
+    /// Per-run style/protection metadata, parallel to `runs` (#4845).
+    pub run_meta: Vec<ParagraphRunMeta>,
     /// Byte range of the whole `<a:p …>…</a:p>` element.
     pub start: usize,
     pub end: usize,
@@ -62,6 +89,9 @@ pub struct Shape {
     /// Run and paragraph formatting of the shape, with the byte ranges a
     /// formatting patch rewrites (#3268).
     pub format: ShapeFormat,
+    /// True when the shape carries a `p:spPr` that a fill patch can splice a
+    /// fill child into (#4194).
+    pub fill_writable: bool,
     /// Authored rotation in degrees (`a:xfrm/@rot`), for change detection.
     pub rotation: f64,
     /// Nonvisual shape id (`p:cNvPr/@id`) when present (#4260).
@@ -115,7 +145,7 @@ pub fn shape_blocks(xml: &str) -> Vec<(usize, usize)> {
 /// Byte ranges of every block that opens with `open` and closes with `close`,
 /// in document order. `find_open` rejects longer names sharing the prefix, so
 /// `<p:spPr>` is not a shape and `<a:trPr>` is not a table row.
-fn block_ranges(xml: &str, open: &str, close: &str) -> Vec<(usize, usize)> {
+pub(super) fn block_ranges(xml: &str, open: &str, close: &str) -> Vec<(usize, usize)> {
     let mut out = Vec::new();
     let mut cursor = 0;
     while let Some(start) = find_open(xml, cursor, open) {
@@ -149,6 +179,7 @@ pub fn scan_shapes(xml: &str) -> Vec<Shape> {
                 grouped: group_depth_before(xml, start) > 0,
                 placeholder: placeholder_type(block),
                 format: scan_format(xml, start, end),
+                fill_writable: find_open_tag(block, 0, "<p:spPr").is_some(),
                 rotation: shape_rotation(block),
                 id: shape_id(block),
             }
@@ -169,7 +200,7 @@ fn shape_id(block: &str) -> Option<u32> {
         })
 }
 
-fn shape_rotation(block: &str) -> f64 {
+pub(super) fn shape_rotation(block: &str) -> f64 {
     // A `p:sp` carries `a:xfrm`; a picture / table / chart graphic frame
     // carries `p:xfrm` (or `a:xfrm` for the picture's own `p:spPr`).
     let open = match (find_open(block, 0, "<a:xfrm"), find_open(block, 0, "<p:xfrm")) {
@@ -195,72 +226,6 @@ pub(super) fn xfrm_rotation(block: &str) -> f64 {
     shape_rotation(block)
 }
 
-/// Authored rotation of every picture (`p:pic`) in a slide, in document order.
-pub fn scan_picture_rotations(xml: &str) -> Vec<f64> {
-    block_ranges(xml, "<p:pic", "</p:pic>")
-        .into_iter()
-        .map(|(start, end)| shape_rotation(&xml[start..end]))
-        .collect()
-}
-
-/// Authored rotation of every chart frame (`p:graphicFrame` with `c:chart`) in
-/// a slide, in document order.
-pub fn scan_chart_rotations(xml: &str) -> Vec<f64> {
-    block_ranges(xml, "<p:graphicFrame", "</p:graphicFrame>")
-        .into_iter()
-        .map(|(start, end)| &xml[start..end])
-        .filter(|block| block.contains("<c:chart"))
-        .map(shape_rotation)
-        .collect()
-}
-
-/// Authored frames of every picture (`p:pic`) in a slide, in document order.
-pub fn scan_picture_frames(xml: &str) -> Vec<crate::ooxml::GeometryPx> {
-    let mut frames = Vec::new();
-    for (start, end) in block_ranges(xml, "<p:pic", "</p:pic>") {
-        let block = &xml[start..end];
-        let Some(x) = picture_coord(block, "<a:off", "x") else {
-            continue;
-        };
-        let Some(y) = picture_coord(block, "<a:off", "y") else {
-            continue;
-        };
-        let Some(cx) = picture_coord(block, "<a:ext", "cx") else {
-            continue;
-        };
-        let Some(cy) = picture_coord(block, "<a:ext", "cy") else {
-            continue;
-        };
-        frames.push(crate::ooxml::GeometryPx {
-            x: x / crate::ooxml::EMU_PER_PX,
-            y: y / crate::ooxml::EMU_PER_PX,
-            width: extent_px(cx),
-            height: extent_px(cy),
-        });
-    }
-    frames
-}
-
-/// One `a:off`/`a:ext` coordinate of a picture, in raw EMU. Callers convert
-/// offsets to pixels and extents through `extent_px` once, never twice.
-fn picture_coord(block: &str, tag: &str, attr: &str) -> Option<f64> {
-    let start = find_open(block, 0, tag)?;
-    let tag_end = block[start..].find('>')?;
-    let value = attribute_text(&block[start..start + tag_end + 1], attr)?
-        .trim()
-        .parse::<f64>()
-        .ok()?;
-    Some(value)
-}
-
-fn extent_px(emu: f64) -> f64 {
-    let px = emu / crate::ooxml::EMU_PER_PX;
-    if px > 0.0 {
-        px
-    } else {
-        crate::ooxml::MIN_EXTENT_PX
-    }
-}
 
 /// The visible paragraph texts, trimmed, in document order. Empty paragraphs
 /// are formatting artifacts the editor model cannot represent, so they are
@@ -315,11 +280,30 @@ pub fn find_open(xml: &str, from: usize, tag: &str) -> Option<usize> {
     None
 }
 
+/// Like [`find_open`], but also matches a self-closing tag (`<tag/>`).
+pub(crate) fn find_open_tag(xml: &str, from: usize, tag: &str) -> Option<usize> {
+    let mut cursor = from;
+    while let Some(offset) = xml[cursor..].find(tag) {
+        let start = cursor + offset;
+        let after = start + tag.len();
+        match xml[after..].chars().next() {
+            Some('>') | Some('/') | Some(' ') | Some('\t') | Some('\n') | Some('\r') => {
+                return Some(start)
+            }
+            _ => cursor = after,
+        }
+    }
+    None
+}
+
 fn scan_paragraph(xml: &str, start: usize, end: usize) -> Paragraph {
     let body = &xml[start..end];
     let mut runs = Vec::new();
+    let mut run_lengths = Vec::new();
+    let mut run_meta = Vec::new();
     let mut text = String::new();
     let mut cursor = 0;
+    let mut previous_end = 0usize;
 
     while let Some(run) = find_open(body, cursor, "<a:t") {
         let Some(open_end) = body[run..].find('>') else {
@@ -332,16 +316,106 @@ fn scan_paragraph(xml: &str, start: usize, end: usize) -> Paragraph {
         let content_end = content_start + close;
 
         runs.push((start + content_start, start + content_end));
-        text.push_str(&unescape_xml(&body[content_start..content_end]));
+        let unescaped = unescape_xml(&body[content_start..content_end]);
+        run_lengths.push(unescaped.len());
+        text.push_str(&unescaped);
+        let run_open = last_open_before(body, run, "<a:r");
+        let field_open = last_open_before(body, run, "<a:fld");
+        let (field, open) = match (run_open, field_open) {
+            (Some(text_open), Some(field_pos)) if field_pos > text_open => (true, field_pos),
+            (Some(text_open), _) => (false, text_open),
+            (None, Some(field_pos)) => (true, field_pos),
+            (None, None) => (false, run),
+        };
+        let segment = body.get(open..run).unwrap_or("");
+        let run_segment = body.get(open..content_end).unwrap_or("");
+        run_meta.push(ParagraphRunMeta {
+            style: leading_run_style(segment),
+            field,
+            link: run_segment.contains("<a:hlinkClick"),
+            line_break_before: body
+                .get(previous_end..open)
+                .map(|slice| slice.contains("<a:br"))
+                .unwrap_or(false),
+        });
         cursor = content_end + "</a:t>".len();
+        previous_end = cursor;
     }
 
     Paragraph {
         text,
         runs,
+        field: find_open(body, 0, "<a:fld").is_some(),
+        run_lengths,
+        run_meta,
         start,
         end,
     }
+}
+
+fn last_open_before(body: &str, limit: usize, tag: &str) -> Option<usize> {
+    let mut found = None;
+    let mut cursor = 0usize;
+    while let Some(open) = find_open(body, cursor, tag) {
+        if open >= limit {
+            break;
+        }
+        found = Some(open);
+        cursor = open + tag.len();
+    }
+    found
+}
+
+fn leading_run_style(segment: &str) -> String {
+    let Some(start) = find_open_tag(segment, 0, "<a:rPr") else {
+        return String::new();
+    };
+    let Some(rest) = segment.get(start..) else {
+        return String::new();
+    };
+    let Some(tag_end) = rest.find('>') else {
+        return String::new();
+    };
+    let open = rest.get(..=tag_end).unwrap_or("");
+    if open.ends_with('/') {
+        return open.to_string();
+    }
+    match rest.find("</a:rPr>") {
+        Some(close) => rest
+            .get(..close + "</a:rPr>".len())
+            .unwrap_or("")
+            .to_string(),
+        None => String::new(),
+    }
+}
+
+
+/// True when `p:grpSp` open/close tags do not nest cleanly, so group
+/// membership cannot be trusted for an edit.
+pub fn group_nesting_unresolved(xml: &str) -> bool {
+    let mut depth: usize = 0;
+    let mut cursor = 0usize;
+    loop {
+        let next_open = find_open(xml, cursor, "<p:grpSp");
+        let next_close = xml[cursor..]
+            .find("</p:grpSp>")
+            .map(|offset| cursor + offset);
+        match (next_open, next_close) {
+            (Some(open), close) if open < close.unwrap_or(usize::MAX) => {
+                depth = depth.saturating_add(1);
+                cursor = open + "<p:grpSp".len();
+            }
+            (_, Some(close)) => {
+                if depth == 0 {
+                    return true;
+                }
+                depth -= 1;
+                cursor = close + "</p:grpSp>".len();
+            }
+            _ => break,
+        }
+    }
+    depth != 0
 }
 
 /// The rectangle of a shape block, addressed by the byte ranges of the four

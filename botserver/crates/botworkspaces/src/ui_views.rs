@@ -1,4 +1,7 @@
 use super::*;
+use axum::extract::Extension;
+use axum::response::IntoResponse;
+use botsecurity_auth::auth_api::AuthenticatedUser;
 
 pub async fn workspace_count(state: WorkspaceScope) -> Html<String> {
     let Ok(mut conn) = state.pool.get() else {
@@ -115,29 +118,33 @@ pub async fn ui_workspace_pages(
         ));
     };
 
-    let mut pages: Vec<DbWorkspacePage> = match query.parent_id {
-        Some(parent_id) => aiworkspace_pages::table
-            .filter(aiworkspace_pages::workspace_id.eq(workspace_id))
-            .filter(aiworkspace_pages::parent_id.eq(parent_id))
-            .order(aiworkspace_pages::position.asc())
-            .load(&mut conn)
-            .unwrap_or_else(|_| Vec::new()),
-        None => aiworkspace_pages::table
-            .filter(aiworkspace_pages::workspace_id.eq(workspace_id))
-            .filter(aiworkspace_pages::parent_id.is_null())
-            .order(aiworkspace_pages::position.asc())
-            .load(&mut conn)
-            .unwrap_or_else(|_| Vec::new()),
-    };
+    let all_pages: Vec<DbWorkspacePage> = aiworkspace_pages::table
+        .filter(aiworkspace_pages::workspace_id.eq(workspace_id))
+        .filter(aiworkspace_pages::is_template.eq(false))
+        .order((
+            aiworkspace_pages::position.asc(),
+            aiworkspace_pages::created_at.asc(),
+        ))
+        .load(&mut conn)
+        .unwrap_or_default();
+    let visible: Vec<DbWorkspacePage> = all_pages
+        .into_iter()
+        .filter(|page| page.properties.get("trashed") != Some(&serde_json::Value::Bool(true)))
+        .collect();
 
-    pages.retain(|page| page.properties.get("trashed") != Some(&serde_json::Value::Bool(true)));
     let filter = query.filter.as_deref().unwrap_or_default();
+    let mut root_pages: Vec<DbWorkspacePage> = visible
+        .iter()
+        .filter(|page| page.parent_id == query.parent_id)
+        .cloned()
+        .collect();
     if query.parent_id.is_none() && filter == "favorites" {
-        pages
-            .retain(|page| page.properties.get("favorite").and_then(|v| v.as_bool()) == Some(true));
+        root_pages.retain(|page| {
+            page.properties.get("favorite").and_then(|v| v.as_bool()) == Some(true)
+        });
     } else if query.parent_id.is_none() && filter == "recent" {
-        pages.retain(|page| page.properties.get("recent_at").is_some());
-        pages.sort_by(|a, b| {
+        root_pages.retain(|page| page.properties.get("recent_at").is_some());
+        root_pages.sort_by(|a, b| {
             let key = |page: &DbWorkspacePage| {
                 page.properties
                     .get("recent_at")
@@ -149,7 +156,7 @@ pub async fn ui_workspace_pages(
         });
     }
 
-    if pages.is_empty() && query.parent_id.is_none() {
+    if root_pages.is_empty() && query.parent_id.is_none() {
         let (title, description) = match filter {
             "favorites" => ("No Favorites", "Star a page to keep it here."),
             "recent" => ("Nothing Opened Yet", "Pages you open show up here."),
@@ -158,32 +165,67 @@ pub async fn ui_workspace_pages(
         return Html(render_empty_state("📄", title, description));
     }
 
-    let mut items = String::new();
-    for page in &pages {
-        let child_count: i64 = aiworkspace_pages::table
-            .filter(aiworkspace_pages::parent_id.eq(page.id))
-            .filter(aiworkspace_pages::workspace_id.eq(workspace_id))
-            .count()
-            .get_result(&mut conn)
-            .unwrap_or(0);
-
-        items.push_str(&render_page_item(page, child_count));
+    fn render_branch(
+        all: &[DbWorkspacePage],
+        pages: &[DbWorkspacePage],
+        include_children: bool,
+    ) -> String {
+        let mut html = String::new();
+        for page in pages {
+            let children: Vec<DbWorkspacePage> = if include_children {
+                all.iter()
+                    .filter(|candidate| candidate.parent_id == Some(page.id))
+                    .cloned()
+                    .collect()
+            } else {
+                Vec::new()
+            };
+            let child_count: i64 = if include_children {
+                children.len() as i64
+            } else {
+                all.iter()
+                    .filter(|candidate| candidate.parent_id == Some(page.id))
+                    .count() as i64
+            };
+            let child_html = render_branch(all, &children, true);
+            html.push_str(&render_page_item(page, child_count, &child_html));
+        }
+        html
     }
 
-    Html(items)
+    let include_children = query.parent_id.is_some()
+        || (filter.is_empty() && query.filter.is_none());
+    Html(render_branch(&visible, &root_pages, include_children))
 }
 
 pub async fn ui_workspace_members(
     state: WorkspaceScope,
+    Extension(user): Extension<AuthenticatedUser>,
     Path(workspace_id): Path<Uuid>,
-) -> Html<String> {
+) -> axum::response::Response {
     let Ok(mut conn) = state.pool.get() else {
         return Html(render_empty_state(
             "⚠️",
             "Database Error",
             "Could not connect to database",
-        ));
+        ))
+        .into_response();
     };
+    let workspace: DbWorkspace = match aiworkspaces::table
+        .filter(aiworkspaces::id.eq(workspace_id))
+        .filter(aiworkspaces::branch_id.eq(state.branch_id))
+        .first(&mut conn)
+    {
+        Ok(workspace) => workspace,
+        Err(_) => return (StatusCode::NOT_FOUND, "Workspace not found").into_response(),
+    };
+    if workspace_role(&mut conn, &workspace, actor_id(&user))
+        .ok()
+        .flatten()
+        .is_none()
+    {
+        return (StatusCode::FORBIDDEN, "Permission denied").into_response();
+    }
 
     let members: Vec<DbWorkspaceMember> = aiworkspace_members::table
         .filter(aiworkspace_members::workspace_id.eq(workspace_id))
@@ -196,7 +238,8 @@ pub async fn ui_workspace_members(
             "👥",
             "No Members",
             "This workspace has no members",
-        ));
+        ))
+        .into_response();
     }
 
     let mut rows = String::new();
@@ -217,9 +260,7 @@ pub async fn ui_workspace_members(
 <td class="member-role"><span class="badge {role_class}">{role}</span></td>
 <td class="member-joined">{joined}</td>
 <td class="member-actions">
-<button class="btn btn-xs btn-danger" hx-delete="/api/workspaces/{workspace_id}/members/{user_id}" hx-confirm="Remove member?" hx-swap="none">
-Remove
-</button>
+<button type="button" class="btn btn-xs btn-danger" hx-delete="/api/workspaces/{workspace_id}/members/{user_id}" hx-confirm="Remove member?" hx-swap="none" hx-on::after-request="window.workspaceMembers && window.workspaceMembers.reload()" data-i18n="workspace-member-remove">Remove</button>
 </td>
 </tr>"##
         ));
@@ -227,23 +268,22 @@ Remove
 
     Html(format!(
         r##"<div class="workspace-members-header">
-<h3>Members</h3>
-<button class="btn btn-primary" hx-get="/api/ui/workspaces/{workspace_id}/members/add" hx-target="#modal-content" hx-swap="innerHTML">
-Add Member
-</button>
+<h3 data-i18n="workspace-members">Members</h3>
+<button type="button" class="btn btn-primary btn-sm" hx-get="/api/ui/workspaces/{workspace_id}/members/add" hx-target="#workspace-modal" hx-swap="innerHTML" data-i18n="workspace-add-member">Add member</button>
 </div>
 <table class="table members-table">
 <thead>
 <tr>
-<th>User</th>
-<th>Role</th>
-<th>Joined</th>
-<th>Actions</th>
+<th data-i18n="workspace-member-user">User</th>
+<th data-i18n="workspace-member-role">Role</th>
+<th data-i18n="workspace-member-joined">Joined</th>
+<th data-i18n="workspace-member-actions">Actions</th>
 </tr>
 </thead>
 <tbody>{rows}</tbody>
 </table>"##
     ))
+    .into_response()
 }
 
 pub async fn page_detail(

@@ -1,10 +1,10 @@
 # Slides diagram authoring (#2488). Keys and placeholders are identical in every locale.
 slides-diagrams-open = Diagrams
-slides-diagrams-open-aria = Diagram editor (local only)
+slides-diagrams-open-aria = Diagram editor
 slides-diagrams-title = Diagram editor
 slides-diagrams-close = Close
-slides-diagrams-local-only = Local only — not saved to the server
-slides-diagrams-layer-aria = Diagram layer (local only)
+slides-diagrams-local-only = Saved with this presentation
+slides-diagrams-layer-aria = Diagram layer
 slides-diagrams-status-ready = Choose a preset or build an org chart to begin.
 slides-diagrams-status-created = Created { $name }
 slides-diagrams-status-node-added = Node added
@@ -36,7 +36,7 @@ slides-diagrams-icon-search-label = Search icons
 slides-diagrams-icon-search-placeholder = Search icons
 slides-diagrams-icon-empty = No icons match your search.
 slides-diagrams-org-title = Organisation chart from data
-slides-diagrams-org-hint = Paste rows: name, title, reports-to (CSV or tab separated). Local only — no server fetch.
+slides-diagrams-org-hint = Paste rows: name, title, reports-to (CSV or tab separated). The chart is saved with the presentation.
 slides-diagrams-org-placeholder = Ana, Director,  Bruno, Manager, Ana
 slides-diagrams-org-generate = Build chart
 slides-diagrams-flow-toggle = Flowchart connectors
@@ -69,3 +69,13 @@ slides-diagrams-icon-flag = Flag
 slides-diagrams-icon-gear = Gear
 slides-diagrams-icon-search = Search
 slides-diagrams-icon-target = Target
+# #4850 — diagram persistence, deck round-trip and validation errors.
+slides-diagrams-saved-to-deck = Saved with this presentation
+slides-diagrams-saving = Saving diagram…
+slides-diagrams-save-failed = Diagram not saved — your changes are still here. { $reason }
+slides-diagrams-save-failed-reason = try again
+slides-diagrams-save-offline = You appear to be offline. The diagram is kept here — reconnect and try again.
+slides-diagrams-error-duplicate = Diagram not saved: duplicate node or connector ID.
+slides-diagrams-error-dangling = Diagram not saved: a connector points to a missing node.
+slides-diagrams-error-invalid = Diagram not saved: invalid node bounds, port or diagram version.
+slides-diagrams-export-note = Exports as editable shapes and attached connectors (not SmartArt).

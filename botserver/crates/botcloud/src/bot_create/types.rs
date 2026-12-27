@@ -16,6 +16,7 @@ pub const ERR_INVALID_NAME: &str = "invalid_bot_name";
 pub const ERR_NAME_TAKEN: &str = "bot_name_taken";
 pub const ERR_TEMPLATE_UNAVAILABLE: &str = "template_unavailable";
 pub const ERR_QUOTA_EXCEEDED: &str = "bot_quota_exceeded";
+pub const ERR_INVALID_CONTRACT: &str = "invalid_plan_contract";
 pub const ERR_CREATION_CONFLICT: &str = "creation_id_conflict";
 pub const ERR_DESTINATION_FORBIDDEN: &str = "destination_forbidden";
 pub const ERR_CLEANUP_PENDING: &str = "cleanup_pending";
@@ -173,6 +174,9 @@ pub enum BotCreateError {
         allowance: BotAllowance,
         comparison: Option<StandardComparison>,
     },
+    InvalidContract {
+        message: String,
+    },
     CreationConflict,
     CleanupPending,
     NotFound,
@@ -191,6 +195,7 @@ impl BotCreateError {
             Self::TemplateUnavailable { .. } => ERR_TEMPLATE_UNAVAILABLE,
             Self::NameCollision { .. } => ERR_NAME_TAKEN,
             Self::QuotaExceeded { .. } => ERR_QUOTA_EXCEEDED,
+            Self::InvalidContract { .. } => ERR_INVALID_CONTRACT,
             Self::CreationConflict => ERR_CREATION_CONFLICT,
             Self::CleanupPending => ERR_CLEANUP_PENDING,
             Self::NotFound => ERR_NOT_FOUND,
@@ -210,6 +215,7 @@ impl BotCreateError {
             Self::NameCollision { .. } | Self::CreationConflict | Self::CleanupPending => {
                 StatusCode::CONFLICT
             }
+            Self::InvalidContract { .. } => StatusCode::CONFLICT,
             Self::QuotaExceeded { .. } => StatusCode::PAYMENT_REQUIRED,
             Self::Internal => StatusCode::INTERNAL_SERVER_ERROR,
         }
@@ -244,6 +250,9 @@ impl BotCreateError {
                 ),
                 None => "The bot limit for this workspace has been reached.".to_string(),
             },
+            Self::InvalidContract { message } => format!(
+                "This organization's billing contract needs review before a bot can be created: {message}"
+            ),
             Self::CreationConflict => {
                 "This creation request was already used with different details. Start a new request to change the name or template.".to_string()
             }

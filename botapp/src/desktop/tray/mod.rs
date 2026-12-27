@@ -402,7 +402,9 @@ impl TrayManager {
             }
             TrayEvent::Quit => {
                 log::info!("Tray event: Quit application (mode: {mode})");
-                menu::quit(app);
+                // #4179 — route through the shared coordinator so open windows
+                // can prompt about unsaved work before the host exits.
+                let _ = crate::desktop::quit::request_quit(app);
             }
         }
     }

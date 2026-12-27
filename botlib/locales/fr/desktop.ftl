@@ -115,6 +115,9 @@ collab-audience-participant = Participant
 collab-no-one-else = Personne d'autre n'est ici
 collab-unavailable = Collaboration indisponible
 collab-retry = Réessayer
+collab-follow-title = Collaborateurs et suivi
+collab-collaborator-joined = { $name } a rejoint
+collab-resync = Synchronisation des modifications manquées…
 
 update-available-title = Mise à jour disponible — v{ $version }
 update-now = Mettre à jour maintenant
@@ -382,6 +385,8 @@ collab-presence-typing = saisie : { $names }
 share-email-placeholder = nom@exemple.com
 
 docs-export-denied = Vous n'avez pas la permission d'exporter ce document.
+docs-export-local-docx = Ce document n'a pas encore de copie enregistrée ; une copie DOCX du contenu de l'éditeur a donc été enregistrée.
+docs-export-local-failed = Impossible de créer l'export à partir du contenu de l'éditeur.
 docs-save-denied = Vous n'avez pas la permission de modifier ce document.
 docs-save-denied-not-saved = Vous n'avez pas la permission de modifier ce document — vos modifications n'ont pas été enregistrées. Enregistrez une copie pour les conserver.
 docs-save-failed = Échec de l'enregistrement — vos modifications n'ont pas été enregistrées

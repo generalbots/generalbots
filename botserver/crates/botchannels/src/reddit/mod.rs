@@ -5,6 +5,64 @@ pub(crate) use std::collections::HashMap;
 pub(crate) use std::sync::Arc;
 pub(crate) use tokio::sync::RwLock;
 
+pub mod transport;
+pub use transport::{
+    RedditRequest, RedditResponse, RedditTransport, RedditUploadFile, ReqwestRedditTransport,
+    JSON_RESPONSE_CAP, MEDIA_RESPONSE_CAP,
+};
+
+/// Descriptive User-Agent required by Reddit for every OAuth, discovery and
+/// submission request. Operators can override it per connection.
+pub const DEFAULT_USER_AGENT: &str =
+    "generalbots-reddit-publisher/1.0 (+https://general-bots.org)";
+
+/// OAuth scopes needed for identity verification, subreddit discovery, read
+/// actions and publishing text/link/image posts.
+pub const REDDIT_PUBLISH_SCOPES: &[&str] =
+    &["identity", "read", "submit", "mysubreddits"];
+
+/// Validates the descriptive Reddit User-Agent contract and returns it trimmed.
+pub fn validate_user_agent(raw: &str) -> Result<String, String> {
+    let trimmed = raw.trim();
+    if trimmed.len() < 8 {
+        return Err("reddit user_agent must be descriptive (at least 8 characters)".to_string());
+    }
+    if trimmed.len() > 256 {
+        return Err("reddit user_agent must be at most 256 characters".to_string());
+    }
+    if trimmed
+        .chars()
+        .any(|ch| ch.is_control() || (ch.is_whitespace() && ch != ' '))
+    {
+        return Err("reddit user_agent must be printable ASCII without control characters".to_string());
+    }
+    Ok(trimmed.to_string())
+}
+
+/// Normalizes `r/name` or `/r/name` and rejects path injection or spaces.
+pub fn normalize_subreddit_name(raw: &str) -> Result<String, String> {
+    let trimmed = raw.trim();
+    let lower = trimmed.to_ascii_lowercase();
+    let offset = if lower.starts_with("/r/") {
+        3
+    } else if lower.starts_with("r/") {
+        2
+    } else {
+        0
+    };
+    let name = trimmed.get(offset..).unwrap_or("").trim();
+    if name.len() < 3 || name.len() > 21 {
+        return Err("reddit subreddit must be 3..=21 characters".to_string());
+    }
+    if !name
+        .chars()
+        .all(|ch| ch.is_ascii_alphanumeric() || ch == '_')
+    {
+        return Err("reddit subreddit may contain only letters, digits and '_'".to_string());
+    }
+    Ok(name.to_string())
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct RedditConfig {
     pub client_id: String,
@@ -59,6 +117,25 @@ pub struct Subreddit {
     pub subscribers: u64,
     pub public_description: Option<String>,
     pub subreddit_type: String,
+}
+
+/// Media and access flags returned by `/r/{subreddit}/about`. Missing flags
+/// stay `None` so callers allow the post and let Reddit return a rule error.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct SubredditCapabilities {
+    pub name: String,
+    pub display_name: String,
+    pub title: String,
+    pub subreddit_type: String,
+    pub submission_type: Option<String>,
+    pub allow_images: Option<bool>,
+    pub allow_videos: Option<bool>,
+    pub over18: bool,
+    pub user_is_banned: Option<bool>,
+    pub user_is_muted: Option<bool>,
+    pub user_is_moderator: Option<bool>,
+    pub subscribers: u64,
+    pub public_description: Option<String>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -176,6 +253,8 @@ struct ThingWrapper {
 #[derive(Debug, Deserialize)]
 struct ThingData {
     id: Option<String>,
+    name: Option<String>,
+    display_name: Option<String>,
     body: Option<String>,
     author: Option<String>,
     score: Option<i64>,
@@ -190,6 +269,9 @@ struct ThingData {
     permalink: Option<String>,
     is_self: Option<bool>,
     link_flair_text: Option<String>,
+    subscribers: Option<u64>,
+    public_description: Option<String>,
+    subreddit_type: Option<String>,
 }
 
 #[derive(Debug, Deserialize)]
@@ -216,6 +298,13 @@ struct AboutData {
     subscribers: Option<u64>,
     public_description: Option<String>,
     subreddit_type: Option<String>,
+    submission_type: Option<String>,
+    allow_images: Option<bool>,
+    allow_videos: Option<bool>,
+    over18: Option<bool>,
+    user_is_banned: Option<bool>,
+    user_is_muted: Option<bool>,
+    user_is_moderator: Option<bool>,
 }
 
 #[derive(Debug, Clone)]
@@ -233,5 +322,6 @@ mod get_authorization_url;
 mod submit_comment;
 mod is_authenticated;
 mod create_reddit_config;
+mod subreddits;
 
 pub use create_reddit_config::*;

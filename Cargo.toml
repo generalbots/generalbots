@@ -27,6 +27,7 @@ exclude = [
   "3rdparty/docx-rs",
   "3rdparty/umya-spreadsheet",
   "3rdparty/pdf-extract",
+  "3rdparty/alterion-mpp-parser",
   "botdevice",
 ]
 members = [
@@ -88,6 +89,7 @@ members = [
   "botserver/crates/botconnectors",
   "botserver/crates/botconsent",
   "botserver/crates/botdocs",
+  "botserver/crates/botooxml",
   "botserver/crates/botzip",
   "botserver/crates/botdomains",
   "botserver/crates/botdrive",
@@ -245,6 +247,7 @@ botchannelbindings = { path = "botserver/crates/botchannelbindings" }
 botconnectors = { path = "botserver/crates/botconnectors" }
 botconsent = { path = "botserver/crates/botconsent" }
 botdocs = { path = "botserver/crates/botdocs" }
+botooxml = { path = "botserver/crates/botooxml" }
 botemail = { path = "botserver/crates/botemail" }
 botlearn = { path = "botserver/crates/botlearn" }
 botlegal = { path = "botserver/crates/botlegal" }
@@ -423,14 +426,18 @@ tempfile = "3"
 walkdir = "2.5.0"
 
 # ─── COMPRESSION / ARCHIVES ───
-flate2 = "1.0"
+# Pure-Rust miniz_oxide DEFLATE backend only (R07 #4711): keep default features
+# off so native zlib/libz-ng backends and the rust_backend alias cannot be
+# selected implicitly for wasm32-unknown-unknown.
+flate2 = { version = "1.0", default-features = false, features = ["miniz_oxide"] }
 zip = "9.2"
 tar = "0.4"
 zstd = "0.14"
 
 # ─── DOCUMENT PROCESSING ───
-# License-compatible native Microsoft Project (.mpp) reader (reads MPP14).
-alterion-mpp-parser = "0.1.1"
+# License-compatible native Microsoft Project (.mpp) reader/writer (MPP14).
+# Vendored 0.2.0 from upstream commit bbcd93f because crates.io only has 0.1.1.
+alterion-mpp-parser = { path = "3rdparty/alterion-mpp-parser" }
 # Vendored from crates.io with only the `zip` requirement raised to 9.x; see
 # `3rdparty/docx-rs/` and `3rdparty/umya-spreadsheet/`. Swap back to a registry
 # requirement once upstream ships a stable release that accepts zip >= 9.

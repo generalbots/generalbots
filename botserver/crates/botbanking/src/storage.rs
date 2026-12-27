@@ -265,5 +265,6 @@ pub fn ensure_schema_sync() -> Result<(), (StatusCode, String)> {
     .execute(&mut conn)
     .map_err(crate::db::map_diesel_err)?;
     crate::feed_schema::ensure_feed_schema(&mut conn)?;
+    crate::sample::ensure_sample_fixture(&mut conn).map_err(crate::db::map_diesel_err)?;
     Ok(())
 }

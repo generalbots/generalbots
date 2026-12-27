@@ -64,6 +64,7 @@ impl ClaudeClient {
         let mut last_activity = Instant::now();
         let mut done_received = false;
         let mut searches = super::web_search::SearchSteps::default();
+        let mut reported_usage: Option<crate::usage::LlmTokenUsage> = None;
 
         trace!("CLAUDE Starting stream read");
 
@@ -189,6 +190,10 @@ impl ClaudeClient {
                         }
                     }
 
+                    if let Ok(parsed) = serde_json::from_str::<Value>(data) {
+                        crate::usage::merge_claude_stream_usage(&mut reported_usage, &parsed);
+                    }
+
                     // Process SSE data and send text chunks
                     let (content, reasoning) = self.process_sse_data(data);
                     
@@ -220,6 +225,9 @@ impl ClaudeClient {
                 let line = line.trim();
                 if let Some(data) = line.strip_prefix("data: ") {
                     if data != "[DONE]" {
+                        if let Ok(parsed) = serde_json::from_str::<Value>(data) {
+                            crate::usage::merge_claude_stream_usage(&mut reported_usage, &parsed);
+                        }
                         let (content, reasoning) = self.process_sse_data(data);
                         if let Some(text) = content {
                             if let Err(e) = tx.send(text).await {
@@ -248,6 +256,14 @@ impl ClaudeClient {
 
         if text_chunks_sent == 0 && !done_received {
             warn!("CLAUDE No text chunks sent and no DONE received");
+        }
+        if let Some(usage) = reported_usage {
+            if let Err(e) = tx
+                .send(crate::usage::encode_usage_sentinel(&usage))
+                .await
+            {
+                warn!("CLAUDE usage sentinel send failed: {e}");
+            }
         }
 
         Ok(())

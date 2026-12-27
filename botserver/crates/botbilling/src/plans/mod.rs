@@ -223,6 +223,26 @@ impl PlanManager {
             }
         }
 
+        if let LimitValue::Limited(max) = plan.limits.kb_documents {
+            if current_usage.kb_documents > max {
+                blockers.push(DowngradeBlocker::TooManyKbDocuments {
+                    current: current_usage.kb_documents,
+                    limit: max,
+                });
+            }
+        }
+
+        // Workspaces share the bot/workspace allowance advertised by the plan
+        // catalog (`default_product_config` has no separate workspace limit).
+        if let LimitValue::Limited(max) = plan.limits.bots {
+            if current_usage.workspaces > max {
+                blockers.push(DowngradeBlocker::TooManyWorkspaces {
+                    current: current_usage.workspaces,
+                    limit: max,
+                });
+            }
+        }
+
         DowngradeValidation {
             allowed: blockers.is_empty(),
             blockers,

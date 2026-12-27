@@ -8,7 +8,8 @@ use serde_json::Value;
 use uuid::Uuid;
 
 use crate::db;
-use crate::mutations::resolve_branch;
+use crate::mutations::resolve_workspace;
+use crate::validation;
 
 // ---------------------------------------------------------------------------
 // Branches
@@ -29,6 +30,12 @@ pub struct BranchPayload {
     status: String,
     #[serde(default)]
     stock_value: Option<String>,
+    #[serde(default)]
+    pricing_rules: Option<Value>,
+}
+
+fn bad_request(message: impl Into<String>) -> (StatusCode, String) {
+    (StatusCode::BAD_REQUEST, message.into())
 }
 
 /// Creates a new retail branch for the caller's branch/tenant.
@@ -37,29 +44,57 @@ pub async fn create_branch(
     Json(req): Json<BranchPayload>,
 ) -> Result<axum::Json<Value>, (StatusCode, String)> {
     db::ensure_schema_sync()?;
-    if req.name.trim().is_empty() {
-        return Err((StatusCode::BAD_REQUEST, "branch name is required".to_string()));
-    }
-    let branch = resolve_branch(&headers);
+    let workspace = resolve_workspace(&headers)?;
+    let values = validation::validate_branch(
+        &req.code,
+        &req.name,
+        &req.address,
+        &req.manager,
+        &req.status,
+        req.stock_value.as_deref(),
+    )
+    .map_err(bad_request)?;
+    let pricing_rules = match req.pricing_rules.as_ref() {
+        Some(rules) => validation::validate_pricing_rules(rules).map_err(bad_request)?,
+        None => Value::Array(Vec::new()),
+    };
     let pool = db::pool()?;
-    let mut conn = pool.get().map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, format!("Pool error: {e}")))?;
+    let mut conn = pool
+        .get()
+        .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, format!("Pool error: {e}")))?;
     let id = Uuid::new_v4();
-    let stock_value = req.stock_value.and_then(|v| v.parse::<f64>().ok()).unwrap_or(0.0);
+    let stock_value = values.stock_value.unwrap_or(rust_decimal::Decimal::ZERO);
     diesel::sql_query(
         "INSERT INTO retail_branches (id, branch_id, code, name, address, manager, stock_value, status, pricing_rules)
-         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, '[]'::jsonb)",
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)",
     )
     .bind::<diesel::sql_types::Uuid, _>(id)
-    .bind::<diesel::sql_types::Uuid, _>(branch)
-    .bind::<diesel::sql_types::Text, _>(&req.code)
-    .bind::<diesel::sql_types::Text, _>(&req.name)
-    .bind::<diesel::sql_types::Text, _>(&req.address)
-    .bind::<diesel::sql_types::Text, _>(&req.manager)
-    .bind::<diesel::sql_types::Double, _>(stock_value)
-    .bind::<diesel::sql_types::Text, _>(if req.status.is_empty() { "active" } else { &req.status })
+    .bind::<diesel::sql_types::Uuid, _>(workspace)
+    .bind::<diesel::sql_types::Text, _>(&values.code)
+    .bind::<diesel::sql_types::Text, _>(&values.name)
+    .bind::<diesel::sql_types::Text, _>(&values.address)
+    .bind::<diesel::sql_types::Text, _>(&values.manager)
+    .bind::<diesel::sql_types::Numeric, _>(stock_value)
+    .bind::<diesel::sql_types::Text, _>(&values.status)
+    .bind::<diesel::sql_types::Jsonb, _>(&pricing_rules)
     .execute(&mut conn)
     .map_err(db::map_diesel_err)?;
-    Ok(axum::Json(serde_json::json!({ "id": id, "name": req.name, "status": req.status })))
+    Ok(axum::Json(serde_json::json!({
+        "id": id,
+        "code": values.code,
+        "name": values.name,
+        "status": values.status,
+        "stock_value": stock_value.to_string(),
+        "pricing_rules": pricing_rules,
+    })))
+}
+
+#[derive(diesel::QueryableByName)]
+struct ExistingBranch {
+    #[diesel(sql_type = diesel::sql_types::Numeric)]
+    stock_value: rust_decimal::Decimal,
+    #[diesel(sql_type = diesel::sql_types::Jsonb)]
+    pricing_rules: Value,
 }
 
 /// Updates an existing retail branch identified by its id.
@@ -69,129 +104,111 @@ pub async fn update_branch(
     Json(req): Json<BranchPayload>,
 ) -> Result<axum::Json<Value>, (StatusCode, String)> {
     db::ensure_schema_sync()?;
-    let branch = resolve_branch(&headers);
-    let pool = db::pool()?;
-    let mut conn = pool.get().map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, format!("Pool error: {e}")))?;
-    let n = diesel::sql_query(
-        "UPDATE retail_branches SET code=$1, name=$2, address=$3, manager=$4, status=$5 WHERE id=$6 AND branch_id=$7",
+    let workspace = resolve_workspace(&headers)?;
+    let values = validation::validate_branch(
+        &req.code,
+        &req.name,
+        &req.address,
+        &req.manager,
+        &req.status,
+        req.stock_value.as_deref(),
     )
-    .bind::<diesel::sql_types::Text, _>(&req.code)
-    .bind::<diesel::sql_types::Text, _>(&req.name)
-    .bind::<diesel::sql_types::Text, _>(&req.address)
-    .bind::<diesel::sql_types::Text, _>(&req.manager)
-    .bind::<diesel::sql_types::Text, _>(if req.status.is_empty() { "active" } else { &req.status })
-    .bind::<diesel::sql_types::Uuid, _>(id)
-    .bind::<diesel::sql_types::Uuid, _>(branch)
-    .execute(&mut conn)
-    .map_err(db::map_diesel_err)?;
-    if n == 0 { return Err((StatusCode::NOT_FOUND, format!("Branch {id} not found"))); }
-    Ok(axum::Json(serde_json::json!({ "id": id, "updated": true })))
-}
-
-// ---------------------------------------------------------------------------
-// Promotions
-// ---------------------------------------------------------------------------
-
-/// Request body for creating a retail promotion.
-#[derive(Debug, Deserialize)]
-pub struct PromotionPayload {
-    #[serde(default)]
-    name: String,
-    #[serde(default)]
-    r#type: String,
-    #[serde(default)]
-    discount: String,
-    #[serde(default)]
-    valid_from: Option<chrono::NaiveDate>,
-    #[serde(default)]
-    valid_to: Option<chrono::NaiveDate>,
-    #[serde(default)]
-    status: String,
-}
-
-/// Creates a new retail promotion for the caller's branch/tenant.
-pub async fn create_promotion(
-    headers: HeaderMap,
-    Json(req): Json<PromotionPayload>,
-) -> Result<axum::Json<Value>, (StatusCode, String)> {
-    db::ensure_schema_sync()?;
-    if req.name.trim().is_empty() {
-        return Err((StatusCode::BAD_REQUEST, "promotion name is required".to_string()));
-    }
-    let branch = resolve_branch(&headers);
+    .map_err(bad_request)?;
     let pool = db::pool()?;
-    let mut conn = pool.get().map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, format!("Pool error: {e}")))?;
-    let id = Uuid::new_v4();
+    let mut conn = pool
+        .get()
+        .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, format!("Pool error: {e}")))?;
+    let existing = diesel::sql_query(
+        "SELECT stock_value, pricing_rules
+         FROM retail_branches WHERE id = $1 AND branch_id = $2",
+    )
+    .bind::<diesel::sql_types::Uuid, _>(id)
+    .bind::<diesel::sql_types::Uuid, _>(workspace)
+    .get_result::<ExistingBranch>(&mut conn)
+    .optional()
+    .map_err(db::map_diesel_err)?;
+    let Some(existing) = existing else {
+        return Err((StatusCode::NOT_FOUND, format!("Branch {id} not found")));
+    };
+    let pricing_rules = match req.pricing_rules.as_ref() {
+        Some(rules) => validation::validate_pricing_rules(rules).map_err(bad_request)?,
+        None => existing.pricing_rules,
+    };
+    let stock_value = values.stock_value.unwrap_or(existing.stock_value);
     diesel::sql_query(
-        "INSERT INTO retail_promotions (id, branch_id, name, type, discount, valid_from, valid_to, status, created_at)
-         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, NOW())",
+        "UPDATE retail_branches
+         SET code=$1, name=$2, address=$3, manager=$4, status=$5, stock_value=$6, pricing_rules=$7
+         WHERE id=$8 AND branch_id=$9",
     )
+    .bind::<diesel::sql_types::Text, _>(&values.code)
+    .bind::<diesel::sql_types::Text, _>(&values.name)
+    .bind::<diesel::sql_types::Text, _>(&values.address)
+    .bind::<diesel::sql_types::Text, _>(&values.manager)
+    .bind::<diesel::sql_types::Text, _>(&values.status)
+    .bind::<diesel::sql_types::Numeric, _>(stock_value)
+    .bind::<diesel::sql_types::Jsonb, _>(&pricing_rules)
     .bind::<diesel::sql_types::Uuid, _>(id)
-    .bind::<diesel::sql_types::Uuid, _>(branch)
-    .bind::<diesel::sql_types::Text, _>(&req.name)
-    .bind::<diesel::sql_types::Text, _>(&req.r#type)
-    .bind::<diesel::sql_types::Text, _>(&req.discount)
-    .bind::<diesel::sql_types::Nullable<diesel::sql_types::Date>, _>(req.valid_from)
-    .bind::<diesel::sql_types::Nullable<diesel::sql_types::Date>, _>(req.valid_to)
-    .bind::<diesel::sql_types::Text, _>(if req.status.is_empty() { "active" } else { &req.status })
+    .bind::<diesel::sql_types::Uuid, _>(workspace)
     .execute(&mut conn)
     .map_err(db::map_diesel_err)?;
-    Ok(axum::Json(serde_json::json!({ "id": id, "name": req.name })))
+    Ok(axum::Json(serde_json::json!({
+        "id": id,
+        "code": values.code,
+        "name": values.name,
+        "address": values.address,
+        "manager": values.manager,
+        "status": values.status,
+        "stock_value": stock_value.to_string(),
+        "pricing_rules": pricing_rules,
+        "updated": true,
+    })))
 }
 
-// ---------------------------------------------------------------------------
-// Suppliers
-// ---------------------------------------------------------------------------
-
-/// Request body for creating a retail supplier.
-#[derive(Debug, Deserialize)]
-pub struct SupplierPayload {
-    #[serde(default)]
-    cnpj: String,
-    #[serde(default)]
-    name: String,
-    #[serde(default)]
-    contact: String,
-    #[serde(default)]
-    email: String,
-    #[serde(default)]
-    lead_time_days: Option<i32>,
-    #[serde(default)]
-    rating: Option<f64>,
+pub(crate) fn parse_store_filter(raw: Option<&str>) -> Result<Option<Uuid>, (StatusCode, String)> {
+    let Some(text) = raw.map(str::trim).filter(|value| !value.is_empty() && !value.eq_ignore_ascii_case("all")) else {
+        return Ok(None);
+    };
+    Uuid::parse_str(text)
+        .map(Some)
+        .map_err(|_| bad_request(format!("Invalid branch_id '{text}'")))
 }
 
-/// Creates a new retail supplier for the caller's branch/tenant.
-pub async fn create_supplier(
-    headers: HeaderMap,
-    Json(req): Json<SupplierPayload>,
-) -> Result<axum::Json<Value>, (StatusCode, String)> {
-    db::ensure_schema_sync()?;
-    if req.name.trim().is_empty() {
-        return Err((StatusCode::BAD_REQUEST, "supplier name is required".to_string()));
+fn store_owned(
+    conn: &mut PgConnection,
+    workspace: Uuid,
+    store: Uuid,
+) -> Result<bool, (StatusCode, String)> {
+    #[derive(diesel::QueryableByName)]
+    struct CountRow {
+        #[diesel(sql_type = diesel::sql_types::BigInt)]
+        n: i64,
     }
-    let branch = resolve_branch(&headers);
-    let pool = db::pool()?;
-    let mut conn = pool.get().map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, format!("Pool error: {e}")))?;
-    let id = Uuid::new_v4();
-    diesel::sql_query(
-        "INSERT INTO retail_suppliers (id, branch_id, cnpj, name, contact, email, lead_time_days, rating, created_at)
-         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, NOW())",
+    let row: CountRow = diesel::sql_query(
+        "SELECT COUNT(*)::bigint AS n FROM retail_branches WHERE id = $1 AND branch_id = $2",
     )
-    .bind::<diesel::sql_types::Uuid, _>(id)
-    .bind::<diesel::sql_types::Uuid, _>(branch)
-    .bind::<diesel::sql_types::Text, _>(&req.cnpj)
-    .bind::<diesel::sql_types::Text, _>(&req.name)
-    .bind::<diesel::sql_types::Text, _>(&req.contact)
-    .bind::<diesel::sql_types::Text, _>(&req.email)
-    .bind::<diesel::sql_types::Integer, _>(req.lead_time_days.unwrap_or(0))
-    .bind::<diesel::sql_types::Double, _>(req.rating.unwrap_or(0.0))
-    .execute(&mut conn)
+    .bind::<diesel::sql_types::Uuid, _>(store)
+    .bind::<diesel::sql_types::Uuid, _>(workspace)
+    .get_result(conn)
     .map_err(db::map_diesel_err)?;
-    Ok(axum::Json(serde_json::json!({ "id": id, "name": req.name })))
+    Ok(row.n > 0)
+}
+
+pub(crate) fn parse_optional_store(
+    conn: &mut PgConnection,
+    workspace: Uuid,
+    raw: Option<&str>,
+) -> Result<Option<Uuid>, (StatusCode, String)> {
+    let store = parse_store_filter(raw)?;
+    if let Some(store_id) = store {
+        if !store_owned(conn, workspace, store_id)? {
+            return Err(bad_request("Selected store does not belong to this workspace"));
+        }
+    }
+    Ok(store)
 }
 
 // ---------------------------------------------------------------------------
-// List handlers (replacement for the central stub GETs in src/retail/mod.rs)
+// List handlers
 // ---------------------------------------------------------------------------
 
 /// Lists branches for the caller's branch/tenant.
@@ -200,7 +217,9 @@ pub async fn list_branches(
 ) -> Result<axum::Json<serde_json::Value>, (StatusCode, String)> {
     db::ensure_schema_sync()?;
     let pool = db::pool()?;
-    let mut conn = pool.get().map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, format!("Pool error: {e}")))?;
+    let mut conn = pool
+        .get()
+        .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, format!("Pool error: {e}")))?;
     let scope = botcore::shared::tenant::branch_from_request(&headers, &mut conn);
     let branch = crate::mutations::verified_workspace(scope)?;
     #[derive(diesel::QueryableByName)]
@@ -227,68 +246,3 @@ pub async fn list_branches(
     })).collect();
     Ok(axum::Json(serde_json::json!({ "items": items })))
 }
-
-/// Lists promotions for the caller's branch/tenant.
-pub async fn list_promotions(
-    headers: HeaderMap,
-) -> Result<axum::Json<serde_json::Value>, (StatusCode, String)> {
-    db::ensure_schema_sync()?;
-    let branch = resolve_branch(&headers);
-    let pool = db::pool()?;
-    let mut conn = pool.get().map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, format!("Pool error: {e}")))?;
-    #[derive(diesel::QueryableByName)]
-    struct Row {
-        #[diesel(sql_type = diesel::sql_types::Uuid)] id: Uuid,
-        #[diesel(sql_type = diesel::sql_types::Text)] name: String,
-        #[diesel(sql_type = diesel::sql_types::Text)] r#type: String,
-        #[diesel(sql_type = diesel::sql_types::Text)] discount: String,
-        #[diesel(sql_type = diesel::sql_types::Nullable<diesel::sql_types::Date>)] valid_from: Option<chrono::NaiveDate>,
-        #[diesel(sql_type = diesel::sql_types::Nullable<diesel::sql_types::Date>)] valid_to: Option<chrono::NaiveDate>,
-        #[diesel(sql_type = diesel::sql_types::Text)] status: String,
-    }
-    let rows: Vec<Row> = diesel::sql_query(
-        "SELECT id, name, type, discount, valid_from, valid_to, status
-         FROM retail_promotions WHERE branch_id = $1 ORDER BY created_at DESC LIMIT 500",
-    )
-    .bind::<diesel::sql_types::Uuid, _>(branch)
-    .load(&mut conn)
-    .map_err(db::map_diesel_err)?;
-    let items: Vec<serde_json::Value> = rows.into_iter().map(|r| serde_json::json!({
-        "id": r.id, "name": r.name, "type": r.r#type, "discount": r.discount,
-        "valid_from": r.valid_from, "valid_to": r.valid_to, "status": r.status,
-    })).collect();
-    Ok(axum::Json(serde_json::json!({ "items": items })))
-}
-
-/// Lists suppliers for the caller's branch/tenant.
-pub async fn list_suppliers(
-    headers: HeaderMap,
-) -> Result<axum::Json<serde_json::Value>, (StatusCode, String)> {
-    db::ensure_schema_sync()?;
-    let branch = resolve_branch(&headers);
-    let pool = db::pool()?;
-    let mut conn = pool.get().map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, format!("Pool error: {e}")))?;
-    #[derive(diesel::QueryableByName)]
-    struct Row {
-        #[diesel(sql_type = diesel::sql_types::Uuid)] id: Uuid,
-        #[diesel(sql_type = diesel::sql_types::Text)] cnpj: String,
-        #[diesel(sql_type = diesel::sql_types::Text)] name: String,
-        #[diesel(sql_type = diesel::sql_types::Text)] contact: String,
-        #[diesel(sql_type = diesel::sql_types::Text)] email: String,
-        #[diesel(sql_type = diesel::sql_types::Integer)] lead_time_days: i32,
-        #[diesel(sql_type = diesel::sql_types::Numeric)] rating: rust_decimal::Decimal,
-    }
-    let rows: Vec<Row> = diesel::sql_query(
-        "SELECT id, cnpj, name, contact, email, lead_time_days, rating
-         FROM retail_suppliers WHERE branch_id = $1 ORDER BY name ASC LIMIT 500",
-    )
-    .bind::<diesel::sql_types::Uuid, _>(branch)
-    .load(&mut conn)
-    .map_err(db::map_diesel_err)?;
-    let items: Vec<serde_json::Value> = rows.into_iter().map(|r| serde_json::json!({
-        "id": r.id, "cnpj": r.cnpj, "name": r.name, "contact": r.contact, "email": r.email,
-        "lead_time_days": r.lead_time_days, "rating": r.rating.to_string(),
-    })).collect();
-    Ok(axum::Json(serde_json::json!({ "items": items })))
-}
-

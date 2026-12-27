@@ -9,10 +9,11 @@ use super::*;
 use super::login::signup_resume_cookie;
 use crate::resume::{
     advance_verified_attempt, can_start_over_status, claim_resend_slot,
-    cleanup_provisional_resources_standalone, cookie_value, delete_directory_identity,
-    effective_status, expire_attempt_cleanup_aware, hash_resume_token, load_attempt_by_id,
-    load_attempt_by_resume_hash, poll_budget, release_reservation, request_verification_email,
-    resend_decision, save_attempt, SignupStatus, VerificationState, SIGNUP_RESUME_COOKIE,
+    cleanup_directory_identity_for_attempt, cleanup_provisional_resources_standalone,
+    cookie_value, effective_status, expire_attempt_cleanup_aware, hash_resume_token,
+    load_attempt_by_id, load_attempt_by_resume_hash, poll_budget, release_reservation,
+    request_verification_email, resend_decision, save_attempt,
+    spawn_directory_cleanup_if_due, SignupStatus, VerificationState, SIGNUP_RESUME_COOKIE,
 };
 pub(crate) use crate::resume::{
     error_response_with_public, json_response, public_response_body, signup_response_body,
@@ -153,6 +154,7 @@ pub(crate) async fn handle_signup_status(
     let now = Utc::now();
     let current = effective_status(attempt.parsed_status(), attempt.completed_at, attempt.expires_at, now);
     persist_expiry_if_needed(&mut conn, &mut attempt, current, now)?;
+    spawn_directory_cleanup_if_due(Arc::clone(&service), &attempt, "signup_expired", now);
     if !current.is_terminal() && poll_budget(attempt.refresh_count).allowed {
         attempt.refresh_count += 1;
         attempt.updated_at = now;
@@ -179,6 +181,7 @@ pub(crate) async fn handle_signup_retry(
     let now = Utc::now();
     let current = effective_status(attempt.parsed_status(), attempt.completed_at, attempt.expires_at, now);
     persist_expiry_if_needed(&mut conn, &mut attempt, current, now)?;
+    spawn_directory_cleanup_if_due(Arc::clone(&service), &attempt, "signup_expired", now);
     if matches!(
         attempt.parsed_status(),
         SignupStatus::Ready | SignupStatus::QuoteRequested | SignupStatus::Cancelled | SignupStatus::Expired
@@ -238,6 +241,7 @@ pub(crate) async fn handle_signup_resend(
     let now = Utc::now();
     let current = effective_status(attempt.parsed_status(), attempt.completed_at, attempt.expires_at, now);
     persist_expiry_if_needed(&mut conn, &mut attempt, current, now)?;
+    spawn_directory_cleanup_if_due(Arc::clone(&service), &attempt, "signup_expired", now);
     if current != SignupStatus::AwaitingVerification
         || attempt.parsed_verification() == VerificationState::Verified
     {
@@ -357,6 +361,7 @@ pub(crate) async fn handle_signup_start_over(
                 attempt = reloaded;
             }
         }
+        spawn_directory_cleanup_if_due(Arc::clone(&service), &attempt, "start_over_repeat", now);
         return Ok(json_response(
             StatusCode::OK,
             public_response_body(&attempt, Utc::now()),
@@ -375,9 +380,12 @@ pub(crate) async fn handle_signup_start_over(
         ));
     }
     let cleanup_user = (attempt.parsed_verification() != VerificationState::Verified
-        && attempt.directory_identity_owned)
-        .then(|| attempt.directory_user_id.clone())
-        .flatten();
+        && attempt.directory_identity_owned
+        && attempt
+            .directory_user_id
+            .as_deref()
+            .is_some_and(|value| !value.trim().is_empty()))
+    .then_some(attempt.id);
     attempt.status = SignupStatus::Cancelled.as_str().to_string();
     attempt.last_safe_error = None;
     attempt.completed_at = Some(now);
@@ -401,8 +409,14 @@ pub(crate) async fn handle_signup_start_over(
         }
     }
     drop(conn);
-    if let Some(user_id) = cleanup_user {
-        delete_directory_identity(&service, &user_id).await;
+    if let Some(attempt_id) = cleanup_user {
+        if let Err(error) =
+            cleanup_directory_identity_for_attempt(&service, attempt_id, "start_over", now).await
+        {
+            tracing::warn!(
+                "signup start-over directory cleanup failed for attempt {attempt_id}: {error}"
+            );
+        }
     }
     let mut body = public_response_body(&attempt, Utc::now());
     if let Some(map) = body.as_object_mut() {

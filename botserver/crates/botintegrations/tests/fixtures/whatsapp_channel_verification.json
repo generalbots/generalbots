@@ -1,0 +1,61 @@
+{
+  "issue": 4584,
+  "verified_at": "2026-12-27",
+  "decision": "channel_publishing_unsupported_use_business_broadcast",
+  "provider_id": "whatsapp",
+  "display_name": "WhatsApp Business",
+  "channel_display_name": "WhatsApp Channel",
+  "channel_publishing": {
+    "official_api": false,
+    "permissions_or_scopes": false,
+    "media_limits": false,
+    "eligibility_or_partner_program": false,
+    "endpoint_documented": false,
+    "destination_registered": false,
+    "unofficial_automation": false
+  },
+  "business_messaging": {
+    "cloud_api_contact_messaging": true,
+    "message_templates_documented": true,
+    "media_messages_documented": true,
+    "campaign_channel": "whatsapp"
+  },
+  "catalog": {
+    "whatsapp_business_provider_seed": true,
+    "whatsapp_channel_provider_seed": false,
+    "publishing_capability_row": false,
+    "campaign_destination_picker": false
+  },
+  "sources": [
+    {
+      "title": "WhatsApp Business Platform — Cloud API",
+      "url": "https://developers.facebook.com/docs/whatsapp/cloud-api",
+      "accessed": "2026-12-27",
+      "scope": "business_contact_messaging_not_channels"
+    },
+    {
+      "title": "Cloud API — Messages reference",
+      "url": "https://developers.facebook.com/docs/whatsapp/cloud-api/reference/messages",
+      "accessed": "2026-12-27",
+      "scope": "phone_number_recipient_messages_templates_media"
+    },
+    {
+      "title": "WhatsApp Business Management API",
+      "url": "https://developers.facebook.com/docs/whatsapp/business-management-api",
+      "accessed": "2026-12-27",
+      "scope": "business_assets_and_templates_not_channel_posts"
+    },
+    {
+      "title": "WhatsApp Channels",
+      "url": "https://www.whatsapp.com/channels",
+      "accessed": "2026-12-27",
+      "scope": "consumer_channel_surface_without_publishing_api"
+    },
+    {
+      "title": "WhatsApp Business Platform",
+      "url": "https://business.whatsapp.com/",
+      "accessed": "2026-12-27",
+      "scope": "business_messaging_without_channel_publishing_api"
+    }
+  ]
+}

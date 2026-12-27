@@ -116,6 +116,43 @@ function soSlides() {
   return list;
 }
 
+// #4851 — a section boundary follows the stable slide key, never a mutable index.
+function soSlideKeyAt(index) {
+  var slides = soSlides();
+  for (var i = 0; i < slides.length; i += 1) {
+    if (slides[i].index !== index) continue;
+    var thumb = slides[i].thumb;
+    var key = thumb && (thumb.getAttribute("data-thumb-key") || thumb.getAttribute("data-slide-key"));
+    if (key) return String(key);
+  }
+  var canvas = soCanvas();
+  if (canvas && parseInt(canvas.getAttribute("data-slide-id") || "0", 10) === index) {
+    var canvasKey = canvas.getAttribute("data-slide-key");
+    if (canvasKey) return String(canvasKey);
+  }
+  return "s:" + index;
+}
+function soSlideIndexForKey(key) {
+  if (key === null || key === undefined || key === "") return -1;
+  var wanted = String(key);
+  var slides = soSlides();
+  for (var i = 0; i < slides.length; i += 1) {
+    var thumb = slides[i].thumb;
+    var stable = thumb && (thumb.getAttribute("data-thumb-key") || thumb.getAttribute("data-slide-key"));
+    if (stable && String(stable) === wanted) return slides[i].index;
+  }
+  var canvas = soCanvas();
+  if (canvas && canvas.getAttribute("data-slide-key") === wanted) {
+    return parseInt(canvas.getAttribute("data-slide-id") || "0", 10) || 0;
+  }
+  var fallback = /^s:(\d+)$/.exec(wanted);
+  if (fallback) return parseInt(fallback[1], 10);
+  if (/^\d+$/.test(wanted)) {
+    var numeric = parseInt(wanted, 10);
+    if (slides.some(function (slide) { return slide.index === numeric; })) return numeric;
+  }
+  return -1;
+}
 function soTextFields(element) {
   var type = element.getAttribute("data-type") || "";
   var fields = [];
@@ -389,7 +426,8 @@ function soClosePanels() {
 window.GBSlidesOutline = {
   t: soT, scope: soScope, $: so$, $$: so$$, el: soEl, escape: soEscape,
   deckId: soDeckId, load: soLoad, save: soSave,
-  slides: soSlides, textFields: soTextFields, elementRefs: soElementRefs,
+  slides: soSlides, slideKeyAt: soSlideKeyAt, slideIndexForKey: soSlideIndexForKey,
+  textFields: soTextFields, elementRefs: soElementRefs,
   noteRefs: soNoteRefs, writeText: soWriteText,
   status: soStatus, localBadge: soLocalBadge, dialog: soDialog, confirm: soConfirm,
   undo: soUndo, redo: soRedo, pushUndo: soPushUndo, updateUndoUI: soUpdateUndoUI,

@@ -16,16 +16,15 @@ use botlib::traits::{BoxFutureUnit, BoxFutureVecU8, DriveRepository};
 
 use crate::docx_patch::{DocxPatchReport, DocxPatchWarning};
 use crate::state::{DbPool, DocState};
-use crate::storage_core::{
-    cache_document_bytes, get_cached_document_bytes, get_user_docs_path, html_to_paragraphs,
-};
+use crate::storage_cache_scope::{cache_for_owner, get_for_owner};
+use crate::storage_core::{get_user_docs_path, html_to_paragraphs};
 use crate::storage_docx::convert_html_to_docx;
 
 pub use crate::docx_source_types::{
     DocxBytes, DocxFidelity, DocxPackage, DocxRegenerate, DocxSourceError,
 };
 
-const DOCX_CONTENT_TYPE: &str =
+pub(crate) const DOCX_CONTENT_TYPE: &str =
     "application/vnd.openxmlformats-officedocument.wordprocessingml.document";
 
 /// The object-store surface the source snapshot needs, narrowed from
@@ -45,6 +44,8 @@ pub(crate) struct DriveDocxSourceStore {
     /// GHSA-7g4m-qrx4-c49j — the package is rewritten in place, so its public
     /// links must be revoked before the new bytes land.
     pool: Arc<DbPool>,
+    #[cfg(test)]
+    skip_public_link_revocation: bool,
 }
 
 impl DriveDocxSourceStore {
@@ -53,6 +54,8 @@ impl DriveDocxSourceStore {
             drive: Arc::clone(&state.drive),
             bucket: state.bucket_name.clone(),
             pool: Arc::clone(&state.pool),
+            #[cfg(test)]
+            skip_public_link_revocation: state.skip_public_link_revocation,
         }
     }
 }
@@ -69,13 +72,19 @@ impl DocxSourceStore for DriveDocxSourceStore {
         let drive = Arc::clone(&self.drive);
         let bucket = self.bucket.clone();
         let pool = Arc::clone(&self.pool);
+        #[cfg(test)]
+        let skip_revoke = self.skip_public_link_revocation;
+        #[cfg(not(test))]
+        let skip_revoke = false;
         let key = key.to_string();
         let content_type = content_type.to_string();
         Box::pin(async move {
             // GHSA-7g4m-qrx4-c49j — the package overwrites the key an existing
             // public link resolves. Fail closed: no revocation, no write.
-            botdrive::drive_handlers::revoke_links_for_pool(&pool, &bucket, &key)
-                .map_err(|e| format!("revoke public links: {e}"))?;
+            if !skip_revoke {
+                botdrive::drive_handlers::revoke_links_for_pool(&pool, &bucket, &key)
+                    .map_err(|e| format!("revoke public links: {e}"))?;
+            }
             drive
                 .put_object(&bucket, &key, bytes, Some(&content_type))
                 .await
@@ -98,7 +107,7 @@ fn source_fingerprint_path(user_identifier: &str, doc_id: &str) -> String {
 /// Stable 64-bit FNV-1a fingerprint of the HTML the stored package represents.
 /// Used to tell "the user changed nothing" from "the text changed" without
 /// comparing normalised paragraphs, which differ from the package by design.
-fn content_fingerprint(content: &str) -> String {
+pub(crate) fn content_fingerprint(content: &str) -> String {
     let mut hash: u64 = 0xcbf2_9ce4_8422_2325;
     for byte in content.as_bytes() {
         hash ^= u64::from(*byte);
@@ -168,12 +177,12 @@ async fn lookup_original_docx(
     user_identifier: &str,
     doc_id: &str,
 ) -> SourceLookup {
-    if let Some(bytes) = get_cached_document_bytes(doc_id).await {
+    if let Some(bytes) = get_for_owner(user_identifier, doc_id).await {
         return SourceLookup::Found(bytes);
     }
     match store.read(&docx_path(user_identifier, doc_id)).await {
         Ok(bytes) => {
-            cache_document_bytes(doc_id, bytes.clone()).await;
+            cache_for_owner(user_identifier, doc_id, bytes.clone()).await;
             SourceLookup::Found(bytes)
         }
         Err(error) if error_looks_missing(&error) => {
@@ -270,9 +279,14 @@ pub(crate) async fn bytes_with_fidelity_from(
     match lookup_original_docx(store, user_identifier, doc_id).await {
         SourceLookup::Found(original_bytes) => {
         stored_package = true;
-        // #2044 — untouched save: the HTML is exactly what the import produced,
-        // so return the source package instead of rewriting its XML.
-        if matches_last_saved_content(store, user_identifier, doc_id, content).await {
+        // #2044/#4255 — untouched save: the HTML is exactly what the import
+        // produced and the package is a readable DOCX, so return it unchanged
+        // instead of rewriting its XML. A truncated package is never preserved.
+        if matches!(
+            crate::doc_format_gate::detect(&original_bytes),
+            crate::doc_format_gate::DetectedFormat::Docx
+        ) && matches_last_saved_content(store, user_identifier, doc_id, content).await
+        {
             return Ok(DocxBytes {
                 bytes: original_bytes,
                 fidelity: DocxFidelity::Preserved,
@@ -312,6 +326,11 @@ pub(crate) async fn bytes_with_fidelity_from(
                 report = DocxPatchReport::refused(DocxPatchWarning::PackageUnreadable {
                     detail: error.code().to_string(),
                 });
+                // #4255 — a truncated ZIP package may still hold recoverable
+                // bytes; never replace it with a rebuild, even on opt-in.
+                if original_bytes.starts_with(b"PK\x03\x04") {
+                    return Err(DocxSourceError::Refused(report));
+                }
                 DocxSourceError::Refused(report.clone())
             }
         };
@@ -321,9 +340,7 @@ pub(crate) async fn bytes_with_fidelity_from(
         if !regenerate.allows() {
             return Err(refusal);
         }
-        log::warn!(
-            "docs: rebuilding {doc_id} from the text model on the caller's explicit request"
-        );
+        log::warn!("docs: rebuilding {doc_id} from the text model on the caller's explicit request");
         }
         SourceLookup::Unavailable(warning) => {
             // #4255 — a source history exists but the package could not be
@@ -338,17 +355,11 @@ pub(crate) async fn bytes_with_fidelity_from(
         }
         SourceLookup::None => {}
     }
+    // A new document's default package mirrors the editor body (no title para).
+    let title = if stored_package { title } else { "" };
     let bytes = convert_html_to_docx(title, content).map_err(DocxSourceError::Rebuild)?;
-    let fidelity = if stored_package {
-        DocxFidelity::Degraded
-    } else {
-        DocxFidelity::Regenerated
-    };
-    Ok(DocxBytes {
-        bytes,
-        fidelity,
-        patch: report,
-    })
+    let fidelity = if stored_package { DocxFidelity::Degraded } else { DocxFidelity::Regenerated };
+    Ok(DocxBytes { bytes, fidelity, patch: report })
 }
 
 /// #2042 — persist the package so the next save (and every save after a
@@ -379,33 +390,34 @@ pub(crate) async fn persist_original_to(
         "docx_source": true,
     });
     let fingerprint_bytes = fingerprint.to_string().into_bytes();
+    let package_key = docx_path(user_identifier, doc_id);
+    let fingerprint_key = source_fingerprint_path(user_identifier, doc_id);
     if let Err(error) = store
-        .write(
-            &docx_path(user_identifier, doc_id),
-            bytes.to_vec(),
-            DOCX_CONTENT_TYPE,
-        )
+        .write(&package_key, bytes.to_vec(), DOCX_CONTENT_TYPE)
         .await
     {
-        // #4255 — even when persisting the package fails, leave the origin
-        // marker so a later cold save cannot mistake the imported document for
-        // a brand new one and overwrite recoverable bytes.
-        let _ = store
-            .write(
-                &source_fingerprint_path(user_identifier, doc_id),
-                fingerprint_bytes,
-                "application/json",
-            )
-            .await;
+        // #4255 — never advance the fingerprint over a package that was not
+        // replaced. Only a document with neither package nor marker gets one.
+        let marker_missing = store
+            .read(&fingerprint_key)
+            .await
+            .err()
+            .is_some_and(|e| error_looks_missing(&e));
+        let package_missing = store
+            .read(&package_key)
+            .await
+            .err()
+            .is_some_and(|e| error_looks_missing(&e));
+        if marker_missing && package_missing {
+            let _ = store
+                .write(&fingerprint_key, fingerprint_bytes, "application/json")
+                .await;
+        }
         return Err(format!("Failed to store the original DOCX: {error}"));
     }
-    cache_document_bytes(doc_id, bytes.to_vec()).await;
+    cache_for_owner(user_identifier, doc_id, bytes.to_vec()).await;
     store
-        .write(
-            &source_fingerprint_path(user_identifier, doc_id),
-            fingerprint_bytes,
-            "application/json",
-        )
+        .write(&fingerprint_key, fingerprint_bytes, "application/json")
         .await
         .map_err(|e| format!("Failed to store the DOCX fingerprint: {e}"))?;
     Ok(())
@@ -435,19 +447,10 @@ pub async fn mark_docx_source_history(
 }
 
 #[cfg(test)] #[path = "storage_docx_test_support.rs"] mod test_support;
-#[cfg(test)]
-#[path = "storage_docx_source_tests.rs"]
-mod tests;
-#[cfg(test)]
-#[path = "storage_docx_source_table_tests.rs"]
-mod table_tests;
-#[cfg(test)]
-#[path = "storage_docx_source_table_atomicity_tests.rs"]
-mod table_atomicity_tests;
-#[cfg(test)]
-#[path = "storage_docx_source_table_verification_tests.rs"]
-mod table_verification_tests;
-#[cfg(test)]
-#[path = "storage_docx_refusal_tests.rs"] mod refusal_tests;
+#[cfg(test)] #[path = "storage_docx_source_tests.rs"] mod tests;
+#[cfg(test)] #[path = "storage_docx_source_table_tests.rs"] mod table_tests;
+#[cfg(test)] #[path = "storage_docx_source_table_atomicity_tests.rs"] mod table_atomicity_tests;
+#[cfg(test)] #[path = "storage_docx_source_table_verification_tests.rs"] mod table_verification_tests;
+#[cfg(test)] #[path = "storage_docx_refusal_tests.rs"] mod refusal_tests;
 #[cfg(test)] #[path = "storage_docx_cold_failure_tests.rs"] mod cold_failure_tests;
 #[cfg(test)] #[path = "storage_docx_retry_tests.rs"] mod retry_tests;

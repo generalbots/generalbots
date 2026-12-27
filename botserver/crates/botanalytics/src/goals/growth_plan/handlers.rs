@@ -212,6 +212,28 @@ fn is_global_role(role: &str) -> bool {
     )
 }
 
+/// Department-scoped roles must own at least one org unit and their scope
+/// must cover the whole draft for plan-wide approve/publish/reject/cancel
+/// actions. Missing led units are denied rather than treated as global.
+fn require_plan_scope(
+    draft: &GrowthPlanDraft,
+    user_id: Uuid,
+    role: &str,
+    reason_without_scope: &str,
+) -> Result<(), GrowthPlanError> {
+    if is_global_role(role) {
+        return Ok(());
+    }
+    let led = led_unit_ids(draft, user_id);
+    if led.is_empty() {
+        return Err(GrowthPlanError::forbidden(reason_without_scope));
+    }
+    if !scope_covers_draft(draft, &led) {
+        return Err(GrowthPlanError::forbidden("outside_department_scope"));
+    }
+    Ok(())
+}
+
 fn led_unit_ids(draft: &GrowthPlanDraft, user_id: Uuid) -> Vec<Uuid> {
     draft
         .org_units
@@ -473,13 +495,29 @@ pub async fn create_growth_plan_draft(
                 }
             }
             if matches!(parsed.kind, RequestKind::Cancel) {
-                if finance_restricted_for_role(&actor_role) {
+                if !super::review::can_edit_plan(&actor_role) {
                     return Err(GrowthPlanError::forbidden("read_only_observer"));
                 }
+                if let Some(expected) = request.expected_revision {
+                    if expected != existing.revision {
+                        return Err(GrowthPlanError::conflict("stale_revision", plan_id));
+                    }
+                }
+                require_plan_scope(
+                    &existing,
+                    user_id,
+                    &actor_role,
+                    "canceller_without_department_scope",
+                )?;
                 let mut cancelled = existing;
                 cancelled.status = "cancelled".to_string();
+                cancelled.publication.cancelled = true;
+                if let Some(approval) = cancelled.approval.as_mut() {
+                    approval.valid = false;
+                    approval.invalidated_reason = Some("plan_cancelled".to_string());
+                }
                 cancelled.updated_at = now;
-                cancelled.consent_history.push(consent_record(
+                let consent = consent_record(
                     cancelled.draft_id,
                     cancelled.revision,
                     user_id,
@@ -488,7 +526,23 @@ pub async fn create_growth_plan_draft(
                     Some("cancel requested"),
                     false,
                     None,
-                ));
+                );
+                cancelled.consent_history.push(consent.clone());
+                store::save_consent(
+                    &mut conn,
+                    super::activity::ActivityContext::new(org_id, bot_id, branch_id, user_id),
+                    cancelled.draft_id,
+                    &consent,
+                )?;
+                if cancelled.publication.status != "not_started"
+                    && !cancelled.publication.idempotency_key.is_empty()
+                {
+                    store::save_publication(
+                        &mut conn,
+                        super::activity::ActivityContext::new(org_id, bot_id, branch_id, user_id),
+                        &cancelled.publication,
+                    )?;
+                }
                 store::save_draft(
                     &mut conn,
                     super::activity::ActivityContext::new(org_id, bot_id, branch_id, user_id),
@@ -723,13 +777,14 @@ pub async fn update_growth_plan_draft(
         }
         if !is_global_role(&role) {
             let roots = led_unit_ids(&draft, user_id);
-            if !roots.is_empty() {
-                if !scoped_edit_allowed(&draft, &roots, &edit) {
-                    return Err(GrowthPlanError::forbidden("outside_department_scope"));
-                }
-                if edit.revenue.is_some() {
-                    return Err(GrowthPlanError::forbidden("company_revenue_out_of_scope"));
-                }
+            if roots.is_empty() {
+                return Err(GrowthPlanError::forbidden("editor_without_department_scope"));
+            }
+            if !scoped_edit_allowed(&draft, &roots, &edit) {
+                return Err(GrowthPlanError::forbidden("outside_department_scope"));
+            }
+            if edit.revenue.is_some() {
+                return Err(GrowthPlanError::forbidden("company_revenue_out_of_scope"));
             }
         }
         let previous_revision = draft.revision;
@@ -1051,7 +1106,7 @@ pub async fn publish_growth_plan_draft(
     let bot_id = bot_for_branch(&pool, branch_id);
     let role = server_actor_role(&user);
     let user_id = user.user_id;
-    let response = tokio::task::spawn_blocking(move || -> Result<PublishResponse, GrowthPlanError> {
+    let result = tokio::task::spawn_blocking(move || -> Result<PublishResponse, GrowthPlanError> {
         let mut conn = pool
             .get()
             .map_err(|error| GoalsError::Database(error.to_string()))?;
@@ -1060,12 +1115,12 @@ pub async fn publish_growth_plan_draft(
         if is_observer_role(&role) {
             return Err(GrowthPlanError::forbidden("observer_cannot_publish"));
         }
-        if !is_global_role(&role) {
-            let led = led_unit_ids(&draft, user_id);
-            if !led.is_empty() && !scope_covers_draft(&draft, &led) {
-                return Err(GrowthPlanError::forbidden("outside_department_scope"));
-            }
-        }
+        require_plan_scope(
+            &draft,
+            user_id,
+            &role,
+            "publisher_without_department_scope",
+        )?;
         let response = publish_plan(
             &mut conn,
             super::activity::ActivityContext::new(org_id, bot_id, branch_id, user_id),
@@ -1076,7 +1131,9 @@ pub async fn publish_growth_plan_draft(
         Ok(response)
     })
     .await
-    .map_err(GrowthPlanError::database)??;
+    .map_err(GrowthPlanError::database)?;
+    botproject::sync_registered_services_from_db().await;
+    let response = result?;
     Ok(Json(response))
 }
 
@@ -1103,12 +1160,12 @@ pub async fn reject_growth_plan_branch(
         if !super::review::can_edit_plan(&role) {
             return Err(GrowthPlanError::forbidden("read_only_observer"));
         }
-        if !is_global_role(&role) {
-            let led = led_unit_ids(&draft, user_id);
-            if !led.is_empty() && !scope_covers_draft(&draft, &led) {
-                return Err(GrowthPlanError::forbidden("outside_department_scope"));
-            }
-        }
+        require_plan_scope(
+            &draft,
+            user_id,
+            &role,
+            "rejector_without_department_scope",
+        )?;
         let rejected_keys = reject_branch(
             &mut draft,
             &request.branch_key,
@@ -1196,6 +1253,7 @@ pub async fn cancel_growth_plan_draft(
         if !super::review::can_edit_plan(&role) {
             return Err(GrowthPlanError::forbidden("read_only_observer"));
         }
+        require_plan_scope(&draft, user_id, &role, "canceller_without_department_scope")?;
         draft.status = "cancelled".to_string();
         draft.publication.cancelled = true;
         if let Some(existing) = draft.approval.as_mut() {

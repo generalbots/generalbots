@@ -78,6 +78,10 @@ pub(super) fn routes() -> Vec<RoutePermission> {
         RoutePermission::new("/api/bots/{id}/integrations/oauth/**", "GET", ""),
         // Saving the OAuth client (the "configure once" form) is a POST.
         RoutePermission::new("/api/bots/{id}/integrations/oauth/**", "POST", ""),
+        // Shared publishing contract connections/outbox (#4577): tenant scope
+        // and permissions are checked inside botintegrations::scope handlers.
+        RoutePermission::new("/api/bots/{id}/publishing/**", "GET", ""),
+        RoutePermission::new("/api/bots/{id}/publishing/**", "POST", ""),
 
         // Autotask
         RoutePermission::new("/api/autotask/**", "GET", ""),

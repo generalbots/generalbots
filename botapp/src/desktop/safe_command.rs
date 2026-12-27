@@ -7,6 +7,11 @@ use super::no_window::NoConsoleWindow;
 
 static ALLOWED_COMMANDS: LazyLock<HashSet<&'static str>> = LazyLock::new(|| {
     HashSet::from([
+        "plutil",
+        "open",
+        "reg",
+        "explorer",
+        "mdfind",
         "rclone",
         "notify-send",
         "osascript",
@@ -181,6 +186,9 @@ mod tests {
         assert!(SafeCommand::new("rclone").is_ok());
         assert!(SafeCommand::new("notify-send").is_ok());
         assert!(SafeCommand::new("osascript").is_ok());
+        for program in ["plutil", "open", "reg", "explorer", "mdfind"] {
+            assert!(SafeCommand::new(program).is_ok(), "{program} must be allowlisted");
+        }
     }
 
     #[test]

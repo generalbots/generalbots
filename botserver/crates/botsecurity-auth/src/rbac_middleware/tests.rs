@@ -136,6 +136,7 @@ async fn test_tenant_cloud_reads_allowed_and_admin_surfaces_stay_denied() {
         "/api/cloud/bots",
         "/api/cloud/organizations",
         "/api/cloud/services",
+        "/api/cloud/subscriptions",
         "/api/cloud/invoices",
         "/api/cloud/plans",
         "/api/cloud/payment-cards",

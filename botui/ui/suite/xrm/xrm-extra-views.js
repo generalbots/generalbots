@@ -93,6 +93,37 @@
         </table>
         <div class="xrm-bulk-result" id="xrm-intel-result" role="status" aria-live="polite" aria-atomic="true"></div>
     </div>
+
+    <!-- #4541 — Historical proposals and contracts import. -->
+    <div id="xrm-historical-view" class="xrm-view gb-pane gb-pane-primary">
+        <div class="xrm-list-header">
+            <div class="list-filters">
+                <strong data-i18n="xrm-historical-heading">Historical proposals &amp; contracts</strong>
+            </div>
+            <div class="list-filters">
+                <button type="button" class="btn-secondary" id="xrm-historical-file-btn" data-i18n="xrm-historical-choose-file">Load JSON file</button>
+                <input type="file" id="xrm-historical-file" accept=".json,application/json" hidden>
+            </div>
+        </div>
+        <p class="text-muted" data-i18n="xrm-historical-summary">Import past proposals and contracts from a Drive inventory. Preview first; re-importing the same path is idempotent.</p>
+        <div class="xrm-form-group">
+            <label class="xrm-form-label" for="xrm-historical-inventory" data-i18n="xrm-historical-inventory">Drive inventory (JSON)</label>
+            <textarea id="xrm-historical-inventory" class="xrm-form-input" rows="8" spellcheck="false"
+                      placeholder='{"files":[{"path":"Clients/Acme/Proposals/2019/proposal.pdf"}]}'
+                      data-i18n-placeholder="xrm-historical-inventory-placeholder"></textarea>
+        </div>
+        <div class="xrm-form-group">
+            <label class="xrm-form-label" for="xrm-historical-bucket" data-i18n="xrm-historical-bucket">Drive archive bucket</label>
+            <input id="xrm-historical-bucket" class="xrm-form-input" type="text" autocomplete="off"
+                   placeholder="gbarchive" data-i18n-placeholder="xrm-historical-bucket-placeholder">
+        </div>
+        <div class="list-filters">
+            <button type="button" class="btn-secondary" id="xrm-historical-preview" data-i18n="xrm-historical-preview">Preview import</button>
+            <button type="button" class="btn-primary" id="xrm-historical-apply" data-i18n="xrm-historical-apply">Import now</button>
+        </div>
+        <div class="xrm-bulk-result" id="xrm-historical-status" role="status" aria-live="polite" aria-atomic="true"></div>
+        <div id="xrm-historical-report"></div>
+    </div>
     `;
 
     var CATEGORY_OPTIONS = `

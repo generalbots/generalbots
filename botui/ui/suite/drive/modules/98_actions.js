@@ -6,7 +6,7 @@ function driveConfirmAction(msg, title) {
     return new Promise(function (resolve) {
         if (window.GBModal && typeof window.GBModal.confirm === "function") {
             try {
-                window.GBModal.confirm(msg, title || "Confirm", function () { resolve(true); }, function () { resolve(false); });
+                window.GBModal.confirm(msg, title || driveT("drive-confirm-title", "Confirm"), function () { resolve(true); }, function () { resolve(false); });
                 return;
             } catch (e) {   }
         }
@@ -16,18 +16,19 @@ function driveConfirmAction(msg, title) {
 
 async function deleteItem(path, bucket) {
     const fileName = path.split("/").pop();
-    var ok = await driveConfirmAction('Move "' + fileName + '" to Trash? It can be restored for 30 days.', "Confirm");
+    var confirmText = driveT("drive-trash-confirm-file", 'Move "{name}" to Trash? It can be restored for 30 days.', { name: fileName });
+    var ok = await driveConfirmAction(confirmText, driveT("drive-confirm-title", "Confirm"));
     if (!ok) return;
     try {
         await apiRequest("/trash/move", {
             method: "POST",
             body: JSON.stringify({ bucket: bucket || driveBucketForPath(path), path: path, scope: currentScope }),
         });
-        showNotification("Moved to Trash", "success");
+        showNotification(driveT("drive-moved-to-trash", "Moved to Trash"), "success");
         selectedFiles.delete(path);
         loadFiles(currentPath, currentBucket);
     } catch (err) {
-        showNotification("Delete failed: " + err.message, "error");
+        showNotification(driveT("drive-delete-failed", "Delete failed: {error}", { error: humanizeError(err.message) }), "error");
     }
 }
 
@@ -51,7 +52,7 @@ async function downloadSelected() {
         else paths.push(p);
     });
     if (paths.length === 0 && folders.length === 0) {
-        showNotification("Select files or a folder to download", "warning");
+        showNotification(driveT("drive-select-download-first", "Select files or a folder to download"), "warning");
         return;
     }
     var folderGroups = groupPathsByBucket(folders);
@@ -75,12 +76,14 @@ async function downloadSelected() {
         }
     }
     if (failures.length) {
-        showNotification("Export failed for " + failures.join("; "), "warning");
+        showNotification(driveT("drive-export-failed", "Export failed for {errors}", { errors: failures.join("; ") }), "warning");
     }
 }
 
 async function exportPaths(paths, folder, bucket) {
-    showNotification("Building archive" + (folder ? " for " + folder : "") + "...", "info");
+    showNotification(folder
+        ? driveT("drive-building-archive-for", "Building archive for {name}...", { name: folder })
+        : driveT("drive-building-archive", "Building archive..."), "info");
     var res = await fetch(API_BASE + "/export", {
         method: "POST",
         headers: driveAuthHeaders({ "Content-Type": "application/json" }),
@@ -99,7 +102,7 @@ async function exportPaths(paths, folder, bucket) {
     var archiveName = folder ? folder.split("/").pop() + ".zip" : "general-bots-export.zip";
     if (window.GBShared && typeof window.GBShared.saveBlob === "function") {
         var saved = await window.GBShared.saveBlob(blob, archiveName);
-        if (!saved) showNotification("Archive downloaded", "success");
+        if (!saved) showNotification(driveT("drive-archive-downloaded", "Archive downloaded"), "success");
     } else {
         var url = URL.createObjectURL(blob);
         var link = document.createElement("a");
@@ -109,14 +112,15 @@ async function exportPaths(paths, folder, bucket) {
         link.click();
         link.remove();
         setTimeout(function () { URL.revokeObjectURL(url); }, 5000);
-        showNotification("Archive downloaded", "success");
+        showNotification(driveT("drive-archive-downloaded", "Archive downloaded"), "success");
     }
 }
 
 async function deleteSelected() {
     if (selectedFiles.size === 0) return;
     const count = selectedFiles.size;
-    var ok = await driveConfirmAction("Move " + count + " item(s) to Trash? They can be restored for 30 days.", "Confirm");
+    var confirmText = driveT("drive-trash-confirm-many", "Move {count} item(s) to Trash? They can be restored for 30 days.", { count: count });
+    var ok = await driveConfirmAction(confirmText, driveT("drive-confirm-title", "Confirm"));
     if (!ok) return;
     var deleted = 0;
     for (const path of selectedFiles) {
@@ -130,7 +134,7 @@ async function deleteSelected() {
             console.error("Failed to trash " + path + ":", err);
         }
     }
-    showNotification("Moved " + deleted + " of " + count + " item(s) to Trash", deleted === count ? "success" : "warning");
+    showNotification(driveT("drive-trash-moved-summary", "Moved {moved} of {total} item(s) to Trash", { moved: deleted, total: count }), deleted === count ? "success" : "warning");
     clearSelection();
     loadFiles(currentPath, currentBucket);
 }
@@ -141,7 +145,7 @@ async function renameItem(path, bucket) {
     if (window.GBModal && typeof window.GBModal.prompt === "function") {
         newName = await new Promise(function (resolve) {
             try {
-                window.GBModal.prompt("Enter new name:", oldName, "Rename", function (val) { resolve(val); });
+                window.GBModal.prompt(driveT("drive-rename-prompt", "Enter new name:"), oldName, driveT("drive-rename", "Rename"), function (val) { resolve(val); });
             } catch (e) { resolve(null); }
         });
     }
@@ -160,9 +164,9 @@ async function renameItem(path, bucket) {
                 scope: currentScope,
             }),
         });
-        showNotification('Renamed to "' + newName + '"', "success");
+        showNotification(driveT("drive-renamed-to", 'Renamed to "{name}"', { name: newName }), "success");
         loadFiles(currentPath, currentBucket);
     } catch (err) {
-        showNotification("Rename failed: " + err.message, "error");
+        showNotification(driveT("drive-rename-failed", "Rename failed: {error}", { error: humanizeError(err.message) }), "error");
     }
 }

@@ -9,9 +9,18 @@ use axum::{
 use serde::Deserialize;
 use serde_json::{json, Value};
 
+mod fixture;
+mod payload;
+
 #[derive(Debug, Deserialize)]
 struct AudioQuery {
     path: String,
+}
+
+#[derive(Debug, Default, Deserialize)]
+struct JukeboxQuery {
+    #[serde(default)]
+    fixture: Option<String>,
 }
 
 fn valid_audio_path(path: &str) -> bool {
@@ -101,21 +110,28 @@ async fn json_response(request: reqwest::RequestBuilder) -> axum::response::Resp
     }
 }
 
-async fn generate(Json(mut payload): Json<Value>) -> axum::response::Response {
-    // JukeBox is an instrumental radio. Enforce this at the trusted API boundary so
-    // a modified client cannot accidentally request vocals or submit lyrics.
-    let object = match payload.as_object_mut() {
-        Some(object) => object,
-        None => {
+async fn generate(
+    Query(flags): Query<JukeboxQuery>,
+    Json(payload): Json<Value>,
+) -> axum::response::Response {
+    // JukeBox now supports radio instrumental, brief-driven songs and vocal
+    // variations. Normalize the request at the trusted API boundary so the
+    // engine receives one consistent contract: instrumental requests always
+    // carry empty lyrics, songs keep provided lyrics and vocal variations keep
+    // their source reference.
+    let payload = match payload::normalize_payload(&payload) {
+        Ok(normalized) => normalized,
+        Err(error) => {
             return (
                 StatusCode::BAD_REQUEST,
-                Json(json!({ "error": "Invalid music generation request" })),
+                Json(json!({ "error": error })),
             )
                 .into_response();
         }
     };
-    object.insert("instrumental".to_string(), Value::Bool(true));
-    object.insert("lyrics".to_string(), Value::String(String::new()));
+    if fixture::enabled(flags.fixture.as_deref()) {
+        return (StatusCode::OK, Json(fixture::create_job(&payload))).into_response();
+    }
 
     let client = match client() {
         Ok(client) => client,
@@ -149,6 +165,16 @@ async fn job_status(Path(job_id): Path<String>) -> axum::response::Response {
         return (
             StatusCode::BAD_REQUEST,
             Json(json!({ "error": "Invalid job identifier" })),
+        )
+            .into_response();
+    }
+    if let Some(payload) = fixture::job_status(&job_id) {
+        return (StatusCode::OK, Json(payload)).into_response();
+    }
+    if job_id.starts_with("fixture-") {
+        return (
+            StatusCode::NOT_FOUND,
+            Json(json!({ "error": "Fixture job not found" })),
         )
             .into_response();
     }
@@ -198,7 +224,10 @@ fn health_decision(upstream: Option<&Value>) -> (StatusCode, Value) {
     }
 }
 
-async fn health() -> axum::response::Response {
+async fn health(Query(flags): Query<JukeboxQuery>) -> axum::response::Response {
+    if fixture::enabled(flags.fixture.as_deref()) {
+        return (StatusCode::OK, Json(fixture::health())).into_response();
+    }
     let client = match health_client() {
         Ok(client) => client,
         Err(error) => {
@@ -247,6 +276,27 @@ async fn audio(Query(query): Query<AudioQuery>) -> axum::response::Response {
             Json(json!({ "error": "Invalid audio path" })),
         )
             .into_response();
+    }
+    if fixture::is_fixture_audio_path(&query.path) {
+        let bytes = match fixture::audio(&query.path) {
+            Some(bytes) => bytes.to_vec(),
+            None => {
+                return (
+                    StatusCode::NOT_FOUND,
+                    Json(json!({ "error": "Fixture audio not found" })),
+                )
+                    .into_response();
+            }
+        };
+        let builder = Response::builder()
+            .status(StatusCode::OK)
+            .header(header::CONTENT_TYPE, "audio/wav")
+            .header(header::CACHE_CONTROL, "private, max-age=3600")
+            .header(header::CONTENT_LENGTH, bytes.len().to_string());
+        return match builder.body(Body::from(bytes)) {
+            Ok(response) => response,
+            Err(error) => proxy_error("Fixture audio response could not be built", &error),
+        };
     }
     let client = match client() {
         Ok(client) => client,

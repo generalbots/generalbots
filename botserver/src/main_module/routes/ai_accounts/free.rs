@@ -1,89 +1,198 @@
-//! Pairing the browser extension with the signed-in web account.
+//! Pairing the browser extension with the signed-in web account (#4638).
 //!
-//! The web UI creates a short-lived code for the authenticated person. The
-//! extension posts that code to `/api/ai-accounts/free/pair` and receives a
-//! fresh suite session token, so the user never copies a JWT by hand.
+//! The signed-in page creates a short-lived code for the authenticated person.
+//! The extension either scans the QR code / opens the pairing URL or posts the
+//! code to `/api/ai-accounts/free/pair` and receives a fresh suite session
+//! token, so the user never copies a JWT by hand.
 
-use std::collections::HashMap;
-use std::sync::{LazyLock, Mutex};
 use std::sync::Arc;
 
 use axum::extract::State;
-use axum::http::StatusCode;
+use axum::http::{header, HeaderMap, StatusCode};
 use axum::Json;
 use botcore::shared::state::AppState;
+use botsecurity_auth::device_pairing::{self, PairingKind, PairingError};
 use diesel::RunQueryDsl;
 use serde::Deserialize;
 use serde_json::{json, Value};
 use uuid::Uuid;
 
-const CODE_TTL_SECS: i64 = 10 * 60;
+use super::shared::ApiError;
 
-struct Pairing {
-    user_id: Uuid,
-    expires_at: i64,
-}
+const FREE_PAIR_MESSAGE: &str =
+    "Scan the QR code or enter this pairing code in the General Bots browser extension → Free AI Router.";
 
-static PAIRINGS: LazyLock<Mutex<HashMap<String, Pairing>>> =
-    LazyLock::new(|| Mutex::new(HashMap::new()));
-
-fn now() -> i64 {
-    chrono::Utc::now().timestamp()
-}
-
-fn normalize_code(value: &str) -> String {
-    value
-        .chars()
-        .filter(|c| c.is_ascii_alphanumeric())
-        .map(|c| c.to_ascii_uppercase())
-        .collect()
-}
-
-fn prune(now: i64) {
-    if let Ok(mut pairings) = PAIRINGS.lock() {
-        pairings.retain(|_, pairing| pairing.expires_at > now);
+/// Browser-facing login origin used for pairing URLs and QR codes.
+///
+/// `GB_LOGIN_URL` is authoritative when configured; direct requests fall back
+/// to the validated Host/forwarded headers so local and self-hosted instances
+/// generate scannable links without hardcoding a public domain.
+pub(super) fn login_base_url(headers: &HeaderMap) -> String {
+    if let Ok(base) = std::env::var("GB_LOGIN_URL") {
+        let trimmed = base.trim().trim_end_matches('/');
+        if trimmed.starts_with("http://") || trimmed.starts_with("https://") {
+            return trimmed.to_string();
+        }
     }
+    let host = headers
+        .get("x-forwarded-host")
+        .or_else(|| headers.get(header::HOST))
+        .and_then(|value| value.to_str().ok())
+        .and_then(|value| value.split(',').next())
+        .map(str::trim)
+        .filter(|value| safe_host_name(value));
+    let Some(host) = host else {
+        return "http://localhost:5000".to_string();
+    };
+    let scheme = headers
+        .get("x-forwarded-proto")
+        .and_then(|value| value.to_str().ok())
+        .and_then(|value| value.split(',').next())
+        .map(|value| value.trim().to_ascii_lowercase())
+        .filter(|value| value == "http" || value == "https")
+        .unwrap_or_else(|| {
+            if host.starts_with("localhost") || host.starts_with("127.") || host.starts_with("[::1]")
+            {
+                "http".to_string()
+            } else {
+                "https".to_string()
+            }
+        });
+    format!("{scheme}://{host}")
 }
 
-fn new_code() -> String {
-    let raw = Uuid::new_v4().simple().to_string().to_uppercase();
-    format!("{}-{}-{}", &raw[0..4], &raw[4..8], &raw[8..12])
-}
-
-/// Creates a single active pairing code for `user_id`, invalidating older
-/// codes that belonged to the same person.
-pub(super) fn create_pairing_code(user_id: Uuid) -> String {
-    let now = now();
-    prune(now);
-    let code = new_code();
-    if let Ok(mut pairings) = PAIRINGS.lock() {
-        pairings.retain(|_, pairing| pairing.user_id != user_id);
-        pairings.insert(
-            normalize_code(&code),
-            Pairing {
-                user_id,
-                expires_at: now + CODE_TTL_SECS,
-            },
-        );
-    }
-    code
-}
-
-pub(super) fn active_pairing_code(user_id: Uuid) -> Option<String> {
-    let now = now();
-    prune(now);
-    let pairings = PAIRINGS.lock().ok()?;
-    pairings.iter().find_map(|(code, pairing)| {
-        (pairing.user_id == user_id).then(|| {
-            format!("{}-{}-{}", &code[0..4], &code[4..8], &code[8..12])
+fn safe_host_name(value: &str) -> bool {
+    !value.is_empty()
+        && value.len() <= 255
+        && value.chars().all(|character| {
+            character.is_ascii_alphanumeric()
+                || matches!(character, '.' | '-' | ':' | '[' | ']')
         })
+}
+
+/// Renders a local SVG QR code (no external service or CDN).
+pub(super) fn render_qr_svg(data: &str) -> Option<String> {
+    let code = qrcode::QrCode::new(data.as_bytes()).ok()?;
+    let width = code.width();
+    let colors = code.to_colors();
+    let mut path = String::new();
+    for y in 0..width {
+        for x in 0..width {
+            if colors.get(y * width + x) == Some(&qrcode::Color::Dark) {
+                path.push_str(&format!("M{x},{y}h1v1h-1z"));
+            }
+        }
+    }
+    Some(format!(
+        r##"<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {width} {width}" width="220" height="220" role="img" aria-hidden="true" focusable="false" shape-rendering="crispEdges"><rect width="{width}" height="{width}" fill="#ffffff"/><path d="{path}" fill="#000000"/></svg>"##
+    ))
+}
+
+/// Serializes one pairing code with its scannable URL and QR image.
+pub(super) fn pairing_payload(
+    code: &str,
+    expires_at: i64,
+    kind: PairingKind,
+    base_url: &str,
+) -> Value {
+    let base = base_url.trim_end_matches('/');
+    let verification_uri = format!("{base}/login");
+    let complete = if kind == PairingKind::FreeAi {
+        format!("{base}/login?pair={code}&purpose={}", kind.as_str())
+    } else {
+        format!("{base}/login?pair={code}")
+    };
+    let qr_svg = render_qr_svg(&complete);
+    let now = device_pairing::now();
+    let expires_in = (expires_at - now).max(0);
+    let expires_at_iso = chrono::DateTime::<chrono::Utc>::from_timestamp(expires_at, 0)
+        .map(|stamp| stamp.to_rfc3339())
+        .unwrap_or_else(|| expires_at.to_string());
+    json!({
+        "code": code,
+        "purpose": kind.as_str(),
+        "verification_uri": verification_uri,
+        "verification_uri_complete": complete,
+        "qr_svg": qr_svg,
+        "expires_in": expires_in,
+        "expires_at": expires_at_iso,
     })
 }
 
-pub(super) fn clear_pairing_for_user(user_id: Uuid) {
-    if let Ok(mut pairings) = PAIRINGS.lock() {
-        pairings.retain(|_, pairing| pairing.user_id != user_id);
+/// Adds the active Free AI pairing payload to an account JSON object.
+pub(super) fn attach_pairing(account: &mut Value, user_id: Uuid, headers: &HeaderMap) {
+    let Some(pairing) = device_pairing::active_pairing_code(user_id, PairingKind::FreeAi) else {
+        return;
+    };
+    let base = login_base_url(headers);
+    let payload = pairing_payload(&pairing.code, pairing.expires_at, PairingKind::FreeAi, &base);
+    if let Some(fields) = account.as_object_mut() {
+        fields.insert("pairing_code".into(), json!(pairing.code));
+        fields.insert("pairing".into(), payload);
     }
+}
+
+/// Handles `POST /api/ai-accounts/free/connect`.
+pub(super) fn connect_free(
+    locale: &botcore::i18n::Locale,
+    state: &Arc<AppState>,
+    user_id: Uuid,
+    headers: &HeaderMap,
+) -> Result<Json<Value>, ApiError> {
+    if crate::llm::free_relay::is_connected(user_id) {
+        let info = crate::llm::free_relay::info(user_id).unwrap_or_default();
+        if let Err(error) = crate::core::ai_accounts::mark_linked(
+            &state.conn,
+            user_id,
+            crate::core::ai_accounts::FREE,
+            info.email.as_deref(),
+            info.plan.as_deref().or(Some("free")),
+            None,
+            None,
+        ) {
+            log::warn!("free connect: mark_linked failed: {error}");
+        }
+        return Ok(Json(json!({
+            "provider": crate::core::ai_accounts::FREE,
+            "state": "linked",
+            "status": "linked",
+            "plan": info.plan,
+            "account_email": info.email,
+            "message": "The free AI router is connected through the General Bots browser extension."
+        })));
+    }
+    let pairing = device_pairing::create_pairing_code(user_id, PairingKind::FreeAi).map_err(
+        |error| {
+            let code = error.code();
+            log::warn!("free connect: pairing unavailable: {code}");
+            pairing_unavailable_error(locale)
+        },
+    )?;
+    let base = login_base_url(headers);
+    let payload = pairing_payload(&pairing.code, pairing.expires_at, PairingKind::FreeAi, &base);
+    Ok(Json(json!({
+        "provider": crate::core::ai_accounts::FREE,
+        "state": "waiting",
+        "status": "connecting",
+        "pairing_code": pairing.code,
+        "pairing": payload,
+        "message": FREE_PAIR_MESSAGE,
+    })))
+}
+
+fn pairing_unavailable_error(locale: &botcore::i18n::Locale) -> ApiError {
+    (
+        StatusCode::SERVICE_UNAVAILABLE,
+        Json(json!({
+            "error": "pairing-unavailable",
+            "message": botcore::i18n::t(locale, "login-pair-error-unavailable"),
+        })),
+    )
+}
+
+/// Clears the Free AI pairing code for one person.
+pub(super) fn clear_pairing_for_user(user_id: Uuid) {
+    device_pairing::clear_pairing_for_user(user_id, PairingKind::FreeAi);
 }
 
 #[derive(Debug, Deserialize)]
@@ -95,7 +204,7 @@ fn pair_error(status: StatusCode, message: &str) -> (StatusCode, Json<Value>) {
     (status, Json(json!({ "error": message })))
 }
 
-fn user_email(state: &AppState, user_id: Uuid) -> String {
+pub(super) fn user_email(state: &AppState, user_id: Uuid) -> String {
     #[derive(diesel::QueryableByName)]
     struct EmailRow {
         #[diesel(sql_type = diesel::sql_types::Text)]
@@ -117,41 +226,33 @@ pub async fn pair_free(
     State(state): State<Arc<AppState>>,
     Json(body): Json<PairBody>,
 ) -> Result<Json<Value>, (StatusCode, Json<Value>)> {
-    let code = normalize_code(&body.code);
-    if code.is_empty() {
+    if device_pairing::normalize_code(&body.code).is_empty() {
         return Err(pair_error(
             StatusCode::BAD_REQUEST,
             "Enter the pairing code shown in General Bots Settings.",
         ));
     }
-    let now = now();
-    prune(now);
-    let pairing = match PAIRINGS.lock() {
-        Ok(mut pairings) => pairings.remove(&code),
-        Err(_) => {
-            return Err(pair_error(
+    let claimed = device_pairing::claim_pairing_code(&body.code, PairingKind::FreeAi).map_err(
+        |error| match error {
+            PairingError::Invalid => pair_error(
+                StatusCode::BAD_REQUEST,
+                "This pairing code is invalid or already used.",
+            ),
+            PairingError::Expired => pair_error(
+                StatusCode::BAD_REQUEST,
+                "This pairing code expired. Generate a new one in Settings.",
+            ),
+            PairingError::Unavailable => pair_error(
                 StatusCode::INTERNAL_SERVER_ERROR,
                 "Pairing is unavailable right now.",
-            ))
-        }
-    };
-    let Some(pairing) = pairing else {
-        return Err(pair_error(
-            StatusCode::BAD_REQUEST,
-            "This pairing code is invalid or already used.",
-        ));
-    };
-    if pairing.expires_at <= now {
-        return Err(pair_error(
-            StatusCode::BAD_REQUEST,
-            "This pairing code expired. Generate a new one in Settings.",
-        ));
-    }
-    let email = user_email(&state, pairing.user_id);
-    let role = crate::security::user_role::resolve_user_role(&state.conn, pairing.user_id);
+            ),
+        },
+    )?;
+    let email = user_email(&state, claimed.user_id);
+    let role = crate::security::user_role::resolve_user_role(&state.conn, claimed.user_id);
     let token = crate::main_module::routes::cloud_sso_handler::session::create_suite_session(
         &email,
-        &pairing.user_id.to_string(),
+        &claimed.user_id.to_string(),
         None,
         vec![role],
         None,
@@ -160,7 +261,7 @@ pub async fn pair_free(
     Ok(Json(json!({
         "success": true,
         "access_token": token,
-        "user_id": pairing.user_id,
+        "user_id": claimed.user_id,
         "email": email,
     })))
 }

@@ -15,7 +15,7 @@ use botlib::traits::{
 };
 
 use super::{
-    DocsSaveError, DocState, DocxRegenerate, DriveSaveReport, get_user_docs_path,
+    DocsSaveError, DocState, DocxPackage, DocxRegenerate, DriveSaveReport, get_user_docs_path,
     load_document_from_drive, save_document_with_extras,
 };
 
@@ -177,12 +177,15 @@ fn state(drive: Arc<MemoryDrive>) -> Arc<DocState> {
     let pool = diesel::r2d2::Pool::builder()
         .max_size(1)
         .build_unchecked(manager);
-    Arc::new(DocState::with_in_memory_kb_index(
+    let mut state = DocState::with_in_memory_kb_index(
         Arc::new(pool),
         drive,
         BUCKET.to_string(),
         Arc::new(MetricsCollector::default()),
-    ))
+    );
+    // The in-memory Drive has no live public links or PostgreSQL service.
+    state.skip_public_link_revocation = true;
+    Arc::new(state)
 }
 
 fn no_revoke(_state: &DocState, _key: &str) -> Result<(), String> {
@@ -194,10 +197,19 @@ async fn save(
     expected_version: Option<u64>,
     content: &str,
 ) -> Result<DriveSaveReport, DocsSaveError> {
+    save_as(state, DOC, expected_version, content).await
+}
+
+async fn save_as(
+    state: &DocState,
+    id: &str,
+    expected_version: Option<u64>,
+    content: &str,
+) -> Result<DriveSaveReport, DocsSaveError> {
     save_document_with_extras(
         state,
         USER,
-        DOC,
+        id,
         "Quarterly report",
         content,
         None,
@@ -287,6 +299,62 @@ async fn a_restart_reloads_the_last_revision_from_storage() {
 
     let next = saved(save(&after_restart, Some(reloaded.version), "<p>third</p>").await);
     assert_eq!((next.previous_version, next.version), (2, 3));
+}
+
+#[tokio::test]
+async fn a_new_document_saves_a_docx_package_by_default() {
+    // The process-wide source cache survives individual in-memory Drive instances.
+    let id = "fresh-package-revision-test";
+    let drive = Arc::new(MemoryDrive::new());
+    let state = state(Arc::clone(&drive));
+    let report = saved(save_as(&state, id, None, "<p>Fresh document</p>").await);
+    let docx_path = format!("{}/{}.docx", get_user_docs_path(USER), id);
+    let fingerprint_path = format!("{}/{}.docx.source.json", get_user_docs_path(USER), id);
+
+    let package = drive
+        .read(BUCKET, &docx_path)
+        .expect("a new Docs save must persist a DOCX package by default");
+    assert!(package.starts_with(b"PK\x03\x04"), "the package is a real ZIP");
+    assert!(
+        drive.read(BUCKET, &fingerprint_path).is_some(),
+        "the package fingerprint is persisted beside it"
+    );
+    let html = crate::storage_docx::convert_docx_to_html(&package)
+        .expect("the default DOCX package reopens");
+    assert!(html.contains("Fresh document"), "{html}");
+    match report.docx.as_ref() {
+        Some(DocxPackage::Regenerated {
+            key,
+            source_key: None,
+            reason: None,
+            ..
+        }) => assert_eq!(key, &docx_path),
+        other => panic!("expected the default package creation, got {other:?}"),
+    }
+
+    let mut response = crate::types_core::DocsSaveResponse {
+        id: id.to_string(),
+        success: true,
+        ..Default::default()
+    };
+    crate::storage_save_back::describe_namespace_target(&mut response, BUCKET, &report);
+    crate::storage_save_back::apply_package_refusal(&mut response, BUCKET, &report);
+    assert_eq!(response.fidelity.as_deref(), Some("regenerated"));
+    let target = response.target.as_ref().expect("the DOCX target is named");
+    assert_eq!(target.path, docx_path);
+    assert!(target.in_place);
+    assert!(response.untouched_source.is_none());
+
+    let edited = saved(save_as(&state, id, Some(report.version), "<p>Fresh document EDITED</p>").await);
+    match edited.docx.as_ref() {
+        Some(DocxPackage::Preserved(_)) => {}
+        other => panic!("the next edit must patch the default package, got {other:?}"),
+    }
+    let edited_html = crate::storage_docx::convert_docx_to_html(
+        &drive.read(BUCKET, &docx_path).expect("the edited package exists"),
+    )
+    .expect("the edited package reopens");
+    assert!(edited_html.contains("Fresh document EDITED"), "{edited_html}");
 }
 
 #[tokio::test]

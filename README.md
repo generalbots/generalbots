@@ -10,7 +10,6 @@ Self-hosted, open source, and built in Rust. General Bots gives you 80 sovereign
 
 [![License](https://img.shields.io/badge/license-MIT-blue.svg)](./LICENSE)
 [![Built with Rust](https://img.shields.io/badge/built%20with-Rust-orange.svg?logo=rust&logoColor=white)](https://www.rust-lang.org/)
-[![Version](https://img.shields.io/badge/version-7.2.2-informational.svg)](https://github.com/generalbots/generalbots/releases)
 [![Contributors](https://img.shields.io/github/contributors/generalbots/generalbots?style=flat)](https://github.com/generalbots/generalbots/graphs/contributors)
 [![Stars](https://img.shields.io/github/stars/generalbots/generalbots?style=flat)](https://github.com/generalbots/generalbots/stargazers)
 [![Forks](https://img.shields.io/github/forks/generalbots/generalbots?style=flat)](https://github.com/generalbots/generalbots/network/members)
@@ -75,7 +74,7 @@ TALK "Hi! I can check orders or open a ticket for you."
 
 ## Applications
 
-Every application is a self-contained module that can be deployed alone or as part of the whole platform. This repository ships **80 suite applications** and **113 backend crates**; the catalogue below is the platform map, and every entry has its own icon in [`.github/svg/`](./.github/svg).
+Every application is a self-contained module that can be deployed alone or as part of the whole platform. This repository ships **80 suite applications** and **137 backend crates**; the catalogue below is the platform map, and every entry has its own icon in [`.github/svg/`](./.github/svg).
 
 | | Application | What it does |
 |---|-------------|--------------|
@@ -97,7 +96,7 @@ Every application is a self-contained module that can be deployed alone or as pa
 | <img src=".github/svg/calendar.svg" width="32"> | **Calendar**<br><sub>Business & Productivity</sub> | CalDAV integration with event creation, conflict detection and automated reminder workflows. Syncs with Google, Outlook and Apple Calendar. |
 | <img src=".github/svg/email.svg" width="32"> | **Email**<br><sub>Business & Productivity</sub> | IMAP/SMTP integration with automatic templating, attachment handling and trigger-based workflows across inbox, starred, sent and scheduled folders. |
 | <img src=".github/svg/meet.svg" width="32"> | **Meet / Video**<br><sub>Business & Productivity</sub> | Video conferencing with screen sharing, recording, transcription and auto-generated meeting notes. |
-| <img src=".github/svg/documents.svg" width="32"> | **Documents, Sheets & Slides**<br><sub>Business & Productivity</sub> | Office-compatible document processing. Read and generate Word, Excel and PowerPoint files from templates. |
+| <img src=".github/svg/documents.svg" width="32"> | **Documents, Sheets & Slides**<br><sub>Business & Productivity</sub> | Docs, Sheets and Slides editors with office-file import/export, formula evaluation and AI assistance. |
 | <img src=".github/svg/channels.svg" width="32"> | **WhatsApp & Teams**<br><sub>Business & Productivity</sub> | WhatsApp Business API and the MS Teams bot framework, with template messages, proactive notifications and rich media. |
 | <img src=".github/svg/crm.svg" width="32"> | **People / CRM**<br><sub>Business & Productivity</sub> | Contact management with CRM-style relationship tracking, tagging, deal pipelines and automated follow-up reminders. |
 | <img src=".github/svg/knowledge-base.svg" width="32"> | **Knowledge Base**<br><sub>AI & Intelligence</sub> | Automatic document ingestion with chunking, embedding and semantic search. PDFs, Word files and web pages all become queryable. |
@@ -123,7 +122,7 @@ Two Rust services, one workspace, thirteen platform services behind them.
 
 The full picture, top to bottom. **Clients and channels** reach **Caddy**, which routes to **botui** (three ports, one binary) and **botserver** (`8080`, HTTP and WebSocket). Inside botserver a message runs `channel_entry → consent_gate → start.bas → kb/RAG → api_catalog → tool_exec → sink`, over the BASIC (Rhai) engine, the drive compiler and the app registry that gives the model a UI automation surface. Below that sit the **AI layer** — `botllm` routing across Claude, Bedrock, Vertex, GLM, Kimi, Kiro or a local llama.cpp — the **data services** (PostgreSQL, Vault, Valkey, OtterIO, Zitadel, Qdrant, Stalwart, LiveKit) and the **drive tenancy model** (`{org}.gborg → {workspace}.gbai → {bot}`) that `drive_monitors` discovers from object storage at runtime.
 
-**botserver** is the platform core: 113 domain crates, one per business domain (`botcrm`, `botcalendar`, `botdrive`, `botlearn`, `botcloud`, …). Business logic belongs there, not in the API surface.
+**botserver** is the platform core: 137 domain and support crates (`botcrm`, `botcalendar`, `botdrive`, `botlearn`, `botcloud`, …). Business logic belongs there, not in the API surface.
 
 **botui** serves the front end on three ports from a single binary: the desktop suite on `3000`, the cloud/SaaS pages on `4000`, and login/signup on `5000`.
 
@@ -190,7 +189,7 @@ Once it is up:
 - **Suite** → http://localhost:3000
 - **Cloud** → http://localhost:4000
 - **Login** → http://localhost:5000/login
-- **API** → http://localhost:8080/health
+- **API** → http://localhost:8080/health (use `http://localhost:$PORT/health`, default `3080`, for the rootless `./restart.sh --user` profile)
 
 First boot downloads the stack and models, so give it a few minutes. Logs go to `botserver.log` and `botui.log`:
 
@@ -236,7 +235,7 @@ Browse the [BASIC keyword reference](https://github.com/generalbots/botbook/blob
 
 | Directory | What it is |
 |-----------|------------|
-| `botserver/` | Platform core — API, agents, BASIC engine, 113 crates |
+| `botserver/` | Platform core — API, agents, BASIC engine, 137 crates |
 | `botui/` | Web front end — suite, cloud and login servers |
 | `botapp/` | Tauri desktop wrapper |
 | `botlib/` | Shared types and utilities |
@@ -244,7 +243,7 @@ Browse the [BASIC keyword reference](https://github.com/generalbots/botbook/blob
 | `bottest/` | Cross-crate integration tests |
 | `botdevice/` | Device and IoT integrations |
 | `botplugin/` | Browser extension |
-| `botmodels/` | Data-model tooling |
+| `botmodels/` | Multimodal AI inference service (Python) |
 
 This is a single repository — there are no git submodules. Push to `origin` for the public mirror; pushing to `alm` triggers the CI/CD pipeline that builds and deploys, so confirm first.
 

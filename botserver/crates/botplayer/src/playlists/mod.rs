@@ -4,7 +4,7 @@
 //! reference drive media paths with an explicit order. Playback events are
 //! recorded for per-item analytics (plays, watch time, completion).
 
-pub(crate) use axum::{ extract::{Path, Query, State}, http::StatusCode, response::Json, };
+pub(crate) use axum::{ extract::{Path, State}, http::{HeaderMap, StatusCode}, response::Json, };
 pub(crate) use chrono::Utc;
 pub(crate) use diesel::prelude::*;
 pub(crate) use diesel::result::OptionalExtension;
@@ -65,16 +65,12 @@ pub struct ReorderRequest {
 
 #[derive(Debug, Deserialize)]
 pub struct PlaybackEventRequest {
+    pub playlist_id: Option<Uuid>,
     pub item_id: Option<Uuid>,
     pub media_path: String,
     #[serde(default = "default_event_type")]
     pub event_type: String,
     pub position_seconds: Option<i32>,
-}
-
-#[derive(Debug, Deserialize)]
-pub struct PlaylistQuery {
-    pub user_id: Option<Uuid>,
 }
 
 #[derive(diesel::QueryableByName)]
@@ -134,10 +130,34 @@ mod remove_item;
 use db_err::*;
 use default_visibility::*;
 use default_event_type::*;
-pub use resolve_branch::*;
+pub(crate) use resolve_branch::*;
 pub use into_summary::*;
 pub use update_playlist::*;
 pub use remove_item::*;
+
+/// True when the playlist exists in the caller's branch and the caller may see
+/// it (`private` playlists belong to their user; `org`/`public` are branch-wide).
+pub(super) fn playlist_accessible(
+    conn: &mut PgConnection,
+    playlist_id: Uuid,
+    scope: PlaylistScope,
+) -> Result<bool, diesel::result::Error> {
+    #[derive(diesel::QueryableByName)]
+    struct Row {
+        #[diesel(sql_type = diesel::sql_types::Int8)]
+        n: i64,
+    }
+    let row: Row = diesel::sql_query(
+        "SELECT COUNT(*)::bigint AS n FROM player_playlists
+         WHERE id = $1 AND branch_id = $2
+           AND (visibility <> 'private' OR user_id IS NULL OR user_id = $3)",
+    )
+    .bind::<diesel::sql_types::Uuid, _>(playlist_id)
+    .bind::<diesel::sql_types::Uuid, _>(scope.branch_id)
+    .bind::<diesel::sql_types::Nullable<diesel::sql_types::Uuid>, _>(scope.user_id)
+    .get_result(conn)?;
+    Ok(row.n > 0)
+}
 
 /// Trims a playlist title and enforces the stored length limit. Returns `None`
 /// when the title is empty or longer than `MAX_TITLE_LEN` characters, so the

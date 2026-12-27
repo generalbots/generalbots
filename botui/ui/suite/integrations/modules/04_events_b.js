@@ -70,6 +70,8 @@
             }
         } else if (action === "revoke-connection" && button && button.dataset.connectionId) {
             namespace.revokeConnection(root, button.dataset.connectionId);
+        } else if (action === "sync-connection" && button && button.dataset.connectionId) {
+            namespace.syncConnection(root, button.dataset.connectionId, button);
         } else if (action === "start-banking-consent" && button && button.dataset.connectionId) {
             if (typeof namespace.startBankingConsent === "function") {
                 namespace.startBankingConsent(root, button.dataset.connectionId, button.dataset.bankingMode || "authorize", button);
@@ -279,6 +281,9 @@
                     delete root.dataset.integrationsReady;
                     delete root.dataset.providerSourceReady;
                     delete root.dataset.connectedControlsReady;
+                    delete root.dataset.accessPanelReady;
+                    delete root.dataset.etlPanelReady;
+                    delete root.dataset.fixtureReady;
                 }
             }
         };
@@ -428,6 +433,9 @@
         namespace.renderConnectedLoading(root);
         namespace.applyExploreDeepLink(root, state);
         namespace.installExploreDeepLink(root);
+        if (typeof namespace.installAccessPanel === "function") namespace.installAccessPanel(root);
+        if (typeof namespace.installEtlPanel === "function") namespace.installEtlPanel(root);
+        if (typeof namespace.installFixture === "function") namespace.installFixture(root);
         namespace.loadCatalog(root);
         namespace.fetchContext(root).then(function () { namespace.loadConnected(root); });
     }

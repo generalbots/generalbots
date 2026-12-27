@@ -27,6 +27,7 @@ impl ChannelManager {
             Arc::new(discord::DiscordProvider::default()),
             Arc::new(pinterest::PinterestProvider::default()),
             Arc::new(snapchat::SnapchatProvider::default()),
+            Arc::new(telegram::TelegramProvider::new()),
             Arc::new(tiktok::TikTokProvider::default()),
             Arc::new(wechat::WeChatProvider::default()),
         ];
@@ -160,6 +161,7 @@ mod tests {
             ChannelType::Discord,
             ChannelType::Pinterest,
             ChannelType::Snapchat,
+            ChannelType::Telegram,
             ChannelType::TikTok,
             ChannelType::WeChat,
         ] {
@@ -172,7 +174,7 @@ mod tests {
                 "{channel:?} limits must be readable"
             );
         }
-        assert_eq!(channels.len(), 7);
+        assert_eq!(channels.len(), 8);
     }
 
     /// A registered channel reaches the provider; an account that does not

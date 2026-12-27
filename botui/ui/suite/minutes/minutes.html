@@ -1,5 +1,6 @@
 <link rel="stylesheet" href="/suite/css/palette-tokens.css" />
 <link rel="stylesheet" href="/suite/minutes/minutes.css">
+<script src="/suite/js/standalone-security-bootstrap.js"></script>
 <div class="gb-state gb-state-loading"><span class="gb-state-msg" data-i18n="xrm-loading">Loading…</span></div>
 <div class="gb-state gb-state-error"><span class="gb-state-msg" data-i18n="app-service-unavailable">Service unavailable</span></div>
 <script src="/suite/js/vendor/htmx.min.js"></script>
@@ -13,6 +14,7 @@
             <button type="button" class="min-btn" onclick="openMinModal('min-action-modal')" data-i18n="minutes-action-new">New action</button>
             <button type="button" class="min-btn" onclick="openMinModal('min-attendance-modal')" data-i18n="minutes-action-attendance">Record attendance</button>
             <button type="button" class="min-btn" onclick="openMinModal('min-doc-modal')" data-i18n="minutes-action-create-document">Create minutes</button>
+            <button type="button" class="min-btn" onclick="openMinModal('min-transcript-modal')" data-i18n="minutes-action-transcript">Add transcript</button>
             <button type="button" class="min-btn" onclick="openMinModal('min-sign-modal')" data-i18n="minutes-action-signature">Signature</button>
             <button type="button" class="min-btn" hx-get="/suite/minutes/fragments/upcoming" hx-target="#min-content" hx-swap="innerHTML" data-i18n="action-refresh">Refresh</button>
         </div>
@@ -102,6 +104,21 @@
     </div>
 </div>
 
+<div id="min-transcript-modal" class="min-modal" hidden>
+    <div class="min-modal-content">
+        <h3 data-i18n="minutes-transcript-title">Add transcript</h3>
+        <form onsubmit="return submitMinuteForm(event, '/api/minutes/forms/transcript')">
+            <label><span data-i18n="minutes-label-meeting-id">Meeting ID</span> <input name="meeting_id" required data-i18n-placeholder="minutes-placeholder-meeting-id"></label>
+            <label><span data-i18n="minutes-label-language">Language</span> <input name="language" value="pt-BR" data-i18n-placeholder="minutes-placeholder-language"></label>
+            <label><span data-i18n="minutes-label-transcript-content">Transcript</span> <textarea name="content" rows="6" required data-i18n-placeholder="minutes-placeholder-transcript-content"></textarea></label>
+            <div class="min-modal-actions">
+                <button type="button" class="min-btn" onclick="closeMinModal('min-transcript-modal')" data-i18n="action-cancel">Cancel</button>
+                <button type="submit" class="min-btn min-btn-primary" data-i18n="minutes-action-create-transcript">Add</button>
+            </div>
+        </form>
+    </div>
+</div>
+
 <div id="min-edit-modal" class="min-modal" hidden>
     <div class="min-modal-content" id="min-edit-modal-content"></div>
 </div>
@@ -143,4 +160,5 @@
 
 <script src="/suite/js/offline-draft.js?v=2"></script>
 <script src="/suite/minutes/minutes-inline.js?v=3"></script>
-<script src="/suite/minutes/minutes.js?v=2"></script>
+<script src="/suite/minutes/minutes.js?v=3"></script>
+<script src="/suite/minutes/minutes-actions.js?v=1"></script>

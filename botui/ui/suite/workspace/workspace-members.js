@@ -144,6 +144,7 @@
         parts.list.setAttribute("aria-busy", "false");
         if (table) {
             parts.list.appendChild(document.importNode(table, true));
+            translate(parts.list);
             return;
         }
         var tableWrap = document.createElement("table");
@@ -154,6 +155,16 @@
         });
         tableWrap.appendChild(body);
         parts.list.appendChild(tableWrap);
+        translate(parts.list);
+    }
+
+    function translate(rootNode) {
+        if (!rootNode) return;
+        if (window.__gbI18nShared && typeof window.__gbI18nShared.translatePage === "function") {
+            window.__gbI18nShared.translatePage(rootNode);
+        } else if (window.i18n && typeof window.i18n.translatePage === "function") {
+            window.i18n.translatePage(rootNode);
+        }
     }
 
     function loadMembers(parts) {

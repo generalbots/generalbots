@@ -46,6 +46,62 @@ window.GBClockApp = window.GBClockApp || {};
   }
 
   var TAB_KEY = "gb-clock-tab";
+  var TIMEZONE_KEY = "gb-timezone";
+
+  function storage() {
+    try { return window.localStorage; } catch (e) { return null; }
+  }
+
+  function validZone(zone) {
+    if (!zone || typeof zone !== "string") return "";
+    try {
+      new Intl.DateTimeFormat("en", { timeZone: zone }).format(new Date());
+      return zone;
+    } catch (e) {
+      return "";
+    }
+  }
+
+  function readSavedZone() {
+    var store = storage();
+    if (!store) return "";
+    try { return validZone(store.getItem(TIMEZONE_KEY)); } catch (e) { return ""; }
+  }
+
+  function saveZone(zone) {
+    var valid = validZone(zone);
+    var store = storage();
+    if (!valid || !store) return "";
+    try { store.setItem(TIMEZONE_KEY, valid); } catch (e) { return ""; }
+    return valid;
+  }
+
+  function launchParams(box) {
+    var params = {};
+    try {
+      var query = new URLSearchParams(window.location.search || "");
+      query.forEach(function (value, key) { params[key] = value; });
+    } catch (e) { /* legacy browsers without URLSearchParams */ }
+    var host = box && box.closest
+      ? box.closest(".window-body, .gb-widget-body, .window-element, .window")
+      : null;
+    var windowParams = host && host.__gbWindowParams;
+    if (windowParams && typeof windowParams === "object") {
+      Object.keys(windowParams).forEach(function (key) {
+        if (params[key] === undefined) params[key] = windowParams[key];
+      });
+    }
+    return params;
+  }
+
+  function isWidgetView(box) {
+    try {
+      if (new URLSearchParams(window.location.search || "").get("widget") === "1") return true;
+    } catch (e) {
+      if (/[?&]widget=1(?:[&#]|$)/.test(window.location.search || "")) return true;
+    }
+    return !!(box && box.closest && box.closest(".gb-widget-body, .gb-widget"));
+  }
 
   function t(key, fallback, params) {
     if (typeof window.gbT !== "function") return fallback;
@@ -83,7 +139,7 @@ window.GBClockApp = window.GBClockApp || {};
   }
 
 
-  function fillTimezones(select) {
+  function fillTimezones(select, preferredZone) {
     if (!select) return;
     var zones = FALLBACK_ZONES;
     try {
@@ -91,7 +147,9 @@ window.GBClockApp = window.GBClockApp || {};
     } catch (e) {   }
     var guess = "";
     try { guess = Intl.DateTimeFormat().resolvedOptions().timeZone || ""; } catch (e) { window.gbLogError ? gbLogError(e, "fillTimezones") : console.error("fillTimezones", e); }
+    var saved = validZone(preferredZone) || readSavedZone();
     if (guess && zones.indexOf(guess) === -1) zones = [guess].concat(zones);
+    if (saved && zones.indexOf(saved) === -1) zones = [saved].concat(zones);
     select.innerHTML = "";
     zones.forEach(function (zone) {
       var opt = document.createElement("option");
@@ -100,7 +158,8 @@ window.GBClockApp = window.GBClockApp || {};
       opt.textContent = label + " (" + zone + ")";
       select.appendChild(opt);
     });
-    if (guess) select.value = guess;
+    if (saved) select.value = saved;
+    else if (guess) select.value = guess;
   }
 
   function zoneOffsetMinutes(zone, at) {
@@ -178,7 +237,7 @@ window.GBClockApp = window.GBClockApp || {};
     var diffEl = box.querySelector("#gb-clock-diff");
     var tz = box.querySelector("#gb-clock-tz");
     if (!digital) return;
-    var zone = tz ? tz.value : undefined;
+    var zone = tz ? validZone(tz.value) : "";
     try {
       var now = new Date();
       digital.textContent = new Intl.DateTimeFormat([], {
@@ -208,9 +267,12 @@ window.GBClockApp = window.GBClockApp || {};
   }
 
   function startClock() {
-    if (state.clockTimer || document.hidden) return;
+    if (state.clockTimer) return;
     if (!root()) return;
+    // Paint once even while hidden so a background/injected widget never shows
+    // the placeholder "--:--:--" until the tab becomes visible.
     tickClock();
+    if (document.hidden) return;
     state.clockTimer = setInterval(tickClock, 1000);
     if (!state.visibilityBound) {
       state.visibilityBound = true;
@@ -249,12 +311,14 @@ window.GBClockApp = window.GBClockApp || {};
     box.dataset.clockInit = "1";
 
     // #3424 — the desktop widget renders this same implementation at
-    // `/suite/clock/clock.html?widget=1`: compact time + date, no tabs.
-    var widgetView = false;
-    try {
-      widgetView = new URLSearchParams(window.location.search).get("widget") === "1";
-    } catch (e) {
-      widgetView = /[?&]widget=1(?:[&#]|$)/.test(window.location.search || "");
+    // `/suite/clock/clock.html?widget=1`: compact time + date, no tabs. The
+    // partial is fetched and injected into the desktop document, so its query
+    // is not the page query; the host ancestor also identifies the widget.
+    var params = launchParams(box);
+    var widgetView = isWidgetView(box);
+    if (window.GBClockFixture &&
+        (params.fixture === "1" || window.GBClockFixture.wantsFixture(window.location.search))) {
+      window.GBClockFixture.seed();
     }
     if (widgetView) {
       box.classList.add("gb-clock-compact-view");
@@ -263,7 +327,9 @@ window.GBClockApp = window.GBClockApp || {};
       state.tab = readTab();
     }
 
-    fillTimezones(box.querySelector("#gb-clock-tz"));
+    var preferredZone = validZone(params.timezone);
+    if (preferredZone) preferredZone = saveZone(preferredZone);
+    fillTimezones(box.querySelector("#gb-clock-tz"), preferredZone);
 
     var tabs = Array.prototype.slice.call(box.querySelectorAll(".gb-clock-tab"));
     tabs.forEach(function (tab) {
@@ -294,7 +360,11 @@ window.GBClockApp = window.GBClockApp || {};
       next.focus();
     });
 
-    box.querySelector("#gb-clock-tz").addEventListener("change", tickClock);
+    box.querySelector("#gb-clock-tz").addEventListener("change", function (event) {
+      var select = event && event.target ? event.target : box.querySelector("#gb-clock-tz");
+      if (select) saveZone(select.value);
+      tickClock();
+    });
 
     var ask = box.querySelector("#gb-clock-ask");
     if (ask) {

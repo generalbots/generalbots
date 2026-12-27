@@ -37,7 +37,7 @@ name: Release
 #
 # #2118 — the version is computed, not typed. Dispatching with `bump` (patch,
 # minor or major, or `auto` for Conventional Commits) runs
-# `scripts/next_version.py --write`, which derives the next tag from the
+# `content-tools next_version --write`, which derives the next tag from the
 # commits since the last product tag and syncs it into every version-bearing
 # file, then commits `chore(release): vX.Y.Z`, tags it and builds that commit in
 # the same run (a GITHUB_TOKEN push cannot trigger a second workflow run). The
@@ -734,6 +734,11 @@ jobs:
       # release codegen with default jobs exhausted memory and produced
       # invalid rmeta metadata during v7.2.2.
       CARGO_BUILD_JOBS: "2"
+      # #4796 — fail closed: every Windows release artifact must be
+      # Authenticode-signed with SHA-256 and an RFC 3161 timestamp. The import
+      # step below fails the job when the certificate secrets are missing or
+      # invalid instead of publishing an unsigned installer.
+      WINDOWS_TIMESTAMP_URL: https://timestamp.digicert.com
     # #2110 — a Windows runner failure used to be swallowed here, so the tag
     # published a Linux-only release. The platform assets are part of the
     # release contract now: a red Windows job fails the release instead of
@@ -743,6 +748,16 @@ jobs:
         # Build the exact tag commit resolved above.
         with:
           ref: ${{ needs.release.outputs.sha }}
+
+      - name: Import Windows code-signing certificate (required, #4796)
+        shell: pwsh
+        env:
+          WINDOWS_CERT: ${{ secrets.WINDOWS_CERT }}
+          WINDOWS_CERT_PASSWORD: ${{ secrets.WINDOWS_CERT_PASSWORD }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $conf = Join-Path $env:RUNNER_TEMP 'windows-sign.conf.json'
+          ./scripts/windows-import-signing-cert.ps1 -ConfigPath $conf -TimestampUrl $env:WINDOWS_TIMESTAMP_URL
 
       - name: Install PostgreSQL client libraries (libpq)
         shell: pwsh
@@ -956,13 +971,31 @@ jobs:
       - name: Package MSI and NSIS installers
         shell: pwsh
         run: |
+          $ErrorActionPreference = 'Stop'
+          if (-not $env:WINDOWS_SIGN_CONF) { throw 'WINDOWS_SIGN_CONF is missing; certificate import did not run' }
           $triple = "x86_64-pc-windows-msvc"
           New-Item -ItemType Directory -Force botapp\binaries | Out-Null
           Copy-Item target\release\botserver.exe "botapp\binaries\botserver-$triple.exe"
           New-Item -ItemType Directory -Force botserver\botserver-installers | Out-Null
-          Push-Location botapp
-          cargo tauri build --features desktop-local,custom-protocol --config tauri.desktop-local.conf.json --bundles msi,nsis
-          Pop-Location
+          $configs = @('--config', 'tauri.desktop-local.conf.json', '--config', $env:WINDOWS_SIGN_CONF)
+          try {
+            Push-Location botapp
+            cargo tauri build --features desktop-local,custom-protocol @configs --bundles msi,nsis
+            if ($LASTEXITCODE -ne 0) { throw "cargo tauri build failed with exit code $LASTEXITCODE" }
+          } finally {
+            Pop-Location
+          }
+
+      - name: Sign Windows application binaries (#4796)
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $targets = @(
+            'target\release\botapp.exe',
+            'target\release\botserver.exe',
+            'target\release\botui.exe'
+          )
+          ./scripts/windows-sign-artifacts.ps1 -Paths $targets -TimestampUrl $env:WINDOWS_TIMESTAMP_URL
 
       - name: Collect Windows installers
         shell: pwsh
@@ -987,9 +1020,9 @@ jobs:
           }
 
       # #1793 — both installers are release artifacts, not best effort. The
-      # packaging step is continue-on-error so a partial failure still lets the
-      # collection run; this gate makes a missing MSI/NSIS fail the job instead
-      # of silently publishing only the raw executables.
+      # collection step runs after packaging; this gate makes a missing or
+      # suspiciously small MSI/NSIS fail the job instead of silently publishing
+      # only the raw executables.
       - name: Verify the MSI and NSIS installers exist
         shell: pwsh
         run: |
@@ -1008,6 +1041,19 @@ jobs:
           }
           Get-ChildItem 'dist\generalbots-x64.msi', 'dist\generalbots-x64-setup.exe' |
             ForEach-Object { Write-Host ("installer ready: {0} ({1:N1} MB)" -f $_.Name, ($_.Length / 1MB)) }
+
+      - name: Sign final Windows installer artifacts (#4796)
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $version = "${{ needs.release.outputs.version }}" -replace '^v', ''
+          $installers = @(
+            'dist\generalbots-x64.msi',
+            "dist\generalbots-$version-windows-x64.msi",
+            'dist\generalbots-x64-setup.exe',
+            "dist\generalbots-$version-windows-x64-setup.exe"
+          )
+          ./scripts/windows-sign-artifacts.ps1 -Paths $installers -TimestampUrl $env:WINDOWS_TIMESTAMP_URL
 
       - name: Assemble release files
         shell: pwsh
@@ -1123,6 +1169,48 @@ jobs:
           Get-FileHash dist/generalbots.exe -Algorithm SHA256 |
             ForEach-Object { "$($_.Hash)  generalbots.exe" } |
             Out-File dist/SHA256SUMS-windows.txt -Encoding ascii -Append
+
+      - name: Sign final Windows release binaries (#4796)
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $targets = @(
+            'dist\generalbots-x64.exe',
+            'dist\botserver-x64.exe',
+            'dist\botui-x64.exe',
+            'dist\generalbots.exe'
+          )
+          ./scripts/windows-sign-artifacts.ps1 -Paths $targets -TimestampUrl $env:WINDOWS_TIMESTAMP_URL
+
+      - name: Verify Windows Authenticode signatures and record evidence (#4796)
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $version = "${{ needs.release.outputs.version }}" -replace '^v', ''
+          $artifacts = @(
+            'dist\generalbots-x64.exe',
+            'dist\botserver-x64.exe',
+            'dist\botui-x64.exe',
+            'dist\generalbots.exe',
+            'dist\generalbots-x64.msi',
+            'dist\generalbots-x64-setup.exe',
+            "dist\generalbots-$version-windows-x64.msi",
+            "dist\generalbots-$version-windows-x64-setup.exe"
+          )
+          $evidence = 'dist\WINDOWS-AUTHENTICODE-EVIDENCE.json'
+          ./scripts/windows-verify-authenticode.ps1 -Paths $artifacts -EvidencePath $evidence
+          $ev = Get-Content $evidence -Raw | ConvertFrom-Json
+          if (@($ev.artifacts).Count -ne $artifacts.Count) {
+            throw "Authenticode evidence lists $($ev.artifacts.Count) artifacts, expected $($artifacts.Count)"
+          }
+          foreach ($entry in $ev.artifacts) {
+            if ($entry.status -ne 'Valid' -or -not $entry.timestamped) {
+              throw "Authenticode evidence failed for $($entry.artifact): status=$($entry.status) timestamped=$($entry.timestamped)"
+            }
+          }
+          $sha = (Get-FileHash $evidence -Algorithm SHA256).Hash.ToLowerInvariant()
+          "$sha  WINDOWS-AUTHENTICODE-EVIDENCE.json" |
+            Out-File dist\SHA256SUMS-windows.txt -Encoding ascii -Append
 
       # #2110 — every published Windows executable must really be a PE image.
       # A truncated download or an HTML error page renamed to `.exe` would
@@ -2164,6 +2252,7 @@ jobs:
           require generalbots.exe
           require generalbots-x64.msi
           require generalbots-x64-setup.exe
+          require WINDOWS-AUTHENTICODE-EVIDENCE.json
           # macOS (the arch in the name depends on the runner GitHub assigns)
           if ! compgen -G "dist/generalbots-*-macos-*.dmg" >/dev/null; then
             missing+=("generalbots-*-macos-*.dmg")
@@ -2334,7 +2423,9 @@ jobs:
               standalone binary for frontend/server use.
             - Windows x86_64: `generalbots.exe` (self-extracting), `.msi`, the
               NSIS `-setup.exe`, and the raw `generalbots`/`botserver`/`botui`
-              exes (all verified as PE images).
+              exes (all Authenticode-signed with RFC 3161 timestamps, verified
+              with `Get-AuthenticodeSignature` and recorded in
+              `WINDOWS-AUTHENTICODE-EVIDENCE.json`, plus PE-image checks).
             - macOS: `generalbots-<version>-macos-<arch>.dmg` and
               `.app.zip` (unsigned; arm64 or x86_64 depending on the runner
               GitHub assigns, the name says which).

@@ -585,7 +585,14 @@ fn combined_controls_report_green_and_failing_mutation_per_combined_case() {
         assert_eq!(case["edited_control"]["passed"], Value::Bool(true), "{id}");
         assert_eq!(case["edited_control"]["deltas_count"].as_u64(), Some(0), "{id}");
         let mutations = case["failing_mutations"].as_array().expect("failing mutations");
-        assert_eq!(mutations.len(), 1, "{id}");
+        let expected_mutations = if id == "XLSX-CLOSE-01" { 2 } else { 1 };
+        assert_eq!(mutations.len(), expected_mutations, "{id}");
+        for mutation in mutations {
+            assert_eq!(mutation["passed"], Value::Bool(true), "{id}");
+            assert_eq!(mutation["rejected"], Value::Bool(true), "{id}");
+            assert_eq!(mutation["category_ok"], Value::Bool(true), "{id}");
+            assert_eq!(mutation["diagnostics_ok"], Value::Bool(true), "{id}");
+        }
         let mutation = &mutations[0];
         assert_eq!(mutation["passed"], Value::Bool(true), "{id}");
         assert_eq!(mutation["rejected"], Value::Bool(true), "{id}");

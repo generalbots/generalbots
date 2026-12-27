@@ -95,3 +95,45 @@ fn signing_missing_panel_is_marked_denied() {
     assert!(panel.contains(r#"data-signing="missing""#));
     assert!(panel.contains("Plugin signing is not configured"));
 }
+
+#[test]
+fn empty_state_offers_upload_and_remove_confirmation_is_localized() {
+    let usage = HashMap::new();
+    let registered = HashSet::new();
+    let context = ListContext {
+        signing_configured: true,
+        usage: &usage,
+        registered: &registered,
+    };
+    let empty = render_list(&[], &context, None);
+    assert!(empty.contains("data-plugin-upload-trigger"));
+    assert!(empty.contains("plugins-state-empty-action"));
+
+    let card = render_list(&[entry(false)], &context, None);
+    assert!(card.contains(r#"data-plugin-confirm="plugins-remove-confirm""#));
+    assert!(!card.contains(r#"hx-confirm="Remove this plugin?""#));
+}
+
+#[test]
+fn function_parameters_expose_localized_required_and_optional_labels() {
+    let usage = HashMap::new();
+    let registered = HashSet::new();
+    let context = ListContext {
+        signing_configured: true,
+        usage: &usage,
+        registered: &registered,
+    };
+    let mut plugin = entry(true);
+    let optional = render_list(std::slice::from_ref(&plugin), &context, None);
+    assert!(optional.contains(r#"data-i18n="plugins-param-optional""#));
+
+    plugin.manifest.functions[0].params[0].required = true;
+    let required = render_list(std::slice::from_ref(&plugin), &context, None);
+    assert!(required.contains(r#"data-i18n="plugins-param-required""#));
+}
+
+#[test]
+fn signing_missing_panel_uses_localized_summary_key() {
+    let panel = signing_missing_panel("blocked");
+    assert!(panel.contains(r#"data-i18n="plugins-signing-required""#));
+}

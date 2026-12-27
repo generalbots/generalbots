@@ -43,12 +43,10 @@ fn the_five_reader_release_checks_are_enforced() {
     let port = read("scripts/botcheck/tests/regressions/business/batch_37/folder_root.rs");
 
     // 1. A license-compatible local decoder is declared and locked.
-    assert!(workspace.contains("alterion-mpp-parser = \"0.1.1\""));
+    assert!(workspace.contains(r#"alterion-mpp-parser = { path = "3rdparty/alterion-mpp-parser" }"#));
     assert!(manifest.contains("alterion-mpp-parser = { workspace = true }"));
     assert!(lock.contains("name = \"alterion-mpp-parser\""));
-    assert!(lock.contains(
-        "checksum = \"040109c4fed35c6d8e7cb8cb4160933fa2927b8f21631266853cd2377a67adfe\""
-    ));
+    assert!(lock.contains("version = \"0.2.0\""));
     assert!(lock.contains("\"cfb 0.14.0\""));
 
     // 2. The importer validates the container and calls the real decoder.
@@ -113,9 +111,13 @@ fn the_reader_is_wired_through_handler_normalization_and_limits() {
         .find("crate::import::enforce_import_limits(&result)")
         .unwrap_or_else(|| panic!("handler must enforce import limits"));
     let commit_at = handler
-        .find("service.import_data_durable(result)")
+        .find("import_data_durable_with_source(result")
         .unwrap_or_else(|| panic!("handler must persist only after limits"));
     assert!(limit_at < commit_at, "limits run before storage");
+    assert!(
+        handler.contains("RetainedSourceInput {"),
+        "handler must bind retained original source bytes to the stored project"
+    );
 
     assert!(policy.contains("extensions: &[\"xml\", \"mpp\", \"csv\", \"json\"]"));
     assert!(helpers.contains("\"application/vnd.ms-project\""));
@@ -253,12 +255,14 @@ fn mpp14_fixtures_license_matrix_preview_drive_and_integration_are_present() {
 
     let manifest = read("botserver/crates/botproject/tests/fixtures/mpp/manifest.json");
     assert!(manifest.contains("\"authoring_matrix\""));
-    assert!(manifest.contains("Microsoft Project 2016 (16.0)"));
+    assert!(manifest.contains("synthetic-unverified-provenance"));
+    assert!(manifest.contains("mpp14-desktop-delivery.mpp"));
+    assert!(manifest.contains("EvotecIT/OfficeIMO"));
     assert!(manifest.contains("mpp14-nested.reference.xml"));
     let notices = read("botserver/crates/botproject/THIRD-PARTY-NOTICES.md");
     assert!(notices.contains("alterion-mpp-parser"));
     assert!(notices.contains("Apache-2.0"));
-    assert!(notices.contains("040109c4fed35c6d8e7cb8cb4160933fa2927b8f21631266853cd2377a67adfe"));
+    assert!(notices.contains("bbcd93fab4ab9ac959884cd39735ecfdb1fa7914"));
     let support = read("botserver/crates/botproject/src/import/mpp_support.rs");
     assert!(support.contains("MPP_AUTHORING_BUILD_MATRIX"));
     assert!(support.contains("tests/fixtures/mpp/mpp14-nested.mpp"));

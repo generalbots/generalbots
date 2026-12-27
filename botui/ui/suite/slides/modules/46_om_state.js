@@ -30,6 +30,11 @@
     var n = parseFloat(value);
     return isFinite(n) ? n : fallback;
   }
+  var EMU_PER_POINT = 12700;
+  function toEmu(value) {
+    var n = num(value, 0) * EMU_PER_POINT;
+    return n >= 0 ? Math.round(n) : -Math.round(-n);
+  }
 
   var OM = {
     state: null,
@@ -38,6 +43,7 @@
     redoStack: [],
     listeners: {},
     _lastLabel: "",
+    revision: 0,
 
     presets: function () { return clone(PRESETS); },
     preset: function (id) {
@@ -85,6 +91,7 @@
       try {
         window.localStorage.setItem(STORE + this.deckId(), JSON.stringify(this.state));
       } catch (e) {   }
+      this.revision = (this.revision || 0) + 1;
       this.emit("change");
     },
     on: function (name, fn) {
@@ -313,6 +320,116 @@
       s.size = clone(to);
       this.updateConnectors(s);
       return { sx: sx, sy: sy };
+    },
+
+    stableId: function (value) {
+      if (typeof value === "number" && isFinite(value) && Math.floor(value) === value &&
+          value >= 0 && value <= 4294967295) return value;
+      var text = String(value == null ? "" : value);
+      if (/^\d+$/.test(text)) {
+        var parsed = parseInt(text, 10);
+        if (isFinite(parsed) && parsed >= 0 && parsed <= 4294967295) return parsed;
+      }
+      var hash = 2166136261;
+      for (var i = 0; i < text.length; i += 1) {
+        hash ^= text.charCodeAt(i);
+        hash = Math.imul(hash, 16777619);
+      }
+      hash = hash >>> 0;
+      return hash || 1;
+    },
+    groupMoveInput: function (s, groupId, dx, dy, revision) {
+      var self = this;
+      var groups = s.groups || [];
+      var group = groups.find(function (g) { return g.id === groupId; }) || null;
+      var duplicates = groups.filter(function (g) { return g.id === groupId; }).length;
+      var nodes = this.descendants(s, groupId);
+      var nested = nodes.some(function (node) {
+        return node && node.type === undefined && node.id !== groupId;
+      });
+      var r = this.rect(s, groupId) || { x: 0, y: 0, w: 0, h: 0 };
+      var width = Math.max(1, num(r.w, 0));
+      var height = Math.max(1, num(r.h, 0));
+      var children = nodes.filter(function (node) {
+        return node && node.type !== undefined && node.x !== undefined;
+      }).map(function (node) {
+        return {
+          id: self.stableId(node.id),
+          local_bounds_emu: {
+            x: toEmu(node.x),
+            y: toEmu(node.y),
+            width: Math.max(0, toEmu(node.w)),
+            height: Math.max(0, toEmu(node.h))
+          }
+        };
+      });
+      var connectors = [];
+      (s.objects || []).forEach(function (object) {
+        if (object.type !== "connector") return;
+        var connectorInGroup = nodes.some(function (node) { return node.id === object.id; });
+        var connectorId = self.stableId(object.id);
+        [["start", object.from], ["end", object.to]].forEach(function (pair) {
+          if (!pair[1] || !pair[1].id) return;
+          var targetId = pair[1].id;
+          var targetInGroup = targetId === groupId || nodes.some(function (node) { return node.id === targetId; });
+          if (!connectorInGroup && !targetInGroup) return;
+          connectors.push({
+            connector_id: connectorId,
+            endpoint: pair[0],
+            target_id: self.stableId(targetId),
+            connector_in_group: connectorInGroup,
+            target_in_group: targetInGroup
+          });
+        });
+      });
+      return {
+        group_id: this.stableId(groupId),
+        source_revision: revision == null ? (this.revision || 0) : revision,
+        group_present: !!group,
+        group_duplicate: duplicates > 1,
+        group_top_level: !!group && !group.parentId,
+        group_nested: nested,
+        group_rotated: !!group && !!group.rotation,
+        group_flipped: !!group && (!!group.flipH || !!group.flipV),
+        parent_origin_emu: [toEmu(r.x), toEmu(r.y)],
+        parent_extent_emu: [toEmu(width), toEmu(height)],
+        child_origin_emu: [toEmu(r.x), toEmu(r.y)],
+        child_extent_emu: [toEmu(width), toEmu(height)],
+        delta: [num(dx, 0), num(dy, 0)],
+        delta_unit: "pt",
+        children: children,
+        connectors: connectors
+      };
+    },
+    applyGroupProjection: function (s, groupId, output) {
+      if (!output || !Array.isArray(output.projected_children)) return false;
+      var wanted = Object.create(null);
+      output.projected_children.forEach(function (child) { wanted[child.id] = child; });
+      var changed = false;
+      var self = this;
+      var nodes = this.descendants(s, groupId);
+      nodes.forEach(function (node) {
+        if (!node || node.type === undefined || node.x === undefined) return;
+        var projected = wanted[self.stableId(node.id)];
+        if (!projected || !projected.bounds) return;
+        var dx = num(projected.bounds.x, num(node.x, 0)) - num(node.x, 0);
+        var dy = num(projected.bounds.y, num(node.y, 0)) - num(node.y, 0);
+        if (!node.locked) {
+          node.x = num(projected.bounds.x, num(node.x, 0));
+          node.y = num(projected.bounds.y, num(node.y, 0));
+          node.w = num(projected.bounds.width, num(node.w, 0));
+          node.h = num(projected.bounds.height, num(node.h, 0));
+          if (Array.isArray(node.points)) {
+            node.points.forEach(function (point) {
+              point.x += dx;
+              point.y += dy;
+            });
+          }
+          changed = true;
+        }
+      });
+      if (changed) this.updateConnectors(s);
+      return changed;
     },
 
     _fake: function () { return null; },

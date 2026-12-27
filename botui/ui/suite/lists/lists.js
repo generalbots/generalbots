@@ -208,7 +208,7 @@ function renderLists(searchQuery) {
     if (currentFilter !== 'all') filtered = filtered.filter(function(l) { return l.list_type === currentFilter; });
     if (searchQuery) filtered = filtered.filter(function(l) { return String(l.name || '').toLowerCase().includes(searchQuery); });
     if (filtered.length === 0) {
-        grid.innerHTML = '<div style="grid-column:1/-1;padding:40px;text-align:center;color:var(--text-secondary)">No lists found.</div>';
+        grid.innerHTML = '<div style="grid-column:1/-1;padding:40px;text-align:center;color:var(--text-secondary)">' + escapeHtml(t('lists-search-empty', 'No lists match this filter.')) + '</div>';
         renderListDetail();
         return;
     }
@@ -220,13 +220,13 @@ function renderLists(searchQuery) {
         return '<div class="list-card' + (on ? ' is-selected' : '') + '" data-action="open" data-id="' + escapeHtml(id)
             + '" role="button" tabindex="0" aria-pressed="' + (on ? 'true' : 'false') + '" aria-controls="lists-detail" aria-label="'
             + escapeHtml(name) + '"><div class="list-card-header"><h3 class="list-card-title">' + escapeHtml(name)
-            + '</h3><span class="list-type ' + escapeHtml(type) + '">' + escapeHtml(type) + '</span></div>'
+            + '</h3><span class="list-type ' + escapeHtml(type) + '">' + escapeHtml(type === 'dynamic' ? t('lists-dynamic', 'Dynamic') : t('lists-static', 'Static')) + '</span></div>'
             + '<div class="list-stats"><div class="list-stat"><span class="list-stat-value">'
-            + escapeHtml(String(list.member_count || 0)) + '</span><span class="list-stat-label">Members</span></div></div>'
+            + escapeHtml(String(list.member_count || 0)) + '</span><span class="list-stat-label">' + escapeHtml(t('lists-members-title', 'Members')) + '</span></div></div>'
             + '<div class="list-card-actions" data-stop="1">'
-            + '<button type="button" data-action="edit" data-id="' + escapeHtml(id) + '">Edit</button>'
-            + '<button type="button" data-action="export" data-id="' + escapeHtml(id) + '">Export</button>'
-            + '<button type="button" class="danger" data-action="delete" data-id="' + escapeHtml(id) + '">Delete</button>'
+            + '<button type="button" data-action="edit" data-id="' + escapeHtml(id) + '">' + escapeHtml(t('action-edit', 'Edit')) + '</button>'
+            + '<button type="button" data-action="export" data-id="' + escapeHtml(id) + '">' + escapeHtml(t('action-export', 'Export')) + '</button>'
+            + '<button type="button" class="danger" data-action="delete" data-id="' + escapeHtml(id) + '">' + escapeHtml(t('action-delete', 'Delete')) + '</button>'
             + '</div></div>';
     }).join('');
     grid.querySelectorAll('[data-action="open"]').forEach(function(card) {
@@ -299,6 +299,7 @@ function exportLists() {
     toast(t('lists-export-success', 'Export started.'), 'success');
 }
 function exportSingleList(listId) {
+    if (window.GBListsExport && typeof window.GBListsExport.exportList === 'function') return window.GBListsExport.exportList(listId);
     const list = allLists.find(function(l) { return String(l.id) === String(listId); });
     if (!list) return;
     const csv = 'Name,Type,Members\n' + csvCell(list.name || '') + ',' + csvCell(list.list_type || '') + ',' + csvCell(list.member_count || 0);

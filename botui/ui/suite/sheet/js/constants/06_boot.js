@@ -69,10 +69,13 @@
     };
     if (payload && payload.style) body.style = payload.style;
     if (payload && payload.format !== undefined) body.format = payload.format;
+    var rangeKey = row + "," + col;
+    var undo = window.SheetUndo;
+    var before = undo && typeof undo.formatSnapshot === "function" ? undo.formatSnapshot([rangeKey]) : null;
     return D.SheetAPI.format(body)
       .then(function () {
         if (body.sheet_id !== D.currentSheetId(inst || grid)) return;
-        var key = row + "," + col;
+        var key = rangeKey;
         var existing = grid.cells.get(key) || {};
         if (payload && payload.format !== undefined) existing.format = payload.format;
         if (payload && payload.style) {
@@ -81,6 +84,10 @@
         grid.cells.set(key, existing);
         grid.lastRenderedRange = null;
         if (grid.requestRange) grid.requestRange();
+        if (undo && before && typeof undo.recordFormat === "function") {
+          undo.recordFormat("Format", before, undo.formatSnapshot([rangeKey]));
+          if (undo.updateButtons) undo.updateButtons();
+        }
       })
       .catch(function (err) {
         if (window.sheetNotify) window.sheetNotify(err.message, true);
@@ -207,11 +214,64 @@
       return message;
     }
 
+    // #3705 — paint the edit into the grid model immediately instead of
+    // waiting for the REST acknowledgement. A slow round trip used to leave
+    // the cell showing its old value (and let the local undo preview mistake
+    // its own edit for a conflict). A rejected write rolls the model back.
+    var previousCell = grid.cells && typeof grid.cells.get === "function"
+      ? grid.cells.get(key) : null;
+    var previousSnapshot = previousCell ? Object.assign({}, previousCell) : null;
+    var optimisticCell = null;
+    function cellNode() {
+      return grid.bodyInner
+        ? grid.bodyInner.querySelector('[data-row="' + pos.row + '"][data-col="' + pos.col + '"]')
+        : null;
+    }
+    function displayText(cell) {
+      if (!cell) return "";
+      if (cell.value !== undefined && cell.value !== null && cell.value !== "") return String(cell.value);
+      return cell.formula ? String(cell.formula) : "";
+    }
+    function applyOptimisticCell() {
+      if (!grid.cells || typeof grid.cells.set !== "function") return;
+      var next = Object.assign({}, previousSnapshot || {});
+      if (valueText.charAt(0) === "=") {
+        next.formula = valueText;
+        next.value = previousSnapshot && previousSnapshot.value !== undefined &&
+          previousSnapshot.value !== null && !previousSnapshot.formula
+          ? String(previousSnapshot.value) : "";
+      } else {
+        next.value = valueText;
+        next.formula = undefined;
+      }
+      optimisticCell = next;
+      grid.cells.set(key, next);
+      var node = cellNode();
+      if (node) {
+        node.dataset.formula = next.formula || "";
+        node.textContent = valueText;
+      }
+      grid.lastRenderedRange = null;
+    }
+    function rollbackOptimisticCell() {
+      if (!grid.cells || !optimisticCell || grid.cells.get(key) !== optimisticCell) return;
+      if (previousSnapshot) grid.cells.set(key, previousSnapshot);
+      else if (typeof grid.cells.delete === "function") grid.cells.delete(key);
+      else grid.cells.set(key, { value: "", formula: "" });
+      var node = cellNode();
+      if (node) {
+        node.dataset.formula = previousSnapshot && previousSnapshot.formula ? previousSnapshot.formula : "";
+        node.textContent = displayText(previousSnapshot);
+      }
+    }
+
+    applyOptimisticCell();
     var request;
     try {
       request = api.updateCell(ref, valueText, inst || grid);
     } catch (error) {
       outcome.status = "rejected";
+      rollbackOptimisticCell();
       restoreBar();
       outcome.error = reportFailure();
       return Promise.resolve(outcome);
@@ -240,13 +300,19 @@
         }
         return outcome;
       }
-      restoreBar();
+      // A queued offline edit stays visible locally; only a refusal rolls
+      // the optimistic value back to what the grid held before.
+      if (outcome.status !== "queued") {
+        rollbackOptimisticCell();
+        restoreBar();
+      }
       outcome.error = reportFailure();
       return outcome;
     }, function () {
       // A thrown/rejected transport is not an acknowledgement either.
       outcome.sameBinding = bindingMatches(inst, grid, sheetId, wsIndex);
       outcome.status = "rejected";
+      rollbackOptimisticCell();
       restoreBar();
       outcome.error = reportFailure();
       return outcome;
@@ -408,11 +474,23 @@
   });
 
   function initCollab(scopeBody) {
-    if (!window.GBCollab) return;
     var inst = activeInstance(scopeBody);
-    var gridFn = function () { return activeGrid(inst || scopeBody); };
     var docId = D.currentSheetId(inst);
     var SV = window.SheetVersion;
+    var gridFn = function () { return activeGrid(inst || scopeBody); };
+    // #4690 — a reloaded workbook must reconcile/show any persisted save-back
+    // marker as soon as its real id is bound, even when collab is unavailable.
+    // Scratch/unsaved ids are refused here and the open pipeline de-duplicates
+    // the boot/open passes so the endpoint is not fetched twice.
+    var realDoc = !D.isRealSheetId || D.isRealSheetId(docId);
+    if (realDoc) {
+      if (window.SheetOpenPipeline && typeof window.SheetOpenPipeline.refreshSaveStatus === "function") {
+        window.SheetOpenPipeline.refreshSaveStatus(docId, { instance: inst, ctx: inst || scopeBody });
+      } else if (window.SheetSaveStatus && typeof window.SheetSaveStatus.refresh === "function") {
+        window.SheetSaveStatus.refresh(docId, inst || scopeBody);
+      }
+    }
+    if (!window.GBCollab) return;
     function noteReconciled(result) {
       if (!SV || !result || !result.applied) return;
       SV.announce(tr(
@@ -431,7 +509,6 @@
     // The boot sentinel "current" is an unsaved scratch workbook with no
     // server session: `/version` and `/ws/sheet/:id` would 404/refuse. Wait
     // for `loadSheet`/`newSheet` to bind a real id and call this again.
-    var realDoc = !D.isRealSheetId || D.isRealSheetId(docId);
     if (SV && realDoc) {
       SV.refresh(docId);
     }
@@ -444,6 +521,35 @@
       }
       return { classification: level, role: "editor" };
     }
+    function offlineToast(count) {
+      var toast = window.SheetUndo && window.SheetUndo.showToast;
+      if (!toast) return;
+      toast(window.SheetI18n && window.SheetI18n.t
+        ? window.SheetI18n.t("collab-offline-synced", "Back online — { $count } offline edit(s) merged", { count: count })
+        : "Back online — offline edits merged");
+    }
+    function catchUpSheet(force) {
+      var shared = window.GBUndoEngine;
+      if (offlineReplay && typeof offlineReplay.catchUp === "function") {
+        return offlineReplay.catchUp(shared, noteReconciled, offlineToast, { force: !!force });
+      }
+      var ready = Promise.resolve();
+      if (SV && realDoc) {
+        if (force || SV.isStale(docId)) {
+          ready = Promise.resolve(SV.reconcile(docId, gridFn)).then(noteReconciled);
+        } else if (!SV.hasCursor(docId)) {
+          ready = Promise.resolve(SV.refresh(docId));
+        }
+      }
+      return ready.catch(function () {}).then(function () {
+        if (!shared || typeof shared.flush !== "function") return null;
+        if (typeof shared.setOnline === "function") shared.setOnline(true);
+        return shared.flush();
+      }).then(function (result) {
+        if (result && result.synced) offlineToast(result.synced);
+        return result;
+      }).catch(function () {});
+    }
     window.GBCollab.connect(Object.assign({
       app: "sheet",
       docId: docId,
@@ -453,23 +559,7 @@
       },
       opSeqOf: function (op) { return op.seq; },
       onConnect: function () {
-        var shared = window.GBUndoEngine;
-        if (!shared || typeof shared.flush !== "function") return;
-        function offlineToast(count) {
-          var toast = window.SheetUndo && window.SheetUndo.showToast;
-          if (!toast) return;
-          toast(window.SheetI18n && window.SheetI18n.t
-            ? window.SheetI18n.t("collab-offline-synced", "Back online — { $count } offline edit(s) merged", { count: count })
-            : "Back online — offline edits merged");
-        }
-        if (offlineReplay) {
-          offlineReplay.reconnect(shared, noteReconciled, offlineToast);
-          return;
-        }
-        shared.setOnline(true);
-        shared.flush().then(function (result) {
-          if (result && result.synced) offlineToast(result.synced);
-        }).catch(function () {});
+        catchUpSheet(false);
       },
       onDisconnect: function () {
         if (SV) SV.markStale(docId);
@@ -477,6 +567,13 @@
           window.GBUndoEngine.setOnline(false);
         }
         if (window.SheetPresence) window.SheetPresence.clearAll();
+      },
+      onResync: function (info) {
+        window.__gbSheetResync = info || { reason: "lagged", skipped: 0 };
+        if (SV) SV.markStale(docId);
+        var text = window.gbT ? window.gbT("collab-resync", "Syncing missed changes…") : "Syncing missed changes…";
+        if (window.GBCollabA11y) window.GBCollabA11y.announce(text);
+        catchUpSheet(true);
       },
       onMessage: function (msg) {
         if (!msg) return;
@@ -494,10 +591,42 @@
           ));
           return;
         }
+        // #4834 — server validation refusal addressed to this writer. Keep
+        // the last committed value and surface the structured worksheet/address
+        // refusal instead of leaving an optimistic edit painted locally.
+        if (msg.msg_type === "cell_refusal") {
+          var me = window.GBCollab && typeof window.GBCollab.getUser === "function"
+            ? window.GBCollab.getUser() : null;
+          if (!msg.target_user_id || !me || !me.id || msg.target_user_id === me.id) {
+            var refusal = {};
+            try { refusal = JSON.parse(msg.content || "{}"); } catch (_) { refusal = {}; }
+            var g = gridFn();
+            if (g && g.cells && typeof msg.row === "number" && typeof msg.col === "number") {
+              var key = msg.row + "," + msg.col;
+              var existing = g.cells.get(key) || {};
+              var committed = msg.value == null ? "" : String(msg.value);
+              g.cells.set(key, Object.assign({}, existing, { value: committed, formula: undefined }));
+              g.lastRenderedRange = null;
+              if (typeof g.requestRange === "function") g.requestRange();
+            }
+            var who = refusal.worksheet ? refusal.worksheet + "!" : "";
+            var addr = refusal.address || (msg.col != null && msg.row != null
+              ? D.colName(msg.col) + (msg.row + 1) : "");
+            var text = tr("sheet-validation-refused",
+              "{address}: {message}",
+              { address: who + addr, message: refusal.message || refusal.error || "" });
+            if (window.sheetNotify) window.sheetNotify(text, true);
+            announce(g, text);
+          }
+          return;
+        }
         if (!window.SheetPresence) return;
         if (msg.msg_type === "cursor" || msg.msg_type === "cell_select") {
           window.SheetPresence.cursor(msg);
         }
+      },
+      onSelection: function (msg) {
+        if (window.SheetPresence) window.SheetPresence.selection(msg);
       },
       onTyping: function (msg) {
         if (!msg || !window.SheetPresence) return;

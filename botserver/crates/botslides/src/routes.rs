@@ -8,7 +8,8 @@ use crate::handlers::{
     handle_apply_transition_to_all, handle_create_presentation, handle_deck_history,
     handle_delete_element, handle_delete_media, handle_delete_presentation, handle_delete_slide,
     handle_duplicate_slide, handle_end_presenter, handle_export_presentation, handle_generate_deck,
-    handle_get_presentation_by_id, handle_get_presenter_notes, handle_import_presentation,
+    handle_get_presentation_by_id, handle_get_presenter_notes, handle_get_presenter_summary,
+    handle_import_presentation,
     handle_list_cursors, handle_list_media, handle_list_presentations, handle_list_selections,
     handle_load_presentation, handle_new_presentation, handle_refine_deck,
     handle_remove_transition, handle_rename_presentation, handle_reorder_slides,
@@ -58,7 +59,7 @@ pub fn configure_slides_routes<D: DriveOps + Send + Sync + 'static>() -> Router<
         .route("/api/slides/:id", get(handle_get_presentation_by_id::<D>))
         .route(
             "/api/slides/:id/collaborators",
-            get(handle_get_collaborators),
+            get(handle_get_collaborators::<D>),
         )
         .route("/api/slides/slide/add", post(handle_add_slide::<D>))
         .route("/api/slides/slide/delete", post(handle_delete_slide::<D>))
@@ -129,16 +130,20 @@ pub fn configure_slides_routes<D: DriveOps + Send + Sync + 'static>() -> Router<
             get(handle_get_presenter_notes::<D>),
         )
         .route(
+            "/api/slides/presenter/summary",
+            get(handle_get_presenter_summary::<D>),
+        )
+        .route(
             "/api/slides/:presentation_id/presence",
-            get(handle_get_presence),
+            get(handle_get_presence::<D>),
         )
         .route(
             "/api/slides/:presentation_id/typing",
-            get(handle_get_typing),
+            get(handle_get_typing::<D>),
         )
         .route(
             "/api/slides/:presentation_id/selections",
-            get(handle_get_selections),
+            get(handle_get_selections::<D>),
         )
         .route("/api/slides/mentions/:user_id", get(handle_get_mentions))
         .route(

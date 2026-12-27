@@ -324,3 +324,75 @@ fn missing_or_ambiguous_relationship_targets_never_add_a_sheet() {
     assert_eq!(parts(&no_part_bytes), parts(&merged.bytes));
     assert_eq!(merged.report.warning_codes(), "worksheet_not_patched");
 }
+
+#[test]
+fn workbook_meta_rejects_duplicate_sheet_identity_instead_of_binding_first_part() {
+    let workbook = format!(
+        "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>\
+<workbook xmlns=\"{S_NS}\" xmlns:r=\"{R_NS}\"><sheets>\
+<sheet name=\"Budget\" sheetId=\"1\" r:id=\"rId1\"/>\
+<sheet name=\"Budget\" sheetId=\"1\" r:id=\"rId2\"/>\
+</sheets></workbook>"
+    );
+    let rels = "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>\
+<Relationships xmlns=\"http://schemas.openxmlformats.org/package/2006/relationships\">\
+<Relationship Id=\"rId1\" Type=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet\" Target=\"worksheets/sheet1.xml\"/>\
+<Relationship Id=\"rId2\" Type=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet\" Target=\"worksheets/sheet2.xml\"/>\
+</Relationships>"
+        .to_string();
+    let entries = vec![
+        ("xl/workbook.xml".to_string(), workbook.into_bytes()),
+        ("xl/_rels/workbook.xml.rels".to_string(), rels.into_bytes()),
+        ("xl/worksheets/sheet1.xml".to_string(), b"<worksheet/>".to_vec()),
+        ("xl/worksheets/sheet2.xml".to_string(), b"<worksheet/>".to_vec()),
+    ];
+    let mut model = crate::storage::create_new_spreadsheet("test");
+    model.worksheets[0].name = "Budget".to_string();
+    let resolution = super::xlsx_workbook::resolve_bindings(&entries, &model)
+        .expect("resolve duplicate identity");
+    assert!(resolution.preserve_structure);
+    assert_eq!(resolution.bindings.len(), 1);
+    assert_eq!(resolution.bindings[0].name, "Budget");
+    assert_eq!(resolution.bindings[0].target, "");
+    assert!(!resolution.bindings[0].is_new);
+    assert!(resolution.deleted_targets.is_empty());
+}
+
+#[test]
+fn workbook_meta_binds_reordered_sheets_by_unique_identity() {
+    let workbook = format!(
+        "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>\
+<workbook xmlns=\"{S_NS}\" xmlns:r=\"{R_NS}\"><sheets>\
+<sheet name=\"Notes\" sheetId=\"5\" r:id=\"rId2\"/>\
+<sheet name=\"Budget\" sheetId=\"3\" r:id=\"rId1\"/>\
+</sheets></workbook>"
+    );
+    let rels = "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>\
+<Relationships xmlns=\"http://schemas.openxmlformats.org/package/2006/relationships\">\
+<Relationship Id=\"rId1\" Type=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet\" Target=\"worksheets/sheet1.xml\"/>\
+<Relationship Id=\"rId2\" Type=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet\" Target=\"worksheets/sheet2.xml\"/>\
+</Relationships>"
+        .to_string();
+    let entries = vec![
+        ("xl/workbook.xml".to_string(), workbook.into_bytes()),
+        ("xl/_rels/workbook.xml.rels".to_string(), rels.into_bytes()),
+        ("xl/worksheets/sheet1.xml".to_string(), b"<worksheet/>".to_vec()),
+        ("xl/worksheets/sheet2.xml".to_string(), b"<worksheet/>".to_vec()),
+    ];
+    let mut model = crate::storage::create_new_spreadsheet("test");
+    model.worksheets[0].name = "Budget".to_string();
+    let mut notes = model.worksheets[0].clone();
+    notes.name = "Notes".to_string();
+    model.worksheets.push(notes);
+    let resolution =
+        super::xlsx_workbook::resolve_bindings(&entries, &model).expect("resolve reordered");
+    assert!(!resolution.preserve_structure);
+    assert_eq!(resolution.bindings.len(), 2);
+    assert_eq!(resolution.bindings[0].name, "Budget");
+    assert_eq!(resolution.bindings[0].rid, "rId1");
+    assert_eq!(resolution.bindings[0].target, "xl/worksheets/sheet1.xml");
+    assert_eq!(resolution.bindings[1].name, "Notes");
+    assert_eq!(resolution.bindings[1].rid, "rId2");
+    assert_eq!(resolution.bindings[1].target, "xl/worksheets/sheet2.xml");
+    assert!(resolution.deleted_targets.is_empty());
+}

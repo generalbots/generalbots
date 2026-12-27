@@ -1,9 +1,19 @@
 pub(crate) mod acceleration;
 pub mod export;
+pub mod export_download_filename;
+pub mod fixture;
+pub mod gantt_adapter;
+pub mod gantt_compare;
 pub mod import;
 pub mod milestone_report;
+pub mod project_xml_patch;
 pub mod reporting;
+pub mod retained_source;
 pub mod revision;
+pub mod task_xml_rename;
+pub mod timeclock;
+mod timeclock_group;
+pub mod timeclock_types;
 pub mod tracking;
 mod types;
 mod service;
@@ -13,12 +23,20 @@ mod resource_units;
 mod work_time;
 
 pub use types::*;
+pub use retained_source::*;
+pub use task_xml_rename::*;
 pub use resource_units::*;
 pub use milestone_report::*;
 pub use reporting::*;
 pub use tracking::*;
+pub use timeclock::*;
+pub use timeclock_types::*;
 pub use acceleration::*;
-pub use service::{ProjectService, ProjectStoreError};
+pub use fixture::*;
+pub use service::{
+    merge_published_items, register_live_service, sync_registered_services_from_db, ProjectService,
+    ProjectStoreError, PublishedMergeOutcome,
+};
 pub use import::{ConflictResolution, ImportFormat, ImportOptions, ProjectImportService};
 
 use botsecurity_core::upload_policy;
@@ -31,6 +49,7 @@ use std::sync::Arc;
 use crate::handlers::*;
 
 pub fn configure(service: Arc<ProjectService>) -> Router<Arc<ProjectService>> {
+    register_live_service(&service);
     Router::new()
         .route("/projects", get(list_projects).post(create_project))
         .route(
@@ -54,6 +73,10 @@ pub fn configure(service: Arc<ProjectService>) -> Router<Arc<ProjectService>> {
         .route("/tasks/:task_id/assign", post(assign_resource))
         .route("/tasks/:task_id/assignments", get(list_assignments))
         .route(
+            "/tasks/:task_id/assignments/remove",
+            post(remove_assignment),
+        )
+        .route(
             "/projects/:project_id/assignments",
             get(list_project_assignments),
         )
@@ -65,6 +88,10 @@ pub fn configure(service: Arc<ProjectService>) -> Router<Arc<ProjectService>> {
             put(update_project_task).delete(delete_project_task),
         )
         .route(
+            "/projects/:project_id/tasks/:task_id/rename-xml",
+            put(rename_project_task_preserving_xml),
+        )
+        .route(
             "/projects/:project_id/baselines",
             get(list_baselines).post(create_baseline),
         )
@@ -72,6 +99,19 @@ pub fn configure(service: Arc<ProjectService>) -> Router<Arc<ProjectService>> {
         .route(
             "/projects/:project_id/reschedule-remaining",
             post(reschedule_remaining),
+        )
+        .route(
+            "/projects/:project_id/timeclock-actuals",
+            get(get_timeclock_actuals).post(apply_timeclock_actuals),
+        )
+        .route("/projects/:project_id/timeclock", get(get_timeclock_actuals))
+        .route(
+            "/projects/:project_id/timeclock-actuals/apply",
+            post(apply_timeclock_actuals),
+        )
+        .route(
+            "/projects/:project_id/timeclock-links",
+            post(confirm_timeclock_link),
         )
         .route("/projects/:project_id/variance", get(get_variance))
         .route("/projects/:project_id/earned-value", get(get_earned_value))
@@ -98,7 +138,10 @@ pub fn configure(service: Arc<ProjectService>) -> Router<Arc<ProjectService>> {
         )
         .route("/projects/:project_id/resources", post(create_resource))
         .route("/projects/:project_id/resources", get(list_resources))
-        .route("/resources/:resource_id", delete(delete_resource))
+        .route(
+            "/resources/:resource_id",
+            put(update_resource).delete(delete_resource),
+        )
         // `/api`-prefixed aliases so the frontend (proxied through botui
         // which routes `/api/*` to this server) can reach the same handlers.
         .route("/api/projects", get(list_projects).post(create_project))
@@ -123,6 +166,10 @@ pub fn configure(service: Arc<ProjectService>) -> Router<Arc<ProjectService>> {
         .route("/api/tasks/:task_id/assign", post(assign_resource))
         .route("/api/tasks/:task_id/assignments", get(list_assignments))
         .route(
+            "/api/tasks/:task_id/assignments/remove",
+            post(remove_assignment),
+        )
+        .route(
             "/api/projects/:project_id/assignments",
             get(list_project_assignments),
         )
@@ -132,6 +179,10 @@ pub fn configure(service: Arc<ProjectService>) -> Router<Arc<ProjectService>> {
             put(update_project_task).delete(delete_project_task),
         )
         .route(
+            "/api/projects/:project_id/tasks/:task_id/rename-xml",
+            put(rename_project_task_preserving_xml),
+        )
+        .route(
             "/api/projects/:project_id/baselines",
             get(list_baselines).post(create_baseline),
         )
@@ -139,6 +190,19 @@ pub fn configure(service: Arc<ProjectService>) -> Router<Arc<ProjectService>> {
         .route(
             "/api/projects/:project_id/reschedule-remaining",
             post(reschedule_remaining),
+        )
+        .route(
+            "/api/projects/:project_id/timeclock-actuals",
+            get(get_timeclock_actuals).post(apply_timeclock_actuals),
+        )
+        .route("/api/projects/:project_id/timeclock", get(get_timeclock_actuals))
+        .route(
+            "/api/projects/:project_id/timeclock-actuals/apply",
+            post(apply_timeclock_actuals),
+        )
+        .route(
+            "/api/projects/:project_id/timeclock-links",
+            post(confirm_timeclock_link),
         )
         .route("/api/projects/:project_id/variance", get(get_variance))
         .route("/api/projects/:project_id/earned-value", get(get_earned_value))
@@ -169,7 +233,10 @@ pub fn configure(service: Arc<ProjectService>) -> Router<Arc<ProjectService>> {
         // Project tasks are managed through /api/projects/:project_id/tasks.
         .route("/api/projects/:project_id/resources", post(create_resource))
         .route("/api/projects/:project_id/resources", get(list_resources))
-        .route("/api/resources/:resource_id", delete(delete_resource))
+        .route(
+            "/api/resources/:resource_id",
+            put(update_resource).delete(delete_resource),
+        )
         .route(
             "/api/projects/import",
             post(import_project)

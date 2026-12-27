@@ -111,3 +111,13 @@ docs-review-perm-signoff = Valider
 docs-review-perm-manage = Gérer les autorisations
 docs-review-yes = Oui
 docs-review-no = Non
+
+docs-review-docx-revisions = Modifications DOCX suivies
+docs-review-docx-original = Original
+docs-review-docx-final = Final
+docs-review-docx-worker-fallback = Aperçu du navigateur indisponible — calcul du serveur affiché
+docs-review-docx-worker-late = Réponse d’aperçu tardive ignorée
+docs-review-docx-unavailable = Aperçu indisponible — votre brouillon est inchangé
+docs-review-docx-not-saved = Aperçu uniquement — non enregistré
+docs-review-docx-saved = Révision enregistrée
+docs-review-docx-none = Aucune révision DOCX en attente

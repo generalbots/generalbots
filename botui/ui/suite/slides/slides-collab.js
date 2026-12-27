@@ -64,6 +64,7 @@ function openSlidesVersions() {
                 ? window.GBSidebarConvos.authHeaders()
                 : {};
             headers["Content-Type"] = "application/json";
+            if (typeof slidesCsrfHeaders === "function") headers = slidesCsrfHeaders(headers);
             fetch("/api/slides/save", {
                 method: "POST",
                 headers: headers,

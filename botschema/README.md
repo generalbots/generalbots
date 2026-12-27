@@ -61,6 +61,10 @@ pub use botschema::bots;
 
 ## How to change the schema
 
+> The legacy Python schema audit/sync helpers (`scripts/schema_*.py`) were
+> retired in the Rust-only tooling migration (#4175). Current verification uses
+> `diesel print-schema` and the Rust `bottest` data-integrity test.
+
 1. **Write a migration** under `botserver/migrations/`
    (`<version>-name/{up.sql,down.sql}`). Never edit an applied migration, and
    mind the **version order**: `diesel` compares the dash-stripped directory
@@ -70,26 +74,20 @@ pub use botschema::bots;
    empty database (see the bootstrap defect below).
 2. **Apply it** to a dev database:
    `cd botserver && diesel migration run` (uses `botserver/diesel.toml`).
-3. **Validate the real shape** against `botschema`: `diesel print-schema` over
-   the migrated DB, then
-   `python3 scripts/schema_db_audit.py --print-schema <file>`, which diffs every
-   `table!` in the tree against the database and lists missing columns, ghost
-   columns, type differences and primary-key differences per file.
-4. **Repair the canonical declaration** with
-   `python3 scripts/schema_sync_canonical.py --print-schema <file> --table
-   <name>` (add `--apply` to rewrite). It appends the columns the database has
-   and the declaration lacks, corrects the types in place, and corrects the
-   primary key — see "Repairing a canonical declaration" below for the rules it
-   follows, why it never reorders a table it leaves in place, and why one table
-   (with its readers) is the unit of work. Tables whose declaration names a
-   column the database does *not* have are reported and skipped
-   (`--skip-ghost-tables`): that column needs a migration, not a rewrite (see
-   "Ghost columns").
+3. **Validate the real shape** against `botschema`: run `diesel print-schema`
+   over the migrated DB and compare it with the canonical declaration. The
+   `bottest` integration suite (`live_schema_matches_botschema`) checks the
+   migrated database against every `table!` under `botschema/` and fails on
+   fatal drift.
+4. **Repair the canonical declaration** by editing the table in
+   `botschema/src/` while preserving positional column order: append columns
+   the database has and the declaration lacks, correct types in place, and fix
+   the primary key — see "Repairing a canonical declaration" below for the
+   rules it follows and why one table (with its readers) is the unit of work.
 5. **Commit** the migration *and* the `botschema` change together.
-6. Regenerate the drift inventory so the baseline stays honest:
-   `python3 scripts/schema_drift_inventory.py` and, if the change removes a
-   non-canonical declaration, refresh the guard baseline with
-   `python3 scripts/schema_guard.py --update`.
+6. Keep the column-order and declaration invariants below; the Rust-only
+   compiler checks and `cargo test -p bottest --features integration --test
+   integration data_integrity` are the regression gate.
 
 ### Fresh-database verification (#1519)
 
@@ -105,30 +103,29 @@ DATABASE_URL=postgres://postgres@localhost:55432/botserver_fresh diesel migratio
 DATABASE_URL=postgres://postgres@localhost:55432/botserver_fresh \
   diesel print-schema --schema public > /tmp/print_schema.rs
 cd ..
-python3 scripts/schema_db_audit.py --print-schema /tmp/print_schema.rs
-python3 scripts/schema_undeclared_report.py --print-schema /tmp/print_schema.rs \
-  --markdown issues/schema/undeclared_tables.md
+# Run the Rust data-integrity suite (schema, tenant isolation and restore)
+DATABASE_URL=postgres://postgres@localhost:55432/botserver_fresh \
+  INTEGRITY_STRICT=1 cargo test -p bottest --features integration --test integration data_integrity
 ```
 
 Acceptance is `mismatched: 0` (canonical) and `ghost: 0`. Tables reported as
-having **no declaration** are triaged by `schema_undeclared_report.py`: `raw
-SQL` tables are accessed through `sql_query`/string SQL and are documented with
-their call sites; `dormant` tables have no Rust reference and survive only for
-migrations or external tools.
+having **no declaration** are `raw SQL` tables accessed through
+`sql_query`/string SQL, or `dormant` tables with no Rust reference that survive
+only for migrations or external tools.
 
 ### Repairing a canonical declaration
 
-`schema_sync_canonical.py` treats the database as the authority, but it never
-reorders a declaration. Diesel maps `#[derive(Queryable)]` structs to a
-declaration **positionally**, so the committed order is a contract with every
-struct that reads it: a column the database has and the declaration lacks is
-appended at the end (positions `1..n` do not move, so a struct that reads the
-first `n` columns keeps reading the same ones), a wrong type is corrected where
-it sits, and the primary key is corrected in place. Type corrections are
-visible to `cargo check` — a `Nullable<X>` column cannot be read into an `X`
-field and vice versa — so the compiler lists the structs that must follow the
-repair. Appended columns are *not* silent either: a `table.load::<T>()` selects
-the declaration's columns, so `T` needs the new fields.
+The database is the authority, but a declaration must never be reordered.
+Diesel maps `#[derive(Queryable)]` structs to a declaration **positionally**, so
+the committed order is a contract with every struct that reads it: a column the
+database has and the declaration lacks is appended at the end (positions `1..n`
+do not move, so a struct that reads the first `n` columns keeps reading the
+same ones), a wrong type is corrected where it sits, and the primary key is
+corrected in place. Type corrections are visible to `cargo check` — a
+`Nullable<X>` column cannot be read into an `X` field and vice versa — so the
+compiler lists the structs that must follow the repair. Appended columns are
+*not* silent either: a `table.load::<T>()` selects the declaration's columns, so
+`T` needs the new fields.
 
 Two hard constraints make this a **per-module** job, never a wholesale rewrite:
 
@@ -157,7 +154,7 @@ the `postgres` feature (`cargo install diesel_cli --no-default-features
 # 1. throwaway cluster (PostgreSQL from the zonky embedded-postgres jar)
 mkdir -p /tmp/pgdist && cd /tmp/pgdist
 curl -sO "https://repo1.maven.org/maven2/io/zonky/test/postgres/embedded-postgres-binaries-linux-amd64/16.2.0/embedded-postgres-binaries-linux-amd64-16.2.0.jar"
-python3 -c "import zipfile; zipfile.ZipFile('embedded-postgres-binaries-linux-amd64-16.2.0.jar').extract('postgres-linux-x86_64.txz', '.')"
+unzip -q embedded-postgres-binaries-linux-amd64-16.2.0.jar postgres-linux-x86_64.txz
 mkdir -p /tmp/pgsock && tar -xJf postgres-linux-x86_64.txz -C /tmp/pgdist
 PATH=/tmp/pgdist/bin:$PATH initdb -D /tmp/pgdata -U postgres --auth=trust
 PATH=/tmp/pgdist/bin:$PATH pg_ctl -D /tmp/pgdata -l /tmp/pgdata/server.log \
@@ -165,10 +162,11 @@ PATH=/tmp/pgdist/bin:$PATH pg_ctl -D /tmp/pgdata -l /tmp/pgdata/server.log \
 # 2. apply every migration with diesel itself
 cd botserver && DATABASE_URL=postgres://postgres@127.0.0.1:54329/gbtest \
   diesel migration run            # 166 migrations, exit 0; a second run is a no-op
-# 3. dump the real shape and diff it against the committed declarations
+# 3. dump the real shape and check it against the committed declarations
 DATABASE_URL=postgres://postgres@127.0.0.1:54329/gbtest \
   diesel print-schema --schema public > /tmp/print_schema.rs
-python3 scripts/schema_db_audit.py --print-schema /tmp/print_schema.rs
+cd .. && DATABASE_URL=postgres://postgres@127.0.0.1:54329/gbtest \
+  INTEGRITY_STRICT=1 cargo test -p bottest --features integration --test integration data_integrity
 ```
 
 The snapshot is checked in as `issues/schema/db_audit.md`. **Two independent
@@ -305,28 +303,21 @@ has to clear the Diesel 32-column tuple limit first (subset selects /
 
 ## CI guard
 
-`scripts/schema_guard.py` (run in CI as the "no new `table!` outside
-botschema" step) fails the build when a `table!` appears outside this crate or
-the non-canonical count rises above the checked-in baseline
-(`issues/schema/table_baseline.json`). The baseline only ever moves **down**;
-once the migration children land it reaches 0 and any stray `table!` is an
-immediate CI failure.
+The Rust data-integrity suite (`bottest/tests/integration/data_integrity`) is
+the executable schema guard: `live_schema_matches_botschema` fails on fatal
+drift between the migrated database and `botschema`, and
+`cargo test` compile-checks every positional reader after a declaration
+change. Historical non-canonical counts were tracked in the migration children
+(#1517); the remaining work is to remove stray local `table!` declarations and
+re-export from `botschema`.
 
 ## Drift inventory
 
-`python3 scripts/schema_drift_inventory.py` regenerates
-`issues/schema/schema_drift.md`, which classifies every non-canonical
-declaration as identical / additive / conflicting and names the file:line —
-the data artifact the migration children consume.
-
-`python3 scripts/schema_migration_truth.py [--table NAME] [--json OUT]` derives
-each table's column list from the migrations themselves (including the
-`EXECUTE format(...)` loops that 6.5.15.1-consolidated uses for `branch_id`).
-Its `--audit` mode lists every declaration naming a column no migration
-creates — the evidence base for the 65 conflicting tables (#1517). Migrations
-are not the only schema writer (the runtime may add columns through
-`sync_bot_tables()`), so treat a hit as a lead to confirm against a live
-`diesel print-schema` (#1519), not as proof of a dead column.
+The historical `issues/schema/schema_drift.md` inventory was generated by a
+retired Python helper and is not maintained by current tooling. Use the live
+comparison in `live_schema_matches_botschema` and `diesel print-schema` as the
+source of truth; confirm any suspected stale column against a fresh migrated
+database before removing a declaration.
 
 ## Column order is part of the contract
 

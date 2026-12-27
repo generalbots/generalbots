@@ -1,6 +1,9 @@
-//! XML builders for emitted pivot parts (#4216).
+//! XML builders for emitted pivot parts (#4216, #4838).
 
 use crate::types::{PivotAggregation, PivotAxis, PivotTable, Worksheet};
+use botsheet_core::types::pivot_cache::{
+    plan_pivot_items, PivotCacheFieldPlan, PivotCachePlan, PivotCacheValue,
+};
 use std::fmt::Write as _;
 
 const MAIN_NS: &str = "http://schemas.openxmlformats.org/spreadsheetml/2006/main";
@@ -57,63 +60,92 @@ pub(super) fn header_names(worksheet: &Worksheet, bounds: (u32, u32, u32, u32)) 
         .collect()
 }
 
-pub(super) fn cache_records(
+/// Carries typed cells into the deterministic per-field item planner once.
+pub(super) fn cache_plan(
     worksheet: &Worksheet,
     bounds: (u32, u32, u32, u32),
     columns: usize,
-) -> Vec<Vec<String>> {
+) -> Result<PivotCachePlan, String> {
     let (r1, c1, r2, _) = bounds;
-    let mut records = Vec::new();
+    let mut rows = Vec::new();
     for row in (r1 + 1)..=r2 {
-        let mut record = Vec::with_capacity(columns);
+        let mut values = Vec::with_capacity(columns);
         for offset in 0..columns {
-            record.push(
-                worksheet
-                    .data
-                    .get(&format!("{row},{}", c1 + offset as u32))
-                    .and_then(|cell| cell.value.clone())
-                    .unwrap_or_default(),
-            );
+            let cell = worksheet
+                .data
+                .get(&format!("{row},{}", c1 + offset as u32));
+            values.push(PivotCacheValue::from_cell(
+                cell.and_then(|cell| cell.typed.as_ref()),
+                cell.and_then(|cell| cell.value.as_deref()),
+            ));
         }
-        if record.iter().any(|value| !value.trim().is_empty()) {
-            records.push(record);
-        }
+        rows.push(values);
     }
-    records
+    plan_pivot_items(columns, &rows).map_err(|error| format!("pivot cache plan: {error}"))
 }
 
-fn is_numeric_value(value: &str) -> bool {
-    let trimmed = value.trim();
-    !trimmed.is_empty() && trimmed.parse::<f64>().is_ok()
+fn flag(value: bool) -> &'static str {
+    if value {
+        "1"
+    } else {
+        "0"
+    }
 }
 
-fn column_is_numeric(records: &[Vec<String>], column: usize) -> bool {
-    let mut seen = false;
-    for record in records {
-        let value = record.get(column).map(String::as_str).unwrap_or("");
-        if value.trim().is_empty() {
-            continue;
-        }
-        seen = true;
-        if !is_numeric_value(value) {
-            return false;
-        }
+fn pivot_number(number: f64) -> Result<String, String> {
+    if !number.is_finite() {
+        return Err("pivot cache number is not finite".to_string());
     }
-    seen
+    if number == 0.0 {
+        Ok("0".to_string())
+    } else {
+        Ok(format!("{number}"))
+    }
 }
 
-fn shared_strings(records: &[Vec<String>], column: usize) -> Vec<String> {
-    let mut shared = Vec::new();
-    for record in records {
-        let value = record.get(column).cloned().unwrap_or_default();
-        if value.trim().is_empty() {
-            continue;
-        }
-        if !shared.iter().any(|existing| existing == &value) {
-            shared.push(value);
+fn shared_items_xml(field: &PivotCacheFieldPlan) -> Result<String, String> {
+    let semi_mixed = field.contains_string
+        && (field.contains_number
+            || field.contains_boolean
+            || field.contains_error
+            || field.contains_blank);
+    let attributes = format!(
+        r#"count="{}" containsSemiMixedTypes="{}" containsString="{}" containsNumber="{}" containsInteger="{}" containsBoolean="{}" containsError="{}" containsBlank="{}" containsMixedTypes="{}""#,
+        field.shared_items.len(),
+        flag(semi_mixed),
+        flag(field.contains_string),
+        flag(field.contains_number),
+        flag(field.contains_integer),
+        flag(field.contains_boolean),
+        flag(field.contains_error),
+        flag(field.contains_blank),
+        flag(field.contains_mixed_types),
+    );
+    if field.shared_items.is_empty() {
+        return Ok(format!("<sharedItems {attributes}/>"));
+    }
+    let mut xml = format!("<sharedItems {attributes}>");
+    for item in &field.shared_items {
+        match item {
+            PivotCacheValue::Blank => {
+                return Err("pivot cache shared item is blank".to_string());
+            }
+            PivotCacheValue::Text(text) => {
+                let _ = write!(xml, r#"<s v="{}"/>"#, escape_attr(text));
+            }
+            PivotCacheValue::Number(number) => {
+                let _ = write!(xml, r#"<n v="{}"/>"#, pivot_number(*number)?);
+            }
+            PivotCacheValue::Bool(value) => {
+                let _ = write!(xml, r#"<b v="{}"/>"#, if *value { 1 } else { 0 });
+            }
+            PivotCacheValue::Error(error) => {
+                let _ = write!(xml, r#"<e v="{}"/>"#, escape_attr(error));
+            }
         }
     }
-    shared
+    xml.push_str("</sharedItems>");
+    Ok(xml)
 }
 
 pub(super) fn pivot_table_xml(
@@ -121,7 +153,25 @@ pub(super) fn pivot_table_xml(
     table_name: &str,
     cache_id: u32,
     headers: &[String],
-) -> String {
+    plan: &PivotCachePlan,
+) -> Result<String, String> {
+    plan.validate()
+        .map_err(|error| format!("pivot cache plan: {error}"))?;
+    if headers.len() != plan.columns {
+        return Err(format!(
+            "pivot cache headers: expected {} columns, got {}",
+            plan.columns,
+            headers.len()
+        ));
+    }
+    for field in &pivot.fields {
+        if field.index as usize >= plan.columns {
+            return Err(format!(
+                "pivot field index {} is unresolved (cache has {} fields)",
+                field.index, plan.columns
+            ));
+        }
+    }
     let width = headers.len().max(
         pivot
             .fields
@@ -170,12 +220,29 @@ pub(super) fn pivot_table_xml(
         let is_data = data_fields
             .iter()
             .any(|(field, _, _)| *field as usize == index);
-        if let Some(axis) = axis {
-            let _ = write!(xml, r#"<pivotField axis="{axis}" showAll="0"/>"#);
-        } else if is_data {
+        if is_data {
             xml.push_str(r#"<pivotField dataField="1" showAll="0"/>"#);
+            continue;
+        }
+        let axis_attr = axis
+            .map(|axis| format!(r#" axis="{axis}""#))
+            .unwrap_or_default();
+        let items = plan
+            .fields
+            .get(index)
+            .map(|field| field.shared_items.len())
+            .unwrap_or(0);
+        if items == 0 {
+            let _ = write!(xml, r#"<pivotField{axis_attr} showAll="0"/>"#);
         } else {
-            xml.push_str(r#"<pivotField showAll="0"/>"#);
+            let _ = write!(
+                xml,
+                r#"<pivotField{axis_attr} showAll="0"><items count="{items}">"#
+            );
+            for item in 0..items {
+                let _ = write!(xml, r#"<item x="{item}"/>"#);
+            }
+            xml.push_str("</items></pivotField>");
         }
     }
     xml.push_str("</pivotFields>");
@@ -216,7 +283,7 @@ pub(super) fn pivot_table_xml(
         xml.push_str("</dataFields>");
     }
     xml.push_str(r#"<pivotTableStyleInfo name="PivotStyleLight16" showRowHeaders="1" showColHeaders="1" showRowStripes="0" showColStripes="0" showLastColumn="1"/></pivotTableDefinition>"#);
-    xml
+    Ok(xml)
 }
 
 fn subtotal_token(aggregation: PivotAggregation) -> &'static str {
@@ -233,77 +300,89 @@ fn subtotal_token(aggregation: PivotAggregation) -> &'static str {
 
 pub(super) fn cache_definition_xml(
     headers: &[String],
-    records: &[Vec<String>],
+    plan: &PivotCachePlan,
     range: &str,
     sheet_name: &str,
-) -> String {
+) -> Result<String, String> {
+    plan.validate()
+        .map_err(|error| format!("pivot cache plan: {error}"))?;
+    if headers.len() != plan.columns {
+        return Err(format!(
+            "pivot cache headers: expected {} columns, got {}",
+            plan.columns,
+            headers.len()
+        ));
+    }
     let mut xml = String::new();
     let _ = write!(
         xml,
         r#"<?xml version="1.0" encoding="UTF-8" standalone="yes"?><pivotCacheDefinition xmlns="{MAIN_NS}" xmlns:r="{REL_NS}" r:id="rId1" refreshedBy="General Bots" refreshedVersion="8" minRefreshableVersion="3" recordCount="{}" createdVersion="8"><cacheSource type="worksheet"><worksheetSource ref="{}" sheet="{}"/></cacheSource><cacheFields count="{}">"#,
-        records.len(),
+        plan.records.len(),
         escape_attr(range),
         escape_attr(sheet_name),
         headers.len()
     );
     for (column, header) in headers.iter().enumerate() {
-        if column_is_numeric(records, column) {
-            let _ = write!(
-                xml,
-                r#"<cacheField name="{}" numFmtId="0"><sharedItems containsSemiMixedTypes="0" containsString="0" containsNumber="1" containsInteger="0"/></cacheField>"#,
-                escape_attr(header)
-            );
-        } else {
-            let shared = shared_strings(records, column);
-            if shared.is_empty() {
-                let _ = write!(
-                    xml,
-                    r#"<cacheField name="{}" numFmtId="0"><sharedItems/></cacheField>"#,
-                    escape_attr(header)
-                );
-            } else {
-                let _ = write!(
-                    xml,
-                    r#"<cacheField name="{}" numFmtId="0"><sharedItems count="{}">"#,
-                    escape_attr(header),
-                    shared.len()
-                );
-                for value in shared {
-                    let _ = write!(xml, r#"<s v="{}"/>"#, escape_attr(&value));
-                }
-                xml.push_str("</sharedItems></cacheField>");
-            }
-        }
+        let field = plan
+            .fields
+            .get(column)
+            .ok_or_else(|| format!("pivot cache column {column} is unresolved"))?;
+        let shared = shared_items_xml(field)?;
+        let _ = write!(
+            xml,
+            r#"<cacheField name="{}" numFmtId="0">{shared}</cacheField>"#,
+            escape_attr(header)
+        );
     }
     xml.push_str("</cacheFields></pivotCacheDefinition>");
-    xml
+    Ok(xml)
 }
 
-pub(super) fn cache_records_xml(headers: &[String], records: &[Vec<String>]) -> String {
+pub(super) fn cache_records_xml(
+    headers: &[String],
+    plan: &PivotCachePlan,
+) -> Result<String, String> {
+    plan.validate()
+        .map_err(|error| format!("pivot cache plan: {error}"))?;
+    if headers.len() != plan.columns {
+        return Err(format!(
+            "pivot cache headers: expected {} columns, got {}",
+            plan.columns,
+            headers.len()
+        ));
+    }
     let mut xml = String::new();
     let _ = write!(
         xml,
         r#"<?xml version="1.0" encoding="UTF-8" standalone="yes"?><pivotCacheRecords xmlns="{MAIN_NS}" count="{}">"#,
-        records.len()
+        plan.records.len()
     );
-    for record in records {
+    for (record_index, record) in plan.records.iter().enumerate() {
+        if record.cells.len() != plan.columns {
+            return Err(format!(
+                "pivot cache record {record_index} has {} cells; expected {}",
+                record.cells.len(),
+                plan.columns
+            ));
+        }
         xml.push_str("<r>");
-        for column in 0..headers.len() {
-            let value = record.get(column).map(String::as_str).unwrap_or("");
-            if value.trim().is_empty() {
-                xml.push_str("<m/>");
-            } else if column_is_numeric(records, column) {
-                let _ = write!(xml, r#"<n v="{}"/>"#, escape_attr(value.trim()));
-            } else {
-                let shared = shared_strings(records, column);
-                let index = shared.iter().position(|item| item == value).unwrap_or(0);
-                let _ = write!(xml, r#"<x v="{index}"/>"#);
+        for (column, cell) in record.cells.iter().enumerate() {
+            match cell {
+                None => xml.push_str("<m/>"),
+                Some(index) => {
+                    if plan.resolve(column, *index).is_none() {
+                        return Err(format!(
+                            "pivot cache record {record_index} column {column} references unresolved shared item {index}"
+                        ));
+                    }
+                    let _ = write!(xml, r#"<x v="{index}"/>"#);
+                }
             }
         }
         xml.push_str("</r>");
     }
     xml.push_str("</pivotCacheRecords>");
-    xml
+    Ok(xml)
 }
 
 pub(super) fn escape_attr(value: &str) -> String {

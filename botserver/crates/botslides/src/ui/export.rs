@@ -369,13 +369,17 @@ body {{ font-family: {}, sans-serif; background: {}; }}
                             ));
                         }
                     }
-                    element
-                        .content
-                        .text
-                        .as_deref()
-                        .or(element.content.html.as_deref())
-                        .map(xml_escape)
-                        .unwrap_or_default()
+                    if !element.content.paragraphs.is_empty() {
+                        crate::ui_fragments::sidebars::render_text_html(element)
+                    } else {
+                        element
+                            .content
+                            .text
+                            .as_deref()
+                            .or(element.content.html.as_deref())
+                            .map(xml_escape)
+                            .unwrap_or_default()
+                    }
                 }
                 _ => {
                     push_text_style(&mut style, element, &theme_text);
@@ -383,15 +387,14 @@ body {{ font-family: {}, sans-serif; background: {}; }}
                         let fill = css_color(Some(fill), "transparent");
                         style.push_str(&format!(" background: {fill};"));
                     }
-                    style.push_str(" white-space: pre-wrap; overflow: hidden;");
-                    match element.content.html.as_deref() {
-                        Some(html) if !html.is_empty() => html.to_string(),
-                        _ => element
-                            .content
-                            .text
-                            .as_deref()
-                            .map(xml_escape)
-                            .unwrap_or_default(),
+                    style.push_str(" overflow: hidden;");
+                    if !element.content.paragraphs.is_empty() || element.content.text.is_some() {
+                        crate::ui_fragments::sidebars::render_text_html(element)
+                    } else {
+                        match element.content.html.as_deref() {
+                            Some(html) if !html.is_empty() => html.to_string(),
+                            _ => String::new(),
+                        }
                     }
                 }
             };
@@ -544,27 +547,30 @@ pub fn export_to_svg(slide: &Slide, width: u32, height: u32) -> String {
                         element.style.color.as_deref().unwrap_or(DEFAULT_INK),
                         xml_escape(title)
                     ));
-                    let values = match data.datasets.first() {
-                        Some(dataset) => dataset.data.clone(),
-                        None => Vec::new(),
-                    };
                     let mut line_y = element.y + 36.0;
-                    for (index, value) in values.iter().enumerate().take(12) {
-                        let label = match data.labels.get(index) {
-                            Some(label) => label.clone(),
-                            None => String::new(),
-                        };
-                        svg.push_str(&format!(
-                            r##" <text x="{}" y="{}" font-family="{}" font-size="12" fill="{}">{}: {}</text>
+                    for (dataset_index, dataset) in data.datasets.iter().enumerate() {
+                        for (index, value) in dataset.data.iter().enumerate().take(12) {
+                            let label = match data.labels.get(index) {
+                                Some(label) => label.clone(),
+                                None => String::new(),
+                            };
+                            let prefix = if dataset_index == 0 || dataset.label.trim().is_empty() {
+                                String::new()
+                            } else {
+                                format!("{} - ", dataset.label.trim())
+                            };
+                            svg.push_str(&format!(
+                                r##" <text x="{}" y="{}" font-family="{}" font-size="12" fill="{}">{}: {}</text>
 "##,
-                            element.x,
-                            line_y,
-                            crate::identity::ppt_font(element.style.font_family.as_deref()),
-                            element.style.color.as_deref().unwrap_or(DEFAULT_TEXT),
-                            xml_escape(&label),
-                            value
-                        ));
-                        line_y += 16.0;
+                                element.x,
+                                line_y,
+                                crate::identity::ppt_font(element.style.font_family.as_deref()),
+                                element.style.color.as_deref().unwrap_or(DEFAULT_TEXT),
+                                xml_escape(&format!("{prefix}{label}")),
+                                value
+                            ));
+                            line_y += 16.0;
+                        }
                     }
                 }
             }

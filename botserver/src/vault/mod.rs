@@ -5,9 +5,12 @@
 //! writes an audit row. Mounted from `server_layers::add_vault_routes`.
 
 pub mod acl;
+pub mod fixture;
+pub mod handlers_audit;
 pub mod handlers_import;
 pub mod handlers_items;
 pub mod handlers_secrets;
+pub mod handlers_shares;
 pub mod models;
 pub mod routes;
 pub mod stepup;

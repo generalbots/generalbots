@@ -72,7 +72,7 @@
     }
   };
 
-  VirtualGrid.selectCell = function (row, col, preventScroll) {
+  VirtualGrid.selectCell = function (row, col, preventScroll, suppressCursor) {
     if (D.setActiveSheetInstance && this.instance) D.setActiveSheetInstance(this.instance);
     this.selectedRow = row;
     this.selectedCol = col;
@@ -81,8 +81,10 @@
     if (!preventScroll) this.ensureVisible(row, col);
     var cellEl = this.bodyInner.querySelector('[data-row="' + row + '"][data-col="' + col + '"]');
     if (cellEl) cellEl.focus({preventScroll: true});
-    if (window.GBCollab && window.GBCollab.isConnected && window.GBCollab.isConnected()) {
-      window.GBCollab.sendCursor(row, col);
+    if (!suppressCursor && window.GBCollab && window.GBCollab.isConnected && window.GBCollab.isConnected()) {
+      var wsIndex = (this.instance && typeof this.instance.worksheetIndex === "number")
+        ? this.instance.worksheetIndex : (D.WORKSHEET_INDEX || 0);
+      window.GBCollab.send("cursor", { row: row, col: col, worksheet_index: wsIndex });
     }
     if (this.bodyInner && (this.__blurWiredFor !== this.bodyInner)) {
       this.__blurWiredFor = this.bodyInner;
@@ -219,8 +221,37 @@
       return;
     }
 
+    // #3705 — keep the edited value in the grid model immediately so a
+    // repaint (selection move, remote cursor, undo preview) cannot flash the
+    // old value while the write is in flight. Rejections roll it back.
+    var cellKey = cell.dataset.row + "," + cell.dataset.col;
+    var previousCell = self.cells ? self.cells.get(cellKey) : null;
+    var previousSnapshot = previousCell ? Object.assign({}, previousCell) : null;
+    var optimisticCell = null;
+    function restoreCellModel() {
+      if (!self.cells || !optimisticCell || self.cells.get(cellKey) !== optimisticCell) return;
+      if (previousSnapshot) self.cells.set(cellKey, previousSnapshot);
+      else if (typeof self.cells.delete === "function") self.cells.delete(cellKey);
+      else self.cells.set(cellKey, {});
+    }
+    if (self.cells && typeof self.cells.set === "function" && !isNaN(parseInt(cell.dataset.row, 10)) &&
+        !isNaN(parseInt(cell.dataset.col, 10))) {
+      optimisticCell = Object.assign({}, previousSnapshot || {});
+      if (val.charAt(0) === "=") {
+        optimisticCell.formula = val;
+        optimisticCell.value = previousSnapshot && previousSnapshot.value != null &&
+          !previousSnapshot.formula ? String(previousSnapshot.value) : "";
+      } else {
+        optimisticCell.value = val;
+        optimisticCell.formula = undefined;
+      }
+      self.cells.set(cellKey, optimisticCell);
+      cell.dataset.formula = optimisticCell.formula || "";
+      self.lastRenderedRange = null;
+    }
     D.SheetAPI.updateCell(ref, val, self.instance || self).then(function (res) {
       if (res && res.stale) {
+        // Keep the user's text on screen; the conflict bar resolves it.
         showStaleWrite(self, cell, ref, val, res.conflict);
         return;
       }
@@ -234,6 +265,8 @@
         }
         return;
       }
+      if (res && res.queued) return;
+      restoreCellModel();
       cell.textContent = origVal;
       const message = (res && res.error) || tr("status-error", "Error");
       if (window.sheetNotify) window.sheetNotify(message, true);
@@ -302,6 +335,12 @@
     var spanRows = Math.max(endRow - startRow + 1, 1);
     var spanCols = Math.max(endCol - startCol + 1, 1);
     var sheetId = D.currentSheetId(inst);
+    var keys = [];
+    for (var rk = startRow; rk <= endRow; rk++) {
+      for (var ck = startCol; ck <= endCol; ck++) keys.push(rk + "," + ck);
+    }
+    var undo = window.SheetUndo;
+    var before = undo && typeof undo.formatSnapshot === "function" ? undo.formatSnapshot(keys) : null;
     return D.SheetAPI.format({
         sheet_id: sheetId,
         worksheet_index: inst && typeof inst.worksheetIndex === "number" ? inst.worksheetIndex : D.WORKSHEET_INDEX,
@@ -324,6 +363,10 @@
         }
       }
       if (typeof self.render === "function" && (spanRows > 1 || spanCols > 1)) self.render();
+      if (undo && before && typeof undo.recordFormat === "function") {
+        undo.recordFormat("Format", before, undo.formatSnapshot(keys));
+        if (undo.updateButtons) undo.updateButtons();
+      }
     }).catch(function (err) {
       if (window.sheetNotify) window.sheetNotify(err.message, true);
       return null;

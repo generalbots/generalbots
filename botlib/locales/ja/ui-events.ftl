@@ -68,3 +68,22 @@ events-stream-retry = 再試行
 events-stream-retry-aria = イベントストリームを再試行
 events-chat-denied = このイベントの Chat には管理者セッションが必要です。
 events-chat-gone = このイベントはタイムラインにありません。もう一度選択して質問してください。
+
+# #4742 — MVP fixture, publish states and mark-review labels.
+events-mark-review = レビュー用にマーク
+events-clear-mark = マークを解除
+events-return-to-mark = マークに戻る
+events-reveal-mark = マークしたイベントを表示
+events-marked = マーク済み
+events-mark-hidden = マークしたイベントは現在のフィルターで非表示です。
+events-mark-evicted = マークしたイベントは保持されたタイムラインにありません。
+events-catalog-example-payload = evt_01J8Z3KQ2M · doc_456 · メタデータのみ（本文なし）
+events-automation-loading = イベントキューを読み込み中…
+events-automation-denied = 発行には管理者アカウントが必要です。
+events-automation-unavailable = イベントサービスが戻るまで発行は無効です。
+events-automation-publishing = {type} を発行中…
+events-automation-published = {type} を発行しました — イベント {id}。ネイティブサブスクリプションの反応を待機中…
+events-automation-publish-denied = イベントを発行する権限がありません。管理者に確認してください。
+events-automation-publish-unavailable = イベントサービスを利用できません。テストイベントは発行されませんでした。
+events-automation-publish-uncertain = 発行の確認応答が失われました。再発行する前に対象を更新してください。
+events-automation-reacted = ネイティブサブスクリプションが {type} ({id}) に反応しました。

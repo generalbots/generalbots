@@ -187,3 +187,10 @@ fn setup_status_for_authenticated_caller_reports_only_the_wizard_bit() {
     assert!(shape_setup_status(true, true, None).setup_complete);
     assert!(shape_setup_status(true, false, Some(0)).setup_complete);
 }
+
+#[test]
+fn setup_bot_creation_checks_the_bots_entitlement() {
+    let source = include_str!("system_setup.rs");
+    assert!(source.contains("EntitlementResource::Bots"));
+    assert!(source.contains("with_org_entitlement"));
+}

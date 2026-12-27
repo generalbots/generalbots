@@ -61,6 +61,56 @@
     }
   }
 
+  // Replace only the cached scenario list, keeping local sparklines/slicers.
+  function cacheScenarios(scenarios) {
+    const current = state();
+    current.scenarios = Array.isArray(scenarios) ? scenarios : [];
+    return save(current);
+  }
+
+  function isSavedWorkbook() {
+    return sheetId() !== "current";
+  }
+
+  function jsonFetcher() {
+    if (window.GBSession && typeof window.GBSession.fetch === "function") {
+      return window.GBSession.fetch.bind(window.GBSession);
+    }
+    if (window.GBSecurity && typeof window.GBSecurity.fetchCookie === "function") {
+      return window.GBSecurity.fetchCookie.bind(window.GBSecurity);
+    }
+    if (typeof window.fetch === "function") return window.fetch.bind(window);
+    return null;
+  }
+
+  // Shared cookie transport for workbook metadata; callers branch on `code`
+  // and `status` without ever receiving a silent success.
+  function requestJson(url, options) {
+    const request = jsonFetcher();
+    if (!request) return Promise.reject(new Error("network unavailable"));
+    const init = Object.assign({ method: "GET", credentials: "same-origin" }, options || {});
+    if (init.body && typeof init.body !== "string") {
+      init.body = JSON.stringify(init.body);
+      init.headers = Object.assign({ "Content-Type": "application/json" }, init.headers || {});
+    }
+    return Promise.resolve(request(url, init)).then(function (response) {
+      if (!response) throw new Error("network unavailable");
+      const bodyPromise = typeof response.json === "function"
+        ? Promise.resolve(response.json()).catch(function () { return {}; })
+        : Promise.resolve({});
+      return bodyPromise.then(function (body) {
+        const payload = body && typeof body === "object" ? body : {};
+        if (response.ok === false || payload.success === false) {
+          const error = new Error(payload.error || payload.message || "Request failed");
+          error.code = payload.code;
+          error.status = response.status;
+          throw error;
+        }
+        return payload;
+      });
+    });
+  }
+
   function mutate(fn) {
     const current = state();
     const result = fn(current);
@@ -360,8 +410,12 @@
 
   const api = {
     t: t,
+    sheetId: sheetId,
     state: state,
     save: save,
+    cacheScenarios: cacheScenarios,
+    isSavedWorkbook: isSavedWorkbook,
+    requestJson: requestJson,
     mutate: mutate,
     parseRef: parseRef,
     parseRange: parseRange,

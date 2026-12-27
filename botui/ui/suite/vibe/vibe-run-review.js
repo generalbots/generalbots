@@ -7,7 +7,6 @@
   var reviewChanges = [];
   var reviewCurrent = -1;
   var reviewFile = "";
-  var reviewActiveFile = "";
   var reviewProjectId = "";
   var reviewProjectName = "";
   var reviewBranch = "";
@@ -18,6 +17,8 @@
   var reviewOutputTimer = null;
   var reviewTickTimer = null;
   var lastCollapseFocus = null;
+  var MAX_ASK_CONTEXT = 240;
+  var MAX_SNIPPET = 600;
   function newestRunDock() {
     var roots = Array.prototype.slice.call(document.querySelectorAll("#vibeRunDock"));
     for (var i = roots.length - 1; i >= 0; i--) {
@@ -70,12 +71,15 @@
         project: project, projectId: projectId, branch: branch, file: file
       });
     if (!includeSnippet) return text;
-    var code = [row && row.left, row && row.right].filter(Boolean).join("\n").slice(0, 600);
+    var code = [row && row.left, row && row.right].filter(function (line) {
+      return line != null && String(line) !== "";
+    }).join("\n").slice(0, MAX_SNIPPET);
     if (!code) return text;
     var prefix = t("vibe-review-snippet-context", "selected change: {code}", { code: "" });
-    var room = 240 - text.length - 3 - prefix.length;
+    var separator = " · ";
+    var room = MAX_ASK_CONTEXT - text.length - separator.length - prefix.length;
     if (room <= 0) return text;
-    return text + " · " + t("vibe-review-snippet-context", "selected change: {code}",
+    return text + separator + t("vibe-review-snippet-context", "selected change: {code}",
       { code: code.slice(0, room) });
   }
   function context() {
@@ -201,14 +205,21 @@
     bar.appendChild(retry);
     bar.dataset.state = "error";
   }
+  function sameReviewContext(current) {
+    return String(current.projectId() || "") === reviewProjectId &&
+      String(current.projectName() || "") === reviewProjectName &&
+      String(current.branchName() || "") === reviewBranch;
+  }
+  function branchParam(branch) {
+    return branch ? "&branch=" + encodeURIComponent(branch) : "";
+  }
   function loadReview() {
     var current = context();
     var project = current.projectName();
     var generation = ++reviewGeneration;
     reviewProjectId = String(current.projectId() || "");
     reviewProjectName = String(project || "");
-    reviewBranch = current.branchName();
-    reviewActiveFile = String(current.activeFile() || "");
+    reviewBranch = String(current.branchName() || "main");
     reviewFile = "";
     clearReviewView();
     reviewFileLabel("");
@@ -219,10 +230,13 @@
     }
     status(t("vibe-review-loading", "Loading changes…"), false);
     var repo = encodeURIComponent(project);
-    api("/api/git/status?repo=" + repo).then(function (data) {
-      if (generation !== reviewGeneration || String(current.projectId() || "") !== reviewProjectId ||
-          String(current.projectName() || "") !== reviewProjectName) return;
+    var branchQuery = branchParam(reviewBranch);
+    api("/api/git/status?repo=" + repo + branchQuery).then(function (data) {
+      if (generation !== reviewGeneration || !sameReviewContext(current)) return null;
       if (!data || data.error || data.http_status >= 400 || data.success === false) throw new Error((data && data.error) || "status");
+      if (data.branch && reviewBranch && String(data.branch) !== reviewBranch) {
+        throw new Error("branch mismatch");
+      }
       var files = (data && data.files) || [];
       if (!files.length) {
         status(t("vibe-review-clean", "No uncommitted changes in this project."), false);
@@ -238,10 +252,10 @@
       }) || files[0];
       var file = match && (match.file || match) || "";
       reviewFile = String(file);
-      reviewFileLabel(file + " · " + (reviewBranch || current.branchName()));
-      return api("/api/git/diff/" + encodeURIComponent(file) + "?repo=" + repo).then(function (diffData) {
-        if (generation !== reviewGeneration || String(current.projectId() || "") !== reviewProjectId ||
-            String(current.projectName() || "") !== reviewProjectName || current.branchName() !== reviewBranch) return;
+      reviewFileLabel(file + " · " + reviewBranch);
+      return api("/api/git/diff/" + encodeURIComponent(file) + "?repo=" + repo + branchQuery).then(function (diffData) {
+        if (generation !== reviewGeneration || !sameReviewContext(current) ||
+            reviewFile !== String(file)) return;
         if (!diffData || diffData.error || diffData.http_status >= 400 || diffData.success === false) throw new Error((diffData && diffData.error) || "diff");
         var diff = diffData && diffData.diff != null ? String(diffData.diff) : "";
         reviewRows = pairDiff(diff);
@@ -249,8 +263,7 @@
         status(t("vibe-review-lines", "{count} line(s) in the diff", { count: lineCount(diff) }), false);
       });
     }).catch(function () {
-      if (generation !== reviewGeneration || String(current.projectId() || "") !== reviewProjectId ||
-          String(current.projectName() || "") !== reviewProjectName) return;
+      if (generation !== reviewGeneration || !sameReviewContext(current)) return;
       retryButton(function () { loadReview(); });
     });
   }
@@ -303,10 +316,10 @@
       var liveProjectId = String(live.projectId() || windowProjectId);
       var allowed = liveProjectId === askedProject &&
           (!windowProjectId || String(window.currentProjectId || "") === askedProject) &&
-          live.branchName() === askedBranch && askedGeneration === reviewGeneration && reviewFile === file;
+          String(live.branchName() || "") === askedBranch &&
+          askedGeneration === reviewGeneration && reviewFile === file;
       if (allowed && typeof window.GBEntityChat !== "undefined") {
-        allowed = String(live.projectName() || "") === String(projectName || "") &&
-          String(live.activeFile() || "") === reviewActiveFile;
+        allowed = String(live.projectName() || "") === String(projectName || "");
       }
       return {
         allowed: allowed,
@@ -496,7 +509,6 @@
     reviewProjectName = "";
     reviewBranch = "";
     reviewFile = "";
-    reviewActiveFile = "";
     reviewRows = [];
     reviewChanges = [];
     reviewCurrent = -1;
@@ -513,13 +525,12 @@
     if (reviewTickTimer) clearTimeout(reviewTickTimer);
     reviewTickTimer = window.setTimeout(tick, 50);
   });
-  document.addEventListener("gb:vibe-project", function () {
+  function reloadForContextChange() {
     reviewGeneration += 1;
     reviewProjectId = "";
     reviewProjectName = "";
     reviewBranch = "";
     reviewFile = "";
-    reviewActiveFile = "";
     reviewRows = [];
     reviewChanges = [];
     reviewCurrent = -1;
@@ -535,7 +546,9 @@
       reviewProjectTimer = null;
       loadReview();
     }, 120);
-  });
+  }
+  document.addEventListener("gb:vibe-project", reloadForContextChange);
+  document.addEventListener("gb:vibe-branch", reloadForContextChange);
   document.addEventListener("gb:vibe-run", function () {
     if (reviewOutputTimer) clearTimeout(reviewOutputTimer);
     reviewOutputTimer = window.setTimeout(function () {

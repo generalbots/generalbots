@@ -262,7 +262,7 @@ function hideProjectImportNotice() {
 function projectImportButton(label, action, handler) {
     const button = document.createElement('button');
     button.type = 'button';
-    button.className = action === 'xml' ? 'btn-secondary' : 'btn-cancel';
+    button.className = (action === 'xml' || action === 'xml-regenerated' || action === 'restore' || action === 'preserved') ? 'btn-secondary' : 'btn-cancel';
     button.setAttribute('data-project-import-action', action);
     button.textContent = label;
     button.addEventListener('click', handler);
@@ -558,6 +558,28 @@ function projectExportCancelAction() {
     };
 }
 
+function projectExportRegeneratedXmlAction() {
+    return {
+        label: projectT('project-export-regenerated-xml-action', 'Export regenerated Project XML'),
+        action: 'xml-regenerated',
+        onClick: function () {
+            hideProjectExportNotice();
+            exportProject('xml');
+        }
+    };
+}
+
+function projectExportPreservedAction() {
+    return {
+        label: projectT('project-export-preserved-action', 'Download preserved Project XML'),
+        action: 'preserved',
+        onClick: function () {
+            hideProjectExportNotice();
+            downloadProjectExport('preserved');
+        }
+    };
+}
+
 function projectExportSaveCopyAnywayAction() {
     return {
         label: projectT('project-export-save-copy-anyway', 'Save a copy anyway'),
@@ -621,23 +643,72 @@ async function projectExportPreflight() {
     return resp.json();
 }
 
+/* P01/P08 — the original upload is offered only when the server retained its
+ * exact bytes for this project. An unavailable source stays hidden, never
+ * advertised as an edited MPP. */
+async function refreshProjectExportOriginalAction() {
+    const button = document.getElementById('project-export-original-menu-btn');
+    const preservedButton = document.getElementById('project-export-preserved-menu-btn');
+    if (!button && !preservedButton) return;
+    const projectId = currentProjectId;
+    const hideButtons = function () {
+        window.__projectExportOriginalInfo = null;
+        if (button) {
+            button.hidden = true;
+            button.disabled = true;
+        }
+        if (preservedButton) {
+            preservedButton.hidden = true;
+            preservedButton.disabled = true;
+        }
+    };
+    if (!projectId) {
+        hideButtons();
+        return;
+    }
+    try {
+        const resp = await fetch(`/api/projects/${projectId}/export?format=original-info`);
+        if (!resp.ok) throw new Error('HTTP ' + resp.status);
+        const info = await resp.json();
+        if (currentProjectId !== projectId) return;
+        const available = !!(info && info.available === true);
+        const preservedAvailable = !!(info && info.preserved_available === true);
+        window.__projectExportOriginalInfo = available ? info : null;
+        if (button) {
+            button.hidden = !available;
+            button.disabled = !available;
+        }
+        if (preservedButton) {
+            preservedButton.hidden = !preservedAvailable;
+            preservedButton.disabled = !preservedAvailable;
+        }
+    } catch (e) {
+        if (currentProjectId !== projectId) return;
+        hideButtons();
+    }
+}
+
 /* The native .mpp save entry only appears when the server advertises a verified
  * writer for this build. An unavailable writer is never advertised as a button. */
 async function refreshProjectExportMppAction() {
+    refreshProjectExportOriginalAction();
     const button = document.getElementById('project-export-mpp-menu-btn');
     if (!button) return;
-    if (!currentProjectId) {
+    const projectId = currentProjectId;
+    if (!projectId) {
         button.hidden = true;
         button.disabled = true;
         return;
     }
     try {
         const caps = await projectExportCapabilities();
+        if (currentProjectId !== projectId) return;
         const mpp = caps && caps.export && caps.export.mpp;
         const verified = !!(mpp && mpp.write === true && mpp.write_verified === true);
         button.hidden = !verified;
         button.disabled = !verified;
     } catch (e) {
+        if (currentProjectId !== projectId) return;
         button.hidden = true;
         button.disabled = true;
     }
@@ -675,7 +746,19 @@ async function downloadProjectExport(fmt, acknowledgeLoss) {
             );
             return;
         }
-        if (detail && detail.error === 'destructive_overwrite_refused') {
+        const preservedRefused = fmt === 'preserved' && detail && (
+            ['preserved_xml_missing', 'xml_source_stale', 'byte_preserving_rename_unavailable', 'retained_source_corrupt'].indexOf(detail.code) >= 0 ||
+            detail.error === 'preserved_xml_unavailable' || detail.fallback_is_regenerated === true);
+        if (preservedRefused) {
+            showProjectExportNotice(
+                detail.message || projectT(
+                    'project-export-preserved-unavailable',
+                    'No fresh byte-preserving XML candidate matches the current project revision. Export Project XML regenerates the document instead.'
+                ),
+                [projectExportRegeneratedXmlAction(), projectExportCancelAction()],
+                'warning'
+            );
+        } else if (detail && detail.error === 'destructive_overwrite_refused') {
             showProjectExportNotice(
                 projectT(
                     'project-export-overwrite-refused',
@@ -695,6 +778,24 @@ async function downloadProjectExport(fmt, acknowledgeLoss) {
                 'error',
                 projectExportFieldLinks(detail.preflight)
             );
+        } else if (detail && detail.error === 'original_source_not_retained') {
+            showProjectExportNotice(
+                projectT(
+                    'project-export-original-unavailable',
+                    'The original uploaded file was not retained for this project. Export Project XML (.xml) instead; no edited .mpp was written.'
+                ),
+                [projectExportXmlAction(), projectExportCancelAction()],
+                'error'
+            );
+        } else if (detail && detail.error === 'retained_source_corrupt') {
+            showProjectExportNotice(
+                projectT(
+                    'project-export-original-corrupt',
+                    'The retained original file failed its integrity check and will not be downloaded. Export Project XML (.xml) instead.'
+                ),
+                [projectExportXmlAction(), projectExportCancelAction()],
+                'error'
+            );
         } else {
             const reason = (detail && (detail.message || detail.error)) || resp.status;
             projectAlert(projectT('project-export-failed', 'Export failed: ' + resp.status, { error: reason }));
@@ -703,14 +804,200 @@ async function downloadProjectExport(fmt, acknowledgeLoss) {
     }
     const blob = await resp.blob();
     const name = (currentProjectData && (currentProjectData.name || 'project')) || 'project';
+    const originalInfo = window.__projectExportOriginalInfo;
+    const fallbackName = fmt === 'original'
+        ? ((originalInfo && originalInfo.filename) || (name + '.original'))
+        : fmt === 'preserved'
+            ? name + '.xml'
+            : name + '.' + (fmt === 'mpp-legacy-xml' || fmt === 'mpp_xml_v1' ? 'xml' : fmt);
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
-    a.download = name + '.' + fmt;
+    a.download = projectExportFilenameFromResponse(resp, fallbackName);
     document.body.appendChild(a);
     a.click();
     a.remove();
     URL.revokeObjectURL(url);
+}
+
+/* P08 — the server Content-Disposition filename is authoritative. The old
+ * code always forced name + '.' + fmt, so a sanitized export name was lost. */
+function projectExportFilenameFromResponse(resp, fallback) {
+    let header = '';
+    try {
+        header = (resp && resp.headers && typeof resp.headers.get === 'function')
+            ? (resp.headers.get('Content-Disposition') || resp.headers.get('content-disposition') || '')
+            : '';
+    } catch (e) {
+        header = '';
+    }
+    if (!header) return fallback;
+    const starred = header.match(/filename\*\s*=\s*([^;]+)/i);
+    if (starred && starred[1]) {
+        let value = starred[1].trim().replace(/^"|"$/g, '');
+        const encoded = value.match(/^[A-Za-z0-9!#$&+.^_`|~-]+'[^']*'(.*)$/);
+        if (encoded) value = encoded[1].replace(/^"|"$/g, '');
+        try { return decodeURIComponent(value); } catch (e) { return value; }
+    }
+    const plain = header.match(/filename\s*=\s*"([^"]+)"/i) || header.match(/filename\s*=\s*([^;]+)/i);
+    if (plain && plain[1]) return plain[1].trim().replace(/^"|"$/g, '');
+    return fallback;
+}
+
+async function refreshAfterTaskXmlRename(taskId) {
+    if (currentProjectId && typeof loadProjectData === 'function') {
+        try { await loadProjectData(currentProjectId); } catch (e) { /* reload best effort */ }
+    }
+    if (taskId && typeof showTaskDetail === 'function') showTaskDetail(taskId);
+}
+
+async function renameTaskInProjectModel(taskId, requestedName) {
+    if (!currentProjectId || !taskId) return;
+    const projectId = currentProjectId;
+    const body = typeof projectMutationBody === 'function'
+        ? projectMutationBody({ name: requestedName })
+        : { name: requestedName };
+    try {
+        const resp = await fetch(`/api/projects/${encodeURIComponent(projectId)}/tasks/${encodeURIComponent(taskId)}`, {
+            method: 'PUT',
+            headers: projectCsrfHeaders({ 'Content-Type': 'application/json' }),
+            credentials: 'same-origin',
+            body: JSON.stringify(body)
+        });
+        let data = null;
+        try { data = await resp.json(); } catch (e) { data = null; }
+        if (!resp.ok) {
+            const detail = data || {};
+            const message = (detail.code === 'revision_conflict' && typeof projectConflictMessage === 'function')
+                ? projectConflictMessage(detail)
+                : (detail.error || detail.message || ('HTTP ' + resp.status));
+            showProjectExportNotice(
+                projectT('project-task-update-failed', 'Could not save the task change.') + ' ' + message,
+                [projectExportCancelAction()],
+                'error'
+            );
+            return;
+        }
+        await refreshAfterTaskXmlRename(taskId);
+        showProjectExportNotice(
+            projectT(
+                'project-task-xml-rename-fallback-success',
+                'Task renamed in the project model. Exported Project XML will be regenerated, not byte-for-byte preserved.'
+            ),
+            [projectExportRegeneratedXmlAction(), projectExportCancelAction()],
+            'warning'
+        );
+    } catch (error) {
+        projectAlert(projectT('project-error', 'Error: ' + (error && error.message ? error.message : String(error)), {
+            error: error && error.message ? error.message : String(error)
+        }));
+    }
+}
+
+/* P03 — rename from the task details panel by patching one Task/Name span in
+ * the retained Project XML candidate. Refusals never silently regenerate XML:
+ * only a missing/unsupported source offers an explicit model-only rename
+ * whose export is labelled regenerated. */
+async function renameTaskPreservingXml(taskId) {
+    if (!currentProjectId || !taskId) {
+        projectAlert(projectT('project-select-project-first', 'Select a project first'));
+        return;
+    }
+    const input = document.getElementById('td-xml-rename-input');
+    const feedback = document.getElementById('td-xml-rename-feedback');
+    const requestedName = input ? String(input.value || '').trim() : '';
+    if (!requestedName) {
+        if (feedback) feedback.textContent = projectT('project-task-name-required', 'Please enter a task name');
+        return;
+    }
+    if (feedback) feedback.textContent = '';
+    const projectId = currentProjectId;
+    const body = typeof projectMutationBody === 'function'
+        ? projectMutationBody({ name: requestedName })
+        : { name: requestedName };
+    try {
+        const resp = await fetch(`/api/projects/${encodeURIComponent(projectId)}/tasks/${encodeURIComponent(taskId)}/rename-xml`, {
+            method: 'PUT',
+            headers: projectCsrfHeaders({ 'Content-Type': 'application/json' }),
+            credentials: 'same-origin',
+            body: JSON.stringify(body)
+        });
+        let data = null;
+        try { data = await resp.json(); } catch (e) { data = null; }
+        if (!resp.ok) {
+            const detail = data || {};
+            if (resp.status === 409 && detail.code === 'revision_conflict') {
+                const message = typeof projectConflictMessage === 'function'
+                    ? projectConflictMessage(detail)
+                    : (detail.error || detail.message || ('HTTP ' + resp.status));
+                showProjectExportNotice(
+                    message,
+                    [{
+                        label: projectT('action-retry', 'Retry'),
+                        action: 'retry',
+                        onClick: function () {
+                            hideProjectExportNotice();
+                            renameTaskPreservingXml(taskId);
+                        }
+                    }, projectExportCancelAction()],
+                    'warning'
+                );
+                return;
+            }
+            const modelOnlyFallback = detail.code === 'byte_preserving_rename_unavailable' &&
+                (detail.reason === 'unsupported_source_kind' || detail.reason === 'missing_source');
+            if (modelOnlyFallback) {
+                showProjectExportNotice(
+                    projectT(
+                        'project-task-xml-rename-unavailable',
+                        'This project has no retained Project XML source to patch in place. The task can be renamed in the project model, but exported XML will be regenerated.'
+                    ),
+                    [{
+                        label: projectT('project-task-xml-rename-fallback-action', 'Rename in project model only'),
+                        action: 'model-fallback',
+                        onClick: function () {
+                            hideProjectExportNotice();
+                            renameTaskInProjectModel(taskId, requestedName);
+                        }
+                    }, projectExportCancelAction()],
+                    'warning'
+                );
+                return;
+            }
+            const reason = detail.message || detail.error || ('HTTP ' + resp.status);
+            if (feedback) feedback.textContent = reason;
+            showProjectExportNotice(
+                projectT(
+                    'project-task-xml-rename-failed',
+                    'Byte-preserving XML rename refused: {error}. No task or source bytes were changed.',
+                    { error: reason }
+                ),
+                [projectExportCancelAction()],
+                'error'
+            );
+            return;
+        }
+        if (data && data.task) {
+            const local = findCurrentTask(taskId);
+            if (local) Object.assign(local, data.task);
+            if (currentProjectData && data.revision != null) currentProjectData.revision = data.revision;
+        }
+        await refreshAfterTaskXmlRename(taskId);
+        if (feedback) feedback.textContent = '';
+        showProjectExportNotice(
+            projectT(
+                'project-task-xml-rename-success',
+                'Renamed in the retained Project XML; only that Name span changed (revision {revision}).',
+                { revision: data && data.revision != null ? data.revision : '' }
+            ),
+            [projectExportPreservedAction(), projectExportCancelAction()],
+            'success'
+        );
+    } catch (error) {
+        const message = error && error.message ? error.message : String(error);
+        if (feedback) feedback.textContent = message;
+        projectAlert(projectT('project-error', 'Error: ' + message, { error: message }));
+    }
 }
 
 async function exportProject(format) {
@@ -721,6 +1008,10 @@ async function exportProject(format) {
     }
     const fmt = String(format || 'xml').toLowerCase();
     try {
+        if (fmt === 'original') {
+            await downloadProjectExport('original');
+            return;
+        }
         if (fmt === 'mpp') {
             const caps = await projectExportCapabilities();
             const mppCap = caps && caps.export && caps.export.mpp;
@@ -787,28 +1078,35 @@ function showNewTaskForm() {
         <div class="modal" style="display:flex">
             <div class="modal-backdrop" onclick="closeNewTaskForm()"></div>
             <div class="modal-content" style="max-width:480px;padding:1.5rem">
-                <h3>New Task</h3>
+                <h3>${projectT('project-task-form-title', 'New Task')}</h3>
                 <div class="form-group">
-                    <label>Task Name</label>
-                    <input type="text" id="new-task-name" class="form-input" placeholder="Enter task name" />
+                    <label for="new-task-name">${projectT('project-col-task-name', 'Task Name')}</label>
+                    <input type="text" id="new-task-name" class="form-input" placeholder="${projectT('project-task-form-name-placeholder', 'Enter task name')}" />
                 </div>
                 <div class="form-group">
-                    <label>Start Date</label>
+                    <label for="new-task-type">${projectT('project-task-type', 'Task type')}</label>
+                    <select id="new-task-type" class="form-input">
+                        <option value="task">${projectT('project-task-type-task', 'Task')}</option>
+                        <option value="milestone">${projectT('project-task-type-milestone', 'Milestone')}</option>
+                    </select>
+                </div>
+                <div class="form-group">
+                    <label for="new-task-start">${projectT('project-col-start', 'Start Date')}</label>
                     <input type="date" id="new-task-start" class="form-input" />
                 </div>
                 <div class="form-group">
-                    <label>End Date</label>
+                    <label for="new-task-end">${projectT('project-col-finish', 'End Date')}</label>
                     <input type="date" id="new-task-end" class="form-input" />
                 </div>
                 <div class="form-group">
-                    <label>${projectT('project-col-mode', 'Task mode')}</label>
+                    <label for="new-task-mode">${projectT('project-col-mode', 'Task mode')}</label>
                     <select id="new-task-mode" class="form-input">
                         <option value="auto">${projectT('project-task-mode-auto', 'Auto scheduled')}</option>
                         <option value="manual">${projectT('project-task-mode-manual', 'Manual')}</option>
                     </select>
                 </div>
                 <div class="form-group">
-                    <label>${projectT('project-task-constraint', 'Constraint')}</label>
+                    <label for="new-task-constraint">${projectT('project-task-constraint', 'Constraint')}</label>
                     <select id="new-task-constraint" class="form-input">
                         <option value="as_soon_as_possible">${projectT('project-constraint-asap', 'As soon as possible')}</option>
                         <option value="as_late_as_possible">${projectT('project-constraint-alap', 'As late as possible')}</option>
@@ -821,16 +1119,16 @@ function showNewTaskForm() {
                     </select>
                 </div>
                 <div class="form-group">
-                    <label>${projectT('project-task-constraint-date', 'Constraint date')}</label>
+                    <label for="new-task-constraint-date">${projectT('project-task-constraint-date', 'Constraint date')}</label>
                     <input type="date" id="new-task-constraint-date" class="form-input" />
                 </div>
                 <div class="form-group">
-                    <label>${projectT('project-task-deadline', 'Deadline')}</label>
+                    <label for="new-task-deadline">${projectT('project-task-deadline', 'Deadline')}</label>
                     <input type="date" id="new-task-deadline" class="form-input" />
                 </div>
                 <div class="form-actions" style="display:flex;gap:0.5rem;margin-top:1rem">
-                    <button class="btn-cancel" onclick="closeNewTaskForm()">Cancel</button>
-                    <button class="btn-primary" onclick="createTask()">Create Task</button>
+                    <button class="btn-cancel" onclick="closeNewTaskForm()">${projectT('action-cancel', 'Cancel')}</button>
+                    <button class="btn-primary" onclick="createTask()">${projectT('project-task-form-create', 'Create Task')}</button>
                 </div>
             </div>
         </div>
@@ -901,7 +1199,9 @@ async function createTask() {
     const startEl = document.getElementById('new-task-start');
     const endEl = document.getElementById('new-task-end');
     const start = (startEl && startEl.value) || projectToday();
-    const end = endEl ? endEl.value : '';
+    const typeEl = document.getElementById('new-task-type');
+    const isMilestone = !!(typeEl && typeEl.value === 'milestone');
+    const end = isMilestone ? start : (endEl ? endEl.value : '');
     const modeEl = document.getElementById('new-task-mode');
     const constraintEl = document.getElementById('new-task-constraint');
     const constraintDateEl = document.getElementById('new-task-constraint-date');
@@ -912,7 +1212,9 @@ async function createTask() {
     const settings = (currentProjectData && currentProjectData.settings) || {};
     const scheduleApi = window.GBProjectSchedule;
     let duration_days = 1;
-    if (scheduleApi && typeof scheduleApi.workingDurationDays === 'function' && end) {
+    if (isMilestone) {
+        duration_days = 0;
+    } else if (scheduleApi && typeof scheduleApi.workingDurationDays === 'function' && end) {
         duration_days = scheduleApi.workingDurationDays(start, end, {
             working_days: settings.working_days || settings.workingDays,
             holidays: settings.holidays,
@@ -929,7 +1231,9 @@ async function createTask() {
         const payload = {
             name: name,
             start_date: start,
-            duration_days: duration_days
+            duration_days: duration_days,
+            task_type: isMilestone ? 'milestone' : 'task',
+            is_milestone: isMilestone
         };
         if (modeEl && modeEl.value) payload.task_mode = modeEl.value;
         if (constraintEl && constraintEl.value) payload.constraint_type = constraintEl.value;

@@ -114,6 +114,8 @@ diesel::table! {
     created_at -> Timestamptz,
     updated_at -> Timestamptz,
     branch_id -> Uuid,
+    #[max_length = 64]
+    plan_key -> Nullable<Varchar>,
     }
 }
 

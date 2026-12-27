@@ -4,7 +4,9 @@
 //! unchanged: `botfraud::handlers::{DbPool, FraudState, configure_fraud_routes,
 //! FraudTransaction}` all still resolve.
 
+mod error;
 mod reports;
+mod review;
 mod routes;
 mod rows;
 mod rule_handlers;

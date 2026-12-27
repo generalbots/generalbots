@@ -33,19 +33,63 @@ function docsSeedConflictEntry(entry, docId) {
     }
   }
 }
+// #4685 — a refused HTTP save is surfaced through the shared outcome notice
+// even when the editor also keeps a local draft, so conflict and payload-limit
+// refusals carry the same reason/recovery wording as agent and local paths.
+function docsShowRefusalOutcome(body, status) {
+  if (!window.GBOfficeSaveNotice || typeof window.GBOfficeSaveNotice.show !== "function") return;
+  if (!body || typeof body !== "object") return;
+  var refusal = {};
+  Object.keys(body).forEach(function (key) { refusal[key] = body[key]; });
+  refusal.success = false;
+  if (!refusal.message && !refusal.error) refusal.message = "HTTP " + status;
+  window.GBOfficeSaveNotice.show(refusal, { app: "docs", dedupe: true });
+}
+// #4828 — a virtualized editor already holds every top-level block in its
+// model and can send only the diff (#4833). Use that path when the active
+// article matches the body captured for this flush; a stale/merged body or a
+// page-setup wrapper falls back to the whole-body save below.
+function docsVirtualPatchPlan(docId, entry, localBody, expectedVersion) {
+  var active = typeof getActiveArticle === "function" ? getActiveArticle() : null;
+  if (!active || !active.__docsVirtualCtrl) return null;
+  if (!active.dataset || String(active.dataset.docId || "") !== String(docId)) return null;
+  var editor = window.DocsLarge && window.DocsLarge.Virtual && window.DocsLarge.Virtual.Editor;
+  if (!editor || typeof editor.blockSave !== "function") return null;
+  if (typeof localBody !== "string" || active.innerHTML !== localBody) return null;
+  var guard = docsConflictGuard();
+  if (guard && typeof guard.pending === "function" && guard.pending(docId).length) return null;
+  var opts = { id: docId, expectedVersion: expectedVersion };
+  if (entry && typeof entry.title === "string") opts.title = entry.title;
+  if (entry && entry.allowRegenerate === true) opts.allowRegenerate = true;
+  var summary = editor.blockSave(active, opts);
+  if (!summary || !summary.changed || !summary.payload) return null;
+  return { article: active, editor: editor, payload: summary.payload };
+}
+
 // Returns `{saved, body, prepared}`. A 409 is a real conditional-write refusal:
 // merge the refused body onto the current revision and retry, never replace it.
 function docsSendSave(docId, entry, localBody, url) {
   var guard = docsConflictGuard();
   var body = localBody;
-  function send(attempt, expectedVersion) {
-    var payloadBody = {
-      id: docId,
-      content: body,
-      title: entry.title,
-      expected_version: expectedVersion
-    };
-    if (entry && entry.allowRegenerate === true) payloadBody.allow_regenerate = true;
+  var lastExpectedVersion = entry ? entry.baseVersion : undefined;
+  function send(attempt, expectedVersion, allowPatch) {
+    lastExpectedVersion = expectedVersion;
+    var patchPlan = allowPatch
+      ? docsVirtualPatchPlan(docId, entry, body, expectedVersion)
+      : null;
+    var payloadBody;
+    if (patchPlan) {
+      payloadBody = patchPlan.payload;
+      if (entry && entry.allowRegenerate === true) payloadBody.allow_regenerate = true;
+    } else {
+      payloadBody = {
+        id: docId,
+        content: body,
+        title: entry.title,
+        expected_version: expectedVersion
+      };
+      if (entry && entry.allowRegenerate === true) payloadBody.allow_regenerate = true;
+    }
     var payload = JSON.stringify(payloadBody);
     return docsWriteRequest(url, {
       method: "POST",
@@ -61,6 +105,7 @@ function docsSendSave(docId, entry, localBody, url) {
       if (response.status === 409) {
         return response.json().catch(function () { return null; }).then(function (refusal) {
           if (!guard || attempt >= guard.MAX_RETRIES) {
+            docsShowRefusalOutcome(refusal, 409);
             var conflict = new Error("conflict");
             conflict.conflict = refusal;
             conflict.body = body;
@@ -69,16 +114,34 @@ function docsSendSave(docId, entry, localBody, url) {
           return guard.recover(docId, entry, localBody, refusal, docsLoadRemoteDoc)
             .then(function (recovered) {
               body = recovered.body;
-              return send(attempt + 1, recovered.expectedVersion);
+              return send(attempt + 1, recovered.expectedVersion, false);
             });
         });
       }
       if (!response.ok) {
-        var failure = new Error("http " + response.status);
-        failure.status = response.status;
-        throw failure;
+        return Promise.resolve()
+          .then(function () {
+            return typeof response.json === "function" ? response.json() : null;
+          })
+          .catch(function () { return null; })
+          .then(function (refusal) {
+            docsShowRefusalOutcome(refusal, response.status);
+            var failure = new Error("http " + response.status);
+            failure.status = response.status;
+            throw failure;
+          });
       }
-      return response.json();
+      return response.json().then(function (saved) {
+        if (patchPlan && saved && saved.id === docId && saved.success !== false &&
+            typeof patchPlan.editor.markBlockSaved === "function") {
+          var previous = saved.previous_version == null ? null : Number(saved.previous_version);
+          var expected = Number(expectedVersion);
+          if (previous === null || !isFinite(previous) || previous === expected) {
+            patchPlan.editor.markBlockSaved(patchPlan.article, saved, expectedVersion);
+          }
+        }
+        return saved;
+      });
     });
   }
   var prepare = guard
@@ -86,9 +149,15 @@ function docsSendSave(docId, entry, localBody, url) {
     : Promise.resolve({ body: localBody, expectedVersion: entry.baseVersion });
   return prepare.then(function (prepared) {
     body = prepared && prepared.body !== undefined ? prepared.body : localBody;
-    return send(0, prepared ? prepared.expectedVersion : entry.baseVersion)
+    var allowPatch = !(prepared && prepared.merged === true) && body === localBody;
+    return send(0, prepared ? prepared.expectedVersion : entry.baseVersion, allowPatch)
       .then(function (saved) {
-        return { saved: saved, body: body, prepared: prepared || {} };
+        // #4685 — a 409 recovery retries on the revision the refusal returned.
+        // Hand that final revision to the guard observer, not the pre-retry
+        // base, or a successful merge looks like an overwritten save.
+        var finalPrepared = prepared || {};
+        finalPrepared.expectedVersion = lastExpectedVersion;
+        return { saved: saved, body: body, prepared: finalPrepared };
       });
   });
 }
@@ -114,24 +183,29 @@ function docsSaveCopyTitle(title) {
   return docsSaveCopyName(current);
 }
 
-function docsSaveCopyHtml(title, content) {
-  var safeTitle = String(title).replace(/[&<>"]/g, function (ch) {
-    return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[ch];
+function docsSaveCopyReady() {
+  return typeof window.gbDocsSaveBlob === "function" &&
+    !!(window.ExportImportDocs &&
+      typeof window.ExportImportDocs.exportDOCXFromHtml === "function");
+}
+
+function docsSaveCopyDocx(title, content) {
+  if (!docsSaveCopyReady()) return null;
+  return window.ExportImportDocs.exportDOCXFromHtml(title, content, {
+    skipDownload: true
   });
-  return "<!doctype html><meta charset=\"utf-8\"><title>" + safeTitle +
-    "</title>" + content;
 }
 
 // The copy is exactly the body the editor holds, never a server export that may
-// already be older than the revision the write failed to save.
+// already be older than the revision the write failed to save. It is a real
+// DOCX package, the default format for new and saved Docs documents.
 function docsSaveRecoverableCopy(content, title) {
   if (typeof content !== "string" || !content) return false;
-  if (typeof window.gbDocsSaveBlob !== "function") return false;
   var name = docsSaveCopyTitle(title);
-  var blob = new Blob([docsSaveCopyHtml(name, content)],
-    { type: "text/html;charset=utf-8" });
+  var blob = docsSaveCopyDocx(name, content);
+  if (!blob) return false;
   var slug = name.replace(/[^\w\-]+/g, "_").replace(/_+/g, "_").replace(/^_|_$/g, "") || "document";
-  window.gbDocsSaveBlob(blob, slug + ".html");
+  window.gbDocsSaveBlob(blob, slug + ".docx");
   return true;
 }
 
@@ -156,10 +230,14 @@ function setSaveFailureStatus(text, options) {
   el.textContent = text;
   el.style.color = SAVE_ERR_COLOR;
   el.removeAttribute("data-conflict");
+  // #4685 — the retry/copy buttons must wrap inside the 360px status bar
+  // instead of being clipped by the single-line receipt style.
+  el.setAttribute("data-failure", "1");
   docsSaveFailureAction(el, docsT("docs-save-retry", "Retry"), o.retry);
-  // A copy button without the export helper would be a dead end; the copy
-  // action only exists when docs-export-helpers.js is loaded.
-  if (typeof window.gbDocsSaveBlob === "function") {
+  // A copy button without the DOCX builder would be a dead end; the copy
+  // action only exists when the client export helper is loaded.
+  if (typeof docsSaveCopyReady === "function" ? docsSaveCopyReady()
+    : typeof window.gbDocsSaveBlob === "function") {
     docsSaveFailureAction(el, docsT("docs-save-copy", "Save a copy"), o.copy);
   }
 }

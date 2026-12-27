@@ -15,6 +15,7 @@ impl ProjectService {
             self.tasks.read().await.clone(),
             self.resources.read().await.clone(),
             self.assignments.read().await.clone(),
+            self.retained_sources.read().await.clone(),
         );
         let revision = self.org_revisions.read().await.get(&org_id).copied().unwrap_or(0);
         let snapshot = Self::snapshot_org(&maps, org_id, revision);
@@ -68,6 +69,12 @@ impl ProjectService {
             let mut assignments = self.assignments.write().await;
             for assignment in snapshot.assignments {
                 assignments.insert(assignment.id, assignment);
+            }
+        }
+        {
+            let mut retained = self.retained_sources.write().await;
+            for source in snapshot.retained_sources {
+                retained.insert(source.project_id, source);
             }
         }
         Ok(())

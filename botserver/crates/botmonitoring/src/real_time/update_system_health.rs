@@ -141,76 +141,35 @@ impl MetricsCollector {
 
     async fn check_component_health(&self) -> Vec<ComponentHealth> {
         let mut components = Vec::new();
-
-        let db_health = self.check_database_health().await;
-        components.push(db_health);
-
-        let cache_health = self.check_cache_health().await;
-        components.push(cache_health);
-
-        let vector_db_health = self.check_vector_db_health().await;
-        components.push(vector_db_health);
-
-        let llm_health = self.check_llm_health().await;
-        components.push(llm_health);
-
+        components.push(self.check_database_health().await);
+        components.push(self.check_cache_health().await);
+        components.push(self.check_vector_db_health().await);
+        components.push(self.check_llm_health().await);
         components
     }
 
     async fn check_database_health(&self) -> ComponentHealth {
-        let start = std::time::Instant::now();
-
-        let (status, message) = (HealthStatus::Healthy, None);
-
-        ComponentHealth {
-            name: "database".to_string(),
-            status,
-            latency_ms: Some(start.elapsed().as_secs_f64() * 1000.0),
-            message,
-            last_check: Utc::now(),
-        }
+        let started = std::time::Instant::now();
+        let healthy = crate::check_postgres();
+        probe_component("database", healthy, elapsed_ms(started))
     }
 
     async fn check_cache_health(&self) -> ComponentHealth {
-        let start = std::time::Instant::now();
-
-        let (status, message) = (HealthStatus::Healthy, None);
-
-        ComponentHealth {
-            name: "cache".to_string(),
-            status,
-            latency_ms: Some(start.elapsed().as_secs_f64() * 1000.0),
-            message,
-            last_check: Utc::now(),
-        }
+        let started = std::time::Instant::now();
+        let healthy = crate::check_redis();
+        probe_component("cache", healthy, elapsed_ms(started))
     }
 
     async fn check_vector_db_health(&self) -> ComponentHealth {
-        let start = std::time::Instant::now();
-
-        let (status, message) = (HealthStatus::Healthy, None);
-
-        ComponentHealth {
-            name: "vector_db".to_string(),
-            status,
-            latency_ms: Some(start.elapsed().as_secs_f64() * 1000.0),
-            message,
-            last_check: Utc::now(),
-        }
+        let started = std::time::Instant::now();
+        let healthy = probe_qdrant();
+        probe_component("vector_db", healthy, elapsed_ms(started))
     }
 
     async fn check_llm_health(&self) -> ComponentHealth {
-        let start = std::time::Instant::now();
-
-        let (status, message) = (HealthStatus::Healthy, None);
-
-        ComponentHealth {
-            name: "llm".to_string(),
-            status,
-            latency_ms: Some(start.elapsed().as_secs_f64() * 1000.0),
-            message,
-            last_check: Utc::now(),
-        }
+        let started = std::time::Instant::now();
+        let healthy = crate::check_llm();
+        probe_component("llm", healthy, elapsed_ms(started))
     }
 
     pub async fn get_health(&self) -> SystemHealth {
@@ -255,5 +214,66 @@ impl MetricsCollector {
             active_alerts: self.get_active_alerts().await,
             recent_alerts: self.get_recent_alerts(10).await,
         }
+    }
+}
+
+fn elapsed_ms(started: std::time::Instant) -> f64 {
+    started.elapsed().as_secs_f64() * 1000.0
+}
+
+fn probe_qdrant() -> bool {
+    let url = std::env::var("QDRANT_URL").ok();
+    let (host, port) = match url
+        .as_deref()
+        .and_then(|value| crate::host_port_from_url(value, 6333))
+    {
+        Some(pair) => pair,
+        None => return false,
+    };
+    let addr = format!("{host}:{port}");
+    let socket: std::net::SocketAddr = match addr.parse() {
+        Ok(socket) => socket,
+        Err(_) => return false,
+    };
+    std::net::TcpStream::connect_timeout(&socket, std::time::Duration::from_millis(750)).is_ok()
+}
+
+/// Builds a component reading from a real probe result. A failed probe is
+/// `Unhealthy` with an explicit message; it is never reported as healthy.
+fn probe_component(name: &str, healthy: bool, latency_ms: f64) -> ComponentHealth {
+    ComponentHealth {
+        name: name.to_string(),
+        status: if healthy {
+            HealthStatus::Healthy
+        } else {
+            HealthStatus::Unhealthy
+        },
+        latency_ms: Some(latency_ms),
+        message: if healthy {
+            None
+        } else {
+            Some("connection refused".to_string())
+        },
+        last_check: Utc::now(),
+    }
+}
+
+#[cfg(test)]
+mod probe_tests {
+    use super::*;
+
+    #[test]
+    fn a_failed_probe_is_unhealthy_with_a_message() {
+        let component = probe_component("database", false, 12.5);
+        assert_eq!(component.status, HealthStatus::Unhealthy);
+        assert_eq!(component.message.as_deref(), Some("connection refused"));
+        assert_eq!(component.latency_ms, Some(12.5));
+    }
+
+    #[test]
+    fn a_successful_probe_has_no_error_message() {
+        let component = probe_component("cache", true, 0.4);
+        assert_eq!(component.status, HealthStatus::Healthy);
+        assert!(component.message.is_none());
     }
 }

@@ -48,6 +48,7 @@ pub async fn handle_rename_presentation<D: DriveOps>(
             theme: None,
             revision: None,
             new_blank: None,
+            diagram_updates: None,
         }),
         false,
     )
@@ -166,12 +167,10 @@ async fn handle_save_presentation_with_policy<D: DriveOps>(
     if let Some(name) = req.name {
         presentation.name = name;
     }
-    if let Some(slides) = req.slides {
-        presentation.slides = slides;
-    }
     if let Some(theme) = req.theme {
         presentation.theme = theme;
     }
+    super::diagram_save::apply_save_payload(&mut presentation, req.slides, req.diagram_updates)?;
     let now = Utc::now();
     presentation.updated_at = if now.timestamp_millis() > presentation.updated_at.timestamp_millis()
     {
@@ -307,18 +306,16 @@ async fn handle_save_presentation_with_policy<D: DriveOps>(
                         log::warn!(
                             "slides save-back refused for {bucket}/{path} ({warning_codes}); the source package is untouched"
                         );
+                        let refusal_reason = reason.unwrap_or("patch_refused");
                         write_failure = Some((
-                            "patch_refused",
+                            refusal_reason,
                             format!("the original package cannot hold this edit ({warning_codes})"),
                         ));
-                        response_code = Some(("patch_refused", false));
+                        response_code = Some((refusal_reason, exported.retryable));
                     } else {
-                        let revoke = |bucket: &str, key: &str| {
-                            botdrive::drive_handlers::revoke_links_for_pool(
-                                &state.conn,
-                                bucket,
-                                key,
-                            )
+                        let revoke = |bucket: &str, key: &str| match &state.revoke_links {
+                            Some(revoke) => revoke(bucket, key),
+                            None => botdrive::drive_handlers::revoke_links_for_pool(&state.conn, bucket, key),
                         };
                         match super::save_target::write_source_back(
                             drive,
@@ -436,6 +433,7 @@ async fn handle_save_presentation_with_policy<D: DriveOps>(
     if let Some(binding) = source_binding.as_ref() {
         response = response.with_source_binding(binding);
     }
+    response.model_revision = Some(model_revision);
     // #3268 — patch counters/warnings travel with the save response.
     match patch {
         Some(patch) => Ok(Json(response.with_patch(patch))),

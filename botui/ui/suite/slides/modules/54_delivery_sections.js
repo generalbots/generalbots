@@ -225,19 +225,31 @@
     },
     redraw: function (P) {
       if (!P.active || !P.current) return;
-      D.renderScene(P.audience, P.current, { info: P.current });
+      if (D.presenterAudience) D.presenterAudience.render(P, P.current);
+      else D.renderScene(P.audience, P.current, { info: P.current });
       if (P.previewCurrent) D.renderScene(P.previewCurrent, P.current, { info: P.current });
       var next = D.presenterSupport ? D.presenterSupport.nextInfo(P.current) : null;
       if (P.previewNext && next) D.renderScene(P.previewNext, next, { info: next });
     }
   };
 
+  // #4851 — Outline and Delivery share one named-section list anchored to
+  // stable slide keys. The old delivery-only array is migrated by the shared
+  // store and mirrored back so both surfaces read identical names and ranges.
+  function shared() {
+    var S = window.GBSlidesSections;
+    return S && typeof S.list === "function" ? S : null;
+  }
   function ordered() {
+    var S = shared();
+    if (S) return S.list();
     return D.load().sections.slice().sort(function (a, b) {
       return resolvedStart(a) - resolvedStart(b);
     });
   }
   function resolvedStart(section) {
+    var S = shared();
+    if (S && typeof S.resolvedStart === "function") return S.resolvedStart(section);
     if (!section) return 0;
     if (section.startKey && typeof D.slideIndex === "function") {
       var mapped = D.slideIndex(section.startKey);
@@ -246,6 +258,11 @@
     return Number(section.start) || 0;
   }
   function owner(index, list) {
+    var S = shared();
+    if (S && typeof S.owner === "function") {
+      var resolved = S.owner(index);
+      if (resolved) return resolved;
+    }
     var all = list || ordered();
     var found = all.length ? all[0] : null;
     all.forEach(function (section) {
@@ -254,6 +271,8 @@
     return found;
   }
   function bounds(section, list) {
+    var S = shared();
+    if (S && typeof S.bounds === "function") return S.bounds(section);
     var all = list || ordered();
     var position = all.map(function (item) { return item.id; }).indexOf(section.id);
     var next = all[position + 1];
@@ -262,6 +281,8 @@
     return { from: from, to: to };
   }
   function create(name, start) {
+    var S = shared();
+    if (S && typeof S.create === "function") return S.create(name, start);
     var section = {
       id: D.uid("sec"),
       name: name,
@@ -272,6 +293,8 @@
     return section;
   }
   function remove(id) {
+    var S = shared();
+    if (S && typeof S.remove === "function") return S.remove(id);
     if (id === "default") return false;
     D.patch(function (data) {
       data.sections = data.sections.filter(function (section) { return section.id !== id; });
@@ -289,7 +312,7 @@
   }
   function jumpTo(section) {
     if (!section) return false;
-    D.jump(resolvedStart(section));
+    D.jump(bounds(section, ordered()).from);
     D.status("slides-delivery-sections-jumped", "Jumped to section { $name }", { name: section.name });
     if (D.console) D.console.render();
     return true;
@@ -363,13 +386,31 @@
             jump.textContent = label;
             jump.setAttribute("aria-label", label);
             row.appendChild(jump);
-            row.appendChild(D.button("slides-delivery-delete", "Delete", function () {
-              remove(section.id);
-              api.setStatus("slides-delivery-sections-deleted", "Section deleted");
+            var deleteButton = D.button("slides-delivery-delete", "Delete", function () {
+              if (remove(section.id)) {
+                api.setStatus("slides-delivery-sections-deleted", "Section deleted");
+              } else {
+                api.setStatus("slides-outline-section-default-locked",
+                  "The default section cannot be deleted");
+              }
               renderRows();
-            }));
+            });
+            if (section.id === "default") deleteButton.disabled = true;
+            row.appendChild(deleteButton);
             list.appendChild(row);
           });
+        }
+        function refresh() {
+          if (!document.body || !document.body.contains(list)) {
+            if (typeof window.removeEventListener === "function") {
+              window.removeEventListener("gb-slides-sections-changed", refresh);
+            }
+            return;
+          }
+          renderRows();
+        }
+        if (typeof window.addEventListener === "function") {
+          window.addEventListener("gb-slides-sections-changed", refresh);
         }
         renderRows();
         api.addButton("slides-delivery-close", "Close", function () { api.close(); });

@@ -19,8 +19,8 @@ use botsecurity::auth::AuthenticatedUser;
 use super::acl::{access_for, load_item};
 use super::models::{
     audit, caller_org, db_error, error, normalize_metadata, normalize_optional, normalize_tags,
-    request_ip, valid_category, valid_share_role, valid_status, vault_path_for, ApiError,
-    AuditEvent, CreateItemRequest, ListQuery, ShareRequest, UpdateItemRequest, VaultItem,
+    request_ip, valid_category, valid_status, vault_path_for, ApiError, AuditEvent,
+    CreateItemRequest, ListQuery, UpdateItemRequest, VaultItem,
 };
 
 const ITEM_SELECT: &str = "SELECT v.id, v.org_id, v.branch_id, v.owner_user_id, \
@@ -32,6 +32,32 @@ const ITEM_SELECT: &str = "SELECT v.id, v.org_id, v.branch_id, v.owner_user_id, 
 
 fn page(value: Option<i64>, default: i64, max: i64) -> i64 {
     value.unwrap_or(default).clamp(0, max)
+}
+
+fn reference_count(
+    conn: &mut PgConnection,
+    org: Uuid,
+    item_id: Uuid,
+) -> Result<i64, ApiError> {
+    #[derive(QueryableByName)]
+    struct CountRow {
+        #[diesel(sql_type = diesel::sql_types::BigInt)]
+        count: i64,
+    }
+    let item_text = item_id.to_string();
+    let vault_ref = format!("vault_item:{item_id}");
+    let row: CountRow = diesel::sql_query(
+        "SELECT COUNT(*)::bigint AS count FROM integration_connections \
+         WHERE org_id = $1 \
+           AND (configuration->>'vault_item_id' = $2 \
+                OR configuration->>'vault_ref' = $3)",
+    )
+    .bind::<SqlUuid, _>(org)
+    .bind::<Text, _>(&item_text)
+    .bind::<Text, _>(&vault_ref)
+    .get_result(conn)
+    .map_err(db_error)?;
+    Ok(row.count)
 }
 
 pub async fn list_items(
@@ -95,7 +121,9 @@ pub async fn list_items(
             access_for(&mut conn, &row, &user)?
         };
         if access.can_view {
-            items.push(row.to_response(access.can_reveal, access.can_manage));
+            let mut response = row.to_response(access.can_reveal, access.can_manage);
+            response.reference_count = reference_count(&mut conn, org, row.id)?;
+            items.push(response);
         }
     }
     Ok(Json(
@@ -130,9 +158,9 @@ pub async fn get_item(
         );
         return Err(error(StatusCode::NOT_FOUND, "not_found"));
     }
-    Ok(Json(json!(
-        item.to_response(access.can_reveal, access.can_manage)
-    )))
+    let mut response = item.to_response(access.can_reveal, access.can_manage);
+    response.reference_count = reference_count(&mut conn, org, item.id)?;
+    Ok(Json(json!(response)))
 }
 
 pub async fn create_item(
@@ -235,9 +263,9 @@ pub async fn create_item(
     let item = load_item(&mut conn, org, item_id)?
         .ok_or_else(|| error(StatusCode::INTERNAL_SERVER_ERROR, "database_unavailable"))?;
     let access = access_for(&mut conn, &item, &user)?;
-    Ok(Json(json!(
-        item.to_response(access.can_reveal, access.can_manage)
-    )))
+    let mut response = item.to_response(access.can_reveal, access.can_manage);
+    response.reference_count = reference_count(&mut conn, org, item.id)?;
+    Ok(Json(json!(response)))
 }
 
 pub async fn update_item(
@@ -319,56 +347,9 @@ pub async fn update_item(
     let item = load_item(&mut conn, org, item_id)?
         .ok_or_else(|| error(StatusCode::NOT_FOUND, "not_found"))?;
     let access = access_for(&mut conn, &item, &user)?;
-    Ok(Json(json!(
-        item.to_response(access.can_reveal, access.can_manage)
-    )))
-}
-
-pub async fn share_item(
-    State(state): State<Arc<AppState>>,
-    Extension(user): Extension<AuthenticatedUser>,
-    Path(item_id): Path<Uuid>,
-    headers: HeaderMap,
-    Json(req): Json<ShareRequest>,
-) -> Result<Json<Value>, ApiError> {
-    let org = caller_org(&user);
-    let mut conn = state.conn.get().map_err(db_error)?;
-    let item = load_item(&mut conn, org, item_id)?
-        .ok_or_else(|| error(StatusCode::NOT_FOUND, "not_found"))?;
-    let access = access_for(&mut conn, &item, &user)?;
-    if !access.can_manage {
-        return Err(error(StatusCode::FORBIDDEN, "forbidden"));
-    }
-    let role = req.role.unwrap_or_else(|| "viewer".to_string());
-    if !valid_share_role(&role) {
-        return Err(error(StatusCode::BAD_REQUEST, "invalid_request"));
-    }
-    diesel::sql_query(
-        "INSERT INTO vault_item_shares (item_id, user_id, role) VALUES ($1, $2, $3) \
-         ON CONFLICT (item_id, user_id) DO UPDATE SET role = EXCLUDED.role",
-    )
-    .bind::<SqlUuid, _>(item_id)
-    .bind::<SqlUuid, _>(req.user_id)
-    .bind::<Text, _>(&role)
-    .execute(&mut conn)
-    .map_err(db_error)?;
-
-    audit(
-        &mut conn,
-        AuditEvent {
-            item_id: Some(item_id),
-            org_id: org,
-            user: Some(&user),
-            action: "share",
-            allowed: true,
-            reason: None,
-            ip: request_ip(&headers).as_deref(),
-            metadata: json!({ "target_user_id": req.user_id, "role": role }),
-        },
-    );
-    Ok(Json(
-        json!({ "item_id": item_id, "user_id": req.user_id, "role": role }),
-    ))
+    let mut response = item.to_response(access.can_reveal, access.can_manage);
+    response.reference_count = reference_count(&mut conn, org, item.id)?;
+    Ok(Json(json!(response)))
 }
 
 pub async fn delete_item(
@@ -384,6 +365,24 @@ pub async fn delete_item(
     let access = access_for(&mut conn, &item, &user)?;
     if !access.can_manage {
         return Err(error(StatusCode::FORBIDDEN, "forbidden"));
+    }
+
+    let references = reference_count(&mut conn, org, item.id)?;
+    if references > 0 {
+        audit(
+            &mut conn,
+            AuditEvent {
+                item_id: Some(item_id),
+                org_id: org,
+                user: Some(&user),
+                action: "delete_denied",
+                allowed: false,
+                reason: Some("in_use"),
+                ip: request_ip(&headers).as_deref(),
+                metadata: json!({ "references": references }),
+            },
+        );
+        return Err(error(StatusCode::CONFLICT, "vault_item_in_use"));
     }
 
     if let Ok(manager) = SecretsManager::from_env() {

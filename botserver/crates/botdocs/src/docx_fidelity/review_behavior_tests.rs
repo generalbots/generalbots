@@ -109,6 +109,131 @@ fn comment_thread_metadata_rejects_orphans_cycles_and_bad_resolution_state() -> 
 }
 
 #[test]
+fn empty_orphan_comments_part_is_accepted_but_populated_orphan_is_refused() -> Result<(), String> {
+    let document_xml = document(r#"<w:p><w:r><w:t>Body</w:t></w:r></w:p>"#);
+    let mut parts = docx_rs_empty_comment_parts();
+    validate_comment_parts(&parts, &document_xml)?;
+    validate_comment_threads(&parts)?;
+
+    let bare_comments = BTreeMap::from([(
+        "word/comments.xml".to_string(),
+        DOCX_RS_EMPTY_COMMENTS_XML.as_bytes().to_vec(),
+    )]);
+    validate_comment_parts(&bare_comments, &document_xml)?;
+
+    let populated = format!(
+        concat!(
+            r#"<?xml version="1.0" encoding="UTF-8" standalone="yes"?>"#,
+            r#"<w:comments xmlns:w="{w}" xmlns:w14="{w14}">"#,
+            r#"<w:comment w:id="0" w:author="Author One" w:date="2026-01-01T00:00:00Z">"#,
+            r#"<w:p w14:paraId="11111111"><w:r><w:t>Loose</w:t></w:r></w:p></w:comment>"#,
+            r#"</w:comments>"#
+        ),
+        w = W_NS,
+        w14 = W14_NS
+    );
+    parts.insert("word/comments.xml".to_string(), populated.into_bytes());
+    let error = validate_comment_parts(&parts, &document_xml)
+        .err()
+        .ok_or("populated orphan comments must be refused")?;
+    assert!(error.contains("orphan comment id 0"), "unexpected {error}");
+
+    let anchored_doc = document(concat!(
+        r#"<w:p><w:commentRangeStart w:id="0"/><w:r><w:t>Body</w:t></w:r>"#,
+        r#"<w:commentRangeEnd w:id="0"/><w:r><w:commentReference w:id="0"/></w:r></w:p>"#
+    ));
+    let error = validate_comment_parts(&parts, &anchored_doc)
+        .err()
+        .ok_or("populated comments without a relationship must be refused")?;
+    assert!(
+        error.contains("word/comments.xml has no document relationship"),
+        "unexpected {error}"
+    );
+
+    let unexpected_child = format!(
+        r#"<w:comments xmlns:w="{W_NS}"><w:comment w:author="Author One"/></w:comments>"#
+    );
+    parts.insert("word/comments.xml".to_string(), unexpected_child.into_bytes());
+    let error = validate_comment_parts(&parts, &document_xml)
+        .err()
+        .ok_or("comments part with child content must not be stripped as empty")?;
+    assert!(error.contains("word/comments.xml"), "unexpected {error}");
+
+    validate_comment_parts(&thread_parts(), &thread_document())?;
+    let mut missing_relationship = thread_parts();
+    missing_relationship.remove("word/_rels/document.xml.rels");
+    let error = validate_comment_parts(&missing_relationship, &thread_document())
+        .err()
+        .ok_or("real comments without a relationship must be refused")?;
+    assert!(
+        error.contains("word/comments.xml has no document relationship"),
+        "unexpected {error}"
+    );
+    Ok(())
+}
+
+#[test]
+fn docx_rs_empty_comments_package_can_be_patched_without_review_refusal() -> Result<(), String> {
+    use std::io::Cursor;
+
+    let mut buffer = Cursor::new(Vec::new());
+    docx_rs::Docx::new()
+        .add_paragraph(docx_rs::Paragraph::new().add_run(docx_rs::Run::new().add_text("Keep me")))
+        .add_paragraph(docx_rs::Paragraph::new().add_run(docx_rs::Run::new().add_text("Edit me")))
+        .build()
+        .pack(&mut buffer)
+        .map_err(|error| format!("pack docx-rs seed: {error}"))?;
+    let original = buffer.into_inner();
+    let parts = zip_parts(&original)?;
+    let comments = parts
+        .get("word/comments.xml")
+        .ok_or("docx-rs seed must contain word/comments.xml")?;
+    assert_eq!(
+        comments.as_slice(),
+        DOCX_RS_EMPTY_COMMENTS_XML.as_bytes(),
+        "docx-rs seed should carry its content-free comments part"
+    );
+    let rels = String::from_utf8_lossy(
+        parts
+            .get("word/_rels/document.xml.rels")
+            .ok_or("docx-rs seed must contain document relationships")?,
+    );
+    assert!(
+        !rels.contains(r#"Target="comments.xml""#),
+        "docx-rs seed should omit the comments relationship: {rels}"
+    );
+    let document_xml = String::from_utf8_lossy(
+        parts
+            .get("word/document.xml")
+            .ok_or("docx-rs seed must contain word/document.xml")?,
+    );
+    validate_comment_parts(&parts, &document_xml)?;
+    validate_package_fidelity(&original, &original).map_err(|errors| errors.join("; "))?;
+
+    let outcome = crate::docx_patch::patch_docx(
+        &original,
+        &["Keep me".to_string(), "Edited".to_string()],
+    )
+    .map_err(|error| error.code().to_string())?;
+    assert!(
+        outcome.patched(),
+        "docx-rs seed was refused: {}",
+        outcome.report.warning_codes()
+    );
+    let patched = outcome.bytes.ok_or("patched bytes expected")?;
+    validate_package_fidelity(&original, &patched).map_err(|errors| errors.join("; "))?;
+    let patched_xml = crate::ooxml::main_document_xml(&patched)?;
+    assert!(patched_xml.contains("Keep me"), "untouched text lost: {patched_xml}");
+    assert!(patched_xml.contains("Edited"), "edit did not land: {patched_xml}");
+    assert_eq!(
+        zip_parts(&patched)?.get("word/comments.xml"),
+        parts.get("word/comments.xml"),
+        "the tolerated orphan comments part is preserved verbatim"
+    );
+    Ok(())
+}
+
+#[test]
 fn review_pairing_zero_width_and_range_semantics_are_enforced() -> Result<(), String> {
     let zero = document(
         r#"<w:p><w:commentRangeStart w:id="0"/><w:commentRangeEnd w:id="0"/><w:r><w:commentReference w:id="0"/></w:r></w:p>"#,

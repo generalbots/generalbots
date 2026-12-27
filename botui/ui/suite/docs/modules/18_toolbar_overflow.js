@@ -90,7 +90,35 @@
     init(detail.windowId);
   });
 
+  function sheetOpen(sheet) {
+    if (!sheet) return false;
+    if (typeof sheet.matches === "function") {
+      try { if (sheet.matches(":popover-open")) return true; } catch (error) { /* fallback */ }
+    }
+    return !!(sheet.hasAttribute && sheet.hasAttribute("open"));
+  }
+
+  function bindCommandSheet(toggle, sheet) {
+    if (!toggle || !sheet) return;
+    toggle.setAttribute("aria-controls", sheet.id || "docsFormatSheet");
+    var sync = function () { toggle.setAttribute("aria-expanded", sheetOpen(sheet) ? "true" : "false"); };
+    toggle.addEventListener("click", function () { window.setTimeout(sync, 0); });
+    sheet.addEventListener("toggle", function () {
+      var open = sheetOpen(sheet);
+      toggle.setAttribute("aria-expanded", open ? "true" : "false");
+      if (!open && !document.querySelector(".docs-modal, dialog[open]") && typeof toggle.focus === "function") {
+        try { toggle.focus(); } catch (error) { /* optional */ }
+      }
+    });
+    sync();
+  }
+
+  function bindCommandSheets() {
+    bindCommandSheet(byId("docsFormatToggle"), byId("docsFormatSheet"));
+  }
+
   function boot() {
+    bindCommandSheets();
     var app = appFrom("");
     // Inside a window the reveal event owns the measurement; a bare fragment
     // (shared link, offline page) boots itself once styles and width exist.

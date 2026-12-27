@@ -35,6 +35,7 @@ pub mod vouchers;
 pub mod domains;
 pub mod payment_cards;
 pub mod provider_workspace;
+pub mod partner_plan;
 pub mod schema_ext;
 pub mod stripe;
 pub mod webhook;

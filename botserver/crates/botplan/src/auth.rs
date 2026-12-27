@@ -68,6 +68,8 @@ pub enum PlanError {
     NotFound,
     /// The plan is visible but this action needs the owner.
     Forbidden(&'static str),
+    /// The request payload violates the plan vocabulary (title, status, priority).
+    Invalid(&'static str),
 }
 
 impl PlanError {
@@ -76,6 +78,7 @@ impl PlanError {
             Self::Unauthenticated(_) => StatusCode::UNAUTHORIZED,
             Self::NotFound => StatusCode::NOT_FOUND,
             Self::Forbidden(_) => StatusCode::FORBIDDEN,
+            Self::Invalid(_) => StatusCode::BAD_REQUEST,
         }
     }
 }
@@ -103,6 +106,15 @@ impl IntoResponse for PlanError {
                 Json(serde_json::json!({
                     "ok": false,
                     "error": "forbidden",
+                    "reason": reason,
+                })),
+            )
+                .into_response(),
+            Self::Invalid(reason) => (
+                StatusCode::BAD_REQUEST,
+                Json(serde_json::json!({
+                    "ok": false,
+                    "error": "invalid_plan_request",
                     "reason": reason,
                 })),
             )

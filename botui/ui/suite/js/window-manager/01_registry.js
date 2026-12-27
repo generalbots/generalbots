@@ -200,7 +200,13 @@ function isAdminAppId(id) {
 function canSeeAdminApps() {
   var session = window.__GB_SESSION__;
   if (window.GBSession) {
-    return !!(session && session.is_authenticated === true && session.role === "admin");
+    if (session && session.is_authenticated === true) {
+      if (session.role === "admin") return true;
+      if (Array.isArray(session.roles) && session.roles.indexOf("admin") !== -1) return true;
+    }
+    if (window.GBUserProfile && Array.isArray(window.GBUserProfile.roles) &&
+        window.GBUserProfile.roles.indexOf("admin") !== -1) return true;
+    return false;
   }
   return !!(window.GBAuth && typeof window.GBAuth.isAdmin === "function" && window.GBAuth.isAdmin());
 }

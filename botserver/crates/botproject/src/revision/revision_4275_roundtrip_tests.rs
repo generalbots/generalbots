@@ -59,7 +59,8 @@ fn restart_and_two_xml_and_json_exports_keep_structure_and_identity() {
         &restored.tasks,
         &restored.resources,
         &restored.assignments,
-    );
+    )
+    .expect("MS Project XML export");
     assert!(xml_first.contains("<SourcePlanId>plan-4275-alpha</SourcePlanId>"));
     assert!(xml_first.contains("<SourcePlanUID>5001</SourcePlanUID>"));
     assert!(xml_first.contains("<UID>402</UID>"));
@@ -92,7 +93,8 @@ fn restart_and_two_xml_and_json_exports_keep_structure_and_identity() {
         &xml_second_import.tasks,
         &xml_second_import.resources,
         &xml_second_import.assignments,
-    );
+    )
+    .expect("MS Project XML export");
     let xml_third_import = import_xml(&xml_second);
     assert_eq!(
         task_identity(&xml_third_import),
@@ -140,7 +142,8 @@ fn restart_and_two_xml_and_json_exports_keep_structure_and_identity() {
         &unordered,
         &restored.resources,
         &restored.assignments,
-    );
+    )
+    .expect("MS Project XML export");
     let numeric_1_2 = numeric_xml.find("<WBS>1.2</WBS>").expect("WBS 1.2");
     let numeric_1_10 = numeric_xml.find("<WBS>1.10</WBS>").expect("WBS 1.10");
     assert!(

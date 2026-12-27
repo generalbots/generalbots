@@ -140,6 +140,9 @@
     // #4110 — the dependency editor lives with the inspector: upstream and
     // downstream links, a searchable "Blocked by" picker and a cycle preview.
     html += '<div id="gb-task-dependencies" class="gb-task-deps-host"></div>';
+    // #4532 — the worker can start, switch or stop task hours from the inspector.
+    html += '<div id="gb-task-allocation" class="gb-task-allocation" data-task-id="' +
+      esc(task && task.id ? task.id : "") + '"></div>';
     if (done.length) {
       html += '<details class="gb-step-done"><summary>' +
         esc(t("tasks-step-completed-summary", "Completed steps ({count})", { count: done.length })) +
@@ -160,6 +163,9 @@
     }
     if (window.GBTasksReminders && typeof window.GBTasksReminders.render === "function") {
       window.GBTasksReminders.render(task);
+    }
+    if (window.GBTasksAllocation && typeof window.GBTasksAllocation.render === "function") {
+      window.GBTasksAllocation.render(task);
     }
   }
 

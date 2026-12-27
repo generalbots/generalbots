@@ -29,24 +29,25 @@
             </div>
         </div>
         
-        <div id="monacoEditorContainer" class="monaco-editor-container"></div>
+        <div id="gbEditorContainer" class="gb-editor-mount"></div>
     </div>
 </div>
 
+<script id="gb-editor-engine-script" src="/suite/editor/vendor/editor-engine-loader.js"></script>
 <script>
-    // Load VS AMD loader before initializing editor
-    if (typeof require === 'undefined') {
-        const script = document.createElement('script');
-        script.src = '/suite/js/vendor/vs/loader.js';
-        script.onload = () => {
-            const editorScript = document.createElement('script');
-            editorScript.src = '/suite/js/editor.js';
-            document.body.appendChild(editorScript);
-        };
-        document.body.appendChild(script);
-    } else {
-        const editorScript = document.createElement('script');
-        editorScript.src = '/suite/js/editor.js';
-        document.body.appendChild(editorScript);
-    }
+    (function () {
+        function bootEditor() {
+            window.gbLoadEditorEngine(function (ok) {
+                if (!ok || !window.GBEditorEngine) return;
+                var editorScript = document.createElement('script');
+                editorScript.src = '/suite/js/editor.js';
+                document.body.appendChild(editorScript);
+            });
+        }
+        if (window.gbLoadEditorEngine) bootEditor();
+        else {
+            var loader = document.getElementById('gb-editor-engine-script');
+            if (loader) loader.addEventListener('load', bootEditor);
+        }
+    })();
 </script>

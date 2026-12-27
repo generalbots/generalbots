@@ -119,6 +119,18 @@ fn accept_tx(
     template_id: &str,
     fingerprint: &str,
 ) -> Result<TxOutcome, BotCreateError> {
+    // Serialize with every other bot creation path (signup, drive monitor,
+    // Vibe, sample data, bot tree) using the same organization/resource lock
+    // as the centralized entitlement helper.
+    botbilling::entitlements::lock_org_entitlement_tx(
+        conn,
+        scope.org.id,
+        botbilling::entitlements::EntitlementResource::Bots,
+    )
+    .map_err(|error| {
+        tracing::error!("bot_create: entitlement lock: {error}");
+        BotCreateError::Internal
+    })?;
     let contract = find_contract(conn, scope.org.id, scope.branch.id)?;
     advisory_lock_contract(conn, contract.as_ref().map(|row| row.id), scope.branch.id)?;
 

@@ -1,5 +1,8 @@
 "use strict";
 (function () {
+  // Bounded reads keep chart previews responsive on sparse/large ranges.
+  const MAX_RANGE_ROWS = 50000;
+  const MAX_RANGE_CELLS = 100000;
   function activeSheetIndex() {
     if (window.SheetCore && typeof window.SheetCore.wsIndex === "function") {
       const index = Number(window.SheetCore.wsIndex());
@@ -70,7 +73,8 @@
     let col = 0;
     const letters = match[1].toUpperCase();
     for (let i = 0; i < letters.length; i++) col = col * 26 + (letters.charCodeAt(i) - 64);
-    return (parseInt(match[2], 10) < 1 || col > 16384) ? null : { col: col - 1, row: parseInt(match[2], 10) - 1 };
+    const row = parseInt(match[2], 10);
+    return (row < 1 || row > 1048576 || col > 16384) ? null : { col: col - 1, row: row - 1 };
   }
   function splitSheetPrefix(text) {
     const raw = text.trim();
@@ -109,6 +113,14 @@
     const start = parseRef(refs[0]), end = parseRef(refs[1]);
     if (!start || !end) return null;
     return { sheet: split.sheet, start: { row: Math.min(start.row, end.row), col: Math.min(start.col, end.col) }, end: { row: Math.max(start.row, end.row), col: Math.max(start.col, end.col) } };
+  }
+  function rangeCells(range) {
+    if (!range) return 0;
+    return (range.end.row - range.start.row + 1) * (range.end.col - range.start.col + 1);
+  }
+  function rangeTooLarge(range) {
+    if (!range) return false;
+    return (range.end.row - range.start.row + 1) > MAX_RANGE_ROWS || rangeCells(range) > MAX_RANGE_CELLS;
   }
   function splitAreas(text) {
     if (typeof text !== "string") return [];
@@ -151,10 +163,87 @@
     }
     return { low: bound(src.min), high: bound(src.max) };
   }
+  function colName(index) {
+    let n = Number(index) + 1;
+    let out = "";
+    while (n > 0) {
+      const r = (n - 1) % 26;
+      out = String.fromCharCode(65 + r) + out;
+      n = Math.floor((n - 1) / 26);
+    }
+    return out;
+  }
+  function quotedSheetName(name) {
+    const text = String(name || "");
+    if (/^[A-Za-z_][A-Za-z0-9_]*$/.test(text)) return text;
+    return "'" + text.replace(/'/g, "''") + "'";
+  }
+  function rangeRef(sheet, r0, c0, r1, c1) {
+    const start = "$" + colName(c0) + "$" + (r0 + 1);
+    const end = "$" + colName(c1) + "$" + (r1 + 1);
+    const body = r0 === r1 && c0 === c1 ? start : start + ":" + end;
+    return (sheet ? quotedSheetName(sheet) + "!" : "") + body;
+  }
+  function refKey(value) {
+    return String(value == null ? "" : value).replace(/\$/g, "").replace(/'/g, "").trim().toUpperCase();
+  }
+  function refArea(value) {
+    const split = splitSheetPrefix(String(value == null ? "" : value).trim());
+    if (!split) return { sheet: "", cells: refKey(value).replace(/\s+/g, "") };
+    const sheet = normalizeSheetName(split.sheet);
+    return { sheet: sheet ? String(sheet).toLowerCase() : "", cells: split.ref.replace(/\$/g, "").replace(/\s+/g, "").toUpperCase() };
+  }
+  // Match a persisted picker seriesConfig range against the canonical
+  // definition reference. Unqualified picker refs (B2:B4) must match the
+  // sheet-qualified definition (Sheet1!$B$2:$B$4), and older picker payloads
+  // posted header-inclusive refs (B1:B4) while the definition excludes the
+  // header row.
+  function sameSeriesRef(configured, valuesRef, nameRef) {
+    if (!configured || !valuesRef) return true;
+    const cfgAreas = splitAreas(String(configured)).map(refArea);
+    const liveAreas = splitAreas(String(valuesRef)).map(refArea);
+    if (cfgAreas.length === liveAreas.length && cfgAreas.every(function (area, index) {
+      const live = liveAreas[index];
+      return area.cells === live.cells &&
+        (!area.sheet || !live.sheet || area.sheet === live.sheet);
+    })) return true;
+    if (cfgAreas.length !== 1 || liveAreas.length !== 1) return false;
+    const cfg = parseSeriesRange(String(configured));
+    const live = parseSeriesRange(String(valuesRef));
+    if (!cfg || !live) return false;
+    if (cfg.sheet && live.sheet && String(normalizeSheetName(cfg.sheet)).toLowerCase() !==
+      String(normalizeSheetName(live.sheet)).toLowerCase()) return false;
+    if (cfg.start.col !== live.start.col || cfg.end.col !== live.end.col || cfg.end.row !== live.end.row) return false;
+    if (cfg.start.row + 1 !== live.start.row) return false;
+    const named = nameRef ? parseSeriesRange(String(nameRef)) : null;
+    return !named || (named.start.row === cfg.start.row && named.start.col === cfg.start.col);
+  }
+  function transposeModel(labels, series) {
+    if (!series.length) return { labels: labels, series: series };
+    const nextSeries = labels.map(function (labelText, rowIndex) {
+      return {
+        label: labelText || String(rowIndex + 1),
+        data: series.map(function (item) { return item.data ? item.data[rowIndex] : null; }),
+      };
+    });
+    return {
+      labels: series.map(function (item, index) { return item.label || ("Series " + (index + 1)); }),
+      series: nextSeries,
+    };
+  }
   function bindRange(text, options) {
     if (typeof text !== "string") return { range: text || "", labels: [], series: [] };
     const areas = splitAreas(text);
     if (areas.length > 1) {
+      let total = 0;
+      for (let i = 0; i < areas.length; i++) {
+        const range = parseSeriesRange(areas[i]);
+        if (!range) continue;
+        total += rangeCells(range);
+        if (rangeTooLarge(range) || total > MAX_RANGE_CELLS) {
+          return { range: text, labels: [], series: [], tooLarge: true, truncated: true, limit: MAX_RANGE_CELLS };
+        }
+      }
       const combined = { range: text, labels: [], series: [] };
       areas.forEach(function (area) {
         const part = bindSingleRange(area, options);
@@ -173,6 +262,9 @@
     const opts = options || {};
     const range = parseSeriesRange(text);
     if (!range) return { range: text || "", labels: [], series: [] };
+    if (rangeTooLarge(range)) {
+      return { range: text || "", labels: [], series: [], tooLarge: true, truncated: true, limit: MAX_RANGE_CELLS };
+    }
     const read = opts.readCell || cellValue;
     const rowCount = range.end.row - range.start.row + 1;
     const labelColumnIsData = (function () {
@@ -224,6 +316,9 @@
       series.push({
         label: header,
         data: rows.map(function (row) { return row[c - firstDataCol]; }),
+        values_ref: rangeRef(range.sheet, firstDataRow, c, range.end.row, c),
+        name_ref: firstRowHasHeader ? rangeRef(range.sheet, range.start.row, c, range.start.row, c) : "",
+        categories_ref: labelColumnIsData ? "" : rangeRef(range.sheet, firstDataRow, range.start.col, range.end.row, range.start.col),
       });
     }
     return { range: text, labels: labels.slice(0, rowCount), series: series };
@@ -244,11 +339,17 @@
     return cell ? { sheet: split.sheet, start: cell, end: cell } : null;
   }
   function walkAreas(ref, visit) {
+    let visited = 0;
     splitAreas(ref).forEach(function (area) {
+      if (visited >= MAX_RANGE_CELLS) return;
       const range = parseSeriesRange(area);
       if (!range) return;
       for (let r = range.start.row; r <= range.end.row; r++) {
-        for (let c = range.start.col; c <= range.end.col; c++) visit(r, c, range.sheet);
+        for (let c = range.start.col; c <= range.end.col; c++) {
+          if (visited >= MAX_RANGE_CELLS) return;
+          visited += 1;
+          if (visit(r, c, range.sheet) === false) return;
+        }
       }
     });
   }
@@ -256,22 +357,28 @@
     const values = [];
     walkAreas(ref, function (r, c, sheet) {
       const raw = read(r, c, sheet);
-      const numeric = Number(raw);
-      if (raw !== "" && raw != null && Number.isFinite(numeric)) values.push(numeric);
+      const numeric = raw === "" || raw == null ? NaN : Number(raw);
+      values.push(Number.isFinite(numeric) ? numeric : null);
     });
     return values;
   }
-  function seriesRangeLabels(ref, read = cellValue) {
+  function seriesRangeLabels(ref, read = cellValue, fillBlanks) {
     const labels = [];
-    walkAreas(ref, function (r, c, sheet) { const raw = read(r, c, sheet); if (raw !== "" && raw != null) labels.push(String(raw)); });
+    walkAreas(ref, function (r, c, sheet) {
+      const raw = read(r, c, sheet);
+      if (raw !== "" && raw != null) labels.push(String(raw));
+      else if (fillBlanks) labels.push("");
+    });
     return labels;
   }
   function rangeLabels(text) {
-    return typeof text === "string" && text.trim() ? seriesRangeLabels(text) : [];
+    return typeof text === "string" && text.trim() ? seriesRangeLabels(text, cellValue, true) : [];
   }
   function modelFromDefinition(def, read) {
     const definitions = (def.definition && def.definition.series) || [];
     if (!definitions.length) return null;
+    const configs = (def.options && Array.isArray(def.options.seriesConfig)) ? def.options.seriesConfig
+      : (Array.isArray(def.seriesConfig) ? def.seriesConfig : []);
     let labels = [];
     const series = [];
     definitions.forEach(function (item, index) {
@@ -280,11 +387,20 @@
       if (!data.length && (!read || !item.values_ref) && item.values?.length) data = numbers(item.values).filter(function (v) { return v != null; });
       if (!data.length && (!read || !item.values_ref) && existing) data = numbers(existing.data).filter(function (v) { return v != null; });
       if (!data.length && !read) return;
-      const categories = item.categories_ref ? seriesRangeLabels(item.categories_ref, read) : (item.categories || []);
+      const categories = item.categories_ref ? seriesRangeLabels(item.categories_ref, read, true) : (item.categories || []);
       if (!labels.length && categories.length) labels = categories.slice();
       const resolvedNames = item.name_ref ? seriesRangeLabels(item.name_ref, read) : [];
       const liveName = resolvedNames.length && String(resolvedNames[0]).trim() !== "" ? String(resolvedNames[0]).trim() : "";
-      series.push({ label: liveName || item.name || (existing && existing.label) || "", color: (existing && existing.color) || "", data: data });
+      const config = configs[index];
+      const configuredName = config && config.label && sameSeriesRef(config.values, item.values_ref, item.name_ref) ? String(config.label).trim() : "";
+      series.push({
+        label: configuredName || liveName || item.name || (existing && existing.label) || "",
+        color: (existing && existing.color) || "",
+        type: (existing && existing.type) || "auto",
+        axis: (existing && existing.axis) || "primary",
+        format: (existing && existing.format) || "",
+        data: data,
+      });
     });
     if (!series.length) return null;
     return { labels: labels.length ? labels : (def.labels || []).slice(), series: series };
@@ -294,11 +410,21 @@
     const bound = bindRange(def.data_range, { ...def.options, readCell: read });
     const live = read ? bound.series : (bound.series || []).filter(function (item) { return (item.data || []).some(function (value) { return value != null; }); });
     if (!live.length && !read) return null;
-    let labels = def.label_range && String(def.label_range).trim() ? seriesRangeLabels(String(def.label_range), read) : [];
-    if (!labels.length) labels = bound.labels && bound.labels.length ? bound.labels : (def.labels || []).slice();
+    let labels = def.label_range && String(def.label_range).trim() ? seriesRangeLabels(String(def.label_range), read, true) : [];
+    if (!labels.some(function (label) { return String(label).trim() !== ""; })) labels = bound.labels && bound.labels.length ? bound.labels : (def.labels || []).slice();
     if (!def.datasets || !def.datasets.length) return { labels: labels, series: live };
     if (!read && live.length !== def.datasets.length) return null;
-    return { labels: labels, series: live.map(function (item, index) { const existing = def.datasets[index] || {}; return { label: existing.label || item.label || "", color: existing.color || "", data: item.data }; }) };
+    return { labels: labels, series: live.map(function (item, index) {
+      const existing = def.datasets[index] || {};
+      return {
+        label: existing.label || item.label || "",
+        color: existing.color || "",
+        type: existing.type || item.type || "auto",
+        axis: existing.axis || item.axis || "primary",
+        format: existing.format || item.format || "",
+        data: item.data,
+      };
+    }) };
   }
   function model(definition, read) {
     const def = definition || {};
@@ -318,12 +444,20 @@
     if (live) {
       labels = live.labels;
       series = live.series;
+      if (options.transposed) {
+        const transposed = transposeModel(labels, series);
+        labels = transposed.labels;
+        series = transposed.series;
+      }
     } else if (def.datasets && def.datasets.length) {
       labels = (def.labels || []).slice();
       series = def.datasets.map(function (dataset) {
         return {
           label: dataset.label || "",
           color: dataset.color || "",
+          type: dataset.type || "auto",
+          axis: dataset.axis || "primary",
+          format: dataset.format || "",
           // Keep source values immutable (#4212); options.min/max only bound
           // the viewport in the renderer.
           data: numbers(dataset.data),
@@ -437,6 +571,8 @@
     });
   }
   window.SheetChartingData = {
+    MAX_RANGE_ROWS: MAX_RANGE_ROWS,
+    MAX_RANGE_CELLS: MAX_RANGE_CELLS,
     bindRange: bindRange,
     parseRange: parseRange, parseSeriesRange: parseSeriesRange,
     parseAreas: splitAreas,
@@ -445,6 +581,7 @@
     rangeLabels: rangeLabels,
     seriesRangeValues: seriesRangeValues,
     seriesRangeLabels: seriesRangeLabels,
+    seriesRefMatches: sameSeriesRef,
     clamp: clamp,
     model: model,
     stats: stats,

@@ -121,6 +121,9 @@ collab-audience-participant = Participant
 collab-no-one-else = No one else is here
 collab-unavailable = Collaboration unavailable
 collab-retry = Retry
+collab-follow-title = Collaborators and follow
+collab-collaborator-joined = { $name } joined
+collab-resync = Syncing missed changes…
 
 update-available-title = Update available — v{ $version }
 update-now = Update now
@@ -386,6 +389,8 @@ collab-presence-typing = typing: { $names }
 share-email-placeholder = name@example.com
 
 docs-export-denied = You do not have permission to export this document.
+docs-export-local-docx = This document has no stored copy yet, so a DOCX copy of the editor content was saved.
+docs-export-local-failed = Could not build the export from the editor content.
 docs-save-denied = You do not have permission to edit this document.
 docs-save-denied-not-saved = You do not have permission to edit this document — your changes were not saved. Save a copy to keep them.
 docs-save-failed = Save failed — your changes were not saved

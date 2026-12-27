@@ -111,3 +111,13 @@ docs-review-perm-signoff = Freigeben
 docs-review-perm-manage = Berechtigungen verwalten
 docs-review-yes = Ja
 docs-review-no = Nein
+
+docs-review-docx-revisions = Verfolgte DOCX-Änderungen
+docs-review-docx-original = Original
+docs-review-docx-final = Final
+docs-review-docx-worker-fallback = Browser-Vorschau nicht verfügbar — Serverberechnung wird angezeigt
+docs-review-docx-worker-late = Verspätete Vorschauantwort ignoriert
+docs-review-docx-unavailable = Vorschau nicht verfügbar — Ihr Entwurf bleibt unverändert
+docs-review-docx-not-saved = Nur Vorschau — nicht gespeichert
+docs-review-docx-saved = Revision gespeichert
+docs-review-docx-none = Keine ausstehenden DOCX-Revisionen

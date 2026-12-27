@@ -8,3 +8,6 @@ weather-hourly-wind = 風速 { $value }
 weather-hourly-summary = 予報の概要
 weather-hourly-copied = 予報の概要をコピーしました。
 weather-hourly-copy-manual = 選択した予報の概要を手動でコピーしてください。
+weather-use-location = 現在地を使う
+weather-fixture-location = サンプルの場所
+weather-fixture-notice = サンプルデータ — ライブ天気サービスを利用できません。

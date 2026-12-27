@@ -78,7 +78,10 @@ pub async fn handle_export_pdf(
         },
         strict: query.strict.unwrap_or(false),
     };
-    let pdf_bytes = crate::pdf::render_pdf(&doc.content, &options).map_err(pdf_export_error)?;
+    let rendered = crate::pdf::render_pdf_with_pagination_preview(&doc.content, &options)
+        .map_err(pdf_export_error)?;
+    if let Some(warning) = rendered.pagination_warning() { log::warn!("docs pdf: {warning}"); }
+    let pdf_bytes = rendered.pdf;
     record_export(&state, "pdf", started).await;
     let client_ip = addr.ip().to_string();
     crate::access_audit::record_export_access_with_ip(
@@ -299,7 +302,7 @@ async fn load_export_document(
         // this fallback the export answered a generic 404 for the collaborator
         // even though the gate had just allowed it.
         Ok(None) => {
-            if let Some(owner_id) = export_acl::shared_owner_namespace(state, user, &query.id) {
+            if let Some(owner_id) = export_acl::shared_owner_namespace(state, user, &query.id).await {
                 if let Ok(Some(mut d)) = load_document_from_drive(state, &owner_id, &query.id).await {
                     let dlp_user = uuid::Uuid::parse_str(user_id).ok();
                     d.content = botsecurity_core::dlp::redact_text(

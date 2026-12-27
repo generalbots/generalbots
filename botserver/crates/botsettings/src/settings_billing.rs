@@ -100,16 +100,24 @@ pub async fn billing_plan(
     };
 
     match plan {
-        Some(p) => Html(format!(
-            r#"<div class="plan-card">
+        Some(p) => {
+            // #4235 — Standard is the public display label of persisted shared.
+            let display_plan = if matches!(p.plan.trim().to_ascii_lowercase().as_str(), "shared" | "standard") {
+                "Standard".to_string()
+            } else {
+                p.plan
+            };
+            Html(format!(
+                r#"<div class="plan-card">
     <span class="plan-name">{plan}</span>
     <span class="plan-status {status}">{status}</span>
     <span class="plan-amount">{amount}</span>
 </div>"#,
-            status = html_escape(&p.status),
-            amount = p.amount.map(|a| format!("${a:.2}")).unwrap_or_else(|| "$0.00".to_string()),
-            plan = html_escape(&p.plan),
-        )),
+                status = html_escape(&p.status),
+                amount = p.amount.map(|a| format!("${a:.2}")).unwrap_or_else(|| "$0.00".to_string()),
+                plan = html_escape(&display_plan),
+            ))
+        }
         None => Html(
             r#"<div class="plan-card"><span class="plan-name">free</span><span class="plan-status active">active</span><span class="plan-amount">$0.00</span></div>"#
                 .to_string(),

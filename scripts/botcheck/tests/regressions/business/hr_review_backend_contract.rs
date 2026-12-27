@@ -148,6 +148,80 @@ fn review_progress_backend_enforces_privacy_and_counts() {
 }
 
 #[test]
+fn review_cycle_route_modal_and_tenant_wiring_are_explicit() {
+    let html = read("botui/ui/suite/hr/hr.html");
+    require(
+        &html,
+        "<script src=\"/suite/js/gb-modal.js?v=5\"></script>",
+        "HR loads the shared dialog",
+    );
+    require(&html, "04_recruitment.js?v=6", "recruitment cache bust");
+    let modal_at = html.find("gb-modal.js").expect("gb-modal script");
+    let hr_modules_at = html.find("01_state_utils.js").expect("HR module scripts");
+    assert!(modal_at < hr_modules_at, "GBModal precedes HR module scripts");
+
+    let recruitment = read("botui/ui/suite/hr/modules/04_recruitment.js");
+    require(&recruitment, "function promptUser(message, defaultValue, failure, onOk)", "guarded modal helper");
+    require(
+        &recruitment,
+        "if (!window.GBModal || typeof window.GBModal.prompt !== 'function')",
+        "GBModal availability check",
+    );
+    require(
+        &recruitment,
+        "return window.GBModal.prompt(message, defaultValue, onOk);",
+        "shared GBModal prompt",
+    );
+    require(
+        &recruitment,
+        "promptUser(reviewCyclePromptLabel(), draft.name, reviewCycleStartFailedMessage(), async function (name)",
+        "start review uses the guarded prompt",
+    );
+    assert!(!recruitment.contains("GBModal.prompt(reviewCyclePromptLabel()"), "no bare GBModal global");
+    require(&recruitment, "fetchApi('/review-cycles', { method: 'POST'", "review cycle POST");
+    require(
+        &recruitment,
+        "promptUser('Course name:', '', 'Failed to add course', function (course)",
+        "course prompt uses the shared dialog",
+    );
+
+    let routes = read("botserver/crates/bothr/src/routes.rs");
+    require(&routes, "\"/api/hr/review-cycles\"", "review cycles path");
+    require(
+        &routes,
+        "get(handlers::list_review_cycles).post(handlers::start_review_cycle)",
+        "review cycles GET and POST wiring",
+    );
+    assert_eq!(
+        routes.matches("\"/api/hr/review-cycles\"").count(),
+        1,
+        "review cycles route is registered once"
+    );
+
+    let handlers = read("botserver/crates/bothr/src/handlers.rs");
+    let list_start = handlers.find("pub async fn list_review_cycles").expect("list cycle handler");
+    let start_at = handlers[list_start..].find("pub async fn start_review_cycle")
+        .map(|offset| list_start + offset).expect("start cycle handler");
+    let reports_at = handlers[start_at..].find("pub async fn list_reports")
+        .map(|offset| start_at + offset).expect("list reports handler");
+    let list_handler = &handlers[list_start..start_at];
+    let start_handler = &handlers[start_at..reports_at];
+    require(list_handler, "let branch = resolve_branch(&headers);", "cycle list branch");
+    require(list_handler, "FROM hr_review_cycles WHERE branch_id = $1", "cycle list tenant filter");
+    require(list_handler, "\"items\": items", "cycle list items");
+    for private in ["feedback_draft", "feedback_shared", "self_draft", "self_shared", "participants"] {
+        assert!(!list_handler.contains(private), "cycle list omits private field {private}");
+    }
+    require(start_handler, "let branch = resolve_branch(&headers);", "cycle start branch");
+    require(start_handler, "INSERT INTO hr_review_cycles", "cycle start insert");
+    require(
+        start_handler,
+        "let name = item.get(\"name\").and_then(|v| v.as_str()).unwrap_or(\"Review Cycle\").to_string();",
+        "cycle start body parsing",
+    );
+}
+
+#[test]
 fn every_review_locale_key_exists_in_all_ten_catalogs() {
     for locale in LOCALES {
         let catalog = read(&format!("botlib/locales/{locale}/ui-apps-runtime.ftl"));

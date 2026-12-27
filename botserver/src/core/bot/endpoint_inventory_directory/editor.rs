@@ -6,12 +6,52 @@ use crate::core::bot::api_catalog::ApiEndpoint;
 pub(crate) const ROUTES: &[ApiEndpoint] = &[
     ApiEndpoint {
         method: "GET",
+        path: "/api/editor",
+        summary: "registered in crates/boteditor/src/routes.rs",
+    },
+    ApiEndpoint {
+        method: "GET",
+        path: "/api/editor/workspace",
+        summary: "registered in crates/boteditor/src/routes.rs",
+    },
+    ApiEndpoint {
+        method: "GET",
+        path: "/api/editor/file/*path",
+        summary: "registered in crates/boteditor/src/routes.rs",
+    },
+    ApiEndpoint {
+        method: "POST",
         path: "/api/editor/file/*path",
         summary: "registered in crates/boteditor/src/routes.rs",
     },
     ApiEndpoint {
         method: "GET",
         path: "/api/editor/files",
+        summary: "registered in crates/boteditor/src/routes.rs",
+    },
+    ApiEndpoint {
+        method: "POST",
+        path: "/api/editor/git/commit",
+        summary: "registered in crates/boteditor/src/routes.rs",
+    },
+    ApiEndpoint {
+        method: "GET",
+        path: "/api/editor/git/diff",
+        summary: "registered in crates/boteditor/src/routes.rs",
+    },
+    ApiEndpoint {
+        method: "GET",
+        path: "/api/editor/git/diff/*path",
+        summary: "registered in crates/boteditor/src/routes.rs",
+    },
+    ApiEndpoint {
+        method: "GET",
+        path: "/api/editor/git/status",
+        summary: "registered in crates/boteditor/src/routes.rs",
+    },
+    ApiEndpoint {
+        method: "GET",
+        path: "/api/editor/search",
         summary: "registered in crates/boteditor/src/routes.rs",
     },
     ApiEndpoint {

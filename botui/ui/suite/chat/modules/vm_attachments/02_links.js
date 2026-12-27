@@ -120,10 +120,29 @@ function vmOfficePreviewUrl(conversationId, path) {
   );
 }
 
-function vmNotifyError(err) {
-  var message =
-    "Attachment failed: " + (err && err.message ? err.message : "unknown error");
-  if (window.GBToasts && GBToasts.show) GBToasts.show("Attachment", message, "error");
+function vmAttachmentText(key, fallback, params) {
+  var text = (typeof gbT === "function") ? gbT(key, fallback, params) : fallback;
+  if (text == null) text = fallback == null ? key : fallback;
+  text = String(text);
+  if (!params) return text;
+  Object.keys(params).forEach(function (name) {
+    var pattern = new RegExp("\\{\\s*\\$?\\s*" +
+      String(name).replace(/[.*+?^${}()|[\]\\]/g, "\\$&") + "\\s*\\}", "g");
+    text = text.replace(pattern, function () { return String(params[name]); });
+  });
+  return text;
+}
+
+function vmNotifyError(err, retry) {
+  var reason = err && err.message ? String(err.message) : "unknown error";
+  var title = vmAttachmentText("chat-ask-attachment-title", "Attachment");
+  var message = vmAttachmentText("chat-ask-attachment-failed",
+    "Attachment failed: {reason}", { reason: reason });
+  var options = typeof retry === "function" ? {
+    retry: retry,
+    retryLabel: vmAttachmentText("action-retry", "Retry")
+  } : undefined;
+  if (window.GBToasts && GBToasts.show) GBToasts.show(title, message, "error", options);
   else if (window.showToast) window.showToast(message, "error");
   else console.error(message);
 }

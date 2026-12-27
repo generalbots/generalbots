@@ -9,7 +9,7 @@
     };
 
     app.hasStock = function (product) {
-        if (!product || product.active === false || product.availability === 'unavailable') return false;
+        if (!product || product.sample === true || product.active === false || product.availability === 'unavailable') return false;
         if (this.isUnlimited(product)) return true;
         return Number(product.stock) > 0;
     };
@@ -30,19 +30,26 @@
             return;
         }
         const goalLabel = this.t('goals-link-add', 'Link to objective');
-        grid.innerHTML = products.map(p => {
+        const sellable = products.some(p => this.hasStock(p));
+        const notice = sellable ? '' : '<p class="pos-catalog-notice" role="status">' +
+            this.esc(this.t('pos-catalog-no-sellable',
+                'No sellable products are available in this branch. Sample data and out-of-stock items cannot be sold.')) + '</p>';
+        grid.innerHTML = notice + products.map(p => {
             const stock = p.stock || 0;
-            const available = this.hasStock(p);
+            const sample = p.sample === true;
+            const available = !sample && this.hasStock(p);
             const unavailable = p.active === false || p.availability === 'unavailable';
             const unlimited = this.isUnlimited(p);
-            const stockClass = unavailable || (!unlimited && stock <= 0) ? 'out' : unlimited ? 'in' : stock <= 5 ? 'low' : 'in';
-            const stockText = unavailable
-                ? this.t('pos-unavailable', 'Unavailable')
-                : unlimited
-                    ? this.t('pos-unlimited', 'Unlimited')
-                    : stock <= 0 ? this.t('pos-out-of-stock', 'Out of stock') : stock <= 5 ? this.t('pos-left', '{count} left', { count: stock }) : this.t('pos-in-stock', '{count} in stock', { count: stock });
+            const stockClass = sample || unavailable || (!unlimited && stock <= 0) ? 'out' : unlimited ? 'in' : stock <= 5 ? 'low' : 'in';
+            const stockText = sample
+                ? this.t('pos-product-sample', 'Sample data')
+                : unavailable
+                    ? this.t('pos-unavailable', 'Unavailable')
+                    : unlimited
+                        ? this.t('pos-unlimited', 'Unlimited')
+                        : stock <= 0 ? this.t('pos-out-of-stock', 'Out of stock') : stock <= 5 ? this.t('pos-left', '{count} left', { count: stock }) : this.t('pos-in-stock', '{count} in stock', { count: stock });
             return `
-                <div class="pos-product" data-product-id="${this.escAttr(p.id)}">
+                <div class="pos-product" data-product-id="${this.escAttr(p.id)}"${sample ? ' data-product-sample="true"' : ''}>
                     <button class="pos-product-card${available ? '' : ' out-of-stock'}" type="button"
                         ${available ? '' : 'disabled'} onclick="PosApp.addToCart(this.parentElement.dataset.productId)">
                         <span class="pos-product-img">

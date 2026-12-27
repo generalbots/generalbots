@@ -282,6 +282,42 @@ pub(super) fn local_admin_user_id(email: &str, password: &str) -> Option<String>
     None
 }
 
+fn local_admin_quota_org(conn: &mut diesel::PgConnection) -> Option<uuid::Uuid> {
+    use diesel::RunQueryDsl;
+    #[derive(diesel::QueryableByName)]
+    struct OrgRow {
+        #[diesel(sql_type = diesel::sql_types::Uuid)]
+        org_id: uuid::Uuid,
+    }
+    diesel::sql_query(
+        "SELECT org_id FROM organizations \
+         WHERE org_id <> '00000000-0000-0000-0000-000000000000'::uuid \
+         ORDER BY (slug = 'default') DESC, created_at ASC LIMIT 1",
+    )
+    .get_result::<OrgRow>(conn)
+    .ok()
+    .map(|row| row.org_id)
+}
+
+fn insert_local_admin_user(
+    conn: &mut diesel::PgConnection,
+    id: uuid::Uuid,
+    username: &str,
+    email: &str,
+) -> Result<usize, diesel::result::Error> {
+    use diesel::RunQueryDsl;
+    diesel::sql_query(
+        "INSERT INTO users \
+           (id, username, email, password_hash, is_active, is_admin, created_at, updated_at) \
+         VALUES ($1, $2, $3, '', TRUE, TRUE, NOW(), NOW()) \
+         ON CONFLICT DO NOTHING",
+    )
+    .bind::<diesel::sql_types::Uuid, _>(id)
+    .bind::<diesel::sql_types::Text, _>(username)
+    .bind::<diesel::sql_types::Text, _>(email)
+    .execute(conn)
+}
+
 /// #1839 — desktop logins mint a session from `admin-credentials.json` without
 /// going through directory provisioning. Persist the same identity into the
 /// local `users` table as an administrator so Settings → Users can list it
@@ -321,16 +357,26 @@ pub(super) fn persist_local_admin(state: &Arc<AppState>, user_id: &str, email: &
             );
         }
         Ok(_) => {
-            let inserted = diesel::sql_query(
-                "INSERT INTO users \
-                   (id, username, email, password_hash, is_active, is_admin, created_at, updated_at) \
-                 VALUES ($1, $2, $3, '', TRUE, TRUE, NOW(), NOW()) \
-                 ON CONFLICT DO NOTHING",
-            )
-            .bind::<diesel::sql_types::Uuid, _>(uuid)
-            .bind::<diesel::sql_types::Text, _>(username)
-            .bind::<diesel::sql_types::Text, _>(email)
-            .execute(&mut conn);
+            let inserted: Result<usize, botbilling::entitlements::EntitlementError> =
+                match local_admin_quota_org(&mut conn) {
+                    Some(org_id) => botbilling::entitlements::with_org_entitlement(
+                        &mut conn,
+                        org_id,
+                        None,
+                        botbilling::entitlements::EntitlementResource::Users,
+                        |tx| {
+                            Ok(insert_local_admin_user(
+                                tx, uuid, &username, email,
+                            )?)
+                        },
+                    ),
+                    None => {
+                        // First-run bootstrap: no organization exists yet, so
+                        // there is no tenant plan to charge for this admin row.
+                        insert_local_admin_user(&mut conn, uuid, &username, email)
+                            .map_err(botbilling::entitlements::EntitlementError::from)
+                    }
+                };
 
             match inserted {
                 Ok(1) => info!(
@@ -338,7 +384,10 @@ pub(super) fn persist_local_admin(state: &Arc<AppState>, user_id: &str, email: &
                     email
                 ),
                 Ok(_) => warn!("Local admin: {} already has a conflicting users row", email),
-                Err(e) => warn!("Local admin: could not create users row for {}: {e}", email),
+                Err(e) => warn!(
+                    "Local admin: could not create users row for {} (entitlement): {e}",
+                    email
+                ),
             }
         }
         Err(e) => warn!(
@@ -380,5 +429,14 @@ mod tests {
         assert!(!password_hash_matches("fixed-salt", &hash, "wrong"));
         assert!(!password_hash_matches("", &hash, "legacy-password"));
         assert!(!password_hash_matches("fixed-salt", "", "legacy-password"));
+    }
+
+    #[test]
+    fn local_admin_row_creation_checks_users_entitlement() {
+        let source = include_str!("local_admin.rs");
+        let users_resource = concat!("EntitlementResource::", "Users");
+        let guard = concat!("with_org_", "entitlement");
+        assert!(source.contains(users_resource));
+        assert!(source.contains(guard));
     }
 }

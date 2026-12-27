@@ -1,18 +1,34 @@
 use super::*;
 
+fn suggestion(
+    title: &str,
+    description: &str,
+    title_key: &str,
+    description_key: &str,
+) -> MagicSuggestion {
+    MagicSuggestion {
+        title: title.to_string(),
+        description: description.to_string(),
+        title_key: Some(title_key.to_string()),
+        description_key: Some(description_key.to_string()),
+    }
+}
+
 pub async fn handle_magic(
     State(state): State<Arc<AppState>>,
     Json(payload): Json<MagicRequest>,
 ) -> Result<Json<MagicResponse>, (StatusCode, String)> {
-    let code = payload.code.unwrap_or_else(String::new);
+    let code = payload.code.unwrap_or_default();
     if code.trim().is_empty() {
         return Ok(Json(MagicResponse {
             improved_code: None,
             explanation: None,
-            suggestions: Some(vec![MagicSuggestion {
-                title: "Empty file".to_string(),
-                description: "Write some code to get AI-powered suggestions.".to_string(),
-            }]),
+            suggestions: Some(vec![suggestion(
+                "Empty file",
+                "Write some code to get AI-powered suggestions.",
+                "editor-magic-empty-file-title",
+                "editor-magic-empty-file-description",
+            )]),
         }));
     }
 
@@ -64,11 +80,12 @@ pub async fn handle_magic(
         Ok(Json(MagicResponse {
             improved_code: None,
             explanation: None,
-            suggestions: Some(vec![MagicSuggestion {
-                title: "No AI provider configured".to_string(),
-                description: "Configure an LLM provider to get code improvement suggestions."
-                    .to_string(),
-            }]),
+            suggestions: Some(vec![suggestion(
+                "No AI provider configured",
+                "Configure an LLM provider to get code improvement suggestions.",
+                "editor-magic-no-provider-title",
+                "editor-magic-no-provider-description",
+            )]),
         }))
     }
 }

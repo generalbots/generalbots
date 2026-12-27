@@ -119,6 +119,75 @@ fn parse_rels(xml: &[u8]) -> HashMap<String, String> {
     map
 }
 
+/// Returns the preserved part or workbook marker naming an external link that
+/// cannot be traced or refreshed offline.
+pub(crate) fn preserved_external_link_marker(
+    entries: &[(String, Vec<u8>)],
+) -> Option<String> {
+    if let Some((name, _)) = entries.iter().find(|(name, _)| {
+        name.starts_with("xl/externalLinks/") && name.ends_with(".xml")
+    }) {
+        return Some(name.clone());
+    }
+    let workbook = entries
+        .iter()
+        .find(|(name, _)| name == "xl/workbook.xml")
+        .map(|(_, data)| data.as_slice());
+    if workbook.is_some_and(has_external_reference) {
+        return Some("xl/workbook.xml".to_string());
+    }
+    let rels = entries
+        .iter()
+        .find(|(name, _)| name == "xl/_rels/workbook.xml.rels")
+        .map(|(_, data)| data.as_slice());
+    if rels.is_some_and(has_external_link_relationship) {
+        return Some("xl/_rels/workbook.xml.rels".to_string());
+    }
+    None
+}
+
+fn has_external_reference(xml: &[u8]) -> bool {
+    let mut reader = quick_xml::Reader::from_reader(xml);
+    let mut buf = Vec::new();
+    loop {
+        match reader.read_event_into(&mut buf) {
+            Ok(Event::Start(ref e)) | Ok(Event::Empty(ref e))
+                if local_name(e.name().as_ref()) == b"externalReference" =>
+            {
+                return true;
+            }
+            Ok(Event::Eof) | Err(_) => break,
+            _ => {}
+        }
+        buf.clear();
+    }
+    false
+}
+
+fn has_external_link_relationship(xml: &[u8]) -> bool {
+    let mut reader = quick_xml::Reader::from_reader(xml);
+    let mut buf = Vec::new();
+    loop {
+        match reader.read_event_into(&mut buf) {
+            Ok(Event::Start(ref e)) | Ok(Event::Empty(ref e))
+                if local_name(e.name().as_ref()) == b"Relationship" =>
+            {
+                for attr in e.attributes().flatten() {
+                    if local_name(attr.key.as_ref()) == b"Type"
+                        && attr_value(&attr).ends_with("/externalLink")
+                    {
+                        return true;
+                    }
+                }
+            }
+            Ok(Event::Eof) | Err(_) => break,
+            _ => {}
+        }
+        buf.clear();
+    }
+    false
+}
+
 /// Collects the `r:id` of every `<externalReference>` in workbook.xml.
 fn find_external_refs(xml: &[u8]) -> Vec<String> {
     let mut refs = Vec::new();

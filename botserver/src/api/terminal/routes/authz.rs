@@ -174,6 +174,11 @@ pub(super) fn vm_status_refusal(
             "vm_unavailable",
             format!("The VM provider is unavailable. {recover}"),
         )),
+        TerminalRefusalKind::Busy => Some((
+            axum::http::StatusCode::CONFLICT,
+            "vm_busy",
+            "A VM operation is already in progress. Try again when it finishes.".to_string(),
+        )),
         TerminalRefusalKind::NotRunning => Some((
             axum::http::StatusCode::CONFLICT,
             "vm_not_running",
@@ -435,5 +440,8 @@ mod tests {
         assert_ne!(missing.0, unavailable.0);
         let created = vm_status_refusal("created", None, false).expect("created");
         assert_eq!(created.1, "vm_not_running");
+        let busy = vm_status_refusal("busy", None, false).expect("busy");
+        assert_eq!(busy.1, "vm_busy");
+        assert_eq!(busy.0, axum::http::StatusCode::CONFLICT);
     }
 }

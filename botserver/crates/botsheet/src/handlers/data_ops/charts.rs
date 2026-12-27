@@ -4,15 +4,15 @@
 //! `resolve_sheet_id` session loader in `charts_persist`.
 
 use super::charts_model::{
-    apply_definition_edit, apply_definition_position, datasets_from_resolved,
-    definition_from_resolved,
+    apply_definition_edit, apply_definition_position, apply_label_update, datasets_from_resolved,
+    definition_from_resolved, resolve_label_update, resolved_from_series_config,
 };
 use super::charts_persist::{load_chart_session, persist_chart_mutation, HandlerError};
 use crate::auth::{resolve_user_id, SheetUser};
 use crate::state::SheetState;
 use crate::storage::chart_read::resolve_chart_data;
 use crate::types::{
-    ChartConfig, ChartOptions, ChartPosition, ChartRequest, DeleteChartRequest, MoveChartRequest,
+    ChartConfig, ChartPosition, ChartRequest, DeleteChartRequest, MoveChartRequest,
     SaveResponse, UpdateChartRequest,
 };
 use axum::{
@@ -27,7 +27,7 @@ use uuid::Uuid;
 pub async fn handle_create_chart(
     State(state): State<Arc<SheetState>>,
     user: Option<Extension<SheetUser>>,
-    Json(req): Json<ChartRequest>,
+    Json(mut req): Json<ChartRequest>,
 ) -> Result<Json<SaveResponse>, HandlerError> {
     let user_id = resolve_user_id(user.as_deref())?;
     let (session, resolved_sheet_id) =
@@ -48,14 +48,34 @@ pub async fn handle_create_chart(
     }
 
     let original = sheet.clone();
+    let mut options = req.options.take().unwrap_or_default();
+    let series_config = req.series_config.take();
+    if let Some(value) = &series_config {
+        options
+            .extra
+            .insert("seriesConfig".to_string(), value.clone());
+    }
+    if let Some(value) = req.analysis.take() {
+        options.extra.insert("analysis".to_string(), value);
+    }
     // Resolve the table before mutably borrowing the worksheet so named
     // series, categories and source-sheet references are all stored (#4214).
-    let resolved = resolve_chart_data(
+    let base_resolved = resolve_chart_data(
         &req.data_range,
         req.label_range.as_deref(),
         req.worksheet_index,
         &sheet.worksheets,
     );
+    let custom_resolved = series_config.as_ref().and_then(|value| {
+        resolved_from_series_config(
+            value,
+            &base_resolved,
+            req.label_range.as_deref(),
+            req.worksheet_index,
+            &sheet.worksheets,
+        )
+    });
+    let resolved = custom_resolved.unwrap_or(base_resolved);
     let datasets = datasets_from_resolved(&resolved, &[]);
     let title = req.title.unwrap_or_else(|| "Chart".to_string());
     let position = req.position.unwrap_or_else(|| {
@@ -96,7 +116,7 @@ pub async fn handle_create_chart(
             .or_else(|| req.label_range.clone())
             .unwrap_or_default(),
         position,
-        options: ChartOptions::default(),
+        options,
         datasets,
         labels: resolved.labels,
         definition: Some(definition),
@@ -198,7 +218,7 @@ pub async fn handle_move_chart(
 pub async fn handle_update_chart(
     State(state): State<Arc<SheetState>>,
     user: Option<Extension<SheetUser>>,
-    Json(req): Json<UpdateChartRequest>,
+    Json(mut req): Json<UpdateChartRequest>,
 ) -> Result<Json<SaveResponse>, HandlerError> {
     let user_id = resolve_user_id(user.as_deref())?;
     let (session, resolved_sheet_id) =
@@ -218,6 +238,9 @@ pub async fn handle_update_chart(
         ));
     }
 
+    let incoming_options = req.options.take();
+    let incoming_series_config = req.series_config.take();
+    let incoming_analysis = req.analysis.take();
     let original = sheet.clone();
     let existing = sheet.worksheets[req.worksheet_index]
         .charts
@@ -242,9 +265,19 @@ pub async fn handle_update_chart(
         .as_deref()
         .map(str::trim)
         .is_some_and(|range| range != current_label_range.trim());
+    let has_definition_series = existing
+        .definition
+        .as_ref()
+        .is_some_and(|definition| !definition.series.is_empty());
+    let label_only_definition = label_changed && !data_changed && has_definition_series;
+    let label_update = if label_only_definition {
+        resolve_label_update(req.label_range.as_deref(), req.worksheet_index, &sheet.worksheets)
+    } else {
+        None
+    };
 
     // Resolve any new series before taking the mutable worksheet borrow.
-    let resolved = if data_changed || label_changed {
+    let resolved = if (data_changed || label_changed) && !label_only_definition {
         let range = req
             .data_range
             .as_deref()
@@ -292,8 +325,13 @@ pub async fn handle_update_chart(
     if let Some(data_range) = req.data_range {
         chart.data_range = data_range;
     }
-    if let Some(label_range) = req.label_range {
-        chart.label_range = label_range;
+    if label_update.is_none() {
+        if let Some(label_range) = req.label_range.take() {
+            chart.label_range = label_range;
+        }
+    }
+    if let Some((labels, categories_ref)) = &label_update {
+        apply_label_update(chart, labels, categories_ref.as_deref());
     }
     if let Some(resolved) = &resolved {
         let datasets = datasets_from_resolved(resolved, &chart.datasets);
@@ -308,6 +346,20 @@ pub async fn handle_update_chart(
         {
             chart.label_range = categories_ref;
         }
+    }
+    if let Some(incoming) = incoming_options {
+        for (key, value) in incoming.extra {
+            chart.options.extra.insert(key, value);
+        }
+    }
+    if let Some(value) = incoming_series_config {
+        chart
+            .options
+            .extra
+            .insert("seriesConfig".to_string(), value);
+    }
+    if let Some(value) = incoming_analysis {
+        chart.options.extra.insert("analysis".to_string(), value);
     }
     if let Some(definition) = chart.definition.as_mut() {
         apply_definition_edit(

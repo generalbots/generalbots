@@ -27,6 +27,14 @@ async function autoApi(endpoint, options = {}) {
     return response.json();
 }
 
+function autoInterpolate(text, params) {
+    if (!params) return text;
+    return Object.keys(params).reduce(function (value, name) {
+        var escaped = name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+        return value.replace(new RegExp("\\{\\s*\\$?" + escaped + "\\s*\\}", "g"), String(params[name]));
+    }, text);
+}
+
 function autoT(key, fallback, params) {
     var text = fallback == null ? key : String(fallback);
     try {
@@ -35,14 +43,7 @@ function autoT(key, fallback, params) {
             if (translated != null && translated !== "") text = String(translated);
         }
     } catch (error) { /* keep bundled copy */ }
-    if (params && typeof params === "object") {
-        Object.keys(params).forEach(function (name) {
-            var value = params[name] == null ? "" : String(params[name]);
-            text = text.split("{" + name + "}").join(value);
-            text = text.split("{ " + name + " }").join(value);
-        });
-    }
-    return text;
+    return autoInterpolate(String(text), params);
 }
 
 function autoLocale() {

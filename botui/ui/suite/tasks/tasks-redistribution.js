@@ -15,11 +15,10 @@
     actorId: null,
     selectedBackupId: null,
     users: [],
-    people: [],
-    timeOff: [],
     teams: [],
     projects: [],
     busy: false,
+    moved: false,
   };
 
   function T(key, fallback, params) {
@@ -37,9 +36,17 @@
 
   function authHeaders(extra) {
     var base = Object.assign({ Accept: "application/json" }, extra || {});
-    if (typeof window.authHeaders === "function") return window.authHeaders(base);
-    if (window.GBShared && window.GBShared.auth && typeof window.GBShared.auth.headers === "function") {
-      return window.GBShared.auth.headers(base);
+    if (typeof window.authHeaders === "function") {
+      try { base = window.authHeaders(base); } catch (_error) { /* keep base */ }
+    } else if (window.GBShared && window.GBShared.auth && typeof window.GBShared.auth.headers === "function") {
+      try { base = window.GBShared.auth.headers(base); } catch (_error) { /* keep base */ }
+    }
+    var hasCsrf = Object.keys(base).some(function (key) { return key.toLowerCase() === "x-csrf-token"; });
+    if (!hasCsrf) {
+      var match = String(document.cookie || "").match(/(?:^|;\s*)csrf_token=([^;]+)/);
+      if (match) {
+        try { base["X-CSRF-Token"] = decodeURIComponent(match[1]); } catch (_error) { base["X-CSRF-Token"] = match[1]; }
+      }
     }
     return base;
   }
@@ -154,7 +161,18 @@
       }).join("; ")));
     }
     var accept = byId("task-redistribute-accept-btn");
-    if (accept) accept.disabled = !state.selectedBackupId || view.action === "blocked" || view.action === "exception";
+    if (accept) {
+      accept.disabled = state.moved || !state.selectedBackupId ||
+        view.action === "blocked" || view.action === "exception";
+    }
+  }
+
+  function setAcceptBusy(disabled) {
+    var accept = byId("task-redistribute-accept-btn");
+    if (!accept) return;
+    accept.disabled = !!disabled;
+    if (disabled) accept.setAttribute("aria-busy", "true");
+    else accept.removeAttribute("aria-busy");
   }
 
   function normalizePreview(payload) {
@@ -164,32 +182,36 @@
 
   function loadReferenceData() {
     return Promise.all([
-      fetchJson("/api/directory/users").catch(function () { return { users: [] }; }),
       fetchJson("/api/people?limit=200").catch(function () { return []; }),
-      fetchJson("/api/people/time-off?limit=200").catch(function () { return []; }),
       fetchJson("/api/auth/me").catch(function () { return null; }),
       fetchJson("/api/people/teams").catch(function () { return []; }),
       fetchJson("/api/projects").catch(function () { return []; }),
     ]).then(function (results) {
-      var usersPayload = results[0];
-      var rows = usersPayload && Array.isArray(usersPayload.users) ? usersPayload.users : [];
-      state.users = rows.filter(function (row) {
-        return row && typeof row.id === "string" && row.id;
-      }).map(function (row) {
-        return {
-          id: row.id,
-          username: row.username || "",
-          email: row.email || "",
-          is_active: row.is_active !== false,
-          label: row.username && row.email ? row.username + " · " + row.email : (row.username || row.email || ""),
-        };
-      });
-      state.people = Array.isArray(results[1]) ? results[1] : (results[1] && results[1].people) || [];
-      state.timeOff = Array.isArray(results[2]) ? results[2] : (results[2] && results[2].time_off) || [];
-      var me = results[3];
+      var people = Array.isArray(results[0]) ? results[0] : (results[0] && results[0].people) || [];
+      var me = results[1];
       state.actorId = me && (me.id || me.user_id || me.sub) || null;
-      state.teams = Array.isArray(results[4]) ? results[4] : [];
-      state.projects = Array.isArray(results[5]) ? results[5] : [];
+      state.teams = Array.isArray(results[2]) ? results[2] : [];
+      state.projects = Array.isArray(results[3]) ? results[3] : [];
+      var labels = {};
+      function addLabel(id, name, email, active) {
+        var key = String(id || "");
+        if (!key || labels[key]) return;
+        var display = name && email ? name + " · " + email : (name || email || key);
+        labels[key] = {
+          id: id,
+          username: name || email || "",
+          email: email || "",
+          is_active: active !== false,
+          label: display,
+        };
+      }
+      people.forEach(function (person) {
+        if (!person || !person.user_id) return;
+        var name = [person.first_name, person.last_name].filter(Boolean).join(" ").trim();
+        addLabel(person.user_id, name, person.email, person.is_active);
+      });
+      if (state.actorId) addLabel(state.actorId, "", "", true);
+      state.users = Object.keys(labels).map(function (key) { return labels[key]; });
       DATA.fillOptions("task-redistribute-teams", state.teams, function (team) {
         return team.name || team.id;
       });
@@ -205,8 +227,11 @@
   function previewTaskRedistribution() {
     if (!state.taskId || state.busy) return Promise.resolve();
     var seq = ++state.previewSeq;
+    state.preview = null;
     state.requestId = null;
     state.previewedAt = null;
+    state.moved = false;
+    setAcceptBusy(true);
     setStatus(T("tasks-redistribute-loading", "Checking eligible backups…"));
     return loadReferenceData().then(function () {
       var body = { policy: DATA.policyFromForm(state), candidates: DATA.buildCandidates(state) };
@@ -246,8 +271,12 @@
     state.requestId = null;
     state.previewedAt = null;
     state.selectedBackupId = null;
+    state.moved = false;
     state.busy = false;
     modal.style.display = "flex";
+    var previewPanel = byId("task-redistribute-preview");
+    if (previewPanel) previewPanel.textContent = "";
+    setAcceptBusy(true);
     setStatus(T("tasks-redistribute-loading", "Checking eligible backups…"));
     fetchJson("/api/tasks/" + encodeURIComponent(taskId)).then(function (data) {
       state.task = data && (data.task || data);
@@ -267,8 +296,7 @@
       return Promise.resolve(false);
     }
     state.busy = true;
-    var accept = byId("task-redistribute-accept-btn");
-    if (accept) { accept.disabled = true; accept.setAttribute("aria-busy", "true"); }
+    setAcceptBusy(true);
     if (!state.requestId) {
       state.requestId = "redist-" + state.taskId + "-" + (state.task.updated_at || "") + "-" + Date.now();
     }
@@ -289,9 +317,13 @@
       body: JSON.stringify(payload),
     }).then(function (result) {
       state.busy = false;
-      if (accept) accept.setAttribute("aria-busy", "false");
+      state.moved = true;
       state.preview = result.preview || state.preview;
+      if (result.updated_at && state.task) state.task.updated_at = result.updated_at;
       renderPreview(state.preview);
+      setAcceptBusy(true);
+      var accept = byId("task-redistribute-accept-btn");
+      if (accept) accept.removeAttribute("aria-busy");
       setStatus(T("tasks-redistribute-moved", "Task moved once."));
       if (typeof window.showToast === "function") {
         window.showToast(T("tasks-redistribute-moved", "Task moved once."), "success");
@@ -305,8 +337,11 @@
       return true;
     }).catch(function (error) {
       state.busy = false;
-      if (accept) { accept.disabled = false; accept.setAttribute("aria-busy", "false"); }
-      if (error && error.body && error.body.preview) renderPreview(error.body.preview);
+      if (error && error.body && error.body.preview) state.preview = error.body.preview;
+      if (state.preview) renderPreview(state.preview);
+      else setAcceptBusy(true);
+      var accept = byId("task-redistribute-accept-btn");
+      if (accept) accept.removeAttribute("aria-busy");
       setStatus(T("tasks-redistribute-failed", "Redistribution failed: {error}", { error: error.message }), true);
       return false;
     });

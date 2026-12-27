@@ -75,7 +75,10 @@ impl ProjectImportService {
             owner_id: options.owner_id,
             created_at: Utc::now(),
             updated_at: Utc::now(),
-            settings: ProjectSettings::default(),
+            settings: ProjectSettings {
+                source_kind: Some("csv".to_string()),
+                ..ProjectSettings::default()
+            },
             status_date: None,
             revision: 0,
             baselines: Vec::new(),

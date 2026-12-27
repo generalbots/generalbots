@@ -142,6 +142,8 @@ pub fn is_provider_credential(key: &str) -> bool {
 struct ActiveConnectionRow {
     #[diesel(sql_type = SqlUuid)]
     id: Uuid,
+    #[diesel(sql_type = SqlUuid)]
+    org_id: Uuid,
     #[diesel(sql_type = Text)]
     vault_path: String,
     #[diesel(sql_type = Jsonb)]
@@ -151,11 +153,38 @@ struct ActiveConnectionRow {
 /// The connection whose values a channel or keyword call uses: a branch-shared
 /// connection first (it is the workspace's setting), then the most recently
 /// updated private one.
-const ACTIVE_CONNECTION_SQL: &str = "SELECT id, vault_path, configuration \
+const ACTIVE_CONNECTION_SQL: &str = "SELECT id, org_id, vault_path, configuration \
      FROM integration_connections \
      WHERE bot_id = $1 AND provider_slug = $2 AND status = 'active' \
      ORDER BY CASE WHEN visibility = 'branch' THEN 0 ELSE 1 END, updated_at DESC \
      LIMIT 1";
+
+fn resolve_active_vault_path(
+    conn: &mut diesel::PgConnection,
+    row: &ActiveConnectionRow,
+) -> String {
+    let Some(item_id) = crate::credential_ref::vault_item_id_from_configuration(&row.configuration)
+    else {
+        return row.vault_path.clone();
+    };
+    match crate::credential_store::find_vault_item_by_id(conn, row.org_id, item_id) {
+        Ok(Some(item)) => item.vault_path,
+        Ok(None) => {
+            log::warn!(
+                "integration credentials: connection {} references missing Vault item {item_id}",
+                row.id
+            );
+            row.vault_path.clone()
+        }
+        Err(error) => {
+            log::warn!(
+                "integration credentials: Vault item lookup failed for connection {}: {error:?}",
+                row.id
+            );
+            row.vault_path.clone()
+        }
+    }
+}
 
 #[derive(Debug, QueryableByName)]
 struct BotOwnerRow {
@@ -191,7 +220,8 @@ pub fn provider_field(pool: &DbPool, bot_id: &Uuid, provider: &str, field: &str)
     {
         return None;
     }
-    if let Some(value) = read_vault_value(&row.vault_path, field) {
+    let vault_path = resolve_active_vault_path(&mut conn, &row);
+    if let Some(value) = read_vault_value(&vault_path, field) {
         return Some(value);
     }
     row.configuration
@@ -364,15 +394,22 @@ async fn upsert_connection(
     let scope = crate::scope::resolve_scope_parts(pool, Uuid::nil(), bot_id)?;
     let existing = {
         let mut conn = pool.get()?;
-        diesel::sql_query(ACTIVE_CONNECTION_SQL)
+        let row = diesel::sql_query(ACTIVE_CONNECTION_SQL)
             .bind::<SqlUuid, _>(bot_id)
             .bind::<Text, _>(provider)
             .get_result::<ActiveConnectionRow>(&mut conn)
-            .optional()?
+            .optional()?;
+        match row {
+            Some(row) => {
+                let vault_path = resolve_active_vault_path(&mut conn, &row);
+                Some((row, vault_path))
+            }
+            None => None,
+        }
     };
     match existing {
-        Some(row) => {
-            let mut envelope = match vault.load_strict(&row.vault_path).await {
+        Some((row, vault_path)) => {
+            let mut envelope = match vault.load_strict(&vault_path).await {
                 Ok(value) if value.is_object() => value,
                 Ok(_) | Err(_) => Value::Object(serde_json::Map::new()),
             };
@@ -384,7 +421,7 @@ async fn upsert_connection(
             } else if !secrets.is_null() {
                 envelope = secrets.clone();
             }
-            vault.store(&scope, row.id, &envelope).await?;
+            vault.store_at(&vault_path, &envelope).await?;
             let mut conn = pool.get()?;
             diesel::sql_query(
                 "UPDATE integration_connections \
@@ -399,26 +436,77 @@ async fn upsert_connection(
         }
         None => {
             let connection_id = Uuid::new_v4();
-            let vault_path = crate::secrets::build_connection_path(&scope, connection_id);
-            vault.store(&scope, connection_id, secrets).await?;
+            let legacy_vault_path =
+                crate::secrets::build_connection_path(&scope, connection_id);
+            let item_id = Uuid::new_v4();
+            let item_path = vault.store_vault_item_secret(item_id, secrets).await?;
+            let item_name = crate::credential_ref::credential_item_name(display_name, provider);
+            let secret_present = secrets
+                .as_object()
+                .map(|envelope| !envelope.is_empty())
+                .unwrap_or(false);
+            let mut conn = pool.get()?;
+            if let Err(error) = crate::credential_store::insert_integration_vault_item(
+                &mut conn,
+                &scope,
+                item_id,
+                &item_name,
+                provider,
+                &item_path,
+                secret_present,
+            ) {
+                drop(conn);
+                if let Err(cleanup) = vault.delete_vault_item_secret(item_id).await {
+                    log::error!("integration credentials: orphan item cleanup failed: {cleanup:?}");
+                }
+                return Err(error);
+            }
+            crate::credential_store::audit_vault_event(
+                &mut conn,
+                crate::credential_store::VaultAuditEvent {
+                    org_id: scope.org_id,
+                    item_id: Some(item_id),
+                    actor_user_id: Some(scope.owner_user_id()),
+                    actor_email: None,
+                    action: "create",
+                    allowed: true,
+                    reason: Some("runtime_provisioning"),
+                    metadata: serde_json::json!({
+                        "source": "integration_runtime",
+                        "provider": provider,
+                        "connection_id": connection_id.to_string(),
+                    }),
+                },
+            );
+            let config = crate::credential_ref::with_vault_reference(configuration, item_id);
             let status = crate::repository::insert(
-                &mut *pool.get()?,
+                &mut conn,
                 &scope,
                 &crate::repository::NewConnectionInsert {
                     connection_id,
                     provider_slug: provider,
                     display_name,
                     auth_kind,
-                    vault_path: &vault_path,
+                    vault_path: &legacy_vault_path,
                     granted_scopes: &Value::Array(Vec::new()),
-                    configuration,
+                    configuration: &config,
                     visibility: "branch",
                     expires_at: None,
                 },
             );
             if let Err(error) = status {
-                if let Err(cleanup) = vault.delete(&vault_path).await {
-                    log::error!("integration credentials: orphan cleanup failed: {cleanup:?}");
+                if let Err(cleanup) = crate::credential_store::delete_vault_item_record(
+                    &mut conn,
+                    scope.org_id,
+                    item_id,
+                ) {
+                    log::error!(
+                        "integration credentials: orphan metadata cleanup failed: {cleanup:?}"
+                    );
+                }
+                drop(conn);
+                if let Err(cleanup) = vault.delete_vault_item_secret(item_id).await {
+                    log::error!("integration credentials: orphan item cleanup failed: {cleanup:?}");
                 }
                 return Err(error);
             }

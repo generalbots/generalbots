@@ -6,6 +6,7 @@
 //! * `GET  /api/docs/:id/collab`       — model + review + permissions
 //! * `GET  /api/docs/:id/model`        — structured model with its version
 //! * `PUT  /api/docs/:id/model`        — `{base_version, model}`; 409 when stale
+//! * `POST /api/docs/:id/model/replace` — typed block edit, safely rebased
 //! * `GET  /api/docs/:id/review`       — status, reviewer, comment, allowed next
 //! * `POST /api/docs/:id/review`       — `{from, to, base_version, comment}`
 //! * `POST /api/docs/:id/review/replay` — `{to, comment}`; #3210 offline merge
@@ -29,7 +30,7 @@ use crate::state::DocState;
 use crate::storage::load_document_from_drive;
 
 use super::model::{CollabError, CollabKey, CollabRecord};
-use super::operations::{put_model, put_permissions, transition_review};
+use super::operations::{put_model, put_permissions, replace_block, transition_review};
 use super::permissions::{role_key, PermissionsMatrix};
 use super::replay::replay_review;
 use super::review::ReviewStatus;
@@ -71,7 +72,7 @@ async fn resolve_scope(
             role: Role::Owner,
         });
     }
-    if let Some(owner) = shared_owner_namespace(state, user, doc_id) {
+    if let Some(owner) = shared_owner_namespace(state, user, doc_id).await {
         let shared = load_document_from_drive(state, &owner, doc_id)
             .await
             .ok()
@@ -135,6 +136,34 @@ pub(super) fn collab_error(error: CollabError) -> ApiError {
                 "error": "stale base_version",
                 "code": "stale_version",
                 "current_version": current_version
+            })),
+        ),
+        CollabError::OperationConflict {
+            kind,
+            current_version,
+            block_id,
+            current_text,
+            base_text,
+            proposed_text,
+        } => (
+            StatusCode::CONFLICT,
+            Json(serde_json::json!({
+                "error": "typed edit could not be rebased safely",
+                "code": "operation_conflict",
+                "kind": kind,
+                "current_version": current_version,
+                "block_id": block_id,
+                "current_text": current_text,
+                "base_text": base_text,
+                "proposed_text": proposed_text
+            })),
+        ),
+        CollabError::OperationIdReuse { operation_id } => (
+            StatusCode::CONFLICT,
+            Json(serde_json::json!({
+                "error": "operation id was already used with a different payload",
+                "code": "operation_id_reuse",
+                "operation_id": operation_id
             })),
         ),
         CollabError::Store(message) => {
@@ -247,6 +276,45 @@ pub async fn handle_put_model(
         &key,
         body.base_version,
         body.model,
+        user.display_name(),
+        scope.role,
+        chrono::Utc::now(),
+    )
+    .await
+    .map_err(collab_error)?;
+    Ok(Json(model_view(&record)))
+}
+
+/// Body of `POST /api/docs/:id/model/replace`.
+#[derive(Debug, serde::Deserialize)]
+pub struct ReplaceBlockBody {
+    pub base_version: i64,
+    pub operation_id: String,
+    pub block_id: String,
+    pub base_text: String,
+    pub replacement: String,
+}
+
+/// Applies one stable block replacement. Different blocks rebase; the same
+/// block (or a deleted target) returns a structured 409 and preserves both the
+/// server document and the caller's draft in the response.
+pub async fn handle_replace_block(
+    State(state): State<Arc<DocState>>,
+    user: DocUser,
+    Path(doc_id): Path<String>,
+    Json(body): Json<ReplaceBlockBody>,
+) -> Result<Json<serde_json::Value>, ApiError> {
+    let scope = resolve_scope(&state, &user, &doc_id).await?;
+    let key = collab_key(&state, &scope.owner, &doc_id)?;
+    let store = DriveCollabStateStore::from_state(&state);
+    let record = replace_block(
+        &store,
+        &key,
+        body.base_version,
+        &body.operation_id,
+        &body.block_id,
+        &body.base_text,
+        &body.replacement,
         user.display_name(),
         scope.role,
         chrono::Utc::now(),

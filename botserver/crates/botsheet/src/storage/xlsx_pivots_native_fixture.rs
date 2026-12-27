@@ -260,9 +260,9 @@ pub(super) fn native_fixture() -> Vec<u8> {
         ("PivotTable4", 2, vec![0], vec![], vec![3], vec![(1, "Sum of Cost")]),
         ("PivotTable5", 1, vec![0], vec![1], vec![3], vec![(2, "Sum of Revenue")]),
     ];
-    for (name, cache_id, rows, cols, pages, data) in pivots {
+    for (index, (name, cache_id, rows, cols, pages, data)) in pivots.into_iter().enumerate() {
         entries.push((
-            format!("xl/pivotTables/{name}.xml"),
+            format!("xl/pivotTables/pivotTable{}.xml", index + 1),
             pivot_xml(name, cache_id, &rows, &cols, &pages, &data).into_bytes(),
         ));
     }

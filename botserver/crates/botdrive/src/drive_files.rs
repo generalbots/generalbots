@@ -32,6 +32,52 @@ impl std::fmt::Debug for DriveFileRepository {
     }
 }
 
+fn is_kb_document_type(file_type: &str) -> bool {
+    matches!(file_type.trim().to_ascii_lowercase().as_str(), "kb" | "gbkb")
+}
+
+fn branch_org_id(
+    conn: &mut diesel::PgConnection,
+    branch_id: Option<uuid::Uuid>,
+) -> Result<uuid::Uuid, String> {
+    #[derive(diesel::QueryableByName)]
+    struct BranchOrgRow {
+        #[diesel(sql_type = diesel::sql_types::Uuid)]
+        org_id: uuid::Uuid,
+    }
+    let branch = branch_id.ok_or_else(|| {
+        "knowledge-base document requires a branch for entitlement enforcement".to_string()
+    })?;
+    diesel::sql_query("SELECT org_id FROM branches WHERE id = $1 LIMIT 1")
+        .bind::<diesel::sql_types::Uuid, _>(branch)
+        .get_result::<BranchOrgRow>(conn)
+        .map(|row| row.org_id)
+        .map_err(|error| format!("failed to resolve branch org for entitlement: {error}"))
+}
+
+fn with_kb_document_entitlement<T, F>(
+    conn: &mut diesel::PgConnection,
+    branch_id: Option<uuid::Uuid>,
+    file_type: &str,
+    body: F,
+) -> Result<T, String>
+where
+    F: FnOnce(&mut diesel::PgConnection) -> Result<T, diesel::result::Error>,
+{
+    if !is_kb_document_type(file_type) {
+        return body(conn).map_err(|error| error.to_string());
+    }
+    let org_id = branch_org_id(conn, branch_id)?;
+    botbilling::entitlements::with_org_entitlement(
+        conn,
+        org_id,
+        branch_id,
+        botbilling::entitlements::EntitlementResource::KbDocuments,
+        |tx| body(tx).map_err(botbilling::entitlements::EntitlementError::from),
+    )
+    .map_err(|error| error.to_string())
+}
+
 impl DriveFileRepository {
     pub fn new(pool: DbPool) -> Self {
         Self { pool }
@@ -103,19 +149,21 @@ impl DriveFileRepository {
         .map_err(|e| e.to_string())?;
 
         if updated == 0 {
-            diesel::sql_query(
-                "INSERT INTO drive_files (branch_id, name, path, file_path, mime_type, file_type, etag, last_modified, file_size, indexed, fail_count, created_at, updated_at) \
-                 VALUES ($1, $2, $3, $3, $4, $4, $5, $6, $7, false, 0, NOW(), NOW())"
-            )
-            .bind::<diesel::sql_types::Uuid, _>(&branch_uuid)
-            .bind::<diesel::sql_types::Text, _>(&name)
-            .bind::<diesel::sql_types::Text, _>(file_path)
-            .bind::<diesel::sql_types::Text, _>(file_type)
-            .bind::<diesel::sql_types::Nullable<diesel::sql_types::Text>, _>(&etag)
-            .bind::<diesel::sql_types::Nullable<diesel::sql_types::Timestamptz>, _>(last_modified)
-            .bind::<diesel::sql_types::Nullable<diesel::sql_types::BigInt>, _>(file_size)
-            .execute(&mut conn)
-            .map_err(|e| e.to_string())?;
+            with_kb_document_entitlement(&mut conn, branch_id, file_type, |tx| {
+                diesel::sql_query(
+                    "INSERT INTO drive_files (branch_id, name, path, file_path, mime_type, file_type, etag, last_modified, file_size, indexed, fail_count, created_at, updated_at) \
+                     VALUES ($1, $2, $3, $3, $4, $4, $5, $6, $7, false, 0, NOW(), NOW())"
+                )
+                .bind::<diesel::sql_types::Uuid, _>(&branch_uuid)
+                .bind::<diesel::sql_types::Text, _>(&name)
+                .bind::<diesel::sql_types::Text, _>(file_path)
+                .bind::<diesel::sql_types::Text, _>(file_type)
+                .bind::<diesel::sql_types::Nullable<diesel::sql_types::Text>, _>(&etag)
+                .bind::<diesel::sql_types::Nullable<diesel::sql_types::Timestamptz>, _>(last_modified)
+                .bind::<diesel::sql_types::Nullable<diesel::sql_types::BigInt>, _>(file_size)
+                .execute(tx)?;
+                Ok(())
+            })?;
         }
 
         Ok(())
@@ -251,22 +299,24 @@ impl DriveFileRepository {
         .map_err(|e| e.to_string())?;
 
         if updated == 0 {
-            diesel::sql_query(
-                "INSERT INTO drive_files (branch_id, name, path, file_path, mime_type, file_type, etag, last_modified, file_size, indexed, fail_count, last_failed_at, created_at, updated_at) \
-                 VALUES ($1, $2, $3, $3, $4, $4, $5, $6, $10, $7, $8, $9, NOW(), NOW())"
-            )
-            .bind::<diesel::sql_types::Uuid, _>(&branch_uuid)
-            .bind::<diesel::sql_types::Text, _>(&name)
-            .bind::<diesel::sql_types::Text, _>(&params.file_path)
-            .bind::<diesel::sql_types::Text, _>(&params.file_type)
-            .bind::<diesel::sql_types::Nullable<diesel::sql_types::Text>, _>(&params.etag)
-            .bind::<diesel::sql_types::Nullable<diesel::sql_types::Timestamptz>, _>(params.last_modified)
-            .bind::<diesel::sql_types::Bool, _>(params.indexed)
-            .bind::<diesel::sql_types::Int4, _>(params.fail_count)
-            .bind::<diesel::sql_types::Nullable<diesel::sql_types::Timestamptz>, _>(params.last_failed_at)
-            .bind::<diesel::sql_types::Nullable<diesel::sql_types::BigInt>, _>(params.file_size)
-            .execute(&mut conn)
-            .map_err(|e| e.to_string())?;
+            with_kb_document_entitlement(&mut conn, branch_id, &params.file_type, |tx| {
+                diesel::sql_query(
+                    "INSERT INTO drive_files (branch_id, name, path, file_path, mime_type, file_type, etag, last_modified, file_size, indexed, fail_count, last_failed_at, created_at, updated_at) \
+                     VALUES ($1, $2, $3, $3, $4, $4, $5, $6, $10, $7, $8, $9, NOW(), NOW())"
+                )
+                .bind::<diesel::sql_types::Uuid, _>(&branch_uuid)
+                .bind::<diesel::sql_types::Text, _>(&name)
+                .bind::<diesel::sql_types::Text, _>(&params.file_path)
+                .bind::<diesel::sql_types::Text, _>(&params.file_type)
+                .bind::<diesel::sql_types::Nullable<diesel::sql_types::Text>, _>(&params.etag)
+                .bind::<diesel::sql_types::Nullable<diesel::sql_types::Timestamptz>, _>(params.last_modified)
+                .bind::<diesel::sql_types::Bool, _>(params.indexed)
+                .bind::<diesel::sql_types::Int4, _>(params.fail_count)
+                .bind::<diesel::sql_types::Nullable<diesel::sql_types::Timestamptz>, _>(params.last_failed_at)
+                .bind::<diesel::sql_types::Nullable<diesel::sql_types::BigInt>, _>(params.file_size)
+                .execute(tx)?;
+                Ok(())
+            })?;
         }
 
         Ok(())
@@ -389,3 +439,7 @@ impl DriveFileRepository {
         Ok(())
     }
 }
+
+#[cfg(test)]
+#[path = "drive_files_tests.rs"]
+mod tests;

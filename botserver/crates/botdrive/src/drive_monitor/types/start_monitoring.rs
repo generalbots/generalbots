@@ -96,14 +96,24 @@ impl DriveMonitor {
                             .get_result::<OrgId>(&mut conn)
                             .map(|r| r.org_id)
                             .unwrap_or_else(|_| uuid::Uuid::from_u128(0xf47ac10b58cc4372a5670e02b2c3d479));
-                            if let Err(e) = diesel::sql_query(
-                                "INSERT INTO bots (id, name, org_id, llm_provider, llm_config, context_provider, context_config, is_public, created_at, updated_at) \
-                                 VALUES ($1, $2, $3, 'openai', '{}', 'openai', '{}', true, NOW(), NOW()) ON CONFLICT (id) DO NOTHING"
-                            )
-                            .bind::<diesel::sql_types::Uuid, _>(self.bot_id)
-                            .bind::<diesel::sql_types::Text, _>(bot_name)
-                            .bind::<diesel::sql_types::Uuid, _>(org_id)
-                            .execute(&mut conn) {
+                            let created = botbilling::entitlements::with_org_entitlement(
+                                &mut conn,
+                                org_id,
+                                None,
+                                botbilling::entitlements::EntitlementResource::Bots,
+                                |tx| {
+                                    diesel::sql_query(
+                                        "INSERT INTO bots (id, name, org_id, llm_provider, llm_config, context_provider, context_config, is_public, created_at, updated_at) \
+                                         VALUES ($1, $2, $3, 'openai', '{}', 'openai', '{}', true, NOW(), NOW()) ON CONFLICT (id) DO NOTHING"
+                                    )
+                                    .bind::<diesel::sql_types::Uuid, _>(self.bot_id)
+                                    .bind::<diesel::sql_types::Text, _>(bot_name)
+                                    .bind::<diesel::sql_types::Uuid, _>(org_id)
+                                    .execute(tx)?;
+                                    Ok(())
+                                },
+                            );
+                            if let Err(e) = created {
                                 log::error!("Failed to auto-create bot {} in database: {}", bot_name, e);
                             } else {
                                 log::trace!("DriveMonitor checked/created bot {} (id: {})", bot_name, self.bot_id);

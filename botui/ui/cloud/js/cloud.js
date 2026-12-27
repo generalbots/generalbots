@@ -148,6 +148,35 @@ document.addEventListener('DOMContentLoaded', async () => {
         if (probe.ok) saasNav.style.display = 'flex';
       }
     } catch (_) { /* capability probe is best-effort */ }
+
+    try {
+      const authNav = document.getElementById('nav-auth-providers');
+      if (authNav) {
+        const probe = await fetch(`${API_BASE}/admin/auth-providers`, {
+          credentials: 'include',
+          headers: { 'Authorization': `Bearer ${token}`, 'Accept': 'application/json' },
+        });
+        if (probe.ok) {
+          authNav.style.display = 'flex';
+          const group = document.getElementById('nav-group-admin');
+          if (group) group.style.display = 'grid';
+        }
+      }
+    } catch (_) { /* capability probe is best-effort */ }
+
+    try {
+      const providerNav = document.getElementById('nav-provider-workspace');
+      if (providerNav) {
+        const probe = await fetch(`${API_BASE}/provider/workspaces`, {
+          credentials: 'include',
+          headers: { 'Authorization': `Bearer ${token}`, 'Accept': 'application/json' },
+        });
+        if (probe.ok) {
+          const body = await probe.json();
+          if (Array.isArray(body.workspaces) && body.workspaces.length > 0) providerNav.style.display = 'flex';
+        }
+      }
+    } catch (_) { /* provider workspace probe is best-effort */ }
   } else {
     const emailEl = document.getElementById('sidebar-email');
     if (emailEl) emailEl.textContent = gbT('cloud-anon-browse', 'Browse anonymously');
@@ -158,7 +187,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     const signupBtn = document.getElementById('sidebar-signup');
     if (signupBtn) signupBtn.style.display = '';
 
-    const isAccountPage = location.pathname.match(/^\/(dashboard|services|invoices|payment-cards|profile|settings|organizations|machines|print3d|llm|domains)(\/|$)/);
+    const isAccountPage = location.pathname.match(/^\/(dashboard|services|invoices|payment-cards|profile|settings|organizations|machines|print3d|llm|domains|admin)(\/|$)/);
     if (isAccountPage) {
       const main = document.querySelector('.mgmt-main');
       if (main && !main.querySelector('.anon-cta-banner')) {

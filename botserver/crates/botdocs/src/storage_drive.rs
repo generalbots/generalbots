@@ -1,5 +1,4 @@
 use chrono::{DateTime, Utc};
-
 use crate::state::DocState;
 use crate::storage_core::{count_words, get_user_docs_path};
 use crate::storage_docx_source::{DocxPackage, DocxRegenerate};
@@ -16,7 +15,7 @@ pub use crate::storage_drive_listing::{delete_document_from_drive, list_document
 /// Document fields persisted beside the HTML body. The editor's title+content
 /// autosave must never erase them, so every write merges the previous
 /// sidecar and a full `Document` save overlays its own values.
-const DOC_META_EXTRAS: [&str; 9] = [
+pub(crate) const DOC_META_EXTRAS: [&str; 9] = [
     "collaborators",
     "track_changes",
     "track_changes_enabled",
@@ -34,6 +33,8 @@ const DOC_META_EXTRAS: [&str; 9] = [
 /// file's live links. Fail closed: the save is refused when revocation fails,
 /// otherwise the link would publish the new bytes to its old audience.
 fn revoke_public_links(state: &DocState, key: &str) -> Result<(), String> {
+    #[cfg(test)]
+    if state.skip_public_link_revocation { return Ok(()); }
     botdrive::drive_handlers::revoke_links_for_pool(&state.pool, &state.bucket_name, key)
 }
 
@@ -297,9 +298,9 @@ async fn save_document_with_extras(
         .await
         .map_err(|e| DocsSaveError::Failed(format!("Failed to save metadata: {e}")))?;
 
-    // #2042 — keep the .docx sibling in step with the HTML for documents that
-    // came from a DOCX. Without this a plain editor save never refreshed the
-    // package, so the next export rebuilt from HTML. The Drive copy is checked
+    // #2042 — keep the .docx sibling in step with the body. A brand-new
+    // document gets its default DOCX package generated here; an imported one
+    // is patched so its formatting stays intact. The Drive copy is checked
     // too, because after a restart the process cache is empty.
     let docx_path = format!("{base_path}/{doc_id}.docx");
     let docx = crate::storage_drive_package::refresh_package(
@@ -417,7 +418,6 @@ pub async fn load_document_from_drive(
         .and_then(|s| DateTime::parse_from_rfc3339(s).ok())
         .map(|d| d.with_timezone(&Utc))
         .unwrap_or_else(Utc::now);
-
     Ok(Some(Document {
         id: doc_id.to_string(),
         title,
@@ -444,7 +444,7 @@ pub async fn load_document_from_drive(
         classification: meta_field(&meta, "classification"),
     }))
 }
-
 #[cfg(test)]
 #[path = "storage_drive_revision_tests.rs"] mod revision_tests;
 #[cfg(test)] #[path = "storage_drive_cold_save_tests.rs"] mod cold_save_tests;
+#[cfg(test)] #[path = "storage_drive_import_rebuild_tests.rs"] mod import_rebuild_tests;

@@ -51,6 +51,7 @@ fn status_badges_map_each_known_status_and_fall_back_to_unknown() {
     let cases = [
         ("open", "Open", "badge-primary"),
         ("pending", "Pending", "badge-warning"),
+        ("in_progress", "In progress", "badge-info"),
         ("resolved", "Resolved", "badge-success"),
         ("closed", "Closed", "badge-secondary"),
     ];
@@ -60,7 +61,7 @@ fn status_badges_map_each_known_status_and_fall_back_to_unknown() {
         assert!(badge.contains(class), "status={status} badge={badge}");
     }
 
-    for unknown in ["Open", "in_progress", ""] {
+    for unknown in ["Open", "closed ", ""] {
         assert_eq!(
             status_badge(unknown),
             "<span class=\"badge\">Unknown</span>",

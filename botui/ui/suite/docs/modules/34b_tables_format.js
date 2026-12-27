@@ -51,6 +51,12 @@
         if (kind === "full") return borders.test(prop) || backgrounds.test(prop) || (tag === "th" && prop === "color");
         return false;
       });
+      if ((kind === "banded" || kind === "full") && node.getAttribute && node.getAttribute("bgcolor") !== null) {
+        node.removeAttribute("bgcolor");
+      }
+      if ((kind === "banded" || kind === "full") && node.getAttribute && node.getAttribute("background") !== null) {
+        node.removeAttribute("background");
+      }
     });
   }
   function stripRefBackground(ref) {
@@ -244,6 +250,7 @@
     var design = NS.resolveDesign(table);
     return cloneCommit(table, function (clone) {
       stripInlineDesignProps(clone, "border");
+      if (!design.borders && NS.clearDesignOverrides) NS.clearDesignOverrides(clone, false);
       NS.setDesignState(clone, { borders: !design.borders });
     });
   };
@@ -327,7 +334,11 @@
     var key = String(name || "").replace(/^docs-tbl-style-/, "");
     if (!NS.STYLE_PRESETS || !NS.STYLE_PRESETS[key]) return false;
     var applied = cloneCommit(table, function (clone) {
+      if (NS.clearDesignOverrides) NS.clearDesignOverrides(clone, true);
       stripInlineDesignProps(clone, "full");
+      ownNodes(clone, "td,th").forEach(function (cell) {
+        NS.toggleClass(cell, "docs-cell-shade", false);
+      });
       NS.setDesignState(clone, { style: key });
     });
     if (applied) {
@@ -401,6 +412,7 @@
     if (/^(none|transparent)$/i.test(value)) value = "";
     sel.model.placements.forEach(function (p) {
       if (sel.indexes.indexOf(p.ref._idx) < 0) return;
+      refClass(p.ref, "docs-cell-shade", false);
       refSetStyleProp(p.ref, "background-color", value);
     });
     var applied = commit(sel.model);

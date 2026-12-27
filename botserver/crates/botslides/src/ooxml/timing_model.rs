@@ -2,6 +2,8 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
+use super::scan::ShapeIdentityIssue;
+
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct ShapeIndexEntry {
     /// Drawing object kind (`sp`, `grpSp`, `pic`, `cxnSp`, `graphicFrame`, ...).
@@ -37,6 +39,29 @@ pub struct ConnectorLink {
     pub target_id: u32,
 }
 
+/// Authored transform of one `p:grpSp` (#4847). Offsets/extents are EMU in the
+/// group's parent coordinate space; `ch_*` is the child coordinate space the
+/// group's direct children use.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct GroupFrame {
+    pub id: u32,
+    /// Shape ids of enclosing `p:grpSp` groups, outermost first. Empty for a
+    /// top-level group.
+    pub parent_groups: Vec<u32>,
+    pub off_emu: (i64, i64),
+    pub ext_emu: (i64, i64),
+    pub ch_off_emu: (i64, i64),
+    pub ch_ext_emu: (i64, i64),
+    /// Raw `a:xfrm/@rot` in 1/60000 degree units.
+    pub rotation_raw: i64,
+    pub flip_h: bool,
+    pub flip_v: bool,
+    /// False when the group has no readable `a:xfrm`/off/ext/chOff/chExt.
+    pub transform_valid: bool,
+    /// Byte ranges of the parent `a:off` x and y attribute values.
+    pub off_ranges: Option<((usize, usize), (usize, usize))>,
+}
+
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct TriggerInfo {
     pub timing_node: Option<u32>,
@@ -58,9 +83,14 @@ pub struct TransitionInfo {
 
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct TimingInfo {
+    /// Duplicate or malformed persisted drawing-object ids on the slide. When
+    /// present, `shape_index` is empty and shape/structural addressing refuses.
+    pub shape_identity_issue: Option<ShapeIdentityIssue>,
     /// Every nonvisual shape id of the slide, including group ids and objects
     /// outside `p:sp`, keyed by id (never by sibling position).
     pub shape_index: BTreeMap<u32, ShapeIndexEntry>,
+    /// Authored transforms of `p:grpSp` groups, keyed by persisted group id.
+    pub groups: BTreeMap<u32, GroupFrame>,
     pub effect_targets: Vec<EffectTarget>,
     /// Every shape id referenced by `p:spTgt`, `p:bld*`, connectors, triggers or
     /// paragraph ranges.

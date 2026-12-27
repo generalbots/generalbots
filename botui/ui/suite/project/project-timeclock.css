@@ -1,0 +1,120 @@
+/* #4533 — Timeclock daily-hours review inside Project actuals. */
+
+.project-timeclock-review {
+    margin-top: 0.75rem;
+    border-top: 1px solid var(--border-color);
+    padding-top: 0.75rem;
+}
+
+.project-timeclock-panel {
+    display: flex;
+    flex-direction: column;
+    gap: 0.5rem;
+}
+
+.project-timeclock-head h4,
+.project-timeclock-conflicts h4,
+.project-timeclock-unassigned h4,
+.project-timeclock-link h4 {
+    margin: 0 0 0.25rem;
+    font-size: var(--id-text-sm);
+    color: var(--id-ink);
+}
+
+.project-timeclock-actions,
+.project-timeclock-link-fields {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-end;
+    gap: 0.5rem;
+}
+
+.project-timeclock-link-fields {
+    padding: 0.5rem;
+    border: 1px solid var(--border-color);
+    border-radius: var(--id-radius-sm);
+    background: var(--id-paper);
+}
+
+.project-timeclock-link-fields .form-input {
+    min-width: 10rem;
+    max-width: 100%;
+}
+
+.project-timeclock-panel .form-input:focus,
+.project-timeclock-panel button:focus-visible {
+    box-shadow: var(--id-focus);
+}
+
+.project-timeclock-table td,
+.project-timeclock-table th {
+    white-space: nowrap;
+}
+
+.project-timeclock-badge {
+    display: inline-block;
+    padding: 0.1rem 0.45rem;
+    border-radius: var(--id-radius-pill);
+    border: 1px solid var(--border-color);
+    font-size: var(--id-text-xs);
+    color: var(--text-secondary);
+    background: var(--id-surface-solid);
+}
+
+.project-timeclock-badge[data-status="ready"] {
+    color: var(--id-accent);
+    border-color: var(--id-accent);
+}
+
+.project-timeclock-badge[data-status="conflict"] {
+    color: var(--id-danger);
+    border-color: var(--id-danger);
+    background: var(--id-danger-soft);
+}
+
+.project-timeclock-badge[data-status="no_change"] {
+    color: var(--id-success);
+    border-color: var(--id-success);
+}
+
+.project-timeclock-conflicts,
+.project-timeclock-unassigned {
+    padding: 0.5rem;
+    border: 1px solid var(--border-color);
+    border-radius: var(--id-radius-sm);
+    background: var(--id-paper);
+}
+
+.project-timeclock-conflicts {
+    border-color: var(--id-danger-line);
+}
+
+.project-timeclock-conflicts ul,
+.project-timeclock-unassigned ul {
+    margin: 0;
+    padding-left: 1.15rem;
+    font-size: var(--id-text-xs);
+    color: var(--text-secondary);
+}
+
+.project-timeclock-empty,
+.project-timeclock-error {
+    font-size: var(--id-text-xs);
+    color: var(--text-secondary);
+}
+
+.project-timeclock-error {
+    color: var(--id-danger);
+}
+
+@media (max-width: 720px) {
+    .project-timeclock-actions,
+    .project-timeclock-link-fields {
+        flex-direction: column;
+        align-items: stretch;
+    }
+
+    .project-timeclock-table {
+        min-width: 34rem;
+    }
+}

@@ -46,6 +46,31 @@ pub fn resolve_user_role(pool: &DbPool, user_id: Uuid) -> String {
         }
     };
 
+    // The login resolver and the directory authorization helpers treat the
+    // canonical `users.is_admin` flag as an administrator. Honour the same flag
+    // here so `/api/auth` does not report `user` for an account whose login
+    // session carries `roles: ["admin"]`.
+    #[derive(diesel::QueryableByName)]
+    struct AdminFlag {
+        #[diesel(sql_type = diesel::sql_types::Bool)]
+        is_admin: bool,
+    }
+    let flag_admin = diesel::sql_query(
+        "SELECT COALESCE(is_admin, FALSE) AS is_admin \
+         FROM users WHERE id = $1 AND COALESCE(is_active, TRUE) = TRUE LIMIT 1",
+    )
+    .bind::<diesel::sql_types::Uuid, _>(user_id)
+    .get_result::<AdminFlag>(&mut conn)
+    .optional()
+    .ok()
+    .flatten()
+    .map(|row| row.is_admin)
+    .unwrap_or(false);
+    if flag_admin {
+        debug!("resolve_user_role: user {user_id} is admin via users.is_admin");
+        return ROLE_ADMIN.to_string();
+    }
+
     let group_ids: Vec<Uuid> = rbac_user_groups::table
         .filter(rbac_user_groups::user_id.eq(user_id))
         .select(rbac_user_groups::group_id)
@@ -126,9 +151,6 @@ pub fn resolve_user_role_for_bot(
     bot_id: Uuid,
     session_org: Option<Uuid>,
 ) -> String {
-    if resolve_user_role(pool, user_id) != ROLE_ADMIN {
-        return ROLE_USER.to_string();
-    }
     let mut conn = match pool.get() {
         Ok(c) => c,
         Err(e) => {
@@ -161,6 +183,17 @@ pub fn resolve_user_role_for_bot(
         #[diesel(sql_type = diesel::sql_types::BigInt)]
         count: i64,
     }
+    let is_org_member = |conn: &mut diesel::PgConnection, org: Uuid| -> bool {
+        diesel::sql_query(
+            "SELECT COUNT(*) AS count FROM user_organizations \
+             WHERE user_id = $1 AND org_id = $2",
+        )
+        .bind::<diesel::sql_types::Uuid, _>(user_id)
+        .bind::<diesel::sql_types::Uuid, _>(org)
+        .get_result::<CountRow>(conn)
+        .map(|row| row.count > 0)
+        .unwrap_or(false)
+    };
     let is_tenant_admin = |conn: &mut diesel::PgConnection, org: Uuid| -> bool {
         diesel::sql_query(
             "SELECT COUNT(*) AS count FROM user_organizations \
@@ -174,8 +207,10 @@ pub fn resolve_user_role_for_bot(
         .unwrap_or(false)
     };
 
+    // Platform admin: any membership in the reserved root organisation
+    // (`slug = 'default'`), matching `platform_admin::is_platform_admin`.
     if let Some(root) = root_org {
-        if is_tenant_admin(&mut conn, root) {
+        if is_org_member(&mut conn, root) {
             return ROLE_ADMIN.to_string();
         }
     }

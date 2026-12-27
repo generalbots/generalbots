@@ -8,3 +8,6 @@ weather-hourly-wind = 风速 { $value }
 weather-hourly-summary = 预报摘要
 weather-hourly-copied = 已复制预报摘要。
 weather-hourly-copy-manual = 请手动复制所选的预报摘要。
+weather-use-location = 使用我的位置
+weather-fixture-location = 示例位置
+weather-fixture-notice = 示例数据 — 实时天气服务不可用。

@@ -305,4 +305,5 @@ pub fn configure_billing_api_routes() -> Router<Arc<BillingApiState>> {
         .route("/api/billing/tax-rates", get(list_tax_rates))
         .route("/api/billing/recurring", get(list_recurring))
         .merge(crate::credit_review::configure_credit_review_routes())
+        .merge(crate::reconciliation::configure_reconciliation_routes())
 }

@@ -7,7 +7,7 @@
 use chrono::{DateTime, Utc};
 
 use super::model::{CollabError, CollabKey, CollabRecord};
-use super::operations::{put_model, put_permissions, transition_review};
+use super::operations::{put_model, put_permissions, replace_block, transition_review};
 use super::permissions::{Capability, PermissionsMatrix};
 use super::review::ReviewStatus;
 use super::store::{
@@ -38,6 +38,16 @@ fn key(branch: &str, owner: &str, document: &str) -> Option<CollabKey> {
 
 fn model(value: &str) -> serde_json::Value {
     serde_json::json!({ "doc": { "text": value }, "ops": [] })
+}
+
+fn blocks_model(a: &str, b: &str) -> serde_json::Value {
+    serde_json::json!({
+        "doc": { "blocks": [
+            { "id": "a", "text": a },
+            { "id": "b", "text": b }
+        ] },
+        "ops": []
+    })
 }
 
 fn owner() -> crate::access_control::Role {
@@ -295,6 +305,40 @@ async fn a_non_object_model_is_rejected_before_anything_is_written() {
         Err(other) => assert_eq!(format!("{other:?}"), "invalid model expected"),
     }
     assert!(store.is_empty(), "a rejected model must not be persisted");
+}
+
+#[tokio::test]
+async fn typed_edits_rebase_different_blocks_and_retry_is_idempotent() {
+    let Some(key) = key("branch-a", "owner-1", "doc-4831") else { return; };
+    let store = MemoryCollabStateStore::new();
+    let Some(initial) = must(put_model(&store, &key, 0, blocks_model("North", "South"), "Alice", owner(), NOW).await) else { return; };
+    let Some(alice) = must(replace_block(&store, &key, initial.model.version, "alice-op", "a", "North", "North 1", "Alice", owner(), NOW).await) else { return; };
+    let Some(bob) = must(replace_block(&store, &key, initial.model.version, "bob-op", "b", "South", "South 2", "Bob", owner(), NOW).await) else { return; };
+    assert_eq!(bob.model.version, 3);
+    assert_eq!(bob.model.model["doc"]["blocks"][0]["text"], "North 1");
+    assert_eq!(bob.model.model["doc"]["blocks"][1]["text"], "South 2");
+    let Some(retry) = must(replace_block(&store, &key, initial.model.version, "bob-op", "b", "South", "South 2", "Bob", owner(), NOW).await) else { return; };
+    assert_eq!(retry.model.version, bob.model.version);
+    assert_eq!(retry.model.model, bob.model.model);
+    assert_eq!(alice.model.version, 2);
+}
+
+#[tokio::test]
+async fn typed_same_block_conflict_preserves_server_and_missing_target_is_explicit() {
+    let Some(key) = key("branch-a", "owner-1", "doc-4831-conflict") else { return; };
+    let store = MemoryCollabStateStore::new();
+    let Some(initial) = must(put_model(&store, &key, 0, blocks_model("North", "South"), "Alice", owner(), NOW).await) else { return; };
+    let Some(_) = must(replace_block(&store, &key, initial.model.version, "alice-op", "a", "North", "North 1", "Alice", owner(), NOW).await) else { return; };
+    match replace_block(&store, &key, initial.model.version, "bob-op", "a", "North", "North 2", "Bob", owner(), NOW).await {
+        Err(CollabError::OperationConflict { kind: "same_block", .. }) => {}
+        other => panic!("expected same-block conflict, got {other:?}"),
+    }
+    match replace_block(&store, &key, initial.model.version, "missing-op", "gone", "Nope", "New", "Bob", owner(), NOW).await {
+        Err(CollabError::OperationConflict { kind: "missing_target", .. }) => {}
+        other => panic!("expected missing-target conflict, got {other:?}"),
+    }
+    let Some(current) = must(read_record(&store, &key).await) else { return; };
+    assert_eq!(current.model.model["doc"]["blocks"][0]["text"], "North 1");
 }
 
 #[test]

@@ -5,9 +5,7 @@ const PosApp = {
     state: { products: [], cart: [], paymentMethod: 'cash', categories: [], activeCategory: 'all', submitting: false, taxRate: 0, catalogState: 'loading', pendingOrder: null, receiptFor: null, checkoutReference: null },
 
     init() {
-        // The fragment root is the only element that can carry the rate the
-        // server rendered; `#pos-app` never existed, so a configured rate was
-        // silently replaced by the local default.
+        // The fragment root carries the server-rendered tax rate; #pos-app never existed.
         const root = document.querySelector('[data-gb-app="pos"]') || document.body;
         this.state.currency = window.GBMoney
             ? window.GBMoney.normalizeCurrency(root.getAttribute('data-currency'))
@@ -78,10 +76,7 @@ const PosApp = {
     },
 
     authToken() {
-        // The POS API needs the tenant JWT. The suite session token
-        // (`gb_…`) is accepted by suite endpoints but rejected here with
-        // "missing tenant claims", so read the shared management-token
-        // resolver before the shell's access-token helper.
+        // POS needs the tenant JWT; the suite gb_ token is rejected here.
         try {
             if (window.GBSecurity && typeof window.GBSecurity.getToken === 'function') {
                 const live = window.GBSecurity.getToken();
@@ -129,8 +124,7 @@ const PosApp = {
     },
 
     lineCents(price, qty) {
-        // A line is only ever a positive whole number of units; never round a
-        // fraction into a charge that differs from the committed quantity.
+        // A line is only ever a positive whole number of units.
         const q = Number(qty);
         const safeQty = Number.isSafeInteger(q) && q > 0 ? q : 0;
         return this.toCents(price) * safeQty;
@@ -143,7 +137,7 @@ const PosApp = {
     async loadProducts() {
         this.state.catalogState = 'loading';
         try {
-            const data = await this.api('/api/pos/products');
+            const data = await this.api('/api/pos/products', { cache: 'no-store' });
             this.state.products = Array.isArray(data) ? data : (data.items || []);
             this.state.catalogState = 'ready';
             this.buildCategories();

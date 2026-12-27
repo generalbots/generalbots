@@ -57,7 +57,7 @@ pub struct ImportApplyRequest {
 
 /// The routes of the importer, to be merged into the API router.
 pub fn router() -> Router<Arc<AppState>> {
-    Router::new()
+    let router: Router<Arc<AppState>> = Router::new()
         .route(
             "/api/admin/migrations",
             get(super::engine_routes::list).post(super::engine_routes::create_draft),
@@ -102,11 +102,15 @@ pub fn router() -> Router<Arc<AppState>> {
         //   GET      /api/migrations/:job_id/decommission/manifest
         .merge(super::xrm::routes::router())
         .route("/api/migration/inventory", get(inventory))
+        .route("/api/migration/fixture", post(super::fixture::seed))
         .route("/api/migration/import", post(super::bundle_upload::upload))
         .route("/api/migration/imports", get(history))
         .route("/api/migration/import/:import_id/apply", post(apply))
         .route("/api/migration/import/:import_id/report", get(report))
-        .route("/api/migration/import/:import_id/audit", get(audit_events))
+        .route("/api/migration/import/:import_id/audit", get(audit_events));
+    #[cfg(feature = "docs")]
+    let router = router.merge(super::documents::router());
+    router
 }
 
 /// What an import can carry: the accepted shape, the four sections with their
@@ -140,6 +144,15 @@ async fn apply(
         )
         .into_response();
     };
+    #[cfg(feature = "docs")]
+    if super::documents::has_document_dry_run(&state, &scope, &import_id.to_string()).await {
+        return match super::documents::apply_document_import(&state, &scope, &import_id.to_string())
+            .await
+        {
+            Ok(value) => (StatusCode::OK, Json(value)).into_response(),
+            Err(error) => error.into_response(),
+        };
+    }
     match super::bundle_worker::is_registered(&state, &scope, import_id) {
         Ok(false) => {}
         Ok(true) => return super::api_error(
@@ -184,6 +197,34 @@ async fn report(
         )
         .into_response();
     };
+    #[cfg(feature = "docs")]
+    if super::documents::has_document_dry_run(&state, &scope, &import_id.to_string()).await {
+        match super::documents::read_document_report(&state, &scope, &import_id.to_string()).await {
+            Ok(body) => {
+                return (
+                    [
+                        (
+                            header::CONTENT_TYPE,
+                            "application/json; charset=utf-8".to_string(),
+                        ),
+                        (header::CONTENT_DISPOSITION, disposition(&import_id)),
+                        (header::CACHE_CONTROL, "private, max-age=60".to_string()),
+                        (header::X_CONTENT_TYPE_OPTIONS, "nosniff".to_string()),
+                    ],
+                    body,
+                )
+                    .into_response();
+            }
+            Err(_) => {
+                return super::api_error(
+                    &botcore::i18n::locale_from_headers(&headers),
+                    StatusCode::NOT_FOUND,
+                    "error-http-404",
+                )
+                .into_response();
+            }
+        }
+    }
     let phase = params
         .get("phase")
         .map(String::as_str)

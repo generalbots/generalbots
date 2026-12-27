@@ -1,5 +1,4 @@
 use super::*;
-
 pub(crate) fn anonymous_routes() -> Vec<RoutePermission> {
     vec![
         RoutePermission::new("/health", "GET", "").with_anonymous(true),
@@ -59,12 +58,31 @@ pub(crate) fn anonymous_routes() -> Vec<RoutePermission> {
         // Auth routes - login must be anonymous
         RoutePermission::new("/api/auth", "GET", "").with_anonymous(true),
         RoutePermission::new("/api/auth/login", "POST", "").with_anonymous(true),
+        // #4638 — login device pairing claim consumes a short-lived code from
+        // an already signed-in page; start/status stay authenticated.
+        RoutePermission::new("/api/auth/pair/claim", "POST", "").with_anonymous(true),
         RoutePermission::new("/api/cloud/auth/login", "POST", "").with_anonymous(true),
         RoutePermission::new("/api/cloud/auth/signup", "POST", "").with_anonymous(true),
         // #4591 — login provider discovery is anonymous read-only and returns
         // only enabled, usable providers. Admin writes below keep the handler
         // platform-admin gate.
         RoutePermission::new("/api/cloud/auth/providers", "GET", "").with_anonymous(true),
+        // #4593 — Cloud OIDC login start/callback are browser navigations with
+        // no session yet; the handlers verify signed state/nonce/PKCE/claims.
+        RoutePermission::new("/api/cloud/auth/oauth/:provider/start", "GET", "")
+            .with_anonymous(true),
+        RoutePermission::new("/api/cloud/auth/oauth/:provider/callback", "GET", "")
+            .with_anonymous(true),
+        // #4227 — public storefront reads and browser-bound signup selection.
+        // Reads expose only active opted-in sellers and published offers; the
+        // selection writes create no account/customer/auth state.
+        RoutePermission::new("/api/cloud/storefront/providers", "GET", "").with_anonymous(true),
+        RoutePermission::new("/api/cloud/storefront/offers", "GET", "").with_anonymous(true),
+        RoutePermission::new("/api/cloud/storefront/resolve", "GET", "").with_anonymous(true),
+        RoutePermission::new("/api/cloud/storefront/context", "GET", "").with_anonymous(true),
+        RoutePermission::new("/api/cloud/storefront/context", "POST", "").with_anonymous(true),
+        RoutePermission::new("/api/cloud/storefront/context/clear", "POST", "").with_anonymous(true),
+        RoutePermission::new("/api/cloud/storefront/handoff", "GET", "").with_anonymous(true),
         // Cloud dashboard: list the caller's workspace bots (scoped by the
         // JWT claims inside the handler; any authenticated tenant user).
         RoutePermission::new("/api/cloud/bots", "GET", ""),
@@ -116,8 +134,18 @@ pub(crate) fn anonymous_routes() -> Vec<RoutePermission> {
         RoutePermission::new("/api/cloud/admin/server-capacity", "GET", "")
             .with_roles(vec!["Admin".into(), "SuperAdmin".into()]),
         RoutePermission::new("/api/cloud/services", "GET", ""),
+        RoutePermission::new("/api/cloud/services/**", "POST", "")
+            .with_roles(vec!["Admin".into(), "SuperAdmin".into()]),
+        RoutePermission::new("/api/cloud/subscriptions", "GET", ""),
         RoutePermission::new("/api/cloud/invoices", "GET", ""),
         RoutePermission::new("/api/cloud/plans", "GET", ""),
+        // The public auth gate admits anonymous GET /api/cloud/offers before
+        // RBAC (auth_api::public_routes); keep the authenticated catalogue entry
+        // so direct RBAC checks still deny anonymous callers and admit signed-in
+        // tenant users, matching /api/cloud/plans.
+        RoutePermission::new("/api/cloud/offers", "GET", ""),
+        // #4647 — durable platform LLM usage/allowance for the caller's org.
+        RoutePermission::new("/api/cloud/llm/usage", "GET", ""),
         // #4233 — server-priced quote checkout. Creating/reading a quote only
         // returns the caller's own snapshot (the handler checks tenant scope
         // and quote ownership); confirming creates the order/invoice/session
@@ -136,6 +164,13 @@ pub(crate) fn anonymous_routes() -> Vec<RoutePermission> {
         RoutePermission::new("/api/cloud/provider/offers", "POST", ""),
         RoutePermission::new("/api/cloud/provider/offers/**", "PUT", ""),
         RoutePermission::new("/api/cloud/provider/offers/**", "POST", ""),
+        // #4239 — delegated provider workspace/customer operations. Every
+        // handler resolves the caller's provider grant and required scope, so
+        // RBAC admits authenticated callers instead of returning 403 before
+        // the handler can answer with a typed provider error.
+        RoutePermission::new("/api/cloud/provider/workspaces", "GET", ""),
+        RoutePermission::new("/api/cloud/provider/workspaces/**", "GET", ""),
+        RoutePermission::new("/api/cloud/provider/workspaces/**", "POST", ""),
         RoutePermission::new("/api/cloud/payment-cards", "GET", ""),
         RoutePermission::new("/api/cloud/payment-cards", "POST", ""),
         RoutePermission::new("/api/cloud/payment-cards/setup", "POST", ""),
@@ -157,6 +192,13 @@ pub(crate) fn anonymous_routes() -> Vec<RoutePermission> {
         RoutePermission::new("/api/client-errors", "GET", ""),
         RoutePermission::new("/api/client-errors", "POST", ""),
         RoutePermission::new("/api/auth/bootstrap", "POST", "").with_anonymous(true),
+        RoutePermission::new("/api/settings/sample/sign-in", "POST", "").with_anonymous(true),
+        RoutePermission::new("/api/settings/sample/runs/:run/status", "GET", "").with_anonymous(true), RoutePermission::new("/api/settings/sample/runs/:run/records", "GET", "").with_anonymous(true),
+        RoutePermission::new("/api/settings/sample/runs/:run/records/:key/transition", "POST", "").with_anonymous(true), RoutePermission::new("/api/settings/sample/runs/:run/participants/:id/credentials", "POST", "").with_anonymous(true),
+        RoutePermission::new("/api/settings/sample/runs/:run/participants/:id/revoke", "POST", "").with_anonymous(true), RoutePermission::new("/api/settings/sample/runs/:run/reset", "POST", "").with_anonymous(true),
+        RoutePermission::new("/api/settings/sample/runs/:run/drive", "GET", "").with_anonymous(true), RoutePermission::new("/api/settings/sample/runs/:run/drive/content", "GET", "").with_anonymous(true),
+        RoutePermission::new("/api/settings/sample/runs/:run/drive/update", "POST", "").with_anonymous(true),
+        RoutePermission::new("/api/settings/sample/runs/:run/events", "GET", "").with_anonymous(true),
         // Browser extension pairing: the handler verifies and consumes the code.
         RoutePermission::new("/api/ai-accounts/free/pair", "POST", "").with_anonymous(true),
         RoutePermission::new("/api/auth/refresh", "POST", "").with_anonymous(true),
@@ -305,6 +347,27 @@ mod tests {
                 .is_allowed(),
             "discovery must stay read-only"
         );
+        for path in [
+            "/api/cloud/auth/oauth/google/start",
+            "/api/cloud/auth/oauth/google/callback",
+            "/api/cloud/auth/oauth/microsoft/start",
+            "/api/cloud/auth/oauth/microsoft/callback",
+        ] {
+            assert!(
+                manager
+                    .check_route_access(path, "GET", &anonymous)
+                    .await
+                    .is_allowed(),
+                "GET {path} must be public OIDC navigation"
+            );
+            assert!(
+                !manager
+                    .check_route_access(path, "POST", &anonymous)
+                    .await
+                    .is_allowed(),
+                "POST {path} must stay authenticated"
+            );
+        }
 
         let routes = anonymous_routes();
         for (method, path) in [
@@ -338,6 +401,46 @@ mod tests {
                     .await
                     .is_allowed(),
                 "{method} {path} must reach the platform-admin gate"
+            );
+        }
+    }
+
+    #[tokio::test]
+    async fn storefront_public_catalogue_is_anonymous_and_unlisted_writes_stay_denied() {
+        let manager = RbacManager::with_defaults();
+        manager
+            .register_routes(super::super::build_default_route_permissions())
+            .await;
+        let anonymous = AuthenticatedUser::anonymous();
+        for (method, path) in [
+            ("GET", "/api/cloud/storefront/providers"),
+            ("GET", "/api/cloud/storefront/offers"),
+            ("GET", "/api/cloud/storefront/resolve"),
+            ("GET", "/api/cloud/storefront/context"),
+            ("GET", "/api/cloud/storefront/handoff"),
+            ("POST", "/api/cloud/storefront/context"),
+            ("POST", "/api/cloud/storefront/context/clear"),
+        ] {
+            assert!(
+                manager
+                    .check_route_access(path, method, &anonymous)
+                    .await
+                    .is_allowed(),
+                "{method} {path} must admit anonymous signup storefront access"
+            );
+        }
+        for (method, path) in [
+            ("POST", "/api/cloud/storefront/providers"),
+            ("POST", "/api/cloud/storefront/offers"),
+            ("PUT", "/api/cloud/storefront/context"),
+            ("DELETE", "/api/cloud/storefront/context"),
+        ] {
+            assert!(
+                !manager
+                    .check_route_access(path, method, &anonymous)
+                    .await
+                    .is_allowed(),
+                "{method} {path} must stay denied"
             );
         }
     }

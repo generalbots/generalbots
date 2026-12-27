@@ -105,7 +105,7 @@ pub(super) async fn meeting_minutes(
     .load(&mut conn)
     .map_err(db::map_diesel_err)?;
 
-    let attendees = match minutes::list_attendance(headers, meeting_id).await {
+    let attendees = match minutes::list_attendance(headers, axum::extract::Path(meeting_id)).await {
         Ok(Json(value)) => value
             .get("items")
             .and_then(|items| items.as_array())

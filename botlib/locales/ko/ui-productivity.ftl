@@ -1221,3 +1221,7 @@ tasks-deadline-stage-grace = 유예 알림
 tasks-deadline-stage-followup = 후속 확인
 tasks-deadline-stage-escalation = 에스컬레이션
 tasks-deadline-stage-redistribute = 재분배
+tasks-allocation-loading = 오늘의 작업 시간을 불러오는 중…
+tasks-allocation-selected = 선택한 작업
+tasks-allocation-task-today = 오늘 { $minutes }
+tasks-allocation-current = 이 작업이 현재 근무 시간을 받고 있습니다.

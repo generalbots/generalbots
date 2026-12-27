@@ -2,65 +2,55 @@
 
 (function () {
   const HEADER_W = 48;
-
   function grid() {
     if (window.SheetCore && window.SheetCore.getGrid) return window.SheetCore.getGrid();
     return window.SheetVirtualGrid || null;
   }
-
   const wsIndex = window.SheetCore.wsIndex;
-
   function cw(idx) {
     if (window.SheetCore && window.SheetCore.colWidth) return window.SheetCore.colWidth(idx);
     return 96;
   }
-
   function cx(idx) {
     if (window.SheetCore && window.SheetCore.colX) return window.SheetCore.colX(idx);
     return HEADER_W + idx * 96;
   }
-
   function rh(idx) {
     if (window.SheetCore && window.SheetCore.rowHeight) return window.SheetCore.rowHeight(idx);
     return 24;
   }
-
   function chartRowTop(row) {
     let y = 0;
     for (let i = 0; i < row; i++) y += rh(i);
     return y;
   }
-
   function charts() {
     const sheet = window.__LOADED_SHEET;
     if (!sheet || !sheet.worksheets || !sheet.worksheets[wsIndex()]) return [];
     return sheet.worksheets[wsIndex()].charts || [];
   }
-
   function escapeXml(s) {
     return String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&apos;");
   }
-
-  function chartMax(c) {
-    let max = 0;
+  function chartDomain(c) {
+    let min = 0, max = 0;
     c.datasets.forEach(function (d) {
       (d.data || []).forEach(function (v) {
-        const n = Number(v) || 0;
-        if (n > max) max = n;
+        const n = Number(v);
+        if (!Number.isFinite(n)) return;
+        if (n < min) min = n; if (n > max) max = n;
       });
     });
-    return max > 0 ? max * 1.1 : 1;
+    const low = min < 0 ? min * 1.1 : 0, high = max > 0 ? max * 1.1 : 1;
+    return { min: low, max: high > low ? high : low + 1 };
   }
-
   function fmtTick(v) {
     const n = Number(v) || 0;
     const opts = { maximumFractionDigits: Math.abs(n) >= 1000 ? 1 : 2 };
     if (typeof window.gbFormatNumber === "function") return window.gbFormatNumber(n, opts);
     return new Intl.NumberFormat(undefined, opts).format(n);
   }
-
   const LABEL_FILL = "var(--sheet-fg, var(--id-ink))";
-
   function chartText(key, fallback, params) {
     let text = fallback;
     if (typeof window.gbT === "function") text = window.gbT(key, fallback, params);
@@ -72,17 +62,14 @@
     }
     return text;
   }
-
-  function drawYAxis(svgParts, pad, plotH, max, w) {
-    const ticks = 4;
+  function drawYAxis(svgParts, pad, plotH, domain, w) {
+    const ticks = 4, span = domain.max - domain.min;
     for (let i = 0; i <= ticks; i++) {
-      const val = (max / ticks) * i;
-      const y = pad.t + plotH - (i / ticks) * plotH;
+      const val = domain.min + (span / ticks) * i, y = pad.t + plotH - (i / ticks) * plotH;
       svgParts.push('<line x1="' + pad.l + '" y1="' + y + '" x2="' + (w - pad.r) + '" y2="' + y + '" style="stroke:var(--sheet-border, var(--id-line))" stroke-width="0.5"/>');
       svgParts.push('<text x="' + (pad.l - 4) + '" y="' + (y + 3) + '" style="fill:' + LABEL_FILL + '" font-size="10" text-anchor="end">' + escapeXml(fmtTick(val)) + '</text>');
     }
   }
-
   function drawLegend(svgParts, c, w, y) {
     const sets = c.datasets || [];
     if (!sets.length) return;
@@ -96,9 +83,8 @@
       if (x > w - 20) break;
     }
   }
-
   function barChart(c, w, h) {
-    const max = chartMax(c);
+    const domain = chartDomain(c), span = domain.max - domain.min;
     const labels = c.labels && c.labels.length ? c.labels : (c.datasets[0] && c.datasets[0].data ? c.datasets[0].data.map(function (_, i) { return String(i + 1); }) : []);
     const pad = { l: 42, r: 10, t: 22, b: 34 };
     const plotW = Math.max(10, w - pad.l - pad.r);
@@ -107,7 +93,8 @@
     parts.push('<svg xmlns="http://www.w3.org/2000/svg" width="' + w + '" height="' + h + '" viewBox="0 0 ' + w + ' ' + h + '">');
     parts.push('<rect width="100%" height="100%" style="fill:var(--sheet-bg, var(--id-surface-solid))" rx="5"/>');
     parts.push('<text x="' + (w / 2) + '" y="15" style="fill:' + LABEL_FILL + '" font-size="12" font-weight="600" text-anchor="middle" font-family="sans-serif">' + escapeXml(c.title || chartText("sheet-charting-default-title", "Chart")) + '</text>');
-    drawYAxis(parts, pad, plotH, max, w);
+    drawYAxis(parts, pad, plotH, domain, w);
+    const zeroY = pad.t + plotH - ((0 - domain.min) / span) * plotH;
     const count = Math.max(labels.length, 1);
     const series = c.datasets.length || 1;
     const groupW = plotW / count;
@@ -116,9 +103,10 @@
       for (let sIdx = 0; sIdx < c.datasets.length; sIdx++) {
         const d = c.datasets[sIdx];
         const v = Number((d.data || [])[i] || 0);
-        const bh = Math.max(0, (v / max) * plotH);
+        const valueY = pad.t + plotH - ((v - domain.min) / span) * plotH;
+        const y = Math.min(zeroY, valueY);
+        const bh = Math.abs(zeroY - valueY);
         const x = pad.l + i * groupW + (groupW * 0.15) + sIdx * barW;
-        const y = pad.t + plotH - bh;
         parts.push('<rect x="' + x + '" y="' + y + '" width="' + Math.max(1, barW - 1) + '" height="' + bh + '" style="fill:' + escapeXml(d.color || "var(--id-accent)") + '"/>');
       }
       if (labels[i] != null) {
@@ -129,9 +117,8 @@
     parts.push('</svg>');
     return parts.join("");
   }
-
   function lineChart(c, w, h) {
-    const max = chartMax(c);
+    const domain = chartDomain(c), span = domain.max - domain.min;
     const labels = c.labels && c.labels.length ? c.labels : (c.datasets[0] && c.datasets[0].data ? c.datasets[0].data.map(function (_, i) { return String(i + 1); }) : []);
     const pad = { l: 42, r: 10, t: 22, b: 34 };
     const plotW = Math.max(10, w - pad.l - pad.r);
@@ -140,7 +127,7 @@
     parts.push('<svg xmlns="http://www.w3.org/2000/svg" width="' + w + '" height="' + h + '" viewBox="0 0 ' + w + ' ' + h + '">');
     parts.push('<rect width="100%" height="100%" style="fill:var(--sheet-bg, var(--id-surface-solid))" rx="5"/>');
     parts.push('<text x="' + (w / 2) + '" y="15" style="fill:' + LABEL_FILL + '" font-size="12" font-weight="600" text-anchor="middle">' + escapeXml(c.title || chartText("sheet-charting-default-title", "Chart")) + '</text>');
-    drawYAxis(parts, pad, plotH, max, w);
+    drawYAxis(parts, pad, plotH, domain, w);
     const count = Math.max(labels.length, 1);
     for (let sIdx = 0; sIdx < c.datasets.length; sIdx++) {
       const d = c.datasets[sIdx];
@@ -148,7 +135,7 @@
       let pts = [];
       for (let i = 0; i < data.length; i++) {
         const x = pad.l + (data.length === 1 ? plotW / 2 : (i / (count - 1 || 1)) * plotW);
-        const y = pad.t + plotH - ((Number(data[i]) || 0) / max) * plotH;
+        const y = pad.t + plotH - ((((Number(data[i]) || 0) - domain.min) / span) * plotH);
         pts.push(x + "," + y);
       }
       parts.push('<polyline points="' + pts.join(" ") + '" fill="none" style="stroke:' + escapeXml(d.color || "var(--id-accent)") + '" stroke-width="2"/>');
@@ -279,11 +266,11 @@
   }
 
   function reloadWorkbook() {
-    return fetch("/api/sheet/load?id=" + encodeURIComponent(chartSheetId()))
+    return fetch("/api/sheet/load?id=" + encodeURIComponent(chartSheetId()), { credentials: "same-origin" })
       .then(function (r) { return r.json(); })
       .then(function (sheet) {
         if (sheet && !sheet.error) window.__LOADED_SHEET = sheet;
-        renderAll();
+        (window.SheetCharting && window.SheetCharting.renderAll ? window.SheetCharting.renderAll : renderAll)();
         return sheet;
       })
       .catch(function () { return null; });
@@ -319,6 +306,8 @@
   function makeInteractable(layer, chart) {
     layer.style.pointerEvents = "auto";
     layer.style.cursor = "move";
+    layer.tabIndex = 0; layer.setAttribute("role", "group");
+    layer.setAttribute("aria-label", chart.title || chartText("sheet-charting-default-title", "Chart"));
 
     const handle = document.createElement("div");
     handle.className = "ss-chart-resize";
@@ -371,13 +360,15 @@
       beginDrag(event, "resize");
     });
     layer.title = chartText("sheet-charting-edit-hint-basic", "Double-click to edit");
-    layer.addEventListener("dblclick", function (event) {
-      event.preventDefault();
-      event.stopPropagation();
+    const openEditor = function (event) {
+      event.preventDefault(); event.stopPropagation();
       if (!window.SheetChartEditor) return;
-      window.SheetChartEditor.open(chart, layer, function (changes) {
-        updateChart(chart, changes);
-      });
+      window.SheetChartEditor.open(chart, layer, function (changes) { updateChart(chart, changes); });
+    };
+    layer.addEventListener("dblclick", openEditor);
+    layer.addEventListener("keydown", function (event) {
+      if (event.target !== layer || ["Enter", " ", "F2"].indexOf(event.key) === -1) return;
+      openEditor(event);
     });
   }
 
@@ -393,7 +384,7 @@
       "position:absolute;left:" + cx(pos.col) + "px;top:" + chartRowTop(pos.row) + "px;width:" + w + "px;height:" + h + "px;" +
       "z-index:12;overflow:hidden;border:1px solid var(--sheet-border, var(--id-line));border-radius: var(--id-radius-sm);background:var(--sheet-bg, var(--id-surface-solid));box-shadow:var(--id-shadow-float);pointer-events:none;";
     function plot(width, height) {
-      const model = window.SheetChartRefresh?.model(c);
+      const model = window.SheetChartRefresh?.model(c) || (window.SheetChartingData && typeof window.SheetChartingData.model === "function" ? window.SheetChartingData.model(c) : null);
       const data = model ? { ...c, labels: model.labels, datasets: model.series } : c;
       return c.chart_type === "pie" ? pieChart(data, width, height) : c.chart_type === "line" ? lineChart(data, width, height) : barChart(data, width, height);
     }
@@ -411,9 +402,17 @@
   function renderAll() {
     const g = grid();
     if (!g || !g.bodyInner) return;
-    g.bodyInner.querySelectorAll(".ss-chart-float").forEach(function (el) { el.remove(); });
+    g.bodyInner.querySelectorAll(".ss-chart-float").forEach(function (el) {
+      const chart = el.__sheetChart;
+      const adv = chart && window.SheetCharting && window.SheetCharting.isAdvanced && window.SheetCharting.isAdvanced(chart.chart_type);
+      if (adv && el.getAttribute("data-ss-charting-id")) return;
+      el.remove();
+    });
     const cs = charts();
-    for (let i = 0; i < cs.length; i++) renderChart(cs[i]);
+    for (let i = 0; i < cs.length; i++) {
+      if (window.SheetCharting && window.SheetCharting.isAdvanced && window.SheetCharting.isAdvanced(cs[i].chart_type)) continue;
+      renderChart(cs[i]);
+    }
   }
 
   function wire() {

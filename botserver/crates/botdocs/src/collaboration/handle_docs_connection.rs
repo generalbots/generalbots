@@ -1,5 +1,133 @@
 use super::*;
+use super::frame_fence::{
+    apply_cursor_frame, apply_selection_frame, apply_typing_start_frame, apply_typing_stop_frame,
+    owns_presence_generation,
+};
 use super::send_queue::{coalesce, drain_ready, resync_frame};
+use std::sync::atomic::{AtomicU64, Ordering};
+
+static NEXT_PRESENCE_GENERATION: AtomicU64 = AtomicU64::new(1);
+
+/// Returns a process-unique socket generation used to guard presence teardown.
+pub(super) fn next_presence_generation() -> u64 {
+    NEXT_PRESENCE_GENERATION.fetch_add(1, Ordering::Relaxed)
+}
+
+/// Stamps verified socket identity over any claimed cursor attribution.
+pub(super) fn adopt_frame_identity(
+    collab_msg: &mut CollabMessage,
+    doc_id: &str,
+    user_id: &str,
+    user_name: &str,
+    user_color: &str,
+) {
+    collab_msg.user_id = user_id.to_string();
+    collab_msg.user_name = user_name.to_string();
+    collab_msg.user_color = user_color.to_string();
+    collab_msg.doc_id = doc_id.to_string();
+    collab_msg.timestamp = Utc::now();
+}
+/// Inserts or replaces the one presence row per user (reconnect dedupe).
+pub(super) fn upsert_presence(
+    presence: &mut HashMap<String, Vec<UserPresence>>,
+    doc_id: &str,
+    user_id: &str,
+    user_name: &str,
+    user_color: &str,
+    now: chrono::DateTime<Utc>,
+) {
+    let users = presence.entry(doc_id.to_string()).or_default();
+    users.retain(|member| member.user_id != user_id);
+    users.push(UserPresence {
+        user_id: user_id.to_string(),
+        user_name: user_name.to_string(),
+        user_color: user_color.to_string(),
+        cursor_position: None,
+        last_active: now,
+        status: "active".to_string(),
+    });
+}
+/// Registers a presence row and records which socket generation owns it.
+pub(super) fn register_presence_owner(
+    presence: &mut HashMap<String, Vec<UserPresence>>,
+    owners: &mut HashMap<String, HashMap<String, u64>>,
+    doc_id: &str,
+    user_id: &str,
+    user_name: &str,
+    user_color: &str,
+    now: chrono::DateTime<Utc>,
+    generation: u64,
+) {
+    upsert_presence(
+        presence, doc_id, user_id, user_name, user_color, now,
+    );
+    owners
+        .entry(doc_id.to_string())
+        .or_default()
+        .insert(user_id.to_string(), generation);
+}
+
+/// Removes the presence row only when this socket still owns it. An old
+/// socket's late teardown must not clobber a newer reconnect's row.
+pub(super) fn release_presence_owner(
+    presence: &mut HashMap<String, Vec<UserPresence>>,
+    owners: &mut HashMap<String, HashMap<String, u64>>,
+    doc_id: &str,
+    user_id: &str,
+    generation: u64,
+) -> bool {
+    let current = owners
+        .get(doc_id)
+        .and_then(|room| room.get(user_id))
+        .copied();
+    if current != Some(generation) {
+        return false;
+    }
+    let remove_room = if let Some(room) = owners.get_mut(doc_id) {
+        room.remove(user_id);
+        room.is_empty()
+    } else {
+        false
+    };
+    if remove_room {
+        owners.remove(doc_id);
+    }
+    let remove_users = if let Some(users) = presence.get_mut(doc_id) {
+        users.retain(|member| member.user_id != user_id);
+        users.is_empty()
+    } else {
+        false
+    };
+    if remove_users {
+        presence.remove(doc_id);
+    }
+    true
+}
+
+/// Refreshes activity without emitting a presence frame.
+pub(super) fn touch_presence(
+    presence: &mut HashMap<String, Vec<UserPresence>>,
+    doc_id: &str,
+    user_id: &str,
+    now: chrono::DateTime<Utc>,
+) {
+    if let Some(users) = presence.get_mut(doc_id) {
+        for user in users.iter_mut().filter(|u| u.user_id == user_id) {
+            user.last_active = now;
+        }
+    }
+}
+
+/// Clears one sender's typing row, leaving other peers untouched.
+pub(super) fn clear_typing_for(
+    typing: &mut HashMap<String, Vec<TypingIndicator>>,
+    doc_id: &str,
+    user_id: &str,
+) {
+    if let Some(indicators) = typing.get_mut(doc_id) {
+        indicators.retain(|t| t.user_id != user_id);
+    }
+}
 
 pub(super) async fn handle_docs_connection(
     socket: WebSocket,
@@ -24,17 +152,21 @@ pub(super) async fn handle_docs_connection(
     let user_id_for_send = user_id.clone();
     let user_color = get_random_color();
 
+    let presence_generation = next_presence_generation();
     {
+        let now = Utc::now();
+        let mut owners = get_presence_owners().write().await;
         let mut presence = get_presence().write().await;
-        let users = presence.entry(doc_id.clone()).or_default();
-        users.push(UserPresence {
-            user_id: user_id.clone(),
-            user_name: user_name.clone(),
-            user_color: user_color.clone(),
-            cursor_position: None,
-            last_active: Utc::now(),
-            status: "active".to_string(),
-        });
+        register_presence_owner(
+            &mut *presence,
+            &mut *owners,
+            &doc_id,
+            &user_id,
+            &user_name,
+            &user_color,
+            now,
+            presence_generation,
+        );
     }
 
     let join_msg = CollabMessage {
@@ -106,11 +238,13 @@ pub(super) async fn handle_docs_connection(
             match msg {
                 Ok(Message::Text(text)) => {
                     if let Ok(mut collab_msg) = serde_json::from_str::<CollabMessage>(&text) {
-                        collab_msg.user_id = user_id_clone.clone();
-                        collab_msg.user_name = user_name_clone.clone();
-                        collab_msg.user_color = user_color_clone.clone();
-                        collab_msg.doc_id = doc_id_clone.clone();
-                        collab_msg.timestamp = Utc::now();
+                        adopt_frame_identity(
+                            &mut collab_msg,
+                            &doc_id_clone,
+                            &user_id_clone,
+                            &user_name_clone,
+                            &user_color_clone,
+                        );
 
                         // #3012 — a delta that changes the body needs an
                         // editing grant. Without this check a commenter's
@@ -132,36 +266,76 @@ pub(super) async fn handle_docs_connection(
                             }
                         }
 
+                        // A newer socket for this user owns the room row now;
+                        // ignore late frames from the superseded connection
+                        // until it closes.
+                        let owners = get_presence_owners().read().await;
+                        if !owns_presence_generation(
+                            &owners,
+                            &doc_id_clone,
+                            &user_id_clone,
+                            presence_generation,
+                        ) {
+                            log::debug!(
+                                "docs collab: ignored stale socket frame for {user_id_clone} on {doc_id_clone}"
+                            );
+                            continue;
+                        }
+
+                        if collab_msg.msg_type == "ping" {
+                            let now = Utc::now();
+                            let mut presence = get_presence().write().await;
+                            touch_presence(
+                                &mut *presence,
+                                &doc_id_clone,
+                                &user_id_clone,
+                                now,
+                            );
+                            continue;
+                        }
+
                         match collab_msg.msg_type.as_str() {
                             "cursor" => {
                                 let mut presence = get_presence().write().await;
-                                if let Some(users) = presence.get_mut(&doc_id_clone) {
-                                    for user in users.iter_mut() {
-                                        if user.user_id == user_id_clone {
-                                            user.cursor_position = collab_msg.position;
-                                            user.last_active = Utc::now();
-                                        }
-                                    }
+                                if !apply_cursor_frame(
+                                    &mut *presence,
+                                    &owners,
+                                    &doc_id_clone,
+                                    &user_id_clone,
+                                    presence_generation,
+                                    collab_msg.position,
+                                    Utc::now(),
+                                ) {
+                                    continue;
                                 }
                             }
                             "typing_start" => {
                                 if let Some(pos) = collab_msg.position {
                                     let mut typing = get_typing().write().await;
-                                    let indicators =
-                                        typing.entry(doc_id_clone.clone()).or_default();
-                                    indicators.retain(|t| t.user_id != user_id_clone);
-                                    indicators.push(TypingIndicator {
-                                        user_id: user_id_clone.clone(),
-                                        user_name: user_name_clone.clone(),
-                                        position: pos,
-                                        started_at: Utc::now(),
-                                    });
+                                    if !apply_typing_start_frame(
+                                        &mut *typing,
+                                        &owners,
+                                        &doc_id_clone,
+                                        &user_id_clone,
+                                        &user_name_clone,
+                                        presence_generation,
+                                        pos,
+                                        Utc::now(),
+                                    ) {
+                                        continue;
+                                    }
                                 }
                             }
                             "typing_stop" => {
                                 let mut typing = get_typing().write().await;
-                                if let Some(indicators) = typing.get_mut(&doc_id_clone) {
-                                    indicators.retain(|t| t.user_id != user_id_clone);
+                                if !apply_typing_stop_frame(
+                                    &mut *typing,
+                                    &owners,
+                                    &doc_id_clone,
+                                    &user_id_clone,
+                                    presence_generation,
+                                ) {
+                                    continue;
                                 }
                             }
                             "selection" => {
@@ -169,22 +343,27 @@ pub(super) async fn handle_docs_connection(
                                     if let Ok(sel_data) =
                                         serde_json::from_str::<serde_json::Value>(content)
                                     {
-                                        let mut selections = get_selections().write().await;
-                                        let sels =
-                                            selections.entry(doc_id_clone.clone()).or_default();
-                                        sels.retain(|s| s.user_id != user_id_clone);
-
-                                        if let (Some(start), Some(end)) = (
+                                        let bounds = match (
                                             sel_data.get("start").and_then(|v| v.as_u64()),
                                             sel_data.get("end").and_then(|v| v.as_u64()),
                                         ) {
-                                            sels.push(SelectionInfo {
-                                                user_id: user_id_clone.clone(),
-                                                user_name: user_name_clone.clone(),
-                                                user_color: user_color_clone.clone(),
-                                                start_position: start as usize,
-                                                end_position: end as usize,
-                                            });
+                                            (Some(start), Some(end)) => {
+                                                Some((start as usize, end as usize))
+                                            }
+                                            _ => None,
+                                        };
+                                        let mut selections = get_selections().write().await;
+                                        if !apply_selection_frame(
+                                            &mut *selections,
+                                            &owners,
+                                            &doc_id_clone,
+                                            &user_id_clone,
+                                            &user_name_clone,
+                                            &user_color_clone,
+                                            presence_generation,
+                                            bounds,
+                                        ) {
+                                            continue;
                                         }
                                     }
                                 }
@@ -304,18 +483,26 @@ pub(super) async fn handle_docs_connection(
         _ = send_task => {}
     }
 
-    {
+    let released = {
+        let mut owners = get_presence_owners().write().await;
         let mut presence = get_presence().write().await;
-        if let Some(users) = presence.get_mut(&doc_id_leave) {
-            users.retain(|u| u.user_id != user_id_leave);
-        }
+        release_presence_owner(
+            &mut *presence,
+            &mut *owners,
+            &doc_id_leave,
+            &user_id_leave,
+            presence_generation,
+        )
+    };
+    if !released {
+        // A newer socket owns this user now; its typing, selection and roster
+        // row must survive this socket's teardown.
+        return;
     }
 
     {
         let mut typing = get_typing().write().await;
-        if let Some(indicators) = typing.get_mut(&doc_id_leave) {
-            indicators.retain(|t| t.user_id != user_id_leave);
-        }
+        clear_typing_for(&mut *typing, &doc_id_leave, &user_id_leave);
     }
 
     {

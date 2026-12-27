@@ -40,6 +40,10 @@ pub enum SaveBackCode {
     /// The public links of the key could not be revoked before the overwrite
     /// (GHSA-7g4m-qrx4-c49j). Fail closed: nothing was uploaded.
     LinkRevokeFailed,
+    /// The remote source changed after it was opened and no longer matches the
+    /// base snapshot, the last write by this process, or the candidate bytes.
+    /// The working model is preserved; the remote file is not overwritten.
+    Conflict,
     /// `put_object` answered an error — the retryable case.
     StorageFailed,
     /// `put_object` did not answer within the attempt budget — also retried.
@@ -56,6 +60,7 @@ impl SaveBackCode {
             Self::WriteDenied => "write_denied",
             Self::ProduceFailed => "produce_failed",
             Self::LinkRevokeFailed => "link_revoke_failed",
+            Self::Conflict => "conflict",
             Self::StorageFailed => "storage_failed",
             Self::TimedOut => "write_timeout",
             Self::RetryExhausted => "retry_exhausted",
@@ -272,6 +277,16 @@ pub struct PendingWriteRecord {
     pub attempts: u32,
     /// True when the retry budget is spent and the record is a tombstone.
     pub terminal: bool,
+    /// SHA-256 of the opened source package when the attempt was scheduled, so
+    /// a restarted process can detect a changed remote revision (#4693).
+    #[serde(default)]
+    pub source_revision: Option<String>,
+    /// Stable identity of the edit operation that owed this write.
+    #[serde(default)]
+    pub operation_id: Option<String>,
+    /// True when the write targets the opened file in place (not a sibling).
+    #[serde(default)]
+    pub target_in_place: bool,
     pub updated_at: chrono::DateTime<chrono::Utc>,
 }
 

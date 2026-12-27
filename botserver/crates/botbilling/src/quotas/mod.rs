@@ -1,4 +1,5 @@
 pub(crate) use crate::{BillingError, LimitValue, UsageMetric};
+pub(crate) use botlib::db_pool::DbPool;
 pub(crate) use std::collections::HashMap;
 pub(crate) use std::sync::Arc;
 pub(crate) use tokio::sync::RwLock;
@@ -6,11 +7,27 @@ pub(crate) use uuid::Uuid;
 
 pub struct QuotaManager {
     usage_cache: Arc<RwLock<HashMap<Uuid, OrganizationQuotas>>>,
+    /// Durable, shared counter backend (#4645). When present, usage is stored
+    /// in `billing_quota_usage` and read/written atomically for every replica;
+    /// the in-memory map above remains only the plan/limit metadata cache.
+    db_pool: Option<DbPool>,
+    /// Last resolved branch per organization, used to attribute persisted
+    /// usage and to apply `billing_quota_settings` overrides.
+    branch_ids: Arc<RwLock<HashMap<Uuid, Uuid>>>,
     alert_thresholds: Vec<f64>,
     /// Language of the generated alert text (#2094). Background quota checks
     /// have no request to read a locale from, so the manager carries the
     /// workspace default and falls back to English.
     locale: botlib::i18n::Locale,
+}
+
+/// Resolved tenant + plan for a request or background operation.
+#[derive(Debug, Clone)]
+pub struct ResolvedQuotaScope {
+    pub org_id: Uuid,
+    pub branch_id: Option<Uuid>,
+    pub plan_id: String,
+    pub limits: QuotaLimits,
 }
 
 #[derive(Debug, Clone)]
@@ -371,6 +388,144 @@ mod tests {
         assert_eq!(usage.api_calls_today, 0);
         assert!(usage.last_reset.is_none());
     }
+
+    #[tokio::test]
+    async fn free_blocks_message_11_and_api_call_101() {
+        let manager = QuotaManager::new();
+        let org_id = Uuid::new_v4();
+        manager.ensure_organization(org_id, Some("free")).await;
+
+        for attempt in 1..=10 {
+            let result = manager
+                .increment_usage(org_id, UsageMetric::Messages, 1)
+                .await
+                .expect("free message admission");
+            assert!(result.allowed, "free message {attempt} must be allowed");
+        }
+        let eleventh = manager
+            .increment_usage(org_id, UsageMetric::Messages, 1)
+            .await
+            .expect("free message 11 result");
+        assert!(!eleventh.allowed, "free message 11 must be blocked");
+        assert_eq!(eleventh.current, 11);
+        assert_eq!(eleventh.limit, Some(10));
+
+        for attempt in 1..=100 {
+            let result = manager
+                .increment_usage(org_id, UsageMetric::ApiCalls, 1)
+                .await
+                .expect("free api admission");
+            assert!(result.allowed, "free api call {attempt} must be allowed");
+        }
+        let call_101 = manager
+            .increment_usage(org_id, UsageMetric::ApiCalls, 1)
+            .await
+            .expect("free api call 101 result");
+        assert!(!call_101.allowed, "free API call 101 must be blocked");
+        assert_eq!(call_101.limit, Some(100));
+
+        let quotas = manager.get_quotas(org_id).await.expect("quotas exist");
+        assert_eq!(quotas.usage.messages_today, 10);
+        assert_eq!(quotas.usage.api_calls_today, 100);
+    }
+
+    #[tokio::test]
+    async fn standard_unlimited_messages_api_but_capped_other_metrics() {
+        let manager = QuotaManager::new();
+        let org_id = Uuid::new_v4();
+        manager.ensure_organization(org_id, Some("shared")).await;
+
+        let unlimited_message = manager
+            .increment_usage(org_id, UsageMetric::Messages, 1_000_000)
+            .await
+            .expect("standard messages");
+        assert!(unlimited_message.allowed);
+        assert_eq!(unlimited_message.limit, None);
+        let unlimited_api = manager
+            .increment_usage(org_id, UsageMetric::ApiCalls, 1_000_000)
+            .await
+            .expect("standard api");
+        assert!(unlimited_api.allowed);
+        assert_eq!(unlimited_api.limit, None);
+
+        let capped = [
+            (UsageMetric::Bots, 5_u64),
+            (UsageMetric::Users, 5),
+            (UsageMetric::Apps, 5),
+            (UsageMetric::KbDocuments, 100),
+            (UsageMetric::EmailsPerDay, 500),
+            (UsageMetric::BuildsPerDay, 50),
+            (UsageMetric::UploadsPerHour, 50),
+        ];
+        for (metric, cap) in capped {
+            let at_cap = manager
+                .increment_usage(org_id, metric, cap)
+                .await
+                .expect("standard cap admission");
+            assert!(at_cap.allowed, "{metric:?} at cap must be allowed");
+            let over = manager
+                .increment_usage(org_id, metric, 1)
+                .await
+                .expect("standard over cap result");
+            assert!(!over.allowed, "{metric:?} over cap must be blocked");
+            assert_eq!(over.limit, Some(cap));
+        }
+    }
+
+    #[tokio::test]
+    async fn private_cloud_is_unlimited_for_every_metric() {
+        let manager = QuotaManager::new();
+        let org_id = Uuid::new_v4();
+        manager.ensure_organization(org_id, Some("private-cloud")).await;
+
+        for metric in [
+            UsageMetric::Messages,
+            UsageMetric::StorageBytes,
+            UsageMetric::ApiCalls,
+            UsageMetric::Bots,
+            UsageMetric::Users,
+            UsageMetric::KbDocuments,
+            UsageMetric::Apps,
+            UsageMetric::EmailsPerDay,
+            UsageMetric::BuildsPerDay,
+            UsageMetric::UploadsPerHour,
+        ] {
+            let result = manager
+                .increment_usage(org_id, metric, 1_000_000_000)
+                .await
+                .expect("private cloud admission");
+            assert!(result.allowed, "{metric:?} must be unlimited");
+            assert_eq!(result.limit, None);
+        }
+    }
+
+    #[tokio::test]
+    async fn concurrent_free_boundary_admits_exactly_ten_messages() {
+        let manager = Arc::new(QuotaManager::new());
+        let org_id = Uuid::new_v4();
+        manager.ensure_organization(org_id, Some("free")).await;
+
+        let callers = 200usize;
+        let mut handles = Vec::with_capacity(callers);
+        for _ in 0..callers {
+            let manager = Arc::clone(&manager);
+            handles.push(tokio::spawn(async move {
+                manager
+                    .increment_usage(org_id, UsageMetric::Messages, 1)
+                    .await
+                    .map(|result| result.allowed)
+            }));
+        }
+        let mut admitted = 0usize;
+        for handle in handles {
+            if let Ok(Ok(true)) = handle.await {
+                admitted += 1;
+            }
+        }
+        assert_eq!(admitted, 10, "exactly the Free cap must be admitted");
+        let quotas = manager.get_quotas(org_id).await.expect("quotas exist");
+        assert_eq!(quotas.usage.messages_today, 10);
+    }
 }
 
 mod with_thresholds;
@@ -379,7 +534,11 @@ mod quota_manager;
 mod check_and_increment;
 mod bot_slots;
 mod plan_resolution;
+mod persistence;
+mod request_scope;
 
 pub use check_and_increment::*;
 pub use bot_slots::*;
 pub use plan_resolution::*;
+pub use persistence::*;
+pub use request_scope::*;

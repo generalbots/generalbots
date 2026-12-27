@@ -28,6 +28,7 @@
 //! `allow_regenerate:true`, is reported as `regenerated`, and is never labelled
 //! `preserved`.
 
+pub(crate) use payload::apply_package_refusal;
 mod payload;
 mod lower_fidelity;
 mod store;

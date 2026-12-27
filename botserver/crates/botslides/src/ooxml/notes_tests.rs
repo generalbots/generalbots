@@ -1,7 +1,9 @@
 //! Notes page contract: which shapes carry speaker text, which part a slide's
 //! relationship names, and how model lines map onto the body (#3268).
 
-use super::{notes_part, notes_text, parse_notes, plan_notes};
+use super::{
+    notes_backlink, notes_part, notes_part_checked, notes_text, parse_notes, plan_notes,
+};
 use crate::ooxml::plan::ParagraphOp;
 
 fn notes_xml(body: &str) -> String {
@@ -66,6 +68,7 @@ fn a_retyped_note_plans_one_rewrite() {
         plan.shapes[0].paragraphs,
         vec![ParagraphOp::Rewrite {
             index: 0,
+            run: Some(0),
             text: "Talk about beans".to_string()
         }]
     );
@@ -113,4 +116,65 @@ fn a_notes_page_without_a_body_cannot_anchor_new_text() {
     assert!(plan.insert_unanchored);
     let empty = plan_notes(&[], &[]);
     assert!(!empty.insert_unanchored);
+}
+
+#[test]
+fn unexpected_notes_placeholders_mark_the_page_invalid() {
+    let xml = notes_xml(&format!(
+        "{}{}",
+        shape("body", "Talk about rice"),
+        shape("title", "Unexpected title")
+    ));
+    let notes = parse_notes("ppt/notesSlides/notesSlide1.xml", &xml);
+    assert!(
+        notes
+            .invalid
+            .as_deref()
+            .is_some_and(|reason| reason.contains("title")),
+        "{:?}",
+        notes.invalid
+    );
+}
+
+#[test]
+fn multiple_notes_relationships_are_rejected_as_ambiguous() {
+    let rels = "<Relationships>\
+        <Relationship Id=\"rId1\" Type=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships/notesSlide\" Target=\"../notesSlides/notesSlide1.xml\"/>\
+        <Relationship Id=\"rId2\" Type=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships/notesSlide\" Target=\"../notesSlides/notesSlide2.xml\"/>\
+        </Relationships>";
+    let error = notes_part_checked(rels, "ppt/slides/slide1.xml")
+        .expect_err("two notes targets must be refused");
+    assert!(error.contains("multiple notes targets"), "{error}");
+}
+
+#[test]
+fn a_notes_page_backlink_must_point_at_its_slide() {
+    let rels = "<Relationships>\
+        <Relationship Id=\"rId1\" Type=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships/slide\" Target=\"../slides/slide3.xml\"/>\
+        </Relationships>";
+    assert!(notes_backlink(
+        rels,
+        "ppt/notesSlides/notesSlide1.xml",
+        "ppt/slides/slide3.xml"
+    ));
+    assert!(!notes_backlink(
+        rels,
+        "ppt/notesSlides/notesSlide1.xml",
+        "ppt/slides/slide1.xml"
+    ));
+    assert!(!notes_backlink(
+        "<Relationships/>",
+        "ppt/notesSlides/notesSlide1.xml",
+        "ppt/slides/slide3.xml"
+    ));
+}
+
+#[test]
+fn a_field_note_paragraph_is_refused_not_rewritten() {
+    let field_shape = "<p:sp><p:nvSpPr><p:nvPr><p:ph type=\"body\"/></p:nvPr></p:nvSpPr>\
+        <p:txBody><a:p><a:fld id=\"{GUID}\" type=\"slidenum\"><a:t>1</a:t></a:fld></a:p></p:txBody></p:sp>";
+    let xml = notes_xml(field_shape);
+    let notes = parse_notes("ppt/notesSlides/notesSlide1.xml", &xml);
+    let plan = plan_notes(&notes.body, &["2".to_string()]);
+    assert_eq!(plan.field_unsupported, Some(0));
 }

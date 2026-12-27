@@ -139,7 +139,7 @@ async function loadRootTab() {
         currentScope = "bot";
         await loadFiles(path, currentGborgBucket);
     } else {
-        showNotification("Root tab requires an org (.gborg) bucket", "warning");
+        showNotification(driveT("drive-root-requires-org", "Root tab requires an org (.gborg) bucket"), "warning");
     }
 }
 

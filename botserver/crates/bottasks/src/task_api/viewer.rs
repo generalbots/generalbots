@@ -56,27 +56,33 @@ fn non_empty(value: Option<&str>) -> Option<&str> {
     value.map(str::trim).filter(|value| !value.is_empty())
 }
 
-/// The signed-in user's `users.id` from the verified token.
+/// The signed-in user's `users.id` from the verified token, an opaque suite
+/// session cache entry, or the legacy session row.
 ///
 /// The email claim wins because `users.id` is not the directory subject id in
-/// every deployment; the subject is accepted only when it is itself a `users`
-/// row. The suite session cookie is the last resort (desktop edition, where no
-/// claim is minted). Returns `None` for anonymous callers — callers must fail
-/// closed.
+/// every deployment; the subject is accepted only when it folds to a `users`
+/// row. Numeric Zitadel subjects (and opaque `gb_*` cookie sessions) are
+/// canonicalized through the shared UUIDv5 derivation so a cookie-only suite
+/// session resolves to the same owner as a Bearer token. Returns `None` for
+/// anonymous callers — callers must fail closed.
 pub(crate) fn viewer_user_id(conn: &mut PgConnection, headers: &HeaderMap) -> Option<Uuid> {
-    if let Some(email) = botsecurity_core::tenant::email_from_claims(headers) {
+    if let Some(email) = botsecurity_core::tenant::email_from_request(headers) {
         if let Some(id) = user_id_for_email(conn, &email) {
             return Some(id);
         }
     }
-    if let Some(subject) = botsecurity_core::tenant::user_id_from_claims(headers) {
-        if let Ok(id) = Uuid::parse_str(subject.trim()) {
+    if let Some(subject) = botsecurity_core::tenant::user_id_from_request(headers) {
+        if let Some(id) = canonical_subject_uuid(&subject) {
             if user_exists(conn, id) {
                 return Some(id);
             }
         }
     }
     crate::task_api::utils::session_user_id(conn, headers)
+}
+
+fn canonical_subject_uuid(subject: &str) -> Option<Uuid> {
+    botsecurity_core::canonical_identity::canonical_user_id(subject)
 }
 
 fn user_id_for_email(conn: &mut PgConnection, email: &str) -> Option<Uuid> {
@@ -111,8 +117,22 @@ fn user_exists(conn: &mut PgConnection, user_id: Uuid) -> bool {
 
 #[cfg(test)]
 mod tests {
-    use super::{parse_assignee_filter, AssigneeFilter};
+    use super::{canonical_subject_uuid, parse_assignee_filter, AssigneeFilter};
     use uuid::Uuid;
+
+    #[test]
+    fn a_directory_subject_folds_to_the_canonical_users_id() {
+        let numeric = canonical_subject_uuid("380726576955786242")
+            .expect("numeric subject canonicalizes");
+        let expected = Uuid::new_v5(
+            &Uuid::NAMESPACE_DNS,
+            b"zitadel:380726576955786242",
+        );
+        assert_eq!(numeric, expected);
+        let uuid = Uuid::new_v4();
+        assert_eq!(canonical_subject_uuid(&uuid.to_string()), Some(uuid));
+        assert_eq!(canonical_subject_uuid("   "), None);
+    }
 
     #[test]
     fn no_parameter_means_the_whole_branch() {

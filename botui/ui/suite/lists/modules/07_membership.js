@@ -37,11 +37,32 @@
       .replace(/"/g, "&quot;").replace(/'/g, "&#39;");
   }
 
+  function responseError(response) {
+    return response.text().then(function (raw) {
+      var text = String(raw || "").trim();
+      var message = "";
+      try {
+        var body = JSON.parse(text);
+        if (body && typeof body === "object") {
+          message = String(body.message || body.error || body.detail || body.code || "");
+        }
+      } catch (error) { void error; }
+      if (!message && text && text.charAt(0) !== "<" && text.length <= 300) message = text;
+      return message || ("HTTP " + response.status);
+    }).catch(function () {
+      return "HTTP " + response.status;
+    });
+  }
+
   function request(path, options) {
     var init = Object.assign({ credentials: "same-origin" }, options || {});
     if (init.body && !init.headers) init.headers = { "Content-Type": "application/json" };
     return fetch(path, init).then(function (response) {
-      if (!response.ok) throw new Error("HTTP " + response.status);
+      if (!response.ok) {
+        return responseError(response).then(function (message) {
+          throw new Error(message);
+        });
+      }
       return response.status === 204 ? null : response.json();
     });
   }
@@ -134,7 +155,10 @@
           reason: error && error.message ? error.message : String(error),
         });
       })
-      .then(function () { render(options); });
+      .then(function () {
+        render(options);
+        if (typeof window.GBListsRefresh === "function") window.GBListsRefresh();
+      });
   }
 
   /* One membership write plus the history entry that reverses it. Callers
@@ -156,11 +180,15 @@
       });
     };
     var action = op === "remove" ? removeMembership : addMembership;
-    return action().then(function () {
-      undoStackFor(listId).push({
-        listId: listId, op: op, contactId: contactId,
-        email: member.email, name: member.name,
-      });
+    return action().then(function (data) {
+      var unchanged = (op === "add" && data && data.added === false) ||
+        (op === "remove" && data && data.removed === false);
+      if (!unchanged) {
+        undoStackFor(listId).push({
+          listId: listId, op: op, contactId: contactId,
+          email: member.email, name: member.name,
+        });
+      }
       return true;
     });
   }
@@ -260,7 +288,7 @@
     current.error = "";
     current.loadFailed = false;
     stateFor(listId);
-    var list = (window.allLists || []).filter(function (item) { return item.id === listId; })[0];
+    var list = (window.allLists || []).filter(function (item) { return String(item.id) === String(listId); })[0];
     if (els.title) {
       els.title.textContent = (list ? list.name : t("lists-unnamed", "List")) + " · " +
         t("lists-members-title", "Members");

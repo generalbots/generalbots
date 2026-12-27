@@ -32,5 +32,8 @@ pub fn ensure_schema_sync() -> Result<(), (StatusCode, String)> {
     diesel::sql_query("ALTER TABLE vision_analysis ADD COLUMN IF NOT EXISTS evidence JSONB")
         .execute(&mut conn)
         .map_err(db::map_diesel_err)?;
+    if let Err(error) = crate::sample::ensure_sample_fixture(&mut conn) {
+        log::warn!("vision sample fixture skipped: {error}");
+    }
     Ok(())
 }

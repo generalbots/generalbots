@@ -3,6 +3,7 @@ use super::*;
 /// `PATCH /api/player/playlists/{id}` — rename or change visibility.
 pub async fn update_playlist(
     State(state): State<Arc<AppState>>,
+    headers: HeaderMap,
     Path(playlist_id): Path<Uuid>,
     Json(body): Json<serde_json::Value>,
 ) -> Result<Json<serde_json::Value>, (StatusCode, Json<serde_json::Value>)> {
@@ -36,21 +37,31 @@ pub async fn update_playlist(
 
     let result = tokio::task::spawn_blocking(move || {
         let mut conn = pool.get().map_err(|e| format!("Pool error: {e}"))?;
+        let scope = resolve_scope(&headers, &mut conn);
+        if !playlist_accessible(&mut conn, playlist_id, scope)
+            .map_err(|e| format!("Access error: {e}"))?
+        {
+            return Err("Playlist not found".to_string());
+        }
         if let Some(name) = &name {
             diesel::sql_query(
-                "UPDATE player_playlists SET name = $2, updated_at = NOW() WHERE id = $1",
+                "UPDATE player_playlists SET name = $2, updated_at = NOW()
+                 WHERE id = $1 AND branch_id = $3",
             )
             .bind::<diesel::sql_types::Uuid, _>(playlist_id)
             .bind::<diesel::sql_types::Text, _>(name)
+            .bind::<diesel::sql_types::Uuid, _>(scope.branch_id)
             .execute(&mut conn)
             .map_err(|e| format!("Update error: {e}"))?;
         }
         if let Some(visibility) = &visibility {
             diesel::sql_query(
-                "UPDATE player_playlists SET visibility = $2, updated_at = NOW() WHERE id = $1",
+                "UPDATE player_playlists SET visibility = $2, updated_at = NOW()
+                 WHERE id = $1 AND branch_id = $3",
             )
             .bind::<diesel::sql_types::Uuid, _>(playlist_id)
             .bind::<diesel::sql_types::Text, _>(visibility)
+            .bind::<diesel::sql_types::Uuid, _>(scope.branch_id)
             .execute(&mut conn)
             .map_err(|e| format!("Update error: {e}"))?;
         }
@@ -60,13 +71,19 @@ pub async fn update_playlist(
 
     match result {
         Ok(Ok(())) => Ok(Json(serde_json::json!({ "success": true }))),
+        Ok(Err(e)) if e == "Playlist not found" => Err((
+            StatusCode::NOT_FOUND,
+            Json(serde_json::json!({ "error": "Playlist not found" })),
+        )),
         Ok(Err(e)) => Err(db_err(e)),
         Err(e) => Err(db_err(format!("Task join error: {e}"))),
     }
 }
+
 /// `POST /api/player/playlists/{id}/items` — add a media item to a playlist.
 pub async fn add_item(
     State(state): State<Arc<AppState>>,
+    headers: HeaderMap,
     Path(playlist_id): Path<Uuid>,
     Json(body): Json<AddItemRequest>,
 ) -> Result<Json<PlaylistItem>, (StatusCode, Json<serde_json::Value>)> {
@@ -87,10 +104,22 @@ pub async fn add_item(
             Json(serde_json::json!({ "error": "media_path is required" })),
         ));
     }
+    if title.chars().count() > MAX_TITLE_LEN {
+        return Err((
+            StatusCode::BAD_REQUEST,
+            Json(serde_json::json!({ "error": "Item title is too long (max 255 chars)" })),
+        ));
+    }
 
     let pool = state.conn.clone();
     let result = tokio::task::spawn_blocking(move || {
         let mut conn = pool.get().map_err(|e| format!("Pool error: {e}"))?;
+        let scope = resolve_scope(&headers, &mut conn);
+        if !playlist_accessible(&mut conn, playlist_id, scope)
+            .map_err(|e| format!("Access error: {e}"))?
+        {
+            return Err("Playlist not found".to_string());
+        }
 
         let count: i64 = diesel::sql_query(
             "SELECT COUNT(*)::bigint AS count FROM player_playlist_items WHERE playlist_id = $1",
@@ -134,17 +163,25 @@ pub async fn add_item(
 
     match result {
         Ok(Ok(item)) => Ok(Json(item)),
+        Ok(Err(e)) if e == "Playlist not found" => Err((
+            StatusCode::NOT_FOUND,
+            Json(serde_json::json!({ "error": "Playlist not found" })),
+        )),
         Ok(Err(e)) => {
             let status = if e.contains("limit") {
                 StatusCode::CONFLICT
             } else {
                 StatusCode::INTERNAL_SERVER_ERROR
             };
-            Err((status, Json(serde_json::json!({ "error": botsecurity_core::error_sanitizer::log_and_sanitize_json(&e, "botplayer::playlists::update_playlist", None)}))))
+            Err((
+                status,
+                Json(serde_json::json!({
+                    "error": botsecurity_core::error_sanitizer::log_and_sanitize_json(
+                        &e, "botplayer::playlists::add_item", None
+                    )
+                })),
+            ))
         }
-        Err(e) => Err((
-            StatusCode::INTERNAL_SERVER_ERROR,
-            Json(serde_json::json!({ "error": botsecurity_core::error_sanitizer::log_and_sanitize_json(&e, "botplayer::playlists::update_playlist", None) })),
-        )),
+        Err(e) => Err(db_err(format!("Task join error: {e}"))),
     }
 }

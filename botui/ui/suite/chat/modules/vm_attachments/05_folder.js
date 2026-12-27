@@ -267,12 +267,14 @@ function vmGroupAttachments(anchor) {
     saveAll.title = gbT("chat-save-the-folder-to-general-bots-drive-or-an-exte", "Save the folder to General Bots Drive or an external drive");
     saveAll.addEventListener("click", function () {
       var cardConversation = vmConversationIdFromCards(folder);
-      (cardConversation ? Promise.resolve(cardConversation) : vmCurrentConversationId())
-        .then(function (convId) {
-          if (!convId) throw new Error("No active VM");
-          return vmSaveWithMenu(saveAll, convId, vmFolderFileNames(folder));
-        })
-        .catch(vmNotifyError);
+      var doSaveAll = function () {
+        return (cardConversation ? Promise.resolve(cardConversation) : vmCurrentConversationId())
+          .then(function (convId) {
+            if (!convId) throw new Error("No active VM");
+            return vmSaveWithMenu(saveAll, convId, vmFolderFileNames(folder));
+          });
+      };
+      doSaveAll().catch(function (err) { vmNotifyError(err, doSaveAll); });
     });
   }
 

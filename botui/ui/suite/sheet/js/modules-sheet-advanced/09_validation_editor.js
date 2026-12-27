@@ -81,12 +81,12 @@
       const req = a.updateCell(ref, val);
       if (!req || typeof req.then !== "function") return;
       req.then(function (res) {
-        if (!res || res.ok !== false) return;
+        if (res && res.ok !== false && res.success !== false) return;
         if (before) g.cells.set(key, before);
-        else g.cells.delete(key);
+        else if (g.cells && typeof g.cells.delete === "function") g.cells.delete(key);
         if (node.isConnected) node.textContent = oldText;
         if (window.SheetCore && window.SheetCore.refreshGrid) window.SheetCore.refreshGrid();
-        const message = res.error || tr("status-error", "Error");
+        const message = (res && res.error) || tr("sheet-invalid-value", "Invalid value");
         if (window.sheetNotify) window.sheetNotify(message, true);
         announce(g, message);
       });

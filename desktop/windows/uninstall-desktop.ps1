@@ -117,6 +117,11 @@ if (Test-Path $GroupDir) {
 }
 
 # Remove our registered capabilities/progids even if a manifest was missing.
+$assocManifest = Join-Path $env:APPDATA "GeneralBots\file-associations.json"
+if (Test-Path -LiteralPath $assocManifest) {
+  Remove-Item -LiteralPath $assocManifest -Force -ErrorAction SilentlyContinue
+  $removed += 1
+}
 foreach ($root in @("HKCU:\Software\Classes", "HKLM:\Software\Classes")) {
   if (Test-Path $root) {
     $removed += Remove-OwnedPath (Join-Path $root "Applications\generalbots.exe")

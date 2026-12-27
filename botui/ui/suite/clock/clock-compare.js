@@ -8,12 +8,16 @@
     var box = document.getElementById('gb-clock-root');
     if (!box || !Shared) return;
 
-    var widgetView = false;
-    try {
-        widgetView = new URLSearchParams(window.location.search).get('widget') === '1';
-    } catch (error) {
-        widgetView = /[?&]widget=1(?:[&#]|$)/.test(window.location.search || '');
+    function isWidgetView() {
+        try {
+            if (new URLSearchParams(window.location.search).get('widget') === '1') return true;
+        } catch (error) {
+            if (/[?&]widget=1(?:[&#]|$)/.test(window.location.search || '')) return true;
+        }
+        return !!(box.closest && box.closest('.gb-widget-body, .gb-widget'));
     }
+
+    var widgetView = isWidgetView();
     if (widgetView) return;
 
     var state = {

@@ -10,7 +10,7 @@ use super::*;
 use crate::auth::DocUser;
 use crate::legacy::is_legacy_owner;
 use crate::state::DocState;
-use axum::http::StatusCode;
+use axum::http::{HeaderMap, StatusCode};
 use diesel::{sql_query, sql_types::Text, QueryableByName, RunQueryDsl};
 
 pub fn get_collab_channels() -> &'static CollaborationChannels {
@@ -18,6 +18,9 @@ pub fn get_collab_channels() -> &'static CollaborationChannels {
 }
 pub fn get_presence() -> &'static PresenceMap {
     PRESENCE.get_or_init(|| Arc::new(tokio::sync::RwLock::new(HashMap::new())))
+}
+pub fn get_presence_owners() -> &'static PresenceOwners {
+    PRESENCE_OWNERS.get_or_init(|| Arc::new(tokio::sync::RwLock::new(HashMap::new())))
 }
 pub fn get_typing() -> &'static TypingMap {
     TYPING.get_or_init(|| Arc::new(tokio::sync::RwLock::new(HashMap::new())))
@@ -28,7 +31,25 @@ pub fn get_selections() -> &'static SelectionMap {
 pub fn get_mentions() -> &'static MentionMap {
     MENTIONS.get_or_init(|| Arc::new(tokio::sync::RwLock::new(HashMap::new())))
 }
-pub async fn handle_get_collaborators(Path(doc_id): Path<String>) -> impl IntoResponse {
+async fn authorize_presence(
+    state: &DocState,
+    doc_id: &str,
+    user: &DocUser,
+) -> Result<(), Response> {
+    let identity = (user.id().to_string(), user.display_name().to_string());
+    authorize_doc_ws(state, doc_id, &identity)
+        .await
+        .map_err(forbidden)
+}
+
+pub async fn handle_get_collaborators(
+    State(state): State<Arc<DocState>>,
+    user: DocUser,
+    Path(doc_id): Path<String>,
+) -> Response {
+    if let Err(response) = authorize_presence(&state, &doc_id, &user).await {
+        return response;
+    }
     let presence = get_presence().read().await;
     let users: Vec<&UserPresence> = presence
         .get(&doc_id)
@@ -39,33 +60,82 @@ pub async fn handle_get_collaborators(Path(doc_id): Path<String>) -> impl IntoRe
         "count": users.len(),
         "users": users
     }))
+    .into_response()
 }
-pub async fn handle_get_presence(Path(doc_id): Path<String>) -> impl IntoResponse {
+pub async fn handle_get_presence(
+    State(state): State<Arc<DocState>>,
+    user: DocUser,
+    Path(doc_id): Path<String>,
+) -> Response {
+    if let Err(response) = authorize_presence(&state, &doc_id, &user).await {
+        return response;
+    }
     let presence = get_presence().read().await;
     let users = presence.get(&doc_id).cloned().unwrap_or_else(Vec::new);
-    Json(serde_json::json!({ "users": users }))
+    Json(serde_json::json!({ "users": users })).into_response()
 }
-pub async fn handle_get_typing(Path(doc_id): Path<String>) -> impl IntoResponse {
-    let typing = get_typing().read().await;
-    let indicators = typing.get(&doc_id).cloned().unwrap_or_else(Vec::new);
+/// Typing rows older than this are no longer returned or retained (#3012).
+const TYPING_TTL_SECS: i64 = 5;
 
-    let now = Utc::now();
-    let active: Vec<&TypingIndicator> = indicators
-        .iter()
-        .filter(|t| (now - t.started_at).num_seconds() < 5)
-        .collect();
-
-    Json(serde_json::json!({ "typing": active }))
+pub(super) fn retain_active_typing(
+    typing: &mut HashMap<String, Vec<TypingIndicator>>,
+    doc_id: &str,
+    now: chrono::DateTime<Utc>,
+) -> Vec<TypingIndicator> {
+    let active = match typing.get_mut(doc_id) {
+        Some(indicators) => {
+            indicators.retain(|t| (now - t.started_at).num_seconds() < TYPING_TTL_SECS);
+            indicators.clone()
+        }
+        None => Vec::new(),
+    };
+    if active.is_empty() {
+        typing.remove(doc_id);
+    }
+    active
 }
-pub async fn handle_get_selections(Path(doc_id): Path<String>) -> impl IntoResponse {
+
+pub async fn handle_get_typing(
+    State(state): State<Arc<DocState>>,
+    user: DocUser,
+    Path(doc_id): Path<String>,
+) -> Response {
+    if let Err(response) = authorize_presence(&state, &doc_id, &user).await {
+        return response;
+    }
+    let active = {
+        let mut typing = get_typing().write().await;
+        retain_active_typing(&mut *typing, &doc_id, Utc::now())
+    };
+
+    Json(serde_json::json!({ "typing": active })).into_response()
+}
+pub async fn handle_get_selections(
+    State(state): State<Arc<DocState>>,
+    user: DocUser,
+    Path(doc_id): Path<String>,
+) -> Response {
+    if let Err(response) = authorize_presence(&state, &doc_id, &user).await {
+        return response;
+    }
     let selections = get_selections().read().await;
     let sels = selections.get(&doc_id).cloned().unwrap_or_else(Vec::new);
-    Json(serde_json::json!({ "selections": sels }))
+    Json(serde_json::json!({ "selections": sels })).into_response()
 }
-pub async fn handle_get_mentions(Path(user_id): Path<String>) -> impl IntoResponse {
+pub async fn handle_get_mentions(user: DocUser, Path(user_id): Path<String>) -> Response {
+    if user_id != user.id() {
+        return (
+            StatusCode::FORBIDDEN,
+            Json(serde_json::json!({
+                "error": "mentions_forbidden",
+                "code": "docs_mentions_forbidden",
+            })),
+        )
+            .into_response();
+    }
     let mentions = get_mentions().read().await;
     let user_mentions = mentions.get(&user_id).cloned().unwrap_or_else(Vec::new);
-    Json(serde_json::json!({ "mentions": user_mentions }))
+    Json(serde_json::json!({ "mentions": user_mentions })).into_response()
 }
 
 /// #2733 — why a document collaboration upgrade was refused.
@@ -231,9 +301,13 @@ pub(super) async fn authorize_doc_ws(
     let Some(owner) = DocUser::verified(user_id, user_name) else {
         return Err(DocAccessError::InvalidIdentity);
     };
+    // Ownership is sufficient and needs no permission-store round trip; a
+    // shared document resolves its explicit grant from the store.
+    if owns_doc(state, &owner, doc_id).await {
+        return Ok(());
+    }
     let role = resolve_doc_role(state, doc_id, user_id, user_name);
-    let is_owner = owns_doc(state, &owner, doc_id).await;
-    if grants_doc_access(role.as_deref(), is_owner) {
+    if grants_doc_access(role.as_deref(), false) {
         Ok(())
     } else {
         Err(DocAccessError::Forbidden)
@@ -268,9 +342,11 @@ pub async fn handle_docs_websocket(
     ws: WebSocketUpgrade,
     Path(doc_id): Path<String>,
     Query(q): Query<WsAuthQuery>,
+    headers: HeaderMap,
     State(state): State<Arc<DocState>>,
 ) -> Response {
-    let identity = match extract_user_from_token(&q.token) {
+    let token = ws_token(&q.token, &headers);
+    let identity = match extract_user_from_token(&token) {
         Ok(identity) => identity,
         Err(reason) => {
             log::warn!(

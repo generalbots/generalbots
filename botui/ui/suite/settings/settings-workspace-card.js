@@ -157,7 +157,8 @@
           chip.textContent = "Plan: none managed here";
           return;
         }
-        chip.textContent = "Plan: " + text.slice(0, 48);
+        text = text.replace(/\bshared\b/gi, "Standard");
+        chip.textContent = "Plan: " + text.slice(0, 64);
       })
       .catch(function () {
         chip.textContent = "Plan: unavailable";
@@ -196,8 +197,28 @@
       }
       if (target.closest("#workspace-plan")) {
         if (edition() === "cloud") {
-          if (typeof window.openCloudBilling === "function") { window.openCloudBilling(); }
-          else { gotoSection("billing"); }
+          var chip = byId("workspace-plan");
+          if (window.GBPlanCompare && typeof window.GBPlanCompare.openPanel === "function") {
+            var mount = byId("settings-plan-review");
+            if (!mount) {
+              mount = document.createElement("div");
+              mount.id = "settings-plan-review";
+              mount.className = "plan-review-host";
+              mount.setAttribute("aria-live", "polite");
+              var host = (card && card.parentNode) || document.body;
+              host.appendChild(mount);
+            }
+            window.GBPlanCompare.openPanel({
+              mount: mount,
+              trigger: chip,
+              period: "monthly",
+              locale: (document.documentElement && document.documentElement.lang) || "en"
+            });
+          } else if (typeof window.openCloudBilling === "function") {
+            window.openCloudBilling();
+          } else {
+            gotoSection("billing");
+          }
         }
         return;
       }

@@ -28,7 +28,10 @@ use axum::{
     Json, Router,
 };
 use botsecurity_auth::auth_api::types::AuthenticatedUser;
-use botsecurity_core::verified_jwt::{bearer_token, verify_saas_jwt};
+use botsecurity_core::scope::{branch_from_claim, branch_from_jwt, credential_token};
+use botsecurity_core::tenant::org_from_request;
+use botsecurity_core::verified_jwt::verify_saas_jwt;
+use diesel::{PgConnection, RunQueryDsl};
 use serde_json::{json, Value};
 use uuid::Uuid;
 
@@ -61,12 +64,13 @@ fn stable_user_uuid(sub: &str) -> Uuid {
     }
 }
 
-/// Resolves the caller from the `Authorization: Bearer` header, or `None`.
+/// Resolves the caller from a verified bearer header or the HttpOnly
+/// `gb-access-token` cookie, or `None`.
 ///
 /// Fails closed: an unverifiable token (wrong key, `alg: none`, expired,
 /// missing `exp`, malformed) yields `None`, never the unverified payload.
 fn caller_from_headers(headers: &HeaderMap) -> Option<Caller> {
-    let verified = verify_saas_jwt(bearer_token(headers)?).ok()?;
+    let verified = verify_saas_jwt(&credential_token(headers)?).ok()?;
     let user_id = stable_user_uuid(&verified.sub);
     if verified.sub.trim().is_empty() || user_id.is_nil() {
         return None;
@@ -79,8 +83,11 @@ fn caller_from_headers(headers: &HeaderMap) -> Option<Caller> {
 }
 
 /// Prefer the identity the auth middleware already verified (bearer, query or
-/// the HttpOnly `gb-access-token` cookie). Fall back to the legacy header-only
-/// path so native bearer clients keep working.
+/// the HttpOnly `gb-access-token` cookie). Fall back to the verified header /
+/// cookie path so native and cookie-only clients resolve the same tenant
+/// claims. Branch claims come only from verified tokens; opaque suite sessions
+/// are completed from the user's workspace binding after a DB connection is
+/// acquired.
 fn require_caller(
     headers: &HeaderMap,
     user: &AuthenticatedUser,
@@ -88,8 +95,8 @@ fn require_caller(
     if user.is_authenticated() && user.user_id != Uuid::nil() {
         return Ok(Caller {
             user_id: user.user_id,
-            org_id: user.organization_id,
-            branch_id: None,
+            org_id: user.organization_id.or_else(|| org_from_request(headers)),
+            branch_id: branch_from_claim(headers),
         });
     }
     caller_from_headers(headers).ok_or_else(|| {
@@ -98,6 +105,43 @@ fn require_caller(
             "Authentication required".to_string(),
         )
     })
+}
+
+/// Completes branch/org scope for callers the middleware authenticated from an
+/// opaque session cookie: the branch comes from the user's verified workspace
+/// binding (or the signed claim when present), never from request parameters.
+fn complete_caller(caller: &mut Caller, headers: &HeaderMap, conn: &mut PgConnection) {
+    if caller.branch_id.is_none() {
+        caller.branch_id = branch_from_jwt(headers, conn);
+    }
+    if caller.org_id.is_none() {
+        caller.org_id =
+            org_from_request(headers).or_else(|| org_for_branch(conn, caller.branch_id));
+    }
+}
+
+fn org_for_branch(conn: &mut PgConnection, branch_id: Option<Uuid>) -> Option<Uuid> {
+    let branch_id = branch_id?;
+    #[derive(diesel::QueryableByName)]
+    struct OrgRow {
+        #[diesel(sql_type = diesel::sql_types::Uuid)]
+        org_id: Uuid,
+    }
+    diesel::sql_query("SELECT org_id FROM branches WHERE id = $1")
+        .bind::<diesel::sql_types::Uuid, _>(branch_id)
+        .get_result::<OrgRow>(conn)
+        .ok()
+        .map(|row| row.org_id)
+}
+
+fn resolve_caller(
+    headers: &HeaderMap,
+    user: &AuthenticatedUser,
+    conn: &mut PgConnection,
+) -> Result<Caller, (StatusCode, String)> {
+    let mut caller = require_caller(headers, user)?;
+    complete_caller(&mut caller, headers, conn);
+    Ok(caller)
 }
 
 fn internal(context: &str, err: impl std::fmt::Display) -> (StatusCode, String) {
@@ -126,7 +170,6 @@ async fn list_items(
     headers: HeaderMap,
     Query(params): Query<HashMap<String, String>>,
 ) -> Result<Json<Value>, (StatusCode, String)> {
-    let caller = require_caller(&headers, &user)?;
     let filter = store::ListFilter {
         kind: params.get("kind").map(String::as_str),
         q: params.get("q").map(String::as_str),
@@ -139,6 +182,7 @@ async fn list_items(
 
     let items = {
         let mut conn = service.pool.get().map_err(|e| internal("db pool", e))?;
+        let caller = resolve_caller(&headers, &user, &mut conn)?;
         store::list(&mut conn, caller.user_id, caller.branch_id, filter, offset)
             .map_err(|e| internal("list", e))?
     };
@@ -160,9 +204,9 @@ async fn get_item(
     headers: HeaderMap,
     Path(memory_id): Path<Uuid>,
 ) -> Result<Json<Value>, (StatusCode, String)> {
-    let caller = require_caller(&headers, &user)?;
     let memory = {
         let mut conn = service.pool.get().map_err(|e| internal("db pool", e))?;
+        let caller = resolve_caller(&headers, &user, &mut conn)?;
         store::get_visible(&mut conn, memory_id, caller.user_id, caller.branch_id)
             .map_err(|e| internal("get", e))?
     };
@@ -180,13 +224,13 @@ async fn create_item(
     headers: HeaderMap,
     Json(body): Json<MemoryBody>,
 ) -> Result<Json<Value>, (StatusCode, String)> {
-    let caller = require_caller(&headers, &user)?;
     let scope = crate::models::ensure_scope(&body.scope).map_err(bad_request)?;
     let kind = crate::models::ensure_kind(&body.kind).map_err(bad_request)?;
     let content = crate::models::ensure_content(&body.content).map_err(bad_request)?;
 
     let outcome = {
         let mut conn = service.pool.get().map_err(|e| internal("db pool", e))?;
+        let caller = resolve_caller(&headers, &user, &mut conn)?;
         store::insert(
             &mut conn,
             store::NewMemory {
@@ -220,7 +264,6 @@ async fn update_item(
     Path(memory_id): Path<Uuid>,
     Json(body): Json<UpdateMemoryBody>,
 ) -> Result<Json<Value>, (StatusCode, String)> {
-    let caller = require_caller(&headers, &user)?;
     let patch = store::MemoryPatch {
         scope: match body.scope.as_deref() {
             Some(raw) => Some(crate::models::ensure_scope(raw).map_err(bad_request)?),
@@ -239,6 +282,7 @@ async fn update_item(
 
     let updated = {
         let mut conn = service.pool.get().map_err(|e| internal("db pool", e))?;
+        let caller = resolve_caller(&headers, &user, &mut conn)?;
         store::update(&mut conn, memory_id, caller.user_id, &patch)
             .map_err(|e| internal("update", e))?
     };
@@ -256,9 +300,9 @@ async fn delete_item(
     headers: HeaderMap,
     Path(memory_id): Path<Uuid>,
 ) -> Result<Json<Value>, (StatusCode, String)> {
-    let caller = require_caller(&headers, &user)?;
     let deleted = {
         let mut conn = service.pool.get().map_err(|e| internal("db pool", e))?;
+        let caller = resolve_caller(&headers, &user, &mut conn)?;
         store::delete(&mut conn, memory_id, caller.user_id).map_err(|e| internal("delete", e))?
     };
     if !deleted {
@@ -274,7 +318,6 @@ async fn import_items(
     headers: HeaderMap,
     Json(body): Json<ImportBody>,
 ) -> Result<Json<Value>, (StatusCode, String)> {
-    let caller = require_caller(&headers, &user)?;
     if body.items.is_empty() {
         return Err((
             StatusCode::BAD_REQUEST,
@@ -284,6 +327,7 @@ async fn import_items(
 
     let report = {
         let mut conn = service.pool.get().map_err(|e| internal("db pool", e))?;
+        let caller = resolve_caller(&headers, &user, &mut conn)?;
         crate::import::import(
             &mut conn,
             caller.user_id,
@@ -304,9 +348,9 @@ async fn export_items(
     Extension(user): Extension<AuthenticatedUser>,
     headers: HeaderMap,
 ) -> Result<Json<Value>, (StatusCode, String)> {
-    let caller = require_caller(&headers, &user)?;
     let items = {
         let mut conn = service.pool.get().map_err(|e| internal("db pool", e))?;
+        let caller = resolve_caller(&headers, &user, &mut conn)?;
         store::export_all(&mut conn, caller.user_id).map_err(|e| internal("export", e))?
     };
 

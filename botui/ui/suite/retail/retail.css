@@ -48,6 +48,12 @@
 .retail-table-stock{min-width:820px}
 .retail-table-promos{min-width:600px}
 .retail-table-suppliers{min-width:680px}
+.retail-table-movements{min-width:860px}
+.retail-table-reorders{min-width:760px}
+.retail-table-pricing{min-width:760px}
+.retail-prices-wrapper{margin-top:16px}
+.retail-table select{min-width:0;max-width:100%;box-sizing:border-box;padding:6px 8px;border:1px solid var(--id-line);border-radius:var(--id-radius-sm);background:var(--id-surface-solid);color:var(--id-ink);font:inherit;font-size:var(--id-text-xs)}
+@media (pointer: coarse){.retail-table select{min-height:44px}}
 .retail-replenish-table{min-width:860px}
 .retail-table thead{background:var(--id-fill)}
 .retail-table th{padding:10px 12px;text-align:left;font-weight:600;color:var(--id-muted);text-transform:uppercase;letter-spacing:.5px;font-size:var(--text-2xs);overflow-wrap:anywhere}

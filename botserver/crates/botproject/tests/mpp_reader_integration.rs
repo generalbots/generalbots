@@ -14,6 +14,9 @@ use botproject::revision::preview_import;
 use botproject::{ImportFormat, ImportOptions, ProjectImportService, ProjectService};
 
 const MPP14: &[u8] = include_bytes!("fixtures/mpp/mpp14-nested.mpp");
+const DESKTOP_MPP14: &[u8] = include_bytes!("fixtures/mpp/mpp14-desktop-delivery.mpp");
+const DESKTOP_REFERENCE_XML: &str =
+    include_str!("fixtures/mpp/mpp14-desktop-delivery.reference.xml");
 const LEGACY_MPP12: &[u8] = include_bytes!("fixtures/mpp/legacy-mpp12.mpp");
 const PROTECTED_MPP14: &[u8] = include_bytes!("fixtures/mpp/protected-mpp14.mpp");
 const MALFORMED_MPP14: &[u8] = include_bytes!("fixtures/mpp/malformed-mpp14.mpp");
@@ -362,4 +365,220 @@ fn unreadable_fixtures_are_named_refusals_and_never_create_a_project() {
         .expect_err("too many parsed tasks must be refused");
     assert_eq!(limit_error.what, "tasks");
     assert!(limit_error.message().contains("refused"));
+}
+
+
+/// A03 (#4669) — synthetic MSPDI with task UIDs 7 and 9, resource 5, one
+/// assignment, one finish-to-start link and a task baseline records the
+/// native plan identity, hierarchy, dates, work, baseline and disclosures.
+#[test]
+fn synthetic_mspdi_baseline_records_identity_relationships_and_baseline() {
+    let xml = r#"<?xml version="1.0" encoding="UTF-8"?>
+<Project xmlns="http://schemas.microsoft.com/project">
+  <Name>Baseline Probe</Name>
+  <StartDate>2026-02-02T09:00:00</StartDate>
+  <FinishDate>2026-02-03T17:00:00</FinishDate>
+  <Tasks>
+    <Task>
+      <UID>7</UID>
+      <ID>1</ID>
+      <Name>Parent</Name>
+      <WBS>1</WBS>
+      <OutlineLevel>1</OutlineLevel>
+      <Start>2026-02-02T09:00:00</Start>
+      <Finish>2026-02-02T17:00:00</Finish>
+      <Duration>PT8H0M0S</Duration>
+      <Summary>1</Summary>
+      <Milestone>0</Milestone>
+      <Baseline>
+        <Number>0</Number>
+        <Start>2026-02-02T09:00:00</Start>
+        <Finish>2026-02-02T17:00:00</Finish>
+        <Work>PT8H0M0S</Work>
+        <Duration>PT8H0M0S</Duration>
+      </Baseline>
+    </Task>
+    <Task>
+      <UID>9</UID>
+      <ID>2</ID>
+      <Name>Child</Name>
+      <WBS>1.1</WBS>
+      <OutlineLevel>2</OutlineLevel>
+      <Start>2026-02-03T09:00:00</Start>
+      <Finish>2026-02-03T17:00:00</Finish>
+      <Duration>PT8H0M0S</Duration>
+      <Summary>0</Summary>
+      <Milestone>0</Milestone>
+      <PredecessorLink>
+        <PredecessorUID>7</PredecessorUID>
+        <Type>1</Type>
+        <LinkLag>0</LinkLag>
+      </PredecessorLink>
+      <Baseline>
+        <Number>0</Number>
+        <Start>2026-02-03T09:00:00</Start>
+        <Finish>2026-02-03T17:00:00</Finish>
+        <Work>PT8H0M0S</Work>
+        <Duration>PT8H0M0S</Duration>
+      </Baseline>
+    </Task>
+  </Tasks>
+  <Resources>
+    <Resource>
+      <UID>5</UID>
+      <ID>1</ID>
+      <Name>Resource Five</Name>
+      <Type>1</Type>
+    </Resource>
+  </Resources>
+  <Assignments>
+    <Assignment>
+      <UID>1</UID>
+      <TaskUID>9</TaskUID>
+      <ResourceUID>5</ResourceUID>
+      <Units>1</Units>
+      <Work>PT8H0M0S</Work>
+      <Start>2026-02-03T09:00:00</Start>
+      <Finish>2026-02-03T17:00:00</Finish>
+    </Assignment>
+  </Assignments>
+</Project>"#;
+
+    let result = ProjectImportService::new()
+        .import(xml.as_bytes(), xml_options())
+        .expect("synthetic MSPDI baseline fixture imports");
+
+    assert_eq!(result.project.name, "Baseline Probe");
+    assert_eq!(result.project.start_date.to_string(), "2026-02-02");
+    assert_eq!(result.project.end_date.map(|d| d.to_string()), Some("2026-02-03".to_string()));
+
+    let parent = result
+        .tasks
+        .iter()
+        .find(|task| task.meta.source.source_uid == Some(7))
+        .expect("task UID 7");
+    let child = result
+        .tasks
+        .iter()
+        .find(|task| task.meta.source.source_uid == Some(9))
+        .expect("task UID 9");
+    assert_eq!(child.parent_id, Some(parent.id));
+    assert_eq!(parent.start_date.to_string(), "2026-02-02");
+    assert_eq!(child.start_date.to_string(), "2026-02-03");
+    assert_eq!(child.duration_working_minutes, Some(480));
+    assert_eq!(child.dependencies.len(), 1);
+    assert_eq!(child.dependencies[0].predecessor_id, parent.id);
+    assert_eq!(
+        child.dependencies[0].dependency_type,
+        botproject::DependencyType::FinishToStart
+    );
+
+    let resource = result
+        .resources
+        .iter()
+        .find(|resource| resource.meta.source.source_uid == Some(5))
+        .expect("resource UID 5");
+    assert_eq!(resource.name, "Resource Five");
+    assert_eq!(result.assignments.len(), 1);
+    assert_eq!(result.assignments[0].task_id, child.id);
+    assert_eq!(result.assignments[0].resource_id, resource.id);
+    assert_eq!(result.assignments[0].work_hours, 8.0);
+
+    let slot = result
+        .project
+        .baselines
+        .iter()
+        .find(|slot| slot.slot == 0)
+        .expect("baseline slot 0");
+    let revision = slot.latest().expect("baseline revision");
+    assert_eq!(revision.tasks.len(), 2);
+    assert!(revision.tasks.iter().any(|task| task.name == "Parent" && task.work_hours == 8.0));
+    assert!(revision.tasks.iter().any(|task| task.name == "Child" && task.work_hours == 8.0));
+    assert!(result.warnings.iter().all(|warning| !warning.code.is_empty()));
+
+    let capabilities = botproject::export::mpp::capabilities_json();
+    assert_eq!(capabilities["import"]["xml"]["read"], serde_json::json!(true));
+    assert_eq!(capabilities["import"]["mpp"]["write"], serde_json::json!(false));
+}
+
+
+/// Independent Microsoft Project 16.0 desktop fixture (#4267).
+/// Provenance: EvotecIT/OfficeIMO Project2024 delivery pair at commit
+/// 47945f31d530c301f9fbcf4994914d0e995589ff, MIT license (see fixtures/mpp).
+#[tokio::test]
+async fn microsoft_project_desktop_fixture_matches_reference_xml_and_survives_restart() {
+    let independent = botproject::export::read_native_mpp_independently(DESKTOP_MPP14)
+        .expect("independent CFB reader accepts the Microsoft Project-authored fixture");
+    assert!(independent.native_cfb);
+    assert!(independent.has_project_stream);
+
+    let result = ProjectImportService::new()
+        .import(DESKTOP_MPP14, mpp_options())
+        .expect("Microsoft Project desktop MPP14 fixture imports");
+
+    assert_eq!(result.stats.tasks_imported, 4);
+    assert_eq!(result.stats.dependencies_imported, 2);
+    assert_eq!(result.stats.resources_imported, 1);
+    assert_eq!(result.stats.assignments_imported, 1);
+
+    let tasks = task_tuples_by_uid(&result);
+    assert_eq!(tasks.len(), 4);
+    assert_eq!(tasks[&2].0, "Design");
+    assert_eq!(tasks[&3].0, "Build");
+    assert_eq!(tasks[&4].0, "Release");
+    assert!(tasks[&4].1, "Release is the Microsoft Project milestone gate");
+    let edges = dependency_edges_by_uid(&result);
+    assert_eq!(edges.len(), 2);
+    assert!(edges.iter().any(|(pred, succ, kind, ticks)| {
+        *pred == 2 && *succ == 3 && kind == "FinishToStart" && *ticks == Some(0)
+    }));
+    assert!(edges.iter().any(|(pred, succ, kind, ticks)| {
+        *pred == 3 && *succ == 4 && kind == "FinishToStart" && *ticks == Some(0)
+    }));
+    let resources = resource_names_by_uid(&result);
+    assert_eq!(resources.get(&1).map(String::as_str), Some("Engineer"));
+    let assignments = assignment_units_by_uid_pair(&result);
+    assert_eq!(assignments.get(&(3, 1)).copied(), Some(100.0));
+    assert_eq!(result.assignments[0].work_hours, 40.0);
+    let build_notes = result
+        .tasks
+        .iter()
+        .find(|task| task.meta.source.source_uid == Some(3))
+        .and_then(|task| task.notes.as_deref())
+        .expect("Microsoft Project RTF notes import as plain text");
+    assert!(build_notes.contains("Synthetic notes"));
+    assert!(!build_notes.contains('\0'), "NUL terminator is stripped for JSONB storage");
+
+    // The independent Microsoft Project XML export must agree by source UID.
+    let reference = ProjectImportService::new()
+        .import(DESKTOP_REFERENCE_XML.as_bytes(), xml_options())
+        .expect("Microsoft Project reference XML imports");
+    assert_eq!(task_tuples_by_uid(&reference), tasks);
+    assert_eq!(dependency_edges_by_uid(&reference), edges);
+    assert_eq!(resource_names_by_uid(&reference), resources);
+    assert_eq!(assignment_units_by_uid_pair(&reference), assignments);
+
+    // Persist through the real snapshot shape and reload into a fresh service.
+    let service = ProjectService::new();
+    let org = result.project.organization_id;
+    service
+        .import_data_durable(result.clone())
+        .await
+        .expect("fixture persists");
+    let snapshot = service.export_snapshot_json(org).await.expect("snapshot exports");
+    let row_json = serde_json::to_string(&snapshot).expect("snapshot serializes");
+    drop(service);
+    let restarted = ProjectService::new();
+    let reloaded: serde_json::Value = serde_json::from_str(&row_json).expect("snapshot parses");
+    restarted.load_snapshot_json(reloaded).await.expect("snapshot reloads");
+    let restarted_project = restarted.get_project(result.project.id).await.expect("project survives");
+    let mut reloaded_view = result.clone();
+    reloaded_view.project = restarted_project;
+    reloaded_view.tasks = restarted.get_tasks_for_project(result.project.id).await;
+    reloaded_view.resources = restarted.get_resources_for_project(result.project.id).await;
+    reloaded_view.assignments = restarted.get_assignments_for_project(result.project.id).await;
+    assert_eq!(task_tuples_by_uid(&reloaded_view), tasks);
+    assert_eq!(dependency_edges_by_uid(&reloaded_view), edges);
+    assert_eq!(resource_names_by_uid(&reloaded_view), resources);
+    assert_eq!(assignment_units_by_uid_pair(&reloaded_view), assignments);
 }

@@ -73,6 +73,7 @@ fn literal_and_dynamic_sources_resolve_distinctly() {
         start_row: 1,
         start_col: 0,
         end_row: 2,
+        end_col: 1,
         columns: vec!["State".to_string(), "Num".to_string()],
     }];
     let resolve = |formula: &str| {

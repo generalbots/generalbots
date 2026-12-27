@@ -1,3 +1,5 @@
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<link rel="stylesheet" href="/suite/css/identity-tokens.css" />
 <link rel="stylesheet" href="/suite/migration/migration.css" />
 <link rel="stylesheet" href="/suite/migration/migration-console.css" />
 <link rel="stylesheet" href="/suite/migration/migration-exec.css" />
@@ -31,6 +33,9 @@
     <button class="gb-mig-tab" type="button" role="tab" id="migTabDryRun"
       aria-controls="migPanelDryRun" aria-selected="false" tabindex="-1"
       data-tab="dryrun" data-i18n="migration-tab-dryrun">Dry run</button>
+    <button class="gb-mig-tab" type="button" role="tab" id="migTabDocuments"
+      aria-controls="migPanelDocuments" aria-selected="false" tabindex="-1"
+      data-tab="documents" data-i18n="migration-tab-documents">Documents</button>
   </nav>
 
   <main class="gb-mig-main">
@@ -249,6 +254,58 @@
         to the target. Changing the map or rescanning invalidates the result.
       </p>
     </section>
+
+    <section class="gb-mig-panel" id="migPanelDocuments" role="tabpanel"
+      aria-labelledby="migTabDocuments" data-panel="documents" hidden>
+      <div class="gb-mig-toolbar">
+        <label class="gb-mig-field">
+          <span data-i18n="migration-documents-prefix">Drive prefix</span>
+          <input type="text" data-doc-prefix autocomplete="off"
+            placeholder="legacy-docs/" data-i18n-placeholder="migration-documents-prefix-placeholder"
+            aria-label="Drive prefix" data-i18n-aria-label="migration-documents-prefix" />
+        </label>
+        <label class="gb-mig-field">
+          <span data-i18n="migration-documents-files">Legacy files</span>
+          <input type="file" multiple data-doc-files
+            accept=".docx,.xlsx,.xls,.xlsb,.ods,.md,.markdown"
+            aria-label="Legacy documents" data-i18n-aria-label="migration-documents-files" />
+        </label>
+        <div class="gb-mig-toolbar-spacer"></div>
+        <div class="gb-mig-actions">
+          <button class="gb-mig-btn" type="button" data-doc-action="inventory"
+            data-i18n="migration-documents-scan">Scan Drive</button>
+          <button class="gb-mig-btn" type="button" data-doc-action="dry-run"
+            data-i18n="migration-documents-dryrun">Document dry run</button>
+          <button class="gb-mig-btn" type="button" data-doc-action="apply" disabled
+            data-i18n="migration-documents-apply">Apply</button>
+          <button class="gb-mig-btn" type="button" data-doc-action="resume" disabled
+            data-i18n="migration-documents-resume">Resume</button>
+          <button class="gb-mig-btn" type="button" data-doc-action="report" disabled
+            data-i18n="migration-documents-report">Report</button>
+        </div>
+      </div>
+      <div class="gb-mig-banner" data-doc-banner role="status" aria-live="polite" hidden></div>
+      <div class="gb-mig-stats" data-doc-stats role="status" aria-live="polite"></div>
+      <div class="gb-mig-card">
+        <div class="gb-mig-card-head">
+          <h2 data-i18n="migration-documents-redaction">Redaction audit</h2>
+          <span class="gb-mig-pill" data-doc-import-id data-i18n="migration-documents-idle">No dry run yet</span>
+        </div>
+        <div class="gb-mig-viewport" data-doc-audit></div>
+      </div>
+      <div class="gb-mig-card">
+        <div class="gb-mig-card-head">
+          <h2 data-i18n="migration-documents-items">Classified documents</h2>
+          <span data-doc-count role="status" aria-live="polite"></span>
+        </div>
+        <div class="gb-mig-viewport" data-doc-items></div>
+        <p class="gb-mig-note" data-i18n="migration-documents-note">
+          Document dry run classifies legacy .docx/.xlsx/.ods/.md files into
+          Docs, KB, Research, app tables, Vault or restricted archive. Secrets and
+          personal data are redacted and blocked from shared retrieval before apply.
+        </p>
+      </div>
+    </section>
   </main>
 
   <div class="gb-mig-status" data-status role="status" aria-live="polite" aria-atomic="true"></div>
@@ -275,6 +332,8 @@
 <script src="/suite/migration/modules/07f_exec_errors.js"></script>
 <script src="/suite/migration/modules/07g_exec_report.js"></script>
 <script src="/suite/migration/modules/07g2_exec_template.js?v=2"></script>
+<script src="/suite/migration/modules/07i_bundle_import.js"></script>
+<script src="/suite/migration/modules/07i2_bundle_render.js"></script>
 <script src="/suite/migration/modules/07h_exec_mount.js?v=2"></script>
 <script src="/suite/migration/modules/08a_cutover_api.js"></script>
 <script src="/suite/migration/modules/08b2_cutover_gates.js"></script>
@@ -291,4 +350,5 @@
 <script src="/suite/migration/modules/09_scope_probe.js"></script>
 <script src="/suite/migration/modules/10_scope_view.js"></script>
 <script src="/suite/migration/modules/11_scope_mount.js"></script>
+<script src="/suite/migration/modules/12_documents.js"></script>
 <script src="/suite/migration/modules/99_init.js"></script>

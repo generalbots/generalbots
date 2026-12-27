@@ -92,11 +92,21 @@ pub struct SavePresentationRequest {
     /// `409 stale_revision` instead of overwriting the other editor's work.
     #[serde(default, deserialize_with = "deserialize_opt_u64")]
     pub revision: Option<u64>,
+    /// #4850 — atomic diagram updates for existing slides, using the same save
+    /// route and model as full slide saves.
+    #[serde(default, alias = "diagrams")]
+    pub diagram_updates: Option<Vec<SlideDiagramsUpdate>>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct LoadQuery {
+    #[serde(default)]
     pub id: Option<String>,
+    /// Additive R05 read options: request slide scene geometry on the read.
+    #[serde(default, alias = "sceneGeometry")]
+    pub scene_geometry: Option<String>,
+    #[serde(default, alias = "includeSceneGeometry")]
+    pub include_scene_geometry: Option<String>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -231,6 +241,12 @@ pub struct ExportRequest {
     /// The raster width in pixels; the height follows the 16:9 ratio.
     #[serde(default, deserialize_with = "deserialize_opt_usize")]
     pub width: Option<usize>,
+    /// #4700 — optional model revision the client selected. When present and
+    /// the stored deck advanced underneath it, the export is refused with
+    /// `409 stale_revision` instead of exporting another revision or a
+    /// regenerated recovery copy.
+    #[serde(default, deserialize_with = "deserialize_opt_u64")]
+    pub revision: Option<u64>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]

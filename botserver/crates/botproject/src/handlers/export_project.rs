@@ -1,5 +1,10 @@
 use super::*;
 
+#[path = "export_project_original.rs"]
+mod original;
+#[path = "export_project_mpp.rs"]
+mod mpp_formats;
+
 fn download_bytes_response(
     content_type: &str,
     filename: &str,
@@ -31,6 +36,51 @@ fn download_response(
     download_bytes_response(content_type, filename, body.into_bytes(), extra_header)
 }
 
+/// P06 — refuse a regenerated XML download when the model's resource unit
+/// scaling provenance is unknown, instead of writing a guessed ratio.
+fn xml_export_refusal(error: export::ExportError) -> axum::response::Response {
+    log::warn!(
+        "project XML export refused: code={} entity={} source_uid={:?} name={:?}",
+        error.code(),
+        error.entity(),
+        error.source_uid(),
+        error.name()
+    );
+    let units = error.units_error();
+    let payload = serde_json::json!({
+        "error": "Project XML export refused: unknown resource unit scaling version.",
+        "code": error.code(),
+        "format": "xml",
+        "entity": error.entity(),
+        "source_uid": error.source_uid(),
+        "name": error.name(),
+        "record_version": units.record_version,
+        "project_version": units.project_version,
+        "detail": error.to_string(),
+        "message": "No XML file was exported and the project was left unchanged. Unknown resource unit scaling versions cannot be written as if they were percentage points.",
+        "durable": false,
+    });
+    (StatusCode::CONFLICT, Json(payload)).into_response()
+}
+
+fn xml_export_response(
+    project: &Project,
+    tasks: &[ProjectTask],
+    resources: &[Resource],
+    assignments: &[ResourceAssignment],
+    header_format: &'static str,
+) -> axum::response::Response {
+    match export::export_ms_project_xml_checked(project, tasks, resources, assignments) {
+        Ok(body) => download_response(
+            "application/xml; charset=utf-8",
+            &crate::export_download_filename::export_download_filename(&project.name, "xml"),
+            body,
+            Some(("x-gb-export-format", header_format)),
+        ),
+        Err(error) => xml_export_refusal(error),
+    }
+}
+
 /// Export a project to MS Project XML (default), CSV, or JSON as a file
 /// download. `format=capabilities` reports separate read/write/XML support;
 /// `format=mpp` is a native-only request and never silently returns XML.
@@ -41,15 +91,20 @@ pub async fn export_project(
     Query(query): Query<ExportQuery>,
 ) -> Result<axum::response::Response, ApiError> {
     let project = require_project(&service, &user, project_id).await?;
+    let retained_source = service
+        .authorized_retained_source(project.id, project.organization_id)
+        .await;
+    let retained_available = retained_source.is_some();
     let tasks = service.get_tasks_for_project(project_id).await;
     let resources = service.get_resources_for_project(project_id).await;
     let assignments = service.get_assignments_for_project(project_id).await;
 
     let format = query
         .format
-        .unwrap_or_else(|| "xml".to_string())
+        .as_deref()
+        .unwrap_or("xml")
         .to_lowercase();
-    let base = sanitize_filename(&project.name);
+    let base = export::sanitize_filename(&project.name);
     let slot = query.slot.or(query.baseline).unwrap_or(0).min(10);
 
     // #4278 — a chosen output that cannot carry baseline/actual fields must
@@ -126,150 +181,50 @@ pub async fn export_project(
         "capabilities" => {
             return Ok(Json(export::mpp::capabilities_json()).into_response());
         }
+        "original-info" | "original_info" => {
+            return original::original_info_response(&project, project_id, &retained_source);
+        }
+        "original" => {
+            return original::original_response(&project, project_id, &base, &retained_source);
+        }
+        "preserved" | "preserved_xml" | "preserved-xml" => {
+            return original::preserved_response(&project, project_id, &base, &retained_source);
+        }
         "mpp-preflight" | "mpp_preflight" => {
-            let preflight = export::mpp::mpp_save_preflight(
-                &project,
-                &tasks,
-                &resources,
-                query.source_present.unwrap_or(false),
-            );
-            let payload = serde_json::to_value(&preflight).unwrap_or_else(|_| {
-                serde_json::json!({
-                    "error": "preflight_unavailable",
-                    "message": "Could not encode the MPP save preflight; nothing was written."
-                })
-            });
-            return Ok(Json(payload).into_response());
+            let source_present = query.source_present.unwrap_or(false) || retained_available;
+            return mpp_formats::mpp_preflight_response(&project, &tasks, &resources, source_present);
         }
         "mpp" => {
-            let save_mode = query
-                .save_mode
-                .as_deref()
-                .unwrap_or("copy")
-                .to_lowercase();
-            if save_mode != "copy" && save_mode != "overwrite" {
-                return Err(bad_request(
-                    "Unsupported MPP save mode (use save_mode=copy or save_mode=overwrite)",
-                ));
-            }
-            let preflight = export::mpp::mpp_save_preflight(
+            return mpp_formats::mpp_response(
                 &project,
                 &tasks,
                 &resources,
-                query.source_present.unwrap_or(false),
+                &assignments,
+                project_id,
+                &query,
+                retained_available,
+                &base,
             );
-            if save_mode == "overwrite" {
-                if let Err(refusal) =
-                    export::mpp::ensure_destructive_overwrite_allowed(&preflight)
-                {
-                    let payload = serde_json::json!({
-                        "error": "destructive_overwrite_refused",
-                        "format": "mpp",
-                        "save_mode": "overwrite",
-                        "message": refusal,
-                        "source_bytes_preserved": true,
-                        "preflight": preflight,
-                    });
-                    return Ok((StatusCode::CONFLICT, Json(payload)).into_response());
-                }
-            }
-            if export::mpp::native_write_verified() {
-                let generated = match export::mpp::export_mpp_copy(
-                    project_id,
-                    &project,
-                    &tasks,
-                    &resources,
-                    &assignments,
-                ) {
-                    Ok(bytes) => bytes,
-                    Err(error) => {
-                        let payload =
-                            serde_json::to_value(&error).unwrap_or(serde_json::Value::Null);
-                        return Ok((StatusCode::NOT_IMPLEMENTED, Json(payload)).into_response());
-                    }
-                };
-                if let Err(error) = export::mpp::validate_mpp_copy_output(
-                    project_id,
-                    None,
-                    &generated,
-                    true,
-                ) {
-                    let payload =
-                        serde_json::to_value(&error).unwrap_or(serde_json::Value::Null);
-                    return Ok((StatusCode::BAD_GATEWAY, Json(payload)).into_response());
-                }
-                if let Err(reason) =
-                    export::read_native_mpp_independently(&generated)
-                {
-                    let payload = serde_json::json!({
-                        "error": "not_native_mpp",
-                        "format": "mpp",
-                        "message": export::mpp::MPP_NATIVE_WRITE_REASON,
-                        "reason": reason,
-                        "source_bytes_preserved": true,
-                    });
-                    return Ok((StatusCode::BAD_GATEWAY, Json(payload)).into_response());
-                }
-                return Ok(download_bytes_response(
-                    "application/vnd.ms-project",
-                    &format!("{base}.mpp"),
-                    generated,
-                    Some(("x-gb-export-format", "ms-project-native-mpp")),
-                ));
-            }
-            let error = export::mpp::MppWriteError::unsupported(project_id);
-            let mut payload = serde_json::to_value(&error).unwrap_or_else(|_| {
-                serde_json::json!({
-                    "error": "unsupported_format",
-                    "format": "mpp",
-                    "read_supported": true,
-                    "write_supported": false,
-                    "message": export::mpp::MPP_NATIVE_WRITE_REASON
-                })
-            });
-            if let Some(object) = payload.as_object_mut() {
-                object.insert("save_mode".to_string(), serde_json::json!(save_mode));
-                object.insert(
-                    "unsupported_fields".to_string(),
-                    serde_json::to_value(&preflight.unsupported_fields)
-                        .unwrap_or(serde_json::Value::Null),
-                );
-                object.insert(
-                    "affected_total".to_string(),
-                    serde_json::json!(preflight.affected_total),
-                );
-                object.insert(
-                    "source_bytes_preserved".to_string(),
-                    serde_json::json!(preflight.source_bytes_preserved),
-                );
-                object.insert(
-                    "preflight".to_string(),
-                    serde_json::to_value(&preflight).unwrap_or(serde_json::Value::Null),
-                );
-            }
-            return Ok((StatusCode::NOT_IMPLEMENTED, Json(payload)).into_response());
         }
         "xml" => {
-            let body =
-                export::export_ms_project_xml(&project, &tasks, &resources, &assignments);
-            return Ok(download_response(
-                "application/xml; charset=utf-8",
-                &format!("{base}.xml"),
-                body,
-                Some(("x-gb-export-format", "ms-project-xml")),
+            return Ok(xml_export_response(
+                &project,
+                &tasks,
+                &resources,
+                &assignments,
+                "ms-project-xml",
             ));
         }
         "mpp-legacy-xml" | "mpp_xml_v1" => {
             // Versioned transition for documented consumers that used the old
             // format=mpp XML fallback. The response says XML in both filename
             // and headers; it is never presented as a native .mpp file.
-            let body =
-                export::export_ms_project_xml(&project, &tasks, &resources, &assignments);
-            return Ok(download_response(
-                "application/xml; charset=utf-8",
-                &format!("{base}.xml"),
-                body,
-                Some(("x-gb-export-format", "ms-project-xml-legacy-v1")),
+            return Ok(xml_export_response(
+                &project,
+                &tasks,
+                &resources,
+                &assignments,
+                "ms-project-xml-legacy-v1",
             ));
         }
         "csv" => {
@@ -356,22 +311,5 @@ pub async fn export_project(
         _ => Err(bad_request(
             "Unsupported export format (use xml, csv, json, handover, milestone-report, earned-value-snapshot, or capabilities; native mpp requires a verified writer)",
         )),
-    }
-}
-pub(super) fn sanitize_filename(name: &str) -> String {
-    let cleaned: String = name
-        .chars()
-        .map(|c| {
-            if c.is_ascii_alphanumeric() || c == '-' || c == '_' {
-                c
-            } else {
-                '-'
-            }
-        })
-        .collect();
-    if cleaned.is_empty() {
-        "project".to_string()
-    } else {
-        cleaned
     }
 }

@@ -98,7 +98,7 @@ impl ProjectService {
 
     pub async fn get_timeline_view(&self, project_id: Uuid) -> Option<TimelineView> {
         let projects = self.projects.read().await;
-        let project = projects.get(&project_id)?;
+        let project = projects.get(&project_id)?.clone();
         let project_name = project.name.clone();
         drop(projects);
 
@@ -135,6 +135,14 @@ impl ProjectService {
             });
         }
 
+        let gantt_geometry = crate::gantt_adapter::timeline_gantt_geometry(
+            &tasks,
+            &project.settings,
+            project.start_date,
+            project.end_date,
+        )
+        .ok();
+
         Some(TimelineView {
             project_id,
             project_name,
@@ -143,6 +151,7 @@ impl ProjectService {
                 start: min_date,
                 end: max_date,
             },
+            gantt_geometry,
         })
     }
 

@@ -31,7 +31,19 @@
     if (!button || bound) return;
     bound = true;
     button.addEventListener("click", function () {
-      C.editor.open(null, C.currentSlideIndex());
+      var slide = C.currentSlideIndex();
+      var selected = (window.SlideCanvas && window.SlideCanvas.selectedId) || "";
+      var node = null;
+      if (selected) {
+        node = document.querySelector('#slide-canvas .sl-element[data-id="' + selected + '"]');
+        if (node && node.getAttribute("data-type") !== "chart") node = null;
+      }
+      if (!node) node = document.querySelector('#slide-canvas .sl-element[data-type="chart"]');
+      if (node && C.editor && typeof C.editor.openModel === "function") {
+        C.editor.openModel(node.getAttribute("data-id"), slide);
+      } else {
+        C.editor.open(null, slide);
+      }
     });
   };
 

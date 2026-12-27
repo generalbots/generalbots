@@ -85,6 +85,7 @@ pub(super) async fn route_vibe_project(
                 "params": {
                     "method": "POST",
                     "path": "/api/vibe/run",
+                    "bot_id": bot_uuid.to_string(),
                     "project_id": pid,
                     "project_name": project_name,
                     "intent": user_text,
@@ -202,6 +203,10 @@ pub(super) async fn route_vibe_project(
         run_params.insert(
             "intent".to_string(),
             serde_json::Value::String(effective_intent),
+        );
+        run_params.insert(
+            "bot_id".to_string(),
+            serde_json::Value::String(bot_uuid.to_string()),
         );
         run_params.insert(
             "project_id".to_string(),

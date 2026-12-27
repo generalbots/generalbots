@@ -12,6 +12,36 @@ function campaignsT(key, fallback, params) {
   return text;
 }
 
+function campaignsIsValidEmail(raw) {
+  var value = String(raw == null ? "" : raw).trim();
+  if (!value || value.length > 255 || /[\s\u0000-\u001f\u007f]/.test(value)) return false;
+  if (value.split("@").length !== 2) return false;
+  var at = value.indexOf("@");
+  var local = value.slice(0, at);
+  var domain = value.slice(at + 1);
+  if (!local || !domain || local.length > 64) return false;
+  if (/^\.|\.$|\.\./.test(local) || !/^[A-Za-z0-9.!#$%&'*+/=?^_`{|}~-]+$/.test(local)) return false;
+  if (!domain.includes(".") || /^\.|\.$|\.\./.test(domain) ||
+      !/^[A-Za-z0-9-]+(\.[A-Za-z0-9-]+)+$/.test(domain)) return false;
+  return domain.split(".").every(function (part) {
+    return part && part.charAt(0) !== "-" && part.charAt(part.length - 1) !== "-";
+  });
+}
+
+function campaignsParseEmails(raw) {
+  var tokens = String(raw == null ? "" : raw)
+    .split(/[\s,;]+/)
+    .map(function (value) { return value.trim(); })
+    .filter(function (value) { return value.length > 0; });
+  var emails = [];
+  var invalid = [];
+  tokens.forEach(function (token) {
+    if (campaignsIsValidEmail(token)) emails.push(token);
+    else invalid.push(token);
+  });
+  return { emails: emails, invalid: invalid };
+}
+
 /* Inline guidance replaces blocking browser alerts inside the workspace. */
 function campaignsModalStatus(message, isError) {
   var form = document.getElementById("campaign-form");
@@ -44,8 +74,11 @@ function campaignsNotify(message, isError) {
 
 /* The modal helper ships with the desktop shell, but Campaigns is also served
    as a standalone fragment. Keep confirmation/prompt available in both. */
-function campaignsPrompt(message, defaultValue) {
+function campaignsPrompt(message, defaultValue, options) {
   if (window.GBModal && typeof window.GBModal.prompt === "function") {
+    if (options && typeof options === "object") {
+      return window.GBModal.prompt(message, Object.assign({ defaultValue: defaultValue || "" }, options));
+    }
     return window.GBModal.prompt(message, defaultValue || "");
   }
   if (typeof window.prompt === "function") {
@@ -522,18 +555,32 @@ window.CampStudio.actions = {
   },
 
   async addRecipients(id) {
-    var input = await campaignsPrompt(campaignsT("campaigns-add-recipients-prompt",
-      "Add recipient e-mails separated by commas or new lines"));
+    var input = await campaignsPrompt(
+      campaignsT("campaigns-add-recipients-prompt",
+        "Add recipient e-mails separated by commas, semicolons or new lines"),
+      "",
+      {
+        multiline: true,
+        title: campaignsT("campaigns-add-recipients", "Add recipients"),
+        confirmLabel: campaignsT("campaigns-add-recipients", "Add recipients")
+      }
+    );
     if (input == null) return;
-    var emails = String(input).split(/[\s,;]+/).map(function (v) { return v.trim(); })
-      .filter(function (v) { return v.length > 0; });
-    if (!emails.length) {
+    var parsed = campaignsParseEmails(input);
+    if (!parsed.emails.length) {
       campaignsNotify(campaignsT("campaigns-add-recipients-empty",
         "Enter at least one e-mail address."), true);
       return;
     }
+    if (parsed.invalid.length) {
+      var shown = parsed.invalid.slice(0, 5).join(", ");
+      if (parsed.invalid.length > 5) shown += "…";
+      campaignsNotify(campaignsT("campaigns-add-recipients-invalid",
+        "These e-mail addresses are not valid: {list}", { list: shown }), true);
+      return;
+    }
     try {
-      var result = await window.CampStudio.api.addRecipients(decodeURIComponent(id), { emails: emails });
+      var result = await window.CampStudio.api.addRecipients(decodeURIComponent(id), { emails: parsed.emails });
       campaignsNotify(campaignsT("campaigns-recipients-added",
         "Added {added} recipients; {skipped} duplicates skipped.",
         { added: result.added || 0, skipped: result.skipped || 0 }));
@@ -580,6 +627,8 @@ window.CampStudio.actions = {
 };
 
 window.CampaignsAPI = window.CampStudio.api;
+window.campaignsParseEmails = campaignsParseEmails;
+window.campaignsIsValidEmail = campaignsIsValidEmail;
 window.loadCampaigns = function () { window.CampStudio.monitor.load(); };
 window.showCampaignModal = function (id) { window.CampStudio.actions.showModal(id); };
 window.hideCampaignModal = function () { window.CampStudio.actions.hideModal(); };

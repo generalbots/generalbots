@@ -199,6 +199,20 @@
 .gb-review-allow { color: var(--id-success-text); }
 .gb-review-deny { color: var(--id-danger-text); }
 
+/* ---- DOCX tracked text revisions (#4830) ---- */
+.gb-review-docx-revisions {
+  margin-top: 12px; padding-top: 8px; border-top: 1px solid var(--id-line-soft);
+  font-size: var(--text-2xs);
+}
+.gb-review-docx-revisions h4 { margin: 0 0 6px; font-size: var(--id-text-xs); color: var(--id-ink); }
+.gb-review-docx-previews { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 8px; margin: 6px 0; }
+.gb-review-docx-preview { background: var(--id-paper); border: 1px solid var(--id-line); border-radius: var(--id-radius-sm); padding: 6px 8px; }
+.gb-review-docx-preview-label { display: block; color: var(--id-muted); font-size: var(--text-2xs); margin-bottom: 4px; }
+.gb-review-docx-preview-text { color: var(--id-ink); white-space: pre-wrap; overflow-wrap: anywhere; }
+.gb-review-docx-list { display: flex; flex-direction: column; gap: 6px; }
+.gb-review-docx-change-delete { border-left-color: var(--id-danger-line); }
+.gb-review-docx-change-insert { border-left-color: var(--id-success-line); }
+
 @media (max-width: 640px) {
   .gb-review-margin { position: static; width: auto; max-height: none; }
   .gb-review-dialog { max-height: 96vh; }

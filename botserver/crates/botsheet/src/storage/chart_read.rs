@@ -24,7 +24,7 @@ use self::chart_parse::parse_chart;
 pub(crate) use self::chart_ranges::{
     ResolvedChartData, ResolvedChartSeries,
 };
-pub(crate) use self::chart_table::resolve_chart_data;
+pub(crate) use self::chart_table::{resolve_chart_data, resolve_chart_labels};
 pub(super) use self::chart_ranges::split_sheet_prefix;
 
 const DEFAULT_WIDTH: u32 = 300;

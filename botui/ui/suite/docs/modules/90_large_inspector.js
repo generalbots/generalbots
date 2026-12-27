@@ -211,6 +211,19 @@
     refresh();
   }
 
+  function saveMessage(result, shared) {
+    var message = NS.Save.message(result);
+    var sharedPolicy = window.GBOfficeOutcome;
+    var steps = sharedPolicy && sharedPolicy.NEXT_STEP_KEYS;
+    // Route conflict recovery through the shared next-step policy; size limits
+    // already carry the large-save incremental/split guidance in their message.
+    if (!shared.ok && shared.reason === "source_conflict" && steps && steps.source_conflict) {
+      var step = steps.source_conflict;
+      message += " " + NS.tr(step[0], step[1]);
+    }
+    return message;
+  }
+
   function doSave(kind) {
     var state = NS.state;
     state.etagSent = refs.controls.etag.value;
@@ -220,9 +233,15 @@
     }
     var result = NS.Save.plan(state);
     var outcome = NS.Save.commit(state, result);
-    refs.controls.failure.textContent = outcome.lostData ? "" : NS.Save.message(result);
-    refs.controls.failure.className = "gb-large-failure" + (result.ok ? " gb-large-failure-ok" : " gb-large-failure-error");
-    NS.status(NS.Save.message(result));
+    var shared = NS.Save.outcome(result);
+    var message = outcome.lostData ? "" : saveMessage(result, shared);
+    refs.controls.failure.textContent = message;
+    refs.controls.failure.className = "gb-large-failure" + (shared.ok ? " gb-large-failure-ok" : " gb-large-failure-error");
+    refs.controls.failure.setAttribute("data-outcome-code", shared.code || "");
+    refs.controls.failure.setAttribute("data-outcome-reason", shared.reason || "");
+    refs.controls.failure.setAttribute("data-outcome-fidelity", shared.fidelity || "");
+    refs.controls.failure.setAttribute("data-outcome-degraded", shared.degraded ? "1" : "0");
+    NS.status(message);
     refresh();
   }
 

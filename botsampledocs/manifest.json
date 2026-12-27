@@ -148,6 +148,8 @@
     "archive_url": "https://raw.githubusercontent.com/generalbots/generalbots/8f03fa45c837242830dd77fa41d20f7dc48dd64c/bottemplates/sample-workday/sample-workdays-10x10.zip",
     "archive_sha256": "6346bc44f0427e5e46ac377ffafd79f1e20552a5bd896fd4d9793acc93790084",
     "local_archive_path": "botsampledocs/fixtures/sample-workdays-10x10.zip",
+    "local_catalog_path": "bottemplates/sample-workday/catalog.json",
+    "catalog_sha256": "5bc56b14ab3afcc64b08bdeaf2741edda64b70e5d334573c8472f02ce55aa9a5",
     "office_entries": 200,
     "docx_entries": 100,
     "xlsx_entries": 100,
@@ -1781,6 +1783,26 @@
               "require_nonzero_exit": true,
               "reject_even_at_threshold_1": true
             }
+          },
+          {
+            "id": "XLSX-CLOSE-01-FAIL-CACHED-VALUE",
+            "kind": "xml_text_replace",
+            "part": "xl/worksheets/sheet1.xml",
+            "from": "<v>360</v>",
+            "to": "<v>361</v>",
+            "require_same_element_counts": true,
+            "expected_diagnostic": {
+              "category": "value",
+              "parts": [
+                "xl/worksheets/sheet1.xml"
+              ],
+              "must_include": [
+                "C2",
+                "cached/value changed 360 -> 361"
+              ],
+              "require_nonzero_exit": true,
+              "reject_even_at_threshold_1": true
+            }
           }
         ],
         "run_command": "cargo run --locked --manifest-path scripts/botcheck/Cargo.toml --bin office-fidelity -- combined-controls --manifest botsampledocs/manifest.json --root . --json /tmp/combined-controls.json",
@@ -2437,7 +2459,7 @@
       "source": {
         "repository": "generalbots/generalbots",
         "revision": "76bca09b38",
-        "license": "Synthetic fixture generated deterministically by bottest-fidelity (#4253); no third-party workbook bytes vendored.",
+        "license": "Synthetic fixture generated deterministically by office-fidelity (#4253); no third-party workbook bytes vendored.",
         "local_path": null
       },
       "mutation": {
@@ -2494,7 +2516,7 @@
       "source": {
         "repository": "generalbots/generalbots",
         "revision": "76bca09b38",
-        "license": "Synthetic fixture generated deterministically by bottest-fidelity (#4259): two slides with identical visible title Review, distinct notes/comments/authors/media and persistent presentation ids; no third-party bytes vendored.",
+        "license": "Synthetic fixture generated deterministically by office-fidelity (#4259): two slides with identical visible title Review, distinct notes/comments/authors/media and persistent presentation ids; no third-party bytes vendored.",
         "local_path": null
       },
       "mutation": {
@@ -2517,7 +2539,7 @@
       "source": {
         "repository": "generalbots/generalbots",
         "revision": "76bca09b38",
-        "license": "Synthetic fixture generated deterministically by bottest-fidelity (#4259): two slides with identical visible title Review, distinct notes/comments/authors/media and persistent presentation ids; no third-party bytes vendored.",
+        "license": "Synthetic fixture generated deterministically by office-fidelity (#4259): two slides with identical visible title Review, distinct notes/comments/authors/media and persistent presentation ids; no third-party bytes vendored.",
         "local_path": null
       },
       "mutation": {
@@ -2540,7 +2562,7 @@
       "source": {
         "repository": "generalbots/generalbots",
         "revision": "76bca09b38",
-        "license": "Synthetic fixture generated deterministically by bottest-fidelity (#4263): two masters with same-named Title Only layouts, identical slide XML/text/object counts, and separate theme1/theme2 targets; no third-party bytes vendored.",
+        "license": "Synthetic fixture generated deterministically by office-fidelity (#4263): two masters with same-named Title Only layouts, identical slide XML/text/object counts, and separate theme1/theme2 targets; no third-party bytes vendored.",
         "local_path": null
       },
       "mutation": {
@@ -2565,7 +2587,7 @@
       "source": {
         "repository": "generalbots/generalbots",
         "revision": "76bca09b38",
-        "license": "Synthetic fixture generated deterministically by bottest-fidelity (#4254): pivot table cacheId 0 and cache definition without a workbook pivotCacheDefinition relationship; no third-party workbook bytes vendored.",
+        "license": "Synthetic fixture generated deterministically by office-fidelity (#4254): pivot table cacheId 0 and cache definition without a workbook pivotCacheDefinition relationship; no third-party workbook bytes vendored.",
         "local_path": null
       },
       "mutation": {
@@ -2588,7 +2610,7 @@
       "source": {
         "repository": "generalbots/generalbots",
         "revision": "76bca09b38",
-        "license": "Synthetic fixture generated deterministically by bottest-fidelity (#4254): Chart2 chartsheet part linked through a /chartsheet relationship; no third-party workbook bytes vendored.",
+        "license": "Synthetic fixture generated deterministically by office-fidelity (#4254): Chart2 chartsheet part linked through a /chartsheet relationship; no third-party workbook bytes vendored.",
         "local_path": null
       },
       "mutation": {

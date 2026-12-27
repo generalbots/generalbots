@@ -302,6 +302,13 @@
     return null;
   }
 
+  /* #4653 — public signup never self-starts a Standard trial. Trials require
+   * a verified identity plus a trial voucher or paid checkout (#4650). */
+  function publicSignupMode(plan, mode) {
+    if (normalizePlanId(plan) === "shared" && mode === "trial") return "paid";
+    return mode;
+  }
+
   function parsePriceAndPeriod(priceText) {
     var text = String(priceText == null ? "" : priceText).trim();
     var match = /^(.*?)(\s*\/\s*[A-Za-z]+)$/.exec(text);
@@ -340,11 +347,11 @@
 
   function actionKind(offer) {
     if (!offer) return "free";
-    var explicit = normalizeMode(offer.mode, offer.plan);
-    if (explicit) return explicit;
     var plan = normalizePlanId(offer.plan);
+    var explicit = publicSignupMode(plan, normalizeMode(offer.mode, offer.plan));
+    if (explicit) return explicit;
     if (plan === "free") return "free";
-    if (plan === "shared") return (offer.trialDays || offer.trialEndRule) ? "trial" : "paid";
+    if (plan === "shared") return "paid";
     if (plan === "private-cloud") return "quote";
     return "paid";
   }
@@ -373,8 +380,15 @@
     } else if (kind === "paid") {
       cta = t(win, "signup-review-cta-paid", "Review paid order");
       busy = t(win, "signup-review-busy-paid", "Preparing your paid order…");
-      help = t(win, "signup-review-help-paid", "You will review the paid order before any charge is taken.");
-      consequence = t(win, "signup-review-consequence-paid", "Paid order review before payment; no charge is taken yet.");
+      var standardTrialBlocked = !!(offer && (offer.trialRequiresCheckout ||
+        (normalizePlanId(offer.plan) === "shared" && normalizeMode(offer.mode, offer.plan) === "trial")));
+      if (standardTrialBlocked) {
+        help = t(win, "signup-review-help-standard-trial", "Standard trials are not self-service: they need a verified identity plus a trial voucher or paid checkout.");
+        consequence = help;
+      } else {
+        help = t(win, "signup-review-help-paid", "You will review the paid order before any charge is taken.");
+        consequence = t(win, "signup-review-consequence-paid", "Paid order review before payment; no charge is taken yet.");
+      }
     } else if (kind === "quote") {
       cta = t(win, "signup-review-cta-quote", "Request a quote");
       busy = t(win, "signup-review-busy-quote", "Requesting your quote…");
@@ -516,6 +530,9 @@
     } else {
       return null;
     }
+    var trialRequiresCheckout = plan === "shared" &&
+      (mode === "trial" || raw.trialRequiresCheckout === true || raw.trial_requires_checkout === true);
+    if (trialRequiresCheckout) mode = "paid";
     var rawPrice = raw.price || raw.price_display || raw.priceDisplay || "";
     var price = rawPrice !== "" ? String(rawPrice) : (fallback.price || "");
     var period = raw.period || raw.billing_period || raw.billingPeriod || fallback.period || "";
@@ -558,6 +575,7 @@
       handle: raw.handle || id,
       plan: plan,
       mode: mode,
+      trialRequiresCheckout: trialRequiresCheckout,
       seller: String(raw.seller || raw.seller_name || raw.sellerName || defaults.seller || fallback.seller || "General Bots"),
       provider: provider,
       tier: String(raw.tier || raw.name || raw.display_name || fallback.tier || plan),
@@ -585,9 +603,10 @@
     if (bases.shared) {
       var shared = bases.shared;
       if (shared.trialTerms) {
-        add({ id: "shared-trial", plan: "shared", mode: "trial", trialEndRule: shared.trialTerms });
+        add({ id: "shared-paid", plan: "shared", mode: "paid", trialRequiresCheckout: true });
+      } else {
+        add({ id: "shared-paid", plan: "shared", mode: "paid" });
       }
-      add({ id: "shared-paid", plan: "shared", mode: "paid" });
     }
     if (bases["private-cloud"]) {
       add({ id: "private-cloud-quote", plan: "private-cloud", mode: "quote" });
@@ -775,7 +794,10 @@
     var selectedByQuery = null;
     if (queryOffer) {
       selectedByQuery = findOffer(queryOffer);
-      if (!selectedByQuery) state.missingOffer = true;
+      // #4227 — a seller-scoped storefront offer is resolved by the mounted
+      // signup-storefront directory; it must not be reported unavailable by
+      // the legacy General Bots plan list before that catalogue loads.
+      if (!selectedByQuery && !queryProvider) state.missingOffer = true;
     }
     if (!selectedByQuery && queryPlan) {
       selectedByQuery = firstOfferForPlan(queryPlan);
@@ -797,7 +819,7 @@
     } else {
       state.plan = normalizePlanId(checkedInput && checkedInput.value) || "free";
     }
-    state.preselected = !!(queryProvider || queryOffer || queryPlan);
+    state.preselected = !!selectedByQuery || (!!queryPlan && !queryProvider && !queryOffer);
     state.offerEditing = !state.preselected;
     if (state.missingOffer) {
       state.offerId = null;
@@ -1570,6 +1592,14 @@
           step: 0
         };
       }
+      if (offer.trialRequiresCheckout) {
+        return {
+          key: "signup-review-error-standard-trial",
+          fallback: "Standard trials require a trial voucher or paid checkout. Choose Free, or continue through checkout.",
+          target: "offer",
+          step: 0
+        };
+      }
       if (offer.availability === "capacity") {
         return {
           key: "signup-review-error-capacity",
@@ -1674,6 +1704,8 @@
       var replacement = null;
       if (/server_at_capacity/i.test(raw)) {
         replacement = t(win, "signup-review-error-capacity", "This plan is temporarily at capacity. Try again later or choose another plan.");
+      } else if (/trial_requires_checkout/i.test(raw)) {
+        replacement = t(win, "signup-review-error-standard-trial", "Standard trials require a trial voucher or paid checkout. Choose Free, or continue through checkout.");
       } else if (/invalid_bot_name/i.test(raw)) {
         replacement = t(win, "signup-review-address-invalid", "Use at least one letter or digit in the bot name.");
       } else if (/provider_unavailable/i.test(raw)) {
@@ -1931,12 +1963,14 @@
             price: offer.price,
             period: offer.period,
             trialEndRule: offer.trialEndRule,
+            trialRequiresCheckout: !!offer.trialRequiresCheckout,
             availability: offer.availability
           } : null,
           offers: state.offers.map(function (item) {
             return {
               id: item.id, plan: item.plan, mode: item.mode, seller: item.seller,
               tier: item.tier, price: item.price, period: item.period,
+              trialRequiresCheckout: !!item.trialRequiresCheckout,
               availability: item.availability
             };
           }),
@@ -1979,6 +2013,14 @@
         renderAll();
       },
       syncFromDom: syncFromDom,
+      applyStorefrontSeller: function (info) {
+        if (!info || !info.seller) return;
+        var sellerName = String(info.seller);
+        state.offers.forEach(function (offer) { offer.seller = sellerName; });
+        if (state.config) state.config.seller = sellerName;
+        if (win) win.GB_SIGNUP_SELLER = sellerName;
+        renderAll();
+      },
       currentPresentation: function () {
         return actionPresentation(currentOffer(), { win: win });
       },
@@ -1996,6 +2038,7 @@
     normalizeLocale: normalizeLocale,
     normalizePlanId: normalizePlanId,
     normalizeMode: normalizeMode,
+    publicSignupMode: publicSignupMode,
     normalizeOffer: normalizeOffer,
     buildOffers: buildOffers,
     deriveOffersFromDom: deriveOffersFromDom,

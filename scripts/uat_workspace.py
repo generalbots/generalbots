@@ -1,0 +1,74 @@
+"""Provision an isolated local workspace after both real Directory logins."""
+import os
+from pathlib import Path
+import subprocess
+import sys
+import uuid
+
+from uat_browser_step import fixture
+
+
+def provision(run):
+    if os.environ.get("BOTSERVER_ENV", "development") not in {"development", "local", "test"}:
+        raise SystemExit("Local UAT only")
+    stack = Path(os.environ["BOTSERVER_STACK_PATH"]).resolve(strict=True)
+    members = []
+    for name in ("alice", "bob"):
+        account = fixture(name)
+        subject = (run / name / "identity").read_text()
+        if not subject.isdecimal() or subject != account["userId"]:
+            raise SystemExit("Expected a verified local Directory subject")
+        members.append((uuid.uuid5(uuid.NAMESPACE_DNS, "zitadel:" + subject), account["email"]))
+    if len(set(members)) != 2:
+        raise SystemExit("Expected distinct UAT accounts")
+    # Stable, fixture-specific keys. Never join a pre-existing customer workspace.
+    key = uuid.uuid5(uuid.NAMESPACE_DNS, "uat:" + ",".join(str(m[0]) for m in members))
+    slug = "uat-" + key.hex[:16]
+    org = uuid.uuid5(key, "organization")
+    branch = uuid.uuid5(key, "branch")
+    sql = f"""
+    BEGIN;
+    INSERT INTO tenants (id, name, slug) VALUES ('{key}', 'Local UAT', '{slug}')
+      ON CONFLICT (id) DO NOTHING;
+    INSERT INTO organizations (org_id, tenant_id, name, slug)
+      VALUES ('{org}', '{key}', 'Local UAT', '{slug}') ON CONFLICT (org_id) DO NOTHING;
+    INSERT INTO branches (id, tenant_id, org_id, name, slug)
+      VALUES ('{branch}', '{key}', '{org}', 'Local UAT', '{slug}') ON CONFLICT (id) DO NOTHING;
+    CREATE TEMP TABLE fixtures (id uuid PRIMARY KEY, email text UNIQUE) ON COMMIT DROP;
+    INSERT INTO fixtures VALUES ('{members[0][0]}','{members[0][1]}'), ('{members[1][0]}','{members[1][1]}');
+    DO $$ BEGIN
+      IF (SELECT count(*) FROM fixtures f JOIN users u USING(id,email) WHERE u.is_active) <> 2
+         OR EXISTS (SELECT FROM user_organizations m JOIN fixtures f ON m.user_id=f.id WHERE m.org_id <> '{org}')
+         OR NOT EXISTS (SELECT FROM branches b JOIN organizations o USING(org_id,tenant_id)
+            JOIN tenants t ON t.id=b.tenant_id WHERE b.id='{branch}' AND b.org_id='{org}'
+            AND t.id='{key}' AND t.is_active AND b.is_active AND b.slug='{slug}' AND o.slug='{slug}' AND t.slug='{slug}')
+      THEN RAISE EXCEPTION 'Local fixture identity or organization mismatch'; END IF;
+    END $$;
+    INSERT INTO user_organizations (user_id,org_id,role,is_default)
+      SELECT id,'{org}','member',true FROM fixtures
+      WHERE NOT EXISTS (SELECT FROM user_organizations WHERE user_id=fixtures.id) RETURNING 1;
+    -- Two running desktops poll throughout UAT. Keep a finite test-only budget.
+    INSERT INTO billing_quota_settings (branch_id,quota_key,quota_limit)
+      VALUES ('{branch}','api_calls_per_day',10000) ON CONFLICT DO NOTHING;
+    COMMIT;
+    """
+    # Pin both clients to loopback and exclude inherited connection overrides.
+    ca = stack / "conf/system/certificates/ca/ca.crt"
+    token = (stack / "conf/vault/credentials/vault-token").read_text().strip()
+    password = subprocess.check_output(
+        [stack / "bin/vault/bao", "kv", "get", "-field=password", "secret/gbo/tables"],
+        env={"VAULT_ADDR": "https://localhost:8200", "VAULT_CACERT": str(ca), "VAULT_TOKEN": token},
+        text=True, timeout=15).strip()
+    created = subprocess.run([stack / "bin/tables/bin/psql", "-XqAtw", "-v", "ON_ERROR_STOP=1",
+                    "-h", "localhost", "-p", "5432", "-U", "gbuser", "-d", "botserver"],
+                   env={"PGPASSWORD": password, "PGSSLMODE": "verify-ca", "PGSSLROOTCERT": str(ca),
+                        "LD_LIBRARY_PATH": str(stack / "bin/tables/lib")},
+                   input=sql, text=True, check=True, timeout=20, stdout=subprocess.PIPE)
+    if created.stdout.strip():
+        (run / "renew").touch()
+    (run / "organization").write_text(str(org))
+    print("PASS: Alice and Bob assigned to the same active local UAT workspace")
+
+
+if __name__ == "__main__":
+    provision(Path(sys.argv[1]))

@@ -15,6 +15,18 @@ pub type GetDefaultBotFn = Arc<dyn Fn(&mut PgConnection) -> (Uuid, String) + Sen
 
 pub type SecretsProvider = Arc<dyn Fn(&str) -> Result<String, String> + Send + Sync>;
 
+/// Seeded sample mailbox address. Messages composed from this local-only
+/// address are accepted into Sent without opening an external SMTP connection
+/// (#4752), so the fixture has no outbound side effects.
+pub const DEMO_MAILBOX_EMAIL: &str = "demo@generalbots.local";
+
+/// True only for the local sample mailbox pointed at a loopback SMTP server.
+pub fn is_local_demo_mailbox(email: &str, smtp_server: &str) -> bool {
+    let server = smtp_server.trim().to_ascii_lowercase();
+    email.eq_ignore_ascii_case(DEMO_MAILBOX_EMAIL)
+        && matches!(server.as_str(), "localhost" | "127.0.0.1" | "::1")
+}
+
 /// Every reader that loads `EmailAccountBasicRow` must select all five
 /// columns. Dropping `last_error` made Diesel answer "Column `last_error` was
 /// not present in query" and turned search/threading into HTTP 500.

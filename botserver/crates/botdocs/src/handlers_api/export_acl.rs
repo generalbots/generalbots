@@ -33,6 +33,9 @@ const DOCS_RESOURCE: &str = "docs";
 #[path = "export_acl_share.rs"]
 mod export_acl_share;
 pub(crate) use export_acl_share::{owner_display_name, role_token};
+#[path = "export_acl_namespace.rs"]
+mod export_acl_namespace;
+use export_acl_namespace::resolve_owner_namespace;
 
 /// One persisted grant. `resource_permissions` is the ACL store shared by the
 /// collab REST and WebSocket layers (#2452).
@@ -216,12 +219,14 @@ pub(crate) fn write_denied(actual: Role) -> (StatusCode, Json<serde_json::Value>
 /// caller's own id would be meaningless here. Requires an explicit grant
 /// (viewer or better) plus an explicit owner row to locate the folder; a
 /// missing grant or an unreadable store is `None` and the load 404s, closed.
-pub(crate) fn shared_owner_namespace(
+pub(crate) async fn shared_owner_namespace(
     state: &DocState,
     user: &DocUser,
     doc_id: &str,
 ) -> Option<String> {
-    shared_owner_and_role(state, user, doc_id).map(|(owner, _)| owner)
+    shared_owner_and_role(state, user, doc_id)
+        .await
+        .map(|(owner, _)| owner)
 }
 
 /// #4129 — the owner namespace plus the caller's effective role, resolved from
@@ -229,7 +234,7 @@ pub(crate) fn shared_owner_namespace(
 /// without a second permission lookup per row. The role stays optional so a
 /// link or group grant that authorizes the read is never rejected just because
 /// it has no per-user role row.
-pub(crate) fn shared_owner_and_role(
+pub(crate) async fn shared_owner_and_role(
     state: &DocState,
     user: &DocUser,
     doc_id: &str,
@@ -239,7 +244,7 @@ pub(crate) fn shared_owner_and_role(
     if !decide(&principal, Action::View, &acl, Utc::now()).is_allowed() {
         return None;
     }
-    let owner = resolve_owner_namespace(state, &acl.owner)?;
+    let owner = resolve_owner_namespace(state, &acl.owner, doc_id).await?;
     let role = if principal.member_id() == Some(owner.as_str()) {
         Some(Role::Owner)
     } else {
@@ -251,28 +256,6 @@ pub(crate) fn shared_owner_and_role(
         })
     };
     Some((owner, role))
-}
-
-/// Collab stores the owner under the verified email; the storage namespace is
-/// the directory user id. A grantee id that is already a uuid is used as-is.
-fn resolve_owner_namespace(state: &DocState, owner: &str) -> Option<String> {
-    if uuid::Uuid::parse_str(owner).is_ok() {
-        return Some(owner.to_string());
-    }
-    #[derive(QueryableByName)]
-    struct IdRow {
-        #[diesel(sql_type = Text)]
-        id: String,
-    }
-    let mut conn = state.pool.get().ok()?;
-    diesel::sql_query(
-        "SELECT id::text AS id FROM users WHERE lower(email) = lower($1) AND is_active = true LIMIT 1",
-    )
-    .bind::<Text, _>(owner)
-    .load::<IdRow>(&mut conn)
-    .ok()?
-    .pop()
-    .map(|row| row.id)
 }
 
 /// Stable, non-sensitive code for a policy denial (mirrors `ast.rs`). The

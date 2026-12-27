@@ -3,24 +3,33 @@ pub mod state;
 pub mod models;
 pub mod auth;
 pub mod storage;
+pub mod doc_meta;
+pub mod history;
 pub mod llm;
 pub mod handlers;
+pub mod history_handlers;
 pub mod ai_handlers;
 pub mod export;
 pub mod export_files;
 pub mod templates;
+pub mod seed;
 pub mod utils;
 
 pub use models::*;
 pub use auth::{PaperUser, PaperUnauthorized};
 pub use storage::{
     delete_document_from_drive, list_documents_from_drive, load_document_from_drive,
-    save_document_to_drive,
+    save_document_to_drive, save_document_to_drive_with_history,
+    search_documents_from_drive,
 };
+pub use history::{list_versions, load_version, write_version};
 pub use llm::call_llm;
 pub use handlers::{
     handle_autosave, handle_delete_document, handle_get_document, handle_list_documents,
     handle_new_document, handle_paper_import, handle_save_document, handle_search_documents,
+};
+pub use history_handlers::{
+    handle_get_version, handle_list_versions, handle_restore_version,
 };
 pub use templates::{
     handle_template_blank, handle_template_letter, handle_template_meeting,
@@ -34,10 +43,14 @@ pub use export::{
     handle_export_docx, handle_export_html, handle_export_md, handle_export_pdf,
     handle_export_txt,
 };
+pub use seed::{
+    seed_paper_fixture, seed_paper_fixture_for_state, PaperSeedScope, PaperSeedSummary,
+};
 pub use utils::{
-    format_ai_response, format_document_content, format_document_content_with_id,
-    format_document_list_item, format_error, format_relative_time, html_escape, markdown_to_html,
-    strip_markdown,
+    document_to_html, format_ai_response, format_document_content,
+    format_document_content_with_id, format_document_list_item, format_error,
+    format_relative_time, html_escape, html_to_markdown, html_to_text, looks_like_html,
+    markdown_to_html, strip_document_text, strip_markdown,
 };
 
 use axum::{routing::get, routing::post, Router};
@@ -53,6 +66,9 @@ pub const PAPER_AUTOSAVE: &str = "/api/ui/paper/autosave";
 pub const PAPER_IMPORT: &str = "/api/ui/paper/import";
 pub const PAPER_BY_ID: &str = "/api/ui/paper/{id}";
 pub const PAPER_DELETE: &str = "/api/ui/paper/delete/{id}";
+pub const PAPER_HISTORY: &str = "/api/ui/paper/history/{id}";
+pub const PAPER_VERSION: &str = "/api/ui/paper/version/{id}/{version}";
+pub const PAPER_RESTORE: &str = "/api/ui/paper/restore/{id}/{version}";
 pub const PAPER_TEMPLATE_BLANK: &str = "/api/ui/paper/template/blank";
 pub const PAPER_TEMPLATE_MEETING: &str = "/api/ui/paper/template/meeting";
 pub const PAPER_TEMPLATE_TODO: &str = "/api/ui/paper/template/todo";
@@ -80,6 +96,9 @@ pub fn configure_paper_routes() -> Router<Arc<PaperState>> {
         .route(PAPER_SAVE, post(handle_save_document))
         .route(PAPER_AUTOSAVE, post(handle_autosave))
         .route(PAPER_IMPORT, post(handle_paper_import))
+        .route(PAPER_HISTORY, get(handle_list_versions))
+        .route(PAPER_VERSION, get(handle_get_version))
+        .route(PAPER_RESTORE, post(handle_restore_version))
         .route(PAPER_BY_ID, get(handle_get_document))
         .route(PAPER_DELETE, post(handle_delete_document))
         .route(PAPER_TEMPLATE_BLANK, post(handle_template_blank))

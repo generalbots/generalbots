@@ -192,7 +192,8 @@ fn xml_export_escapes_names_and_marks_a_milestone() {
     milestone.is_milestone = true;
     milestone.outline_level = 0;
 
-    let xml = export_ms_project_xml(&project, &[milestone], &[], &[]);
+    let xml = export_ms_project_xml(&project, &[milestone], &[], &[])
+        .expect("MS Project XML export");
 
     assert!(xml.starts_with("<?xml version=\"1.0\""));
     assert!(xml.contains("<Name>Migration &amp; rollout</Name>"));
@@ -217,7 +218,8 @@ fn xml_export_links_dependencies_by_uid_and_scales_the_lag() {
         lag_working_ticks: None,
     }];
 
-    let xml = export_ms_project_xml(&project, &[first, second], &[], &[]);
+    let xml = export_ms_project_xml(&project, &[first, second], &[], &[])
+        .expect("MS Project XML export");
 
     assert!(xml.contains("<PredecessorUID>1</PredecessorUID>"));
     assert!(xml.contains("<Type>3</Type>"));
@@ -235,7 +237,8 @@ fn xml_and_json_round_trip_task_mode_constraints_deadline_and_direction() {
     design.meta.constraint_date = Some(date(2026, 9, 2));
     design.meta.deadline = Some(date(2026, 9, 10));
 
-    let xml = export_ms_project_xml(&project, &[design.clone()], &[], &[]);
+    let xml = export_ms_project_xml(&project, &[design.clone()], &[], &[])
+        .expect("MS Project XML export");
     assert!(xml.contains("<ScheduleFromStart>0</ScheduleFromStart>"));
     assert!(xml.contains("<Manual>1</Manual>"));
     assert!(xml.contains("<ConstraintType>4</ConstraintType>"));
@@ -298,7 +301,8 @@ fn xml_export_round_trips_through_the_importer() {
         meta: Default::default(),
     };
 
-    let xml = export_ms_project_xml(&project, &[design, build], &[resource], &[assignment]);
+    let xml = export_ms_project_xml(&project, &[design, build], &[resource], &[assignment])
+        .expect("MS Project XML export");
     let imported = ProjectImportService::new()
         .import(xml.as_bytes(), ImportOptions::default())
         .expect("the exporter's own output must import");

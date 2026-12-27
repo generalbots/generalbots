@@ -6,13 +6,27 @@
 
 use std::collections::HashMap;
 
-use chrono::{DateTime, Utc};
+use chrono::{DateTime, NaiveDate, Utc};
 use diesel::prelude::*;
 use serde::{Deserialize, Serialize};
 use uuid::Uuid;
 
 use crate::actor;
 use crate::risk;
+
+/// One document attached to the customer's profile.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct VerificationDocument {
+    pub id: Uuid,
+    pub document_type: String,
+    pub document_number: String,
+    pub status: String,
+    pub created_at: DateTime<Utc>,
+    #[serde(default)]
+    pub expiry_date: Option<NaiveDate>,
+    #[serde(default)]
+    pub image_url: Option<String>,
+}
 
 /// Public shape of one verification case.
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -46,6 +60,20 @@ pub struct Verification {
     pub decided_at: Option<DateTime<Utc>>,
     #[serde(default)]
     pub decision_reason: Option<String>,
+    /// Legal name of the profile, safe to show to the reviewer.
+    #[serde(default)]
+    pub legal_name: Option<String>,
+    /// Latest face/liveness quality score of the profile (0..1).
+    #[serde(default)]
+    pub liveness_score: Option<f64>,
+    /// True while the latest decision is an open flag for extra review.
+    #[serde(default)]
+    pub flagged: bool,
+    #[serde(default)]
+    pub flag_reason: Option<String>,
+    /// Structured documents on file with their individual evidence state.
+    #[serde(default)]
+    pub documents_detail: Vec<VerificationDocument>,
 }
 
 /// Columns of the case read model. `w` is the workflow, `p` its profile.
@@ -61,6 +89,16 @@ pub const SELECT: &str = "\
     EXISTS (SELECT 1 FROM identity_kyc_workflows r \
         WHERE r.branch_id = w.branch_id AND r.profile_id = w.profile_id \
           AND r.status = 'rejected' AND r.id <> w.id) AS previously_rejected, \
+    (SELECT f.quality_score::float8 FROM identity_faces f \
+        WHERE f.branch_id = w.branch_id AND f.profile_id = w.profile_id \
+        ORDER BY f.is_primary DESC, f.created_at DESC LIMIT 1) AS liveness_score, \
+    COALESCE((SELECT d.to_status = 'flagged' FROM identity_kyc_decisions d \
+        WHERE d.branch_id = w.branch_id AND d.case_id = w.id \
+        ORDER BY d.decided_at DESC LIMIT 1), false) AS flagged, \
+    (SELECT d.reason FROM identity_kyc_decisions d \
+        WHERE d.branch_id = w.branch_id AND d.case_id = w.id \
+          AND d.to_status = 'flagged' \
+        ORDER BY d.decided_at DESC LIMIT 1) AS flag_reason, \
     (SELECT d.actor FROM identity_kyc_decisions d \
         WHERE d.branch_id = w.branch_id AND d.case_id = w.id \
         ORDER BY d.decided_at DESC LIMIT 1) AS last_actor, \
@@ -101,12 +139,38 @@ pub struct VerificationRow {
     pub pending_documents: i64,
     #[diesel(sql_type = diesel::sql_types::Bool)]
     pub previously_rejected: bool,
+    #[diesel(sql_type = diesel::sql_types::Nullable<diesel::sql_types::Double>)]
+    pub liveness_score: Option<f64>,
+    #[diesel(sql_type = diesel::sql_types::Bool)]
+    pub flagged: bool,
+    #[diesel(sql_type = diesel::sql_types::Nullable<diesel::sql_types::Text>)]
+    pub flag_reason: Option<String>,
     #[diesel(sql_type = diesel::sql_types::Nullable<diesel::sql_types::Text>)]
     pub last_actor: Option<String>,
     #[diesel(sql_type = diesel::sql_types::Nullable<diesel::sql_types::Timestamptz>)]
     pub last_decided_at: Option<DateTime<Utc>>,
     #[diesel(sql_type = diesel::sql_types::Nullable<diesel::sql_types::Text>)]
     pub last_reason: Option<String>,
+}
+
+#[derive(diesel::QueryableByName)]
+struct DocumentRow {
+    #[diesel(sql_type = diesel::sql_types::Uuid)]
+    profile_id: Uuid,
+    #[diesel(sql_type = diesel::sql_types::Uuid)]
+    id: Uuid,
+    #[diesel(sql_type = diesel::sql_types::Text)]
+    document_type: String,
+    #[diesel(sql_type = diesel::sql_types::Text)]
+    document_number: String,
+    #[diesel(sql_type = diesel::sql_types::Text)]
+    verification_status: String,
+    #[diesel(sql_type = diesel::sql_types::Timestamptz)]
+    created_at: DateTime<Utc>,
+    #[diesel(sql_type = diesel::sql_types::Nullable<diesel::sql_types::Date>)]
+    expiry_date: Option<NaiveDate>,
+    #[diesel(sql_type = diesel::sql_types::Nullable<diesel::sql_types::Text>)]
+    front_image_url: Option<String>,
 }
 
 fn positive(value: i64) -> usize {
@@ -144,6 +208,11 @@ pub fn from_row(row: VerificationRow) -> Verification {
         reviewed_by_name: row.last_actor,
         decided_at: row.last_decided_at,
         decision_reason: row.last_reason,
+        legal_name: row.legal_name,
+        liveness_score: row.liveness_score,
+        flagged: row.flagged,
+        flag_reason: row.flag_reason,
+        documents_detail: Vec::new(),
     }
 }
 
@@ -167,6 +236,58 @@ fn resolve_reviewers(conn: &mut PgConnection, branch: Uuid, cases: &mut [Verific
     }
 }
 
+fn documents_by_profile(
+    conn: &mut PgConnection,
+    branch: Uuid,
+    profile_id: Option<Uuid>,
+) -> QueryResult<HashMap<Uuid, Vec<VerificationDocument>>> {
+    let rows: Vec<DocumentRow> = match profile_id {
+        Some(profile_id) => diesel::sql_query(
+            "SELECT d.profile_id, d.id, d.document_type, d.document_number, \
+                    d.verification_status, d.created_at, d.expiry_date, d.front_image_url \
+             FROM identity_documents d \
+             WHERE d.branch_id = $1 AND d.profile_id = $2 \
+             ORDER BY d.created_at ASC",
+        )
+        .bind::<diesel::sql_types::Uuid, _>(branch)
+        .bind::<diesel::sql_types::Uuid, _>(profile_id)
+        .load(conn)?,
+        None => diesel::sql_query(
+            "SELECT d.profile_id, d.id, d.document_type, d.document_number, \
+                    d.verification_status, d.created_at, d.expiry_date, d.front_image_url \
+             FROM identity_documents d \
+             WHERE d.branch_id = $1 ORDER BY d.created_at ASC",
+        )
+        .bind::<diesel::sql_types::Uuid, _>(branch)
+        .load(conn)?,
+    };
+    let mut grouped: HashMap<Uuid, Vec<VerificationDocument>> = HashMap::new();
+    for row in rows {
+        grouped
+            .entry(row.profile_id)
+            .or_default()
+            .push(VerificationDocument {
+                id: row.id,
+                document_type: row.document_type,
+                document_number: row.document_number,
+                status: row.verification_status,
+                created_at: row.created_at,
+                expiry_date: row.expiry_date,
+                image_url: row.front_image_url,
+            });
+    }
+    Ok(grouped)
+}
+
+fn attach_documents(conn: &mut PgConnection, branch: Uuid, cases: &mut [Verification]) {
+    let Ok(mut grouped) = documents_by_profile(conn, branch, None) else {
+        return;
+    };
+    for case in cases.iter_mut() {
+        case.documents_detail = grouped.remove(&case.user_id).unwrap_or_default();
+    }
+}
+
 /// Every case of the tenant branch, newest first.
 pub fn load_for_branch(
     conn: &mut PgConnection,
@@ -182,6 +303,7 @@ pub fn load_for_branch(
     .bind::<diesel::sql_types::BigInt, _>(limit)
     .load(conn)?;
     let mut cases: Vec<Verification> = rows.into_iter().map(from_row).collect();
+    attach_documents(conn, branch, &mut cases);
     resolve_reviewers(conn, branch, &mut cases);
     Ok(cases)
 }
@@ -205,6 +327,9 @@ pub fn load_one(
     if let Some(case) = resolved.as_mut() {
         let label = actor::display_name(conn, branch, case.reviewed_by_name.as_deref());
         case.reviewed_by_name = label;
+        let mut grouped = documents_by_profile(conn, branch, Some(case.user_id))
+            .unwrap_or_default();
+        case.documents_detail = grouped.remove(&case.user_id).unwrap_or_default();
     }
     Ok(resolved)
 }
@@ -226,6 +351,7 @@ pub fn load_for_contact(
     .bind::<diesel::sql_types::BigInt, _>(limit)
     .load(conn)?;
     let mut cases: Vec<Verification> = rows.into_iter().map(from_row).collect();
+    attach_documents(conn, branch, &mut cases);
     resolve_reviewers(conn, branch, &mut cases);
     Ok(cases)
 }

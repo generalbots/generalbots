@@ -1,5 +1,6 @@
 pub mod account_types;
 pub mod address_list;
+pub mod attachment_local;
 pub mod attachments;
 #[cfg(feature = "mail")]
 mod backoff;

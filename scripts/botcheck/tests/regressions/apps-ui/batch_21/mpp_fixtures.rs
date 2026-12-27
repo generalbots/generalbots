@@ -137,7 +137,7 @@ pub fn day_number(year: i32, month: u32, day: u32) -> i64 {
         let doe = yoe * 365 + yoe / 4 - yoe / 100 + doy;
         era * 146_097 + doe - 719_468
     }
-    days_from_civil(year, month, day) - days_from_civil(1984, 1, 1)
+    days_from_civil(year, month, day) - days_from_civil(1983, 12, 31)
 }
 
 pub fn stamp(hour: i32, minute: i32, year: i32, month: u32, day: u32) -> Vec<u8> {
@@ -216,13 +216,14 @@ pub fn dependency_row(
 #[test]
 fn exported_constants_and_date_helpers_match_script() -> Result<(), String> {
     require(CFB_SIGNATURE == [0xd0, 0xcf, 0x11, 0xe0, 0xa1, 0xb1, 0x1a, 0xe1], "CFB signature")?;
-    require(day_number(1984, 1, 1) == 0, "epoch day is zero")?;
-    require(day_number(2026, 1, 5) == 15345, "2026-01-05 day number")?;
+    require(day_number(1983, 12, 31) == 0, "epoch day is zero")?;
+    require(day_number(1984, 1, 1) == 1, "1984-01-01 is day one")?;
+    require(day_number(2026, 1, 5) == 15346, "2026-01-05 day number")?;
     require(day_number(2026, 1, 6) - day_number(2026, 1, 5) == 1, "consecutive days")?;
     let stamp_bytes = stamp(9, 0, 2026, 1, 5);
     require(stamp_bytes.len() == 4, "stamp is 4 bytes")?;
     require(stamp_bytes[0..2] == u16_le(5400)[..], "stamp minute encoding")?;
-    require(stamp_bytes[2..4] == u16_le(15345)[..], "stamp day encoding")?;
+    require(stamp_bytes[2..4] == u16_le(15346)[..], "stamp day encoding")?;
     require(utf16("Plan") == vec![b'P', 0, b'l', 0, b'a', 0, b'n', 0, 0, 0], "utf16 terminator")?;
     Ok(())
 }

@@ -85,6 +85,8 @@ fn text_element(
             shape_type: None,
             chart_data: None,
             table_data: None,
+            text_run: None,
+            paragraphs: Vec::new(),
         },
         style: ElementStyle {
             fill: None,
@@ -105,6 +107,9 @@ fn text_element(
             color: Some(box_spec.color.unwrap_or_else(|| theme.colors.text.clone())),
             line_height: Some(1.4),
             border_radius: None,
+            rtl: None,
+            bullet: None,
+            font_scale: None,
         },
         animations: vec![],
         z_index: index as i32 + 1,
@@ -177,6 +182,7 @@ pub fn create_two_column_slide(theme: &PresentationTheme) -> Slide {
         transition: None,
         transition_config: None,
         media: None,
+        diagrams: Vec::new(),
     }
 }
 
@@ -227,6 +233,7 @@ pub fn create_section_slide(theme: &PresentationTheme) -> Slide {
         transition: None,
         transition_config: None,
         media: None,
+        diagrams: Vec::new(),
     }
 }
 
@@ -283,6 +290,7 @@ pub fn create_image_slide(theme: &PresentationTheme) -> Slide {
         transition: None,
         transition_config: None,
         media: None,
+        diagrams: Vec::new(),
     }
 }
 

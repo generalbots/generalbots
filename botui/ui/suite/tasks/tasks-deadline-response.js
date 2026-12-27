@@ -48,9 +48,17 @@
 
   function authHeaders(extra) {
     var base = Object.assign({ Accept: "application/json" }, extra || {});
-    if (typeof window.authHeaders === "function") return window.authHeaders(base);
-    if (window.GBShared && window.GBShared.auth && typeof window.GBShared.auth.headers === "function") {
-      return window.GBShared.auth.headers(base);
+    if (typeof window.authHeaders === "function") {
+      try { base = window.authHeaders(base); } catch (_error) { /* keep base */ }
+    } else if (window.GBShared && window.GBShared.auth && typeof window.GBShared.auth.headers === "function") {
+      try { base = window.GBShared.auth.headers(base); } catch (_error) { /* keep base */ }
+    }
+    var hasCsrf = Object.keys(base).some(function (key) { return key.toLowerCase() === "x-csrf-token"; });
+    if (!hasCsrf) {
+      var match = String(document.cookie || "").match(/(?:^|;\s*)csrf_token=([^;]+)/);
+      if (match) {
+        try { base["X-CSRF-Token"] = decodeURIComponent(match[1]); } catch (_error) { base["X-CSRF-Token"] = match[1]; }
+      }
     }
     return base;
   }
@@ -146,6 +154,9 @@
 
   function errorText(error) {
     var code = error && error.code;
+    if (code === "auth_required" || (error && error.status === 401)) {
+      return (error && error.message) || T("tasks-sign-in-to-load", "Sign in to load tasks.");
+    }
     if (code === "reminder_expired" || (error && error.status === 410)) {
       return T("tasks-deadline-expired", "This reminder link has expired. Reopen the task to see the latest state.");
     }
@@ -272,10 +283,12 @@
     }
 
     var closed = isClosedStatus(task.status);
+    var hasOwner = !!(task && task.assignee_id);
+    if (closed) closeForm();
     var actions = byId("task-deadline-actions");
     if (actions) {
       actions.querySelectorAll("[data-gb-deadline-action]").forEach(function (button) {
-        button.disabled = closed || state.busy;
+        button.disabled = closed || !hasOwner || state.busy;
       });
     }
     section.style.display = "block";
@@ -358,8 +371,9 @@
     }
     var actions = byId("task-deadline-actions");
     if (actions) {
-      actions.querySelectorAll("button").forEach(function (node) {
-        node.disabled = !!busy || isClosedStatus(state.task && state.task.status);
+      actions.querySelectorAll("[data-gb-deadline-action]").forEach(function (node) {
+        node.disabled = !!busy || isClosedStatus(state.task && state.task.status) ||
+          !(state.task && state.task.assignee_id);
       });
     }
   }
@@ -506,6 +520,15 @@
       render();
     }).catch(function (error) {
       if (seq !== state.seq) return;
+      state.task = null;
+      state.deadline = {};
+      if (summary) summary.textContent = "";
+      var actions = byId("task-deadline-actions");
+      if (actions) {
+        actions.querySelectorAll("[data-gb-deadline-action]").forEach(function (button) {
+          button.disabled = true;
+        });
+      }
       setError(errorText(error));
     });
   }

@@ -151,12 +151,11 @@ pub(crate) fn save_publication(
     Ok(())
 }
 
-pub(crate) fn load_publication_by_key(
+pub(crate) fn load_latest_publication(
     conn: &mut PgConnection,
     org_id: Uuid,
     branch_id: Uuid,
     draft_id: Uuid,
-    idempotency_key: &str,
 ) -> Result<Option<PublicationRecord>, GoalsError> {
     let metadata = latest_metadata(
         conn,
@@ -169,12 +168,23 @@ pub(crate) fn load_publication_by_key(
         return Ok(None);
     };
     match serde_json::from_value::<PublicationRecord>(metadata["publication"].clone()) {
-        Ok(record) => Ok((record.idempotency_key == idempotency_key).then_some(record)),
+        Ok(record) => Ok(Some(record)),
         Err(error) => {
             log::warn!("growth plan publication {draft_id} metadata is unreadable: {error}");
             Ok(None)
         }
     }
+}
+
+pub(crate) fn load_publication_by_key(
+    conn: &mut PgConnection,
+    org_id: Uuid,
+    branch_id: Uuid,
+    draft_id: Uuid,
+    idempotency_key: &str,
+) -> Result<Option<PublicationRecord>, GoalsError> {
+    Ok(load_latest_publication(conn, org_id, branch_id, draft_id)?
+        .filter(|record| record.idempotency_key == idempotency_key))
 }
 
 pub(crate) fn save_consent(

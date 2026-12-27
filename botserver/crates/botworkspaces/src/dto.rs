@@ -81,6 +81,8 @@ pub struct UpdateWorkspaceRequest {
 #[derive(Debug, Deserialize)]
 pub struct CreatePageRequest {
     pub template: Option<EditorStarter>,
+    #[serde(default)]
+    pub template_id: Option<Uuid>,
     pub title: String,
     pub parent_id: Option<Uuid>,
 }

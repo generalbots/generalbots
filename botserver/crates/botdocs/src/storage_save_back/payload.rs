@@ -10,7 +10,7 @@ use super::store::{
 use super::write::SourceSaveBack;
 use crate::docx_patch::DocxPatchReport;
 use crate::state::DocState;
-use crate::storage_docx_source::DocxPackage;
+use crate::storage_docx_source::{DocxPackage, DocxRegenerate};
 use crate::storage_drive::{DriveSaveReport, save_document_with_report_and_policy_at};
 use crate::storage_save_back_error::SaveBackError;
 use crate::storage_save_version::DocsSaveError;
@@ -49,15 +49,49 @@ impl SaveBackOutcome {
     }
 }
 
+/// Canonical `.docx` sibling of a Docs body path.
+fn docx_sibling_path(body_path: &str) -> String {
+    body_path
+        .strip_suffix(".html")
+        .map(|base| format!("{base}.docx"))
+        .unwrap_or_else(|| format!("{body_path}.docx"))
+}
+
 /// Fill the payload for a save that only reached the Docs copy.
+///
+/// Docs defaults to a real DOCX package: the response names that `.docx`
+/// object and its package fidelity instead of reporting an HTML-only copy.
 pub fn describe_namespace_target(
     response: &mut DocsSaveResponse,
     bucket: &str,
     report: &DriveSaveReport,
 ) {
+    let docx_path = docx_sibling_path(&report.path);
+    let (target_path, fidelity, message) = match report.docx.as_ref() {
+        Some(DocxPackage::Preserved(_)) => (
+            docx_path.clone(),
+            SaveFidelity::Preserved,
+            format!("Saved to {docx_path}"),
+        ),
+        Some(DocxPackage::Regenerated {
+            key,
+            source_key: None,
+            reason: None,
+            ..
+        }) => (
+            key.clone(),
+            SaveFidelity::Regenerated,
+            format!("Saved to {key}"),
+        ),
+        _ => (
+            report.path.clone(),
+            SaveFidelity::ModelOnly,
+            format!("Saved to {}", report.path),
+        ),
+    };
     response.target = Some(SaveTargetInfo {
         bucket: bucket.to_string(),
-        path: report.path.clone(),
+        path: target_path,
         in_place: true,
     });
     response.overwrote = report.overwrote;
@@ -65,18 +99,50 @@ pub fn describe_namespace_target(
     response.new_size = Some(report.size);
     response.previous_version = Some(report.previous_version.to_string());
     response.new_version = Some(report.version.to_string());
-    response.fidelity = Some(SaveFidelity::Html.as_str().to_string());
-    response.message = Some(format!("Saved to {}", report.path));
+    response.fidelity = Some(fidelity.as_str().to_string());
+    response.message = Some(message);
 }
 
 /// #3264 — the Docs copy was saved but the DOCX package beside it could not be
 /// refreshed. Say `model_only` with the typed reason and name the untouched
 /// package, so a later export can never look like it preserved the formatting.
+/// #4210 — when the caller explicitly opted into a rebuild, the separate
+/// `.regenerated.docx` copy is the target and the response says `regenerated`,
+/// while the stored/opened package stays untouched.
 pub(crate) fn apply_package_refusal(
     response: &mut DocsSaveResponse,
     bucket: &str,
     report: &DriveSaveReport,
 ) {
+    if let Some(DocxPackage::Regenerated {
+        report: patch,
+        reason,
+        key,
+        source_key,
+    }) = report.docx.as_ref()
+    {
+        // A brand-new document now gets its default `.docx` package generated
+        // in place; that is the canonical save, not a lower-fidelity copy.
+        if source_key.is_none() && reason.is_none() {
+            return;
+        }
+        response.target = Some(SaveTargetInfo {
+            bucket: bucket.to_string(),
+            path: key.clone(),
+            in_place: false,
+        });
+        response.fidelity = Some(SaveFidelity::Regenerated.as_str().to_string());
+        response.fidelity_reason = reason.clone();
+        response.docx_patch = Some(patch.clone());
+        let opened = source_key
+            .as_deref()
+            .map(|source| format!("; the opened file {source} was left untouched"))
+            .unwrap_or_default();
+        response.message = Some(format!(
+            "Saved a lower-fidelity copy to {key} (rebuilt from the editor model; formatting the model cannot express was not preserved){opened}"
+        ));
+        return;
+    }
     let Some(DocxPackage::NotWritten {
         key,
         code,
@@ -87,7 +153,7 @@ pub(crate) fn apply_package_refusal(
     };
     // A write-back refusal already named the opened Drive file and its reason;
     // keep that (the more specific one) and only add what is missing.
-    if response.fidelity.as_deref() != Some(SaveFidelity::ModelOnly.as_str()) {
+    if response.untouched_source.is_none() {
         response.fidelity = Some(SaveFidelity::ModelOnly.as_str().to_string());
         response.fidelity_reason = Some(code.clone());
         response.docx_patch = Some(patch.clone());
@@ -191,7 +257,6 @@ pub async fn save_with_write_back(
     let store = DriveSaveBackStore::from_state(state);
     let save_back = SourceSaveBack::new(&store, &state.bucket_name, user_id, doc_id);
     let policy = TenantSaveBackPolicy::new(state.pool.as_ref(), &state.bucket_name, user_id);
-    let regenerate = request.regenerate;
 
     let mut unwritten: Option<SaveBackError> = None;
     let plan = match save_back.plan(&policy, &request).await {
@@ -210,13 +275,22 @@ pub async fn save_with_write_back(
         }
     };
 
+    // A bound Drive regeneration is written to its own sibling copy by the
+    // save-back plan (#4255); the Docs sibling package stays untouched. Only
+    // an unbound document (imported into the Docs namespace) needs the package
+    // refresh to produce the explicit `.regenerated.docx` copy.
+    let docs_regenerate = if plan.is_some() {
+        DocxRegenerate::Refuse
+    } else {
+        request.regenerate
+    };
     let report = save_document_with_report_and_policy_at(
         state,
         user_id,
         doc_id,
         request.title,
         request.content,
-        regenerate,
+        docs_regenerate,
         request.expected_version,
     )
     .await

@@ -167,7 +167,7 @@ fn named_rule(html: &str, name: &str) -> Vec<PageRule> {
 fn print_slides(slide_tags: &[String]) -> String {
     let source = suite("slides/modules/08_toolbar.js");
     require_text(&source, "fetch(\"/api/slides/export\"", "PDF asks server for HTML once");
-    require_text(&source, "format: \"html\"", "prints HTML export");
+    require_text(&source, "gbSlidesExportBody(deckId, \"html\", revision)", "prints HTML export");
     require_text(&source, "window.GBSlidesPrint.buildDocument(html)", "builds print document");
     require_text(&source, "gbPrintHtml(documentHtml)", "print helper receives document");
     build_document(&server_html(slide_tags))

@@ -121,7 +121,7 @@ pub(super) fn plan_to_import_result(
     ));
     warnings.push(warning(
         "MPP_LOSSY_FIELDS",
-        "Task priority, cost, work/actual hours, resource type, max units, email and assignment work/cost are not read from the binary file.",
+        "Task priority, cost, work/actual hours, resource type, max units and email are not read from the binary file.",
     ));
 
     let day_minutes = plan
@@ -161,6 +161,7 @@ pub(super) fn plan_to_import_result(
         created_at: Utc::now(),
         updated_at: Utc::now(),
         settings: ProjectSettings {
+            source_kind: Some("ms_project_mpp".to_string()),
             hours_per_day,
             project_start_datetime: plan.properties.start,
             resource_units_version: RESOURCE_UNITS_PERCENT_VERSION,
@@ -276,6 +277,13 @@ pub(super) fn plan_to_import_result(
         let wbs = next_wbs(&mut wbs_levels, outline_level);
         let task_id = Uuid::new_v4();
         task_uid_map.insert(source.uid, task_id);
+        // PostgreSQL JSONB rejects U+0000; RTF notes extracted from real
+        // Microsoft Project files can carry a trailing NUL terminator.
+        let notes = source
+            .notes
+            .as_deref()
+            .map(|text| text.replace('\0', ""))
+            .filter(|text| !text.trim().is_empty());
 
         tasks.push(ProjectTask {
             id: task_id,
@@ -296,7 +304,7 @@ pub(super) fn plan_to_import_result(
             estimated_hours: None,
             actual_hours: None,
             cost: None,
-            notes: source.notes.clone(),
+            notes,
             wbs,
             outline_level,
             is_milestone,
@@ -438,15 +446,20 @@ pub(super) fn plan_to_import_result(
                         .units
                         .map(percent_from_xml_ratio)
                         .unwrap_or(0.0);
+                    let work_hours = booking
+                        .work_minutes
+                        .map(|minutes| minutes as f32 / 60.0)
+                        .unwrap_or(0.0);
+                    let work_present = booking.work_minutes.is_some();
                     assignments.push(ResourceAssignment {
                         id: Uuid::new_v4(),
                         task_id: *task_id,
                         resource_id: *resource_id,
                         units,
-                        work_hours: 0.0,
+                        work_hours,
                         start_date,
                         end_date,
-                        cost: 0.0,
+                        cost: booking.cost.unwrap_or(0.0),
                         meta: AssignmentMeta {
                             source: SourceIdentity {
                                 source_plan_id: None,
@@ -455,7 +468,7 @@ pub(super) fn plan_to_import_result(
                             },
                             units_version: Some(RESOURCE_UNITS_PERCENT_VERSION),
                             units_present: Some(units_present),
-                            work_present: Some(false),
+                            work_present: Some(work_present),
                             ..AssignmentMeta::default()
                         },
                     });

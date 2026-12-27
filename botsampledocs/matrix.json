@@ -16,7 +16,7 @@
     "kind": "per-case-only",
     "blanket_format_or_percentage_claim": false,
     "desktop_office_certified": false,
-    "statement": "Each file is reported separately. Offline structural, semantic and LibreOffice render checks are recorded; Microsoft Office desktop reopen and product open -> edit -> save stages are NOT RUN. No percentage or format-wide compatibility claim overrides any individual data-loss failure."
+    "statement": "Each file is reported separately. Offline structural, semantic and LibreOffice render checks are recorded; Microsoft Office desktop reopen and product open -> edit -> save stages are NOT RUN in this offline matrix, and recorded product-lifecycle failures on build 7ba52e89 keep certification blocked. No percentage or format-wide compatibility claim overrides any individual data-loss failure."
   },
   "offline_render_environment": {
     "tool": "LibreOffice 26.8.2.2 680(Build:2)",
@@ -531,21 +531,127 @@
   "negative_controls": [
     {
       "id": "NEG-DOCX-CHANGED-HEADER",
+      "format": "docx",
       "expected": "rejected",
-      "evidence": "bottest-fidelity negative-controls"
+      "mutation_kind": "xml_text_replace",
+      "evidence": "office-fidelity negative-controls"
     },
     {
       "id": "NEG-XLSX-WRONG-FORMULA",
+      "format": "xlsx",
       "expected": "rejected",
-      "evidence": "bottest-fidelity negative-controls"
+      "mutation_kind": "xlsx_formula_replace",
+      "evidence": "office-fidelity negative-controls"
+    },
+    {
+      "id": "NEG-XLSX-FOLLOWER-ONLY",
+      "format": "xlsx",
+      "expected": "rejected",
+      "mutation_kind": "xlsx_shared_follower_only",
+      "evidence": "office-fidelity negative-controls"
     },
     {
       "id": "NEG-PPTX-SWAPPED-PICTURES",
+      "format": "pptx",
       "expected": "rejected",
-      "evidence": "bottest-fidelity negative-controls"
+      "mutation_kind": "swap_relationship_targets",
+      "evidence": "office-fidelity negative-controls"
+    },
+    {
+      "id": "NEG-PPTX-WRONG-OWNER-NOTES",
+      "format": "pptx",
+      "expected": "rejected",
+      "mutation_kind": "swap_slide_owner_targets",
+      "evidence": "office-fidelity negative-controls"
+    },
+    {
+      "id": "NEG-PPTX-WRONG-OWNER-COMMENTS",
+      "format": "pptx",
+      "expected": "rejected",
+      "mutation_kind": "swap_slide_owner_targets",
+      "evidence": "office-fidelity negative-controls"
+    },
+    {
+      "id": "NEG-PPTX-LAYOUT-REDIRECT",
+      "format": "pptx",
+      "expected": "rejected",
+      "mutation_kind": "redirect_slide_layout",
+      "evidence": "office-fidelity negative-controls"
+    },
+    {
+      "id": "NEG-XLSX-MISSING-CACHE-RELATION",
+      "format": "xlsx",
+      "expected": "rejected",
+      "mutation_kind": "remove_pivot_cache_relationship",
+      "evidence": "office-fidelity negative-controls"
+    },
+    {
+      "id": "NEG-XLSX-CHARTSHEET-MISCLASSIFIED",
+      "format": "xlsx",
+      "expected": "rejected",
+      "mutation_kind": "retype_chartsheet_relationship",
+      "evidence": "office-fidelity negative-controls"
+    },
+    {
+      "id": "NEG-DOCX-SWAPPED-FOOTER",
+      "format": "docx",
+      "expected": "rejected",
+      "mutation_kind": "swap_relationship_targets",
+      "evidence": "office-fidelity negative-controls"
+    },
+    {
+      "id": "NEG-DOCX-EXTERNAL-HYPERLINK-TARGET",
+      "format": "docx",
+      "expected": "rejected",
+      "mutation_kind": "xml_text_replace",
+      "evidence": "office-fidelity negative-controls"
     }
   ],
-  "known_failures": [],
+  "known_failures": [
+    {
+      "id": "LIFECYCLE-NATIVE-DESKTOP-UNAVAILABLE",
+      "scope": "all-cases",
+      "stage": "native_desktop_reopen",
+      "status": "not run",
+      "blocks_certification": true,
+      "detail": "Microsoft Word, Excel and PowerPoint desktop are unavailable on the offline Linux host; independent native authoring/reopen controls and reviewed native renders are missing for every case.",
+      "evidence": "botsampledocs/manifest.json provenance.native_desktop_roundtrip; botsampledocs/cases/README.md"
+    },
+    {
+      "id": "LIFECYCLE-DOCX-SAVE-REFUSED-EXPORT-LOSS",
+      "case": "DOCX-AGREEMENT-01",
+      "stage": "product_open_edit_save",
+      "status": "failed",
+      "blocks_certification": true,
+      "related_issues": [
+        4256,
+        4257,
+        4258
+      ],
+      "detail": "Production build 7ba52e89: import drops tracked changes/comments/anchors/live fields; ordinary autosave returned model_only/docx_patch_refused preserving the original; edited DOCX export dropped header/footer/image/theme/comments/bookmarks/fields/tracked changes and a second edit lost them again.",
+      "evidence": "Issue #4245 production UAT comment 2026-12-24T23:40:19Z (build 7ba52e89)"
+    },
+    {
+      "id": "LIFECYCLE-XLSX-OPEN-REFUSED-NESTED-ARCHIVE",
+      "case": "XLSX-CLOSE-01",
+      "stage": "product_open_edit_save",
+      "status": "failed",
+      "blocks_certification": true,
+      "related_issues": [],
+      "detail": "Production build 7ba52e89: POST /api/sheet/import returned HTTP 400 error-file-archive-unsafe ('nested archive') because the fixture legitimately embeds xl/embeddings/Microsoft_Excel_Worksheet1.xlsx; no sheet was created so edit/save/export/cold-reopen were unreachable while original fixture bytes stayed pinned and unmodified.",
+      "evidence": "Issue #4245 production UAT comment 2026-12-24T23:40:19Z (build 7ba52e89)"
+    },
+    {
+      "id": "LIFECYCLE-PPTX-ORDINARY-SAVE-MISSING",
+      "case": "PPTX-BOARD-01",
+      "stage": "product_open_edit_save",
+      "status": "failed",
+      "blocks_certification": true,
+      "related_issues": [],
+      "detail": "Production build 7ba52e89: import and no-op export preserved parts and edit exports kept 41/42 parts, but the ordinary Save control (#slidesSaveBtn) was absent, Ctrl+S sent no save request, title-blur save returned 403 csrf_validation_failed and auto-save reported model_only.",
+      "evidence": "Issue #4245 production UAT comment 2026-12-24T23:40:19Z (build 7ba52e89)"
+    }
+  ],
   "unverified_stages": [
     {
       "stages": [
@@ -554,6 +660,34 @@
         "protected_read_only"
       ],
       "reason": "No Microsoft Office desktop or built product route is available offline; not run, not counted as pass.",
+      "cases": [
+        "DOCX-AGREEMENT-01",
+        "XLSX-CLOSE-01",
+        "PPTX-BOARD-01",
+        "DOCX-RESUME-01",
+        "XLSX-PAINEL-01",
+        "PPTX-NUTRITION-01"
+      ]
+    },
+    {
+      "stages": [
+        "native_desktop_reopen"
+      ],
+      "reason": "Microsoft Word, Excel and PowerPoint desktop are unavailable on the offline Linux host; native reopen and reviewed native renders are not run and not counted as pass.",
+      "cases": [
+        "DOCX-AGREEMENT-01",
+        "XLSX-CLOSE-01",
+        "PPTX-BOARD-01",
+        "DOCX-RESUME-01",
+        "XLSX-PAINEL-01",
+        "PPTX-NUTRITION-01"
+      ]
+    },
+    {
+      "stages": [
+        "product_open_edit_save"
+      ],
+      "reason": "No built product open -> edit -> save route was exercised in this offline matrix; recorded product-lifecycle failures on build 7ba52e89 keep certification blocked.",
       "cases": [
         "DOCX-AGREEMENT-01",
         "XLSX-CLOSE-01",

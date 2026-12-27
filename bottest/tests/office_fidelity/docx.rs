@@ -181,3 +181,82 @@ async fn docx_missing_and_corrupt_snapshots_are_distinct() {
     assert_eq!(rebuilt.fidelity, DocxFidelity::Degraded);
     assert_eq!(rebuilt.patch.warning_codes(), "package_unreadable");
 }
+
+/// Q03 rule: open -> edit -> save -> cold reopen -> second edit -> undo. The
+/// fresh parser must see each edit, only `word/document.xml` may change, and
+/// the pristine fixture stays recoverable on disk.
+#[tokio::test]
+async fn docx_edit_cold_reopen_second_edit_and_undo_preserve_unrelated_parts() {
+    let original = fixture(DOCX_FIXTURE);
+    let state = doc_state(Arc::new(MemoryDrive::default()));
+    let id = doc_id("reopen");
+
+    let html = convert_docx_to_html(&original).expect("import the resume");
+    seed_import(&state, &id, &original, &html).await;
+    let first_html = html.replacen("ALEX RIVERA", "ALEX RIVERA First", 1);
+    assert_ne!(first_html, html);
+    let first = docx_bytes_with_fidelity(
+        &state,
+        "alice",
+        &id,
+        "Resume",
+        &first_html,
+        DocxRegenerate::Refuse,
+    )
+    .await
+    .expect("first edit save");
+    assert_eq!(first.fidelity, DocxFidelity::Preserved);
+    assert_eq!(
+        changed_parts(&original, &first.bytes),
+        vec!["word/document.xml".to_string()]
+    );
+    let reopened_html = convert_docx_to_html(&first.bytes).expect("fresh parser reopen");
+    assert!(reopened_html.contains("ALEX RIVERA First"));
+
+    seed_import(&state, &id, &first.bytes, &first_html).await;
+    let second_html = first_html.replacen("ALEX RIVERA First", "ALEX RIVERA Second", 1);
+    let second = docx_bytes_with_fidelity(
+        &state,
+        "alice",
+        &id,
+        "Resume",
+        &second_html,
+        DocxRegenerate::Refuse,
+    )
+    .await
+    .expect("second edit save");
+    assert_eq!(second.fidelity, DocxFidelity::Preserved);
+    assert_eq!(
+        changed_parts(&first.bytes, &second.bytes),
+        vec!["word/document.xml".to_string()]
+    );
+    assert!(convert_docx_to_html(&second.bytes)
+        .expect("fresh parser second reopen")
+        .contains("ALEX RIVERA Second"));
+
+    seed_import(&state, &id, &second.bytes, &second_html).await;
+    let undo = docx_bytes_with_fidelity(
+        &state,
+        "alice",
+        &id,
+        "Resume",
+        &html,
+        DocxRegenerate::Refuse,
+    )
+    .await
+    .expect("undo save");
+    assert_eq!(undo.fidelity, DocxFidelity::Preserved);
+    assert_eq!(
+        changed_parts(&second.bytes, &undo.bytes),
+        vec!["word/document.xml".to_string()]
+    );
+    let restored_html = convert_docx_to_html(&undo.bytes).expect("fresh parser undo reopen");
+    assert!(restored_html.contains("ALEX RIVERA"));
+    assert!(!restored_html.contains("ALEX RIVERA First"));
+    assert!(!restored_html.contains("ALEX RIVERA Second"));
+    assert_eq!(
+        fixture(DOCX_FIXTURE),
+        original,
+        "the original fixture must stay untouched"
+    );
+}

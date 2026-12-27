@@ -1,20 +1,16 @@
 "use strict";
-
 (function () {
   const MAX_UNDO = 100;
   let undoStack = [];
   let redoStack = [];
   let pendingBulk = null;
   let boundDocument = null;
-
   function grid() {
     return window.SheetVirtualGrid || null;
   }
-
   function api() {
     return window.SheetAPI || null;
   }
-
   // The collaboration identity this tab already trusts; undo is per author.
   function me() {
     try {
@@ -27,7 +23,6 @@
     }
     return "local";
   }
-
   // The shared engine owns the LWW register, stacks, anchors and offline queue.
   function engine() {
     const shared = window.GBUndoEngine;
@@ -35,8 +30,7 @@
     const who = me();
     if (!shared.__sheetBound) {
       shared.__sheetBound = true;
-      // The engine keys a cell by its anchor, the grid by its coordinates
-      // (04_undo_anchors.js): an undo only touches the cell it reverted.
+      // The engine keys a cell by its anchor, the grid by its coordinates (04_undo_anchors.js).
       const anchored = window.SheetAnchors && window.SheetAnchors.adapters
         ? window.SheetAnchors.adapters(readKey, applyKey, persistKey)
         : { read: readKey, apply: applyKey, persist: persistKey };
@@ -48,26 +42,21 @@
         persist: anchored.persist,
       });
     } else if (who !== "local" && shared.actor && shared.actor() === "local") {
-      // The collaboration identity arrives after boot; keep every entry under
-      // the real author instead of the placeholder.
+      // The collaboration identity arrives after boot; keep every entry under the real author.
       shared.setActor(who);
     }
     return shared;
   }
-
   function cellText(key) {
     const g = grid();
     const data = g && g.cells ? g.cells.get(key) : null;
     if (!data) return "";
     return data.formula || (data.value != null ? String(data.value) : "");
   }
-
   function readKey(key) {
     return cellText(key);
   }
-
   let renderPending = false;
-
   function applyKey(key, value) {
     const g = grid();
     if (!g || !g.cells) return;
@@ -91,7 +80,6 @@
       if (typeof current.requestRange === "function") current.requestRange();
     }, 0);
   }
-
   function persistKey(key, value) {
     const a = api();
     const parts = String(key).split(",");
@@ -106,9 +94,7 @@
       window.__gbSuspendUndo = previous;
     }
   }
-
-  // Pop the newest entry that belongs to this author; a peer's entry (should
-  // one ever land in the stack) is left untouched.
+  // Pop the newest entry that belongs to this author; leave peer entries untouched.
   function popMine(stack) {
     const who = me();
     for (let i = stack.length - 1; i >= 0; i--) {
@@ -116,7 +102,6 @@
     }
     return null;
   }
-
   // #3210 — anchors restart per document: a closed workbook's history is dropped.
   function bindDocument() {
     const anchors = window.SheetAnchors;
@@ -132,7 +117,6 @@
     pendingBulk = null;
     return true;
   }
-
   // null when revertible, else `other` worksheet or `orphaned` cell.
   function blockedReason(entry) {
     const anchors = window.SheetAnchors;
@@ -143,9 +127,7 @@
     }
     return null;
   }
-
-  // Nothing was spent: the step stays on the stack for when its worksheet (or
-  // document) is open again — never retarget the visible sheet.
+  // Nothing was spent: keep the step for its own worksheet/document, never retarget the visible sheet.
   function refuse(entry, stack, reason) {
     stack.push(entry);
     showToast(reason === "orphaned"
@@ -154,29 +136,23 @@
     updateButtons();
     return false;
   }
-
   // #3210 — with a live socket the server plans the inverse; otherwise local.
   function remoteStep(direction) {
     const remote = window.SheetHistoryRemote;
     return !!(remote && remote.request(direction) === true);
   }
-
-  // Whether the server holds a step to take. A `null` depth means no ack has
-  // arrived yet, so the action should still be offered.
+  // Whether the server holds a step to take; unknown depth still offers it.
   function serverHas(direction) {
     const remote = window.SheetHistoryRemote;
     if (!remote || !remote.available()) return false;
     const depth = remote.depth();
     return direction === "undo" && (depth === null || depth > 0);
   }
-
   function t(key, fallback, params) {
     if (window.SheetI18n && window.SheetI18n.t) return window.SheetI18n.t(key, fallback, params);
     return fallback || key;
   }
-
   const colName = window.SheetCore.colName;
-
   function parseRef(ref) {
     const m = String(ref).match(/^([A-Z]+)(\d+)$/);
     if (!m) return null;
@@ -184,7 +160,6 @@
     for (let i = 0; i < m[1].length; i++) n = n * 26 + (m[1].charCodeAt(i) - 64);
     return { row: parseInt(m[2], 10) - 1, col: n - 1 };
   }
-
   function snapshot(keys) {
     const g = grid();
     const snap = {};
@@ -194,7 +169,18 @@
     }
     return snap;
   }
-
+  function formatSnapshot(keys) {
+    const handler = window.SheetFormatUndo;
+    return handler && typeof handler.snapshot === "function" ? handler.snapshot(keys) : {};
+  }
+  function formatStep(direction, entry, stack) {
+    const handler = window.SheetFormatUndo;
+    if (handler && typeof handler.apply === "function") {
+      if (direction === "undo") handler.apply(entry.old, entry.new, entry.owner);
+      else handler.apply(entry.new, entry.old, entry.owner);
+    }
+    return true;
+  }
   function persistSnapshot(snap, owner) {
     const a = api();
     if (!a) return;
@@ -215,9 +201,7 @@
       }
     });
   }
-
-  // #3900 — an owner captured at edit time keeps the inverse on the same
-  // workbook/worksheet. A foreign owner never falls back to the active grid.
+  // #3900 — an owner captured at edit time keeps the inverse on its own workbook/worksheet.
   function applySnapshot(snap, owner) {
     const g = owner && owner.grid
       ? owner.grid
@@ -234,7 +218,6 @@
     g.lastRenderedRange = null;
     g.requestRange();
   }
-
   function pushEntry(label, oldSnap, newSnap, owner) {
     bindDocument();
     const anchors = owner && owner.foreign ? {} : cellAnchors(newSnap);
@@ -246,10 +229,7 @@
     if (undoStack.length > MAX_UNDO) undoStack.shift();
     redoStack = [];
   }
-
-  // Stamp each changed cell with the anchor that keeps its identity while
-  // rows, columns and worksheets move (#3210). A page without the anchor
-  // registry keeps the literal position.
+  // Stamp each changed cell with its anchor so rows/columns/worksheets can move (#3210).
   function cellAnchors(snap) {
     const anchors = {};
     const registry = window.SheetAnchors;
@@ -257,10 +237,7 @@
     for (const key in snap) anchors[key] = registry.keyFor(key);
     return anchors;
   }
-
-  // Flatten a snapshot entry into the engine's {key, before, after} contract,
-  // normalising to the same text the adapter reads back (formula wins). The
-  // engine key is the cell's anchor, never its position.
+  // Flatten a snapshot entry into the engine's {key, before, after} contract; engine key is the anchor.
   function changesOf(entry) {
     const changes = [];
     for (const key in entry.new) {
@@ -275,7 +252,6 @@
     }
     return changes;
   }
-
   function persistQuietly(snap, owner) {
     const previous = window.__gbSuspendUndo;
     window.__gbSuspendUndo = true;
@@ -285,7 +261,6 @@
       window.__gbSuspendUndo = previous;
     }
   }
-
   window.SheetUndo = {
     bindDocument: function () { return bindDocument(); },
     updateButtons: function () { updateButtons(); },
@@ -301,6 +276,15 @@
     cancelBulk: function () {
       pendingBulk = null;
     },
+    formatSnapshot: formatSnapshot,
+    recordFormat: function (label, before, after, owner) {
+      bindDocument();
+      const entry = { kind: "format", label: label, old: before, new: after,
+        anchors: cellAnchors(after), author: me(), owner: owner || null };
+      undoStack.push(entry);
+      if (undoStack.length > MAX_UNDO) undoStack.shift();
+      redoStack = [];
+    },
     suspend: function () {
       window.__gbSuspendUndo = true;
     },
@@ -308,8 +292,18 @@
       window.__gbSuspendUndo = false;
     },
     undo: function () {
-      if (remoteStep("undo")) { updateButtons(); return true; }
       bindDocument();
+      const top = peekMine(undoStack);
+      if (top && top.kind === "format") {
+        const entry = popMine(undoStack);
+        const away = blockedReason(entry);
+        if (away) return refuse(entry, undoStack, away);
+        redoStack.push(entry);
+        formatStep("undo", entry, undoStack);
+        updateButtons();
+        return true;
+      }
+      if (remoteStep("undo")) { updateButtons(); return true; }
       const shared = engine();
       const entry = popMine(undoStack);
       if (!entry) return false;
@@ -343,8 +337,18 @@
       return true;
     },
     redo: function () {
-      if (remoteStep("redo")) { updateButtons(); return true; }
       bindDocument();
+      const top = peekMine(redoStack);
+      if (top && top.kind === "format") {
+        const entry = popMine(redoStack);
+        const away = blockedReason(entry);
+        if (away) return refuse(entry, redoStack, away);
+        undoStack.push(entry);
+        formatStep("redo", entry, redoStack);
+        updateButtons();
+        return true;
+      }
+      if (remoteStep("redo")) { updateButtons(); return true; }
       const shared = engine();
       const entry = popMine(redoStack);
       if (!entry) return false;
@@ -378,10 +382,7 @@
     canRedo: function () {
       return redoStack.some(function (entry) { return !entry.author || entry.author === me(); });
     },
-    // The server answered this author's latest step: on success the entry moves
-    // to the opposite stack, on a refusal it was spent and is dropped. The
-    // shared register already holds the new value (the ack applies via
-    // SheetVersion).
+    // The server answered this author's latest step: move or drop the entry; the ack applies via SheetVersion.
     settledRemote: function (direction, applied) {
       if (applied === null) return;   // nothing spent on either side
       const undo = direction !== "redo";
@@ -397,8 +398,7 @@
       }
       updateButtons();
     },
-    // Consumers outside this module: 04a_undo_keys.js (fill + navigation) and
-    // 19_notes.js (stable comment anchors).
+    // Consumers outside this module: 04a_undo_keys.js and 19_notes.js.
     grid: grid,
     api: api,
     colName: colName,
@@ -415,19 +415,16 @@
     },
     restoreEntry: function (direction, entry) { if (entry) (direction === "redo" ? redoStack : undoStack).push(entry); },
   };
-
   // #3607 — return the top of a stack without popping it.
   function peekMine(stack) {
     return Array.isArray(stack) && stack.length ? stack[stack.length - 1] : null;
   }
-
   function updateButtons() {
     const u = document.getElementById("undoBtn");
     const r = document.getElementById("redoBtn");
     if (u) u.style.opacity = window.SheetUndo.canUndo() ? "1" : "0.35";
     if (r) r.style.opacity = window.SheetUndo.canRedo() ? "1" : "0.35";
   }
-
   function showToast(msg) {
     const id = "ss-validation-toast";
     let toast = document.getElementById(id);
@@ -444,6 +441,5 @@
     clearTimeout(toast.__timer);
     toast.__timer = setTimeout(function () { toast.style.display = "none"; }, 2600);
   }
-
   // Button and edit wiring are entry points: 04a_undo_keys.js owns them.
 })();

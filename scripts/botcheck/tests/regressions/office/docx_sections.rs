@@ -125,7 +125,7 @@ fn floating_objects_are_counted_once_across_compatibility_fallbacks() {
     ] {
         assert!(validate.contains(marker), "anchor offset validation missing: {marker}");
     }
-    let source = read("botserver/crates/botdocs/src/docx_fidelity/source.rs");
+    let source = read("botserver/crates/botdocs/src/docx_fidelity/source_parse.rs");
     assert!(
         source.contains("\"drawing\" | \"pict\" | \"object\""),
         "floating anchors must be tracked as paragraph anchors"

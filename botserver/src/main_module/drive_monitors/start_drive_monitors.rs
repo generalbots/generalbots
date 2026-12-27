@@ -220,20 +220,37 @@ pub(super) fn ensure_bootstrap_defaults(
             .map(|r| r.id)
             .unwrap_or(DEFAULT_BRANCH_ID);
 
-    if let Err(e) = sql_query(format!(
-        "INSERT INTO bots (id, name, slug, org_id, branch_id, is_default_for_branch, \
-                           is_active, created_at, updated_at, llm_provider, llm_config, \
-                           context_provider, context_config, is_public) \
-         VALUES ('{botid}', 'default', 'default', '{oid}', '{bid}', true, \
-                 true, NOW(), NOW(), 'openai', '{{}}', 'openai', '{{}}', false) \
-         ON CONFLICT (slug) DO NOTHING",
-        botid = DEFAULT_BOT_ID,
-        oid = actual_org_id,
-        bid = actual_branch_id
-    ))
-    .execute(&mut conn)
-    {
-        warn!("Failed to insert default bot: {}", e);
+    #[cfg(feature = "billing")]
+    let default_bot_allowed = match botbilling::entitlements::assert_org_entitlement_tx(
+        &mut conn,
+        actual_org_id,
+        Some(actual_branch_id),
+        botbilling::entitlements::EntitlementResource::Bots,
+    ) {
+        Ok(_) => true,
+        Err(error) => {
+            warn!("Default bot not created: {}", error);
+            false
+        }
+    };
+    #[cfg(not(feature = "billing"))]
+    let default_bot_allowed = true;
+    if default_bot_allowed {
+        if let Err(e) = sql_query(format!(
+            "INSERT INTO bots (id, name, slug, org_id, branch_id, is_default_for_branch, \
+                               is_active, created_at, updated_at, llm_provider, llm_config, \
+                               context_provider, context_config, is_public) \
+             VALUES ('{botid}', 'default', 'default', '{oid}', '{bid}', true, \
+                     true, NOW(), NOW(), 'openai', '{{}}', 'openai', '{{}}', false) \
+             ON CONFLICT (slug) DO NOTHING",
+            botid = DEFAULT_BOT_ID,
+            oid = actual_org_id,
+            bid = actual_branch_id
+        ))
+        .execute(&mut conn)
+        {
+            warn!("Failed to insert default bot: {}", e);
+        }
     }
 
     info!("Default tenant, organization, branch, and bot ensured");

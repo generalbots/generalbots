@@ -10,9 +10,7 @@
 
 use std::collections::HashMap;
 
-use botbilling::storage::{
-    evaluate_storage_reservation, storage_limit_from_subscription, StorageReservationOutcome,
-};
+use botbilling::storage::{evaluate_storage_reservation, storage_limit_for_plan, StorageReservationOutcome};
 use botbilling::LimitValue;
 use botlib::db_pool::DbPool;
 use botlib::traits::DriveRepository;
@@ -104,6 +102,8 @@ impl From<diesel::result::Error> for StorageQuotaError {
 #[derive(diesel::QueryableByName)]
 struct SubscriptionRow {
     #[diesel(sql_type = Nullable<Text>)]
+    plan_key: Option<String>,
+    #[diesel(sql_type = Nullable<Text>)]
     description: Option<String>,
     #[diesel(sql_type = BigInt)]
     amount_minor: i64,
@@ -174,7 +174,8 @@ fn resolve_subscription_limit(
     branch_id: Option<Uuid>,
 ) -> Result<(String, LimitValue), StorageQuotaError> {
     let row = diesel::sql_query(
-        "SELECT br.description AS description, COALESCE(br.amount, 0)::bigint AS amount_minor \
+        "SELECT br.plan_key AS plan_key, br.description AS description, \
+                COALESCE(br.amount, 0)::bigint AS amount_minor \
          FROM billing_recurring br \
          LEFT JOIN branches b ON b.id = br.branch_id \
          WHERE br.status IN ('active', 'trialing') \
@@ -187,14 +188,17 @@ fn resolve_subscription_limit(
     .bind::<Nullable<SqlUuid>, _>(branch_id)
     .get_result::<SubscriptionRow>(conn)
     .optional()?;
-    Ok(match row {
-        Some(row) => storage_limit_from_subscription(
+    let plan_id = match row {
+        Some(row) => botbilling::entitlements::resolve_plan_key_for_contract(
+            row.plan_key.as_deref(),
             row.description.as_deref(),
-            row.amount_minor.max(0) as u64,
-        ),
+            row.amount_minor,
+        )
+        .map_err(|error| StorageQuotaError::Unavailable(error.to_string()))?,
         // Missing subscription fails closed to the Free tier.
-        None => storage_limit_from_subscription(None, 0),
-    })
+        None => "free".to_string(),
+    };
+    Ok(storage_limit_for_plan(Some(&plan_id)))
 }
 
 fn scope_for_ids(

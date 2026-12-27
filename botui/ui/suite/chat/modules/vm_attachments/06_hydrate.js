@@ -114,8 +114,8 @@ function vmDropEmptyListItems(root) {
   }
 }
 
-function hydrateVmAttachments(container) {
-  if (!container) return;
+function hydrateVmAttachmentsNow(container) {
+  if (!container) return Promise.resolve();
   if (typeof ChatState === "undefined" || !ChatState.suppressPersist) {
     vmFolderOrder = {};
   }
@@ -153,9 +153,9 @@ function hydrateVmAttachments(container) {
         });
       });
     }).catch(function () {   });
-    return;
+    return Promise.resolve();
   }
-  conversationPromise
+  return conversationPromise
     .then(function (conversationId) {
       if (!conversationId) return;
       var seen = VmAttachments.renderedPaths[conversationId];
@@ -208,8 +208,21 @@ function hydrateVmAttachments(container) {
           scrollToBottom(false);
         }
       });
-    })
-    .catch(vmNotifyError);
+    });
+}
+
+function hydrateVmAttachments(container) {
+  if (!container) return Promise.resolve(true);
+  var run = function () { return hydrateVmAttachmentsNow(container); };
+  try {
+    return Promise.resolve(run()).then(function () { return true; }, function (err) {
+      vmNotifyError(err, run);
+      return false;
+    });
+  } catch (err) {
+    vmNotifyError(err, run);
+    return Promise.resolve(false);
+  }
 }
 
 (function vmWatchRunAttachments() {

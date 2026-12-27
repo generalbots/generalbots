@@ -278,7 +278,7 @@
             name.textContent = calendar.name || "";
             label.appendChild(box);
             label.appendChild(name);
-            if (calendar.shared) {
+            if (calendar.shared || calendar.is_shared) {
                 var tag = document.createElement("span");
                 tag.className = "free-slot-shared";
                 tag.textContent = t("calendar-free-slot-shared", "Shared");

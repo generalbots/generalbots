@@ -1,10 +1,19 @@
+use super::ws_frames::{
+    apply_slide_cursor_frame, apply_slide_selection_frame, apply_slide_typing_start_frame,
+    apply_slide_typing_stop_frame, owns_slides_generation,
+};
+use super::ws_guard::{
+    authorize_slides_ws, clear_slides_typing, mark_slides_presence_active,
+    next_presence_generation, register_slides_presence, release_slides_presence, resync_frame,
+    stamp_slide_frame,
+};
 use crate::collaboration::ws_auth::{
     access_token_cookie, extract_user_from_token, reason_code, unauthorized, WsAuthQuery,
 };
 use crate::collaboration::{
-    get_mentions, get_presence, get_presenter_control, get_questions, get_selections,
-    get_slide_channels, get_typing, MentionNotification, PresenterControl, Question, SelectionInfo,
-    TypingIndicator, UserPresence,
+    get_mentions, get_presence, get_presence_owners, get_presenter_control, get_questions,
+    get_selections, get_slide_channels, get_typing, MentionNotification, PresenterControl,
+    Question,
 };
 use crate::storage::DriveOps;
 use crate::types::SlideMessage;
@@ -18,12 +27,12 @@ use axum::response::{IntoResponse, Response};
 use futures_util::{SinkExt, StreamExt};
 use std::sync::Arc;
 
-pub async fn handle_slides_websocket<D: DriveOps>(
+pub async fn handle_slides_websocket<D: DriveOps + Send + Sync + 'static>(
     ws: WebSocketUpgrade,
     Path(presentation_id): Path<String>,
     Query(q): Query<WsAuthQuery>,
     headers: HeaderMap,
-    State(_state): State<Arc<SlidesState<D>>>,
+    State(state): State<Arc<SlidesState<D>>>,
 ) -> Response {
     // Browser sessions no longer expose a readable token; the same-origin
     // upgrade carries the HttpOnly cookie, which is verified identically.
@@ -33,9 +42,16 @@ pub async fn handle_slides_websocket<D: DriveOps>(
         q.token.trim().to_string()
     };
     match extract_user_from_token(&token) {
-        Ok(identity) => ws
-            .on_upgrade(move |socket| handle_slides_connection(socket, presentation_id, identity))
-            .into_response(),
+        Ok(identity) => {
+            match authorize_slides_ws(state.as_ref(), &presentation_id, &identity).await {
+                Ok(()) => ws
+                    .on_upgrade(move |socket| {
+                        handle_slides_connection(socket, presentation_id, identity)
+                    })
+                    .into_response(),
+                Err(response) => response,
+            }
+        }
         Err(reason) => {
             log::warn!(
                 "slides ws refused for presentation {presentation_id}: {}",
@@ -76,19 +92,15 @@ async fn handle_slides_connection(
         colors[idx].to_string()
     };
 
-    {
-        let mut presence = get_presence().write().await;
-        let users = presence.entry(presentation_id.clone()).or_default();
-        users.push(UserPresence {
-            user_id: user_id.clone(),
-            user_name: user_name.clone(),
-            user_color: user_color.clone(),
-            current_slide: Some(0),
-            current_element: None,
-            last_active: chrono::Utc::now(),
-            status: "active".to_string(),
-        });
-    }
+    let presence_generation = next_presence_generation();
+    register_slides_presence(
+        &presentation_id,
+        &user_id,
+        &user_name,
+        &user_color,
+        presence_generation,
+    )
+    .await;
 
     let join_msg = SlideMessage {
         msg_type: "join".to_string(),
@@ -99,6 +111,7 @@ async fn handle_slides_connection(
         slide_index: None,
         element_id: None,
         data: None,
+        content: None,
         timestamp: chrono::Utc::now(),
     };
 
@@ -126,6 +139,7 @@ async fn handle_slides_connection(
                     slide_index: peer.current_slide,
                     element_id: peer.current_element.clone(),
                     data: None,
+                    content: None,
                     timestamp: chrono::Utc::now(),
                 };
                 let Ok(json) = serde_json::to_string(&roster_msg) else {
@@ -150,23 +164,47 @@ async fn handle_slides_connection(
                 Ok(Message::Text(text)) => {
                     if let Ok(mut slide_msg) = serde_json::from_str::<SlideMessage>(&text) {
                         let mut suppress = false;
-                        slide_msg.user_id = user_id_clone.clone();
-                        slide_msg.user_name = user_name_clone.clone();
-                        slide_msg.user_color = user_color_clone.clone();
-                        slide_msg.presentation_id = presentation_id_clone.clone();
-                        slide_msg.timestamp = chrono::Utc::now();
+                        // A newer socket for this user owns the room row now;
+                        // ignore late frames from the superseded connection.
+                        let owners = get_presence_owners().read().await;
+                        if !owns_slides_generation(
+                            &owners,
+                            &presentation_id_clone,
+                            &user_id_clone,
+                            presence_generation,
+                        ) {
+                            log::debug!(
+                                "slides collab: ignored stale socket frame for {user_id_clone} on {presentation_id_clone}"
+                            );
+                            continue;
+                        }
+                        stamp_slide_frame(
+                            &mut slide_msg,
+                            &presentation_id_clone,
+                            &user_id_clone,
+                            &user_name_clone,
+                            &user_color_clone,
+                        );
+                        if slide_msg.msg_type == "ping" {
+                            mark_slides_presence_active(&presentation_id_clone, &user_id_clone)
+                                .await;
+                            continue;
+                        }
 
                         match slide_msg.msg_type.as_str() {
                             "slide_change" | "cursor" => {
                                 let mut presence = get_presence().write().await;
-                                if let Some(users) = presence.get_mut(&presentation_id_clone) {
-                                    for user in users.iter_mut() {
-                                        if user.user_id == user_id_clone {
-                                            user.current_slide = slide_msg.slide_index;
-                                            user.current_element = slide_msg.element_id.clone();
-                                            user.last_active = chrono::Utc::now();
-                                        }
-                                    }
+                                if !apply_slide_cursor_frame(
+                                    &mut *presence,
+                                    &owners,
+                                    &presentation_id_clone,
+                                    &user_id_clone,
+                                    presence_generation,
+                                    slide_msg.slide_index,
+                                    slide_msg.element_id.as_deref(),
+                                    chrono::Utc::now(),
+                                ) {
+                                    continue;
                                 }
                             }
                             "typing_start" => {
@@ -174,46 +212,60 @@ async fn handle_slides_connection(
                                     (slide_msg.slide_index, &slide_msg.element_id)
                                 {
                                     let mut typing = get_typing().write().await;
-                                    let indicators =
-                                        typing.entry(presentation_id_clone.clone()).or_default();
-                                    indicators.retain(|t| t.user_id != user_id_clone);
-                                    indicators.push(TypingIndicator {
-                                        user_id: user_id_clone.clone(),
-                                        user_name: user_name_clone.clone(),
-                                        slide_index: slide_idx,
-                                        element_id: element_id.clone(),
-                                        started_at: chrono::Utc::now(),
-                                    });
+                                    if !apply_slide_typing_start_frame(
+                                        &mut *typing,
+                                        &owners,
+                                        &presentation_id_clone,
+                                        &user_id_clone,
+                                        &user_name_clone,
+                                        presence_generation,
+                                        slide_idx,
+                                        element_id.as_str(),
+                                        chrono::Utc::now(),
+                                    ) {
+                                        continue;
+                                    }
                                 }
                             }
                             "typing_stop" => {
                                 let mut typing = get_typing().write().await;
-                                if let Some(indicators) = typing.get_mut(&presentation_id_clone) {
-                                    indicators.retain(|t| t.user_id != user_id_clone);
+                                if !apply_slide_typing_stop_frame(
+                                    &mut *typing,
+                                    &owners,
+                                    &presentation_id_clone,
+                                    &user_id_clone,
+                                    presence_generation,
+                                ) {
+                                    continue;
                                 }
                             }
                             "selection" => {
                                 if let Some(data) = &slide_msg.data {
-                                    let mut sels_map = get_selections().write().await;
-                                    let sels =
-                                        sels_map.entry(presentation_id_clone.clone()).or_default();
-                                    sels.retain(|s| s.user_id != user_id_clone);
-
-                                    if let (Some(slide_idx), Some(element_ids)) = (
+                                    let selection = match (
                                         data.get("slide_index").and_then(|v| v.as_u64()),
                                         data.get("element_ids").and_then(|v| v.as_array()),
                                     ) {
-                                        let ids: Vec<String> = element_ids
-                                            .iter()
-                                            .filter_map(|v| v.as_str().map(|s| s.to_string()))
-                                            .collect();
-                                        sels.push(SelectionInfo {
-                                            user_id: user_id_clone.clone(),
-                                            user_name: user_name_clone.clone(),
-                                            user_color: user_color_clone.clone(),
-                                            slide_index: slide_idx as usize,
-                                            element_ids: ids,
-                                        });
+                                        (Some(slide_idx), Some(element_ids)) => {
+                                            let ids = element_ids
+                                                .iter()
+                                                .filter_map(|v| v.as_str().map(str::to_string))
+                                                .collect::<Vec<_>>();
+                                            Some((slide_idx as usize, ids))
+                                        }
+                                        _ => None,
+                                    };
+                                    let mut sels_map = get_selections().write().await;
+                                    if !apply_slide_selection_frame(
+                                        &mut *sels_map,
+                                        &owners,
+                                        &presentation_id_clone,
+                                        &user_id_clone,
+                                        &user_name_clone,
+                                        &user_color_clone,
+                                        presence_generation,
+                                        selection,
+                                    ) {
+                                        continue;
                                     }
                                 }
                             }
@@ -385,8 +437,22 @@ async fn handle_slides_connection(
         }
     });
 
+    let presentation_id_for_send = presentation_id.clone();
     let send_task = tokio::spawn(async move {
-        while let Ok(msg) = broadcast_rx.recv().await {
+        loop {
+            let msg = match broadcast_rx.recv().await {
+                Ok(msg) => msg,
+                Err(tokio::sync::broadcast::error::RecvError::Lagged(skipped)) => {
+                    let resync = resync_frame(&presentation_id_for_send, skipped);
+                    if let Ok(json) = serde_json::to_string(&resync) {
+                        if sender.send(Message::Text(json)).await.is_err() {
+                            break;
+                        }
+                    }
+                    continue;
+                }
+                Err(tokio::sync::broadcast::error::RecvError::Closed) => break,
+            };
             if msg.user_id == user_id_for_send {
                 continue;
             }
@@ -410,6 +476,7 @@ async fn handle_slides_connection(
         slide_index: None,
         element_id: None,
         data: None,
+        content: None,
         timestamp: chrono::Utc::now(),
     };
 
@@ -418,19 +485,19 @@ async fn handle_slides_connection(
         _ = send_task => {}
     }
 
-    {
-        let mut presence = get_presence().write().await;
-        if let Some(users) = presence.get_mut(&presentation_id_leave) {
-            users.retain(|u| u.user_id != user_id_leave);
-        }
+    let released = release_slides_presence(
+        &presentation_id_leave,
+        &user_id_leave,
+        presence_generation,
+    )
+    .await;
+    if !released {
+        // A newer socket owns this user now; its typing, selection and roster
+        // row must survive this socket's teardown.
+        return;
     }
 
-    {
-        let mut typing = get_typing().write().await;
-        if let Some(indicators) = typing.get_mut(&presentation_id_leave) {
-            indicators.retain(|t| t.user_id != user_id_leave);
-        }
-    }
+    clear_slides_typing(&presentation_id_leave, &user_id_leave).await;
 
     {
         let mut sels = get_selections().write().await;

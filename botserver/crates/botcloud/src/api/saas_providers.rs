@@ -4,14 +4,15 @@ use botbilling::commercial::{
     local_installation_id, CommercialRefusal, CommercialRefusalCode, ProviderStatus,
 };
 use crate::saas_provider_policy::{
-    audit_details, evaluate_sale_readiness, validate_default_change, validate_registration,
-    ProviderRecord, ProviderRegistrySnapshot, RegisterProviderInput,
+    audit_details, validate_default_change, validate_registration, RegisterProviderInput,
 };
 
 use super::saas_provider_db::{
     api_error, conflict_error, internal_error, load_snapshot, provider_installation_id,
     record_provider_audit, require_platform_admin,
 };
+use super::saas_provider_offer_db::load_provider_offers;
+use super::saas_provider_projection::{filter_providers, provider_json};
 
 #[derive(Debug, Deserialize, Default)]
 pub(crate) struct ProviderQuery {
@@ -85,72 +86,6 @@ pub(crate) fn parse_status(raw: Option<&str>) -> Result<Option<ProviderStatus>, 
     }
 }
 
-pub(crate) fn provider_json(snapshot: &ProviderRegistrySnapshot, record: &ProviderRecord) -> serde_json::Value {
-    let org = snapshot.organization(record.operating_org_id);
-    let branch = snapshot.branch(record.commercial_branch_id);
-    let verified_domains: Vec<String> = snapshot
-        .domains
-        .iter()
-        .filter(|d| d.provider_id == record.id && d.verified && !d.revoked)
-        .map(|d| d.normalized_host.clone())
-        .collect();
-    let readiness = evaluate_sale_readiness(
-        record,
-        &snapshot.domains,
-        if record.offers_published { "published" } else { "draft" },
-        0,
-        None,
-        true,
-    );
-    serde_json::json!({
-        "id": record.id,
-        "installation_id": record.installation_id,
-        "operating_org_id": record.operating_org_id,
-        "operating_org_name": org.map(|o| o.name.clone()),
-        "operating_org_slug": org.map(|o| o.slug.clone()),
-        "commercial_branch_id": record.commercial_branch_id,
-        "commercial_branch_name": branch.map(|b| b.name.clone()),
-        "commercial_branch_slug": branch.map(|b| b.slug.clone()),
-        "slug": record.slug,
-        "display_name": record.display_name,
-        "status": record.status.as_str(),
-        "revision": record.revision,
-        "settlement_status": record.settlement_status,
-        "offers_published": record.offers_published,
-        "is_default": snapshot.default_provider_id == Some(record.id),
-        "verified_domains": verified_domains,
-        "offer_ready": readiness.ready,
-        "preview_url": format!("/cloud/store?seller={}", record.slug),
-    })
-}
-
-fn filter_providers(
-    snapshot: &ProviderRegistrySnapshot,
-    query: &ProviderQuery,
-) -> Result<Vec<ProviderRecord>, (StatusCode, String)> {
-    let status = parse_status(query.status.as_deref())?;
-    let needle = query.q.as_deref().map(|s| s.trim().to_ascii_lowercase());
-    let mut rows: Vec<ProviderRecord> = snapshot
-        .providers
-        .iter()
-        .filter(|p| status.map_or(true, |s| p.status == s))
-        .filter(|p| match &needle {
-            Some(q) if !q.is_empty() => {
-                let org = snapshot.organization(p.operating_org_id);
-                let branch = snapshot.branch(p.commercial_branch_id);
-                p.slug.to_ascii_lowercase().contains(q)
-                    || p.display_name.to_ascii_lowercase().contains(q)
-                    || org.is_some_and(|o| o.name.to_ascii_lowercase().contains(q))
-                    || branch.is_some_and(|b| b.name.to_ascii_lowercase().contains(q))
-            }
-            _ => true,
-        })
-        .cloned()
-        .collect();
-    rows.sort_by(|a, b| a.display_name.cmp(&b.display_name).then_with(|| a.id.cmp(&b.id)));
-    Ok(rows)
-}
-
 /// `GET /api/cloud/admin/saas-providers`
 pub(crate) async fn list_saas_providers(
     State(service): State<Arc<SaasService>>,
@@ -161,8 +96,10 @@ pub(crate) async fn list_saas_providers(
     require_platform_admin(&headers, &mut conn)?;
     let installation_id = query.installation_id.unwrap_or_else(local_installation_id);
     let snapshot = load_snapshot(&mut conn, installation_id)?;
+    let offers = load_provider_offers(&mut conn, installation_id)?;
     let rows = filter_providers(&snapshot, &query)?;
-    let providers: Vec<serde_json::Value> = rows.iter().map(|p| provider_json(&snapshot, p)).collect();
+    let providers: Vec<serde_json::Value> =
+        rows.iter().map(|p| provider_json(&snapshot, p, &offers)).collect();
     Ok(Json(serde_json::json!({
         "installation_id": snapshot.installation_id,
         "default_provider_id": snapshot.default_provider_id,
@@ -361,12 +298,13 @@ pub(crate) async fn create_saas_provider(
         &details,
     );
     let updated_snapshot = load_snapshot(&mut conn, installation_id)?;
+    let offers = load_provider_offers(&mut conn, installation_id)?;
     let record = updated_snapshot
         .provider(provider_id)
         .ok_or_else(|| internal_error("Provider reload", "inserted provider missing"))?;
     Ok(Json(serde_json::json!({
         "status": "created",
-        "provider": provider_json(&updated_snapshot, record),
+        "provider": provider_json(&updated_snapshot, record, &offers),
     })))
 }
 
@@ -381,9 +319,12 @@ pub(crate) async fn get_saas_provider(
     let installation_id = provider_installation_id(&mut conn, provider_id)?
         .ok_or_else(|| (StatusCode::NOT_FOUND, serde_json::json!({"error":"not_found"}).to_string()))?;
     let snapshot = load_snapshot(&mut conn, installation_id)?;
+    let offers = load_provider_offers(&mut conn, installation_id)?;
     let record = snapshot.provider(provider_id).ok_or_else(|| {
         (StatusCode::NOT_FOUND, serde_json::json!({"error":"not_found"}).to_string())
     })?;
-    Ok(Json(serde_json::json!({ "provider": provider_json(&snapshot, record) })))
+    Ok(Json(serde_json::json!({
+        "provider": provider_json(&snapshot, record, &offers),
+    })))
 }
 

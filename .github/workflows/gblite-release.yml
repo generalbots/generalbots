@@ -40,6 +40,9 @@ concurrency:
 env:
   GBLITE_FEATURES: gblite
   TARGET_TRIPLE: x86_64-pc-windows-msvc
+  # #4796 — Windows releases are Authenticode-signed with an RFC 3161
+  # timestamp; the build fails closed when the signing certificate is missing.
+  WINDOWS_TIMESTAMP_URL: https://timestamp.digicert.com
   # GBLITE_TAG / GBLITE_VERSION are resolved from the tag (or the bump input)
   # by the "Resolve the edition version" step below.
 
@@ -48,11 +51,6 @@ jobs:
     name: Release build, offline payload, smoke, MSI
     runs-on: windows-latest
     timeout-minutes: 240
-    env:
-      # `secrets` cannot be read in a step condition; this flag can.
-      # SignPath approval is still pending: gblite builds are unsigned until a
-      # repository variable GBLITE_SIGN=true is set explicitly.
-      HAS_WINDOWS_CERT: ${{ secrets.WINDOWS_CERT != '' && vars.GBLITE_SIGN == 'true' }}
     steps:
       # Full history + tags are needed on manual dispatch to compute the next
       # version from the existing gblite-v* releases.
@@ -60,6 +58,16 @@ jobs:
         with:
           fetch-depth: 0
           fetch-tags: true
+
+      - name: Import Windows code-signing certificate (required, #4796)
+        shell: pwsh
+        env:
+          WINDOWS_CERT: ${{ secrets.WINDOWS_CERT }}
+          WINDOWS_CERT_PASSWORD: ${{ secrets.WINDOWS_CERT_PASSWORD }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $conf = Join-Path $env:RUNNER_TEMP 'gblite-sign.conf.json'
+          ./scripts/windows-import-signing-cert.ps1 -ConfigPath $conf -TimestampUrl $env:WINDOWS_TIMESTAMP_URL
 
       - name: Resolve the edition version
         shell: pwsh
@@ -306,20 +314,13 @@ jobs:
 
       # Sign incus.exe separately: it is not part of the Tauri bundle so the
       # bundler's signing configuration does not reach it.
-      - name: Sign incus.exe (when the certificate is present)
-        if: env.HAS_WINDOWS_CERT == 'true'
+      - name: Sign incus.exe (#4796)
         shell: pwsh
         run: |
           $ErrorActionPreference = 'Stop'
           $incus = 'botserver\botserver-installers\incus.exe'
           if (-not (Test-Path $incus)) { throw 'incus.exe was not staged' }
-          $cert = Get-ChildItem Cert:\CurrentUser\My -CodeSigningCert | Select-Object -First 1
-          if (-not $cert) { throw 'no code-signing certificate in the store' }
-          Set-AuthenticodeSignature -FilePath $incus -Certificate $cert `
-            -HashAlgorithm SHA256 -TimestampServer 'http://timestamp.digicert.com'
-          $status = (Get-AuthenticodeSignature $incus).Status
-          if ($status -ne 'Valid') { throw "incus.exe signature status: $status" }
-          Write-Host "incus.exe signed ($status)"
+          ./scripts/windows-sign-artifacts.ps1 -Paths @($incus) -TimestampUrl $env:WINDOWS_TIMESTAMP_URL
 
       - name: Verify incus.exe is inside the bundle payload
         shell: pwsh
@@ -340,29 +341,6 @@ jobs:
           New-Item -ItemType Directory -Force botapp\binaries | Out-Null
           Copy-Item target\release\botserver.exe "botapp\binaries\botserver-$env:TARGET_TRIPLE.exe" -Force
 
-      # With the certificate secrets the bundler signs the application, the
-      # sidecar and the MSI with the existing private Windows certificate.
-      - name: Prepare code signing
-        if: env.HAS_WINDOWS_CERT == 'true'
-        shell: pwsh
-        env:
-          WINDOWS_CERT: ${{ secrets.WINDOWS_CERT }}
-          WINDOWS_CERT_PASSWORD: ${{ secrets.WINDOWS_CERT_PASSWORD }}
-        run: |
-          $ErrorActionPreference = 'Stop'
-          $pfx = Join-Path $env:RUNNER_TEMP 'signing.pfx'
-          [IO.File]::WriteAllBytes($pfx, [Convert]::FromBase64String($env:WINDOWS_CERT))
-          $password = ConvertTo-SecureString $env:WINDOWS_CERT_PASSWORD -AsPlainText -Force
-          $cert = Import-PfxCertificate -FilePath $pfx -CertStoreLocation Cert:\CurrentUser\My -Password $password
-          Remove-Item $pfx -Force
-          $signConf = Join-Path $env:RUNNER_TEMP 'gblite-sign.conf.json'
-          @{ bundle = @{ windows = @{
-              certificateThumbprint = $cert.Thumbprint
-              digestAlgorithm = 'sha256'
-              timestampUrl = 'http://timestamp.digicert.com'
-          } } } | ConvertTo-Json -Depth 5 | Set-Content $signConf -Encoding utf8
-          "GBLITE_SIGN_CONF=$signConf" >> $env:GITHUB_ENV
-
       - name: Install the Tauri bundler
         run: cargo install tauri-cli --version "^2" --locked
 
@@ -374,8 +352,8 @@ jobs:
         working-directory: botapp
         run: |
           $ErrorActionPreference = 'Stop'
-          $configs = @('--config', 'tauri.gblite.conf.json', '--config', $env:GBLITE_VERSION_CONF)
-          if ($env:GBLITE_SIGN_CONF) { $configs += @('--config', $env:GBLITE_SIGN_CONF) }
+          if (-not $env:WINDOWS_SIGN_CONF) { throw 'WINDOWS_SIGN_CONF is missing; certificate import did not run' }
+          $configs = @('--config', 'tauri.gblite.conf.json', '--config', $env:GBLITE_VERSION_CONF, '--config', $env:WINDOWS_SIGN_CONF)
           cargo tauri build --features "$env:GBLITE_FEATURES,custom-protocol" @configs --bundles msi
           if ($LASTEXITCODE -ne 0) { throw "cargo tauri build failed with exit code $LASTEXITCODE" }
 
@@ -442,13 +420,20 @@ jobs:
             if ($out.Length -lt 1MB) { throw "$($out.Name) is suspiciously small ($($out.Length) bytes)" }
             Write-Host "MSI: $($out.Name) ($([math]::Round($out.Length / 1MB, 1)) MB)"
           }
-          # incus.exe is not part of the Tauri bundle signing: check it here.
-          $incus = Get-Item 'botserver\botserver-installers\incus.exe' -ErrorAction SilentlyContinue
-          if ($incus) {
-            $status = (Get-AuthenticodeSignature $incus.FullName).Status
-            Write-Host "signature incus.exe: $status"
-            if ($env:HAS_WINDOWS_CERT -eq 'true' -and $status -ne 'Valid') {
-              throw 'incus.exe is not signed but a signing certificate is configured'
+          $msis = @("dist\$versioned", "dist\$alias")
+          ./scripts/windows-sign-artifacts.ps1 -Paths $msis -TimestampUrl $env:WINDOWS_TIMESTAMP_URL
+          $incus = 'botserver\botserver-installers\incus.exe'
+          if (-not (Test-Path $incus)) { throw 'incus.exe was not staged' }
+          $verified = @("dist\$versioned", "dist\$alias", $incus)
+          $evidence = 'dist\WINDOWS-AUTHENTICODE-EVIDENCE.json'
+          ./scripts/windows-verify-authenticode.ps1 -Paths $verified -EvidencePath $evidence
+          $ev = Get-Content $evidence -Raw | ConvertFrom-Json
+          if (@($ev.artifacts).Count -ne $verified.Count) {
+            throw "Authenticode evidence lists $($ev.artifacts.Count) artifacts, expected $($verified.Count)"
+          }
+          foreach ($entry in $ev.artifacts) {
+            if ($entry.status -ne 'Valid' -or -not $entry.timestamped) {
+              throw "Authenticode evidence failed for $($entry.artifact): status=$($entry.status) timestamped=$($entry.timestamped)"
             }
           }
 
@@ -562,7 +547,8 @@ jobs:
           versioned="dist/generalbots-gblite-$version-windows-x64.msi"
           alias="dist/generalbots-gblite-windows-x64.msi"
           sums="dist/SHA256SUMS-gblite-$version-windows.txt"
-          assets=("$versioned" "$alias" "$sums")
+          evidence="dist/WINDOWS-AUTHENTICODE-EVIDENCE.json"
+          assets=("$versioned" "$alias" "$sums" "$evidence")
           while IFS= read -r sbom; do
             assets+=("$sbom")
           done < <(find dist -maxdepth 1 -name "*-gblite-$version.cdx.json" -print | sort)

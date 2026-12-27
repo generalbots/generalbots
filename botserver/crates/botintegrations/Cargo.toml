@@ -11,6 +11,7 @@ aws-sigv4 = { workspace = true }
 axum = { workspace = true }
 base64 = { workspace = true }
 botbanking = { workspace = true }
+botchannels = { workspace = true }
 botcore = { workspace = true }
 botcoresecrets = { workspace = true }
 botlib = { workspace = true }

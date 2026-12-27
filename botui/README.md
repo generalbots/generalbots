@@ -2,12 +2,10 @@
 
 <p align="center"><img src="../logo.svg" alt="General Bots" width="200"></p>
 
-**Version:** 7.0.0  
 **Purpose:** Web UI server for General Bots (Axum + HTMX + CSS)
 
 [![License](https://img.shields.io/badge/license-MIT-blue.svg)](./LICENSE)
 [![Built with Rust](https://img.shields.io/badge/built%20with-Rust-orange.svg?logo=rust&logoColor=white)](https://www.rust-lang.org/)
-[![Version](https://img.shields.io/badge/version-7.0.0-informational.svg)](https://github.com/generalbots/generalbots/releases)
 [![UI](https://img.shields.io/badge/UI-HTMX-3366cc.svg)](https://htmx.org/)
 [![Contributors](https://img.shields.io/github/contributors/generalbots/generalbots?style=flat)](https://github.com/generalbots/generalbots/graphs/contributors)
 [![Issues](https://img.shields.io/github/issues/generalbots/generalbots)](https://github.com/generalbots/generalbots/issues)
@@ -25,23 +23,32 @@ BotUI is a modern web interface for General Bots, built with Rust, Axum, and HTM
 
 The interface supports multiple features including chat, file management, tasks, calendar, analytics, and more - all served through a fast, efficient Rust backend with a focus on server-rendered HTML and minimal client-side JavaScript.
 
-For comprehensive documentation, see **[docs.generalbots.org](https://docs.generalbots.org)** or the **[BotBook](./botbook)** for detailed guides and API references.
+For comprehensive documentation, see **[docs.generalbots.org](https://docs.generalbots.org)** or the **[BotBook](../botbook)** for detailed guides and API references.
 
 ---
 
 ## Quick Start
 
-```bash
-# Development mode - starts Axum server on port 9000
-cargo run
+Run from the repository root:
 
-# Desktop mode (Tauri) - starts native window
-cargo tauri dev
+```bash
+# Development mode — suite :3000, cloud :4000, login :5000
+cargo run -p botui
+
+# Pick one surface instead of all three
+cargo run -p botui -- --surface suite
+cargo run -p botui -- --surface cloud
+cargo run -p botui -- --surface login
+
+# Desktop window (Tauri wrapper lives in ../botapp)
+(cd ../botapp && cargo tauri dev --features desktop-local)
 ```
 
 ### Environment Variables
 
-- `BOTUI_PORT` - Server port (default: 9000)
+- `BOTUI_PORT` — suite port (default: `3000`)
+- `BOTUI_CLOUD_PORT` — cloud console port (default: `4000`)
+- `BOTUI_LOGIN_PORT` — login/signup port (default: `5000`)
 
 ---
 
@@ -69,33 +76,31 @@ cargo tauri dev
 
 ## ARCHITECTURE
 
-### Dual Modes
+### Runtime Surfaces
 
-| Mode | Command | Description |
-|------|---------|-------------|
-| Web | `cargo run` | Axum server on port 9000 |
-| Desktop | `cargo tauri dev` | Tauri native window |
+| Surface | Command | Description |
+|---------|---------|-------------|
+| All surfaces (default) | `cargo run -p botui` | Suite on `:3000`, cloud on `:4000`, login on `:5000` |
+| Suite only | `cargo run -p botui -- --surface suite` | Desktop suite on `BOTUI_PORT` |
+| Cloud only | `cargo run -p botui -- --surface cloud` | Cloud console on `BOTUI_CLOUD_PORT` |
+| Login only | `cargo run -p botui -- --surface login` | Login/signup on `BOTUI_LOGIN_PORT` |
+| Desktop | `(cd ../botapp && cargo tauri dev --features desktop-local)` | Tauri native window (in `botapp`) |
 
 ### Code Organization
 
 ```
 src/
-├── main.rs           # Entry point - mode detection
-├── lib.rs            # Feature-gated module exports
+├── main.rs           # Entry point
+├── lib.rs            # Library exports
+├── runtime.rs        # Surface selection and port binding
 ├── http_client.rs    # HTTP wrapper for botserver
-├── ui_server/
-│   └── mod.rs        # Axum router + UI serving
-├── desktop/
-│   ├── mod.rs        # Desktop module organization
-│   ├── drive.rs      # File operations via Tauri
-│   └── tray.rs       # System tray
-└── shared/
-    └── state.rs      # Shared application state
+├── ui_server/        # Suite, cloud and login routers + assets
+└── shared/           # Shared application state
 
 ui/
-├── suite/            # Main UI (HTML/CSS/JS)
-│   ├── js/vendor/    # Local JS libraries
-│   └── css/          # Stylesheets
+├── suite/            # Desktop suite apps (HTML/CSS/JS)
+├── cloud/            # Cloud console pages
+├── login/            # Login/signup pages
 └── minimal/          # Minimal chat UI
 ```
 
@@ -328,7 +333,7 @@ BotUI serves these applications straight from `botui/ui/suite/`. The icons match
 | <img src="../.github/svg/calendar.svg" width="20"> | **Calendar**<br><sub>Business & Productivity</sub> | CalDAV integration with event creation, conflict detection and automated reminder workflows. Syncs with Google, Outlook and Apple Calendar. |
 | <img src="../.github/svg/email.svg" width="20"> | **Email**<br><sub>Business & Productivity</sub> | IMAP/SMTP integration with automatic templating, attachment handling and trigger-based workflows across inbox, starred, sent and scheduled folders. |
 | <img src="../.github/svg/meet.svg" width="20"> | **Meet / Video**<br><sub>Business & Productivity</sub> | Video conferencing with screen sharing, recording, transcription and auto-generated meeting notes. |
-| <img src="../.github/svg/documents.svg" width="20"> | **Documents, Sheets & Slides**<br><sub>Business & Productivity</sub> | Office-compatible document processing. Read and generate Word, Excel and PowerPoint files from templates. |
+| <img src="../.github/svg/documents.svg" width="20"> | **Documents, Sheets & Slides**<br><sub>Business & Productivity</sub> | Docs, Sheets and Slides editors with office-file import/export, formula evaluation and AI assistance. |
 | <img src="../.github/svg/channels.svg" width="20"> | **WhatsApp & Teams**<br><sub>Business & Productivity</sub> | WhatsApp Business API and the MS Teams bot framework, with template messages, proactive notifications and rich media. |
 | <img src="../.github/svg/crm.svg" width="20"> | **People / CRM**<br><sub>Business & Productivity</sub> | Contact management with CRM-style relationship tracking, tagging, deal pipelines and automated follow-up reminders. |
 | <img src="../.github/svg/knowledge-base.svg" width="20"> | **Knowledge Base**<br><sub>AI & Intelligence</sub> | Automatic document ingestion with chunking, embedding and semantic search. PDFs, Word files and web pages all become queryable. |
@@ -348,7 +353,7 @@ BotUI serves these applications straight from `botui/ui/suite/`. The icons match
 For complete documentation, guides, and API references:
 
 - **[docs.generalbots.org](https://docs.generalbots.org)** - Full online documentation
-- **[BotBook](./botbook)** - Local comprehensive guide
+- **[BotBook](../botbook)** - Local comprehensive guide
 - **[General Bots Repository](https://github.com/generalbots/generalbots)** - Main project repository
 
 ---
@@ -363,4 +368,4 @@ For complete documentation, guides, and API references:
 - **Local assets** - No CDN, all vendor files local
 - **No business logic** - All logic in botserver
 - **HTML responses** - Server returns fragments, not JSON
-- **Version 7.0.0** - do not change without approval
+- **Versioning** - The root `Cargo.toml` is the single source of truth; do not hardcode versions in READMEs

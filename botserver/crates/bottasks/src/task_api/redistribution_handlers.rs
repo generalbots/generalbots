@@ -4,7 +4,7 @@
 //! once. Replaying the same request id returns the stored result.
 
 use axum::{
-    extract::{Path, State},
+    extract::{rejection::JsonRejection, Path, State},
     http::{HeaderMap, StatusCode},
     response::{IntoResponse, Json, Response},
 };
@@ -30,7 +30,8 @@ use crate::task_api::redistribution_candidates::{
 };
 use crate::task_api::redistribution_support::{
     automatic_check, conflict_with_preview, execute_error_response, load_candidates_for,
-    notify_party_once, ExecuteError,
+    notify_party_once, rejection_response, validate_candidate_hints, ExecuteError,
+    StoredResultRow, UpdatedAtRow,
 };
 use crate::task_api::viewer::viewer_user_id;
 
@@ -62,23 +63,11 @@ pub struct RedistributionExecuteRequest {
     pub expected_last_owner_response_at: Option<DateTime<Utc>>,
 }
 
-#[derive(QueryableByName)]
-struct StoredResultRow {
-    #[diesel(sql_type = Nullable<Text>)]
-    result: Option<String>,
-}
-
-#[derive(QueryableByName)]
-struct UpdatedAtRow {
-    #[diesel(sql_type = Nullable<Timestamptz>)]
-    updated_at: Option<DateTime<Utc>>,
-}
-
 pub async fn handle_redistribution_execute(
     State(state): State<Arc<TasksState>>,
     headers: HeaderMap,
     Path(task_id): Path<String>,
-    Json(payload): Json<RedistributionExecuteRequest>,
+    payload: Result<Json<RedistributionExecuteRequest>, JsonRejection>,
 ) -> Response {
     let task_id = match task_id.parse::<Uuid>() {
         Ok(id) => id,
@@ -90,6 +79,13 @@ pub async fn handle_redistribution_execute(
             )
         }
     };
+    let payload = match payload {
+        Ok(Json(payload)) => payload,
+        Err(rejection) => return rejection_response(rejection),
+    };
+    if let Err(response) = validate_candidate_hints(&payload.candidates) {
+        return response;
+    }
     let branch_id = resolve_branch(&state, &headers);
     let mut conn = match state.pool.get() {
         Ok(conn) => conn,

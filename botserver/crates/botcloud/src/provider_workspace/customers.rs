@@ -36,6 +36,8 @@ struct CustomerRow {
     link_id: Uuid,
     #[diesel(sql_type = diesel::sql_types::Uuid)]
     customer_org_id: Uuid,
+    #[diesel(sql_type = diesel::sql_types::Nullable<diesel::sql_types::Uuid>)]
+    xrm_account_id: Option<Uuid>,
     #[diesel(sql_type = diesel::sql_types::Text)]
     name: String,
     #[diesel(sql_type = diesel::sql_types::Text)]
@@ -142,6 +144,24 @@ fn load_customer_name(
         .ok_or_else(|| ProviderError::NotFound("Customer not found.".to_string()))
 }
 
+fn load_customer_account_id(
+    conn: &mut PgConnection,
+    provider_org_id: Uuid,
+    customer_org_id: Uuid,
+) -> Result<Option<Uuid>, ProviderError> {
+    let row = diesel::sql_query(
+        "SELECT entity_id, customer_branch_id, metadata FROM provider_commercial_links \
+          WHERE provider_org_id = $1 AND customer_org_id = $2 AND link_kind = 'account' \
+          ORDER BY created_at ASC LIMIT 1",
+    )
+    .bind::<diesel::sql_types::Uuid, _>(provider_org_id)
+    .bind::<diesel::sql_types::Uuid, _>(customer_org_id)
+    .get_result::<LinkListRow>(conn)
+    .optional()
+    .map_err(|_| ProviderError::Database)?;
+    Ok(row.and_then(|link| link.entity_id))
+}
+
 fn ensure_customer_link(
     conn: &mut PgConnection,
     provider_org_id: Uuid,
@@ -195,7 +215,7 @@ pub(crate) async fn list_provider_customers(
     };
     let limit = query.limit.unwrap_or(25).clamp(1, 100);
     let rows = diesel::sql_query(
-        "SELECT l.id AS link_id, l.customer_org_id, \
+        "SELECT l.id AS link_id, l.customer_org_id, l.entity_id AS xrm_account_id, \
                 COALESCE(o.name::text, l.metadata->>'customer_name', 'Customer') AS name, \
                 COALESCE((SELECT e.event_kind FROM provider_commercial_events e \
                            WHERE e.provider_org_id = l.provider_org_id \
@@ -238,6 +258,7 @@ pub(crate) async fn list_provider_customers(
         .map(|row| {
             serde_json::json!({
                 "customer_org_id": row.customer_org_id,
+                "xrm_account_id": row.xrm_account_id,
                 "name": row.name,
                 "status": row.status,
                 "purchased_product": row.plan,
@@ -272,6 +293,7 @@ pub(crate) async fn get_provider_customer(
     )?;
     let settings = require_settings(&mut conn, provider_org_id)?;
     ensure_customer_link(&mut conn, provider_org_id, customer_org_id)?;
+    let xrm_account_id = load_customer_account_id(&mut conn, provider_org_id, customer_org_id)?;
     let name = load_customer_name(&mut conn, customer_org_id)?;
     let perms = detail_permissions_for_grant(&authorized.grant);
     let contacts: Vec<LinkListRow> = diesel::sql_query(
@@ -364,6 +386,7 @@ pub(crate) async fn get_provider_customer(
     Ok(Json(serde_json::json!({
         "provider_org_id": provider_org_id,
         "customer_org_id": customer_org_id,
+        "xrm_account_id": xrm_account_id,
         "name": name,
         "service_summary": {
             "operating_branch_id": settings.operating_branch_id,

@@ -1,15 +1,14 @@
 <link rel="stylesheet" href="/suite/css/palette-tokens.css" />
 <link rel="stylesheet" href="/suite/css/entity-chat.css?v=1" />
-<link rel="stylesheet" href="/suite/vision/vision.css?v=10">
+<link rel="stylesheet" href="/suite/vision/vision.css?v=11">
 <link rel="stylesheet" href="/suite/vision/vision-table.css?v=1">
 <link rel="stylesheet" href="/suite/vision/vision-inspection.css?v=1">
 <link rel="stylesheet" href="/suite/vision/vision-scan.css?v=1">
 <link rel="stylesheet" href="/suite/vision/vision-selection.css?v=1">
 <link rel="stylesheet" href="/suite/vision/vision-word-review.css?v=1">
 <link rel="stylesheet" href="/suite/vision/vision-count.css?v=1">
+<link rel="stylesheet" href="/suite/vision/vision-app-state.css?v=1">
 <div class="gb-app" data-gb-app="vision">
-<div class="gb-state gb-state-loading"><span class="gb-state-msg" data-i18n="vision-loading">Loading vision…</span></div>
-<div class="gb-state gb-state-error"><span class="gb-state-msg" data-i18n="vision-service-unavailable">Vision service unavailable</span></div>
   <header class="header">
     <h1 data-i18n="vision-image-recognition-title">Image recognition</h1>
   </header>
@@ -22,6 +21,7 @@
     <button class="tab" data-tab="barcodes" role="tab" aria-selected="false" data-i18n="vision-tab-barcodes">Read codes</button>
     <button class="tab" data-tab="describe" role="tab" aria-selected="false" data-i18n="vision-alt-tab">Write alternative text</button>
   </div>
+  <p class="mode-notice" id="visionModeNotice" role="status" aria-live="polite" hidden></p>
 
   <div class="content">
     <div class="upload-area" id="uploadArea" tabindex="0" role="button" aria-describedby="visionUploadHint">
@@ -156,7 +156,7 @@
 
 <script src="/suite/js/entity-chat.js?v=1"></script>
 <script src="/suite/chat/chat-drive-picker.js?v=5"></script>
-<script src="/suite/vision/modules/21_vision_evidence.js?v=1"></script>
+<script src="/suite/vision/modules/21_vision_evidence.js?v=2"></script>
 <script src="/suite/vision/modules/23_vision_word_review.js?v=1"></script>
 <script src="/suite/vision/modules/23b_vision_word_review_view.js?v=1"></script>
 <script src="/suite/vision/modules/23_alt_text.js?v=1"></script>
@@ -181,4 +181,5 @@
 <script src="/suite/vision/modules/24_count_markers.js?v=1"></script>
 <script src="/suite/vision/modules/25_count_review.js?v=1"></script>
 <script src="/suite/vision/modules/26_count_markers_ui.js?v=1"></script>
-<script src="/suite/vision/vision.js?v=11"></script>
+<script src="/suite/vision/modules/31_vision_app_state.js?v=1"></script>
+<script src="/suite/vision/vision.js?v=12"></script>

@@ -39,12 +39,15 @@ pub fn layout_pages_with_geometry(
     let bottom = geometry.margin + if has_footer { 18.0 } else { 0.0 };
 
     let mut layouter = Layouter::new_with_geometry(geometry, top, bottom);
-    for block in blocks {
+    for (index, block) in blocks.iter().enumerate() {
         if matches!(block.kind, BlockKind::PageBreak) {
             layouter.page_break();
             continue;
         }
-        layouter.add_block(block);
+        let keep_with_next_target = blocks
+            .get(index + 1)
+            .is_some_and(|next| !matches!(next.kind, BlockKind::PageBreak));
+        layouter.add_block_with_next(block, keep_with_next_target);
     }
 
     let mut pages = layouter.finish();

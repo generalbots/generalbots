@@ -44,7 +44,7 @@ pub async fn handle_list_documents(
             // #4129 — one ACL read yields both the owner namespace and the
             // caller's effective role, so the sidebar can label the share.
             let (owner_id, role) =
-                super::export::export_acl::shared_owner_and_role(&state, &user, &doc_id)?;
+                super::export::export_acl::shared_owner_and_role(&state, &user, &doc_id).await?;
             if owner_id == user.id().to_string() {
                 return None;
             }
@@ -60,7 +60,7 @@ pub async fn handle_list_documents(
                 created_at: doc.created_at,
                 updated_at: doc.updated_at,
                 word_count: crate::storage_core::count_words(&doc.content),
-                storage_type: "html".to_string(),
+                storage_type: "docx".to_string(),
                 shared: true,
                 owner_name,
                 shared_role: role

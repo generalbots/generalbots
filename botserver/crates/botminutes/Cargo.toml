@@ -12,8 +12,9 @@ diesel = { workspace = true, features = ["postgres", "uuid", "chrono", "serde_js
 serde = { workspace = true, features = ["derive"] }
 serde_json = { workspace = true }
 tokio = { workspace = true, features = ["sync"] }
-uuid = { workspace = true, features = ["v4", "serde"] }
+uuid = { workspace = true, features = ["v4", "v5", "serde"] }
 log = { workspace = true }
+zip = { workspace = true }
 
 [lints]
 workspace = true

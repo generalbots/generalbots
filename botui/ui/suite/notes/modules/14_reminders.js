@@ -1,21 +1,19 @@
 "use strict";
-
 /*
- * Sticky Notes personal reminders (#4031).
- * A reminder is personal browser state attached to a note's stable key, kept
+ * Sticky Notes personal reminders (#4031, #4660).
+ * A reminder is personal account state attached to a note's stable key, kept
  * apart from the shared note so a small follow-up never becomes a task or a
- * Chat request. The due instant and the time zone it was set in are stored.
- * Reconciliation runs on load, visibility change and focus; an overdue note is
- * listed exactly once until it is recovered, snoozed or cleared.
+ * Chat request. When signed in the due instant, time zone and state live in
+ * PostgreSQL through /api/notes/:id/reminder; localStorage is only the offline
+ * cache. Reconciliation runs on load, visibility change and focus; an overdue
+ * note is listed exactly once until it is recovered, snoozed or cleared.
  */
 (function () {
   if (!window.GBNotes) return;
-
   var KEY = "gb-sticky-notes-reminders";
   var SNOOZE_MS = 10 * 60 * 1000;
   var statusTimer = null;
   var lastBannerCount = 0;
-
   function t(key, fallback, params) {
     var text = typeof window.gbT === "function" ? window.gbT(key, fallback) : fallback;
     Object.keys(params || {}).forEach(function (name) {
@@ -23,13 +21,11 @@
     });
     return text;
   }
-
   function warn(message, err) {
     if (window.gbLog && typeof window.gbLog.warn === "function") {
       window.gbLog.warn("notes: " + message + ": " + err);
     }
   }
-
   function announce(key, fallback, params) {
     var node = document.getElementById("notesReminderStatus");
     if (!node) return;
@@ -40,13 +36,11 @@
       statusTimer = setTimeout(function () { node.hidden = true; }, 6000);
     }
   }
-
   function noteKey(value) {
     if (value && typeof value === "object") return String(window.GBNotes.keyOf(value));
     if (value === undefined || value === null) return "";
     return String(value);
   }
-
   function read() {
     try {
       var parsed = JSON.parse(localStorage.getItem(KEY) || "{}");
@@ -55,7 +49,6 @@
       return {};
     }
   }
-
   function write(map) {
     try {
       localStorage.setItem(KEY, JSON.stringify(map));
@@ -66,13 +59,19 @@
       return false;
     }
   }
-
   // A usable reminder is scheduled and has a real due instant.
   function valid(entry) {
     return !!entry && entry.status === "scheduled" &&
       typeof entry.dueAtMs === "number" && isFinite(entry.dueAtMs) && entry.dueAtMs > 0;
   }
-
+  function isServer() {
+    return !!(window.GBNotesCore && typeof window.GBNotesCore.isServer === "function" &&
+      window.GBNotesCore.isServer());
+  }
+  function legacyPending() {
+    return !!(window.GBNotesLegacy && typeof window.GBNotesLegacy.hasPending === "function" &&
+      window.GBNotesLegacy.hasPending());
+  }
   function noteFor(key) {
     var items = window.GBNotes.list() || [];
     for (var i = 0; i < items.length; i += 1) {
@@ -80,13 +79,11 @@
     }
     return null;
   }
-
   function entry(key) {
     var map = read();
     var saved = map[noteKey(key)];
     return valid(saved) ? saved : null;
   }
-
   function format(saved) {
     if (!saved || !isFinite(saved.dueAtMs)) return "";
     try {
@@ -102,20 +99,19 @@
       return String(saved.dueAtMs);
     }
   }
-
+  function zoneName() {
+    try {
+      return Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC";
+    } catch (err) {
+      return "UTC";
+    }
+  }
   // Keep the due instant and the zone it was captured in; a later visit in
   // another zone still shows the same instant in the current local time.
   function zone(ms) {
     var date = new Date(ms);
-    var name = "";
-    try {
-      name = Intl.DateTimeFormat().resolvedOptions().timeZone || "";
-    } catch (err) {
-      name = "";
-    }
-    return { offsetMin: -date.getTimezoneOffset(), name: name };
+    return { offsetMin: -date.getTimezoneOffset(), name: zoneName() };
   }
-
   function redraw() {
     if (window.GBNotesRender && typeof window.GBNotesRender.draw === "function") {
       window.GBNotesRender.draw();
@@ -123,7 +119,54 @@
       refreshBanner();
     }
   }
-
+  function fromServerNote(note) {
+    if (!note || !note.reminder_at) return null;
+    var state = String(note.reminder_state || "active").toLowerCase();
+    if (state !== "active" && state !== "snoozed") return null;
+    var due = Date.parse(note.reminder_at);
+    if (!isFinite(due) || due <= 0) return null;
+    var entryValue = {
+      dueAtMs: due,
+      tzOffsetMin: -new Date(due).getTimezoneOffset(),
+      tzName: note.reminder_zone || "UTC",
+      status: "scheduled",
+      setAtMs: Date.parse(note.preferences_updated_at || note.reminder_at) || Date.now(),
+      serverState: state,
+    };
+    if (note.reminder_snoozed_from) {
+      var from = Date.parse(note.reminder_snoozed_from);
+      if (isFinite(from)) entryValue.snoozedFromMs = from;
+    }
+    return entryValue;
+  }
+  function restoreEntry(key, previous) {
+    var map = read();
+    if (previous === undefined) delete map[key];
+    else map[key] = previous;
+    write(map);
+    redraw();
+  }
+  function pushServer(key, payload, previous) {
+    if (!isServer() || !key || key.indexOf("pending-") === 0) return;
+    var core = window.GBNotesCore;
+    if (!core || typeof core.api !== "function" || !core.note || !core.note(key)) return;
+    core.api("/api/notes/" + encodeURIComponent(key) + "/reminder", {
+      method: "POST",
+      body: JSON.stringify(payload),
+    }).then(function (data) {
+      if (!data || !data.note) return;
+      core.replaceNote(key, data.note);
+      var map = read();
+      var updated = fromServerNote(data.note);
+      if (updated) map[key] = updated;
+      else delete map[key];
+      write(map);
+      refreshBanner();
+    }).catch(function (err) {
+      restoreEntry(key, previous);
+      if (window.GBNotesSync) window.GBNotesSync.reportError(err, "notes-reminder-save-failed");
+    });
+  }
   function remap(key, when, extra) {
     var k = noteKey(key);
     if (!k || !noteFor(k)) return null;
@@ -138,56 +181,67 @@
     }, extra || {});
     return write(map) ? map[k] : null;
   }
-
   function set(key, dueAtMs) {
     var when = typeof dueAtMs === "number" ? dueAtMs : Number(dueAtMs);
     if (!isFinite(when) || when <= 0) {
       announce("notes-reminder-invalid", "Pick a valid date and time.");
       return false;
     }
+    var k = noteKey(key);
+    var before = read()[k];
     var saved = remap(key, when);
     if (!saved) return false;
     announce("notes-reminder-set", "Reminder set for {time}.", { time: format(saved) });
     redraw();
+    pushServer(k, {
+      action: "set",
+      at: new Date(saved.dueAtMs).toISOString(),
+      zone: saved.tzName || "UTC",
+    }, before);
     return true;
   }
-
-  function drop(key, keyName, fallback, params) {
+  function drop(key, keyName, fallback, params, action) {
     var k = noteKey(key);
     var map = read();
     if (!Object.prototype.hasOwnProperty.call(map, k)) return false;
+    var before = map[k];
     delete map[k];
     if (!write(map)) return false;
     announce(keyName, fallback, params);
     redraw();
+    pushServer(k, { action: action }, before);
     return true;
   }
-
   function clear(key) {
-    return drop(key, "notes-reminder-cleared", "Reminder cleared. The note stays on the board.");
+    return drop(key, "notes-reminder-cleared", "Reminder cleared. The note stays on the board.", null, "clear");
   }
-
   function dismiss(key) {
-    return drop(key, "notes-reminder-dismissed", "Reminder dismissed. The note stays on the board.");
+    return drop(key, "notes-reminder-dismissed", "Reminder dismissed. The note stays on the board.", null, "dismiss");
   }
-
   function snooze(key, ms, now) {
     var base = isFinite(now) ? now : Date.now();
     var span = isFinite(ms) && ms > 0 ? ms : SNOOZE_MS;
     var current = entry(key);
+    var k = noteKey(key);
+    var before = read()[k];
     var saved = remap(key, base + span, { snoozedFromMs: current ? current.dueAtMs : null });
     if (!saved) return false;
     announce("notes-reminder-snoozed", "Reminder snoozed until {time}.", { time: format(saved) });
     redraw();
+    pushServer(k, {
+      action: "snooze",
+      minutes: Math.max(1, Math.round(span / 60000)),
+      zone: saved.tzName || "UTC",
+    }, before);
     return true;
   }
-
   // Recover brings the card forward and clears the occurrence in one step, so
   // choosing the same overdue note twice cannot queue a second occurrence.
   function recover(key) {
     var k = noteKey(key);
     var map = read();
     if (!Object.prototype.hasOwnProperty.call(map, k)) return false;
+    var before = map[k];
     delete map[k];
     if (!write(map)) return false;
     announce("notes-reminder-recovered", "Reminder recovered. The note is on the board.");
@@ -195,9 +249,9 @@
       window.GBNotesRender.focusOn(k);
     }
     redraw();
+    pushServer(k, { action: "recover" }, before);
     return true;
   }
-
   function overdue(now) {
     var at = isFinite(now) ? now : Date.now();
     var map = read();
@@ -212,7 +266,6 @@
     found.sort(function (a, b) { return a.entry.dueAtMs - b.entry.dueAtMs; });
     return found;
   }
-
   // Removed notes must not leave a phantom reminder behind on the next visit.
   function prune() {
     var map = read();
@@ -232,13 +285,11 @@
     });
     return changed ? write(map) : true;
   }
-
   function preview(note) {
     var text = String((note && note.text) || "").replace(/\s+/g, " ").trim();
     if (!text) return t("notes-reminder-untitled", "Untitled note");
     return text.length <= 30 ? text : text.slice(0, 30).trim() + "…";
   }
-
   function button(host, label, action, key) {
     var node = document.createElement("button");
     node.type = "button";
@@ -254,7 +305,6 @@
     host.appendChild(node);
     return node;
   }
-
   function markCards(items) {
     var board = document.getElementById("notesBoard") || document.getElementById("notes-list");
     if (!board || typeof board.querySelectorAll !== "function") return;
@@ -267,7 +317,6 @@
       else if (typeof card.removeAttribute === "function") card.removeAttribute("data-remind-due");
     });
   }
-
   function refreshBanner(now) {
     var banner = document.getElementById("notesReminderBanner");
     if (!banner) return [];
@@ -308,19 +357,47 @@
     });
     return items;
   }
-
   function reconcile(now) {
     prune();
     return refreshBanner(now);
   }
-
+  function applyServer(notes) {
+    if (legacyPending()) return read();
+    var map = {};
+    (notes || []).forEach(function (note) {
+      if (!note) return;
+      var entryValue = fromServerNote(note);
+      if (entryValue) map[String(window.GBNotes.keyOf(note))] = entryValue;
+    });
+    write(map);
+    refreshBanner();
+    return map;
+  }
+  function remapKey(oldKey, newKey) {
+    var oldId = String(oldKey);
+    var bare = oldId.indexOf("pending-") === 0 ? oldId.slice("pending-".length) : oldId;
+    var aliases = [oldId, bare, "pending-" + bare];
+    var map = read();
+    var moved = null;
+    aliases.forEach(function (alias) {
+      if (map[alias]) { moved = map[alias]; delete map[alias]; }
+    });
+    if (!moved) return false;
+    map[String(newKey)] = moved;
+    write(map);
+    pushServer(String(newKey), {
+      action: "set",
+      at: new Date(moved.dueAtMs).toISOString(),
+      zone: moved.tzName || "UTC",
+    }, undefined);
+    return true;
+  }
   function resume() {
     reconcile(Date.now());
     if (window.GBNotesRender && typeof window.GBNotesRender.draw === "function") {
       window.GBNotesRender.draw();
     }
   }
-
   function init() {
     if (!window.__gbNotesReminderEvents) {
       window.__gbNotesReminderEvents = true;
@@ -333,7 +410,6 @@
     }
     resume();
   }
-
   window.GBNotesReminders = {
     set: set,
     clear: clear,
@@ -347,8 +423,9 @@
     format: format,
     keyOf: noteKey,
     snoozeMs: SNOOZE_MS,
+    applyServer: applyServer,
+    remapKey: remapKey,
   };
-
   if (document.readyState === "loading") {
     document.addEventListener("DOMContentLoaded", init, { once: true });
   } else {

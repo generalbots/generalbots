@@ -3,13 +3,32 @@
 /*
  * #3674 — Fraud authoring actions split out of fraud.js so the app stays
  * readable while the tables and review queue use the shared state renderer.
- * The module is optional: fraud.js renders and reads data without it.
+ * #4743 — rule/blocklist contracts match botfraud and transactions are scored
+ * through POST /api/fraud/transactions.
  */
 (function (window) {
   var ctx = null;
 
-  function t(key, fallback) {
-    return ctx && ctx.t ? ctx.t(key, fallback) : fallback;
+  var FAILURES = {
+    invalid_rule_name: ["fraud-error-invalid-rule", "Check the rule name, condition, action and priority."],
+    invalid_rule_type: ["fraud-error-invalid-rule", "Check the rule name, condition, action and priority."],
+    invalid_rule_action: ["fraud-error-invalid-rule", "Check the rule name, condition, action and priority."],
+    invalid_rule_severity: ["fraud-error-invalid-rule", "Check the rule name, condition, action and priority."],
+    invalid_condition: ["fraud-error-invalid-condition", "Check the rule condition fields."],
+    invalid_condition_field: ["fraud-error-invalid-condition", "Check the rule condition fields."],
+    invalid_condition_operator: ["fraud-error-invalid-condition", "Check the rule condition fields."],
+    invalid_condition_value: ["fraud-error-invalid-condition", "Check the rule condition fields."],
+    invalid_block_type: ["fraud-error-invalid-blocklist", "Check the blocklist type and value."],
+    invalid_block_value: ["fraud-error-invalid-blocklist", "Check the blocklist type and value."],
+    duplicate_blocklist: ["fraud-error-duplicate-blocklist", "This value is already on the blocklist."],
+    permission_denied: ["fraud-error-permission", "You do not have permission to change fraud data."],
+    unauthorized: ["fraud-error-unauthorized", "Sign in again to continue."],
+    not_found: ["fraud-error-not-found", "This record is no longer available."],
+    review_conflict: ["fraud-conflict", "Another reviewer changed this decision. Reload before acting again."]
+  };
+
+  function t(key, fallback, params) {
+    return ctx && ctx.t ? ctx.t(key, fallback, params) : fallback;
   }
 
   function toast(message, type) {
@@ -22,31 +41,85 @@
     return '"' + text.replace(/"/g, '""') + '"';
   }
 
-  async function saveRule() {
-    var payload = {
-      name: document.getElementById("ruleName").value,
-      condition: document.getElementById("ruleCondition").value,
-      action: document.getElementById("ruleAction").value,
-      priority: document.getElementById("rulePriority").value,
-      enabled: true
-    };
+  async function failureMessage(resp, fallbackKey, fallback) {
+    var code = "";
+    try {
+      var body = await resp.json();
+      if (body && typeof body.error === "string") code = body.error;
+    } catch (error) { /* non-JSON error body */ }
+    if (resp.status === 401) return t("fraud-error-unauthorized", "Sign in again to continue.");
+    if (resp.status === 403 || code === "permission_denied") {
+      return t("fraud-error-permission", "You do not have permission to change fraud data.");
+    }
+    if (FAILURES[code]) return t(FAILURES[code][0], FAILURES[code][1]);
+    if (resp.status === 404) return t("fraud-error-not-found", "This record is no longer available.");
+    if (resp.status === 409) {
+      return t("fraud-conflict", "Another reviewer changed this decision. Reload before acting again.");
+    }
+    return t(fallbackKey, fallback) + " (" + resp.status + ")";
+  }
 
-    if (!payload.name || !payload.condition) {
+  function ruleCondition(op, raw) {
+    var text = String(raw == null ? "" : raw).trim();
+    if (!text) return { error: "fraud-invalid-condition" };
+    if (op === ">" || op === "<") {
+      var number = Number(text);
+      if (!Number.isFinite(number)) return { error: "fraud-invalid-condition" };
+      return { value: number };
+    }
+    if (op === "in") {
+      var list = text.split(",").map(function (item) { return item.trim(); }).filter(Boolean);
+      if (!list.length) return { error: "fraud-invalid-condition" };
+      return { value: list };
+    }
+    return { value: text };
+  }
+
+  async function saveRule() {
+    var name = document.getElementById("ruleName").value.trim();
+    var field = document.getElementById("ruleField").value.trim();
+    var op = document.getElementById("ruleOp").value;
+    var rawValue = document.getElementById("ruleValue").value;
+    var action = document.getElementById("ruleAction").value;
+    var priority = document.getElementById("rulePriority").value;
+
+    if (!name) {
       toast(t("fraud-name-condition-required", "Name and condition are required"), "error");
       return;
     }
+    if (!field) {
+      toast(t("fraud-invalid-condition", "Enter a valid condition for the selected operator."), "error");
+      return;
+    }
+    var parsed = ruleCondition(op, rawValue);
+    if (parsed.error) {
+      toast(t(parsed.error, "Enter a valid condition for the selected operator."), "error");
+      return;
+    }
+    var payload = {
+      name: name,
+      description: null,
+      rule_type: op === ">" || op === "<" ? "threshold" : "custom",
+      condition: { field: field, op: op, value: parsed.value },
+      action: action,
+      severity: priority
+    };
 
     try {
-      var resp = await fetch(ctx.apiBase + "/rules", {
+      var resp = await ctx.apiFetch(ctx.apiBase + "/rules", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: { "Content-Type": "application/json", "Accept": "application/json" },
         body: JSON.stringify(payload)
       });
-      if (!resp.ok) throw new Error("HTTP " + resp.status);
+      if (!resp.ok) {
+        throw new Error(await failureMessage(resp, "fraud-error-save-rule", "Error saving rule"));
+      }
       toast(t("fraud-rule-saved", "Rule saved successfully"));
       ctx.root.querySelector("#ruleModal .modal-close").click();
-      document.getElementById("ruleName").value = "";
-      document.getElementById("ruleCondition").value = "";
+      ["ruleName", "ruleField", "ruleValue"].forEach(function (id) {
+        var node = document.getElementById(id);
+        if (node) node.value = "";
+      });
       ctx.loadRules();
     } catch (err) {
       toast(t("fraud-error-save-rule", "Error saving rule") + ": " + err.message, "error");
@@ -54,24 +127,23 @@
   }
 
   async function saveBlocklist() {
-    var payload = {
-      type: document.getElementById("blocklistType").value,
-      value: document.getElementById("blocklistValue").value,
-      reason: document.getElementById("blocklistReason").value
-    };
-
-    if (!payload.value) {
+    var type = document.getElementById("blocklistType").value;
+    var value = document.getElementById("blocklistValue").value.trim();
+    var reason = document.getElementById("blocklistReason").value.trim();
+    if (!value) {
       toast(t("fraud-value-required", "Value is required"), "error");
       return;
     }
-
+    var payload = { block_type: type, block_value: value, reason: reason || null };
     try {
-      var resp = await fetch(ctx.apiBase + "/blocklist", {
+      var resp = await ctx.apiFetch(ctx.apiBase + "/blocklist", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: { "Content-Type": "application/json", "Accept": "application/json" },
         body: JSON.stringify(payload)
       });
-      if (!resp.ok) throw new Error("HTTP " + resp.status);
+      if (!resp.ok) {
+        throw new Error(await failureMessage(resp, "fraud-error-add-item", "Error adding item"));
+      }
       toast(t("fraud-item-added-blocklist", "Item added to blocklist"));
       ctx.root.querySelector("#blocklistModal .modal-close").click();
       document.getElementById("blocklistValue").value = "";
@@ -79,6 +151,79 @@
       ctx.loadBlocklist();
     } catch (err) {
       toast(t("fraud-error-add-item", "Error adding item") + ": " + err.message, "error");
+    }
+  }
+
+  function openTransactionModal() {
+    var modal = ctx.root.querySelector("#transactionModal");
+    var result = document.getElementById("transactionResult");
+    if (result) result.textContent = "";
+    openModal("transactionModal");
+    var amount = document.getElementById("transactionAmount");
+    if (amount) amount.focus();
+    return modal;
+  }
+
+  async function analyzeTransaction() {
+    var button = document.getElementById("btnSubmitTransaction");
+    var resultNode = document.getElementById("transactionResult");
+    var amount = Number(document.getElementById("transactionAmount").value);
+    if (!Number.isFinite(amount) || amount <= 0) {
+      var required = t("fraud-analyze-required", "Enter a positive amount.");
+      if (resultNode) resultNode.textContent = required;
+      toast(required, "error");
+      return;
+    }
+    if (button && (button.disabled || button.getAttribute("aria-busy") === "true")) return;
+    var payload = {
+      amount: amount,
+      currency: document.getElementById("transactionCurrency").value,
+      event_type: "transaction",
+      entity_type: "transaction"
+    };
+    [["email", "transactionEmail", false], ["ip", "transactionIp", false],
+      ["country", "transactionCountry", true]].forEach(function (entry) {
+      var node = document.getElementById(entry[1]);
+      var value = node ? node.value.trim() : "";
+      if (value) payload[entry[0]] = entry[2] ? value.toUpperCase() : value;
+    });
+    if (button) {
+      button.disabled = true;
+      button.setAttribute("aria-busy", "true");
+    }
+    if (resultNode) resultNode.textContent = t("status-loading", "Loading...");
+    try {
+      var resp = await ctx.apiFetch(ctx.apiBase + "/transactions", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "Accept": "application/json" },
+        body: JSON.stringify(payload)
+      });
+      if (!resp.ok) {
+        throw new Error(await failureMessage(resp, "fraud-error-generic", "The request could not be completed."));
+      }
+      var result = await resp.json();
+      var actionKey = {
+        allow: "fraud-action-allow", flag: "fraud-action-flag",
+        review: "fraud-action-review", block: "fraud-action-block"
+      }[result.action_taken] || "fraud-action-flag";
+      var actionLabel = t(actionKey, result.action_taken || "");
+      var summary = t("fraud-analyze-success", "Risk score {score} — action: {action}", {
+        score: String(result.risk_score == null ? 0 : result.risk_score),
+        action: actionLabel
+      });
+      if (resultNode) resultNode.textContent = summary;
+      toast(t("fraud-transaction-analyzed", "Transaction analyzed"));
+      await ctx.loadAll();
+    } catch (err) {
+      var message = err && err.message ? err.message
+        : t("fraud-error-generic", "The request could not be completed.");
+      if (resultNode) resultNode.textContent = message;
+      toast(t("fraud-error-generic", "The request could not be completed.") + ": " + message, "error");
+    } finally {
+      if (button) {
+        button.disabled = false;
+        button.removeAttribute("aria-busy");
+      }
     }
   }
 
@@ -192,13 +337,22 @@
     });
     var addBlock = document.getElementById("btnAddBlocklist");
     if (addBlock) addBlock.addEventListener("click", function () { openModal("blocklistModal"); });
+    var analyze = document.getElementById("btnAnalyzeTransaction");
+    if (analyze) analyze.addEventListener("click", openTransactionModal);
     var saveRuleBtn = document.getElementById("btnSaveRule");
     if (saveRuleBtn) saveRuleBtn.addEventListener("click", saveRule);
     var saveBlockBtn = document.getElementById("btnSaveBlocklist");
     if (saveBlockBtn) saveBlockBtn.addEventListener("click", saveBlocklist);
+    var submitTx = document.getElementById("btnSubmitTransaction");
+    if (submitTx) submitTx.addEventListener("click", analyzeTransaction);
     var reportBtn = ctx.root.querySelector("#btnGerarRelatorio");
     if (reportBtn) reportBtn.addEventListener("click", gerarRelatorio);
   }
 
-  window.GBFraudActions = { init: init, downloadReport: downloadReport, readableReport: readableReport };
+  window.GBFraudActions = {
+    init: init,
+    downloadReport: downloadReport,
+    readableReport: readableReport,
+    ruleCondition: ruleCondition
+  };
 })(window);

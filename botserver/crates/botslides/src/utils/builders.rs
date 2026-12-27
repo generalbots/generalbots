@@ -23,6 +23,8 @@ pub fn create_title_slide(theme: &PresentationTheme) -> Slide {
                     shape_type: None,
                     chart_data: None,
                     table_data: None,
+                    text_run: None,
+                    paragraphs: Vec::new(),
                 },
                 style: ElementStyle {
                     fill: None,
@@ -39,6 +41,9 @@ pub fn create_title_slide(theme: &PresentationTheme) -> Slide {
                     color: Some(theme.colors.text.clone()),
                     line_height: None,
                     border_radius: None,
+                    rtl: None,
+                    bullet: None,
+                    font_scale: None,
                 },
                 animations: vec![],
                 z_index: 1,
@@ -60,6 +65,8 @@ pub fn create_title_slide(theme: &PresentationTheme) -> Slide {
                     shape_type: None,
                     chart_data: None,
                     table_data: None,
+                    text_run: None,
+                    paragraphs: Vec::new(),
                 },
                 style: ElementStyle {
                     fill: None,
@@ -76,6 +83,9 @@ pub fn create_title_slide(theme: &PresentationTheme) -> Slide {
                     color: Some(theme.colors.text_light.clone()),
                     line_height: None,
                     border_radius: None,
+                    rtl: None,
+                    bullet: None,
+                    font_scale: None,
                 },
                 animations: vec![],
                 z_index: 2,
@@ -94,6 +104,7 @@ pub fn create_title_slide(theme: &PresentationTheme) -> Slide {
         transition: None,
         transition_config: None,
         media: None,
+        diagrams: Vec::new(),
     }
 }
 
@@ -118,6 +129,8 @@ pub fn create_content_slide(theme: &PresentationTheme) -> Slide {
                     shape_type: None,
                     chart_data: None,
                     table_data: None,
+                    text_run: None,
+                    paragraphs: Vec::new(),
                 },
                 style: ElementStyle {
                     fill: None,
@@ -134,6 +147,9 @@ pub fn create_content_slide(theme: &PresentationTheme) -> Slide {
                     color: Some(theme.colors.text.clone()),
                     line_height: None,
                     border_radius: None,
+                    rtl: None,
+                    bullet: None,
+                    font_scale: None,
                 },
                 animations: vec![],
                 z_index: 1,
@@ -155,6 +171,8 @@ pub fn create_content_slide(theme: &PresentationTheme) -> Slide {
                     shape_type: None,
                     chart_data: None,
                     table_data: None,
+                    text_run: None,
+                    paragraphs: Vec::new(),
                 },
                 style: ElementStyle {
                     fill: None,
@@ -171,6 +189,9 @@ pub fn create_content_slide(theme: &PresentationTheme) -> Slide {
                     color: Some(theme.colors.text.clone()),
                     line_height: Some(1.5),
                     border_radius: None,
+                    rtl: None,
+                    bullet: None,
+                    font_scale: None,
                 },
                 animations: vec![],
                 z_index: 2,
@@ -189,6 +210,7 @@ pub fn create_content_slide(theme: &PresentationTheme) -> Slide {
         transition: None,
         transition_config: None,
         media: None,
+        diagrams: Vec::new(),
     }
 }
 
@@ -209,5 +231,6 @@ pub fn create_blank_slide(theme: &PresentationTheme) -> Slide {
         transition: None,
         transition_config: None,
         media: None,
+        diagrams: Vec::new(),
     }
 }

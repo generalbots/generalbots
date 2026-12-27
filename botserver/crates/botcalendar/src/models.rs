@@ -130,6 +130,9 @@ pub struct CalendarEventInput {
     /// e-mail. The UI asks the organizer first and is the authority.
     #[serde(default)]
     pub notify: Option<String>,
+    /// Resource calendar to book together with the event (room/equipment).
+    #[serde(default)]
+    pub resource_id: Option<Uuid>,
 }
 
 /// Result of `POST /api/calendar/events/:id/notify` — what the Calendar app

@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="en" data-i18n-document-title="sample-colleague-document-title">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Sample workday · Colleague sign-in</title>
+<style>
+  body { margin: 0; padding: 24px; font-family: system-ui, -apple-system, Segoe UI, sans-serif; background: #f6f7f9; color: #17202a; }
+  main { max-width: 1040px; margin: 0 auto; display: grid; gap: 16px; }
+  .card { background: #fff; border: 1px solid #d7dde5; border-radius: 12px; padding: 16px; }
+  h1, h2 { margin: 0 0 8px; font-size: 1.15rem; }
+  label { display: grid; gap: 4px; font-weight: 600; font-size: 0.85rem; }
+  input { min-height: 40px; padding: 0 10px; border: 1px solid #b9c2cf; border-radius: 8px; font: inherit; }
+  button { min-height: 40px; padding: 0 14px; border: 1px solid #b9c2cf; border-radius: 8px; background: #fff; cursor: pointer; font: inherit; }
+  button.primary { background: #1f5eff; border-color: #1f5eff; color: #fff; }
+  .row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 8px 0; }
+  .badge { display: inline-block; padding: 2px 8px; border: 1px solid #1f5eff; border-radius: 999px; font-size: 0.75rem; color: #1f5eff; font-weight: 700; }
+  .muted { color: #5a6878; font-size: 0.85rem; }
+  .alert { margin: 8px 0; padding: 8px 10px; border: 1px solid #d9534f; border-radius: 8px; color: #8a1f1c; background: #fff4f3; }
+  .item { border: 1px solid #e2e7ee; border-radius: 8px; padding: 10px; margin: 8px 0; }
+  pre { white-space: pre-wrap; word-break: break-word; font-size: 0.8rem; background: #f7f9fb; padding: 8px; border-radius: 6px; }
+  .hidden { display: none !important; }
+</style>
+</head>
+<body>
+<main>
+  <section class="card" id="sign-in-card">
+    <div class="row"><span class="badge" data-i18n="sample-badge">Sample</span><h1 data-i18n="sample-colleague-title">Training colleague sign-in</h1></div>
+    <p class="muted" data-i18n="sample-colleague-intro">Use the isolated email and one-time password issued by the run owner. This screen is separate from your real workspace and accepts only training participants.</p>
+    <div class="row"><label><span data-i18n="sample-colleague-run-id">Run ID (optional)</span><input id="run-id" autocomplete="off" placeholder="training run reference" data-i18n-placeholder="sample-colleague-run-id-placeholder" /></label></div>
+    <div class="row">
+      <label><span data-i18n="sample-colleague-email">Training email</span><input id="sign-in-email" type="email" autocomplete="off" /></label>
+      <label><span data-i18n="sample-credential-password">Password</span><input id="sign-in-password" type="password" autocomplete="off" /></label>
+      <button type="button" class="primary" id="sign-in-btn" data-i18n="sample-colleague-sign-in-action">Sign in</button>
+    </div>
+    <div id="sign-in-error" class="alert hidden" role="alert"></div>
+    <p class="muted" id="sign-in-status" role="status" aria-live="polite"></p>
+  </section>
+
+  <section class="card hidden" id="workspace-card">
+    <div class="row"><span class="badge" data-i18n="sample-badge">Sample</span><h1 id="workspace-title" data-i18n="sample-workday-title">Sample workday</h1><span class="badge" id="workspace-role"></span><button type="button" id="sign-out-btn" data-i18n="sample-colleague-sign-out">Sign out</button></div>
+    <p class="muted" id="workspace-summary"></p>
+    <div id="workspace-error" class="alert hidden" role="alert"></div>
+    <p class="muted" id="workspace-status" role="status" aria-live="polite"></p>
+    <div id="workspace-drive"></div>
+    <div id="workspace-records"></div>
+  </section>
+</main>
+<script src="/suite/js/i18n.js?v=9"></script>
+<script src="/suite/js/i18n-elements.js?v=1"></script>
+<script src="/suite/settings/sample-colleague.js?v=2"></script>
+</body>
+</html>

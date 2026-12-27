@@ -3,6 +3,7 @@
 
 <link rel="stylesheet" href="/suite/css/palette-tokens.css" />
 <link rel="stylesheet" href="/suite/billing/billing.css?v=2" />
+<link rel="stylesheet" href="/suite/billing/billing-reconciliation.css?v=1" />
 <link rel="stylesheet" href="/suite/billing/billing-balance.css" />
 <link rel="stylesheet" href="/suite/css/gb-panes.css?v=2" />
 <script src="/suite/js/panes/01_contract.js?v=2"></script>
@@ -49,12 +50,11 @@
                 >
                     GL
                 </button>
-                <button
-                    class="billing-tab"
-                    data-view="procurement"
-                    data-i18n="erp-procurement"
-                >
+                <button class="billing-tab" data-view="procurement" data-i18n="erp-procurement">
                     Procurement
+                </button>
+                <button class="billing-tab" data-view="reconciliation" data-i18n="billing-reconciliation-tab">
+                    Reconciliation
                 </button>
             </nav>
         </div>
@@ -368,6 +368,43 @@
             <!-- Procurement loaded via HTMX -->
         </div>
     </div>
+
+    <!-- Reconciliation View -->
+    <section id="billing-reconciliation-view" class="billing-view gb-pane gb-pane-primary reconcile" data-billing-reconciliation aria-labelledby="billing-reconciliation-heading">
+        <div class="reconcile-head">
+            <h2 id="billing-reconciliation-heading" data-i18n="billing-reconciliation-title">Seller reconciliation</h2>
+            <p class="reconcile-intro" data-i18n="billing-reconciliation-intro">Opening + invoices - credits - payments + returned payments = closing, per seller and currency.</p>
+        </div>
+        <form id="billing-recon-filters" class="reconcile-filters" novalidate>
+            <label><span data-i18n="billing-reconciliation-from">From</span><input type="date" id="billing-recon-from" name="from" /></label>
+            <label><span data-i18n="billing-reconciliation-to">To</span><input type="date" id="billing-recon-to" name="to" /></label>
+            <label><span data-i18n="billing-reconciliation-currency">Currency</span><input type="text" id="billing-recon-currency" name="currency" maxlength="3" autocomplete="off" /></label>
+            <button type="button" id="billing-recon-check" class="btn-primary" data-i18n="billing-reconciliation-check">Check reconciliation</button>
+            <a id="billing-recon-export" class="btn-secondary reconcile-link" href="/api/billing/reconciliation/export" data-i18n="billing-reconciliation-export">Export CSV</a>
+            <a id="billing-recon-pdf" class="btn-secondary reconcile-link" href="/api/billing/reconciliation/ledger.pdf" data-i18n="billing-reconciliation-ledger-pdf">Ledger PDF</a>
+        </form>
+        <div id="billing-recon-output" class="reconcile-output" role="status" aria-live="polite" aria-atomic="true"></div>
+        <div class="reconcile-grid">
+            <div class="reconcile-panel">
+                <h3 data-i18n="billing-reconciliation-queue">Unmatched events</h3>
+                <div id="billing-recon-queue" class="reconcile-queue" role="region" tabindex="0" data-i18n-aria-label="billing-reconciliation-queue"></div>
+            </div>
+            <form id="billing-recon-review" class="reconcile-panel" novalidate>
+                <h3 data-i18n="billing-reconciliation-review-title">Review and correct</h3>
+                <p id="billing-recon-selected" class="reconcile-selected" data-i18n="billing-reconciliation-none-selected">Select an unmatched event from the queue.</p>
+                <label><span data-i18n="billing-reconciliation-target-invoice">Target invoice ID</span><input type="text" id="billing-recon-invoice" name="target_invoice_id" autocomplete="off" /></label>
+                <label><span data-i18n="billing-reconciliation-target-subscription">Target subscription ID</span><input type="text" id="billing-recon-subscription" name="target_subscription_id" autocomplete="off" /></label>
+                <label><span data-i18n="billing-reconciliation-reason">Audit reason</span><textarea id="billing-recon-reason" name="reason" rows="2" maxlength="500" required></textarea></label>
+                <div class="reconcile-actions">
+                    <button type="submit" class="btn-primary" data-i18n="billing-reconciliation-correct">Save correction</button>
+                    <button type="button" id="billing-recon-retry" class="btn-secondary" data-i18n="billing-reconciliation-retry">Retry posting</button>
+                    <button type="button" id="billing-recon-dismiss" class="btn-secondary" data-i18n="billing-reconciliation-dismiss">Hold for review</button>
+                </div>
+                <h4 data-i18n="billing-reconciliation-audit-history">Audit history</h4>
+                <ol id="billing-recon-audit" class="reconcile-audit"></ol>
+            </form>
+        </div>
+    </section>
 </div>
 
 <!-- Modal for forms -->
@@ -386,4 +423,5 @@
 <script src="/suite/billing/billing-reversal.js?v=1"></script>
 <script src="/suite/billing/billing-credits.js?v=1"></script>
 <script src="/suite/billing/billing-credits-flow.js?v=1"></script>
+<script src="/suite/billing/billing-reconciliation.js?v=1"></script>
 <script src="/suite/billing/billing-shell.js?v=1"></script>

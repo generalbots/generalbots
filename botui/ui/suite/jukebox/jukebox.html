@@ -1,12 +1,13 @@
 <link rel="stylesheet" href="/suite/css/palette-tokens.css" />
 <link rel="stylesheet" href="/suite/css/entity-chat.css?v=1" />
-<link rel="stylesheet" href="/suite/jukebox/jukebox.css?v=9" />
+<link rel="stylesheet" href="/suite/jukebox/jukebox.css?v=10" />
+<link rel="stylesheet" href="/suite/jukebox/jukebox-studio.css?v=1" />
 
 <div class="jukebox-app gb-app" id="jukeboxApp" data-gb-app="jukebox">
     <header class="jukebox-titlebar">
         <div class="jukebox-brand">
             <span class="jukebox-brand-mark" aria-hidden="true">JB</span>
-            <div><strong data-i18n="app-jukebox-name">JukeBox</strong><span data-i18n="jukebox-instrumental-radio">Instrumental radio</span></div>
+            <div><strong data-i18n="app-jukebox-name">JukeBox</strong><span data-i18n="jukebox-subtitle">Song & instrumental radio</span></div>
         </div>
         <div class="jukebox-engine" id="jukeboxEngine" data-state="checking">
             <i aria-hidden="true"></i><span id="jukeboxEngineLabel" data-i18n="jukebox-status-check">CHECK</span>
@@ -70,11 +71,50 @@
                         <button class="jukebox-volume-button" id="jukeboxVolumeUp" type="button" data-i18n-aria-label="jukebox-volume-up" aria-label="Raise volume">+</button>
                     </span>
                 </label>
-                <div class="jukebox-mode-lock" title="Every song is generated without vocals">
-                    <span data-i18n="jukebox-vocal-inst">INST</span><i aria-hidden="true"></i>
+                <div class="jukebox-mode-lock" data-i18n-title="jukebox-mode-lock-title" title="Song, instrumental or vocal variation">
+                    <span data-i18n="jukebox-audio-badge">AUDIO</span><i aria-hidden="true"></i>
                 </div>
             </div>
+            <div class="jukebox-track-tools" role="group" data-i18n-aria-label="jukebox-track-tools-label" aria-label="Track actions">
+                <button class="jukebox-tool" id="jukeboxStore" type="button" data-i18n="jukebox-store" data-i18n-aria-label="jukebox-store-label" aria-label="Store the current track in the library" disabled>STORE</button>
+                <button class="jukebox-tool" id="jukeboxExport" type="button" data-i18n="jukebox-export" data-i18n-aria-label="jukebox-export-label" aria-label="Export the current track" disabled>EXPORT</button>
+                <button class="jukebox-tool" id="jukeboxVary" type="button" data-i18n="jukebox-vary" data-i18n-aria-label="jukebox-vary-label" aria-label="Create a vocal variation of the current track">VOCAL VARIATION</button>
+            </div>
             <div id="jukeboxAssistant"></div>
+        </section>
+
+        <section class="jukebox-studio" aria-labelledby="jukeboxStudioTitle">
+            <div class="jukebox-tape-head">
+                <span id="jukeboxStudioTitle" data-i18n="jukebox-studio-title">CREATE A TRACK</span>
+            </div>
+            <form id="jukeboxBriefForm" class="jukebox-brief-form">
+                <label class="jukebox-field jukebox-field-wide">
+                    <span data-i18n="jukebox-brief-label">SONG BRIEF</span>
+                    <textarea id="jukeboxBrief" rows="2" maxlength="2000" data-i18n-placeholder="jukebox-brief-placeholder" data-i18n-aria-label="jukebox-brief-label" placeholder="Describe the song, style and mood"></textarea>
+                </label>
+                <label class="jukebox-field" id="jukeboxLyricsField">
+                    <span data-i18n="jukebox-lyrics-label">LYRICS (OPTIONAL)</span>
+                    <textarea id="jukeboxLyrics" rows="2" maxlength="4000" data-i18n-placeholder="jukebox-lyrics-placeholder" placeholder="Add lyrics or leave blank to generate them"></textarea>
+                </label>
+                <label class="jukebox-field">
+                    <span data-i18n="jukebox-mode-label">MODE</span>
+                    <select id="jukeboxMode">
+                        <option value="song" data-i18n="jukebox-mode-song">Song</option>
+                        <option value="instrumental" data-i18n="jukebox-mode-instrumental">Instrumental</option>
+                        <option value="vocal_variation" data-i18n="jukebox-mode-vocal-variation">Vocal variation</option>
+                    </select>
+                </label>
+                <label class="jukebox-field">
+                    <span data-i18n="jukebox-duration-label">DURATION (SECONDS)</span>
+                    <input id="jukeboxDuration" type="number" min="10" max="600" step="5" value="60" data-i18n-aria-label="jukebox-duration-label" aria-label="Duration in seconds" />
+                </label>
+                <label class="jukebox-field jukebox-field-wide" id="jukeboxSourceField" hidden>
+                    <span data-i18n="jukebox-source-label">SOURCE TRACK</span>
+                    <select id="jukeboxSource"></select>
+                </label>
+                <button class="jukebox-generate" id="jukeboxGenerate" type="submit" data-i18n="jukebox-generate">GENERATE</button>
+            </form>
+            <p id="jukeboxCreateStatus" class="jukebox-create-status" role="status" aria-live="polite"></p>
         </section>
 
         <section class="jukebox-tape" aria-labelledby="jukeboxQueueTitle">
@@ -86,14 +126,25 @@
             <div class="gb-state gb-state-empty"><span class="gb-state-msg" data-i18n="jukebox-queue-empty">Queue is empty — pick a station to start</span></div>
         </section>
 
+        <section class="jukebox-library" aria-labelledby="jukeboxLibraryTitle">
+            <div class="jukebox-tape-head">
+                <span id="jukeboxLibraryTitle" data-i18n="jukebox-library-title">LIBRARY</span>
+                <span id="jukeboxLibraryCount"></span>
+            </div>
+            <ol id="jukeboxLibrary" class="jukebox-library-list"></ol>
+            <div id="jukeboxLibraryEmpty" class="jukebox-library-empty" data-i18n="jukebox-library-empty">Stored tracks appear here</div>
+        </section>
+
         <div class="jukebox-message" id="jukeboxMessage" role="alert" hidden></div>
         <audio id="jukeboxAudio" preload="auto"></audio>
     </main>
 </div>
 
-<script src="/suite/jukebox/modules/01_helpers.js?v=4"></script>
-<script src="/suite/jukebox/modules/02_station.js?v=2"></script>
+<script src="/suite/jukebox/modules/01_helpers.js?v=5"></script>
+<script src="/suite/jukebox/modules/05_studio_helpers.js?v=1"></script>
+<script src="/suite/jukebox/modules/02_station.js?v=3"></script>
 <script src="/suite/jukebox/modules/03_assistant.js?v=1"></script>
-<script src="/suite/jukebox/modules/04_playback.js?v=4"></script>
+<script src="/suite/jukebox/modules/04_playback.js?v=5"></script>
+<script src="/suite/jukebox/modules/06_studio.js?v=1"></script>
 <script src="/suite/js/entity-chat.js?v=1"></script>
-<script src="/suite/jukebox/jukebox.js?v=11"></script>
+<script src="/suite/jukebox/jukebox.js?v=12"></script>

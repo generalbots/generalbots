@@ -295,6 +295,14 @@ window.vibeMcp = window.vibeMcp || {
         });
     },
 
+    _selectedBotId: function (projectId) {
+        if (String(projectId || "") === String(this._state.projectId || "") &&
+            this._isUsableBotId(this._state.botId)) {
+            return Promise.resolve(String(this._state.botId).trim());
+        }
+        return this.resolveBotId(projectId);
+    },
+
     _readJson: function (response, label) {
         var self = this;
         if (!response) return Promise.reject(new Error(this.t("vibe-mcp-request-failed", "Request failed")));
@@ -372,7 +380,8 @@ window.vibeMcp = window.vibeMcp || {
             tools_active: toolsActive,
             last_checked: raw && raw.last_checked ? String(raw.last_checked) : null,
             response_time_ms: raw && typeof raw.response_time_ms === "number" ? raw.response_time_ms : null,
-            error: raw && raw.error ? this._safeError(raw.error) : null
+            error: raw && raw.error ? this._safeError(raw.error) : null,
+            _raw: raw && typeof raw === "object" ? raw : null
         };
     },
 
@@ -541,7 +550,7 @@ window.vibeMcp = window.vibeMcp || {
         var self = this;
         var projectId = this._projectId();
         var legacy = !projectId && !this._isShellPanel();
-        var resolve = legacy ? Promise.resolve("") : this.resolveBotId(projectId);
+        var resolve = legacy ? Promise.resolve("") : this._selectedBotId(projectId);
         return resolve.then(function (botId) {
             if (!legacy && !self._stillOnProject(projectId)) return;
             if (!legacy && !botId) {
@@ -575,7 +584,9 @@ window.vibeMcp = window.vibeMcp || {
                 var readBack = self.refreshServers();
                 return Promise.resolve(readBack).then(function () {
                     if (!self._stillOnProject(projectId)) return;
-                    self._revertSwitch(name, enable);
+                    var current = (self._state.servers || []).find(function (item) { return item.name === name; });
+                    if (current) self._revertSwitch(name, !current.enabled);
+                    else self._revertSwitch(name, enable);
                     self._showErrorBanner(message);
                 });
             });
@@ -620,7 +631,7 @@ window.vibeMcp = window.vibeMcp || {
                 });
             });
         }
-        return this.resolveBotId(projectId).then(function (botId) {
+        return this._selectedBotId(projectId).then(function (botId) {
             if (!self._stillOnProject(projectId)) return;
             if (!botId) {
                 var missing = self.t("vibe-mcp-no-bot-mapping", "No bot is linked to this project.");
@@ -783,6 +794,12 @@ window.vibeMcp = window.vibeMcp || {
                             checkDisabled +
                             ' onclick="vibeMcp.testServer(this.getAttribute(\'data-mcp-check\'))">' +
                             self._esc(self.t("vibe-mcp-check", "Check")) + "</button>" +
+                        '<button type="button" class="mcp-check-btn" data-mcp-edit="' + self._esc(server.name) + '"' +
+                            ' onclick="vibeMcpEditor.openEdit(this.getAttribute(\'data-mcp-edit\'))">' +
+                            self._esc(self.t("vibe-mcp-edit", "Edit")) + "</button>" +
+                        '<button type="button" class="mcp-check-btn" data-mcp-remove="' + self._esc(server.name) + '"' +
+                            ' onclick="vibeMcpEditor.removeServer(this.getAttribute(\'data-mcp-remove\'))">' +
+                            self._esc(self.t("vibe-mcp-remove", "Remove")) + "</button>" +
                     "</div>" +
                     '<div class="mcp-tools-list">' + toolsHtml + "</div>" +
                 "</div>";

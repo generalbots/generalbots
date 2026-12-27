@@ -15,7 +15,7 @@
 <script src="/suite/js/security-bootstrap/01a_token_storage.js?v=1"></script>
 <script src="/suite/js/security-bootstrap/02_interceptors.js"></script>
 <script src="/suite/js/security-bootstrap/99_init.js?v=2"></script>
-<script src="/suite/lists/lists.js?v=4"></script>
+<script src="/suite/lists/lists.js?v=5"></script>
 
 <div class="xrm-container lists-workspace">
     <header class="xrm-header">
@@ -98,18 +98,18 @@
         <form id="list-form">
             <input type="hidden" name="id" id="list-form-id" value="">
             <div class="xrm-form-group">
-                <label for="list-form-name">List Name</label>
+                <label for="list-form-name" data-i18n="lists-field-name-label">List name</label>
                 <input type="text" name="name" id="list-form-name" required data-i18n-placeholder="lists-name-placeholder">
             </div>
             <div class="xrm-form-group">
-                <label for="list-form-type">List Type</label>
+                <label for="list-form-type" data-i18n="lists-field-type-label">List type</label>
                 <select name="list_type" id="list-form-type" required>
-                    <option value="static">Static</option>
-                    <option value="dynamic">Dynamic</option>
+                    <option value="static" data-i18n="lists-static">Static</option>
+                    <option value="dynamic" data-i18n="lists-dynamic">Dynamic</option>
                 </select>
             </div>
             <div class="xrm-form-group" id="query-group" style="display:none">
-                <label for="list-form-query">Query (for dynamic lists)</label>
+                <label for="list-form-query" data-i18n="lists-field-query-label">Query (for dynamic lists)</label>
                 <textarea name="query_text" id="list-form-query" rows="3" data-i18n-placeholder="lists-query-placeholder"></textarea>
                 <input type="hidden" name="segment_json" id="list-form-segment-json" value="">
                 <div class="lists-segment-authoring">
@@ -131,7 +131,7 @@
     <div class="xrm-modal-overlay" onclick="hideMembersModal()"></div>
     <div class="xrm-modal-content" style="max-width: 700px;" role="dialog" aria-modal="true" aria-labelledby="members-modal-title">
         <div class="xrm-modal-header">
-            <h2 id="members-modal-title">List Members</h2>
+            <h2 id="members-modal-title" data-i18n="lists-members-title">Members</h2>
             <button class="xrm-modal-close" onclick="hideMembersModal()" data-i18n-aria-label="action-close" data-i18n-title="action-close">
                 <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                     <line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/>
@@ -139,11 +139,11 @@
             </button>
         </div>
         <div id="members-content" style="padding: 16px;">
-            <div style="text-align: center; color: var(--text-secondary);">Loading members...</div>
+            <div style="text-align: center; color: var(--text-secondary);" role="status" aria-live="polite" data-i18n="lists-members-loading">Loading members…</div>
         </div>
         <div style="padding: 0 16px 16px; display: flex; gap: 8px;">
             <input type="text" id="add-member-search" data-i18n-placeholder="lists-add-member-placeholder" style="flex:1; padding: 8px; border: 1px solid var(--border); border-radius: var(--id-radius-sm); background: var(--surface); color: var(--text);">
-            <button class="btn-primary" onclick="addMemberToList()">Add</button>
+            <button class="btn-primary" onclick="addMemberToList()" data-i18n="action-add">Add</button>
         </div>
     </div>
 </div>
@@ -153,15 +153,16 @@
     <div class="xrm-modal-overlay" onclick="hideDeleteModal()"></div>
     <div class="xrm-modal-content" style="max-width: 400px;" role="dialog" aria-modal="true" aria-labelledby="delete-modal-title">
         <div class="xrm-modal-header">
-            <h2 id="delete-modal-title">Confirm Delete</h2>
+            <h2 id="delete-modal-title" data-i18n="action-delete">Delete</h2>
         </div>
         <div style="padding: 16px;">
-            <p>Are you sure you want to delete <strong id="delete-list-name"></strong>? This action cannot be undone.</p>
+            <p data-i18n="lists-delete-confirm">Delete this list? This action cannot be undone.</p>
+            <p><strong id="delete-list-name"></strong></p>
             <p id="delete-modal-status" class="lists-form-status" role="status" aria-live="polite"></p>
         </div>
         <div class="xrm-form-actions" style="padding: 0 16px 16px;">
-            <button type="button" class="btn-secondary" onclick="hideDeleteModal()">Cancel</button>
-            <button type="button" class="btn-danger" id="btn-confirm-delete">Delete List</button>
+            <button type="button" class="btn-secondary" onclick="hideDeleteModal()" data-i18n="action-cancel">Cancel</button>
+            <button type="button" class="btn-danger" id="btn-confirm-delete" data-i18n="action-delete">Delete</button>
         </div>
     </div>
 </div>
@@ -171,7 +172,7 @@
     <div class="xrm-modal-overlay" onclick="hideImportModal()"></div>
     <div class="xrm-modal-content" style="max-width: 500px;" role="dialog" aria-modal="true" aria-labelledby="import-modal-title">
         <div class="xrm-modal-header">
-            <h2 id="import-modal-title">Import Contacts to List</h2>
+            <h2 id="import-modal-title" data-i18n="lists-import-title">Import contacts to list</h2>
             <button class="xrm-modal-close" onclick="hideImportModal()" data-i18n-aria-label="action-close" data-i18n-title="action-close">
                 <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                     <line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/>
@@ -180,16 +181,16 @@
         </div>
         <div style="padding: 16px;">
             <div class="xrm-form-group">
-                <label for="import-target-list">Select List</label>
+                <label for="import-target-list" data-i18n="lists-import-target-label">Select list</label>
                 <select id="import-target-list" class="xrm-select"></select>
             </div>
             <div class="xrm-form-group">
-                <label for="import-csv-file">Upload CSV</label>
+                <label for="import-csv-file" data-i18n="lists-import-file-label">Upload CSV</label>
                 <input type="file" id="import-csv-file" accept=".csv" style="width:100%; padding: 8px; border: 1px solid var(--border); border-radius: var(--id-radius-sm); background: var(--surface); color: var(--text);">
             </div>
             <div id="import-preview" class="lm-import-preview" role="region" aria-live="polite"></div>
             <div class="xrm-form-actions">
-                <button class="btn-secondary" onclick="hideImportModal()">Cancel</button>
+                <button class="btn-secondary" onclick="hideImportModal()" data-i18n="action-cancel">Cancel</button>
                 <button class="btn-primary" type="button" onclick="processImport()">
                     <span data-i18n="segments-preview-title">Preview</span>
                 </button>
@@ -270,12 +271,13 @@
 <script src="/suite/lists/modules/03_sample_data.js"></script>
 <script src="/suite/lists/modules/04_preview.js"></script>
 <script src="/suite/lists/modules/05_render.js"></script>
-<script src="/suite/lists/modules/06_dialog.js"></script>
+<script src="/suite/lists/modules/06_dialog.js?v=2"></script>
 <script src="/suite/lists/modules/06b_members_fallback.js?v=1"></script>
-<script src="/suite/lists/modules/07_membership.js?v=2"></script>
+<script src="/suite/lists/modules/07_membership.js?v=3"></script>
 <script src="/suite/lists/modules/08_membership_panel.js?v=1"></script>
-<script src="/suite/lists/modules/09_membership_import.js?v=1"></script>
+<script src="/suite/lists/modules/09_membership_import.js?v=2"></script>
 <script src="/suite/lists/modules/10_lists_detail.js?v=1"></script>
+<script src="/suite/lists/modules/11_export.js?v=1"></script>
 <script src="/suite/js/entity-chat.js?v=1"></script>
 <script src="/suite/lists/modules/99_init.js"></script>
 <!-- Every other suite app registers its delta renderer; the lists fragment did

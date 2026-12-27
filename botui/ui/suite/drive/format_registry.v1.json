@@ -1,0 +1,4142 @@
+{
+  "schema": "gb.drive.format-registry.v1",
+  "version": "1.0.0",
+  "generatedAt": "2026-12-25",
+  "description": "Drive file format registry. Extensions are hints; magic signatures and sniffing rules decide.",
+  "limits": {
+    "maxMetadataBytes": 8388608,
+    "maxArchiveEntries": 2000,
+    "maxTopLevelNames": 100,
+    "maxTextBytes": 1048576,
+    "maxTarScanBytes": 16777216,
+    "maxPreviewTextBytes": 4194304
+  },
+  "categories": [
+    "archive",
+    "document",
+    "spreadsheet",
+    "presentation",
+    "image",
+    "audio",
+    "video",
+    "code",
+    "data",
+    "config",
+    "font",
+    "email",
+    "calendar",
+    "contact",
+    "disk-image",
+    "installer",
+    "executable",
+    "database",
+    "3d",
+    "cad",
+    "text",
+    "unknown"
+  ],
+  "formats": [
+    {
+      "id": "gz",
+      "name": "Gzip compressed archive",
+      "category": "archive",
+      "extensions": [
+        "gz"
+      ],
+      "mime": [
+        "application/gzip"
+      ],
+      "signatures": [
+        {
+          "offset": 0,
+          "hex": "1F8B08"
+        }
+      ],
+      "sniff": null,
+      "renderer": "archive-metadata",
+      "previewable": false,
+      "fields": [
+        "entryCount",
+        "totalUncompressed",
+        "totalCompressed",
+        "ratio",
+        "encrypted",
+        "topLevelNames",
+        "timestamps",
+        "corrupt"
+      ],
+      "icon": "archive",
+      "tone": "archive",
+      "zipMarkers": [],
+      "officeKind": null,
+      "generic": false
+    },
+    {
+      "id": "tgz",
+      "name": "Gzip-compressed TAR archive",
+      "category": "archive",
+      "extensions": [
+        "tgz",
+        "tar.gz"
+      ],
+      "mime": [
+        "application/gzip"
+      ],
+      "signatures": [
+        {
+          "offset": 0,
+          "hex": "1F8B08"
+        }
+      ],
+      "sniff": null,
+      "renderer": "archive-metadata",
+      "previewable": false,
+      "fields": [
+        "entryCount",
+        "totalUncompressed",
+        "totalCompressed",
+        "ratio",
+        "encrypted",
+        "topLevelNames",
+        "timestamps",
+        "corrupt"
+      ],
+      "icon": "archive",
+      "tone": "archive",
+      "zipMarkers": [],
+      "officeKind": null,
+      "generic": false
+    },
+    {
+      "id": "zip",
+      "name": "ZIP archive",
+      "category": "archive",
+      "extensions": [
+        "zip"
+      ],
+      "mime": [
+        "application/zip"
+      ],
+      "signatures": [
+        {
+          "offset": 0,
+          "hex": "504B0304"
+        },
+        {
+          "offset": 0,
+          "hex": "504B0506"
+        },
+        {
+          "offset": 0,
+          "hex": "504B0708"
+        }
+      ],
+      "sniff": null,
+      "renderer": "archive-list",
+      "previewable": true,
+      "fields": [
+        "entryCount",
+        "totalUncompressed",
+        "totalCompressed",
+        "ratio",
+        "encrypted",
+        "topLevelNames",
+        "timestamps",
+        "corrupt"
+      ],
+      "icon": "archive",
+      "tone": "archive",
+      "zipMarkers": [],
+      "officeKind": null,
+      "generic": true
+    },
+    {
+      "id": "7z",
+      "name": "7-Zip archive",
+      "category": "archive",
+      "extensions": [
+        "7z"
+      ],
+      "mime": [
+        "application/x-7z-compressed"
+      ],
+      "signatures": [
+        {
+          "offset": 0,
+          "hex": "377ABCAF271C"
+        }
+      ],
+      "sniff": null,
+      "renderer": "archive-metadata",
+      "previewable": false,
+      "fields": [
+        "entryCount",
+        "totalUncompressed",
+        "totalCompressed",
+        "ratio",
+        "encrypted",
+        "topLevelNames",
+        "timestamps",
+        "corrupt"
+      ],
+      "icon": "archive",
+      "tone": "archive",
+      "zipMarkers": [],
+      "officeKind": null,
+      "generic": false
+    },
+    {
+      "id": "rar",
+      "name": "RAR archive",
+      "category": "archive",
+      "extensions": [
+        "rar"
+      ],
+      "mime": [
+        "application/vnd.rar"
+      ],
+      "signatures": [
+        {
+          "offset": 0,
+          "hex": "526172211A0700"
+        },
+        {
+          "offset": 0,
+          "hex": "526172211A070100"
+        }
+      ],
+      "sniff": null,
+      "renderer": "archive-metadata",
+      "previewable": false,
+      "fields": [
+        "entryCount",
+        "totalUncompressed",
+        "totalCompressed",
+        "ratio",
+        "encrypted",
+        "topLevelNames",
+        "timestamps",
+        "corrupt"
+      ],
+      "icon": "archive",
+      "tone": "archive",
+      "zipMarkers": [],
+      "officeKind": null,
+      "generic": false
+    },
+    {
+      "id": "tar",
+      "name": "TAR archive",
+      "category": "archive",
+      "extensions": [
+        "tar"
+      ],
+      "mime": [
+        "application/x-tar"
+      ],
+      "signatures": [
+        {
+          "offset": 257,
+          "hex": "7573746172"
+        }
+      ],
+      "sniff": null,
+      "renderer": "archive-list",
+      "previewable": true,
+      "fields": [
+        "entryCount",
+        "totalUncompressed",
+        "totalCompressed",
+        "ratio",
+        "encrypted",
+        "topLevelNames",
+        "timestamps",
+        "corrupt"
+      ],
+      "icon": "archive",
+      "tone": "archive",
+      "zipMarkers": [],
+      "officeKind": null,
+      "generic": false
+    },
+    {
+      "id": "bz2",
+      "name": "Bzip2 compressed archive",
+      "category": "archive",
+      "extensions": [
+        "bz2"
+      ],
+      "mime": [
+        "application/x-bzip2"
+      ],
+      "signatures": [
+        {
+          "offset": 0,
+          "hex": "425A68"
+        }
+      ],
+      "sniff": null,
+      "renderer": "archive-metadata",
+      "previewable": false,
+      "fields": [
+        "entryCount",
+        "totalUncompressed",
+        "totalCompressed",
+        "ratio",
+        "encrypted",
+        "topLevelNames",
+        "timestamps",
+        "corrupt"
+      ],
+      "icon": "archive",
+      "tone": "archive",
+      "zipMarkers": [],
+      "officeKind": null,
+      "generic": false
+    },
+    {
+      "id": "tbz2",
+      "name": "Bzip2-compressed TAR archive",
+      "category": "archive",
+      "extensions": [
+        "tbz2",
+        "tar.bz2"
+      ],
+      "mime": [
+        "application/x-bzip2"
+      ],
+      "signatures": [
+        {
+          "offset": 0,
+          "hex": "425A68"
+        }
+      ],
+      "sniff": null,
+      "renderer": "archive-metadata",
+      "previewable": false,
+      "fields": [
+        "entryCount",
+        "totalUncompressed",
+        "totalCompressed",
+        "ratio",
+        "encrypted",
+        "topLevelNames",
+        "timestamps",
+        "corrupt"
+      ],
+      "icon": "archive",
+      "tone": "archive",
+      "zipMarkers": [],
+      "officeKind": null,
+      "generic": false
+    },
+    {
+      "id": "xz",
+      "name": "XZ compressed archive",
+      "category": "archive",
+      "extensions": [
+        "xz"
+      ],
+      "mime": [
+        "application/x-xz"
+      ],
+      "signatures": [
+        {
+          "offset": 0,
+          "hex": "FD377A585A00"
+        }
+      ],
+      "sniff": null,
+      "renderer": "archive-metadata",
+      "previewable": false,
+      "fields": [
+        "entryCount",
+        "totalUncompressed",
+        "totalCompressed",
+        "ratio",
+        "encrypted",
+        "topLevelNames",
+        "timestamps",
+        "corrupt"
+      ],
+      "icon": "archive",
+      "tone": "archive",
+      "zipMarkers": [],
+      "officeKind": null,
+      "generic": false
+    },
+    {
+      "id": "txz",
+      "name": "XZ-compressed TAR archive",
+      "category": "archive",
+      "extensions": [
+        "txz",
+        "tar.xz"
+      ],
+      "mime": [
+        "application/x-xz"
+      ],
+      "signatures": [
+        {
+          "offset": 0,
+          "hex": "FD377A585A00"
+        }
+      ],
+      "sniff": null,
+      "renderer": "archive-metadata",
+      "previewable": false,
+      "fields": [
+        "entryCount",
+        "totalUncompressed",
+        "totalCompressed",
+        "ratio",
+        "encrypted",
+        "topLevelNames",
+        "timestamps",
+        "corrupt"
+      ],
+      "icon": "archive",
+      "tone": "archive",
+      "zipMarkers": [],
+      "officeKind": null,
+      "generic": false
+    },
+    {
+      "id": "zst",
+      "name": "Zstandard compressed archive",
+      "category": "archive",
+      "extensions": [
+        "zst"
+      ],
+      "mime": [
+        "application/zstd"
+      ],
+      "signatures": [
+        {
+          "offset": 0,
+          "hex": "28B52FFD"
+        }
+      ],
+      "sniff": null,
+      "renderer": "archive-metadata",
+      "previewable": false,
+      "fields": [
+        "entryCount",
+        "totalUncompressed",
+        "totalCompressed",
+        "ratio",
+        "encrypted",
+        "topLevelNames",
+        "timestamps",
+        "corrupt"
+      ],
+      "icon": "archive",
+      "tone": "archive",
+      "zipMarkers": [],
+      "officeKind": null,
+      "generic": false
+    },
+    {
+      "id": "lz4",
+      "name": "LZ4 compressed archive",
+      "category": "archive",
+      "extensions": [
+        "lz4"
+      ],
+      "mime": [
+        "application/x-lz4"
+      ],
+      "signatures": [
+        {
+          "offset": 0,
+          "hex": "04224D18"
+        }
+      ],
+      "sniff": null,
+      "renderer": "archive-metadata",
+      "previewable": false,
+      "fields": [
+        "entryCount",
+        "totalUncompressed",
+        "totalCompressed",
+        "ratio",
+        "encrypted",
+        "topLevelNames",
+        "timestamps",
+        "corrupt"
+      ],
+      "icon": "archive",
+      "tone": "archive",
+      "zipMarkers": [],
+      "officeKind": null,
+      "generic": false
+    },
+    {
+      "id": "cab",
+      "name": "Windows Cabinet archive",
+      "category": "archive",
+      "extensions": [
+        "cab"
+      ],
+      "mime": [
+        "application/vnd.ms-cab-compressed"
+      ],
+      "signatures": [
+        {
+          "offset": 0,
+          "hex": "4D534346"
+        }
+      ],
+      "sniff": null,
+      "renderer": "archive-metadata",
+      "previewable": false,
+      "fields": [
+        "entryCount",
+        "totalUncompressed",
+        "totalCompressed",
+        "ratio",
+        "encrypted",
+        "topLevelNames",
+        "timestamps",
+        "corrupt"
+      ],
+      "icon": "archive",
+      "tone": "archive",
+      "zipMarkers": [],
+      "officeKind": null,
+      "generic": false
+    },
+    {
+      "id": "iso",
+      "name": "ISO 9660 disk image",
+      "category": "disk-image",
+      "extensions": [
+        "iso"
+      ],
+      "mime": [
+        "application/x-iso9660-image"
+      ],
+      "signatures": [
+        {
+          "offset": 32769,
+          "hex": "4344303031"
+        }
+      ],
+      "sniff": null,
+      "renderer": "metadata",
+      "previewable": false,
+      "fields": [
+        "formatVersion",
+        "architecture",
+        "volumeId"
+      ],
+      "icon": "disk-image",
+      "tone": "neutral",
+      "zipMarkers": [],
+      "officeKind": null,
+      "generic": false
+    },
+    {
+      "id": "cpio",
+      "name": "CPIO archive",
+      "category": "archive",
+      "extensions": [
+        "cpio"
+      ],
+      "mime": [
+        "application/x-cpio"
+      ],
+      "signatures": [
+        {
+          "offset": 0,
+          "hex": "303730373031"
+        },
+        {
+          "offset": 0,
+          "hex": "303730373032"
+        },
+        {
+          "offset": 0,
+          "hex": "303730373037"
+        }
+      ],
+      "sniff": null,
+      "renderer": "archive-metadata",
+      "previewable": false,
+      "fields": [
+        "entryCount",
+        "totalUncompressed",
+        "totalCompressed",
+        "ratio",
+        "encrypted",
+        "topLevelNames",
+        "timestamps",
+        "corrupt"
+      ],
+      "icon": "archive",
+      "tone": "archive",
+      "zipMarkers": [],
+      "officeKind": null,
+      "generic": false
+    },
+    {
+      "id": "ar",
+      "name": "Unix ar archive",
+      "category": "archive",
+      "extensions": [
+        "ar"
+      ],
+      "mime": [
+        "application/x-archive"
+      ],
+      "signatures": [
+        {
+          "offset": 0,
+          "hex": "213C617263683E0A"
+        }
+      ],
+      "sniff": null,
+      "renderer": "archive-list",
+      "previewable": true,
+      "fields": [
+        "entryCount",
+        "totalUncompressed",
+        "totalCompressed",
+        "ratio",
+        "encrypted",
+        "topLevelNames",
+        "timestamps",
+        "corrupt"
+      ],
+      "icon": "archive",
+      "tone": "archive",
+      "zipMarkers": [],
+      "officeKind": null,
+      "generic": false
+    },
+    {
+      "id": "deb",
+      "name": "Debian package",
+      "category": "archive",
+      "extensions": [
+        "deb"
+      ],
+      "mime": [
+        "application/vnd.debian.binary-package"
+      ],
+      "signatures": [
+        {
+          "offset": 0,
+          "hex": "213C617263683E0A"
+        }
+      ],
+      "sniff": null,
+      "renderer": "archive-list",
+      "previewable": true,
+      "fields": [
+        "entryCount",
+        "totalUncompressed",
+        "totalCompressed",
+        "ratio",
+        "encrypted",
+        "topLevelNames",
+        "timestamps",
+        "corrupt"
+      ],
+      "icon": "archive",
+      "tone": "archive",
+      "zipMarkers": [],
+      "officeKind": null,
+      "generic": false
+    },
+    {
+      "id": "rpm",
+      "name": "RPM package",
+      "category": "archive",
+      "extensions": [
+        "rpm"
+      ],
+      "mime": [
+        "application/x-rpm"
+      ],
+      "signatures": [
+        {
+          "offset": 0,
+          "hex": "EDABEEDB"
+        }
+      ],
+      "sniff": null,
+      "renderer": "archive-metadata",
+      "previewable": false,
+      "fields": [
+        "entryCount",
+        "totalUncompressed",
+        "totalCompressed",
+        "ratio",
+        "encrypted",
+        "topLevelNames",
+        "timestamps",
+        "corrupt"
+      ],
+      "icon": "archive",
+      "tone": "archive",
+      "zipMarkers": [],
+      "officeKind": null,
+      "generic": false
+    },
+    {
+      "id": "jar",
+      "name": "Java archive",
+      "category": "archive",
+      "extensions": [
+        "jar"
+      ],
+      "mime": [
+        "application/java-archive"
+      ],
+      "signatures": [
+        {
+          "offset": 0,
+          "hex": "504B0304",
+          "zipMarkers": [
+            "META-INF/MANIFEST.MF"
+          ]
+        }
+      ],
+      "sniff": null,
+      "renderer": "archive-list",
+      "previewable": true,
+      "fields": [
+        "entryCount",
+        "totalUncompressed",
+        "totalCompressed",
+        "ratio",
+        "encrypted",
+        "topLevelNames",
+        "timestamps",
+        "corrupt"
+      ],
+      "icon": "archive",
+      "tone": "archive",
+      "zipMarkers": [
+        "META-INF/MANIFEST.MF"
+      ],
+      "officeKind": null,
+      "generic": false
+    },
+    {
+      "id": "war",
+      "name": "Java web archive",
+      "category": "archive",
+      "extensions": [
+        "war"
+      ],
+      "mime": [
+        "application/java-archive"
+      ],
+      "signatures": [
+        {
+          "offset": 0,
+          "hex": "504B0304",
+          "zipMarkers": [
+            "WEB-INF/"
+          ]
+        }
+      ],
+      "sniff": null,
+      "renderer": "archive-list",
+      "previewable": true,
+      "fields": [
+        "entryCount",
+        "totalUncompressed",
+        "totalCompressed",
+        "ratio",
+        "encrypted",
+        "topLevelNames",
+        "timestamps",
+        "corrupt"
+      ],
+      "icon": "archive",
+      "tone": "archive",
+      "zipMarkers": [
+        "WEB-INF/"
+      ],
+      "officeKind": null,
+      "generic": false
+    },
+    {
+      "id": "doc",
+      "name": "Microsoft Word document (legacy)",
+      "category": "document",
+      "extensions": [
+        "doc"
+      ],
+      "mime": [
+        "application/msword"
+      ],
+      "signatures": [
+        {
+          "offset": 0,
+          "hex": "D0CF11E0A1B11AE1"
+        }
+      ],
+      "sniff": null,
+      "renderer": "metadata",
+      "previewable": false,
+      "fields": [
+        "title",
+        "author",
+        "pages",
+        "encrypted"
+      ],
+      "icon": "document",
+      "tone": "ink",
+      "zipMarkers": [],
+      "officeKind": null,
+      "generic": false
+    },
+    {
+      "id": "docx",
+      "name": "Microsoft Word document",
+      "category": "document",
+      "extensions": [
+        "docx"
+      ],
+      "mime": [
+        "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+      ],
+      "signatures": [
+        {
+          "offset": 0,
+          "hex": "504B0304",
+          "zipMarkers": [
+            "word/document.xml"
+          ]
+        }
+      ],
+      "sniff": null,
+      "renderer": "office",
+      "previewable": true,
+      "fields": [
+        "title",
+        "author",
+        "pages",
+        "encrypted"
+      ],
+      "icon": "document",
+      "tone": "ink",
+      "zipMarkers": [
+        "word/document.xml"
+      ],
+      "officeKind": "docs",
+      "generic": false
+    },
+    {
+      "id": "odt",
+      "name": "OpenDocument text",
+      "category": "document",
+      "extensions": [
+        "odt"
+      ],
+      "mime": [
+        "application/vnd.oasis.opendocument.text"
+      ],
+      "signatures": [
+        {
+          "offset": 0,
+          "hex": "504B0304",
+          "zipMarkers": [
+            "application/vnd.oasis.opendocument.text"
+          ]
+        }
+      ],
+      "sniff": null,
+      "renderer": "metadata",
+      "previewable": false,
+      "fields": [
+        "title",
+        "author",
+        "pages",
+        "encrypted"
+      ],
+      "icon": "document",
+      "tone": "ink",
+      "zipMarkers": [
+        "application/vnd.oasis.opendocument.text"
+      ],
+      "officeKind": null,
+      "generic": false
+    },
+    {
+      "id": "rtf",
+      "name": "Rich Text Format document",
+      "category": "document",
+      "extensions": [
+        "rtf"
+      ],
+      "mime": [
+        "application/rtf"
+      ],
+      "signatures": [
+        {
+          "offset": 0,
+          "hex": "7B5C727466"
+        }
+      ],
+      "sniff": "text",
+      "renderer": "text",
+      "previewable": true,
+      "fields": [
+        "title",
+        "author",
+        "pages",
+        "encrypted"
+      ],
+      "icon": "document",
+      "tone": "ink",
+      "zipMarkers": [],
+      "officeKind": null,
+      "generic": false
+    },
+    {
+      "id": "pdf",
+      "name": "PDF document",
+      "category": "document",
+      "extensions": [
+        "pdf"
+      ],
+      "mime": [
+        "application/pdf"
+      ],
+      "signatures": [
+        {
+          "offset": 0,
+          "hex": "255044462D"
+        }
+      ],
+      "sniff": null,
+      "renderer": "pdf",
+      "previewable": true,
+      "fields": [
+        "title",
+        "author",
+        "pages",
+        "encrypted"
+      ],
+      "icon": "document",
+      "tone": "ink",
+      "zipMarkers": [],
+      "officeKind": null,
+      "generic": false
+    },
+    {
+      "id": "txt",
+      "name": "Plain text document",
+      "category": "text",
+      "extensions": [
+        "txt"
+      ],
+      "mime": [
+        "text/plain"
+      ],
+      "signatures": [],
+      "sniff": "text",
+      "renderer": "text",
+      "previewable": true,
+      "fields": [
+        "encoding",
+        "lineCount"
+      ],
+      "icon": "text",
+      "tone": "neutral",
+      "zipMarkers": [],
+      "officeKind": null,
+      "generic": false
+    },
+    {
+      "id": "md",
+      "name": "Markdown document",
+      "category": "document",
+      "extensions": [
+        "md",
+        "markdown"
+      ],
+      "mime": [
+        "text/markdown"
+      ],
+      "signatures": [],
+      "sniff": "text",
+      "renderer": "rich-text",
+      "previewable": true,
+      "fields": [
+        "title",
+        "author",
+        "pages",
+        "encrypted"
+      ],
+      "icon": "document",
+      "tone": "ink",
+      "zipMarkers": [],
+      "officeKind": null,
+      "generic": false
+    },
+    {
+      "id": "epub",
+      "name": "EPUB electronic book",
+      "category": "document",
+      "extensions": [
+        "epub"
+      ],
+      "mime": [
+        "application/epub+zip"
+      ],
+      "signatures": [
+        {
+          "offset": 0,
+          "hex": "504B0304",
+          "zipMarkers": [
+            "META-INF/container.xml"
+          ]
+        }
+      ],
+      "sniff": null,
+      "renderer": "archive-list",
+      "previewable": true,
+      "fields": [
+        "title",
+        "author",
+        "pages",
+        "encrypted"
+      ],
+      "icon": "document",
+      "tone": "ink",
+      "zipMarkers": [
+        "META-INF/container.xml"
+      ],
+      "officeKind": null,
+      "generic": false
+    },
+    {
+      "id": "xls",
+      "name": "Microsoft Excel workbook (legacy)",
+      "category": "spreadsheet",
+      "extensions": [
+        "xls"
+      ],
+      "mime": [
+        "application/vnd.ms-excel"
+      ],
+      "signatures": [
+        {
+          "offset": 0,
+          "hex": "D0CF11E0A1B11AE1"
+        }
+      ],
+      "sniff": null,
+      "renderer": "office",
+      "previewable": true,
+      "fields": [
+        "title",
+        "author",
+        "sheets",
+        "rows",
+        "columns",
+        "encrypted"
+      ],
+      "icon": "spreadsheet",
+      "tone": "ok",
+      "zipMarkers": [],
+      "officeKind": "sheet",
+      "generic": false
+    },
+    {
+      "id": "xlsx",
+      "name": "Microsoft Excel workbook",
+      "category": "spreadsheet",
+      "extensions": [
+        "xlsx"
+      ],
+      "mime": [
+        "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+      ],
+      "signatures": [
+        {
+          "offset": 0,
+          "hex": "504B0304",
+          "zipMarkers": [
+            "xl/workbook.xml"
+          ]
+        }
+      ],
+      "sniff": null,
+      "renderer": "office",
+      "previewable": true,
+      "fields": [
+        "title",
+        "author",
+        "sheets",
+        "rows",
+        "columns",
+        "encrypted"
+      ],
+      "icon": "spreadsheet",
+      "tone": "ok",
+      "zipMarkers": [
+        "xl/workbook.xml"
+      ],
+      "officeKind": "sheet",
+      "generic": false
+    },
+    {
+      "id": "ods",
+      "name": "OpenDocument spreadsheet",
+      "category": "spreadsheet",
+      "extensions": [
+        "ods"
+      ],
+      "mime": [
+        "application/vnd.oasis.opendocument.spreadsheet"
+      ],
+      "signatures": [
+        {
+          "offset": 0,
+          "hex": "504B0304",
+          "zipMarkers": [
+            "application/vnd.oasis.opendocument.spreadsheet"
+          ]
+        }
+      ],
+      "sniff": null,
+      "renderer": "office",
+      "previewable": true,
+      "fields": [
+        "title",
+        "author",
+        "sheets",
+        "rows",
+        "columns",
+        "encrypted"
+      ],
+      "icon": "spreadsheet",
+      "tone": "ok",
+      "zipMarkers": [
+        "application/vnd.oasis.opendocument.spreadsheet"
+      ],
+      "officeKind": "sheet",
+      "generic": false
+    },
+    {
+      "id": "csv",
+      "name": "Comma-separated values",
+      "category": "spreadsheet",
+      "extensions": [
+        "csv"
+      ],
+      "mime": [
+        "text/csv"
+      ],
+      "signatures": [],
+      "sniff": "text",
+      "renderer": "rich-text",
+      "previewable": true,
+      "fields": [
+        "title",
+        "author",
+        "sheets",
+        "rows",
+        "columns",
+        "encrypted"
+      ],
+      "icon": "spreadsheet",
+      "tone": "ok",
+      "zipMarkers": [],
+      "officeKind": null,
+      "generic": false
+    },
+    {
+      "id": "tsv",
+      "name": "Tab-separated values",
+      "category": "spreadsheet",
+      "extensions": [
+        "tsv"
+      ],
+      "mime": [
+        "text/tab-separated-values"
+      ],
+      "signatures": [],
+      "sniff": "text",
+      "renderer": "rich-text",
+      "previewable": true,
+      "fields": [
+        "title",
+        "author",
+        "sheets",
+        "rows",
+        "columns",
+        "encrypted"
+      ],
+      "icon": "spreadsheet",
+      "tone": "ok",
+      "zipMarkers": [],
+      "officeKind": null,
+      "generic": false
+    },
+    {
+      "id": "ppt",
+      "name": "Microsoft PowerPoint presentation (legacy)",
+      "category": "presentation",
+      "extensions": [
+        "ppt"
+      ],
+      "mime": [
+        "application/vnd.ms-powerpoint"
+      ],
+      "signatures": [
+        {
+          "offset": 0,
+          "hex": "D0CF11E0A1B11AE1"
+        }
+      ],
+      "sniff": null,
+      "renderer": "metadata",
+      "previewable": false,
+      "fields": [
+        "title",
+        "author",
+        "slides",
+        "encrypted"
+      ],
+      "icon": "presentation",
+      "tone": "warn",
+      "zipMarkers": [],
+      "officeKind": null,
+      "generic": false
+    },
+    {
+      "id": "pptx",
+      "name": "Microsoft PowerPoint presentation",
+      "category": "presentation",
+      "extensions": [
+        "pptx"
+      ],
+      "mime": [
+        "application/vnd.openxmlformats-officedocument.presentationml.presentation"
+      ],
+      "signatures": [
+        {
+          "offset": 0,
+          "hex": "504B0304",
+          "zipMarkers": [
+            "ppt/presentation.xml"
+          ]
+        }
+      ],
+      "sniff": null,
+      "renderer": "office",
+      "previewable": true,
+      "fields": [
+        "title",
+        "author",
+        "slides",
+        "encrypted"
+      ],
+      "icon": "presentation",
+      "tone": "warn",
+      "zipMarkers": [
+        "ppt/presentation.xml"
+      ],
+      "officeKind": "slides",
+      "generic": false
+    },
+    {
+      "id": "odp",
+      "name": "OpenDocument presentation",
+      "category": "presentation",
+      "extensions": [
+        "odp"
+      ],
+      "mime": [
+        "application/vnd.oasis.opendocument.presentation"
+      ],
+      "signatures": [
+        {
+          "offset": 0,
+          "hex": "504B0304",
+          "zipMarkers": [
+            "application/vnd.oasis.opendocument.presentation"
+          ]
+        }
+      ],
+      "sniff": null,
+      "renderer": "metadata",
+      "previewable": false,
+      "fields": [
+        "title",
+        "author",
+        "slides",
+        "encrypted"
+      ],
+      "icon": "presentation",
+      "tone": "warn",
+      "zipMarkers": [
+        "application/vnd.oasis.opendocument.presentation"
+      ],
+      "officeKind": null,
+      "generic": false
+    },
+    {
+      "id": "pages",
+      "name": "Apple Pages document",
+      "category": "document",
+      "extensions": [
+        "pages"
+      ],
+      "mime": [
+        "application/vnd.apple.pages"
+      ],
+      "signatures": [
+        {
+          "offset": 0,
+          "hex": "504B0304",
+          "zipMarkers": [
+            "Index/Document.iwa"
+          ]
+        }
+      ],
+      "sniff": null,
+      "renderer": "metadata",
+      "previewable": false,
+      "fields": [
+        "title",
+        "author",
+        "pages",
+        "encrypted"
+      ],
+      "icon": "document",
+      "tone": "ink",
+      "zipMarkers": [
+        "Index/Document.iwa"
+      ],
+      "officeKind": null,
+      "generic": false
+    },
+    {
+      "id": "numbers",
+      "name": "Apple Numbers spreadsheet",
+      "category": "spreadsheet",
+      "extensions": [
+        "numbers"
+      ],
+      "mime": [
+        "application/vnd.apple.numbers"
+      ],
+      "signatures": [
+        {
+          "offset": 0,
+          "hex": "504B0304",
+          "zipMarkers": [
+            "Index/CalculationEngine.iwa"
+          ]
+        }
+      ],
+      "sniff": null,
+      "renderer": "metadata",
+      "previewable": false,
+      "fields": [
+        "title",
+        "author",
+        "sheets",
+        "rows",
+        "columns",
+        "encrypted"
+      ],
+      "icon": "spreadsheet",
+      "tone": "ok",
+      "zipMarkers": [
+        "Index/CalculationEngine.iwa"
+      ],
+      "officeKind": null,
+      "generic": false
+    },
+    {
+      "id": "key",
+      "name": "Apple Keynote presentation",
+      "category": "presentation",
+      "extensions": [
+        "key"
+      ],
+      "mime": [
+        "application/vnd.apple.keynote"
+      ],
+      "signatures": [
+        {
+          "offset": 0,
+          "hex": "504B0304",
+          "zipMarkers": [
+            "Index.apxl"
+          ]
+        }
+      ],
+      "sniff": null,
+      "renderer": "metadata",
+      "previewable": false,
+      "fields": [
+        "title",
+        "author",
+        "slides",
+        "encrypted"
+      ],
+      "icon": "presentation",
+      "tone": "warn",
+      "zipMarkers": [
+        "Index.apxl"
+      ],
+      "officeKind": null,
+      "generic": false
+    },
+    {
+      "id": "png",
+      "name": "PNG image",
+      "category": "image",
+      "extensions": [
+        "png"
+      ],
+      "mime": [
+        "image/png"
+      ],
+      "signatures": [
+        {
+          "offset": 0,
+          "hex": "89504E470D0A1A0A"
+        }
+      ],
+      "sniff": null,
+      "renderer": "image",
+      "previewable": true,
+      "fields": [
+        "width",
+        "height",
+        "bitDepth",
+        "colorSpace",
+        "animated",
+        "exif"
+      ],
+      "icon": "image",
+      "tone": "image",
+      "zipMarkers": [],
+      "officeKind": null,
+      "generic": false
+    },
+    {
+      "id": "jpg",
+      "name": "JPEG image",
+      "category": "image",
+      "extensions": [
+        "jpg",
+        "jpeg",
+        "jpe"
+      ],
+      "mime": [
+        "image/jpeg"
+      ],
+      "signatures": [
+        {
+          "offset": 0,
+          "hex": "FFD8FF"
+        }
+      ],
+      "sniff": null,
+      "renderer": "image",
+      "previewable": true,
+      "fields": [
+        "width",
+        "height",
+        "bitDepth",
+        "colorSpace",
+        "animated",
+        "exif"
+      ],
+      "icon": "image",
+      "tone": "image",
+      "zipMarkers": [],
+      "officeKind": null,
+      "generic": false
+    },
+    {
+      "id": "gif",
+      "name": "GIF image",
+      "category": "image",
+      "extensions": [
+        "gif"
+      ],
+      "mime": [
+        "image/gif"
+      ],
+      "signatures": [
+        {
+          "offset": 0,
+          "hex": "474946383761"
+        },
+        {
+          "offset": 0,
+          "hex": "474946383961"
+        }
+      ],
+      "sniff": null,
+      "renderer": "image",
+      "previewable": true,
+      "fields": [
+        "width",
+        "height",
+        "bitDepth",
+        "colorSpace",
+        "animated",
+        "exif"
+      ],
+      "icon": "image",
+      "tone": "image",
+      "zipMarkers": [],
+      "officeKind": null,
+      "generic": false
+    },
+    {
+      "id": "webp",
+      "name": "WebP image",
+      "category": "image",
+      "extensions": [
+        "webp"
+      ],
+      "mime": [
+        "image/webp"
+      ],
+      "signatures": [
+        {
+          "offset": 0,
+          "hex": "52494646",
+          "andOffset": 8,
+          "andHex": "57454250"
+        }
+      ],
+      "sniff": "riff-webp",
+      "renderer": "image",
+      "previewable": true,
+      "fields": [
+        "width",
+        "height",
+        "bitDepth",
+        "colorSpace",
+        "animated",
+        "exif"
+      ],
+      "icon": "image",
+      "tone": "image",
+      "zipMarkers": [],
+      "officeKind": null,
+      "generic": false
+    },
+    {
+      "id": "bmp",
+      "name": "Bitmap image",
+      "category": "image",
+      "extensions": [
+        "bmp"
+      ],
+      "mime": [
+        "image/bmp"
+      ],
+      "signatures": [
+        {
+          "offset": 0,
+          "hex": "424D"
+        }
+      ],
+      "sniff": null,
+      "renderer": "image",
+      "previewable": true,
+      "fields": [
+        "width",
+        "height",
+        "bitDepth",
+        "colorSpace",
+        "animated",
+        "exif"
+      ],
+      "icon": "image",
+      "tone": "image",
+      "zipMarkers": [],
+      "officeKind": null,
+      "generic": false
+    },
+    {
+      "id": "tiff",
+      "name": "TIFF image",
+      "category": "image",
+      "extensions": [
+        "tif",
+        "tiff"
+      ],
+      "mime": [
+        "image/tiff"
+      ],
+      "signatures": [
+        {
+          "offset": 0,
+          "hex": "49492A00"
+        },
+        {
+          "offset": 0,
+          "hex": "4D4D002A"
+        }
+      ],
+      "sniff": null,
+      "renderer": "metadata",
+      "previewable": false,
+      "fields": [
+        "width",
+        "height",
+        "bitDepth",
+        "colorSpace",
+        "animated",
+        "exif"
+      ],
+      "icon": "image",
+      "tone": "image",
+      "zipMarkers": [],
+      "officeKind": null,
+      "generic": false
+    },
+    {
+      "id": "svg",
+      "name": "Scalable Vector Graphics",
+      "category": "image",
+      "extensions": [
+        "svg"
+      ],
+      "mime": [
+        "image/svg+xml"
+      ],
+      "signatures": [],
+      "sniff": "svg",
+      "renderer": "image",
+      "previewable": true,
+      "fields": [
+        "width",
+        "height",
+        "bitDepth",
+        "colorSpace",
+        "animated",
+        "exif"
+      ],
+      "icon": "image",
+      "tone": "image",
+      "zipMarkers": [],
+      "officeKind": null,
+      "generic": false
+    },
+    {
+      "id": "ico",
+      "name": "Icon image",
+      "category": "image",
+      "extensions": [
+        "ico"
+      ],
+      "mime": [
+        "image/x-icon"
+      ],
+      "signatures": [
+        {
+          "offset": 0,
+          "hex": "00000100"
+        }
+      ],
+      "sniff": null,
+      "renderer": "image",
+      "previewable": true,
+      "fields": [
+        "width",
+        "height",
+        "bitDepth",
+        "colorSpace",
+        "animated",
+        "exif"
+      ],
+      "icon": "image",
+      "tone": "image",
+      "zipMarkers": [],
+      "officeKind": null,
+      "generic": false
+    },
+    {
+      "id": "avif",
+      "name": "AVIF image",
+      "category": "image",
+      "extensions": [
+        "avif"
+      ],
+      "mime": [
+        "image/avif"
+      ],
+      "signatures": [
+        {
+          "offset": 4,
+          "hex": "66747970",
+          "ftypBrands": [
+            "avif",
+            "avis"
+          ]
+        }
+      ],
+      "sniff": null,
+      "renderer": "image",
+      "previewable": true,
+      "fields": [
+        "width",
+        "height",
+        "bitDepth",
+        "colorSpace",
+        "animated",
+        "exif"
+      ],
+      "icon": "image",
+      "tone": "image",
+      "zipMarkers": [],
+      "officeKind": null,
+      "generic": false
+    },
+    {
+      "id": "heic",
+      "name": "HEIC/HEIF image",
+      "category": "image",
+      "extensions": [
+        "heic",
+        "heif"
+      ],
+      "mime": [
+        "image/heic"
+      ],
+      "signatures": [
+        {
+          "offset": 4,
+          "hex": "66747970",
+          "ftypBrands": [
+            "heic",
+            "heix",
+            "hevc",
+            "heim",
+            "heis",
+            "hevm",
+            "hevs",
+            "mif1",
+            "msf1"
+          ]
+        }
+      ],
+      "sniff": null,
+      "renderer": "metadata",
+      "previewable": false,
+      "fields": [
+        "width",
+        "height",
+        "bitDepth",
+        "colorSpace",
+        "animated",
+        "exif"
+      ],
+      "icon": "image",
+      "tone": "image",
+      "zipMarkers": [],
+      "officeKind": null,
+      "generic": false
+    },
+    {
+      "id": "psd",
+      "name": "Adobe Photoshop document",
+      "category": "image",
+      "extensions": [
+        "psd"
+      ],
+      "mime": [
+        "image/vnd.adobe.photoshop"
+      ],
+      "signatures": [
+        {
+          "offset": 0,
+          "hex": "38425053"
+        }
+      ],
+      "sniff": null,
+      "renderer": "metadata",
+      "previewable": false,
+      "fields": [
+        "width",
+        "height",
+        "bitDepth",
+        "colorSpace",
+        "animated",
+        "exif"
+      ],
+      "icon": "image",
+      "tone": "image",
+      "zipMarkers": [],
+      "officeKind": null,
+      "generic": false
+    },
+    {
+      "id": "cr2",
+      "name": "Canon RAW image",
+      "category": "image",
+      "extensions": [
+        "cr2"
+      ],
+      "mime": [
+        "image/x-canon-cr2"
+      ],
+      "signatures": [
+        {
+          "offset": 0,
+          "hex": "49492A00",
+          "andOffset": 8,
+          "andHex": "43520200"
+        }
+      ],
+      "sniff": null,
+      "renderer": "metadata",
+      "previewable": false,
+      "fields": [
+        "width",
+        "height",
+        "bitDepth",
+        "colorSpace",
+        "animated",
+        "exif"
+      ],
+      "icon": "image",
+      "tone": "image",
+      "zipMarkers": [],
+      "officeKind": null,
+      "generic": false
+    },
+    {
+      "id": "nef",
+      "name": "Nikon RAW image",
+      "category": "image",
+      "extensions": [
+        "nef"
+      ],
+      "mime": [
+        "image/x-nikon-nef"
+      ],
+      "signatures": [
+        {
+          "offset": 0,
+          "hex": "49492A00"
+        },
+        {
+          "offset": 0,
+          "hex": "4D4D002A"
+        }
+      ],
+      "sniff": null,
+      "renderer": "metadata",
+      "previewable": false,
+      "fields": [
+        "width",
+        "height",
+        "bitDepth",
+        "colorSpace",
+        "animated",
+        "exif"
+      ],
+      "icon": "image",
+      "tone": "image",
+      "zipMarkers": [],
+      "officeKind": null,
+      "generic": false
+    },
+    {
+      "id": "arw",
+      "name": "Sony RAW image",
+      "category": "image",
+      "extensions": [
+        "arw"
+      ],
+      "mime": [
+        "image/x-sony-arw"
+      ],
+      "signatures": [
+        {
+          "offset": 0,
+          "hex": "49492A00"
+        },
+        {
+          "offset": 0,
+          "hex": "4D4D002A"
+        }
+      ],
+      "sniff": null,
+      "renderer": "metadata",
+      "previewable": false,
+      "fields": [
+        "width",
+        "height",
+        "bitDepth",
+        "colorSpace",
+        "animated",
+        "exif"
+      ],
+      "icon": "image",
+      "tone": "image",
+      "zipMarkers": [],
+      "officeKind": null,
+      "generic": false
+    },
+    {
+      "id": "dng",
+      "name": "Digital Negative RAW image",
+      "category": "image",
+      "extensions": [
+        "dng"
+      ],
+      "mime": [
+        "image/x-adobe-dng"
+      ],
+      "signatures": [
+        {
+          "offset": 0,
+          "hex": "49492A00"
+        },
+        {
+          "offset": 0,
+          "hex": "4D4D002A"
+        }
+      ],
+      "sniff": null,
+      "renderer": "metadata",
+      "previewable": false,
+      "fields": [
+        "width",
+        "height",
+        "bitDepth",
+        "colorSpace",
+        "animated",
+        "exif"
+      ],
+      "icon": "image",
+      "tone": "image",
+      "zipMarkers": [],
+      "officeKind": null,
+      "generic": false
+    },
+    {
+      "id": "raw",
+      "name": "Generic camera RAW image",
+      "category": "image",
+      "extensions": [
+        "raw"
+      ],
+      "mime": [
+        "image/x-raw"
+      ],
+      "signatures": [
+        {
+          "offset": 0,
+          "hex": "49492A00"
+        },
+        {
+          "offset": 0,
+          "hex": "4D4D002A"
+        },
+        {
+          "offset": 0,
+          "hex": "4949524F"
+        }
+      ],
+      "sniff": null,
+      "renderer": "metadata",
+      "previewable": false,
+      "fields": [
+        "width",
+        "height",
+        "bitDepth",
+        "colorSpace",
+        "animated",
+        "exif"
+      ],
+      "icon": "image",
+      "tone": "image",
+      "zipMarkers": [],
+      "officeKind": null,
+      "generic": false
+    },
+    {
+      "id": "jp2",
+      "name": "JPEG 2000 image",
+      "category": "image",
+      "extensions": [
+        "jp2"
+      ],
+      "mime": [
+        "image/jp2"
+      ],
+      "signatures": [
+        {
+          "offset": 0,
+          "hex": "0000000C6A5020200D0A870A"
+        }
+      ],
+      "sniff": null,
+      "renderer": "metadata",
+      "previewable": false,
+      "fields": [
+        "width",
+        "height",
+        "bitDepth",
+        "colorSpace",
+        "animated",
+        "exif"
+      ],
+      "icon": "image",
+      "tone": "image",
+      "zipMarkers": [],
+      "officeKind": null,
+      "generic": false
+    },
+    {
+      "id": "mp3",
+      "name": "MP3 audio",
+      "category": "audio",
+      "extensions": [
+        "mp3"
+      ],
+      "mime": [
+        "audio/mpeg"
+      ],
+      "signatures": [
+        {
+          "offset": 0,
+          "hex": "494433"
+        },
+        {
+          "offset": 0,
+          "hex": "FFFB"
+        },
+        {
+          "offset": 0,
+          "hex": "FFFA"
+        },
+        {
+          "offset": 0,
+          "hex": "FFF3"
+        },
+        {
+          "offset": 0,
+          "hex": "FFF2"
+        }
+      ],
+      "sniff": null,
+      "renderer": "audio",
+      "previewable": true,
+      "fields": [
+        "duration",
+        "codec",
+        "bitrate",
+        "sampleRate",
+        "channels"
+      ],
+      "icon": "audio",
+      "tone": "neutral",
+      "zipMarkers": [],
+      "officeKind": null,
+      "generic": false
+    },
+    {
+      "id": "wav",
+      "name": "WAV audio",
+      "category": "audio",
+      "extensions": [
+        "wav"
+      ],
+      "mime": [
+        "audio/wav"
+      ],
+      "signatures": [
+        {
+          "offset": 0,
+          "hex": "52494646",
+          "andOffset": 8,
+          "andHex": "57415645"
+        }
+      ],
+      "sniff": "riff-wav",
+      "renderer": "audio",
+      "previewable": true,
+      "fields": [
+        "duration",
+        "codec",
+        "bitrate",
+        "sampleRate",
+        "channels"
+      ],
+      "icon": "audio",
+      "tone": "neutral",
+      "zipMarkers": [],
+      "officeKind": null,
+      "generic": false
+    },
+    {
+      "id": "flac",
+      "name": "FLAC audio",
+      "category": "audio",
+      "extensions": [
+        "flac"
+      ],
+      "mime": [
+        "audio/flac"
+      ],
+      "signatures": [
+        {
+          "offset": 0,
+          "hex": "664C6143"
+        }
+      ],
+      "sniff": null,
+      "renderer": "audio",
+      "previewable": true,
+      "fields": [
+        "duration",
+        "codec",
+        "bitrate",
+        "sampleRate",
+        "channels"
+      ],
+      "icon": "audio",
+      "tone": "neutral",
+      "zipMarkers": [],
+      "officeKind": null,
+      "generic": false
+    },
+    {
+      "id": "aac",
+      "name": "AAC audio",
+      "category": "audio",
+      "extensions": [
+        "aac"
+      ],
+      "mime": [
+        "audio/aac"
+      ],
+      "signatures": [
+        {
+          "offset": 0,
+          "hex": "FFF1"
+        },
+        {
+          "offset": 0,
+          "hex": "FFF9"
+        }
+      ],
+      "sniff": null,
+      "renderer": "metadata",
+      "previewable": false,
+      "fields": [
+        "duration",
+        "codec",
+        "bitrate",
+        "sampleRate",
+        "channels"
+      ],
+      "icon": "audio",
+      "tone": "neutral",
+      "zipMarkers": [],
+      "officeKind": null,
+      "generic": false
+    },
+    {
+      "id": "ogg",
+      "name": "Ogg audio container",
+      "category": "audio",
+      "extensions": [
+        "ogg",
+        "oga"
+      ],
+      "mime": [
+        "audio/ogg"
+      ],
+      "signatures": [
+        {
+          "offset": 0,
+          "hex": "4F676753"
+        }
+      ],
+      "sniff": null,
+      "renderer": "audio",
+      "previewable": true,
+      "fields": [
+        "duration",
+        "codec",
+        "bitrate",
+        "sampleRate",
+        "channels"
+      ],
+      "icon": "audio",
+      "tone": "neutral",
+      "zipMarkers": [],
+      "officeKind": null,
+      "generic": false
+    },
+    {
+      "id": "m4a",
+      "name": "MPEG-4 audio",
+      "category": "audio",
+      "extensions": [
+        "m4a"
+      ],
+      "mime": [
+        "audio/mp4"
+      ],
+      "signatures": [
+        {
+          "offset": 4,
+          "hex": "66747970",
+          "ftypBrands": [
+            "M4A ",
+            "M4B ",
+            "mp42",
+            "isom"
+          ]
+        }
+      ],
+      "sniff": null,
+      "renderer": "audio",
+      "previewable": true,
+      "fields": [
+        "duration",
+        "codec",
+        "bitrate",
+        "sampleRate",
+        "channels"
+      ],
+      "icon": "audio",
+      "tone": "neutral",
+      "zipMarkers": [],
+      "officeKind": null,
+      "generic": false
+    },
+    {
+      "id": "opus",
+      "name": "Opus audio",
+      "category": "audio",
+      "extensions": [
+        "opus"
+      ],
+      "mime": [
+        "audio/ogg"
+      ],
+      "signatures": [
+        {
+          "offset": 0,
+          "hex": "4F676753"
+        }
+      ],
+      "sniff": null,
+      "renderer": "audio",
+      "previewable": true,
+      "fields": [
+        "duration",
+        "codec",
+        "bitrate",
+        "sampleRate",
+        "channels"
+      ],
+      "icon": "audio",
+      "tone": "neutral",
+      "zipMarkers": [],
+      "officeKind": null,
+      "generic": false
+    },
+    {
+      "id": "m3u",
+      "name": "M3U playlist",
+      "category": "audio",
+      "extensions": [
+        "m3u"
+      ],
+      "mime": [
+        "audio/x-mpegurl"
+      ],
+      "signatures": [],
+      "sniff": "text",
+      "renderer": "text",
+      "previewable": true,
+      "fields": [
+        "duration",
+        "codec",
+        "bitrate",
+        "sampleRate",
+        "channels"
+      ],
+      "icon": "audio",
+      "tone": "neutral",
+      "zipMarkers": [],
+      "officeKind": null,
+      "generic": false
+    },
+    {
+      "id": "m3u8",
+      "name": "M3U8 playlist",
+      "category": "audio",
+      "extensions": [
+        "m3u8"
+      ],
+      "mime": [
+        "application/vnd.apple.mpegurl"
+      ],
+      "signatures": [],
+      "sniff": "text",
+      "renderer": "text",
+      "previewable": true,
+      "fields": [
+        "duration",
+        "codec",
+        "bitrate",
+        "sampleRate",
+        "channels"
+      ],
+      "icon": "audio",
+      "tone": "neutral",
+      "zipMarkers": [],
+      "officeKind": null,
+      "generic": false
+    },
+    {
+      "id": "mp4",
+      "name": "MP4 video",
+      "category": "video",
+      "extensions": [
+        "mp4"
+      ],
+      "mime": [
+        "video/mp4"
+      ],
+      "signatures": [
+        {
+          "offset": 4,
+          "hex": "66747970",
+          "ftypBrands": [
+            "isom",
+            "iso2",
+            "mp42",
+            "mp41",
+            "avc1",
+            "M4V ",
+            "dash",
+            "mp71"
+          ]
+        }
+      ],
+      "sniff": null,
+      "renderer": "video",
+      "previewable": true,
+      "fields": [
+        "duration",
+        "codecs",
+        "bitrate",
+        "resolution",
+        "frameRate"
+      ],
+      "icon": "video",
+      "tone": "neutral",
+      "zipMarkers": [],
+      "officeKind": null,
+      "generic": false
+    },
+    {
+      "id": "m4v",
+      "name": "MPEG-4 video",
+      "category": "video",
+      "extensions": [
+        "m4v"
+      ],
+      "mime": [
+        "video/mp4"
+      ],
+      "signatures": [
+        {
+          "offset": 4,
+          "hex": "66747970",
+          "ftypBrands": [
+            "M4V ",
+            "mp42",
+            "isom"
+          ]
+        }
+      ],
+      "sniff": null,
+      "renderer": "video",
+      "previewable": true,
+      "fields": [
+        "duration",
+        "codecs",
+        "bitrate",
+        "resolution",
+        "frameRate"
+      ],
+      "icon": "video",
+      "tone": "neutral",
+      "zipMarkers": [],
+      "officeKind": null,
+      "generic": false
+    },
+    {
+      "id": "mov",
+      "name": "QuickTime video",
+      "category": "video",
+      "extensions": [
+        "mov"
+      ],
+      "mime": [
+        "video/quicktime"
+      ],
+      "signatures": [
+        {
+          "offset": 4,
+          "hex": "66747970",
+          "ftypBrands": [
+            "qt  "
+          ]
+        }
+      ],
+      "sniff": null,
+      "renderer": "video",
+      "previewable": true,
+      "fields": [
+        "duration",
+        "codecs",
+        "bitrate",
+        "resolution",
+        "frameRate"
+      ],
+      "icon": "video",
+      "tone": "neutral",
+      "zipMarkers": [],
+      "officeKind": null,
+      "generic": false
+    },
+    {
+      "id": "webm",
+      "name": "WebM video",
+      "category": "video",
+      "extensions": [
+        "webm"
+      ],
+      "mime": [
+        "video/webm"
+      ],
+      "signatures": [
+        {
+          "offset": 0,
+          "hex": "1A45DFA3"
+        }
+      ],
+      "sniff": null,
+      "renderer": "video",
+      "previewable": true,
+      "fields": [
+        "duration",
+        "codecs",
+        "bitrate",
+        "resolution",
+        "frameRate"
+      ],
+      "icon": "video",
+      "tone": "neutral",
+      "zipMarkers": [],
+      "officeKind": null,
+      "generic": false
+    },
+    {
+      "id": "mkv",
+      "name": "Matroska video",
+      "category": "video",
+      "extensions": [
+        "mkv"
+      ],
+      "mime": [
+        "video/x-matroska"
+      ],
+      "signatures": [
+        {
+          "offset": 0,
+          "hex": "1A45DFA3"
+        }
+      ],
+      "sniff": null,
+      "renderer": "metadata",
+      "previewable": false,
+      "fields": [
+        "duration",
+        "codecs",
+        "bitrate",
+        "resolution",
+        "frameRate"
+      ],
+      "icon": "video",
+      "tone": "neutral",
+      "zipMarkers": [],
+      "officeKind": null,
+      "generic": false
+    },
+    {
+      "id": "avi",
+      "name": "AVI video",
+      "category": "video",
+      "extensions": [
+        "avi"
+      ],
+      "mime": [
+        "video/x-msvideo"
+      ],
+      "signatures": [
+        {
+          "offset": 0,
+          "hex": "52494646",
+          "andOffset": 8,
+          "andHex": "41564920"
+        }
+      ],
+      "sniff": "riff-avi",
+      "renderer": "metadata",
+      "previewable": false,
+      "fields": [
+        "duration",
+        "codecs",
+        "bitrate",
+        "resolution",
+        "frameRate"
+      ],
+      "icon": "video",
+      "tone": "neutral",
+      "zipMarkers": [],
+      "officeKind": null,
+      "generic": false
+    },
+    {
+      "id": "ogv",
+      "name": "Ogg video",
+      "category": "video",
+      "extensions": [
+        "ogv"
+      ],
+      "mime": [
+        "video/ogg"
+      ],
+      "signatures": [
+        {
+          "offset": 0,
+          "hex": "4F676753"
+        }
+      ],
+      "sniff": null,
+      "renderer": "video",
+      "previewable": true,
+      "fields": [
+        "duration",
+        "codecs",
+        "bitrate",
+        "resolution",
+        "frameRate"
+      ],
+      "icon": "video",
+      "tone": "neutral",
+      "zipMarkers": [],
+      "officeKind": null,
+      "generic": false
+    },
+    {
+      "id": "wmv",
+      "name": "Windows Media video",
+      "category": "video",
+      "extensions": [
+        "wmv"
+      ],
+      "mime": [
+        "video/x-ms-wmv"
+      ],
+      "signatures": [
+        {
+          "offset": 0,
+          "hex": "3026B2758E66CF11A6D900AA0062CE6C"
+        }
+      ],
+      "sniff": null,
+      "renderer": "metadata",
+      "previewable": false,
+      "fields": [
+        "duration",
+        "codecs",
+        "bitrate",
+        "resolution",
+        "frameRate"
+      ],
+      "icon": "video",
+      "tone": "neutral",
+      "zipMarkers": [],
+      "officeKind": null,
+      "generic": false
+    },
+    {
+      "id": "flv",
+      "name": "Flash video",
+      "category": "video",
+      "extensions": [
+        "flv"
+      ],
+      "mime": [
+        "video/x-flv"
+      ],
+      "signatures": [
+        {
+          "offset": 0,
+          "hex": "464C56"
+        }
+      ],
+      "sniff": null,
+      "renderer": "metadata",
+      "previewable": false,
+      "fields": [
+        "duration",
+        "codecs",
+        "bitrate",
+        "resolution",
+        "frameRate"
+      ],
+      "icon": "video",
+      "tone": "neutral",
+      "zipMarkers": [],
+      "officeKind": null,
+      "generic": false
+    },
+    {
+      "id": "mpegts",
+      "name": "MPEG transport stream",
+      "category": "video",
+      "extensions": [
+        "ts",
+        "m2ts",
+        "mts"
+      ],
+      "mime": [
+        "video/mp2t"
+      ],
+      "signatures": [
+        {
+          "offset": 0,
+          "hex": "47",
+          "andOffset": 188,
+          "andHex": "47"
+        },
+        {
+          "offset": 0,
+          "hex": "47",
+          "andOffset": 376,
+          "andHex": "47"
+        }
+      ],
+      "sniff": null,
+      "renderer": "metadata",
+      "previewable": false,
+      "fields": [
+        "duration",
+        "codecs",
+        "bitrate",
+        "resolution",
+        "frameRate"
+      ],
+      "icon": "video",
+      "tone": "neutral",
+      "zipMarkers": [],
+      "officeKind": null,
+      "generic": false
+    },
+    {
+      "id": "json",
+      "name": "JSON data",
+      "category": "data",
+      "extensions": [
+        "json"
+      ],
+      "mime": [
+        "application/json"
+      ],
+      "signatures": [],
+      "sniff": "text",
+      "renderer": "rich-text",
+      "previewable": true,
+      "fields": [
+        "encoding",
+        "lineCount",
+        "validity"
+      ],
+      "icon": "data",
+      "tone": "neutral",
+      "zipMarkers": [],
+      "officeKind": null,
+      "generic": false
+    },
+    {
+      "id": "xml",
+      "name": "XML document",
+      "category": "code",
+      "extensions": [
+        "xml"
+      ],
+      "mime": [
+        "application/xml"
+      ],
+      "signatures": [],
+      "sniff": "text",
+      "renderer": "text",
+      "previewable": true,
+      "fields": [
+        "language",
+        "encoding",
+        "lineCount",
+        "validity"
+      ],
+      "icon": "code",
+      "tone": "neutral",
+      "zipMarkers": [],
+      "officeKind": null,
+      "generic": false
+    },
+    {
+      "id": "yaml",
+      "name": "YAML data",
+      "category": "config",
+      "extensions": [
+        "yaml",
+        "yml"
+      ],
+      "mime": [
+        "application/yaml"
+      ],
+      "signatures": [],
+      "sniff": "text",
+      "renderer": "text",
+      "previewable": true,
+      "fields": [
+        "encoding",
+        "lineCount"
+      ],
+      "icon": "config",
+      "tone": "neutral",
+      "zipMarkers": [],
+      "officeKind": null,
+      "generic": false
+    },
+    {
+      "id": "toml",
+      "name": "TOML configuration",
+      "category": "config",
+      "extensions": [
+        "toml"
+      ],
+      "mime": [
+        "application/toml"
+      ],
+      "signatures": [],
+      "sniff": "text",
+      "renderer": "text",
+      "previewable": true,
+      "fields": [
+        "encoding",
+        "lineCount"
+      ],
+      "icon": "config",
+      "tone": "neutral",
+      "zipMarkers": [],
+      "officeKind": null,
+      "generic": false
+    },
+    {
+      "id": "ini",
+      "name": "INI configuration",
+      "category": "config",
+      "extensions": [
+        "ini"
+      ],
+      "mime": [
+        "text/plain"
+      ],
+      "signatures": [],
+      "sniff": "text",
+      "renderer": "text",
+      "previewable": true,
+      "fields": [
+        "encoding",
+        "lineCount"
+      ],
+      "icon": "config",
+      "tone": "neutral",
+      "zipMarkers": [],
+      "officeKind": null,
+      "generic": false
+    },
+    {
+      "id": "cfg",
+      "name": "Configuration file",
+      "category": "config",
+      "extensions": [
+        "cfg"
+      ],
+      "mime": [
+        "text/plain"
+      ],
+      "signatures": [],
+      "sniff": "text",
+      "renderer": "text",
+      "previewable": true,
+      "fields": [
+        "encoding",
+        "lineCount"
+      ],
+      "icon": "config",
+      "tone": "neutral",
+      "zipMarkers": [],
+      "officeKind": null,
+      "generic": false
+    },
+    {
+      "id": "conf",
+      "name": "Configuration file",
+      "category": "config",
+      "extensions": [
+        "conf"
+      ],
+      "mime": [
+        "text/plain"
+      ],
+      "signatures": [],
+      "sniff": "text",
+      "renderer": "text",
+      "previewable": true,
+      "fields": [
+        "encoding",
+        "lineCount"
+      ],
+      "icon": "config",
+      "tone": "neutral",
+      "zipMarkers": [],
+      "officeKind": null,
+      "generic": false
+    },
+    {
+      "id": "html",
+      "name": "HTML document",
+      "category": "code",
+      "extensions": [
+        "html",
+        "htm"
+      ],
+      "mime": [
+        "text/html"
+      ],
+      "signatures": [],
+      "sniff": "text",
+      "renderer": "text",
+      "previewable": true,
+      "fields": [
+        "language",
+        "encoding",
+        "lineCount",
+        "validity"
+      ],
+      "icon": "code",
+      "tone": "neutral",
+      "zipMarkers": [],
+      "officeKind": null,
+      "generic": false
+    },
+    {
+      "id": "css",
+      "name": "CSS stylesheet",
+      "category": "code",
+      "extensions": [
+        "css"
+      ],
+      "mime": [
+        "text/css"
+      ],
+      "signatures": [],
+      "sniff": "text",
+      "renderer": "text",
+      "previewable": true,
+      "fields": [
+        "language",
+        "encoding",
+        "lineCount",
+        "validity"
+      ],
+      "icon": "code",
+      "tone": "neutral",
+      "zipMarkers": [],
+      "officeKind": null,
+      "generic": false
+    },
+    {
+      "id": "js",
+      "name": "JavaScript source",
+      "category": "code",
+      "extensions": [
+        "js",
+        "mjs",
+        "cjs"
+      ],
+      "mime": [
+        "text/javascript"
+      ],
+      "signatures": [],
+      "sniff": "text",
+      "renderer": "text",
+      "previewable": true,
+      "fields": [
+        "language",
+        "encoding",
+        "lineCount",
+        "validity"
+      ],
+      "icon": "code",
+      "tone": "neutral",
+      "zipMarkers": [],
+      "officeKind": null,
+      "generic": false
+    },
+    {
+      "id": "ts",
+      "name": "TypeScript source",
+      "category": "code",
+      "extensions": [
+        "ts",
+        "tsx"
+      ],
+      "mime": [
+        "text/plain"
+      ],
+      "signatures": [],
+      "sniff": "text",
+      "renderer": "text",
+      "previewable": true,
+      "fields": [
+        "language",
+        "encoding",
+        "lineCount",
+        "validity"
+      ],
+      "icon": "code",
+      "tone": "neutral",
+      "zipMarkers": [],
+      "officeKind": null,
+      "generic": false
+    },
+    {
+      "id": "jsx",
+      "name": "JSX source",
+      "category": "code",
+      "extensions": [
+        "jsx"
+      ],
+      "mime": [
+        "text/plain"
+      ],
+      "signatures": [],
+      "sniff": "text",
+      "renderer": "text",
+      "previewable": true,
+      "fields": [
+        "language",
+        "encoding",
+        "lineCount",
+        "validity"
+      ],
+      "icon": "code",
+      "tone": "neutral",
+      "zipMarkers": [],
+      "officeKind": null,
+      "generic": false
+    },
+    {
+      "id": "py",
+      "name": "Python source",
+      "category": "code",
+      "extensions": [
+        "py"
+      ],
+      "mime": [
+        "text/x-python"
+      ],
+      "signatures": [],
+      "sniff": "text",
+      "renderer": "text",
+      "previewable": true,
+      "fields": [
+        "language",
+        "encoding",
+        "lineCount",
+        "validity"
+      ],
+      "icon": "code",
+      "tone": "neutral",
+      "zipMarkers": [],
+      "officeKind": null,
+      "generic": false
+    },
+    {
+      "id": "rs",
+      "name": "Rust source",
+      "category": "code",
+      "extensions": [
+        "rs"
+      ],
+      "mime": [
+        "text/plain"
+      ],
+      "signatures": [],
+      "sniff": "text",
+      "renderer": "text",
+      "previewable": true,
+      "fields": [
+        "language",
+        "encoding",
+        "lineCount",
+        "validity"
+      ],
+      "icon": "code",
+      "tone": "neutral",
+      "zipMarkers": [],
+      "officeKind": null,
+      "generic": false
+    },
+    {
+      "id": "go",
+      "name": "Go source",
+      "category": "code",
+      "extensions": [
+        "go"
+      ],
+      "mime": [
+        "text/plain"
+      ],
+      "signatures": [],
+      "sniff": "text",
+      "renderer": "text",
+      "previewable": true,
+      "fields": [
+        "language",
+        "encoding",
+        "lineCount",
+        "validity"
+      ],
+      "icon": "code",
+      "tone": "neutral",
+      "zipMarkers": [],
+      "officeKind": null,
+      "generic": false
+    },
+    {
+      "id": "java",
+      "name": "Java source",
+      "category": "code",
+      "extensions": [
+        "java"
+      ],
+      "mime": [
+        "text/x-java-source"
+      ],
+      "signatures": [],
+      "sniff": "text",
+      "renderer": "text",
+      "previewable": true,
+      "fields": [
+        "language",
+        "encoding",
+        "lineCount",
+        "validity"
+      ],
+      "icon": "code",
+      "tone": "neutral",
+      "zipMarkers": [],
+      "officeKind": null,
+      "generic": false
+    },
+    {
+      "id": "c",
+      "name": "C source or header",
+      "category": "code",
+      "extensions": [
+        "c",
+        "h"
+      ],
+      "mime": [
+        "text/x-c"
+      ],
+      "signatures": [],
+      "sniff": "text",
+      "renderer": "text",
+      "previewable": true,
+      "fields": [
+        "language",
+        "encoding",
+        "lineCount",
+        "validity"
+      ],
+      "icon": "code",
+      "tone": "neutral",
+      "zipMarkers": [],
+      "officeKind": null,
+      "generic": false
+    },
+    {
+      "id": "cpp",
+      "name": "C++ source or header",
+      "category": "code",
+      "extensions": [
+        "cpp",
+        "hpp",
+        "cc",
+        "cxx"
+      ],
+      "mime": [
+        "text/x-c++"
+      ],
+      "signatures": [],
+      "sniff": "text",
+      "renderer": "text",
+      "previewable": true,
+      "fields": [
+        "language",
+        "encoding",
+        "lineCount",
+        "validity"
+      ],
+      "icon": "code",
+      "tone": "neutral",
+      "zipMarkers": [],
+      "officeKind": null,
+      "generic": false
+    },
+    {
+      "id": "cs",
+      "name": "C# source",
+      "category": "code",
+      "extensions": [
+        "cs"
+      ],
+      "mime": [
+        "text/plain"
+      ],
+      "signatures": [],
+      "sniff": "text",
+      "renderer": "text",
+      "previewable": true,
+      "fields": [
+        "language",
+        "encoding",
+        "lineCount",
+        "validity"
+      ],
+      "icon": "code",
+      "tone": "neutral",
+      "zipMarkers": [],
+      "officeKind": null,
+      "generic": false
+    },
+    {
+      "id": "php",
+      "name": "PHP source",
+      "category": "code",
+      "extensions": [
+        "php"
+      ],
+      "mime": [
+        "text/plain"
+      ],
+      "signatures": [],
+      "sniff": "text",
+      "renderer": "text",
+      "previewable": true,
+      "fields": [
+        "language",
+        "encoding",
+        "lineCount",
+        "validity"
+      ],
+      "icon": "code",
+      "tone": "neutral",
+      "zipMarkers": [],
+      "officeKind": null,
+      "generic": false
+    },
+    {
+      "id": "rb",
+      "name": "Ruby source",
+      "category": "code",
+      "extensions": [
+        "rb"
+      ],
+      "mime": [
+        "text/plain"
+      ],
+      "signatures": [],
+      "sniff": "text",
+      "renderer": "text",
+      "previewable": true,
+      "fields": [
+        "language",
+        "encoding",
+        "lineCount",
+        "validity"
+      ],
+      "icon": "code",
+      "tone": "neutral",
+      "zipMarkers": [],
+      "officeKind": null,
+      "generic": false
+    },
+    {
+      "id": "sh",
+      "name": "Shell script",
+      "category": "code",
+      "extensions": [
+        "sh",
+        "bash"
+      ],
+      "mime": [
+        "text/x-shellscript"
+      ],
+      "signatures": [],
+      "sniff": "text",
+      "renderer": "text",
+      "previewable": true,
+      "fields": [
+        "language",
+        "encoding",
+        "lineCount",
+        "validity"
+      ],
+      "icon": "code",
+      "tone": "neutral",
+      "zipMarkers": [],
+      "officeKind": null,
+      "generic": false
+    },
+    {
+      "id": "bat",
+      "name": "Batch script",
+      "category": "code",
+      "extensions": [
+        "bat"
+      ],
+      "mime": [
+        "text/plain"
+      ],
+      "signatures": [],
+      "sniff": "text",
+      "renderer": "text",
+      "previewable": true,
+      "fields": [
+        "language",
+        "encoding",
+        "lineCount",
+        "validity"
+      ],
+      "icon": "code",
+      "tone": "neutral",
+      "zipMarkers": [],
+      "officeKind": null,
+      "generic": false
+    },
+    {
+      "id": "ps1",
+      "name": "PowerShell script",
+      "category": "code",
+      "extensions": [
+        "ps1"
+      ],
+      "mime": [
+        "text/plain"
+      ],
+      "signatures": [],
+      "sniff": "text",
+      "renderer": "text",
+      "previewable": true,
+      "fields": [
+        "language",
+        "encoding",
+        "lineCount",
+        "validity"
+      ],
+      "icon": "code",
+      "tone": "neutral",
+      "zipMarkers": [],
+      "officeKind": null,
+      "generic": false
+    },
+    {
+      "id": "sql",
+      "name": "SQL script",
+      "category": "code",
+      "extensions": [
+        "sql"
+      ],
+      "mime": [
+        "application/sql"
+      ],
+      "signatures": [],
+      "sniff": "text",
+      "renderer": "text",
+      "previewable": true,
+      "fields": [
+        "language",
+        "encoding",
+        "lineCount",
+        "validity"
+      ],
+      "icon": "code",
+      "tone": "neutral",
+      "zipMarkers": [],
+      "officeKind": null,
+      "generic": false
+    },
+    {
+      "id": "sqlite",
+      "name": "SQLite database",
+      "category": "database",
+      "extensions": [
+        "sqlite",
+        "db"
+      ],
+      "mime": [
+        "application/vnd.sqlite3"
+      ],
+      "signatures": [
+        {
+          "offset": 0,
+          "hex": "53514C69746520666F726D6174203300"
+        }
+      ],
+      "sniff": null,
+      "renderer": "metadata",
+      "previewable": false,
+      "fields": [
+        "pageSize",
+        "encoding",
+        "tables",
+        "formatVersion"
+      ],
+      "icon": "database",
+      "tone": "neutral",
+      "zipMarkers": [],
+      "officeKind": null,
+      "generic": false
+    },
+    {
+      "id": "log",
+      "name": "Log file",
+      "category": "text",
+      "extensions": [
+        "log",
+        "out",
+        "err"
+      ],
+      "mime": [
+        "text/plain"
+      ],
+      "signatures": [],
+      "sniff": "text",
+      "renderer": "text",
+      "previewable": true,
+      "fields": [
+        "encoding",
+        "lineCount"
+      ],
+      "icon": "text",
+      "tone": "neutral",
+      "zipMarkers": [],
+      "officeKind": null,
+      "generic": false
+    },
+    {
+      "id": "env",
+      "name": "Environment configuration",
+      "category": "config",
+      "extensions": [
+        "env"
+      ],
+      "mime": [
+        "text/plain"
+      ],
+      "signatures": [],
+      "sniff": "text",
+      "renderer": "text",
+      "previewable": true,
+      "fields": [
+        "encoding",
+        "lineCount"
+      ],
+      "icon": "config",
+      "tone": "neutral",
+      "zipMarkers": [],
+      "officeKind": null,
+      "generic": false
+    },
+    {
+      "id": "ttf",
+      "name": "TrueType font",
+      "category": "font",
+      "extensions": [
+        "ttf"
+      ],
+      "mime": [
+        "font/ttf"
+      ],
+      "signatures": [
+        {
+          "offset": 0,
+          "hex": "00010000"
+        },
+        {
+          "offset": 0,
+          "hex": "74727565"
+        }
+      ],
+      "sniff": null,
+      "renderer": "metadata",
+      "previewable": false,
+      "fields": [
+        "family",
+        "style",
+        "formatVersion",
+        "tables"
+      ],
+      "icon": "font",
+      "tone": "neutral",
+      "zipMarkers": [],
+      "officeKind": null,
+      "generic": false
+    },
+    {
+      "id": "otf",
+      "name": "OpenType font",
+      "category": "font",
+      "extensions": [
+        "otf"
+      ],
+      "mime": [
+        "font/otf"
+      ],
+      "signatures": [
+        {
+          "offset": 0,
+          "hex": "4F54544F"
+        }
+      ],
+      "sniff": null,
+      "renderer": "metadata",
+      "previewable": false,
+      "fields": [
+        "family",
+        "style",
+        "formatVersion",
+        "tables"
+      ],
+      "icon": "font",
+      "tone": "neutral",
+      "zipMarkers": [],
+      "officeKind": null,
+      "generic": false
+    },
+    {
+      "id": "woff",
+      "name": "WOFF font",
+      "category": "font",
+      "extensions": [
+        "woff"
+      ],
+      "mime": [
+        "font/woff"
+      ],
+      "signatures": [
+        {
+          "offset": 0,
+          "hex": "774F4646"
+        }
+      ],
+      "sniff": null,
+      "renderer": "metadata",
+      "previewable": false,
+      "fields": [
+        "family",
+        "style",
+        "formatVersion",
+        "tables"
+      ],
+      "icon": "font",
+      "tone": "neutral",
+      "zipMarkers": [],
+      "officeKind": null,
+      "generic": false
+    },
+    {
+      "id": "woff2",
+      "name": "WOFF2 font",
+      "category": "font",
+      "extensions": [
+        "woff2"
+      ],
+      "mime": [
+        "font/woff2"
+      ],
+      "signatures": [
+        {
+          "offset": 0,
+          "hex": "774F4632"
+        }
+      ],
+      "sniff": null,
+      "renderer": "metadata",
+      "previewable": false,
+      "fields": [
+        "family",
+        "style",
+        "formatVersion",
+        "tables"
+      ],
+      "icon": "font",
+      "tone": "neutral",
+      "zipMarkers": [],
+      "officeKind": null,
+      "generic": false
+    },
+    {
+      "id": "exe",
+      "name": "Windows executable",
+      "category": "executable",
+      "extensions": [
+        "exe"
+      ],
+      "mime": [
+        "application/vnd.microsoft.portable-executable"
+      ],
+      "signatures": [
+        {
+          "offset": 0,
+          "hex": "4D5A"
+        }
+      ],
+      "sniff": null,
+      "renderer": "metadata",
+      "previewable": false,
+      "fields": [
+        "architecture",
+        "bits",
+        "formatVersion",
+        "signed"
+      ],
+      "icon": "executable",
+      "tone": "neutral",
+      "zipMarkers": [],
+      "officeKind": null,
+      "generic": false
+    },
+    {
+      "id": "dll",
+      "name": "Windows dynamic library",
+      "category": "executable",
+      "extensions": [
+        "dll"
+      ],
+      "mime": [
+        "application/vnd.microsoft.portable-executable"
+      ],
+      "signatures": [
+        {
+          "offset": 0,
+          "hex": "4D5A"
+        }
+      ],
+      "sniff": null,
+      "renderer": "metadata",
+      "previewable": false,
+      "fields": [
+        "architecture",
+        "bits",
+        "formatVersion",
+        "signed"
+      ],
+      "icon": "executable",
+      "tone": "neutral",
+      "zipMarkers": [],
+      "officeKind": null,
+      "generic": false
+    },
+    {
+      "id": "so",
+      "name": "Shared library",
+      "category": "executable",
+      "extensions": [
+        "so"
+      ],
+      "mime": [
+        "application/x-sharedlib"
+      ],
+      "signatures": [
+        {
+          "offset": 0,
+          "hex": "7F454C46"
+        }
+      ],
+      "sniff": null,
+      "renderer": "metadata",
+      "previewable": false,
+      "fields": [
+        "architecture",
+        "bits",
+        "formatVersion",
+        "signed"
+      ],
+      "icon": "executable",
+      "tone": "neutral",
+      "zipMarkers": [],
+      "officeKind": null,
+      "generic": false
+    },
+    {
+      "id": "dylib",
+      "name": "macOS dynamic library",
+      "category": "executable",
+      "extensions": [
+        "dylib"
+      ],
+      "mime": [
+        "application/x-mach-binary"
+      ],
+      "signatures": [
+        {
+          "offset": 0,
+          "hex": "CFFAEDFE"
+        },
+        {
+          "offset": 0,
+          "hex": "FEEDFACF"
+        },
+        {
+          "offset": 0,
+          "hex": "CEFAEDFE"
+        },
+        {
+          "offset": 0,
+          "hex": "CAFEBABE"
+        }
+      ],
+      "sniff": null,
+      "renderer": "metadata",
+      "previewable": false,
+      "fields": [
+        "architecture",
+        "bits",
+        "formatVersion",
+        "signed"
+      ],
+      "icon": "executable",
+      "tone": "neutral",
+      "zipMarkers": [],
+      "officeKind": null,
+      "generic": false
+    },
+    {
+      "id": "msi",
+      "name": "Windows installer package",
+      "category": "installer",
+      "extensions": [
+        "msi"
+      ],
+      "mime": [
+        "application/x-msi"
+      ],
+      "signatures": [
+        {
+          "offset": 0,
+          "hex": "D0CF11E0A1B11AE1"
+        }
+      ],
+      "sniff": null,
+      "renderer": "metadata",
+      "previewable": false,
+      "fields": [
+        "architecture",
+        "bits",
+        "formatVersion",
+        "signed"
+      ],
+      "icon": "installer",
+      "tone": "neutral",
+      "zipMarkers": [],
+      "officeKind": null,
+      "generic": false
+    },
+    {
+      "id": "apk",
+      "name": "Android package",
+      "category": "installer",
+      "extensions": [
+        "apk"
+      ],
+      "mime": [
+        "application/vnd.android.package-archive"
+      ],
+      "signatures": [
+        {
+          "offset": 0,
+          "hex": "504B0304",
+          "zipMarkers": [
+            "AndroidManifest.xml"
+          ]
+        }
+      ],
+      "sniff": null,
+      "renderer": "archive-list",
+      "previewable": true,
+      "fields": [
+        "architecture",
+        "bits",
+        "formatVersion",
+        "signed"
+      ],
+      "icon": "installer",
+      "tone": "neutral",
+      "zipMarkers": [
+        "AndroidManifest.xml"
+      ],
+      "officeKind": null,
+      "generic": false
+    },
+    {
+      "id": "dmg",
+      "name": "Apple disk image",
+      "category": "disk-image",
+      "extensions": [
+        "dmg"
+      ],
+      "mime": [
+        "application/x-apple-diskimage"
+      ],
+      "signatures": [
+        {
+          "offset": "footer",
+          "hex": "6B6F6C79"
+        }
+      ],
+      "sniff": null,
+      "renderer": "metadata",
+      "previewable": false,
+      "fields": [
+        "formatVersion",
+        "architecture",
+        "volumeId"
+      ],
+      "icon": "disk-image",
+      "tone": "neutral",
+      "zipMarkers": [],
+      "officeKind": null,
+      "generic": false
+    },
+    {
+      "id": "bin",
+      "name": "Binary data",
+      "category": "executable",
+      "extensions": [
+        "bin"
+      ],
+      "mime": [
+        "application/octet-stream"
+      ],
+      "signatures": [],
+      "sniff": "binary",
+      "renderer": "metadata",
+      "previewable": false,
+      "fields": [
+        "architecture",
+        "bits",
+        "formatVersion",
+        "signed"
+      ],
+      "icon": "executable",
+      "tone": "neutral",
+      "zipMarkers": [],
+      "officeKind": null,
+      "generic": false
+    },
+    {
+      "id": "elf",
+      "name": "ELF executable or library",
+      "category": "executable",
+      "extensions": [
+        "elf"
+      ],
+      "mime": [
+        "application/x-executable"
+      ],
+      "signatures": [
+        {
+          "offset": 0,
+          "hex": "7F454C46"
+        }
+      ],
+      "sniff": null,
+      "renderer": "metadata",
+      "previewable": false,
+      "fields": [
+        "architecture",
+        "bits",
+        "formatVersion",
+        "signed"
+      ],
+      "icon": "executable",
+      "tone": "neutral",
+      "zipMarkers": [],
+      "officeKind": null,
+      "generic": false
+    },
+    {
+      "id": "dex",
+      "name": "Android Dalvik executable",
+      "category": "executable",
+      "extensions": [
+        "dex"
+      ],
+      "mime": [
+        "application/x-dex"
+      ],
+      "signatures": [
+        {
+          "offset": 0,
+          "hex": "6465780A30333500"
+        }
+      ],
+      "sniff": null,
+      "renderer": "metadata",
+      "previewable": false,
+      "fields": [
+        "architecture",
+        "bits",
+        "formatVersion",
+        "signed"
+      ],
+      "icon": "executable",
+      "tone": "neutral",
+      "zipMarkers": [],
+      "officeKind": null,
+      "generic": false
+    },
+    {
+      "id": "eml",
+      "name": "Email message",
+      "category": "email",
+      "extensions": [
+        "eml"
+      ],
+      "mime": [
+        "message/rfc822"
+      ],
+      "signatures": [],
+      "sniff": "text",
+      "renderer": "text",
+      "previewable": true,
+      "fields": [
+        "subject",
+        "from",
+        "date",
+        "encoding",
+        "lineCount"
+      ],
+      "icon": "email",
+      "tone": "neutral",
+      "zipMarkers": [],
+      "officeKind": null,
+      "generic": false
+    },
+    {
+      "id": "msg",
+      "name": "Outlook email message",
+      "category": "email",
+      "extensions": [
+        "msg"
+      ],
+      "mime": [
+        "application/vnd.ms-outlook"
+      ],
+      "signatures": [
+        {
+          "offset": 0,
+          "hex": "D0CF11E0A1B11AE1"
+        }
+      ],
+      "sniff": null,
+      "renderer": "metadata",
+      "previewable": false,
+      "fields": [
+        "subject",
+        "from",
+        "date",
+        "encoding",
+        "lineCount"
+      ],
+      "icon": "email",
+      "tone": "neutral",
+      "zipMarkers": [],
+      "officeKind": null,
+      "generic": false
+    },
+    {
+      "id": "ics",
+      "name": "iCalendar file",
+      "category": "calendar",
+      "extensions": [
+        "ics",
+        "ical"
+      ],
+      "mime": [
+        "text/calendar"
+      ],
+      "signatures": [],
+      "sniff": "text",
+      "renderer": "text",
+      "previewable": true,
+      "fields": [
+        "summary",
+        "start",
+        "end",
+        "encoding"
+      ],
+      "icon": "calendar",
+      "tone": "neutral",
+      "zipMarkers": [],
+      "officeKind": null,
+      "generic": false
+    },
+    {
+      "id": "vcf",
+      "name": "vCard contact",
+      "category": "contact",
+      "extensions": [
+        "vcf"
+      ],
+      "mime": [
+        "text/vcard"
+      ],
+      "signatures": [],
+      "sniff": "text",
+      "renderer": "text",
+      "previewable": true,
+      "fields": [
+        "name",
+        "email",
+        "encoding"
+      ],
+      "icon": "contact",
+      "tone": "neutral",
+      "zipMarkers": [],
+      "officeKind": null,
+      "generic": false
+    },
+    {
+      "id": "stl",
+      "name": "STL 3D model",
+      "category": "3d",
+      "extensions": [
+        "stl"
+      ],
+      "mime": [
+        "model/stl"
+      ],
+      "signatures": [],
+      "sniff": "stl",
+      "renderer": "metadata",
+      "previewable": false,
+      "fields": [
+        "formatVersion",
+        "triangles",
+        "vertices"
+      ],
+      "icon": "3d",
+      "tone": "neutral",
+      "zipMarkers": [],
+      "officeKind": null,
+      "generic": false
+    },
+    {
+      "id": "obj",
+      "name": "Wavefront OBJ 3D model",
+      "category": "3d",
+      "extensions": [
+        "obj"
+      ],
+      "mime": [
+        "model/obj"
+      ],
+      "signatures": [],
+      "sniff": "text",
+      "renderer": "text",
+      "previewable": true,
+      "fields": [
+        "formatVersion",
+        "triangles",
+        "vertices"
+      ],
+      "icon": "3d",
+      "tone": "neutral",
+      "zipMarkers": [],
+      "officeKind": null,
+      "generic": false
+    },
+    {
+      "id": "glb",
+      "name": "Binary glTF 3D model",
+      "category": "3d",
+      "extensions": [
+        "glb"
+      ],
+      "mime": [
+        "model/gltf-binary"
+      ],
+      "signatures": [
+        {
+          "offset": 0,
+          "hex": "676C5446"
+        }
+      ],
+      "sniff": null,
+      "renderer": "metadata",
+      "previewable": false,
+      "fields": [
+        "formatVersion",
+        "triangles",
+        "vertices"
+      ],
+      "icon": "3d",
+      "tone": "neutral",
+      "zipMarkers": [],
+      "officeKind": null,
+      "generic": false
+    },
+    {
+      "id": "gltf",
+      "name": "glTF 3D model",
+      "category": "3d",
+      "extensions": [
+        "gltf"
+      ],
+      "mime": [
+        "model/gltf+json"
+      ],
+      "signatures": [],
+      "sniff": "text",
+      "renderer": "text",
+      "previewable": true,
+      "fields": [
+        "formatVersion",
+        "triangles",
+        "vertices"
+      ],
+      "icon": "3d",
+      "tone": "neutral",
+      "zipMarkers": [],
+      "officeKind": null,
+      "generic": false
+    },
+    {
+      "id": "fbx",
+      "name": "FBX 3D model",
+      "category": "3d",
+      "extensions": [
+        "fbx"
+      ],
+      "mime": [
+        "application/octet-stream"
+      ],
+      "signatures": [
+        {
+          "offset": 0,
+          "hex": "4B617964617261"
+        }
+      ],
+      "sniff": null,
+      "renderer": "metadata",
+      "previewable": false,
+      "fields": [
+        "formatVersion",
+        "triangles",
+        "vertices"
+      ],
+      "icon": "3d",
+      "tone": "neutral",
+      "zipMarkers": [],
+      "officeKind": null,
+      "generic": false
+    },
+    {
+      "id": "step",
+      "name": "STEP CAD model",
+      "category": "cad",
+      "extensions": [
+        "step",
+        "stp"
+      ],
+      "mime": [
+        "model/step"
+      ],
+      "signatures": [],
+      "sniff": "text",
+      "renderer": "text",
+      "previewable": true,
+      "fields": [
+        "formatVersion",
+        "encoding"
+      ],
+      "icon": "cad",
+      "tone": "neutral",
+      "zipMarkers": [],
+      "officeKind": null,
+      "generic": false
+    },
+    {
+      "id": "dwg",
+      "name": "AutoCAD drawing",
+      "category": "cad",
+      "extensions": [
+        "dwg"
+      ],
+      "mime": [
+        "image/vnd.dwg"
+      ],
+      "signatures": [
+        {
+          "offset": 0,
+          "hex": "41433130"
+        }
+      ],
+      "sniff": null,
+      "renderer": "metadata",
+      "previewable": false,
+      "fields": [
+        "formatVersion",
+        "encoding"
+      ],
+      "icon": "cad",
+      "tone": "neutral",
+      "zipMarkers": [],
+      "officeKind": null,
+      "generic": false
+    }
+  ]
+}

@@ -246,10 +246,26 @@ pub enum SheetCollabReply {
         lost: usize,
         version: u64,
     },
-    /// The frame was rejected before touching state.
+    /// The frame was rejected before touching state. Validation refusals
+    /// carry the worksheet/address of the first failing cell and the last
+    /// committed value so the writer can reconcile its optimistic UI.
     Refused {
         code: &'static str,
         message: String,
+        #[serde(skip_serializing_if = "Option::is_none")]
+        worksheet: Option<String>,
+        #[serde(skip_serializing_if = "Option::is_none")]
+        worksheet_index: Option<usize>,
+        #[serde(skip_serializing_if = "Option::is_none")]
+        row: Option<u32>,
+        #[serde(skip_serializing_if = "Option::is_none")]
+        col: Option<u32>,
+        #[serde(skip_serializing_if = "Option::is_none")]
+        address: Option<String>,
+        #[serde(skip_serializing_if = "Option::is_none")]
+        reason: Option<String>,
+        #[serde(skip_serializing_if = "Option::is_none")]
+        current_value: Option<String>,
     },
 }
 

@@ -10,6 +10,8 @@ pub mod collaboration;
 pub mod contract;
 pub mod doc_format_gate;
 pub mod docx_fidelity;
+mod docx_comment_cleanup;
+mod storage_docx_copy;
 pub mod docx_patch;
 pub mod docx_render_compare;
 pub mod docx_table;
@@ -21,6 +23,7 @@ mod html_entities;
 mod hostile_corpus_tests;
 pub mod import_pdf;
 mod import_security;
+pub mod ingest;
 pub mod legacy;
 pub mod math_docx;
 pub mod math_omml;
@@ -41,12 +44,16 @@ pub mod shared_link_gates;
 pub mod state;
 pub mod storage;
 pub mod scale_outbox;
+mod storage_cache_scope;
 pub mod storage_core;
 pub mod storage_docx;
 mod storage_docx_tables;
 pub mod storage_docx_hf;
 pub mod docx_source_types;
 pub mod storage_docx_source;
+pub mod storage_docx_revisions;
+pub mod storage_docx_story;
+pub mod storage_docx_story_map;
 pub mod storage_docx_upgrade;
 pub mod storage_drive;
 pub mod storage_drive_listing;
@@ -66,6 +73,9 @@ mod utils_markdown;
 pub mod utils_ooxml;
 pub mod utils_pdf;
 
+mod kb_ingest;
+mod kb_tokens;
+mod office_bridge;
 mod re_cache;
 
 use axum::{Router, routing::get};
@@ -126,6 +136,28 @@ pub fn configure_docs_routes() -> Router<Arc<DocState>> {
             "/api/docs/delete",
             axum::routing::post(handle_delete_document),
         )
+        // #4681/#4792 — read-only story handles over the stored DOCX package.
+        // #4830 — pending tracked text revisions over the stored DOCX package.
+        .route(
+            "/api/docs/:id/revisions",
+            get(handle_get_docx_revisions),
+        )
+        .route(
+            "/api/docs/:id/revisions/track",
+            axum::routing::post(handle_track_docx_revision),
+        )
+        .route(
+            "/api/docs/:id/revisions/decide",
+            axum::routing::post(handle_decide_docx_revision),
+        )
+        .route("/api/docs/docx/stories", get(handle_get_docx_stories))
+        // #4681/#4792 — story-scoped DOCX package edit by explicit story/paraId.
+        .route(
+            "/api/docs/docx/story-patch",
+            axum::routing::post(handle_patch_docx_story).layer(upload_policy::body_limit(
+                upload_policy::UploadClass::DocumentImport,
+            )),
+        )
         // #3718 — the source classification uses the same write gate as a save.
         .route(
             "/api/docs/classification",
@@ -148,6 +180,10 @@ pub fn configure_docs_routes() -> Router<Arc<DocState>> {
         .route(
             "/api/docs/:id/model",
             get(collab_state::handle_get_model).put(collab_state::handle_put_model),
+        )
+        .route(
+            "/api/docs/:id/model/replace",
+            axum::routing::post(collab_state::handle_replace_block),
         )
         .route(
             "/api/docs/:id/review",

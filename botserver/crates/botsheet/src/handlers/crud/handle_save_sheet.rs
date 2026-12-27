@@ -129,10 +129,11 @@ pub async fn handle_save_sheet(
                         }
                     };
                     let message = crate::storage::save_outcome_message(None, &outcome);
-                    return save_reply(sheet_id, message, &outcome, worksheet_count);
+                    let calculation = crate::handlers::save_update::calculation_json(&sheet.worksheets);
+                    return save_reply(sheet_id, message, &outcome, worksheet_count, calculation);
                 }
             };
-            let worksheet_count = {
+            let (worksheet_count, calculation) = {
                 let mut sheet = session.sheet.write().await;
                 if !crate::auth::acl_allows_edit(&sheet.owner_id, &sheet.acl, &user_id, &user_name)
                 {
@@ -142,7 +143,7 @@ pub async fn handle_save_sheet(
                     sheet.name = name.to_string();
                 }
                 sheet.updated_at = Utc::now();
-                sheet.worksheets.len()
+                (sheet.worksheets.len(), crate::handlers::save_update::calculation_json(&sheet.worksheets))
             };
             let outcome = match session.persist_now(&state).await {
                 Ok(outcome) => outcome,
@@ -160,7 +161,7 @@ pub async fn handle_save_sheet(
             // target the hook has no report, so it is computed from the retained
             // package.
             let message = crate::storage::save_outcome_message(None, &outcome);
-            return save_reply(sheet_id, message, &outcome, worksheet_count);
+            return save_reply(sheet_id, message, &outcome, worksheet_count, calculation);
         }
 
         let mut sheet = create_new_spreadsheet(&user_id);
@@ -182,7 +183,7 @@ pub async fn handle_save_sheet(
             }
         };
         let message = crate::storage::save_outcome_message(None, &outcome);
-        return save_reply(&sheet_id, message, &outcome, worksheet_count);
+        return save_reply(&sheet_id, message, &outcome, worksheet_count, crate::handlers::save_update::calculation_json(&sheet.worksheets));
     }
 
     let sheet_id = req.id.unwrap_or_else(|| Uuid::new_v4().to_string());
@@ -257,7 +258,7 @@ pub async fn handle_save_sheet(
     // kept verbatim; #3272 names a write that failed or is pending retry.
     let target = crate::storage::save_back_target(&sheet);
     let message = crate::storage::save_outcome_message(target.as_ref(), &outcome);
-    save_reply(&sheet.id, message, &outcome, worksheet_count)
+    save_reply(&sheet.id, message, &outcome, worksheet_count, crate::handlers::save_update::calculation_json(&sheet.worksheets))
 }
 
 pub async fn handle_delete_sheet(

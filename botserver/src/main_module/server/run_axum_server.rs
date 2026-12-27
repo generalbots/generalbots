@@ -318,6 +318,14 @@ pub async fn run_axum_server(
         return Err(std::io::Error::other(error));
     }
 
+    #[cfg(feature = "billing")]
+    let quota_state = {
+        let quota_manager = Arc::new(botbilling::quotas::QuotaManager::new_persistent(
+            app_state.conn.clone(),
+        ));
+        botbilling::middleware::create_quota_middleware_state(quota_manager)
+    };
+
     let app = apply_middleware(
         base_router,
         app_state.clone(),
@@ -329,6 +337,8 @@ pub async fn run_axum_server(
             rate_limit: rate_limit_extension,
             rbac_manager: sec.rbac_manager,
             auth_middleware_state: sec.auth_middleware_state,
+            #[cfg(feature = "billing")]
+            quota_state,
         },
     );
 

@@ -75,9 +75,14 @@ fn rich_parser_keeps_marks_css_marks_and_nbsp() {
 
 #[test]
 fn rich_patch_preserves_rpr_and_requires_xml_space() {
-    let format = read("botserver/crates/botdocs/src/docx_fidelity/format.rs");
+    let format = [
+        read("botserver/crates/botdocs/src/docx_fidelity/format.rs"),
+        read("botserver/crates/botdocs/src/docx_fidelity/format_rpr.rs"),
+        read("botserver/crates/botdocs/src/docx_fidelity/format_helpers.rs"),
+    ]
+    .join("\n");
     for marker in [
-        "fn modified_rpr(original_rpr: Option<&str>, source: CharStyle, target: CharStyle) -> String",
+        "fn modified_rpr(\n    original_rpr: Option<&str>,\n    source: CharStyle,\n    target: CharStyle,\n) -> Result<String, ()> {",
         "fn insert_rpr_property(rpr: &str, name: &str, addition: &str) -> String",
         "fn rpr_rank(name: &str) -> u8",
         "\"w:lang\" => 36",
@@ -95,11 +100,17 @@ fn rich_patch_preserves_rpr_and_requires_xml_space() {
     let runs = read("botserver/crates/botdocs/src/docx_patch/runs.rs");
     assert!(runs.contains("content.contains('\\u{00A0}')"));
     assert!(runs.contains("content.contains(\"  \")"));
-    let fields = read("botserver/crates/botdocs/src/docx_fidelity/fields.rs");
+    let fields = read("botserver/crates/botdocs/src/docx_fidelity/fields_toggle.rs");
     assert!(fields.contains("pub(crate) fn parse_rpr_properties(rpr: &str) -> (CharStyle, bool)"));
     assert!(fields.contains("\"w:u\" => style.underline = toggle_on(tag.body)"));
-    let source = read("botserver/crates/botdocs/src/docx_fidelity/source.rs");
-    assert!(source.contains("use crate::docx_fidelity::fields::{complex_field_depth_before, parse_rpr_properties};"));
+    let source_parse = read("botserver/crates/botdocs/src/docx_fidelity/source_parse.rs");
+    assert!(source_parse.contains("use crate::docx_fidelity::fields::complex_field_depth_before;"));
+    let source_run = read("botserver/crates/botdocs/src/docx_fidelity/source_run.rs");
+    assert!(
+        source_run.contains("use crate::docx_fidelity::fields::{")
+            && source_run.contains("parse_rpr_properties"),
+        "source run parser must import parse_rpr_properties"
+    );
 }
 
 #[test]

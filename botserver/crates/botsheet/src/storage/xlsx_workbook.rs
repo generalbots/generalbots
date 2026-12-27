@@ -11,6 +11,7 @@
 use crate::types::{Spreadsheet, Worksheet};
 use std::collections::{HashMap, HashSet};
 
+use super::xlsx_workbook_meta::WorkbookMeta;
 use super::xlsx_xml::{
     is_package_relationship_tag, is_spreadsheet_tag, plain_attr, relationship_attr,
     resolve_package_target, XmlScanner,
@@ -99,14 +100,28 @@ pub fn resolve_bindings(
         String::new()
     });
     let rels = parse_workbook_rels(&rels_xml);
-
-    let unresolved = orig.iter().any(|o| {
-        o.rid.is_empty()
-            || rels.ambiguous.contains(&o.rid)
-            || !rels.worksheet_targets.contains_key(&o.rid)
-    });
+    // #4687/#4692 — resolve identities through the WorkbookMeta reader as well:
+    // duplicate sheetId/name/rid or a missing/non-worksheet target must never
+    // let two model sheets bind to the same worksheet part.
+    let meta_rels = if rels_xml.is_empty() {
+        None
+    } else {
+        Some(rels_xml.as_str())
+    };
+    let meta = WorkbookMeta::parse(&workbook_xml, meta_rels)?;
+    let meta_unresolved = orig.len() != meta.sheets.len()
+        || meta
+            .sheets
+            .iter()
+            .any(|sheet| sheet.ambiguous || sheet.target.is_none());
+    let unresolved = meta_unresolved
+        || orig.iter().any(|o| {
+            o.rid.is_empty()
+                || rels.ambiguous.contains(&o.rid)
+                || !rels.worksheet_targets.contains_key(&o.rid)
+        });
     if unresolved {
-        return Ok(preserve_only_bindings(&orig, &rels, sheet));
+        return Ok(preserve_only_bindings(&orig, &rels, &meta, sheet));
     }
 
     let mut max_sheet_num = max_sheet_number(entries);
@@ -120,14 +135,17 @@ pub fn resolve_bindings(
     let mut used = vec![false; orig.len()];
     let mut bindings: Vec<SheetBinding> = Vec::with_capacity(sheet.worksheets.len());
 
-    // Pass 1 — exact name match (add/delete keep surviving names stable).
+    // Pass 1 — exact name match via WorkbookMeta's unique-identity resolver
+    // (add/delete keep surviving names stable; reordered sheets keep their own
+    // parts).
     for ws in &sheet.worksheets {
-        if let Some(i) = orig
-            .iter()
-            .enumerate()
-            .find(|(i, o)| !used[*i] && o.name == ws.name)
-            .map(|(i, _)| i)
-        {
+        let hit = meta.sheet_by_name(&ws.name).and_then(|resolved| {
+            orig.iter()
+                .enumerate()
+                .find(|(i, o)| !used[*i] && o.rid == resolved.rid)
+                .map(|(i, _)| i)
+        });
+        if let Some(i) = hit {
             used[i] = true;
             bindings.push(bind_reused(
                 &orig[i],
@@ -186,12 +204,18 @@ pub fn resolve_bindings(
 fn preserve_only_bindings(
     orig: &[OrigSheet],
     rels: &WorkbookRels,
+    meta: &WorkbookMeta,
     sheet: &Spreadsheet,
 ) -> WorkbookResolution {
     let mut bindings = Vec::with_capacity(sheet.worksheets.len());
     for ws in &sheet.worksheets {
-        let hit = orig.iter().find(|o| {
-            rels.worksheet_targets.contains_key(&o.rid) && o.name == ws.name
+        // Resolve through WorkbookMeta: ambiguous names/ids/targets return None
+        // and are skipped instead of binding the first lookalike part.
+        let hit = meta.sheet_by_name(&ws.name).and_then(|resolved| {
+            if !rels.worksheet_targets.contains_key(&resolved.rid) {
+                return None;
+            }
+            orig.iter().find(|o| o.rid == resolved.rid)
         });
         match hit {
             Some(o) => bindings.push(bind_reused(

@@ -9,12 +9,18 @@ use serde::Deserialize;
 use std::sync::Arc;
 use uuid::Uuid;
 
-use super::ProjectService;
+use super::{Project, ProjectService};
 use crate::security::auth_api::types::AuthenticatedUser;
 
 #[derive(Deserialize)]
 pub struct TaskFilterParams {
     status: Option<String>,
+    project_id: Option<Uuid>,
+}
+
+#[derive(Deserialize, Default)]
+pub struct ProjectUiParams {
+    project_id: Option<Uuid>,
 }
 
 fn user_org(user: &AuthenticatedUser) -> Uuid {
@@ -44,7 +50,7 @@ fn render_task_row(
     id: Uuid,
 ) -> String {
     format!(
-        "<tr><td>{}</td><td>{}</td><td>{}</td><td>{}%</td><td>{}</td><td><button class='card-btn' data-task-id='{}' onclick='selectTask(this.dataset.taskId)' title='Details'><svg width='14' height='14' viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='2'><circle cx='12' cy='12' r='10'/><line x1='12' y1='16' x2='12' y2='12'/><line x1='12' y1='8' x2='12.01' y2='8'/></svg></button></td></tr>",
+        "<tr><td>{}</td><td>{}</td><td>{}</td><td>{}%</td><td>{}</td><td><button class='card-btn' data-task-id='{}' onclick='selectTask(this.dataset.taskId)' title='Details' data-i18n-title='project-action-details' aria-label='Details' data-i18n-aria-label='project-action-details'><svg width='14' height='14' viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='2'><circle cx='12' cy='12' r='10'/><line x1='12' y1='16' x2='12' y2='12'/><line x1='12' y1='8' x2='12.01' y2='8'/></svg></button></td></tr>",
         escape_html(name),
         escape_html(start_date),
         escape_html(end_date),
@@ -93,14 +99,35 @@ async fn project_new_form() -> Html<&'static str> {
     // start_date, end_date), so this form submits via fetch instead of a
     // plain HTML form (which would send form-encoded data to the wrong URL).
     Html(
-        r##"<div class="project-form"><h3>New Project</h3><div class="form-group"><label>Project Name</label><input type="text" id="new-project-name" class="form-input" required placeholder="Enter project name"></div><div class="form-group"><label>Description</label><textarea id="new-project-description" class="form-textarea" rows="3" placeholder="Project description..."></textarea></div><div class="form-group"><label>Start Date</label><input type="date" id="new-project-start" class="form-input"></div><div class="form-group"><label>End Date</label><input type="date" id="new-project-end" class="form-input"></div><div class="form-actions"><button type="button" class="form-btn secondary" onclick="closeProjectModal()">Cancel</button><button type="button" class="form-btn primary" onclick="createProjectFromForm()">Create Project</button></div></div>"##,
+        r##"<div class="project-form"><h3 data-i18n="project-form-title">New Project</h3><div class="form-group"><label data-i18n="project-form-name">Project Name</label><input type="text" id="new-project-name" class="form-input" required placeholder="Enter project name" data-i18n-placeholder="project-form-name-placeholder"></div><div class="form-group"><label data-i18n="project-form-description">Description</label><textarea id="new-project-description" class="form-textarea" rows="3" placeholder="Project description..." data-i18n-placeholder="project-form-description-placeholder"></textarea></div><div class="form-group"><label data-i18n="project-form-start">Start Date</label><input type="date" id="new-project-start" class="form-input"></div><div class="form-group"><label data-i18n="project-form-end">End Date</label><input type="date" id="new-project-end" class="form-input"></div><div class="form-actions"><button type="button" class="form-btn secondary" onclick="closeProjectModal()" data-i18n="action-cancel">Cancel</button><button type="button" class="form-btn primary" onclick="createProjectFromForm()" data-i18n="project-form-create">Create Project</button></div></div>"##,
     )
 }
 
 async fn task_new_form() -> Html<&'static str> {
     Html(
-        r##"<div class="task-form"><h3>New Task</h3><form hx-post="/projects/{project_id}/tasks" hx-target="#gantt-table-body" hx-swap="innerHTML" hx-on::after-request="if(event.detail.successful){closeTaskModal();htmx.trigger('body','projectSelected')}"><div class="form-group"><label>Task Name</label><input type="text" name="name" class="form-input" required placeholder="Enter task name"></div><div class="form-row"><div class="form-group"><label>Start Date</label><input type="date" name="start_date" class="form-input"></div><div class="form-group"><label>End Date</label><input type="date" name="end_date" class="form-input"></div></div><div class="form-group"><label>Progress (%)</label><input type="number" name="percent_complete" class="form-input" value="0" min="0" max="100"></div><div class="form-actions"><button type="button" class="form-btn secondary" onclick="closeTaskModal()">Cancel</button><button type="submit" class="form-btn primary">Create Task</button></div></form></div>"##,
+        r##"<div class="task-form"><h3 data-i18n="project-task-form-title">New Task</h3><div class="form-group"><label data-i18n="project-col-task-name">Task Name</label><input type="text" id="new-task-name" class="form-input" required placeholder="Enter task name" data-i18n-placeholder="project-task-form-name-placeholder"></div><div class="form-group"><label data-i18n="project-task-type">Task type</label><select id="new-task-type" class="form-input"><option value="task" data-i18n="project-task-type-task">Task</option><option value="milestone" data-i18n="project-task-type-milestone">Milestone</option></select></div><div class="form-row"><div class="form-group"><label data-i18n="project-col-start">Start Date</label><input type="date" id="new-task-start" class="form-input"></div><div class="form-group"><label data-i18n="project-col-finish">End Date</label><input type="date" id="new-task-end" class="form-input"></div></div><div class="form-group"><label data-i18n="project-task-form-progress">Progress (%)</label><input type="number" id="new-task-progress" class="form-input" value="0" min="0" max="100"></div><div class="form-actions"><button type="button" class="form-btn secondary" onclick="closeProjectModal()" data-i18n="action-cancel">Cancel</button><button type="button" class="form-btn primary" onclick="createTask()" data-i18n="project-task-form-create">Create Task</button></div></div>"##,
     )
+}
+
+async fn selected_project(
+    service: &ProjectService,
+    user: &AuthenticatedUser,
+    requested: Option<Uuid>,
+) -> Option<Project> {
+    let projects = service.get_projects_for_organization(user_org(user)).await;
+    if let Some(project_id) = requested {
+        if let Some(found) = projects.iter().find(|project| project.id == project_id) {
+            return Some(found.clone());
+        }
+    }
+    projects.into_iter().next()
+}
+
+fn normalized_status_filter(raw: &str) -> String {
+    raw.trim()
+        .to_ascii_lowercase()
+        .replace('_', "-")
+        .replace(' ', "-")
 }
 
 async fn project_tasks_fragment(
@@ -108,24 +135,23 @@ async fn project_tasks_fragment(
     Extension(user): Extension<AuthenticatedUser>,
     Query(params): Query<TaskFilterParams>,
 ) -> Result<Html<String>, (StatusCode, String)> {
-    let projects = service.get_projects_for_organization(user_org(&user)).await;
-    if projects.is_empty() {
+    let Some(project) = selected_project(&service, &user, params.project_id).await else {
         return Ok(Html(
-            "<tr><td colspan='6'>No projects available</td></tr>".to_string(),
+            "<tr><td colspan='6' data-i18n='project-list-empty' role='status'>No projects found</td></tr>".to_string(),
         ));
-    }
-    let project_id = projects[0].id;
+    };
+    let project_id = project.id;
     let tasks = service.get_tasks_for_project(project_id).await;
+    let status_filter = normalized_status_filter(params.status.as_deref().unwrap_or(""));
     let rows: String = tasks
         .iter()
         .map(|t| {
-            let status_label = match t.percent_complete {
-                0..=10 => "Not Started",
-                11..=90 => "In Progress",
-                _ => "Completed",
+            let status_key = match t.percent_complete {
+                0..=10 => "not-started",
+                11..=90 => "in-progress",
+                _ => "completed",
             };
-            let status_filter = params.status.as_deref().unwrap_or("");
-            if !status_filter.is_empty() && status_label != status_filter {
+            if !status_filter.is_empty() && status_filter != status_key {
                 return String::new();
             }
             let assignees = t
@@ -150,14 +176,14 @@ async fn project_tasks_fragment(
 async fn project_gantt_fragment(
     State(service): State<Arc<ProjectService>>,
     Extension(user): Extension<AuthenticatedUser>,
+    Query(params): Query<ProjectUiParams>,
 ) -> Result<Html<String>, (StatusCode, String)> {
-    let projects = service.get_projects_for_organization(user_org(&user)).await;
-    if projects.is_empty() {
+    let Some(project) = selected_project(&service, &user, params.project_id).await else {
         return Ok(Html(
-            "<div class='gantt-empty'>Select a project to view Gantt chart</div>".to_string(),
+            "<div class='gantt-empty' role='status' data-i18n='project-gantt-empty'>Select a project to view Gantt chart</div>".to_string(),
         ));
-    }
-    let project_id = projects[0].id;
+    };
+    let project_id = project.id;
     match service.get_gantt_chart_data(project_id).await {
         Some(data) => {
             let bars: String = data
@@ -171,7 +197,7 @@ async fn project_gantt_fragment(
             )))
         }
         None => Ok(Html(
-            "<div class='gantt-empty'>No Gantt data available</div>".to_string(),
+            "<div class='gantt-empty' role='status' data-i18n='project-gantt-no-data'>No Gantt data available</div>".to_string(),
         )),
     }
 }
@@ -179,14 +205,14 @@ async fn project_gantt_fragment(
 async fn project_timeline_fragment(
     State(service): State<Arc<ProjectService>>,
     Extension(user): Extension<AuthenticatedUser>,
+    Query(params): Query<ProjectUiParams>,
 ) -> Result<Html<String>, (StatusCode, String)> {
-    let projects = service.get_projects_for_organization(user_org(&user)).await;
-    if projects.is_empty() {
+    let Some(project) = selected_project(&service, &user, params.project_id).await else {
         return Ok(Html(
-            "<div class='timeline-empty'>Select a project to view timeline</div>".to_string(),
+            "<div class='timeline-empty' role='status' data-i18n='project-timeline-empty'>Select a project to view timeline</div>".to_string(),
         ));
-    }
-    let project_id = projects[0].id;
+    };
+    let project_id = project.id;
     match service.get_timeline_view(project_id).await {
         Some(view) => {
             let items: String = view
@@ -199,7 +225,7 @@ async fn project_timeline_fragment(
             Ok(Html(format!("<div class='timeline-view'>{}</div>", items)))
         }
         None => Ok(Html(
-            "<div class='timeline-empty'>No timeline data available</div>".to_string(),
+            "<div class='timeline-empty' role='status' data-i18n='project-timeline-no-data'>No timeline data available</div>".to_string(),
         )),
     }
 }
@@ -207,14 +233,14 @@ async fn project_timeline_fragment(
 async fn project_tasks_list_fragment(
     State(service): State<Arc<ProjectService>>,
     Extension(user): Extension<AuthenticatedUser>,
+    Query(params): Query<ProjectUiParams>,
 ) -> Result<Html<String>, (StatusCode, String)> {
-    let projects = service.get_projects_for_organization(user_org(&user)).await;
-    if projects.is_empty() {
+    let Some(project) = selected_project(&service, &user, params.project_id).await else {
         return Ok(Html(
-            "<div class='list-empty'>No tasks available</div>".to_string(),
+            "<div class='list-empty' role='status' data-i18n='project-empty-tasks-found'>No tasks found</div>".to_string(),
         ));
-    }
-    let project_id = projects[0].id;
+    };
+    let project_id = project.id;
     let tasks = service.get_tasks_for_project(project_id).await;
     let items: String = tasks.iter().map(|t| {
         let assignees = t
@@ -301,5 +327,12 @@ mod escaping_tests {
             "raw timeline title reached the fragment: {item}"
         );
         assert!(item.contains("&lt;script&gt;alert(1)&lt;/script&gt;"));
+    }
+
+    #[test]
+    fn status_filter_accepts_labels_and_canonical_keys() {
+        assert_eq!(normalized_status_filter("In Progress"), "in-progress");
+        assert_eq!(normalized_status_filter("not_started"), "not-started");
+        assert_eq!(normalized_status_filter("  Completed "), "completed");
     }
 }

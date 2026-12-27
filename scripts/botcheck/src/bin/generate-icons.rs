@@ -51,7 +51,8 @@ fn parse_args() -> Result<(PathBuf, Option<PathBuf>, Option<PathBuf>, bool), Str
 fn read_inputs(root: &Path, catalog: &Path) -> Result<(HashMap<String, App>, Vec<Row>), String> {
     let source = fs::read_to_string(root.join("botui/ui/suite/js/window-manager/01_registry.js"))
         .map_err(|e| format!("could not read app registry: {e}"))?;
-    let re = Regex::new(r#"id:\s*"([^"]+)".*?color:\s*"([^"]+)".*?icon:\s*'([^']*)'"#).unwrap();
+    let re = Regex::new(r#"id:\s*"([^"]+)".*?color:\s*"([^"]+)".*?icon:\s*'([^']*)'"#)
+        .map_err(|e| format!("invalid registry pattern: {e}"))?;
     let mut apps = HashMap::new();
     for line in source.lines() {
         if let Some(c) = re.captures(line) {
@@ -177,9 +178,24 @@ fn app_svg(app: &App) -> String {
     };
     format!("<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"256\" height=\"256\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"{color}\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\">{}{}</svg>\n", app.icon, "")
 }
+fn tint_image(image: &RgbaImage, tint: [u8; 3]) -> RgbaImage {
+    let mut img = image.clone();
+    for p in img.pixels_mut() {
+        if p[3] != 0 {
+            let lum = (u32::from(p[0]) * 299 + u32::from(p[1]) * 587 + u32::from(p[2]) * 114) / 1000;
+            for c in 0..3 {
+                let base = u32::from(p[c]) as f32 * 0.25;
+                let color = (u32::from(tint[c]) * lum / 255) as f32 * 0.75;
+                p[c] = (base + color) as u8;
+            }
+        }
+    }
+    img
+}
 fn run() -> Result<(), String> {
     let (root, out, catalog, validate_only) = parse_args()?;
-    let (apps, rows) = read_inputs(&root, catalog.as_ref().unwrap())?;
+    let catalog = catalog.ok_or("a catalog path is required")?;
+    let (apps, rows) = read_inputs(&root, &catalog)?;
     if validate_only {
         println!("catalog valid: {} apps", rows.len());
         return Ok(());
@@ -224,24 +240,20 @@ fn run() -> Result<(), String> {
         let tint = color(&app.color);
         let images = SIZES
             .iter()
-            .map(|size| {
-                let mut img = base_sizes[size].clone();
-                for p in img.pixels_mut() {
-                    if p[3] != 0 {
-                        let lum =
-                            (p[0] as u32 * 299 + p[1] as u32 * 587 + p[2] as u32 * 114) / 1000;
-                        for c in 0..3 {
-                            p[c] = (p[c] as f32 * 0.25 + (tint[c] as u32 * lum / 255) as f32 * 0.75)
-                                as u8;
-                        }
-                    }
-                }
-                Ok((*size, png_bytes(&img)?))
-            })
+            .map(|size| Ok((*size, png_bytes(&tint_image(&base_sizes[size], tint))?)))
             .collect::<Result<Vec<_>, String>>()?;
         write_ico(
             &apps_dir.join(format!("general-bots-{}.ico", row.id)),
             &images,
+        )?;
+        let mut app_icns = Vec::new();
+        for (size, kind) in ICNS {
+            let resized = image::imageops::resize(&base, size, size, FilterType::Triangle);
+            app_icns.push((kind, png_bytes(&tint_image(&resized, tint))?));
+        }
+        write_icns(
+            &apps_dir.join(format!("general-bots-{}.icns", row.id)),
+            &app_icns,
         )?;
     }
     println!(

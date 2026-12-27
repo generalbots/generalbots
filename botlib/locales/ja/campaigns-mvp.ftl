@@ -1,0 +1,27 @@
+# General Bots — ja — キャンペーン MVP (#4732)
+campaigns-mvp-channel-email = 📧 メール
+campaigns-mvp-channel-whatsapp = 💬 WhatsApp
+campaigns-mvp-channel-instagram = 📸 Instagram
+campaigns-mvp-channel-facebook = 📘 Facebook
+campaigns-mvp-channel-multi = 🔄 マルチチャネル
+campaigns-mvp-name-placeholder = 例：ウェルカムシリーズ
+campaigns-mvp-subject = 件名
+campaigns-mvp-subject-placeholder = 例：{{name}} 様限定の特別オファー
+campaigns-mvp-editor-placeholder = ここにメッセージを入力…
+campaigns-mvp-toolbar-bold = 太字
+campaigns-mvp-toolbar-italic = 斜体
+campaigns-mvp-toolbar-underline = 下線
+campaigns-mvp-toolbar-heading = 見出し
+campaigns-mvp-toolbar-subheading = 小見出し
+campaigns-mvp-toolbar-bullets = 箇条書き
+campaigns-mvp-toolbar-numbers = 番号付きリスト
+campaigns-mvp-toolbar-link = リンク
+campaigns-mvp-toolbar-clear = 書式をクリア
+campaigns-mvp-toolbar-ai-write = ✨ AI 作成
+campaigns-mvp-toolbar-ai-image = 🖼 AI 画像
+campaigns-mvp-toolbar-variables = 変数:
+campaigns-mvp-preview-title = 📺 チャネルプレビュー
+campaigns-mvp-preview-final-placeholder = ここにプレビューが表示されます
+campaigns-mvp-device-desktop = 🖥 デスクトップ
+campaigns-mvp-to-ig = 🚀 IG に投稿
+campaigns-mvp-media-empty = 画像はまだありません — 🖼 AI 画像をクリックしてください。

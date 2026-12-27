@@ -12,16 +12,19 @@
 <script src="/suite/kyc/kyc-review-nav.js?v=2"></script>
 <script src="/suite/kyc/kyc-review.js?v=5"></script>
 <script src="/suite/kyc/kyc.js?v=4"></script>
+<script src="/suite/kyc/kyc-mvp.js?v=1"></script>
 
 <div class="kyc-container" data-gb-app="kyc">
     <header class="kyc-header">
         <h1 data-i18n="kyc-dashboard-title">KYC Dashboard</h1>
         <div class="kyc-header-actions">
+            <button type="button" class="kyc-btn kyc-btn-primary" data-kyc-action="new-verification"
+                    data-i18n="kyc-mvp-new-verification">New verification</button>
             <button type="button" class="gb-entity-chat-trigger" id="kyc-ask-chat"
                     data-i18n="kyc-ask-chat" data-i18n-aria-label="kyc-ask-chat">Ask about this step</button>
             <button type="button" class="kyc-btn" data-kyc-action="refresh-all">
                 <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 12a9 9 0 11-6.22-8.56"/><path d="M21 3v6h-6"/></svg>
-                Refresh
+                <span data-i18n="action-refresh">Refresh</span>
             </button>
         </div>
     </header>
@@ -30,7 +33,7 @@
         <div class="kyc-stat-card"><span class="kyc-stat-label" data-i18n="label-pending">Pending</span><span class="kyc-stat-value yellow" id="kyc-stat-pending">0</span></div>
         <div class="kyc-stat-card"><span class="kyc-stat-label" data-i18n="kyc-stat-verified">Verified</span><span class="kyc-stat-value green" id="kyc-stat-verified">0</span></div>
         <div class="kyc-stat-card"><span class="kyc-stat-label" data-i18n="status-failed">Failed</span><span class="kyc-stat-value red" id="stat-failed">0</span></div>
-        <div class="kyc-stat-card"><span class="kyc-stat-label">Total</span><span class="kyc-stat-value blue" id="stat-total">0</span></div>
+        <div class="kyc-stat-card"><span class="kyc-stat-label" data-i18n="kyc-mvp-total">Total</span><span class="kyc-stat-value blue" id="stat-total">0</span></div>
     </div>
 
     <nav class="kyc-tabs" role="tablist" aria-label="KYC sections">
@@ -54,7 +57,10 @@
             <div class="kyc-table-wrapper">
                 <div class="kyc-signature-head">
                     <h3 id="kyc-awaiting-heading" data-i18n="kyc-documents-awaiting-signature">Documents Awaiting Signature</h3>
-                    <button type="button" class="kyc-btn" data-kyc-action="refresh-signatures" data-i18n="action-refresh">Refresh</button>
+                    <div class="kyc-signature-actions">
+                        <button type="button" class="kyc-btn kyc-btn-primary" data-kyc-action="new-signature" data-i18n="kyc-mvp-new-signature">New signature request</button>
+                        <button type="button" class="kyc-btn" data-kyc-action="refresh-signatures" data-i18n="action-refresh">Refresh</button>
+                    </div>
                 </div>
                 <div class="kyc-table-scroll" tabindex="0" role="region" aria-labelledby="kyc-awaiting-heading">
                     <table class="kyc-table">
@@ -108,6 +114,10 @@
         </div>
 
         <div class="kyc-panel" id="kyc-panel-certificates" role="tabpanel" aria-labelledby="kyc-tab-certificates" hidden>
+            <div class="kyc-signature-head kyc-panel-toolbar">
+                <h3 data-i18n="learn-certificates">Certificates</h3>
+                <button type="button" class="kyc-btn kyc-btn-primary" data-kyc-action="new-certificate" data-i18n="kyc-mvp-issue-certificate">Issue certificate</button>
+            </div>
             <div class="kyc-grid" id="kyc-certificates-grid">
                 <div class="kyc-empty"><div class="kyc-empty-icon" aria-hidden="true" data-icon="files" data-icon-size="34"></div><h3 data-i18n="label-loading">Loading...</h3><p data-i18n="kyc-loading-certificate-data">Fetching certificate data</p></div>
             </div>
@@ -129,10 +139,10 @@
             <div class="kyc-form-group">
                 <label data-i18n="kyc-label-validity-period-days" for="renew-validity">Validity Period (days)</label>
                 <select id="renew-validity">
-                    <option value="30">30 days</option>
-                    <option value="90" selected>90 days</option>
-                    <option value="180">180 days</option>
-                    <option value="365">365 days</option>
+                    <option value="30" data-i18n="kyc-mvp-days-30">30 days</option>
+                    <option value="90" selected data-i18n="kyc-mvp-days-90">90 days</option>
+                    <option value="180" data-i18n="kyc-mvp-days-180">180 days</option>
+                    <option value="365" data-i18n="kyc-mvp-days-365">365 days</option>
                 </select>
             </div>
             <div class="kyc-form-actions">
@@ -140,6 +150,172 @@
                 <button type="button" class="kyc-btn kyc-btn-primary" data-kyc-action="renew-cert" data-i18n="kyc-action-renew">Renew</button>
             </div>
         </div>
+    </div>
+</div>
+
+<div class="kyc-modal-overlay" id="new-verification-modal" role="dialog" aria-modal="true" aria-labelledby="new-verification-title">
+    <div class="kyc-modal">
+        <div class="kyc-modal-header">
+            <h3 id="new-verification-title" data-i18n="kyc-mvp-create-verification-title">New verification request</h3>
+            <button type="button" class="kyc-modal-close" data-kyc-action="hide-modal" data-kyc-modal="new-verification-modal" data-i18n-aria-label="action-close" data-i18n-title="action-close">&times;</button>
+        </div>
+        <form class="kyc-modal-body" id="kyc-new-verification-form">
+            <div class="kyc-form-group">
+                <label for="kyc-new-legal-name" data-i18n="kyc-mvp-legal-name">Legal name</label>
+                <input type="text" id="kyc-new-legal-name" name="legal_name" required maxlength="200" autocomplete="off">
+            </div>
+            <div class="kyc-form-group">
+                <label for="kyc-new-tax-id" data-i18n="kyc-mvp-tax-id">Tax ID</label>
+                <input type="text" id="kyc-new-tax-id" name="tax_id" maxlength="50" autocomplete="off">
+            </div>
+            <div class="kyc-form-group">
+                <label for="kyc-new-email" data-i18n="kyc-mvp-email">Email</label>
+                <input type="email" id="kyc-new-email" name="email" maxlength="255" autocomplete="off">
+            </div>
+            <div class="kyc-form-group">
+                <label for="kyc-new-workflow" data-i18n="kyc-mvp-workflow-name">Workflow name</label>
+                <input type="text" id="kyc-new-workflow" name="workflow_name" maxlength="100" autocomplete="off">
+            </div>
+            <div class="kyc-form-group">
+                <label for="kyc-new-doc-type" data-i18n="kyc-mvp-document-type">Document type</label>
+                <select id="kyc-new-doc-type" name="document_type">
+                    <option value="" data-i18n="kyc-mvp-doc-none">No document yet</option>
+                    <option value="passport" data-i18n="kyc-mvp-doc-passport">Passport</option>
+                    <option value="national_id" data-i18n="kyc-mvp-doc-national-id">National ID</option>
+                    <option value="drivers_license" data-i18n="kyc-mvp-doc-drivers-license">Driver's licence</option>
+                    <option value="proof_of_address" data-i18n="kyc-mvp-doc-proof-of-address">Proof of address</option>
+                    <option value="selfie" data-i18n="kyc-mvp-doc-selfie">Selfie</option>
+                    <option value="business_registration" data-i18n="kyc-mvp-doc-business-registration">Business registration</option>
+                    <option value="tax_id" data-i18n="kyc-mvp-doc-tax-id">Tax ID document</option>
+                    <option value="other" data-i18n="kyc-mvp-doc-other">Other</option>
+                </select>
+            </div>
+            <div class="kyc-form-group">
+                <label for="kyc-new-doc-number" data-i18n="kyc-mvp-document-number">Document number</label>
+                <input type="text" id="kyc-new-doc-number" name="document_number" maxlength="100" autocomplete="off">
+            </div>
+            <div class="kyc-form-group">
+                <label for="kyc-new-doc-expiry" data-i18n="kyc-mvp-document-expiry">Expiry date</label>
+                <input type="date" id="kyc-new-doc-expiry" name="document_expiry">
+            </div>
+            <div class="kyc-form-actions">
+                <button type="button" class="kyc-btn" data-kyc-action="hide-modal" data-kyc-modal="new-verification-modal" data-i18n="action-cancel">Cancel</button>
+                <button type="submit" class="kyc-btn kyc-btn-primary" data-i18n="kyc-mvp-create">Create</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<div class="kyc-modal-overlay" id="add-document-modal" role="dialog" aria-modal="true" aria-labelledby="add-document-title">
+    <div class="kyc-modal">
+        <div class="kyc-modal-header">
+            <h3 id="add-document-title" data-i18n="kyc-mvp-add-document-title">Add verification document</h3>
+            <button type="button" class="kyc-modal-close" data-kyc-action="hide-modal" data-kyc-modal="add-document-modal" data-i18n-aria-label="action-close" data-i18n-title="action-close">&times;</button>
+        </div>
+        <form class="kyc-modal-body" id="kyc-add-document-form">
+            <input type="hidden" id="kyc-add-doc-case">
+            <div class="kyc-form-group">
+                <label for="kyc-add-doc-type" data-i18n="kyc-mvp-document-type">Document type</label>
+                <select id="kyc-add-doc-type" name="document_type">
+                    <option value="proof_of_address" data-i18n="kyc-mvp-doc-proof-of-address">Proof of address</option>
+                    <option value="passport" data-i18n="kyc-mvp-doc-passport">Passport</option>
+                    <option value="national_id" data-i18n="kyc-mvp-doc-national-id">National ID</option>
+                    <option value="selfie" data-i18n="kyc-mvp-doc-selfie">Selfie</option>
+                    <option value="other" data-i18n="kyc-mvp-doc-other">Other</option>
+                </select>
+            </div>
+            <div class="kyc-form-group">
+                <label for="kyc-add-doc-number" data-i18n="kyc-mvp-document-number">Document number</label>
+                <input type="text" id="kyc-add-doc-number" name="document_number" required maxlength="100" autocomplete="off">
+            </div>
+            <div class="kyc-form-group">
+                <label for="kyc-add-doc-expiry" data-i18n="kyc-mvp-document-expiry">Expiry date</label>
+                <input type="date" id="kyc-add-doc-expiry" name="expiry_date">
+            </div>
+            <div class="kyc-form-group">
+                <label for="kyc-add-doc-status" data-i18n="kyc-mvp-document-status">Document state</label>
+                <select id="kyc-add-doc-status" name="status">
+                    <option value="pending" data-i18n="kyc-mvp-doc-status-pending">Pending</option>
+                    <option value="verified" data-i18n="kyc-mvp-doc-status-verified">Verified</option>
+                    <option value="missing" data-i18n="kyc-mvp-doc-status-missing">Missing</option>
+                    <option value="expired" data-i18n="kyc-mvp-doc-status-expired">Expired</option>
+                </select>
+            </div>
+            <div class="kyc-form-group">
+                <label for="kyc-add-doc-image" data-i18n="kyc-mvp-document-image">Evidence path</label>
+                <input type="text" id="kyc-add-doc-image" name="image_url" maxlength="300" autocomplete="off">
+            </div>
+            <div class="kyc-form-actions">
+                <button type="button" class="kyc-btn" data-kyc-action="hide-modal" data-kyc-modal="add-document-modal" data-i18n="action-cancel">Cancel</button>
+                <button type="submit" class="kyc-btn kyc-btn-primary" data-i18n="kyc-mvp-add-document">Add document</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<div class="kyc-modal-overlay" id="new-signature-modal" role="dialog" aria-modal="true" aria-labelledby="new-signature-title">
+    <div class="kyc-modal">
+        <div class="kyc-modal-header">
+            <h3 id="new-signature-title" data-i18n="kyc-mvp-create-signature-title">New signature request</h3>
+            <button type="button" class="kyc-modal-close" data-kyc-action="hide-modal" data-kyc-modal="new-signature-modal" data-i18n-aria-label="action-close" data-i18n-title="action-close">&times;</button>
+        </div>
+        <form class="kyc-modal-body" id="kyc-new-signature-form">
+            <div class="kyc-form-group">
+                <label for="kyc-sig-doc-type" data-i18n="kyc-mvp-document-type">Document type</label>
+                <select id="kyc-sig-doc-type" name="document_type">
+                    <option value="other" data-i18n="kyc-mvp-doc-other">Other</option>
+                    <option value="contract" data-i18n="kyc-mvp-doc-contract">Contract</option>
+                </select>
+            </div>
+            <div class="kyc-form-group">
+                <label for="kyc-sig-doc-name" data-i18n="kyc-mvp-document-name">Document name</label>
+                <input type="text" id="kyc-sig-doc-name" name="document_name" required maxlength="100" autocomplete="off">
+            </div>
+            <div class="kyc-form-group">
+                <label for="kyc-sig-signer-name" data-i18n="kyc-mvp-signer-name">Signer name</label>
+                <input type="text" id="kyc-sig-signer-name" name="signer_name" required maxlength="200" autocomplete="off">
+            </div>
+            <div class="kyc-form-group">
+                <label for="kyc-sig-signer-email" data-i18n="kyc-mvp-signer-email">Signer email</label>
+                <input type="email" id="kyc-sig-signer-email" name="signer_email" maxlength="255" autocomplete="off">
+            </div>
+            <div class="kyc-form-actions">
+                <button type="button" class="kyc-btn" data-kyc-action="hide-modal" data-kyc-modal="new-signature-modal" data-i18n="action-cancel">Cancel</button>
+                <button type="submit" class="kyc-btn kyc-btn-primary" data-i18n="kyc-mvp-create">Create</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<div class="kyc-modal-overlay" id="new-certificate-modal" role="dialog" aria-modal="true" aria-labelledby="new-certificate-title">
+    <div class="kyc-modal">
+        <div class="kyc-modal-header">
+            <h3 id="new-certificate-title" data-i18n="kyc-mvp-issue-certificate-title">Issue certificate</h3>
+            <button type="button" class="kyc-modal-close" data-kyc-action="hide-modal" data-kyc-modal="new-certificate-modal" data-i18n-aria-label="action-close" data-i18n-title="action-close">&times;</button>
+        </div>
+        <form class="kyc-modal-body" id="kyc-new-certificate-form">
+            <div class="kyc-form-group">
+                <label for="kyc-cert-subject" data-i18n="kyc-mvp-subject">Subject</label>
+                <input type="text" id="kyc-cert-subject" name="subject" required maxlength="200" autocomplete="off">
+            </div>
+            <div class="kyc-form-group">
+                <label for="kyc-cert-issuer" data-i18n="kyc-mvp-issuer">Issuer</label>
+                <input type="text" id="kyc-cert-issuer" name="issuer" maxlength="200" autocomplete="off">
+            </div>
+            <div class="kyc-form-group">
+                <label for="kyc-cert-validity" data-i18n="kyc-mvp-validity-days">Validity Period (days)</label>
+                <select id="kyc-cert-validity" name="validity_days">
+                    <option value="30" data-i18n="kyc-mvp-days-30">30 days</option>
+                    <option value="90" data-i18n="kyc-mvp-days-90">90 days</option>
+                    <option value="180" data-i18n="kyc-mvp-days-180">180 days</option>
+                    <option value="365" selected data-i18n="kyc-mvp-days-365">365 days</option>
+                </select>
+            </div>
+            <div class="kyc-form-actions">
+                <button type="button" class="kyc-btn" data-kyc-action="hide-modal" data-kyc-modal="new-certificate-modal" data-i18n="action-cancel">Cancel</button>
+                <button type="submit" class="kyc-btn kyc-btn-primary" data-i18n="kyc-mvp-issue-certificate">Issue certificate</button>
+            </div>
+        </form>
     </div>
 </div>
 

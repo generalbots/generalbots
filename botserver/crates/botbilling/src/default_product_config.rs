@@ -20,6 +20,10 @@ pub fn default_product_config() -> ProductConfig {
             emails_per_day: LimitValue::Limited(10),
             builds_per_day: LimitValue::Limited(5),
             uploads_per_hour: LimitValue::Limited(5),
+            llm_tokens_per_day: LimitValue::Limited(crate::llm_budget::FREE_LLM_TOKENS_PER_DAY),
+            llm_tokens_per_month: LimitValue::Limited(crate::llm_budget::FREE_LLM_TOKENS_PER_MONTH),
+            llm_spend_micros_per_day: LimitValue::Limited(crate::llm_budget::FREE_LLM_SPEND_MICROS_PER_DAY),
+            llm_spend_micros_per_month: LimitValue::Limited(crate::llm_budget::FREE_LLM_SPEND_MICROS_PER_MONTH),
         },
         features: vec![
             "basic_chat".to_string(),
@@ -50,6 +54,10 @@ pub fn default_product_config() -> ProductConfig {
             emails_per_day: LimitValue::Limited(500),
             builds_per_day: LimitValue::Limited(50),
             uploads_per_hour: LimitValue::Limited(50),
+            llm_tokens_per_day: LimitValue::Limited(crate::llm_budget::STANDARD_LLM_TOKENS_PER_DAY),
+            llm_tokens_per_month: LimitValue::Limited(crate::llm_budget::STANDARD_LLM_TOKENS_PER_MONTH),
+            llm_spend_micros_per_day: LimitValue::Limited(crate::llm_budget::STANDARD_LLM_SPEND_MICROS_PER_DAY),
+            llm_spend_micros_per_month: LimitValue::Limited(crate::llm_budget::STANDARD_LLM_SPEND_MICROS_PER_MONTH),
         },
         features: vec![
             "basic_chat".to_string(),
@@ -79,6 +87,10 @@ pub fn default_product_config() -> ProductConfig {
             emails_per_day: LimitValue::Unlimited,
             builds_per_day: LimitValue::Unlimited,
             uploads_per_hour: LimitValue::Unlimited,
+            llm_tokens_per_day: LimitValue::Unlimited,
+            llm_tokens_per_month: LimitValue::Unlimited,
+            llm_spend_micros_per_day: LimitValue::Unlimited,
+            llm_spend_micros_per_month: LimitValue::Unlimited,
         },
         features: vec![
             "basic_chat".to_string(),

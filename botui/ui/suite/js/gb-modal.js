@@ -55,6 +55,7 @@ var GBModal = window.GBModal || (function () {
       ".gb-modal-title{margin:0;font-size:var(--id-text-md);font-weight:600;line-height:1.3;}",
       ".gb-modal-message{margin:0;color:var(--id-text);line-height:1.5;white-space:pre-line;overflow-wrap:anywhere;}",
       ".gb-modal-input{width:100%;box-sizing:border-box;height:32px;padding:0 var(--id-space-2);background:var(--id-surface-solid);color:var(--id-ink);border:1px solid var(--id-line);border-radius:var(--id-radius-control);font-family:inherit;font-size:var(--id-text-sm);}",
+      ".gb-modal-textarea{height:auto;min-height:120px;padding:8px var(--id-space-2);line-height:1.45;resize:vertical;}",
       ".gb-modal-input:focus-visible{outline:none;box-shadow:var(--id-focus);border-color:var(--id-accent);}",
       ".gb-modal-actions{display:flex;justify-content:flex-end;gap:var(--id-space-2);flex-wrap:wrap;}",
       ".gb-modal-btn{min-height:30px;padding:0 var(--id-space-3);border:1px solid var(--id-line);border-radius:var(--id-radius-control);background:var(--id-surface-solid);color:var(--id-ink);font-family:inherit;font-size:var(--id-text-sm);cursor:pointer;}",
@@ -71,7 +72,7 @@ var GBModal = window.GBModal || (function () {
 
   function focusables(root) {
     return Array.prototype.slice.call(
-      root.querySelectorAll('button:not([disabled]),input:not([disabled]),[tabindex]:not([tabindex="-1"])')
+      root.querySelectorAll('button:not([disabled]),input:not([disabled]),textarea:not([disabled]),[tabindex]:not([tabindex="-1"])')
     ).filter(function (el) {
       return el.offsetParent !== null || el === document.activeElement;
     });
@@ -189,10 +190,13 @@ var GBModal = window.GBModal || (function () {
     var id = "gb-modal-" + Date.now().toString(36) + "-" + Math.floor(Math.random() * 1000);
     var role = kind === "alert" ? "alertdialog" : "dialog";
     var sensitive = kind === "prompt" && options.password === true;
+    var multiline = kind === "prompt" && options.multiline === true;
     var inputHtml = sensitive
       ? '<input class="gb-modal-input" type="password" autocomplete="current-password" data-gb-modal-input aria-label="' + esc(title) + '" />'
       : kind === "prompt"
-      ? '<input class="gb-modal-input" type="text" data-gb-modal-input aria-label="' + esc(title) + '" value="' + esc(options.defaultValue || "") + '" />'
+      ? (multiline
+        ? '<textarea class="gb-modal-input gb-modal-textarea" rows="6" data-gb-modal-input aria-label="' + esc(title) + '">' + esc(options.defaultValue || "") + '</textarea>'
+        : '<input class="gb-modal-input" type="text" data-gb-modal-input aria-label="' + esc(title) + '" value="' + esc(options.defaultValue || "") + '" />')
       : "";
     var cancelHtml = kind === "alert" ? "" :
       '<button type="button" class="gb-modal-btn" data-gb-modal-cancel>' + esc(cancelLabel) + "</button>";
@@ -209,6 +213,7 @@ var GBModal = window.GBModal || (function () {
     var dialog = {
       kind: kind,
       sensitive: sensitive,
+      multiline: multiline,
       backdrop: backdrop,
       root: backdrop.querySelector(".gb-modal"),
       input: backdrop.querySelector("[data-gb-modal-input]"),
@@ -240,7 +245,11 @@ var GBModal = window.GBModal || (function () {
     if (dialog.input) {
       dialog.input.addEventListener("keydown", function (event) {
         if (window.GBKeyboard && !window.GBKeyboard.commandAllowed(event, { dialog: true, editor: true })) return;
-        if (event.key === "Enter") { event.preventDefault(); accept(dialog); }
+        if (event.key === "Enter") {
+          if (dialog.multiline && !(event.ctrlKey || event.metaKey)) return;
+          event.preventDefault();
+          accept(dialog);
+        }
       });
     }
     backdrop.addEventListener("mousedown", function (event) {
@@ -261,6 +270,7 @@ var GBModal = window.GBModal || (function () {
         var target = event.target;
         var isButton = target && target.tagName === "BUTTON";
         if (isButton) return;
+        if (dialog.multiline && !(event.ctrlKey || event.metaKey)) return;
         event.preventDefault();
         accept(dialog);
         return;

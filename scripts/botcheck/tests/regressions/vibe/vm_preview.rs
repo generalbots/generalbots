@@ -68,6 +68,8 @@ fn static_attributes_resolve_against_root_and_nested_documents() {
     let base = proxy_base();
     let root_html = r##"<!doctype html><html><head>
 <script>window.__early = '<link href="literal.css">';</script>
+<style>.hero { background: url("img/hero.png"); }</style>
+<textarea><img src="literal-textarea.png"></textarea>
 </head><body>
 <link rel="stylesheet" href="style.css">
 <img src='img/logo.png'>
@@ -94,6 +96,8 @@ fn static_attributes_resolve_against_root_and_nested_documents() {
         "href=\"/api/vibe/projects/other/vm-preview?port=1&amp;path=%2F\""
     ));
     assert!(root.contains("window.__early = '<link href=\"literal.css\">';"));
+    assert!(root.contains(".hero { background: url(\"img/hero.png\"); }"));
+    assert!(root.contains("<textarea><img src=\"literal-textarea.png\"></textarea>"));
     assert!(root.contains("<p>src=\"not-an-attribute.png\"</p>"));
     assert!(root.contains("<!-- <img src=\"commented.png\"> -->"));
 
@@ -120,6 +124,10 @@ fn static_attributes_resolve_against_root_and_nested_documents() {
 <a href="#part">Frag</a>
 <a href="mailto:help@example.com">Mail</a>
 <a href="page.html#part">Other</a>
+<a href="items?first=1&amp;second=2&amp;lang=pt">Query entities</a>
+<a href="&#x2F;top.png">Encoded root</a>
+<a href="a&amp;b.png">Encoded path</a>
+<a href="page.html#a&amp;b">Encoded hash</a>
 </body></html>"##;
     let nested =
         preview_html::transform_preview_html(nested_html, &base, "/reports/view.html?tab=summary");
@@ -138,6 +146,12 @@ fn static_attributes_resolve_against_root_and_nested_documents() {
         "href=\"{}#part\"",
         proxied(&base, "/reports/page.html")
     )));
+    assert!(nested.contains(&format!(
+        "href=\"{}\"",
+        proxied(&base, "/reports/items?first=1&second=2&lang=pt")
+    )));
+    assert!(nested.contains(&format!("href=\"{}\"", proxied(&base, "/top.png"))));
+    assert!(nested.contains(&format!("href=\"{}\"", proxied(&base, "/reports/a&b.png"))));
     assert!(nested.contains("var marker = 'href=\"items?page=2\"';"));
     assert!(nested.contains("var docPath = \"/reports/view.html?tab=summary\";"));
     let nested_head_end = nested
@@ -183,6 +197,43 @@ var xhr = new XMLHttpRequest();
 xhr.open("PUT", "items?page=2");
 JSON.stringify(globalThis.recorded);
 "##;
+
+fn script_bodies(html: &str) -> Vec<&str> {
+    let mut bodies = Vec::new();
+    let mut rest = html;
+    while let Some(start) = rest.find("<script>") {
+        let after = &rest[start + "<script>".len()..];
+        let end = after.find("</script>").unwrap_or(after.len());
+        bodies.push(&after[..end]);
+        rest = &after[end..];
+    }
+    bodies
+}
+
+fn run_scripts_with_harness(scripts: &[&str]) -> Vec<Value> {
+    let runtime = Runtime::new().expect("quickjs runtime");
+    runtime.set_memory_limit(64 * 1024 * 1024);
+    let context = Context::full(&runtime).expect("quickjs context");
+    let raw = context.with(|ctx| -> Result<String, String> {
+        ctx.eval::<(), _>(HARNESS_JS)
+            .map_err(|error| format!("load harness: {error}"))?;
+        for script in scripts {
+            ctx.eval::<(), _>(*script)
+                .map_err(|error| format!("load preview script: {error}"))?;
+        }
+        ctx.eval::<String, _>("JSON.stringify(globalThis.recorded)")
+            .map_err(|error| format!("recorded json: {error}"))
+    });
+    let raw = raw.expect("quickjs scripts");
+    let parsed: Value = serde_json::from_str(&raw).expect("recorded json");
+    match parsed {
+        Value::Array(items) => items,
+        _ => {
+            assert!(false, "recorded requests must be a JSON array");
+            Vec::new()
+        }
+    }
+}
 
 fn run_shim(document_path: &str) -> Vec<Value> {
     let base = proxy_base();
@@ -341,6 +392,54 @@ fn shim_routes_early_and_follow_up_requests_for_root_and_nested_documents() {
             relative_items,
         );
     }
+}
+
+#[test]
+fn early_inline_head_request_runs_after_shim_and_is_proxied() {
+    let base = proxy_base();
+    let html = r##"<!doctype html><html><head><script>
+window.fetch("/init", { method: "POST", body: "boot=1" });
+window.fetch("items?page=2", { method: "POST", body: "x=1&y=2" });
+</script><link rel="stylesheet" href="style.css"></head><body>
+<script>window.fetch("later?first=1&second=2");</script>
+</body></html>"##;
+    let transformed = preview_html::transform_preview_html(html, &base, "/reports/view.html?tab=summary");
+    let scripts = script_bodies(&transformed);
+    assert!(scripts.len() >= 3, "shim plus head and body scripts");
+    assert!(scripts[0].contains("gb vm-preview proxy shim"));
+    assert!(scripts[1].contains("window.fetch(\"/init\""));
+    let entries = run_scripts_with_harness(&scripts);
+    assert_eq!(entries.len(), 3, "early and subsequent requests");
+    assert_request(
+        &entries,
+        0,
+        "fetch",
+        "POST",
+        Some("boot=1"),
+        &base,
+        None,
+        "/init",
+    );
+    assert_request(
+        &entries,
+        1,
+        "fetch",
+        "POST",
+        Some("x=1&y=2"),
+        &base,
+        None,
+        "/reports/items?page=2",
+    );
+    assert_request(
+        &entries,
+        2,
+        "fetch",
+        "GET",
+        None,
+        &base,
+        None,
+        "/reports/later?first=1&second=2",
+    );
 }
 
 #[test]

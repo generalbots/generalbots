@@ -26,6 +26,7 @@ pos-chat-note = Only the active checkout step is shared. Payment, customer and r
 pos-empty-setup = No products are configured for this branch. Add products before selling.
 pos-empty-filter = No products match this search or category.
 pos-empty-error = The catalog could not be loaded.
+pos-product-sample = Sample data
 pos-retry = Retry catalog
 pos-unconfirmed = The last confirmation has no response. The cart was preserved.
 pos-checking-sale = Checking whether the sale was recorded…

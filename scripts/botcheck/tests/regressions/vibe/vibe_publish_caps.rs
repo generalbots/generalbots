@@ -401,3 +401,101 @@ fn proxy_boundary_test_uses_updated_constants() {
         "total boundary test scales with updated caps",
     );
 }
+
+#[test]
+fn publish_ui_states_budgets_and_exact_offload_steps() {
+    let guidance = read("botui/ui/suite/vibe/vibe-publish-guidance.js");
+    for (needle, label) in [
+        ("var STATIC_SITE_MAX_BYTES = 256 * 1024 * 1024;", "UI total matches Rust budget"),
+        ("var STATIC_SITE_MAX_FILES = 4000;", "UI file cap matches Rust budget"),
+        (
+            "var STATIC_SITE_MAX_SINGLE_FILE_BYTES = 25 * 1024 * 1024;",
+            "UI per-file cap matches Rust budget",
+        ),
+        ("var PUBLISH_MAX_BYTES = 20 * 1024 * 1024;", "UI source budget matches Rust ceiling"),
+        ("Static website publish limits: 256 MiB total, 4,000 files, ", "UI limits line"),
+        ("25 MiB per file", "UI per-file limit"),
+        ("object storage/CDN", "UI names the offload target"),
+        ("Publish directory to the static root", "UI names the publish root step"),
+        ("export-ignore", "UI names the git export-ignore step"),
+        ("actual bytes/files and the largest directories and files", "UI diagnostics wording"),
+    ] {
+        contains(&guidance, needle, label);
+    }
+
+    let partial = read("botui/ui/suite/partials/vibe.html");
+    contains(&partial, "/suite/vibe/vibe-publish-guidance.js", "Vibe partial loads guidance");
+    let helper_at = partial
+        .find("vibe-publish-guidance.js")
+        .expect("guidance script tag");
+    for later in [
+        "vibe-new-project.js",
+        "dialog-deploy/01_ui.js",
+        "vibe-run-context.js",
+    ] {
+        let at = partial.find(later).unwrap_or_else(|| panic!("missing {later}"));
+        assert!(
+            helper_at < at,
+            "guidance must load before {later} in partials/vibe.html"
+        );
+    }
+    let deploy_html = read("botui/ui/suite/vibe/deploy.html");
+    let deploy_helper_at = deploy_html
+        .find("vibe-publish-guidance.js")
+        .expect("deploy page guidance script tag");
+    let deploy_ui_at = deploy_html
+        .find("dialog-deploy/01_ui.js")
+        .expect("deploy page dialog script tag");
+    assert!(
+        deploy_helper_at < deploy_ui_at,
+        "guidance must load before the deploy dialog on deploy.html"
+    );
+
+    let new_project = read("botui/ui/suite/vibe/vibe-new-project.js");
+    contains(
+        &new_project,
+        "id=\"vnpPublishGuidance\"",
+        "Website New Project shows publish guidance",
+    );
+    contains(
+        &new_project,
+        "VibePublishGuidance",
+        "New Project uses the shared guidance module",
+    );
+
+    let info = read("botui/ui/suite/vibe/agents/03_project_info.js");
+    contains(
+        &info,
+        "id=\"vibePublishGuidance\"",
+        "Project Info shows publish guidance",
+    );
+    contains(
+        &info,
+        "VibePublishGuidance",
+        "Project Info uses the shared guidance module",
+    );
+
+    let context = read("botui/ui/suite/vibe/vibe-run-context.js");
+    contains(
+        &context,
+        "guidance.id = \"vibeDeployGuidance\";",
+        "inline Deploy confirmation shows publish guidance",
+    );
+    contains(
+        &context,
+        "row.appendChild(guidance);",
+        "inline Deploy confirmation mounts the guidance",
+    );
+
+    let deploy_ui = read("botui/ui/suite/vibe/dialog-deploy/01_ui.js");
+    contains(
+        &deploy_ui,
+        "guidance.id = \"vibeDeployPublishGuidance\";",
+        "Deploy dialog shows publish guidance",
+    );
+
+    let deploy_css = read("botui/ui/suite/vibe/vibe-deploy.css");
+    contains(&deploy_css, ".vibe-publish-guidance", "publish guidance styles");
+    let context_css = read("botui/ui/suite/vibe/vibe-run-review.css");
+    contains(&context_css, ".vibe-deploy-guidance", "deploy confirmation guidance styles");
+}

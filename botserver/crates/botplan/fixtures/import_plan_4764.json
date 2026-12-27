@@ -1,0 +1,64 @@
+{
+  "id": "default",
+  "title": "Sample project plan",
+  "tasks": [
+    {
+      "id": "import-4764-planning",
+      "title": "Initial planning",
+      "status": "done",
+      "priority": "high",
+      "assignee": "Planner",
+      "start": 1796126400000,
+      "end": 1796731200000,
+      "progress": 100,
+      "tags": [
+        "sample"
+      ],
+      "depends": []
+    },
+    {
+      "id": "import-4764-build",
+      "title": "Build the Rust backend",
+      "status": "inprogress",
+      "priority": "urgent",
+      "assignee": "Builder",
+      "start": 1796472000000,
+      "end": 1797076800000,
+      "progress": 40,
+      "tags": [
+        "sample"
+      ],
+      "depends": []
+    },
+    {
+      "id": "import-4764-review",
+      "title": "Review the board",
+      "status": "review",
+      "priority": "medium",
+      "assignee": "Reviewer",
+      "start": 1797768000000,
+      "end": 1798632000000,
+      "progress": 75,
+      "tags": [
+        "sample"
+      ],
+      "depends": []
+    },
+    {
+      "id": "import-4764-launch",
+      "title": "Launch checklist",
+      "status": "todo",
+      "priority": "low",
+      "assignee": "Owner",
+      "start": 1798372800000,
+      "end": 1799755200000,
+      "progress": 0,
+      "tags": [
+        "sample"
+      ],
+      "depends": []
+    }
+  ],
+  "members": [],
+  "createdAt": 1796115600000
+}

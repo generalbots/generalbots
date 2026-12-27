@@ -36,7 +36,7 @@ fn workbook_binding_resolves_expanded_names_and_never_invents_a_sheet() {
         "resolve_package_target(\"xl\", &target)",
         "rels.ambiguous.contains(&o.rid)",
         "if unresolved {",
-        "return Ok(preserve_only_bindings(&orig, &rels, sheet));",
+        "return Ok(preserve_only_bindings(&orig, &rels, &meta, sheet));",
         "deleted_targets: Vec::new(),",
         "preserve_structure: true,",
     ] {

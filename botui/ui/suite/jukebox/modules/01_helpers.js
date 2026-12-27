@@ -221,6 +221,15 @@
     catch (error) { /* ignore blocked storage */ }
   }
 
+  function wantsFixture(search) {
+    return /[?&]fixture=1(?:[&#]|$)/.test(String(search || ""));
+  }
+
+  function withFixture(url, fixture) {
+    if (!fixture) return url;
+    return url + (url.indexOf("?") === -1 ? "?" : "&") + "fixture=1";
+  }
+
   function buildPayload(genre, sequence) {
     return {
       title: genre.label + " Radio " + String(sequence).padStart(2, "0"),
@@ -238,6 +247,16 @@
     };
   }
 
+  // #4748 — mode normalization lives in 05_studio_helpers.js, but this module
+  // also runs in the focused #4365 regression sandbox without that module.
+  function normalizeMode(value) {
+    var raw = String(value == null ? "" : value).trim().toLowerCase().replace(/[-\s]+/g, "_");
+    if (/^(instrumental|inst|radio|music_only|instrumental_radio)$/.test(raw)) return "instrumental";
+    if (/^(vocal_variation|vocalvariation|variation|vocal_variant|remix_vocal)$/.test(raw)) return "vocal_variation";
+    if (/^(song|full|vocal|vocals|complete|lyrics)$/.test(raw)) return "song";
+    return "";
+  }
+
   // Real metadata from the ACE-Step job, when the engine reports it.
   function trackMeta(track) {
     if (!track) return null;
@@ -252,12 +271,26 @@
   function trackFromResult(track, pending, index) {
     var sourceId = track && (track.track_id || track.id || track.audio_path);
     var requestId = pending && pending.id ? pending.id : "generated";
+    var rawMode = normalizeMode(track && track.mode) || normalizeMode(pending && pending.mode);
+    var instrumental = track && typeof track.instrumental === "boolean"
+      ? track.instrumental
+      : pending && typeof pending.instrumental === "boolean" ? pending.instrumental : rawMode === "instrumental";
+    var mode = rawMode || (instrumental ? "instrumental" : "song");
     return {
       path: track.audio_path,
       title: String(track.title || (pending && pending.title) || ""),
-      genre: pending.genre,
+      genre: pending && pending.genre,
+      fixture: !!(track && (track.fixture === true || track.source === "fixture")),
       id: "track-" + requestId + "-" + String(sourceId || index || 0),
-      meta: trackMeta(track)
+      meta: trackMeta(track),
+      mode: mode,
+      instrumental: mode === "instrumental",
+      vocals: mode !== "instrumental",
+      brief: String((pending && pending.brief) || (track && track.brief) || ""),
+      lyrics: String((pending && pending.lyrics) || (track && track.lyrics) || ""),
+      vocalStyle: String((pending && pending.vocalStyle) || (track && track.vocal_style) || ""),
+      variationOf: String((pending && pending.variationOf) || (track && track.variation_of) || ""),
+      duration: track && Number.isFinite(track.duration) && track.duration > 0 ? track.duration : null
     };
   }
 
@@ -334,6 +367,8 @@
     buildPayload: buildPayload,
     loadGenre: loadGenre,
     saveGenre: saveGenre,
+    wantsFixture: wantsFixture,
+    withFixture: withFixture,
     trackMeta: trackMeta,
     trackFromResult: trackFromResult,
     trackDetail: trackDetail,

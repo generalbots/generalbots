@@ -168,6 +168,13 @@ function selectedOfferPayload() {
       var value = params.get(key) || "";
       if (value && value.length <= 80 && /^[A-Za-z0-9._:-]+$/.test(value)) out[key] = value;
     });
+    var selected = window.GB_SIGNUP_SELECTION;
+    if (selected && typeof selected === "object") {
+      ["provider", "offer"].forEach(function (key) {
+        var value = selected[key] ? String(selected[key]) : "";
+        if (value && value.length <= 120 && /^[a-z0-9](?:[a-z0-9-]{0,118}[a-z0-9])?$/.test(value)) out[key] = value;
+      });
+    }
     return out;
   } catch (_) { return {}; }
 }

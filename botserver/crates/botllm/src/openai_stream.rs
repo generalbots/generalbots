@@ -112,6 +112,11 @@ impl LLMProvider for OpenAIClient {
             "temperature": 1.0,
             "top_p": 1.0
         });
+        if use_stream {
+            // #4647 — OpenAI-compatible hosts send the final usage chunk only
+            // when the stream explicitly opts in.
+            request_body["stream_options"] = serde_json::json!({"include_usage": true});
+        }
 
         // Only add chat_template_kwargs for native z.ai/GLM API, not for opencode.ai proxy
         if (model.contains("kimi") || model.contains("glm")) && self.base_url.contains("z.ai") {
@@ -273,6 +278,14 @@ impl LLMProvider for OpenAIClient {
                                 log::warn!("openai_stream: tool call send failed: {e}");
                             }
                         }
+                    }
+                }
+                if let Some(usage) = crate::usage::usage_from_openai_value(&val) {
+                    if let Err(e) = tx
+                        .send(crate::usage::encode_usage_sentinel(&usage))
+                        .await
+                    {
+                        log::warn!("openai_stream: usage send failed: {e}");
                     }
                 }
             }

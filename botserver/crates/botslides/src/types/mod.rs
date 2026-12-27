@@ -1,12 +1,18 @@
 use chrono::{DateTime, Utc};
 use serde::{Deserialize, Serialize};
 
+mod diagram;
 mod patch_report;
 mod requests;
 mod save_report;
+mod rich_text;
+mod text_run;
+pub use diagram::*;
 pub use patch_report::*;
 pub use requests::*;
 pub use save_report::*;
+pub use rich_text::{sync_paragraphs_from_text, TextParagraph, TextRun};
+pub use text_run::TextRunSelection;
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct CollaborationCursor {
@@ -123,6 +129,10 @@ pub struct SlideMessage {
     pub element_id: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub data: Option<serde_json::Value>,
+    /// Optional string payload for server-emitted control frames such as
+    /// `resync`, shared with the Docs/Sheets wire shape.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub content: Option<String>,
     /// The browser sends `Date.now()` (epoch millis); the server stamps the
     /// authoritative time anyway, so accept millis and default when absent.
     #[serde(default = "chrono::Utc::now", with = "chrono::serde::ts_milliseconds")]
@@ -150,6 +160,36 @@ impl SlideSize {
     }
 }
 
+/// A named section of a presentation (#4851). `start` is the 0-based slide
+/// index where the section begins; `start_key` is the stable slide identity
+/// (persistent PPTX id + part on import) so the boundary follows the slide
+/// when the deck is reordered.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct PresentationSection {
+    #[serde(default)]
+    pub id: String,
+    #[serde(default)]
+    pub name: String,
+    #[serde(default)]
+    pub start: usize,
+    #[serde(default, alias = "startKey", skip_serializing_if = "Option::is_none")]
+    pub start_key: Option<String>,
+}
+
+impl PresentationSection {
+    /// Resolve the section start against the current slide order. A known
+    /// `start_key` wins over the stored index so a reorder keeps the boundary
+    /// on the same slide; an unresolvable key falls back to the stored index.
+    pub fn resolved_start(&self, slide_keys: &[String]) -> usize {
+        if let Some(key) = self.start_key.as_deref().map(str::trim).filter(|key| !key.is_empty()) {
+            if let Some(index) = slide_keys.iter().position(|candidate| candidate == key) {
+                return index;
+            }
+        }
+        self.start
+    }
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct Presentation {
     pub id: String,
@@ -174,6 +214,16 @@ pub struct Presentation {
     pub classification: Option<serde_json::Value>,
 }
 
+impl Presentation {
+    /// Named sections authored in a PowerPoint package (`p14:sectionLst`),
+    /// resolved to presentation order and stable slide keys (#4851). Kept as
+    /// an associated reader so callers can hydrate the section model without
+    /// changing the serialized deck shape.
+    pub fn sections_from_pptx(bytes: &[u8]) -> Result<Vec<PresentationSection>, String> {
+        crate::pptx::order::slide_sections(bytes)
+    }
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct Slide {
     pub id: String,
@@ -188,6 +238,10 @@ pub struct Slide {
     pub transition_config: Option<TransitionConfig>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub media: Option<Vec<MediaElement>>,
+    /// #4850 — deck-owned process diagrams authored in Slides. Absent on
+    /// legacy decks and serialized only when present.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub diagrams: Vec<ProcessDiagram>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -272,6 +326,11 @@ pub struct ElementContent {
     pub chart_data: Option<ChartData>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub table_data: Option<TableData>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub text_run: Option<TextRunSelection>,
+    /// Authored paragraphs/runs with mixed formatting (#4187).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub paragraphs: Vec<TextParagraph>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, Default)]
@@ -304,6 +363,15 @@ pub struct ElementStyle {
     pub line_height: Option<f64>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub border_radius: Option<f64>,
+    /// RTL base direction for text elements/paragraphs (#4187).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub rtl: Option<bool>,
+    /// Default list bullet glyph (`•`) or `auto` for numbered lists.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub bullet: Option<String>,
+    /// Auto-fit font scale from `a:normAutofit/@fontScale` (1.0 = 100%).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub font_scale: Option<f64>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -396,6 +464,11 @@ pub struct ChartData {
     pub chart_type: String,
     pub labels: Vec<String>,
     pub datasets: Vec<ChartDataset>,
+    /// Set when a chart family/combination cannot be rendered faithfully
+    /// (#4188). The cached values still render, but the boundary is shown to
+    /// the user and the object stays read-only instead of silently collapsing.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub boundary: Option<String>,
 }
 
 /// Default series colour for a chart dataset that arrives without one. The
@@ -413,6 +486,13 @@ pub struct ChartDataset {
     pub data: Vec<f64>,
     #[serde(default = "default_chart_color")]
     pub color: String,
+    /// Per-series chart family for combination charts (#4188), e.g. `line`
+    /// for the line series of a bar+line combo.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub series_type: Option<String>,
+    /// Per-series axis assignment (`primary` or `secondary`), #4188.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub axis: Option<String>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]

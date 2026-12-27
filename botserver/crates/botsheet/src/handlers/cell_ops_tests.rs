@@ -1,6 +1,7 @@
 //! #2435 — cell-edit protection rules.
 
 use super::*;
+use super::super::cell_ops_format::apply_style_patch;
 
 fn protection(protected: bool, locked: &[&str]) -> botsheet_core::types::SheetProtection {
     botsheet_core::types::SheetProtection {

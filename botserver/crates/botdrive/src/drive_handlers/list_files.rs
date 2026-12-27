@@ -4,6 +4,11 @@ use super::list_page::{
 };
 use super::*;
 
+/// Reserved sample mirror namespace (`.sample/<owner>/<run>/...`) stays hidden.
+pub(super) fn is_sample_key(key: &str) -> bool {
+    key.split('/').any(|segment| segment == ".sample")
+}
+
 pub async fn list_files(
     State(state): State<Arc<AppState>>,
     Extension(user): Extension<AuthenticatedUser>,
@@ -72,7 +77,11 @@ pub async fn list_files(
                 &format!("Failed to list objects: {e}"),
             )
         })?;
-        let items = build_children_page_items(&full_prefix, &page.objects, &page.common_prefixes);
+        let objects = page.objects.into_iter().filter(|o| !is_sample_key(&o.key));
+        let prefixes = page.common_prefixes.into_iter().filter(|p| !is_sample_key(p));
+        let objects: Vec<_> = objects.collect();
+        let common_prefixes: Vec<_> = prefixes.collect();
+        let items = build_children_page_items(&full_prefix, &objects, &common_prefixes);
         return Ok(Json(FileListResponse::Page(FileListPage {
             items,
             next_cursor: page.next_cursor,
@@ -99,7 +108,11 @@ pub async fn list_files(
     // appear as folders in the listing.
     let keys: Vec<String> = objects
         .iter()
-        .filter(|o| !o.key.starts_with(".versions/") && !o.key.starts_with(".trash/"))
+        .filter(|o| {
+            !o.key.starts_with(".versions/")
+                && !o.key.starts_with(".trash/")
+                && !is_sample_key(&o.key)
+        })
         .map(|o| o.key.clone())
         .collect();
     let meta_map: HashMap<String, u64> = objects.into_iter().map(|o| (o.key, o.size)).collect();

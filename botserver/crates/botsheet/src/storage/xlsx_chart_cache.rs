@@ -19,10 +19,11 @@ pub(crate) fn reconcile_chart_caches(
     entries: &mut [(String, Vec<u8>)],
     sheet: &Spreadsheet,
     changed: &ChangedCells,
-) -> Result<(), String> {
+) -> Result<bool, String> {
     if changed.is_empty() {
-        return Ok(());
+        return Ok(false);
     }
+    let mut changed_any = false;
     for (name, data) in entries.iter_mut() {
         if !(name.starts_with("xl/charts/") && name.ends_with(".xml")) {
             continue;
@@ -32,9 +33,10 @@ pub(crate) fn reconcile_chart_caches(
             .map_err(|reason| format!("{name}: chart cache reconcile failed: {reason}"))?;
         if updated != text {
             *data = updated.into_bytes();
+            changed_any = true;
         }
     }
-    Ok(())
+    Ok(changed_any)
 }
 
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -126,10 +128,9 @@ fn reconcile_chart_xml(
             index = end_index + 1;
             continue;
         };
-        let Some(areas) = parse_areas(&formula, sheet) else {
-            index = end_index + 1;
-            continue;
-        };
+        let areas = parse_areas(&formula, sheet).map_err(|reason| {
+            format!("{reason}; refusing to preserve a possibly stale chart cache")
+        })?;
         let intersects = areas.iter().any(|area| {
             changed.contains(&(
                 sheet.worksheets[area.0].name.clone(),
@@ -335,28 +336,48 @@ fn cache_format_code(cache: &str) -> Option<String> {
 fn parse_areas(
     formula: &str,
     sheet: &Spreadsheet,
-) -> Option<Vec<(usize, u32, u32, u32, u32)>> {
+) -> Result<Vec<(usize, u32, u32, u32, u32)>, String> {
     let parts = split_union(formula);
-    if parts.is_empty() {
-        return None;
+    if parts.iter().all(|part| part.trim().is_empty()) {
+        return Err(format!("unparseable chart reference '{}'", formula.trim()));
     }
     let mut out = Vec::new();
     for part in parts {
-        let (sheet_name, cell_part) = split_sheet(part.trim())?;
+        let trimmed = part.trim();
+        let (sheet_name, cell_part) = split_sheet(trimmed)
+            .ok_or_else(|| format!("unparseable chart reference '{}'", formula.trim()))?;
         let ws_index = match sheet_name {
             Some(name) => sheet
                 .worksheets
                 .iter()
-                .position(|ws| ws.name.eq_ignore_ascii_case(name.as_str()))?,
+                .position(|ws| ws.name.eq_ignore_ascii_case(name.as_str()))
+                .ok_or_else(|| {
+                    format!(
+                        "chart reference '{}' points at missing worksheet '{}'",
+                        formula.trim(),
+                        name
+                    )
+                })?,
+            None if sheet.worksheets.is_empty() => {
+                return Err(format!(
+                    "chart reference '{}' has no local worksheet",
+                    formula.trim()
+                ));
+            }
             None => 0,
         };
         let cell_part = cell_part.replace('$', "");
         let mut pieces = cell_part.split(':');
-        let first = super::xlsx_cell_scan::parse_reference(pieces.next()?.trim())?;
+        let first = super::xlsx_cell_scan::parse_reference(pieces.next().unwrap_or("").trim())
+            .ok_or_else(|| format!("unparseable chart reference '{}'", formula.trim()))?;
         let second = match pieces.next() {
-            Some(text) => super::xlsx_cell_scan::parse_reference(text.trim())?,
+            Some(text) => super::xlsx_cell_scan::parse_reference(text.trim())
+                .ok_or_else(|| format!("unparseable chart reference '{}'", formula.trim()))?,
             None => first,
         };
+        if pieces.next().is_some() {
+            return Err(format!("unparseable chart reference '{}'", formula.trim()));
+        }
         out.push((
             ws_index,
             first.0.min(second.0),
@@ -365,7 +386,7 @@ fn parse_areas(
             first.1.max(second.1),
         ));
     }
-    Some(out)
+    Ok(out)
 }
 
 fn split_union(range: &str) -> Vec<&str> {

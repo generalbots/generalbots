@@ -262,13 +262,31 @@ fn file_association_catalog_covers_formats_and_matches_backend_and_linux_manifes
     assert_eq!(manifest, js_rows, "desktop/linux/file-formats.tsv drifted from JS catalog");
 
     // Rust backend policy mirrors the same formats (ext/mime/uti/family/target/capability/available).
-    let rust = read(&root, "botapp/src/desktop/associations.rs");
+    let rust_catalog = read(&root, "botapp/src/desktop/associations/catalog.rs");
+    let rust_runner = read(&root, "botapp/src/desktop/associations/runner/mod.rs");
+    let rust_windows = read(&root, "botapp/src/desktop/associations/runner/windows.rs");
+    let rust_macos = read(&root, "botapp/src/desktop/associations/runner/macos.rs");
+    let rust_linux = read(&root, "botapp/src/desktop/associations/runner/linux.rs");
+    let rust_apply = read(&root, "botapp/src/desktop/associations/apply.rs");
+    let rust_mod = read(&root, "botapp/src/desktop/associations/mod.rs");
+    let rust_tests = read(&root, "botapp/src/desktop/associations/tests.rs");
+    let rust = [
+        rust_catalog.as_str(),
+        rust_runner.as_str(),
+        rust_windows.as_str(),
+        rust_macos.as_str(),
+        rust_linux.as_str(),
+        rust_apply.as_str(),
+        rust_mod.as_str(),
+        rust_tests.as_str(),
+    ]
+    .join("\n");
     let rust_re = Regex::new(
         r#"Format \{ ext: "([^"]+)", mime: "([^"]+)", uti: "([^"]+)", family: "([^"]+)", target: "([^"]+)", capability: "([^"]+)", available: (true|false), reason: (None|Some\("([^"]*)"\)) \}"#,
     )
     .expect("rust format regex");
     let mut rust_rows: Vec<Vec<String>> = Vec::new();
-    for caps in rust_re.captures_iter(&rust) {
+    for caps in rust_re.captures_iter(&rust_catalog) {
         let reason = caps.get(9).map(|m| m.as_str().to_string()).unwrap_or_default();
         rust_rows.push(vec![
             caps.get(1).map(|m| m.as_str()).unwrap_or_default().to_string(),

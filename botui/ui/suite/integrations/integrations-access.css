@@ -1,0 +1,131 @@
+/* Integrations access (API keys/webhooks) and ETL panels (#4746). Token-only. */
+
+.integrations-app .integrations-access-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
+    gap: var(--id-space-5);
+    align-items: start;
+}
+
+.integrations-app .integrations-access-block {
+    display: grid;
+    gap: var(--id-space-3);
+    padding: var(--id-space-5);
+    border: 1px solid var(--integrations-border);
+    border-radius: var(--integrations-radius-lg);
+    background: var(--integrations-surface);
+    box-shadow: var(--integrations-shadow);
+}
+
+.integrations-app .integrations-access-block h3 {
+    color: var(--integrations-text);
+    font-size: var(--id-text-lg);
+}
+
+.integrations-app .integrations-access-block h4 {
+    color: var(--integrations-text);
+    font-size: var(--id-text-sm);
+}
+
+.integrations-app .integrations-access-list {
+    display: grid;
+    gap: var(--id-space-2);
+}
+
+.integrations-app .integrations-access-card {
+    display: grid;
+    gap: var(--id-space-2);
+    padding: var(--id-space-3);
+    border: 1px solid var(--integrations-border-soft);
+    border-radius: var(--integrations-radius-sm);
+    background: var(--integrations-soft);
+}
+
+.integrations-app .integrations-access-card.is-selected {
+    border-color: var(--integrations-accent);
+    background: var(--integrations-active);
+}
+
+.integrations-app .integrations-access-card-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--id-space-2);
+    flex-wrap: wrap;
+}
+
+.integrations-app .integrations-access-card-title {
+    color: var(--integrations-text);
+    font-size: var(--id-text-xs);
+    font-weight: 680;
+}
+
+.integrations-app .integrations-access-card-meta {
+    color: var(--integrations-muted);
+    font-size: var(--text-2xs);
+    overflow-wrap: anywhere;
+}
+
+.integrations-app .integrations-access-card-actions {
+    display: flex;
+    gap: var(--id-space-2);
+    flex-wrap: wrap;
+}
+
+.integrations-app .integrations-webhook-deliveries {
+    display: grid;
+    gap: var(--id-space-2);
+    margin-top: var(--id-space-3);
+    padding-top: var(--id-space-3);
+    border-top: 1px solid var(--integrations-border-soft);
+}
+
+.integrations-app .integrations-access-table-wrap {
+    overflow-x: auto;
+    border: 1px solid var(--integrations-border-soft);
+    border-radius: var(--integrations-radius-sm);
+}
+
+.integrations-app .integrations-access-table {
+    width: 100%;
+    border-collapse: collapse;
+    text-align: left;
+    font-size: var(--text-2xs);
+}
+
+.integrations-app .integrations-access-table th,
+.integrations-app .integrations-access-table td {
+    padding: var(--id-space-2);
+    border-bottom: 1px solid var(--integrations-border-soft);
+    color: var(--integrations-muted);
+}
+
+.integrations-app .integrations-access-table th {
+    color: var(--integrations-faint);
+    background: var(--integrations-soft);
+    font-weight: 650;
+}
+
+.integrations-app .integrations-access-table tr:last-child td {
+    border-bottom: 0;
+}
+
+.integrations-app .integrations-connect-form select,
+.integrations-app .integrations-connect-form textarea {
+    width: 100%;
+    min-height: 42px;
+    padding: 10px 12px;
+    border: 1px solid var(--integrations-border);
+    border-radius: var(--integrations-radius-sm);
+    background: var(--integrations-surface);
+    color: var(--integrations-text);
+    font: inherit;
+}
+
+.integrations-app .integrations-access-empty {
+    padding: var(--id-space-3);
+    border: 1px dashed var(--integrations-border);
+    border-radius: var(--integrations-radius-sm);
+    color: var(--integrations-muted);
+    font-size: var(--text-2xs);
+}

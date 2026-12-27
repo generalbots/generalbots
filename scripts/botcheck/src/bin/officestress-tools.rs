@@ -3,7 +3,8 @@
 //! Subcommands:
 //!   officestress [officestress generator flags]   — synthetic corpus generator
 //!   measure [os_measure flags]                    — load-stress measurement harness
-//!   self-test                                     — both offline self-tests
+//!   q04 [--self-test|--plan|--run|--gate]         — Rust Office workload/budget contract
+//!   self-test                                     — all offline self-tests
 
 #[path = "officestress_tools/builders.rs"]
 mod builders;
@@ -15,6 +16,8 @@ mod matrix;
 mod measure;
 #[path = "officestress_tools/profiles.rs"]
 mod profiles;
+#[path = "officestress_tools/q04.rs"]
+mod q04;
 #[path = "officestress_tools/rng.rs"]
 mod rng;
 #[path = "officestress_tools/runner.rs"]
@@ -32,7 +35,8 @@ const HELP: &str = "usage: officestress-tools <subcommand> [options]\n\
 subcommands:\n\
   officestress | generator | corpus   synthetic Office corpus generator (officestress.py)\n\
   measure | os-measure | stress       load-stress measurement/gate harness (os_measure.py)\n\
-  self-test                           run both offline self-tests\n";
+  q04                                 Rust Office workload/budget plan and measurement gate (#4718)\n\
+  self-test                           run all offline self-tests\n";
 
 fn run_measure(argv: &[String]) -> i32 {
     let args = match measure::parse_args(argv) {
@@ -48,7 +52,9 @@ fn run_measure(argv: &[String]) -> i32 {
         args.mode = "soak".to_string();
     }
     if args.self_test {
-        return selftest::run();
+        let harness_code = selftest::run();
+        let q04_code = q04::self_test();
+        return if harness_code == 0 && q04_code == 0 { 0 } else { 1 };
     }
     if args.gate {
         return measure::gate_mode(&args, true);
@@ -70,10 +76,12 @@ fn main() -> ExitCode {
         }
         "officestress" | "generator" | "generate" | "corpus" => generator::run_cli(rest),
         "measure" | "os-measure" | "stress" => run_measure(rest),
+        "q04" => q04::run_cli(rest),
         "self-test" | "selftest" | "self_test" | "--self-test" => {
             let generator_code = generator::self_test();
             let harness_code = selftest::run();
-            if generator_code == 0 && harness_code == 0 {
+            let q04_code = q04::self_test();
+            if generator_code == 0 && harness_code == 0 && q04_code == 0 {
                 0
             } else {
                 1

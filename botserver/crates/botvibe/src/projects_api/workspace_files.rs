@@ -441,7 +441,11 @@ pub(crate) async fn run_project_app(
     // #3927 — only a workspace Vibe owns gets a starter: an imported or cloned
     // checkout whose clone failed/is unfinished must go back to its remote,
     // never receive generated files that then block the retry.
-    if files.is_empty() && crate::scaffold::vibe_owns_workspace(&project.source_control) {
+    // #4516 — git-backed websites deploy committed HEAD, so an empty/dirty
+    // worktree must never receive a generated starter before the proxy deploy.
+    if files.is_empty() && crate::scaffold::vibe_owns_workspace(&project.source_control)
+        && !crate::deploy_source::is_git_backed(&project.source_control)
+    {
         let key = workspace_key(&project);
         // #1312 — same LLM-first scaffold as project creation so an
         // automatically created project also starts from AI-generated code.

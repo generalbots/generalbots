@@ -218,7 +218,11 @@
 <section class="tab-panel" id="panel-attendance">
 <div class="section-header">
 <h2 id="hr-attendance-heading" data-i18n="hr-todays-attendance">Today's Attendance</h2>
+<div class="header-actions">
+<label class="hr-review-inline"><span data-i18n="hr-attendance-date">Date</span>
+<input type="date" class="filter-select" id="hrAttendanceDate" aria-label="Date" data-i18n-aria-label="hr-attendance-date"></label>
 <div class="attendance-stats" id="attendanceStats"></div>
+</div>
 </div>
 <div class="hr-table-scroll attendance-table-wrap" tabindex="0" role="region" aria-labelledby="hr-attendance-heading">
 <table class="data-table" id="attendanceTable" data-gb-table aria-labelledby="hr-attendance-heading">
@@ -230,6 +234,11 @@
 <h2 data-i18n="hr-department-summary">Department Summary</h2>
 </div>
 <div class="dept-summary-grid" id="deptSummaryGrid"></div>
+<div class="section-header" style="margin-top:24px">
+<h2 data-i18n="hr-time-off-title">Time-off requests</h2>
+</div>
+<p class="hr-review-status" id="hrTimeOffStatus" role="status" aria-live="polite"></p>
+<div class="hr-review-roster" id="hrTimeOffList"></div>
 </section>
 <section class="tab-panel" id="panel-performance">
 <div class="section-header">
@@ -239,6 +248,7 @@
 <div class="review-cycles" id="reviewCycles"></div>
 <div class="section-header" style="margin-top:24px">
 <h2 data-i18n="hr-goal-completion">Goal Completion</h2>
+<button class="btn-primary" id="addGoalBtn" data-i18n="hr-goal-add">Add goal</button>
 </div>
 <div class="goals-grid" id="goalsGrid"></div>
 <div class="section-header" style="margin-top:24px">
@@ -274,6 +284,11 @@
 <tbody id="benefitsBody"></tbody>
 </table>
 </div>
+<div class="section-header" style="margin-top:24px">
+<h2 data-i18n="hr-onboarding-title">Onboarding tasks</h2>
+</div>
+<p class="hr-review-status" id="hrOnboardingStatus" role="status" aria-live="polite"></p>
+<div class="hr-review-roster" id="hrOnboardingList"></div>
 </section>
 <section class="tab-panel" id="panel-training">
 <div class="section-header">
@@ -305,15 +320,16 @@
 <div class="gb-state gb-state-error"><span class="gb-state-msg" data-i18n="app-service-unavailable">Service unavailable</span></div>
 <script src="/suite/js/data-table.js?v=1"></script>
 <script src="/suite/js/entity-chat.js?v=2"></script>
+<script src="/suite/js/gb-modal.js?v=5"></script>
 <script src="/suite/hr/modules/01_state_utils.js?v=6"></script>
 <script src="/suite/hr/modules/01_employee_form.js?v=2"></script>
 <script src="/suite/hr/modules/02_employees_shell.js?v=7"></script>
 <script src="/suite/hr/modules/03_tables.js?v=2"></script>
 <script src="/suite/hr/modules/04a_recruitment_modal.js?v=2"></script>
-<script src="/suite/hr/modules/04_recruitment.js?v=5"></script>
-<script src="/suite/hr/modules/04_recruitment_public.js?v=1"></script>
+<script src="/suite/hr/modules/04_recruitment.js?v=6"></script>
+<script src="/suite/hr/modules/04_recruitment_public.js?v=2"></script>
 <script src="/suite/hr/modules/04_candidates.js?v=4"></script>
-<script src="/suite/hr/modules/05_attendance_perf.js"></script>
+<script src="/suite/hr/modules/05_attendance_perf.js?v=2"></script>
 <script src="/suite/hr/modules/08_timeline.js?v=1"></script>
 <script src="/suite/hr/modules/08_timeline_view.js?v=1"></script>
 <script src="/suite/hr/modules/06_boot.js"></script>
@@ -321,6 +337,6 @@
 <script src="/suite/hr/modules/07_candidate_actions.js?v=2"></script>
 <script src="/suite/hr/modules/07_chat.js"></script>
 <script src="/suite/hr/modules/08_review_progress.js?v=2"></script>
-<script src="/suite/hr/modules/08b_review_progress_render.js?v=1"></script>
+<script src="/suite/hr/modules/08b_review_progress_render.js?v=2"></script>
 <script src="/suite/hr/modules/08c_review_progress_actions.js?v=1"></script>
 

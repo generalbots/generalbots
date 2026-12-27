@@ -23,7 +23,10 @@ use crate::task_api::deadline_rules::{
     RISK_EXCLUDED_STATUS_SQL,
 };
 use crate::task_api::redistribution::{
-    preview_redistribution, BackupCandidate, TaskContext,
+    preview_redistribution, remaining_hours, BackupCandidate, TaskContext,
+};
+use crate::task_api::redistribution_candidates::{
+    load_authoritative_candidates, load_branch_tasks,
 };
 use crate::types::Task;
 
@@ -96,18 +99,6 @@ struct StageJobRow {
     status: String,
     #[diesel(sql_type = Nullable<Timestamptz>)]
     delivered_at: Option<DateTime<Utc>>,
-}
-
-#[derive(QueryableByName)]
-struct CandidateRow {
-    #[diesel(sql_type = SqlUuid)]
-    id: Uuid,
-    #[diesel(sql_type = Bool)]
-    is_active: bool,
-    #[diesel(sql_type = Bool)]
-    same_branch: bool,
-    #[diesel(sql_type = Nullable<diesel::sql_types::Float8>)]
-    committed_hours: Option<f64>,
 }
 
 pub(crate) fn locale_for_user(conn: &mut PgConnection, user_id: Uuid) -> botlib::i18n::Locale {
@@ -799,37 +790,31 @@ fn defer_job(
 pub(crate) fn load_candidates(
     conn: &mut PgConnection,
     branch_id: Uuid,
+    task_id: Uuid,
+    task_due: Option<DateTime<Utc>>,
+    now: DateTime<Utc>,
 ) -> Result<Vec<BackupCandidate>, String> {
-    let rows: Vec<CandidateRow> = diesel::sql_query(format!(
-        "SELECT u.id AS id, u.is_active AS is_active, \
-           (EXISTS (SELECT 1 FROM branches b JOIN organizations o ON o.org_id = b.org_id \
-                    WHERE b.id = $1 \
-                      AND (NOT EXISTS (SELECT 1 FROM user_organizations uo WHERE uo.user_id = u.id) \
-                           OR EXISTS (SELECT 1 FROM user_organizations uo \
-                                      WHERE uo.user_id = u.id AND uo.org_id = o.org_id))) \
-            OR EXISTS (SELECT 1 FROM xrm_contacts c JOIN users cu ON cu.email = c.email \
-                       WHERE cu.id = u.id AND c.branch_id = $1)) AS same_branch, \
-           COALESCE((SELECT SUM(GREATEST(COALESCE(t.estimated_hours, 0) - COALESCE(t.actual_hours, 0), 0)) \
-                     FROM tasks t WHERE t.assignee_id = u.id AND t.branch_id = $1 \
-                       AND t.status NOT IN ({RISK_EXCLUDED_STATUS_SQL})), 0)::float8 AS committed_hours \
-         FROM users u WHERE u.is_active = true",
-        RISK_EXCLUDED_STATUS_SQL = RISK_EXCLUDED_STATUS_SQL,
-    ))
-    .bind::<SqlUuid, _>(branch_id)
-    .load(conn)
-    .map_err(|error| format!("Candidate query error: {error}"))?;
-    Ok(rows
+    let branch_tasks = load_branch_tasks(conn, branch_id)?;
+    let candidates = load_authoritative_candidates(
+        conn,
+        branch_id,
+        task_id,
+        task_due,
+        &[],
+        &branch_tasks,
+        &[],
+        now,
+    )?;
+    Ok(candidates
         .into_iter()
-        .map(|row| {
-            let committed = row.committed_hours.unwrap_or(0.0);
-            BackupCandidate {
-                user_id: row.id,
-                active: row.is_active,
-                same_branch: row.same_branch,
-                skills: Vec::new(),
-                free_hours: (40.0 - committed).max(0.0),
-                blocked: false,
-            }
+        .map(|candidate| BackupCandidate {
+            user_id: candidate.user_id,
+            active: candidate.active,
+            same_branch: candidate.same_branch.unwrap_or(false),
+            skills: candidate.skills,
+            free_hours: candidate.available_hours,
+            blocked: candidate.blocked,
+            on_leave: candidate.on_leave,
         })
         .collect())
 }
@@ -885,10 +870,7 @@ fn handle_redistribution(
         )?;
         return suppress_job(conn, job, "blocked_dependency", now);
     }
-    let remaining = match (task.estimated_hours, task.actual_hours) {
-        (Some(estimate), actual) => Some((estimate - actual.unwrap_or(0.0)).max(0.0)),
-        _ => Some(1.0),
-    };
+    let remaining = remaining_hours(task.estimated_hours, task.actual_hours);
     let context = TaskContext {
         task_id: task.id,
         current_assignee: task.assignee_id,
@@ -897,7 +879,7 @@ fn handle_redistribution(
         blocked_by_incomplete_dependency: false,
         terminal: false,
     };
-    let candidates = load_candidates(conn, task.branch_id)?;
+    let candidates = load_candidates(conn, task.branch_id, task.id, task.due_date, now)?;
     let preview = preview_redistribution(&context, &candidates, false);
     let Some(backup) = preview.proposed_assignee else {
         record_event(

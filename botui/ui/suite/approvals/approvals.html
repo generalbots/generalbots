@@ -10,6 +10,7 @@
       <p id="apprSubtitle" data-i18n="approvals-subtitle"></p>
     </div>
     <div class="gb-appr-actions">
+      <button type="button" id="apprFixture" class="gb-appr-btn" data-i18n="approvals-fixture-load"></button>
       <button type="button" id="apprRefresh" class="gb-appr-btn" data-i18n="approvals-refresh"></button>
       <button type="button" id="apprSlaSweep" class="gb-appr-btn" data-i18n="approvals-sla-sweep"></button>
     </div>
@@ -85,11 +86,11 @@
       <div id="apprActions"></div>
       <div id="apprChatContext"></div>
       <form id="apprDelegateForm" class="gb-appr-delegate" autocomplete="off">
-        <label for="apprDelegateTo" data-i18n="approvals-field-owner"></label>
+        <label for="apprDelegateTo" data-i18n="approvals-field-delegate-to"></label>
         <input id="apprDelegateTo" type="text" required />
         <label for="apprDelegateReason" data-i18n="approvals-field-reason"></label>
         <input id="apprDelegateReason" type="text" />
-        <button type="submit" class="gb-appr-btn" id="apprDelegateSubmit" data-i18n="approvals-action-create"></button>
+        <button type="submit" class="gb-appr-btn" id="apprDelegateSubmit" data-i18n="approvals-action-delegate"></button>
         <div id="apprDelegateStatus" class="gb-appr-status" role="status" aria-live="polite" aria-atomic="true"></div>
       </form>
     </section>
@@ -127,4 +128,5 @@
 <script src="/suite/approvals/modules/07b_review_render.js"></script>
 <script src="/suite/approvals/modules/08_route.js"></script>
 <script src="/suite/approvals/modules/09_edit.js"></script>
+<script src="/suite/approvals/modules/10_fixture.js?v=1"></script>
 <script src="/suite/approvals/modules/99_init.js"></script>

@@ -28,6 +28,7 @@ pub fn router() -> Router<Arc<AppState>> {
 /// helper keeps the row shape identical so the dashboard sees one series.
 pub fn record_first_token(
     pool: &botcore::shared::utils::DbPool,
+    metrics_id: uuid::Uuid,
     session_id: uuid::Uuid,
     bot_uuid: uuid::Uuid,
     model: &str,
@@ -37,17 +38,90 @@ pub fn record_first_token(
     let model = model.to_string();
     tokio::task::spawn_blocking(move || {
         let Ok(mut conn) = pool.get() else { return };
+        // #4647 — the placeholder row is keyed by the attempt's metrics_id so
+        // the settled usage row updates it (preserving ttft_ms) instead of
+        // leaving a zero-token row behind. If settlement wins the race, this
+        // insert is a no-op.
         let outcome = diesel::sql_query(
             "INSERT INTO llm_metrics (id, request_id, session_id, bot_id, model, request_type, input_tokens, output_tokens, total_tokens, latency_ms, ttft_ms, cached, success, estimated_cost, timestamp, metadata) \
-             VALUES (gen_random_uuid(), gen_random_uuid(), $1, $2, $3, 'chat', 0, 0, 0, $4, $4, false, true, 0, NOW(), '{}'::jsonb)",
+             VALUES ($5, gen_random_uuid(), $1, $2, $3, 'chat', 0, 0, 0, $4, $4, false, true, 0, NOW(), '{}'::jsonb) \
+             ON CONFLICT (id) DO NOTHING",
         )
         .bind::<diesel::sql_types::Uuid, _>(session_id)
         .bind::<diesel::sql_types::Uuid, _>(bot_uuid)
         .bind::<diesel::sql_types::Text, _>(&model)
         .bind::<diesel::sql_types::BigInt, _>(ttft_ms)
+        .bind::<diesel::sql_types::Uuid, _>(metrics_id)
         .execute(&mut conn);
         if let Err(e) = outcome {
             log::debug!("LLM metrics insert failed: {e}");
+        }
+    });
+}
+
+/// Record settled real token/cost usage for one LLM attempt.
+///
+/// Uses the attempt's metric id so it updates the TTFT placeholder (keeping
+/// its `ttft_ms`) or inserts the final row when no token was streamed. This
+/// guarantees metered providers never leave a zero-token `llm_metrics` row.
+pub struct TurnUsageRecord<'a> {
+    pub metrics_id: uuid::Uuid,
+    pub session_id: uuid::Uuid,
+    pub bot_uuid: uuid::Uuid,
+    pub model: &'a str,
+    pub input_tokens: u64,
+    pub output_tokens: u64,
+    pub cost_usd: f64,
+    pub billable_source: &'a str,
+    pub estimated: bool,
+}
+
+pub fn record_turn_usage(
+    pool: &botcore::shared::utils::DbPool,
+    record: TurnUsageRecord<'_>,
+) {
+    let pool = pool.clone();
+    let metrics_id = record.metrics_id;
+    let session_id = record.session_id;
+    let bot_uuid = record.bot_uuid;
+    let model = record.model.to_string();
+    let source = record.billable_source.to_string();
+    let input_tokens = record.input_tokens;
+    let output_tokens = record.output_tokens;
+    let cost_usd = record.cost_usd;
+    let estimated = record.estimated;
+    let input = input_tokens.min(i64::MAX as u64) as i64;
+    let output = output_tokens.min(i64::MAX as u64) as i64;
+    let total = input_tokens
+        .saturating_add(output_tokens)
+        .min(i64::MAX as u64) as i64;
+    tokio::task::spawn_blocking(move || {
+        let Ok(mut conn) = pool.get() else { return };
+        let outcome = diesel::sql_query(
+            "INSERT INTO llm_metrics (id, request_id, session_id, bot_id, model, request_type, input_tokens, output_tokens, total_tokens, latency_ms, ttft_ms, cached, success, estimated_cost, timestamp, metadata) \
+             VALUES ($1, gen_random_uuid(), $2, $3, $4, 'chat', $5, $6, $7, 0, NULL, false, true, $8, NOW(), \
+                     jsonb_build_object('billable_source', $9, 'usage_estimated', $10)) \
+             ON CONFLICT (id) DO UPDATE SET \
+                input_tokens = EXCLUDED.input_tokens, \
+                output_tokens = EXCLUDED.output_tokens, \
+                total_tokens = EXCLUDED.total_tokens, \
+                estimated_cost = EXCLUDED.estimated_cost, \
+                success = true, \
+                metadata = COALESCE(llm_metrics.metadata, '{}'::jsonb) || EXCLUDED.metadata",
+        )
+        .bind::<diesel::sql_types::Uuid, _>(metrics_id)
+        .bind::<diesel::sql_types::Uuid, _>(session_id)
+        .bind::<diesel::sql_types::Uuid, _>(bot_uuid)
+        .bind::<diesel::sql_types::Text, _>(&model)
+        .bind::<diesel::sql_types::BigInt, _>(input)
+        .bind::<diesel::sql_types::BigInt, _>(output)
+        .bind::<diesel::sql_types::BigInt, _>(total)
+        .bind::<diesel::sql_types::Float8, _>(cost_usd)
+        .bind::<diesel::sql_types::Text, _>(&source)
+        .bind::<diesel::sql_types::Bool, _>(estimated)
+        .execute(&mut conn);
+        if let Err(e) = outcome {
+            log::debug!("LLM usage metric upsert failed: {e}");
         }
     });
 }

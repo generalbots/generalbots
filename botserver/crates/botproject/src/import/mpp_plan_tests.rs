@@ -78,7 +78,9 @@ fn uids_carry_relationships_and_hierarchy_independent_of_row_numbers() {
             task_uid: 1,
             resource_uid: 10,
             units: Some(0.5),
+            ..Booking::default()
         }],
+        calendars: Vec::new(),
         written_by: "MSProject.MPP14".to_string(),
         warnings: Vec::new(),
     };
@@ -146,6 +148,7 @@ fn missing_relationships_are_disclosed_instead_of_invented() {
             task_uid: 1,
             resource_uid: 99,
             units: Some(1.0),
+            ..Booking::default()
         }],
         ..Plan::default()
     };
@@ -401,6 +404,7 @@ fn mpp_zero_duration_milestone_round_trip_keeps_gate_instants_durations_successo
         bookings: Vec::new(),
         written_by: "MSProject.MPP14".to_string(),
         warnings: Vec::new(),
+        calendars: Vec::new(),
     };
 
     let service = ProjectImportService::new();
@@ -447,7 +451,8 @@ fn mpp_zero_duration_milestone_round_trip_keeps_gate_instants_durations_successo
         &imported.tasks,
         &imported.resources,
         &imported.assignments,
-    );
+    )
+    .expect("MS Project XML export");
     assert!(xml.contains("<Start>2026-09-04T14:00:00</Start>"));
     assert!(xml.contains("<Finish>2026-09-04T14:00:00</Finish>"));
     assert!(xml.contains("<Start>2026-09-07T08:00:00</Start>"));

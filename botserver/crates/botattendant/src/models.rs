@@ -182,7 +182,7 @@ pub struct AttendantTag {
     pub branch_id: Option<Uuid>,
 }
 
-#[derive(Debug, Clone, Serialize, Deserialize, Queryable, Insertable)]
+#[derive(Debug, Clone, Serialize, Deserialize, Queryable, Insertable, AsChangeset)]
 #[diesel(table_name = attendant_wrap_up_codes)]
 pub struct WrapUpCode {
     pub id: Uuid,
@@ -195,6 +195,32 @@ pub struct WrapUpCode {
     pub is_active: bool,
     pub created_at: DateTime<Utc>,
     pub branch_id: Option<Uuid>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, Queryable, Insertable, AsChangeset)]
+#[diesel(table_name = attendant_session_wrap_up)]
+pub struct SessionWrapUp {
+    pub id: Uuid,
+    pub session_id: Uuid,
+    pub wrap_up_code_id: Option<Uuid>,
+    pub notes: Option<String>,
+    pub follow_up_required: bool,
+    pub follow_up_date: Option<chrono::NaiveDate>,
+    pub created_by: Option<Uuid>,
+    pub created_at: DateTime<Utc>,
+}
+
+/// Agent roster row returned by `/api/attendant/agents` and `/api/attendant/join`.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct AttendantAgent {
+    pub agent_id: Uuid,
+    pub name: String,
+    pub status: String,
+    pub status_message: Option<String>,
+    pub last_activity_at: String,
+    pub available: bool,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub channel: Option<String>,
 }
 
 #[derive(Debug, Deserialize)]
@@ -261,6 +287,33 @@ pub struct SendMessageRequest {
     /// Attachment metadata for files uploaded via the session attachment API.
     #[serde(default)]
     pub attachments: Option<Vec<AttachmentMeta>>,
+    /// Canned response chosen by the agent; its usage counter is incremented.
+    #[serde(default)]
+    pub canned_response_id: Option<Uuid>,
+    /// Stable client retry key (kept for compatibility with the console).
+    #[serde(default)]
+    pub client_message_id: Option<String>,
+}
+
+#[derive(Debug, Deserialize)]
+pub struct SetSessionTagsRequest {
+    pub tags: Vec<String>,
+}
+
+#[derive(Debug, Deserialize)]
+pub struct ClaimNextRequest {
+    #[serde(default)]
+    pub agent_id: Option<Uuid>,
+    #[serde(default)]
+    pub attendant_id: Option<Uuid>,
+}
+
+/// `POST /api/attendant/join` — the signed-in account joins the workspace roster.
+#[derive(Debug, Deserialize)]
+pub struct JoinAttendantRequest {
+    pub agent_id: String,
+    pub name: Option<String>,
+    pub channel: Option<String>,
 }
 
 #[derive(Debug, Deserialize)]
@@ -313,6 +366,8 @@ pub struct AttendantStats {
 pub struct SessionWithMessages {
     pub session: AttendantSession,
     pub messages: Vec<SessionMessage>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub wrap_up: Option<SessionWrapUp>,
 }
 
 #[derive(Debug, Serialize)]

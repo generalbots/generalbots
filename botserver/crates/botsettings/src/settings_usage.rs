@@ -23,6 +23,10 @@ use uuid::Uuid;
 
 use super::settings_api::{get_conn, resolve_user_id};
 
+#[path = "settings_usage_budget.rs"]
+mod settings_usage_budget;
+use settings_usage_budget::llm_budget_json;
+
 #[derive(Debug, Deserialize)]
 pub struct UsageQuery {
     #[serde(default)]
@@ -219,6 +223,7 @@ pub async fn usage_summary(
     let pricing_available = !prices.is_empty();
 
     let engines = build_engines_array(&mut conn, user_id, days, &prices);
+    let llm_budget = llm_budget_json(&mut conn, user_id);
 
     (
         axum::http::StatusCode::OK,
@@ -234,6 +239,7 @@ pub async fn usage_summary(
             "models": per_model,
             "per_day": per_day.into_values().collect::<Vec<_>>(),
             "engines": engines,
+            "llm_budget": llm_budget,
         })),
     )
 }

@@ -451,10 +451,26 @@ pub fn apply_task_tracking(
     let next_physical = req.physical_percent_complete.unwrap_or(task.physical_percent_complete);
     let next_percent_work = req.percent_work_complete.unwrap_or(task.percent_work_complete);
     let next_percent_complete = req.percent_complete.unwrap_or(task.percent_complete);
-    let next_actual_work = req
-        .actual_work
-        .clone()
-        .unwrap_or_else(|| task.actual_work.clone());
+    let next_actual_work = match req.actual_work.clone() {
+        Some(mut entries) => {
+            // #4533 — manual/imported edits must not erase source-attributed
+            // Timeclock entries on the same or other dates. The Timeclock
+            // review replaces those by allocation revision instead.
+            let incoming_source_ids: HashSet<Uuid> = entries
+                .iter()
+                .filter_map(|entry| entry.source_allocation_id)
+                .collect();
+            for existing in &task.actual_work {
+                if let Some(allocation_id) = existing.source_allocation_id {
+                    if !incoming_source_ids.contains(&allocation_id) {
+                        entries.push(*existing);
+                    }
+                }
+            }
+            entries
+        }
+        None => task.actual_work.clone(),
+    };
     let next_fixed_cost = req.fixed_cost.unwrap_or(task.fixed_cost);
 
     if next_percent_complete > 100 {

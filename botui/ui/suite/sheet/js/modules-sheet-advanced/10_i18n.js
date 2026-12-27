@@ -7,11 +7,27 @@
     return null;
   }
 
+  function interpolate(text, params) {
+    let out = text === null || text === undefined ? "" : String(text);
+    if (!params || typeof params !== "object") return out;
+    Object.keys(params).forEach(function (name) {
+      const escaped = String(name).replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+      const value = params[name] === null || params[name] === undefined ? "" : String(params[name]);
+      out = out.replace(new RegExp("\\{\\s*\\$?\\s*" + escaped + "\\s*\\}", "g"), function () { return value; });
+    });
+    return out;
+  }
+
   function t(key, fallbackOrParams, maybeParams) {
     const fallback = typeof fallbackOrParams === "string" ? fallbackOrParams : key;
     const params = paramsOf(fallbackOrParams, maybeParams);
-    if (window.i18n && window.i18n.tOr) return window.i18n.tOr(key, fallback, params);
-    return fallback;
+    if (window.i18n && window.i18n.tOr) {
+      return interpolate(window.i18n.tOr(key, fallback, params), params);
+    }
+    if (typeof window.gbT === "function") {
+      return interpolate(window.gbT(key, fallback, params) || fallback, params);
+    }
+    return interpolate(fallback, params);
   }
 
   function localize(root) {

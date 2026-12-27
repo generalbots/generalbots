@@ -292,15 +292,36 @@ pub(crate) async fn list_plans(
             botbilling::PlanPrice::Custom => serde_json::json!({"type": "custom"}),
         };
 
+        let aliases: Vec<&str> = if id == "shared" {
+            vec!["standard"]
+        } else {
+            Vec::new()
+        };
         plans.insert(id.clone(), serde_json::json!({
-            "name": plan.name, "description": plan.description,
-            "price": price, "features": plan.features,
+            "id": id,
+            "technical_id": id,
+            "display_name": plan.name,
+            "name": plan.name,
+            "aliases": aliases,
+            "description": plan.description,
+            "price": price,
+            "features": plan.features,
             "trial_days": plan.trial_days,
             "limits": {
                 "messages_per_day": plan.limits.messages_per_day.value(),
                 "storage_mb": plan.limits.storage_mb.value(),
                 "bots": plan.limits.bots.value(),
                 "users": plan.limits.users.value(),
+                "api_calls_per_day": plan.limits.api_calls_per_day.value(),
+                "kb_documents": plan.limits.kb_documents.value(),
+                "apps": plan.limits.apps.value(),
+                "emails_per_day": plan.limits.emails_per_day.value(),
+                "builds_per_day": plan.limits.builds_per_day.value(),
+                "uploads_per_hour": plan.limits.uploads_per_hour.value(),
+                "llm_tokens_per_day": plan.limits.llm_tokens_per_day.value(),
+                "llm_tokens_per_month": plan.limits.llm_tokens_per_month.value(),
+                "llm_spend_micros_per_day": plan.limits.llm_spend_micros_per_day.value(),
+                "llm_spend_micros_per_month": plan.limits.llm_spend_micros_per_month.value(),
             },
         }));
     }
@@ -314,8 +335,15 @@ pub(crate) async fn get_plan_detail(
     axum::extract::Path(plan_id): axum::extract::Path<String>,
 ) -> Result<Json<serde_json::Value>, (StatusCode, String)> {
     let config = botbilling::default_product_config();
-    let plan = config.plans.get(&plan_id)
+    let canonical = botbilling::plans::canonical_plan_id(&plan_id)
         .ok_or_else(|| (StatusCode::NOT_FOUND, format!("Plan '{}' not found", plan_id)))?;
+    let plan = config.plans.get(canonical)
+        .ok_or_else(|| (StatusCode::NOT_FOUND, format!("Plan '{}' not found", plan_id)))?;
+    let aliases: Vec<&str> = if canonical == "shared" {
+        vec!["standard"]
+    } else {
+        Vec::new()
+    };
 
     let price = match &plan.price {
         botbilling::PlanPrice::Free => serde_json::json!({"type": "free"}),
@@ -330,7 +358,11 @@ pub(crate) async fn get_plan_detail(
     };
 
     Ok(Json(serde_json::json!({
-        "id": plan_id,
+        "id": canonical,
+        "requested_id": plan_id,
+        "technical_id": canonical,
+        "display_name": plan.name,
+        "aliases": aliases,
         "name": plan.name,
         "description": plan.description,
         "price": price,
@@ -344,6 +376,13 @@ pub(crate) async fn get_plan_detail(
             "api_calls_per_day": plan.limits.api_calls_per_day.value(),
             "kb_documents": plan.limits.kb_documents.value(),
             "apps": plan.limits.apps.value(),
+            "emails_per_day": plan.limits.emails_per_day.value(),
+            "builds_per_day": plan.limits.builds_per_day.value(),
+            "uploads_per_hour": plan.limits.uploads_per_hour.value(),
+            "llm_tokens_per_day": plan.limits.llm_tokens_per_day.value(),
+            "llm_tokens_per_month": plan.limits.llm_tokens_per_month.value(),
+            "llm_spend_micros_per_day": plan.limits.llm_spend_micros_per_day.value(),
+            "llm_spend_micros_per_month": plan.limits.llm_spend_micros_per_month.value(),
         },
     })))
 }

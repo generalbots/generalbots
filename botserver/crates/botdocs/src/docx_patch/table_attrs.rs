@@ -139,6 +139,9 @@ fn normalize_css(value: &str) -> String {
 }
 
 pub(super) fn parse_attrs(body: &str) -> Vec<(String, String)> {
+    if body.starts_with('/') {
+        return Vec::new();
+    }
     let mut attrs = Vec::new();
     let bytes = body.as_bytes();
     let mut pos = 0usize;

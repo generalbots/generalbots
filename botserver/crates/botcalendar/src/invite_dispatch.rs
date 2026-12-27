@@ -50,7 +50,7 @@ fn trimmed(value: Option<&str>) -> Option<&str> {
 
 /// Valid, lowercased, de-duplicated and sorted — so reordering the guest list
 /// alone is not a material change.
-fn normalized_emails(raw: &[String]) -> Vec<String> {
+pub(crate) fn normalized_emails(raw: &[String]) -> Vec<String> {
     let mut emails: Vec<String> = raw
         .iter()
         .map(|value| value.trim().to_ascii_lowercase())
@@ -201,6 +201,7 @@ mod invite_dispatch_tests {
             recurrence: None,
             all_day: false,
             notify: None,
+            resource_id: None,
         }
     }
 

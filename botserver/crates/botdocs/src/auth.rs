@@ -71,6 +71,16 @@ impl DocUser {
         &self.id
     }
 
+    /// Test-only identity for fixtures that construct a verified `DocUser`.
+    #[cfg(test)]
+    pub(crate) fn test_user(id: impl Into<String>) -> Self {
+        let id = id.into();
+        Self {
+            display_name: id.clone(),
+            id,
+        }
+    }
+
     /// Human-readable name for authored content (comment authors).
     pub fn display_name(&self) -> &str {
         &self.display_name

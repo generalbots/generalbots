@@ -81,10 +81,12 @@ pub async fn publish_campaign(
     if let Some(prior) = lookup_publish_result(&mut conn, campaign_id, idempotency_key.as_deref())? {
         return Ok(Json(prior));
     }
-
+    // #4732 — a reviewed A/B plan must belong to this list and stay current.
+    let plan = crate::campaign::experiment::prepare(&metrics, list_id).map_err(|e| e.http_error())?;
     // #2537/#3074 — consent and XRM suppression are applied at send time so a
     // stale membership row can never resurrect an opted-out recipient.
     let contacts = resolve_recipients(&mut conn, &campaign, list_id)?;
+    let experiment = crate::campaign::experiment::bind(plan.as_ref(), &contacts).map_err(|e| e.http_error())?;
 
     let channels: Vec<String> = match req.channels {
         Some(c) if !c.is_empty() => c,
@@ -126,6 +128,7 @@ pub async fn publish_campaign(
         if !existing.insert(normalized) {
             continue;
         }
+        if crate::campaign::experiment::queue_holdout(&mut conn, experiment.as_ref(), &campaign, list_id, *cid, email, name.as_deref(), now).map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, format!("Queue holdout: {e}")))? { continue; }
         diesel::insert_into(marketing_recipients::table)
             .values((
                 marketing_recipients::id.eq(Uuid::new_v4()),
@@ -182,14 +185,16 @@ pub async fn publish_campaign(
                             Some(email.as_str()), *cid, decision.status());
                         continue;
                     }
-                    let personalized =
-                        render_personalized(&body_html, name.as_deref().unwrap_or(""), email);
+                    let (subject_for, body_for) = crate::campaign::experiment::variant_content(
+                        experiment.as_ref(), *cid, &subject, &body_html,
+                    );
+                    let personalized = render_personalized(&body_for, name.as_deref().unwrap_or(""), email);
                     let result = crate::email::send_campaign_email(
                         &state,
                         bot_id,
                         EmailCampaignPayload {
                             to: email.clone(),
-                            subject: subject.clone(),
+                            subject: subject_for,
                             body_html: Some(personalized),
                             body_text: None,
                             campaign_id: Some(campaign_id),
@@ -242,7 +247,10 @@ pub async fn publish_campaign(
                             Some(number), *cid, decision.status());
                         continue;
                     }
-                    let message = plain_text(&body_html);
+                    let (_, body_for) = crate::campaign::experiment::variant_content(
+                        experiment.as_ref(), *cid, &subject, &body_html,
+                    );
+                    let message = plain_text(&body_for);
                     match (state.send_whatsapp)(bot_id, number, &message, name.as_deref(), None) {
                         Ok(receipt) if crate::state::is_configured_receipt(&receipt) => {
                             sent += 1;
@@ -426,7 +434,7 @@ pub async fn publish_campaign(
         ));
     }
 
-    let response = serde_json::json!({
+    let mut response = serde_json::json!({
         "success": channel_errors.is_empty(),
         "sent": total_sent,
         "failed": total_failed,
@@ -434,6 +442,7 @@ pub async fn publish_campaign(
         "channel_errors": channel_errors,
         "deduped": false,
     });
+    crate::campaign::experiment::attach_summary(&mut response, experiment.as_ref());
     finish_publish(&mut conn, campaign_id, idempotency_key.as_deref(), &response);
     Ok(Json(response))
 }

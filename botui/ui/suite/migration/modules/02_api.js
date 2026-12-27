@@ -73,7 +73,8 @@
             payload = { raw: text };
           }
         }
-        if (response.status === 404 || response.status === 405 || response.status === 410) {
+        var engineRoute = path === BASE || path.indexOf(BASE + "/") === 0;
+        if (engineRoute && (response.status === 404 || response.status === 405 || response.status === 410)) {
           const jobScoped = path.indexOf(BASE + "/") === 0 && path.length > BASE.length + 1;
           const serverPayload = payload && typeof payload === "object" && !payload.raw && Object.keys(payload).length > 0;
           const jobMissing = realJobId(state.jobId) && jobScoped &&

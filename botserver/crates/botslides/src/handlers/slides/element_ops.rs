@@ -4,13 +4,40 @@ use super::wire::{presentation_id_of, slide_index_of, wire_element};
 use crate::auth::SlidesUser;
 use crate::collaboration::broadcast_slide_change;
 use crate::storage::DriveOps;
-use crate::types::{Animation, DeleteElementRequest, SaveResponse};
+use crate::types::{presentation_revision, Animation, DeleteElementRequest, SaveResponse};
 use crate::SlidesState;
 use axum::extract::State;
 use axum::http::StatusCode;
 use axum::Json;
 use chrono::Utc;
 use std::sync::Arc;
+
+fn check_expected_revision(
+    payload: &serde_json::Value,
+    presentation: &crate::types::Presentation,
+) -> Result<(), (StatusCode, Json<serde_json::Value>)> {
+    let expected = match payload.get("expected_revision") {
+        Some(serde_json::Value::Number(value)) => value.as_u64(),
+        Some(serde_json::Value::String(value)) => value.trim().parse::<u64>().ok(),
+        _ => None,
+    };
+    let Some(expected) = expected else {
+        return Ok(());
+    };
+    let current = presentation_revision(presentation);
+    if expected == current {
+        return Ok(());
+    }
+    Err((
+        StatusCode::CONFLICT,
+        Json(serde_json::json!({
+            "error": "stale revision: the deck changed after this edit was created",
+            "code": "stale_revision",
+            "revision": expected,
+            "current_revision": current
+        })),
+    ))
+}
 
 pub async fn handle_add_element<D: DriveOps>(
     State(state): State<Arc<SlidesState<D>>>,
@@ -21,6 +48,7 @@ pub async fn handle_add_element<D: DriveOps>(
     let slide_index = slide_index_of(&payload);
     let user_id = write_scope!(&state, &presentation_id, &user);
     let mut presentation = load_pres!(state, &user_id, &presentation_id);
+    check_expected_revision(&payload, &presentation)?;
 
     if slide_index >= presentation.slides.len() {
         return Err((
@@ -84,17 +112,36 @@ pub async fn handle_update_element<D: DriveOps>(
     State(state): State<Arc<SlidesState<D>>>,
     user: SlidesUser,
     Json(payload): Json<serde_json::Value>,
-) -> Result<Json<SaveResponse>, (StatusCode, Json<serde_json::Value>)> {
+) -> Result<Json<serde_json::Value>, (StatusCode, Json<serde_json::Value>)> {
     let presentation_id = presentation_id_of(&payload);
     let slide_index = slide_index_of(&payload);
     let user_id = write_scope!(&state, &presentation_id, &user);
     let mut presentation = load_pres!(state, &user_id, &presentation_id);
+    check_expected_revision(&payload, &presentation)?;
 
     if slide_index >= presentation.slides.len() {
         return Err((
             StatusCode::BAD_REQUEST,
             Json(serde_json::json!({ "error": "Invalid slide index" })),
         ));
+    }
+    // #4845 — an explicit range edit carries the revision the editor selected
+    // against; applying it to another revision would misplace run offsets.
+    if let Some(selection) = super::wire::payload_text_run(&payload) {
+        if let Some(expected) = selection.expected_revision {
+            let current = presentation_revision(&presentation);
+            if expected != current {
+                return Err((
+                    StatusCode::CONFLICT,
+                    Json(serde_json::json!({
+                        "error": "Stale text selection",
+                        "code": "stale_revision",
+                        "revision": expected,
+                        "current_revision": current
+                    })),
+                ));
+            }
+        }
     }
 
     // The animation form posts action=add_animation without an element_type;
@@ -146,12 +193,13 @@ pub async fn handle_update_element<D: DriveOps>(
             }
         }
         presentation.updated_at = Utc::now();
+        let revision = presentation_revision(&presentation);
         save_pres!(state, &user_id, &presentation);
-        return Ok(Json(SaveResponse {
-            id: presentation_id.clone(),
-            success: true,
-            message: Some("Animation added".to_string()),
-        }));
+        return Ok(Json(element_saved(
+            presentation_id.clone(),
+            "Animation added",
+            revision,
+        )));
     }
 
     // The timeline replaces the whole ordered list so add, edit, reorder and
@@ -184,12 +232,13 @@ pub async fn handle_update_element<D: DriveOps>(
             }
         }
         presentation.updated_at = Utc::now();
+        let revision = presentation_revision(&presentation);
         save_pres!(state, &user_id, &presentation);
-        return Ok(Json(SaveResponse {
-            id: presentation_id,
-            success: true,
-            message: Some("Animations saved".to_string()),
-        }));
+        return Ok(Json(element_saved(
+            presentation_id,
+            "Animations saved",
+            revision,
+        )));
     }
 
     // Canvas drag/resize and inline text edits target an existing element
@@ -228,6 +277,23 @@ pub async fn handle_update_element<D: DriveOps>(
             }
             if let Some(text) = payload.get("text").and_then(|value| value.as_str()) {
                 existing.content.text = Some(text.to_string());
+                crate::types::sync_paragraphs_from_text(&mut existing.content.paragraphs, text);
+                existing.content.text_run = super::wire::text_run_selection(&payload);
+            }
+            if let Some(paragraphs) = payload.get("paragraphs").cloned().and_then(|value| {
+                serde_json::from_value::<Vec<crate::types::TextParagraph>>(value).ok()
+            }) {
+                existing.content.paragraphs = paragraphs;
+                if existing.content.text.is_none() {
+                    let joined = existing
+                        .content
+                        .paragraphs
+                        .iter()
+                        .map(crate::types::TextParagraph::plain_text)
+                        .collect::<Vec<_>>()
+                        .join("\n");
+                    existing.content.text = Some(joined);
+                }
             }
             // #2184 — the formatting row edits the selected element's style.
             // Merge only the keys present so a colour change never wipes the
@@ -264,14 +330,67 @@ pub async fn handle_update_element<D: DriveOps>(
                 if let Some(value) = num("font_size") {
                     existing.style.font_size = Some(value);
                 }
+                if let Some(value) = num("line_height") {
+                    existing.style.line_height = Some(value);
+                    for paragraph in &mut existing.content.paragraphs {
+                        paragraph.line_height = Some(value);
+                    }
+                }
+                if let Some(value) = num("border_radius") {
+                    existing.style.border_radius = Some(value);
+                }
+                if let Some(value) = num("font_scale") {
+                    existing.style.font_scale = Some(value);
+                }
+                if let Some(value) = text("vertical_align") {
+                    existing.style.vertical_align = Some(value);
+                }
+                if let Some(value) = style.get("bullet") {
+                    if value.is_null() || value.as_bool() == Some(false) {
+                        existing.style.bullet = None;
+                    } else if let Some(value) = value.as_str() {
+                        existing.style.bullet = if value.is_empty() {
+                            None
+                        } else {
+                            Some(value.to_string())
+                        };
+                    } else if value.as_bool() == Some(true) {
+                        existing.style.bullet = Some("•".to_string());
+                    }
+                    let next_bullet = existing.style.bullet.clone();
+                    for paragraph in &mut existing.content.paragraphs {
+                        paragraph.bullet = next_bullet.clone();
+                        if next_bullet.is_none() {
+                            paragraph.numbered = None;
+                        } else if next_bullet.as_deref() == Some("auto") {
+                            paragraph.numbered = Some(true);
+                        }
+                    }
+                }
+                let rtl = style.get("rtl").and_then(|value| {
+                    value.as_bool().or_else(|| {
+                        value.as_str().and_then(|text| match text {
+                            "true" | "1" | "on" => Some(true),
+                            "false" | "0" | "off" => Some(false),
+                            _ => None,
+                        })
+                    })
+                });
+                if let Some(value) = rtl {
+                    existing.style.rtl = Some(value);
+                    for paragraph in &mut existing.content.paragraphs {
+                        paragraph.rtl = Some(value);
+                    }
+                }
             }
             presentation.updated_at = Utc::now();
+            let revision = presentation_revision(&presentation);
             save_pres!(state, &user_id, &presentation);
-            return Ok(Json(SaveResponse {
-                id: presentation_id.clone(),
-                success: true,
-                message: Some("Element updated".to_string()),
-            }));
+            return Ok(Json(element_saved(
+                presentation_id.clone(),
+                "Element updated",
+                revision,
+            )));
         }
     }
     let element = wire_element(&payload).ok_or_else(|| {
@@ -293,6 +412,7 @@ pub async fn handle_update_element<D: DriveOps>(
     }
 
     presentation.updated_at = Utc::now();
+    let revision = presentation_revision(&presentation);
     save_pres!(state, &user_id, &presentation);
 
     broadcast_slide_change(
@@ -306,11 +426,24 @@ pub async fn handle_update_element<D: DriveOps>(
     )
     .await;
 
-    Ok(Json(SaveResponse {
-        id: presentation_id,
-        success: true,
-        message: Some("Element updated".to_string()),
-    }))
+    Ok(Json(element_saved(
+        presentation_id,
+        "Element updated",
+        revision,
+    )))
+}
+
+fn element_saved(
+    presentation_id: String,
+    message: &str,
+    revision: u64,
+) -> serde_json::Value {
+    serde_json::json!({
+        "id": presentation_id,
+        "success": true,
+        "message": message,
+        "model_revision": revision
+    })
 }
 
 pub async fn handle_delete_element<D: DriveOps>(

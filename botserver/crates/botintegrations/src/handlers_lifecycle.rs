@@ -5,10 +5,12 @@ use botsecurity_auth::auth_api::types::AuthenticatedUser;
 use serde::Deserialize;
 use serde_json::Value;
 
+use crate::credential_ref;
+use crate::credential_store::{self, VaultAuditEvent};
 use crate::error::IntegrationError;
 use crate::models;
 use crate::repository as repo;
-use crate::scope::resolve_scope;
+use crate::scope::{resolve_scope, ConnectionScope};
 use crate::state::IntegrationState;
 
 use crate::request::{parse_bot_id, parse_connection_id, split_rotation_secrets};
@@ -18,6 +20,36 @@ use super::handlers_connections::record_outcome;
 fn encode_record(record: models::ConnectionRecord) -> Result<Value, IntegrationError> {
     serde_json::to_value(record)
         .map_err(|error| IntegrationError::Storage(format!("record encode failed: {error}")))
+}
+
+fn audit_credential_use(
+    conn: &mut diesel::PgConnection,
+    scope: &ConnectionScope,
+    row: &crate::rows::ConnectionRow,
+    user: &AuthenticatedUser,
+    via: &str,
+) {
+    let Some(item_id) = credential_ref::vault_item_id_from_configuration(&row.configuration)
+    else {
+        return;
+    };
+    credential_store::audit_vault_event(
+        conn,
+        VaultAuditEvent {
+            org_id: scope.org_id,
+            item_id: Some(item_id),
+            actor_user_id: Some(user.user_id),
+            actor_email: user.email.as_deref(),
+            action: "integration_accessed",
+            allowed: true,
+            reason: None,
+            metadata: serde_json::json!({
+                "connection_id": row.id.to_string(),
+                "provider": row.provider_slug.clone(),
+                "via": via,
+            }),
+        },
+    );
 }
 
 /// POST /api/bots/:bot_id/integration-connections/:connection_id/test
@@ -71,7 +103,46 @@ pub async fn test_connection(
                 .map(|entries| !entries.is_empty())
                 .unwrap_or(false)
                 && row.configuration.is_object();
+            let provider_error = if shape_ok {
+                match row.provider_slug.trim().to_ascii_lowercase().as_str() {
+                    "bluesky" => crate::providers::bluesky::connection::verify_session(&credentials).await.err(),
+                    "discord" => crate::providers::discord::connection::verify_connection(&credentials, &row.configuration).await.err(),
+                    "threads" => crate::providers::threads::connection::verify_connection(&credentials, &row.configuration).await.err(),
+                    "mastodon" => crate::providers::mastodon::connection::verify_connection(&credentials, &row.configuration).await.err(),
+                    "google_business_profile" => crate::providers::google_business_profile::connection::verify_connection(&credentials, &row.configuration).await.err(),
+                    "linkedin_organic" => crate::providers::linkedin_organic::connection::verify_connection(&credentials, &row.configuration).await.err(),
+                    "telegram" => crate::providers::telegram::connection::verify_connection(&credentials, &row.configuration).await.err(),
+                    "reddit" => crate::providers::reddit::connection::verify_connection(&credentials, &row.configuration).await.err(),
+                    "brevo" => crate::providers::brevo::connection::verify_connection(&credentials).await.err(),
+                    _ => None,
+                }
+            } else {
+                None
+            };
             let mut conn = state.pool.get()?;
+            audit_credential_use(&mut conn, &scope, &row, &user, "test");
+            if let Some(error) = provider_error {
+                if let Err(mark_error) =
+                    repo::mark_tested(&mut conn, &scope, connection_uuid, "failed")
+                {
+                    log::error!("failed to mark test outcome for {connection_uuid}: {mark_error:?}");
+                }
+                record_outcome(
+                    &mut conn,
+                    &scope,
+                    Some(connection_uuid),
+                    "connection.tested",
+                    "failed",
+                    "medium",
+                    &serde_json::json!({
+                        "provider": row.provider_slug,
+                        "display_name": row.display_name,
+                        "test_status": "failed",
+                        "outcome_detail": "provider session rejected"
+                    }),
+                );
+                return Err(error);
+            }
             let test_status = if shape_ok { "ready" } else { "failed" };
             if let Err(mark_error) =
                 repo::mark_tested(&mut conn, &scope, connection_uuid, test_status)
@@ -120,6 +191,62 @@ pub async fn test_connection(
     }
 }
 
+/// POST /api/bots/:bot_id/integration-connections/:connection_id/sync
+///
+/// Verifies that the stored credential envelope is still available and
+/// records a sync outcome for the connection. Provider-specific file imports
+/// remain in the Files/Jobs surfaces; this confirms the connection is ready
+/// for the next sync without claiming an import occurred.
+pub async fn sync_connection(
+    State(state): State<Arc<IntegrationState>>,
+    user: AuthenticatedUser,
+    Path((bot_id, connection_id)): Path<(String, String)>,
+) -> Result<Json<Value>, IntegrationError> {
+    let bot_uuid = parse_bot_id(&bot_id)?;
+    let connection_uuid = parse_connection_id(&connection_id)?;
+    let scope = resolve_scope(&state.pool, &user, bot_uuid)?;
+    let row = {
+        let mut conn = state.pool.get()?;
+        repo::get(&mut conn, &scope, connection_uuid)?.ok_or(IntegrationError::NotFound)?
+    };
+    let credentials = state.vault.load_strict(&row.vault_path).await?;
+    let shape_ok = credentials
+        .as_object()
+        .map(|entries| !entries.is_empty())
+        .unwrap_or(false)
+        && row.configuration.is_object();
+    if !shape_ok {
+        return Err(IntegrationError::Validation(
+            "stored credential envelope or configuration has an invalid shape".to_string(),
+        ));
+    }
+    let mut conn = state.pool.get()?;
+    audit_credential_use(&mut conn, &scope, &row, &user, "sync");
+    if let Err(mark_error) = repo::mark_tested(&mut conn, &scope, connection_uuid, "ready") {
+        log::error!("failed to mark sync outcome for {connection_uuid}: {mark_error:?}");
+    }
+    record_outcome(
+        &mut conn,
+        &scope,
+        Some(connection_uuid),
+        "connection.synced",
+        "ok",
+        "low",
+        &serde_json::json!({
+            "provider": row.provider_slug,
+            "display_name": row.display_name,
+            "outcome_detail": "credential envelope verified; connection is ready for its next sync"
+        }),
+    );
+    Ok(Json(serde_json::json!({
+        "id": connection_uuid.to_string(),
+        "outcome": "synced",
+        "status": "ready",
+        "synced_at": chrono::Utc::now().to_rfc3339(),
+        "detail": "Credentials verified; the connection is ready for its next sync.",
+    })))
+}
+
 /// POST /api/bots/:bot_id/integration-connections/:connection_id/rotate
 pub async fn rotate(
     State(state): State<Arc<IntegrationState>>,
@@ -130,16 +257,87 @@ pub async fn rotate(
     let bot_uuid = parse_bot_id(&bot_id)?;
     let connection_uuid = parse_connection_id(&connection_id)?;
     let scope = resolve_scope(&state.pool, &user, bot_uuid)?;
-    let secrets = split_rotation_secrets(&body)?;
+    let mut secrets = split_rotation_secrets(&body)?;
 
     let row = {
         let mut conn = state.pool.get()?;
         repo::get(&mut conn, &scope, connection_uuid)?.ok_or(IntegrationError::NotFound)?
     };
 
-    // New credential material overwrites the canonical path; the database
-    // version counter only advances once Vault accepted the write.
+    if row.provider_slug.eq_ignore_ascii_case("bluesky")
+        || row.provider_slug.eq_ignore_ascii_case("discord")
+        || row.provider_slug.eq_ignore_ascii_case("threads")
+        || row.provider_slug.eq_ignore_ascii_case("mastodon")
+        || row.provider_slug.eq_ignore_ascii_case("linkedin_organic")
+        || row.provider_slug.eq_ignore_ascii_case("google_business_profile")
+        || row.provider_slug.eq_ignore_ascii_case("telegram")
+        || row.provider_slug.eq_ignore_ascii_case("reddit")
+        || row.provider_slug.eq_ignore_ascii_case("sendpulse")
+        || row.provider_slug.eq_ignore_ascii_case("brevo")
+    {
+        let existing = state.vault.load_strict(&row.vault_path).await?;
+        crate::request::merge_provider_rotation(&row.provider_slug, &mut secrets, &existing)?;
+    }
+
+    let vault_item_id = credential_ref::vault_item_id_from_configuration(&row.configuration);
+    let vault_ref = vault_item_id.map(credential_ref::vault_ref_for_item);
+
+    if let Some(item_id) = vault_item_id {
+        // #4540 rotate the Vault-owned item in place. Every connection sharing
+        // the item picks up the new version on its next read.
+        state.vault.store_at(&row.vault_path, &secrets).await?;
+        if row.provider_slug.eq_ignore_ascii_case("discord") {
+            crate::discord_handlers::sync_auth_mode(&state, &scope, connection_uuid, &secrets)
+                .await?;
+        }
+        let version = {
+            let mut conn = state.pool.get()?;
+            let version = credential_store::rotate_referenced_vault_item(
+                &mut conn,
+                scope.org_id,
+                item_id,
+                user.user_id,
+                user.email.as_deref(),
+                serde_json::json!({
+                    "via": "integration_connection",
+                    "connection_id": connection_uuid.to_string(),
+                    "provider": row.provider_slug.clone(),
+                }),
+            )?
+            .ok_or(IntegrationError::NotFound)?;
+            repo::set_credential_version(&mut conn, &scope, connection_uuid, version)?;
+            record_outcome(
+                &mut conn,
+                &scope,
+                Some(connection_uuid),
+                "connection.rotated",
+                "ok",
+                "medium",
+                &serde_json::json!({
+                    "provider": row.provider_slug.clone(),
+                    "display_name": row.display_name.clone(),
+                    "credential_version": version,
+                    "vault_ref": vault_ref,
+                }),
+            );
+            version
+        };
+        let mut conn = state.pool.get()?;
+        let stored =
+            repo::get(&mut conn, &scope, connection_uuid)?.ok_or(IntegrationError::NotFound)?;
+        let mut value = encode_record(stored.into_record())?;
+        if let Some(object) = value.as_object_mut() {
+            object.insert("credential_version".to_string(), Value::from(version));
+        }
+        return Ok(Json(value));
+    }
+
+    // Legacy connection without a Vault item reference keeps its historical
+    // per-connection path behavior until it is migrated.
     state.vault.store(&scope, connection_uuid, &secrets).await?;
+    if row.provider_slug.eq_ignore_ascii_case("discord") {
+        crate::discord_handlers::sync_auth_mode(&state, &scope, connection_uuid, &secrets).await?;
+    }
 
     let version = {
         let mut conn = state.pool.get()?;

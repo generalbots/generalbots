@@ -332,29 +332,61 @@ fn render_table_html(data: &crate::types::TableData) -> String {
     html
 }
 
-/// Chart renderer shared with the HTML export. Bars for bar/column, a
-/// conic-gradient disc for pie/doughnut and an SVG polyline for line/area;
-/// the first dataset supplies the values and the palette.
+/// Chart renderer shared with the HTML export. Draws every series of
+/// multi-series charts and combination charts (per-series bar/line types),
+/// with series colours and names, and shows an explicit boundary notice when
+/// a chart family/combination is only previewed read-only.
 pub(crate) fn render_chart_html(title: &str, data: &crate::types::ChartData) -> String {
+    const PALETTE: [&str; 6] = [
+        "#3b82f6", "#10b981", "#f59e0b", "#ef4444", "#8b5cf6", "#06b6d4",
+    ];
     let mut html = format!(
         r#"<div style="width:100%;height:100%;display:flex;flex-direction:column;gap:4px;padding:4px;box-sizing:border-box;"><div style="font-weight:600;font-size:13px;color:#0f172a;">{}</div>"#,
         html_escape(title)
     );
-    let dataset = data.datasets.first();
-    let values: Vec<f64> = dataset
-        .map(|item| {
-            item.data
+    if let Some(boundary) = data
+        .boundary
+        .as_deref()
+        .map(str::trim)
+        .filter(|value| !value.is_empty())
+    {
+        html.push_str(&format!(
+            r#"<div style="font-size:10px;line-height:1.25;color:#92400e;background:#fef3c7;border:1px solid #fcd34d;border-radius:3px;padding:2px 4px;">{}</div>"#,
+            html_escape(boundary)
+        ));
+    }
+    let series_values: Vec<Vec<f64>> = data
+        .datasets
+        .iter()
+        .map(|dataset| {
+            dataset
+                .data
                 .iter()
                 .map(|value| if value.is_finite() { *value } else { 0.0 })
                 .collect()
         })
-        .unwrap_or_default();
-    let color = css_color(dataset.map(|item| item.color.as_str()), "#3b82f6");
-    let palette = [
-        "#3b82f6", "#10b981", "#f59e0b", "#ef4444", "#8b5cf6", "#06b6d4",
-    ];
+        .collect();
+    let series_colors: Vec<String> = data
+        .datasets
+        .iter()
+        .enumerate()
+        .map(|(index, dataset)| {
+            css_color(
+                Some(dataset.color.as_str()),
+                PALETTE[index % PALETTE.len()],
+            )
+        })
+        .collect();
+    let color_for = |index: usize| -> String {
+        series_colors
+            .get(index)
+            .cloned()
+            .unwrap_or_else(|| PALETTE[index % PALETTE.len()].to_string())
+    };
     match data.chart_type.as_str() {
         "pie" | "doughnut" => {
+            let values: Vec<f64> = series_values.first().cloned().unwrap_or_default();
+            let color = color_for(0);
             let total: f64 = values
                 .iter()
                 .copied()
@@ -375,7 +407,7 @@ pub(crate) fn render_chart_html(title: &str, data: &crate::types::ChartData) -> 
                     let next = (cursor + share).min(100.0);
                     stops.push_str(&format!(
                         "{} {:.2}% {:.2}%,",
-                        palette[index % palette.len()],
+                        PALETTE[index % PALETTE.len()],
                         cursor,
                         next
                     ));
@@ -405,7 +437,7 @@ pub(crate) fn render_chart_html(title: &str, data: &crate::types::ChartData) -> 
                     .map_or_else(String::new, Clone::clone);
                 html.push_str(&format!(
                     r#"<span><b style="color:{color};">&#9632;</b> {label}: {value}</span>"#,
-                    color = palette[index % palette.len()],
+                    color = color,
                     label = html_escape(&label),
                     value = value
                 ));
@@ -413,35 +445,144 @@ pub(crate) fn render_chart_html(title: &str, data: &crate::types::ChartData) -> 
             html.push_str("</div></div>");
         }
         "line" | "area" => {
-            let max = values.iter().copied().fold(0.0_f64, f64::max).max(1.0);
-            let points: Vec<String> = values
+            let max = series_values
                 .iter()
-                .enumerate()
-                .map(|(index, value)| {
-                    let value = *value;
-                    let x = if values.len() > 1 {
-                        index as f64 / (values.len() - 1) as f64 * 100.0
-                    } else {
-                        0.0
-                    };
-                    let y = 100.0 - (value / max * 90.0).clamp(0.0, 100.0);
-                    format!("{x:.1},{y:.1}")
+                .flatten()
+                .copied()
+                .fold(0.0_f64, f64::max)
+                .max(1.0);
+            let mut svg = String::new();
+            for (series_index, values) in series_values.iter().enumerate() {
+                let color = color_for(series_index);
+                let points: Vec<String> = values
+                    .iter()
+                    .enumerate()
+                    .map(|(index, value)| {
+                        let x = if values.len() > 1 {
+                            index as f64 / (values.len() - 1) as f64 * 100.0
+                        } else {
+                            0.0
+                        };
+                        let y = 100.0 - (value / max * 90.0).clamp(0.0, 100.0);
+                        format!("{x:.1},{y:.1}")
+                    })
+                    .collect();
+                if data.chart_type == "area" && !points.is_empty() {
+                    svg.push_str(&format!(
+                        r#"<polygon points="0,100 {points} 100,100" fill="{color}" fill-opacity="0.25" data-series="{series_index}"/>"#,
+                        points = points.join(" "),
+                        color = html_escape(&color)
+                    ));
+                }
+                if !points.is_empty() {
+                    svg.push_str(&format!(
+                        r#"<polyline points="{points}" fill="none" stroke="{color}" stroke-width="2" data-series="{series_index}"/>"#,
+                        points = points.join(" "),
+                        color = html_escape(&color)
+                    ));
+                }
+            }
+            html.push_str(&format!(
+                r#"<div style="flex:1;display:flex;flex-direction:column;min-height:60px;"><svg viewBox="0 0 100 100" preserveAspectRatio="none" style="flex:1;width:100%;">{svg}</svg><div style="display:flex;justify-content:space-between;font-size:10px;color:#475569;">"#,
+                svg = svg
+            ));
+            for label in &data.labels {
+                html.push_str(&format!("<span>{}</span>", html_escape(label)));
+            }
+            html.push_str("</div></div>");
+        }
+        "combo" => {
+            let max = series_values
+                .iter()
+                .flatten()
+                .copied()
+                .fold(0.0_f64, f64::max)
+                .max(1.0);
+            let category_count = data
+                .labels
+                .len()
+                .max(series_values.iter().map(Vec::len).max().unwrap_or(0))
+                .max(1);
+            let slot_width = 100.0 / category_count as f64;
+            let line_series: Vec<bool> = data
+                .datasets
+                .iter()
+                .map(|dataset| {
+                    let kind = dataset
+                        .series_type
+                        .as_deref()
+                        .unwrap_or("")
+                        .to_ascii_lowercase();
+                    match kind.as_str() {
+                        "line" | "area" => true,
+                        "bar" | "column" | "horizontal" => false,
+                        _ => dataset
+                            .axis
+                            .as_deref()
+                            .is_some_and(|axis| axis.eq_ignore_ascii_case("secondary")),
+                    }
                 })
                 .collect();
-            let area = if data.chart_type == "area" {
-                format!(
-                    r#"<polygon points="0,100 {points} 100,100" fill="{color}" fill-opacity="0.25"/>"#,
-                    points = points.join(" "),
-                    color = html_escape(&color)
-                )
-            } else {
-                String::new()
-            };
+            let bar_count = line_series
+                .iter()
+                .filter(|is_line| !**is_line)
+                .count()
+                .max(1);
+            let mut bar_slot = 0usize;
+            let mut svg = String::new();
+            for (series_index, values) in series_values.iter().enumerate() {
+                let color = color_for(series_index);
+                let is_line = line_series.get(series_index).copied().unwrap_or(false);
+                if is_line {
+                    let points: Vec<String> = values
+                        .iter()
+                        .enumerate()
+                        .map(|(index, value)| {
+                            let x = (index as f64 + 0.5) * slot_width;
+                            let y = 100.0 - (value / max * 88.0).clamp(0.0, 88.0);
+                            format!("{x:.1},{y:.1}")
+                        })
+                        .collect();
+                    if !points.is_empty() {
+                        svg.push_str(&format!(
+                            r#"<polyline points="{points}" fill="none" stroke="{color}" stroke-width="2" class="gbch-combo-line" data-series="{series_index}"/>"#,
+                            points = points.join(" "),
+                            color = html_escape(&color)
+                        ));
+                    }
+                    for (index, value) in values.iter().enumerate() {
+                        let x = (index as f64 + 0.5) * slot_width;
+                        let y = 100.0 - (value / max * 88.0).clamp(0.0, 88.0);
+                        svg.push_str(&format!(
+                            r#"<circle cx="{x:.1}" cy="{y:.1}" r="1.6" fill="{color}" class="gbch-combo-point" data-series="{series_index}"/>"#,
+                            x = x,
+                            y = y,
+                            color = html_escape(&color)
+                        ));
+                    }
+                } else {
+                    let bar_width = (slot_width * 0.7) / bar_count as f64;
+                    for (index, value) in values.iter().enumerate() {
+                        let x = index as f64 * slot_width + slot_width * 0.5
+                            - slot_width * 0.35
+                            + bar_slot as f64 * bar_width;
+                        let y = 100.0 - (value / max * 88.0).clamp(0.0, 88.0);
+                        let height = (100.0 - y).max(0.5);
+                        svg.push_str(&format!(
+                            r#"<rect x="{x:.1}" y="{y:.1}" width="{width:.1}" height="{height:.1}" fill="{color}" class="gbch-combo-bar" data-series="{series_index}"/>"#,
+                            x = x,
+                            y = y,
+                            width = bar_width.max(0.5),
+                            height = height,
+                            color = html_escape(&color)
+                        ));
+                    }
+                    bar_slot += 1;
+                }
+            }
             html.push_str(&format!(
-                r#"<div style="flex:1;display:flex;flex-direction:column;min-height:60px;"><svg viewBox="0 0 100 100" preserveAspectRatio="none" style="flex:1;width:100%;">{area}<polyline points="{points}" fill="none" stroke="{color}" stroke-width="2"/></svg><div style="display:flex;justify-content:space-between;font-size:10px;color:#475569;">"#,
-                area = area,
-                points = points.join(" "),
-                color = html_escape(&color)
+                r#"<div style="flex:1;display:flex;flex-direction:column;min-height:60px;"><svg viewBox="0 0 100 100" preserveAspectRatio="none" style="flex:1;width:100%;">{svg}</svg><div style="display:flex;justify-content:space-between;font-size:10px;color:#475569;">"#,
+                svg = svg
             ));
             for label in &data.labels {
                 html.push_str(&format!("<span>{}</span>", html_escape(label)));
@@ -449,31 +590,73 @@ pub(crate) fn render_chart_html(title: &str, data: &crate::types::ChartData) -> 
             html.push_str("</div></div>");
         }
         _ => {
-            let max = values.iter().copied().fold(0.0_f64, f64::max).max(1.0);
+            let max = series_values
+                .iter()
+                .flatten()
+                .copied()
+                .fold(0.0_f64, f64::max)
+                .max(1.0);
+            let count = data
+                .labels
+                .len()
+                .max(series_values.iter().map(Vec::len).max().unwrap_or(0));
             html.push_str(
                 r#"<div style="flex:1;display:flex;align-items:flex-end;gap:6px;min-height:40px;">"#,
             );
-            for (index, value) in values.iter().enumerate() {
-                let value = *value;
-                let height = if value > 0.0 {
-                    (value / max * 100.0).clamp(2.0, 100.0)
-                } else {
-                    0.0
-                };
-                let height = if height.is_finite() { height } else { 0.0 };
+            for index in 0..count {
                 let label = data
                     .labels
                     .get(index)
                     .map_or_else(String::new, Clone::clone);
+                html.push_str(
+                    r#"<div style="flex:1;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;height:100%;">"#,
+                );
+                html.push_str(
+                    r#"<div style="display:flex;align-items:flex-end;justify-content:center;gap:2px;width:100%;flex:1;">"#,
+                );
+                for (series_index, values) in series_values.iter().enumerate() {
+                    let value = *values.get(index).unwrap_or(&0.0);
+                    let height = if value > 0.0 {
+                        (value / max * 100.0).clamp(2.0, 100.0)
+                    } else {
+                        0.0
+                    };
+                    let height = if height.is_finite() { height } else { 0.0 };
+                    let color = color_for(series_index);
+                    html.push_str(&format!(
+                        r#"<div style="flex:1;max-width:22px;display:flex;flex-direction:column;justify-content:flex-end;align-items:flex-end;height:100%;"><div style="width:100%;height:{height:.0}%;background:{color};border-radius:2px 2px 0 0;" data-series="{series}"></div></div>"#,
+                        height = height,
+                        color = html_escape(&color),
+                        series = series_index
+                    ));
+                }
+                html.push_str("</div>");
                 html.push_str(&format!(
-                    r#"<div style="flex:1;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;height:100%;"><div style="width:70%;height:{height:.0}%;background:{color};border-radius:2px 2px 0 0;"></div><span style="font-size:10px;color:#475569;">{label}</span></div>"#,
-                    height = height,
-                    color = html_escape(&color),
+                    r#"<span style="font-size:10px;color:#475569;">{label}</span></div>"#,
                     label = html_escape(&label)
                 ));
             }
             html.push_str("</div>");
         }
+    }
+    if data.datasets.len() > 1 {
+        html.push_str(
+            r#"<div style="display:flex;flex-wrap:wrap;gap:6px;font-size:10px;color:#334155;">"#,
+        );
+        for (index, dataset) in data.datasets.iter().enumerate() {
+            let label = if dataset.label.trim().is_empty() {
+                format!("Series {}", index + 1)
+            } else {
+                dataset.label.clone()
+            };
+            let color = color_for(index);
+            html.push_str(&format!(
+                r#"<span><b style="color:{color};">&#9632;</b> {label}</span>"#,
+                color = html_escape(&color),
+                label = html_escape(&label)
+            ));
+        }
+        html.push_str("</div>");
     }
     html.push_str("</div>");
     html
@@ -520,6 +703,196 @@ pub(crate) fn css_color(value: Option<&str>, fallback: &str) -> String {
     fallback.to_string()
 }
 
+/// Rich text markup for one text/shape element (#4187).
+///
+/// Paragraphs become real `<p>` blocks, soft line breaks become `<br>` and each
+/// authored run becomes its own `<span>` carrying the run's own weight, slant,
+/// colour, highlight and size. When the model has no rich paragraphs (a fresh
+/// text element, a legacy deck JSON) the plain text is split into paragraphs so
+/// multiline content still renders as `<p>` nodes instead of one pre-wrap span.
+pub(crate) fn render_text_html(e: &crate::types::SlideElement) -> String {
+    let paragraphs: Vec<crate::types::TextParagraph> = if !e.content.paragraphs.is_empty() {
+        e.content.paragraphs.clone()
+    } else {
+        let text = e.content.text.as_deref().unwrap_or("");
+        text.split('\n')
+            .map(|line| crate::types::TextParagraph {
+                runs: vec![crate::types::TextRun {
+                    text: line.to_string(),
+                    ..Default::default()
+                }],
+                ..Default::default()
+            })
+            .collect()
+    };
+    if paragraphs.is_empty() {
+        return String::new();
+    }
+    let base_align = e.style.text_align.as_deref().unwrap_or("left");
+    let base_rtl = e.style.rtl.unwrap_or(false);
+    let base_bullet = e.style.bullet.as_deref();
+    let base_line_height = e.style.line_height;
+    let mut html = String::new();
+    for paragraph in &paragraphs {
+        let align = paragraph.align.as_deref().unwrap_or(base_align);
+        let safe_align = match align {
+            "center" | "centre" | "middle" => "center",
+            "right" | "end" => "right",
+            "justify" | "just" => "justify",
+            _ => "left",
+        };
+        let rtl = paragraph.rtl.unwrap_or(base_rtl);
+        let line_height = paragraph.line_height.or(base_line_height);
+        let bullet = paragraph.bullet.as_deref().or(base_bullet);
+        let mut style = format!(
+            "margin:0;padding:0;width:100%;text-align:{safe_align};overflow-wrap:break-word;white-space:pre-wrap;"
+        );
+        if rtl {
+            style.push_str("direction:rtl;unicode-bidi:isolate;");
+        }
+        if let Some(value) = line_height.filter(|value| value.is_finite() && *value > 0.0) {
+            style.push_str(&format!("line-height:{value};"));
+        }
+        let mut marker = String::new();
+        let mut attrs = String::new();
+        if let Some(bullet) = bullet {
+            if !bullet.is_empty() {
+                let glyph = if bullet == "auto" { "•" } else { bullet };
+                style.push_str("position:relative;padding-left:1.2em;");
+                if rtl {
+                    style.push_str("padding-left:0;padding-right:1.2em;");
+                }
+                marker = format!(
+                    "<span class=\"sl-bullet\" aria-hidden=\"true\" style=\"position:absolute;{}:0;\">{}</span>",
+                    if rtl { "right" } else { "left" },
+                    html_escape(glyph)
+                );
+                attrs.push_str(&format!(" data-bullet=\"{}\"", html_escape(glyph)));
+                if bullet == "auto" {
+                    attrs.push_str(" data-list=\"numbered\"");
+                } else {
+                    attrs.push_str(" data-list=\"bullet\"");
+                }
+            }
+        }
+        if rtl {
+            attrs.push_str(" dir=\"rtl\"");
+        }
+        let runs_html = if paragraph.runs.is_empty() {
+            String::new()
+        } else {
+            let mut out = String::new();
+            for run in &paragraph.runs {
+                let mut run_style = String::new();
+                if let Some(bold) = run.bold {
+                    run_style.push_str(if bold {
+                        "font-weight:700;"
+                    } else {
+                        "font-weight:400;"
+                    });
+                }
+                if let Some(italic) = run.italic {
+                    run_style.push_str(if italic {
+                        "font-style:italic;"
+                    } else {
+                        "font-style:normal;"
+                    });
+                }
+                if run.underline == Some(true) {
+                    run_style.push_str("text-decoration:underline;");
+                }
+                if let Some(color) = run.color.as_deref() {
+                    let resolved = css_color(Some(color), "");
+                    if !resolved.is_empty() {
+                        run_style.push_str(&format!("color:{};", html_escape(&resolved)));
+                    }
+                }
+                if let Some(highlight) = run.highlight.as_deref() {
+                    let resolved = css_color(Some(highlight), "");
+                    if !resolved.is_empty() {
+                        run_style.push_str(&format!(
+                            "background-color:{};",
+                            html_escape(&resolved)
+                        ));
+                    }
+                }
+                if let Some(size) = run.font_size.filter(|value| value.is_finite() && *value > 0.0) {
+                    let scale = run
+                        .font_scale
+                        .filter(|value| value.is_finite() && *value > 0.0)
+                        .unwrap_or(1.0);
+                    run_style.push_str(&format!("font-size:{}px;", size * scale));
+                }
+                if let Some(family) = run.font_family.as_deref() {
+                    if !family.trim().is_empty() {
+                        run_style.push_str(&format!(
+                            "font-family:{};",
+                            html_escape(family)
+                        ));
+                    }
+                }
+                let data_bold = match run.bold {
+                    Some(true) => " data-bold=\"true\"",
+                    Some(false) => " data-bold=\"false\"",
+                    None => "",
+                };
+                let data_italic = match run.italic {
+                    Some(true) => " data-italic=\"true\"",
+                    Some(false) => " data-italic=\"false\"",
+                    None => "",
+                };
+                let mut first = true;
+                for segment in run.text.split('\n') {
+                    if !first {
+                        out.push_str("<br>");
+                    }
+                    first = false;
+                    if segment.is_empty() {
+                        continue;
+                    }
+                    out.push_str(&format!(
+                        "<span class=\"sl-run\"{db}{di} style=\"{style}\">{text}</span>",
+                        db = data_bold,
+                        di = data_italic,
+                        style = run_style,
+                        text = html_escape(segment)
+                    ));
+                }
+            }
+            out
+        };
+        html.push_str(&format!(
+            "<p class=\"sl-paragraph\"{attrs} style=\"{style}\">{marker}{runs}</p>",
+            attrs = attrs,
+            style = style,
+            marker = marker,
+            runs = runs_html
+        ));
+    }
+    if html.is_empty() {
+        return html;
+    }
+    format!("<div class=\"sl-text\">{html}</div>")
+}
+
+/// OOXML `a:srcRect` fractions use 1/100000 units; render the data attribute
+/// at that precision instead of the 4-decimal CSS percentage rounding.
+fn crop_fraction(value: f64) -> String {
+    let rounded = (value * 100_000.0).round() / 100_000.0;
+    let mut text = format!("{rounded:.5}");
+    while text.ends_with('0') {
+        text.pop();
+    }
+    if text.ends_with('.') {
+        text.pop();
+    }
+    if text == "-0" {
+        "0".to_string()
+    } else {
+        text
+    }
+}
+
 /// A compact CSS percentage without noisy trailing zeros.
 fn css_percent(value: f64) -> String {
     let rounded = (value * 10_000.0).round() / 10_000.0;
@@ -558,10 +931,10 @@ pub(crate) fn render_picture_html(
         let top = -crop.top / visible_height * 100.0;
         let crop_attr = format!(
             "l={} t={} r={} b={}",
-            css_percent(crop.left),
-            css_percent(crop.top),
-            css_percent(crop.right),
-            css_percent(crop.bottom)
+            crop_fraction(crop.left),
+            crop_fraction(crop.top),
+            crop_fraction(crop.right),
+            crop_fraction(crop.bottom)
         );
         return format!(
             r#"<div class="picture-crop" data-crop="{crop_attr}" style="position:relative;width:100%;height:100%;overflow:hidden;{inert_css}"><img src="{source}" alt=""{draggable} style="position:absolute;display:block;left:{}%;top:{}%;width:{}%;height:{}%;max-width:none;object-fit:fill;{inert_css}"/></div>"#,
@@ -887,11 +1260,14 @@ fn render_slide_mode(slide: &Slide, interactive: bool) -> String {
                 };
                 (inner, "background:transparent;padding:0;".to_string())
             }
-            "shape" => (html_escape(&text), shape_css(e, &fill)),
-            _ => (
-                format!("<span style=\"white-space:pre-wrap;\">{}</span>", html_escape(&text)),
-                "background:transparent;".to_string(),
-            ),
+            "shape" => {
+                if e.content.paragraphs.is_empty() && text.is_empty() {
+                    (String::new(), shape_css(e, &fill))
+                } else {
+                    (render_text_html(e), shape_css(e, &fill))
+                }
+            }
+            _ => (render_text_html(e), "background:transparent;".to_string()),
         };
         let id_attr = if interactive {
             format!("data-id=\"{}\"", html_escape(&e.id))
@@ -913,10 +1289,16 @@ fn render_slide_mode(slide: &Slide, interactive: bool) -> String {
         } else {
             " aria-hidden=\"true\""
         };
-        // Shapes carry their fill/paint; text boxes stay transparent so the
-        // deck page shows through (#4187).
+        // Shapes carry their fill/paint; a text-bearing shape (the blue rounded
+        // callout) paints the authored preset/radius too (#4187), while plain
+        // text boxes stay transparent so the deck page shows through.
+        let text_has_shape_paint = (kind == "text" || kind == "title")
+            && e.style.fill.is_some()
+            && (e.content.shape_type.is_some() || e.style.border_radius.is_some());
         let background = if kind == "shape" {
             paint
+        } else if text_has_shape_paint {
+            shape_css(e, &fill)
         } else {
             let mut base = paint;
             if let Some(fill_value) = e.style.fill.as_deref() {

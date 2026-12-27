@@ -468,9 +468,26 @@
         });
     }
 
+    function setSavingBusy(busy) {
+        var buttons = document.querySelectorAll ? document.querySelectorAll("#compose-form .compose-actions button[onclick*='saveDraft']") : [];
+        for (var i = 0; i < buttons.length; i += 1) {
+            buttons[i].disabled = !!busy;
+            if (busy) buttons[i].setAttribute("aria-busy", "true");
+            else buttons[i].removeAttribute("aria-busy");
+        }
+    }
+
     function save(explicit) {
+        if (explicit) {
+            setSavingBusy(true);
+            status(mailT("status-saving", "Saving..."), "saving");
+        }
         return saveOutcome(explicit).then(function (result) {
+            if (explicit) setSavingBusy(false);
             return !!(result && result.serverSaved);
+        }, function (error) {
+            if (explicit) setSavingBusy(false);
+            throw error;
         });
     }
 

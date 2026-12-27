@@ -54,6 +54,8 @@ pub async fn get_cached_document_bytes(doc_id: &str) -> Option<Vec<u8>> {
 pub async fn remove_from_cache(doc_id: &str) {
     let mut cache = DOCUMENT_CACHE.write().await;
     cache.remove(doc_id);
+    let suffix = format!("::{doc_id}");
+    cache.retain(|key, _| !key.ends_with(&suffix));
 }
 
 pub fn count_words(content: &str) -> usize {

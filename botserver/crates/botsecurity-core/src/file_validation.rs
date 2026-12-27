@@ -27,7 +27,7 @@ static MAGIC_BYTES: LazyLock<Vec<(&'static [u8], &'static str)>> = LazyLock::new
         (&[0x1F, 0x8B, 0x08], "application/gzip"),
         (b"BZh", "application/x-bzip2"),
         (&[0xFD, 0x37, 0x7A, 0x58, 0x5A, 0x00], "application/x-xz"),
-        (&[0x37, 0x7A, 0xBC, 0xAF, 0x27, 0x1C], "application/7z"),
+        (&[0x37, 0x7A, 0xBC, 0xAF, 0x27, 0x1C], "application/x-7z-compressed"),
         (b"ftyp", "video/mp4"),
         (&[0x1A, 0x45, 0xDF, 0xA3], "video/webm"),
         (
@@ -78,6 +78,23 @@ static MAGIC_BYTES: LazyLock<Vec<(&'static [u8], &'static str)>> = LazyLock::new
         ),
         (b"RIFF", "audio/wav"),
         (&[0xE0, 0x00, 0x00, 0x00], "audio/aiff"),
+        (b"8BPS", "image/vnd.adobe.photoshop"),
+        (b"MSCF", "application/vnd.ms-cab-compressed"),
+        (b"!<arch>\n", "application/x-archive"),
+        (b"070701", "application/x-cpio"),
+        (b"070702", "application/x-cpio"),
+        (b"070707", "application/x-cpio"),
+        (&[0x28, 0xB5, 0x2F, 0xFD], "application/zstd"),
+        (&[0x04, 0x22, 0x4D, 0x18], "application/x-lz4"),
+        (b"wOFF", "font/woff"),
+        (b"wOF2", "font/woff2"),
+        (b"OTTO", "font/otf"),
+        (b"FLV", "video/x-flv"),
+        (b"SQLite format 3\0", "application/vnd.sqlite3"),
+        (&[0x00, 0x00, 0x01, 0x00], "image/x-icon"),
+        (&[0xFF, 0xF1], "audio/aac"),
+        (&[0xFF, 0xF9], "audio/aac"),
+        (b"glTF", "model/gltf-binary"),
     ]
 });
 
@@ -204,7 +221,36 @@ fn detect_file_type(data: &[u8]) -> Option<String> {
     // ISO base media (MP4/MOV/M4A/M4V): the `ftyp` box sits at offset 4,
     // behind a 4-byte size, so a `starts_with(b"ftyp")` test never matches.
     if data.len() >= 8 && &data[4..8] == b"ftyp" {
+        let brand = if data.len() >= 12 { &data[8..12] } else { &data[4..8] };
+        let brand_text = String::from_utf8_lossy(brand).to_ascii_lowercase();
+        if matches!(brand_text.as_str(), "heic" | "heix" | "hevc" | "heim" | "heis" | "hevm" | "hevs" | "mif1" | "msf1") {
+            return Some("image/heic".into());
+        }
+        if matches!(brand_text.as_str(), "avif" | "avis") {
+            return Some("image/avif".into());
+        }
+        if brand_text == "m4a " || brand_text == "m4b " {
+            return Some("audio/mp4".into());
+        }
+        if brand_text == "qt  " {
+            return Some("video/quicktime".into());
+        }
         return Some("video/mp4".into());
+    }
+    if data.len() >= 262 && &data[257..262] == b"ustar" {
+        return Some("application/x-tar".into());
+    }
+    if data.len() >= 32774 && &data[32769..32774] == b"CD001" {
+        return Some("application/x-iso9660-image".into());
+    }
+    if data.starts_with(&[0x00, 0x01, 0x00, 0x00]) || data.starts_with(b"true") {
+        return Some("font/ttf".into());
+    }
+    if data.starts_with(b"AC10") {
+        return Some("image/vnd.dwg".into());
+    }
+    if data.starts_with(b"Kaydara FBX") {
+        return Some("application/octet-stream".into());
     }
 
     if data.starts_with(b"<") || data.starts_with(b"<!DOCTYPE") {

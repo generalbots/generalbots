@@ -2,8 +2,8 @@
 /* #4505 — one repeatable Editor lifecycle per mounted window.
  * Every editor module scopes its state to its own root (the window body or the
  * standalone document), registers cleanup here, and reuses shared dependencies
- * (Monaco loader, diff/nav helpers). Closing a window disposes listeners,
- * timers, observers, drafts and Monaco instances for that root only. */
+ * (editor engine loader, diff/nav helpers). Closing a window disposes listeners,
+ * timers, observers, drafts and editor instances for that root only. */
 (function (window, document) {
     if (window.GBEditorRuntime) return;
     var entries = [];

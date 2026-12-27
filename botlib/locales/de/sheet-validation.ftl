@@ -17,3 +17,4 @@ sheet-dv-value2 = Zweiter Wert (für Zwischen)
 sheet-dv-error = Fehlermeldung
 sheet-cf-between-limits-required = Geben Sie Minimum und Maximum ein.
 sheet-cf-between-order = Der Endwert muss größer oder gleich dem Startwert sein.
+sheet-validation-refused = Zellvalidierung abgelehnt — {address}: {message}

@@ -1,0 +1,210 @@
+/* #4663 — Drive archive actions, extraction dialogs and Compress to ZIP. */
+.gb-archive-overlay {
+    position: fixed;
+    inset: 0;
+    z-index: var(--z-overlay, 1600);
+    display: grid;
+    place-items: center;
+    padding: var(--id-space-3);
+    background: var(--id-overlay);
+}
+.gb-archive-dialog {
+    width: min(520px, 100%);
+    max-height: min(86vh, 760px);
+    overflow: auto;
+    display: flex;
+    flex-direction: column;
+    gap: var(--id-space-3);
+    padding: var(--id-space-4);
+    background: var(--id-surface-solid);
+    color: var(--id-ink);
+    border: 1px solid var(--id-line);
+    border-radius: var(--id-radius-control, var(--id-radius-sm));
+    box-shadow: var(--id-shadow-float);
+}
+.gb-archive-dialog-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--id-space-2);
+}
+.gb-archive-dialog-title {
+    margin: 0;
+    font-size: var(--id-text-sm);
+    color: var(--id-ink);
+}
+.gb-archive-icon-btn {
+    width: 32px;
+    height: 32px;
+    border: 1px solid var(--id-line);
+    border-radius: var(--id-radius-sm);
+    background: var(--id-surface-solid);
+    color: var(--id-muted);
+    cursor: pointer;
+    font: inherit;
+    line-height: 1;
+}
+.gb-archive-icon-btn:focus-visible,
+.gb-archive-btn:focus-visible,
+.gb-archive-input:focus-visible {
+    outline: none;
+    box-shadow: var(--id-focus);
+}
+.gb-archive-dialog-body {
+    display: flex;
+    flex-direction: column;
+    gap: var(--id-space-2);
+    min-width: 0;
+}
+.gb-archive-form {
+    display: flex;
+    flex-direction: column;
+    gap: var(--id-space-3);
+}
+.gb-archive-field {
+    display: flex;
+    flex-direction: column;
+    gap: var(--id-space-1);
+    color: var(--id-muted);
+    font-size: var(--id-text-xs);
+}
+.gb-archive-input {
+    width: 100%;
+    min-height: 36px;
+    padding: 0 var(--id-space-2);
+    border: 1px solid var(--id-line);
+    border-radius: var(--id-radius-sm);
+    background: var(--id-paper);
+    color: var(--id-ink);
+    font: inherit;
+    font-size: var(--id-text-xs);
+}
+.gb-archive-status {
+    margin: 0;
+    min-height: 20px;
+    color: var(--id-muted);
+    font-size: var(--id-text-xs);
+    line-height: 1.45;
+    overflow-wrap: anywhere;
+}
+.gb-archive-error {
+    padding: var(--id-space-2);
+    border: 1px solid var(--id-line);
+    border-radius: var(--id-radius-sm);
+    background: var(--id-paper);
+    color: var(--id-danger-text);
+    font-size: var(--id-text-xs);
+}
+.gb-archive-dialog-actions {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    gap: var(--id-space-2);
+}
+.gb-archive-btn {
+    min-height: 36px;
+    padding: 0 var(--id-space-3);
+    border: 1px solid var(--id-line);
+    border-radius: var(--id-radius-sm);
+    background: var(--id-surface-solid);
+    color: var(--id-ink);
+    font: inherit;
+    font-size: var(--id-text-xs);
+    cursor: pointer;
+}
+.gb-archive-btn.is-primary {
+    border-color: var(--id-accent);
+    background: var(--id-accent);
+    color: var(--id-on-accent);
+}
+.gb-archive-btn[hidden] {
+    display: none;
+}
+.gb-archive-btn:disabled {
+    opacity: 0.6;
+    cursor: default;
+}
+.gb-archive-entry-text {
+    margin: 0;
+    max-height: 50vh;
+    overflow: auto;
+    padding: var(--id-space-2);
+    border: 1px solid var(--id-line);
+    border-radius: var(--id-radius-sm);
+    background: var(--id-paper);
+    color: var(--id-ink);
+    font-family: var(--id-font-mono);
+    font-size: var(--id-text-xs);
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+}
+.gb-archive-entry-image {
+    max-width: 100%;
+    max-height: 50vh;
+    object-fit: contain;
+    border-radius: var(--id-radius-sm);
+    background: var(--id-paper);
+}
+.gb-archive-breadcrumb {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--id-space-1);
+    margin: 0 0 var(--id-space-2);
+}
+.gb-preview-btn.is-small {
+    min-height: 28px;
+    padding: 0 var(--id-space-2);
+    font-size: var(--id-text-2xs);
+}
+.gb-preview-btn.is-linkish {
+    border: 0;
+    background: transparent;
+    color: var(--id-accent-text);
+    padding: 0;
+    text-decoration: underline;
+    text-align: left;
+    overflow-wrap: anywhere;
+}
+.gb-preview-btn.is-linkish:focus-visible {
+    outline: none;
+    box-shadow: var(--id-focus);
+}
+.gb-preview-btn.is-active {
+    border-color: var(--id-accent);
+    background: var(--id-accent-soft);
+    color: var(--id-accent-text);
+}
+.gb-archive-select {
+    margin-inline-end: var(--id-space-1);
+    accent-color: var(--id-accent);
+}
+.gb-archive-row-actions {
+    display: inline-flex;
+    flex-wrap: wrap;
+    gap: var(--id-space-1);
+}
+.gb-archive-actions-cell {
+    white-space: normal;
+}
+.gb-preview-archive-table .gb-archive-name {
+    display: flex;
+    align-items: center;
+    gap: var(--id-space-1);
+    flex-wrap: wrap;
+}
+@media (max-width: 480px) {
+    .gb-archive-dialog {
+        padding: var(--id-space-3);
+        max-height: 90vh;
+    }
+    .gb-archive-dialog-actions {
+        justify-content: stretch;
+    }
+    .gb-archive-dialog-actions .gb-archive-btn {
+        flex: 1 1 auto;
+    }
+    .gb-preview-archive-table {
+        overflow-x: auto;
+        max-width: 100%;
+    }
+}

@@ -16,4 +16,8 @@ impl GuildChannel {
     pub fn is_announcement_channel(&self) -> bool {
         self.channel_type == 5
     }
+
+    pub fn is_writable_channel(&self) -> bool {
+        self.is_text_channel() || self.is_announcement_channel()
+    }
 }

@@ -33,6 +33,9 @@ pub(super) struct FidelityReport {
     hours_mismatch: Option<(f32, f32)>,
     partial_week: bool,
     unsupported_tags: Vec<&'static str>,
+    preserved_elements: Vec<PreservedXmlElement>,
+    default_hours_assumed: bool,
+    calendar_missing: bool,
 }
 
 impl FidelityReport {
@@ -46,6 +49,21 @@ impl FidelityReport {
                 self.unsupported_tags.push(name);
             }
         }
+        self.preserved_elements = super::preserved_xml::extract_preserved_elements(xml);
+    }
+
+    pub(super) fn preserved_elements(&self) -> Vec<PreservedXmlElement> {
+        self.preserved_elements.clone()
+    }
+
+    pub(super) fn custom_field_count(&self) -> usize {
+        self.preserved_elements
+            .iter()
+            .filter(|element| {
+                let lower = element.element.to_ascii_lowercase();
+                lower.contains("extendedattribute") || lower.contains("customfield")
+            })
+            .count()
     }
 
     pub(super) fn apply_calendar(&mut self, calendar: &CalendarSummary) {
@@ -54,6 +72,8 @@ impl FidelityReport {
         self.resource_calendars = calendar.resource_calendars;
         self.hours_mismatch = calendar.hours_mismatch;
         self.partial_week = calendar.partial_week;
+        self.default_hours_assumed = calendar.default_hours_assumed;
+        self.calendar_missing = calendar.calendar_missing;
     }
 
     pub(super) fn note_duration(&mut self, minutes: f64, hours_per_day: f32) {
@@ -113,7 +133,7 @@ impl FidelityReport {
             warnings.push(warning(
                 "DURATION_UNIT_NOT_PARSED",
                 format!(
-                    "{} duration value(s) used a form this importer does not understand; those tasks fall back to one working day.",
+                    "{} duration value(s) used a form this importer does not understand; those tasks fall back to one working day for display while the raw source text is kept for export.",
                     self.unparsed_durations
                 ),
                 "Task Duration",
@@ -173,6 +193,24 @@ impl FidelityReport {
                 "Resource-specific availability must be re-created manually.",
             ));
         }
+        if self.calendar_missing {
+            warnings.push(warning(
+                "CALENDAR_NOT_FOUND",
+                "The project references a CalendarUID that is not present in the file; the default working week was used. Confirm working days and hours after import."
+                    .to_string(),
+                "Project CalendarUID",
+                "Add the missing calendar or confirm the project calendar after import.",
+            ));
+        }
+        if self.default_hours_assumed {
+            warnings.push(warning(
+                "CALENDAR_HOURS_DEFAULTED",
+                "The source declares no working hours per day and no calendar working times. A default 8-hour day was assumed; the source did not state 8 hours."
+                    .to_string(),
+                "Project MinutesPerDay / Calendars",
+                "Confirm the working hours per day after import.",
+            ));
+        }
         if let Some((declared, calendar)) = self.hours_mismatch {
             warnings.push(warning(
                 "CALENDAR_HOURS_MISMATCH",
@@ -194,7 +232,24 @@ impl FidelityReport {
                 "Confirm working hours for the affected weekdays.",
             ));
         }
-        if !self.unsupported_tags.is_empty() {
+        if !self.preserved_elements.is_empty() {
+            let mut names: Vec<String> = self
+                .preserved_elements
+                .iter()
+                .map(|element| element.element.clone())
+                .collect();
+            names.sort();
+            names.dedup();
+            warnings.push(warning(
+                "UNSUPPORTED_XML_PRESERVED",
+                format!(
+                    "These XML constructs are not represented in the schedule model and were preserved verbatim for re-export: {}.",
+                    names.join(", ")
+                ),
+                "Project XML",
+                "The original XML is kept with the project; review the plan before relying on these fields.",
+            ));
+        } else if !self.unsupported_tags.is_empty() {
             let tags = self.unsupported_tags.join(", ");
             warnings.push(warning(
                 "UNSUPPORTED_XML_IGNORED",

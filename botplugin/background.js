@@ -1,5 +1,5 @@
 if (typeof importScripts === "function") {
-  importScripts("free-providers.js", "llm-router.js");
+  importScripts("free-providers.js", "llm-router.js", "office/00_core.js", "office/background.js");
 }
 
 const DEFAULT_CONFIG = {
@@ -15,6 +15,11 @@ const DEFAULT_CONFIG = {
   llmRouterEnabled: true,
   llmRouterServerUrl: "",
   storeOriginals: false,
+  officeAssistantEnabled: true,
+  officeDocsEnabled: true,
+  officeSheetsEnabled: true,
+  officeSlidesEnabled: true,
+  officeTargetLanguage: "English",
 };
 
 chrome.runtime.onInstalled.addListener(async (details) => {
@@ -92,6 +97,35 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
       showNotification(message.title, message.message, message.type);
       sendResponse({ success: true });
       return false;
+
+    case "officeTransform": {
+      if (!globalThis.GBOffice || !globalThis.GBOfficeBackground) {
+        sendResponse({ success: false, error: "unsupported_app" });
+        return false;
+      }
+      const invalid = globalThis.GBOffice.validateIncoming(message);
+      if (invalid) {
+        sendResponse({ success: false, error: invalid });
+        return false;
+      }
+      const tabUrl = sender?.tab?.url || "";
+      const tabApp = globalThis.GBOffice.detectApp(tabUrl);
+      if (tabApp && tabApp !== message.app) {
+        sendResponse({ success: false, error: "unsupported_app" });
+        return false;
+      }
+      globalThis.GBOfficeBackground.handleOfficeTransform(
+        message.app,
+        message.actionId,
+        message.context,
+        { targetLanguage: message.targetLanguage },
+        tabUrl,
+        DEFAULT_CONFIG,
+      )
+        .then(sendResponse)
+        .catch(() => sendResponse({ success: false, error: "network_error" }));
+      return true;
+    }
   }
 
   return false;
@@ -100,8 +134,19 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
 chrome.contextMenus?.onClicked.addListener(async (info, tab) => {
   if (!info.selectionText) return;
 
+  const officeApp = globalThis.GBOffice
+    ? globalThis.GBOffice.detectApp(tab?.url || "")
+    : null;
+  const officeReady = Boolean(officeApp && globalThis.GBOfficeBackground);
+
   switch (info.menuItemId) {
-    case "gb-correct-grammar":
+    case "gb-correct-grammar": {
+      if (officeReady) {
+        await globalThis.GBOfficeBackground.handleOfficeContextMenu(
+          info, tab, officeApp, "grammar", DEFAULT_CONFIG, showNotification
+        );
+        break;
+      }
       const corrected = await handleGrammarCorrection(info.selectionText);
       if (corrected.processedText && tab?.id) {
         chrome.tabs.sendMessage(tab.id, {
@@ -110,9 +155,21 @@ chrome.contextMenus?.onClicked.addListener(async (info, tab) => {
         });
       }
       break;
+    }
 
-    case "gb-translate":
+    case "gb-translate": {
+      if (officeReady) {
+        await globalThis.GBOfficeBackground.handleOfficeContextMenu(
+          info, tab, officeApp, "translate", DEFAULT_CONFIG, showNotification
+        );
+      } else {
+        showNotification(
+          "Translate with AI",
+          "Select text in Docs, Sheets or Slides to use this action.",
+        );
+      }
       break;
+    }
   }
 });
 

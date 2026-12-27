@@ -1,0 +1,19 @@
+/* #4732 — standalone Campaigns fragments do not load the desktop state sheet.
+   Keep the static loading/error/permission markers hidden until the recovery
+   controller sets data-gb-state on the .gb-app root, and show only that one. */
+.gb-app[data-gb-app="campaigns"] .gb-state {
+    display: none;
+    align-items: center;
+    justify-content: center;
+    gap: 10px;
+    padding: 24px 20px;
+    color: var(--text-secondary, var(--id-muted));
+    font-size: var(--id-text-xs);
+    text-align: center;
+}
+
+.gb-app[data-gb-app="campaigns"][data-gb-state="loading"] .gb-state-loading,
+.gb-app[data-gb-app="campaigns"][data-gb-state="error"] .gb-state-error,
+.gb-app[data-gb-app="campaigns"][data-gb-state="permission"] .gb-state-permission {
+    display: flex;
+}

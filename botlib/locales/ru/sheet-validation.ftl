@@ -17,3 +17,4 @@ sheet-dv-value2 = Второе значение (для между)
 sheet-dv-error = Сообщение об ошибке
 sheet-cf-between-limits-required = Введите минимум и максимум.
 sheet-cf-between-order = Конечное значение должно быть больше или равно начальному.
+sheet-validation-refused = Проверка ячейки отклонена — {address}: {message}

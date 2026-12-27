@@ -83,8 +83,10 @@ pub async fn list_transcripts(headers: HeaderMap) -> Result<Json<serde_json::Val
                AND (t.branch_id = $1 OR (t.branch_id IS NULL AND r.branch_id = $1)) \
              UNION ALL \
              SELECT m.id, m.meeting_id, m.content, m.language, m.word_count, m.created_at, \
-                    'minutes'::text AS source, NULL::text AS title \
+                    'minutes'::text AS source, mm.title AS title \
              FROM minutes_transcripts m \
+             LEFT JOIN minutes_meetings mm \
+               ON mm.id = m.meeting_id AND mm.branch_id = m.branch_id \
              WHERE m.branch_id = $1 \
          ) transcripts ORDER BY created_at DESC LIMIT 500",
     ).bind::<diesel::sql_types::Uuid, _>(branch)
@@ -166,7 +168,7 @@ pub async fn list_signatures(headers: HeaderMap) -> Result<Json<serde_json::Valu
 /// meeting in the caller's branch (#3049).
 pub async fn list_attendance(
     headers: HeaderMap,
-    meeting_id: Uuid,
+    Path(meeting_id): Path<Uuid>,
 ) -> Result<Json<serde_json::Value>, (StatusCode, String)> {
     ensure_schema_sync()?;
     let branch = resolve_branch(&headers);
@@ -195,27 +197,47 @@ pub async fn list_attendance(
 
 pub async fn update_document(headers: HeaderMap, Path(id): Path<String>, Json(item): Json<serde_json::Value>) -> Result<Json<serde_json::Value>, (StatusCode, String)> {
     let parsed = Uuid::parse_str(&id).map_err(|e| (StatusCode::BAD_REQUEST, format!("Invalid id: {e}")))?;
+    let title = match item.get("title") {
+        Some(value) => {
+            let raw = value.as_str().ok_or((StatusCode::BAD_REQUEST, "Title must be text".to_string()))?;
+            Some(crate::forms::required_text("Title", raw)?)
+        }
+        None => None,
+    };
+    let content = match item.get("content") {
+        Some(value) => Some(
+            value.as_str().ok_or((StatusCode::BAD_REQUEST, "Content must be text".to_string()))?.to_string()
+        ),
+        None => None,
+    };
+    if title.is_none() && content.is_none() {
+        return Err((StatusCode::BAD_REQUEST, "No editable fields provided".to_string()));
+    }
     ensure_schema_sync()?;
     let branch = resolve_branch(&headers);
     let pool = db::pool()?;
     let mut conn = pool.get().map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, format!("Pool error: {e}")))?;
-    let mut updated = 0;
-    if let Some(title) = item.get("title").and_then(|v| v.as_str()) {
-        updated += diesel::sql_query("UPDATE minutes_documents SET title = $1, version = version + 1, updated_at = NOW() WHERE id = $2 AND branch_id = $3")
-            .bind::<diesel::sql_types::Text, _>(title)
-            .bind::<diesel::sql_types::Uuid, _>(parsed)
-            .bind::<diesel::sql_types::Uuid, _>(branch)
-            .execute(&mut conn).map_err(db::map_diesel_err)?;
+    #[derive(diesel::QueryableByName)]
+    struct VersionRow {
+        #[diesel(sql_type = diesel::sql_types::BigInt)]
+        version: i64,
     }
-    if let Some(content) = item.get("content").and_then(|v| v.as_str()) {
-        updated += diesel::sql_query("UPDATE minutes_documents SET content = $1, version = version + 1, updated_at = NOW() WHERE id = $2 AND branch_id = $3")
-            .bind::<diesel::sql_types::Text, _>(content)
-            .bind::<diesel::sql_types::Uuid, _>(parsed)
-            .bind::<diesel::sql_types::Uuid, _>(branch)
-            .execute(&mut conn).map_err(db::map_diesel_err)?;
-    }
-    if updated == 0 { return Err((StatusCode::NOT_FOUND, "Document not found".to_string())); }
-    Ok(Json(serde_json::json!({"success": true, "id": id})))
+    let rows: Vec<VersionRow> = diesel::sql_query(
+        "UPDATE minutes_documents SET title = COALESCE($1, title), \
+         content = COALESCE($2, content), version = version + 1, updated_at = NOW() \
+         WHERE id = $3 AND branch_id = $4 RETURNING version",
+    )
+    .bind::<diesel::sql_types::Nullable<diesel::sql_types::Text>, _>(title)
+    .bind::<diesel::sql_types::Nullable<diesel::sql_types::Text>, _>(content)
+    .bind::<diesel::sql_types::Uuid, _>(parsed)
+    .bind::<diesel::sql_types::Uuid, _>(branch)
+    .load(&mut conn).map_err(db::map_diesel_err)?;
+    let Some(row) = rows.into_iter().next() else {
+        return Err((StatusCode::NOT_FOUND, "Document not found".to_string()));
+    };
+    Ok(Json(serde_json::json!({
+        "success": true, "ok": true, "id": id, "version": row.version,
+    })))
 }
 
 pub async fn start_meeting(headers: HeaderMap, Path(id): Path<String>) -> Result<Json<serde_json::Value>, (StatusCode, String)> {
@@ -225,41 +247,59 @@ pub async fn start_meeting(headers: HeaderMap, Path(id): Path<String>) -> Result
     let mut conn = pool.get().map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, format!("Pool error: {e}")))?;
     let parsed = Uuid::parse_str(&id).map_err(|e| (StatusCode::BAD_REQUEST, format!("Invalid id: {e}")))?;
     let now = Utc::now();
-    diesel::sql_query(
-        "INSERT INTO minutes_meetings (id, title, meeting_date, duration_minutes, participants, status, created_at, branch_id)
-         VALUES ($1, $2, $3, 0, '[]'::jsonb, 'in_progress', $4, $5)
-         ON CONFLICT (id) DO UPDATE SET status = 'in_progress', meeting_date = $3, branch_id = EXCLUDED.branch_id",
+    let updated = diesel::sql_query(
+        "UPDATE minutes_meetings SET status = 'in_progress', meeting_date = $2 \
+         WHERE id = $1 AND branch_id = $3",
     )
     .bind::<diesel::sql_types::Uuid, _>(parsed)
-    .bind::<diesel::sql_types::Text, _>(format!("Meeting {id}"))
-    .bind::<diesel::sql_types::Timestamptz, _>(now)
     .bind::<diesel::sql_types::Timestamptz, _>(now)
     .bind::<diesel::sql_types::Uuid, _>(branch)
     .execute(&mut conn).map_err(db::map_diesel_err)?;
-    Ok(Json(serde_json::json!({"success": true, "id": id})))
+    if updated == 0 {
+        let inserted = diesel::sql_query(
+            "INSERT INTO minutes_meetings (id, title, meeting_date, duration_minutes, participants, status, created_at, branch_id)
+             VALUES ($1, $2, $3, 0, '[]'::jsonb, 'in_progress', $4, $5)
+             ON CONFLICT (id) DO NOTHING",
+        )
+        .bind::<diesel::sql_types::Uuid, _>(parsed)
+        .bind::<diesel::sql_types::Text, _>(format!("Meeting {id}"))
+        .bind::<diesel::sql_types::Timestamptz, _>(now)
+        .bind::<diesel::sql_types::Timestamptz, _>(now)
+        .bind::<diesel::sql_types::Uuid, _>(branch)
+        .execute(&mut conn).map_err(db::map_diesel_err)?;
+        if inserted == 0 {
+            return Err((StatusCode::NOT_FOUND, "Meeting not found".to_string()));
+        }
+    }
+    Ok(Json(serde_json::json!({"success": true, "ok": true, "id": id})))
 }
 
 pub async fn update_meeting(headers: HeaderMap, Path(id): Path<String>, Json(item): Json<serde_json::Value>) -> Result<Json<serde_json::Value>, (StatusCode, String)> {
     let parsed = Uuid::parse_str(&id).map_err(|e| (StatusCode::BAD_REQUEST, format!("Invalid id: {e}")))?;
+    let title = match item.get("title") {
+        Some(value) => {
+            let raw = value.as_str().ok_or((StatusCode::BAD_REQUEST, "Title must be text".to_string()))?;
+            Some(crate::forms::required_text("Title", raw)?)
+        }
+        None => None,
+    };
+    let status = item.get("status").and_then(|v| v.as_str());
+    if title.is_none() && status.is_none() {
+        return Err((StatusCode::BAD_REQUEST, "No editable fields provided".to_string()));
+    }
     ensure_schema_sync()?;
     let branch = resolve_branch(&headers);
     let pool = db::pool()?;
     let mut conn = pool.get().map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, format!("Pool error: {e}")))?;
-    let mut updated = 0;
-    if let Some(title) = item.get("title").and_then(|v| v.as_str()) {
-        updated += diesel::sql_query("UPDATE minutes_meetings SET title = $1 WHERE id = $2 AND branch_id = $3")
-            .bind::<diesel::sql_types::Text, _>(title)
-            .bind::<diesel::sql_types::Uuid, _>(parsed)
-            .bind::<diesel::sql_types::Uuid, _>(branch)
-            .execute(&mut conn).map_err(db::map_diesel_err)?;
-    }
-    if let Some(status) = item.get("status").and_then(|v| v.as_str()) {
-        updated += diesel::sql_query("UPDATE minutes_meetings SET status = $1 WHERE id = $2 AND branch_id = $3")
-            .bind::<diesel::sql_types::Text, _>(status)
-            .bind::<diesel::sql_types::Uuid, _>(parsed)
-            .bind::<diesel::sql_types::Uuid, _>(branch)
-            .execute(&mut conn).map_err(db::map_diesel_err)?;
-    }
+    let updated = diesel::sql_query(
+        "UPDATE minutes_meetings SET title = COALESCE($1, title), \
+         status = COALESCE($2, status) WHERE id = $3 AND branch_id = $4",
+    )
+    .bind::<diesel::sql_types::Nullable<diesel::sql_types::Text>, _>(title)
+    .bind::<diesel::sql_types::Nullable<diesel::sql_types::Text>, _>(status)
+    .bind::<diesel::sql_types::Uuid, _>(parsed)
+    .bind::<diesel::sql_types::Uuid, _>(branch)
+    .execute(&mut conn).map_err(db::map_diesel_err)?;
     if updated == 0 { return Err((StatusCode::NOT_FOUND, "Meeting not found".to_string())); }
-    Ok(Json(serde_json::json!({"success": true, "id": id})))
+    Ok(Json(serde_json::json!({"success": true, "ok": true, "id": id})))
 }

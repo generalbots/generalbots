@@ -12,9 +12,11 @@ use std::sync::Arc;
 use uuid::Uuid;
 
 use crate::schema::{marketing_list_contacts, marketing_lists};
+use crate::lists_support::{clean_list_type, clean_name, dynamic_segment_value};
 use crate::segment::{
-    self, PreviewListRequest, Segment, SegmentCondition, SegmentError, SegmentMatch,
-    SegmentStoreError, WirePreviewRequest, FIELD_CATALOG,
+    self, detect_stored_drift, materialize_stored, member_count, preview_stored,
+    stored_from_list, PreviewListRequest, SegmentError, SegmentStoreError,
+    WirePreviewRequest, FIELD_CATALOG,
 };
 use crate::state::AppState;
 
@@ -46,9 +48,9 @@ pub struct CreateListRequest {
     pub name: String,
     pub list_type: String,
     pub query_text: Option<String>,
-    /// Structured segment (#2537). When absent, `query_text` is compiled into
-    /// the same model so legacy lists keep working.
-    pub segment: Option<Segment>,
+    /// Structured segment (#2537): accepts the legacy flat model and the
+    /// recursive wire model produced by the shipped segment builder.
+    pub segment: Option<Value>,
 }
 
 #[derive(Debug, Deserialize)]
@@ -56,7 +58,7 @@ pub struct UpdateListRequest {
     pub name: Option<String>,
     pub list_type: Option<String>,
     pub query_text: Option<String>,
-    pub segment: Option<Segment>,
+    pub segment: Option<Value>,
 }
 
 fn internal_error(error: &dyn std::fmt::Display, context: &str) -> ApiError {
@@ -72,6 +74,10 @@ fn validation_error(error: &SegmentError) -> ApiError {
     )
 }
 
+fn bad_request(message: &str) -> ApiError {
+    (StatusCode::BAD_REQUEST, message.to_string())
+}
+
 fn segment_error(error: &SegmentStoreError) -> ApiError {
     match error {
         SegmentStoreError::Validation(validation) => validation_error(validation),
@@ -79,18 +85,6 @@ fn segment_error(error: &SegmentStoreError) -> ApiError {
         SegmentStoreError::Serialization(serialization) => {
             internal_error(serialization, "segment_serialization")
         }
-    }
-}
-
-fn catch_all_segment() -> Segment {
-    Segment {
-        match_mode: SegmentMatch::All,
-        groups: vec![SegmentCondition {
-            field: "status".to_string(),
-            op: "is_not_empty".to_string(),
-            value: Value::Null,
-        }],
-        meta: None,
     }
 }
 
@@ -133,6 +127,9 @@ pub async fn list_lists(
 ) -> Result<Json<Vec<MarketingList>>, ApiError> {
     let mut conn = state.conn.get().map_err(|e| internal_error(&e, "list_lists_pool"))?;
     let branch_id = caller_branch(&state, &headers, &mut conn);
+    if let Err(error) = crate::campaign::fixture::ensure_sample_fixture_for_branch(&mut conn, branch_id) {
+        log::warn!("Campaign sample fixture was not seeded: {error}");
+    }
 
     let lists: Vec<MarketingList> = marketing_lists::table
         .filter(marketing_lists::branch_id.eq(branch_id))
@@ -167,31 +164,32 @@ pub async fn create_list(
     // #3074 — a list belongs to the caller's branch; the global default bot
     // scope made lists invisible to their creator's own refresh endpoint.
     let branch_id = caller_branch(&state, &headers, &mut conn);
-
-    let has_segment = req.segment.is_some();
-    let is_dynamic = has_segment || req.list_type == "dynamic";
-    let segment = match req.segment {
-        Some(segment) => segment,
-        None => match req.query_text.as_deref() {
-            Some(text) if !text.trim().is_empty() => segment::compile_legacy_query(text),
-            _ => catch_all_segment(),
-        },
+    let name = clean_name(&req.name).map_err(|error| bad_request(&error))?;
+    let list_type = clean_list_type(&req.list_type).map_err(|error| bad_request(&error))?;
+    let is_dynamic = list_type == "dynamic";
+    if !is_dynamic && req.segment.is_some() {
+        return Err(bad_request("Static lists cannot have a segment rule."));
+    }
+    let criteria = if is_dynamic {
+        let value = dynamic_segment_value(req.segment.as_ref(), req.query_text.as_deref())
+            .map_err(|e| validation_error(&e))?;
+        Some(value)
+    } else {
+        None
     };
-    segment::parse_segment(&segment).map_err(|e| validation_error(&e))?;
-    let criteria = serde_json::to_value(&segment)
-        .map_err(|e| internal_error(&e, "create_list_segment"))?;
 
+    let query_text = if is_dynamic { req.query_text } else { None };
     let id = Uuid::new_v4();
     let now = Utc::now();
     let list = MarketingList {
         id,
         branch_id,
-        name: req.name,
-        list_type: req.list_type,
-        query_text: req.query_text,
-        criteria: Some(criteria),
+        name,
+        list_type,
+        query_text,
+        criteria,
         is_dynamic: Some(is_dynamic),
-        member_count: None,
+        member_count: Some(0),
         description: None,
         contact_count: Some(0),
         created_at: Some(now),
@@ -217,77 +215,84 @@ pub async fn update_list(
     let mut conn = state.conn.get().map_err(|e| internal_error(&e, "update_list_pool"))?;
     let branch_id = caller_branch(&state, &headers, &mut conn);
     // Reject a foreign id before touching any row (#2887).
-    load_scoped_list(&mut conn, id, branch_id)
+    let existing = load_scoped_list(&mut conn, id, branch_id)
         .map_err(|e| internal_error(&e, "update_list_scope"))?
         .ok_or((StatusCode::NOT_FOUND, "List not found".to_string()))?;
     let now = Utc::now();
 
-    if let Some(name) = req.name {
-        diesel::update(
-            marketing_lists::table
-                .filter(marketing_lists::id.eq(id))
-                .filter(marketing_lists::branch_id.eq(branch_id)),
-        )
-        .set(marketing_lists::name.eq(name))
-        .execute(&mut conn)
-        .map_err(|e| internal_error(&e, "update_list_name"))?;
-    }
-    if let Some(list_type) = req.list_type {
-        diesel::update(
-            marketing_lists::table
-                .filter(marketing_lists::id.eq(id))
-                .filter(marketing_lists::branch_id.eq(branch_id)),
-        )
-        .set(marketing_lists::list_type.eq(list_type))
-        .execute(&mut conn)
-        .map_err(|e| internal_error(&e, "update_list_type"))?;
-    }
-
-    let segment = match req.segment {
-        Some(segment) => Some(segment),
-        None => req.query_text.as_deref().map(|text| {
-            if text.trim().is_empty() {
-                catch_all_segment()
-            } else {
-                segment::compile_legacy_query(text)
-            }
-        }),
+    let name = match req.name.as_deref() {
+        Some(raw) => Some(clean_name(raw).map_err(|error| bad_request(&error))?),
+        None => None,
     };
-    if let Some(segment) = segment {
-        segment::parse_segment(&segment).map_err(|e| validation_error(&e))?;
-        let criteria = serde_json::to_value(&segment)
-            .map_err(|e| internal_error(&e, "update_list_segment"))?;
-        diesel::update(
-            marketing_lists::table
-                .filter(marketing_lists::id.eq(id))
-                .filter(marketing_lists::branch_id.eq(branch_id)),
-        )
-        .set((
-            marketing_lists::criteria.eq(Some(criteria)),
-            marketing_lists::is_dynamic.eq(Some(true)),
-        ))
-        .execute(&mut conn)
-        .map_err(|e| internal_error(&e, "update_list_criteria"))?;
+    let requested_type = match req.list_type.as_deref() {
+        Some(raw) => Some(clean_list_type(raw).map_err(|error| bad_request(&error))?),
+        None => None,
+    };
+    let is_dynamic = requested_type
+        .as_deref()
+        .map(|value| value == "dynamic")
+        .unwrap_or_else(|| existing.list_type == "dynamic" || existing.is_dynamic == Some(true));
+    if !is_dynamic && req.segment.is_some() {
+        return Err(bad_request("Static lists cannot have a segment rule."));
     }
-    if let Some(query_text) = req.query_text {
-        diesel::update(
-            marketing_lists::table
-                .filter(marketing_lists::id.eq(id))
-                .filter(marketing_lists::branch_id.eq(branch_id)),
+    let criteria = if is_dynamic && (req.segment.is_some() || req.query_text.is_some()) {
+        let value = dynamic_segment_value(
+            req.segment.as_ref(),
+            req.query_text.as_deref().or(existing.query_text.as_deref()),
         )
-        .set(marketing_lists::query_text.eq(Some(query_text)))
-        .execute(&mut conn)
-        .map_err(|e| internal_error(&e, "update_list_query_text"))?;
-    }
+        .map_err(|e| validation_error(&e))?;
+        Some(value)
+    } else if is_dynamic && requested_type.is_some() {
+        let value = dynamic_segment_value(None, existing.query_text.as_deref())
+            .map_err(|e| validation_error(&e))?;
+        Some(value)
+    } else {
+        None
+    };
 
-    diesel::update(
+    let scoped = || {
         marketing_lists::table
             .filter(marketing_lists::id.eq(id))
-            .filter(marketing_lists::branch_id.eq(branch_id)),
-    )
-    .set(marketing_lists::updated_at.eq(now))
-    .execute(&mut conn)
-    .map_err(|e| internal_error(&e, "update_list_timestamp"))?;
+            .filter(marketing_lists::branch_id.eq(branch_id))
+    };
+    if let Some(name) = name {
+        diesel::update(scoped())
+            .set(marketing_lists::name.eq(name))
+            .execute(&mut conn)
+            .map_err(|e| internal_error(&e, "update_list_name"))?;
+    }
+    if let Some(list_type) = requested_type {
+        diesel::update(scoped())
+            .set(marketing_lists::list_type.eq(list_type))
+            .execute(&mut conn)
+            .map_err(|e| internal_error(&e, "update_list_type"))?;
+    }
+    if req.list_type.is_some() || req.segment.is_some() || req.query_text.is_some() {
+        diesel::update(scoped())
+            .set((
+                marketing_lists::is_dynamic.eq(Some(is_dynamic)),
+                marketing_lists::criteria.eq(criteria),
+            ))
+            .execute(&mut conn)
+            .map_err(|e| internal_error(&e, "update_list_criteria"))?;
+    }
+    if is_dynamic {
+        if let Some(query_text) = req.query_text {
+            diesel::update(scoped())
+                .set(marketing_lists::query_text.eq(Some(query_text)))
+                .execute(&mut conn)
+                .map_err(|e| internal_error(&e, "update_list_query_text"))?;
+        }
+    } else if req.query_text.is_some() || req.list_type.is_some() {
+        diesel::update(scoped())
+            .set(marketing_lists::query_text.eq(None::<String>))
+            .execute(&mut conn)
+            .map_err(|e| internal_error(&e, "update_list_clear_query"))?;
+    }
+    diesel::update(scoped())
+        .set(marketing_lists::updated_at.eq(Some(now)))
+        .execute(&mut conn)
+        .map_err(|e| internal_error(&e, "update_list_timestamp"))?;
 
     get_list(State(state), headers, Path(id)).await
 }
@@ -344,14 +349,14 @@ pub async fn refresh_marketing_list(
     let list = load_scoped_list(&mut conn, id, branch_id)
         .map_err(|e| internal_error(&e, "refresh_query"))?
         .ok_or((StatusCode::NOT_FOUND, "List not found".to_string()))?;
-
-    let resolved = segment::segment_from_list(&list).map_err(|e| segment_error(&e))?;
-    // Drift is measured against the snapshot stored at the last refresh,
-    // before this run replaces it. Otherwise it would always read as clean.
-    let current_members = segment::current_member_count(&mut conn, id)
-        .map_err(|e| internal_error(&e, "refresh_member_count"))?;
-    let drift = segment::detect_drift(&resolved, resolved.meta.as_ref(), current_members);
-    let result = segment::materialize_segment(&mut conn, branch_id, &list, &resolved)
+    if list.list_type != "dynamic" && list.is_dynamic != Some(true) {
+        return Err(bad_request("Static lists do not have a segment rule to refresh."));
+    }
+    let resolved = stored_from_list(&list).map_err(|e| segment_error(&e))?;
+    let current_members =
+        member_count(&mut conn, id).map_err(|e| internal_error(&e, "refresh_member_count"))?;
+    let drift = detect_stored_drift(&list, &resolved, current_members);
+    let result = materialize_stored(&mut conn, branch_id, &list, &resolved)
         .map_err(|e| segment_error(&e))?;
 
     Ok(Json(json!({
@@ -380,30 +385,45 @@ pub async fn preview_list(
     let list = load_scoped_list(&mut conn, id, branch_id)
         .map_err(|e| internal_error(&e, "preview_query"))?
         .ok_or((StatusCode::NOT_FOUND, "List not found".to_string()))?;
-
     let (segment, frequency, scheduled_at) = match body {
         Some(Json(request)) => (request.segment, request.frequency, request.scheduled_at),
         None => (None, None, None),
     };
-    let resolved = match segment {
-        Some(segment) => segment,
-        None => segment::segment_from_list(&list).map_err(|e| segment_error(&e))?,
+    if segment.is_none() && list.list_type != "dynamic" && list.is_dynamic != Some(true) {
+        let payload = crate::segment::static_list_preview(&mut conn, &list)
+            .map_err(|e| internal_error(&e, "preview_static_list"))?;
+        return Ok(Json(payload));
+    }
+    let stored = match segment {
+        Some(value) => match segment::parse_stored_value(&value) {
+            Ok(stored) => stored,
+            Err(error) => return Err(validation_error(&error)),
+        },
+        None => {
+            if list.list_type != "dynamic" && list.is_dynamic != Some(true) {
+                return Err(bad_request("Static lists do not have a segment rule to preview."));
+            }
+            stored_from_list(&list).map_err(|e| segment_error(&e))?
+        }
     };
-    let preview = segment::preview_segment_with_frequency(
+    let preview = preview_stored(
         &mut conn,
         branch_id,
-        &resolved,
+        &stored,
         frequency.as_ref(),
         scheduled_at,
     )
     .map_err(|e| segment_error(&e))?;
-    let stored_members = segment::current_member_count(&mut conn, id)
-        .map_err(|e| internal_error(&e, "preview_member_count"))?;
-    let drift = segment::detect_drift(&resolved, resolved.meta.as_ref(), stored_members);
+    let stored_members =
+        member_count(&mut conn, id).map_err(|e| internal_error(&e, "preview_member_count"))?;
+    let drift = detect_stored_drift(&list, &stored, stored_members);
+    let segment_json = stored
+        .to_json()
+        .map_err(|e| internal_error(&e, "preview_segment_json"))?;
 
     Ok(Json(json!({
         "list_id": id,
-        "segment": resolved,
+        "segment": segment_json,
         "preview": preview,
         "drift": drift,
     })))
@@ -438,30 +458,4 @@ pub async fn segment_preview(
 }
 
 #[cfg(test)]
-mod tests {
-    use super::in_branch_scope;
-    use uuid::Uuid;
-
-    #[test]
-    fn scoped_predicate_accepts_own_branch() {
-        let branch = Uuid::new_v4();
-        assert!(in_branch_scope(branch, branch));
-    }
-
-    #[test]
-    fn scoped_predicate_rejects_foreign_branch() {
-        let tenant_a = Uuid::new_v4();
-        let tenant_b = Uuid::new_v4();
-        assert_ne!(tenant_a, tenant_b);
-        assert!(!in_branch_scope(tenant_b, tenant_a));
-        assert!(!in_branch_scope(tenant_a, tenant_b));
-    }
-
-    #[test]
-    fn scoped_predicate_never_matches_a_different_tenant_even_when_one_is_nil() {
-        let real = Uuid::new_v4();
-        assert!(!in_branch_scope(real, Uuid::nil()));
-        assert!(!in_branch_scope(Uuid::nil(), real));
-        assert!(in_branch_scope(Uuid::nil(), Uuid::nil()));
-    }
-}
+mod tests;

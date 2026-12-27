@@ -2,6 +2,9 @@
  * ui_fragments/timeclock.rs — clock in/out, overtime, justifications
  * =============================================================================*/
 use super::*;
+use super::timeclock_allocation::{
+    reconcile_form, task_allocation_form, task_stop_form, workday_fragment,
+};
 use super::timeclock_workday::{dashboard_markup, today_markup, PunchQuery};
 use axum::Json;
 use axum::http::HeaderMap;
@@ -17,6 +20,7 @@ pub fn configure<S: Clone + Send + Sync + 'static>() -> Router<S> {
     Router::new()
         .route("/suite/timeclock/fragments/dashboard", get(dashboard))
         .route("/suite/timeclock/fragments/today", get(today))
+        .route("/suite/timeclock/fragments/workday", get(workday_fragment))
         .route("/suite/timeclock/fragments/records", get(records))
         .route("/suite/timeclock/fragments/overtime", get(overtime))
         .route("/suite/timeclock/fragments/justifications", get(justifications))
@@ -29,13 +33,16 @@ pub fn configure<S: Clone + Send + Sync + 'static>() -> Router<S> {
         .route("/api/timeclock/forms/clock-out", post(clock_out))
         .route("/api/timeclock/forms/break-start", post(break_start))
         .route("/api/timeclock/forms/break-end", post(break_end))
+        .route("/api/timeclock/forms/task-allocation", post(task_allocation_form))
+        .route("/api/timeclock/forms/task-stop", post(task_stop_form))
+        .route("/api/timeclock/forms/reconcile", post(reconcile_form))
         .route("/api/timeclock/forms/justification", post(submit_justification))
         .route("/api/timeclock/forms/overtime/:id/approve", post(approve_overtime))
 }
 
 async fn dashboard(headers: HeaderMap, Query(q): Query<PunchQuery>) -> Result<Html<String>, (StatusCode, String)> {
     let branch = resolve_branch(&headers);
-    match dashboard_markup(&q, branch) {
+    match dashboard_markup(&q, branch, &headers) {
         Ok(html) => Ok(Html(html)),
         Err((_, e)) => Ok(Html(err_fragment(&format!("dashboard: {e}")))),
     }

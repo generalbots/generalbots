@@ -35,6 +35,14 @@ pub async fn get_product_config() -> Json<serde_json::Value> {
                 std::env::consts::ARCH,
             ),
         );
+        // #4721 (Q05) — per-format/per-operation Office release gates. This is
+        // contract-only metadata (live_proof=not-run): legacy routes remain
+        // available, new Rust writers are opt-in/shadow-gated, and native MPP
+        // writing stays disabled until a verified desktop round trip exists.
+        object.insert(
+            "office_release_capabilities".to_string(),
+            botsecurity_core::office_release_gates::capabilities_json(),
+        );
         // #1841 — the Terminal app needs both the PTY routes and the agent VM
         // that hosts the user's workspace. Advertise the real capability so
         // the launcher can hide the app instead of offering a shell that can

@@ -43,6 +43,7 @@
       method: opts.method || "GET",
       headers: requestHeaders(!!opts.body),
       body: opts.body ? JSON.stringify(opts.body) : undefined,
+      credentials: "same-origin",
       cache: "no-store"
     }).then(function (response) {
       if (!response.ok) {
@@ -246,6 +247,8 @@
     this.listeners = [];
     this.pollCount = 0;
     this.closeStream = null;
+    this.status = "idle";
+    this.onStatus = null;
   }
   ApiQueue.prototype.subscribe = function (subscription) {
     this.listeners.push(subscription);
@@ -254,6 +257,7 @@
     var types = this.listeners
       .map(function (listener) { return listener.event_type; })
       .join(",");
+    this.status = "connecting";
     this.closeStream = openStream(types, function (envelope) {
       self.listeners.forEach(function (listener) {
         if (listener.event_type === envelope.event_type &&
@@ -261,6 +265,11 @@
           listener.onEnvelope(envelope);
         }
       });
+    }, {
+      onStatus: function (status) {
+        self.status = status;
+        if (typeof self.onStatus === "function") self.onStatus(status);
+      }
     });
   };
   ApiQueue.prototype.publish = function (event) {
@@ -272,6 +281,12 @@
   };
   ApiQueue.prototype.pending = function () {
     return 0;
+  };
+  ApiQueue.prototype.close = function () {
+    if (typeof this.closeStream === "function") this.closeStream();
+    this.closeStream = null;
+    this.listeners = [];
+    this.status = "idle";
   };
 
   NS.api = {

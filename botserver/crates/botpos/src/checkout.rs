@@ -23,7 +23,8 @@ use crate::handlers::{
 use crate::product_map::relation_exists;
 use crate::storage::ensure_schema_sync;
 use crate::validation::{
-    branch_bot, branch_org, parse_optional_total, resolve_line, validate_line, ValidatedAuthority,
+    branch_bot, branch_org, merge_loaded_lines, parse_optional_total, resolve_line, validate_line,
+    ValidatedAuthority,
 };
 
 pub(crate) async fn create_order(
@@ -80,6 +81,7 @@ pub(crate) async fn create_order(
         for line in &lines {
             loaded.push(resolve_line(tx, branch, has_products, line)?);
         }
+        let loaded = merge_loaded_lines(loaded).map_err(TxError::Api)?;
         if let Some(reference) = reference.as_deref() {
             let existing = existing_order_with_snapshot(
                 tx,

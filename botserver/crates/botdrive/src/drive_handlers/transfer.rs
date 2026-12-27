@@ -45,7 +45,7 @@ fn desktop_local_fallback() -> Option<AuthenticatedUser> {
 /// through the owner-aware resolver, which serves the caller's own tree,
 /// the owner's tree for a `drive_shares` recipient, and refuses the rest
 /// (#3207). Errors are 404 so a missing object and a missing grant look alike.
-async fn read_request_bytes(
+pub(super) async fn read_request_bytes(
     state: &AppState,
     user: &AuthenticatedUser,
     req: &DownloadFileBody,

@@ -94,6 +94,21 @@ fn deploy_source_treats_import_and_github_checkouts_as_git_backed() {
     );
     contains(
         materialize,
+        "has no commits to deploy",
+        "git-backed projects with an unborn HEAD fail instead of shipping the workspace",
+    );
+    contains(
+        materialize,
+        "has an empty committed tree",
+        "git-backed projects with an empty committed tree fail instead of shipping the workspace",
+    );
+    assert!(
+        !materialize.contains("fallback_files(project, \"no commits yet\")")
+            && !materialize.contains("fallback_files(project, \"empty tree\")"),
+        "git-backed deploys must never fall back to uncommitted workspace files"
+    );
+    contains(
+        materialize,
         "[\"archive\", \"--format=tar\", &revision]",
         "payload is materialized from the git revision (committed HEAD)",
     );
@@ -191,6 +206,48 @@ fn website_run_and_deploy_keep_test_twin_and_production_stamp() {
         !preview.contains("PUBLISH_PRODUCTION_STAMP")
             && !preview.contains("_deploy_approved"),
         "Website Run must never stamp production approval"
+    );
+}
+
+#[test]
+fn git_backed_website_run_ignores_dirty_worktree_probe_and_skips_seeding() {
+    let collect = read_repo("botserver/crates/botvibe/src/publish/collect.rs");
+    let probe = section(
+        &collect,
+        "pub(crate) fn probe_workspace_files(",
+        "pub(crate) fn site_workspace_budget(",
+    );
+    contains(
+        probe,
+        "if crate::deploy_source::is_git_backed(&project.source_control)",
+        "git-backed website Run skips worktree probing",
+    );
+    contains(
+        probe,
+        "return Ok(Vec::new());",
+        "git-backed probe returns no seed marker",
+    );
+    let guard_at = probe
+        .find("is_git_backed(&project.source_control)")
+        .expect("probe git-backed guard");
+    let scan_at = probe
+        .find("let publish_root = crate::deploy_source::project_publish_root(project)?;")
+        .expect("probe worktree scan");
+    assert!(
+        guard_at < scan_at,
+        "git-backed guard must run before any dirty worktree scan"
+    );
+
+    let workspace_files = read_repo("botserver/crates/botvibe/src/projects_api/workspace_files.rs");
+    let seed = section(
+        &workspace_files,
+        "if files.is_empty() && crate::scaffold::vibe_owns_workspace(&project.source_control)",
+        "let key = workspace_key(&project);",
+    );
+    contains(
+        seed,
+        "!crate::deploy_source::is_git_backed(&project.source_control)",
+        "git-backed websites must not be seeded from an empty dirty worktree",
     );
 }
 

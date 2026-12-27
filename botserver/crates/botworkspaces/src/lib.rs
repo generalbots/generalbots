@@ -42,6 +42,7 @@ pub use scope::WorkspaceScope;
 // block_ops (block builder), collaboration / transform (realtime editing),
 // ui* (HTMX fragments). The public surface is unchanged: the glob re-exports
 // below expose exactly the items that were public before the split.
+mod access;
 mod block_ops;
 #[cfg(test)]
 mod block_ops_tests;
@@ -52,6 +53,7 @@ mod domain;
 mod domain_tests;
 mod dto;
 mod handlers;
+mod handlers_collab;
 mod handlers_pages;
 mod models;
 mod page_move;
@@ -65,14 +67,22 @@ mod pages;
 #[cfg(test)]
 #[path = "pages_tests.rs"]
 mod pages_tests;
+pub mod seed;
+mod seed_db;
+#[cfg(test)]
+mod seed_tests;
+mod search;
+mod storage_ext;
 mod transform;
 #[cfg(test)]
 mod transform_tests;
 mod ui;
 mod ui_current;
+mod ui_extra;
 mod ui_forms;
 mod ui_views;
 
+pub(crate) use access::*;
 pub use block_ops::*;
 pub use blocks::*;
 pub use collaboration::*;
@@ -80,14 +90,20 @@ pub use domain::*;
 pub use dto::*;
 // The REST handlers were private before the split; keep them crate-visible.
 pub(crate) use handlers::*;
+pub(crate) use handlers_collab::*;
 pub(crate) use handlers_pages::*;
 pub use models::*;
 pub use page_move::*;
 pub use page_ops::*;
 pub use pages::*;
+pub(crate) use search::*;
+pub use seed::*;
+pub use seed_db::seed_sample_workspace;
+pub(crate) use storage_ext::*;
 pub use transform::*;
 pub use ui::*;
 pub use ui_current::*;
+pub use ui_extra::*;
 pub use ui_forms::*;
 pub use ui_views::*;
 pub fn configure_workspaces_routes() -> Router<Arc<WorkspacesState>> {
@@ -110,6 +126,23 @@ pub fn configure_workspaces_routes() -> Router<Arc<WorkspacesState>> {
         .route(
             "/api/pages/:page_id",
             get(get_page).put(update_page).delete(delete_page),
+        )
+        .route(
+            "/api/pages/:page_id/comments",
+            get(list_comments).post(create_comment),
+        )
+        .route(
+            "/api/pages/:page_id/comments/:comment_id",
+            delete(delete_comment),
+        )
+        .route(
+            "/api/pages/:page_id/comments/:comment_id/resolve",
+            put(resolve_comment),
+        )
+        .route("/api/pages/:page_id/versions", get(list_page_versions))
+        .route(
+            "/api/pages/:page_id/versions/:version_id/restore",
+            post(restore_page_version),
         )
         .route("/api/workspaces/commands", get(get_slash_commands_handler))
 }

@@ -174,6 +174,8 @@ pub(crate) fn admin_routes() -> Vec<RoutePermission> {
         RoutePermission::new("/api/templates/**", "DELETE", ""),
         RoutePermission::new("/api/minutes/**", "GET", ""),
         RoutePermission::new("/api/minutes/**", "POST", ""),
+        RoutePermission::new("/api/minutes/**", "PUT", ""),
+        RoutePermission::new("/api/minutes/**", "DELETE", ""),
         RoutePermission::new("/api/itsm/**", "GET", ""),
         RoutePermission::new("/api/itsm/**", "POST", ""),
         RoutePermission::new("/api/itsm/**", "PUT", ""),

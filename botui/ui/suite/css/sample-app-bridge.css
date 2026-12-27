@@ -1,0 +1,95 @@
+/* Normal-app Sample workday panel (#4244). Uses design-system identity tokens. */
+.gb-sample-app-panel {
+  margin: 0.75rem;
+  padding: 0.75rem;
+  border: 1px solid var(--id-accent, var(--id-line));
+  border-radius: var(--id-radius-sm, 8px);
+  background: var(--id-surface-solid, var(--id-surface));
+  color: var(--id-ink);
+  font: inherit;
+}
+.gb-sample-app-head,
+.gb-sample-app-row,
+.gb-sample-app-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+}
+.gb-sample-app-item {
+  margin-top: 0.5rem;
+  padding: 0.5rem;
+  border: 1px solid var(--id-line);
+  border-radius: var(--id-radius-sm, 8px);
+  background: var(--id-fill, transparent);
+}
+.gb-sample-app-item p { margin: 0.35rem 0; }
+.gb-sample-app-chip,
+.gb-sample-app-panel .badge {
+  display: inline-flex;
+  align-items: center;
+  min-height: 24px;
+  padding: 2px 8px;
+  border: 1px solid var(--id-line);
+  border-radius: var(--id-radius-pill, 999px);
+  font-size: var(--id-text-xs, 0.75rem);
+  font-weight: 600;
+}
+.gb-sample-app-panel .badge {
+  border-color: var(--id-accent);
+  color: var(--id-accent-text, var(--id-ink));
+  background: var(--id-accent-soft, var(--id-fill));
+}
+.gb-sample-app-btn {
+  min-height: 44px;
+  padding: 0 0.75rem;
+  border: 1px solid var(--id-line);
+  border-radius: var(--id-radius-sm, 8px);
+  background: var(--id-surface-solid, var(--id-surface));
+  color: var(--id-ink);
+  font: inherit;
+  cursor: pointer;
+}
+.gb-sample-app-btn:focus-visible {
+  outline: 2px solid var(--id-accent);
+  outline-offset: 2px;
+  box-shadow: var(--id-focus);
+}
+.gb-sample-app-meta,
+.gb-sample-app-status { color: var(--id-muted); font-size: var(--id-text-xs, 0.75rem); }
+.gb-sample-app-metrics {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+  gap: 0.5rem;
+  margin: 0.5rem 0;
+}
+.gb-sample-app-metric {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  padding: 0.5rem;
+  border: 1px solid var(--id-line);
+  border-radius: var(--id-radius-sm, 8px);
+}
+.gb-sample-app-table {
+  width: 100%;
+  border-collapse: collapse;
+  margin: 0.5rem 0;
+  font-size: var(--id-text-xs, 0.75rem);
+}
+.gb-sample-app-table th,
+.gb-sample-app-table td {
+  padding: 0.35rem;
+  border-bottom: 1px solid var(--id-line);
+  text-align: left;
+}
+.gb-sample-app-panel input {
+  min-height: 44px;
+  padding: 0 0.5rem;
+  margin-left: 0.35rem;
+  border: 1px solid var(--id-line);
+  border-radius: var(--id-radius-sm, 8px);
+  background: var(--id-surface-solid, var(--id-surface));
+  color: var(--id-ink);
+  font: inherit;
+}

@@ -102,7 +102,8 @@
       .then(function (r) { return r.ok ? r.json() : null; })
       .then(function (data) {
         calendars = {};
-        var list = (data && Array.isArray(data.calendars)) ? data.calendars : [];
+        var list = Array.isArray(data) ? data
+            : ((data && Array.isArray(data.calendars)) ? data.calendars : []);
         list.forEach(function (cal) {
           if (cal && cal.id) calendars[String(cal.id).toLowerCase()] = cal.name || "";
         });

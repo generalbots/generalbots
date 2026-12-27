@@ -28,26 +28,6 @@ pub fn display_label_for_plan(plan_id: &str) -> Option<&'static str> {
     }
 }
 
-/// Recovers the technical plan id from the persisted `billing_recurring`
-/// description (the table has no plan column) and its amount fallback.
-pub fn infer_plan_id_from_recurring(description: Option<&str>, amount_minor: u64) -> String {
-    let lowered = description.unwrap_or("").to_ascii_lowercase();
-    if lowered.contains("private") {
-        return "private-cloud".to_string();
-    }
-    if lowered.contains("standard") || lowered.contains("shared") {
-        return "shared".to_string();
-    }
-    if lowered.contains("free") {
-        return "free".to_string();
-    }
-    if amount_minor > 0 {
-        "shared".to_string()
-    } else {
-        "free".to_string()
-    }
-}
-
 /// Persisted subscription state relevant to an in-place upgrade decision.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct SubscriptionSnapshot {
@@ -258,6 +238,12 @@ pub fn evaluate_standard_upgrade(
         };
     }
 
+    // Every new transition must carry the server-priced quote that was shown
+    // to the customer. A nil/missing quote is rejected instead of minting one.
+    let Some(quote_id) = request.quote_id.filter(|id| !id.is_nil()) else {
+        return UpgradeEligibility::Rejected(UpgradeRejection::QuoteMismatch);
+    };
+
     match snapshot.canonical_plan_id() {
         Some("free") => {}
         Some(other) => {
@@ -317,7 +303,7 @@ pub fn evaluate_standard_upgrade(
         TrialDecision::NotEligible { .. } => None,
     };
     let quote = ServerPriceQuote {
-        quote_id: request.quote_id.unwrap_or_else(Uuid::new_v4),
+        quote_id,
         technical_plan_id: "shared".to_string(),
         display_name: if plan.name.trim().is_empty() {
             "Standard".to_string()

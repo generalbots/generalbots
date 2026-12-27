@@ -120,6 +120,64 @@ pub async fn close_vm_tab(
     close_session_by_id(sessions, id, &caller).await
 }
 
+pub async fn handle_back(
+    State(sessions): State<SessionMap>,
+    Path(id): Path<String>,
+    caller: SessionCaller,
+) -> Result<Json<serde_json::Value>, (axum::http::StatusCode, String)> {
+    run_history_action(sessions, id, caller, HistoryAction::Back).await
+}
+
+pub async fn handle_forward(
+    State(sessions): State<SessionMap>,
+    Path(id): Path<String>,
+    caller: SessionCaller,
+) -> Result<Json<serde_json::Value>, (axum::http::StatusCode, String)> {
+    run_history_action(sessions, id, caller, HistoryAction::Forward).await
+}
+
+pub async fn handle_refresh(
+    State(sessions): State<SessionMap>,
+    Path(id): Path<String>,
+    caller: SessionCaller,
+) -> Result<Json<serde_json::Value>, (axum::http::StatusCode, String)> {
+    run_history_action(sessions, id, caller, HistoryAction::Refresh).await
+}
+
+enum HistoryAction {
+    Back,
+    Forward,
+    Refresh,
+}
+
+async fn run_history_action(
+    sessions: SessionMap,
+    id: String,
+    caller: SessionCaller,
+    action: HistoryAction,
+) -> Result<Json<serde_json::Value>, (axum::http::StatusCode, String)> {
+    let session = get_session(&sessions, &id, &caller).await?;
+    let result = match action {
+        HistoryAction::Back => session.go_back().await,
+        HistoryAction::Forward => session.go_forward().await,
+        HistoryAction::Refresh => session.reload().await,
+    };
+    match result {
+        Ok(state) => match serde_json::to_value(state) {
+            Ok(value) => Ok(Json(value)),
+            Err(error) => {
+                log::warn!("Failed to serialize browser history result: {error}");
+                Ok(Json(serde_json::Value::Null))
+            }
+        },
+        Err(error) => Err(log_and_sanitize_tuple(
+            &error,
+            "botbrowser::api::handle_tabs::history_action",
+            axum::http::StatusCode::INTERNAL_SERVER_ERROR,
+        )),
+    }
+}
+
 async fn close_session_by_id(
     sessions: SessionMap,
     id: String,

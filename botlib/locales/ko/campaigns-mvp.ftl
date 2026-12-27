@@ -1,0 +1,27 @@
+# General Bots — ko — 캠페인 MVP (#4732)
+campaigns-mvp-channel-email = 📧 이메일
+campaigns-mvp-channel-whatsapp = 💬 WhatsApp
+campaigns-mvp-channel-instagram = 📸 Instagram
+campaigns-mvp-channel-facebook = 📘 Facebook
+campaigns-mvp-channel-multi = 🔄 멀티채널
+campaigns-mvp-name-placeholder = 예: 웰컴 시리즈
+campaigns-mvp-subject = 제목
+campaigns-mvp-subject-placeholder = 예: {{name}}님을 위한 특별 혜택
+campaigns-mvp-editor-placeholder = 여기에 메시지를 작성하세요…
+campaigns-mvp-toolbar-bold = 굵게
+campaigns-mvp-toolbar-italic = 기울임꼴
+campaigns-mvp-toolbar-underline = 밑줄
+campaigns-mvp-toolbar-heading = 제목
+campaigns-mvp-toolbar-subheading = 부제목
+campaigns-mvp-toolbar-bullets = 글머리 기호
+campaigns-mvp-toolbar-numbers = 번호 목록
+campaigns-mvp-toolbar-link = 링크
+campaigns-mvp-toolbar-clear = 서식 지우기
+campaigns-mvp-toolbar-ai-write = ✨ AI 작성
+campaigns-mvp-toolbar-ai-image = 🖼 AI 이미지
+campaigns-mvp-toolbar-variables = 변수:
+campaigns-mvp-preview-title = 📺 채널 미리보기
+campaigns-mvp-preview-final-placeholder = 여기에 미리보기가 표시됩니다
+campaigns-mvp-device-desktop = 🖥 데스크톱
+campaigns-mvp-to-ig = 🚀 IG에 게시
+campaigns-mvp-media-empty = 아직 이미지가 없습니다 — 🖼 AI 이미지를 클릭하세요.

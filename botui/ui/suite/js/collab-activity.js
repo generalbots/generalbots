@@ -54,9 +54,44 @@
       .replace(/"/g, "&quot;").replace(/'/g, "&#39;");
   }
 
+  // #3055 — standalone Slides and desktop both need the double-submit token
+  // on activity writes (POST /api/activity); the shared session may lack the
+  // interceptor when the page is opened directly.
+  function csrfToken() {
+    try {
+      if (window.GBSecurity && typeof window.GBSecurity.getCsrfToken === "function") {
+        var fromSecurity = window.GBSecurity.getCsrfToken();
+        if (fromSecurity) return fromSecurity;
+      }
+    } catch (_) { /* fall back to the readable cookie */ }
+    var best = null, bestIssued = -1, parts;
+    try { parts = String(document.cookie || "").split(";"); } catch (_) { return ""; }
+    for (var i = 0; i < parts.length; i++) {
+      var item = parts[i].trim();
+      if (item.indexOf("csrf_token=") !== 0) continue;
+      var value = item.substring("csrf_token=".length);
+      var issued = parseInt(value.split(".")[1], 10);
+      if (!isFinite(issued)) issued = 0;
+      if (issued >= bestIssued) { bestIssued = issued; best = value; }
+    }
+    if (!best) return "";
+    try { return decodeURIComponent(best); } catch (_) { return best; }
+  }
+
+  function authHeaders(extra) {
+    var headers = Object.assign({ "Content-Type": "application/json" }, extra || {});
+    var token = csrfToken();
+    if (token && !Object.keys(headers).some(function (key) {
+      return key.toLowerCase() === "x-csrf-token";
+    })) headers["X-CSRF-Token"] = token;
+    return headers;
+  }
+
   function api(endpoint, options) {
-    var opts = Object.assign({ headers: { "Content-Type": "application/json" } },
-      options || {}, { credentials: "same-origin", mode: "same-origin" });
+    var opts = Object.assign({}, options || {});
+    opts.headers = authHeaders(opts.headers);
+    opts.credentials = "same-origin";
+    opts.mode = "same-origin";
     var request = window.GBSession && typeof window.GBSession.fetch === "function"
       ? window.GBSession.fetch(endpoint, opts)
       : fetch(endpoint, opts);

@@ -63,8 +63,8 @@ pub async fn new_objective_form(
 
     Html(format!(
         r##"<div class="modal-header">
-<h3>New Objective</h3>
-<button class="btn-close" type="button" onclick="window.closeModal && window.closeModal()">&times;</button>
+<h3 data-i18n="goals-new-objective">New Objective</h3>
+<button class="btn-close" type="button" aria-label="Close" data-i18n-aria-label="goals-key-result-close" onclick="window.closeModal && window.closeModal()">&times;</button>
 </div>
 <form class="objective-form" hx-post="/api/goals/objectives" hx-swap="none"
       hx-on::after-request="if(event.detail.successful){{window.closeModal&&window.closeModal();document.body.dispatchEvent(new Event('objectiveCreated'));}}">
@@ -75,53 +75,53 @@ pub async fn new_objective_form(
 </select>
 </div>
 <div class="form-group">
-<label>Title</label>
-<input type="text" name="title" placeholder="What do you want to achieve?" required />
+<label data-i18n="goals-objective-title-field">Title</label>
+<input type="text" name="title" placeholder="What do you want to achieve?" data-i18n-placeholder="goals-objective-title-placeholder" required />
 </div>
 <div class="form-group">
-<label>Description</label>
-<textarea name="description" rows="3" placeholder="Describe the objective in detail"></textarea>
+<label data-i18n="goals-objective-description-field">Description</label>
+<textarea name="description" rows="3" placeholder="Describe the objective in detail" data-i18n-placeholder="goals-objective-description-placeholder"></textarea>
 </div>
 <div class="form-group">
-<label>Owner</label>
+<label data-i18n="goals-owner-label">Owner</label>
 <select name="owner_id">
-<option value="">Assign to me (default)</option>
+<option value="" data-i18n="goals-objective-owner-default">Assign to me (default)</option>
 {owner_options}
 </select>
 </div>
 <div class="form-group">
-<label>Period</label>
+<label data-i18n="goals-period-label">Period</label>
 <select name="period" required>
 <option value="q1-{year}">Q1 {year}</option>
 <option value="q2-{year}">Q2 {year}</option>
 <option value="q3-{year}">Q3 {year}</option>
 <option value="q4-{year}">Q4 {year}</option>
-<option value="h1-{year}">H1 {year} (Half Year)</option>
-<option value="h2-{year}">H2 {year} (Half Year)</option>
-<option value="annual-{year}">Annual {year}</option>
+<option value="h1-{year}">H1 {year} (<span data-i18n="goals-period-half-year">Half Year</span>)</option>
+<option value="h2-{year}">H2 {year} (<span data-i18n="goals-period-half-year">Half Year</span>)</option>
+<option value="annual-{year}"><span data-i18n="goals-period-annual">Annual</span> {year}</option>
 </select>
 </div>
 <div class="form-row">
 <div class="form-group">
-<label>Start Date</label>
+<label data-i18n="goals-period-start">Start date</label>
 <input type="date" name="period_start" />
 </div>
 <div class="form-group">
-<label>End Date</label>
+<label data-i18n="goals-period-end">End date</label>
 <input type="date" name="period_end" />
 </div>
 </div>
 <div class="form-group">
-<label>Visibility</label>
+<label data-i18n="goals-objective-visibility-field">Visibility</label>
 <select name="visibility">
-<option value="team">Team</option>
-<option value="organization">Organization</option>
-<option value="private">Private</option>
+<option value="team" data-i18n="goals-visibility-team">Team</option>
+<option value="organization" data-i18n="goals-visibility-organization">Organization</option>
+<option value="private" data-i18n="goals-visibility-private">Private</option>
 </select>
 </div>
 <div class="form-actions">
-<button type="button" class="btn btn-secondary" onclick="window.closeModal && window.closeModal()">Cancel</button>
-<button type="submit" class="btn btn-primary">Create Objective</button>
+<button type="button" class="btn btn-secondary" data-i18n="goals-objective-cancel" onclick="window.closeModal && window.closeModal()">Cancel</button>
+<button type="submit" class="btn btn-primary" data-i18n="goals-create-objective">Create Objective</button>
 </div>
 </form>"##
     ))

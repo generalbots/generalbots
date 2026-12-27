@@ -217,6 +217,22 @@
         size.value = isFinite(numericSize) ? String(numericSize) : "";
       }
     }
+    var bulletButton = document.getElementById("slBulletBtn");
+    if (bulletButton) {
+      var bulletActive = false;
+      if (el) {
+        var bulletParagraph = el.querySelector && el.querySelector("[data-bullet]");
+        bulletActive = !!(el.style && el.style.listStyleType && el.style.listStyleType !== "none") ||
+          !!(bulletParagraph || (el.dataset && el.dataset.bullet));
+      }
+      setPressed(bulletButton, bulletActive);
+    }
+    var rtlButton = document.getElementById("slRtlBtn");
+    if (rtlButton) {
+      var rtlActive = !!(el && (el.style.direction === "rtl" ||
+        (el.getAttribute && el.getAttribute("dir") === "rtl")));
+      setPressed(rtlButton, rtlActive);
+    }
     var root = toolbarRoot(el);
     syncColorControl(root, "slTextColor", "color", el);
     syncColorControl(root, "slFillColor", "fill", el);
@@ -246,6 +262,53 @@
     if (Object.prototype.hasOwnProperty.call(style, "font_family")) {
       el.style.fontFamily = style.font_family || "";
     }
+    if (Object.prototype.hasOwnProperty.call(style, "line_height")) {
+      el.style.lineHeight = (style.line_height === null || style.line_height === undefined || style.line_height === "") ? "" : String(style.line_height);
+    }
+    if (Object.prototype.hasOwnProperty.call(style, "border_radius")) {
+      el.style.borderRadius = (style.border_radius === null || style.border_radius === undefined || style.border_radius === "") ? "" : (style.border_radius + "px");
+    }
+    if (Object.prototype.hasOwnProperty.call(style, "rtl")) {
+      el.style.direction = style.rtl ? "rtl" : "ltr";
+      if (el.setAttribute) el.setAttribute("dir", style.rtl ? "rtl" : "ltr");
+      if (el.querySelectorAll) {
+        var rtlParagraphs = el.querySelectorAll(".sl-paragraph, p");
+        for (var ri = 0; ri < rtlParagraphs.length; ri += 1) {
+          rtlParagraphs[ri].style.direction = style.rtl ? "rtl" : "ltr";
+          if (rtlParagraphs[ri].setAttribute) rtlParagraphs[ri].setAttribute("dir", style.rtl ? "rtl" : "ltr");
+        }
+      }
+    }
+    if (Object.prototype.hasOwnProperty.call(style, "bullet")) {
+      if (el.dataset) el.dataset.bullet = style.bullet || "";
+      if (el.querySelectorAll) {
+        var bulletParagraphs = el.querySelectorAll(".sl-paragraph, p");
+        for (var bi = 0; bi < bulletParagraphs.length; bi += 1) {
+          var glyph = style.bullet === "auto" ? "•" : style.bullet;
+          var existingMarker = bulletParagraphs[bi].querySelector ? bulletParagraphs[bi].querySelector(".sl-bullet") : null;
+          if (glyph) {
+            bulletParagraphs[bi].setAttribute("data-bullet", glyph);
+            bulletParagraphs[bi].style.paddingLeft = "1.2em";
+            if (!existingMarker && document.createElement) {
+              existingMarker = document.createElement("span");
+              existingMarker.className = "sl-bullet";
+              existingMarker.setAttribute("aria-hidden", "true");
+              existingMarker.textContent = glyph;
+              existingMarker.style.position = "absolute";
+              existingMarker.style.left = "0";
+              bulletParagraphs[bi].style.position = "relative";
+              bulletParagraphs[bi].insertBefore(existingMarker, bulletParagraphs[bi].firstChild);
+            } else if (existingMarker) {
+              existingMarker.textContent = glyph;
+            }
+          } else {
+            bulletParagraphs[bi].removeAttribute("data-bullet");
+            bulletParagraphs[bi].style.paddingLeft = "";
+            if (existingMarker && existingMarker.parentNode) existingMarker.parentNode.removeChild(existingMarker);
+          }
+        }
+      }
+    }
   }
 
   function readCurrentStyle(el, keys) {
@@ -264,6 +327,18 @@
         before[k] = isFinite(v) ? v : null;
       } else if (k === "font_family") {
         before[k] = el.style.fontFamily || "";
+      } else if (k === "line_height") {
+        var lh = parseFloat(el.style.lineHeight);
+        before[k] = isFinite(lh) ? lh : null;
+      } else if (k === "border_radius") {
+        var br = parseFloat(el.style.borderRadius);
+        before[k] = isFinite(br) ? br : null;
+      } else if (k === "rtl") {
+        before[k] = el.style.direction === "rtl" || (el.getAttribute && el.getAttribute("dir") === "rtl");
+      } else if (k === "bullet") {
+        var bp = el.querySelector && el.querySelector("[data-bullet]");
+        before[k] = (el.dataset && el.dataset.bullet) ||
+          (bp && bp.getAttribute ? bp.getAttribute("data-bullet") : "") || "";
       } else {
         before[k] = null;
       }
@@ -462,6 +537,42 @@
           var style = {};
           style[spec[0]] = spec[1];
           persist(style);
+        });
+      },
+    );
+
+    Array.prototype.forEach.call(
+      document.querySelectorAll("[data-slides-bullet]"),
+      function (button) {
+        if (button._gbSlBulletBound) return;
+        button._gbSlBulletBound = true;
+        button.addEventListener("click", function (event) {
+          event.preventDefault();
+          var el = formatTarget();
+          if (!el) { syncToolbar(); return; }
+          var active = false;
+          if (el.querySelector && el.querySelector("[data-bullet]")) active = true;
+          if (el.dataset && el.dataset.bullet) active = true;
+          var glyph = button.getAttribute("data-slides-bullet") || "•";
+          persist({ bullet: active ? "" : (glyph || "•") });
+          syncToolbar();
+        });
+      },
+    );
+
+    Array.prototype.forEach.call(
+      document.querySelectorAll("[data-slides-rtl]"),
+      function (button) {
+        if (button._gbSlRtlBound) return;
+        button._gbSlRtlBound = true;
+        button.addEventListener("click", function (event) {
+          event.preventDefault();
+          var el = formatTarget();
+          if (!el) { syncToolbar(); return; }
+          var active = el.style.direction === "rtl" ||
+            !!(el.getAttribute && el.getAttribute("dir") === "rtl");
+          persist({ rtl: !active });
+          syncToolbar();
         });
       },
     );
@@ -800,6 +911,34 @@ function gbSlidesActiveDeckId(form) {
   return validId(form && form.dataset && form.dataset.presentationId);
 }
 
+function gbSlidesNormalizeRevision(value) {
+  var number = NaN;
+  if (typeof value === "number") number = value;
+  else if (typeof value === "string" && /^\d+$/.test(value.trim())) {
+    number = Number(value.trim());
+  }
+  if (!isFinite(number) || number < 0) return null;
+  return Math.floor(number);
+}
+
+function gbSlidesCurrentRevision() {
+  var raw = null;
+  if (window.GBSlidesClose && typeof window.GBSlidesClose.revision === "function") {
+    raw = window.GBSlidesClose.revision();
+  }
+  if (raw === null || raw === undefined) {
+    var meta = typeof window.gbSlidesDeckMeta === "function" ? window.gbSlidesDeckMeta() : null;
+    raw = meta && meta.revision;
+  }
+  return gbSlidesNormalizeRevision(raw);
+}
+
+function gbSlidesExportBody(deckId, format, revision) {
+  var body = { presentation_id: deckId, format: format };
+  if (revision !== null && revision !== undefined) body.revision = revision;
+  return body;
+}
+
 function gbSlidesSetExportProgress(form, message, percent, state) {
   if (!form || typeof form.querySelector !== "function") return null;
   var host = form.querySelector('[data-slides-export-progress]') ||
@@ -843,6 +982,14 @@ function gbSlidesExportFailureMessage(error, format) {
   if (code === "slides_export_not_found" || status === 404) {
     return gbSlidesExportT("slides-export-not-found",
       "This presentation was deleted or is no longer available. Your edits are kept here.");
+  }
+  if (code === "slides_export_refused") {
+    return gbSlidesExportT("slides-export-refused",
+      "This presentation cannot be exported safely because the original PowerPoint package is unavailable or the edit cannot be written. Your deck is unchanged — keep editing.");
+  }
+  if (code === "stale_revision" || status === 409) {
+    return gbSlidesExportT("slides-export-stale-revision",
+      "This presentation changed after the export was selected. Your deck is unchanged — reload the presentation and try again.");
   }
   if (status === 401 || status === 403) {
     return gbSlidesExportT("slides-export-denied",
@@ -900,6 +1047,7 @@ window.GBSlidesExport = function (event) {
     ? form.querySelector('[name="format"]') : null;
   var format = formatSelect && formatSelect.value ? formatSelect.value : "pptx";
   var deck = gbSlidesActiveDeckId(form);
+  var selectedRevision = gbSlidesCurrentRevision();
   var headers = { "Content-Type": "application/json" };
   var security = window.GBSecurity;
   if (security && typeof security.buildAuthHeaders === "function") {
@@ -910,8 +1058,9 @@ window.GBSlidesExport = function (event) {
     if (match) headers["X-CSRF-Token"] = decodeURIComponent(match[1]);
   }
 
-  // #3410 — animation timing lives in the deck, not in any of the export
-  // formats this server writes. Say so before handing over the file.
+  // #3410/#4849 — PPTX carries the deck's ordered effects and slide
+  // transition as native timing. Other formats still omit them, so disclose
+  // that before handing over the file.
   function deckHasAnimationData() {
     var A = window.SlidesAnimation;
     if (!A || !A.state || !A.state.slides) return false;
@@ -922,10 +1071,11 @@ window.GBSlidesExport = function (event) {
     }
     return false;
   }
-  function discloseAnimationExport() {
+  function discloseAnimationExport(exportFormat) {
+    if (exportFormat === "pptx") return;
     if (!deckHasAnimationData() || !window.GBToasts) return;
     var message = gbSlidesExportT("slides-export-animations-omitted",
-      "Animation timing and slide transitions stay in the deck; this export does not include them.");
+      "Animation timing and slide transitions are included in PPTX; this export format does not include them.");
     window.GBToasts.show(gbSlidesExportT("action-export", "Export"), message, "warn");
   }
 
@@ -967,15 +1117,27 @@ window.GBSlidesExport = function (event) {
     if (fidelity === "preserved" && !codes) return null;
     var reasonLabel = {
       structural_change: "the slide structure changed",
+      timing_change: "animation and transition timing changed",
       patch_refused: "the original package cannot hold this edit",
       text_patch_failed: "the original package could not be patched",
       source_unreadable: "the original package could not be read",
       no_source_package: "no original package was retained"
     }[reason] || reason || "some features cannot be written into PowerPoint";
     var details = "This download will be rebuilt from the editor model (" + reasonLabel + ").";
+    var affectedText = "";
+    if (typeof window.GBSlidesExportWarningDetails === "function") {
+      try {
+        var affected = window.GBSlidesExportWarningDetails(codes);
+        if (affected && affected.text) affectedText = affected.text;
+        if (affected && affected.slides && affected.slides.length) {
+          details += " Affected slides: " + affected.slides.join(", ") + ".";
+        }
+      } catch (_) { affectedText = ""; }
+    }
     if (codes) details += " Unsupported changes: " + codes.split(",").map(function (code) {
       return code.trim();
     }).filter(Boolean).join(", ") + ".";
+    if (affectedText) details += " Affected: " + affectedText + ".";
     details += " Choose Cancel to keep editing, or continue to save a separate copy.";
     return details;
   }
@@ -1057,6 +1219,18 @@ window.GBSlidesExport = function (event) {
     }
   }
 
+  function markLedgerExportFailed(error, headers) {
+    if (window.GBSlidesLedger && typeof window.GBSlidesLedger.markExportFailed === "function") {
+      try { window.GBSlidesLedger.markExportFailed(error, headers); } catch (_) { /* optional */ }
+    }
+  }
+
+  function markLedgerFlushPending(value) {
+    if (window.GBSlidesLedger && typeof window.GBSlidesLedger.markFlushPending === "function") {
+      try { window.GBSlidesLedger.markFlushPending(value !== false); } catch (_) { /* optional */ }
+    }
+  }
+
   function readResponseFailure(response) {
     if (response && typeof response.json === "function") {
       return response.json().catch(function () { return null; }).then(function (body) {
@@ -1073,8 +1247,8 @@ window.GBSlidesExport = function (event) {
     return Promise.resolve(error);
   }
 
-  async function runExport(deckId, targetForm) {
-    discloseAnimationExport();
+  async function runExport(deckId, targetForm, revision) {
+    discloseAnimationExport(format);
     gbSlidesSetExportBusy(targetForm, true);
     gbSlidesSetExportProgress(targetForm,
       gbSlidesExportT("slides-export-preparing", "Preparing {format} export…", { format: format.toUpperCase() }),
@@ -1093,7 +1267,7 @@ window.GBSlidesExport = function (event) {
           var response = await fetch("/api/slides/export", {
             method: "POST",
             headers: headers,
-            body: JSON.stringify({ presentation_id: deckId, format: "html" }),
+            body: JSON.stringify(gbSlidesExportBody(deckId, "html", revision)),
           });
           if (!response.ok) throw await readResponseFailure(response);
           var html = await response.text();
@@ -1123,7 +1297,7 @@ window.GBSlidesExport = function (event) {
         var exportResponse = await fetch("/api/slides/export", {
           method: "POST",
           headers: headers,
-          body: JSON.stringify({ presentation_id: deckId, format: format }),
+          body: JSON.stringify(gbSlidesExportBody(deckId, format, revision)),
         });
         if (!exportResponse.ok) throw await readResponseFailure(exportResponse);
         exportHeaders = exportResponse.headers;
@@ -1161,9 +1335,13 @@ window.GBSlidesExport = function (event) {
             app: "slides"
           });
         }
+        if (typeof window.GBSlidesMarkExported === "function") {
+          window.GBSlidesMarkExported(exportHeaders);
+        }
         gbSlidesSetExportBusy(targetForm, false);
         gbSlidesCloseExportForm(targetForm);
       } catch (error) {
+        markLedgerExportFailed(error, exportHeaders);
         gbSlidesReportExportFailure(targetForm, gbSlidesExportFailureMessage(error, format));
       }
     } finally {
@@ -1189,8 +1367,10 @@ window.GBSlidesExport = function (event) {
         local ? gbSlidesExportT("slides-export-waiting-save", "Waiting for the presentation to be saved…")
           : gbSlidesExportT("slides-export-flushing", "Saving pending changes…"),
         10, "busy");
+      markLedgerFlushPending(true);
       var pending = ensure({ purpose: format });
       function finishEnsure(result) {
+        markLedgerFlushPending(false);
         if (!result || !result.ok) {
           clearExportInFlight();
           if (result && result.cancelled) {
@@ -1199,6 +1379,7 @@ window.GBSlidesExport = function (event) {
               gbSlidesExportT("slides-export-cancelled", "Export cancelled — your deck is unchanged."), null, "idle");
             return;
           }
+          markLedgerExportFailed(result || { message: "Pending changes were not saved" });
           gbSlidesReportExportFailure(form,
             (result && result.message) || gbSlidesExportFailureMessage(result, format));
           return;
@@ -1207,14 +1388,24 @@ window.GBSlidesExport = function (event) {
           deck = result.id;
           if (form && form.dataset) form.dataset.presentationId = deck;
         }
-        runExport(deck, form).then(clearExportInFlight, function (error) {
+        var ensuredRevision = gbSlidesNormalizeRevision(result.revision);
+        if (ensuredRevision !== null) {
+          selectedRevision = ensuredRevision;
+        } else {
+          var latestRevision = gbSlidesCurrentRevision();
+          if (latestRevision !== null) selectedRevision = latestRevision;
+        }
+        runExport(deck, form, selectedRevision).then(clearExportInFlight, function (error) {
           clearExportInFlight();
+          markLedgerExportFailed(error);
           gbSlidesReportExportFailure(form, gbSlidesExportFailureMessage(error, format));
         });
       }
       if (pending && typeof pending.then === "function") {
         pending.then(finishEnsure, function (error) {
+          markLedgerFlushPending(false);
           clearExportInFlight();
+          markLedgerExportFailed(error);
           gbSlidesReportExportFailure(form, gbSlidesExportFailureMessage(error, format));
         });
         return false;
@@ -1223,14 +1414,17 @@ window.GBSlidesExport = function (event) {
         finishEnsure(pending);
         return false;
       }
+      markLedgerFlushPending(false);
     } else if (local) {
       clearExportInFlight();
-      gbSlidesReportExportFailure(form,
-        gbSlidesExportFailureMessage({ code: "slides_export_unsaved" }, format));
+      var unsaved = gbSlidesExportFailureMessage({ code: "slides_export_unsaved" }, format);
+      markLedgerExportFailed({ message: unsaved });
+      gbSlidesReportExportFailure(form, unsaved);
       return false;
     }
-    runExport(deck, form).then(clearExportInFlight, function (error) {
+    runExport(deck, form, selectedRevision).then(clearExportInFlight, function (error) {
       clearExportInFlight();
+      markLedgerExportFailed(error);
       gbSlidesReportExportFailure(form, gbSlidesExportFailureMessage(error, format));
     });
     return false;

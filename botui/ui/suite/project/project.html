@@ -1,3 +1,4 @@
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
 <!-- =============================================================================
      PROJECT APP - Project Management with Gantt Chart
      Respects Theme Manager - No hardcoded theme
@@ -135,6 +136,18 @@
                         <span data-icon="download" aria-hidden="true"></span>
                         <span data-i18n="project-action-export">Export</span>
                     </button>
+                    <button type="button" role="menuitem" id="project-export-original-menu-btn" hidden disabled
+                            title="Download the original uploaded file (not edited)"
+                            data-i18n-title="project-export-original-title">
+                        <span data-icon="download" aria-hidden="true"></span>
+                        <span data-i18n="project-export-original-action">Download original file</span>
+                    </button>
+                    <button type="button" role="menuitem" id="project-export-preserved-menu-btn" hidden disabled
+                            title="Download preserved Project XML (byte-preserving task rename)"
+                            data-i18n-title="project-export-preserved-action">
+                        <span data-icon="download" aria-hidden="true"></span>
+                        <span data-i18n="project-export-preserved-action">Download preserved Project XML</span>
+                    </button>
                     <button type="button" role="menuitem" id="project-export-mpp-menu-btn" hidden disabled
                             title="Save a Microsoft Project copy (.mpp)"
                             data-i18n-title="project-export-mpp-action">
@@ -192,19 +205,19 @@
                 </div>
                 <div class="view-toggle">
                     <button class="view-btn active" data-view="gantt" onclick="switchView('gantt')">
-                        <span>&#x1F4CA;</span> Gantt
+                        <span>&#x1F4CA;</span> <span data-i18n="project-view-gantt">Gantt</span>
                     </button>
                     <button class="view-btn" data-view="timeline" onclick="switchView('timeline')">
-                        <span>&#x1F4C5;</span> Timeline
+                        <span>&#x1F4C5;</span> <span data-i18n="project-view-timeline">Timeline</span>
                     </button>
                     <button class="view-btn" data-view="list" onclick="switchView('list')">
-                        <span>&#x1F4CB;</span> List
+                        <span>&#x1F4CB;</span> <span data-i18n="project-view-list">List</span>
                     </button>
                     <button class="view-btn" data-view="board" onclick="switchView('board')">
-                        <span>&#x1F4CC;</span> Board
+                        <span>&#x1F4CC;</span> <span data-i18n="project-view-board">Board</span>
                     </button>
                     <button class="view-btn" data-view="resource" onclick="switchView('resource')">
-                        <span data-icon="users" aria-hidden="true"></span> Resources
+                        <span data-icon="users" aria-hidden="true"></span> <span data-i18n="project-view-resources">Resources</span>
                     </button>
                     <button class="view-btn" data-view="variance" onclick="switchView('variance')">
                         <span data-i18n="project-view-variance">Variance</span>
@@ -241,6 +254,7 @@
                     id="project-import-btn"
                     onclick="triggerImportPicker()"
                     title="Open an MS Project XML (.xml), CSV, or JSON file."
+                    data-i18n-title="project-action-open-help"
                  >
                     <span data-icon="folderOpen" aria-hidden="true"></span> <span data-i18n="project-action-open">Open</span>
                 </button>
@@ -258,6 +272,7 @@
                     id="project-export-btn"
                     onclick="exportProject('xml')"
                     title="Export as MS Project XML"
+                    data-i18n-title="project-export-xml-action"
                     disabled
                  >
                     <span data-icon="download" aria-hidden="true"></span> <span data-i18n="project-action-export">Export</span>
@@ -268,7 +283,7 @@
                     onclick="showNewTaskForm()"
                     disabled
                 >
-                    <span>+</span> Add Task
+                    <span>+</span> <span data-i18n="project-task-add">Add Task</span>
                 </button>
             </div>
         </header>
@@ -380,6 +395,7 @@
                     </label>
                     <button type="button" class="btn-secondary" id="project-save-baseline-btn" data-i18n="project-save-baseline">Save approved baseline</button>
                     <button type="button" class="btn-secondary" id="project-record-actuals-btn" data-i18n="project-record-actuals">Record actuals</button>
+                    <button type="button" class="btn-secondary" id="project-timeclock-btn" data-i18n="project-timeclock-open">Review Timeclock hours</button>
                     <button type="button" class="btn-secondary" id="project-reschedule-btn" data-i18n="project-reschedule-remaining">Move remaining work</button>
                     <button type="button" class="btn-secondary" id="project-handover-btn" data-i18n="project-handover-report">Handover report</button>
                     <button type="button" class="btn-secondary" id="project-import-csv-btn" data-i18n="project-import-csv">Open</button>
@@ -390,6 +406,7 @@
                     <button type="button" class="btn-secondary" id="project-accelerate-btn" data-i18n="project-accelerate-action">Simulate earlier delivery</button>
                     <div id="project-tracking-status" class="project-tracking-status" role="status" aria-live="polite" aria-atomic="true"></div>
                 </div>
+                <div id="project-gantt-preview-status" class="project-tracking-status project-gantt-preview-status" role="status" aria-live="polite" aria-atomic="true"></div>
                 <section id="project-acceleration-panel" class="project-load project-acceleration" aria-live="polite"></section>
 
                 <div class="gantt-container">
@@ -512,7 +529,7 @@
                     hx-target="#project-modal"
                     hx-swap="innerHTML"
                 >
-                    <span>+</span> Create Project
+                    <span>+</span> <span data-i18n="project-form-create">Create Project</span>
                 </button>
                 <button
                     class="btn-primary"
@@ -562,9 +579,10 @@
 <link rel="stylesheet" href="/suite/project/project-views.css?v=2" />
 <link rel="stylesheet" href="/suite/project/project-status-panel.css?v=1" />
 <link rel="stylesheet" href="/suite/project/project-simulation.css?v=2" />
-<link rel="stylesheet" href="/suite/project/project-modals.css?v=1" />
+<link rel="stylesheet" href="/suite/project/project-modals.css?v=2" />
 <link rel="stylesheet" href="/suite/project/project-planning.css?v=1" />
 <link rel="stylesheet" href="/suite/project/project-engineering.css?v=1" />
+<link rel="stylesheet" href="/suite/project/project-timeclock.css?v=1" />
 <link rel="stylesheet" href="/suite/project/project-mobile.css?v=1" />
 <link rel="stylesheet" href="/suite/css/milestone-links.css?v=1" />
 <link rel="stylesheet" href="/suite/project/project-planning-review.css?v=1" />
@@ -576,13 +594,19 @@
 <script src="/suite/js/collab-comments/99_panel.js"></script>
 <script src="/suite/project/project-schedule-calendar.js?v=1"></script>
 <script src="/suite/project/project-schedule.js?v=3"></script>
-<script src="/suite/project/project-gantt.js?v=5"></script>
+<script src="/suite/project/project-gantt-geometry-normalize.js?v=1"></script>
+<script src="/suite/project/project-gantt-geometry.js?v=1"></script>
+<script src="/suite/project/project-gantt-geometry-preview.js?v=1"></script>
+<script src="/suite/project/project-gantt-geometry-render.js?v=1"></script>
+<script src="/suite/project/project-gantt.js?v=6"></script>
 <script src="/suite/project/project-analysis.js?v=1"></script>
-<script src="/suite/project/project-state_a.js?v=4"></script>
+<script src="/suite/project/project-state_a.js?v=6"></script>
+<script src="/suite/project/project-resources.js?v=1"></script>
 <script src="/suite/project/project-task-sheet.js?v=1"></script>
 <script src="/suite/project/project-task-sheet-edit.js?v=1"></script>
 <script src="/suite/project/project-tracking-ui.js?v=2"></script>
 <script src="/suite/project/project-tracking-actuals.js?v=1"></script>
+<script src="/suite/project/project-tracking-timeclock.js?v=1"></script>
 <script src="/suite/project/project-simulation.js?v=1"></script>
 <script src="/suite/project/project-simulation-preview.js?v=1"></script>
 <script src="/suite/project/project-simulation-level.js?v=1"></script>
@@ -593,8 +617,10 @@
 <script src="/suite/project/project-navigation-view.js?v=1"></script>
 <script src="/suite/project/project-navigation.js?v=1"></script>
 <script src="/suite/js/project-mpp-capability.js?v=1"></script>
-<script src="/suite/project/project-import.js?v=7"></script>
-<script src="/suite/project/project-import-revision.js?v=2"></script>
+<script src="/suite/project/project-import.js?v=10"></script>
+<script src="/suite/project/project-import-preview-meta.js?v=1"></script>
+<script src="/suite/project/project-import-revision-restore.js?v=1"></script>
+<script src="/suite/project/project-import-revision.js?v=4"></script>
 <script src="/suite/project/project-drive-import.js?v=1"></script>
 <script src="/suite/js/entity-chat.js"></script>
 <script src="/suite/project/project-status-panel.js?v=2"></script><script src="/suite/js/milestone-links.js?v=1"></script><script src="/suite/project/project-milestones.js?v=1"></script>

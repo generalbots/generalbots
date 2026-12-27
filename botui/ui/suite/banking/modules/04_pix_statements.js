@@ -15,18 +15,19 @@ Object.assign(app, {
         try { this.state.pix = await this.api('/api/banking/pix'); this.renderPix(); }
         catch (e) {
             const b = document.getElementById('pix-body');
-            if (b) b.innerHTML = '<tr><td colspan="7" class="loading-row">Failed to load PIX</td></tr>';
+            const message = this.errorText(e, 'banking-mvp-pix-load-failed', 'Failed to load PIX');
+            if (b) b.innerHTML = '<tr><td colspan="7" class="loading-row">' + this.esc(message) + '</td></tr>';
         }
     },
 
     renderPix() {
         const b = document.getElementById('pix-body');
         if (!b) return;
-        if (!this.state.pix.length) { b.innerHTML = '<tr><td colspan="7" class="loading-row">No PIX transactions.</td></tr>'; return; }
+        if (!this.state.pix.length) { b.innerHTML = '<tr><td colspan="7" class="loading-row">' + this.esc(this.syncT('banking-mvp-pix-empty', 'No PIX transactions.')) + '</td></tr>'; return; }
         b.innerHTML = this.state.pix.map(t => `
             <tr>
                 <td>${this.esc(this.fmtDate(t.created_at))}</td>
-                <td><span class="badge ${t.direction==='in'?'matched':'pending'}">${t.direction==='in'?'Received':'Sent'}</span></td>
+                <td><span class="badge ${t.direction==='in'?'matched':'pending'}">${this.esc(t.direction==='in'?this.syncT('banking-mvp-pix-received','Received'):this.syncT('banking-mvp-pix-sent','Sent'))}</span></td>
                 <td>${this.esc(t.counterparty || t.key_value)}</td>
                 <td>${this.esc(t.key_type)}</td>
                 <td>${this.fmtBRL(parseFloat(t.amount)||0)}</td>
@@ -39,14 +40,14 @@ Object.assign(app, {
     showPixTransfer() {
         this.state.transferDirection = 'out';
         const title = document.getElementById('bankingTransferTitle');
-        if (title) title.textContent = 'New PIX transfer';
+        if (title) title.textContent = this.syncT('banking-transfer-title', 'New PIX transfer');
         this.openModal('bankingTransferModal');
     },
 
     showPixReceive() {
         this.state.transferDirection = 'in';
         const title = document.getElementById('bankingTransferTitle');
-        if (title) title.textContent = 'Receive via PIX';
+        if (title) title.textContent = this.syncT('banking-mvp-pix-receive-title', 'Receive via PIX');
         this.openModal('bankingTransferModal');
     },
 
@@ -55,8 +56,8 @@ Object.assign(app, {
         const key = document.getElementById('transferKey').value.trim();
         const amount = document.getElementById('transferAmount').value;
         const description = document.getElementById('transferDescription').value.trim();
-        if (!key) { this.toast('Recipient key is required'); return; }
-        if (!amount || parseFloat(amount) <= 0) { this.toast('Amount must be positive'); return; }
+        if (!key) { this.toast(this.syncT('banking-mvp-pix-key-required', 'Recipient key is required')); return; }
+        if (!amount || parseFloat(amount) <= 0) { this.toast(this.syncT('banking-mvp-pix-amount-positive', 'Amount must be positive')); return; }
         const payload = { key_type: keyType, key_value: key, amount: amount, description: description };
         const url = this.state.transferDirection === 'in' ? '/api/banking/pix/receive' : '/api/banking/pix/transfer';
         fetch(url, {
@@ -64,9 +65,23 @@ Object.assign(app, {
             headers: this.authHeaders({ 'Content-Type': 'application/json' }),
             body: JSON.stringify(payload)
         })
-        .then(r => { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); })
-        .then(() => { this.closeTransferModal(); this.toast('PIX ' + (this.state.transferDirection === 'in' ? 'received' : 'sent')); this.loadPix(); this.loadStats(); })
-        .catch(err => this.toast('Failed: ' + err.message));
+        .then(r => {
+            if (!r.ok) {
+                const err = new Error('HTTP ' + r.status);
+                err.status = r.status;
+                throw err;
+            }
+            return r.json();
+        })
+        .then(() => {
+            this.closeTransferModal();
+            this.toast(this.state.transferDirection === 'in'
+                ? this.syncT('banking-mvp-pix-received', 'Received')
+                : this.syncT('banking-mvp-pix-sent', 'Sent'));
+            this.loadPix();
+            this.loadStats();
+        })
+        .catch(err => this.toast(this.errorText(err, 'banking-mvp-pix-failed', 'Failed: {reason}', { reason: err && err.message ? err.message : '' })));
     },
 
     closeTransferModal() { this.closeModal('bankingTransferModal'); },
@@ -82,7 +97,7 @@ Object.assign(app, {
             a.download = 'pix-history.csv';
             document.body.appendChild(a); a.click(); a.remove();
             URL.revokeObjectURL(url);
-        } catch (e) { this.toast('Export failed: ' + e.message); }
+        } catch (e) { this.toast(this.errorText(e, 'banking-mvp-pix-export-failed', 'Export failed: {reason}', { reason: e && e.message ? e.message : '' })); }
     },
 
     async loadStatements() {

@@ -19,6 +19,8 @@
       <button type="button" class="vault-btn vault-btn-ghost" id="vault-review-open"
               aria-expanded="false" aria-controls="vault-review-panel"
               data-i18n="vault-review-open">Upcoming reviews</button>
+      <button type="button" class="vault-btn vault-btn-ghost" id="vault-events-open"
+              data-i18n="vault-events">Audit log</button>
       <button type="button" class="vault-btn vault-btn-ghost" id="vault-refresh" data-i18n="vault-refresh">Refresh</button>
       <button type="button" class="vault-btn vault-btn-ghost" id="vault-import-open" data-admin-only data-i18n="vault-import">Import</button>
       <button type="button" class="vault-btn vault-btn-primary" id="vault-new" data-i18n="vault-new">New credential</button>
@@ -115,11 +117,14 @@
   <div id="vault-chat-host" class="vault-chat-host" aria-live="polite"></div>
 </div>
 <script src="/suite/js/entity-chat.js"></script>
-<script src="/suite/vault/modules/01_state.js?v=4"></script>
-<script src="/suite/vault/modules/02_render.js?v=3"></script>
-<script src="/suite/vault/modules/03_events.js?v=6"></script>
-<script src="/suite/vault/modules/04_secret_access.js?v=2"></script>
+<script src="/suite/vault/modules/01_state.js?v=5"></script>
+<script src="/suite/vault/modules/02_render.js?v=4"></script>
+<script src="/suite/vault/modules/03_events.js?v=7"></script>
+<script src="/suite/vault/modules/04_secret_access.js?v=3"></script>
 <script src="/suite/vault/modules/05_triage_access.js?v=2"></script>
 <script src="/suite/vault/modules/06_review_plan.js?v=2"></script>
 <script src="/suite/vault/modules/07_review_plan_render.js?v=2"></script>
-<script src="/suite/vault/modules/99_init.js?v=3"></script>
+<script src="/suite/vault/modules/08_dialogs.js?v=1"></script>
+<script src="/suite/vault/modules/09_activity_revoke.js?v=1"></script>
+<script src="/suite/vault/modules/10_fixture.js?v=1"></script>
+<script src="/suite/vault/modules/99_init.js?v=4"></script>

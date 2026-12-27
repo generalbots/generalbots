@@ -40,12 +40,35 @@ pub struct GeometryPx {
 impl GeometryPx {
     /// Whether two rectangles are the same within half a pixel — the rounding
     /// of `px → EMU → px` must never turn an untouched shape into a patch.
+    /// Non-finite model values are always an edit so they reach the range
+    /// refusal instead of comparing false against every authored rectangle.
     pub fn differs_from(&self, other: &Self) -> bool {
         const TOLERANCE: f64 = 0.5;
-        (self.x - other.x).abs() > TOLERANCE
+        !self.is_finite()
+            || !other.is_finite()
+            || (self.x - other.x).abs() > TOLERANCE
             || (self.y - other.y).abs() > TOLERANCE
             || (self.width - other.width).abs() > TOLERANCE
             || (self.height - other.height).abs() > TOLERANCE
+    }
+
+    /// True when every coordinate is a finite number.
+    pub fn is_finite(&self) -> bool {
+        self.x.is_finite()
+            && self.y.is_finite()
+            && self.width.is_finite()
+            && self.height.is_finite()
+    }
+
+    /// The four authored coordinates quantized once to EMU, or `None` when a
+    /// value is non-finite or outside the safe EMU range.
+    pub fn emu_values(&self) -> Option<[i64; 4]> {
+        let values = [self.x, self.y, self.width, self.height];
+        let mut out = [0i64; 4];
+        for (index, value) in values.iter().enumerate() {
+            out[index] = super::edits::emu_value(*value)?;
+        }
+        Some(out)
     }
 }
 
@@ -69,13 +92,39 @@ pub struct TextFormat {
     pub font: Option<String>,
     /// `left` | `center` | `right` | `justify`, from `a:pPr/@algn`.
     pub align: Option<String>,
+    /// Bullet glyph (`•`) from `a:pPr/a:buChar`, or `auto` for `a:buAutoNum`.
+    pub bullet: Option<String>,
+    /// Right-to-left paragraph direction, from `a:pPr/@rtl`.
+    pub rtl: Option<bool>,
+}
+
+/// One run's new unescaped text in an explicit cross-run replacement (#4845).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct RunTextEdit {
+    /// Run index inside the source paragraph's `<a:t>` order.
+    pub run: usize,
+    pub text: String,
 }
 
 /// One paragraph edit, addressed by its position in the source shape.
 #[derive(Debug, Clone, PartialEq)]
 pub enum ParagraphOp {
-    /// The paragraph text changed: rewrite its first run, empty the rest.
-    Rewrite { index: usize, text: String },
+    /// The paragraph text changed. `run` selects the run whose `<a:t>` span
+    /// may be edited; `None` lets the patch infer one only when unambiguous.
+    /// `text` is always the complete new paragraph text.
+    Rewrite {
+        index: usize,
+        run: Option<usize>,
+        text: String,
+    },
+    /// Explicit cross-run (or explicit UTF-16 range) replacement (#4845).
+    /// Only the listed `a:t` nodes are patched; `combined` is the validated
+    /// concatenation of the resulting runs.
+    RewriteRuns {
+        index: usize,
+        edits: Vec<RunTextEdit>,
+        combined: String,
+    },
     /// The paragraph no longer exists in the model: drop the whole `<a:p>`.
     Remove { index: usize },
     /// The model holds a paragraph the source does not: insert a copy of
@@ -87,17 +136,35 @@ pub enum ParagraphOp {
     },
 }
 
+/// A shape fill edit written as the `p:spPr` fill child (#4194).
+#[derive(Debug, Clone, PartialEq)]
+pub enum FillEdit {
+    /// Solid `srgbClr` with the canvas colour (`rrggbb`, lower case) and the
+    /// authored/canvas alpha when one is present.
+    Solid { color: String, opacity: Option<f64> },
+    /// Explicit `a:noFill` (the canvas cleared the fill).
+    None,
+}
+
 /// What one shape of a slide needs.
 #[derive(Debug, Clone, PartialEq)]
 pub struct ShapePatch {
-    /// Index in the slide's `p:sp` document order.
+    /// Index in the slide's `p:sp` document order. Retained as the fallback
+    /// address for shapes with no `p:cNvPr/@id` and legacy callers.
     pub shape: usize,
+    /// Persisted nonvisual shape id (`p:cNvPr/@id`) when the source names one.
+    /// The patch resolves this id first so a source reorder cannot redirect an
+    /// edit to another shape.
+    pub shape_id: Option<u32>,
     pub paragraphs: Vec<ParagraphOp>,
     /// A model rectangle that differs from the package one.
     pub geometry: Option<GeometryPx>,
     /// Text formatting the model changed; `None` when the package already
     /// holds exactly what the canvas shows (#3268).
     pub format: Option<TextFormat>,
+    /// Shape fill the model changed; `None` leaves the source fill untouched
+    /// (#4194).
+    pub fill: Option<FillEdit>,
 }
 
 /// One table cell whose text the model changed.
@@ -127,7 +194,10 @@ pub struct SlidePatch {
 impl SlidePatch {
     pub fn is_empty(&self) -> bool {
         self.shapes.iter().all(|shape| {
-            shape.paragraphs.is_empty() && shape.geometry.is_none() && shape.format.is_none()
+            shape.paragraphs.is_empty()
+                && shape.geometry.is_none()
+                && shape.format.is_none()
+                && shape.fill.is_none()
         }) && self.tables.iter().all(|table| table.cells.is_empty())
     }
 }
@@ -139,7 +209,11 @@ impl SlidePatch {
 #[derive(Debug, Clone, PartialEq)]
 pub struct ShapeInsert {
     /// Source shape index to clone, in the slide's `p:sp` document order.
+    /// Retained as the fallback when `anchor_id` is absent.
     pub anchor: usize,
+    /// Persisted `p:cNvPr/@id` of the shape to clone. Resolved before the
+    /// positional anchor; a missing or duplicated id refuses the insert.
+    pub anchor_id: Option<u32>,
     /// Write the clone after the anchor, or before it.
     pub after: bool,
     /// The model's paragraphs, one entry per line.
@@ -149,13 +223,25 @@ pub struct ShapeInsert {
     /// The canvas formatting, written over the clone's own `a:rPr`/`a:pPr` so
     /// the new shape looks like the editor shows it.
     pub format: Option<TextFormat>,
+    /// The canvas fill for a new shape; `None` keeps the cloned anchor fill.
+    pub fill: Option<FillEdit>,
 }
 
-/// The shapes a model gained or lost, addressed by source index.
+/// One shape the model removed from a slide.
+#[derive(Debug, Clone, PartialEq)]
+pub struct ShapeRemoval {
+    /// Positional fallback in the slide's `p:sp` document order.
+    pub shape: usize,
+    /// Persisted `p:cNvPr/@id` when the source names one. Resolved first; a
+    /// missing or duplicated id refuses the removal.
+    pub shape_id: Option<u32>,
+}
+
+/// The shapes a model gained or lost.
 #[derive(Debug, Clone, PartialEq, Default)]
 pub struct ShapeStructure {
     pub inserted: Vec<ShapeInsert>,
-    pub removed: Vec<usize>,
+    pub removed: Vec<ShapeRemoval>,
 }
 
 impl ShapeStructure {
@@ -179,6 +265,9 @@ pub struct TableCellPlan {
     pub template_row: usize,
     pub template_column: usize,
     pub text: String,
+    /// A new cell cloned from an ordinary row: clear old text, IDs and merge
+    /// attributes while keeping the cloned styling (#4846).
+    pub fresh: bool,
 }
 
 /// One row of a rebuilt table grid. The source row supplies the `<a:tr>`
@@ -205,6 +294,17 @@ pub struct TableGridPatch {
     pub grid: TableGridPlan,
 }
 
+/// One top-level `p:grpSp` translated by updating only its parent `a:off`
+/// (#4847). Child offsets, extents, `a:chOff`/`a:chExt`, connector targets and
+/// timing stay byte-identical.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct GroupOffsetPatch {
+    /// Persisted `p:cNvPr/@id` of the top-level group.
+    pub group_id: u32,
+    /// New parent `a:off` in EMU, already checked by the shared transform.
+    pub new_off_emu: (i64, i64),
+}
+
 /// Every structural edit of one slide part — shapes added/removed and table
 /// grids rebuilt (#3268). Text-level edits stay in [`SlidePatch`]; the two are
 /// applied in one pass over the part, so shape indices never shift between them.
@@ -213,10 +313,11 @@ pub struct SlideStructure {
     pub part: String,
     pub shapes: ShapeStructure,
     pub tables: Vec<TableGridPatch>,
+    pub groups: Vec<GroupOffsetPatch>,
 }
 
 impl SlideStructure {
     pub fn is_empty(&self) -> bool {
-        self.shapes.is_empty() && self.tables.is_empty()
+        self.shapes.is_empty() && self.tables.is_empty() && self.groups.is_empty()
     }
 }

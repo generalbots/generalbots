@@ -35,27 +35,39 @@ pub(crate) fn internal_error(context: &str, detail: impl std::fmt::Display) -> (
     )
 }
 
+/// Verified email claim from a real Bearer JWT (cookie sessions are bridged to
+/// one by the Cloud middleware). Forged or missing tokens yield `None`.
+pub(crate) fn verified_platform_admin_email(headers: &HeaderMap) -> Option<String> {
+    botsecurity_auth::platform_admin::email_from_bearer(headers)
+}
+
+pub(crate) fn platform_forbidden() -> (StatusCode, String) {
+    (
+        StatusCode::FORBIDDEN,
+        serde_json::json!({
+            "error": "forbidden",
+            "message": "Platform superadmin access is required.",
+        })
+        .to_string(),
+    )
+}
+
 pub(crate) fn require_platform_admin(
     headers: &HeaderMap,
     conn: &mut diesel::PgConnection,
 ) -> Result<(), (StatusCode, String)> {
-    match is_super_admin(headers, conn) {
+    let Some(email) = verified_platform_admin_email(headers) else {
+        return Err(platform_forbidden());
+    };
+    match botsecurity_auth::platform_admin::is_platform_admin_for_email(conn, &email) {
         Ok(true) => Ok(()),
-        Ok(false) => Err((
-            StatusCode::FORBIDDEN,
-            serde_json::json!({
-                "error": "forbidden",
-                "message": "Platform superadmin access is required.",
-            })
-            .to_string(),
-        )),
+        Ok(false) => Err(platform_forbidden()),
         Err(e) => Err(internal_error("Authorization", e)),
     }
 }
 
 pub(crate) fn actor_email(headers: &HeaderMap) -> String {
-    botsecurity_auth::platform_admin::email_from_bearer(headers)
-        .unwrap_or_else(|| "unknown".to_string())
+    verified_platform_admin_email(headers).unwrap_or_else(|| "unknown".to_string())
 }
 
 pub(crate) fn record_provider_audit(

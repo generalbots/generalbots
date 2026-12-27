@@ -73,6 +73,60 @@ pub enum ProjectStatus {
     Cancelled,
 }
 
+/// P02 — an unrecognised source XML element kept verbatim so a save/export
+/// never silently drops ExtendedAttribute, custom field, timephased or vendor
+/// data. The raw XML slice is re-emitted unchanged inside the same parent
+/// context (Project, Task, Resource or Assignment).
+#[derive(Debug, Clone, Serialize, Deserialize, Default, PartialEq, Eq)]
+pub struct PreservedXmlElement {
+    #[serde(default)]
+    pub element: String,
+    #[serde(default)]
+    pub xml: String,
+    /// P02 — owning source context: `project`, `task`, `resource` or
+    /// `assignment`. Empty on legacy snapshots means project root.
+    #[serde(default)]
+    pub parent_kind: String,
+    /// P02 — source `<UID>` of the owning Task/Resource/Assignment, if any.
+    #[serde(default)]
+    pub parent_uid: Option<i64>,
+}
+
+pub const PRESERVED_PARENT_PROJECT: &str = "project";
+pub const PRESERVED_PARENT_TASK: &str = "task";
+pub const PRESERVED_PARENT_RESOURCE: &str = "resource";
+pub const PRESERVED_PARENT_ASSIGNMENT: &str = "assignment";
+
+impl PreservedXmlElement {
+    /// Legacy records with no saved context are project-level, matching the
+    /// pre-parent-aware exporter behavior.
+    pub fn effective_parent_kind(&self) -> &str {
+        let kind = self.parent_kind.trim();
+        if kind.is_empty() {
+            PRESERVED_PARENT_PROJECT
+        } else {
+            kind
+        }
+    }
+
+    pub fn belongs_to_parent(&self, parent_kind: &str, parent_uid: Option<i64>) -> bool {
+        let actual = self.effective_parent_kind();
+        let tracked = actual == PRESERVED_PARENT_TASK
+            || actual == PRESERVED_PARENT_RESOURCE
+            || actual == PRESERVED_PARENT_ASSIGNMENT;
+        if parent_kind == PRESERVED_PARENT_PROJECT {
+            actual == PRESERVED_PARENT_PROJECT || !tracked
+        } else {
+            (parent_kind == PRESERVED_PARENT_TASK
+                || parent_kind == PRESERVED_PARENT_RESOURCE
+                || parent_kind == PRESERVED_PARENT_ASSIGNMENT)
+                && actual == parent_kind
+                && self.parent_uid.is_some()
+                && self.parent_uid == parent_uid
+        }
+    }
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct ProjectSettings {
     pub working_days: Vec<Weekday>,
@@ -137,6 +191,14 @@ pub struct ProjectSettings {
     /// sees the contractual impact of moving an overloaded assignment.
     #[serde(default)]
     pub contractual_milestone_id: Option<Uuid>,
+    /// P01 — the source format the project was imported from, distinct from
+    /// filename guessing. Stored so previews and exports report source kind.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub source_kind: Option<String>,
+    /// P02 — unsupported source XML elements preserved verbatim. Empty for
+    /// projects without such constructs; re-exported before `</Project>`.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub preserved_source_xml: Vec<PreservedXmlElement>,
 }
 
 /// #4274 — internal unit version for work resource capacity and assignment
@@ -180,6 +242,8 @@ impl Default for ProjectSettings {
             import_key: None,
             applied_revision_keys: Vec::new(),
             contractual_milestone_id: None,
+            source_kind: None,
+            preserved_source_xml: Vec::new(),
         }
     }
 }
@@ -305,6 +369,15 @@ pub struct TaskMeta {
     pub elapsed_duration: bool,
     /// #4277 — source task calendar UID when it differs from the project one.
     pub calendar_uid: Option<i32>,
+    /// P04 — raw Duration text when the importer could not convert it, kept so
+    /// export preserves the unsupported source value instead of discarding it.
+    pub raw_source_duration: Option<String>,
+    /// #4533 — explicit Tasks → Project activity links (history is appended).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub timeclock_links: Vec<crate::timeclock_types::TimeclockSourceLink>,
+    /// #4533 — durable per-allocation applied revisions for this activity.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub timeclock_applied: Vec<crate::timeclock_types::TimeclockAppliedRecord>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, Default)]
@@ -402,6 +475,47 @@ pub struct ProjectTask {
 pub struct DailyActualWork {
     pub date: NaiveDate,
     pub hours: f32,
+    /// #4533 — when present this entry belongs to a Timeclock source
+    /// allocation and is replaced by a newer revision instead of being counted
+    /// again. Manual/imported entries leave these fields absent.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub source_allocation_id: Option<Uuid>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub source_task_id: Option<Uuid>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub source_revision: Option<u64>,
+}
+
+impl DailyActualWork {
+    pub fn manual(date: NaiveDate, hours: f32) -> Self {
+        Self {
+            date,
+            hours,
+            source_allocation_id: None,
+            source_task_id: None,
+            source_revision: None,
+        }
+    }
+
+    pub fn from_timeclock(
+        date: NaiveDate,
+        hours: f32,
+        allocation_id: Uuid,
+        source_task_id: Uuid,
+        source_revision: u64,
+    ) -> Self {
+        Self {
+            date,
+            hours,
+            source_allocation_id: Some(allocation_id),
+            source_task_id: Some(source_task_id),
+            source_revision: Some(source_revision),
+        }
+    }
+
+    pub fn is_timeclock_source(&self) -> bool {
+        self.source_allocation_id.is_some()
+    }
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
@@ -642,6 +756,10 @@ pub struct TimelineView {
     pub project_name: String,
     pub items: Vec<TimelineItem>,
     pub date_range: DateRange,
+    /// Additive portable Gantt geometry computed from the calendar-aware CPM.
+    /// Omitted when legacy fields are sufficient or geometry cannot be built.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub gantt_geometry: Option<crate::gantt_adapter::TimelineGanttGeometry>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -915,11 +1033,38 @@ pub struct CreateResourceRequest {
 }
 
 #[derive(Debug, Deserialize)]
+pub struct UpdateResourceRequest {
+    #[serde(default)]
+    pub name: Option<String>,
+    #[serde(default)]
+    pub resource_type: Option<ResourceType>,
+    #[serde(default)]
+    pub email: Option<Option<String>>,
+    #[serde(default)]
+    pub max_units: Option<f32>,
+    #[serde(default)]
+    pub standard_rate: Option<Option<f64>>,
+    #[serde(default)]
+    pub overtime_rate: Option<Option<f64>>,
+    #[serde(default)]
+    pub cost_per_use: Option<Option<f64>>,
+    #[serde(default)]
+    pub base_revision: Option<u64>,
+}
+
+#[derive(Debug, Deserialize)]
 pub struct AssignResourceRequest {
     pub resource_id: Uuid,
     pub units: f32,
     pub work_hours: f32,
     /// #4273 — optional base revision; a stale assignment is rejected.
+    #[serde(default)]
+    pub base_revision: Option<u64>,
+}
+
+#[derive(Debug, Deserialize)]
+pub struct RemoveAssignmentRequest {
+    pub assignment_id: Uuid,
     #[serde(default)]
     pub base_revision: Option<u64>,
 }

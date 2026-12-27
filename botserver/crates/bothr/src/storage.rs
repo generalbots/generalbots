@@ -5,6 +5,10 @@ use crate::db;
 pub fn ensure_schema_sync() -> Result<(), (StatusCode, String)> {
     let pool = db::pool()?;
     let mut conn = pool.get().map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, format!("Pool error: {e}")))?;
+    ensure_schema_on(&mut conn)
+}
+
+pub(crate) fn ensure_schema_on(conn: &mut diesel::PgConnection) -> Result<(), (StatusCode, String)> {
     for sql in [
         "CREATE TABLE IF NOT EXISTS hr_employees (
             id UUID PRIMARY KEY, name TEXT NOT NULL, email TEXT NOT NULL DEFAULT '',
@@ -108,8 +112,28 @@ pub fn ensure_schema_sync() -> Result<(), (StatusCode, String)> {
             UNIQUE (branch_id, contact_id))",
         "CREATE UNIQUE INDEX IF NOT EXISTS hr_candidate_reviews_branch_contact
             ON hr_candidate_reviews (branch_id, contact_id)",
+        // #4747 — HR workforce requests surfaced by the MVP fixture and UI.
+        "CREATE TABLE IF NOT EXISTS hr_time_off_requests (
+            id UUID PRIMARY KEY, employee_id UUID NOT NULL,
+            branch_id UUID NOT NULL DEFAULT '00000000-0000-0000-0000-000000000000',
+            start_date DATE NOT NULL, end_date DATE NOT NULL,
+            request_type VARCHAR(40) NOT NULL DEFAULT 'vacation',
+            reason TEXT NOT NULL DEFAULT '', status VARCHAR(20) NOT NULL DEFAULT 'pending',
+            created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+            updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW())",
+        "CREATE TABLE IF NOT EXISTS hr_onboarding_tasks (
+            id UUID PRIMARY KEY, employee_id UUID NOT NULL,
+            branch_id UUID NOT NULL DEFAULT '00000000-0000-0000-0000-000000000000',
+            title TEXT NOT NULL, due_date DATE NOT NULL,
+            status VARCHAR(20) NOT NULL DEFAULT 'pending',
+            created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+            updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW())",
+        "CREATE INDEX IF NOT EXISTS hr_time_off_branch_created
+            ON hr_time_off_requests (branch_id, created_at DESC)",
+        "CREATE INDEX IF NOT EXISTS hr_onboarding_branch_due
+            ON hr_onboarding_tasks (branch_id, due_date ASC)",
     ] {
-        diesel::sql_query(sql).execute(&mut conn).map_err(db::map_diesel_err)?;
+        diesel::sql_query(sql).execute(conn).map_err(db::map_diesel_err)?;
     }
     Ok(())
 }

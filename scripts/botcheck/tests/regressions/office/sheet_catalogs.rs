@@ -213,8 +213,7 @@ fn pivot_and_chart_catalog_keys_exist_in_every_locale() {
         let chart_entries = catalog_entries(&repo_file(&format!(
             "botlib/locales/{locale}/sheet-charting.ftl"
         )));
-        for key in CHART_KEYS {
-            let en_value = catalog_value(&en_chart, key).unwrap_or("");
+        for (key, en_value) in &en_chart {
             let localized = catalog_value(&chart_entries, key)
                 .unwrap_or_else(|| panic!("{locale}/sheet-charting.ftl: missing key `{key}`"));
             for placeholder in placeholders(en_value) {
@@ -224,6 +223,15 @@ fn pivot_and_chart_catalog_keys_exist_in_every_locale() {
                     "{locale}/sheet-charting.ftl: `{key}` must keep placeholder {token}"
                 );
             }
+        }
+        let runtime_entries = catalog_entries(&repo_file(&format!(
+            "botlib/locales/{locale}/ui-apps-runtime.ftl"
+        )));
+        for key in ["sheet-pivot-table", "sheet-pivot-stale-sheet"] {
+            assert!(
+                catalog_value(&runtime_entries, key).is_some(),
+                "{locale}/ui-apps-runtime.ftl: missing key `{key}`"
+            );
         }
     }
 }

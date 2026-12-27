@@ -1,0 +1,160 @@
+{
+  "id": "00000000-0000-4000-8000-000000047774",
+  "name": "Q3 Sales",
+  "owner_id": "",
+  "created_at": "2026-12-01T09:00:00Z",
+  "updated_at": "2026-12-01T09:00:00Z",
+  "acl": {},
+  "worksheets": [
+    {
+      "name": "Summary",
+      "frozen_rows": 1,
+      "autofilter": "A1:F5",
+      "data": {
+        "0,0": { "value": "Month", "typed": { "t": "text", "v": "Month" }, "style": { "font_weight": "700" } },
+        "0,1": { "value": "Region", "typed": { "t": "text", "v": "Region" }, "style": { "font_weight": "700" } },
+        "0,2": { "value": "Revenue", "typed": { "t": "text", "v": "Revenue" }, "style": { "font_weight": "700" } },
+        "0,3": { "value": "Target", "typed": { "t": "text", "v": "Target" }, "style": { "font_weight": "700" } },
+        "0,4": { "value": "Variance", "typed": { "t": "text", "v": "Variance" }, "style": { "font_weight": "700" } },
+        "0,5": { "value": "Status", "typed": { "t": "text", "v": "Status" }, "style": { "font_weight": "700" } },
+        "1,0": { "value": "Jul", "typed": { "t": "text", "v": "Jul" } },
+        "1,1": { "value": "North", "typed": { "t": "text", "v": "North" } },
+        "1,2": { "value": "12000", "typed": { "t": "number", "v": 12000 }, "format": "#,##0" },
+        "1,3": { "value": "10000", "typed": { "t": "number", "v": 10000 }, "format": "#,##0" },
+        "1,4": { "value": "2000", "typed": { "t": "number", "v": 2000 }, "formula": "=C2-D2", "format": "#,##0" },
+        "1,5": { "value": "Won", "typed": { "t": "text", "v": "Won" } },
+        "2,0": { "value": "Aug", "typed": { "t": "text", "v": "Aug" } },
+        "2,1": { "value": "South", "typed": { "t": "text", "v": "South" } },
+        "2,2": { "value": "15000", "typed": { "t": "number", "v": 15000 }, "format": "#,##0" },
+        "2,3": { "value": "12000", "typed": { "t": "number", "v": 12000 }, "format": "#,##0" },
+        "2,4": { "value": "3000", "typed": { "t": "number", "v": 3000 }, "formula": "=C3-D3", "format": "#,##0" },
+        "2,5": { "value": "Open", "typed": { "t": "text", "v": "Open" } },
+        "3,0": { "value": "Sep", "typed": { "t": "text", "v": "Sep" } },
+        "3,1": { "value": "East", "typed": { "t": "text", "v": "East" } },
+        "3,2": { "value": "9000", "typed": { "t": "number", "v": 9000 }, "format": "#,##0" },
+        "3,3": { "value": "10000", "typed": { "t": "number", "v": 10000 }, "format": "#,##0" },
+        "3,4": { "value": "-1000", "typed": { "t": "number", "v": -1000 }, "formula": "=C4-D4", "format": "#,##0" },
+        "3,5": { "value": "At risk", "typed": { "t": "text", "v": "At risk" } },
+        "4,0": { "value": "Total", "typed": { "t": "text", "v": "Total" }, "style": { "font_weight": "700" } },
+        "4,2": { "value": "36000", "typed": { "t": "number", "v": 36000 }, "formula": "=SUM(C2:C4)", "format": "#,##0", "style": { "font_weight": "700" } },
+        "4,3": { "value": "32000", "typed": { "t": "number", "v": 32000 }, "formula": "=SUM(D2:D4)", "format": "#,##0", "style": { "font_weight": "700" } },
+        "4,4": { "value": "4000", "typed": { "t": "number", "v": 4000 }, "formula": "=SUM(E2:E4)", "format": "#,##0", "style": { "font_weight": "700" } },
+        "5,0": { "value": "Average", "typed": { "t": "text", "v": "Average" }, "style": { "font_weight": "700" } },
+        "5,2": { "value": "12000", "typed": { "t": "number", "v": 12000 }, "formula": "=AVERAGE(C2:C4)", "format": "#,##0", "style": { "font_weight": "700" } },
+        "5,3": { "value": "10666.666666667", "typed": { "t": "number", "v": 10666.666666666666 }, "formula": "=AVERAGE(D2:D4)", "format": "#,##0", "style": { "font_weight": "700" } },
+        "5,4": { "value": "1333.333333333", "typed": { "t": "number", "v": 1333.3333333333333 }, "formula": "=AVERAGE(E2:E4)", "format": "#,##0", "style": { "font_weight": "700" } }
+      },
+      "tables": [
+        {
+          "id": "q3-sales-summary-table",
+          "name": "Q3SalesSummary",
+          "start_row": 0,
+          "start_col": 0,
+          "end_row": 4,
+          "end_col": 5,
+          "has_header_row": true,
+          "columns": ["Month", "Region", "Revenue", "Target", "Variance", "Status"]
+        }
+      ],
+      "filters": {
+        "5": {
+          "filter_type": "list",
+          "values": ["Won", "Open", "At risk"]
+        }
+      },
+      "validations": {
+        "1,5": {
+          "validation_type": "list",
+          "allowed_values": ["Won", "Open", "At risk"],
+          "list_source": "literal",
+          "allow_blank": false,
+          "error_title": "Invalid status",
+          "error_message": "Choose Won, Open or At risk"
+        },
+        "2,5": {
+          "validation_type": "list",
+          "allowed_values": ["Won", "Open", "At risk"],
+          "list_source": "literal",
+          "allow_blank": false,
+          "error_title": "Invalid status",
+          "error_message": "Choose Won, Open or At risk"
+        },
+        "3,5": {
+          "validation_type": "list",
+          "allowed_values": ["Won", "Open", "At risk"],
+          "list_source": "literal",
+          "allow_blank": false,
+          "error_title": "Invalid status",
+          "error_message": "Choose Won, Open or At risk"
+        }
+      },
+      "charts": [
+        {
+          "id": "q3-sales-chart",
+          "chart_type": "bar",
+          "title": "Q3 Sales by Month",
+          "data_range": "C1:C4",
+          "label_range": "A2:A4",
+          "position": { "row": 1, "col": 7, "width": 360, "height": 220 },
+          "options": {
+            "show_legend": true,
+            "show_grid": true,
+            "stacked": false,
+            "legend_position": "bottom"
+          },
+          "datasets": [
+            { "label": "Revenue", "data": [12000, 15000, 9000], "color": "#3b82f6" }
+          ],
+          "labels": ["Jul", "Aug", "Sep"]
+        }
+      ]
+    },
+    {
+      "name": "Details",
+      "frozen_rows": 1,
+      "data": {
+        "0,0": { "value": "Month", "typed": { "t": "text", "v": "Month" }, "style": { "font_weight": "700" } },
+        "0,1": { "value": "Rep", "typed": { "t": "text", "v": "Rep" }, "style": { "font_weight": "700" } },
+        "0,2": { "value": "Units", "typed": { "t": "text", "v": "Units" }, "style": { "font_weight": "700" } },
+        "0,3": { "value": "Unit Price", "typed": { "t": "text", "v": "Unit Price" }, "style": { "font_weight": "700" } },
+        "0,4": { "value": "Revenue", "typed": { "t": "text", "v": "Revenue" }, "style": { "font_weight": "700" } },
+        "1,0": { "value": "Jul", "typed": { "t": "text", "v": "Jul" } },
+        "1,1": { "value": "Rep A", "typed": { "t": "text", "v": "Rep A" } },
+        "1,2": { "value": "40", "typed": { "t": "number", "v": 40 } },
+        "1,3": { "value": "120", "typed": { "t": "number", "v": 120 }, "format": "#,##0" },
+        "1,4": { "value": "4800", "typed": { "t": "number", "v": 4800 }, "formula": "=C2*D2", "format": "#,##0" },
+        "2,0": { "value": "Jul", "typed": { "t": "text", "v": "Jul" } },
+        "2,1": { "value": "Rep B", "typed": { "t": "text", "v": "Rep B" } },
+        "2,2": { "value": "30", "typed": { "t": "number", "v": 30 } },
+        "2,3": { "value": "100", "typed": { "t": "number", "v": 100 }, "format": "#,##0" },
+        "2,4": { "value": "3000", "typed": { "t": "number", "v": 3000 }, "formula": "=C3*D3", "format": "#,##0" },
+        "3,0": { "value": "Aug", "typed": { "t": "text", "v": "Aug" } },
+        "3,1": { "value": "Rep A", "typed": { "t": "text", "v": "Rep A" } },
+        "3,2": { "value": "50", "typed": { "t": "number", "v": 50 } },
+        "3,3": { "value": "120", "typed": { "t": "number", "v": 120 }, "format": "#,##0" },
+        "3,4": { "value": "6000", "typed": { "t": "number", "v": 6000 }, "formula": "=C4*D4", "format": "#,##0" },
+        "4,0": { "value": "Aug", "typed": { "t": "text", "v": "Aug" } },
+        "4,1": { "value": "Rep B", "typed": { "t": "text", "v": "Rep B" } },
+        "4,2": { "value": "35", "typed": { "t": "number", "v": 35 } },
+        "4,3": { "value": "100", "typed": { "t": "number", "v": 100 }, "format": "#,##0" },
+        "4,4": { "value": "3500", "typed": { "t": "number", "v": 3500 }, "formula": "=C5*D5", "format": "#,##0" },
+        "5,0": { "value": "Sep", "typed": { "t": "text", "v": "Sep" } },
+        "5,1": { "value": "Rep A", "typed": { "t": "text", "v": "Rep A" } },
+        "5,2": { "value": "25", "typed": { "t": "number", "v": 25 } },
+        "5,3": { "value": "120", "typed": { "t": "number", "v": 120 }, "format": "#,##0" },
+        "5,4": { "value": "3000", "typed": { "t": "number", "v": 3000 }, "formula": "=C6*D6", "format": "#,##0" },
+        "6,0": { "value": "Sep", "typed": { "t": "text", "v": "Sep" } },
+        "6,1": { "value": "Rep B", "typed": { "t": "text", "v": "Rep B" } },
+        "6,2": { "value": "15", "typed": { "t": "number", "v": 15 } },
+        "6,3": { "value": "100", "typed": { "t": "number", "v": 100 }, "format": "#,##0" },
+        "6,4": { "value": "1500", "typed": { "t": "number", "v": 1500 }, "formula": "=C7*D7", "format": "#,##0" },
+        "7,0": { "value": "Total", "typed": { "t": "text", "v": "Total" }, "style": { "font_weight": "700" } },
+        "7,2": { "value": "195", "typed": { "t": "number", "v": 195 }, "formula": "=SUM(C2:C7)", "format": "#,##0", "style": { "font_weight": "700" } },
+        "7,4": { "value": "21800", "typed": { "t": "number", "v": 21800 }, "formula": "=SUM(E2:E7)", "format": "#,##0", "style": { "font_weight": "700" } },
+        "8,0": { "value": "Average", "typed": { "t": "text", "v": "Average" }, "style": { "font_weight": "700" } },
+        "8,2": { "value": "32.5", "typed": { "t": "number", "v": 32.5 }, "formula": "=AVERAGE(C2:C7)", "style": { "font_weight": "700" } },
+        "8,4": { "value": "3633.333333333", "typed": { "t": "number", "v": 3633.3333333333335 }, "formula": "=AVERAGE(E2:E7)", "format": "#,##0", "style": { "font_weight": "700" } }
+      }
+    }
+  ]
+}

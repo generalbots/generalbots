@@ -79,7 +79,10 @@
       if (inst && typeof D.endSheetOpen === 'function') D.endSheetOpen(inst, openToken);
       console.error('Sheet deep-link load error:', err);
       if (typeof sheetNotify === 'function') {
-        sheetNotify('Could not open the spreadsheet from Drive (' + (err && err.message ? err.message : 'load failed') + ').', true);
+        var detail = err && err.message ? err.message : 'load failed';
+        sheetNotify(typeof _t === 'function'
+          ? _t('sheet-drive-open-error', 'Could not open the spreadsheet from Drive ({error}).', { error: detail })
+          : 'Could not open the spreadsheet from Drive (' + detail + ').', true);
       }
     });
   });

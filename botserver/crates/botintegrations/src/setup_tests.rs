@@ -17,6 +17,8 @@ fn record(provider: &str, status: Option<&str>) -> ConnectionRecord {
         status: "active".to_string(),
         granted_scopes: vec!["files.read".to_string()],
         configuration: json!({}),
+        vault_ref: None,
+        vault_item_id: None,
         provider_account_id: None,
         credential_version: 1,
         expires_at: None,

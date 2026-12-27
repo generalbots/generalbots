@@ -12,7 +12,10 @@
   let detailOpener = null;
   let catalogStatus = "idle";
   let installedSnapshot = null;
+  let catalogLabels = {};
+  let pinnedSnapshot = null;
   const pendingActions = {};
+  const pendingPins = {};
 
   function writeHeaders() {
     var headers = { "Content-Type": "application/json" };
@@ -50,9 +53,65 @@
 
   function actionLabel(action) {
     if (action.key === "open") return t("store-action-open", "Open");
-    if (action.key === "enable") return t("store-action-enable", "Enable");
+    if (action.key === "enable") return t("store-action-install", "Install");
     if (action.key === "request") return t("store-action-request", "Request access");
     return t("store-action-unavailable", "Unavailable");
+  }
+
+  function pinLabel(pinned) {
+    return pinned
+      ? t("store-action-unpin", "Unpin")
+      : t("store-action-pin", "Pin");
+  }
+
+  function isPinned(id) {
+    if (window.GBPinnedLauncher && typeof window.GBPinnedLauncher.isPinned === "function") {
+      try {
+        return !!window.GBPinnedLauncher.isPinned(id);
+      } catch (e) {
+        logStoreError(e, "readPinned");
+      }
+    }
+    try {
+      const raw = window.localStorage ? window.localStorage.getItem("gb-pinned-apps") : null;
+      if (!raw) return false;
+      const parsed = JSON.parse(raw);
+      if (!Array.isArray(parsed)) return false;
+      pinnedSnapshot = parsed.filter(function (value) { return typeof value === "string"; });
+      return pinnedSnapshot.indexOf(id) !== -1;
+    } catch (e) {
+      logStoreError(e, "readPinned");
+      return false;
+    }
+  }
+
+  function setPinnedLocal(id, pinned) {
+    const launcher = window.GBPinnedLauncher;
+    if (launcher) {
+      if (pinned && typeof launcher.pinApp === "function") {
+        launcher.pinApp(id);
+        return true;
+      }
+      if (!pinned && typeof launcher.unpinApp === "function") {
+        launcher.unpinApp(id);
+        return true;
+      }
+    }
+    try {
+      const raw = window.localStorage ? window.localStorage.getItem("gb-pinned-apps") : null;
+      let list = raw ? JSON.parse(raw) : [];
+      if (!Array.isArray(list)) list = [];
+      list = list.filter(function (value) { return typeof value === "string"; });
+      const next = pinned
+        ? (list.indexOf(id) === -1 ? list.concat(id) : list)
+        : list.filter(function (value) { return value !== id; });
+      if (window.localStorage) window.localStorage.setItem("gb-pinned-apps", JSON.stringify(next));
+      pinnedSnapshot = next;
+      return true;
+    } catch (e) {
+      logStoreError(e, "writePinned");
+      return false;
+    }
   }
 
   function logStoreError(error, context) {
@@ -200,7 +259,7 @@
 
   function markActionPending(id, mode) {
     const label = mode === "install"
-      ? t("store-action-enabling", "Enabling…")
+      ? t("store-action-installing", "Installing…")
       : t("store-action-removing", "Removing…");
     actionControls(id).forEach(function (btn) {
       btn.disabled = true;
@@ -276,7 +335,8 @@
     markActionPending(id, mode);
     const task = Promise.resolve()
       .then(function () { return request(); })
-      .then(function () {
+      .then(function (body) {
+        if (body && typeof body.installs === "number") serverInstalls[id] = body.installs;
         const mutation = mutateInstalled(id, shouldExist);
         if (!mutation.ok) throw new Error("Installed apps could not be saved");
         if (!mutation.changed) {
@@ -289,6 +349,7 @@
           window.dispatchEvent(new CustomEvent("gb-app-installed", { detail: { id: id, title: title } }));
           window.dispatchEvent(new CustomEvent("gb-launcher-pin-request", { detail: { kind: "app", appId: id } }));
         } else {
+          if (isPinned(id)) setPinnedLocal(id, false);
           window.dispatchEvent(new CustomEvent("gb-app-uninstalled", { detail: { id: id, title: title } }));
           focusAction(id);
         }
@@ -336,6 +397,48 @@
         if (!r.ok) throw new Error("HTTP " + r.status);
         return ack(r, id);
       });
+    });
+  }
+
+  function setPinned(id, nextPinned) {
+    if (!id) return Promise.resolve(false);
+    if (pendingPins[id]) return pendingPins[id];
+    if (isPinned(id) === nextPinned) return Promise.resolve(false);
+    const task = fetch("/api/apps/pin", {
+      method: "POST",
+      headers: writeHeaders(),
+      body: JSON.stringify({ app_id: id, pinned: nextPinned }),
+    }).then(function (r) {
+      if (r.status === 404 || r.status === 405) return { ok: true, localOnly: true };
+      if (!r.ok) throw new Error("HTTP " + r.status);
+      return ack(r, id);
+    }).then(function (body) {
+      if (body && typeof body.installs === "number") serverInstalls[id] = body.installs;
+      if (!setPinnedLocal(id, nextPinned)) throw new Error("Pin state could not be saved");
+      const message = nextPinned
+        ? t("store-pinned-status", "Pinned to your launcher.")
+        : t("store-unpinned-status", "Removed from your launcher.");
+      render();
+      setActionStatus(message);
+      focusAction(id);
+      return true;
+    }).catch(function (error) {
+      const message = nextPinned
+        ? t("store-pin-failed", "The store could not pin this app. Try again.")
+        : t("store-unpin-failed", "The store could not unpin this app. Try again.");
+      if (window.gbLogError) window.gbLogError(error, "storePin");
+      else console.error("[gb-store] Pin request failed:", error);
+      setActionStatus(message);
+      if (window.GBToasts && window.GBToasts.show) window.GBToasts.show("Store", message, "error");
+      return false;
+    });
+    pendingPins[id] = task;
+    return task.then(function (result) {
+      delete pendingPins[id];
+      return result;
+    }, function (error) {
+      delete pendingPins[id];
+      throw error;
     });
   }
 
@@ -413,6 +516,7 @@
         const stats = results[1] || {};
         serverInstalls = stats.installs || {};
         if (!data || !Array.isArray(data.apps)) throw new Error("Invalid catalog response");
+        catalogLabels = data.labels && typeof data.labels === "object" ? data.labels : {};
         catalog = data.apps
           // #3555 — internal/admin stay deep-link only, never installable.
           .filter(function (a, index, all) {
@@ -494,7 +598,7 @@
         activeCat = cat;
         renderCats();
         render();
-      });
+      }, catalogLabels);
     }
   }
 
@@ -524,6 +628,8 @@
         const count = serverInstalls[a.id] || 0;
         const iconColor = a.color || "var(--id-accent)";
         const matched = search ? search.renderMatch(a, entry.match, verdict, blockerLabel) : "";
+        const installed = installedNow(a.id);
+        const pinned = installed && isPinned(a.id);
         return (
           '<div class="store-card" data-detail="' + escapeHtml(a.id) + '" tabindex="0">' +
           '<div class="store-card-top">' +
@@ -535,6 +641,10 @@
           '<div class="store-card-actions">' +
           '<button class="store-detail-btn" type="button" data-detail="' + escapeHtml(a.id) + '">' + escapeHtml(t("store-action-details", "Details")) + '</button>' +
           '<button class="store-install-btn' + (action.disabled ? " is-disabled" : "") + '" data-action-for="' + escapeHtml(a.id) + '"' + (action.disabled ? " disabled" : "") + '>' + escapeHtml(actionLabel(action)) + '</button>' +
+          (installed
+            ? '<button class="store-remove-btn" type="button" data-remove-for="' + escapeHtml(a.id) + '">' + escapeHtml(t("store-action-remove", "Remove")) + '</button>' +
+              '<button class="store-pin-btn" type="button" data-pin-for="' + escapeHtml(a.id) + '" aria-pressed="' + (pinned ? "true" : "false") + '">' + escapeHtml(pinLabel(pinned)) + '</button>'
+            : "") +
           '<span class="store-installs">' + (count ? escapeHtml(t("store-installs", "{count} installs", { count: count })) : "") + "</span>" +
           "</div>" +
           "</div>"
@@ -546,6 +656,20 @@
         event.stopPropagation();
         const app = catalog.find(function (a) { return a.id === btn.dataset.actionFor; });
         if (app) runAction(app);
+      });
+    });
+    Array.from(grid.querySelectorAll("[data-remove-for]")).forEach(function (btn) {
+      btn.addEventListener("click", function (event) {
+        event.stopPropagation();
+        const app = catalog.find(function (a) { return a.id === btn.dataset.removeFor; });
+        if (app) uninstall(app.id, app.title);
+      });
+    });
+    Array.from(grid.querySelectorAll("[data-pin-for]")).forEach(function (btn) {
+      btn.addEventListener("click", function (event) {
+        event.stopPropagation();
+        const id = btn.dataset.pinFor;
+        if (id) setPinned(id, !isPinned(id));
       });
     });
     Array.from(grid.querySelectorAll("[data-match-open]")).forEach(function (btn) {
@@ -651,6 +775,10 @@
       (action.key === "open"
         ? '<button type="button" class="store-install-btn" id="storeDetailRun">' + escapeHtml(t("store-action-open", "Open")) + "</button>"
         : '<button type="button" class="store-install-btn' + (action.disabled ? " is-disabled" : "") + '" id="storeDetailRun"' + (action.disabled ? " disabled" : "") + ">" + escapeHtml(actionLabel(action)) + "</button>") +
+      (installedNow(app.id)
+        ? '<button type="button" class="store-remove-btn" id="storeDetailRemove">' + escapeHtml(t("store-action-remove", "Remove")) + "</button>" +
+          '<button type="button" class="store-pin-btn" id="storeDetailPin" aria-pressed="' + (isPinned(app.id) ? "true" : "false") + '">' + escapeHtml(pinLabel(isPinned(app.id))) + "</button>"
+        : "") +
       '<button type="button" class="store-detail-btn" id="storeDetailAsk">' + escapeHtml(t("store-detail-ask", "What can I do with this app?")) + "</button>" +
       "</div>" +
       '<p class="store-detail-status" id="storeDetailStatus" role="status" aria-live="polite" tabindex="-1"></p>';
@@ -658,6 +786,10 @@
     if (close) close.addEventListener("click", closeDetail);
     const run = document.getElementById("storeDetailRun");
     if (run) run.addEventListener("click", function () { runAction(app); });
+    const remove = document.getElementById("storeDetailRemove");
+    if (remove) remove.addEventListener("click", function () { uninstall(app.id, app.title); });
+    const pin = document.getElementById("storeDetailPin");
+    if (pin) pin.addEventListener("click", function () { setPinned(app.id, !isPinned(app.id)); });
     const preview = document.getElementById("storeDetailPreview");
     if (preview) preview.addEventListener("click", function () { previewApp(app); });
     const ask = document.getElementById("storeDetailAsk");

@@ -129,23 +129,29 @@ fn issue_3410_export_discloses_animation_omission() {
             transition: None,
         },
     );
-    let with_effects = run_export(&with_slides);
+    let with_effects = run_export(&with_slides, "pdf");
     let Some(disclosure) = with_effects.first() else {
-        assert!(false, "an export disclosure was emitted");
+        assert!(false, "a non-PPTX export disclosure was emitted");
         return;
     };
     check(disclosure.kind == "toast" && disclosure.level.as_deref() == Some("warn"),
-        "an animated deck warns before the export download");
+        "an animated deck warns before a non-PPTX export download");
     let message = disclosure.message.clone().unwrap_or_default();
     check(
-        message.contains("Animation timing and slide transitions") && message.contains("does not include them"),
-        "the export warning names the unsupported effects",
+        message.contains("included in PPTX") && message.contains("does not include them"),
+        "the export warning names the formats that omit effects",
     );
     check(
         with_effects.len() > 1 && with_effects[1].kind == "fetch",
         "the warning is shown before the export request is sent",
     );
-    let without_effects = run_export(&BTreeMap::new());
+    let pptx_effects = run_export(&with_slides, "pptx");
+    check(
+        !pptx_effects.iter().any(|event| event.kind == "toast")
+            && pptx_effects.iter().any(|event| event.kind == "fetch"),
+        "PPTX export carries native timing without the omission warning",
+    );
+    let without_effects = run_export(&BTreeMap::new(), "pdf");
     check(
         !without_effects.iter().any(|event| event.kind == "toast"),
         "a deck without animation data gets no misleading export warning",
@@ -182,9 +188,10 @@ fn issue_3410_panel_source_contracts() {
         "the animation panel fits a 390px viewport and disables page pan while dragging",
     );
     check(
-        toolbar.contains("discloseAnimationExport();")
+        toolbar.contains("discloseAnimationExport(format);")
+            && toolbar.contains("if (exportFormat === \"pptx\") return;")
             && toolbar.contains("slides-export-animations-omitted")
-            && toolbar.contains("Animation timing and slide transitions stay in the deck; this export does not include them."),
-        "toolbar discloses omitted animation timing before the export request",
+            && toolbar.contains("Animation timing and slide transitions are included in PPTX; this export format does not include them."),
+        "toolbar skips the omitted-timing warning for PPTX and keeps it for other formats",
     );
 }

@@ -170,6 +170,36 @@ fn automation_instructions_teach_typed_intake_questions_and_manual_path() {
     assert!(instructions.contains("viewer permissions"));
     assert!(instructions.contains("automation is disabled"));
     assert!(instructions.contains("Intake must commit no Project rows, assignments or notifications"));
+    assert!(instructions.contains("Never claim an edited Microsoft Project (.mpp) file was saved"));
+    assert!(instructions.contains("while native MPP write is disabled"));
+    assert!(instructions.contains("editable internal plan"));
+    assert!(instructions.contains("Project XML (.xml) copy"));
+    assert!(instructions.contains("regenerated Project XML copy"));
+}
+
+#[test]
+fn project_agent_export_wording_is_capability_driven_and_honest() {
+    let ops = read("botserver/src/project/planning/ops.rs");
+    let mpp = read("botserver/crates/botproject/src/export/mpp.rs");
+    let instructions =
+        read("botserver/src/main_module/ui_plan/ui_automation_instructions.rs");
+
+    assert!(ops.contains("mpp_label:"));
+    assert!(ops.contains("Project XML (.xml) export is supported"));
+    assert!(ops.contains("native Microsoft Project (.mpp) write is not supported yet"));
+    assert!(!ops.contains("edited .mpp was saved"));
+    assert!(mpp.contains("pub fn export_action_wording_for"));
+    assert!(mpp.contains("pub fn export_action_wording()"));
+    assert!(mpp.contains("Native Microsoft Project (.mpp) write is disabled"));
+    assert!(mpp.contains("no edited .mpp file was saved"));
+    assert!(mpp.contains("Project XML (.xml) copy"));
+    assert!(mpp.contains("regenerated Project XML copy"));
+    assert!(mpp.contains("agent_wording"));
+    assert!(instructions.contains("Never claim an edited Microsoft Project (.mpp) file was saved"));
+    assert!(instructions.contains("while native MPP write is disabled"));
+    assert!(instructions.contains("editable internal plan"));
+    assert!(instructions.contains("Project XML (.xml) copy"));
+    assert!(instructions.contains("regenerated Project XML copy"));
 }
 
 #[test]

@@ -82,6 +82,18 @@ fn default_priority() -> String {
     "medium".to_string()
 }
 
+/// Trims a required form field and rejects blank submissions with a 400.
+pub fn required_text(field: &str, value: &str) -> Result<String, (StatusCode, String)> {
+    let trimmed = value.trim();
+    if trimmed.is_empty() {
+        return Err((
+            StatusCode::BAD_REQUEST,
+            format!("{field} is required"),
+        ));
+    }
+    Ok(trimmed.to_string())
+}
+
 /// Combines the form's `date` and `time` fields into an instant.
 ///
 /// #3042 — `DateTime::parse_from_str` expects an explicit offset, so a plain
@@ -111,6 +123,7 @@ pub async fn create_meeting(
     Json(req): Json<MeetingForm>,
 ) -> Result<Json<serde_json::Value>, (StatusCode, String)> {
     ensure_schema_sync()?;
+    let title = required_text("Title", &req.title)?;
     let branch = resolve_branch(&headers);
     let pool = db::pool()?;
     let mut conn = pool
@@ -126,7 +139,7 @@ pub async fn create_meeting(
          VALUES ($1, $2, $3, $4, '[]'::jsonb, 'scheduled', NOW(), $5)",
     )
     .bind::<diesel::sql_types::Uuid, _>(id)
-    .bind::<diesel::sql_types::Text, _>(&req.title)
+    .bind::<diesel::sql_types::Text, _>(&title)
     .bind::<diesel::sql_types::Timestamptz, _>(meeting_date)
     .bind::<diesel::sql_types::BigInt, _>(duration)
     .bind::<diesel::sql_types::Uuid, _>(branch)
@@ -142,16 +155,20 @@ pub async fn create_action(
     Json(req): Json<ActionForm>,
 ) -> Result<Json<serde_json::Value>, (StatusCode, String)> {
     ensure_schema_sync()?;
+    let title = required_text("Title", &req.title)?;
+    let owner = required_text("Owner", &req.owner)?;
     let branch = resolve_branch(&headers);
     let pool = db::pool()?;
     let mut conn = pool
         .get()
         .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, format!("Pool error: {e}")))?;
     let id = Uuid::new_v4();
-    let meeting_id = req
-        .meeting_id
-        .as_deref()
-        .and_then(|s| Uuid::parse_str(s).ok());
+    let meeting_id = match req.meeting_id.as_deref().map(str::trim) {
+        None | Some("") => None,
+        Some(raw) => Some(Uuid::parse_str(raw).map_err(|_| {
+            (StatusCode::BAD_REQUEST, "Invalid meeting id".to_string())
+        })?),
+    };
     let due = req.due.as_deref().and_then(|d| {
         DateTime::parse_from_rfc3339(d)
             .map(|x| x.with_timezone(&Utc))
@@ -174,8 +191,8 @@ pub async fn create_action(
            AND created_at > NOW() - INTERVAL '2 minutes' ORDER BY created_at DESC LIMIT 1",
     )
     .bind::<diesel::sql_types::Uuid, _>(branch)
-    .bind::<diesel::sql_types::Text, _>(&req.title)
-    .bind::<diesel::sql_types::Text, _>(&req.owner)
+    .bind::<diesel::sql_types::Text, _>(&title)
+    .bind::<diesel::sql_types::Text, _>(&owner)
     .bind::<diesel::sql_types::Nullable<diesel::sql_types::Uuid>, _>(meeting_id)
     .load(&mut conn)
     .map_err(db::map_diesel_err)?;
@@ -188,8 +205,8 @@ pub async fn create_action(
     )
     .bind::<diesel::sql_types::Uuid, _>(id)
     .bind::<diesel::sql_types::Nullable<diesel::sql_types::Uuid>, _>(meeting_id)
-    .bind::<diesel::sql_types::Text, _>(&req.title)
-    .bind::<diesel::sql_types::Text, _>(&req.owner)
+    .bind::<diesel::sql_types::Text, _>(&title)
+    .bind::<diesel::sql_types::Text, _>(&owner)
     .bind::<diesel::sql_types::Nullable<diesel::sql_types::Timestamptz>, _>(due)
     .bind::<diesel::sql_types::Text, _>(&req.priority)
     .bind::<diesel::sql_types::Text, _>(&notes)
@@ -204,6 +221,7 @@ pub async fn create_document(
     Json(req): Json<DocumentForm>,
 ) -> Result<Json<serde_json::Value>, (StatusCode, String)> {
     ensure_schema_sync()?;
+    let title = required_text("Title", &req.title)?;
     let branch = resolve_branch(&headers);
     let pool = db::pool()?;
     let mut conn = pool
@@ -218,7 +236,13 @@ pub async fn create_document(
             (StatusCode::BAD_REQUEST, "Invalid meeting id".to_string())
         })?),
     };
-    let kind = req.kind.clone().unwrap_or_else(|| "minutes".to_string());
+    let kind = req
+        .kind
+        .as_deref()
+        .map(str::trim)
+        .filter(|v| !v.is_empty())
+        .unwrap_or("minutes")
+        .to_string();
     let content = req.content.unwrap_or_else(String::new);
     // #3537 — a retried decision does not create a second document.
     #[derive(diesel::QueryableByName)]
@@ -233,7 +257,7 @@ pub async fn create_document(
            AND created_at > NOW() - INTERVAL '2 minutes' ORDER BY created_at DESC LIMIT 1",
     )
     .bind::<diesel::sql_types::Uuid, _>(branch)
-    .bind::<diesel::sql_types::Text, _>(&req.title)
+    .bind::<diesel::sql_types::Text, _>(&title)
     .bind::<diesel::sql_types::Text, _>(&kind)
     .bind::<diesel::sql_types::Nullable<diesel::sql_types::Uuid>, _>(meeting_id)
     .load(&mut conn)
@@ -247,7 +271,7 @@ pub async fn create_document(
     )
     .bind::<diesel::sql_types::Uuid, _>(id)
     .bind::<diesel::sql_types::Nullable<diesel::sql_types::Uuid>, _>(meeting_id)
-    .bind::<diesel::sql_types::Text, _>(&req.title)
+    .bind::<diesel::sql_types::Text, _>(&title)
     .bind::<diesel::sql_types::Text, _>(&kind)
     .bind::<diesel::sql_types::Text, _>(&content)
     .bind::<diesel::sql_types::Uuid, _>(branch)
@@ -263,12 +287,42 @@ pub async fn sign_document(
 ) -> Result<Json<serde_json::Value>, (StatusCode, String)> {
     let parsed = Uuid::parse_str(&id)
         .map_err(|e| (StatusCode::BAD_REQUEST, format!("Invalid id: {e}")))?;
+    let signer = required_text("Signer", &req.signer)?;
     ensure_schema_sync()?;
     let branch = resolve_branch(&headers);
     let pool = db::pool()?;
     let mut conn = pool
         .get()
         .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, format!("Pool error: {e}")))?;
+    #[derive(diesel::QueryableByName)]
+    struct IdRow {
+        #[diesel(sql_type = diesel::sql_types::Uuid)]
+        id: Uuid,
+    }
+    let docs: Vec<IdRow> = diesel::sql_query(
+        "SELECT id FROM minutes_documents WHERE id = $1 AND branch_id = $2 LIMIT 1",
+    )
+    .bind::<diesel::sql_types::Uuid, _>(parsed)
+    .bind::<diesel::sql_types::Uuid, _>(branch)
+    .load(&mut conn)
+    .map_err(db::map_diesel_err)?;
+    if docs.is_empty() {
+        return Err((StatusCode::NOT_FOUND, "Document not found".to_string()));
+    }
+    let existing: Vec<IdRow> = diesel::sql_query(
+        "SELECT id FROM minutes_signatures \
+         WHERE document_id = $1 AND signer = $2 AND branch_id = $3 LIMIT 1",
+    )
+    .bind::<diesel::sql_types::Uuid, _>(parsed)
+    .bind::<diesel::sql_types::Text, _>(&signer)
+    .bind::<diesel::sql_types::Uuid, _>(branch)
+    .load(&mut conn)
+    .map_err(db::map_diesel_err)?;
+    if let Some(row) = existing.into_iter().next() {
+        return Ok(Json(serde_json::json!({
+            "ok": true, "id": row.id, "signer": signer, "duplicate": true,
+        })));
+    }
     let sig_id = Uuid::new_v4();
     diesel::sql_query(
         "INSERT INTO minutes_signatures (id, document_id, signer, signed_at, created_at, branch_id)
@@ -276,11 +330,23 @@ pub async fn sign_document(
     )
     .bind::<diesel::sql_types::Uuid, _>(sig_id)
     .bind::<diesel::sql_types::Uuid, _>(parsed)
-    .bind::<diesel::sql_types::Text, _>(&req.signer)
+    .bind::<diesel::sql_types::Text, _>(&signer)
     .bind::<diesel::sql_types::Uuid, _>(branch)
     .execute(&mut conn)
     .map_err(db::map_diesel_err)?;
-    Ok(Json(serde_json::json!({ "ok": true, "id": sig_id })))
+    diesel::sql_query(
+        "UPDATE minutes_documents \
+         SET status = CASE WHEN status = 'approved' THEN status ELSE 'signed' END, \
+             updated_at = NOW() \
+         WHERE id = $1 AND branch_id = $2",
+    )
+    .bind::<diesel::sql_types::Uuid, _>(parsed)
+    .bind::<diesel::sql_types::Uuid, _>(branch)
+    .execute(&mut conn)
+    .map_err(db::map_diesel_err)?;
+    Ok(Json(serde_json::json!({
+        "ok": true, "id": sig_id, "signer": signer, "duplicate": false,
+    })))
 }
 
 pub async fn record_attendance(
@@ -290,6 +356,7 @@ pub async fn record_attendance(
 ) -> Result<Json<serde_json::Value>, (StatusCode, String)> {
     let parsed = Uuid::parse_str(&id)
         .map_err(|e| (StatusCode::BAD_REQUEST, format!("Invalid id: {e}")))?;
+    let attendee = required_text("Attendee", &req.attendee)?;
     ensure_schema_sync()?;
     let branch = resolve_branch(&headers);
     let pool = db::pool()?;
@@ -305,7 +372,7 @@ pub async fn record_attendance(
          WHERE meeting_id = $1 AND attendee = $2 AND branch_id = $4",
     )
     .bind::<diesel::sql_types::Uuid, _>(parsed)
-    .bind::<diesel::sql_types::Text, _>(&req.attendee)
+    .bind::<diesel::sql_types::Text, _>(&attendee)
     .bind::<diesel::sql_types::Text, _>(&status)
     .bind::<diesel::sql_types::Uuid, _>(branch)
     .execute(&mut conn)
@@ -320,7 +387,7 @@ pub async fn record_attendance(
         )
         .bind::<diesel::sql_types::Uuid, _>(att_id)
         .bind::<diesel::sql_types::Uuid, _>(parsed)
-        .bind::<diesel::sql_types::Text, _>(&req.attendee)
+        .bind::<diesel::sql_types::Text, _>(&attendee)
         .bind::<diesel::sql_types::Text, _>(&status)
         .bind::<diesel::sql_types::Uuid, _>(branch)
         .execute(&mut conn)

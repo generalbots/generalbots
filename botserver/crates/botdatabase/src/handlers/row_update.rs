@@ -323,6 +323,18 @@ pub async fn update_row(
     Path(name): Path<String>,
     Json(payload): Json<UpdateRowRequest>,
 ) -> Result<Json<ApiResult>, (StatusCode, Json<serde_json::Value>)> {
+    require_database_admin(&headers)?;
+    update_row_authorized(State(state), headers, Path(name), Json(payload)).await
+}
+
+/// Caller must already have enforced administrator authorization (chat
+/// catalog admin-only verbs). HTTP routes use [`update_row`].
+pub async fn update_row_authorized(
+    State(state): State<Arc<AppState>>,
+    headers: HeaderMap,
+    Path(name): Path<String>,
+    Json(payload): Json<UpdateRowRequest>,
+) -> Result<Json<ApiResult>, (StatusCode, Json<serde_json::Value>)> {
     let bot_id = extract_bot_id(&headers)?;
     let safe_name = sanitize_identifier(&name);
     if safe_name != name {
@@ -352,6 +364,18 @@ pub async fn update_row(
 }
 
 pub async fn update_row_by_pk(
+    State(state): State<Arc<AppState>>,
+    headers: HeaderMap,
+    Path((name, id)): Path<(String, String)>,
+    Json(payload): Json<UpdateCellRequest>,
+) -> Result<Json<ApiResult>, (StatusCode, Json<serde_json::Value>)> {
+    require_database_admin(&headers)?;
+    update_row_by_pk_authorized(State(state), headers, Path((name, id)), Json(payload)).await
+}
+
+/// Caller must already have enforced administrator authorization. HTTP routes
+/// use [`update_row_by_pk`].
+pub async fn update_row_by_pk_authorized(
     State(state): State<Arc<AppState>>,
     headers: HeaderMap,
     Path((name, id)): Path<(String, String)>,

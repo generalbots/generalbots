@@ -43,6 +43,7 @@ fn deploy_source_validates_and_strips_publish_root() {
     contains(&source, "strip_publish_root(&path, publish_root)", "archive strip uses publish_root");
     contains(&source, "under_root && (entry_type.is_symlink() || entry_type.is_hard_link())", "symlink entries rejected");
     contains(&source, "publish_root '{root}' contains a symlink entry: {path}", "symlink rejection message");
+    contains(&source, "invalid archive path '{path}': {e}", "archive traversal rejection");
     contains(&source, "publish_root '{root}' has no files in revision", "empty selected root rejected");
     contains(&source, "let files = materialize_git_archive(&cwd, &revision, project, publish_root.as_deref())?;", "archive materializer receives root");
 }

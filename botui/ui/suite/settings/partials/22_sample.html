@@ -12,7 +12,9 @@
 
     <div class="setting-card sample-intro" id="sample-intro-card">
         <div class="sample-meta">
-            <span class="sample-chip" id="sample-current-locale" data-i18n="sample-current-language">Current language: English</span>
+            <!-- Dynamic value: settings-sample.js fills the language parameter;
+                 a plain data-i18n pass would overwrite it with raw { $language }. -->
+            <span class="sample-chip" id="sample-current-locale"></span>
             <span class="sample-chip sample-personal" data-i18n="sample-personal-workspace">Personal to this workspace</span>
             <span class="sample-badge" data-i18n="sample-badge">Sample</span>
         </div>
@@ -43,11 +45,12 @@
             <span class="sample-badge" data-i18n="sample-badge">Sample</span>
             <span class="subtitle" id="sample-preview-name"></span>
         </div>
+        <div id="sample-preview-meta" class="sample-preview-meta note"></div>
         <p class="subtitle" id="sample-preview-task"></p>
         <div id="sample-preview-items" class="sample-preview-items"></div>
         <div id="sample-preview-counts" class="sample-preview-counts note"></div>
         <div class="sample-actions">
-            <button type="button" class="btn-primary btn-sm" id="sample-apply-btn" data-i18n="sample-apply">Apply</button>
+            <button type="button" class="btn-primary btn-sm" id="sample-apply-btn" data-i18n="sample-start-workday">Start workday</button>
             <button type="button" class="btn-secondary btn-sm" id="sample-cancel-btn" data-i18n="sample-cancel">Cancel</button>
             <button type="button" class="btn-secondary btn-sm" id="sample-retry-btn" data-i18n="sample-retry" hidden>Retry</button>
         </div>
@@ -57,6 +60,23 @@
         <div class="card-header">
             <h2 data-i18n="sample-groups-section">App groups</h2>
             <span class="subtitle" data-i18n="sample-groups-hint">Choose which parts of the scenario are visible. Groups are independent.</span>
+        </div>
+        <div class="sample-mode-row" role="radiogroup" aria-labelledby="sample-mode-label">
+            <span class="setting-title" id="sample-mode-label" data-i18n="sample-mode-label">Workday setup</span>
+            <label class="sample-mode-option" for="sample-mode-full">
+                <input type="radio" name="sample-mode" id="sample-mode-full" value="full" data-sample-mode="full" checked />
+                <span class="sample-group-copy">
+                    <span class="sample-group-name" data-i18n="sample-mode-full">Full workday</span>
+                    <span class="sample-group-desc" data-i18n="sample-mode-full-desc">All available app groups are selected.</span>
+                </span>
+            </label>
+            <label class="sample-mode-option" for="sample-mode-customize">
+                <input type="radio" name="sample-mode" id="sample-mode-customize" value="customize" data-sample-mode="customize" />
+                <span class="sample-group-copy">
+                    <span class="sample-group-name" data-i18n="sample-mode-customize">Customize</span>
+                    <span class="sample-group-desc" data-i18n="sample-mode-customize-desc">Start from the suggested groups and adjust individual switches.</span>
+                </span>
+            </label>
         </div>
         <div class="setting-row sample-all-row">
             <div class="setting-info">
@@ -114,6 +134,38 @@
                     <span class="sample-group-reason" data-sample-reason="support" hidden></span>
                 </span>
             </label>
+            <label class="sample-group-row" data-sample-group-row="work">
+                <input type="checkbox" class="sample-group-toggle" role="switch" data-sample-group="work" id="sample-group-work" />
+                <span class="sample-group-copy">
+                    <span class="sample-group-name" data-i18n="sample-group-work-name">Work</span>
+                    <span class="sample-group-desc" data-i18n="sample-group-work-desc">Approvals, tasks, plans, goals, time clock, learning, lists, HR and projects.</span>
+                    <span class="sample-group-reason" data-sample-reason="work" hidden></span>
+                </span>
+            </label>
+            <label class="sample-group-row" data-sample-group-row="creative">
+                <input type="checkbox" class="sample-group-toggle" role="switch" data-sample-group="creative" id="sample-group-creative" />
+                <span class="sample-group-copy">
+                    <span class="sample-group-name" data-i18n="sample-group-creative-name">Creative</span>
+                    <span class="sample-group-desc" data-i18n="sample-group-creative-desc">Storyboards, audio, canvas and design tools.</span>
+                    <span class="sample-group-reason" data-sample-reason="creative" hidden></span>
+                </span>
+            </label>
+            <label class="sample-group-row" data-sample-group-row="development">
+                <input type="checkbox" class="sample-group-toggle" role="switch" data-sample-group="development" id="sample-group-development" />
+                <span class="sample-group-copy">
+                    <span class="sample-group-name" data-i18n="sample-group-development-name">Development</span>
+                    <span class="sample-group-desc" data-i18n="sample-group-development-desc">Vibe projects, research, memory, editor, database, integrations, plugins, terminal and automations.</span>
+                    <span class="sample-group-reason" data-sample-reason="development" hidden></span>
+                </span>
+            </label>
+            <label class="sample-group-row" data-sample-group-row="operations">
+                <input type="checkbox" class="sample-group-toggle" role="switch" data-sample-group="operations" id="sample-group-operations" />
+                <span class="sample-group-copy">
+                    <span class="sample-group-name" data-i18n="sample-group-operations-name">Operations</span>
+                    <span class="sample-group-desc" data-i18n="sample-group-operations-desc">Events, analytics, monitoring, about, settings, desktop, vault and migration.</span>
+                    <span class="sample-group-reason" data-sample-reason="operations" hidden></span>
+                </span>
+            </label>
         </div>
         <div class="sample-actions">
             <button type="button" class="btn-secondary btn-sm" id="sample-select-all" data-i18n="sample-select-all">Select all</button>
@@ -135,6 +187,42 @@
         </div>
         <div id="sample-active-items" class="sample-active-items"></div>
         <p class="note" id="sample-active-empty" data-i18n="sample-none" hidden>No sample data is active.</p>
+    </div>
+
+    <div class="setting-card" id="sample-workday-card" hidden>
+        <div class="card-header">
+            <h2 data-i18n="sample-workday-title">Sample workday</h2>
+            <span class="sample-badge" data-i18n="sample-badge">Sample</span>
+            <span class="sample-chip" id="sample-workday-company"></span>
+            <span class="sample-chip" id="sample-workday-case"></span>
+            <span class="sample-chip" id="sample-workday-locale"></span>
+        </div>
+        <p class="note" id="sample-workday-summary"></p>
+        <div class="sample-actions">
+            <button type="button" class="btn-secondary btn-sm" id="sample-resume-btn" data-i18n="sample-resume" hidden>Resume workday</button>
+            <button type="button" class="btn-secondary btn-sm" id="sample-test-colleagues-btn" data-i18n="sample-test-colleagues" hidden>Test colleagues</button>
+            <button type="button" class="btn-secondary btn-sm" id="sample-start-over-btn" data-i18n="sample-start-over" hidden>Start over</button>
+            <button type="button" class="btn-secondary btn-sm" id="sample-turn-off-btn" data-i18n="sample-turn-off" hidden>Turn off</button>
+            <a class="sample-open-link" id="sample-colleague-link" href="/suite/settings/sample-colleague.html" target="_blank" rel="noopener" data-i18n="sample-colleague-sign-in" hidden>Colleague sign-in</a>
+        </div>
+        <div id="sample-reset-confirm" class="sample-actions" hidden>
+            <span class="note" data-i18n="sample-start-over-confirm">Start over resets only this training company. Your real workspace stays unchanged.</span>
+            <button type="button" class="btn-primary btn-sm" id="sample-reset-confirm-btn" data-i18n="sample-start-over-confirm-action">Confirm start over</button>
+            <button type="button" class="btn-secondary btn-sm" id="sample-reset-cancel-btn" data-i18n="sample-cancel">Cancel</button>
+        </div>
+        <p id="sample-workday-status" class="sample-status note" role="status" aria-live="polite" aria-atomic="true"></p>
+        <div id="sample-workday-participants" class="sample-workday-participants"></div>
+        <div id="sample-credential-box" class="sample-credential-box" hidden>
+            <p class="note" data-i18n="sample-credential-once">Shown once. Copy it now; it will not be shown again after dismissal.</p>
+            <div class="sample-credential-row"><span data-i18n="sample-credential-email">Email</span> <code id="sample-credential-email"></code>
+                <button type="button" class="btn-secondary btn-sm" id="sample-copy-email" data-i18n="sample-copy">Copy</button></div>
+            <div class="sample-credential-row"><span data-i18n="sample-credential-password">Password</span> <code id="sample-credential-password"></code>
+                <button type="button" class="btn-secondary btn-sm" id="sample-copy-password" data-i18n="sample-copy">Copy</button></div>
+            <span class="note" id="sample-credential-expiry"></span>
+            <button type="button" class="btn-secondary btn-sm" id="sample-credential-dismiss" data-i18n="sample-dismiss">Dismiss</button>
+        </div>
+        <div id="sample-workday-drive" class="sample-workday-drive"></div>
+        <div id="sample-workday-records" class="sample-workday-records"></div>
     </div>
 
     <div class="setting-card" id="sample-detail-card" hidden>

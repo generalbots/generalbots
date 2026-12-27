@@ -102,67 +102,8 @@ pub(super) fn local_admin_user_id(email: &str, password: &str) -> Option<String>
 }
 
 /// #1839 — desktop logins mint a session from `admin-credentials.json` without
-/// going through directory provisioning. Persist the same identity into the
-/// local `users` table as an administrator so Settings → Users can list it
-/// immediately after the first-run wizard, without waiting for a restart.
+/// going through directory provisioning. Reuse the canonical local-admin
+/// persistence so entitlement enforcement cannot drift between the two paths.
 pub(super) fn persist_local_admin(state: &Arc<AppState>, user_id: &str, email: &str) {
-    use diesel::RunQueryDsl;
-
-    let Ok(mut conn) = state.conn.get() else {
-        warn!("Local admin: database unavailable; users row not reconciled");
-        return;
-    };
-    let uuid = uuid::Uuid::parse_str(user_id.trim()).unwrap_or_else(|_| {
-        uuid::Uuid::new_v5(
-            &uuid::Uuid::NAMESPACE_DNS,
-            format!("zitadel:{}", user_id.trim()).as_bytes(),
-        )
-    });
-    let username = email
-        .split('@')
-        .next()
-        .filter(|value| !value.is_empty())
-        .unwrap_or("admin");
-
-    let updated = diesel::sql_query(
-        "UPDATE users SET is_admin = TRUE, is_active = TRUE, updated_at = NOW() \
-         WHERE id = $1 OR lower(email) = lower($2)",
-    )
-    .bind::<diesel::sql_types::Uuid, _>(uuid)
-    .bind::<diesel::sql_types::Text, _>(email)
-    .execute(&mut conn);
-
-    match updated {
-        Ok(count) if count > 0 => {
-            info!(
-                "Local admin: users row for {} reconciled with is_admin=true",
-                email
-            );
-        }
-        Ok(_) => {
-            let inserted = diesel::sql_query(
-                "INSERT INTO users \
-                   (id, username, email, password_hash, is_active, is_admin, created_at, updated_at) \
-                 VALUES ($1, $2, $3, '', TRUE, TRUE, NOW(), NOW()) \
-                 ON CONFLICT DO NOTHING",
-            )
-            .bind::<diesel::sql_types::Uuid, _>(uuid)
-            .bind::<diesel::sql_types::Text, _>(username)
-            .bind::<diesel::sql_types::Text, _>(email)
-            .execute(&mut conn);
-
-            match inserted {
-                Ok(1) => info!(
-                    "Local admin: created users row for {} with is_admin=true",
-                    email
-                ),
-                Ok(_) => warn!("Local admin: {} already has a conflicting users row", email),
-                Err(e) => warn!("Local admin: could not create users row for {}: {e}", email),
-            }
-        }
-        Err(e) => warn!(
-            "Local admin: could not reconcile users row for {}: {e}",
-            email
-        ),
-    }
+    super::super::local_admin::persist_local_admin(state, user_id, email);
 }

@@ -1,0 +1,62 @@
+/* Attendant workflow additions: tags, attachments, canned replies and wrap-up. */
+
+.tags-container .tag-empty {
+    font-size: var(--text-2xs);
+    color: var(--text-secondary, var(--id-muted));
+}
+
+.message.internal .message-bubble {
+    border-style: dashed;
+    border-color: var(--id-line);
+}
+
+.message-attachments {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-top: 8px;
+}
+
+.message-attachment {
+    display: inline-flex;
+    align-items: center;
+    padding: 6px 10px;
+    border: 1px solid var(--id-line);
+    border-radius: var(--id-radius-sm);
+    background: var(--id-fill);
+    color: var(--id-ink);
+    font-size: var(--id-text-xs);
+    text-decoration: none;
+}
+
+.message-attachment:hover {
+    border-color: var(--id-accent);
+}
+
+.quick-response-btn.active {
+    border-color: var(--id-accent);
+    background: var(--id-accent-soft);
+    color: var(--id-ink);
+}
+
+.tag-option input[type="checkbox"] {
+    accent-color: var(--id-accent);
+}
+
+.attendant-wrap-up-form textarea.form-input {
+    min-height: 84px;
+    resize: vertical;
+    font-family: inherit;
+}
+
+.attendant-wrap-up-form .form-checkbox {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: var(--id-text-sm);
+    color: var(--id-ink);
+}
+
+.attendant-wrap-up-form .form-checkbox input[type="checkbox"] {
+    accent-color: var(--id-accent);
+}

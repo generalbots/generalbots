@@ -10,6 +10,9 @@
     NS.syncFromServer();
     NS.applyModeClass(NS.getArticle());
     NS.renderMarkup();
+    if (window.DocsTextRevisions && typeof window.DocsTextRevisions.attach === "function") {
+      window.DocsTextRevisions.attach();
+    }
     var suggest = byId("docsReviewSuggestBtn");
     if (suggest) suggest.setAttribute("aria-pressed", NS.state.suggestionMode ? "true" : "false");
   }

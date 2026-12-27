@@ -98,5 +98,7 @@ pub fn ensure_schema_sync() -> Result<(), (StatusCode, String)> {
     )
     .execute(&mut conn)
     .map_err(db::map_diesel_err)?;
+    // #4768 — deterministic sample-branch fixture (no-op for real tenants).
+    crate::sample::ensure_sample_fixture(&mut conn).map_err(db::map_diesel_err)?;
     Ok(())
 }

@@ -1,0 +1,35 @@
+# #4766 — plugin fixture, honest load errors and localized audit labels
+
+plugins-remove-confirm = このプラグインを削除しますか？
+plugins-load-forbidden-title = 管理者権限が必要です
+plugins-load-forbidden-desc = プラグインを管理する権限がありません。管理者アカウントでサインインしてください。
+plugins-load-rate-limited-title = リクエストが多すぎます
+plugins-load-rate-limited-desc = サーバーがリクエストを制限しています。少し待ってから再試行してください。
+plugins-load-failed-title = プラグインを読み込めませんでした
+plugins-load-failed-desc = 現在プラグインを読み込めません。再試行してください。
+plugins-upload-error-file = アップロードされたファイルを読み込めませんでした。
+plugins-upload-error-missing = アップロードする .json マニフェストを選択してください。
+plugins-upload-error-encoding = マニフェストは UTF-8 JSON である必要があります。
+plugins-upload-error-invalid = マニフェストが無効です。
+plugins-upload-error-name = プラグイン名にパス区切り文字を含めることはできません。
+plugins-upload-error-sign = マニフェストに署名できませんでした。
+plugins-upload-error-path = マニフェストのパスが安全ではありません。
+plugins-upload-error-serialize = マニフェストをシリアル化できませんでした。
+plugins-upload-error-save = マニフェストを保存できませんでした。
+plugins-param-required = 必須
+plugins-param-optional = 任意
+plugins-audit-action-install = インストール済み
+plugins-audit-action-enable = 有効
+plugins-audit-action-disable = 無効
+plugins-audit-action-remove = 削除済み
+plugins-audit-action-denied = 拒否
+plugins-audit-action-call = 呼び出し
+plugins-audit-detail-signing = 署名が未設定です
+plugins-audit-detail-unsafe-name = 安全でないマニフェスト名
+plugins-audit-detail-signing-failed = 署名に失敗しました
+plugins-audit-detail-resign-failed = 再署名に失敗しました
+plugins-audit-detail-drive-write = Drive への書き込みに失敗しました
+plugins-audit-detail-serialize = シリアル化に失敗しました
+plugins-audit-detail-drive-delete = Drive からの削除に失敗しました
+plugins-seed-done = サンプルプラグインを利用できます
+plugins-seed-failed = サンプルプラグインを読み込めませんでした

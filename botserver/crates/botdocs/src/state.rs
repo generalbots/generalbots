@@ -2,8 +2,8 @@ use std::sync::{Arc, OnceLock};
 
 use botcore::kb::permissions::UserContext;
 use botcore::kb::structured::{
-    DEFAULT_VECTOR_DIMENSION, InMemoryKbIndex, SearchHit, SourceRef, StructuredChunk, UpsertPoint,
-    VectorSlot, stable_id,
+    DEFAULT_VECTOR_DIMENSION, InMemoryKbIndex, SearchHit, SourceRef, StructuredChunk,
+    UpsertPoint, VectorSlot, stable_id,
 };
 use botcore::shared::analytics::MetricsCollector;
 use botlib::traits::DriveRepository;
@@ -77,21 +77,22 @@ impl KbCitationMeta {
     }
 }
 
-/// Per-index citation identity, keyed by stable point id. It is keyed by the
-/// shared index's `Arc` address so two `DocState`s (e.g. two tenants in tests)
-/// can never read each other's metadata, without changing `DocState`'s public
-/// fields — an external integration test constructs it with a literal.
-static KB_CITATIONS: OnceLock<std::sync::RwLock<std::collections::HashMap<usize, CitationMap>>> =
-    OnceLock::new();
-
+/// Per-index citation identity keyed by stable point id and index address.
+static KB_CITATIONS: OnceLock<std::sync::RwLock<std::collections::HashMap<usize, CitationMap>>> = OnceLock::new();
 type CitationMap = std::collections::HashMap<String, KbCitationMeta>;
-
-fn citation_map() -> &'static std::sync::RwLock<std::collections::HashMap<usize, CitationMap>> {
+pub(crate) fn citation_map() -> &'static std::sync::RwLock<std::collections::HashMap<usize, CitationMap>> {
     KB_CITATIONS.get_or_init(|| std::sync::RwLock::new(std::collections::HashMap::new()))
 }
-
-fn index_key(index: &Arc<tokio::sync::RwLock<InMemoryKbIndex>>) -> usize {
+pub(crate) fn index_key(index: &Arc<tokio::sync::RwLock<InMemoryKbIndex>>) -> usize {
     Arc::as_ptr(index) as usize
+}
+pub(crate) fn fnv1a(text: &str) -> u64 {
+    let mut hash: u64 = 0xcbf2_9ce4_8422_2325;
+    for byte in text.as_bytes() {
+        hash ^= u64::from(*byte);
+        hash = hash.wrapping_mul(0x0000_0100_0000_01b3);
+    }
+    hash
 }
 
 /// Dependency-free lexical embedding used to fill the reserved vector slot of
@@ -117,15 +118,6 @@ pub fn lexical_embedding(text: &str, dimension: usize) -> Vec<f32> {
     vector
 }
 
-fn fnv1a(text: &str) -> u64 {
-    let mut hash: u64 = 0xcbf2_9ce4_8422_2325;
-    for byte in text.as_bytes() {
-        hash ^= u64::from(*byte);
-        hash = hash.wrapping_mul(0x0000_0100_0000_01b3);
-    }
-    hash
-}
-
 /// #2499 — real consumer of the Docs projection: fills each reserved vector
 /// slot with a local embedding and inserts the points into the shared
 /// in-memory index. Insertion is best effort; a busy lock is deferred to the
@@ -145,6 +137,7 @@ pub fn in_memory_kb_indexer(kb_index: Arc<tokio::sync::RwLock<InMemoryKbIndex>>)
                 };
                 all.entry(key).or_default().insert(point.id.clone(), meta);
             }
+            crate::kb_tokens::remember_point(key, point);
         }
         let mut filled = Vec::with_capacity(points.len());
         for mut point in points {
@@ -261,6 +254,12 @@ pub struct DocState {
     /// inside this process; a stale save from another replica is still refused
     /// by the version precondition.
     save_locks: tokio::sync::Mutex<std::collections::HashMap<String, Arc<tokio::sync::Mutex<()>>>>,
+    /// Test-only source-store override for router/HTTP tests; production is `None`.
+    pub(crate) story_store_override: Option<Arc<dyn crate::storage_docx_source::DocxSourceStore>>,
+    pub(crate) release_rollout_override: Option<botsecurity_core::office_release_rollout::ResolvedRolloutPolicy>,
+    /// Test-only: in-memory router tests skip DB public-link revocation.
+    #[cfg(test)]
+    pub(crate) skip_public_link_revocation: bool,
 }
 
 impl DocState {
@@ -282,7 +281,18 @@ impl DocState {
             kb_index,
             metrics_collector,
             save_locks: tokio::sync::Mutex::new(std::collections::HashMap::new()),
+            story_store_override: None,
+            release_rollout_override: None,
+            #[cfg(test)]
+            skip_public_link_revocation: false,
         }
+    }
+
+    /// Install an in-memory source store for router/HTTP tests.
+    #[cfg(test)]
+    pub(crate) fn with_story_store(mut self, store: Arc<dyn crate::storage_docx_source::DocxSourceStore>) -> Self {
+        self.story_store_override = Some(store);
+        self
     }
 
     /// #3710 — hold the per-document save lock while the stored version is read
@@ -317,13 +327,19 @@ impl DocState {
     }
 
     /// Convenience for in-process consumers: embed `query` with the same
-    /// lexical embedding used when the points were indexed.
+    /// lexical embedding used when the points were indexed. Hits whose hashed
+    /// token set does not intersect the query terms are dropped, so a hash
+    /// collision can never return an unrelated document for an absent term.
     pub fn search_text(&self, query: &str, user: &UserContext, limit: usize) -> Vec<SearchHit> {
-        self.search_index(
+        let key = index_key(&self.kb_index);
+        let mut hits = self.search_index(
             &lexical_embedding(query, DEFAULT_VECTOR_DIMENSION),
             user,
-            limit,
-        )
+            limit.saturating_mul(4).max(limit),
+        );
+        crate::kb_tokens::retain_matching(key, &mut hits, query);
+        hits.truncate(limit);
+        hits
     }
 
     /// #2499 — document identity for an already permission-filtered hit, keyed
@@ -353,7 +369,6 @@ impl DocState {
             Err(_) => uuid::Uuid::new_v5(&uuid::Uuid::NAMESPACE_URL, bucket.as_bytes()),
         }
     }
-
     /// Strictly best-effort: the document is already durable when this runs,
     /// so a projection or index failure is logged and swallowed — it must
     /// never turn a successful save into an HTTP error.
@@ -397,7 +412,6 @@ impl DocState {
             log::warn!("botdocs: KB index projection for document {doc_id} failed: {e}");
         }
     }
-
     /// #2499 — drop a deleted document's `{doc_id}.html` points; busy locks are logged, not fatal.
     pub fn remove_from_kb(&self, doc_id: &str) {
         if doc_id.trim().is_empty() {
@@ -420,19 +434,17 @@ impl DocState {
         if let Some(map) = all.get_mut(&index_key(&self.kb_index)) {
             map.retain(|_, meta| meta.file != source_prefix);
         }
+        crate::kb_tokens::forget_source(index_key(&self.kb_index), &source_prefix);
     }
-
     /// #2499 — replay persisted documents from Drive into the process-local
     /// index on boot. Best effort; returns the number re-indexed.
     pub async fn reindex_persisted_documents(&self) -> usize {
         crate::handlers_api::kb_backfill::reindex_persisted_documents(self).await
     }
 }
-
 #[cfg(test)]
 #[path = "state_history_tests.rs"]
 mod history_tests;
-
 #[cfg(test)]
 #[path = "state_kb_tests.rs"]
 mod state_kb_tests;

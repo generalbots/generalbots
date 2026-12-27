@@ -2,6 +2,11 @@
 (function (window) {
   var CONNECTING = 0;
   var OPEN = 1;
+  var CLOSING = 2;
+  var CLOSED = 3;
+  var WATCHDOG_MS = 1000;
+  var CONNECT_TIMEOUT_MS = 15000;
+  var PONG_TIMEOUT_MS = 10000;
 
   function closeIfOpen(socket) {
     if (!socket) return;
@@ -12,7 +17,140 @@
     }
   }
 
-  window.GBCollabSocket = { closeIfOpen: closeIfOpen };
+  function stopWatchdog(host) {
+    if (!host || !host._watchdogTimer) return;
+    clearInterval(host._watchdogTimer);
+    host._watchdogTimer = null;
+  }
+
+  // A browser WebSocket can stay in CLOSING without ever emitting `close`
+  // (for example when the close handshake is stalled by a proxy). Poll the
+  // socket state so a stale connection is recycled instead of leaving the
+  // client stuck as connected with no reconnect timer.
+  function startWatchdog(host, socket, generation) {
+    stopWatchdog(host);
+    var timer = setInterval(function () {
+      if (host._watchdogTimer !== timer) { clearInterval(timer); return; }
+      if (host.disposed || host._manualClose || generation !== host._wsGeneration || socket !== host.ws) {
+        stopWatchdog(host);
+        return;
+      }
+      var state = socket.readyState;
+      if (state === CLOSING || state === CLOSED) {
+        recycleSocket(host, socket);
+        return;
+      }
+      if (state === CONNECTING && Date.now() - (host._socketStartedAt || 0) >= CONNECT_TIMEOUT_MS) {
+        recycleSocket(host, socket);
+        return;
+      }
+      if (state === OPEN && host._pingOutstanding &&
+          (host._pongSupported || (host.opts && host.opts.requirePong)) &&
+          Date.now() - (host._pingSentAt || 0) >= PONG_TIMEOUT_MS) {
+        recycleSocket(host, socket);
+      }
+    }, WATCHDOG_MS);
+    host._watchdogTimer = timer;
+  }
+
+  function resetPresence(host) {
+    if (!host) return;
+    if (host.knownUsers) host.knownUsers.clear();
+    if (host._audienceIds) host._audienceIds.clear();
+    host._audienceCount = 0;
+    if (typeof host._renderPresence === "function") host._renderPresence();
+    if (host.callbacks && typeof host.callbacks.onPresence === "function") host.callbacks.onPresence([]);
+  }
+
+  function socketDown(host, ev) {
+    host.connected = false;
+    if (typeof host._stopHeartbeat === "function") host._stopHeartbeat();
+    stopWatchdog(host);
+    host._pingOutstanding = false;
+    host._pingSentAt = 0;
+    host.resync = null;
+    if (host._ephemeral) host._ephemeral.clear();
+    if (host.callbacks && typeof host.callbacks.onDisconnect === "function") host.callbacks.onDisconnect();
+    resetPresence(host);
+    if (!host._manualClose && typeof host._scheduleReconnect === "function") host._scheduleReconnect(ev);
+  }
+
+  function recycleSocket(host, socket, ev) {
+    if (!host) return;
+    if (socket && socket !== host.ws) return;
+    host._wsGeneration = (host._wsGeneration || 0) + 1;
+    host.ws = null;
+    if (socket) {
+      try {
+        if (socket.readyState !== CLOSED) socket.close();
+      } catch (_) {
+      }
+    }
+    socketDown(host, ev);
+  }
+
+  // Ephemeral cursor/selection updates are coalesced per frame type so a
+  // burst of pointer or selection events never floods the socket. Sending is
+  // still bounded to one pending frame per type; acknowledged edits and
+  // presence/typing frames never pass through this queue.
+  function createEphemeralQueue(delayMs, send) {
+    var pending = new Map();
+    var timer = null;
+    function flush() {
+      if (timer) {
+        clearTimeout(timer);
+        timer = null;
+      }
+      if (!pending.size) return;
+      var batch = pending;
+      pending = new Map();
+      batch.forEach(function (message) {
+        try { send(message); } catch (_) { /* a closed socket drops the stale frame */ }
+      });
+    }
+    return {
+      push: function (message) {
+        if (!message || !message.msg_type) return false;
+        // Refresh insertion order so a newer frame of a coalesced kind is
+        // flushed after older frames of other kinds (selection vs cursor).
+        pending.delete(message.msg_type);
+        pending.set(message.msg_type, message);
+        if (!timer) timer = setTimeout(flush, delayMs);
+        return true;
+      },
+      flush: flush,
+      clear: function () {
+        if (timer) {
+          clearTimeout(timer);
+          timer = null;
+        }
+        pending.clear();
+      },
+      size: function () { return pending.size; }
+    };
+  }
+
+  function resyncInfo(message) {
+    var payload = null;
+    if (message && typeof message.content === "string") {
+      try { payload = JSON.parse(message.content); } catch (_) { payload = null; }
+    }
+    return {
+      reason: payload && payload.reason ? String(payload.reason) : "lagged",
+      skipped: payload && typeof payload.skipped === "number" ? payload.skipped : Number(payload && payload.skipped) || 0
+    };
+  }
+
+  window.GBCollabSocket = {
+    closeIfOpen: closeIfOpen,
+    startWatchdog: startWatchdog,
+    stopWatchdog: stopWatchdog,
+    recycleSocket: recycleSocket,
+    socketDown: socketDown,
+    resetPresence: resetPresence
+  };
+  window.GBCollabSocket.createEphemeralQueue = createEphemeralQueue;
+  window.GBCollabSocket.resyncInfo = resyncInfo;
 })(window);
 
 (function (window) {
@@ -50,8 +188,10 @@
   function avatar(user, size) {
     const px = size || 28;
     const initial = (user.user_name || user.name || "?").trim().charAt(0).toUpperCase();
+    const label = user.user_name || user.name || user.user_id;
     return el("span", {
-      class: "gb-collab-avatar", title: user.user_name || user.name || user.user_id,
+      class: "gb-collab-avatar", title: label,
+      role: "img", "aria-label": label,
       data: { userId: user.user_id, color: user.user_color || user.color },
       style: {
         display: "inline-flex", alignItems: "center", justifyContent: "center",

@@ -1,0 +1,388 @@
+/* #4239 — Provider workspace data loaders and UI events. */
+(function (root, factory) {
+  "use strict";
+  if (typeof module === "object" && module.exports) module.exports = factory();
+  else root.GBProviderWorkspaceActions = factory();
+})(typeof globalThis !== "undefined" ? globalThis : this, function () {
+  "use strict";
+
+  function create(app) {
+    var tr = app.tr;
+    var esc = app.esc;
+    var core = app.core;
+
+    function state() { return app.state; }
+    function el(id) {
+      return app.rootNode.querySelector("#" + id) || (typeof document !== "undefined" ? document.getElementById(id) : null);
+    }
+    function setStatus(message, isError) { app.setStatus(message, isError); }
+
+    function loadCustomers(token, providerId) {
+      if (!app.hasScope("customers_search")) return Promise.resolve();
+      var st = state();
+      var seq = ++st.searchSeq;
+      var controller = app.api.requestController(st.searchController);
+      st.searchController = controller;
+      var params = new URLSearchParams();
+      if (st.query.q) params.set("q", st.query.q);
+      if (st.query.status) params.set("status", st.query.status);
+      if (st.query.cursor) params.set("cursor", st.query.cursor);
+      if (st.query.limit) params.set("limit", st.query.limit);
+      var suffix = params.toString();
+      return app.api.request("/" + encodeURIComponent(providerId) + "/customers" + (suffix ? "?" + suffix : ""),
+        { signal: controller ? controller.signal : undefined }
+      ).then(function (data) {
+        if (seq !== st.searchSeq || !app.isCurrent(token, providerId)) return;
+        st.cache.customers = data;
+        app.renderCustomers(data);
+      }).catch(function (error) {
+        if (seq !== st.searchSeq) return;
+        app.handleError(error, token, providerId);
+      });
+    }
+
+    function openCustomer(customerId, push) {
+      var st = state();
+      if (!customerId || !app.hasScope("customers_detail") || !st.active) return;
+      var token = st.activeToken;
+      var providerId = st.active.provider_org_id;
+      var controller = app.api.requestController(st.detailController);
+      st.detailController = controller;
+      var signal = controller ? controller.signal : undefined;
+      st.query.customerId = customerId;
+      app.updateUrl(!push);
+      Promise.all([
+        app.api.request("/" + encodeURIComponent(providerId) + "/customers/" + encodeURIComponent(customerId), { signal: signal }),
+        app.api.request("/" + encodeURIComponent(providerId) + "/customers/" + encodeURIComponent(customerId) + "/timeline", { signal: signal })
+      ]).then(function (results) {
+        if (!app.isCurrent(token, providerId) || st.query.customerId !== customerId) return;
+        st.cache.detail = results[0];
+        st.cache.timeline = results[1];
+        app.renderDetail();
+      }).catch(function (error) { app.handleError(error, token, providerId); });
+    }
+
+    function closeCustomer() {
+      var st = state();
+      if (!st.active) return;
+      st.query.customerId = null;
+      if (st.els.detail) st.els.detail.hidden = true;
+      if (st.els.detailBody) st.els.detailBody.innerHTML = "";
+      app.updateUrl(true);
+    }
+
+    function loadProducts(token, providerId) {
+      if (!app.hasScope("products_read")) return;
+      var st = state();
+      var controller = app.api.requestController(null);
+      var signal = controller ? controller.signal : undefined;
+      Promise.all([
+        app.api.request("/" + encodeURIComponent(providerId) + "/products", { signal: signal }),
+        app.api.request("/" + encodeURIComponent(providerId) + "/offers", { signal: signal })
+      ]).then(function (results) {
+        if (!app.isCurrent(token, providerId)) return;
+        st.cache.products = results[0].products || [];
+        st.cache.offers = results[1].offers || [];
+        app.renderProducts();
+      }).catch(function (error) { app.handleError(error, token, providerId); });
+    }
+
+    function loadBilling(token, providerId) {
+      if (!app.hasScope("billing_read")) return;
+      var st = state();
+      var controller = app.api.requestController(null);
+      var signal = controller ? controller.signal : undefined;
+      Promise.all([
+        app.api.request("/" + encodeURIComponent(providerId) + "/billing/invoices", { signal: signal }),
+        app.api.request("/" + encodeURIComponent(providerId) + "/billing/quotes", { signal: signal })
+      ]).then(function (results) {
+        if (!app.isCurrent(token, providerId)) return;
+        st.cache.invoices = results[0].invoices || [];
+        st.cache.quotes = results[1].quotes || [];
+        app.renderBilling();
+      }).catch(function (error) { app.handleError(error, token, providerId); });
+    }
+
+    function loadGrants(token, providerId) {
+      var st = state();
+      if (!app.hasScope("grants_manage")) { st.cache.grants = null; app.renderGrants(); return; }
+      var controller = app.api.requestController(null);
+      var signal = controller ? controller.signal : undefined;
+      app.api.request("/" + encodeURIComponent(providerId) + "/grants", { signal: signal }).then(function (data) {
+        if (!app.isCurrent(token, providerId)) return;
+        st.cache.grants = data;
+        app.renderGrants();
+      }).catch(function (error) { app.handleError(error, token, providerId); });
+    }
+
+    function loadAll(token, providerId, signal) {
+      var st = state();
+      var q = new URLSearchParams();
+      q.set("period_days", String(st.query.periodDays || 30));
+      q.set("timezone", st.query.timezone || "UTC");
+      q.set("currency", st.query.currency || "USD");
+      app.api.request("/" + encodeURIComponent(providerId) + "/overview?" + q.toString(), { signal: signal }).then(function (data) {
+        if (!app.isCurrent(token, providerId)) return;
+        st.cache.overview = data;
+        app.renderOverview(data);
+        if (data.timezone) st.query.timezone = data.timezone;
+        if (data.currency) st.query.currency = data.currency;
+        app.fillControls();
+      }).catch(function (error) { app.handleError(error, token, providerId); });
+      app.api.request("/" + encodeURIComponent(providerId) + "/onboarding", { signal: signal }).then(function (data) {
+        if (!app.isCurrent(token, providerId)) return;
+        st.cache.onboarding = data;
+        app.renderOnboarding(data);
+      }).catch(function (error) { app.handleError(error, token, providerId); });
+      loadCustomers(token, providerId);
+      loadProducts(token, providerId);
+      loadBilling(token, providerId);
+      loadGrants(token, providerId);
+    }
+
+    function performHandoff(target, objectId, objectKind) {
+      var st = state();
+      if (!st.active || !objectId) return;
+      var providerId = st.active.provider_org_id;
+      var token = st.activeToken;
+      var params = new URLSearchParams();
+      params.set("target", target);
+      params.set("object_id", objectId);
+      if (objectKind) params.set("object_kind", objectKind);
+      app.updateUrl(true);
+      app.api.request("/" + encodeURIComponent(providerId) + "/handoff?" + params.toString(), {}).then(function (response) {
+        if (!app.isCurrent(token, providerId)) return;
+        var result = core.handoffResult(response);
+        if (!result.allowed) {
+          setStatus(tr(result.messageKey || "provider-handoff-blocked", "This destination is not available for the selected object."), true);
+          return;
+        }
+        window.location.assign(result.url);
+      }).catch(function (error) { app.handleError(error, token, providerId); });
+    }
+
+    function promptReason(messageKey, fallback, done) {
+      var ask = typeof window.gbPrompt === "function"
+        ? window.gbPrompt(tr(messageKey, fallback), "")
+        : Promise.resolve("");
+      return ask.then(function (reason) {
+        var text = String(reason == null ? "" : reason).trim();
+        if (text.length < 4) {
+          setStatus(tr("cloud-provider-reason-required", "Enter a reason of at least 4 characters."), true);
+          return null;
+        }
+        return done(text);
+      });
+    }
+
+    function bindEvents() {
+      var st = state();
+      var els = st.els;
+      if (!els.overviewControls && !els.switcher && !els.search) return;
+      if (els.switcher) {
+        els.switcher.addEventListener("change", function () {
+          var next = st.workspaces.filter(function (w) { return w.provider_org_id === els.switcher.value; })[0];
+          if (next) app.selectWorkspace(next, false);
+          else { st.active = null; app.fillSwitcher(); }
+        });
+      }
+      if (els.overviewControls) {
+        els.overviewControls.addEventListener("submit", function (event) {
+          event.preventDefault();
+          if (!st.active) return;
+          var period = parseInt((el("provider-period") || {}).value || "30", 10);
+          st.query.periodDays = (!isFinite(period) || period < 1 || period > 366) ? 30 : period;
+          st.query.timezone = String((el("provider-timezone") || {}).value || "UTC").trim() || "UTC";
+          st.query.currency = String((el("provider-currency") || {}).value || "USD").trim().toUpperCase() || "USD";
+          app.updateUrl(true);
+          loadAll(st.activeToken, st.active.provider_org_id, st.activeSignal);
+        });
+      }
+      if (els.search) {
+        els.search.addEventListener("input", function () {
+          if (st.searchTimer) clearTimeout(st.searchTimer);
+          var value = els.search.value;
+          st.searchTimer = setTimeout(function () {
+            if (!st.active) return;
+            st.query.q = value.trim();
+            st.query.cursor = "";
+            st.query.status = els.statusFilter ? els.statusFilter.value : "";
+            st.cursorStack = [];
+            app.updateUrl(true);
+            loadCustomers(st.activeToken, st.active.provider_org_id);
+          }, 300);
+        });
+      }
+      if (els.statusFilter) {
+        els.statusFilter.addEventListener("change", function () {
+          if (!st.active) return;
+          st.query.status = els.statusFilter.value;
+          st.query.cursor = "";
+          st.cursorStack = [];
+          app.updateUrl(true);
+          loadCustomers(st.activeToken, st.active.provider_org_id);
+        });
+      }
+      if (els.next) {
+        els.next.addEventListener("click", function () {
+          if (!st.active || !st.cache.customers || !st.cache.customers.next_cursor) return;
+          st.cursorStack.push(st.query.cursor || "");
+          st.query.cursor = st.cache.customers.next_cursor;
+          app.updateUrl(true);
+          loadCustomers(st.activeToken, st.active.provider_org_id);
+        });
+      }
+      if (els.prev) {
+        els.prev.addEventListener("click", function () {
+          if (!st.active || !st.cursorStack.length) return;
+          st.query.cursor = st.cursorStack.pop() || "";
+          app.updateUrl(true);
+          loadCustomers(st.activeToken, st.active.provider_org_id);
+        });
+      }
+      if (els.detailBack) els.detailBack.addEventListener("click", closeCustomer);
+
+      app.rootNode.addEventListener("click", function (event) {
+        var target = event.target;
+        if (!target || !target.closest) return;
+        var filterLink = target.closest("[data-provider-filter-link]");
+        if (filterLink) {
+          event.preventDefault();
+          var url = new URL(filterLink.getAttribute("href"), location.origin);
+          st.query.status = url.searchParams.get("status") || "";
+          st.query.view = "customers";
+          st.query.q = "";
+          st.query.cursor = "";
+          st.cursorStack = [];
+          var p = parseInt(url.searchParams.get("period_days") || "", 10);
+          if (isFinite(p) && p >= 1 && p <= 366) st.query.periodDays = p;
+          if (url.searchParams.get("timezone")) st.query.timezone = url.searchParams.get("timezone");
+          if (url.searchParams.get("currency")) st.query.currency = url.searchParams.get("currency");
+          app.fillControls();
+          app.updateUrl(true);
+          loadCustomers(st.activeToken, st.active.provider_org_id);
+          if (els.customers && els.customers.scrollIntoView) els.customers.scrollIntoView({ block: "start" });
+          return;
+        }
+        var opener = target.closest("[data-customer-open]");
+        if (opener) { openCustomer(opener.getAttribute("data-customer-open"), true); return; }
+        var handoff = target.closest("[data-handoff]");
+        if (handoff) {
+          performHandoff(handoff.getAttribute("data-handoff"), handoff.getAttribute("data-object-id"),
+            handoff.getAttribute("data-object-kind") || "");
+          return;
+        }
+        var quoteAction = target.closest("[data-quote-action]");
+        if (quoteAction && st.active) {
+          var action = quoteAction.getAttribute("data-quote-action");
+          var quoteId = quoteAction.getAttribute("data-quote-id");
+          promptReason("cloud-provider-quote-reason-prompt", "Reason for this quote action", function (reason) {
+            var token = st.activeToken, providerId = st.active.provider_org_id;
+            return app.api.request("/" + encodeURIComponent(providerId) + "/quotes/" + encodeURIComponent(quoteId) + "/" + action,
+              { method: "POST", body: { reason: reason } }).then(function () {
+                if (!app.isCurrent(token, providerId)) return;
+                setStatus(tr("cloud-provider-quote-updated", "Quote updated."));
+                loadBilling(token, providerId);
+                if (st.query.customerId) openCustomer(st.query.customerId, false);
+              }).catch(function (error) { app.handleError(error, token, providerId); });
+          });
+          return;
+        }
+        var retry = target.closest("[data-retry-sync]");
+        if (retry && st.active) {
+          var customerId = retry.getAttribute("data-customer-id");
+          promptReason("cloud-provider-retry-prompt", "Reason for this safe retry", function (reason) {
+            var token = st.activeToken, providerId = st.active.provider_org_id;
+            return app.api.request("/" + encodeURIComponent(providerId) + "/customers/" + encodeURIComponent(customerId) + "/retry",
+              { method: "POST", body: { reason: reason } }).then(function () {
+                if (!app.isCurrent(token, providerId)) return;
+                setStatus(tr("cloud-provider-retry-done", "Safe retry queued."));
+                if (st.query.customerId) openCustomer(st.query.customerId, false);
+              }).catch(function (error) { app.handleError(error, token, providerId); });
+          });
+          return;
+        }
+        var revoke = target.closest("[data-grant-revoke]");
+        if (revoke && st.active) {
+          var grantId = revoke.getAttribute("data-grant-revoke");
+          promptReason("cloud-provider-grant-revoke-prompt", "Reason for revoking this grant", function (reason) {
+            var token = st.activeToken, providerId = st.active.provider_org_id;
+            return app.api.request("/" + encodeURIComponent(providerId) + "/grants/" + encodeURIComponent(grantId) + "/revoke",
+              { method: "POST", body: { reason: reason } }).then(function () {
+                if (!app.isCurrent(token, providerId)) return;
+                setStatus(tr("cloud-provider-grant-revoked", "Grant revoked."));
+                loadGrants(token, providerId);
+              }).catch(function (error) { app.handleError(error, token, providerId); });
+          });
+          return;
+        }
+        var copy = target.closest("[data-copy-link]");
+        if (copy) {
+          var link = copy.getAttribute("data-copy-link");
+          if (navigator.clipboard && navigator.clipboard.writeText) {
+            navigator.clipboard.writeText(link).then(function () {
+              setStatus(tr("cloud-provider-link-copied", "Link copied"));
+            }).catch(function (error) { setStatus((error && error.message) || tr("cloud-provider-copy-failed", "Copy failed"), true); });
+          }
+        }
+      });
+
+      app.rootNode.addEventListener("submit", function (event) {
+        var form = event.target;
+        if (!st.active || !form || !form.id) return;
+        if (form.id === "provider-offer-form") {
+          event.preventDefault();
+          var token = st.activeToken, providerId = st.active.provider_org_id;
+          var body = {
+            plan: (el("provider-offer-plan") || {}).value || "",
+            name: (el("provider-offer-name") || {}).value || "",
+            amount: Number((el("provider-offer-amount") || {}).value),
+            currency: String((el("provider-offer-currency") || {}).value || "USD").toUpperCase(),
+            billing_period: (el("provider-offer-period") || {}).value || "monthly",
+            description: (el("provider-offer-description") || {}).value || "",
+            requirements: []
+          };
+          app.api.request("/" + encodeURIComponent(providerId) + "/offers", { method: "POST", body: body }).then(function () {
+            if (!app.isCurrent(token, providerId)) return;
+            setStatus(tr("cloud-provider-offer-published", "Offer published."));
+            loadProducts(token, providerId);
+          }).catch(function (error) { app.handleError(error, token, providerId); });
+        } else if (form.id === "provider-grant-form") {
+          event.preventDefault();
+          var grantToken = st.activeToken, grantProvider = st.active.provider_org_id;
+          var extra = String((el("provider-grant-extra") || {}).value || "").split(",").map(function (s) { return s.trim(); }).filter(Boolean);
+          var grantBody = {
+            user_email: (el("provider-grant-email") || {}).value || "",
+            role: (el("provider-grant-role") || {}).value || "sales",
+            extra_scopes: extra,
+            reason: (el("provider-grant-reason") || {}).value || ""
+          };
+          if (String(grantBody.reason).trim().length < 4) {
+            setStatus(tr("cloud-provider-reason-required", "Enter a reason of at least 4 characters."), true);
+            return;
+          }
+          app.api.request("/" + encodeURIComponent(grantProvider) + "/grants", { method: "POST", body: grantBody }).then(function () {
+            if (!app.isCurrent(grantToken, grantProvider)) return;
+            setStatus(tr("cloud-provider-grant-saved", "Grant saved."));
+            form.reset();
+            loadGrants(grantToken, grantProvider);
+          }).catch(function (error) { app.handleError(error, grantToken, grantProvider); });
+        }
+      });
+    }
+
+    return {
+      loadAll: loadAll,
+      loadCustomers: loadCustomers,
+      loadProducts: loadProducts,
+      loadBilling: loadBilling,
+      loadGrants: loadGrants,
+      openCustomer: openCustomer,
+      closeCustomer: closeCustomer,
+      performHandoff: performHandoff,
+      bindEvents: bindEvents
+    };
+  }
+
+  return { create: create };
+});

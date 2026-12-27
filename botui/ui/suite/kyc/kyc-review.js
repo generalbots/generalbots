@@ -70,11 +70,19 @@
         }
         var list = evidence.items.length
             ? '<ul class="kyc-evidence-list">' + evidence.items.map(function (item) {
-                return '<li class="kyc-evidence-item"><span class="kyc-evidence-reference">' +
-                    esc(item.reference) + '</span><span>' + esc(item.name) + '</span></li>';
+                var meta = M.stateLabel(item.state) +
+                    (item.expiry ? ' · ' + t('kyc-mvp-expires', 'Expires') + ': ' + esc(formatDate(item.expiry)) : '');
+                var openLink = item.image && item.image.indexOf('/suite/kyc/samples/') === 0
+                    ? ' <a class="kyc-evidence-link" target="_blank" rel="noopener" href="' +
+                        esc(item.image) + '">' + esc(t('kyc-mvp-open-evidence', 'Open evidence')) + '</a>'
+                    : '';
+                return '<li class="kyc-evidence-item" data-step-state="' + esc(item.state) + '">' +
+                    '<span class="kyc-evidence-reference">' + esc(item.reference) + '</span>' +
+                    '<span>' + esc(item.name) + openLink + '</span>' +
+                    '<span class="kyc-review-meta">' + esc(meta) + '</span></li>';
             }).join('') + '</ul>'
             : '<p class="kyc-review-evidence-note">' +
-                esc(t('xrm-kyc-no-documents', 'No identity document on file')) + '</p>';
+                esc(t('kyc-mvp-no-documents', 'No documents on file')) + '</p>';
         return '<section class="kyc-review-evidence" data-kyc-evidence="available">' +
             title + list + '<p class="kyc-review-evidence-note">' +
             esc(t('kyc-no-evidence',
@@ -145,7 +153,11 @@
                     esc(t('xrm-kyc-approve', 'Approve')) + '</button>' +
                     '<button type="button" class="kyc-btn kyc-btn-danger" ' +
                     'data-kyc-detail-action="reject">' +
-                    esc(t('xrm-kyc-reject', 'Reject')) + '</button></div>' +
+                    esc(t('xrm-kyc-reject', 'Reject')) + '</button>' +
+                    '<button type="button" class="kyc-btn" data-kyc-detail-action="flag">' +
+                    esc(t('kyc-mvp-flag', 'Flag')) + '</button>' +
+                    '<button type="button" class="kyc-btn" data-kyc-detail-action="add-document">' +
+                    esc(t('kyc-mvp-add-document', 'Add document')) + '</button></div>' +
                     (ready ? '' : '<p class="kyc-review-required" data-kyc-required-note ' +
                         'role="status">' + esc(t('kyc-checklist-required',
                             'Confirm every required check before deciding.')) + '</p>');
@@ -158,14 +170,21 @@
         var terminalLabel = t('kyc-review-time', 'Review recorded') + ': ' +
             formatDate(caseRow.decided_at || caseRow.completed_at);
         var summary = M.riskSummary(caseRow);
+        var liveness = caseRow.liveness_score == null ? '' :
+            '<p class="kyc-review-meta">' + esc(t('kyc-mvp-liveness-score', 'Liveness score')) + ': ' +
+            esc(Number(caseRow.liveness_score).toFixed(2)) + '</p>';
+        var flagged = M.flagSummary ? M.flagSummary(caseRow) : '';
         host.innerHTML = '<header class="kyc-review-head"><h2 tabindex="-1">' +
-            esc(caseRow.kind || t('xrm-kyc-heading', 'Identity check')) +
+            esc(caseRow.legal_name || caseRow.kind || t('xrm-kyc-heading', 'Identity check')) +
             '</h2><button type="button" class="kyc-btn" data-kyc-detail-close>' +
             esc(t('kyc-review-back', 'Back')) + '</button></header>' +
             '<p class="kyc-review-meta"><span class="kyc-badge ' +
             M.statusKey(caseRow.status) + '">' + esc(M.groupLabel(caseRow.status)) +
-            '</span> · ' + esc(formatDate(caseRow.created_at)) + '</p>' +
-            (summary ? '<p class="kyc-review-meta">' + esc(summary) + '</p>' : '') +
+            '</span>' + (caseRow.flagged ? ' <span class="kyc-badge pending">' +
+                esc(t('kyc-mvp-flagged-badge', 'Flagged')) + '</span>' : '') +
+            ' · ' + esc(formatDate(caseRow.created_at)) + '</p>' +
+            (summary ? '<p class="kyc-review-meta">' + esc(summary) + '</p>' : '') + liveness +
+            (flagged ? '<p class="kyc-review-meta">' + esc(flagged) + '</p>' : '') +
             '<h3>' + esc(t('kyc-review-guide', 'Guided review')) + '</h3>' +
             '<p class="kyc-review-guide-hint">' + esc(t('kyc-review-guide-hint',
                 'Confirm every required check before recording a decision.')) + '</p>' +
@@ -380,6 +399,14 @@
             if (event.target.closest('[data-kyc-detail-action="reject"]') &&
                 selectedId && canDecide()) {
                 if (window._kyc) window._kyc.rejectUser(selectedId);
+                return;
+            }
+            if (event.target.closest('[data-kyc-detail-action="flag"]') && selectedId && canDecide()) {
+                if (window.GBKycMvp) window.GBKycMvp.flagCase(selectedId);
+                return;
+            }
+            if (event.target.closest('[data-kyc-detail-action="add-document"]') && selectedId && canDecide()) {
+                if (window.GBKycMvp) window.GBKycMvp.openAddDocument(selectedId);
             }
         });
         document.addEventListener('change', function (event) {

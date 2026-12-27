@@ -278,6 +278,6 @@ CREATE SITE "crm", "bottemplates/apps/crud", "make a crm"
 
 ## See Also
 
-- [CREATE SITE Keyword](../../botbook/src/06-gbdialog/keyword-create-site.md)
-- [Autonomous Task AI](../../botbook/src/07-gbapp/autonomous-tasks.md)
+- [CREATE SITE Keyword](../../../../botbook/src/04-basic-scripting/keyword-create-site.md)
+- [Autonomous Task AI](../../../../botbook/src/02-architecture-packages/autonomous-tasks.md)
 - [HTMX Documentation](https://htmx.org/docs/)

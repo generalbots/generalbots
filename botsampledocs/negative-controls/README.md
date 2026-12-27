@@ -2,8 +2,8 @@
 
 The permanent negative controls are described in `../manifest.json` under
 `negative_controls`. They are also executable offline from the Rust botcheck
-`bottest-fidelity negative-controls` command and from
-`scripts/botcheck/tests/office_fidelity_certification.rs`:
+`office-fidelity negative-controls` command and from
+`scripts/botcheck/tests/regressions/office/office_fidelity_certification.rs`:
 
 | Control | Deliberate break | Required rejection |
 | --- | --- | --- |
@@ -16,6 +16,7 @@ The permanent negative controls are described in `../manifest.json` under
 | `NEG-PPTX-LAYOUT-REDIRECT` | Redirect slide 1 from `slideLayout1.xml` (master A) to the same-named `Title Only` `slideLayout4.xml` (master B); slide XML, text and object counts stay identical | Owner part, relationship chain, layout target before/after and non-zero failure at threshold `1` reported; paired native PowerPoint renders are pending desktop PowerPoint |
 | `NEG-XLSX-MISSING-CACHE-RELATION` | Remove the workbook `pivotCacheDefinition` relationship for `cacheId="0"` while the pivot table and cache parts remain | Targeted `pivot_cache` diagnostic naming `pivotTable1.xml`, `cacheId=0` and the missing cache relationship |
 | `NEG-XLSX-CHARTSHEET-MISCLASSIFIED` | Re-type Chart2's workbook relationship from `/chartsheet` to `/worksheet` for `xl/chartsheets/sheet1.xml` | Targeted `chartsheet` diagnostic naming Chart2, the chartsheet part and the misclassification |
+| `NEG-DOCX-SWAPPED-FOOTER` | Swap odd/even footer relationship targets in the three-section `sections_three_sections.docx` fixture with an inherited footer | Section binding diagnostic naming `section 2`, `pages 3-4`, `footer2.xml` and `footer3.xml` |
 | `NEG-DOCX-EXTERNAL-HYPERLINK-TARGET` | Change the declared inert hyperlink target in `word/_rels/document.xml.rels` from `https://example.invalid/contract` to `https://example.invalid/tampered` | Relationship-graph diagnostic naming `word/document.xml` and both targets; the allowed inert hyperlink must never drift silently |
 
 All negative controls must fail nonzero even at similarity threshold `1.0`.
@@ -32,13 +33,16 @@ The 200-file fallback archive is pinned at
 `6346bc44f0427e5e46ac377ffafd79f1e20552a5bd896fd4d9793acc93790084`.
 A missing local fixture fails explicitly; no synthetic replacement is used.
 
-Run one control alone with `--case <ID>` or all three together with the full
-`negative-controls` command. The maintained Rust checks also run every control
-alone (at threshold `0`) and inside the full 203-positive-control corpus
+Run one control alone with `--case <ID>` or every manifest control with the
+full `negative-controls` command. The maintained Rust checks also run every
+manifest control alone and inside the full 203-positive-control corpus
 (200 workday files plus the 3 pinned complex starters) at threshold `1`.
+The workday archive and local catalog are both hash-pinned in the manifest, and
+`office_corpus_catalog_audit.rs` verifies all 200 Office entries against the
+catalog hashes offline.
 
 Before/after machine-readable results for the 203 positive controls, the three
-negative controls and one legitimate edited case per format (including
-justified dependent XLSX cache updates) are committed in `../results/4247/`.
-Similarity scores in those reports are diagnostic only; semantic failures
-always produce a nonzero status.
+core #4247 negative controls and one legitimate edited case per format
+(including justified dependent XLSX cache updates) are committed in
+`../results/4247/`. Similarity scores in those reports are diagnostic only;
+semantic failures always produce a nonzero status.

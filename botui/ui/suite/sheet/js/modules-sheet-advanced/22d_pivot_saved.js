@@ -9,7 +9,6 @@
   var F = window.SheetPivotFields;
   var M = window.SheetPivotModel;
   var STORE_PREFIX = "gb-sheet-pivots:";
-
   function authHeaders(extra) {
     var headers = Object.assign({}, extra || {});
     var security = window.GBSecurity;
@@ -24,7 +23,6 @@
     }
     return headers;
   }
-
   function parseJson(response) {
     return response.json().catch(function () { return {}; }).then(function (data) {
       if (!response.ok) {
@@ -37,7 +35,6 @@
       return data || {};
     });
   }
-
   function postJson(url, body) {
     var options = {
       method: "POST",
@@ -49,7 +46,6 @@
       ? window.GBSession.fetch(url, options) : fetch(url, options);
     return request.then(parseJson);
   }
-
   function currentSheetId() {
     return (window.__LOADED_SHEET && window.__LOADED_SHEET.id) ||
       window.__SHEET_INITIAL_ID || "current";
@@ -115,25 +111,70 @@
     return found >= 0 ? sheet.worksheets[found] : null;
   }
 
+  var DISPLAY_AGG = /^(.*)\s+\((SUM|COUNT|COUNT_NUMBERS|COUNT NUMS|COUNTNUMS|COUNTNUMBERS|AVG|AVERAGE|MEAN|MIN|MAX)\)$/i;
+  function parseNativeField(name, field, sourceWs, parsedRange) {
+    var text = String(name || "").trim();
+    var agg = field ? mapAgg(field.aggregation) : "";
+    var match = DISPLAY_AGG.exec(text);
+    if (match) { text = match[1].trim(); agg = mapAgg(match[2]); }
+    var fieldId = "";
+    if (sourceWs && parsedRange && typeof field.index === "number") {
+      var col = parsedRange.c1 + Number(field.index);
+      if (col >= parsedRange.c1 && col <= parsedRange.c2) {
+        fieldId = "col:" + col;
+        var header = F.valueString(F.cell(sourceWs, parsedRange.r1, col));
+        if (header) text = header;
+      }
+    }
+    return { fieldId: fieldId, field: text, agg: agg || "SUM" };
+  }
+  function repairDefinition(definition, sourceWs, parsedRange) {
+    if (!definition || !sourceWs || !parsedRange) return definition;
+    var fields = F.extractFields(sourceWs, parsedRange);
+    function repair(item, isValue) {
+      if (!item) return item;
+      var copy = typeof item === "string" ? { field: item } : Object.assign({}, item);
+      var raw = typeof item === "string" ? item : (item.field || item.name || item.label || "");
+      var suffix = DISPLAY_AGG.exec(String(raw).trim());
+      var base = suffix ? suffix[1].trim() : raw;
+      var found = F.findField(fields, copy.fieldId) || F.findField(fields, raw) || F.findField(fields, base);
+      if (!found) return copy;
+      copy.fieldId = found.id;
+      copy.field = found.name;
+      copy.label = found.displayName || found.name;
+      if (isValue && suffix) copy.agg = mapAgg(suffix[2]);
+      return copy;
+    }
+    return Object.assign({}, definition, {
+      rows: (definition.rows || []).map(function (item) { return repair(item, false); }),
+      cols: (definition.cols || []).map(function (item) { return repair(item, false); }),
+      values: (definition.values || []).map(function (item) { return repair(item, true); }),
+      filters: (definition.filters || []).map(function (item) { return repair(item, false); }),
+    });
+  }
   function fromNativePivot(pivot, ws, wsIndex, sheet) {
     var srcName = pivot.source && pivot.source.sheet;
     var srcIndex = worksheetIndexByName(sheet, srcName);
     if (srcIndex < 0 && sheet && sheet.worksheets && sheet.worksheets.length === 1) srcIndex = 0;
-    var fields = Array.isArray(pivot.fields) ? pivot.fields : [];
-    var rows = [], cols = [], filters = [], values = [];
-    fields.forEach(function (field) {
-      var name = field.name || ("Column " + F.colName(field.index || 0));
-      if (field.axis === "row") rows.push({ field: name });
-      else if (field.axis === "column") cols.push({ field: name });
-      else if (field.axis === "page") filters.push({ field: name, operator: "include", values: [] });
-      else if (field.axis === "data") {
-        values.push({ field: name, agg: mapAgg(field.aggregation) });
-      }
-    });
-    var destIndex = typeof pivot.worksheet_index === "number" ? pivot.worksheet_index : wsIndex;
     var rangeText = pivot.source && pivot.source.range ? pivot.source.range : "";
     var sourceWs = srcIndex >= 0 && sheet.worksheets ? sheet.worksheets[srcIndex] : null;
     var parsed = F.parseRange(rangeText);
+    var fields = Array.isArray(pivot.fields) ? pivot.fields : [];
+    var rows = [], cols = [], filters = [], values = [];
+    fields.forEach(function (field) {
+      var rawName = field.name || ("Column " + F.colName(field.index || 0));
+      var match = DISPLAY_AGG.exec(rawName);
+      var parsedField = sourceWs && parsed ? parseNativeField(rawName, field, sourceWs, parsed) : {
+        fieldId: "", field: match ? match[1].trim() : rawName,
+        agg: mapAgg(field.aggregation || (match && match[2])),
+      };
+      var ref = { field: parsedField.field, fieldId: parsedField.fieldId, label: parsedField.field };
+      if (field.axis === "row") rows.push(ref);
+      else if (field.axis === "column") cols.push(ref);
+      else if (field.axis === "page") filters.push(Object.assign({ operator: "include", values: [] }, ref));
+      else if (field.axis === "data") values.push(Object.assign({ agg: parsedField.agg, format: "general", showAs: "none" }, ref));
+    });
+    var destIndex = typeof pivot.worksheet_index === "number" ? pivot.worksheet_index : wsIndex;
     var startCell = String(pivot.location || "A1").split(":")[0] || "A1";
     return {
       // #4216 — the commit response names the saved pivot `pivot:<sheet>:<name>`
@@ -170,6 +211,7 @@
     copy.sourceMissing = !src;
     var range = F.parseRange(copy.source.range);
     copy.sourceRangeValid = !!range;
+    if (copy.definition) copy.definition = repairDefinition(copy.definition, src, range);
     var fp = src && range ? F.fingerprint(src, range) : "";
     copy.currentFingerprint = fp;
     copy.stale = !!copy.sourceMissing || (!copy.sourceFingerprint && !copy.native) ||

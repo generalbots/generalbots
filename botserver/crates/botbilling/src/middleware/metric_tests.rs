@@ -6,7 +6,7 @@
 //! belongs to another quota. The order of the rules matters: `/chat/upload`
 //! is a message, not storage.
 
-use super::determine_metric_from_request;
+use super::{determine_metric_from_request, determine_quota_metric};
 use axum::body::Body;
 use axum::http::Request;
 
@@ -67,4 +67,40 @@ fn the_first_matching_rule_wins() {
     assert_eq!(metric("/api/conversation/file", "POST"), "Messages");
     // `/bot` beats `/kb` when both appear in the path.
     assert_eq!(metric("/api/bot/kb", "POST"), "Bots");
+}
+
+#[test]
+fn mail_build_and_invitation_paths_have_dedicated_metrics() {
+    assert_eq!(metric("/api/mail/send", "POST"), "EmailsPerDay");
+    assert_eq!(metric("/api/email", "POST"), "EmailsPerDay");
+    assert_eq!(metric("/api/build", "POST"), "BuildsPerDay");
+    assert_eq!(metric("/api/deploy/production", "POST"), "BuildsPerDay");
+    assert_eq!(metric("/api/invitations", "POST"), "Users");
+}
+
+#[test]
+fn enforcement_classifier_charges_actions_and_skips_health_reports_and_ws_handshakes() {
+    let classify = |path: &str, method: &str| {
+        let request = Request::builder()
+            .uri(path)
+            .method(method)
+            .body(Body::empty())
+            .expect("valid request");
+        determine_quota_metric(&request).map(|metric| format!("{metric:?}"))
+    };
+    assert_eq!(classify("/api/chat/message", "POST").as_deref(), Some("Messages"));
+    assert_eq!(classify("/api/chat/history/sessions", "GET").as_deref(), Some("ApiCalls"));
+    assert_eq!(classify("/api/xrm/deals", "GET").as_deref(), Some("ApiCalls"));
+    assert_eq!(classify("/api/mail/send", "POST").as_deref(), Some("EmailsPerDay"));
+    assert_eq!(classify("/api/build", "POST").as_deref(), Some("BuildsPerDay"));
+    assert_eq!(classify("/api/files/write", "POST").as_deref(), Some("UploadsPerHour"));
+    assert_eq!(classify("/api/files/list", "GET").as_deref(), Some("ApiCalls"));
+    assert_eq!(classify("/api/kb/docs", "POST").as_deref(), Some("KbDocuments"));
+    assert_eq!(classify("/ws/chat", "GET"), None);
+    assert_eq!(classify("/ws/default", "GET"), None);
+    assert_eq!(classify("/api/health", "GET"), None);
+    assert_eq!(classify("/api/cloud/plans", "GET"), None);
+    assert_eq!(classify("/api/organizations/current/stats", "GET"), None);
+    assert_eq!(classify("/api/ui/billing/dashboard/quotas", "GET"), None);
+    assert_eq!(classify("/", "GET"), None);
 }

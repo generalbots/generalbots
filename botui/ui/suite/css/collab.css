@@ -13,6 +13,10 @@
   cursor: default;
   font-style: italic;
 }
+.gb-follow-panel [role="menuitem"]:focus-visible {
+  box-shadow: var(--id-focus);
+  outline: none;
+}
 .collaborators {
   display: inline-flex;
   align-items: center;

@@ -75,9 +75,34 @@
     announceAdd(t("notes-add-failed", "Could not add the note. Check your connection and try again."));
   }
 
-  function update(failures, retry) {
+  function actionButton(label, onClick) {
+    var button = document.createElement("button");
+    button.type = "button";
+    button.className = "note-retry";
+    button.textContent = label;
+    button.addEventListener("click", onClick);
+    return button;
+  }
+
+  function update(failures, retry, conflicts, resolve) {
     var node = host();
     if (!node) return;
+    node.textContent = "";
+    var conflictKeys = Object.keys(conflicts || {});
+    if (conflictKeys.length && typeof resolve === "function") {
+      var key = conflictKeys[0];
+      node.hidden = false;
+      node.textContent = t("notes-conflict-note", "This note changed in another window. Your draft was kept.");
+      node.appendChild(document.createTextNode(" "));
+      node.appendChild(actionButton(t("notes-conflict-use-server", "Use server version"), function () {
+        resolve(key, true);
+      }));
+      node.appendChild(document.createTextNode(" "));
+      node.appendChild(actionButton(t("notes-conflict-keep-mine", "Retry my change"), function () {
+        resolve(key, false);
+      }));
+      return;
+    }
     var keys = Object.keys(failures || {});
     if (!keys.length) {
       node.hidden = true;
@@ -93,15 +118,10 @@
     if (keys.length > 1) {
       node.textContent += " " + t("notes-save-failed-more", "{count} notes need attention.", { count: keys.length });
     }
-    var button = document.createElement("button");
-    button.type = "button";
-    button.className = "note-retry";
-    button.textContent = t("action-retry", "Retry");
-    button.addEventListener("click", function () {
-      keys.forEach(function (key) { retry(key, failures[key]); });
-    });
     node.appendChild(document.createTextNode(" "));
-    node.appendChild(button);
+    node.appendChild(actionButton(t("action-retry", "Retry"), function () {
+      keys.forEach(function (key) { retry(key, failures[key]); });
+    }));
   }
 
   window.GBNotesStatus = {

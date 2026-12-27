@@ -79,6 +79,10 @@ pub const AGENT_LIMIT_REACHED: &str = "agent_limit_reached";
 /// The installed agent CLI acted without asking in the approval self-check;
 /// its chat turns are refused (params `agent`, `label`, `version`).
 pub const AGENT_UNSAFE_VERSION: &str = "agent_unsafe_version";
+/// Platform-funded LLM token/spend allowance reached (#4647).
+pub const LLM_BUDGET_EXCEEDED: &str = "llm_budget_exceeded";
+/// Platform-paid call refused because tenancy/budget could not be verified.
+pub const LLM_BUDGET_UNAVAILABLE: &str = "llm_budget_unavailable";
 
 // ── Refusals raised inside a provider turn ──────────────────────────────
 

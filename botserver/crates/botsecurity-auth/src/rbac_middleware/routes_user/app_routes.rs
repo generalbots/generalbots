@@ -94,6 +94,10 @@ pub(super) fn routes() -> Vec<RoutePermission> {
         // local-only removal. Default-deny returned 403 first, so removal could
         // never succeed; cataloguing POST lets the handler or 404 fallback run.
         RoutePermission::new("/api/apps/uninstall", "POST", ""),
+        // #4777 — per-user pin/pin state for the Store; default-deny must allow
+        // the authenticated GET/POST verbs before the handlers run.
+        RoutePermission::new("/api/apps/pin", "GET", ""),
+        RoutePermission::new("/api/apps/pin", "POST", ""),
         // Built-in MCP server for generated apps (#1676)
         RoutePermission::new("/api/mcp/**", "GET", ""),
         RoutePermission::new("/api/mcp/**", "POST", ""),
@@ -410,3 +414,8 @@ mod automations_catalogue_tests;
 #[cfg(test)]
 #[path = "app_routes_plugins_tests.rs"]
 mod plugin_catalogue_tests;
+
+// #4681/#4792 — docs story-patch route stays authenticated-user writable.
+#[cfg(test)]
+#[path = "app_routes_docs_story_tests.rs"]
+mod docs_story_route_tests;

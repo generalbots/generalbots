@@ -1225,3 +1225,7 @@ tasks-deadline-stage-grace = Напоминание о льготном пери
 tasks-deadline-stage-followup = Повторное напоминание
 tasks-deadline-stage-escalation = Эскалация
 tasks-deadline-stage-redistribute = Перераспределение
+tasks-allocation-loading = Загрузка часов по задачам на сегодня…
+tasks-allocation-selected = Выбранная задача
+tasks-allocation-task-today = { $minutes } сегодня
+tasks-allocation-current = Эта задача сейчас получает ваше рабочее время.

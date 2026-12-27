@@ -44,6 +44,20 @@
         return text;
     }
 
+    function publishGuidanceText() {
+        var guidance = window.VibePublishGuidance;
+        if (guidance && typeof guidance.summary === "function") return guidance.summary("website");
+        return "Static website publish limits: 256 MiB total, 4,000 files, " +
+            "25 MiB per file (the generalbots.org websites fit these limits). " +
+            "If a site exceeds a limit, trim the largest files/directories, " +
+            "set Publish directory to the static root (for example site), or " +
+            "offload large media to object storage/CDN, reference its URL in the " +
+            "site, and remove it from the published directory (git-backed repos " +
+            "can also mark large assets export-ignore in .gitattributes). Only " +
+            "files under Publish directory are published; rejection errors list " +
+            "actual bytes/files and the largest directories and files.";
+    }
+
     function frameworkList() {
         var kind = KINDS[state.kind];
         return (kind && FRAMEWORKS[kind.id]) || [];
@@ -165,6 +179,9 @@
             '<label class="vibe-np-label" for="vnpPublishRoot">' + esc(npText("vibe-publish-root-label", "Publish directory")) + "</label>" +
             '<input type="text" id="vnpPublishRoot" class="vibe-np-input" placeholder="' + esc(npText("vibe-publish-root-placeholder", "e.g. site")) + '" value="' + esc(state.publishRoot || "") + '">' +
             '<div class="vibe-np-hint">' + esc(npText("vibe-publish-root-hint", "Folder that contains index.html (or app.py). Leave empty to publish from the repository root.")) + "</div>" +
+            (kind.id === "website" ?
+                '<div class="vibe-publish-guidance" id="vnpPublishGuidance" role="note">' + esc(publishGuidanceText()) + "</div>"
+                : "") +
             '<label class="vibe-np-label">Env tier</label>' +
             '<div class="vibe-np-opts">' + optionHtml(TIERS, "tier") + "</div>" +
             (FRAMEWORKS[kind.id] ?

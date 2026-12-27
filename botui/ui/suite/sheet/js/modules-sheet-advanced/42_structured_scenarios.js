@@ -3,7 +3,8 @@
 (function () {
   const S = window.SheetStructured;
   const t = S.t;
-  const MAX_CELLS = 500;
+  const Shared = window.SheetStructuredScenariosShared;
+  const MAX_CELLS = Shared.MAX_CELLS;
   let activeDialog = null;
 
   function closeActive() {
@@ -57,74 +58,6 @@
     return node;
   }
 
-  function cellValueString(row, col) {
-    const value = S.cellValue(row, col);
-    return value == null ? "" : String(value);
-  }
-
-  // A ref list is either fully readable or rejected: no silent filtering.
-  function parseCellList(raw) {
-    const tokens = String(raw || "").split(/[\s,;]+/).filter(function (token) { return Boolean(token); });
-    const refs = [];
-    const invalid = [];
-    tokens.forEach(function (token) {
-      const pos = S.parseRef(token);
-      if (!pos) invalid.push(token);
-      else refs.push(S.refOf(pos.row, pos.col));
-    });
-    return { refs: refs, invalid: invalid };
-  }
-
-  function selectionRefs() {
-    const adapter = window.SheetAdvanced;
-    if (!adapter || typeof adapter.getSelection !== "function") return { refs: [], tooMany: false };
-    let selection = null;
-    try {
-      selection = adapter.getSelection();
-    } catch (_) {
-      selection = null;
-    }
-    if (!selection) return { refs: [], tooMany: false };
-    const rows = [Number(selection.startRow), Number(selection.endRow)];
-    const cols = [Number(selection.startCol), Number(selection.endCol)];
-    if (rows.concat(cols).some(function (value) { return !Number.isFinite(value); })) {
-      return { refs: [], tooMany: false };
-    }
-    const startRow = Math.max(0, Math.min(rows[0], rows[1]));
-    const endRow = Math.max(rows[0], rows[1]);
-    const startCol = Math.max(0, Math.min(cols[0], cols[1]));
-    const endCol = Math.max(cols[0], cols[1]);
-    if ((endRow - startRow + 1) * (endCol - startCol + 1) > MAX_CELLS) return { refs: [], tooMany: true };
-    const refs = [];
-    for (let row = startRow; row <= endRow; row += 1) {
-      for (let col = startCol; col <= endCol; col += 1) refs.push(S.refOf(row, col));
-    }
-    return { refs: refs, tooMany: false };
-  }
-
-  // Capture keeps every representable value: 0, false, negatives, decimals and
-  // blanks round-trip instead of falling back to an empty string by truthiness.
-  function capture(refs) {
-    return (refs || []).map(function (ref) {
-      const pos = S.parseRef(ref);
-      if (!pos) {
-        const error = new Error("invalid reference: " + ref);
-        error.ref = String(ref);
-        throw error;
-      }
-      return { ref: S.refOf(pos.row, pos.col), value: cellValueString(pos.row, pos.col) };
-    });
-  }
-
-  function refMessage(key, fallback, ref) {
-    return t(key, fallback, { ref: ref });
-  }
-
-  function valueOf(scenario, ref) {
-    const found = scenario.values.filter(function (item) { return item.ref === ref; })[0];
-    return found ? found.value : "";
-  }
-
   function applyScenario(entry, dialog, trigger) {
     const stored = trigger && trigger.__gbPending;
     const entries = stored && stored.length ? stored
@@ -157,46 +90,6 @@
       });
   }
 
-  function renderComparison(host, scenarios) {
-    host.innerHTML = "";
-    if (!scenarios.length) return;
-    const refs = [];
-    scenarios.forEach(function (scenario) {
-      scenario.values.forEach(function (item) {
-        if (refs.indexOf(item.ref) < 0) refs.push(item.ref);
-      });
-    });
-    const caption = element("h3", "ss-structured-subtitle");
-    caption.textContent = t("sheet-structured-scenario-compare", "Comparison");
-    caption.setAttribute("data-i18n", "sheet-structured-scenario-compare");
-    host.appendChild(caption);
-    const html = ["<table class=\"ss-structured-grid\"><thead><tr>"];
-    html.push("<th scope=\"col\">" + S.escapeHtml(t("sheet-structured-scenario-cell", "Cell")) + "</th>");
-    scenarios.forEach(function (scenario) {
-      html.push("<th scope=\"col\">" + S.escapeHtml(scenario.name) + "</th>");
-    });
-    html.push("<th scope=\"col\">" + S.escapeHtml(t("sheet-structured-scenario-current", "Current")) + "</th>");
-    html.push("</tr></thead><tbody>");
-    refs.forEach(function (ref) {
-      const pos = S.parseRef(ref);
-      html.push("<tr><th scope=\"row\">" + S.escapeHtml(ref) + "</th>");
-      scenarios.forEach(function (scenario) {
-        html.push("<td>" + S.escapeHtml(valueOf(scenario, ref)) + "</td>");
-      });
-      html.push("<td>" + S.escapeHtml(pos ? cellValueString(pos.row, pos.col) : "") + "</td>");
-      html.push("</tr>");
-    });
-    html.push("</tbody></table>");
-    host.innerHTML = html.join("");
-  }
-
-  function scenarioLabel(entry) {
-    const count = entry.values.length;
-    return entry.description
-      ? entry.name + " — " + entry.description + " (" + count + ")"
-      : entry.name + " (" + count + ")";
-  }
-
   function render() {
     if (!activeDialog || !activeDialog.dialog.isConnected) return;
     const dialog = activeDialog;
@@ -214,7 +107,7 @@
         scenarios.forEach(function (entry) {
           const row = element("div", "ss-structured-list-row");
           const label = element("span");
-          label.textContent = scenarioLabel(entry);
+          label.textContent = Shared.scenarioLabel(entry);
           row.appendChild(label);
           const recall = button("sheet-structured-scenario-recall", "Apply", "ss-structured-btn");
           recall.addEventListener("click", function () {
@@ -227,17 +120,15 @@
           row.appendChild(recall);
           const remove = button("sheet-structured-scenario-delete", "Delete", "ss-structured-btn ss-structured-danger");
           remove.addEventListener("click", function () {
-            S.mutate(function (state) {
-              state.scenarios = state.scenarios.filter(function (item) { return item.id !== entry.id; });
-            });
-            render();
+            if (remove.disabled) return;
+            Shared.removeEntry(dialog, entry, remove, render);
           });
           row.appendChild(remove);
           list.appendChild(row);
         });
       }
     }
-    if (comparison) renderComparison(comparison, scenarios);
+    if (comparison) Shared.renderComparison(comparison, scenarios);
   }
 
   function open() {
@@ -245,6 +136,15 @@
     const dialog = S.createDialog("sheet-structured-scenarios", "Scenarios");
     activeDialog = dialog;
     dialog.body.appendChild(S.previewNote());
+    if (Shared.isShared()) {
+      dialog.body.appendChild(S.localNote(
+        "sheet-structured-scenario-shared-note",
+        "Saved scenarios live in this workbook and are shared across sessions."));
+    } else {
+      dialog.body.appendChild(S.localNote(
+        "sheet-structured-local-note",
+        "Local only — kept in this browser, not saved to the workbook."));
+    }
     const scope = S.scopeLine(0);
     dialog.body.appendChild(scope);
     dialog.scopeNode = scope;
@@ -296,7 +196,7 @@
     dialog.body.appendChild(comparison);
 
     let refs = [];
-    const initial = selectionRefs();
+    const initial = Shared.selectionRefs();
     if (initial.tooMany) {
       showError(cellsError, t("sheet-structured-scenario-too-many", "Select at most {count} cells.", { count: String(MAX_CELLS) }));
     } else {
@@ -307,12 +207,12 @@
       cellsHost.innerHTML = "";
       refs.forEach(function (ref) {
         const pos = S.parseRef(ref);
-        const value = pos ? cellValueString(pos.row, pos.col) : "";
+        const value = pos ? (S.cellValue(pos.row, pos.col) == null ? "" : String(S.cellValue(pos.row, pos.col))) : "";
         const shown = value === "" ? t("sheet-structured-scenario-empty-value", "empty") : value;
         const chip = element("button", "scenario-cell-chip ss-structured-btn");
         chip.type = "button";
         chip.textContent = ref + " · " + shown + " ×";
-        chip.setAttribute("aria-label", refMessage("sheet-structured-scenario-remove", "Remove {ref}", ref));
+        chip.setAttribute("aria-label", Shared.refMessage("sheet-structured-scenario-remove", "Remove {ref}", ref));
         chip.addEventListener("click", function () {
           refs = refs.filter(function (item) { return item !== ref; });
           showError(cellsError, "");
@@ -325,7 +225,7 @@
     }
 
     function addCells() {
-      const parsed = parseCellList(addInput.value);
+      const parsed = Shared.parseCellList(addInput.value);
       if (!parsed.refs.length && !parsed.invalid.length) {
         showError(cellsError, t("sheet-structured-scenario-enter-cells", "Enter at least one cell reference."));
         addInput.focus();
@@ -333,7 +233,7 @@
       }
       if (parsed.invalid.length) {
         showError(cellsError, parsed.invalid.map(function (ref) {
-          return refMessage("sheet-structured-scenario-invalid-ref", "Cell “{ref}” was not found. Check the reference.", ref);
+          return Shared.refMessage("sheet-structured-scenario-invalid-ref", "Cell “{ref}” was not found. Check the reference.", ref);
         }).join(" "));
         addInput.focus();
         return;
@@ -346,7 +246,7 @@
       });
       if (duplicates.length) {
         showError(cellsError, duplicates.map(function (ref) {
-          return refMessage("sheet-structured-scenario-duplicate-ref", "Cell “{ref}” is already in the list.", ref);
+          return Shared.refMessage("sheet-structured-scenario-duplicate-ref", "Cell “{ref}” is already in the list.", ref);
         }).join(" "));
         addInput.focus();
         return;
@@ -375,6 +275,7 @@
 
     const save = button("sheet-structured-scenario-save", "Save scenario", "ss-structured-btn ss-structured-primary");
     save.addEventListener("click", function () {
+      if (save.disabled) return;
       showError(nameError, "");
       showError(cellsError, "");
       const name = nameInput.value.trim();
@@ -406,9 +307,9 @@
       }
       let values;
       try {
-        values = capture(refs);
+        values = Shared.capture(refs);
       } catch (error) {
-        showError(cellsError, refMessage("sheet-structured-scenario-invalid-ref", "Cell “{ref}” was not found. Check the reference.", error.ref));
+        showError(cellsError, Shared.refMessage("sheet-structured-scenario-invalid-ref", "Cell “{ref}” was not found. Check the reference.", error.ref));
         addInput.focus();
         return;
       }
@@ -418,18 +319,19 @@
         description: descriptionInput.value.trim(),
         values: values,
       };
-      const next = S.state();
-      next.scenarios.push(entry);
-      if (S.save(next) !== true) {
-        const message = t("sheet-structured-scenario-store-failed", "Could not save the scenario in this browser. Try again.");
-        dialog.setStatus(message, true);
-        S.notify(message, true);
-        nameInput.focus();
-        return;
-      }
-      resetFields();
-      dialog.setStatus(t("sheet-structured-scenario-saved", "Scenario {name} saved.", { name: name }), false);
-      render();
+      Shared.persistEntry(dialog, entry, save, {
+        onSaved: function (savedEntry, shared) {
+          resetFields();
+          const message = shared
+            ? t("sheet-structured-scenario-saved", "Scenario {name} saved.", { name: savedEntry.name })
+            : t("sheet-structured-scenario-saved-local", "Scenario {name} saved in this browser only. Save the workbook to share it across sessions.", { name: savedEntry.name });
+          dialog.setStatus(message, false);
+          render();
+        },
+        onError: function () {
+          nameInput.focus();
+        },
+      });
     });
     dialog.footer.appendChild(save);
     addButton.addEventListener("click", addCells);
@@ -440,8 +342,9 @@
     });
     renderCells();
     render();
+    Shared.loadFromWorkbook(dialog, render);
     nameInput.focus();
   }
 
-  window.SheetStructuredScenarios = { open: open, apply: applyScenario, capture: capture };
+  window.SheetStructuredScenarios = { open: open, apply: applyScenario, capture: Shared.capture };
 })();

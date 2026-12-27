@@ -286,6 +286,39 @@ pub(super) async fn boot(args: Vec<String>) -> std::io::Result<()> {
             let seed_pool = app_state.conn.clone();
             tokio::spawn(async move {
                 botsampledata::seed_drive_fiscal(&seed_pool, drive.as_ref()).await;
+                #[cfg(feature = "slides")]
+                {
+                    // #4776 — fresh sample tenants get the deterministic four-slide
+                    // MVP deck (idempotent: reruns leave the stored deck untouched).
+                    let adapter =
+                        crate::slides::drive_adapter::DriveOpsAdapter(drive.clone());
+                    let owner = botsampledata::sample::SAMPLE_USER_ID.to_string();
+                    let branch = botsampledata::sample::SAMPLE_BRANCH_ID.to_string();
+                    if let Err(error) =
+                        crate::slides::mvp_fixture::seed_sample_deck(&adapter, &owner, &branch, "en")
+                            .await
+                    {
+                        log::warn!("botsampledata: Slides sample deck seeding skipped: {error}");
+                    }
+                }
+                #[cfg(feature = "sheet")]
+                {
+                    // #4774 — fresh sample tenants get the deterministic Q3 Sales
+                    // workbook (idempotent: reruns leave the stored workbook untouched).
+                    let adapter = std::sync::Arc::new(
+                        crate::sheet::drive_adapter::DriveOpsAdapter(drive.clone()),
+                    ) as std::sync::Arc<dyn crate::sheet::state::DriveOps>;
+                    let sheet_state = crate::sheet::state::SheetState::new(Some(adapter));
+                    let owner = botsampledata::sample::SAMPLE_USER_ID.to_string();
+                    if let Err(error) =
+                        crate::sheet::fixture::ensure_q3_sales_fixture(&sheet_state, &owner, "en")
+                            .await
+                    {
+                        log::warn!(
+                            "botsampledata: Sheet Q3 Sales sample seeding skipped: {error}"
+                        );
+                    }
+                }
             });
         }
     } else {

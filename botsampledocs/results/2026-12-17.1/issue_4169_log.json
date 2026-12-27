@@ -123,8 +123,8 @@
           }
         ]
       },
-      "verification_command": "cargo run --manifest-path scripts/botcheck/Cargo.toml --bin bottest-fidelity -- combined-controls --manifest botsampledocs/manifest.json --root . --json /tmp/combined-controls.json",
-      "test": "scripts/botcheck/tests/office_fidelity_4246.rs::combined_controls_report_green_and_failing_mutation_per_combined_case"
+      "verification_command": "cargo run --manifest-path scripts/botcheck/Cargo.toml --bin office-fidelity -- combined-controls --manifest botsampledocs/manifest.json --root . --json /tmp/combined-controls.json",
+      "test": "scripts/botcheck/tests/regressions/office/office_combined_corpus_controls.rs::combined_controls_report_green_and_failing_mutation_per_combined_case"
     },
     {
       "issue": 4169,
@@ -228,8 +228,8 @@
           }
         ]
       },
-      "verification_command": "cargo run --manifest-path scripts/botcheck/Cargo.toml --bin bottest-fidelity -- combined-controls --manifest botsampledocs/manifest.json --root . --json /tmp/combined-controls.json",
-      "test": "scripts/botcheck/tests/office_fidelity_4246.rs::combined_controls_report_green_and_failing_mutation_per_combined_case"
+      "verification_command": "cargo run --manifest-path scripts/botcheck/Cargo.toml --bin office-fidelity -- combined-controls --manifest botsampledocs/manifest.json --root . --json /tmp/combined-controls.json",
+      "test": "scripts/botcheck/tests/regressions/office/office_combined_corpus_controls.rs::combined_controls_report_green_and_failing_mutation_per_combined_case"
     },
     {
       "issue": 4169,
@@ -265,7 +265,7 @@
         "part": "ppt/slides/slide2.xml",
         "from": "name=\"Cropped photo\"",
         "to": "name=\"Deleted cropped photo\"",
-        "expected_category": "picture",
+        "expected_category": "picture_removed",
         "expected_objects": [
           "ppt/slides/slide2.xml"
         ],
@@ -378,8 +378,8 @@
           }
         ]
       },
-      "verification_command": "cargo run --manifest-path scripts/botcheck/Cargo.toml --bin bottest-fidelity -- combined-controls --manifest botsampledocs/manifest.json --root . --json /tmp/combined-controls.json",
-      "test": "scripts/botcheck/tests/office_fidelity_4246.rs::combined_controls_report_green_and_failing_mutation_per_combined_case"
+      "verification_command": "cargo run --manifest-path scripts/botcheck/Cargo.toml --bin office-fidelity -- combined-controls --manifest botsampledocs/manifest.json --root . --json /tmp/combined-controls.json",
+      "test": "scripts/botcheck/tests/regressions/office/office_combined_corpus_controls.rs::combined_controls_report_green_and_failing_mutation_per_combined_case"
     }
   ],
   "summary": {

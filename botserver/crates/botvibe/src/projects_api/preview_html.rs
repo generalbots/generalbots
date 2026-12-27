@@ -184,6 +184,101 @@ fn uri_has_scheme(value: &str) -> bool {
     false
 }
 
+fn named_html_entity(name: &str) -> Option<char> {
+    match name {
+        "amp" => Some('&'),
+        "lt" => Some('<'),
+        "gt" => Some('>'),
+        "quot" => Some('"'),
+        "apos" => Some('\''),
+        "nbsp" => Some('\u{a0}'),
+        _ => None,
+    }
+}
+
+/// Decode the HTML character references browsers decode in attribute values
+/// before resolving a URL. A query such as `items?a=1&amp;b=2` is an ordinary
+/// HTML spelling of `items?a=1&b=2`; encoding the raw `&amp;` into the proxy
+/// `path=` parameter would otherwise send a literal `&amp;` upstream.
+fn parse_html_entity(rest: &str) -> Option<(char, usize)> {
+    let bytes = rest.as_bytes();
+    if bytes.len() < 3 || bytes[0] != b'&' {
+        return None;
+    }
+    if bytes[1] == b'#' {
+        let mut i = 2;
+        let radix = if i < bytes.len() && (bytes[i] == b'x' || bytes[i] == b'X') {
+            i += 1;
+            16
+        } else {
+            10
+        };
+        let start = i;
+        while i < bytes.len() {
+            let b = bytes[i];
+            let digit = if radix == 16 {
+                b.is_ascii_hexdigit()
+            } else {
+                b.is_ascii_digit()
+            };
+            if !digit {
+                break;
+            }
+            i += 1;
+        }
+        if i == start || i >= bytes.len() || bytes[i] != b';' {
+            return None;
+        }
+        let code = u32::from_str_radix(&rest[start..i], radix).ok()?;
+        if code == 0 {
+            return None;
+        }
+        return char::from_u32(code).map(|ch| (ch, i + 1));
+    }
+    let semi = rest.find(';')?;
+    if semi < 2 {
+        return None;
+    }
+    named_html_entity(&rest[1..semi]).map(|ch| (ch, semi + 1))
+}
+
+fn decode_html_entities(value: &str) -> String {
+    if !value.contains('&') {
+        return value.to_string();
+    }
+    let mut out = String::with_capacity(value.len());
+    let mut i = 0;
+    while i < value.len() {
+        let rest = &value[i..];
+        if rest.starts_with('&') {
+            if let Some((ch, consumed)) = parse_html_entity(rest) {
+                out.push(ch);
+                i += consumed;
+                continue;
+            }
+        }
+        let ch = rest.chars().next().unwrap_or('&');
+        out.push(ch);
+        i += ch.len_utf8();
+    }
+    out
+}
+
+fn escape_html_attr(value: &str) -> String {
+    let mut out = String::with_capacity(value.len());
+    for ch in value.chars() {
+        match ch {
+            '&' => out.push_str("&amp;"),
+            '"' => out.push_str("&quot;"),
+            '\'' => out.push_str("&#39;"),
+            '<' => out.push_str("&lt;"),
+            '>' => out.push_str("&gt;"),
+            other => out.push(other),
+        }
+    }
+    out
+}
+
 /// Split a URL into `(path, query-with-?, hash-with-#)`.
 fn split_url(value: &str) -> (&str, &str, &str) {
     let (without_hash, hash) = match value.find('#') {
@@ -264,7 +359,8 @@ fn resolve_relative(value: &str, document_path: &str) -> ResolvedUrl {
 }
 
 pub(crate) fn rewrite_url_value(value: &str, proxy_base: &str, document_path: &str) -> String {
-    let trimmed = value.trim();
+    let decoded = decode_html_entities(value);
+    let trimmed = decoded.trim();
     if trimmed.is_empty()
         || trimmed.starts_with('#')
         || trimmed.starts_with("//")
@@ -274,11 +370,12 @@ pub(crate) fn rewrite_url_value(value: &str, proxy_base: &str, document_path: &s
         return value.to_string();
     }
     let resolved = resolve_relative(trimmed, document_path);
+    let escaped_hash = escape_html_attr(&resolved.hash);
     let mut out = String::with_capacity(
-        proxy_base.len() + resolved.path_query.len() + resolved.hash.len() + 16,
+        proxy_base.len() + resolved.path_query.len() + escaped_hash.len() + 16,
     );
     out.push_str(proxy_base);
     out.push_str(&urlencode_path(&resolved.path_query));
-    out.push_str(&resolved.hash);
+    out.push_str(&escaped_hash);
     out
 }

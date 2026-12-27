@@ -58,6 +58,8 @@ fn shape(
             shape_type: Some("rectangle".to_string()),
             chart_data: None,
             table_data: None,
+            text_run: None,
+            paragraphs: Vec::new(),
         },
         style: ElementStyle {
             fill: Some(fill.to_string()),
@@ -74,6 +76,9 @@ fn shape(
             color: None,
             line_height: None,
             border_radius: None,
+            rtl: None,
+            bullet: None,
+            font_scale: None,
         },
         animations: vec![],
         z_index: index,
@@ -120,6 +125,8 @@ fn text_box(
             shape_type: None,
             chart_data: None,
             table_data: None,
+            text_run: None,
+            paragraphs: Vec::new(),
         },
         style: ElementStyle {
             fill: None,
@@ -140,6 +147,9 @@ fn text_box(
             color: Some(box_spec.color.unwrap_or(&theme.colors.text).to_string()),
             line_height: Some(1.3),
             border_radius: None,
+            rtl: None,
+            bullet: None,
+            font_scale: None,
         },
         animations: vec![],
         z_index: index,
@@ -291,6 +301,7 @@ pub fn create_poster_slide(theme: &PresentationTheme) -> Slide {
         transition: None,
         transition_config: None,
         media: None,
+        diagrams: Vec::new(),
     }
 }
 

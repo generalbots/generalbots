@@ -19,7 +19,7 @@ use botcore::WorkClass;
 use std::sync::Arc;
 use uuid::Uuid;
 
-fn reject_current_doc_id(id: Option<&str>) -> Result<(), (StatusCode, Json<serde_json::Value>)> {
+pub(crate) fn reject_current_doc_id(id: Option<&str>) -> Result<(), (StatusCode, Json<serde_json::Value>)> {
     if id == Some("current") {
         return Err((
             StatusCode::BAD_REQUEST,
@@ -31,12 +31,27 @@ fn reject_current_doc_id(id: Option<&str>) -> Result<(), (StatusCode, Json<serde
     Ok(())
 }
 
-/// #2530 — byte estimate of an already-deserialized save body. Re-serializing
+/// #2530 — byte estimate of an already-deserialized create body. Re-serializing
 /// just to measure it would allocate the buffer the gate exists to bound.
 fn save_payload_bytes(content: &str, title: &str, mode: Option<&str>) -> u64 {
     (content.len() as u64)
         .saturating_add(title.len() as u64)
         .saturating_add(mode.map_or(0, str::len) as u64)
+}
+
+/// #4828 — resolve the body this request writes. A compact `block_patch` is
+/// applied to the stored document under the same version gate; legacy
+/// whole-body and `append` callers keep their historical content path.
+async fn save_content(
+    state: &DocState,
+    namespace: &str,
+    doc_id: &str,
+    req: &DocsSaveRequest,
+) -> Result<String, (StatusCode, Json<serde_json::Value>)> {
+    if req.block_patch.is_some() {
+        return super::save_block_patch::patch_content(state, namespace, doc_id, req).await;
+    }
+    Ok(effective_content(state, namespace, doc_id, &req.content, req.mode.as_deref()).await)
 }
 
 /// The namespace a save must write to (#3010, #3014).
@@ -47,7 +62,7 @@ fn save_payload_bytes(content: &str, title: &str, mode: Option<&str>) -> u64 {
 /// viewer gets `None` and the handler refuses the write: silently writing a
 /// divergent private copy is not acceptable either, because two
 /// collaborators would then edit two different bodies of one document.
-async fn save_namespace(state: &DocState, user: &DocUser, doc_id: &str) -> Option<String> {
+pub(crate) async fn save_namespace(state: &DocState, user: &DocUser, doc_id: &str) -> Option<String> {
     let user_id = user.id().to_string();
     if load_document_from_drive(state, &user_id, doc_id)
         .await
@@ -59,7 +74,7 @@ async fn save_namespace(state: &DocState, user: &DocUser, doc_id: &str) -> Optio
     }
     let role = super::export::export_acl::shared_write_role(state, user, doc_id)?;
     if role.satisfies(crate::access_control::Action::Edit) {
-        super::export::export_acl::shared_owner_namespace(state, user, doc_id)
+        super::export::export_acl::shared_owner_namespace(state, user, doc_id).await
     } else {
         None
     }
@@ -107,7 +122,7 @@ pub async fn handle_docs_save(
     reject_current_doc_id(req.id.as_deref())?;
     let user_id = user.id().to_string();
     // #2530 — admit before resolving/appending the old body.
-    let payload_bytes = save_payload_bytes(&req.content, &req.title, req.mode.as_deref());
+    let payload_bytes = super::save_block_patch::request_payload_bytes(&req);
     let permit = admit(WorkClass::OfficeJsonSave, payload_bytes, Some(&user_id)).await?;
     log::debug!("docs save admitted: {}", permit.class().as_str());
     let doc_id = req.id.clone().unwrap_or_else(|| Uuid::new_v4().to_string());
@@ -121,8 +136,7 @@ pub async fn handle_docs_save(
         ));
     };
     let title = effective_title(&state, &namespace, &doc_id, &req.title).await;
-    let content =
-        effective_content(&state, &namespace, &doc_id, &req.content, req.mode.as_deref()).await;
+    let content = save_content(&state, &namespace, &doc_id, &req).await?;
 
     // #1138: archive the previous version before overwriting it.
     super::history::capture_snapshot(&state, &doc_id, &title, &content).await;
@@ -208,7 +222,7 @@ pub async fn handle_docs_get_by_id(
             // #3014 — a granted collaborator reads the document from the
             // owner's namespace, never from a widened path of their own.
             if let Some(owner_id) =
-                super::export::export_acl::shared_owner_namespace(&state, &user, &doc_id)
+                super::export::export_acl::shared_owner_namespace(&state, &user, &doc_id).await
             {
                 if let Ok(Some(doc)) = load_document_from_drive(&state, &owner_id, &doc_id).await {
                     super::history::capture_snapshot(&state, &doc.id, &doc.title, &doc.content)
@@ -300,7 +314,7 @@ pub async fn handle_get_document(
             // ACL resolver answers only with an explicit grant; without one
             // this stays the historical 404.
             if let Some(owner_id) =
-                super::export::export_acl::shared_owner_namespace(&state, &user, &doc_id)
+                super::export::export_acl::shared_owner_namespace(&state, &user, &doc_id).await
             {
                 if let Ok(Some(doc)) = load_document_from_drive(&state, &owner_id, &doc_id).await {
                     super::history::capture_snapshot(&state, &doc.id, &doc.title, &doc.content)
@@ -330,7 +344,7 @@ pub async fn handle_save_document(
     reject_current_doc_id(req.id.as_deref())?;
     let user_id = user.id().to_string();
     // #2530 — autosave delegates here, so this gate covers both entry points.
-    let payload_bytes = save_payload_bytes(&req.content, &req.title, req.mode.as_deref());
+    let payload_bytes = super::save_block_patch::request_payload_bytes(&req);
     let permit = admit(WorkClass::OfficeJsonSave, payload_bytes, Some(&user_id)).await?;
     log::debug!("docs autosave admitted: {}", permit.class().as_str());
     let doc_id = req.id.clone().unwrap_or_else(|| Uuid::new_v4().to_string());
@@ -342,8 +356,7 @@ pub async fn handle_save_document(
         ));
     };
     let title = effective_title(&state, &namespace, &doc_id, &req.title).await;
-    let content =
-        effective_content(&state, &namespace, &doc_id, &req.content, req.mode.as_deref()).await;
+    let content = save_content(&state, &namespace, &doc_id, &req).await?;
 
     // Autosave is the path the in-editor translate/format flows use; without
     // this snapshot the previous version never reached the undo stack and
@@ -430,29 +443,4 @@ pub async fn handle_delete_document(
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-    use botcore::{CgroupMemory, CgroupSource, MemoryAdmission, MemoryPolicy};
-
-    fn gate() -> MemoryAdmission {
-        MemoryAdmission::new(MemoryPolicy::from_ceiling(CgroupMemory {
-            limit_bytes: 4096 * 1024 * 1024,
-            current_bytes: None,
-            source: CgroupSource::V2,
-        }))
-    }
-
-    #[test]
-    fn save_payload_and_typed_cap_refusal() {
-        assert_eq!(save_payload_bytes("hello", "budget", Some("append")), 17);
-        assert_eq!(save_payload_bytes("hello", "", None), 5);
-        let bytes = save_payload_bytes(&"x".repeat(9 * 1024 * 1024), "salary", None);
-        let result = gate().try_admit(WorkClass::OfficeJsonSave, bytes);
-        assert!(result.is_err());
-        if let Err(error) = result {
-            assert_eq!(error.status_code(), StatusCode::PAYLOAD_TOO_LARGE);
-            assert_eq!(error.code(), "office_payload_too_large");
-            assert!(!error.json_body().to_string().contains("salary"));
-        }
-    }
-}
+mod tests;

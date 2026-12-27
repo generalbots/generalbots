@@ -161,8 +161,28 @@
   var keyboardBound = false;
   var serviceListenerBound = false;
 
+  function initViewTabs() {
+    var tabs = document.querySelectorAll(".monitoring-view-tab");
+    Array.prototype.forEach.call(tabs, function (tab) {
+      if (tab.hasAttribute("data-monitoring-tab-bound")) return;
+      tab.setAttribute("data-monitoring-tab-bound", "");
+      tab.addEventListener("click", function () {
+        Array.prototype.forEach.call(tabs, function (other) {
+          var active = other === tab;
+          other.classList.toggle("active", active);
+          other.setAttribute("aria-pressed", String(active));
+        });
+        var title = document.getElementById("page-title");
+        if (title) title.textContent = tab.textContent.trim();
+        var toggleBtn = document.getElementById("view-toggle");
+        if (toggleBtn) toggleBtn.hidden = tab.getAttribute("data-monitoring-tab") !== "overview";
+      });
+    });
+  }
+
   function initMonitoring() {
     initViewToggle();
+    initViewTabs();
     if (!serviceListenerBound) {
       serviceListenerBound = true;
       document.body.addEventListener("htmx:afterSwap", updateServiceStatusDots);

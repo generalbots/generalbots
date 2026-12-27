@@ -87,6 +87,7 @@ async fn concurrent_editors_conflict_and_reversed_write_completion_keeps_newest(
         tasks: newer_tasks,
         resources: resources.clone(),
         assignments: assignments.clone(),
+        ..OrgSnapshot::default()
     };
     let older_snapshot = OrgSnapshot {
         revision: 4,
@@ -94,6 +95,7 @@ async fn concurrent_editors_conflict_and_reversed_write_completion_keeps_newest(
         tasks: tasks.clone(),
         resources: resources.clone(),
         assignments: assignments.clone(),
+        ..OrgSnapshot::default()
     };
     let org_id = imported.project.organization_id;
     let mut grouped = HashMap::new();

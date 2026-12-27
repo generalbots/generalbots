@@ -12,10 +12,10 @@
 <polyline points="14 2 14 8 20 8"/> <line x1="12" y1="18" x2="12" y2="12"/>
 <line x1="9" y1="15" x2="15" y2="15"/> </svg>
 New </button>
-<button class="toolbar-btn" id="btn-open" hx-get="/api/ui/designer/files" hx-target="#file-list-content" hx-trigger="click" onclick="showModal('open-modal')" title="Open Dialog (Ctrl+O)" aria-label="Open Dialog"> <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+<button class="toolbar-btn" id="btn-open" type="button" onclick="openDesignerFiles()" title="Open Dialog (Ctrl+O)" aria-label="Open Dialog"> <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
 <path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/> </svg>
 Open </button>
-<button class="toolbar-btn primary" id="btn-save" hx-post="/api/ui/designer/save" hx-include="closest .gb-app" hx-indicator="#save-spinner" title="Save (Ctrl+S)"> <span class="htmx-indicator spinner" id="save-spinner"></span>
+<button class="toolbar-btn primary" id="btn-save" type="button" onclick="saveDesign()" title="Save (Ctrl+S)"> <span class="htmx-indicator spinner" id="save-spinner"></span>
 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"> <path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"/>
 <polyline points="17 21 17 13 7 13 7 21"/> <polyline points="7 3 7 8 15 8"/>
 </svg> Save
@@ -26,7 +26,7 @@ Open </button>
 <button class="toolbar-btn" id="btn-redo" title="Redo (Ctrl+Y)" onclick="redo()" aria-label="Redo" data-i18n-aria-label="action-redo"> <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
 <path d="M21 7v6h-6"/> <path d="M3 17a9 9 0 0 1 9-9 9 9 0 0 1 6 2.3L21 13"/>
 </svg> </button>
-<div class="toolbar-separator"></div> <button class="toolbar-btn" id="btn-run" hx-post="/api/ui/designer/validate" hx-include="closest .gb-app" title="Validate Dialog">
+<div class="toolbar-separator"></div> <button class="toolbar-btn" id="btn-run" type="button" onclick="validateDialog()" title="Validate Dialog">
 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"> <polygon points="5 3 19 12 5 21 5 3"/>
 </svg> Validate
 </button> <button class="toolbar-btn" id="btn-export" onclick="exportToBas()" title="Export as .bas">
@@ -49,7 +49,9 @@ Edit Text </button>
 <div class="gb-state gb-state-loading"><span class="gb-state-msg" data-i18n="status-loading">Loading…</span></div> <div class="gb-state gb-state-error"><span class="gb-state-msg" data-i18n="app-service-unavailable">Service unavailable</span></div>
 <script src="/suite/designer-file-context.js?v=1"></script>
 <script src="/suite/designer-inline-state.js?v=2"></script> <script src="/suite/designer-inline-nodes.js?v=2"></script>
-<script src="/suite/designer-inline-context-menu.js?v=2"></script> <script src="/suite/designer-inline-search.js?v=1"></script>
+<script src="/suite/designer-inline-context-menu.js?v=2"></script> <script src="/suite/designer-inline-graph.js?v=1"></script>
+<script src="/suite/designer-inline-files.js?v=1"></script>
+<script src="/suite/designer-inline-search.js?v=1"></script>
 <script src="/suite/js/entity-chat.js?v=1"></script>
 <script src="/suite/designer-inline-geometry.js?v=1"></script>
 <script src="/suite/designer-inline-hierarchy.js?v=1"></script>
@@ -187,6 +189,7 @@ Edit Text </button>
 </defs> </svg>
 <div class="canvas-inner" id="canvas-inner"> <!-- Nodes are rendered here dynamically -->
 </div> </div>
+<div class="designer-validation-panel" id="designer-validation-panel" role="status" aria-live="polite" hidden></div>
 <!-- Minimap --> <div class="minimap" id="minimap">
 <div class="minimap-viewport" id="minimap-viewport"></div> </div>
 </div> <!-- Magic AI Panel -->
@@ -248,19 +251,20 @@ Send to Back </div>
 Delete </div>
 </div> <!-- Open File Modal -->
 <div class="modal-overlay" id="open-modal"> <div class="modal">
-<div class="modal-header"> <span class="modal-title">Open Dialog File</span>
+<div class="modal-header"> <span class="modal-title" data-i18n="designer-files-title">Open Dialog File</span>
 <button class="modal-close" onclick="hideModal('open-modal')" data-i18n-aria-label="action-close" data-i18n-title="action-close"> <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="20" height="20">
 <line x1="18" y1="6" x2="6" y2="18"/> <line x1="6" y1="6" x2="18" y2="18"/>
 </svg> </button>
 </div> <div class="modal-body">
 <div class="file-list" id="file-list-content"> <div class="htmx-indicator" style="text-align: center; padding: 20px;">
-<div class="spinner" style="margin: 0 auto;"></div> <div style="margin-top: 8px; color: var(--text-secondary, #94a3b8);">Loading files...</div>
+<div class="spinner" style="margin: 0 auto;"></div> <div style="margin-top: 8px; color: var(--text-secondary, #94a3b8);" data-i18n="designer-files-loading">Loading dialogs…</div>
 </div> </div>
 </div> <div class="modal-footer">
-<button class="toolbar-btn" onclick="hideModal('open-modal')">Cancel</button> <button class="toolbar-btn primary" id="btn-open-selected" hx-get="/api/ui/designer/load" hx-include="closest .gb-app" hx-target="#canvas-inner" hx-swap="innerHTML" onclick="hideModal('open-modal')">
-Open </button>
+<button class="toolbar-btn" type="button" id="btn-fixture" onclick="openDesignerFixture()" data-i18n="designer-fixture-load">Load sample data</button>
+<button class="toolbar-btn" type="button" onclick="hideModal('open-modal')" data-i18n="action-cancel">Cancel</button> <button class="toolbar-btn primary" type="button" id="btn-open-selected" onclick="openSelectedFile()" data-i18n="designer-action-open">Open</button>
 </div> </div>
 </div> <!-- Hidden form for designer data -->
 <form id="designer-data" style="display: none;"> <input type="hidden" name="filename" id="current-filename" value="">
+<input type="hidden" id="dialog-id" name="id" value=""> <input type="hidden" id="dialog-name" name="name" value="">
 <textarea name="nodes" id="nodes-data"></textarea> <textarea name="connections" id="connections-data"></textarea>
 </form> <input type="hidden" id="selected-file" name="path" value="">

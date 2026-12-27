@@ -8,12 +8,33 @@
 //! collaborator grants (`crate::websocket::authorize_canvas_ws`), so it has to be
 //! the *same* id the Canvas REST handlers use. See [`canonical_user_id`].
 
-use axum::http::StatusCode;
+use axum::http::{header, HeaderMap, StatusCode};
 use axum::response::{IntoResponse, Response};
 use axum::Json;
 use botsecurity_core::canonical_identity;
 use botsecurity_core::verified_jwt::{verify_saas_jwt, JwtVerifyError};
 use serde::Deserialize;
+
+/// Reads the HttpOnly suite session cookie for the WebSocket upgrade.
+///
+/// Cookie-only sessions have no JS-readable token, so the socket authenticates
+/// from the same `gb-access-token` cookie the REST layer receives.
+pub fn token_from_cookie(headers: &HeaderMap) -> Option<String> {
+    let raw = headers.get(header::COOKIE)?.to_str().ok()?;
+    for part in raw.split(';') {
+        let Some((name, value)) = part.split_once('=') else {
+            continue;
+        };
+        if name.trim() != "gb-access-token" {
+            continue;
+        }
+        let token = value.trim().trim_matches('"');
+        if !token.is_empty() {
+            return Some(token.to_string());
+        }
+    }
+    None
+}
 
 #[derive(Debug, Deserialize, Default)]
 pub struct WsAuthQuery {
@@ -56,12 +77,35 @@ pub fn extract_user_from_token(token: &str) -> Result<(String, String), JwtVerif
     if token.trim().is_empty() {
         return Err(JwtVerifyError::Malformed);
     }
-    let verified = verify_saas_jwt(token)?;
-    let name = verified
-        .email
-        .clone()
-        .unwrap_or_else(|| verified.sub.clone());
-    Ok((canonical_user_id(&verified.sub)?, name))
+    match verify_saas_jwt(token) {
+        Ok(verified) => {
+            let name = verified
+                .email
+                .clone()
+                .unwrap_or_else(|| verified.sub.clone());
+            Ok((canonical_user_id(&verified.sub)?, name))
+        }
+        Err(error) => {
+            // Suite/cloud cookie sessions use an opaque `gb_*` server-issued
+            // token rather than a signed JWT. Accept it only when it is present
+            // in the verified login-session cache (which rehydrates after
+            // restarts); unknown or forged values keep the JWT refusal.
+            if let Some(entry) = botsecurity_core::lookup_session_cache(token) {
+                let subject = if entry.user_id.trim().is_empty() {
+                    entry.email.clone()
+                } else {
+                    entry.user_id.clone()
+                };
+                let name = if entry.email.trim().is_empty() {
+                    subject.clone()
+                } else {
+                    entry.email.clone()
+                };
+                return Ok((canonical_user_id(&subject)?, name));
+            }
+            Err(error)
+        }
+    }
 }
 
 /// Stable machine-readable code for a refusal, safe to log and to return.

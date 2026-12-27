@@ -118,7 +118,12 @@ fn passthrough_reconciles_charts_after_all_worksheets_are_patched() {
     );
     assert_contains(
         &passthrough,
-        "if !changed_cells.is_empty() {\n        super::xlsx_chart_cache::reconcile_chart_caches(&mut entries, sheet, &changed_cells)?;",
+        "if semantic_edit && !changed_cells.is_empty() {",
+        "cache reconciliation runs after changed cells are collected",
+    );
+    assert_contains(
+        &passthrough,
+        "super::xlsx_chart_cache::reconcile_chart_caches(&mut entries, sheet, &changed_cells)?;",
         "chart reconciliation runs after the worksheet loop",
     );
     let cell_patch = repo_file("botserver/crates/botsheet/src/storage/xlsx_cell_patch.rs");

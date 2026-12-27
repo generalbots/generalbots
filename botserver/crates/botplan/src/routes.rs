@@ -17,7 +17,7 @@ use axum::Router;
 pub fn configure_plan_routes() -> Router {
     Router::new()
         .route("/ws/plan/:plan_id", get(handle_plan_websocket))
-        .route("/api/plan", post(handle_create_plan))
+        .route("/api/plan", get(handle_list_plans).post(handle_create_plan))
         .route(
             "/api/plan/:plan_id/collaborators",
             get(handle_get_plan_collaborators),

@@ -26,6 +26,10 @@ fn cfb_fixture(stream_name: &str) -> Vec<u8> {
     bytes[0x20..0x22].copy_from_slice(&6u16.to_le_bytes());
     bytes[0x2C..0x30].copy_from_slice(&1u32.to_le_bytes());
     bytes[0x30..0x34].copy_from_slice(&1u32.to_le_bytes());
+    bytes[0x4C..0x50].copy_from_slice(&0u32.to_le_bytes());
+    let fat = &mut bytes[512..1024];
+    fat[0..4].copy_from_slice(&0xFFFF_FFFDu32.to_le_bytes());
+    fat[4..8].copy_from_slice(&0xFFFF_FFFEu32.to_le_bytes());
     let directory = &mut bytes[1024..1536];
     write_dir_entry(&mut directory[0..128], "Root Entry", 5);
     write_dir_entry(&mut directory[128..256], stream_name, 2);
@@ -72,8 +76,28 @@ fn sample_plan() -> MppPlanSnapshot {
         }],
         custom_fields,
     };
+    let predecessor = MppTaskSnapshot {
+        unique_id: 41,
+        name: "Prepared erection".to_string(),
+        duration_minutes: 480,
+        start_offset_minutes: 480,
+        finish_offset_minutes: 960,
+        outline_level: 1,
+        parent_unique_id: None,
+        shifts: vec![MppShiftSnapshot {
+            start_offset_minutes: 480,
+            finish_offset_minutes: 960,
+        }],
+        links: Vec::new(),
+        assignments: Vec::new(),
+        actual_start_offset_minutes: None,
+        actual_finish_offset_minutes: None,
+        actual_work_minutes: 0,
+        baselines: Vec::new(),
+        custom_fields: BTreeMap::new(),
+    };
     MppPlanSnapshot {
-        tasks: vec![task],
+        tasks: vec![task, predecessor],
         schedule: MppScheduleSnapshot {
             options: MppCalculationOptions {
                 calculation_mode: "automatic".to_string(),
@@ -201,10 +225,43 @@ fn round_trip_verification_accepts_complete_fixture_and_rejects_failures() {
 }
 
 #[test]
+fn round_trip_verification_rejects_inconsistent_or_duplicate_plans() {
+    let native = cfb_fixture("Project");
+    let record = verified_record(&native);
+    assert!(validate_mpp_plan_snapshot(&record.expected).is_empty());
+
+    let mut duplicate = record.clone();
+    if let Some(task) = duplicate.expected.tasks.first().cloned() {
+        duplicate.expected.tasks.push(task);
+    }
+    let failures = verify_mpp_round_trip(&duplicate, &native)
+        .expect_err("duplicate unique ids rejected");
+    assert!(failures
+        .iter()
+        .any(|failure| failure.contains("duplicate task unique id")));
+
+    let mut wrong_finish = record.clone();
+    wrong_finish.actual.schedule.project_finish_offset_minutes = 960;
+    let failures = verify_mpp_round_trip(&wrong_finish, &native)
+        .expect_err("recalculated finish mismatch rejected");
+    assert!(failures
+        .iter()
+        .any(|failure| failure.contains("does not match latest task finish")));
+
+    let mut missing_driver = record.clone();
+    missing_driver.expected.schedule.driving_path_unique_ids = vec![41, 999];
+    let failures = verify_mpp_round_trip(&missing_driver, &native)
+        .expect_err("driving path must reference real tasks");
+    assert!(failures
+        .iter()
+        .any(|failure| failure.contains("driving path references missing task")));
+}
+
+#[test]
 fn save_copy_seam_rejects_fake_outputs_and_preserves_original() {
     let original = cfb_fixture("Project");
     let mut edited = original.clone();
-    edited[100] = 7;
+    edited[1300] = 7;
     let artifact = deliver_mpp_copy(Uuid::from_u128(9), Some(&original), true, || Ok(edited.clone()))
         .expect("valid changed native copy accepted");
     assert!(artifact.independent_reader.native_cfb);

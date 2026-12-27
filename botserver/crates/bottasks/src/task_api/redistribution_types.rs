@@ -15,8 +15,10 @@ pub struct BackupCandidate {
     pub active: bool,
     pub same_branch: bool,
     pub skills: Vec<String>,
-    pub free_hours: f64,
+    pub free_hours: Option<f64>,
     pub blocked: bool,
+    #[serde(default)]
+    pub on_leave: bool,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
@@ -146,10 +148,6 @@ fn default_true() -> bool {
     true
 }
 
-fn default_weekly_hours() -> Option<f64> {
-    Some(40.0)
-}
-
 /// Policy submitted to the redistribution preview/execute endpoints (#4311).
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
 pub struct RedistributionPolicy {
@@ -263,7 +261,7 @@ pub struct RedistributionCandidateInput {
     pub team_id: Option<Uuid>,
     #[serde(default)]
     pub project_ids: Vec<Uuid>,
-    #[serde(default = "default_weekly_hours")]
+    #[serde(default)]
     pub weekly_hours: Option<f64>,
     #[serde(default)]
     pub committed_hours: Option<f64>,

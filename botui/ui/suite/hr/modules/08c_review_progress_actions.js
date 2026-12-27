@@ -162,13 +162,16 @@ async function saveSection(section) {
   const text = field ? field.value : (state.drafts[draftKey(detail, section)] || '');
   state.drafts[draftKey(detail, section)] = text;
   const shareBox = document.querySelector('[data-review-share="' + section + '"]');
+  const ratingBox = document.querySelector('[data-review-rating="' + section + '"]');
   state.lastSave[key] = { section: section, share: !!(shareBox && shareBox.checked) };
   const share = state.lastSave[key].share;
+  const extra = { section: section, text: text, share: share };
+  if (ratingBox) extra.rating = ratingBox.value ? Number(ratingBox.value) : null;
   state.detailStatus = 'saving';
   renderDetail();
   try {
     const data = await postJson('/reviews/' + encodeURIComponent(detail.employee_id),
-      detailBody({ section: section, text: text, share: share }));
+      detailBody(extra));
     applyDetailPayload(data);
     const saved = data && data.item && data.item.employee_id ? data.item : data;
     const nextDetail = saved && saved.employee_id ? saved : detail;

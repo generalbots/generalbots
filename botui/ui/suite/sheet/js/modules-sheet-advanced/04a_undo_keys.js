@@ -369,7 +369,7 @@
       const strVal = value == null ? "" : String(value);
       if (!suspended && !strVal.startsWith("=") && key && window.SheetCore && window.SheetCore.validateEdit) {
         const check = window.SheetCore.validateEdit(p.row, p.col, strVal);
-        if (!check.valid) {
+        if (!check.valid && !check.advisory) {
           api.showToast(check.message || tr("sheet-invalid-value", "Invalid value"));
           if (g && g.bodyInner) {
             const node = g.bodyInner.querySelector('[data-row="' + p.row + '"][data-col="' + p.col + '"]');

@@ -9,6 +9,9 @@ fn run_failure_reports_phase_and_keeps_retry_state() {
     require_text(&run_tier, "\"phase\": phase", "Run failure responses expose the failed phase");
     require_text(&run_tier, "sanitize_message", "Run failure reasons are sanitized before returning");
     require_text(&run_tier, "collect_workspace_locked", "scaffold-serialized workspace collection helper exists");
+    require_text(&run_tier, "let _guard = slot.lock().await;", "Run waits for the per-workspace scaffold lock before snapshotting");
+    require_text(&workspace_files, "run_prepared_dev_app_phased", "Run executes the phased lifecycle after the locked snapshot");
+    require_text(&workspace_files, "run_failure_response_with_revisions", "Run failure response carries serving/attempted revisions");
     require_text(
         &read("botserver/crates/botvibe/src/vm_lifecycle/recovery.rs"),
         "run_prepared_dev_app_phased",
@@ -62,6 +65,8 @@ fn run_failure_ui_stays_on_project_and_offers_retry() {
     require_text(&shared, "Press Run to retry", "failure text offers the existing Run retry path");
     require_text(&status, "error.phase = (data && data.phase) || \"provision\"", "Run error carries backend phase");
     require_text(&chat_info, "showRunFailure(projectName, error, projectId)", "Run failure displays the phase");
+    require_text(&chat_info, "startDevVm(projectId)", "Browser/Run request goes through the dev-VM start");
+    require_text(&chat_info, "openBrowser(vm.url)", "Browser opens only the URL returned by a successful Run");
     assert!(
         !chat_info.contains("workspaceServeUrl"),
         "Run failure must not fall back to a static workspace preview"

@@ -50,6 +50,22 @@ pub struct AnalysisResult {
     pub created_at: chrono::DateTime<Utc>,
 }
 
+/// Accepted analysis modes. Object/damage/plate runs are recorded with an
+/// explicit unsupported outcome; rejecting unknown kinds keeps the history
+/// from filling with meaningless records.
+fn normalize_kind(kind: &str) -> Option<&'static str> {
+    match kind.trim().to_ascii_lowercase().as_str() {
+        "ocr" => Some("ocr"),
+        "objects" => Some("objects"),
+        "damage" => Some("damage"),
+        "plates" => Some("plates"),
+        "barcodes" => Some("barcodes"),
+        "describe" => Some("describe"),
+        "general" => Some("general"),
+        _ => None,
+    }
+}
+
 /// Maps the measured evidence to the recorded status and capability.
 ///
 /// A readable image proves nothing about recognition, so it is recorded as
@@ -78,6 +94,9 @@ pub async fn analyze_image(
     Json(req): Json<AnalysisRequest>,
 ) -> Result<Json<AnalysisResult>, (StatusCode, String)> {
     ensure_schema_sync()?;
+    let kind = normalize_kind(&req.kind).ok_or_else(|| {
+        (StatusCode::BAD_REQUEST, "Unsupported analysis kind".to_string())
+    })?;
     let (declared_mime, bytes) = evidence::decode_data_url(&req.image_url).map_err(|error| {
         log::warn!("vision analyze: upload refused: {error:?}");
         (StatusCode::BAD_REQUEST, error.message().to_string())
@@ -89,7 +108,7 @@ pub async fn analyze_image(
     let mut engine_name = "none";
     let mut ocr_text = None;
     let mut ocr_words: Vec<layout::ReviewWord> = Vec::new();
-    if req.kind.eq_ignore_ascii_case("ocr") && evidence.is_image() {
+    if kind == "ocr" && evidence.is_image() {
         let filename = req
             .parameters
             .as_ref()
@@ -193,7 +212,7 @@ pub async fn analyze_image(
     )
     .bind::<diesel::sql_types::Uuid, _>(id)
     .bind::<diesel::sql_types::Text, _>(&req.image_url)
-    .bind::<diesel::sql_types::Text, _>(&req.kind)
+    .bind::<diesel::sql_types::Text, _>(kind)
     .bind::<diesel::sql_types::Text, _>(status)
     .bind::<diesel::sql_types::Jsonb, _>(labels)
     .bind::<diesel::sql_types::Numeric, _>(confidence)
@@ -206,7 +225,7 @@ pub async fn analyze_image(
     Ok(Json(AnalysisResult {
         id,
         image_url: req.image_url,
-        kind: req.kind,
+        kind: kind.to_string(),
         status: status.to_string(),
         labels: Vec::new(),
         confidence: confidence.to_string(),
@@ -382,6 +401,16 @@ mod tests {
         assert_eq!(capability_for("unsupported"), "not_implemented");
         assert_eq!(capability_for("rejected"), "invalid_image");
         assert_eq!(capability_for("unavailable"), "service_unavailable");
+    }
+
+    #[test]
+    fn analysis_kinds_are_validated_and_normalized() {
+        assert_eq!(normalize_kind(" OCR "), Some("ocr"));
+        assert_eq!(normalize_kind("objects"), Some("objects"));
+        assert_eq!(normalize_kind("damage"), Some("damage"));
+        assert_eq!(normalize_kind("plates"), Some("plates"));
+        assert_eq!(normalize_kind("unknown"), None);
+        assert_eq!(normalize_kind(""), None);
     }
 
     #[test]

@@ -279,8 +279,8 @@ pub(super) async fn handle_sla_queue(
     let Ok(mut conn) = state.pool.get() else {
         return Html(render_empty_state(
             "⏱",
-            "Queue unavailable",
-            "Unable to load the SLA queue",
+            "<span data-i18n=\"tickets-queue-unavailable-title\">Queue unavailable</span>",
+            "<span data-i18n=\"tickets-queue-unavailable-desc\">Unable to load the SLA queue</span>",
         ));
     };
 

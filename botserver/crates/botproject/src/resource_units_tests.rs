@@ -260,7 +260,8 @@ fn xml_round_trips_preserve_ratio_table_and_explicit_work_through_production_bou
         &first.tasks,
         &first.resources,
         &first.assignments,
-    );
+    )
+    .expect("MS Project XML export");
     assert_ratio_table(&first, &first_export, "first");
 
     let second = import(&first_export);
@@ -269,7 +270,8 @@ fn xml_round_trips_preserve_ratio_table_and_explicit_work_through_production_bou
         &second.tasks,
         &second.resources,
         &second.assignments,
-    );
+    )
+    .expect("MS Project XML export");
     assert_ratio_table(&second, &second_export, "second");
 
     let third = import(&second_export);
@@ -278,7 +280,8 @@ fn xml_round_trips_preserve_ratio_table_and_explicit_work_through_production_bou
         &third.tasks,
         &third.resources,
         &third.assignments,
-    );
+    )
+    .expect("MS Project XML export");
     assert_ratio_table(&third, &third_export, "third");
 
     // Material and cost rows keep raw quantities and are never capacity.
@@ -323,14 +326,16 @@ fn assignment_modes_round_trip_units_only_explicit_work_and_no_information() {
         &first.tasks,
         &first.resources,
         &first.assignments,
-    );
+    )
+    .expect("MS Project XML export");
     let second = import(&first_export);
     let second_export = export_ms_project_xml(
         &second.project,
         &second.tasks,
         &second.resources,
         &second.assignments,
-    );
+    )
+    .expect("MS Project XML export");
 
     for (result, exported) in [(&first, &first_export), (&second, &second_export)] {
         // Only Units: 0.5 ratio -> 50% internal, no explicit Work.

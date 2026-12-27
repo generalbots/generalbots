@@ -36,7 +36,18 @@ pub(crate) fn resolve_branch(headers: &HeaderMap) -> Result<Uuid, (StatusCode, S
     }
     let pool = crate::db::pool().map_err(|_| (StatusCode::SERVICE_UNAVAILABLE, DENIED.to_string()))?;
     let mut conn = pool.get().map_err(|_| (StatusCode::SERVICE_UNAVAILABLE, DENIED.to_string()))?;
-    Ok(tenant::branch_from_request(headers, &mut conn).unwrap_or_else(Uuid::nil))
+    branch_for_opaque_session(tenant::branch_from_request(headers, &mut conn))
+}
+
+/// An opaque session with an organization but no active workspace branch must
+/// fail closed instead of inheriting the global nil branch.
+fn branch_for_opaque_session(branch: Option<Uuid>) -> Result<Uuid, (StatusCode, String)> {
+    branch.ok_or_else(|| {
+        (
+            StatusCode::FORBIDDEN,
+            "no active workspace branch for this session".to_string(),
+        )
+    })
 }
 
 /// Pure decision helper: keeps the accept/reject boundary testable offline
@@ -91,6 +102,18 @@ mod tests {
                 .map(|(status, _)| status),
             Some(StatusCode::UNAUTHORIZED)
         );
+    }
+
+    #[test]
+    fn an_opaque_session_without_an_active_branch_is_denied() {
+        let (status, _) = branch_for_opaque_session(None).expect_err("must fail closed");
+        assert_eq!(status, StatusCode::FORBIDDEN);
+    }
+
+    #[test]
+    fn an_opaque_session_uses_its_resolved_active_branch() {
+        let branch = Uuid::new_v4();
+        assert_eq!(branch_for_opaque_session(Some(branch)), Ok(branch));
     }
 
     #[test]

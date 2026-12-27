@@ -59,10 +59,10 @@ $EDITOR botlib/locales/pt-BR/ui-drive.ftl
 #    … and es, fr, de, ja, ko, zh-CN
 
 # 3. gate
-python3 scripts/i18n_lint.py --check     # must exit 0
+scripts/check-i18n.sh                    # must exit 0
 ```
 
-`python3 scripts/i18n_extract.py --locale pt-BR` prints exactly the keys a
+`content-tools i18n_extract --locale pt-BR` prints exactly the keys a
 locale is missing (or whose placeholders disagree with `en`), as JSON or CSV —
 that is the translator handoff, and it never rewrites existing translations.
 
@@ -75,26 +75,26 @@ that is the translator handoff, and it never rewrites existing translations.
    patterns) in `botserver/crates/botcore/src/i18n/locale_meta.rs`. Without an
    entry the locale still ships — the API lists it with the English formats and
    `ltr` — but the picker shows the bare code.
-4. `python3 scripts/i18n_lint.py --check` and
-   `python3 scripts/i18n_pseudo.py --check`.
+4. `scripts/check-i18n.sh` (runs both the lint and pseudo-locale gates).
 
 ## Tooling
 
 | Command | Purpose |
 |---------|---------|
-| `python3 scripts/i18n_lint.py --check` | The gate: duplicates, conflicts, bad keys, unbalanced braces, plurals without `*[other]`, keys the UI uses but `en` lacks, placeholder drift. Runs in CI (`.github/workflows/ci.yml`, job `i18n`). |
-| `python3 scripts/i18n_report.py` | Coverage: keys, missing vs `en`, duplicates, plural blocks per locale, plus used/missing keys per app. Reports only. |
-| `python3 scripts/i18n_extract.py --locale <code>` | Translator handoff (JSON/CSV). |
-| `python3 scripts/i18n_pseudo.py` | Builds a pseudo-locale under `/tmp/gb-i18n-pseudo` for overflow testing. Never installed here — it would appear in the language picker. |
+| `scripts/check-i18n.sh` | The gate: runs `content-tools i18n_lint --check` and `content-tools i18n_pseudo --check`. Runs in CI (`.github/workflows/ci.yml`, job `i18n`). |
+| `content-tools i18n_report` | Coverage: keys, missing vs `en`, duplicates, plural blocks per locale, plus used/missing keys per app. Reports only. |
+| `content-tools i18n_extract --locale <code>` | Translator handoff (JSON/CSV). |
+| `content-tools i18n_pseudo` | Builds a pseudo-locale under `/tmp/gb-i18n-pseudo` for overflow testing. Never installed here — it would appear in the language picker. |
 
-The gate's baseline (`.github/i18n-baseline.json`) is **shrink-only**: a
+Run `content-tools` from the repository root with
+`cargo run --locked --quiet --manifest-path scripts/botcheck/Cargo.toml --no-default-features --features tools,audit --bin content-tools --`. The gate's baseline (`.github/i18n-baseline.json`) is **shrink-only**: a
 violation it records passes, a new one fails the build. It is empty today.
 
 ## Translation coverage (measured 2026-11-27)
 
 `en` defines 12,855 keys. The per-locale gaps are recorded here so they are
 explicit rather than silent; they are **not** gated yet, and
-`scripts/i18n_report.py` is the command that measures them.
+`content-tools i18n_report` is the command that measures them.
 
 | Locale | Keys | Missing vs `en` | Where |
 |--------|------|-----------------|-------|

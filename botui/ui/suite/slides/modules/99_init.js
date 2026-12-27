@@ -58,10 +58,28 @@ function slidesT(key, fallback, params) {
 function slidesDeckMeta() {
   if (!slidesOpenState.deckMeta) {
     slidesOpenState.deckMeta = {
-      id: '', persisted: true, source: null, saveTarget: null, notice: '', localOnlyObjects: []
+      id: '', persisted: true, source: null, saveTarget: null, notice: '', localOnlyObjects: [],
+      revision: null
     };
   }
   return slidesOpenState.deckMeta;
+}
+function slidesDeckRevision(presentation) {
+  if (window.GBSlidesClose && typeof window.GBSlidesClose.revisionOf === 'function') {
+    return window.GBSlidesClose.revisionOf(presentation);
+  }
+  if (!presentation) return null;
+  var raw = presentation.model_revision;
+  if (typeof raw === 'number' && isFinite(raw) && raw >= 0) return Math.floor(raw);
+  if (typeof raw === 'string' && /^\d+$/.test(raw.trim())) {
+    var numeric = Number(raw.trim());
+    return isFinite(numeric) && numeric >= 0 ? Math.floor(numeric) : null;
+  }
+  if (presentation.updated_at) {
+    var millis = Date.parse(presentation.updated_at);
+    if (isFinite(millis) && millis >= 0) return Math.floor(millis);
+  }
+  return null;
 }
 function slidesDeckIsLocal() {
   var meta = slidesDeckMeta();
@@ -285,6 +303,7 @@ function applyOpenedDeck(presentation, id, options) {
     persisted: options.persisted !== false,
     source: source,
     saveTarget: target,
+    revision: slidesDeckRevision(presentation),
     localOnlyObjects: [],
     notice: options.notice || (
       presentation && (presentation.read_only === true || presentation.permission === 'view' ||
@@ -297,6 +316,10 @@ function applyOpenedDeck(presentation, id, options) {
   });
   pointDeckAt(id);
   bindDeckTitle(id, deckDisplayName(presentation, options.fallbackFile), scope);
+  if (presentation && typeof presentation === 'object') {
+    window.__SLIDES_PRESENTATION__ = presentation;
+    window.__SLIDES_CURRENT_DECK__ = presentation;
+  }
   if (window.SlidesAnimationPersistence && presentation) {
     if (options.reset) window.SlidesAnimationPersistence.resetDeck();
     else if (typeof window.SlidesAnimationPersistence.hydrate === 'function') {
@@ -414,6 +437,9 @@ function maybeMarkDeckReady() {
       }));
     }
   } catch (_) { /* event is optional in offline harnesses */ }
+  if (typeof resolveDeckOpenWaiters === 'function') {
+    resolveDeckOpenWaiters(state.generation, state.deckId, { ok: true, canvas: true, ready: true });
+  }
   return true;
 }
 
@@ -476,9 +502,12 @@ function abortPendingOpenRequest() {
 }
 
 function loadDeckById(id) {
-  if (!id || id === 'current' || id === 'new') return;
+  if (!id || id === 'current' || id === 'new') return Promise.resolve({ ok: false, reason: 'invalid_id' });
   abortPendingOpenRequest();
   var generation = beginDeckOpen();
+  var opened = typeof waitForDeckOpen === 'function'
+    ? waitForDeckOpen(generation, id)
+    : Promise.resolve({ ok: true, id: id });
   slidesOpenState.viewReady = false;
   slidesOpenState.railReady = false;
   slidesOpenState.ready = false;
@@ -515,6 +544,13 @@ function loadDeckById(id) {
         ? (window.gbT ? window.gbT('slides-deck-read-retry', 'Could not read the presentation. Your current deck was not changed — try again.')
           : 'Could not read the presentation. Your current deck was not changed — try again.')
         : (err && err.message ? err.message : 'Deck not found');
+      if (typeof resolveDeckOpenWaiters === 'function') {
+        resolveDeckOpenWaiters(generation, id, {
+          ok: false,
+          retryable: retryable,
+          reason: (err && (err.code || err.message)) || 'open_failed'
+        });
+      }
       openedDeckRetry(msg, function () { loadDeckById(id); }, scope);
       // #3734 — keep the deck the user is editing on screen. Only a first open
       // with nothing rendered may show the error fragment.
@@ -526,6 +562,7 @@ function loadDeckById(id) {
         requestDeckThumbnails(id, generation);
       }
     });
+  return opened;
 }
 
 function loadNewBlankDeck() {
@@ -556,10 +593,13 @@ function loadNewBlankDeck() {
     persisted: false,
     source: { kind: 'new' },
     saveTarget: null,
+    revision: null,
     localOnlyObjects: [],
     notice: ''
   });
   pointDeckAt(id);
+  window.__SLIDES_PRESENTATION__ = null;
+  window.__SLIDES_CURRENT_DECK__ = null;
   if (window.SlidesAnimationPersistence) window.SlidesAnimationPersistence.resetDeck();
   requestDeckView(id, generation, '&new=1');
   requestDeckThumbnails(id, generation, '&new=1');
@@ -1230,7 +1270,7 @@ function slideElementFromDom(el, index) {
   };
 }
 
-window.gbSlidesOpenDeck = function (id) { loadDeckById(id); };
+window.gbSlidesOpenDeck = function (id) { return loadDeckById(id); };
 window.gbSlidesOpenDeckById = loadDeckById;
 window.gbSlidesOpenFromDrive = loadDrivePresentationIntoApp;
 window.gbSlidesOpenFromDevice = openDevicePresentation;
@@ -1356,7 +1396,7 @@ function bindSlidesCommands() {
     if (event.preventDefault) event.preventDefault();
     if (event.stopImmediatePropagation) event.stopImmediatePropagation();
     else if (event.stopPropagation) event.stopPropagation();
-    window.GBSlidesPresent();
+    window.GBSlidesPresent({ returnFocus: button, invoker: button });
   }, true);
   document.addEventListener('keydown', function (event) {
     var target = event.target;
@@ -1376,7 +1416,13 @@ function bindSlidesCommands() {
       if (!isSlidesScopeTarget(target)) return;
       if (event.preventDefault) event.preventDefault();
       if (event.stopPropagation) event.stopPropagation();
-      window.GBSlidesPresent({ from: event.shiftKey ? 'current' : 'beginning' });
+      var invoker = document.activeElement && document.activeElement !== document.body
+        ? document.activeElement : target;
+      window.GBSlidesPresent({
+        from: event.shiftKey ? 'current' : 'beginning',
+        returnFocus: invoker,
+        invoker: invoker
+      });
     }
   });
 }
@@ -1431,6 +1477,8 @@ function slidesInit() {
     loadDeckById(requestedDeck);
   } else if (bootFileIsPath) {
     loadDrivePresentationIntoApp();
+  } else if (typeof window.gbSlidesBootDefaultDeck === "function") {
+    window.gbSlidesBootDefaultDeck();
   } else {
     loadNewBlankDeck();
   }

@@ -17,7 +17,7 @@ use std::collections::HashSet;
 use crate::ooxml::package::{
     part_names, read_part_text, rewrite_package_editing, PackageEdits,
 };
-
+use super::order_semantics::validate_reorder_semantics;
 use super::surgery_cleanup::owned_slide_parts;
 use super::surgery_parts::{
     add_content_type, layout_target, next_relationship_id, next_slide_id, prune_custom_shows,
@@ -97,6 +97,47 @@ pub fn apply_slide_changes_tracked(
     let mut next_id = next_slide_id(&presentation);
     let entries = relationships(&rels);
     let removed_names: HashSet<&str> = changes.removed.iter().copied().collect();
+
+    let mut seen_slots: HashSet<&str> = HashSet::new();
+    for slot in &changes.order {
+        if let Some(part) = slot {
+            if !seen_slots.insert(*part) {
+                return Err(format!("slide order repeats part {part}"));
+            }
+        }
+    }
+    let kept_parts: HashSet<&str> = changes.order.iter().filter_map(|slot| *slot).collect();
+    let current_parts: Vec<String> = slide_id_entries(&presentation)
+        .iter()
+        .filter_map(|sld_id| {
+            entries
+                .iter()
+                .find(|entry| entry.is_slide && entry.id == sld_id.rid)
+                .map(|entry| target_part(&entry.target))
+        })
+        .collect();
+    let requested_parts: Vec<&str> = changes.order.iter().filter_map(|slot| *slot).collect();
+    let reordering = changes.new_slides.is_empty()
+        && changes.removed.is_empty()
+        && current_parts
+            .iter()
+            .map(String::as_str)
+            .collect::<Vec<_>>()
+            != requested_parts;
+    let presentation = if reordering {
+        if changes.order.iter().any(|slot| slot.is_none()) {
+            return Err("the slide order asks for a new slide that was not provided".to_string());
+        }
+        validate_reorder_semantics(
+            original,
+            &presentation,
+            &entries,
+            &kept_parts,
+            &requested_parts,
+        )?
+    } else {
+        presentation
+    };
 
     // Build the new slide list in final order, keeping every kept slide's raw
     // `<p:sldId>` tag and relationship id exactly as they were.
@@ -198,7 +239,7 @@ pub fn apply_slide_changes_tracked(
 }
 
 /// `slides/slide3.xml` → `ppt/slides/slide3.xml`.
-fn target_part(target: &str) -> String {
+pub(super) fn target_part(target: &str) -> String {
     let target = target.trim_start_matches('/');
     if let Some(rest) = target.strip_prefix("slides/") {
         format!("ppt/slides/{rest}")
@@ -210,7 +251,7 @@ fn target_part(target: &str) -> String {
 }
 
 /// `ppt/slides/slide3.xml` → `ppt/slides/_rels/slide3.xml.rels`.
-fn rels_part_name(part: &str) -> String {
+pub(super) fn rels_part_name(part: &str) -> String {
     let base = part.rsplit('/').next().unwrap_or(part);
     match part.rsplit_once('/') {
         Some((dir, _)) => format!("{dir}/_rels/{base}.rels"),

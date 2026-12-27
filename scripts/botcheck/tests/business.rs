@@ -217,6 +217,8 @@ mod truelayer;
 mod unlimited_stock_value;
 #[path = "regressions/business/wbs_generation.rs"]
 mod wbs_generation;
+#[path = "regressions/business/windows_authenticode_4796.rs"]
+mod windows_authenticode_4796;
 #[path = "regressions/business/wise_statements.rs"]
 mod wise_statements;
 #[path = "regressions/business/xrm_bulk_stage.rs"]

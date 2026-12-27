@@ -114,11 +114,16 @@ pub fn remember_window_bounds(window: &WebviewWindow) {
 }
 
 fn monitor_rects(app: &AppHandle) -> Vec<MonitorRect> {
-    let Some(anchor) = app.get_webview_window("main") else {
-        return Vec::new();
-    };
-    let Ok(monitors) = anchor.available_monitors() else {
-        return Vec::new();
+    let monitors = if let Some(anchor) = app.get_webview_window("main") {
+        match anchor.available_monitors() {
+            Ok(monitors) => monitors,
+            Err(_) => return Vec::new(),
+        }
+    } else {
+        match app.primary_monitor() {
+            Ok(Some(monitor)) => vec![monitor],
+            _ => return Vec::new(),
+        }
     };
     monitors
         .iter()
@@ -175,6 +180,9 @@ fn create_window(
     let window = builder
         .build()
         .map_err(|error| format!("could not open the {label} window: {error}"))?;
+    if let Err(error) = super::app_user_model::apply_to_window(&window, label) {
+        warn!("could not assign the native identity for {label}: {error}");
+    }
     if saved.is_some() {
         if let Err(error) = window.set_position(PhysicalPosition::new(bounds.x, bounds.y)) {
             warn!("could not restore the position of {label}: {error}");

@@ -1,156 +1,115 @@
 use super::*;
+use axum::http::StatusCode;
 
-pub async fn handle_list_dialogs(State(state): State<Arc<DesignerState>>) -> impl IntoResponse {
-    let conn = state.conn.clone();
-
-    let dialogs = tokio::task::spawn_blocking(move || {
-        let mut db_conn = match conn.get() {
-            Ok(c) => c,
-            Err(e) => {
-                log::error!("DB connection error: {}", e);
-                return Vec::new();
-            }
-        };
-
-        diesel::sql_query(
-            "SELECT id, name, content, updated_at FROM designer_dialogs ORDER BY updated_at DESC LIMIT 50",
-        )
-        .load::<DialogRow>(&mut db_conn)
-        .unwrap_or_else(|_| Vec::new())
+pub async fn handle_list_dialogs(
+    State(state): State<Arc<DesignerState>>,
+) -> Result<Json<serde_json::Value>, (StatusCode, Json<serde_json::Value>)> {
+    let state_for_task = state.clone();
+    let joined = tokio::task::spawn_blocking(move || {
+        let mut conn = state_for_task
+            .conn
+            .get()
+            .map_err(|error| crate::designer_api::store::StoreFailure::new(
+                "database_error",
+                error.to_string(),
+            ))?;
+        crate::designer_api::store::list_dialogs(&state_for_task, &mut conn)
     })
-    .await
-    .unwrap_or_else(|_| Vec::new());
-
-    let mut html = String::new();
-    html.push_str("<div class=\"dialogs-list\">");
-
-    for dialog in &dialogs {
-        html.push_str("<div class=\"dialog-card\" data-id=\"");
-        html.push_str(&html_escape(&dialog.id));
-        html.push_str("\">");
-        html.push_str("<h4>");
-        html.push_str(&html_escape(&dialog.name));
-        html.push_str("</h4>");
-        html.push_str("<span class=\"dialog-time\">");
-        html.push_str(&format_relative_time(dialog.updated_at));
-        html.push_str("</span>");
-        html.push_str("</div>");
+    .await;
+    match joined {
+        Ok(Ok(dialogs)) => Ok(Json(serde_json::json!({
+            "ok": true,
+            "dialogs": dialogs,
+        }))),
+        Ok(Err(failure)) => Err(store_error(failure)),
+        Err(error) => Err(store_error(crate::designer_api::store::StoreFailure::new(
+            "database_error",
+            error.to_string(),
+        ))),
     }
-
-    if dialogs.is_empty() {
-        html.push_str("<div class=\"empty-state\">");
-        html.push_str("<p>No dialogs yet</p>");
-        html.push_str("</div>");
-    }
-
-    html.push_str("</div>");
-
-    Html(html)
 }
+
 pub async fn handle_create_dialog(
     State(state): State<Arc<DesignerState>>,
     Json(payload): Json<SaveRequest>,
-) -> impl IntoResponse {
-    let conn = state.conn.clone();
-    let now = Utc::now();
-    let dialog_id = Uuid::new_v4().to_string();
-    let name = payload.name.unwrap_or_else(|| "New Dialog".to_string());
-    let content = payload.content.unwrap_or_else(get_default_dialog_content);
-
-    let result = tokio::task::spawn_blocking(move || {
-        let mut db_conn = match conn.get() {
-            Ok(c) => c,
-            Err(e) => {
-                log::error!("DB connection error: {}", e);
-                return Err(format!("Database error: {}", e));
-            }
-        };
-
-        diesel::sql_query(
-            "INSERT INTO designer_dialogs (id, name, description, bot_id, content, is_active, created_at, updated_at) VALUES ($1, $2, $3, $4, $5, $6, $7, $8)",
+) -> Result<Json<serde_json::Value>, (StatusCode, Json<serde_json::Value>)> {
+    let state_for_task = state.clone();
+    let joined = tokio::task::spawn_blocking(move || {
+        let mut conn = state_for_task
+            .conn
+            .get()
+            .map_err(|error| crate::designer_api::store::StoreFailure::new(
+                "database_error",
+                error.to_string(),
+            ))?;
+        crate::designer_api::store::save_document(
+            &state_for_task,
+            &mut conn,
+            &payload,
+            None,
+            false,
         )
-        .bind::<diesel::sql_types::Text, _>(&dialog_id)
-        .bind::<diesel::sql_types::Text, _>(&name)
-        .bind::<diesel::sql_types::Text, _>("")
-        .bind::<diesel::sql_types::Text, _>("default")
-        .bind::<diesel::sql_types::Text, _>(&content)
-        .bind::<diesel::sql_types::Bool, _>(false)
-        .bind::<diesel::sql_types::Timestamptz, _>(now)
-        .bind::<diesel::sql_types::Timestamptz, _>(now)
-        .execute(&mut db_conn)
-        .map_err(|e| format!("Create failed: {}", e))?;
-
-        Ok(dialog_id)
     })
-    .await
-    .unwrap_or_else(|e| Err(format!("Task error: {}", e)));
-
-    match result {
-        Ok(id) => {
-            let mut html = String::new();
-            html.push_str("<div class=\"dialog-created\" data-id=\"");
-            html.push_str(&html_escape(&id));
-            html.push_str("\">");
-            html.push_str("<span class=\"success\">Dialog created</span>");
-            html.push_str("</div>");
-            Html(html)
-        }
-        Err(e) => {
-            let mut html = String::new();
-            html.push_str("<div class=\"error\">");
-            html.push_str(&html_escape(&e));
-            html.push_str("</div>");
-            Html(html)
-        }
+    .await;
+    match joined {
+        Ok(Ok(outcome)) => Ok(Json(serde_json::json!({
+            "ok": true,
+            "id": outcome.id,
+            "name": outcome.name,
+            "updated_at": outcome.updated_at,
+        }))),
+        Ok(Err(failure)) => Err(store_error(failure)),
+        Err(error) => Err(store_error(crate::designer_api::store::StoreFailure::new(
+            "database_error",
+            error.to_string(),
+        ))),
     }
 }
+
 pub async fn handle_get_dialog(
     State(state): State<Arc<DesignerState>>,
     axum::extract::Path(id): axum::extract::Path<String>,
-) -> impl IntoResponse {
-    let conn = state.conn.clone();
-
-    let dialog = tokio::task::spawn_blocking(move || {
-        let mut db_conn = match conn.get() {
-            Ok(c) => c,
-            Err(e) => {
-                log::error!("DB connection error: {}", e);
-                return None;
-            }
-        };
-
-        diesel::sql_query(
-            "SELECT id, name, content, updated_at FROM designer_dialogs WHERE id = $1",
+) -> Result<Json<serde_json::Value>, (StatusCode, Json<serde_json::Value>)> {
+    let state_for_task = state.clone();
+    let joined = tokio::task::spawn_blocking(move || {
+        let mut conn = state_for_task
+            .conn
+            .get()
+            .map_err(|error| crate::designer_api::store::StoreFailure::new(
+                "database_error",
+                error.to_string(),
+            ))?;
+        crate::designer_api::store::load_graph(
+            &state_for_task,
+            &mut conn,
+            Some(&id),
+            None,
+            None,
+            None,
         )
-        .bind::<diesel::sql_types::Text, _>(&id)
-        .get_result::<DialogRow>(&mut db_conn)
-        .ok()
     })
-    .await
-    .unwrap_or(None);
-
-    match dialog {
-        Some(d) => {
-            let mut html = String::new();
-            html.push_str("<div class=\"dialog-content\" data-id=\"");
-            html.push_str(&html_escape(&d.id));
-            html.push_str("\">");
-            html.push_str("<div class=\"dialog-header\">");
-            html.push_str("<h3>");
-            html.push_str(&html_escape(&d.name));
-            html.push_str("</h3>");
-            html.push_str("</div>");
-            html.push_str("<div class=\"dialog-code\">");
-            html.push_str("<pre>");
-            html.push_str(&html_escape(&d.content));
-            html.push_str("</pre>");
-            html.push_str("</div>");
-            html.push_str("</div>");
-            Html(html)
-        }
-        None => Html("<div class=\"error\">Dialog not found</div>".to_string()),
+    .await;
+    match joined {
+        Ok(Ok(loaded)) => match serde_json::to_value(&loaded) {
+            Ok(mut value) => {
+                if let Some(object) = value.as_object_mut() {
+                    object.insert("ok".to_string(), serde_json::Value::Bool(true));
+                }
+                Ok(Json(value))
+            }
+            Err(_) => Err((
+                StatusCode::INTERNAL_SERVER_ERROR,
+                Json(serde_json::json!({ "ok": false, "error_code": "serialization_error" })),
+            )),
+        },
+        Ok(Err(failure)) => Err(store_error(failure)),
+        Err(error) => Err(store_error(crate::designer_api::store::StoreFailure::new(
+            "database_error",
+            error.to_string(),
+        ))),
     }
 }
+
 pub async fn handle_magic_suggestions(
     State(_state): State<Arc<DesignerState>>,
     Json(request): Json<MagicRequest>,

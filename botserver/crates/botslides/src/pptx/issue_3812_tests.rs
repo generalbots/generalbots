@@ -246,18 +246,25 @@ fn real_deck_accent_rules_stay_thin_and_rounded() {
             continue;
         }
         found = true;
+        let mut orange = 0;
+        let mut green = 0;
         for element in thin {
             assert!(
                 element.height < 20.0,
                 "the 4.8 px accent must not be floored to 20 px, got {} px",
                 element.height
             );
-            assert_eq!(
-                element.style.fill.as_deref(),
-                Some("#c75b2a"),
-                "the authored accent colour must survive import"
-            );
+            match element.style.fill.as_deref() {
+                Some("#c75b2a") => orange += 1,
+                Some("#2e6b4f") => green += 1,
+                other => panic!("unexpected authored accent colour: {other:?}"),
+            }
         }
+        assert_eq!(
+            (orange, green),
+            (2, 2),
+            "both authored accent colours must survive import"
+        );
         assert!(
             slide
                 .elements

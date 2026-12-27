@@ -345,9 +345,13 @@ pub(crate) fn relationship_attr<'a>(tag: &'a XmlTag, local: &str) -> Option<&'a 
         .iter()
         .find(|attr| is_relationship_ns(attr.ns.as_deref()) && attr.local == local)
         .or_else(|| {
-            tag.attrs
-                .iter()
-                .find(|attr| attr.prefix.is_empty() && attr.local == local)
+            // Legacy unqualified fragments (and an undeclared `r:` prefix, as
+            // accepted by the old parser) still expose the relationship id.
+            tag.attrs.iter().find(|attr| {
+                attr.ns.is_none()
+                    && attr.local == local
+                    && (attr.prefix.is_empty() || attr.prefix == "r")
+            })
         })
         .map(|attr| attr.value.as_str())
 }

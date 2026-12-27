@@ -9,7 +9,7 @@ use async_trait::async_trait;
 use axum::{
     body::Body,
     extract::{Path, Query, State},
-    http::{header, StatusCode},
+    http::{header, HeaderMap, StatusCode},
     response::{IntoResponse, Response},
     routing::{delete, get, post, put},
     Json, Router,
@@ -19,6 +19,7 @@ use std::sync::Arc;
 
 use botcore::shared::state::AppState;
 
+pub mod fixtures;
 pub mod playlists;
 
 /// Byte-level access to drive storage used by the streaming handlers.
@@ -91,12 +92,24 @@ pub struct ThumbnailQuery {
 pub struct PlayerError {
     pub error: String,
     pub code: String,
+    #[serde(skip)]
+    pub status: StatusCode,
+}
+
+impl PlayerError {
+    fn new(status: StatusCode, error: impl Into<String>, code: impl Into<String>) -> Self {
+        Self {
+            status,
+            error: error.into(),
+            code: code.into(),
+        }
+    }
 }
 
 impl IntoResponse for PlayerError {
     fn into_response(self) -> Response {
         (
-            StatusCode::INTERNAL_SERVER_ERROR,
+            self.status,
             Json(serde_json::json!({"error": self.error, "code": self.code})),
         )
             .into_response()
@@ -106,13 +119,15 @@ impl IntoResponse for PlayerError {
 fn get_mime_type(path: &str) -> &'static str {
     let ext = path.rsplit('.').next().unwrap_or("").to_lowercase();
     match ext.as_str() {
-        "mp4" => "video/mp4",
+        "mp4" | "m4v" => "video/mp4",
+        "mov" => "video/quicktime",
         "webm" => "video/webm",
         "ogv" => "video/ogg",
         "mp3" => "audio/mpeg",
         "wav" => "audio/wav",
-        "ogg" => "audio/ogg",
+        "ogg" | "oga" | "opus" => "audio/ogg",
         "m4a" => "audio/mp4",
+        "aac" => "audio/aac",
         "flac" => "audio/flac",
         "pdf" => "application/pdf",
         "png" => "image/png",
@@ -120,6 +135,17 @@ fn get_mime_type(path: &str) -> &'static str {
         "gif" => "image/gif",
         "svg" => "image/svg+xml",
         "webp" => "image/webp",
+        "avif" => "image/avif",
+        "bmp" => "image/bmp",
+        "txt" | "md" => "text/plain; charset=utf-8",
+        "csv" => "text/csv",
+        "json" => "application/json",
+        "html" | "htm" => "text/html; charset=utf-8",
+        "docx" => "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+        "doc" => "application/msword",
+        "pptx" => "application/vnd.openxmlformats-officedocument.presentationml.presentation",
+        "ppt" => "application/vnd.ms-powerpoint",
+        "odp" => "application/vnd.oasis.opendocument.presentation",
         _ => "application/octet-stream",
     }
 }
@@ -129,6 +155,71 @@ fn get_format(path: &str) -> String {
         .next()
         .unwrap_or("unknown")
         .to_uppercase()
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum RangeRequest {
+    None,
+    Partial { start: usize, end: usize },
+    Unsatisfiable,
+}
+
+/// Parses one `Range: bytes=...` request. Multi-range and non-bytes headers are
+/// ignored (full 200 response); malformed single ranges answer 416.
+pub(crate) fn parse_range(header_value: Option<&str>, len: usize) -> RangeRequest {
+    let Some(raw) = header_value else {
+        return RangeRequest::None;
+    };
+    let Some(spec) = raw.trim().strip_prefix("bytes=") else {
+        return RangeRequest::None;
+    };
+    let spec = spec.trim();
+    if spec.is_empty() || spec.contains(',') {
+        return RangeRequest::None;
+    }
+    let Some((start_raw, end_raw)) = spec.split_once('-') else {
+        return RangeRequest::Unsatisfiable;
+    };
+    if len == 0 {
+        return RangeRequest::Unsatisfiable;
+    }
+    if start_raw.is_empty() {
+        let Ok(suffix) = end_raw.trim().parse::<usize>() else {
+            return RangeRequest::Unsatisfiable;
+        };
+        if suffix == 0 {
+            return RangeRequest::Unsatisfiable;
+        }
+        let start = len.saturating_sub(suffix);
+        return RangeRequest::Partial { start, end: len - 1 };
+    }
+    let Ok(start) = start_raw.trim().parse::<usize>() else {
+        return RangeRequest::Unsatisfiable;
+    };
+    if start >= len {
+        return RangeRequest::Unsatisfiable;
+    }
+    let end = if end_raw.trim().is_empty() {
+        len - 1
+    } else {
+        match end_raw.trim().parse::<usize>() {
+            Ok(end) => end.min(len - 1),
+            Err(_) => return RangeRequest::Unsatisfiable,
+        }
+    };
+    if end < start {
+        return RangeRequest::Unsatisfiable;
+    }
+    RangeRequest::Partial { start, end }
+}
+
+fn escape_xml(value: &str) -> String {
+    value
+        .replace('&', "&amp;")
+        .replace('<', "&lt;")
+        .replace('>', "&gt;")
+        .replace('"', "&quot;")
+        .replace('\'', "&apos;")
 }
 
 async fn get_file_info(
@@ -145,9 +236,12 @@ async fn get_file_info(
     let full_path = loc.key_for(&path);
     let bytes = drive_bytes(&state, &loc.bucket, &full_path)
         .await
-        .ok_or_else(|| PlayerError {
-            error: "Failed to get file".to_string(),
-            code: "FILE_NOT_FOUND".to_string(),
+        .ok_or_else(|| {
+            PlayerError::new(
+                StatusCode::NOT_FOUND,
+                "Failed to get file",
+                "FILE_NOT_FOUND",
+            )
         })?;
 
     let info = MediaInfo {
@@ -167,7 +261,7 @@ async fn get_file_info(
 async fn stream_file(
     State(state): State<Arc<AppState>>,
     Path((bot_id, path)): Path<(String, String)>,
-    Query(_query): Query<StreamQuery>,
+    headers: HeaderMap,
 ) -> Result<Response<Body>, PlayerError> {
     let mime_type = get_mime_type(&path);
     let loc = bot_location(&state, &bot_id);
@@ -175,33 +269,67 @@ async fn stream_file(
 
     let bytes = drive_bytes(&state, &loc.bucket, &full_path)
         .await
-        .ok_or_else(|| PlayerError {
-            error: "Failed to get file".to_string(),
-            code: "FILE_NOT_FOUND".to_string(),
+        .ok_or_else(|| {
+            PlayerError::new(
+                StatusCode::NOT_FOUND,
+                "Failed to get file",
+                "FILE_NOT_FOUND",
+            )
         })?;
 
-    let response = Response::builder()
-        .status(StatusCode::OK)
+    let range_header = headers
+        .get(header::RANGE)
+        .and_then(|value| value.to_str().ok());
+    let (status, body_bytes, content_range) = match parse_range(range_header, bytes.len()) {
+        RangeRequest::Partial { start, end } => (
+            StatusCode::PARTIAL_CONTENT,
+            bytes[start..=end].to_vec(),
+            Some(format!("bytes {start}-{end}/{}", bytes.len())),
+        ),
+        RangeRequest::Unsatisfiable => {
+            return Response::builder()
+                .status(StatusCode::RANGE_NOT_SATISFIABLE)
+                .header(header::CONTENT_TYPE, mime_type)
+                .header(header::ACCEPT_RANGES, "bytes")
+                .header(header::CONTENT_RANGE, format!("bytes */{}", bytes.len()))
+                .body(Body::empty())
+                .map_err(response_error);
+        }
+        RangeRequest::None => (StatusCode::OK, bytes, None),
+    };
+
+    let mut builder = Response::builder()
+        .status(status)
         .header(header::CONTENT_TYPE, mime_type)
         .header(header::ACCEPT_RANGES, "bytes")
-        .body(Body::from(bytes))
-        .map_err(|e| PlayerError {
-            error: botsecurity_core::error_sanitizer::log_and_sanitize(&e, "botplayer::lib", None).message,
-            code: "RESPONSE_ERROR".to_string(),
-        })?;
+        .header(header::CONTENT_LENGTH, body_bytes.len().to_string());
+    if let Some(content_range) = content_range {
+        builder = builder.header(header::CONTENT_RANGE, content_range);
+    }
+    builder.body(Body::from(body_bytes)).map_err(response_error)
+}
 
-    Ok(response)
+fn response_error(error: axum::http::Error) -> PlayerError {
+    PlayerError::new(
+        StatusCode::INTERNAL_SERVER_ERROR,
+        botsecurity_core::error_sanitizer::log_and_sanitize(
+            &error,
+            "botplayer::lib",
+            None,
+        )
+        .message,
+        "RESPONSE_ERROR",
+    )
 }
 
 async fn get_thumbnail(
-    State(_state): State<Arc<AppState>>,
-    Path((_bot_id, path)): Path<(String, String)>,
+    Path((_, path)): Path<(String, String)>,
     Query(query): Query<ThumbnailQuery>,
 ) -> Result<Response<Body>, PlayerError> {
     let width = query.width.unwrap_or(320);
     let height = query.height.unwrap_or(180);
 
-    let filename = path.rsplit('/').next().unwrap_or(&path);
+    let filename = escape_xml(path.rsplit('/').next().unwrap_or(&path));
     let placeholder = format!(
         r##"<svg xmlns="http://www.w3.org/2000/svg" width="{width}" height="{height}" viewBox="0 0 {width} {height}">
 <rect width="100%" height="100%" fill="#374151"/>
@@ -211,27 +339,24 @@ async fn get_thumbnail(
 </svg>"##
     );
 
-    let response = Response::builder()
+    Response::builder()
         .status(StatusCode::OK)
         .header(header::CONTENT_TYPE, "image/svg+xml")
         .header(header::CACHE_CONTROL, "public, max-age=3600")
         .body(Body::from(placeholder))
-        .map_err(|e| PlayerError {
-            error: botsecurity_core::error_sanitizer::log_and_sanitize(&e, "botplayer::lib", None).message,
-            code: "RESPONSE_ERROR".to_string(),
-        })?;
-
-    Ok(response)
+        .map_err(response_error)
 }
 
 async fn get_supported_formats(
-    State(_state): State<Arc<AppState>>,
+    State(state): State<Arc<AppState>>,
+    headers: HeaderMap,
 ) -> Json<serde_json::Value> {
+    fixtures::ensure_for_request(&state, &headers).await;
     Json(serde_json::json!({
-        "video": ["mp4", "webm", "ogv"],
-        "audio": ["mp3", "wav", "ogg", "m4a", "flac"],
-        "document": ["pdf", "txt", "md", "html"],
-        "image": ["png", "jpg", "jpeg", "gif", "svg", "webp"],
+        "video": ["mp4", "webm", "ogv", "mov", "m4v"],
+        "audio": ["mp3", "wav", "ogg", "oga", "m4a", "aac", "flac", "opus"],
+        "document": ["pdf", "txt", "md", "csv", "json", "html", "htm"],
+        "image": ["png", "jpg", "jpeg", "gif", "svg", "webp", "avif", "bmp"],
         "presentation": ["pptx", "odp"]
     }))
 }
@@ -240,6 +365,7 @@ async fn get_supported_formats(
 pub fn configure_player_routes() -> Router<Arc<AppState>> {
     Router::new()
         .route("/api/player/formats", get(get_supported_formats))
+        .route("/api/player/fixtures/seed", post(fixtures::seed_fixture))
         .route("/api/player/:bot_id/info/*path", get(get_file_info))
         .route("/api/player/:bot_id/stream/*path", get(stream_file))
         .route("/api/player/:bot_id/thumbnail/*path", get(get_thumbnail))
