@@ -76,21 +76,47 @@ selection by the same delta, and widths/heights survive re-render and undo
 (`botui/ui/suite/designer-inline-properties.js`, `designer-inline-nodes.js`).
 Arrow keys nudge by 1 px and Shift+Arrow by 10 px.
 
-### Files
+### Files, graph persistence, validation, export and deploy
 
-Open, Save, Validate and Export map to `GET /api/ui/designer/files`,
-`GET /api/ui/designer/load`, `POST /api/ui/designer/save`,
-`POST /api/ui/designer/validate` and `GET /api/ui/designer/export`; the Magic
-panel posts to `/api/ui/designer/magic`. The full route inventory, the router
-that mounts it and the handlers are owned by
-[Designer API](../../08-rest-api-tools/designer-api.md) — do not restate them here.
+Open lists templates, saved dialogs and `.bas` scripts in the bot's
+`.gbdialog` folder (`GET /api/ui/designer/files?format=json`; the HTML fragment
+is kept for the legacy htmx path). Saved dialogs load through
+`GET /api/ui/designer/graph?id=`, drive scripts through
+`GET /api/ui/designer/graph?path=` and templates through
+`GET /api/ui/designer/graph?template=`. The graph (nodes with fields, geometry
+and lock state plus connections) is persisted as JSON
+(`gb-designer-graph-v1`) in the dialog's `description` column and the
+generated BASIC in `content`; `POST /api/ui/designer/graph` and
+`POST /api/ui/designer/save` upsert by `id` instead of creating a new uuid on
+every save. Drive-opened scripts keep the local file/Drive save path.
 
-**Deploy** is separate from save: it generates the BASIC source from the graph and
-posts it to `POST /api/files/write` for a named bot bucket, so the dialog becomes
-a script in that bot's `.gbdialog` (`botui/ui/suite/designer-inline-search.js:60-92`).
-**Edit Text** opens the same dialog in the suite text editor
-(`botui/ui/suite/designer-file-context.js:42`). The list, new and edit pages are
-served at `/suite/designer`, `/suite/designer/new` and `/suite/designer/edit/{id}`.
+Validate sends the current graph to `POST /api/ui/designer/validate?format=json`
+and renders the JSON `ValidationResult` in `#designer-validation-panel`. The
+server validates both the generated BASIC (`validators.rs`) and the graph
+structure (`graph/validate.rs`): duplicate/missing node ids, unknown node
+types, dangling/self connections, duplicate connections and unconnected `IF`
+branches. The legacy HTML panel remains without `format=json`.
+
+**Export** builds deterministic BASIC from the graph
+(`graph/generator.rs`, mirrored in `designer-inline-graph.js`) with no
+timestamp, so repeated exports match. The toolbar downloads the `.bas`; the
+server exposes `GET /api/ui/designer/export?path=` as a `text/plain`
+attachment and `POST /api/ui/designer/export` as JSON
+`{filename, content, validation}`.
+
+**Deploy** posts the graph to `POST /api/ui/designer/deploy`. The server
+validates first (invalid graphs return `validation_failed` with the errors),
+resolves the default bot's Drive location (`{branch}.gbai/{bot}.gbdialog/` in
+the org `.gborg` bucket, or `{bot}.gbdialog/` in a standalone `{bot}.gbai`
+bucket), confines the target to that `.gbdialog/<file>.bas` tree (or a confined
+`.gbapp`/`.gbdialog` `.bas` key from the resolved tree) and writes it via the
+Designer Drive closure; it then upserts the dialog and records the change
+snapshot. Path denials answer `forbidden`, missing storage answers
+`drive_unavailable`; the UI shows localized status text and never invents a
+bucket prompt. **Edit Text** opens the same dialog in the suite text editor
+(`botui/ui/suite/designer-file-context.js:37`). The list, new and edit pages are
+served at `/suite/designer`, `/suite/designer/new` and
+`/suite/designer/edit/{id}` and return JSON from `/api/ui/designer/dialogs*`.
 
 ### Keyboard
 
@@ -108,9 +134,33 @@ the endpoint does not answer with `2xx` the panel falls back to local suggestion
 
 ### Version history
 
-The History button opens a panel that lists the saved versions of the current
-file and loads them from the drive copy; it refuses to list versions for a graph
-that has never been saved (`botui/ui/suite/designer-inline-search.js:98-130`).
+The History button opens a panel that lists persistent versions of the current
+dialog from `GET /api/ui/designer/history?id=` (or `?path=` for a script).
+Saves and deploys record a graph + BASIC snapshot envelope in the
+`designer_changes` table scoped to the server-resolved bot and branch; the
+panel labels each row as saved or deployed and shows the timestamp/preview.
+Restoring a version calls `POST /api/ui/designer/history/restore` with
+`{change_id, dialog_id}`, which restores the dialog row and records the restore
+as a new change; a graph that has never been saved shows the localized empty
+state instead of an error. The in-memory undo/redo stack is separate and still
+does not survive a reload.
+
+### Sample fixture and templates
+
+`botserver/crates/botdesigner/fixtures/designer_mvp_4737.json` defines the
+deterministic Designer fixture: two templates (a branching welcome dialog and a
+support loop), each with graph JSON, BASIC source, expected validation, and two
+`designer_changes` snapshot rows, plus an invalid sample used to pin validation
+messages. Ids are derived from the branch id with
+`Uuid::new_v5(NAMESPACE_OID, "gb-sample:{branch}:designer:{key}")`; seeding uses
+`ON CONFLICT (id) DO NOTHING` for `designer_dialogs` and `designer_changes` and
+skips `.bas` files already present in the resolved bot's `.gbdialog` folder. The dedicated sample
+branch (`SAMPLE_BRANCH_ID`) auto-seeds when its dialogs, scripts, graph or
+history are read, so a fresh demo login has usable data for all three flows.
+**Load sample data** in the open dialog, or `POST /api/ui/designer/fixture`,
+seeds the sample branch on demand and reports inserted/skipped counts; any
+other workspace receives `fixture_forbidden` and is not modified. The fixture
+contains no secrets, PII, outbound sends, payments, VM starts or model calls.
 
 ---
 
@@ -173,9 +223,9 @@ prompt, not the preview-with-diff flow the parity epic requires.
 | Capability sometimes attributed to Designer | Status |
 |---|---|
 | Component palette with Ask, Menu, Show, Branch, Loop, End, AI, KB-search, Classify or Extract nodes | Not implemented. The palette is the 16 BASIC statement nodes above. |
-| Chat "Preview" window that runs the flow | Not implemented; Validate checks the graph and Export produces text. |
-| Template gallery (FAQ bot, Support, Sales, Appointment, …) | Not implemented in this app. |
-| Drag-and-drop flow that is stored as JSON instead of `.bas` | Not implemented; Deploy writes BASIC to the bot bucket. |
+| Chat "Preview" window that runs the flow | Not implemented; Validate checks the graph and Export produces deterministic BASIC text. |
+| Template gallery (FAQ bot, Support, Sales, Appointment, …) | Two fixture templates are exposed in the open dialog (Welcome Dialog, Support Queue); a wider gallery is not implemented. |
+| Drag-and-drop flow that is stored as JSON instead of `.bas` | Implemented as graph JSON alongside generated BASIC in `designer_dialogs`; Deploy writes the `.bas` script to the bot bucket. |
 | Keyboard shortcuts `T`, `H`, `A`, `B`, `E`, `G`, `F`, `Ctrl+P`, `Ctrl+Enter`, `Ctrl+D`, `Ctrl+E`, `Ctrl+I` | Not handled. Only the six combinations listed under Keyboard are. |
 | `{variableName}` text interpolation inside node fields | Not implemented; values are placed into the generated BASIC verbatim. |
 

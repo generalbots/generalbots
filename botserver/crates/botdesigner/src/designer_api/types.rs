@@ -4,21 +4,42 @@ use serde::{Deserialize, Serialize};
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct SaveRequest {
+    #[serde(default)]
+    pub id: Option<String>,
+    #[serde(default)]
     pub name: Option<String>,
+    #[serde(default)]
     pub content: Option<String>,
+    #[serde(default)]
     pub nodes: Option<serde_json::Value>,
+    #[serde(default)]
     pub connections: Option<serde_json::Value>,
+    #[serde(default)]
+    pub path: Option<String>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct ValidateRequest {
+    #[serde(default)]
     pub content: Option<String>,
+    #[serde(default)]
     pub nodes: Option<serde_json::Value>,
+    #[serde(default)]
+    pub connections: Option<serde_json::Value>,
+    #[serde(default)]
+    pub name: Option<String>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct FileQuery {
+    #[serde(default)]
     pub path: Option<String>,
+    #[serde(default)]
+    pub id: Option<String>,
+    #[serde(default)]
+    pub template: Option<String>,
+    #[serde(default)]
+    pub format: Option<String>,
 }
 
 /// #2834 — Outcome of resolving a caller-supplied `path` against the
@@ -37,7 +58,24 @@ pub enum DesignerDriveKey {
 
 /// True when `path` addresses a Drive object rather than a plain dialog id.
 fn is_drive_object_path(path: &str) -> bool {
-    path.contains('/') || path.contains('\\') || path.contains(".gbapp")
+    path.contains('/')
+        || path.contains('\\')
+        || path.contains(".gbapp")
+        || path.contains(".gbdialog")
+}
+
+/// Server-owned bot slug derived from the configured bucket name.
+pub fn designer_bot_slug(bucket_name: &str) -> Option<String> {
+    let trimmed = bucket_name.trim();
+    let slug = trimmed
+        .strip_suffix(".gbai")
+        .or_else(|| trimmed.strip_suffix(".gborg"))
+        .unwrap_or(trimmed)
+        .trim();
+    if slug.is_empty() || slug.contains('/') || slug.contains('\\') || slug.contains("..") {
+        return None;
+    }
+    Some(slug.to_string())
 }
 
 /// Pure, I/O-free resolver applied before any Drive read.
@@ -58,15 +96,18 @@ pub fn resolve_designer_drive_key(
     if default_bot_id.is_nil() {
         return DesignerDriveKey::Denied;
     }
-    let bot_slug = bucket_name.trim_end_matches(".gbai").trim();
-    if bot_slug.is_empty() || bot_slug.contains('/') || bot_slug.contains('\\') {
+    let Some(bot_slug) = designer_bot_slug(bucket_name) else {
         return DesignerDriveKey::Denied;
-    }
-    let allowed_prefix = format!("{bot_slug}.gbapp/");
-    if !requested_path.starts_with(&allowed_prefix) {
+    };
+    let app_prefix = format!("{bot_slug}.gbapp/");
+    let dialog_prefix = format!("{bot_slug}.gbdialog/");
+    let remainder = if let Some(rest) = requested_path.strip_prefix(&app_prefix) {
+        rest
+    } else if let Some(rest) = requested_path.strip_prefix(&dialog_prefix) {
+        rest
+    } else {
         return DesignerDriveKey::Denied;
-    }
-    let remainder = &requested_path[allowed_prefix.len()..];
+    };
     if remainder.is_empty()
         || remainder.starts_with('/')
         || remainder.contains("..")
@@ -115,14 +156,22 @@ pub fn is_safe_file_name(value: &str) -> bool {
 /// to the same safe-component rule, so an LLM-influenced file name can never
 /// retarget the object outside the resolved tenant's `.gbapp` prefix.
 pub fn is_confined_drive_key(key: &str, bot_slug: &str) -> bool {
-    if !is_safe_slug(bot_slug) || key.contains('\0') || key.contains('\\') {
+    let Some(bot_slug) = designer_bot_slug(bot_slug) else {
+        return false;
+    };
+    if key.contains('\0') || key.contains('\\') {
         return false;
     }
-    let prefix = format!("{bot_slug}.gbapp/");
-    match key.strip_prefix(&prefix) {
-        Some(rest) => !rest.is_empty() && rest.split('/').all(is_safe_file_name),
-        None => false,
-    }
+    let app_prefix = format!("{bot_slug}.gbapp/");
+    let dialog_prefix = format!("{bot_slug}.gbdialog/");
+    let rest = if let Some(rest) = key.strip_prefix(&app_prefix) {
+        rest
+    } else if let Some(rest) = key.strip_prefix(&dialog_prefix) {
+        rest
+    } else {
+        return false;
+    };
+    !rest.is_empty() && rest.split('/').all(is_safe_file_name)
 }
 
 #[cfg(test)]
@@ -139,6 +188,18 @@ mod tests {
         assert_eq!(
             resolve_designer_drive_key(tenant_a(), "default.gbai", "default.gbapp/welcome.bas"),
             DesignerDriveKey::Tenant("default.gbapp/welcome.bas".to_string())
+        );
+        assert_eq!(
+            resolve_designer_drive_key(tenant_a(), "default.gbai", "default.gbdialog/welcome.bas"),
+            DesignerDriveKey::Tenant("default.gbdialog/welcome.bas".to_string())
+        );
+    }
+
+    #[test]
+    fn foreign_dialog_prefix_is_denied() {
+        assert_eq!(
+            resolve_designer_drive_key(tenant_a(), "default.gbai", "other.gbdialog/welcome.bas"),
+            DesignerDriveKey::Denied
         );
     }
 

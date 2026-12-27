@@ -18,9 +18,16 @@ const ROUTE_DIALOG_BY_ID: &str = "/api/ui/designer/dialogs/:id";
 const ROUTE_MODIFY: &str = "/api/ui/designer/modify";
 const ROUTE_MAGIC: &str = "/api/ui/designer/magic";
 const ROUTE_EDITOR_MAGIC: &str = "/api/ui/editor/magic";
+const ROUTE_GRAPH: &str = "/api/ui/designer/graph";
+const ROUTE_DEPLOY: &str = "/api/ui/designer/deploy";
+const ROUTE_HISTORY: &str = "/api/ui/designer/history";
+const ROUTE_HISTORY_RESTORE: &str = "/api/ui/designer/history/restore";
+const ROUTE_FIXTURE: &str = "/api/ui/designer/fixture";
 
 mod configure_designer_routes;
+mod graph_handlers;
 mod handle_list_dialogs;
 
 pub use configure_designer_routes::*;
+pub use graph_handlers::*;
 pub use handle_list_dialogs::*;

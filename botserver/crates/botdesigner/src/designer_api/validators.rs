@@ -27,11 +27,12 @@ pub fn validate_basic_code(code: &str) -> ValidationResult {
             });
         }
 
-        if upper.starts_with("FOR ") && !upper.contains(" TO ") {
+        let is_for_each = upper.starts_with("FOR EACH ") && upper.contains(" IN ");
+        if upper.starts_with("FOR ") && !upper.contains(" TO ") && !is_for_each {
             errors.push(ValidationError {
                 line: line_num,
                 column: 1,
-                message: "FOR statement missing TO keyword".to_string(),
+                message: "FOR statement missing TO or IN keyword".to_string(),
                 node_id: None,
             });
         }
