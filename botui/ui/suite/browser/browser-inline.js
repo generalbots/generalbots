@@ -194,9 +194,35 @@
         });
     }
 
+    function normalizeCollections(value) {
+        if (!Array.isArray(value)) return [];
+        return value.filter(function (collection) {
+            return collection && typeof collection === "object" && !Array.isArray(collection) &&
+                Array.isArray(collection.entries);
+        }).map(function (collection) {
+            var entries = collection.entries.filter(function (entry) {
+                return entry && typeof entry === "object" && !Array.isArray(entry) &&
+                    typeof entry.url === "string" && entry.url.trim();
+            }).map(function (entry) {
+                return {
+                    title: typeof entry.title === "string" ? entry.title : "",
+                    url: entry.url.trim(),
+                    note: typeof entry.note === "string" ? entry.note : ""
+                };
+            });
+            return {
+                id: typeof collection.id === "string" ? collection.id : "",
+                title: typeof collection.title === "string" ? collection.title : "",
+                note: typeof collection.note === "string" ? collection.note : "",
+                entries: entries
+            };
+        }).filter(function (collection) {
+            return collection.title && collection.entries.length > 0;
+        });
+    }
+
     function collectionItems() {
-        var value = storageList(COLLECTION_KEY);
-        return value || [];
+        return normalizeCollections(storageList(COLLECTION_KEY));
     }
 
     function saveCollections(items) {
