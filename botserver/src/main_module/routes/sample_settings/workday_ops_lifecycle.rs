@@ -43,6 +43,7 @@ pub(crate) async fn turn_off(
     if let Err(error) = write_selection(db_pool(state), owner_user_id, &new_selection) {
         return Err(OpsError::unavailable("sample_selection_not_saved", error));
     }
+    super::workday_pos_pack::sync_store_group(db_pool(state), owner_user_id, &[]);
     let affected = super::preview::affected_apps(current, &None, &[]);
     if let Some(run) = active.as_ref() {
         if let Ok(mut conn) = db_pool(state).get() {
@@ -101,6 +102,7 @@ pub(crate) async fn reset_run(
         .map_err(|error| OpsError::unavailable("sample_storage_unavailable", error))?;
     mark_run_active(db_pool(state), run.id, new_revision, "pending")
         .map_err(|error| OpsError::unavailable("sample_storage_unavailable", error))?;
+    super::workday_pos_pack::sync_store_group(db_pool(state), owner_user_id, &groups);
     drop(mirror_run_drive(state, &fresh, owner_user_id, &groups).await);
     if let Ok(mut conn) = db_pool(state).get() {
         if let Err(error) = insert_event(

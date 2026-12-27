@@ -51,7 +51,7 @@ pub fn enable(
     })
 }
 
-fn seed_module(
+pub(super) fn seed_module(
     conn: &mut PgConnection,
     scope: &PackScope,
     run: Uuid,

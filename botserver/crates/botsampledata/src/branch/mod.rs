@@ -14,6 +14,7 @@
 //! automations and checkout/payment surfaces) are deliberately refused.
 
 pub mod cli;
+mod pos_pack;
 mod seed;
 mod store;
 
@@ -40,6 +41,9 @@ pub const BANNER: &str =
 
 mod inventory;
 pub use inventory::{module_for, AppPack, ModuleSpec, PackStatus, APP_INVENTORY, MODULES};
+pub use pos_pack::{disable_module, enable_module};
+pub use seed::EnableReport;
+pub use store::PurgeReport;
 
 /// The operator-selected branch resolved to the scope columns the packs need.
 #[derive(Debug, Clone, Copy)]

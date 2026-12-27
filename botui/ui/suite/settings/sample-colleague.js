@@ -29,8 +29,19 @@
     });
   }
   function setError(message) {
-    var node = byId("workspace-error") || byId("sign-in-error");
-    if (node) { node.textContent = message || ""; node.classList.toggle("hidden", !message); }
+    var workspace = byId("workspace-card");
+    var workspaceVisible = !!(state.token && workspace && !workspace.classList.contains("hidden"));
+    var activeId = workspaceVisible ? "workspace-error" : "sign-in-error";
+    var active = byId(activeId);
+    var other = byId(workspaceVisible ? "sign-in-error" : "workspace-error");
+    if (other) {
+      other.textContent = "";
+      other.classList.toggle("hidden", true);
+    }
+    if (active) {
+      active.textContent = message || "";
+      active.classList.toggle("hidden", !message);
+    }
   }
   function setStatus(id, message) {
     var node = byId(id);

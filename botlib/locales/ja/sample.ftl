@@ -221,6 +221,8 @@ sample-colleague-sign-in-action = サインイン
 sample-colleague-sign-out = サインアウト
 sample-colleague-collaboration-disabled = この実行ではコラボレーションが有効になっていません。
 
+sample-participant-active = 有効
+sample-participant-revoked = 取り消し済み
 # #4244 — workday modes, localized colleague workspace and normal-app sample panels.
 sample-mode-label = 勤務日の設定
 sample-mode-full = 完全な勤務日

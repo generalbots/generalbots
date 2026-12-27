@@ -221,6 +221,8 @@ sample-colleague-sign-in-action = 登录
 sample-colleague-sign-out = 退出登录
 sample-colleague-collaboration-disabled = 本次运行未启用协作功能。
 
+sample-participant-active = 有效
+sample-participant-revoked = 已撤销
 # #4244 — workday modes, localized colleague workspace and normal-app sample panels.
 sample-mode-label = 工作日设置
 sample-mode-full = 完整工作日

@@ -50,10 +50,49 @@ for (const endpoint of [
 const ops = read("botserver/src/main_module/routes/sample_settings/workday_ops.rs");
 assert.ok(ops.includes('".sample/{}/{}/{}"'), "sample mirror lives outside ordinary users/<owner>/ tree");
 assert.ok(ops.includes("remove_stale_mirror_key"), "legacy visible mirror copies are removed on relocation");
-assert.ok(read("botserver/crates/botdrive/src/drive_handlers/search_files.rs").includes('key.starts_with(".sample/")'),
-  "ordinary search hides sample mirrors");
-assert.ok(read("botserver/crates/botdrive/src/drive_handlers/list_files.rs").includes('starts_with(".sample/")'),
-  "ordinary listing hides sample mirrors");
+const listFiles = read("botserver/crates/botdrive/src/drive_handlers/list_files.rs");
+const searchFiles = read("botserver/crates/botdrive/src/drive_handlers/search_files.rs");
+assert.ok(listFiles.includes("pub(super) fn is_sample_key") && listFiles.includes("is_sample_key(&o.key)"),
+  "ordinary listing hides reserved sample mirror keys");
+assert.ok(searchFiles.includes("is_sample_key(&key)") && searchFiles.includes("is_sample_key"),
+  "ordinary search hides reserved sample mirror keys");
+assert.ok(searchFiles.includes("sample_mirror_keys_are_hidden_but_real_sample_folders_survive"),
+  "Drive visibility regression test covers hidden mirrors and real Sample folders");
+
+// #4633 — the Settings Sample store group drives branch-scoped botsampledata POS rows.
+const posPack = read("botserver/src/main_module/routes/sample_settings/workday_pos_pack.rs");
+for (const fragment of [
+  "sync_store_group", "store_group_enabled", "enable_module", "disable_module",
+  "resolve_scope", "owner_scope", "other_active_store_run",
+]) {
+  assert.ok(posPack.includes(fragment), `POS sample sync contains ${fragment}`);
+}
+for (const rel of [
+  "botserver/src/main_module/routes/sample_settings/workday_ops_apply.rs",
+  "botserver/src/main_module/routes/sample_settings/workday_ops_lifecycle.rs",
+]) {
+  assert.ok(read(rel).includes("sync_store_group"), `${rel} toggles the branch POS pack on apply/off/reset`);
+}
+const branchMod = read("botserver/crates/botsampledata/src/branch/mod.rs");
+assert.ok(branchMod.includes("pub use pos_pack::{disable_module, enable_module};"));
+const branchPos = read("botserver/crates/botsampledata/src/branch/pos_pack.rs");
+for (const fragment of [
+  "ensure_pos_schema", "enable_module", "disable_module", "purge_module",
+  "CREATE TABLE IF NOT EXISTS pos_products", "CREATE TABLE IF NOT EXISTS pos_orders",
+]) {
+  assert.ok(branchPos.includes(fragment), `botsampledata POS pack contains ${fragment}`);
+}
+const branchStore = read("botserver/crates/botsampledata/src/branch/store.rs");
+assert.ok(branchStore.includes("pub(super) fn purge_module"));
+assert.ok(branchStore.includes("module_filter.is_some_and"));
+assert.ok(branchStore.includes("DELETE FROM {table} WHERE id = $1"));
+assert.ok(!branchStore.includes("DELETE FROM pos_products"), "clear never scans a business table by name");
+const branchSeed = read("botserver/crates/botsampledata/src/branch/seed.rs");
+assert.ok(branchSeed.includes("pos_products") && branchSeed.includes("pos_orders"));
+assert.ok(branchSeed.includes('format!("{MARKER}-{suffix}-{code}")'), "POS sample SKUs follow the documented gb-sample contract");
+const posSeedSection = branchSeed.slice(branchSeed.indexOf("fn seed_pos"), branchSeed.indexOf("fn seed_products"));
+assert.ok(!posSeedSection.includes("sample-1") && !posSeedSection.includes("SAMPLE-1"), "no POS synthetic sample-1 IDs");
+assert.ok(posSeedSection.includes("pos_products") && posSeedSection.includes("pos_orders"));
 const preview = read("botserver/src/main_module/routes/sample_settings/preview.rs");
 for (const field of ['"staff"', '"next_meeting"', '"next_meeting_time"']) {
   assert.ok(preview.includes(field), `template metadata exposes ${field}`);
@@ -76,7 +115,7 @@ for (const rel of [
 
 // --- 2. Locale catalogs: all new keys and placeholders in all 10 locales ---
 const newKeys = read("botlib/locales/en/sample.ftl").split("\n")
-  .filter((line) => /^sample-(mode|start-workday|card|colleague-(document|drive|checked|new|save|records|approve|return|resubmit|complete|reply|enter|signing|invalid|wrong|credential|signin|workspace|action|already|saved|workbook|signed|revision|status|file)|app-)/.test(line))
+  .filter((line) => /^sample-(mode|start-workday|card|participant-|colleague-(document|drive|checked|new|save|records|approve|return|resubmit|complete|reply|enter|signing|invalid|wrong|credential|signin|workspace|action|already|saved|workbook|signed|revision|status|file)|app-)/.test(line))
   .map((line) => line.split("=")[0].trim());
 const catalogs = {};
 for (const locale of locales) {
@@ -94,6 +133,44 @@ for (const locale of locales) {
   for (const key of newKeys) {
     const placeholders = (value) => (value.match(/\$\s*[A-Za-z0-9_]+\s*\}/g) || []).map((v) => v.replace(/\s+/g, "")).sort();
     assert.deepStrictEqual(placeholders(catalogs[locale][key]), placeholders(catalogs.en[key]), `${locale} ${key} placeholders`);
+  }
+}
+// Every sample key referenced by the colleague page, Settings and the normal-app
+// panel must exist (with matching placeholders) in every locale catalog, not
+// only the keys added in one commit.
+const allCatalogKeys = {};
+for (const locale of locales) {
+  const entries = {};
+  const dir = path.join(ROOT, `botlib/locales/${locale}`);
+  for (const file of fs.readdirSync(dir).filter((name) => name.endsWith(".ftl"))) {
+    for (const line of fs.readFileSync(path.join(dir, file), "utf8").split("\n")) {
+      const match = line.match(/^([A-Za-z0-9_-]+)\s*=\s*(.*)$/);
+      if (match) entries[match[1]] = match[2];
+    }
+  }
+  allCatalogKeys[locale] = entries;
+}
+const uiSources = [
+  "botui/ui/suite/settings/sample-colleague.js",
+  "botui/ui/suite/settings/sample-colleague.html",
+  "botui/ui/suite/settings/settings-sample.js",
+  "botui/ui/suite/settings/partials/22_sample.html",
+  "botui/ui/suite/js/sample-app-bridge.js",
+  "botui/ui/suite/js/sample-app-bridge-render.js",
+];
+const referencedKeys = new Set();
+for (const rel of uiSources) {
+  const source = read(rel);
+  for (const match of source.matchAll(/(?:t|gbT)\(\s*["'](sample-[A-Za-z0-9_-]+)["']/g)) referencedKeys.add(match[1]);
+  for (const match of source.matchAll(/data-i18n(?:-[a-z-]+)?="(sample-[A-Za-z0-9_-]+)"/g)) referencedKeys.add(match[1]);
+}
+const placeholdersOf = (value) => (String(value || "").match(/\$\s*[A-Za-z0-9_]+\s*\}/g) || []).map((v) => v.replace(/\s+/g, "")).sort();
+for (const key of referencedKeys) {
+  assert.ok(allCatalogKeys.en[key], `en defines referenced key ${key}`);
+  for (const locale of locales) {
+    assert.ok(allCatalogKeys[locale][key], `${locale} defines referenced key ${key}`);
+    assert.deepStrictEqual(placeholdersOf(allCatalogKeys[locale][key]), placeholdersOf(allCatalogKeys.en[key]),
+      `${locale} placeholders for ${key}`);
   }
 }
 

@@ -150,6 +150,7 @@ pub(crate) async fn apply_workday(
     if let Err(error) = write_selection(db_pool(state), owner_user_id, &new_selection) {
         return Err(OpsError::unavailable("sample_selection_not_saved", error));
     }
+    super::workday_pos_pack::sync_store_group(db_pool(state), owner_user_id, groups);
     let affected = super::preview::affected_apps(
         current,
         &Some(template_id.to_string()),

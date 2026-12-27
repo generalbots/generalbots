@@ -221,6 +221,8 @@ sample-colleague-sign-in-action = 로그인
 sample-colleague-sign-out = 로그아웃
 sample-colleague-collaboration-disabled = 이 실행에서는 협업이 활성화되어 있지 않습니다.
 
+sample-participant-active = 활성
+sample-participant-revoked = 취소됨
 # #4244 — workday modes, localized colleague workspace and normal-app sample panels.
 sample-mode-label = 근무일 설정
 sample-mode-full = 전체 근무일

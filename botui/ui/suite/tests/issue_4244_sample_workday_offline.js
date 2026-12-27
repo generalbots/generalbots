@@ -49,6 +49,7 @@ for (const mod of [
   "workday_store_rows", "workday_store_runs", "workday_store_credentials", "workday_store_seed",
   "workday_store_seed_apps", "workday_store_seed_collab", "workday_store_seed_context",
   "workday_store_seed_work", "workday_store_analytics", "workday_store_work", "workday_store_drive",
+  "workday_pos_pack",
 ]) {
   assert.ok(sampleMod.includes(`mod ${mod};`), `split module declared: ${mod}`);
 }
@@ -201,7 +202,8 @@ assert.ok(store.includes("record_visible_to_actor"), "record listing and transit
 assert.ok(store.includes("list_records_for_actor"), "records returns role-filtered rows");
 assert.ok(handlers.includes("actor.email()"), "colleague records are filtered by role and address");
 assert.ok(read("botserver/src/main_module/routes/sample_settings/workday_routes.rs").includes('if run.status != "active"'), "stale owner links to suspended runs are denied");
-assert.ok(read("botserver/crates/botdrive/src/drive_handlers/search_files.rs").includes('key.starts_with(".sample/")'), "ordinary Drive search hides sample mirrors");
+assert.ok(read("botserver/crates/botdrive/src/drive_handlers/search_files.rs").includes("is_sample_key(&key)"), "ordinary Drive search hides sample mirrors");
+assert.ok(read("botserver/crates/botdrive/src/drive_handlers/list_files.rs").includes("is_sample_key"), "ordinary Drive listing hides sample mirrors");
 assert.ok(read("botserver/src/main_module/routes/sample_settings/preview.rs").includes("next_meeting_time"), "template cards expose next meeting metadata");
 assert.ok(read("botserver/src/main_module/routes/sample_settings/preview.rs").includes('"staff"'), "template cards expose colleagues");
 
@@ -262,7 +264,7 @@ for (const locale of locales) {
     const match = line.match(/^([a-zA-Z0-9_-]+)\s*=\s*(.*)$/);
     if (match) entries[match[1]] = (match[2].match(/\$\s*[a-zA-Z0-9_]+\s*\}/g) || []).sort().join(",");
   }
-  assert.strictEqual(Object.keys(entries).length, 274, `${locale} has 274 sample keys`);
+  assert.strictEqual(Object.keys(entries).length, 276, `${locale} has 276 sample keys`);
   for (const key of [
     "sample-current-language", "sample-unavailable", "sample-preview-counts",
     "sample-credential-expiry", "sample-workday-active", "sample-workday-files",

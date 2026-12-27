@@ -31,6 +31,7 @@ mod workday_ops_apply;
 mod workday_ops_lifecycle;
 mod workday_ops_summary;
 mod workday_pack;
+mod workday_pos_pack;
 mod workday_route_credentials;
 mod workday_route_drive;
 mod workday_route_events;

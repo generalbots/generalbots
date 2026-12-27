@@ -221,6 +221,8 @@ sample-colleague-sign-in-action = Anmelden
 sample-colleague-sign-out = Abmelden
 sample-colleague-collaboration-disabled = Die Zusammenarbeit ist in dieser Durchführung nicht aktiviert.
 
+sample-participant-active = Aktiv
+sample-participant-revoked = Widerrufen
 # #4244 — workday modes, localized colleague workspace and normal-app sample panels.
 sample-mode-label = Arbeitstag einrichten
 sample-mode-full = Vollständiger Arbeitstag

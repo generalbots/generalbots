@@ -183,7 +183,15 @@ const targetWith = (selector, attrs) => ({
   assert.strictEqual(session["gb-sample-colleague-token"], undefined);
   assert.strictEqual(ids["sign-in-card"].classList.contains("hidden"), false);
 
-  console.log("issue 4244 colleague sign-in, role-bound review action, workbook update and sign-out: PASS");
+  ids["sign-in-email"].value = "";
+  ids["sign-in-password"].value = "x";
+  clickWith(targetWith("#sign-in-btn"));
+  assert.ok(ids["sign-in-error"].textContent.includes("Enter the training email and password."),
+    "sign-in validation error is shown on the visible sign-in card");
+  assert.strictEqual(ids["sign-in-error"].classList.contains("hidden"), false);
+  assert.strictEqual(ids["workspace-error"].textContent, "", "hidden workspace error is not used for sign-in errors");
+
+  console.log("issue 4244 colleague sign-in, role-bound review action, workbook update, error visibility and sign-out: PASS");
 })().catch((error) => {
   console.error(error && error.stack ? error.stack : error);
   process.exit(1);

@@ -150,6 +150,7 @@
     "sample-reset-cancelled": "Start over cancelled.",
     "sample-colleague-run": "Training run: {run}",
     "sample-workday-download": "Download",
+    "sample-colleague-file-meta": "v{ $version } · { $size } bytes",
     "sample-workday-colleague-hint": "A colleague opens the sign-in page in a separate browser profile and uses their own email and password.",
     "sample-mode-label": "Workday setup",
     "sample-mode-full": "Full workday",
@@ -159,7 +160,9 @@
     "sample-start-workday": "Start workday",
     "sample-card-company": "Company: { $company }",
     "sample-card-colleagues": "Colleagues: { $colleagues }",
-    "sample-card-next-meeting": "Next meeting: { $time }"
+    "sample-card-next-meeting": "Next meeting: { $time }",
+    "sample-participant-active": "Active",
+    "sample-participant-revoked": "Revoked"
   };
 
   var FIXTURES_EN = {
@@ -1613,7 +1616,7 @@
           '<strong>' + escapeHtml(participant.display_name || participant.role) + '</strong>' +
           ' <span class="sample-chip">' + escapeHtml(participant.job_title || participant.role) + '</span>' +
           '<span class="note">' + escapeHtml(participant.email || "") + '</span>' +
-          '<span class="sample-chip">' + escapeHtml(participant.active ? "active" : "revoked") + '</span>' +
+          '<span class="sample-chip">' + escapeHtml(participant.active ? t("sample-participant-active") : t("sample-participant-revoked")) + '</span>' +
           actions + '</div>');
       });
       participantsHost.innerHTML = '<div class="sample-example-head"><strong>' + escapeHtml(t("sample-test-colleagues")) +
@@ -1625,8 +1628,9 @@
       var files = (run.drive && Array.isArray(run.drive.files)) ? run.drive.files : [];
       var folderHtml = folders.map(function (folder) { return '<span class="sample-chip">' + escapeHtml(folder) + '</span>'; }).join("");
       var fileHtml = files.map(function (file) {
+        var fileMeta = t("sample-colleague-file-meta", { version: file.version, size: file.size });
         return '<div class="sample-drive-row"><span>' + escapeHtml(file.path || file.filename) + '</span>' +
-          '<span class="note">v' + escapeHtml(file.version) + ' · ' + escapeHtml(file.size) + ' bytes</span>' +
+          '<span class="note">' + escapeHtml(fileMeta) + '</span>' +
           '<button type="button" class="btn-secondary btn-sm" data-download-drive="' + escapeHtml(file.path) + '">' + escapeHtml(t("sample-workday-download")) + '</button></div>';
       }).join("");
       driveHost.innerHTML = '<div class="sample-example-head"><strong>' + escapeHtml(t("sample-app-drive", null, "Drive")) + '</strong><span class="sample-badge">' + escapeHtml(t("sample-badge")) + '</span></div>' +

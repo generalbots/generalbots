@@ -1,4 +1,5 @@
 use super::*;
+use super::list_files::is_sample_key;
 use crate::layout_structure::LayoutLocation;
 
 /// #1638 — Drive search across the caller's buckets, matching file names and
@@ -93,7 +94,7 @@ pub async fn search_files(
         // objects into their top-level folder, so a file inside a folder was
         // invisible to search.
         for key in keys {
-            if key.ends_with('/') || key.starts_with(".sample/") {
+            if key.ends_with('/') || is_sample_key(&key) {
                 continue;
             }
             let Some(name) = key.rsplit('/').next().filter(|name| !name.is_empty()) else {
@@ -379,6 +380,30 @@ mod search_content_tests {
                 !is_layout_ext(name),
                 "{name} must not reach the layout parser"
             );
+        }
+    }
+
+    /// #4244 — internal sample mirrors (`.sample/<owner>/<run>/...`) never
+    /// match ordinary search or listings, while a real user folder named
+    /// `Sample` stays visible.
+    #[test]
+    fn sample_mirror_keys_are_hidden_but_real_sample_folders_survive() {
+        use super::is_sample_key;
+        for hidden in [
+            ".sample",
+            ".sample/",
+            ".sample/owner/run/Turmas/Plano.pdf",
+            "users/u1/.sample/owner/run/file.xlsx",
+        ] {
+            assert!(is_sample_key(hidden), "{hidden} must stay hidden");
+        }
+        for visible in [
+            "users/u1/Sample/Turmas/Plano.pdf",
+            "users/u1/sample-workday.docx",
+            "users/u1/my.sample/file.txt",
+            "users/u1/.sample-report/file.txt",
+        ] {
+            assert!(!is_sample_key(visible), "{visible} must remain visible");
         }
     }
 
