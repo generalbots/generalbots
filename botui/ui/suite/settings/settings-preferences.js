@@ -38,8 +38,7 @@
                 var u = JSON.parse(raw);
                 if (u && u.roles && u.roles.length) {
                     return u.roles.some(function (r) {
-                        var rl = (r || '').toLowerCase();
-                        return rl.indexOf('admin') !== -1 || rl.indexOf('super') !== -1;
+                        return /^(?:role[_-])?(?:super|(?:super[_-]?)?admin(?:istrator)?)$/i.test(String(r || '').trim());
                     });
                 }
             }
