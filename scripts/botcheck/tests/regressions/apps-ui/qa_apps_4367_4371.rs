@@ -51,6 +51,8 @@ fn photos_4367_selection_albums_and_originals_contract() {
 
     // Stable identity is the Drive path, so equal filenames in different
     // folders stay distinct across gallery pages, review and saved albums.
+    contains(&photos, "/api/files/search?scope=user&query=.&content=false",
+        "photos discovers nested files without scanning file bodies");
     contains(&selection, "return String(file.path || file.id || \"\");", "photos selection path id");
     contains(&selection, "refs.set(ref.id, ref);", "photos selection dedupe by path");
     contains(&albums, "var id = String(ref.path || ref.id || \"\");", "album member path id");
