@@ -206,11 +206,12 @@ if (window.GBAppLifecycle) GBAppLifecycle.begin("tickets");
 
     window.assignTicket = function (ticketId) {
         GBModal.prompt("Assign to (email or name):", function (assignee) {
-            if (!assignee) return;
+            const normalizedAssignee = String(assignee || "").trim();
+            if (!normalizedAssignee) return;
             fetch("/api/tickets/" + ticketId + "/assign", {
                 method: "PUT",
                 headers: { "Content-Type": "application/json" },
-                body: JSON.stringify({ assignee: assignee })
+                body: JSON.stringify({ assignee: normalizedAssignee })
             }).then(requireSuccessfulTicketAction).then(function() {
                 htmx.ajax("GET", "/api/ui/tickets/" + ticketId, "#ticket-detail");
                 refreshTicketsList();

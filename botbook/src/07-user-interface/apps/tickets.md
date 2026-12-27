@@ -154,7 +154,8 @@ reloads `GET /api/ui/tickets?status=…` into `#tickets-list-body`, and the SLA
 queue refreshes; focus returns to the action button that was used.
 Legacy status, assignment and delete helpers also check the HTTP result before
 refreshing. A rejected request leaves the current view in place and shows a
-localized action error.
+localized action error. Assignment trims the entered agent name or email and
+does not send an empty or whitespace-only value.
 
 ---
 
