@@ -3,6 +3,18 @@
 'use strict';
 const t = app.t;
 
+function validCsatRows(rows) {
+    return (Array.isArray(rows) ? rows : []).filter(row => row && typeof row === 'object')
+        .map(row => {
+            const source = row.rating;
+            if (typeof source !== 'number' && typeof source !== 'string') return null;
+            if (typeof source === 'string' && !source.trim()) return null;
+            const rating = Number(source);
+            if (!Number.isInteger(rating) || rating < 1 || rating > 5) return null;
+            return Object.assign({}, row, { rating });
+        }).filter(Boolean);
+}
+
 Object.assign(app, {
     async loadAnalytics() {
         try {
@@ -113,7 +125,7 @@ Object.assign(app, {
     },
 
     renderCSAT() {
-        const ratings = this.state.csat || [];
+        const ratings = validCsatRows(this.state.csat);
         const grid = document.getElementById('csat-grid');
         if (!grid) return;
         const total = ratings.length;
@@ -149,7 +161,7 @@ Object.assign(app, {
     },
 
     renderCsatTable() {
-        const rows = this.state.csat || [];
+        const rows = validCsatRows(this.state.csat);
         const body = document.getElementById('csat-body');
         if (!body) return;
         body.innerHTML = rows.length ? rows.map(row => `
