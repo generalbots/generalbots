@@ -244,7 +244,11 @@ async fn an_unbound_source_is_authorized_before_any_metadata_read_or_binding()
         Ok(_) => return Err("a denied destination must be refused before binding".to_string()),
     }
     assert!(save_back.binding().await.is_none(), "denied source must not be bound");
-    assert!(store.keys().is_empty(), "no sidecar may be written before authorization");
+    let sidecar = SourceBinding::sidecar_key(USER, DOC);
+    assert!(
+        store.bytes(BOT, &sidecar).is_none(),
+        "no sidecar may be written before authorization"
+    );
     assert!(store.log().is_empty(), "a denied source request writes nothing");
     Ok(())
 }
