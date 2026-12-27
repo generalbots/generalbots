@@ -10,6 +10,8 @@
 
 Tax provides comprehensive Brazilian fiscal document management, handling NFe (electronic invoices), NFSe (service invoices), CT-e (transport documents), and SPED fiscal reports. Automate emission, track status, and ensure compliance with SEFAZ regulations.
 
+Document lists require an array of records from the server. A malformed response is shown as unavailable, rather than being rendered as an empty or broken table.
+
 ---
 
 ## Features
