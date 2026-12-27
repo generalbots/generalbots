@@ -62,6 +62,29 @@ function driveArchiveReasonFor(metadata, archive) {
   return "";
 }
 
+var __driveArchiveBaseNoPreviewInfo = typeof driveFormatNoPreviewInfo === "function"
+  ? driveFormatNoPreviewInfo : null;
+
+function __driveArchiveNoPreviewInfo(metadata) {
+  var info = __driveArchiveBaseNoPreviewInfo
+    ? __driveArchiveBaseNoPreviewInfo(metadata)
+    : {
+      title: driveArchivePreviewT("drive-format-no-preview-title", "Preview not available for this format"),
+      detail: driveArchivePreviewT("drive-format-no-preview-detail",
+        "This file type is catalogued, but the browser cannot render its content.")
+    };
+  if (metadata && metadata.format && metadata.format.category === "archive") {
+    var archive = metadata.facts && metadata.facts.archive ? metadata.facts.archive : null;
+    var code = driveArchiveReasonFor(metadata, archive);
+    if (code) info.detail = driveArchiveReasonLabel(code);
+  }
+  return info;
+}
+
+if (__driveArchiveBaseNoPreviewInfo) {
+  driveFormatNoPreviewInfo = __driveArchiveNoPreviewInfo;
+}
+
 function driveArchiveButton(label, extraClass, onClick) {
   var button = drivePreviewElement("button",
     "gb-preview-btn" + (extraClass ? " " + extraClass : ""), label);
@@ -80,6 +103,9 @@ function driveArchiveEntryActions(context, entry) {
   wrap.appendChild(driveArchiveButton(
     driveArchivePreviewT("drive-archive-entry-download", "Download"), "is-small",
     function () { actions.downloadEntry(context, entry.name); }));
+  wrap.appendChild(driveArchiveButton(
+    driveArchivePreviewT("drive-archive-extract-entry", "Extract"), "is-small",
+    function () { actions.extractEntry(context, entry.name); }));
   return wrap;
 }
 

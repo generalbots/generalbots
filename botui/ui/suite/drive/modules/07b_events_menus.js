@@ -40,6 +40,10 @@ function showContextMenu(x, y, path, type, bucket) {
     var mppOpenLabel = window.gbT
         ? window.gbT("project-import-mpp-action", "Microsoft Project (.mpp)")
         : "Microsoft Project (.mpp)";
+    var archiveCompressLabel = window.gbT
+        ? window.gbT("drive-archive-compress", "Compress to ZIP")
+        : "Compress to ZIP";
+    var archiveIcon = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 8V21H3V8"></path><path d="M1 3h22v5H1z"></path><path d="M10 12h4"></path></svg>';
     var hideMenu = "document.getElementById('context-menu').style.display='none';";
     var hasClipboard = clipboardFiles.length > 0;
     var isStarred = (window._starredPaths && window._starredPaths[path]) ||
@@ -48,9 +52,11 @@ function showContextMenu(x, y, path, type, bucket) {
     html += isFolder
         ? '<div class="context-menu-item" onclick="' + hideMenu + 'DriveModule.loadFiles(\'' + ep + '\', \'' + (eb || currentBucket) + '\')">' + icons.open + '<span>Open</span></div>'
         + '<div class="context-menu-item" onclick="' + hideMenu + 'DriveModule.shareFolder(\'' + ep + '\', \'' + (eb || currentBucket) + '\')">' + icons.link + '<span>Share folder</span></div>'
+        + '<div class="context-menu-item" onclick="' + hideMenu + 'window.DriveArchiveActions && DriveArchiveActions.compressFromMenu(\'' + ep + '\', \'' + (eb || currentBucket) + '\', true)">' + archiveIcon + '<span>' + escapeHtml(archiveCompressLabel) + '</span></div>'
         : '<div class="context-menu-item" onclick="' + hideMenu + 'DriveModule.openFile(\'' + ep + '\', \'' + eb + '\')">' + icons.open + '<span>Open</span></div>'
         + (mppCapable ? '<div class="context-menu-item" onclick="' + hideMenu + 'DriveModule.openMicrosoftProjectFromDrive(\'' + ep + '\', \'' + eb + '\')">' + icons.open + '<span>' + escapeHtml(mppOpenLabel) + '</span></div>' : '')
         + '<div class="context-menu-item" onclick="' + hideMenu + 'DriveModule.previewFile(\'' + ep + '\', \'' + eb + '\')"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="margin-right:8px;"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path><circle cx="12" cy="12" r="3"></circle></svg><span>Preview</span></div>'
+        + '<div class="context-menu-item" onclick="' + hideMenu + 'window.DriveArchiveActions && DriveArchiveActions.compressFromMenu(\'' + ep + '\', \'' + eb + '\', false)">' + archiveIcon + '<span>' + escapeHtml(archiveCompressLabel) + '</span></div>'
         + '<div class="context-menu-item" onclick="' + hideMenu + 'DriveModule.downloadFile(\'' + ep + '\', \'' + eb + '\')">' + icons.download + '<span>Download</span></div>'
         + '<div class="context-menu-item" onclick="' + hideMenu + 'DriveModule.useInChat(\'' + ep + '\', \'' + eb + '\')">' + icons.chat + '<span>' + useInChatLabel + '</span></div>'
         + '<div class="context-menu-item" onclick="' + hideMenu + 'DriveModule.shareFile(\'' + ep + '\', \'' + (eb || currentBucket) + '\')">' + icons.link + '<span>Share link</span></div>'

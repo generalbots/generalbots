@@ -18,6 +18,7 @@ calls these routes from `botui/ui/suite/drive/modules/`.
 - [Writing and mutating](#writing-and-mutating)
 - [Search, recent and favourites](#search-recent-and-favourites)
 - [Opening and exporting](#opening-and-exporting)
+- [Archive bucket](#archive-bucket)
 - [Sharing with people](#sharing-with-people)
 - [Public share links](#public-share-links)
 - [Quota](#quota)
@@ -169,6 +170,37 @@ never escapes the caller's scope prefix (`export_archive.rs:1-60`).
 `POST /api/files/ai/chat` takes `{ message, file_path?, bucket?, scope?,
 user_id? }` and answers `{ "reply": "..." }` about that file
 (`ai_chat_handler.rs`).
+
+## Archive bucket
+
+Archived files live outside active `.gbdrive` folders in the branch sibling
+`{branch}.gbarchive` bucket, with the same key path mirrored below the active
+prefix (`botdrive/src/gbarchive/`). The helpers are
+`GET /api/files/archive/location`, `GET /api/files/archive/list`,
+`POST /api/files/archive/move`, `POST /api/files/archive/restore` and
+`GET /api/files/archive/audit`; the central route merge is owned by
+`botserver/src/main_module/routes/api_setup.rs`.
+
+- `move` accepts `{ bucket?, path, scope?, user_id?, bot?, reason?,
+  record_link?, retention_until?, dry_run? }`. It creates the archive bucket on
+  demand, copies the object, verifies the copy by SHA-256 (and comparable ETag
+  and size), writes `.gbarchive/metadata/…json` and `.gbarchive/audit/…json`,
+  then removes the active object. A duplicate archive key returns `409`.
+- `restore` accepts the same addressing fields plus `overwrite?` and `dry_run?`.
+  It refuses an existing active object with `409 conflict` unless `overwrite:
+  true` is explicit. The archived checksum must match its metadata before the
+  restore writes.
+- `list` returns paginated archive items separately from active Drive listings,
+  with metadata fields (`archivedBy`, `archivedAt`, `reason`, `recordLink`,
+  `originalPath`, `checksumSha256`) and hides internal `.gbarchive/` keys.
+- `audit` returns the newest audit events (`actorId`, `actorEmail`, `at`,
+  `reason`, source/destination buckets and keys, checksum, size).
+- Mutations retarget matching `xrm_attachments` rows and `xrm_deals`
+  `custom_fields.archive_bucket`/`archive_path` so XRM links resolve to the
+  archived original and back after restore.
+- Permissions: platform/admin, the user-scope owner, or an explicit `write`
+  share for another owner's path; bucket membership is checked by the existing
+  tenant allow-list.
 
 ## Sharing with people
 
