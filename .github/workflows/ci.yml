@@ -119,6 +119,16 @@ jobs:
       - name: Locale catalogue gate (#2088, #2542)
         run: bash scripts/check-i18n.sh
 
+  readme-links:
+    name: README links
+    if: ${{ github.server_url == 'https://github.com' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - name: Every README.md HTTP(S) link returns 200
+        run: python3 scripts/check-readme-links.py
+
   windows:
     name: Windows agent adapters
     # Release builds run on version tags, so this adapter check is the Windows
