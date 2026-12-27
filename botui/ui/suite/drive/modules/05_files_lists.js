@@ -108,6 +108,12 @@ function toggleStarFromButton(btn) {
     return toggleStar(path, bucket, !starred);
 }
 
+function isStarredDriveView() {
+    var active = document.querySelector(".drive-nav-item.active");
+    var view = active && (active.dataset.view || active.dataset.filter);
+    return view === "starred" || view === "favorite";
+}
+
 async function toggleStar(path, bucket, starred) {
     try {
         await apiRequest("/favorite/toggle", {
@@ -124,7 +130,7 @@ async function toggleStar(path, bucket, starred) {
         window._starredPaths = set;
         refreshRowStars();
         showNotification(starred === false ? "Removed from starred" : "Added to starred", "success");
-        if (sessionStorage.getItem("drive-tab") === "starred") loadStarredFiles();
+        if (starred === false && isStarredDriveView()) loadStarredFiles();
     } catch (err) {
         showNotification("Star failed: " + err.message, "error");
     }
