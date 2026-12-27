@@ -67,6 +67,34 @@ fn without_rules_the_list_price_is_the_base_price() {
 }
 
 #[test]
+fn price_rule_minimum_and_maximum_bound_the_rule_price() {
+    let engine = PricingEngine::new();
+    let p = product(1000, 600);
+
+    let mut below_minimum = rule(PricingStrategy::Fixed);
+    below_minimum.fixed_price_cents = Some(500);
+    below_minimum.min_price_cents = Some(700);
+    assert_eq!(engine.base_price(&p, &[below_minimum], 1), 700);
+
+    let mut above_maximum = rule(PricingStrategy::Fixed);
+    above_maximum.fixed_price_cents = Some(1200);
+    above_maximum.max_price_cents = Some(900);
+    assert_eq!(engine.base_price(&p, &[above_maximum], 1), 900);
+}
+
+#[test]
+fn contradictory_price_rule_bounds_are_ignored() {
+    let engine = PricingEngine::new();
+    let p = product(1000, 600);
+    let mut invalid = rule(PricingStrategy::Fixed);
+    invalid.fixed_price_cents = Some(500);
+    invalid.min_price_cents = Some(900);
+    invalid.max_price_cents = Some(800);
+
+    assert_eq!(engine.base_price(&p, &[invalid], 1), 1000);
+}
+
+#[test]
 fn rules_targeting_another_product_or_category_are_ignored() {
     let engine = PricingEngine::new();
     let p = product(1000, 600);

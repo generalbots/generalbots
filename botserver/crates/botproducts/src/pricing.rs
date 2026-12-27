@@ -121,6 +121,12 @@ impl PricingEngine {
     fn base_price(&self, product: &Product, rules: &[PriceRule], quantity: i32) -> i64 {
         let mut candidates: Vec<i64> = vec![product.price_cents];
         for rule in rules.iter().filter(|r| r.active) {
+            if matches!(
+                (rule.min_price_cents, rule.max_price_cents),
+                (Some(min), Some(max)) if min > max
+            ) {
+                continue;
+            }
             if let Some(pid) = rule.product_id {
                 if pid != product.id {
                     continue;
@@ -155,7 +161,13 @@ impl PricingEngine {
                     rule.fixed_price_cents.unwrap_or(product.price_cents)
                 }
             };
-            candidates.push(price);
+            let bounded_price = rule
+                .min_price_cents
+                .map_or(price, |min| price.max(min));
+            let bounded_price = rule
+                .max_price_cents
+                .map_or(bounded_price, |max| bounded_price.min(max));
+            candidates.push(bounded_price);
         }
         candidates
             .into_iter()
