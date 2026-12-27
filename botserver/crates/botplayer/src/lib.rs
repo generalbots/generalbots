@@ -131,6 +131,22 @@ fn get_format(path: &str) -> String {
         .to_uppercase()
 }
 
+/// Escape untrusted filename text before embedding it in an SVG text node.
+fn escape_svg_text(value: &str) -> String {
+    let mut escaped = String::with_capacity(value.len());
+    for ch in value.chars() {
+        match ch {
+            '&' => escaped.push_str("&amp;"),
+            '<' => escaped.push_str("&lt;"),
+            '>' => escaped.push_str("&gt;"),
+            '"' => escaped.push_str("&quot;"),
+            '\'' => escaped.push_str("&apos;"),
+            _ => escaped.push(ch),
+        }
+    }
+    escaped
+}
+
 async fn get_file_info(
     State(state): State<Arc<AppState>>,
     Path((bot_id, path)): Path<(String, String)>,
@@ -201,7 +217,7 @@ async fn get_thumbnail(
     let width = query.width.unwrap_or(320);
     let height = query.height.unwrap_or(180);
 
-    let filename = path.rsplit('/').next().unwrap_or(&path);
+    let filename = escape_svg_text(path.rsplit('/').next().unwrap_or(&path));
     let placeholder = format!(
         r##"<svg xmlns="http://www.w3.org/2000/svg" width="{width}" height="{height}" viewBox="0 0 {width} {height}">
 <rect width="100%" height="100%" fill="#374151"/>

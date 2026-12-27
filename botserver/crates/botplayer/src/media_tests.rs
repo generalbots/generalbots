@@ -5,7 +5,15 @@
 //! helpers are pure string operations; the drive read and the playlist store
 //! are covered by the integration suite.
 
-use super::{get_format, get_mime_type};
+use super::{escape_svg_text, get_format, get_mime_type};
+
+#[test]
+fn thumbnail_filename_text_is_escaped_for_svg() {
+    assert_eq!(
+        escape_svg_text("<script>alert('x' & \"y\")</script>"),
+        "&lt;script&gt;alert(&apos;x&apos; &amp; &quot;y&quot;)&lt;/script&gt;"
+    );
+}
 
 #[test]
 fn video_extensions_map_to_video_types() {
