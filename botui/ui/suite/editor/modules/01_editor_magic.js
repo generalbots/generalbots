@@ -131,10 +131,12 @@
         analyses.set(content, active);
         var code = active.code;
         if (!code.trim()) {
-            content.innerHTML = '<p style="color:var(--text-secondary, var(--id-muted));text-align:center;padding:40px;">No code to analyze. Start typing or open a file.</p>';
+            content.innerHTML = '<p style="color:var(--text-secondary, var(--id-muted));text-align:center;padding:40px;">' +
+                escapeHtml(t("editor-magic-empty", "No code to analyze. Start typing or open a file.")) + "</p>";
             return;
         }
-        content.innerHTML = '<div class="magic-loading">\u2728 Analyzing your code...</div>';
+        content.innerHTML = '<div class="magic-loading">\u2728 ' +
+            escapeHtml(t("editor-magic-analyzing", "Analyzing your code...")) + "</div>";
         try {
             active.controller = new AbortController();
             var init = {
@@ -176,6 +178,9 @@
                 '<button class="magic-apply-btn" onclick="applyMagicCode(this)">' + escapeHtml(t("editor-magic-apply", "Apply Changes")) + "</button>" +
                 "</div>";
             active.improvement = result.improved_code;
+            window.magicImprovedCode = result.improved_code;
+            var root = rootOf(content);
+            if (root && root !== document) root.__magicImprovedCode = result.improved_code;
         } else if (Array.isArray(result.suggestions) && result.suggestions.length) {
             content.replaceChildren();
             result.suggestions.forEach(function (item) {
@@ -184,11 +189,13 @@
                 card.className = "magic-result";
                 var heading = document.createElement("p");
                 var title = document.createElement("strong");
-                title.textContent = typeof item.title === "string" ? item.title : "";
+                var titleText = item.title_key ? t(item.title_key, item.title || "") : (typeof item.title === "string" ? item.title : "");
+                title.textContent = titleText;
                 heading.appendChild(title);
                 var description = document.createElement("p");
                 description.className = "magic-description";
-                description.textContent = typeof item.description === "string" ? item.description : "";
+                var descriptionText = item.description_key ? t(item.description_key, item.description || "") : (typeof item.description === "string" ? item.description : "");
+                description.textContent = descriptionText;
                 card.append(heading, description);
                 content.appendChild(card);
             });

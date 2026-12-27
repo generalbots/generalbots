@@ -5,6 +5,7 @@
 <link rel="stylesheet" href="/suite/css/palette-tokens.css" />
 <link rel="stylesheet" href="/suite/editor.css?v=5" />
 <link rel="stylesheet" href="/suite/editor/editor-changes.css?v=2" />
+<link rel="stylesheet" href="/suite/editor/editor-workspace.css?v=1" />
 <link rel="stylesheet" href="/suite/css/entity-chat-app.css" />
 
 
@@ -14,7 +15,8 @@
                  and dirty indicator still exist for save/status JS logic,
                  kept hidden off-screen. -->
             <span id="editor-filename" style="display:none" data-i18n="paper-untitled">Untitled</span>
-            <span class="dirty-indicator" id="dirty-indicator" style="display: none;" title="Unsaved changes"></span>
+            <span id="editor-filepath" style="display:none"></span>
+            <span class="dirty-indicator" id="dirty-indicator" style="display: none;" data-i18n-title="editor-unsaved-changes" title="Unsaved changes"></span>
 
             <!-- Toolbar -->
             <div class="editor-toolbar">
@@ -50,11 +52,9 @@
                 <div class="toolbar-group" id="text-tools">
                     <button
                         class="btn btn-small"
-                        hx-post="/api/editor/format"
-                        hx-include="#text-editor"
-                        hx-target="#text-editor"
-                        hx-swap="innerHTML">
-                        { } Format
+                        type="button"
+                        id="editor-format">
+                        <span data-icon="file" aria-hidden="true"></span> <span data-i18n="editor-format">Format</span>
                     </button>
                     <button
                         class="btn btn-small btn-magic"
@@ -65,14 +65,31 @@
                             data-i18n="editor-ask-assistant">Ask assistant</button>
                 </div>
 
+                <div class="toolbar-group" id="workspace-search-group" style="display: none;">
+                    <input
+                        id="editor-search-input"
+                        class="editor-search-input"
+                        type="search"
+                        autocomplete="off"
+                        aria-label="Search workspace"
+                        data-i18n-aria-label="editor-search-placeholder"
+                        placeholder="Search workspace"
+                        data-i18n-placeholder="editor-search-placeholder" />
+                    <button class="btn btn-small" id="editor-search-button" type="button">
+                        <span data-i18n="editor-search">Search</span>
+                    </button>
+                </div>
+
                 <div class="toolbar-group" id="csv-tools" style="display: none;">
                     <button
                         class="btn btn-small"
+                        type="button"
                         onclick="csvAddRow(this)">
-                        <span data-icon="plus" aria-hidden="true"></span> Row
+                        <span data-icon="plus" aria-hidden="true"></span> <span data-i18n="editor-row">Row</span>
                     </button>
                     <button
                         class="btn btn-small"
+                        type="button"
                         onclick="csvAddColumn(this)" ><span data-icon="plus" aria-hidden="true"></span> <span data-i18n="editor-add-column">Column</span>
                     </button>
                 </div>
@@ -103,6 +120,27 @@
                     <div class="editor-tree" id="editor-tree">
                         <div class="editor-tree-empty" data-i18n="editor-no-project-selected">No project selected.</div>
                     </div>
+                    <div class="editor-search-section" id="editor-search-section" hidden>
+                        <div class="editor-sidebar-head">
+                            <span data-i18n="editor-search-results">SEARCH RESULTS</span>
+                            <span id="editor-search-count" class="editor-changed-count" role="status" aria-live="polite"></span>
+                        </div>
+                        <div class="editor-search-results" id="editor-search-results"></div>
+                    </div>
+                    <div class="editor-git-section" id="editor-git-section" hidden>
+                        <div class="editor-sidebar-head">
+                            <span data-i18n="editor-source-control">SOURCE CONTROL</span>
+                            <span id="editor-git-branch" class="editor-git-branch"></span>
+                        </div>
+                        <div id="editor-git-summary" class="editor-git-summary" role="status" aria-live="polite"></div>
+                        <div id="editor-git-list" class="editor-git-list"></div>
+                        <pre id="editor-git-diff" class="editor-diff editor-git-diff" aria-live="polite" hidden></pre>
+                        <form id="editor-git-commit-form" class="editor-git-commit">
+                            <label class="editor-sr-only" for="editor-git-message" data-i18n="editor-git-commit-message-label">Commit message</label>
+                            <input id="editor-git-message" type="text" autocomplete="off" aria-label="Commit message" data-i18n-aria-label="editor-git-commit-message-label" placeholder="Commit message" data-i18n-placeholder="editor-git-commit-message-placeholder" />
+                            <button class="btn btn-small btn-primary" type="submit" id="editor-git-commit" data-i18n="editor-git-commit">Commit</button>
+                        </form>
+                    </div>
                 </div>
 
                 <div class="editor-main-col">
@@ -132,6 +170,7 @@
                         style="font-size: var(--text-2xs);" data-i18n="label-saving">
                         Saving...
                     </span>
+                    <span id="editor-workspace-state" class="editor-workspace-state" role="status" aria-live="polite"></span>
                 </div>
                 <div class="status-right">
                     <span id="cursor-position" data-i18n="editor-ln-col-initial">Ln 1, Col 1</span>
@@ -164,3 +203,5 @@
 <script src="/suite/editor/modules/06_editor_surface.js?v=2"></script>
 <script src="/suite/editor/modules/05_editor_save.js?v=2"></script>
 <script src="/suite/editor/editor-ask.js?v=3"></script>
+<script src="/suite/editor/modules/07_editor_workspace.js?v=1"></script>
+<script src="/suite/editor/modules/07b_editor_workspace_tools.js?v=1"></script>

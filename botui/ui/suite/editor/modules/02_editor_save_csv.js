@@ -86,6 +86,9 @@
             changes.saveEditorForRoot(root) === true) {
             return;
         }
+        if (root && typeof root.__gbEditorWorkspaceSave === "function") {
+            if (root.__gbEditorWorkspaceSave(el) !== false) return;
+        }
         if (root && typeof root.__gbEditorVibeSave === "function") {
             if (root.__gbEditorVibeSave(el) !== false) return;
         }
