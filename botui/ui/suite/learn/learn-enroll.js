@@ -146,11 +146,11 @@
       if (lesson.completed) classes += " is-complete";
       if (lesson.current) classes += " is-current";
       var marker = lesson.completed ? icon(null, "check", 14) : escapeHtml(lesson.lesson_order);
-      return '<button type="button" class="' + classes + '" role="listitem" aria-current="' + (lesson.current ? "step" : "false") + '" onclick="window._learnApp.openLesson(\'' + lesson.id + '\')">'
+      return '<div role="listitem"><button type="button" class="' + classes + '" aria-current="' + (lesson.current ? "step" : "false") + '" onclick="window._learnApp.openLesson(\'' + lesson.id + '\')">'
         + '<span class="learn-app-outline-index" aria-hidden="true">' + marker + "</span>"
         + '<span class="learn-app-outline-title">' + escapeHtml(lesson.title) + "</span>"
         + '<span class="learn-app-outline-duration">' + escapeHtml(lesson.duration_minutes) + " " + t("learn-app-minutes", "min") + "</span>"
-        + "</button>";
+        + "</button></div>";
     }).join("") + "</div>";
   }
 
