@@ -1,0 +1,35 @@
+# #4766 — plugin fixture, honest load errors and localized audit labels
+
+plugins-remove-confirm = 移除这个插件？
+plugins-load-forbidden-title = 需要管理员权限
+plugins-load-forbidden-desc = 你没有管理插件的权限。请使用管理员账户登录。
+plugins-load-rate-limited-title = 请求过多
+plugins-load-rate-limited-desc = 服务器正在限制请求。请稍等片刻后重试。
+plugins-load-failed-title = 无法加载插件
+plugins-load-failed-desc = 当前无法加载插件。请重试。
+plugins-upload-error-file = 无法读取上传的文件。
+plugins-upload-error-missing = 请选择要上传的 .json 清单。
+plugins-upload-error-encoding = 清单必须是 UTF-8 JSON。
+plugins-upload-error-invalid = 清单无效。
+plugins-upload-error-name = 插件名称不能包含路径分隔符。
+plugins-upload-error-sign = 无法签署清单。
+plugins-upload-error-path = 清单路径不安全。
+plugins-upload-error-serialize = 无法序列化清单。
+plugins-upload-error-save = 无法保存清单。
+plugins-param-required = 必填
+plugins-param-optional = 可选
+plugins-audit-action-install = 已安装
+plugins-audit-action-enable = 已启用
+plugins-audit-action-disable = 已禁用
+plugins-audit-action-remove = 已移除
+plugins-audit-action-denied = 已拒绝
+plugins-audit-action-call = 调用
+plugins-audit-detail-signing = 签名未配置
+plugins-audit-detail-unsafe-name = 不安全的清单名称
+plugins-audit-detail-signing-failed = 签名失败
+plugins-audit-detail-resign-failed = 重新签名失败
+plugins-audit-detail-drive-write = 写入 Drive 失败
+plugins-audit-detail-serialize = 序列化失败
+plugins-audit-detail-drive-delete = 从 Drive 删除失败
+plugins-seed-done = 示例插件可用
+plugins-seed-failed = 无法加载示例插件

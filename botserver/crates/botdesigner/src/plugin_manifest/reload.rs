@@ -20,9 +20,9 @@ use crate::DesignerState;
 ///
 /// #3383 — designer-authored manifests are adapted to the runtime schema on
 /// the way into the registry, so reload makes a fresh Designer upload callable.
-/// Without a signing key or a resolvable bot scope the scan falls back to the
-/// runtime-only loader: nothing can be registered unsigned, and a designer
-/// manifest cannot be scoped without a bot id.
+/// A missing signing key is refused with 403 and the signing notice; without
+/// a resolvable bot scope the scan falls back to the runtime-only loader
+/// because a designer manifest cannot be scoped without a bot id.
 pub async fn handle_reload_plugins(State(state): State<Arc<DesignerState>>) -> Response {
     let load = state.load_from_drive.clone();
     let bucket = state.bucket_name.clone();
@@ -44,18 +44,36 @@ pub async fn handle_reload_plugins(State(state): State<Arc<DesignerState>>) -> R
         }
     };
 
+    // #4766 — reload cannot verify or register anything without the signing
+    // key, so refuse honestly instead of reporting a successful empty reload.
+    let key = match super::handlers::signing_key() {
+        Ok(key) => key,
+        Err(error) => {
+            log::warn!("Plugin reload refused: {error}");
+            let view = handle_list_plugins(State(state.clone())).await.0;
+            return fragment(
+                StatusCode::FORBIDDEN,
+                format!(
+                    "{}{view}",
+                    render::oob_status(
+                        "plugins-signing-required",
+                        "warning",
+                        "Plugin signing is not configured on the server",
+                    ),
+                ),
+            );
+        }
+    };
+
     // #3383 — adapt designer manifests in memory before discovery so the same
     // signature, host, bot-scope and work-dir gates apply to both schemas.
-    let adapted = match (
-        super::handlers::signing_key(),
-        super::adapter::default_bot_id(&state),
-    ) {
-        (Ok(key), Some(bot_id)) => {
+    let adapted = match super::adapter::default_bot_id(&state) {
+        Some(bot_id) => {
             super::adapter::discover_with_adapter(registry, &bucket, &bot_id, &key, &*load).await
         }
-        _ => {
+        None => {
             log::warn!(
-                "Plugin reload without a signing key or bot scope; designer manifests stay installable but unregistered"
+                "Plugin reload without a bot scope; designer manifests stay installable but unregistered"
             );
             botcorepkg::plugin::discover_from_loader(registry, &bucket, &*load).await
         }

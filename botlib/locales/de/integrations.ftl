@@ -860,3 +860,23 @@ integrations-discord-picker-selected = Gewählter Kanal: {channel}
 integrations-publishing-image-types = Bildtypen: {types}
 integrations-publishing-video-types = Videotypen: {types}
 integrations-publishing-attachments-limit = Bis zu {count} Anhang/Anhänge pro Beitrag
+
+# #4583 — Google Business Profile OAuth, Standortauswahl und Grenzen für lokale Beiträge
+integrations-google-business-connect-note = Verbinde über Google OAuth mit dem dedizierten Scope business.manage. Zugriffs- und Aktualisierungstoken bleiben im Vault; wähle nach dem Verbinden das Business-Profile-Konto und den Standort.
+integrations-google-business-publishing-note = Text bis 1500 Zeichen, ein öffentliches HTTPS-JPEG/PNG-Foto bis 5 MB und ein Call-to-Action-Link. Video-Beiträge werden ausdrücklich abgelehnt; Kontingent- und API-Fehler werden pro Beleg gemeldet.
+integrations-google-business-picker-title = Google Business Profile Standort
+integrations-google-business-picker-desc = Entdecke Konten und Standorte mit dem gespeicherten Google-Token und speichere dann den Standort für lokale Beiträge.
+integrations-google-business-picker-connect-first = Verbinde Google Business Profile über Google OAuth, um ein Konto und einen Standort auszuwählen.
+integrations-google-business-picker-account = Konto
+integrations-google-business-picker-location = Standort
+integrations-google-business-picker-load = Konten laden
+integrations-google-business-picker-loading = Google Business Profile Konten und Standorte werden geladen…
+integrations-google-business-picker-save = Standort speichern
+integrations-google-business-picker-saving = Google Business Profile Standort wird gespeichert…
+integrations-google-business-picker-saved = Google Business Profile Standort gespeichert.
+integrations-google-business-picker-error = Die Ermittlung von Google Business Profile Konten oder Standorten ist fehlgeschlagen.
+integrations-google-business-picker-no-accounts = Für dieses Google-Konto wurden keine Business-Profile-Konten zurückgegeben.
+integrations-google-business-picker-no-locations = Für dieses Business-Profile-Konto wurden keine Standorte zurückgegeben.
+integrations-google-business-picker-select-account = Wähle zuerst ein Konto aus.
+integrations-google-business-picker-select-location = Wähle einen Standort zum Speichern aus.
+integrations-google-business-picker-selected = Ausgewählter Standort: {location}

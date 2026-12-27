@@ -860,3 +860,23 @@ integrations-discord-picker-selected = Salon sélectionné : {channel}
 integrations-publishing-image-types = Types d'image : {types}
 integrations-publishing-video-types = Types de vidéo : {types}
 integrations-publishing-attachments-limit = Jusqu'à {count} pièce(s) jointe(s) par publication
+
+# #4583 — Google Business Profile OAuth, sélection du lieu et limites des publications locales
+integrations-google-business-connect-note = Connectez-vous avec Google OAuth en utilisant la portée dédiée business.manage. Les jetons d'accès et d'actualisation restent dans le coffre ; après la connexion, choisissez le compte Business Profile et le lieu.
+integrations-google-business-publishing-note = Texte jusqu'à 1500 caractères, une photo JPEG/PNG publique en HTTPS jusqu'à 5 Mo et un lien d'appel à l'action. Les publications locales vidéo sont explicitement refusées ; les erreurs de quota et d'API sont signalées par reçu.
+integrations-google-business-picker-title = Lieu Google Business Profile
+integrations-google-business-picker-desc = Découvrez les comptes et lieux avec le jeton Google stocké, puis enregistrez le lieu utilisé pour les publications locales.
+integrations-google-business-picker-connect-first = Connectez Google Business Profile avec Google OAuth pour choisir un compte et un lieu.
+integrations-google-business-picker-account = Compte
+integrations-google-business-picker-location = Lieu
+integrations-google-business-picker-load = Charger les comptes
+integrations-google-business-picker-loading = Chargement des comptes et lieux Google Business Profile…
+integrations-google-business-picker-save = Enregistrer le lieu
+integrations-google-business-picker-saving = Enregistrement du lieu Google Business Profile…
+integrations-google-business-picker-saved = Lieu Google Business Profile enregistré.
+integrations-google-business-picker-error = La découverte des comptes ou lieux Google Business Profile a échoué.
+integrations-google-business-picker-no-accounts = Aucun compte Business Profile n'a été renvoyé pour ce compte Google.
+integrations-google-business-picker-no-locations = Aucun lieu n'a été renvoyé pour ce compte Business Profile.
+integrations-google-business-picker-select-account = Sélectionnez d'abord un compte.
+integrations-google-business-picker-select-location = Sélectionnez un lieu à enregistrer.
+integrations-google-business-picker-selected = Lieu sélectionné : {location}

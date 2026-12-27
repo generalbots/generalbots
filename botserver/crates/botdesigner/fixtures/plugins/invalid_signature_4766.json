@@ -1,0 +1,22 @@
+{
+  "id": "00000000-0000-4000-8000-000000004768",
+  "name": "sample-invalid",
+  "version": "1.0.0",
+  "description": "Fixture with a deliberately invalid signature; the loader must reject it.",
+  "base_url": "https://api.example.com",
+  "permissions": [
+    "plugin:call"
+  ],
+  "auth_type": "None",
+  "auth_vault_path": null,
+  "functions": [
+    {
+      "name": "invalid_probe",
+      "description": "Function that must stay unreachable.",
+      "params": [],
+      "return_type": "string"
+    }
+  ],
+  "enabled": true,
+  "signature": "0000000000000000000000000000000000000000000000000000000000000000"
+}

@@ -860,3 +860,23 @@ integrations-discord-picker-selected = 選択中のチャンネル: {channel}
 integrations-publishing-image-types = 画像形式: {types}
 integrations-publishing-video-types = 動画形式: {types}
 integrations-publishing-attachments-limit = 1 投稿あたり最大 {count} 添付
+
+# #4583 — Google Business Profile の OAuth、拠点選択、ローカル投稿の制限
+integrations-google-business-connect-note = 専用の business.manage スコープで Google OAuth に接続します。アクセストークンとリフレッシュトークンは Vault に保存されます。接続後、Business Profile のアカウントと拠点を選択してください。
+integrations-google-business-publishing-note = テキストは 1500 文字まで、HTTPS の公開 JPEG/PNG 写真を 1 枚（5 MB まで）、コールトゥアクションのリンクに対応します。動画のローカル投稿は明示的に拒否され、クォータや API のエラーはレシートごとに報告されます。
+integrations-google-business-picker-title = Google Business Profile 拠点
+integrations-google-business-picker-desc = 保存された Google トークンでアカウントと拠点を取得し、ローカル投稿に使う拠点を保存します。
+integrations-google-business-picker-connect-first = Google OAuth で Google Business Profile に接続して、アカウントと拠点を選択してください。
+integrations-google-business-picker-account = アカウント
+integrations-google-business-picker-location = 拠点
+integrations-google-business-picker-load = アカウントを読み込む
+integrations-google-business-picker-loading = Google Business Profile のアカウントと拠点を読み込み中…
+integrations-google-business-picker-save = 拠点を保存
+integrations-google-business-picker-saving = Google Business Profile の拠点を保存中…
+integrations-google-business-picker-saved = Google Business Profile の拠点を保存しました。
+integrations-google-business-picker-error = Google Business Profile のアカウントまたは拠点の取得に失敗しました。
+integrations-google-business-picker-no-accounts = この Google アカウントで Business Profile アカウントが返されませんでした。
+integrations-google-business-picker-no-locations = この Business Profile アカウントで拠点が返されませんでした。
+integrations-google-business-picker-select-account = 先にアカウントを選択してください。
+integrations-google-business-picker-select-location = 保存する拠点を選択してください。
+integrations-google-business-picker-selected = 選択した拠点: {location}

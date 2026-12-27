@@ -860,3 +860,23 @@ integrations-discord-picker-selected = Selected channel: {channel}
 integrations-publishing-image-types = Image types: {types}
 integrations-publishing-video-types = Video types: {types}
 integrations-publishing-attachments-limit = Up to {count} attachment(s) per post
+
+# #4583 — Google Business Profile OAuth, location selection and local post limits
+integrations-google-business-connect-note = Connect with Google OAuth using the dedicated business.manage scope. Access and refresh tokens stay in the Vault; after connecting, choose the Business Profile account and location.
+integrations-google-business-publishing-note = Text up to 1500 characters, one public HTTPS JPEG/PNG photo up to 5 MB and a call-to-action link. Video local posts are rejected explicitly; quota and API errors are reported per receipt.
+integrations-google-business-picker-title = Google Business Profile location
+integrations-google-business-picker-desc = Discover accounts and locations with the stored Google token, then save the location used for local posts.
+integrations-google-business-picker-connect-first = Connect Google Business Profile with Google OAuth to choose an account and location.
+integrations-google-business-picker-account = Account
+integrations-google-business-picker-location = Location
+integrations-google-business-picker-load = Load accounts
+integrations-google-business-picker-loading = Loading Google Business Profile accounts and locations…
+integrations-google-business-picker-save = Save location
+integrations-google-business-picker-saving = Saving Google Business Profile location…
+integrations-google-business-picker-saved = Google Business Profile location saved.
+integrations-google-business-picker-error = Google Business Profile account or location discovery failed.
+integrations-google-business-picker-no-accounts = No Business Profile accounts were returned for this Google account.
+integrations-google-business-picker-no-locations = No locations were returned for this Business Profile account.
+integrations-google-business-picker-select-account = Select an account first.
+integrations-google-business-picker-select-location = Select a location to save.
+integrations-google-business-picker-selected = Selected location: {location}

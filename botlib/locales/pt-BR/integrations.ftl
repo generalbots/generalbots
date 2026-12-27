@@ -860,3 +860,23 @@ integrations-discord-picker-selected = Canal selecionado: {channel}
 integrations-publishing-image-types = Tipos de imagem: {types}
 integrations-publishing-video-types = Tipos de vídeo: {types}
 integrations-publishing-attachments-limit = Até {count} anexo(s) por publicação
+
+# #4583 — OAuth do Google Business Profile, seleção de local e limites de posts locais
+integrations-google-business-connect-note = Conecte com Google OAuth usando o escopo dedicado business.manage. Os tokens de acesso e atualização ficam no Vault; após conectar, escolha a conta do Business Profile e o local.
+integrations-google-business-publishing-note = Texto com até 1500 caracteres, uma foto JPEG/PNG pública em HTTPS com até 5 MB e um link de chamada para ação. Posts locais em vídeo são rejeitados explicitamente; erros de cota e de API são informados por recibo.
+integrations-google-business-picker-title = Local do Google Business Profile
+integrations-google-business-picker-desc = Descubra contas e locais com o token do Google armazenado e depois salve o local usado nos posts locais.
+integrations-google-business-picker-connect-first = Conecte o Google Business Profile com Google OAuth para escolher uma conta e um local.
+integrations-google-business-picker-account = Conta
+integrations-google-business-picker-location = Local
+integrations-google-business-picker-load = Carregar contas
+integrations-google-business-picker-loading = Carregando contas e locais do Google Business Profile…
+integrations-google-business-picker-save = Salvar local
+integrations-google-business-picker-saving = Salvando local do Google Business Profile…
+integrations-google-business-picker-saved = Local do Google Business Profile salvo.
+integrations-google-business-picker-error = Falha ao descobrir contas ou locais do Google Business Profile.
+integrations-google-business-picker-no-accounts = Nenhuma conta do Business Profile foi retornada para esta conta do Google.
+integrations-google-business-picker-no-locations = Nenhum local foi retornado para esta conta do Business Profile.
+integrations-google-business-picker-select-account = Selecione uma conta primeiro.
+integrations-google-business-picker-select-location = Selecione um local para salvar.
+integrations-google-business-picker-selected = Local selecionado: {location}

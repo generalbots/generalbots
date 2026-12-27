@@ -860,3 +860,23 @@ integrations-discord-picker-selected = 已选频道：{channel}
 integrations-publishing-image-types = 图片类型：{types}
 integrations-publishing-video-types = 视频类型：{types}
 integrations-publishing-attachments-limit = 每条发布最多 {count} 个附件
+
+# #4583 — Google Business Profile OAuth、位置选择和本地帖子限制
+integrations-google-business-connect-note = 使用专用 business.manage 范围通过 Google OAuth 连接。访问令牌和刷新令牌保留在 Vault 中；连接后请选择 Business Profile 账户和位置。
+integrations-google-business-publishing-note = 文本最多 1500 个字符，一张公开 HTTPS JPEG/PNG 照片（最大 5 MB）以及行动号召链接。视频本地帖子会被明确拒绝；配额和 API 错误按回执报告。
+integrations-google-business-picker-title = Google Business Profile 位置
+integrations-google-business-picker-desc = 使用存储的 Google 令牌发现账户和位置，然后保存用于本地帖子的位置。
+integrations-google-business-picker-connect-first = 使用 Google OAuth 连接 Google Business Profile 以选择账户和位置。
+integrations-google-business-picker-account = 账户
+integrations-google-business-picker-location = 位置
+integrations-google-business-picker-load = 加载账户
+integrations-google-business-picker-loading = 正在加载 Google Business Profile 账户和位置…
+integrations-google-business-picker-save = 保存位置
+integrations-google-business-picker-saving = 正在保存 Google Business Profile 位置…
+integrations-google-business-picker-saved = 已保存 Google Business Profile 位置。
+integrations-google-business-picker-error = 发现 Google Business Profile 账户或位置失败。
+integrations-google-business-picker-no-accounts = 此 Google 账户未返回任何 Business Profile 账户。
+integrations-google-business-picker-no-locations = 此 Business Profile 账户未返回任何位置。
+integrations-google-business-picker-select-account = 请先选择账户。
+integrations-google-business-picker-select-location = 请选择要保存的位置。
+integrations-google-business-picker-selected = 已选位置：{location}

@@ -1,0 +1,35 @@
+# #4766 — plugin fixture, honest load errors and localized audit labels
+
+plugins-remove-confirm = ¿Quitar este plugin?
+plugins-load-forbidden-title = Se requiere permiso de administrador
+plugins-load-forbidden-desc = No tienes permiso para gestionar plugins. Inicia sesión con una cuenta de administrador.
+plugins-load-rate-limited-title = Demasiadas solicitudes
+plugins-load-rate-limited-desc = El servidor está limitando las solicitudes. Espera un momento e inténtalo de nuevo.
+plugins-load-failed-title = No se pudieron cargar los plugins
+plugins-load-failed-desc = Los plugins no se pueden cargar ahora. Inténtalo de nuevo.
+plugins-upload-error-file = No se pudo leer el archivo subido.
+plugins-upload-error-missing = Elige un manifiesto .json para subir.
+plugins-upload-error-encoding = El manifiesto debe ser JSON UTF-8.
+plugins-upload-error-invalid = El manifiesto no es válido.
+plugins-upload-error-name = El nombre del plugin no puede contener separadores de ruta.
+plugins-upload-error-sign = No se pudo firmar el manifiesto.
+plugins-upload-error-path = La ruta del manifiesto no es segura.
+plugins-upload-error-serialize = No se pudo serializar el manifiesto.
+plugins-upload-error-save = No se pudo guardar el manifiesto.
+plugins-param-required = obligatorio
+plugins-param-optional = opcional
+plugins-audit-action-install = Instalado
+plugins-audit-action-enable = Activado
+plugins-audit-action-disable = Desactivado
+plugins-audit-action-remove = Eliminado
+plugins-audit-action-denied = Rechazado
+plugins-audit-action-call = Llamada
+plugins-audit-detail-signing = firma no configurada
+plugins-audit-detail-unsafe-name = nombre de manifiesto inseguro
+plugins-audit-detail-signing-failed = fallo de firma
+plugins-audit-detail-resign-failed = fallo al volver a firmar
+plugins-audit-detail-drive-write = fallo al escribir en Drive
+plugins-audit-detail-serialize = fallo de serialización
+plugins-audit-detail-drive-delete = fallo al eliminar de Drive
+plugins-seed-done = Plugins de ejemplo disponibles
+plugins-seed-failed = No se pudieron cargar los plugins de ejemplo

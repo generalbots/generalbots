@@ -1,0 +1,35 @@
+# #4766 — plugin fixture, honest load errors and localized audit labels
+
+plugins-remove-confirm = Remove this plugin?
+plugins-load-forbidden-title = Administrator permission is required
+plugins-load-forbidden-desc = You do not have permission to manage plugins. Sign in with an administrator account.
+plugins-load-rate-limited-title = Too many requests
+plugins-load-rate-limited-desc = The server is rate limiting requests. Wait a moment and try again.
+plugins-load-failed-title = Could not load plugins
+plugins-load-failed-desc = Plugins could not be loaded right now. Try again.
+plugins-upload-error-file = Could not read the uploaded file.
+plugins-upload-error-missing = Choose a .json manifest to upload.
+plugins-upload-error-encoding = The manifest must be UTF-8 JSON.
+plugins-upload-error-invalid = The manifest is invalid.
+plugins-upload-error-name = The plugin name must not contain path separators.
+plugins-upload-error-sign = Could not sign the manifest.
+plugins-upload-error-path = The manifest path is unsafe.
+plugins-upload-error-serialize = Could not serialize the manifest.
+plugins-upload-error-save = Could not save the manifest.
+plugins-param-required = required
+plugins-param-optional = optional
+plugins-audit-action-install = Installed
+plugins-audit-action-enable = Enabled
+plugins-audit-action-disable = Disabled
+plugins-audit-action-remove = Removed
+plugins-audit-action-denied = Refused
+plugins-audit-action-call = Call
+plugins-audit-detail-signing = signing not configured
+plugins-audit-detail-unsafe-name = unsafe manifest name
+plugins-audit-detail-signing-failed = signing failed
+plugins-audit-detail-resign-failed = re-sign failed
+plugins-audit-detail-drive-write = Drive write failed
+plugins-audit-detail-serialize = serialize failed
+plugins-audit-detail-drive-delete = Drive delete failed
+plugins-seed-done = Sample plugins available
+plugins-seed-failed = Could not seed sample plugins

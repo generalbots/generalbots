@@ -860,3 +860,23 @@ integrations-discord-picker-selected = 선택한 채널: {channel}
 integrations-publishing-image-types = 이미지 형식: {types}
 integrations-publishing-video-types = 동영상 형식: {types}
 integrations-publishing-attachments-limit = 게시물당 첨부 최대 {count}개
+
+# #4583 — Google Business Profile OAuth, 위치 선택 및 로컬 게시물 제한
+integrations-google-business-connect-note = 전용 business.manage 범위로 Google OAuth에 연결합니다. 액세스 및 새로 고침 토큰은 Vault에 저장됩니다. 연결 후 Business Profile 계정과 위치를 선택하세요.
+integrations-google-business-publishing-note = 텍스트 최대 1500자, 공개 HTTPS JPEG/PNG 사진 1장(최대 5MB), 콜 투 액션 링크를 지원합니다. 동영상 로컬 게시물은 명시적으로 거부되며 할당량 및 API 오류는 영수증별로 보고됩니다.
+integrations-google-business-picker-title = Google Business Profile 위치
+integrations-google-business-picker-desc = 저장된 Google 토큰으로 계정과 위치를 검색한 다음 로컬 게시물에 사용할 위치를 저장합니다.
+integrations-google-business-picker-connect-first = Google OAuth로 Google Business Profile을 연결하여 계정과 위치를 선택하세요.
+integrations-google-business-picker-account = 계정
+integrations-google-business-picker-location = 위치
+integrations-google-business-picker-load = 계정 불러오기
+integrations-google-business-picker-loading = Google Business Profile 계정 및 위치를 불러오는 중…
+integrations-google-business-picker-save = 위치 저장
+integrations-google-business-picker-saving = Google Business Profile 위치 저장 중…
+integrations-google-business-picker-saved = Google Business Profile 위치가 저장되었습니다.
+integrations-google-business-picker-error = Google Business Profile 계정 또는 위치 검색에 실패했습니다.
+integrations-google-business-picker-no-accounts = 이 Google 계정에서 Business Profile 계정이 반환되지 않았습니다.
+integrations-google-business-picker-no-locations = 이 Business Profile 계정에서 위치가 반환되지 않았습니다.
+integrations-google-business-picker-select-account = 먼저 계정을 선택하세요.
+integrations-google-business-picker-select-location = 저장할 위치를 선택하세요.
+integrations-google-business-picker-selected = 선택한 위치: {location}

@@ -860,3 +860,23 @@ integrations-discord-picker-selected = Выбранный канал: {channel}
 integrations-publishing-image-types = Типы изображений: {types}
 integrations-publishing-video-types = Типы видео: {types}
 integrations-publishing-attachments-limit = До {count} вложения на публикацию
+
+# #4583 — Google Business Profile OAuth, выбор локации и ограничения локальных публикаций
+integrations-google-business-connect-note = Подключитесь через Google OAuth с отдельной областью business.manage. Токены доступа и обновления остаются в Vault; после подключения выберите аккаунт Business Profile и локацию.
+integrations-google-business-publishing-note = Текст до 1500 символов, одно публичное HTTPS-фото JPEG/PNG до 5 МБ и ссылка призыва к действию. Видеолокальные публикации явно отклоняются; ошибки квоты и API сообщаются в каждом квитке.
+integrations-google-business-picker-title = Локация Google Business Profile
+integrations-google-business-picker-desc = Найдите аккаунты и локации с сохранённым токеном Google, затем сохраните локацию для локальных публикаций.
+integrations-google-business-picker-connect-first = Подключите Google Business Profile через Google OAuth, чтобы выбрать аккаунт и локацию.
+integrations-google-business-picker-account = Аккаунт
+integrations-google-business-picker-location = Локация
+integrations-google-business-picker-load = Загрузить аккаунты
+integrations-google-business-picker-loading = Загрузка аккаунтов и локаций Google Business Profile…
+integrations-google-business-picker-save = Сохранить локацию
+integrations-google-business-picker-saving = Сохранение локации Google Business Profile…
+integrations-google-business-picker-saved = Локация Google Business Profile сохранена.
+integrations-google-business-picker-error = Не удалось получить аккаунты или локации Google Business Profile.
+integrations-google-business-picker-no-accounts = Для этого аккаунта Google не возвращено ни одного аккаунта Business Profile.
+integrations-google-business-picker-no-locations = Для этого аккаунта Business Profile не возвращено ни одной локации.
+integrations-google-business-picker-select-account = Сначала выберите аккаунт.
+integrations-google-business-picker-select-location = Выберите локацию для сохранения.
+integrations-google-business-picker-selected = Выбранная локация: {location}

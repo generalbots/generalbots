@@ -12,7 +12,6 @@
     var lastFocusName = "";
     var pluginQuery = "";
     var installing = false;
-
     function t(key, fallback, params) {
         var text = fallback;
         try { if (window.gbT) text = window.gbT(key, fallback, params) || fallback; }
@@ -30,22 +29,18 @@
 
     function el(id) { return document.getElementById(id); }
 
-    function setStatus(message, level) {
-        var preview = el('plugin-preview');
-        var status = preview && !preview.hidden ? el('plugin-preview-status') : el('plugins-status');
-        if (!status) return;
-        status.textContent = '';
-        if (!message) return;
-        var notice = document.createElement('div');
-        notice.className = 'alert alert-' + (level || 'warning');
-        notice.setAttribute('role', level === 'error' ? 'alert' : 'status');
-        notice.textContent = message;
-        status.appendChild(notice);
+    function csrfHeaders(headers) {
+        if (window.GBPluginTransport && typeof window.GBPluginTransport.csrfHeaders === 'function') {
+            return window.GBPluginTransport.csrfHeaders(headers || {});
+        }
+        return headers || {};
     }
+
+    var stateApi = window.GBPluginState(t);
 
     function supported() {
         var list = el('plugin-list');
-        return !!(list && list.getAttribute('data-support') !== 'unsupported');
+        return !!(list && list.getAttribute('data-support') !== 'unsupported' && !stateApi.loadState());
     }
 
     function signingMissing() {
@@ -58,28 +53,41 @@
     function installButton() {
         return document.querySelector('[data-plugin-preview-install]');
     }
-
     function syncSigningState() {
         var list = el('plugin-list');
         var button = el('pluginUploadBtn');
         if (!list || !button) return;
         var missing = signingMissing();
-        var unsupported = !supported();
-        button.disabled = missing || unsupported;
-        button.setAttribute('aria-disabled', button.disabled ? 'true' : 'false');
-        if (unsupported) button.title = t('plugins-unsupported-upload',
-            'This service does not support plugin installation. No file was accepted.');
-        else if (missing) button.title = t('plugins-signing-missing-title', 'Plugin signing is not configured');
+        var supportMissing = list.getAttribute('data-support') === 'unsupported';
+        var state = stateApi.loadState();
+        var blocked = missing || supportMissing || !!state;
+        var title = stateApi.blockedTitle(supportMissing, state, missing);
+        button.disabled = blocked;
+        button.setAttribute('aria-disabled', blocked ? 'true' : 'false');
+        if (title) button.title = title;
         else button.removeAttribute('title');
+        var reload = el('pluginReloadBtn');
+        var reloadBlocked = supportMissing || !!state;
+        if (reload) {
+            reload.disabled = reloadBlocked;
+            reload.setAttribute('aria-disabled', reloadBlocked ? 'true' : 'false');
+            if (reloadBlocked && title) reload.title = title;
+            else reload.removeAttribute('title');
+        }
+        Array.prototype.forEach.call(document.querySelectorAll('[data-plugin-upload-trigger]'), function (control) {
+            control.disabled = blocked;
+            control.setAttribute('aria-disabled', blocked ? 'true' : 'false');
+            if (title) control.title = title;
+            else control.removeAttribute('title');
+        });
         var install = installButton();
-        if (install && (missing || unsupported)) {
+        if (install && blocked) {
             install.disabled = true;
             install.title = missing
                 ? t('plugins-signing-blocked', 'No manifest can be installed until the server has a signing key.')
-                : t('plugins-unsupported-upload', 'This service does not support plugin installation.');
+                : title;
         }
     }
-
     function cardByName(name) {
         var cards = document.querySelectorAll('.plugin-card');
         for (var i = 0; i < cards.length; i += 1) {
@@ -87,7 +95,6 @@
         }
         return null;
     }
-
     function applyPluginSearch() {
         var list = el('plugin-list');
         if (!list) return;
@@ -116,19 +123,6 @@
             : '';
         notice.hidden = !query || visible > 0;
     }
-
-    function detailRow(key, fallback, value) {
-        return '<div><dt>' + esc(t(key, fallback)) + '</dt><dd>' + esc(value || '—') + '</dd></div>';
-    }
-
-    function capabilityList(value) {
-        var items = String(value || '').split(',').filter(function (item) {
-            return item.trim() !== '';
-        });
-        if (!items.length) return '—';
-        return items.map(function (item) { return '<span class="meta-item">' + esc(item.trim()) + '</span>'; }).join(' ');
-    }
-
     function renderPreview(manifest) {
         var body = el('plugin-preview-body');
         if (!body) return;
@@ -146,48 +140,38 @@
             '<p>' + esc(manifest.description || '') + '</p>' +
             '<h4>' + esc(t('plugins-preview-changes', 'Requested changes')) + '</h4>' +
             '<dl class="plugin-preview-list">' +
-            detailRow('plugins-preview-version', 'Manifest version', 'v' + (manifest.version || '?')) +
-            detailRow('plugins-preview-current', 'Current installed version', currentVersion) +
+            stateApi.detailRow('plugins-preview-version', 'Manifest version', 'v' + (manifest.version || '?')) +
+            stateApi.detailRow('plugins-preview-current', 'Current installed version', currentVersion) +
             '<div><dt>' + esc(t('plugins-detail-permissions', 'Permissions')) + '</dt><dd>' +
-                capabilityList(permissions.join(',')) + '</dd></div>' +
+                stateApi.capabilityList(permissions.join(',')) + '</dd></div>' +
             '<div><dt>' + esc(t('plugins-meta-functions', 'Functions')) + '</dt><dd>' +
-                capabilityList(functions.map(function (f) { return f.name || f; }).join(',')) + '</dd></div></dl>' +
+                stateApi.capabilityList(functions.map(function (f) { return f.name || f; }).join(',')) + '</dd></div></dl>' +
             '<p class="plugins-preview-note">' + esc(note) + '</p>';
-    }
-
-    function validateManifest(text) {
-        var parsed;
-        try { parsed = JSON.parse(text); }
-        catch (error) { return { error: t('plugins-invalid-manifest', 'The file is not valid JSON.') }; }
-        if (!parsed || typeof parsed !== 'object') return { error: t('plugins-invalid-manifest', 'The file is not valid JSON.') };
-        if (!String(parsed.name || '').trim()) return { error: t('plugins-invalid-name', 'The manifest needs a plugin name.') };
-        if (!String(parsed.version || '').trim()) return { error: t('plugins-invalid-version', 'The manifest needs a version.') };
-        if (parsed.functions != null && !Array.isArray(parsed.functions)) return { error: t('plugins-invalid-functions', 'Functions must be a list.') };
-        if (parsed.permissions != null && !Array.isArray(parsed.permissions)) return { error: t('plugins-invalid-permissions', 'Permissions must be a list.') };
-        parsed.functions = parsed.functions || [];
-        parsed.permissions = parsed.permissions || [];
-        return { manifest: parsed };
     }
 
     function refuseSigning() {
         var input = el('fileInput');
         if (input) input.value = '';
-        setStatus(t('plugins-signing-required', 'Plugin signing is not configured on the server'), 'error');
+        stateApi.setStatus(t('plugins-signing-required', 'Plugin signing is not configured on the server'), 'error');
         syncSigningState();
     }
-
     function openPreview(file) {
+        var state = stateApi.loadState();
+        if (state) {
+            stateApi.setStatus(stateApi.loadErrorCopy(stateApi.loadStatus(state)).desc, 'error');
+            return;
+        }
         if (!supported()) {
-            setStatus(t('plugins-unsupported-upload',
+            stateApi.setStatus(t('plugins-unsupported-upload',
                 'This service does not support plugin installation. No file was accepted.'), 'warning');
             return;
         }
         if (signingMissing()) { refuseSigning(); return; }
         var reader = new FileReader();
         reader.onload = function () {
-            var result = validateManifest(String(reader.result || ''));
+            var result = stateApi.validateManifest(String(reader.result || ''));
             if (result.error) {
-                setStatus(result.error, 'error');
+                stateApi.setStatus(result.error, 'error');
                 return;
             }
             if (signingMissing()) { refuseSigning(); return; }
@@ -199,7 +183,7 @@
             var preview = el('plugin-preview');
             if (!preview) return;
             preview.hidden = false;
-            setStatus('', 'success');
+            stateApi.setStatus('', 'success');
             var install = installButton();
             if (install) install.disabled = false;
             var dialog = preview.querySelector('.plugin-preview-dialog');
@@ -207,11 +191,10 @@
             dialog.focus();
         };
         reader.onerror = function () {
-            setStatus(t('plugins-upload-failed', 'Upload failed'), 'error');
+            stateApi.setStatus(t('plugins-upload-failed', 'Upload failed'), 'error');
         };
         reader.readAsText(file);
     }
-
     function closePreview() {
         var preview = el('plugin-preview');
         if (preview) preview.hidden = true;
@@ -248,6 +231,7 @@
         }
         if (window.htmx) htmx.process(document.body);
         syncSigningState();
+        stateApi.syncConfirmAttributes();
         applyPluginSearch();
         return root;
     }
@@ -256,14 +240,6 @@
      * fragment. HTMX does not swap an error body, so read the notice the
      * server sent with the replacement list instead of showing a generic
      * failure (#3383). */
-    function noticeText(html) {
-        var tpl = document.createElement('template');
-        tpl.innerHTML = String(html || '').trim();
-        var status = tpl.content.querySelector('#plugins-status');
-        var alert = status && status.querySelector('.alert');
-        return alert ? String(alert.textContent || '').trim() : '';
-    }
-
     function rootCard(root, name, version) {
         var cards = root.querySelectorAll('.plugin-card');
         for (var i = 0; i < cards.length; i += 1) {
@@ -284,7 +260,6 @@
         if (marker === 'installed') return rootCard(root, name, version) ? 'installed' : 'denied';
         return marker ? 'denied' : (rootCard(root, name, version) ? 'installed' : 'denied');
     }
-
     function installPending() {
         if (installing || !pendingFile || !supported()) return;
         if (signingMissing()) { refuseSigning(); return; }
@@ -294,46 +269,57 @@
         var version = pendingVersion;
         var install = installButton();
         if (install) install.disabled = true;
-        setStatus('', 'success');
+        stateApi.setStatus('', 'success');
         var formData = new FormData();
         formData.append('manifest', file);
-        fetch('/api/ui/plugins/upload', { method: 'POST', body: formData, credentials: 'same-origin' })
+        var responseStatus = 0;
+        fetch('/api/ui/plugins/upload', {
+            method: 'POST',
+            headers: csrfHeaders({}),
+            body: formData,
+            credentials: 'same-origin'
+        })
             .then(function (response) {
                 /* A refusal carries a real status (400/403/5xx) but keeps the
                  * same fragment, so parse the body either way; only a body that
                  * is not a plugin fragment counts as a hard failure. */
+                responseStatus = response.status;
                 return response.text();
             }).then(function (html) {
                 var parsed = parseListHtml(html);
-                if (!parsed) throw new Error(t('plugins-upload-bad-response', 'Upload response invalid'));
+                if (!parsed) {
+                    if (responseStatus === 401 || responseStatus === 403 || responseStatus === 429) {
+                        throw new Error(stateApi.loadErrorCopy(responseStatus).desc);
+                    }
+                    throw new Error(t('plugins-upload-bad-response', 'Upload response invalid'));
+                }
                 if (uploadOutcome(parsed.root, name, version) === 'installed') {
                     installing = false;
                     commitList(parsed);
                     closePreview();
-                    setStatus(t('plugins-installed', 'Plugin installed. Activation is a separate step.'), 'success');
+                    stateApi.setStatus(t('plugins-installed', 'Plugin installed. Activation is a separate step.'), 'success');
                     return;
                 }
                 if (parsed.root.getAttribute('data-signing') === 'missing') {
                     installing = false;
                     commitList(parsed);
                     closePreview();
-                    setStatus(t('plugins-signing-blocked',
+                    stateApi.setStatus(t('plugins-signing-blocked',
                         'No manifest can be installed until the server has a signing key.'), 'error');
                     return;
                 }
                 /* A rejected manifest keeps the list: only the status region
                  * changes, so installed capabilities stay visible. */
                 installing = false;
-                setStatus(t('plugins-upload-denied',
+                stateApi.setStatus(stateApi.uploadErrorMessage(html) || t('plugins-upload-denied',
                     'The server did not accept the manifest. Nothing was installed.'), 'error');
                 if (install) install.disabled = false;
             }).catch(function (error) {
                 installing = false;
-                setStatus(t('plugins-upload-failed', 'Upload failed') + ': ' + (error && error.message ? error.message : String(error)), 'error');
+                stateApi.setStatus(t('plugins-upload-failed', 'Upload failed') + ': ' + (error && error.message ? error.message : String(error)), 'error');
                 if (install && !signingMissing()) install.disabled = false;
             });
     }
-
     function openDetails(card) {
         if (!card) return;
         var body = el('plugin-detail-body');
@@ -353,21 +339,20 @@
         body.innerHTML = '<h3>' + esc(card.getAttribute('data-plugin-name') || '') + ' <span class="plugin-version">v' +
             esc(card.getAttribute('data-plugin-version') || '?') + '</span></h3>' +
             '<dl class="plugin-detail-list">' +
-            detailRow('plugins-detail-runtime', 'Detected runtime support', runtime) +
-            detailRow('plugins-detail-install', 'Installation status', installed) +
-            detailRow('plugins-detail-version', 'Installed version', 'v' + (card.getAttribute('data-plugin-version') || '?')) +
-            detailRow('plugins-detail-activation', 'Activation status', activation) +
+            stateApi.detailRow('plugins-detail-runtime', 'Detected runtime support', runtime) +
+            stateApi.detailRow('plugins-detail-install', 'Installation status', installed) +
+            stateApi.detailRow('plugins-detail-version', 'Installed version', 'v' + (card.getAttribute('data-plugin-version') || '?')) +
+            stateApi.detailRow('plugins-detail-activation', 'Activation status', activation) +
             '<div><dt>' + esc(t('plugins-detail-permissions', 'Permissions')) + '</dt><dd>' +
-                capabilityList(card.getAttribute('data-plugin-permissions') || '') + '</dd></div>' +
+                stateApi.capabilityList(card.getAttribute('data-plugin-permissions') || '') + '</dd></div>' +
             '<div><dt>' + esc(t('plugins-meta-functions', 'Functions')) + '</dt><dd>' +
-                capabilityList(card.getAttribute('data-plugin-functions') || '') + '</dd></div></dl>' +
+                stateApi.capabilityList(card.getAttribute('data-plugin-functions') || '') + '</dd></div></dl>' +
             '<button type="button" class="btn btn-outline" data-plugin-detail-close>' +
             esc(t('action-close', 'Close')) + '</button>';
         drawer.hidden = false;
         var close = drawer.querySelector('[data-plugin-detail-close]');
         if (close) close.focus();
     }
-
     function closeDetails() {
         var drawer = el('plugin-detail');
         if (drawer) drawer.hidden = true;
@@ -375,7 +360,6 @@
         if (focusTarget) focusTarget.focus();
         else if (el('plugins-find')) el('plugins-find').focus();
     }
-
     function boot() {
         var btn = el('pluginUploadBtn');
         var input = el('fileInput');
@@ -390,11 +374,23 @@
         if (btn && input) {
             btn.addEventListener('click', function () { input.click(); });
             input.addEventListener('change', function () {
+                var state = stateApi.loadState();
+                if (state) {
+                    stateApi.setStatus(stateApi.loadErrorCopy(stateApi.loadStatus(state)).desc, 'error');
+                    this.value = '';
+                    return;
+                }
                 if (signingMissing()) { refuseSigning(); return; }
                 if (this.files && this.files[0]) openPreview(this.files[0]);
             });
         }
         document.addEventListener('click', function (event) {
+            if (event.target.closest('[data-plugin-upload-trigger]')) {
+                var trigger = event.target.closest('[data-plugin-upload-trigger]');
+                var upload = el('pluginUploadBtn');
+                if (trigger && !trigger.disabled && upload && !upload.disabled) upload.click();
+                return;
+            }
             if (event.target.closest('[data-plugin-detail-close]')) { closeDetails(); return; }
             if (event.target.closest('[data-plugin-preview-cancel]')) { closePreview(); return; }
             if (event.target.closest('[data-plugin-preview-install]')) { installPending(); return; }
@@ -411,38 +407,45 @@
         });
         document.body.addEventListener('htmx:afterSwap', function () {
             syncSigningState();
+            stateApi.syncConfirmAttributes();
             applyPluginSearch();
         });
         document.body.addEventListener('htmx:afterSettle', function () {
             syncSigningState();
+            stateApi.syncConfirmAttributes();
             applyPluginSearch();
         });
         document.body.addEventListener('htmx:responseError', function (event) {
             if (!event.target) return;
             var xhr = event.detail && event.detail.xhr;
+            var status = xhr && xhr.status ? xhr.status : 0;
             var body = xhr && xhr.responseText ? xhr.responseText : '';
             /* A refusal (400/403/5xx) from upload/toggle/remove still carries
              * the list fragment, so apply it and keep the server's message. */
             var parsed = parseListHtml(body);
             if (parsed) {
                 commitList(parsed);
-                setStatus(noticeText(body) || t('plugins-upload-denied',
+                stateApi.setStatus(stateApi.noticeText(body) || t('plugins-upload-denied',
                     'The server did not accept the manifest. Nothing was installed.'), 'error');
                 return;
             }
-            if (event.target.id !== 'plugin-list') return;
-            var list = event.target;
-            list.setAttribute('data-support', 'unsupported');
-            list.innerHTML = '<div class="alert alert-warning" role="alert">' +
-                esc(t('plugins-unsupported-upload', 'This service does not support plugin installation. No file was accepted.')) +
-                '</div>';
+            if (event.target && event.target.id === 'plugin-list') {
+                stateApi.showLoadError(event.target, status);
+                syncSigningState();
+            } else {
+                stateApi.setStatus(stateApi.loadErrorCopy(status).desc, 'error');
+            }
+        });
+        document.body.addEventListener('htmx:sendError', function (event) {
+            if (!event.target || event.target.id !== 'plugin-list') return;
+            stateApi.showLoadError(event.target, 0);
             syncSigningState();
         });
         if (window.GBPluginControls) window.GBPluginControls(el, t);
         syncSigningState();
+        stateApi.syncConfirmAttributes();
         applyPluginSearch();
     }
-
     if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot);
     else boot();
 })();

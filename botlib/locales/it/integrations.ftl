@@ -860,3 +860,23 @@ integrations-discord-picker-selected = Canale selezionato: {channel}
 integrations-publishing-image-types = Tipi di immagine: {types}
 integrations-publishing-video-types = Tipi di video: {types}
 integrations-publishing-attachments-limit = Fino a {count} allegato/i per post
+
+# #4583 — Google Business Profile OAuth, selezione della sede e limiti dei post locali
+integrations-google-business-connect-note = Connetti con Google OAuth usando l'ambito dedicato business.manage. I token di accesso e aggiornamento restano nel Vault; dopo la connessione scegli l'account Business Profile e la sede.
+integrations-google-business-publishing-note = Testo fino a 1500 caratteri, una foto JPEG/PNG pubblica su HTTPS fino a 5 MB e un link call-to-action. I post locali video vengono rifiutati esplicitamente; errori di quota e API sono segnalati per ricevuta.
+integrations-google-business-picker-title = Sede Google Business Profile
+integrations-google-business-picker-desc = Scopri account e sedi con il token Google salvato, poi salva la sede usata per i post locali.
+integrations-google-business-picker-connect-first = Connetti Google Business Profile con Google OAuth per scegliere un account e una sede.
+integrations-google-business-picker-account = Account
+integrations-google-business-picker-location = Sede
+integrations-google-business-picker-load = Carica account
+integrations-google-business-picker-loading = Caricamento di account e sedi Google Business Profile…
+integrations-google-business-picker-save = Salva sede
+integrations-google-business-picker-saving = Salvataggio della sede Google Business Profile…
+integrations-google-business-picker-saved = Sede Google Business Profile salvata.
+integrations-google-business-picker-error = Scoperta di account o sedi Google Business Profile non riuscita.
+integrations-google-business-picker-no-accounts = Nessun account Business Profile restituito per questo account Google.
+integrations-google-business-picker-no-locations = Nessuna sede restituita per questo account Business Profile.
+integrations-google-business-picker-select-account = Seleziona prima un account.
+integrations-google-business-picker-select-location = Seleziona una sede da salvare.
+integrations-google-business-picker-selected = Sede selezionata: {location}
