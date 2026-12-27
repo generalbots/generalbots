@@ -3,6 +3,10 @@
 
 social-post-text-only = このフォームではテキストがすぐに投稿されます。今すぐ投稿するには日時をクリアし、画像とアンケートを削除してください。
 social-feed = フィード
+social-feed-loading = フィードを読み込み中…
+social-feed-empty = 投稿はまだありません。最初に共有しましょう。
+social-feed-denied = このフィードを表示する権限がありません。
+social-feed-failed = フィードを読み込めませんでした。もう一度お試しください。
 social-publisher-scope = この投稿画面は General Bots のコミュニティに投稿します。外部ソーシャルチャネルはここでは利用できません。
 social-communities = コミュニティ
 social-analytics = 分析

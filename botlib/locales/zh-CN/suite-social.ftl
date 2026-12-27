@@ -3,6 +3,10 @@
 
 social-post-text-only = 此表单会立即发布文字。要立即发布，请清除日期并移除图片和投票。
 social-feed = 动态
+social-feed-loading = 正在加载动态…
+social-feed-empty = 暂无帖子。来分享第一条内容吧！
+social-feed-denied = 你没有权限查看此动态。
+social-feed-failed = 无法加载动态，请重试。
 social-publisher-scope = 此编辑器会发布到 General Bots 社区。此处不支持外部社交渠道。
 social-communities = 社区
 social-analytics = 分析

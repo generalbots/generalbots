@@ -3,6 +3,10 @@
 
 social-post-text-only = Questo modulo pubblica il testo immediatamente. Per pubblicare ora, cancella la data e rimuovi le immagini e i sondaggi.
 social-feed = Mangimi
+social-feed-loading = Caricamento del feed…
+social-feed-empty = Non ci sono ancora post. Condividi qualcosa per primo!
+social-feed-denied = Non hai l’autorizzazione per visualizzare questo feed.
+social-feed-failed = Impossibile caricare il feed. Riprova.
 social-publisher-scope = Questo editor pubblica nelle community di General Bots. Qui non sono disponibili canali social esterni.
 social-communities = Comunità
 social-analytics = Analisi

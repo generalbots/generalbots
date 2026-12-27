@@ -3,6 +3,10 @@
 
 social-post-text-only = Dieses Formular veröffentlicht Text sofort. Löschen Sie das Datum und entfernen Sie Bilder und Umfragen, um jetzt zu veröffentlichen.
 social-feed = Feed
+social-feed-loading = Feed wird geladen…
+social-feed-empty = Noch keine Beiträge. Teilen Sie als Erste oder Erster etwas!
+social-feed-denied = Sie dürfen diesen Feed nicht ansehen.
+social-feed-failed = Feed konnte nicht geladen werden. Bitte versuchen Sie es erneut.
 social-publisher-scope = Dieser Editor veröffentlicht in General-Bots-Communities. Externe soziale Kanäle sind hier nicht verfügbar.
 social-communities = Communities
 social-analytics = Analysen

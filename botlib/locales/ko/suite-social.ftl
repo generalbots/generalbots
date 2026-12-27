@@ -3,6 +3,10 @@
 
 social-post-text-only = 이 양식은 텍스트를 즉시 게시합니다. 지금 게시하려면 날짜를 지우고 이미지와 설문을 삭제하세요.
 social-feed = 피드
+social-feed-loading = 피드를 불러오는 중…
+social-feed-empty = 아직 게시물이 없습니다. 가장 먼저 공유해 보세요!
+social-feed-denied = 이 피드를 볼 권한이 없습니다.
+social-feed-failed = 피드를 불러오지 못했습니다. 다시 시도하세요.
 social-publisher-scope = 이 작성기는 General Bots 커뮤니티에 게시합니다. 외부 소셜 채널은 여기서 사용할 수 없습니다.
 social-communities = 커뮤니티
 social-analytics = 분석

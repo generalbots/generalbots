@@ -12,7 +12,7 @@ announcement list, people suggestions and a small analytics view.
 
 | Surface | Capability |
 |---|---|
-| **Feed** | posts from the organisation and the communities the caller belongs to |
+| **Feed** | posts from the organisation and the communities the caller belongs to, with separate localized loading, empty, permission-denied and unavailable states |
 | **Composer** | new post with visibility **org**, **community** or **public**, and an optional schedule |
 | **Publish receipt** | a per-destination result after publishing; receipts remain visible for earlier destinations, and a failed destination keeps its draft editable and offers a retry that re-sends only that destination |
 | **Reactions** | like/react a post and share it |

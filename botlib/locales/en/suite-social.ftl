@@ -3,6 +3,10 @@
 
 social-post-text-only = This form publishes text immediately. To publish now, clear the date and remove any images and polls.
 social-feed = Feed
+social-feed-loading = Loading feed…
+social-feed-empty = No posts yet. Be the first to share something!
+social-feed-denied = You do not have permission to view this feed.
+social-feed-failed = Could not load feed. Try again.
 social-publisher-scope = This composer publishes to General Bots communities. External social channels are not available here.
 social-communities = Communities
 social-analytics = Analytics
