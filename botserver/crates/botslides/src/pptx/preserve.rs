@@ -99,6 +99,7 @@ pub fn preserve_pptx(
     let mut patches = Vec::new();
     let mut structures = Vec::new();
     let mut notes: Vec<(usize, NewNotes)> = Vec::new();
+    let mut added_charts: Vec<(String, super::model::ModelChart)> = Vec::new();
     for (model_index, source_index) in &alignment.pairs {
         let source_slide = &source.slides[*source_index];
         let model_slide = &model[*model_index];
@@ -134,6 +135,9 @@ pub fn preserve_pptx(
         patches.extend(edits.patches);
         if let Some(structure) = edits.structure {
             structures.push(structure);
+        }
+        for chart in edits.added_charts {
+            added_charts.push((source_slide.part.clone(), chart));
         }
         if source_slide.notes.is_none() && !model_slide.notes.is_empty() {
             // The slide has no notes page: the page is created after the patch
@@ -216,6 +220,7 @@ pub fn preserve_pptx(
         && structures.is_empty()
         && changes.is_none()
         && notes.is_empty()
+        && added_charts.is_empty()
         && chart_updates.is_empty()
     {
         return Ok(PreservedPptx::Unchanged(original.to_vec(), report));
@@ -242,7 +247,7 @@ pub fn preserve_pptx(
     // #4697 — independent reference fingerprints over layout ancestry, theme,
     // timing targets, transitions, chart links and media. Captured before the
     // patch and verified against the written package below.
-    let references = match ReferenceFingerprints::capture(original, &protected_parts) {
+    let mut references = match ReferenceFingerprints::capture(original, &protected_parts) {
         Ok(references) => references,
         Err(failure) => {
             log::warn!(
@@ -332,6 +337,39 @@ pub fn preserve_pptx(
         })?;
         parts_written = parts_written.saturating_add(chart_parts_written);
     }
+    if !added_charts.is_empty() {
+        let applied = super::chart_insert::apply_chart_insertions(&bytes, &added_charts)?;
+        parts_written = parts_written.saturating_add(applied.written);
+        bytes = applied.bytes;
+        for inserted in &applied.inserted {
+            if !references.record_inserted_chart(
+                &inserted.slide_part,
+                &inserted.rel_id,
+                &inserted.chart_part,
+                &inserted.chart_xml,
+                &inserted.chart_rels_part,
+                &inserted.chart_rels_xml,
+                &inserted.workbook_part,
+                &inserted.workbook_bytes,
+            ) {
+                let slide = source
+                    .slides
+                    .iter()
+                    .position(|slide| slide.part == inserted.slide_part)
+                    .unwrap_or_default();
+                report.warn(PptxPatchWarning::ReferenceFingerprintChanged {
+                    slide,
+                    kind: "chart".to_string(),
+                });
+                return Ok(refused_from(report));
+            }
+        }
+    }
+    if !added_charts.is_empty() {
+        if let Err(failure) = GraphicGraphs::capture(&bytes, &protected_parts) {
+            return Ok(refuse_graph(source, failure, true, report));
+        }
+    }
     if parts_written == 0 {
         // The plan addressed nothing the scanner could find again: never
         // report a patch that did not happen.
@@ -339,6 +377,8 @@ pub fn preserve_pptx(
     }
     super::table_merged_verify::verify_rebuilt_tables(original, &bytes, &structures)?;
     if let Err(failure) = graphs.verify_with_chart_updates(&bytes, &chart_updates) {
+        // A newly inserted chart frame is not part of the captured source
+        // roots; the fingerprint verifier checks its edges and bytes (#4843).
         return Ok(refuse_graph(source, failure, true, report));
     }
     if let Err(failure) = references.verify_with_chart_updates(&bytes, &chart_updates) {

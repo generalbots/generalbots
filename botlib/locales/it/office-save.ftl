@@ -124,3 +124,4 @@ office-save-next-step-release-capability-unavailable = La modifica è stata cons
 office-save-next-step-mpp-native-write-disabled = Esporta invece Microsoft Project XML; la modifica è stata conservata e nessun file .mpp è stato scritto.
 office-save-reason-block-patch-invalid = la modifica a blocchi compatta non corrisponde alla revisione salvata del documento
 office-save-next-step-block-patch-invalid = Ricarica l'ultima revisione e riprova la modifica; le modifiche locali restano nell'editor.
+office-save-reason-timing-change = la temporizzazione di animazioni e transizioni è cambiata

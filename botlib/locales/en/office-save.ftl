@@ -125,3 +125,4 @@ office-save-next-step-release-capability-unavailable = Your edit was kept. Use t
 office-save-next-step-mpp-native-write-disabled = Export Microsoft Project XML instead; your edit was kept and no .mpp file was written.
 office-save-reason-block-patch-invalid = the compact block edit did not match the saved document revision
 office-save-next-step-block-patch-invalid = Reload the latest revision and retry your edit; your local changes remain in the editor.
+office-save-reason-timing-change = animation and transition timing changed

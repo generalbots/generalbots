@@ -48,6 +48,50 @@ pub(super) struct ReferenceFingerprints {
 }
 
 impl ReferenceFingerprints {
+    /// Allows a newly inserted chart frame (#4843): its relationship edge and
+    /// chart part are expected additions, while every captured reference still
+    /// has to survive byte for byte.
+    pub(super) fn record_inserted_chart(
+        &mut self,
+        slide_part: &str,
+        rel_id: &str,
+        chart_part: &str,
+        chart_xml: &[u8],
+        chart_rels_part: &str,
+        chart_rels_xml: &[u8],
+        workbook_part: &str,
+        workbook_bytes: &[u8],
+    ) -> bool {
+        let Some(slide) = self
+            .slides
+            .iter_mut()
+            .find(|slide| slide.slide_part == slide_part)
+        else {
+            return false;
+        };
+        slide
+            .edges
+            .entry(slide_part.to_string())
+            .or_default()
+            .insert((
+                rel_id.to_string(),
+                "http://schemas.openxmlformats.org/officeDocument/2006/relationships/chart"
+                    .to_string(),
+                chart_part.to_string(),
+                "chart",
+            ));
+        slide
+            .parts
+            .insert(chart_part.to_string(), chart_xml.to_vec());
+        slide
+            .parts
+            .insert(chart_rels_part.to_string(), chart_rels_xml.to_vec());
+        slide
+            .parts
+            .insert(workbook_part.to_string(), workbook_bytes.to_vec());
+        true
+    }
+
     pub(super) fn capture(
         package: &[u8],
         slide_parts: &[String],

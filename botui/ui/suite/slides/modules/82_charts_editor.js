@@ -311,6 +311,13 @@
             existing ? "Chart saved locally" : "Chart created locally");
           holder.saved = saved;
           if (C.canvas) C.canvas.refresh();
+          // #4843 — a new column chart saved from the chart editor becomes a
+          // model-backed deck element and reloads the slide; an existing local
+          // chart stays local.
+          if (!existing && saved && C.canvas && typeof C.canvas.persistChart === "function") {
+            var pending = C.canvas.persistChart(saved, C.num(working.slideIndex, 0));
+            if (pending && typeof pending.catch === "function") pending.catch(function () {});
+          }
         }, "primary");
         if (existing) {
           api.addButton("slides-charts-duplicate", "Duplicate", function () {

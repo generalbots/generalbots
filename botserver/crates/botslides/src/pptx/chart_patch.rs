@@ -174,8 +174,8 @@ pub(super) fn plan_chart_updates(
             continue;
         };
         if source_slide.charts == 0
-            || source_slide.charts != model_slide.charts
-            || model_slide.chart_data.len() != model_slide.charts
+            || model_slide.charts < source_slide.charts
+            || model_slide.chart_data.len() < source_slide.charts
         {
             continue;
         }
@@ -202,7 +202,7 @@ pub(super) fn plan_chart_updates(
                 .unwrap_or_default();
             chart_refs.push(rel_id);
         }
-        if chart_refs.len() != model_slide.chart_data.len()
+        if chart_refs.len() != source_slide.charts
             || chart_refs.iter().any(|rel_id| rel_id.is_empty())
         {
             continue;

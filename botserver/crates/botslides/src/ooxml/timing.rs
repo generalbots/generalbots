@@ -157,6 +157,9 @@ pub fn scan_timing(xml: &str) -> TimingInfo {
     let mut info = TimingInfo::default();
     info.shape_identity_issue = super::scan::shape_identity_issue(xml);
     info.shape_index = build_shape_index(&document, xml);
+    if info.shape_identity_issue.is_none() {
+        info.groups = super::group_frame::build_group_frames(&document);
+    }
     for (index, element) in document.elements.iter().enumerate() {
         match element.local.as_str() {
             "cTn" => scan_timing_node(&document, index, element, &mut info),

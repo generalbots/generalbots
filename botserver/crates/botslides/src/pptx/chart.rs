@@ -6,6 +6,7 @@
 //! a hostile payload from producing unbounded XML.
 
 use super::export::{hex_color, xfrm_xml, xml_escape};
+use crate::ooxml::GeometryPx;
 use crate::types::{ChartData, SlideElement};
 
 const MAX_SERIES: usize = 8;
@@ -163,7 +164,25 @@ fn axes_xml(kind: &str) -> String {
     )
 }
 
-fn chart_part_xml(data: &ChartData, title: Option<&str>) -> String {
+pub(super) fn chart_part_xml(data: &ChartData, title: Option<&str>) -> String {
+    chart_part_xml_with_external(data, title, None)
+}
+
+/// Native chart XML for an inserted column chart whose cache/formulas point at
+/// its own embedded workbook relationship (#4843).
+pub(super) fn chart_part_xml_with_workbook(
+    data: &ChartData,
+    title: Option<&str>,
+    workbook_rel_id: &str,
+) -> String {
+    chart_part_xml_with_external(data, title, Some(workbook_rel_id))
+}
+
+fn chart_part_xml_with_external(
+    data: &ChartData,
+    title: Option<&str>,
+    workbook_rel_id: Option<&str>,
+) -> String {
     let (kind, bar_dir) = match data.chart_type.as_str() {
         "line" => ("lineChart", "col"),
         "pie" => ("pieChart", "col"),
@@ -213,6 +232,13 @@ fn chart_part_xml(data: &ChartData, title: Option<&str>) -> String {
         None => String::new(),
     };
 
+    let external_data = match workbook_rel_id {
+        Some(rel_id) => format!(
+            "<c:externalData r:id=\"{}\"><c:autoUpdate val=\"0\"/></c:externalData>",
+            xml_escape(rel_id)
+        ),
+        None => String::new(),
+    };
     format!(
         "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>\
          <c:chartSpace xmlns:c=\"http://schemas.openxmlformats.org/drawingml/2006/chart\" \
@@ -221,8 +247,39 @@ fn chart_part_xml(data: &ChartData, title: Option<&str>) -> String {
          <c:chart>{title_xml}<c:autoTitleDeleted val=\"0\"/>\
          <c:plotArea><c:layout/>{group}{}</c:plotArea>\
          <c:legend><c:legendPos val=\"b\"/><c:overlay val=\"0\"/></c:legend>\
-         <c:plotVisOnly val=\"1\"/><c:dispBlanksAs val=\"gap\"/></c:chart></c:chartSpace>",
+         <c:plotVisOnly val=\"1\"/><c:dispBlanksAs val=\"gap\"/></c:chart>{external_data}</c:chartSpace>",
         axes_xml(kind)
+    )
+}
+
+/// A `p:graphicFrame` transform: chart frames use the presentationml `p:xfrm`
+/// wrapper, which is what PowerPoint writes and the importer reads back.
+fn graphic_frame_xfrm(rect: GeometryPx, rotation: f64) -> String {
+    xfrm_xml(rect.x, rect.y, rect.width, rect.height, rotation)
+        .replacen("<a:xfrm", "<p:xfrm", 1)
+        .replacen("</a:xfrm>", "</p:xfrm>", 1)
+}
+
+/// A chart frame appended to an existing slide before its chart part had a
+/// relationship id (#4843). The chart namespace is declared locally so the
+/// frame also parses on imported slides whose root does not declare `c:`.
+pub(super) fn inserted_chart_frame_xml(
+    id: u32,
+    rel_id: &str,
+    rect: GeometryPx,
+    rotation: f64,
+) -> String {
+    let xfrm = graphic_frame_xfrm(rect, rotation);
+    format!(
+        "<p:graphicFrame><p:nvGraphicFramePr>\
+         <p:cNvPr id=\"{id}\" name=\"Chart {id}\"/>\
+         <p:cNvGraphicFramePr><a:graphicFrameLocks noGrp=\"1\"/></p:cNvGraphicFramePr><p:nvPr/>\
+         </p:nvGraphicFramePr>{xfrm}<a:graphic>\
+         <a:graphicData uri=\"http://schemas.openxmlformats.org/drawingml/2006/chart\">\
+         <c:chart xmlns:c=\"http://schemas.openxmlformats.org/drawingml/2006/chart\" \
+         xmlns:r=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships\" \
+         r:id=\"{}\"/></a:graphicData></a:graphic></p:graphicFrame>",
+        xml_escape(rel_id)
     )
 }
 
@@ -241,11 +298,13 @@ pub(super) fn chart_frame_xml(
         file_name: String::new(),
         xml: chart_part_xml(data, element.content.text.as_deref()),
     });
-    let xfrm = xfrm_xml(
-        element.x,
-        element.y,
-        element.width,
-        element.height,
+    let xfrm = graphic_frame_xfrm(
+        GeometryPx {
+            x: element.x,
+            y: element.y,
+            width: element.width,
+            height: element.height,
+        },
         element.rotation,
     );
     format!(

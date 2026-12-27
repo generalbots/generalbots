@@ -23,6 +23,8 @@
 
   var REASON_KEYS = {
     structural_change: ["office-save-reason-structural-change", "the slide structure changed"],
+    // #4849 — authored animations/transitions require a rebuilt PPTX package.
+    timing_change: ["office-save-reason-timing-change", "animation and transition timing changed"],
     text_patch_failed: ["office-save-reason-text-patch-failed", "the original package could not be patched"],
     source_unreadable: ["office-save-reason-source-unreadable", "the original package could not be read"],
     no_source_package: ["office-save-reason-no-source-package", "no original package was retained"],

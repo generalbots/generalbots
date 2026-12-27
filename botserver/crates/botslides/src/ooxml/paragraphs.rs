@@ -54,7 +54,7 @@ pub fn plan_shape(
     model: &[String],
     selection: Option<TextRunSelection>,
 ) -> ParagraphPlan {
-    if let Some(target) = selection {
+    if let Some(target) = selection.as_ref() {
         if target.paragraph >= model.len() {
             let mut plan = ParagraphPlan::default();
             plan.run_formatting_unsupported = Some(target.paragraph);
@@ -68,9 +68,9 @@ pub fn plan_shape(
         .collect();
     let model: Vec<&str> = model.iter().map(|line| line.trim()).collect();
     if source.len() == model.len() {
-        plan_positional(shape, &source, &model, selection)
+        plan_positional(shape, &source, &model, selection.as_ref())
     } else {
-        plan_aligned(shape, &source, &model, selection)
+        plan_aligned(shape, &source, &model, selection.as_ref())
     }
 }
 
@@ -79,7 +79,7 @@ fn plan_changed(
     source_index: usize,
     model_index: usize,
     model_text: &str,
-    selection: Option<TextRunSelection>,
+    selection: Option<&TextRunSelection>,
     plan: &mut ParagraphPlan,
 ) {
     let Some(paragraph) = shape.paragraphs.get(source_index) else {
@@ -94,9 +94,28 @@ fn plan_changed(
         plan.unanchored = Some(source_index);
         return;
     }
-    let requested = selection
-        .filter(|target| target.paragraph == model_index)
-        .map(|target| target.run);
+    let target = selection.filter(|target| target.paragraph == model_index);
+    if selection.is_some_and(|target| {
+        target.has_range_fields() && target.paragraph != model_index
+    }) {
+        plan.run_formatting_unsupported = Some(source_index);
+        return;
+    }
+    if let Some(target) = target.filter(|target| target.has_range_fields()) {
+        match super::run_selection::resolve_range_edit(paragraph, model_text, target) {
+            Ok(range) => {
+                plan.ops.push(ParagraphOp::RewriteRuns {
+                    index: source_index,
+                    edits: range.edits,
+                    combined: range.combined,
+                });
+                plan.re_emitted += 1;
+            }
+            Err(_) => plan.run_formatting_unsupported = Some(source_index),
+        }
+        return;
+    }
+    let requested = target.map(|target| target.run);
     let resolved = if paragraph.runs.len() > 1 || requested.is_some() {
         resolve_run_edit(&paragraph.text, model_text, &paragraph.run_lengths, requested)
             .map(|edit| edit.run)
@@ -120,7 +139,7 @@ fn plan_positional(
     shape: &Shape,
     source: &[&str],
     model: &[&str],
-    selection: Option<TextRunSelection>,
+    selection: Option<&TextRunSelection>,
 ) -> ParagraphPlan {
     let mut plan = ParagraphPlan::default();
     for (index, (source_text, model_text)) in source.iter().zip(model.iter()).enumerate() {
@@ -137,7 +156,7 @@ fn plan_aligned(
     shape: &Shape,
     source: &[&str],
     model: &[&str],
-    selection: Option<TextRunSelection>,
+    selection: Option<&TextRunSelection>,
 ) -> ParagraphPlan {
     let mut plan = ParagraphPlan::default();
     let pairs = common_pairs(source, model);

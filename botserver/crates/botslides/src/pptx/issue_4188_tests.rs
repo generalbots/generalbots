@@ -468,7 +468,7 @@ fn multi_series_and_combo_charts_keep_every_series_type_and_axis() {
         .chart_data
         .as_ref()
         .expect("chart data");
-    assert_eq!(data.chart_type, "bar");
+    assert_eq!(data.chart_type, "column");
     assert_eq!(data.datasets.len(), 2);
     assert_eq!(data.datasets[0].label, "Sales");
     assert_eq!(data.datasets[0].data, vec![1.0, 4.0, 6.0]);
@@ -505,7 +505,7 @@ fn multi_series_and_combo_charts_keep_every_series_type_and_axis() {
     assert!(data.boundary.is_none());
     assert!(!element.locked);
     assert_eq!(data.datasets.len(), 2);
-    assert_eq!(data.datasets[0].series_type.as_deref(), Some("bar"));
+    assert_eq!(data.datasets[0].series_type.as_deref(), Some("column"));
     assert_eq!(data.datasets[0].axis.as_deref(), Some("primary"));
     assert_eq!(data.datasets[1].series_type.as_deref(), Some("line"));
     assert_eq!(data.datasets[1].axis.as_deref(), Some("secondary"));

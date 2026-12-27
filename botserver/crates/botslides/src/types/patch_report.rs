@@ -138,6 +138,10 @@ pub enum PptxPatchWarning {
     /// The embedded workbook cell does not hold the cached value or the
     /// requested value, so the pair cannot be verified (#4842).
     ChartCellMismatch { slide: usize, detail: String },
+    /// A chart inserted into an existing slide has data the shared column
+    /// chart builder refuses (unsupported family, mismatched lengths or
+    /// over-limit input) (#4843).
+    ChartInsertUnsupported { slide: usize, detail: String },
 }
 
 impl PptxPatchWarning {
@@ -183,6 +187,7 @@ impl PptxPatchWarning {
             Self::ChartBindingConflict { .. } => "chart_binding_conflict",
             Self::ChartWorkbookMissing { .. } => "chart_workbook_missing",
             Self::ChartCellMismatch { .. } => "chart_cell_mismatch",
+            Self::ChartInsertUnsupported { .. } => "chart_insert_unsupported",
         }
     }
 }

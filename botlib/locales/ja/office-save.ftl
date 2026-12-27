@@ -124,3 +124,4 @@ office-save-next-step-release-capability-unavailable = 編集内容は保持さ�
 office-save-next-step-mpp-native-write-disabled = 代わりに Microsoft Project XML をエクスポートしてください。編集内容は保持され、.mpp ファイルは書き込まれていません。
 office-save-reason-block-patch-invalid = コンパクトなブロック編集が保存済みのドキュメントリビジョンと一致しません
 office-save-next-step-block-patch-invalid = 最新のリビジョンを再読み込みしてから編集を再試行してください。ローカルの変更はエディターに残ります。
+office-save-reason-timing-change = アニメーションと画面切り替えのタイミングが変更されました

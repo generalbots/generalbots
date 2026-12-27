@@ -15,7 +15,8 @@
 use crate::ooxml::format::diff;
 use crate::ooxml::paragraphs::{common_pairs, plan_shape};
 use crate::ooxml::plan::{
-    extent_px, GeometryPx, ShapeInsert, ShapePatch, ShapeRemoval, ShapeStructure, EMU_PER_PX,
+    extent_px, GeometryPx, GroupOffsetPatch, ShapeInsert, ShapePatch, ShapeRemoval,
+    ShapeStructure, EMU_PER_PX,
 };
 use crate::ooxml::scan::Shape;
 use crate::types::{PptxPatchReport, PptxPatchWarning};
@@ -29,6 +30,7 @@ use super::source::SourceSlide;
 pub struct PlannedShapes {
     pub patches: Vec<ShapePatch>,
     pub structure: ShapeStructure,
+    pub groups: Vec<GroupOffsetPatch>,
 }
 
 /// Plans every shape of a slide, or `None` when an edit cannot be written (the
@@ -40,6 +42,7 @@ pub fn plan_shapes(
     report: &mut PptxPatchReport,
 ) -> Option<PlannedShapes> {
     let (mapping, removed) = align_shapes(&source.shapes, &model.shapes);
+    let group_moves = super::group_move::plan_group_moves(index, source, model, &mapping, report)?;
     let removed: Vec<ShapeRemoval> = removed
         .into_iter()
         .map(|shape| ShapeRemoval { shape, shape_id: source.shapes.get(shape).and_then(|s| s.id) })
@@ -92,7 +95,11 @@ pub fn plan_shapes(
             });
             return None;
         }
-        let plan = plan_shape(source_shape, &model_shape.paragraphs, model_shape.run_selection);
+        let plan = plan_shape(
+            source_shape,
+            &model_shape.paragraphs,
+            model_shape.run_selection.clone(),
+        );
         if let Some(paragraph) = plan.unanchored {
             report.warn(PptxPatchWarning::ParagraphUnanchored {
                 part: source.part.clone(),
@@ -123,14 +130,18 @@ pub fn plan_shapes(
         report.preserved = report.preserved.saturating_add(plan.preserved);
         report.re_emitted = report.re_emitted.saturating_add(plan.re_emitted);
 
-        let geometry = moved_geometry(
-            index,
-            source_index,
-            &source.part,
-            source_shape,
-            model_shape,
-            report,
-        )?;
+        let geometry = if group_moves.covered.contains(&source_index) {
+            Some(None)
+        } else {
+            moved_geometry(
+                index,
+                source_index,
+                &source.part,
+                source_shape,
+                model_shape,
+                report,
+            )?
+        };
         // #3268 — a formatting-only edit (bold, size, colour, font, alignment)
         // is not a rewrite: the run text stays and only the `a:rPr`/`a:pPr`
         // elements the user changed are patched. A value the shape holds
@@ -165,6 +176,7 @@ pub fn plan_shapes(
             inserted,
             removed,
         },
+        groups: group_moves.patches,
     })
 }
 

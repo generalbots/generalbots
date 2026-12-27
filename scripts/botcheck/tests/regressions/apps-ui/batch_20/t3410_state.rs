@@ -336,14 +336,14 @@ pub(super) struct ExportEvent {
     pub(super) level: Option<String>,
 }
 
-pub(super) fn run_export(slides: &BTreeMap<String, SlideData>) -> Vec<ExportEvent> {
+pub(super) fn run_export(slides: &BTreeMap<String, SlideData>, format: &str) -> Vec<ExportEvent> {
     let mut events = Vec::new();
     let has_data = slides.values().any(|slide| !slide.effects.is_empty() || slide.transition.is_some());
-    if has_data {
+    if format != "pptx" && has_data {
         let title = translate("action-export", Some("Export"), &[]);
         let message = translate(
             "slides-export-animations-omitted",
-            Some("Animation timing and slide transitions stay in the deck; this export does not include them."),
+            Some("Animation timing and slide transitions are included in PPTX; this export format does not include them."),
             &[],
         );
         events.push(ExportEvent {

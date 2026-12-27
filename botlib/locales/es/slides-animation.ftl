@@ -88,7 +88,7 @@ slides-trans-preview = Vista previa de la transición
 slides-trans-status-applied = Transición aplicada a esta diapositiva
 slides-trans-status-all = Transición aplicada a todas las diapositivas
 slides-trans-status-preview = Vista previa de la transición
-slides-export-animations-omitted = La temporización de las animaciones y las transiciones quedan en la presentación; esta exportación no las incluye.
+slides-export-animations-omitted = La temporización de las animaciones y las transiciones se incluyen en PPTX; este formato de exportación no las incluye.
 
 # Missing keys restored from the UI fallbacks (#i18n gate)
 slides-anim-save-failed = Could not save to the deck

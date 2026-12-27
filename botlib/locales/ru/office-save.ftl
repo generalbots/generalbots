@@ -124,3 +124,4 @@ office-save-next-step-release-capability-unavailable = Ваше изменени
 office-save-next-step-mpp-native-write-disabled = Экспортируйте Microsoft Project XML; ваше изменение сохранено, и файл .mpp не был записан.
 office-save-reason-block-patch-invalid = компактное блочное изменение не соответствует сохранённой ревизии документа
 office-save-next-step-block-patch-invalid = Перезагрузите последнюю ревизию и повторите изменение; локальные правки остаются в редакторе.
+office-save-reason-timing-change = изменена временная диаграмма анимаций и переходов

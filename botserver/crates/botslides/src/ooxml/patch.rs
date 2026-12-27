@@ -12,6 +12,7 @@
 
 use super::edits::{apply_edits, emu_value, single_line, Edit};
 use super::format_patch::{plan_shape_fill, plan_shape_format};
+use super::group_patch::{push_group_offset_edits, verify_group_translation};
 use super::package::rewrite_package;
 use super::paragraphs::{render_paragraph, resolve_run_edit};
 use super::plan::{GeometryPx, ParagraphOp, SlidePatch, SlideStructure, MIN_EXTENT_PX};
@@ -127,6 +128,9 @@ fn patch_slide_xml(
         plan_edits(xml, patch, &shapes, &tables, &mut edits, &mut seq)?;
     }
     if let Some(structure) = structure {
+        for group in &structure.groups {
+            push_group_offset_edits(&structure.part, &timing, group, &mut edits, &mut seq)?;
+        }
         let structural = slide_structure_edits(xml, structure)?;
         // Structural splices run after the text ones so a shape that is both
         // edited and cloned keeps the model's order at a shared offset.
@@ -136,10 +140,14 @@ fn patch_slide_xml(
         }
     }
 
-    if edits.is_empty() {
-        return Ok(None);
+    if edits.is_empty() { return Ok(None); }
+    let patched = apply_edits(xml, edits)?;
+    if let Some(structure) = structure {
+        if !structure.groups.is_empty() {
+            verify_group_translation(xml, &patched, &timing, &structure.part, &structure.groups)?;
+        }
     }
-    apply_edits(xml, edits).map(Some)
+    Ok(Some(patched))
 }
 
 /// Resolves a planned shape to the scanned `p:sp` index. A persisted
@@ -401,6 +409,7 @@ fn push_paragraph_edit(
             edits.push(Edit::new(start, end, escape_xml(&updated), *seq));
             *seq = seq.saturating_add(1);
         }
+        ParagraphOp::RewriteRuns { index, edits: run_edits, combined } => super::range_patch::push_range_edits(xml, shape, *index, run_edits, combined, part, edits, seq)?,
         ParagraphOp::Remove { index } => {
             let paragraph = shape.paragraphs.get(*index).ok_or_else(|| {
                 format!("{part}: paragraph {index} is not in the source shape")

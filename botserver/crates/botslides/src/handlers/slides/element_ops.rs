@@ -4,7 +4,7 @@ use super::wire::{presentation_id_of, slide_index_of, wire_element};
 use crate::auth::SlidesUser;
 use crate::collaboration::broadcast_slide_change;
 use crate::storage::DriveOps;
-use crate::types::{Animation, DeleteElementRequest, SaveResponse};
+use crate::types::{presentation_revision, Animation, DeleteElementRequest, SaveResponse};
 use crate::SlidesState;
 use axum::extract::State;
 use axum::http::StatusCode;
@@ -84,7 +84,7 @@ pub async fn handle_update_element<D: DriveOps>(
     State(state): State<Arc<SlidesState<D>>>,
     user: SlidesUser,
     Json(payload): Json<serde_json::Value>,
-) -> Result<Json<SaveResponse>, (StatusCode, Json<serde_json::Value>)> {
+) -> Result<Json<serde_json::Value>, (StatusCode, Json<serde_json::Value>)> {
     let presentation_id = presentation_id_of(&payload);
     let slide_index = slide_index_of(&payload);
     let user_id = write_scope!(&state, &presentation_id, &user);
@@ -95,6 +95,24 @@ pub async fn handle_update_element<D: DriveOps>(
             StatusCode::BAD_REQUEST,
             Json(serde_json::json!({ "error": "Invalid slide index" })),
         ));
+    }
+    // #4845 — an explicit range edit carries the revision the editor selected
+    // against; applying it to another revision would misplace run offsets.
+    if let Some(selection) = super::wire::payload_text_run(&payload) {
+        if let Some(expected) = selection.expected_revision {
+            let current = presentation_revision(&presentation);
+            if expected != current {
+                return Err((
+                    StatusCode::CONFLICT,
+                    Json(serde_json::json!({
+                        "error": "Stale text selection",
+                        "code": "stale_revision",
+                        "revision": expected,
+                        "current_revision": current
+                    })),
+                ));
+            }
+        }
     }
 
     // The animation form posts action=add_animation without an element_type;
@@ -146,12 +164,13 @@ pub async fn handle_update_element<D: DriveOps>(
             }
         }
         presentation.updated_at = Utc::now();
+        let revision = presentation_revision(&presentation);
         save_pres!(state, &user_id, &presentation);
-        return Ok(Json(SaveResponse {
-            id: presentation_id.clone(),
-            success: true,
-            message: Some("Animation added".to_string()),
-        }));
+        return Ok(Json(element_saved(
+            presentation_id.clone(),
+            "Animation added",
+            revision,
+        )));
     }
 
     // The timeline replaces the whole ordered list so add, edit, reorder and
@@ -184,12 +203,13 @@ pub async fn handle_update_element<D: DriveOps>(
             }
         }
         presentation.updated_at = Utc::now();
+        let revision = presentation_revision(&presentation);
         save_pres!(state, &user_id, &presentation);
-        return Ok(Json(SaveResponse {
-            id: presentation_id,
-            success: true,
-            message: Some("Animations saved".to_string()),
-        }));
+        return Ok(Json(element_saved(
+            presentation_id,
+            "Animations saved",
+            revision,
+        )));
     }
 
     // Canvas drag/resize and inline text edits target an existing element
@@ -335,12 +355,13 @@ pub async fn handle_update_element<D: DriveOps>(
                 }
             }
             presentation.updated_at = Utc::now();
+            let revision = presentation_revision(&presentation);
             save_pres!(state, &user_id, &presentation);
-            return Ok(Json(SaveResponse {
-                id: presentation_id.clone(),
-                success: true,
-                message: Some("Element updated".to_string()),
-            }));
+            return Ok(Json(element_saved(
+                presentation_id.clone(),
+                "Element updated",
+                revision,
+            )));
         }
     }
     let element = wire_element(&payload).ok_or_else(|| {
@@ -362,6 +383,7 @@ pub async fn handle_update_element<D: DriveOps>(
     }
 
     presentation.updated_at = Utc::now();
+    let revision = presentation_revision(&presentation);
     save_pres!(state, &user_id, &presentation);
 
     broadcast_slide_change(
@@ -375,11 +397,24 @@ pub async fn handle_update_element<D: DriveOps>(
     )
     .await;
 
-    Ok(Json(SaveResponse {
-        id: presentation_id,
-        success: true,
-        message: Some("Element updated".to_string()),
-    }))
+    Ok(Json(element_saved(
+        presentation_id,
+        "Element updated",
+        revision,
+    )))
+}
+
+fn element_saved(
+    presentation_id: String,
+    message: &str,
+    revision: u64,
+) -> serde_json::Value {
+    serde_json::json!({
+        "id": presentation_id,
+        "success": true,
+        "message": message,
+        "model_revision": revision
+    })
 }
 
 pub async fn handle_delete_element<D: DriveOps>(

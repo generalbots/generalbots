@@ -124,3 +124,4 @@ office-save-next-step-release-capability-unavailable = 편집 내용이 보관�
 office-save-next-step-mpp-native-write-disabled = 대신 Microsoft Project XML을 내보내세요. 편집 내용은 보관되었고 .mpp 파일은 작성되지 않았습니다.
 office-save-reason-block-patch-invalid = 압축 블록 편집이 저장된 문서 리비전과 일치하지 않습니다
 office-save-next-step-block-patch-invalid = 최신 리비전을 다시 불러온 뒤 편집을 다시 시도하세요. 로컬 변경 내용은 편집기에 남아 있습니다.
+office-save-reason-timing-change = 애니메이션 및 화면 전환 타이밍이 변경되었습니다

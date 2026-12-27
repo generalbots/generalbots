@@ -294,8 +294,76 @@
       OM.mutate(L("slides-om-setting", "change snapping setting"), function () {
         OM.state.settings[key] = value;
       });
+    },
+
+    groupMoveOutcome: function (groupId, dx, dy, slide, revision) {
+      var rules = typeof window !== "undefined" ? window.GBSlidesGroupMoveRules : null;
+      if (!rules || typeof rules.translate !== "function") {
+        return { ok: false, code: "worker-unavailable" };
+      }
+      var s = slide || OM.slide();
+      return rules.translate(OM.groupMoveInput(s, groupId, dx, dy, revision));
+    },
+
+    moveGroup: function (groupId, dx, dy) {
+      var s = OM.slide();
+      var outcome = this.groupMoveOutcome(groupId, dx, dy, s, OM.revision || 0);
+      if (!outcome || !outcome.ok) return false;
+      OM.mutate(L("slides-om-move", "move objects"), function () {
+        OM.applyGroupProjection(s, groupId, outcome.output);
+      });
+      return true;
+    },
+
+    previewGroupMove: function (baseSlide, groupId, dx, dy, revision, onPreview) {
+      var rules = typeof window !== "undefined" ? window.GBSlidesGroupMoveRules : null;
+      var done = typeof onPreview === "function" ? onPreview : function () {};
+      if (!rules || typeof rules.translate !== "function") {
+        done({ ok: false, code: "worker-unavailable" }, { source: "fallback", saved: false });
+        return { source: "fallback", saved: false, done: true };
+      }
+      var input = OM.groupMoveInput(baseSlide, groupId, dx, dy, revision);
+      var outcome = rules.translate(input);
+      if (!outcome || !outcome.ok) {
+        done(outcome, { source: "fallback", saved: false });
+        return { source: "fallback", saved: false, done: true };
+      }
+      var client = ensureGroupMoveClient();
+      if (client && typeof client.coalesce === "function" && typeof rules.encodeRequest === "function") {
+        client.revision = revision == null ? (OM.revision || 0) : revision;
+        var record = client.coalesce(rules.encodeRequest(input), client.revision, function (doneRecord) {
+          if (!doneRecord || doneRecord.cancelled || doneRecord.saved) return;
+          var parsed = rules.outcomeFromText(doneRecord.output);
+          if (!parsed || !parsed.ok) {
+            done(parsed || { ok: false, code: "malformed-encoding" }, doneRecord);
+            return;
+          }
+          if (parsed.output.source_revision !== client.revision) return;
+          done(parsed, doneRecord);
+        });
+        return record || { source: "pending", saved: false, done: false };
+      }
+      done(outcome, { source: "fallback", saved: false });
+      return { source: "fallback", saved: false, done: true };
+    },
+
+    cancelGroupMove: function () {
+      return groupMoveClient ? groupMoveClient.cancel() : 0;
     }
   };
+
+  var groupMoveClient = null;
+  function ensureGroupMoveClient() {
+    if (groupMoveClient) return groupMoveClient;
+    var api = typeof window !== "undefined" ? window.GBSlidesGroupMove : null;
+    if (!api || typeof api.createClient !== "function") return null;
+    var worker = null;
+    if (typeof window.Worker === "function") {
+      try { worker = new window.Worker("/suite/slides/slides-group-move-worker.js"); } catch (error) { worker = null; }
+    }
+    groupMoveClient = api.createClient({ worker: worker, disabled: !worker, revision: OM.revision || 0 });
+    return groupMoveClient;
+  }
 
   function scaleNode(s, id, sx, sy) {
     var node = byId(s, id);
@@ -319,6 +387,8 @@
 
   window.GBSlidesOMOps = Ops;
   window.GBSlidesOMOpsHelpers = {
-    L: L, byId: byId, nextZ: nextZ, targets: targets, scaleNode: scaleNode
+    L: L, byId: byId, nextZ: nextZ, targets: targets, scaleNode: scaleNode,
+    groupMoveClient: ensureGroupMoveClient,
+    resetGroupMoveClient: function () { groupMoveClient = null; }
   };
 }());

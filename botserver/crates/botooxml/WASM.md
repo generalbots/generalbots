@@ -38,7 +38,7 @@ revalidation is complete.
   ```
   It exports only bounded C-ABI symbols (`gb_bridge_protocol_version`,
   `gb_alloc`, `gb_free`, `gb_process`, `gb_display_list_digest`, `gb_reset`,
-  `gb_plan_body_edit`, `gb_resolve_text_revision`)
+  `gb_plan_body_edit`, `gb_resolve_text_revision`, `gb_replace_formatted_range`)
   and keeps raw-memory `unsafe` confined to that file and target.
 - `gb_display_list_digest` writes the bounded display-list parity payload for
   the hand-authored R01 fixture (magic, FNV-1a digest and normalized fixed-point

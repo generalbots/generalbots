@@ -47,6 +47,17 @@ pub struct ModelShape {
     pub rotation: f64,
 }
 
+/// One native chart of the editor model.
+#[derive(Debug, Clone)]
+pub struct ModelChart {
+    pub rect: GeometryPx,
+    pub rotation: f64,
+    /// Chart values/labels; `None` when a chart element carries no structured
+    /// data, which cannot be written as a native chart part.
+    pub data: Option<ChartData>,
+    pub title: Option<String>,
+}
+
 /// One native table of the editor model.
 #[derive(Debug, Clone)]
 pub struct ModelTable {
@@ -74,6 +85,9 @@ pub struct ModelSlide {
     pub chart_rotations: Vec<f64>,
     /// Native chart values/labels in document order, for cache patching (#4188).
     pub chart_data: Vec<ChartData>,
+    /// Native chart elements in document order, including charts inserted in
+    /// the editor that the source package does not hold yet (#4843).
+    pub chart_elements: Vec<ModelChart>,
     /// Table frame rotations in degrees, in table order (#4194).
     pub table_rotations: Vec<f64>,
     /// Element types the patch path does not model (a media clip, an embed).
@@ -126,6 +140,7 @@ pub fn model_slides(presentation: &Presentation) -> Vec<ModelSlide> {
             let mut charts = 0usize;
             let mut chart_rotations = Vec::new();
             let mut chart_data = Vec::new();
+            let mut chart_elements = Vec::new();
             let mut other = Vec::new();
             let mut other_signatures = Vec::new();
             for element in &slide.elements {
@@ -148,6 +163,17 @@ pub fn model_slides(presentation: &Presentation) -> Vec<ModelSlide> {
                         if let Some(data) = &element.content.chart_data {
                             chart_data.push(data.clone());
                         }
+                        chart_elements.push(ModelChart {
+                            rect: GeometryPx {
+                                x: element.x,
+                                y: element.y,
+                                width: element.width,
+                                height: element.height,
+                            },
+                            rotation: element.rotation,
+                            data: element.content.chart_data.clone(),
+                            title: element.content.text.clone(),
+                        });
                     }
                     "table" => {
                         if let Some(table) = &element.content.table_data {
@@ -196,6 +222,7 @@ pub fn model_slides(presentation: &Presentation) -> Vec<ModelSlide> {
                 charts,
                 chart_rotations,
                 chart_data,
+                chart_elements,
                 table_rotations,
                 other,
                 other_signatures,
@@ -299,7 +326,7 @@ fn model_shape(element: &SlideElement) -> ModelShape {
     let style = &element.style;
     ModelShape {
         paragraphs,
-        run_selection: element.content.text_run,
+        run_selection: element.content.text_run.clone(),
         rect: GeometryPx {
             x: element.x,
             y: element.y,
