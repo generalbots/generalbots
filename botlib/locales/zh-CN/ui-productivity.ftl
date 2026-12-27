@@ -608,6 +608,7 @@ tasks-capacity-unassigned = {count} 个未分配任务
 tasks-capacity-unassigned-hours = 未分配 {hours}
 tasks-capacity-candidates = 其他人
 tasks-capacity-candidate = 剩余 {free}，超出 {over}
+tasks-actual-hours = 已记录时间（小时）
 tasks-capacity-estimate = 估算（小时）
 tasks-capacity-estimate-placeholder = 例如 6
 tasks-capacity-span = 预览范围
@@ -1215,3 +1216,5 @@ tasks-deadline-stage-grace = 宽限提醒
 tasks-deadline-stage-followup = 后续跟进
 tasks-deadline-stage-escalation = 升级
 tasks-deadline-stage-redistribute = 重新分配
+
+tasks-actual-hours-invalid = 请输入 0 到 100000 小时之间的有效时间。

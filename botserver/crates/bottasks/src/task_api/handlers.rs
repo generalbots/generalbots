@@ -295,6 +295,14 @@ pub async fn handle_update_task(
             return field_error_response("assignee_id", reason);
         }
     }
+    if payload.actual_hours.is_some_and(|hours| {
+        hours.is_some_and(|value| !value.is_finite() || !(0.0..=100_000.0).contains(&value))
+    }) {
+        return field_error_response(
+            "actual_hours",
+            "Actual hours must be a finite value between 0 and 100000".to_string(),
+        );
+    }
 
     match engine.update_task(id, branch_id, &payload) {
         Ok(task) => {

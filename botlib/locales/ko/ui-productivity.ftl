@@ -604,6 +604,7 @@ tasks-capacity-unassigned = 미할당 작업 {count}개
 tasks-capacity-unassigned-hours = 미할당 {hours}
 tasks-capacity-candidates = 다른 사람
 tasks-capacity-candidate = {free} 남음, {over} 초과
+tasks-actual-hours = 기록 시간(시간)
 tasks-capacity-estimate = 예상 시간(시간)
 tasks-capacity-estimate-placeholder = 예: 6
 tasks-capacity-span = 미리보기 기간
@@ -1221,3 +1222,5 @@ tasks-deadline-stage-grace = 유예 알림
 tasks-deadline-stage-followup = 후속 확인
 tasks-deadline-stage-escalation = 에스컬레이션
 tasks-deadline-stage-redistribute = 재분배
+
+tasks-actual-hours-invalid = 0~100000시간 사이의 유효한 값을 입력하세요.

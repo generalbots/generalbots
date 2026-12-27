@@ -241,6 +241,10 @@ function editTask(taskId) {
       document.getElementById("task-edit-title").value = task.title || "";
       document.getElementById("task-edit-description").value =
         task.description || "";
+      const actualHoursField = document.getElementById("task-edit-actual-hours");
+      if (actualHoursField) {
+        actualHoursField.value = task.actual_hours == null ? "" : String(task.actual_hours);
+      }
       document.getElementById("task-edit-priority").value = priorityToIndex(
         task.priority,
       );

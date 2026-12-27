@@ -608,6 +608,7 @@ tasks-capacity-unassigned = {count} unassigned task(s)
 tasks-capacity-unassigned-hours = {hours} unassigned hours
 tasks-capacity-candidates = Other people
 tasks-capacity-candidate = {free} free, {over} over
+tasks-actual-hours = Time logged (hours)
 tasks-capacity-estimate = Estimate (hours)
 tasks-capacity-estimate-placeholder = e.g. 6
 tasks-capacity-span = Preview range
@@ -1225,3 +1226,5 @@ tasks-deadline-stage-grace = Grace reminder
 tasks-deadline-stage-followup = Follow-up
 tasks-deadline-stage-escalation = Escalation
 tasks-deadline-stage-redistribute = Redistribution
+
+tasks-actual-hours-invalid = Enter a valid time from 0 to 100000 hours.

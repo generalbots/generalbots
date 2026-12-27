@@ -608,6 +608,7 @@ tasks-capacity-unassigned = {count} неназначенных задач(и)
 tasks-capacity-unassigned-hours = {hours} неназначенных часов
 tasks-capacity-candidates = Другие люди
 tasks-capacity-candidate = {free} свободно, {over} сверх
+tasks-actual-hours = Затраченное время (часы)
 tasks-capacity-estimate = Оценка (часы)
 tasks-capacity-estimate-placeholder = напр. 6
 tasks-capacity-span = Период предпросмотра
@@ -1225,3 +1226,5 @@ tasks-deadline-stage-grace = Напоминание о льготном пери
 tasks-deadline-stage-followup = Повторное напоминание
 tasks-deadline-stage-escalation = Эскалация
 tasks-deadline-stage-redistribute = Перераспределение
+
+tasks-actual-hours-invalid = Введите допустимое время от 0 до 100000 часов.

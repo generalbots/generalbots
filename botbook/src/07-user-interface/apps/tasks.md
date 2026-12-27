@@ -32,6 +32,12 @@ current bot database and the shared resources the caller can see.
 (urgent, high, medium or low), and supports subtasks. A task can be marked
 complete or incomplete and deleted after confirmation.
 
+The task editor includes a cumulative **Time logged (hours)** value alongside
+the estimate. It is stored on the branch-scoped task row and survives reloads;
+blank clears the logged total, while negative, non-finite and unreasonably
+large values are refused. This records the task total, not a per-person or
+per-session time-entry history.
+
 The assignee picker previews the remaining week before anything is saved.
 Capacity is the person's working hours minus approved leave; known remaining
 effort (estimated hours minus actual hours) counts as committed, blocked work is

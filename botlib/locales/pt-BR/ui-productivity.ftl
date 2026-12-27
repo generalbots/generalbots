@@ -608,6 +608,7 @@ tasks-capacity-unassigned = {count} tarefa(s) sem responsável
 tasks-capacity-unassigned-hours = {hours} horas sem responsável
 tasks-capacity-candidates = Outras pessoas
 tasks-capacity-candidate = {free} livres, {over} excedentes
+tasks-actual-hours = Tempo registrado (horas)
 tasks-capacity-estimate = Estimativa (horas)
 tasks-capacity-estimate-placeholder = ex.: 6
 tasks-capacity-span = Período da prévia
@@ -1225,3 +1226,5 @@ tasks-deadline-stage-grace = Lembrete de tolerância
 tasks-deadline-stage-followup = Acompanhamento
 tasks-deadline-stage-escalation = Escalonamento
 tasks-deadline-stage-redistribute = Redistribuição
+
+tasks-actual-hours-invalid = Informe um tempo válido entre 0 e 100000 horas.

@@ -608,6 +608,7 @@ tasks-capacity-unassigned = 未割り当てのタスク {count} 件
 tasks-capacity-unassigned-hours = 未割り当て {hours}
 tasks-capacity-candidates = 他のメンバー
 tasks-capacity-candidate = 残り {free}、超過 {over}
+tasks-actual-hours = 記録時間（時間）
 tasks-capacity-estimate = 見積もり（時間）
 tasks-capacity-estimate-placeholder = 例: 6
 tasks-capacity-span = プレビュー期間
@@ -1215,3 +1216,5 @@ tasks-deadline-stage-grace = 猶予リマインダー
 tasks-deadline-stage-followup = フォローアップ
 tasks-deadline-stage-escalation = エスカレーション
 tasks-deadline-stage-redistribute = 再割り当て
+
+tasks-actual-hours-invalid = 0～100000時間の有効な値を入力してください。
