@@ -29,9 +29,16 @@
   }
 
   function t(key, fallback, params) {
-    if (typeof window.gbT !== "function") return fallback;
-    var text = window.gbT(key, fallback, params || {});
-    return text == null ? fallback : String(text);
+    var values = params || {};
+    var text = typeof window.gbT === "function"
+      ? window.gbT(key, fallback, values)
+      : fallback;
+    text = text == null ? String(fallback) : String(text);
+    Object.keys(values).forEach(function (name) {
+      var escapedName = name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+      text = text.replace(new RegExp("\\{\\s*\\$?" + escapedName + "\\s*\\}", "g"), String(values[name]));
+    });
+    return text;
   }
 
   function installedNow(id) {
