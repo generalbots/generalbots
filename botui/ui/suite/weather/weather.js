@@ -27,7 +27,8 @@
     const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(safeStr(value));
     if (!match) return null;
     const date = new Date(Date.UTC(Number(match[1]), Number(match[2]) - 1, Number(match[3]), 12));
-    return Number.isNaN(date.getTime()) ? null : date;
+    if (Number.isNaN(date.getTime()) || date.toISOString().slice(0, 10) !== value) return null;
+    return date;
   }
 
   function calendarDayLabel(value, options) {
