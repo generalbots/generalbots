@@ -6,9 +6,10 @@
 //! reporting cycle or a foreign person/manager.
 
 use super::*;
+use botlib::i18n::Locale;
 use std::collections::{HashMap, HashSet};
 
-#[derive(Debug, Queryable)]
+#[derive(Debug, Clone, Queryable)]
 struct ChartRow {
     id: Uuid,
     person_id: Uuid,

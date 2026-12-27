@@ -229,7 +229,7 @@ fn insert_task(
     Ok(1)
 }
 
-pub(super) fn seed_tasks_delta(
+pub(crate) fn seed_tasks_delta(
     conn: &mut PgConnection,
     scope: &PackScope,
     run: Uuid,
@@ -246,7 +246,7 @@ pub(super) fn seed_tasks_delta(
     )
 }
 
-pub(super) fn seed_projects_delta(
+pub(crate) fn seed_projects_delta(
     conn: &mut PgConnection,
     scope: &PackScope,
     run: Uuid,

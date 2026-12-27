@@ -185,7 +185,7 @@ pub(crate) async fn workspace_current_invite(state: WorkspaceScope) -> Html<Stri
     Html(format!(
         r##"<div class="workspace-modal-card invite-modal" data-workspace-id="{id}">
         <div class="invite-modal-header"><h3 data-i18n="workspace-invite-members">Invite members</h3><button type="button" class="modal-close" onclick="closeWorkspaceModal()">&times;</button></div>
-        <form hx-ext="json-enc" hx-post="/api/ui/workspaces/current/members" hx-swap="none" hx-on::after-request="if (event.detail.successful) { closeWorkspaceModal(); window.workspaceMembers && window.workspaceMembers.reload(); }">
+        <form hx-ext="json-enc" hx-post="/api/ui/workspaces/current/members" hx-swap="none" hx-on::after-request="if (event.detail.successful) {{ closeWorkspaceModal(); window.workspaceMembers && window.workspaceMembers.reload(); }}">
             <label for="workspace-invite-user" data-i18n="workspace-member-user-id">User ID</label>
             <input id="workspace-invite-user" type="text" name="user_id" placeholder="User UUID" data-i18n-placeholder="workspace-member-user-id-placeholder" required />
             <label for="workspace-invite-role" data-i18n="workspace-member-role">Role</label>

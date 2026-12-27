@@ -108,16 +108,16 @@ fn parse_mail(trimmed: &str) -> (String, String, String) {
     let mut to = String::new();
     let mut subject = String::new();
     let mut body = String::new();
-    let mut cursor = rest;
-    if let Some((value, next)) = quoted_after(cursor, "TO ") {
+    let mut cursor = rest.to_string();
+    if let Some((value, next)) = quoted_after(&cursor, "TO ") {
         to = value;
         cursor = next;
     }
-    if let Some((value, next)) = quoted_after(cursor, "SUBJECT ") {
+    if let Some((value, next)) = quoted_after(&cursor, "SUBJECT ") {
         subject = value;
         cursor = next;
     }
-    if let Some((value, _)) = quoted_after(cursor, "BODY ") {
+    if let Some((value, _)) = quoted_after(&cursor, "BODY ") {
         body = value;
     }
     (to, subject, body)

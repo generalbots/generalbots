@@ -37,6 +37,17 @@ pub struct DesignerGraph {
     pub connections: Vec<GraphConnection>,
 }
 
+impl Default for DesignerGraph {
+    fn default() -> Self {
+        Self {
+            format: default_graph_format(),
+            name: String::new(),
+            nodes: Vec::new(),
+            connections: Vec::new(),
+        }
+    }
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
 pub struct GraphNode {
     #[serde(default)]

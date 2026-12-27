@@ -1,7 +1,7 @@
 //! MIME parser and offline renderer for archived campaign EML (#4659).
 
 use crate::campaign_eml::assets::InlineAsset;
-use crate::campaign_eml::mime::base64_encode;
+use crate::campaign_eml::mime::{base64_decode, base64_encode};
 
 #[derive(Debug, Clone)]
 pub struct RenderedEmail {
@@ -17,7 +17,7 @@ fn split_headers_body(raw: &str) -> Option<(&str, &str)> {
 }
 
 fn parse_headers(block: &str) -> Vec<(String, String)> {
-    let mut headers = Vec::new();
+    let mut headers: Vec<(String, String)> = Vec::new();
     for line in block.lines() {
         let line = line.trim_end_matches('\r');
         let Some((name, value)) = line.split_once(':') else {

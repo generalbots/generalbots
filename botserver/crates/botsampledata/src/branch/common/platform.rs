@@ -394,7 +394,7 @@ pub(super) fn seed_video(
     Ok(1)
 }
 
-pub(super) fn seed_canvas_delta(
+pub(crate) fn seed_canvas_delta(
     conn: &mut PgConnection,
     scope: &PackScope,
     run: Uuid,
@@ -416,7 +416,7 @@ pub(super) fn seed_canvas_delta(
     )
 }
 
-pub(super) fn seed_media_delta(
+pub(crate) fn seed_media_delta(
     conn: &mut PgConnection,
     scope: &PackScope,
     run: Uuid,

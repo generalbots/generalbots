@@ -1,6 +1,7 @@
 //! Row lookup/insert helpers for the deterministic People fixture.
 
 use super::*;
+use crate::fixture::{db_err, fixture_id, IdRow};
 use diesel::prelude::*;
 use diesel::sql_query;
 use diesel::sql_types::{Nullable, Text, Uuid as SqlUuid};

@@ -12,7 +12,7 @@ use crate::campaign_eml::mime::{build_mime, sanitize_header_value, MimeMessageIn
 pub const SNAPSHOT_SCHEMA: &str = "campaign-eml-v1";
 pub const DEFAULT_FROM: &str = "General Bots <no-reply@generalbots.org>";
 
-#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+#[derive(Debug, Clone, Default, Serialize, Deserialize, PartialEq, Eq)]
 pub struct ArchiveRetention {
     #[serde(default)]
     pub retention_days: Option<i64>,

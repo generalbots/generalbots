@@ -183,7 +183,7 @@ fn insert_drive_star(
     Ok(1)
 }
 
-pub(super) fn seed_documents_delta(
+pub(crate) fn seed_documents_delta(
     conn: &mut PgConnection,
     scope: &PackScope,
     run: Uuid,
@@ -207,7 +207,7 @@ pub(super) fn seed_documents_delta(
     )
 }
 
-pub(super) fn seed_spreadsheets_delta(
+pub(crate) fn seed_spreadsheets_delta(
     conn: &mut PgConnection,
     scope: &PackScope,
     run: Uuid,
@@ -228,7 +228,7 @@ pub(super) fn seed_spreadsheets_delta(
     )
 }
 
-pub(super) fn seed_presentations_delta(
+pub(crate) fn seed_presentations_delta(
     conn: &mut PgConnection,
     scope: &PackScope,
     run: Uuid,

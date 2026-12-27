@@ -124,7 +124,7 @@ fn insert_query(
     Ok(1)
 }
 
-pub(super) fn seed_database_delta(
+pub(crate) fn seed_database_delta(
     conn: &mut PgConnection,
     scope: &PackScope,
     run: Uuid,

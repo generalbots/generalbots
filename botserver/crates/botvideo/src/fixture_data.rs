@@ -1,5 +1,9 @@
 //! Static sample records for the Video AI fixture (#4787).
 
+use crate::fixture_drive::{
+    DRIVE_LOBBY_SNAPSHOT, DRIVE_PARKING_SNAPSHOT, DRIVE_WAREHOUSE_SNAPSHOT,
+};
+
 pub(crate) struct CameraSeed {
     pub(crate) key: &'static str,
     pub(crate) name: &'static str,
@@ -133,5 +137,3 @@ pub(crate) const SNAPSHOTS: &[SnapshotSeed] = &[
         minutes_ago: 180,
     },
 ];
-
-/// Seed monitoring cameras, detection events, snapshots, a sample project,
