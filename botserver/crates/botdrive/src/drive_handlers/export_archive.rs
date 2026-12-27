@@ -14,6 +14,10 @@ use axum::response::{IntoResponse, Response};
 /// central directory and stops one request from walking an unbounded tree.
 const EXPORT_MAX_ENTRIES: usize = 1_000;
 
+/// Bounds path strings retained before ZIP writing and keeps pathological
+/// nested names from consuming the export's memory budget.
+const EXPORT_MAX_ENTRY_PATH_BYTES: usize = 4 * 1024;
+
 /// Aggregate bytes read from Drive across the whole export.
 ///
 /// Every object is buffered before it is written into the archive, so this cap
@@ -60,6 +64,7 @@ fn entry_budget_allows(count: usize) -> bool {
 /// backslashes from object-store keys (which are not separators in Drive).
 fn safe_zip_entry_path(path: &str) -> bool {
     if path.is_empty()
+        || path.len() > EXPORT_MAX_ENTRY_PATH_BYTES
         || path.starts_with('/')
         || path.contains('\\')
         || path.chars().any(char::is_control)
@@ -389,5 +394,10 @@ mod tests {
         }
         assert!(safe_zip_entry_path("site/index.html"));
         assert!(safe_zip_entry_path("site/..b.txt"));
+        assert!(!safe_zip_entry_path(&format!(
+            "{}.txt",
+            "a".repeat(EXPORT_MAX_ENTRY_PATH_BYTES)
+        )));
+        assert!(safe_zip_entry_path(&"a".repeat(EXPORT_MAX_ENTRY_PATH_BYTES)));
     }
 }
