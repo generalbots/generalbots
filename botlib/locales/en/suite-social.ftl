@@ -3,6 +3,7 @@
 
 social-post-text-only = This form publishes text immediately. To publish now, clear the date and remove any images and polls.
 social-feed = Feed
+social-publisher-scope = This composer publishes to General Bots communities. External social channels are not available here.
 social-communities = Communities
 social-analytics = Analytics
 social-announcements = Announcements

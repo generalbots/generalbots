@@ -3,6 +3,7 @@
 
 social-post-text-only = このフォームではテキストがすぐに投稿されます。今すぐ投稿するには日時をクリアし、画像とアンケートを削除してください。
 social-feed = フィード
+social-publisher-scope = この投稿画面は General Bots のコミュニティに投稿します。外部ソーシャルチャネルはここでは利用できません。
 social-communities = コミュニティ
 social-analytics = 分析
 social-announcements = お知らせ

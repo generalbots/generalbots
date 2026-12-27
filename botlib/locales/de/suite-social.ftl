@@ -3,6 +3,7 @@
 
 social-post-text-only = Dieses Formular veröffentlicht Text sofort. Löschen Sie das Datum und entfernen Sie Bilder und Umfragen, um jetzt zu veröffentlichen.
 social-feed = Feed
+social-publisher-scope = Dieser Editor veröffentlicht in General-Bots-Communities. Externe soziale Kanäle sind hier nicht verfügbar.
 social-communities = Communities
 social-analytics = Analysen
 social-announcements = Ankündigungen

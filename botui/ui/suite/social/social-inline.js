@@ -59,6 +59,8 @@
               '<option value="public" data-i18n="social-public">Public</option>' +
             "</select></label>" +
         "</div>" +
+        '<p class="social-inline-note" id="socialInlinePublisherScope" role="note" ' +
+          'data-i18n="social-publisher-scope">This composer publishes to General Bots communities. External social channels are not available here.</p>' +
         '<textarea id="socialInlineContent" rows="3" maxlength="' + MAX_LENGTH + '" ' +
           'aria-describedby="socialInlineAttachNote socialInlineCount" ' +
           'data-i18n-placeholder="social-whats-on-mind" placeholder="What is on your mind?"></textarea>' +

@@ -3,6 +3,7 @@
 
 social-post-text-only = Questo modulo pubblica il testo immediatamente. Per pubblicare ora, cancella la data e rimuovi le immagini e i sondaggi.
 social-feed = Mangimi
+social-publisher-scope = Questo editor pubblica nelle community di General Bots. Qui non sono disponibili canali social esterni.
 social-communities = Comunità
 social-analytics = Analisi
 social-announcements = Comunicati

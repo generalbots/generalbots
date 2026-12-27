@@ -3,6 +3,7 @@
 
 social-post-text-only = 이 양식은 텍스트를 즉시 게시합니다. 지금 게시하려면 날짜를 지우고 이미지와 설문을 삭제하세요.
 social-feed = 피드
+social-publisher-scope = 이 작성기는 General Bots 커뮤니티에 게시합니다. 외부 소셜 채널은 여기서 사용할 수 없습니다.
 social-communities = 커뮤니티
 social-analytics = 분석
 social-announcements = 공지

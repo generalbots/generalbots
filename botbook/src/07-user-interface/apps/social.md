@@ -25,6 +25,7 @@ announcement list, people suggestions and a small analytics view.
 ## What it does not do
 
 - **No direct messages.** There is no `/api/social/messages` family.
+- **No external social-channel publishing in this composer.** Its destinations are General Bots communities; connected platform publishing is not selectable here yet.
 - **No community privacy levels or moderation console.** Join/leave are the
   only membership controls.
 - **No announcement authoring inside the app.** The list route exists; creating
