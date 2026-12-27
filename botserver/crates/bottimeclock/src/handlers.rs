@@ -246,23 +246,53 @@ pub async fn approve_overtime(headers: HeaderMap, Path(id): Path<String>) -> Res
         .map_err(|e| (StatusCode::BAD_REQUEST, format!("Invalid id '{id}': {e}")))?;
     ensure_schema_sync()?;
     let branch = resolve_branch(&headers)?;
+    let approver = approver_id_from_claim(botcore::shared::tenant::user_id_from_claims(&headers))?;
     let pool = db::pool()?;
     let mut conn = pool.get().map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, format!("Pool error: {e}")))?;
-    let n = diesel::sql_query(
-        "UPDATE timeclock_overtime SET status = 'approved', approved_by = gen_random_uuid() WHERE id = $1 AND branch_id = $2",
+    #[derive(diesel::QueryableByName)]
+    struct Row {
+        #[diesel(sql_type = diesel::sql_types::Uuid)] id: Uuid,
+        #[diesel(sql_type = diesel::sql_types::Uuid)] employee_id: Uuid,
+        #[diesel(sql_type = diesel::sql_types::Date)] date: chrono::NaiveDate,
+        #[diesel(sql_type = diesel::sql_types::Numeric)] hours: rust_decimal::Decimal,
+        #[diesel(sql_type = diesel::sql_types::Text)] reason: String,
+        #[diesel(sql_type = diesel::sql_types::Text)] status: String,
+        #[diesel(sql_type = diesel::sql_types::Nullable<diesel::sql_types::Uuid>)] approved_by: Option<Uuid>,
+        #[diesel(sql_type = diesel::sql_types::Timestamptz)] created_at: chrono::DateTime<Utc>,
+    }
+    let row: Option<Row> = diesel::sql_query(
+        "UPDATE timeclock_overtime SET status = 'approved', approved_by = $3 \
+         WHERE id = $1 AND branch_id = $2 \
+         RETURNING id, employee_id, date, hours, reason, status, approved_by, created_at",
     )
     .bind::<diesel::sql_types::Uuid, _>(parsed)
     .bind::<diesel::sql_types::Uuid, _>(branch)
-    .execute(&mut conn)
+    .bind::<diesel::sql_types::Uuid, _>(approver)
+    .get_result(&mut conn)
+    .optional()
     .map_err(db::map_diesel_err)?;
-    if n == 0 {
-        return Err((StatusCode::NOT_FOUND, format!("Overtime {id} not found")));
-    }
+    let row = row.ok_or_else(|| (StatusCode::NOT_FOUND, format!("Overtime {id} not found")))?;
     Ok(Json(OvertimeRequest {
-        id: parsed, employee_id: Uuid::nil(), date: Utc::now().date_naive(), hours: "0".to_string(),
-        reason: String::new(), status: "approved".to_string(), approved_by: Some(Uuid::new_v4()),
-        created_at: Utc::now(),
+        id: row.id,
+        employee_id: row.employee_id,
+        date: row.date,
+        hours: row.hours.to_string(),
+        reason: row.reason,
+        status: row.status,
+        approved_by: row.approved_by,
+        created_at: row.created_at,
     }))
+}
+
+fn approver_id_from_claim(claim: Option<String>) -> Result<Uuid, (StatusCode, String)> {
+    claim
+        .and_then(|subject| Uuid::parse_str(&subject).ok())
+        .ok_or_else(|| {
+            (
+                StatusCode::FORBIDDEN,
+                "A verified user UUID is required to approve overtime".to_string(),
+            )
+        })
 }
 
 #[derive(Debug, Deserialize)]
@@ -382,5 +412,19 @@ mod tests {
         assert!(bands("-1").is_none());
         let half_hour = bands("0.5").expect("0.5h overtime is valid");
         assert_eq!(half_hour.first_rate_min, 30);
+    }
+
+    #[test]
+    fn overtime_approver_must_be_a_verified_user_uuid() {
+        let actor = Uuid::from_u128(7);
+        assert_eq!(approver_id_from_claim(Some(actor.to_string())), Ok(actor));
+        assert_eq!(
+            approver_id_from_claim(None).map_err(|(status, _)| status),
+            Err(StatusCode::FORBIDDEN)
+        );
+        assert_eq!(
+            approver_id_from_claim(Some("not-a-uuid".to_string())).map_err(|(status, _)| status),
+            Err(StatusCode::FORBIDDEN)
+        );
     }
 }
