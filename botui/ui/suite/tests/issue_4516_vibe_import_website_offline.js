@@ -109,6 +109,9 @@ async function submitWebsite(source) {
   const ctx = bootNewProject();
   const document = ctx.document;
   document.querySelector('.vibe-np-kind[data-kind="1"]').click();
+  const revisionHint = document.getElementById("vnpWebsiteRevisionHint");
+  check(!!revisionHint && /committed revision/i.test(revisionHint.textContent),
+    source + ": Website explains that Run/Deploy use committed revisions");
   const name = document.getElementById("vnpName");
   name.value = "features-website-4516";
   name.dispatchEvent({ type: "input", target: name });

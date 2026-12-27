@@ -296,6 +296,7 @@ vibe-dev-vm-stop-unconfirmed = Провайдер ВМ не подтвердил
 
 # #4518 — каталог публикации для импортированных сайтов с index.html в подкаталоге.
 vibe-publish-root-label = Каталог публикации
+vibe-np-website-committed-head = Run и Deploy публикуют последнюю зафиксированную ревизию. Сначала сохраните изменения в коммите.
 vibe-publish-root-placeholder = напр. site
 vibe-publish-root-hint = Папка с index.html (или app.py). Оставьте пустым, чтобы публиковать из корня репозитория.
 vibe-publish-root-save = Сохранить каталог публикации

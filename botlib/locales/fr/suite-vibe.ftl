@@ -291,6 +291,7 @@ vibe-run-run-in-progress = Une exécution est déjà active — arrêtez-la avan
 
 # #4518 — répertoire de publication pour les sites importés avec index.html dans un sous-répertoire.
 vibe-publish-root-label = Répertoire de publication
+vibe-np-website-committed-head = Run et Deploy publient la dernière révision validée. Commitez d’abord vos modifications.
 vibe-publish-root-placeholder = ex. site
 vibe-publish-root-hint = Dossier contenant index.html (ou app.py). Laissez vide pour publier depuis la racine du dépôt.
 vibe-publish-root-save = Enregistrer le répertoire de publication

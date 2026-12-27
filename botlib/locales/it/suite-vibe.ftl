@@ -296,6 +296,7 @@ vibe-dev-vm-stop-unconfirmed = Il provider VM non ha confermato l'arresto dell'i
 
 # #4518 — directory di pubblicazione per siti importati con index.html in una sottocartella.
 vibe-publish-root-label = Directory di pubblicazione
+vibe-np-website-committed-head = Run e Deploy pubblicano l’ultima revisione confermata. Conferma prima le modifiche.
 vibe-publish-root-placeholder = es. site
 vibe-publish-root-hint = Cartella che contiene index.html (o app.py). Lascia vuoto per pubblicare dalla radice del repository.
 vibe-publish-root-save = Salva directory di pubblicazione

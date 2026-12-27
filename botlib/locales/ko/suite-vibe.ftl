@@ -296,6 +296,7 @@ vibe-dev-vm-stop-unconfirmed = VM 공급자가 인스턴스 중지를 확인하�
 
 # #4518 — 하위 디렉터리에 index.html이 있는 가져온 사이트용 배포 루트.
 vibe-publish-root-label = 배포 디렉터리
+vibe-np-website-committed-head = Run과 Deploy는 가장 최근에 커밋된 리비전을 게시합니다. 먼저 변경 사항을 커밋하세요.
 vibe-publish-root-placeholder = 예: site
 vibe-publish-root-hint = index.html(또는 app.py)이 있는 폴더입니다. 비워 두면 저장소 루트에서 배포합니다.
 vibe-publish-root-save = 배포 디렉터리 저장

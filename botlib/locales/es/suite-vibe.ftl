@@ -291,6 +291,7 @@ vibe-dev-vm-stop-unconfirmed = El proveedor de VM no confirmó que la instancia 
 
 # #4518 — directorio de publicación para sitios importados con index.html en un subdirectorio.
 vibe-publish-root-label = Directorio de publicación
+vibe-np-website-committed-head = Run y Deploy publican la última revisión confirmada. Confirma tus cambios primero.
 vibe-publish-root-placeholder = p. ej. site
 vibe-publish-root-hint = Carpeta que contiene index.html (o app.py). Déjela vacía para publicar desde la raíz del repositorio.
 vibe-publish-root-save = Guardar directorio de publicación

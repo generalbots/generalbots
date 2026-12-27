@@ -291,6 +291,7 @@ vibe-dev-vm-stop-unconfirmed = VM プロバイダーがインスタンスの停�
 
 # #4518 — サブディレクトリに index.html があるインポート済みサイト向けの公開ルート。
 vibe-publish-root-label = 公開ディレクトリ
+vibe-np-website-committed-head = Run と Deploy は最新のコミット済みリビジョンを公開します。先に変更をコミットしてください。
 vibe-publish-root-placeholder = 例: site
 vibe-publish-root-hint = index.html（または app.py）を含むフォルダー。空欄の場合はリポジトリのルートから公開します。
 vibe-publish-root-save = 公開ディレクトリを保存

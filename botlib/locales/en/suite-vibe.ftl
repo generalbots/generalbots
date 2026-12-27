@@ -296,6 +296,7 @@ vibe-dev-vm-stop-unconfirmed = The VM provider did not confirm that the instance
 
 # #4518 — publish root for imported sites with index.html in a subdirectory.
 vibe-publish-root-label = Publish directory
+vibe-np-website-committed-head = Run and Deploy publish the latest committed revision. Commit your edits first.
 vibe-publish-root-placeholder = e.g. site
 vibe-publish-root-hint = Folder that contains index.html (or app.py). Leave empty to publish from the repository root.
 vibe-publish-root-save = Save publish directory

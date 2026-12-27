@@ -136,6 +136,14 @@
             "</label>";
     }
 
+    function websiteRevisionHintHtml(kind) {
+        if (!kind || kind.id !== "website") return "";
+        return '<div class="vibe-np-hint" id="vnpWebsiteRevisionHint" role="note">' +
+            esc(npText("vibe-np-website-committed-head",
+                "Run and Deploy publish the latest committed revision. Commit your edits first.")) +
+            "</div>";
+    }
+
     function focusRestore(selector, scrollY) {
         if (typeof window === "undefined") return;
         if (typeof window.scrollTo === "function") window.scrollTo(window.scrollX || 0, scrollY || 0);
@@ -176,6 +184,7 @@
             '<label class="vibe-np-label">Source control</label>' +
             '<div class="vibe-np-opts">' + sourceHtml() + "</div>" +
             cloneUrlHtml() +
+            websiteRevisionHintHtml(kind) +
             '<label class="vibe-np-label" for="vnpPublishRoot">' + esc(npText("vibe-publish-root-label", "Publish directory")) + "</label>" +
             '<input type="text" id="vnpPublishRoot" class="vibe-np-input" placeholder="' + esc(npText("vibe-publish-root-placeholder", "e.g. site")) + '" value="' + esc(state.publishRoot || "") + '">' +
             '<div class="vibe-np-hint">' + esc(npText("vibe-publish-root-hint", "Folder that contains index.html (or app.py). Leave empty to publish from the repository root.")) + "</div>" +
