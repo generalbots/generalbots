@@ -195,8 +195,8 @@
             }).join('') : '<p>' + esc(t('kyc-decisions-empty',
                 'No decisions recorded for this case.')) + '</p>';
         } catch (error) {
-            host.innerHTML = '<p>' + esc(t('kyc-decisions-empty',
-                'No decisions recorded for this case.')) + '</p>';
+            host.innerHTML = '<p role="status" aria-live="polite">' + esc(t('kyc-decisions-load-failed',
+                'Could not load decision history. Try again.')) + '</p>';
         }
     }
 

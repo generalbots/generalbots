@@ -50,6 +50,7 @@ Marking the missing-document checklist row cannot substitute for evidence; **App
 ### Loading and empty states
 
 Verifications, documents awaiting signature and certificates use the shared suite state renderer. A request in flight shows skeleton cards or rows announced as a status region; an empty collection names what is missing; a denied request shows a permission message with **Try again**; retrying repeats only the failed request and keeps the active tab.
+Decision history distinguishes an empty record set from a failed request; a load error is announced separately instead of claiming there are no decisions.
 
 ### Restricted evidence
 

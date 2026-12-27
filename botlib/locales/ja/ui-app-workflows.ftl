@@ -126,6 +126,7 @@ kyc-chat-suggest-2 = How is signature status different from verification?
 kyc-chat-note = Only the active checklist stage is shared. Subject references, images, document text and biometric evidence are excluded.
 kyc-history-inline = 判断履歴
 kyc-decisions-empty = No decisions recorded for this case.
+kyc-decisions-load-failed = 判断履歴を読み込めませんでした。もう一度お試しください。
 handoff-owner-age = Queue age and ownership
 handoff-age = Queue age
 handoff-owner = Current owner
