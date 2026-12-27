@@ -32,7 +32,7 @@ Campaigns is the marketing campaign manager in General Bots Suite. Create, sched
 |---------|-------------|
 | Email | HTML templates, attachments, tracking |
 | WhatsApp Business | Messages to the selected campaign recipient list through a configured transport. WhatsApp Channels publishing is not supported. |
-| Social | Posts to LinkedIn, Twitter, Facebook |
+| Social | External social-platform publishing is not available in Campaign Studio. Its publish flow currently offers Email, WhatsApp Business and Instagram. |
 | SMS | Text message campaigns |
 | Push | Browser push notifications |
 
