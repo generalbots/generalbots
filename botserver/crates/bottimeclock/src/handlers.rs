@@ -14,8 +14,13 @@ use crate::storage::ensure_schema_sync;
 
 use botcore::shared::tenant::branch_from_claims;
 
-fn resolve_branch(headers: &HeaderMap) -> Uuid {
-    branch_from_claims(headers).unwrap_or_else(Uuid::nil)
+fn resolve_branch(headers: &HeaderMap) -> Result<Uuid, (StatusCode, String)> {
+    branch_from_claims(headers).ok_or_else(|| {
+        (
+            StatusCode::FORBIDDEN,
+            "A verified branch claim is required for Timeclock access".to_string(),
+        )
+    })
 }
 
 /// CLT band split of a requested overtime, owned by `botclock` (#1502).
@@ -100,7 +105,7 @@ pub struct NewClockEvent {
 
 pub async fn clock_in_out(headers: HeaderMap, Json(req): Json<NewClockEvent>) -> Result<Json<ClockEvent>, (StatusCode, String)> {
     ensure_schema_sync()?;
-    let branch = resolve_branch(&headers);
+    let branch = resolve_branch(&headers)?;
     let kind = PunchKind::from_kind_str(&req.kind).ok_or_else(|| {
         (
             StatusCode::BAD_REQUEST,
@@ -160,7 +165,7 @@ pub async fn list_events(
     Query(q): Query<EventQuery>,
 ) -> Result<Json<Vec<ClockEvent>>, (StatusCode, String)> {
     ensure_schema_sync()?;
-    let branch = resolve_branch(&headers);
+    let branch = resolve_branch(&headers)?;
     let Some(employee_id) = q.employee_id else {
         return Ok(Json(Vec::new()));
     };
@@ -181,7 +186,7 @@ pub async fn list_events(
 
 pub async fn list_records(headers: HeaderMap) -> Result<Json<Vec<TimeRecord>>, (StatusCode, String)> {
     ensure_schema_sync()?;
-    let branch = resolve_branch(&headers);
+    let branch = resolve_branch(&headers)?;
     let pool = db::pool()?;
     let mut conn = pool.get().map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, format!("Pool error: {e}")))?;
     #[derive(diesel::QueryableByName)]
@@ -209,7 +214,7 @@ pub async fn list_records(headers: HeaderMap) -> Result<Json<Vec<TimeRecord>>, (
 
 pub async fn list_overtime(headers: HeaderMap) -> Result<Json<Vec<OvertimeRequest>>, (StatusCode, String)> {
     ensure_schema_sync()?;
-    let branch = resolve_branch(&headers);
+    let branch = resolve_branch(&headers)?;
     let pool = db::pool()?;
     let mut conn = pool.get().map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, format!("Pool error: {e}")))?;
     #[derive(diesel::QueryableByName)]
@@ -240,7 +245,7 @@ pub async fn approve_overtime(headers: HeaderMap, Path(id): Path<String>) -> Res
     let parsed = Uuid::parse_str(&id)
         .map_err(|e| (StatusCode::BAD_REQUEST, format!("Invalid id '{id}': {e}")))?;
     ensure_schema_sync()?;
-    let branch = resolve_branch(&headers);
+    let branch = resolve_branch(&headers)?;
     let pool = db::pool()?;
     let mut conn = pool.get().map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, format!("Pool error: {e}")))?;
     let n = diesel::sql_query(
@@ -273,7 +278,7 @@ pub async fn create_overtime(
     Json(req): Json<NewOvertimeRequest>,
 ) -> Result<Json<serde_json::Value>, (StatusCode, String)> {
     ensure_schema_sync()?;
-    let branch = resolve_branch(&headers);
+    let branch = resolve_branch(&headers)?;
     let pool = db::pool()?;
     let mut conn = pool
         .get()
@@ -320,7 +325,7 @@ pub async fn create_overtime(
 
 pub async fn get_reports(headers: HeaderMap) -> Result<Json<Vec<Report>>, (StatusCode, String)> {
     ensure_schema_sync()?;
-    let branch = resolve_branch(&headers);
+    let branch = resolve_branch(&headers)?;
     let pool = db::pool()?;
     let mut conn = pool.get().map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, format!("Pool error: {e}")))?;
     #[derive(diesel::QueryableByName)]
