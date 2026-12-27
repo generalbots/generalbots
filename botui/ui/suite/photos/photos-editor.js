@@ -129,7 +129,8 @@
 
   function toBlobState(st, type, cb) {
     var cv = q(rootFor(st.winId), "peCanvas");
-    if (cv) cv.toBlob(function (blob) { cb(blob); }, type || "image/png", 0.92);
+    if (!cv || typeof cv.toBlob !== "function") { cb(null); return; }
+    cv.toBlob(function (blob) { cb(blob); }, type || "image/png", 0.92);
   }
 
   function saveAsState(st, savePath) {
