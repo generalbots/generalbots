@@ -13,6 +13,7 @@
   var openLessonId = null;
   var unenrolling = false;
   var previewGeneration = 0;
+  var outlineActionsBound = false;
   var pendingEnrollments = Object.create(null);
   var enrollmentSequences = Object.create(null);
   function t(key, fallback, params) {
@@ -150,7 +151,7 @@
       if (lesson.completed) classes += " is-complete";
       if (lesson.current) classes += " is-current";
       var marker = lesson.completed ? icon(null, "check", 14) : escapeHtml(lesson.lesson_order);
-      return '<div role="listitem"><button type="button" class="' + classes + '" aria-current="' + (lesson.current ? "step" : "false") + '" onclick="window._learnApp.openLesson(\'' + lesson.id + '\')">'
+      return '<div role="listitem"><button type="button" class="' + classes + '" aria-current="' + (lesson.current ? "step" : "false") + '" data-learn-lesson-id="' + escapeHtml(lesson.id) + '">'
         + '<span class="learn-app-outline-index" aria-hidden="true">' + marker + "</span>"
         + '<span class="learn-app-outline-title">' + escapeHtml(lesson.title) + "</span>"
         + '<span class="learn-app-outline-duration">' + escapeHtml(lesson.duration_minutes) + " " + t("learn-app-minutes", "min") + "</span>"
@@ -470,8 +471,21 @@
     });
   }
 
+  function bindOutlineActions() {
+    if (outlineActionsBound) return;
+    outlineActionsBound = true;
+    document.addEventListener("click", function (event) {
+      var button = event.target && event.target.closest
+        ? event.target.closest("[data-learn-lesson-id]") : null;
+      if (!button) return;
+      event.preventDefault();
+      openLesson(button.getAttribute("data-learn-lesson-id"));
+    });
+  }
+
   function init(context) {
     api = context || {};
+    bindOutlineActions();
     return {
       renderContinue: renderContinue,
       previewCourse: previewCourse,

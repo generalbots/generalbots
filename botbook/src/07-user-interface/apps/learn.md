@@ -18,6 +18,10 @@ Learn is the e-learning and training module in General Bots Suite. Create, deliv
 
 Create and manage learning courses with multimedia content.
 
+Lesson-outline buttons carry their lesson IDs as escaped data values; a
+delegated click handler opens the selected lesson without embedding API data
+inside executable markup.
+
 | Action | Description |
 |--------|-------------|
 | **Create Course** | Define course with title, description, and objectives |
