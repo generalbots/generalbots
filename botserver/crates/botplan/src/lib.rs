@@ -162,6 +162,7 @@ mod default_status;
 mod get_store;
 mod handlers;
 mod routes;
+mod seed;
 
 #[cfg(test)]
 #[path = "test_support_tests.rs"]
@@ -172,3 +173,4 @@ pub use default_status::*;
 pub use get_store::*;
 pub use handlers::*;
 pub use routes::*;
+pub use seed::*;

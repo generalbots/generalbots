@@ -237,3 +237,123 @@ async fn a_task_cannot_be_created_on_a_plan_that_does_not_exist() {
     assert_eq!(refusal.status(), StatusCode::NOT_FOUND);
     assert!(load_plan(&unknown).await.is_none());
 }
+
+#[tokio::test]
+async fn task_create_rejects_empty_title_and_unknown_board_values() {
+    let plan = create_plan_for(OWNER, Some(BRANCH)).await;
+    let empty_title = handle_create_task(
+        headers_for(OWNER, Some(BRANCH)),
+        Json(CreateTaskRequest {
+            plan_id: plan.id.clone(),
+            title: "   ".to_string(),
+            ..Default::default()
+        }),
+    )
+    .await
+    .expect_err("empty title");
+    assert_eq!(empty_title, PlanError::Invalid("title_required"));
+    assert_eq!(empty_title.status(), StatusCode::BAD_REQUEST);
+
+    let bad_status = handle_create_task(
+        headers_for(OWNER, Some(BRANCH)),
+        Json(CreateTaskRequest {
+            plan_id: plan.id.clone(),
+            title: "Valid".to_string(),
+            status: Some("blocked".to_string()),
+            ..Default::default()
+        }),
+    )
+    .await
+    .expect_err("unknown status");
+    assert_eq!(bad_status, PlanError::Invalid("invalid_status"));
+
+    let bad_priority = handle_create_task(
+        headers_for(OWNER, Some(BRANCH)),
+        Json(CreateTaskRequest {
+            plan_id: plan.id.clone(),
+            title: "Valid".to_string(),
+            priority: Some("critical".to_string()),
+            ..Default::default()
+        }),
+    )
+    .await
+    .expect_err("unknown priority");
+    assert_eq!(bad_priority, PlanError::Invalid("invalid_priority"));
+}
+
+#[tokio::test]
+async fn updating_a_task_persists_status_priority_and_clears_assignee() {
+    let plan = create_plan_for(OWNER, Some(BRANCH)).await;
+    let created = handle_create_task(
+        headers_for(OWNER, Some(BRANCH)),
+        Json(CreateTaskRequest {
+            plan_id: plan.id.clone(),
+            title: "Move me".to_string(),
+            assignee: Some("  Sample Owner  ".to_string()),
+            ..Default::default()
+        }),
+    )
+    .await
+    .expect("create task");
+    assert_eq!(created.0["task"]["assignee"], serde_json::json!("Sample Owner"));
+    let task_id = created.0["task"]["id"]
+        .as_str()
+        .expect("task id")
+        .to_string();
+
+    let moved = handle_update_task(
+        headers_for(OWNER, Some(BRANCH)),
+        Json(UpdateTaskRequest {
+            plan_id: plan.id.clone(),
+            task_id: task_id.clone(),
+            status: Some("review".to_string()),
+            priority: Some("urgent".to_string()),
+            assignee: Some("".to_string()),
+            ..Default::default()
+        }),
+    )
+    .await
+    .expect("move task");
+    assert_eq!(moved.0["task"]["status"], serde_json::json!("review"));
+    assert_eq!(moved.0["task"]["priority"], serde_json::json!("urgent"));
+    assert_eq!(moved.0["task"]["assignee"], serde_json::Value::Null);
+
+    let bad_status = handle_update_task(
+        headers_for(OWNER, Some(BRANCH)),
+        Json(UpdateTaskRequest {
+            plan_id: plan.id.clone(),
+            task_id,
+            status: Some("shipped".to_string()),
+            ..Default::default()
+        }),
+    )
+    .await
+    .expect_err("invalid update status");
+    assert_eq!(bad_status, PlanError::Invalid("invalid_status"));
+}
+
+#[tokio::test]
+async fn listing_plans_returns_only_the_callers_visible_plans() {
+    const LIST_OWNER: &str = "list-owner";
+    const LIST_OTHER: &str = "list-other";
+    const LIST_BRANCH: Uuid = Uuid::from_u128(0x6161);
+    let mine = create_plan_for(LIST_OWNER, Some(LIST_BRANCH)).await;
+    let theirs = create_plan_for(LIST_OTHER, Some(LIST_BRANCH)).await;
+
+    let listed = handle_list_plans(headers_for(LIST_OWNER, Some(LIST_BRANCH)))
+        .await
+        .expect("list plans");
+    assert_eq!(listed.0["ok"], serde_json::json!(true));
+    let plans = listed.0["plans"].as_array().expect("plans array");
+    assert!(plans
+        .iter()
+        .any(|plan| plan["id"].as_str() == Some(mine.id.as_str())));
+    assert!(!plans
+        .iter()
+        .any(|plan| plan["id"].as_str() == Some(theirs.id.as_str())));
+
+    let anonymous = handle_list_plans(HeaderMap::new())
+        .await
+        .expect_err("anonymous list");
+    assert_eq!(anonymous.status(), StatusCode::UNAUTHORIZED);
+}

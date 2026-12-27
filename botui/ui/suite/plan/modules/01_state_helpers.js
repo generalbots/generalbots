@@ -102,38 +102,96 @@ if (window.GBAppLifecycle) GBAppLifecycle.begin("plan");
   }
   function storageKey() { return STORAGE_PREFIX + ":" + cacheScope(); }
   function isServerPlanId(id) { return SERVER_ID_RE.test(String(id || "")); }
+  function tr(key, fallback, params) {
+    return window.gbT ? window.gbT(key, fallback, params) : fallback;
+  }
+  function readStored(key) {
+    try { return localStorage.getItem(key) || ""; } catch (_) { return ""; }
+  }
   function authToken() {
     try {
       if (window.GBSecurity && typeof window.GBSecurity.getToken === "function") {
-        return window.GBSecurity.getToken() || "";
+        const token = window.GBSecurity.getToken();
+        if (token) return token;
       }
       if (window.GBSession && typeof window.GBSession.token === "function") {
-        return window.GBSession.token() || "";
+        const token = window.GBSession.token();
+        if (token) return token;
       }
     } catch (_) { /* shared session unavailable */ }
+    return readStored("gb-access-token");
+  }
+  function cookieValue(name) {
+    let cookie = "";
+    try { cookie = String(document.cookie || ""); } catch (_) { return ""; }
+    const parts = cookie.split(";");
+    for (let i = 0; i < parts.length; i += 1) {
+      const item = parts[i].trim();
+      if (item.indexOf(name + "=") === 0) {
+        try { return decodeURIComponent(item.slice(name.length + 1)); }
+        catch (_) { return item.slice(name.length + 1); }
+      }
+    }
     return "";
+  }
+  function csrfToken() {
+    try {
+      if (window.GBSecurity && typeof window.GBSecurity.getCsrfToken === "function") {
+        const value = window.GBSecurity.getCsrfToken();
+        if (value) return value;
+      }
+    } catch (_) { /* shared session unavailable */ }
+    return cookieValue("csrf_token");
+  }
+  function hasHeader(headers, lowerName) {
+    return Object.keys(headers).some(function (key) { return key.toLowerCase() === lowerName; });
   }
   function authHeaders(extra) {
     const headers = Object.assign({ "Content-Type": "application/json" }, extra || {});
     if (window.GBSecurity && typeof window.GBSecurity.buildAuthHeaders === "function") {
-      return window.GBSecurity.buildAuthHeaders(headers);
+      try {
+        const built = window.GBSecurity.buildAuthHeaders(headers) || headers;
+        // Several suite routes require the double-submit CSRF header for
+        // cookie-authenticated writes. Keep it even when the shared helper is
+        // unavailable or returns an incomplete header set.
+        if (!hasHeader(built, "x-csrf-token")) {
+          const csrf = csrfToken();
+          if (csrf) built["X-CSRF-Token"] = csrf;
+        }
+        return built;
+      } catch (_) { /* fall back to the local header builder */ }
     }
     const token = authToken();
-    if (token) headers.Authorization = "Bearer " + token;
+    if (token && !hasHeader(headers, "authorization")) headers.Authorization = "Bearer " + token;
+    const csrf = csrfToken();
+    if (csrf && !hasHeader(headers, "x-csrf-token")) headers["X-CSRF-Token"] = csrf;
     return headers;
   }
+  // getters keep labels in the current locale even when gbT loads late.
   const STATUSES = [
-    { id: "todo", label: "A Fazer", color: "#64748b" },
-    { id: "inprogress", label: "Em Andamento", color: "#3b82f6" },
-    { id: "review", label: "Em Revisão", color: "#a855f7" },
-    { id: "done", label: "Concluído", color: "#22c55e" }
-  ];
+    { id: "todo", key: "plan-status-todo", fallback: "To do", color: "#64748b" },
+    { id: "inprogress", key: "plan-status-inprogress", fallback: "In progress", color: "#3b82f6" },
+    { id: "review", key: "plan-status-review", fallback: "In review", color: "#a855f7" },
+    { id: "done", key: "plan-status-done", fallback: "Done", color: "#22c55e" }
+  ].map(function (status) {
+    return {
+      id: status.id,
+      color: status.color,
+      get label() { return tr(status.key, status.fallback); }
+    };
+  });
   const PRIORITIES = [
-    { id: "low", label: "Baixa", color: "#94a3b8" },
-    { id: "medium", label: "Média", color: "#f59e0b" },
-    { id: "high", label: "Alta", color: "#f97316" },
-    { id: "urgent", label: "Urgente", color: "#ef4444" }
-  ];
+    { id: "low", key: "plan-priority-low", fallback: "Low", color: "#94a3b8" },
+    { id: "medium", key: "plan-priority-medium", fallback: "Medium", color: "#f59e0b" },
+    { id: "high", key: "plan-priority-high", fallback: "High", color: "#f97316" },
+    { id: "urgent", key: "plan-priority-urgent", fallback: "Urgent", color: "#ef4444" }
+  ].map(function (priority) {
+    return {
+      id: priority.id,
+      color: priority.color,
+      get label() { return tr(priority.key, priority.fallback); }
+    };
+  });
 
   const scope = root || document;
   function $(s, r) {
@@ -238,18 +296,20 @@ if (window.GBAppLifecycle) GBAppLifecycle.begin("plan");
     const parts = civilParts(ts);
     if (!parts) return "—";
     const date = new Date(Date.UTC(parts.year, parts.month, parts.day, 12, 0, 0, 0));
-    return gbFormatDate(date, { locale: "pt-BR", day: "2-digit", month: "short", timeZone: "UTC" });
+    const locale = window.i18n && typeof window.i18n.getLocale === "function" ? window.i18n.getLocale() : undefined;
+    return gbFormatDate(date, { locale: locale, day: "2-digit", month: "short", timeZone: "UTC" });
   }
   function clamp(n, lo, hi) { return Math.max(lo, Math.min(hi, n)); }
 
   function blankPlan() {
-    return { id: DEFAULT_PLAN_ID, title: "Meu Plano", tasks: [], members: [], createdAt: Date.now() };
+    return { id: DEFAULT_PLAN_ID, title: tr("plan-default-title", "My Plan"), tasks: [], members: [], createdAt: Date.now() };
   }
 
   const Store = {
     data: blankPlan(),
     loadState: "loading",
     serverState: "idle",
+    serverErrorStatus: 0,
     firstUse: false,
     listeners: [],
     load: function () {
@@ -295,14 +355,13 @@ if (window.GBAppLifecycle) GBAppLifecycle.begin("plan");
       if (this.loadState !== "ready" || !Array.isArray(this.data.tasks) || this.data.tasks.length) return false;
       const now = today();
       const date = (offset) => addDays(now, offset);
+      // Deterministic sample fixture (4 tasks across every status/priority,
+      // one overdue and one completed). Stable ids make reruns idempotent.
       this.data.tasks = [
-        { id: uid(), title: "Planejamento inicial", status: "done", priority: "high", start: date(-14), end: date(-7), progress: 100, assignee: "Ana", tags: ["planejamento"], depends: [] },
-        { id: uid(), title: "Setup do servidor", status: "done", priority: "high", start: date(-7), end: date(-2), progress: 100, assignee: "Bruno", tags: ["infra"], depends: [] },
-        { id: uid(), title: "Backend Rust", status: "inprogress", priority: "high", start: date(-2), end: date(10), progress: 45, assignee: "Carla", tags: ["backend", "rust"], depends: [] },
-        { id: uid(), title: "Frontend HTMX", status: "inprogress", priority: "medium", start: now, end: date(8), progress: 30, assignee: "Diego", tags: ["frontend"], depends: [] },
-        { id: uid(), title: "Integração Zitadel", status: "todo", priority: "high", start: date(3), end: date(12), progress: 0, assignee: "Ana", tags: ["auth"], depends: [] },
-        { id: uid(), title: "Testes E2E", status: "todo", priority: "medium", start: date(10), end: date(18), progress: 0, assignee: "Bruno", tags: ["qa"], depends: [] },
-        { id: uid(), title: "Deploy produção", status: "review", priority: "urgent", start: date(16), end: date(20), progress: 80, assignee: "Carla", tags: ["deploy"], depends: [] }
+        { id: "sample-4764-planning", title: tr("plan-sample-title-plan", "Initial planning"), status: "done", priority: "high", start: date(-14), end: date(-7), progress: 100, assignee: tr("plan-sample-owner-planner", "Planner"), tags: ["sample"], depends: [] },
+        { id: "sample-4764-build", title: tr("plan-sample-title-build", "Build the Rust backend"), status: "inprogress", priority: "urgent", start: date(-10), end: date(-3), progress: 45, assignee: tr("plan-sample-owner-builder", "Builder"), tags: ["sample"], depends: [] },
+        { id: "sample-4764-review", title: tr("plan-sample-title-review", "Review the board"), status: "review", priority: "medium", start: now, end: date(5), progress: 75, assignee: tr("plan-sample-owner-reviewer", "Reviewer"), tags: ["sample"], depends: [] },
+        { id: "sample-4764-launch", title: tr("plan-sample-title-launch", "Launch checklist"), status: "todo", priority: "low", start: date(2), end: date(9), progress: 0, assignee: tr("plan-sample-owner-owner", "Owner"), tags: ["sample"], depends: [] }
       ];
       this.firstUse = false;
       this.notify();

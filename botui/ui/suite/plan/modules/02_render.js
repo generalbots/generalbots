@@ -43,18 +43,25 @@
         e.preventDefault();
         list.style.background = "";
         const id = e.dataTransfer.getData("text/plain");
-        if (id) {
-          Store.updateTask(id, { status: s.id });
-          if (window.GBCollab && window.GBCollab.isConnected && window.GBCollab.isConnected()) {
-            window.GBCollab.send("plan_update", { content: JSON.stringify({ type: "status", id: id, status: s.id }) });
-          }
+        if (!id) return;
+        if (typeof app.previewMove === "function") {
+          app.previewMove(id, { status: s.id });
+          return;
+        }
+        const dragged = Store.data.tasks.find(function (task) { return task.id === id; });
+        Store.updateTask(id, { status: s.id });
+        if (dragged && typeof app.syncTaskToBackend === "function") {
+          app.syncTaskToBackend(Object.assign({}, dragged, { status: s.id }), "update");
+        }
+        if (window.GBCollab && window.GBCollab.isConnected && window.GBCollab.isConnected()) {
+          window.GBCollab.send("plan_update", { content: JSON.stringify({ type: "status", id: id, status: s.id }) });
         }
       });
       col.appendChild(list);
       col.appendChild(el("button", {
         class: "plan-kanban-add",
         onclick: function () { promptNewTask(s.id); }
-      }, "+ Adicionar"));
+      }, "+ " + ganttText("plan-add-task", "Add")));
       wrap.appendChild(col);
     });
     root.appendChild(wrap);
@@ -73,7 +80,7 @@
           t.title,
           el("button", {
             class: "plan-card-comment-btn",
-            title: "Comments",
+            title: ganttText("comments-title", "Comments"),
             onclick: function (e) { e.stopPropagation(); openPlanTaskComments(t.id, t.title); }
           }, iconEl("chat"))
         ]),
@@ -107,7 +114,7 @@
       try { return window.gbFormatDate(day, { weekday: "narrow", timeZone: "UTC" }); }
       catch (e) { console.error("plan gantt weekday", e); }
     }
-    return ["D", "S", "T", "Q", "Q", "S", "S"][day.getUTCDay()];
+    return ["S", "M", "T", "W", "T", "F", "S"][day.getUTCDay()];
   }
 
   function dayTitle(day) {
@@ -152,7 +159,7 @@
 
   function buildGantt() {
     const tasks = Store.data.tasks.slice().sort(function (a, b) { return (a.start || 0) - (b.start || 0); });
-    if (!tasks.length) return el("p", { class: "plan-empty" }, "Sem tarefas.");
+    if (!tasks.length) return el("p", { class: "plan-empty" }, ganttText("plan-empty-no-tasks", "No tasks."));
     const t0 = today();
     const { start: minS, totalDays } = timelineBounds(tasks, t0);
     const todayOffset = daysBetween(minS, t0);
@@ -275,13 +282,13 @@
     root.innerHTML = "";
     const table = el("table", { class: "plan-list-table" }, [
       el("thead", null, el("tr", null, [
-        el("th", null, "Tarefa"),
-        el("th", null, "Status"),
-        el("th", null, "Prioridade"),
-        el("th", null, "Responsável"),
-        el("th", null, "Início"),
-        el("th", null, "Prazo"),
-        el("th", null, "Progresso"),
+        el("th", null, ganttText("plan-list-task", "Task")),
+        el("th", null, ganttText("plan-list-status", "Status")),
+        el("th", null, ganttText("plan-list-priority", "Priority")),
+        el("th", null, ganttText("plan-list-assignee", "Assignee")),
+        el("th", null, ganttText("plan-list-start", "Start")),
+        el("th", null, ganttText("plan-list-due", "Due")),
+        el("th", null, ganttText("plan-list-progress", "Progress")),
         el("th", null, "")
       ])),
       el("tbody", null, Store.data.tasks.map(function (t) {
@@ -302,9 +309,18 @@
               class: "plan-row-del",
               onclick: function (ev) {
                 ev.stopPropagation();
-                GBModal.confirm(window.gbT ? window.gbT("plan-confirm-delete-task", "Delete task?") : "Delete task?", function () {
+                const message = ganttText("plan-confirm-delete-task", "Delete task?");
+                const run = function () {
                   Store.removeTask(t.id);
-                });
+                  if (typeof app.syncTaskDelete === "function") app.syncTaskDelete(t.id);
+                };
+                if (typeof app.planConfirm === "function") {
+                  Promise.resolve(app.planConfirm(message)).then(function (confirmed) { if (confirmed) run(); });
+                } else if (window.GBModal && typeof window.GBModal.confirm === "function") {
+                  Promise.resolve(window.GBModal.confirm(message)).then(function (confirmed) { if (confirmed) run(); });
+                } else {
+                  run();
+                }
               }
             }, "×")
           ])

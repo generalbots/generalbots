@@ -7,25 +7,25 @@
 <div class="gb-app plan-app" id="plan-app" data-touch-target="self" data-gb-app="plan">
     <div class="plan-toolbar">
         <div class="plan-toolbar-left">
-            <input type="text" class="plan-title-input" id="planTitle" value="Meu Plano de Projeto" spellcheck="false" />
+            <input type="text" class="plan-title-input" id="planTitle" value="My Plan" data-i18n-value="plan-default-title" spellcheck="false" />
             <span class="plan-save-status" id="saveStatus" role="status" aria-live="polite" style="color:var(--id-muted);font-size: var(--id-text-xs);margin-left:8px;" data-i18n="plan-status-all-saved">All saved</span>
         </div>
         <div class="plan-toolbar-center">
             <div class="plan-view-tabs">
-                <button class="plan-view-tab active" data-view="kanban"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="8" y="3" width="8" height="4" rx="1.5"/><path d="M16 5h2a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2h2"/><line x1="8" y1="12" x2="16" y2="12"/><line x1="8" y1="16" x2="13" y2="16"/></svg> Kanban</button>
-                <button class="plan-view-tab" data-view="gantt"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4.5" width="18" height="16.5" rx="2.5"/><line x1="3" y1="9.5" x2="21" y2="9.5"/><line x1="8" y1="2.5" x2="8" y2="6"/><line x1="16" y1="2.5" x2="16" y2="6"/></svg> Gantt</button>
-                <button class="plan-view-tab" data-view="list"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="4" y1="20" x2="4" y2="11"/><line x1="10" y1="20" x2="10" y2="4"/><line x1="16" y1="20" x2="16" y2="8"/><line x1="22" y1="20" x2="22" y2="14"/></svg> Lista</button>
+                <button class="plan-view-tab active" data-view="kanban"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="8" y="3" width="8" height="4" rx="1.5"/><path d="M16 5h2a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2h2"/><line x1="8" y1="12" x2="16" y2="12"/><line x1="8" y1="16" x2="13" y2="16"/></svg> <span data-i18n="plan-view-kanban">Kanban</span></button>
+                <button class="plan-view-tab" data-view="gantt"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4.5" width="18" height="16.5" rx="2.5"/><line x1="3" y1="9.5" x2="21" y2="9.5"/><line x1="8" y1="2.5" x2="8" y2="6"/><line x1="16" y1="2.5" x2="16" y2="6"/></svg> <span data-i18n="plan-view-gantt">Gantt</span></button>
+                <button class="plan-view-tab" data-view="list"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="4" y1="20" x2="4" y2="11"/><line x1="10" y1="20" x2="10" y2="4"/><line x1="16" y1="20" x2="16" y2="8"/><line x1="22" y1="20" x2="22" y2="14"/></svg> <span data-i18n="plan-view-list">List</span></button>
             </div>
             <span class="plan-toolbar-divider"></span>
-            <button class="plan-btn plan-btn-primary" id="newTaskBtn">+ Nova Tarefa</button>
-            <button class="plan-btn plan-btn-secondary" id="aiAssistBtn"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="8" width="16" height="11" rx="3"/><line x1="12" y1="3" x2="12" y2="8"/><circle cx="9" cy="13.5" r="1.2" fill="currentColor" stroke="none"/><circle cx="15" cy="13.5" r="1.2" fill="currentColor" stroke="none"/><line x1="9" y1="16.5" x2="15" y2="16.5"/></svg> IA Assist</button>
-            <button class="plan-btn plan-btn-secondary" id="exportBtn"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg> Exportar</button>
-            <button class="plan-btn plan-btn-secondary" id="importBtn"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg> Importar</button>
+            <button class="plan-btn plan-btn-primary" id="newTaskBtn">+ <span data-i18n="plan-new-task">New task</span></button>
+            <button class="plan-btn plan-btn-secondary" id="aiAssistBtn"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="8" width="16" height="11" rx="3"/><line x1="12" y1="3" x2="12" y2="8"/><circle cx="9" cy="13.5" r="1.2" fill="currentColor" stroke="none"/><circle cx="15" cy="13.5" r="1.2" fill="currentColor" stroke="none"/><line x1="9" y1="16.5" x2="15" y2="16.5"/></svg> <span data-i18n="plan-ai-assist">AI Assist</span></button>
+            <button class="plan-btn plan-btn-secondary" id="exportBtn"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg> <span data-i18n="plan-export">Export</span></button>
+            <button class="plan-btn plan-btn-secondary" id="importBtn"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg> <span data-i18n="plan-import">Import</span></button>
         </div>
         <div class="plan-toolbar-right">
             <div class="collaborators" id="collaborators" data-max-avatars="6"></div>
             <span id="gb-auth-button"></span>
-            <button class="plan-btn plan-btn-secondary" id="commentsBtn" onclick="openPlanComments()" title="Comments" data-i18n-title="comments-title" aria-label="Comments" data-i18n-aria-label="comments-title" data-i18n="comments-title"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15a2 2 0 0 1-2 2H8l-5 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg> Comments</button>
+            <button class="plan-btn plan-btn-secondary" id="commentsBtn" onclick="openPlanComments()" title="Comments" data-i18n-title="comments-title" aria-label="Comments" data-i18n-aria-label="comments-title"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15a2 2 0 0 1-2 2H8l-5 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg> <span data-i18n="comments-title">Comments</span></button>
         </div>
     </div>
 
@@ -44,7 +44,7 @@
 <script>
 if (typeof htmx === 'undefined') {
     var s = document.createElement('script');
-    s.src = 'js/vendor/htmx.min.js';
+    s.src = '/suite/js/vendor/htmx.min.js';
     document.body.appendChild(s);
 }
 </script>
@@ -56,16 +56,17 @@ if (typeof htmx === 'undefined') {
 <script src="/suite/js/collab-comments/02_data.js"></script>
 <script src="/suite/js/collab-comments/99_panel.js"></script>
 <script src="/suite/js/auth-guard.js?v=3"></script>
-<script src="/suite/plan/modules/01_state_helpers.js"></script>
-<script src="/suite/plan/modules/02_render.js"></script>
+<script src="/suite/plan/modules/01_state_helpers.js?v=2"></script>
+<script src="/suite/plan/modules/02_render.js?v=2"></script>
 <script src="/suite/js/entity-chat.js"></script>
-<script src="/suite/plan/modules/03_editor_actions.js?v=2"></script>
-<script src="/suite/plan/modules/03c_server_state.js"></script>
-<script src="/suite/plan/modules/03b_import.js"></script>
-<script src="/suite/plan/modules/04_boot.js"></script>
-<script src="/suite/plan/modules/05_selection_move.js"></script>
-<script src="/suite/plan/modules/05a_new_task_draft.js"></script>
-<script src="/suite/plan/modules/07_empty_state.js"></script>
+<script src="/suite/plan/modules/03d_task_sync.js?v=2"></script>
+<script src="/suite/plan/modules/03_editor_actions.js?v=3"></script>
+<script src="/suite/plan/modules/03c_server_state.js?v=2"></script>
+<script src="/suite/plan/modules/03b_import.js?v=2"></script>
+<script src="/suite/plan/modules/04_boot.js?v=2"></script>
+<script src="/suite/plan/modules/05_selection_move.js?v=2"></script>
+<script src="/suite/plan/modules/05a_new_task_draft.js?v=2"></script>
+<script src="/suite/plan/modules/07_empty_state.js?v=2"></script>
 <script>
 /* Plan collab comments — open threaded comments for the active board/plan. */
 function getPlanId() {
@@ -74,21 +75,29 @@ function getPlanId() {
 
 function openPlanComments() {
     if (!window.GBCollabComments) return;
-    var title = (document.getElementById("planTitle") && document.getElementById("planTitle").value) || "Project Plan";
+    var fallback = window.gbT ? window.gbT("plan-default-title", "My Plan") : "My Plan";
+    var title = (document.getElementById("planTitle") && document.getElementById("planTitle").value) || fallback;
+    var heading = window.gbT
+        ? window.gbT("plan-comments-on", "Comments on {title}", { title: title })
+        : "Comments on " + title;
     window.GBCollabComments.open({
         resourceType: "plan",
         resourceId: String(getPlanId()),
         includeChildren: true,
-        title: "Comments on " + title,
+        title: heading,
     });
 }
 
 function openPlanTaskComments(taskId, taskTitle) {
     if (!window.GBCollabComments) return;
+    var label = taskTitle || (window.gbT ? window.gbT("plan-list-task", "Task") : "Task");
+    var heading = window.gbT
+        ? window.gbT("plan-comments-on", "Comments on {title}", { title: label })
+        : "Comments on " + label;
     window.GBCollabComments.open({
         resourceType: "plan:task",
         resourceId: String(taskId),
-        title: "Comments on " + (taskTitle || "Task"),
+        title: heading,
     });
 }
 </script>

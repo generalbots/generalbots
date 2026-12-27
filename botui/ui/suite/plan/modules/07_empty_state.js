@@ -83,11 +83,19 @@
       renderEmptyState();
       focusAction($("#plan-empty-state"));
     };
-    if (window.GBModal && typeof window.GBModal.confirm === "function") {
-      window.GBModal.confirm(message, run);
+    if (typeof app.planConfirm === "function") {
+      Promise.resolve(app.planConfirm(message)).then(function (confirmed) {
+        if (confirmed) run();
+      });
       return;
     }
-    if (window.console && typeof window.console.error === "function") window.console.error(message);
+    if (window.GBModal && typeof window.GBModal.confirm === "function") {
+      Promise.resolve(window.GBModal.confirm(message)).then(function (confirmed) {
+        if (confirmed) run();
+      });
+      return;
+    }
+    run();
   }
 
   function onRetryServer() {
@@ -96,20 +104,45 @@
     }
   }
 
+  function onSignIn() {
+    if (window.GBAuthGuard && typeof window.GBAuthGuard.loginUrl === "function") {
+      window.location.href = window.GBAuthGuard.loginUrl();
+    }
+  }
+
+  const SERVER_ERRORS = {
+    unauthenticated: [
+      "plan-server-auth-required",
+      "Sign in to save this plan on the server. Your changes are kept on this device."
+    ],
+    forbidden: [
+      "plan-server-forbidden",
+      "You do not have permission to save this plan on the server. Your changes are kept on this device."
+    ],
+    unavailable: [
+      "plan-server-unavailable",
+      "Can't reach the server. Your plan is kept on this device."
+    ]
+  };
+
   function renderServerState() {
     const host = $("#plan-server-state");
     if (!host) return;
-    if (Store.loadState !== "ready" || Store.serverState !== "unavailable") {
+    const state = Store.serverState;
+    const spec = SERVER_ERRORS[state];
+    if (Store.loadState !== "ready" || !spec) {
       host.hidden = true;
       host.innerHTML = "";
       host.removeAttribute("data-state");
       return;
     }
     host.hidden = false;
-    host.setAttribute("data-state", "unavailable");
+    host.setAttribute("data-state", state);
     host.innerHTML = "";
-    host.appendChild(el("span", { class: "plan-server-message" },
-      t("plan-server-unavailable", "Can't reach the server. Your plan is kept on this device.")));
+    host.appendChild(el("span", { class: "plan-server-message" }, t(spec[0], spec[1])));
+    if (state === "unauthenticated") {
+      host.appendChild(actionButton(t("plan-server-sign-in", "Sign in"), false, onSignIn));
+    }
     host.appendChild(actionButton(t("plan-server-retry", "Retry connection"), false, onRetryServer));
   }
 

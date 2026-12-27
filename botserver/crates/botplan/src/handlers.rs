@@ -51,6 +51,20 @@ where
     Ok(outcome)
 }
 
+fn valid_status(value: &str) -> bool {
+    matches!(value, "todo" | "inprogress" | "review" | "done")
+}
+
+fn valid_priority(value: &str) -> bool {
+    matches!(value, "low" | "medium" | "high" | "urgent")
+}
+
+fn clean_text(value: Option<String>) -> Option<String> {
+    value
+        .map(|text| text.trim().to_string())
+        .filter(|text| !text.is_empty())
+}
+
 /// `POST /api/plan` — mints a plan owned by the verified caller.
 pub async fn handle_create_plan(
     headers: HeaderMap,
@@ -60,11 +74,7 @@ pub async fn handle_create_plan(
     let now = Utc::now();
     let plan = Plan {
         id: Uuid::new_v4().to_string(),
-        title: req
-            .title
-            .map(|title| title.trim().to_string())
-            .filter(|title| !title.is_empty())
-            .unwrap_or_else(|| "Novo Plano".to_string()),
+        title: clean_text(req.title).unwrap_or_else(|| "New Plan".to_string()),
         description: req.description,
         owner_id: caller.user_id.clone(),
         org_id: caller.org_id.map(|id| id.to_string()),
@@ -81,6 +91,26 @@ pub async fn handle_create_plan(
     persist_all().await;
     log::info!("plan {} created by {}", plan.id, caller.user_id);
     Ok(Json(serde_json::json!({ "ok": true, "plan": plan })))
+}
+
+/// `GET /api/plan` — lists plans visible to the verified caller (newest first).
+pub async fn handle_list_plans(headers: HeaderMap) -> Result<Json<Value>, PlanError> {
+    let caller = Caller::from_headers(&headers)?;
+    let mut plans: Vec<Plan> = {
+        let store = get_store().read().await;
+        store
+            .values()
+            .filter(|plan| authorize(plan, &caller, Access::Read).is_ok())
+            .cloned()
+            .collect()
+    };
+    plans.sort_by(|left, right| {
+        right
+            .updated_at
+            .cmp(&left.updated_at)
+            .then_with(|| left.id.cmp(&right.id))
+    });
+    Ok(Json(serde_json::json!({ "ok": true, "plans": plans })))
 }
 
 /// `GET /api/plan/:plan_id` — reads a plan the caller owns or belongs to.
@@ -118,17 +148,34 @@ pub async fn handle_create_task(
 ) -> Result<Json<Value>, PlanError> {
     let caller = Caller::from_headers(&headers)?;
     let now = Utc::now();
-    let client_task_id = req
-        .client_task_id
-        .map(|id| id.trim().to_string())
-        .filter(|id| !id.is_empty());
+    let title = req.title.trim().to_string();
+    if title.is_empty() {
+        return Err(PlanError::Invalid("title_required"));
+    }
+    let status = req
+        .status
+        .map(|value| value.trim().to_string())
+        .filter(|value| !value.is_empty())
+        .unwrap_or_else(|| "todo".to_string());
+    if !valid_status(&status) {
+        return Err(PlanError::Invalid("invalid_status"));
+    }
+    let priority = req
+        .priority
+        .map(|value| value.trim().to_string())
+        .filter(|value| !value.is_empty())
+        .unwrap_or_else(|| "medium".to_string());
+    if !valid_priority(&priority) {
+        return Err(PlanError::Invalid("invalid_priority"));
+    }
+    let client_task_id = clean_text(req.client_task_id);
     let created = Task {
         id: Uuid::new_v4().to_string(),
-        title: req.title,
+        title,
         description: None,
-        status: req.status.unwrap_or_else(|| "todo".to_string()),
-        priority: req.priority.unwrap_or_else(|| "medium".to_string()),
-        assignee: req.assignee,
+        status,
+        priority,
+        assignee: clean_text(req.assignee),
         start: req.start,
         end: req.end,
         progress: req.progress.unwrap_or(0).min(100),
@@ -162,19 +209,34 @@ pub async fn handle_update_task(
     Json(req): Json<UpdateTaskRequest>,
 ) -> Result<Json<Value>, PlanError> {
     let caller = Caller::from_headers(&headers)?;
+    if let Some(title) = req.title.as_deref() {
+        if title.trim().is_empty() {
+            return Err(PlanError::Invalid("title_required"));
+        }
+    }
+    if let Some(status) = req.status.as_deref() {
+        if !valid_status(status.trim()) {
+            return Err(PlanError::Invalid("invalid_status"));
+        }
+    }
+    if let Some(priority) = req.priority.as_deref() {
+        if !valid_priority(priority.trim()) {
+            return Err(PlanError::Invalid("invalid_priority"));
+        }
+    }
     let updated = mutate_plan(&req.plan_id, &caller, Access::Write, move |plan| {
         let task = plan.tasks.get_mut(&req.task_id)?;
         if let Some(v) = req.title {
-            task.title = v;
+            task.title = v.trim().to_string();
         }
         if let Some(v) = req.status {
-            task.status = v;
+            task.status = v.trim().to_string();
         }
         if let Some(v) = req.priority {
-            task.priority = v;
+            task.priority = v.trim().to_string();
         }
         if let Some(v) = req.assignee {
-            task.assignee = Some(v);
+            task.assignee = clean_text(Some(v));
         }
         if let Some(v) = req.start {
             task.start = Some(v);

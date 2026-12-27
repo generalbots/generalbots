@@ -189,15 +189,26 @@
       if (typeof app.markSyncFailed === "function") app.markSyncFailed(status);
       // A rejected or unconfirmed create is recoverable: the draft keeps the
       // entered values and the provisional id, so a retry is idempotent.
-      showError(translated("tasks-new-task-unsaved",
-        "Could not create the task. Your draft is kept — check your connection and try Create task again."));
+      if (status === 401) {
+        showError(translated("plan-server-auth-required",
+          "Sign in to save this plan on the server. Your changes are kept on this device."));
+      } else if (status === 403) {
+        showError(translated("plan-server-forbidden",
+          "You do not have permission to save this plan on the server. Your changes are kept on this device."));
+      } else {
+        showError(translated("tasks-new-task-unsaved",
+          "Could not create the task. Your draft is kept — check your connection and try Create task again."));
+      }
     });
   }
 
   function createTask(task) {
     const ready = typeof app.ensureServerPlan === "function" ? app.ensureServerPlan() : Promise.resolve(Store.data.id);
     return Promise.resolve(ready).then(function (planId) {
-      if (!planId) return Promise.reject(Object.assign(new Error("plan-unavailable"), { status: 0 }));
+      if (!planId) {
+        const status = (Store && Store.serverErrorStatus) || 0;
+        return Promise.reject(Object.assign(new Error("plan-unavailable"), { status: status }));
+      }
       const headers = typeof app.authHeaders === "function" ? app.authHeaders() : { "Content-Type": "application/json" };
       const payload = {
         plan_id: planId,
