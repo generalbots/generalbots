@@ -86,13 +86,17 @@
   }
   function applyProgress(course, detail) {
     if (!course || !detail) return;
+    var rawPercent = Number(detail.percent);
+    var percent = isFinite(rawPercent)
+      ? Math.max(0, Math.min(100, rawPercent))
+      : progressOf(course);
     course.lessons = Array.isArray(detail.lessons) ? detail.lessons : course.lessons;
     course.lesson_count = detail.lesson_count;
     course.lessons_completed = detail.lessons_completed;
     course.current_lesson_id = detail.current_lesson_id;
     course.current_lesson_order = detail.current_lesson_order;
-    course.progress = detail.percent;
-    course.completed = Number(detail.percent) >= 100;
+    course.progress = percent;
+    course.completed = percent >= 100;
     // #3536 — keep the catalog entry on the same fresh object; a catalog refresh
     // already in flight may still hold the old lesson position.
     if (api && typeof api.upsertCourse === "function") api.upsertCourse(course);
