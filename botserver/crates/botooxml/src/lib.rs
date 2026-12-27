@@ -41,6 +41,9 @@ pub mod transaction;
 pub mod units;
 pub mod verify;
 pub mod viewport;
+pub mod xlsb_layout;
+pub mod xlsb_records;
+pub mod xlsb_preview;
 pub mod xml;
 pub mod zip;
 

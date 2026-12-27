@@ -204,6 +204,24 @@ fn a_hidden_or_empty_filename_is_rejected() {
 }
 
 #[test]
+fn xlsb_uploads_require_a_zip_in_drive_and_sheet_import() {
+    let bytes = zip_with(&[
+        ("[Content_Types].xml", b"<Types/>"),
+        ("xl/workbook.bin", &[0x83, 0x01, 0]),
+    ]);
+    let declared = "application/vnd.ms-excel.sheet.binary.macroEnabled.12";
+    for class in [UploadClass::Drive, UploadClass::SpreadsheetImport] {
+        let upload = validate_without_scanner(class, "book.xlsb", declared, &bytes);
+        assert!(upload.is_ok(), "{class:?}: {upload:?}");
+        assert!(matches!(
+            validate_without_scanner(class, "book.xlsb", declared, PDF),
+            Err(UploadError::TypeMismatch { .. })
+        ));
+    }
+    assert!(!limits_for(UploadClass::ChatAttachment).allows_extension("xlsb"));
+}
+
+#[test]
 fn a_docx_container_is_accepted_and_must_be_a_real_zip() {
     let bytes = docx();
     let declared = "application/vnd.openxmlformats-officedocument.wordprocessingml.document";

@@ -94,6 +94,8 @@ pub enum DropReason {
     NotModelled,
     /// The feature was present and modelled, but the import limit refused it.
     OverLimit,
+    /// Invalid or incomplete source metadata was omitted.
+    Malformed,
 }
 
 impl DropReason {
@@ -103,6 +105,7 @@ impl DropReason {
             Self::NotInFormat => "not_in_format",
             Self::NotModelled => "not_modelled",
             Self::OverLimit => "over_limit",
+            Self::Malformed => "malformed",
         }
     }
 }

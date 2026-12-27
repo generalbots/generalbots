@@ -1,6 +1,7 @@
 use crate::types::{CellStyle, Spreadsheet};
 use botsheet_core::engine::value::CellValue;
 use std::io::Cursor;
+use botooxml::viewport::{MAX_EXCEL_COLS, MAX_EXCEL_ROWS};
 
 pub fn convert_to_xlsx(sheet: &Spreadsheet) -> Result<Vec<u8>, String> {
     let mut workbook = umya_spreadsheet::new_file();
@@ -86,6 +87,9 @@ pub fn convert_to_xlsx(sheet: &Spreadsheet) -> Result<Vec<u8>, String> {
 
         if let Some(ref widths) = worksheet.column_widths {
             for (col_idx, width) in widths {
+                if *col_idx >= MAX_EXCEL_COLS {
+                    continue;
+                }
                 // Model columns are 0-based; `get_col_letter` is 1-based.
                 let col_letter = get_col_letter(col_idx + 1);
                 let col_dim = umya_sheet.column_dimension_mut(&col_letter);
@@ -95,8 +99,29 @@ pub fn convert_to_xlsx(sheet: &Spreadsheet) -> Result<Vec<u8>, String> {
 
         if let Some(ref heights) = worksheet.row_heights {
             for (row_idx, height) in heights {
+                if *row_idx >= MAX_EXCEL_ROWS {
+                    continue;
+                }
                 let row_dim = umya_sheet.row_dimension_mut(row_idx + 1);
                 row_dim.set_height(*height as f64);
+            }
+        }
+
+        // Regenerated XLSX siblings have no original XML to patch. Preserve
+        // visibility independently of the size restored when unhiding.
+        if let Some(columns) = &worksheet.hidden_columns {
+            for &column in columns {
+                if column < MAX_EXCEL_COLS {
+                    let letter = get_col_letter(column + 1);
+                    umya_sheet.column_dimension_mut(&letter).set_hidden(true);
+                }
+            }
+        }
+        if let Some(rows) = &worksheet.hidden_rows {
+            for &row in rows {
+                if row < MAX_EXCEL_ROWS {
+                    umya_sheet.row_dimension_mut(row + 1).set_hidden(true);
+                }
             }
         }
 

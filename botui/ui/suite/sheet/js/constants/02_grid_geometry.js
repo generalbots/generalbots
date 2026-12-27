@@ -421,6 +421,7 @@
     if (!this.headerColPool) this.headerColPool = [];
     let headerUsed = 0;
     for (let r = range.start; r < range.end; r++) {
+      if (rH(r) === 0) continue;
       const node = this.getOrCreateHeaderColNode(headerUsed++);
       if (!node) continue;
       node.textContent = r + 1;

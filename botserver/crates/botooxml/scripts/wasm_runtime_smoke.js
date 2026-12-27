@@ -109,7 +109,7 @@ async function main() {
   const exports = instance.exports;
   const requiredFunctions = ["gb_bridge_protocol_version", "gb_alloc", "gb_free", "gb_process",
     "gb_display_list_digest", "gb_reset", "gb_plan_body_edit", "gb_resolve_text_revision",
-    "gb_replace_formatted_range"];
+    "gb_xlsb_preview", "gb_replace_formatted_range"];
   for (const name of requiredFunctions) {
     check(
       typeof exports[name] === "function",
@@ -153,6 +153,56 @@ async function main() {
   };
   const encode = (text) => new TextEncoder().encode(text);
   const decode = (bytes) => new TextDecoder("utf-8", { fatal: true }).decode(bytes);
+  // Same six worksheet streams as Rust xlsb_native_wasm_parity. No fixtures
+  // are reconstructed in JS, including malformed BIFF12 records.
+  const workbook = readFileSync(path.join(SCRIPT_DIR, "fixtures/xlsb-layout.xlsb"));
+  const source = exports.gb_alloc(workbook.length);
+  const target = exports.gb_alloc(16384);
+  try {
+    writeBytes(source, workbook);
+    const preview = sheet => {
+      const size = exports.gb_xlsb_preview(source, workbook.length, sheet, target, 16384);
+      return size < 0 ? size : JSON.parse(decode(readBytes(target, size)));
+    };
+    const first = preview(0);
+    const custom = preview(1);
+    check(first.sheet === 0 && first.count === 6 && new Map(first.rows).has(3) &&
+      new Map(first.cols).has(3), "XLSB first worksheet retains default visibility");
+    const rows = new Map(custom.rows);
+    const columns = new Map(custom.cols);
+    check(custom.sheet === 1 && rows.get(2) === 40 && columns.get(1) === 156 &&
+      columns.get(2) === 156 && !rows.has(3) && !columns.has(3),
+      "XLSB 30pt row, 20-character columns and hidden row/column match native geometry");
+    for (const [sheet, expected, reason] of [
+      [2, -2, "truncated"], [3, -4, "reversed span"],
+      [4, -5, "out of bounds"], [5, -6, "over budget"],
+    ]) {
+      check(preview(sheet) === expected, "XLSB typed refusal matches native: " + reason);
+    }
+    // Drive the shipped host with a disabled worker, then a delayed response
+    // delivered after the import's cleanup. Neither path may touch the DOM.
+    let pending, stopped = false, domWrites = 0;
+    const host = { window: {}, document: { createElement() { domWrites++; } } };
+    const hostPath = path.join(REPO_ROOT,
+      "botui/ui/suite/sheet/js/modules-sheet-advanced/21_xlsb_preview.js");
+    require("node:vm").runInNewContext(readFileSync(hostPath, "utf8"), host);
+    const file = Object.freeze({name: "local.xlsb", size: workbook.length});
+    const start = host.window.GBSheetPreviewLocalImport;
+    check(start(file) === undefined && !domWrites, "XLSB disabled worker leaves editor untouched");
+    host.Worker = host.window.Worker = class {
+      postMessage({request}) {
+        pending = () => this.onmessage({data: {request, preview: first, saved: false}});
+      }
+      terminate() { stopped = true; }
+    };
+    const stop = start(file);
+    stop();
+    pending();
+    check(stopped && !domWrites, "XLSB late preview cannot update the editor after import");
+  } finally {
+    exports.gb_free(target, 16384);
+    exports.gb_free(source, workbook.length);
+  }
   const revisionCall = (lines) => {
     const bytes = encode(lines.join("\n") + "\n");
     const input = exports.gb_alloc(bytes.length);

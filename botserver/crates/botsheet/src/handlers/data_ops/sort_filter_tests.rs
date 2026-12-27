@@ -142,7 +142,8 @@ async fn sort_and_read(state: &Arc<SheetState>, follow: bool) -> Spreadsheet {
         .get_or_load(state.as_ref(), "u-owner", "sheet-4835")
         .await
         .expect("session loads");
-    session.sheet.read().await.clone()
+    let sheet = session.sheet.read().await.clone();
+    sheet
 }
 
 fn cell_text(sheet: &Spreadsheet, ws: usize, row: u32, col: u32) -> (Option<String>, Option<String>) {

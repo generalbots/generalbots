@@ -68,7 +68,7 @@ pub use crate::upload_tables::{
 
 const DRIVE_EXTENSIONS: &[&str] = &[
     "png", "jpg", "jpeg", "gif", "webp", "bmp", "tif", "tiff", "pdf", "zip", "gz", "rar", "7z",
-    "xz", "bz2", "docx", "xlsx", "pptx", "odt", "ods", "odp", "doc", "xls", "ppt", "csv", "txt",
+    "xz", "bz2", "docx", "xlsx", "xlsb", "pptx", "odt", "ods", "odp", "doc", "xls", "ppt", "csv", "txt",
     "md", "markdown", "json", "xml", "rtf", "mp4", "m4v", "mov", "webm", "mkv", "avi", "mp3",
     "wav", "ogg", "oga", "m4a", "flac", "log", "yaml", "yml", "toml", "ini", "sql", "rs", "ts",
     "css", "py", "bas", "ast", "bin", "dat", "html", "htm", "svg", "mpp",
@@ -166,7 +166,7 @@ static DOC_IMPORT_LIMITS: UploadLimits = UploadLimits {
 static SHEET_IMPORT_LIMITS: UploadLimits = UploadLimits {
     max_bytes: 25 * 1024 * 1024,
     max_filename_len: 180,
-    extensions: &["xlsx", "xls", "ods", "csv", "tsv", "txt"],
+    extensions: &["xlsx", "xls", "xlsb", "ods", "csv", "tsv", "txt"],
 };
 
 static SLIDES_IMPORT_LIMITS: UploadLimits = UploadLimits {

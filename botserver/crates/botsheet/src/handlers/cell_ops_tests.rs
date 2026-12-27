@@ -2,6 +2,7 @@
 
 use super::*;
 use super::super::cell_ops_format::apply_style_patch;
+use botsheet_core::types::CellStyle;
 
 fn protection(protected: bool, locked: &[&str]) -> botsheet_core::types::SheetProtection {
     botsheet_core::types::SheetProtection {

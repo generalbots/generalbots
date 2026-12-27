@@ -297,3 +297,36 @@ pub extern "C" fn gb_resolve_text_revision(
     }
     bytes.len() as i32
 }
+
+/// Read-only XLSB geometry. Errors are stable negative tags, never a save result.
+#[no_mangle]
+pub extern "C" fn gb_xlsb_preview(
+    input_ptr: *const u8,
+    input_len: usize,
+    sheet: usize,
+    output_ptr: *mut u8,
+    output_cap: usize,
+) -> i32 {
+    use crate::xlsb_layout::LayoutError;
+    if input_ptr.is_null() || output_ptr.is_null() || input_len == 0
+        || input_len > MAX_BRIDGE_MESSAGE_BYTES || output_cap > MAX_BRIDGE_MESSAGE_BYTES
+    {
+        return -1;
+    }
+    // SAFETY: the worker owns two separate gb_alloc buffers for this call.
+    let input = unsafe { slice::from_raw_parts(input_ptr, input_len) };
+    let json = match crate::xlsb_preview::preview(input, sheet) {
+        Ok(json) => json,
+        Err(LayoutError::Truncated) => return -2,
+        Err(LayoutError::InvalidRecord) => return -3,
+        Err(LayoutError::ReversedSpan) => return -4,
+        Err(LayoutError::OutOfBounds) => return -5,
+        Err(LayoutError::OverLimit) => return -6,
+    };
+    if json.len() > output_cap {
+        return -1;
+    }
+    // SAFETY: the output capacity was checked above.
+    unsafe { std::ptr::copy_nonoverlapping(json.as_ptr(), output_ptr, json.len()) };
+    json.len() as i32
+}

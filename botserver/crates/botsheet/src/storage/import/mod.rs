@@ -70,13 +70,28 @@ pub fn create_new_spreadsheet(owner_id: &str) -> Spreadsheet {
     }
 }
 
+/// Member order is arbitrary. A narrow byte search avoids copying ordinary
+/// XLSX/ODS packages. A match is only a hint until the bounded directory
+/// reader confirms a real workbook member without inflating any payload.
+fn has_binary_workbook(bytes: &[u8]) -> bool {
+    const MEMBER: &str = "xl/workbook.bin";
+    let limits = botooxml::Limits::default();
+    if limits.check_input_len(bytes.len()).is_err()
+        || !bytes.windows(MEMBER.len()).any(|chunk| chunk == MEMBER.as_bytes())
+    {
+        return false;
+    }
+    botooxml::ZipArchive::parse(bytes.to_vec(), &limits)
+        .is_ok_and(|zip| zip.find_normalized(MEMBER).is_some())
+}
+
 pub fn detect_spreadsheet_format(bytes: &[u8]) -> &'static str {
     if bytes.len() >= 4 {
         if &bytes[0..4] == b"PK\x03\x04" {
-            let content_str = String::from_utf8_lossy(&bytes[0..4096.min(bytes.len())]);
-            if content_str.contains("xl/workbook.bin") {
+            if has_binary_workbook(bytes) {
                 return "xlsb";
             }
+            let content_str = String::from_utf8_lossy(&bytes[0..4096.min(bytes.len())]);
             if content_str.contains("xl/") || content_str.contains("[Content_Types].xml") {
                 return "xlsx";
             }

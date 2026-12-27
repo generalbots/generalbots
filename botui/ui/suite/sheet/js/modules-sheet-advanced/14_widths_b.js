@@ -206,6 +206,7 @@
         else applyRowHeight(idx, DEFAULT_ROW_PX);
       }
     ));
+    if (_I.unhideOptions) _I.unhideOptions(headerMenu, menuButton, isColumn, idx);
     headerMenu.addEventListener("keydown", function (ev) {
       const items = Array.prototype.slice.call(headerMenu.querySelectorAll('[role="menuitem"]'));
       const current = items.indexOf(document.activeElement);

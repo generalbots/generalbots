@@ -71,7 +71,7 @@ fn push_field(
 ) -> Result<(), PasteRefusal> {
     row.push(std::mem::take(cell));
     *total_cells = total_cells.saturating_add(1);
-    if row.len() > MAX_PASTE_DIMENSION || *total_cells > MAX_PASTE_CELLS {
+    if row.len() > MAX_PASTE_DIMENSION as usize || *total_cells > MAX_PASTE_CELLS {
         return Err(budget_error(*total_cells));
     }
     Ok(())
@@ -82,7 +82,7 @@ fn push_row(
     row: &mut Vec<String>,
 ) -> Result<(), PasteRefusal> {
     rows.push(std::mem::take(row));
-    if rows.len() > MAX_PASTE_DIMENSION || rows.len() > MAX_PASTE_CELLS {
+    if rows.len() > MAX_PASTE_DIMENSION as usize || rows.len() > MAX_PASTE_CELLS {
         return Err(budget_error(rows.len()));
     }
     Ok(())

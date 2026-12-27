@@ -3,7 +3,7 @@
 
 use crate::auth::{resolve_user_id, SheetUser};
 use crate::state::SheetState;
-use crate::types::{ResizeRequest, SaveResponse};
+use crate::types::{ResizeRequest, SaveResponse, Worksheet};
 use axum::{
     extract::{Extension, State},
     http::StatusCode,
@@ -25,6 +25,49 @@ fn bad_request(msg: &str) -> (StatusCode, Json<serde_json::Value>) {
         StatusCode::BAD_REQUEST,
         Json(serde_json::json!({ "error": msg })),
     )
+}
+
+fn unhide_axis(
+    worksheet: &mut Worksheet,
+    req: &ResizeRequest,
+) -> Result<(), (StatusCode, Json<serde_json::Value>)> {
+    let (is_row, index) = match (req.row, req.col, req.height, req.width) {
+        (Some(row), None, None, None) if row < crate::handlers::cell_ops::MAX_ROWS => (true, row),
+        (None, Some(col), None, None) if col < crate::handlers::cell_ops::MAX_COLS => (false, col),
+        _ => {
+            return Err(bad_request(
+                "Expected one valid row or column without a size",
+            ))
+        }
+    };
+    if worksheet.protection.as_ref().is_some_and(|p| {
+        p.protected
+            && !(if is_row {
+                p.allow_format_rows
+            } else {
+                p.allow_format_columns
+            })
+    }) {
+        return Err((
+            StatusCode::FORBIDDEN,
+            Json(serde_json::json!({ "error": "Worksheet is protected" })),
+        ));
+    }
+    if is_row && botsheet_core::filter::compute_hidden_rows(worksheet).contains(&index) {
+        return Err(bad_request("Row is hidden by a filter"));
+    }
+    let hidden = if is_row {
+        &mut worksheet.hidden_rows
+    } else {
+        &mut worksheet.hidden_columns
+    };
+    if let Some(items) = hidden {
+        items.retain(|item| *item != index);
+        if items.is_empty() {
+            *hidden = None;
+        }
+    }
+    Ok(())
 }
 
 /// Sets a row height or column width on a worksheet (#786). Both may be sent
@@ -55,6 +98,9 @@ pub async fn handle_resize(
     }
 
     let worksheet = &mut sheet.worksheets[req.worksheet_index];
+    if req.unhide {
+        unhide_axis(worksheet, &req)?;
+    }
 
     if let (Some(row), Some(height)) = (req.row, req.height) {
         if row >= crate::handlers::cell_ops::MAX_ROWS {
@@ -93,6 +139,7 @@ pub async fn handle_resize(
             "col": req.col,
             "height": req.height,
             "width": req.width,
+            "unhide": req.unhide,
         }),
     );
 
@@ -101,4 +148,62 @@ pub async fn handle_resize(
         success: true,
         message: Some("Size updated".to_string()),
     }))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn request() -> ResizeRequest {
+        ResizeRequest {
+            sheet_id: "test".to_owned(),
+            worksheet_index: 1,
+            row: Some(3),
+            col: None,
+            height: None,
+            width: None,
+            unhide: true,
+        }
+    }
+
+    #[test]
+    fn xlsb_unhide_d4_preserves_data_sizes_and_other_hidden_axes() {
+        let mut ws = Worksheet::default();
+        ws.hidden_rows = Some(vec![3, 7]);
+        ws.hidden_columns = Some(vec![3]);
+        ws.column_widths = Some(HashMap::from([(3, 20)]));
+        ws.row_heights = Some(HashMap::from([(3, 30)]));
+        ws.data.entry("3,3".to_owned()).or_default().value = Some("4839".to_owned());
+        let mut req = request();
+        assert!(unhide_axis(&mut ws, &req).is_ok());
+        assert_eq!(ws.hidden_rows, Some(vec![7]));
+        assert_eq!(ws.hidden_columns, Some(vec![3]));
+        req.row = None;
+        req.col = Some(3);
+        assert!(unhide_axis(&mut ws, &req).is_ok());
+        assert_eq!(ws.hidden_columns, None);
+        assert_eq!(ws.column_widths, Some(HashMap::from([(3, 20)])));
+        assert_eq!(ws.row_heights, Some(HashMap::from([(3, 30)])));
+        assert_eq!(ws.data["3,3"].value.as_deref(), Some("4839"));
+    }
+
+    #[test]
+    fn xlsb_unhide_refuses_mixed_or_protected_changes() {
+        let mut ws = Worksheet::default();
+        ws.hidden_rows = Some(vec![3]);
+        let mut req = request();
+        req.width = Some(16);
+        assert!(unhide_axis(&mut ws, &req).is_err());
+        req.width = None;
+        ws.protection = Some(crate::types::SheetProtection {
+            protected: true,
+            allow_format_rows: false,
+            ..Default::default()
+        });
+        assert!(matches!(
+            unhide_axis(&mut ws, &req),
+            Err((StatusCode::FORBIDDEN, _))
+        ));
+        assert_eq!(ws.hidden_rows, Some(vec![3]));
+    }
 }

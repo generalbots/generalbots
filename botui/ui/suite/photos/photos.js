@@ -128,9 +128,12 @@
     const count = element("photosCount");
     if (count) count.textContent = "";
     const controller = media.makeController("gallery");
-    fetch("/api/files/list?scope=user&_=" + Date.now(), {
+    // Drive lists immediate children. Search by extension separator to find
+    // image candidates in nested folders while keeping their full Drive paths.
+    fetch("/api/files/search?scope=user&query=.&content=false", {
       headers: media.authHeaders(),
       credentials: "same-origin",
+      cache: "no-store",
       signal: controller ? controller.signal : undefined,
     })
       .then(function (r) {

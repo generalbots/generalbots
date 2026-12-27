@@ -43,7 +43,7 @@ pub async fn open_file(
             "docs".to_string(),
             format!("/suite/docs/docs.html?file={path}&bucket={bucket}"),
         ),
-        "csv" | "xls" | "xlsx" | "ods" => (
+        ext if matches!(ext, "csv" | "xls" | "xlsx" | "ods") || ext.eq_ignore_ascii_case("xlsb") => (
             "sheets".to_string(),
             format!("/suite/sheet/sheet.html?bucket={bucket}&path={path}"),
         ),

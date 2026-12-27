@@ -40,6 +40,39 @@ GOAL: Process all GitHub issues offline first, let GitHub CI do the work, downlo
 
 ### Local UAT stack (required before closing issues)
 
+#### Cold-start issue contract
+
+An operator may begin with only a GitHub issue number. `AGENTS.md` and `UAT.md`
+are the authoritative instructions for selecting the work, preparing the stack,
+running the browser checks and deciding whether the issue can close.
+
+From a zeroed checkout, the operator must:
+
+1. Locate or clone the repository and check out the requested working branch.
+2. Read this file and `UAT.md` completely before editing or testing.
+3. Run `./DEV-DEPENDENCIES.sh --user` from the repository root when compilation
+   or a local stack is required. This provisions the rootless Rust toolchain,
+   linker configuration and local web-stack without writing system files.
+4. Run `./restart.sh --user`, then `./scripts/local-uat.sh --check` or
+   `./scripts/local-uat.sh --cdp` when the issue requires UAT.
+5. Use the visible local browser through the Python CDP helper described in
+   `UAT.md`, with one short action per script and isolated Alice/Bob fixtures.
+6. Save screenshots and other redacted evidence under
+   `~/.cache/vibe/opencode/uat<issue>_*` and record exact HTTP status, command
+   and error text for every failed or unavailable step.
+7. Run the focused tests, `scripts/botcheck` checks and compilation required by
+   the issue. A source inspection or a zero-test result is not a PASS.
+8. Commit and push the correction, comment with the evidence and close only
+   after every acceptance criterion has passed. Keep the issue open with a
+   detailed blocker when the stack, browser or a required check is unavailable.
+
+`UAT.md` contains the concrete browser flows, fixture rules, evidence naming,
+health checks and progressive UAT contract. Do not invent a second UAT process
+when an issue number is supplied; use the issue's own acceptance criteria with
+these shared steps. This contract makes the normal UAT environment available
+from a fresh checkout, but it does not allow credentials, secrets or machine
+specific paths to be copied into the repository.
+
 Use the supported rootless lifecycle instead of launching `target/debug/botserver`
 directly: without `BOTSERVER_STACK_PATH` it falls back to an empty/default
 directory configuration and login/signup fails with invalid directory credentials.
