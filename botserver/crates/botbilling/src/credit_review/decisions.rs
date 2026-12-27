@@ -273,9 +273,11 @@ pub(crate) async fn resolve_discrepancy(
             let row: DiscrepancyRow = diesel::sql_query(
                 "SELECT id, allocation_id, credit_id, invoice_id, reason, original_amount, \
                  corrected_amount, corrected_status, raised_at, resolved, resolution, \
-                 resolved_by, resolved_at FROM billing_credit_discrepancies WHERE id = $1",
+                 resolved_by, resolved_at FROM billing_credit_discrepancies \
+                 WHERE id = $1 AND branch_id = $2",
             )
             .bind::<diesel::sql_types::Uuid, _>(discrepancy_id)
+            .bind::<diesel::sql_types::Uuid, _>(branch_id)
             .get_result(tx)?;
             if row.invoice_id.is_some_and(|linked| linked != invoice_id) {
                 return Err(DecisionError::api(
@@ -290,15 +292,22 @@ pub(crate) async fn resolve_discrepancy(
                 ));
             }
             let resolution = format!("{label}:{reason}");
-            diesel::sql_query(
+            let updated = diesel::sql_query(
                 "UPDATE billing_credit_discrepancies \
                  SET resolved = TRUE, resolution = $2, resolved_by = $3, resolved_at = NOW() \
-                 WHERE id = $1",
+                 WHERE id = $1 AND branch_id = $4 AND resolved = FALSE",
             )
             .bind::<diesel::sql_types::Uuid, _>(discrepancy_id)
             .bind::<diesel::sql_types::Text, _>(&resolution)
             .bind::<diesel::sql_types::Text, _>(&reviewer)
+            .bind::<diesel::sql_types::Uuid, _>(branch_id)
             .execute(tx)?;
+            if updated != 1 {
+                return Err(DecisionError::api(
+                    StatusCode::CONFLICT,
+                    "Discrepancy already resolved",
+                ));
+            }
             let now = Utc::now();
             let invoice = queries::load_invoice(tx, branch_id, invoice_id, false)?;
             let source_credit = queries::load_credit_row(tx, branch_id, row.credit_id, false)?;
