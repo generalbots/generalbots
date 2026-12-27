@@ -92,7 +92,7 @@ suspicious extension/content mismatch.
 | PDF | Page count, encryption flag, title/author when present | Embedded PDF viewer |
 | Office (`docx`, `xlsx`, `xls`, `ods`, `pptx`) | Package entry count/sizes, sheet or slide count, encryption state | Existing server Office preview plus metadata panel |
 | Text, code, data and config (`txt`, `md`, `csv`, `tsv`, `json`, `xml`, `yaml`, `toml`, `ini`, `cfg`, `conf`, `html`, `css`, source code, `log`, `env`) | Encoding, line count, JSON/XML validity | Existing text, CSV table, JSON and Markdown renderers |
-| Archives (`zip`, `jar`, `war`, `epub`, `apk`, `tar`, `ar`, `deb`) | Entry count, compressed/uncompressed totals, ratio, encryption flag, bounded entry listing, timestamps | Archive listing table (no extraction) |
+| Archives (`zip`/ZIP64, `jar`, `war`, `epub`, `apk`, `tar`, `ar`, `deb`) | Entry count, ZIP64 central-directory and entry sizes, compressed/uncompressed totals, ratio, encryption flag, bounded entry listing, timestamps | Archive listing table (no extraction) |
 | Archives (`7z`, `rar`, `gz`, `tgz`, `bz2`, `tbz2`, `xz`, `txz`, `zst`, `lz4`, `cab`, `cpio`, `rpm`, disk images) | Version/header facts, original filename, declared sizes, encryption where detectable, truncation/corruption status | Not available without extraction — metadata card; `tgz`/`gz` list as metadata only |
 | Audio/video (browser-native containers) | Duration, codec, sample rate, channels, resolution where cheap | Native audio/video player |
 | Audio/video (`mkv`, `avi`, `wmv`, `flv`, `ts`, `aac`) | Codec/container facts | Metadata card with Download/Open |
@@ -112,9 +112,10 @@ suspicious extension/content mismatch.
   TAR header scanning stops at 16 MiB, and text metadata reads the first
   1 MiB. Metadata failure never blocks Download/Open; the card falls back to
   generic facts with a **Retry metadata** action.
-- Archives are listed from central-directory/TAR headers only; nothing is
-  extracted or decompressed. Executables are inspected from headers only and
-  are never run. HTML/SVG stay escaped text in the preview (scripts never
+- Archives are listed from central-directory/TAR headers only; ZIP64 offsets
+  and entry sizes are read when they fit the archive metadata bounds. Nothing
+  is extracted or decompressed. Executables are inspected from headers only
+  and are never run. HTML/SVG stay escaped text in the preview (scripts never
   execute). GPS/EXIF location data and embedded secrets are not displayed.
 - Explicit metadata status codes: `metadata-ok`, `metadata-partial`,
   `metadata-empty`, `metadata-encrypted`, `metadata-truncated`,
