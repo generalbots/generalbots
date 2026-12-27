@@ -9,8 +9,12 @@ use serde::Deserialize;
 use super::TerminalManager;
 use botcore::shared::utils::DbPool;
 
+pub(crate) mod audit_store;
 pub(crate) mod authz;
+mod create;
 mod handlers;
+mod history;
+mod status;
 
 #[derive(Deserialize)]
 pub struct CreateTerminalRequest {
@@ -37,9 +41,12 @@ pub struct TerminalRouterState {
 pub fn configure_terminal_routes(pool: DbPool) -> Router {
     let manager = Arc::new(TerminalManager::new());
     Router::new()
-        .route("/api/terminal/create", post(handlers::create_terminal))
+        .route("/api/terminal/create", post(create::create_terminal))
         .route("/api/terminal/list", get(handlers::list_terminals))
         .route("/api/terminal/kill", post(handlers::kill_terminal))
+        .route("/api/terminal/status", get(status::terminal_status))
+        .route("/api/terminal/history", get(history::terminal_history))
+        .route("/api/terminal/audit/:id", get(history::read_audit_entry))
         .route("/api/terminal/ws", get(handlers::terminal_ws))
         .with_state(Arc::new(TerminalRouterState { manager, pool }))
 }
@@ -55,6 +62,9 @@ pub fn configure_unavailable_terminal_routes() -> Router {
         .route("/api/terminal/create", post(terminal_unavailable))
         .route("/api/terminal/list", get(terminal_unavailable))
         .route("/api/terminal/kill", post(terminal_unavailable))
+        .route("/api/terminal/status", get(terminal_unavailable))
+        .route("/api/terminal/history", get(terminal_unavailable))
+        .route("/api/terminal/audit/:id", get(terminal_unavailable))
         .route("/api/terminal/ws", get(terminal_unavailable))
 }
 

@@ -14,6 +14,32 @@ pub fn bearer_token(headers: &HeaderMap) -> Option<String> {
         .filter(|v| v.starts_with("Bearer ") || v.starts_with("bearer "))
 }
 
+/// Browser sessions authenticate with the HttpOnly `gb-access-token` cookie.
+/// Reuse the same verification path as Bearer tokens when no header is sent.
+fn cookie_token(headers: &HeaderMap) -> Option<String> {
+    let cookies = headers
+        .get(axum::http::header::COOKIE)?
+        .to_str()
+        .ok()?;
+    let mut legacy = None;
+    for cookie in cookies.split(';') {
+        let Some((name, value)) = cookie.trim().split_once('=') else {
+            continue;
+        };
+        let value = value.trim();
+        if value.is_empty() {
+            continue;
+        }
+        if name == "gb-access-token" {
+            return Some(value.to_string());
+        }
+        if name == "session_id" && legacy.is_none() {
+            legacy = Some(value.to_string());
+        }
+    }
+    legacy
+}
+
 fn b64_decode(input: &str) -> Option<Vec<u8>> {
     fn value(c: u8) -> Option<u32> {
         match c {
@@ -88,7 +114,9 @@ fn verified_sub(raw: &str) -> Option<Uuid> {
 pub(super) fn caller_uuid(
     headers: &HeaderMap,
 ) -> Result<(String, Uuid, bool), (StatusCode, String)> {
-    let token = bearer_token(headers).ok_or_else(|| unauthorized("Missing bearer token"))?;
+    let token = bearer_token(headers)
+        .or_else(|| cookie_token(headers))
+        .ok_or_else(|| unauthorized("Missing bearer token"))?;
     // Suite/session tokens (`gb_<uuid>_<ts>`) are not JWTs: the server wires a
     // verifier at boot so file links and VM endpoints accept the same token the
     // chat page holds. Without it every generated-file URL answered 401 and the
@@ -131,5 +159,37 @@ pub fn authorize_session_access(
         Ok(())
     } else {
         Err((StatusCode::FORBIDDEN, "Not authorized".to_string()))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::cookie_token;
+    use axum::http::HeaderMap;
+
+    fn headers_with_cookie(value: &str) -> HeaderMap {
+        let mut headers = HeaderMap::new();
+        if let Ok(parsed) = value.parse() {
+            headers.insert(axum::http::header::COOKIE, parsed);
+        }
+        headers
+    }
+
+    #[test]
+    fn cookie_token_prefers_less_scoped_session_cookie() {
+        let headers = headers_with_cookie("session_id=legacy; csrf_token=x; gb-access-token=session-token");
+        assert_eq!(cookie_token(&headers).as_deref(), Some("session-token"));
+    }
+
+    #[test]
+    fn cookie_token_falls_back_to_legacy_session_id() {
+        let headers = headers_with_cookie("theme=dark; session_id=legacy");
+        assert_eq!(cookie_token(&headers).as_deref(), Some("legacy"));
+    }
+
+    #[test]
+    fn cookie_token_ignores_empty_and_absent_values() {
+        assert_eq!(cookie_token(&headers_with_cookie("gb-access-token=; session_id=")), None);
+        assert_eq!(cookie_token(&HeaderMap::new()), None);
     }
 }

@@ -410,7 +410,11 @@ fn production_code_wires_the_shared_lifecycle_decisions() {
     assert!(deletion.contains("cleanup_container_owner_conflict"));
     let authz = read("botserver/src/api/terminal/routes/authz.rs");
     assert!(authz.contains("terminal_refusal_kind"));
-    let handlers = read("botserver/src/api/terminal/routes/handlers.rs");
+    let handlers = format!(
+        "{}\n{}",
+        read("botserver/src/api/terminal/routes/handlers.rs"),
+        read("botserver/src/api/terminal/routes/create.rs")
+    );
     assert!(handlers.contains("find_by_container"));
     assert!(handlers.contains("sync_status"));
     assert!(handlers.contains("vm_status_refusal"));

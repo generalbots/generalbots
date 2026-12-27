@@ -533,7 +533,15 @@ qa_decision = "pending"
 qa_fixture = "pending"
 qa_issue = 4163
 qa_fixture_issue = 4163
-routes = ["/api/terminal/exec", "/api/terminal/audit", "/api/terminal/create"]
+routes = [
+  "/api/terminal/exec",
+  "/api/terminal/audit",
+  "/api/terminal/audit/{id}",
+  "/api/terminal/create",
+  "/api/terminal/list",
+  "/api/terminal/status",
+  "/api/terminal/history",
+]
 
 [app.translation]
 qa_owner = "office"

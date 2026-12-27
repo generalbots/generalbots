@@ -24,6 +24,11 @@ if (window.GBAppLifecycle) GBAppLifecycle.begin("terminal");
                 state: code === 'vm_stopped' ? 'stopped' : 'missing'
             });
         }
+        if (code === 'agent_runtime_unavailable') {
+            return t('terminal-runtime-unavailable', 'Agent runtime unavailable: {reason}', {
+                reason: detail || runtimeReason() || t('terminal-error-incus-unavailable', 'Terminal needs Incus, but it is not installed or not available on this machine.')
+            });
+        }
         if (code === 'agent_vm_unavailable') {
             return t('terminal-error-agent-vm-unavailable', 'Terminal requires the agent VM, which is not available in this build.');
         }
@@ -34,7 +39,7 @@ if (window.GBAppLifecycle) GBAppLifecycle.begin("terminal");
             return t('terminal-error-vm-stopped', 'Your workspace VM is not running. Send a message in chat to start it, then reopen the terminal.');
         }
         if (code === 'incus_unavailable') {
-            return t('terminal-error-incus-unavailable', 'Terminal needs Incus, but it is not installed or not available on this machine.');
+            return detail || t('terminal-error-incus-unavailable', 'Terminal needs Incus, but it is not installed or not available on this machine.');
         }
         if (code === 'terminal_forbidden') {
             return t('terminal-error-forbidden', 'The terminal cannot access the workspace VM. Check the Incus permissions.');
@@ -42,16 +47,45 @@ if (window.GBAppLifecycle) GBAppLifecycle.begin("terminal");
         if (code === 'terminal_unavailable') {
             return detail || t('terminal-error-unavailable', 'Terminal is not available in this build.');
         }
+        if (code === 'csrf_validation_failed') {
+            return t('terminal-error-csrf', 'Session security token expired. Reload the page and try again.');
+        }
+        if (code === 'unauthorized' || status === 401) {
+            return t('terminal-error-auth-required', 'Sign in again to use the terminal.');
+        }
         if (code === 'not_found' || status === 404) {
             return t('terminal-error-api-missing', 'Terminal is not available in this build (the terminal API is not compiled).');
         }
         return detail || ('HTTP ' + status);
     }
 
+    let runtimeStatus = null;
+    function runtimeReason() {
+        const cfg = window.productConfig || {};
+        if (cfg.terminal_available === false) return '';
+        return cfg.agent_backend_unavailable || (runtimeStatus && runtimeStatus.agent_backend_unavailable) || '';
+    }
+
     function capabilityMessage() {
-        const cfg = window.productConfig;
-        if (cfg && cfg.terminal_available === false) {
-            return t('terminal-error-desktop-build', 'Terminal requires the agent VM, which is not available in this desktop build.');
+        if (window.GBTerminalAuth) {
+            const message = window.GBTerminalAuth.runtimeMessage(runtimeStatus);
+            if (message) return message;
+        } else {
+            const cfg = window.productConfig;
+            if (cfg && cfg.terminal_available === false) {
+                return t('terminal-error-desktop-build', 'Terminal requires the agent VM, which is not available in this desktop build.');
+            }
+            const reason = runtimeReason();
+            if (reason) {
+                return t('terminal-runtime-unavailable', 'Agent runtime unavailable: {reason}', { reason: reason });
+            }
+        }
+        if (runtimeStatus && (runtimeStatus.status === 401 || runtimeStatus.error === 'unauthorized' ||
+            runtimeStatus.error === 'error-auth-token-missing')) {
+            return t('terminal-error-auth-required', 'Sign in again to use the terminal.');
+        }
+        if (runtimeStatus && runtimeStatus.status >= 500 && !runtimeStatus.runtime_state) {
+            return t('terminal-error-unavailable-detail', 'Terminal unavailable') + ': HTTP ' + runtimeStatus.status;
         }
         return '';
     }
@@ -62,13 +96,38 @@ if (window.GBAppLifecycle) GBAppLifecycle.begin("terminal");
     let loadSeq = 0;
 
     function apiGet(path) {
+        if (window.GBTerminalAuth) {
+            return window.GBTerminalAuth.getJson(path).then(function (result) {
+                return result.ok ? result.data : { success: false, status: result.status, error: result.data && result.data.error };
+            });
+        }
         const security = window.GBSecurity;
         const headers = security && typeof security.buildAuthHeaders === 'function'
             ? security.buildAuthHeaders({}) : {};
         const send = window.GBSession && typeof window.GBSession.fetch === 'function'
             ? window.GBSession.fetch.bind(window.GBSession) : fetch;
-        return send(path, { headers: headers })
-            .then(function (r) { return r.json().catch(function () { return { success: false }; }); });
+        return send(path, { headers: headers, credentials: 'same-origin' })
+            .then(function (r) { return r.json().catch(function () { return { success: false, status: r.status }; }); });
+    }
+
+    function hasStatusShape(data) {
+        return !!(data && (data.runtime_state !== undefined || data.terminal_available !== undefined ||
+            data.has_vm !== undefined || data.vm_name !== undefined));
+    }
+
+    function loadTerminalStatus() {
+        return apiGet('/api/terminal/status').then(function (data) {
+            if (hasStatusShape(data)) return data;
+            return apiGet('/api/agent/vm/status').catch(function () { return {}; }).then(function (fallback) {
+                if (hasStatusShape(fallback)) return fallback;
+                return data && data.status ? data : fallback;
+            });
+        }).catch(function () {
+            return apiGet('/api/agent/vm/status').catch(function () { return {}; });
+        }).then(function (data) {
+            runtimeStatus = data || {};
+            return runtimeStatus;
+        });
     }
 
     function currentContext() {
@@ -116,42 +175,50 @@ if (window.GBAppLifecycle) GBAppLifecycle.begin("terminal");
     }
 
     function agentVmOptions() {
-        return apiGet('/api/agent/vm/status').then(function (data) {
+        return loadTerminalStatus().then(function (data) {
+            if (capabilityMessage()) return [];
             if (!data || !data.has_vm || !data.vm_name) return [];
             return [{
                 container: data.vm_name,
-                label: t('terminal-vm-workspace', 'Workspace VM') + (data.status ? ' (' + data.status + ')' : ''),
+                label: t('terminal-vm-workspace', 'Workspace VM') + (data.status && data.status !== 'running' ? ' (' + data.status + ')' : ''),
             }];
         }).catch(function () { return []; });
     }
 
     function loadStandaloneOptions(seq) {
-        return apiGet('/api/vibe/projects').then(function (data) {
-            const projects = (data && (data.projects || (data.success && data.data && data.data.projects))) || [];
-            const jobs = projects.slice(0, 10).map(function (p) {
-                const pid = p.project_id || p.id;
-                return apiGet('/api/vibe/projects/' + encodeURIComponent(pid) + '/vms').then(function (vd) {
-                    const vms = (vd && (vd.vms || (vd.success && vd.data && vd.data.vms))) || [];
-                    return vms.map(function (v) {
-                        return {
-                            container: v.container_name || '',
-                            label: (p.name || pid).substring(0, 24) + ' · ' + (v.env || 'vm') + (v.status ? ' (' + v.status + ')' : ''),
-                        };
-                    });
-                }).catch(function () { return []; });
-            });
-            return Promise.all([agentVmOptions()].concat(jobs));
-        }).then(function (results) {
+        return loadTerminalStatus().then(function () {
             if (seq !== loadSeq) return;
-            const agent = results[0] || [];
-            const groups = results.slice(1);
-            const flat = [];
-            agent.forEach(function (o) { if (o.container) flat.push(o); });
-            groups.forEach(function (g) { if (Array.isArray(g)) flat.push.apply(flat, g); });
-            const list = flat.filter(function (o) { return o.container; });
-            const running = list.find(function (o) { return /run/i.test(o.label || ''); });
-            const pref = agent[0] || running || list[0] || null;
-            fillVmSelect(list, pref ? pref.container : null, false);
+            if (capabilityMessage()) {
+                fillVmSelect([], null, false);
+                return;
+            }
+            return apiGet('/api/vibe/projects').then(function (data) {
+                const projects = (data && (data.projects || (data.success && data.data && data.data.projects))) || [];
+                const jobs = projects.slice(0, 10).map(function (p) {
+                    const pid = p.project_id || p.id;
+                    return apiGet('/api/vibe/projects/' + encodeURIComponent(pid) + '/vms').then(function (vd) {
+                        const vms = (vd && (vd.vms || (vd.success && vd.data && vd.data.vms))) || [];
+                        return vms.map(function (v) {
+                            return {
+                                container: v.container_name || '',
+                                label: (p.name || pid).substring(0, 24) + ' · ' + (v.env || 'vm') + (v.status ? ' (' + v.status + ')' : ''),
+                            };
+                        });
+                    }).catch(function () { return []; });
+                });
+                return Promise.all([agentVmOptions()].concat(jobs));
+            }).then(function (results) {
+                if (!results || seq !== loadSeq) return;
+                const agent = results[0] || [];
+                const groups = results.slice(1);
+                const flat = [];
+                agent.forEach(function (o) { if (o.container) flat.push(o); });
+                groups.forEach(function (g) { if (Array.isArray(g)) flat.push.apply(flat, g); });
+                const list = flat.filter(function (o) { return o.container; });
+                const running = list.find(function (o) { return /run/i.test(o.label || ''); });
+                const pref = agent[0] || running || list[0] || null;
+                fillVmSelect(list, pref ? pref.container : null, false);
+            });
         }).catch(function () {
             if (seq === loadSeq) fillVmSelect([], null, false);
         });
@@ -163,33 +230,41 @@ if (window.GBAppLifecycle) GBAppLifecycle.begin("terminal");
         contextResult = null;
         const ctx = currentContext();
         if (!ctx) return loadStandaloneOptions(seq);
-        if (!window.GBTerminalContext || typeof window.GBTerminalContext.resolve !== 'function') {
-            contextResult = { context: ctx, state: 'lookup_error', ok: false };
-            fillVmSelect([], null, false);
-            return Promise.resolve(contextResult);
-        }
-        const snapshot = ctx;
-        return window.GBTerminalContext.resolve(snapshot, {
-            isCurrent: function () {
-                if (seq !== loadSeq) return false;
-                return window.GBTerminalContext.same(currentContext(), snapshot);
-            }
-        }).then(function (result) {
-            if (seq !== loadSeq) return result;
-            if (result && result.state === 'stale') return loadVmOptions();
-            contextResult = result || { context: snapshot, state: 'lookup_error', ok: false };
-            if (contextResult.ok) {
-                fillVmSelect([{
-                    container: contextResult.container,
-                    label: (snapshot.env || 'vm') + ' (' + ((contextResult.vm && contextResult.vm.status) || 'running') + ')',
-                }], contextResult.container, false);
-            } else {
+        return loadTerminalStatus().then(function () {
+            if (seq !== loadSeq) return null;
+            if (capabilityMessage()) {
+                contextResult = { context: ctx, state: 'unavailable', ok: false, runtime_message: capabilityMessage() };
                 fillVmSelect([], null, false);
+                return contextResult;
             }
-            return contextResult;
+            if (!window.GBTerminalContext || typeof window.GBTerminalContext.resolve !== 'function') {
+                contextResult = { context: ctx, state: 'lookup_error', ok: false };
+                fillVmSelect([], null, false);
+                return contextResult;
+            }
+            const snapshot = ctx;
+            return window.GBTerminalContext.resolve(snapshot, {
+                isCurrent: function () {
+                    if (seq !== loadSeq) return false;
+                    return window.GBTerminalContext.same(currentContext(), snapshot);
+                }
+            }).then(function (result) {
+                if (seq !== loadSeq) return result;
+                if (result && result.state === 'stale') return loadVmOptions();
+                contextResult = result || { context: snapshot, state: 'lookup_error', ok: false };
+                if (contextResult.ok) {
+                    fillVmSelect([{
+                        container: contextResult.container,
+                        label: (snapshot.env || 'vm') + ' (' + ((contextResult.vm && contextResult.vm.status) || 'running') + ')',
+                    }], contextResult.container, false);
+                } else {
+                    fillVmSelect([], null, false);
+                }
+                return contextResult;
+            });
         }).catch(function () {
             if (seq !== loadSeq) return null;
-            contextResult = { context: snapshot, state: 'lookup_error', ok: false };
+            contextResult = { context: ctx, state: 'lookup_error', ok: false };
             fillVmSelect([], null, false);
             return contextResult;
         });
@@ -202,7 +277,9 @@ if (window.GBAppLifecycle) GBAppLifecycle.begin("terminal");
     }
 
     function getContextMessage() {
+        if (capabilityMessage()) return capabilityMessage();
         if (!contextResult || contextResult.ok) return '';
+        if (contextResult.runtime_message) return contextResult.runtime_message;
         if (window.GBTerminalContext && typeof window.GBTerminalContext.message === 'function') {
             return window.GBTerminalContext.message(contextResult);
         }

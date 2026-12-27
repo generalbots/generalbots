@@ -60,64 +60,32 @@ pub struct AuditQuery {
     pub limit: Option<i64>,
 }
 
+#[derive(Debug, Deserialize)]
+pub struct TerminalAuditQuery {
+    #[serde(default)]
+    pub limit: Option<i64>,
+    #[serde(default)]
+    pub session_id: Option<String>,
+}
+
 /// GET /api/terminal/audit — the visible trail: command, decision, exit code
 /// and timestamp, independent of the 30-minute in-memory registry.
 pub async fn terminal_audit(
     State(state): State<Arc<AppState>>,
     headers: HeaderMap,
-    Query(query): Query<AuditQuery>,
+    Query(query): Query<TerminalAuditQuery>,
 ) -> Result<Json<Value>, ApiError> {
     let user_id = resolve_user(&headers)?;
     let locale = botcore::i18n::locale_from_headers(&headers);
     let limit = query.limit.unwrap_or(50).clamp(1, 200);
-    let mut conn = state
-        .conn
-        .get()
-        .map_err(|e| api_error_db(&locale, StatusCode::INTERNAL_SERVER_ERROR, e))?;
-    #[derive(diesel::QueryableByName)]
-    struct Row {
-        #[diesel(sql_type = Text)]
-        id: String,
-        #[diesel(sql_type = Text)]
-        command: String,
-        #[diesel(sql_type = Nullable<Text>)]
-        cwd: Option<String>,
-        #[diesel(sql_type = Text)]
-        decision: String,
-        #[diesel(sql_type = Nullable<Integer>)]
-        exit_code: Option<i32>,
-        #[diesel(sql_type = Nullable<Text>)]
-        output_excerpt: Option<String>,
-        #[diesel(sql_type = Text)]
-        created_at: String,
-    }
-    let rows = diesel::sql_query(
-        "SELECT id::text, command, cwd, decision, exit_code, output_excerpt,
-                created_at::text AS created_at
-         FROM terminal_audit WHERE user_id = $1
-         ORDER BY created_at DESC LIMIT $2",
+    let entries = crate::api::terminal::routes::audit_store::list_entries(
+        &state.conn,
+        user_id,
+        query.session_id.as_deref(),
+        limit,
     )
-    .bind::<DieselUuid, _>(user_id)
-    .bind::<diesel::sql_types::BigInt, _>(limit)
-    .load::<Row>(&mut conn)
-    .map_or_else(
-        |_| {
-            log::warn!("defaulting after error at {}:{}", file!(), line!());
-            Default::default()
-        },
-        |v| v,
-    );
-    Ok(Json(json!({
-        "entries": rows.into_iter().map(|row| json!({
-            "id": row.id,
-            "command": row.command,
-            "cwd": row.cwd,
-            "decision": row.decision,
-            "exit_code": row.exit_code,
-            "output_excerpt": row.output_excerpt,
-            "created_at": row.created_at,
-        })).collect::<Vec<_>>(),
-    })))
+    .map_err(|error| api_error_db(&locale, StatusCode::SERVICE_UNAVAILABLE, error))?;
+    Ok(Json(json!({ "entries": entries })))
 }
 
 pub(super) struct BrowserAuditRow<'a> {

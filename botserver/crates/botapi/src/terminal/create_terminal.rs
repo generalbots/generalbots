@@ -22,13 +22,34 @@ pub async fn create_terminal(
                 "terminal": info
             })),
         ),
-        Err(e) => (
-            axum::http::StatusCode::INTERNAL_SERVER_ERROR,
-            Json(serde_json::json!({
-                "success": false,
-                "error": e
-            })),
-        ),
+        Err(e) => {
+            warn!("legacy terminal create failed: {e}");
+            let lower = e.to_ascii_lowercase();
+            let unavailable = lower.contains("incus")
+                || lower.contains("not found")
+                || lower.contains("no such file");
+            let (status, code, message) = if unavailable {
+                (
+                    axum::http::StatusCode::SERVICE_UNAVAILABLE,
+                    "agent_runtime_unavailable",
+                    "Terminal needs the agent runtime (Incus) on this host.",
+                )
+            } else {
+                (
+                    axum::http::StatusCode::SERVICE_UNAVAILABLE,
+                    "terminal_unavailable",
+                    "Terminal could not start. Check the workspace VM and try again.",
+                )
+            };
+            (
+                status,
+                Json(serde_json::json!({
+                    "success": false,
+                    "error": code,
+                    "message": message
+                })),
+            )
+        }
     }
 }
 pub async fn kill_terminal(

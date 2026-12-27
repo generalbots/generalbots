@@ -31,13 +31,15 @@
             </label>
             <button class="term-action-btn" onclick="GBTerminal.clearCurrent()" title="Clear" data-i18n="terminal-clear" data-i18n-title="terminal-clear">Clear</button>
             <button class="term-action-btn" onclick="GBTerminal.find()" title="Find (Ctrl+Shift+F)" data-i18n="terminal-find" data-i18n-title="terminal-find-shortcut">Find</button>
+            <button class="term-action-btn" id="termReconnectBtn" onclick="GBTerminal.reconnectCurrent()" title="Reconnect" data-i18n="terminal-reconnect" data-i18n-title="terminal-reconnect">Reconnect</button>
+            <button class="term-action-btn" id="termHistoryBtn" onclick="GBTerminal.openHistory()" aria-expanded="false" title="History" data-i18n="terminal-history-open" data-i18n-title="terminal-history-open">History</button>
         </div>
     </div>
     <div class="term-body" id="term-body">
         <div class="term-pane active" data-pane="0"></div>
     </div>
     <div class="term-statusbar">
-        <span id="term-status-text" data-i18n="terminal-connecting">Connecting...</span>
+        <span id="term-status-text" role="status" aria-live="polite" data-i18n="terminal-connecting">Connecting...</span>
         <span class="term-status-sep">|</span>
         <span id="term-dimensions">80x24</span>
         <span class="term-status-sep">|</span>
@@ -50,7 +52,11 @@
 <script src="/suite/js/vendor/xterm/xterm.js"></script>
 <script src="/suite/js/vendor/xterm/addon-fit.js"></script>
 <script src="/suite/js/vendor/xterm/addon-web-links.js"></script>
-<script src="/suite/terminal/modules/00_terminal_theme.js?v=2"></script>
-<script src="/suite/js/terminal-session.js?v=2"></script>
-<script src="/suite/terminal/modules/01_vm_picker.js?v=8"></script>
-<script src="/suite/terminal/modules/02_terminal_tabs.js?v=11"></script>
+<script src="/suite/js/standalone-security-bootstrap.js?v=2"></script>
+<script src="/suite/terminal/modules/00_terminal_theme.js?v=3"></script>
+<script src="/suite/terminal/modules/00a_terminal_auth.js?v=1"></script>
+<script src="/suite/js/terminal-session.js?v=4"></script>
+<script src="/suite/terminal/modules/01_vm_picker.js?v=9"></script>
+<script src="/suite/terminal/modules/02a_terminal_connection.js?v=1"></script>
+<script src="/suite/terminal/modules/02_terminal_tabs.js?v=12"></script>
+<script src="/suite/terminal/modules/03_history.js?v=1"></script>

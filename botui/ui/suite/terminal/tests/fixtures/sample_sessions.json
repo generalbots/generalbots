@@ -1,0 +1,56 @@
+{
+  "description": "Deterministic terminal MVP fixture: saved session and command audit rows only; no live shell, VM start, secrets or outbound work.",
+  "scope": {
+    "tenant_id": "70000000-0000-0000-0000-000000000001",
+    "org_id": "70000000-0000-0000-0000-000000000002",
+    "branch_id": "70000000-0000-0000-0000-000000000003",
+    "user_id": "70000000-0000-0000-0000-000000000010"
+  },
+  "saved_sessions": [
+    {
+      "session_id": "gb-sample-terminal-demo-session",
+      "container": "sample-workspace",
+      "last_command": "ls -la",
+      "commands": 2,
+      "last_activity": "2026-01-02 10:05:00+00"
+    }
+  ],
+  "terminal_audit": [
+    {
+      "id": "70000000-0000-0000-0000-0000000000a1",
+      "user_id": "70000000-0000-0000-0000-000000000010",
+      "session_id": "gb-sample-terminal-demo-session",
+      "container": "sample-workspace",
+      "command": "ls -la",
+      "cwd": "/opt/vibe/app",
+      "decision": "approved",
+      "exit_code": 0,
+      "output_excerpt": "total 8\nREADME.md\noutput\n",
+      "created_at": "2026-01-02 10:00:00+00"
+    },
+    {
+      "id": "70000000-0000-0000-0000-0000000000a2",
+      "user_id": "70000000-0000-0000-0000-000000000010",
+      "session_id": "gb-sample-terminal-demo-session",
+      "container": "sample-workspace",
+      "command": "git status --short",
+      "cwd": "/opt/vibe/app",
+      "decision": "approved",
+      "exit_code": 0,
+      "output_excerpt": "",
+      "created_at": "2026-01-02 10:05:00+00"
+    },
+    {
+      "id": "70000000-0000-0000-0000-0000000000a3",
+      "user_id": "70000000-0000-0000-0000-000000000010",
+      "session_id": "gb-sample-terminal-demo-session",
+      "container": "sample-workspace",
+      "command": "rm -rf /",
+      "cwd": "/opt/vibe/app",
+      "decision": "denied",
+      "exit_code": null,
+      "output_excerpt": "blocked destructive pattern",
+      "created_at": "2026-01-02 10:06:00+00"
+    }
+  ]
+}

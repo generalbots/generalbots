@@ -132,7 +132,8 @@ async function resolveRaw(response) {
   }
 
   // Server: reconciliation errors are propagated, never dropped as Option::None.
-  const handlers = read("botserver/src/api/terminal/routes/handlers.rs");
+  const handlers = read("botserver/src/api/terminal/routes/handlers.rs") + "\n" +
+    read("botserver/src/api/terminal/routes/create.rs");
   assert.ok(handlers.includes("Result<Option<botvibe::vm_lifecycle::VmInstance>, String>"));
   assert.ok(!handlers.includes("sync_status(vm.id).ok()"), "sync errors must not be discarded");
   assert.ok(handlers.includes("terminal_reconcile_refusal_parts"));
@@ -140,7 +141,7 @@ async function resolveRaw(response) {
   assert.ok(handlers.includes("VM_OPERATION_BUSY"));
   assert.ok(handlers.includes("Ok(None) =>"));
   assert.ok(handlers.split("reconcile_terminal_vm(").length - 1 >= 4);
-  assert.ok(handlers.includes('"code": error'), "websocket state carries refusal code");
+  assert.ok(read("botserver/src/api/terminal/routes/handlers.rs").includes('"code": error'), "websocket state carries refusal code");
 
   const authz = read("botserver/src/api/terminal/routes/authz.rs");
   assert.ok(authz.includes("TerminalRefusalKind::Busy"));
