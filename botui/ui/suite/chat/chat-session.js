@@ -217,6 +217,7 @@ window.ChatSwitchBot = function (botName) {
   }
 
   var HISTORY_PAGE_TURNS = 500;
+  var historyLoadSequence = 0;
 
   function fetchSessionHistory(sessionId, offsetTurns) {
     var query = "?limit=" + HISTORY_PAGE_TURNS + "&offset=" + (offsetTurns || 0);
@@ -342,13 +343,17 @@ window.ChatSwitchBot = function (botName) {
   window.loadMoreHistory = loadMoreHistory;
 
   function loadSessionHistory(sessionId, replace) {
-    ChatState.historySessionId = sessionId;
+    var sequence = ++historyLoadSequence;
+    var requestedSessionId = String(sessionId == null ? "" : sessionId);
+    ChatState.historySessionId = requestedSessionId;
     ChatState.historyOffsetTurns = 0;
     ChatState.historyHasMore = false;
     ChatState.historyLoadingMore = false;
     return fetchSessionHistory(sessionId, 0)
       .then(function (r) { return r.ok ? r.json() : null; })
       .then(function (data) {
+        if (sequence !== historyLoadSequence ||
+            String(ChatState.historySessionId == null ? "" : ChatState.historySessionId) !== requestedSessionId) return;
         if (!data || !Array.isArray(data.messages) || data.messages.length === 0) {
           restoreLocalHistory();
           return;
@@ -372,10 +377,17 @@ window.ChatSwitchBot = function (botName) {
         // Opening history pins once; it must not keep following layout changes
         // for seconds, which made the scrollbar climb on its own.
         setTimeout(function () {
-          if (ChatState.isUserAtBottom !== false) snapToBottom();
+          if (sequence === historyLoadSequence &&
+              String(ChatState.historySessionId == null ? "" : ChatState.historySessionId) === requestedSessionId &&
+              ChatState.isUserAtBottom !== false) snapToBottom();
         }, 250);
         if (typeof scheduleScrollbarMarkers === "function") scheduleScrollbarMarkers();
         insertShowMoreControl(sessionId);
       })
-      .catch(function () { restoreLocalHistory(); });
+      .catch(function () {
+        if (sequence === historyLoadSequence &&
+            String(ChatState.historySessionId == null ? "" : ChatState.historySessionId) === requestedSessionId) {
+          restoreLocalHistory();
+        }
+      });
   }
