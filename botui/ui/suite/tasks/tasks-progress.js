@@ -40,12 +40,21 @@ function addLLMStreamOutput(text) {
   }
 }
 
+function taskProgressPercent(currentStep, totalSteps) {
+  const current = Number(currentStep);
+  const total = Number(totalSteps);
+  if (!Number.isFinite(current) || !Number.isFinite(total) || total <= 0 || current < 0) {
+    return null;
+  }
+  return Math.max(0, Math.min(100, Math.round((current / total) * 100)));
+}
+
 function updateProgressUI(data) {
   const progressBar = document.querySelector(".result-progress-bar");
   const resultDiv = document.getElementById("intent-result");
 
-  if (data.total_steps && data.current_step) {
-    const percent = Math.round((data.current_step / data.total_steps) * 100);
+  const percent = taskProgressPercent(data.current_step, data.total_steps);
+  if (percent !== null) {
 
     if (progressBar) {
       progressBar.style.width = `${percent}%`;
