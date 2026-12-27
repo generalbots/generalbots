@@ -28,6 +28,10 @@ const PROJECT_CLSID: uuid::Uuid = uuid::Uuid::from_u128(0x74B7_8F3A_C8C8_11D1_BE
 const APPLICATION: &str = "Microsoft.Project 16.0";
 const FORMAT: &str = "MSProject.MPP14";
 const PROGRAM_ID: &str = "MSProject.Project.9";
+/// Root storage Project 2014+ uses for presentation tables, filters and views.
+const PRESENTATION_ROOT: &str = "/   214";
+/// Table `Props` key shared by custom-field values and field-name aliases.
+const TABLE_CUSTOM_FIELDS: u32 = 0x0440_0001;
 
 /// Build a whole file in memory.
 pub fn to_bytes(plan: &Plan) -> Result<Vec<u8>, MppError> {
@@ -60,7 +64,12 @@ pub fn to_bytes(plan: &Plan) -> Result<Vec<u8>, MppError> {
         let at = format!("{ROOT}/{name}");
         file.create_storage(&at)?;
         if table.has_props {
-            put(&mut file, &format!("{at}/Props"), &props_stream(&[]))?;
+            let props_bytes = if matches!(*name, TASKS | RESOURCES | BOOKINGS) {
+                props_stream(&[Prop::blob(TABLE_CUSTOM_FIELDS, vec![0u8; 12])])
+            } else {
+                props_stream(&[])
+            };
+            put(&mut file, &format!("{at}/Props"), &props_bytes)?;
         }
         put(&mut file, &format!("{at}/VarMeta"), &streams.var_meta)?;
         put(&mut file, &format!("{at}/Var2Data"), &streams.var2_data)?;
@@ -91,6 +100,7 @@ pub fn to_bytes(plan: &Plan) -> Result<Vec<u8>, MppError> {
 
     props.push(Prop::text(prop::TABLES, &names.join(",")));
     put(&mut file, &format!("{ROOT}/Props"), &props_stream(&props))?;
+    write_presentation(&mut file)?;
 
     file.flush()?;
     Ok(file.into_inner().into_inner())
@@ -102,6 +112,26 @@ fn put(
     bytes: &[u8],
 ) -> Result<(), MppError> {
     file.create_stream(path)?.write_all(bytes)?;
+    Ok(())
+}
+
+/// Minimal `/   214` presentation storage required by Microsoft Project and
+/// independent MPP14 readers (MPXJ/ProjectLibre). The tables carry valid empty
+/// stream headers; views, filters and saved view state stay empty.
+fn write_presentation(file: &mut cfb::CompoundFile<Cursor<Vec<u8>>>) -> Result<(), MppError> {
+    file.create_storage(PRESENTATION_ROOT)?;
+    put(file, &format!("{PRESENTATION_ROOT}/Props"), &props_stream(&[]))?;
+    for name in [
+        "CV_iew", "CReport", "CGrouping", "CFilter", "CTable", "CEdl", "CMap", "CDrawing",
+    ] {
+        let at = format!("{PRESENTATION_ROOT}/{name}");
+        file.create_storage(&at)?;
+        put(file, &format!("{at}/VarMeta"), &var_meta_header(0, 0))?;
+        put(file, &format!("{at}/Var2Data"), &[])?;
+        put(file, &format!("{at}/FixedMeta"), &fixed_meta_header(4, 0, 0))?;
+        put(file, &format!("{at}/FixedData"), &[])?;
+    }
+    file.create_storage(&format!("{PRESENTATION_ROOT}/CVba"))?;
     Ok(())
 }
 
@@ -903,9 +933,8 @@ fn booking_table(plan: &Plan) -> Result<Table, MppError> {
         set(&mut data2, GUID.1, &guid(BOOKING_KEYS, uid));
         table.rows.push(Row::live(data, data2));
 
-        if let Some(notes) = booking.notes.as_deref().filter(|n| !n.is_empty()) {
-            table.values.push((uid, NOTES, crate::rtf::encode(notes)));
-        }
+        let notes = booking.notes.as_deref().filter(|n| !n.is_empty()).unwrap_or("");
+        table.values.push((uid, NOTES, crate::rtf::encode(notes)));
     }
     Ok(table)
 }
