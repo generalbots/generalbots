@@ -103,9 +103,21 @@ fn unsupported_media_fails_explicitly() {
     assert!(matches!(error, PublishError::UnsupportedMedia { .. }));
     assert_eq!(error.code(), "unsupported_media");
     assert!(error.to_string().contains("instagram"));
-    let error = validate_request(&matrix, &request("bluesky", MediaKind::Video, "k2"))
-        .expect_err("bluesky rejects video posts");
-    assert!(matches!(error, PublishError::UnsupportedMedia { .. }));
+    let mut bluesky_video = request("bluesky", MediaKind::Video, "k2");
+    bluesky_video.asset_url = Some("https://assets.invalid/reel.mp4".to_string());
+    let capability = validate_request(&matrix, &bluesky_video)
+        .expect("bluesky accepts video posts through the AT Protocol job flow");
+    assert_eq!(capability.provider_id.to_string(), "bluesky");
+    assert!(capability.async_publish);
+    assert_eq!(capability.max_image_bytes, 1_000_000);
+    assert_eq!(capability.max_video_duration_secs, 180);
+    let mut bluesky_image = request("bluesky", MediaKind::Image, "k2b");
+    bluesky_image.asset_bytes = Some(vec![0; 1_000_001]);
+    bluesky_image.asset_url = None;
+    assert_eq!(
+        validate_request(&matrix, &bluesky_image),
+        Err(PublishError::AssetTooLarge { limit: 1_000_000 })
+    );
 }
 
 #[test]

@@ -119,12 +119,11 @@
         if (!authKind || !fields) {
             return null;
         }
-        return credentialForm(
-            provider,
-            uid,
-            "Connect securely",
-            "Values travel once over an authenticated request; secret keys are written to the server-side vault and never displayed again."
-        );
+        var defaultNote = "Values travel once over an authenticated request; secret keys are written to the server-side vault and never displayed again.";
+        var note = String(provider.id || "").toLowerCase() === "bluesky"
+            ? t("integrations-bluesky-connect-note", "Connect with your Bluesky handle and a dedicated app password. Both stay in the Vault and are never written to bot configuration.")
+            : defaultNote;
+        return credentialForm(provider, uid, "Connect securely", note);
     }
 
 

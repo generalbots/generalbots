@@ -32,6 +32,22 @@ fn request(destination: &str, media: MediaKind, key: &str) -> PublishRequest {
 }
 
 #[test]
+fn bluesky_adapter_is_public_for_destination_authors() {
+    let credentials = botintegrations::publishing::BlueskyCredentials {
+        identifier: "alice.bsky.social".to_string(),
+        app_password: "synthetic-app-password".to_string(),
+    };
+    let transport = Arc::new(botintegrations::publishing::RestAtpTransport);
+    let adapter = botintegrations::publishing::BlueskyPublishAdapter::new(transport, credentials);
+    assert_eq!(adapter.provider(), "bluesky");
+    let capability = built_in_publishing_matrix()
+        .capability("bluesky")
+        .cloned()
+        .expect("bluesky capability");
+    assert!(capability.supports_video && capability.async_publish);
+}
+
+#[test]
 fn capability_matrix_and_contract_version_are_public() {
     let response = publishing_capabilities_response();
     assert_eq!(response.contract_version, 1);

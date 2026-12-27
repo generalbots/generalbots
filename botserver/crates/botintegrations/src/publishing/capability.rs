@@ -28,6 +28,21 @@ pub struct ProviderCapability {
     /// Target selectors this destination accepts (`account`, `page`, `channel`).
     #[serde(default)]
     pub account_selection: Vec<String>,
+    /// Image byte limit when it is tighter than `max_bytes` (0 = use `max_bytes`).
+    #[serde(default)]
+    pub max_image_bytes: u64,
+    /// Video byte limit when it is tighter than `max_bytes` (0 = use `max_bytes`).
+    #[serde(default)]
+    pub max_video_bytes: u64,
+    /// Video duration ceiling in seconds (0 = destination does not publish one).
+    #[serde(default)]
+    pub max_video_duration_secs: u64,
+    /// Minimum image aspect ratio (width / height) in thousandths.
+    #[serde(default)]
+    pub min_image_aspect_ratio_milli: u32,
+    /// Maximum image aspect ratio (width / height) in thousandths.
+    #[serde(default)]
+    pub max_image_aspect_ratio_milli: u32,
 }
 
 impl ProviderCapability {
@@ -42,6 +57,32 @@ impl ProviderCapability {
 
     pub fn is_offline_double(&self) -> bool {
         self.auth_kind == "offline_double"
+    }
+
+    /// Byte ceiling for one media kind, honoring tighter per-kind limits.
+    pub fn max_bytes_for(&self, kind: MediaKind) -> u64 {
+        match kind {
+            MediaKind::Image if self.max_image_bytes > 0 => self.max_image_bytes,
+            MediaKind::Video if self.max_video_bytes > 0 => self.max_video_bytes,
+            _ => self.max_bytes,
+        }
+    }
+
+    /// Adds media-specific limits without changing the shared contract shape.
+    pub fn with_media_limits(
+        mut self,
+        max_image_bytes: u64,
+        max_video_bytes: u64,
+        max_video_duration_secs: u64,
+        min_image_aspect_ratio_milli: u32,
+        max_image_aspect_ratio_milli: u32,
+    ) -> Self {
+        self.max_image_bytes = max_image_bytes;
+        self.max_video_bytes = max_video_bytes;
+        self.max_video_duration_secs = max_video_duration_secs;
+        self.min_image_aspect_ratio_milli = min_image_aspect_ratio_milli;
+        self.max_image_aspect_ratio_milli = max_image_aspect_ratio_milli;
+        self
     }
 }
 
@@ -87,7 +128,7 @@ fn selection(raw: &[&str]) -> Vec<String> {
 }
 
 macro_rules! capability {
-    ($id:expr, $display_name:expr, $flags:expr, $max_bytes:expr, $max_caption_chars:expr, $async_publish:expr, $auth_kind:expr, $scopes:expr, $token_refresh:expr, $requires_connection:expr, $account_selection:expr) => {
+    ($id:expr, $display_name:expr, $flags:expr, $max_bytes:expr, $max_caption_chars:expr, $async_publish:expr, $auth_kind:expr, $scopes:expr, $token_refresh:expr, $requires_connection:expr, $account_selection:expr $(,)?) => {
         ProviderCapability {
             provider_id: ProviderId::builtin($id),
             display_name: $display_name.to_string(),
@@ -103,6 +144,11 @@ macro_rules! capability {
             token_refresh: $token_refresh,
             requires_connection: $requires_connection,
             account_selection: selection($account_selection),
+            max_image_bytes: 0,
+            max_video_bytes: 0,
+            max_video_duration_secs: 0,
+            min_image_aspect_ratio_milli: 0,
+            max_image_aspect_ratio_milli: 0,
         }
     };
 }
@@ -149,19 +195,24 @@ pub fn built_in_publishing_matrix() -> CapabilityMatrix {
         true,
         &["page"],
     ));
-    matrix.register(capability!(
-        "bluesky",
-        "Bluesky",
-        (true, true, false, true),
-        1_000_000,
-        300,
-        false,
-        "protocol",
-        &[],
-        false,
-        true,
-        &["account"],
-    ));
+    matrix.register(
+        capability!(
+            "bluesky",
+            "Bluesky",
+            (true, true, true, true),
+            300_000_000,
+            300,
+            true,
+            "protocol",
+            &[],
+            false,
+            true,
+            &["account"],
+        )
+        // #4581 — AT Protocol media limits: images 1,000,000 bytes each, video
+        // MP4 up to 300,000,000 bytes / 180s, aspect ratio 0.05..=20.
+        .with_media_limits(1_000_000, 300_000_000, 180, 50, 20_000),
+    );
     matrix.register(capability!(
         "tiktok",
         "TikTok",

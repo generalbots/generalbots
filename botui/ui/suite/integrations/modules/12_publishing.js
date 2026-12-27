@@ -66,6 +66,33 @@
         return bytes + " B";
     }
 
+    function aspectText(capability) {
+        var min = Number(capability.min_image_aspect_ratio_milli) || 0;
+        var max = Number(capability.max_image_aspect_ratio_milli) || 0;
+        if (!min || !max) return "";
+        return tr("integrations-publishing-aspect-range", "Aspect {min}–{max}", {
+            min: min / 1000, max: max / 1000
+        });
+    }
+
+    function limitsCell(capability) {
+        var parts = [];
+        parts.push('<span>' + namespace.escapeHtml(bytesLabel(capability.max_bytes)) + ' · ' +
+            namespace.escapeHtml(tr("integrations-publishing-caption-limit", "{count} chars", { count: capability.max_caption_chars })) + '</span>');
+        var details = [];
+        if (capability.max_image_bytes) details.push(tr("integrations-publishing-image-limit", "Images up to {limit}", { limit: bytesLabel(capability.max_image_bytes) }));
+        if (capability.max_video_bytes) details.push(tr("integrations-publishing-video-limit", "Video up to {limit}", { limit: bytesLabel(capability.max_video_bytes) }));
+        if (capability.max_video_duration_secs) details.push(tr("integrations-publishing-video-duration-limit", "Video up to {seconds}s", { seconds: capability.max_video_duration_secs }));
+        var aspect = aspectText(capability);
+        if (aspect) details.push(aspect);
+        if (capability.supports_link) details.push(tr("integrations-publishing-link-facets", "Links + facets"));
+        if (details.length) parts.push('<span class="integrations-cell-subtext">' + namespace.escapeHtml(details.join(" · ")) + '</span>');
+        parts.push('<span class="integrations-cell-subtext">' + namespace.escapeHtml(capability.async_publish
+            ? tr("integrations-publishing-async", "Async upload + polling")
+            : tr("integrations-publishing-sync", "Synchronous publish")) + '</span>');
+        return parts.join("");
+    }
+
     function healthLabel(value) {
         var key = String(value || "unverified");
         var labels = {
@@ -160,11 +187,7 @@
                 '<span class="integrations-connected-type">' + namespace.escapeHtml(capability.provider_id) + '</span></td>' +
                 '<td data-label="' + namespace.escapeHtml(tr("integrations-publishing-col-media", "Media")) + '">' + mediaList(capability) + '</td>' +
                 '<td data-label="' + namespace.escapeHtml(tr("integrations-publishing-col-limits", "Limits")) + '">' +
-                '<span>' + namespace.escapeHtml(bytesLabel(capability.max_bytes)) + ' · ' +
-                namespace.escapeHtml(tr("integrations-publishing-caption-limit", "{count} chars", { count: capability.max_caption_chars })) + '</span>' +
-                '<span class="integrations-cell-subtext">' + namespace.escapeHtml(capability.async_publish
-                    ? tr("integrations-publishing-async", "Async upload + polling")
-                    : tr("integrations-publishing-sync", "Synchronous publish")) + '</span></td>' +
+                limitsCell(capability) + '</td>' +
                 '<td data-label="' + namespace.escapeHtml(tr("integrations-publishing-col-auth", "Auth")) + '">' +
                 '<span>' + namespace.escapeHtml(namespace.titleCase(capability.auth_kind, "Not specified")) + '</span>' +
                 '<span class="integrations-cell-subtext">' + namespace.escapeHtml(capability.token_refresh
@@ -233,15 +256,17 @@
             '<dl class="integrations-publishing-detail-list">' +
             '<div><dt>' + namespace.escapeHtml(tr("integrations-publishing-col-media", "Media")) + '</dt><dd>' + mediaList(capability) + '</dd></div>' +
             '<div><dt>' + namespace.escapeHtml(tr("integrations-publishing-col-limits", "Limits")) + '</dt><dd>' +
-            namespace.escapeHtml(bytesLabel(capability.max_bytes)) + ' · ' +
-            namespace.escapeHtml(tr("integrations-publishing-caption-limit", "{count} chars", { count: capability.max_caption_chars })) + ' · ' +
-            namespace.escapeHtml(capability.async_publish ? tr("integrations-publishing-async", "Async upload + polling") : tr("integrations-publishing-sync", "Synchronous publish")) + '</dd></div>' +
+            limitsCell(capability) + '</dd></div>' +
             '<div><dt>' + namespace.escapeHtml(tr("integrations-publishing-col-auth", "Auth")) + '</dt><dd>' +
             namespace.escapeHtml(namespace.titleCase(capability.auth_kind, "Not specified")) + ' · ' +
             namespace.escapeHtml(capability.token_refresh ? tr("integrations-publishing-refresh-supported", "Token refresh supported") : tr("integrations-publishing-refresh-unsupported", "No token refresh")) + '</dd></div>' +
             '<div><dt>' + namespace.escapeHtml(tr("integrations-publishing-col-targets", "Targets")) + '</dt><dd>' + targets + '</dd></div>' +
             '<div><dt>' + namespace.escapeHtml(tr("integrations-publishing-scopes-label", "Scopes")) + '</dt><dd>' + scopes + '</dd></div>' +
             '</dl>' +
+            (String(provider.id || "").toLowerCase() === "bluesky"
+                ? '<p class="integrations-connect-help" data-i18n="integrations-bluesky-publishing-note">' +
+                  namespace.escapeHtml(tr("integrations-bluesky-publishing-note", "Text, links with rich-text facets, images and MP4 video: media uploads are validated, and video jobs are polled until processing completes.")) + '</p>'
+                : "") +
             '<div class="integrations-publishing-detail-connections">' + connectionCell(capability) + '</div>' +
             '</section>';
     }

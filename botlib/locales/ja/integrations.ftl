@@ -827,3 +827,12 @@ integrations-publishing-health-reauth = 再接続が必要
 integrations-publishing-health-revoked = 取り消し済み
 integrations-publishing-detail-title = 公開契約
 integrations-publishing-contract-version = 契約 v{version}
+
+# #4581 — Bluesky handle + app password connection and publishing limits
+integrations-bluesky-connect-note = Bluesky のハンドルと専用のアプリパスワードで接続します。どちらも Vault に保存され、ボット設定には書き込まれません。
+integrations-bluesky-publishing-note = テキスト、リッチテキスト facets 付きリンク、画像、MP4 動画に対応します。メディアは検証され、動画ジョブは処理完了までポーリングされます。
+integrations-publishing-image-limit = 画像は最大 {limit}
+integrations-publishing-video-limit = 動画は最大 {limit}
+integrations-publishing-video-duration-limit = 動画は最大 {seconds} 秒
+integrations-publishing-aspect-range = アスペクト比 {min}–{max}
+integrations-publishing-link-facets = リンク + facets

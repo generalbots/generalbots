@@ -827,3 +827,12 @@ integrations-publishing-health-reauth = 다시 연결 필요
 integrations-publishing-health-revoked = 취소됨
 integrations-publishing-detail-title = 게시 계약
 integrations-publishing-contract-version = 계약 v{version}
+
+# #4581 — Bluesky handle + app password connection and publishing limits
+integrations-bluesky-connect-note = Bluesky 핸들과 전용 앱 비밀번호로 연결하세요. 둘 다 Vault에 저장되며 봇 구성에는 기록되지 않습니다.
+integrations-bluesky-publishing-note = 텍스트, 리치 텍스트 facets 링크, 이미지, MP4 동영상을 지원합니다. 미디어는 검증되며 동영상 작업은 처리 완료까지 폴링됩니다.
+integrations-publishing-image-limit = 이미지 최대 {limit}
+integrations-publishing-video-limit = 동영상 최대 {limit}
+integrations-publishing-video-duration-limit = 동영상 최대 {seconds}초
+integrations-publishing-aspect-range = 화면 비율 {min}–{max}
+integrations-publishing-link-facets = 링크 + facets

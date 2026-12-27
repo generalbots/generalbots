@@ -26,5 +26,12 @@ pub use types::*;
 pub use validation::*;
 pub use worker::*;
 
+// #4581 — the Bluesky adapter implements `PublishAdapter` and exposes its
+// transport double so destination contract tests can stay fully offline.
+pub use crate::providers::bluesky::{
+    request_from_action_params, AtpRequest, AtpResponse, AtpTransport, BlueskyClient,
+    BlueskyCredentials, BlueskyPublishAdapter, RestAtpTransport,
+};
+
 #[cfg(test)]
 mod tests;

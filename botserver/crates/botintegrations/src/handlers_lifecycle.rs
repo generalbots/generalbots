@@ -71,7 +71,36 @@ pub async fn test_connection(
                 .map(|entries| !entries.is_empty())
                 .unwrap_or(false)
                 && row.configuration.is_object();
+            let bluesky_error = if shape_ok && row.provider_slug.eq_ignore_ascii_case("bluesky") {
+                crate::providers::bluesky::connection::verify_session(&credentials)
+                    .await
+                    .err()
+            } else {
+                None
+            };
             let mut conn = state.pool.get()?;
+            if let Some(error) = bluesky_error {
+                if let Err(mark_error) =
+                    repo::mark_tested(&mut conn, &scope, connection_uuid, "failed")
+                {
+                    log::error!("failed to mark test outcome for {connection_uuid}: {mark_error:?}");
+                }
+                record_outcome(
+                    &mut conn,
+                    &scope,
+                    Some(connection_uuid),
+                    "connection.tested",
+                    "failed",
+                    "medium",
+                    &serde_json::json!({
+                        "provider": row.provider_slug,
+                        "display_name": row.display_name,
+                        "test_status": "failed",
+                        "outcome_detail": "provider session rejected"
+                    }),
+                );
+                return Err(error);
+            }
             let test_status = if shape_ok { "ready" } else { "failed" };
             if let Err(mark_error) =
                 repo::mark_tested(&mut conn, &scope, connection_uuid, test_status)
@@ -130,12 +159,21 @@ pub async fn rotate(
     let bot_uuid = parse_bot_id(&bot_id)?;
     let connection_uuid = parse_connection_id(&connection_id)?;
     let scope = resolve_scope(&state.pool, &user, bot_uuid)?;
-    let secrets = split_rotation_secrets(&body)?;
+    let mut secrets = split_rotation_secrets(&body)?;
 
     let row = {
         let mut conn = state.pool.get()?;
         repo::get(&mut conn, &scope, connection_uuid)?.ok_or(IntegrationError::NotFound)?
     };
+
+    if row.provider_slug.eq_ignore_ascii_case("bluesky") {
+        let existing = state.vault.load_strict(&row.vault_path).await?;
+        crate::providers::bluesky::connection::merge_rotation(
+            &row.provider_slug,
+            &mut secrets,
+            &existing,
+        )?;
+    }
 
     // New credential material overwrites the canonical path; the database
     // version counter only advances once Vault accepted the write.

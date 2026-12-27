@@ -827,3 +827,12 @@ integrations-publishing-health-reauth = Riconnessione necessaria
 integrations-publishing-health-revoked = Revocato
 integrations-publishing-detail-title = Contratto di pubblicazione
 integrations-publishing-contract-version = Contratto v{version}
+
+# #4581 — Bluesky handle + app password connection and publishing limits
+integrations-bluesky-connect-note = Collega il tuo handle Bluesky e una password applicativa dedicata. Entrambi restano nel Vault e non vengono mai scritti nella configurazione del bot.
+integrations-bluesky-publishing-note = Testo, link con facet di testo formattato, immagini e video MP4: i media vengono validati e i job video vengono interrogati fino al completamento.
+integrations-publishing-image-limit = Immagini fino a {limit}
+integrations-publishing-video-limit = Video fino a {limit}
+integrations-publishing-video-duration-limit = Video fino a {seconds}s
+integrations-publishing-aspect-range = Proporzioni {min}–{max}
+integrations-publishing-link-facets = Link + facet

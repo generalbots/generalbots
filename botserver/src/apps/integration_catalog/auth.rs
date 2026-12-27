@@ -1,8 +1,8 @@
 use super::auth_steps::{
     API_KEY_STEPS, AWS_STEPS, BANKING_CONSENT_STEPS, BANKING_READ_STEPS, BASIC_STEPS,
-    GOOGLE_OAUTH2_STEPS, IMAP_STEPS, KEYLESS_STEPS, MICROSOFT_OAUTH2_STEPS, OAUTH2_STEPS,
-    OPENAI_COMPATIBLE_STEPS, PLUGGY_CONSENT_STEPS, TOKEN_STEPS, TRELLO_KEY_TOKEN_STEPS,
-    UNKNOWN_STEPS, UNSUPPORTED_STEPS, ZENDESK_TOKEN_STEPS,
+    BLUESKY_STEPS, GOOGLE_OAUTH2_STEPS, IMAP_STEPS, KEYLESS_STEPS, MICROSOFT_OAUTH2_STEPS,
+    OAUTH2_STEPS, OPENAI_COMPATIBLE_STEPS, PLUGGY_CONSENT_STEPS, TOKEN_STEPS,
+    TRELLO_KEY_TOKEN_STEPS, UNKNOWN_STEPS, UNSUPPORTED_STEPS, ZENDESK_TOKEN_STEPS,
 };
 use super::types::{AuthField, AuthMethod, AuthProfile, InputType};
 
@@ -62,6 +62,25 @@ const TOKEN_FIELDS: &[AuthField] = &[field(
     true,
     "Stored in the secrets vault",
 )];
+
+const BLUESKY_FIELDS: &[AuthField] = &[
+    field(
+        "identifier",
+        "Handle or identifier",
+        InputType::Text,
+        false,
+        true,
+        "alice.bsky.social",
+    ),
+    field(
+        "app_password",
+        "App password",
+        InputType::Password,
+        true,
+        true,
+        "Stored in the secrets vault",
+    ),
+];
 
 const BANKING_TOKEN_FIELD: AuthField = field(
     "token",
@@ -286,6 +305,14 @@ pub(crate) static API_KEY: AuthProfile = AuthProfile {
     instructions: "Create a provider API key and store it in the secrets vault. The key is never included in LLM context.",
     setup_steps: API_KEY_STEPS,
     least_privilege: "Use a dedicated restricted key and disable unused products, resources, and write permissions.",
+};
+
+pub(crate) static BLUESKY: AuthProfile = AuthProfile {
+    method: AuthMethod::Protocol,
+    fields: BLUESKY_FIELDS,
+    instructions: "Connect with your Bluesky handle and a dedicated app password. Both values are stored in the secrets vault; sessions use AT Protocol createSession and never expose the password to the language model.",
+    setup_steps: BLUESKY_STEPS,
+    least_privilege: "Use a dedicated app password and revoke it in Bluesky settings when access changes; media uploads use short-lived AT Protocol service tokens.",
 };
 
 pub(crate) static TOKEN: AuthProfile = AuthProfile {

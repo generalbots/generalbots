@@ -46,6 +46,13 @@ pub(crate) const KEYLESS_STEPS: &[&str] = &[
     "If the free tier is rate limited, create a paid key from the vendor's documentation page and switch to that provider.",
 ];
 
+pub(crate) const BLUESKY_STEPS: &[&str] = &[
+    "Sign in to Bluesky, open Settings then App Passwords, and create a dedicated app password for this workspace.",
+    "Enter the full handle (for example alice.bsky.social) as the identifier so AT Protocol sessions resolve the correct repository.",
+    "Paste the app password here; both the handle and app password are stored in the secrets vault and never in bot configuration.",
+    "Revoke the app password in Bluesky settings if it leaks; media publishing uses the same session plus short-lived video service tokens.",
+];
+
 pub(crate) const TOKEN_STEPS: &[&str] = &[
     "Open the credential page with the Get credentials button above and sign in to the account that owns this integration.",
     "Create a dedicated access token with only the scopes required by the enabled actions.",

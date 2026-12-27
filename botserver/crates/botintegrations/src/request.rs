@@ -186,6 +186,11 @@ pub fn split_request(body: &Value) -> Result<models::NewConnection, IntegrationE
         }
     }
 
+    crate::providers::bluesky::connection::normalize_request_secrets(
+        &provider_slug,
+        &mut secrets,
+        &mut configuration,
+    )?;
     Ok(models::NewConnection {
         provider_slug,
         display_name,

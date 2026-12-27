@@ -170,7 +170,7 @@ secrets vault and never enter a prompt, a log or this page.
 | [Xero Accounting](./small_business.md#xero-accounting-xero_accounting) | `xero_accounting` | Small Business | OAuth 2.0 | 6 | partial | [docs](https://developer.xero.com/documentation/api/accounting/overview) |
 | [Beehiiv](./social_messaging.md#beehiiv-beehiiv) | `beehiiv` | Social & Messaging | API key | 6 | partial | [docs](https://developers.beehiiv.com/api-reference) |
 | [Blogger](./social_messaging.md#blogger-blogger) | `blogger` | Social & Messaging | OAuth 2.0 | 6 | partial | [docs](https://developers.google.com/blogger/docs/3.0/getting_started) |
-| [Bluesky](./social_messaging.md#bluesky-bluesky) | `bluesky` | Social & Messaging | Token | 5 | partial | [docs](https://docs.bsky.app/docs/api/at-protocol-xrpc-api) |
+| [Bluesky](./social_messaging.md#bluesky-bluesky) | `bluesky` | Social & Messaging | Protocol | 5 | partial | [docs](https://docs.bsky.app/docs/api/at-protocol-xrpc-api) |
 | [Facebook Pages](./social_messaging.md#facebook-pages-facebook_pages) | `facebook_pages` | Social & Messaging | OAuth 2.0 | 5 | partial | [docs](https://developers.facebook.com/docs/pages-api/) |
 | [Instagram](./social_messaging.md#instagram-instagram) | `instagram` | Social & Messaging | Unknown | 5 | partial | [docs](https://developers.facebook.com/docs/instagram-platform) |
 | [LinkedIn Ads](./social_messaging.md#linkedin-ads-linkedin_ads) | `linkedin_ads` | Social & Messaging | OAuth 2.0 | 6 | partial | [docs](https://learn.microsoft.com/linkedin/marketing/) |

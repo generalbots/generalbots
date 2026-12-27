@@ -827,3 +827,12 @@ integrations-publishing-health-reauth = Reconnect needed
 integrations-publishing-health-revoked = Revoked
 integrations-publishing-detail-title = Publishing contract
 integrations-publishing-contract-version = Contract v{version}
+
+# #4581 — Bluesky handle + app password connection and publishing limits
+integrations-bluesky-connect-note = Connect with your Bluesky handle and a dedicated app password. Both stay in the Vault and are never written to bot configuration.
+integrations-bluesky-publishing-note = Text, links with rich-text facets, images and MP4 video: media uploads are validated, and video jobs are polled until processing completes.
+integrations-publishing-image-limit = Images up to {limit}
+integrations-publishing-video-limit = Video up to {limit}
+integrations-publishing-video-duration-limit = Video up to {seconds}s
+integrations-publishing-aspect-range = Aspect {min}–{max}
+integrations-publishing-link-facets = Links + facets

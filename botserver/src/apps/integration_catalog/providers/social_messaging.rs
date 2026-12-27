@@ -3,8 +3,8 @@ use super::super::actions::{
     SOCIAL_ACTIONS,
 };
 use super::super::auth::{
-    API_KEY, GOOGLE_OAUTH2, INSTAGRAM_OAUTH2, OAUTH2, TELEGRAM, TOKEN, UNKNOWN, UNSUPPORTED,
-    WHATSAPP,
+    API_KEY, BLUESKY, GOOGLE_OAUTH2, INSTAGRAM_OAUTH2, OAUTH2, TELEGRAM, TOKEN, UNKNOWN,
+    UNSUPPORTED, WHATSAPP,
 };
 use super::super::types::{Category, Priority, ProviderSeed, Strategy};
 use super::{provider, ProviderSpec};
@@ -131,7 +131,7 @@ pub(super) const PROVIDERS: &[ProviderSeed] = &[
             priority: Priority::Nice,
             module: None,
             official_docs: Some("https://docs.bsky.app/docs/api/at-protocol-xrpc-api"),
-            auth: &TOKEN,
+            auth: &BLUESKY,
             actions: SOCIAL_ACTIONS,
         },
     ),

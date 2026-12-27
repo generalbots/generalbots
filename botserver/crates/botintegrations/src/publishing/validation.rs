@@ -175,10 +175,9 @@ pub fn validate_request<'a>(
         ));
     }
     if let Some(bytes) = request.asset_bytes.as_ref() {
-        if bytes.len() as u64 > capability.max_bytes {
-            return Err(PublishError::AssetTooLarge {
-                limit: capability.max_bytes,
-            });
+        let limit = capability.max_bytes_for(request.media_kind);
+        if bytes.len() as u64 > limit {
+            return Err(PublishError::AssetTooLarge { limit });
         }
     }
     if let Some(caption) = request.caption.as_ref() {

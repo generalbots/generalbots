@@ -827,3 +827,12 @@ integrations-publishing-health-reauth = 需要重新连接
 integrations-publishing-health-revoked = 已撤销
 integrations-publishing-detail-title = 发布契约
 integrations-publishing-contract-version = 契约 v{version}
+
+# #4581 — Bluesky handle + app password connection and publishing limits
+integrations-bluesky-connect-note = 使用 Bluesky 句柄和专用应用密码连接。两者都保存在 Vault 中，绝不会写入机器人配置。
+integrations-bluesky-publishing-note = 支持文本、带富文本 facets 的链接、图片和 MP4 视频：媒体会先校验，视频任务会轮询直到处理完成。
+integrations-publishing-image-limit = 图片最大 {limit}
+integrations-publishing-video-limit = 视频最大 {limit}
+integrations-publishing-video-duration-limit = 视频最长 {seconds} 秒
+integrations-publishing-aspect-range = 宽高比 {min}–{max}
+integrations-publishing-link-facets = 链接 + facets
