@@ -65,6 +65,7 @@
     var section = sections[0];
     var atSectionStart = true;
     var page = null;
+    var pendingBreak = null;
 
     function newPage(sectionToUse, indexOfSection) {
       if (sectionToUse.restartNumbering && atSectionStart) {
@@ -83,6 +84,14 @@
       return page;
     }
 
+    function takePendingBreak() {
+      if (!pendingBreak) return;
+      var marker = pendingBreak;
+      pendingBreak = null;
+      newPage(section, sectionIndex);
+      page.keepRulesFired.push({ rule: "manual-page-break", id: marker.id, page: page.index });
+    }
+
     newPage(section, sectionIndex);
     entries.forEach(function (entry, index) {
       var boundary = boundaries[index];
@@ -90,13 +99,23 @@
         sectionIndex = boundary;
         section = sections[sectionIndex];
         atSectionStart = true;
-        newPage(section, sectionIndex);
+        if (pendingBreak) {
+          takePendingBreak();
+        } else {
+          newPage(section, sectionIndex);
+        }
       }
-      if (entry.forceBreak && page.lines.length) {
-        newPage(section, sectionIndex);
-        page.keepRulesFired.push({ rule: "manual-page-break", id: entry.id, page: page.index });
+      // A page break is a separator, not a line: it only starts a new page
+      // when the current page has content, and consecutive/trailing breaks
+      // never emit an empty page (same contract as the PDF flow).
+      if (entry.forceBreak) {
+        if (page.lines.length && !pendingBreak) pendingBreak = { id: entry.id };
+        return;
       }
-      var decision = NS.breakDecision(entry, entries[index + 1], page, groupHeights, settings);
+      takePendingBreak();
+      var nextEntry = entries[index + 1] || null;
+      if (nextEntry && nextEntry.forceBreak) nextEntry = null;
+      var decision = NS.breakDecision(entry, nextEntry, page, groupHeights, settings);
       if (decision.break) {
         newPage(section, sectionIndex);
         if (decision.rule) {

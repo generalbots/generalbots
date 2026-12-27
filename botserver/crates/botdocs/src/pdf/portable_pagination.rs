@@ -197,6 +197,23 @@ fn paragraph_block(
     DocBlock::Paragraph(paragraph)
 }
 
+fn normalize_page_breaks(blocks: Vec<DocBlock>) -> Vec<DocBlock> {
+    let mut out = Vec::with_capacity(blocks.len());
+    let mut pending_break = false;
+    for block in blocks {
+        if matches!(block, DocBlock::PageBreak) {
+            pending_break = !out.is_empty();
+            continue;
+        }
+        if pending_break {
+            out.push(DocBlock::PageBreak);
+            pending_break = false;
+        }
+        out.push(block);
+    }
+    out
+}
+
 fn map_blocks(
     blocks: &[Block],
     header_footer: &HeaderFooter,
@@ -205,10 +222,11 @@ fn map_blocks(
     let geometry = oxml_geometry(geometry)?;
     let content_width = geometry.width_css_px - geometry.margin_css_px * 2.0;
     let mut unmodeled_inline = false;
-    let mapped = blocks
+    let mapped: Vec<DocBlock> = blocks
         .iter()
         .map(|block| map_block(block, content_width, &mut unmodeled_inline))
         .collect();
+    let mapped = normalize_page_breaks(mapped);
     let header = header_footer.header.as_deref().map(normalize_tokens);
     let footer = header_footer.footer.as_deref().map(normalize_tokens);
     let binding = HeaderFooterBinding::new(header.as_deref(), footer.as_deref());

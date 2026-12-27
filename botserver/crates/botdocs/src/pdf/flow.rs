@@ -173,6 +173,13 @@ impl Layouter {
     }
 
     pub(crate) fn add_block(&mut self, block: &Block) {
+        self.add_block_with_next(block, true);
+    }
+
+    /// Adds one block. `keep_with_next_target` is false when the next block is
+    /// an explicit page break (or there is none), so a heading is not pushed
+    /// onto an extra page just to reserve space that the break discards.
+    pub(crate) fn add_block_with_next(&mut self, block: &Block, keep_with_next_target: bool) {
         self.block_seq += 1;
         match &block.kind {
             BlockKind::Table(table) => {
@@ -200,9 +207,9 @@ impl Layouter {
             self.y -= style.space_before;
         }
         let prepared = wrap_block(block, self.width, self.margin);
-        let keep_together = matches!(block.kind, BlockKind::Heading(_))
-            || prepared.len() <= KEEP_TOGETHER_LINES;
-        let reserve = if matches!(block.kind, BlockKind::Heading(_)) {
+        let is_heading = matches!(block.kind, BlockKind::Heading(_));
+        let keep_together = is_heading || prepared.len() <= KEEP_TOGETHER_LINES;
+        let reserve = if is_heading && keep_with_next_target {
             HEADING_RESERVE
         } else {
             0.0
