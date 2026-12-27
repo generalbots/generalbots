@@ -23,7 +23,8 @@ pub fn configure_video_routes() -> Router<Arc<AppState>> {
     use crate::analytics::{get_analytics_handler, record_view_handler};
     use crate::handlers::ai::*;
     use crate::handlers::audio::*;
-    use crate::handlers::cctv::{add_camera, get_analytics_summary, list_alerts, list_cameras};
+    use crate::handlers::cctv::{add_camera, get_analytics_summary, list_alerts, list_cameras, update_alert};
+    use crate::handlers::cctv_stream::{get_camera_stream, list_recordings};
     use crate::handlers::clip::*;
     use crate::handlers::export::*;
     use crate::handlers::image_to_video::*;
@@ -38,8 +39,13 @@ pub fn configure_video_routes() -> Router<Arc<AppState>> {
     Router::new()
         // CCTV routes (surveillance/monitoring)
         .route("/api/video/cameras", get(list_cameras).post(add_camera))
+        .route("/api/video/cameras/:id/stream", get(get_camera_stream))
         .route("/api/video/alerts", get(list_alerts))
+        .route("/api/video/alerts/:id", put(update_alert))
+        .route("/api/video/detections", get(list_alerts))
+        .route("/api/video/recordings", get(list_recordings))
         .route("/api/video/analytics", get(get_analytics_summary))
+        .route("/api/video/analytics/counts", get(get_analytics_summary))
         // Timeline editor routes (projects, clips, layers, etc.)
         .route(
             "/api/video/projects",

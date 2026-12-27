@@ -1,6 +1,8 @@
 pub mod ai;
 pub mod audio;
 pub mod cctv;
+pub mod cctv_alerts;
+pub mod cctv_stream;
 pub mod clip;
 pub mod export;
 pub mod image_to_video;

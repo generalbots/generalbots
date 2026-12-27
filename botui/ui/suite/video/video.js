@@ -2,8 +2,9 @@ if (window.GBAppLifecycle) GBAppLifecycle.begin("video");
 (function() {
 'use strict';
 const API_BASE = '/api/video';
-const state = { cameras: [], alerts: [], analytics: {}, selectedCamera: null, selectedTime: null, live: true };
+const state = { cameras: [], alerts: [], analytics: {}, recordings: { recordings: [], clips: [] }, feed: null, selectedCamera: null, selectedTime: null, live: true };
 const review = window.GBVideoReview;
+const extras = window.GBVideoExtras;
 
 document.querySelectorAll('[data-close]').forEach(btn => {
   btn.addEventListener('click', () => {
@@ -105,17 +106,21 @@ function renderAlerts(alerts) {
     const sevSafe = ['low', 'medium', 'high', 'critical'].includes(sev) ? sev : 'medium';
     const cameraId = a.camera_id || a.cameraId || '';
     const cameraName = a.camera_name || a.camera || '';
+    const description = a.description ? `<div class="alert-description">${escapeHtml(a.description)}</div>` : '';
+    const actions = extras ? extras.alertActionHtml(a, { t, escapeHtml }) : '';
     return `
-    <div class="alert-item" data-camera-id="${escapeHtml(cameraId)}" data-camera-name="${escapeHtml(cameraName)}" data-time="${escapeHtml(a.timestamp || '')}">
+    <div class="alert-item" data-camera-id="${escapeHtml(cameraId)}" data-camera-name="${escapeHtml(cameraName)}" data-time="${escapeHtml(a.timestamp || '')}" data-alert-id="${escapeHtml(a.id || '')}" data-acknowledged="${Boolean(a.acknowledged)}">
       <div class="alert-time">${escapeHtml(formatTime(a.timestamp))}</div>
       <div class="alert-content">
         <div class="alert-camera">${escapeHtml(cameraName || t('video-camera', 'Camera'))}</div>
         <div class="alert-type">${escapeHtml(a.event_type || a.type || a.tipo || t('video-motion-detected', 'Motion detected'))}</div>
+        ${description}
         <span class="severity-badge ${sevSafe}">${escapeHtml(sevSafe.toUpperCase())}</span>
+        ${actions}
       </div>
     </div>
   `;
-  }).join('');
+  }).join("");
 }
 
 function renderTimeline() {
@@ -184,7 +189,9 @@ function renderAnalytics(analytics) {
     { label: t('video-detections-today', 'Detections today'), value: num(analytics.detections_today || analytics.detecoes_hoje) },
     { label: t('video-uptime', 'Uptime'), value: `${num(analytics.uptime)}%` },
     { label: t('video-storage', 'Storage'), value: `${num(analytics.storage_used || analytics.armazenamento)} GB` },
-    { label: t('video-cameras-online', 'Cameras online'), value: `${num(analytics.cameras_online)} / ${num(analytics.cameras_total)}` }
+    { label: t('video-cameras-online', 'Cameras online'), value: `${num(analytics.cameras_online)} / ${num(analytics.cameras_total)}` },
+    { label: t('video-open-alerts', 'Open alerts'), value: num(analytics.unacknowledged_alerts) },
+    { label: t('video-recordings-total', 'Recordings'), value: num(analytics.recordings_total) }
   ];
   list.innerHTML = items.map(i => `
     <div class="analytics-item">
@@ -245,8 +252,20 @@ async function loadAnalytics() {
 }
 
 async function loadAll() {
-  await Promise.all([loadCameras(), loadAlerts(), loadAnalytics()]);
+  await Promise.all([loadCameras(), loadAlerts(), loadAnalytics(), loadRecordings()]);
 }
+
+const controller = extras ? extras.bind({
+  state, apiBase: API_BASE, t, escapeHtml, formatTime, showToast,
+  loadAlerts, loadAnalytics,
+  getElement: (id) => document.getElementById(id)
+}) : null;
+
+function renderRecordings(payload) { if (controller) controller.renderRecordings(payload); }
+function loadRecordings() { return controller ? controller.loadRecordings() : Promise.resolve(); }
+function renderFeed() { if (controller) controller.renderFeed(); }
+function loadFeed(cameraId) { return controller ? controller.loadFeed(cameraId) : Promise.resolve(); }
+function updateAlert(alertId, acknowledged) { return controller ? controller.updateAlert(alertId, acknowledged) : Promise.resolve(); }
 
 async function addCamera() {
   const payload = {
@@ -327,6 +346,7 @@ function selectCamera(cameraId) {
   state.live = true;
   renderCameras(state.cameras);
   renderTimeline();
+  loadFeed(cameraId);
 }
 
 function selectEvent(cameraId, timestamp) {
@@ -336,6 +356,7 @@ function selectEvent(cameraId, timestamp) {
   state.live = false;
   renderCameras(state.cameras);
   renderTimeline();
+  loadFeed(state.selectedCamera);
 }
 
 function returnToLive() {
@@ -361,6 +382,12 @@ if (camerasGrid) {
 const alertsList = document.getElementById('alertsList');
 if (alertsList) {
   alertsList.addEventListener('click', (event) => {
+    const ackButton = event.target.closest('.alert-ack-btn');
+    if (ackButton) {
+      event.stopPropagation();
+      updateAlert(ackButton.dataset.alertId, ackButton.dataset.nextAck === 'true');
+      return;
+    }
     const item = event.target.closest('.alert-item');
     if (!item) return;
     const cameraId = review.cameraIdForAlert(item, state.cameras) || state.selectedCamera;
@@ -378,6 +405,8 @@ if (timelineTrack) {
 
 const returnLive = document.getElementById('videoReturnLive');
 if (returnLive) returnLive.addEventListener('click', returnToLive);
+const refreshRecordings = document.getElementById('btnRefreshRecordings');
+if (refreshRecordings) refreshRecordings.addEventListener('click', loadRecordings);
 
 window.addEventListener('resize', () => {
   if (state.selectedCamera) renderTimeline();
@@ -394,6 +423,9 @@ document.addEventListener('gb-window-close', (event) => {
 
 // Exposed for the offline review test; the app keeps one shared state object.
 window.__videoApp = { state, selectCamera, selectEvent, returnToLive, renderCameras, renderTimeline };
+window.__videoApp.loadAll = loadAll;
+window.__videoApp.updateAlert = updateAlert;
+window.__videoApp.loadRecordings = loadRecordings;
 
 loadAll();
 if (window.__videoPollTimer) clearInterval(window.__videoPollTimer);
